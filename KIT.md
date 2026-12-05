@@ -59,7 +59,9 @@ zod contracts (`packages/shared`). `AGENTS.md` symlinks to `CLAUDE.md`, which im
   the knowledge tools, agents on `AGENT_RUN_WORKFLOW` (projected to AG-UI on read) with typed
   decisions (`ctx.decide`: TypeSafe's Jev as the `decisions` scope, else the chat model),
   Workers AI → pgvector (uploads: R2 → `AI.toMarkdown` → pgvector), OTLP tracing (GenAI
-  spans → Langfuse/Phoenix/any backend, always also `ai_spans` → `rocketflare traces`); evals
+  spans → Langfuse/Phoenix/any backend, always also `ai_spans` → `rocketflare traces`; an app's
+  own vendor joins in `src/kit.ts`: `platform.telemetry` for spans and logs, `openDatabase`'s
+  `instrument` for SQL, CONCEPTS §9 "The app's own telemetry"); evals
   (`apps/evals`, vitest-evals on vitest 4, `pnpm eval`, never in the gate) + thumbs feedback →
   `rocketflare evals promote`
 - **MCP**: core server at `/mcp` and `/mcp/t/<slug>` (`packages/kit-mcp`); OAuth only,
@@ -186,6 +188,7 @@ composed in `src/config.ts`, where an app's own typed vars go (`appConfig`): `AP
 `NO_INDEX` (`true|false`: `X-Robots-Tag: noindex, nofollow` on Worker responses; staging `true`) ·
 `TENANCY_MODE` (`multi|single` — same schema; single auto-joins the one tenant) ·
 `SIGNUP_MODE` (`open|invite_only|approval`; `BOOTSTRAP_ADMIN_EMAILS` seeds the first admin) ·
+`ALLOWED_EMAIL_DOMAINS` (comma list, exact domains that may sign in or be invited; unset = all) ·
 `TENANT_SCOPE_MODE` (`off|enforce`, `docs/RLS.md`) · `DEV_COOKIE_SCOPE` (`port|host`, development on http
 only; `port` names the session cookie `dev-session-<port>`, not Secure) · `EMAIL_SENDER` (`resend|cloudflare`; missing =
 `resend`; `cloudflare` sends through the app's `[[send_email]]` binding, no fallback — `docs/DEPLOY.md` § Email sender) · `DATABASE_DRIVER` (`neon|postgres`; missing =

@@ -424,10 +424,14 @@ describe.skipIf(OTHER_PLUGINS)("drizzle-kit over a replanted app's migrations", 
     const { text, removed } = removeSupersededDrops(sql)
     expect(removed).toHaveLength(1)
     expect(destructiveStatements(text)).toEqual([])
-    // What is left is 1.0's own 0047 and 0048, statement for statement.
-    const kit = ['0047_kit-agent-run-subject.sql', '0048_kit-actor-columns.sql'].flatMap(f =>
-      splitStatements(fs.readFileSync(path.join(MIGRATIONS, f), 'utf8')).map(s => s.text)
-    )
+    // What is left is 1.0's own migrations after 0.x's last (0046), statement for statement.
+    const kit = fs
+      .readdirSync(MIGRATIONS)
+      .filter(f => /^\d{4}_.*\.sql$/.test(f) && Number(f.slice(0, 4)) >= 47)
+      .flatMap(f =>
+        splitStatements(fs.readFileSync(path.join(MIGRATIONS, f), 'utf8')).map(s => s.text)
+      )
+    expect(kit.length).toBeGreaterThan(0)
     expect(
       splitStatements(text)
         .map(s => s.text)

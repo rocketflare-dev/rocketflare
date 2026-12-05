@@ -3,6 +3,9 @@
  * the app's 0.x text, the kit's at the pin and 1.0's, returning the 1.0 text and what it could not
  * carry. Nothing here reads the live tree.
  */
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { carryAssembly } from '../../../../scripts/replant/carry-assembly.mjs'
 import {
@@ -11,19 +14,24 @@ import {
   NEW,
   OLD,
 } from '../../../../scripts/replant/carry-brand.mjs'
-import { carryPackageJson } from '../../../../scripts/replant/carry-config.mjs'
+import {
+  carryPackageJson,
+  seam as configSeam,
+  onlySchemaChanged,
+} from '../../../../scripts/replant/carry-config.mjs'
 import {
   COMPOSE_TEST,
   carryTestPorts,
   ENV_TEST,
 } from '../../../../scripts/replant/carry-dev-vars.mjs'
 import { carryHooks } from '../../../../scripts/replant/carry-hooks.mjs'
-import { mergeKeyed, threeWay } from '../../../../scripts/replant/carry-lib.mjs'
+import { mergeKeyed, themePrefixOf, threeWay } from '../../../../scripts/replant/carry-lib.mjs'
 import { rewriteMigrations } from '../../../../scripts/replant/carry-migrations-folder.mjs'
 import { CLI_PACKAGE, CLI_TS, carryNames } from '../../../../scripts/replant/carry-names.mjs'
-import { carryProvenance } from '../../../../scripts/replant/carry-provenance.mjs'
+import { carryProvenance, tierWrites } from '../../../../scripts/replant/carry-provenance.mjs'
 import {
   carryTheme,
+  carryThemeToggle,
   INDEX_CSS,
   THEME_CSS,
   TOKENS,
@@ -137,6 +145,47 @@ describe('test ports', () => {
     expect(r.onlyPorts).toEqual({ [COMPOSE_TEST]: true, [ENV_TEST]: true })
   })
 
+  it("raises no config item for a test file the ports carry covered, nor for a JSON file's $schema alone", () => {
+    const old: Record<string, string> = {
+      [COMPOSE_TEST]: compose(5633, 4633),
+      [ENV_TEST]: env(5633),
+      'biome.json':
+        '{\n  "$schema": "https://biomejs.dev/schemas/2.6.8/schema.json",\n  "x": 1\n}\n',
+    }
+    const pin: Record<string, string> = {
+      [COMPOSE_TEST]: compose(5433, 4433),
+      [ENV_TEST]: env(5433),
+      'biome.json':
+        '{\n  "$schema": "https://biomejs.dev/schemas/2.6.4/schema.json",\n  "x": 1\n}\n',
+    }
+    // After the dev-vars seam: 1.0's files with the app's ports, 1.0's own changes on top.
+    const now: Record<string, string> = {
+      [COMPOSE_TEST]: compose(5633, 4633, '    command: postgres -c max_connections=300\n'),
+      [ENV_TEST]: `${env(5633)}NEW_IN_1_0=1\n`,
+      'biome.json':
+        '{\n  "$schema": "https://biomejs.dev/schemas/2.6.4/schema.json",\n  "x": 2\n}\n',
+    }
+    const files = Object.keys(old).map(p => ({
+      id: `edited-${p}`,
+      path: p,
+      class: 'edited',
+      area: 'config',
+      home: { kind: 'scaffold', path: p },
+    }))
+    const r = configSeam.run({
+      inventory: { files },
+      old: (p: string) => old[p] ?? null,
+      pin: (p: string) => pin[p] ?? null,
+      now: (p: string) => now[p] ?? null,
+    })
+    expect(r.leftovers).toEqual([])
+    expect(r.covers.sort()).toEqual(files.map(f => f.id).sort())
+    expect(onlySchemaChanged(pin['biome.json'], old['biome.json'])).toBe(true)
+    expect(
+      onlySchemaChanged(pin['biome.json'], old['biome.json'].replace('"x": 1', '"x": 3'))
+    ).toBe(false)
+  })
+
   it("writes nothing for an app on the kit's ports", () => {
     const same = { [COMPOSE_TEST]: compose(5433, 4433), [ENV_TEST]: env(5433) }
     expect(carryTestPorts({ old: same, pin: same, now: same })).toEqual({
@@ -189,6 +238,28 @@ describe('config (package.json)', () => {
     expect(out.scripts).toEqual({ dev: 'z', mine: 'y' })
     expect(r.items.map(i => i.key)).toEqual(['dependencies.zod'])
   })
+
+  it("raises no item for a field holding an earlier kit release's text, only for the app's own", () => {
+    const base = JSON.stringify({ name: 'a', description: 'Acme kit web app: Hono + React' })
+    const theirs = JSON.stringify({ name: 'a', description: 'Acme web app, 1.0' })
+    const earlier = JSON.stringify({ name: 'a', description: 'Acme kit web app' })
+    const stale = carryPackageJson({
+      base,
+      ours: JSON.stringify({ name: 'a', description: 'Acme kit web app' }),
+      theirs,
+      history: [earlier, base],
+    })
+    expect(stale.items).toEqual([])
+    expect(stale.stale).toEqual(['description'])
+    expect(JSON.parse(stale.text).description).toBe('Acme web app, 1.0')
+    const own = carryPackageJson({
+      base,
+      ours: JSON.stringify({ name: 'a', description: 'Receipts for Acme Ltd' }),
+      theirs,
+      history: [earlier, base],
+    })
+    expect(own.items.map(i => i.key)).toEqual(['description'])
+  })
 })
 
 describe('brand', () => {
@@ -216,6 +287,28 @@ describe('brand', () => {
     expect(r.leftovers.map(l => l.key)).toEqual(['beyond:appInfo'])
     expect(r.leftovers[0].paths).toEqual([OLD.appInfo])
     expect(r.leftovers[0].detail).toContain('+export const EXTRA = 1')
+  })
+
+  it("links an edit beyond the brand value to the inventory's item for that file: one item, not two", () => {
+    const old = { ...pin, appInfo: `${pin.appInfo}export const EXTRA = 1\n` }
+    const r = brandSeam.run({
+      old: (p: string) =>
+        p === OLD.appInfo ? old.appInfo : p === OLD.loginPanel ? old.loginPanel : null,
+      pin: (p: string) =>
+        p === OLD.appInfo ? pin.appInfo : p === OLD.loginPanel ? pin.loginPanel : null,
+      now: (p: string) =>
+        p === NEW.brand ? now.brand : p === NEW.brandIndex ? now.brandIndex : null,
+      oldBytes: () => null,
+      nowBytes: () => null,
+      nowPaths: () => [],
+      names: { slug: 'acme-desk' },
+      inventory: { files: [{ id: 'edited-appinfo', path: OLD.appInfo, class: 'edited' }] },
+      carryIds: () => [],
+      pathOfId: () => '',
+    })
+    expect(
+      r.leftovers.map((l: { key: string; inventory?: string }) => [l.key, l.inventory])
+    ).toEqual([['beyond:appInfo', 'edited-appinfo']])
   })
 
   it('refuses to accept a planted slug that is not the app’s', () => {
@@ -281,6 +374,47 @@ describe('theme', () => {
     expect(r.files[TOKENS]).toContain('rocketflare-light')
     expect(r.files[THEME_CSS]).toContain('--rail: red')
     expect(r.files[INDEX_CSS]).toContain('.mine')
+  })
+
+  it("reads the app's renamed theme names from its ThemeToggle, and carries a toggle that only renamed them", () => {
+    const toggle = (n: string, extra = '') =>
+      `export const THEMES = ['${n}-light', '${n}-dark'] as const\nconst isLight = theme === '${n}-light'\n${extra}`
+    expect(themePrefixOf(toggle('acme'))).toBe('acme')
+    expect(themePrefixOf('export const x = 1\n')).toBeNull()
+    // The copy renamed `acme-desk-*` to `acme-*`: its tokens are still carried under the fixed names.
+    const tokens = (n: string, c: string) =>
+      `@plugin "daisyui/theme" {\n  name: "${n}-light";\n  --color-primary: ${c};\n}\n`
+    const r = carryTheme({
+      old: { [TOKENS]: tokens('acme', 'blue'), [INDEX_CSS]: '' },
+      pin: { [TOKENS]: tokens('acme-desk', 'orange'), [INDEX_CSS]: '' },
+      now: {
+        [TOKENS]: tokens('rocketflare', 'orange'),
+        [THEME_CSS]: '',
+        [INDEX_CSS]: '@import "./theme.css";\n',
+      },
+      slug: 'acme-desk',
+      prefix: 'acme',
+    })
+    expect(r.leftovers).toEqual([])
+    expect(r.files[TOKENS]).toContain('--color-primary: blue')
+    expect(r.files[TOKENS]).not.toContain('acme-light')
+    // Only the names changed: nothing left; another change: an item.
+    expect(
+      carryThemeToggle({
+        old: toggle('acme'),
+        pin: toggle('acme-desk'),
+        slug: 'acme-desk',
+        prefix: 'acme',
+      })
+    ).toBeNull()
+    expect(
+      carryThemeToggle({
+        old: toggle('acme', 'export const sticky = true\n'),
+        pin: toggle('acme-desk'),
+        slug: 'acme-desk',
+        prefix: 'acme',
+      })?.paths
+    ).toEqual(['apps/web/src/ui/components/ThemeToggle.tsx'])
   })
 })
 
@@ -375,6 +509,25 @@ describe('assembly', () => {
     expect(r.leftovers[0].proposal?.text).toContain('export function mine')
   })
 
+  it("raises no item when the app only removed the kit's examples, which the plant removed too", () => {
+    const pin =
+      "/** The kit's comment. */\nimport { exampleHr } from './example-hr'\nimport { exampleSales } from './example-sales'\nimport type { X } from './x'\n\nexport const APP_DOMAINS = [exampleHr, exampleSales] as const satisfies X\n"
+    const ours =
+      "/** The app's older comment. */\nimport type { X } from './x'\n\nexport const APP_DOMAINS = [] as const satisfies X\n"
+    const theirs =
+      "/** 1.0's comment. */\nimport type { X } from './x'\n\nexport const APP_DOMAINS = [] as const satisfies readonly X[]\n"
+    const examples = ['example-hr', 'example-sales']
+    expect(carryAssembly({ file, base: pin, ours, theirs, examples })).toEqual({
+      text: theirs,
+      how: 'examples',
+      added: [],
+      leftovers: [],
+    })
+    // Removing anything else is still the app's decision: an item.
+    const alsoA = ours.replace("import type { X } from './x'\n", '')
+    expect(carryAssembly({ file, base: pin, ours: alsoA, theirs, examples }).how).toBe('proposal')
+  })
+
   it('three-way merges with git merge-file', () => {
     expect(threeWay({ base: 'a\nb\nc\n', ours: 'A\nb\nc\n', theirs: 'a\nb\nC\n' })).toEqual({
       text: 'A\nb\nC\n',
@@ -440,6 +593,59 @@ describe('provenance', () => {
     expect(r.notes.join('\n')).toContain(
       'localEdits apps/web/src/api/x.ts: a patch record on kit-core; the edit is item edited-x'
     )
+  })
+
+  it("reads a surface the app's manifest lacks but whose file it has as kept, not removed", () => {
+    const pinManifest = {
+      surfaces: [
+        { id: 'threat-model', kind: 'doc', anchor: 'docs/THREAT-MODEL.md' },
+        { id: 'example-notes', kind: 'example', anchor: 'apps/web/src/notes/index.ts' },
+      ],
+    }
+    const r = carryProvenance({
+      ours: { app: expected.app, surfaces: [] },
+      theirs: { ...theirs, surfaces: pinManifest.surfaces },
+      pinManifest,
+      expected,
+      version: '1.0.0',
+      movedTo: p => p,
+      appHas: p => p === 'docs/THREAT-MODEL.md',
+    })
+    expect(r.leftovers.map(l => l.key)).toEqual(['surface:example-notes'])
+    expect(r.notes.join('\n')).toContain('the app has docs/THREAT-MODEL.md: kept (not removed)')
+  })
+
+  it("writes the tsconfig includes and Biome's skip list a converted patch record needs, as kit:own does", () => {
+    const root = mkdtempSync(path.join(os.tmpdir(), 'rf-provenance-tiers-'))
+    try {
+      for (const d of ['kit-core/tests/api', 'kit-core/src', 'kit-ui/src'])
+        mkdirSync(path.join(root, 'packages', d), { recursive: true })
+      const files: Record<string, string> = {
+        'apps/web/tsconfig.json': '{ "include": ["src/**/*"] }\n',
+        'biome.json':
+          '{ "files": { "includes": ["**", "!packages/kit-core", "!packages/kit-ui"] } }\n',
+      }
+      const data = {
+        app: expected.app,
+        ownership: { 'kit-core': { mode: 'patch', kind: 'fix', reason: 'r', since: '1.0.0' } },
+      }
+      const writes = tierWrites({ root, data, read: p => files[p] ?? null })
+      const byPath = Object.fromEntries(writes.map(w => [w.path, JSON.parse(w.text)]))
+      expect(byPath['apps/web/tsconfig.json'].include).toContain(
+        '../../packages/kit-core/tests/api/**/*'
+      )
+      expect(byPath['biome.json'].files.includes).toEqual(['**', '!packages/kit-ui'])
+      // Nothing owned: nothing to write.
+      expect(
+        tierWrites({
+          root,
+          data: { app: expected.app, ownership: {} },
+          read: p => files[p] ?? null,
+        })
+      ).toEqual([])
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
   })
 
   it('verifies the names the plant wrote', () => {

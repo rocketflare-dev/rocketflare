@@ -25,6 +25,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { parseSync } from 'oxc-parser'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { directCounts, foldersOf, placeOwn } from '../../../../scripts/replant/maps.mjs'
 import {
   checkWorktree,
   planRewrite,
@@ -66,7 +67,7 @@ const PIN_TREE: Tree = {
   [`${S}/mailbox.ts`]: 'export function sendMail() {}\n',
   [`${S}/split.ts`]: 'export const alpha = 1\nexport const beta = 2\n',
   [`${S}/roles.ts`]: "export function isAdminLevel(role: string) {\n  return role === 'admin'\n}\n",
-  [`${S}/jobs.ts`]: 'export function enqueueJob() {}\n',
+  [`${S}/jobs.ts`]: 'export function enqueueJob() {}\nexport function drainJobs() {}\n',
   [`${S}/queue.ts`]: 'export const queue = {}\n',
   [`${S}/prompts.ts`]: 'export const PROMPTS = {}\n',
   [`${S}/format.ts`]: 'export const a = 1\nexport const b = 2\n',
@@ -74,6 +75,7 @@ const PIN_TREE: Tree = {
   'apps/web/src/db/schema/kit.ts': 'export const tenants = {}\n',
   'apps/web/tests/kit/integration.ts': 'export function setupTestDatabase() {}\n',
   'apps/web/src/ui/App.tsx': 'export const App = () => null\n',
+  'scripts/release-check.mjs': 'export function gatedDecision() {}\n',
 }
 
 const pkg = (name: string, exports: Record<string, string>) =>
@@ -117,7 +119,8 @@ const TARGET_TREE: Tree = {
   'packages/kit-core/src/roles.ts':
     "export function seesAllRows(role: string) {\n  return role === 'admin'\n}\n/** @deprecated use seesAllRows */\nexport const isAdminLevel = seesAllRows\n",
   'packages/kit-core/src/format.ts': 'export const a = 1\nexport const b = 2\n',
-  'packages/kit-core/src/jobs/internal/producer.ts': 'export function enqueueJob() {}\n',
+  'packages/kit-core/src/jobs/internal/producer.ts':
+    'export function enqueueJob() {}\nexport function drainJobs() {}\n',
   'packages/kit-core/src/jobs/queue.ts': 'export const queue = {}\n',
   'packages/kit-core/src/tracing.ts': "export const TENANT_ATTRIBUTE = 'rocketflare.tenant_id'\n",
   'packages/kit-ai/package.json': pkg('kit-ai', {
@@ -137,6 +140,7 @@ const TARGET_TREE: Tree = {
   'apps/web/src/plugins/api/index.ts': 'export const requestCtx = () => null\n',
   'apps/web/src/db/schema/kit.ts': "export * from '@rocketflare/kit-sdk/schema-symbols'\n",
   'apps/web/src/ui/App.tsx': 'export const App = () => null\n',
+  'packages/kit-tools/bin/release-check.mjs': 'export function gatedDecision() {}\n',
   'docs/ledger/kit-core.json': JSON.stringify({
     rows: {
       'kit-core/./roles#seesAllRows': { kind: 'function', tier: 'public', hash: 'h1', refs: [] },
@@ -162,6 +166,7 @@ const LAYOUT: Record<string, string | string[]> = {
   [`${S}/format.ts`]: 'packages/kit-core/src/format.ts',
   'packages/shared/src/pagination.ts': 'packages/shared/src/pagination.ts',
   'apps/web/tests/kit/integration.ts': 'packages/kit-testkit/src/integration.ts',
+  'scripts/release-check.mjs': 'packages/kit-tools/bin/release-check.mjs',
 }
 
 /** The copy's own service: every kind of import a copy's own code makes. */
@@ -253,6 +258,16 @@ function copyTree(pin: string): Tree {
     "export const requestCtx = () => null\nexport { formatInvoice } from '../../api/services/invoice-format'\n"
   tree[`${S}/invoices.ts`] =
     "import { formatInvoice, requestCtx } from '@/plugins/api'\n\nexport const show = () => [formatInvoice(), requestCtx]\n"
+  // An own file that reaches a kit scaffold file by a relative path: moved one folder deeper, its
+  // relative specifiers are re-pointed from its new place, a name 1.0 lacks included.
+  tree[`${S}/receipts.ts`] =
+    "import { App, Shell } from '../../ui/App'\n\nexport const receipts = () => [App, Shell]\n"
+  // One import line naming two kit-internal names: one item, not one per name.
+  tree[`${S}/queue-admin.ts`] =
+    "import { drainJobs, enqueueJob } from '@/api/services/jobs'\n\nexport const admin = [drainJobs, enqueueJob]\n"
+  // A test of the app's CI importing a kit script 1.0 moved into a package's bin/.
+  tree['apps/web/tests/config/ci.test.ts'] =
+    "import { gatedDecision } from '../../../../scripts/release-check.mjs'\n\nexport const gate = gatedDecision\n"
   tree['apps/web/src/ledger/index.ts'] = "export { ledgerRoutes } from './server/routes'\n"
   tree['apps/web/src/ledger/server/routes.ts'] = LEDGER_ROUTES
   tree['.ivy.json'] = `${JSON.stringify({
@@ -383,6 +398,38 @@ export const check = (role: string) => isAdminLevel(role) && seesAllRows
   })
 })
 
+describe('an own file the rewrite moves', () => {
+  it('re-points its relative imports of kit files from its new place', () => {
+    expect(read('apps/web/src/ivy/api/services/receipts.ts')).toBe(
+      "import { App, Shell } from '../../../ui/App'\n\nexport const receipts = () => [App, Shell]\n"
+    )
+  })
+})
+
+describe('where an own file lands', () => {
+  it('moves out of a kit folder 1.0 emptied, or kept fewer than one file in ten of', () => {
+    const pin = Array.from({ length: 20 }, (_, i) => `apps/web/src/api/services/k${i}.ts`)
+    const options = (target: string[]) => ({
+      slug: 'ivy',
+      pinDirs: foldersOf(pin),
+      targetDirs: foldersOf(target),
+      pinCounts: directCounts(pin),
+      targetCounts: directCounts(target),
+    })
+    const own = 'apps/web/src/api/services/ledger.ts'
+    // One kept of twenty (5%): emptied.
+    expect(placeOwn(own, options(['apps/web/src/api/services/k0.ts']))).toBe(
+      'apps/web/src/ivy/api/services/ledger.ts'
+    )
+    // Two kept (10%): still a kit folder; and without the counts only an empty one moves.
+    const two = ['apps/web/src/api/services/k0.ts', 'apps/web/src/api/services/k1.ts']
+    expect(placeOwn(own, options(two))).toBe(own)
+    expect(
+      placeOwn(own, { ...options(['apps/web/src/api/services/k0.ts']), pinCounts: null })
+    ).toBe(own)
+  })
+})
+
 describe('a kit barrel that re-exports an own module', () => {
   it('points the import at the own module where it is now, and raises no item', () => {
     const text = read('apps/web/src/ivy/api/services/invoices.ts')
@@ -437,6 +484,27 @@ describe('the items', () => {
           "`IVY_PROMPT` is the copy's own, added to apps/web/src/api/services/prompts.ts: move it to apps/web/src/ivy/api/services/prompts.ts",
       },
       {
+        kind: 'internal',
+        file: 'apps/web/src/ivy/api/services/queue-admin.ts',
+        line: 1,
+        specifier: '@/api/services/jobs',
+        names: ['drainJobs', 'enqueueJob'],
+        detail:
+          '`drainJobs` is kit-internal in 1.0 (@rocketflare/kit-core/jobs/internal/producer); `enqueueJob` is kit-internal in 1.0 (@rocketflare/kit-core/jobs/internal/producer)',
+        candidates: [
+          '@rocketflare/kit-core/jobs/internal/producer#drainJobs',
+          '@rocketflare/kit-core/jobs/internal/producer#enqueueJob',
+        ],
+      },
+      {
+        kind: 'gone',
+        file: 'apps/web/src/ivy/api/services/receipts.ts',
+        line: 1,
+        specifier: '../../ui/App',
+        names: ['Shell'],
+        detail: 'apps/web/src/ui/App.tsx did not export `Shell` at the pin',
+      },
+      {
         kind: 'ambiguous-split',
         file: 'apps/web/src/ivy/api/services/whole.ts',
         line: 2,
@@ -480,6 +548,17 @@ describe('the items', () => {
         names: ['isAdminLevel'],
         detail: '`isAdminLevel` is `seesAllRows` in 1.0; the file already has a `seesAllRows`',
         candidates: ['@rocketflare/kit-core/roles#seesAllRows'],
+      },
+      {
+        kind: 'moved',
+        file: 'apps/web/tests/config/ci.test.ts',
+        line: 1,
+        specifier: '../../../../scripts/release-check.mjs',
+        names: ['gatedDecision'],
+        movedTo: 'packages/kit-tools/bin/release-check.mjs',
+        candidates: ['packages/kit-tools/bin/release-check.mjs#gatedDecision'],
+        detail:
+          'scripts/release-check.mjs moved to packages/kit-tools/bin/release-check.mjs in 1.0: import `gatedDecision` from there',
       },
     ])
   })

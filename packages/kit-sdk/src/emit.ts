@@ -32,6 +32,7 @@ import { tenantFeatures } from '@rocketflare/kit-core/features/internal/features
 import type { StorageService } from '@rocketflare/kit-core/files/internal/storage'
 import { enqueueJob, enqueueJobs } from '@rocketflare/kit-core/jobs/internal/producer'
 import { agentRunStarter, type StartAgentRunInput, type StartedAgentRun } from './agent-runs'
+import { type UnitAi, unitAi } from './ai'
 import type { DurableObjectNamespaceLike } from './events'
 import { stepRealtime } from './realtime-step'
 import { filesStorage } from './storage'
@@ -115,6 +116,11 @@ export interface EventCtx extends PluginContext {
    * Idempotent per (event, agent), shared with `triggers`; the run records the event.
    */
   startBoundAgent(agentKey: AgentKey | string): Promise<StartedAgentRun>
+  /**
+   * One structured model call in the event's organisation, on this unit's own prompt, as the
+   * delivery's actor: budgeted, ledgered, traced under the delivery (`UnitAi.structured`).
+   */
+  readonly ai: UnitAi
 }
 
 /** Adapt the host's `EventContext`. The only place a plugin's event half names a core internal. */
@@ -148,6 +154,17 @@ export function eventCtx(ctx: EventContext): EventCtx {
     durableObject: (namespace, key) =>
       namespace.get(namespace.idFromName(key ? `${tenantId}:${key}` : tenantId)),
     startAgentRun: input => start({ ...input, tenantId }),
+    ai: unitAi(
+      {
+        db: ctx.db,
+        config: ctx.config,
+        platform: ctx.platform,
+        units: ctx.units,
+        ...(ctx.tracer && { tracer: ctx.tracer }),
+        ...(ctx.actor && { actor: ctx.actor }),
+      },
+      tenantId
+    ),
     startBoundAgent: async agentKey => {
       // Function-scope, for the reason `./agent-runs` gives; the app's agents are the ones the
       // agents unit in this context's unit list carries.

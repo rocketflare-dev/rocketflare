@@ -24,7 +24,10 @@ this guide before cloning anything.
 The cost is set by how much kit code the app edited, and `inventory` measures it before anything
 is written: every tracked file is classed as identical to the kit, the app's own, regenerated, a
 mechanical carry, or an edit to kit code. Only the edits (and the changed kit tests and guidance)
-are worked by hand, one item each.
+are worked by hand, one item each. A kit file whose changed lines are all comments counts as
+identical; an own file at a path an earlier kit release had (left by an old upgrade) is still
+carried, but counted apart and offered for dropping; edits to a published plugin are counted apart
+too, since they wait for that plugin's next upgrade.
 
 | The app edited | Items | What to expect |
 | --- | --- | --- |
@@ -62,18 +65,24 @@ the rollback brought back a working 0.51.4.
    the workbench.
 3. **Plant** (`plant <app> --apply --install`): the branch, the worktree, the 1.0 tree renamed to
    the app's names and installed. `pnpm kit:verify` is clean from here on.
-4. **Carry** (`carry <worktree> --apply`): the mechanical carries, a commit each: migrations,
+4. **Carry** (`carry <worktree> --apply`): the mechanical carries, a commit each (a carry with
+   nothing to write is recorded in the next one's commit instead of an empty one): migrations,
    tomls (every one of the app's `[vars]` values and its crons; a cron 1.0's toml declares that
    the app moved is put back, as an item), `.dev.vars.example` and the app's test ports, config,
    brand, theme, runtime names, hooks, CI, the app's units, the provenance file, and the app's own
    files.
 5. **Guidance, tests, rewrite, plugins**: the app's own text in its 1.0 homes; its tests sorted
    (unchanged kit tests dropped, changed ones by their 1.0 home, its own carried); the imports of
-   its own code rewritten onto 1.0's modules; its installed plugins carried, one commit each.
+   its own code rewritten onto 1.0's modules (an own file in a kit folder 1.0 emptied, or kept
+   fewer than one in ten of the files of, moves under `apps/web/src/<slug>/` or its one domain);
+   its installed plugins carried, one commit each. The guidance step writes the plugins' own
+   guidance first, as the app had it; the plugins step gives it the kit's names back.
 6. **The item loop** (`next`, then `done`): one item at a time, in a fixed order: what the carries
-   left, the imports with the edits they depend on, scaffold edits (with a three-way proposal),
-   edits to sealed code, tests, guidance, the app's later commits, the database. An edit to sealed
-   code goes down a ladder, and stops at the first rung that holds: **obsolete** (1.0 does it),
+   left, the files at a former kit path to drop, the database (last instead when an item edits a kit table: until then kit tests that
+   read a 1.0 column fail on the carried 0.x schema), the imports with the edits they depend on,
+   scaffold edits (with a three-way proposal), edits to sealed code, tests, guidance, the app's
+   later commits. An edit to sealed code goes down a ladder, and stops at the first rung that
+   holds: **obsolete** (1.0 does it),
    **seam** (1.0 has a place for it), **move** (it only added the app's own code), **copy-out**
    (one public module, the app's from then on), **patch** (a recorded diff the upgrades re-apply),
    **eject** (the package becomes the app's; only the owner decides that). `done` commits an

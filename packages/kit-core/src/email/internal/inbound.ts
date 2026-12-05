@@ -77,7 +77,7 @@ export async function dispatchEmail(
   registry: readonly EmailHandler[] = emailHandlersOf(host.units)
 ): Promise<void> {
   const { env, config, platform } = inv
-  const logger = loggerFor(config, { handler: 'email' })
+  const logger = loggerFor(config, { handler: 'email' }, platform.telemetry)
   const handler = resolveEmailHandler(message.to, registry)
   if (!handler) {
     // Addresses only, never the body or subject: a log line is not a mail archive.

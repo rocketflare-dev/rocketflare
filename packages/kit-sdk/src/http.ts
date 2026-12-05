@@ -27,8 +27,10 @@
 
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import { isEmbeddableImageMimeType, isEmbeddableMimeType } from '@rocketflare/kit-contracts/files'
+import { CORE_UNIT_ID } from '@rocketflare/kit-contracts/org/domain-grants'
 import type { GroupRef, ResourceVisibility } from '@rocketflare/kit-contracts/org/groups'
 import type { PaginationMeta, PaginationQuery } from '@rocketflare/kit-contracts/pagination'
+import { type RunSubject, runSubjectSchema } from '@rocketflare/kit-contracts/registry/agents'
 import type { JobEnvelope, JobInput } from '@rocketflare/kit-contracts/registry/jobs'
 import type { Actions, Subjects } from '@rocketflare/kit-contracts/registry/permissions'
 import type { TenantEmit } from '@rocketflare/kit-core/events/internal/types'
@@ -40,6 +42,7 @@ import {
   NotFoundError,
   ServiceUnavailableError,
   UnauthorizedError,
+  ValidationError,
 } from '@rocketflare/kit-core/http/errors'
 import { hostOf } from '@rocketflare/kit-core/http/middleware/host'
 import {
@@ -59,6 +62,9 @@ import type { AccessScope } from '@rocketflare/kit-core/permissions/internal/acc
 import { accessScopeOf } from '@rocketflare/kit-core/permissions/internal/access-sql'
 import { unitRoleOf } from '@rocketflare/kit-core/permissions/internal/domains'
 import type { Realtime } from '@rocketflare/kit-core/realtime/internal/realtime'
+import type { CoreUnit } from '@rocketflare/kit-core/units/units'
+import type { StartAgentRunInput, StartedAgentRun } from './agent-runs'
+import { type UnitAi, unitAi } from './ai'
 import { isGlobalAdmin, isOwnerLevel, type PluginAuth, seesAllRows } from './auth'
 import { tenantEmitter } from './emit'
 import { type DurableObjectNamespaceLike, durableObject, nudgeEntity } from './events'
@@ -219,6 +225,29 @@ export interface RequestCtx extends PluginContext, PluginAuth {
   emit: TenantEmit
   /** A per-tenant Durable Object stub. The plugin never spells the name; the prefix is structural. */
   durableObject<Id, Stub>(namespace: DurableObjectNamespaceLike<Id, Stub>, key?: string): Stub
+  /**
+   * Start an agent run AS the signed-in person, in this organisation: the run's requester is
+   * them, and the kit's own `POST /api/agents/runs` gates apply — `create AgentRun` and the
+   * matrix's cell for that agent (403), the agent's unit open to them (404 `domain_unavailable`),
+   * input validation (400), the active-run cap (429 `agent_runs_limit`), the budgets (429
+   * `ai_budget_exceeded`), no run engine (503); an exclusive agent's run held by another member is
+   * 409 `agent_run_active`. On top, this unit may start only its own agents, the core ones and
+   * those of a unit it `dependsOn` (403 `agent_outside_unit`). The input is the unit's, not typed
+   * by the person, so its URLs grant the run's tools nothing. A `concurrencyKey` is for a
+   * non-exclusive agent only (one active run per key): an exclusive agent's slot is the whole
+   * organisation's, so a key for one is 400 `agent_exclusive`. An `idempotencyKey` is the
+   * person's: the same key from another member is another run, and tells them nothing about this
+   * one. Enqueues; never runs the agent.
+   */
+  startAgentRun(
+    input: Omit<StartAgentRunInput, 'tenantId' | 'triggeredBy'>
+  ): Promise<StartedAgentRun>
+  /**
+   * One structured model call in this organisation, on this unit's own prompt, as the signed-in
+   * person: budgeted to the unit and the organisation, ledgered, traced under the request
+   * (`UnitAi.structured`). A public mount has no `ai`.
+   */
+  readonly ai: UnitAi
 
   // ---- failing -----------------------------------------------------------------------------
 
@@ -267,6 +296,24 @@ export interface DetachedCtx extends PluginContext {
   scope: AccessScope
   /** As on `RequestCtx` — a value, so it survives the request that resolved it. */
   groups: readonly GroupRef[]
+}
+
+/**
+ * 403 `agent_outside_unit` unless the unit answering (`unitId`, absent on a core route) may start
+ * an agent of `agentUnit`: its own, a core agent, or one of a unit it `dependsOn` — the edge a
+ * domain reaches another through.
+ */
+function assertUnitReachesAgent(
+  units: readonly CoreUnit[],
+  unitId: string | undefined,
+  agentUnit: string
+): void {
+  if (unitId === undefined || agentUnit === CORE_UNIT_ID || agentUnit === unitId) return
+  if (units.find(u => u.id === unitId)?.dependsOn?.includes(agentUnit)) return
+  throw new ForbiddenError(
+    `The ${unitId} unit does not depend on ${agentUnit}, so it cannot start its agents`,
+    ERROR_CODES.agentOutsideUnit
+  )
 }
 
 /**
@@ -358,6 +405,18 @@ export function requestCtx(c: AppContext): RequestCtx {
     },
 
     realtime: route.realtime,
+    ai: unitAi(
+      {
+        db: route.db,
+        config: route.cfg,
+        platform,
+        units,
+        tracer: route.tracer,
+        ...(auth.actor && { actor: auth.actor }),
+        ...(unitId !== undefined && { unitId }),
+      },
+      route.tenantId
+    ),
 
     guard: (action, subject) => {
       guardPermission(c, action, subject)
@@ -386,6 +445,63 @@ export function requestCtx(c: AppContext): RequestCtx {
     storage: () => filesStorage(platform.storage),
     emit: tenantEmitter({ db: route.db, logger: route.logger, platform, units }, route.tenantId),
     durableObject: (namespace, key) => durableObject(namespace, route.tenantId, key),
+    startAgentRun: async input => {
+      // Function-scope, as `./agent-runs`: the agent runtime is reached only when a run starts.
+      const [{ agentDirectoryOf }, { startRun }] = await Promise.all([
+        import('@rocketflare/kit-agents/unit'),
+        import('@rocketflare/kit-agents/runs/run-actions'),
+      ])
+      const agents = agentDirectoryOf(units)
+      if (!agents.get(input.agentKey)) {
+        throw new BadRequestError(
+          `Unknown agent: ${String(input.agentKey)}`,
+          ERROR_CODES.validationFailed,
+          { agentKey: input.agentKey }
+        )
+      }
+      assertUnitReachesAgent(units, unitId, agents.unitOf(input.agentKey))
+      // A key would narrow an exclusive agent's one-per-organisation slot to one per key: a route
+      // the person drives could then run it many times at once.
+      if (input.concurrencyKey !== undefined && agents.get(input.agentKey)?.meta.exclusive) {
+        throw new BadRequestError(
+          `${String(input.agentKey)} is exclusive — one run at a time per organisation — so it takes no concurrencyKey`,
+          ERROR_CODES.agentExclusive,
+          { agentKey: input.agentKey }
+        )
+      }
+      let subject: RunSubject | null = null
+      if (input.subject) {
+        const parsed = runSubjectSchema.safeParse(input.subject)
+        if (!parsed.success) throw new ValidationError(parsed.error.issues, 'Invalid run subject')
+        subject = parsed.data
+      }
+      const run = await startRun(
+        {
+          db: route.db,
+          cfg: route.cfg,
+          runs: platform.runs,
+          tenantId: route.tenantId,
+          auth,
+          realtime: route.realtime,
+          defer: route.defer,
+          agents,
+          units,
+        },
+        {
+          agentKey: input.agentKey,
+          input: input.input,
+          subject,
+          strict: false,
+          inputFromRequester: false,
+          // The person's own: another member's key never answers (or reveals) this one's run.
+          ...(input.idempotencyKey !== undefined && {
+            idempotencyKey: `user:${auth.user.id}:${input.idempotencyKey}`,
+          }),
+          ...(input.concurrencyKey !== undefined && { concurrencyKey: input.concurrencyKey }),
+        }
+      )
+      return { runId: run.id, status: run.status, deduplicated: run.deduplicated === true }
+    },
 
     notFound: (message = 'Not found', code = ERROR_CODES.notFound) => {
       throw new NotFoundError(message, code)

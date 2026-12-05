@@ -157,10 +157,26 @@ export function bindableAgentsOpenTo(
  */
 export async function startRun(
   deps: RunStartDeps,
-  request: { agentKey: AgentKey; input: unknown; subject?: RunSubject | null; strict: boolean }
+  request: {
+    agentKey: AgentKey
+    input: unknown
+    subject?: RunSubject | null
+    strict: boolean
+    /**
+     * A unit route's keys (`RequestCtx.startAgentRun`), as a job's: one run ever per key, or one
+     * active run per key. The kit's own route sends neither.
+     */
+    idempotencyKey?: string
+    concurrencyKey?: string
+    /**
+     * The person typed `input` (`EnqueueRunInput.inputFromRequester`: its URLs become the run's
+     * `requesterUrls`). Default `true`, the kit's route; `false` when a unit's code built it.
+     */
+    inputFromRequester?: boolean
+  }
 ): Promise<CreateAgentRunResponse> {
   const { db, cfg, runs, tenantId, auth, realtime, defer, agents, units } = deps
-  const { agentKey, input, subject, strict } = request
+  const { agentKey, input, subject, strict, idempotencyKey, concurrencyKey } = request
   assertCan(auth.ability, 'create', 'AgentRun')
   assertCanOn(auth.ability, 'create', runToStart(auth, agents, agentKey))
   assertMayStart(auth, agents, agentKey)
@@ -171,9 +187,11 @@ export async function startRun(
     agentKey,
     input,
     userId: auth.user.id,
-    inputFromRequester: true,
+    inputFromRequester: request.inputFromRequester ?? true,
     realtime,
     subject,
+    ...(idempotencyKey !== undefined && { idempotencyKey }),
+    ...(concurrencyKey !== undefined && { concurrencyKey }),
   })
   if (deduplicated && !canSeeRun(auth, run)) {
     // Another member holds the exclusive slot: it is busy, and which run that is stays theirs.

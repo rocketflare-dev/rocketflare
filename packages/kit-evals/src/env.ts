@@ -22,7 +22,7 @@ import { evalProvider, evalReranker } from './providers'
 
 export const EVAL_MODEL = process.env.EVAL_MODEL || undefined
 export const EVAL_JUDGE_MODEL = process.env.EVAL_JUDGE_MODEL || undefined
-/** `--provider` / `--judge-provider`: `anthropic` (default, the platform key), `fireworks`, `gemini`. */
+/** `--provider` / `--judge-provider`: `anthropic` (default, the platform key), `fireworks`, `openai`, `gemini`. */
 export const EVAL_PROVIDER = evalProvider(process.env.EVAL_PROVIDER)
 export const EVAL_JUDGE_PROVIDER = evalProvider(process.env.EVAL_JUDGE_PROVIDER)
 /**

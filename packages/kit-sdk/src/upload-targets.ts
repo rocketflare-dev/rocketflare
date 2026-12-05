@@ -20,12 +20,26 @@ import {
 } from '@rocketflare/kit-core/files/upload-targets'
 import { ApiError, ValidationError } from '@rocketflare/kit-core/http/errors'
 import { guardPermission } from '@rocketflare/kit-core/http/middleware/internal/permissions'
+import type { AppContext } from '@rocketflare/kit-core/http/types'
+import { DomainUnavailableError } from '@rocketflare/kit-core/org/internal/domain-switch'
 import type { ZodType } from 'zod'
 import type { PluginBindings } from './types'
 import type { PluginConfirmedUpload, PluginUploadTarget } from './uploads'
 
 /** The runtime's raw bucket under a binding — `PluginConfirmedUpload.bucket`. */
 type RawUploadBucket = (env: PluginBindings, binding: string) => PluginConfirmedUpload['bucket']
+
+/**
+ * The upload routes are the kit's (`/api/uploads`), mounted under no unit: before a target's own
+ * code runs, the request becomes its unit's, as a unit's mount makes it — stamped (so the
+ * `RequestCtx` reads the unit's role and `startAgentRun` checks the unit's `dependsOn` edge) and
+ * behind the unit's door (404 `domain_unavailable` for a person it is not open to here).
+ */
+function enterUnit(c: AppContext, unitId: string): void {
+  c.set('unitId', unitId)
+  const auth = c.get('auth')
+  if (auth?.tenantId && !auth.domains.includes(unitId)) throw new DomainUnavailableError(unitId)
+}
 
 /** A plugin's declaration, adapted: its permission, its `RequestCtx`, its schema, its key rule. */
 export function adaptPluginUploadTarget(
@@ -42,6 +56,7 @@ export function adaptPluginUploadTarget(
       declared.bucket ? declared.bucket.name(c.env) : c.get('config').FILES_BUCKET_NAME,
     maxBytes: declared.maxBytes,
     async prepare(c, input) {
+      enterUnit(c, pluginId)
       guardPermission(c, declared.permission.action, declared.permission.subject)
       const contentType = orOctetStream(input.contentType)
       if (declared.contentTypes && !declared.contentTypes.includes(contentType)) {
@@ -94,6 +109,7 @@ export function adaptPluginUploadTarget(
       }
     },
     async confirm(c, upload) {
+      enterUnit(c, pluginId)
       const { requestCtx } = await import('./http')
       const answer = await declared.confirm(requestCtx(c), {
         uploadId: upload.uploadId,

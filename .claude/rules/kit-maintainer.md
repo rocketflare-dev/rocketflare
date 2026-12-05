@@ -115,6 +115,16 @@ Any edit under `packages/kit-*` (a README included) changes the release manifest
 `packages/kit-tools/release.json`. When `release.json` conflicts in a merge, never hand-merge it:
 take either side and run `pnpm kit:manifest` again.
 
+## Package tests run in copies
+
+A test under `packages/<id>/tests/` joins the gate of every app that patches or ejects `<id>`, so
+it asserts the checkout's own facts (its test ports from its compose file, its `replanted`
+record, its units, its sealed files as its patches leave them), never the kit repository's. A
+claim only the kit holds (the default ports, the kit's own tree, its exact makeup) goes in
+`apps/web/tests/kit-only/`; there is no per-test kit-only switch. kit.yml's `exit` job proves it:
+a renamed copy with moved test ports, an own-code folder, a replant record and a patch that adds a
+file runs every package's tests.
+
 ## Releases and the 0.x line
 
 - A 1.x app upgrades with `pnpm kit:upgrade`, which runs the target release's upgrader and lists

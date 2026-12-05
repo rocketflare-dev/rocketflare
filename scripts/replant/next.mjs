@@ -19,9 +19,12 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { consoleIo, EXIT, git, parseArgs, quote, realish } from './common.mjs'
+import { knownObsolete } from './known-obsolete.mjs'
 import {
   changedPaths,
   currentHome,
+  DATABASE_ITEM,
+  databaseEarly,
   groupOf,
   linkedItems,
   loadLoop,
@@ -36,6 +39,7 @@ import {
   seamHints,
 } from './next-lib.mjs'
 import { placeSkill } from './next-skill.mjs'
+import { publicFormsOf } from './public-forms.mjs'
 import { writeState } from './state.mjs'
 
 export const USAGE = `usage: node scripts/replant.mjs next <worktree> [--json] [--kind <kind|group>] [--id <id>]
@@ -162,7 +166,9 @@ async function render(state, wt, item, ctx) {
       )
       if (home?.package) {
         L.push(
-          `  the provenance carry made it a patch record on ${home.package} (no patch file yet): closed at another rung, and no other item patches ${home.package}, take the record out of .rocketflare.json \`ownership\` in this item`
+          existsSync(path.join(wt, 'patches', `${home.package}.patch`))
+            ? `  ${home.package} has a patch file now (patches/${home.package}.patch, another item's): its record stays; patch this edit into it, or close it at another rung`
+            : `  the provenance carry made it a patch record on ${home.package} (no patch file yet): closed at another rung, and no other item patches ${home.package}, take the record out of .rocketflare.json \`ownership\` in this item`
         )
       }
     }
@@ -214,6 +220,12 @@ async function render(state, wt, item, ctx) {
     L.push(
       `  1 obsolete  ${ev ? `${ev.addedIn} of ${ev.added} added line(s) are in the 1.0 file, ${ev.removedGone} of ${ev.removed} removed line(s) are gone from it${ev.likely ? ': 1.0 likely does it already, read both to be sure' : ''}` : 'no 1.0 file to compare'}`
     )
+    const diffText = s.diff && existsSync(s.diff) ? readFileSync(s.diff, 'utf8') : null
+    for (const k of knownObsolete(item.paths?.[0], diffText)) {
+      L.push(
+        `              obsolete: use ${k.use} (a known 0.x edit, ${k.id}; check it covers this one)`
+      )
+    }
     if (seams.length) {
       for (const h of seams) L.push(`  2 seam      ${h.seam}: ${h.where} (${h.doc})`)
     } else L.push('  2 seam      none known for this path: check seams.md beside the skill')
@@ -268,6 +280,8 @@ async function render(state, wt, item, ctx) {
       `  ${s.detail}`
     )
     if (s.candidates?.length) L.push(`  candidates: ${s.candidates.join(', ')}`)
+    for (const f of publicFormsOf(s.names))
+      L.push(`  public form of ${f.names.join(', ')}: ${f.use}`)
     if (s.moveTo)
       L.push(`  move to: ${moveHome(s)} (with the sealed edit that added it, if still open)`)
     if (s.helper) L.push(`  test-kit helper: ${s.helper}`)
@@ -361,7 +375,23 @@ async function render(state, wt, item, ctx) {
       )
     }
     if (item.id === 'carry:migrations:generate') {
+      const db = databaseEarly(state.items)
       L.push(
+        '',
+        ...(db.early
+          ? [
+              "Worked early: no open item edits a kit table, so the kit tables are 1.0's and the own ones are",
+              'carried: this migration is the one the app ends with. Once it is in, every later `done` runs its',
+              "kit tests on 1.0's schema. A later item that changes a table (an own table, a main commit)",
+              'generates again in that item. `db:generate` loads the schema files: if one fails on an import,',
+              'take that import item first (`next --id <id>`), then come back.',
+            ]
+          : [
+              `Last: open items edit a kit table (${db.blockers.join(', ')}), so the schema is final only after them.`,
+              'Until this item, the test database is built from the carried 0.x migrations: a kit test that reads a',
+              "column 1.0 added (`actor_kind`, a run's subject) fails. An item whose `done` fails only on that closes",
+              `with --tests-failing "${DATABASE_ITEM}: the test database lacks 1.0's columns until it", and finish's gate runs it again.`,
+            ]),
         '',
         "Generate from the composed schema (no database needed; with the app's local one up, `pnpm dev:db:up`,",
         'it also applies the migration to a scratch database), then check it:',

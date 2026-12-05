@@ -17,6 +17,7 @@
 import type { KitContracts } from '@rocketflare/kit-contracts/registry/contracts'
 import type { JobEnvelope } from '@rocketflare/kit-contracts/registry/jobs'
 import type { RealtimeEvent } from '@rocketflare/kit-contracts/registry/realtime'
+import type { Telemetry } from '../observability/telemetry'
 
 // ---- Jobs -----------------------------------------------------------------------------------
 
@@ -462,6 +463,12 @@ export interface Platform<Jobs extends JobsQueue = ValidatedJobs> {
   readonly mailer: Mailer | null
   /** Kit-only: the deployed code version's id, recorded on an agent run; absent locally. */
   readonly versionId: string | null
+  /**
+   * The APP's telemetry, not the runtime's: one more span sink per tracer and one more destination
+   * per log line (`../observability/telemetry.ts`). No runtime builder sets it; the app adds it
+   * where it builds its platform (`kit.platform`). Absent or `null` = the kit's sinks only.
+   */
+  readonly telemetry?: Telemetry | null
 }
 
 /** A platform with nothing in it — the state a bare test or a script starts from. */

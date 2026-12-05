@@ -10,10 +10,15 @@
  *   `pnpm-lock.yaml`).
  * - Any other config file: taken whole when the kit's side is unchanged from the pin to 1.0;
  *   otherwise a proposal (`git merge-file`, beside the state) and an item. Never merged in place.
+ *   No item where nothing of the app's is left to carry: a JSON file whose only change is its
+ *   `$schema` URL (it followed the installed tool's version; 1.0's lock pins its own), and the test
+ *   compose file and `.env.test` when the app changed only their ports (the dev-vars seam carried
+ *   those).
  *
  * Kit repository only.
  */
 import { formatJson } from '../../packages/kit-tools/src/repository/json-format.mjs'
+import { COMPOSE_TEST, ENV_TEST, onlyTestPorts } from './carry-dev-vars.mjs'
 import { leftover, sameText, threeWay } from './carry-lib.mjs'
 
 export const SECTIONS = Object.freeze([
@@ -32,16 +37,26 @@ const ELSEWHERE = new Set([
 ])
 
 /**
- * A `package.json` carried: `{ text, added, items }`. `base`, `ours`, `theirs` are the kit's file
- * at the pin (in the app's names), the app's and 1.0's. `items`: `{ key, title }` for each change
- * not taken.
+ * A `package.json` carried: `{ text, added, items, stale }`. `base`, `ours`, `theirs` are the kit's
+ * file at the pin (in the app's names), the app's and 1.0's; `history` the kit's file at earlier
+ * releases (in the app's names). `items`: `{ key, title }` for each change not taken. A field
+ * outside the sections whose value is the kit's own at some earlier release is no app change (a
+ * 0.x upgrader left the old wording behind): 1.0's is kept and the key is listed in `stale`.
  */
-export function carryPackageJson({ base, ours, theirs }) {
+export function carryPackageJson({ base, ours, theirs, history = [] }) {
   const P = JSON.parse(base ?? '{}')
   const O = JSON.parse(ours)
   const N = JSON.parse(theirs)
   const added = []
   const items = []
+  const stale = []
+  const earlier = history.flatMap(t => {
+    try {
+      return [JSON.parse(t)]
+    } catch {
+      return []
+    }
+  })
   for (const section of SECTIONS) {
     const o = O[section] ?? {}
     const p = P[section] ?? {}
@@ -80,6 +95,13 @@ export function carryPackageJson({ base, ours, theirs }) {
     // `bin` is the runtime-names seam's (the CLI's command name).
     if (SECTIONS.includes(key) || ['version', 'name', 'bin'].includes(key)) continue
     if (JSON.stringify(O[key]) !== JSON.stringify(P[key])) {
+      if (
+        O[key] !== undefined &&
+        earlier.some(e => JSON.stringify(e[key]) === JSON.stringify(O[key]))
+      ) {
+        stale.push(key)
+        continue
+      }
       items.push({
         key,
         title: `\`${key}\`: the app changed it (${JSON.stringify(O[key] ?? null)}); not carried`,
@@ -92,7 +114,24 @@ export function carryPackageJson({ base, ours, theirs }) {
         Object.entries(N[section]).sort(([a], [b]) => (a < b ? -1 : 1))
       )
   }
-  return { text: formatJson(N), added, items }
+  return { text: formatJson(N), added, items, stale }
+}
+
+/** A JSON text without its `$schema`, for comparing; null when it does not parse. */
+function withoutSchema(text) {
+  try {
+    const { $schema, ...rest } = JSON.parse(text ?? '')
+    return JSON.stringify(rest)
+  } catch {
+    return null
+  }
+}
+
+/** Whether the app's only change to a JSON file is its `$schema` URL. */
+export function onlySchemaChanged(base, ours) {
+  if (base == null || ours == null || sameText(base, ours)) return false
+  const b = withoutSchema(base)
+  return b !== null && b === withoutSchema(ours)
 }
 
 export const seam = {
@@ -104,6 +143,8 @@ export const seam = {
     const notes = []
     const covers = []
     let deps = false
+    const read = g => ({ [COMPOSE_TEST]: g(COMPOSE_TEST), [ENV_TEST]: g(ENV_TEST) })
+    const portsOnly = onlyTestPorts({ old: read(ctx.old), pin: read(ctx.pin) })
     for (const f of ctx.inventory.files) {
       if (f.class !== 'edited' || f.area !== 'config' || ELSEWHERE.has(f.path)) continue
       if (f.home?.kind !== 'scaffold' || f.home.path !== f.path) continue
@@ -119,7 +160,11 @@ export const seam = {
         continue
       }
       if (f.path.endsWith('package.json')) {
-        const r = carryPackageJson({ base, ours, theirs })
+        const r = carryPackageJson({ base, ours, theirs, history: ctx.pinHistory?.(f.path) ?? [] })
+        if (r.stale.length)
+          notes.push(
+            `${f.path}: ${r.stale.map(k => `\`${k}\``).join(', ')} held an earlier kit release's text, not the app's: 1.0's kept`
+          )
         if (r.added.length) {
           if (r.text !== theirs) writes.push({ path: f.path, text: r.text })
           notes.push(`${f.path}: added ${r.added.join(', ')}`)
@@ -132,6 +177,18 @@ export const seam = {
             })
           )
         if (r.items.length === 0) covers.push(f.id)
+        continue
+      }
+      if (portsOnly[f.path]) {
+        notes.push(`${f.path}: only the app's test ports, which the dev-vars seam carried`)
+        covers.push(f.id)
+        continue
+      }
+      if (f.path.endsWith('.json') && onlySchemaChanged(base, ours)) {
+        notes.push(
+          `${f.path}: only its \`$schema\` URL changed (the installed tool's version): 1.0's kept`
+        )
+        covers.push(f.id)
         continue
       }
       if (sameText(base, theirs)) {

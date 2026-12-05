@@ -33,7 +33,7 @@ export function databaseImplementation(
   })
   return {
     driver,
-    open: () => openDatabase(env(), appSchema),
+    open: options => openDatabase(env(), appSchema, options),
     openUnreachable: () =>
       openDatabase(
         {

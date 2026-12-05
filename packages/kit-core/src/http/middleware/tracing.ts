@@ -5,19 +5,23 @@
  * `waitUntil`, possibly before this flush runs) — and a flush in `waitUntil` AFTER the handler so
  * nothing is sent on the response path. A streaming route whose spans end after `next()` resolves
  * (the chat SSE route) flushes again itself before the stream closes; `flush()` on an empty batch
- * is a no-op and opens no connection, so both flushes are safe.
+ * is a no-op and opens no connection, so both flushes are safe. The app's own sink, when its
+ * platform carries telemetry, is made here too: inside whatever span the app's middleware opened.
  */
 import { createMiddleware } from 'hono/factory'
 import { ownConnectionSpanStore } from '../../observability/internal/span-store'
 import { tracerFor } from '../../observability/internal/tracing'
 import type { AppEnv } from '../types'
 import { deferOrAwait } from './database'
+import { platformOf } from './platform'
 
 export const tracerMiddleware = createMiddleware<AppEnv>(async (c, next) => {
   const cfg = c.get('config')
   const tracer = tracerFor(cfg, {
     logger: c.get('logger'),
     store: ownConnectionSpanStore(c.get('openDatabase') ?? null),
+    telemetry: platformOf(c).telemetry,
+    origin: { kind: 'request' },
   })
   c.set('tracer', tracer)
   try {

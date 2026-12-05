@@ -2,8 +2,8 @@
  * The eval kit — everything a suite imports. See docs/EVALS.md for the how-to and the
  * `rf-evals` skill's `reference.md` for the judge catalogue.
  */
-export { agentHarness } from './agent-target'
-export { chatHarness } from './chat-target'
+export { type AgentHarnessOptions, agentHarness } from './agent-target'
+export { type ChatHarnessOptions, chatHarness } from './chat-target'
 export {
   type Corpus,
   type CorpusDoc,
@@ -22,7 +22,7 @@ export {
   evalSkipReason,
   skipEvals,
 } from './env'
-export { type CorpusWorld, corpusWorld } from './fixtures'
+export { type CaseWorld, type CorpusWorld, corpusWorld } from './fixtures'
 export { judgeHarness } from './judge-harness'
 export {
   BudgetJudge,

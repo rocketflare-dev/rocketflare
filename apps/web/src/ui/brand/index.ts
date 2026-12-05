@@ -12,6 +12,10 @@
  *   tokens, so it follows a new palette until someone replaces it.
  * - `'type'`: the app's name and `tagline` set large on the panel, no picture.
  * - `'none'`: no panel at all, the form alone, centred. The choice for an app with no artwork.
+ *
+ * `AuthFrame` replaces the frame every page outside the shell draws in (sign-in, invitation,
+ * pending…): a component taking `AuthCardProps`, which may draw the kit's `KitAuthFrame` inside
+ * its own. `authHeaderTagline: true` shows the tagline beside the name in the kit frame's header.
  */
 
 import type { KitBrand } from '@rocketflare/kit-ui/kit-ui'

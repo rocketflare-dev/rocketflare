@@ -24,3 +24,8 @@ export interface Io {
   warn(...lines: string[]): void
 }
 export function consoleIo(): Io
+/**
+ * A 0.x upgrade not finished in the checkout at `root`: lines, empty when none. The one predicate
+ * `check` and `inventory` share.
+ */
+export function upgradeInFlight(root: string, version?: string | null): string[]

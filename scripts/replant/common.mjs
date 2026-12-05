@@ -9,7 +9,7 @@
  * stay byte for byte as they were.
  */
 import { spawnSync } from 'node:child_process'
-import { existsSync, realpathSync, statSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { deriveNames } from '../../packages/kit-tools/src/setup/internal/rename-lib.mjs'
@@ -250,4 +250,33 @@ export function consoleIo() {
     log: (...lines) => console.log(lines.join('\n')),
     warn: (...lines) => console.error(lines.join('\n')),
   }
+}
+
+/**
+ * A 0.x upgrade not finished in the copy's checkout: a plan its `--apply` wrote that `--continue`
+ * has not recorded, or an untracked reject. Lines, empty when none. A plan for a release below the
+ * copy's recorded `version` is a hop the copy has since gone past: an upgrader up to 0.51.3 marked
+ * no plan continued, so a copy that upgraded often keeps several, all finished. An empty or
+ * leftover `.upgrade/decisions/` is no upgrade. `check` and `inventory` both ask this, so they agree.
+ */
+export function upgradeInFlight(root, version) {
+  const found = []
+  const work = path.join(root, '.upgrade', 'work')
+  if (existsSync(work)) {
+    for (const d of readdirSync(work)) {
+      if (version && /^\d+\.\d+\.\d+$/.test(d) && compareVersions(d, version) < 0) continue
+      const file = path.join(work, d, 'plan.json')
+      if (!existsSync(file)) continue
+      try {
+        const plan = JSON.parse(readFileSync(file, 'utf8'))
+        if (plan.applied && !plan.continued)
+          found.push(`.upgrade/work/${d}: applied, not continued`)
+      } catch {
+        found.push(`.upgrade/work/${d}/plan.json is unreadable`)
+      }
+    }
+  }
+  const rej = git(root, ['ls-files', '--others', '--exclude-standard', '-z', '--', '*.rej'])
+  for (const f of rej.out.split('\0').filter(Boolean)) found.push(`${f}: a reject not resolved`)
+  return found
 }

@@ -1195,7 +1195,14 @@ function planReleasePatch(ctx, plan, id, request) {
   if (saved.error) return refuse(plan, `${PATCHES_DIR}/${id}.patch cannot be read (${saved.error})`)
   const report = verifyTree(ctx.root)
   const entry = report.packages?.find(p => p.id === id)
-  const unsaved = entry?.state === 'patched' && saved.exists ? entry.differences : []
+  // An edit the patch does not hold is a file that differs from the release AND from the release
+  // plus the patch. A patched file put back to the release's bytes (`git checkout -- packages/<id>`
+  // before the patch was committed) differs only from the patched side: releasing loses nothing.
+  const fromRelease = new Set(differences.map(d => `${PACKAGES_DIR}/${id}/${d.file}`))
+  const unsaved =
+    entry?.state === 'patched' && saved.exists
+      ? entry.differences.filter(d => fromRelease.has(d.path))
+      : []
   if (unsaved.length && !request.discard) {
     return refuse(
       plan,

@@ -73,6 +73,8 @@ export const LOGIN_ERROR_COPY: Record<string, string> = {
     'Your organisation requires single sign-on for this email address. Sign in with it to continue.',
   domain_unavailable:
     'This way of signing in is turned off for your organisation. Sign in another way, or ask an administrator to turn it back on.',
+  email_domain_not_allowed:
+    "This app is only for your organisation's email addresses. Sign in with your work account.",
 }
 const GENERIC_LOGIN_ERROR = 'Sign in failed. Please try again.'
 

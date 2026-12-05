@@ -560,6 +560,18 @@ has a row with `external_org_id` = the org id.
 `UPDATE users SET is_global_admin = true WHERE email = '…'` — or every sign-up parks on `/pending`
 with nobody to approve it (`SIGNUP_MODE=invite_only` default). Verify: `/admin` is reachable.
 
+### 2.4b Only your organisation's addresses (`ALLOWED_EMAIL_DOMAINS`)
+`ALLOWED_EMAIL_DOMAINS=acme.com,acme.co.uk` (comma-separated, any case, a leading `@` dropped) lets
+only those domains sign in, by every method, and be invited. The match is exact: `acme.com` does
+not admit `eu.acme.com`, list it too. `BOOTSTRAP_ADMIN_EMAILS` addresses always get in. With one
+domain, Google and Microsoft open on that organisation's accounts; Google also has to say the
+account belongs to that Workspace, so a personal Google account using a company address is refused;
+Microsoft has to have verified the domain in the organisation's directory.
+Turning it on stops the API keys and AI-client connections of people outside it, but does not end
+their sessions: block them in `/admin` to sign them out now. Absent: every domain, as
+before. Verify: a magic link requested for another domain never arrives, and inviting one answers
+"Only addresses at … can be invited".
+
 ### 2.5 AI — chat, agents, embeddings
 Resolution (`docs/CONCEPTS.md` §9): a per-agent assignment → the tenant's default provider in
 Settings → AI → the platform `ANTHROPIC_API_KEY` → **Workers AI through the `AI` binding**. That last

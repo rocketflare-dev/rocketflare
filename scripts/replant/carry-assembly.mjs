@@ -6,7 +6,9 @@
  * `export * from`, an element of an exported array) and the rest of the file is the kit's, those
  * entries are added to 1.0's file, parsed with `oxc-parser`; otherwise a proposal
  * (`git merge-file`, written beside the state, never into the tree) and an item. An entry the
- * app removed that 1.0 still has is an item, never a silent removal. Kit repository only.
+ * app removed that 1.0 still has is an item, never a silent removal. A file whose only change of
+ * registrations is the removal of the kit's examples (`examples remove`, which the plant made in
+ * 1.0's tree too) is no item: 1.0's file is kept. Kit repository only.
  */
 import { leftover, normWs, parseTs, sameText, splice, threeWay, unwrap } from './carry-lib.mjs'
 
@@ -63,12 +65,20 @@ export function assemblyOf(file, text) {
   return { imports, exportAll, arrays, skeleton: normWs(splice(text, masks)) }
 }
 
+/** The spellings an example id takes in code: `example-hr`, `exampleHr`, `example_hr`. */
+export function exampleForms(id) {
+  const camel = id.replace(/[-_]([a-z0-9])/g, (_, c) => c.toUpperCase())
+  return [...new Set([id, camel, id.replaceAll('-', '_')])]
+}
+
 /**
  * One assembly file carried, pure: `{ text?, how, added, leftovers, proposal? }`. `how` is
  * `unchanged` (the app did not edit it), `whole` (the kit's side is unchanged: the app's file),
- * `merged` (the app's entries added to 1.0's), or `proposal`.
+ * `examples` (the app only removed the kit's examples, as the plant did: 1.0's file),
+ * `merged` (the app's entries added to 1.0's), or `proposal`. `examples` are the ids of the
+ * pin's example surfaces.
  */
-export function carryAssembly({ file, base, ours, theirs }) {
+export function carryAssembly({ file, base, ours, theirs, examples = [] }) {
   const none = { how: 'unchanged', added: [], leftovers: [] }
   if (ours === null || ours === undefined || sameText(ours, base)) return none
   if (theirs === null || theirs === undefined) {
@@ -107,6 +117,26 @@ export function carryAssembly({ file, base, ours, theirs }) {
     N = assemblyOf(file, theirs)
   } catch {
     return proposal()
+  }
+  const keys = a => [
+    ...a.imports.map(i => i.key),
+    ...a.exportAll.map(i => i.key),
+    ...Object.entries(a.arrays).flatMap(([name, arr]) =>
+      arr.elements.map(e => `${name}: ${e.key}`)
+    ),
+  ]
+  const forms = examples.flatMap(exampleForms)
+  const ok = new Set(keys(O))
+  const pk = new Set(keys(P))
+  const gained = [...ok].filter(k => !pk.has(k))
+  const lost = [...pk].filter(k => !ok.has(k))
+  if (
+    forms.length &&
+    gained.length === 0 &&
+    lost.length > 0 &&
+    lost.every(k => forms.some(f => k.includes(f)))
+  ) {
+    return { text: theirs, how: 'examples', added: [], leftovers: [] }
   }
   if (O.skeleton !== P.skeleton) return proposal()
   const edits = []
@@ -193,6 +223,9 @@ export const seam = {
         base: ctx.pin(file),
         ours: ctx.old(file),
         theirs: ctx.now(file),
+        examples: (ctx.pinManifest?.surfaces ?? [])
+          .filter(s => s.kind === 'example')
+          .map(s => s.id),
       })
       if (r.how === 'unchanged') continue
       const id = ctx.inventoryId(file)
@@ -200,6 +233,8 @@ export const seam = {
         writes.push({ path: file, text: r.text })
       if (r.how === 'whole')
         notes.push(`${file}: the app's, taken whole (the kit's side is unchanged since the pin)`)
+      if (r.how === 'examples')
+        notes.push(`${file}: the app only removed the kit's examples, as the plant did: 1.0's kept`)
       if (r.how === 'merged') notes.push(`${file}: added ${r.added.join('; ') || 'nothing'}`)
       leftovers.push(...r.leftovers.map(l => ({ ...l, ...(id ? { inventory: id } : {}) })))
       if (id && r.leftovers.length === 0) covers.push(id)

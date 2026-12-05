@@ -92,6 +92,11 @@ describe.skipIf(!HAS_OLD_RELEASE)('replant carry (needs the 0.51.4 tag in this c
     )
     expect(phases.split('\n').filter(Boolean).reverse()).toEqual(SEAMS.map(id => `carry/${id}`))
     expect(git(a.wt, 'status', '--porcelain')).toBe('')
+    // A seam that wrote nothing makes no empty commit: it is recorded in the next one's trailers.
+    const commits = git(a.wt, 'rev-list', `${planted}..HEAD`).split('\n').filter(Boolean)
+    expect(commits.length).toBeLessThan(SEAMS.length)
+    for (const c of commits)
+      expect(git(a.wt, 'diff-tree', '--no-commit-id', '--name-only', '-r', c), c).not.toBe('')
 
     // What each seam carried.
     expect(read(a.wt, 'apps/web/src/brand.ts')).toContain("name: 'Acme Helpdesk'")
@@ -180,7 +185,12 @@ describe.skipIf(!HAS_OLD_RELEASE)('replant carry (needs the 0.51.4 tag in this c
     expect(done.out).toContain('✔ ci: ')
     expect(git(b.wt, 'rev-parse', 'HEAD^{tree}')).toBe(git(a.wt, 'rev-parse', 'HEAD^{tree}'))
     const phases = git(b.wt, 'log', '--format=%(trailers:key=Replant-Phase,valueonly)', '-12')
-    expect(phases.split('\n').filter(Boolean).reverse()).toEqual(SEAMS.map(id => `carry/${id}`))
+    expect(
+      phases
+        .split('\n')
+        .filter(l => l.startsWith('carry/'))
+        .reverse()
+    ).toEqual(SEAMS.map(id => `carry/${id}`))
     const ids = (wt: string) =>
       state(wt)
         .items.map((i: any) => `${i.id} ${i.state}`)

@@ -23,6 +23,7 @@
  */
 import { z } from 'zod'
 import { agentArtifactEventDataSchema, agentArtifactSchema } from '../ai/artifacts'
+import type { ModelCallOptions } from '../ai/config'
 import { type MaxAutonomy, maxAutonomySchema } from '../ai/governance'
 import { agentDecisionEventDataSchema, agentRunDecisionSchema } from '../ai/internal/decisions'
 import {
@@ -144,6 +145,15 @@ export interface AgentMeta<Input = unknown, Output = unknown> {
    * offered already do. Absent = no ceiling.
    */
   maxAutonomy?: MaxAutonomy
+  /**
+   * Model options for every model call of every run of this agent: `ctx.chat.client`, the tool
+   * loop and `ctx.decide` (`ModelCallOptions`, `@rocketflare/kit-contracts/ai/config`). A call's
+   * own options sit on top, and can only tighten these: `privacy: 'strict'` here makes every call
+   * strict and the run's journal (`agent_run_turns`) is deleted when it settles; `requireConfigured`
+   * here holds for every call. A call's `temperature` wins over this one. Absent, every call is as
+   * it always was.
+   */
+  modelCall?: ModelCallOptions
 }
 
 export const AGENT_VERSION_CHANGE_POLICIES = ['continue', 'fail', 'rerun'] as const

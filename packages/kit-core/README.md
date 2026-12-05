@@ -91,7 +91,7 @@ This package's public modules, by folder:
 - root: `unit`, `config`, `schema`, `relations`
 - `activity/`: `activity` · `admin/`: `admin-console` · `config/`: `build`, `registry` · `db/`:
   `client` · `events/`: `registry` · `features/`: `flags` · `files/`: `files`, `upload-targets`, `uploads` · `home/`: `home` ·
-  `jobs/`: `validated-jobs` · `notifications/`: `notifications` · `observability/`: `logger` ·
+  `jobs/`: `validated-jobs` · `notifications/`: `notifications` · `observability/`: `logger`, `telemetry` ·
   `realtime/`: `ws-router` · `units/`: `live-record`, `units` · `platform/`: `host`, `types`
 - `http/`: `api-prefixes`, `errors`, `pagination`, `route-helpers`, `router`, `types`, `validate`;
   `http/middleware/`: every middleware but `internal/`

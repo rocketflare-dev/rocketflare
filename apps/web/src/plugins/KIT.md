@@ -248,15 +248,16 @@ the CLI command `<id>`; skills `<id>` / `<id>-<what>`; AG-UI CUSTOM events `<id>
   `event.id` — delivery is at-least-once); start agents with `triggers` / `bindable` on the agent
   (`eventTrigger` / `eventBinding`), and a picker's stored choice with `eventCtx(ctx).startBoundAgent`
   — never an agent key from a visitor's payload. Worked example: `example-feature/events/`.
-- **`ctx.startAgentRun`** (`JobCtx`, `CronCtx`, `EmailCtx`, `PublicCtx`) starts a run from the
-  background through the route's own gates; each refusal throws. **A job always passes an
+- **`ctx.startAgentRun`** (`JobCtx`, `CronCtx`, `EmailCtx`, `PublicCtx`; `RequestCtx` as the
+  person, reaching only its unit's, core's and `dependsOn` agents) starts a run through the route's
+  own gates; each refusal throws. **A job always passes an
   `idempotencyKey` naming the work** (`receipt:<documentId>`, never the message id). Never insert
   into `agent_runs` or call `AGENT_RUN_WORKFLOW`. It finds the agent in the app's agents as the
   context's `units` carry them (the agents unit's directory): a context a test assembles with a
   list of its own (`units: []`) throws `AgentDirectoryMissingError` when it starts a run, so build
   it with the `@testkit/unit` builders, which pass the app's. A run about one of your records passes
-  `subject: { type: '<id>:<name>', id }` (the type your query-key root uses): the kit then nudges
-  that root on each of the run's state changes, to the people who may see the run. One active
+  `subject: { type: '<id>:<name>', id }` (the type your query-key root uses): the kit nudges
+  that root on each state change of the run, to those who may see it. One active
   run per record is `concurrencyKey: '<type>:<id>'` — a subject alone locks nothing.
 - **"After this run, run that one" is a trigger on the kit's `KIT_RUN_SETTLED_EVENT`**
   (`@rocketflare/shared/plugins/api`): `eventTrigger(KIT_RUN_SETTLED_EVENT, { where: run =>
@@ -264,19 +265,19 @@ the CLI command `<id>`; skills `<id>` / `<id>-<what>`; AG-UI CUSTOM events `<id>
   starts it as the settled run's requester, about its subject, once per settle, refused as that
   person's own start would be, and stops a chain at `RUN_FOLLOW_UP_MAX_DEPTH`. You hear the
   settles of your own unit's runs and of the units you `dependsOn`; the payload is identifiers
-  only (read the run by id for more). Never emit a `kit.` event: it is refused. Worked example:
+  only (read the run by id for more). Worked example:
   `example-sales/server/lead-follow-up-agent.ts`.
 - **Inside an agent, `ctx.nudge('<id>:<name>', id?)`** tells open tabs a record the run changed
   moved (tenant-wide, like `RequestCtx.nudge`); a name outside your `<id>:` throws. `ctx.subject`
-  is the record the run is about, or `null`.
+  is the run's record, or `null`.
 - **A streamed answer is `return streamChat(c, { promptKey, feature, message, tools, … })`**
   (`@/plugins/api`), never a hand-built stream: `promptKey` is one of YOUR `prompts` (its owner is
   the namespace), `feature` is `<id>` / `<id>:x` / `<id>.x`, `tools` is a BUILDER called inside the
   stream with a `StreamChatToolCtx` (the stream's `db` + `emit`), and every CUSTOM event goes
   through `emit('<id>.x', value)` — another name, or `kit.`, ends the run with `RUN_ERROR`
   `invalid_custom_event`. Validate the body and do anything else that can fail BEFORE calling it.
-  Test it with `scriptPlatformChat(env, turns)` from `@testkit/integration`, never a `vi.mock` of
-  the resolver.
+  Test it with `scriptPlatformChat(env, turns)` (`@testkit/integration`), never a mocked resolver.
+  One typed answer, no stream: `ctx.ai.structured({ promptKey, feature, input, schema })`.
 - **A route serving a PDF or raster image a page frames calls `ctx.embeddable(row.contentType)`** —
   the type from YOUR row, before any 304 early return; only an `EMBEDDABLE_MIME_TYPES` type or an
   `EMBEDDABLE_IMAGE_MIME_TYPES` raster image (never SVG) is let through

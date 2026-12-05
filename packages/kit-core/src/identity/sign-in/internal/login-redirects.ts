@@ -33,6 +33,8 @@ export type LoginErrorCode =
    * (Settings → Domains); the kit's own methods still sign the person in.
    */
   | 'domain_unavailable'
+  /** The address's domain is not one `ALLOWED_EMAIL_DOMAINS` lists. */
+  | 'email_domain_not_allowed'
 
 /** A browser navigation a sign-in flow decided on; the route answers `c.redirect(location, status)`. */
 export interface AuthRedirect {

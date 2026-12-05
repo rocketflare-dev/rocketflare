@@ -26,7 +26,7 @@
 import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { appFileFor, separate } from '../../packages/kit-tools/src/upgrade/guidance-split.mjs'
+import { appFileFor } from '../../packages/kit-tools/src/upgrade/guidance-split.mjs'
 import { createFilePatch } from '../../packages/kit-tools/src/upgrade/unified-diff.mjs'
 import {
   CLASSES,
@@ -51,7 +51,7 @@ import {
   textHash,
   tierOf,
 } from './classify.mjs'
-import { isEntry } from './common.mjs'
+import { isEntry, upgradeInFlight } from './common.mjs'
 import {
   blobDiffCounts,
   commitOf,
@@ -64,6 +64,7 @@ import {
   tryGit,
   workingStatus,
 } from './git-read.mjs'
+import { separateNormalised } from './guidance-lib.mjs'
 import {
   createFormatter,
   loadPinRename,
@@ -245,6 +246,13 @@ export function layoutBase(kitDir, target = 'HEAD') {
  * were cut) would otherwise be placed by whatever folder rule holds its OLD path, and the layout
  * would disagree with git about a path it was never written for. Given `pin`, a pin path is first
  * followed through git's renames from the pin to that tree, then placed.
+ *
+ * That tree can already hold some of the packages (the first commit making `kit-core`'s manifest
+ * came after the move of `kit-ui`'s hooks and `kit-core`'s permissions): a pin path git followed
+ * into `packages/` there is placed already, and is followed on through git's renames from that
+ * tree to the target. A kit example plugin's file (`apps/web/src/plugins/<id>/…`) that git lost is
+ * looked for in its 1.0 package, `packages/plugin-<id>/`: the same path, under `src/`, or the one
+ * file of its name in the package's `src/` (`pluginPackageHome`).
  */
 export async function kitLayoutHome(kitDir = KIT_ROOT, { pin = null, target = 'HEAD' } = {}) {
   const at = rel => pathToFileURL(path.join(kitDir, rel)).href
@@ -258,6 +266,14 @@ export async function kitLayoutHome(kitDir = KIT_ROOT, { pin = null, target = 'H
   const base = pin ? layoutBase(kitDir, target) : null
   const before =
     base && commitOf(kitDir, pin) !== base ? renameMap(kitDir, pin, base).renamed : null
+  let after = null
+  let targetFiles = null
+  const filesOfTarget = () => {
+    if (targetFiles) return targetFiles
+    const r = tryGit(kitDir, ['ls-tree', '-r', '--name-only', target])
+    targetFiles = r.ok ? r.out.split('\n').filter(Boolean) : []
+    return targetFiles
+  }
   const place = p => {
     const rows = (tests.get(p) ?? []).filter(t => t.home !== 'kit-only')
     if (rows.length > 0) return rows.length === 1 ? rows[0].to : rows.map(t => t.to)
@@ -276,9 +292,30 @@ export async function kitLayoutHome(kitDir = KIT_ROOT, { pin = null, target = 'H
     base,
     layout(p) {
       const then = before?.get(p)?.to
-      return place(then ?? p)
+      if (then?.startsWith('packages/')) {
+        after ??= renameMap(kitDir, base, target)
+        return after.renamed.get(then)?.to ?? then
+      }
+      return place(then ?? p) ?? (pin ? pluginPackageHome(p, filesOfTarget()) : null)
     },
   }
+}
+
+/**
+ * A kit example plugin's 0.x host file (`apps/web/src/plugins/<id>/<rest>`) in its 1.0 package
+ * (`packages/plugin-<id>/`), among `files` (the target's): `<rest>` there, or under `src/`, or the
+ * one file of `<rest>`'s name under `src/`. Null when none, or the name is not unique.
+ */
+export function pluginPackageHome(p, files) {
+  const m = /^apps\/web\/src\/plugins\/([^/]+)\/(.+)$/.exec(p)
+  if (!m) return null
+  const pkg = `packages/plugin-${m[1]}/`
+  const inPackage = files.filter(f => f.startsWith(pkg) && !f.startsWith(`${pkg}scaffold/`))
+  if (!inPackage.length) return null
+  for (const c of [`${pkg}${m[2]}`, `${pkg}src/${m[2]}`]) if (inPackage.includes(c)) return c
+  const name = path.posix.basename(m[2])
+  const same = inPackage.filter(f => f.startsWith(`${pkg}src/`) && path.posix.basename(f) === name)
+  return same.length === 1 ? same[0] : null
 }
 
 /**
@@ -363,11 +400,36 @@ function diffCounts(patch) {
   return { added, removed }
 }
 
+/** The line-comment openers of a file kind, by extension: null for a kind whose comments are not read. */
+function commentStarts(rel) {
+  if (/\.(?:[cm]?[jt]sx?|css)$/.test(rel)) return ['//', '/*', '*']
+  if (/\.(?:toml|ya?ml|sh)$/.test(rel) || /(^|\/)\.(?:gitignore|env[\w.]*)$/.test(rel)) return ['#']
+  return null
+}
+
+/**
+ * True when every line a formatted diff adds or removes is a comment line or blank: a line whose
+ * text starts with a comment opener of the file's kind (\`commentStarts\`). Conservative on purpose:
+ * a code line with a changed trailing comment is an edit, and a \`//\` inside a string is never
+ * read as one.
+ */
+export function commentOnlyPatch(rel, patch) {
+  const starts = commentStarts(rel)
+  if (!starts || !patch) return false
+  const changed = patch
+    .split('\n')
+    .filter(l => /^[+-]/.test(l) && !/^(?:\+\+\+|---)( |$)/.test(l))
+    .map(l => l.slice(1).trim())
+  return changed.length > 0 && changed.every(l => l === '' || starts.some(s => l.startsWith(s)))
+}
+
 /**
  * Compare many kit/copy pairs: `pairs` of `{ key, rel, kit, copy, kitOid, copyOid }` where `kit`
  * and `copy` are Buffers (or undefined). Answers key → `{ identical, via, kitText, copyText,
- * kitNormal, copyNormal, patch }`: `via` is `bytes`, `translated`, `formatted` or `whitespace`
- * for an identical pair, and `patch` the formatted diff of an edited one.
+ * kitNormal, copyNormal, patch }`: `via` is `bytes`, `translated`, `formatted`, `whitespace` or
+ * `comments` for an identical pair, and `patch` the formatted diff of an edited one. `comments`:
+ * the copy changed comment lines only (\`commentOnlyPatch\`); the pair keeps its \`patch\`, so the
+ * report shows what 1.0's file drops.
  */
 export function comparePairs(pairs, { translate, isBinary, formatter }) {
   const results = new Map()
@@ -412,6 +474,16 @@ export function comparePairs(pairs, { translate, isBinary, formatter }) {
       results.set(p.key, { identical: true, via: 'whitespace', ...hashes })
     } else {
       const patch = createFilePatch(p.rel, kitNormal, copyNormal)
+      if (commentOnlyPatch(p.rel, patch)) {
+        results.set(p.key, {
+          identical: true,
+          via: 'comments',
+          ...hashes,
+          patch,
+          edit: diffCounts(patch),
+        })
+        continue
+      }
       results.set(p.key, {
         identical: false,
         via: null,
@@ -630,7 +702,9 @@ export async function takeInventory(options) {
         continue
       }
       if (c.identical) {
-        files.push(record(p, 'identical', { area: areaOf(p), evidence }))
+        // Comment lines only: identical, the copy's comments kept in its diff for the report.
+        const comments = c.via === 'comments' ? { patch: c.patch, edit: c.edit } : {}
+        files.push(record(p, 'identical', { area: areaOf(p), evidence, ...comments }))
         continue
       }
       const regen = regeneratedKind(p)
@@ -669,7 +743,12 @@ export async function takeInventory(options) {
     }
 
     // ---- guidance: the copy's own text, against every kit release up to the pin
-    splitGuidance(guidanceFiles, { kitDir, pin, translate })
+    splitGuidance(guidanceFiles, {
+      kitDir,
+      pin,
+      translate,
+      domains: [names.domain].filter(Boolean),
+    })
 
     // ---- kit files the copy does not have
     const surfaces = pinManifest.surfaces ?? []
@@ -685,6 +764,8 @@ export async function takeInventory(options) {
         })
       )
     }
+
+    markFormerKit(files, { kitDir, pin, kitPin, copyTree, readCopy, readKit, translate })
 
     files.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : a.class < b.class ? -1 : 1))
     const ids = new Set()
@@ -710,8 +791,8 @@ export async function takeInventory(options) {
           unmerged: status.unmerged,
         },
         midUpgrade: atRef
-          ? { active: false, rejects: [], decisions: false, unmerged: [], upgradeFolder: false }
-          : midUpgrade(copy, status),
+          ? { active: false, lines: [], rejects: [], unmerged: [], upgradeFolder: false }
+          : midUpgrade(copy, status, prov.manifest.kit?.version ?? null),
       },
       kit: {
         dir: kitDir,
@@ -882,8 +963,56 @@ function pluginRecord(p, plugin, entry, up, c) {
   })
 }
 
+/**
+ * The copy's own files at a path the kit had in an earlier release and removed before the pin: an
+ * old upgrade that never deleted them left them (three to fifty-seven per copy in the survey: old
+ * tests, provisioning helpers). Each such \`own\` record gains \`formerKit: { release, same }\`:
+ * the last release before the pin that had the path, and whether the copy's text is one an
+ * earlier release had, in the copy's names. The loop offers them for dropping (\`former-kit\`); they are still
+ * carried as the app's, so nothing is lost until the agent drops them. In place.
+ */
+export function markFormerKit(
+  files,
+  { kitDir, pin, kitPin, copyTree, readCopy, readKit, translate }
+) {
+  const own = files.filter(f => f.class === 'own' && !kitPin.has(f.path))
+  if (!own.length) return
+  const tags = releaseTags(kitDir).filter(
+    t => pin.version === null || compareVersions(t, pin.version) < 0
+  )
+  const last = new Map()
+  const oids = new Map()
+  const wanted = new Set(own.map(f => f.path))
+  for (const tag of tags) {
+    const tree = lsTree(kitDir, tag)
+    for (const p of wanted) {
+      const e = tree.get(p)
+      if (!e) continue
+      last.set(p, tag)
+      oids.set(p, new Set([...(oids.get(p) ?? []), e.oid]))
+    }
+  }
+  if (!last.size) return
+  const marked = own.filter(f => last.has(f.path))
+  const kitBlobs = readKit([...new Set(marked.flatMap(f => [...oids.get(f.path)]))])
+  const copyBlobs = readCopy(marked.map(f => copyTree.get(f.path).oid))
+  for (const f of marked) {
+    const copyOid = copyTree.get(f.path).oid
+    const copyText = copyBlobs.get(copyOid)?.toString('utf8')
+    // The same as ANY earlier release had it: a copy keeps the text of the release it last took.
+    const same = [...oids.get(f.path)].some(oid => {
+      if (oid === copyOid) return true
+      const kitText = kitBlobs.get(oid)?.toString('utf8')
+      return (
+        kitText !== undefined && copyText !== undefined && translate(f.path, kitText) === copyText
+      )
+    })
+    f.formerKit = { release: last.get(f.path), same }
+  }
+}
+
 /** Guidance split, in place: each record gains `guidance: { appChars, editedChars, kitBlocks, … }`. */
-function splitGuidance(items, { kitDir, pin, translate }) {
+function splitGuidance(items, { kitDir, pin, translate, domains = [] }) {
   if (items.length === 0) return
   const tags = releaseTags(kitDir).filter(
     t => pin.version === null || compareVersions(t, pin.version) <= 0
@@ -898,7 +1027,7 @@ function splitGuidance(items, { kitDir, pin, translate }) {
       .map(r => blobs.get(`${r}:${rec.path}`))
       .filter(Boolean)
       .map(b => translate(rec.path, b.toString('utf8')))
-    const s = separate(copyText ?? '', kitTexts)
+    const s = separateNormalised(copyText ?? '', kitTexts, { domains })
     const chars = blocks => blocks.reduce((n, b) => n + b.text.length, 0)
     rec.guidance = {
       releases: kitTexts.length,
@@ -925,14 +1054,18 @@ function surfacesRemoved(surfaces, copyTree, isKitOnly) {
   return out
 }
 
-/** Signs the copy is in the middle of a 0.x upgrade. */
-function midUpgrade(copy, status) {
+/**
+ * Signs the copy is in the middle of a 0.x upgrade: `check`'s own predicate (`upgradeInFlight`),
+ * so the two never disagree, plus unmerged paths. A leftover `.upgrade/` folder, an empty
+ * `.upgrade/decisions/` among it, is no upgrade.
+ */
+function midUpgrade(copy, status, version) {
+  const lines = upgradeInFlight(copy, version)
   const rejects = status.untracked.filter(p => p.endsWith('.rej'))
-  const decisions = existsSync(path.join(copy, '.upgrade', 'decisions'))
   return {
-    active: rejects.length > 0 || decisions || status.unmerged.length > 0,
+    active: lines.length > 0 || status.unmerged.length > 0,
+    lines,
     rejects,
-    decisions,
     unmerged: status.unmerged,
     upgradeFolder: existsSync(path.join(copy, '.upgrade')),
   }
@@ -972,8 +1105,9 @@ function pluginSummary(plugins, files) {
  * takes in from this inventory, one item each. Every edited kit file (code and config) is an item,
  * an edit item or a carry's leftover in its place, however small or seam-tagged (`quick` counts
  * those, which settle fastest); every changed kit test; every guidance file with text resembling
- * the kit's (a review item: the app's own text is carried without one); every edited file of a
- * plugin with an upstream. The rewriter's import items are counted when it runs (`status`).
+ * the kit's (a review item: the app's own text is carried without one); every edited file of a kit
+ * example plugin. An edited file of a plugin with its own repository is counted apart
+ * (\`pluginsDeferred\`): the plugins step keeps it in the tree as a deferred item. The rewriter's import items are counted when it runs (`status`).
  */
 export function summarise(files, tracked) {
   const count = pred => files.filter(pred).length
@@ -993,9 +1127,13 @@ export function summarise(files, tracked) {
     f => (f.guidance?.appBlocks ?? 0) + (f.guidance?.editedBlocks ?? 0) > 0
   )
   const agentGuidance = guidance.filter(f => (f.guidance?.editedBlocks ?? 0) > 0)
-  const agentPlugins = files.filter(
+  // An edit to a kit example plugin is an item; an edit to a plugin from its own repository is
+  // kept in the tree and deferred to the plugin's next upgrade (\`plugins\`), so not loop work.
+  const editedPlugins = files.filter(
     f => f.class === 'plugin' && f.plugin.status === 'edited' && f.plugin.origin !== 'app'
   )
+  const agentPlugins = editedPlugins.filter(f => f.plugin.origin === 'kit')
+  const deferredPlugins = editedPlugins.filter(f => f.plugin.origin !== 'kit')
   const agentItems = edited.length + tests.length + agentGuidance.length + agentPlugins.length
   return {
     tracked,
@@ -1014,6 +1152,10 @@ export function summarise(files, tracked) {
       files.filter(f => f.class === 'own'),
       f => f.kind
     ),
+    formerKit: {
+      all: count(f => f.class === 'own' && f.formerKit),
+      same: count(f => f.class === 'own' && f.formerKit?.same),
+    },
     edited: {
       all: edited.length,
       code: code.length,
@@ -1065,6 +1207,7 @@ export function summarise(files, tracked) {
       tests: tests.length,
       guidance: agentGuidance.length,
       plugins: agentPlugins.length,
+      pluginsDeferred: deferredPlugins.length,
     },
     mechanicalShare: inCopy.length === 0 ? 1 : round(1 - agentItems / inCopy.length),
   }
@@ -1111,8 +1254,8 @@ export function renderReport(report) {
   if (report.copy.midUpgrade.active) {
     const m = report.copy.midUpgrade
     lines.push(
-      `MID-UPGRADE: ${m.rejects.length} *.rej file(s)${m.decisions ? ', .upgrade/decisions/' : ''}` +
-        `${m.unmerged.length ? `, ${m.unmerged.length} unmerged path(s)` : ''}: finish or abandon that upgrade first`
+      `MID-UPGRADE: ${[...m.lines, ...(m.unmerged.length ? [`${m.unmerged.length} unmerged path(s)`] : [])].join('; ')}: ` +
+        'finish or abandon that upgrade first'
     )
   }
   lines.push(
@@ -1122,6 +1265,7 @@ export function renderReport(report) {
     `| Tracked files | ${s.tracked} |`,
     `| (a) identical, dropped | ${s.identical.all} (${pct(s.identical.share)}; ${kv(s.identical.via)}) |`,
     `| (b) own, carried | ${Object.values(s.own).reduce((a, b) => a + b, 0)} (${kv(s.own)}) |`,
+    `|  at a former kit path (offered for dropping) | ${s.formerKit.all} (${s.formerKit.same} as an earlier release had it) |`,
     `| (c) edited kit code and config | ${s.edited.all} (code ${s.edited.code}, config ${s.edited.config}) |`,
     `|  code by 1.0 home | scaffold ${s.edited.scaffold}, sealed ${s.edited.sealed}, gone ${s.edited.gone}${s.edited.pluginPackage ? `, plugin package ${s.edited.pluginPackage}` : ''} |`,
     `|  code seam-tagged / kit side <= 10 lines | ${s.edited.seamTagged} / ${s.edited.kitSideSmall} |`,
@@ -1134,7 +1278,7 @@ export function renderReport(report) {
     `| Mechanical carries | ${kv(s.carry)} |`,
     `| Plugin files | ${kv(s.plugin)} |`,
     `| Kit files the copy deleted | ${kv(s.deleted)} |`,
-    `| Agent items (estimate) | ${s.agentItems.all}: what \`next\` takes in from this inventory (edited files ${s.agentItems.edited}, ${s.agentItems.quick} of them seam-tagged or small on the kit side; changed tests ${s.agentItems.tests}; guidance to review ${s.agentItems.guidance}; plugin edits ${s.agentItems.plugins}). The rewriter's import items come on top, counted when it runs |`,
+    `| Agent items (estimate) | ${s.agentItems.all}: what \`next\` takes in from this inventory (edited files ${s.agentItems.edited}, ${s.agentItems.quick} of them seam-tagged or small on the kit side; changed tests ${s.agentItems.tests}; guidance to review ${s.agentItems.guidance}; kit example plugin edits ${s.agentItems.plugins}). Not counted: ${s.agentItems.pluginsDeferred} edit(s) to plugins with their own repository, kept in the tree and deferred to each plugin's next upgrade. The rewriter's import items come on top, counted when it runs |`,
     `| Mechanical share of the tree | ${pct(s.mechanicalShare)} |`,
     ''
   )

@@ -81,6 +81,20 @@ describe('GET /auth/cli', () => {
     expect(target.searchParams.get('returnUrl')).toContain('/auth/cli?redirect_uri=')
   })
 
+  // Found in the field: single mode has nothing to select, so `/select-tenant` dropped the person
+  // on `/` without its returnUrl. They go where a web sign-in sends a member-less person.
+  it('single mode: session without a tenant → 302 / (never /select-tenant)', async () => {
+    const user = await createTestUser(db)
+    const token = await createTestSession(db, user.id)
+    const res = await request(
+      `/auth/cli?redirect_uri=${encodeURIComponent(GOOD)}`,
+      { headers: sessionCookieHeader(token) },
+      { env: createTestEnv({ TENANCY_MODE: 'single' }) }
+    )
+    expect(res.status).toBe(302)
+    expect(res.headers.get('location')).toBe('/')
+  })
+
   it('with a session and a tenant → 302 /cli/confirm, carrying the query along', async () => {
     const res = await request(
       `/auth/cli?redirect_uri=${encodeURIComponent(GOOD)}&hostname=My-Laptop.local`,

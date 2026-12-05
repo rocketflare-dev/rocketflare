@@ -43,7 +43,8 @@ export function jobBatchOf(batch: MessageBatch<unknown>): JobBatch {
 export function queueHandler<E extends RegisteredBindings>(host: CoreHost & EnvHost<E>) {
   return async (batch: MessageBatch<unknown>, env: E, _ctx: ExecutionContext): Promise<void> => {
     const config = host.config(env)
-    const logger = loggerFor(config, { handler: 'queue', queue: batch.queue })
+    const platform = host.platform(env, config)
+    const logger = loggerFor(config, { handler: 'queue', queue: batch.queue }, platform.telemetry)
 
     if (isJobsQueue(batch.queue, config)) {
       logger.info({ messages: batch.messages.length }, 'queue: processing jobs batch')
@@ -51,7 +52,7 @@ export function queueHandler<E extends RegisteredBindings>(host: CoreHost & EnvH
         env,
         config,
         logger,
-        platform: host.platform(env, config),
+        platform,
         units: host.units,
         contracts: host.contracts,
         createDb: () => host.database(env, config),

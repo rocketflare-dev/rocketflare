@@ -45,6 +45,12 @@ export interface TraceParams {
   /** Defaults to `agent`. */
   kind?: SpanKind
   startTime?: Date
+  /**
+   * `false`: this span and every span below it record no content (no input, no output) whatever
+   * `OBSERVABILITY_CAPTURE_CONTENT` says — a strict-privacy model call or agent run. Absent: the
+   * capture setting decides, as always.
+   */
+  content?: false
 }
 
 export interface GenerationParams {
@@ -59,6 +65,8 @@ export interface GenerationParams {
   level?: 'DEFAULT' | 'ERROR'
   statusMessage?: string
   metadata?: Record<string, unknown>
+  /** `false`: record the call without its prompt or completion (a strict-privacy call). */
+  content?: false
 }
 
 export interface SpanParams {
@@ -74,6 +82,12 @@ export interface SpanParams {
   statusMessage?: string
   metadata?: Record<string, unknown>
   attributes?: SpanAttributes
+  /**
+   * `false`: this span and every span below it record no content (no input, no output) whatever
+   * `OBSERVABILITY_CAPTURE_CONTENT` says — a strict-privacy model call or agent run. Absent: the
+   * capture setting decides, as always.
+   */
+  content?: false
 }
 
 export interface ToolCallParams {

@@ -2,11 +2,21 @@
 import type { Leftover } from './carry-lib.mjs'
 
 export const SECTIONS: readonly string[]
-export function carryPackageJson(texts: { base: string | null; ours: string; theirs: string }): {
+export function carryPackageJson(texts: {
+  base: string | null
+  ours: string
+  theirs: string
+  /** The kit's file at earlier releases, in the app's names. */
+  history?: readonly string[]
+}): {
   text: string
   added: string[]
   items: { key: string; title: string }[]
+  /** Fields whose value was an earlier kit release's: no item, 1.0's kept. */
+  stale: string[]
 }
+/** Whether the app's only change to a JSON file is its `$schema` URL. */
+export function onlySchemaChanged(base: string | null, ours: string | null): boolean
 export interface CarrySeam {
   id: string
   title: string

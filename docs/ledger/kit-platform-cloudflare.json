@@ -4,6 +4,7 @@
   "shapeVersion": 1,
   "package": "kit-platform-cloudflare",
   "rows": {
+    "kit-platform-cloudflare/./agent-run#AgentRunParams": { "kind": "interface", "tier": "public", "hash": "ce06bf94d03a", "refs": [] },
     "kit-platform-cloudflare/./agent-run#createAgentRunWorkflow": { "kind": "function", "tier": "public", "hash": "72abf96ba2cd", "refs": ["AgentRunParams","CoreHost","EnvHost","ExecuteOutcome","RegisteredBindings"] },
     "kit-platform-cloudflare/./database#DatabaseBindings": { "kind": "interface", "tier": "public", "hash": "dcb50585a714", "refs": [] },
     "kit-platform-cloudflare/./database#cloudflareDatabase": { "kind": "function", "tier": "public", "hash": "2f6ae63fa02e", "refs": ["DatabaseBindings","DatabaseEnv","DatabaseHandle","DatabaseSchema"] },

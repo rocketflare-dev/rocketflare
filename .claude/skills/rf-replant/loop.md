@@ -2,8 +2,9 @@
 
 `next` prints one item; this file says how to work it. Every item ends with `done`, which commits
 it; nothing is committed any other way. The order `next` uses (phases, carry leftovers, the
-imports with the edits they depend on, scaffold edits, sealed edits, tests, guidance, main's later
-commits, the database) is explained at the top of `scripts/replant/next-lib.mjs` in the kit.
+database unless an item edits a kit table, the imports with the edits they depend on, scaffold
+edits, sealed edits, tests, guidance, main's later commits, the database when it waited) is
+explained at the top of `scripts/replant/next-lib.mjs` in the kit.
 
 ## Proving an item
 
@@ -17,19 +18,19 @@ Before `done`, run the acceptance `next` printed, narrowest first:
 - A test that fails for a change of an item already closed belongs to that change: fix the test
   only when it is this item's test file (and say which earlier item it follows); otherwise set
   this item aside (`--deferred`) and take that test's item.
-- Until the database item, the test database is built from the app's carried 0.x migrations: a
-  test that reads a column 1.0 added (`actor_kind`, an agent run's subject) answers 500. When that
-  blocks an item's proof: `pnpm db:generate --name replant`, run the test, then take the
-  generated files out again before `done` (`git checkout -- apps/web/migrations` and `git clean -f
-  apps/web/migrations`; `done` would commit them into this item) and drop this worktree's test
-  database by the name `pnpm test` prints, so the next run builds it again from the carried
-  migrations. The database item generates the real one last. (Not yet a step of its own: the
-  generated journal and snapshot are tracked files, so a provisional migration cannot stay out of
-  the items' commits; see the plan's "As built: Stage 3".)
+- The database item comes early when it can. With no open item editing a kit table (a column the
+  app added to one of the kit's tables), `next` serves it right after the carry leftovers: the
+  migration is already the one the app ends with, and every later `done` runs its kit tests on
+  1.0's schema. A later item that changes a table generates again in that item. While an item
+  edits a kit table, the database item stays last, and until it the test database is built from
+  the carried 0.x migrations: a kit test that reads a column 1.0 added (`actor_kind`, a run's
+  subject) fails. Close an item whose `done` fails only on that with `--tests-failing
+  "carry:migrations:generate: …"`; `finish`'s gate runs those tests again. Never generate a
+  provisional migration inside another item: `done` would commit it.
 - **`done` runs the kit tests your change brings into the app's gate**, before it commits:
   every test of a package on its first patch or eject (or a change to its patch), the roles
-  suites, the roles table and the patched packages' role pins for a role cell (`src/kit.ts`,
-  `APP_ROLES`), the route conformance suite and those pins for a scaffold route, the theme floors
+  suites, the roles table and the patched packages' role pins for a role cell (a line about
+  roles in `src/kit.ts`, `APP_ROLES`), the route conformance suite and those pins for a scaffold route, the theme floors
   for a stylesheet. The api suites need the test database up (`pnpm test:db:up`). When one fails,
   carry its intent where it belongs:
   - a package's own test pins the kit's behaviour and may pin something the app changed elsewhere
@@ -65,6 +66,13 @@ also regenerates the units' `apps/web/src/units/public-functions.json` at every 
 item (`phase:rewrite`) is its writes, already made: read `git status` and `git diff`, then close it.
 Do not fix what the rewriter reported in this item; each finding is an item of its own.
 
+**`former-kit`**: one item listing the app's files at a path an earlier kit release had and
+removed before the pin (old tests, provisioning helpers an old upgrade never deleted). They were
+carried as the app's, so nothing is lost yet. `git rm` the ones that are the kit's leftovers (the
+item's source says, per file, the last release that had it and whether the text is one a release
+had); keep any the app made its own and say so in `--note`. Close a dropped file's import items with
+`--nothing`.
+
 **`carry-leftover`**: what a mechanical carry could not decide. Read its description and detail;
 the proposal file, when there is one, is beside the state. `.dev.vars` is git-ignored: copying it
 in (the user name changed) is the change, and it is never printed or committed. The tomls keep
@@ -82,7 +90,13 @@ since the kit's guidance says :5433.
   module.)
 - `internal`, `private`, `gone`: the kit module is not public in 1.0. Find the public module that
   exports the same thing (`docs/KIT-API.md`), or the seam that replaced it; never import a
-  package's internals.
+  package's internals. For a known helper the item names its "public form" (`claimStep` →
+  `runAgent` from `@testkit/integration`, `enqueueJob` → `ctx.enqueue`, `searchChunks` →
+  `searchKnowledge`, `fullAccessScope` → `ctx.scope`; `scripts/replant/public-forms.mjs` in the
+  kit).
+- `moved`: the kit file moved whole to a place no package entry exports (a script into a
+  package's `bin/`); the item names the new path. Import it from there by path, as 1.0's own tests
+  do.
 - `ambiguous-split`, `unresolved`, `collision`: the candidates are listed; read each and choose.
 - `mock-of-sealed`: a test mocks a module that is sealed now; mock the public module it imports.
 
@@ -112,6 +126,13 @@ then the same ladder from rung 1.
 - Never remove an assertion, skip a test, or widen what it accepts. If the app's intent cannot
   hold in 1.0, ask the owner.
 
+**`guidance-skill-edit`**: text the copy added to a kit skill (`rf-*`), parked in
+`docs/app/kit-edits/`. It is no longer loaded: 1.0 replaces kit skills whole and has no slot to
+extend one, so an agent running that skill does not see it. Read it first: a rule an agent must
+follow (a warning, a limit, a "never") goes where every session reads it, the app's own
+`CLAUDE.md` (a section naming the skill) or a rule in `.claude/rules/app/`; a whole procedure
+becomes a skill of the app's own (not `rf-*`). Then delete the parked file.
+
 **`guidance-*`**: the copy's own text in CLAUDE.md, rules, docs or skills. The guidance step put
 it in its 1.0 home; settle what it could not (a section 1.0 rewrote, a file over its size).
 `node .claude/skills/rf-agent-docs/check.mjs --quiet` must pass. The guidance step ran before the
@@ -126,7 +147,8 @@ names that place when the rewrite or an item moved the file, with the patch re-p
 … | sed … | git apply --3way`); then `rewrite --also` if it added imports. A kit file goes down
 the ladder like any edit.
 
-**The database** (`carry:migrations:generate`, always last): `pnpm db:generate --name replant`,
+**The database** (`carry:migrations:generate`: right after the carry leftovers, or last while an
+item edits a kit table; the item says which): `pnpm db:generate --name replant`,
 then `db-check … --remove-superseded`. A statement it refuses is destructive: the owner decides,
 and their reason goes in `<n>_replant.explained.json`. Nothing runs against a real database.
 
@@ -135,7 +157,9 @@ and their reason goes in `<n>_replant.explained.json`. Nothing runs against a re
 Take the first rung the evidence supports; write that evidence in your summary and the note.
 
 1. **obsolete**: 1.0 does what the edit did. `next` counts the edit's lines found in the 1.0 file;
-   that is a hint, not proof. Show the 1.0 lines that do it. Behaviour, not text: a fix made
+   that is a hint, not proof. It also names a 1.0 API that does what a known 0.x edit did
+   ("obsolete: use …", `scripts/replant/known-obsolete.mjs` in the kit) where the lines differ;
+   check it covers this edit's purpose. Show the 1.0 lines that do it. Behaviour, not text: a fix made
    differently in 1.0 is obsolete too. Close with `--rung obsolete --nothing`.
 2. **seam**: a row of [seams.md](seams.md) does what the edit did, without touching the package.
    Check the seam's scope: `NO_INDEX` skips public sites where a hand-added header did not, for
@@ -146,7 +170,7 @@ Take the first rung the evidence supports; write that evidence in your summary a
    domain imports only its own folder, `@/plugins/api` and other domains' `public.ts`, and
    `pnpm test config apps/web/tests/config/units.test.ts` fails otherwise. The rewriter names
    that place itself (a contract in `packages/shared/src/<domain>/`), and an own file it moves out
-   of a folder 1.0 emptied lands in the domain when one domain alone imports it. A seam or move
+   of a folder 1.0 emptied (or kept fewer than one in ten of its kit files, `EMPTIED_SHARE`) lands in the domain when one domain alone imports it. A seam or move
    close touches other files than the item's: `done` takes it.
 4. **copy-out**: the edit changes behaviour of one **public** module, and the app reaches that
    behaviour only through its own imports of it (`api/index.ts`, its pages). Before applying, read

@@ -3,7 +3,8 @@
  * (issue, consume once, prune) is `magic-link.ts`; this module is the policy around it.
  *
  * **Request** (`requestEmailSignIn`): always the same outcome for the caller (the route answers
- * 202 whatever happens, anti-enumeration). Under `AUTH_OIDC_ONLY` nothing is minted or sent. Past
+ * 202 whatever happens, anti-enumeration). Under `AUTH_OIDC_ONLY`, or for an address outside
+ * `ALLOWED_EMAIL_DOMAINS`, nothing is minted or sent. Past
  * `RECIPIENT_MAIL_MAX` sign-in mails to one mailbox in the window, nothing is minted or sent. For
  * an address whose domain a plugin's connection claims (`ServerPlugin.ssoPolicy`), NO token is
  * minted: a token-free "use single sign-on" email points at `/login?error=sso_required&method=…`.
@@ -30,7 +31,7 @@ import { assertSameOrigin } from '../../http/middleware/csrf'
 import type { Logger } from '../../observability/logger'
 import type { Mailer, RateLimiter } from '../../platform/types'
 import type { CoreUnit } from '../../units/units'
-import { admitUser } from '../admission'
+import { admitUser, emailDomainAllowed } from '../admission'
 import type { CookieJar } from '../sessions/cookies'
 import { type AuthRedirect, loginError, safeRedirectPath } from './internal/login-redirects'
 import { establishSession, loginRequestMeta } from './login'
@@ -140,6 +141,8 @@ export async function requestEmailSignIn(
   input: { email: string; redirectTo?: string | null }
 ): Promise<void> {
   if (isOidcOnly(deps.config)) return
+  // Outside `ALLOWED_EMAIL_DOMAINS`: nothing minted, nothing sent, and the same 202.
+  if (!emailDomainAllowed(deps.config, input.email)) return
   if (!(await recipientMailAllowed(deps.rateLimiter, input.email))) return
   await requestSignInEmail(deps, input)
 }
@@ -157,7 +160,7 @@ export type MagicLinkForm = () => Promise<Record<string, unknown>>
 /**
  * `POST /auth/magic-link/verify`: the one consuming request (the confirm page's native form).
  * Throws 403 `csrf_failed` for a cross-site request; every other failure is a redirect to
- * `/login?error=oidc_only|invalid_token|expired|not_invited|blocked|sso_required`.
+ * `/login?error=oidc_only|invalid_token|expired|not_invited|blocked|sso_required|email_domain_not_allowed`.
  */
 export async function verifyMagicLinkSignIn(
   deps: MagicLinkDeps,

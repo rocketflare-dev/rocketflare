@@ -76,7 +76,14 @@ import {
   TRAILER,
   WORKBENCH,
 } from './common.mjs'
-import { lsTree, readBlobs, renameMap } from './git-read.mjs'
+import {
+  compareVersions,
+  lsTree,
+  readBlobs,
+  readSpecs,
+  releaseTags,
+  renameMap,
+} from './git-read.mjs'
 import { kitLayoutHome, takeInventory } from './inventory.mjs'
 import { FORMATTED_FILE_RE, loadPinRename, pinTranslator } from './normalise.mjs'
 import { openRelease } from './release.mjs'
@@ -192,6 +199,29 @@ async function buildContext(state, wt, overlay) {
     }
     return pinCache.get(p)
   }
+  /**
+   * A kit file's text at every release up to the pin, in the app's names: what an app's file may
+   * still hold because a 0.x upgrader never carried a later change of the kit's into it.
+   */
+  const historyCache = new Map()
+  const pinVersion = pinManifest.kit?.version ?? inventory.kit.pin.version ?? null
+  const pinHistory = p => {
+    if (historyCache.has(p)) return historyCache.get(p)
+    const tags = pinVersion
+      ? releaseTags(kitDir).filter(t => compareVersions(t, pinVersion) <= 0)
+      : []
+    const blobs = readSpecs(
+      kitDir,
+      tags.map(t => `${t}:${p}`)
+    )
+    const texts = [...blobs.values()]
+      .filter(b => b && !lib.rename.isBinary(b))
+      .map(b => translate(p, b.toString('utf8')))
+    const pinned = pinText(p)
+    const out = [...new Set(pinned === null ? texts : [...texts, pinned])]
+    historyCache.set(p, out)
+    return out
+  }
   const tracked = new Set(gitOut(wt, ['ls-files', '-z']).split('\0').filter(Boolean))
   const nowBytes = p => {
     if (overlay.has(p)) {
@@ -217,6 +247,7 @@ async function buildContext(state, wt, overlay) {
     return moves.deleted.has(p) ? null : p
   }
   const ctx = {
+    root: wt,
     version: state.release.version,
     names,
     legacyRole: `${names.snake}_app`,
@@ -232,6 +263,7 @@ async function buildContext(state, wt, overlay) {
     oldMode: p => oldTree.get(p)?.mode ?? null,
     oldPaths: () => [...oldTree.keys()],
     pin: pinText,
+    pinHistory,
     pinPaths: () => [...pinTree.keys()],
     isKitOnly,
     now: p => text(nowBytes(p)),
@@ -409,19 +441,29 @@ function planLines(plan) {
   return lines
 }
 
-/** The commit message of a seam, its trailers the durable record. */
-function seamMessage(state, s) {
-  const body = [
-    ...s.notes.map(n => `- ${n}`),
-    ...(s.leftovers.length
-      ? ['', 'Left as items:', ...s.leftovers.map(l => `- ${leftoverId(s.id, l.key)}: ${l.title}`)]
+/**
+ * The commit message of a seam, its trailers the durable record. `along` are seams that wrote
+ * nothing, recorded in this commit instead of an empty one of their own. `s` null: a commit of
+ * such seams alone.
+ */
+function seamMessage(state, s, along = []) {
+  const bodyOf = x => [
+    ...x.notes.map(n => `- ${n}`),
+    ...(x.leftovers.length
+      ? ['', 'Left as items:', ...x.leftovers.map(l => `- ${leftoverId(x.id, l.key)}: ${l.title}`)]
       : []),
   ]
+  const body = [
+    ...(s ? bodyOf(s) : []),
+    ...along.flatMap(x => ['', `Also carry ${x.id}, which wrote nothing:`, ...bodyOf(x)]),
+  ]
+  const all = [...(s ? [s] : []), ...along]
   return [
-    `Replant: carry ${s.id}`,
+    s
+      ? `Replant: carry ${s.id}`
+      : `Replant: carry ${along.map(x => x.id).join(', ')} (nothing to write)`,
     '',
-    `${s.title[0].toUpperCase()}${s.title.slice(1)}.`,
-    '',
+    ...(s ? [`${s.title[0].toUpperCase()}${s.title.slice(1)}.`, ''] : []),
     ...body,
     '',
     `${TRAILER.release}: ${state.release.version}`,
@@ -429,9 +471,11 @@ function seamMessage(state, s) {
     `${TRAILER.from}: ${state.copy.pin}`,
     `${TRAILER.base}: ${state.copy.base}`,
     `${TRAILER.main}: ${state.copy.main}`,
-    `${TRAILER.phase}: carry/${s.id}`,
-    `${TRAILER.item}: ${seamItemId(s.id)}`,
-    ...s.covers.map(id => `${TRAILER.item}: ${id}`),
+    ...all.map(x => `${TRAILER.phase}: carry/${x.id}`),
+    ...all.flatMap(x => [
+      `${TRAILER.item}: ${seamItemId(x.id)}`,
+      ...x.covers.map(id => `${TRAILER.item}: ${id}`),
+    ]),
     '',
   ].join('\n')
 }
@@ -460,8 +504,12 @@ function resetToHead(wt, state) {
   gitOut(wt, ['clean', '-fdq', '-e', '.upgrade'])
 }
 
-/** Apply one computed seam: write, commit, record. Returns the commit. */
-function applySeam(state, wt, s) {
+/**
+ * Apply one computed seam: write, commit, record. Returns the commit. A seam that writes nothing
+ * makes no commit of its own (`deferred`, an array, collects it): it is recorded in the next
+ * seam's commit, or in one commit of its own kind at the end (`commitDeferred`).
+ */
+function applySeam(state, wt, s, deferred = []) {
   const stateDir = stateDirOf(wt, state.release.version)
   const leftovers = s.leftovers.map(l => {
     const item = {
@@ -507,22 +555,37 @@ function applySeam(state, wt, s) {
       env: { GIT_LITERAL_PATHSPECS: '1' },
     })
   }
+  const staged = !git(wt, ['diff', '--cached', '--quiet']).ok
+  if (!staged) {
+    deferred.push(s)
+    return null
+  }
+  return commitSeams(state, wt, s, deferred)
+}
+
+/** Commit `s` (or null) with the seams `along` that wrote nothing, and record them all done. */
+function commitSeams(state, wt, s, along) {
   gitOut(wt, ['commit', '--no-verify', '-q', '--allow-empty', '-F', '-'], {
-    input: seamMessage(state, s),
+    input: seamMessage(state, s, along),
   })
   const sha = gitOut(wt, ['rev-parse', 'HEAD']).trim()
-  checkpoint(`carry:${s.id}`)
-  const seamItem = state.items.find(i => i.id === seamItemId(s.id))
-  Object.assign(seamItem, { state: 'done', commit: sha })
-  mergeItems(
-    state,
-    s.covers.map(id => ({ id, kind: 'carry', paths: [], source: { seam: s.id } }))
-  )
-  for (const id of s.covers)
+  const all = [...(s ? [s] : []), ...along.splice(0)]
+  for (const x of all) {
+    checkpoint(`carry:${x.id}`)
     Object.assign(
-      state.items.find(i => i.id === id),
+      state.items.find(i => i.id === seamItemId(x.id)),
       { state: 'done', commit: sha }
     )
+    mergeItems(
+      state,
+      x.covers.map(id => ({ id, kind: 'carry', paths: [], source: { seam: x.id } }))
+    )
+    for (const id of x.covers)
+      Object.assign(
+        state.items.find(i => i.id === id),
+        { state: 'done', commit: sha }
+      )
+  }
   state.head = sha
   writeState(state)
   return sha
@@ -590,12 +653,25 @@ export async function carry(options, io = consoleIo()) {
     return { exitCode: EXIT.ok, plan }
   }
   if (!options.json) io.log('')
+  const deferred = []
   for (const s of pending) {
-    const sha = applySeam(state, wt, s)
-    if (!options.json)
+    const along = deferred.map(x => x.id)
+    const sha = applySeam(state, wt, s, deferred)
+    if (options.json) continue
+    if (sha === null)
       io.log(
-        `✔ ${s.id}: ${sha.slice(0, 12)} (${s.writes.length} file(s), ${s.leftovers.length} item(s))`
+        `✔ ${s.id}: nothing to write (${s.leftovers.length} item(s)); recorded with the next commit`
       )
+    else
+      io.log(
+        `✔ ${s.id}: ${sha.slice(0, 12)} (${s.writes.length} file(s), ${s.leftovers.length} item(s))${along.length ? `, also recording ${along.join(', ')}` : ''}`
+      )
+  }
+  if (deferred.length) {
+    const ids = deferred.map(x => x.id)
+    const sha = commitSeams(state, wt, null, deferred)
+    if (!options.json)
+      io.log(`✔ ${ids.join(', ')}: recorded in ${sha.slice(0, 12)} (nothing to write)`)
   }
   if (!options.json) {
     const left = state.items.filter(i => i.kind === 'carry-leftover' && i.state === 'todo').length

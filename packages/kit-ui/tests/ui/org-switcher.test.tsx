@@ -29,6 +29,24 @@ describe('OrgSwitcher', () => {
     expect(screen.queryByText('Acme')).not.toBeInTheDocument()
   })
 
+  // Found in the field: `tenancyMode` reads 'multi' until the session answers, so a single-tenant
+  // app flashed "No organisation" while it loaded and again on sign-out.
+  it('renders nothing while the session is still loading', () => {
+    // The session request never answers.
+    vi.stubGlobal('fetch', () => new Promise<Response>(() => {}))
+    renderWithProviders(<OrgSwitcher />)
+    expect(screen.queryByText('No organisation')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+  })
+
+  it('renders nothing once signed out', async () => {
+    const fetched = stubFetch()
+    renderWithProviders(<OrgSwitcher />)
+    await waitFor(() => expect(fetched).toHaveBeenCalled())
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(screen.queryByText('No organisation')).not.toBeInTheDocument()
+  })
+
   it('with no active tenant it says so instead of offering a switch', () => {
     renderWithProviders(<OrgSwitcher />, { session: makeSession({ tenant: null, tenants: [] }) })
     expect(screen.queryByText('Your organisations')).not.toBeInTheDocument()

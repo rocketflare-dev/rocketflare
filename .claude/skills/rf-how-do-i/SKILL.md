@@ -327,6 +327,10 @@ ones their slice touches, and say what enforces each, so the rule is a test and 
     `example-hr.leave.approved` and `example-sales` handles it; `example-feature` (`POST /notes`
     emits, `events/note-created.ts` handles, `agents/note-stats.ts` is triggered).
     `docs/CONCEPTS.md` §16 "Plugin events".
+  - **A person presses a button** ("Qualify this lead" on the record's page) → the domain's own
+    route calls `ctx.startAgentRun({ agentKey, input, subject })` (`RequestCtx`): the run is
+    theirs, and the kit's run route's checks apply. Their domain starts its own agents, the core
+    ones and those of a unit in its `dependsOn`. Never import `enqueueRun`.
 
 - **"Let Claude / ChatGPT use our app" / "expose this to MCP"** — do not coach a new route, an API
   key for the client, or a tool that takes a `tenantId`. The kit's MCP server (`docs/CONCEPTS.md`

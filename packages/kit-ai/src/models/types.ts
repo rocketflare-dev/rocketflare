@@ -6,7 +6,14 @@
  * that is what a tool loop needs to round-trip; a plain string is accepted as shorthand.
  */
 import type { TokenUsage } from '@rocketflare/kit-contracts/ai/chat'
-import type { AiProvider, ThinkingSetting } from '@rocketflare/kit-contracts/ai/config'
+import type {
+  AiProvider,
+  ModelCallOptions,
+  ModelPrivacy,
+  ThinkingSetting,
+} from '@rocketflare/kit-contracts/ai/config'
+
+export type { ModelCallOptions, ModelPrivacy }
 
 export type ContentBlock =
   | { type: 'text'; text: string }
@@ -61,6 +68,17 @@ export interface ChatParams {
   tools?: ToolDefinition[]
   toolChoice?: ToolChoice
   temperature?: number
+  /**
+   * `strict`: the adapter adds the provider's no-retention / no-training / no-rerouting flags
+   * where it has them, Workers AI refuses the call, and the trace wrapper records no content for
+   * it (`ModelCallOptions`). Absent = `standard`.
+   */
+  privacy?: ModelPrivacy
+  /**
+   * Refuse the call unless the client was resolved from a model the organisation configured — a
+   * client `resolveChat` built enforces it; a client built by hand has no source, and ignores it.
+   */
+  requireConfigured?: boolean
   signal?: AbortSignal
   /** Anthropic prompt caching breakpoints on system + last two messages (default true). */
   cache?: boolean

@@ -386,7 +386,12 @@ async function processMessage(
     logger: deps.logger,
     openSession(job, logger) {
       const handle = deps.createDb()
-      const tracer = tracerFor(deps.config, { logger, store: databaseSpanStore(handle.db) })
+      const tracer = tracerFor(deps.config, {
+        logger,
+        store: databaseSpanStore(handle.db),
+        telemetry: deps.platform.telemetry,
+        origin: { kind: 'job' },
+      })
       // The unit whose job this is: what its follow-on jobs are stamped with, and whose system
       // actor stands in for a person the job no longer runs as.
       const unit = dispatch.unitOf(job.type)?.id ?? KIT_UNIT_IDS.core

@@ -62,6 +62,37 @@ suites on vitest 4, §9 — never part of the gate).
   (`tenant_creation_counters`, no foreign key to `tenants`, pruned nightly), so deleting an
   organisation frees a place under the ceiling but not the day's creation: one account's daily
   agent allowance is bounded by `AGENT_TENANT_DAILY_COST_USD` × the ceiling × 2 at most.
+- **`ALLOWED_EMAIL_DOMAINS` (the email-domain fence)**, a comma list, unset = every domain. Set,
+  only an address whose domain (the part after the last `@`, lowercased) equals a listed one may
+  sign in, be admitted, be invited or accept an invitation; `acme.com` does not admit
+  `a@eu.acme.com`, so list each subdomain. An address in `BOOTSTRAP_ADMIN_EMAILS` always passes.
+  One check (`emailDomainAllowed`, `@rocketflare/kit-core/identity/admission`) runs at each door: a
+  magic-link request outside the fence mints and mails nothing and still answers 202; `admitUser`
+  refuses `email_domain_not_allowed` before anything else; the OAuth/OIDC callback and a plugin's
+  `identity.signIn` refuse every address they name (the asserted one and a linked account's) before
+  linking or admitting, redirecting to `/login?error=email_domain_not_allowed`. It is the outer
+  fence: an invitation, open sign-up, `admittedBy: 'idp'`, `OIDC_ADMIT_CLAIM` and
+  `OIDC_MANAGED_TENANCY` claims all sit inside it. `POST /api/invitations` answers 403
+  `email_domain_not_allowed`, a bulk invite skips the address with that reason, and resending or
+  accepting an invitation sent before the fence is 403 too (`acceptInvitation` requires the
+  fence's config, so no caller can leave it out); so is approving an access request lodged before
+  it. A plugin's provisioning (`upsertUser`, `setMembership`) refuses a person outside it, existing
+  or not. What a sign-in left behind is checked at each use: an API key made by a person outside
+  the fence, and an MCP grant of one (each call and the consent screen), answer 403
+  `email_domain_not_allowed`. With exactly one domain the sign-in redirect carries
+  a hint (Google `hd`, Microsoft `domain_hint`); the hint only picks the account, the server checks.
+  Google must also return an `hd` claim (its Workspace) in the list, since a consumer Google account
+  can carry a company address; only a bootstrap admin whose domain is not listed is spared it.
+  Microsoft must have verified the address's domain in its directory (`emailVerified`), linked
+  account or not, since a personal Microsoft account can use any address as its sign-in name. Known gaps, by design: a SESSION
+  that exists when the fence is turned on lasts until it ends, and from it the person can still mint
+  a key or connect an AI client (neither works). To cut someone off now, block them in `/admin`
+  (`POST /api/admin/users/:id/block`: every session ends, their MCP grants are revoked) or remove
+  them from each organisation (`DELETE /api/members/:userId`); revoke their keys from Settings → API
+  keys (`DELETE /api/keys/:id`; `rocketflare keys list` shows them) and an organisation's AI
+  clients from its MCP page (`POST /api/mcp/connections/revoke-all`). A generic OIDC issuer has no
+  standard hint, so only the server check applies; dev login and linking a provider to the
+  signed-in account are not fenced.
 - **Roles (D10).** The built-in `owner | admin | member` plus `support` (minted from `/admin`,
   visible to the customer), and any role the app declares (below); `users.isGlobalAdmin` is a
   platform flag. **Changing what a role can do — a cell, a condition, a field rule, a property, an
@@ -1312,6 +1343,13 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   so it follows a new hue until someone replaces it; `LOGIN_PANEL_ART = "type"` switches to
   a type-only panel of the app's name and tagline, and `"none"` drops the panel at every width,
   leaving the form alone and centred (the choice for an app with no artwork of its own).
+- **The sign-in frame is the app's to replace**: the nine pages outside the shell (sign-in, the
+  magic-link pages, invitation, CLI and MCP consent, organisation picker, pending, no access)
+  each render through kit-ui's `AuthCard`, which draws `brand.AuthFrame` when the brand has one
+  (`ComponentType<AuthCardProps>`: the page's content, `width`, `footer`, and `split` on the
+  sign-in page), else the kit's `KitAuthFrame`. A replacement may draw `KitAuthFrame` inside its
+  own. The pages stay the kit's; the frame is set once in `ui/brand/index.ts`.
+  `brand.authHeaderTagline: true` puts the tagline beside the name in the kit frame's header.
 - **Branding is deployment configuration** (`@rocketflare/shared/branding`): the name, the sign-in
   tagline, the panel art and the mark are `[vars]` — `APP_NAME`, `APP_TAGLINE`, `LOGIN_PANEL_ART`
   (`rocket|type|none`), `APP_LOGO_URL`, `APP_FAVICON_URL` — read through `loadConfig` and served by the
@@ -1547,6 +1585,47 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   in checkpoints and never in chat history. Each adapter recovers ONCE from a refusal the traits
   misjudged (thinking, sampling, forced tool, effort, a replayed block's signature) and remembers
   it. So an unknown id costs one call, and it is read as the newest generation.
+- **Per-call model options** (`ModelCallOptions`, `@rocketflare/kit-contracts/ai/config`, re-exported
+  from `@rocketflare/kit-ai/models/types`): `{ privacy?: 'standard' | 'strict'; requireConfigured?:
+  boolean; temperature?: number }`, taken by `runToolLoop`, `callStructuredTool`,
+  `runStreamingChat`, `ctx.decide(key, request, options)` (and the same fields on `sift` / `pick`),
+  an agent's `meta.modelCall` (every call of every run; a call's own options only tighten it:
+  strict or `requireConfigured` from either side holds, the call's temperature wins) and a unit's
+  `ctx.ai.structured`. They ride each request as `ChatParams` fields, so the resolver's client, the
+  adapter and the trace wrapper each see them per call. Unset, every request is the one it always was.
+  - `requireConfigured`: only a model the organisation configured answers, an `agent_models`
+    assignment's config or its default `ai_configs` row (for decisions, also its own `decisions`
+    row). The platform key, `TYPESAFE_API_KEY` and Workers AI never do, and an assignment naming a
+    model but no config does not fall to them. Nothing left is the zero-key 503
+    `ai_not_configured`, `details.reason: 'require_configured'`. A client resolved without it
+    still refuses a call that carries it when it came from the platform tier.
+  - `privacy: 'strict'` asks the provider for no retention, no training and no rerouting where it
+    takes a request flag, and claims no more than that flag:
+    `openai_compatible` on `openrouter.ai` sends `provider: { data_collection: 'deny', zdr: true,
+    allow_fallbacks: false }` (only zero-data-retention endpoints that collect nothing, no fallback
+    to another provider); on `api.openai.com` it sends `store: false`; on any other host it sends
+    nothing (the vendor's own terms are the only guarantee). `openai` (the Responses API) sends
+    `store: false` on every call already. `anthropic` / `anthropic_compatible` have no per-request
+    flag: the body is unchanged, and retention is the account's agreement with the provider
+    (Anthropic's zero data retention is contractual). TypeSafe takes none either. **Workers AI is
+    refused**, a shared platform model: the resolver answers 503 `ai_not_configured`,
+    `details.reason: 'strict_privacy'`, rather than falling to it, and its adapter refuses a strict
+    request built by hand. Strict also keeps the call's prompt and completion out of every trace
+    sink even with `OBSERVABILITY_CAPTURE_CONTENT=true`: the span is recorded without content
+    (`content: false` on a span, a trace or a generation; everything opened below it inherits it),
+    so neither the OTLP export, `ai_spans` nor an app's own span sink is handed it. A strict
+    decision's span holds no state; its `agent_run_decisions` row does, because replay needs it.
+    An agent with `meta.modelCall.privacy: 'strict'` is strict end to end: every span of its runs,
+    root included, has no content, and its tool-loop journal (`agent_run_turns`) is deleted when the
+    run settles. The checkpoint is cleared at settle as always, so a strict run can be resumed and
+    retried while it is active but not replayed from its journal afterwards (a strict replay
+    reports a MISS for each turn), and `agents inspect` shows its turns only while it runs. Its
+    input, output, events and decisions are the app's records and stay.
+  - `temperature` reaches the provider where the model takes one and is dropped by the model's own
+    request rules (above: the Claude API, a reasoning OpenAI model), never refused.
+  - **Gaps**: strict on a per-call basis inside a standard agent keeps that loop's journal until the
+    nightly retention; a run settled by the sweeper (not its Workflow's `finish`) keeps a strict
+    agent's journal until then too.
 - **Kit** (`packages/kit-ai/src/tool-loop/agent-loop.ts`): `runStreamingChat`, `runToolLoop`, `callStructuredTool`, prompt
   caching helpers. Prompts are code (`PROMPT_REGISTRY`) with per-tenant override rows.
 - **AG-UI is the wire protocol (D28)**: `@ag-ui/core` is pinned exactly and imported only by
@@ -1673,6 +1752,27 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   `chat-turn.ts`), `withAgentTrace`, and `recordUsage` under the plugin's `feature`. Its CUSTOM
   events are `<plugin id>.…`, checked at emit time. Tests script the platform model with
   `scriptPlatformChat` (the `AI` binding stub) rather than mocking the resolver.
+- **A unit's one-shot structured call**: `ctx.ai.structured({ promptKey, vars?, input, schema,
+  feature, model?, maxTokens?, ...ModelCallOptions })` (`@rocketflare/kit-sdk/ai`, `UnitAi`) on a
+  route's `RequestCtx`, an event handler's `EventCtx` and a job's `JobCtx` (which names its
+  `tenantId` per call, a job carrying none). One `callStructuredTool` call (one forced
+  `submit_answer` tool; a reply failing `schema` is asked again once, then `StructuredOutputError`)
+  in the context's organisation, outside any agent run. `promptKey` must be registered by an
+  installed unit, and that unit is the one charged (on a route it must also be the answering
+  unit's own); `feature` is `<unit>`, `<unit>:…` or `<unit>.…`. Before any model request, in order:
+  the unit is on for the organisation (404 `domain_unavailable`), the organisation is active (403
+  `tenant_suspended`), a person actor belongs to it (403), the unit's daily cap and the
+  organisation's `AGENT_TENANT_DAILY_COST_USD` are unspent (429 `ai_budget_exceeded`), then
+  `resolveChat` under the call's options (503 `ai_not_configured`) and the prompt (the
+  organisation's override, `appName` / `tenantName` / `vars` filled in). Each model request is one
+  `ai_usage` row as it returns: `domain` the unit, `user_id` the actor's person (null for a system
+  actor), `unit_call = true`, which is what counts it toward the tenant's agent cap beside run
+  rows (`tenantAgentSpendToday`); chat and `streamChat` rows stay out of that sum as before. It is
+  traced as a `structured <feature>` span with the `chat <model>` generation under it: a child of
+  the active span when there is one, else a trace of its own on the context's tracer (tenant,
+  person, tags `[unit, 'structured']`); `privacy: 'strict'` opens both without content. A public
+  mount (`PublicCtx`) has no `ai`. `@testkit/unit`'s `makeRequestCtx` / `makeJobCtx` carry the
+  real one, with a `tracer` option to record its spans.
 - **Agents (D7)**: `POST /api/agents/runs` enqueues (row → Workflow instance → 202); the exclusive
   index dedupes, per (tenant, agent, `agent_runs.concurrency_key`) — the SLOT a run holds: `''`
   for an exclusive agent (one per tenant), a caller's `enqueueRun({ concurrencyKey })` to narrow it
@@ -1685,7 +1785,8 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   derived from the three (`idempotentRunId`, a SHA-256-shaped v8 UUID), so the primary key is the
   gate and a repeat answers the first run, settled or not; a failed `create()` deletes the row
   rather than failing it, so the retry can start it. A plugin starts a run from a job, cron, email
-  or public handler with `ctx.startAgentRun` (§16), the same `enqueueRun`. A plugin agent
+  or public handler with `ctx.startAgentRun` (§16), the same `enqueueRun`, and from a route as
+  the signed-in person with `RequestCtx.startAgentRun` (the kit route's own `startRun`). A plugin agent
   reaches `ctx.interrupt`, the resolved `chatModel` and `storage()` through `AgentCtx` (`@/plugins/api`).
   **A run needs a chat provider only to call the model**: `execute` resolves one up front, and with
   none (`ai_not_configured`) the run goes on with a `ctx.chat` whose model, provider and client
@@ -1942,9 +2043,11 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   answers. The run is `meta.budget.maxTokens` / `maxCostUsd` over `AGENT_RUN_MAX_*` (the meter,
   above). The agent is `meta.budget.dailyCostUsd` / `maxActiveRuns`, across all its runs in one
   tenant. The domain is `defineDomain({ budget: { dailyCostUsd, maxActiveRuns } })`, across every
-  run of the unit's agents and its own `streamChat` turns (`ai_usage.domain`); a plugin declares no
+  run of the unit's agents, its own `streamChat` turns and its `ctx.ai.structured` calls
+  (`ai_usage.domain`); a plugin declares no
   ceiling but can still be given one. The tenant is `AGENT_TENANT_DAILY_COST_USD` and
-  `AGENT_MAX_ACTIVE_RUNS_PER_TENANT`, unchanged. **Ceilings come from code and config; a tenant
+  `AGENT_MAX_ACTIVE_RUNS_PER_TENANT`; its spend also counts units' `ctx.ai.structured` calls
+  (`ai_usage.unit_call`). **Ceilings come from code and config; a tenant
   admin may only lower them**: one `budget_overrides` row per (tenant, `agent` | `domain`, key)
   (`tenantIsolation()`), set through `/api/budget-overrides` (`manage AiConfig`; a value above the
   ceiling — the code's cap, and the tenant's above it — is 400 `budget_above_ceiling`) or Settings
@@ -2433,6 +2536,24 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   Trace`, admin+ — spans hold other people's prompts) and `rocketflare traces list|show`; the
   `rf-traces` skill teaches an agent to debug from the span tree. Switch recipes: `docs/DEPLOY.md`
   § Tracing.
+
+  **The app's own telemetry** (`@rocketflare/kit-core/observability/telemetry`): an app that ships
+  spans, logs and SQL to a vendor of its own adds it in `src/kit.ts`, never in a package. Its
+  `Telemetry` rides the invocation's platform (`kit.platform` returns `{ ...platform, telemetry }`),
+  so the request, a queue batch, a cron tick, an inbound message and every agent-run step carry it
+  with no global: `spanSink(origin)` is asked once per tracer the kit makes and its sink joins the
+  OTLP exporter and `ai_spans` (unchanged by it); `origin.kind` says which tracer (`request`, `job`,
+  `agent-step` with `remoteParentSpanId` — the run's root, recorded in another invocation — or
+  `agent-run`, the run's own `run started` and root spans), so the app, not the kit, decides what
+  its vendor takes; `logTransmit` is pino's browser `transmit` on every entry point's root logger
+  (on the Worker only; `requestLogger(kit.config, kit.platform)` reads it for requests). SQL is
+  `openDatabase(…, { instrument })` in `kit.database`: `DatabaseInstrumentation` hands each
+  driver's own client (postgres.js, neon-http, the Neon pool) to the app's hook before drizzle
+  wraps it, the one place app code meets a driver type, proven under both drivers by the
+  `database:driver` suite. The app's own request span, cron/queue/email wrappers and Workflow
+  subclass (`createAgentRunWorkflow(kit)`, `AgentRunParams` public) stay its scaffold. Absent,
+  nothing extra is built. **Gaps**: a logger made deep in kit code from config alone (the knowledge
+  tools' warnings) has no transmit; under Node (scripts, tests) pino ignores `transmit`.
 
   **D32 decisions** (design grilling, 2026-09-25): our own OTLP exporter behind the existing seam —
   not Cloudflare's native tracing, not the Langfuse SDK · the backend is platform-wide only ·
@@ -3002,6 +3123,12 @@ and in CI. What it reads differs:
   `pnpm test` and `pnpm gate` print it in one line. `TEST_SEALED_PACKAGES=<id>[,<id>…]|all` adds
   sealed packages for one run. The tsconfig includes and Biome's skip list say the same thing in
   writing (`node packages/kit-tools/bin/test-tiers.mjs --write` rewrites them; `kit:own` runs it).
+  Because they run in apps, they read the app's own facts (its test ports, its `replanted`
+  record, its folders, its sealed files as its patches leave them); a claim true only of the kit
+  repository is a kit-only test.
+- **`kit:verify` over a patched package** holds the package to the release plus its saved patch,
+  file by file, a file the patch adds included (the release does not list it; the patch does). It
+  prints one line per patched package with its file count and how many of them the patch adds.
 - **Biome** lints the scaffold and owned packages only: a sealed package is skipped, so the app's
   lint settings cannot fail files it may not edit.
 - **An owned package's tests can fail where the app removed a unit they test** (a patched kit-ai
@@ -3882,7 +4009,10 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   - `maxBytes`, at most 5 GiB (one PUT);
   - optional `contentTypes` (others 415) and a zod `fields` schema (without one, any field is a 400);
   - a required `permission: { action, subject }`, which the host checks before anything else (403),
-    as the core targets check `create File` / `create Document`;
+    as the core targets check `create File` / `create Document`. Before that, the request becomes
+    the unit's, as its own mount would make it: stamped with the unit (so `ctx.unitRole` is the
+    person's role in it and `ctx.startAgentRun` holds to its `dependsOn`) and behind its door (404
+    `domain_unavailable`, at `prepare` and again at `confirm`);
   - optional `prepare(ctx, { uploadId, filename, contentType, size, fields })`, which makes any
     further check and may return `{ key?, contentType?, state? }`;
   - `confirm(ctx, { uploadId, key, filename, contentType, size, state, bucket, read() })` →
@@ -4023,6 +4153,22 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   It is part of `feature-agents` and reaches the runtime by a function-scope import (the agent
   registry reads the plugin barrel). `@testkit/unit`'s `makeJobCtx` / `makeCronCtx` /
   `makeEmailCtx` record every call in `startedRuns` and take a `startAgentRun` replacement.
+- **Starting agent runs from a unit's route**: `RequestCtx.startAgentRun({ agentKey, input,
+  idempotencyKey?, concurrencyKey?, subject? })` → `{ runId, status, deduplicated }` starts a run
+  AS the signed-in person: the tenant and the requester are the request's, and it calls the kit
+  route's own `startRun` (kit-agents `runs/run-actions`), so `create AgentRun` and the matrix's
+  cell for the agent (403), the agent's unit open to the person (404 `domain_unavailable`), input
+  validation (400), the cap and the budgets (429), the engine (503) and the exclusive slot (409
+  when another member holds it) are the route's. On top, the unit answering (its stamped
+  `unitId`) may start only its own agents, the core ones and those of a unit in its `dependsOn`
+  (403 `agent_outside_unit`). The input is the unit's code's, not the person's typing, so the run
+  is stored with `input_from_requester = false` and its URLs grant the tools nothing. A
+  `concurrencyKey` is for a non-exclusive agent: for an exclusive one it would split the
+  organisation's one slot into one per key, so it is 400 `agent_exclusive` (a background starter
+  may still narrow the slot, as `enqueueRun` callers always could). An `idempotencyKey` is the
+  person's (the user id is folded into the derived run id): another member's same key is another
+  run, and learns nothing of this one.
+  `makeRequestCtx` starts a real run as its person and records it in `startedRuns`.
 - **Plugin events (D42)**: "something happened in a plugin" as a declared, durable, tenant-scoped
   fact — the way an inbound email is something that happened outside. **Declare** in the shared
   entry, `events: { '<id>.<thing>.<happened>': zodSchema }` (never `kit.`; listed in `plugin.json`
@@ -4285,8 +4431,12 @@ plugin from its README until manifests carry a `description`, lists only each re
 tag (not what a given `minKit` can install), and judges commercial access by whether git can read
 the repository, not by any licence record.
 `startAgentRun`'s `idempotencyKey` is forever per (tenant, agent, key) — there is no expiry, so a
-plugin that wants to re-run the same work later must vary the key; `RequestCtx` has no
-`startAgentRun` (a route calls `POST /api/agents/runs`, or enqueues a job that does). `streamChat` stores no turn (the plugin owns
+plugin that wants to re-run the same work later must vary the key. `RequestCtx.startAgentRun` has
+no batch form (`POST /api/agents/runs/batch` has no unit-route twin), and `makeRequestCtx` checks
+none of the person gates (the request does: test them with `request(...)`). `ctx.ai.structured`
+checks no permission of its own: the route's `guard` (or the mount's) decides who may cause the
+call, and a job or a system actor's event may call it in any organisation it names, as its other
+writes may; it has no streamed or batch form, and no per-person cap. `streamChat` stores no turn (the plugin owns
 its history and sends it back), has no feedback thumbs (its STATE_SNAPSHOT says `feedback: false`),
 no summary of a trimmed history and no daily cost cap; a CUSTOM name a TOOL refuses still reaches
 the model as that tool's error result before the run ends. Header items get no overflow menu: on a

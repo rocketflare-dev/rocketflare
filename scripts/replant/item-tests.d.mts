@@ -11,7 +11,13 @@ export function selectItemTests(
     changed: readonly string[]
     ownedBefore: readonly string[]
     ownedNow: readonly string[]
+    /** Whether the change to a role file touches a line about roles (default: yes). */
+    roleChange?: (file: string) => boolean
   }
 ): ItemTests
+/** A changed line of a role file that is about roles. */
+export const ROLE_LINE: RegExp
+/** Whether the worktree's change to `file` touches a line about roles. */
+export function roleLinesChanged(wt: string, file: string): boolean
 /** The same, with HEAD's ownership against the worktree's. */
 export function itemTests(wt: string, changed: readonly string[]): ItemTests

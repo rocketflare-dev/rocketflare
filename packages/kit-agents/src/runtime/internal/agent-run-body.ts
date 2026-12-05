@@ -135,7 +135,11 @@ export async function runAgentRun(
     maxInterruptRounds = MAX_INTERRUPT_ROUNDS,
   }: AgentRunDeps
 ): Promise<ExecuteOutcome> {
-  const logger = loggerFor(cfg, { handler: 'workflow', workflow: 'agent-run', ...params })
+  const logger = loggerFor(
+    cfg,
+    { handler: 'workflow', workflow: 'agent-run', ...params },
+    platform.telemetry
+  )
   const settled = { jobs: platform.jobs, units, logger }
   // The app's role matrix: who hears the run's subject change at the claim and the finish.
   const roles = roleMatrixOf(units)
@@ -222,7 +226,10 @@ export async function runAgentRun(
       logger.info({ err, round }, 'agent-run: nobody answered, expiring the park')
       outcome = await step.do(`expire#${round}`, () =>
         withStepDatabase(openDatabase, db =>
-          finishStep(db, platform, logger, params, outcome, { roles })
+          finishStep(db, platform, logger, params, outcome, {
+            roles,
+            privacyOf: key => agents.get(key)?.meta.modelCall?.privacy,
+          })
         )
       )
       break
@@ -231,7 +238,11 @@ export async function runAgentRun(
 
   return step.do('finish', () =>
     withStepDatabase(openDatabase, async db => {
-      const finished = await finishStep(db, platform, logger, params, outcome, { cfg, roles })
+      const finished = await finishStep(db, platform, logger, params, outcome, {
+        cfg,
+        roles,
+        privacyOf: key => agents.get(key)?.meta.modelCall?.privacy,
+      })
       await announceRunSettled(db, settled, params)
       return finished
     })

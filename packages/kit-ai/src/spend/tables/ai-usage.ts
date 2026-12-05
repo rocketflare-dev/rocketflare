@@ -11,7 +11,16 @@ import { tenantIsolation } from '@rocketflare/kit-core/db/internal/rls'
 import { users } from '@rocketflare/kit-core/identity/tables/users'
 import { tenants } from '@rocketflare/kit-core/org/tables/tenants'
 import { sql } from 'drizzle-orm'
-import { bigint, index, integer, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
+import {
+  bigint,
+  boolean,
+  index,
+  integer,
+  pgTable,
+  text,
+  timestamp,
+  uuid,
+} from 'drizzle-orm/pg-core'
 
 export const aiUsage = pgTable(
   'ai_usage',
@@ -45,6 +54,12 @@ export const aiUsage = pgTable(
      * `core` for the kit's chat, knowledge and everything else. What a domain's daily cap sums.
      */
     domain: text('domain').notNull().default('core'),
+    /**
+     * A unit's one-shot model call (`ctx.ai.structured`) outside any agent run. Counted with the
+     * agent runs' rows against the tenant's `AGENT_TENANT_DAILY_COST_USD`, and by `domain` against
+     * the unit's own daily cap.
+     */
+    unitCall: boolean('unit_call').notNull().default(false),
     at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
   },
   table => [

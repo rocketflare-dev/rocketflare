@@ -50,7 +50,7 @@ import type {
   StopReason,
 } from '../types'
 import { textOf } from '../types'
-import { AiError, normalizeAiError } from './errors'
+import { AiError, AiNotConfiguredError, normalizeAiError } from './errors'
 
 export type FetchLike = typeof fetch
 
@@ -589,12 +589,39 @@ function toOpenAiMessages(params: ChatParams): OpenAiMessage[] {
   return out
 }
 
-function openAiBody(params: ChatParams, stream: boolean): Record<string, unknown> {
+/**
+ * What `privacy: 'strict'` adds to a Chat Completions body, from the base URL's HOST (never a
+ * look-alike path) — only fields that vendor documents, because an unknown field is a 400 on some:
+ *
+ * - OpenRouter (`openrouter.ai`): `provider: { data_collection: 'deny', zdr: true,
+ *   allow_fallbacks: false }` — route only to endpoints that keep no data (Zero Data Retention)
+ *   and do not collect it, and never fall back to another provider.
+ * - OpenAI (`api.openai.com`): `store: false` — the completion is not stored for later retrieval.
+ *   Retention beyond that (abuse monitoring) is the account's agreement with OpenAI.
+ * - Any other host: nothing. The kit cannot know the vendor's flag; strict still keeps the call's
+ *   content out of the traces and refuses Workers AI, and the vendor's terms are the guarantee.
+ */
+export function strictPrivacyFields(baseUrl: string): Record<string, unknown> {
+  let host = ''
+  try {
+    host = new URL(baseUrl).hostname.toLowerCase()
+  } catch {
+    host = ''
+  }
+  if (host === 'openrouter.ai' || host.endsWith('.openrouter.ai')) {
+    return { provider: { data_collection: 'deny', zdr: true, allow_fallbacks: false } }
+  }
+  if (host === 'api.openai.com') return { store: false }
+  return {}
+}
+
+function openAiBody(params: ChatParams, stream: boolean, baseUrl: string): Record<string, unknown> {
   const body: Record<string, unknown> = {
     model: params.model,
     messages: toOpenAiMessages(params),
     max_tokens: params.maxTokens,
     stream,
+    ...(params.privacy === 'strict' && strictPrivacyFields(baseUrl)),
   }
   if (stream) body.stream_options = { include_usage: true }
   if (params.temperature !== undefined) body.temperature = params.temperature
@@ -724,7 +751,13 @@ function createOpenAiChatClient(opts: ChatClientOptions): ChatClient {
     provider,
     async complete(params) {
       try {
-        const res = await postJson(fetchImpl, url, apiKey, openAiBody(params, false), params.signal)
+        const res = await postJson(
+          fetchImpl,
+          url,
+          apiKey,
+          openAiBody(params, false, base),
+          params.signal
+        )
         const json = (await res.json()) as OpenAiCompletion
         const choice = json.choices?.[0]
         const content: ContentBlock[] = []
@@ -752,7 +785,13 @@ function createOpenAiChatClient(opts: ChatClientOptions): ChatClient {
     },
     async *stream(params) {
       try {
-        const res = await postJson(fetchImpl, url, apiKey, openAiBody(params, true), params.signal)
+        const res = await postJson(
+          fetchImpl,
+          url,
+          apiKey,
+          openAiBody(params, true, base),
+          params.signal
+        )
         if (!res.body) throw new AiError('unavailable', provider, 'Empty response body')
         let text = ''
         let model = params.model
@@ -1551,12 +1590,22 @@ export async function withDeadline<T>(
   }
 }
 
+/**
+ * Workers AI is a shared platform model with no per-request retention or training flag, so a
+ * `privacy: 'strict'` call never reaches it — the resolver refuses first, and this is the floor
+ * for a client built by hand. Thrown before any `normalizeAiError`, so it stays the typed 503.
+ */
+function refuseStrict(params: ChatParams): void {
+  if (params.privacy === 'strict') throw new AiNotConfiguredError('chat', 'strict_privacy')
+}
+
 function createWorkersAiChatClient(opts: ChatClientOptions): ChatClient {
   const ai = opts.ai
   if (!ai) throw new AiError('unavailable', 'workers_ai', 'The AI binding is not configured')
   const timeoutMs = opts.timeoutMs ?? WORKERS_AI_TIMEOUT_MS
 
   const complete = async (params: ChatParams): Promise<ChatResult> => {
+    refuseStrict(params)
     const call = async (flatten: boolean) =>
       withDeadline(
         ai.run(params.model, workersAiChatInputs(params, false, flatten)),
@@ -1593,6 +1642,7 @@ function createWorkersAiChatClient(opts: ChatClientOptions): ChatClient {
     provider: 'workers_ai',
     complete,
     async *stream(params) {
+      refuseStrict(params)
       // Streaming WITH tools is per-model behaviour — see `workersAiStreamsTools`. For anything
       // unverified, one non-streamed call, replayed as deltas.
       if (

@@ -11,11 +11,19 @@ import type { OAuthClient, OAuthTokenSet } from './types'
 export function openidOAuthClient(
   configuration: () => Promise<Configuration>,
   redirectUri: string,
-  { sendsNonce }: { sendsNonce: boolean }
+  {
+    sendsNonce,
+    authorizationParams = {},
+  }: {
+    sendsNonce: boolean
+    /** Extra parameters on the authorization URL: a hint (`hd`, `domain_hint`), never a check. */
+    authorizationParams?: Record<string, string>
+  }
 ): OAuthClient {
   return {
     async createAuthorizationURL(state, verifier, scopes, nonce) {
       const params: Record<string, string> = {
+        ...authorizationParams,
         redirect_uri: redirectUri,
         scope: scopes.join(' '),
         state,

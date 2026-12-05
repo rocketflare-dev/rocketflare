@@ -18,6 +18,8 @@ export const RUNGS: readonly ['obsolete', 'seam', 'move', 'copy-out', 'patch', '
 export const PHASE_STEPS: readonly ['carry', 'guidance', 'tests', 'rewrite']
 export const CARRY_SEAMS: readonly string[]
 export const DATABASE_ITEM: 'carry:migrations:generate'
+/** The one item for the copy's own files at a former kit path. */
+export const FORMER_KIT_ITEM: 'former-kit'
 export const LOOP_TRAILER: Readonly<{
   deferred: string
   owner: string
@@ -28,6 +30,10 @@ export function rewriteFileOf(state: ReplantState): string
 export function proposalsDirOf(state: ReplantState): string
 export function groupOf(item: Pick<Item, 'id' | 'kind'>): Group
 /** The open items in the loop's order; `doing` first. */
+/** Whether an item is an edit to a kit table's schema. */
+export function editsKitTable(item: Pick<Item, 'kind' | 'paths' | 'source'>): boolean
+/** Whether the database item is worked right after the carry leftovers: no open kit-table edit. */
+export function databaseEarly(items: readonly Item[]): { early: boolean; blockers: string[] }
 export function orderedOpen(items: readonly Item[]): Item[]
 export function loopHistory(
   wt: string

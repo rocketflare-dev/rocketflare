@@ -24,16 +24,37 @@ export class AiError extends Error {
   }
 }
 
-/** 503 `ai_not_configured`: nothing resolves for the tenant (no config row, no platform key). */
+/**
+ * Why a model call found no model it may use, beyond "nothing is configured at all":
+ * `require_configured` — the call asked for an organisation-configured model only
+ * (`ModelCallOptions.requireConfigured`) and the chain would have fallen to the platform key or
+ * Workers AI; `strict_privacy` — the call is `privacy: 'strict'` and the model it resolved to is
+ * Workers AI, a shared platform model.
+ */
+export type AiNotConfiguredReason = 'require_configured' | 'strict_privacy'
+
+/**
+ * 503 `ai_not_configured`: nothing resolves for the tenant (no config row, no platform key), or
+ * nothing it may use for THIS call (`reason`, also in `details.reason`). One error class for all
+ * three, so every caller that already answers the zero-key case answers these the same way.
+ */
 export class AiNotConfiguredError extends ServiceUnavailableError {
-  constructor(scope: 'chat' | 'embeddings' = 'chat') {
+  constructor(
+    scope: 'chat' | 'embeddings' = 'chat',
+    readonly reason?: AiNotConfiguredReason
+  ) {
     super(
-      scope === 'chat'
-        ? 'No AI chat provider is configured. Add one in Settings → AI, or set ANTHROPIC_API_KEY.'
-        : 'No embeddings provider is configured. Add one in Settings → AI, bind Workers AI, or set EMBEDDINGS_API_KEY.',
+      reason === 'require_configured'
+        ? 'No AI model is configured for this organisation, and this call accepts no platform fallback. Add one in Settings → AI.'
+        : reason === 'strict_privacy'
+          ? 'This call requires strict privacy, which Workers AI cannot offer. Configure another chat provider in Settings → AI.'
+          : scope === 'chat'
+            ? 'No AI chat provider is configured. Add one in Settings → AI, or set ANTHROPIC_API_KEY.'
+            : 'No embeddings provider is configured. Add one in Settings → AI, bind Workers AI, or set EMBEDDINGS_API_KEY.',
       ERROR_CODES.aiNotConfigured
     )
     this.name = 'AiNotConfiguredError'
+    if (reason) (this as { details?: unknown }).details = { reason }
   }
 }
 

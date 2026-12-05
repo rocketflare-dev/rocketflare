@@ -18,7 +18,8 @@
  *
  * Record (on the base only): `RECORD_CONFIG_GOLDEN=1 pnpm test kit-only config-golden`. Re-recorded
  * once since, on purpose, for a key `main` added: `EMAIL_SENDER` (0.52.0), the recording's diff
- * exactly that key's entries; and for `NO_INDEX` (the response-headers seam), the same.
+ * exactly that key's entries; and for `NO_INDEX` (the response-headers seam), the same; and for
+ * `ALLOWED_EMAIL_DOMAINS` (the email-domain fence), the same.
  */
 import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -84,6 +85,7 @@ const VALID: Record<string, string> = {
   EMAIL_SENDER: 'cloudflare',
   TENANCY_MODE: 'single',
   SIGNUP_MODE: 'open',
+  ALLOWED_EMAIL_DOMAINS: '@Acme.com, acme.co.uk',
   TENANT_SCOPE_MODE: 'enforce',
   DEV_COOKIE_SCOPE: 'host',
   DATABASE_DRIVER: 'postgres',
@@ -181,6 +183,7 @@ const INVALID_STRINGS: Record<string, string[]> = {
   EMAIL_SENDER: ['sendgrid'],
   TENANCY_MODE: ['many'],
   SIGNUP_MODE: ['anyone'],
+  ALLOWED_EMAIL_DOMAINS: ['acme', 'a@acme.com'],
   TENANT_SCOPE_MODE: ['pin'],
   DEV_COOKIE_SCOPE: ['domain'],
   DATABASE_DRIVER: ['mysql'],

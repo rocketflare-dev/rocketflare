@@ -5,11 +5,13 @@
  * (`@rocketflare/kit-ai/models/internal/tracing`, `traceChatClient`). Tool, retrieval and
  * embeddings spans nest under the active span on their own. `tracerFor(cfg, { store })` is the
  * switch: a recorder with the OTLP exporter when a backend is configured (`exporterSettings`) and
- * the `ai_spans` store when a database is, the no-op when neither.
+ * the `ai_spans` store when a database is, plus the app's own sink when its telemetry gives one
+ * (`platform.telemetry`, `../telemetry.ts`); the no-op when there is none.
  */
 import type { CoreConfig } from '../../config'
 import type { Logger } from '../logger'
 import { createOtlpExporter, type OtlpProtocol } from '../otlp-fetch'
+import type { Telemetry, TraceOrigin } from '../telemetry'
 import { withActiveSpan } from './context'
 import { createTracer, type SpanSink } from './recorder'
 import { noopTracer, type TraceHandle, type TraceParams, type Tracer } from './tracer'
@@ -105,6 +107,13 @@ export interface TracerForOptions {
   logger?: Pick<Logger, 'warn' | 'debug'>
   /** The `ai_spans` sink (`databaseSpanStore` / `ownConnectionSpanStore`); omitted → export only. */
   store?: SpanSink | null
+  /**
+   * The app's telemetry (`platform.telemetry`, `../telemetry`): its `spanSink(origin)` joins the
+   * sinks, beside the two above and unchanged by them. Consulted only with `origin` given.
+   */
+  telemetry?: Telemetry | null
+  /** Which tracer this is, for the app's `spanSink`. */
+  origin?: TraceOrigin
 }
 
 /** A per-request / per-step tracer over whichever sinks are available; the no-op when none is. */
@@ -135,6 +144,8 @@ export function tracerFor(cfg: CoreConfig, options: TracerForOptions = {}): Trac
     )
   }
   if (options.store) sinks.push(options.store)
+  const appSink = options.origin && options.telemetry?.spanSink?.(options.origin)
+  if (appSink) sinks.push(appSink)
   if (sinks.length === 0) return noopTracer
   return createTracer({
     sinks,

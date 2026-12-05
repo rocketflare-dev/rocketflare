@@ -26,6 +26,7 @@ import type { CoreConfig } from '../../config'
 import { listFeatureFlagRows } from '../../features/internal/features'
 import { API_KEY_SESSION_PREFIX } from '../../identity/api-keys/internal/api-key-session'
 import { touchApiKeyUsage, validateApiKey } from '../../identity/api-keys/internal/api-keys'
+import { emailDomainAllowed } from '../../identity/email-domains'
 import { cookieJar, readSessionToken } from '../../identity/sessions/cookies'
 import {
   deleteSession,
@@ -214,6 +215,13 @@ async function resolveBearerAuth(c: AppContext, plaintext: string): Promise<Auth
   const result = await validateApiKey(db, plaintext)
   if (!result.ok) throw new UnauthorizedError('Invalid API key')
   if (result.user.blockedAt) throw new ForbiddenError('Account is blocked', ERROR_CODES.blocked)
+  // A key outlives the sign-in that minted it: `ALLOWED_EMAIL_DOMAINS` holds at every use.
+  if (!emailDomainAllowed(c.get('config'), result.user.email)) {
+    throw new ForbiddenError(
+      'This email address is not in a domain this app accepts',
+      ERROR_CODES.emailDomainNotAllowed
+    )
+  }
   if (result.tenant.status === 'suspended') {
     throw new ForbiddenError('Organisation is suspended', ERROR_CODES.tenantSuspended)
   }

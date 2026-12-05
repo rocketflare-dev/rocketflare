@@ -98,9 +98,10 @@ export function createLlmDecisionClient(options: LlmDecisionClientOptions): Deci
   return {
     provider: options.chat.provider,
     method: 'llm_self_report',
-    async ask(request, { model, signal }): Promise<DecisionResult> {
+    async ask(request, { model, signal, ...modelCall }): Promise<DecisionResult> {
       let usage: TokenUsage = { inputTokens: 0, outputTokens: 0 }
       const raw = await callStructuredTool(options.chat, {
+        ...modelCall,
         model,
         system: options.system,
         messages: [{ role: 'user', content: renderDecisionPrompt(request) }],

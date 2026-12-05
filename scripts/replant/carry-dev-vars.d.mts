@@ -6,6 +6,11 @@ export const DEV_VARS: string
 export const COMPOSE_TEST: string
 export const ENV_TEST: string
 export function envKeys(text: string): string[]
+/** Per test file, whether the app changed only its test ports there; empty when it kept the kit's. */
+export function onlyTestPorts(texts: {
+  old: Record<string, string | null>
+  pin: Record<string, string | null>
+}): Record<string, boolean>
 /** The app's test ports onto 1.0's compose file and `.env.test`. */
 export function carryTestPorts(texts: {
   old: Record<string, string | null>

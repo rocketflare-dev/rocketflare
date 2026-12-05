@@ -121,7 +121,10 @@ A test of anything the APP ships (its config, its composition: plugins well-form
 seam, wrangler parity; its code's pure halves) stays in `config`; the copy's gate is where it earns its keep. Such a test never judges the checkout's own state (tomls, version, provisioning): a
 copy's differ by design. Build a fixture
 (`packages/kit-tools/tests/config/fixtures/`: the toml snapshots feed the patcher's tests), and put the claim about
-THIS checkout in `kit-only`. A test reading a kit file names it by key, `<package>/<subpath>`
+THIS checkout in `kit-only`. A package's test (`packages/<id>/tests/`) runs in every app that
+patches or ejects the package, so it reads the checkout's own facts (its test ports from its
+compose file, its `replanted` record, its own folders, its sealed files as its patches leave them)
+and never asserts what only the kit repository holds; such a claim is a `kit-only` test. A test reading a kit file names it by key, `<package>/<subpath>`
 (`kitFile`, `readKitFile`, `kitFiles` in `packages/kit-tools/src/repository/kit-files.mjs`), never a computed path.
 
 **The security audit's runner** (`.claude/skills/rf-security/tools/`, `docs/SECURITY-AUDIT.md`) is

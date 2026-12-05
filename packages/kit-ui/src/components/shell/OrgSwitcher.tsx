@@ -16,13 +16,15 @@ import { RoleBadge } from '../permissions/RoleBadge'
 import { showToast } from '../shared/Toast'
 
 export function OrgSwitcher() {
-  const { tenant, tenants, tenancyMode, canCreateTenant, selectTenant } = useAuth()
+  const { status, tenant, tenants, tenancyMode, canCreateTenant, selectTenant } = useAuth()
   const navigate = useNavigate()
   const ref = useRef<HTMLDetailsElement>(null)
   const [switching, setSwitching] = useState<string | null>(null)
 
   const canCreate = tenancyMode === 'multi' && canCreateTenant
-  if (tenancyMode === 'single') return null
+  // Nothing until the session has said which mode the server runs: `tenancyMode` reads 'multi'
+  // before then, and a single-tenant app would flash "No organisation" while loading or signing out.
+  if (status !== 'authenticated' || tenancyMode === 'single') return null
   // A global admin on /admin with no membership: say so instead of rendering a switcher with nothing
   // to switch (the header slot would otherwise be blank).
   if (!tenant) {

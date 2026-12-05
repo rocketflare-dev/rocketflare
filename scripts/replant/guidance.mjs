@@ -24,11 +24,7 @@
  */
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
-import {
-  blocksOf,
-  frontmatterOf,
-  separate,
-} from '../../packages/kit-tools/src/upgrade/guidance-split.mjs'
+import { blocksOf, frontmatterOf } from '../../packages/kit-tools/src/upgrade/guidance-split.mjs'
 import { isGuidancePath, itemId } from './classify.mjs'
 import { consoleIo, EXIT, parseArgs } from './common.mjs'
 import {
@@ -44,6 +40,7 @@ import {
   rewritePaths,
   rulePaths,
   SIZE_LIMIT,
+  separateNormalised,
   sizeProposal,
   sizeReport,
 } from './guidance-lib.mjs'
@@ -76,6 +73,35 @@ const isOwnGuidance = p =>
   !p.startsWith('docs/upgrades/')
 
 /** The plan: every source file's verdict, the writes, the items. Reads only. */
+/**
+ * The item text for the copy's own text in a kit skill. 1.0 replaces a kit skill whole and has no
+ * slot for an app to extend one, so the parked text no longer reaches an agent running that
+ * skill: a safety rule the app added (the pilot's "production only, never staging" in the
+ * provisioning skill) stops protecting it silently. The text says so, and names where an agent
+ * still reads it.
+ */
+/**
+ * The guidance step writes installed plugins' guidance (their `CLAUDE.md`, skills, docs) before
+ * the plugins step runs: said in the plan, so nobody reads it as the plugin carried. Null when
+ * there is none.
+ */
+export function pluginGuidanceNote(files) {
+  const own = files.filter(f => f.kind === 'plugin')
+  if (!own.length) return null
+  const ids = [...new Set(own.map(f => f.plugin))].sort()
+  return `Plugins' guidance: ${own.length} file(s) of ${ids.join(', ')} written here as the copy had them, BEFORE the plugins step (it runs after the rewrite): that step carries the rest of each plugin, gives these files the kit's names back, and leaves any you changed meanwhile.`
+}
+
+export function skillEditReason(skillPath, target) {
+  const skill = /^\.claude\/skills\/([^/]+)\//.exec(skillPath)?.[1] ?? skillPath
+  return (
+    `the copy's own text in the kit skill ${skill}, kept in ${target}: NOT LOADED any more, so an agent running ${skill} no longer reads it. ` +
+    "1.0 replaces kit skills whole and has no slot to extend one. Read it now: a rule an agent must follow (a warning, a limit, a 'never') goes where every session reads it, " +
+    `the app's own CLAUDE.md (a section naming ${skill}) or a rule in .claude/rules/app/ (with \`paths:\` when it is about some files); ` +
+    `a whole procedure becomes a skill of the app's own (.claude/skills/<name>/, not rf-*). Then delete ${target}, or drop the text if 1.0 made it obsolete`
+  )
+}
+
 export async function planGuidance({ wt, state, report, plant, kit, inventoryDir }) {
   const trees = worktreeTrees(wt, plant)
   const { plantTree, headTree } = trees
@@ -124,6 +150,7 @@ export async function planGuidance({ wt, state, report, plant, kit, inventoryDir
   const items = []
   const counts = { identical: 0, neverAdded: 0, noOwnText: 0 }
   const rewriteAll = text => rewritePaths(text, roots, lookup)
+  const appDomains = [state.copy?.app?.domain].filter(Boolean)
 
   for (const f of report.files) {
     const cls = f.class
@@ -150,9 +177,10 @@ export async function planGuidance({ wt, state, report, plant, kit, inventoryDir
       }
       const copyText = blobText(wt, f.evidence?.copyOid) ?? ''
       const rels = kit.releaseTexts(f.path)
-      const s = separate(
+      const s = separateNormalised(
         copyText,
-        rels.map(r => r.text)
+        rels.map(r => r.text),
+        { domains: appDomains }
       )
       const rewrites = []
       const stale = []
@@ -212,7 +240,7 @@ export async function planGuidance({ wt, state, report, plant, kit, inventoryDir
             }
           : kind === 'guidance-skill-edit'
             ? {
-                reason: `the copy's own text in a kit skill, kept in ${home.target} (not loaded): make it a skill of the app's own, or drop it`,
+                reason: skillEditReason(f.path, home.target),
               }
             : kind === 'guidance-review'
               ? {
@@ -398,6 +426,8 @@ export function planLines(plan, { apply, commit }) {
       `  ${(w?.action ?? 'nothing').padEnd(9)} ${f.path} → ${f.target} [${f.kind}]${detail.length ? `  (${detail.join('; ')})` : ''}`
     )
   }
+  const pluginNote = pluginGuidanceNote(plan.files)
+  if (pluginNote) lines.push(pluginNote)
   if (plan.sizes.length) {
     lines.push('Auto-loaded files written, characters:')
     for (const s of plan.sizes)

@@ -1940,3 +1940,65 @@ the `cli` and `evals` kinds of a patched package (selected, never run here); the
 copy whose compose file differs from the kit's beyond the ports; the kit guidance that names
 :5433 in a copy on other ports (KIT.md, `.claude/rules/kit/testing.md` are the kit's: a port in
 the app's names for the rename and the upgrader is a kit-wide question, not the replant's).
+
+## As built: pilot findings
+
+The first real replant (the pilot) and the inventory taken over nine more 0.51.4 copies found
+defects in the replant's tooling. Each fix has a fixture test in
+`apps/web/tests/kit-only/replant-*.test.ts` (or `packages/kit-tools/tests/config/own.test.ts`)
+that fails before it.
+
+**Built.**
+
+- *In-flight upgrade* (K1): the inventory's MID-UPGRADE used its own test and read an empty
+  `.upgrade/decisions/` as an upgrade in flight. It now calls `check`'s predicate
+  (`upgradeInFlight`, moved to `common.mjs`).
+- *The rewriter* (K2, K9–K11, defect 6): a moved own file's relative imports of kit files are
+  re-pointed from its new place; one import item per line and kind, not per name; `done --also`
+  takes an item that is linked, shares a path, or whose paths the change touched; an import item
+  closes by a change to the file its specifier resolves to; a kit script that moved is `moved`
+  (naming its new path), not `gone`. `placeOwn` treats a kit folder keeping fewer than
+  `EMPTIED_SHARE` (one in ten) of the files directly in it as emptied (54 to 109 own files per copy
+  had stayed beside the two 1.0 kept).
+- *The 1.0 homes* (defect 2): the layout base (the parent of the commit making kit-core's
+  manifest) already holds kit-ui's hooks and kit-core's permissions in `packages/`; a pin path git
+  followed there is now taken as placed and followed through git's renames to the target, and a
+  kit example plugin's file is looked for in its 1.0 package. `useNavBadges`, `member-ability` and
+  the example-feature files have their homes again (`MAPS_FORMAT` 3).
+- *Carries* (K3–K7, defect 4, minors): a surface whose anchor file the app has is kept, not
+  removed; no item for a `package.json` field at an earlier release's value, a JSON file whose only
+  change is `$schema`, test files whose only change is the test ports, or an assembly whose only
+  lost registrations are the examples; a brand leftover stands for the edited item. `LogoMark.tsx`
+  is the brand carry's and `ThemeToggle.tsx` the theme carry's (a copy that renamed its themes
+  names them there; the theme seam reads the app's side with that prefix). A seam that writes
+  nothing is recorded in the next commit, not an empty one. A patch record converted from
+  `localEdits` gets the tsconfig includes and Biome skips `kit:own` writes.
+- *The inventory* (defects 3, 5, minor): a kit file whose changed lines are all comments is
+  identical (`via: 'comments'`, its diff kept); an own file at a path an earlier release had is
+  marked `formerKit` (its last release, whether its text is a release's) and is one `former-kit`
+  item after the carries, still carried until dropped; edits to plugins with their own repository
+  are counted apart (`pluginsDeferred`).
+- *Guidance* (K14–K16, minor): a size split proposes only subfolders whose `CLAUDE.md` loads;
+  ports and the app's domain are normalised before comparing with the kit's text; a kit-skill
+  edit's item says the parked text is no longer loaded and where an agent still reads it; the plan
+  says installed plugins' guidance is written before the plugins step.
+- *The loop* (K8, K12, defect 7, minors): the database item comes right after the carries unless an
+  open item edits a kit table (then last, with the reason tests may fail until it — the D14
+  workaround is only needed in that case); known 0.x edits a 1.0 API made obsolete
+  (`known-obsolete.mjs`) and the public forms of known kit-internal helpers (`public-forms.mjs`,
+  every cited ledger row checked public) are data beside the ladder; `done --nothing` takes the
+  git-ignored `.dev.vars` item; the recorded-edit hint sees a saved patch; a `src/kit.ts` change
+  runs the roles suites only when a line about roles changed.
+- *`kit:own release`*: a patched file put back to the release's bytes (`git checkout --
+  packages/<pkg>` before the patch was committed) is not an edit the patch lacks (porting note
+  `own-release-checked-out-patch`).
+
+**Not built: seam candidates for 1.0.** An app has no way to extend a kit skill: an `rf-*` skill
+is replaced whole, so text the app added (the pilot's "production only" in the provisioning skill)
+can only go to the app's `CLAUDE.md`, a rule in `.claude/rules/app/`, or a skill of its own, which
+an agent running the kit skill may not read. Also seen: app-declared Worker secrets, and the kit's
+var helpers (`optionalBoolean`, `blankAsUnset`) an app's config slice wants.
+
+**Measured:** the replant's kit-only tests, 14 files, 279 tests, about 40 s together. On real
+copies: one copy's edited files 157 → 145 (comment-only), one copy's three former-kit tests found,
+two copies' `useNavBadges` and example-feature homes resolved.
