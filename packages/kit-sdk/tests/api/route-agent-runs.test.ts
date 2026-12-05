@@ -5,7 +5,8 @@
  * app whose routes are stamped as three units: `fixture` (it owns the fixture agents),
  * `fixture-consumer` (it `dependsOn` `fixture`) and `fixture-stranger` (no edge). Each refusal is
  * compared with what the kit's own `POST /api/agents/runs` answers for the same person:
- *   - the agent's unit closed to the person: 404 `domain_unavailable`, both;
+ *   - the agent's unit closed to the person (turned off, or restricted to groups they are not
+ *     in): 404 `domain_unavailable`, both;
  *   - invalid input: 400, both;
  *   - the tenant's active-run cap: 429 `agent_runs_limit`, both;
  *   - the tenant's daily agent spend: 429 `ai_budget_exceeded`, both;
@@ -160,6 +161,19 @@ describe('RequestCtx.startAgentRun', () => {
     // The unit's own route is behind its door too; a core route reaching the agent is refused by
     // the same check inside the start.
     expect(await refusal(await viaUnit(p, good, createTestEnv(), 'core'))).toEqual(kit)
+  })
+
+  it('refuses a person outside the groups a restricted unit admits, on both paths, starting nothing', async () => {
+    installNonExclusive()
+    const p = await person()
+    await db
+      .insert(domainSettings)
+      .values({ tenantId: p.tenantId, domain: FIXTURE_UNIT, access: 'groups' })
+    const kit = await refusal(await viaKit(p, good))
+    expect(kit).toEqual({ status: 404, code: 'domain_unavailable' })
+    // A dependent unit's route is open to the person: only the start's own check refuses.
+    expect(await refusal(await viaUnit(p, good, createTestEnv(), 'fixture-consumer'))).toEqual(kit)
+    expect(await db.select().from(agentRuns).where(eq(agentRuns.tenantId, p.tenantId))).toEqual([])
   })
 
   it('refuses invalid input as the kit route does', async () => {
