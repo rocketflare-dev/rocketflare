@@ -33,7 +33,7 @@ holds.
 | `packages/kit-tools/api.json` | [the kit's](../../packages/kit-tools/api.json): 197 entries, 125 aliases, 3,959 members (789 of them re-export pointers), 431 reached kit-internal types, `removed: {}` | `format: 1`, `shapeVersion: 1` | `pnpm kit:ledger` → `plugin check/add/upgrade/list`, `kit:upgrade` | ignored at every level (`api-table.mjs:67`) | add keys and members |
 | `patches/<package>.patch` + its record | none committed; fixture `tests/config/fixtures/upgrade-kit.ts:280` | none: it is `git diff` output (`unified-diff.mjs:1-12`) | `kit:own <pkg> patch --save` → upgrade, `kit:own release`. Record: `ownership.<pkg>` (`mode: patch`, `kind`, `reason`, `since`) and `lock.packages.<pkg>.patched` | n/a | nothing: a standard format. No binary hunks, no renames, no fuzz |
 | `.upgrade/` layout | `packages/kit-tools/src/upgrade/release-tree.mjs:6-14`, marked "fixed in 1.0.0" | the folder names | upgrade, `plugin` (`.upgrade/plugins/`), the tree lock (`.upgrade/tree.lock`) | — | add folders; never move `kit.git/`, `<v>/tree/`, `<v>/state.json`: the first half of an upgrade is the app's old code and reads them |
-| `report.json` / `report.md` | `upgrade-report.mjs:1-7`, "fixed in 1.0.0" | `format: 1` (`PLAN_FORMAT`, `upgrade-plan.mjs:104`) | the target's upgrader → the `rf-upgrade` skill | n/a (no code reader) | add fields, never rename one |
+| `report.json` / `report.md` | `upgrade-report.mjs:1-7`, "fixed in 1.0.0"; since then `fromCommit` (the commit the app is on, so a release cut again is named) and `source` (`{ repo, override }`: the repository read, and whether `--repo` chose it) | `format: 1` (`PLAN_FORMAT`, `upgrade-plan.mjs:104`) | the target's upgrader → the `rf-upgrade` skill | n/a (no code reader) | add fields, never rename one |
 | `state.json` | `upgrade-run.mjs:645` | `format: 1` | `--apply` → a re-run | — | add fields |
 | `--json` outputs | `kit:verify --json` (`REPORT_FORMAT`, `verify-lib.mjs:74`), `kit:own --json` (`PLAN_FORMAT`, `own-lib.mjs:86`), `gate --list --json` (`schema: 1`, `gate-lib.mjs:16`) | yes | the commands → agents, runners | — | add fields |
 | `pnpm plugin … --json` | `addPlanJson`, `catalogueJson` (`plugin-lib.mjs`); `plugin upgrade`'s `plan.json`, the `remove` and `check` documents (`plugin.mjs`) | `format: 1` (`PLUGIN_JSON_OUTPUT_FORMAT`, the first key; risk 2, done) | `plugin` → the `rf-plugin` skill, which stops on a number it does not know | — | add fields |
@@ -76,7 +76,10 @@ stamps it) and compares shapes (every key and each value's type; keys that are d
 package ids, compared as records), and reads each example back with today's reader. A writer that
 renames, drops, retypes or adds a field fails it; `GOLDEN_WRITE=1` rewrites the examples when a
 change is deliberate. Limit: `report.json`'s lists are empty in the fixture upgrade, so their
-element shapes are not pinned.
+element shapes are not pinned. Re-recorded once, on purpose, for additive fields: `report.json`'s
+`fromCommit` and `source`, and `.rocketflare.json`'s `secrets` and `allowedSecretNames` (each with
+its `$` note); the `rocketflare.json` example carries the kit's example surfaces under neutral
+names (`sample-<n>`), since a kit package's test names no example.
 
 ### 1.2 Commands, flags and exit codes
 

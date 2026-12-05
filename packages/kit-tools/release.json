@@ -1293,7 +1293,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "0.52.3",
-      "digest": "49d7aaadea66075e981d8f7e5574d7f5018d711796f8d730340c13784cfbc01f",
+      "digest": "6eb2beb6c92a9f45505f96861cb747d483264843f963e52b0f032b7885834aba",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1534,8 +1534,8 @@
         "tests/config/fixtures/golden/kit-alpha.patch": "62e3964aae0549b474ea53d417c6e40511dd0c779370d8cfd939748392bf3509",
         "tests/config/fixtures/golden/ownership-patch.json": "a6e690a086472c76821d5afb2be79460c97480eda4cff1c6e0eb13704d53ba3d",
         "tests/config/fixtures/golden/plugin-release.json": "23d045fc97525ee1ee2550c13cca5ef3a3e9f6a116ca32ea6c47ae8e998da7b9",
-        "tests/config/fixtures/golden/report.json": "81f41d9923f344ea2dd4d8ef5939703df2ee17082386711409d2b030b2e333dd",
-        "tests/config/fixtures/golden/rocketflare.json": "4791f3655618253cd9d8a017961737cc5d72fd5cc4039160b30f22c2759bb6e6",
+        "tests/config/fixtures/golden/report.json": "2188c3b9bb0c4622eea522ccc9d18234589d6b1f16056097b211a1c7dfcdd265",
+        "tests/config/fixtures/golden/rocketflare.json": "7dc22556b8e885552d8355e679c500454cf3fb775ccdb490a4784dd116798a18",
         "tests/config/fixtures/golden/rocketflare.lock.json": "29d63f1b54cc92f84aae047dc7b168b27f3a593a39b3e80e8ba3df9c703e7d5b",
         "tests/config/fixtures/plugin-package.ts": "48f10731c9d3426585c3e2f27ab4751ee526207d230ec3d0009ab46df88ae78e",
         "tests/config/fixtures/plugin-repo.ts": "85b6c3ae31d250bcd61e2e91d0ff5cecca9dcefa6fba557d41df9ce2fa53bd15",
@@ -1546,7 +1546,7 @@
         "tests/config/fixtures/wrangler.toml": "4dac64d9cd70b49b3299e8dafd4bdacdf9f7a841c0fe66cbd509e2f698bd70cf",
         "tests/config/gate-changed.test.ts": "338950cf0a327bbef8068390de47818265ad361dafe3961a69fe0b35096ac9ca",
         "tests/config/gate.test.ts": "42678d3f185ccbb0d2cb70901a1d785ecc3bc22fa97db647a54c753c5c2a6e65",
-        "tests/config/golden-formats.test.ts": "717e58321390d50dae3f1e8a7867ca7480570efd256bc6ded67c00d07c456724",
+        "tests/config/golden-formats.test.ts": "4086bd19776ca4ef87f20ba7098121d7d938ba1bf3c1d98f3b6753a55a633c40",
         "tests/config/guidance-split-lib.test.ts": "c8e5e7ab28e234812dd1ca0931c2ff664139d93a599b9a8cb6ced0800f7f7e94",
         "tests/config/json-format.test.ts": "c1052963b1079a577c8847eae084bbcb9fb1f6a0d07094bd71639f47389ba66a",
         "tests/config/keep-look.test.ts": "1454d6bc90fe8a84d4eef2933296a6e7b2aa8ba04b7333a9e1c2c31901dfb5e1",
