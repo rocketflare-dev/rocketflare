@@ -17,8 +17,9 @@ export const GATE_LIST_SCHEMA_VERSION = 1
 
 /** In run order. `command` is argv; `database` means the step needs a test database. */
 export const GATE_STEPS = Object.freeze([
-  // First: a tenth of a second, and a sealed package edited by hand is the one failure every later
-  // step would only report indirectly. In the kit repository it holds the tree to release.json.
+  // First: a tenth of a second. In an app it reports the package files the app edited or an
+  // upgrade held, and fails only when it cannot read the tree; in the kit repository `gateSteps`
+  // adds `--strict`, which holds the tree to release.json.
   {
     id: 'verify',
     command: ['pnpm', 'kit:verify'],
@@ -44,6 +45,23 @@ export const GATE_STEPS = Object.freeze([
   { id: 'build', command: ['pnpm', 'build'], display: 'pnpm -r build', database: false },
 ])
 
+/** The verify step's command in the kit repository: any difference means a stale release.json. */
+export const KIT_VERIFY_COMMAND = Object.freeze(['pnpm', 'kit:verify', '--strict'])
+
+/**
+ * The steps for one checkout: the same as `GATE_STEPS`, but the kit repository (`.rocketflare.json`
+ * `app: null`) runs verify `--strict`.
+ * @param {{ kitRepository?: boolean }} [options]
+ */
+export function gateSteps({ kitRepository = false } = {}) {
+  if (!kitRepository) return GATE_STEPS
+  return GATE_STEPS.map(s =>
+    s.id === 'verify'
+      ? { ...s, command: [...KIT_VERIFY_COMMAND], display: KIT_VERIFY_COMMAND.join(' ') }
+      : s
+  )
+}
+
 export const GATE_USAGE = `usage: pnpm gate [step…] [--skip <step>]… [--keep-going] [--changed[=<ref>]] | --list [--json]
 
   pnpm gate                 every step, in order, stopping at the first failure
@@ -61,11 +79,16 @@ steps: ${GATE_STEPS.map(s => s.id).join(', ')}`
  * The `--list --json` document. `tiers` (`test-tiers.mjs`) adds `packageTests`: which kit packages'
  * tests the test step collects, which it leaves out, and the line `pnpm test` prints about them.
  * @param {import('./test-tiers.mjs').TestTiers} [tiers]
+ * @param {{ kitRepository?: boolean }} [options]
  */
-export function gateList(tiers) {
+export function gateList(tiers, options = {}) {
   return {
     schema: GATE_LIST_SCHEMA_VERSION,
-    steps: GATE_STEPS.map(({ id, display, database }) => ({ id, command: display, database })),
+    steps: gateSteps(options).map(({ id, display, database }) => ({
+      id,
+      command: display,
+      database,
+    })),
     ...(tiers
       ? {
           packageTests: {

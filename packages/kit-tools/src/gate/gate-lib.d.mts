@@ -13,8 +13,15 @@ export interface GateStepDefinition {
 }
 export const GATE_STEPS: readonly GateStepDefinition[]
 export const GATE_USAGE: string
+/** `pnpm kit:verify --strict`: the verify step in the kit repository. */
+export const KIT_VERIFY_COMMAND: readonly string[]
+/** `GATE_STEPS`, with verify `--strict` in the kit repository. */
+export function gateSteps(options?: { kitRepository?: boolean }): readonly GateStepDefinition[]
 
-export function gateList(tiers?: import('./test-tiers.mjs').TestTiers): {
+export function gateList(
+  tiers?: import('./test-tiers.mjs').TestTiers,
+  options?: { kitRepository?: boolean }
+): {
   schema: 1
   steps: Array<{ id: string; command: string; database: boolean }>
   packageTests?: { collected: string[]; notCollected: string[]; override: string; line: string }

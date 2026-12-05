@@ -12,10 +12,13 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { planChanged } from '../src/gate/gate-changed.mjs'
 import { changedFiles, resolveBase, workspacePackages } from '../src/gate/gate-changed-git.mjs'
-import { GATE_STEPS, GATE_USAGE, gateList, parseGateArgs } from '../src/gate/gate-lib.mjs'
+import { GATE_USAGE, gateList, gateSteps, parseGateArgs } from '../src/gate/gate-lib.mjs'
 import { testTiers, tiersLine } from '../src/gate/test-tiers.mjs'
+import { isKitRepository, readKitManifest } from '../src/upgrade/release-manifest.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
+/** The kit repository's gate runs verify `--strict` (`gateSteps`). */
+const KIT_REPOSITORY = isKitRepository(readKitManifest(ROOT))
 
 const args = parseGateArgs(process.argv.slice(2))
 if ('help' in args) {
@@ -38,7 +41,7 @@ function packageTests() {
 }
 
 if (args.list) {
-  const list = gateList(packageTests())
+  const list = gateList(packageTests(), { kitRepository: KIT_REPOSITORY })
   if (args.json) console.log(JSON.stringify(list, null, 2))
   else {
     for (const s of list.steps) console.log(`${s.id.padEnd(10)} ${s.command}`)
@@ -49,7 +52,10 @@ if (args.list) {
 
 /** @type {Record<string, { display: string, runs: { cwd: string, command: string[], env?: Record<string, string> }[] }>} */
 const steps = Object.fromEntries(
-  GATE_STEPS.map(s => [s.id, { display: s.display, runs: [{ cwd: '.', command: s.command }] }])
+  gateSteps({ kitRepository: KIT_REPOSITORY }).map(s => [
+    s.id,
+    { display: s.display, runs: [{ cwd: '.', command: s.command }] },
+  ])
 )
 let partial = false
 if (args.changed !== null) {

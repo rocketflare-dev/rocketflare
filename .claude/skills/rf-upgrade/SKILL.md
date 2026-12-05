@@ -29,8 +29,9 @@ pnpm kit:verify
 pnpm plugin list
 ```
 
-Expect a clean tree, the kit version, what the app owns, `kit:verify: clean`, and the installed
-plugins. Tell the person all four before planning.
+Expect a clean tree, the kit version, what the app owns, the `kit:verify` report (clean, or the
+package files the app edited and any held from the last upgrade), and the installed plugins. Tell
+the person all four before planning.
 
 - **Below 1.0.0** (`kit.version` 0.x): stop. A 0.x app does not upgrade to 1.0: it **replants**
   (a new 1.0 app, the old app's own code carried in). The app's own `pnpm kit:upgrade --to 1.0.0`
@@ -42,9 +43,10 @@ plugins. Tell the person all four before planning.
   refuses. Same answer as 0.x.
 - **A dirty tree**: ask them to commit or stash first. The undo of an upgrade is git, so
   `kit:upgrade` refuses a dirty tree, even to plan.
-- **`kit:verify` exits 1**: a sealed file differs and the app has not recorded why. Read its report
-  with the person: undo the edit, or record it with `pnpm kit:own` (`docs/CONCEPTS.md` §13.3).
-  `kit:upgrade` refuses until it is clean.
+- **`kit:verify` lists edited or held files**: nothing to fix first. The upgrade merges each
+  edited package file with the kit's change and holds one whose merge conflicts; a file already
+  held merges again from its recorded base. Name them to the person so the report's held items
+  are no surprise. **`kit:verify` exits 2**: it cannot read the tree; fix what it names first.
 - **Plugins** have their own repositories and releases: each is a separate
   `pnpm plugin upgrade <id>` after this (step 6). The vendored reference plugin `example-feature`
   is scaffold and moves with the kit.

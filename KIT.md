@@ -102,7 +102,7 @@ pnpm security:sandbox build|verify|test --run <dir>|down  # the /rf-security san
 pnpm lint · pnpm typecheck · pnpm build  # workspace-wide
 pnpm web <script>  # any apps/web script (test:api, db:check…)
 pnpm db:generate · pnpm db:studio · pnpm run deploy[:staging] · pnpm provision all  # (or one phase: --help)
-pnpm kit:verify [--json] [--save]  # sealed packages vs packages/kit-tools/release.json: 0 clean, 1 differs (ways out named), 2 cannot verify
+pnpm kit:verify [--json] [--strict]  # package files vs packages/kit-tools/release.json: lists edited and held files; 0 clean or reported, 1 differs under --strict, 2 cannot verify
 pnpm kit:own [<piece> copy-out|patch|eject|release] [--apply]  # take a kit piece as the app's, or give it back (CONCEPTS §13.3)
 pnpm kit:upgrade [--to X.Y.Z] [--apply]  # a later 1.x release: plan, then apply; report in .upgrade/<v>/ (/rf-upgrade)
 pnpm examples · pnpm examples remove <id…>|--all [--apply]  # list the kit's examples; remove them (plan, then --apply)

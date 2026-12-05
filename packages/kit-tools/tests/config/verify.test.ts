@@ -66,13 +66,13 @@ describe('kit:verify on a copy as born', () => {
   it('is clean, and says so with what it checked', () => {
     const t = sealedTree()
     const report = verifyTree(t.root)
-    expect(report.exitCode).toBe(EXIT.clean)
     expect(report.status).toBe('clean')
+    expect(report.exitCode).toBe(EXIT.clean)
     expect(report.mode).toBe('app')
     expect(report.checked).toEqual({ packages: 2, files: 7 })
     expect(report.manifest?.ok).toBe(true)
     expect(renderReport(report)).toMatch(
-      /^kit:verify: clean, every sealed package is release 1\.0\.0 \(7 files in 2 sealed packages, listed by git, \d+ ms\)\.$/
+      /^kit:verify: clean, every kit package is release 1\.0\.0 \(7 files in 2 packages, listed by git, \d+ ms\)\.$/
     )
   })
 
@@ -86,26 +86,60 @@ describe('kit:verify on a copy as born', () => {
   })
 })
 
-describe('the tamper case', () => {
-  it('a hand edit of one byte fails, naming the file, its package and the ways out', () => {
+describe('an edited package file', () => {
+  it('is reported, not a failure: the file, its package, the merge on upgrade and the test command', () => {
     const t = sealedTree()
     const text = readFileSync(path.join(t.root, ALPHA), 'utf8')
     t.write(ALPHA, text.replace("'a'", "'A'"))
     const report = verifyTree(t.root)
-    expect(report.exitCode).toBe(EXIT.differences)
-    expect(differences(report)).toEqual([`changed ${ALPHA}`])
+    expect(report.status).toBe('differences')
+    expect(report.exitCode).toBe(EXIT.clean)
+    expect(differences(report)).toEqual([`edited ${ALPHA}`])
     const text2 = renderReport(report)
-    expect(text2).toContain('kit:verify: 1 difference in 1 sealed package from release 1.0.0')
-    expect(text2).toContain(`kit-alpha (sealed)\n  changed   ${ALPHA}`)
-    expect(text2).toContain('kit-alpha is sealed: every app has the same bytes')
-    expect(text2).toContain('undo the edit: git checkout -- packages/kit-alpha')
-    expect(text2).toContain('pnpm kit:own kit-alpha/src/alpha.ts copy-out')
-    expect(text2).toContain(
-      'pnpm kit:own kit-alpha patch --reason "…", then pnpm kit:own kit-alpha patch --save'
-    )
-    expect(text2).toContain('pnpm kit:own kit-alpha eject --reason "…"')
+    expect(text2).toContain('kit:verify: 1 difference in 1 package from release 1.0.0')
+    expect(text2).toContain(`kit-alpha\n  edited    ${ALPHA}`)
+    expect(text2).toContain('`pnpm kit:upgrade` merges each edited file')
+    expect(text2).toContain('TEST_KIT_PACKAGES=kit-alpha pnpm test')
     expect(text2).toContain('docs/CONCEPTS.md §13')
-    expect(text2).toContain('add `--apply` to carry it out')
+    expect(text2).not.toContain('kit:own')
+    expect(text2).not.toContain('sealed')
+  })
+
+  it('exits 1 on the same edit under --strict', () => {
+    const t = sealedTree()
+    t.write(ALPHA, 'edited\n')
+    const report = verifyTree(t.root, { strict: true })
+    expect(report).toMatchObject({
+      status: 'differences',
+      strict: true,
+      exitCode: EXIT.differences,
+    })
+  })
+
+  it('lists a held file apart from the edited ones, with its base and reason', () => {
+    const t = sealedTree()
+    t.write(ALPHA, 'edited\n')
+    t.write('packages/kit-alpha/README.md', 'mine\n')
+    const lock = JSON.parse(readFileSync(path.join(t.root, LOCK_FILE), 'utf8'))
+    lock.held = {
+      [ALPHA]: { base: '0.9.0', reason: 'the app’s rule stands' },
+      'packages/kit-alpha/src/gone.ts': { base: '0.9.0', reason: 'r' },
+    }
+    t.write(LOCK_FILE, `${JSON.stringify(lock, null, 2)}\n`)
+    const report = verifyTree(t.root)
+    expect(report.exitCode).toBe(EXIT.clean)
+    expect(differences(report)).toEqual(['edited packages/kit-alpha/README.md', `held ${ALPHA}`])
+    expect(report.held).toEqual([
+      { path: ALPHA, package: 'kit-alpha', base: '0.9.0', reason: 'the app’s rule stands' },
+    ])
+    const text = renderReport(report)
+    expect(text).toContain('kit:verify: 1 difference and 1 held file in 1 package')
+    expect(text).toContain(`kit-alpha\n  edited    packages/kit-alpha/README.md`)
+    expect(text).not.toContain(`edited    ${ALPHA}`)
+    expect(text).toContain(`held: an upgrade could not merge these`)
+    expect(text).toContain(`  ${ALPHA} (base 0.9.0: the app’s rule stands)`)
+    // A held record whose file is the release's again is a note.
+    expect(report.notes.join('\n')).toContain('packages/kit-alpha/src/gone.ts is held')
   })
 
   it('reports an untracked file added to a package, and a deleted one', () => {
@@ -113,16 +147,14 @@ describe('the tamper case', () => {
     t.write('packages/kit-alpha/src/extra.ts', 'export {}\n')
     rmSync(path.join(t.root, 'packages/kit-alpha/README.md'))
     const report = verifyTree(t.root)
-    expect(report.exitCode).toBe(EXIT.differences)
+    expect(report.status).toBe('differences')
     expect(differences(report)).toEqual([
-      'missing packages/kit-alpha/README.md',
-      'extra packages/kit-alpha/src/extra.ts',
+      'removed packages/kit-alpha/README.md',
+      'added packages/kit-alpha/src/extra.ts',
     ])
     const text = renderReport(report)
-    expect(text).toContain('or move a new file into the app')
-    expect(text).toContain(
-      'undo it (new files are deleted): git checkout -- packages/kit-alpha && git clean -f -d -- packages/kit-alpha'
-    )
+    expect(text).toContain('removed   packages/kit-alpha/README.md')
+    expect(text).toContain('added     packages/kit-alpha/src/extra.ts')
   })
 
   it('reports a file git ignores inside a package (it could shadow a module), not build output', () => {
@@ -137,7 +169,7 @@ describe('the tamper case', () => {
     t.write('packages/kit-alpha/node_modules/x/index.js', 'dep\n')
     t.write('packages/kit-alpha/debug.log', 'log\n')
     expect(differences(verifyTree(t.root))).toEqual([
-      'extra packages/kit-alpha/src/shadow/alpha.ts',
+      'added packages/kit-alpha/src/shadow/alpha.ts',
     ])
   })
 
@@ -146,7 +178,7 @@ describe('the tamper case', () => {
     rmSync(path.join(t.root, 'packages/kit-alpha'), { recursive: true })
     const report = verifyTree(t.root)
     expect(differences(report)).toEqual(['package-missing packages/kit-alpha'])
-    expect(renderReport(report)).toContain('restore it: git checkout -- packages/kit-alpha')
+    expect(renderReport(report)).toContain('removed   packages/kit-alpha')
   })
 
   it('forgets the kit’s own plugin package once the app removed its plugin, and only then', () => {
@@ -211,14 +243,14 @@ describe('the manifest and the lock', () => {
     const report = verifyTree(t.root)
     expect(differences(report)).toEqual([])
     expect(report.manifest?.ok).toBe(false)
-    expect(report.exitCode).toBe(EXIT.differences)
+    expect(report.status).toBe('differences')
     expect(renderReport(report)).toContain(`${RELEASE_MANIFEST} has changed since ${LOCK_FILE}`)
   })
 
   it('notes a copy with no lock, and still checks its packages', () => {
     const t = sealedTree({ lock: false })
     const report = verifyTree(t.root)
-    expect(report.exitCode).toBe(EXIT.clean)
+    expect(report.status).toBe('clean')
     expect(report.notes).toContain(
       `${LOCK_FILE} is missing: the release manifest's own hash is not checked`
     )
@@ -231,8 +263,10 @@ describe('dependencies (check 4)', () => {
   it('reports a version pnpm-lock.yaml resolves differently from the release', () => {
     const t = sealedTree()
     t.write('pnpm-lock.yaml', moved)
-    const report = verifyTree(t.root)
-    expect(report.exitCode).toBe(EXIT.differences)
+    const report = verifyTree(t.root, { strict: true })
+    // Drift is a line in the report, never a difference, even under --strict.
+    expect(report.status).toBe('clean')
+    expect(report.exitCode).toBe(EXIT.clean)
     expect(report.dependencies).toEqual([
       {
         package: 'kit-alpha',
@@ -244,16 +278,13 @@ describe('dependencies (check 4)', () => {
       },
     ])
     expect(renderReport(report)).toContain('kit-alpha: hono 4.14.0, the release has 4.13.16')
-    // The exact command that resolves it to the release's version, leaving package.json shipped.
-    expect(renderReport(report)).toContain(
-      'pnpm --filter ./packages/kit-alpha update hono@4.13.16 && git checkout -- packages/kit-alpha/package.json && pnpm install'
-    )
+    expect(renderReport(report)).toContain('drift only: not a failure')
   })
 
   it('accepts it when the app overrides it, in .rocketflare.json or pnpm-workspace.yaml', () => {
     const own = sealedTree({ overrides: { hono: { version: '4.14.0', reason: 'a fix' } } })
     own.write('pnpm-lock.yaml', moved)
-    expect(verifyTree(own.root).exitCode).toBe(EXIT.clean)
+    expect(verifyTree(own.root).status).toBe('clean')
     // The override records the version the app chose: another one is a difference.
     own.write('pnpm-lock.yaml', LOCKFILE.replace('version: 4.13.16', 'version: 4.15.0'))
     const other = verifyTree(own.root)
@@ -275,7 +306,7 @@ describe('dependencies (check 4)', () => {
       'pnpm-workspace.yaml',
       "packages:\n  - 'packages/*'\noverrides:\n  'kit-alpha>hono': 4.14.0\n"
     )
-    expect(verifyTree(pnpm.root).exitCode).toBe(EXIT.clean)
+    expect(verifyTree(pnpm.root).status).toBe('clean')
   })
 })
 
@@ -305,9 +336,6 @@ describe('dependencies: what an app must keep', () => {
         group: 'devDependencies',
       },
     ])
-    expect(renderReport(report)).toContain(
-      '(a devDependency: this patched package runs its tests here)'
-    )
     const own = patched(t => {
       t.write(
         'packages/kit-alpha/package.json',
@@ -339,7 +367,7 @@ describe('ownership (checks 2 and 3)', () => {
     })
     const report = verifyTree(t.root)
     expect(differences(report)).toEqual([])
-    expect(report.exitCode).toBe(EXIT.clean)
+    expect(report.status).toBe('clean')
     expect(report.packages?.find(p => p.id === 'kit-alpha')?.state).toBe('patched')
   })
 
@@ -349,7 +377,7 @@ describe('ownership (checks 2 and 3)', () => {
     const ADDED = 'packages/kit-alpha/src/observability/added.ts'
     const t = patched(t => t.write(ADDED, 'export const added = 1\n'))
     const report = verifyTree(t.root)
-    expect(report.exitCode).toBe(EXIT.clean)
+    expect(report.status).toBe('clean')
     expect(report.packages?.find(p => p.id === 'kit-alpha')?.files).toBe(before + 1)
     expect(report.checked?.files).toBe((shipped.checked?.files ?? 0) + 1)
     expect(filesAddedByPatch(t.root, 'kit-alpha')).toBe(1)
@@ -358,7 +386,7 @@ describe('ownership (checks 2 and 3)', () => {
     )
     // Checked, not only counted: an edit beyond what the patch adds is a difference.
     t.write(ADDED, 'export const added = 2\n')
-    expect(differences(verifyTree(t.root))).toEqual([`changed ${ADDED}`])
+    expect(differences(verifyTree(t.root))).toEqual([`edited ${ADDED}`])
   })
 
   it('refuses a patch with a part that climbs out of its package, never skipping it', () => {
@@ -374,26 +402,21 @@ describe('ownership (checks 2 and 3)', () => {
     expect(differences(verifyTree(t.root))).toEqual(['patch-unreadable patches/kit-alpha.patch'])
   })
 
-  it('fails a patched package edited beyond its patch, and one whose patch is gone', () => {
+  it('reports a patched package edited beyond its patch', () => {
     const t = patched(t =>
       t.write(ALPHA, "export const alpha = 'patched'\nexport const beta = 'b'\n")
     )
     t.write(ALPHA, "export const alpha = 'patched again'\nexport const beta = 'b'\n")
     t.write('packages/kit-alpha/README.md', '# changed\n')
     const report = verifyTree(t.root)
-    expect(differences(report)).toEqual([
-      'changed packages/kit-alpha/README.md',
-      `changed ${ALPHA}`,
-    ])
-    expect(renderReport(report)).toContain(
-      'save the edits into the patch: pnpm kit:own kit-alpha patch --save'
-    )
+    expect(differences(report)).toEqual(['edited packages/kit-alpha/README.md', `edited ${ALPHA}`])
+    expect(renderReport(report)).not.toContain('kit:own')
   })
 
-  it('a package opened for a patch and not saved yet: clean as shipped, then asks for --save, never a bare tamper', () => {
+  it('a package opened for a patch and not saved yet: clean as shipped, then its edits are reported', () => {
     const t = sealedTree({ ownership: { 'kit-alpha': PATCH } })
     const open = verifyTree(t.root)
-    expect(open.exitCode).toBe(EXIT.clean)
+    expect(open.status).toBe('clean')
     expect(open.packages?.find(p => p.id === 'kit-alpha')).toMatchObject({
       state: 'patched',
       patch: 'none',
@@ -401,13 +424,9 @@ describe('ownership (checks 2 and 3)', () => {
     expect(open.notes[0]).toContain('kit-alpha is open for a patch with nothing saved yet')
     t.write(ALPHA, 'edited\n')
     const edited = verifyTree(t.root)
-    expect(edited.exitCode).toBe(EXIT.differences)
-    expect(differences(edited)).toEqual([`changed ${ALPHA}`])
-    const text = renderReport(edited)
-    expect(text).toContain('kit-alpha is open for a patch, and these edits are not saved yet')
-    expect(text).toContain('save the edits into the patch: pnpm kit:own kit-alpha patch --save')
-    expect(text).toContain('or undo them: git checkout -- packages/kit-alpha')
-    expect(text).not.toContain('is sealed: every app has the same bytes')
+    expect(edited.status).toBe('differences')
+    expect(differences(edited)).toEqual([`edited ${ALPHA}`])
+    expect(renderReport(edited)).toContain(`edited    ${ALPHA}`)
   })
 
   it('refuses a patch that reaches outside its package', () => {
@@ -429,7 +448,7 @@ describe('ownership (checks 2 and 3)', () => {
     t.write(ALPHA, 'mine now\n')
     t.write('packages/kit-tools/bin/verify.mjs', 'edited\n')
     const report = verifyTree(t.root)
-    expect(differences(report)).toEqual(['changed packages/kit-tools/bin/verify.mjs'])
+    expect(differences(report)).toEqual(['edited packages/kit-tools/bin/verify.mjs'])
     expect(report.checked).toEqual({ packages: 1, files: 2 })
     expect(renderReport(report)).toContain("kit-alpha: ejected, the app's own (not checked)")
   })
@@ -439,7 +458,7 @@ describe('ownership (checks 2 and 3)', () => {
     const t = sealedTree({ ownership: { 'kit-alpha': eject, 'kit-tools': eject } })
     t.write(ALPHA, 'mine now\n')
     const report = verifyTree(t.root)
-    expect(report.exitCode).toBe(EXIT.clean)
+    expect(report.status).toBe('clean')
     expect(report.checked).toEqual({ packages: 0, files: 0 })
     const text = renderReport(report)
     expect(text).toContain('every kit package is ejected')
@@ -454,9 +473,9 @@ describe('ownership (checks 2 and 3)', () => {
         'kit-alpha/src/alpha.ts': { mode: 'copy-out', to: 'apps/web/src/alpha.ts', since: '1.0.0' },
       },
     })
-    expect(verifyTree(t.root).exitCode).toBe(EXIT.clean)
+    expect(verifyTree(t.root).status).toBe('clean')
     t.write(ALPHA, 'edited\n')
-    expect(differences(verifyTree(t.root))).toEqual([`changed ${ALPHA}`])
+    expect(differences(verifyTree(t.root))).toEqual([`edited ${ALPHA}`])
   })
 
   it('cannot verify with an ownership record it does not understand: it never guesses', () => {
@@ -478,7 +497,7 @@ describe('ownership (checks 2 and 3)', () => {
       readFileSync(file, 'utf8').replace('"format": 1', '"format": 1,\n  "mine": true')
     )
     const report = verifyTree(t.root)
-    expect(report.exitCode).toBe(EXIT.clean)
+    expect(report.status).toBe('clean')
     expect(report.notes.join('\n')).toContain('kit-tools is ejected, so it is the app')
     expect(saveLock(t.root, report)).toEqual({ written: LOCK_FILE })
     expect(verifyTree(t.root).notes.join('\n')).not.toContain('has changed since')
@@ -520,11 +539,11 @@ describe('--save', () => {
 describe('in the kit repository', () => {
   it('holds the tree to the committed manifest, and points at the maintainer tooling', () => {
     const t = sealedTree({ app: null })
-    expect(verifyTree(t.root).exitCode).toBe(EXIT.clean)
+    expect(verifyTree(t.root).status).toBe('clean')
     t.write(ALPHA, 'edited\n')
     const report = verifyTree(t.root)
     expect(report.mode).toBe('kit')
-    expect(report.exitCode).toBe(EXIT.differences)
+    expect(report.status).toBe('differences')
     const text = renderReport(report)
     expect(text).toContain('This is the kit repository: release.json must describe this tree.')
     expect(text).not.toContain('kit:own')
@@ -535,7 +554,7 @@ describe('in the kit repository', () => {
     const t = sealedTree({ app: null })
     t.write('packages/plugin-orders/package.json', '{ "name": "@acme/plugin-orders" }\n')
     const report = verifyTree(t.root)
-    expect(report.exitCode).toBe(EXIT.differences)
+    expect(report.status).toBe('differences')
     expect(differences(report)).toEqual(['unknown-package packages/plugin-orders'])
     expect(report.plugins).toEqual([
       { id: 'orders', package: 'plugin-orders', version: null, state: 'unknown' },
@@ -547,17 +566,19 @@ describe('the command', () => {
   const run = (...args: string[]) =>
     spawnSync(process.execPath, [BIN, ...args], { encoding: 'utf8', timeout: 4000 })
 
-  it('exits 0, 1 and 2, and prints the report as JSON with --json', () => {
+  it('exits 0 on differences, 1 under --strict and 2 when it cannot verify; --json', () => {
     const t = sealedTree()
     expect(run('--root', t.root).status).toBe(0)
     t.write(ALPHA, 'edited\n')
     const json = run('--root', t.root, '--json')
-    expect(json.status).toBe(1)
+    expect(json.status).toBe(0)
     const report = JSON.parse(json.stdout)
-    expect(report).toMatchObject({ format: 1, status: 'differences', exitCode: 1 })
-    expect(report.packages[0].differences).toEqual([{ path: ALPHA, kind: 'changed' }])
+    expect(report).toMatchObject({ format: 2, status: 'differences', exitCode: 0 })
+    expect(report.packages[0].differences).toEqual([{ path: ALPHA, kind: 'edited' }])
     const text = run('--root', t.root)
-    expect(text.stderr).toContain(`changed   ${ALPHA}`)
+    expect(text.status).toBe(0)
+    expect(text.stdout).toContain(`edited    ${ALPHA}`)
+    expect(run('--root', t.root, '--strict').status).toBe(1)
     rmSync(path.join(t.root, RELEASE_MANIFEST))
     expect(run('--root', t.root).status).toBe(2)
     expect(run('--nope').status).toBe(2)

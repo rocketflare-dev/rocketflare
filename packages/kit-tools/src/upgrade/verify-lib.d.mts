@@ -4,7 +4,6 @@ import type { ReleaseManifest } from './release-manifest.d.mts'
 export const REPORT_FORMAT: number
 export const EXIT: { readonly clean: 0; readonly differences: 1; readonly cannotVerify: 2 }
 export const OWNERSHIP_MODES: readonly ['copy-out', 'patch', 'eject']
-export const OWN_APPLY_LINE: string
 
 export function appOverrides(
   root: string,
@@ -12,9 +11,14 @@ export function appOverrides(
 ): { recorded: Record<string, string>; pnpm: Set<string> }
 
 export type DifferenceKind =
-  | 'changed'
-  | 'missing'
-  | 'extra'
+  /** A file the release has, with other bytes here: the app's edit. */
+  | 'edited'
+  /** A file the release has and this tree does not. */
+  | 'removed'
+  /** A file this tree has and the release does not. */
+  | 'added'
+  /** An edited (or removed) file the lock lists under `held`: an upgrade's merge of it conflicted. */
+  | 'held'
   | 'line-endings'
   | 'package-missing'
   | 'unknown-package'
@@ -30,6 +34,17 @@ export interface Difference {
   path: string
   kind: DifferenceKind
   detail?: string
+  /** A held file: the release its next merge starts from. */
+  base?: string | null
+  /** A held file: why the app's version was kept. */
+  reason?: string | null
+}
+
+export interface HeldFile {
+  path: string
+  package: string
+  base: string | null
+  reason: string | null
 }
 
 export interface PackageReport {
@@ -53,7 +68,7 @@ export interface DependencyDifference {
   name: string | null
   expected: string | null
   actual: string | null
-  /** `version`: not the release's; `override`: not the version `.rocketflare.json` `overrides` records. */
+  /** Drift, reported and never a difference. `version`: not the release's; `override`: not the version `.rocketflare.json` `overrides` records. */
   kind: 'version' | 'override' | 'lockfile-missing'
   group?: 'dependencies' | 'devDependencies'
 }
@@ -61,7 +76,10 @@ export interface DependencyDifference {
 export interface VerifyReport {
   format: number
   mode: 'app' | 'kit'
+  /** What was found. `differences` is not a failure unless `strict`. */
   status: 'clean' | 'differences' | 'cannot-verify'
+  /** Run with `--strict`: differences exit 1 (the kit repository's gate). */
+  strict?: boolean
   exitCode: 0 | 1 | 2
   notes: string[]
   error?: string
@@ -69,6 +87,8 @@ export interface VerifyReport {
   lister?: 'git' | 'walk'
   checked?: { packages: number; files: number }
   packages?: PackageReport[]
+  /** The held files among `packages`' differences, listed apart. */
+  held?: HeldFile[]
   /** The plugin packages of `packages`, in short. */
   plugins?: { id: string; package: string; version: string | null; state: PackageReport['state'] }[]
   dependencies?: DependencyDifference[]
@@ -81,8 +101,9 @@ export interface VerifyReport {
   readonly lock?: Record<string, unknown> | null
 }
 
-export function verifyTree(root: string, options?: { lister?: 'git' | 'walk' }): VerifyReport
-export function waysOut(pkg: PackageReport): { way: string; command: string }[]
+export function verifyTree(
+  root: string,
+  options?: { lister?: 'git' | 'walk'; strict?: boolean }
+): VerifyReport
 export function renderReport(report: VerifyReport): string
-export function pinCommand(d: DependencyDifference): string
 export function saveLock(root: string, report: VerifyReport): { written: string } | { error: string }

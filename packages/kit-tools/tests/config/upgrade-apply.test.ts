@@ -229,7 +229,7 @@ describe('the central case: a release taken with no merge', () => {
     expect(m.kit.version).toBe('1.0.1')
     expect(m.history.at(-1)).toMatchObject({ at: '2026-12-04', versions: '1.0.0 → 1.0.1' })
     expect(m.replanted).toEqual({ from: '0.51.4', at: '2026-12-04', legacyRole: 'acme_desk_app' })
-    expect(verifyTree(copy.root).exitCode).toBe(EXIT.clean)
+    expect(verifyTree(copy.root).status).toBe('clean')
     const lock = readLock(copy.root)
     expect('lock' in lock && lock.lock.kit.version).toBe('1.0.1')
     expect(r.commands).toEqual([

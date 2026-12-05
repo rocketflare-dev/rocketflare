@@ -11,7 +11,7 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { applyPlan, type OwnRequest, planOwn, renderPlan } from '../../src/upgrade/own-lib.mjs'
 import { hashPath, RELEASE_MANIFEST, readLock } from '../../src/upgrade/release-manifest.mjs'
-import { EXIT, renderReport, verifyTree } from '../../src/upgrade/verify-lib.mjs'
+import { renderReport, verifyTree } from '../../src/upgrade/verify-lib.mjs'
 import { type SealedTree, sealedTree } from './fixtures/sealed-tree'
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..')
@@ -92,7 +92,7 @@ describe('patch', () => {
     expect(manifest(t).ownership).toEqual({
       'kit-alpha': { mode: 'patch', kind: 'fix', reason: REASON, since: '1.0.0' },
     })
-    expect(result.verify.exitCode).toBe(EXIT.clean)
+    expect(result.verify.status).toBe('clean')
     expect(again.status).toBe('unchanged')
   })
 
@@ -125,18 +125,18 @@ describe('patch', () => {
   it('round trip: open, edit, --save, verify, release restores the shipped bytes', () => {
     const t = copy()
     own(t, { piece: 'kit-alpha', mode: 'patch', reason: REASON })
-    // Opened and not saved: an edit is "not saved yet", never a bare tamper.
+    // Opened and not saved: the edits are reported as differences.
     t.write(ALPHA, "export const alpha = 'A'\nexport const beta = 'b'") // no final newline
     t.write('packages/kit-alpha/src/added.ts', 'export const added = 1\n')
     rmSync(path.join(t.root, 'packages/kit-alpha/src/internal/gamma.ts'))
-    expect(renderReport(verifyTree(t.root))).toContain('these edits are not saved yet')
+    expect(renderReport(verifyTree(t.root))).toContain(`edited    ${ALPHA}`)
     const saved = own(t, { piece: 'kit-alpha', mode: 'patch', save: true })
     expect(saved.plan.patch?.files).toEqual([
       'extra src/added.ts',
       'changed src/alpha.ts',
       'missing src/internal/gamma.ts',
     ])
-    expect(saved.result.verify.exitCode).toBe(EXIT.clean)
+    expect(saved.result.verify.status).toBe('clean')
     expect(saved.again.status).toBe('unchanged')
     const patch = read(t, 'patches/kit-alpha.patch')
     expect(patch).toContain('\\ No newline at end of file')
@@ -154,7 +154,7 @@ describe('patch', () => {
     t.git('add', '-A')
     t.git('commit', '-q', '-m', 'patched')
     const released = own(t, { piece: 'kit-alpha', mode: 'release' })
-    expect(released.result.verify.exitCode).toBe(EXIT.clean)
+    expect(released.result.verify.status).toBe('clean')
     expect(read(t, ALPHA)).toBe(SHIPPED_ALPHA)
     expect(existsSync(path.join(t.root, 'packages/kit-alpha/src/added.ts'))).toBe(false)
     expect(read(t, 'packages/kit-alpha/src/internal/gamma.ts')).toBe('export const gamma = 3\n')
@@ -183,7 +183,7 @@ describe('patch', () => {
     expect(refused.refusal?.reason).not.toContain(ALPHA)
     t.write('packages/kit-alpha/src/internal/gamma.ts', 'export const gamma = 3\n')
     const released = own(t, { piece: 'kit-alpha', mode: 'release' })
-    expect(released.result.verify.exitCode).toBe(EXIT.clean)
+    expect(released.result.verify.status).toBe('clean')
     expect(existsSync(path.join(t.root, 'patches/kit-alpha.patch'))).toBe(false)
     expect(read(t, ALPHA)).toBe(SHIPPED_ALPHA)
   })
@@ -196,9 +196,9 @@ describe('patch', () => {
     t.git('add', '-A')
     t.git('commit', '-q', '-m', 'patched')
     t.write(ALPHA, "export const alpha = 'A'\nexport const beta = 'B'\n")
-    expect(verifyTree(t.root).exitCode).toBe(EXIT.differences)
+    expect(verifyTree(t.root).status).toBe('differences')
     const again = own(t, { piece: 'kit-alpha', mode: 'patch', save: true })
-    expect(again.result.verify.exitCode).toBe(EXIT.clean)
+    expect(again.result.verify.status).toBe('clean')
     expect(read(t, 'patches/kit-alpha.patch')).toContain("-export const beta = 'b'")
   })
 
@@ -215,7 +215,7 @@ describe('patch', () => {
       'pnpm kit:own kit-alpha release --discard   (drop them)'
     )
     const discarded = own(t, { piece: 'kit-alpha', mode: 'release', discard: true })
-    expect(discarded.result.verify.exitCode).toBe(EXIT.clean)
+    expect(discarded.result.verify.status).toBe('clean')
   })
 
   it('refuses to save when the shipped bytes are nowhere to be found, naming the file', () => {
@@ -236,10 +236,10 @@ describe('eject', () => {
       reason: REASON,
       since: '1.0.0',
     })
-    expect(result.verify.exitCode).toBe(EXIT.clean)
+    expect(result.verify.status).toBe('clean')
     expect(again.status).toBe('unchanged')
     t.write(ALPHA, "export const alpha = 'mine'\nexport const beta = 'b'\n")
-    expect(verifyTree(t.root).exitCode).toBe(EXIT.clean)
+    expect(verifyTree(t.root).status).toBe('clean')
     const refused = planOwn(t.root, { piece: 'kit-alpha', mode: 'release' })
     expect(refused.status).toBe('refused')
     expect(refused.refusal?.reason).toContain(`changed ${ALPHA}`)
@@ -247,7 +247,7 @@ describe('eject', () => {
     expect(refused.diff).toContain("-export const alpha = 'a'")
     t.write(ALPHA, SHIPPED_ALPHA)
     const released = own(t, { piece: 'kit-alpha', mode: 'release' })
-    expect(released.result.verify.exitCode).toBe(EXIT.clean)
+    expect(released.result.verify.status).toBe('clean')
     expect(manifest(t).ownership).toEqual({})
   })
 
@@ -262,7 +262,7 @@ describe('eject', () => {
     )
     const released = own(t, { piece: 'kit-alpha', mode: 'release', discard: true })
     expect(read(t, ALPHA)).toBe(SHIPPED_ALPHA)
-    expect(released.result.verify.exitCode).toBe(EXIT.clean)
+    expect(released.result.verify.status).toBe('clean')
     expect(manifest(t).ownership).toEqual({})
   })
 
@@ -296,7 +296,7 @@ describe('eject', () => {
     own(t, { piece: 'kit-alpha', mode: 'eject', reason: REASON })
     expect(existsSync(path.join(t.root, 'patches/kit-alpha.patch'))).toBe(false)
     expect(read(t, ALPHA)).toBe('patched\n')
-    expect(verifyTree(t.root).exitCode).toBe(EXIT.clean)
+    expect(verifyTree(t.root).status).toBe('clean')
   })
 })
 
@@ -321,7 +321,7 @@ describe('copy-out', () => {
       since: '1.0.0',
       to,
     })
-    expect(result.verify.exitCode).toBe(EXIT.clean)
+    expect(result.verify.status).toBe('clean')
     expect(again.status).toBe('unchanged')
     const released = own(t, { piece: 'kit-alpha/src/uses.ts', mode: 'release' })
     expect(manifest(t).ownership).toEqual({})
@@ -451,7 +451,7 @@ describe('localEdits', () => {
     })
     // A patch record with no patch file: green while the package is the release's.
     const report = verifyTree(t.root)
-    expect(report.exitCode).toBe(EXIT.clean)
+    expect(report.status).toBe('clean')
     expect(report.notes.join('\n')).toContain('open for a patch with nothing saved yet')
     expect(planOwn(t.root, {}).status).toBe('unchanged')
   })

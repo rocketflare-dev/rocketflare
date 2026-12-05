@@ -84,7 +84,7 @@ by name. Every command, and the scripts that run it:
 | `bin/unit-doors.mjs` | after a unit's published functions change; a removal recipe runs it |
 | `bin/update-check.mjs` | the `SessionStart` hook: a newer kit release, once per session |
 | `bin/upgrade.mjs` | `pnpm kit:upgrade`: the plan for a later release, written with `--apply`; `--verify-release <dir>` checks a release commit before its tag |
-| `bin/verify.mjs` | `pnpm kit:verify`, the gate's first step: the sealed packages against `release.json` |
+| `bin/verify.mjs` | `pnpm kit:verify`, the gate's first step: the package files that differ from `release.json` (edited, held), reported; `--strict` in the kit repository |
 | `bin/wrangler-dev.mjs` | `pnpm web dev:api` |
 
 ## Public, kit-internal and private
@@ -155,27 +155,16 @@ as the last upgrade wrote it (`isScaffoldPath`: every file outside the sealed pa
 it; `kit:verify --save` rewrites its package half; `kit:upgrade` rewrites all of it. Both formats carry `format: 1`; a reader keeps keys it does not know and refuses a
 newer format. One module reads and writes both: `src/upgrade/release-manifest.mjs`.
 
-`pnpm kit:verify` (`src/upgrade/verify-lib.mjs`) runs four checks: (1) a sealed package's files
-are the release's bytes, none changed, missing or added; (2) a patched package is the release plus
-`patches/<package>.patch`, applied in memory (`src/upgrade/unified-diff.mjs`); (3) an ejected
-package is the app's and is skipped; (4) `pnpm-lock.yaml` resolves each sealed package's
-dependencies to the release's versions, except a name the app overrides. It exits 0 when clean, 1
-on a difference (naming each file and the ways out: undo it, copy the file out, record a patch, or
-eject the package), and 2 when it cannot verify (no manifest, a newer format of `release.json`, the
-lock or `.rocketflare.json`, line endings git rewrote, or an `ownership` or `overrides` it cannot
-read). The files it counts include git-ignored ones inside a package (an ignored `x.js` beside
-`x.ts` would shadow it), less build output and dependencies. A patch part whose path leaves its
-package, or renames a file, makes the patch unreadable. For each dependency resolved to another
-version than the release's it prints the pin, `pnpm --filter ./packages/<id> update
-<dep>@<version> && git checkout -- packages/<id>/package.json && pnpm install` (`pinCommand`: pnpm
-writes the range, git restores it, the lockfile keeps the version), and the alternative, a
-`.rocketflare.json` `overrides` entry with the reason. `--json` prints the report; `--save`
-records the tree in the lock. It needs no git: without it, it walks the folders. A sealed
-package's versions checked are its `dependencies` (optional and peer included: the app runs the
-package on them); a patched package's `devDependencies` are checked too, because its tests run in
-the app's gate, unless its patch changes its `package.json`. A package opened for a patch with no
-`patches/<package>.patch` yet is checked as sealed, with a note, and an edit in it asks for
-`kit:own <package> patch --save`.
+`pnpm kit:verify` (`src/upgrade/verify-lib.mjs`) reports and does not fail on an app's edit. A
+package file that is not the release's bytes is `edited`, `removed` or `added`; one the lock's
+`held` names is `held`, listed apart with its `base` and `reason`. A patched package is compared
+with the release plus its patch; an ejected one is skipped. Dependency drift is a line, never a
+difference. Exit 0: clean or reported; 1: a difference under `--strict` (the kit repository's gate
+step, `gateSteps`: a stale `release.json`); 2: cannot verify (no manifest, a newer format, line
+endings git rewrote, an unreadable `ownership` or `overrides`). The report names
+`TEST_KIT_PACKAGES=<ids> pnpm test` for the edited packages. It counts git-ignored files inside a
+package (an ignored `x.js` beside `x.ts` would shadow it). `--json` prints the report (format 2);
+`--save` records a clean tree in the lock. Without git it walks the folders.
 
 **Plugin packages.** A sealed package is any folder under `packages/kit-*` or
 `packages/plugin-*` (one rule, `SEALED_PACKAGE_RE` in `src/upgrade/release-manifest.mjs`, built
@@ -193,16 +182,14 @@ it does not know). A plugin folder the kit's own manifest lists (the vendored ex
 kit's. A folder with neither a `release.json` nor a lock row is the app's own plugin: not sealed,
 not checked, left to the app.
 
-`kit:verify` checks each installed plugin package against its own manifest (checks 1–3 and the
-dependency check, as for a kit package), and first that manifest against the lock: a lock row with
-no folder is `package-missing`, a manifest with no lock row `unknown-plugin`, a manifest that does
-not hash as the lock records (or whose digest is not the shipped one) `manifest-changed`, one that
-is gone `manifest-missing`, and one it cannot read (a path with `..`, absolute, a case twin, a
-scaffold path inside `packages/` or on a record the app keeps, a listed file or the manifest
-reached through a symlink, a digest that does not match its own files) `manifest-unreadable`. The
-report names each plugin package with its id and version (`plugin-orders (sealed, plugin orders
-1.2.0)`), lists the app's own plugins as unsealed and not checked, and `--json` carries `kind:
-'kit'|'plugin'` on every package and a `plugins` list (`{ id, package, version, state }`).
+`kit:verify` checks each installed plugin package against its own manifest, as for a kit package,
+and first that manifest against the lock: a lock row with no folder is `package-missing`, a
+manifest with no lock row `unknown-plugin`, one that does not hash as the lock records (or whose
+digest is not the shipped one) `manifest-changed`, one that is gone `manifest-missing`, and one it
+cannot read (an unsafe path, a symlink, a digest that does not match its files)
+`manifest-unreadable`. The report names each plugin package with its id and version
+(`plugin-orders (plugin orders 1.2.0)`) and lists the app's own plugins as not checked; `--json`
+carries `kind: 'kit'|'plugin'` on every package and a `plugins` list.
 
 ### The ownership record and `kit:own`
 

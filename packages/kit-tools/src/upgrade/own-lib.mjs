@@ -80,7 +80,7 @@ import {
   isBinary,
   parsePatch,
 } from './unified-diff.mjs'
-import { EXIT, verifyTree } from './verify-lib.mjs'
+import { verifyTree } from './verify-lib.mjs'
 
 /** The JSON plan's own format; it rises only when an existing field changes meaning. */
 export const PLAN_FORMAT = 1
@@ -1449,7 +1449,7 @@ export function renderPlan(plan, request, result = null) {
     }
     lines.push(
       '',
-      `kit:verify: ${result.verify.status} (exit ${result.verify.exitCode})${result.verify.exitCode === EXIT.clean ? '' : ': run `pnpm kit:verify` for the report'}`
+      `kit:verify: ${result.verify.status} (exit ${result.verify.exitCode})${result.verify.status === 'clean' ? '' : ': run `pnpm kit:verify` for the report'}`
     )
   } else if (plan.status === 'plan') {
     lines.push('', `Nothing written. To carry it out: ${applyCommand(request)}`)

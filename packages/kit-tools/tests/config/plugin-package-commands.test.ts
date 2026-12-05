@@ -27,7 +27,7 @@ import { deriveNames } from '../../src/setup/internal/rename-lib.mjs'
 import { applyPlan, planOwn } from '../../src/upgrade/own-lib.mjs'
 import { hashBytes, LOCK_FILE } from '../../src/upgrade/release-manifest.mjs'
 import { identityFormatter } from '../../src/upgrade/upgrade-plan.mjs'
-import { EXIT, verifyTree } from '../../src/upgrade/verify-lib.mjs'
+import { verifyTree } from '../../src/upgrade/verify-lib.mjs'
 import {
   appTree,
   EXTRA,
@@ -214,7 +214,7 @@ describe('plugin add (a package)', () => {
     expect(row.version).toBe('1.0.0')
     expect(row.manifest).toBe(hashBytes(readFileSync(path.join(t.root, PKG, 'release.json'))))
     expect(row.scaffold).toEqual({ [UI]: hashBytes(readFileSync(path.join(t.root, UI))) })
-    expect(verifyTree(t.root).exitCode).toBe(EXIT.clean)
+    expect(verifyTree(t.root).status).toBe('clean')
     expect(packageFindings(t.root, ID)).toEqual([])
     commit(t, 'add orders')
   })
@@ -393,7 +393,7 @@ describe('plugin upgrade (a package)', () => {
     )
     const saved = planOwn(t.root, { piece: 'plugin-orders', mode: 'patch', save: true })
     applyPlan(t.root, saved)
-    expect(verifyTree(t.root).exitCode).toBe(EXIT.clean)
+    expect(verifyTree(t.root).status).toBe('clean')
     commit(t, 'own')
 
     const plan = unchanged(t, () => planUp(t, '1.0.1'))
@@ -415,7 +415,7 @@ describe('plugin upgrade (a package)', () => {
     expect(row.version).toBe('1.0.1')
     expect(row.patched).toMatch(/^[0-9a-f]{64}$/)
     expect(Object.keys(row.scaffold).sort()).toEqual([EXTRA, UI].sort())
-    expect(verifyTree(t.root).exitCode).toBe(EXIT.clean)
+    expect(verifyTree(t.root).status).toBe('clean')
     const surface = JSON.parse(read(t, '.rocketflare.json')).surfaces[0]
     expect(surface.source.version).toBe('1.0.1')
     expect(surface.history).toHaveLength(1)
@@ -485,7 +485,7 @@ describe('plugin upgrade (a package)', () => {
     expect(plan.scaffold.deletedByApp.map((f: any) => f.path)).toEqual([UI])
     expect(apply(t, plan).exitCode).toBe(0)
     expect(() => read(t, UI)).toThrow()
-    expect(verifyTree(t.root).exitCode).toBe(EXIT.clean)
+    expect(verifyTree(t.root).status).toBe('clean')
   })
 
   it('refuses an ejected package, offering the release diff', () => {

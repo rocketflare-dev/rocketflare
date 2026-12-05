@@ -36,7 +36,7 @@ import {
   sortedHashes,
 } from '../../src/upgrade/release-manifest.mjs'
 import { identityFormatter } from '../../src/upgrade/upgrade-plan.mjs'
-import { EXIT, verifyTree } from '../../src/upgrade/verify-lib.mjs'
+import { verifyTree } from '../../src/upgrade/verify-lib.mjs'
 import { appTree, ID, PKG, SUBDIR, UI, V100, V101 } from './fixtures/plugin-repo'
 import type { SealedTree } from './fixtures/sealed-tree'
 import { snapshot } from './fixtures/upgrade-run'
@@ -403,7 +403,7 @@ describe('kit:verify and plugin check: a sealed plugin cannot be made to look li
     const t = app()
     install(t, repo)
     rmSync(path.join(t.root, PKG, 'release.json'))
-    expect(verifyTree(t.root).exitCode).not.toBe(EXIT.clean)
+    expect(verifyTree(t.root).status).not.toBe('clean')
   })
 
   it('a manifest with the lock row deleted fails verify', () => {
@@ -414,7 +414,7 @@ describe('kit:verify and plugin check: a sealed plugin cannot be made to look li
     const lock = JSON.parse(read(t, LOCK_FILE))
     delete lock.plugins
     writeFileSync(path.join(t.root, LOCK_FILE), `${JSON.stringify(lock, null, 2)}\n`)
-    expect(verifyTree(t.root).exitCode).not.toBe(EXIT.clean)
+    expect(verifyTree(t.root).status).not.toBe('clean')
   })
 
   it('both deleted, with the code then edited: the surface still says installed, so verify fails', () => {
@@ -428,7 +428,7 @@ describe('kit:verify and plugin check: a sealed plugin cannot be made to look li
     writeFileSync(path.join(t.root, LOCK_FILE), `${JSON.stringify(lock, null, 2)}\n`)
     writeFileSync(path.join(t.root, PKG, 'src/server.ts'), 'export const tampered = 1\n')
     const report = verifyTree(t.root)
-    expect(report.exitCode).not.toBe(EXIT.clean)
+    expect(report.status).not.toBe('clean')
     expect(packageFindings(t.root, ID).some(f => f.severity === 'fail')).toBe(true)
   })
 })
@@ -471,7 +471,7 @@ function patched(repo: Forge, edit: (text: string) => string) {
   const file = path.join(t.root, PKG, 'src/server.ts')
   writeFileSync(file, edit(readFileSync(file, 'utf8')))
   applyPlan(t.root, planOwn(t.root, { piece: 'plugin-orders', mode: 'patch', save: true }))
-  expect(verifyTree(t.root).exitCode).toBe(EXIT.clean)
+  expect(verifyTree(t.root).status).toBe('clean')
   commit(t, 'patch')
   return t
 }

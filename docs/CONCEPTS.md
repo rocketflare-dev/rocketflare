@@ -3028,9 +3028,11 @@ agent: `/rf-upgrade`.
   `packages/plugin-example-feature/`, is sealed by the KIT's release manifest instead (it has no
   `release.json` and no `plugins` row), so it is checked, owned and upgraded as a kit package (§16).
 
-### 13.2 `kit:verify`: the seal
+### 13.2 `kit:verify`: what the app changed
 
-`pnpm kit:verify` is the gate's first step, so every gate checks the seal. It reads two files.
+`pnpm kit:verify` is the gate's first step. It reports which package files differ from the release
+the app was born or last upgraded from; in an app it fails only when it cannot read the tree. It
+reads two files.
 
 - **The release manifest**, `packages/kit-tools/release.json`: for each sealed package, its name,
   version, resolved third-party versions (`dependencies` and `devDependencies`), a digest, and the
@@ -3039,35 +3041,36 @@ agent: `/rf-upgrade`.
   never edits it.
 - **The lock**, `.rocketflare.lock.json`: the hash of the release manifest the app verifies
   against, each package's digest as shipped (and as patched), and the sha256 of every scaffold file
-  as born. The rename writes it when an app is born; `kit:own` writes its package half;
-  `kit:upgrade` rewrites it. The kit repository has none.
+  as born, and `held`: each package file an upgrade's merge left as the app's because it
+  conflicted (`{ "<path>": { base, reason } }`). The rename writes it when an app is born;
+  `kit:own` writes its package half; `kit:upgrade` rewrites it. The kit repository has none.
 
-It checks four things:
+It reports:
 
-1. each sealed package's files are the release's bytes: nothing changed, missing or extra;
-2. a patched package is the release plus `patches/<package>.patch`;
-3. an ejected package is skipped (the app's own);
-4. `pnpm-lock.yaml` resolves each package's runtime dependencies to the release's versions (and a
-   patched package's dev dependencies too), unless `.rocketflare.json` `overrides` records the
-   version the app chose, with a reason.
+1. each package file that is not the release's bytes: `edited`, `removed` or `added`. A file the
+   lock lists under `held` is `held` instead, listed apart with the release its next merge starts
+   from and the reason it was kept;
+2. a patched package against the release plus `patches/<package>.patch`; an ejected package is
+   skipped (the app's own);
+3. dependency drift: `pnpm-lock.yaml` resolving a package's runtime dependencies to other versions
+   than the release's (unless `.rocketflare.json` `overrides` records the version), one line each,
+   never a difference.
 
-It counts every file under a package, git-ignored ones included (an ignored `x.js` beside `x.ts`
-would shadow it), less build output and dependencies. Exit 0 is clean. Exit 1 names each file that
-differs and the ways out, as exact commands: undo it, copy the file out, record a patch, or eject
-the package (13.3). For a dependency resolved to another version than the release's it prints,
-per dependency, the command that pins the release's version without changing the package's
-`package.json` (`pnpm --filter ./packages/<id> update <dep>@<version> && git checkout --
-packages/<id>/package.json && pnpm install`), and the alternative: keep the version and say why
-in `.rocketflare.json` `overrides`. Exit 2 means it cannot verify: no manifest, a `release.json`,
-lock or `.rocketflare.json` of a format newer than it reads, line endings git rewrote
-(`core.autocrlf`, with the command that checks the files out again), or an `ownership` or
-`overrides` record it cannot read. A patch with a part outside its package (`..`, another
-package) or a rename is reported as unreadable, a difference (exit 1). It needs no git: without one it walks the
-folders. An installed plugin package is checked against its own release manifest, and that
-manifest against the lock's hash of it; the report names it `plugin-<id> (… plugin <id>
-<version>)` and lists the app's own plugins as not checked. `--save` records the packages in the lock once the tree is clean. In the kit repository
-it holds the tree to the committed manifest, so an edit under `packages/kit-*` is followed by
-regenerating it (CONTRIBUTING.md, "The release manifest").
+An edited file is the app's to keep: `pnpm kit:upgrade` merges the kit's later changes into it
+(13.7), and the report names the command that runs the edited packages' own tests, which the
+app's gate leaves out (`TEST_KIT_PACKAGES=<id> pnpm test`, 13.6). It counts every file under a
+package, git-ignored ones included (an ignored `x.js` beside `x.ts` would shadow it), less build
+output and dependencies. Exit 0: clean, or differences reported. Exit 1 only under `--strict`,
+when anything differs. Exit 2 means it cannot verify: no manifest, a `release.json`, lock or
+`.rocketflare.json` of a format newer than it reads, line endings git rewrote (`core.autocrlf`,
+with the command that checks the files out again), or an `ownership` or `overrides` record it
+cannot read. It needs no git: without one it walks the folders. An installed plugin package is
+checked against its own release manifest, and that manifest against the lock's hash of it; the
+report names it `plugin-<id> (plugin <id> <version>)` and lists the app's own plugins as not
+checked. `--json` prints the report (each difference with its `kind`; `held` lists the held
+files). `--save` records the packages in the lock once the tree is clean. In the kit repository
+the gate runs it `--strict`: there a difference means a stale manifest, so an edit under
+`packages/kit-*` is followed by regenerating it (CONTRIBUTING.md, "The release manifest").
 
 ### 13.3 Changing kit behaviour: four levels
 
