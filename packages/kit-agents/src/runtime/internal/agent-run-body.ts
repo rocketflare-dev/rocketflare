@@ -135,7 +135,11 @@ export async function runAgentRun(
     maxInterruptRounds = MAX_INTERRUPT_ROUNDS,
   }: AgentRunDeps
 ): Promise<ExecuteOutcome> {
-  const logger = loggerFor(cfg, { handler: 'workflow', workflow: 'agent-run', ...params })
+  const logger = loggerFor(
+    cfg,
+    { handler: 'workflow', workflow: 'agent-run', ...params },
+    platform.telemetry
+  )
   const settled = { jobs: platform.jobs, units, logger }
   // The app's role matrix: who hears the run's subject change at the claim and the finish.
   const roles = roleMatrixOf(units)

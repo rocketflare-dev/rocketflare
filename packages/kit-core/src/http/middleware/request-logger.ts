@@ -4,14 +4,17 @@
  * `configMiddleware` it calls the app's loader itself (`requestLogger(kit.config)`); if that throws it falls back to a
  * plain `info` logger and lets `configMiddleware` raise the real error one step later.
  *
- * The root pino logger is memoised per env object (one per isolate in production).
+ * The root pino logger is memoised per env object (one per isolate in production). Given the app's
+ * platform factory (`requestLogger(kit.config, kit.platform)`), the root logger takes the log
+ * transmit of the platform's `telemetry` (`observability/telemetry.ts`), built once per env.
  */
 
 import type { MiddlewareHandler } from 'hono'
 import { requestId } from 'hono/request-id'
 import { pinoLogger } from 'hono-pino'
 import { createLogger, type Logger, loggerOptionsFor } from '../../observability/logger'
-import type { ConfigLoader } from '../../platform/host'
+import type { Telemetry } from '../../observability/telemetry'
+import type { ConfigLoader, PlatformFactory } from '../../platform/host'
 import type { AppEnv } from '../types'
 
 const rootLoggers = new WeakMap<object, Logger>()
@@ -19,12 +22,19 @@ const rootLoggers = new WeakMap<object, Logger>()
 /** Fallback used only when the env fails validation; the real error surfaces from configMiddleware. */
 export const fallbackLogger: Logger = createLogger({ level: 'info' })
 
-function rootLoggerFor(env: object, load: ConfigLoader): Logger {
+function rootLoggerFor<E>(env: object, load: ConfigLoader, platform?: PlatformFactory<E>): Logger {
   const cached = rootLoggers.get(env)
   if (cached) return cached
   let logger: Logger
   try {
-    logger = createLogger(loggerOptionsFor(load(env)))
+    const config = load(env)
+    let telemetry: Telemetry | null | undefined
+    try {
+      telemetry = platform?.(env as E, config).telemetry
+    } catch {
+      // `platformMiddleware` builds it again for the request and raises the real error there.
+    }
+    logger = createLogger(loggerOptionsFor(config, {}, telemetry))
   } catch {
     return fallbackLogger
   }
@@ -45,11 +55,15 @@ export const requestIdMiddleware: MiddlewareHandler<AppEnv> = requestId()
 
 /**
  * hono-pino: `c.get('logger')` + one line per response, its level from the config `load` gives
- * (the app's `kit.config`). Mount right after `requestIdMiddleware`.
+ * (the app's `kit.config`). Mount right after `requestIdMiddleware`. `platform` (the app's
+ * `kit.platform`) is read only for its `telemetry`; without it, no transmit.
  */
-export const requestLogger = (load: ConfigLoader): MiddlewareHandler<AppEnv> =>
+export const requestLogger = <E>(
+  load: ConfigLoader,
+  platform?: PlatformFactory<E>
+): MiddlewareHandler<AppEnv> =>
   pinoLogger({
-    pino: c => rootLoggerFor(c.env as object, load),
+    pino: c => rootLoggerFor(c.env as object, load, platform),
     http: {
       // hono-pino reads `requestId` from context (set by requestIdMiddleware just before).
       referRequestIdKey: 'requestId',

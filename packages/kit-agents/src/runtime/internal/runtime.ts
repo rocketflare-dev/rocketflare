@@ -77,6 +77,7 @@ import {
 } from '@rocketflare/kit-core/observability/internal/trace-ids'
 import { tracerFor, withAgentTrace } from '@rocketflare/kit-core/observability/internal/tracing'
 import type { Logger } from '@rocketflare/kit-core/observability/logger'
+import type { Telemetry } from '@rocketflare/kit-core/observability/telemetry'
 import { isUnitOff, unitsOff } from '@rocketflare/kit-core/org/internal/domain-switch'
 import { roleMatrixOf } from '@rocketflare/kit-core/permissions/internal/abilities'
 import { runRequester } from '@rocketflare/kit-core/permissions/internal/member-ability'
@@ -168,11 +169,12 @@ export type RuntimeEnv = AgentRunEnv
  * agent's models when no keyed provider does, `runs` starts and wakes other runs (`ctx.spawn`, a
  * version `rerun`, a parent woken by its child), `versionId` is recorded on the row, and `storage`
  * and `jobs` answer the agent's plugin context (`storage()`, `emit`). Each is required and may be
- * `null`: no nudges, keyed providers only, no engine (a spawn is a 503).
+ * `null`: no nudges, keyed providers only, no engine (a spawn is a 503). `telemetry`, the app's
+ * own, is optional: its span sink sees each step's spans and the run's own.
  */
 export type RunPlatform = Pick<
   Platform,
-  'ai' | 'realtime' | 'runs' | 'versionId' | 'storage' | 'jobs'
+  'ai' | 'realtime' | 'runs' | 'versionId' | 'storage' | 'jobs' | 'telemetry'
 >
 
 export interface ExecuteOutcome {
@@ -225,7 +227,7 @@ export async function createEmitter(
 export async function claimStep(
   db: AgentsDatabase,
   /** Where the claim's `status: running` nudge goes. */
-  platform: Pick<Platform, 'realtime'>,
+  platform: Pick<Platform, 'realtime' | 'telemetry'>,
   logger: Logger,
   params: AgentRunParams,
   options: {
@@ -245,7 +247,9 @@ export async function claimStep(
   await emit({ type: 'status', data: { status: 'running', attempt: row.attempt } })
   nudgeSubject(db, realtime, row, options.roles)
   await settle()
-  if (options.cfg && row.attempt === 1) await recordRunStarted(db, options.cfg, logger, row)
+  if (options.cfg && row.attempt === 1) {
+    await recordRunStarted(db, options.cfg, logger, row, platform.telemetry)
+  }
   return true
 }
 
@@ -264,16 +268,22 @@ function runConversation(runId: string) {
  * tags and session so a backend lists the run at once. An OTLP span cannot be updated, so this
  * is a span of its own (the "pending span" pattern) rather than an early copy of the root: a
  * backend that keeps the first span it sees for an id would otherwise keep the unfinished one.
- * Never throws.
+ * The app's telemetry sees it as an `agent-run` span. Never throws.
  */
 export async function recordRunStarted(
   db: AgentsDatabase,
   cfg: AgentsConfig,
   logger: Logger,
-  run: { id: string; tenantId: string; agentKey: string; requestedByUserId: string | null }
+  run: { id: string; tenantId: string; agentKey: string; requestedByUserId: string | null },
+  telemetry?: Telemetry | null
 ): Promise<void> {
   try {
-    const tracer = tracerFor(cfg, { logger, store: databaseSpanStore(db) })
+    const tracer = tracerFor(cfg, {
+      logger,
+      store: databaseSpanStore(db),
+      telemetry,
+      origin: { kind: 'agent-run' },
+    })
     if (!tracer.enabled) return
     const span = tracer.startTrace({
       name: run.agentKey,
@@ -438,8 +448,14 @@ export async function executeRun(
   const agent = agents.get(run.agentKey) as AnyAgentDefinition
   const { realtime, settle } = createStepRealtime(options.platform.realtime, logger)
   const emit = await createEmitter(db, params, realtime, logger)
-  // Flushed in `finally`, while this step's client is still open — no `waitUntil` in a step.
-  const tracer = tracerFor(cfg, { logger, store: databaseSpanStore(db) })
+  // Flushed in `finally`, while this step's client is still open — no `waitUntil` in a step. The
+  // app's sink, made here inside the step, is told the step's top span hangs off the run's root.
+  const tracer = tracerFor(cfg, {
+    logger,
+    store: databaseSpanStore(db),
+    telemetry: options.platform.telemetry,
+    origin: { kind: 'agent-step', remoteParentSpanId: rootSpanIdForRun(runId) },
+  })
   const checkCancelled = async () => {
     if (await isCancelRequested(db, tenantId, runId)) throw new AgentCancelledError()
   }
@@ -1075,7 +1091,7 @@ export async function executeRun(
 export async function finishStep(
   db: AgentsDatabase,
   /** Where the last nudges go, and the engine that wakes a parent this run's settle releases. */
-  platform: Pick<Platform, 'realtime' | 'runs'>,
+  platform: Pick<Platform, 'realtime' | 'runs' | 'telemetry'>,
   logger: Logger,
   params: AgentRunParams,
   outcome: ExecuteOutcome | undefined,
@@ -1119,7 +1135,7 @@ export async function finishStep(
     if (row.parentRunId) await wakeParent(db, platform.runs, tenantId, row.parentRunId, realtime)
   }
   await settle()
-  if (options.cfg && row) await recordRunRoot(db, options.cfg, logger, row)
+  if (options.cfg && row) await recordRunRoot(db, options.cfg, logger, row, platform.telemetry)
   return {
     runId,
     status: row?.status ?? outcome?.status ?? 'failed',
@@ -1131,7 +1147,8 @@ export async function finishStep(
  * The run's root span: `invoke_agent <key>` from the first claim to now, with the run's
  * input and output, an error status when it failed, and the settled status as an attribute. Its id
  * is derived from the run id, so the `execute#N` spans every earlier step recorded — each in its
- * own Worker invocation — already point at it. Never throws: a trace is not worth a failed step.
+ * own Worker invocation — already point at it. The app's telemetry sees it as an `agent-run` span.
+ * Never throws: a trace is not worth a failed step.
  */
 export async function recordRunRoot(
   db: AgentsDatabase,
@@ -1149,10 +1166,16 @@ export async function recordRunRoot(
     startedAt: Date | null
     createdAt: Date
     attempt: number
-  }
+  },
+  telemetry?: Telemetry | null
 ): Promise<void> {
   try {
-    const tracer = tracerFor(cfg, { logger, store: databaseSpanStore(db) })
+    const tracer = tracerFor(cfg, {
+      logger,
+      store: databaseSpanStore(db),
+      telemetry,
+      origin: { kind: 'agent-run' },
+    })
     if (!tracer.enabled) return
     const root = tracer.startTrace({
       name: run.agentKey,

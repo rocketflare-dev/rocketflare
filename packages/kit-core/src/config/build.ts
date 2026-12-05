@@ -19,6 +19,13 @@
  */
 import { z } from 'zod'
 
+/**
+ * How a var of the app's own slice reads a string: `blankAsUnset(schema)` (a `KEY=` line from
+ * `.dev.vars` is unset, not ''), `optionalBoolean(fallback)` (`false`/`0`/`no`/`off` are false,
+ * blank is the fallback). The same helpers the kit's slices use.
+ */
+export { blankAsUnset, optionalBoolean } from './internal/vars'
+
 /** A package's share of the config: its keys, and an optional check across them. */
 export interface ConfigSlice<S extends z.ZodRawShape = z.ZodRawShape> {
   readonly shape: S

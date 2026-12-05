@@ -2383,7 +2383,7 @@
     "@testkit/conformance#conformance": { "kind": "function", "hash": "f7166c62288b", "refs": ["ConformanceOptions","ConformanceSuite"] },
     "@testkit/conformance#contractOf": { "kind": "function", "hash": "b76a11b3ad68", "refs": [] },
     "@testkit/conformance#whenComposed": { "kind": "function", "hash": "c37e77b131f4", "refs": [] },
-    "@testkit/conformance/database#DatabaseImplementation": { "kind": "interface", "hash": "546e0f1bcd1f", "refs": ["AppConfig","DatabaseHandle","Platform","RegisteredBindings"] },
+    "@testkit/conformance/database#DatabaseImplementation": { "kind": "interface", "hash": "07134ed45229", "refs": ["AppConfig","CreateDatabaseOptions","DatabaseHandle","Platform","RegisteredBindings"] },
     "@testkit/conformance/database#describeDatabase": { "kind": "const", "hash": "36d8292d4eb8", "refs": ["ConformanceSuite","DatabaseImplementation"] },
     "@testkit/conformance/database#describeIdentitySeam": { "kind": "const", "hash": "36d8292d4eb8", "refs": ["ConformanceSuite","DatabaseImplementation"] },
     "@testkit/conformance/database#describeUnreachableDatabase": { "kind": "const", "hash": "36d8292d4eb8", "refs": ["ConformanceSuite","DatabaseImplementation"] },

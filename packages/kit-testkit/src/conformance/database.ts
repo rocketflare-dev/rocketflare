@@ -31,8 +31,10 @@ import type { RegisteredBindings } from '@rocketflare/kit-contracts/registry/reg
 import type { AppConfig } from '@rocketflare/kit-core/config/registry'
 import {
   affected,
+  type CreateDatabaseOptions,
   DATABASE_DRIVERS,
   type DatabaseHandle,
+  type DatabaseInstrumentation,
   isUniqueViolation,
   pgErrorCode,
   rows,
@@ -77,8 +79,11 @@ import { conformance, whenComposed } from './index'
 export interface DatabaseImplementation {
   /** The driver's name, in each suite's title. */
   readonly driver: string
-  /** A handle over the test database, through the runtime's own opener. */
-  open(): DatabaseHandle
+  /**
+   * A handle over the test database, through the runtime's own opener, with the opener's
+   * options (`instrument`) passed through.
+   */
+  open(options?: Pick<CreateDatabaseOptions, 'instrument'>): DatabaseHandle
   /** A handle through the same opener to a database nothing answers on. */
   openUnreachable(): DatabaseHandle
   /** Runs the migrator over the test database, under this driver. */
@@ -92,16 +97,72 @@ export interface DatabaseImplementation {
 }
 
 /** Opens handles through the implementation and closes every one after the file. */
-function handlesOf(database: DatabaseImplementation): () => DatabaseHandle {
+function handlesOf(
+  database: DatabaseImplementation
+): (options?: Pick<CreateDatabaseOptions, 'instrument'>) => DatabaseHandle {
   const handles: DatabaseHandle[] = []
   afterAll(async () => {
     await Promise.all(handles.map(h => h.close()))
   })
-  return () => {
-    const handle = database.open()
+  return options => {
+    const handle = database.open(options)
     handles.push(handle)
     return handle
   }
+}
+
+/**
+ * A tracing library's SQL instrumentation, reduced to a list: each driver's client wrapped at its
+ * query function, the client a transaction runs on included (postgres.js `begin`'s callback, the
+ * Neon pool's `connect`), noting each statement's text. Each hook is one driver's; a test hands in
+ * all three and never asks which ran.
+ */
+function statementRecorder() {
+  const statements: string[] = []
+  const note = (query: unknown) =>
+    statements.push(
+      typeof query === 'object' && query !== null && 'text' in query
+        ? String((query as { text: unknown }).text)
+        : String(query)
+    )
+  type Wrappable = { [name: string]: unknown }
+  const wrap = (target: Wrappable, name: string) => {
+    const original = target[name] as (...args: unknown[]) => unknown
+    target[name] = (query: unknown, ...rest: unknown[]) => {
+      note(query)
+      return original.call(target, query, ...rest)
+    }
+  }
+  const wrapped = new WeakSet<object>()
+  const instrument: DatabaseInstrumentation = {
+    postgres(client) {
+      const sqlClient = client as unknown as Wrappable
+      wrap(sqlClient, 'unsafe')
+      const begin = sqlClient.begin as (...args: unknown[]) => unknown
+      sqlClient.begin = (...args: unknown[]) => {
+        const body = args.at(-1) as (tx: Wrappable) => unknown
+        return begin.call(client, ...args.slice(0, -1), (tx: Wrappable) => {
+          wrap(tx, 'unsafe')
+          return body(tx)
+        })
+      }
+    },
+    neonHttp(query) {
+      wrap(query as unknown as Wrappable, 'query')
+    },
+    neonPool(pool) {
+      const connect = pool.connect.bind(pool) as () => Promise<object>
+      ;(pool as unknown as Wrappable).connect = async () => {
+        const client = await connect()
+        if (!wrapped.has(client)) {
+          wrapped.add(client)
+          wrap(client as Wrappable, 'query')
+        }
+        return client
+      }
+    },
+  }
+  return { instrument, statements }
 }
 
 /** Raw results, errors, transactions and the kit's raw-SQL readers, the same under the driver. */
@@ -155,6 +216,17 @@ export const describeDatabase = conformance(
       iv: '1 day',
       nothing: null,
     }
+
+    it('hands the driver’s own client to the app’s instrumentation: a plain statement and one in a transaction both pass it', async () => {
+      const recorder = statementRecorder()
+      const { db } = open({ instrument: recorder.instrument })
+      await db.execute(sql`SELECT 'instrumented outside' AS probe`)
+      await db.transaction(async tx => tx.execute(sql`SELECT 'instrumented inside' AS probe`))
+      expect(recorder.statements.filter(s => s.includes('instrumented'))).toEqual([
+        "SELECT 'instrumented outside' AS probe",
+        "SELECT 'instrumented inside' AS probe",
+      ])
+    })
 
     it('rows() reads a raw result: every type parses the same way under both drivers', async () => {
       const { db } = open()

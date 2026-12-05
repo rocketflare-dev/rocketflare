@@ -287,7 +287,7 @@ export async function dispatchScheduled(
   registry: Readonly<Record<string, readonly ScheduledTask[]>> = scheduledTasksOf(host.units)
 ): Promise<TaskReport[]> {
   const { env, config, platform } = inv
-  const logger = loggerFor(config, { handler: 'scheduled', cron })
+  const logger = loggerFor(config, { handler: 'scheduled', cron }, platform.telemetry)
   const tasks = registry[cron]
   if (!tasks || tasks.length === 0) {
     logger.warn({ cron }, 'scheduled: no tasks registered for this cron expression')

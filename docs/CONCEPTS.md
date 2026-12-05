@@ -2434,6 +2434,24 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   `rf-traces` skill teaches an agent to debug from the span tree. Switch recipes: `docs/DEPLOY.md`
   § Tracing.
 
+  **The app's own telemetry** (`@rocketflare/kit-core/observability/telemetry`): an app that ships
+  spans, logs and SQL to a vendor of its own adds it in `src/kit.ts`, never in a package. Its
+  `Telemetry` rides the invocation's platform (`kit.platform` returns `{ ...platform, telemetry }`),
+  so the request, a queue batch, a cron tick, an inbound message and every agent-run step carry it
+  with no global: `spanSink(origin)` is asked once per tracer the kit makes and its sink joins the
+  OTLP exporter and `ai_spans` (unchanged by it); `origin.kind` says which tracer (`request`, `job`,
+  `agent-step` with `remoteParentSpanId` — the run's root, recorded in another invocation — or
+  `agent-run`, the run's own `run started` and root spans), so the app, not the kit, decides what
+  its vendor takes; `logTransmit` is pino's browser `transmit` on every entry point's root logger
+  (on the Worker only; `requestLogger(kit.config, kit.platform)` reads it for requests). SQL is
+  `openDatabase(…, { instrument })` in `kit.database`: `DatabaseInstrumentation` hands each
+  driver's own client (postgres.js, neon-http, the Neon pool) to the app's hook before drizzle
+  wraps it, the one place app code meets a driver type, proven under both drivers by the
+  `database:driver` suite. The app's own request span, cron/queue/email wrappers and Workflow
+  subclass (`createAgentRunWorkflow(kit)`, `AgentRunParams` public) stay its scaffold. Absent,
+  nothing extra is built. **Gaps**: a logger made deep in kit code from config alone (the knowledge
+  tools' warnings) has no transmit; under Node (scripts, tests) pino ignores `transmit`.
+
   **D32 decisions** (design grilling, 2026-09-25): our own OTLP exporter behind the existing seam —
   not Cloudflare's native tracing, not the Langfuse SDK · the backend is platform-wide only ·
   content capture was decided on by default but SHIPPED off (`OBSERVABILITY_CAPTURE_CONTENT`

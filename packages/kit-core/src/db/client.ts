@@ -23,9 +23,15 @@
  * `affected()`), a raw array's value (`ARRAY_PARSERS`), a driver error's code (`pgErrorCode()`) —
  * or banned outside it by `tests/config/driver-results.test.ts`, and `tests/driver/` proves the
  * result under both drivers in every gate.
+ *
+ * **Instrumentation** (`options.instrument`, `DatabaseInstrumentation`): each driver's own client
+ * is handed to the app's hook before drizzle wraps it — postgres.js, neon-http, the Neon `Pool` —
+ * so a tracing library wraps it at its query function. Absent, nothing is wrapped. It is the one
+ * place app code meets a driver's own type, and it meets it here, through the hook's parameters.
  */
 import {
   Pool as NeonPool,
+  type NeonQueryFunction,
   neon,
   neonConfig,
   types as neonTypes,
@@ -104,6 +110,23 @@ export interface DatabaseHandle<S extends DatabaseSchema = RegisteredSchema> {
 export interface CreateDatabaseOptions {
   /** Connections per client. 1 in the Worker (Hyperdrive / Neon pool), 5 for scripts and tests. */
   max?: number
+  /** The app's driver hooks (a tracing library's SQL instrumentation); absent = nothing wrapped. */
+  instrument?: DatabaseInstrumentation
+}
+
+/**
+ * Hooks that receive each driver's own client, with the connection URL, before drizzle wraps it:
+ * `postgres` the postgres.js client (`DATABASE_DRIVER=postgres`), `neonHttp` the neon-http query
+ * function and `neonPool` the WebSocket pool behind `transaction` (`neon`; the pool is made on the
+ * first transaction). A hook wraps its client IN PLACE: its return value is ignored. Statements
+ * inside a transaction run on the client the driver hands out for it (postgres.js `begin`'s
+ * callback, the pool's `connect`), which is the hook's to reach. The URL carries credentials: a
+ * hook reads its host, never records it whole.
+ */
+export interface DatabaseInstrumentation {
+  postgres?(client: postgres.Sql, url: string): void
+  neonHttp?(sql: NeonQueryFunction<false, false>, url: string): void
+  neonPool?(pool: NeonPool, url: string): void
 }
 
 /**
@@ -192,6 +215,7 @@ export function createDatabase<S extends DatabaseSchema>(
     fetch_types: false,
     onnotice: () => {},
   })
+  options.instrument?.postgres?.(client, url)
   const db = drizzlePostgres(client, { schema }) as unknown as SchemaDatabase<S>
   // After drizzle, which installs its own transparent parsers for the date types on the same map.
   Object.assign(client.options.parsers, ARRAY_PARSERS)
@@ -283,6 +307,7 @@ export function createNeonDatabase<S extends DatabaseSchema>(
   const transactional = (): Db => {
     if (!poolDb) {
       pool = createNeonPool(url, options.max ?? 1)
+      options.instrument?.neonPool?.(pool, url)
       poolDb = drizzleNeonPool(pool, { schema }) as unknown as Db
     }
     return poolDb
@@ -294,7 +319,10 @@ export function createNeonDatabase<S extends DatabaseSchema>(
   }
   if (options.poolOnly) return { db: transactional(), close }
 
-  const db = drizzleNeonHttp(neon(url), { schema }) as unknown as Db
+  const http = neon(url)
+  // Before drizzle, which reads the function's `query` once, when it is made.
+  options.instrument?.neonHttp?.(http, url)
+  const db = drizzleNeonHttp(http, { schema }) as unknown as Db
   // neon-http's own `transaction` throws; the pool's is a real interactive transaction.
   db.transaction = ((...args: Parameters<Db['transaction']>) =>
     transactional().transaction(...args)) as Db['transaction']
