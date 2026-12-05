@@ -399,6 +399,23 @@ export function rewriteSource({ file, oldFile, text: original, ctx }) {
     return spec
   }
 
+  /**
+   * The specifier of an own module from this file's new place, in the style of `spec` (the kit
+   * module's specifier it replaces): `@/…` inside the web app, the contracts package by name,
+   * otherwise relative.
+   */
+  const ownModuleSpec = (target, spec) => {
+    const placed = ctx.placeOf(target)
+    const bare = p => p.replace(/\.(?:d\.)?[cm]?[jt]sx?$/, '').replace(/\/index$/, '')
+    if (spec.startsWith('@/') && placed.startsWith('apps/web/src/')) {
+      return `@/${bare(placed.slice('apps/web/src/'.length))}`
+    }
+    if (placed.startsWith('packages/shared/src/') && !isRelative(spec)) {
+      return `@rocketflare/shared/${bare(placed.slice('packages/shared/src/'.length))}`
+    }
+    return relativeSpecifier(file, placed, isRelative(spec) ? spec : './x')
+  }
+
   /** The 1.0 module that answers a whole kit module, or an item's kind and detail. */
   const wholeModule = (kitPath, spec) => {
     const rec = ctx.maps.paths[kitPath]
@@ -553,6 +570,14 @@ export function rewriteSource({ file, oldFile, text: original, ctx }) {
         else kept.push(namedSpecifierText(s, name, isImport, wholeIsType))
       }
       const a = syms?.[name]
+      // A name the copy's barrel only re-exports from its own module: not code added to the kit.
+      // Imported from that module where it is now; no item.
+      const origin =
+        !a && name !== 'default' ? (ctx.copyExportOrigin?.(kitPath, name) ?? null) : null
+      if (origin) {
+        add(ownModuleSpec(origin, spec), namedSpecifierText(s, name, isImport, wholeIsType))
+        continue
+      }
       if (!a) {
         const added = ctx.copyExports(kitPath)
         if (added?.has(name)) {

@@ -246,6 +246,13 @@ function copyTree(pin: string): Tree {
   tree['packages/shared/src/pagination.ts'] =
     'export type Page = { n: number }\nexport const LEDGER_PAGE = 50\n'
   tree[`${S}/rates.ts`] = 'export const rate = 2\n'
+  // The copy's own helper, re-exported through a kit barrel by one added line, and imported from
+  // the barrel: an export line, not code added to the kit (no item).
+  tree[`${S}/invoice-format.ts`] = "export function formatInvoice() {\n  return 'INV'\n}\n"
+  tree['apps/web/src/plugins/api/index.ts'] =
+    "export const requestCtx = () => null\nexport { formatInvoice } from '../../api/services/invoice-format'\n"
+  tree[`${S}/invoices.ts`] =
+    "import { formatInvoice, requestCtx } from '@/plugins/api'\n\nexport const show = () => [formatInvoice(), requestCtx]\n"
   tree['apps/web/src/ledger/index.ts'] = "export { ledgerRoutes } from './server/routes'\n"
   tree['apps/web/src/ledger/server/routes.ts'] = LEDGER_ROUTES
   tree['.ivy.json'] = `${JSON.stringify({
@@ -373,6 +380,15 @@ const seesAllRows = true
 
 export const check = (role: string) => isAdminLevel(role) && seesAllRows
 `)
+  })
+})
+
+describe('a kit barrel that re-exports an own module', () => {
+  it('points the import at the own module where it is now, and raises no item', () => {
+    const text = read('apps/web/src/ivy/api/services/invoices.ts')
+    expect(text).toContain("import { formatInvoice } from '@/ivy/api/services/invoice-format'")
+    expect(text).toContain("import { requestCtx } from '@/plugins/api'")
+    expect(applied.items.filter(i => i.names?.includes('formatInvoice'))).toEqual([])
   })
 })
 
