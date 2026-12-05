@@ -377,9 +377,19 @@ export function rewriteSource({ file, oldFile, text: original, ctx }) {
     return true
   }
 
+  /**
+   * A specifier kept for the same module (`modulePath`, a path in the copy): the same text, unless
+   * this file moved and the specifier is relative; then the relative path from the new place. A
+   * file the rewrite moves one folder deeper (R10) keeps reaching the kit files it reached.
+   */
+  const moved = oldFile != null && file !== oldFile
+  const stay = (spec, modulePath) =>
+    moved && modulePath && isRelative(spec) ? relativeSpecifier(file, modulePath, spec) : spec
+
   /** The specifier a 1.0 answer is imported by from this file. */
   const specFor = (answer, keepAs) => {
-    if (answer.tier === 'scaffold' && answer.file === keepAs?.path) return keepAs.spec
+    if (answer.tier === 'scaffold' && answer.file === keepAs?.path)
+      return stay(keepAs.spec, keepAs.path)
     if (answer.spec) return answer.spec
     if (answer.file) return relativeSpecifier(file, answer.file, keepAs?.spec ?? './x')
     return null
@@ -421,7 +431,8 @@ export function rewriteSource({ file, oldFile, text: original, ctx }) {
     const rec = ctx.maps.paths[kitPath]
     if (!rec) return { item: 'gone', detail: `${kitPath} is not a kit module the maps know` }
     const keepAs = { path: kitPath, spec }
-    if (rec.tier === 'scaffold' && rec.file === kitPath && !rec.stub) return { spec }
+    if (rec.tier === 'scaffold' && rec.file === kitPath && !rec.stub)
+      return { spec: stay(spec, kitPath) }
     if (rec.whole)
       return { spec: specFor({ ...rec.whole, tier: rec.tier }, keepAs), file: rec.file }
     if (rec.parts) {
@@ -467,6 +478,7 @@ export function rewriteSource({ file, oldFile, text: original, ctx }) {
         null,
         `${r.path ?? spec} does not exist at the copy's commit`
       )
+      setSpec(lit, stay(spec, r.path))
       continue
     }
     if (r.kind === 'own') {
@@ -504,6 +516,7 @@ export function rewriteSource({ file, oldFile, text: original, ctx }) {
             ...(helper ? { helper } : {}),
           }
         )
+        setSpec(lit, stay(spec, kitPath))
         continue
       }
       setSpec(lit, w.spec)
@@ -541,6 +554,7 @@ export function rewriteSource({ file, oldFile, text: original, ctx }) {
         w.detail,
         w.candidates ? { candidates: w.candidates } : w.file ? { candidates: [w.file] } : {}
       )
+      setSpec(lit, stay(spec, kitPath))
       continue
     }
     // Named members: each to its 1.0 entry.
@@ -676,7 +690,21 @@ export function rewriteSource({ file, oldFile, text: original, ctx }) {
       })
       keep()
     }
-    if (groups.size === 0) continue
+    // The names kept as they were (each an item) stay on the kit module the copy named, reached
+    // from this file's place; with a group bound for the same specifier, in the same statement.
+    const keptSpec = stay(spec, kitPath)
+    if (kept.length > 0 && groups.has(keptSpec)) {
+      const g = groups.get(keptSpec)
+      for (const k of kept) {
+        if (typeof k === 'object') g.default = k.default
+        else g.named.push(k)
+      }
+      kept.length = 0
+    }
+    if (groups.size === 0) {
+      setSpec(lit, keptSpec)
+      continue
+    }
     // One target, nothing kept, names unchanged: only the specifier changes.
     const only = groups.size === 1 && kept.length === 0 ? [...groups][0] : null
     if (only && renameUses.length === 0) {
@@ -707,7 +735,7 @@ export function rewriteSource({ file, oldFile, text: original, ctx }) {
         default: kept.find(k => typeof k === 'object')?.default ?? null,
         named: kept.filter(k => typeof k === 'string'),
       }
-      lines.push(line(spec, g))
+      lines.push(line(keptSpec, g))
     }
     replacements.push({ start: decl.start, end: decl.end, text: lines.join('\n') })
     replacements.push(...renameUses)

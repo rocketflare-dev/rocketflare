@@ -253,6 +253,10 @@ function copyTree(pin: string): Tree {
     "export const requestCtx = () => null\nexport { formatInvoice } from '../../api/services/invoice-format'\n"
   tree[`${S}/invoices.ts`] =
     "import { formatInvoice, requestCtx } from '@/plugins/api'\n\nexport const show = () => [formatInvoice(), requestCtx]\n"
+  // An own file that reaches a kit scaffold file by a relative path: moved one folder deeper, its
+  // relative specifiers are re-pointed from its new place, a name 1.0 lacks included.
+  tree[`${S}/receipts.ts`] =
+    "import { App, Shell } from '../../ui/App'\n\nexport const receipts = () => [App, Shell]\n"
   tree['apps/web/src/ledger/index.ts'] = "export { ledgerRoutes } from './server/routes'\n"
   tree['apps/web/src/ledger/server/routes.ts'] = LEDGER_ROUTES
   tree['.ivy.json'] = `${JSON.stringify({
@@ -383,6 +387,14 @@ export const check = (role: string) => isAdminLevel(role) && seesAllRows
   })
 })
 
+describe('an own file the rewrite moves', () => {
+  it('re-points its relative imports of kit files from its new place', () => {
+    expect(read('apps/web/src/ivy/api/services/receipts.ts')).toBe(
+      "import { App, Shell } from '../../../ui/App'\n\nexport const receipts = () => [App, Shell]\n"
+    )
+  })
+})
+
 describe('a kit barrel that re-exports an own module', () => {
   it('points the import at the own module where it is now, and raises no item', () => {
     const text = read('apps/web/src/ivy/api/services/invoices.ts')
@@ -435,6 +447,14 @@ describe('the items', () => {
         moveTo: 'apps/web/src/ivy/api/services/prompts.ts',
         detail:
           "`IVY_PROMPT` is the copy's own, added to apps/web/src/api/services/prompts.ts: move it to apps/web/src/ivy/api/services/prompts.ts",
+      },
+      {
+        kind: 'gone',
+        file: 'apps/web/src/ivy/api/services/receipts.ts',
+        line: 1,
+        specifier: '../../ui/App',
+        names: ['Shell'],
+        detail: 'apps/web/src/ui/App.tsx did not export `Shell` at the pin',
       },
       {
         kind: 'ambiguous-split',
