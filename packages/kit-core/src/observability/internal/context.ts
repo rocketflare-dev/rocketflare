@@ -43,6 +43,8 @@ export interface StepParams {
   kind: SpanKind
   input?: unknown
   attributes?: SpanAttributes
+  /** `false`: the step and everything below it record no content (`SpanParams.content`). */
+  content?: false
 }
 
 export interface StepOutcome {
@@ -66,6 +68,7 @@ export async function traceStep<T>(
     kind: params.kind,
     input: params.input,
     attributes: params.attributes,
+    ...(params.content === false && { content: false as const }),
   })
   try {
     const result = await withActiveSpan(span, fn)

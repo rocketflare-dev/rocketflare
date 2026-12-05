@@ -1585,6 +1585,47 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   in checkpoints and never in chat history. Each adapter recovers ONCE from a refusal the traits
   misjudged (thinking, sampling, forced tool, effort, a replayed block's signature) and remembers
   it. So an unknown id costs one call, and it is read as the newest generation.
+- **Per-call model options** (`ModelCallOptions`, `@rocketflare/kit-contracts/ai/config`, re-exported
+  from `@rocketflare/kit-ai/models/types`): `{ privacy?: 'standard' | 'strict'; requireConfigured?:
+  boolean; temperature?: number }`, taken by `runToolLoop`, `callStructuredTool`,
+  `runStreamingChat`, `ctx.decide(key, request, options)` (and the same fields on `sift` / `pick`),
+  an agent's `meta.modelCall` (every call of every run; a call's own options only tighten it:
+  strict or `requireConfigured` from either side holds, the call's temperature wins) and a unit's
+  `ctx.ai.structured`. They ride each request as `ChatParams` fields, so the resolver's client, the
+  adapter and the trace wrapper each see them per call. Unset, every request is the one it always was.
+  - `requireConfigured`: only a model the organisation configured answers, an `agent_models`
+    assignment's config or its default `ai_configs` row (for decisions, also its own `decisions`
+    row). The platform key, `TYPESAFE_API_KEY` and Workers AI never do, and an assignment naming a
+    model but no config does not fall to them. Nothing left is the zero-key 503
+    `ai_not_configured`, `details.reason: 'require_configured'`. A client resolved without it
+    still refuses a call that carries it when it came from the platform tier.
+  - `privacy: 'strict'` asks the provider for no retention, no training and no rerouting where it
+    takes a request flag, and claims no more than that flag:
+    `openai_compatible` on `openrouter.ai` sends `provider: { data_collection: 'deny', zdr: true,
+    allow_fallbacks: false }` (only zero-data-retention endpoints that collect nothing, no fallback
+    to another provider); on `api.openai.com` it sends `store: false`; on any other host it sends
+    nothing (the vendor's own terms are the only guarantee). `openai` (the Responses API) sends
+    `store: false` on every call already. `anthropic` / `anthropic_compatible` have no per-request
+    flag: the body is unchanged, and retention is the account's agreement with the provider
+    (Anthropic's zero data retention is contractual). TypeSafe takes none either. **Workers AI is
+    refused**, a shared platform model: the resolver answers 503 `ai_not_configured`,
+    `details.reason: 'strict_privacy'`, rather than falling to it, and its adapter refuses a strict
+    request built by hand. Strict also keeps the call's prompt and completion out of every trace
+    sink even with `OBSERVABILITY_CAPTURE_CONTENT=true`: the span is recorded without content
+    (`content: false` on a span, a trace or a generation; everything opened below it inherits it),
+    so neither the OTLP export, `ai_spans` nor an app's own span sink is handed it. A strict
+    decision's span holds no state; its `agent_run_decisions` row does, because replay needs it.
+    An agent with `meta.modelCall.privacy: 'strict'` is strict end to end: every span of its runs,
+    root included, has no content, and its tool-loop journal (`agent_run_turns`) is deleted when the
+    run settles. The checkpoint is cleared at settle as always, so a strict run can be resumed and
+    retried while it is active but not replayed from its journal afterwards (a strict replay
+    reports a MISS for each turn), and `agents inspect` shows its turns only while it runs. Its
+    input, output, events and decisions are the app's records and stay.
+  - `temperature` reaches the provider where the model takes one and is dropped by the model's own
+    request rules (above: the Claude API, a reasoning OpenAI model), never refused.
+  - **Gaps**: strict on a per-call basis inside a standard agent keeps that loop's journal until the
+    nightly retention; a run settled by the sweeper (not its Workflow's `finish`) keeps a strict
+    agent's journal until then too.
 - **Kit** (`packages/kit-ai/src/tool-loop/agent-loop.ts`): `runStreamingChat`, `runToolLoop`, `callStructuredTool`, prompt
   caching helpers. Prompts are code (`PROMPT_REGISTRY`) with per-tenant override rows.
 - **AG-UI is the wire protocol (D28)**: `@ag-ui/core` is pinned exactly and imported only by

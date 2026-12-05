@@ -21,7 +21,9 @@ import {
   addUsage,
   type ChatClient,
   type ChatMessage,
+  type ChatParams,
   type ContentBlock,
+  type ModelCallOptions,
   type StopReason,
   type SystemPrompt,
   type ToolDefinition,
@@ -367,6 +369,48 @@ export function appendUserText(messages: ChatMessage[], text: string): void {
       : { ...last, content: [...last.content, { type: 'text', text }] }
 }
 
+// ---- Per-call model options ------------------------------------------------------------------
+
+/**
+ * The `ModelCallOptions` a caller set, as `ChatParams` fields — only those set, so a call that
+ * sets none sends the request it always did. `privacy`, `requireConfigured` and `temperature`
+ * ride every request the loop or the structured call makes; the client enforces them
+ * (`resolveChat`'s client, each adapter, the trace wrapper).
+ */
+export function modelCallParams(
+  options: ModelCallOptions
+): Pick<ChatParams, 'privacy' | 'requireConfigured' | 'temperature'> {
+  return {
+    ...(options.privacy !== undefined && { privacy: options.privacy }),
+    ...(options.requireConfigured !== undefined && {
+      requireConfigured: options.requireConfigured,
+    }),
+    ...(options.temperature !== undefined && { temperature: options.temperature }),
+  }
+}
+
+/**
+ * A call's options over its agent's (`meta.modelCall`): a call can only tighten. `strict` from
+ * either side is strict, `requireConfigured` from either side holds, and the call's
+ * `temperature` wins over the agent's.
+ */
+export function tightenModelCall(
+  base: ModelCallOptions | undefined,
+  call: ModelCallOptions | undefined
+): ModelCallOptions {
+  const privacy =
+    base?.privacy === 'strict' || call?.privacy === 'strict'
+      ? 'strict'
+      : (call?.privacy ?? base?.privacy)
+  const requireConfigured = base?.requireConfigured || call?.requireConfigured || undefined
+  const temperature = call?.temperature ?? base?.temperature
+  return {
+    ...(privacy !== undefined && { privacy }),
+    ...(requireConfigured && { requireConfigured }),
+    ...(temperature !== undefined && { temperature }),
+  }
+}
+
 // ---- Structured output -----------------------------------------------------------------------
 
 export class StructuredOutputError extends Error {
@@ -379,7 +423,7 @@ export class StructuredOutputError extends Error {
   }
 }
 
-export interface CallStructuredToolOptions<T> {
+export interface CallStructuredToolOptions<T> extends ModelCallOptions {
   model: string
   system: SystemPrompt
   messages: ChatMessage[]
@@ -419,6 +463,7 @@ export async function callStructuredTool<T>(
       toolChoice: { type: 'tool', name: tool.name },
       cache: opts.cache ?? false,
       signal: opts.signal,
+      ...modelCallParams(opts),
     })
     usage = addUsage(usage, result.usage)
     const call = toolUsesOf(result.content).find(b => b.name === tool.name)
@@ -747,7 +792,7 @@ const SALVAGE_TURN = 0
 export const UNKNOWN_OUTCOME_RESULT =
   'Unknown outcome: the run was interrupted while this call was running, so it may or may not have taken effect. Check whether it did before calling it again.'
 
-export interface RunToolLoopOptions {
+export interface RunToolLoopOptions extends ModelCallOptions {
   model: string
   system: SystemPrompt
   /** Seed conversation — usually one user message. Ignored when `resume` is given. */
@@ -1125,6 +1170,7 @@ export async function runToolLoop(
       // The loop just sent this transcript, so a caching provider reads the prefix back.
       cache: true,
       signal: opts.signal,
+      ...modelCallParams(opts),
       onUsage: extra => {
         spentHere = extra
         usage = addUsage(usage, extra)
@@ -1565,6 +1611,7 @@ export async function runToolLoop(
       tools: definitions,
       toolChoice: { type: 'auto' },
       signal: opts.signal,
+      ...modelCallParams(opts),
     })
     if (record) {
       // The hash is over the transcript as SENT — with the folded-in notes, which the record keeps.
@@ -1697,7 +1744,7 @@ export interface StreamingToolCall {
   isError?: boolean
 }
 
-interface RunStreamingChatOptions {
+interface RunStreamingChatOptions extends ModelCallOptions {
   model: string
   system: SystemPrompt
   messages: ChatMessage[]
@@ -1763,6 +1810,7 @@ export async function runStreamingChat(
       tools: definitions.length > 0 ? definitions : undefined,
       toolChoice: definitions.length > 0 ? { type: 'auto' } : undefined,
       signal: opts.signal,
+      ...modelCallParams(opts),
     })) {
       if (delta.type === 'text') {
         turnText += delta.text

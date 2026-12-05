@@ -89,7 +89,7 @@
       "OnceOptions": "f667c253796b",
       "PUBLIC_MOUNT_ROOT": "3dd0eeaa8404",
       "PUBLIC_SITE_PAGE_CSP_HEADER": "dc0d726c5175",
-      "PickOptions": "2b016dd2b280",
+      "PickOptions": "@rocketflare/kit-sdk/ai#PickOptions",
       "PickResult": "@rocketflare/kit-sdk/ai#PickResult",
       "PlatformDocumentInput": "aa5a7fbc59a6",
       "PlatformDocumentResult": "ab2d536f8bf1",
@@ -153,7 +153,7 @@
       "ServerUnit": "@rocketflare/kit-sdk/plugin-types#ServerUnit",
       "ServiceUnavailableError": "@rocketflare/kit-sdk/errors#ServiceUnavailableError",
       "SetResourceGroupsInput": "@rocketflare/kit-sdk/access#SetResourceGroupsInput",
-      "SiftOptions": "a804e7f5f1a3",
+      "SiftOptions": "@rocketflare/kit-sdk/ai#SiftOptions",
       "SiftResult": "@rocketflare/kit-sdk/ai#SiftResult",
       "SpanKind": "95d088fc5edd",
       "SpanParams": "@rocketflare/kit-sdk/observability#SpanParams",
@@ -536,6 +536,8 @@
       "ChatReadiness": { "hash": "0d10e219240f", "refs": ["chatReadinessSchema"] },
       "DEFAULT_MODELS": { "hash": "6b99d5057e75", "refs": ["AiProvider"] },
       "EMBEDDING_DIM": "602387feb1e1",
+      "ModelCallOptions": { "hash": "1174c04449ef", "refs": ["ModelPrivacy"] },
+      "ModelPrivacy": "f2f6411ec04b",
       "PROVIDER_PRESETS": { "hash": "99423190ca11", "refs": ["ProviderPreset"] },
       "ProviderPreset": { "hash": "25a7631f589c", "refs": ["AiProvider","AiScope"] },
       "THINKING_ANSWER_HEADROOM": "9e1f7d94f74a",
@@ -1192,7 +1194,7 @@
       "AgentInfo": { "hash": "eb114b10b0be", "refs": ["buildAgentContracts","@rocketflare/kit-contracts/registry/registry#RegisteredUnits"] },
       "AgentKey": { "hash": "a66e4bf9f9e8", "refs": ["AgentKeyFrom","@rocketflare/kit-contracts/registry/registry#RegisteredUnits"] },
       "AgentKeyFrom": { "hash": "33bc5ff40def", "refs": ["DeclaredAgentKeyFrom","@rocketflare/kit-contracts/registry/units#ContractUnit"] },
-      "AgentMeta": { "hash": "e586e294f03e", "refs": ["@rocketflare/kit-contracts/ai/governance#MaxAutonomy","@rocketflare/kit-contracts/ai/interrupts#agentApproversSchema","@rocketflare/kit-contracts/ai/prompts#promptKeySchema","AgentBudget","AgentHitl","AgentKey","AgentPolicy","AgentVersionChangePolicy"] },
+      "AgentMeta": { "hash": "05b0f9fc94d3", "refs": ["@rocketflare/kit-contracts/ai/config#ModelCallOptions","@rocketflare/kit-contracts/ai/governance#MaxAutonomy","@rocketflare/kit-contracts/ai/interrupts#agentApproversSchema","@rocketflare/kit-contracts/ai/prompts#promptKeySchema","AgentBudget","AgentHitl","AgentKey","AgentPolicy","AgentVersionChangePolicy"] },
       "AgentPolicy": { "hash": "e7a5b7217b87", "refs": ["agentPolicySchema"] },
       "AgentRun": { "hash": "6296c39f4369", "refs": ["buildAgentContracts","@rocketflare/kit-contracts/registry/registry#RegisteredUnits"] },
       "AgentRunBatchItem": { "hash": "8e0c9d6c5881", "refs": ["buildAgentContracts","@rocketflare/kit-contracts/registry/registry#RegisteredUnits"] },
@@ -1687,13 +1689,13 @@
     "@rocketflare/kit-sdk/ai": {
       "AgentContext": { "hash": "8d40c78b04ad", "refs": ["@rocketflare/kit-contracts/ai/artifacts#AgentArtifact","@rocketflare/kit-contracts/ai/artifacts#AgentArtifactInput","@rocketflare/kit-contracts/ai/interrupts#AgentSteeringNote","@rocketflare/kit-contracts/plugins/api#RunSubject","@rocketflare/kit-contracts/registry/agents#AgentKey","@rocketflare/kit-contracts/registry/contracts#KitContracts","AgentDecide","AgentEvent","AgentInterruptAnswer","AgentInterruptAsk","MapOptions","OnceOptions","Tool","ToolApproval","ToolLoopCheckpoint","@rocketflare/kit-sdk/observability#Tracer","@rocketflare/kit-sdk/types#Actor","@rocketflare/kit-sdk/types#Database","@rocketflare/kit-sdk/types#Logger","kit-agents/./budgets/internal/meter#MeteredCall","kit-agents/./definition#AgentRunEnv","kit-ai/./models/types#ChatClient","kit-ai/./prompts/internal/registry#RegistryPromptKey","kit-ai/./tool-loop/agent-loop#ToolLoopAdmission","kit-ai/./tool-loop/agent-loop#ToolLoopJournal","kit-core/./config/registry#AppConfig","kit-core/./platform/types#Platform","kit-core/./units/units#CoreUnit"] },
       "AgentCtx": { "hash": "598707910a9b", "refs": ["@rocketflare/kit-contracts/ai/config#AiProvider","@rocketflare/kit-contracts/plugins/api#RunSubject","@rocketflare/kit-contracts/registry/agents#AgentKey","AgentContext","AgentDecide","AgentInterruptAnswer","AgentInterruptAsk","PluginStructuredOptions","PluginToolLoopOptions","Tool","ToolLoopResult","@rocketflare/kit-sdk/emit#TenantEmit","@rocketflare/kit-sdk/types#Actor","@rocketflare/kit-sdk/types#Database","@rocketflare/kit-sdk/types#PluginBindings","@rocketflare/kit-sdk/types#PluginConfig","@rocketflare/kit-sdk/types#StorageService"] },
-      "AgentDecide": { "hash": "f0eb78e34cde", "refs": ["Decision","PickOptions","PickResult","SiftOptions","SiftResult","@rocketflare/kit-testkit/fixtures/ai#DecisionRequest"] },
+      "AgentDecide": { "hash": "afc159be0701", "refs": ["@rocketflare/kit-contracts/ai/config#ModelCallOptions","Decision","PickOptions","PickResult","SiftOptions","SiftResult","@rocketflare/kit-testkit/fixtures/ai#DecisionRequest"] },
       "AgentEvent": { "hash": "5114fbe71f52", "refs": ["@rocketflare/kit-contracts/registry/agents#AgentRunEventType"] },
       "AgentInterruptAnswer": "11e74fd7fa14",
       "AgentInterruptAsk": { "hash": "778d5e58ec22", "refs": ["@rocketflare/kit-contracts/ai/interrupts#AgentInterruptSpec"] },
       "AgentSummary": "f200878f024a",
       "AgentToolContext": { "hash": "b38565a42830", "refs": ["kit-ai/./knowledge/tools#AgentToolContext"] },
-      "AiNotConfiguredError": { "hash": "ecf472d489d1", "refs": ["@rocketflare/kit-sdk/errors#ServiceUnavailableError"] },
+      "AiNotConfiguredError": { "hash": "8d0effb446fa", "refs": ["@rocketflare/kit-sdk/errors#ServiceUnavailableError","kit-ai/./models/internal/errors#AiNotConfiguredReason"] },
       "BindableAgent": "@rocketflare/kit-contracts/registry/agents#BindableAgent",
       "ChatMessage": { "hash": "7eff6c58da3a", "refs": ["kit-ai/./models/types#ContentBlock"] },
       "ChatModelContext": { "hash": "29c973ee82c2", "refs": ["@rocketflare/kit-sdk/types#PluginContext"] },
@@ -1706,12 +1708,12 @@
       "McpToolAnnotations": "4c34aafb1e47",
       "McpToolScope": "bc34843c2869",
       "OnceOptions": "f667c253796b",
-      "PickOptions": "2b016dd2b280",
+      "PickOptions": { "hash": "66d1b62301e0", "refs": ["@rocketflare/kit-contracts/ai/config#ModelCallOptions"] },
       "PickResult": { "hash": "0e3514472513", "refs": ["Decision"] },
       "PluginAgent": { "hash": "c0a73cf7caed", "refs": ["kit-agents/./definition#AgentDefinition"] },
       "PluginStructuredOptions": { "hash": "613afcae465a", "refs": ["kit-ai/./tool-loop/agent-loop#CallStructuredToolOptions"] },
       "PluginToolLoopOptions": { "hash": "81ba8718a446", "refs": ["kit-ai/./tool-loop/agent-loop#RunToolLoopOptions"] },
-      "SiftOptions": "a804e7f5f1a3",
+      "SiftOptions": { "hash": "244ecb696e35", "refs": ["@rocketflare/kit-contracts/ai/config#ModelCallOptions"] },
       "SiftResult": { "hash": "7078068ee497", "refs": ["Decision"] },
       "StopReason": "3eb10227b3be",
       "StreamingToolCall": "c1a1ed23932e",
@@ -1930,7 +1932,7 @@
     "@rocketflare/kit-sdk/observability": {
       "AgentTraceContext": { "hash": "3a7a25d4335d", "refs": ["Tracer","kit-core/./observability/internal/tracer#TraceParams"] },
       "SpanKind": "95d088fc5edd",
-      "SpanParams": { "hash": "383b119b134d", "refs": ["SpanKind","kit-core/./observability/internal/tracer#SpanAttributes"] },
+      "SpanParams": { "hash": "0c5a272d696f", "refs": ["SpanKind","kit-core/./observability/internal/tracer#SpanAttributes"] },
       "ToolCallParams": "8866172926eb",
       "TraceHandle": { "hash": "dcd75ca8128f", "refs": ["SpanParams","ToolCallParams","kit-core/./observability/internal/tracer#GenerationParams","kit-core/./observability/internal/tracer#SpanAttributes"] },
       "Tracer": { "hash": "5bd5a00cfd2e", "refs": ["TraceHandle","kit-core/./observability/internal/tracer#TraceParams"] },
@@ -4601,7 +4603,8 @@
       "AiInferenceSchema": { "hash": "b998b6bc2db0", "refs": ["kit-ai/./models/schema#AI_PROVIDER_VALUES","kit-ai/./models/schema#AI_SCOPE_VALUES","kit-ai/./models/schema#AgentModelRow","kit-ai/./models/schema#AiConfigRow","kit-ai/./models/schema#AutonomyLimitRow","kit-ai/./models/schema#NewAgentModelRow","kit-ai/./models/schema#NewAiConfigRow","kit-ai/./models/schema#NewPromptOverrideRow","kit-ai/./models/schema#PromptOverrideRow","kit-ai/./models/schema#agentModels","kit-ai/./models/schema#agentModelsRelations","kit-ai/./models/schema#aiConfigs","kit-ai/./models/schema#aiConfigsRelations","kit-ai/./models/schema#autonomyLimits","kit-ai/./models/schema#promptOverrides","kit-ai/./models/schema#promptOverridesRelations","kit-ai/./spend/internal/database#AiSpendSchema"] }
     },
     "kit-ai/./models/internal/errors": {
-      "AiErrorCode": "fdbd19ada61c"
+      "AiErrorCode": "fdbd19ada61c",
+      "AiNotConfiguredReason": "bfc3510ea75a"
     },
     "kit-ai/./models/internal/tracing": {
       "TraceClientMeta": "3b9c2047d5e9"
@@ -4630,7 +4633,7 @@
     "kit-ai/./models/types": {
       "ChatClient": { "hash": "6962719a4149", "refs": ["@rocketflare/kit-contracts/ai/config#AiProvider","ChatDelta","ChatParams","ChatResult"] },
       "ChatDelta": { "hash": "1a786c63801e", "refs": ["@rocketflare/kit-contracts/ai/chat#TokenUsage","ChatResult"] },
-      "ChatParams": { "hash": "761727b1d66b", "refs": ["@rocketflare/kit-sdk/ai#ChatMessage","SystemPrompt","ToolDefinition"] },
+      "ChatParams": { "hash": "d8f6aa02e091", "refs": ["@rocketflare/kit-contracts/ai/config#ModelPrivacy","@rocketflare/kit-sdk/ai#ChatMessage","SystemPrompt","ToolDefinition"] },
       "ChatResult": { "hash": "cdee2b26cd0a", "refs": ["@rocketflare/kit-contracts/ai/chat#TokenUsage","@rocketflare/kit-sdk/ai#StopReason","ContentBlock"] },
       "ContentBlock": { "hash": "8d5ca8e732ac", "refs": ["@rocketflare/kit-contracts/ai/config#AiProvider"] },
       "SystemPrompt": "7dc6bcb00c4a",
@@ -4645,10 +4648,10 @@
       "AiSpendSchema": { "hash": "f8e200d662e1", "refs": ["kit-ai/./models/schema#AiUsageRow","kit-ai/./models/schema#NewAiUsageRow","kit-ai/./models/schema#aiUsage","kit-core/./db/client#CoreSchema"] }
     },
     "kit-ai/./tool-loop/agent-loop": {
-      "CallStructuredToolOptions": { "hash": "988341e4fb78", "refs": ["@rocketflare/kit-contracts/ai/chat#TokenUsage","@rocketflare/kit-sdk/ai#ChatMessage","kit-ai/./models/types#SystemPrompt"] },
+      "CallStructuredToolOptions": { "hash": "554cfb1995dc", "refs": ["@rocketflare/kit-contracts/ai/chat#TokenUsage","@rocketflare/kit-contracts/ai/config#ModelCallOptions","@rocketflare/kit-sdk/ai#ChatMessage","kit-ai/./models/types#SystemPrompt"] },
       "RecordedModelTurn": { "hash": "dc5644bd324a", "refs": ["@rocketflare/kit-contracts/ai/chat#TokenUsage","@rocketflare/kit-sdk/ai#ChatMessage","@rocketflare/kit-sdk/ai#StopReason","kit-ai/./models/types#ContentBlock"] },
       "RecordedToolCall": "01d501e45bef",
-      "RunToolLoopOptions": { "hash": "eaf985f1f968", "refs": ["@rocketflare/kit-contracts/registry/agents#AgentPolicy","@rocketflare/kit-sdk/ai#ChatMessage","@rocketflare/kit-sdk/ai#InterruptRequest","@rocketflare/kit-sdk/ai#Tool","@rocketflare/kit-sdk/ai#ToolApproval","@rocketflare/kit-sdk/ai#ToolAuthorization","@rocketflare/kit-sdk/ai#ToolCallToAuthorize","@rocketflare/kit-sdk/ai#ToolLoopCheckpoint","@rocketflare/kit-sdk/ai#ToolLoopExhaustion","@rocketflare/kit-sdk/ai#ToolLoopStep","kit-ai/./models/types#SystemPrompt","ToolLoopAdmission","ToolLoopEvent","ToolLoopJournal"] },
+      "RunToolLoopOptions": { "hash": "f7aa901f0853", "refs": ["@rocketflare/kit-contracts/ai/config#ModelCallOptions","@rocketflare/kit-contracts/registry/agents#AgentPolicy","@rocketflare/kit-sdk/ai#ChatMessage","@rocketflare/kit-sdk/ai#InterruptRequest","@rocketflare/kit-sdk/ai#Tool","@rocketflare/kit-sdk/ai#ToolApproval","@rocketflare/kit-sdk/ai#ToolAuthorization","@rocketflare/kit-sdk/ai#ToolCallToAuthorize","@rocketflare/kit-sdk/ai#ToolLoopCheckpoint","@rocketflare/kit-sdk/ai#ToolLoopExhaustion","@rocketflare/kit-sdk/ai#ToolLoopStep","kit-ai/./models/types#SystemPrompt","ToolLoopAdmission","ToolLoopEvent","ToolLoopJournal"] },
       "TOOL_SURFACES": "9c801303eeb7",
       "ToolLoopAdmission": { "hash": "25d3449fff27", "refs": ["@rocketflare/kit-sdk/ai#Tool"] },
       "ToolLoopEvent": "cd2c54b9fbfe",
@@ -4796,17 +4799,17 @@
     },
     "kit-core/./observability/internal/context": {
       "StepOutcome": { "hash": "0e81675ac24e", "refs": ["kit-core/./observability/internal/tracer#SpanAttributes"] },
-      "StepParams": { "hash": "fe3c022b3a1e", "refs": ["@rocketflare/kit-sdk/observability#SpanKind","kit-core/./observability/internal/tracer#SpanAttributes"] }
+      "StepParams": { "hash": "e5bb4377f757", "refs": ["@rocketflare/kit-sdk/observability#SpanKind","kit-core/./observability/internal/tracer#SpanAttributes"] }
     },
     "kit-core/./observability/internal/recorder": {
       "RecordedSpan": { "hash": "7e5f96d44d4c", "refs": ["@rocketflare/kit-sdk/observability#SpanKind","kit-core/./observability/internal/tracer#SpanAttributeValue"] },
       "SpanSink": { "hash": "1dd100171282", "refs": ["RecordedSpan"] }
     },
     "kit-core/./observability/internal/tracer": {
-      "GenerationParams": { "hash": "cecf5c204a26", "refs": ["@rocketflare/kit-contracts/ai/chat#TokenUsage"] },
+      "GenerationParams": { "hash": "590af09b6cca", "refs": ["@rocketflare/kit-contracts/ai/chat#TokenUsage"] },
       "SpanAttributeValue": "24a4222fef9f",
       "SpanAttributes": { "hash": "80f8ef574e15", "refs": ["SpanAttributeValue"] },
-      "TraceParams": { "hash": "91a1c6e6369c", "refs": ["@rocketflare/kit-sdk/observability#SpanKind"] }
+      "TraceParams": { "hash": "b98d98405d08", "refs": ["@rocketflare/kit-sdk/observability#SpanKind"] }
     },
     "kit-core/./observability/logger": {
       "LogTransmit": "3295431d1676"

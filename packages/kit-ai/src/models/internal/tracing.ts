@@ -20,7 +20,10 @@ function generationInput(params: ChatParams) {
   return { system: params.system, messages: params.messages, tools: params.tools?.map(t => t.name) }
 }
 
-/** Wrap a client so each call emits a `chat <model>` child of `trace`. Unchanged when tracing is off. */
+/**
+ * Wrap a client so each call emits a `chat <model>` child of `trace`. Unchanged when tracing is
+ * off. A call with `privacy: 'strict'` is a span with no content, whatever the capture setting.
+ */
 export function traceChatClient(
   client: ChatClient,
   trace: TraceHandle,
@@ -30,12 +33,16 @@ export function traceChatClient(
   if (tracer && !tracer.enabled) return client
   const name = meta.name ?? `${meta.provider}.messages`
   const record = (params: ChatParams, startTime: Date, result?: ChatResult, error?: unknown) => {
+    // A strict call is recorded without its prompt or completion: never kept, so no sink —
+    // the OTLP export, `ai_spans`, an app's own — can be handed them.
+    const strict = params.privacy === 'strict'
     trace.generation({
       name,
       model: result?.model ?? params.model,
       provider: meta.provider,
-      input: generationInput(params),
-      output: result?.content,
+      input: strict ? undefined : generationInput(params),
+      output: strict ? undefined : result?.content,
+      ...(strict && { content: false as const }),
       usage: result?.usage,
       startTime,
       endTime: new Date(),
