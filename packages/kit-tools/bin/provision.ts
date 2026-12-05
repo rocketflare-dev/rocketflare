@@ -85,6 +85,11 @@ import {
 } from '../src/provision/config'
 import { parseEnvFile } from '../src/provision/env-file'
 import {
+  appSecretIssues,
+  appSecretOwner,
+  readAppSecrets,
+} from '../src/provision/internal/app-secrets.mjs'
+import {
   type PluginResources,
   parseHostsVar,
   pluginBindingBlocks,
@@ -126,6 +131,7 @@ import {
 import { generateHexKey, listWorkerSecrets, putWorkerSecret } from '../src/provision/secrets'
 import { tokensPhase } from '../src/provision/tokens'
 import { readManifest } from '../src/repository/internal/manifest.mjs'
+import { parseToml } from '../src/repository/internal/toml-lite.mjs'
 
 // ---- arguments ----------------------------------------------------------------------------
 
@@ -1002,16 +1008,43 @@ function installedPluginResources(): PluginResources[] {
  * `REQUIRE_PROVISIONED=1` then refuses until both environments are done — exactly how the app's own
  * `<HYPERDRIVE_ID>` behaves.
  */
-/** Every installed plugin's Worker secrets, with the plugin that declares each. */
-function pluginSecrets(): Array<{ key: string; plugin: string }> {
-  const seen = new Set<string>(OPTIONAL_WORKER_SECRETS)
-  const out: Array<{ key: string; plugin: string }> = []
+/**
+ * Every Worker secret beyond the kit's own: each installed plugin's (`plugin.json` `vars` with
+ * `secret: true`), then the app's and its domains' (`.rocketflare.json` `secrets`,
+ * `../src/provision/internal/app-secrets.mjs`). `by` says who declares it, for the line beside the
+ * name; `required` only an app declaration sets. A name the kit or a plugin already declares is
+ * refused, as is one that is a `[vars]` key: a secret never goes in a toml.
+ */
+function declaredSecrets(): Array<{
+  key: string
+  by: string
+  required: boolean
+  description?: string
+}> {
+  const seen = new Set<string>([...OPTIONAL_WORKER_SECRETS, 'OAUTH_ENCRYPTION_KEY', 'DATABASE_URL'])
+  const taken: Record<string, string> = Object.fromEntries([...seen].map(k => [k, 'the kit']))
+  const out: Array<{ key: string; by: string; required: boolean; description?: string }> = []
   for (const p of installedPluginResources())
     for (const v of p.vars)
       if (v.secret && !seen.has(v.key)) {
         seen.add(v.key)
-        out.push({ key: v.key, plugin: p.id })
+        taken[v.key] = `the ${p.id} plugin`
+        out.push({ key: v.key, by: `${p.id} plugin`, required: false })
       }
+  const app = readAppSecrets(ROOT_DIR)
+  const tomlVarKeys = ENV_NAMES.flatMap(env => {
+    const vars = parseToml(fs.readFileSync(tomlFor(env), 'utf8')).vars
+    return vars && typeof vars === 'object' ? Object.keys(vars) : []
+  })
+  const issues = appSecretIssues(app, { taken, tomlVarKeys })
+  if (issues.length) throw new ProvisionError(issues.join('\n'))
+  for (const s of app)
+    out.push({
+      key: s.name,
+      by: appSecretOwner(s),
+      required: s.required,
+      description: s.description,
+    })
   return out
 }
 
@@ -1021,11 +1054,11 @@ function pluginSecrets(): Array<{ key: string; plugin: string }> {
  * appended; nothing already in the file changes.
  */
 function offerPluginSecrets(): void {
-  const secrets = pluginSecrets()
+  const secrets = declaredSecrets()
   if (secrets.length === 0) return
   const unset = secrets.filter(s => !token(s.key))
   log(
-    `plugin secrets: ${secrets.map(s => `${s.key} (${s.plugin}) ${token(s.key) ? 'set' : 'UNSET'}`).join(', ')}`
+    `declared secrets: ${secrets.map(s => `${s.key} (${s.by}) ${token(s.key) ? 'set' : 'UNSET'}`).join(', ')}`
   )
   if (unset.length === 0 || !fs.existsSync(TOKEN_FILE)) return
   const text = fs.readFileSync(TOKEN_FILE, 'utf8')
@@ -1034,13 +1067,13 @@ function offerPluginSecrets(): void {
   if (absent.length === 0) return
   const lines = absent.map(
     s =>
-      `# ${s.plugin} plugin — Worker secret, copied by \`pnpm provision secrets <env>\`\n${s.key}=`
+      `# ${s.by} — Worker secret${s.description ? ` (${s.description})` : ''}, copied by \`pnpm provision secrets <env>\`\n${s.key}=`
   )
   fs.writeFileSync(TOKEN_FILE, `${text.replace(/\n*$/, '\n')}${lines.join('\n')}\n`, {
     mode: 0o600,
   })
   warn(
-    `${absent.map(s => s.key).join(', ')} added blank to ${TOKEN_FILE_LABEL} — fill them in before \`secrets <env>\` (the plugin's README says what each is for and what breaks without it)`
+    `${absent.map(s => s.key).join(', ')} added blank to ${TOKEN_FILE_LABEL} — fill them in before \`secrets <env>\` (a plugin's README, or the app's \`.rocketflare.json\` \`secrets\`, says what each is for and what breaks without it)`
   )
 }
 
@@ -1446,19 +1479,24 @@ async function secretsPhase(env: EnvName, flags: Flags): Promise<void> {
     set.push(name)
   }
 
-  // Plugin vars marked `secret` are Worker secrets, not `[vars]` keys, so they
-  // are offered here from the same two places as the app's own: an exported variable first, then
-  // apps/web/.provision.env. An unset one is SKIPPED rather than written blank — a plugin that
-  // needs it should 503 loudly at runtime, not read an empty string as a configured value.
-  for (const v of pluginSecrets()) {
+  // Plugin vars marked `secret`, and the app's declared secrets (`.rocketflare.json` `secrets`),
+  // are Worker secrets, not `[vars]` keys, so they are offered here from the same two places as
+  // the kit's: an exported variable first, then apps/web/.provision.env. An unset one is SKIPPED
+  // rather than written blank — code that needs it should 503 loudly at runtime, not read an empty
+  // string as a configured value. A REQUIRED one the Worker still lacks fails the phase, after the
+  // rest are put. Names only, never a value, in every line.
+  const missingRequired: string[] = []
+  for (const v of declaredSecrets()) {
     if (set.includes(v.key)) continue
     const value = token(v.key)
     if (!value) {
       skipped.push(v.key)
-      if (!existing.includes(v.key))
+      if (!existing.includes(v.key)) {
+        if (v.required) missingRequired.push(v.key)
         warn(
-          `${v.key} (${v.plugin} plugin) is not set and the Worker has none — whatever needs it answers 503 in ${env}. Add it to ${TOKEN_FILE_LABEL} and re-run \`pnpm provision secrets ${env}\``
+          `${v.key} (${v.by}${v.required ? ', required' : ''}) is not set and the Worker has none — whatever needs it answers 503 in ${env}. Add it to ${TOKEN_FILE_LABEL} and re-run \`pnpm provision secrets ${env}\``
         )
+      }
       continue
     }
     await putWorkerSecret(env, v.key, value)
@@ -1477,6 +1515,10 @@ async function secretsPhase(env: EnvName, flags: Flags): Promise<void> {
   const missing = set.filter(n => !after.includes(n))
   if (missing.length)
     throw new ProvisionError(`secrets ${env}: not listed after put: ${missing.join(', ')}`)
+  if (missingRequired.length)
+    throw new ProvisionError(
+      `secrets ${env}: required by .rocketflare.json secrets and not on the Worker: ${missingRequired.join(', ')} — add each to ${TOKEN_FILE_LABEL} (or export it) and re-run \`pnpm provision secrets ${env}\``
+    )
   log(
     `set: ${set.length} (${set.join(', ') || '-'}), skipped (unset): ${skipped.length} (${skipped.join(', ') || '-'})`
   )
