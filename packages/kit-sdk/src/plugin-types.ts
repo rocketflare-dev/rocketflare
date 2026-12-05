@@ -53,6 +53,7 @@ import type {
   PluginHomeCard,
   PluginSettingsTab,
   QuickLink,
+  UnitSection,
   UserMenuLink,
 } from '@rocketflare/kit-ui/components/plugins/plugin-slots'
 import type { NavGuard } from '@rocketflare/kit-ui/hooks/useNavGuard'
@@ -81,6 +82,8 @@ export type {
   PluginHeaderPlacement,
   PluginHomeCard,
   PluginSettingsTab,
+  UnitSection,
+  UnitSectionProps,
   UserMenuLink,
 } from '@rocketflare/kit-ui/components/plugins/plugin-slots'
 export type { NavBadgeSource, PluginNavGroup } from '@rocketflare/kit-ui/navigation/nav-config'
@@ -437,6 +440,14 @@ export interface UiPlugin<S extends SharedPlugin = SharedPlugin> {
    * rendered by `PluginHeaderSlot` in `Layout`'s `headerCenter` / `headerEnd`.
    */
   header?: readonly PluginHeaderItem[]
+  /**
+   * Sections for a page's named slot (`UnitSection`): the host page renders
+   * `<UnitSections slot="<its id>.<name>" recordType recordId />`, and every unit's sections for
+   * that slot appear there, ordered, each behind its guard, `Suspense` and error boundary, handed
+   * the slot and the record's type and id only. Its own slots, or a slot of a unit in its
+   * `dependsOn` (the boundary check fails any other; a plugin never fills a domain's slot).
+   */
+  sections?: readonly UnitSection[]
   /**
    * Families merged into the app's `kitUi.queryKeys` (`createKitUi`); every root must start with
    * `<id>:`, and a root another source declares stops the app at start. Its own hooks read these.

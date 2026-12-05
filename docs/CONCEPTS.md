@@ -3981,6 +3981,19 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   "Shortcuts" panel in Home's side column; the core quick links are no longer on Home (the nav
   carries them) but stay data in `pages/home-links.ts` as destinations, so the plugin UI kit never
   imports the Home page (`plugin-ui-kit-graph.test.ts`).
+- **Page sections (`UiPlugin.sections`)**: `{ id, slot, Component, guard?, order? }[]` — a section
+  one unit puts in a named slot of a page, its own or another unit's (a field copy's sales summary
+  on an HR record). The host page writes `<UnitSections slot="<its id>.<name>" recordType
+  recordId />` (`@/plugins/api/ui`) where sections go and never learns who fills it; each section
+  gets `UnitSectionProps` (the slot and the record's type and id, never the record) and renders
+  behind its guard (ANDed with its unit's domain), its own `Suspense` and its own error boundary,
+  ordered like Home cards. An empty slot renders nothing, so a host page with no contributor is
+  unchanged. `Component` is `lazy(() => import(...))`, so the main bundle carries only the
+  declaration. The boundary check (`units.mjs` `sectionFindings`) reads `slot` and the host's
+  `<UnitSections slot>` as literals: a unit renders only its own slots; it fills its own or one of
+  a unit in its `dependsOn` (the section reads the host's record through the host's `public.ts`
+  or routes, the same edge an import needs); a plugin never fills a domain's slot; another plugin's
+  is a warning. `createKitUi` stops the app at start on a malformed slot or a duplicate id.
 - **Nav seams (data, on `UiPlugin` and `defineDomainUi`, and in the app's own `ui/nav.ts`)**: a
   `NavGroup` may carry a `section` heading (an `<h2>` over its run of groups, hidden in the
   collapsed rail; its run is the unlabelled groups after it; a heading whose group is filtered

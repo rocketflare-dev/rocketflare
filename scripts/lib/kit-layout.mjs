@@ -913,6 +913,10 @@ export const LAYOUT = Object.freeze({
     single: {
       'components/mcp': "the MCP feature's one component, named for kit-mcp",
     },
+    added: {
+      'components/plugins/UnitSections.tsx':
+        'the named slot on a unit’s page that other units fill with lazy sections, beside the other plugin slots',
+    },
   },
 
   'kit-sdk': {

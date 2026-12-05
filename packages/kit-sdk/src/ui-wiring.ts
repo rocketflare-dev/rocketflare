@@ -19,7 +19,11 @@
  * form, which would show them a nav item whose routes the server 404s.
  */
 
-export type { QuickLink } from '@rocketflare/kit-ui/components/plugins/plugin-slots'
+export type {
+  QuickLink,
+  UnitSection,
+  UnitSectionProps,
+} from '@rocketflare/kit-ui/components/plugins/plugin-slots'
 export type { TabConfig } from '@rocketflare/kit-ui/components/shared'
 export type { NavGuard } from '@rocketflare/kit-ui/hooks/useNavGuard'
 export { isGuardList, useNavGuard } from '@rocketflare/kit-ui/hooks/useNavGuard'

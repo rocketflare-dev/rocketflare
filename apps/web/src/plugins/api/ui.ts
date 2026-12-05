@@ -35,6 +35,7 @@ export type {
   TabConfig,
   Toast,
   ToastType,
+  UnitSectionProps,
   VisibilityModalProps,
 } from '@rocketflare/kit-sdk/ui-kit'
 export {
@@ -85,6 +86,7 @@ export {
   ToastContainer,
   timeAgo,
   UNLABELLED_NAV_GROUP,
+  UnitSections,
   URLTabs,
   useAuth,
   useFeature,

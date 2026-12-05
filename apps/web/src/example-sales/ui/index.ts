@@ -2,6 +2,7 @@
  * `example-sales`' UI half: one lazy page and its nav group, behind the domain's flag. The group
  * shows two nav seams as data: a primary action (`New lead`) and rows from data (the latest
  * leads, one nav item each, refreshed by the leads nudge, with an empty line and a "more" link).
+ * And a section on `example-hr`'s leave requests (`sections`), which `dependsOn` allows.
  */
 import { BriefcaseIcon, PlusIcon, UserIcon } from '@heroicons/react/24/outline'
 import { defineDomainUi, type NavGuard } from '@rocketflare/kit-sdk/ui-wiring'
@@ -16,6 +17,7 @@ import { lazy } from 'react'
 import { exampleSalesQueryKeys } from './query-keys'
 
 const LeadsPage = lazy(() => import('./pages/LeadsPage'))
+const LeaveLeadsSection = lazy(() => import('./sections/LeaveLeadsSection'))
 
 export const EXAMPLE_SALES_GUARD: NavGuard = { feature: EXAMPLE_SALES_FLAG }
 
@@ -48,6 +50,15 @@ export const exampleSalesUi = defineDomainUi({
       items: [
         { to: '/example-sales', label: 'Leads', icon: BriefcaseIcon, guard: EXAMPLE_SALES_GUARD },
       ],
+    },
+  ],
+  // A section on example-hr's leave requests: a slot of a domain this one depends on.
+  sections: [
+    {
+      id: 'leave-leads',
+      slot: 'example-hr.leave-request',
+      Component: LeaveLeadsSection,
+      guard: EXAMPLE_SALES_GUARD,
     },
   ],
   queryKeys: exampleSalesQueryKeys,

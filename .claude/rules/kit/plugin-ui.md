@@ -54,11 +54,16 @@ kit's own UI conventions (`.claude/rules/kit/ui.md`) apply to a plugin's pages a
   A card with nothing to ask renders `null`. The core quick links are data in
   `pages/home-links.ts`: the plugin UI kit must never import the Home PAGE
   (`tests/config/plugin-ui-kit-graph.test.ts`), or `apps/evals` compiles Home's whole graph.
+- **`sections`** (`{ id, slot: '<host id>.<name>', Component: lazy(...), guard?, order? }`) put a
+  section in a page's named slot; the host renders `<UnitSections slot recordType recordId />`
+  (`@/plugins/api/ui`), and each section gets the slot and the record's type and id only. Same
+  isolation as `homeCards`. Fill your own slots or a slot of a unit in `dependsOn`, as literals:
+  the boundary check fails anything else, and a plugin never fills a domain's (CONCEPTS §16).
 - **`useNavigationEntries()`** (`@/plugins/api/ui`, so from a lazy page or palette) lists every
   destination the reader may open: composed nav, settings tabs (`pages/settings/tabs.ts` + plugins'
   `settingsTabs`) and Home links, each through `useNavGuard`, first entry per path wins.
 - **`extensions`** on `UiPlugin` is the browser's cross-plugin registry (plain data — it ships in the
-  main bundle); the key's owner reads `useUiExtensions(key)` (and `useUiExtensionSources(key)` to
+  main bundle; a component goes in `sections`, lazily); the key's owner reads `useUiExtensions(key)` (and `useUiExtensionSources(key)` to
   name a contributor that does not parse) from `@/plugins/api/ui` where the component renders, and
   narrows it. The plain functions `uiExtensions(key)` / `uiExtensionSources(key)` are the app's,
   deprecated: a plugin package cannot import them.

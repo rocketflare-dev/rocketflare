@@ -765,6 +765,7 @@ export const KIT_UI_ENTRIES = Object.freeze([
   'components/shell/PendingInvitationsBanner',
   'components/plugins/PluginHeaderSlot',
   'components/plugins/PluginHomeCards',
+  'components/plugins/UnitSections',
   'components/guards/ProtectedRoute',
   'components/guards/RequireGuard',
   'components/shell/ScrollToTop',
