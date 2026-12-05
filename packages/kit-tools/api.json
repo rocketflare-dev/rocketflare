@@ -2139,6 +2139,8 @@
       "useMyGroups": "6377adb2bf1a",
       "useNavigationEntries": { "hash": "8e7f95d34264", "refs": ["NavigationEntry"] },
       "usePermissions": { "hash": "3d20133a2112", "refs": ["@rocketflare/kit-contracts/plugins/api#Actions","@rocketflare/kit-contracts/plugins/api#Subjects","@rocketflare/kit-contracts/registry/permissions#AppAbility","@rocketflare/kit-contracts/registry/permissions#ShapedSubject"] },
+      "useRoleContracts": { "hash": "c898406a5ae6", "refs": ["kit-ui/./kit-ui#UiContracts"] },
+      "useRoleLabel": "7312c591b02f",
       "useTenancyMode": { "hash": "fea2598fe893", "refs": ["@rocketflare/kit-contracts/identity/auth#TenancyMode"] },
       "useToastStore": { "hash": "87682520ac4e", "refs": ["Toast","ToastType"] },
       "useUiExtensionSources": "c477ffb7e632",

@@ -1086,7 +1086,7 @@
     "kit-sdk": {
       "name": "@rocketflare/kit-sdk",
       "version": "0.52.3",
-      "digest": "bd12584f3a8ee5cfbafe3f1d73a2a2dea172d051b29f8c400a996fb14d110010",
+      "digest": "b8a9136bb1c3bcdd37e63a90df908601cb461f57ef332cd68378a27b9dd175df",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "hono": "4.13.16",
@@ -1129,7 +1129,7 @@
         "src/secrets.ts": "37ca52b6ca2241f2271e21f674bc68def0a25f003ebf4049e578f1176f32ec96",
         "src/storage.ts": "4f1e9e51263ba17d903dff479dc1340854da06e8097131f586119e4e059e63b1",
         "src/types.ts": "e7316c37c3c4eb3820fc11a6e0e8759c9f92e7d5ba5689e07a39389bde7ef411",
-        "src/ui-kit.ts": "608527b21bc662303c488ced4809e8ff2a79eec7c3ca3b1d52ddd6bc774b9358",
+        "src/ui-kit.ts": "f6242affb9b0183efd50a6f0901221cb7bdce0a990a9537c77d9a5c3bd2884b3",
         "src/ui-wiring.ts": "c658f201688570c7c5635b867846445514ff9e60d84c59956bc23d0fef8f4073",
         "src/units.ts": "c135f494a551da165ce2a8c7dee4efd35dd6ce6c59ad623e01c665c8979c7266",
         "src/upload-targets.ts": "57d3491805eab88baaf863bef42e3597844449803548462320a989b14b44fdd4",
@@ -1293,7 +1293,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "0.52.3",
-      "digest": "94e0b043b78e32b673114cd0a905edd4d3f6ae92310fa367c7f41c5df168275f",
+      "digest": "fc19f1e31d6db3e444a5d16a450f9c26c508b4853d2a361143262855ba5a4438",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1314,7 +1314,7 @@
       "files": {
         "CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
         "README.md": "0df64af1bf3f9ff9a095e1556161281fc84ca7cf52d66db0f4645053e0b895e2",
-        "api.json": "23eb0dd653ab1d1f6d9589cb0b23f5202f61b632a949cfbcecba300969892fb3",
+        "api.json": "06d06089ca0ea4e5eee95db94a32a867e874ba881a9c5747ae304f056a3157b8",
         "bin/bootstrap.mjs": "e8409d239556ae5a3b5bda98c379ed50c2e274fa3214d32d533e76c809125e39",
         "bin/bootstrap.sh": "e2c77f9e93c677c25b0ec27c847f733dc49cfd34070bcd87df69886b299e22dd",
         "bin/bundle.mjs": "0dd8fa5fb1430e867cb53beaaa72b2677ba81f2d552fdcb50a31e153d35db8a4",
