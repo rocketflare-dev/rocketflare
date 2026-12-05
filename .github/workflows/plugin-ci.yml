@@ -145,6 +145,13 @@ jobs:
             }
           }
 
+          // A plugin PACKAGE keeps its manifest in `plugin.json` beside its `package.json`; a tree
+          // plugin in `rocketflare-plugin.json`. One lookup, so both shapes resolve alike.
+          const manifestIn = dir =>
+            existsSync(`${dir}/plugin.json`) && existsSync(`${dir}/package.json`)
+              ? `${dir}/plugin.json`
+              : `${dir}/rocketflare-plugin.json`
+
           // **Every plugin in this checkout, by id** — the pool a `requires.plugins` entry resolves
           // against. A required plugin is proved from the SAME commit as the plugin that needs it,
           // never fetched from elsewhere: a lockstep repository changes the two together, and CI
@@ -154,8 +161,8 @@ jobs:
             for (const entry of readdirSync(dir, { withFileTypes: true })) {
               if (!entry.isDirectory() || entry.name === 'node_modules' || entry.name.startsWith('.')) continue
               const sub = `${dir}/${entry.name}`
-              if (existsSync(`${sub}/rocketflare-plugin.json`)) {
-                const manifest = readManifest(`${sub}/rocketflare-plugin.json`)
+              if (existsSync(manifestIn(sub))) {
+                const manifest = readManifest(manifestIn(sub))
                 const subdir = sub.slice('plugin/'.length)
                 if (manifest.id && byId.has(manifest.id)) {
                   fail(`plugin id '${manifest.id}' is declared twice, in '${byId.get(manifest.id).subdir}' and '${subdir}'`)
@@ -183,7 +190,7 @@ jobs:
               if (order.some(dep => dep.id === id)) return
               const found = byId.get(id)
               if (!found) {
-                fail(`${label}: requires plugin '${id}', and no rocketflare-plugin.json in this checkout declares that id`)
+                fail(`${label}: requires plugin '${id}', and no plugin manifest in this checkout declares that id`)
               }
               for (const next of requiredIds(found.manifest)) visit(next, [...path, id])
               order.push({ id, subdir: found.subdir, manifest: found.manifest })
@@ -195,9 +202,9 @@ jobs:
           const ref = process.env.KIT_REF
           const pairs = []
           for (const subdir of subdirs) {
-            const manifestPath = ['plugin', subdir, 'rocketflare-plugin.json'].filter(Boolean).join('/')
+            const manifestPath = manifestIn(['plugin', subdir].filter(Boolean).join('/'))
             if (!existsSync(manifestPath)) {
-              fail(`no rocketflare-plugin.json at '${manifestPath}' — check plugin_subdir(s)`)
+              fail(`no plugin.json or rocketflare-plugin.json at '${manifestPath}' — check plugin_subdir(s)`)
             }
             const manifest = readManifest(manifestPath)
             const label = manifest.id ?? subdir ?? 'plugin'
@@ -330,8 +337,16 @@ jobs:
           # db:generate runs `dotenv -e .dev.vars`, so the file has to exist here as it does on a
           # laptop. Git-ignored, and it holds nothing secret: a throwaway local database URL.
           printf 'DATABASE_URL=postgresql://test:test@localhost:5433/rocketflare_test\n' > apps/web/.dev.vars
-          manifest="$GITHUB_WORKSPACE/plugin/$PLUGIN_SUBDIR"
-          id=$(node -p "require('${manifest%/}/rocketflare-plugin.json').id")
+          # A plugin package's manifest is `plugin.json` beside its `package.json`; a tree plugin's
+          # is `rocketflare-plugin.json`.
+          manifest_of() {
+            if [ -f "${1%/}/plugin.json" ] && [ -f "${1%/}/package.json" ]; then
+              echo "${1%/}/plugin.json"
+            else
+              echo "${1%/}/rocketflare-plugin.json"
+            fi
+          }
+          id=$(node -p "require('$(manifest_of "$GITHUB_WORKSPACE/plugin/$PLUGIN_SUBDIR")').id")
           # Nothing edits the cloned kit before the FIRST install, so `pnpm plugin add`'s refusal of
           # a dirty tree — which keeps an install to ONE reviewable diff — is satisfied by doing
           # nothing rather than by a commit. It used to take an edit and a commit: the kit cloned
@@ -353,7 +368,7 @@ jobs:
             echo "installing required plugin $dep"
             pnpm plugin add "$GITHUB_WORKSPACE/plugin" --apply --local --subdir "$dep" "${dirty[@]}"
             dirty=(--allow-dirty)
-            dep_id=$(node -p "require('$GITHUB_WORKSPACE/plugin/${dep%/}/rocketflare-plugin.json').id")
+            dep_id=$(node -p "require('$(manifest_of "$GITHUB_WORKSPACE/plugin/$dep")').id")
             pnpm db:generate --name "plugin-$dep_id-ci"
           done
           args=(add "$GITHUB_WORKSPACE/plugin" --apply --local)

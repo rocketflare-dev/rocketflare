@@ -34,6 +34,8 @@ function resolveScript(): string {
 interface Fixture {
   subdir: string
   manifest: Record<string, unknown>
+  /** A plugin package: `plugin.json` beside a `package.json`, not `rocketflare-plugin.json`. */
+  package?: boolean
 }
 
 interface Pair {
@@ -56,10 +58,12 @@ function run(
   dirs.push(work)
   for (const p of plugins) {
     mkdirSync(path.join(work, 'plugin', p.subdir), { recursive: true })
+    const dir = path.join(work, 'plugin', p.subdir)
     writeFileSync(
-      path.join(work, 'plugin', p.subdir, 'rocketflare-plugin.json'),
+      path.join(dir, p.package ? 'plugin.json' : 'rocketflare-plugin.json'),
       JSON.stringify(p.manifest)
     )
+    if (p.package) writeFileSync(path.join(dir, 'package.json'), '{}')
   }
   const tags = env.tags ?? ['0.10.0', '0.11.0', '0.12.0']
   writeFileSync(path.join(work, 'kit-tags.txt'), `${tags.join('\n')}\n`)
@@ -189,6 +193,21 @@ describe('plugin-ci resolve', () => {
     })
     expect(status).not.toBe(0)
     expect(stderr).toContain("plugin id 'connectors' is declared twice")
+  })
+
+  it('reads a plugin package by its plugin.json, as a requirement and as the plugin proved', () => {
+    const { status, pairs } = run(
+      [
+        { ...plugin('connectors', '0.10.0'), package: true },
+        { ...plugin('m365', '0.11.0', ['connectors']), package: true },
+      ],
+      { subdirs: ['plugins/m365'] }
+    )
+    expect(status).toBe(0)
+    expect(pairs).toEqual([
+      { kit: '0.11.0', plugin: 'plugins/m365', deps: 'plugins/connectors', label: 'm365' },
+      { kit: '0.12.0', plugin: 'plugins/m365', deps: 'plugins/connectors', label: 'm365' },
+    ])
   })
 
   it('passes the requirement list to the install step', () => {

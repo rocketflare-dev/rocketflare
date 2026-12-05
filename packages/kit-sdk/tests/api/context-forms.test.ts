@@ -13,7 +13,7 @@
 
 import type { CoreUnit } from '@rocketflare/kit-core/units/units'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
-import { makeJobCtx, makeToolCtx } from '@rocketflare/kit-testkit/unit'
+import { makeAgentToolContext, makeJobCtx, makeToolCtx } from '@rocketflare/kit-testkit/unit'
 import { describe, expect, it } from 'vitest'
 import * as schema from '@/db/schema'
 import {
@@ -83,4 +83,27 @@ describe('toolCtx', () => {
     const result = await searchKnowledge(tool, { query: 'nothing indexed here' })
     expect(result.hits).toEqual([])
   })
+
+  it('hands a tool the run’s document converter, and null when the context carries none', () => {
+    const tenantId = crypto.randomUUID()
+    const base = makeAgentToolContext({ db, tenantId })
+    const converter = { contentTypes: new Set(['text/html']), convert: async () => never() }
+    const withOne = makeAgentToolContext({
+      db,
+      tenantId,
+      overrides: { platform: { ...base.platform, converter } },
+    })
+    const withNone = makeAgentToolContext({
+      db,
+      tenantId,
+      overrides: { platform: { ai: base.platform.ai, storage: base.platform.storage } },
+    })
+    expect(toolCtx(withOne).platform.converter).toBe(converter)
+    expect(toolCtx(withNone).platform.converter).toBeNull()
+    expect(toolCtx(withNone).platform.ai).toBe(base.platform.ai)
+  })
 })
+
+function never(): never {
+  throw new Error('not called')
+}
