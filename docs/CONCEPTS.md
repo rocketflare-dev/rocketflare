@@ -3909,7 +3909,10 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   - `maxBytes`, at most 5 GiB (one PUT);
   - optional `contentTypes` (others 415) and a zod `fields` schema (without one, any field is a 400);
   - a required `permission: { action, subject }`, which the host checks before anything else (403),
-    as the core targets check `create File` / `create Document`;
+    as the core targets check `create File` / `create Document`. Before that, the request becomes
+    the unit's, as its own mount would make it: stamped with the unit (so `ctx.unitRole` is the
+    person's role in it and `ctx.startAgentRun` holds to its `dependsOn`) and behind its door (404
+    `domain_unavailable`, at `prepare` and again at `confirm`);
   - optional `prepare(ctx, { uploadId, filename, contentType, size, fields })`, which makes any
     further check and may return `{ key?, contentType?, state? }`;
   - `confirm(ctx, { uploadId, key, filename, contentType, size, state, bucket, read() })` →
