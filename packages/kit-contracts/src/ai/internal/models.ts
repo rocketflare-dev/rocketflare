@@ -45,6 +45,11 @@ export interface ModelTraits {
   forcedToolChoice: boolean
   /** Accepts a non-default `temperature` / `top_p` / `top_k`. */
   sampling: boolean
+  /**
+   * Reads image content blocks. False → the client refuses a call that carries one before any
+   * request, rather than the provider answering with a 400 (or, worse, ignoring the image).
+   */
+  images: boolean
 }
 
 const PERMISSIVE: ModelTraits = {
@@ -53,6 +58,7 @@ const PERMISSIVE: ModelTraits = {
   thinksAnyway: false,
   forcedToolChoice: true,
   sampling: true,
+  images: true,
 }
 
 // ---- Anthropic -----------------------------------------------------------------------------------
@@ -135,6 +141,8 @@ export function anthropicModelTraits(model: string): ModelTraits {
       !(family === 'opus' && v >= 4.7) &&
       !(family === 'sonnet' && v >= 5) &&
       !(family === 'haiku' && v >= 5.5),
+    // Every Claude model since 3 reads images.
+    images: true,
   }
 }
 
@@ -168,8 +176,21 @@ export function openAiLowestEffort(model: string): OpenAiReasoningEffort {
   return 'none'
 }
 
+/**
+ * OpenAI models that read no image: GPT-3.5, the original GPT-4 (`gpt-4`, `gpt-4-0613`,
+ * `gpt-4-32k`; `gpt-4-turbo` and later do), and the text-only `o1-mini` / `o3-mini`.
+ */
+function openAiReadsImages(model: string): boolean {
+  const id = model.trim().toLowerCase()
+  if (/^gpt-3\.5/.test(id)) return false
+  if (/^gpt-4(-\d{4}|-32k(-\d{4})?)?$/.test(id)) return false
+  if (/^o[13]-mini/.test(id)) return false
+  return true
+}
+
 export function openAiModelTraits(model: string): ModelTraits {
-  if (!isOpenAiReasoningModel(model)) return PERMISSIVE
+  const images = openAiReadsImages(model)
+  if (!isOpenAiReasoningModel(model)) return { ...PERMISSIVE, images }
   return {
     thinking: 'effort',
     thinkingOff: 'lowest_effort',
@@ -177,8 +198,33 @@ export function openAiModelTraits(model: string): ModelTraits {
     thinksAnyway: openAiLowestEffort(model) !== 'none',
     forcedToolChoice: true,
     sampling: false,
+    images,
   }
 }
+
+// ---- Workers AI ----------------------------------------------------------------------------------
+
+/**
+ * The Workers AI text-generation models that read images in a chat message: the catalog marks
+ * them `vision`, and their input schema takes OpenAI's content parts with an `image_url` whose
+ * `url` is a `data:` URI (some schemas require one; none documents fetching an `https://` URL).
+ * Hand-kept, like the tool-choice list in kit-ai's `providers.ts`: re-derive from
+ * `wrangler ai models list --json` (property `vision`) and `wrangler ai models schema <model>`
+ * (an `image_url` part under `messages[].content`). Catalog-marked models whose schema takes no
+ * image part (`@cf/cloudflare/clef*`, `clairic*`, `apertus`) are left off: the binding would
+ * refuse the transcript.
+ */
+export const WORKERS_AI_VISION_MODELS: readonly string[] = [
+  '@cf/google/gemma-4-26b-a4b-it',
+  '@cf/qwen/qwen3.8-27b',
+  '@cf/deepseek-ai/deepseek-v4.1-flash-1017',
+  '@cf/thinkingmachines/inkling-2-small',
+  '@cf/meta/llama-4-scout-17b-16e-instruct',
+  '@cf/mistralai/mistral-small-3.1-24b-instruct',
+  '@cf/meta/llama-3.2-11b-vision-instruct',
+]
+
+const VISION_MODELS: ReadonlySet<string> = new Set(WORKERS_AI_VISION_MODELS)
 
 // ---- Per provider --------------------------------------------------------------------------------
 
@@ -195,6 +241,8 @@ export function modelTraits(provider: string, model: string): ModelTraits {
       return { ...PERMISSIVE, thinking: 'extended', thinkingOff: 'disabled' }
     case 'openai':
       return openAiModelTraits(model)
+    case 'workers_ai':
+      return { ...PERMISSIVE, images: VISION_MODELS.has(model.trim().toLowerCase()) }
     default:
       return PERMISSIVE
   }

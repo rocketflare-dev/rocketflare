@@ -1626,6 +1626,25 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   - **Gaps**: strict on a per-call basis inside a standard agent keeps that loop's journal until the
     nightly retention; a run settled by the sweeper (not its Workflow's `finish`) keeps a strict
     agent's journal until then too.
+- **Images** (`ImageBlock` in `ContentBlock`, `@rocketflare/kit-ai/models/types`): a `user` turn
+  may carry `{ type: 'image', mediaType, data }` (base64, PNG/JPEG/WebP/GIF) or `{ type: 'image',
+  url }` (`https://`) — a document photo, a receipt — in `runToolLoop`, `callStructuredTool` and
+  `ctx.ai.structured({ images })`. Anthropic gets an `image` block (base64 or URL source), Chat
+  Completions an `image_url` part, the Responses API an `input_image`, Workers AI an `image_url`
+  with a `data:` URI on the models whose schema takes one (`WORKERS_AI_VISION_MODELS`); a turn
+  without an image keeps its plain-text shape. Every client checks first
+  (`models/internal/images.ts`) and refuses with `AiImageRefusedError` (`AiError`
+  `invalid_request`, a `reason`) before the provider sees anything: a type off the list or bytes
+  that are not it, over `AI_IMAGE_MAX_BYTES` decoded (5 000 000) or 20 per call, an image in an
+  assistant turn, a URL that is not https, carries credentials or names an internal address, a URL
+  on Workers AI, a model whose rules say it reads no image (`ModelTraits.images`: GPT-3.5, the
+  original GPT-4, o1/o3-mini, every Workers AI model off the list). **A URL is passed to the
+  provider, never fetched by the kit**, so it cannot reach the deployment's own network. A trace
+  holds an image's type and decoded size (`source: 'url'` for a URL), never its bytes or URL; strict
+  holds nothing. A tool-loop checkpoint keeps the images of its transcript
+  (the organisation's own data, in its database). **Gaps**: the kit chat (`/api/chat`, AG-UI)
+  takes no image; a tool result is text only; a stored file is passed as bytes the caller read
+  under its own access (`openFile`), not by id.
 - **Kit** (`packages/kit-ai/src/tool-loop/agent-loop.ts`): `runStreamingChat`, `runToolLoop`, `callStructuredTool`, prompt
   caching helpers. Prompts are code (`PROMPT_REGISTRY`) with per-tenant override rows.
 - **AG-UI is the wire protocol (D28)**: `@ag-ui/core` is pinned exactly and imported only by
@@ -1752,8 +1771,8 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   `chat-turn.ts`), `withAgentTrace`, and `recordUsage` under the plugin's `feature`. Its CUSTOM
   events are `<plugin id>.…`, checked at emit time. Tests script the platform model with
   `scriptPlatformChat` (the `AI` binding stub) rather than mocking the resolver.
-- **A unit's one-shot structured call**: `ctx.ai.structured({ promptKey, vars?, input, schema,
-  feature, model?, maxTokens?, ...ModelCallOptions })` (`@rocketflare/kit-sdk/ai`, `UnitAi`) on a
+- **A unit's one-shot structured call**: `ctx.ai.structured({ promptKey, vars?, input, images?,
+  schema, feature, model?, maxTokens?, ...ModelCallOptions })` (`@rocketflare/kit-sdk/ai`, `UnitAi`) on a
   route's `RequestCtx`, an event handler's `EventCtx` and a job's `JobCtx` (which names its
   `tenantId` per call, a job carrying none). One `callStructuredTool` call (one forced
   `submit_answer` tool; a reply failing `schema` is asked again once, then `StructuredOutputError`)
@@ -1763,7 +1782,8 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   the unit is on for the organisation (404 `domain_unavailable`), the organisation is active (403
   `tenant_suspended`), a person actor belongs to it (403), the unit's daily cap and the
   organisation's `AGENT_TENANT_DAILY_COST_USD` are unspent (429 `ai_budget_exceeded`), then
-  `resolveChat` under the call's options (503 `ai_not_configured`) and the prompt (the
+  `resolveChat` under the call's options (503 `ai_not_configured`), the `images` against the
+  resolved model (400 `validation_failed`, `details[0].code` the refusal's reason) and the prompt (the
   organisation's override, `appName` / `tenantName` / `vars` filled in). Each model request is one
   `ai_usage` row as it returns: `domain` the unit, `user_id` the actor's person (null for a system
   actor), `unit_call = true`, which is what counts it toward the tenant's agent cap beside run

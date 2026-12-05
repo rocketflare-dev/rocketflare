@@ -190,6 +190,7 @@ export async function chatClientFromRow(
     defaults: { serviceTier: row.serviceTier, thinking: row.thinking },
     ai: platform.ai,
     fetch: fetchImpl,
+    imageMaxBytes: cfg.AI_IMAGE_MAX_BYTES,
   })
 }
 
@@ -211,7 +212,13 @@ export function platformChat(cfg: AiConfig, platform: Pick<Platform, 'ai'>): Pla
     return {
       provider: 'anthropic',
       model: DEFAULT_MODELS.anthropic,
-      build: fetchImpl => createChatClient({ provider: 'anthropic', apiKey, fetch: fetchImpl }),
+      build: fetchImpl =>
+        createChatClient({
+          provider: 'anthropic',
+          apiKey,
+          fetch: fetchImpl,
+          imageMaxBytes: cfg.AI_IMAGE_MAX_BYTES,
+        }),
     }
   }
   if (platform.ai) {
@@ -219,7 +226,8 @@ export function platformChat(cfg: AiConfig, platform: Pick<Platform, 'ai'>): Pla
     return {
       provider: 'workers_ai',
       model: WORKERS_AI_CHAT_MODEL,
-      build: () => createChatClient({ provider: 'workers_ai', ai }),
+      build: () =>
+        createChatClient({ provider: 'workers_ai', ai, imageMaxBytes: cfg.AI_IMAGE_MAX_BYTES }),
     }
   }
   return null

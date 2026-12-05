@@ -75,6 +75,12 @@ export const aiConfig = configSlice({
    * rolling summary by the `chat.compact` job.
    */
   CHAT_HISTORY_MAX_CHARS: optionalPositiveInt(24_000),
+  /**
+   * Decoded bytes one image content block may hold (a document photo, a receipt), checked by every
+   * chat client before the call (`models/internal/images.ts`). 5 000 000 is Anthropic's own limit;
+   * lower it to keep large uploads off the model, never raise it past what the provider takes.
+   */
+  AI_IMAGE_MAX_BYTES: optionalPositiveInt(5_000_000),
   ANTHROPIC_API_KEY: optionalString,
   EMBEDDINGS_API_KEY: optionalString,
   /** Platform TypeSafe (Jev) key for `ctx.decide`; tenants may set their own in Settings → AI. */

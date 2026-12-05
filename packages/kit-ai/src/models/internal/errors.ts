@@ -162,6 +162,8 @@ export function normalizeAiError(err: unknown, provider: AiProvider): AiError {
 
 /** The actionable sentence for a person, derived from the code — never the vendor body. */
 export function describeAiError(err: AiError): string {
+  // An image refused before any request (`./images.ts`): the kit's own sentence, no vendor body.
+  if (err.name === 'AiImageRefusedError') return err.message
   if (/out of credit/i.test(err.message)) {
     return 'The AI provider account is out of credit. Top up the account with the provider — the key and model are fine.'
   }

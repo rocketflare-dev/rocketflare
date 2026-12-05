@@ -547,6 +547,16 @@ export interface ToolLoopCheckpoint {
 
 const contentBlockSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('text'), text: z.string() }),
+  // One object for both image forms (a discriminated union takes one entry per `type`); rebuilt
+  // into the bytes or the URL form by `toContentBlock`, and a checkpoint holding neither is refused.
+  z
+    .object({
+      type: z.literal('image'),
+      mediaType: z.enum(['image/png', 'image/jpeg', 'image/webp', 'image/gif']).optional(),
+      data: z.string().optional(),
+      url: z.string().optional(),
+    })
+    .refine(b => (b.url !== undefined) !== (b.mediaType !== undefined && b.data !== undefined)),
   z.object({
     type: z.literal('tool_use'),
     id: z.string(),
@@ -599,6 +609,11 @@ type ParsedMessage = z.infer<typeof checkpointSchema>['messages'][number]
 type ParsedBlock = z.infer<typeof contentBlockSchema>
 
 function toContentBlock(block: ParsedBlock): ContentBlock {
+  if (block.type === 'image') {
+    return block.url !== undefined
+      ? { type: 'image', url: block.url }
+      : { type: 'image', mediaType: block.mediaType ?? 'image/png', data: block.data ?? '' }
+  }
   return block.type === 'tool_use'
     ? { type: 'tool_use', id: block.id, name: block.name, input: block.input }
     : block.type === 'reasoning'

@@ -50,6 +50,7 @@
     "./models/internal/database": "./src/models/internal/database.ts",
     "./models/internal/deterministic-embedding": "./src/models/internal/deterministic-embedding.ts",
     "./models/internal/errors": "./src/models/internal/errors.ts",
+    "./models/internal/images": "./src/models/internal/images.ts",
     "./models/internal/rerank": "./src/models/internal/rerank.ts",
     "./models/internal/resolve": "./src/models/internal/resolve.ts",
     "./models/internal/tracing": "./src/models/internal/tracing.ts",
