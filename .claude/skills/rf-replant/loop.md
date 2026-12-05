@@ -2,8 +2,9 @@
 
 `next` prints one item; this file says how to work it. Every item ends with `done`, which commits
 it; nothing is committed any other way. The order `next` uses (phases, carry leftovers, the
-imports with the edits they depend on, scaffold edits, sealed edits, tests, guidance, main's later
-commits, the database) is explained at the top of `scripts/replant/next-lib.mjs` in the kit.
+database unless an item edits a kit table, the imports with the edits they depend on, scaffold
+edits, sealed edits, tests, guidance, main's later commits, the database when it waited) is
+explained at the top of `scripts/replant/next-lib.mjs` in the kit.
 
 ## Proving an item
 
@@ -17,15 +18,15 @@ Before `done`, run the acceptance `next` printed, narrowest first:
 - A test that fails for a change of an item already closed belongs to that change: fix the test
   only when it is this item's test file (and say which earlier item it follows); otherwise set
   this item aside (`--deferred`) and take that test's item.
-- Until the database item, the test database is built from the app's carried 0.x migrations: a
-  test that reads a column 1.0 added (`actor_kind`, an agent run's subject) answers 500. When that
-  blocks an item's proof: `pnpm db:generate --name replant`, run the test, then take the
-  generated files out again before `done` (`git checkout -- apps/web/migrations` and `git clean -f
-  apps/web/migrations`; `done` would commit them into this item) and drop this worktree's test
-  database by the name `pnpm test` prints, so the next run builds it again from the carried
-  migrations. The database item generates the real one last. (Not yet a step of its own: the
-  generated journal and snapshot are tracked files, so a provisional migration cannot stay out of
-  the items' commits; see the plan's "As built: Stage 3".)
+- The database item comes early when it can. With no open item editing a kit table (a column the
+  app added to one of the kit's tables), `next` serves it right after the carry leftovers: the
+  migration is already the one the app ends with, and every later `done` runs its kit tests on
+  1.0's schema. A later item that changes a table generates again in that item. While an item
+  edits a kit table, the database item stays last, and until it the test database is built from
+  the carried 0.x migrations: a kit test that reads a column 1.0 added (`actor_kind`, a run's
+  subject) fails. Close an item whose `done` fails only on that with `--tests-failing
+  "carry:migrations:generate: …"`; `finish`'s gate runs those tests again. Never generate a
+  provisional migration inside another item: `done` would commit it.
 - **`done` runs the kit tests your change brings into the app's gate**, before it commits:
   every test of a package on its first patch or eject (or a change to its patch), the roles
   suites, the roles table and the patched packages' role pins for a role cell (`src/kit.ts`,
@@ -126,7 +127,8 @@ names that place when the rewrite or an item moved the file, with the patch re-p
 … | sed … | git apply --3way`); then `rewrite --also` if it added imports. A kit file goes down
 the ladder like any edit.
 
-**The database** (`carry:migrations:generate`, always last): `pnpm db:generate --name replant`,
+**The database** (`carry:migrations:generate`: right after the carry leftovers, or last while an
+item edits a kit table; the item says which): `pnpm db:generate --name replant`,
 then `db-check … --remove-superseded`. A statement it refuses is destructive: the owner decides,
 and their reason goes in `<n>_replant.explained.json`. Nothing runs against a real database.
 

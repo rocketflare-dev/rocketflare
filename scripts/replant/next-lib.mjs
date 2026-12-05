@@ -34,8 +34,12 @@
  *  6. `test`, then `guidance`: they follow the code they describe.
  *  7. `main`: `main`'s commits since the branch point (`refresh`), on top of the replanted code.
  *  8. `other`: any kind this list does not know (a later slice's), shown with its fields.
- *  9. `database`: `db:generate` last, because it diffs the schema the app finally composes (a
- *     patched kit table, an own table).
+ *  9. `database`: `db:generate` last when an open item edits a kit table (a column the app added
+ *     or changed: the schema the app composes is not final until that item). Otherwise it is
+ *     worked right after `carry` (`databaseEarly`): the kit tables are 1.0's and the own tables are
+ *     carried, so the migration is already known, and every later `done` runs its kit tests on
+ *     1.0's schema instead of the carried 0.x one (the pilot's first kit-core patch failed ~300
+ *     tests on `actor_kind` before it).
  *
  * Within a group: path order. An item `doing` is always shown first (resume).
  */
@@ -171,6 +175,31 @@ function compareKeys(a, b) {
   return 0
 }
 
+/** A kit table's schema at the pin, or in a 1.0 package. */
+const KIT_SCHEMA = [
+  /^apps\/web\/src\/db\/schema\/(?!.*\.md$)/,
+  /^packages\/kit-[^/]+\/src\/(?:.*\/)?schema(?:\/[^/]+)?\.ts$/,
+]
+
+/** Whether an item is an edit to a kit table's schema (a column the app added or changed). */
+export function editsKitTable(item) {
+  if (!item.kind?.startsWith('edit-')) return false
+  const paths = [...(item.paths ?? []), item.source?.home?.path].filter(Boolean)
+  return paths.some(p => KIT_SCHEMA.some(re => re.test(p)))
+}
+
+/**
+ * Whether the database item is worked early (right after the carry leftovers): no open item edits
+ * a kit table, so the migration `db:generate` makes now is the one the app ends with.
+ * `{ early, blockers }`, `blockers` the open kit-table edits' ids.
+ */
+export function databaseEarly(items) {
+  const blockers = items
+    .filter(i => (i.state === 'todo' || i.state === 'doing') && editsKitTable(i))
+    .map(i => i.id)
+  return { early: blockers.length === 0, blockers }
+}
+
 /** The open items (todo and doing) of `state`, in the loop's order; `doing` first. */
 export function orderedOpen(items) {
   const open = items.filter(i => i.state === 'todo' || i.state === 'doing')
@@ -190,9 +219,15 @@ export function orderedOpen(items) {
     const anchor = item.kind?.startsWith('edit-') ? item.paths[0] : (item.source?.definedIn ?? '~')
     return [anchor, item.kind?.startsWith('edit-') ? 0 : 1, ...k]
   }
+  const { early } = databaseEarly(items)
+  // Early, the database item sits between the carry leftovers and the imports.
+  const rank = item =>
+    early && placed(item) === 'database'
+      ? GROUPS.indexOf('carry') + 0.5
+      : GROUPS.indexOf(placed(item))
   return open.sort((a, b) => {
     if ((a.state === 'doing') !== (b.state === 'doing')) return a.state === 'doing' ? -1 : 1
-    const g = GROUPS.indexOf(placed(a)) - GROUPS.indexOf(placed(b))
+    const g = rank(a) - rank(b)
     if (g !== 0) return g
     return compareKeys(key(a), key(b))
   })

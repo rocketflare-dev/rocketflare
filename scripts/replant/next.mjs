@@ -22,6 +22,8 @@ import { consoleIo, EXIT, git, parseArgs, quote, realish } from './common.mjs'
 import {
   changedPaths,
   currentHome,
+  DATABASE_ITEM,
+  databaseEarly,
   groupOf,
   linkedItems,
   loadLoop,
@@ -361,7 +363,23 @@ async function render(state, wt, item, ctx) {
       )
     }
     if (item.id === 'carry:migrations:generate') {
+      const db = databaseEarly(state.items)
       L.push(
+        '',
+        ...(db.early
+          ? [
+              "Worked early: no open item edits a kit table, so the kit tables are 1.0's and the own ones are",
+              'carried: this migration is the one the app ends with. Once it is in, every later `done` runs its',
+              "kit tests on 1.0's schema. A later item that changes a table (an own table, a main commit)",
+              'generates again in that item. `db:generate` loads the schema files: if one fails on an import,',
+              'take that import item first (`next --id <id>`), then come back.',
+            ]
+          : [
+              `Last: open items edit a kit table (${db.blockers.join(', ')}), so the schema is final only after them.`,
+              'Until this item, the test database is built from the carried 0.x migrations: a kit test that reads a',
+              "column 1.0 added (`actor_kind`, a run's subject) fails. An item whose `done` fails only on that closes",
+              `with --tests-failing "${DATABASE_ITEM}: the test database lacks 1.0's columns until it", and finish's gate runs it again.`,
+            ]),
         '',
         "Generate from the composed schema (no database needed; with the app's local one up, `pnpm dev:db:up`,",
         'it also applies the migration to a scratch database), then check it:',

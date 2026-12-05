@@ -71,9 +71,11 @@ the rollback brought back a working 0.51.4.
    (unchanged kit tests dropped, changed ones by their 1.0 home, its own carried); the imports of
    its own code rewritten onto 1.0's modules; its installed plugins carried, one commit each.
 6. **The item loop** (`next`, then `done`): one item at a time, in a fixed order: what the carries
-   left, the imports with the edits they depend on, scaffold edits (with a three-way proposal),
-   edits to sealed code, tests, guidance, the app's later commits, the database. An edit to sealed
-   code goes down a ladder, and stops at the first rung that holds: **obsolete** (1.0 does it),
+   left, the database (last instead when an item edits a kit table: until then kit tests that
+   read a 1.0 column fail on the carried 0.x schema), the imports with the edits they depend on,
+   scaffold edits (with a three-way proposal), edits to sealed code, tests, guidance, the app's
+   later commits. An edit to sealed code goes down a ladder, and stops at the first rung that
+   holds: **obsolete** (1.0 does it),
    **seam** (1.0 has a place for it), **move** (it only added the app's own code), **copy-out**
    (one public module, the app's from then on), **patch** (a recorded diff the upgrades re-apply),
    **eject** (the package becomes the app's; only the owner decides that). `done` commits an

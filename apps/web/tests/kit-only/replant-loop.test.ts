@@ -331,6 +331,7 @@ writeFileSync(\`\${src}/units/public-functions.json\`, JSON.stringify(units) + '
 
 const EXPECTED_ORDER = [
   'carry:tomls:conflict:X',
+  'carry:migrations:generate',
   'edited-core',
   'app-added-to-kit-module-1',
   'edited-scaffold',
@@ -340,7 +341,6 @@ const EXPECTED_ORDER = [
   'guidance-1',
   'main:abc',
   'plugin-later',
-  'carry:migrations:generate',
 ]
 
 describe('replant next: one item at a time, in a fixed order', () => {
@@ -365,7 +365,7 @@ describe('replant next: one item at a time, in a fixed order', () => {
     expect(ids.filter((i: string) => i === 'edited-carried')).toHaveLength(1)
   })
 
-  it('orders every kind: carry, imports after the edit they need, scaffold, sealed, tests, guidance, main, other, database', () => {
+  it('orders every kind: carry, the database (no kit table edited), imports after the edit they need, scaffold, sealed, tests, guidance, main, other', () => {
     const open = orderedOpen(
       w
         .stateOf()
@@ -373,6 +373,27 @@ describe('replant next: one item at a time, in a fixed order', () => {
         .map((i: Item) => ({ ...i, state: 'todo' as const }))
     )
     expect(open.map(i => i.id)).toEqual(EXPECTED_ORDER)
+  })
+
+  it('keeps the database item last while an open item edits a kit table, and says why tests may fail until it', async () => {
+    const items = w
+      .stateOf()
+      .items.filter((i: Item) => i.state !== 'done')
+      .map((i: Item) => ({ ...i, state: 'todo' as const }))
+    const column = {
+      id: 'edited-users-column',
+      kind: 'edit-sealed',
+      paths: ['apps/web/src/db/schema/users.ts', 'packages/kit-core/src/schema.ts'],
+      state: 'todo' as const,
+      source: {
+        home: { kind: 'sealed', package: 'kit-core', path: 'packages/kit-core/src/schema.ts' },
+      },
+    }
+    const open = orderedOpen([...items, column] as Item[])
+    expect(open.at(-1)?.id).toBe('carry:migrations:generate')
+    // Once that edit is done, the database item moves up again.
+    const after = orderedOpen([...items, { ...column, state: 'done' }] as Item[])
+    expect(after.map(i => i.id)).toEqual(EXPECTED_ORDER)
   })
 
   it('prints what each kind needs, marks it doing, and moves on once it is set aside', async () => {
@@ -423,11 +444,14 @@ describe('replant next: one item at a time, in a fixed order', () => {
     expect(texts['plugin-later']).toContain('Fields:')
     expect(texts['carry:migrations:generate']).toContain('pnpm db:generate --name replant')
     expect(texts['carry:migrations:generate']).toContain('db-check')
+    expect(texts['carry:migrations:generate']).toContain(
+      'Worked early: no open item edits a kit table'
+    )
     // Every item set aside: nothing open, and the deferrals are commits with their reasons.
     const last = await run(next, [w.wt])
     expect(last.out).toMatch(/No open item left\. 11 set aside/)
     expect(git(w.wt, 'log', '--format=%(trailers:key=Replant-Deferred,valueonly)', '-1')).toBe(
-      'carry:migrations:generate'
+      'plugin-later'
     )
   })
 
