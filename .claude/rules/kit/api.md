@@ -106,6 +106,10 @@ router is a `['/api/x', xRouter]` entry in the mount table — never auth inside
   `/admin/tenants` list) call `requireMultiTenant` (`packages/kit-core/src/org/tenancy.ts`, in the service when
   there is one) → 404 `tenancy_mode_single`; don't inline it
 - `uuidParam(c, 'id')` for a `:id` — a non-UUID is a 404, never a DB error
+- A unit's own rate limit is route middleware, `rateLimit({ name, limit, window, key? })`
+  (`@rocketflare/kit-sdk/http`, `@/plugins/api`): `window` in seconds, counted per person (per IP
+  on a public mount) unless `key(c)` says otherwise, in a bucket `rl:unit:<unitId>:<name>:…` no
+  kit limit or other unit shares → 429 `rate_limited` with `Retry-After`; a no-op without a limiter
 - The app's units and contracts: `unitsOf(c)` for a service reading the units alone,
   `contractsOf(c)` for one reading the contracts alone, and `hostOf(c)` (`packages/kit-core/src/http/middleware/host.ts`)
   for one reading both — it takes one `host: HostSlice<K>` (`packages/kit-core/src/platform/host.ts`), never the two

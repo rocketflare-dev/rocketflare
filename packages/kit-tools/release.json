@@ -1079,7 +1079,7 @@
     "kit-sdk": {
       "name": "@rocketflare/kit-sdk",
       "version": "0.52.3",
-      "digest": "d9847e4c7d30683d9ffed0d55c44c81b6185ba9e91388e05ec206efa1c6753e1",
+      "digest": "9a1b31ed6e75fa2ce5494a21ab70d07c2fed12160f1da85e3e37e809046dc039",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "hono": "4.13.16",
@@ -1109,7 +1109,7 @@
         "src/emit.ts": "2d5aa82910b62321fc77752fa55b0c20ecec2d390799a870e5390a6b4348e683",
         "src/errors.ts": "1fb974293d80a9b4b594264b3165ce0f3ad1001b5f4f75e998af306480e979d5",
         "src/events.ts": "9f1275e92c630b8b1ee0503eecefc25101a5f2d5acb228cedf028e0332958507",
-        "src/http.ts": "0cfb50af67add969c0db5e371e2e9ccec623a0cbc06b266f7ebd56b2659b9629",
+        "src/http.ts": "b87eaed8bfff2b4fba4d53d0cb53884083cfbf0edc5335f61a9dca7a74110473",
         "src/identity.ts": "a2774e64a9329d8ae5684490125d62ce5b18d87bc55dda2ee399a80d087a445e",
         "src/jobs.ts": "ce7d0f6956b687ffad5a5c47e06aef73f9588e3ddbead995b132f09db960e7fa",
         "src/knowledge.ts": "0e5b0ce98e36afe7857690519d8e2a0856a34cf9d1e51cbec4a505d4f017833f",
@@ -1142,6 +1142,7 @@
         "tests/config/knowledge-not-installed.test.ts": "9fdb7d752c4543e496e7986b7fd9d3d0083f9b83ca6b2e3c841f2757895ac876",
         "tests/config/plugin-context-platform.test.ts": "035b5e5db4980dbaa5ab98fd6917315472df7fdab98ccbb8863534e1ed077d05",
         "tests/config/plugin-signed-state.test.ts": "6cc231b1ffe7c90ffa591d6dddea56fd7582eb30a7456e51af0772bd25b61ee0",
+        "tests/config/unit-rate-limit.test.ts": "bcdabd6ae9c51f846e6601c2009cb3b3879647a085811fce657705832e02e37b",
         "tests/ui/plugin-home-cards.test.tsx": "c780300e7d6e4274ccb3c1d871d3217e049f107c0d5a321db340ee02670ca0b6",
         "tsconfig.json": "8a57b58278cc8cb4073582a5f5829606b14a5c540847d88ec175ebfb7078954b"
       }
@@ -1284,7 +1285,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "0.52.3",
-      "digest": "05e4525ff719ce9038da2443db0c357b2b1801bfb71704e54a8290880c58b3f9",
+      "digest": "6347726e0e7a4f9c39d995f9bcef1d2d178ad85d6e7ebf65d97b050f2344a278",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1305,7 +1306,7 @@
       "files": {
         "CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
         "README.md": "8431fe1e330333902b66d439e99aef90b0c9b83194d117e9ad4f0333412c9acb",
-        "api.json": "cc6dbb1ce33f7e302828533f662786837a8f21c3c685040953e27124c914e874",
+        "api.json": "03d47d139ea046878fd7fbf9d6c109c7efc5e819c64b2e005f7b236f3452f3d0",
         "bin/bootstrap.mjs": "ddd1c9df938b438b8638d3655760843f81e16c29834d7e544de126ba92720fa8",
         "bin/bootstrap.sh": "e2c77f9e93c677c25b0ec27c847f733dc49cfd34070bcd87df69886b299e22dd",
         "bin/bundle.mjs": "0dd8fa5fb1430e867cb53beaaa72b2677ba81f2d552fdcb50a31e153d35db8a4",

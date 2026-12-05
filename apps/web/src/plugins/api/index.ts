@@ -220,8 +220,15 @@ export type {
   PublicSitesDeclaration,
   RequestCtx,
   RequestVisibility,
+  UnitRateLimitOptions,
 } from '@rocketflare/kit-sdk/http'
-export { createRouter, pageWindow, requestCtx, validate } from '@rocketflare/kit-sdk/http'
+export {
+  createRouter,
+  pageWindow,
+  rateLimit,
+  requestCtx,
+  validate,
+} from '@rocketflare/kit-sdk/http'
 export type {
   IdpAppRole,
   PluginDeprovisionResult,

@@ -3905,6 +3905,15 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   is neither refused nor unbounded. Both are the optional third tuple element,
   `[prefix, router, { rateLimit?, bodyLimitBytes? }]`; a path is throttled by the longest public
   prefix it falls under only.
+- **A unit route's own limit**: `rateLimit({ name, limit, window, key? })`
+  (`@rocketflare/kit-sdk/http`, re-exported by `@/plugins/api`) is middleware for one route of a
+  plugin or a domain, authed or public. `window` is in seconds. The bucket is
+  `rl:unit:<unitId>:<name>:<key>`, the unit being the one whose mount answers (core when none), so
+  it never shares a count with a kit limit (`rl:<name>:<ip>`) or another unit's. The key defaults
+  to the person (`user:<id>`), else the client IP (`ip:<ip>`, as the kit's own limits key); a
+  route's `key(c)` replaces it. Over the limit: 429 `rate_limited`, the kit's envelope, with
+  `Retry-After`. Same limiter and same caveats as the kit's (approximate, a no-op without
+  `RATE_LIMIT_KV`).
 - **Public sites**: `ServerPlugin.publicSites` serves whole hosts from a plugin's router, for
   anonymous readers. `hosts(config)` lists the hosts it answers (lowercase, no port); `null` means
   the plugin's config is bad and it is **dormant**, so every host other than `APP_URL`'s and

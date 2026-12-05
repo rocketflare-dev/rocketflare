@@ -40,6 +40,7 @@ import {
   ConflictError,
   ForbiddenError,
   NotFoundError,
+  RateLimitedError,
   ServiceUnavailableError,
   UnauthorizedError,
   ValidationError,
@@ -50,10 +51,11 @@ import {
   guardPermission,
 } from '@rocketflare/kit-core/http/middleware/internal/permissions'
 import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
+import { clientIp } from '@rocketflare/kit-core/http/middleware/rate-limit'
 import { pageWindow, paginated } from '@rocketflare/kit-core/http/pagination'
 import { uuidParam, withAuthAndDb } from '@rocketflare/kit-core/http/route-helpers'
 import { createRouter } from '@rocketflare/kit-core/http/router'
-import type { AppContext } from '@rocketflare/kit-core/http/types'
+import type { AppContext, AppEnv } from '@rocketflare/kit-core/http/types'
 import { validate } from '@rocketflare/kit-core/http/validate'
 import { apiKeyIdOf } from '@rocketflare/kit-core/identity/api-keys/internal/api-key-session'
 import { enqueueJob, enqueueJobs } from '@rocketflare/kit-core/jobs/internal/producer'
@@ -63,6 +65,7 @@ import { accessScopeOf } from '@rocketflare/kit-core/permissions/internal/access
 import { unitRoleOf } from '@rocketflare/kit-core/permissions/internal/domains'
 import type { Realtime } from '@rocketflare/kit-core/realtime/internal/realtime'
 import type { CoreUnit } from '@rocketflare/kit-core/units/units'
+import type { MiddlewareHandler } from 'hono'
 import type { StartAgentRunInput, StartedAgentRun } from './agent-runs'
 import { type UnitAi, unitAi } from './ai'
 import { isGlobalAdmin, isOwnerLevel, type PluginAuth, seesAllRows } from './auth'
@@ -543,4 +546,52 @@ export function requestCtx(c: AppContext): RequestCtx {
     }),
   }
   return ctx
+}
+
+/** A unit route's own rate limit: `rateLimit({ name, limit, window, key? })`. */
+export interface UnitRateLimitOptions {
+  /** The limit's name inside the unit: the bucket is `<unitId>:<name>`, so no other unit shares it. */
+  name: string
+  /** Requests allowed per window, per key. */
+  limit: number
+  /** The window, in seconds. */
+  window: number
+  /**
+   * Who is counted. Default: the signed-in person (`user:<id>`), else the client IP (`ip:<ip>`) on
+   * a public mount. Return a value of your own (an organisation id, a form token) to count by it;
+   * it is namespaced under the unit and the name all the same.
+   */
+  key?: (c: AppContext) => string
+}
+
+/**
+ * Rate-limit one of a unit's routes: `router.post('/x', rateLimit({ name: 'x', limit: 5, window:
+ * 60 }), validate(…), handler)`. Over the limit it answers 429 `rate_limited` in the kit's error
+ * envelope with `Retry-After`. The bucket is `rl:unit:<unitId>:<name>:<key>`, under the unit whose
+ * mount answers, so it can collide neither with the kit's own limits (`rl:<name>:<ip>`) nor with
+ * another unit's. Like the kit's limits it runs over the platform's limiter (`RATE_LIMIT_KV` on
+ * Cloudflare: approximate, not for billing) and does nothing where there is none (local dev).
+ */
+export function rateLimit(options: UnitRateLimitOptions): MiddlewareHandler<AppEnv> {
+  return async (c, next) => {
+    const limiter = platformOf(c).rateLimiter
+    if (!limiter) return next()
+    const unitId = c.get('unitId') ?? CORE_UNIT_ID
+    const userId = c.get('auth')?.user.id
+    const who =
+      options.key?.(c) ??
+      (userId ? `user:${userId}` : `ip:${clientIp({ get: name => c.req.header(name) })}`)
+    const decision = await limiter.check(`rl:unit:${unitId}:${options.name}:${who}`, {
+      max: options.limit,
+      windowSeconds: options.window,
+    })
+    if (!decision.allowed) {
+      c.header('Retry-After', String(decision.retryAfterSeconds))
+      throw new RateLimitedError(
+        'Too many requests, please try again later',
+        decision.retryAfterSeconds
+      )
+    }
+    await next()
+  }
 }
