@@ -73,7 +73,7 @@ oauthRouter.use('/token', openCors, tokenIpLimit)
 oauthRouter.use('/revoke', openCors, tokenIpLimit)
 oauthRouter.use('/authorize', authRateLimit)
 oauthRouter.use('/continue', authRateLimit)
-oauthRouter.use('/consent', authRateLimit)
+// `/consent/*` matches `/consent` too (Hono): registered on both, one request counted twice.
 oauthRouter.use('/consent/*', authRateLimit)
 
 const HTML_ESCAPES: Record<string, string> = {

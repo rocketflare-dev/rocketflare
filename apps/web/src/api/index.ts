@@ -153,8 +153,8 @@ export function createApp(units: readonly AppUnit[]): Hono<AppEnv> {
   for (const prefix of units.flatMap(p => p.apiPrefixes ?? [])) {
     if (!isUnderPrefix(prefix, '/api')) app.use(`${prefix}/*`, jsonBodyLimit)
   }
+  // Hono's `/x/*` also matches `/x` itself: one registration per prefix, or it runs twice there.
   app.use('/auth/*', jsonBodyLimit)
-  app.use('/mcp', jsonBodyLimit)
   app.use('/oauth/*', jsonBodyLimit)
   app.use('/mcp/*', jsonBodyLimit)
 
@@ -175,7 +175,6 @@ export function createApp(units: readonly AppUnit[]): Hono<AppEnv> {
   // 10. Per-request tracer: OTLP export when a backend is configured + the `ai_spans` store; flushed in
   //    `waitUntil` after the handler. Streaming routes flush again before their stream closes.
   app.use('/api/*', tracerMiddleware)
-  app.use('/mcp', tracerMiddleware)
   app.use('/mcp/*', tracerMiddleware)
 
   // 11. Mounts — auth is applied PER MOUNT so the public surface is enumerable: health, /auth/*,
@@ -263,23 +262,17 @@ export function createApp(units: readonly AppUnit[]): Hono<AppEnv> {
       (p.mounts ?? []).map(([prefix, router, gate]) => [prefix, router, gate, p.id] as const)
     ),
   ]
+  // `${prefix}/*` also matches the prefix itself (Hono), so each middleware is registered once: on
+  // both, it ran twice for a request to the mount's own path (`tests/api/mount-middleware-once`).
   for (const [prefix, router, gate, unitId] of mounts) {
-    app.use(prefix, authMiddleware)
     app.use(`${prefix}/*`, authMiddleware)
     if (unitId) {
-      const stampUnit = unitMiddleware(unitId)
-      app.use(prefix, stampUnit)
-      app.use(`${prefix}/*`, stampUnit)
+      app.use(`${prefix}/*`, unitMiddleware(unitId))
       // The unit's door: 404 for a person it is not open to here, or once it is turned off.
-      const door = unitDoorMiddleware(unitId)
-      app.use(prefix, door)
-      app.use(`${prefix}/*`, door)
+      app.use(`${prefix}/*`, unitDoorMiddleware(unitId))
     }
     // After auth, never before: the gate reads `auth.features`, which `authMiddleware` sets.
-    if (gate) {
-      app.use(prefix, gate)
-      app.use(`${prefix}/*`, gate)
-    }
+    if (gate) app.use(`${prefix}/*`, gate)
     app.route(prefix, router)
   }
 

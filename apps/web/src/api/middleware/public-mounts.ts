@@ -57,7 +57,7 @@ export function mountPublicRoutes(app: Hono<AppEnv>, mounts: readonly PluginPubl
     })
     const guard: MiddlewareHandler<AppEnv> = (c, next) =>
       ownerOf(c.req.path) === prefix ? limiter(c, next) : next()
-    app.use(prefix, guard)
+    // `${prefix}/*` matches the prefix itself too (Hono): registered once, a request counts once.
     app.use(`${prefix}/*`, guard)
   }
   // The unit each mount belongs to, `/api/hooks/<id>`'s segment (structural: the config test
@@ -69,7 +69,6 @@ export function mountPublicRoutes(app: Hono<AppEnv>, mounts: readonly PluginPubl
       if (ownerOf(c.req.path) === prefix) c.set('unitId', unitId)
       await next()
     }
-    app.use(prefix, stamp)
     app.use(`${prefix}/*`, stamp)
   }
   for (const [prefix, router] of mounts) app.route(prefix, router)
