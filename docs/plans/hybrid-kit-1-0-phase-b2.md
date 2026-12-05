@@ -40,7 +40,7 @@ now". Read each Recommendation cell as the decision.
 | **Q3** | What does `kit:verify` check against offline? | (a) a release manifest shipped inside kit-tools; (b) the kit's git tag (needs the network) | Hashing every package file: 785 files, 5.42 MB, **57 ms** (sha256, after 17 ms of `git ls-files`); 46 ms walking the folders without git. The manifest is 52 KB with 16 hex digits per file (`verify-proto.mjs`). | **(a) the manifest, `packages/kit-tools/release.json`**, swapped whole on every upgrade. `kit:verify --online` can also compare with the tag; that is a 1.1 nicety. |
 | **Q4** | Where do an app's own hashes live (its scaffold files as born, its packages' digests)? | (a) `.rocketflare.json`; (b) a generated `.rocketflare.lock.json` beside it | 362 tracked files outside packages, docs, tests, migrations and the examples (`git ls-files` with excludes), plus 125 app-resident test files: about 33 KB of hashes. | **(b) the lock file**, written only by `rename`, `kit:own` and `kit:upgrade`, and refused to agent edits by the guard's generated tier. `.rocketflare.json` keeps only what a person writes or reads: versions, ownership with reasons, overrides. |
 | **Q5** | Where do package tests run? | (a) they join the app's existing vitest projects through `testDirs`; (b) one vitest project per package | Prototyped (a). Two kit-mcp tests were moved into `packages/kit-mcp/tests/{api,config}`, and `testDirs` was extended by 8 lines. Both pass under `--project api --project config` against the scratch checkout's own test database: **2 files, 18 tests, 4.6 s**. The web typecheck exits 0 with `../../packages/kit-*/tests/**/*` in its include. | **(a)**. The isolation markers, the database per checkout, the Workers aliases and the latency factor keep working unchanged, because they are project settings. (b) would copy those settings nine times. |
-| **Q6** | Package tests in a copy: run when? Over what? | (a) shipped in the package, run only when that package is patched or ejected, over the copy's own app; (b) never run in a copy | 218 of the 339 package test files are host tests. They import the shell: 172 imports of `@/db/schema`, 121 of `@/config`, 73 of `@/kit` across `tests/api` (`classify.mjs`). | **(a), and accept that a patched package's host tests can fail where the copy removed a unit it tests.** A `requires: ['kit:knowledge']` skip comes in 1.1. *Judged*: an app that patched kit-ai and removed knowledge is rare in 1.0. |
+| **Q6** | Package tests in a copy: run when? Over what? | (a) shipped in the package, run only when that package is patched or ejected, over the copy's own app; (b) never run in a copy | 218 of the 339 package test files are host tests. They import the shell: 172 imports of `@/db/schema`, 121 of `@/config`, 73 of `@/kit` across `tests/api` (`classify.mjs`). | **(a), and accept that a patched package's host tests can fail where the copy removed a unit it tests.** A `requires: ['kit:knowledge']` skip is dropped (owner, 2026-12-05). *Judged*: an app that patched kit-ai and removed knowledge is rare in 1.0. |
 | **Q7** | The guard already has a tier called `sealed`, for generated files. | (a) rename it `generated` and add a new `sealed` tier for packages; (b) keep `sealed` and call the package tier something else | `TIER_ORDER = ['sealed', 'open', 'steer']`. 6 rules carry `tier: 'sealed'`: worker types, plugin-api doc, unit doors, migration journal, lockfile, barrels (`kit-guard-rules.mjs`). | **(a)**. "Sealed" is the plan's word for packages everywhere else. |
 | **Q8** | The exit test (§19: "a fully ejected scratch app passes the gate **with kit tooling removed**") | (a) keep it as written; (b) every package ejected, kit-tools included, with the guard's core half and the update check off | Prototyped removing `scripts/` and `apps/web/scripts/`. App files outside `tests/kit-only` then give **161 type errors in 56 files**: 26 importing `kit-files`, 11 `source-roots`, 6 `plugin-lib`, and `db-roles`, `migrate`, `seed`, `sql`, `test-db`… Migrate, database roles, seed and the test database are things an app needs at runtime, not upgrade machinery. | **(b)**. An ejected kit-tools is the app's own tooling. Removing it is not an exit; it breaks the app. |
 | **Q9** | Provisioning (`apps/web/scripts/provision*`, 13 files): sealed in kit-tools, or scaffold? | (a) sealed; (b) scaffold | In the private copies' histories, own commits touch kit provision files (`provision.ts`, `provision/{resend,neon,config,tokens,patch-toml}.ts`), `seed.ts` and `lib/sql.ts`. Most of their script commits add the copy's own new scripts in `apps/web/scripts/` (read-only `git log` over copies A–I; edits not counted per copy). | **(a) sealed.** The edits read as fixes, which belong upstream or in a patch. `apps/web/scripts/` becomes the app's own folder, which is how copies already use it. |
@@ -579,7 +579,7 @@ The report is `.upgrade/<version>/report.md`, plus a JSON twin for agents. One s
 - export changes per package, from the ledger (B1's `kit:ledger` data);
 - the release's porting-note steps that need a person.
 
-"Registry keys added or removed" (§16's #290 table) is 1.1: the ledger does not record registry
+"Registry keys added or removed" (§16's #290 table) is dropped (owner, 2026-12-05): the ledger does not record registry
 keys yet (B1 Part 5.2).
 
 ### 5.5 Porting notes
@@ -679,7 +679,7 @@ They exist for published plugins built against 0.52.
 - add a new one: the test kit's move is covered by the alias.
 
 **What removes them:** a `removed` row in `plugin-entries.json` in the first minor after the last
-published plugin's 1.0 major (B1 §3.3; B3 schedules it, ≥ 1.1). The sites plugin's `vi.mock`
+published plugin's 1.0 major (B1 §3.3; B3 schedules it, with the plugin majors). The sites plugin's `vi.mock`
 crossing (`@/db/client`) is B3's.
 
 ---
@@ -703,7 +703,8 @@ crossing (`@/db/client`) is B3's.
 
 **1.0 needs:** S1–S8 and S10. S9 is the exit proof the plan requires (§19), so 1.0 too.
 
-**1.1 can take:**
+**Not in 1.0, and dropped** (owner, 2026-12-05: nothing waits for a later minor by name; the actor-baseline
+functions still shrink when touched):
 - partial eject (Q2);
 - the `requires` skip for package tests (Q6);
 - `kit:verify --online`;
@@ -730,7 +731,7 @@ crossing (`@/db/client`) is B3's.
 | 234 relative imports from 154 test files (B1 guards entry) | S3. They become relative-within-package (allowed) or package names; 45 imports in 33 files need an `internal/` entry or a different home |
 | README "Testing it" says tests live in apps (B1 docs entry) | S10 |
 | `.claude/settings.json` hooks become kit-tools bins (B1 5.2, plan §13) | S1 (kit), B4 (copies: the file is `manual`) |
-| Registry keys not in the ledger; the upgrader's export scan (B1 5.2) | Export scan: S8 report. Registry keys: 1.1 |
+| Registry keys not in the ledger; the upgrader's export scan (B1 5.2) | Export scan: S8 report. Registry keys: dropped |
 | The 1.0.0 handover (B1 5.2, §1.6, O7) | S2 |
 | `rename.mjs` must skip packages; the first `kit:verify` (B1 Part 6) | S4 |
 | `packages/kit-*/**` is steer, not sealed; package `CLAUDE.md` passes as app guidance (B1 docs entry) | S6 (Part 4) |
@@ -738,16 +739,16 @@ crossing (`@/db/client`) is B3's.
 | Biome lints the packages (B1 2.1; plan §16: sealed packages leave lint) | S5: a copy's `biome.json` ignores sealed packages. Owned packages and the kit repository lint them |
 | Surfaces' six entries left in kit-tools and kit-evals: agent replay, evals tree, demo seed (B1 surfaces entry) | S1. The entries point at the app files that stay (`apps/web/scripts/{seed,agent-replay}.ts`, `apps/evals/suites`). `surfaces-off-packages.test.ts` drops to 0 |
 | The removal failure lists (B1 AI split) | S5 acceptance (§2.4) |
-| kit-agents removal not built (B1 AI split) | 1.1 |
+| kit-agents removal not built (B1 AI split) | Dropped (owner, 2026-12-05) |
 | The `example-recipes` / `examples-removed` CI job | S5. Its expected failures fall to 0 |
 | 33 actor-baseline functions (B1 5.2) | Not B2; they shrink when touched |
-| The 82 stubs (B1 §3.3) | Part 7; removal in B3 / ≥ 1.1 |
+| The 82 stubs (B1 §3.3) | Part 7; removal with the plugin majors (Stage 8) |
 | Sites `vi.mock` of `@/db/client` (B1 §3.3) | B3 |
 | Plugin packages are surfaces (B1 5.2) | B3 |
 | §21 Q3, copy-out of server exports | Allowed, except identity-bearing modules (§3.3) |
 | §21 Q4, the composition smoke | It is the conformance set (51 files, 1,264 tests, 26 s summed); no new smoke |
 | §21 Q6, refresh an untouched copied-out file | Report only (§3.3) |
-| §21 Q8, demotion signal | 1.1 |
+| §21 Q8, demotion signal | Dropped (owner, 2026-12-05) |
 | §12 `tests/config` splits three ways | §2.1: 46 app, 92 package/tooling, 0 kit-only (the kit-only share comes from `kit-only/`) |
 | §11 SQL supplements; warn when a supplement touches a patched package | S7, S8 |
 | §16 dependency `catalog:` and recorded overrides | S8 (`overrides` key fixed in 1.0.0) |
@@ -1626,7 +1627,7 @@ On the both-removed copy, with a hand-written record and `test-tiers.mjs --write
 - `kit-ai` patched: lint, typecheck and build green; 189 files, 2,541 tests run; **50 files, 235
   tests fail, all in `packages/kit-ai/tests/api`** (chat, documents, knowledge, retrieval, the
   prompts and models of the chat surface); kit-ai's config tests and every app test pass. That is
-  the accepted 1.0 limit (Q6); a `requires` skip is 1.1.
+  the accepted 1.0 limit (Q6); a `requires` skip is dropped (owner, 2026-12-05).
 
 The kit repository runs the same tests (`/tmp/b2t/json-run.sh`: each `pnpm test` step with a JSON
 reporter, the base in a clone at `6ea57cbf`, after in this worktree; per-file counts diffed):
@@ -2223,7 +2224,7 @@ and each fails on the removed units: inserts into `conversations`/`documents` (t
 `chat.compact` job gone, MCP and plugin tool lists without `search_knowledge`/`list_documents`,
 and two config tests reading `api/routes/chat.ts` and `ai-documents.ts`, which the removal deleted.
 The same file counts per package as S5's both-removed row, less kit-tools' one (the `kit-routes`
-pin, now kit-only). No app test fails. A `requires` skip (1.1) would turn these into skips.
+pin, now kit-only). No app test fails. A `requires` skip (dropped) would turn these into skips.
 
 **Partial exits** (same copy recipe, one package ejected, gate on the final commit):
 

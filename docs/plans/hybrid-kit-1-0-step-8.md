@@ -344,7 +344,7 @@ rows; the same table lists the ones added or removed (the #290 item in §16), re
 contracts the release builds.
 
 **The major.** 1.0.0 cuts the first ledger. Every row deprecated today is either removed before it
-or carried into 1.0 as deprecated with `since: 1.0.0`, removable in 1.1. Open question 2.
+or carried into 1.0 as deprecated with `since: 1.0.0`, removable with the plugin majors. Open question 2.
 
 ### Alternatives rejected
 
@@ -817,7 +817,7 @@ can run at once.
    name `dispatchScheduled`, three `agentTools`. **Recommend** removing before 1.0 the ones no
    published plugin names (`uploadLimits`, the CLI `postForm`, `confirm`'s `bucket`, the
    `AppBindings` alias, the body-limit helpers; and `AgentToolContext`'s three members become
-   required), and carrying the plugin-named ones into 1.0 deprecated, removable in 1.1 once step 11
+   required), and carrying the plugin-named ones into 1.0 deprecated, removable once step 11
    has moved the plugins.
 3. **Compatible changes: declared or proved.** **Recommend** declared in the fragment for now, with
    an `isTypeAssignableTo` check added after 1.0 when the rows are stable.
@@ -3644,7 +3644,7 @@ parameter types (to depth 2) reach a database view (`select` + `insert` + `trans
 tenant (`tenantId`/`tenant`) passes when a parameter reaches `Actor` by type identity (null and
 undefined stripped), takes a carrier (the Hono `Context`, aliases included), or is a constructor
 (returns an `Actor`). Otherwise it is named in `ACTOR_EXEMPT` with a kind the checker confirms —
-`deprecated` (tagged `@deprecated`, reason starting `deprecated: carried to 1.1`), `read-only`
+`deprecated` (tagged `@deprecated`, reason starting `deprecated: carried to the plugin majors`), `read-only`
 (its body calls no `insert`/`update`/`delete`/`transaction`/`execute`), `by-design` (a reason) —
 or it is a line of `scripts/kit-actor-baseline.txt`. `pnpm kit:boundaries` fails a new failure, a
 stale or unconfirmed exemption, and a baseline line that no longer fails (`--update` removes it,

@@ -328,7 +328,7 @@ scaffold, 13 to split.
 - `AgentContext` from `@/plugins/api`, the replacement for one commercial plugin's crossing.
 
 Why no backport is needed: by the owner's decision on step 8's open question 2, the plugin-named
-deprecated rows stay in 1.0 and go in 1.1. A Group-N release therefore still installs on 1.0 and
+deprecated rows stay in 1.0 and go with the plugin majors (Stage 8). A Group-N release therefore still installs on 1.0 and
 passes `plugin check` with exit 0, with warnings. The Phase B major makes the Group-B renames,
 which are mechanical and need no judgement: `recordActivity(db, x)` →
 `recordActivityAs(db, x, ctx.actor)`, and `dispatchScheduled` → `runCron`.
@@ -459,8 +459,8 @@ plugin) became 12 actorless findings, one per calling file (8 public, 4 commerci
 **Removal version.** The ledger rows carry `deprecated: { use }` and no removal version. Removal
 versions come from `removableFrom(since)` in the kit-only `scripts/lib/ledger-diff.mjs`, which a
 copy does not have. No released ledger exists yet (0.52.0 shipped none), so every current
-deprecation is removable from **1.1.0 at the earliest**, and the plugin-named ones are kept until
-1.1 by decision. The warning text is therefore not extended with a version. That waits for the
+deprecation is removable one minor after 1.0.0 at the earliest, and the plugin-named ones are kept until
+the plugin majors (Stage 8) by decision. The warning text is therefore not extended with a version. That waits for the
 first release that ships a ledger (step 8 L3's note).
 
 ---
@@ -521,7 +521,7 @@ tags (`<id>-v<version>`), as the others already are.
 | `JobOf` / `AgentRun` composer imports to re-point to `kit/*` (step 6 §"What a published plugin sees") | Phase A: re-point `JobOf` to `@rocketflare/shared/plugins/api` (both kits) in P3–P7, P2, P12. `kit/*` is Phase B. |
 | `bindableAgentListResponseSchema` has no hash; needs a kit-contracts home (step 6 open question 2, step 8 L4 and N-SDK notes) | Kit-side, Phase B: give it a kit-contracts home and a hash; P12 moves to it in its major. |
 | `useContracts` not on the plugin UI entry (step 6 open question 2, step 7 U-notes) | Kit-side, Phase B (a 1.0-only name), then P12's major. |
-| The 7 deprecated rows: plugin-named ones carried to 1.0, removed in 1.1 (step 8 open question 2) | Group N removes the toast options; the rest are Phase B majors, before 1.1. |
+| The 7 deprecated rows: plugin-named ones carried to 1.0, removed with the plugin majors (step 8 open question 2) | Group N removes the toast options; the rest are Phase B majors. |
 | One commercial plugin's three recorded crossings (step 8 N-SDK) | P12's Phase B major. The replacement (`AgentContext` on `@/plugins/api`) is 1.0-only; then delete the crossings from `PUBLISHED_PLUGIN_CROSSINGS`. |
 | A plugin release must record the kit release it was exported against (step 8, "After L3") | Plugin tooling, Phase B (§7). |
 | Four places ignore an added role (roles doc, step 11 list) | analytics → P3 (neutral); inbox → P6 (open question 4); guide → P7 (Group B); example `sso.ts` → P1. |

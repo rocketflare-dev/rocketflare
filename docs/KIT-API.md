@@ -33,11 +33,13 @@ entries and `@testkit/*`), listed in `docs/plugin-api.md`.
 
 **The names narrowed before 1.0.** Before 1.0.0 fixes the promise, the kit stopped exporting most
 of the names nothing outside its own part imported (a name the kit's own files or tests import, or
-a kept signature names, stayed). Public names per part of the kit,
-before the narrowing and in this release, counted from the kit's export ledger (one row per export
-of a public module, so a name two modules export counts twice):
+a kept signature names, stayed). Public names per part of the kit, before the narrowing and just
+after it, on the layout before the packages (one row per export of a public module, so a name two
+modules export counts twice). The kit's export ledger counts this release's by package: each
+`docs/ledger/<package>.json` row with `tier: public` is one public name, and it is regenerated
+with every change, so it is never stale.
 
-| Part | Public names before | Public names now |
+| Part | Public names before | Public names after |
 |---|---|---|
 | contracts (`@rocketflare/shared`) | 1429 | 1102 |
 | core (auth, tenancy, members, middleware, services) | 689 | 648 |
