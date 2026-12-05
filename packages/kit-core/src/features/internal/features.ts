@@ -22,12 +22,14 @@
  * It is the one query in this file that does not name a tenant.
  */
 import type { KitContractsSlice } from '@rocketflare/kit-contracts/registry/contracts'
-import type {
-  FeatureFlag,
-  FeatureFlagEvaluationBase,
-  FeatureName,
-  TenantFeatureOverride,
-  UpdateFeatureFlagRequest,
+import {
+  evaluateFlagIn,
+  type FeatureDefinition,
+  type FeatureFlag,
+  type FeatureFlagEvaluationBase,
+  type FeatureName,
+  type TenantFeatureOverride,
+  type UpdateFeatureFlagRequest,
 } from '@rocketflare/kit-contracts/registry/features'
 import { and, eq, sql } from 'drizzle-orm'
 import type { CoreConfig } from '../../config'
@@ -112,6 +114,60 @@ export async function newTenantFeatures(
 ): Promise<FeatureName[]> {
   const rows = await listFeatureFlagRows(db, tenantId)
   return resolveFeatures(cfg, host, rows, { tenantId, userId: null })
+}
+
+/**
+ * Where one flag stands for background work over many organisations (a cron task's `feature`):
+ * `shipped: false` when this deployment does not ship it at all (an `environmentGated` flag not
+ * in `FEATURES_ENABLED`, or a key the registry does not have), else `off`, the organisations
+ * among `tenantIds` where it resolves off. No user, as `tenantFeatures`: a flag rolled out by
+ * user buckets is off here. Two queries, whatever the number of organisations.
+ */
+export async function featureOffTenants(
+  db: KitDatabase,
+  cfg: CoreConfig,
+  host: HostSlice<'features'>,
+  key: string,
+  tenantIds: readonly string[]
+): Promise<{ shipped: boolean; off: ReadonlySet<string> }> {
+  const flags = host.contracts.features.FEATURE_FLAGS as Readonly<Record<string, FeatureDefinition>>
+  const environmentEnabled = deploymentFeatures(cfg, host.units)
+  if (!Object.hasOwn(flags, key) || !availableIn(flags, environmentEnabled, key)) {
+    return { shipped: false, off: new Set() }
+  }
+  const [flag] = await db
+    .select({
+      state: featureFlags.state,
+      rolloutPercent: featureFlags.rolloutPercent,
+      rolloutUnit: featureFlags.rolloutUnit,
+    })
+    .from(featureFlags)
+    .where(eq(featureFlags.key, key))
+  // Across organisations on purpose: the one flag's overrides, for the cron task that asked.
+  const overrides = await db
+    .select({ tenantId: tenantFeatureOverrides.tenantId, enabled: tenantFeatureOverrides.enabled })
+    .from(tenantFeatureOverrides)
+    .where(eq(tenantFeatureOverrides.flagKey, key))
+  const overrideOf = new Map(overrides.map(o => [o.tenantId, o.enabled]))
+  const off = new Set<string>()
+  for (const tenantId of tenantIds) {
+    // As `listFeatureFlagRows` reads it: no saved flag row, no row at all (the registry default),
+    // since the request path's LATERAL starts from `feature_flags`.
+    const row = flag ? { key, ...flag, override: overrideOf.get(tenantId) ?? null } : null
+    if (!evaluateFlagIn(flags, key, row, { tenantId, userId: null, environmentEnabled })) {
+      off.add(tenantId)
+    }
+  }
+  return { shipped: true, off }
+}
+
+/** `availableInEnvironment` over a plain registry. */
+function availableIn(
+  flags: Readonly<Record<string, FeatureDefinition>>,
+  deployed: readonly string[],
+  key: string
+): boolean {
+  return !flags[key]?.environmentGated || deployed.includes(key)
 }
 
 /** The admin list: every registry entry, its saved state (if any) and its override count. */

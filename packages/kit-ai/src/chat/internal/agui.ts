@@ -154,7 +154,12 @@ export function unitChatCardsOf(
 
 /** The `runStreamingChat` callbacks that turn a tool call into its AG-UI events. */
 export interface AguiToolEvents {
-  onToolStart(call: { toolUseId: string; name: string; input: unknown }): Promise<void>
+  onToolStart(call: {
+    toolUseId: string
+    name: string
+    input: unknown
+    label?: string
+  }): Promise<void>
   onToolEnd(call: {
     toolUseId: string
     name: string
@@ -192,6 +197,12 @@ export function aguiToolEvents(
         toolCallName: call.name,
         parentMessageId: text.parentMessageId(),
       })
+      // The tool's own words for a person (`Tool.label`), for the kit's chat UI to show.
+      if (call.label) {
+        await emit(
+          kitCustom(KIT_CUSTOM_EVENTS.toolLabel, { toolCallId: call.toolUseId, label: call.label })
+        )
+      }
       // The provider adapters surface a tool input whole, so the args are one chunk.
       await emit({
         type: AguiEventType.TOOL_CALL_ARGS,

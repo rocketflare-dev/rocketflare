@@ -160,9 +160,12 @@ export type {
 } from '@rocketflare/kit-sdk/email'
 export {
   EMAIL_CATCH_ALL,
+  emailButton,
   emailCtx,
   emailLocalPart,
+  emailShell,
   emailSubaddress,
+  escapeHtml,
 } from '@rocketflare/kit-sdk/email'
 export type {
   AgentEventBinding,
@@ -220,8 +223,15 @@ export type {
   PublicSitesDeclaration,
   RequestCtx,
   RequestVisibility,
+  UnitRateLimitOptions,
 } from '@rocketflare/kit-sdk/http'
-export { createRouter, pageWindow, requestCtx, validate } from '@rocketflare/kit-sdk/http'
+export {
+  createRouter,
+  pageWindow,
+  rateLimit,
+  requestCtx,
+  validate,
+} from '@rocketflare/kit-sdk/http'
 export type {
   IdpAppRole,
   PluginDeprovisionResult,
@@ -243,6 +253,7 @@ export type {
   JobInput,
   JobOf,
   JobType,
+  PerTenantTaskOptions,
   ScheduledTask,
   StartAgentRun,
   StartAgentRunInput,
@@ -285,6 +296,8 @@ export type {
   AnyUiPlugin,
   DomainDefinition,
   DomainServerSlots,
+  NotificationLinkFn,
+  NotificationLinks,
   PluginHeaderItem,
   PluginHeaderPlacement,
   PluginHomeCard,

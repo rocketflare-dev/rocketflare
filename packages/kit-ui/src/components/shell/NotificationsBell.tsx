@@ -13,7 +13,7 @@ import {
   useNotifications,
   useUnreadCount,
 } from '../../hooks/useNotifications'
-import { notificationLink } from '../../navigation/notificationLink'
+import { useNotificationLink } from '../../navigation/notificationLink'
 import { EmptyState } from '../shared/EmptyState'
 
 export function NotificationsBell() {
@@ -26,6 +26,7 @@ function TenantNotificationsBell() {
   const { data: unread } = useUnreadCount()
   const { data } = useNotifications({ unreadOnly: true, pageSize: 5 })
   const markRead = useMarkNotificationsRead()
+  const notificationLink = useNotificationLink()
   const count = unread?.count ?? 0
   const items = data?.items ?? []
 

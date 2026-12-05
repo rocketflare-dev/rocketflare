@@ -59,6 +59,7 @@ import type {
 } from '@rocketflare/kit-ui/components/plugins/plugin-slots'
 import type { NavGuard } from '@rocketflare/kit-ui/hooks/useNavGuard'
 import type { NavBadgeSource, PluginNavGroup } from '@rocketflare/kit-ui/navigation/nav-config'
+import type { NotificationLinks } from '@rocketflare/kit-ui/navigation/notificationLink'
 import type { Hono, MiddlewareHandler } from 'hono'
 import type { ComponentType, LazyExoticComponent } from 'react'
 import type { AgentToolContext } from './ai'
@@ -90,6 +91,10 @@ export type {
   UserMenuLink,
 } from '@rocketflare/kit-ui/components/plugins/plugin-slots'
 export type { NavBadgeSource, PluginNavGroup } from '@rocketflare/kit-ui/navigation/nav-config'
+export type {
+  NotificationLinkFn,
+  NotificationLinks,
+} from '@rocketflare/kit-ui/navigation/notificationLink'
 
 /** One entry of the mount table in `api/index.ts`: prefix, router, optional gate. */
 export type PluginMount = readonly [string, Hono<AppEnv>, MiddlewareHandler?]
@@ -476,6 +481,13 @@ export interface UiPlugin<S extends SharedPlugin = SharedPlugin> {
    * Notifications, behind each link's guard and the unit's domain.
    */
   userMenu?: readonly UserMenuLink[]
+  /**
+   * Where a notification of one of its OWN types goes when clicked, in the bell and on
+   * `/notifications`: `{ '<id>.invoice_due': data => \`/<id>/invoices/${data.invoiceId}\` }`.
+   * Every key starts with `<id>.` (anything else stops the app at start); an answer that is not a
+   * path in the app (`/…`) reads as no link. The kit's own types keep the kit's links.
+   */
+  notificationLinks?: NotificationLinks
   /**
    * `AGENT_FORMS` entries for the agents this plugin registers. Optional per agent: `formFor`
    * falls back to a form generated from the agent's own JSON Schema, then to a JSON textarea.

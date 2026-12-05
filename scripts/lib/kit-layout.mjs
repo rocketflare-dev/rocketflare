@@ -442,6 +442,8 @@ export const LAYOUT = Object.freeze({
         "the app's own telemetry beside the kit's, public: `kit.platform` adds a span sink and a log transmit as `platform.telemetry`",
       'identity/email-domains.ts':
         'the `ALLOWED_EMAIL_DOMAINS` fence, a leaf so invitations and admission both import it without a cycle; published through `identity/admission`',
+      'email/internal/layout.ts':
+        "the kit's email shell and button, out of `email/outbound.ts`, kit-internal: kit-sdk's `email` publishes them so a unit's own emails match the kit's",
     },
     crossed: {
       'files/files.ts': 'kit-ai',

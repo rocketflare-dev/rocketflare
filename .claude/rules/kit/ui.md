@@ -196,11 +196,14 @@ kit-ui's `streams/internal/websocketStore.ts` (written by `streams/internal/webs
   TenantMember`: owner/admin/support/globalAdmin by default) and `'globalAdmin'`; fine gates are abilities
   (`{ action, subject }`, `<IfCan>` / `<IfCannot>`). Owner-ONLY actions (delete org, assign/strip
   owner) check `tenant.role === 'owner'` — `manage Tenant` is also held by support and global
-  admins. A `SideNav` item uses the SAME guard as its page. All cosmetic; the server enforces
+  admins. A `SideNav` item uses the SAME guard as its page. All cosmetic; the server enforces.
+  `RequireGuard`'s `fallback` renders in place of the redirect (an explanation where sending the
+  reader home loses their place); absent, it redirects to `redirectTo` (home)
 - **Feature flags**: gate with `{ feature: 'x' }` as a `NavGuard` or `useFeature('x')`, both
   reading `session.features`. **Never `{ action: 'access', subject: 'Feature:x' }`**: a global
   admin's `manage all` satisfies it, so they would see a nav item whose routes the server 404s. A
-  `NavGuard` LIST means AND — `featureGuard(MY_FEATURE, { action: 'read', subject: 'Thing' })`.
+  `NavGuard` LIST means AND — `featureGuard(MY_FEATURE, { action: 'read', subject: 'Thing' })`;
+  `{ any: [...] }` means OR (`{ any: ['admin', { feature: 'x' }] }`; an empty `any` passes nothing).
   One const per feature: in the app's own UI for an app's own flag (core ships none; the helper is
   `featureGuard`, `@rocketflare/kit-ui/navigation/feature-guards`), beside
   the route for a plugin's. Tests drive the REAL `useNavGuard`, for a global admin and an owner

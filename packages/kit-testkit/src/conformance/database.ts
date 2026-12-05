@@ -258,6 +258,32 @@ export const describeDatabase = conformance(
       expect(isUniqueViolation(new Error('not a database error'))).toBe(false)
     })
 
+    it('isUniqueViolation(err, constraint) matches the constraint the error names, in and out of a transaction', async () => {
+      const { db } = open()
+      const violate = sql`DO $$ BEGIN RAISE unique_violation USING MESSAGE = 'driver probe', CONSTRAINT = 'probe_slug_unique'; END $$`
+      const failure = (run: () => Promise<unknown>) =>
+        run().then(
+          () => null,
+          (error: unknown) => error
+        )
+      for (const error of [
+        await failure(() => db.execute(violate)),
+        await failure(() => db.transaction(async tx => tx.execute(violate))),
+      ]) {
+        expect(isUniqueViolation(error, 'probe_slug_unique')).toBe(true)
+        expect(isUniqueViolation(error, 'probe_other_unique')).toBe(false)
+        expect(isUniqueViolation(error)).toBe(true)
+      }
+      // Another SQLSTATE naming the same constraint is not a unique violation.
+      const other = await failure(() =>
+        db.execute(
+          sql`DO $$ BEGIN RAISE foreign_key_violation USING MESSAGE = 'driver probe', CONSTRAINT = 'probe_slug_unique'; END $$`
+        )
+      )
+      expect(pgErrorCode(other)).toBe('23503')
+      expect(isUniqueViolation(other, 'probe_slug_unique')).toBe(false)
+    })
+
     it('affected() counts an insert / delete without .returning()', async () => {
       const { db } = open()
       const { tenant } = await createTestTenantWithUser(fixtures)

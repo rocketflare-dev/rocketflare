@@ -290,7 +290,7 @@
     "kit-testkit/./fixtures/source-files#WEB_ROOT": { "kind": "const", "tier": "public", "hash": "f174e44e1ec3", "refs": [] },
     "kit-testkit/./fixtures/source-files#sourceFiles": { "kind": "function", "tier": "public", "hash": "36a7bec6ed2e", "refs": [] },
     "kit-testkit/./fixtures/source-files#unscannedRoots": { "kind": "function", "tier": "public", "hash": "0f4e014be7d6", "refs": [] },
-    "kit-testkit/./fixtures/sse#AguiRunOptions": { "kind": "interface", "tier": "public", "hash": "759fc6afaae8", "refs": [] },
+    "kit-testkit/./fixtures/sse#AguiRunOptions": { "kind": "interface", "tier": "public", "hash": "60850c212b3e", "refs": [] },
     "kit-testkit/./fixtures/sse#aguiRun": { "kind": "function", "tier": "public", "hash": "1c0d4c6fc09f", "refs": ["AguiRunOptions","KitAguiEvent"] },
     "kit-testkit/./fixtures/sse#encodeSseFrame": { "kind": "function", "tier": "public", "hash": "64891e598635", "refs": ["KitAguiEvent"] },
     "kit-testkit/./fixtures/sse#hangingSseResponse": { "kind": "function", "tier": "public", "hash": "e5219a0c58dd", "refs": ["KitAguiEvent"] },

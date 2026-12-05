@@ -21,8 +21,11 @@ export interface AguiRunOptions {
   userMessageId: string
   assistantMessageId: string
   text?: string[]
-  /** Tool calls, in order, each rendered as START → ARGS → END → RESULT. */
-  tools?: { id: string; name: string; input?: unknown; result?: string }[]
+  /**
+   * Tool calls, in order, each rendered as START → ARGS → END → RESULT; a `label` (the tool's own,
+   * `Tool.label`) adds the `kit.tool.label` event after its START, as the server does.
+   */
+  tools?: { id: string; name: string; input?: unknown; result?: string; label?: string }[]
   usage?: { inputTokens: number; outputTokens: number }
   /** Leave the run open (no `RUN_FINISHED`) — what a cancelled run looks like. */
   unterminated?: true
@@ -58,6 +61,15 @@ export function aguiRun(options: AguiRunOptions): KitAguiEvent[] {
         toolCallName: tool.name,
         parentMessageId: assistantMessageId,
       },
+      ...(tool.label
+        ? [
+            {
+              type: AguiEventType.CUSTOM,
+              name: KIT_CUSTOM_EVENTS.toolLabel,
+              value: { toolCallId: tool.id, label: tool.label },
+            } as const,
+          ]
+        : []),
       {
         type: AguiEventType.TOOL_CALL_ARGS,
         toolCallId: tool.id,

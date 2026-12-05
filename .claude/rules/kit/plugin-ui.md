@@ -39,7 +39,9 @@ kit's own UI conventions (`.claude/rules/kit/ui.md`) apply to a plugin's pages a
   an item's paths. A group may carry a `section` heading, an `action` (`to` or a window `event`)
   and `rows` from data; an item a `badgeKey` with `badgeTone`, its count a `navBadges` source
   (key and query-key root `<id>:…`, refused at `createKitUi` otherwise). `userMenu` adds account
-  menu links (after Notifications, before Settings). All data: no request code in the entry. `settingsTabs(ctx)` append after the kit's; a tab
+  menu links (after Notifications, before Settings). `notificationLinks` maps the unit's own
+  notification types (`<id>.…`, refused otherwise) to an in-app path for the bell and
+  `/notifications`. All data: no request code in the entry. `settingsTabs(ctx)` append after the kit's; a tab
   (`PluginSettingsTab`) may carry a `guard` — the same `NavGuard`, checked by the host — so
   `{ feature: '<id>' }` hides it in an organisation without the feature, which `can` cannot
   (a plugin's grants hold in every organisation).

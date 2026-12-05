@@ -1,5 +1,6 @@
 /**
- * Inbound email: `EmailCtx` for a `ServerPlugin.emailHandlers` entry.
+ * Email: the layout a unit's outbound messages are drawn in (below), and inbound email: `EmailCtx`
+ * for a `ServerPlugin.emailHandlers` entry.
  *
  * It is `CronCtx` under another name, because the host builds it the same way — config validated,
  * one DB client for the message, a `waitUntil` that genuinely exists — and it keeps the cron's rule
@@ -27,6 +28,19 @@ export {
   emailSubaddress,
 } from '@rocketflare/kit-core/email/internal/email-address'
 export type { EmailContext } from '@rocketflare/kit-core/email/internal/inbound'
+
+/**
+ * Outbound: the kit's own email layout, so a unit's messages look like the kit's. `emailShell(
+ * ctx.config, subject, bodyHtml)` is the whole document (the app's name above, "Sent by …" below),
+ * `emailButton(url, label)` the call to action, `escapeHtml` for every value put in a body. Send
+ * the result as the `email.send` job (`ctx.enqueue({ type: 'email.send', payload: { to, subject,
+ * html, text, reason } })`), never inline.
+ */
+export {
+  emailButton,
+  emailShell,
+  escapeHtml,
+} from '@rocketflare/kit-core/email/internal/layout'
 
 /**
  * The message a plugin's handler receives: the runtime's own, as the app registers it

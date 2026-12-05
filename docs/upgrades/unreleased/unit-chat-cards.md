@@ -2,7 +2,7 @@
 breaking: false
 migrations: []
 areas: [ai, ui, docs]
-touches_surfaces: [chat, example-sales]
+touches_surfaces: [feature-chat, example-sales]
 requires_surfaces: []
 manual: false
 exports:

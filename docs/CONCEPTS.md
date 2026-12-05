@@ -334,7 +334,12 @@ suites on vitest 4, §9 — never part of the gate).
   (`ScheduledTask` is `PerTenantScheduledTask | AllTenantsScheduledTask`), so a task with neither
   does not compile; only an untyped or cast task can lack it, and the scheduler still refuses such
   a task (`UnitTaskUndeclaredError`, the task's failure) wherever its unit is off for some
-  organisation, since one run cannot be split by organisation; and **its
+  organisation, since one run cannot be split by organisation. A task may also name a feature
+  flag (`ScheduledTask.feature`, `perTenantTask(name, fn, { feature })`): the organisations where
+  it resolves off (no user, as `tenantFeatures`) join `tenantsOff`, and a flag the deployment does
+  not ship (`environmentGated` and not in `FEATURES_ENABLED`, or no such key) skips the whole task;
+  one log line per tick says which (`featureOffTenants`, kit-core `features/internal/features.ts`);
+  and **its
   public mounts refuse once a
   tenant is proved** — the host stamps the unit on `/api/hooks/<id>` and on its public site, and
   `publicCtx(c).requireOn(tenantId)`, `memberCan` and every `provisionFor(…)` method that takes a
@@ -828,7 +833,8 @@ path); no per-PR previews.
   Normalised: a raw `db.execute()` is `unknown` (`Database` is drizzle's `PgDatabase` base) and is
   read with `rows()` / `affected()`, because postgres.js returns an array with `.count` and Neon
   `{ rows, rowCount }`; raw arrays parse to arrays under both (Neon's own parsers installed on
-  postgres.js, `ARRAY_PARSERS`); a SQLSTATE is read with `pgErrorCode()` / `isUniqueViolation()`.
+  postgres.js, `ARRAY_PARSERS`); a SQLSTATE is read with `pgErrorCode()` / `isUniqueViolation(err, constraint?)` (the constraint
+  is postgres.js's `constraint_name`, Neon's `constraint`).
   Raw timestamps are Postgres's text under both. Banned by `tests/config/driver-results.test.ts`
   (an AST scan over `src/`, installed plugins included): a cast, index or `.rows`/`.count` read on
   a raw result, a driver import, a SQLSTATE compared by hand, session state (a statement `SET`,
@@ -1184,6 +1190,11 @@ inbound email handler is still typed against Cloudflare's `ForwardableEmailMessa
   `pnpm provision` does not onboard a Cloudflare sending domain (by hand; `email verify` only checks
   the binding), and `wrangler dev` simulates the binding, so under `cloudflare` the link is not
   logged locally.
+- **A unit's own email** uses the kit's layout: `emailShell(ctx.config, subject, bodyHtml)` (the
+  app's name above, "Sent by …" below), `emailButton(url, label)` and `escapeHtml` from
+  `@rocketflare/kit-sdk/email` (and `@/plugins/api`), the same functions the kit's templates use
+  (kit-core `email/internal/layout.ts`). The body is the unit's: it escapes what it puts in. It
+  is sent as an `email.send` job (`ctx.enqueue`), never inline.
 - **Storage (D23)**: the `StorageService` seam, `platform.storage` (the `FILES` R2 binding on
   Cloudflare; §5 "The platform seam"). Keys are
   `tenants/<tenantId>/<scope>/<uuid>-<name>`. The `files` table is the immutable index and the only
@@ -1464,7 +1475,9 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   pages carrying the generator's meta tag. The script is not kit-only, so it ships in every copy.
 - **Providers**: ErrorBoundary → QueryClient → Auth → Ability → WebSocket → Router. A global 401
   clears the cache and redirects to `/login?returnUrl=`.
-- **Guards**: one `RequireGuard` primitive; nav items use the same guard as their page.
+- **Guards**: one `RequireGuard` primitive; nav items use the same guard as their page. A guard
+  list is AND, `{ any: [...] }` is OR; `RequireGuard`'s `fallback` replaces the redirect for a
+  reader who fails it.
   `/login?as=` dev sign-in only works when the server reports `devLogin` and the email is a seeded
   account — one of `devAccounts(domain)` (`packages/kit-ui/src/components/identity/dev-accounts.ts`) over the app's
   `devAccountDomain` (`src/brand.ts`): the assembly builds the list for the quick-login buttons
@@ -1755,6 +1768,14 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   `Suspense` and error boundary; a name nobody registers renders nothing. A card that acts calls
   its unit's own route: the kit adds none. Chat only: an agent run's timeline, MCP and a plugin's
   `streamChat` do not emit them (not built). The admin inspector (`/stats`) is derived per request.
+- **A tool's words for people and for the model**: `Tool.label` is what the chat UI shows for a
+  call (`kit.tool.label`, emitted after its `TOOL_CALL_START` by `aguiToolEvents`; kit-ui's
+  `useChat` swaps it into the row), with kit-ui's own map for the kit's tools and the wire name
+  as the fallbacks. `Tool.promptHint` is one sentence appended to the system prompt's stable part
+  (`withToolHints`, `packages/kit-ai/src/tool-loop/agent-loop.ts`) on every request whose tool set
+  offers that tool: chat (`runStreamingChat`, which withholds a gated tool and so its hint),
+  `streamChat` and agent loops (`runToolLoop`). A set with no hint sends the prompt unchanged.
+  Known gap: a reloaded thread's past calls are not relabelled (the tool steps are the live turn's).
 - **A plugin's chat turn**: `streamChat` (`plugins/api/chat.ts`, §16) streams a conversation the
   PLUGIN owns — no `conversations` row, no compaction, only the plugin's tools — over the same
   pieces as chat: `resolveChat` (its `promptKey` may carry an `agent_models` assignment),
@@ -3921,6 +3942,15 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   is neither refused nor unbounded. Both are the optional third tuple element,
   `[prefix, router, { rateLimit?, bodyLimitBytes? }]`; a path is throttled by the longest public
   prefix it falls under only.
+- **A unit route's own limit**: `rateLimit({ name, limit, window, key? })`
+  (`@rocketflare/kit-sdk/http`, re-exported by `@/plugins/api`) is middleware for one route of a
+  plugin or a domain, authed or public. `window` is in seconds. The bucket is
+  `rl:unit:<unitId>:<name>:<key>`, the unit being the one whose mount answers (core when none), so
+  it never shares a count with a kit limit (`rl:<name>:<ip>`) or another unit's. The key defaults
+  to the person (`user:<id>`), else the client IP (`ip:<ip>`, as the kit's own limits key); a
+  route's `key(c)` replaces it. Over the limit: 429 `rate_limited`, the kit's envelope, with
+  `Retry-After`. Same limiter and same caveats as the kit's (approximate, a no-op without
+  `RATE_LIMIT_KV`).
 - **Public sites**: `ServerPlugin.publicSites` serves whole hosts from a plugin's router, for
   anonymous readers. `hosts(config)` lists the hosts it answers (lowercase, no port); `null` means
   the plugin's config is bad and it is **dormant**, so every host other than `APP_URL`'s and
@@ -4032,6 +4062,13 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   `{ to, label, icon, guard? }[]`, inside an organisation, after Profile and Notifications and
   before Settings and Admin; the app's links first, then each unit's, each behind its guard (a
   unit's also behind its domain gate). The kit's own links cannot be hidden through it.
+- **Notification links (`UiPlugin.notificationLinks`, `defineDomainUi`)**: `{ '<id>.<type>':
+  data => path | null }`, where a notification of the unit's OWN type goes when clicked, in the
+  bell and on `/notifications` (`useNotificationLink`, kit-ui `navigation/notificationLink.ts`).
+  The units' map is read first, then the kit's switch (`agent_run_awaiting_input`). A key outside
+  `<id>.` stops the app at `createKitUi` (`NavSourceError`), so a unit cannot relink the kit's
+  types or another unit's; an answer that is not a path in the app (`/…`, never `//…`, `/\…` or a
+  URL) reads as no link. Known gap: the link is not gated by the unit's domain (the page it opens is).
 - **Framing a response (`ctx.embeddable(contentType)`)**: a plugin route that has proved its body
   is an `EMBEDDABLE_MIME_TYPES` type (PDF) or an `EMBEDDABLE_IMAGE_MIME_TYPES` raster image (PNG,
   JPEG, GIF, WebP — never SVG; an attachment preview) — from its own row, never the request — lets a

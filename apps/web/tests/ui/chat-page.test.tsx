@@ -151,6 +151,28 @@ describe('Chat page', () => {
     expect(screen.queryByText('Done')).not.toBeInTheDocument()
   })
 
+  it("shows a tool's own label (Tool.label) for its call, the kit's words for a kit tool", async () => {
+    const hanging = hangingSseResponse(
+      run({
+        unterminated: true,
+        tools: [
+          { id: 'c1', name: 'crm_lookup', result: '{}', label: 'Looking up a customer' },
+          { id: 'c2', name: 'search_knowledge', result: '{}' },
+          { id: 'c3', name: 'unlabelled_tool', result: '{}' },
+        ],
+      })
+    )
+    mount({
+      [`/api/chat/conversations/${CONV}`]: { ...conversation, messages: [] },
+      [`POST /api/chat/conversations/${CONV}/messages`]: () => hanging.response,
+    })
+    await typeAndSend('Who is Harbour View?')
+    await waitFor(() => expect(screen.getByText('Looking up a customer')).toBeInTheDocument())
+    expect(screen.queryByText('crm_lookup')).not.toBeInTheDocument()
+    expect(screen.getByText('Searching the knowledge base')).toBeInTheDocument()
+    expect(screen.getByText('unlabelled_tool')).toBeInTheDocument()
+  })
+
   it('shows a document card for what the tools found, streaming and after a reload', async () => {
     // Cards come from `CUSTOM kit.document`, NOT from parsing `TOOL_CALL_RESULT` — that JSON is
     // the knowledge tool's internal shape and a React component must not be coupled to it.
