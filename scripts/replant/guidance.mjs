@@ -97,7 +97,7 @@ export function skillEditReason(skillPath, target) {
   const skill = /^\.claude\/skills\/([^/]+)\//.exec(skillPath)?.[1] ?? skillPath
   if (target === `docs/app/skills/${skill}.md`)
     return (
-      `the copy's own text in the kit skill ${skill}, carried to ${target}: the 1.0 skill tells the agent to read that file before it starts, and where the two differ the app's wins. ` +
+      `the copy's own text in the kit skill ${skill}, carried to ${target}: the 1.0 skill tells the agent to read that file before it starts; it may add to and narrow the skill, never relax the skill's non-negotiables. ` +
       `Read it now: keep what still holds (a warning, a limit, a 'never', a step of the app's own), drop what 1.0's ${skill} already says or made obsolete, and keep it short — it is read every time ${skill} runs`
     )
   return (

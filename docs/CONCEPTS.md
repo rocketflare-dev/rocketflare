@@ -3347,7 +3347,10 @@ of the kit at 1.0.0, never in an app. What an app sees of it:
   `.claude/rules/app/`, its own skills, and `docs/app/`. A plugin's guidance is the plugin's.
   **An app extends a kit skill** in `docs/app/skills/<skill>.md` (`docs/app/skills/rf-provision.md`:
   "production only, never staging"): every `rf-*` skill opens by telling the agent to read that
-  file, if it exists, before it starts, and where the two differ the app's wins. The kit's skill
+  file, if it exists, before it starts. The app's file adds steps and may narrow the skill, but
+  never relaxes the skill's non-negotiables, which the line names per skill (`/rf-provision` is
+  user-invoked only and never prints a secret; `/rf-security` agrees mode and budget first;
+  `/rf-plugin` and `/rf-upgrade` show the plan before `--apply`); there the skill wins. The kit's skill
   stays the kit's bytes, so the upgrade keeps replacing it; `/rf-agent-docs`'s check fails such a
   file that names no skill and warns on one its skill does not read.
   `.claude/settings.json` stays the app's: each kit hook entry calls a kit-tools bin. In a fresh

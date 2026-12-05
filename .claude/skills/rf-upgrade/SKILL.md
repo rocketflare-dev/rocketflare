@@ -6,7 +6,7 @@ argument-hint: "[--to <version>]"
 
 # /rf-upgrade — take a later kit release
 
-> **This app's additions.** If `docs/app/skills/rf-upgrade.md` exists, read it before you start: it is the app's addition to this skill (its own warnings, limits and steps), never replaced by an upgrade, and where the two differ it wins.
+> **This app's additions.** If `docs/app/skills/rf-upgrade.md` exists, read it before you start: it is the app's addition to this skill (its own warnings, limits and steps), never replaced by an upgrade. It may add steps and narrow the skill, never relax this skill's non-negotiables: reading the plan with the person before `--apply`, and a 0.x app replanting, never upgrading; where it tries to, this skill wins.
 
 The app has two kinds of kit code (`docs/CONCEPTS.md` §13). **Sealed packages**
 (`packages/kit-*`) are the kit's: an upgrade replaces them whole. The **scaffold** is the app's: an
