@@ -436,7 +436,7 @@
     "kit-contracts": {
       "name": "@rocketflare/kit-contracts",
       "version": "0.52.3",
-      "digest": "7e76e9dcc3fb31e681801b799c6b1dcb31eddcdb86ae84f7122e4566950a0742",
+      "digest": "e34b047dbf376bfb2081d4b4d7d07b3677402708450efd69fcbde8717f0d7956",
       "dependencies": {
         "@ag-ui/core": "1.0.4",
         "@casl/ability": "7.1.1",
@@ -545,7 +545,7 @@
         "tsconfig.kit.json": "c60c8368fd2f0d9934d6811c0bd6e8a4ecd266e01246cde38e71bb779383ff7f",
         "type-tests/equal.ts": "32ccfb21e9532d90edf5ca2444f4aca5468c92f732952c2ed69b83e20b24a95d",
         "type-tests/kit-alone/alone.ts": "8950a5a30effc7b94bf4b7b9d7f6ea8447103aed73fd552a90638a0a5343fb8e",
-        "type-tests/kit-alone/contracts.ts": "aeead0ca5c12b98560935956f11cf3b6e3d71bd2acf4768071668269779b538d",
+        "type-tests/kit-alone/contracts.ts": "d5c79822edf8ccfa731bbb04686e6a948b75d06d68d8c24ec8e9906bcba1bd9f",
         "type-tests/kit-fixture/contracts.ts": "4cada4ed850ccbb2b2cd7b56da7485f00ef9bb321ea2c50cde1219f1358b5f38",
         "type-tests/kit-fixture/fixture.ts": "05f0209d18381719117b2af986f6ca29eb5d108ad7ef5c68f659a7e98d58d49f",
         "type-tests/kit-fixture/registry.ts": "e3c4eb6c2a17bfebeae52547f3e541dbc046edce7cdc9c0094412f895029e7d1",
