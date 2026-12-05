@@ -376,7 +376,9 @@ the CLI command `<id>`; skills `<id>` / `<id>-<what>`; AG-UI CUSTOM events `<id>
   offer a role or narrow a built-in one.
 - **A function another unit calls is `definePublic(MY_ID, async (caller, …) => …)`** (every
   function a domain's `public.ts` or a plugin's server entry exports — the boundary check fails
-  one that is not, in both). The
+  one that is not, in both). Except a pure SQL builder: a sync function declared to return
+  Drizzle's `SQL` (`export function forReviewSql(tenantId: string): SQL`) runs nothing and is
+  exported as it is — write the return type, an inferred one is not read. The
   inventory lists each one with its callers from `units/public-functions.json`: run
   `node packages/kit-tools/bin/unit-doors.mjs` after adding, removing or importing one. Such a
   call is not gated by your grants or access mode (the caller's door decided), but an admin may
@@ -389,7 +391,8 @@ the CLI command `<id>`; skills `<id>` / `<id>-<what>`; AG-UI CUSTOM events `<id>
   `{ name, run, allTenants: true }` and skips what it does for each organisation in
   `ctx.tenantsOff` itself — the only opt-out. A task that is neither does not compile
   (`ScheduledTask` requires the choice); one cast past the type is refused whenever you are off
-  for any organisation (`UnitTaskUndeclaredError`). **A public mount** has no
+  for any organisation (`UnitTaskUndeclaredError`), and `tests/config/units.test.ts` fails it —
+  in a plugin the app wrote itself too, where the fix is an edit in place. **A public mount** has no
   organisation at its door, so once the handler has proved one it calls
   `await ctx.requireOn(tenantId)`; `memberCan` and `provisionFor(…)`'s tenant methods already do
   (`docs/CONCEPTS.md` §1, "Domain access and the kill switch").

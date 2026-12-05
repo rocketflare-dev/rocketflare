@@ -64,5 +64,42 @@ describe('kit:upgrade and the kit’s own plugin package', () => {
     copy.commit('remove demo')
     expect(verifyTree(copy.root).status).toBe('clean')
     expect(planned(copy).filter(p => p.startsWith(`${DEMO}/`))).toEqual([])
+    // Nor its record: `.rocketflare.json` keeps the surfaces the app has.
+    expect(plannedSurfaceIds(copy)).not.toContain('demo')
+  })
+})
+
+/** The surface ids of the `.rocketflare.json` the plan writes (the app's own when it writes none). */
+function plannedSurfaceIds(copy: Copy) {
+  const r = upgrade(copy, ['--to', '1.0.2'])
+  expect(r.exitCode, r.out).toBe(0)
+  const written = (r.plan.writes as { path: string; bytes?: Uint8Array }[]).find(
+    w => w.path === '.rocketflare.json'
+  )
+  const text = written?.bytes
+    ? Buffer.from(written.bytes).toString('utf8')
+    : copy.read('.rocketflare.json')
+  return (JSON.parse(text).surfaces as { id: string }[]).map(s => s.id)
+}
+
+describe('kit:upgrade and the surfaces the kit records', () => {
+  it('never adds an example the release brings: examples reach a fresh copy only', () => {
+    const kit = kitRepo({ 'apps/web/src/home.ts': 'export const home = 1\n' })
+    made.push(kit)
+    const m = JSON.parse(kit.read('.rocketflare.json'))
+    m.surfaces.push({
+      id: 'example-new',
+      kind: 'example',
+      anchor: 'apps/web/src/example-new/index.ts',
+      paths: ['apps/web/src/example-new/**'],
+    })
+    kit.release('1.0.1', {})
+    kit.release('1.0.2', {
+      '.rocketflare.json': formatJson(m),
+      'apps/web/src/example-new/index.ts': 'export const x = 1\n',
+    })
+    const copy = renamedCopy(kit, '1.0.1')
+    made.push(copy)
+    expect(plannedSurfaceIds(copy)).not.toContain('example-new')
   })
 })

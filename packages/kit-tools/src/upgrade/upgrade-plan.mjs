@@ -1445,7 +1445,13 @@ function planManifest(plan, { base, target, kitManifest, today }) {
     if (targetById.has(s.id)) surfaces.push(targetById.get(s.id))
     else if (!baseIds.has(s.id)) surfaces.push(s)
   }
-  for (const s of B.surfaces ?? []) if (!surfaces.some(o => o.id === s.id)) surfaces.push(s)
+  // A surface new in the target arrives with its files, unless it is an example (examples reach a
+  // fresh copy only: `removedSurfaces` adds none of its files). One the base had and the app no
+  // longer records is one the app removed: it does not come back.
+  for (const s of B.surfaces ?? []) {
+    if (surfaces.some(o => o.id === s.id) || baseIds.has(s.id) || s.kind === 'example') continue
+    surfaces.push(s)
+  }
   if (!deepEqual(surfaces, next.surfaces ?? [])) {
     next.surfaces = surfaces
     plan.manifestKeys.updated.push('surfaces')

@@ -3,6 +3,7 @@ import { BrandFavicon } from '@rocketflare/kit-ui/components/shell/BrandFavicon'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { brand } from '@/ui/brand'
 import { kitUi } from '@/ui/kit'
 import Login from '@/ui/pages/Login'
 import { renderWithProviders, stubFetch } from './helpers/renderWithProviders'
@@ -42,16 +43,25 @@ describe('the sign-in panel follows the deployment', () => {
     expect(screen.queryByText('Rooms, guests, done.')).toBeNull()
   })
 
-  it('keeps the bundled drawing when the deployment says nothing', async () => {
+  // The app's own brand (`src/ui/brand/`) decides the panel when the deployment says nothing: the
+  // kit's drawing in the kit, whatever a copy chose in a copy (`'none'`: no panel at all).
+  const appPanel = brand.loginPanelArt ?? 'none'
+  const expectAppPanel = () => {
+    if (appPanel === 'none') expect(screen.queryByTestId('login-panel')).toBeNull()
+    else expect(screen.getByTestId('login-panel')).toHaveAttribute('data-art', appPanel)
+  }
+
+  it("keeps the app's own panel when the deployment says nothing", async () => {
     renderSignIn({ name: 'Front Desk' })
-    await waitFor(() => expect(screen.getByText('Front Desk')).toBeInTheDocument())
-    expect(screen.getByTestId('login-panel')).toHaveAttribute('data-art', 'rocket')
+    // The name shows in the header, and on the panel too when the app's panel is the type one.
+    await waitFor(() => expect(screen.getAllByText('Front Desk').length).toBeGreaterThan(0))
+    expectAppPanel()
   })
 
   it('ignores a branding value it cannot use and keeps the rest of the answer', async () => {
     renderSignIn({ name: 'Front Desk', tagline: 'Kept.', loginPanelArt: 'photo' })
-    await waitFor(() => expect(screen.getByText('Front Desk')).toBeInTheDocument())
-    expect(screen.getByTestId('login-panel')).toHaveAttribute('data-art', 'rocket')
+    await waitFor(() => expect(screen.getAllByText('Front Desk').length).toBeGreaterThan(0))
+    expectAppPanel()
   })
 })
 

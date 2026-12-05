@@ -983,11 +983,34 @@ const unwrapExpression = node => {
 }
 
 /**
+ * A pure SQL builder: a function that is not `async`, not a generator, and whose DECLARED return
+ * type is Drizzle's `SQL` (`SQL`, `SQL<T>`, or a qualified `x.SQL`). It runs nothing — it returns
+ * a query fragment over the unit's own tables for the caller to put in a query it runs in its own
+ * tenant-scoped transaction — so there is nothing for the kill switch to refuse, and wrapping it
+ * in `definePublic` (which is async) would make it unusable inside a query. The annotation is the
+ * declaration: an inferred return type is not read, so the exemption is always written down.
+ */
+function isSqlBuilder(fn) {
+  if (fn.async || fn.generator) return false
+  const type = fn.returnType?.typeAnnotation
+  if (type?.type !== 'TSTypeReference') return false
+  const name = type.typeName
+  const last =
+    name?.type === 'Identifier'
+      ? name.name
+      : name?.type === 'TSQualifiedName'
+        ? name.right?.name
+        : null
+  return last === 'SQL'
+}
+
+/**
  * Every exported FUNCTION of a unit's public door that is not `definePublic(...)`: `[{ name, line,
  * what }]`, `what` one of `function`, `object of functions`, `export *`.
  *
  * Exempt: types and interfaces, constants (anything that is not a function or — in a domain — an
- * object holding functions), classes (an error a caller tests with `instanceof`; a constructor
+ * object holding functions), pure SQL builders (`isSqlBuilder`: sync, declared to return Drizzle's
+ * `SQL`), classes (an error a caller tests with `instanceof`; a constructor
  * cannot be wrapped, so a class that reaches a tenant is a review matter), and whatever comes from
  * the shared contracts or a
  * package (pure code that never touches a tenant). A name re-exported from a sibling module is
@@ -1053,7 +1076,7 @@ export function publicDoorExports(repoRoot, file, { objects = true } = {}) {
       case 'FunctionDeclaration':
       case 'FunctionExpression':
       case 'ArrowFunctionExpression':
-        return 'function'
+        return isSqlBuilder(n) ? null : 'function'
       case 'CallExpression':
         // `definePublic(...)` is the one call that makes a public function; any other call's
         // result is exempt (a constant, a schema, a class instance).
@@ -1102,7 +1125,11 @@ export function publicDoorExports(repoRoot, file, { objects = true } = {}) {
     }
     if (!resolved || resolved.kind === 'external') return null
     if (normaliseModulePath(resolved.file).startsWith('packages/shared/')) return null
-    if (resolved.kind === 'function') return 'function'
+    // Read where it is declared, so an exemption (a SQL builder) holds through a re-export.
+    if (resolved.kind === 'function')
+      return moduleOf(resolved.file).locals.has(name)
+        ? localKind(resolved.file, name, seen)
+        : 'function'
     if (resolved.kind !== 'const') return null
     return localKind(resolved.file, name, seen)
   }

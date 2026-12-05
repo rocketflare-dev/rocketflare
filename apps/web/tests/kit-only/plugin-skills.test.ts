@@ -595,7 +595,7 @@ describe('pnpm plugin, with skills, end to end', () => {
     expect(run(host, ['upgrade', 'orders']).out).toMatch(/already at orders-v1\.1\.0/)
   })
 
-  it('upgrade patches the plugin’s files in the kit repository itself, which has no app names', () => {
+  it('upgrade merges the plugin’s edited files in the kit repository itself, which has no app names', () => {
     // There used to be a `deriveNames('rocketflare')` stand-in here, which throws ("the kit's own
     // name"): every patched file became a warning and the anchor stayed at the old version.
     // A file the kit edited after install is the one that is patched (an unedited one is replaced
@@ -623,7 +623,7 @@ describe('pnpm plugin, with skills, end to end', () => {
     const up = run(host, ['upgrade', 'orders', '--to', '1.1.0', '--apply', '--allow-dirty'])
     expect(up.status, up.out).toBe(0)
     expect(up.out).not.toContain("kit's own name")
-    expect(up.out).toContain('1 patched')
+    expect(up.out).toContain('1 merged')
     expect(readFileSync(path.join(host, `${P}/notes.ts`), 'utf8')).toBe(
       lines('// the kit’s own', '// two')
     )
@@ -1321,7 +1321,8 @@ describe('pnpm plugin upgrade, files the new release no longer ships', () => {
     const { host } = installedThenReleased()
     const plan = run(host, ['upgrade', 'orders', '--to', '1.1.0'])
     expect(plan.status, plan.out).toBe(0)
-    expect(plan.out).toContain('2 removed, 1 no longer shipped but edited here (left)')
+    expect(plan.out).toMatch(/^ +2 {2}removed$/m)
+    expect(plan.out).toMatch(/^ +1 {2}no longer shipped, but edited here \(left\)$/m)
     expect(plan.out).toMatch(
       /Removed \(this release no longer ships them.*\n {2}apps\/web\/src\/plugins\/orders\/api\/routes\.ts\n {2}apps\/web\/src\/plugins\/orders\/legacy\/old\.ts\n/
     )
