@@ -81,6 +81,11 @@ export const aiConfig = configSlice({
    * lower it to keep large uploads off the model, never raise it past what the provider takes.
    */
   AI_IMAGE_MAX_BYTES: optionalPositiveInt(5_000_000),
+  /**
+   * Decoded bytes all of one call's images may hold together, beside the per-image cap: twenty
+   * images at 5 MB are not sent, nor checkpointed, as one call. 20 000 000 by default.
+   */
+  AI_IMAGE_MAX_TOTAL_BYTES: optionalPositiveInt(20_000_000),
   ANTHROPIC_API_KEY: optionalString,
   EMBEDDINGS_API_KEY: optionalString,
   /** Platform TypeSafe (Jev) key for `ctx.decide`; tenants may set their own in Settings → AI. */

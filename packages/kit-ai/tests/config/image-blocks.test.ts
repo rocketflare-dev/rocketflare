@@ -176,7 +176,7 @@ async function refusal(
   return completed as AiImageRefusedError
 }
 
-const compatible = (imageMaxBytes?: number) => () => {
+const compatible = (imageMaxBytes?: number, imageMaxTotalBytes?: number) => () => {
   const { fetch, bodies } = fakeFetch(completion)
   return {
     client: createChatClient({
@@ -185,6 +185,7 @@ const compatible = (imageMaxBytes?: number) => () => {
       baseUrl: 'https://api.example/v1',
       fetch,
       ...(imageMaxBytes !== undefined && { imageMaxBytes }),
+      ...(imageMaxTotalBytes !== undefined && { imageMaxTotalBytes }),
     }),
     sent: () => bodies.length,
   }
@@ -204,6 +205,18 @@ describe('a refused image reaches no provider', () => {
     ['a private address', { type: 'image', url: 'https://10.0.0.5/a.png' }, 'url'],
     ['IPv6 loopback', { type: 'image', url: 'https://[::1]/a.png' }, 'url'],
     ['a bare host name', { type: 'image', url: 'https://intranet/a.png' }, 'url'],
+    ['localhost with a trailing dot', { type: 'image', url: 'https://localhost./a.png' }, 'url'],
+    [
+      'the cloud metadata name with a trailing dot',
+      { type: 'image', url: 'https://metadata.google.internal./computeMetadata/v1/' },
+      'url',
+    ],
+    ['IPv4-compatible IPv6 loopback', { type: 'image', url: 'https://[::127.0.0.1]/a' }, 'url'],
+    ['NAT64 of a private address', { type: 'image', url: 'https://[64:ff9b::a00:5]/a' }, 'url'],
+    ['NAT64 local-use prefix', { type: 'image', url: 'https://[64:ff9b:1::a00:5]/a' }, 'url'],
+    ['6to4 of loopback', { type: 'image', url: 'https://[2002:7f00:1::]/a' }, 'url'],
+    ['IPv6 site-local', { type: 'image', url: 'https://[fec0::1]/a.png' }, 'url'],
+    ['IPv4-mapped metadata', { type: 'image', url: 'https://[::ffff:169.254.169.254]/a' }, 'url'],
   ] as const)('%s', async (_name, image, reason) => {
     const refused = await refusal(compatible(), ask({ messages: withImages(image as ImageBlock) }))
     expect(refused.reason).toBe(reason)
@@ -226,6 +239,28 @@ describe('a refused image reaches no provider', () => {
     expect(refused.message).toMatch(/over the 32-byte limit/)
     const { client, sent } = compatible()()
     await client.complete(ask())
+    expect(sent()).toBe(1)
+  })
+
+  it('a public host passes, an IPv6 one included', async () => {
+    for (const url of [
+      'https://images.example.com./a.png',
+      'https://[2606:4700:4700::1111]/a.png',
+    ]) {
+      const { client, sent } = compatible()()
+      await client.complete(ask({ messages: withImages({ type: 'image', url }) }))
+      expect(sent(), url).toBe(1)
+    }
+  })
+
+  it("over the call's total (AI_IMAGE_MAX_TOTAL_BYTES), each image under its own cap", async () => {
+    const pngBytes = atob(PNG).length
+    const three = withImages(png, png, png)
+    const refused = await refusal(compatible(undefined, pngBytes * 2), ask({ messages: three }))
+    expect(refused.reason).toBe('size')
+    expect(refused.message).toMatch(new RegExp(`${pngBytes * 3} bytes together`))
+    const { client, sent } = compatible(undefined, pngBytes * 3)()
+    await client.complete(ask({ messages: three }))
     expect(sent()).toBe(1)
   })
 

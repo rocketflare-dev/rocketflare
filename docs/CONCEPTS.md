@@ -1652,11 +1652,14 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   without an image keeps its plain-text shape. Every client checks first
   (`models/internal/images.ts`) and refuses with `AiImageRefusedError` (`AiError`
   `invalid_request`, a `reason`) before the provider sees anything: a type off the list or bytes
-  that are not it, over `AI_IMAGE_MAX_BYTES` decoded (5 000 000) or 20 per call, an image in an
-  assistant turn, a URL that is not https, carries credentials or names an internal address, a URL
+  that are not it, over `AI_IMAGE_MAX_BYTES` decoded (5 000 000), over `AI_IMAGE_MAX_TOTAL_BYTES`
+  across the call (20 000 000) or 20 per call, an image in an assistant turn, a URL that is not
+  https, carries credentials or names an internal address (a trailing dot ignored; IPv6 forms that
+  carry an IPv4 address, NAT64, 6to4 and site-local included; names are not resolved), a URL
   on Workers AI, a model whose rules say it reads no image (`ModelTraits.images`: GPT-3.5, the
   original GPT-4, o1/o3-mini, every Workers AI model off the list). **A URL is passed to the
-  provider, never fetched by the kit**, so it cannot reach the deployment's own network. A trace
+  provider, never fetched by the kit**, so it cannot reach the deployment's own network; a
+  self-hosted OpenAI-compatible server fetches from its own, so such a deployment sends bytes. A trace
   holds an image's type and decoded size (`source: 'url'` for a URL), never its bytes or URL; strict
   holds nothing. A tool-loop checkpoint keeps the images of its transcript
   (the organisation's own data, in its database). **Gaps**: the kit chat (`/api/chat`, AG-UI)

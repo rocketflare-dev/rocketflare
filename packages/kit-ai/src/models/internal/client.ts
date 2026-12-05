@@ -51,7 +51,13 @@ import type {
 } from '../types'
 import { textOf } from '../types'
 import { AiError, AiNotConfiguredError, normalizeAiError } from './errors'
-import { DEFAULT_IMAGE_MAX_BYTES, guardImages, hasImages, imageUrlOf } from './images'
+import {
+  DEFAULT_IMAGE_MAX_BYTES,
+  DEFAULT_IMAGE_MAX_TOTAL_BYTES,
+  guardImages,
+  hasImages,
+  imageUrlOf,
+} from './images'
 
 export type FetchLike = typeof fetch
 
@@ -68,6 +74,8 @@ export interface ChatClientOptions {
   timeoutMs?: number
   /** Decoded bytes one image may hold (`AI_IMAGE_MAX_BYTES`); default `DEFAULT_IMAGE_MAX_BYTES`. */
   imageMaxBytes?: number
+  /** Decoded bytes a call's images may hold together (`AI_IMAGE_MAX_TOTAL_BYTES`). */
+  imageMaxTotalBytes?: number
 }
 
 export interface EmbeddingsClientOptions {
@@ -143,6 +151,7 @@ function anthropicDefaults(
 export function createChatClient(opts: ChatClientOptions): ChatClient {
   return guardImages(adapterFor(opts), {
     maxBytes: opts.imageMaxBytes ?? DEFAULT_IMAGE_MAX_BYTES,
+    maxTotalBytes: opts.imageMaxTotalBytes ?? DEFAULT_IMAGE_MAX_TOTAL_BYTES,
   })
 }
 

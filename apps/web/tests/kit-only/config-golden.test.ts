@@ -20,7 +20,8 @@
  * once since, on purpose, for a key `main` added: `EMAIL_SENDER` (0.52.0), the recording's diff
  * exactly that key's entries; and for `NO_INDEX` (the response-headers seam), the same; and for
  * `ALLOWED_EMAIL_DOMAINS` (the email-domain fence), the same; and for `AI_IMAGE_MAX_BYTES` (image
- * content blocks), the same.
+ * content blocks), the same; and for `AI_IMAGE_MAX_TOTAL_BYTES` (the per-call image cap), the
+ * same.
  */
 import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -126,6 +127,7 @@ const VALID: Record<string, string> = {
   AGENT_INTERRUPT_TIMEOUT: '30 minutes',
   CHAT_HISTORY_MAX_CHARS: '48000',
   AI_IMAGE_MAX_BYTES: '1000000',
+  AI_IMAGE_MAX_TOTAL_BYTES: '4000000',
   FEATURES_ENABLED: ' MCP, Example-Sales ,,',
   OIDC_ISSUER: 'https://login.example.org/',
   OIDC_CLIENT_ID: 'client-1',
