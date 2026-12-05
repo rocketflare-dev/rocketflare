@@ -400,11 +400,36 @@ function diffCounts(patch) {
   return { added, removed }
 }
 
+/** The line-comment openers of a file kind, by extension: null for a kind whose comments are not read. */
+function commentStarts(rel) {
+  if (/\.(?:[cm]?[jt]sx?|css)$/.test(rel)) return ['//', '/*', '*']
+  if (/\.(?:toml|ya?ml|sh)$/.test(rel) || /(^|\/)\.(?:gitignore|env[\w.]*)$/.test(rel)) return ['#']
+  return null
+}
+
+/**
+ * True when every line a formatted diff adds or removes is a comment line or blank: a line whose
+ * text starts with a comment opener of the file's kind (\`commentStarts\`). Conservative on purpose:
+ * a code line with a changed trailing comment is an edit, and a \`//\` inside a string is never
+ * read as one.
+ */
+export function commentOnlyPatch(rel, patch) {
+  const starts = commentStarts(rel)
+  if (!starts || !patch) return false
+  const changed = patch
+    .split('\n')
+    .filter(l => /^[+-]/.test(l) && !/^(?:\+\+\+|---)( |$)/.test(l))
+    .map(l => l.slice(1).trim())
+  return changed.length > 0 && changed.every(l => l === '' || starts.some(s => l.startsWith(s)))
+}
+
 /**
  * Compare many kit/copy pairs: `pairs` of `{ key, rel, kit, copy, kitOid, copyOid }` where `kit`
  * and `copy` are Buffers (or undefined). Answers key → `{ identical, via, kitText, copyText,
- * kitNormal, copyNormal, patch }`: `via` is `bytes`, `translated`, `formatted` or `whitespace`
- * for an identical pair, and `patch` the formatted diff of an edited one.
+ * kitNormal, copyNormal, patch }`: `via` is `bytes`, `translated`, `formatted`, `whitespace` or
+ * `comments` for an identical pair, and `patch` the formatted diff of an edited one. `comments`:
+ * the copy changed comment lines only (\`commentOnlyPatch\`); the pair keeps its \`patch\`, so the
+ * report shows what 1.0's file drops.
  */
 export function comparePairs(pairs, { translate, isBinary, formatter }) {
   const results = new Map()
@@ -449,6 +474,16 @@ export function comparePairs(pairs, { translate, isBinary, formatter }) {
       results.set(p.key, { identical: true, via: 'whitespace', ...hashes })
     } else {
       const patch = createFilePatch(p.rel, kitNormal, copyNormal)
+      if (commentOnlyPatch(p.rel, patch)) {
+        results.set(p.key, {
+          identical: true,
+          via: 'comments',
+          ...hashes,
+          patch,
+          edit: diffCounts(patch),
+        })
+        continue
+      }
       results.set(p.key, {
         identical: false,
         via: null,
@@ -667,7 +702,9 @@ export async function takeInventory(options) {
         continue
       }
       if (c.identical) {
-        files.push(record(p, 'identical', { area: areaOf(p), evidence }))
+        // Comment lines only: identical, the copy's comments kept in its diff for the report.
+        const comments = c.via === 'comments' ? { patch: c.patch, edit: c.edit } : {}
+        files.push(record(p, 'identical', { area: areaOf(p), evidence, ...comments }))
         continue
       }
       const regen = regeneratedKind(p)

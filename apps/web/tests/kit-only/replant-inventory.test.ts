@@ -18,6 +18,7 @@ import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { carryOf, itemId, resolveHome } from '../../../../scripts/replant/classify.mjs'
 import {
+  commentOnlyPatch,
   type Inventory,
   type InventoryFile,
   kitLayoutHome,
@@ -186,7 +187,7 @@ function copyTree(pluginCommit: string): Tree {
   // Edits.
   tree['CHANGELOG.md'] = '# Changelog\n\n## 0.2.0\n\nIvy release.\n'
   tree['apps/web/src/ui/pages/Home.tsx'] =
-    "export function Home() {\n  // Ivy's onboarding first.\n  return null\n}\n"
+    "export function Home() {\n  onboardIvy()\n  return null\n}\n"
   tree['apps/web/src/api/services/mailbox.ts'] = `${lines(6, 'mail')}\nexport const ivyMail = 1\n`
   tree['apps/web/src/api/services/loop.ts'] = `${LOOP}export const ivyLoop = 1\n`
   tree['apps/web/src/api/services/legacy.ts'] = 'export const legacy = 2\n'
@@ -458,6 +459,21 @@ describe('the 1.0 home', () => {
       score: 90,
       split: ['a.ts', 'b.ts'],
     })
+  })
+})
+
+describe('comment-only edits', () => {
+  const patch = (minus: string, plus: string) =>
+    `--- a/x\n+++ b/x\n@@ -1,3 +1,3 @@\n context\n-${minus}\n+${plus}\n`
+  it('reads a diff that changes only comment lines as no edit, and nothing else', () => {
+    expect(commentOnlyPatch('a.ts', patch('// the kit says', '// the app says'))).toBe(true)
+    expect(commentOnlyPatch('a.ts', patch(' * a doc line', " * the app's doc line"))).toBe(true)
+    expect(commentOnlyPatch('a.toml', patch('# kit', '# app'))).toBe(true)
+    // Code, a trailing comment on code, a URL in a string, a Markdown file: edits.
+    expect(commentOnlyPatch('a.ts', patch('const a = 1', 'const a = 2'))).toBe(false)
+    expect(commentOnlyPatch('a.ts', patch('f() // kit', 'f() // app'))).toBe(false)
+    expect(commentOnlyPatch('a.ts', patch("u = 'https://a'", "u = 'https://b'"))).toBe(false)
+    expect(commentOnlyPatch('a.md', patch('# kit', '# app'))).toBe(false)
   })
 })
 

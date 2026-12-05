@@ -78,7 +78,7 @@ export function createHomes(options: {
 
 export interface Comparison {
   identical: boolean
-  via: 'bytes' | 'translated' | 'formatted' | 'whitespace' | null
+  via: 'bytes' | 'translated' | 'formatted' | 'whitespace' | 'comments' | null
   binary?: boolean
   kitNormal?: string
   copyNormal?: string
@@ -269,3 +269,5 @@ export function main(
 
 /** A kit example plugin's 0.x host file in its 1.0 package, among the target's files, or null. */
 export function pluginPackageHome(path: string, files: readonly string[]): string | null
+/** True when every line a formatted diff changes is a comment line or blank, for the file's kind. */
+export function commentOnlyPatch(rel: string, patch: string): boolean
