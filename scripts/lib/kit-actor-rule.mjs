@@ -37,8 +37,8 @@
  *   until `pnpm kit:boundaries --update` removes it (which never adds one).
  *
  * **Tier** is the best tier of any entry exporting the declaration (`public`, `kit-internal`),
- * else `private`. **Reach** is who imports it, resolved to the declaration: `app` (a shell, domain
- * or plugin file, or a published plugin's recorded `uses` when given), `kit` (only files of other
+ * else `private`. **Reach** is who imports it, resolved to the declaration, tests left out: `app`
+ * (a shell, domain or plugin file, or a published plugin's recorded `uses` when given), `kit` (only files of other
  * kit packages), `none`.
  */
 
@@ -371,6 +371,9 @@ export function judgeFunctions({
  * The measure over the web program. `uses` is the published plugins' recorded `uses`
  * (`[{ plugin, uses: { entry: [names] } }]`) that count as reached from the app.
  */
+/** A test file: under a `tests/` folder, or named `*.test.*`. */
+const TEST_FILE = /(^|[\\/])tests[\\/]|\.test\.[cm]?[jt]sx?$/
+
 export function measureActorRule({
   repoRoot = REPO_ROOT,
   cache = new Map(),
@@ -393,6 +396,9 @@ export function measureActorRule({
     configPath: path.join(repoRoot, 'apps/web/tsconfig.json'),
     repoRoot,
     cache,
+    // Tests are not reach: whether a function is judged depends only on the entry exporting it,
+    // and a test calling it is not an app or a plugin calling it. Leaving them out is ~1.5 s.
+    skipRoot: f => TEST_FILE.test(f),
   })
   const checker = program.getTypeChecker()
   const options = program.getCompilerOptions()
