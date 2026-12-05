@@ -64,8 +64,12 @@ done <worktree> <id> --note "<the intent, in one line>" [--rung <rung>] [--also 
 `next` prints the item's files, the app's old diff, the 1.0 file, the proposal or the three texts,
 the ladder with each rung's evidence and exact commands, the acceptance, and the `done` line.
 `done` refuses unless something changed (or `--nothing` with the reason in the note), a sealed edit
-names its rung and its `kit:own` record exists, `pnpm kit:verify` is clean and Biome passes on the
-changed files; then it commits with `Replant-Item: <id>`. Per-kind steps and the evidence each rung
+names its rung and its `kit:own` record exists, `pnpm kit:verify` is clean, Biome passes on the
+changed files, and the kit tests the change brings into the app's gate pass (a package's on its
+first patch, the roles suites for a role cell, the route conformance suite for a scaffold route;
+the test database must be up). It regenerates the units' `public-functions.json`, then commits with
+`Replant-Item: <id>`. A kit test that fails because of another open item's change: close with
+`--tests-failing "<that item, and why>"`, which the report lists. Per-kind steps and the evidence each rung
 needs: [loop.md](loop.md). The 1.0 seams an edit may move to: [seams.md](seams.md).
 
 **The ladder**, for an edit to kit code that is sealed in 1.0. Take the first rung that holds:
