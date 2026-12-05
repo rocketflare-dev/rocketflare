@@ -101,13 +101,22 @@ import {
   BARREL_KINDS,
   BARRELS,
   barrelLines,
+  CLAUDE_SETTINGS_FILE,
+  claudeHookProblems,
+  describeClaudeHook,
   hasBarrelLine,
+  hostFileProblems,
+  hostFileTarget,
   PACKAGE_BARREL_SUBPATHS,
   PLUGIN_MANIFEST_FILE,
+  parseClaudeHookCommand,
+  pluginClaudeHooks,
+  pluginHostFiles,
   pluginIdProblem,
   pluginSkillDirs,
   removeBarrelLine,
   SKILLS_ROOT,
+  setClaudeHooks,
   skillDirProblem,
   skillTarget,
 } from '../internal/plugin-lib.mjs'
@@ -359,6 +368,17 @@ export function readPackageRelease(source, { id, version = null }) {
   return { ...out, pluginJson, packageJson, notes, problems }
 }
 
+/** Package paths a `hostFiles` entry may not seed from: its code, its scaffold, its manifests. */
+const HOST_FILE_FROM_EXCLUDED = [
+  'src',
+  PLUGIN_SCAFFOLD_DIR,
+  'skills',
+  'tests',
+  'package.json',
+  PACKAGE_PLUGIN_MANIFEST,
+  PLUGIN_RELEASE_FILE,
+]
+
 /**
  * The manifest problems `add` and `upgrade` refuse before anything else: what this path cannot lay
  * out. `files`, when given, are the package's files: each assembly file must be one it ships under
@@ -405,12 +425,30 @@ export function unsupportedManifestProblems(pluginJson, files = null) {
             : null))
     if (bad) out.push(`its scaffold.assembly.${kind} ${JSON.stringify(file)} ${bad}`)
   }
-  for (const key of ['claudeHooks', 'hostFiles', 'coreEdits']) {
-    const value = m[key]
-    if (value != null && (!Array.isArray(value) || value.length > 0))
-      out.push(
-        `declares "${key}", which a plugin package cannot carry in this kit: its scaffold is the app's own files, and nothing else outside its package is written`
-      )
+  const coreEdits = m.coreEdits
+  if (coreEdits != null && (!Array.isArray(coreEdits) || coreEdits.length > 0))
+    out.push(
+      'declares "coreEdits", which a plugin package cannot carry in this kit: its scaffold is the app\'s own files, and its dev wiring is the manifest\'s `dev` block'
+    )
+  // Claude Code hooks and host files: the tree plugin's rules, and each names a file it ships.
+  out.push(...claudeHookProblems(m), ...hostFileProblems(m))
+  if (files) {
+    const shipped = new Set(files)
+    for (const h of pluginClaudeHooks(m)) {
+      const parsed = parseClaudeHookCommand(h.command)
+      if (parsed && !shipped.has(`skills/${parsed.dir}/${parsed.script}`))
+        out.push(
+          `claudeHooks.${h.event} runs skills/${parsed.dir}/${parsed.script}, which the package does not ship`
+        )
+    }
+    for (const e of pluginHostFiles(m)) {
+      if (HOST_FILE_FROM_EXCLUDED.some(x => e.from === x || e.from.startsWith(`${x}/`)))
+        out.push(
+          `hostFiles from ${JSON.stringify(e.from)} is the package's own code or manifest, not content it seeds`
+        )
+      else if (!files.some(f => hostFileTarget(f, [e])))
+        out.push(`hostFiles from ${JSON.stringify(e.from)} matches no file the package ships`)
+    }
   }
   for (const dir of pluginSkillDirs(m)) {
     const bad = skillDirProblem(m.id, dir)
@@ -526,8 +564,18 @@ export function packageSurface({
       plugins: pluginJson.requires?.plugins ?? [],
     },
     ...(appOwned ? { appOwned: true } : {}),
+    ...hostFilesRecord(pluginJson),
     history: [],
   }
+}
+
+/**
+ * The host files a surface records (`hostFiles`, as globs), as the tree plugin records them: not in
+ * `paths`, which `remove` deletes, so the kit's file classification knows whose they are.
+ */
+function hostFilesRecord(pluginJson) {
+  const entries = pluginHostFiles(pluginJson)
+  return entries.length > 0 ? { hostFiles: entries.flatMap(e => [e.path, `${e.path}/**`]) } : {}
 }
 
 // ------------------------------------------------------------------ the plan
@@ -587,6 +635,8 @@ function newPlan(command, id) {
       forced: [],
     },
     barrels: [],
+    hostFiles: [],
+    claudeHooks: null,
     dependencies: [],
     packageDependencies: [],
     records: [],
@@ -635,6 +685,69 @@ export function exitOf(plan) {
 
 function put(plan, rel, entry, section) {
   plan.writes.push({ path: rel, kind: entry.kind, bytes: entry.bytes ?? null, section })
+}
+
+/**
+ * Seed a package's host files (`hostFiles`): each file an entry's `from` covers, rendered as the
+ * scaffold is, written only where the app has nothing (`plan.hostFiles`: `seeded`, or `kept` for
+ * one already there, which is the developer's). `only(appPath)` narrows it (an upgrade seeds only
+ * the entries its release adds).
+ */
+function seedHostFiles(plan, { root, dir, into, files, pluginJson, names, format, only = null }) {
+  const entries = pluginHostFiles(pluginJson)
+  if (entries.length === 0) return
+  const wanted = new Map()
+  for (const file of files) {
+    const hit = hostFileTarget(file, entries)
+    if (!hit || (only && !only(hit.target))) continue
+    if (readEntry(root, hit.target)) {
+      plan.hostFiles.push({ path: hit.target, state: 'kept' })
+      continue
+    }
+    wanted.set(hit.target, readEntry(dir, `${into}/${file}`).bytes)
+  }
+  for (const [rel, bytes] of renderScaffold(wanted, { names, format, label: 'host files' })) {
+    put(plan, rel, { kind: 'file', bytes }, 'host')
+    plan.hostFiles.push({ path: rel, state: 'seeded' })
+  }
+  plan.hostFiles.sort((a, b) => byteOrder(a.path, b.path))
+}
+
+/**
+ * Set plugin `id`'s Claude Code hooks in `.claude/settings.json` to `hooks` (the tree plugin's
+ * merge, `setClaudeHooks`): a write, a delete (the file held nothing else) or nothing. A settings
+ * file that is not JSON refuses the plan.
+ */
+function claudeHookEdit(plan, root, id, hooks, installedIds = [id]) {
+  const file = path.join(root, CLAUDE_SETTINGS_FILE)
+  const before = existsSync(file) ? readFileSync(file, 'utf8') : null
+  if (before === null && hooks.length === 0) return
+  let r
+  try {
+    r = setClaudeHooks(before, id, hooks, { installedIds })
+  } catch (error) {
+    refuse(
+      plan,
+      'settings',
+      `${CLAUDE_SETTINGS_FILE} cannot be read as JSON (${error instanceof Error ? error.message : String(error)})`,
+      [],
+      ['fix its syntax first: the plugin merges its Claude Code hooks into it']
+    )
+    return
+  }
+  if (r.text === before) return
+  plan.claudeHooks = {
+    added: r.added,
+    removed: r.removed,
+    created: before === null,
+    deleted: r.text === null,
+  }
+  put(
+    plan,
+    CLAUDE_SETTINGS_FILE,
+    r.text === null ? { kind: 'delete' } : { kind: 'file', bytes: Buffer.from(r.text, 'utf8') },
+    'hooks'
+  )
 }
 
 /** Package.json with `name` added to (or, `add` false, dropped from) its dependencies. */
@@ -955,6 +1068,19 @@ export function planPackageAdd(input) {
     )
     if (code) plan.runsCode.push({ ...code, change: 'added', scaffold: 'package', diff: null })
   }
+
+  // Host files where the app has none; the Claude Code hooks merged into the settings file.
+  seedHostFiles(plan, {
+    root,
+    dir: release.dir,
+    into,
+    files: packageFiles,
+    pluginJson,
+    names,
+    format,
+  })
+  claudeHookEdit(plan, root, id, pluginClaudeHooks(pluginJson), [...(input.installedIds ?? []), id])
+  if (plan.status === 'refused') return plan
 
   // Barrels, dependencies, records.
   const view = packageBarrelView(pluginJson, packageJson)
@@ -1343,6 +1469,28 @@ export function planPackageUpgrade(input) {
     code('replaced')
   }
 
+  // Host files: only an entry the release adds is seeded (the rest are the developer's). The
+  // hooks are replaced by the release's.
+  const installedHostPaths = pluginHostFiles(installed.pluginJson).map(e => e.path)
+  const addedHostEntries = pluginHostFiles(target.pluginJson).filter(
+    e => !installedHostPaths.includes(e.path)
+  )
+  seedHostFiles(plan, {
+    root,
+    dir: target.dir,
+    into,
+    files: Object.keys(targetFiles),
+    pluginJson: target.pluginJson,
+    names,
+    format,
+    only: rel => addedHostEntries.some(e => rel === e.path || rel.startsWith(`${e.path}/`)),
+  })
+  claudeHookEdit(plan, root, id, pluginClaudeHooks(target.pluginJson), [
+    ...(input.installedIds ?? []),
+    id,
+  ])
+  if (plan.status === 'refused') return plan
+
   // Barrels and dependencies: the old lines out, the release's in (an assembly may come or go).
   const oldView = packageBarrelView(installed.pluginJson, installed.packageJson)
   const newView = packageBarrelView(target.pluginJson, target.packageJson)
@@ -1357,8 +1505,10 @@ export function planPackageUpgrade(input) {
   const recordsFile = input.recordsFile ?? KIT_MANIFEST
   const raw = readJsonFile(path.join(root, recordsFile))
   const surface = (raw.surfaces ?? []).find(s => s.id === id) ?? {}
+  const { hostFiles: _hostFiles, ...rest } = surface
   const next = {
-    ...surface,
+    ...rest,
+    ...hostFilesRecord(target.pluginJson),
     label: target.pluginJson.label ?? surface.label ?? id,
     paths: surfacePaths(id, appPaths),
     registries: packageBarrelKinds(newView).map(k => BARRELS[k].file),
@@ -1562,6 +1712,13 @@ export function planPackageRemove(input) {
     plan.scaffold.forced.push({ path: rel })
   }
 
+  // Its Claude Code hooks come out; its host files are the developer's and stay, named.
+  claudeHookEdit(plan, root, id, [], [...(input.installedIds ?? []), id])
+  if (plan.status === 'refused') return plan
+  for (const e of pluginHostFiles(pluginJson)) {
+    if (readEntry(root, e.path)) plan.hostFiles.push({ path: e.path, state: 'left' })
+  }
+
   const view = packageBarrelView(pluginJson, packageJson)
   for (const e of wiringEdits(root, id, { remove: view })) {
     texts.set(e.path, e.text)
@@ -1718,6 +1875,20 @@ export function renderPackagePlan(plan, { label = 'this app', source = null } = 
     'Deleted although you changed or added them (--force-app-owned; git keeps them)',
     s.forced.map(f => f.path)
   )
+  section(
+    plan.command === 'remove'
+      ? 'Host files left (yours: remove never deletes one)'
+      : 'Host files (seeded where absent, then yours: upgrade never touches one, remove leaves them)',
+    plan.hostFiles.map(f => `${f.state.padEnd(7)} ${f.path}`)
+  )
+  if (plan.claudeHooks)
+    section(
+      `Claude Code hooks (${CLAUDE_SETTINGS_FILE}${plan.claudeHooks.created ? ', created' : plan.claudeHooks.deleted ? ', deleted: nothing else was in it' : ''}; remove takes out exactly these)`,
+      [
+        ...plan.claudeHooks.removed.map(h => `- ${describeClaudeHook(h)}`),
+        ...plan.claudeHooks.added.map(h => `+ ${describeClaudeHook(h)}`),
+      ]
+    )
   section(
     'Barrel lines',
     plan.barrels.flatMap(b => [

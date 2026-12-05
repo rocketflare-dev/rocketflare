@@ -5155,6 +5155,7 @@ function cmdUpgradePackage(args, host, surface) {
     today: today(),
     source: { repo, commit: target.commit },
     recordsFile: path.relative(REPO_ROOT, host.manifestPath),
+    installedIds: host.plugins.map(p => p.id),
   })
   return finishPackagePlan(args, host, plan, {
     work,
@@ -5177,6 +5178,7 @@ function cmdRemovePackage(args, host, surface) {
     recordsFile: path.relative(REPO_ROOT, host.manifestPath),
     // A surface recorded `--local` (or converted from one) lives in the sidecar: it goes too.
     sidecar: host.sidecarPath ? path.relative(REPO_ROOT, host.sidecarPath) : null,
+    installedIds: host.plugins.map(p => p.id),
   })
   return finishPackagePlan(args, host, plan, { work, source: null })
 }

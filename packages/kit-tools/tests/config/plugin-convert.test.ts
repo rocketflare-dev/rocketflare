@@ -505,6 +505,16 @@ describe('the plan', () => {
       null,
     ])
 
+    // A host file's seed: the host holds only the seeded copy (the app's), so the author copies
+    // the seed in from the plugin's repository.
+    const seeded = { ...onDisk, hostFiles: [{ path: 'docs/gamma', from: 'seed/docs' }] }
+    write(`${W}/plugin.json`, JSON.stringify(seeded))
+    expect(planConvert(root, 'gamma').left).toContainEqual(
+      expect.objectContaining({ kind: 'host-seed', specifier: 'seed/docs' })
+    )
+    expect(LEFT_KINDS['host-seed']).toBeTruthy()
+    write(`${W}/plugin.json`, JSON.stringify(onDisk))
+
     // `uses` is one definition: what convert records is what `plugin export` derives from the
     // package as written, the tests' import of the test kit included.
     const recorded = JSON.parse(String(plan.writes.get(`${PKG}/plugin.json`))).uses

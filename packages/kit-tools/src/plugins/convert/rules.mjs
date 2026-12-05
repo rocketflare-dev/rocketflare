@@ -235,6 +235,8 @@ export const LEFT_KINDS = Object.freeze({
     'another plugin’s file: import it by that plugin’s package name once it is a package (`<scope>/plugin-<other>/public`), and add it to `requires.plugins`',
   'host-file':
     'a file the host generates for this plugin (`@/host/<id>/…`): the importing file stays in the scaffold, which compiles in the app',
+  'host-seed':
+    'a `hostFiles` entry whose seed the host does not hold (it holds the seeded copies, the app’s own): copy the seed from the plugin’s repository into the package at `from`',
   namespace:
     'a namespace import, `import()` or `vi.mock` of a host entry that re-exports from several kit modules: name each member, or point it at the one kit module it means',
   outside:
