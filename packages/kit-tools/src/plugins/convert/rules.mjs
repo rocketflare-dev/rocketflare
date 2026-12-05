@@ -226,7 +226,7 @@ export const LEFT_KINDS = Object.freeze({
   'test-imports-scaffold':
     'an engine test imports a scaffold file: the test belongs to the scaffold (add it to `scaffold.tests`), or tests the engine through what it exports',
   crossing:
-    'a scaffold file imports an engine module the package does not export: export it through `./public` (or `./testing` for test support), or move the file to the side that uses it',
+    'a scaffold file imports an engine module the package does not export: export it through `./public` (`src/public.ts`), or for test support `./testing` (`src/testing.ts`: an export outside `src/` fails `plugin check`), or move the file to the side that uses it',
   'app-import':
     'an app module that is not a declared plugin entry: the package cannot import the app — receive it through the context, or keep the importing file in the scaffold',
   'not-allowed':
@@ -242,8 +242,10 @@ export const LEFT_KINDS = Object.freeze({
   'self-path':
     'the file names its own tree by path (`apps/web/src/plugins/<id>/…`, `packages/shared/src/plugins/<id>/…`): point it at the package path, or keep the file in the scaffold',
   parse: 'the file does not parse, so nothing in it was rewritten: fix it and convert again',
+  assembly:
+    'convert could not write (or finish) this half of the assembly, for the reason on the item: write `server.ts` / `ui.ts` by hand (`withRoutes` / `withPages`, the reference plugin’s are the model) and declare `scaffold.assembly`',
   'host-crossing':
-    'an app file outside the plugin imports one of its modules the package does not export: export it through `./public` (or `./testing`), or move the importing code into the plugin',
+    'an app file outside the plugin imports one of its modules the package does not export: export it through `./public` (`src/public.ts`) or `./testing` (`src/testing.ts`, never outside `src/`), or move the importing code into the plugin',
 })
 
 /** Third-party libraries the host shares with every plugin: peers, so one copy runs. */

@@ -522,3 +522,215 @@ describe('the plan', () => {
     }
   })
 })
+
+describe('the assembly convert writes for a plugin of the mounts shape', () => {
+  const D = 'apps/web/src/plugins/delta'
+  const DS = 'packages/shared/src/plugins/delta'
+  const DC = 'apps/cli/src/plugins/delta'
+  const DP = 'packages/plugin-delta'
+  let root: string | null = null
+  afterEach(() => {
+    if (root) rmSync(root, { recursive: true, force: true })
+    root = null
+  })
+  const write = (rel: string, text: string) => {
+    if (!root) throw new Error('no root')
+    mkdirSync(path.dirname(path.join(root, rel)), { recursive: true })
+    writeFileSync(path.join(root, rel), text)
+  }
+  const text = (plan: ReturnType<typeof planConvert>, rel: string) => String(plan.writes.get(rel))
+
+  /** A tree plugin whose engine reaches its routes through `api/mount.ts` and its tab through `ui/routes.ts`. */
+  function fixture(engineExtra = '') {
+    root = mkdtempSync(path.join(tmpdir(), 'plugin-convert-assembly-'))
+    write(
+      '.rocketflare.json',
+      JSON.stringify({
+        kit: { version: '0.52.3', repo: 'x' },
+        app: null,
+        surfaces: [
+          {
+            id: 'delta',
+            kind: 'plugin',
+            anchor: `${D}/plugin.json`,
+            paths: [`${D}/**`, `${DS}/**`, `${DC}/**`],
+            source: { repo: 'https://example.com/delta.git', version: '1.2.0', commit: 'abc' },
+          },
+        ],
+      })
+    )
+    write('package.json', JSON.stringify({ name: 'kit', version: '0.52.3' }))
+    write('apps/web/package.json', JSON.stringify({ dependencies: { react: '^19.0.0' } }))
+    write(
+      'apps/web/src/plugins/server.ts',
+      "import { deltaServer } from './delta'\n\nexport const SERVER_PLUGINS = [\n  deltaServer,\n] as const\n"
+    )
+    write(
+      'apps/web/src/plugins/ui.ts',
+      "import { deltaUi } from './delta/ui'\n\nexport const UI_PLUGINS = [\n  deltaUi,\n] as const\n"
+    )
+    write(
+      `${D}/plugin.json`,
+      JSON.stringify({
+        id: 'delta',
+        version: '1.2.0',
+        paths: [`${D}/**`, `${DS}/**`, `${DC}/**`],
+        scaffold: {
+          files: [`${D}/api/**`, `${D}/ui/pages/**`, `${D}/ui/routes.ts`, `${DC}/**`],
+          tests: [],
+          mounts: { server: `${D}/api/mount.ts`, ui: `${D}/ui/routes.ts` },
+        },
+      })
+    )
+    write(
+      `${D}/index.ts`,
+      [
+        "import { DELTA_ROOT, deltaShared } from '@rocketflare/shared/plugins/delta/index'",
+        '// The routes are scaffold, reached through their one mount.',
+        "import { deltaHooks, deltaRouter } from './api/mount'",
+        "import { protocolRouter } from './protocol'",
+        '',
+        'export const deltaServer = {',
+        '  shared: deltaShared,',
+        '  /** The pages and the protocol. */',
+        '  mounts: [',
+        '    [DELTA_ROOT, deltaRouter],',
+        "    ['/api/delta/proto', protocolRouter],",
+        '  ],',
+        "  publicMounts: [['/api/hooks/delta', deltaHooks]],",
+        `  tools: () => [],${engineExtra}`,
+        '}',
+        '',
+      ].join('\n')
+    )
+    write(`${D}/protocol.ts`, 'export const protocolRouter = {}\n')
+    write(
+      `${D}/api/mount.ts`,
+      "export { deltaRouter } from './routes'\nexport { deltaHooks } from './hooks'\n"
+    )
+    write(`${D}/api/routes.ts`, 'export const deltaRouter = {}\n')
+    write(`${D}/api/hooks.ts`, 'export const deltaHooks = {}\n')
+    write(
+      `${D}/ui/index.ts`,
+      [
+        "import { deltaShared } from '@rocketflare/shared/plugins/delta/index'",
+        "import { deltaSettingsTabs } from './routes'",
+        '',
+        'export const deltaUi = {',
+        '  shared: deltaShared,',
+        '  routes: [],',
+        '  settingsTabs: deltaSettingsTabs,',
+        '} satisfies Record<string, unknown>',
+        '',
+      ].join('\n')
+    )
+    write(
+      `${D}/ui/routes.ts`,
+      "/** The settings tab. */\nimport { lazy } from 'react'\n\nconst Page = lazy(() => import('./pages/DeltaPage'))\n\nexport const deltaSettingsTabs = () => [Page]\n"
+    )
+    write(
+      `${D}/ui/pages/DeltaPage.tsx`,
+      'export default function DeltaPage() {\n  return null\n}\n'
+    )
+    write(
+      `${D}/tests/config/unit.test.ts`,
+      "import { deltaServer } from '../../index'\n\nexport const n = deltaServer.mounts.length\n"
+    )
+    write(
+      `${DS}/index.ts`,
+      "export const deltaShared = { id: 'delta' } as const\nexport const DELTA_ROOT = '/api/delta' as const\n"
+    )
+    write(`${DC}/index.ts`, 'export const deltaCli = {}\n')
+    return root
+  }
+
+  it('writes server.ts and ui.ts, turns the engine around and deletes the mounts', () => {
+    const plan = planConvert(fixture(), 'delta')
+    expect(plan.problems).toEqual([])
+    expect(plan.assembly.halves.map(h => [h.kind, h.mountRemoved, h.mountInlined])).toEqual([
+      ['server', true, false],
+      ['ui', true, true],
+    ])
+
+    const server = text(plan, `${D}/server.ts`)
+    expect(server).toContain("import { withRoutes } from '@rocketflare/kit-sdk/assembly'")
+    expect(server).toContain("import { deltaEngine } from '@rocketflare/plugin-delta/server'")
+    expect(server).toContain("import { DELTA_ROOT } from '@rocketflare/plugin-delta/contracts'")
+    expect(server).toContain("import { deltaRouter } from './api/routes'")
+    expect(server).toContain("import { deltaHooks } from './api/hooks'")
+    expect(server).toContain('export const deltaServer = withRoutes(deltaEngine, {')
+    expect(server).toContain('mounts: [[DELTA_ROOT, deltaRouter]],')
+    expect(server).toContain("publicMounts: [['/api/hooks/delta', deltaHooks]],")
+    expect(text(plan, `${DP}/scaffold/${D}/server.ts`)).toBe(server)
+
+    // The engine keeps its protocol router, loses the scaffold's, and is renamed.
+    const engine = text(plan, `${DP}/src/server.ts`)
+    expect(engine).toContain('export const deltaEngine = {')
+    expect(engine).toContain("['/api/delta/proto', protocolRouter]")
+    expect(engine).not.toMatch(/deltaRouter|deltaHooks|DELTA_ROOT|mount'|one mount/)
+
+    const ui = text(plan, `${D}/ui.ts`)
+    expect(ui).toContain("lazy(() => import('./ui/pages/DeltaPage'))")
+    expect(ui).toContain("import { deltaUiEngine } from '@rocketflare/plugin-delta/ui'")
+    expect(ui).toContain('export const deltaUi = withPages(deltaUiEngine, {')
+    expect(ui).toContain('settingsTabs: deltaSettingsTabs,')
+    expect(ui).toContain('The settings tab.')
+    const uiEngine = text(plan, `${DP}/src/ui/index.ts`)
+    expect(uiEngine).toContain('export const deltaUiEngine = {')
+    expect(uiEngine).toContain('routes: [],')
+    expect(uiEngine).not.toMatch(/routes'|deltaSettingsTabs/)
+
+    expect(plan.deletes).toEqual(expect.arrayContaining([`${D}/api/mount.ts`, `${D}/ui/routes.ts`]))
+    expect([...plan.writes.keys()].filter(k => /mount\.ts|ui\/routes\.ts/.test(k))).toEqual([])
+    const scaffold = (plan.manifest as { scaffold: Record<string, unknown> }).scaffold
+    expect(scaffold.assembly).toEqual({
+      server: `${D}/server.ts`,
+      ui: `${D}/ui.ts`,
+      cli: `${DC}/index.ts`,
+    })
+    expect(scaffold.files).toEqual([`${D}/api/**`, `${D}/ui/pages/**`, `${DC}/**`])
+    expect(scaffold).not.toHaveProperty('mounts')
+    expect(plan.barrels.map(b => b.after)).toEqual([
+      "import { deltaServer } from './delta/server'",
+      "import { deltaUi } from './delta/ui'",
+    ])
+    expect(plan.surface.paths).toEqual(expect.arrayContaining([`${D}/**`]))
+
+    // An engine test that read the unit keeps its name through an alias, and is flagged: what it
+    // read is the assembly's now.
+    expect(text(plan, `${DP}/tests/config/unit.test.ts`)).toContain(
+      "import { deltaEngine as deltaServer } from '../../src/server'"
+    )
+    expect(plan.left.map(l => [l.kind, l.file])).toEqual([
+      ['assembly', `${D}/tests/config/unit.test.ts`],
+    ])
+  })
+
+  it('leaves a half as it was, with the reason, when a mount name is used outside the slots', () => {
+    const plan = planConvert(fixture('\n  other: deltaRouter,'), 'delta')
+    expect(plan.assembly.halves.map(h => h.kind)).toEqual(['ui'])
+    expect(plan.writes.has(`${D}/server.ts`)).toBe(false)
+    expect(text(plan, `${DP}/src/server.ts`)).toContain("from './api/mount'")
+    expect(plan.left).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ kind: 'engine-imports-scaffold', file: `${D}/index.ts` }),
+        expect.objectContaining({
+          kind: 'assembly',
+          detail: expect.stringContaining(
+            '`other` names the mount, and is not a slot `withRoutes` fills'
+          ),
+        }),
+      ])
+    )
+  })
+
+  it('moves an unscopedAllowlist key with its file into the package', () => {
+    const plan = planConvert(
+      fixture("\n  unscopedAllowlist: { 'src/plugins/delta/protocol.ts': 'why' },"),
+      'delta'
+    )
+    expect(text(plan, `${DP}/src/server.ts`)).toContain(
+      "'../../packages/plugin-delta/src/protocol.ts': 'why'"
+    )
+  })
+})

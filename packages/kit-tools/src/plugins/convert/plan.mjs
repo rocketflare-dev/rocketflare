@@ -20,6 +20,7 @@ import { PACKAGE_SCOPE, packageOfPath } from '../../repository/source-roots.mjs'
 import {
   applyReplacements,
   declarationsBySource,
+  relativeSpecifier,
   requote,
   specifierLiterals,
   namedSpecifierText as specifierText,
@@ -33,6 +34,7 @@ import {
   resolveSpecifier,
   usesOfSources,
 } from '../internal/surface.mjs'
+import { planAssembly } from './assembly.mjs'
 import {
   DEFAULT_SCOPE,
   deriveDependencies,
@@ -601,6 +603,66 @@ export function planConvert(root, id, { scope = DEFAULT_SCOPE, version = null } 
     if (side !== 'scaffold') for (const k of r.kitPackages) kit[side].add(k)
   }
 
+  // 2b. The assembly: an engine that reaches its scaffold through `scaffold.mounts` is turned
+  // around, the scaffold's `server.ts` / `ui.ts` attaching what the engine named (`./assembly.mjs`).
+  const asm = planAssembly({
+    id,
+    manifest,
+    placed,
+    texts,
+    packageName,
+    subpaths,
+    probeFrom: (from, spec) => {
+      const mp = resolveModule(from, spec)
+      return mp ? probe(root, mp) : null
+    },
+  })
+  for (const [from, text] of asm.texts) texts.set(from, text)
+  // A path the engine names as a string for a kit check keyed by the app's tree (a
+  // `unscopedAllowlist` key, `src/plugins/<id>/…` from `apps/web/`) follows its file into the
+  // package (`../../packages/plugin-<id>/src/…`).
+  for (const p of placed) {
+    if (p.role !== 'engine' || typeof texts.get(p.from) !== 'string') continue
+    const next = texts
+      .get(p.from)
+      .replace(new RegExp(`(['"])src/plugins/${id}/([^'"\\s]+)\\1`, 'g'), (whole, q, rest) => {
+        const moved = byFrom.get(`apps/web/src/plugins/${id}/${rest}`)
+        return moved?.role === 'engine' && moved.to ? `${q}../../${moved.to}${q}` : whole
+      })
+    texts.set(p.from, next)
+  }
+  for (let i = left.length - 1; i >= 0; i -= 1) {
+    const l = left[i]
+    if (
+      l.kind === 'engine-imports-scaffold' &&
+      asm.resolved.some(r => r.file === l.file && r.specifier === l.specifier)
+    )
+      left.splice(i, 1)
+  }
+  left.push(...asm.left)
+  for (const mount of asm.removed) {
+    const at = placed.findIndex(p => p.from === mount)
+    if (at !== -1) placed.splice(at, 1)
+    byFrom.delete(mount)
+  }
+  for (const a of asm.added) {
+    const p = { from: a.from, to: a.to, role: a.role, generated: true }
+    placed.push(p)
+    byFrom.set(a.from, p)
+    texts.set(a.from, a.text)
+  }
+  const assembled =
+    asm.halves.length === 0
+      ? manifest
+      : {
+          ...manifest,
+          scaffold: {
+            ...manifest.scaffold,
+            files: (manifest.scaffold?.files ?? []).filter(f => !asm.removed.includes(f)),
+            assembly: asm.assembly,
+          },
+        }
+
   // 3. Dependencies, the manifest and the package's own files.
   const rootPkg = readJsonAt(root, 'package.json') ?? {}
   const typescriptRange =
@@ -634,7 +696,7 @@ export function planConvert(root, id, { scope = DEFAULT_SCOPE, version = null } 
   )
   // No per-member hashes: a package plugin declares the kit it runs on, and its typecheck is the
   // check (`hashes` and `hashesFrom` are dropped, as `plugin export --no-hashes` drops them).
-  const { anchor: _a, ...manifestNoAnchor } = manifest
+  const { anchor: _a, ...manifestNoAnchor } = assembled
   const newManifest = packageManifest(
     { ...manifestNoAnchor, ...(newVersion ? { version: newVersion } : {}) },
     { packageName, uses: usesRecord, hashes: null, hashesFrom: null, scaffoldDeps: deps.scaffold }
@@ -686,9 +748,11 @@ export function planConvert(root, id, { scope = DEFAULT_SCOPE, version = null } 
     const content = texts.get(p.from)
     writes.set(p.to, content)
     if (p.role.startsWith('scaffold')) {
-      if (content !== fs.readFileSync(path.join(root, p.from), 'utf8')) writes.set(p.from, content)
+      if (p.generated || content !== fs.readFileSync(path.join(root, p.from), 'utf8'))
+        writes.set(p.from, content)
     } else if (!p.copy) deletes.push(p.from)
   }
+  for (const mount of asm.removed) deletes.push(mount)
   writes.set(`${pkgDir}/package.json`, formatJson(pkgJson))
   writes.set(`${pkgDir}/tsconfig.json`, formatJson(pluginTsconfig({ jsx: hasTsx })))
   writes.set(`${pkgDir}/src/registry.test-d.ts`, registry)
@@ -715,7 +779,7 @@ export function planConvert(root, id, { scope = DEFAULT_SCOPE, version = null } 
       ? from
       : packageBarrelSpecifier(kind, {
           id,
-          manifest,
+          manifest: assembled,
           packageName,
           subpaths,
           barrelFile: b.file,
@@ -779,6 +843,29 @@ export function planConvert(root, id, { scope = DEFAULT_SCOPE, version = null } 
   // 7. The host's own files that import the plugin's moved modules.
   const hostImporters = hostImportersOf(root, id, { byFrom, packageName, subpaths, writes })
   for (const h of hostImporters.left) left.push(h)
+  // An app file that imported a unit the assembly now holds imports the assembly.
+  for (const h of asm.halves) {
+    const from = `${packageName}/${h.kind === 'server' ? 'server' : 'ui'}`
+    const re = new RegExp(
+      `(import \\{ ${h.unit} \\} from ')${from.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}(')`,
+      'g'
+    )
+    for (const [rel, text] of writes) {
+      if (typeof text !== 'string' || byFrom.has(rel) || rel.startsWith(`${pkgDir}/`)) continue
+      if (!text.includes(h.unit) || !text.includes(`'${from}'`)) continue
+      const next = text.replace(re, (_, a, b) => `${a}${relativeSpecifier(rel, h.file, './x')}${b}`)
+      if (next !== text) writes.set(rel, next)
+      else if (!Object.values(BARRELS).some(b => b.file === rel))
+        left.push({
+          file: rel,
+          to: rel,
+          kind: 'assembly',
+          line: 1,
+          specifier: from,
+          detail: `imports \`${h.unit}\` with other names from ${from}: import it from ${h.file}`,
+        })
+    }
+  }
 
   // 8. In the kit, the tsconfigs that include every package's tests gain the plugin packages'
   // (`test-tiers`); an app's own plugin package is not in the tiers.
@@ -808,6 +895,7 @@ export function planConvert(root, id, { scope = DEFAULT_SCOPE, version = null } 
     outside,
     exports,
     imports: { ...totals, hostRewritten: hostImporters.rewritten },
+    assembly: { halves: asm.halves, declared: asm.assembly, removed: asm.removed },
     left,
     deps,
     manifest: newManifest,
@@ -1039,6 +1127,25 @@ export function renderConvertPlan(plan, { apply = false } = {}) {
       ? `Version: ${plan.version.was ?? '(none)'} → ${plan.version.now} (package.json, plugin.json and the surface record; --version sets another)`
       : `Version: ${plan.version.was ?? '(none)'} is not X.Y.Z: set one with --version`
   )
+  if (plan.assembly.halves.length > 0) {
+    out.push('Assembly (scaffold.assembly, the engine no longer imports its scaffold):')
+    for (const h of plan.assembly.halves) {
+      const how = h.mountInlined
+        ? `${h.mount} folded in and removed`
+        : h.mountRemoved
+          ? `${h.mount} removed (it only re-exported)`
+          : `${h.mount} kept (another file imports it)`
+      out.push(
+        `  ${h.file}: ${h.unit} = ${h.kind === 'server' ? 'withRoutes' : 'withPages'}(${h.engine}, …); ${how}`
+      )
+    }
+    if (plan.assembly.declared.cli)
+      out.push(`  ${plan.assembly.declared.cli}: the CLI's (unchanged)`)
+    if (plan.assembly.halves.some(h => h.kind === 'server'))
+      out.push(
+        "  Check the mounts it moved: a router whose paths an outside specification defines (SAML, SCIM, OAuth, a protocol API) is engine, not scaffold — move it back into the package and keep it in the engine's own `mounts`"
+      )
+  }
   out.push('Barrels:')
   for (const b of plan.barrels) {
     out.push(
@@ -1066,7 +1173,7 @@ export function renderConvertPlan(plan, { apply = false } = {}) {
     'Then: pnpm install; pnpm --filter ' +
       plan.packageName +
       ' typecheck; settle the items left above; complete README.md (its TODO(author) lines);' +
-      ` then pnpm plugin export ${plan.packageDir} (its release.json).`
+      ` then pnpm plugin export ${plan.packageDir} (--apply writes a release.json; export refreshes it after your edits).`
   )
   out.push('Undo: git checkout -- . && git clean -fd')
   return `${out.join('\n')}\n`

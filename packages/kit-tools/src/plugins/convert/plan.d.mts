@@ -1,6 +1,7 @@
 /**
  * Hand-written types for `plugin-convert-plan.mjs` (no `allowJs`). Keep in step with its exports.
  */
+import type { AssemblyHalf } from './assembly.mjs'
 import type { DerivedDependencies, Placement } from './rules.mjs'
 
 /** The plugin cannot be converted at all; nothing was written. */
@@ -33,6 +34,12 @@ export interface ConvertPlan {
     hostRewritten: number
   }
   left: LeftItem[]
+  /** The assembly convert wrote (`./assembly.mjs`): each half, the declared files, the mounts removed. */
+  assembly: {
+    halves: AssemblyHalf[]
+    declared: { server?: string; ui?: string; cli?: string }
+    removed: string[]
+  }
   deps: DerivedDependencies
   manifest: Record<string, unknown>
   packageJson: Record<string, unknown>

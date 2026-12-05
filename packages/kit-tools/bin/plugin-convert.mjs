@@ -29,6 +29,7 @@ import {
   renderConvertPlan,
 } from '../src/plugins/convert/plan.mjs'
 import { DEFAULT_SCOPE } from '../src/plugins/convert/rules.mjs'
+import { exportPackage, packageUses } from '../src/plugins/package/plugin-package.mjs'
 import { dirtyTree } from '../src/repository/git-lib.mjs'
 import { TreeLockBusy, takeTreeLock } from '../src/upgrade/tree-lock.mjs'
 
@@ -156,6 +157,16 @@ function main(argv) {
       { warn: m => console.error(m) }
     )
     if (!args.json) console.log(`✔ wrote ${written.length} file(s), removed ${plan.deletes.length}`)
+    // Its release manifest, over the files as formatted, as `plugin export <dir>` writes it.
+    const dir = path.join(root, plan.packageDir)
+    try {
+      exportPackage(dir, { uses: packageUses(dir), write: true, lister: 'walk' })
+      if (!args.json) console.log(`✔ wrote ${plan.packageDir}/release.json`)
+    } catch (error) {
+      console.error(
+        `note: no release.json written (${error instanceof Error ? error.message : String(error)}): run pnpm plugin export ${plan.packageDir}`
+      )
+    }
   }
   if (!args.json) {
     console.log(
