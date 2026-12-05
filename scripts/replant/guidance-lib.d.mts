@@ -60,6 +60,8 @@ export function renderAppFile(
 ): string
 export interface SizeReport {
   chars: number
+  /** The file's own folder ('' at the root). */
+  own: string
   sections: { heading: string; chars: number; folder: string | null }[]
 }
 export function sizeReport(

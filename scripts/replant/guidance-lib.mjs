@@ -365,6 +365,11 @@ export function renderAppFile(base, { own, resembled }, { source, pin, release }
  * its paths name most, as the proposed home of that section (`<folder>/CLAUDE.md`): `{ chars,
  * sections: [{ heading, chars, folder }] }`. `folderOk(dir)` answers whether a folder may hold
  * the app's CLAUDE.md (in the 1.0 tree, outside sealed packages). Never splits anything.
+ *
+ * A folder is proposed only where its CLAUDE.md still loads for the files the text is about: a
+ * subfolder of the file's own folder, never `docs/` (a CLAUDE.md there loads only for the docs).
+ * The pilot's plugin `CLAUDE.md` had its one section sent to `docs/plugins/CLAUDE.md`, where the
+ * plugin's files never load it.
  */
 export function sizeReport(file, text, { roots, folderOk, top = 5 }) {
   const sections = []
@@ -378,6 +383,7 @@ export function sizeReport(file, text, { roots, folderOk, top = 5 }) {
   }
   sections.push(current)
   const own = dirOf(file)
+  const loadsHere = d => (own === '' || d.startsWith(`${own}/`)) && !/^docs(?:\/|$)/.test(d)
   const ranked = sections
     .filter(s => s.text.trim() !== '')
     .map(s => {
@@ -385,7 +391,7 @@ export function sizeReport(file, text, { roots, folderOk, top = 5 }) {
       for (const { token } of pathTokens(s.text, roots)) {
         let d = token.endsWith('/') ? token.replace(/\/$/, '') : dirOf(token)
         while (d && !folderOk(d)) d = dirOf(d)
-        if (!d || d === own) continue
+        if (!d || d === own || !loadsHere(d)) continue
         counts.set(d, (counts.get(d) ?? 0) + 1)
       }
       const folder = [...counts].sort((a, b) => b[1] - a[1] || b[0].length - a[0].length)[0]
@@ -393,7 +399,7 @@ export function sizeReport(file, text, { roots, folderOk, top = 5 }) {
     })
     .sort((a, b) => b.chars - a.chars)
     .slice(0, top)
-  return { chars: text.length, sections: ranked }
+  return { chars: text.length, own, sections: ranked }
 }
 
 /** The proposal lines for an oversized file. */
@@ -402,7 +408,7 @@ export function sizeProposal(file, report) {
     `${file}: ${report.chars.toLocaleString('en-GB')} characters (over ${SIZE_LIMIT.toLocaleString('en-GB')}, the per-file cap; the tail is not read). Largest sections:`,
     ...report.sections.map(
       s =>
-        `  ${s.chars.toLocaleString('en-GB').padStart(7)}  "${s.heading}" → ${s.folder ? `move to ${s.folder}/CLAUDE.md` : 'names no folder: keep it, shorten it, or move it to docs/app/ and link it'}`
+        `  ${s.chars.toLocaleString('en-GB').padStart(7)}  "${s.heading}" → ${s.folder ? `move to ${s.folder}/CLAUDE.md` : report.own ? `names no subfolder of ${report.own}/: shorten it, or split it into CLAUDE.md files in the subfolders it is about (one there loads for their files; a file under docs/ never loads for code)` : 'names no folder: keep it, shorten it, or move it to docs/app/ and link it'}`
     ),
   ]
 }

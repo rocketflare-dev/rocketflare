@@ -23,6 +23,8 @@ import {
   rewritePaths,
   ruleGlob,
   rulePaths,
+  sizeProposal,
+  sizeReport,
 } from '../../../../scripts/replant/guidance-lib.mjs'
 import {
   type TestHomeRow,
@@ -489,6 +491,23 @@ describe('the rules, alone', () => {
     expect(e.other).toEqual(['changed: members › counts'])
     expect(e.text).toBe(`import { describe, expect, it } from 'vitest'\n\n${INVOICES_BLOCK}`)
     expect(extractedPathOf('apps/web/tests/ui/x.test.tsx')).toBe('apps/web/tests/ui/x.app.test.tsx')
+  })
+
+  it("proposes a section's home only where its CLAUDE.md loads: a subfolder, never docs/", () => {
+    const file = 'apps/web/src/plugins/receipts/CLAUDE.md'
+    const text = `# Receipts\n\n${'See docs/plugins/receipts/upgrades/unreleased.md and docs/plugins/receipts/guide.md. '.repeat(3)}Matching lives in apps/web/src/plugins/receipts/services/match.ts.\n`
+    const folderOk = () => true
+    const roots = ['apps', 'docs']
+    const r = sizeReport(file, text, { roots, folderOk })
+    expect(r.sections[0].folder).toBe('apps/web/src/plugins/receipts/services')
+    const docsOnly = sizeReport(file, text.replace(/Matching lives.*\n/, '\n'), {
+      roots,
+      folderOk,
+    })
+    expect(docsOnly.sections[0].folder).toBeNull()
+    expect(sizeProposal(file, docsOnly).join('\n')).toContain(
+      'split it into CLAUDE.md files in the subfolders it is about'
+    )
   })
 
   it('reads a rule glob as the agent-docs check does, and a one-line paths array', () => {
