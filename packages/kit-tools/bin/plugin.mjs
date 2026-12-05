@@ -117,6 +117,7 @@ import {
   nextPluginMigrationTag,
   ownedClaudeHooks,
   PLUGIN_CATALOGUES,
+  PLUGIN_JSON_OUTPUT_FORMAT,
   PLUGIN_MANIFEST_FILE,
   parseClaudeHookCommand,
   parsePluginRequirement,
@@ -230,6 +231,7 @@ import {
   hostKitVersion,
   pluginSurfaces,
   readManifest,
+  SIDECAR_FORMAT,
 } from '../src/repository/internal/manifest.mjs'
 import { containedPath, writePathProblem } from '../src/repository/repo-paths.mjs'
 import {
@@ -643,7 +645,14 @@ const stop = (code, ...lines) => {
 
 /** Everything about THIS checkout a command needs, read once. */
 function loadHost() {
-  const { manifest, isKit, sidecar, manifestPath, sidecarPath } = readManifest(REPO_ROOT)
+  let read
+  try {
+    read = readManifest(REPO_ROOT)
+  } catch (error) {
+    // A newer `format` (or a file that is not JSON): refused before anything reads or rewrites it.
+    stop(1, `error: ${error instanceof Error ? error.message : String(error)}`)
+  }
+  const { manifest, isKit, sidecar, manifestPath, sidecarPath } = read
   if (!manifest) {
     stop(
       1,
@@ -942,7 +951,7 @@ function writeManifestFile(file, data, { format }) {
 /** Add or replace a plugin surface, in the manifest or the sidecar. Returns the file written. */
 function recordSurface(host, surface, { local }) {
   if (local) {
-    const sidecar = host.sidecar ?? { surfaces: [] }
+    const sidecar = { format: SIDECAR_FORMAT, ...(host.sidecar ?? { surfaces: [] }) }
     sidecar.surfaces = [...(sidecar.surfaces ?? []).filter(s => s.id !== surface.id), surface]
     writeManifestFile(host.sidecarPath, sidecar, { format: false })
     return host.sidecarPath
@@ -956,7 +965,11 @@ function recordSurface(host, surface, { local }) {
 function dropSurface(host, id) {
   const written = []
   if (host.sidecarIds.includes(id)) {
-    const sidecar = { ...host.sidecar, surfaces: host.sidecar.surfaces.filter(s => s.id !== id) }
+    const sidecar = {
+      format: SIDECAR_FORMAT,
+      ...host.sidecar,
+      surfaces: host.sidecar.surfaces.filter(s => s.id !== id),
+    }
     writeManifestFile(host.sidecarPath, sidecar, { format: false })
     written.push(host.sidecarPath)
   }
@@ -2346,6 +2359,7 @@ function cmdUpgrade(args, host) {
       })
     : null
   const planDoc = {
+    format: PLUGIN_JSON_OUTPUT_FORMAT,
     id,
     from: m.commitOf(from),
     rehearsal,
@@ -3204,6 +3218,7 @@ function cmdRemove(args, host) {
     out(
       JSON.stringify(
         {
+          format: PLUGIN_JSON_OUTPUT_FORMAT,
           plugin: {
             id,
             version: surface.source?.version ?? null,
@@ -4529,6 +4544,7 @@ function cmdCheck(args, host) {
     out(
       JSON.stringify(
         {
+          format: PLUGIN_JSON_OUTPUT_FORMAT,
           ok: failures.length === 0,
           plugins: host.plugins.map(s => ({
             id: s.id,
@@ -4795,6 +4811,7 @@ function finishPackagePlan(args, host, plan, { work, source }) {
     out(
       JSON.stringify(
         {
+          format: PLUGIN_JSON_OUTPUT_FORMAT,
           ...rest,
           writes: writes.map(w => ({ path: w.path, kind: w.kind, section: w.section })),
           diffs: diffs.map(d => d.path),

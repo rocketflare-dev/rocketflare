@@ -1,0 +1,25 @@
+{
+  "$purpose": "This app as it was born or last upgraded: the release manifest it verifies against, its packages as shipped or patched, its scaffold files as born. Written by the rename, `kit:own` and `kit:upgrade`: never edit it.",
+  "format": 1,
+  "hash": "sha256",
+  "kit": {
+    "version": "1.0.0"
+  },
+  "manifest": "586e3e972e6135c42c239d0516a269c7a971eca8b16658b87a7bb31795971123",
+  "packages": {
+    "kit-alpha": {
+      "shipped": "5d8fdaecf7d367cdb9aec930bc5d1ae630433e33d8ba9f41d08895bc3c1b2c23",
+      "patched": "389371778485b5aab9f4d616c6df4104af25f7f4768d59a8029abfb371d2bff3"
+    },
+    "kit-tools": {
+      "shipped": "86b88e220fd3a35d2cbdd5d16601756f4269c24a6a024d436c1fb6397051bf9e"
+    }
+  },
+  "scaffold": {
+    ".gitignore": "63a82628117a11827b021c2d145e93bd5fd1fc78a1c78b608d129fd6b4272991",
+    "apps/web/src/app.ts": "18ae671726559223b0ae7cb448aada573b4b7d1085c0ed748c79ff8faaf14bc2",
+    "docs/CONCEPTS.md": "c775534f71fc66a2b5dd308c382c0086f37a75100c483278c9f0f44ee58c3d5c",
+    "packages/shared/src/app.ts": "42f9a6603aae50ca8763c24fd41036da888c547ef1d7015f8159ce71d73fe6e2",
+    "pnpm-workspace.yaml": "60ce4d1dbf137701a4683d171391c51662700c2f3e32a7caab8b2efc22540e65"
+  }
+}

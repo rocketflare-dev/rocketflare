@@ -440,6 +440,8 @@ export function removeSteps(
   }
 ): PlanStep[]
 export function renderSteps(steps: readonly PlanStep[], heading?: string): string[]
+/** The version of every `pnpm plugin … --json` document and of `plan.json`: their first key. */
+export const PLUGIN_JSON_OUTPUT_FORMAT: 1
 export function addPlanJson(plan: AddPlan): Record<string, unknown>
 export function renderList(
   surfaces: readonly Surface[],

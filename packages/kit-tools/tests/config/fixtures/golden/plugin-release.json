@@ -1,0 +1,31 @@
+{
+  "$purpose": "This plugin release's package as it shipped, and the scaffold it lays into an app: read by `pnpm kit:verify` in every app that installs it. Generated: never edit it.",
+  "format": 1,
+  "hash": "sha256",
+  "plugin": {
+    "id": "orders",
+    "name": "@rocketflare/plugin-orders",
+    "version": "1.2.0"
+  },
+  "packages": {
+    "plugin-orders": {
+      "name": "@rocketflare/plugin-orders",
+      "version": "1.2.0",
+      "digest": "9c6d51346bc176f0e78452fa12b3e5b6adf4d9b7002abf372d579a66719c4d88",
+      "dependencies": {},
+      "devDependencies": {},
+      "files": {
+        "README.md": "23e483da0e750e3a23cb1cf517a452556382a8f70801055c5d07cbbe6879eb1c",
+        "package.json": "b843795d599e9f881aae4b67a750ed46b241f9d1b9cedc4eaf637458890d6792",
+        "plugin.json": "942337687d96680ec7e164ef3a33583728a13a4f0d531f5eb06095b9121cfc59",
+        "scaffold/apps/web/src/plugins/orders/server.ts": "f2ddfda887f74dc14bcec962c70c7d8995670ca2d8d29dc5fa15228a6490ef32",
+        "src/server.ts": "588bd0af8098088083c987c85ed8533e8cbdfa04256c4dde43ac08146e572434",
+        "src/store.ts": "d0ff770a87059f8c3fd3389b61c1bd79ebfa99a3c8180fcc43e226367f3205b9",
+        "tests/config/orders.test.ts": "1ae194c1cf6fd1928c3409219ab4039c8f0ac30162170555996fa6ff521a68fa"
+      }
+    }
+  },
+  "scaffold": {
+    "apps/web/src/plugins/orders/server.ts": "f2ddfda887f74dc14bcec962c70c7d8995670ca2d8d29dc5fa15228a6490ef32"
+  }
+}

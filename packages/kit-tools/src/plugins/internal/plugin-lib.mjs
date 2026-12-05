@@ -2525,6 +2525,14 @@ export function renderSteps(steps, heading = 'Steps — nothing below is done fo
 }
 
 /**
+ * The version of every document `pnpm plugin … --json` prints, and of `plugin upgrade`'s
+ * `plan.json`: the first key of each. Frozen at 1.0.0: a later release adds fields under the same
+ * number and raises it only when a field changes meaning, and a reader (the `rf-plugin` skill)
+ * refuses a number above the one it knows.
+ */
+export const PLUGIN_JSON_OUTPUT_FORMAT = 1
+
+/**
  * The install plan as DATA — `pnpm plugin add --json`. The same facts as the text, in a shape
  * where a `human` step is a field rather than a paragraph somebody has to notice.
  */
@@ -2532,6 +2540,7 @@ export function addPlanJson(plan) {
   const m = plan.manifest
   const fragments = plan.files.filter(f => f.role === 'fragment').map(f => f.path)
   return {
+    format: PLUGIN_JSON_OUTPUT_FORMAT,
     plugin: { id: m.id, version: m.version ?? null, label: m.label ?? m.id },
     source: plan.source,
     host: plan.host,
@@ -2834,6 +2843,7 @@ export function renderCatalogue(catalogues, installed = []) {
 /** The same facts as `renderCatalogue`, as one JSON document. */
 export function catalogueJson(catalogues, installed = []) {
   return {
+    format: PLUGIN_JSON_OUTPUT_FORMAT,
     catalogues: catalogues.map(c => ({
       repo: c.repo,
       tag: c.tag,

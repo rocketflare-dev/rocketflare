@@ -219,6 +219,16 @@ const pnpm = (args, opts) => run('pnpm', args, opts)
 
 /** `plan.docker` false (`--db-url`, or preflight against an off-box DATABASE_URL): no Docker. */
 async function stepToolchain(plan) {
+  // First, before anything installs or writes: `.rocketflare.json` (and the sidecar) of a format
+  // newer than these tools read is refused, never read and rewritten (step 6 records plugins).
+  try {
+    readManifest(REPO_ROOT)
+  } catch (error) {
+    throw new StepError(error instanceof Error ? error.message : String(error), {
+      hint: 'this checkout was written by a later kit release: run its tools, or restore the file',
+      exitCode: EXIT.prerequisite,
+    })
+  }
   const nvmrc = parseNvmrc(readFileSync(path.join(REPO_ROOT, '.nvmrc'), 'utf8'))
   if (!versionAtLeast(process.version, nvmrc)) {
     throw new StepError(`node ${process.version} < ${nvmrc}`, {
