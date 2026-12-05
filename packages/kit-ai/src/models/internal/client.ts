@@ -51,6 +51,7 @@ import type {
 } from '../types'
 import { textOf } from '../types'
 import { AiError, AiNotConfiguredError, normalizeAiError } from './errors'
+import { DEFAULT_IMAGE_MAX_BYTES, guardImages, hasImages, imageUrlOf } from './images'
 
 export type FetchLike = typeof fetch
 
@@ -65,6 +66,8 @@ export interface ChatClientOptions {
   fetch?: FetchLike
   /** `workers_ai` only: how long to wait for `ai.run` (it cannot be aborted). */
   timeoutMs?: number
+  /** Decoded bytes one image may hold (`AI_IMAGE_MAX_BYTES`); default `DEFAULT_IMAGE_MAX_BYTES`. */
+  imageMaxBytes?: number
 }
 
 export interface EmbeddingsClientOptions {
@@ -133,7 +136,17 @@ function anthropicDefaults(
   return out
 }
 
+/**
+ * The chat client for `opts.provider`. Every call's images are checked before the adapter sees
+ * them (`guardImages`, `./images.ts`): type, size, URL, and whether the model reads images.
+ */
 export function createChatClient(opts: ChatClientOptions): ChatClient {
+  return guardImages(adapterFor(opts), {
+    maxBytes: opts.imageMaxBytes ?? DEFAULT_IMAGE_MAX_BYTES,
+  })
+}
+
+function adapterFor(opts: ChatClientOptions): ChatClient {
   switch (opts.provider) {
     case 'anthropic':
     case 'anthropic_compatible':
@@ -180,6 +193,14 @@ function toAnthropicContent(
         return block.data as Anthropic.ContentBlockParam
       case 'text':
         return { type: 'text', text: block.text }
+      case 'image':
+        return {
+          type: 'image',
+          source:
+            'url' in block
+              ? { type: 'url', url: block.url }
+              : { type: 'base64', media_type: block.mediaType, data: block.data },
+        }
       case 'tool_use':
         return { type: 'tool_use', id: block.id, name: block.name, input: block.input ?? {} }
       case 'tool_result':
@@ -512,9 +533,14 @@ interface OpenAiToolCall {
   function: { name: string; arguments: string }
 }
 
+/** A Chat Completions content part: what a user turn with an image becomes. */
+type OpenAiContentPart =
+  | { type: 'text'; text: string }
+  | { type: 'image_url'; image_url: { url: string } }
+
 interface OpenAiMessage {
   role: 'system' | 'user' | 'assistant' | 'tool'
-  content: string | null
+  content: string | null | OpenAiContentPart[]
   tool_calls?: OpenAiToolCall[]
   tool_call_id?: string
 }
@@ -525,11 +551,14 @@ interface OpenAiUsage {
   prompt_tokens_details?: { cached_tokens?: number }
 }
 
+/** A message as the provider answers it: text content only. */
+type OpenAiAnswer = Omit<OpenAiMessage, 'content'> & { content: string | null }
+
 interface OpenAiChoice {
   index: number
   finish_reason: string | null
-  message?: OpenAiMessage
-  delta?: Partial<OpenAiMessage> & {
+  message?: OpenAiAnswer
+  delta?: Partial<OpenAiAnswer> & {
     tool_calls?: Array<
       Partial<OpenAiToolCall> & { index: number; function?: Partial<OpenAiToolCall['function']> }
     >
@@ -579,12 +608,19 @@ function toOpenAiMessages(params: ChatParams): OpenAiMessage[] {
       continue
     }
     const texts: string[] = []
+    // A turn with an image is content parts, in order; one without stays the joined text it was.
+    const parts: OpenAiContentPart[] = []
     for (const block of m.content) {
-      if (block.type === 'text') texts.push(block.text)
-      else if (block.type === 'tool_result')
+      if (block.type === 'text') {
+        texts.push(block.text)
+        parts.push({ type: 'text', text: block.text })
+      } else if (block.type === 'image') {
+        parts.push({ type: 'image_url', image_url: { url: imageUrlOf(block) } })
+      } else if (block.type === 'tool_result')
         out.push({ role: 'tool', tool_call_id: block.toolUseId, content: block.content })
     }
-    if (texts.length) out.push({ role: 'user', content: texts.join('\n') })
+    if (parts.length > texts.length) out.push({ role: 'user', content: parts })
+    else if (texts.length) out.push({ role: 'user', content: texts.join('\n') })
   }
   return out
 }
@@ -909,12 +945,18 @@ export function toResponsesInput(params: ChatParams): ResponsesItem[] {
       continue
     }
     const texts: string[] = []
+    const parts: ResponsesItem[] = []
     for (const block of m.content) {
-      if (block.type === 'text') texts.push(block.text)
-      else if (block.type === 'tool_result')
+      if (block.type === 'text') {
+        texts.push(block.text)
+        parts.push({ type: 'input_text', text: block.text })
+      } else if (block.type === 'image') {
+        parts.push({ type: 'input_image', image_url: imageUrlOf(block), detail: 'auto' })
+      } else if (block.type === 'tool_result')
         out.push({ type: 'function_call_output', call_id: block.toolUseId, output: block.content })
     }
-    if (texts.length) out.push({ role: 'user', content: texts.join('\n') })
+    if (parts.length > texts.length) out.push({ role: 'user', content: parts })
+    else if (texts.length) out.push({ role: 'user', content: texts.join('\n') })
   }
   return out
 }
@@ -1618,8 +1660,9 @@ function createWorkersAiChatClient(opts: ChatClientOptions): ChatClient {
         out = await call(false)
       } catch (err) {
         // The model's schema refused the transcript (tool extras, null content). Every model on
-        // Workers AI takes the flattened shape, so retry once there rather than failing the run.
-        if (!isWorkersAiSchemaError(err)) throw err
+        // Workers AI takes the flattened shape, so retry once there rather than failing the run —
+        // unless it carries an image, which flattening would drop without a word.
+        if (!isWorkersAiSchemaError(err) || hasImages(params)) throw err
         out = await call(true)
       }
       return recoverForcedToolCall(params, fromWorkersAiOutput(out, params.model))
@@ -1659,7 +1702,7 @@ function createWorkersAiChatClient(opts: ChatClientOptions): ChatClient {
           body = await ai.run(params.model, workersAiChatInputs(params, true))
         } catch (err) {
           // Same schema fallback as `complete` — a chat transcript can carry tool turns too.
-          if (!isWorkersAiSchemaError(err)) throw err
+          if (!isWorkersAiSchemaError(err) || hasImages(params)) throw err
           body = await ai.run(params.model, workersAiChatInputs(params, true, true))
         }
       } catch (err) {

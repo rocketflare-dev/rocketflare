@@ -1543,6 +1543,7 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'models/internal/client',
     'tool-loop/internal/egress-guard',
     'models/internal/errors',
+    'models/internal/images',
     'models/internal/rerank',
     'models/internal/resolve',
     'models/internal/tracing',

@@ -32,8 +32,19 @@ import {
 import type { AgentDecide } from '@rocketflare/kit-agents/runtime/internal/decisions'
 import type { AgentToolContext as CoreAgentToolContext } from '@rocketflare/kit-ai/knowledge/tools'
 import { AiNotConfiguredError } from '@rocketflare/kit-ai/models/internal/errors'
+import {
+  AiImageRefusedError,
+  assertImagesAllowed,
+  DEFAULT_IMAGE_MAX_BYTES,
+} from '@rocketflare/kit-ai/models/internal/images'
 import { traceChatClient } from '@rocketflare/kit-ai/models/internal/tracing'
-import type { ChatClient, ChatResult, ModelCallOptions } from '@rocketflare/kit-ai/models/types'
+import type {
+  ChatClient,
+  ChatMessage,
+  ChatResult,
+  ImageBlock,
+  ModelCallOptions,
+} from '@rocketflare/kit-ai/models/types'
 import { recordUsage } from '@rocketflare/kit-ai/spend/usage'
 import type {
   CallStructuredToolOptions,
@@ -62,7 +73,7 @@ import type { TenantEmit } from '@rocketflare/kit-core/events/internal/types'
 import type { EventName } from '@rocketflare/kit-core/events/registry'
 import { tenantFeatures } from '@rocketflare/kit-core/features/internal/features'
 import type { StorageService } from '@rocketflare/kit-core/files/internal/storage'
-import { ForbiddenError } from '@rocketflare/kit-core/http/errors'
+import { ForbiddenError, ValidationError } from '@rocketflare/kit-core/http/errors'
 import { activeSpan, withActiveSpan } from '@rocketflare/kit-core/observability/internal/context'
 import {
   noopTracer,
@@ -113,6 +124,8 @@ export {
 } from '@rocketflare/kit-ai/knowledge/internal/fusion'
 export type {
   ChatMessage,
+  ImageBlock,
+  ImageMediaType,
   ModelCallOptions,
   ModelPrivacy,
   StopReason,
@@ -664,6 +677,15 @@ export interface StructuredCallOptions<S extends ZodType> extends ModelCallOptio
   vars?: Record<string, string | undefined>
   /** What the model reads as the person's turn: the document to classify, the record to sum up. */
   input: string
+  /**
+   * Images the model reads after `input`: a document photo, a receipt. Each is the bytes
+   * (`{ type: 'image', mediaType, data }`, base64) or an `https://` URL the provider fetches —
+   * never this deployment. Checked once the model is resolved and before any request: the type,
+   * the size (`AI_IMAGE_MAX_BYTES`), the URL, and whether the model reads images at all (400
+   * `validation_failed`, `details[0].code` the reason). A trace records each image's type and
+   * size only. A file the caller stores is read under the caller's own access and passed as bytes.
+   */
+  images?: readonly ImageBlock[]
   /** The answer's shape. The model answers through one forced tool; a reply that fails it is asked again once. */
   schema: S
   /** The `ai_usage` label: `<unit id>`, `<unit id>:<what>` or `<unit id>.<what>`. */
@@ -803,6 +825,31 @@ async function structuredUnitCall<S extends ZodType>(
     ...(options.requireConfigured && { requireConfigured: true }),
     ...(strict && { privacy: 'strict' as const }),
   })
+  const model = options.model ?? resolved.model
+  const messages: ChatMessage[] = [
+    {
+      role: 'user',
+      content: options.images?.length
+        ? [{ type: 'text', text: options.input }, ...options.images]
+        : options.input,
+    },
+  ]
+  // The client refuses a bad image too; checked here first so a route answers 400, not a failure.
+  try {
+    assertImagesAllowed(
+      resolved.provider,
+      { messages, model },
+      {
+        maxBytes: config.AI_IMAGE_MAX_BYTES ?? DEFAULT_IMAGE_MAX_BYTES,
+      }
+    )
+  } catch (error) {
+    if (!(error instanceof AiImageRefusedError)) throw error
+    throw new ValidationError(
+      [{ path: ['images'], code: error.reason, message: error.message }],
+      `Invalid images: ${error.message}`
+    )
+  }
   const system = await resolvePrompt(db, units, tenantId, options.promptKey as never, {
     appName: config.APP_NAME,
     tenantName: tenant.name,
@@ -811,11 +858,14 @@ async function structuredUnitCall<S extends ZodType>(
   const userId = actorUserId(actor)
 
   const tracer = deps.tracer ?? noopTracer
+  // How many images, never what they hold; a strict call records not even that.
+  const imageCount = !strict && options.images?.length ? options.images.length : 0
   const attributes = {
     'rocketflare.domain': unitId,
     'rocketflare.feature': options.feature,
     ...(actor && { 'rocketflare.actor.kind': actor.kind }),
     ...(actor?.kind === 'system' && { 'rocketflare.actor.unit': actor.unit }),
+    ...(imageCount > 0 && { 'rocketflare.images': imageCount }),
   }
   const content = strict ? { content: false as const } : { input: options.input }
   const parent = activeSpan()
@@ -855,9 +905,9 @@ async function structuredUnitCall<S extends ZodType>(
   try {
     const answer = await withActiveSpan(span, () =>
       callStructuredTool(client, {
-        model: options.model ?? resolved.model,
+        model,
         system,
-        messages: [{ role: 'user', content: options.input }],
+        messages,
         tool: {
           name: STRUCTURED_TOOL,
           description: 'Submit the answer in the required shape.',

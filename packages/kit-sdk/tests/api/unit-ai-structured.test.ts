@@ -387,3 +387,49 @@ describe('ctx.ai.structured: who and where', () => {
     expect(row).toMatchObject({ userId: user.id, unitCall: true })
   })
 })
+
+describe('ctx.ai.structured with images', () => {
+  /** A 1×1 PNG: a receipt photo, only smaller. */
+  const PNG =
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='
+  const receipt = { type: 'image' as const, mediaType: 'image/png' as const, data: PNG }
+
+  it('the model reads the input, then the images; the trace keeps their type and size only', async () => {
+    const s = await setup()
+    const client = new FakeChatClient([
+      { toolUses: [{ name: 'submit_answer', input: { label: 'ham' } }] },
+    ])
+    scriptChatClient(() => client)
+    await expect(s.contexts.route()(call({ images: [receipt] }))).resolves.toEqual({
+      label: 'ham',
+    })
+    expect(client.calls[0]?.messages).toEqual([
+      { role: 'user', content: [{ type: 'text', text: 'SECRET-INPUT-42 buy now' }, receipt] },
+    ])
+    await s.tracer.flush()
+    const text = JSON.stringify(s.spans)
+    expect(text).not.toContain(PNG.slice(0, 24))
+    expect(text).toContain('"mediaType":"image/png","bytes":70')
+    expect(s.spans.find(x => x.name === `structured ${UNIT}:classify`)?.attributes).toMatchObject({
+      'rocketflare.images': 1,
+    })
+  })
+
+  it('a model that reads no image, or a bad image, is a 400 before any call or ledger row', async () => {
+    const s = await setup()
+    // The platform's Workers AI chat model reads no image.
+    const calls = scriptPlatformChat(s.env, answers('ham'))
+    await expect(s.contexts.route()(call({ images: [receipt] }))).rejects.toMatchObject({
+      statusCode: 400,
+      code: 'validation_failed',
+      details: [{ path: ['images'], code: 'model' }],
+    })
+    await expect(
+      s.contexts.route()(
+        call({ images: [{ type: 'image', url: 'https://169.254.169.254/latest/meta-data' }] })
+      )
+    ).rejects.toMatchObject({ statusCode: 400, details: [{ code: 'url' }] })
+    expect(calls).toHaveLength(0)
+    expect(await usageOf(s.tenant.id)).toHaveLength(0)
+  })
+})

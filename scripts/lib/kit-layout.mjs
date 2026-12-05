@@ -618,6 +618,8 @@ export const LAYOUT = Object.freeze({
       'knowledge/relations.ts': "the knowledge unit's relation part",
       'models/schema.ts': "the AI base unit's schema slice, beside the inference context's tables",
       'models/relations.ts': "the AI base unit's relation part",
+      'models/internal/images.ts':
+        'image content blocks: the checks every chat client makes before a call that carries one, and what a trace keeps of one',
     },
   },
 

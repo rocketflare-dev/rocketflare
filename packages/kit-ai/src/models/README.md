@@ -17,6 +17,7 @@ resolved here.
 | `internal/resolve.ts` | `resolveChat` / `resolveEmbeddings` / `resolveDecisions` / `readiness`, `platformChat`, `planChat`, the rerank resolution (below). The ONLY reader of `ai_configs` and `agent_models` and the ONLY decrypt. Tests answer it through `overrideResolveChatForTests` / `overrideResolveDecisionsForTests` |
 | `internal/tracing.ts` | `traceChatClient(client, trace, meta, tracer?)`: each `complete` / `stream` is one `chat <model>` child of `trace`, with usage (unchanged when tracing is off). The span machinery (`withAgentTrace`, `tracerFor`) is kit-core's `packages/kit-core/src/observability/internal/tracing.ts` |
 | `internal/errors.ts` | `AiError { code: auth \| rate_limit \| invalid_request \| unavailable \| unknown }`, `normalizeAiError`, `describeAiError`, `redactSecrets`, `AiNotConfiguredError`. The Workers AI binding throws with no status: its `3040` (capacity, 429) and `3043` (internal error, 500) are read from the message into a status, so a run retries them; every other status-less failure stays `unknown`, terminal |
+| `internal/images.ts` | image content blocks (`ImageBlock`): `guardImages`, which `createChatClient` wraps every adapter in, refuses a call's images before any request (`AiImageRefusedError`, an `AiError` `invalid_request` with a `reason`: type, bytes, `AI_IMAGE_MAX_BYTES`, count, role, URL, model via `ModelTraits.images`); `imageUrlOf` (the `data:` URI an adapter sends); `redactImages`, what `traceChatClient` records of one (type and size, never bytes or URL). A URL is handed to the provider, never fetched |
 | `internal/rerank.ts` | the reranker seam (below) |
 | `internal/deterministic-embedding.ts` | `deterministicEmbedding` (a hashed bag of words, `EMBEDDING_DIM` wide, L2-normalised, never zero) and `DETERMINISTIC_EMBEDDING_MODEL = 'seed:deterministic'`: for `pnpm seed --demo` and the tests' recording AI stub ONLY. Nothing on the request path imports it, so the Worker bundle never carries it |
 | `internal/database.ts` | the inference context's database view |
@@ -72,6 +73,12 @@ resolved here.
   effort: none", a misread Claude id), a refused sampling value, a refused forced tool, a refused
   OpenAI effort (`none` → `low`). A replayed reasoning block the API rejects (signature or prefix
   check) is stripped for that one call.
+- **Images** go out as each API spells them: Anthropic's `image` block (base64 or URL source),
+  Chat Completions' `image_url` part, the Responses API's `input_image`, and Workers AI's
+  `image_url` with a `data:` URI on `WORKERS_AI_VISION_MODELS` (`@rocketflare/kit-contracts/ai/internal/models`,
+  re-derived from the catalog's `vision` property and each schema's `image_url` part). A user turn
+  without one keeps its plain-text shape, and a Workers AI transcript with one is never flattened
+  (the retry would drop it).
 
 ## Resolution (`internal/resolve.ts`)
 
@@ -124,5 +131,5 @@ resolved here.
 
 ## Tests
 
-`packages/kit-ai/tests/config/ai-client.test.ts`, `model-traits.test.ts`, `rerank.test.ts` and
+`packages/kit-ai/tests/config/ai-client.test.ts`, `image-blocks.test.ts`, `model-traits.test.ts`, `rerank.test.ts` and
 `decisions.test.ts` under `apps/web/tests/config/`; `packages/kit-ai/tests/api/agent-models.test.ts`.
