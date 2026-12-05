@@ -67,12 +67,12 @@ import {
   KIT_MANIFEST,
   LOCK_FILE,
   lockPluginRow,
-  packageDigest,
   lockTextWithPlugin,
   PACKAGES_DIR,
   PATCHES_DIR,
   PLUGIN_RELEASE_FILE,
   PLUGIN_SCAFFOLD_DIR,
+  packageDigest,
   pluginLockRow,
   pluginPackageId,
   pluginScaffoldPathProblem,
@@ -1974,6 +1974,27 @@ function withoutNotes(release) {
     pkg.digest = packageDigest(files)
   }
   return release
+}
+
+/**
+ * The records (`files`, absolute: the sidecar, `.rocketflare.json`) whose plugin surface anchored at
+ * `anchor` names another `source.version` than `version`, each parsed with that version put in:
+ * `[{ file, raw }]` for the caller to write. A bump made in a package's `plugin.json` and
+ * `package.json` is then the version `plugin list` and `check` read. None when `version` is not a
+ * string or no record has a `source`.
+ */
+export function surfaceVersionEdits({ anchor, version, files }) {
+  if (typeof version !== 'string') return []
+  const out = []
+  for (const file of files) {
+    const raw = existsSync(file) ? tryJson(file) : null
+    const entry = (raw?.surfaces ?? []).find(s => s?.kind === 'plugin' && s.anchor === anchor)
+    if (!entry?.source || typeof entry.source !== 'object' || entry.source.version === version)
+      continue
+    entry.source = { ...entry.source, version }
+    out.push({ file, raw })
+  }
+  return out
 }
 
 /**

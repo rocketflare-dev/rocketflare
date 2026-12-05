@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { packageSurfacePaths } from '../../src/plugins/convert/places.mjs'
-import { leftSummary, planConvert } from '../../src/plugins/convert/plan.mjs'
+import { leftSummary, nextMajor, planConvert } from '../../src/plugins/convert/plan.mjs'
 import {
   DROPPED_MANIFEST_KEYS,
   deriveDependencies,
@@ -417,6 +417,7 @@ describe('the plan', () => {
             kind: 'plugin',
             anchor: `${W}/plugin.json`,
             paths: [`${W}/**`, `${S}/**`],
+            source: { repo: 'https://example.com/gamma.git', version: '0.3.0', commit: 'abc' },
           },
         ],
       })
@@ -483,6 +484,26 @@ describe('the plan', () => {
     expect(plan.deps.dependencies).toMatchObject({ '@rocketflare/kit-sdk': 'workspace:*' })
     expect(plan.deletes).toEqual(expect.arrayContaining([`${W}/index.ts`, `${S}/index.ts`]))
     expect(plan.problems).toEqual([])
+
+    // A package is the next major, in package.json, plugin.json and the surface record alike, and
+    // records no per-member hashes (decision 10: a plugin declares the kit it runs on).
+    const pluginJson = JSON.parse(String(plan.writes.get(`${PKG}/plugin.json`)))
+    expect(pluginJson.version).toBe('1.0.0')
+    expect(pluginJson).not.toHaveProperty('hashes')
+    expect(pluginJson).not.toHaveProperty('hashesFrom')
+    expect(JSON.parse(String(plan.writes.get(`${PKG}/package.json`))).version).toBe('1.0.0')
+    const record = JSON.parse(String(plan.writes.get('.rocketflare.json')))
+    expect(record.surfaces[0].source).toEqual({
+      repo: 'https://example.com/gamma.git',
+      version: '1.0.0',
+      commit: 'abc',
+    })
+    expect(planConvert(root, 'gamma', { version: '0.4.0' }).manifest.version).toBe('0.4.0')
+    expect([nextMajor('3.18.1'), nextMajor('0.12.0'), nextMajor(undefined)]).toEqual([
+      '4.0.0',
+      '1.0.0',
+      null,
+    ])
 
     // `uses` is one definition: what convert records is what `plugin export` derives from the
     // package as written, the tests' import of the test kit included.

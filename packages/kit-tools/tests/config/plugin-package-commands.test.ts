@@ -21,6 +21,7 @@ import {
   planPackageUpgrade,
   readPackageRelease,
   renderPackagePlan,
+  surfaceVersionEdits,
 } from '../../src/plugins/package/plugin-package.mjs'
 import { deriveNames } from '../../src/setup/internal/rename-lib.mjs'
 import { applyPlan, planOwn } from '../../src/upgrade/own-lib.mjs'
@@ -636,6 +637,21 @@ describe('plugin export and check (a package)', () => {
     } finally {
       writeFileSync(note, was)
     }
+  })
+
+  it('a version bump in the package is the version its surface records', () => {
+    const t = installed()
+    const files = [path.join(t.root, '.rocketflare.json'), path.join(t.root, 'missing.json')]
+    const anchor = `${PKG}/plugin.json`
+    expect(surfaceVersionEdits({ anchor, version: '1.0.0', files })).toEqual([])
+    const edits = surfaceVersionEdits({ anchor, version: '2.0.0', files })
+    expect(edits.map(e => e.file)).toEqual([files[0]])
+    const entry = edits[0].raw.surfaces.find((s: { id: string }) => s.id === ID)
+    expect(entry.source.version).toBe('2.0.0')
+    expect(entry.source.repo).toBe(repo.root)
+    expect(
+      surfaceVersionEdits({ anchor: 'packages/plugin-other/plugin.json', version: '2.0.0', files })
+    ).toEqual([])
   })
 
   it('tells a package source from a tree one', () => {

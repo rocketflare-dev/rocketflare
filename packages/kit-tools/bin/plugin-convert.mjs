@@ -8,8 +8,9 @@
  *                                              what is left for the author by kind; writes nothing
  *     pnpm plugin convert <id> --apply         write it (refused on a dirty tree)
  *
- * Options: `--scope <@scope>` the package's scope (default the kit packages' own); `--allow-dirty`;
- * `--json` the plan as JSON; `--root <dir>` another checkout (tests and tools).
+ * Options: `--scope <@scope>` the package's scope (default the kit packages' own); `--version
+ * <X.Y.Z>` the package's version (default the next major of the tree's); `--allow-dirty`; `--json`
+ * the plan as JSON; `--root <dir>` another checkout (tests and tools).
  *
  * Every check runs before the first write; undo is git's (`git checkout -- . && git clean -fd`).
  * The plan and the writes: `src/plugins/convert/plan.mjs`; the rules: `plugin-convert.mjs`.
@@ -31,10 +32,12 @@ import { DEFAULT_SCOPE } from '../src/plugins/convert/rules.mjs'
 import { dirtyTree } from '../src/repository/git-lib.mjs'
 import { TreeLockBusy, takeTreeLock } from '../src/upgrade/tree-lock.mjs'
 
-const USAGE = `usage: pnpm plugin convert <id> [--apply] [--scope <@scope>] [--allow-dirty] [--json] [--root <dir>]
+const USAGE = `usage: pnpm plugin convert <id> [--apply] [--scope <@scope>] [--version <X.Y.Z>] [--allow-dirty] [--json] [--root <dir>]
 
   Turns the installed tree plugin <id> into packages/plugin-<id>/ and its scaffold.
   Prints the plan and writes nothing; --apply writes it (the git tree must be clean).
+  The package is the next major of the tree's version unless --version names another; its
+  plugin.json records no per-member hashes.
 
 exit: 0 done, nothing left · 1 refused, nothing written · 2 usage · 3 done, items left for the author`
 
@@ -45,6 +48,7 @@ function parseArgs(argv) {
     id: null,
     apply: false,
     scope: DEFAULT_SCOPE,
+    version: null,
     allowDirty: false,
     json: false,
     root: null,
@@ -55,13 +59,16 @@ function parseArgs(argv) {
     if (a === '--apply') args.apply = true
     else if (a === '--allow-dirty') args.allowDirty = true
     else if (a === '--json') args.json = true
-    else if ((a === '--scope' || a === '--root') && argv[i + 1]) {
+    else if ((a === '--scope' || a === '--root' || a === '--version') && argv[i + 1]) {
       args[a.slice(2)] = a === '--root' ? path.resolve(argv[i + 1]) : argv[i + 1]
       i += 1
     } else if (!a.startsWith('-') && args.id === null) args.id = a
     else return { error: `unknown argument '${a}'` }
   }
   if (!args.id) return { error: 'which plugin? pnpm plugin convert <id>' }
+  if (args.version !== null && !/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(args.version)) {
+    return { error: `--version must be X.Y.Z, not '${args.version}'` }
+  }
   if (!/^@[a-z0-9][a-z0-9-._]*$/.test(args.scope.replace(/\/$/, ''))) {
     return { error: `--scope must be an npm scope (@name), not '${args.scope}'` }
   }
@@ -91,7 +98,7 @@ function main(argv) {
   }
   let plan
   try {
-    plan = planConvert(root, args.id, { scope: args.scope })
+    plan = planConvert(root, args.id, { scope: args.scope, version: args.version })
   } catch (error) {
     if (error instanceof ConvertRefusal) {
       console.error(`plugin convert: ${error.message}`)
@@ -126,6 +133,7 @@ function main(argv) {
           left: plan.left,
           leftByKind: left.byKind,
           dependencies: plan.deps,
+          version: plan.version,
           manifest: plan.manifest,
           barrels: plan.barrels,
           surface: plan.surface,

@@ -24,7 +24,6 @@ import {
   specifierLiterals,
   namedSpecifierText as specifierText,
 } from '../../repository/specifiers.mjs'
-import { apiTableHashes, readApiTableState } from '../internal/api-table.mjs'
 import { BARRELS, barrelExportName, barrelTarget, hasBarrelLine } from '../internal/plugin-lib.mjs'
 import {
   APP_WRITTEN_MEMBERS,
@@ -552,8 +551,11 @@ function readPlugin(root, id) {
  * `scope` (the package's scope, default the kit packages' own). Throws a `ConvertRefusal` when the plugin
  * cannot be converted at all; everything a person must settle afterwards is in `left`.
  */
-export function planConvert(root, id, { scope = DEFAULT_SCOPE } = {}) {
+export function planConvert(root, id, { scope = DEFAULT_SCOPE, version = null } = {}) {
   const { host, surface, anchor, manifest, local } = readPlugin(root, id)
+  // A package is a new major of the plugin: its imports, its exports and its shape all change.
+  const was = typeof manifest.version === 'string' ? manifest.version : null
+  const newVersion = version ?? nextMajor(was)
   const packageName = pluginPackageName(id, scope)
   const pkgDir = pluginPackageDir(id)
   const problems = []
@@ -630,19 +632,16 @@ export function planConvert(root, id, { scope = DEFAULT_SCOPE } = {}) {
     ],
     { packages: true }
   )
-  const apiState = readApiTableState(root)
-  const hashes = apiState.table ? apiTableHashes(usesRecord, apiState.table) : {}
+  // No per-member hashes: a package plugin declares the kit it runs on, and its typecheck is the
+  // check (`hashes` and `hashesFrom` are dropped, as `plugin export --no-hashes` drops them).
   const { anchor: _a, ...manifestNoAnchor } = manifest
-  const newManifest = packageManifest(manifestNoAnchor, {
-    packageName,
-    uses: usesRecord,
-    hashes,
-    hashesFrom: Object.keys(hashes).length > 0 ? (apiState.table?.kitVersion ?? null) : null,
-    scaffoldDeps: deps.scaffold,
-  })
+  const newManifest = packageManifest(
+    { ...manifestNoAnchor, ...(newVersion ? { version: newVersion } : {}) },
+    { packageName, uses: usesRecord, hashes: null, hashesFrom: null, scaffoldDeps: deps.scaffold }
+  )
   const pkgJson = pluginPackageJson({
     name: packageName,
-    version: manifest.version ?? '0.0.0',
+    version: newVersion ?? '0.0.0',
     license: manifest.license ?? null,
     exports,
     deps,
@@ -745,6 +744,10 @@ export function planConvert(root, id, { scope = DEFAULT_SCOPE } = {}) {
     ],
     registries: barrels.map(b => b.file),
   })
+  // The record names the version the package now is, as `plugin add` records a release's.
+  if (newVersion && newSurface.source && typeof newSurface.source === 'object') {
+    newSurface.source = { ...newSurface.source, version: newVersion }
+  }
   const recordFile = local ? host.sidecarPath : host.manifestPath
   const record = JSON.parse(fs.readFileSync(recordFile, 'utf8'))
   record.surfaces = (record.surfaces ?? []).map(s =>
@@ -816,10 +819,14 @@ export function planConvert(root, id, { scope = DEFAULT_SCOPE } = {}) {
     writes,
     deletes,
     problems,
-    apiTable: apiState.table
-      ? { kitVersion: apiState.table.kitVersion }
-      : { reason: apiState.reason },
+    version: { was, now: newVersion },
   }
+}
+
+/** `3.18.1` → `4.0.0`, `0.12.0` → `1.0.0`; null for no version or one that is not `X.Y.Z`. */
+export function nextMajor(version) {
+  const m = /^(\d+)\.\d+\.\d+/.exec(version ?? '')
+  return m ? `${Number(m[1]) + 1}.0.0` : null
 }
 
 /**
@@ -1025,7 +1032,12 @@ export function renderConvertPlan(plan, { apply = false } = {}) {
   }
   out.push('')
   out.push(
-    `plugin.json: uses ${Object.values(plan.manifest.uses ?? {}).reduce((n, l) => n + l.length, 0)} members of ${Object.keys(plan.manifest.uses ?? {}).length} kit modules; hashes ${Object.keys(plan.manifest.hashes ?? {}).length}${plan.manifest.hashesFrom ? ` (kit ${plan.manifest.hashesFrom})` : ` (${plan.apiTable.reason ?? 'none recorded'})`}`
+    `plugin.json: uses ${Object.values(plan.manifest.uses ?? {}).reduce((n, l) => n + l.length, 0)} members of ${Object.keys(plan.manifest.uses ?? {}).length} kit modules; no hashes`
+  )
+  out.push(
+    plan.version.now
+      ? `Version: ${plan.version.was ?? '(none)'} → ${plan.version.now} (package.json, plugin.json and the surface record; --version sets another)`
+      : `Version: ${plan.version.was ?? '(none)'} is not X.Y.Z: set one with --version`
   )
   out.push('Barrels:')
   for (const b of plan.barrels) {
@@ -1054,7 +1066,7 @@ export function renderConvertPlan(plan, { apply = false } = {}) {
     'Then: pnpm install; pnpm --filter ' +
       plan.packageName +
       ' typecheck; settle the items left above; complete README.md (its TODO(author) lines);' +
-      ` bump the version to the next major and run pnpm plugin export ${plan.id}.`
+      ` then pnpm plugin export ${plan.packageDir} (its release.json).`
   )
   out.push('Undo: git checkout -- . && git clean -fd')
   return `${out.join('\n')}\n`

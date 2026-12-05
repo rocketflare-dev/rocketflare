@@ -46,10 +46,16 @@ export interface ConvertPlan {
   deletes: string[]
   /** Reasons the plan cannot be applied (checked before the first write). */
   problems: string[]
-  apiTable: { kitVersion: string } | { reason: string }
+  /** The tree plugin's version and the package's (the next major, or `--version`). */
+  version: { was: string | null; now: string | null }
 }
 
-export function planConvert(root: string, id: string, options?: { scope?: string }): ConvertPlan
+export function planConvert(
+  root: string,
+  id: string,
+  options?: { scope?: string; version?: string | null }
+): ConvertPlan
+export function nextMajor(version: string | null | undefined): string | null
 export function leftSummary(plan: Pick<ConvertPlan, 'left'>): {
   total: number
   byKind: Record<string, number>

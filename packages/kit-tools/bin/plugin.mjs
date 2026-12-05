@@ -206,6 +206,7 @@ import {
   readPackageRelease,
   renderPackagePlan,
   renderTreeToPackage,
+  surfaceVersionEdits,
   treeFolders,
   treeToPackageReport,
   unsupportedManifestProblems,
@@ -519,8 +520,11 @@ export const USAGE = `usage: node packages/kit-tools/bin/plugin.mjs <command> [o
                           warn when scaffold.hashes no longer match the scaffold files (re-export
                           before a release). Never in an app, where a differing file is its edit
 
-  export <dir> [--check]  a plugin package folder: write plugin.json \`uses\`/\`hashes\` and its
-                          release.json; --check writes nothing and exits 1 when either is stale
+  export <dir> [--check]  a plugin package folder: write plugin.json \`uses\` and its release.json
+                          (no release note under docs/upgrades/ is listed); \`hashes\` only when
+                          plugin.json already records them, or with --hashes. Installed here, the
+                          surface record takes the package's version. --check writes nothing and
+                          exits 1 when either file is stale
   export <id> <dir>       copy a plugin back out into a plugin repository checkout (authoring);
                           its manifest records \`uses\` re-derived from the source, written to the
                           release manifest AND the anchor copy in the tree, so the two agree.
@@ -5247,7 +5251,14 @@ function cmdExportPackage(dir, args) {
   const { table, reason } = apiTable()
   if (args.hashes === true && !table)
     stop(1, `error: --hashes needs this kit's API table, and there is none: ${reason}.`)
-  const hashes = args.hashes === false || !table ? null : apiTableHashes(uses, table)
+  // A package records hashes only where it already does (the reference plugin, until they go) or
+  // when asked: a converted plugin declares the kit it runs on instead, and keeps none.
+  let recorded = false
+  try {
+    recorded = recordsHashes(JSON.parse(readFileSync(path.join(dir, 'plugin.json'), 'utf8')))
+  } catch {}
+  const wanted = args.hashes ?? recorded
+  const hashes = !wanted || !table ? null : apiTableHashes(uses, table)
   let result
   try {
     result = exportPackage(dir, {
@@ -5275,12 +5286,33 @@ function cmdExportPackage(dir, args) {
     )
     return 1
   }
+  const synced = syncSurfaceVersion(dir, result.pluginJson)
   out(
     result.changed.length === 0
       ? `✔ ${where}: nothing to change`
-      : `✔ ${where}: ${result.changed.join(' and ')} written (${Object.keys(uses).length} kit entries used${hashes ? `, ${Object.keys(hashes).length} hashes` : ''})`
+      : `✔ ${where}: ${result.changed.join(' and ')} written (${Object.keys(uses).length} kit entries used${hashes ? `, ${Object.keys(hashes).length} hashes` : ''})`,
+    ...synced.map(
+      f => `✔ ${path.basename(f)}: ${result.pluginJson.id} recorded at ${result.pluginJson.version}`
+    )
   )
   return 0
+}
+
+/**
+ * A package installed in this checkout: each record of it takes the package's version
+ * (`surfaceVersionEdits`), the sidecar unformatted as `--local` writes it. The files written.
+ */
+function syncSurfaceVersion(dir, pluginJson) {
+  const anchor = path.relative(REPO_ROOT, path.join(dir, 'plugin.json')).split(path.sep).join('/')
+  if (anchor.startsWith('..')) return []
+  const { sidecarPath, manifestPath } = readManifest(REPO_ROOT)
+  const edits = surfaceVersionEdits({
+    anchor,
+    version: pluginJson?.version,
+    files: [sidecarPath, manifestPath].filter(Boolean),
+  })
+  for (const e of edits) writeManifestFile(e.file, e.raw, { format: e.file !== sidecarPath })
+  return edits.map(e => e.file)
 }
 
 /** `plugin check` for one installed plugin package: findings through `add`, as the tree checks report. */
