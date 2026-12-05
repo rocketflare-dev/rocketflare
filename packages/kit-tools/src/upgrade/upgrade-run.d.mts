@@ -21,7 +21,14 @@ export function parseArgs(
     }
   | { help: true }
   | { error: string }
-export function spawnRunner(root: string): Runner
+export function spawnRunner(root: string, options?: { timeoutMs?: number }): Runner
+/** What a `biome check --write --reporter=json` run (`spawnSync`'s result) means. */
+export function biomeOutcome(r: {
+  status: number | null
+  stdout?: string | null
+  stderr?: string | null
+  error?: Error
+}): { status: number; error?: string }
 export function writeEntry(
   root: string,
   w: { path: string; kind: string; bytes?: Buffer | null }

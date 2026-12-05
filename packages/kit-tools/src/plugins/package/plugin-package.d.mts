@@ -15,7 +15,7 @@ export function packageNameProblem(name: unknown, id: string): string | null
 export function packageDirOf(id: string): string
 export function isPackageSource(has: (rel: string) => boolean): boolean
 export function isPackageSurface(surface: unknown): boolean
-export function packageState(surface: any, kitManifest: any): string | null
+export function packageState(surface: any): string | null
 export function pluginWorkDir(root: string, id: string, key: string): string
 
 export interface PackageSource {
@@ -102,7 +102,6 @@ export interface PackagePlan {
   barrels: { path: string; lines: string[]; removed: string[] }[]
   dependencies: { path: string; dependency: string; add: boolean }[]
   records: { path: string; what: string }[]
-  copyOuts: any[]
   tables: string[]
   declarations: string[]
   commands: { id: string; cmd: string; args: string[] }[]
@@ -144,7 +143,7 @@ export function planPackageUpgrade(input: {
   api?: ApiVerdict | null
   /** No longer read: an app's edits to the package are merged, never refused. */
   verify?: any
-  kitManifest: any
+  kitManifest?: any
   today: string
   source: { repo: string | null; commit: string | null }
   recordsFile?: string
@@ -165,7 +164,7 @@ export function planPackageRemove(input: {
   surface: any
   format: Formatter
   force?: boolean
-  kitManifest: any
+  kitManifest?: any
   recordsFile?: string
   sidecar?: string | null
 }): PackagePlan

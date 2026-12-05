@@ -17,15 +17,14 @@ import {
   readPackageRelease,
 } from '../../src/plugins/package/plugin-package.mjs'
 import { deriveNames } from '../../src/setup/internal/rename-lib.mjs'
-import { applyPlan, planOwn } from '../../src/upgrade/own-lib.mjs'
 import { identityFormatter } from '../../src/upgrade/upgrade-plan.mjs'
 import { appTree, ID, PKG, pluginRepo, SUBDIR, V100, V101 } from './fixtures/plugin-repo'
 import {
   type Copy,
+  editInCopy,
   gitIn,
   type Kit,
   kitRepo,
-  patchInCopy,
   renamedCopy,
 } from './fixtures/upgrade-kit'
 import { upgrade } from './fixtures/upgrade-run'
@@ -49,11 +48,11 @@ function scene(): { kit: Kit; copy: Copy } {
 const lock = (copy: Copy) => JSON.parse(copy.read('.rocketflare.lock.json'))
 
 describe('attack: an app edit dropped', () => {
-  it('a package with a saved patch: a direct edit to another file of it survives the upgrade', () => {
+  it('a package with two edited files: both edits survive the upgrade', () => {
     const { kit, copy } = scene()
-    patchInCopy(copy, 'kit-alpha', 'src/alpha.ts', t => t.replace('alpha3 = 3', 'alpha3 = 30'))
-    copy.commit('patch alpha3')
-    // No sealing now: the app edits another file of the same package directly.
+    editInCopy(copy, 'kit-alpha', 'src/alpha.ts', t => t.replace('alpha3 = 3', 'alpha3 = 30'))
+    copy.commit('edit alpha3')
+    // Another file of the same package, edited directly too.
     copy.write(BETA, "export const beta = 'mine'\n")
     copy.commit('edit beta directly')
     // The release does not even touch beta.ts.
@@ -64,14 +63,14 @@ describe('attack: an app edit dropped', () => {
     expect(copy.read(BETA)).toBe("export const beta = 'mine'\n")
   })
 
-  it('a package with a saved patch: a held file is not overwritten while its record stays', () => {
+  it('a package with an edited file: a held file beside it is not overwritten while its record stays', () => {
     const { kit, copy } = scene()
-    patchInCopy(copy, 'kit-alpha', 'src/alpha.ts', t => t.replace('alpha3 = 3', 'alpha3 = 30'))
+    editInCopy(copy, 'kit-alpha', 'src/alpha.ts', t => t.replace('alpha3 = 3', 'alpha3 = 30'))
     copy.write(BETA, "export const beta = 'held'\n")
     const l = lock(copy)
     l.held = { [BETA]: { base: '1.0.0', reason: 'kept on purpose' } }
     copy.write('.rocketflare.lock.json', `${JSON.stringify(l, null, 2)}\n`)
-    copy.commit('patch + held beta')
+    copy.commit('edit + held beta')
     kit.release('1.0.1', { [BETA]: "export const beta = 'two'\n" })
     const r = upgrade(copy, ['--to', '1.0.1', '--apply'])
     expect(r.exitCode, r.out).toBe(0)
@@ -172,7 +171,7 @@ describe('attack: the A1b steps', () => {
 })
 
 describe('attack: a plugin package', () => {
-  it('a package with a saved patch: a direct edit to another file of it survives plugin upgrade', () => {
+  it('a package with two edited files: both edits survive plugin upgrade', () => {
     const repo = pluginRepo()
     repo.publish('1.0.0', V100)
     repo.publish('1.0.1', V101)
@@ -208,17 +207,9 @@ describe('attack: a plugin package', () => {
     expect(add.status, JSON.stringify(add.refusals)).toBe('plan')
     expect(applyPackagePlan({ root: t.root, plan: add, run }).exitCode).toBe(0)
     commit('add orders')
-    const opened = planOwn(t.root, {
-      piece: 'plugin-orders',
-      mode: 'patch',
-      reason: 'Tax rounding the app needs',
-    })
-    expect(opened.status, JSON.stringify(opened)).toBe('plan')
-    applyPlan(t.root, opened)
     t.write(`${PKG}/src/server.ts`, read(`${PKG}/src/server.ts`).replace('total = 1', 'total = 2'))
-    applyPlan(t.root, planOwn(t.root, { piece: 'plugin-orders', mode: 'patch', save: true }))
-    commit('patch')
-    // A direct edit (no sealing) to a file the patch does not cover, and the release does not change.
+    commit('edit server')
+    // A second edited file, which the release does not change.
     t.write(`${PKG}/src/schema.ts`, 'export const ordersItems = { mine: true }\n')
     commit('edit schema directly')
     const installed = installedPackage(t.root, ID)

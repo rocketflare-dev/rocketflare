@@ -334,7 +334,7 @@ function main(argv) {
   // ------------------------------------------------------------- the copy's test tiers
   // A copy owns no kit package yet: its tsconfigs name none of their tests and Biome skips every
   // package whole, the app's form of `gate/test-tiers` (its vitest configs ask the same answer).
-  const asApp = testTiers(REPO_ROOT, { manifest: { app: {}, ownership: {} } })
+  const asApp = testTiers(REPO_ROOT, { manifest: { app: {} } })
   for (const edit of writtenFormEdits(REPO_ROOT, asApp, { read: current })) {
     edits.set(edit.file, edit.text)
   }
@@ -652,7 +652,7 @@ function writeLockOnly() {
   if (existsSync(path.join(REPO_ROOT, LOCK_FILE))) {
     warn(
       `error: ${LOCK_FILE} already exists. It records the copy as born; writing it again would`,
-      '       record later edits as the kit’s. The upgrader and `kit:own` keep it from here.'
+      '       record later edits as the kit’s. `kit:upgrade` and `pnpm plugin` keep it from here.'
     )
     return 1
   }

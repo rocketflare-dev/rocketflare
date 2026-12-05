@@ -22,20 +22,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
 
-const OWNERSHIP = {
-  'kit-mcp': {
-    mode: 'patch',
-    kind: 'fix',
-    reason: 'Fixes the tool list the MCP client reads on reconnect',
-    since: '1.0.0',
-  },
-  'plugin-billing': {
-    mode: 'eject',
-    reason: 'The billing plugin is reshaped for this app’s own invoices',
-    since: '1.0.0',
-  },
-}
-
 let copy: string
 let stateDir: string
 
@@ -84,13 +70,13 @@ beforeAll(() => {
   })
   write(
     '.rocketflare.json',
-    `${JSON.stringify({ kit: { repo: 'https://example.test/kit.git' }, app: { slug: 'acme' }, guard: { enabled: true }, ownership: OWNERSHIP, surfaces: [] }, null, 2)}\n`
+    `${JSON.stringify({ kit: { repo: 'https://example.test/kit.git' }, app: { slug: 'acme' }, guard: { enabled: true }, surfaces: [] }, null, 2)}\n`
   )
   write('apps/web/src/api/index.ts', 'export const app = 1\n')
   write('packages/kit-core/src/db/client.ts', 'export const db = 1\n')
   write('packages/kit-mcp/src/tools.ts', 'export const tools = 1\n')
-  // Plugin packages: installed and sealed (its own release manifest), installed and ejected, and
-  // one the app wrote itself (no release manifest, no lock row).
+  // Plugin packages: two installed from a release (each with its own release manifest), and one
+  // the app wrote itself (no release manifest, no lock row).
   write('packages/plugin-orders/src/server.ts', 'export const orders = 1\n')
   write('packages/plugin-orders/release.json', '{ "format": 1 }\n')
   write('packages/plugin-billing/src/server.ts', 'export const billing = 1\n')
@@ -132,7 +118,6 @@ describe('the guard in a renamed copy', () => {
     expect(reason).toContain('`TEST_KIT_PACKAGES=kit-core pnpm test`')
     expect(reason).toContain('tenantIsolation()')
     expect(reason).toContain('make it again; it will go through')
-    expect(reason).not.toContain('kit:own')
     expect(edit('PreToolUse', rel)).toBeNull()
   })
 
@@ -174,14 +159,9 @@ describe('the guard in a renamed copy', () => {
     }
   })
 
-  it("is silent for a plugin package the app ejected, and for the app's own plugin", () => {
-    expect(edit('PreToolUse', 'packages/plugin-billing/src/server.ts')).toBeNull()
+  it("is silent for the app's own plugin", () => {
     expect(edit('PreToolUse', 'packages/plugin-mine/src/server.ts')).toBeNull()
     expect(edit('PreToolUse', 'packages/plugin-mine/src/new.ts')).toBeNull()
-  })
-
-  it('is silent for a package ownership opens for a patch', () => {
-    expect(edit('PreToolUse', 'packages/kit-mcp/src/tools.ts')).toBeNull()
   })
 
   it('pauses the first edit to steered scaffold with the seam, then lets the retry through', () => {
@@ -224,9 +204,8 @@ describe('the guard in a renamed copy', () => {
     expect(first.decision).toBe('block')
     expect(first.reason).toContain('palette-utility')
     expect(first.reason).toContain('packages/kit-core/src/db/client.ts')
+    expect(first.reason).toContain('packages/kit-mcp/src/tools.ts')
     expect(first.reason).toContain('(Not a blocker.)')
-    // The patched package is the app's to edit.
-    expect(first.reason).not.toContain('packages/kit-mcp/src/tools.ts')
     expect(hook({ hook_event_name: 'Stop', stop_hook_active: true })).toBeNull()
     expect(hook({ hook_event_name: 'Stop', stop_hook_active: false })).toBeNull()
   })
@@ -242,37 +221,11 @@ describe('the guard in a renamed copy', () => {
     const first = hook({ hook_event_name: 'Stop', stop_hook_active: false, session_id: 'plugins' })
     expect(first.decision).toBeUndefined()
     expect(first.systemMessage).toContain('packages/plugin-orders/src/server.ts')
-    expect(first.systemMessage).toContain('TEST_KIT_PACKAGES=kit-core,plugin-orders pnpm test')
+    expect(first.systemMessage).toContain('packages/plugin-billing/src/server.ts')
+    expect(first.systemMessage).toContain(
+      'TEST_KIT_PACKAGES=kit-core,kit-mcp,plugin-billing,plugin-orders pnpm test'
+    )
     expect(first.systemMessage).not.toContain('packages/plugin-mine')
-    expect(first.systemMessage).not.toContain('packages/plugin-billing')
-  })
-
-  it('stops steering once every package in the tree is ejected, and still refuses generated files', () => {
-    const eject = {
-      mode: 'eject',
-      reason: 'This app owns every package as its own code',
-      since: '1.0.0',
-    }
-    write(
-      '.rocketflare.json',
-      `${JSON.stringify({ kit: { repo: 'https://example.test/kit.git' }, app: { slug: 'acme' }, guard: { enabled: true }, ownership: { 'kit-core': eject, 'kit-mcp': eject, 'kit-tools': eject }, surfaces: [] }, null, 2)}\n`
-    )
-    const start = hook({ hook_event_name: 'SessionStart', source: 'startup', session_id: 'left' })
-    expect(start.hookSpecificOutput.additionalContext).toContain('this app has left the kit')
-    const pre = (rel: string) =>
-      hook({
-        hook_event_name: 'PreToolUse',
-        session_id: 'left',
-        tool_name: 'Edit',
-        tool_input: { file_path: path.join(copy, rel), old_string: 'a', new_string: 'b' },
-      })
-    expect(pre('apps/web/src/api/index.ts')).toBeNull()
-    expect(pre('packages/kit-core/src/db/client.ts')).toBeNull()
-    expect(pre('docs/plugin-api.md')?.hookSpecificOutput.permissionDecision).toBe('deny')
-    // Leaving the kit leaves an installed plugin's note: it is released on its own clock.
-    expect(pre('packages/plugin-orders/src/server.ts')?.hookSpecificOutput.permissionDecision).toBe(
-      'deny'
-    )
   })
 
   it('fails open on input it cannot read', () => {

@@ -1,8 +1,8 @@
 /**
  * Does an installed plugin package fit a kit release? `kit:upgrade` asks this of every plugin the
  * app has installed, against the TARGET release, before it writes anything; a plugin that uses a
- * kit member the target removed or broke refuses `--apply` until the plugin is upgraded, ejected
- * or removed. The upgrade never touches a plugin package's bytes, so this is the only way a kit
+ * kit member the target removed or broke is an item in the upgrade's report until the plugin is
+ * upgraded, fixed or removed. The upgrade never touches a plugin package's bytes, so this is the only way a kit
  * upgrade can break one.
  *
  * The comparison itself reads the plugin's recorded `uses` and their signature hashes (its

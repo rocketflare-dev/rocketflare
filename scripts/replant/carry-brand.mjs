@@ -135,7 +135,7 @@ export function carryBrand({ old, pin, now, slug }) {
       leftover(
         `beyond:${kind}`,
         path,
-        `${path}: the app edited it beyond its brand value${nodesOld.length ? ' (the value is carried)' : ''}; in 1.0 the file is ${REST[kind]}, so the rest is an item (a seam, a copy-out or a patch)`,
+        `${path}: the app edited it beyond its brand value${nodesOld.length ? ' (the value is carried)' : ''}; in 1.0 the file is ${REST[kind]}, so the rest is an item (a seam, or an edit to the package file)`,
         unifiedDiff(pin[kind], old[kind], {
           from: `the kit at the pin: ${path}`,
           to: `the app: ${path}`,

@@ -489,16 +489,16 @@ export const USAGE = `usage: node packages/kit-tools/bin/plugin.mjs <command> [o
     --continue           after an --apply that left rejects: once every *.rej is resolved and
                           deleted, finish it — re-apply the idempotent parts and stamp the surface
 
-                          A plugin package: the package replaced whole, a \`kit:own\` patch carried
-                          across (refused, naming the hunks, when it does not apply), the scaffold
-                          by the kit's rule (untouched → replaced, changed → left with the diff,
-                          deleted → stays deleted, new → added); an ejected one is refused
+                          A plugin package: each package file merged with the app's edits (a
+                          conflict keeps the app's file, held in the lock), the scaffold by the
+                          kit's rule (untouched → replaced, changed → left with the diff,
+                          deleted → stays deleted, new → added)
 
   remove <id>             uninstall: delete its directories, its barrel lines and its surface.
                           A plugin package: its package, its scaffold files still as born, barrel
                           lines, dependency, surface and lock row; refused while the plugin's
-                          folders hold files you changed or added, while it is patched or ejected,
-                          or when it is the app's own, unless --force-app-owned
+                          folders hold files you changed or added, or when it is the app's own,
+                          unless --force-app-owned
     --apply / --allow-dirty
     --archive             first write a --custom migration copying its tables into schema 'archive'
     --force-app-owned     with --apply, also delete files under the plugin's appOwned paths that
@@ -802,7 +802,7 @@ function tomlCrons(text) {
 
 /** The crons a plugin stops declaring, net of everything that still needs them. */
 function cronsToDrop(host, before, after, others) {
-  // The kit's crons as THIS checkout's kit units declare them (a patched unit's included), not
+  // The kit's crons as THIS checkout's kit units declare them (an edited unit's included), not
   // the list the kit shipped: a copy that moved the sweep keeps its own expression.
   const kitCrons = kitCronsIn(REPO_ROOT) ?? KIT_CRONS
   const candidates = droppedCrons(before, after, { others, kitCrons })
@@ -3358,10 +3358,9 @@ function cmdList(args, host) {
   if (args.available) return cmdListAvailable(args, host)
   const api = new Map(host.plugins.map(s => [s.id, apiFit(s)]))
   // A shape column only once a plugin package is installed: a tree-only app lists as it did.
-  const raw = rawKitManifest(host)
   const kinds = new Map(
     host.plugins.flatMap(s => {
-      const state = packageState(s, raw)
+      const state = packageState(s)
       return state ? [[s.id, state]] : []
     })
   )
@@ -4823,7 +4822,7 @@ function exportInPlace(id, host, args) {
 const today = () => new Date().toISOString().slice(0, 10)
 const runCommand = (cmd, argv) => spawnSync(cmd, argv, { cwd: REPO_ROOT, stdio: 'inherit' })
 const packageFormatter = work => biomeFormatter(REPO_ROOT, path.join(work, 'stage'))
-/** The raw `.rocketflare.json` (never the sidecar-merged view): ownership and surfaces as written. */
+/** The raw `.rocketflare.json` (never the sidecar-merged view): surfaces as written. */
 const rawKitManifest = host => JSON.parse(readFileSync(host.manifestPath, 'utf8'))
 
 /** `{ plan, work }` printed (or as JSON), and applied when `--apply`. The exit code. */

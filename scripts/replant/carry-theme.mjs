@@ -10,8 +10,8 @@
  * | `ui/index.css` `[data-theme]` blocks and own rules    | `ui/theme.css` (the token blocks), `ui/index.css` (the app's rules) |
  * | `ui/index.html`, `public/assets/theme-init.js`        | the same paths, taken whole when 1.0 left them as the pin had them |
  *
- * A rule the app changed that 1.0 moved into kit-ui's sealed stylesheet is an item (a copy-out, or
- * an override in the app's `ui/index.css`). Every other file of the app that names the old theme
+ * A rule the app changed that 1.0 moved into kit-ui's stylesheet is an item (an edit to that
+ * stylesheet, or an override in the app's `ui/index.css`). Every other file of the app that names the old theme
  * names (the app's own code; an installed plugin's files are the plugin step's) is one item. The
  * `.login-art*` rules are the brand seam's.
  *

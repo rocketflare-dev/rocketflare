@@ -8,7 +8,6 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { legacyRoleFromManifest } from '../../src/database/db-roles'
-import { readOwnership } from '../../src/upgrade/ownership.mjs'
 import {
   KIT_MANIFEST_FORMAT,
   kitManifestProblem,
@@ -95,11 +94,10 @@ describe('the replanted record', () => {
     else expect(found).toMatch(problem)
   })
 
-  it('leaves the format at 1, and the other readers pass over it', () => {
+  it('leaves the format at 1, and a retired key beside it is passed over', () => {
     expect(KIT_MANIFEST_FORMAT).toBe(1)
     const manifest = { format: 1, ownership: {}, overrides: {}, replanted: GOOD }
     expect(kitManifestProblem(manifest)).toBeNull()
-    expect(readOwnership(manifest).problems).toEqual([])
   })
 })
 

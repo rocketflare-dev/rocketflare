@@ -125,7 +125,7 @@ describeDocumentsRoutes({
 - Case ids are public names. A renamed case keeps its old key for a release through
   `ROUTE_CASE_ALIASES` (the waiver resolves, with a warning naming the new key).
 - Only the route suites take waivers. The platform, driver, roles and unit-hooks suites prove what
-  the kit's sealed code relies on: one of theirs that fails is a defect, not a choice.
+  the kit's code relies on: one of theirs that fails is a defect, not a choice.
 
 `tests/config/route-cases.test.ts` keeps the table equal to the suites (every case listed, none
 marked weaker than its test shows: a 401 is authentication at least, a 403 a permission) and

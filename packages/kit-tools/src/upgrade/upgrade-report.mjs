@@ -91,7 +91,6 @@ export function pluginLines(plan) {
   return (plan.plugins ?? []).map(p => {
     const name = `${p.id}${p.version ? ` ${p.version}` : ''} (${code(`packages/${p.package}`)})`
     if (p.status === 'compatible') return `- ${name}: fits ${plan.to}`
-    if (p.status === 'ejected') return `- ${name}: ejected, not compared (${p.reason})`
     if (p.status === 'cannot-compare')
       return `- ${name}: warning, cannot compare: ${p.reason ?? 'no reason given'}`
     const members = p.members.map(m => `${code(m.member)} (${m.change})`).join(', ')
@@ -268,36 +267,6 @@ export function reportMarkdown(plan, { diffDir, run = null } = {}) {
     ],
     "A file the app had not changed is the release's; one it changed was merged three ways with the release's change."
   )
-  section(
-    'Patched packages',
-    list(p.patched, s => {
-      if (s.unsaved)
-        return `${s.id}: opened for a patch with nothing saved; merged like any other package`
-      if (s.merged)
-        return `${s.id}: ${code(`patches/${s.id}.patch`)} was not re-applied: the app's files already hold it, so they were merged with the release's change one by one (see the files above); the patch file is left as it was and no longer describes the package`
-      const drift = s.drift.length
-        ? `; moved: ${s.drift.map(d => `${d.file} (${d.offsets.map(o => (o > 0 ? `+${o}` : `${o}`)).join(', ')} lines)`).join('; ')}`
-        : '; every hunk where it was'
-      return `${s.id}: the package replaced, then ${code(`patches/${s.id}.patch`)} applied to ${s.files.join(', ')}${drift}${s.resaved ? '; the patch saved again against the new release' : ''}`
-    })
-  )
-  section(
-    'Ejected packages (not touched)',
-    list(p.ejected, s =>
-      s.diff
-        ? `${s.id}: the release changed ${s.changed} file${s.changed === 1 ? '' : 's'}; the kit's diff is ${at(s.diff)}`
-        : `${s.id}: the release did not change it`
-    )
-  )
-  section(
-    'Copied-out files whose original changed',
-    list(plan.copyOuts, c =>
-      c.change === 'removed'
-        ? `${code(c.to)} (from ${code(`packages/${c.key}`)}): the release no longer ships the original; the diff is ${at(c.diff)}`
-        : `${code(c.to)} (from ${code(`packages/${c.key}`)}): the original changed; the diff is ${at(c.diff)}`
-    ),
-    "The app's copy was not touched. Read the diff and carry over what applies."
-  )
   const s = plan.scaffold
   section(
     'Scaffold files replaced',
@@ -368,14 +337,6 @@ export function reportMarkdown(plan, { diffDir, run = null } = {}) {
         d.packages,
         x => `${x.package}: ${x.name} ${x.from ?? '(none)'} → ${x.to ?? '(removed)'}`
       ),
-      ...list(d.overrides, o =>
-        o.caughtUp
-          ? `override ${o.name} ${o.version}: the release now tests with it too; the override can go`
-          : `override ${o.name} ${o.version}: kept (the release tests with ${o.release.join(', ') || 'none'})`
-      ),
-      ...(d.overridesCarried?.length
-        ? [`- carried into pnpm-workspace.yaml: ${d.overridesCarried.map(code).join(', ')}`]
-        : []),
       ...list(d.packageJson, x =>
         x.add
           ? `${code(x.file)}: the release adds a dependency on ${x.name} (${x.spec}); add it`

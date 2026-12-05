@@ -534,7 +534,7 @@ export function pluginReadme({ name, label, kitPackages, folders, exports, scaff
   out.push(
     '## Testing it',
     '',
-    'The engine’s tests are in `tests/<project>/` and run in the plugin repository’s CI (and in an app only when the package is patched or ejected). `pnpm --filter <name> typecheck` compiles the package alone.',
+    'The engine’s tests are in `tests/<project>/` and run in the plugin repository’s CI (and in an app only when asked: `TEST_KIT_PACKAGES=<package> pnpm test`). `pnpm --filter <name> typecheck` compiles the package alone.',
     ''
   )
   if (guidance.length > 0) {

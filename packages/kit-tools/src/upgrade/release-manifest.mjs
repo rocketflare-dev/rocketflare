@@ -7,9 +7,9 @@
  *   each package was tested with (from `pnpm-lock.yaml`). It ships inside kit-tools, so it is
  *   available offline and swapped whole by an upgrade. It does not list itself.
  * - **The lock file**, `.rocketflare.lock.json` (a copy only; the kit repository has none): the
- *   manifest's own hash, every package's digest as shipped (and, once patched, as patched), and
- *   the hash of every scaffold file as the copy was born or last upgraded. Written by the rename,
- *   `kit:own` and `kit:upgrade`; `kit:verify --save` rewrites its package half and keeps the rest.
+ *   manifest's own hash, every package's digest as shipped, the hash of every scaffold file as the
+ *   copy was born or last upgraded, and the package files an upgrade held. Written by the rename
+ *   and `kit:upgrade`; `pnpm plugin add|upgrade|remove` rewrite their plugin's row.
  *
  * **The hash rule.** sha256 of a file's bytes as git stores them, as 64 lowercase hex digits. On a
  * checkout git does not rewrite, those are the bytes on disk; a checkout whose line endings git
@@ -64,8 +64,7 @@ export const PACKAGES_DIR = 'packages'
 /**
  * A sealed package id, which is its folder name under `packages/`: a kind's prefix (`kit-`, the
  * kit's blocks; `plugin-`, a plugin's engine) and a name, lowercase words joined by `-`. The one
- * definition: the ownership ids, `kit:verify`, `kit:own`, the upgrader, the test tiers and the
- * rename all read it, through `sealedPackageOf` and `packageKindOf` where they can.
+ * definition: `kit:verify`, the upgrader, the guard, the test tiers and the rename all read it, through `sealedPackageOf` and `packageKindOf` where they can.
  */
 export const SEALED_PACKAGE_RE = new RegExp(
   `^(?:${Object.values(PACKAGE_KINDS).join('|')})[a-z0-9]+(?:-[a-z0-9]+)*$`
@@ -81,8 +80,6 @@ export const PLUGIN_RELEASE_FILE = 'release.json'
 export const PLUGIN_SCAFFOLD_DIR = 'scaffold'
 export const LOCK_FILE = '.rocketflare.lock.json'
 export const KIT_MANIFEST = '.rocketflare.json'
-/** Where `kit:own <package> patch --save` writes a package's patch: `patches/<package>.patch`. */
-export const PATCHES_DIR = 'patches'
 
 /** Folders and files a walk without git leaves out: what the kit's `.gitignore` ignores there. */
 export const WALK_SKIP = Object.freeze([
@@ -111,11 +108,11 @@ export const GENERATED_FILES = Object.freeze([
  * birth as a record, not as kit code: the copy's own manifest and lock, the dependency lockfile
  * pnpm writes, its `CHANGELOG.md` (the rename starts it empty: the app's own releases), the app's
  * migration journal (a release never changes one: `db:generate` writes the app's next migration),
- * the app's recorded patches, and the generated files above.
+ * and the generated files above.
  */
 export const SCAFFOLD_EXCLUDED = Object.freeze({
   files: [KIT_MANIFEST, LOCK_FILE, 'pnpm-lock.yaml', 'CHANGELOG.md', ...GENERATED_FILES],
-  prefixes: ['apps/web/migrations/', `${PATCHES_DIR}/`],
+  prefixes: ['apps/web/migrations/'],
 })
 
 /**
@@ -131,7 +128,7 @@ export function isScaffoldPath(rel) {
 const MANIFEST_PURPOSE =
   'The sealed packages as this kit release shipped them: read by `pnpm kit:verify`, replaced whole by an upgrade. Generated: never edit it.'
 const LOCK_PURPOSE =
-  'This app as it was born or last upgraded: the release manifest it verifies against, its packages as shipped or patched, its scaffold files as born. Written by the rename, `kit:own` and `kit:upgrade`: never edit it.'
+  'This app as it was born or last upgraded: the release manifest it verifies against, its packages as shipped, its scaffold files as born, and the package files an upgrade held. Written by the rename, `kit:upgrade` and `pnpm plugin`: never edit it.'
 
 // ------------------------------------------------------------------ hashing
 
@@ -547,7 +544,7 @@ function readRecord(abs, label) {
  * Why a manifest's `packages` cannot be trusted as paths, or null: a package id that is not a
  * sealed package's, a package with no files, a file key that is not a plain package-relative path
  * (`..`, absolute, a backslash, `.git`), or two keys one case-insensitive disk cannot hold apart.
- * A file key becomes a path `kit:own` restores and the upgrader writes, so a manifest that names
+ * A file key becomes a path the upgrader writes, so a manifest that names
  * one outside its package is refused before anything reads it as a path.
  */
 function packagesProblem(packages, label) {
@@ -613,7 +610,7 @@ const PLUGIN_MANIFEST_PURPOSE =
  * Why `rel`, an app path a plugin's scaffold lays a file at, may not be one, or null: the path
  * rule (`repoPathProblem`), and none of the places a plugin never writes: inside `packages/` (a
  * sealed package's or another plugin's), or a record the app keeps (`SCAFFOLD_EXCLUDED`: the
- * manifests, the lock, the lockfile, migrations, patches).
+ * manifests, the lock, the lockfile, migrations).
  */
 export function scaffoldPathProblem(rel) {
   const bad = repoPathProblem(rel)
@@ -931,7 +928,7 @@ export function hashScaffold(root, files = scaffoldFiles(root)) {
 
 /**
  * A lock: the release it verifies against (`manifestText`, the manifest's bytes), the package half
- * (`packages`: `{ [id]: { shipped, patched? } }`), the scaffold half (`scaffold`) and the package
+ * (`packages`: `{ [id]: { shipped } }`), the scaffold half (`scaffold`) and the package
  * files the app holds against a release (`held`: `{ [path]: { base, reason } }`, written by an
  * upgrade whose merge of the file conflicted; absent when none is held). Keys a later kit-tools
  * wrote and this one does not know survive in `extra`.
@@ -959,11 +956,12 @@ export function buildLock({
   const kept = Object.fromEntries(Object.entries(extra).filter(([key]) => !known.includes(key)))
   const ordered = {}
   for (const id of Object.keys(packages).sort(byteOrder)) {
-    const { shipped, patched, ...rest } = packages[id]
-    ordered[id] = { shipped, ...(patched ? { patched } : {}), ...rest }
+    // A 1.0 pre-release lock may carry a patched digest: no tool reads one now.
+    const { shipped, patched: _retired, ...rest } = packages[id]
+    ordered[id] = { shipped, ...rest }
   }
-  // The plugins half is carried as it is: only `plugin add|upgrade|remove` and `kit:own` on a
-  // plugin package write it (`setLockPlugin`, `setLockPackages`), never a kit upgrade or `--save`.
+  // The plugins half is carried as it is: only `plugin add|upgrade|remove` write it
+  // (`setLockPlugin`), never a kit upgrade.
   const pluginsHalf = plugins !== undefined ? plugins : extra.plugins
   const heldHalf = held !== undefined ? held : extra.held
   return {
@@ -1008,46 +1006,10 @@ export function readLock(root) {
   return { lock: read.value, text: read.text }
 }
 
-/**
- * Rewrite the patched digests of the packages named, leaving the rest of the lock as it is:
- * `{ [id]: { patched: digest } }` records a saved patch, `{ [id]: { patched: null } }` drops one. A
- * kit package's is in the `packages` half; a plugin package's (`plugin-<id>`) in its `plugins` row,
- * which must exist (a plugin with no row is not installed: nothing is written for it). What
- * `kit:own` writes after it saves or releases a patch; it never touches a manifest's hash, a
- * plugin's `shipped` or the scaffold half. `{ written }`, or `{ error, message }` (no lock).
- */
-export function setLockPackages(root, changes) {
-  const read = readLock(root)
-  if ('error' in read) return read
-  const packages = { ...(read.lock.packages ?? {}) }
-  const plugins = read.lock.plugins ? { ...read.lock.plugins } : undefined
-  const setPatched = (row, change) => {
-    const next = { ...row }
-    if (change.patched === null) delete next.patched
-    else if (typeof change.patched === 'string') next.patched = change.patched
-    return next
-  }
-  for (const [id, change] of Object.entries(changes)) {
-    const pluginId = pluginIdOf(id)
-    if (pluginId !== null && plugins?.[pluginId] && !(id in packages)) {
-      plugins[pluginId] = orderPluginRow(setPatched(plugins[pluginId], change))
-      continue
-    }
-    if (pluginId !== null && !(id in packages)) continue
-    packages[id] = setPatched(packages[id] ?? {}, change)
-  }
-  const ordered = {}
-  for (const id of Object.keys(packages).sort(byteOrder)) {
-    const { shipped, patched, ...rest } = packages[id]
-    ordered[id] = { shipped, ...(patched ? { patched } : {}), ...rest }
-  }
-  const text = formatLock({ ...read.lock, packages: ordered, ...(plugins ? { plugins } : {}) })
-  if (text !== read.text) writeFileSync(path.join(root, LOCK_FILE), text)
-  return { written: text !== read.text ? LOCK_FILE : null }
-}
-
 /** The order a lock `plugins` row's known fields are written in; unknown ones follow. */
-const PLUGIN_ROW_ORDER = ['version', 'source', 'manifest', 'shipped', 'patched', 'scaffold']
+const PLUGIN_ROW_ORDER = ['version', 'source', 'manifest', 'shipped', 'scaffold']
+/** A row's fields no tool reads now, dropped when it is written. */
+const RETIRED_ROW_FIELDS = ['patched']
 
 /** A `plugins` row with its fields in the written order and its scaffold sorted. */
 export function orderPluginRow(row) {
@@ -1057,7 +1019,7 @@ export function orderPluginRow(row) {
     out[field] = field === 'scaffold' ? sortedHashes(row[field]) : row[field]
   }
   for (const [field, value] of Object.entries(row))
-    if (!(field in out) && value != null) out[field] = value
+    if (!(field in out) && value != null && !RETIRED_ROW_FIELDS.includes(field)) out[field] = value
   return out
 }
 
@@ -1087,11 +1049,6 @@ export function lockPluginRow(lock, id) {
   const pluginId = pluginIdOf(id)
   const row = pluginId === null ? null : lock?.plugins?.[pluginId]
   return row && typeof row === 'object' ? row : null
-}
-
-/** The digest the lock records for package `id` as patched, from whichever half holds it. */
-export function lockPatchedOf(lock, id) {
-  return (lockPluginRow(lock, id) ?? lock?.packages?.[id])?.patched ?? null
 }
 
 /**

@@ -11,7 +11,7 @@
  *   (`deferred`) or waiting on the owner (`owner`) are skipped; `--id` takes one back.
  *
  * Each kind prints what it needs: an edit to sealed code, its old diff, its 1.0 file, the
- * ladder with the evidence for each rung and the exact `kit:own` commands; a scaffold edit, its
+ * ladder with the evidence for each rung; a scaffold edit, its
  * three-way proposal (written beside the state); a test, its three texts; an import, the rewriter's
  * finding; a carry leftover, what the carry could not do. Then the acceptance and the `done`
  * command. Kit repository only.
@@ -31,7 +31,6 @@ import {
   nearestTests,
   obsoleteEvidence,
   orderedOpen,
-  ownPiece,
   pendingPhases,
   RUNGS,
   readDiff,
@@ -164,13 +163,6 @@ async function render(state, wt, item, ctx) {
       L.push(
         `  recorded in the copy's localEdits (${s.recorded.kind ?? 'no kind'}): ${s.recorded.reason ?? 'no reason recorded'}`
       )
-      if (home?.package) {
-        L.push(
-          existsSync(path.join(wt, 'patches', `${home.package}.patch`))
-            ? `  ${home.package} has a patch file now (patches/${home.package}.patch, another item's): its record stays; patch this edit into it, or close it at another rung`
-            : `  the provenance carry made it a patch record on ${home.package} (no patch file yet): closed at another rung, and no other item patches ${home.package}, take the record out of .rocketflare.json \`ownership\` in this item`
-        )
-      }
     }
     const diff = readDiff(s.diff)
     L.push(
@@ -212,7 +204,6 @@ async function render(state, wt, item, ctx) {
     const ev = obsoleteEvidence(s.diff, tenFile)
     const seams = seamHints(item)
     const moves = ctx.linked.filter(i => i.kind === 'import-app-added-to-kit-module')
-    const piece = ownPiece(home)
     L.push(
       '',
       'The ladder: stop at the first rung that fits (loop.md beside the skill says how to decide):'
@@ -240,22 +231,13 @@ async function render(state, wt, item, ctx) {
         "  3 move      no own code imports a name the copy added here; if the edit only adds the app's own code, move it to an app file"
       )
     }
-    if (piece && home.tier === 'public') {
-      L.push(`  4 copy-out  pnpm kit:own ${piece} copy-out --apply`)
-    } else if (piece) {
-      L.push(
-        `  4 copy-out  not offered: ${piece} is ${home.tier ?? 'not exported'} (copy-out takes a public module only)`
-      )
-    } else L.push('  4 copy-out  not offered: no sealed home')
     if (home?.package) {
-      const owned = ctx.ownership?.[home.package]
       const tests = nearestTests(wt, home)
       L.push(
-        `  5 patch     ${owned?.mode === 'patch' ? `${home.package} is already patched: edit ${home.path}, then` : `pnpm kit:own ${home.package} patch --reason "<why, in the app's words>" [--kind fix|change] --apply; edit ${home.path}; then`} pnpm kit:own ${home.package} patch --save --apply`
+        `  4 edit      re-make the edit on ${home.path} directly: the app's from now on, merged by every kit upgrade`
       )
       if (tests.length) L.push(`              its nearest tests: ${tests.join(', ')}`)
-    } else L.push('  5 patch     not offered: no sealed home')
-    L.push(`  6 eject     the owner's decision only: ${done('--owner "<the question>"')}`)
+    } else L.push('  4 edit      not offered: no 1.0 home to edit')
     if (ctx.linked.length) {
       L.push(
         '',
@@ -268,7 +250,7 @@ async function render(state, wt, item, ctx) {
       'no error in the files this item touched,',
       'and the narrowest test: a patched package’s own tests (`pnpm test api|config packages/<package>/tests/<file>`), else the app test that',
       'uses the behaviour. Obsolete: show the 1.0 lines that do it, and change nothing.',
-      `Close: ${done(`--rung <${RUNGS.slice(0, 5).join('|')}> --note "<the intent, in one line>"${ctx.linked.length ? ' [--also <id>]…' : ''}`)}`,
+      `Close: ${done(`--rung <${RUNGS.join('|')}> --note "<the intent, in one line>"${ctx.linked.length ? ' [--also <id>]…' : ''}`)}`,
       '       (obsolete: add --nothing; a rung that needs the owner: --owner "<question>" instead)'
     )
     return L
@@ -522,18 +504,10 @@ export async function main(argv, io = consoleIo()) {
     item.state = 'doing'
     writeState(state)
   }
-  const ownership = (() => {
-    try {
-      return JSON.parse(readFileSync(path.join(wt, '.rocketflare.json'), 'utf8')).ownership ?? {}
-    } catch {
-      return {}
-    }
-  })()
   return show(io, parsed, state, wt, item, {
     open: orderedOpen(state.items).length,
     linked: linkedItems(state, item),
     inventory,
-    ownership,
     resumed,
     dirty,
   })

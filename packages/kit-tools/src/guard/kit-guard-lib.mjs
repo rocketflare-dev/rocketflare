@@ -13,24 +13,14 @@
  *   installed plugin's package) is paused once with a note (prefer the public API or the scaffold;
  *   an edit here is merged on upgrade; the command that runs the package's tests), and the retry
  *   goes through; so is the first edit to a steered scaffold file, with the seam that usually fits.
- *   At Stop, package files changed by other means (Bash) are a notice, never a hold; an ownership
- *   record without a good reason holds the turn once. On in a copy (`app != null`) or with
- *   `ROCKETFLARE_GUARD=1`. In an app that has left the kit (every package ejected, `leftTheKit`)
- *   no upgrade is taken, so steering stops by itself; generated files are still refused, as the
- *   app's own commands still write them.
+ *   At Stop, package files changed by other means (Bash) are a notice, never a hold. On in a copy
+ *   (`app != null`) or with `ROCKETFLARE_GUARD=1`.
  *
  * `guard.enabled: false` in `.rocketflare.json`, or `ROCKETFLARE_GUARD=0`, turns both off.
  */
 
 import { formatFinding } from '../design/ui-lint.mjs'
 import { matchesAny } from '../upgrade/internal/upgrade-lib.mjs'
-import {
-  LEFT_THE_KIT_LINE,
-  leftTheKit,
-  ownershipProblems,
-  PACKAGE_MODES,
-  reasonProblems,
-} from '../upgrade/ownership.mjs'
 import { packageKindOf, sealedPackageOf } from '../upgrade/release-manifest.mjs'
 import { GUARD_RULES, SEAM_ADVICE, TIER_ORDER } from './internal/kit-guard-rules.mjs'
 
@@ -44,21 +34,13 @@ const TESTS_ENV = 'TEST_KIT_PACKAGES'
 
 // ------------------------------------------------------------------ activation
 
-/**
- * `{ lint, core, left }` — which halves run, and whether the app has left the kit (every kit
- * package in `packages` ejected: the core half then refuses generated files only). `env` is
- * `process.env`-shaped; `packages` the kit packages in the tree.
- */
-export function guardSettings(manifest, env = {}, packages = []) {
+/** `{ lint, core }` — which halves run. `env` is `process.env`-shaped. */
+export function guardSettings(manifest, env = {}) {
   if (env.ROCKETFLARE_GUARD === '0' || manifest?.guard?.enabled === false) {
-    return { lint: false, core: false, left: false }
+    return { lint: false, core: false }
   }
   const copy = manifest != null && manifest.app != null
-  return {
-    lint: true,
-    core: copy || env.ROCKETFLARE_GUARD === '1',
-    left: copy && leftTheKit(manifest, packages),
-  }
+  return { lint: true, core: copy || env.ROCKETFLARE_GUARD === '1' }
 }
 
 // ------------------------------------------------------------------ paths
@@ -104,21 +86,14 @@ export function sealedPieceOf(rel) {
 }
 
 /**
- * Whether the guard lets the app edit package `id` freely: `ownership` records it as patched or
- * ejected, or it is a plugin package the app wrote itself (`appOwned(id)`: no release manifest and
- * no lock row, so nothing seals it).
+ * Whether the guard leaves package `id` alone: a plugin package the app wrote itself
+ * (`appOwned(id)`: no release manifest and no lock row, so no release ships it).
  */
-function openPackage(manifest, id, appOwned) {
-  return ownsPackage(manifest, id) || (packageKindOf(id) === 'plugin' && appOwned(id) === true)
+function openPackage(id, appOwned) {
+  return packageKindOf(id) === 'plugin' && appOwned(id) === true
 }
 
 const NO_APP_PLUGINS = () => false
-
-/** True when `ownership` makes the package the app's to edit: patched (opened) or ejected. */
-export function ownsPackage(manifest, id) {
-  const record = manifest?.ownership?.[id]
-  return record != null && PACKAGE_MODES.includes(record.mode)
-}
 
 /** The seam advice for a path inside a sealed package: the first `SEAM_ADVICE` entry it matches. */
 export function seamAdviceFor(rel, advice = SEAM_ADVICE) {
@@ -183,15 +158,13 @@ export function generatedReason(rule, rel) {
 }
 
 /** The SessionStart context: what the guard does, in about ten lines. */
-export function sessionStartText({ core, left = false }) {
+export function sessionStartText({ core }) {
   const lines = [
     'This repository has a guard (packages/kit-tools/bin/guard.mjs, Claude Code hooks).',
     'UI: edits under apps/web/src/ui/** and plugins/*/ui/** are checked against .claude/rules/kit/ui.md',
     '"Visual quality" (`pnpm design:lint`); read docs/design/DESIGN.md first if it exists.',
   ]
-  if (core && left) {
-    lines.push(LEFT_THE_KIT_LINE)
-  } else if (core) {
+  if (core) {
     lines.push(
       'The kit packages (packages/kit-*) and installed plugin packages (packages/plugin-*) are the kit',
       "release's code. Extend them through their seams first (unit slots, `@rocketflare/kit-sdk`, public",
@@ -283,9 +256,8 @@ export function parsePorcelain(text) {
  * and is left alone. A generated path is always denied. A package path (new or not) and a steer
  * path are paused once: the first edit in a session is denied with the note (`packageNote`) or the
  * seam guidance, and the path is recorded as steered in the returned state, so the retry goes
- * through (the hook must save that state before it answers). A package `ownership` records as
- * patched or ejected, and a plugin package the app wrote itself (`appOwned`, asked only for such a
- * path), get no note.
+ * through (the hook must save that state before it answers). A plugin package the app wrote
+ * itself (`appOwned`, asked only for such a path) gets no note.
  */
 export function preToolDecision({
   rel,
@@ -303,7 +275,7 @@ export function preToolDecision({
   const repo = manifest?.kit?.repo ?? null
   if (tier === 'sealed') {
     const piece = sealedPieceOf(rel)
-    if (piece && openPackage(manifest, piece.id, appOwned)) return { decision: null, state: next }
+    if (piece && openPackage(piece.id, appOwned)) return { decision: null, state: next }
     if (next.steered.includes(rel)) return { decision: null, state: next }
     next.steered.push(rel)
     return {
@@ -311,7 +283,7 @@ export function preToolDecision({
       state: next,
     }
   }
-  if (tier !== 'steer' || !exists || settings.left) return { decision: null, state: next }
+  if (tier !== 'steer' || !exists) return { decision: null, state: next }
   if (next.steered.includes(rel)) return { decision: null, state: next }
   next.steered.push(rel)
   const reason = steerGuidance(rule, rel, { repo })
@@ -332,23 +304,16 @@ export function postToolDecision({ rel, findings, state, settings }) {
 }
 
 /**
- * The core half of the Stop check: `{ text, keys, notice, noticeKeys }`. `text` (null when there
- * is nothing to ask) holds the turn; `notice` (null when there is nothing to say) never does.
- *
- * - Kit package files changed in this tree (modified, added, deleted): a notice naming them, that
- *   an upgrade merges them, and the command that runs their packages' tests.
- * - An `ownership` record that is malformed, or a patch or eject whose reason does not say what
- *   and why: name it, and ask for the reason.
- * - A `localEdits` key still present: `pnpm kit:own` converts it.
+ * The core half of the Stop check: `{ notice, noticeKeys }`, never a hold. Kit package files
+ * changed in this tree (modified, added, deleted): a notice naming them, that an upgrade merges
+ * them, and the command that runs their packages' tests. `notice` is null when there are none.
  */
 export function coreStopProblems(changes, manifest, appOwned = NO_APP_PLUGINS) {
-  const keys = []
-  const sections = []
   const edited = []
   for (const { status, path } of changes) {
     if (status === '!!') continue
     const piece = sealedPieceOf(path)
-    if (!piece || openPackage(manifest, piece.id, appOwned)) continue
+    if (!piece || openPackage(piece.id, appOwned)) continue
     if (classifyGuardPath(path, manifest).tier !== 'sealed') continue
     edited.push(path)
   }
@@ -362,48 +327,13 @@ export function coreStopProblems(changes, manifest, appOwned = NO_APP_PLUGINS) {
       `\`pnpm kit:verify\` lists them. Their packages' own tests are not in the gate: \`${packageTestCommand(ids.join(','))}\`.`,
     ].join('\n')
   }
-  const ownership = manifest?.ownership
-  const records = []
-  for (const problem of ownershipProblems(ownership)) records.push(`  ${problem}`)
-  if (ownership && typeof ownership === 'object' && !Array.isArray(ownership)) {
-    for (const [key, record] of Object.entries(ownership)) {
-      if (!record || !PACKAGE_MODES.includes(record.mode) || typeof record.reason !== 'string')
-        continue
-      for (const problem of reasonProblems(record.reason))
-        records.push(`  ownership["${key}"]: ${problem}`)
-    }
-  }
-  if (records.length > 0) {
-    keys.push(...records.map(r => `record:${r.trim()}`))
-    sections.push(
-      [
-        '.rocketflare.json `ownership` needs a better record:',
-        ...records,
-        'Write each reason from this conversation: what the app changed in the package and why',
-        '("user asked" is not a reason), and show the records to the person in your final message.',
-      ].join('\n')
-    )
-  }
-  if (Array.isArray(manifest?.localEdits)) {
-    keys.push('localEdits')
-    sections.push(
-      '.rocketflare.json still has `localEdits`, which the kit no longer reads: run `pnpm kit:own` to see it converted to `ownership`, then `pnpm kit:own --apply`.'
-    )
-  }
-  return {
-    text: sections.length ? sections.join('\n\n') : null,
-    keys,
-    notice,
-    noticeKeys: edited.map(p => `package:${p}`),
-  }
+  return { notice, noticeKeys: edited.map(p => `package:${p}`) }
 }
 
 /**
  * Stop: `{ block: reason | null, notice: text | null }` and the next state.
  *
  * - UI bans in changed files hold the Stop once (for a given set of bans).
- * - `ownership` records with no good reason hold it once (for a given set), asking the agent to
- *   write the reason and show it to the person.
  * - Kit package files changed in this tree (through Bash, which the PreToolUse note never sees)
  *   never hold it: they are said once (for a given set), beside a block or as a notice.
  * - Reflexes never hold it: they are asked once — inside a block that happens anyway, or as a
@@ -439,11 +369,6 @@ export function stopDecision({
   const notices = []
   if (settings.core) {
     const core = coreStopProblems(changes, manifest, appOwned)
-    const coreFp = fingerprint(core.keys)
-    if (core.text && !next.stopBlocked.includes(`core\n${coreFp}`)) {
-      next.stopBlocked.push(`core\n${coreFp}`)
-      parts.push(core.text)
-    }
     const packagesFp = `packages\n${fingerprint(core.noticeKeys)}`
     if (core.notice && !next.reflexAsked.includes(packagesFp)) {
       next.reflexAsked.push(packagesFp)

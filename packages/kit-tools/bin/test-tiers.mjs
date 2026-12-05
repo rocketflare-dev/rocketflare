@@ -9,7 +9,7 @@
  *                                                       and its installed packages
  *
  * The written forms follow the kind of repository (the kit typechecks every package's tests; an
- * app none, and Biome skips every package) and the installed plugin packages, never `ownership`.
+ * app none, and Biome skips every package) and the installed plugin packages.
  * The rename and `plugin add|upgrade|remove` run `--write`.
  */
 import { writeFileSync } from 'node:fs'

@@ -45,7 +45,7 @@ import { itemId } from './classify.mjs'
  */
 export const ITEM_KINDS = Object.freeze({
   internal:
-    'the name is kit-internal in 1.0 (another kit package may import it, an app may not): climb the ladder (the public form through the injected context, a seam, then copy-out, patch or eject)',
+    'the name is kit-internal in 1.0 (another kit package may import it, an app may not): climb the ladder (the public form through the injected context, a seam, then an edit to the package file)',
   private:
     'the name lives in a module of a sealed package that no entry exports, or is no longer exported at all: use its public form if the item names one, else climb the ladder',
   moved:

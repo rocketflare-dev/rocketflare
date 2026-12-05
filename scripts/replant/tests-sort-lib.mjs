@@ -22,7 +22,7 @@
  *                                        the app's and are extracted as in 6 first
  *   5. a package home, and the copy's version imports a sealed kit file it edited
  *                                        an item linked to that edit's item: the test travels
- *                                        with its patch or copy-out
+ *                                        with its edit
  *   6. a package home, and the copy added whole `describe`/`it`/`test` blocks (a title the kit's
  *      file at the pin does not have)    those blocks extracted, through the parser, to an own
  *                                        test file beside the old path (`<name>.app.test.ts`);

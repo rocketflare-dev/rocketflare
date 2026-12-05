@@ -1,10 +1,10 @@
 /**
  * Every way `pnpm kit:upgrade` refuses, and what it leaves: a refusal says why, names the way out
  * and writes nothing to the app (only the git-ignored `.upgrade/`). It refuses only when it cannot
- * act safely: an ejected kit-tools, a dirty tree, a release that does not match its own manifest,
- * and the path cases (an entry under `.git`, a climbing `..`, a write through the app's symlink),
- * with the ordinary add beside them. A patch that no longer applies and an edit nobody recorded
- * are not refusals: the files are merged, and a conflict is held. Local git only.
+ * act safely: a dirty tree, a release that does not match its own manifest, and the path cases (an
+ * entry under `.git`, a climbing `..`, a write through the app's symlink), with the ordinary add
+ * beside them. An edited package file the release also changed is not a refusal: the files are
+ * merged, and a conflict is held. Local git only.
  */
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs'
 import os from 'node:os'
@@ -14,9 +14,9 @@ import {
   type Copy,
   cloneCopy,
   doctorRelease,
+  editInCopy,
   type Kit,
   kitRepo,
-  patchInCopy,
   renamedCopy,
 } from './fixtures/upgrade-kit'
 import { gitStatus, snapshot, upgrade } from './fixtures/upgrade-run'
@@ -26,15 +26,15 @@ let template: Copy
 let made: { cleanup(): void }[] = []
 
 /**
- * The copy patches `alpha5`. Releases: 1.0.1 changes `alpha5` (the patch cannot apply); 1.0.2 adds
+ * The copy edits `alpha5`. Releases: 1.0.1 changes `alpha5` too (the merge conflicts); 1.0.2 adds
  * a `.git/config` entry; 1.0.3 a `../escape.txt`; 1.0.4 has a package file its manifest does not
  * list the hash of; 1.0.5 adds `apps/web/src/linked/new.ts` and `apps/web/src/plain.ts`.
  */
 beforeAll(() => {
   kit = kitRepo()
   const copy = renamedCopy(kit)
-  patchInCopy(copy, 'kit-alpha', 'src/alpha.ts', t => t.replace('alpha5 = 5', 'alpha5 = 50'))
-  copy.commit('patch kit-alpha')
+  editInCopy(copy, 'kit-alpha', 'src/alpha.ts', t => t.replace('alpha5 = 5', 'alpha5 = 50'))
+  copy.commit('edit kit-alpha')
   const alpha = kit.read('packages/kit-alpha/src/alpha.ts')
   kit.release('1.0.1', {
     'packages/kit-alpha/src/alpha.ts': alpha.replace('alpha5 = 5', 'alpha5 = 5_000'),
@@ -81,13 +81,11 @@ function refused(copy: Copy, argv: string[]) {
 }
 
 describe('refusals', () => {
-  it('a patched file the release changed on the same lines: not refused; merged, the conflict held', () => {
+  it('an edited file the release changed on the same lines: not refused; merged, the conflict held', () => {
     const copy = fresh()
     const r = upgrade(copy, ['--to', '1.0.1', '--apply', '--no-fetch'])
     expect(r.exitCode, r.out).toBe(0)
     expect(r.plan.refusals).toEqual([])
-    // The patch is not re-applied: the patched file is the app's edit, merged like any other.
-    expect(r.plan.packages.patched).toMatchObject([{ id: 'kit-alpha', merged: true }])
     // Both changed alpha5: the app's line stands, and the file is held from 1.0.0.
     expect(copy.read('packages/kit-alpha/src/alpha.ts')).toContain('alpha5 = 50\n')
     expect(r.plan.items[0]).toMatchObject({
@@ -100,24 +98,10 @@ describe('refusals', () => {
     })
   })
 
-  it('an ejected kit-tools: refused, the app owns its upgrader', () => {
-    const copy = fresh()
-    copy.setManifest(m => {
-      m.ownership['kit-tools'] = {
-        mode: 'eject',
-        reason: 'the app keeps its own tooling for a while',
-        since: '1.0.0',
-      }
-    })
-    copy.commit('eject kit-tools')
-    const r = refused(copy, ['--to', '1.0.5'])
-    expect(r.out).toContain('kit-tools is ejected')
-  })
-
-  it('an edit nobody recorded in a kit package: not refused, the file left as the app has it', () => {
+  it('an edit to a kit package the release does not change: not refused, the file left as the app has it', () => {
     const copy = fresh()
     copy.write('packages/kit-beta/src/index.ts', "export const b = 'edited'\n")
-    copy.commit('an edit nobody recorded')
+    copy.commit('an edit to kit-beta')
     const r = upgrade(copy, ['--to', '1.0.5', '--apply', '--no-fetch'])
     expect(r.exitCode, r.out).toBe(0)
     expect(copy.read('packages/kit-beta/src/index.ts')).toBe("export const b = 'edited'\n")

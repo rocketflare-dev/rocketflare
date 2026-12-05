@@ -25,7 +25,6 @@ import {
   treeToPackageReport,
 } from '../../src/plugins/package/plugin-package.mjs'
 import { deriveNames } from '../../src/setup/internal/rename-lib.mjs'
-import { applyPlan, planOwn } from '../../src/upgrade/own-lib.mjs'
 import type { PluginReleaseManifest } from '../../src/upgrade/release-manifest.mjs'
 import {
   FORMAT,
@@ -373,7 +372,7 @@ describe('remove deletes what its plan lists, and nothing of another plugin', ()
     if (!there) expect(text).toContain(`${PKG}/notes.log`)
   })
 
-  it('keeps every other plugin row of the lock and other ownership records', () => {
+  it('keeps every other plugin row of the lock and every other key of the manifest', () => {
     const repo = forgeRepo()
     repo.publish('1.0.0', V100)
     const t = app()
@@ -460,28 +459,23 @@ describe('the tag and the release', () => {
   })
 })
 
-/** The base for patch attacks: 1.0.0 installed, `src/server.ts` patched and saved, committed. */
-function patched(repo: Forge, edit: (text: string) => string) {
+/** The base for edit attacks: 1.0.0 installed, `src/server.ts` edited directly, committed. */
+function edited(repo: Forge, edit: (text: string) => string) {
   const t = app()
   install(t, repo)
-  applyPlan(
-    t.root,
-    planOwn(t.root, { piece: 'plugin-orders', mode: 'patch', reason: 'Tax rounding the app needs' })
-  )
   const file = path.join(t.root, PKG, 'src/server.ts')
   writeFileSync(file, edit(readFileSync(file, 'utf8')))
-  applyPlan(t.root, planOwn(t.root, { piece: 'plugin-orders', mode: 'patch', save: true }))
-  expect(verifyTree(t.root).status).toBe('clean')
-  commit(t, 'patch')
+  expect(verifyTree(t.root).exitCode).toBe(0)
+  commit(t, 'edit')
   return t
 }
 const SERVER = V100['src/server.ts'] as string
 
-describe('a patch carried across a plugin release', () => {
-  it('a hunk whose context the release repeats above it lands on its own lines or refuses, never on the copy', () => {
+describe('an edit carried across a plugin release', () => {
+  it('an edit whose context the release repeats above it lands on its own lines or is held, never on the copy', () => {
     const repo = forgeRepo()
     repo.publish('1.0.0', V100)
-    const t = patched(repo, text => text.replace('export const f5 = 5', 'export const f5 = 50'))
+    const t = edited(repo, text => text.replace('export const f5 = 5', 'export const f5 = 50'))
     // 1.0.1 puts a copy of the lines around f5 above them.
     const copy =
       'export const f3 = 3\nexport const f4 = 4\nexport const f5 = 5\nexport const f6 = 6\nexport const f7 = 7\n'
@@ -515,17 +509,13 @@ describe('a patch carried across a plugin release', () => {
     expect(text.match(/f5 = 50/g)).toHaveLength(1)
   })
 
-  for (const [label, release, needle] of [
-    [
-      'the release deleted the patched file',
-      { 'src/server.ts': null, 'src/other.ts': SERVER },
-      'no longer re-applied',
-    ],
+  for (const [label, release] of [
+    ['the release deleted the edited file', { 'src/server.ts': null, 'src/other.ts': SERVER }],
   ] as const) {
     it(`not refused, the app's file kept: ${label}`, () => {
       const repo = forgeRepo()
       repo.publish('1.0.0', V100)
-      const t = patched(repo, text => text.replace('total = 1', 'total = 2'))
+      const t = edited(repo, text => text.replace('total = 1', 'total = 2'))
       repo.publish('1.0.1', {
         ...V100,
         'package.json': withPkg({ version: '1.0.1' }),
@@ -547,7 +537,6 @@ describe('a patch carried across a plugin release', () => {
         source: { repo: repo.root, commit: null },
       })
       expect(plan.status, renderPackagePlan(plan).join('\n')).toBe('plan')
-      expect(plan.warnings.join('\n')).toContain(needle)
       // The app changed the file the release deletes: kept, and named.
       expect(plan.writes.map((w: any) => w.path)).not.toContain(`${PKG}/src/server.ts`)
       expect(plan.package.kept).toEqual([expect.objectContaining({ path: `${PKG}/src/server.ts` })])
@@ -555,67 +544,9 @@ describe('a patch carried across a plugin release', () => {
       expect(snapshot(t.root)).toEqual(before)
     })
   }
-
-  it('a hand-edited patch that climbs out of the package reaches nothing: a patch is not re-applied', () => {
-    const repo = forgeRepo()
-    repo.publish('1.0.0', V100)
-    const t = patched(repo, text => text.replace('total = 1', 'total = 2'))
-    const patchFile = path.join(t.root, 'patches/plugin-orders.patch')
-    writeFileSync(
-      patchFile,
-      `${readFileSync(patchFile, 'utf8')}--- /dev/null\n+++ b/packages/plugin-orders/../../apps/web/src/evil.ts\n@@ -0,0 +1 @@\n+export const evil = 1\n`
-    )
-    commit(t, 'hand edit')
-    repo.publish('1.0.1', {
-      ...V100,
-      'package.json': withPkg({ version: '1.0.1' }),
-      'plugin.json': withPlugin({ version: '1.0.1' }),
-    })
-    const before = snapshot(t.root)
-    const plan = planPackageUpgrade({
-      root: t.root,
-      id: ID,
-      installed: installedPackage(t.root, ID) as any,
-      target: fetch(t, repo, '1.0.1'),
-      base: fetch(t, repo, '1.0.0'),
-      names,
-      format: identityFormatter,
-      verify: verifyTree(t.root),
-      kitManifest: JSON.parse(read(t, '.rocketflare.json')),
-      today: '2026-12-04',
-      source: { repo: repo.root, commit: null },
-    })
-    expect(plan.status).toBe('plan')
-    expect(
-      plan.writes.map((w: any) => w.path).filter((p: string) => !p.startsWith(PKG))
-    ).not.toContain('apps/web/src/evil.ts')
-    expect(plan.writes.map((w: any) => w.path)).not.toContain(`${PKG}/src/server.ts`)
-    expect(snapshot(t.root)).toEqual(before)
-  })
-
-  it('a copied-out module whose original the release changed is named, with its diff', () => {
-    const repo = forgeRepo()
-    repo.publish('1.0.0', V100)
-    const t = app()
-    install(t, repo)
-    applyPlan(t.root, planOwn(t.root, { piece: 'plugin-orders/src/server.ts', mode: 'copy-out' }))
-    commit(t, 'copy out')
-    repo.publish('1.0.1', {
-      ...V100,
-      'package.json': withPkg({ version: '1.0.1' }),
-      'plugin.json': withPlugin({ version: '1.0.1' }),
-      'src/server.ts': SERVER.replace('tax = 0', 'tax = 0.2'),
-    })
-    const plan = planUp(t, repo, '1.0.1')
-    expect(plan.refusals).toEqual([])
-    expect(plan.copyOuts).toEqual([
-      expect.objectContaining({ key: 'plugin-orders/src/server.ts', change: 'changed' }),
-    ])
-    expect(renderPackagePlan(plan).join('\n')).toContain('Copied-out files whose original changed')
-  })
 })
 
-describe('formats and the release a patch was made on', () => {
+describe('formats and the release an edit was made on', () => {
   it('refuses a plugin.json of a newer format, naming it', () => {
     const repo = forgeRepo()
     repo.publish('1.0.0', { ...V100, 'plugin.json': withPlugin({ format: 2 }) })
@@ -623,10 +554,10 @@ describe('formats and the release a patch was made on', () => {
     refused(t, planAdd(t, repo), 'plugin.json format 2')
   })
 
-  it('never carries a patch or merges from a base that is not the installed release', () => {
+  it('never merges from a base that is not the installed release', () => {
     const repo = forgeRepo()
     repo.publish('1.0.0', V100)
-    const t = patched(repo, text => text.replace('total = 1', 'total = 2'))
+    const t = edited(repo, text => text.replace('total = 1', 'total = 2'))
     // Another repository's 1.0.0: same version, other bytes.
     const other = forgeRepo()
     other.publish('1.0.0', { ...V100, 'README.md': '# another\n' })
@@ -649,7 +580,6 @@ describe('formats and the release a patch was made on', () => {
       source: { repo: repo.root, commit: null },
     })
     expect(plan.status).toBe('plan')
-    expect(plan.warnings.join('\n')).toContain('no longer re-applied')
     // The other repository's bytes reach nothing: the app's edit stands, its README is not used.
     const paths = plan.writes.map((w: any) => w.path)
     expect(paths).not.toContain(`${PKG}/src/server.ts`)
@@ -701,7 +631,7 @@ describe('a tree plugin whose next release is a package: the read-only report', 
     ])
     expect(report.files[2].diff).toContain('+export const tax = 0.3')
     const text = renderTreeToPackage(report, { id, diffsAt: '.upgrade/x' }).join('\n')
-    expect(text).toContain('kit:own plugin-orders patch')
+    expect(text).toContain('the package: make the change there after the add')
     expect(text).toContain('should emit nothing')
   })
 

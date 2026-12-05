@@ -73,7 +73,7 @@ export const GROUPS = Object.freeze([
 ])
 
 /** The ladder for an edit to sealed code, in order (`.claude/skills/rf-replant/loop.md`). */
-export const RUNGS = Object.freeze(['obsolete', 'seam', 'move', 'copy-out', 'patch', 'eject'])
+export const RUNGS = Object.freeze(['obsolete', 'seam', 'move', 'edit'])
 
 /** The deterministic steps the loop checks before any item, in order. */
 export const PHASE_STEPS = Object.freeze(['carry', 'guidance', 'tests', 'rewrite'])
@@ -705,14 +705,7 @@ export function seamHints(item) {
   return found.map(({ seam, where, doc }) => ({ seam, where, doc }))
 }
 
-/** The `kit:own` piece of a sealed file: `<package>/<path in the package>`. */
-export function ownPiece(home) {
-  if (!home?.package || !home.path) return null
-  const prefix = `packages/${home.package}/`
-  return home.path.startsWith(prefix) ? `${home.package}/${home.path.slice(prefix.length)}` : null
-}
-
-/** Test files of a package that import a module by its path: the narrowest tests for a patch. */
+/** Test files of a package that import a module by its path: the narrowest tests for an edit. */
 export function nearestTests(wt, home, max = 3) {
   if (!home?.package || !home.path) return []
   const prefix = `packages/${home.package}/src/`

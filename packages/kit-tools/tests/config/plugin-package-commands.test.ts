@@ -24,7 +24,6 @@ import {
   renderPackagePlan,
 } from '../../src/plugins/package/plugin-package.mjs'
 import { deriveNames } from '../../src/setup/internal/rename-lib.mjs'
-import { applyPlan, planOwn } from '../../src/upgrade/own-lib.mjs'
 import { hashBytes, LOCK_FILE } from '../../src/upgrade/release-manifest.mjs'
 import { identityFormatter } from '../../src/upgrade/upgrade-plan.mjs'
 import { verifyTree } from '../../src/upgrade/verify-lib.mjs'
@@ -376,39 +375,28 @@ function installed(): SealedTree {
 }
 
 describe('plugin upgrade (a package)', () => {
-  it('the cycle: a changed scaffold file left, a new one added, a patched file merged, then removed', () => {
+  it('the cycle: a changed scaffold file left, a new one added, an edited file merged, then removed', () => {
     const t = installed()
-    // The app edits its scaffold file, and patches one engine line through kit:own.
+    // The app edits its scaffold file, and one engine line directly.
     t.write(UI, `${read(t, UI)}export const mine = true\n`)
-    const opened = planOwn(t.root, {
-      piece: 'plugin-orders',
-      mode: 'patch',
-      reason: 'Tax rounding the app needs',
-    })
-    expect(opened.status).toBe('plan')
-    applyPlan(t.root, opened)
     t.write(
       `${PKG}/src/server.ts`,
       read(t, `${PKG}/src/server.ts`).replace('total = 1', 'total = 2')
     )
-    const saved = planOwn(t.root, { piece: 'plugin-orders', mode: 'patch', save: true })
-    applyPlan(t.root, saved)
-    expect(verifyTree(t.root).status).toBe('clean')
-    commit(t, 'own')
+    expect(verifyTree(t.root).exitCode).toBe(0)
+    commit(t, 'edit')
 
     const plan = unchanged(t, () => planUp(t, '1.0.1'))
     expect(plan.refusals).toEqual([])
     expect(plan.status).toBe('plan')
     expect(plan.from).toBe('1.0.0')
     expect(plan.to).toBe('1.0.1')
-    // The patch is not re-applied: the patched file is the app's edit, merged like any other.
-    expect(plan.package.patched).toBeNull()
-    expect(plan.warnings.join('\n')).toContain('no longer re-applied')
+    // The app's edit is merged with the release's change.
     expect(plan.package.merged.map((m: any) => m.path)).toEqual([`${PKG}/src/server.ts`])
     expect(plan.scaffold.changedByApp.map((f: any) => f.path)).toEqual([UI])
     expect(plan.scaffold.added).toEqual([{ path: EXTRA }])
     expect(apply(t, plan).exitCode).toBe(0)
-    // The release's line and the app's patch, both.
+    // The release's line and the app's edit, both.
     expect(read(t, `${PKG}/src/server.ts`)).toBe(
       "export const ordersServer = { id: 'orders' }\nexport const total = 2\nexport const f1 = 1\nexport const f2 = 2\nexport const f3 = 3\nexport const f4 = 4\nexport const f5 = 5\nexport const f6 = 6\nexport const f7 = 7\nexport const f8 = 8\nexport const tax = 0.2\n"
     )
@@ -416,28 +404,32 @@ describe('plugin upgrade (a package)', () => {
     expect(read(t, EXTRA)).toBe('export const extra = 1\n')
     const row = JSON.parse(read(t, LOCK_FILE)).plugins.orders
     expect(row.version).toBe('1.0.1')
-    expect(row.patched).toBeUndefined()
     expect(Object.keys(row.scaffold).sort()).toEqual([EXTRA, UI].sort())
-    expect(verifyTree(t.root).status).toBe('clean')
+    // The edit is reported, not a failure.
+    const verified = verifyTree(t.root)
+    expect(verified.exitCode).toBe(0)
+    expect(
+      verified.packages?.find(x => x.id === 'plugin-orders')?.differences.map(d => d.path)
+    ).toEqual([`${PKG}/src/server.ts`])
     const surface = JSON.parse(read(t, '.rocketflare.json')).surfaces[0]
     expect(surface.source.version).toBe('1.0.1')
     expect(surface.history).toHaveLength(1)
     commit(t, 'upgrade')
 
-    // A 1.0.2 that rewrites the patched line: not refused. Both changed the line, so the app's
+    // A 1.0.2 that rewrites the edited line: not refused. Both changed the line, so the app's
     // file is held (planned, not applied).
     const broken = unchanged(t, () => planUp(t, '1.0.2'))
     expect(broken.status).toBe('plan')
     expect(broken.package.held.map((h: any) => h.path)).toEqual([`${PKG}/src/server.ts`])
     expect(broken.held).toEqual({ [`${PKG}/src/server.ts`]: { base: '1.0.1', reason: '' } })
 
-    // Remove: refused while patched, unless acknowledged.
+    // Remove: refused while the plugin's folder holds a file the app changed, unless acknowledged.
+    // The edited engine file goes with its package (git keeps it).
     const refused = unchanged(t, () => planRemove(t))
-    expect(refused.refusals[0].code).toBe('owned')
+    expect(refused.refusals[0].code).toBe('app-files')
     const plan2 = unchanged(t, () => planRemove(t, true))
     const shown = renderPackagePlan(plan2).join('\n')
-    expect(shown).toContain('patches/plugin-orders.patch  (your patch')
-    expect(shown).toContain('ownership plugin-orders dropped')
+    expect(shown).not.toContain('ownership')
     expect(plan2.scaffold.removed).toEqual([{ path: EXTRA }])
     // The changed file sits in the plugin's own folder: it goes too, acknowledged, git keeps it.
     expect(plan2.scaffold.forced).toEqual([{ path: UI }])
@@ -447,7 +439,6 @@ describe('plugin upgrade (a package)', () => {
       [
         'D\tapps/web/src/plugins/orders/extra.ts',
         `D\t${UI}`,
-        'D\tpatches/plugin-orders.patch',
         ...[...Object.keys(V101), 'release.json'].map(f => `D\t${PKG}/${f}`),
         ...[
           '.rocketflare.json',
@@ -474,7 +465,6 @@ describe('plugin upgrade (a package)', () => {
     expect(JSON.parse(read(t, LOCK_FILE)).plugins).toBeUndefined()
     const raw = JSON.parse(read(t, '.rocketflare.json'))
     expect(raw.surfaces).toEqual([])
-    expect(raw.ownership).toEqual({})
   })
 
   it('a sealed upgrade replaces an untouched scaffold file; a deleted one stays deleted', () => {
@@ -488,21 +478,6 @@ describe('plugin upgrade (a package)', () => {
     expect(apply(t, plan).exitCode).toBe(0)
     expect(() => read(t, UI)).toThrow()
     expect(verifyTree(t.root).status).toBe('clean')
-  })
-
-  it('refuses an ejected package, offering the release diff', () => {
-    const t = installed()
-    const ejected = planOwn(t.root, {
-      piece: 'plugin-orders',
-      mode: 'eject',
-      reason: 'The app rewrites orders',
-    })
-    applyPlan(t.root, ejected)
-    commit(t, 'eject')
-    const plan = unchanged(t, () => planUp(t, '1.0.1'))
-    expect(plan.refusals[0].code).toBe('ejected')
-    expect(plan.diffs[0].text).toContain('+export const tax = 0.2')
-    expect(unchanged(t, () => planRemove(t)).refusals[0].code).toBe('owned')
   })
 
   it('an installed package the app edited is not refused: the edit is merged, or held', () => {

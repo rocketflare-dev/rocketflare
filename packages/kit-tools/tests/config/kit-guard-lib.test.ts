@@ -1,7 +1,7 @@
 /**
  * The guard's decisions (`packages/kit-tools/src/guard/kit-guard-lib.mjs`, rules in
  * `kit-guard-rules.mjs`): which paths are generated, package files, open or steered; the package
- * note and when ownership silences it; the steer pause; and when a session's Stop is held. Every case
+ * note; the steer pause; and when a session's Stop is held. Every case
  * is built from fixtures (a manifest, a state, a finding list), so the suite never judges the
  * checkout it runs in and travels into every copy. The hook end to end, through stdin, is
  * `kit-guard-hook.test.ts`. The `config` project: no database.
@@ -35,12 +35,9 @@ const REPO_ROOT = path.resolve(__dirname, '../../../..')
 const COPY = {
   app: { slug: 'acme' },
   kit: { repo: 'https://github.com/x/kit.git' },
-  ownership: {},
 }
 const ON = { lint: true, core: true }
-const REASON = 'Adds the tenant region header the billing proxy reads'
-const owning = (ownership: Record<string, unknown>) => ({ ...COPY, ownership })
-/** One middleware file, as an `ownership` key (`<package>/<file>`) and as a repository path. */
+/** One middleware file, as `<package>/<file>` and (under `packages/`) as a repository path. */
 const CORE = 'kit-core'
 const CSRF = `${CORE}/src/http/middleware/csrf.ts`
 
@@ -63,56 +60,17 @@ const pre = (rel: string, manifest: object = COPY, state: unknown = null, exists
 
 describe('activation', () => {
   it('runs the core half only in a copy or when asked, and the lint wherever it is enabled', () => {
-    expect(guardSettings({ app: null })).toEqual({ lint: true, core: false, left: false })
+    expect(guardSettings({ app: null })).toEqual({ lint: true, core: false })
     expect(guardSettings({ app: null }, { ROCKETFLARE_GUARD: '1' })).toEqual({
       lint: true,
       core: true,
-      left: false,
     })
-    expect(guardSettings(COPY)).toEqual({ lint: true, core: true, left: false })
+    expect(guardSettings(COPY)).toEqual({ lint: true, core: true })
     expect(guardSettings({ ...COPY, guard: { enabled: false } })).toEqual({
       lint: false,
       core: false,
-      left: false,
     })
-    expect(guardSettings(COPY, { ROCKETFLARE_GUARD: '0' })).toEqual({
-      lint: false,
-      core: false,
-      left: false,
-    })
-  })
-})
-
-describe('an app that has left the kit (every package ejected)', () => {
-  const PACKAGES = ['kit-core', 'kit-ui']
-  const eject = { mode: 'eject', reason: REASON, since: '1.0.0' }
-  const ejecting = (ownership: Record<string, typeof eject>) => ({ ...COPY, ownership })
-  const left = ejecting({ 'kit-core': eject, 'kit-ui': eject })
-  const settings = guardSettings(left, {}, PACKAGES)
-
-  it('is left only when every package in the tree is ejected, and only in a copy', () => {
-    expect(settings).toEqual({ lint: true, core: true, left: true })
-    expect(guardSettings(ejecting({ 'kit-core': eject }), {}, PACKAGES).left).toBe(false)
-    const patched = ejecting({ 'kit-core': eject, 'kit-ui': { ...eject, mode: 'patch' } })
-    expect(guardSettings(patched, {}, PACKAGES).left).toBe(false)
-    expect(guardSettings(left, {}, []).left).toBe(false)
-    expect(guardSettings({ ...left, app: null }, {}, PACKAGES).left).toBe(false)
-  })
-
-  it('stops steering scaffold, still refuses a generated file, and lets package edits through', () => {
-    const decide = (rel: string) =>
-      preToolDecision({ rel, manifest: left, state: null, settings, exists: true }).decision
-    expect(decide('apps/web/src/api/index.ts')).toBeNull()
-    expect(decide('apps/web/src/api/routes/members.ts')).toBeNull()
-    expect(decide('packages/kit-core/src/http/middleware/csrf.ts')).toBeNull()
-    expect(decide('docs/plugin-api.md')?.reason ?? '').toContain('is generated:')
-  })
-
-  it('says so at the start of a session, without the sealed text', () => {
-    const text = sessionStartText(settings)
-    expect(text).toContain('this app has left the kit')
-    expect(text).toContain('still refuses hand edits to generated files')
-    expect(text).not.toContain('are sealed')
+    expect(guardSettings(COPY, { ROCKETFLARE_GUARD: '0' })).toEqual({ lint: false, core: false })
   })
 })
 
@@ -235,7 +193,6 @@ describe('PreToolUse: a kit package file', () => {
     expect(text).toContain('`TEST_KIT_PACKAGES=kit-core pnpm test`')
     expect(text).toContain('https://github.com/x/kit/issues')
     expect(text).toContain(RETRY_LINE)
-    expect(text).not.toContain('kit:own')
     expect(text).not.toContain('sealed')
     // The retry goes through; so does every later edit to the path in this session.
     expect(pre(rel, COPY, first.state).decision).toBeNull()
@@ -253,33 +210,12 @@ describe('PreToolUse: a kit package file', () => {
     )
   })
 
-  it('is silent for a package opened for a patch, or ejected; a copy-out record leaves the note', () => {
-    expect(
-      pre(
-        rel,
-        owning({ 'kit-core': { mode: 'patch', kind: 'fix', reason: REASON, since: '1.0.0' } })
-      ).decision
-    ).toBeNull()
-    expect(
-      pre(rel, owning({ 'kit-core': { mode: 'eject', reason: REASON, since: '1.0.0' } })).decision
-    ).toBeNull()
-    const copied = owning({
-      [CSRF]: {
-        mode: 'copy-out',
-        to: 'apps/web/src/own/kit-core/http/middleware/csrf.ts',
-        since: '1.0.0',
-      },
-    })
-    expect(pre(rel, copied).decision?.steer).toBe(true)
-    // The app's copy is the app's own file.
-    expect(pre('apps/web/src/own/kit-core/http/middleware/csrf.ts', copied).decision).toBeNull()
-    // Another package still gets the note.
-    expect(
-      pre(
-        'packages/kit-ai/src/x.ts',
-        owning({ 'kit-core': { mode: 'eject', reason: REASON, since: '1.0.0' } })
-      ).decision?.steer
-    ).toBe(true)
+  it('notes the edit whatever an old ownership record in the manifest says: no tool reads it', () => {
+    const old = {
+      ...COPY,
+      ownership: { 'kit-core': { mode: 'eject', reason: 'r', since: '1.0.0' } },
+    }
+    expect(pre(rel, old).decision?.steer).toBe(true)
   })
 
   it('is off in the kit repository, unless ROCKETFLARE_GUARD=1 turns it on', () => {
@@ -357,7 +293,6 @@ describe('PreToolUse: scaffold and generated files', () => {
     expect(text).toContain('`pnpm kit:upgrade` merges')
     expect(text).toContain('TEST_KIT_PACKAGES=<package> pnpm test')
     expect(text).not.toContain('sealed')
-    expect(text).not.toContain('kit:own')
     expect(text).not.toContain('localEdits')
     expect(sessionStartText({ core: false })).not.toContain('kit:upgrade')
   })
@@ -429,11 +364,6 @@ describe('Stop', () => {
     // Scaffold is not a package.
     expect(first.notice).not.toContain('apps/web/src/api/index.ts')
     expect(run(changes, COPY, first.state).notice).toBeNull()
-    const ejected = owning({
-      'kit-core': { mode: 'eject', reason: REASON, since: '1.0.0' },
-      'kit-ai': { mode: 'patch', kind: 'fix', reason: REASON, since: '1.0.0' },
-    })
-    expect(run(changes, ejected).notice).toBeNull()
     // Beside a hold, the notice rides along in the block.
     const withBan = stopDecision({
       changes: [...changes, { status: ' M', path: ui }],
@@ -448,24 +378,14 @@ describe('Stop', () => {
     expect(withBan.notice).toBeNull()
   })
 
-  it('asks once for a reason on an ownership record that has a thin one, or is malformed', () => {
-    const thin = owning({
-      'kit-core': { mode: 'patch', kind: 'fix', reason: 'user asked', since: '1.0.0' },
-    })
-    const first = run([], thin)
-    expect(first.block).toContain('ownership["kit-core"]: the reason must say')
-    expect(first.block).toContain('show the records to the person')
-    expect(run([], thin, first.state).block).toBeNull()
-    expect(run([], owning({ 'kit-core': { mode: 'patch' } })).block).toContain(
-      '.kind: fix or change'
-    )
-    expect(
-      run([], owning({ 'kit-core': { mode: 'eject', reason: REASON, since: '1.0.0' } })).block
-    ).toBeNull()
-  })
-
-  it('asks for a localEdits key to be converted', () => {
-    expect(run([], { ...COPY, localEdits: [] }).block).toContain('pnpm kit:own')
+  it('never holds for a manifest record: an old ownership or localEdits key is ignored', () => {
+    const old = {
+      ...COPY,
+      ownership: { 'kit-core': { mode: 'patch', reason: 'user asked' } },
+      localEdits: [],
+    }
+    expect(run([], old).block).toBeNull()
+    expect(run([], old).notice).toBeNull()
   })
 
   it('honours stop_hook_active, and leaves the kit to its maintainers', () => {

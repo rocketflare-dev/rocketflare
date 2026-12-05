@@ -1,6 +1,6 @@
 /**
  * Which kit packages' tests a checkout collects (packages/kit-tools/src/gate/test-tiers.mjs), over
- * fixture checkouts: every package in the kit, none in an app whatever it edited or owns, the
+ * fixture checkouts: every package in the kit, none in an app whatever it edited, the
  * variable (and its old name) that adds one for a run, the line it prints, and the written forms
  * (the tsconfig includes, Biome's skip list) it derives and rewrites.
  */
@@ -13,7 +13,6 @@ import {
   biomeSkips,
   KIT_TESTS_ENV,
   packageTestDirs,
-  SEALED_TESTS_ENV,
   sealedOverride,
   testTiers,
   tiersLine,
@@ -24,10 +23,12 @@ import {
 const PACKAGES = ['kit-ai', 'kit-cli', 'kit-core', 'kit-mcp']
 const KIT = { app: null }
 const APP = { app: { slug: 'my-app' } }
+/** The variable's old name, still read. */
+const SEALED_TESTS_ENV = 'TEST_SEALED_PACKAGES'
+/** A manifest carrying a key no tool reads now (a 1.0 pre-release ownership record). */
 const app = (ownership: unknown) => ({ ...APP, ownership })
-const REASON = 'A reason that says what the app changed and why'
-const patch = { mode: 'patch', kind: 'fix', reason: REASON, since: '1.0.0' }
-const eject = { mode: 'eject', reason: REASON, since: '1.0.0' }
+const patch = { mode: 'patch', kind: 'fix', reason: 'r', since: '1.0.0' }
+const eject = { mode: 'eject', reason: 'r', since: '1.0.0' }
 
 let root: string
 const write = (rel: string, text: string) => {
@@ -50,7 +51,7 @@ beforeEach(() => {
 afterEach(() => rmSync(root, { recursive: true, force: true }))
 
 describe('which packages', () => {
-  it('the kit repository collects every package, whatever ownership or the variable says', () => {
+  it('the kit repository collects every package, whatever the variable says', () => {
     write('.rocketflare.json', JSON.stringify({ ...KIT, ownership: { 'kit-ai': { mode: 'x' } } }))
     const tiers = testTiers(root, { env: { [KIT_TESTS_ENV]: 'nonsense' } })
     expect(tiers).toEqual({
@@ -70,7 +71,7 @@ describe('which packages', () => {
     expect(tiers.skipped).toEqual(PACKAGES)
   })
 
-  it('an ownership record never pulls a package in, nor does a malformed one stop the answer', () => {
+  it('an old ownership record is ignored: it pulls no package in and stops nothing', () => {
     const tiers = testTiers(root, {
       env: {},
       manifest: app({
@@ -184,7 +185,7 @@ describe('the written forms', () => {
       '../../packages/kit-*/tests/config/**/*',
     ])
     expect(biomeSkips(kit)).toEqual([])
-    // Neither the variable nor an ownership record reaches a file in git.
+    // Neither the variable nor an old ownership record reaches a file in git.
     const owned = testTiers(root, {
       env: { [KIT_TESTS_ENV]: 'all' },
       manifest: app({ 'kit-ai': patch }),

@@ -6,11 +6,6 @@ type Env = Record<string, string | undefined>
 
 /** The variable that adds kit packages' tests to one run: a comma list of ids, or `all`. */
 export const KIT_TESTS_ENV: 'TEST_KIT_PACKAGES'
-/** @deprecated Use KIT_TESTS_ENV. */
-export const SEALED_TESTS_ENV: 'TEST_SEALED_PACKAGES'
-export const OWNERSHIP_MODES: readonly ['copy-out', 'patch', 'eject']
-/** @deprecated No replacement: an ownership record no longer pulls a package's tests in. */
-export const TESTED_MODES: readonly ['patch', 'eject']
 export const TYPECHECK_PROGRAMS: readonly { config: string; kinds: readonly string[] }[]
 export const BIOME_CONFIG: string
 
@@ -30,12 +25,6 @@ export interface TestTiers {
 
 export function kitPackages(root: string): string[]
 export function tieredPackages(root: string, options: { kit: boolean; extra?: readonly string[] }): string[]
-export function ownershipProblems(ownership: unknown, packages: string[]): string[]
-/** @deprecated No replacement: an ownership record no longer pulls a package's tests in. */
-export function ownedPackages(
-  ownership: unknown,
-  packages: string[]
-): { id: string; mode: 'patch' | 'eject' }[]
 export function sealedOverride(
   value: string | undefined,
   packages: string[],

@@ -1,15 +1,14 @@
 {
-  "$purpose": "This app as it was born or last upgraded: the release manifest it verifies against, its packages as shipped or patched, its scaffold files as born. Written by the rename, `kit:own` and `kit:upgrade`: never edit it.",
+  "$purpose": "This app as it was born or last upgraded: the release manifest it verifies against, its packages as shipped, its scaffold files as born, and the package files an upgrade held. Written by the rename, `kit:upgrade` and `pnpm plugin`: never edit it.",
   "format": 1,
   "hash": "sha256",
   "kit": {
     "version": "1.0.0"
   },
-  "manifest": "586e3e972e6135c42c239d0516a269c7a971eca8b16658b87a7bb31795971123",
+  "manifest": "1f242ca0863df9867038326e9958119f9ca89cee01144bf0f74c352476f4402b",
   "packages": {
     "kit-alpha": {
-      "shipped": "5d8fdaecf7d367cdb9aec930bc5d1ae630433e33d8ba9f41d08895bc3c1b2c23",
-      "patched": "389371778485b5aab9f4d616c6df4104af25f7f4768d59a8029abfb371d2bff3"
+      "shipped": "3234dc350b1fc716bb5b4bdf79633ff0d507bf6ca2670d5ad704f2f40ca893c1"
     },
     "kit-tools": {
       "shipped": "86b88e220fd3a35d2cbdd5d16601756f4269c24a6a024d436c1fb6397051bf9e"

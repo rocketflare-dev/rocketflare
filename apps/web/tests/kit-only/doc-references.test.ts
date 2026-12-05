@@ -3,7 +3,7 @@
  * `docs/upgrades/` (the history: plans and porting notes describe the tree as it was) is read, and
  * every reference it makes must resolve in this checkout:
  *
- * - a repository path in a code span, written from the root (`packages/kit-tools/bin/own.mjs`,
+ * - a repository path in a code span, written from the root (`packages/kit-tools/bin/verify.mjs`,
  *   `docs/CONCEPTS.md`, `.claude/rules/kit/`), or from the workspace package the file lives in
  *   (`src/…`, `tests/…`, `bin/…` in a package's README): a tracked file or folder, a module
  *   specifier for one (no extension), or a git-ignored path (`.dev.vars`);
@@ -12,7 +12,7 @@
  *   package, in `apps/web` for `pnpm web <script>`, or in the package a `--filter` names.
  *
  * Narrow exclusions, each with its reason (below): a placeholder is a template, not a reference;
- * a path an app creates (its own guidance, its design, its patches, its lock, its copy-outs) is
+ * a path an app creates (its own guidance, its design, its lock) is
  * named by the kit before any app has one; `CHANGELOG.md` is the release index (history); the
  * vendored upstream of `/rf-security` names its own repository. Kit-only: a copy's docs are its own.
  */
@@ -90,14 +90,7 @@ const APP_CREATED: { prefix: string; why: string }[] = [
   { prefix: 'docs/app/', why: "an app's own documents (guidance.app)" },
   { prefix: '.claude/rules/app/', why: "an app's own rules (guidance.app)" },
   { prefix: 'docs/design/', why: '/rf-design writes the design in an app' },
-  { prefix: 'patches/', why: '`kit:own <package> patch --save` writes a patch in an app' },
   { prefix: '.rocketflare.lock.json', why: 'the rename writes the lock when an app is born' },
-  { prefix: 'apps/web/src/own/', why: '`kit:own … copy-out` default home' },
-  { prefix: 'apps/web/src/ui/own/', why: '`kit:own … copy-out` default home (kit-ui)' },
-  { prefix: 'apps/web/tests/own/', why: '`kit:own … copy-out` default home (kit-testkit)' },
-  { prefix: 'apps/web/scripts/own/', why: '`kit:own … copy-out` default home (kit-tools)' },
-  { prefix: 'apps/cli/src/own/', why: '`kit:own … copy-out` default home (kit-cli)' },
-  { prefix: 'apps/evals/own/', why: '`kit:own … copy-out` default home (kit-evals)' },
   {
     prefix: 'apps/web/tests/plugins/',
     why: "a plugin package's scaffold tests land here in an app",

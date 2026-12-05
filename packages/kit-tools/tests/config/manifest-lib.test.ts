@@ -43,8 +43,6 @@ const base = {
   app: null,
   history: [],
   surfaces: [surface('feature-chat', 'optional-feature')],
-  neverPort: [],
-  manual: [],
   core: [],
 } satisfies Manifest
 

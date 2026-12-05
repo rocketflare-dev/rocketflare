@@ -223,7 +223,7 @@ describe("the worktree's tree lock", () => {
         mkdirSync(path.join(dir, '.upgrade'))
         writeFileSync(
           path.join(dir, '.upgrade/tree.lock'),
-          `${JSON.stringify({ pid: other.pid, command: 'pnpm kit:own kit-core patch --apply' })}\n`
+          `${JSON.stringify({ pid: other.pid, command: 'pnpm plugin add orders --apply' })}\n`
         )
         const refused = replant(['carry', dir, '--apply'])
         expect(refused.code).toBe(1)

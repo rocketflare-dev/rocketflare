@@ -58,5 +58,7 @@ export function decidePackageFiles(input: {
   keptRemovedByKit: { path: string; diff: string }[]
   appFileThere: { path: string; kit: string }[]
   notes: { path: string; note: string }[]
+  /** Held files whose recorded base release cannot be read: not merged, so nothing is lost. */
+  heldBaseMissing: { path: string; base: string; error: string }[]
   diffs: { path: string; text?: string; bytes?: Buffer }[]
 }

@@ -20,17 +20,14 @@
  * how it is applied. The upgrader that runs first checks the preconditions, fetches and verifies
  * the target, then runs `node .upgrade/<version>/tree/packages/kit-tools/bin/upgrade.mjs` with the
  * same arguments plus `--no-fetch`, with `KIT_UPGRADE_ROOT` set to the app's root, and exits with
- * its code. When the app patched kit-tools, the target's kit-tools is first copied to
- * `.upgrade/<version>/handover/packages/kit-tools` and patched there (a patch that does not apply
- * is said, and the release's upgrader runs as released); when the app ejected it, the upgrade
- * refuses. An app's direct edits to kit-tools never run: the release's upgrader is the mirror's. A run that was handed over never hands
- * over again, and refuses unless its own release is the target. The upgrader imports nothing but
+ * its code. An app's edits to kit-tools never run here: the release's upgrader is the mirror's,
+ * and the app's kit-tools files are merged like any other package's. A run that was handed over
+ * never hands over again, and refuses unless its own release is the target. The upgrader imports nothing but
  * `node:` modules and its own relative files, so it runs from the mirror with no `node_modules`.
  */
 import { spawnSync } from 'node:child_process'
 import {
   chmodSync,
-  cpSync,
   existsSync,
   lstatSync,
   mkdirSync,
@@ -46,7 +43,6 @@ import path from 'node:path'
 import { formatJson } from '../repository/json-format.mjs'
 import { destructiveStatements, reviewStatements } from './destructive-sql.mjs'
 import { compareVersions, UPGRADE_ROOT_ENV, VERSION_RE } from './internal/upgrade-lib.mjs'
-import { readOwnership } from './ownership.mjs'
 import {
   byteOrder,
   formatLock,
@@ -54,7 +50,6 @@ import {
   KIT_MANIFEST,
   kitManifestProblem,
   LOCK_FILE,
-  PATCHES_DIR,
   RELEASE_MANIFEST,
   readKitManifest,
   readLock,
@@ -80,7 +75,6 @@ import {
   verifyReleaseTree,
   workDirOf,
 } from './release-tree.mjs'
-import { applyFilePatchAcross, parsePatch } from './unified-diff.mjs'
 import { MIGRATIONS_DIR, planItems, planUpgrade, writeProblem } from './upgrade-plan.mjs'
 import {
   RUNS_CODE_HEADING,
@@ -374,19 +368,6 @@ export function runUpgrade(options) {
       `${UPGRADE_DIR}/ is not ignored by git: add it to .gitignore, commit, and run it again`
     )
   }
-  const ownership = readOwnership(kitManifest)
-  if (ownership.problems.length) {
-    return refuse('`.rocketflare.json` `ownership` or `overrides` is malformed', ownership.problems)
-  }
-  if (ownership.packages['kit-tools']?.mode === 'eject') {
-    return refuse(
-      'kit-tools is ejected: the app owns its upgrader, so a release cannot be applied by the kit’s',
-      [
-        'pnpm kit:own kit-tools release --apply   (give it back; the release’s kit-tools then runs the upgrade)',
-        'or upgrade by hand from the release’s porting notes',
-      ]
-    )
-  }
   // 2. Fetch, and verify both releases. `--repo` names the source for this run only: it is
   // never written to `.rocketflare.json`, and has a mirror of its own.
   const recordedRepo = kitManifest.kit?.repo
@@ -520,9 +501,7 @@ export function runUpgrade(options) {
       root,
       argv: args.repo !== null ? withRepoArg(options.argv, repo) : options.argv,
       repo,
-      base: fetched.base,
       target: fetched.target,
-      ownership,
       log,
       warn,
       refuse,
@@ -640,8 +619,7 @@ export function summaryLines(plan) {
       ? `Upgrade ${plan.from} (commit ${plan.fromCommit.slice(0, 12)}) → ${plan.to} cut again (commit ${plan.commit.slice(0, 12)})`
       : `Upgrade ${plan.from} → ${plan.to} (commit ${plan.commit.slice(0, 12)})`,
     ...(plan.source?.override ? [`  source: ${plan.source.repo} (--repo, this run only)`] : []),
-    `  packages: ${n(p.swapped, 'changed')}, ${n(p.added, 'added')}, ${n(p.removed, 'removed')}, ${n(p.patched, 'patched')} (merged), ${n(p.ejected, 'ejected')} (left alone); files: ${n(p.merged ?? [], 'merged with the app’s edits')}, ${n(p.held ?? [], 'held (conflict)')}`,
-    `  copied-out originals changed: ${plan.copyOuts.length}`,
+    `  packages: ${n(p.swapped, 'changed')}, ${n(p.added, 'added')}, ${n(p.removed, 'removed')}; files: ${n(p.merged ?? [], 'merged with the app’s edits')}, ${n(p.held ?? [], 'held (conflict)')}`,
     `  scaffold: ${n(s.replaced, 'replaced')}, ${n(s.added, 'added')}, ${n(s.removed, 'removed')}; left alone: ${n(s.changedByApp, 'changed by the app')}, ${n(s.ownSinceBirth, "the app's own since birth")}, ${n(s.deletedByApp, 'deleted by the app')}, ${n(s.appFileThere, 'new where the app has a file')}, ${n(s.skippedSurface, 'of removed parts')}`,
     `  porting notes: ${plan.notes.length}${plan.notes.some(x => x.manual) ? ' (steps for a person)' : ''}; files to write: ${plan.writes.length}`,
     ...((plan.plugins ?? []).length
@@ -710,26 +688,8 @@ function listedTree(gitDir, ref) {
   }
 }
 
-function handOver({ root, argv, repo, base, target, ownership, log, warn, refuse }) {
-  let toolsDir = path.join(target.dir, 'packages', 'kit-tools')
-  if (
-    ownership.packages['kit-tools']?.mode === 'patch' &&
-    existsSync(path.join(root, PATCHES_DIR, 'kit-tools.patch'))
-  ) {
-    const dest = path.join(workDirOf(root, target.version), 'handover', 'packages', 'kit-tools')
-    rmSync(dest, { recursive: true, force: true })
-    mkdirSync(path.dirname(dest), { recursive: true })
-    cpSync(toolsDir, dest, { recursive: true, verbatimSymlinks: true })
-    const patched = applyToolsPatch(root, dest, path.join(base.dir, 'packages', 'kit-tools'))
-    if (patched.problems.length) {
-      // The release's own upgrader runs as released; the app's kit-tools files are merged like
-      // any other package's.
-      warn(
-        'kit:upgrade: the app’s patch to kit-tools does not apply to the release’s kit-tools, so the release’s upgrader runs as released:'
-      )
-      for (const p of patched.problems) warn(`  ${p}`)
-    } else toolsDir = dest
-  }
+function handOver({ root, argv, repo, target, log, warn, refuse }) {
+  const toolsDir = path.join(target.dir, 'packages', 'kit-tools')
   const bin = path.join(toolsDir, 'bin', 'upgrade.mjs')
   if (!existsSync(bin))
     return refuse(`release ${target.version} has no packages/kit-tools/bin/upgrade.mjs`)
@@ -752,52 +712,6 @@ function handOver({ root, argv, repo, base, target, ownership, log, warn, refuse
     return { exitCode: EXIT.refused }
   }
   return { exitCode: r.status }
-}
-
-/**
- * Carry `patches/kit-tools.patch` from the base release's kit-tools (`baseTools`) to the target's
- * copy at `dest`. `{ problems }`.
- */
-function applyToolsPatch(root, dest, baseTools) {
-  const prefix = 'packages/kit-tools/'
-  const parsed = parsePatch(readFileSync(path.join(root, PATCHES_DIR, 'kit-tools.patch'), 'latin1'))
-  if ('error' in parsed) return { problems: [parsed.error] }
-  const problems = []
-  const writes = []
-  for (const part of parsed.files) {
-    const rel = part.newPath ?? part.oldPath
-    if (!rel.startsWith(prefix)) {
-      problems.push(`${rel}: outside ${prefix}`)
-      continue
-    }
-    const file = rel.slice(prefix.length)
-    const abs = path.join(dest, file)
-    const problem = writeProblem(dest, file)
-    if (problem) {
-      problems.push(`${rel} ${problem}`)
-      continue
-    }
-    const text = part.oldPath === null ? '' : existsSync(abs) ? readFileSync(abs, 'latin1') : null
-    if (text === null) {
-      problems.push(`${rel}: the release does not ship it`)
-      continue
-    }
-    const baseAbs = path.join(baseTools, file)
-    const baseText =
-      part.oldPath !== null && existsSync(baseAbs) ? readFileSync(baseAbs, 'latin1') : text
-    const out = applyFilePatchAcross(baseText, text, part)
-    if ('error' in out) problems.push(`${rel}: ${out.error}`)
-    else writes.push([abs, part.newPath === null ? null : out.text])
-  }
-  if (problems.length) return { problems }
-  for (const [abs, text] of writes) {
-    if (text === null) rmSync(abs, { force: true })
-    else {
-      mkdirSync(path.dirname(abs), { recursive: true })
-      writeFileSync(abs, Buffer.from(text, 'latin1'))
-    }
-  }
-  return { problems: [] }
 }
 
 // ------------------------------------------------------------------ held files

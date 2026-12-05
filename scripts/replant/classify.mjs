@@ -67,6 +67,9 @@ export const MACHINERY = Object.freeze([
   'scripts/**',
   'docs/upgrades/**',
   '.github/**',
+  // A 1.0 pre-release's recorded package patches: the edits they hold are on disk in the package
+  // files, found and re-made like any other edit; the patch files themselves are not carried.
+  'patches/**',
 ])
 
 /** Agent guidance and the kit's documents. */

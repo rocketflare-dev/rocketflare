@@ -85,7 +85,7 @@ export interface SealedTree {
 
 /**
  * A fresh tree. `app` null makes it the kit repository (no lock); otherwise a renamed copy with
- * its lock. `ownership` and `overrides` go into `.rocketflare.json`; `files` are written with the
+ * its lock. `files` are written with the
  * rest (and replace a file of the same name).
  */
 export function sealedTree(
@@ -93,8 +93,6 @@ export function sealedTree(
     git?: boolean
     app?: { slug: string } | null
     lock?: boolean
-    ownership?: Record<string, unknown>
-    overrides?: Record<string, unknown>
     /** More files, written before the manifest: they are part of the release when in a package. */
     files?: Record<string, string | Buffer>
   } = {}
@@ -125,8 +123,6 @@ export function sealedTree(
       {
         kit: { name: 'rocketflare', version: '1.0.0' },
         app,
-        ...(options.ownership ? { ownership: options.ownership } : {}),
-        ...(options.overrides ? { overrides: options.overrides } : {}),
       },
       null,
       2

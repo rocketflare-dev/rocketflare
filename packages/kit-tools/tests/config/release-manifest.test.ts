@@ -220,13 +220,11 @@ describe('the lock file', () => {
     ])
   })
 
-  it('leaves out of the scaffold the copy’s own records, the migrations and the patches', () => {
+  it('leaves out of the scaffold the copy’s own records and the migrations', () => {
     const t = sealedTree()
-    t.write('patches/kit-alpha.patch', '')
     const files = scaffoldFiles(t.root)
     for (const excluded of SCAFFOLD_EXCLUDED.files) expect(files).not.toContain(excluded)
     expect(files.some(f => f.startsWith('apps/web/migrations/'))).toBe(false)
-    expect(files.some(f => f.startsWith('patches/'))).toBe(false)
     expect(files.some(f => f.startsWith('packages/kit-'))).toBe(false)
     expect(files).toContain('packages/shared/src/app.ts')
   })
@@ -239,6 +237,7 @@ describe('the lock file', () => {
     const lock = buildLock({
       manifest: read.manifest,
       manifestText: read.text,
+      // A patched digest a 1.0 pre-release wrote: dropped, no tool reads it now.
       packages: { 'kit-alpha': { shipped: 'a', patched: 'b' } },
       scaffold: { 'z.ts': '1', 'a.ts': '2' },
       extra: { future: { kept: true }, manifest: 'dropped' },
@@ -246,7 +245,7 @@ describe('the lock file', () => {
     expect(lock.future).toEqual({ kept: true })
     expect(lock.manifest).toBe(hashBytes(Buffer.from(read.text)))
     expect(Object.keys(lock.scaffold)).toEqual(['a.ts', 'z.ts'])
-    expect(lock.packages['kit-alpha']).toEqual({ shipped: 'a', patched: 'b' })
+    expect(lock.packages['kit-alpha']).toEqual({ shipped: 'a' })
   })
 })
 

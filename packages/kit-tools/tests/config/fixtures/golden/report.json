@@ -3,8 +3,8 @@
   "status": "plan",
   "from": "1.0.0",
   "to": "1.0.1",
-  "commit": "e1d46d4ba80c7789d08a8f1dfac2dd259b43a1ef",
-  "fromCommit": "c59bad93add7b78d95f86b302cd63029d9a92131",
+  "commit": "d1d65ca9cbf7631ee93468e6a7b1b2965cff214c",
+  "fromCommit": "e61ba3f1aa94de3e11406ea5376009f1867b63cf",
   "source": {
     "repo": "/tmp/rf-upkit",
     "override": false
@@ -15,8 +15,6 @@
     "swapped": [],
     "added": [],
     "removed": [],
-    "patched": [],
-    "ejected": [],
     "merged": [],
     "held": [],
     "deletedByApp": [],
@@ -28,7 +26,6 @@
   "held": {},
   "items": [],
   "plugins": [],
-  "copyOuts": [],
   "scaffold": {
     "replaced": [
       {
@@ -51,7 +48,6 @@
   "regenerated": [],
   "dependencies": {
     "packages": [],
-    "overrides": [],
     "packageJson": []
   },
   "database": {
@@ -112,7 +108,7 @@
       "id": "test-tiers",
       "cmd": "node",
       "args": ["packages/kit-tools/bin/test-tiers.mjs", "--write"],
-      "why": "the tsconfig and Biome entries for the packages the app owns"
+      "why": "the tsconfig and Biome entries for the installed plugin packages"
     }
   ],
   "writes": [

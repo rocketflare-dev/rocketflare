@@ -31,12 +31,6 @@ export interface Refusal {
   reason: string
   details: string[]
   ways: string[]
-  /** A patch that does not apply: the package, the patch, the files it changes. */
-  id?: string
-  patch?: string
-  files?: string[]
-  /** The porting notes of the releases crossed that name the patch. */
-  notes?: string[]
 }
 
 /** One step of a porting note's "How to apply", and what this upgrade makes of it. */
@@ -76,15 +70,6 @@ export interface UpgradePlan {
     swapped: { id: string; changed: number; removed: number; merged?: number; held?: number }[]
     added: { id: string; files: number }[]
     removed: { id: string; kept?: number }[]
-    patched: {
-      id: string
-      files: string[]
-      drift: { file: string; offsets: number[] }[]
-      resaved: boolean
-      unsaved?: boolean
-      changed: number
-    }[]
-    ejected: { id: string; changed: number; diff: string | null; removedByRelease?: boolean }[]
     /** Package files the app changed, merged with the release's change. */
     merged: { id: string; path: string; base: string }[]
     /** Package files kept as the app's against a conflict: recorded in the lock's `held`. */
@@ -103,13 +88,12 @@ export interface UpgradePlan {
     id: string
     package: string
     version: string | null
-    status: 'compatible' | 'incompatible' | 'cannot-compare' | 'ejected'
+    status: 'compatible' | 'incompatible' | 'cannot-compare'
     members: { member: string; change: 'removed' | 'breaking' | 'changed' }[]
     reason: string | null
     /** For one that does not fit: what to do. */
     ways?: string[]
   }[]
-  copyOuts: { key: string; to: string; change: 'changed' | 'removed'; diff: string }[]
   scaffold: {
     replaced: PathEntry[]
     added: PathEntry[]
@@ -125,8 +109,6 @@ export interface UpgradePlan {
   regenerated: { path: string; by: string }[]
   dependencies: {
     packages: { package: string; name: string; from: string | null; to: string | null }[]
-    overrides: { name: string; version: string; release: string[]; caughtUp: boolean }[]
-    overridesCarried?: string[]
     packageJson: { file: string; add?: string; spec?: string; remove?: string }[]
   }
   database: {
@@ -204,9 +186,8 @@ export function writeProblem(
 export function onDiskPath(root: string, rel: string): string | null
 export function ignoredWrites(root: string, rels: string[]): string[]
 export function caseOnlyRenames(before: string[], after: string[]): [string, string][]
-export function overrideLines(text: string, names: string[]): string[]
-export function withoutOverrides(text: string, names: string[]): string
-export function withOverrides(text: string, entries: string[]): string
+/** Keys no 1.x tool reads, removed from the app's manifest by an upgrade. */
+export const RETIRED_KEYS: readonly string[]
 export function upgradeCommands(plan: {
   to: string
   writes?: PlannedWrite[]

@@ -60,24 +60,21 @@ describe('kit.yml', () => {
     expect(removed).toMatch(/- run: pnpm gate\s*$/)
   })
 
-  it('exit: renames, ejects every package with one command, checks verify says so, runs pnpm gate', () => {
+  it('exit: renames, edits a kit package directly, checks verify names the edits, runs the gate', () => {
     const exit = job('exit')
     expect(exit).toContain('node packages/kit-tools/bin/rename.mjs my-app')
     expect(exit).toContain('node packages/kit-tools/bin/rename.mjs --lock')
-    expect(exit).toMatch(/pnpm kit:own --all eject --reason "[^"]{20,}" --apply/)
-    // Before the eject, the copy looks like a real one: moved test ports, its own code folder, a
-    // replant record, and a saved patch that adds a file, which verify and its test must agree on.
+    // The copy looks like a real one: moved test ports, its own code folder, a replant record, and
+    // a kit package file edited and one added, which verify and its test must agree on.
     expect(exit).toContain('`"5433:5432"`, `"5743:5432"`')
     expect(exit).toContain('apps/web/src/my-app/lib')
     expect(exit).toContain('m.replanted = {')
-    expect(exit).toMatch(/pnpm kit:own kit-core patch --kind change --reason "[^"]{20,}" --apply/)
-    expect(exit).toContain('pnpm kit:own kit-core patch --save --apply')
-    expect(exit).toContain("grep -q 'kit-core: patched, .*1 file of them added by it'")
+    expect(exit).toContain('>> packages/kit-core/src/config.ts')
+    expect(exit).toContain("grep -q 'edited .*packages/kit-core/src/config.ts'")
+    expect(exit).toContain("grep -q 'added .*packages/kit-core/src/exit-proof.ts'")
     expect(exit).toContain(
       'TEST_KIT_PACKAGES=kit-tools pnpm test config packages/kit-tools/tests/config/verify.test.ts'
     )
-    expect(exit.indexOf('patch --save')).toBeLessThan(exit.indexOf('--all eject'))
-    expect(exit).toContain("grep -q 'this app has left the kit'")
     expect(exit).toMatch(/- run: TEST_KIT_PACKAGES=all pnpm gate\s*$/)
   })
 

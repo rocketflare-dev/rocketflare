@@ -1,7 +1,7 @@
 /**
- * Sealed plugin packages (`packages/plugin-<id>/`) through the 1.x machinery: the plugin's own
+ * Installed plugin packages (`packages/plugin-<id>/`) through the 1.x machinery: the plugin's own
  * release manifest (`buildPluginRelease`, `readPluginReleaseManifest`), the lock's `plugins` key,
- * `kit:verify`, `kit:own plugin-<id> …`, and `kit:upgrade` across a kit release. One fixture
+ * `kit:verify`, and `kit:upgrade` across a kit release. One fixture
  * (`fixtures/plugin-package.ts`): a copy with `packages/plugin-orders` installed. The `config`
  * project: local git only, no database, no network, no install.
  */
@@ -18,7 +18,6 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { isExcluded, SEALED_PACKAGE_PATH } from '../../src/setup/internal/rename-lib.mjs'
-import { applyPlan, type OwnRequest, planOwn, renderPlan } from '../../src/upgrade/own-lib.mjs'
 import type { InstalledPlugin } from '../../src/upgrade/plugin-compat.mjs'
 import {
   buildLock,
@@ -30,7 +29,7 @@ import {
   readLock,
   readPluginReleaseManifest,
 } from '../../src/upgrade/release-manifest.mjs'
-import { renderReport, saveLock, verifyTree } from '../../src/upgrade/verify-lib.mjs'
+import { renderReport, verifyTree } from '../../src/upgrade/verify-lib.mjs'
 import {
   installPlugin,
   PLUGIN_DIR,
@@ -45,7 +44,6 @@ import { type Copy, cloneCopy, type Kit, kitRepo, renamedCopy } from './fixtures
 import { snapshot, upgrade } from './fixtures/upgrade-run'
 
 const SERVER = `${PLUGIN_DIR}/src/server.ts`
-const REASON = 'Changes the orders total the billing export reads'
 const SCAFFOLD_APP = 'apps/web/src/plugins/orders/server.ts'
 
 let template: SealedTree
@@ -83,14 +81,6 @@ function app(): SealedTree {
 }
 const read = (t: SealedTree, rel: string) => readFileSync(path.join(t.root, rel), 'utf8')
 const lockOf = (t: SealedTree) => JSON.parse(read(t, LOCK_FILE))
-
-/** Plan, apply, and plan again: the second plan must have nothing to do. */
-function own(t: SealedTree, request: OwnRequest) {
-  const plan = planOwn(t.root, request)
-  if (plan.status !== 'plan') throw new Error(renderPlan(plan, request))
-  const result = applyPlan(t.root, plan)
-  return { plan, result, again: planOwn(t.root, request) }
-}
 
 describe("the plugin's release manifest", () => {
   it('lists the package, not itself, keyed `plugin`, with the scaffold as the app paths it lands at', () => {
@@ -158,7 +148,6 @@ describe('kit:verify over a plugin package', () => {
     expect(text).toContain(`plugin-orders (plugin orders ${PLUGIN_VERSION})`)
     expect(text).toContain(`edited    ${SERVER}`)
     expect(text).toContain('TEST_KIT_PACKAGES=plugin-orders pnpm test')
-    expect(text).not.toContain('kit:own')
   })
 
   it('catches a release manifest edited to match an edited file', () => {
@@ -210,9 +199,6 @@ describe('kit:verify over a plugin package', () => {
     expect(renderReport(report)).toContain(
       "plugin-mine: the app's own plugin (no release manifest, no lock row): not checked"
     )
-    // kit:own has nothing to take: it is the app's already.
-    const plan = planOwn(t.root, { piece: 'plugin-mine', mode: 'eject', reason: REASON })
-    expect(plan.refusal?.reason).toContain("is the app's own plugin")
   })
 
   it('refuses a hostile plugin manifest: `..`, an absolute path, a case twin, a path through a symlink', () => {
@@ -253,10 +239,6 @@ describe('kit:verify over a plugin package', () => {
       expect('error' in own && own.message, name).toContain(why)
       const report = verifyTree(t.root)
       expect(report.status, name).toBe('differences')
-      // kit:own reads no path from it either.
-      expect(planOwn(t.root, { piece: PLUGIN_PACKAGE, mode: 'patch', reason: REASON }).status).toBe(
-        'refused'
-      )
     }
     // The manifest itself reached through a symlink.
     const t = app()
@@ -265,75 +247,6 @@ describe('kit:verify over a plugin package', () => {
     symlinkSync(path.join(t.root, 'elsewhere.json'), path.join(t.root, PLUGIN_DIR, 'release.json'))
     const linked = readPluginReleaseManifest(t.root, PLUGIN_PACKAGE)
     expect('error' in linked && linked.message).toContain('passes through the symlink')
-  })
-})
-
-describe('kit:own plugin-orders', () => {
-  it('patch, save, verify, release: one record, patches/plugin-orders.patch, the lock row', () => {
-    const t = app()
-    const opened = own(t, { piece: PLUGIN_PACKAGE, mode: 'patch', reason: REASON, kind: 'fix' })
-    expect(opened.again.status).toBe('unchanged')
-    expect(JSON.parse(read(t, '.rocketflare.json')).ownership[PLUGIN_PACKAGE]).toEqual({
-      mode: 'patch',
-      kind: 'fix',
-      reason: REASON,
-      since: '1.0.0',
-    })
-    t.write(SERVER, "export const orders = 'orders'\nexport const total = 2\n")
-    expect(verifyTree(t.root).status).toBe('differences')
-    const saved = own(t, { piece: PLUGIN_PACKAGE, mode: 'patch', save: true })
-    expect(saved.result.verify.status).toBe('clean')
-    expect(saved.again.status).toBe('unchanged')
-    expect(read(t, 'patches/plugin-orders.patch')).toContain('+export const total = 2')
-    const row = lockOf(t).plugins.orders
-    expect(row.patched).toMatch(/^[0-9a-f]{64}$/)
-    expect(lockOf(t).packages[PLUGIN_PACKAGE]).toBeUndefined()
-    // --save keeps the row whole (its manifest hash, source and scaffold) and its patched digest.
-    const before = lockOf(t).plugins
-    expect(saveLock(t.root, verifyTree(t.root))).toEqual({ written: LOCK_FILE })
-    expect(lockOf(t).plugins).toEqual(before)
-    const released = own(t, { piece: PLUGIN_PACKAGE, mode: 'release' })
-    expect(released.result.verify.status).toBe('clean')
-    expect(read(t, SERVER)).toBe(PLUGIN_FILES['src/server.ts'])
-    expect(lockOf(t).plugins.orders.patched).toBeUndefined()
-    expect(JSON.parse(read(t, '.rocketflare.json')).ownership).toEqual({})
-  })
-
-  it('copies a public module out, leaves the package sealed, and refuses a private one', () => {
-    const t = app()
-    const { plan } = own(t, { piece: `${PLUGIN_PACKAGE}/src/server.ts`, mode: 'copy-out' })
-    expect(plan.copy?.to).toBe('apps/web/src/own/plugin-orders/server.ts')
-    expect(read(t, 'apps/web/src/own/plugin-orders/server.ts')).toBe(PLUGIN_FILES['src/server.ts'])
-    // The scaffold's import of the module now names the copy.
-    expect(read(t, SCAFFOLD_APP)).toContain("from '../../own/plugin-orders/server'")
-    expect(verifyTree(t.root).status).toBe('clean')
-    const priv = planOwn(t.root, { piece: `${PLUGIN_PACKAGE}/src/store.ts`, mode: 'copy-out' })
-    expect(priv.refusal?.reason).toContain('private to the package')
-  })
-
-  it('ejects and seals again; --all ejects the kit and leaves the plugin sealed', () => {
-    const t = app()
-    own(t, { piece: PLUGIN_PACKAGE, mode: 'eject', reason: REASON })
-    t.write(SERVER, 'export const orders = 1\n')
-    const ejected = verifyTree(t.root)
-    expect(ejected.status).toBe('clean')
-    expect(ejected.plugins?.[0]?.state).toBe('ejected')
-    const refused = planOwn(t.root, { piece: PLUGIN_PACKAGE, mode: 'release' })
-    expect(refused.refusal?.reason).toContain(`differs from plugin orders ${PLUGIN_VERSION}`)
-    own(t, { piece: PLUGIN_PACKAGE, mode: 'release', discard: true })
-    expect(verifyTree(t.root).plugins?.[0]?.state).toBe('sealed')
-
-    const all = own(t, { all: true, mode: 'eject', reason: REASON })
-    expect(all.plan.ejected).toEqual(['kit-alpha', 'kit-tools'])
-    expect(all.plan.notes.join('\n')).toContain('this app has left the kit')
-    expect(all.plan.notes.join('\n')).toContain(
-      'The installed plugin packages stay sealed (plugin-orders)'
-    )
-    const report = verifyTree(t.root)
-    expect(report.status).toBe('clean')
-    expect(renderReport(report)).toContain(
-      'every kit package is ejected, so this app has left the kit; its plugin packages are still sealed'
-    )
   })
 })
 
@@ -468,20 +381,5 @@ describe('kit:upgrade with an installed plugin', () => {
     expect(item.ways.join('\n')).toContain(`pnpm plugin upgrade ${PLUGIN_ID}`)
     expect(snapshot(path.join(copy.root, 'packages', PLUGIN_PACKAGE))).toEqual(pluginBefore)
     expect(readFileSync(r.report?.md ?? '', 'utf8')).toContain('does not fit 1.0.1')
-  })
-
-  it("does not compare an ejected plugin: it is the app's", () => {
-    const copy = scene()
-    copy.setManifest(m => {
-      m.ownership = { [PLUGIN_PACKAGE]: { mode: 'eject', reason: REASON, since: '1.0.0' } }
-    })
-    copy.commit('eject orders')
-    const r = upgrade(copy, ['--to', '1.0.1', '--no-fetch'], {
-      comparePlugin: () => {
-        throw new Error('not asked')
-      },
-    })
-    expect(r.exitCode, r.out).toBe(0)
-    expect(r.plan.plugins[0].status).toBe('ejected')
   })
 })

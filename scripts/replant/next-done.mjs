@@ -12,13 +12,11 @@
  *
  * The checks, cheap and decisive, before the commit:
  * - something changed, or `--nothing` says nothing was needed (and nothing changed);
- * - an edit to sealed code names its rung; `patch` and `copy-out` show in `.rocketflare.json`'s
- *   ownership (and the patch file), and a scaffold, test, guidance or import item touched its own
- *   paths;
- * - `pnpm kit:verify` clean: a sealed package differs only through a saved patch;
+ * - an edit to sealed code names its rung, and a scaffold, test, guidance or import item touched
+ *   its own paths;
  * - Biome passes on the files changed;
- * - the kit tests the change brings into the app's gate pass (`./item-tests.mjs` selects them: a
- *   package's tests on its first patch or eject or a change to its patch, the roles suites and
+ * - the kit tests the change touches pass (`./item-tests.mjs` selects them: a package's tests when
+ *   the item edits one of its files, the roles suites and
  *   role pins for a role cell, the route conformance suite and role pins for a scaffold route, the
  *   theme floors for a stylesheet). `--tests-failing "<reason>"` closes the item anyway, the
  *   reason (the item whose change the failure belongs to) recorded in the commit and the report;
@@ -53,12 +51,12 @@ export const USAGE = `usage: node scripts/replant.mjs done <worktree> <id> --not
        node scripts/replant.mjs done <worktree> <id> --deferred "<reason>"
        node scripts/replant.mjs done <worktree> <id> --owner "<question>"
 
-Close one item: commit the worktree's changes as that item, after kit:verify, Biome on what
-changed, and the kit tests the change brings into the gate. Never pushes.
+Close one item: commit the worktree's changes as that item, after Biome on what changed and
+the kit tests the change touches. Never pushes.
 
   --note "<…>"      what was done, in one line (the commit and the report keep it)
-  --rung <rung>     for an edit to sealed code: ${RUNGS.join(', ')} (eject: --owner); scaffold
-                    for a scaffold edit
+  --rung <rung>     for an edit to sealed code: ${RUNGS.join(', ')}; scaffold for a scaffold
+                    edit
   --also <id>       an item settled by the same change: linked (as next listed), sharing a file
                     with this one (one import line), or one whose files the change touches
   --nothing         nothing was needed (with --note saying why); nothing may be uncommitted
@@ -70,12 +68,12 @@ changed, and the kit tests the change brings into the gate. Never pushes.
 const RUNG_VALUES = [...RUNGS, 'scaffold']
 
 /** Run a command in the worktree: `{ ok, out }`. */
-function run(wt, command, args) {
+function run(wt, command, args, env = {}) {
   const r = spawnSync(command, args, {
     cwd: wt,
     encoding: 'utf8',
     maxBuffer: 64 * 1024 * 1024,
-    env: { ...process.env, FORCE_COLOR: '0' },
+    env: { ...process.env, FORCE_COLOR: '0', ...env },
   })
   return { ok: r.status === 0, out: `${r.stdout ?? ''}${r.stderr ?? ''}`.trim() }
 }
@@ -111,15 +109,18 @@ export function regenerateUnitDoors(wt) {
 export function runItemTests(wt, changed) {
   const tests = itemTests(wt, changed)
   const ran = []
+  // An edited package's own tests run only when asked for by name.
+  const env = tests.packages.length ? { TEST_KIT_PACKAGES: tests.packages.join(',') } : {}
+  const prefix = tests.packages.length ? `TEST_KIT_PACKAGES=${env.TEST_KIT_PACKAGES} ` : ''
   if (tests.web.length) {
     // Absolute paths: `pnpm test` resolves a path against the caller's directory.
-    const r = run(wt, 'pnpm', ['test', ...tests.web.map(p => path.join(wt, p))])
-    ran.push({ label: `pnpm test ${tests.web.join(' ')}`, ...r })
+    const r = run(wt, 'pnpm', ['test', ...tests.web.map(p => path.join(wt, p))], env)
+    ran.push({ label: `${prefix}pnpm test ${tests.web.join(' ')}`, ...r })
   }
   for (const app of tests.apps) {
     ran.push({
-      label: `pnpm --filter ./${app} test`,
-      ...run(wt, 'pnpm', ['--filter', `./${app}`, 'test']),
+      label: `${prefix}pnpm --filter ./${app} test`,
+      ...run(wt, 'pnpm', ['--filter', `./${app}`, 'test'], env),
     })
   }
   return { ran, failed: ran.filter(r => !r.ok), reasons: tests.reasons }
@@ -173,7 +174,7 @@ export function alsoProblem(item, other, { linked = [], changed = [] } = {}) {
 }
 
 /** Why the close is refused, or null. */
-export function closeProblem(item, { changed, nothing, rung, ownership, patchFiles }) {
+export function closeProblem(item, { changed, nothing, rung }) {
   if (nothing && changed.length) {
     return `--nothing, but the worktree has changes: ${changed.slice(0, 5).join(', ')}`
   }
@@ -182,24 +183,8 @@ export function closeProblem(item, { changed, nothing, rung, ownership, patchFil
   }
   const sealed = item.kind === 'edit-sealed' || item.kind === 'edit-gone'
   if (sealed && !rung) return `an edit to sealed code names its rung: --rung <${RUNGS.join('|')}>`
-  if (rung === 'eject') return 'eject is the owner’s decision: close with --owner "<question>"'
   if (rung === 'obsolete' && !nothing) {
     return 'obsolete means 1.0 already does it: nothing to change (--nothing), or it is another rung'
-  }
-  const pkg = item.source?.home?.package
-  if (rung === 'patch' && pkg) {
-    if (ownership?.[pkg]?.mode !== 'patch') {
-      return `rung patch, but .rocketflare.json records no patch of ${pkg}: pnpm kit:own ${pkg} patch --reason "…" --apply first`
-    }
-    if (!patchFiles.has(`patches/${pkg}.patch`)) {
-      return `rung patch, but patches/${pkg}.patch is not changed: save the edit (pnpm kit:own ${pkg} patch --save --apply)`
-    }
-  }
-  if (rung === 'copy-out' && pkg) {
-    const piece = Object.entries(ownership ?? {}).find(
-      ([k, v]) => v?.mode === 'copy-out' && k.startsWith(`${pkg}/`)
-    )
-    if (!piece) return `rung copy-out, but .rocketflare.json records no copy-out from ${pkg}`
   }
   // A seam or a move puts the change in another file by definition (the app's nav, a domain's
   // slot, the file the code moved to): only the other rungs must touch the item's own paths.
@@ -337,18 +322,12 @@ export async function main(argv, io = consoleIo()) {
     return EXIT.ok
   }
 
-  let ownership = {}
-  try {
-    ownership = JSON.parse(readFileSync(path.join(wt, '.rocketflare.json'), 'utf8')).ownership ?? {}
-  } catch {}
   const problem = closeProblem(item, {
     // A git-ignored file placed (the untracked `.dev.vars`) is the change of a plain close; with
     // --nothing it is no change either way: it is never committed.
     changed: changed.length || parsed.flags.nothing ? changed : ignoredPlaced,
     nothing: Boolean(parsed.flags.nothing),
     rung,
-    ownership,
-    patchFiles: new Set(changed.filter(p => p.startsWith('patches/'))),
   })
   if (problem) {
     io.warn(`replant done: ${id}: ${problem}`)
@@ -363,14 +342,6 @@ export async function main(argv, io = consoleIo()) {
     )
   }
   if (doors.changed) changed = changedPaths(wt)
-  const verify = run(wt, process.execPath, ['packages/kit-tools/bin/verify.mjs'])
-  if (!verify.ok) {
-    io.warn(
-      `replant done: ${id}: \`pnpm kit:verify\` is not clean: a sealed package differs without a saved patch. Undo the edit, or make it through \`pnpm kit:own\`:`,
-      verify.out.split('\n').slice(-25).join('\n')
-    )
-    return EXIT.refused
-  }
   const lintable = changed.filter(p => LINTABLE.test(p) && existsSync(path.join(wt, p)))
   if (lintable.length) {
     const biome = path.join(wt, 'node_modules', '.bin', 'biome')
@@ -401,7 +372,7 @@ export async function main(argv, io = consoleIo()) {
   }
   if (tests.failed.length && testsFailing === undefined) {
     io.warn(
-      `replant done: ${id}: kit tests this change brings into the gate fail. Carry each failure's intent (into this package's patch, a waiver the suite allows, the regenerated roles table), or, when a failure waits on another open item's change, close with --tests-failing "<that item and why>". The api suites need the test database up (\`pnpm test:db:up\`).`,
+      `replant done: ${id}: kit tests this change brings into the gate fail. Carry each failure's intent (into this package's edit, a waiver the suite allows, the regenerated roles table), or, when a failure waits on another open item's change, close with --tests-failing "<that item and why>". The api suites need the test database up (\`pnpm test:db:up\`).`,
       ...tests.failed.map(r => `${r.label}:\n${r.out.split('\n').slice(-40).join('\n')}`)
     )
     return EXIT.refused

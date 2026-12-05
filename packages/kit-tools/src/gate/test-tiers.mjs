@@ -7,7 +7,7 @@
  *
  * - in the kit repository (`.rocketflare.json` `app` is null), every package;
  * - in an app, none by default, edited or not: a package's tests ran when the kit released it,
- *   and an edit or an ownership record never pulls them into the app's gate. The app's gate runs
+ *   and an edit never pulls them into the app's gate. The app's gate runs
  *   its own tests and the conformance suites;
  * - `TEST_KIT_PACKAGES=<id>[,<id>…]` or `=all` adds packages for one run (a person checking an
  *   edited package against this app). Their host tests run over this app, so a test of a unit the
@@ -21,14 +21,13 @@
  * a written form of what kind of repository this is: the three tsconfig `include`s (the kit
  * typechecks every package's tests, an app none) and Biome's `files.includes` (an app lints no kit
  * or installed plugin package). `writtenFormEdits` derives both from the repository and its
- * packages, never from `ownership` or the variable; the app's `tests/config/test-tiers.test.ts`
+ * packages, never from the variable; the app's `tests/config/test-tiers.test.ts`
  * holds them equal, and `node packages/kit-tools/bin/test-tiers.mjs --write` rewrites them (the
  * rename and `plugin add` run it).
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { PACKAGE_KINDS } from '../repository/source-roots.mjs'
-import { OWNERSHIP_MODES, ownershipProblems, PACKAGE_MODES } from '../upgrade/ownership.mjs'
 import {
   classifyPluginFolders,
   packageKindOf,
@@ -36,24 +35,11 @@ import {
   sealedPackageFolders,
 } from '../upgrade/release-manifest.mjs'
 
-// The record's one schema lives with its reader and writer; these two stay exported here, where
-// the app's own tests first found them.
-export { OWNERSHIP_MODES, ownershipProblems }
-
 /** The variable that adds kit packages' tests to one run: a comma list of ids, or `all`. */
 export const KIT_TESTS_ENV = 'TEST_KIT_PACKAGES'
 
-/**
- * The variable's old name, still read when `TEST_KIT_PACKAGES` is unset.
- * @deprecated Use KIT_TESTS_ENV.
- */
-export const SEALED_TESTS_ENV = 'TEST_SEALED_PACKAGES'
-
-/**
- * The ownership modes that once made a package's tests the app's to run.
- * @deprecated No replacement: an ownership record no longer pulls a package's tests in.
- */
-export const TESTED_MODES = PACKAGE_MODES
+/** The variable's old name, still read when `TEST_KIT_PACKAGES` is unset. */
+const SEALED_TESTS_ENV = 'TEST_SEALED_PACKAGES'
 
 const MANIFEST_FILE = '.rocketflare.json'
 
@@ -102,25 +88,6 @@ export function tieredPackages(root, { kit, extra = [] }) {
       plugins?.kit.includes(id)
   )
   return [...new Set([...ids, ...extra.filter(id => SEALED_PACKAGE_RE.test(id))])].sort()
-}
-
-/**
- * The packages an app has patched or ejected, with the mode, in package order. Throws, naming
- * every problem, when the record is malformed.
- * @deprecated No replacement: an ownership record no longer pulls a package's tests in.
- * @param {unknown} ownership
- * @param {string[]} packages
- * @returns {{ id: string, mode: 'patch' | 'eject' }[]}
- */
-export function ownedPackages(ownership, packages) {
-  const problems = ownershipProblems(ownership, packages)
-  if (problems.length) {
-    throw new Error(`${MANIFEST_FILE} ownership is malformed:\n  ${problems.join('\n  ')}`)
-  }
-  const records = /** @type {Record<string, { mode: string }>} */ (ownership ?? {})
-  return packages
-    .filter(id => TESTED_MODES.includes(records[id]?.mode))
-    .map(id => ({ id, mode: /** @type {'patch' | 'eject'} */ (records[id].mode) }))
 }
 
 /**
@@ -194,7 +161,7 @@ export function testTiers(root, options = {}) {
     kit: m != null && m.app == null,
     extra: options.plugins ?? [],
   })
-  // The kit always has its manifest; a checkout without one is read as an app that owns nothing.
+  // The kit always has its manifest; a checkout without one is read as an app.
   if (m != null && m.app == null) {
     return {
       repository: 'kit',

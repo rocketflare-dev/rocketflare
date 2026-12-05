@@ -24,9 +24,7 @@
  * - the package's files are taken by the kit upgrade's rule (`decidePackageFiles`): a file the
  *   app has not changed is the release's, one it changed is merged three ways with the release's
  *   change, and a conflict keeps the app's file and records it in the lock's `held`, merged again
- *   from that release at the next upgrade; a patch the app keeps on the package
- *   (`kit:own plugin-<id> patch`) is not re-applied: the app's files already hold it, so they are
- *   merged like any other edit, and the patch file is left as it was;
+ *   from that release at the next upgrade;
  * - the files that run code are named before `--apply` is offered (`runsCodeEntry`).
  *
  * The scaffold after an upgrade follows the kit's rule: a file still as it was born is replaced; a
@@ -60,7 +58,6 @@ import {
   isLicenceFile,
 } from '../../setup/internal/rename-lib.mjs'
 import { compareVersions } from '../../upgrade/internal/upgrade-lib.mjs'
-import { readOwnership } from '../../upgrade/ownership.mjs'
 import { decidePackageFiles } from '../../upgrade/package-merge.mjs'
 import {
   buildPluginRelease,
@@ -74,7 +71,6 @@ import {
   lockPluginRow,
   lockTextWithPlugin,
   PACKAGES_DIR,
-  PATCHES_DIR,
   PLUGIN_RELEASE_FILE,
   PLUGIN_SCAFFOLD_DIR,
   pluginLockRow,
@@ -89,7 +85,7 @@ import {
 } from '../../upgrade/release-manifest.mjs'
 import { extractTree, verifyReleaseTree } from '../../upgrade/release-tree.mjs'
 import { runsCodeEntry } from '../../upgrade/runs-code.mjs'
-import { createFilePatch, formatPatch } from '../../upgrade/unified-diff.mjs'
+import { createFilePatch } from '../../upgrade/unified-diff.mjs'
 import {
   ignoredWrites,
   notWritable,
@@ -423,14 +419,12 @@ export function unsupportedManifestProblems(pluginJson, files = null) {
 }
 
 /**
- * How `plugin list` shows a package plugin: `package, sealed|patched|ejected`, or `package, app's
- * own`; null for a tree plugin. `kitManifest` is the raw `.rocketflare.json` (its `ownership`).
+ * How `plugin list` shows a package plugin: `package, released` (installed from a release) or
+ * `package, app's own`; null for a tree plugin.
  */
-export function packageState(surface, kitManifest) {
+export function packageState(surface) {
   if (!isPackageSurface(surface)) return null
-  if (surface.appOwned) return "package, app's own"
-  const mode = kitManifest?.ownership?.[pluginPackageId(surface.id)]?.mode
-  return `package, ${mode === 'patch' ? 'patched' : mode === 'eject' ? 'ejected' : 'sealed'}`
+  return surface.appOwned ? "package, app's own" : 'package, released'
 }
 
 // ------------------------------------------------------------------ the package's view
@@ -573,7 +567,6 @@ function newPlan(command, id) {
       files: 0,
       changed: 0,
       removed: 0,
-      patched: null,
       appOwned: false,
       merged: [],
       held: [],
@@ -596,7 +589,6 @@ function newPlan(command, id) {
     dependencies: [],
     packageDependencies: [],
     records: [],
-    copyOuts: [],
     tables: [],
     declarations: [],
     commands: [],
@@ -725,15 +717,6 @@ function recordsText(root, file, id, surface) {
   const abs = path.join(root, file)
   const raw = existsSync(abs) ? readJsonFile(abs) : { surfaces: [] }
   raw.surfaces = [...(raw.surfaces ?? []).filter(s => s.id !== id), ...(surface ? [surface] : [])]
-  return `${JSON.stringify(raw, null, 2)}\n`
-}
-
-/** `.rocketflare.json` with `ownership[key]` dropped. */
-function withoutOwnership(text, keys) {
-  const raw = JSON.parse(text)
-  if (!raw.ownership) return text
-  // Emptied, the record stays `{}`, as `kit:own … release` leaves it.
-  for (const key of keys) delete raw.ownership[key]
   return `${JSON.stringify(raw, null, 2)}\n`
 }
 
@@ -1103,12 +1086,12 @@ function withHeld(lock, prefix, held) {
  *   kitManifest: any, today: string, source: { repo: string|null, commit: string|null },
  *   recordsFile?: string, rehearsal?: string|null, scratch?: string,
  *   heldBase?: (version: string, rel: string) => { entry: any } | { error: string } }} input
- *   `base` is the installed release fetched again (the merge's base, and the patch's); without
+ *   `base` is the installed release fetched again (the merge's base); without
  *   it, a file the app changed is held unmerged. `heldBase` reads a held file at the release it
  *   was held at. `verify` is no longer read: an app's edits to the package are merged.
  */
 export function planPackageUpgrade(input) {
-  const { root, id, installed, target, names, format, kitManifest } = input
+  const { root, id, installed, target, names, format } = input
   const plan = newPlan('upgrade', id)
   const pkgId = pluginPackageId(id)
   const into = packageDirOf(id)
@@ -1152,62 +1135,16 @@ export function planPackageUpgrade(input) {
         'remove the plugin and add the release: a package that changes its name is a different package',
       ]
     )
-  const ownership = readOwnership(kitManifest, { packages: null })
-  if (ownership.problems.length > 0)
-    return refuse(
-      plan,
-      'ownership',
-      '`.rocketflare.json` `ownership` is malformed',
-      ownership.problems
-    )
-  const mode = ownership.packages[pkgId]?.mode ?? 'sealed'
-
-  // The release's diff of the package, written for an ejected plugin and a copied-out file.
-  const packageDiff = files => {
-    const parts = []
-    for (const file of [...new Set(files)].sort(byteOrder)) {
-      const before = readEntry(root, `${into}/${file}`)
-      const after = readEntry(target.dir, `${into}/${file}`)
-      parts.push(
-        createFilePatch(
-          `${into}/${file}`,
-          before ? latin1(before.bytes) : null,
-          after ? latin1(after.bytes) : null
-        )
-      )
-    }
-    return formatPatch(parts)
-  }
   const baseFiles = installed.manifest.packages[pkgId].files
   const targetFiles = target.manifest.packages[pkgId].files
   const changed = Object.keys(targetFiles).filter(f => baseFiles[f] !== targetFiles[f])
   const gone = Object.keys(baseFiles).filter(f => !(f in targetFiles))
-  if (mode === 'eject') {
-    const diff = packageDiff([...changed, ...gone])
-    const rel = `diffs/${pkgId}.diff`
-    plan.diffs.push({ path: rel, text: diff })
-    return refuse(
-      plan,
-      'ejected',
-      `${pkgId} is ejected: the app owns it, so an upgrade never replaces it`,
-      [
-        `the release's own change to the package is written to .upgrade/plugins/${id}/<release>/${rel}`,
-      ],
-      [
-        `apply what you want of that diff to ${into} by hand (it stays yours)`,
-        `or give it back first: pnpm kit:own ${pkgId} release --discard --apply, then upgrade`,
-      ]
-    )
-  }
   if (input.api?.refuse?.length > 0)
     return refuse(plan, 'api', `${id} ${plan.to} does not fit this kit's API`, input.api.refuse)
   for (const w of input.api?.warn ?? []) plan.warnings.push(w)
   for (const n of input.api?.note ?? []) plan.notes.push(n)
 
-  // The package: merged file by file. A saved patch is not re-applied: the app's files already
-  // hold it, so they are edits like any other (a held file, or a direct edit the patch does not
-  // cover, is never written over); the patch file is left as it was.
-  const patchFile = path.join(root, PATCHES_DIR, `${pkgId}.patch`)
+  // The package: merged file by file (a held file, or an app's edit, is never written over).
   const targetEntry = file => ({
     kind: target.source?.modes?.[`${into}/${file}`] === 'exec' ? 'exec' : 'file',
     bytes: readEntry(target.dir, `${into}/${file}`).bytes,
@@ -1230,10 +1167,6 @@ export function planPackageUpgrade(input) {
         hashBytes(Buffer.from(input.base.text ?? '', 'utf8')) !== installed.row.manifest
       )
   )
-  if (mode === 'patch' && existsSync(patchFile))
-    plan.warnings.push(
-      `${PATCHES_DIR}/${pkgId}.patch is no longer re-applied: the package's files were merged with the app's edits one by one, and the patch file is left as it was`
-    )
   const decided = decidePackageFiles({
     prefix,
     files: [
@@ -1313,21 +1246,6 @@ export function planPackageUpgrade(input) {
         diff: null,
       })
   }
-  // Copied-out files: the package moves on; the app's copy does not.
-  for (const [key, record] of Object.entries(ownership.files)) {
-    if (!key.startsWith(`${pkgId}/`)) continue
-    const file = key.slice(pkgId.length + 1)
-    if ((baseFiles[file] ?? null) === (targetFiles[file] ?? null)) continue
-    const rel = `diffs/copy-out/${pkgId}/${file}.diff`
-    plan.diffs.push({ path: rel, text: packageDiff([file]) })
-    plan.copyOuts.push({
-      key,
-      to: record.to,
-      change: targetFiles[file] ? 'changed' : 'removed',
-      diff: rel,
-    })
-  }
-
   // The scaffold, by the kit's rule.
   const row = installed.row ?? { scaffold: {} }
   const scaffold = { ...(row.scaffold ?? {}) }
@@ -1557,14 +1475,13 @@ function ignoredUnder(root, rel) {
  * The plan for removing a package plugin: its package (unless the app owns it), each scaffold file
  * still at its born hash (a changed one is listed and kept), its barrel lines, its workspace
  * dependency, its surface and its lock row. Tables, toml bindings and live resources are named,
- * never touched. A package the app patched or ejected is refused unless `force` (`--force-app-owned`):
- * then it goes too, with its patch and its ownership record.
+ * never touched. The app's edits to an installed package go with it (git still has them).
  *
  * @param {{ root: string, id: string, surface: any, format: Function, force?: boolean,
  *   kitManifest: any, recordsFile?: string, sidecar?: string|null }} input
  */
 export function planPackageRemove(input) {
-  const { root, id, surface, format, kitManifest } = input
+  const { root, id, surface, format } = input
   const plan = newPlan('remove', id)
   const pkgId = pluginPackageId(id)
   const into = packageDirOf(id)
@@ -1573,20 +1490,6 @@ export function planPackageRemove(input) {
   const pluginJson = tryJson(path.join(root, into, PACKAGE_PLUGIN_MANIFEST)) ?? { id }
   const packageJson = tryJson(path.join(root, into, 'package.json')) ?? {}
   plan.from = surface.source?.version ?? pluginJson.version ?? null
-  const ownership = readOwnership(kitManifest, { packages: null })
-  const mode = ownership.packages[pkgId]?.mode ?? null
-  const copyOuts = Object.keys(ownership.files).filter(k => k.startsWith(`${pkgId}/`))
-  if ((mode === 'patch' || mode === 'eject') && !input.force && !appOwned)
-    return refuse(
-      plan,
-      'owned',
-      `${pkgId} is ${mode === 'patch' ? 'patched' : 'ejected'}: removing the plugin would delete the app's own ${mode === 'patch' ? 'patch' : 'package'}`,
-      [],
-      [
-        `pnpm kit:own ${pkgId} release --apply   (give it back first; ${mode === 'patch' ? 'the patch is dropped' : 'add --discard to drop your edits'}), then remove`,
-        `or pnpm plugin remove ${id} --apply --force-app-owned   (delete it with the plugin; git still has it)`,
-      ]
-    )
   // The app's own plugin: its package and scaffold are its code, deleted only when acknowledged.
   if (appOwned && !input.force)
     return refuse(
@@ -1605,17 +1508,6 @@ export function planPackageRemove(input) {
   // The folder goes whole at the end (its install links are not git's): every other file git
   // ignores in it is named here, since the undo cannot bring it back.
   plan.package.ignored = ignoredUnder(root, into)
-  if (input.force && mode) {
-    if (existsSync(path.join(root, PATCHES_DIR, `${pkgId}.patch`))) {
-      put(plan, `${PATCHES_DIR}/${pkgId}.patch`, { kind: 'delete' }, 'package')
-      plan.package.patchFile = `${PATCHES_DIR}/${pkgId}.patch`
-    }
-  }
-  for (const key of copyOuts)
-    plan.notes.push(
-      `${key} was copied out to ${ownership.files[key].to}: the copy is the app's and stays; its record goes`
-    )
-
   // Scaffold files at their born hash go. A file the app changed or added in the plugin's own
   // folders cannot stay behind (a plugin folder with no surface fails the app's own checks), so
   // it is deleted only when acknowledged; one elsewhere (a skill) is the app's and stays.
@@ -1672,12 +1564,7 @@ export function planPackageRemove(input) {
     else plan.dependencies.push({ path: e.path, dependency: e.dependency, add: false })
   }
   const recordsFile = input.recordsFile ?? KIT_MANIFEST
-  let recordText = recordsText(root, recordsFile, id, null)
-  const ownedKeys = input.force ? [pkgId, ...copyOuts].filter(k => ownership.records[k]) : copyOuts
-  if (recordsFile === KIT_MANIFEST && ownedKeys.length > 0) {
-    recordText = withoutOwnership(recordText, ownedKeys)
-    plan.records.push({ path: recordsFile, what: `ownership ${ownedKeys.join(', ')} dropped` })
-  }
+  const recordText = recordsText(root, recordsFile, id, null)
   const records = new Map()
   if (recordsFile === input.sidecar) records.set(recordsFile, Buffer.from(recordText, 'utf8'))
   else texts.set(recordsFile, recordText)
@@ -1759,9 +1646,6 @@ export function renderPackagePlan(plan, { label = 'this app', source = null } = 
   if (plan.command === 'remove')
     section('Deletes', [
       `${packageDirOf(plan.id)}/  ${plan.package.files} file(s)`,
-      ...(plan.package.patchFile
-        ? [`${plan.package.patchFile}  (your patch: --force-app-owned)`]
-        : []),
       ...(plan.package.ignored ?? []).map(
         f => `${f}  (ignored by git: deleted with the folder, and the undo cannot bring it back)`
       ),
@@ -1802,10 +1686,6 @@ export function renderPackagePlan(plan, { label = 'this app', source = null } = 
   section(
     'Deleted although you changed or added them (--force-app-owned; git keeps them)',
     s.forced.map(f => f.path)
-  )
-  section(
-    'Copied-out files whose original changed',
-    plan.copyOuts.map(c => `${c.key} (${c.change}) → your copy ${c.to}; diff ${c.diff}`)
   )
   section(
     'Barrel lines',
@@ -2285,7 +2165,7 @@ export function renderTreeToPackage(report, { id, diffsAt }) {
             : f.home.kind === 'scaffold'
               ? `→ ${f.home.path} (scaffold: yours after the add; make the change there)`
               : f.home.kind === 'engine'
-                ? `→ ${f.home.path} (sealed engine: \`pnpm kit:own ${pluginPackageId(id)} patch\`, or ask the plugin for a seam)`
+                ? `→ ${f.home.path} (the package: make the change there after the add, and its upgrades merge it; or ask the plugin for a seam)`
                 : '→ no file of that name in the package release: read its notes for where it went'
       lines.push(
         `  ${f.change.padEnd(8)} ${f.path}  ${home}${f.home.guessed ? ' (matched by name)' : ''}`

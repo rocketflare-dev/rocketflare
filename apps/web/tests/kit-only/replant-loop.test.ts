@@ -23,11 +23,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { main as finish } from '../../../../scripts/replant/finish.mjs'
-import {
-  ownedIds,
-  roleLinesChanged,
-  selectItemTests,
-} from '../../../../scripts/replant/item-tests.mjs'
+import { roleLinesChanged, selectItemTests } from '../../../../scripts/replant/item-tests.mjs'
 import { knownObsolete } from '../../../../scripts/replant/known-obsolete.mjs'
 import { main as next } from '../../../../scripts/replant/next.mjs'
 import { alsoProblem, closeProblem, main as done } from '../../../../scripts/replant/next-done.mjs'
@@ -124,11 +120,7 @@ function world(opts: { carried?: boolean; doors?: boolean } = {}) {
   // The copy's main before the plant: a plant commit always has a parent.
   git(wt, 'commit', '-q', '--allow-empty', '-m', 'the copy at its branch point')
   write(wt, '.gitignore', 'node_modules/\n.upgrade/\n# the fake pnpm writes one\npnpm-lock.yaml\n')
-  write(
-    wt,
-    '.rocketflare.json',
-    `${JSON.stringify({ kit: { version: V }, ownership: {} }, null, 2)}\n`
-  )
+  write(wt, '.rocketflare.json', `${JSON.stringify({ kit: { version: V } }, null, 2)}\n`)
   write(
     wt,
     'packages/kit-tools/bin/verify.mjs',
@@ -429,15 +421,14 @@ describe('replant next: one item at a time, in a fixed order', () => {
     expect(texts['edited-core']).toMatch(/1 obsolete/)
     expect(texts['edited-core']).toMatch(/3 move {6}the app's orderNo added here/)
     expect(texts['edited-core']).toContain(
-      '4 copy-out  pnpm kit:own kit-core/src/text/slug.ts copy-out --apply'
+      '4 edit      re-make the edit on packages/kit-core/src/text/slug.ts directly'
     )
-    expect(texts['edited-core']).toContain('pnpm kit:own kit-core patch --reason')
     expect(texts['edited-core']).toContain('--also <id>')
     expect(texts['edited-core']).toContain('+export const orderNo = 1')
     expect(texts['edited-ui']).toContain(
-      '4 copy-out  not offered: kit-ui/src/components/Empty.tsx is private'
+      '4 edit      re-make the edit on packages/kit-ui/src/components/Empty.tsx directly'
     )
-    expect(texts['edited-ui']).toContain("6 eject     the owner's decision only")
+    expect(texts['edited-ui']).not.toContain('eject')
     expect(texts['edited-gone']).toContain('1.0 home: none (1.0 retired this file)')
     expect(texts['edited-scaffold']).toContain(
       "the kit did not change this file between the pin and 1.0: the copy's file, whole"
@@ -696,7 +687,7 @@ describe('replant done', () => {
       'the empty state restyled',
     ])
     expect(obsolete.out).toContain('obsolete means 1.0 already does it')
-    const patch = await run(done, [
+    const retired = await run(done, [
       w.wt,
       'edited-ui',
       '--rung',
@@ -704,21 +695,13 @@ describe('replant done', () => {
       '--note',
       'the empty state restyled',
     ])
-    expect(patch.out).toContain('records no patch of kit-ui')
+    expect(retired.code).toBe(2)
   })
 
-  it('refuses on a kit:verify that is not clean, and on Biome failing the changed files', async () => {
+  it('refuses on Biome failing the changed files', async () => {
     const w = world()
     await run(next, [w.wt, '--id', 'guidance-1'])
     write(w.wt, 'CLAUDE.md', '# App\n\nOwn text.\n')
-    process.env.FAKE_VERIFY_FAIL = '1'
-    try {
-      const r = await run(done, [w.wt, 'guidance-1', '--note', 'own text kept in CLAUDE.md'])
-      expect(r.code).toBe(1)
-      expect(r.out).toContain('`pnpm kit:verify` is not clean')
-    } finally {
-      delete process.env.FAKE_VERIFY_FAIL
-    }
     write(w.wt, 'lint-fails.ts', 'x\n')
     const lint = await run(done, [w.wt, 'guidance-1', '--note', 'own text kept in CLAUDE.md'])
     expect(lint.code).toBe(1)
@@ -753,7 +736,7 @@ describe('replant done', () => {
       state: 'todo',
       source: { file: 'apps/cli/tests/keys.test.ts', specifier: './helpers' },
     } as Item
-    const facts = { nothing: false, ownership: {}, patchFiles: new Set<string>() }
+    const facts = { nothing: false }
     expect(closeProblem(item, { ...facts, changed: ['apps/cli/tests/helpers.ts'] })).toBeNull()
     expect(closeProblem(item, { ...facts, changed: ['apps/cli/src/other.ts'] })).toContain(
       'its change is elsewhere'
@@ -880,48 +863,32 @@ describe('replant next: an edit the copy recorded in localEdits', () => {
     expect(r.out).toContain(
       "recorded in the copy's localEdits (change): order numbers live beside the slug helper"
     )
-    expect(r.out).toContain('the provenance carry made it a patch record on kit-core')
-    // Once another item saved the package's patch, the hint says so instead of "no patch file yet".
-    write(w.wt, 'patches/kit-core.patch', 'diff --git a/x b/x\n')
-    const again = await run(next, [w.wt, '--id', 'edited-core'])
-    expect(again.out).toContain('kit-core has a patch file now (patches/kit-core.patch')
-    expect(again.out).not.toContain('no patch file yet')
+    expect(r.out).not.toContain('patch record')
   })
 })
 
-describe('replant done: the kit tests an item brings into the gate', () => {
-  it('selects a package on its first patch, the roles suites and pins for a role cell, the route suite for a route, the theme floors', () => {
+describe('replant done: the kit tests an item touches', () => {
+  it('selects an edited package, the roles suites and pins for a role cell, the route suite for a route, the theme floors', () => {
     const w = world()
     withKitTests(w.wt)
-    const patched = selectItemTests(w.wt, {
-      changed: [
-        '.rocketflare.json',
-        'patches/kit-core.patch',
-        'packages/kit-core/src/text/slug.ts',
-      ],
-      ownedBefore: [],
-      ownedNow: ['kit-core'],
+    const edited = selectItemTests(w.wt, {
+      changed: ['.rocketflare.json', 'packages/kit-core/src/text/slug.ts'],
     })
-    expect(patched.web).toEqual(['packages/kit-core/tests/api', 'packages/kit-core/tests/config'])
-    expect(patched.reasons.join('\n')).toContain('kit-core joins the gate')
-    // A second edit to the same patch runs them again; a package the item did not touch does not.
+    expect(edited.web).toEqual(['packages/kit-core/tests/api', 'packages/kit-core/tests/config'])
+    expect(edited.packages).toEqual(['kit-core'])
+    expect(edited.reasons.join('\n')).toContain('kit-core edited')
+    // A package the item did not touch is not selected.
+    expect(selectItemTests(w.wt, { changed: ['apps/web/src/orders/x.ts'] }).packages).toEqual([])
+    // A role cell: the roles suites, and the role pins of a package the same item edits.
     expect(
       selectItemTests(w.wt, {
-        changed: ['patches/kit-core.patch'],
-        ownedBefore: ['kit-core', 'kit-ui'],
-        ownedNow: ['kit-core', 'kit-ui'],
-      }).web
-    ).toEqual(['packages/kit-core/tests/api', 'packages/kit-core/tests/config'])
-    expect(
-      selectItemTests(w.wt, {
-        changed: ['apps/web/src/kit.ts'],
-        ownedBefore: ['kit-core'],
-        ownedNow: ['kit-core'],
+        changed: ['apps/web/src/kit.ts', 'packages/kit-core/src/text/slug.ts'],
       }).web
     ).toEqual([
       'apps/web/tests/api/roles-conformance.test.ts',
       'apps/web/tests/config/roles-table.test.ts',
-      'packages/kit-core/tests/api/role-rules-reads.test.ts',
+      'packages/kit-core/tests/api',
+      'packages/kit-core/tests/config',
     ])
     // kit.ts also carries the database and the platform: a change there that is not about roles
     // selects no roles suite.
@@ -934,8 +901,6 @@ describe('replant done: the kit tests an item brings into the gate', () => {
     expect(
       selectItemTests(w.wt, {
         changed: ['apps/web/src/kit.ts'],
-        ownedBefore: ['kit-core'],
-        ownedNow: ['kit-core'],
         roleChange: f => roleLinesChanged(w.wt, f),
       }).web
     ).toEqual([])
@@ -946,38 +911,15 @@ describe('replant done: the kit tests an item brings into the gate', () => {
     )
     expect(roleLinesChanged(w.wt, 'apps/web/src/kit.ts')).toBe(true)
     git(w.wt, 'checkout', '--', 'apps/web/src/kit.ts')
+    expect(selectItemTests(w.wt, { changed: ['apps/web/src/api/routes/health.ts'] }).web).toEqual([
+      'apps/web/tests/api/route-conformance.test.ts',
+    ])
+    expect(selectItemTests(w.wt, { changed: ['apps/web/src/ui/index.css'] }).web).toEqual([
+      'apps/web/tests/ui/contrast.test.ts',
+    ])
     expect(
-      selectItemTests(w.wt, {
-        changed: ['apps/web/src/api/routes/health.ts'],
-        ownedBefore: [],
-        ownedNow: [],
-      }).web
-    ).toEqual(['apps/web/tests/api/route-conformance.test.ts'])
-    expect(
-      selectItemTests(w.wt, {
-        changed: ['apps/web/src/ui/index.css'],
-        ownedBefore: [],
-        ownedNow: [],
-      }).web
-    ).toEqual(['apps/web/tests/ui/contrast.test.ts'])
-    expect(
-      selectItemTests(w.wt, {
-        changed: ['apps/web/src/orders/routes.ts', 'CLAUDE.md'],
-        ownedBefore: ['kit-core'],
-        ownedNow: ['kit-core'],
-      })
-    ).toEqual({ web: [], apps: [], reasons: [] })
-    expect(
-      ownedIds(
-        JSON.stringify({
-          ownership: {
-            'kit-core': { mode: 'patch' },
-            'kit-ui/src/a.tsx': { mode: 'copy-out' },
-            'kit-ai': { mode: 'eject' },
-          },
-        })
-      )
-    ).toEqual(['kit-ai', 'kit-core'])
+      selectItemTests(w.wt, { changed: ['apps/web/src/orders/routes.ts', 'CLAUDE.md'] })
+    ).toEqual({ web: [], apps: [], packages: [], reasons: [] })
   })
 
   it("runs them before the commit, refuses while they fail, and records --tests-failing's reason", async () => {
@@ -988,22 +930,9 @@ describe('replant done: the kit tests an item brings into the gate', () => {
     process.env.PATH = `${pnpm.bin}${path.delimiter}${PATH}`
     try {
       await run(next, [w.wt, '--id', 'edited-core'])
-      // The patch rung, as `kit:own kit-core patch` and `--save` leave it.
-      write(
-        w.wt,
-        '.rocketflare.json',
-        `${JSON.stringify(
-          {
-            kit: { version: V },
-            ownership: { 'kit-core': { mode: 'patch', kind: 'change', reason: 'slugs keep case' } },
-          },
-          null,
-          2
-        )}\n`
-      )
+      // The edit rung: the edit made directly on the package file.
       write(w.wt, 'packages/kit-core/src/text/slug.ts', 'export const slug = (s: string) => s\n')
-      write(w.wt, 'patches/kit-core.patch', '--- a\n+++ b\n')
-      const args = [w.wt, 'edited-core', '--rung', 'patch', '--note', 'slugs keep their case']
+      const args = [w.wt, 'edited-core', '--rung', 'edit', '--note', 'slugs keep their case']
       process.env.FAKE_TEST_FAIL = '1'
       let refused: { code: number; out: string }
       try {
@@ -1012,7 +941,7 @@ describe('replant done: the kit tests an item brings into the gate', () => {
         delete process.env.FAKE_TEST_FAIL
       }
       expect(refused.code).toBe(1)
-      expect(refused.out).toContain('kit-core joins the gate')
+      expect(refused.out).toContain('kit-core edited')
       expect(refused.out).toContain('kit tests this change brings into the gate fail')
       expect(refused.out).toContain('config-builder.test.ts')
       const real = realpathSync(w.wt)
@@ -1033,7 +962,9 @@ describe('replant done: the kit tests an item brings into the gate', () => {
         delete process.env.FAKE_TEST_FAIL
       }
       expect(closed.code, closed.out).toBe(0)
-      expect(git(w.wt, 'log', '-1', '--format=%b')).toContain('Kit tests left failing (pnpm test')
+      expect(git(w.wt, 'log', '-1', '--format=%b')).toContain(
+        'Kit tests left failing (TEST_KIT_PACKAGES=kit-core pnpm test'
+      )
       expect(
         git(w.wt, 'log', '-1', '--format=%(trailers:key=Replant-Tests-Failing,valueonly)')
       ).toBe('config-builder waits on carry:config, which adds the app slice')
@@ -1054,7 +985,8 @@ describe('replant done: the kit tests an item brings into the gate', () => {
       ])
       expect(route.code, route.out).toBe(0)
       expect(route.out).toContain('passed: pnpm test apps/web/tests/api/route-conformance.test.ts')
-      expect(route.out).toContain('packages/kit-core/tests/api/role-rules-reads.test.ts')
+      // No package is edited by this item, so no package's role pins run.
+      expect(route.out).not.toContain('packages/kit-core/tests/api/role-rules-reads.test.ts')
       const before = pnpm.calls()
       await run(next, [w.wt, '--id', 'guidance-1'])
       write(w.wt, 'CLAUDE.md', '# App\n\nOwn text.\n')

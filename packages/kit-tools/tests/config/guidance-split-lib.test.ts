@@ -126,8 +126,6 @@ describe('classifyPath with the target’s guidance', () => {
         source: { repo: 'r' },
       },
     ],
-    neverPort: ['.claude/skills/rf-adapt/**'],
-    manual: ['.claude/settings.json'],
     kit: { repo: 'k' },
   } as unknown as Manifest
   const at = (
@@ -152,9 +150,8 @@ describe('classifyPath with the target’s guidance', () => {
     expect(at('docs/CONCEPTS.md', 'modified', false, none)).toBe('skipped-locally-deleted')
   })
 
-  it('leaves a plugin’s guidance, a never-ported skill and the settings file to their own rules', () => {
+  it('leaves a plugin’s guidance and the settings file to their own rules', () => {
     expect(at('apps/web/src/plugins/x/CLAUDE.md', 'modified', true)).toBe('skipped-plugin-owned')
-    expect(at('.claude/skills/rf-adapt/SKILL.md', 'modified', true)).toBe('skipped-kit-only')
-    expect(at('.claude/settings.json', 'modified', true)).toBe('manual')
+    expect(at('.claude/settings.json', 'modified', true)).toBe('modified')
   })
 })

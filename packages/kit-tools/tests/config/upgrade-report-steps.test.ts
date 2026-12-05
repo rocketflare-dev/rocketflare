@@ -9,7 +9,7 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it } from 'vitest'
 import { noteSteps, stepPaths } from '../../src/upgrade/upgrade-plan.mjs'
-import { type Copy, type Kit, kitRepo, patchInCopy, renamedCopy } from './fixtures/upgrade-kit'
+import { type Copy, editInCopy, type Kit, kitRepo, renamedCopy } from './fixtures/upgrade-kit'
 import { upgrade } from './fixtures/upgrade-run'
 
 let made: { cleanup(): void }[] = []
@@ -144,16 +144,16 @@ describe('the report on an upgrade', () => {
   })
 })
 
-describe('a patch the release makes unnecessary', () => {
+describe('an edit the release makes unnecessary', () => {
   it('is not a refusal: the conflict is held first among the items, the note step after it', () => {
     const { kit, copy } = scene()
-    patchInCopy(copy, 'kit-alpha', 'src/alpha.ts', t => t.replace('alpha5 = 5', 'alpha5 = 50'))
-    copy.commit('patch kit-alpha')
+    editInCopy(copy, 'kit-alpha', 'src/alpha.ts', t => t.replace('alpha5 = 5', 'alpha5 = 50'))
+    copy.commit('edit kit-alpha')
     const alpha = kit.read('packages/kit-alpha/src/alpha.ts')
     kit.release('1.0.1', {
       'packages/kit-alpha/src/alpha.ts': alpha.replace('alpha5 = 5', 'alpha5 = option()'),
       'docs/upgrades/1.0.1.md': note(
-        '- An app that carries `patches/kit-alpha.patch` for `alpha5` drops it and passes the option instead.'
+        '- An app that edited `alpha5` in `packages/kit-alpha/src/alpha.ts` drops the edit and passes the option instead.'
       ),
     })
     const r = upgrade(copy, ['--to', '1.0.1'])

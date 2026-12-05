@@ -589,7 +589,7 @@ describe('provenance', () => {
     replanted: { ...expected.replanted, at: '2026-12-04' },
   }
 
-  it('converts a localEdits entry on a file now in a sealed package to a patch record and an item', () => {
+  it('makes a localEdits entry on a file now in a kit package an item, with no record', () => {
     const ours = {
       app: expected.app,
       defaultPlugins: ['analytics'],
@@ -604,12 +604,8 @@ describe('provenance', () => {
       movedTo: () => 'packages/kit-core/src/x.ts',
     })
     expect(r.data.defaultPlugins).toEqual(['analytics'])
-    expect(r.data.ownership['kit-core']).toMatchObject({
-      mode: 'patch',
-      kind: 'fix',
-      since: '1.0.0',
-    })
-    expect(r.leftovers.map(l => l.key)).toEqual(['patch:apps/web/src/api/x.ts'])
+    expect(r.data.ownership).toBeUndefined()
+    expect(r.leftovers.map(l => l.key)).toEqual(['edit:apps/web/src/api/x.ts'])
     expect(r.leftovers[0].detail).toBe('recorded reason: r')
   })
 
@@ -629,11 +625,11 @@ describe('provenance', () => {
       movedTo: (p: string) => p.replace('apps/web/src/api/', 'packages/kit-core/src/'),
       editedId: (p: string) => (p === 'apps/web/src/api/x.ts' ? 'edited-x' : null),
     })
-    // The record stays (the loop's patch rung reads it); the edit is the inventory's item.
-    expect(r.data.ownership['kit-core']).toMatchObject({ mode: 'patch' })
-    expect(r.leftovers.map(l => l.key)).toEqual(['patch:apps/web/src/api/y.ts'])
+    // The edit is the inventory's item; no record is written.
+    expect(r.data.ownership).toBeUndefined()
+    expect(r.leftovers.map(l => l.key)).toEqual(['edit:apps/web/src/api/y.ts'])
     expect(r.notes.join('\n')).toContain(
-      'localEdits apps/web/src/api/x.ts: a patch record on kit-core; the edit is item edited-x'
+      'localEdits apps/web/src/api/x.ts: an edit to kit-core; it is item edited-x'
     )
   })
 
@@ -657,7 +653,7 @@ describe('provenance', () => {
     expect(r.notes.join('\n')).toContain('the app has docs/THREAT-MODEL.md: kept (not removed)')
   })
 
-  it('writes no tsconfig include or Biome skip for a converted patch record: package tests are opt-in', () => {
+  it('writes no tsconfig include or Biome skip for an old ownership record: package tests are opt-in', () => {
     const root = mkdtempSync(path.join(os.tmpdir(), 'rf-provenance-tiers-'))
     try {
       for (const d of ['kit-core/tests/api', 'kit-core/src', 'kit-ui/src'])

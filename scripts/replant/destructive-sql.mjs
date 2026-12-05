@@ -29,10 +29,25 @@ import {
   classifyStatement,
   destructiveStatements,
 } from '../../packages/kit-tools/src/upgrade/destructive-sql.mjs'
-import { reasonProblems } from '../../packages/kit-tools/src/upgrade/ownership.mjs'
 import { splitStatements } from '../../packages/kit-tools/src/upgrade/sql-lexer.mjs'
 
 export { classifyStatement, destructiveStatements }
+
+/** Shortest reason accepted: long enough to say what and why. */
+const REASON_MIN = 20
+const VAGUE_REASON =
+  /^\s*(?:(?:the\s+)?user\s+(?:asked|wanted|requested|said)|as\s+(?:asked|requested)|requested|asked\s+for|needed|required|per\s+(?:the\s+)?(?:user|request)|because\s+(?:i|we)\s+(?:had|needed)\s+to)\b/i
+
+/** What is wrong with a reason as an explanation; empty when it says what and why. */
+export function reasonProblems(reason) {
+  const text = typeof reason === 'string' ? reason.trim() : ''
+  if (text.length < REASON_MIN) {
+    return [`the reason must say what changed and why, in at least ${REASON_MIN} characters`]
+  }
+  if (VAGUE_REASON.test(text))
+    return ['the reason must say why the change is needed, not who asked']
+  return []
+}
 
 /** The record of explanations for `<name>.sql`. */
 export const EXPLAINED_SUFFIX = '.explained.json'

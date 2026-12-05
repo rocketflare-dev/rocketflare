@@ -1,7 +1,7 @@
 /**
  * `pnpm kit:upgrade` over a renamed copy (`fixtures/upgrade-kit.ts`): the central case, an app with
- * one touched and one untouched scaffold file, a deleted one, one patch, one copy-out and one
- * eject, taking a release with no merge; then the plan writing nothing, the apply, the commands
+ * one touched and one untouched scaffold file, a deleted one, a package file it edited that merges
+ * cleanly, one whose merge conflicts, and a retired ownership record, taking a release; then the plan writing nothing, the apply, the commands
  * after it, a failing command, and a death between two writes that git alone undoes. Local git
  * only: no network, no install (the runner records the commands it was given).
  */
@@ -9,14 +9,13 @@ import { readFileSync, rmSync } from 'node:fs'
 import path from 'node:path'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { readLock } from '../../src/upgrade/release-manifest.mjs'
-import { overrideLines, withOverrides, withoutOverrides } from '../../src/upgrade/upgrade-plan.mjs'
 import { EXIT, verifyTree } from '../../src/upgrade/verify-lib.mjs'
 import {
   type Copy,
   cloneCopy,
+  editInCopy,
   type Kit,
   kitRepo,
-  patchInCopy,
   renamedCopy,
 } from './fixtures/upgrade-kit'
 import { gitStatus, snapshot, upgrade } from './fixtures/upgrade-run'
@@ -58,7 +57,7 @@ afterEach(() => {
 
 /**
  * The §19 app: brand.ts touched, home.ts untouched, gone.ts deleted, the widget example removed,
- * and one of each ownership. Releases 1.0.1 and 1.0.2 are tagged; the template's mirror holds them.
+ * two package files edited directly, and a 1.0 pre-release ownership record. Releases 1.0.1 and 1.0.2 are tagged; the template's mirror holds them.
  */
 let kit: Kit
 let template: Copy
@@ -73,10 +72,10 @@ beforeAll(() => {
   )
   copy.write('apps/web/src/gone.ts', null)
   copy.write('apps/web/src/widget/index.ts', null)
-  copy.write('apps/web/src/own/beta.ts', copy.read('packages/kit-alpha/src/beta.ts'))
   copy.setManifest(m => {
+    // A record a 1.0 pre-release kept, which no tool reads now: the upgrade drops it.
+    m.$ownership = 'the pieces of the kit this app had taken as its own'
     m.ownership = {
-      'kit-alpha/src/beta.ts': { mode: 'copy-out', to: 'apps/web/src/own/beta.ts', since: '1.0.0' },
       'kit-beta': {
         mode: 'eject',
         reason: 'the app reworks kit-beta for its own records',
@@ -87,7 +86,7 @@ beforeAll(() => {
     m.replanted = { from: '0.51.4', at: '2026-12-04', legacyRole: 'acme_desk_app' }
   })
   copy.write('packages/kit-beta/src/index.ts', "export const b = 'the app'\n")
-  patchInCopy(copy, 'kit-alpha', 'src/alpha.ts', t => t.replace('alpha5 = 5', 'alpha5 = 50'))
+  editInCopy(copy, 'kit-alpha', 'src/alpha.ts', t => t.replace('alpha5 = 5', 'alpha5 = 50'))
   copy.commit('the app')
   const alpha = kit.read('packages/kit-alpha/src/alpha.ts')
   kit.release('1.0.1', {
@@ -156,15 +155,16 @@ describe('the central case: a release taken with no merge', () => {
       { path: 'apps/web/src/widget/size.ts', surface: 'example-widget' },
     ])
     expect(p.scaffold.ownSinceBirth).toEqual([])
-    // A saved patch is not re-applied: the app's patched file is merged like any edit.
-    expect(p.packages.patched.map((x: any) => [x.id, x.merged])).toEqual([['kit-alpha', true]])
+    // The app's edit and the release's change to alpha.ts merge; the two to kit-beta conflict, so
+    // the app's file is kept and held.
     expect(p.packages.merged.map((x: any) => x.path)).toEqual(['packages/kit-alpha/src/alpha.ts'])
-    expect(p.packages.ejected).toEqual([
-      { id: 'kit-beta', changed: 1, diff: 'diffs/kit-beta.diff' },
-    ])
-    expect(p.copyOuts.map((c: any) => [c.key, c.change])).toEqual([
-      ['kit-alpha/src/beta.ts', 'changed'],
-    ])
+    expect(p.packages.held.map((x: any) => x.path)).toEqual(['packages/kit-beta/src/index.ts'])
+    expect(p.items[0]).toMatchObject({
+      kind: 'conflict',
+      files: ['packages/kit-beta/src/index.ts'],
+    })
+    // The retired record goes, its note with it.
+    expect(p.manifestKeys.updated).toContain('ownership')
     expect(p.notes.map((n: any) => [n.version, n.manual])).toEqual([['1.0.1', true]])
     expect(p.database.migrations).toEqual([{ version: '1.0.1', migration: '0001_widget_size' }])
     expect(p.exportChanges).toEqual([
@@ -193,7 +193,7 @@ describe('the central case: a release taken with no merge', () => {
       'apps/web/src/brand.ts',
       'apps/web/src/gone.ts',
       'Run `pnpm db:migrate` after the upgrade',
-      'diffs/kit-beta.diff',
+      'packages/kit-beta/src/index.ts',
     ]) {
       expect(md).toContain(s)
     }
@@ -206,7 +206,7 @@ describe('the central case: a release taken with no merge', () => {
     expect(diff).toContain("+export const tone = 'bright'")
   })
 
-  it('applies it: each file as planned, the patched file merged, the patch file left', () => {
+  it('applies it: each file as planned, the edited file merged, the conflicted one kept', () => {
     const { copy } = scene()
     const r = upgrade(copy, ['--to', '1.0.1', '--apply', '--no-fetch'])
     expect(r.exitCode, r.out).toBe(0)
@@ -221,20 +221,24 @@ describe('the central case: a release taken with no merge', () => {
     expect(alpha).toContain('alpha5 = 50')
     expect(alpha).toContain('alpha15 = 150')
     expect(alpha.startsWith('// a new first line\n')).toBe(true)
-    expect(copy.read('patches/kit-alpha.patch')).toBe(template.read('patches/kit-alpha.patch'))
     expect(copy.read('packages/kit-beta/src/index.ts')).toBe("export const b = 'the app'\n")
-    expect(copy.read('apps/web/src/own/beta.ts')).toBe("export const beta = 'one'\n")
+    expect(copy.read('packages/kit-alpha/src/beta.ts')).toBe("export const beta = 'two'\n")
     const m = copy.manifest()
+    expect(m.ownership).toBeUndefined()
+    expect(m.$ownership).toBeUndefined()
     expect(m.kit.version).toBe('1.0.1')
     expect(m.history.at(-1)).toMatchObject({ at: '2026-12-04', versions: '1.0.0 → 1.0.1' })
     expect(m.replanted).toEqual({ from: '0.51.4', at: '2026-12-04', legacyRole: 'acme_desk_app' })
-    // verify only reports now: the patch file, left as it was, no longer describes the package,
-    // so the tree has differences, never a refusal (exit 0) and never unverifiable.
+    // verify reports the app's edits (the merged file, the held one) and exits 0.
     const after = verifyTree(copy.root)
-    expect(after.status).not.toBe('cannot-verify')
+    expect(after.status).toBe('differences')
     expect(after.exitCode).toBe(0)
+    expect(after.held?.map(h => h.path)).toEqual(['packages/kit-beta/src/index.ts'])
     const lock = readLock(copy.root)
     expect('lock' in lock && lock.lock.kit.version).toBe('1.0.1')
+    expect('lock' in lock && Object.keys(lock.lock.held ?? {})).toEqual([
+      'packages/kit-beta/src/index.ts',
+    ])
     expect(r.commands).toEqual([
       'pnpm install --no-frozen-lockfile',
       'node packages/kit-tools/bin/plugin-api-doc.mjs',
@@ -257,7 +261,6 @@ describe('the central case: a release taken with no merge', () => {
     const r = upgrade(copy, ['--to', '1.0.2', '--apply', '--no-gate', '--no-fetch'])
     expect(r.exitCode, r.out).toBe(0)
     expect(r.plan.scaffold.replaced.map((x: any) => x.path)).toEqual(['apps/web/src/home.ts'])
-    expect(r.plan.packages.patched[0].merged).toBe(true)
     expect(r.commands.at(-1)).toBe('node packages/kit-tools/bin/test-tiers.mjs --write')
     expect(copy.read('apps/web/src/home.ts')).toContain("home = '/'")
     expect(r.plan.scaffold.skippedSurface).toEqual([
@@ -318,32 +321,5 @@ describe('the central case: a release taken with no merge', () => {
     copy.git('clean', '-fd')
     expect(gitStatus(copy.root)).toBe('')
     expect(snapshot(copy.root)).toEqual(before)
-  })
-})
-
-describe("the app's dependency overrides, carried through pnpm-workspace.yaml", () => {
-  const WORKSPACE =
-    "packages:\n  - apps/*\noverrides:\n  zod: 4.1.0\n  'vite>esbuild': 0.25.1\nonlyBuiltDependencies:\n  - esbuild\n"
-
-  it('reads the entry lines that pin a name, a parent>child selector by its child', () => {
-    expect(overrideLines(WORKSPACE, ['zod'])).toEqual(['  zod: 4.1.0\n'])
-    expect(overrideLines(WORKSPACE, ['esbuild'])).toEqual(["  'vite>esbuild': 0.25.1\n"])
-    expect(overrideLines(WORKSPACE, [])).toEqual([])
-    expect(overrideLines('packages:\n  - apps/*\n', ['zod'])).toEqual([])
-  })
-
-  it('takes them out (dropping an emptied block) and puts them back in a release that has none', () => {
-    const without = withoutOverrides(WORKSPACE, ['zod', 'esbuild'])
-    expect(without).toBe('packages:\n  - apps/*\nonlyBuiltDependencies:\n  - esbuild\n')
-    expect(withoutOverrides(WORKSPACE, ['zod'])).not.toContain('zod')
-    const back = withOverrides(without, overrideLines(WORKSPACE, ['zod']))
-    expect(back).toBe(`${without}overrides:\n  zod: 4.1.0\n`)
-  })
-
-  it("replaces the release's own entry for the same selector, keeping the others", () => {
-    const release = 'overrides:\n  zod: 4.2.0\n  undici: 7.0.0\n'
-    expect(withOverrides(release, ['  zod: 4.1.0\n'])).toBe(
-      'overrides:\n  undici: 7.0.0\n  zod: 4.1.0\n'
-    )
   })
 })

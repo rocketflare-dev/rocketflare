@@ -13,9 +13,8 @@
  *   every file, their `CLAUDE.md` and `README.md` included. An app may edit them: the first edit
  *   to a path in a session is paused once with a note (the seam that usually fits, `SEAM_ADVICE`;
  *   that an upgrade merges the edit; the command that runs the package's tests), and the retry
- *   goes through. Silent once `.rocketflare.json` `ownership` records the package as patched or
- *   ejected, and for a plugin package the app wrote itself (no release manifest, no lock row:
- *   `classifyPluginFolders`).
+ *   goes through. Silent for a plugin package the app wrote itself (no release manifest, no lock
+ *   row: `classifyPluginFolders`).
  * - `open`: no friction: the examples, Home and its registries, the theme tokens and the logo,
  *   the Login image, the design docs, the app's guidance, and anything that is the app's own.
  * - `steer`: scaffold the kit ships and most often changes (the Worker entry, the API shell, the
@@ -99,8 +98,8 @@ export const GUARD_RULES = [
     id: 'kit-lock',
     tier: 'generated',
     paths: ['.rocketflare.lock.json'],
-    why: 'This app as it was born or last upgraded, written by the rename, `kit:own` and `kit:upgrade`.',
-    regenerate: 'pnpm kit:verify --save',
+    why: 'This app as it was born or last upgraded, written by the rename, `kit:upgrade` and `pnpm plugin add|upgrade|remove`.',
+    regenerate: 'pnpm kit:upgrade',
   },
   {
     id: 'plugin-barrels',

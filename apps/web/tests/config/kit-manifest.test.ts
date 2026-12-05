@@ -155,7 +155,7 @@ describe('surfaces', () => {
   })
 })
 
-describe('never-port and manual lists', () => {
+describe('the files the rename never translates', () => {
   it('never translate a file the rename itself refuses to touch', async () => {
     // Such a file is untranslated in an adopted tree. Porting it TRANSLATED would apply a patch
     // whose context cannot match — a silent, guaranteed conflict.

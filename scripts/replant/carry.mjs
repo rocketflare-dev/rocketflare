@@ -14,7 +14,7 @@
  *   hooks          .claude/settings.json: the app's hooks and settings on 1.0's file
  *   ci             .github/workflows/: taken whole when the kit's side is unchanged
  *   assembly       the app's domain registrations (app.ts and its twins)
- *   provenance     .rocketflare.json: names verified, localEdits as ownership
+ *   provenance     .rocketflare.json: names verified, localEdits as items
  *   own            the app's own files, at their paths
  *
  * **Reads.** The app only through git, at the replant's recorded branch point (`state.copy.base`),

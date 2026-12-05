@@ -240,7 +240,7 @@ export async function planTests({ wt, state, report, plant, kit, formatter }) {
           paths: [f.path, pkgRows[0].to],
           state: 'todo',
           rule: 5,
-          reason: `it imports ${[...new Set(linked)].join(', ')}, which the copy edited (${ids.join(', ')}): it travels with that item's patch or copy-out (texts in ${dir})`,
+          reason: `it imports ${[...new Set(linked)].join(', ')}, which the copy edited (${ids.join(', ')}): it travels with that item's edit (texts in ${dir})`,
           source: { linked: ids },
         })
         continue
