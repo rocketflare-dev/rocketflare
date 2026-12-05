@@ -57,7 +57,7 @@
     "kit-sdk/./ai#ToolAuthorization": { "kind": "type", "tier": "public", "hash": "1a705cf59480", "refs": [] },
     "kit-sdk/./ai#ToolCallInfo": { "kind": "interface", "tier": "public", "hash": "4ff92c710599", "refs": [] },
     "kit-sdk/./ai#ToolCallToAuthorize": { "kind": "interface", "tier": "public", "hash": "01c7c1960595", "refs": [] },
-    "kit-sdk/./ai#ToolCtx": { "kind": "interface", "tier": "public", "hash": "57b2984faf7f", "refs": ["AbilityCheck","AccessScope","Actor","Database","MembershipRole","PluginBindings","PluginConfig","PluginPlatform","StorageService","ToolRequester"], "deprecatedMembers": [{"member":"actor","use":null}] },
+    "kit-sdk/./ai#ToolCtx": { "kind": "interface", "tier": "public", "hash": "80e97bfc4d6f", "refs": ["AbilityCheck","AccessScope","Actor","Database","MembershipRole","PluginBindings","PluginConfig","PluginPlatform","StorageService","ToolRequester"], "deprecatedMembers": [{"member":"actor","use":null}] },
     "kit-sdk/./ai#ToolLoopCheckpoint": { "kind": "interface", "tier": "public", "hash": "baf5fb1e8222", "refs": ["ChatMessage","TokenUsage"] },
     "kit-sdk/./ai#ToolLoopExhaustion": { "kind": "type", "tier": "public", "hash": "4ecb4a6fa79c", "refs": [] },
     "kit-sdk/./ai#ToolLoopResult": { "kind": "interface", "tier": "public", "hash": "2260b1472322", "refs": ["ChatMessage","InterruptRequest","StopReason","TokenUsage","ToolLoopExhaustion"] },

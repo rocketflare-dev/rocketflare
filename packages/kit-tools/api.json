@@ -1745,7 +1745,7 @@
       "ToolAuthorization": "1a705cf59480",
       "ToolCallInfo": "4ff92c710599",
       "ToolCallToAuthorize": "01c7c1960595",
-      "ToolCtx": { "hash": "57b2984faf7f", "refs": ["@rocketflare/kit-contracts/org/tenants#MembershipRole","@rocketflare/kit-sdk/access#AccessScope","ToolRequester","@rocketflare/kit-sdk/auth#AbilityCheck","@rocketflare/kit-sdk/types#Actor","@rocketflare/kit-sdk/types#Database","@rocketflare/kit-sdk/types#PluginBindings","@rocketflare/kit-sdk/types#PluginConfig","@rocketflare/kit-sdk/types#PluginPlatform","@rocketflare/kit-sdk/types#StorageService"] },
+      "ToolCtx": { "hash": "80e97bfc4d6f", "refs": ["@rocketflare/kit-contracts/org/tenants#MembershipRole","@rocketflare/kit-sdk/access#AccessScope","ToolRequester","@rocketflare/kit-sdk/auth#AbilityCheck","@rocketflare/kit-sdk/types#Actor","@rocketflare/kit-sdk/types#Database","@rocketflare/kit-sdk/types#PluginBindings","@rocketflare/kit-sdk/types#PluginConfig","@rocketflare/kit-sdk/types#PluginPlatform","@rocketflare/kit-sdk/types#StorageService"] },
       "ToolLoopCheckpoint": { "hash": "baf5fb1e8222", "refs": ["@rocketflare/kit-contracts/ai/chat#TokenUsage","ChatMessage"] },
       "ToolLoopExhaustion": "4ecb4a6fa79c",
       "ToolLoopResult": { "hash": "2260b1472322", "refs": ["@rocketflare/kit-contracts/ai/chat#TokenUsage","ChatMessage","InterruptRequest","StopReason","ToolLoopExhaustion"] },
@@ -4645,7 +4645,7 @@
       "knowledgeValueJudgements": { "hash": "f89e3a7a769e", "refs": ["@rocketflare/kit-contracts/ai/knowledge-facts#EntityKind","ValueVerdict","kit-contracts/./ai/internal/decisions#DecisionMethod"] }
     },
     "kit-ai/./knowledge/tools": {
-      "AgentToolContext": { "hash": "b8cccbee9b47", "refs": ["@rocketflare/kit-contracts/plugins/api#Actions","@rocketflare/kit-contracts/plugins/api#Subjects","@rocketflare/kit-contracts/registry/contracts#KitContracts","@rocketflare/kit-sdk/access#AccessScope","@rocketflare/kit-sdk/ai#ToolRequester","@rocketflare/kit-sdk/types#Actor","@rocketflare/kit-sdk/types#Database","ToolSourceUnit","kit-core/./config/registry#AppConfig","kit-core/./platform/types#Platform"] },
+      "AgentToolContext": { "hash": "fd6eb0c1df31", "refs": ["@rocketflare/kit-contracts/plugins/api#Actions","@rocketflare/kit-contracts/plugins/api#Subjects","@rocketflare/kit-contracts/registry/contracts#KitContracts","@rocketflare/kit-sdk/access#AccessScope","@rocketflare/kit-sdk/ai#ToolRequester","@rocketflare/kit-sdk/types#Actor","@rocketflare/kit-sdk/types#Database","ToolSourceUnit","kit-core/./config/registry#AppConfig","kit-core/./platform/types#Platform"] },
       "ToolSourceUnit": { "hash": "e060ae6ef545", "refs": ["@rocketflare/kit-sdk/access#AccessScope","@rocketflare/kit-sdk/ai#Tool","AgentToolContext","kit-core/./units/units#CoreUnit"] }
     },
     "kit-ai/./models/internal/database": {

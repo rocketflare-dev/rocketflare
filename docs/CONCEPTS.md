@@ -1147,7 +1147,8 @@ work goes to `AGENT_RUN_WORKFLOW`, and cron only dispatches.
   Workflows does.
   Hosted models and document conversion are the fourth: `platform.ai` (`ModelRuntime`, `run(model,
   inputs)` — on Cloudflare the `AI` binding itself) and `platform.converter` (`DocumentConverter`,
-  Workers AI `toMarkdown`), both `null` without the binding (§9), from
+  Workers AI `toMarkdown`; a plugin's tool reads it as `toolCtx(ctx).platform.converter`), both
+  `null` without the binding (§9), from
   `packages/kit-platform-cloudflare/src/ai.ts`, the one file that reads `AI`.
   The run engine is the fifth: `platform.runs` (`RunEngine`: `create`, `get(id)` → `status`,
   `terminate`, `sendEvent` — on Cloudflare the `AGENT_RUN_WORKFLOW` binding itself) and
