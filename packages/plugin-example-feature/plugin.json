@@ -903,7 +903,7 @@
     "kit-ui/./kit-ui#SettingsTabInfo": "a4e8cc1e1c3e",
     "kit-ui/./kit-ui#UiContracts": "c8897c5d052e"
   },
-  "hashesFrom": "0.52.3",
+  "hashesFrom": "0.52.4",
   "scaffold": {
     "files": [
       "apps/web/src/plugins/example-feature/api/**",

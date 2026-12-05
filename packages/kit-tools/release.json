@@ -1852,7 +1852,7 @@
     "plugin-example-feature": {
       "name": "@rocketflare/plugin-example-feature",
       "version": "0.52.3",
-      "digest": "35e5d9599a0911e5082bfe2c8b843aff97ee3c260f361aa1a59bb91feb8aa3e7",
+      "digest": "7b82d85a3cb2ed129ce8ab3a661ff5b5a85b528a368c37ee2d9f1fa191364fd0",
       "dependencies": {
         "@tanstack/react-query": "5.105.1",
         "drizzle-orm": "0.45.4",
@@ -1866,7 +1866,7 @@
         "CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
         "README.md": "d55952fb38455ab72fe8a85296dc714549e33dd96aac0de02dd79d1fb008fc92",
         "package.json": "6bfb39885d92418e1a3b224eb63a40cd4eaea483e9e992e879e4f6a40db1192f",
-        "plugin.json": "2b1518a3387f012c9c7f98c4b7da3c47da5eca08760d6d65dcd9841339425354",
+        "plugin.json": "e52095f697feacb574f97cd15cfbf0a2166f8c0ed5cc467f1b5ae7c60a4bb8ab",
         "scaffold/apps/cli/src/plugins/example-feature/index.ts": "ea1d6dd95c7b3cad7d8518682f87504b47cb5497f72785548a0774886b6faa4a",
         "scaffold/apps/web/src/plugins/example-feature/api/public.ts": "707aa1d52aa81c3b1bb4e3843be3476f8623a192717f37c200772c1a71ce5594",
         "scaffold/apps/web/src/plugins/example-feature/api/routes.ts": "3b50f68756d21c3f1470ec71d98d88f3103d9e893685cfefa352bc76411a5533",
