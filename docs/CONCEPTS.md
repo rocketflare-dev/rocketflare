@@ -1685,7 +1685,8 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   derived from the three (`idempotentRunId`, a SHA-256-shaped v8 UUID), so the primary key is the
   gate and a repeat answers the first run, settled or not; a failed `create()` deletes the row
   rather than failing it, so the retry can start it. A plugin starts a run from a job, cron, email
-  or public handler with `ctx.startAgentRun` (§16), the same `enqueueRun`. A plugin agent
+  or public handler with `ctx.startAgentRun` (§16), the same `enqueueRun`, and from a route as
+  the signed-in person with `RequestCtx.startAgentRun` (the kit route's own `startRun`). A plugin agent
   reaches `ctx.interrupt`, the resolved `chatModel` and `storage()` through `AgentCtx` (`@/plugins/api`).
   **A run needs a chat provider only to call the model**: `execute` resolves one up front, and with
   none (`ai_not_configured`) the run goes on with a `ctx.chat` whose model, provider and client
@@ -4023,6 +4024,17 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   It is part of `feature-agents` and reaches the runtime by a function-scope import (the agent
   registry reads the plugin barrel). `@testkit/unit`'s `makeJobCtx` / `makeCronCtx` /
   `makeEmailCtx` record every call in `startedRuns` and take a `startAgentRun` replacement.
+- **Starting agent runs from a unit's route**: `RequestCtx.startAgentRun({ agentKey, input,
+  idempotencyKey?, concurrencyKey?, subject? })` → `{ runId, status, deduplicated }` starts a run
+  AS the signed-in person: the tenant and the requester are the request's, and it calls the kit
+  route's own `startRun` (kit-agents `runs/run-actions`), so `create AgentRun` and the matrix's
+  cell for the agent (403), the agent's unit open to the person (404 `domain_unavailable`), input
+  validation (400), the cap and the budgets (429), the engine (503) and the exclusive slot (409
+  when another member holds it) are the route's. On top, the unit answering (its stamped
+  `unitId`) may start only its own agents, the core ones and those of a unit in its `dependsOn`
+  (403 `agent_outside_unit`). The input is the unit's code's, not the person's typing, so the run
+  is stored with `input_from_requester = false` and its URLs grant the tools nothing.
+  `makeRequestCtx` starts a real run as its person and records it in `startedRuns`.
 - **Plugin events (D42)**: "something happened in a plugin" as a declared, durable, tenant-scoped
   fact — the way an inbound email is something that happened outside. **Declare** in the shared
   entry, `events: { '<id>.<thing>.<happened>': zodSchema }` (never `kit.`; listed in `plugin.json`
@@ -4285,8 +4297,9 @@ plugin from its README until manifests carry a `description`, lists only each re
 tag (not what a given `minKit` can install), and judges commercial access by whether git can read
 the repository, not by any licence record.
 `startAgentRun`'s `idempotencyKey` is forever per (tenant, agent, key) — there is no expiry, so a
-plugin that wants to re-run the same work later must vary the key; `RequestCtx` has no
-`startAgentRun` (a route calls `POST /api/agents/runs`, or enqueues a job that does). `streamChat` stores no turn (the plugin owns
+plugin that wants to re-run the same work later must vary the key. `RequestCtx.startAgentRun` has
+no batch form (`POST /api/agents/runs/batch` has no unit-route twin), and `makeRequestCtx` checks
+none of the person gates (the request does: test them with `request(...)`). `streamChat` stores no turn (the plugin owns
 its history and sends it back), has no feedback thumbs (its STATE_SNAPSHOT says `feedback: false`),
 no summary of a trimmed history and no daily cost cap; a CUSTOM name a TOOL refuses still reaches
 the model as that tool's error result before the run ends. Header items get no overflow menu: on a

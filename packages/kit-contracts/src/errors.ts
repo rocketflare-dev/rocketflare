@@ -48,6 +48,11 @@ export const ERROR_CODES = {
   agentRunActive: 'agent_run_active',
   /** 429: the tenant already has `AGENT_MAX_ACTIVE_RUNS_PER_TENANT` runs queued, running or parked. */
   agentRunsLimit: 'agent_runs_limit',
+  /**
+   * 403: a domain's or plugin's route started an agent of another unit (`RequestCtx.startAgentRun`)
+   * that it does not list in `dependsOn`. Its own agents and the core agents need no edge.
+   */
+  agentOutsideUnit: 'agent_outside_unit',
   /** 400: `POST /api/agents/runs/batch` named an exclusive agent — one run at a time cannot batch. */
   agentExclusive: 'agent_exclusive',
   /** 400: an event name no installed plugin declares. */

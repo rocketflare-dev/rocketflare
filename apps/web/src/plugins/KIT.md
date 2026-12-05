@@ -258,6 +258,11 @@ the CLI command `<id>`; skills `<id>` / `<id>-<what>`; AG-UI CUSTOM events `<id>
   `subject: { type: '<id>:<name>', id }` (the type your query-key root uses): the kit then nudges
   that root on each of the run's state changes, to the people who may see the run. One active
   run per record is `concurrencyKey: '<type>:<id>'` — a subject alone locks nothing.
+- **From a route, as the person, `ctx.startAgentRun`** (`RequestCtx`): the same input without
+  `tenantId` or `triggeredBy` (both are the request's), through the kit route's own gates (the
+  person's ability and unit door, input, cap, budgets). Your route starts your own agents, the
+  core ones and those of a unit in your `dependsOn`; any other is 403 `agent_outside_unit`. Never
+  import `enqueueRun`.
 - **"After this run, run that one" is a trigger on the kit's `KIT_RUN_SETTLED_EVENT`**
   (`@rocketflare/shared/plugins/api`): `eventTrigger(KIT_RUN_SETTLED_EVENT, { where: run =>
   run.agentKey === … && run.status === 'succeeded', input: run => …, subject? })`. The kit

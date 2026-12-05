@@ -1,0 +1,251 @@
+// @vitest-fixture-agents
+/**
+ * `RequestCtx.startAgentRun`: a domain's or plugin's route starts an agent run AS the signed-in
+ * person. Driven through the real config, database, platform, units and auth middleware on a small
+ * app whose routes are stamped as three units: `fixture` (it owns the fixture agents),
+ * `fixture-consumer` (it `dependsOn` `fixture`) and `fixture-stranger` (no edge). Each refusal is
+ * compared with what the kit's own `POST /api/agents/runs` answers for the same person:
+ *   - the agent's unit closed to the person: 404 `domain_unavailable`, both;
+ *   - invalid input: 400, both;
+ *   - the tenant's active-run cap: 429 `agent_runs_limit`, both;
+ *   - the tenant's daily agent spend: 429 `ai_budget_exceeded`, both;
+ *   - a unit with no `dependsOn` edge to the agent's unit: 403 `agent_outside_unit`;
+ * and a started run is the person's (`requested_by_user_id`), with input the person did not type.
+ */
+
+import type { AnyAgentDefinition } from '@rocketflare/kit-agents/definition'
+import { authMiddleware, unitMiddleware } from '@rocketflare/kit-core/http/middleware/auth'
+import { configMiddleware } from '@rocketflare/kit-core/http/middleware/config'
+import { errorHandler } from '@rocketflare/kit-core/http/middleware/error-handler'
+import { platformMiddleware } from '@rocketflare/kit-core/http/middleware/platform'
+import {
+  requestIdMiddleware,
+  requestLogger,
+} from '@rocketflare/kit-core/http/middleware/request-logger'
+import { unitsMiddleware } from '@rocketflare/kit-core/http/middleware/units'
+import type { AppEnv } from '@rocketflare/kit-core/http/types'
+import type { CoreUnit } from '@rocketflare/kit-core/units/units'
+import {
+  createTestEnv,
+  type TestEnv,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import {
+  createTestSession,
+  createTestTenant,
+  createTestUser,
+  linkUserToTenant,
+  sessionCookieHeader,
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import {
+  testContractsMiddleware,
+  testDatabaseMiddleware,
+  testHost,
+} from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
+import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import { makeRequestCtx } from '@rocketflare/kit-testkit/unit'
+import { eq } from 'drizzle-orm'
+import { Hono } from 'hono'
+import { afterEach, describe, expect, it } from 'vitest'
+import { z } from 'zod'
+import { AGENTS } from '@/api/services/agents/registry'
+import { loadConfig } from '@/config'
+import { agentRuns, aiUsage, domainSettings } from '@/db/schema'
+import { requestCtx } from '../../src/http'
+
+const db = setupTestDatabase()
+const FIXTURE_UNIT = 'fixture'
+
+/** Two units of the test's own beside the app's: one with an edge to `fixture`, one without. */
+const units: readonly CoreUnit[] = [
+  ...testHost.units,
+  { id: 'fixture-consumer', kind: 'domain', dependsOn: [FIXTURE_UNIT] },
+  { id: 'fixture-stranger', kind: 'domain' },
+]
+
+const app = new Hono<AppEnv>()
+app.onError(errorHandler)
+app.use(
+  '*',
+  requestIdMiddleware,
+  requestLogger(loadConfig),
+  configMiddleware(loadConfig),
+  testDatabaseMiddleware,
+  unitsMiddleware(units),
+  testContractsMiddleware,
+  platformMiddleware(c => testHost.platform(c.env as TestEnv, c.get('config')))
+)
+for (const unitId of [FIXTURE_UNIT, 'fixture-consumer', 'fixture-stranger']) {
+  app.use(`/${unitId}/*`, authMiddleware, unitMiddleware(unitId))
+  app.post(`/${unitId}/start`, async c => {
+    const body = (await c.req.json()) as { agentKey: typeof FIXTURE_AGENT; input: unknown }
+    const started = await requestCtx(c).startAgentRun(body)
+    return c.json(started, 202)
+  })
+}
+/** A core route using the context: no unit stamped, so no edge to check. */
+app.use('/core/*', authMiddleware)
+app.post('/core/start', async c =>
+  c.json(await requestCtx(c).startAgentRun(await c.req.json()), 202)
+)
+
+const originalAgent = AGENTS[FIXTURE_AGENT]
+
+/** The fixture agent, non-exclusive, so a second start is a second run (the cap can bite). */
+function installNonExclusive() {
+  AGENTS[FIXTURE_AGENT] = {
+    meta: {
+      ...originalAgent.meta,
+      exclusive: false,
+      inputSchema: z.object({ text: z.string().min(1) }),
+    },
+    run: async () => ({}),
+  } as AnyAgentDefinition
+}
+
+afterEach(() => {
+  AGENTS[FIXTURE_AGENT] = originalAgent
+})
+
+async function person(role: 'owner' | 'member' = 'member') {
+  const tenantId = (await createTestTenant(db)).id
+  const user = await createTestUser(db)
+  await linkUserToTenant(db, user.id, tenantId, role)
+  const cookie = sessionCookieHeader(await createTestSession(db, user.id, tenantId))
+  return { tenantId, userId: user.id, cookie }
+}
+
+type Person = Awaited<ReturnType<typeof person>>
+
+const viaUnit = (p: Person, body: unknown, env: TestEnv = createTestEnv(), unit = FIXTURE_UNIT) =>
+  request(`/${unit}/start`, { method: 'POST', headers: p.cookie }, { app, env, json: body })
+const viaKit = (p: Person, body: unknown, env: TestEnv = createTestEnv()) =>
+  request('/api/agents/runs', { method: 'POST', headers: p.cookie }, { env, json: body })
+
+/** Status and code of an answer, for comparing the unit route with the kit's. */
+async function refusal(res: Response) {
+  const body = await json<{ code?: string }>(res)
+  return { status: res.status, code: body.code }
+}
+
+const good = { agentKey: FIXTURE_AGENT, input: { text: 'Some text.' } }
+
+describe('RequestCtx.startAgentRun', () => {
+  it('starts a queued run whose requester is the person, with input they did not type', async () => {
+    installNonExclusive()
+    const p = await person()
+    const env = createTestEnv()
+    const res = await viaUnit(p, good, env)
+    expect(res.status).toBe(202)
+    const started = await json<{ runId: string; status: string; deduplicated: boolean }>(res)
+    expect(started).toEqual({ runId: expect.any(String), status: 'queued', deduplicated: false })
+    const [row] = await db.select().from(agentRuns).where(eq(agentRuns.id, started.runId))
+    expect(row).toMatchObject({
+      tenantId: p.tenantId,
+      agentKey: FIXTURE_AGENT,
+      requestedByUserId: p.userId,
+      inputFromRequester: false,
+      status: 'queued',
+    })
+  })
+
+  it('refuses as the kit route does when the agent’s unit is closed to the person', async () => {
+    const p = await person()
+    await db
+      .insert(domainSettings)
+      .values({ tenantId: p.tenantId, domain: FIXTURE_UNIT, enabled: false })
+    const kit = await refusal(await viaKit(p, good))
+    expect(kit).toEqual({ status: 404, code: 'domain_unavailable' })
+    // The unit's own route is behind its door too; a core route reaching the agent is refused by
+    // the same check inside the start.
+    expect(await refusal(await viaUnit(p, good, createTestEnv(), 'core'))).toEqual(kit)
+  })
+
+  it('refuses invalid input as the kit route does', async () => {
+    const p = await person()
+    const bad = { agentKey: FIXTURE_AGENT, input: { text: '' } }
+    const kit = await viaKit(p, bad)
+    const unit = await viaUnit(p, bad)
+    expect(kit.status).toBe(400)
+    expect(unit.status).toBe(400)
+  })
+
+  it('refuses at the active-run cap as the kit route does', async () => {
+    installNonExclusive()
+    const p = await person()
+    const env = createTestEnv({ AGENT_MAX_ACTIVE_RUNS_PER_TENANT: '1' })
+    expect((await viaUnit(p, good, env)).status).toBe(202)
+    const kit = await refusal(await viaKit(p, good, env))
+    expect(kit).toEqual({ status: 429, code: 'agent_runs_limit' })
+    expect(await refusal(await viaUnit(p, good, env))).toEqual(kit)
+  })
+
+  it('refuses past the tenant’s daily agent spend as the kit route does', async () => {
+    installNonExclusive()
+    const p = await person()
+    const env = createTestEnv({ AGENT_TENANT_DAILY_COST_USD: '5' })
+    const first = await json<{ runId: string }>(await viaUnit(p, good, env))
+    await db.insert(aiUsage).values({
+      tenantId: p.tenantId,
+      agentRunId: first.runId,
+      feature: `agent:${FIXTURE_AGENT}`,
+      provider: 'anthropic_compatible',
+      model: 'claude-sonnet-4-5',
+      costMicrocents: 500_000_000,
+    })
+    const kit = await refusal(await viaKit(p, good, env))
+    expect(kit).toEqual({ status: 429, code: 'ai_budget_exceeded' })
+    expect(await refusal(await viaUnit(p, good, env))).toEqual(kit)
+  })
+
+  it('answers 400 for an agent no unit declares', async () => {
+    const p = await person()
+    const res = await viaUnit(p, { agentKey: 'no-such-agent', input: {} })
+    expect(await refusal(res)).toEqual({ status: 400, code: 'validation_failed' })
+  })
+})
+
+describe('the unit edge', () => {
+  it('a unit with no dependsOn edge to the agent’s unit cannot start it, and starts nothing', async () => {
+    installNonExclusive()
+    const p = await person()
+    const res = await viaUnit(p, good, createTestEnv(), 'fixture-stranger')
+    expect(await refusal(res)).toEqual({ status: 403, code: 'agent_outside_unit' })
+    expect(await db.select().from(agentRuns).where(eq(agentRuns.tenantId, p.tenantId))).toEqual([])
+  })
+
+  it('a unit that dependsOn the agent’s unit may, as may the agent’s own unit', async () => {
+    installNonExclusive()
+    const p = await person()
+    expect((await viaUnit(p, good, createTestEnv(), 'fixture-consumer')).status).toBe(202)
+    expect((await viaUnit(p, good, createTestEnv(), FIXTURE_UNIT)).status).toBe(202)
+  })
+
+  it('the same holds for a second agent of the unit', async () => {
+    const p = await person()
+    const body = { agentKey: FIXTURE_AGENT_B, input: { topic: 'Pricing' } }
+    expect(await refusal(await viaUnit(p, body, createTestEnv(), 'fixture-stranger'))).toEqual({
+      status: 403,
+      code: 'agent_outside_unit',
+    })
+    expect((await viaUnit(p, body, createTestEnv(), 'fixture-consumer')).status).toBe(202)
+  })
+})
+
+describe('makeRequestCtx().startAgentRun', () => {
+  it('starts a real run as the context’s person and records the call', async () => {
+    installNonExclusive()
+    const p = await person()
+    const ctx = makeRequestCtx({ db, env: createTestEnv(), tenantId: p.tenantId, userId: p.userId })
+    const started = await ctx.startAgentRun(good)
+    const [row] = await db.select().from(agentRuns).where(eq(agentRuns.id, started.runId))
+    expect(row).toMatchObject({ tenantId: p.tenantId, requestedByUserId: p.userId })
+    expect(ctx.startedRuns).toEqual([
+      {
+        input: { ...good, tenantId: p.tenantId, triggeredBy: p.userId },
+        result: started,
+      },
+    ])
+  })
+})
