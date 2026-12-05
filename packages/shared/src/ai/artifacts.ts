@@ -19,29 +19,27 @@ import { z } from 'zod'
 
 /** The closed set of things an artifact can be. Append LAST; each kind is one UI branch. */
 export const AGENT_ARTIFACT_KINDS = ['document', 'file', 'markdown', 'table', 'json'] as const
-export const agentArtifactKindSchema = z.enum(AGENT_ARTIFACT_KINDS)
-export type AgentArtifactKind = z.infer<typeof agentArtifactKindSchema>
+const agentArtifactKindSchema = z.enum(AGENT_ARTIFACT_KINDS)
 
 /** Longest markdown body an artifact may carry inline. Bigger belongs in R2 as a `file`. */
-export const ARTIFACT_MARKDOWN_MAX_CHARS = 100_000
+const ARTIFACT_MARKDOWN_MAX_CHARS = 100_000
 /** Most rows a `table` artifact may carry — a table nobody will read is a `file`. */
 export const ARTIFACT_TABLE_MAX_ROWS = 1_000
 /** Longest `json` artifact, measured as its serialised length. */
 export const ARTIFACT_JSON_MAX_CHARS = 100_000
 
-export const artifactTableColumnSchema = z.object({
+const artifactTableColumnSchema = z.object({
   key: z.string().min(1).max(64),
   label: z.string().min(1).max(200),
   align: z.enum(['left', 'right', 'center']).optional(),
 })
-export type ArtifactTableColumn = z.infer<typeof artifactTableColumnSchema>
 
 /**
  * The typed `data` jsonb. `document` and `file` carry **ids, never content**: the bytes already
  * live in `documents` / R2 behind routes that enforce tenancy and, for a document, group
  * visibility. Copying them here would be a second, unscoped copy of the same bytes.
  */
-export const agentArtifactDataSchema = z.discriminatedUnion('kind', [
+const agentArtifactDataSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('document'), documentId: z.string().uuid() }),
   z.object({
     kind: z.literal('file'),
@@ -118,4 +116,3 @@ export const agentArtifactEventDataSchema = z.object({
   kind: agentArtifactKindSchema,
   title: z.string(),
 })
-export type AgentArtifactEventData = z.infer<typeof agentArtifactEventDataSchema>

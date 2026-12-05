@@ -22,6 +22,7 @@ import { eq } from 'drizzle-orm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { listArtifacts } from '@/api/services/agents/artifacts'
+import type { AgentContext, AnyAgentDefinition } from '@/api/services/agents/definition'
 import {
   approvalsForRun,
   expireInterrupts,
@@ -31,7 +32,7 @@ import {
   requestInterrupt,
   resolveInterrupt,
 } from '@/api/services/agents/interrupts'
-import { AGENTS, type AgentContext, type AnyAgentDefinition } from '@/api/services/agents/registry'
+import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import {
   appendEventAtomic,
   claimEffect,
@@ -55,11 +56,14 @@ import type { ChatClient } from '@/api/services/ai/types'
 import type { Logger } from '@/api/utils/core/logger'
 import { loadConfig } from '@/config'
 import { agentRuns, notifications } from '@/db/schema'
+import { kitRoles } from '@/permissions/roles'
 import { FakeChatClient } from '../helpers/ai'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
-import { createTestEnv, stubs, type TestEnv } from '../mocks/bindings'
+import { testPlatform } from '../helpers/platform'
+import { createTestEnv, stubs, type TestEnv, testRuns } from '../mocks/bindings'
 
 const state: { client: ChatClient | null } = { client: null }
 
@@ -131,7 +135,9 @@ const CHECKPOINT = {
 
 async function claimedRun(env: TestEnv, role: 'owner' | 'member' = 'member') {
   const { user, tenant } = await createTestTenantWithUser(db, role)
-  const { run } = await enqueueRun(db, loadConfig(env), env, {
+  const { run } = await enqueueRun(db, loadConfig(env), testRuns(env), {
+    units: testHost.units,
+    agents: agentDirectory,
     tenantId: tenant.id,
     agentKey: FIXTURE_AGENT,
     input: { text: 'anything' },
@@ -142,7 +148,19 @@ async function claimedRun(env: TestEnv, role: 'owner' | 'member' = 'member') {
 }
 
 function execute(env: TestEnv, runId: string, tenantId: string) {
-  return executeRun(db, loadConfig(env), env, fakeLogger(), { runId, tenantId })
+  return executeRun(
+    db,
+    loadConfig(env),
+    env,
+    fakeLogger(),
+    { runId, tenantId },
+    {
+      units: testHost.units,
+      contracts: testHost.contracts,
+      platform: testPlatform(env),
+      agents: agentDirectory,
+    }
+  )
 }
 
 describe('ctx.interrupt parks the run', () => {
@@ -231,6 +249,7 @@ describe('ctx.interrupt parks the run', () => {
       status: 'resolved',
       payload: { value: 'b' },
       resolvedByUserId: user.id,
+      resolvedBy: null,
     })
     expect(resolved?.status).toBe('resolved')
     // Answering the same ask twice is a no-op: the compare-and-set is on `pending`.
@@ -242,6 +261,7 @@ describe('ctx.interrupt parks the run', () => {
         status: 'resolved',
         payload: { value: 'a' },
         resolvedByUserId: user.id,
+        resolvedBy: null,
       })
     ).toBeNull()
 
@@ -273,6 +293,7 @@ describe('ctx.interrupt parks the run', () => {
       status: 'cancelled',
       payload: { note: 'wrong recipient' },
       resolvedByUserId: user.id,
+      resolvedBy: null,
     })
     await resumeRun(db, tenant.id, run.id)
     const outcome = await execute(env, run.id, tenant.id)
@@ -300,6 +321,7 @@ describe('ctx.interrupt parks the run', () => {
       interruptId: pending?.id ?? '',
       status: 'cancelled',
       resolvedByUserId: user.id,
+      resolvedBy: null,
     })
     await resumeRun(db, tenant.id, run.id)
 
@@ -342,6 +364,7 @@ describe('ctx.interrupt parks the run', () => {
       interruptId: ask.id,
       status: 'resolved',
       resolvedByUserId: user.id,
+      resolvedBy: null,
     })
     const [row] = await db.select().from(notifications).where(eq(notifications.userId, user.id))
     expect(row?.readAt).toBeInstanceOf(Date)
@@ -403,6 +426,7 @@ describe('T3: an interrupt raised inside a tool handler parks the run', () => {
       const { runToolLoop } = await import('@/api/services/ai/agent-loop')
       await runToolLoop(ctx.chat.client, {
         model: ctx.chat.model,
+        admission: ctx.admission,
         system: 'pick one',
         messages: [{ role: 'user', content: 'go' }],
         tools: [asking],
@@ -449,6 +473,7 @@ describe('steering and artifacts', () => {
       status: 'resolved',
       payload: { value: 'a' },
       resolvedByUserId: user.id,
+      resolvedBy: null,
     })
     await resumeRun(db, tenant.id, run.id)
     expect((await execute(env, run.id, tenant.id)).status).toBe('succeeded')
@@ -497,7 +522,9 @@ describe('the lifecycle around a park', () => {
     const env = createTestEnv()
     const { run, tenant, user } = await claimedRun(env)
     await parkRun(db, tenant.id, run.id)
-    const second = await enqueueRun(db, loadConfig(env), env, {
+    const second = await enqueueRun(db, loadConfig(env), testRuns(env), {
+      units: testHost.units,
+      agents: agentDirectory,
       tenantId: tenant.id,
       agentKey: FIXTURE_AGENT,
       input: { text: 'again' },
@@ -518,7 +545,15 @@ describe('the lifecycle around a park', () => {
     })
     await parkRun(db, tenant.id, run.id)
 
-    const settled = await requestCancel(db, tenant.id, run.id, undefined, env)
+    const settled = await requestCancel(
+      db,
+      tenant.id,
+      run.id,
+      undefined,
+      testRuns(env),
+      null,
+      kitRoles
+    )
 
     expect(settled).toMatchObject({ status: 'cancelled', error: null })
     expect((await listInterrupts(db, tenant.id, run.id))[0]?.status).toBe('expired')
@@ -541,7 +576,9 @@ describe('the lifecycle around a park', () => {
     if (!parked) throw new Error('expected a parked row')
 
     // A running row is never the read path's to settle.
-    expect((await expireParkedRun(db, { ...parked, status: 'running' })).status).toBe('running')
+    expect((await expireParkedRun(db, { ...parked, status: 'running' }, kitRoles)).status).toBe(
+      'running'
+    )
     // Nor is a park still inside its deadline.
     await db.update(agentRuns).set({ status: 'awaiting_input' }).where(eq(agentRuns.id, run.id))
     const future = await requestInterrupt(db, {
@@ -551,7 +588,7 @@ describe('the lifecycle around a park', () => {
       spec: APPROVAL,
       expiresAt: new Date(Date.now() + 60_000),
     })
-    expect((await expireParkedRun(db, parked)).status).toBe('awaiting_input')
+    expect((await expireParkedRun(db, parked, kitRoles)).status).toBe('awaiting_input')
 
     await expireInterrupts(db, tenant.id, run.id)
     await db.update(agentRuns).set({ status: 'awaiting_input' }).where(eq(agentRuns.id, run.id))
@@ -562,7 +599,7 @@ describe('the lifecycle around a park', () => {
       spec: APPROVAL,
       expiresAt: past,
     })
-    const settled = await expireParkedRun(db, parked)
+    const settled = await expireParkedRun(db, parked, kitRoles)
     expect(settled).toMatchObject({ status: 'cancelled', error: null })
     expect(
       (await listInterrupts(db, tenant.id, run.id)).every(row => row.status === 'expired')
@@ -575,7 +612,7 @@ describe('the lifecycle around a park', () => {
     const { run, tenant } = await claimedRun(env)
     const parked = await parkRun(db, tenant.id, run.id)
     if (!parked) throw new Error('expected a parked row')
-    expect((await expireParkedRun(db, parked)).status).toBe('awaiting_input')
+    expect((await expireParkedRun(db, parked, kitRoles)).status).toBe('awaiting_input')
   })
 
   it("reconcileRun leaves a 'waiting' instance exactly where it is", async () => {
@@ -584,12 +621,12 @@ describe('the lifecycle around a park', () => {
     workflowStub(env).setStatus(run.id, { status: 'waiting' })
     const row = await getRun(db, tenant.id, run.id)
     if (!row) throw new Error('expected a row')
-    expect((await reconcileRun(db, env, row)).status).toBe('running')
+    expect((await reconcileRun(db, testRuns(env), row)).status).toBe('running')
     // And a parked row is not the runtime's to reconcile at all.
     const parked = await parkRun(db, tenant.id, run.id)
     if (!parked) throw new Error('expected a parked row')
     workflowStub(env).setStatus(run.id, { status: 'errored' })
-    expect((await reconcileRun(db, env, parked)).status).toBe('awaiting_input')
+    expect((await reconcileRun(db, testRuns(env), parked)).status).toBe('awaiting_input')
   })
 })
 
@@ -600,7 +637,7 @@ describe('waking a parked instance', () => {
     const row = await getRun(db, tenant.id, run.id)
     if (!row) throw new Error('expected a row')
 
-    const after = await nudgeOrRestartInstance(db, env, row, { interruptId: 'int-1' })
+    const after = await nudgeOrRestartInstance(db, testRuns(env), row, { interruptId: 'int-1' })
 
     expect(after.instanceId).toBe(run.id)
     expect(workflowStub(env).events).toEqual([
@@ -616,7 +653,7 @@ describe('waking a parked instance', () => {
     const row = await getRun(db, tenant.id, run.id)
     if (!row) throw new Error('expected a row')
 
-    const after = await nudgeOrRestartInstance(db, env, row, { interruptId: 'int-1' })
+    const after = await nudgeOrRestartInstance(db, testRuns(env), row, { interruptId: 'int-1' })
 
     expect(after.instanceId).toBe(`${run.id}-r1`)
     expect(workflowStub(env).created.map(c => c.id)).toEqual([run.id, `${run.id}-r1`])
@@ -687,6 +724,7 @@ describe('the plumbing underneath', () => {
       status: 'resolved',
       payload: { editedInput: { to: 'edited@example.test' }, note: 'fixed the address' },
       resolvedByUserId: user.id,
+      resolvedBy: null,
     })
     await db.update(agentRuns).set({ status: 'awaiting_input' }).where(eq(agentRuns.id, run.id))
 

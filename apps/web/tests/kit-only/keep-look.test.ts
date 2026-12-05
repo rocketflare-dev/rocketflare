@@ -31,7 +31,7 @@ import { applyReplacements, deriveNames } from '../../../../scripts/lib/rename-l
 const REPO = path.resolve(__dirname, '../../../..')
 const SCRIPT = path.join(REPO, 'scripts/design-docs.mjs')
 const TOKENS = 'apps/web/src/shared/theme-tokens.css'
-const INDEX = 'apps/web/src/ui/index.css'
+const THEME = 'apps/web/src/ui/theme.css'
 const HTML = 'apps/web/src/ui/index.html'
 const MAIN = 'apps/web/src/ui/main.tsx'
 const PKG = 'apps/web/package.json'
@@ -39,7 +39,7 @@ const read = (rel: string) => readFileSync(path.join(REPO, rel), 'utf8')
 const names = deriveNames('acme', 'Acme')
 const acme = (text: string) => applyReplacements(text, names).text
 /** The kit's look, in the copy's names. */
-const defaults = () => ({ tokensCss: acme(read(TOKENS)), indexCss: acme(read(INDEX)) })
+const defaults = () => ({ tokensCss: acme(read(TOKENS)), themeCss: acme(read(THEME)) })
 
 /** The tokens the 0.45 look introduced, which an older copy's blocks do not have. */
 const NEW_LOOK =
@@ -64,12 +64,12 @@ function keeper(hue: number, primary: string, { hex = false } = {}) {
       )
     return out
   }
-  return { tokensCss: strip(turned.tokensCss), indexCss: strip(turned.indexCss) }
+  return { tokensCss: strip(turned.tokensCss), themeCss: strip(turned.themeCss) }
 }
 
-const tokensOf = (files: { tokensCss: string; indexCss: string }) =>
-  themeTokens(`${files.tokensCss}\n${files.indexCss}`)
-const failures = (files: { tokensCss: string; indexCss: string }) => {
+const tokensOf = (files: { tokensCss: string; themeCss: string }) =>
+  themeTokens(`${files.tokensCss}\n${files.themeCss}`)
+const failures = (files: { tokensCss: string; themeCss: string }) => {
   const t = tokensOf(files)
   return (['light', 'dark'] as const).flatMap(kind => {
     const r = checkTheme(t[kind].tokens)
@@ -80,7 +80,7 @@ const failures = (files: { tokensCss: string; indexCss: string }) => {
   })
 }
 /** Every `--x: v` of the files' blocks, per theme, plus `@theme`. */
-const everyToken = (files: { tokensCss: string; indexCss: string }) => {
+const everyToken = (files: { tokensCss: string; themeCss: string }) => {
   const t = tokensOf(files)
   const theme = /@theme\s*\{([^}]*)\}/.exec(files.tokensCss.replace(/\/\*[\s\S]*?\*\//g, ''))?.[1]
   const decl = Object.fromEntries(
@@ -133,7 +133,7 @@ describe('addMissingTokens', () => {
       expected.filter(e => !fontFaces.includes(e)).sort()
     )
     expect(r.added.find(a => a.prop === '--rail-surface')).toMatchObject({
-      file: 'index.css',
+      file: 'theme.css',
       kind: 'light',
     })
     expect(r.added.find(a => a.prop === '--radius-control')).toMatchObject({
@@ -178,8 +178,8 @@ describe('addMissingTokens', () => {
 
   it('moves a derived value until its pair passes: the flare on a bright rail', () => {
     const current = keeper(255, '#1d4ed8')
-    current.indexCss = current.indexCss.replace(
-      /(\[data-theme="acme-light"\] \{)/,
+    current.themeCss = current.themeCss.replace(
+      /(\[data-theme="rocketflare-light"\] \{)/,
       `$1
   --rail-surface: #2563eb;
   --rail-border: #3b82f6;
@@ -214,7 +214,7 @@ describe('addMissingTokens', () => {
     const twice = addMissingTokens({ current: once, defaults: defaults() })
     expect(twice.added).toEqual([])
     expect(twice.tokensCss).toBe(once.tokensCss)
-    expect(twice.indexCss).toBe(once.indexCss)
+    expect(twice.themeCss).toBe(once.themeCss)
   })
 })
 
@@ -257,7 +257,7 @@ describe('fontLoading', () => {
     expect(
       fontLoading({
         tokensCss: theme('"Acme Grotesk", sans-serif'),
-        indexCss: '@font-face { font-family: "Acme Grotesk"; src: local("x"); }',
+        stylesCss: '@font-face { font-family: "Acme Grotesk"; src: local("x"); }',
       })[0].loaded
     ).toBe(true)
   })
@@ -284,7 +284,7 @@ describe('pnpm design:docs, run on a copy', () => {
     root = mkdtempSync(path.join(tmpdir(), 'keep-look-'))
     const k = keeper(255, '#1d4ed8')
     write(TOKENS, k.tokensCss.replace(/(@theme \{)/, '$1\n  --font-sans: "Inter", sans-serif;'))
-    write(INDEX, k.indexCss)
+    write(THEME, k.themeCss)
     write(HTML, acme(read(HTML)))
     write(
       MAIN,
@@ -305,22 +305,22 @@ describe('pnpm design:docs, run on a copy', () => {
   afterEach(() => rmSync(root, { recursive: true, force: true }))
 
   it('--add-missing-tokens prints each token it added and writes them; nothing the second time', () => {
-    const before = everyToken({ tokensCss: at(TOKENS), indexCss: at(INDEX) })
+    const before = everyToken({ tokensCss: at(TOKENS), themeCss: at(THEME) })
     const r = run('--add-missing-tokens', '--from', REPO)
     expect(r.status, r.stderr).toBe(0)
-    expect(r.stdout).toMatch(/^added index\.css light --rail-surface: oklch\([^)]+\)/m)
+    expect(r.stdout).toMatch(/^added theme\.css light --rail-surface: oklch\([^)]+\)/m)
     expect(r.stdout).toMatch(/^added theme-tokens\.css @theme --radius-control: /m)
     expect(r.stdout).toMatch(
-      /^added index\.css light --rail-active: #1d4ed8 \(from your --color-primary\)$/m
+      /^added theme\.css light --rail-active: #1d4ed8 \(from your --color-primary\)$/m
     )
-    expect(r.stdout).toMatch(/wrote apps\/web\/src\/ui\/index\.css/)
+    expect(r.stdout).toMatch(/wrote apps\/web\/src\/ui\/theme\.css/)
     // The app loads its own face, Inter, and keeps it: no font warning.
     expect(r.stderr).toBe('')
-    const after = everyToken({ tokensCss: at(TOKENS), indexCss: at(INDEX) })
+    const after = everyToken({ tokensCss: at(TOKENS), themeCss: at(THEME) })
     for (const kind of ['theme', 'light', 'dark'] as const)
       for (const [prop, value] of Object.entries(before[kind]))
         expect(after[kind][prop]).toBe(value)
-    expect(failures({ tokensCss: at(TOKENS), indexCss: at(INDEX) })).toEqual([])
+    expect(failures({ tokensCss: at(TOKENS), themeCss: at(THEME) })).toEqual([])
     const again = run('--add-missing-tokens', '--from', REPO)
     expect(again.status, again.stderr).toBe(0)
     expect(again.stdout).toMatch(/Nothing to add/)
@@ -329,12 +329,12 @@ describe('pnpm design:docs, run on a copy', () => {
   it('--add-missing-tokens writes nothing, and exits 1, when a pair cannot pass', () => {
     const k = keeper(60, '#ca8a04')
     write(TOKENS, k.tokensCss)
-    write(INDEX, k.indexCss)
+    write(THEME, k.themeCss)
     const r = run('--add-missing-tokens', '--from', REPO)
     expect(r.status).toBe(1)
     expect(r.stderr).toMatch(/Wrote nothing/)
     expect(at(TOKENS)).toBe(k.tokensCss)
-    expect(at(INDEX)).toBe(k.indexCss)
+    expect(at(THEME)).toBe(k.themeCss)
   })
 
   it("--adopt-default-look says which of the look's faces the app does not load, and how", () => {
@@ -354,12 +354,12 @@ describe('pnpm design:docs, run on a copy', () => {
   })
 
   it("the kit's script, run from inside a copy without --root, refuses and names the flag", () => {
-    const before = at(INDEX)
+    const before = at(THEME)
     const r = node(['--add-missing-tokens', '--from', REPO], root)
     expect(r.status).toBe(2)
     expect(r.stderr).toMatch(/run from inside .*keep-look-.*: without --root it works on/)
     expect(r.stderr).toMatch(/Pass --root \S*keep-look-/)
-    expect(at(INDEX)).toBe(before)
+    expect(at(THEME)).toBe(before)
   })
 
   it('--from naming the checkout being worked on is refused, not a silent no-op', () => {

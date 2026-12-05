@@ -9,7 +9,15 @@ import {
   startCallbackServer,
 } from '../src/auth'
 import { createMemoryLogger } from '../src/utils/logger'
-import { jsonResponse, mockFetch, TENANT_ID, TEST_KEY, tempStore, USER_ID } from './helpers'
+import {
+  jsonResponse,
+  mockFetch,
+  TENANT_ID,
+  TEST_KEY,
+  TEST_NAMES,
+  tempStore,
+  USER_ID,
+} from './helpers'
 
 const SERVER = 'http://server.test'
 const cleanups: (() => Promise<void>)[] = []
@@ -43,7 +51,7 @@ describe('buildAuthUrl', () => {
 
 describe('callback server', () => {
   it('listens on 127.0.0.1 within 8765–8770 and serves a self-closing success page', async () => {
-    const cb = await startCallbackServer(5_000)
+    const cb = await startCallbackServer(5_000, TEST_NAMES.bin)
     try {
       expect(cb.port).toBeGreaterThanOrEqual(CALLBACK_PORT_START)
       expect(cb.port).toBeLessThanOrEqual(CALLBACK_PORT_END)
@@ -68,8 +76,8 @@ describe('callback server', () => {
   })
 
   it('moves to the next port when one is taken', async () => {
-    const a = await startCallbackServer(5_000)
-    const b = await startCallbackServer(5_000)
+    const a = await startCallbackServer(5_000, TEST_NAMES.bin)
+    const b = await startCallbackServer(5_000, TEST_NAMES.bin)
     try {
       expect(b.port).toBe(a.port + 1)
     } finally {
@@ -79,7 +87,7 @@ describe('callback server', () => {
   })
 
   it('rejects on ?error= and on missing key/tenant_id, 404s other paths', async () => {
-    const cb = await startCallbackServer(5_000)
+    const cb = await startCallbackServer(5_000, TEST_NAMES.bin)
     try {
       const notFound = await fetch(`http://127.0.0.1:${cb.port}/other`)
       expect(notFound.status).toBe(404)
@@ -91,7 +99,7 @@ describe('callback server', () => {
     } finally {
       cb.close()
     }
-    const cb2 = await startCallbackServer(5_000)
+    const cb2 = await startCallbackServer(5_000, TEST_NAMES.bin)
     try {
       const res = await fetch(`${cb2.url}?error=access_denied&state=${cb2.state}`)
       expect(res.status).toBe(400)
@@ -102,7 +110,7 @@ describe('callback server', () => {
   })
 
   it('a callback without this login state is refused and does not end the login', async () => {
-    const cb = await startCallbackServer(5_000)
+    const cb = await startCallbackServer(5_000, TEST_NAMES.bin)
     try {
       for (const query of [
         `key=${TEST_KEY}&tenant_id=${TENANT_ID}`,
@@ -122,7 +130,7 @@ describe('callback server', () => {
   })
 
   it('times out', async () => {
-    const cb = await startCallbackServer(50)
+    const cb = await startCallbackServer(50, TEST_NAMES.bin)
     try {
       await expect(cb.result).rejects.toThrow(/Timed out/)
     } finally {

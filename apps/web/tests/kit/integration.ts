@@ -21,6 +21,8 @@
  * that one is.
  */
 
+import { runCron } from '../helpers/entry-points'
+
 // ---- the database ------------------------------------------------------------------------------
 
 /**
@@ -84,31 +86,42 @@ export {
  * runs, and nothing anywhere says so.
  *
  * `SCHEDULED_TASKS` is the merged registry — the kit's tasks plus every installed plugin's — and
- * `dispatchScheduled(cron, env, ctx)` runs the ones registered for that expression and returns a
- * report per task. So the assertion a plugin wants is one line: dispatch the expression the
- * manifest declares, and find your task's name in the report with `status: 'ok'`.
+ * `runCron(cron, env, ctx)` runs the ones registered for that expression and returns a report per
+ * task. So the assertion a plugin wants is one line: dispatch the expression the manifest
+ * declares, and find your task's name in the report with `status: 'ok'`.
+ *
+ * **Scope the tick to your own work.** Unscoped, it runs every installed unit's tasks for every
+ * organisation in the database — in the shared test database, every tenant the suite has made, which
+ * costs seconds. `runCron(cron, env, ctx, { unit: 'my-plugin', tenants: [tenant.id] })` runs only
+ * your unit's tasks under that expression, and only for that organisation (every other one is seen
+ * as off); it still goes through the dispatcher, and throws when your unit registers nothing under
+ * the expression. `tasks: ['my-plugin.sync']` picks tasks by name; `registry` dispatches a table of
+ * a test's own (`CronScope`).
  *
  * Note what the report gives you that a direct call does not: a task that THREW is `'failed'`
  * rather than a rejected promise, because the dispatcher try/catches each task individually so one
  * plugin's failure cannot stop the kit's nightly prune. Asserting `'ok'` is therefore a real
  * assertion, not a formality.
  */
-export {
-  dispatchScheduled,
-  SCHEDULED_TASKS,
-  type ScheduledTask,
-  type TaskReport,
-} from '@/api/scheduled'
+export type { ScheduledTask, TaskReport } from '@/api/scheduled'
 /**
  * Run one agent to its end in-process (claim → execute, the Workflow's own steps) and return the
  * outcome and the settled row: a real run, its tools built from every unit for the requester.
  */
 export { type RunAgentOptions, runAgent } from '../helpers/agent-runs'
+export { type CronScope, runCron, SCHEDULED_TASKS } from '../helpers/entry-points'
 /**
  * D42: run the `event.deliver` jobs an emit queued through the real consumer — each subscriber's
  * own delivery — and report `{ subscriber, eventId, outcome }` for each. Other jobs stay queued.
  */
 export { deliverEvents, type EventDelivery } from '../helpers/events'
+// Its own statement, not a re-export beside `runCron`'s: the import organiser merges re-exports
+// of one module, and a tag on a merged statement deprecates every name in it.
+/**
+ * @deprecated Use `runCron`. Renamed, same signature: `dispatchScheduled` is also the kit's own
+ * dispatcher (`@/api/scheduled`), which takes a host and an invocation. Kept for plugins' tests.
+ */
+export { runCron as dispatchScheduled }
 
 // ---- the MCP server ----------------------------------------------------------------------------
 
@@ -160,11 +173,34 @@ export {
   uniqueId,
 } from '../helpers/auth'
 
+// ---- the role matrix ---------------------------------------------------------------------------
+
+/**
+ * A test whose expectations are the KIT's default cells (a member reads every document, say) pins
+ * them for its file with `withKitDefaultRoles()`, so it answers the same in an app that changed its
+ * matrix; `withRoleMatrix(m)` runs a file over another matrix (restored after it). Without either,
+ * every builder and route answers from the app's own matrix, the one the plugin is installed in.
+ * `appRoleMatrix()` / `kitDefaultRoleMatrix()` read the two.
+ */
+export {
+  appRoleMatrix,
+  kitDefaultRoleMatrix,
+  withKitDefaultRoles,
+  withRoleMatrix,
+} from '../helpers/roles'
+
 // ---- the UI harness ----------------------------------------------------------------------------
 
 /**
- * `renderWithProviders` mounts the same provider tree `App.tsx` does — QueryClient → Auth → Ability
- * → Router — so a plugin's page and nav item are exercised through the kit's REAL guards.
+ * A UI assembly with no app (no units, the kit's nav items, the neutral brand), for a block tested
+ * on its own: `renderWithProviders(ui, { kitUi: testKitUi({ units: [myUnit] }) })`. Without the
+ * option, `renderWithProviders` mounts the app's assembly, the one the plugin is installed in.
+ */
+export { testKitUi } from '../helpers/kit-ui'
+/**
+ * `renderWithProviders` mounts the same provider tree `App.tsx` does — the app's UI assembly →
+ * QueryClient → Auth → Ability → Router — so a plugin's page and nav item are exercised through the
+ * kit's REAL guards and the app it is installed in.
  *
  * That is the point of re-exporting it rather than letting a plugin build its own: an app on this
  * kit once wrote a nav test against a re-implementation of the guard, and the re-implementation is

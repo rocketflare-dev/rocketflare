@@ -13,20 +13,23 @@
 
 import type { KitNoticeCode } from '@rocketflare/shared/ai/agui'
 import { AguiEventType, KIT_CUSTOM_EVENTS, parseKitCustom } from '@rocketflare/shared/ai/agui'
-import {
-  type ConversationStats,
-  type ConversationWithMessages,
-  type CreateConversationRequest,
-  compactConversationResponseSchema,
-  conversationSchema,
-  conversationStatsSchema,
-  conversationWithMessagesSchema,
-  type Message,
-  type TokenUsage,
+import type {
+  ConversationStats,
+  ConversationWithMessages,
+  CreateConversationRequest,
+  Message,
+  TokenUsage,
 } from '@rocketflare/shared/ai/chat'
 import type { DocumentCard } from '@rocketflare/shared/ai/embeddings'
 import { type ChatEntityCard, chatEntityCardKey } from '@rocketflare/shared/ai/knowledge-facts'
-import { paginatedResponse } from '@rocketflare/shared/pagination'
+import {
+  compactConversationRoute,
+  conversationStatsRoute,
+  createConversationRoute,
+  deleteConversationRoute,
+  getConversationRoute,
+  listConversationsRoute,
+} from '@rocketflare/shared/routes/chat'
 import {
   keepPreviousData,
   queryOptions,
@@ -35,35 +38,29 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { showToast } from '@/ui/components/shared/Toast'
 import { type ChatTurnResult, isAiNotConfigured, runChatTurn } from '@/ui/lib/aguiStream'
-import { ApiError, api, showToast } from '@/ui/lib/api-client'
-import { cleanFilters, queryKeys, toSearchParams } from '@/ui/lib/query-keys'
-
-export const conversationsResponseSchema = paginatedResponse(conversationSchema)
+import { ApiError } from '@/ui/lib/api-client'
+import { cleanFilters, queryKeys } from '@/ui/lib/query-keys'
+import { callRoute } from '@/ui/lib/route-call'
 
 export interface ConversationsFilters {
   page?: number
   pageSize?: number
 }
 
-export function conversationsQueryOptions(filters: ConversationsFilters = {}) {
+function conversationsQueryOptions(filters: ConversationsFilters = {}) {
   return queryOptions({
     queryKey: queryKeys.chat.conversations.list(cleanFilters(filters)),
-    queryFn: () =>
-      api.get(`/api/chat/conversations${toSearchParams(filters)}`, {
-        schema: conversationsResponseSchema,
-      }),
+    queryFn: () => callRoute(listConversationsRoute, { query: filters }),
     placeholderData: keepPreviousData,
   })
 }
 
-export function conversationQueryOptions(id: string) {
+function conversationQueryOptions(id: string) {
   return queryOptions({
     queryKey: queryKeys.chat.conversations.detail(id),
-    queryFn: () =>
-      api.get(`/api/chat/conversations/${encodeURIComponent(id)}`, {
-        schema: conversationWithMessagesSchema,
-      }),
+    queryFn: () => callRoute(getConversationRoute, { params: { id } }),
   })
 }
 
@@ -83,10 +80,7 @@ export function useCreateConversation() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (body: CreateConversationRequest = {}) =>
-      api.post('/api/chat/conversations', body, {
-        schema: conversationSchema,
-        showErrorToast: false,
-      }),
+      callRoute(createConversationRoute, { body }, { showErrorToast: false }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.chat.conversations.all }),
     onError: error => {
       if (!isAiNotConfigured(error)) showToast(error.message, 'error')
@@ -97,7 +91,8 @@ export function useCreateConversation() {
 export function useDeleteConversation() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (id: string) => api.delete(`/api/chat/conversations/${encodeURIComponent(id)}`),
+    mutationFn: (id: string): Promise<unknown> =>
+      callRoute(deleteConversationRoute, { params: { id } }),
     onSuccess: (_data, id) => {
       queryClient.removeQueries({ queryKey: queryKeys.chat.conversations.detail(id) })
       return queryClient.invalidateQueries({ queryKey: queryKeys.chat.conversations.all })
@@ -141,7 +136,7 @@ const TOOL_LABELS: Record<string, string> = {
   lookup_facts: 'Looking up facts',
 }
 
-export function toolLabel(name: string): string {
+function toolLabel(name: string): string {
   return TOOL_LABELS[name] ?? name
 }
 
@@ -344,21 +339,18 @@ export function useSendMessage(conversationId: string | undefined) {
  * would get a 403 toast for a panel they cannot see.
  *
  * It polls only while the server still owes an answer — a queued summary — and stops the moment
- * nothing is pending, which is the polling rule (`.claude/rules/ui.md`).
+ * nothing is pending, which is the polling rule (`.claude/rules/kit/ui.md`).
  */
-export const STATS_POLL_MS = 3_000
+const STATS_POLL_MS = 3_000
 
-export function statsPollInterval(stats: ConversationStats | undefined): number | false {
+function statsPollInterval(stats: ConversationStats | undefined): number | false {
   return stats && stats.compaction.pendingMessages > 0 ? STATS_POLL_MS : false
 }
 
 export function useConversationStats(id: string | undefined, options: { enabled: boolean }) {
   return useQuery({
     queryKey: queryKeys.chat.conversations.stats(id ?? 'none'),
-    queryFn: () =>
-      api.get(`/api/chat/conversations/${id}/stats`, {
-        schema: conversationStatsSchema,
-      }),
+    queryFn: () => callRoute(conversationStatsRoute, { params: { id: id ?? '' } }),
     enabled: Boolean(id) && options.enabled,
     refetchInterval: query => statsPollInterval(query.state.data),
   })
@@ -368,10 +360,7 @@ export function useConversationStats(id: string | undefined, options: { enabled:
 export function useCompactConversation(id: string | undefined) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: () =>
-      api.post(`/api/chat/conversations/${id}/compact`, undefined, {
-        schema: compactConversationResponseSchema,
-      }),
+    mutationFn: () => callRoute(compactConversationRoute, { params: { id: id ?? '' } }),
     onSuccess: () => {
       // The job has not run yet; refetching starts the poll that will show it landing.
       void queryClient.invalidateQueries({ queryKey: queryKeys.chat.conversations.stats(id ?? '') })

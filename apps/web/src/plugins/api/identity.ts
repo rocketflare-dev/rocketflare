@@ -4,7 +4,7 @@
  * identity provider (a SAML assertion, a SCIM call, a per-tenant OIDC connection) PROVES who the
  * person is; this module does everything after that, through the same functions the kit's own
  * OIDC sign-in runs: `admitUser`, a provider link, the `idp` membership primitives of
- * `services/idp-tenancy.ts`, and `completeLogin`.
+ * `services/idp-tenancy.ts`, and `establishSession` (`api/auth/login.ts`).
  *
  * **Why a function of `(c, pluginId)` rather than a field on `PublicCtx`.** `signIn` sets a cookie
  * and answers a redirect, so it needs the Hono context — it cannot live on a context-free object
@@ -53,19 +53,21 @@ import type { IdpAppRole } from '@rocketflare/shared/idp'
 import type { MembershipSource } from '@rocketflare/shared/tenants'
 import { and, eq, sql } from 'drizzle-orm'
 import { z } from 'zod'
+import { cookieJar } from '../../api/auth/cookies'
+import { establishSession, loginRequestMeta } from '../../api/auth/login'
+import {
+  type LoginErrorCode,
+  loginErrorPath,
+  safeRedirectPath,
+} from '../../api/auth/login-redirects'
 import {
   findProviderLink,
   linkPluginIdentity,
   type PluginProviderKey,
 } from '../../api/auth/oauth-providers'
-import { ssoAllows } from '../../api/auth/sso-policy'
-import {
-  completeLogin,
-  type LoginErrorCode,
-  loginErrorRedirect,
-  safeRedirectPath,
-  ssoRequiredRedirect,
-} from '../../api/routes/auth/helpers'
+import { ssoAllows, ssoRequiredLoginPath } from '../../api/auth/sso-policy'
+import { hostOf } from '../../api/middleware/host'
+import { platformOf } from '../../api/middleware/platform'
 import { admitUser, findUserByEmail, isBootstrapAdmin } from '../../api/services/auth'
 import { isUnitOff, requireUnitOn } from '../../api/services/domain-switch'
 import {
@@ -79,7 +81,9 @@ import { collectingRealtime } from '../../api/services/realtime'
 import type { AppContext } from '../../api/types'
 import { ConflictError, ForbiddenError, NotFoundError } from '../../api/utils/core/errors'
 import { getSingleTenant } from '../../api/utils/db/tenant-helpers'
-import { oauthProviders, tenants, tenantUsers, type User, users } from '../../db/schema'
+import { oauthProviders, tenants, tenantUsers, type User, users } from '../../db/schema/pkg/core'
+import { roleMatrixIfAny } from '../../permissions/abilities'
+import { roleContractsOf } from '../../permissions/roles'
 import type { MembershipRole } from './auth'
 import type { PluginContext } from './types'
 
@@ -254,18 +258,24 @@ function providerKeyOf(pluginId: string): PluginProviderKey {
 const subjectSchema = z.string().trim().min(1).max(512)
 const emailSchema = z.string().trim().toLowerCase().email().max(320)
 
-const signInSchema = z.object({
-  subject: subjectSchema,
-  email: emailSchema,
-  emailVerified: z.boolean(),
-  linkByEmail: z.boolean().optional(),
-  connectionId: z.string().min(1).max(200).optional(),
-  name: z.string().trim().max(200).nullish(),
-  avatarUrl: z.string().url().max(2048).nullish(),
-  tenantId: z.string().uuid().optional(),
-  role: z.enum(['admin', 'member']).optional(),
-  redirectTo: z.string().nullish(),
-})
+/** What `signIn` takes, over the roles an issuer may map to (the app's: `idpRoleSchema`). */
+const signInSchemaFor = (idpRole: z.ZodType<IdpAppRole>) =>
+  z.object({
+    subject: subjectSchema,
+    email: emailSchema,
+    emailVerified: z.boolean(),
+    linkByEmail: z.boolean().optional(),
+    connectionId: z.string().min(1).max(200).optional(),
+    name: z.string().trim().max(200).nullish(),
+    avatarUrl: z.string().url().max(2048).nullish(),
+    tenantId: z.string().uuid().optional(),
+    role: idpRole.optional(),
+    redirectTo: z.string().nullish(),
+  })
+
+/** The roles an issuer may map to in this app: its role contracts, as its matrix carries them. */
+const idpRolesOf = (units: PluginContext['units']) =>
+  roleContractsOf(roleMatrixIfAny(units)).idpRoleSchema as z.ZodType<IdpAppRole>
 
 function toIdentityUser(user: User): PluginIdentityUser {
   return {
@@ -358,9 +368,9 @@ async function userBySubject(
 /** The cookie-free half: usable from any `PluginContext` — a public handler, a job, a cron. */
 export function provisionFor(ctx: PluginContext, pluginId: string): PluginProvision {
   const provider = providerKeyOf(pluginId)
-  const { db } = ctx
+  const { db, units } = ctx
   // No `waitUntil` on this surface (a queue consumer can call it): the socket closes are awaited.
-  const realtime = collectingRealtime(ctx.env)
+  const realtime = collectingRealtime(ctx.platform.realtime)
   return {
     async findUser(by) {
       const user =
@@ -400,7 +410,8 @@ export function provisionFor(ctx: PluginContext, pluginId: string): PluginProvis
           db,
           ctx.config,
           { email, name, verified: input.emailVerified, admittedBy: 'idp', proof: 'plugin' },
-          ctx.logger
+          ctx.logger,
+          ctx
         )
         // An IdP admission is refused only for a blocked existing row, which was looked up above.
         if (!admitted.ok) throw new ConflictError('The person cannot be admitted', admitted.reason)
@@ -423,7 +434,7 @@ export function provisionFor(ctx: PluginContext, pluginId: string): PluginProvis
       await upsertIdpMembership(db, {
         tenantId,
         userId,
-        role: z.enum(['admin', 'member']).parse(role),
+        role: idpRolesOf(units).parse(role),
       })
       // The IdP (re)admits them: a block its own deprovision set goes; nobody else's does.
       if (await liftIdpBlock(db, { userId, source: provider })) {
@@ -440,7 +451,7 @@ export function provisionFor(ctx: PluginContext, pluginId: string): PluginProvis
     async removeMembership({ tenantId, userId }) {
       await requireTenant(ctx, tenantId, pluginId)
       if (!z.string().uuid().safeParse(userId).success) return false
-      const removed = await removeIdpMembership(db, { tenantId, userId }, realtime)
+      const removed = await removeIdpMembership(db, { tenantId, userId, units }, realtime)
       await realtime.flush()
       return removed
     },
@@ -449,7 +460,7 @@ export function provisionFor(ctx: PluginContext, pluginId: string): PluginProvis
       await requireTenant(ctx, tenantId, pluginId)
       const user = await userById(db, userId)
       if (!user) return { removed: false, sessionsEnded: 0, retained: null, blocked: false }
-      const result = await deprovisionIdpMember(db, { tenantId, userId }, realtime)
+      const result = await deprovisionIdpMember(db, { tenantId, userId, units }, realtime)
       await realtime.flush()
       const blocked = user.blockedAt !== null
       // Multi mode: one tenant's IdP never speaks for the person's others — nothing global.
@@ -465,7 +476,7 @@ export function provisionFor(ctx: PluginContext, pluginId: string): PluginProvis
         )
         return { ...result, blocked }
       }
-      const ended = await blockDeprovisioned(db, { userId, source: provider }, realtime)
+      const ended = await blockDeprovisioned(db, { userId, source: provider, units }, realtime)
       await realtime.flush()
       if (!blocked) {
         ctx.logger.info({ plugin: pluginId, userId }, 'identity.deprovision: blocked (single)')
@@ -500,14 +511,26 @@ export function identityFor(c: AppContext, pluginId: string): PluginIdentity {
   const config = c.get('config')
   const logger = c.get('logger')
   const provider = providerKeyOf(pluginId)
-  const provision = provisionFor({ db, config, logger, env: c.env }, pluginId)
-  const refuse = (code: LoginErrorCode) => loginErrorRedirect(c, code)
+  const host = hostOf(c)
+  const provision = provisionFor(
+    {
+      db,
+      config,
+      logger,
+      env: c.env,
+      platform: platformOf(c),
+      units: host.units,
+      contracts: host.contracts,
+    },
+    pluginId
+  )
+  const refuse = (code: LoginErrorCode) => c.redirect(loginErrorPath(code), 302)
 
   return {
     provision,
     async signIn(raw) {
       if (raw.emailVerified === false) return refuse('email_unverified')
-      const parsed = signInSchema.safeParse(raw)
+      const parsed = signInSchemaFor(idpRolesOf(host.units)).safeParse(raw)
       if (!parsed.success) {
         logger.warn(
           { plugin: pluginId, issues: parsed.error.issues.map(i => i.path.join('.')) },
@@ -540,12 +563,13 @@ export function identityFor(c: AppContext, pluginId: string): PluginIdentity {
       let user = await userBySubject(db, provider, input.subject)
       if (user?.blockedAt) return refuse('blocked')
       // SSO required: only a plugin that claims the address may sign it in. Function-scope import:
-      // `routes/auth/sso` reads the plugin barrel, which imports this module (see that file).
-      const { ssoDecisionFor } = await import('../../api/routes/auth/sso')
+      // `units/sso` reads the unit list, which imports this module (see that file).
+      const { ssoDecisionFor } = await import('../../units/sso')
       const sso = await ssoDecisionFor(db, config, [input.email, user?.email], logger)
       if (!ssoAllows(sso, { pluginId, connectionId: input.connectionId })) {
         logger.warn({ plugin: pluginId }, 'identity.signIn: another connection requires SSO here')
-        return ssoRequiredRedirect(c, sso, { returnUrl: safeRedirectPath(input.redirectTo) })
+        const returnUrl = safeRedirectPath(input.redirectTo)
+        return c.redirect(ssoRequiredLoginPath(sso, { returnUrl }), 302)
       }
       if (!user && !mayClaimEmail(config, input.email, input.linkByEmail)) {
         // No link yet and no right to claim the address: `admitUser` would hand back or create
@@ -565,7 +589,8 @@ export function identityFor(c: AppContext, pluginId: string): PluginIdentity {
             admittedBy: grants ? 'idp' : undefined,
             proof: 'plugin',
           },
-          logger
+          logger,
+          host
         )
         if (!admitted.ok) return refuse(admitted.reason)
         user = admitted.user
@@ -599,7 +624,13 @@ export function identityFor(c: AppContext, pluginId: string): PluginIdentity {
         selected = member?.tenantId ?? null
       }
 
-      await completeLogin(c, db, config, user, selected)
+      await establishSession(
+        { db, config },
+        cookieJar(c),
+        loginRequestMeta(c.req.raw.headers),
+        user,
+        selected
+      )
       return c.redirect(safeRedirectPath(input.redirectTo), 302)
     },
   }

@@ -17,6 +17,7 @@ import path from 'node:path'
 import { eventNameProblem } from '@rocketflare/shared/plugins'
 import { sharedUnits } from '@rocketflare/shared/units'
 import { describe, expect, it } from 'vitest'
+import { declaresTenancy } from '@/api/scheduled'
 import { publicUnitOf } from '@/api/services/domain-settings'
 import { APP_DOMAINS } from '@/app'
 import { APP_DOMAIN_UIS } from '@/app-ui'
@@ -139,14 +140,14 @@ describe('the app’s domains', () => {
   })
 
   it('run their cron tasks per organisation, or say they span every one', () => {
-    // A per-tenant task never runs where its unit is off; an `allTenants` one skips by hand. Any
-    // unit's task — a domain's or a plugin's — must be one or the other: the scheduler refuses a
-    // plain one wherever its unit is off (`dispatchScheduled`), so it would stop for everyone.
+    // A per-tenant task never runs where its unit is off; an `allTenants` one skips by hand. The
+    // type requires the choice, so only an untyped or cast task can fail here — and the scheduler
+    // refuses such a task wherever its unit is off (`dispatchScheduled`).
     const plain: string[] = []
     for (const unit of serverUnits) {
       for (const tasks of Object.values(unit.scheduledTasks ?? {})) {
         for (const task of tasks) {
-          if (task.perTenant || task.allTenants) continue
+          if (declaresTenancy(task)) continue
           plain.push(
             `${unit.id}: cron task '${task.name}' is neither perTenantTask(...) nor allTenants: true\n` +
               "  fix: perTenantTask(name, fn) from '@/plugins/api', or mark a task that must span " +

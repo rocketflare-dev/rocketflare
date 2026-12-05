@@ -1,14 +1,13 @@
 /**
  * The tracing seams every AI entry point uses: `withAgentTrace(name, ctx, fn)` brackets one
- * agent run step / chat turn / AI job as a span and makes it ACTIVE (`context.ts`), and
- * `traceChatClient(client, trace, meta)` wraps a `ChatClient` so every `complete`/`stream` is one
- * `chat <model>` child with usage. Tool, retrieval and embeddings spans nest under the active span
- * on their own. `tracerFor(cfg, { store })` is the switch: a recorder with the OTLP exporter when a
+ * agent run step / chat turn / AI job as a span and makes it ACTIVE (`context.ts`); the model
+ * client wrapper that makes every call a `chat <model>` child of it is kit-ai's
+ * (`services/ai/tracing.ts`, `traceChatClient`). Tool, retrieval and embeddings spans nest under
+ * the active span on their own. `tracerFor(cfg, { store })` is the switch: a recorder with the OTLP exporter when a
  * backend is configured (`exporterSettings`) and the `ai_spans` store when a database is, the
  * no-op when neither.
  */
-import type { AppConfig } from '../../config'
-import type { ChatClient, ChatParams, ChatResult } from '../services/ai/types'
+import type { CoreConfig } from '../../kit-config/core'
 import type { Logger } from '../utils/core/logger'
 import { withActiveSpan } from './context'
 import { createOtlpExporter, type OtlpProtocol } from './otlp-fetch'
@@ -46,7 +45,7 @@ export function parseOtlpHeaders(value: string | undefined): Record<string, stri
 }
 
 /** Which preset applies: the explicit one, else Langfuse when its keys exist, else generic. */
-export function observabilityPreset(cfg: AppConfig): ObservabilityPreset {
+export function observabilityPreset(cfg: CoreConfig): ObservabilityPreset {
   if (cfg.OBSERVABILITY_PRESET) return cfg.OBSERVABILITY_PRESET
   return cfg.LANGFUSE_PUBLIC_KEY && cfg.LANGFUSE_SECRET_KEY ? 'langfuse' : 'generic'
 }
@@ -61,7 +60,7 @@ export function observabilityPreset(cfg: AppConfig): ObservabilityPreset {
  * - `generic`: endpoint required; headers exactly as given.
  * Explicit `OTEL_EXPORTER_OTLP_HEADERS` win over preset headers of the same name.
  */
-export function exporterSettings(cfg: AppConfig): ExporterSettings | null {
+export function exporterSettings(cfg: CoreConfig): ExporterSettings | null {
   const preset = observabilityPreset(cfg)
   const explicit = parseOtlpHeaders(cfg.OTEL_EXPORTER_OTLP_HEADERS)
   if (preset === 'langfuse') {
@@ -90,12 +89,12 @@ export function exporterSettings(cfg: AppConfig): ExporterSettings | null {
 }
 
 /** `true` when spans leave the Worker for a backend (the local store is independent of this). */
-export function isTracingEnabled(cfg: AppConfig): boolean {
+export function isTracingEnabled(cfg: CoreConfig): boolean {
   return exporterSettings(cfg) !== null
 }
 
 /** The trace in the configured backend, from `OBSERVABILITY_TRACE_URL`; null when unset. */
-export function traceUrlFor(cfg: AppConfig, traceId: string): string | null {
+export function traceUrlFor(cfg: CoreConfig, traceId: string): string | null {
   return cfg.OBSERVABILITY_TRACE_URL
     ? cfg.OBSERVABILITY_TRACE_URL.replace('{traceId}', traceId)
     : null
@@ -109,7 +108,7 @@ export interface TracerForOptions {
 }
 
 /** A per-request / per-step tracer over whichever sinks are available; the no-op when none is. */
-export function tracerFor(cfg: AppConfig, options: TracerForOptions = {}): Tracer {
+export function tracerFor(cfg: CoreConfig, options: TracerForOptions = {}): Tracer {
   const sinks: SpanSink[] = []
   const settings = exporterSettings(cfg)
   if (settings) {
@@ -169,70 +168,5 @@ export async function withAgentTrace<T>(
   } catch (error) {
     trace.end({ error })
     throw error
-  }
-}
-
-export interface TraceClientMeta {
-  provider: string
-  /** Kept as `rocketflare.generation.name`; the span itself is `chat <model>` per semconv. */
-  name?: string
-}
-
-function generationInput(params: ChatParams) {
-  return { system: params.system, messages: params.messages, tools: params.tools?.map(t => t.name) }
-}
-
-/** Wrap a client so each call emits a `chat <model>` child of `trace`. Unchanged when tracing is off. */
-export function traceChatClient(
-  client: ChatClient,
-  trace: TraceHandle,
-  meta: TraceClientMeta,
-  tracer?: Tracer
-): ChatClient {
-  if (tracer && !tracer.enabled) return client
-  const name = meta.name ?? `${meta.provider}.messages`
-  const record = (params: ChatParams, startTime: Date, result?: ChatResult, error?: unknown) => {
-    trace.generation({
-      name,
-      model: result?.model ?? params.model,
-      provider: meta.provider,
-      input: generationInput(params),
-      output: result?.content,
-      usage: result?.usage,
-      startTime,
-      endTime: new Date(),
-      level: error ? 'ERROR' : 'DEFAULT',
-      statusMessage: error ? (error instanceof Error ? error.message : String(error)) : undefined,
-      metadata: { maxTokens: params.maxTokens, stopReason: result?.stopReason },
-    })
-  }
-  return {
-    provider: client.provider,
-    countTokens: client.countTokens?.bind(client),
-    async complete(params) {
-      const startTime = new Date()
-      try {
-        const result = await client.complete(params)
-        record(params, startTime, result)
-        return result
-      } catch (err) {
-        record(params, startTime, undefined, err)
-        throw err
-      }
-    },
-    async *stream(params) {
-      const startTime = new Date()
-      let result: ChatResult | undefined
-      try {
-        for await (const delta of client.stream(params)) {
-          if (delta.type === 'end') result = delta.result
-          yield delta
-        }
-        record(params, startTime, result)
-      } catch (err) {
-        record(params, startTime, result, err)
-        throw err
-      }
-    },
   }
 }

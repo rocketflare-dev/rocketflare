@@ -15,15 +15,20 @@
 import { createAgentRunResponseSchema } from '@rocketflare/shared/ai/agents'
 import { and, eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { AGENTS } from '@/api/services/agents/registry'
+import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import { enqueueRun } from '@/api/services/agents/runs'
 import { loadConfig } from '@/config'
 import { agentRuns } from '@/db/schema'
 import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
 import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '../helpers/fixture-agents'
 import { json, request } from '../helpers/request'
-import { createTestEnv, stubs } from '../mocks/bindings'
+import { withKitDefaultRoles } from '../helpers/roles'
+import { createTestEnv, stubs, testRuns } from '../mocks/bindings'
+
+// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
+withKitDefaultRoles()
 
 // The fixture agent, non-exclusive for this file only: the registry is shared with later files.
 const original = AGENTS[FIXTURE_AGENT]
@@ -102,7 +107,9 @@ describe('per-key slots (enqueueRun({ concurrencyKey }))', () => {
     const { user, tenant } = await createTestTenantWithUser(db, 'member')
     const env = createTestEnv()
     const enqueue = (concurrencyKey: string, text: string) =>
-      enqueueRun(db, loadConfig(env), env, {
+      enqueueRun(db, loadConfig(env), testRuns(env), {
+        units: testHost.units,
+        agents: agentDirectory,
         tenantId: tenant.id,
         agentKey: FIXTURE_AGENT,
         input: { text },
@@ -125,7 +132,9 @@ describe('per-key slots (enqueueRun({ concurrencyKey }))', () => {
     const { user, tenant } = await createTestTenantWithUser(db, 'member')
     const env = createTestEnv()
     const enqueue = (concurrencyKey: string | undefined, topic: string) =>
-      enqueueRun(db, loadConfig(env), env, {
+      enqueueRun(db, loadConfig(env), testRuns(env), {
+        units: testHost.units,
+        agents: agentDirectory,
         tenantId: tenant.id,
         agentKey: FIXTURE_AGENT_B,
         input: { topic },

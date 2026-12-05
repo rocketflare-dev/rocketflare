@@ -9,36 +9,43 @@
  * id is a 404, never a 403, so an id cannot be probed.
  *
  * Every vote also lands in the rated answer's TRACE as a zero-length `feedback` span under the
- * trace's root, with `rocketflare.feedback.rating` on it — `rocketflare traces show <id>` prints
+ * trace's root, with `rocketflare.feedback.rating` on it — the CLI's `traces show <id>` prints
  * it, and a backend can join thumbs to the generation they judged. A span rather than an OTLP span
  * event because the local store has no events column and the recorder no events API; a finished
  * child span carries the same facts and every backend renders it. No root recorded (pruned, or
  * tracing produced nothing) → the vote is still stored, just not traced.
+ *
+ * A route calls the `…As` entries, handed the caller's `auth`: each asserts its own CASL action
+ * first — `create Feedback` (every member) for a vote, a withdrawal and "my votes", `read
+ * Feedback` (admin-level) for the queue — and derives the rater (`feedbackActorOf`) from the auth
+ * context, never from the request.
  */
-import type {
-  CreateFeedbackRequest,
-  Feedback,
-  FeedbackListQuery,
-  FeedbackListResponse,
-  FeedbackTarget,
+import {
+  type CreateFeedbackRequest,
+  type Feedback,
+  type FeedbackListQuery,
+  type FeedbackListResponse,
+  type FeedbackTarget,
+  feedbackListResponseSchema,
+  feedbackSchema,
 } from '@rocketflare/shared/ai/evals'
 import { paginationMeta } from '@rocketflare/shared/pagination'
 import { and, count, desc, eq, inArray, isNull, type SQL } from 'drizzle-orm'
-import type { Database } from '../../db/client'
-import {
-  type AiFeedbackRow,
-  agentRuns,
-  aiFeedback,
-  aiSpans,
-  conversations,
-  messages,
-} from '../../db/schema'
+import type { KitDatabase } from '../../db/client'
+import { type AiFeedbackRow, agentRuns, aiFeedback } from '../../db/schema/pkg/agents'
+import type { AgentsDatabase } from '../../db/schema/pkg/agents-database'
+import { conversations, messages } from '../../db/schema/pkg/ai'
+import { aiSpans } from '../../db/schema/pkg/core'
+
 import { ATTR } from '../observability/genai-attributes'
 import { rootSpanIdForRun, traceIdForRun } from '../observability/trace-ids'
 import type { Tracer } from '../observability/tracer'
+import type { AuthContext } from '../types'
+import { assertCan } from '../utils/core/ability'
 import { NotFoundError } from '../utils/core/errors'
+import { adminUnitsOf, isTenantRunAdmin, type RunViewer } from './agents/visibility'
 
-export interface FeedbackActor {
+interface FeedbackActor {
   tenantId: string
   userId: string
   /** Admin-level raters may rate any run in the tenant (they can read every run). */
@@ -47,7 +54,7 @@ export interface FeedbackActor {
   adminUnits?: readonly string[]
 }
 
-export function toFeedback(row: AiFeedbackRow): Feedback {
+function toFeedback(row: AiFeedbackRow): Feedback {
   return {
     id: row.id,
     target: row.target,
@@ -71,7 +78,7 @@ interface RatedTarget {
 
 /** The rated row, or a 404 when this actor cannot read it. */
 async function readableTarget(
-  db: Database,
+  db: AgentsDatabase,
   actor: FeedbackActor,
   target: FeedbackTarget,
   targetId: string
@@ -115,7 +122,11 @@ async function readableTarget(
 }
 
 /** The recorded root of a trace, tenant-scoped; null when it was never stored or has been pruned. */
-async function rootSpanOf(db: Database, tenantId: string, traceId: string): Promise<string | null> {
+async function rootSpanOf(
+  db: KitDatabase,
+  tenantId: string,
+  traceId: string
+): Promise<string | null> {
   const [row] = await db
     .select({ spanId: aiSpans.spanId })
     .from(aiSpans)
@@ -130,8 +141,8 @@ async function rootSpanOf(db: Database, tenantId: string, traceId: string): Prom
   return row?.spanId ?? null
 }
 
-export async function recordFeedback(
-  db: Database,
+async function recordFeedback(
+  db: AgentsDatabase,
   tracer: Tracer,
   actor: FeedbackActor,
   input: CreateFeedbackRequest
@@ -184,8 +195,8 @@ export async function recordFeedback(
 }
 
 /** Withdraw this actor's vote. Idempotent: nothing to withdraw is still a success. */
-export async function withdrawFeedback(
-  db: Database,
+async function withdrawFeedback(
+  db: AgentsDatabase,
   actor: FeedbackActor,
   target: FeedbackTarget,
   targetId: string
@@ -203,8 +214,8 @@ export async function withdrawFeedback(
 }
 
 /** This actor's own votes on the given targets — what the UI needs to draw the thumbs' state. */
-export async function myFeedback(
-  db: Database,
+async function myFeedback(
+  db: AgentsDatabase,
   actor: FeedbackActor,
   target: FeedbackTarget,
   targetIds: string[]
@@ -225,8 +236,8 @@ export async function myFeedback(
 }
 
 /** Every vote in the tenant, newest first — the admin promotion queue. */
-export async function listFeedback(
-  db: Database,
+async function listFeedback(
+  db: AgentsDatabase,
   tenantId: string,
   query: FeedbackListQuery
 ): Promise<FeedbackListResponse> {
@@ -248,4 +259,61 @@ export async function listFeedback(
     items: rows.map(toFeedback),
     pagination: paginationMeta(query.page, query.pageSize, Number(total?.value ?? 0)),
   }
+}
+
+/** Who rates, in which tenant. `tenantId` is the auth context's, never the request's. */
+interface FeedbackScope {
+  db: AgentsDatabase
+  tenantId: string
+  /** Its `ability` (asserted) and the role views that decide which runs the rater may read. */
+  auth: Pick<AuthContext, 'ability' | 'actor'> & RunViewer
+}
+
+/** The rater as the target rules read them: admin-level, and the units a grant makes them admin of. */
+function feedbackActorOf(tenantId: string, auth: RunViewer): FeedbackActor {
+  return {
+    tenantId,
+    userId: auth.user.id,
+    isAdmin: isTenantRunAdmin(auth),
+    adminUnits: adminUnitsOf(auth),
+  }
+}
+
+/** `POST /api/feedback`: `create Feedback` (403), then a target the rater can read (404). */
+export async function recordFeedbackAs(
+  deps: FeedbackScope & { tracer: Tracer },
+  input: CreateFeedbackRequest
+): Promise<Feedback> {
+  assertCan(deps.auth.ability, 'create', 'Feedback')
+  const actor = feedbackActorOf(deps.tenantId, deps.auth)
+  return feedbackSchema.parse(await recordFeedback(deps.db, deps.tracer, actor, input))
+}
+
+/** `DELETE /api/feedback/:target/:targetId`: `create Feedback` (403); the caller's own vote only. */
+export async function withdrawFeedbackAs(
+  deps: FeedbackScope,
+  target: FeedbackTarget,
+  targetId: string
+): Promise<void> {
+  assertCan(deps.auth.ability, 'create', 'Feedback')
+  await withdrawFeedback(deps.db, feedbackActorOf(deps.tenantId, deps.auth), target, targetId)
+}
+
+/** `GET /api/feedback/mine`: `create Feedback` (403); the caller's own votes on those targets. */
+export async function myFeedbackAs(
+  deps: FeedbackScope,
+  target: FeedbackTarget,
+  targetIds: string[]
+): Promise<Feedback[]> {
+  assertCan(deps.auth.ability, 'create', 'Feedback')
+  return myFeedback(deps.db, feedbackActorOf(deps.tenantId, deps.auth), target, targetIds)
+}
+
+/** `GET /api/feedback`: `read Feedback` (admin-level, 403); every vote in the tenant. */
+export async function listFeedbackAs(
+  deps: Pick<FeedbackScope, 'db' | 'tenantId'> & { auth: Pick<AuthContext, 'ability' | 'actor'> },
+  query: FeedbackListQuery
+): Promise<FeedbackListResponse> {
+  assertCan(deps.auth.ability, 'read', 'Feedback')
+  return feedbackListResponseSchema.parse(await listFeedback(deps.db, deps.tenantId, query))
 }

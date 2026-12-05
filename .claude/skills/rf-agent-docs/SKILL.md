@@ -25,12 +25,20 @@ tail of a longer one is not read on a 200K-context model); skill frontmatter is 
 defect. `!` needs your judgement — a negation (`there is no X`), a file a plugin installs, or a
 worked example is not stale. In a copy, a `pnpm` script the rename removed with the kit-only
 files (`kitOnlyScripts` in `.rocketflare.json` — `kit:release`, `test:kit-only`) is expected to be
-missing: kit text names it for the kit, so leave that sentence alone. Mark a file of hypothetical paths with
+missing: kit text names it for the kit, so leave that sentence alone. It also checks the guidance
+split: a `CLAUDE.md` beside a `KIT.md` imports it on line 1, and every `@path` import resolves. In a
+copy, a stale reference in a KIT-owned file (`guidance.kit` in `.rocketflare.json`: `KIT.md`,
+`.claude/rules/kit/`, the `rf-*` skills, the kit's documents) is `!`, not `✖`: the kit's text
+describes the kit as shipped and `kit:upgrade` replaces it whole, so the fix is a line in the app's
+own file saying what this app removed. Mark a file of hypothetical paths with
 `<!-- agent-docs-check: hypothetical -->` (comments are stripped before injection, so it is free).
 
 ## 2. Judge what the script cannot
 
-Read root `CLAUDE.md`, then each nested `CLAUDE.md`, rule and skill the findings touch. Check, in
+Read root `CLAUDE.md` and the `KIT.md` it imports, then each nested `CLAUDE.md` / `KIT.md` pair,
+rule and skill the findings touch. **Fix only files this checkout owns**: in a copy, the app's
+`CLAUDE.md` files, `.claude/rules/app/`, its own skills and `docs/app/` — never a kit-owned file,
+whose text the next upgrade puts back (`docs/CONCEPTS.md` §13); in the kit, the `KIT.md` files. Check, in
 this order — the first three break agents, the rest cost them:
 
 1. **It loads where it is needed.** Nested `CLAUDE.md` loads only when the agent touches that
@@ -64,7 +72,7 @@ One table, worst first. Every row maps to a concrete edit — no "consider impro
 
 | # | Severity | File:line | Finding | Fix |
 |---|---|---|---|---|
-| 1 | breaks | `.claude/rules/ui.md:24` | names a contrast test that does not exist | drop the line, or add the test |
+| 1 | breaks | `.claude/rules/kit/ui.md:24` | names a contrast test that does not exist | drop the line, or add the test |
 
 Severity: **breaks** (wrong, or never loads) · **misleads** (ambiguous, contradicts, runs from
 the wrong dir) · **costs** (true but dead weight). End with the script's summary line.

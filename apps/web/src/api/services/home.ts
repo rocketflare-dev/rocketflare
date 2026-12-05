@@ -5,30 +5,22 @@
  * activity log admin-level only (as `GET /api/activity`), spend admin-level and only against a
  * configured daily budget.
  *
- * `FEATURE_PARTS` is a registry: an optional feature contributes its part here (one line each),
- * and a copy that deletes the feature deletes its line. Core parts are below it.
+ * The chat, agents, knowledge and spend parts are the kit packages' own, carried on their units as
+ * `homeSections` (`services/ai/home-sections.ts`, `services/agents/kit-unit.ts`) and read from the
+ * unit list the route hands in; a part no unit answers is `null`. Team and activity are kit-core's,
+ * below.
  */
-import { MICROCENTS_PER_USD } from '@rocketflare/shared/ai/pricing'
-import { KNOWLEDGE_USAGE_FEATURES } from '@rocketflare/shared/ai/usage'
-import {
-  HOME_SPEND_DAYS,
-  type HomeSpendLine,
-  type HomeSpendScope,
-  type HomeSummary,
-  type HomeTeam,
-  lastUtcDays,
-} from '@rocketflare/shared/home'
-import type { TenantRole } from '@rocketflare/shared/tenants'
-import { and, asc, desc, eq, gte, inArray, isNotNull, type SQL, sql } from 'drizzle-orm'
-import type { AppConfig } from '../../config'
+import type { HomeSummary, HomeTeam } from '@rocketflare/shared/home'
+import type { MembershipRole, TenantRole } from '@rocketflare/shared/tenants'
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm'
 import type { Database } from '../../db/client'
-import { activityEvents, aiUsage, tenantUsers, users } from '../../db/schema'
-import { isAdminLevel } from '../middleware/permissions'
+import { activityEvents, tenantUsers, users } from '../../db/schema/pkg/core'
+import type { AppConfig } from '../../kit-config/registry'
+import { roleProperties, rolesWith } from '../../permissions/roles'
+import type { Platform } from '../../platform/types'
+import { holdsIn, rolesOf } from '../middleware/permissions'
 import type { AuthContext } from '../types'
-import { homeAgents } from './agents/home'
-import { homeKnowledge } from './ai/home-knowledge'
-import { readiness } from './ai/resolve'
-import type { AiEnv } from './ai/types'
+import type { CoreUnit } from '../units'
 import { listInvitations } from './invitations'
 
 type TenantAuth = AuthContext & { tenantId: string }
@@ -36,55 +28,61 @@ type TenantAuth = AuthContext & { tenantId: string }
 export interface HomeContext {
   db: Database
   cfg: AppConfig
-  env: AiEnv
+  platform: Pick<Platform, 'ai'>
   auth: TenantAuth
   now?: Date
 }
 
-/** The optional features' parts, one line per feature. */
-const FEATURE_PARTS = {
-  agents: (ctx: HomeContext) => homeAgents(ctx.db, ctx.auth, ctx.now),
-  knowledge: (ctx: HomeContext) => homeKnowledge(ctx.db, ctx.auth),
-} satisfies Partial<Record<keyof HomeSummary, (ctx: HomeContext) => Promise<unknown>>>
+/** The parts of Home a unit answers; the rest are kit-core's own. */
+export type HomeUnitSection = keyof Pick<HomeSummary, 'chat' | 'agents' | 'knowledge' | 'spend'>
+
+/** A unit's Home parts: each loads its part for the reader, or `null` when they may not see it. */
+export type HomeSections = {
+  readonly [K in HomeUnitSection]?: (ctx: HomeContext) => Promise<HomeSummary[K]>
+}
+
+/**
+ * Each unit part's loader, from the first unit in `units` that declares it (the kit's units come
+ * first, so an app unit cannot replace a kit part).
+ */
+export function homeSectionsOf(units: readonly CoreUnit[]): HomeSections {
+  const out: { -readonly [K in keyof HomeSections]: HomeSections[K] } = {}
+  for (const unit of units) {
+    for (const [part, load] of Object.entries(unit.homeSections ?? {})) {
+      if (load && !Object.hasOwn(out, part)) Object.assign(out, { [part]: load })
+    }
+  }
+  return out
+}
 
 /** How many faces the team part carries. */
 export const HOME_TEAM_FACES = 6
 /** How many activity items Home shows. */
 export const HOME_ACTIVITY_ITEMS = 8
 
-export async function homeSummary(ctx: HomeContext): Promise<HomeSummary> {
-  const [chat, team, spend, activity, features] = await Promise.all([
-    homeChat(ctx),
+/** Home for one reader: the units' parts (from `units`, the app's `kit.units`) and kit-core's. */
+export async function homeSummary(
+  ctx: HomeContext,
+  units: readonly CoreUnit[]
+): Promise<HomeSummary> {
+  const sections = homeSectionsOf(units)
+  const [chat, agents, knowledge, team, spend, activity] = await Promise.all([
+    sections.chat?.(ctx) ?? null,
+    sections.agents?.(ctx) ?? null,
+    sections.knowledge?.(ctx) ?? null,
     homeTeam(ctx),
-    homeSpend(ctx),
+    sections.spend?.(ctx) ?? null,
     homeActivity(ctx),
-    Promise.all(
-      Object.entries(FEATURE_PARTS).map(async ([part, load]) => [part, await load(ctx)] as const)
-    ),
   ])
-  // A part whose feature is not installed has no line above, so it answers null.
-  const parts = Object.fromEntries(features) as Partial<
-    Pick<HomeSummary, keyof typeof FEATURE_PARTS>
-  >
-  return {
-    chat,
-    agents: parts.agents ?? null,
-    knowledge: parts.knowledge ?? null,
-    team,
-    spend,
-    activity,
-  }
-}
-
-async function homeChat({ db, cfg, env, auth }: HomeContext): Promise<HomeSummary['chat']> {
-  if (!auth.ability.can('read', 'Conversation')) return null
-  const ready = await readiness(db, cfg, env, auth.tenantId)
-  return { ready: ready.chat.ready }
+  return { chat, agents, knowledge, team, spend, activity }
 }
 
 async function homeTeam({ db, auth }: HomeContext): Promise<HomeTeam | null> {
   if (!auth.ability.can('read', 'TenantMember')) return null
   const inTenant = eq(tenantUsers.tenantId, auth.tenantId)
+  // The team is the roles the matrix counts as members; a platform role is counted apart.
+  const matrix = rolesOf(auth)
+  const counted = rolesWith(matrix, 'countsAsMember') as MembershipRole[]
   const [faces, byRole, invitations] = await Promise.all([
     db
       .select({
@@ -95,7 +93,7 @@ async function homeTeam({ db, auth }: HomeContext): Promise<HomeTeam | null> {
       })
       .from(tenantUsers)
       .innerJoin(users, eq(users.id, tenantUsers.userId))
-      .where(and(inTenant, inArray(tenantUsers.role, ['owner', 'admin', 'member'])))
+      .where(and(inTenant, inArray(tenantUsers.role, counted)))
       .orderBy(asc(tenantUsers.joinedAt))
       .limit(HOME_TEAM_FACES),
     db
@@ -107,17 +105,20 @@ async function homeTeam({ db, auth }: HomeContext): Promise<HomeTeam | null> {
       ? listInvitations(db, auth.tenantId, { page: 1, pageSize: 3 })
       : null,
   ])
-  const roles: Record<TenantRole, number> = { owner: 0, admin: 0, member: 0 }
+  // A count per counted role, every one present (0 when nobody holds it): the kit's three always,
+  // and each role the app added that counts as a member.
+  const roles: HomeTeam['roles'] = { owner: 0, admin: 0, member: 0 }
+  for (const role of counted) roles[role] = 0
   let support = 0
   for (const row of byRole) {
     // A visiting support person is not one of the team — but People lists them, so they are
     // counted apart and the card says so.
-    if (row.role in roles) roles[row.role as TenantRole] = Number(row.n)
-    else if (row.role === 'support') support = Number(row.n)
+    if (counted.includes(row.role)) roles[row.role] = Number(row.n)
+    else if (roleProperties(matrix, row.role).platform) support += Number(row.n)
   }
   return {
     members: faces.map(f => ({ ...f, role: f.role as TenantRole })),
-    total: roles.owner + roles.admin + roles.member,
+    total: counted.reduce((sum, role) => sum + (roles[role] ?? 0), 0),
     roles,
     support,
     invitations: invitations
@@ -133,57 +134,9 @@ async function homeTeam({ db, auth }: HomeContext): Promise<HomeTeam | null> {
   }
 }
 
-const KNOWLEDGE_FEATURE_NAMES = Object.values(KNOWLEDGE_USAGE_FEATURES)
-
-/** What each budget counts: the agents' rows carry a run id, the knowledge base's a feature name. */
-const SPEND_SCOPES: Record<
-  HomeSpendScope,
-  { budget: (cfg: AppConfig) => number | undefined; where: SQL }
-> = {
-  agents: { budget: cfg => cfg.AGENT_TENANT_DAILY_COST_USD, where: isNotNull(aiUsage.agentRunId) },
-  knowledge: {
-    budget: cfg => cfg.KNOWLEDGE_TENANT_DAILY_COST_USD,
-    where: inArray(aiUsage.feature, KNOWLEDGE_FEATURE_NAMES),
-  },
-}
-
-async function homeSpend({ db, cfg, auth, now }: HomeContext): Promise<HomeSummary['spend']> {
-  if (!isAdminLevel(auth)) return null
-  const scopes = (Object.keys(SPEND_SCOPES) as HomeSpendScope[]).filter(
-    s => SPEND_SCOPES[s].budget(cfg) !== undefined
-  )
-  if (scopes.length === 0) return null
-  const keys = lastUtcDays(HOME_SPEND_DAYS, now)
-  const since = new Date(`${keys[0]}T00:00:00.000Z`)
-  const day = sql<string>`to_char(${aiUsage.at} at time zone 'UTC', 'YYYY-MM-DD')`
-  const lines = await Promise.all(
-    scopes.map(async (scope): Promise<HomeSpendLine> => {
-      const rows = await db
-        .select({ day, cost: sql<number>`coalesce(sum(${aiUsage.costMicrocents}), 0)::bigint` })
-        .from(aiUsage)
-        .where(
-          and(
-            eq(aiUsage.tenantId, auth.tenantId),
-            gte(aiUsage.at, since),
-            SPEND_SCOPES[scope].where
-          )
-        )
-        .groupBy(day)
-      const byDay = new Map(rows.map(r => [r.day, Number(r.cost) / MICROCENTS_PER_USD]))
-      const days = keys.map(date => ({ date, costUsd: byDay.get(date) ?? 0 }))
-      return {
-        scope,
-        dailyBudgetUsd: SPEND_SCOPES[scope].budget(cfg) ?? 0,
-        todayUsd: days.at(-1)?.costUsd ?? 0,
-        days,
-      }
-    })
-  )
-  return { lines }
-}
-
 async function homeActivity({ db, auth }: HomeContext): Promise<HomeSummary['activity']> {
-  if (!isAdminLevel(auth)) return null
+  if (!holdsIn(auth, undefined, 'read', 'ActivityEvent')) return null
+  const matrix = rolesOf(auth)
   const rows = await db
     .select({
       event: activityEvents,
@@ -202,10 +155,12 @@ async function homeActivity({ db, auth }: HomeContext): Promise<HomeSummary['act
     .limit(HOME_ACTIVITY_ITEMS)
   // Named only when the actor is one of the team: a global admin or support acting from outside
   // (or someone since removed) reads as the thing that happened, not as an unfamiliar name.
-  return rows.map(r => ({
-    ...r.event,
+  // `actorKind` / `actorUnit` / `actorVia`: who the row was written as (a person by a credential,
+  // or a unit's system work), whether or not the person is named.
+  return rows.map(({ event, ...r }) => ({
+    ...event,
     actor:
-      r.actorName && r.actorEmail && r.memberRole && r.memberRole !== 'support'
+      r.actorName && r.actorEmail && roleProperties(matrix, r.memberRole).countsAsMember
         ? { name: r.actorName, email: r.actorEmail }
         : null,
   }))

@@ -24,9 +24,10 @@ import { entityCardsFromToolCalls } from '@rocketflare/shared/ai/knowledge-facts
 import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { ChatBubble } from '@/ui/components/ai/ChatBubble'
+import { ChatStatsPanel } from '@/ui/components/ai/ChatStatsPanel'
 import { FeedbackThumbs } from '@/ui/components/ai/FeedbackThumbs'
 import { ConfirmModal, EmptyState, PaginationControls, SkeletonRows } from '@/ui/components/shared'
-import { useAiReadiness } from '@/ui/hooks/useAiConfig'
+import { useChatReadiness } from '@/ui/hooks/useAiConfig'
 import {
   useConversation,
   useConversations,
@@ -35,13 +36,12 @@ import {
   useSendMessage,
 } from '@/ui/hooks/useChat'
 import { useMyFeedback } from '@/ui/hooks/useFeedback'
+import { useHandOverMessage } from '@/ui/hooks/useHandOver'
 import { useNavGuard } from '@/ui/hooks/useNavGuard'
 import { usePermissions } from '@/ui/hooks/usePermissions'
 import { isAiNotConfigured } from '@/ui/lib/aguiStream'
 import { KNOWLEDGE_FACTS_GUARD } from '@/ui/lib/feature-guards'
 import { timeAgo } from '@/ui/lib/format'
-import { ChatStatsPanel } from './ChatStatsPanel'
-import { useHandOverMessage } from './handOver'
 
 /** Whether the inspector was left open. Remembered, because it is a working posture, not a task. */
 const STATS_PREFERENCE_KEY = 'chat:stats'
@@ -72,7 +72,7 @@ export default function ChatPage() {
 
   const [page, setPage] = useState(1)
   const list = useConversations({ page })
-  const readiness = useAiReadiness()
+  const readiness = useChatReadiness()
   const create = useCreateConversation()
   const remove = useDeleteConversation()
   const thread = useConversation(conversationId)
@@ -94,7 +94,7 @@ export default function ChatPage() {
   }
 
   const notConfigured =
-    readiness.data?.chat.ready === false ||
+    readiness.data?.ready === false ||
     isAiNotConfigured(create.error) ||
     isAiNotConfigured(sendError)
 

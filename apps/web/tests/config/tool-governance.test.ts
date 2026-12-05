@@ -1,5 +1,5 @@
 /**
- * The autonomy tier and the trifecta at the gate (`src/api/services/agents/tools/governance.ts`,
+ * The autonomy tier and the trifecta at the gate (`src/api/services/ai/tools/governance.ts`,
  * `src/api/services/agents/inventory.ts`): every installed unit's tool set and chat's and the
  * agents' whole sets are built by CALLING each `tools(ctx)` with the stub context, every flag on,
  * and judged — and, for a builder the stub could not call, its `defineTool` calls are judged
@@ -8,17 +8,21 @@
  * whose `maxAutonomy` is below what it is offered is a warning, refused at run time if its loop
  * really holds those tools.
  */
+
 import { fileURLToPath } from 'node:url'
+import { contracts } from '@rocketflare/shared/contracts'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
+import type { AnyAgentDefinition } from '@/api/services/agents/definition'
 import {
   buildInventory,
   governanceFindings,
   inventoryAgent,
   inventoryTool,
 } from '@/api/services/agents/inventory'
-import type { AnyAgentDefinition } from '@/api/services/agents/registry'
-import { installedToolUnits, readToolEgress } from '@/api/services/agents/tools/egress'
+import { agentDirectory } from '@/api/services/agents/registry'
+import type { Tool } from '@/api/services/ai/agent-loop'
+import { readToolEgress, stubToolContext } from '@/api/services/ai/tools/egress'
 import {
   AgentAutonomyExceededError,
   AgentTrifectaError,
@@ -27,8 +31,9 @@ import {
   autonomyTier,
   refuseChatTrifecta,
   surfaceToolSet,
-} from '@/api/services/agents/tools/governance'
-import type { Tool } from '@/api/services/ai/agent-loop'
+} from '@/api/services/ai/tools/governance'
+import { installedToolUnits } from '@/api/services/ai/tools/tool-units'
+import { loadConfig } from '@/config'
 import type { ServerUnit } from '@/plugins/types'
 import { serverUnits } from '@/units/server'
 import {
@@ -37,6 +42,7 @@ import {
   staticTrifectaFindings,
   unitToolDeclarations,
 } from '../../../../scripts/lib/plugin-lib.mjs'
+import { testHost } from '../helpers/entry-points'
 
 const tool = (name: string, extra: Partial<Tool> = {}): Tool =>
   ({
@@ -63,13 +69,21 @@ const silent = { warn: () => {}, error: () => {} }
 
 describe('the installed units', () => {
   it('fails every set that breaks the trifecta, and warns for an agent ceiling', async () => {
-    const inventory = await buildInventory()
+    const inventory = await buildInventory({
+      loadConfig,
+      units: testHost.units,
+      contracts: testHost.contracts,
+      agents: agentDirectory,
+    })
     const say = (line: string) => process.stderr.write(`${line}\n`)
     const findings = governanceFindings(inventory)
     for (const f of findings.filter(f => f.kind === 'autonomy'))
-      say(`warn: ${f.message} (.claude/rules/tools.md)`)
+      say(`warn: ${f.message} (.claude/rules/kit/tools.md)`)
     // And over the defineTool calls of a builder the stub context could not call.
-    const report = await readToolEgress(installedToolUnits())
+    const report = await readToolEgress(
+      installedToolUnits(testHost.units),
+      stubToolContext(testHost, loadConfig)
+    )
     const declarations = unitToolDeclarations(
       fileURLToPath(new URL('../../../..', import.meta.url)),
       serverUnits.map(u => ({ kind: u.kind, id: u.id }))
@@ -78,7 +92,7 @@ describe('the installed units', () => {
     const trifectas = [
       ...findings.filter(f => f.kind === 'trifecta'),
       ...staticTrifectaFindings(judged, declarations),
-    ].map(f => `${f.message} — answer each egress tool (.claude/rules/tools.md "The trifecta")`)
+    ].map(f => `${f.message} — answer each egress tool (.claude/rules/kit/tools.md "The trifecta")`)
     expect(trifectas).toEqual([])
     expect(inventory.units[0]?.id).toBe('core')
     expect(inventory.trifectaEnforcement).toBe('refuse')
@@ -107,7 +121,12 @@ describe('the autonomy tier', () => {
 
 describe('the trifecta', () => {
   it('fails a set with a readsContent tool and an unapproved egress tool; approval passes it', async () => {
-    const broken = await buildInventory({ units: [unit('sales', [reader(), sender()])] })
+    const broken = await buildInventory({
+      loadConfig,
+      agents: agentDirectory,
+      units: [unit('sales', [reader(), sender()])],
+      contracts,
+    })
     expect(broken.units.find(u => u.id === 'sales')?.assessment.trifecta).toEqual({
       violated: true,
       readers: ['notes_read'],
@@ -119,7 +138,10 @@ describe('the trifecta', () => {
     )
 
     const gated = await buildInventory({
+      loadConfig,
+      agents: agentDirectory,
       units: [unit('sales', [reader(), sender('hook_post', { requiresApproval: true })])],
+      contracts,
     })
     expect(gated.units.find(u => u.id === 'sales')?.assessment.trifecta.violated).toBe(false)
     expect(governanceFindings(gated).filter(f => f.unit === 'sales')).toEqual([])
@@ -150,7 +172,12 @@ describe('the trifecta', () => {
       egress: ['web_search', 'fetch_page'],
     })
     expect(() => admitAgentTools({ key: 'web.research' }, trio, silent)).toThrow(AgentTrifectaError)
-    const broken = await buildInventory({ units: [unit('web', trio)] })
+    const broken = await buildInventory({
+      loadConfig,
+      agents: agentDirectory,
+      units: [unit('web', trio)],
+      contracts,
+    })
     expect(governanceFindings(broken)).toContainEqual(
       expect.objectContaining({ kind: 'trifecta', unit: 'web' })
     )
@@ -163,7 +190,12 @@ describe('the trifecta', () => {
       answered: ['web_search', 'fetch_page'],
     })
     expect(admitAgentTools({ key: 'web.research' }, answered, silent).trifecta.violated).toBe(false)
-    const fixed = await buildInventory({ units: [unit('web', answered)] })
+    const fixed = await buildInventory({
+      loadConfig,
+      agents: agentDirectory,
+      units: [unit('web', answered)],
+      contracts,
+    })
     expect(governanceFindings(fixed).filter(f => f.unit === 'web')).toEqual([])
     const tools = fixed.units.find(u => u.id === 'web')?.tools ?? []
     expect(tools.find(t => t.name === 'web_search')?.egressAccepted).toBe(accepted.egressAccepted)
@@ -194,7 +226,10 @@ describe('the trifecta', () => {
 
   it("blames the unit whose egress tool meets another unit's content in chat", async () => {
     const inventory = await buildInventory({
+      loadConfig,
+      agents: agentDirectory,
       units: [unit('reads', [reader('r_notes')]), unit('sends', [sender('s_post')])],
+      contracts,
     })
     expect(inventory.surfaces.chat.trifecta.violated).toBe(true)
     expect(governanceFindings(inventory)).toContainEqual(

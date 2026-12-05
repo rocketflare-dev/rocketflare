@@ -11,12 +11,8 @@
 import { and, eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import {
-  AGENTS,
-  type AgentContext,
-  type AnyAgentDefinition,
-  unitOfAgent,
-} from '@/api/services/agents/registry'
+import type { AgentContext, AnyAgentDefinition } from '@/api/services/agents/definition'
+import { AGENTS, agentDirectory, unitOfAgent } from '@/api/services/agents/registry'
 import { enqueueRun, listEvents } from '@/api/services/agents/runs'
 import { claimStep, executeRun } from '@/api/services/agents/runtime'
 import { runToolLoop, type Tool } from '@/api/services/ai/agent-loop'
@@ -25,12 +21,15 @@ import type { ChatClient } from '@/api/services/ai/types'
 import type { Logger } from '@/api/utils/core/logger'
 import { loadConfig } from '@/config'
 import { auditEvents, autonomyLimits } from '@/db/schema'
+import { kitRoles } from '@/permissions/roles'
 import { FakeChatClient } from '../helpers/ai'
 import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
+import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
-import { createTestEnv } from '../mocks/bindings'
+import { createTestEnv, testRuns } from '../mocks/bindings'
 
 const state: { client: ChatClient | null } = { client: null }
 
@@ -82,6 +81,7 @@ function loopAgent(meta: Partial<AnyAgentDefinition['meta']> = {}) {
         messages: [{ role: 'user', content: 'go' }],
         tools: [writer, submit],
         journal: ctx.journal,
+        admission: ctx.admission,
         approvals: ctx.approvals,
         runApproved: ctx.once,
       })
@@ -96,15 +96,22 @@ async function runIn(
   env = createTestEnv(),
   logger = fakeLogger()
 ) {
-  const { run } = await enqueueRun(db, loadConfig(env), env, {
+  const { run } = await enqueueRun(db, loadConfig(env), testRuns(env), {
+    units: testHost.units,
+    agents: agentDirectory,
     tenantId,
     agentKey: FIXTURE_AGENT,
     input: {},
     userId,
   })
   const params = { runId: run.id, tenantId }
-  expect(await claimStep(db, env, logger, params)).toBe(true)
-  const outcome = await executeRun(db, loadConfig(env), env, logger, params)
+  expect(await claimStep(db, testPlatform(env), logger, params, { roles: kitRoles })).toBe(true)
+  const outcome = await executeRun(db, loadConfig(env), env, logger, params, {
+    units: testHost.units,
+    contracts: testHost.contracts,
+    platform: testPlatform(env),
+    agents: agentDirectory,
+  })
   return { outcome, events: await listEvents(db, tenantId, run.id) }
 }
 

@@ -12,18 +12,23 @@
  * - creation of a run reads the unit's mode once (`unitPlacement`) and stamps the row's
  *   `visibility`, so a later change never widens it.
  *
- * Every query names the tenant. Units are read from `serverUnits` at CALL time, never at import
- * (the unit list reads every unit's module, and a unit's module may read this one).
+ * Every query names the tenant. The units come from the caller — on a request `unitsOf(c)`, the
+ * app's `kit.units` — and only the governed ones (`isGovernedUnit`) are listed, opened, switched
+ * or defaulted here: the kit's own units are nobody's to restrict or turn off.
  */
+
 import type {
   DomainSettings,
   RowVisibility,
   UpdateDomainSettingsRequest,
 } from '@rocketflare/shared/domain-grants'
 import { CORE_UNIT_ID } from '@rocketflare/shared/domain-grants'
+import type { RegisteredBindings } from '@rocketflare/shared/kit/registry'
+import type { MembershipRole } from '@rocketflare/shared/tenants'
 import { and, eq } from 'drizzle-orm'
-import type { Database } from '../../db/client'
-import { domainSettings } from '../../db/schema'
+import type { KitDatabase } from '../../db/client'
+import { asAppDatabase } from '../../db/client'
+import { domainSettings } from '../../db/schema/pkg/core'
 import {
   accessModeOf,
   type HeldDomainGrant,
@@ -32,8 +37,8 @@ import {
   type StoredDomainSetting,
   type UnitAccessDefault,
 } from '../../permissions/domains'
-import { type ServerUnit, serverUnits } from '../../units/server'
-import type { AppBindings } from '../types'
+import type { Platform } from '../../platform/types'
+import { type CoreUnit, isGovernedUnit } from '../units'
 import type { Logger } from '../utils/core/logger'
 import { bumpPublicSiteSwitch } from './public-site-switch'
 
@@ -47,14 +52,19 @@ export {
   unitsOff,
 } from './domain-switch'
 
-/** Every installed unit with the access mode its code declares. */
-export function unitAccessDefaults(): UnitAccessDefault[] {
-  return serverUnits.map(unit => ({ id: unit.id, ...(unit.access && { access: unit.access }) }))
+/**
+ * Every governed unit of `units` with the access mode its code declares, in unit order. The kit's
+ * own units are left out: nothing restricts or turns one off.
+ */
+export function unitAccessDefaults(units: readonly CoreUnit[]): UnitAccessDefault[] {
+  return units
+    .filter(isGovernedUnit)
+    .map(unit => ({ id: unit.id, ...(unit.access && { access: unit.access }) }))
 }
 
 /** One organisation's stored rows. Empty for an organisation that never changed one. */
 export async function listDomainSettings(
-  db: Database,
+  db: KitDatabase,
   tenantId: string
 ): Promise<StoredDomainSetting[]> {
   return db
@@ -68,13 +78,16 @@ export async function listDomainSettings(
 }
 
 /** `auth.domains` and the units the person holds a grant in, for one membership. */
-export function openDomainsFor(input: {
-  tenantRole: Parameters<typeof resolveOpenDomains>[0]['tenantRole']
-  bypass: boolean
-  grants: readonly HeldDomainGrant[]
-  settings: readonly StoredDomainSetting[]
-}): OpenDomains {
-  return resolveOpenDomains({ units: unitAccessDefaults(), ...input })
+export function openDomainsFor(
+  units: readonly CoreUnit[],
+  input: {
+    tenantRole: MembershipRole | null
+    bypass: boolean
+    grants: readonly HeldDomainGrant[]
+    settings: readonly StoredDomainSetting[]
+  }
+): OpenDomains {
+  return resolveOpenDomains({ units: unitAccessDefaults(units), ...input })
 }
 
 /**
@@ -82,7 +95,8 @@ export function openDomainsFor(input: {
  * stamp on the row from its access mode. `core` is always on and `tenant`.
  */
 export async function unitPlacement(
-  db: Database,
+  db: KitDatabase,
+  units: readonly CoreUnit[],
   tenantId: string,
   unitId: string
 ): Promise<{ enabled: boolean; visibility: RowVisibility }> {
@@ -91,15 +105,19 @@ export async function unitPlacement(
     .select({ access: domainSettings.access, enabled: domainSettings.enabled })
     .from(domainSettings)
     .where(and(eq(domainSettings.tenantId, tenantId), eq(domainSettings.domain, unitId)))
-  const unit = unitAccessDefaults().find(u => u.id === unitId) ?? { id: unitId }
+  const unit = unitAccessDefaults(units).find(u => u.id === unitId) ?? { id: unitId }
   const mode = accessModeOf(unit, row ? { domain: unitId, ...row } : undefined)
   return { enabled: row?.enabled !== false, visibility: mode }
 }
 
-/** Each installed unit's mode and switch in this organisation, in unit order, for the admin screen. */
-export async function unitSettingsView(db: Database, tenantId: string): Promise<DomainSettings[]> {
+/** Each governed unit's mode and switch in this organisation, in unit order, for the admin screen. */
+export async function unitSettingsView(
+  db: KitDatabase,
+  tenantId: string,
+  units: readonly CoreUnit[]
+): Promise<DomainSettings[]> {
   const stored = new Map((await listDomainSettings(db, tenantId)).map(s => [s.domain, s]))
-  return unitAccessDefaults().map(unit => {
+  return unitAccessDefaults(units).map(unit => {
     const setting = stored.get(unit.id)
     return {
       domain: unit.id,
@@ -112,7 +130,7 @@ export async function unitSettingsView(db: Database, tenantId: string): Promise<
 
 /** Change a unit's mode, its switch, or both. The caller has checked the unit is installed. */
 export async function setDomainSettings(
-  db: Database,
+  db: KitDatabase,
   tenantId: string,
   domain: string,
   change: UpdateDomainSettingsRequest,
@@ -132,31 +150,35 @@ export async function setDomainSettings(
     })
 }
 
+/** A unit as the toggle reads it: a plugin's public sites, when it serves any, are cached. */
+export type ToggledUnit = CoreUnit & { readonly publicSites?: { readonly cache?: unknown } }
+
 /**
  * After the switch of `unitId` moved for one organisation: invalidate the kit's public-site cache
  * for the unit (when it declares one), then the unit's own `hooks.onUnitToggled`. Best-effort, each
  * step in its own try/catch, a failure logged and swallowed — the change has committed and stands.
- * `units` is injectable so the contract can be tested against fixtures.
+ * `units` is the request's (`unitsOf(c)`); only a governed unit is ever switched.
  */
 export async function runUnitToggledHooks(
-  db: Database,
+  db: KitDatabase,
   input: { tenantId: string; unitId: string; enabled: boolean },
-  env: AppBindings,
-  logger?: Pick<Logger, 'warn'>,
-  units: readonly ServerUnit[] = serverUnits
+  units: readonly ToggledUnit[],
+  platform: Pick<Platform, 'publicSiteSwitches'>,
+  env: RegisteredBindings,
+  logger?: Pick<Logger, 'warn'>
 ): Promise<void> {
-  const unit = units.find(u => u.shared.id === input.unitId)
+  const unit = units.find(u => isGovernedUnit(u) && u.id === input.unitId)
   if (!unit) return
   const log = { tenantId: input.tenantId, unit: input.unitId, enabled: input.enabled }
   if (unit.publicSites?.cache) {
     try {
-      await bumpPublicSiteSwitch(env, input.unitId)
+      await bumpPublicSiteSwitch(platform.publicSiteSwitches, input.unitId)
     } catch (err) {
       logger?.warn({ err, ...log }, 'domain switch: public-site cache invalidation failed')
     }
   }
   try {
-    await unit.hooks?.onUnitToggled?.(db, input.tenantId, input.enabled, env)
+    await unit.hooks?.onUnitToggled?.(asAppDatabase(db), input.tenantId, input.enabled, env)
   } catch (err) {
     logger?.warn({ err, ...log }, 'domain switch: onUnitToggled hook failed')
   }

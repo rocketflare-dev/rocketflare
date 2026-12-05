@@ -1,10 +1,9 @@
 /**
  * Settings → People: members (role select, remove) and pending invitations (resend, revoke),
  * plus the invite modal (one address, or a bulk paste). Who may do what:
- *   - `manage TenantMember` (admin+) → change roles, remove, invite
- *   - explicit `role === 'owner'` (or global admin) → touch owner rows / assign owner
- *   - `support` rows are read-only (not an assignable role)
- *   - `idp` rows (`source`, IdP-managed tenancy) are read-only: the identity provider owns them
+ * `useMemberAccess()` (the rules: `lib/member-access.ts`): `manage TenantMember` changes roles,
+ * removes and invites; owner rows and the owner role need an owner or a global admin; `support`
+ * and IdP-managed rows are read-only.
  * Invitation "copy link" appears only when the server includes a `token` on the row.
  * Groups come back on the member row itself — one query for the page, never one per group —
  * and "Edit groups" opens `MemberGroupsModal` for `manage Group`.
@@ -16,13 +15,9 @@ import {
   UserGroupIcon,
   UserPlusIcon,
 } from '@heroicons/react/24/outline'
-import {
-  type Member,
-  roleLabel,
-  type TenantRole,
-  tenantRoleSchema,
-} from '@rocketflare/shared/tenants'
-import { useEffect, useState } from 'react'
+import type { TenantMemberField } from '@rocketflare/shared/kit/subjects'
+import type { Member, TenantRole } from '@rocketflare/shared/tenants'
+import { useState } from 'react'
 import { RoleBadge } from '@/ui/components/RoleBadge'
 import {
   ConfirmModal,
@@ -32,14 +27,15 @@ import {
   SkeletonRows,
 } from '@/ui/components/shared'
 import { useAuth } from '@/ui/hooks/useAuth'
+import { useFlash } from '@/ui/hooks/useFlash'
 import { useInvitations, useResendInvitation, useRevokeInvitation } from '@/ui/hooks/useInvitations'
+import { useMemberAccess } from '@/ui/hooks/useMemberAccess'
 import { useMembers, useRemoveMember, useUpdateMemberRole } from '@/ui/hooks/useMembers'
 import { usePermissions } from '@/ui/hooks/usePermissions'
+import { useRoleLabel } from '@/ui/hooks/useRoleLabel'
 import { formatDate, timeAgo } from '@/ui/lib/format'
 import { InviteModal } from './InviteModal'
 import { MemberGroupsModal } from './MemberGroupsModal'
-
-const ASSIGNABLE_ROLES = tenantRoleSchema.options
 
 export default function People() {
   const [inviteOpen, setInviteOpen] = useState(false)
@@ -56,34 +52,34 @@ export default function People() {
 }
 
 function MembersPanel({ onInvite }: { onInvite?: () => void }) {
-  const { user, tenant, isGlobalAdmin } = useAuth()
-  const { can } = usePermissions()
+  const { user, tenant } = useAuth()
   const [page, setPage] = useState(1)
   const { data, isLoading, isFetching } = useMembers({ page })
   const updateRole = useUpdateMemberRole()
   const removeMember = useRemoveMember()
+  const roleLabel = useRoleLabel()
   const [removing, setRemoving] = useState<Member | null>(null)
   const [editingGroups, setEditingGroups] = useState<Member | null>(null)
 
-  const canManage = can('manage', 'TenantMember')
   // The Groups column shows for everyone (a badge is not a secret); editing is `manage Group`.
-  const canManageGroups = can('manage', 'Group')
-  const canManageOwners = tenant?.role === 'owner' || isGlobalAdmin
+  const {
+    canManageMembers: canManage,
+    canManageGroups,
+    assignableRoles,
+    roleLocked,
+    canRemove,
+  } = useMemberAccess()
   const members = data?.items ?? []
-
-  const roleLocked = (m: Member) =>
-    !canManage ||
-    m.userId === user?.id ||
-    (m.role === 'owner' && !canManageOwners) ||
-    m.source === 'idp' ||
-    !(ASSIGNABLE_ROLES as readonly string[]).includes(m.role)
-
-  const canRemove = (m: Member) =>
-    canManage &&
-    m.userId !== user?.id &&
-    m.role !== 'owner' &&
-    m.role !== 'support' &&
-    m.source !== 'idp'
+  // The roster fields this role reads (the matrix's field rule; every field by default): a
+  // withheld field is absent from every row, so its column is not drawn at all.
+  const { ability } = usePermissions()
+  const reads = (field: TenantMemberField) => ability.can('read', 'TenantMember', field)
+  const show = {
+    email: reads('email'),
+    groups: reads('groups'),
+    joinedAt: reads('joinedAt'),
+    lastLoginAt: reads('lastLoginAt'),
+  }
 
   return (
     <SectionPanel
@@ -116,9 +112,9 @@ function MembersPanel({ onInvite }: { onInvite?: () => void }) {
               <tr>
                 <th>Person</th>
                 <th>Role</th>
-                <th>Groups</th>
-                <th>Joined</th>
-                <th>Last sign-in</th>
+                {show.groups && <th>Groups</th>}
+                {show.joinedAt && <th>Joined</th>}
+                {show.lastLoginAt && <th>Last sign-in</th>}
                 {canManage && <th className="text-right">Actions</th>}
               </tr>
             </thead>
@@ -132,7 +128,7 @@ function MembersPanel({ onInvite }: { onInvite?: () => void }) {
                         <span className="ml-2 text-xs text-muted">(you)</span>
                       )}
                     </div>
-                    <div className="text-xs text-secondary">{m.email}</div>
+                    {show.email && <div className="text-xs text-secondary">{m.email}</div>}
                   </td>
                   <td>
                     {roleLocked(m) ? (
@@ -160,7 +156,13 @@ function MembersPanel({ onInvite }: { onInvite?: () => void }) {
                           })
                         }
                       >
-                        {ASSIGNABLE_ROLES.filter(r => r !== 'owner' || canManageOwners).map(r => (
+                        {/* A role the app no longer declares: shown, never offered, so it is repaired. */}
+                        {!(assignableRoles as string[]).includes(m.role) && (
+                          <option value={m.role} disabled>
+                            {roleLabel(m.role)}
+                          </option>
+                        )}
+                        {assignableRoles.map(r => (
                           <option key={r} value={r}>
                             {roleLabel(r)}
                           </option>
@@ -168,25 +170,31 @@ function MembersPanel({ onInvite }: { onInvite?: () => void }) {
                       </select>
                     )}
                   </td>
-                  <td>
-                    {m.groups.length === 0 ? (
-                      <span className="text-xs text-muted">—</span>
-                    ) : (
-                      <span className="flex flex-wrap gap-1">
-                        {m.groups.map(group => (
-                          <span
-                            key={group.id}
-                            className="badge badge-sm badge-ghost"
-                            title={`${group.typeName}: ${group.name}`}
-                          >
-                            {group.name}
-                          </span>
-                        ))}
-                      </span>
-                    )}
-                  </td>
-                  <td className="text-secondary whitespace-nowrap">{formatDate(m.joinedAt)}</td>
-                  <td className="text-secondary whitespace-nowrap">{timeAgo(m.lastLoginAt)}</td>
+                  {show.groups && (
+                    <td>
+                      {!m.groups?.length ? (
+                        <span className="text-xs text-muted">—</span>
+                      ) : (
+                        <span className="flex flex-wrap gap-1">
+                          {m.groups.map(group => (
+                            <span
+                              key={group.id}
+                              className="badge badge-sm badge-ghost"
+                              title={`${group.typeName}: ${group.name}`}
+                            >
+                              {group.name}
+                            </span>
+                          ))}
+                        </span>
+                      )}
+                    </td>
+                  )}
+                  {show.joinedAt && (
+                    <td className="text-secondary whitespace-nowrap">{formatDate(m.joinedAt)}</td>
+                  )}
+                  {show.lastLoginAt && (
+                    <td className="text-secondary whitespace-nowrap">{timeAgo(m.lastLoginAt)}</td>
+                  )}
                   {canManage && (
                     <td className="text-right whitespace-nowrap">
                       {canManageGroups && (
@@ -250,13 +258,7 @@ function InvitationsPanel() {
   const canManage = can('manage', 'Invitation')
   const items = (data?.items ?? []).filter(i => i.status === 'pending')
   // What just worked shows on the button for two seconds: toasts are for errors only
-  const [done, setDone] = useState<{ id: string; action: 'copied' | 'resent' } | null>(null)
-
-  useEffect(() => {
-    if (!done) return
-    const t = setTimeout(() => setDone(null), 2000)
-    return () => clearTimeout(t)
-  }, [done])
+  const [done, setDone] = useFlash<{ id: string; action: 'copied' | 'resent' }>()
 
   const copyLink = async (id: string, token: string) => {
     await navigator.clipboard.writeText(

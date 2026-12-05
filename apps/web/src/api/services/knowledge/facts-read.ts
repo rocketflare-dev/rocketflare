@@ -46,16 +46,18 @@ import {
 } from 'drizzle-orm'
 import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 import { unionAll } from 'drizzle-orm/pg-core'
-import type { Database } from '../../../db/client'
 import {
   documents,
   type KnowledgeEntityRow,
   type KnowledgeFactRow,
   knowledgeEntities,
   knowledgeFacts,
-} from '../../../db/schema'
+} from '../../../db/schema/pkg/ai'
+import type { AiKnowledgeDatabase } from '../../../db/schema/pkg/ai-knowledge-database'
 import { NotFoundError } from '../../utils/core/errors'
-import { type AccessScope, visibleDocuments } from '../access'
+import { containsPattern } from '../../utils/db/like'
+import type { AccessScope } from '../access'
+import { visibleDocuments } from '../ai/document-visibility'
 import {
   entityVisibleSql,
   restoredState,
@@ -63,7 +65,7 @@ import {
   supersededOutOfViewSql,
   visibleConflictsSql,
 } from './facts-sql'
-import { knowledgeEntityType, knowledgeEntityTypes } from './registry'
+import { type EntityTypeUnit, knowledgeEntityType, knowledgeEntityTypes } from './registry'
 import { resolverFor } from './resolve'
 import { ACCEPT_CONFIDENCE } from './state'
 
@@ -85,7 +87,7 @@ export function visibleFactsWhere(scope: AccessScope): SQL | undefined {
 
 /** The facts matching `where` that the reader may see, with what `toFact` needs. */
 export async function selectFacts(
-  db: Database,
+  db: AiKnowledgeDatabase,
   scope: AccessScope,
   where: SQL | undefined,
   options: { orderBy?: SQL[]; limit?: number } = {}
@@ -167,7 +169,7 @@ export function toFact(fact: ReadFact): Fact {
 
 /** One visible fact by id, or the 404 an invisible one and an absent one share. */
 export async function readVisibleFact(
-  db: Database,
+  db: AiKnowledgeDatabase,
   scope: AccessScope,
   id: string
 ): Promise<ReadFact> {
@@ -202,7 +204,7 @@ export function toKnowledgeEntity(row: KnowledgeEntityRow): KnowledgeEntity {
 
 /** A staging entity of the tenant the reader may see, or null. */
 export async function readVisibleEntity(
-  db: Database,
+  db: AiKnowledgeDatabase,
   scope: AccessScope,
   id: string
 ): Promise<KnowledgeEntityRow | null> {
@@ -225,12 +227,13 @@ export async function readVisibleEntity(
  * the type has no table (or no such row).
  */
 export async function domainLabel(
-  db: Database,
+  db: AiKnowledgeDatabase,
+  units: readonly EntityTypeUnit[],
   tenantId: string,
   type: string,
   id: string
 ): Promise<string | null> {
-  const reg = knowledgeEntityType(type)
+  const reg = knowledgeEntityType(units, type)
   if (!reg?.table || !reg.labelColumn) return null
   const columns = getTableColumns(reg.table)
   const idColumn = (reg.idColumn ?? columns.id) as AnyPgColumn | undefined
@@ -249,7 +252,8 @@ export async function domainLabel(
  * of a staging entity promoted to it, else its id.
  */
 export async function entityNames(
-  db: Database,
+  db: AiKnowledgeDatabase,
+  units: readonly EntityTypeUnit[],
   tenantId: string,
   refs: readonly EntityRef[]
 ): Promise<Map<string, string>> {
@@ -292,7 +296,7 @@ export async function entityNames(
       const key = refKey(ref)
       if (out.has(key)) continue
       const label =
-        (await domainLabel(db, tenantId, ref.type, ref.id)) ??
+        (await domainLabel(db, units, tenantId, ref.type, ref.id)) ??
         promoted.find(p => p.type === ref.type && p.id === ref.id)?.name ??
         ref.id
       out.set(key, label)
@@ -321,7 +325,8 @@ function factsAbout(ref: EntityRef): SQL | undefined {
  * about (admins: a row that does not exist in its table and has no fact).
  */
 export async function getEntityCard(
-  db: Database,
+  db: AiKnowledgeDatabase,
+  units: readonly EntityTypeUnit[],
   scope: AccessScope,
   type: string,
   id: string
@@ -334,7 +339,7 @@ export async function getEntityCard(
       entity: {
         kind: 'staging',
         type,
-        typeLabel: knowledgeEntityType(type)?.label ?? type,
+        typeLabel: knowledgeEntityType(units, type)?.label ?? type,
         id: staging.id,
         name: staging.name,
         aliases: staging.aliases,
@@ -343,17 +348,17 @@ export async function getEntityCard(
             ? { type: staging.promotedType, id: staging.promotedId }
             : null,
         mergedInto: staging.mergedInto,
-        promotable: isPromotable(staging),
+        promotable: isPromotable(units, staging),
         reviewerUserId: staging.reviewerUserId,
       },
       facts: facts.map(toFact),
     }
   }
-  const reg = knowledgeEntityType(type)
+  const reg = knowledgeEntityType(units, type)
   if (!reg) throw new NotFoundError('Entity not found')
   const ref: EntityRef = { kind: 'domain', type, id }
   const facts = await selectFacts(db, scope, factsAbout(ref))
-  const label = await domainLabel(db, scope.tenantId, type, id)
+  const label = await domainLabel(db, units, scope.tenantId, type, id)
   if (facts.length === 0 && !(scope.bypass && label !== null)) {
     throw new NotFoundError('Entity not found')
   }
@@ -391,9 +396,9 @@ export async function getEntityCard(
 }
 
 /** Could `promoteEntity` find a row for it: unsettled, of a type with a table or a resolver. */
-function isPromotable(row: KnowledgeEntityRow): boolean {
+function isPromotable(units: readonly EntityTypeUnit[], row: KnowledgeEntityRow): boolean {
   if (row.mergedInto || row.promotedId) return false
-  const reg = knowledgeEntityType(row.type)
+  const reg = knowledgeEntityType(units, row.type)
   return Boolean(reg && (reg.table || resolverFor(reg)))
 }
 
@@ -438,7 +443,8 @@ export interface ReviewReader {
  *   out of `candidates`, and an item with none left is neither listed nor counted.
  */
 export async function listReviewItems(
-  db: Database,
+  db: AiKnowledgeDatabase,
+  units: readonly EntityTypeUnit[],
   reader: ReviewReader,
   query: KnowledgeReviewQuery
 ): Promise<{ items: KnowledgeReviewItem[]; total: number }> {
@@ -529,6 +535,7 @@ export async function listReviewItems(
   const factById = new Map(facts.map(f => [f.row.id, f]))
   const names = await entityNames(
     db,
+    units,
     scope.tenantId,
     facts.map(f => ({ kind: f.row.entityKind, type: f.row.entityType, id: f.row.entityId }))
   )
@@ -589,7 +596,7 @@ export async function listReviewItems(
 
 /** Which of these staging entity ids the reader may see. */
 export async function visibleStagingIds(
-  db: Database,
+  db: AiKnowledgeDatabase,
   scope: AccessScope,
   ids: readonly string[]
 ): Promise<Set<string>> {
@@ -613,7 +620,8 @@ export async function visibleStagingIds(
 /** The states a browse view counts: what is current, not the history. */
 const CURRENT_FACT_STATES = ['accepted', 'unconfirmed', 'conflicting'] as const
 
-const typeLabelOf = (type: string) => knowledgeEntityType(type)?.label ?? type
+const typeLabelOf = (units: readonly EntityTypeUnit[], type: string) =>
+  knowledgeEntityType(units, type)?.label ?? type
 
 /**
  * `GET /api/knowledge/documents/:id/facts`: every fact read from one document, grouped by entity
@@ -622,7 +630,8 @@ const typeLabelOf = (type: string) => knowledgeEntityType(type)?.label ?? type
  * so its conflicts are narrowed to the visible ones like everywhere else.
  */
 export async function readDocumentFacts(
-  db: Database,
+  db: AiKnowledgeDatabase,
+  units: readonly EntityTypeUnit[],
   scope: AccessScope,
   documentId: string
 ): Promise<DocumentFactsResponse> {
@@ -645,13 +654,13 @@ export async function readDocumentFacts(
     const ref: EntityRef = { kind: f.row.entityKind, type: f.row.entityType, id: f.row.entityId }
     refs.set(refKey(ref), ref)
   }
-  const names = await entityNames(db, scope.tenantId, [...refs.values()])
+  const names = await entityNames(db, units, scope.tenantId, [...refs.values()])
   const groups = new Map<string, DocumentFactGroup>()
   for (const f of facts) {
     const ref: EntityRef = { kind: f.row.entityKind, type: f.row.entityType, id: f.row.entityId }
     const key = refKey(ref)
     const group = groups.get(key) ?? {
-      entity: { ...ref, name: names.get(key) ?? ref.id, typeLabel: typeLabelOf(ref.type) },
+      entity: { ...ref, name: names.get(key) ?? ref.id, typeLabel: typeLabelOf(units, ref.type) },
       facts: [],
     }
     group.facts.push(toFact(f))
@@ -659,13 +668,10 @@ export async function readDocumentFacts(
   }
   return {
     documentId,
-    entityTypesRegistered: knowledgeEntityTypes().length,
+    entityTypesRegistered: knowledgeEntityTypes(units).length,
     groups: [...groups.values()].sort((a, b) => a.entity.name.localeCompare(b.entity.name)),
   }
 }
-
-/** `%q%` for ILIKE, with the pattern characters of `q` itself escaped. */
-const containsPattern = (q: string) => `%${q.replace(/[\\%_]/g, '\\$&')}%`
 
 /**
  * The outer fact's entity is named `q`: a staging entity's name or alias, or — for a domain row —
@@ -686,7 +692,8 @@ function entityNamedSql(scope: AccessScope, q: string): SQL {
  * fact, unfiltered, so a filter never hides its own alternatives.
  */
 export async function listKnowledgeEntities(
-  db: Database,
+  db: AiKnowledgeDatabase,
+  units: readonly EntityTypeUnit[],
   scope: AccessScope,
   query: KnowledgeEntityListQuery,
   window: { limit: number; offset: number }
@@ -749,12 +756,16 @@ export async function listKnowledgeEntities(
       .orderBy(knowledgeFacts.sourceKind),
   ])
   const refs: EntityRef[] = page.map(r => ({ kind: r.kind, type: r.type, id: r.id }))
-  const names = await entityNames(db, scope.tenantId, refs)
+  const names = await entityNames(db, units, scope.tenantId, refs)
   return {
     items: page.map(r => {
       const ref: EntityRef = { kind: r.kind, type: r.type, id: r.id }
       return {
-        entity: { ...ref, name: names.get(refKey(ref)) ?? ref.id, typeLabel: typeLabelOf(r.type) },
+        entity: {
+          ...ref,
+          name: names.get(refKey(ref)) ?? ref.id,
+          typeLabel: typeLabelOf(units, r.type),
+        },
         facts: r.facts,
         needsLook: r.needsLook,
         lastObservedAt: r.lastObservedAt,
@@ -763,7 +774,7 @@ export async function listKnowledgeEntities(
     total: total?.n ?? 0,
     facets: {
       types: types
-        .map(t => ({ value: t.value, label: typeLabelOf(t.value), count: t.count }))
+        .map(t => ({ value: t.value, label: typeLabelOf(units, t.value), count: t.count }))
         .sort((a, b) => a.label.localeCompare(b.label)),
       sourceKinds: sourceKinds.map(k => ({
         value: k.value,

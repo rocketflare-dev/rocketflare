@@ -18,7 +18,11 @@ import {
 import { setupTestDatabase } from '../helpers/db'
 import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '../helpers/fixture-agents'
 import { json, request } from '../helpers/request'
+import { withKitDefaultRoles } from '../helpers/roles'
 import { createTestEnv } from '../mocks/bindings'
+
+// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
+withKitDefaultRoles()
 
 const db = setupTestDatabase()
 const minutesAgo = (m: number) => new Date(Date.now() - m * 60_000)

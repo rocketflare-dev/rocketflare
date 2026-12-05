@@ -10,7 +10,7 @@ import { useState } from 'react'
 import { ConfirmModal } from '@/ui/components/shared'
 import { formatDate, timeAgo } from '@/ui/lib/format'
 
-export function clientLabel(c: McpConnection): string {
+function clientLabel(c: McpConnection): string {
   return c.client.name ?? c.client.verifiedHost
 }
 

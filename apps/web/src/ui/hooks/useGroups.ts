@@ -8,34 +8,43 @@
  * `WebSocketProvider` refreshes this whole area with no socket code in these hooks.
  */
 
-import { documentSchema } from '@rocketflare/shared/ai/embeddings'
-import {
-  type AddGroupMembersRequest,
-  type CreateGroupRequest,
-  type CreateGroupTypeRequest,
-  type Group,
-  type GroupDetail,
-  type GroupType,
-  groupDetailSchema,
-  groupListResponseSchema,
-  groupTypeListResponseSchema,
-  groupTypeSchema,
-  myGroupsSchema,
-  type ResourceVisibility,
-  type SetVisibilityRequest,
-  type UpdateGroupRequest,
-  type UpdateGroupTypeRequest,
+import type {
+  AddGroupMembersRequest,
+  CreateGroupRequest,
+  CreateGroupTypeRequest,
+  SetVisibilityRequest,
+  UpdateGroupRequest,
+  UpdateGroupTypeRequest,
 } from '@rocketflare/shared/groups'
+import { setDocumentVisibilityRoute } from '@rocketflare/shared/routes/documents'
+import {
+  addGroupMembersRoute,
+  createGroupRoute,
+  createGroupTypeRoute,
+  deleteGroupRoute,
+  deleteGroupTypeRoute,
+  getGroupRoute,
+  listGroupsRoute,
+  listGroupTypesRoute,
+  listMyGroupsRoute,
+  removeGroupMemberRoute,
+  updateGroupRoute,
+  updateGroupTypeRoute,
+} from '@rocketflare/shared/routes/groups'
+import { setMemberGroupsRoute } from '@rocketflare/shared/routes/members'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api } from '@/ui/lib/api-client'
 import { queryKeys } from '@/ui/lib/query-keys'
+import { callRoute } from '@/ui/lib/route-call'
+
+/** `?force=1` when the caller has answered the 409; nothing otherwise. */
+const forceQuery = (force?: boolean) => ({ force: force ? '1' : undefined })
 
 // ---- Reads ------------------------------------------------------------------------------------
 
 export function useGroupTypes(enabled = true) {
   return useQuery({
     queryKey: queryKeys.groups.types,
-    queryFn: () => api.get('/api/groups/types', { schema: groupTypeListResponseSchema }),
+    queryFn: () => callRoute(listGroupTypesRoute, {}),
     enabled,
   })
 }
@@ -43,10 +52,7 @@ export function useGroupTypes(enabled = true) {
 export function useGroups(typeId?: string, enabled = true) {
   return useQuery({
     queryKey: queryKeys.groups.list(typeId ? { typeId } : {}),
-    queryFn: () =>
-      api.get(`/api/groups${typeId ? `?typeId=${typeId}` : ''}`, {
-        schema: groupListResponseSchema,
-      }),
+    queryFn: () => callRoute(listGroupsRoute, { query: { typeId } }),
     enabled,
   })
 }
@@ -54,7 +60,7 @@ export function useGroups(typeId?: string, enabled = true) {
 export function useGroup(id: string | null) {
   return useQuery({
     queryKey: queryKeys.groups.detail(id ?? ''),
-    queryFn: () => api.get(`/api/groups/${id}`, { schema: groupDetailSchema }),
+    queryFn: () => callRoute(getGroupRoute, { params: { id: id ?? '' } }),
     enabled: Boolean(id),
   })
 }
@@ -63,7 +69,7 @@ export function useGroup(id: string | null) {
 export function useMyGroups() {
   return useQuery({
     queryKey: queryKeys.groups.mine,
-    queryFn: () => api.get('/api/groups/mine', { schema: myGroupsSchema }),
+    queryFn: () => callRoute(listMyGroupsRoute, {}),
   })
 }
 
@@ -78,8 +84,7 @@ function useGroupsInvalidation() {
 export function useCreateGroupType() {
   const invalidate = useGroupsInvalidation()
   return useMutation({
-    mutationFn: (body: CreateGroupTypeRequest) =>
-      api.post<GroupType>('/api/groups/types', body, { schema: groupTypeSchema }),
+    mutationFn: (body: CreateGroupTypeRequest) => callRoute(createGroupTypeRoute, { body }),
     onSuccess: invalidate,
   })
 }
@@ -88,7 +93,7 @@ export function useUpdateGroupType() {
   const invalidate = useGroupsInvalidation()
   return useMutation({
     mutationFn: ({ id, ...body }: UpdateGroupTypeRequest & { id: string }) =>
-      api.patch<GroupType>(`/api/groups/types/${id}`, body, { schema: groupTypeSchema }),
+      callRoute(updateGroupTypeRoute, { params: { id }, body }),
     onSuccess: invalidate,
   })
 }
@@ -100,8 +105,8 @@ export function useUpdateGroupType() {
 export function useDeleteGroupType() {
   const invalidate = useGroupsInvalidation()
   return useMutation({
-    mutationFn: ({ id, force }: { id: string; force?: boolean }) =>
-      api.delete(`/api/groups/types/${id}${force ? '?force=1' : ''}`),
+    mutationFn: ({ id, force }: { id: string; force?: boolean }): Promise<unknown> =>
+      callRoute(deleteGroupTypeRoute, { params: { id }, query: forceQuery(force) }),
     onSuccess: invalidate,
   })
 }
@@ -109,7 +114,7 @@ export function useDeleteGroupType() {
 export function useCreateGroup() {
   const invalidate = useGroupsInvalidation()
   return useMutation({
-    mutationFn: (body: CreateGroupRequest) => api.post<Group>('/api/groups', body),
+    mutationFn: (body: CreateGroupRequest) => callRoute(createGroupRoute, { body }),
     onSuccess: invalidate,
   })
 }
@@ -118,7 +123,7 @@ export function useUpdateGroup() {
   const invalidate = useGroupsInvalidation()
   return useMutation({
     mutationFn: ({ id, ...body }: UpdateGroupRequest & { id: string }) =>
-      api.patch<Group>(`/api/groups/${id}`, body),
+      callRoute(updateGroupRoute, { params: { id }, body }),
     onSuccess: invalidate,
   })
 }
@@ -126,8 +131,8 @@ export function useUpdateGroup() {
 export function useDeleteGroup() {
   const invalidate = useGroupsInvalidation()
   return useMutation({
-    mutationFn: ({ id, force }: { id: string; force?: boolean }) =>
-      api.delete(`/api/groups/${id}${force ? '?force=1' : ''}`),
+    mutationFn: ({ id, force }: { id: string; force?: boolean }): Promise<unknown> =>
+      callRoute(deleteGroupRoute, { params: { id }, query: forceQuery(force) }),
     onSuccess: invalidate,
   })
 }
@@ -137,7 +142,7 @@ export function useAddGroupMembers() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({ id, ...body }: AddGroupMembersRequest & { id: string }) =>
-      api.post<GroupDetail>(`/api/groups/${id}/members`, body, { schema: groupDetailSchema }),
+      callRoute(addGroupMembersRoute, { params: { id }, body }),
     onSuccess: () => {
       invalidate()
       queryClient.invalidateQueries({ queryKey: queryKeys.members.all })
@@ -149,8 +154,8 @@ export function useRemoveGroupMember() {
   const invalidate = useGroupsInvalidation()
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, userId }: { id: string; userId: string }) =>
-      api.delete(`/api/groups/${id}/members/${userId}`),
+    mutationFn: ({ id, userId }: { id: string; userId: string }): Promise<unknown> =>
+      callRoute(removeGroupMemberRoute, { params: { id, userId } }),
     onSuccess: () => {
       invalidate()
       queryClient.invalidateQueries({ queryKey: queryKeys.members.all })
@@ -164,7 +169,7 @@ export function useSetMemberGroups() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({ userId, groupIds }: { userId: string; groupIds: string[] }) =>
-      api.put(`/api/members/${userId}/groups`, { groupIds }, { schema: myGroupsSchema }),
+      callRoute(setMemberGroupsRoute, { params: { userId }, body: { groupIds } }),
     onSuccess: () => {
       invalidate()
       queryClient.invalidateQueries({ queryKey: queryKeys.members.all })
@@ -182,9 +187,7 @@ export function useSetDocumentVisibility() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({ id, ...body }: SetVisibilityInput) =>
-      api.put(`/api/ai/documents/${id}/visibility`, body, { schema: documentSchema }),
+      callRoute(setDocumentVisibilityRoute, { params: { id }, body }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.documents.all }),
   })
 }
-
-export type { ResourceVisibility }

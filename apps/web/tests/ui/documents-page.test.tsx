@@ -14,12 +14,14 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useToastStore } from '@/ui/components/shared/Toast'
 import DocumentsPage from '@/ui/pages/documents/DocumentsPage'
+import { withKitDefaultRoles } from '../helpers/roles'
 import {
   errorResponse,
   IDS,
   jsonResponse,
   makeSession,
   makeTenant,
+  makeUser,
   paged,
   type RouteTable,
   renderWithProviders,
@@ -27,6 +29,9 @@ import {
   stubFetch,
 } from './helpers/renderWithProviders'
 import { uploadCalls, uploadRoutes } from './helpers/uploads'
+
+// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
+withKitDefaultRoles()
 
 const now = '2025-06-01T00:00:00Z'
 const DOC_A = '55555555-5555-4555-8555-555555555555'
@@ -227,6 +232,55 @@ describe('Documents page', () => {
     expect(screen.getByRole('button', { name: 'Delete Onboarding guide' })).toBeInTheDocument()
     // Owner holds `delete Document`: every row is deletable
     expect(screen.getByRole('button', { name: 'Delete Release notes' })).toBeInTheDocument()
+  })
+
+  describe('the groups the add forms offer', () => {
+    const FINANCE = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+    const SALES = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+    const group = (id: string, name: string) => ({
+      id,
+      tenantId: IDS.tenant,
+      groupTypeId: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+      typeName: 'Department',
+      name,
+      description: null,
+      memberCount: 1,
+      createdAt: now,
+      updatedAt: now,
+    })
+    const GROUPS = {
+      '/api/groups': { items: [group(FINANCE, 'Finance'), group(SALES, 'Sales')] },
+      '/api/groups/mine': { items: [{ id: FINANCE, name: 'Finance', typeName: 'Department' }] },
+    }
+    const offered = async () => {
+      const form = document.getElementById('ingest-form') as HTMLFormElement
+      fireEvent.click(within(form).getByRole('radio', { name: /Only these groups/ }))
+      await within(form).findByRole('button', { name: 'Finance' })
+      return within(form)
+        .queryAllByRole('button', { pressed: false })
+        .map(b => b.textContent)
+    }
+
+    it.each([
+      ['owner', ['Finance', 'Sales']],
+      ['admin', ['Finance', 'Sales']],
+      ['support', ['Finance', 'Sales']],
+      ['member', ['Finance']],
+    ] as const)('offers %s %j', async (role, names) => {
+      mount(GROUPS, makeSession({ tenant: makeTenant({ role }) }))
+      expect(await offered()).toEqual(names)
+    })
+
+    it('offers a global admin who is a member every group', async () => {
+      mount(
+        GROUPS,
+        makeSession({
+          user: makeUser({ isGlobalAdmin: true }),
+          tenant: makeTenant({ role: 'member' }),
+        })
+      )
+      expect(await offered()).toEqual(['Finance', 'Sales'])
+    })
   })
 
   it('a member may only delete their own documents, after confirming', async () => {

@@ -1,0 +1,114 @@
+/**
+ * The public surfaces a unit declares — unauthenticated mounts under `/api/hooks/<id>` and whole
+ * public sites on their own hostnames — as the kit-core middleware that serves them reads them
+ * (`public-mounts.ts`, `public-sites.ts`, `security-headers.ts`). Declared here, below the plugin
+ * SDK, so serving them names no plugin type; `@/plugins/types` re-exports every one under the same
+ * name, which is where a plugin imports them from.
+ */
+import type { RegisteredBindings } from '@rocketflare/shared/kit/registry'
+import type { Hono } from 'hono'
+import type { AppConfig } from '../../kit-config/registry'
+import type { AppEnv } from '../types'
+
+/**
+ * How the host guards one public mount before its router runs. Both are applied by the HOST
+ * (`api/index.ts`), never by the plugin's handlers, so every unauthenticated prefix is throttled
+ * and size-capped by default.
+ */
+export interface PluginPublicMountOptions {
+  /**
+   * Per-IP KV sliding window, its bucket named after the prefix (no two mounts share one).
+   * Omitted → `PUBLIC_MOUNT_RATE_LIMIT` (120 / 60 s / IP). `false` turns it off — for a webhook
+   * sender with fixed IPs that batches, where the handler's proof of the caller is the gate.
+   * A no-op without the `RATE_LIMIT_KV` binding, like every kit rate limit.
+   */
+  rateLimit?: { max: number; windowSeconds: number } | false
+  /**
+   * Replaces the global 1 MB body cap for everything beneath this prefix, whatever the content
+   * type (JSON, `application/x-www-form-urlencoded`, `application/scim+json`…). At most
+   * `MAX_PUBLIC_MOUNT_BODY_BYTES` (10 MB) — the config test refuses more, the host clamps.
+   */
+  bodyLimitBytes?: number
+}
+
+/**
+ * One UNAUTHENTICATED mount: prefix, router and optional guards — no gate, because a feature gate
+ * reads `auth.features` and there is no auth here. The prefix must be `/api/hooks/<plugin id>` or
+ * beneath it; handlers build `publicCtx(c)` and prove who is calling before they touch a row.
+ */
+export type PluginPublicMount = readonly [string, Hono<AppEnv>, PluginPublicMountOptions?]
+
+export interface PublicSiteFormPath {
+  /** Exact path, e.g. `/forms/contact`. POST only. */
+  path: string
+  /** Own body cap. At most `MAX_PUBLIC_MOUNT_BODY_BYTES`; default 64 KiB. */
+  bodyLimitBytes?: number
+  /** Per-IP window; own bucket. Default `PUBLIC_MOUNT_RATE_LIMIT`. */
+  rateLimit?: { max: number; windowSeconds: number }
+}
+
+/** Developer-declared additions to the strict public CSP. Inline script stays banned. */
+export interface PublicSiteCsp {
+  scriptSrc?: readonly string[]
+  frameSrc?: readonly string[]
+  imgSrc?: readonly string[]
+  connectSrc?: readonly string[]
+  /** An origin, or a path of this site (`/submit`), which is pinned to the request's origin. */
+  formAction?: readonly string[]
+}
+
+/**
+ * A public website answered from the Worker on its own hostnames (`api/middleware/public-sites.ts`).
+ * The host owns the request's order: cache lookup, rate limit (misses only), router, cache put. It
+ * does NOT resolve a tenant, render anything or know what a page is: all of that is the router's.
+ */
+export interface PublicSitesDeclaration {
+  /**
+   * Hosts this plugin answers (lowercase, no port). `null` means DORMANT: the plugin's config is
+   * bad, so every host other than APP_URL's and loopback gets a plain, uncached 503.
+   */
+  hosts: (config: AppConfig) => readonly string[] | null
+  /**
+   * Answers everything on a matching host, so `/api/*`, `/auth/*` and `/ws` never reach core
+   * there. On a cacheable request it receives the URL WITHOUT its query string: what is stored is
+   * shared by every visitor to that path, so it must not depend on anything one of them sent.
+   */
+  router: Hono<AppEnv>
+  /**
+   * CSP additions for a host. Synchronous: it runs on cache hits too. A single page that needs
+   * more sets `PUBLIC_SITE_PAGE_CSP_HEADER` on its own response instead; `pathname` is for a path
+   * that must get less than the rest of the host, which a per-page addition cannot do.
+   */
+  csp?: (host: string, config: AppConfig, pathname: string) => PublicSiteCsp
+  forms?: readonly PublicSiteFormPath[]
+  /** Omitted = no caching. `generation` must not touch Postgres; null = do not cache this request. */
+  cache?: {
+    generation: (env: RegisteredBindings, config: AppConfig) => Promise<string | null>
+    /** A function receives the request's pathname, for a path that may live longer than a page. */
+    ttlSeconds: number | ((pathname: string) => number)
+    /**
+     * Stored separately for each value: a format negotiated from `Accept`, for example. Return
+     * `null` for no variant. Keep the set of values small and fixed, because each is its own entry.
+     */
+    variant?: (request: Request) => string | null
+    /**
+     * The request headers `variant` reads. A response whose `Vary` names anything else is not
+     * stored, nor is any `Vary` on a request with no variant; `Accept-Encoding` is always allowed.
+     */
+    variantHeaders?: readonly string[]
+    /**
+     * How long one isolate may reuse the last `generation` it read, in seconds; omitted or 0 = read
+     * it on every request. Past that age the memo is still served once more while a fresh read
+     * runs in the background (up to `GENERATION_STALE_FACTOR` times the age; older is awaited), so
+     * a publish shows within roughly this window. A function receives the config, for a window
+     * that only production uses.
+     */
+    generationMaxAgeSeconds?: number | ((config: AppConfig) => number)
+  }
+}
+
+/** What the public-sites middleware reads of a unit: its id and its declaration, if any. */
+export interface PublicSiteUnit {
+  readonly id: string
+  readonly publicSites?: PublicSitesDeclaration
+}

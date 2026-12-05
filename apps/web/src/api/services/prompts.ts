@@ -1,5 +1,5 @@
 /**
- * Prompt registry + overrides. `PROMPT_REGISTRY` is the code-level source of truth for every
+ * Prompt registry + overrides. `promptRegistry(units)` is the code-level source of truth for every
  * system prompt that talks to a model — one entry per agent/surface, `{{variable}}` placeholders
  * for context. A tenant may override an entry's text (`prompt_overrides`); absence = default,
  * revert = delete. `resolvePrompt` is the ONLY runtime read. Adding a prompt = adding an entry
@@ -13,12 +13,12 @@ import {
   type PromptWithResolved,
 } from '@rocketflare/shared/ai/prompts'
 import { CORE_UNIT_ID, type RowVisibility } from '@rocketflare/shared/domain-grants'
-import type { PromptKeyOf } from '@rocketflare/shared/plugins'
-import type { SHARED_UNITS } from '@rocketflare/shared/units'
+import type { RegisteredUnits } from '@rocketflare/shared/kit/registry'
+import type { DeclaredBy } from '@rocketflare/shared/kit/units'
 import { and, eq } from 'drizzle-orm'
-import type { Database } from '../../db/client'
-import { type PromptOverrideRow, promptOverrides } from '../../db/schema'
-import { serverUnits } from '../../units/server'
+import { type PromptOverrideRow, promptOverrides } from '../../db/schema/pkg/ai'
+import type { AiInferenceDatabase } from '../../db/schema/pkg/ai-inference-database'
+import { type CoreUnit, isGovernedUnit } from '../units'
 
 const CHAT_DEFAULT = `You are the assistant built into {{appName}}, helping {{userName}} at {{tenantName}}.
 
@@ -300,46 +300,67 @@ export const CORE_PROMPT_REGISTRY = {
   },
 } as const satisfies PromptRegistry
 
-/**
- * Core prompts plus every installed plugin's. A plugin's entries are checked against the
- * prompt keys IT declared (`SharedPlugin.promptKeys`), so a prompt with no key — or a key with no
- * prompt — is a type error in the plugin.
- *
- * Typed by assertion rather than inferred: spreading the plugins' merged `PromptRegistry` (a
- * string-keyed record) leaves an object type a plugin's key cannot index, which stays invisible
- * until the first plugin declares a prompt. The assertion is safe for the reason above — each
- * plugin's `prompts` is checked against its own keys where it is written — and the intersection
- * keeps the core entries' literal types.
- */
-export const PROMPT_REGISTRY = {
-  ...CORE_PROMPT_REGISTRY,
-  ...(Object.assign({}, ...serverUnits.map(p => p.prompts ?? {})) as PromptRegistry),
-} as typeof CORE_PROMPT_REGISTRY & Record<RegistryPromptKey, PromptDefinition>
+/** What the prompt registry reads from a unit: the prompts it registers. */
+export interface PromptUnit extends CoreUnit {
+  readonly prompts?: Readonly<Record<string, PromptDefinition>>
+}
 
+/**
+ * Every key the registry can hold: the kit's own and every registered unit's declared
+ * `promptKeys` (the app's units through the kit's type registry, `RegisteredUnits`).
+ */
 export type RegistryPromptKey =
   | keyof typeof CORE_PROMPT_REGISTRY
-  | PromptKeyOf<(typeof SHARED_UNITS)[number]>
+  | NonNullable<DeclaredBy<RegisteredUnits[number], 'promptKeys'>>[number]
 
-export const PROMPT_KEYS = Object.keys(PROMPT_REGISTRY) as RegistryPromptKey[]
+/** The kit's prompts plus every unit's, as {@link promptRegistry} merges them. */
+export type MergedPromptRegistry = typeof CORE_PROMPT_REGISTRY &
+  Record<RegistryPromptKey, PromptDefinition>
 
-export function isPromptKey(key: string): key is RegistryPromptKey {
-  return Object.hasOwn(PROMPT_REGISTRY, key)
+/**
+ * Core prompts plus every unit's, from the list the caller holds (`unitsOf(c)`, a job's or a
+ * run's `units`), merged per call and never at import. A unit's entries are checked against the
+ * prompt keys IT declared (`SharedPlugin.promptKeys`) where it writes them, so a prompt with no
+ * key — or a key with no prompt — is a type error in the unit.
+ *
+ * Typed by assertion rather than inferred: spreading the units' merged `PromptRegistry` (a
+ * string-keyed record) leaves an object type a unit's key cannot index, which stays invisible
+ * until the first unit declares a prompt. The assertion is safe for the reason above, and the
+ * intersection keeps the core entries' literal types.
+ */
+export function promptRegistry(units: readonly PromptUnit[]): MergedPromptRegistry {
+  return {
+    ...CORE_PROMPT_REGISTRY,
+    ...(Object.assign({}, ...units.map(u => u.prompts ?? {})) as PromptRegistry),
+  } as MergedPromptRegistry
+}
+
+/** Every registry key, core first, in the order {@link promptRegistry} merges them. */
+export function promptKeys(units: readonly PromptUnit[]): RegistryPromptKey[] {
+  return Object.keys(promptRegistry(units)) as RegistryPromptKey[]
+}
+
+export function isPromptKey(units: readonly PromptUnit[], key: string): key is RegistryPromptKey {
+  return Object.hasOwn(promptRegistry(units), key)
 }
 
 /**
- * The id of the installed plugin whose `ServerPlugin.prompts` registers `key`, or null for a core
- * prompt or an unknown key — the namespace `streamChat` holds a plugin's events and usage to.
+ * The id of the governed unit whose `prompts` registers `key`, or null for a core prompt or an
+ * unknown key — the namespace `streamChat` holds a plugin's events and usage to.
  */
-export function promptOwner(key: string): string | null {
-  return serverUnits.find(p => Object.hasOwn(p.prompts ?? {}, key))?.shared.id ?? null
+export function promptOwner(units: readonly PromptUnit[], key: string): string | null {
+  return units.filter(isGovernedUnit).find(u => Object.hasOwn(u.prompts ?? {}, key))?.id ?? null
 }
 
-export function promptDefinition(key: RegistryPromptKey): PromptDefinition {
-  return PROMPT_REGISTRY[key] as PromptDefinition
+export function promptDefinition(
+  units: readonly PromptUnit[],
+  key: RegistryPromptKey
+): PromptDefinition {
+  return promptRegistry(units)[key] as PromptDefinition
 }
 
 export async function getPromptOverride(
-  db: Database,
+  db: AiInferenceDatabase,
   tenantId: string,
   key: PromptKey
 ): Promise<PromptOverrideRow | null> {
@@ -351,27 +372,32 @@ export async function getPromptOverride(
 
 /** The text an agent runs with: override or default, `{{vars}}` interpolated. */
 export async function resolvePrompt(
-  db: Database,
+  db: AiInferenceDatabase,
+  units: readonly PromptUnit[],
   tenantId: string,
   key: RegistryPromptKey,
   vars: Record<string, string | undefined> = {}
 ): Promise<string> {
   const override = await getPromptOverride(db, tenantId, key)
-  return interpolatePrompt(override?.text ?? PROMPT_REGISTRY[key].defaultText, vars)
+  return interpolatePrompt(override?.text ?? promptRegistry(units)[key].defaultText, vars)
 }
 
 /** The unit a prompt belongs to: the unit that registers it, else `core`. */
-export function promptDomain(key: string): string {
-  return promptOwner(key) ?? CORE_UNIT_ID
+export function promptDomain(units: readonly PromptUnit[], key: string): string {
+  return promptOwner(units, key) ?? CORE_UNIT_ID
 }
 
+/** A registry entry with this tenant's override state and the unit it belongs to. */
+export type ResolvedPrompt = PromptWithResolved & { domain: string; visibility: RowVisibility }
+
 function toResolved(
+  units: readonly PromptUnit[],
   definition: PromptDefinition,
   override: PromptOverrideRow | null
-): PromptWithResolved & { domain: string; visibility: RowVisibility } {
+): ResolvedPrompt {
   return {
     definition,
-    domain: override?.domain ?? promptDomain(definition.key),
+    domain: override?.domain ?? promptDomain(units, definition.key),
     visibility: override?.visibility ?? 'tenant',
     override: override
       ? {
@@ -393,26 +419,32 @@ function toResolved(
  * it to what the reader may see (`canSeePrompt`, `./prompt-visibility.ts`).
  */
 export async function listPrompts(
-  db: Database,
+  db: AiInferenceDatabase,
+  units: readonly PromptUnit[],
   tenantId: string
-): Promise<ReturnType<typeof toResolved>[]> {
+): Promise<ResolvedPrompt[]> {
   const rows = await db.query.promptOverrides.findMany({
     where: eq(promptOverrides.tenantId, tenantId),
   })
   const byKey = new Map(rows.map(r => [r.key, r]))
-  return PROMPT_KEYS.map(key => toResolved(PROMPT_REGISTRY[key], byKey.get(key) ?? null))
+  const registry = promptRegistry(units)
+  return (Object.keys(registry) as RegistryPromptKey[]).map(key =>
+    toResolved(units, registry[key], byKey.get(key) ?? null)
+  )
 }
 
 export async function getPrompt(
-  db: Database,
+  db: AiInferenceDatabase,
+  units: readonly PromptUnit[],
   tenantId: string,
   key: RegistryPromptKey
-): Promise<ReturnType<typeof toResolved>> {
-  return toResolved(PROMPT_REGISTRY[key], await getPromptOverride(db, tenantId, key))
+): Promise<ResolvedPrompt> {
+  return toResolved(units, promptRegistry(units)[key], await getPromptOverride(db, tenantId, key))
 }
 
 export async function setPromptOverride(
-  db: Database,
+  db: AiInferenceDatabase,
+  units: readonly PromptUnit[],
   tenantId: string,
   key: RegistryPromptKey,
   text: string,
@@ -424,7 +456,7 @@ export async function setPromptOverride(
     initialVisibility?: RowVisibility
   } = {}
 ): Promise<PromptWithResolved> {
-  const domain = promptDomain(key)
+  const domain = promptDomain(units, key)
   const [row] = await db
     .insert(promptOverrides)
     .values({
@@ -446,17 +478,18 @@ export async function setPromptOverride(
       },
     })
     .returning()
-  return toResolved(PROMPT_REGISTRY[key], row ?? null)
+  return toResolved(units, promptRegistry(units)[key], row ?? null)
 }
 
 /** Revert to the default. Idempotent. */
 export async function clearPromptOverride(
-  db: Database,
+  db: AiInferenceDatabase,
+  units: readonly PromptUnit[],
   tenantId: string,
   key: RegistryPromptKey
 ): Promise<PromptWithResolved> {
   await db
     .delete(promptOverrides)
     .where(and(eq(promptOverrides.tenantId, tenantId), eq(promptOverrides.key, key)))
-  return toResolved(PROMPT_REGISTRY[key], null)
+  return toResolved(units, promptRegistry(units)[key], null)
 }

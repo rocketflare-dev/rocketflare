@@ -18,16 +18,17 @@
  * summary and one no-op rather than a lost update, and the loser costs tokens, not correctness.
  */
 import { CHAT_COMPACTION_MIN_CHARS, CHAT_SUMMARY_MAX_CHARS } from '@rocketflare/shared/ai/chat'
-import type { JobOf } from '@rocketflare/shared/jobs'
+import type { JobOf } from '@rocketflare/shared/kit/jobs'
 import { and, asc, eq, isNull } from 'drizzle-orm'
 import { z } from 'zod'
-import { conversations, messages } from '../../../db/schema'
+import { conversations, messages } from '../../../db/schema/pkg/ai'
 import { noopTracer } from '../../observability/tracer'
-import { traceChatClient, withAgentTrace } from '../../observability/tracing'
+import { withAgentTrace } from '../../observability/tracing'
 import { callStructuredTool } from '../../services/ai/agent-loop'
 import { pendingCompaction, selectHistoryWindow } from '../../services/ai/chat-history'
 import { AiNotConfiguredError } from '../../services/ai/errors'
 import { resolveChat } from '../../services/ai/resolve'
+import { traceChatClient } from '../../services/ai/tracing'
 import { recordUsage } from '../../services/ai/usage'
 import { resolvePrompt } from '../../services/prompts'
 import type { JobContext } from '../jobs'
@@ -52,7 +53,7 @@ export async function handleChatCompact(
   job: JobOf<'chat.compact'>,
   ctx: JobContext
 ): Promise<void> {
-  const { db, env, config, logger } = ctx
+  const { db, platform, config, logger } = ctx
   const { tenantId, conversationId } = job.payload
   const conversation = await db.query.conversations.findFirst({
     where: and(eq(conversations.id, conversationId), eq(conversations.tenantId, tenantId)),
@@ -80,7 +81,7 @@ export async function handleChatCompact(
 
   let resolved: Awaited<ReturnType<typeof resolveChat>>
   try {
-    resolved = await resolveChat(db, config, env, tenantId, { promptKey: 'chat-compaction' })
+    resolved = await resolveChat(db, config, platform, tenantId, { promptKey: 'chat-compaction' })
   } catch (err) {
     // No provider: the thread still works, it just forgets. Never retry — nothing will change.
     if (err instanceof AiNotConfiguredError) {
@@ -90,7 +91,7 @@ export async function handleChatCompact(
     throw err
   }
 
-  const system = await resolvePrompt(db, tenantId, 'chat-compaction', {
+  const system = await resolvePrompt(db, ctx.units, tenantId, 'chat-compaction', {
     appName: config.APP_NAME,
     tenantName: '',
     maxChars: String(CHAT_SUMMARY_MAX_CHARS),

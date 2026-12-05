@@ -9,7 +9,7 @@
  * generic toast. Same cookie + `X-Requested-With` discipline as `lib/api-client.ts`.
  *
  * `@ag-ui/core` reaches the browser only through this module's import of
- * `@rocketflare/shared/ai/agui` — it must stay out of the eager shell (`.claude/rules/ui.md`).
+ * `@rocketflare/shared/ai/agui` — it must stay out of the eager shell (`.claude/rules/kit/ui.md`).
  */
 import {
   AguiEventType,
@@ -23,10 +23,12 @@ import {
 import type { TokenUsage } from '@rocketflare/shared/ai/chat'
 import type { DocumentCard } from '@rocketflare/shared/ai/embeddings'
 import type { ApiErrorBody } from '@rocketflare/shared/errors'
+import { sendMessageRoute } from '@rocketflare/shared/routes/chat'
 import { ApiError, notifyUnauthorized, parseErrorBody } from './api-client'
+import { routeUrl } from './route-call'
 import { isAbortError, readSse } from './sse'
 
-export const AI_NOT_CONFIGURED = 'ai_not_configured'
+const AI_NOT_CONFIGURED = 'ai_not_configured'
 
 /** 503 `ai_not_configured` — no chat provider resolves for this tenant (tenant row or platform key). */
 export class AiNotConfiguredError extends ApiError {
@@ -44,7 +46,7 @@ export function isAiNotConfigured(error: unknown): boolean {
   )
 }
 
-export interface RunChatTurnOptions {
+interface RunChatTurnOptions {
   conversationId: string
   content: string
   onEvent: (event: KitAguiEvent) => void
@@ -99,20 +101,17 @@ export async function runChatTurn({
 
   let response: Response
   try {
-    response = await fetch(
-      `/api/chat/conversations/${encodeURIComponent(conversationId)}/messages`,
-      {
-        method: 'POST',
-        credentials: 'include',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'text/event-stream',
-          'X-Requested-With': 'fetch',
-        },
-        body: JSON.stringify({ content }),
-        signal,
-      }
-    )
+    response = await fetch(routeUrl(sendMessageRoute, { params: { id: conversationId } }), {
+      method: sendMessageRoute.method,
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'text/event-stream',
+        'X-Requested-With': 'fetch',
+      },
+      body: JSON.stringify({ content }),
+      signal,
+    })
   } catch (error) {
     if (isAbortError(error) || signal?.aborted) return { ...result, aborted: true }
     throw error

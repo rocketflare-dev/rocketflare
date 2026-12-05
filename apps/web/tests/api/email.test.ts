@@ -1,6 +1,7 @@
 /**
  * Email service (zero-creds): no RESEND_API_KEY → logged (with the link), nothing sent; with a
  * key → one POST to Resend with the Bearer header; a Resend error is reported, never thrown.
+ * Under EMAIL_SENDER=cloudflare the platform's mailer (the `EMAIL` binding) sends, never Resend.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -10,9 +11,14 @@ import {
   sendEmail,
 } from '@/api/services/email'
 import { loadConfig } from '@/config'
+import { testPlatform } from '../helpers/platform'
 import { createTestEnv, RecordingSendEmail } from '../mocks/bindings'
 
 const logger = () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() })
+
+/** The platform's mailer over a recording `EMAIL` binding, as the app builds it for a request. */
+const mailerOver = (binding: RecordingSendEmail) =>
+  testPlatform(createTestEnv({ EMAIL_SENDER: 'cloudflare', EMAIL: binding })).mailer
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -93,7 +99,7 @@ describe('sendEmail', () => {
     )
     const binding = new RecordingSendEmail()
     const msg = magicLinkEmail(cfg, 'a@example.test', 'http://localhost:3001/verify?token=abc')
-    const result = await sendEmail(cfg, logger(), msg, binding)
+    const result = await sendEmail(cfg, logger(), msg, mailerOver(binding))
     expect(result).toEqual({ delivered: true, id: 'cf_msg_1' })
     expect(fetchSpy).not.toHaveBeenCalled()
     expect(binding.sent).toEqual([
@@ -116,7 +122,7 @@ describe('sendEmail', () => {
     binding.failWith = new Error('E_SENDER_NOT_VERIFIED: sender domain is not onboarded')
     const log = logger()
     const msg = magicLinkEmail(cfg, 'a@example.test', 'http://localhost:3001/verify?token=abc')
-    const result = await sendEmail(cfg, log, msg, binding)
+    const result = await sendEmail(cfg, log, msg, mailerOver(binding))
     expect(result).toEqual({
       delivered: false,
       error: 'E_SENDER_NOT_VERIFIED: sender domain is not onboarded',
@@ -143,7 +149,7 @@ describe('sendEmail', () => {
 
     const binding = new RecordingSendEmail()
     const cloudflare = loadConfig(createTestEnv({ EMAIL_SENDER: 'cloudflare' }))
-    await sendEmail(cloudflare, logger(), message, binding)
+    await sendEmail(cloudflare, logger(), message, mailerOver(binding))
     expect(binding.sent[0]?.subject).toBe(sent)
   })
 
@@ -152,6 +158,21 @@ describe('sendEmail', () => {
     const cfg = loadConfig(createTestEnv({ RESEND_API_KEY: '' }))
     await sendEmail(cfg, log, { to: 'a@example.test', subject: 'A\r\nB', html: 'x', text: 'x' })
     expect(log.info.mock.calls[0]?.[0]).toMatchObject({ subject: 'A B' })
+  })
+
+  it('EMAIL_SENDER=resend: a mailer on the platform is not used', async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response(JSON.stringify({ id: 'msg_1' }), { status: 200 }))
+    const cfg = loadConfig(createTestEnv({ RESEND_API_KEY: 're_test_123' }))
+    const binding = new RecordingSendEmail()
+    const msg = magicLinkEmail(cfg, 'a@example.test', 'http://localhost:3001/verify?token=abc')
+    expect(await sendEmail(cfg, logger(), msg, mailerOver(binding))).toEqual({
+      delivered: true,
+      id: 'msg_1',
+    })
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+    expect(binding.sent).toEqual([])
   })
 
   it('EMAIL_SENDER=cloudflare with no binding: logged with the link, a Resend key is not used', async () => {
@@ -173,7 +194,7 @@ describe('sendEmail', () => {
     )
     const binding = new RecordingSendEmail()
     const msg = magicLinkEmail(cfg, 'a@example.test', 'http://localhost:3001/verify?token=abc')
-    await sendEmail(cfg, logger(), msg, binding)
+    await sendEmail(cfg, logger(), msg, mailerOver(binding))
     expect(binding.sent[0]?.from).toBe('noreply@mail.example.test')
   })
 

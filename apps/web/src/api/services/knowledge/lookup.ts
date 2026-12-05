@@ -19,8 +19,8 @@ import {
   preferredFact,
 } from '@rocketflare/shared/ai/knowledge-facts'
 import { and, asc, eq, inArray, or, type SQL, sql } from 'drizzle-orm'
-import type { Database } from '../../../db/client'
-import { knowledgeFacts } from '../../../db/schema'
+import { knowledgeFacts } from '../../../db/schema/pkg/ai'
+import type { AiKnowledgeDatabase } from '../../../db/schema/pkg/ai-knowledge-database'
 import type { AccessScope } from '../access'
 import { entitiesMentionedIn, type FoundEntity, findEntitiesByName } from './entities'
 import {
@@ -32,7 +32,7 @@ import {
   viewState,
 } from './facts-read'
 import { stateInViewSql } from './facts-sql'
-import { knowledgeEntityTypes } from './registry'
+import { type EntityTypeUnit, knowledgeEntityTypes } from './registry'
 
 /** Entities one lookup resolves a name to. */
 export const LOOKUP_MAX_ENTITIES = 5
@@ -87,7 +87,8 @@ function namedBy(
 
 /** Group read facts by entity (in first-seen order) as `factHitSchema`s. */
 async function toGroups(
-  db: Database,
+  db: AiKnowledgeDatabase,
+  units: readonly EntityTypeUnit[],
   scope: AccessScope,
   facts: readonly ReadFact[],
   known: ReadonlyMap<string, string> = new Map()
@@ -104,7 +105,7 @@ async function toGroups(
     if (v) named.set(refKey(v), v)
   }
   const unnamed = [...refs.values(), ...named.values()].filter(r => !known.has(refKey(r)))
-  const names = new Map([...known, ...(await entityNames(db, scope.tenantId, unnamed))])
+  const names = new Map([...known, ...(await entityNames(db, units, scope.tenantId, unnamed))])
   const byId = new Map(facts.map(f => [f.row.id, f]))
   const groups = new Map<string, FactHitGroup>()
   for (const f of facts) {
@@ -148,7 +149,7 @@ async function toGroups(
 
 /** Read the facts for these entities (and filters), capped, oldest first per entity and key. */
 async function readFor(
-  db: Database,
+  db: AiKnowledgeDatabase,
   scope: AccessScope,
   where: SQL | undefined,
   asOf: Date | null,
@@ -176,7 +177,8 @@ const unknownEntityHint = (name: string) =>
 
 /** `lookup_facts`. */
 export async function lookupFacts(
-  db: Database,
+  db: AiKnowledgeDatabase,
+  units: readonly EntityTypeUnit[],
   scope: AccessScope,
   input: LookupFactsInput
 ): Promise<LookupFactsResult> {
@@ -191,7 +193,7 @@ export async function lookupFacts(
   if (input.entity) {
     found = await findEntitiesByName(db, scope, input.entity, {
       types: input.type ? [input.type] : undefined,
-      registrations: knowledgeEntityTypes(),
+      registrations: knowledgeEntityTypes(units),
       limit: LOOKUP_MAX_ENTITIES,
     })
     if (found.length === 0) return { entities: [], hint: unknownEntityHint(input.entity) }
@@ -202,7 +204,7 @@ export async function lookupFacts(
     input.key ? eq(knowledgeFacts.key, input.key) : undefined
   )
   const { facts, omitted } = await readFor(db, scope, where, asOf, LOOKUP_MAX_FACTS)
-  const entities = await toGroups(db, scope, facts, namesOf(found))
+  const entities = await toGroups(db, units, scope, facts, namesOf(found))
   const result: LookupFactsResult = { entities }
   if (entities.length === 0) {
     result.hint = input.key
@@ -225,7 +227,8 @@ export async function lookupFacts(
  * nothing to say for this reader never crowds out one that has.
  */
 export async function factsForQuery(
-  db: Database,
+  db: AiKnowledgeDatabase,
+  units: readonly EntityTypeUnit[],
   scope: AccessScope,
   query: string
 ): Promise<FactHitGroup[]> {
@@ -234,7 +237,7 @@ export async function factsForQuery(
     scope,
     query,
     SEARCH_FACTS_MAX_ENTITIES * 2,
-    knowledgeEntityTypes()
+    knowledgeEntityTypes(units)
   )
   if (found.length === 0) return []
   const { facts } = await readFor(db, scope, refWhere(found), null, SEARCH_FACTS_MAX_FACTS * 2)
@@ -252,7 +255,7 @@ export async function factsForQuery(
       keep.has(refKey({ kind: f.row.entityKind, type: f.row.entityType, id: f.row.entityId }))
     )
     .slice(0, SEARCH_FACTS_MAX_FACTS)
-  const groups = await toGroups(db, scope, kept, namesOf(found))
+  const groups = await toGroups(db, units, scope, kept, namesOf(found))
   return groups.sort(
     (a, b) => (order.get(refKey(a.entity)) ?? 0) - (order.get(refKey(b.entity)) ?? 0)
   )

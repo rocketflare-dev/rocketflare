@@ -18,9 +18,21 @@ import { createRequire, isBuiltin } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { pluginDevProblems } from './plugin-dev.mjs'
+import { shapeExceptionProblems } from './plugin-shape.mjs'
+import { sortManifestProblems } from './plugin-sort.mjs'
 import { KIT } from './rename-lib.mjs'
 import { repoPathProblem } from './repo-paths.mjs'
-import { missingFrom } from './surface.mjs'
+import {
+  importSpecifiers,
+  isDeclaredForPlugins,
+  missingFrom,
+  normaliseModulePath,
+  PUBLISHED_PLUGIN_CROSSINGS,
+  pluginIdOfPath,
+  recordedCrossing,
+  resolveSpecifier,
+  suggestionFor,
+} from './surface.mjs'
 import { compareVersions, fragmentsDir, isVendored } from './upgrade-lib.mjs'
 
 const require = createRequire(import.meta.url)
@@ -1649,7 +1661,7 @@ export function checkRequirements({
   // itself and carries the replacement import when the symbol has merely moved entry.
   for (const m of missingFrom(uses, ledger)) {
     problems.push(
-      `${m.entry} :: ${m.symbol} is not in this kit's surface — ` +
+      `${m.entry} :: ${m.symbol} is not in this kit's public API — ` +
         (m.suggestion ?? 'no replacement: it is gone (see docs/plugin-api.md)')
     )
   }
@@ -1896,13 +1908,15 @@ export function renderAddPlan(plan) {
               : ''),
       // The measured half: every symbol this plugin names is one this kit still provides. It is
       // the answer a version number used to guess at.
-      `  ✔ surface: all ${symbols} symbol(s) it uses are in this kit's ledger`,
+      `  ✔ surface: all ${symbols} symbol(s) it uses are in this kit's ledger` +
+        (m.hashes ? `, ${Object.keys(m.hashes).length} hash(es) recorded` : ''),
       `  ✔ surfaces: ${(m.requires?.surfaces ?? []).join(', ') || 'none required'}`,
       `  ✔ plugins:  ${(m.requires?.plugins ?? []).map(p => p?.id ?? p).join(', ') || 'none required'}`
     )
   } else {
     for (const p of plan.problems) lines.push(`  ✖ ${p}`)
   }
+  for (const w of plan.hashWarnings ?? []) lines.push(`  ⚠ ${w}`)
 
   lines.push('', `Files (${plan.files.filter(f => f.role === 'copy' || f.role === 'note').length})`)
   for (const [root, count] of Object.entries(plan.byRoot)) lines.push(`  ${pad(root, 44)}${count}`)
@@ -2289,6 +2303,7 @@ export function addPlanJson(plan) {
     host: plan.host,
     vendored: plan.vendored,
     problems: plan.problems,
+    hashWarnings: plan.hashWarnings ?? [],
     installable: plan.problems.length === 0,
     files: {
       copied: plan.files.filter(f => f.role === 'copy' || f.role === 'note').length,
@@ -2709,6 +2724,24 @@ export function pluginManifestProblems(manifest) {
       }
     }
   }
+  // Beside `uses`, never inside it: a kit older than the one that writes `hashes` reads `uses` as
+  // arrays of names and ignores a field it does not know, so a plugin exported here still installs
+  // there.
+  if (m.hashes !== undefined) {
+    const valid =
+      isObj(m.hashes) &&
+      Object.entries(m.hashes).every(
+        ([key, hash]) =>
+          key.includes('#') && typeof hash === 'string' && /^[0-9a-f]{12}$/.test(hash)
+      )
+    if (!valid) {
+      bad(
+        'hashes',
+        'declares hashes as other than { "<entry>#<name>": "<12 hex>" }',
+        'delete it and re-run `pnpm plugin export` — derived, never hand-written'
+      )
+    }
+  }
 
   if (m.requires !== undefined && !isObj(m.requires)) {
     bad(
@@ -2820,6 +2853,12 @@ export function pluginManifestProblems(manifest) {
       bad('bindings', problem, `supported types are ${SUPPORTED_PLUGIN_BINDING_TYPES.join(', ')}`)
     }
   }
+
+  // The engine / scaffold sort: its TYPES fail like any field's; what it claims only warns
+  // (`./plugin-sort.mjs`, `pnpm plugin check`), and a kit older than this one ignores both keys.
+  for (const p of sortManifestProblems(m)) bad(p.field, p.problem, p.fix)
+  // A recorded exception to a shape rule: a file whose words are not what the rule takes them for.
+  for (const p of shapeExceptionProblems(m)) bad(p.field, p.problem, p.fix)
 
   for (const problem of appOwnedProblems(m)) {
     bad(
@@ -3097,13 +3136,26 @@ const SECOND_TENANT_RE = /\b(?:other|second|another|foreign)[A-Za-z]*[Tt]enant|\
  * than by shape), so the cheap wrong version — a stub answering `[]` to "tenant B sees no rows" —
  * is already hard to write. Two signals together, because either alone is noise: the file must
  * CREATE at least two organisations, and it must NAME the second one or the property.
+ *
+ * An organisation made through a helper counts as the helper makes it: a helper defined in the
+ * file (`tenantMakers`), or one `imported` from a test-support file (`isolationEvidenceFollowing`
+ * reads those) — each call counts its weight, and the creations inside a local helper's body count
+ * only through its calls, so one helper called once is one organisation.
  */
-export function isolationEvidence(source, fileName = 'isolation.test.ts') {
+export function isolationEvidence(
+  source,
+  fileName = 'isolation.test.ts',
+  { imported = new Map() } = {}
+) {
   const ts = typescript()
   const sf = ts.createSourceFile(fileName, String(source), ts.ScriptTarget.Latest, true)
   let named = false
   let secondTenant = false
   let tenantsCreated = 0
+  const bodies = localFunctionBodies(ts, sf)
+  const local = makerWeights(ts, bodies, imported)
+  const makerBodies = new Set([...local.keys()].map(name => bodies.get(name)))
+  const weightOf = name => local.get(name) ?? imported.get(name) ?? 0
 
   function isDescribe(expr) {
     if (ts.isIdentifier(expr)) return expr.text === 'describe'
@@ -3131,10 +3183,13 @@ export function isolationEvidence(source, fileName = 'isolation.test.ts') {
     return false
   }
 
-  function walk(node) {
+  function walk(node, inMaker = false) {
+    const inside = inMaker || makerBodies.has(node)
     if (ts.isCallExpression(node)) {
       if (isTenantCreation(node.expression)) {
-        tenantsCreated++
+        if (!inside) tenantsCreated++
+      } else if (ts.isIdentifier(node.expression) && weightOf(node.expression.text) > 0) {
+        if (!inside) tenantsCreated += weightOf(node.expression.text)
       } else if (isDescribe(node.expression) && node.arguments.length > 0) {
         if (checkStringForIsolation(node.arguments[0])) {
           named = true
@@ -3145,11 +3200,149 @@ export function isolationEvidence(source, fileName = 'isolation.test.ts') {
         secondTenant = true
       }
     }
-    ts.forEachChild(node, walk)
+    ts.forEachChild(node, child => walk(child, inside))
   }
 
   walk(sf)
   return { named, secondTenant, tenantsCreated, ok: tenantsCreated >= 2 && (named || secondTenant) }
+}
+
+/**
+ * The tenant-making helpers a test-support source defines: `Map<name, weight>`, where `weight` is
+ * how many organisations one call makes (`createTestTenant` / `createTestTenantWithUser` calls in
+ * its body, and the weights of the helpers it calls, local or `imported`). A top-level function
+ * declaration or a `const` bound to an arrow / function expression is a helper; one that makes
+ * no tenant is not listed. Pure; `isolationEvidence` counts a call to one as its weight.
+ */
+export function tenantMakers(source, fileName = 'fixtures.ts', imported = new Map()) {
+  const ts = typescript()
+  const sf = ts.createSourceFile(fileName, String(source), ts.ScriptTarget.Latest, true)
+  const bodies = localFunctionBodies(ts, sf)
+  return makerWeights(ts, bodies, imported)
+}
+
+/** Top-level helpers: name → body node. */
+function localFunctionBodies(ts, sf) {
+  const bodies = new Map()
+  for (const stmt of sf.statements) {
+    if (ts.isFunctionDeclaration(stmt) && stmt.name && stmt.body) {
+      bodies.set(stmt.name.text, stmt.body)
+    } else if (ts.isVariableStatement(stmt)) {
+      for (const d of stmt.declarationList.declarations) {
+        const init = d.initializer
+        if (
+          ts.isIdentifier(d.name) &&
+          init &&
+          (ts.isArrowFunction(init) || ts.isFunctionExpression(init))
+        ) {
+          bodies.set(d.name.text, init.body)
+        }
+      }
+    }
+  }
+  return bodies
+}
+
+const TENANT_CREATORS = new Set(['createTestTenant', 'createTestTenantWithUser'])
+
+function calleeName(ts, expr) {
+  if (ts.isIdentifier(expr)) return expr.text
+  if (ts.isPropertyAccessExpression(expr)) return expr.name.text
+  return null
+}
+
+/** Each local helper's weight, to a fixpoint (a helper calling a helper), helpers of weight 0 out. */
+function makerWeights(ts, bodies, imported) {
+  const weights = new Map()
+  const weightOf = name => (weights.has(name) ? weights.get(name) : (imported.get(name) ?? 0))
+  for (let round = 0; round < 4; round++) {
+    let changed = false
+    for (const [name, body] of bodies) {
+      let w = 0
+      const visit = node => {
+        if (ts.isCallExpression(node)) {
+          const callee = calleeName(ts, node.expression)
+          if (TENANT_CREATORS.has(callee)) w += 1
+          else if (callee && callee !== name && ts.isIdentifier(node.expression))
+            w += weightOf(callee)
+        }
+        ts.forEachChild(node, visit)
+      }
+      visit(body)
+      if ((weights.get(name) ?? 0) !== w) {
+        weights.set(name, w)
+        changed = true
+      }
+    }
+    if (!changed) break
+  }
+  for (const [name, w] of weights) if (w === 0) weights.delete(name)
+  return weights
+}
+
+/** The relative imports of a source: `{ specifier, names: [[imported, local]] }`. */
+export function relativeImports(source, fileName = 'x.ts') {
+  const ts = typescript()
+  const sf = ts.createSourceFile(fileName, String(source), ts.ScriptTarget.Latest, true)
+  const out = []
+  for (const stmt of sf.statements) {
+    if (!ts.isImportDeclaration(stmt) || !ts.isStringLiteral(stmt.moduleSpecifier)) continue
+    const specifier = stmt.moduleSpecifier.text
+    if (!specifier.startsWith('.')) continue
+    const names = []
+    const bindings = stmt.importClause?.namedBindings
+    if (bindings && ts.isNamedImports(bindings)) {
+      for (const el of bindings.elements) {
+        names.push([(el.propertyName ?? el.name).text, el.name.text])
+      }
+    }
+    out.push({ specifier, names })
+  }
+  return out
+}
+
+/**
+ * `isolationEvidence` for a test file whose tenant-making helpers may live in a test-support file
+ * it imports (`tenantWithOwner()` in `../fixtures.ts`): relative imports are followed up to `hops`
+ * deep, but only to files `within` accepts (the plugin's own tests tree), and each imported helper
+ * counts as the organisations it makes. `read(file)` returns a repo-relative file's text, or null.
+ */
+export function isolationEvidenceFollowing(file, read, { within = () => true, hops = 2 } = {}) {
+  const resolve = (from, specifier) => {
+    const base = path.posix.normalize(path.posix.join(path.posix.dirname(from), specifier))
+    for (const candidate of [
+      base,
+      `${base}.ts`,
+      `${base}.tsx`,
+      `${base}/index.ts`,
+      base.replace(/\.js$/, '.ts'),
+    ]) {
+      if (!within(candidate)) continue
+      const text = read(candidate)
+      if (text !== null && text !== undefined) return { file: candidate, text }
+    }
+    return null
+  }
+  const importedMakers = (from, text, depth) => {
+    const out = new Map()
+    if (depth <= 0) return out
+    for (const imp of relativeImports(text, from)) {
+      const target = resolve(from, imp.specifier)
+      if (!target) continue
+      const makers = tenantMakers(
+        target.text,
+        target.file,
+        importedMakers(target.file, target.text, depth - 1)
+      )
+      for (const [name, local] of imp.names) {
+        if (makers.has(name)) out.set(local, makers.get(name))
+      }
+    }
+    return out
+  }
+  const text = read(file)
+  if (text === null || text === undefined) return isolationEvidence('', file)
+  return isolationEvidence(text, file, { imported: importedMakers(file, text, hops) })
 }
 
 /**
@@ -3528,6 +3721,120 @@ export function unresolvedPluginImports(files, options = {}) {
   return unresolved
 }
 
+// ---------------------------------------------------------------- the plugin import rule
+
+/**
+ * **A plugin imports only from declared entries, and receives everything else as injected
+ * context.** One rule, here, read by `pnpm plugin check` (over the plugin's own files, at install
+ * and on demand) and by the host's `tests/config/plugins.test.ts` (over every installed plugin,
+ * through `tests/helpers/plugins.ts`), so the two can never disagree about what a deep import is.
+ * The predicate is `isDeclaredForPlugins` (`./surface.mjs`): under `@/plugins/api/` only the
+ * entries themselves, never the SDK file behind them.
+ */
+
+/** Places in the repository a plugin could reach into. Anything else is a third-party package. */
+export const PLUGIN_HOST_ROOTS = Object.freeze([
+  'apps/web/src/',
+  'apps/web/tests/',
+  // The app's scripts: a relative climb to the migrator or the seeder is kit internals too.
+  'apps/web/scripts/',
+  'apps/cli/src/',
+  'apps/cli/tests/',
+  'packages/shared/src/',
+  // The kit's workspace packages: reached only through a declared one (`DECLARED_PACKAGE_ENTRIES`).
+  'packages/kit-',
+])
+
+/** Every file a plugin owns — its source AND its tests (`@testkit` is where its tests point). */
+export function isPluginFile(repoPath) {
+  return pluginIdOfPath(repoPath) !== null
+}
+
+/** Where a plugin's seeded host code lives: `apps/web/src/host/<id>/`, imported as `@/host/<id>/…`. */
+export const HOST_FILES_DIR = 'apps/web/src/host/'
+
+/** The plugin id a resolved `apps/web/src/host/<id>/…` path belongs to, or null. */
+export function hostDirIdOf(repoPath) {
+  if (!repoPath.startsWith(HOST_FILES_DIR)) return null
+  return repoPath.slice(HOST_FILES_DIR.length).split('/')[0] || ''
+}
+
+/**
+ * The host module a plugin file's import reaches past the declared entries — `{ target, message }`
+ * — or null when the import is allowed: a third-party package, the plugin's own files, another
+ * plugin (that is the inter-plugin rule's), its OWN `@/host/<id>/` directory, or a declared entry.
+ */
+export function pluginImportCrossing(importer, specifier, line) {
+  if (!isPluginFile(importer)) return null
+  const target = resolveSpecifier(importer, specifier)
+  // A bare specifier that is not `@/` or `@rocketflare/shared/` — an ordinary dependency.
+  if (!target) return null
+  // Its own files are always fine; another plugin's are the inter-plugin rule's to report.
+  if (pluginIdOfPath(target) !== null) return null
+  const normalised = normaliseModulePath(target)
+  const where = `${importer.split('/').pop()}${line === undefined ? '' : `:${line}`}`
+  // `@/host/<id>/…` is the developer's half of a plugin — files it seeded (`hostFiles`) and the
+  // developer owns since — so a plugin may import its OWN id's directory and nobody else's.
+  const hostId = hostDirIdOf(normalised)
+  if (hostId !== null) {
+    const own = pluginIdOfPath(importer)
+    if (hostId === own) return null
+    return {
+      target: normalised,
+      message: `${where} imports '${specifier}' — a plugin imports only its own host files, '@/host/${own}/…'`,
+    }
+  }
+  if (isDeclaredForPlugins(normalised)) return null
+  if (
+    !PLUGIN_HOST_ROOTS.some(
+      root => `${normalised}/`.startsWith(root) || normalised.startsWith(root)
+    )
+  ) {
+    return null
+  }
+  return {
+    target: normalised,
+    message: `${where} imports '${specifier}' — replace with: ${suggestionFor(normalised)}`,
+  }
+}
+
+/** The import rule as one message, or null: `pluginImportCrossing`'s message. */
+export function pluginImportIssue(importer, specifier, line) {
+  return pluginImportCrossing(importer, specifier, line)?.message ?? null
+}
+
+/**
+ * Every crossing in a plugin's files, each `{ file, line, specifier, target, message, recorded }`:
+ * `recorded` is the `PUBLISHED_PLUGIN_CROSSINGS` line covering this release (`version`), reported
+ * and never failed, or null — a FAILURE. `files` are repo-relative; `read(file)` gives a source.
+ * Every module specifier counts (`importSpecifiers`): a `typeof import('…')` reaches as far as an
+ * import declaration does.
+ */
+export function pluginImportFindings(
+  files,
+  read,
+  { pluginId, version, crossings = PUBLISHED_PLUGIN_CROSSINGS } = {}
+) {
+  const out = []
+  for (const file of files) {
+    if (!/\.[cm]?[jt]sx?$/.test(file)) continue
+    const id = pluginId ?? pluginIdOfPath(file)
+    for (const { specifier, line } of importSpecifiers(read(file), file)) {
+      const crossing = pluginImportCrossing(file, specifier, line)
+      if (!crossing) continue
+      out.push({
+        file,
+        line,
+        specifier,
+        target: crossing.target,
+        message: crossing.message,
+        recorded: id ? recordedCrossing(id, version, crossing.target, crossings) : null,
+      })
+    }
+  }
+  return out
+}
+
 /**
  * `ServerPlugin` members a plugin should stop declaring, each with the member that replaced it.
  * The kit still reads every one of them, so `pnpm plugin check` WARNS rather than fails; a later
@@ -3790,7 +4097,7 @@ const EGRESS_QUESTION =
  *   either way: its tools are built some way neither read can see, so nothing says they answer.
  *
  * Always `fail`: `egress` is required, so a tool without an answer is refused here, in the gate
- * and at run time alike (`.claude/rules/tools.md`). The id is `<unit>:egress:<tool>`. A tool from
+ * and at run time alike (`.claude/rules/kit/tools.md`). The id is `<unit>:egress:<tool>`. A tool from
  * a non-plugin unit (the kit's own list, an app's tools) is reported under its unit id.
  */
 export function egressProblems(report, declarations = [], builders = []) {
@@ -3798,14 +4105,14 @@ export function egressProblems(report, declarations = [], builders = []) {
   const fileOf = (unit, tool, kind) =>
     declarations.find(d => d.pluginId === unit && d.tools.some(t => t.name === tool))?.file ??
     (unit === 'core'
-      ? 'apps/web/src/api/services/agents/tools/index.ts'
+      ? 'apps/web/src/api/services/ai/tools/index.ts'
       : kind === 'domain'
         ? `apps/web/src/${unit}/`
         : `apps/web/src/plugins/${unit}/`)
   const fix =
     `set \`egress: true\` or \`egress: false\` on it, answering "${EGRESS_QUESTION}" from what ` +
     'its handler does — fetch, email, a webhook or a publish is true; reading or writing this ' +
-    "organisation's own records is false. Never default it to false (.claude/rules/tools.md). " +
+    "organisation's own records is false. Never default it to false (.claude/rules/kit/tools.md). " +
     '`pnpm kit:upgrade --decide tool-egress` proposes an answer for each from its handler ' +
     '(`--plugin <id>` for a plugin with a repository of its own)'
   const warn = (unit, tool, file, how) =>
@@ -3872,7 +4179,7 @@ export function egressProblems(report, declarations = [], builders = []) {
           'nothing says whether its tools answer `egress`',
         fix:
           'build each tool with `defineTool({ … })` from `@/plugins/api` and answer `egress` on it ' +
-          '(.claude/rules/tools.md)',
+          '(.claude/rules/kit/tools.md)',
       })
     }
   }
@@ -3902,7 +4209,7 @@ export function governanceProblems(report, declarations = []) {
   const out = []
   const fileOf = f =>
     f.unitKind === 'core'
-      ? 'apps/web/src/api/services/agents/tools/index.ts'
+      ? 'apps/web/src/api/services/ai/tools/index.ts'
       : f.unitKind === 'domain'
         ? `apps/web/src/${f.unit}/`
         : `apps/web/src/plugins/${f.unit}/`
@@ -3923,7 +4230,7 @@ export function governanceProblems(report, declarations = []) {
           "'<who receives it and why>'`); anything else takes `requiresApproval: true` (chat " +
           'then drops it; agents ask a person first). Or answer `readsContent: false` / ' +
           '`egress: false` where the handler really returns no organisation text / sends ' +
-          'nothing out (.claude/rules/tools.md)',
+          'nothing out (.claude/rules/kit/tools.md)',
       })
     } else if (f.kind === 'autonomy') {
       out.push({

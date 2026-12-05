@@ -9,20 +9,18 @@
  * empty card leaves nothing behind, and with no card passing its guard the section is absent.
  */
 import { Suspense } from 'react'
-import type { AnyUiPlugin, PluginHomeCard } from '@/plugins/types'
 import { useNavGuard } from '@/ui/hooks/useNavGuard'
 import { ErrorBoundary } from './ErrorBoundary'
+import type { HomeCardsUnit, PluginHomeCard } from './plugin-slots'
 
-export interface PlacedHomeCard extends PluginHomeCard {
+interface PlacedHomeCard extends PluginHomeCard {
   pluginId: string
   /** `<plugin id>:<card id>` — the React key. */
   key: string
 }
 
 /** Every plugin's cards in a deterministic order: `order` (default 0), plugin id, card id. Pure. */
-export function pluginHomeCards(
-  plugins: readonly Pick<AnyUiPlugin, 'shared' | 'homeCards'>[]
-): PlacedHomeCard[] {
+export function pluginHomeCards(plugins: readonly HomeCardsUnit[]): PlacedHomeCard[] {
   return plugins
     .flatMap(p =>
       (p.homeCards ?? []).map(card => ({
@@ -40,7 +38,7 @@ export function pluginHomeCards(
 }
 
 export interface PluginHomeCardsProps {
-  plugins: readonly Pick<AnyUiPlugin, 'shared' | 'homeCards'>[]
+  plugins: readonly HomeCardsUnit[]
 }
 
 export function PluginHomeCards({ plugins }: PluginHomeCardsProps) {

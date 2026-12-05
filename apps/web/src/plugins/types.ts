@@ -20,134 +20,68 @@
 import type { PromptDefinition } from '@rocketflare/shared/ai/prompts'
 import type { UnitBudget } from '@rocketflare/shared/budgets'
 import type { DomainAccess } from '@rocketflare/shared/domain-grants'
-import type { JobType } from '@rocketflare/shared/jobs'
-import type { EffectiveRole } from '@rocketflare/shared/permissions'
-import type { AgentKeyOf, JobTypeOf, PromptKeyOf, SharedPlugin } from '@rocketflare/shared/plugins'
+import type { JobType } from '@rocketflare/shared/kit/jobs'
+import type { EffectiveRole } from '@rocketflare/shared/kit/permissions'
+import type { RegisteredBindings } from '@rocketflare/shared/kit/registry'
+import type {
+  AgentKeyOf,
+  JobTypeOf,
+  PromptKeyOf,
+  SharedPlugin,
+} from '@rocketflare/shared/plugins/types'
 import type { Hono, MiddlewareHandler } from 'hono'
 import type { ComponentType, LazyExoticComponent } from 'react'
 import type { PluginLoginMethodDeclaration } from '../api/auth/plugin-login-methods'
 import type { SsoPolicy } from '../api/auth/sso-policy'
-import type { EmailHandler } from '../api/email'
+import type { PluginPublicMount, PublicSitesDeclaration } from '../api/middleware/public-types'
 import type { JobHandler } from '../api/queues/jobs'
 import type { ScheduledTask } from '../api/scheduled'
 import type { VisibilityResource } from '../api/services/access'
 import type { AccessScope } from '../api/services/access-sql'
-import type { AnyAgentDefinition } from '../api/services/agents/registry'
-import type { AgentToolContext } from '../api/services/agents/tools'
+import type { AnyAgentDefinition } from '../api/services/agents/definition'
 import type { Tool } from '../api/services/ai/agent-loop'
 import type { EventHandler } from '../api/services/events/types'
 import type { EntityTypeRegistration } from '../api/services/knowledge/types'
-import type { AppBindings, AppEnv } from '../api/types'
-import type { AppConfig } from '../config'
+import type { AppEnv } from '../api/types'
 import type { Database } from '../db/client'
-import type { Tenant } from '../db/schema'
+import type { Tenant } from '../db/schema/pkg/core'
+import type { AppConfig } from '../kit-config/registry'
 import type { RoleGrant } from '../permissions/abilities'
-import type { NavItem } from '../ui/components/SideNav'
-import type { TabConfig } from '../ui/components/shared'
+import type { AgentForm } from '../ui/components/agents/forms/types'
+import type {
+  PluginHeaderItem,
+  PluginHomeCard,
+  PluginSettingsTab,
+  QuickLink,
+} from '../ui/components/plugin-slots'
 import type { NavGuard } from '../ui/hooks/useNavGuard'
-import type { AgentForm } from '../ui/pages/agents/forms'
-import type { QuickLink } from '../ui/pages/home-links'
+import type { PluginNavGroup } from '../ui/lib/nav-config'
+import type { AgentToolContext } from './api/ai'
+import type { EmailHandler } from './api/email'
 import type { PluginUploadTarget } from './api/uploads'
+
+// The public-surface slot types are kit-core's (`api/middleware/public-types.ts`), so the
+// middleware that serves them names no plugin type; a plugin imports them from here, as ever.
+export type {
+  PluginPublicMount,
+  PluginPublicMountOptions,
+  PublicSiteCsp,
+  PublicSiteFormPath,
+  PublicSitesDeclaration,
+} from '../api/middleware/public-types'
+// The UI slot types are kit-ui's, declared where the code that renders them reads them (the header
+// item, Home card and link and settings tab in `plugin-slots.ts`, the nav group in the nav model),
+// so rendering them names no plugin type.
+export type {
+  PluginHeaderItem,
+  PluginHeaderPlacement,
+  PluginHomeCard,
+  PluginSettingsTab,
+} from '../ui/components/plugin-slots'
+export type { PluginNavGroup } from '../ui/lib/nav-config'
 
 /** One entry of the mount table in `api/index.ts`: prefix, router, optional gate. */
 export type PluginMount = readonly [string, Hono<AppEnv>, MiddlewareHandler?]
-
-/**
- * How the host guards one public mount before its router runs. Both are applied by the HOST
- * (`api/index.ts`), never by the plugin's handlers, so every unauthenticated prefix is throttled
- * and size-capped by default.
- */
-export interface PluginPublicMountOptions {
-  /**
-   * Per-IP KV sliding window, its bucket named after the prefix (no two mounts share one).
-   * Omitted → `PUBLIC_MOUNT_RATE_LIMIT` (120 / 60 s / IP). `false` turns it off — for a webhook
-   * sender with fixed IPs that batches, where the handler's proof of the caller is the gate.
-   * A no-op without the `RATE_LIMIT_KV` binding, like every kit rate limit.
-   */
-  rateLimit?: { max: number; windowSeconds: number } | false
-  /**
-   * Replaces the global 1 MB body cap for everything beneath this prefix, whatever the content
-   * type (JSON, `application/x-www-form-urlencoded`, `application/scim+json`…). At most
-   * `MAX_PUBLIC_MOUNT_BODY_BYTES` (10 MB) — the config test refuses more, the host clamps.
-   */
-  bodyLimitBytes?: number
-}
-
-/**
- * One UNAUTHENTICATED mount: prefix, router and optional guards — no gate, because a feature gate
- * reads `auth.features` and there is no auth here. The prefix must be `/api/hooks/<plugin id>` or
- * beneath it; handlers build `publicCtx(c)` and prove who is calling before they touch a row.
- */
-export type PluginPublicMount = readonly [string, Hono<AppEnv>, PluginPublicMountOptions?]
-
-export interface PublicSiteFormPath {
-  /** Exact path, e.g. `/forms/contact`. POST only. */
-  path: string
-  /** Own body cap. At most `MAX_PUBLIC_MOUNT_BODY_BYTES`; default 64 KiB. */
-  bodyLimitBytes?: number
-  /** Per-IP window; own bucket. Default `PUBLIC_MOUNT_RATE_LIMIT`. */
-  rateLimit?: { max: number; windowSeconds: number }
-}
-
-/** Developer-declared additions to the strict public CSP. Inline script stays banned. */
-export interface PublicSiteCsp {
-  scriptSrc?: readonly string[]
-  frameSrc?: readonly string[]
-  imgSrc?: readonly string[]
-  connectSrc?: readonly string[]
-  /** An origin, or a path of this site (`/submit`), which is pinned to the request's origin. */
-  formAction?: readonly string[]
-}
-
-/**
- * A public website answered from the Worker on its own hostnames (`api/middleware/public-sites.ts`).
- * The host owns the request's order: cache lookup, rate limit (misses only), router, cache put. It
- * does NOT resolve a tenant, render anything or know what a page is: all of that is the router's.
- */
-export interface PublicSitesDeclaration {
-  /**
-   * Hosts this plugin answers (lowercase, no port). `null` means DORMANT: the plugin's config is
-   * bad, so every host other than APP_URL's and loopback gets a plain, uncached 503.
-   */
-  hosts: (config: AppConfig) => readonly string[] | null
-  /**
-   * Answers everything on a matching host, so `/api/*`, `/auth/*` and `/ws` never reach core
-   * there. On a cacheable request it receives the URL WITHOUT its query string: what is stored is
-   * shared by every visitor to that path, so it must not depend on anything one of them sent.
-   */
-  router: Hono<AppEnv>
-  /**
-   * CSP additions for a host. Synchronous: it runs on cache hits too. A single page that needs
-   * more sets `PUBLIC_SITE_PAGE_CSP_HEADER` on its own response instead; `pathname` is for a path
-   * that must get less than the rest of the host, which a per-page addition cannot do.
-   */
-  csp?: (host: string, config: AppConfig, pathname: string) => PublicSiteCsp
-  forms?: readonly PublicSiteFormPath[]
-  /** Omitted = no caching. `generation` must not touch Postgres; null = do not cache this request. */
-  cache?: {
-    generation: (env: AppBindings, config: AppConfig) => Promise<string | null>
-    /** A function receives the request's pathname, for a path that may live longer than a page. */
-    ttlSeconds: number | ((pathname: string) => number)
-    /**
-     * Stored separately for each value: a format negotiated from `Accept`, for example. Return
-     * `null` for no variant. Keep the set of values small and fixed, because each is its own entry.
-     */
-    variant?: (request: Request) => string | null
-    /**
-     * The request headers `variant` reads. A response whose `Vary` names anything else is not
-     * stored, nor is any `Vary` on a request with no variant; `Accept-Encoding` is always allowed.
-     */
-    variantHeaders?: readonly string[]
-    /**
-     * How long one isolate may reuse the last `generation` it read, in seconds; omitted or 0 = read
-     * it on every request. Past that age the memo is still served once more while a fresh read
-     * runs in the background (up to `GENERATION_STALE_FACTOR` times the age; older is awaited), so
-     * a publish shows within roughly this window. A function receives the config, for a window
-     * that only production uses.
-     */
-    generationMaxAgeSeconds?: number | ((config: AppConfig) => number)
-  }
-}
 
 /** What `pnpm plugin check` verifies before an install, mirrored from the plugin's manifest. */
 export interface PluginRequires {
@@ -263,9 +197,9 @@ export interface ServerPlugin<S extends SharedPlugin = SharedPlugin> {
    */
   knowledgeSources?: (scope: AccessScope) => readonly string[] | Promise<readonly string[]>
   /**
-   * Knowledge entity types (D43) whose rows extraction may attach facts to — composed with the
-   * app's own (`api/services/knowledge/entity-types.ts`) by `knowledgeEntityTypes()`. Each `type`
-   * is `<plugin id>.<name>`; fact keys are snake_case and every value schema renders as JSON
+   * Knowledge entity types (D43) whose rows extraction may attach facts to — composed with every
+   * other unit's by `knowledgeEntityTypes()`. Each `type` is `<unit id>.<name>` (a bare name is
+   * refused); fact keys are snake_case and every value schema renders as JSON
    * schema; `table` (optional — without one the type lives only as staging entities) is one of
    * THIS plugin's tables, with `labelColumn` for the default trigram resolver or a `resolve` of its
    * own that filters by `scope.access.tenantId`. A bad registration throws at composition
@@ -274,15 +208,16 @@ export interface ServerPlugin<S extends SharedPlugin = SharedPlugin> {
    */
   knowledgeEntityTypes?: readonly EntityTypeRegistration[]
   /**
-   * Cron expression → tasks, merged into `SCHEDULED_TASKS` (tasks on a cron core already runs
-   * are appended after core's). A cron core does NOT run is declared in `plugin.json`
+   * Cron expression → tasks, read from `kit.units` on each tick (tasks on a cron the kit already
+   * runs are appended after the kit units'). Each task chooses `perTenant` (`perTenantTask`) or
+   * `allTenants`; the type refuses one with neither. A cron the kit does NOT run is declared in `plugin.json`
    * `crons`; `pnpm provision cloudflare <env>` writes it into both tomls' `[triggers]`, and the
    * parity check fails a deploy that lacks it.
    */
   scheduledTasks?: Readonly<Record<string, ScheduledTask[]>>
   /**
-   * Inbound email (Cloudflare Email Routing → the Worker's `email` handler), merged into
-   * `EMAIL_HANDLERS` in `api/email.ts` and matched on the recipient's local part (`receipts` takes
+   * Inbound email (Cloudflare Email Routing → the Worker's `email` handler), read from
+   * `kit.units` by `emailHandlersOf` in `api/email.ts` and matched on the recipient's local part (`receipts` takes
    * `receipts@…` and `receipts+tag@…`; `*` is the catch-all). The host opens the DB client, rejects
    * a message nobody claims and turns a throw into a temporary failure the sender retries; it does
    * NOT parse MIME, resolve a tenant, store the message or check who sent it — all of that is the
@@ -321,7 +256,7 @@ export interface ServerPlugin<S extends SharedPlugin = SharedPlugin> {
    */
   uploadTargets?: readonly PluginUploadTarget[]
   /**
-   * @deprecated — declare an `uploadTargets` entry instead; kept so a plugin's multipart upload
+   * @deprecated Use `uploadTargets`: declare an entry there instead; kept so a plugin's multipart upload
    * route keeps working until it moves. Prefixes where a NON-JSON body (a multipart file) gets
    * `MAX_UPLOAD_PATH_BODY_BYTES` (10 MB + 64 KB) instead of the global 1 MB; a JSON body beneath
    * one keeps the 1 MB cap. Each must be under `/api/<id>/` (`tests/config/plugins.test.ts`), and
@@ -329,7 +264,7 @@ export interface ServerPlugin<S extends SharedPlugin = SharedPlugin> {
    */
   uploadPaths?: readonly string[]
   /**
-   * @deprecated — declare an `uploadTargets` entry instead. EXACT paths whose non-JSON body may
+   * @deprecated Use `uploadTargets`: declare an entry there instead. EXACT paths whose non-JSON body may
    * exceed the `uploadPaths` cap: `{ '/api/<id>/upload': bytes }`, each at most
    * `MAX_PLUGIN_UPLOAD_LIMIT_BYTES` (50 MiB; the host clamps and `tests/config/plugins.test.ts`
    * refuses more), under `/api/<id>/`. Checked first, for that path alone; a JSON body there keeps
@@ -383,7 +318,7 @@ export interface ServerPlugin<S extends SharedPlugin = SharedPlugin> {
      * `env` is here for exactly those bindings; a plugin reaches its own KV or DO namespace
      * through it, never through a module-level global.
      */
-    onTenantDeleted?: (db: Database, tenantId: string, env: AppBindings) => Promise<void>
+    onTenantDeleted?: (db: Database, tenantId: string, env: RegisteredBindings) => Promise<void>
     /**
      * A global admin suspended (`'suspended'`) or reactivated (`'active'`) a tenant. Run after the
      * status update has committed, per plugin, each in its own try/catch — best-effort like the
@@ -397,7 +332,7 @@ export interface ServerPlugin<S extends SharedPlugin = SharedPlugin> {
       db: Database,
       tenantId: string,
       status: 'active' | 'suspended',
-      env: AppBindings
+      env: RegisteredBindings
     ) => Promise<void>
     /**
      * THIS unit was switched off (`enabled: false`) or back on (`true`) for one organisation in
@@ -415,7 +350,7 @@ export interface ServerPlugin<S extends SharedPlugin = SharedPlugin> {
       db: Database,
       tenantId: string,
       enabled: boolean,
-      env: AppBindings
+      env: RegisteredBindings
     ) => Promise<void>
     /**
      * Every `pnpm seed` (with or without `--demo`), after the core accounts and before any demo
@@ -456,66 +391,6 @@ export interface PluginRoute {
   tier?: PluginRouteTier
 }
 
-/** Where in the top bar a plugin header item sits. */
-export type PluginHeaderPlacement = 'center' | 'end'
-
-/**
- * One item in the app's top bar — a search box, a help button. Rendered by the shell inside
- * `Layout` for every signed-in page with a tenant, behind `guard`, inside its OWN `Suspense`
- * (fallback: nothing) and error boundary (fallback: nothing, logged), so a slow or crashing item
- * never takes the header down with it.
- *
- * The host does NOT reserve space, de-duplicate or collapse items on a narrow screen: the header is
- * one row at every width, so an item is a compact control (an icon button below `sm`, say) and
- * anything big it opens — a palette, a drawer — is its own lazy chunk loaded on first use.
- */
-export interface PluginHeaderItem {
-  /** Unique within the plugin; the React key is `<plugin id>:<id>`. */
-  id: string
-  /** `lazy(() => import('./ui/header/X'))` and nothing else, exactly like a route's `Component`. */
-  Component: LazyExoticComponent<ComponentType>
-  /** The same guard semantics as a nav item or route (`useNavGuard`); hidden when it fails. */
-  guard?: NavGuard
-  /** Ascending, default 0; ties break on plugin id, then item id — so the order never depends on install order. */
-  order?: number
-  /**
-   * Default `end`: the right-hand cluster, before the kit's own widgets (status, bell, user
-   * menu). `center`: the flexible middle of the bar, where a search box goes.
-   */
-  placement?: PluginHeaderPlacement
-}
-
-/**
- * One card in Home's "what needs doing" section (`UiPlugin.homeCards`): something the reader is
- * asked to act on — approvals waiting, an inbox to triage. The host sorts, guards and isolates
- * each card (`PluginHomeCards`: its own `Suspense` and error boundary); a card with nothing to ask
- * renders `null`. Lazy, like a header item, so Home's eager chunk carries none of its code.
- */
-export interface PluginHomeCard {
-  /** Unique within the plugin; the React key is `<plugin id>:<id>`. */
-  id: string
-  /** `lazy(() => import('./ui/home/X'))` and nothing else, exactly like a route's `Component`. */
-  Component: LazyExoticComponent<ComponentType>
-  /** The same guard semantics as a nav item or route (`useNavGuard`); hidden when it fails. */
-  guard?: NavGuard
-  /** Ascending, default 0; ties break on plugin id, then card id — never on install order. */
-  order?: number
-}
-
-/** One plugin settings tab: a `TabConfig`, plus the guard the host checks before showing it. */
-export interface PluginSettingsTab extends TabConfig {
-  /** The same guard semantics as a nav item or route (`useNavGuard`); hidden when it fails. */
-  guard?: NavGuard
-}
-
-/** A nav group, placed relative to a named core group ("Organisation" by default). */
-export interface PluginNavGroup {
-  label?: string
-  /** Insert before the core group with this label; appended when the label is not found. */
-  before?: string
-  items: NavItem[]
-}
-
 export interface UiPlugin<S extends SharedPlugin = SharedPlugin> {
   shared: S
   routes: readonly PluginRoute[]
@@ -547,7 +422,10 @@ export interface UiPlugin<S extends SharedPlugin = SharedPlugin> {
    * rendered by `PluginHeaderSlot` in `Layout`'s `headerCenter` / `headerEnd`.
    */
   header?: readonly PluginHeaderItem[]
-  /** Families merged into `queryKeys`; every root must start with `<id>:`. */
+  /**
+   * Families merged into the app's `kitUi.queryKeys` (`createKitUi`); every root must start with
+   * `<id>:`, and a root another source declares stops the app at start. Its own hooks read these.
+   */
   queryKeys?: Readonly<Record<string, unknown>>
   /**
    * `AGENT_FORMS` entries for the agents this plugin registers. Optional per agent: `formFor`
@@ -570,7 +448,7 @@ export type AnyUiPlugin = UiPlugin<SharedPlugin>
 
 // ---- App domains: the other kind of unit ---------------------------------------------------------
 
-export type { UnitKind } from '@rocketflare/shared/plugins'
+export type { UnitKind } from '@rocketflare/shared/plugins/types'
 
 /**
  * The `ServerPlugin` slots an app domain may fill. The same shapes, so every registry reads a domain
@@ -671,7 +549,7 @@ export type ServerUnit = AnyServerPlugin & {
   readonly budget?: UnitBudget
 }
 
-/** The UI twin of `ServerUnit` (`apps/web/src/units/ui.ts`). */
+/** The UI twin of `ServerUnit` (`apps/web/src/units/ui.ts`; gated by `createKitUi`). */
 export type UiUnit = AnyUiPlugin & { readonly id: string; readonly kind: 'plugin' | 'domain' }
 
 export type AnyServerDomain = ServerDomain<SharedPlugin>

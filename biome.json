@@ -26,7 +26,8 @@
       },
       "complexity": {
         "noForEach": "warn",
-        "noStaticOnlyClass": "warn"
+        "noStaticOnlyClass": "warn",
+        "useMathMinMax": "off"
       },
       "suspicious": {
         "noExplicitAny": "warn",
@@ -88,6 +89,7 @@
       "!apps/web/migrations",
       "!apps/web/worker-configuration.d.ts",
       "!docs/plugin-surface.json",
+      "!docs/ledger",
       "!**/dist"
     ]
   },

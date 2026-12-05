@@ -21,11 +21,13 @@ import type { EvalCase } from '@rocketflare/shared/ai/evals'
 import { createHarness, type Harness } from 'vitest-evals'
 import { withEvalScope } from '@/api/observability/context'
 import { databaseSpanStore } from '@/api/observability/span-store'
-import { traceChatClient, tracerFor, withAgentTrace } from '@/api/observability/tracing'
+import { tracerFor, withAgentTrace } from '@/api/observability/tracing'
 import { resolveChat } from '@/api/services/ai/resolve'
+import { traceChatClient } from '@/api/services/ai/tracing'
 import { recordUsage } from '@/api/services/ai/usage'
-import { agentModels } from '@/db/schema'
+import { agentModels } from '@/db/schema/pkg/ai'
 import { createTestTenant } from '../../web/tests/helpers/auth'
+import { testPlatform } from '../../web/tests/helpers/platform'
 import { EVAL_MODEL, EVAL_PROVIDER, evalConfig, evalWorkerEnv } from './env'
 import { evalDb } from './fixtures'
 import { useProvider } from './providers'
@@ -118,7 +120,9 @@ export function skillHarness(options: SkillHarnessOptions): Harness<EvalCase, st
           .insert(agentModels)
           .values({ tenantId: tenant.id, promptKey: PROMPT_KEY, model: EVAL_MODEL })
       }
-      const resolved = await resolveChat(db, cfg, env, tenant.id, { promptKey: PROMPT_KEY })
+      const resolved = await resolveChat(db, cfg, testPlatform(env), tenant.id, {
+        promptKey: PROMPT_KEY,
+      })
       const tracer = tracerFor(cfg, { store: databaseSpanStore(db) })
       const started = Date.now()
       const result = await withEvalScope(() =>

@@ -21,9 +21,15 @@ import { loadConfig } from '@/config'
 import { chunks, documents, files } from '@/db/schema'
 import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
+import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
+import { withKitDefaultRoles } from '../helpers/roles'
 import { directUpload } from '../helpers/uploads'
 import { createTestEnv, stubs, type TestEnv } from '../mocks/bindings'
+
+// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
+withKitDefaultRoles()
 
 const db = setupTestDatabase()
 
@@ -205,21 +211,42 @@ describe('content hash', () => {
     const { env } = embeddingsEnv()
     const cfg = loadConfig(env)
     const base = { tenantId: a.tenant.id, userId: a.user.id, title: 'Secret', source: 'hr' }
-    const restricted = await ingestText(db, cfg, env, {
-      ...base,
-      text: 'Railway salaries.',
-      visibility: 'groups',
-      groupIds: [],
-    })
-    const open = await ingestText(db, cfg, env, { ...base, text: 'Railway salaries.' })
+    const restricted = await ingestText(
+      db,
+      cfg,
+      testPlatform(env),
+      {
+        ...base,
+        text: 'Railway salaries.',
+        visibility: 'groups',
+        groupIds: [],
+      },
+      { units: testHost.units, contracts: testHost.contracts }
+    )
+    const open = await ingestText(
+      db,
+      cfg,
+      testPlatform(env),
+      {
+        ...base,
+        text: 'Railway salaries.',
+      },
+      { units: testHost.units, contracts: testHost.contracts }
+    )
     expect(open.deduplicated).toBe(false)
     expect(open.document.id).not.toBe(restricted.document.id)
-    const restrictedAgain = await ingestText(db, cfg, env, {
-      ...base,
-      text: 'Railway salaries.',
-      visibility: 'groups',
-      groupIds: [],
-    })
+    const restrictedAgain = await ingestText(
+      db,
+      cfg,
+      testPlatform(env),
+      {
+        ...base,
+        text: 'Railway salaries.',
+        visibility: 'groups',
+        groupIds: [],
+      },
+      { units: testHost.units, contracts: testHost.contracts }
+    )
     expect(restrictedAgain.deduplicated).toBe(false)
   })
 
@@ -235,12 +262,24 @@ describe('content hash', () => {
       source: 'test:mail',
       externalId: 'msg-1',
     }
-    const first = await ingestText(db, cfg, env, input)
+    const first = await ingestText(db, cfg, testPlatform(env), input, {
+      units: testHost.units,
+      contracts: testHost.contracts,
+    })
     expect(first.mode).toBe('inline')
     const before = await chunksOf(a.tenant.id, first.document.id)
     const calls = embedded.length
 
-    const second = await ingestText(db, cfg, env, { ...input, title: 'Message (renamed)' })
+    const second = await ingestText(
+      db,
+      cfg,
+      testPlatform(env),
+      {
+        ...input,
+        title: 'Message (renamed)',
+      },
+      { units: testHost.units, contracts: testHost.contracts }
+    )
     expect(second).toMatchObject({ mode: 'unchanged', deduplicated: false })
     expect(second.document).toMatchObject({ id: first.document.id, title: 'Message (renamed)' })
     expect(second.document.status).toBe('indexed')
@@ -250,7 +289,16 @@ describe('content hash', () => {
     )
 
     // A changed text is re-chunked and re-embedded as before.
-    const third = await ingestText(db, cfg, env, { ...input, text: 'The railway stays shut.' })
+    const third = await ingestText(
+      db,
+      cfg,
+      testPlatform(env),
+      {
+        ...input,
+        text: 'The railway stays shut.',
+      },
+      { units: testHost.units, contracts: testHost.contracts }
+    )
     expect(third.mode).toBe('inline')
     expect(embedded.length).toBeGreaterThan(calls)
     expect((await chunksOf(a.tenant.id, first.document.id))[0]?.text).toBe(

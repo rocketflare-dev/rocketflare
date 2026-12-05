@@ -35,11 +35,13 @@ import fs from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { formatJson } from './json-format.mjs'
+import { listPackages, sourceRoots } from './source-roots.mjs'
 import {
-  DECLARED_ENTRIES,
+  isDeclaredEntry,
   moduleImports,
   normaliseModulePath,
   PLUGIN_ROOTS,
+  pluginEntriesUnder,
   RESERVED_PLUGIN_IDS,
   resolveSpecifier,
   suggestionFor,
@@ -79,9 +81,14 @@ export const KIT_ROOT_NAMES = Object.freeze([
   'api',
   'app-schema',
   'app-ui',
+  'brand',
   'config',
   'db',
+  'env',
+  // `src/host/<id>/`, the files a plugin seeds (`@/host/<id>/*`); `src/kit.ts` is `kit`, below
   'host',
+  // `src/kit-config/`, the config builder and kit-core's slice
+  'kit-config',
   'permissions',
   'platform',
   'plugins',
@@ -98,6 +105,7 @@ export const KIT_ROOT_NAMES = Object.freeze([
   'auth',
   'branding',
   'budgets',
+  'contracts',
   'domain-grants',
   'errors',
   'features',
@@ -108,18 +116,21 @@ export const KIT_ROOT_NAMES = Object.freeze([
   'idp',
   'index',
   'jobs',
+  'linked-providers',
   'mcp',
   'notifications',
   'oauth',
   'pagination',
   'paths',
   'realtime',
+  'routes',
   'tenant-settings',
   'tenants',
   'uploads',
   'user-settings',
   // apps/cli/src
   'cli',
+  'cli-names',
   'commands',
   'context',
   'package-info',
@@ -134,6 +145,7 @@ export const KIT_ROOT_NAMES = Object.freeze([
   'kit-only',
   'mocks',
   'setup',
+  'test-app',
 ])
 
 // The parser is loaded at the point of use, as `surface.mjs` loads its own: `pnpm plugin list`
@@ -238,12 +250,15 @@ export function appDomainIds(repoRoot, listFile = APP_LISTS.web) {
 /** The installed plugins' ids: the directories under `apps/web/src/plugins/` that are not barrels. */
 export function pluginIds(repoRoot) {
   const dir = path.join(repoRoot, 'apps/web/src/plugins')
-  if (!fs.existsSync(dir)) return []
-  return fs
-    .readdirSync(dir, { withFileTypes: true })
-    .filter(e => e.isDirectory() && !RESERVED_PLUGIN_IDS.has(e.name))
-    .map(e => e.name)
-    .sort()
+  const inApp = fs.existsSync(dir)
+    ? fs
+        .readdirSync(dir, { withFileTypes: true })
+        .filter(e => e.isDirectory() && !RESERVED_PLUGIN_IDS.has(e.name))
+        .map(e => e.name)
+    : []
+  // And a plugin built as a workspace package (`packages/plugin-<id>/`).
+  const asPackages = listPackages(repoRoot, { kinds: ['plugin'] }).map(p => p.id)
+  return [...new Set([...inApp, ...asPackages])].sort()
 }
 
 /**
@@ -405,7 +420,11 @@ export function readUnits(repoRoot, { manifest = null } = {}) {
   for (const id of pluginIds(repoRoot)) {
     const trees = unitTrees('plugin', id)
     const files = trees.flatMap(t => sourceFilesUnder(repoRoot, t))
-    const dbFiles = files.filter(f => f.startsWith(`apps/web/src/plugins/${id}/db/`))
+    const dbFiles = files.filter(
+      f =>
+        f.startsWith(`apps/web/src/plugins/${id}/db/`) ||
+        f.startsWith(`packages/plugin-${id}/src/db/`)
+    )
     units.push({
       kind: 'plugin',
       id,
@@ -675,7 +694,7 @@ export function isDomainPublicEntry(target, id) {
 /** A plugin's published entries: server, UI, shared contracts, CLI commands. */
 export function isPluginPublishedEntry(target, id) {
   const p = normaliseModulePath(target)
-  return PLUGIN_ROOTS.some(root => p === `${root}${id}` || p === `${root}${id}/ui`)
+  return PLUGIN_ROOTS.some(root => pluginEntriesUnder(root, id).includes(p))
 }
 
 const HOST_ROOTS = [
@@ -684,9 +703,11 @@ const HOST_ROOTS = [
   'apps/cli/src/',
   'apps/cli/tests/',
   'packages/shared/src/',
+  // The kit's workspace packages: reached only through a declared one (`DECLARED_PACKAGE_ENTRIES`).
+  'packages/kit-',
 ]
 
-const isDeclared = target => DECLARED_ENTRIES.some(e => target === e || target.startsWith(`${e}/`))
+const isDeclared = target => isDeclaredEntry(target)
 
 const appListFiles = new Set(Object.values(APP_LISTS).map(normaliseModulePath))
 
@@ -869,11 +890,12 @@ export function importFindings(repoRoot, units, { coreFiles = null } = {}) {
  * entry. `null` when the unit has none.
  */
 export function publicDoorOf(repoRoot, unit) {
-  const base =
+  const bases =
     unit.kind === 'domain'
-      ? `apps/web/src/${unit.id}/public`
-      : `apps/web/src/plugins/${unit.id}/index`
-  return ['.ts', '.tsx'].map(ext => `${base}${ext}`).find(f => exists(repoRoot, f)) ?? null
+      ? [`apps/web/src/${unit.id}/public`]
+      : [`apps/web/src/plugins/${unit.id}/index`, `packages/plugin-${unit.id}/src/index`]
+  const candidates = bases.flatMap(base => ['.ts', '.tsx'].map(ext => `${base}${ext}`))
+  return candidates.find(f => exists(repoRoot, f)) ?? null
 }
 
 const unwrapExpression = node => {
@@ -1173,7 +1195,8 @@ function fileFor(repoRoot, modulePath) {
 
 /** The kit's own source files (no unit's, no tests): what must never import a domain. */
 export function coreSourceFiles(repoRoot, units) {
-  return ['apps/web/src', 'packages/shared/src', 'apps/cli/src']
+  // The app's source and every kit package's (`./source-roots.mjs`), with shared and the CLI.
+  return [...sourceRoots(repoRoot, { kinds: ['kit'] }), 'packages/shared/src', 'apps/cli/src']
     .flatMap(dir => sourceFilesUnder(repoRoot, dir))
     .filter(f => !unitOfPath(f, units))
 }

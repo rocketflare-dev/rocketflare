@@ -29,7 +29,7 @@ const REPO = path.resolve(__dirname, '../../../..')
 const SCRIPT = path.join(REPO, 'scripts/design-docs.mjs')
 const COPIED = [
   'apps/web/src/shared/theme-tokens.css',
-  'apps/web/src/ui/index.css',
+  'apps/web/src/ui/theme.css',
   'apps/web/src/ui/index.html',
   'apps/web/src/ui/public/logo.svg',
 ]
@@ -207,7 +207,7 @@ describe('brand.css', () => {
   it('applies each property to the file that defines it, updates theme-color, and warns about derived tones', () => {
     const files = {
       tokensCss: readFileSync(path.join(root, COPIED[0]), 'utf8'),
-      indexCss: readFileSync(path.join(root, COPIED[1]), 'utf8'),
+      themeCss: readFileSync(path.join(root, COPIED[1]), 'utf8'),
       indexHtml: readFileSync(path.join(root, COPIED[2]), 'utf8'),
     }
     const brand = `@theme { --font-sans: "Inter", ui-sans-serif, sans-serif; }
@@ -216,8 +216,8 @@ describe('brand.css', () => {
     const r = applyBrand(files, brand)
     expect(r.tokensCss).toMatch(/--color-primary: #7c3aed;/)
     expect(r.tokensCss).toContain('--font-sans: "Inter", ui-sans-serif, sans-serif;')
-    expect(r.indexCss).toMatch(/--focus-ring: #7c3aed;/)
-    expect(r.indexCss).toMatch(/--surface-app: #fafaf9;/)
+    expect(r.themeCss).toMatch(/--focus-ring: #7c3aed;/)
+    expect(r.themeCss).toMatch(/--surface-app: #fafaf9;/)
     expect(r.indexHtml).toContain('<meta name="theme-color" content="#7c3aed"')
     expect(r.unknown).toEqual(['light --not-a-token'])
     expect(r.warnings.join('\n')).toMatch(/light --surface-active is still the kit's/)
@@ -230,10 +230,13 @@ describe('brand.css', () => {
   it('sets a heading face alone through --font-heading, leaving the body face', () => {
     const files = {
       tokensCss: readFileSync(path.join(root, COPIED[0]), 'utf8'),
-      indexCss: readFileSync(path.join(root, COPIED[1]), 'utf8'),
+      themeCss: readFileSync(path.join(root, COPIED[1]), 'utf8'),
     }
     expect(files.tokensCss).toContain('--font-heading: var(--font-sans);')
-    expect(files.indexCss).toMatch(/h1, h2, h3 \{\s*font-family: var\(--font-heading\);/)
+    // The kit's stylesheet sets the heading face from the token; the brand sets only the token.
+    expect(readFileSync(path.join(REPO, 'apps/web/src/ui/styles/kit.css'), 'utf8')).toMatch(
+      /h1, h2, h3 \{\s*font-family: var\(--font-heading\);/
+    )
     const r = applyBrand(files, '@theme { --font-heading: "Fraunces Variable", Georgia, serif; }')
     expect(r.unknown).toEqual([])
     expect(r.applied.map(a => a.prop)).toEqual(['--font-heading'])
@@ -258,6 +261,29 @@ describe('--contrast', () => {
     expect(r.status, r.stdout).toBe(0)
     expect(r.stdout).toMatch(/light \(\S+-light\): all \d+ pairs pass/)
     expect(r.stdout).toMatch(/dark \(\S+-dark\): all \d+ pairs pass/)
+  })
+
+  it("follows a token written as a var() alias of the copy's own token, per theme", () => {
+    const own = ownTokens()
+    const theme = path.join(root, 'apps/web/src/ui/theme.css')
+    const alias = (navy: string) =>
+      writeFileSync(
+        theme,
+        `${readFileSync(path.join(REPO, 'apps/web/src/ui/theme.css'), 'utf8')}
+:root { --my-navy: ${navy}; }
+[data-theme="${own.light.name}"] { --rail-surface: var(--my-navy); }
+`
+      )
+    alias(own.light.tokens['--rail-surface'])
+    const ok = run('--contrast')
+    expect(ok.stdout).not.toMatch(/not a colour/)
+    expect(ok.status, ok.stdout).toBe(0)
+    alias(own.light.tokens['--rail-text'])
+    const bad = run('--contrast')
+    expect(bad.status).toBe(1)
+    expect(bad.stdout).toMatch(/light \(\S+\): \d+ failing/)
+    expect(bad.stdout).toMatch(/--rail-text \S.* on --rail-surface /)
+    expect(bad.stdout).toMatch(/dark \(\S+\): all \d+ pairs pass/)
   })
 
   it('fails on a bad brand, naming the pair, its ratio and the minimum, per theme', () => {

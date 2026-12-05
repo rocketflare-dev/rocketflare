@@ -23,13 +23,17 @@
  * declared entries, and receives everything else as injected context.*
  */
 
-import type { AppBindings } from '../../api/types'
+import type { KitContracts } from '@rocketflare/shared/kit/contracts'
+import type { RegisteredBindings } from '@rocketflare/shared/kit/registry'
+import type { CoreUnit } from '../../api/units'
 import type { Logger } from '../../api/utils/core/logger'
-import type { AppConfig } from '../../config'
 import type { Database, DatabaseHandle } from '../../db/client'
+import type { AppConfig } from '../../kit-config/registry'
+import type { Actor } from '../../permissions/actor'
+import type { Platform } from '../../platform/types'
 
 /**
- * The four things every execution context carries, whatever invoked it.
+ * The five things every execution context carries, whatever invoked it.
  *
  * `config`, not `cfg` — one spelling across all seven contexts. The core `RouteContext` and
  * `AgentContext` say `cfg` internally; the adapters map
@@ -50,6 +54,36 @@ export interface PluginContext {
    * core binding directly is usually the sign that a method is missing from this surface.
    */
   env: PluginBindings
+  /**
+   * The host's runtime capabilities (`src/platform/types.ts`): jobs, storage, realtime, models, the
+   * run engine — the one the invocation that built this context holds, never one rebuilt from
+   * `env`. Neutral: the same shape whatever the host runs on. Prefer the context's own methods
+   * (`enqueue`, `nudge`, `storage()`) where one exists.
+   */
+  platform: PluginPlatform
+  /**
+   * The app's units — the kit's own, the installed plugins and the app's domains — as the
+   * invocation that built this context was handed them (`kit.units`). The context's own methods
+   * read it (`emit`, `features`, `memberCan`, the identity and knowledge helpers); a plugin rarely
+   * needs it itself. Never a value to store.
+   */
+  units: PluginUnits
+  /**
+   * The app's contracts object (`kit.contracts`), handed in beside `units`: the job variants, agent
+   * keys, feature registry and realtime events the context's own methods read. Never a value to
+   * store.
+   */
+  contracts: KitContracts
+  /**
+   * Who this invocation acts for (`Actor`): the signed-in person on a request, the unit's system
+   * actor in a cron task, an inbound email or an event delivery, the job's actor in a job (absent
+   * for an envelope that carries no stamp), the public on a public mount. Read it; never build one.
+   *
+   * @deprecated No replacement: optional only so a context a plugin assembles by hand (a test's)
+   * still compiles; every context the kit builds carries it where it knows it. It becomes required
+   * at 1.0.
+   */
+  actor?: Actor
 }
 
 // ---- Bare types a plugin NAMES rather than receives ----------------------------------------------
@@ -70,7 +104,12 @@ export type {
  * `Database` and `Logger` are the two the measurement actually found being imported for exactly
  * this reason. The other two are here because the same argument covers them.
  */
-export type { Database, DatabaseHandle, Logger }
+/**
+ * Who a call acts for (`ctx.actor`): a person, a unit's system actor, or the public. Named so a
+ * plugin's own function can take it and pass it on (`recordActivityAs(db, input, actor)`). Read
+ * one from a context; never build one.
+ */
+export type { Actor, Database, DatabaseHandle, Logger }
 
 /** What `ctx.config` is, named so a plugin's own function signature can take it. */
 export type PluginConfig = AppConfig
@@ -90,5 +129,14 @@ export type PluginConfig = AppConfig
  */
 export type PluginLogger = Pick<Logger, 'debug' | 'info' | 'warn' | 'error'>
 
-/** What `ctx.env` is (`Cloudflare.Env`), named for the same reason. */
-export type PluginBindings = AppBindings
+/**
+ * What `ctx.env` is, named for the same reason: the app's registered bindings (`src/env.ts`; on
+ * Cloudflare, `Cloudflare.Env`), so a plugin reading its own binding sees the type it always did.
+ */
+export type PluginBindings = RegisteredBindings
+
+/** What `ctx.platform` is, named for the same reason. */
+export type PluginPlatform = Platform
+
+/** What `ctx.units` is, named for the same reason. */
+export type PluginUnits = readonly CoreUnit[]

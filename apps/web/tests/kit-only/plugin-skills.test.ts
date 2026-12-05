@@ -10,6 +10,7 @@
  * `config` project: no database.
  */
 import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import {
   chmodSync,
   cpSync,
@@ -1041,35 +1042,6 @@ describe('pnpm plugin, with skills, end to end', () => {
     const manifest = JSON.parse(readFileSync(path.join(out, PLUGIN_MANIFEST_FILE), 'utf8'))
     expect(manifest.paths).toEqual(declared)
   })
-
-  it('writes the anchor copy as the same bytes as the release manifest, and again unchanged', () => {
-    const host = makeHost()
-    // This checkout's Biome and config, as a copy has them.
-    write(
-      host,
-      'node_modules/.bin/biome',
-      `#!/bin/sh\nexec "${path.join(REPO_ROOT, 'node_modules/.bin/biome')}" "$@"\n`
-    )
-    chmodSync(path.join(host, 'node_modules/.bin/biome'), 0o755)
-    write(host, 'biome.json', readFileSync(path.join(REPO_ROOT, 'biome.json'), 'utf8'))
-    const plugin = makePlugin({ manifest: { paths: ['apps/web/src/plugins/orders/**'] } })
-    expect(run(host, ['add', plugin, '--local', '--apply', '--allow-dirty']).status).toBe(0)
-    const anchorRel = 'apps/web/src/plugins/orders/plugin.json'
-    const bytes = (dir: string) => ({
-      root: readFileSync(path.join(dir, PLUGIN_MANIFEST_FILE), 'utf8'),
-      anchor: readFileSync(path.join(dir, anchorRel), 'utf8'),
-    })
-    const first = mkdtempSync(path.join(tmpdir(), 'rf-anchor-export-'))
-    const second = mkdtempSync(path.join(tmpdir(), 'rf-anchor-export-'))
-    sandboxes.push(first, second)
-    expect(run(host, ['export', 'orders', first]).status).toBe(0)
-    const once = bytes(first)
-    expect(once.root).toBe(once.anchor)
-    // Formatted: the short array on one line, as Biome writes it (JSON.stringify never does).
-    expect(once.root).toContain('"paths": ["apps/web/src/plugins/orders/**"]')
-    expect(run(host, ['export', 'orders', second]).status).toBe(0)
-    expect(bytes(second)).toEqual(once)
-  })
 })
 
 // ---------------------------------------------------------------- upgrade and dependencies
@@ -1278,6 +1250,35 @@ describe('pnpm plugin upgrade, with dependencies, end to end', () => {
   })
 })
 
+describe('pnpm plugin check, a recorded shape exception', () => {
+  it('shows the reason as a note in place of the warning, and warns on one that excuses nothing', () => {
+    const host = makeHost()
+    const words = 'apps/web/src/plugins/orders/services/visibility.ts'
+    const clean = 'apps/web/src/plugins/orders/services/clean.ts'
+    const plugin = makePlugin({
+      manifest: {
+        shapeExceptions: [
+          { rule: 'role-name', file: words, reason: 'stored row kinds, not roles' },
+          { rule: 'role-name', file: clean, reason: 'kept after the code changed' },
+        ],
+      },
+      files: {
+        'skills/orders/SKILL.md': skillMd('orders'),
+        [words]: "export const isTeam = (row: { role: string }) => row.role === 'member'\n",
+        [clean]: 'export const one = 1\n',
+      },
+    })
+    expect(run(host, ['add', plugin, '--local', '--apply', '--allow-dirty']).status).toBe(0)
+    const checked = run(host, ['check'])
+    expect(checked.status, checked.out).toBe(0)
+    expect(checked.out).toContain(
+      `note: orders: shape:role-name in ${words} recorded as not a role use — stored row kinds, not roles`
+    )
+    expect(checked.out).not.toMatch(/warn: .*role-name.*visibility/)
+    expect(checked.out).toMatch(/warn: .*records a role-name exception for .*clean\.ts/)
+  })
+})
+
 describe('pnpm plugin upgrade, files the new release no longer ships', () => {
   const P = 'apps/web/src/plugins/orders'
   const v1 = {
@@ -1467,6 +1468,11 @@ describe('pnpm plugin upgrade, which commit a ref names', () => {
   }
   const skill = (host: string) =>
     readFileSync(path.join(host, '.claude/skills/orders/SKILL.md'), 'utf8')
+  const head = (repo: string) => git(repo, ['rev-parse', 'HEAD']).trim()
+  const recorded = (host: string) =>
+    JSON.parse(readFileSync(path.join(host, '.rocketflare.json'), 'utf8')).surfaces.find(
+      (s: { id: string }) => s.id === 'orders'
+    )
 
   it('reads a branch where it is NOW, not where it was when the mirror was made', () => {
     const { host, plugin } = installedAt100()
@@ -1475,6 +1481,9 @@ describe('pnpm plugin upgrade, which commit a ref names', () => {
     const first = run(host, ['upgrade', 'orders', '--to', 'next', '--apply'])
     expect(first.status, first.out).toBe(0)
     expect(skill(host)).toContain('v1.1.0')
+    // A branch names no version: the one recorded is the target manifest's, beside its commit.
+    expect(recorded(host).source).toMatchObject({ version: '1.1.0', commit: head(plugin) })
+    expect(first.out).toContain(`stamped at 1.1.0, ${head(plugin).slice(0, 12)}`)
     git(host, ['add', '-A'])
     git(host, ['commit', '-qm', 'next, once'])
 
@@ -1485,6 +1494,7 @@ describe('pnpm plugin upgrade, which commit a ref names', () => {
     expect(second.status, second.out).toBe(0)
     expect(second.out).not.toContain('nothing to do')
     expect(skill(host)).toContain('v1.2.0')
+    expect(recorded(host).source).toMatchObject({ version: '1.2.0', commit: head(plugin) })
   })
 
   it('refuses a ref that names a tag and a branch at different commits', () => {
@@ -1497,5 +1507,92 @@ describe('pnpm plugin upgrade, which commit a ref names', () => {
       /'next' names both a tag and a branch .* pass refs\/tags\/next or refs\/heads\/next/
     )
     expect(run(host, ['upgrade', 'orders', '--to', 'refs/tags/next']).status).toBe(0)
+  })
+
+  it('rehearses from another repository only when told to, and keeps the recorded repo', () => {
+    const { host, plugin } = installedAt100()
+    // An unpushed branch, in a clone the recorded repo never sees.
+    const fork = mkdtempSync(path.join(tmpdir(), 'rf-skills-fork-'))
+    sandboxes.push(fork)
+    git(tmpdir(), ['clone', '-q', plugin, fork])
+    git(fork, ['checkout', '-qb', 'prep/orders'])
+    version(fork, '1.1.0', { tag: 'fork-only' })
+
+    const plain = run(host, ['upgrade', 'orders', '--to', 'prep/orders'])
+    expect(plain.status).toBe(1)
+    expect(plain.out).toContain(`'prep/orders' is not in ${plugin}`)
+
+    const up = run(host, [
+      'upgrade',
+      'orders',
+      '--rehearse',
+      fork,
+      '--to',
+      'prep/orders',
+      '--apply',
+    ])
+    expect(up.status, up.out).toBe(0)
+    expect(up.out).toContain(`  source    ${fork} (rehearsal)`)
+    expect(skill(host)).toContain('v1.1.0')
+    const entry = recorded(host)
+    expect(entry.source.repo).toBe(plugin)
+    expect(entry.history.at(-1)).toMatchObject({ rehearsal: fork })
+    // The published mirror still points at the recorded repo.
+    const mirrorDir = path.join(host, '.upgrade/plugins', `${path.basename(plugin)}.git`)
+    expect(git(mirrorDir, ['remote', 'get-url', 'origin']).trim()).toBe(plugin)
+    // Only upgrade takes it.
+    expect(run(host, ['add', plugin, '--rehearse', fork]).status).toBe(2)
+  })
+})
+
+describe('pnpm plugin check --source, stale scaffold hashes', () => {
+  const P = 'apps/web/src/plugins/orders'
+  const files: Record<string, string> = {
+    'skills/orders/SKILL.md': skillMd('orders'),
+    [`${P}/index.ts`]: 'export const orders = 1\n',
+    [`${P}/api/routes.ts`]: 'export const routes = 1\n',
+    [`${P}/tests/api/routes/notes.test.ts`]: "it('x', () => 1)\n",
+  }
+  const sha = (text: string) => createHash('sha256').update(text).digest('hex')
+  const manifest = {
+    paths: [`${P}/**`],
+    scaffold: {
+      files: [`${P}/api/**`],
+      tests: [`${P}/tests/api/routes/**`],
+      hashes: Object.fromEntries(
+        [`${P}/api/routes.ts`, `${P}/tests/api/routes/notes.test.ts`].map(f => [
+          f,
+          sha(files[f] as string),
+        ])
+      ),
+    },
+  }
+  const keys = (out: string) =>
+    (JSON.parse(out).warnings as { id: string; message: string }[]).filter(w =>
+      w.id.endsWith(':scaffold-hashes')
+    )
+
+  it('says nothing while the files are as released, and nothing in a plain check', () => {
+    const host = makeHost()
+    expect(run(host, ['add', makePlugin({ manifest, files }), '--local', '--apply']).status).toBe(0)
+    expect(keys(run(host, ['check', '--source', '--json']).out)).toEqual([])
+
+    // The app (or the author) edits a scaffold test and removes a scaffold file.
+    write(host, `${P}/tests/api/routes/notes.test.ts`, "it('y', () => 2)\n")
+    rmSync(path.join(host, `${P}/api/routes.ts`))
+    write(host, `${P}/api/more.ts`, 'export const more = 1\n')
+    // A plain check: an app's edit is what the hashes exist to find, never a warning.
+    expect(keys(run(host, ['check', '--json']).out)).toEqual([])
+    const source = keys(run(host, ['check', '--source', '--json']).out)
+    expect(source).toHaveLength(1)
+    expect(source[0]?.message).toContain(
+      `3 scaffold file(s): ${P}/api/more.ts (new), ${P}/api/routes.ts (gone), ${P}/tests/api/routes/notes.test.ts`
+    )
+    expect(source[0]?.message).toContain('pnpm plugin export orders')
+
+    // Re-exporting in place refreshes them.
+    expect(run(host, ['export', 'orders', '--in-place']).status).toBe(0)
+    expect(keys(run(host, ['check', '--source', '--json']).out)).toEqual([])
+    expect(run(host, ['list', '--source']).status).toBe(2)
   })
 })

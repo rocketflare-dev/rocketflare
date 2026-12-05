@@ -4,9 +4,11 @@
  * and nobody past the ceiling of organisations one person may own.
  */
 import { and, eq } from 'drizzle-orm'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { createTenantForUser } from '@/api/utils/db/tenant-helpers'
+import { loadConfig } from '@/config'
 import { accessRequests, tenants, tenantUsers } from '@/db/schema'
+import { kit } from '@/kit'
 import {
   createTestGlobalAdmin,
   createTestSession,
@@ -19,6 +21,9 @@ import {
 import { setupTestDatabase } from '../../helpers/db'
 import { json, request } from '../../helpers/request'
 import { createTestEnv, stubs } from '../../mocks/bindings'
+
+// Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
+vi.stubEnv('TENANCY_MODE', 'multi')
 
 const db = setupTestDatabase()
 const slugId = () =>
@@ -172,7 +177,11 @@ describe('the ceiling on owned organisations', () => {
         createTenantForUser(db, {
           name: `Org ${uniqueId()}`,
           userId: user.id,
+          actor: null,
           maxOwnedTenants: 2,
+          units: kit.units,
+          contracts: kit.contracts,
+          config: loadConfig(createTestEnv()),
         })
       )
     )

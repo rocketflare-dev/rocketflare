@@ -10,6 +10,7 @@ import { exposedOverMcp, mayConnect } from '@/api/services/mcp/settings'
 import { mcpResourceMetadataUrl, mcpResourceUrl } from '@/api/services/mcp/tokens'
 import { assertNoReservedPluginPaths, isReservedPath } from '@/api/utils/routes/api-prefixes'
 import { loadConfig } from '@/config'
+import { kitRoles, withCells } from '@/permissions'
 import { KIT_NAME } from '../helpers/kit-name'
 import { createTestEnv } from '../mocks/bindings'
 
@@ -44,7 +45,7 @@ describe('reserved paths', () => {
   })
 
   it('refuses a plugin claiming one as a mount, a prefix or a public mount, by name', () => {
-    const plugin = (extra: object) => ({ shared: { id: 'greedy' }, ...extra })
+    const plugin = (extra: object) => ({ id: 'greedy', ...extra })
     expect(() =>
       assertNoReservedPluginPaths([plugin({ apiPrefixes: ['/cubejs-api', '/mcp'] })])
     ).toThrow(/greedy.*\/mcp/)
@@ -70,16 +71,22 @@ describe('who may connect', () => {
   })
   it('never a support role, always an owner or admin', () => {
     for (const p of [policy('everyone'), policy('admins'), policy('groups', ['g'])]) {
-      expect(mayConnect(p, 'support', ['g'])).toBe(false)
-      expect(mayConnect(p, 'owner', [])).toBe(true)
-      expect(mayConnect(p, 'admin', [])).toBe(true)
+      expect(mayConnect(p, 'support', ['g'], kitRoles)).toBe(false)
+      expect(mayConnect(p, 'owner', [], kitRoles)).toBe(true)
+      expect(mayConnect(p, 'admin', [], kitRoles)).toBe(true)
     }
   })
   it('a member under each policy', () => {
-    expect(mayConnect(policy('everyone'), 'member', [])).toBe(true)
-    expect(mayConnect(policy('admins'), 'member', ['g'])).toBe(false)
-    expect(mayConnect(policy('groups', ['g']), 'member', ['g'])).toBe(true)
-    expect(mayConnect(policy('groups', ['g']), 'member', ['h'])).toBe(false)
+    expect(mayConnect(policy('everyone'), 'member', [], kitRoles)).toBe(true)
+    expect(mayConnect(policy('admins'), 'member', ['g'], kitRoles)).toBe(false)
+    expect(mayConnect(policy('groups', ['g']), 'member', ['g'], kitRoles)).toBe(true)
+    expect(mayConnect(policy('groups', ['g']), 'member', ['h'], kitRoles)).toBe(false)
+  })
+  it("reads the app's matrix: an admin who does not set the policy is a member under it", () => {
+    const roles = withCells(kitRoles, 'admin', { McpSettings: [] })
+    expect(mayConnect(policy('admins'), 'admin', [], roles)).toBe(false)
+    expect(mayConnect(policy('everyone'), 'admin', [], roles)).toBe(true)
+    expect(mayConnect(policy('everyone'), 'owner', [], roles)).toBe(true)
   })
 })
 

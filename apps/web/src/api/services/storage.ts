@@ -1,13 +1,13 @@
 /**
- * Object storage seam over the native `FILES` R2 binding. Routes and services depend on
- * `StorageService`, never on `R2Bucket`, so a test can pass an in-memory bucket and an app can
- * swap the backend without touching callers. Keys are tenant-prefixed
+ * What the kit does with its file store: keys, the tenant purge, the `files` row beside each
+ * object. The store itself is the platform's `StorageService` (`platform.storage`, `FILES` on
+ * Cloudflare — `platform/cloudflare/storage.ts`); routes take it from `platformOf(c)` and hand it
+ * in, so nothing here names a bucket. Keys are tenant-prefixed
  * (`tenants/<tenantId>/<scope>/<uuid>-<name>`) so one prefix scopes a whole tenant for listing
  * or bulk deletion; the UUID makes every key unique regardless of the client's filename.
  *
- * Uploads go straight to storage (`services/uploads`: a presigned `PUT` over R2's S3 API — the
- * binding cannot mint one); downloads stream THROUGH the Worker over the binding.
- * `wrangler dev` emulates R2 locally, so there is no filesystem adapter.
+ * Uploads go straight to storage (`services/uploads`: the store's `presignPut`, or the Worker's
+ * own upload URL when it cannot sign); downloads stream THROUGH the Worker.
  */
 import {
   AVATAR_MIME_TYPES,
@@ -18,122 +18,22 @@ import {
   type StoredFile,
 } from '@rocketflare/shared/files'
 import { eq } from 'drizzle-orm'
-import type { Database } from '../../db/client'
-import { type FileRow, files } from '../../db/schema'
+import type { KitDatabase } from '../../db/client'
+import { type FileRow, files } from '../../db/schema/pkg/core'
+import type { StorageListPage, StorageService } from '../../platform/types'
 import { newId } from '../utils/core/ids'
 
+// The seam types are the platform's; re-exported so callers keep importing them from here.
+export {
+  type PutOptions,
+  type StorageBody,
+  type StorageListPage,
+  StorageObjectExistsError,
+  type StorageService,
+  type StoredObject,
+  type StoredObjectMeta,
+} from '../../platform/types'
 export { AVATAR_MIME_TYPES, isAvatarMimeType, MAX_UPLOAD_BYTES }
-
-/** Bodies `put` accepts. Prefer a `Blob`/`ArrayBuffer`: R2 needs a known length, streams do not carry one. */
-export type StorageBody = ArrayBuffer | ArrayBufferView | Blob | string
-
-export interface PutOptions {
-  contentType: string
-  /** Free-form key/value pairs stored with the object (R2 `customMetadata`). */
-  metadata?: Record<string, string>
-}
-
-export interface StoredObjectMeta {
-  key: string
-  size: number
-  contentType: string
-  /** Quoted, HTTP-ready — usable as an `ETag` header verbatim. */
-  etag: string
-  uploaded: Date
-  metadata: Record<string, string>
-}
-
-export interface StoredObject extends StoredObjectMeta {
-  body: ReadableStream<Uint8Array>
-}
-
-/** One page of a listing: the objects, and the cursor to resume from when there are more. */
-export interface StorageListPage {
-  objects: StoredObjectMeta[]
-  /** `undefined` when this page is the last one. */
-  cursor?: string
-}
-
-export interface StorageService {
-  put(key: string, body: StorageBody, options: PutOptions): Promise<StoredObjectMeta>
-  /** `null` when the key does not exist. The body is a one-shot stream. */
-  get(key: string): Promise<StoredObject | null>
-  head(key: string): Promise<StoredObjectMeta | null>
-  /** Idempotent — deleting a missing key is not an error. */
-  delete(key: string): Promise<void>
-  /**
-   * Delete a batch in ONE call (R2 takes up to 1 000 keys). A caller purging a prefix would
-   * otherwise spend a subrequest per object, and a Worker invocation has a bounded supply of them.
-   */
-  deleteMany(keys: readonly string[]): Promise<void>
-  /**
-   * ONE page of a prefix. The paged form is the primitive and `list` is the convenience over it:
-   * a bulk delete must never hold every key of a large tenant in a 128 MiB isolate at once.
-   */
-  listPage(prefix: string, options?: { cursor?: string; limit?: number }): Promise<StorageListPage>
-  /** Every object under a prefix, accumulated. Fine for a bounded prefix; `listPage` otherwise. */
-  list(prefix: string): Promise<StoredObjectMeta[]>
-}
-
-const DEFAULT_CONTENT_TYPE = 'application/octet-stream'
-
-function toMeta(obj: R2Object): StoredObjectMeta {
-  return {
-    key: obj.key,
-    size: obj.size,
-    contentType: obj.httpMetadata?.contentType ?? DEFAULT_CONTENT_TYPE,
-    etag: obj.httpEtag,
-    uploaded: obj.uploaded,
-    metadata: obj.customMetadata ?? {},
-  }
-}
-
-/** The built-in `StorageService`: a thin adapter over the R2 binding. */
-export function createR2Storage(bucket: R2Bucket): StorageService {
-  return {
-    async put(key, body, options) {
-      const obj = await bucket.put(key, body, {
-        httpMetadata: { contentType: options.contentType },
-        customMetadata: options.metadata,
-      })
-      if (!obj) throw new Error(`storage.put: R2 returned no object for ${key}`)
-      return toMeta(obj)
-    },
-    async get(key) {
-      const obj = await bucket.get(key)
-      if (!obj) return null
-      return { ...toMeta(obj), body: obj.body }
-    },
-    async head(key) {
-      const obj = await bucket.head(key)
-      return obj ? toMeta(obj) : null
-    },
-    async delete(key) {
-      await bucket.delete(key)
-    },
-    async deleteMany(keys) {
-      if (keys.length === 0) return
-      await bucket.delete([...keys])
-    },
-    async listPage(prefix, options) {
-      const page = await bucket.list({ prefix, cursor: options?.cursor, limit: options?.limit })
-      return {
-        objects: page.objects.map(toMeta),
-        cursor: page.truncated ? page.cursor : undefined,
-      }
-    },
-    async list(prefix) {
-      const out: StoredObjectMeta[] = []
-      let cursor: string | undefined
-      do {
-        const page = await bucket.list({ prefix, cursor })
-        for (const obj of page.objects) out.push(toMeta(obj))
-        cursor = page.truncated ? page.cursor : undefined
-      } while (cursor)
-      return out
-    },
-  }
-}
 
 // ---- Keys --------------------------------------------------------------------------------
 
@@ -232,7 +132,7 @@ export interface StoreUploadInput {
  * to storage instead (`services/uploads`) and is recorded with `recordStoredFile`.
  */
 export async function storeUploadedFile(
-  db: Database,
+  db: KitDatabase,
   storage: StorageService,
   input: StoreUploadInput
 ): Promise<FileRow> {
@@ -270,7 +170,7 @@ export interface RecordStoredFileInput {
  * cannot be written the object is deleted, so a failure leaves neither.
  */
 export async function recordStoredFile(
-  db: Database,
+  db: KitDatabase,
   storage: StorageService,
   input: RecordStoredFileInput
 ): Promise<FileRow> {
@@ -315,7 +215,7 @@ export function toStoredFile(row: FileRow): StoredFile {
 
 /** Delete an object and its row together (idempotent on both sides). Tenant predicate on the row. */
 export async function deleteStoredFile(
-  db: Database,
+  db: KitDatabase,
   storage: StorageService | null,
   row: Pick<FileRow, 'id' | 'key'>
 ): Promise<void> {

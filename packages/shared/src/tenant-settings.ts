@@ -6,10 +6,10 @@
 import { z } from 'zod'
 
 /** Extend per app (`z.object({...}).passthrough()`); the app ships an open record. */
-export const tenantSettingsJsonSchema = z.record(z.string(), z.unknown())
+const tenantSettingsJsonSchema = z.record(z.string(), z.unknown())
 export type TenantSettingsJson = z.infer<typeof tenantSettingsJsonSchema>
 
-export const timezoneSchema = z.string().trim().min(1).max(64)
+const timezoneSchema = z.string().trim().min(1).max(64)
 
 export const tenantSettingsSchema = z.object({
   tenantId: z.string().uuid(),

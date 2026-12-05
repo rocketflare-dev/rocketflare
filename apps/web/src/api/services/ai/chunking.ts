@@ -35,8 +35,10 @@
  * store never needs an exact count.
  */
 
-/** ~4 characters per token for English prose — the estimate every limit here is based on. */
-export const CHARS_PER_TOKEN = 4
+import { CHARS_PER_TOKEN, estimateTokens } from './tokens'
+
+// The estimate lives with the ledger that also reads it (`./tokens`, the spend context).
+export { CHARS_PER_TOKEN, estimateTokens } from './tokens'
 export const DEFAULT_CHUNK_TOKENS = 800
 export const DEFAULT_OVERLAP_TOKENS = 100
 /** How a heading path is joined for storage (`chunks.heading_path`) and display. */
@@ -68,10 +70,6 @@ export interface TextChunk {
   tableHeader: string | null
   /** Page of the source document — always null today (no page markers to read). */
   page: number | null
-}
-
-export function estimateTokens(text: string): number {
-  return Math.ceil(text.length / CHARS_PER_TOKEN)
 }
 
 /** `['A', 'B']` → `'A › B'`; an empty path → null (the column's value for "no heading"). */

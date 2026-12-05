@@ -8,7 +8,9 @@
  * the default state.
  */
 
-import { eventNameProblem } from '@rocketflare/shared/plugins'
+import { KIT_EVENTS } from '@rocketflare/shared/kit/agents'
+import { unitEntityProblem } from '@rocketflare/shared/kit/realtime'
+import { eventNameProblem } from '@rocketflare/shared/plugins/types'
 import { UPLOAD_TARGET_PATTERN } from '@rocketflare/shared/uploads'
 import {
   MAX_PLUGIN_UPLOAD_LIMIT_BYTES,
@@ -20,7 +22,7 @@ import {
   reachesAdminBundle,
   SITE_ASSETS_PATH,
 } from '@/api/middleware/security-headers'
-import type { AppConfig } from '@/config'
+import type { AppConfig } from '@/kit-config/registry'
 import type {
   AnyServerPlugin,
   PluginPublicMountOptions,
@@ -31,11 +33,11 @@ import {
   DECLARED_ENTRIES,
   normaliseModulePath,
   PLUGIN_ROOTS,
+  pluginEntriesUnder,
   pluginIdOfPath,
   RESERVED_PLUGIN_IDS,
   resolveSpecifier,
   staticImports,
-  suggestionFor,
 } from '../../../../scripts/lib/surface.mjs'
 
 export type { StaticImport } from '../../../../scripts/lib/surface.mjs'
@@ -101,7 +103,7 @@ export function isPluginEntry(repoPath: string): boolean {
   const id = pluginIdOfPath(repoPath)
   if (!id) return false
   for (const root of PLUGIN_ROOTS) {
-    if (p === `${root}${id}` || p === `${root}${id}/ui`) return true
+    if (pluginEntriesUnder(root, id).includes(p)) return true
   }
   return false
 }
@@ -152,7 +154,9 @@ export function uiEntryIssues(file: string, source: string): string[] {
 
 /** Roots a plugin declares that do not carry its namespace. */
 export function queryKeyRootIssues(id: string, roots: readonly string[]): string[] {
-  return roots.filter(r => !r.startsWith(`${id}:`)).map(r => `${id}: query-key root '${r}'`)
+  return roots
+    .filter(r => unitEntityProblem(id, r) !== null)
+    .map(r => `${id}: query-key root '${r}'`)
 }
 
 /**
@@ -333,7 +337,7 @@ export function emailHandlerIssues(
 export interface EventDeclarations {
   /** Each plugin's declared names (`SharedPlugin.events` keys). */
   declared: readonly { id: string; events: readonly string[] }[]
-  /** Each subscription: `owner` is a plugin id, or `app` for `APP_EVENT_HANDLERS`. */
+  /** Each subscription: `owner` is the id of the unit that declares the handler. */
   handlers: readonly { owner: string; event: string; name: string }[]
   /** Each agent's `triggers` and `bindable` entries. */
   agentEvents: readonly { agentKey: string; event: string; kind: 'trigger' | 'bindable' }[]
@@ -347,11 +351,12 @@ const HANDLER_NAME_RE = /^[a-z][a-z0-9-]*$/
  * the first, so the second plugin's emits would validate against the other's schema. A handler, a
  * trigger or a binding naming an event nobody declares never fires: that is the "undeclared" case,
  * and it is only visible here. Handler names are part of each delivery's id, so they are unique
- * per owner and well formed.
+ * per owner and well formed. The kit's own events (`KIT_EVENTS`) are declared too: a unit
+ * subscribes to them, never declares one.
  */
 export function eventDeclarationIssues(d: EventDeclarations): string[] {
   const issues: string[] = []
-  const owner = new Map<string, string>()
+  const owner = new Map<string, string>(Object.keys(KIT_EVENTS).map(name => [name, 'the kit']))
   for (const { id, events } of d.declared) {
     for (const name of events) {
       const problem = eventNameProblem(id, name)
@@ -479,72 +484,23 @@ export function publicSiteIssues(claims: readonly PublicSiteClaim[], appHost?: s
  * meaningless, because the plugin is pinned to core internals nobody promised to keep.
  */
 
-/** Packages of the repo a plugin could reach into. Anything else is a third-party dependency. */
-const HOST_ROOTS = [
-  'apps/web/src/',
-  'apps/web/tests/',
-  'apps/cli/src/',
-  'apps/cli/tests/',
-  'packages/shared/src/',
-]
-
 /**
- * Every file a plugin owns — its source AND its tests.
- *
- * The tests used to be out of scope, and the reason was honest rather than lenient: they import the
- * host's test harness, which is a coupling to the TEST rig rather than to the running application,
- * and there was no declared entry to point them at. `@testkit` is that entry, so the exemption has
- * gone with the gap that justified it. In practice this is where the worst of the coupling was —
- * six-level relative climbs into `apps/web/tests/**`, five modules, twenty-one symbols.
+ * The rule itself lives in `scripts/lib/plugin-lib.mjs`, so `pnpm plugin check` and this suite
+ * apply ONE definition: the predicate is `isDeclaredForPlugins` (under `@/plugins/api/` only the
+ * entries, never the SDK file behind them), the places a plugin could reach include the app's
+ * scripts, and every module specifier counts — a `typeof import('…')` included. A published
+ * plugin's recorded crossing (`PUBLISHED_PLUGIN_CROSSINGS`) is reported for the release it was
+ * recorded at and fails for a later one.
  */
-export function isPluginFile(repoPath: string): boolean {
-  return pluginIdOfPath(repoPath) !== null
-}
-
-/** Where a plugin's seeded host code lives: `apps/web/src/host/<id>/`, imported as `@/host/<id>/…`. */
-export const HOST_FILES_DIR = 'apps/web/src/host/'
-
-/** The plugin id a resolved `apps/web/src/host/<id>/…` path belongs to, or null. */
-export function hostDirIdOf(repoPath: string): string | null {
-  if (!repoPath.startsWith(HOST_FILES_DIR)) return null
-  return repoPath.slice(HOST_FILES_DIR.length).split('/')[0] || ''
-}
-
-/**
- * One message when a plugin file imports the host from anywhere but a declared entry, else null.
- *
- * Third-party packages (`react`, `zod`, `drizzle-orm`, `commander`) are not the host and are never
- * an issue; the rule is about coupling to core INTERNALS.
- */
-export function pluginImportIssue(
-  importer: string,
-  specifier: string,
-  line?: number
-): string | null {
-  if (!isPluginFile(importer)) return null
-  const target = resolveSpecifier(importer, specifier)
-  // A bare specifier that is not `@/` or `@rocketflare/shared/` — an ordinary dependency.
-  if (!target) return null
-  // Its own files are always fine; another plugin's are `deepImportIssue`'s to report — and a
-  // PUBLISHED entry of a plugin it requires is allowed, so every plugin path stops here.
-  if (pluginIdOfPath(target) !== null) return null
-  const normalised = normaliseModulePath(target)
-  // `@/host/<id>/…` is the developer's half of a plugin — files it seeded (`hostFiles`) and the
-  // developer owns since — so a plugin may import its OWN id's directory and nobody else's.
-  const hostId = hostDirIdOf(normalised)
-  if (hostId !== null) {
-    const own = pluginIdOfPath(importer)
-    if (hostId === own) return null
-    const where = `${importer.split('/').pop()}${line === undefined ? '' : `:${line}`}`
-    return `${where} imports '${specifier}' — a plugin imports only its own host files, '@/host/${own}/…'`
-  }
-  if (DECLARED_ENTRIES.some(e => normalised === e || normalised.startsWith(`${e}/`))) return null
-  if (!HOST_ROOTS.some(root => `${normalised}/`.startsWith(root) || normalised.startsWith(root))) {
-    return null
-  }
-  const where = `${importer.split('/').pop()}${line === undefined ? '' : `:${line}`}`
-  return `${where} imports '${specifier}' — replace with: ${suggestionFor(normalised)}`
-}
+export {
+  HOST_FILES_DIR,
+  hostDirIdOf,
+  isPluginFile,
+  PLUGIN_HOST_ROOTS,
+  pluginImportCrossing,
+  pluginImportFindings,
+  pluginImportIssue,
+} from '../../../../scripts/lib/plugin-lib.mjs'
 
 /**
  * Whether the rule FAILS the suite or only reports.

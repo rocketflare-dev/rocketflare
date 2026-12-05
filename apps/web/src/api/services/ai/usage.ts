@@ -1,7 +1,8 @@
 /**
  * AI usage ledger: `recordUsage` writes one `ai_usage` row from a provider's usage report,
- * `tapUsage` wraps a `ChatClient` so every generation reports through one callback (the chat
- * route records), and `summarizeUsage` answers `GET /api/ai/usage/summary`. An agent run meters
+ * (`tapUsage`, `./usage-tap.ts`, is the client wrapper that reports into it), and `summarizeUsage` is the summary `usageSummaryAs` answers to a person for
+ * `GET /api/ai/usage/summary` — `manage AiConfig` (admin-level: usage is a cost concern), asserted
+ * first, then the range. An agent run meters
  * its own client instead (`services/agents/budget.ts`): one row per call, carrying the run
  * id, awaited — because the next call's budget check has to see it. `runSpend` and
  * `tenantAgentSpendToday` are the two reads that check runs on.
@@ -19,15 +20,18 @@ import { estimateCostMicrocents, MICROCENTS_PER_USD } from '@rocketflare/shared/
 import {
   type AiUsageRowSummary,
   type AiUsageSummary,
+  aiUsageSummarySchema,
   KNOWLEDGE_USAGE_FEATURES,
   type KnowledgeUsageFeature,
 } from '@rocketflare/shared/ai/usage'
-import { and, eq, gte, inArray, isNotNull, lt, sql } from 'drizzle-orm'
-import type { AppConfig } from '../../../config'
-import type { Database } from '../../../db/client'
-import { aiUsage } from '../../../db/schema'
-import { estimateTokens } from './chunking'
-import type { ChatClient, ChatResult, EmbeddingsClient } from './types'
+import { and, eq, gte, inArray, isNotNull, lt, type SQL, sql } from 'drizzle-orm'
+import { aiUsage } from '../../../db/schema/pkg/ai'
+import type { AiSpendDatabase } from '../../../db/schema/pkg/ai-spend-database'
+import type { AuthContext } from '../../types'
+import { assertCan } from '../../utils/core/ability'
+import { BadRequestError } from '../../utils/core/errors'
+import type { AiConfig } from './config'
+import { estimateTokens } from './tokens'
 
 export interface UsageInput {
   tenantId: string
@@ -44,7 +48,7 @@ export interface UsageInput {
 }
 
 /** Returns the cost it froze onto the row (null when the model has no price). */
-export async function recordUsage(db: Database, input: UsageInput): Promise<number | null> {
+export async function recordUsage(db: AiSpendDatabase, input: UsageInput): Promise<number | null> {
   const cost =
     input.costMicrocents ?? estimateCostMicrocents(input.provider, input.model, input.usage)
   await db.insert(aiUsage).values({
@@ -75,12 +79,15 @@ export interface RunSpend {
   costMicrocents: number
 }
 
+/**
+ * What one run has spent, or a set of runs together. `runs` is the run's id, or a subquery that
+ * selects run ids: kit-agents hands in its run tree (`runTreeIds`, `services/agents/run-spend.ts`)
+ * for a run and every run below it, so this ledger never reads a table above its own package.
+ */
 export async function runSpend(
-  db: Database,
+  db: AiSpendDatabase,
   tenantId: string,
-  runId: string,
-  /** Also every run this one spawned, and theirs (`agent_runs.parent_run_id`, D44). */
-  options: { descendants?: boolean } = {}
+  runs: string | SQL
 ): Promise<RunSpend> {
   const [row] = await db
     .select({
@@ -95,9 +102,9 @@ export async function runSpend(
     .where(
       and(
         eq(aiUsage.tenantId, tenantId),
-        options.descendants
-          ? sql`${aiUsage.agentRunId} IN (WITH RECURSIVE tree(id) AS (SELECT ${runId}::uuid UNION ALL SELECT r.id FROM agent_runs r JOIN tree t ON r.parent_run_id = t.id WHERE r.tenant_id = ${tenantId}) SELECT id FROM tree)`
-          : eq(aiUsage.agentRunId, runId)
+        typeof runs === 'string'
+          ? eq(aiUsage.agentRunId, runs)
+          : sql`${aiUsage.agentRunId} IN (${runs})`
       )
     )
   return {
@@ -116,7 +123,7 @@ export async function runSpend(
  * priced rows only, so an unpriced model never trips the cap.
  */
 export async function tenantAgentSpendToday(
-  db: Database,
+  db: AiSpendDatabase,
   tenantId: string,
   now: Date = new Date()
 ): Promise<number> {
@@ -134,13 +141,14 @@ export async function tenantAgentSpendToday(
 }
 
 /**
- * What one agent's runs have spent in a tenant today (UTC), in microcents — the agent's daily cap.
- * Priced rows only, every run of the agent (children it spawned are runs of THEIR agent).
+ * What a set of runs has spent in a tenant today (UTC), in microcents. Priced rows only. `runs`
+ * is a subquery selecting run ids: kit-agents hands in an agent's runs (`agentSpendToday`,
+ * `services/agents/run-spend.ts`) for the agent's daily cap.
  */
-export async function agentSpendToday(
-  db: Database,
+export async function runsSpendToday(
+  db: AiSpendDatabase,
   tenantId: string,
-  agentKey: string,
+  runs: SQL,
   now: Date = new Date()
 ): Promise<number> {
   const [row] = await db
@@ -150,7 +158,7 @@ export async function agentSpendToday(
       and(
         eq(aiUsage.tenantId, tenantId),
         gte(aiUsage.at, utcDayStart(now)),
-        sql`${aiUsage.agentRunId} IN (SELECT r.id FROM agent_runs r WHERE r.tenant_id = ${tenantId} AND r.agent_key = ${agentKey})`
+        sql`${aiUsage.agentRunId} IN (${runs})`
       )
     )
   return Number(row?.cost ?? 0)
@@ -161,7 +169,7 @@ export async function agentSpendToday(
  * agents' runs and its own `streamChat` turns (`ai_usage.domain`). Priced rows only.
  */
 export async function domainSpendToday(
-  db: Database,
+  db: AiSpendDatabase,
   tenantId: string,
   domain: string,
   now: Date = new Date()
@@ -180,7 +188,7 @@ export async function domainSpendToday(
 }
 
 /** The ledger features the kit's chat writes: a turn, and the summary that compacts a thread. */
-export const CHAT_USAGE_FEATURES = ['chat', 'chat:compaction'] as const
+const CHAT_USAGE_FEATURES = ['chat', 'chat:compaction'] as const
 
 /**
  * What the kit's chat has spent in a tenant today (UTC), in microcents — or one person's share of
@@ -189,7 +197,7 @@ export const CHAT_USAGE_FEATURES = ['chat', 'chat:compaction'] as const
  * knowledge's. Priced rows only.
  */
 export async function chatSpendToday(
-  db: Database,
+  db: AiSpendDatabase,
   tenantId: string,
   userId?: string,
   now: Date = new Date()
@@ -220,7 +228,7 @@ const utcDayStart = (now: Date) =>
  * (`estimateTokens`, 4 chars per token) — Workers AI and a test fake report nothing.
  */
 export async function embedCounted(
-  client: EmbeddingsClient,
+  client: CountedEmbedder,
   texts: string[]
 ): Promise<{ vectors: number[][]; inputTokens: number; estimated: boolean }> {
   if (client.embedWithUsage) {
@@ -230,6 +238,15 @@ export async function embedCounted(
   }
   const vectors = await client.embed(texts)
   return { vectors, inputTokens: estimateTexts(texts), estimated: true }
+}
+
+/**
+ * What `embedCounted` calls: an `EmbeddingsClient` (`./types.ts`) satisfies it. Named here, by
+ * shape, so the ledger imports nothing from the model layer above it.
+ */
+interface CountedEmbedder {
+  embed(texts: string[]): Promise<number[][]>
+  embedWithUsage?(texts: string[]): Promise<{ vectors: number[][]; inputTokens: number | null }>
 }
 
 const estimateTexts = (texts: readonly string[]) =>
@@ -251,7 +268,7 @@ export interface KnowledgeUsageInput {
  * written, so a failed insert is logged and swallowed. Rows with no tokens are skipped.
  */
 export async function recordKnowledgeUsage(
-  db: Database,
+  db: AiSpendDatabase,
   rows: readonly KnowledgeUsageInput[]
 ): Promise<void> {
   for (const row of rows) {
@@ -286,7 +303,7 @@ const KNOWLEDGE_FEATURE_NAMES = Object.values(KNOWLEDGE_USAGE_FEATURES)
  * the cap). The `KNOWLEDGE_TENANT_DAILY_COST_USD` read.
  */
 export async function knowledgeSpendToday(
-  db: Database,
+  db: AiSpendDatabase,
   tenantId: string,
   now: Date = new Date()
 ): Promise<number> {
@@ -311,8 +328,8 @@ export async function knowledgeSpendToday(
  * never pause on it.
  */
 export async function knowledgeExtractionAllowed(
-  db: Database,
-  cfg: Pick<AppConfig, 'KNOWLEDGE_TENANT_DAILY_COST_USD'>,
+  db: AiSpendDatabase,
+  cfg: Pick<AiConfig, 'KNOWLEDGE_TENANT_DAILY_COST_USD'>,
   tenantId: string,
   now: Date = new Date()
 ): Promise<boolean> {
@@ -335,34 +352,10 @@ export function secondsUntilNextUtcDay(now: Date): number {
   return Math.min(MAX_DELAY_SECONDS, Math.max(60, seconds))
 }
 
-export type UsageTap = (usage: TokenUsage, result: ChatResult) => void | Promise<void>
-
-/** Wrap a client so every `complete`/`stream` result reports its usage. The tap must not throw. */
-export function tapUsage(client: ChatClient, onUsage: UsageTap): ChatClient {
-  const report = (result: ChatResult) => {
-    void Promise.resolve(onUsage(result.usage, result)).catch(() => {})
-  }
-  return {
-    provider: client.provider,
-    countTokens: client.countTokens?.bind(client),
-    async complete(params) {
-      const result = await client.complete(params)
-      report(result)
-      return result
-    },
-    async *stream(params) {
-      for await (const delta of client.stream(params)) {
-        if (delta.type === 'end') report(delta.result)
-        yield delta
-      }
-    },
-  }
-}
-
 const DAY_MS = 24 * 60 * 60 * 1000
 
 export async function summarizeUsage(
-  db: Database,
+  db: AiSpendDatabase,
   tenantId: string,
   range: { from?: Date; to?: Date } = {}
 ): Promise<AiUsageSummary> {
@@ -446,4 +439,19 @@ export async function summarizeUsage(
     } as AiUsageSummary['totals']
   )
   return { from, to, rows, totals }
+}
+
+/**
+ * The usage summary as a person asks for it: `manage AiConfig` first (403), then `from` before
+ * `to` (400 `invalid_range`), then the tenant's totals. `tenantId` is the auth context's.
+ */
+export async function usageSummaryAs(
+  deps: { db: AiSpendDatabase; tenantId: string; auth: Pick<AuthContext, 'ability' | 'actor'> },
+  range: { from?: Date; to?: Date }
+): Promise<AiUsageSummary> {
+  assertCan(deps.auth.ability, 'manage', 'AiConfig')
+  const { from, to } = range
+  if (from && to && from >= to)
+    throw new BadRequestError('`from` must be before `to`', 'invalid_range')
+  return aiUsageSummarySchema.parse(await summarizeUsage(deps.db, deps.tenantId, { from, to }))
 }

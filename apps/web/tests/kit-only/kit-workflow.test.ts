@@ -1,8 +1,7 @@
 /**
  * `.github/workflows/kit.yml` — the kit's OWN checks, which no copy carries (`kitOnly`). What it
  * promises lives only in YAML, so it is pinned here: the renamed copy and the CI plugins are
- * gated with the same `pnpm gate` a copy runs (the plugins pass with the whole suite under neon —
- * the driver seam's backstop), and the checks that are only the kit's business (the published
+ * gated with the same `pnpm gate` a copy runs, and the checks that are only the kit's business (the published
  * plugin API, the vendored plugin's audit, the porting note, `defaultPlugins`) run beside them.
  */
 import { readFileSync } from 'node:fs'
@@ -40,15 +39,6 @@ describe('kit.yml', () => {
     expect(checks).toContain('node scripts/default-plugins.mjs --ci --github-output')
   })
 
-  it('kit-checks and renamed: the Launch kit check, on the kit and on the renamed copy (D36)', () => {
-    expect(job('kit-checks')).toContain('node scripts/kit-check.mjs --exec')
-    const renamed = job('renamed')
-    // After the rename, so it checks the COPY: its names, its manifest's kit block.
-    expect(renamed.indexOf('node scripts/kit-check.mjs --exec')).toBeGreaterThan(
-      renamed.indexOf('node scripts/rename.mjs my-app')
-    )
-  })
-
   it('renamed: renames to a hyphenated slug, proves the kit-only files are gone, runs pnpm gate', () => {
     const renamed = job('renamed')
     expect(renamed).toContain('node scripts/rename.mjs my-app')
@@ -56,18 +46,25 @@ describe('kit.yml', () => {
     expect(renamed).toContain('require("./.rocketflare.json").kitOnly')
     expect(renamed).toMatch(/changelog-nudge\|release-site-nudge/)
     expect(renamed).toContain('scripts["kit:release"]')
-    // The Launch fixture is copied out first: the rename deletes tests/kit-only/.
-    expect(renamed.indexOf('kit-fixture.mjs "$RUNNER_TEMP')).toBeLessThan(
-      renamed.indexOf('node scripts/rename.mjs')
-    )
     expect(renamed).toMatch(/- run: pnpm gate\s*$/)
   })
 
-  it('plugins: installs the CI plugins (defaults + .github/ci-plugins.json), then the suite under neon', () => {
+  it('examples-removed: renames, removes every example with one command, migrates, runs pnpm gate', () => {
+    const removed = job('examples-removed')
+    expect(removed).toContain('node scripts/rename.mjs my-app')
+    expect(removed).toContain('pnpm examples remove --all --apply')
+    expect(removed).toContain('pnpm db:generate --name remove-examples')
+    expect(removed).toMatch(/- run: pnpm gate\s*$/)
+  })
+
+  it('plugins: installs the CI plugins (defaults + .github/ci-plugins.json), then the same gate', () => {
     const plugins = job('plugins')
     expect(plugins).toContain("needs.kit-checks.outputs.count != '0'")
     expect(plugins).toContain('node scripts/default-plugins.mjs --ci --tsv')
-    expect(plugins).toMatch(/- run: pnpm gate\n\s+env:\n\s+GATE_SUITE_DRIVER: neon/)
+    expect(plugins).toMatch(/- run: pnpm gate\s*$/)
+    // The driver seam is proven by the `driver` suite under both drivers in every gate; the whole
+    // suite through the local proxy tested the proxy more than the seam, so no job runs it.
+    expect(plugins).not.toContain('GATE_SUITE_DRIVER')
   })
 
   it('never skips a gate step', () => {

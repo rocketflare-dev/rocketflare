@@ -6,12 +6,12 @@
  */
 import type { McpSettings, McpToolListing } from '@rocketflare/shared/mcp'
 import { and, count, eq, gte } from 'drizzle-orm'
-import type { Database } from '../../../db/client'
-import { mcpToolCalls } from '../../../db/schema'
-import { assembleAgentTools, CORE_TOOL_NAMES, openUnits, pluginTools } from '../agents/tools'
-import type { AgentToolContext } from '../agents/tools/search-knowledge'
-import { mcpToolProfile, mcpUnavailableReason } from '../agents/tools/surfaces'
+import { mcpToolCalls } from '../../../db/schema/pkg/mcp'
+import type { McpDatabase } from '../../../db/schema/pkg/mcp-database'
 import type { Tool } from '../ai/agent-loop'
+import { assembleAgentTools, CORE_TOOL_NAMES, openUnits, pluginTools } from '../ai/tools'
+import type { AgentToolContext } from '../ai/tools/context'
+import { mcpToolProfile, mcpUnavailableReason } from '../ai/tools/surfaces'
 import { exposedOverMcp, isReadOnlyTool } from './settings'
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -22,7 +22,7 @@ async function pluginOfTool(ctx: AgentToolContext): Promise<Map<string, string>>
   const units = openUnits(ctx)
   const built = await Promise.allSettled(units.map(async p => (await pluginTools(p, ctx)) ?? []))
   built.forEach((result, i) => {
-    const id = units[i]?.shared.id
+    const id = units[i]?.id
     if (result.status !== 'fulfilled' || !id) return
     // First come, and never a core name — the same rule the tool builder admits by, so a plugin
     // shadowing a name is not credited with the tool that actually answers to it.
@@ -33,7 +33,7 @@ async function pluginOfTool(ctx: AgentToolContext): Promise<Map<string, string>>
 }
 
 export async function callCountsByTool(
-  db: Database,
+  db: McpDatabase,
   tenantId: string,
   now = new Date()
 ): Promise<Map<string, number>> {
@@ -72,7 +72,7 @@ export function toToolListing(
 }
 
 export async function listMcpTools(
-  db: Database,
+  db: McpDatabase,
   ctx: AgentToolContext,
   settings: McpSettings
 ): Promise<McpToolListing[]> {

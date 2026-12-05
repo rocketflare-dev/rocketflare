@@ -11,7 +11,7 @@
  */
 import { decodeJwt } from 'jose'
 import { ClientSecretBasic, type Configuration, discovery } from 'openid-client'
-import type { AppConfig } from '../../../config'
+import type { CoreConfig } from '../../../kit-config/core'
 import { DISCOVERY_TTL_MS } from './oidc'
 import { openidOAuthClient } from './openid'
 import { fetchJson, type ProviderDefinition } from './types'
@@ -21,7 +21,7 @@ const ENTRA_COMMON = new URL('https://login.microsoftonline.com/common/v2.0')
 // The Configuration itself: discovery marks it multi-tenant with a symbol that cloning drops.
 const entraConfigurations = new Map<string, { config: Configuration; fetchedAt: number }>()
 
-async function entraConfiguration(cfg: AppConfig): Promise<Configuration> {
+async function entraConfiguration(cfg: CoreConfig): Promise<Configuration> {
   const clientId = cfg.MICROSOFT_CLIENT_ID ?? ''
   const secret = cfg.MICROSOFT_CLIENT_SECRET ?? ''
   const key = `${clientId}:${secret}`

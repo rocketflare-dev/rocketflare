@@ -26,9 +26,9 @@
  */
 import type { ToolLoopEvent } from '../ai/agent-loop'
 import { AiError, describeAiError, redactSecrets } from '../ai/errors'
+import { summariseToolResult } from '../ai/tools/event-summary'
 import type { ChatClient, ChatParams, ChatResult } from '../ai/types'
-import type { AgentEvent } from './registry'
-import { summariseToolResult } from './tools/event-summary'
+import type { AgentEvent } from './definition'
 
 /** A tool input kept on a `tool.start` row, as JSON characters. Past it: a clipped preview. */
 export const RECORDED_INPUT_CHARS = 2_000

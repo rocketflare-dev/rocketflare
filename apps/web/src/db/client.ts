@@ -11,6 +11,13 @@
  * Code outside this file sees `Database` — the base both drivers share — and reads raw `execute()`
  * results through `rows()` / `affected()`, never a driver's own shape.
  *
+ * **The schema is the caller's.** Every opener takes it as an argument (the app's barrel, handed in
+ * by the shell: `kit.database`, the seed and replay scripts, the test harness), so this file imports
+ * no table and knows nothing of the app's domains or plugins. Its TYPE reaches the kit through
+ * `DatabaseRegistry`, which the app fills (`src/env.ts`): `Database` is drizzle's database over the
+ * app's whole schema, exactly as before. Package code that wants only the tables its package can
+ * see types against `KitDatabase<S>`, and the app's `Database` is assignable to it with no cast.
+ *
  * **This file is the driver seam** (src/db/CLAUDE.md, "The driver seam"): the ONLY place the two
  * drivers differ. Every divergence is either normalised here — a raw result's shape (`rows()`,
  * `affected()`), a raw array's value (`ARRAY_PARSERS`), a driver error's code (`pgErrorCode()`) —
@@ -26,18 +33,70 @@ import {
 } from '@neondatabase/serverless'
 import { drizzle as drizzleNeonHttp } from 'drizzle-orm/neon-http'
 import { drizzle as drizzleNeonPool } from 'drizzle-orm/neon-serverless'
-import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core'
+import type { PgDatabase, PgQueryResultHKT, PgTransactionConfig } from 'drizzle-orm/pg-core'
 import { drizzle as drizzlePostgres } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'
-import * as schema from './schema'
 
-export type Database = PgDatabase<PgQueryResultHKT, typeof schema>
+/** A schema module's namespace: tables, relations, and whatever else the module exports. */
+export type DatabaseSchema = Record<string, unknown>
+
+/** The tables kit-core owns (its slice), and the floor every package's schema builds on. */
+export type CoreSchema = typeof import('./schema/pkg/core')
+
+/** Drizzle's database over `S`: what both drivers return, and the base they share. */
+export type SchemaDatabase<S extends DatabaseSchema> = PgDatabase<PgQueryResultHKT, S>
+
+/**
+ * A database handle carrying AT LEAST the tables of `S`, for package code typed against the tables
+ * its package can see. drizzle's own type over a narrower schema is not assignable from the app's
+ * (the app's `users` and `tenants` carry `many()` fields the narrow schema types as `never`, and
+ * that difference reaches the type through `_.schema` and `transaction`'s callback), so this is
+ * drizzle's type without `_`, with `query` picked down to `S`'s tables and `transaction` declared
+ * again over the narrow type. The app's `Database`, and a transaction's `tx`, are assignable to it
+ * with no cast (`tests/config/kit-database.test.ts`). Schema maps are type aliases, never
+ * interfaces. A `with:` over a relation only the shell declares does not type-check here: compose
+ * the relation in a part instead (`db/schema/pkg/*-relations.ts`).
+ */
+export type KitDatabase<S extends DatabaseSchema = CoreSchema> = Omit<
+  SchemaDatabase<S>,
+  '_' | 'query' | 'transaction'
+> & {
+  query: Pick<SchemaDatabase<S>['query'], keyof SchemaDatabase<S>['query']>
+  transaction<T>(fn: (tx: KitDatabase<S>) => Promise<T>, config?: PgTransactionConfig): Promise<T>
+}
+
+/**
+ * The app's schema, by module augmentation: the app's `src/env.ts` fills `schema` with its barrel's
+ * type (`typeof import('./db/schema')`). Types only; the value is handed to the openers.
+ */
+// biome-ignore lint/suspicious/noEmptyInterface: filled by module augmentation in the app
+export interface DatabaseRegistry {}
+
+/** The app's whole schema, or kit-core's slice in a program that registers none. */
+export type RegisteredSchema = DatabaseRegistry extends { schema: infer S extends DatabaseSchema }
+  ? S
+  : CoreSchema
+
+/** The app's database: drizzle's, over every table the app has (the kit's, its domains', plugins'). */
+export type Database = SchemaDatabase<RegisteredSchema>
+
+/**
+ * The one widening in kit code: a package's view handed OUTWARD to code typed against the app's
+ * whole schema — a unit hook (`onMembershipEnded`), a visibility resource's `setGroups`, an event
+ * handler — which an app or a plugin writes against its own tables. Sound because a view is only
+ * ever a narrower TYPE of the app's own handle (or a transaction on it): the kit never opens a
+ * database over a smaller schema at run time. An identity function, so a package names the one
+ * place it widens instead of casting at each site.
+ */
+export function asAppDatabase<S extends DatabaseSchema>(db: KitDatabase<S>): Database {
+  return db as unknown as Database
+}
 
 export type DatabaseDriver = 'neon' | 'postgres'
 export const DATABASE_DRIVERS = ['neon', 'postgres'] as const
 
-export interface DatabaseHandle {
-  db: Database
+export interface DatabaseHandle<S extends DatabaseSchema = RegisteredSchema> {
+  db: SchemaDatabase<S>
   /** Ends the underlying client (and, under `neon`, the transaction pool). Idempotent. */
   close(): Promise<void>
 }
@@ -54,7 +113,12 @@ export interface CreateDatabaseOptions {
 export interface DatabaseEnv {
   /** `neon | postgres`; missing or empty means `postgres`, so a copy that never set it is unchanged. */
   DATABASE_DRIVER?: string
-  HYPERDRIVE?: { connectionString: string }
+  /**
+   * The runtime's connection pooler in front of Postgres, when it has one: on Cloudflare,
+   * Hyperdrive's connection string (`platform/cloudflare/database.ts` fills it from the binding).
+   * Lower case on purpose: it is never an environment variable a script's `process.env` carries.
+   */
+  poolerUrl?: string
   PREVIEW_DATABASE_URL?: string
   DATABASE_URL?: string
   /** Local only: the Neon proxy in front of the compose Postgres (`http://localhost:4444`). */
@@ -72,17 +136,17 @@ export function databaseDriver(env: Pick<DatabaseEnv, 'DATABASE_DRIVER'>): Datab
 /**
  * The connection string for the selected driver:
  *
- * - `postgres`: `PREVIEW_DATABASE_URL ?? HYPERDRIVE.connectionString ?? DATABASE_URL`. Preview
- *   deployments (a per-PR Neon branch) bypass the shared Hyperdrive binding; `wrangler dev`
- *   supplies Hyperdrive's `localConnectionString` when the toml has the block.
- * - `neon`: `PREVIEW_DATABASE_URL ?? DATABASE_URL` (the pooled Neon URI). `HYPERDRIVE` is ignored.
+ * - `postgres`: `PREVIEW_DATABASE_URL ?? poolerUrl ?? DATABASE_URL`. Preview deployments (a per-PR
+ *   Neon branch) bypass the shared pooler; on Cloudflare `wrangler dev` supplies Hyperdrive's
+ *   `localConnectionString` when the toml has the block.
+ * - `neon`: `PREVIEW_DATABASE_URL ?? DATABASE_URL` (the pooled Neon URI). `poolerUrl` is ignored.
  */
 export function resolveDatabaseUrl(env: DatabaseEnv): string {
   const driver = databaseDriver(env)
   const url =
     driver === 'neon'
       ? env.PREVIEW_DATABASE_URL || env.DATABASE_URL
-      : env.PREVIEW_DATABASE_URL || env.HYPERDRIVE?.connectionString || env.DATABASE_URL
+      : env.PREVIEW_DATABASE_URL || env.poolerUrl || env.DATABASE_URL
   if (!url) {
     throw new Error(
       driver === 'neon'
@@ -93,22 +157,30 @@ export function resolveDatabaseUrl(env: DatabaseEnv): string {
   return url
 }
 
-/** Open a handle for one request/invocation with the driver and URL `env` selects. */
-export function openDatabase(
+/**
+ * Open a handle for one request/invocation with the driver and URL `env` selects, over `schema`
+ * (the app's barrel: what `db.query` reaches).
+ */
+export function openDatabase<S extends DatabaseSchema>(
   env: DatabaseEnv,
+  schema: S,
   options: Omit<CreateNeonDatabaseOptions, 'localProxy'> = {}
-): DatabaseHandle {
+): DatabaseHandle<S> {
   const url = resolveDatabaseUrl(env)
   return databaseDriver(env) === 'neon'
-    ? createNeonDatabase(url, { ...options, localProxy: env.NEON_LOCAL_PROXY })
-    : createDatabase(url, options)
+    ? createNeonDatabase(url, schema, { ...options, localProxy: env.NEON_LOCAL_PROXY })
+    : createDatabase(url, schema, options)
 }
 
 /**
  * A postgres.js handle. postgres.js connects lazily, so a handle that never runs a query costs
  * nothing and `close()` returns immediately.
  */
-export function createDatabase(url: string, options: CreateDatabaseOptions = {}): DatabaseHandle {
+export function createDatabase<S extends DatabaseSchema>(
+  url: string,
+  schema: S,
+  options: CreateDatabaseOptions = {}
+): DatabaseHandle<S> {
   const client = postgres(url, {
     max: options.max ?? 1,
     // Hyperdrive and other transaction-mode poolers do not support named prepared
@@ -119,7 +191,7 @@ export function createDatabase(url: string, options: CreateDatabaseOptions = {})
     fetch_types: false,
     onnotice: () => {},
   })
-  const db = drizzlePostgres(client, { schema }) as unknown as Database
+  const db = drizzlePostgres(client, { schema }) as unknown as SchemaDatabase<S>
   // After drizzle, which installs its own transparent parsers for the date types on the same map.
   Object.assign(client.options.parsers, ARRAY_PARSERS)
   let closed: Promise<void> | undefined
@@ -198,17 +270,19 @@ export function createNeonPool(url: string, max = 1): NeonPool {
  * first use and ended by `close()`. The HTTP side holds no connection, so an idle handle costs
  * nothing.
  */
-export function createNeonDatabase(
+export function createNeonDatabase<S extends DatabaseSchema>(
   url: string,
+  schema: S,
   options: CreateNeonDatabaseOptions = {}
-): DatabaseHandle {
+): DatabaseHandle<S> {
+  type Db = SchemaDatabase<S>
   if (options.localProxy) routeNeonThroughProxy(options.localProxy)
   let pool: NeonPool | undefined
-  let poolDb: Database | undefined
-  const transactional = (): Database => {
+  let poolDb: Db | undefined
+  const transactional = (): Db => {
     if (!poolDb) {
       pool = createNeonPool(url, options.max ?? 1)
-      poolDb = drizzleNeonPool(pool, { schema }) as unknown as Database
+      poolDb = drizzleNeonPool(pool, { schema }) as unknown as Db
     }
     return poolDb
   }
@@ -219,10 +293,10 @@ export function createNeonDatabase(
   }
   if (options.poolOnly) return { db: transactional(), close }
 
-  const db = drizzleNeonHttp(neon(url), { schema }) as unknown as Database
+  const db = drizzleNeonHttp(neon(url), { schema }) as unknown as Db
   // neon-http's own `transaction` throws; the pool's is a real interactive transaction.
-  db.transaction = ((...args: Parameters<Database['transaction']>) =>
-    transactional().transaction(...args)) as Database['transaction']
+  db.transaction = ((...args: Parameters<Db['transaction']>) =>
+    transactional().transaction(...args)) as Db['transaction']
   return { db, close }
 }
 
@@ -290,37 +364,46 @@ export function isUniqueViolation(err: unknown): boolean {
 
 // ---- Node-side (scripts/tests) -------------------------------------------------------------
 
-/** Every handle from `getScriptDatabase`, so `closeAllDatabases()` ends all of them. */
-const scriptHandles = new Map<string, DatabaseHandle>()
+/**
+ * Every handle from `getScriptDatabase`, per schema and then per driver and URL, so
+ * `closeAllDatabases()` ends all of them.
+ */
+const scriptHandles = new Map<DatabaseSchema, Map<string, DatabaseHandle<DatabaseSchema>>>()
 
 /**
- * A pooled handle for scripts and tests (max 5), memoised per driver and URL. `env` carries the
- * driver vars — a script passes `process.env`, where `.dev.vars` / `.env.test` put them; this file
- * never reads `process` itself. Not for the Worker — the request path must go through
- * `openDatabase` so the client is ended per request.
+ * A pooled handle for scripts and tests (max 5) over `schema` (the app's barrel), memoised per
+ * schema, driver and URL. `env` carries the driver vars — a script passes `process.env`, where
+ * `.dev.vars` / `.env.test` put them; this file never reads `process` itself. Not for the Worker —
+ * the request path must go through `openDatabase` so the client is ended per request.
  */
-export function getScriptDatabase(
+export function getScriptDatabase<S extends DatabaseSchema>(
   url: string,
-  env: { readonly [key: string]: string | undefined } = {},
+  env: { readonly [key: string]: string | undefined },
+  schema: S,
   max = 5
-): Database {
+): SchemaDatabase<S> {
   const scoped: DatabaseEnv = {
     DATABASE_DRIVER: env.DATABASE_DRIVER,
     NEON_LOCAL_PROXY: env.NEON_LOCAL_PROXY,
     DATABASE_URL: url,
   }
   const key = `${databaseDriver(scoped)} ${url}`
-  let handle = scriptHandles.get(key)
+  let bySchema = scriptHandles.get(schema)
+  if (!bySchema) {
+    bySchema = new Map()
+    scriptHandles.set(schema, bySchema)
+  }
+  let handle = bySchema.get(key) as DatabaseHandle<S> | undefined
   if (!handle) {
-    handle = openDatabase(scoped, { max, poolOnly: true })
-    scriptHandles.set(key, handle)
+    handle = openDatabase(scoped, schema, { max, poolOnly: true })
+    bySchema.set(key, handle as DatabaseHandle<DatabaseSchema>)
   }
   return handle.db
 }
 
 /** Test teardown: end every script handle. Safe to call repeatedly. */
 export async function closeAllDatabases(): Promise<void> {
-  const handles = [...scriptHandles.values()]
+  const handles = [...scriptHandles.values()].flatMap(bySchema => [...bySchema.values()])
   scriptHandles.clear()
   await Promise.all(handles.map(h => h.close()))
 }

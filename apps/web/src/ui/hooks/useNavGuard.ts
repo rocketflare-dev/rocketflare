@@ -3,7 +3,7 @@
  * `RequireGuard` share the type and the hook, so a link never points at a page its reader may
  * not open. Cosmetic — the server enforces on every request.
  */
-import type { Actions, Subjects } from '@rocketflare/shared/permissions'
+import type { Actions, Subjects } from '@rocketflare/shared/kit/permissions'
 import { useCallback } from 'react'
 import { useAbility } from '@/ui/components/permissions/AbilityContext'
 import { useAuth } from './useAuth'
@@ -28,7 +28,7 @@ export type NavGuard =
   /**
    * A unit (app domain or plugin) the reader may open here: satisfied by `session.domains`, never
    * by the ability — so a global admin's `manage all` does not open a unit restricted to groups or
-   * turned off. The unit list ANDs it into every door a unit's UI offers (`units/ui.ts`); a unit
+   * turned off. The UI assembly ANDs it into every door a unit's UI offers (`createKitUi`, `lib/kit-ui.tsx`); a unit
    * page need not write it. An older server's session without `domains` opens every unit.
    */
   | { domain: string }
@@ -40,15 +40,12 @@ export type NavGuard =
    */
   | readonly NavGuard[]
 
-const ADMIN_ROLES = new Set(['owner', 'admin', 'support'])
-
 /** `Array.isArray` widens a `readonly T[]` to `any[]` rather than narrowing the union, so this. */
 export const isGuardList = (guard: NavGuard): guard is readonly NavGuard[] => Array.isArray(guard)
 
 export function useNavGuard(): (guard: NavGuard | undefined) => boolean {
   const { tenant, isGlobalAdmin, session } = useAuth()
   const ability = useAbility()
-  const role = tenant?.role ?? null
 
   const hasTenant = tenant !== null
   const features = session?.features ?? []
@@ -67,10 +64,11 @@ export function useNavGuard(): (guard: NavGuard | undefined) => boolean {
       // Without an organisation only the cross-tenant admin area is openable — a global admin's
       // `manage all` would otherwise light up every tenant page, each bouncing to `noTenantRoute`
       if (!hasTenant) return false
-      // `support` is a global admin visiting this org; global admins hold `manage all` server-side
-      if (guard === 'admin') return isGlobalAdmin || (role !== null && ADMIN_ROLES.has(role))
+      // Whoever administers the organisation's people: owner, admin and support in the kit's
+      // matrix, and a global admin (`manage all`) — asked of the ability, never of a role name.
+      if (guard === 'admin') return ability.can('manage', 'TenantMember')
       return ability.can(guard.action as Actions, guard.subject as Subjects)
     },
-    [ability, domains, features, hasTenant, isGlobalAdmin, role]
+    [ability, domains, features, hasTenant, isGlobalAdmin]
   )
 }

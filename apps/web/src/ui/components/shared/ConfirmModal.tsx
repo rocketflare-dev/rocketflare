@@ -30,11 +30,22 @@ export function ConfirmModal({
     <Modal
       open={isOpen}
       onClose={onCancel}
+      dismissable={!isLoading}
       title={title}
       closeButton={false}
       actions={
         <>
-          <button type="button" className="btn btn-sm" onClick={onCancel} disabled={isLoading}>
+          {/* Focus opens on the safe answer, never on the one that acts: a stray Enter must not
+              confirm. `Modal` hands focus to it after `showModal()`, even when the message holds
+              a link or a control that the browser would focus first. */}
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={onCancel}
+            disabled={isLoading}
+            // biome-ignore lint/a11y/noAutofocus: the dialog's initial focus, chosen on purpose
+            autoFocus
+          >
             {cancelText}
           </button>
           <button

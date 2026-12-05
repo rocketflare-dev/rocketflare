@@ -13,33 +13,29 @@
  *   record  after the call — one `ai_usage` row carrying the run id and the run's domain, AWAITED
  *           (the next check must see it), and added to the meter's running total.
  *
- * The meter starts from `runSpend` — every attempt's rows — so a retried or resumed `execute` step
- * carries the budget across attempts rather than starting it again.
+ * The meter starts from `runTreeSpend` (`./run-spend.ts`) — every attempt's rows, and every run the
+ * run spawned — so a retried or resumed `execute` step carries the budget across attempts rather
+ * than starting it again.
  *
  * A budget is checked BEFORE a call, so a run can overshoot by what its last call cost — and, under
  * `ctx.map`, by the calls already in flight. It is a brake, not an invoice. TypeSafe decisions are
  * unpriced, so they count toward the token budget only. A chat model the price table cannot cost
  * is refused outright while a cost cap applies: its calls would add nothing to the sum the cap reads.
  */
-import type { AgentBudget } from '@rocketflare/shared/ai/agents'
+
 import type { TokenUsage } from '@rocketflare/shared/ai/chat'
 import type { AiProvider } from '@rocketflare/shared/ai/config'
 import { MICROCENTS_PER_USD, priceFor } from '@rocketflare/shared/ai/pricing'
-import type { BudgetScope } from '@rocketflare/shared/budgets'
 import { ERROR_CODES } from '@rocketflare/shared/errors'
-import type { AppConfig } from '../../../config'
-import type { Database } from '../../../db/client'
-import { ApiError } from '../../utils/core/errors'
+import type { AgentBudget } from '@rocketflare/shared/kit/agents'
+import type { AgentsDatabase } from '../../../db/schema/pkg/agents-database'
+import type { AiSpendDatabase } from '../../../db/schema/pkg/ai-spend-database'
 import type { Logger } from '../../utils/core/logger'
+import { BudgetExceededError, microcentsOf, moneyOf, spendCapMessage } from '../ai/budgets'
 import type { ChatClient } from '../ai/types'
-import {
-  agentSpendToday,
-  domainSpendToday,
-  type RunSpend,
-  recordUsage,
-  runSpend,
-  tenantAgentSpendToday,
-} from '../ai/usage'
+import { domainSpendToday, type RunSpend, recordUsage, tenantAgentSpendToday } from '../ai/usage'
+import type { AgentsConfig } from './config'
+import { agentSpendToday, runTreeSpend } from './run-spend'
 
 /** A daily cap above the run: which agent or domain it belongs to, and the cap. */
 export interface DailyCap {
@@ -81,62 +77,11 @@ export class AgentBudgetExceededError extends Error {
   }
 }
 
-/**
- * 429 `ai_budget_exceeded`: a daily spend cap has been reached. `details` names it —
- * `{ scope, key, limit, spent }` in USD — plus the older `usedUsd` / `maxUsd`.
- */
-export class BudgetExceededError extends ApiError {
-  constructor(
-    readonly scope: BudgetScope,
-    readonly key: string,
-    usedMicrocents: number,
-    maxMicrocents: number
-  ) {
-    super(
-      429,
-      spendCapMessage(scope, key, usedMicrocents, maxMicrocents),
-      ERROR_CODES.aiBudgetExceeded,
-      {
-        scope,
-        key,
-        limit: usdOf(maxMicrocents),
-        spent: usdOf(usedMicrocents),
-        usedUsd: usdOf(usedMicrocents),
-        maxUsd: usdOf(maxMicrocents),
-      }
-    )
-    this.name = 'BudgetExceededError'
-  }
-}
-
 /** 429 `ai_budget_exceeded`: the tenant's agent spend today has reached its cap. */
 export class TenantBudgetExceededError extends BudgetExceededError {
   constructor(usedMicrocents: number, maxMicrocents: number, tenantId = '') {
     super('tenant', tenantId, usedMicrocents, maxMicrocents)
     this.name = 'TenantBudgetExceededError'
-  }
-}
-
-const usdOf = (microcents: number) => microcents / MICROCENTS_PER_USD
-export const microcentsOf = (usd: number | undefined) =>
-  usd === undefined ? undefined : Math.round(usd * MICROCENTS_PER_USD)
-
-const moneyOf = (used: number, max: number) =>
-  `$${usdOf(used).toFixed(4)} of $${usdOf(max).toFixed(4)}`
-
-function spendCapMessage(scope: BudgetScope, key: string, used: number, max: number): string {
-  const money = moneyOf(used, max)
-  switch (scope) {
-    case 'agent':
-      return `The agent ${key} has reached its daily spend cap (${money})`
-    case 'domain':
-      return `The ${key} domain has reached its daily spend cap (${money})`
-    case 'chat':
-      return `This organisation's chat spend today has reached its cap (${money})`
-    case 'chat_user':
-      return `Your chat spend today has reached its cap (${money})`
-    default:
-      return `This organisation's agent spend today has reached its cap (${money})`
   }
 }
 
@@ -159,7 +104,7 @@ function budgetMessage(limit: BudgetLimit, used: number, max: number, key = ''):
  * child can never be handed more than its parent could still spend.
  */
 export function budgetFor(
-  cfg: AppConfig,
+  cfg: AgentsConfig,
   agentBudget?: AgentBudget,
   runCap?: AgentBudget | null
 ): RunBudget {
@@ -191,8 +136,8 @@ export function remainingBudget(budget: RunBudget, spent: RunSpend): AgentBudget
 
 /** The enqueue-time check: 429 when the tenant's agent spend today is at its cap. */
 export async function assertTenantDailyBudget(
-  db: Database,
-  cfg: AppConfig,
+  db: AiSpendDatabase,
+  cfg: AgentsConfig,
   tenantId: string
 ): Promise<void> {
   const max = microcentsOf(cfg.AGENT_TENANT_DAILY_COST_USD)
@@ -226,7 +171,7 @@ export interface RunMeter {
 }
 
 export interface RunMeterDeps {
-  db: Database
+  db: AgentsDatabase
   tenantId: string
   runId: string
   userId: string | null
@@ -242,7 +187,7 @@ export interface RunMeterDeps {
 export async function createRunMeter(deps: RunMeterDeps): Promise<RunMeter> {
   const { db, tenantId, runId, budget } = deps
   // The run's own calls AND its children's: a child's budget is carved from this one.
-  const spend = await runSpend(db, tenantId, runId, { descendants: true })
+  const spend = await runTreeSpend(db, tenantId, runId)
   return {
     async check() {
       // Every token the provider processed: the four usage counters are disjoint.

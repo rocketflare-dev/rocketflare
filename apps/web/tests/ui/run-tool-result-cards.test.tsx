@@ -6,10 +6,10 @@
 import { entityPath } from '@rocketflare/shared/ai/knowledge-facts'
 import { screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { ToolResultCards } from '@/ui/pages/agents/run/timeline/toolResults'
+import { ToolResultCards } from '@/ui/components/agents/timeline/toolResults'
 import { renderWithProviders } from './helpers/renderWithProviders'
 
-const entity = { kind: 'staging', type: 'customer', id: 'e-1', name: 'Harbour View Dental' }
+const entity = { kind: 'staging', type: 'crm.customer', id: 'e-1', name: 'Harbour View Dental' }
 const fact = (n: number) => ({
   factId: `70000000-0000-4000-8000-${String(n).padStart(12, '0')}`,
   entity,
@@ -40,7 +40,7 @@ describe('ToolResultCards', () => {
     expect(list).toHaveTextContent('2 facts')
     expect(screen.getByRole('link', { name: 'Harbour View Dental' })).toHaveAttribute(
       'href',
-      entityPath('customer', 'e-1')
+      entityPath('crm.customer', 'e-1')
     )
   })
 

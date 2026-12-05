@@ -6,8 +6,10 @@
  */
 import { EXAMPLE_HR_FLAG, EXAMPLE_LEAVE_APPROVED_EVENT } from '@rocketflare/shared/example-hr/index'
 import {
+  EXAMPLE_LEAD_FOLLOW_UP_AGENT,
   EXAMPLE_QUALIFY_LEAD_AGENT,
   EXAMPLE_SALES_FLAG,
+  EXAMPLE_SALES_LEADS_ENTITY,
 } from '@rocketflare/shared/example-sales/index'
 import {
   createTestEnv,
@@ -21,10 +23,17 @@ import {
   runAgent,
   sessionCookieHeader,
   setupTestDatabase,
+  stubs,
+  withKitDefaultRoles,
 } from '@testkit/integration'
+import { makeJobCtx } from '@testkit/unit'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
+import { listAgents } from '@/plugins/api'
 import { allTables } from '@/plugins/api/peers'
+
+// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
+withKitDefaultRoles()
 
 const db = setupTestDatabase()
 const today = new Date().toISOString().slice(0, 10)
@@ -174,6 +183,129 @@ describe('the qualify agent', () => {
       status: 'qualified',
       score: 80,
     })
+  })
+
+  it('runs with no AI provider at all: it calls no model', async () => {
+    const o = await org()
+    const lead = await newLead(o, { name: 'Ada', company: 'Analytical', notes: 'Short' })
+    const { outcome, run } = await runAgent(
+      createTestEnv({ AI: undefined, ANTHROPIC_API_KEY: '' }),
+      db,
+      {
+        tenantId: o.tenantId,
+        agentKey: EXAMPLE_QUALIFY_LEAD_AGENT,
+        input: { leadId: lead.id },
+        userId: o.ownerId,
+      }
+    )
+    expect(run.error).toBeNull()
+    expect(outcome.status).toBe('succeeded')
+    expect(run.output).toMatchObject({ leadId: lead.id, score: 60, status: 'qualified' })
+  })
+
+  it('runs about its lead: the run carries it, and the lead’s screens are nudged', async () => {
+    const o = await org()
+    const lead = await newLead(o, { name: 'Grace', company: 'Navy', notes: 'Needs a compiler' })
+    const env = createTestEnv()
+    const subject = { type: EXAMPLE_SALES_LEADS_ENTITY, id: lead.id }
+    const { outcome, run } = await runAgent(env, db, {
+      tenantId: o.tenantId,
+      agentKey: EXAMPLE_QUALIFY_LEAD_AGENT,
+      input: { leadId: lead.id },
+      userId: o.memberId,
+      subject,
+    })
+    expect(outcome.status).toBe('succeeded')
+    expect(run).toMatchObject({ subjectType: subject.type, subjectId: subject.id })
+    const leadNudges = stubs(env)
+      .hub.broadcasts.filter(b => b.tenantId === o.tenantId)
+      .filter(b => {
+        const event = b.args.at(-1) as { payload?: { entity?: string; id?: string } }
+        return event.payload?.entity === EXAMPLE_SALES_LEADS_ENTITY && event.payload.id === lead.id
+      })
+      .map(b => b.args[0])
+    // The kit's, to the run's audience (claim, execute's exit), and the agent's own, tenant-wide.
+    expect(leadNudges.filter(m => m === 'broadcastToUsers')).toHaveLength(2)
+    expect(leadNudges.filter(m => m === 'broadcast')).toHaveLength(1)
+  })
+
+  it('is followed up once its run succeeds: as the same person, about the same lead, once', async () => {
+    const o = await org()
+    const lead = await newLead(o, {
+      name: 'Ada',
+      company: 'Engines',
+      notes: 'Wants a computing mill',
+    })
+    const env = createTestEnv()
+    const { run } = await runAgent(env, db, {
+      tenantId: o.tenantId,
+      agentKey: EXAMPLE_QUALIFY_LEAD_AGENT,
+      input: { leadId: lead.id },
+      userId: o.memberId,
+      subject: { type: EXAMPLE_SALES_LEADS_ENTITY, id: lead.id },
+      announce: true,
+    })
+    expect(run.status).toBe('succeeded')
+    const delivered = await deliverEvents(env, db)
+    expect(delivered.map(d => [d.subscriber, d.outcome])).toContainEqual([
+      `trigger:${EXAMPLE_LEAD_FOLLOW_UP_AGENT}:0`,
+      'ack',
+    ])
+    const { agentRuns } = allTables()
+    const followUps = await db
+      .select()
+      .from(agentRuns)
+      .where(
+        and(
+          eq(agentRuns.tenantId, o.tenantId),
+          eq(agentRuns.agentKey, EXAMPLE_LEAD_FOLLOW_UP_AGENT)
+        )
+      )
+    expect(followUps).toHaveLength(1)
+    expect(followUps[0]).toMatchObject({
+      requestedByUserId: o.memberId,
+      subjectType: EXAMPLE_SALES_LEADS_ENTITY,
+      subjectId: lead.id,
+      input: { leadId: lead.id },
+    })
+    // The same settle again (a retried finish) and a redelivery start nothing more.
+    await deliverEvents(env, db)
+    expect(
+      await db
+        .select()
+        .from(agentRuns)
+        .where(
+          and(
+            eq(agentRuns.tenantId, o.tenantId),
+            eq(agentRuns.agentKey, EXAMPLE_LEAD_FOLLOW_UP_AGENT)
+          )
+        )
+    ).toHaveLength(1)
+  })
+
+  it('is found by the catalogue and by a job’s startAgentRun, as this domain’s', async () => {
+    // The paths that resolve a domain's agent from the app's agents with no directory passed in
+    // (the test kit's runAgent and the follow-up trigger are the tests above).
+    expect((await listAgents()).map(agent => agent.key)).toEqual(
+      expect.arrayContaining([EXAMPLE_QUALIFY_LEAD_AGENT, EXAMPLE_LEAD_FOLLOW_UP_AGENT])
+    )
+    const o = await org()
+    const lead = await newLead(o, { name: 'Hedy', company: 'Spread', notes: 'Hops frequencies' })
+    const env = createTestEnv()
+    const { runId } = await makeJobCtx({ db, env }).startAgentRun({
+      agentKey: EXAMPLE_QUALIFY_LEAD_AGENT,
+      tenantId: o.tenantId,
+      input: { leadId: lead.id },
+      triggeredBy: o.memberId,
+    })
+    const { agentRuns } = allTables()
+    const [run] = await db.select().from(agentRuns).where(eq(agentRuns.id, runId))
+    expect(run).toMatchObject({
+      domain: 'example-sales',
+      status: 'queued',
+      input: { leadId: lead.id },
+    })
+    expect(stubs(env).workflow?.created.map(c => c.id)).toEqual([runId])
   })
 
   it('fails rather than guessing for a system run, which may read neither domain', async () => {

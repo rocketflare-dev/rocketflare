@@ -11,21 +11,24 @@
  * Ingest loads this module lazily (`await import`), so `services/ai/ingest.ts` — which
  * `@/plugins/api` reaches — gains no static path to the plugin barrel the registry reads.
  */
-import type { AppConfig } from '../../../config'
-import type { Database } from '../../../db/client'
+
+import type { AiKnowledgeDatabase } from '../../../db/schema/pkg/ai-knowledge-database'
+import type { HostSlice } from '../../../platform/host'
+import type { AiConfig } from '../ai/config'
 import { tenantFeatures } from '../features'
-import { enqueueJob, type JobsQueue } from '../jobs'
+import { enqueueJob, type ValidatedJobs } from '../jobs'
 import { knowledgeEntityTypes } from './registry'
 
 export async function enqueueKnowledgeExtraction(
-  db: Database,
-  cfg: AppConfig,
-  jobs: JobsQueue | null | undefined,
+  db: AiKnowledgeDatabase,
+  cfg: AiConfig,
+  jobs: ValidatedJobs | null | undefined,
+  host: HostSlice<'features'>,
   input: { tenantId: string; documentId: string; contentHash: string | null }
 ): Promise<boolean> {
   try {
-    if (knowledgeEntityTypes().length === 0) return false
-    const features = await tenantFeatures(db, cfg, input.tenantId)
+    if (knowledgeEntityTypes(host.units).length === 0) return false
+    const features = await tenantFeatures(db, cfg, host, input.tenantId)
     if (!features.includes('knowledge-facts')) return false
     if (!jobs) {
       console.warn(

@@ -3,8 +3,10 @@
  * importing a module that reads a barrel: `plugins/types.ts` (`ServerPlugin.eventHandlers`), the
  * agent registry (`triggers`, `bindable`), the subscriber registry and the delivery job.
  */
+
+import type { RunSubject } from '@rocketflare/shared/kit/agents'
 import type { JobContext } from '../../queues/jobs'
-import type { EventName, EventPayload } from './registry'
+import type { EventName, EventPayload, PluginEventName } from './registry'
 
 /** One recorded event, as a subscriber receives it: re-read from `plugin_events`, re-validated. */
 export interface DeliveredEvent<E extends EventName = EventName> {
@@ -41,8 +43,12 @@ export interface EmitInput<E extends EventName> {
 /** The same input where the context is already bound to one tenant (a request, a run, a handler). */
 export type TenantEmitInput<E extends EventName> = Omit<EmitInput<E>, 'tenantId'>
 
-export type Emit = <E extends EventName>(event: E, input: EmitInput<E>) => Promise<EmittedEvent>
-export type TenantEmit = <E extends EventName>(
+/** A unit emits its own events only: the kit's (`kit.…`) are refused, in the type and at run time. */
+export type Emit = <E extends PluginEventName>(
+  event: E,
+  input: EmitInput<E>
+) => Promise<EmittedEvent>
+export type TenantEmit = <E extends PluginEventName>(
   event: E,
   input: TenantEmitInput<E>
 ) => Promise<EmittedEvent>
@@ -57,7 +63,7 @@ export interface EventContext extends JobContext {
 }
 
 /**
- * One subscription: a `ServerPlugin.eventHandlers` entry or an `APP_EVENT_HANDLERS` one. Each gets
+ * One subscription: a unit's `eventHandlers` entry (a plugin's or a domain's). Each gets
  * its OWN queued delivery per event, so one handler's failure retries alone. Throw to retry (30 s
  * doubling to 15 min, the toml's `max_retries`); a 4xx `ApiError` (a refusal retrying cannot change)
  * is logged and acknowledged instead. Await everything — there is no `waitUntil` in a job.
@@ -76,6 +82,11 @@ export interface EventHandler<E extends EventName = EventName> {
  * An AUTOMATIC agent start: every `event` (that `where` accepts) starts the agent with
  * `input(payload)`, through `enqueueRun` — input validated against the agent's `inputSchema`, the
  * exclusive slot, the active-run cap, the daily budget. Idempotent per (event, agent).
+ *
+ * On the kit's run-settled event (`KIT_RUN_SETTLED_EVENT`) the trigger is a FOLLOW-UP: it starts
+ * as the settled run's requester — refused, as their own start would be, when they are no longer
+ * a member, may not start runs or may not open the agent's unit — and a chain stops at
+ * `RUN_FOLLOW_UP_MAX_DEPTH`.
  */
 export interface AgentEventTrigger<E extends EventName = EventName, Input = unknown> {
   event: E
@@ -83,6 +94,11 @@ export interface AgentEventTrigger<E extends EventName = EventName, Input = unkn
   where?(payload: EventPayload<E>): boolean
   /** The agent's input, built from the payload. Validated by the agent's own `inputSchema`. */
   input(payload: EventPayload<E>): Input
+  /**
+   * The record the started run is about, from the payload; `null` for none. Omitted: none — except
+   * on the kit's run-settled event, where the follow-up is about the settled run's subject.
+   */
+  subject?(payload: EventPayload<E>): RunSubject | null
 }
 
 /**

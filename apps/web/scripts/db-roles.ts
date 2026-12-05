@@ -20,13 +20,65 @@
  * The role is created even with APP_DATABASE_URL unset — NOLOGIN, no password — because a
  * policy cannot reference a missing role. Unsetting APP_DATABASE_URL later does NOT revoke
  * LOGIN: rollback is `TENANT_SCOPE_MODE=off`, not locking out a connection something may hold.
+ *
+ * CONCURRENT RUNS. A role belongs to the SERVER, not to a database: its row in `pg_authid` and its
+ * settings row in `pg_db_role_setting` are shared catalogs, written without any lock that would
+ * queue a second writer. Two runs at once — two checkouts' test setups on one test server, two
+ * apps or CI jobs on one Postgres — fail with "tuple concurrently updated" (XX000) on the same
+ * row, or with a deadlock (40P01) when their transactions write `pg_authid` and
+ * `pg_db_role_setting` in opposite orders (a superuser owner writes the attributes first, a
+ * non-superuser one only the settings, then both the password). An advisory lock cannot serialise
+ * them: it is scoped to the current database. So every server-wide write is skipped when the
+ * catalog already holds its value — the steady state writes no shared row at all — and the
+ * transaction is retried a few times on those conflicts, which the first-ever run (or a changed
+ * password) can still meet. The per-database grants can meet the same conflicts between two runs
+ * on ONE database; the retry covers them too.
  */
 import { fileURLToPath } from 'node:url'
+import { pgErrorCode } from '../src/db/client'
 import { APP_ROLE, RLS_REVOKED_TABLES } from '../src/db/schema/rls'
 import { isNeonUrl, openScriptSql, toDirectNeonHost, waitForDatabase } from './lib/sql'
 
 /** Conservative identifier sanity check before we hand a value to quote_ident. */
 const IDENTIFIER_RE = /^[A-Za-z_][A-Za-z0-9_$]*$/
+
+/** Tries of the role transaction when a concurrent run wrote the same catalog row. */
+const CONFLICT_ATTEMPTS = 8
+
+/**
+ * A conflict with another run writing the same catalog row — retried, never reported:
+ * deadlock (40P01), serialization (40001), lock timeout (55P03), a duplicate from two
+ * `CREATE ROLE`s at once (23505), and the catalog's own "tuple concurrently updated" (XX000).
+ */
+export function isCatalogConflict(error: unknown): boolean {
+  const code = pgErrorCode(error)
+  if (code === '40P01' || code === '40001' || code === '55P03' || code === '23505') return true
+  const message = error instanceof Error ? error.message : String(error)
+  return code === 'XX000' && /tuple concurrently (updated|deleted)/.test(message)
+}
+
+/** Does `url` already log in? Then the role has LOGIN and this password; nothing to write. */
+async function credentialWorks(
+  url: string,
+  env: { readonly [key: string]: string | undefined }
+): Promise<boolean> {
+  const sql = openScriptSql(url, env, { connectTimeout: 5 })
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    await Promise.race([
+      sql.query('SELECT 1'),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error('login probe timed out')), 5_000)
+      }),
+    ])
+    return true
+  } catch {
+    return false
+  } finally {
+    clearTimeout(timer)
+    await sql.end()
+  }
+}
 
 export type DbRolesPhase = 'role' | 'grants' | 'all'
 
@@ -45,6 +97,11 @@ export interface ApplyDbRolesOptions {
    * starting, or one dropped connection, must not fail the whole run.
    */
   maxAttempts?: number
+  /**
+   * The role to create (default `APP_ROLE`). Tests only: a throwaway name, so a test that races
+   * first-ever runs never alters the role every other checkout on the server is using.
+   */
+  role?: string
 }
 
 export interface ApplyDbRolesResult {
@@ -77,6 +134,9 @@ export async function applyDbRoles(options: ApplyDbRolesOptions = {}): Promise<A
   const wantsRole = phase !== 'grants'
   const wantsGrants = phase !== 'role'
   const log = options.quiet ? () => {} : (s: string) => console.log(s)
+  const appRole = options.role ?? APP_ROLE
+  if (!IDENTIFIER_RE.test(appRole))
+    throw new Error(`Role '${appRole}' is not a plain SQL identifier`)
 
   const databaseUrl = options.databaseUrl ?? process.env.DATABASE_URL
   if (!databaseUrl) throw new Error('DATABASE_URL environment variable is required')
@@ -85,10 +145,10 @@ export async function applyDbRoles(options: ApplyDbRolesOptions = {}): Promise<A
   let appPassword: string | null = null
   if (appDatabaseUrl) {
     const app = parseCredentials(appDatabaseUrl, 'APP_DATABASE_URL')
-    if (app.username !== APP_ROLE) {
-      throw new Error(`APP_DATABASE_URL must connect as '${APP_ROLE}', found '${app.username}'`)
+    if (app.username !== appRole) {
+      throw new Error(`APP_DATABASE_URL must connect as '${appRole}', found '${app.username}'`)
     }
-    if (!app.password) throw new Error(`APP_DATABASE_URL must include a password for '${APP_ROLE}'`)
+    if (!app.password) throw new Error(`APP_DATABASE_URL must include a password for '${appRole}'`)
     appPassword = app.password
   }
 
@@ -98,13 +158,15 @@ export async function applyDbRoles(options: ApplyDbRolesOptions = {}): Promise<A
   }
 
   log(
-    `Applying database roles [${phase}] (app role '${APP_ROLE}', owner '${owner}', ` +
+    `Applying database roles [${phase}] (app role '${appRole}', owner '${owner}', ` +
       `login ${appPassword ? 'configured' : 'not configured — APP_DATABASE_URL unset'})`
   )
 
   const url = directHost(databaseUrl)
   const env = options.env ?? process.env
   await waitForDatabase(url, env, options.maxAttempts ?? 15, log)
+  const loginWorks =
+    wantsRole && appDatabaseUrl ? await credentialWorks(directHost(appDatabaseUrl), env) : false
   const sql = openScriptSql(url, env)
   try {
     // Identifiers and the password literal cannot be bound as parameters; let Postgres quote them.
@@ -118,12 +180,27 @@ export async function applyDbRoles(options: ApplyDbRolesOptions = {}): Promise<A
               quote_literal($1::text) AS role_lit,
               quote_ident($2::text)   AS owner_ident,
               quote_literal($3::text) AS password_lit`,
-      [APP_ROLE, owner, appPassword ?? '']
+      [appRole, owner, appPassword ?? '']
     )
     if (!quoted) throw new Error('Failed to quote role identifiers')
     const { role_ident: role, role_lit: roleLit, owner_ident: ownerIdent } = quoted
 
-    const statements: [label: string, sql: string][] = []
+    // A role-wide setting (database 0 in pg_db_role_setting), written only when it differs.
+    const roleSetting = (name: string, value: string): [string, string] => [
+      name,
+      `DO $do$ BEGIN
+         IF NOT EXISTS (
+           SELECT 1 FROM pg_db_role_setting s JOIN pg_roles r ON r.oid = s.setrole
+           WHERE r.rolname = ${roleLit} AND s.setdatabase = 0
+             AND '${name}=${value}' = ANY (s.setconfig)
+         ) THEN
+           ALTER ROLE ${role} SET ${name} = '${value}';
+         END IF;
+       END $do$`,
+    ]
+
+    // null: nothing to write — the step is still listed, so the output is the same every run.
+    const statements: [label: string, sql: string | null][] = []
 
     if (wantsRole) {
       statements.push(
@@ -133,13 +210,15 @@ export async function applyDbRoles(options: ApplyDbRolesOptions = {}): Promise<A
              IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = ${roleLit}) THEN
                CREATE ROLE ${role} NOLOGIN;
              END IF;
-           EXCEPTION WHEN duplicate_object THEN NULL;
+           -- Another run created it between the check and the CREATE: 42710, or 23505 when the
+           -- two inserts met on pg_authid's unique index.
+           EXCEPTION WHEN duplicate_object OR unique_violation THEN NULL;
            END $do$`,
         ],
         [
           // Only switch OFF what is on. On Postgres 16+ only a role that HAS CREATEDB may change
           // CREATEDB at all — even to NOCREATEDB — so an owner without it (a least-privilege
-          // migration role, e.g. Launch's `migrator`) failed here on a role CREATE ROLE had just
+          // migration role, e.g. a managed platform's `migrator`) failed here on a role CREATE ROLE had just
           // made without either attribute. The post-check below still proves the result.
           'role attributes',
           `DO $do$ BEGIN
@@ -155,20 +234,21 @@ export async function applyDbRoles(options: ApplyDbRolesOptions = {}): Promise<A
           // Only a superuser may name SUPERUSER / BYPASSRLS / REPLICATION, even to turn them off —
           // Neon's owner is not one, and would fail with "permission denied to alter role". A
           // non-superuser cannot have granted them either, and CREATE ROLE defaults them off; the
-          // post-check below still proves rolsuper/rolbypassrls are false either way.
+          // post-check below still proves rolsuper/rolbypassrls are false either way. Written only
+          // when one is on: an unconditional ALTER ROLE rewrites the shared pg_authid row.
           'superuser-only role attributes',
           `DO $do$ BEGIN
-             IF current_setting('is_superuser') = 'on' THEN
+             IF current_setting('is_superuser') = 'on' AND EXISTS (
+               SELECT 1 FROM pg_roles WHERE rolname = ${roleLit}
+                 AND (rolsuper OR rolbypassrls OR rolreplication)
+             ) THEN
                ALTER ROLE ${role} NOSUPERUSER NOBYPASSRLS NOREPLICATION;
              END IF;
            END $do$`,
         ],
-        ['statement_timeout', `ALTER ROLE ${role} SET statement_timeout = '30s'`],
-        [
-          'idle_in_transaction_session_timeout',
-          `ALTER ROLE ${role} SET idle_in_transaction_session_timeout = '15s'`,
-        ],
-        ['lock_timeout', `ALTER ROLE ${role} SET lock_timeout = '5s'`],
+        roleSetting('statement_timeout', '30s'),
+        roleSetting('idle_in_transaction_session_timeout', '15s'),
+        roleSetting('lock_timeout', '5s'),
         ['schema usage', `GRANT USAGE ON SCHEMA public TO ${role}`],
         [
           'default table privileges',
@@ -181,11 +261,12 @@ export async function applyDbRoles(options: ApplyDbRolesOptions = {}): Promise<A
              GRANT USAGE, SELECT ON SEQUENCES TO ${role}`,
         ]
       )
-      // Only ever ADDS login (see header).
+      // Only ever ADDS login (see header). Skipped when APP_DATABASE_URL already logs in: the
+      // SCRAM salt is random, so re-setting the same password would rewrite pg_authid every run.
       if (appPassword) {
         statements.push([
           'role login credential',
-          `ALTER ROLE ${role} LOGIN PASSWORD ${quoted.password_lit}`,
+          loginWorks ? null : `ALTER ROLE ${role} LOGIN PASSWORD ${quoted.password_lit}`,
         ])
       }
     }
@@ -234,12 +315,20 @@ export async function applyDbRoles(options: ApplyDbRolesOptions = {}): Promise<A
       }
     }
 
-    await sql.transaction(async query => {
-      for (const [label, statement] of statements) {
-        await query(statement)
-        log(`   • ${label}`)
+    // Retried whole on a conflict with a concurrent run (header): the next try re-reads the
+    // catalog, finds what the other run wrote, and skips it.
+    for (let attempt = 1; ; attempt++) {
+      try {
+        await sql.transaction(async query => {
+          for (const [, statement] of statements) if (statement) await query(statement)
+        })
+        break
+      } catch (error) {
+        if (attempt >= CONFLICT_ATTEMPTS || !isCatalogConflict(error)) throw error
+        await new Promise(resolve => setTimeout(resolve, 20 * attempt + Math.random() * 50))
       }
-    })
+    }
+    for (const [label] of statements) log(`   • ${label}`)
 
     const [attrs] = await sql.query<{
       rolsuper: boolean
@@ -248,21 +337,21 @@ export async function applyDbRoles(options: ApplyDbRolesOptions = {}): Promise<A
       rolcreaterole: boolean
     }>(
       'SELECT rolsuper, rolbypassrls, rolcreatedb, rolcreaterole FROM pg_roles WHERE rolname = $1',
-      [APP_ROLE]
+      [appRole]
     )
     if (!attrs || attrs.rolsuper || attrs.rolbypassrls) {
       throw new Error(
-        `Role '${APP_ROLE}' would bypass RLS (rolsuper=${attrs?.rolsuper}, rolbypassrls=${attrs?.rolbypassrls})`
+        `Role '${appRole}' would bypass RLS (rolsuper=${attrs?.rolsuper}, rolbypassrls=${attrs?.rolbypassrls})`
       )
     }
     if (wantsRole && (attrs.rolcreatedb || attrs.rolcreaterole)) {
       throw new Error(
-        `Role '${APP_ROLE}' kept CREATEDB/CREATEROLE (rolcreatedb=${attrs.rolcreatedb}, rolcreaterole=${attrs.rolcreaterole})`
+        `Role '${appRole}' kept CREATEDB/CREATEROLE (rolcreatedb=${attrs.rolcreatedb}, rolcreaterole=${attrs.rolcreaterole})`
       )
     }
 
     log(
-      `Role '${APP_ROLE}' ready [${phase}] (nosuperuser, nobypassrls` +
+      `Role '${appRole}' ready [${phase}] (nosuperuser, nobypassrls` +
         `${appPassword ? '' : ', nologin — policies resolve but nothing can connect as it'})`
     )
     return { loginConfigured: appPassword !== null, revoked }

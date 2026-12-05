@@ -9,6 +9,7 @@ import {
   loadConfig,
   oauthRedirectUri,
 } from '@/config'
+import { RecordingMailer } from '../mocks/email'
 
 const base = {
   APP_ENV: 'development',
@@ -31,7 +32,8 @@ describe('loadConfig', () => {
     const cfg = loadConfig(process.env)
     expect(cfg.APP_URL).toBe('http://localhost:3001')
     expect(cfg.LOG_LEVEL).toBe('silent')
-    expect(cfg.TENANCY_MODE).toBe('multi')
+    // A copy's .env.test may say single; either is the .env.test shape.
+    expect(['multi', 'single']).toContain(cfg.TENANCY_MODE)
     expect(cfg.SIGNUP_MODE).toBe('invite_only')
     expect(cfg.TENANT_SCOPE_MODE).toBe('off')
     expect(configuredOAuthProviders(cfg)).toEqual(['google', 'microsoft'])
@@ -73,14 +75,15 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ ...base, EMAIL_SENDER: 'sendgrid' })).toThrow(/EMAIL_SENDER/)
   })
 
-  it('hasEmail follows EMAIL_SENDER: the Resend key under resend, the binding under cloudflare', () => {
-    const binding = { send: async () => ({ messageId: 'm' }) }
+  it('hasEmail follows EMAIL_SENDER: the Resend key under resend, the platform mailer under cloudflare', () => {
+    const mailer = new RecordingMailer()
     const resend = loadConfig({ ...base, RESEND_API_KEY: 're_test_123' })
     expect(hasEmail(resend)).toBe(true)
-    expect(hasEmail(loadConfig(base), binding)).toBe(false)
+    expect(hasEmail(loadConfig(base), mailer)).toBe(false)
     const cloudflare = loadConfig({ ...base, EMAIL_SENDER: 'cloudflare', RESEND_API_KEY: 're_x' })
     expect(hasEmail(cloudflare)).toBe(false)
-    expect(hasEmail(cloudflare, binding)).toBe(true)
+    expect(hasEmail(cloudflare, null)).toBe(false)
+    expect(hasEmail(cloudflare, mailer)).toBe(true)
   })
 
   it('leaves the branding unset unless a deployment declares it', () => {

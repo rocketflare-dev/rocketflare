@@ -14,7 +14,7 @@ primary for actions and selection. JetBrains Mono for code. 8px corners on contr
 panels. Comfortable density. A five-step chart series derived from the hue. The gold "flare"
 appears only in the sign-in drawing. It is a default, not a brand: one hue recolours all of it.
 Every hued colour is `oklch(L C 35)` in
-`apps/web/src/shared/theme-tokens.css` and `apps/web/src/ui/index.css`; the header of `index.css`
+`apps/web/src/shared/theme-tokens.css` and `apps/web/src/ui/theme.css`; the header of `theme.css`
 lists every token.
 
 Show them the running app or `pnpm design:docs --open` before asking anything: most people decide
@@ -40,11 +40,11 @@ Give your recommendation and its reason each time, as in `SKILL.md`.
    face of h1–h3 alone (page and section titles, the sign-in heading) and defaults to the sans.
    Find a free equivalent of their face.
 6. **The sign-in image.** The right half of the sign-in page shows a drawing of the kit's rocket
-   (`apps/web/src/ui/components/LoginArt.tsx`), coloured from the rail and flare tokens, so it
+   (`apps/web/src/ui/brand/LoginArt.tsx`, the app's own file), coloured from the rail and flare tokens, so it
    follows their hue on its own. Offer four choices:
    - keep it in their colours;
-   - their own imagery: replace the SVG in `LoginArt.tsx` with theirs, as an inline SVG that takes
-     its colours from `currentColor` and the `.login-art*` classes, or an image in
+   - their own imagery: replace the SVG in `brand/LoginArt.tsx` with theirs, as an inline SVG that
+     takes its colours from `currentColor` and the `.login-art*` rules in `ui/index.css`, or an image in
      `apps/web/src/ui/public/`. Only artwork they own; never their logo redrawn by you;
    - no picture: the setting `LOGIN_PANEL_ART = "type"` (`[vars]` in both wrangler tomls) shows
      the app's name and tagline large;
@@ -91,7 +91,8 @@ where each came from ("the button colour on your booking page").
 [data-theme="any-dark"] { --color-primary: oklch(0.76 0.12 25); }
 ```
 
-- A block matches by its name's `-light` / `-dark` ending, so any prefix works.
+- A block matches by its name's `-light` / `-dark` ending, so any prefix works. The app's own
+  themes keep the fixed names `rocketflare-light` / `rocketflare-dark`; never rename them.
 - `--brand-hue` is applied first; every other property lands on top of the turned palette.
 - A brand may set any token the two files define: colours, the rail (`--rail-*`), the chart
   series (`--series-1` to `-5`), the selection, depth, and in `@theme` the fonts and radii. A

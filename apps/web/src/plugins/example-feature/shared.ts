@@ -8,6 +8,8 @@
  * true by construction rather than by review.
  */
 
+import { EXAMPLE_FEATURE_ID } from '@rocketflare/shared/plugins/example-feature/index'
+
 /** The plugin's query-key family root and its `entity.changed` entity. `<id>:<thing>`. */
 export const EXAMPLE_NOTES_ENTITY = 'example-feature:notes'
 
@@ -25,3 +27,10 @@ export const EXAMPLE_SSO_PURPOSE = 'example-feature:sso-assertion'
 
 /** How long that assertion is good for: a real IdP's are minutes, and replay is the threat. */
 export const EXAMPLE_SSO_TTL_SECONDS = 300
+
+/**
+ * Where the login page's "Example SSO" button goes (`ServerPlugin.loginMethods` in `./index.ts`):
+ * the start of the dev-only pretend IdP in `api/sso.ts`. Here rather than beside that route, so
+ * the engine's declaration names it without importing the scaffold.
+ */
+export const EXAMPLE_SSO_START_PATH = `/api/hooks/${EXAMPLE_FEATURE_ID}/sso/start`

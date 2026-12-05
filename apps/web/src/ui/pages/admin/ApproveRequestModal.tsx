@@ -4,12 +4,12 @@
  * `tenancyMode === 'single'`. Reject = optional reason. Both post `decideAccessRequestSchema`.
  */
 import { type AccessRequest, decideAccessRequestSchema } from '@rocketflare/shared/access-requests'
-import { roleLabel, slugify, type TenantRole, tenantRoleSchema } from '@rocketflare/shared/tenants'
+import { slugify, type TenantRole } from '@rocketflare/shared/tenants'
 import { useState } from 'react'
 import { FieldError, fieldErrorFor, Modal } from '@/ui/components/shared'
-import { useDecideAccessRequest } from '@/ui/hooks/useAdminAccessRequests'
-import { useAdminTenants } from '@/ui/hooks/useAdminTenants'
-import { useAuth } from '@/ui/hooks/useAuth'
+import { useApproveAccessRequest, useDecideAccessRequest } from '@/ui/hooks/useAdminAccessRequests'
+import { useMemberAccess } from '@/ui/hooks/useMemberAccess'
+import { useRoleLabel } from '@/ui/hooks/useRoleLabel'
 
 type Issues = { path: PropertyKey[]; message: string }[] | undefined
 
@@ -20,34 +20,24 @@ export function ApproveRequestModal({
   request: AccessRequest
   onClose: () => void
 }) {
-  const { tenancyMode } = useAuth()
-  const decide = useDecideAccessRequest()
-  const { data: orgs } = useAdminTenants({ pageSize: 200, status: 'active' })
-  const organisations = orgs?.items ?? []
-  const allowNewOrg = tenancyMode === 'multi'
-
-  const [mode, setMode] = useState<'join' | 'new_org'>('join')
-  const [tenantId, setTenantId] = useState(request.requestedTenantId ?? '')
-  const [role, setRole] = useState<TenantRole>('member')
-  const [name, setName] = useState(`${request.email.split('@')[0]}'s organisation`)
-  const [issues, setIssues] = useState<Issues>()
-
-  const effectiveTenantId = tenantId || organisations[0]?.id || ''
-
-  const submit = (e: React.FormEvent) => {
-    e.preventDefault()
-    const approve =
-      mode === 'join'
-        ? { mode: 'join' as const, tenantId: effectiveTenantId, role }
-        : { mode: 'new_org' as const, name, slug: slugify(name) }
-    const parsed = decideAccessRequestSchema.safeParse({ decision: 'approve', approve })
-    if (!parsed.success) return setIssues(parsed.error.issues)
-    setIssues(undefined)
-    decide.mutate({ id: request.id, decision: parsed.data }, { onSuccess: onClose })
-  }
-
-  const approveIssue = (field: string) =>
-    issues?.find(i => i.path[0] === 'approve' && i.path[1] === field)?.message
+  const {
+    decide,
+    organisations,
+    allowNewOrg,
+    mode,
+    setMode,
+    effectiveTenantId,
+    setTenantId,
+    role,
+    setRole,
+    name,
+    setName,
+    submit,
+    issues,
+    approveIssue,
+  } = useApproveAccessRequest(request, onClose)
+  const roleLabel = useRoleLabel()
+  const { offeredRoles } = useMemberAccess()
 
   return (
     // ui-allow reflex-modal: an approval decided in place from the request list; the role and tenant picks are one decision, not a page of work
@@ -129,7 +119,7 @@ export function ApproveRequestModal({
                 value={role}
                 onChange={e => setRole(e.target.value as TenantRole)}
               >
-                {tenantRoleSchema.options.map(r => (
+                {offeredRoles.map(r => (
                   <option key={r} value={r}>
                     {roleLabel(r)}
                   </option>

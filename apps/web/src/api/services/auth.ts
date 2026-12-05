@@ -5,10 +5,12 @@
  * gets: the single tenant, a personal workspace, or nothing (→ /pending or /select-tenant).
  * `buildSessionResponse` is `/auth/session`'s body, also returned by select-tenant and accept.
  */
+
+import type { CreateAccessRequest } from '@rocketflare/shared/access-requests'
 import type { SessionResponse, TenantSummary } from '@rocketflare/shared/auth'
+import type { TenantRole } from '@rocketflare/shared/tenants'
 import { and, desc, eq, isNull, sql } from 'drizzle-orm'
-import type { AppConfig } from '../../config'
-import type { Database } from '../../db/client'
+import type { KitDatabase } from '../../db/client'
 import {
   accessRequests,
   teamInvitations,
@@ -16,13 +18,15 @@ import {
   tenantUsers,
   type User,
   users,
-} from '../../db/schema'
-import { packRules } from '../../permissions'
+} from '../../db/schema/pkg/core'
+import type { CoreConfig } from '../../kit-config/core'
+import { packRules, type RoleMatrix, roleContractsOf, roleMatrixOf } from '../../permissions'
+import type { HostSlice } from '../../platform/host'
+import { assertAccountSession } from '../auth/api-key-session'
 import type { AuthContext } from '../types'
 import type { Logger } from '../utils/core/logger'
 import { createTenantForUser, getSingleTenant } from '../utils/db/tenant-helpers'
-import { recordActivity } from './activity'
-import { platformFeatures } from './features'
+import { recordActivityAs } from './activity'
 import { issuerMayIssue } from './invitations'
 import { tenantCreationRefusal } from './tenants'
 
@@ -63,11 +67,11 @@ export function nameFromEmail(email: string): string {
   return words.join(' ') || 'User'
 }
 
-export function isBootstrapAdmin(cfg: AppConfig, email: string): boolean {
+export function isBootstrapAdmin(cfg: CoreConfig, email: string): boolean {
   return cfg.BOOTSTRAP_ADMIN_EMAILS.includes(email.toLowerCase())
 }
 
-export async function findUserByEmail(db: Database, email: string): Promise<User | undefined> {
+export async function findUserByEmail(db: KitDatabase, email: string): Promise<User | undefined> {
   return db.query.users.findFirst({ where: sql`lower(${users.email}) = ${email.toLowerCase()}` })
 }
 
@@ -77,7 +81,11 @@ export async function findUserByEmail(db: Database, email: string): Promise<User
  * applies — decides. An invitation whose issuer was blocked or lost the role that issued it is no
  * invitation at all.
  */
-export async function hasPendingInvitation(db: Database, email: string): Promise<boolean> {
+export async function hasPendingInvitation(
+  db: KitDatabase,
+  roles: RoleMatrix<string>,
+  email: string
+): Promise<boolean> {
   const rows = await db
     .select({
       role: teamInvitations.role,
@@ -104,13 +112,14 @@ export async function hasPendingInvitation(db: Database, email: string): Promise
     )
   return rows.some(row =>
     issuerMayIssue(
+      roles,
       { blockedAt: row.blockedAt, isGlobalAdmin: row.isGlobalAdmin, role: row.issuerRole },
       row.role
     )
   )
 }
 
-export async function membershipCount(db: Database, userId: string): Promise<number> {
+export async function membershipCount(db: KitDatabase, userId: string): Promise<number> {
   const [row] = await db
     .select({ count: sql<number>`count(*)::int` })
     .from(tenantUsers)
@@ -119,7 +128,7 @@ export async function membershipCount(db: Database, userId: string): Promise<num
 }
 
 async function createUser(
-  db: Database,
+  db: KitDatabase,
   input: AdmitInput,
   extra: { isGlobalAdmin: boolean }
 ): Promise<User> {
@@ -142,10 +151,12 @@ async function createUser(
  * redirect-based callers can map `reason` to `/login?error=<code>`.
  */
 export async function admitUser(
-  db: Database,
-  cfg: AppConfig,
+  db: KitDatabase,
+  cfg: CoreConfig,
   input: AdmitInput,
-  logger: AdmitLogger
+  logger: AdmitLogger,
+  /** The app's units and contracts (`kit`): a first sign-in's new organisation runs their hooks. */
+  host: HostSlice<'features'>
 ): Promise<AdmitResult> {
   const email = input.email.toLowerCase()
   // Only the kit's own login earns the platform role: a plugin's IdP may assert any address.
@@ -174,7 +185,7 @@ export async function admitUser(
       user = updated ?? existing
     }
     if (bootstrap && (await membershipCount(db, user.id)) === 0) {
-      await onNoTenant(db, cfg, user, logger)
+      await onNoTenant(db, cfg, user, logger, host)
     }
     return { ok: true, user, created: false }
   }
@@ -185,7 +196,7 @@ export async function admitUser(
       { email },
       'BOOTSTRAP_ADMIN_EMAILS: created the first GLOBAL ADMIN on verified login'
     )
-    await onNoTenant(db, cfg, user, logger)
+    await onNoTenant(db, cfg, user, logger, host)
     return { ok: true, user, created: true }
   }
 
@@ -195,7 +206,7 @@ export async function admitUser(
     return { ok: true, user, created: true }
   }
 
-  if (await hasPendingInvitation(db, email)) {
+  if (await hasPendingInvitation(db, roleMatrixOf(host.units), email)) {
     // Membership comes from accepting the invitation; any SIGNUP_MODE admits an invitee.
     const user = await createUser(db, { ...input, email }, { isGlobalAdmin: false })
     return { ok: true, user, created: true }
@@ -206,7 +217,7 @@ export async function admitUser(
       return { ok: false, reason: 'not_invited' }
     case 'open': {
       const user = await createUser(db, { ...input, email }, { isGlobalAdmin: false })
-      await onNoTenant(db, cfg, user, logger)
+      await onNoTenant(db, cfg, user, logger, host)
       return { ok: true, user, created: true }
     }
     case 'approval': {
@@ -219,7 +230,7 @@ export async function admitUser(
 
 /** One pending request per email; re-login updates `userId` on the open row instead of duplicating. */
 export async function ensureAccessRequest(
-  db: Database,
+  db: KitDatabase,
   input: {
     email: string
     userId: string | null
@@ -257,27 +268,68 @@ export async function ensureAccessRequest(
 }
 
 /**
+ * A signed-in person with no organisation asks to be let in (`POST /api/access-requests`). A
+ * session only (403 `insufficient_scope` for an API key); the email is ALWAYS the caller's, never
+ * the body's. Creates or updates the one pending request for that address.
+ */
+export async function requestAccessAs(
+  scope: { db: KitDatabase; auth: Pick<AuthContext, 'session' | 'user'> },
+  input: Pick<CreateAccessRequest, 'message' | 'requestedTenantId'>
+) {
+  const { db, auth } = scope
+  assertAccountSession(auth)
+  const row = await ensureAccessRequest(db, {
+    email: auth.user.email,
+    userId: auth.user.id,
+    message: input.message ?? null,
+    requestedTenantId: input.requestedTenantId ?? null,
+  })
+  return {
+    id: row.id,
+    email: row.email,
+    userId: row.userId,
+    requestedTenantId: row.requestedTenantId,
+    message: row.message,
+    status: row.status,
+    decidedByUserId: row.decidedByUserId,
+    decidedAt: row.decidedAt,
+    createdAt: row.createdAt,
+  }
+}
+
+/**
  * What a member-less user gets:
- *   single           → join the one tenant as `member` (a bootstrap admin creates it if missing)
+ *   single           → join the one tenant at the app's join role (`member` unless its role
+ *                      declaration says otherwise; a bootstrap admin creates it if missing)
  *   multi + open     → a personal workspace as `owner`
  *   otherwise        → nothing; the session has no tenant (→ /pending or /select-tenant)
  */
+/** The role a person joins a single-tenant organisation with: the app's (`contracts.roles`). */
+function joinRoleOf(units: HostSlice<'features'>['units']): TenantRole {
+  return roleContractsOf(roleMatrixOf(units)).joinRole as TenantRole
+}
+
 export async function onNoTenant(
-  db: Database,
-  cfg: AppConfig,
+  db: KitDatabase,
+  cfg: CoreConfig,
   user: User,
-  logger: AdmitLogger
+  logger: AdmitLogger,
+  /** The app's units and contracts (`kit`): a tenant created here runs their `onTenantCreated`. */
+  host: HostSlice<'features'>
 ): Promise<string | null> {
   if (cfg.TENANCY_MODE === 'single') {
     const single = await getSingleTenant(db)
     if (!single) {
       if (!user.isGlobalAdmin) return null
       const created = await createTenantForUser(db, {
+        actor: null,
         name: cfg.APP_NAME,
         slug: 'default',
         userId: user.id,
         role: 'owner',
-        features: await platformFeatures(db, cfg),
+        config: cfg,
+        units: host.units,
+        contracts: host.contracts,
       })
       logger.warn(
         { tenantId: created.id },
@@ -287,42 +339,56 @@ export async function onNoTenant(
     }
     await db
       .insert(tenantUsers)
-      .values({ tenantId: single.id, userId: user.id, role: 'member' })
+      .values({ tenantId: single.id, userId: user.id, role: joinRoleOf(host.units) })
       .onConflictDoNothing()
-    await recordActivity(db, {
-      tenantId: single.id,
-      userId: user.id,
-      type: 'member.joined',
-      subjectType: 'TenantMember',
-      subjectId: user.id,
-      metadata: { via: 'single_tenant_auto_join' },
-    })
+    await recordActivityAs(
+      db,
+      {
+        tenantId: single.id,
+        userId: user.id,
+        type: 'member.joined',
+        subjectType: 'TenantMember',
+        subjectId: user.id,
+        metadata: { via: 'single_tenant_auto_join' },
+      },
+      null
+    )
     return single.id
   }
   if (cfg.SIGNUP_MODE === 'open') {
     const tenant = await createTenantForUser(db, {
+      actor: null,
       name: `${user.name}'s workspace`,
       userId: user.id,
       role: 'owner',
-      features: await platformFeatures(db, cfg),
+      config: cfg,
+      units: host.units,
+      contracts: host.contracts,
     })
     return tenant.id
   }
   return null
 }
 
-/** Oldest membership → the tenant a fresh session selects. */
-export async function defaultTenantFor(db: Database, userId: string): Promise<string | null> {
+/**
+ * The tenant a fresh session selects: the oldest ACTIVE membership, else the oldest suspended one
+ * (the session then answers `suspendedTenant`, and the person has nowhere else to go).
+ */
+export async function defaultTenantFor(db: KitDatabase, userId: string): Promise<string | null> {
   const [row] = await db
     .select({ tenantId: tenantUsers.tenantId })
     .from(tenantUsers)
+    .innerJoin(tenants, eq(tenants.id, tenantUsers.tenantId))
     .where(eq(tenantUsers.userId, userId))
-    .orderBy(tenantUsers.joinedAt)
+    .orderBy(sql`${tenants.status} = 'suspended'`, tenantUsers.joinedAt)
     .limit(1)
   return row?.tenantId ?? null
 }
 
-export async function listTenantSummaries(db: Database, userId: string): Promise<TenantSummary[]> {
+export async function listTenantSummaries(
+  db: KitDatabase,
+  userId: string
+): Promise<TenantSummary[]> {
   return db
     .select({ id: tenants.id, name: tenants.name, slug: tenants.slug, role: tenantUsers.role })
     .from(tenantUsers)
@@ -343,10 +409,18 @@ export function toPublicUser(user: User): SessionResponse['user'] {
   }
 }
 
+/** `suspendedTenant`, present only when there is one, so every other answer is unchanged. */
+function suspendedTenantField(summaries: TenantSummary[], id: string | null | undefined) {
+  const suspended = id ? summaries.find(t => t.id === id) : undefined
+  return suspended ? { suspendedTenant: suspended } : {}
+}
+
 export async function buildSessionResponse(
-  db: Database,
-  cfg: AppConfig,
-  auth: AuthContext
+  db: KitDatabase,
+  cfg: CoreConfig,
+  auth: AuthContext,
+  /** The session's selected organisation when it is suspended (`auth` then has no tenant). */
+  options: { suspendedTenantId?: string | null } = {}
 ): Promise<SessionResponse> {
   const summaries = await listTenantSummaries(db, auth.user.id)
   const current = auth.tenantId ? (summaries.find(t => t.id === auth.tenantId) ?? null) : null
@@ -367,6 +441,7 @@ export async function buildSessionResponse(
     features: auth.features,
     domains: auth.domains,
     accessRequest,
+    ...suspendedTenantField(summaries, options.suspendedTenantId),
     tenancyMode: cfg.TENANCY_MODE,
     signupMode: cfg.SIGNUP_MODE,
     canCreateTenant: cfg.TENANCY_MODE === 'multi' && tenantCreationRefusal(cfg, auth) === null,

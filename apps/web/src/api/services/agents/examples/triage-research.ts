@@ -34,9 +34,9 @@ import {
 import { KNOWLEDGE_TOOLS } from '@rocketflare/shared/ai/embeddings'
 import { z } from 'zod'
 import { callStructuredTool } from '../../ai/agent-loop'
+import type { SearchKnowledgeResult } from '../../ai/tools/search-knowledge'
+import type { AgentContext, AgentDefinition } from '../definition'
 import { withFanout } from '../fanout'
-import type { AgentContext, AgentDefinition } from '../registry'
-import type { SearchKnowledgeResult } from '../tools/search-knowledge'
 import { researchTopicAgent } from './research-topic'
 
 /** Passages fetched for screening. Screening is cheap; this is about the answer's context. */

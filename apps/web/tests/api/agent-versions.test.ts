@@ -13,7 +13,8 @@ import { ERROR_CODES } from '@rocketflare/shared/errors'
 import { eq } from 'drizzle-orm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { AGENTS, type AgentContext, type AnyAgentDefinition } from '@/api/services/agents/registry'
+import type { AgentContext, AnyAgentDefinition } from '@/api/services/agents/definition'
+import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import { enqueueRun, getRun, idempotentRunId, listEvents } from '@/api/services/agents/runs'
 import { claimStep, executeRun } from '@/api/services/agents/runtime'
 import { assertVersionMeta } from '@/api/services/agents/versions'
@@ -22,11 +23,14 @@ import type { ChatClient } from '@/api/services/ai/types'
 import type { Logger } from '@/api/utils/core/logger'
 import { loadConfig } from '@/config'
 import { agentRunEffects } from '@/db/schema'
+import { kitRoles } from '@/permissions/roles'
 import { FakeChatClient } from '../helpers/ai'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
-import { createTestEnv, type TestEnv } from '../mocks/bindings'
+import { testPlatform } from '../helpers/platform'
+import { createTestEnv, type TestEnv, testRuns } from '../mocks/bindings'
 
 const state: { client: ChatClient } = { client: new FakeChatClient([], 'anthropic') }
 overrideResolveChatForTests(async () => ({
@@ -61,19 +65,28 @@ function install(
 
 async function startedRun(env: TestEnv) {
   const { user, tenant } = await createTestTenantWithUser(db, 'member')
-  const { run } = await enqueueRun(db, loadConfig(env), env, {
+  const { run } = await enqueueRun(db, loadConfig(env), testRuns(env), {
+    units: testHost.units,
+    agents: agentDirectory,
     tenantId: tenant.id,
     agentKey: FIXTURE_AGENT,
     input: { text: 'hello' },
     userId: user.id,
   })
   const params = { runId: run.id, tenantId: tenant.id }
-  expect(await claimStep(db, env, fakeLogger(), params)).toBe(true)
+  expect(await claimStep(db, testPlatform(env), fakeLogger(), params, { roles: kitRoles })).toBe(
+    true
+  )
   return { run, params }
 }
 
 const execute = (env: TestEnv, params: { runId: string; tenantId: string }) =>
-  executeRun(db, loadConfig(env), env, fakeLogger(), params)
+  executeRun(db, loadConfig(env), env, fakeLogger(), params, {
+    units: testHost.units,
+    contracts: testHost.contracts,
+    platform: testPlatform(env),
+    agents: agentDirectory,
+  })
 
 describe('version pinning', () => {
   it('records meta.version at enqueue and the Worker deployment on execute', async () => {

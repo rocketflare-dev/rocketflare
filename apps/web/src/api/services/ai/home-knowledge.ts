@@ -7,16 +7,17 @@
  */
 import type { HomeKnowledge } from '@rocketflare/shared/home'
 import { and, count, desc, eq, inArray, ne, sql } from 'drizzle-orm'
-import type { Database } from '../../../db/client'
-import { documents, knowledgeFacts } from '../../../db/schema'
+import { documents, knowledgeFacts } from '../../../db/schema/pkg/ai'
+import type { AiKnowledgeDatabase } from '../../../db/schema/pkg/ai-knowledge-database'
 import type { AuthContext } from '../../types'
-import { accessScopeOf, visibleDocuments } from '../access'
+import { accessScopeOf } from '../access'
+import { visibleDocuments } from './document-visibility'
 
 /** How many documents the list shows. */
 export const HOME_RECENT_DOCUMENTS = 5
 
 export async function homeKnowledge(
-  db: Database,
+  db: AiKnowledgeDatabase,
   auth: AuthContext & { tenantId: string }
 ): Promise<HomeKnowledge | null> {
   if (!auth.ability.can('read', 'Document')) return null

@@ -1,7 +1,7 @@
 /**
  * AI trace contracts: the local span store (`ai_spans`) read back as traces, for
  * `GET /api/traces` (list) and `GET /api/traces/:id` (one trace's spans, parent-linked) and the
- * CLI's `rocketflare traces list|show`. A span is one unit of AI work — the agent/chat root, each
+ * CLI's `traces list|show`. A span is one unit of AI work — the agent/chat root, each
  * model call, each tool execution, retrieval and embeddings — with the GenAI attributes it was
  * exported with. `content` is null unless the deployment sets `OBSERVABILITY_CAPTURE_CONTENT=true`.
  * Trace ids are OTLP hex (32 chars) so the same id opens the trace in the configured backend.
@@ -9,25 +9,17 @@
 import { z } from 'zod'
 import { paginatedResponse, paginationQuerySchema } from '../pagination'
 
-export const TRACE_SPAN_KINDS = [
-  'agent',
-  'llm',
-  'tool',
-  'retrieval',
-  'embedding',
-  'job',
-  'span',
-] as const
-export const traceSpanKindSchema = z.enum(TRACE_SPAN_KINDS)
+const TRACE_SPAN_KINDS = ['agent', 'llm', 'tool', 'retrieval', 'embedding', 'job', 'span'] as const
+const traceSpanKindSchema = z.enum(TRACE_SPAN_KINDS)
 export type TraceSpanKind = z.infer<typeof traceSpanKindSchema>
 
-export const TRACE_SPAN_STATUSES = ['ok', 'error'] as const
-export const traceSpanStatusSchema = z.enum(TRACE_SPAN_STATUSES)
+const TRACE_SPAN_STATUSES = ['ok', 'error'] as const
+const traceSpanStatusSchema = z.enum(TRACE_SPAN_STATUSES)
 export type TraceSpanStatus = z.infer<typeof traceSpanStatusSchema>
 
-export const traceIdSchema = z.string().regex(/^[0-9a-f]{32}$/, 'a 32-character hex trace id')
+const traceIdSchema = z.string().regex(/^[0-9a-f]{32}$/, 'a 32-character hex trace id')
 
-export const traceSpanSchema = z.object({
+const traceSpanSchema = z.object({
   traceId: traceIdSchema,
   spanId: z.string(),
   parentSpanId: z.string().nullable(),
@@ -48,7 +40,7 @@ export const traceSpanSchema = z.object({
 })
 export type TraceSpan = z.infer<typeof traceSpanSchema>
 
-export const traceSummarySchema = z.object({
+const traceSummarySchema = z.object({
   traceId: traceIdSchema,
   /** The root span's name (`invoke_agent research-topic`), or the earliest span's while a run is live. */
   name: z.string(),

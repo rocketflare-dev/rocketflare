@@ -13,6 +13,7 @@ import {
   contextualizeBackfillResponseSchema,
   documentFacetsSchema,
 } from '@rocketflare/shared/ai/embeddings'
+import { contracts } from '@rocketflare/shared/contracts'
 import type { JobEnvelope } from '@rocketflare/shared/jobs'
 import { and, asc, eq, sql } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -26,6 +27,7 @@ import { setTenantOverride } from '@/api/services/features'
 import { buildJobEnvelope } from '@/api/services/jobs'
 import { loadConfig } from '@/config'
 import { aiUsage, chunks, documents } from '@/db/schema'
+import { kit } from '@/kit'
 import { FakeChatClient } from '../helpers/ai'
 import {
   createTestSession,
@@ -35,6 +37,8 @@ import {
   sessionCookieHeader,
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
+import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
 import { createTestEnv, stubs, type TestEnv } from '../mocks/bindings'
 
@@ -95,7 +99,7 @@ beforeEach(() => {
 async function world(options: { flag?: boolean } = {}) {
   const { user, tenant } = await createTestTenantWithUser(db, 'owner')
   if (options.flag !== false) {
-    await setTenantOverride(db, 'knowledge-context', tenant.id, true, user.id)
+    await setTenantOverride(db, contracts, 'knowledge-context', tenant.id, true, user.id)
   }
   return {
     tenantId: tenant.id,
@@ -108,9 +112,9 @@ async function addDoc(w: { tenantId: string; userId: string }, text = CONTRACT) 
   const { document } = await ingestText(
     db,
     cfg,
-    env,
+    testPlatform(env),
     { tenantId: w.tenantId, userId: w.userId, title: 'Gritting contract', text },
-    { jobs: env.JOBS_QUEUE }
+    { units: testHost.units, contracts: testHost.contracts, jobs: testPlatform(env).jobs }
   )
   return document
 }
@@ -134,9 +138,10 @@ const run = (w: { tenantId: string }, documentId: string, extra = {}) =>
   contextualizeDocument(
     db,
     cfg,
-    env,
+    testPlatform(env),
+    testHost,
     { tenantId: w.tenantId, documentId },
-    { jobs: env.JOBS_QUEUE, ...extra }
+    { jobs: testPlatform(env).jobs, ...extra }
   )
 
 describe('enqueue', () => {
@@ -237,7 +242,7 @@ describe('contextualizeDocument', () => {
     const w = await world()
     const doc = await addDoc(w)
     situating()
-    const report = await contextualizeDocument(db, cfg, env, {
+    const report = await contextualizeDocument(db, cfg, testPlatform(env), testHost, {
       tenantId: w.tenantId,
       documentId: doc.id,
       contentHash: 'not-the-current-hash',
@@ -280,9 +285,10 @@ describe('contextualizeDocument', () => {
     const report = await contextualizeDocument(
       db,
       cappedCfg,
-      capped,
+      testPlatform(capped),
+      testHost,
       { tenantId: w.tenantId, documentId: doc.id },
-      { jobs: capped.JOBS_QUEUE, now: () => new Date('2026-05-18T23:00:00Z') }
+      { jobs: testPlatform(capped).jobs, now: () => new Date('2026-05-18T23:00:00Z') }
     )
     expect(report).toMatchObject({ status: 'paused', reason: 'daily_cap', delaySeconds: 3660 })
     expect(state.client?.calls).toHaveLength(0)
@@ -302,7 +308,7 @@ describe('re-indexing', () => {
 
     // A re-embed (same text): contexts survive and are embedded again with the passage.
     stubs(env).ai?.runs.splice(0)
-    await indexDocument(db, cfg, env, w.tenantId, doc.id)
+    await indexDocument(db, cfg, testPlatform(env), w.tenantId, doc.id)
     expect((await chunksOf(w.tenantId, doc.id)).map(c => c.context)).toEqual(contexts)
     const reembedded = (stubs(env).ai?.runs ?? []).flatMap(r =>
       Array.isArray(r.inputs.text) ? (r.inputs.text as string[]) : []
@@ -315,7 +321,7 @@ describe('re-indexing', () => {
       .update(documents)
       .set({ content: edited, contentHash: 'edited' })
       .where(and(eq(documents.id, doc.id), eq(documents.tenantId, w.tenantId)))
-    await indexDocument(db, cfg, env, w.tenantId, doc.id)
+    await indexDocument(db, cfg, testPlatform(env), w.tenantId, doc.id)
     expect((await chunksOf(w.tenantId, doc.id)).every(c => c.context === null)).toBe(true)
   })
 })
@@ -336,6 +342,9 @@ describe('the job', () => {
         env,
         config: cfg,
         logger: fakeLogger(),
+        platform: testPlatform(env),
+        units: kit.units,
+        contracts: kit.contracts,
       } as JobContext
     )
     expect((await chunksOf(w.tenantId, doc.id)).every(c => c.context)).toBe(true)

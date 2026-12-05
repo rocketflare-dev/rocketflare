@@ -31,6 +31,7 @@ import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   addPlanJson,
+  BARREL_KINDS,
   BARRELS,
   buildPluginSurface,
   classifyPluginFile,
@@ -42,11 +43,12 @@ import {
   PLUGIN_MANIFEST_FILE,
   parseClaudeHookCommand,
   pluginManifestProblems,
+  removeBarrelLine,
   renderAddPlan,
   setClaudeHooks,
 } from '../../../../scripts/lib/plugin-lib.mjs'
 import { KIT } from '../../../../scripts/lib/rename-lib.mjs'
-import { withoutAddedCrons } from './added-plugins'
+import { ADDED_PLUGINS, withoutAddedCrons } from './added-plugins'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
 /**
@@ -416,6 +418,14 @@ function makeHost({ settings = false }: { settings?: boolean } = {}): string {
     'packages/shared/package.json',
   ]) {
     write(root, rel, read(REPO_ROOT, rel))
+  }
+  // The kit as it ships: a plugin installed on top of this checkout (kit.yml's CI plugins) leaves
+  // its barrel lines here, and a fixture with its id would collide with them.
+  for (const kind of BARREL_KINDS) {
+    const file = BARRELS[kind as keyof typeof BARRELS].file
+    let text = read(root, file)
+    for (const id of ADDED_PLUGINS) text = removeBarrelLine(text, kind, id)
+    write(root, file, text)
   }
   if (settings) write(root, '.claude/settings.json', KIT_SETTINGS)
   const manifest = JSON.parse(read(REPO_ROOT, '.rocketflare.json'))

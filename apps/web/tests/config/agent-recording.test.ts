@@ -8,6 +8,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
+import type { AgentEvent } from '@/api/services/agents/definition'
 import { attemptKeys } from '@/api/services/agents/keys'
 import {
   answerShape,
@@ -15,7 +16,6 @@ import {
   RECORDED_INPUT_CHARS,
   recordingChatClient,
 } from '@/api/services/agents/recording'
-import type { AgentEvent } from '@/api/services/agents/registry'
 import {
   runToolLoop,
   type Tool,
@@ -24,7 +24,7 @@ import {
 } from '@/api/services/ai/agent-loop'
 import { AiError } from '@/api/services/ai/errors'
 import type { ChatParams } from '@/api/services/ai/types'
-import { FakeChatClient } from '../helpers/ai'
+import { ADMIT_ALL, FakeChatClient } from '../helpers/ai'
 
 function recorder() {
   const events: AgentEvent[] = []
@@ -226,6 +226,7 @@ describe('runToolLoop and the journal sink', () => {
   it('records through the sink when the loop has no onEvent — the terminal tool skipped', async () => {
     const seen: ToolLoopEvent[] = []
     await runToolLoop(new FakeChatClient(script), {
+      admission: ADMIT_ALL,
       model: 'm',
       system: 's',
       messages: [{ role: 'user', content: 'go' }],
@@ -243,6 +244,7 @@ describe('runToolLoop and the journal sink', () => {
     const sink: ToolLoopEvent[] = []
     const own: ToolLoopEvent[] = []
     await runToolLoop(new FakeChatClient(script), {
+      admission: ADMIT_ALL,
       model: 'm',
       system: 's',
       messages: [{ role: 'user', content: 'go' }],

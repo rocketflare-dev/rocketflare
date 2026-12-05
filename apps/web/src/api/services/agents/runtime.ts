@@ -1,6 +1,6 @@
 /**
- * The agent runtime — the bodies of the three Workflow steps, kept as plain functions
- * over `(db, cfg, env, logger, params)` so tests drive them against Postgres with no platform:
+ * The agent runtime — the bodies of the three Workflow steps, kept as plain functions over
+ * `(db, platform | cfg, …, logger, params)` so tests drive them against Postgres with a fake one:
  *   claimStep   — `claimRun` (row is the gate) + a `status: running` event. `false` = nothing to do.
  *   executeRun  — resolve the client for `meta.promptKey` (per-agent model assignment applies),
  *                 `withAgentTrace` + `traceChatClient`, build the `AgentContext`, run the agent,
@@ -26,18 +26,27 @@
  * attempt's; `AgentBudgetExceededError` settles `failed` with event code `agent_budget_exceeded`
  * and is never retried.
  */
-import { type AgentRunStatus, isRunActive } from '@rocketflare/shared/ai/agents'
+
 import type { AgentSteeringNote } from '@rocketflare/shared/ai/interrupts'
 import { rejectionFor, steeringNoteDataSchema } from '@rocketflare/shared/ai/interrupts'
 import { ERROR_CODES } from '@rocketflare/shared/errors'
+import { type AgentRunStatus, isRunActive } from '@rocketflare/shared/kit/agents'
+import type { KitContracts } from '@rocketflare/shared/kit/contracts'
+import { unitEntityProblem } from '@rocketflare/shared/kit/realtime'
 import { and, asc, eq } from 'drizzle-orm'
-import type { AppConfig } from '../../../config'
-import type { Database } from '../../../db/client'
-import { agentRunEvents, tenants } from '../../../db/schema'
+import { asAppDatabase } from '../../../db/client'
+import { agentRunEvents } from '../../../db/schema/pkg/agents'
+import type { AgentsDatabase } from '../../../db/schema/pkg/agents-database'
+import { tenants } from '../../../db/schema/pkg/core'
+import { asAppConfig } from '../../../kit-config/registry'
+import { roleMatrixOf } from '../../../permissions/abilities'
+import type { RoleMatrix } from '../../../permissions/roles'
+import type { Platform, RealtimeHub } from '../../../platform/types'
 import { ATTR, rootAttributes } from '../../observability/genai-attributes'
 import { databaseSpanStore } from '../../observability/span-store'
 import { rootSpanIdForRun, traceIdForRun } from '../../observability/trace-ids'
-import { traceChatClient, tracerFor, withAgentTrace } from '../../observability/tracing'
+import { tracerFor, withAgentTrace } from '../../observability/tracing'
+import type { CoreUnit } from '../../units'
 import { classifyInfrastructureError } from '../../utils/core/errors'
 import type { Logger } from '../../utils/core/logger'
 import {
@@ -46,15 +55,22 @@ import {
   StructuredOutputError,
   type ToolApproval,
   ToolLoopExhaustedError,
+  ToolLoopNotAdmittedError,
 } from '../ai/agent-loop'
-import { AiError, describeAiError, redactSecrets } from '../ai/errors'
+import { AiError, AiNotConfiguredError, describeAiError, redactSecrets } from '../ai/errors'
 import { DECISIONS_FALLBACK_PROMPT_KEY, resolveChat, resolveDecisions } from '../ai/resolve'
-import type { AiEnv } from '../ai/types'
+import { toolsFor } from '../ai/tools'
+import { ToolEgressUnansweredError } from '../ai/tools/egress-required'
+import { AgentAutonomyExceededError, AgentTrifectaError } from '../ai/tools/governance'
+import { requesterUrlsForRun } from '../ai/tools/requester-urls'
+import { traceChatClient } from '../ai/tracing'
+import type { ChatClient } from '../ai/types'
 import { chainRunBudget, resolveBudgetChain } from '../budgets'
 import { isUnitOff, unitsOff } from '../domain-switch'
+import { platformActingAs } from '../job-actor'
 import { runRequester } from '../member-ability'
 import { type RegistryPromptKey, resolvePrompt } from '../prompts'
-import type { HubEnv, Realtime } from '../realtime'
+import { nudge, type Realtime, realtimeEvent } from '../realtime'
 import { toAgentArtifact, upsertArtifact } from './artifacts'
 import { auditedTools, type ToolAuditDeps } from './audit'
 import { tenantAutonomyFor } from './autonomy-limits'
@@ -67,14 +83,22 @@ import {
   createSpawn,
   wakeParent,
 } from './children'
+import type { AgentsConfig } from './config'
 import { createDecide } from './decisions'
+import type {
+  AgentContext,
+  AgentDirectory,
+  AgentEvent,
+  AgentRunEnv,
+  AnyAgentDefinition,
+} from './definition'
 import { withFanout } from './fanout'
 import { askTiming, notifyApprovers } from './hitl'
 import { approvalsForRun, expireInterrupts, requestInterrupt } from './interrupts'
 import { attemptKeys, EffectKeyConflictError, effectKey } from './keys'
+import { runLoopAdmission } from './loop-admission'
 import { loopEventSink, recordingChatClient } from './recording'
-import type { AgentEvent, AgentRunEnv } from './registry'
-import { getAgent } from './registry'
+import { runActor } from './run-actor'
 import {
   AgentCancelledError,
   type AgentRunParams,
@@ -94,23 +118,31 @@ import {
   runOnce,
   saveCheckpoint,
 } from './runs'
-import { toolsFor } from './tools'
-import { ToolEgressUnansweredError } from './tools/egress-required'
-import {
-  AgentAutonomyExceededError,
-  AgentTrifectaError,
-  admitAgentTools,
-  tightenTools,
-} from './tools/governance'
-import { requesterUrlsForRun } from './tools/requester-urls'
+import { nudgeSubject, subjectOf } from './subject'
 import { createTurnJournal } from './turns'
 import { checkRunVersion } from './versions'
 
 /** `step.do('execute', { retries: { limit } })` — the runtime counts attempts against the same number. */
 export const EXECUTE_RETRIES = 2
 
-/** Everything the runtime reads from the Worker env: hub (nudges), AI binding, queue (ingest). */
-export type RuntimeEnv = HubEnv & AiEnv & AgentRunEnv
+/**
+ * What the runtime hands the agent as `ctx.env` (and its tools): the bindings an agent may read.
+ * Everything the runtime itself needs comes from the run's platform ({@link RunPlatform}).
+ */
+export type RuntimeEnv = AgentRunEnv
+
+/**
+ * The run's capabilities: the platform its engine built once for this `run()` and handed to every
+ * step (`workflows/agent-run-body.ts`). `realtime` takes the step's nudges, `ai` answers the
+ * agent's models when no keyed provider does, `runs` starts and wakes other runs (`ctx.spawn`, a
+ * version `rerun`, a parent woken by its child), `versionId` is recorded on the row, and `storage`
+ * and `jobs` answer the agent's plugin context (`storage()`, `emit`). Each is required and may be
+ * `null`: no nudges, keyed providers only, no engine (a spawn is a 503).
+ */
+export type RunPlatform = Pick<
+  Platform,
+  'ai' | 'realtime' | 'runs' | 'versionId' | 'storage' | 'jobs'
+>
 
 export interface ExecuteOutcome {
   runId: string
@@ -129,10 +161,10 @@ export interface ExecuteOutcome {
  * A `Realtime` for a Workflow step: nudges are collected and awaited by `settle()` at the end of
  * the step (everything in a step is awaited; there is no `waitUntil`). A failed nudge is logged.
  */
-export function createStepRealtime(env: HubEnv, logger: Logger) {
+export function createStepRealtime(hub: RealtimeHub | null | undefined, logger: Logger) {
   const pending: Promise<unknown>[] = []
   const realtime: Realtime = {
-    env,
+    hub: hub ?? null,
     defer: fn => {
       pending.push(fn().catch(err => logger.warn({ err }, 'agent-run: nudge failed')))
     },
@@ -142,7 +174,7 @@ export function createStepRealtime(env: HubEnv, logger: Logger) {
 
 /** Per-run event writer: continues `seq` from the last stored event; never throws. */
 export async function createEmitter(
-  db: Database,
+  db: AgentsDatabase,
   params: AgentRunParams,
   realtime: Realtime,
   logger: Logger
@@ -160,23 +192,29 @@ export async function createEmitter(
 
 /** Step 1: claim the row. `false` when the run was cancelled while queued (or already settled). */
 export async function claimStep(
-  db: Database,
-  env: RuntimeEnv,
+  db: AgentsDatabase,
+  /** Where the claim's `status: running` nudge goes. */
+  platform: Pick<Platform, 'realtime'>,
   logger: Logger,
   params: AgentRunParams,
-  /** Given by the workflow's claim step: the FIRST claim records the run's `run started` span. */
-  trace?: { cfg: AppConfig }
+  options: {
+    /** Given by the workflow's claim step: the FIRST claim records the run's `run started` span. */
+    cfg?: AgentsConfig
+    /** The app's role matrix (`roleMatrixOf(units)`): who hears the run's subject change. */
+    roles: RoleMatrix<string>
+  }
 ): Promise<boolean> {
   const row = await claimRun(db, params.tenantId, params.runId)
   if (!row) {
     logger.info(params, 'agent-run: nothing to claim (settled before start)')
     return false
   }
-  const { realtime, settle } = createStepRealtime(env, logger)
+  const { realtime, settle } = createStepRealtime(platform.realtime, logger)
   const emit = await createEmitter(db, params, realtime, logger)
   await emit({ type: 'status', data: { status: 'running', attempt: row.attempt } })
+  nudgeSubject(db, realtime, row, options.roles)
   await settle()
-  if (trace && row.attempt === 1) await recordRunStarted(db, trace.cfg, logger, row)
+  if (options.cfg && row.attempt === 1) await recordRunStarted(db, options.cfg, logger, row)
   return true
 }
 
@@ -198,8 +236,8 @@ function runConversation(runId: string) {
  * Never throws.
  */
 export async function recordRunStarted(
-  db: Database,
-  cfg: AppConfig,
+  db: AgentsDatabase,
+  cfg: AgentsConfig,
   logger: Logger,
   run: { id: string; tenantId: string; agentKey: string; requestedByUserId: string | null }
 ): Promise<void> {
@@ -242,6 +280,8 @@ export function isRetryableRunError(err: unknown): boolean {
   if (err instanceof AgentTrifectaError) return false
   // A tool with no `egress` answer is missing it on every attempt.
   if (err instanceof ToolEgressUnansweredError) return false
+  // A loop built without an admission is built the same way on every attempt.
+  if (err instanceof ToolLoopNotAdmittedError) return false
   // Neither interrupt type is a fault, and retrying either one re-asks a person who has already
   // been asked — or, worse, one who has already said no. They are handled by their own catch arms
   // above this classification; answering `true` here would let a step retry overtake them.
@@ -256,6 +296,39 @@ export function describeRunError(err: unknown): string {
 }
 
 /**
+ * `ctx.chat` for a run whose tenant has no chat provider. Reading the model or the provider, or
+ * calling the client, throws the resolver's own `AiNotConfiguredError` — the run fails with the
+ * sentence it always did — while an agent that never touches them runs. The per-call cap is
+ * configuration, so it reads normally. Unwrapped: no call is recorded, metered or traced, because
+ * none is made.
+ */
+export function unconfiguredChat(
+  err: AiNotConfiguredError,
+  maxOutputTokens: number
+): AgentContext['chat'] {
+  const refuse = (): never => {
+    throw err
+  }
+  const client: ChatClient = {
+    get provider() {
+      return refuse()
+    },
+    complete: async () => refuse(),
+    // biome-ignore lint/correctness/useYield: it refuses before the first delta
+    stream: async function* () {
+      refuse()
+    },
+  }
+  return {
+    client,
+    get model() {
+      return refuse()
+    },
+    maxOutputTokens,
+  }
+}
+
+/**
  * Steering notes this run has not been handed yet, in the order they were sent, marked delivered as
  * they are read. The cursor is the EXISTING `agent_run_effects` ledger keyed `steering:<eventId>`,
  * which is why steering needs no table of its own: the note is an `agent_run_events`
@@ -264,7 +337,7 @@ export function describeRunError(err: unknown): string {
  * A note whose `data` no longer parses is CLAIMED and skipped rather than retried forever.
  */
 export async function takeSteeringNotes(
-  db: Database,
+  db: AgentsDatabase,
   tenantId: string,
   runId: string
 ): Promise<AgentSteeringNote[]> {
@@ -289,6 +362,9 @@ export async function takeSteeringNotes(
   return notes
 }
 
+/** Who a run acts as (`./run-actor.ts`). */
+export { runActor }
+
 function spawnOf(spawner: ReturnType<typeof createSpawn> | undefined) {
   if (!spawner) throw new Error('ctx.spawn before the run meter exists')
   return spawner
@@ -296,17 +372,28 @@ function spawnOf(spawner: ReturnType<typeof createSpawn> | undefined) {
 
 /** Step 2: run the agent. Returns the terminal outcome, or throws ONLY to request a step retry. */
 export async function executeRun(
-  db: Database,
-  cfg: AppConfig,
+  db: AgentsDatabase,
+  cfg: AgentsConfig,
   env: RuntimeEnv,
   logger: Logger,
   params: AgentRunParams,
-  /** The Workflow round (`execute#N`) — names this step's span. */
   options: {
+    /** The app's agents (`registry.ts` `agentDirectory`): the run's definition, its children's. */
+    agents: AgentDirectory<AnyAgentDefinition>
+    /** The run's platform ({@link RunPlatform}). Required; each member may be `null`. */
+    platform: RunPlatform
+    /**
+     * The app's units (`kit.units`): the requester's doors, the tools and knowledge sources the run
+     * may see, its prompts and its unit's spend caps — read from this list, never a barrel.
+     */
+    units: readonly CoreUnit[]
+    /** The app's contracts (`kit.contracts`), beside `units`: the requester's features resolve over them. */
+    contracts: KitContracts
+    /** The Workflow round (`execute#N`) — names this step's span. */
     round?: number
     /** How often the attempt reads its row for a cancel; `CANCEL_POLL_MS` unless a test lowers it. */
     cancelPollMs?: number
-  } = {}
+  }
 ): Promise<ExecuteOutcome> {
   const { tenantId, runId } = params
   const run = await getRun(db, tenantId, runId)
@@ -314,8 +401,11 @@ export async function executeRun(
   if (run.status !== 'running') {
     return { runId, status: run.status === 'queued' ? 'skipped' : run.status }
   }
-  const agent = getAgent(run.agentKey)
-  const { realtime, settle } = createStepRealtime(env, logger)
+  const { agents, units, contracts } = options
+  // A key no installed unit declares (a removed plugin's run) fails the run inside the `try`
+  // below, on its first read of `agent.meta`, as it always has.
+  const agent = agents.get(run.agentKey) as AnyAgentDefinition
+  const { realtime, settle } = createStepRealtime(options.platform.realtime, logger)
   const emit = await createEmitter(db, params, realtime, logger)
   // Flushed in `finally`, while this step's client is still open — no `waitUntil` in a step.
   const tracer = tracerFor(cfg, { logger, store: databaseSpanStore(db) })
@@ -354,12 +444,33 @@ export async function executeRun(
     await checkCancelled()
     // Before anything is asked: a run that recorded another `meta.version` meets the agent's
     // `onVersionChange` here, and `fail` / `rerun` settle it without running the agent.
-    const version = await checkRunVersion(db, cfg, env, logger, run, agent.meta, emit)
+    const version = await checkRunVersion(
+      db,
+      cfg,
+      options.platform,
+      logger,
+      agents,
+      units,
+      run,
+      agent.meta,
+      emit
+    )
     if (version.settled) return { runId, ...version.settled }
     const input = agent.meta.inputSchema.parse(run.input)
-    const resolved = await resolveChat(db, cfg, env, tenantId, { promptKey: agent.meta.promptKey })
-    const requester = await runRequester(db, cfg, tenantId, run.requestedByUserId)
+    // An agent that calls no model needs no provider: with none, the run goes on and `ctx.chat`
+    // answers the resolver's own 503 at its first use, so an agent that does call it fails as before.
+    const resolved = await resolveChat(db, cfg, options.platform, tenantId, {
+      promptKey: agent.meta.promptKey,
+    }).catch((err: unknown) => {
+      if (err instanceof AiNotConfiguredError) return err
+      throw err
+    })
+    const requester = await runRequester(db, cfg, options, tenantId, run.requestedByUserId)
     const toolScope = requester.scope
+    // Who the run acts as: the requester while they still may, else its unit's system actor.
+    const actor = runActor(run, requester.actor)
+    // What the agent and its tools enqueue is stamped with that actor, as a request's is.
+    const actingPlatform = platformActingAs(options.platform, actor)
     // Answers to this run's gated tool calls, read ONCE per attempt and handed to the agent as
     // `ctx.approvals`. The agent never queries for them, so there is one set of approval rules.
     const approvals: ReadonlyMap<string, ToolApproval> = await approvalsForRun(db, tenantId, runId)
@@ -379,12 +490,21 @@ export async function executeRun(
       // the run, the agent's and its domain's daily caps (overrides included) join the chain.
       budget: chainRunBudget(
         budgetFor(cfg, agent.meta.budget, run.budget),
-        await resolveBudgetChain(db, cfg, tenantId, agent.meta.key, run.domain)
+        await resolveBudgetChain(db, cfg, agents, units, tenantId, agent.meta.key, run.domain)
       ),
-      billedToPlatform: resolved.billedToPlatform,
+      billedToPlatform: !(resolved instanceof AiNotConfiguredError) && resolved.billedToPlatform,
       logger,
     })
-    spawner = createSpawn({ db, cfg, env, run, meter, logger })
+    spawner = createSpawn({
+      db,
+      cfg,
+      runs: options.platform.runs,
+      agents,
+      units,
+      run,
+      meter,
+      logger,
+    })
     const output = await withAgentTrace(
       agent.meta.key,
       {
@@ -395,7 +515,7 @@ export async function executeRun(
         tags: ['agent', agent.meta.key],
         metadata: {
           attempt: run.attempt,
-          model: resolved.model,
+          ...(!(resolved instanceof AiNotConfiguredError) && { model: resolved.model }),
           // A child's trace says whose it is: the parent run and the parent's trace.
           ...(run.parentRunId && {
             parent_run_id: run.parentRunId,
@@ -414,20 +534,32 @@ export async function executeRun(
         trace.setAttributes(runConversation(runId))
         // Metered OUTSIDE the trace wrapper, so a call the budget refuses opens no span; recorded
         // outside the meter, so a refused call still shows on the timeline as the failure it was.
-        const client = abortableChatClient(
-          recordingChatClient(
-            meterChatClient(
-              traceChatClient(resolved.client, trace, { provider: resolved.provider }, tracer),
-              meter
-            ),
-            emit,
-            { invocation: `${options.round ?? 0}.${crypto.randomUUID().slice(0, 8)}` }
-          ),
-          cancel.signal
-        )
+        const chat =
+          resolved instanceof AiNotConfiguredError
+            ? unconfiguredChat(resolved, cfg.AGENT_MAX_OUTPUT_TOKENS)
+            : {
+                client: abortableChatClient(
+                  recordingChatClient(
+                    meterChatClient(
+                      traceChatClient(
+                        resolved.client,
+                        trace,
+                        { provider: resolved.provider },
+                        tracer
+                      ),
+                      meter
+                    ),
+                    emit,
+                    { invocation: `${options.round ?? 0}.${crypto.randomUUID().slice(0, 8)}` }
+                  ),
+                  cancel.signal
+                ),
+                model: resolved.model,
+                maxOutputTokens: resolved.maxOutputTokens,
+              }
         // The organisation's autonomy limit on this agent (its own row or its unit's), read at
         // every attempt so a change reaches a resumed run too.
-        const tenantLimit = await tenantAutonomyFor(db, tenantId, agent.meta.key)
+        const tenantLimit = await tenantAutonomyFor(db, agents, tenantId, agent.meta.key)
         const toolAudit: ToolAuditDeps = {
           db,
           tenantId,
@@ -435,33 +567,52 @@ export async function executeRun(
           agentKey: agent.meta.key,
           domain: run.domain,
           actorUserId: run.requestedByUserId,
+          actor,
           approvals,
           fullArgs: cfg.AGENT_AUDIT_FULL_ARGS,
           logger,
         }
         const ctx = withFanout({
-          db,
-          cfg,
+          db: asAppDatabase(db),
+          cfg: asAppConfig(cfg),
           env,
+          platform: actingPlatform,
+          units,
+          contracts,
           logger: logger.child({ runId, agentKey: agent.meta.key }),
           tracer,
           tenantId,
           runId,
           userId: run.requestedByUserId,
+          actor,
+          subject: subjectOf(run),
           input,
           emit,
+          nudge: (entity, id) => {
+            // The agent's own unit's entities only: one unit never invalidates another's screens.
+            const problem = unitEntityProblem(run.domain, entity)
+            if (problem) throw new Error(`ctx.nudge: ${problem}`)
+            nudge(
+              realtime,
+              realtimeEvent('entity.changed', tenantId, { entity, ...(id && { id }) })
+            )
+          },
           checkCancelled,
           signal: cancel.signal,
-          chat: { client, model: resolved.model, maxOutputTokens: resolved.maxOutputTokens },
+          chat,
           // Built here, at EXECUTE time, from the run's requester — current membership, not
           // a snapshot taken when the run was enqueued. No requester ("system") reads tenant-wide
           // documents only, never an owner's restricted ones.
           // Every execution is in the audit record — written before the handler runs.
           tools: auditedTools(
             await toolsFor('agents', {
-              db,
-              cfg,
+              db: asAppDatabase(db),
+              cfg: asAppConfig(cfg),
               env,
+              platform: actingPlatform,
+              units,
+              contracts,
+              actor,
               scope: toolScope,
               can: requester.can,
               ...(requester.requester
@@ -486,15 +637,13 @@ export async function executeRun(
           journal: {
             ...createTurnJournal(db, tenantId, runId),
             onEvent: loopEventSink(emit),
-            // Refuses a loop above `maxAutonomy` (or the organisation's limit) before its first
-            // turn; under a limit, every write or egress tool the loop runs asks a person first.
-            admit: tools => {
-              admitAgentTools(agent.meta, tools, logger.child({ runId }), tenantLimit)
-            },
-            auditTools: tools => tightenTools(auditedTools(tools, toolAudit), tenantLimit),
             // A source rule's 'user' source: the URLs in the input the requester submitted.
             requesterUrls: requesterUrlsForRun(run, input),
           },
+          // Every tool loop, with a journal or without: refused above `maxAutonomy` (or the
+          // organisation's limit), or holding the trifecta, before its first turn; under a limit,
+          // every write or egress tool the loop runs asks a person first.
+          admission: runLoopAdmission(agent.meta, tenantLimit, toolAudit, logger.child({ runId })),
           spawn: (key, agentKey, input) => spawnOf(spawner).spawn(key, agentKey, input),
           approvals,
           interrupt: async ask => {
@@ -545,13 +694,20 @@ export async function executeRun(
             tenantId,
             runId,
             userId: run.requestedByUserId,
+            actor,
             agentKey: agent.meta.key,
             resolve: async () =>
-              resolveDecisions(db, cfg, env, tenantId, {
-                fallbackSystem: await resolvePrompt(db, tenantId, DECISIONS_FALLBACK_PROMPT_KEY, {
-                  appName: cfg.APP_NAME,
-                  tenantName: tenant?.name ?? '',
-                }),
+              resolveDecisions(db, cfg, options.platform, tenantId, {
+                fallbackSystem: await resolvePrompt(
+                  db,
+                  units,
+                  tenantId,
+                  DECISIONS_FALLBACK_PROMPT_KEY,
+                  {
+                    appName: cfg.APP_NAME,
+                    tenantName: tenant?.name ?? '',
+                  }
+                ),
                 // Metered like `ctx.chat.client`, but on who pays for the `agent-decide` model.
                 wrapChat: (chatClient, chat) =>
                   abortableChatClient(
@@ -583,11 +739,17 @@ export async function executeRun(
             return toAgentArtifact(row)
           },
           prompt: (vars, promptKey) =>
-            resolvePrompt(db, tenantId, promptKey ?? (agent.meta.promptKey as RegistryPromptKey), {
-              appName: cfg.APP_NAME,
-              tenantName: tenant?.name ?? '',
-              ...vars,
-            }),
+            resolvePrompt(
+              db,
+              units,
+              tenantId,
+              promptKey ?? (agent.meta.promptKey as RegistryPromptKey),
+              {
+                appName: cfg.APP_NAME,
+                tenantName: tenant?.name ?? '',
+                ...vars,
+              }
+            ),
           step: (key, label, status, detail) =>
             emit({ type: 'step', data: { key, label, status, ...(detail ? { detail } : {}) } }),
           recordUsage: call => meter.record(call),
@@ -624,7 +786,7 @@ export async function executeRun(
         data: { status: 'awaiting_input', reason: 'child', childRunId: err.childRunId },
       })
       // A child that settled before the park could not wake us; do it now, as an answer would.
-      await wakeParent(db, env, tenantId, runId, realtime)
+      await wakeParent(db, options.platform.runs, tenantId, runId, realtime)
       return { runId, status: 'awaiting_input' }
     }
     if (err instanceof ChildRunFailedError) {
@@ -686,7 +848,15 @@ export async function executeRun(
         // re-notifying everybody who was told the first time.
         if (await claimEffect(db, tenantId, runId, `notify:${row.id}`)) {
           try {
-            await notifyApprovers(db, run, agentTitle, approverPolicy, row, realtime)
+            await notifyApprovers(
+              db,
+              run,
+              agentTitle,
+              approverPolicy,
+              row,
+              realtime,
+              roleMatrixOf(units)
+            )
           } catch (notifyErr) {
             logger.warn({ err: notifyErr }, 'agent-run: could not notify approvers')
           }
@@ -801,6 +971,18 @@ export async function executeRun(
       await emit({ type: 'status', data: { status: 'failed' } })
       return { runId, status: 'failed', error: err.message }
     }
+    if (err instanceof ToolLoopNotAdmittedError) {
+      // Refused before the loop's first turn: its tools were never judged, so none ran. A bug in
+      // the agent (it built a loop without `admission: ctx.admission`), not a fault.
+      logger.error({ agentKey: run.agentKey }, 'agent-run: refused — a tool loop without admission')
+      await failRun(db, tenantId, runId, err.message)
+      await emit({
+        type: 'error',
+        data: { message: err.message, attempt: run.attempt, willRetry: false, code: err.code },
+      })
+      await emit({ type: 'status', data: { status: 'failed' } })
+      return { runId, status: 'failed', error: err.message }
+    }
     if (err instanceof ToolLoopExhaustedError) {
       // The same shape as a budget: a reason a person can act on (loosen the policy), not a fault.
       await failRun(db, tenantId, runId, err.message)
@@ -836,6 +1018,8 @@ export async function executeRun(
     return { runId, status: 'failed', error: message }
   } finally {
     cancel.stop()
+    // Every exit of the step — a settle, a park, a retry — is a state change its subject hears.
+    nudgeSubject(db, realtime, run, roleMatrixOf(units))
     await settle()
     await tracer.flush()
   }
@@ -858,19 +1042,21 @@ export async function executeRun(
  * call finds a settled row and only nudges.
  */
 export async function finishStep(
-  db: Database,
-  env: RuntimeEnv,
+  db: AgentsDatabase,
+  /** Where the last nudges go, and the engine that wakes a parent this run's settle releases. */
+  platform: Pick<Platform, 'realtime' | 'runs'>,
   logger: Logger,
   params: AgentRunParams,
-  outcome?: ExecuteOutcome,
+  outcome: ExecuteOutcome | undefined,
   /**
    * Given ONLY by the workflow's final `finish` step, which records the run's root span
    * (`invoke_agent <key>`) — the expiry arm calls this too, and one root per run is the point.
+   * `roles` is the app's role matrix (`roleMatrixOf(units)`): who hears the run's subject change.
    */
-  trace?: { cfg: AppConfig }
+  options: { cfg?: AgentsConfig; roles: RoleMatrix<string> }
 ): Promise<ExecuteOutcome> {
   const { tenantId, runId } = params
-  const { realtime, settle } = createStepRealtime(env, logger)
+  const { realtime, settle } = createStepRealtime(platform.realtime, logger)
   let row = await getRun(db, tenantId, runId)
   // The workflow is ENDING. A row still parked at this point can never be woken — the instance
   // that would have heard the answer is finishing — so the open asks go either way.
@@ -893,14 +1079,16 @@ export async function finishStep(
     await emit({ type: 'status', data: { status: 'cancelled', reason: 'expired' } })
   }
   nudgeRun(realtime, tenantId, runId)
+  if (row) nudgeSubject(db, realtime, row, options.roles)
   if (row && !isRunActive(row.status)) {
     // A run that did not succeed takes its active children with it; one that did has none left.
-    if (row.status !== 'succeeded') await cancelChildren(db, env, tenantId, runId, realtime)
+    if (row.status !== 'succeeded')
+      await cancelChildren(db, platform.runs, tenantId, runId, options.roles, realtime)
     // A child's settle is what wakes the parent parked on it.
-    if (row.parentRunId) await wakeParent(db, env, tenantId, row.parentRunId, realtime)
+    if (row.parentRunId) await wakeParent(db, platform.runs, tenantId, row.parentRunId, realtime)
   }
   await settle()
-  if (trace && row) await recordRunRoot(db, trace.cfg, logger, row)
+  if (options.cfg && row) await recordRunRoot(db, options.cfg, logger, row)
   return {
     runId,
     status: row?.status ?? outcome?.status ?? 'failed',
@@ -915,8 +1103,8 @@ export async function finishStep(
  * own Worker invocation — already point at it. Never throws: a trace is not worth a failed step.
  */
 export async function recordRunRoot(
-  db: Database,
-  cfg: AppConfig,
+  db: AgentsDatabase,
+  cfg: AgentsConfig,
   logger: Logger,
   run: {
     id: string

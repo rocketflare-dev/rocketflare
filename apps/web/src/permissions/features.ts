@@ -13,9 +13,16 @@
  * `cubesFor`, `listTemplates`, the nav — reads the array it returns. A third source (a per-plan
  * entitlement, say) would be unioned in here and nothing else would change.
  */
-import { evaluateFeatures, type FeatureFlagEvaluation } from '@rocketflare/shared/features'
-import type { FeatureName } from '@rocketflare/shared/permissions'
-import type { AppConfig } from '../config'
+
+import {
+  evaluateFeaturesIn,
+  type FeatureFlagEvaluationBase,
+  type FeatureName,
+} from '@rocketflare/shared/kit/features'
+import type { CoreUnit } from '../api/units'
+import type { CoreConfig } from '../kit-config/core'
+import { asAppConfig } from '../kit-config/registry'
+import type { HostSlice } from '../platform/host'
 
 /**
  * **A feature flag is configuration, not a permission, and is deliberately NOT read through CASL.**
@@ -36,17 +43,14 @@ export function hasFeature(features: readonly string[], name: FeatureName): bool
 }
 
 /**
- * The keys this deployment ships: `FEATURES_ENABLED` plus what each plugin's own config switches
- * on (`ServerPlugin.deploymentFeatures`).
- *
- * **The barrel is reached through a function-scope `import()`, and the static import is the trap.**
- * `plugins/api` reaches this file before it has evaluated `./http` (through `./ai` and `./auth`), so
- * a static import runs every plugin's routers while `createRouter` is still `undefined`. It shows
- * only with a second plugin installed, which is why `tests/config/plugins.test.ts` pins it.
+ * The keys this deployment ships: `FEATURES_ENABLED` plus what each unit's own config switches on
+ * (`deploymentFeatures` on a unit of `units`, the app's `kit.units`). Pure over what it is handed.
  */
-export async function deploymentFeatures(cfg: AppConfig): Promise<readonly string[]> {
-  const { serverUnits } = await import('../units/server')
-  return [...cfg.FEATURES_ENABLED, ...serverUnits.flatMap(p => p.deploymentFeatures?.(cfg) ?? [])]
+export function deploymentFeatures(cfg: CoreConfig, units: readonly CoreUnit[]): readonly string[] {
+  return [
+    ...cfg.FEATURES_ENABLED,
+    ...units.flatMap(u => u.deploymentFeatures?.(asAppConfig(cfg)) ?? []),
+  ]
 }
 
 /** Who the flags are being resolved for. Either id may be absent (a session with no membership). */
@@ -58,22 +62,25 @@ export interface FeatureSubjectContext {
 /**
  * The features this request may use. `rows` is the stored rollout state for the active tenant, as
  * the auth path read it; an empty array is correct rather than an error — a flag with no row falls
- * back to its registry default, so a fresh database is simply every flag at its default.
+ * back to its registry default, so a fresh database is simply every flag at its default. A row
+ * whose key has left the registry is inert: evaluation iterates the registry, not the rows.
  *
+ * The registry and the units are the app's, handed in as one `host` (`kit`, `hostOf(c)`).
  * Order is stable (`FEATURE_KEYS`) so tests can compare arrays.
  */
 export async function resolveFeatures(
-  cfg: AppConfig,
-  rows: readonly FeatureFlagEvaluation[],
+  cfg: CoreConfig,
+  host: HostSlice<'features'>,
+  rows: readonly FeatureFlagEvaluationBase[],
   subject: FeatureSubjectContext
 ): Promise<FeatureName[]> {
   // No organisation, no answer. Every gated surface is tenant-scoped, so a session that has not
   // chosen one has nothing a feature could be on FOR — and this keeps "no membership means no
   // permissions" literally true, which `auth-session` asserts on the packed rules.
   if (!subject.tenantId) return []
-  return evaluateFeatures(rows, {
+  return evaluateFeaturesIn(host.contracts.features.FEATURE_FLAGS, rows, {
     tenantId: subject.tenantId,
     userId: subject.userId,
-    environmentEnabled: await deploymentFeatures(cfg),
+    environmentEnabled: deploymentFeatures(cfg, host.units),
   })
 }

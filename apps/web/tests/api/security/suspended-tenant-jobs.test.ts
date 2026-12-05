@@ -17,8 +17,11 @@ import { buildJobEnvelope } from '@/api/services/jobs'
 import type { Logger } from '@/api/utils/core/logger'
 import { loadConfig } from '@/config'
 import { activityEvents, chunks, documents } from '@/db/schema'
+import { kit } from '@/kit'
 import { createTestTenantWithUser, createTestUser } from '../../helpers/auth'
 import { setupTestDatabase } from '../../helpers/db'
+import { testHost } from '../../helpers/entry-points'
+import { testPlatform } from '../../helpers/platform'
 import { createTestEnv, stubs } from '../../mocks/bindings'
 
 const db = setupTestDatabase()
@@ -45,7 +48,15 @@ async function consume(env: ReturnType<typeof createTestEnv>, body: unknown) {
   const logger = fakeLogger()
   await processJobsBatch(
     { queue: 'rocketflare-jobs', messages: [msg], ackAll: vi.fn(), retryAll: vi.fn() } as never,
-    { env, config: loadConfig(env), logger, createDb: () => ({ db, close: async () => {} }) }
+    {
+      env,
+      config: loadConfig(env),
+      logger,
+      platform: testPlatform(env),
+      units: kit.units,
+      contracts: kit.contracts,
+      createDb: () => ({ db, close: async () => {} }),
+    }
   )
   return { msg, logger }
 }
@@ -59,19 +70,28 @@ const skipped = (logger: ReturnType<typeof fakeLogger>) =>
 async function suspendedTenantWithDocument(env: ReturnType<typeof createTestEnv>) {
   const { user, tenant } = await createTestTenantWithUser(db, 'owner')
   const cfg = loadConfig(env)
-  const { document } = await ingestText(db, cfg, env, {
-    tenantId: tenant.id,
-    userId: user.id,
-    title: 'Handbook',
-    text: `Handbook. ${'Plain words for a small document. '.repeat(10)}`,
-  })
+  const { document } = await ingestText(
+    db,
+    cfg,
+    testPlatform(env),
+    {
+      tenantId: tenant.id,
+      userId: user.id,
+      title: 'Handbook',
+      text: `Handbook. ${'Plain words for a small document. '.repeat(10)}`,
+    },
+    { units: testHost.units, contracts: testHost.contracts }
+  )
   const admin = await createTestUser(db)
   const suspend = (suspended: boolean) =>
     setTenantSuspended(db, {
       tenantId: tenant.id,
       suspended,
       admin,
+      actor: null,
       env,
+      platform: testPlatform(env),
+      units: kit.units,
       logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
     })
   await suspend(true)
@@ -84,7 +104,7 @@ describe('a suspended tenant’s queued jobs', () => {
   it('a re-embed makes no model call, is acked, and runs again once reactivated', async () => {
     const env = createTestEnv()
     const { tenant, document, suspend } = await suspendedTenantWithDocument(env)
-    const model = await resolveEmbeddingsModel(db, loadConfig(env), env, tenant.id)
+    const model = await resolveEmbeddingsModel(db, loadConfig(env), testPlatform(env), tenant.id)
     if (!model) throw new Error('the test env resolves an embeddings model')
     await db
       .update(chunks)

@@ -1,12 +1,14 @@
 /**
  * Transactional email through the sender `EMAIL_SENDER` names — Resend's REST API via `fetch`, or
- * Cloudflare Email Sending via the `EMAIL` binding — and never the other one: a failed send is
- * reported, not retried elsewhere. The zero-creds rule: when that sender is not configured
- * (`hasEmail`) nothing is sent, the message (and, except when `APP_ENV` is `production`, its link)
- * is logged at `info` so every flow still works locally, and the result says `delivered: false`.
- * Templates share one plain, brandable shell driven by `APP_NAME`.
+ * the platform's own sender (`platform.mailer`: Cloudflare Email Sending through the `EMAIL`
+ * binding) — and never the other one: a failed send is reported, not retried elsewhere. The
+ * zero-creds rule: when that sender is not configured (`hasEmail`) nothing is sent, the message
+ * (and, except when `APP_ENV` is `production`, its link) is logged at `info` so every flow still
+ * works locally, and the result says `delivered: false`. Templates share one plain, brandable
+ * shell driven by `APP_NAME`.
  */
-import { type AppConfig, type EmailBinding, hasEmail } from '../../config'
+import { type CoreConfig, hasEmail } from '../../kit-config/core'
+import type { Mailer } from '../../platform/types'
 import type { Logger } from '../utils/core/logger'
 
 export interface EmailMessage {
@@ -28,24 +30,28 @@ type EmailLogger = Pick<Logger, 'info' | 'warn' | 'error'>
 
 const RESEND_URL = 'https://api.resend.com/emails'
 
-const NOT_CONFIGURED: Record<AppConfig['EMAIL_SENDER'], string> = {
+const NOT_CONFIGURED: Record<CoreConfig['EMAIL_SENDER'], string> = {
   resend: 'RESEND_API_KEY is not set — emails are not delivered',
   cloudflare:
     'EMAIL_SENDER is cloudflare but sendEmail got no EMAIL send_email binding — emails are not delivered',
 }
 
-/** `binding` is `env.EMAIL`, which exists only where the toml declares `[[send_email]]`. */
+/**
+ * `mailer` is the platform's (`platform.mailer`), which exists only where the runtime has its own
+ * sender (on Cloudflare, a toml declaring `[[send_email]]`). Only `EMAIL_SENDER=cloudflare` reads
+ * it; a caller with a platform in reach always passes it.
+ */
 export async function sendEmail(
-  cfg: AppConfig,
+  cfg: CoreConfig,
   logger: EmailLogger,
   input: EmailMessage,
-  binding?: EmailBinding
+  mailer?: Mailer | null
 ): Promise<EmailResult> {
   const message = { ...input, subject: singleLine(input.subject) }
-  if (!hasEmail(cfg, binding)) return logUndelivered(cfg, logger, message)
+  if (!hasEmail(cfg, mailer)) return logUndelivered(cfg, logger, message)
   try {
-    if (cfg.EMAIL_SENDER === 'cloudflare' && binding) {
-      return await sendViaCloudflare(cfg, binding, message)
+    if (cfg.EMAIL_SENDER === 'cloudflare' && mailer) {
+      return await sendViaMailer(cfg, mailer, message)
     }
     return await sendViaResend(cfg, logger, message)
   } catch (err) {
@@ -59,7 +65,7 @@ function singleLine(value: string): string {
   return value.replace(/[\p{Cc}\u2028\u2029]+/gu, ' ').trim()
 }
 
-function logUndelivered(cfg: AppConfig, logger: EmailLogger, message: EmailMessage): EmailResult {
+function logUndelivered(cfg: CoreConfig, logger: EmailLogger, message: EmailMessage): EmailResult {
   const link = cfg.APP_ENV === 'production' ? undefined : message.link
   logger.info(
     { to: message.to, subject: message.subject, link },
@@ -76,7 +82,7 @@ function logUndelivered(cfg: AppConfig, logger: EmailLogger, message: EmailMessa
 }
 
 async function sendViaResend(
-  cfg: AppConfig,
+  cfg: CoreConfig,
   logger: EmailLogger,
   message: EmailMessage
 ): Promise<EmailResult> {
@@ -103,27 +109,19 @@ async function sendViaResend(
   return { delivered: true, id: data.id }
 }
 
-async function sendViaCloudflare(
-  cfg: AppConfig,
-  binding: EmailBinding,
+async function sendViaMailer(
+  cfg: CoreConfig,
+  mailer: Mailer,
   message: EmailMessage
 ): Promise<EmailResult> {
-  const { messageId } = await binding.send({
-    from: cloudflareFrom(cfg.EMAIL_FROM),
+  const { id } = await mailer.send({
+    from: cfg.EMAIL_FROM,
     to: message.to,
     subject: message.subject,
     html: message.html,
     text: message.text,
   })
-  return { delivered: true, id: messageId }
-}
-
-/** `Name <address>` as the binding's `{ name, email }`; a bare address stays a string. */
-function cloudflareFrom(from: string): string | { name: string; email: string } {
-  const named = /^\s*"?([^"<]*?)"?\s*<([^<>]+)>\s*$/.exec(from)
-  if (!named) return from.trim()
-  const [, name = '', email = ''] = named
-  return name ? { name, email: email.trim() } : email.trim()
+  return { delivered: true, id }
 }
 
 // ---- Templates ---------------------------------------------------------------------------
@@ -146,7 +144,7 @@ const palette = {
 }
 
 /** Plain table-based shell; inline styles because email clients ignore stylesheets. */
-export function emailShell(cfg: AppConfig, title: string, bodyHtml: string): string {
+export function emailShell(cfg: CoreConfig, title: string, bodyHtml: string): string {
   const app = escapeHtml(cfg.APP_NAME)
   return `<!DOCTYPE html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(title)}</title></head>
@@ -164,7 +162,7 @@ function button(url: string, label: string): string {
 <p style="font-size:13px;color:${palette.muted};word-break:break-all;">Or paste this link into your browser:<br>${escapeHtml(url)}</p>`
 }
 
-export function magicLinkEmail(cfg: AppConfig, to: string, verifyUrl: string): EmailMessage {
+export function magicLinkEmail(cfg: CoreConfig, to: string, verifyUrl: string): EmailMessage {
   const subject = `Sign in to ${cfg.APP_NAME}`
   const body = `<h1 style="margin:0 0 16px;font-size:22px;">Your sign-in link</h1>
 <p>Click the button below to sign in to ${escapeHtml(cfg.APP_NAME)}. The link expires in 15 minutes and can be used once.</p>
@@ -185,7 +183,7 @@ ${button(verifyUrl, `Sign in to ${cfg.APP_NAME}`)}
  * method preselected — so it is worth nothing to anybody who intercepts it.
  */
 export function ssoRequiredEmail(
-  cfg: AppConfig,
+  cfg: CoreConfig,
   to: string,
   loginUrl: string,
   connectionLabel?: string
@@ -206,7 +204,7 @@ ${button(loginUrl, 'Sign in with single sign-on')}
 }
 
 export function invitationEmail(
-  cfg: AppConfig,
+  cfg: CoreConfig,
   to: string,
   input: { tenantName: string; inviterName: string; role: string; acceptUrl: string }
 ): EmailMessage {
@@ -225,7 +223,7 @@ ${button(input.acceptUrl, 'Accept invitation')}
 }
 
 export function accessRequestDecidedEmail(
-  cfg: AppConfig,
+  cfg: CoreConfig,
   to: string,
   input: { approved: boolean; tenantName?: string; reason?: string }
 ): EmailMessage {

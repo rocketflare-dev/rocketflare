@@ -4,6 +4,7 @@ import path from 'node:path'
 import react from '@vitejs/plugin-react'
 import { defaultClientConditions } from 'vite'
 import { defineConfig } from 'vitest/config'
+import { packageBoundaryPlugin } from '../../scripts/lib/source-roots.mjs'
 import { applyCheckoutDatabase } from '../../scripts/lib/test-db.mjs'
 import {
   isMarkedFixtureAgents,
@@ -56,7 +57,10 @@ const EPHEMERAL = process.env.TEST_DATABASE_EPHEMERAL === '1'
  * hook and teardown limits, so no test carries a budget of its own: a test that is slow only on a
  * slow link is walking to a limit query by query, and it lowers that limit (the duration cap in
  * `agent-run-stream.test.ts`, the round cap in `agent-run-workflow.test.ts`) instead. The local
- * `postgres` run keeps vitest's 5 s, so it is still the tripwire for a test that is genuinely slow.
+ * `postgres` run keeps vitest's 5 s, the tripwire for a test that is genuinely slow: in a full run
+ * no database test takes over 2.5 s, so a test near 5 s is waiting on something — a cron tick over
+ * every tenant the suite made (scope it: `runCron`'s `{ unit, tenants }`), a retry's sleep — and
+ * that is the thing to fix, not the limit.
  * `TEST_LATENCY_FACTOR` raises it (never lowers it) for a slow machine; `tests/helpers/latency.ts`.
  */
 const LATENCY_FACTOR = latencyFactor(process.env)
@@ -65,14 +69,16 @@ const LATENCY_FACTOR = latencyFactor(process.env)
  * `config` and `kit-only` have no database, but they drive the kit's own tooling END TO END
  * through child processes — `pnpm plugin add|upgrade`, the bootstrap, the bundle, `tsx` scripts —
  * and a child process is CPU-bound work that slows with everything else the gate runs beside it
- * (a 2 s plugin upgrade measured 6 s under the full suite). Their limit is a project setting, not a
- * per-test number, and it still scales with the factor.
+ * (a 2 s plugin upgrade measured 6 s under the full suite; the slowest kit-only test, 12 s). Their
+ * limit, for tests AND hooks, is a project setting, not a per-test number, and it still scales
+ * with the factor: a hook there builds a git fixture or a TypeScript program over the whole
+ * repository (up to 10.7 s under the full suite, past the default 10 s hook limit).
  */
 const PROCESS_TEST_TIMEOUT = 20_000 * LATENCY_FACTOR
 
 // Forks are capped because each holds its own Postgres connections (test DB runs
 // max_connections=300). Floor 3 = what a 2-vCPU CI runner gets; ceiling 10 measured ~10 s off
-// `api-isolated` on a large machine against 6. See .claude/rules/testing.md.
+// `api-isolated` on a large machine against 6. See .claude/rules/kit/testing.md.
 const MAX_WORKERS =
   Number.parseInt(process.env.TEST_MAX_WORKERS ?? '', 10) ||
   (EPHEMERAL ? 2 : Math.min(10, Math.max(3, (os.availableParallelism?.() ?? 4) - 2)))
@@ -123,12 +129,14 @@ function splitTestFiles(kind: 'ui' | 'config', isolated: boolean): string[] {
 
 const uiProject = (name: 'ui' | 'ui-isolated') => ({
   extends: true as const,
-  plugins: [react()],
+  // A file in a workspace package may not reach the app (`@/…`, `@testkit/…`, or a relative
+  // path out of its package): refused at resolution, as its own typecheck refuses it.
+  plugins: [packageBoundaryPlugin(path.resolve(import.meta.dirname, '../..')), react()],
   test: {
     name,
     environment: 'jsdom' as const,
     isolate: name === 'ui-isolated',
-    setupFiles: ['./tests/ui/setup.ts'],
+    setupFiles: ['./tests/test-app.ts', './tests/ui/setup.ts'],
     include: splitTestFiles('ui', name === 'ui-isolated'),
   },
   // Without the browser's conditions `react-router` loads as CJS here and an ESM importer such
@@ -141,9 +149,11 @@ const configProject = (name: 'config' | 'config-isolated') => ({
   test: {
     name,
     testTimeout: PROCESS_TEST_TIMEOUT,
+    hookTimeout: PROCESS_TEST_TIMEOUT,
     environment: 'node' as const,
     isolate: name === 'config-isolated',
     setupFiles: [
+      './tests/test-app.ts',
       './tests/config/setup.ts',
       ...(name === 'config' ? ['./tests/config/shared-setup.ts'] : []),
     ],
@@ -182,8 +192,8 @@ export default defineConfig({
           name: 'api',
           isolate: false,
           environment: 'node',
-          globalSetup: ['./tests/setup.ts'],
-          setupFiles: ['./tests/api-setup.ts'],
+          globalSetup: ['./tests/test-app.ts', './tests/setup.ts'],
+          setupFiles: ['./tests/test-app.ts', './tests/api-setup.ts'],
           include: apiTestFiles('api'),
         },
         resolve: { alias },
@@ -194,8 +204,8 @@ export default defineConfig({
         test: {
           name: 'api-isolated',
           environment: 'node',
-          globalSetup: ['./tests/setup.ts'],
-          setupFiles: ['./tests/api-setup.ts'],
+          globalSetup: ['./tests/test-app.ts', './tests/setup.ts'],
+          setupFiles: ['./tests/test-app.ts', './tests/api-setup.ts'],
           include: apiTestFiles('api-isolated'),
         },
         resolve: { alias },
@@ -208,8 +218,12 @@ export default defineConfig({
           name: 'api-fixtures',
           isolate: false,
           environment: 'node',
-          globalSetup: ['./tests/setup.ts'],
-          setupFiles: ['./tests/api-fixtures-setup.ts', './tests/api-setup.ts'],
+          globalSetup: ['./tests/test-app.ts', './tests/setup.ts'],
+          setupFiles: [
+            './tests/api-fixtures-setup.ts',
+            './tests/test-app.ts',
+            './tests/api-setup.ts',
+          ],
           include: apiTestFiles('api-fixtures'),
         },
         resolve: { alias },
@@ -221,8 +235,8 @@ export default defineConfig({
         test: {
           name: 'driver',
           environment: 'node',
-          globalSetup: ['./tests/setup.ts'],
-          setupFiles: ['./tests/api-setup.ts'],
+          globalSetup: ['./tests/test-app.ts', './tests/setup.ts'],
+          setupFiles: ['./tests/test-app.ts', './tests/api-setup.ts'],
           include: ['tests/driver/**/*.{test,spec}.ts'],
         },
         resolve: { alias },
@@ -238,7 +252,9 @@ export default defineConfig({
               test: {
                 name: 'kit-only',
                 testTimeout: PROCESS_TEST_TIMEOUT,
+                hookTimeout: PROCESS_TEST_TIMEOUT,
                 environment: 'node',
+                setupFiles: ['./tests/test-app.ts', './tests/kit-only/setup.ts'],
                 include: ['tests/kit-only/**/*.{test,spec}.ts'],
               },
               resolve: { alias },

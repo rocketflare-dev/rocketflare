@@ -45,12 +45,18 @@ import {
 import { CORE_UNIT_ID } from '@rocketflare/shared/domain-grants'
 import { ERROR_CODES } from '@rocketflare/shared/errors'
 import { and, desc, eq } from 'drizzle-orm'
-import type { Database } from '../../db/client'
-import { type ConversationRow, conversations, type MessageRow, messages } from '../../db/schema'
+import {
+  type ConversationRow,
+  conversations,
+  type MessageRow,
+  messages,
+} from '../../db/schema/pkg/ai'
+import type { AiDatabase } from '../../db/schema/pkg/ai-database'
 import { guardPermission } from '../middleware/permissions'
+import { platformOf } from '../middleware/platform'
+import { assertChatBudget } from '../services/ai/budgets'
 import { HISTORY_FETCH_LIMIT, prepareChatTurn, streamChatTurn } from '../services/ai/chat-turn'
 import { resolveChat } from '../services/ai/resolve'
-import { assertChatBudget } from '../services/budgets'
 import { BadRequestError, isUniqueViolation, NotFoundError } from '../utils/core/errors'
 import { withAuthAndDb } from '../utils/routes/route-helpers'
 import { createRouter } from '../utils/routes/router'
@@ -70,7 +76,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 /** The thread, adopting the id when it is free in this tenant. */
 async function resolveThread(
-  db: Database,
+  db: AiDatabase,
   tenantId: string,
   userId: string,
   threadId: string,
@@ -132,7 +138,7 @@ aguiRouter.post('/run', validate('json', kitRunAgentInputSchema), async c => {
   // cap gets the 429 envelope, a tenant with no provider the 503, and the adopted conversation
   // freezes the same provider/model a `/api/chat` thread would.
   await assertChatBudget(db, cfg, tenantId, user.id)
-  const resolved = await resolveChat(db, cfg, c.env, tenantId, { promptKey: 'chat' })
+  const resolved = await resolveChat(db, cfg, platformOf(c), tenantId, { promptKey: 'chat' })
   const conversation = await resolveThread(
     db,
     tenantId,

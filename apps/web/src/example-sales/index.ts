@@ -5,13 +5,17 @@
  * - a synchronous read across domains — `server/routes.ts` calls `example-hr`'s `public.ts`, which
  *   is allowed because `dependsOn` below names `example-hr`;
  * - "something happened" — `example-hr.leave.approved`, handled by `server/leave-approved.ts`;
- * - an agent using both domains' tools in one run — `server/qualify-agent.ts`.
+ * - an agent using both domains' tools in one run — `server/qualify-agent.ts`;
+ * - "after this run, run that one" — `server/lead-follow-up-agent.ts`, a trigger on the kit's
+ *   `kit.agent-run.settled`.
  *
- * Delete it on its own (nothing depends on it) or with `example-hr`: the three trees, its tests in
- * `apps/web/tests/example-sales/`, its lines in the `app*.ts` files and its surface in
- * `.rocketflare.json`, then `pnpm db:generate`.
+ * Delete it on its own (nothing depends on it) or with `example-hr`: `pnpm examples remove
+ * example-sales` prints the plan, `--apply` carries it out, then the migration it names
+ * (`docs/ADAPTING.md` §2).
  */
 import {
+  EXAMPLE_LEAD_FOLLOW_UP_AGENT,
+  EXAMPLE_LEAD_FOLLOW_UP_PROMPT,
   EXAMPLE_LEAD_SUBJECT,
   EXAMPLE_QUALIFY_LEAD_AGENT,
   EXAMPLE_QUALIFY_LEAD_PROMPT,
@@ -20,6 +24,7 @@ import {
   exampleSalesShared,
 } from '@rocketflare/shared/example-sales/index'
 import { defineDomain, requireFeature, toolCtx } from '@/plugins/api'
+import { leadFollowUpAgent, leadFollowUpPrompt } from './server/lead-follow-up-agent'
 import { releaseLeadsOnLeave } from './server/leave-approved'
 import { qualifyLeadAgent, qualifyLeadPrompt } from './server/qualify-agent'
 import { exampleSalesRouter } from './server/routes'
@@ -32,8 +37,14 @@ export const exampleSales = defineDomain({
   dependsOn: ['example-hr'],
   mounts: [['/api/example-sales', exampleSalesRouter, requireFeature(EXAMPLE_SALES_FLAG)]],
   tools: ctx => exampleSalesTools(toolCtx(ctx)),
-  agents: { [EXAMPLE_QUALIFY_LEAD_AGENT]: qualifyLeadAgent },
-  prompts: { [EXAMPLE_QUALIFY_LEAD_PROMPT]: qualifyLeadPrompt },
+  agents: {
+    [EXAMPLE_QUALIFY_LEAD_AGENT]: qualifyLeadAgent,
+    [EXAMPLE_LEAD_FOLLOW_UP_AGENT]: leadFollowUpAgent,
+  },
+  prompts: {
+    [EXAMPLE_QUALIFY_LEAD_PROMPT]: qualifyLeadPrompt,
+    [EXAMPLE_LEAD_FOLLOW_UP_PROMPT]: leadFollowUpPrompt,
+  },
   eventHandlers: [releaseLeadsOnLeave],
   grants: {
     owner: can => can('manage', EXAMPLE_LEAD_SUBJECT),

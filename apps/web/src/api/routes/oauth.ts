@@ -19,6 +19,7 @@
  * servers — one IP for every person of every organisation using that client — so they get a
  * generous per-IP backstop and a per-connection limit instead.
  */
+
 import { MCP_SCOPES } from '@rocketflare/shared/mcp'
 import {
   type ConsentDecisionResponse,
@@ -27,12 +28,9 @@ import {
 } from '@rocketflare/shared/oauth'
 import { cors } from 'hono/cors'
 import { resolveCookieAuth } from '../middleware/auth'
-import {
-  authRateLimit,
-  checkRateLimit,
-  type RateLimitKv,
-  rateLimit,
-} from '../middleware/rate-limit'
+import { hostOf } from '../middleware/host'
+import { platformOf } from '../middleware/platform'
+import { authRateLimit, rateLimit } from '../middleware/rate-limit'
 import {
   consentDetails,
   decideConsent,
@@ -68,7 +66,7 @@ const openCors = cors({
 
 /** Per IP — the hosted clients share theirs, so it is a backstop, not the limit. */
 const tokenIpLimit = rateLimit({ name: 'oauth-token', max: 600, windowSeconds: 60 })
-export const TOKEN_CALLS_PER_GRANT_PER_MINUTE = 30
+const TOKEN_CALLS_PER_GRANT_PER_MINUTE = 30
 
 oauthRouter.use('*', mcpDeploymentGate)
 oauthRouter.use('/token', openCors, tokenIpLimit)
@@ -118,6 +116,7 @@ async function continuePending(c: AppContext, requestId: string): Promise<Respon
     return c.redirect(`/login?returnUrl=${encodeURIComponent(returnUrl)}`, 302)
   }
   const remembered = await rememberedConsent(db, cfg, {
+    ...hostOf(c),
     userId: auth.user.id,
     request: pending.request,
   })
@@ -164,11 +163,16 @@ oauthRouter.get('/consent/:request', async c => {
   }
   c.header('Cache-Control', 'no-store')
   return c.json(
-    await consentDetails(db, c.get('config'), c.env, {
-      userId: auth.user.id,
-      request: pending.request,
-      client: pending.client,
-    })
+    await consentDetails(
+      db,
+      c.get('config'),
+      { env: c.env, platform: platformOf(c), ...hostOf(c) },
+      {
+        userId: auth.user.id,
+        request: pending.request,
+        client: pending.client,
+      }
+    )
   )
 })
 
@@ -182,6 +186,7 @@ oauthRouter.post('/consent', validate('json', consentDecisionSchema), async c =>
   }
   try {
     const redirectTo = await decideConsent(db, c.get('config'), {
+      ...hostOf(c),
       userId: auth.user.id,
       request: pending.request,
       client: pending.client,
@@ -238,11 +243,11 @@ oauthRouter.post('/token', async c => {
   }
   const db = c.get('db')
   const cfg = c.get('config')
-  const kv = c.env.RATE_LIMIT_KV as RateLimitKv | undefined
-  if (kv) {
+  const limiter = platformOf(c).rateLimiter
+  if (limiter) {
     const grantId = await grantOfTokenRequest(db, form)
     if (grantId) {
-      const decision = await checkRateLimit(kv, `rl:oauth-token-grant:${grantId}`, {
+      const decision = await limiter.check(`rl:oauth-token-grant:${grantId}`, {
         max: TOKEN_CALLS_PER_GRANT_PER_MINUTE,
         windowSeconds: 60,
       })

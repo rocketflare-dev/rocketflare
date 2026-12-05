@@ -5,8 +5,8 @@
  * module (which reaches the plugin barrel at load).
  */
 import { and, eq, inArray, type SQL, sql } from 'drizzle-orm'
-import type { Database } from '../../../db/client'
-import { type DocumentRow, documents, knowledgeFacts } from '../../../db/schema'
+import { type DocumentRow, documents, knowledgeFacts } from '../../../db/schema/pkg/ai'
+import type { AiKnowledgeDatabase } from '../../../db/schema/pkg/ai-knowledge-database'
 import { ACCEPT_CONFIDENCE } from './state'
 
 /**
@@ -34,7 +34,7 @@ export const decidedSql = sql`(${knowledgeFacts.confirmedAt} is not null or ${kn
  * `unconfirmed`. A person's decisions on OTHER facts (`rejected`, a confirmation) are untouched.
  */
 export async function removeFacts(
-  db: Database,
+  db: AiKnowledgeDatabase,
   tenantId: string,
   where: SQL | undefined
 ): Promise<number> {
@@ -73,7 +73,7 @@ export async function removeFacts(
  * finds them.
  */
 export async function removeDocumentFacts(
-  db: Database,
+  db: AiKnowledgeDatabase,
   tenantId: string,
   documentId: string,
   options: { keepDecided?: boolean } = {}
@@ -95,7 +95,7 @@ export async function removeDocumentFacts(
  * with a fact that no longer exists. Returns the deleted rows (chunks cascade with them).
  */
 export async function deleteDocumentsWithFacts(
-  db: Database,
+  db: AiKnowledgeDatabase,
   tenantId: string,
   ...conditions: [SQL, ...SQL[]]
 ): Promise<DocumentRow[]> {

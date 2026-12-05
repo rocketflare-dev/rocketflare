@@ -16,15 +16,19 @@
  *
  * What it costs: nothing when the versions match — one integer comparison per attempt.
  */
-import type { AgentMeta, AgentVersionChangePolicy } from '@rocketflare/shared/ai/agents'
+
 import { ERROR_CODES } from '@rocketflare/shared/errors'
+import type { AgentMeta, AgentVersionChangePolicy } from '@rocketflare/shared/kit/agents'
 import { and, eq } from 'drizzle-orm'
-import type { AppConfig } from '../../../config'
-import type { Database } from '../../../db/client'
-import { type AgentRunRow, agentRuns } from '../../../db/schema'
+import { type AgentRunRow, agentRuns } from '../../../db/schema/pkg/agents'
+import type { AgentsDatabase } from '../../../db/schema/pkg/agents-database'
+import type { Platform } from '../../../platform/types'
+import type { CoreUnit } from '../../units'
 import type { Logger } from '../../utils/core/logger'
+import type { AgentsConfig } from './config'
+import type { AgentDirectory } from './definition'
 import { expireInterrupts } from './interrupts'
-import { type AgentRunsEnv, agentVersionOf, cancelRun, enqueueRun, failRun } from './runs'
+import { agentVersionOf, cancelRun, enqueueRun, failRun } from './runs'
 
 /** The policy a run of this agent meets on a version change; `pinned` always fails. */
 export function versionPolicyOf(meta: Pick<AgentMeta, 'pinned' | 'onVersionChange'>) {
@@ -61,15 +65,19 @@ export interface VersionCheck {
  * and applies `onVersionChange` when the run recorded another `meta.version`.
  */
 export async function checkRunVersion(
-  db: Database,
-  cfg: AppConfig,
-  env: AgentRunsEnv & { CF_VERSION_METADATA?: { id: string } },
+  db: AgentsDatabase,
+  cfg: AgentsConfig,
+  /** The run's platform: the engine a `rerun` starts on, and the deployment's version id. */
+  platform: Pick<Platform, 'runs' | 'versionId'>,
   logger: Logger,
+  agents: AgentDirectory,
+  /** The app's units: what a `rerun` is enqueued against. */
+  units: readonly CoreUnit[],
   run: AgentRunRow,
   meta: AgentMeta,
   emit: Emit
 ): Promise<VersionCheck> {
-  const workerVersionId = env.CF_VERSION_METADATA?.id ?? null
+  const workerVersionId = platform.versionId
   const current = agentVersionOf(meta)
   if (run.agentVersion === current) {
     if (workerVersionId && workerVersionId !== run.workerVersionId) {
@@ -104,7 +112,9 @@ export async function checkRunVersion(
   await expireInterrupts(db, run.tenantId, run.id)
   let rerunRunId: string | undefined
   try {
-    const { run: next } = await enqueueRun(db, cfg, env, {
+    const { run: next } = await enqueueRun(db, cfg, platform.runs, {
+      agents,
+      units,
       tenantId: run.tenantId,
       agentKey: meta.key,
       input: run.input,
@@ -126,7 +136,7 @@ export async function checkRunVersion(
 }
 
 async function setVersions(
-  db: Database,
+  db: AgentsDatabase,
   run: AgentRunRow,
   values: { agentVersion?: number; workerVersionId?: string | null }
 ): Promise<void> {

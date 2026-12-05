@@ -46,7 +46,7 @@
  * The agent is the one in the working tree (`getAgent`), or a candidate a caller hands in — the
  * hook `rf-agent-tune` uses to prove a compiled variant against the full agent's history.
  */
-import type { AgentKey, AgentRunStatus } from '@rocketflare/shared/ai/agents'
+
 import type { AgentArtifact } from '@rocketflare/shared/ai/artifacts'
 import { agentArtifactInputSchema } from '@rocketflare/shared/ai/artifacts'
 import type { TokenUsage } from '@rocketflare/shared/ai/chat'
@@ -57,9 +57,11 @@ import {
   decisionRequestSchema,
 } from '@rocketflare/shared/ai/decisions'
 import { rejectionFor, steeringNoteDataSchema } from '@rocketflare/shared/ai/interrupts'
+import type { AgentKey, AgentRunStatus } from '@rocketflare/shared/kit/agents'
+import type { KitContracts } from '@rocketflare/shared/kit/contracts'
+import { unitEntityProblem } from '@rocketflare/shared/kit/realtime'
 import { and, asc, desc, eq, gte, inArray, sql } from 'drizzle-orm'
-import type { AppConfig } from '../../../config'
-import { type Database, pgErrorCode } from '../../../db/client'
+import { asAppDatabase, pgErrorCode } from '../../../db/client'
 import {
   type AgentRunDecisionRow,
   type AgentRunEventRow,
@@ -72,16 +74,20 @@ import {
   agentRunInterrupts,
   agentRuns,
   agentRunTurns,
-  tenants,
-  tenantUsers,
-} from '../../../db/schema'
+} from '../../../db/schema/pkg/agents'
+import type { AgentsDatabase } from '../../../db/schema/pkg/agents-database'
+import { tenants, tenantUsers } from '../../../db/schema/pkg/core'
+import { asAppConfig } from '../../../kit-config/registry'
+import type { Platform } from '../../../platform/types'
 import { noopTracer } from '../../observability/tracer'
+import type { CoreUnit } from '../../units'
 import type { Logger } from '../../utils/core/logger'
 import {
   InterruptDeclinedError,
   InterruptRequested,
   type RecordedModelTurn,
   type Tool,
+  ToolLoopAdmission,
   type ToolLoopJournal,
   type TurnHashes,
 } from '../ai/agent-loop'
@@ -92,25 +98,28 @@ import {
   resolveDecisions,
   resolveEmbeddings,
 } from '../ai/resolve'
+import { toolsFor } from '../ai/tools'
+import { requesterUrlsForRun } from '../ai/tools/requester-urls'
 import { addUsage, type ChatClient, ZERO_USAGE } from '../ai/types'
 import { runRequester } from '../member-ability'
 import { type RegistryPromptKey, resolvePrompt } from '../prompts'
+import type { AgentsConfig } from './config'
 import { type Decision, decideWithShapes, questionsHash, toDecision } from './decisions'
+import type {
+  AgentContext,
+  AgentDirectory,
+  AgentEvent,
+  AgentInterruptAnswer,
+  AnyAgentDefinition,
+} from './definition'
 import { withFanout } from './fanout'
 import { approvalsForRun } from './interrupts'
 import { attemptKeys, effectKey } from './keys'
 import { loopEventSink } from './recording'
-import {
-  type AgentContext,
-  type AgentEvent,
-  type AgentInterruptAnswer,
-  type AnyAgentDefinition,
-  unitOfAgent,
-} from './registry'
+import { runActor } from './run-actor'
 import { AgentCancelledError, errorMessage } from './runs'
 import type { RuntimeEnv } from './runtime'
-import { toolsFor } from './tools'
-import { requesterUrlsForRun } from './tools/requester-urls'
+import { subjectOf } from './subject'
 import { groupRunTurns, type LoopRows } from './turns'
 
 /** `strict`: the record or nothing. `live`: what the record cannot answer is asked for real. */
@@ -226,6 +235,19 @@ export interface ReplayResult {
 export interface ReplayOptions {
   /** Default `strict`: never resolves a model, never calls one. */
   mode?: ReplayMode
+  /**
+   * The hosted models a live replay resolves through, as the Worker would (`ai: null` = none), and
+   * the store and queue the agent's plugin context hands its tools (`storage()`, `emit`): a replay
+   * run from a script has neither (`null`).
+   */
+  platform: Pick<Platform, 'ai' | 'storage' | 'jobs'>
+  /**
+   * The app's units (`kit.units`), as the Worker's run holds them: the requester's doors, the tools,
+   * the prompts. Required — a replay over a different list is a different run.
+   */
+  units: readonly CoreUnit[]
+  /** The app's contracts (`kit.contracts`), beside `units`. */
+  contracts: KitContracts
   /** Replay these rows (a recording's) instead of reading the run's from the database. */
   rows?: RecordRows
   logger: Logger
@@ -246,15 +268,15 @@ const TERMINAL: AgentRunStatus[] = ['succeeded', 'failed', 'cancelled']
  * Never throws: an unreadable tenant config is a warning too.
  */
 export async function liveReplayWarnings(
-  db: Database,
-  cfg: AppConfig,
-  env: RuntimeEnv,
+  db: AgentsDatabase,
+  cfg: AgentsConfig,
+  platform: Pick<Platform, 'ai'>,
   tenantId: string,
   options: { workerHasAi: boolean }
 ): Promise<string[]> {
   try {
-    const embeddings = await resolveEmbeddings(db, cfg, env, tenantId)
-    if (embeddings.source === 'platform' && !env.AI && options.workerHasAi) {
+    const embeddings = await resolveEmbeddings(db, cfg, platform, tenantId)
+    if (embeddings.source === 'platform' && !platform.ai && options.workerHasAi) {
       return [
         `knowledge search embeds with ${embeddings.provider}/${embeddings.model} here, but the Worker embeds with Workers AI — dense search will compare two models' vectors; answers that depend on the knowledge base are not comparable (run \`wrangler login\` so the replay can borrow the AI binding)`,
       ]
@@ -275,7 +297,7 @@ export const DIFF_MAX_ENTRIES = 50
 
 /** The settled runs of one agent in one tenant, newest first. */
 export async function listReplayableRuns(
-  db: Database,
+  db: AgentsDatabase,
   query: { tenantId: string; agentKey: AgentKey; since?: Date; limit?: number; runId?: string }
 ): Promise<AgentRunRow[]> {
   return db
@@ -299,8 +321,8 @@ export async function listReplayableRuns(
  * throws for anything the agent does; throws only when the database itself fails.
  */
 export async function replayRun(
-  db: Database,
-  cfg: AppConfig,
+  db: AgentsDatabase,
+  cfg: AgentsConfig,
   env: RuntimeEnv,
   run: AgentRunRow,
   agent: AnyAgentDefinition,
@@ -310,7 +332,7 @@ export async function replayRun(
   try {
     await db.transaction(async tx => {
       await tx.execute(sql`SET TRANSACTION READ ONLY`)
-      result = await replayInside(tx as unknown as Database, cfg, env, run, agent, options)
+      result = await replayInside(tx, cfg, env, run, agent, options)
     })
   } catch (err) {
     // A raw write that reached Postgres aborts the transaction, and the COMMIT then fails; the
@@ -321,8 +343,8 @@ export async function replayRun(
 }
 
 async function replayInside(
-  tx: Database,
-  cfg: AppConfig,
+  tx: AgentsDatabase,
+  cfg: AgentsConfig,
   env: RuntimeEnv,
   run: AgentRunRow,
   agent: AnyAgentDefinition,
@@ -380,14 +402,22 @@ async function replayInside(
     columns: { name: true },
     where: eq(tenants.id, tenantId),
   })
-  const live = mode === 'live' ? await liveSeams(db, cfg, env, run, agent, tally) : null
+  const live =
+    mode === 'live'
+      ? await liveSeams(db, cfg, options.platform, options.units, run, agent, tally)
+      : null
   // The real tool list either way — a strict replay keeps the names and schemas an agent looks
   // up (`ctx.tools.find(...)`), and only the handlers become misses.
-  const requester = await runRequester(db, cfg, tenantId, run.requestedByUserId)
+  const requester = await runRequester(db, cfg, options, tenantId, run.requestedByUserId)
   const builtTools = await toolsFor('agents', {
-    db,
-    cfg,
+    db: asAppDatabase(db),
+    cfg: asAppConfig(cfg),
     env,
+    platform: options.platform,
+    units: options.units,
+    contracts: options.contracts,
+    // As the runtime builds it: the requester while their grant holds, else the run's unit.
+    actor: runActor(run, requester.actor),
     scope: requester.scope,
     can: requester.can,
     ...(requester.requester && { requester: requester.requester }),
@@ -448,17 +478,26 @@ async function replayInside(
   const journal = replayJournal(record.turns, live ? 'live' : 'strict', turns)
 
   const ctx = withFanout({
-    db,
-    cfg,
+    db: asAppDatabase(db),
+    cfg: asAppConfig(cfg),
     env,
+    platform: options.platform,
+    units: options.units,
+    contracts: options.contracts,
     logger: options.logger.child({ runId, agentKey: agent.meta.key, replay: mode }),
     tracer: noopTracer,
     tenantId,
     runId,
     userId: run.requestedByUserId,
+    subject: subjectOf(run),
     input: parsedInput.data,
     emit: async event => {
       events.push(event)
+    },
+    // A replay sends nothing, but refuses what the run would have refused.
+    nudge: entity => {
+      const problem = unitEntityProblem(run.domain, entity)
+      if (problem) throw new Error(`ctx.nudge: ${problem}`)
     },
     checkCancelled: async () => {},
     // A replay is never cancelled from outside.
@@ -479,6 +518,9 @@ async function replayInside(
       // As the run had them, so a source rule gates the same calls it gated then.
       requesterUrls: requesterUrlsForRun(run, run.input),
     },
+    // Judged when it ran; a replay is read-only and runs no tool for real in `strict`, so it
+    // judges nothing again and records nothing in the audit record, as before.
+    admission: REPLAY_ADMISSION,
     once: async (label, fn, onceOptions) => {
       // The runtime's own key and its own guard: a key reused in one attempt fails here too.
       const key = onceKeys.claim(await effectKey(label, onceOptions?.inputs))
@@ -534,11 +576,17 @@ async function replayInside(
       return artifact
     },
     prompt: (vars, promptKey) =>
-      resolvePrompt(db, tenantId, promptKey ?? (agent.meta.promptKey as RegistryPromptKey), {
-        appName: cfg.APP_NAME,
-        tenantName: tenant?.name ?? '',
-        ...vars,
-      }),
+      resolvePrompt(
+        db,
+        options.units,
+        tenantId,
+        promptKey ?? (agent.meta.promptKey as RegistryPromptKey),
+        {
+          appName: cfg.APP_NAME,
+          tenantName: tenant?.name ?? '',
+          ...vars,
+        }
+      ),
     step: async (key, label, status, detail) => {
       events.push({ type: 'step', data: { key, label, status, ...(detail ? { detail } : {}) } })
     },
@@ -616,6 +664,9 @@ export function orderDriftOf(
  * events so the replay's timeline is whole. `pending()` names the turn being asked for, so a
  * strict miss says which turn the record could not answer.
  */
+/** A replay's admission: no check and no audit wrapping, as a replay's journal had before. */
+const REPLAY_ADMISSION = new ToolLoopAdmission({ admit: () => {} })
+
 function replayJournal(
   loops: ReadonlyMap<string, LoopRows>,
   mode: ReplayMode,
@@ -707,7 +758,7 @@ export interface RecordRows {
 }
 
 export async function loadRecordRows(
-  db: Database,
+  db: AgentsDatabase,
   tenantId: string,
   runId: string
 ): Promise<RecordRows> {
@@ -800,7 +851,10 @@ export interface RunRecording {
   rows: RecordRows
 }
 
-export async function exportRunRecording(db: Database, run: AgentRunRow): Promise<RunRecording> {
+export async function exportRunRecording(
+  db: AgentsDatabase,
+  run: AgentRunRow
+): Promise<RunRecording> {
   const membership = run.requestedByUserId
     ? await db.query.tenantUsers.findFirst({
         columns: { role: true },
@@ -844,9 +898,11 @@ const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/
 /**
  * The row a recording replays as: a fresh id inside `tenantId` (the test's own), the recorded
  * status, input and output, requested by `userId` — a user of `run.requesterRole` there, so the
- * tools offered are the ones the run was offered. Nothing of the recording tenant is read.
+ * tools offered are the ones the run was offered. Nothing of the recording tenant is read. Its
+ * unit is the one `agents` says owns the agent today.
  */
 export function recordingRunRow(
+  agents: AgentDirectory,
   recording: RunRecording,
   tenantId: string,
   userId: string | null
@@ -862,6 +918,8 @@ export function recordingRunRow(
     error: recording.run.error,
     requestedByUserId: userId,
     instanceId: null,
+    subjectType: null,
+    subjectId: null,
     attempt: 1,
     startedAt: now,
     finishedAt: now,
@@ -877,7 +935,7 @@ export function recordingRunRow(
     workerVersionId: null,
     parentRunId: null,
     budget: null,
-    domain: unitOfAgent(recording.agentKey),
+    domain: agents.unitOf(recording.agentKey),
     visibility: 'tenant',
     createdAt: now,
     updatedAt: now,
@@ -937,14 +995,15 @@ function answerFrom(
 // ---- live seams ------------------------------------------------------------------------------
 
 async function liveSeams(
-  db: Database,
-  cfg: AppConfig,
-  env: RuntimeEnv,
+  db: AgentsDatabase,
+  cfg: AgentsConfig,
+  platform: Pick<Platform, 'ai'>,
+  units: readonly CoreUnit[],
   run: AgentRunRow,
   agent: AnyAgentDefinition,
   tally: (usage: TokenUsage) => void
 ) {
-  const resolved = await resolveChat(db, cfg, env, run.tenantId, {
+  const resolved = await resolveChat(db, cfg, platform, run.tenantId, {
     promptKey: agent.meta.promptKey,
   })
   let engine: ReturnType<typeof resolveDecisions> | undefined
@@ -956,11 +1015,17 @@ async function liveSeams(
     },
     ask: async (request: DecisionRequest) => {
       engine ??= (async () =>
-        resolveDecisions(db, cfg, env, run.tenantId, {
-          fallbackSystem: await resolvePrompt(db, run.tenantId, DECISIONS_FALLBACK_PROMPT_KEY, {
-            appName: cfg.APP_NAME,
-            tenantName: '',
-          }),
+        resolveDecisions(db, cfg, platform, run.tenantId, {
+          fallbackSystem: await resolvePrompt(
+            db,
+            units,
+            run.tenantId,
+            DECISIONS_FALLBACK_PROMPT_KEY,
+            {
+              appName: cfg.APP_NAME,
+              tenantName: '',
+            }
+          ),
         }))()
       const { client, model, provider, method } = await engine
       const result = await client.ask(request, { model })
@@ -1010,7 +1075,7 @@ const WRITE_METHODS = new Set(['insert', 'update', 'delete'])
  * cannot abort the read-only transaction under everything after it. A raw `execute` write still
  * reaches Postgres, which refuses it (25006); that is the backstop, not the path.
  */
-function refuseWrites(db: Database, writes: string[]): Database {
+function refuseWrites(db: AgentsDatabase, writes: string[]): AgentsDatabase {
   return new Proxy(db, {
     get(target, prop, receiver) {
       if (typeof prop === 'string' && WRITE_METHODS.has(prop)) {
@@ -1021,11 +1086,8 @@ function refuseWrites(db: Database, writes: string[]): Database {
         }
       }
       if (prop === 'transaction') {
-        return (fn: (tx: Database) => Promise<unknown>, config?: unknown) =>
-          target.transaction(
-            tx => fn(refuseWrites(tx as unknown as Database, writes)),
-            config as never
-          )
+        return (fn: (tx: AgentsDatabase) => Promise<unknown>, config?: unknown) =>
+          target.transaction(tx => fn(refuseWrites(tx, writes)), config as never)
       }
       return Reflect.get(target, prop, receiver)
     },

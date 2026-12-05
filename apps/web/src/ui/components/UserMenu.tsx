@@ -9,16 +9,17 @@ import {
   ShieldCheckIcon,
   UserCircleIcon,
 } from '@heroicons/react/24/outline'
-import { roleLabel } from '@rocketflare/shared/tenants'
 import { useRef } from 'react'
 import { Link } from 'react-router'
 import { useAuth } from '@/ui/hooks/useAuth'
 import { useNavGuard } from '@/ui/hooks/useNavGuard'
+import { useRoleLabel } from '@/ui/hooks/useRoleLabel'
 import { initials } from '@/ui/lib/format'
 
 export function UserMenu() {
   const { user, tenant, logout } = useAuth()
   const canAccess = useNavGuard()
+  const roleLabel = useRoleLabel()
   const ref = useRef<HTMLDetailsElement>(null)
   if (!user) return null
 
@@ -110,5 +111,3 @@ export function UserMenu() {
     </details>
   )
 }
-
-export default UserMenu

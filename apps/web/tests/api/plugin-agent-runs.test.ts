@@ -19,7 +19,8 @@ import { and, eq } from 'drizzle-orm'
 import { afterEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { traceIdForRun } from '@/api/observability/trace-ids'
-import { AGENTS, type AgentContext, type AnyAgentDefinition } from '@/api/services/agents/registry'
+import type { AgentContext, AnyAgentDefinition } from '@/api/services/agents/definition'
+import { AGENTS } from '@/api/services/agents/registry'
 import { idempotentRunId } from '@/api/services/agents/runs'
 import { activityEvents, agentRuns } from '@/db/schema'
 import { agentCtx } from '@/plugins/api/ai'
@@ -27,6 +28,7 @@ import type { JobCtx } from '@/plugins/api/jobs'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '../helpers/fixture-agents'
+import { testPlatform } from '../helpers/platform'
 import { createTestEnv, stubs, type TestEnv } from '../mocks/bindings'
 
 const db = setupTestDatabase()
@@ -345,6 +347,7 @@ describe('storage() on ToolCtx and AgentCtx', () => {
       db,
       cfg: {},
       env,
+      platform: testPlatform(env),
       logger: console,
       tenantId,
       runId: crypto.randomUUID(),

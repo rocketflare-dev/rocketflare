@@ -5,7 +5,7 @@
  * `{ required: true, methodId }` ("my connection claims this domain; send them to my login method
  * `methodId`") or `null`.
  *
- * Pure over the plugin list, like `plugin-login-methods.ts`: the routes pass the barrel,
+ * Pure over the plugin list, like `plugin-login-methods.ts`: `units/sso.ts` binds the unit list,
  * `tests/config/plugins.test.ts` passes a fixture. Called once per sign-in ATTEMPT — the magic-link
  * request and verify, the OAuth/OIDC callback, dev login and a plugin's `identityFor().signIn` —
  * never per request: a session, once minted, is trusted until it ends.
@@ -40,8 +40,12 @@
  *   not declare keeps the requirement and drops the hint (logged), so the login page never routes
  *   a person to a button that does not exist.
  */
-import type { AppConfig } from '../../config'
-import type { Database } from '../../db/client'
+
+import type { Database, KitDatabase } from '../../db/client'
+import { asAppDatabase } from '../../db/client'
+import type { CoreConfig } from '../../kit-config/core'
+import type { AppConfig } from '../../kit-config/registry'
+import { asAppConfig } from '../../kit-config/registry'
 import { isBootstrapAdmin } from '../services/auth'
 import { isUnitOff } from '../services/domain-switch'
 import type { Logger } from '../utils/core/logger'
@@ -99,6 +103,13 @@ export type SsoDecision =
 
 export const NOT_REQUIRED: SsoDecision = { required: false }
 
+/**
+ * The SSO question as a capability, already bound to the app's unit list, a database and a
+ * logger: the identity flows take one and never import the unit list. The app binds it from
+ * `ssoDecisionFor` (`units/sso.ts`): `emails => ssoDecisionFor(db, cfg, emails, logger)`.
+ */
+export type SsoCheck = (emails: readonly (string | null | undefined)[]) => Promise<SsoDecision>
+
 type SsoLogger = Pick<Logger, 'warn' | 'error'>
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -116,15 +127,15 @@ function isRequirement(value: unknown): value is SsoRequirement {
 
 async function claimOf(
   plugin: SsoPolicySource & { ssoPolicy: SsoPolicy },
-  db: Database,
-  cfg: AppConfig,
+  db: KitDatabase,
+  cfg: CoreConfig,
   email: string,
   logger?: SsoLogger
 ): Promise<SsoClaim | null> {
   const pluginId = plugin.shared.id
   let answer: unknown
   try {
-    answer = await plugin.ssoPolicy(db, email, { config: cfg })
+    answer = await plugin.ssoPolicy(asAppDatabase(db), email, { config: asAppConfig(cfg) })
   } catch (err) {
     logger?.error({ err, plugin: pluginId }, 'ssoPolicy threw; failing closed for this email')
     return { pluginId, method: null, failed: true }
@@ -159,7 +170,7 @@ async function claimOf(
 
 /** Is the claiming plugin off for the claim's organisation? A failed read keeps the claim. */
 async function claimantOff(
-  db: Database,
+  db: KitDatabase,
   tenantId: string,
   pluginId: string,
   logger?: SsoLogger
@@ -179,8 +190,8 @@ async function claimantOff(
  */
 export async function evaluateSsoPolicy(
   plugins: readonly SsoPolicySource[],
-  db: Database,
-  cfg: AppConfig,
+  db: KitDatabase,
+  cfg: CoreConfig,
   email: string,
   logger?: SsoLogger
 ): Promise<SsoDecision> {
@@ -212,8 +223,8 @@ export async function evaluateSsoPolicy(
 /** Every distinct address of the sign-in (the asserted one, the account's), evaluated once each. */
 export async function evaluateSsoPolicyForAll(
   plugins: readonly SsoPolicySource[],
-  db: Database,
-  cfg: AppConfig,
+  db: KitDatabase,
+  cfg: CoreConfig,
   emails: readonly (string | null | undefined)[],
   logger?: SsoLogger
 ): Promise<SsoDecision> {

@@ -6,36 +6,41 @@
  * before the file's tests (`beforeAll`) and puts the array back after them (`afterAll`). With
  * `{ replace: true }` the installed plugins are taken out for the file, which is what a mock that
  * returned only the fixtures did. It works only for code that reads `serverPlugins` at CALL time:
- * the tool builder (`buildAgentTools`), the MCP listing, the tenant status hooks. A consumer that
- * reads the barrel at module load — the route mounts, `API_PREFIXES`, the agent and prompt
- * registries, `EMAIL_HANDLERS`, the job handler table — has already read the installed plugins and
- * never sees a fixture, so a file testing one of those still mocks the barrel (and is
+ * the tool builder (`buildAgentTools`), the MCP listing, the tenant hooks and the event
+ * subscribers (both over `kit.units`, which joins the barrel on every read). A consumer that
+ * builds once from the list — the app itself (its route mounts and prefixes, built at its first
+ * request) — or memoises its first read (the agent registry) has already read the installed
+ * plugins and never sees a fixture, so a file testing one of those still mocks the barrel (and is
  * `// @vitest-isolate`).
  *
- * The lazily memoised readers (`knowledgeEntityTypes`, `visibilityResources`, `eventSubscribers`)
- * are warmed from the installed plugins first, so a fixture can never be the set they cache for
- * every later file in the worker. A test that needs a fixture in one of them cannot use this.
+ * The readers that build or memoise once (the app, `knowledgeEntityTypes(units)`) are warmed from
+ * the installed plugins first, so a fixture can never be the set they hold for every later file in
+ * the worker. A test that needs a fixture in one of them cannot use this.
  */
 import { afterAll, beforeAll } from 'vitest'
-import { visibilityResources } from '@/api/services/access'
-import { eventSubscribers } from '@/api/services/events/subscribers'
 import { knowledgeEntityTypes } from '@/api/services/knowledge/registry'
-import { APP_DOMAINS } from '@/app'
-import { type AnyServerPlugin, serverPlugins } from '@/plugins/server'
+import { testHost } from './entry-points'
+import { loadTestApp } from './test-app'
 
-export function withServerPlugins(
-  fixtures: readonly AnyServerPlugin[],
+/**
+ * The barrels are the app's (`plugins/server.ts`, `app.ts`), handed to the test kit by the app's
+ * `tests/test-app.ts`; a fixture is any server plugin object.
+ */
+export function withServerPlugins<P extends object>(
+  fixtures: readonly P[],
   options: { replace?: boolean } = {}
 ): void {
-  const plugins = serverPlugins as AnyServerPlugin[]
+  let plugins: unknown[] = []
   // `replace` swaps the whole unit set, so the app's own domains step aside too.
-  const domains = APP_DOMAINS as unknown as unknown[]
-  let installed: AnyServerPlugin[] = []
+  let domains: unknown[] = []
+  let installed: unknown[] = []
   let appDomains: unknown[] = []
-  beforeAll(() => {
-    knowledgeEntityTypes()
-    visibilityResources()
-    eventSubscribers()
+  beforeAll(async () => {
+    const app = await loadTestApp()
+    plugins = app.plugins
+    domains = app.domains
+    await app.buildApp()
+    knowledgeEntityTypes(testHost.units)
     installed = [...plugins]
     appDomains = [...domains]
     if (options.replace) {

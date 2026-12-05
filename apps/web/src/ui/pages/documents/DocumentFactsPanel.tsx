@@ -54,7 +54,7 @@ export function DocumentFactsPanel({ documentId }: { documentId: string }) {
           message="No facts were read from this document"
           description={
             entityTypesRegistered === 0
-              ? 'Fact extraction has no entity types to look for yet, so it reads nothing. A developer registers them (APP_ENTITY_TYPES in api/services/knowledge/entity-types.ts, or a plugin).'
+              ? 'Fact extraction has no entity types to look for yet, so it reads nothing. A domain or plugin registers them (knowledgeEntityTypes).'
               : 'Facts are read when a document is indexed. This one named none of the entity types the workspace tracks, or it was indexed before extraction was turned on.'
           }
         />

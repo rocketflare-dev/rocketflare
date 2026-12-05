@@ -62,7 +62,11 @@ export function PageHeader({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-center gap-2.5">
-            <h1 className="text-xl font-semibold tracking-tight truncate">{title}</h1>
+            {/* A phone wraps a long title rather than cutting it to a few letters; wider screens
+                keep it to one line. */}
+            <h1 className="text-xl font-semibold tracking-tight min-w-0 break-words sm:truncate">
+              {title}
+            </h1>
             {badge}
           </div>
           {description && <p className="text-sm text-secondary mt-1">{description}</p>}

@@ -19,8 +19,8 @@
  * travels in no queue message, and must never reach a log line of yours either.
  */
 
-import type { AgentKey } from '@rocketflare/shared/ai/agents'
-import type { JobEnvelope, JobInput } from '@rocketflare/shared/jobs'
+import type { AgentKey } from '@rocketflare/shared/kit/agents'
+import type { JobEnvelope, JobInput } from '@rocketflare/shared/kit/jobs'
 import { emitEvent } from '../../api/services/events/emit'
 import type {
   DeliveredEvent,
@@ -32,7 +32,8 @@ import { tenantFeatures } from '../../api/services/features'
 import { enqueueJob, enqueueJobs } from '../../api/services/jobs'
 import type { StorageService } from '../../api/services/storage'
 import { agentRunStarter, type StartAgentRunInput, type StartedAgentRun } from './agent-runs'
-import { createStepRealtimeFor } from './realtime-step'
+import type { DurableObjectNamespaceLike } from './events'
+import { stepRealtime } from './realtime-step'
 import { filesStorage } from './storage'
 import type { PluginContext } from './types'
 
@@ -50,12 +51,21 @@ export type {
   TenantEmitInput,
 } from '../../api/services/events/types'
 
+/**
+ * What an emitter needs: the unit of work's database and logger, and its platform's queue (the
+ * deliveries are jobs).
+ */
+type EmitterContext = Pick<PluginContext, 'db' | 'logger' | 'units' | 'actor'> & {
+  platform: Pick<PluginContext['platform'], 'jobs'>
+}
+
 /** The background `emit` — the tenant named per call. Shared by every background context. */
-export function eventEmitter({ db, env, logger }: PluginContext): Emit {
+export function eventEmitter({ db, logger, platform, units }: EmitterContext): Emit {
   return (event, input) =>
     emitEvent(
       db,
-      env,
+      platform.jobs,
+      units,
       {
         name: event,
         tenantId: input.tenantId,
@@ -67,7 +77,7 @@ export function eventEmitter({ db, env, logger }: PluginContext): Emit {
 }
 
 /** The same, bound to one tenant — a request's, a run's, a delivered event's. */
-export function tenantEmitter(ctx: PluginContext, tenantId: string): TenantEmit {
+export function tenantEmitter(ctx: EmitterContext, tenantId: string): TenantEmit {
   const emit = eventEmitter(ctx)
   return (event, input) => emit(event, { ...input, tenantId })
 }
@@ -90,10 +100,7 @@ export interface EventCtx extends PluginContext {
   features(): Promise<readonly string[]>
   /** R2; write under `tenants/<ctx.tenantId>/<plugin id>/…`. */
   storage(): StorageService
-  durableObject<T extends Rpc.DurableObjectBranded | undefined = undefined>(
-    namespace: DurableObjectNamespace<T>,
-    key?: string
-  ): DurableObjectStub<T>
+  durableObject<Id, Stub>(namespace: DurableObjectNamespaceLike<Id, Stub>, key?: string): Stub
   /**
    * `startAgentRun` in this organisation (the route's own gates; each refusal throws). Pass an
    * `idempotencyKey` derived from `event.id`. For "this event starts that agent" prefer the
@@ -112,30 +119,44 @@ export interface EventCtx extends PluginContext {
 
 /** Adapt the host's `EventContext`. The only place a plugin's event half names a core internal. */
 export function eventCtx(ctx: EventContext): EventCtx {
-  const base: PluginContext = { db: ctx.db, config: ctx.config, logger: ctx.logger, env: ctx.env }
+  const base: PluginContext = {
+    db: ctx.db,
+    config: ctx.config,
+    logger: ctx.logger,
+    env: ctx.env,
+    platform: ctx.platform,
+    units: ctx.units,
+    contracts: ctx.contracts,
+    ...(ctx.actor && { actor: ctx.actor }),
+  }
   const event: DeliveredEvent = ctx.event
   const tenantId = event.tenantId
   const start = agentRunStarter(base)
   return {
     ...base,
     tenantId,
-    enqueue: (input, options) => enqueueJob(ctx.env.JOBS_QUEUE, input, options),
+    enqueue: (input, options) => enqueueJob(ctx.platform.jobs, input, options),
     enqueueMany: async (inputs, options) => {
-      await enqueueJobs(ctx.env.JOBS_QUEUE, inputs, options)
+      await enqueueJobs(ctx.platform.jobs, inputs, options)
     },
     nudge: async (entity, id) => {
-      await createStepRealtimeFor(ctx.env).nudgeEntity(tenantId, entity, id)
+      await stepRealtime(ctx.platform.realtime).nudgeEntity(tenantId, entity, id)
     },
     emit: tenantEmitter(base, tenantId),
-    features: () => tenantFeatures(ctx.db, ctx.config, tenantId),
-    storage: () => filesStorage(ctx.env),
+    features: () => tenantFeatures(ctx.db, ctx.config, ctx, tenantId),
+    storage: () => filesStorage(ctx.platform.storage),
     durableObject: (namespace, key) =>
       namespace.get(namespace.idFromName(key ? `${tenantId}:${key}` : tenantId)),
     startAgentRun: input => start({ ...input, tenantId }),
     startBoundAgent: async agentKey => {
-      // Function-scope, for the reason `./agent-runs` gives: the agent registry reads the barrel.
-      const { startBoundAgent } = await import('../../api/services/agents/triggers')
-      return startBoundAgent(base, event, agentKey)
+      // Function-scope, for the reason `./agent-runs` gives; the app's agents are the ones the
+      // agents unit in this context's unit list carries.
+      const [{ agentDirectoryOf }, { startBoundAgent }] = await Promise.all([
+        import('../../api/services/agents/kit-unit'),
+        import('../../api/services/agents/triggers'),
+      ])
+      const agents = agentDirectoryOf(ctx.units)
+      return startBoundAgent({ ...base, agents, platform: ctx.platform }, event, agentKey)
     },
   }
 }

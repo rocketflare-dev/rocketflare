@@ -8,11 +8,11 @@
  * logged), so one plugin's broken header item never breaks the shell or another plugin's item.
  */
 import { Suspense } from 'react'
-import type { AnyUiPlugin, PluginHeaderItem, PluginHeaderPlacement } from '@/plugins/types'
 import { useNavGuard } from '@/ui/hooks/useNavGuard'
 import { ErrorBoundary } from './ErrorBoundary'
+import type { HeaderSlotUnit, PluginHeaderItem, PluginHeaderPlacement } from './plugin-slots'
 
-export interface PlacedHeaderItem extends PluginHeaderItem {
+interface PlacedHeaderItem extends PluginHeaderItem {
   pluginId: string
   /** `<plugin id>:<item id>` — the React key. */
   key: string
@@ -23,7 +23,7 @@ export interface PlacedHeaderItem extends PluginHeaderItem {
  * `order` ascending (default 0), then plugin id, then item id. Pure.
  */
 export function pluginHeaderItems(
-  plugins: readonly Pick<AnyUiPlugin, 'shared' | 'header'>[],
+  plugins: readonly HeaderSlotUnit[],
   placement: PluginHeaderPlacement
 ): PlacedHeaderItem[] {
   return plugins
@@ -44,7 +44,7 @@ export function pluginHeaderItems(
 }
 
 export interface PluginHeaderSlotProps {
-  plugins: readonly Pick<AnyUiPlugin, 'shared' | 'header'>[]
+  plugins: readonly HeaderSlotUnit[]
   placement: PluginHeaderPlacement
 }
 

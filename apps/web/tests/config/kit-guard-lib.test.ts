@@ -79,6 +79,9 @@ describe('the rules', () => {
     expect(classifyGuardPath('apps/web/src/plugins/server.ts').tier).toBe('sealed')
     expect(classifyGuardPath('apps/web/src/ui/pages/Home.tsx').tier).toBe('open')
     expect(classifyGuardPath('apps/web/src/shared/theme-tokens.css').tier).toBe('open')
+    expect(classifyGuardPath('apps/web/src/ui/theme.css').tier).toBe('open')
+    expect(classifyGuardPath('apps/web/src/ui/index.css').tier).toBe('open')
+    expect(classifyGuardPath('apps/web/src/ui/styles/kit.css').rule?.id).toBe('ui-primitives')
     expect(classifyGuardPath('.rocketflare.json').tier).toBe('open')
     expect(classifyGuardPath('apps/web/src/api/index.ts').tier).toBe('steer')
     expect(classifyGuardPath('apps/web/src/api/middleware/csrf.ts').tier).toBe('steer')
@@ -92,6 +95,36 @@ describe('the rules', () => {
       surfaces: [{ kind: 'example', paths: ['apps/web/src/api/routes/demo.ts'] }],
     }
     expect(classifyGuardPath('apps/web/src/api/routes/demo.ts', manifest).tier).toBe('open')
+  })
+
+  it('opens the app’s guidance and steers the kit’s to the app file beside it', () => {
+    for (const p of [
+      'CLAUDE.md',
+      'apps/web/src/permissions/CLAUDE.md',
+      'apps/web/src/api/middleware/CLAUDE.md',
+      '.claude/rules/app/billing.md',
+      'docs/app/CONCEPTS.md',
+    ])
+      expect(classifyGuardPath(p).rule?.id, p).toBe('app-guidance')
+    for (const p of [
+      'KIT.md',
+      'apps/web/src/permissions/KIT.md',
+      'apps/web/src/api/middleware/KIT.md',
+      '.claude/rules/kit/ui.md',
+      '.claude/skills/rf-upgrade/SKILL.md',
+      'docs/CONCEPTS.md',
+      'SETUP.md',
+    ])
+      expect(classifyGuardPath(p).rule?.id, p).toBe('kit-guidance')
+    const first = preToolDecision({
+      rel: 'apps/web/src/permissions/KIT.md',
+      manifest: COPY,
+      state: null,
+      settings: ON,
+      exists: true,
+    })
+    expect(first.decision?.steer).toBe(true)
+    expect(first.decision?.reason).toContain('below its `@KIT.md` line')
   })
 
   it('gives every sealed rule a command and every steer rule a seam (or says there is none)', () => {
@@ -151,6 +184,23 @@ describe('PreToolUse', () => {
       exists: true,
     })
     expect(second.decision).toBeNull()
+  })
+
+  it('steers a kit package’s file as it steers kit core, and leaves a plugin package open', () => {
+    const moved = 'packages/kit-core/src/db/client.ts'
+    expect(classifyGuardPath(moved).rule?.id).toBe('kit-packages')
+    const first = preToolDecision({
+      rel: moved,
+      manifest: COPY,
+      state: null,
+      settings: ON,
+      exists: true,
+    })
+    expect(first.decision?.kind).toBe('deny')
+    expect(first.decision?.steer).toBe(true)
+    expect(first.decision?.reason ?? '').toContain(RETRY_LINE)
+    expect(classifyGuardPath('packages/plugin-orders/src/index.ts').tier).toBe('open')
+    expect(classifyGuardPath('packages/shared/src/index.ts').tier).toBe('open')
   })
 
   it('is silent for a ledgered path, a new file, an open path, and outside a copy', () => {

@@ -59,9 +59,21 @@ export const HOME_SECTIONS: readonly HomeSection[] = [
     guard: { action: 'read', subject: 'Document' },
     Component: lazy(() => import('./documents/HomeDocuments')),
   },
-  { id: 'spend', placement: 'aside', order: 0, guard: 'admin', Component: HomeSpend },
+  {
+    id: 'spend',
+    placement: 'aside',
+    order: 0,
+    guard: { action: 'manage', subject: 'AiConfig' },
+    Component: HomeSpend,
+  },
   { id: 'team', placement: 'aside', order: 10, Component: HomeTeam },
-  { id: 'activity', placement: 'aside', order: 20, guard: 'admin', Component: HomeActivity },
+  {
+    id: 'activity',
+    placement: 'aside',
+    order: 20,
+    guard: { action: 'read', subject: 'ActivityEvent' },
+    Component: HomeActivity,
+  },
 ]
 
 /** The sections of one placement in order. Pure. */

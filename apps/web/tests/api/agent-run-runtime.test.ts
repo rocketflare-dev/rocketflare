@@ -22,8 +22,9 @@ import { and, eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { rootSpanIdForRun, traceIdForRun } from '@/api/observability/trace-ids'
+import type { AgentContext, AnyAgentDefinition } from '@/api/services/agents/definition'
 import { listInterrupts, resolveInterrupt } from '@/api/services/agents/interrupts'
-import { AGENTS, type AgentContext, type AnyAgentDefinition } from '@/api/services/agents/registry'
+import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import {
   enqueueRun,
   getRun,
@@ -38,17 +39,30 @@ import { AiError } from '@/api/services/ai/errors'
 import { overrideResolveChatForTests } from '@/api/services/ai/resolve'
 import type { ChatClient, ChatParams } from '@/api/services/ai/types'
 import type { Logger } from '@/api/utils/core/logger'
-import * as workflowModule from '@/api/workflows/agent-run'
-import { AgentRunWorkflow } from '@/api/workflows/agent-run'
+import { createAgentRunWorkflow } from '@/api/workflows/agent-run'
+import { withStepDatabase } from '@/api/workflows/agent-run-body'
 import { loadConfig } from '@/config'
 import * as dbClient from '@/db/client'
 import { agentRuns, aiSpans, aiUsage } from '@/db/schema'
+import { kit } from '@/kit'
+import { kitRoles } from '@/permissions/roles'
 import { FakeChatClient, type FakeScript } from '../helpers/ai'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
-import { createExecutionContext, createTestEnv, stubs, type TestEnv } from '../mocks/bindings'
+import { testPlatform } from '../helpers/platform'
+import {
+  createExecutionContext,
+  createTestEnv,
+  stubs,
+  type TestEnv,
+  testRuns,
+} from '../mocks/bindings'
 import { createFakeWorkflowStep, type FakeWorkflowStepOptions } from '../mocks/cloudflare-workers'
+
+/** The app's Workflow class, declared as `worker.ts` declares it. */
+class AgentRunWorkflow extends createAgentRunWorkflow(kit) {}
 
 const state: { client: ChatClient | null } = { client: null }
 
@@ -87,7 +101,9 @@ async function queuedRun(
   input: Record<string, unknown> = { text: 'Volcanoes erupt.' }
 ) {
   const { user, tenant } = await createTestTenantWithUser(db, 'member')
-  const { run } = await enqueueRun(db, loadConfig(env), env, {
+  const { run } = await enqueueRun(db, loadConfig(env), testRuns(env), {
+    units: testHost.units,
+    agents: agentDirectory,
     tenantId: tenant.id,
     agentKey: FIXTURE_AGENT,
     input,
@@ -171,6 +187,7 @@ async function answerAndResume(tenantId: string, runId: string, userId: string) 
       status: 'resolved',
       payload: { approved: true },
       resolvedByUserId: userId,
+      resolvedBy: null,
     })
   }
   await resumeRun(db, tenantId, runId)
@@ -391,14 +408,14 @@ describe('AgentRunWorkflow', () => {
   })
 
   it('withStepDatabase closes the client even when the step body throws', async () => {
-    const env = createTestEnv()
-    const cfg = loadConfig(env)
     const close = vi.fn(async () => {})
-    vi.spyOn(dbClient, 'openDatabase').mockReturnValueOnce({ db, close })
     await expect(
-      workflowModule.withStepDatabase(env, cfg, async () => {
-        throw new Error('boom')
-      })
+      withStepDatabase(
+        () => ({ db, close }),
+        async () => {
+          throw new Error('boom')
+        }
+      )
     ).rejects.toThrow('boom')
     expect(close).toHaveBeenCalledTimes(1)
   })
@@ -541,10 +558,17 @@ describe('the suspend/resume loop', () => {
     const parked = await parkRun(db, tenant.id, run.id)
     expect(parked?.status).toBe('awaiting_input')
 
-    const outcome = await finishStep(db, env, fakeLogger(), {
-      runId: run.id,
-      tenantId: tenant.id,
-    })
+    const outcome = await finishStep(
+      db,
+      testPlatform(env),
+      fakeLogger(),
+      {
+        runId: run.id,
+        tenantId: tenant.id,
+      },
+      undefined,
+      { roles: kitRoles }
+    )
 
     expect(outcome.status).not.toBe('failed')
     expect(outcome).toMatchObject({ runId: run.id, status: 'cancelled', error: undefined })

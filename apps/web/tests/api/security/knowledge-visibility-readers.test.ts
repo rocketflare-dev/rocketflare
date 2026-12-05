@@ -8,6 +8,7 @@
  * - `lookup_facts` resolves a name through the reader's view, so an entity known only from hidden
  *   documents answers exactly like a name nobody knows.
  */
+
 import {
   documentFactsResponseSchema,
   entityCardSchema,
@@ -15,10 +16,11 @@ import {
   knowledgeEntityListSchema,
   type LookupFactsResult,
 } from '@rocketflare/shared/ai/knowledge-facts'
+import { contracts } from '@rocketflare/shared/contracts'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { type AccessScope, accessScopeForUser } from '@/api/services/access'
-import { buildAgentTools } from '@/api/services/agents/tools'
+import { buildAgentTools } from '@/api/services/ai/tools'
 import { setTenantOverride } from '@/api/services/features'
 import { loadConfig } from '@/config'
 import { groupMembers, groups, groupTypes, knowledgeFacts } from '@/db/schema'
@@ -30,9 +32,15 @@ import {
   sessionCookieHeader,
 } from '../../helpers/auth'
 import { setupTestDatabase } from '../../helpers/db'
+import { testHost } from '../../helpers/entry-points'
 import { seedDocument, seedEntity, seedFact } from '../../helpers/knowledge-facts'
+import { testPlatform } from '../../helpers/platform'
 import { json, request } from '../../helpers/request'
+import { withKitDefaultRoles } from '../../helpers/roles'
 import { createTestEnv } from '../../mocks/bindings'
+
+// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
+withKitDefaultRoles()
 
 const db = setupTestDatabase()
 const env = createTestEnv()
@@ -65,9 +73,12 @@ const get = (path: string, who: Reader) => request(path, { headers: who.cookie }
 
 async function lookup(who: Reader, input: unknown): Promise<LookupFactsResult> {
   const tools = await buildAgentTools({
+    units: testHost.units,
+    contracts: testHost.contracts,
     db,
     cfg,
     env,
+    platform: testPlatform(env),
     scope: who.scope,
     features: ['knowledge-facts'],
   })
@@ -87,7 +98,7 @@ beforeAll(async () => {
   admin = await reader('admin')
   insider = await reader('member', true)
   outsider = await reader('member')
-  await setTenantOverride(db, 'knowledge-facts', tenantId, true, admin.userId)
+  await setTenantOverride(db, contracts, 'knowledge-facts', tenantId, true, admin.userId)
 })
 
 describe('a fact replaced only by a fact the reader cannot see', () => {
@@ -134,7 +145,7 @@ describe('a fact replaced only by a fact the reader cannot see', () => {
 
   it('reads as its restored state with no pointer on the card and in its document', async () => {
     const card = entityCardSchema.parse(
-      await json(await get(`/api/knowledge/entities/customer/${entityId}`, outsider))
+      await json(await get(`/api/knowledge/entities/crm.customer/${entityId}`, outsider))
     )
     expect(card.facts.map(f => f.id)).toEqual([openFact])
     expect(card.facts[0]).toMatchObject({ state: 'accepted', supersededById: null })
@@ -148,7 +159,7 @@ describe('a fact replaced only by a fact the reader cannot see', () => {
   it('a reader who can see the replacing fact still sees the supersession', async () => {
     for (const who of [insider, admin]) {
       const card = entityCardSchema.parse(
-        await json(await get(`/api/knowledge/entities/customer/${entityId}`, who))
+        await json(await get(`/api/knowledge/entities/crm.customer/${entityId}`, who))
       )
       expect(card.facts.find(f => f.id === openFact)).toMatchObject({
         state: 'superseded',

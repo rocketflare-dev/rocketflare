@@ -7,7 +7,7 @@
  * 1. **May this ROLE do this KIND of thing?** — `guard` / `can`, over CASL. A plugin declares its
  *    subject in `SharedPlugin.subjects` and grants it in `ServerPlugin.grants`.
  * 2. **Is this ROW theirs?** — never CASL. It is the route's own `ownerUserId` check, or a SQL
- *    predicate (`./access.ts`). The app uses no CASL conditions anywhere.
+ *    predicate (`./access.ts`). A plugin's grants carry no CASL conditions.
  * 3. **Does this deployment SHIP this surface?** — a feature flag, and it is configuration rather
  *    than a permission. `hasFeature(...)`, never `can('access', 'Feature:x')`: `globalAdmin` is
  *    `manage all`, which in CASL covers `access` on every `Feature:` subject, so the ability form
@@ -15,13 +15,18 @@
  *    saying yes while the array said no — is a real incident, recorded in `docs/CONCEPTS.md` §15.
  */
 
-import type { Actions, Subjects } from '@rocketflare/shared/permissions'
+import type { Actions, Subjects } from '@rocketflare/shared/kit/permissions'
 import type { MembershipRole } from '@rocketflare/shared/tenants'
 import { requireFeature } from '../../api/middleware/feature'
-import { isAdminLevel, isGlobalAdmin, isOwnerLevel } from '../../api/middleware/permissions'
-import type { User } from '../../db/schema'
+import {
+  isAdminLevel,
+  isGlobalAdmin,
+  isOwnerLevel,
+  seesAllRows,
+} from '../../api/middleware/permissions'
+import type { User } from '../../db/schema/pkg/core'
 
-export type { Actions, Subjects } from '@rocketflare/shared/permissions'
+export type { Actions, Subjects } from '@rocketflare/shared/kit/permissions'
 export type { MembershipRole } from '@rocketflare/shared/tenants'
 /**
  * The kill switch on a function a unit publishes to OTHER units. `definePublic(MY_ID, fn)` wraps
@@ -40,7 +45,7 @@ export {
   type PublicCaller,
   requireUnitOn,
 } from '../../api/services/domain-switch'
-export type { User } from '../../db/schema'
+export type { User } from '../../db/schema/pkg/core'
 /**
  * The gate a plugin puts on its MOUNT, never on each route.
  *
@@ -53,9 +58,16 @@ export type { User } from '../../db/schema'
  *
  * `isOwnerLevel` is the one to reach for when an action is irreversible (deleting the tenant,
  * transferring ownership): `manage Tenant` is held by `support` and by every global admin, so it is
- * the wrong question. `isAdminLevel` is the same set that bypasses row visibility.
+ * the wrong question. `seesAllRows(auth, unit?)` is row visibility: a global admin, or a role the
+ * app's matrix gives `seesAllRows` (owner, admin and support in the kit's), in the unit if named.
+ * For a power, ask the ability (`ctx.can`) instead.
  */
-export { isAdminLevel, isGlobalAdmin, isOwnerLevel, requireFeature }
+/**
+ * @deprecated Use `seesAllRows(auth, unit)` for row visibility, or `ctx.can(...)` for a power.
+ * Answers exactly as `seesAllRows`: once an app turns `seesAllRows` off for a role, that role is no
+ * longer "admin-level" here.
+ */
+export { isAdminLevel, isGlobalAdmin, isOwnerLevel, requireFeature, seesAllRows }
 
 /**
  * Who is asking, flattened — the half of the auth context a plugin has any business reading.

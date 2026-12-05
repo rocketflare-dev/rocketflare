@@ -1,0 +1,326 @@
+{
+  "MCP connect under admins · admin": {
+    "ok": true,
+    "role": "admin",
+    "bypass": true,
+    "domains": ["fixture"]
+  },
+  "MCP connect under admins · gaMember": {
+    "refused": "mcp_not_allowed"
+  },
+  "MCP connect under admins · m1": {
+    "refused": "mcp_not_allowed"
+  },
+  "MCP connect under admins · m2": {
+    "refused": "mcp_not_allowed"
+  },
+  "MCP connect under admins · m3": {
+    "refused": "mcp_not_allowed"
+  },
+  "MCP connect under admins · owner": {
+    "ok": true,
+    "role": "owner",
+    "bypass": true,
+    "domains": ["fixture"]
+  },
+  "MCP connect under admins · support": {
+    "refused": "mcp_not_allowed"
+  },
+  "MCP connect under everyone · admin": {
+    "ok": true,
+    "role": "admin",
+    "bypass": true,
+    "domains": ["fixture"]
+  },
+  "MCP connect under everyone · gaMember": {
+    "ok": true,
+    "role": "member",
+    "bypass": false,
+    "domains": ["fixture"]
+  },
+  "MCP connect under everyone · m1": {
+    "ok": true,
+    "role": "member",
+    "bypass": false,
+    "domains": ["fixture"]
+  },
+  "MCP connect under everyone · m2": {
+    "ok": true,
+    "role": "member",
+    "bypass": false,
+    "domains": ["fixture"]
+  },
+  "MCP connect under everyone · m3": {
+    "ok": true,
+    "role": "member",
+    "bypass": false,
+    "domains": ["fixture"]
+  },
+  "MCP connect under everyone · owner": {
+    "ok": true,
+    "role": "owner",
+    "bypass": true,
+    "domains": ["fixture"]
+  },
+  "MCP connect under everyone · support": {
+    "refused": "mcp_not_allowed"
+  },
+  "MCP connect under groups · admin": {
+    "ok": true,
+    "role": "admin",
+    "bypass": true,
+    "domains": ["fixture"]
+  },
+  "MCP connect under groups · gaMember": {
+    "refused": "mcp_not_allowed"
+  },
+  "MCP connect under groups · m1": {
+    "refused": "mcp_not_allowed"
+  },
+  "MCP connect under groups · m2": {
+    "ok": true,
+    "role": "member",
+    "bypass": false,
+    "domains": ["fixture"]
+  },
+  "MCP connect under groups · m3": {
+    "refused": "mcp_not_allowed"
+  },
+  "MCP connect under groups · owner": {
+    "ok": true,
+    "role": "owner",
+    "bypass": true,
+    "domains": ["fixture"]
+  },
+  "MCP connect under groups · support": {
+    "refused": "mcp_not_allowed"
+  },
+  "answer an ask assigned to m3, on the owner’s run · admin": 200,
+  "answer an ask assigned to m3, on the owner’s run · gaMember": 200,
+  "answer an ask assigned to m3, on the owner’s run · m1": 404,
+  "answer an ask assigned to m3, on the owner’s run · m2": 200,
+  "answer an ask assigned to m3, on the owner’s run · m3": 200,
+  "answer an ask assigned to m3, on the owner’s run · owner": 200,
+  "answer an ask assigned to m3, on the owner’s run · support": 200,
+  "answer an ask assigned to the fixture admins group, on m3’s run · admin": 200,
+  "answer an ask assigned to the fixture admins group, on m3’s run · gaMember": 200,
+  "answer an ask assigned to the fixture admins group, on m3’s run · m1": 404,
+  "answer an ask assigned to the fixture admins group, on m3’s run · m2": 200,
+  "answer an ask assigned to the fixture admins group, on m3’s run · m3": 403,
+  "answer an ask assigned to the fixture admins group, on m3’s run · owner": 200,
+  "answer an ask assigned to the fixture admins group, on m3’s run · support": 200,
+  "confirm a review item (m1’s, then nobody’s) · admin": {
+    "mine": 200,
+    "nobody": 200
+  },
+  "confirm a review item (m1’s, then nobody’s) · gaMember": {
+    "mine": 200,
+    "nobody": 200
+  },
+  "confirm a review item (m1’s, then nobody’s) · m1": {
+    "mine": 200,
+    "nobody": 403
+  },
+  "confirm a review item (m1’s, then nobody’s) · m2": {
+    "mine": 403,
+    "nobody": 403
+  },
+  "confirm a review item (m1’s, then nobody’s) · m3": {
+    "mine": 403,
+    "nobody": 403
+  },
+  "confirm a review item (m1’s, then nobody’s) · owner": {
+    "mine": 200,
+    "nobody": 200
+  },
+  "confirm a review item (m1’s, then nobody’s) · support": {
+    "mine": 200,
+    "nobody": 200
+  },
+  "requestCtx in the fixture unit · admin": {
+    "status": 200,
+    "role": "admin",
+    "isAdmin": true,
+    "unitRole": "admin",
+    "isUnitAdmin": true,
+    "isOwner": false,
+    "isGlobalAdmin": false,
+    "bypass": true
+  },
+  "requestCtx in the fixture unit · gaMember": {
+    "status": 200,
+    "role": "member",
+    "isAdmin": true,
+    "unitRole": "member",
+    "isUnitAdmin": true,
+    "isOwner": true,
+    "isGlobalAdmin": true,
+    "bypass": true
+  },
+  "requestCtx in the fixture unit · m1": {
+    "status": 200,
+    "role": "member",
+    "isAdmin": false,
+    "unitRole": "member",
+    "isUnitAdmin": false,
+    "isOwner": false,
+    "isGlobalAdmin": false,
+    "bypass": false
+  },
+  "requestCtx in the fixture unit · m2": {
+    "status": 200,
+    "role": "member",
+    "isAdmin": false,
+    "unitRole": "admin",
+    "isUnitAdmin": true,
+    "isOwner": false,
+    "isGlobalAdmin": false,
+    "bypass": false
+  },
+  "requestCtx in the fixture unit · m3": {
+    "status": 200,
+    "role": "member",
+    "isAdmin": false,
+    "unitRole": "member",
+    "isUnitAdmin": false,
+    "isOwner": false,
+    "isGlobalAdmin": false,
+    "bypass": false
+  },
+  "requestCtx in the fixture unit · owner": {
+    "status": 200,
+    "role": "owner",
+    "isAdmin": true,
+    "unitRole": "owner",
+    "isUnitAdmin": true,
+    "isOwner": true,
+    "isGlobalAdmin": false,
+    "bypass": true
+  },
+  "requestCtx in the fixture unit · support": {
+    "status": 200,
+    "role": "support",
+    "isAdmin": true,
+    "unitRole": "support",
+    "isUnitAdmin": true,
+    "isOwner": true,
+    "isGlobalAdmin": true,
+    "bypass": true
+  },
+  "run by m1 in core, approvers admin, assignedM3": ["m3"],
+  "run by m1 in core, approvers admin, unassigned": ["admin", "owner"],
+  "run by m1 in core, approvers requester, assignedM3": ["m3"],
+  "run by m1 in core, approvers requester, unassigned": ["m1"],
+  "run by m1 in fixture, approvers admin, assignedM3": ["m3"],
+  "run by m1 in fixture, approvers admin, unassigned": ["admin", "m2", "owner"],
+  "run by m1 in fixture, approvers requester, assignedM3": ["m3"],
+  "run by m1 in fixture, approvers requester, unassigned": ["m1"],
+  "run by nobody in core, approvers admin, assignedM3": ["m3"],
+  "run by nobody in core, approvers admin, unassigned": ["admin", "owner"],
+  "run by nobody in core, approvers requester, assignedM3": ["m3"],
+  "run by nobody in core, approvers requester, unassigned": ["admin", "owner"],
+  "run by nobody in fixture, approvers admin, assignedM3": ["m3"],
+  "run by nobody in fixture, approvers admin, unassigned": ["admin", "m2", "owner"],
+  "run by nobody in fixture, approvers requester, assignedM3": ["m3"],
+  "run by nobody in fixture, approvers requester, unassigned": ["admin", "m2", "owner"],
+  "runRequester · admin": {
+    "isAdmin": true,
+    "bypass": false,
+    "domains": ["fixture"],
+    "domainRoles": null
+  },
+  "runRequester · gaMember": {
+    "isAdmin": true,
+    "bypass": false,
+    "domains": ["fixture"],
+    "domainRoles": null
+  },
+  "runRequester · m1": {
+    "isAdmin": false,
+    "bypass": false,
+    "domains": ["fixture"],
+    "domainRoles": null
+  },
+  "runRequester · m2": {
+    "isAdmin": false,
+    "bypass": false,
+    "domains": ["fixture"],
+    "domainRoles": {
+      "fixture": "admin"
+    }
+  },
+  "runRequester · m3": {
+    "isAdmin": false,
+    "bypass": false,
+    "domains": ["fixture"],
+    "domainRoles": null
+  },
+  "runRequester · owner": {
+    "isAdmin": true,
+    "bypass": false,
+    "domains": ["fixture"],
+    "domainRoles": null
+  },
+  "runRequester · support": {
+    "isAdmin": true,
+    "bypass": false,
+    "domains": ["fixture"],
+    "domainRoles": null
+  },
+  "the review list: whose items, and mine=true · admin": {
+    "all": ["mine", "nobody"],
+    "&mine=true": []
+  },
+  "the review list: whose items, and mine=true · gaMember": {
+    "all": ["mine", "nobody"],
+    "&mine=true": []
+  },
+  "the review list: whose items, and mine=true · m1": {
+    "all": ["mine"],
+    "&mine=true": ["mine"]
+  },
+  "the review list: whose items, and mine=true · m2": {
+    "all": [],
+    "&mine=true": []
+  },
+  "the review list: whose items, and mine=true · m3": {
+    "all": [],
+    "&mine=true": []
+  },
+  "the review list: whose items, and mine=true · owner": {
+    "all": ["mine", "nobody"],
+    "&mine=true": []
+  },
+  "the review list: whose items, and mine=true · support": {
+    "all": ["mine", "nobody"],
+    "&mine=true": []
+  },
+  "toolCtx in the fixture unit · admin": {
+    "unitRole": "admin",
+    "isUnitAdmin": true
+  },
+  "toolCtx in the fixture unit · gaMember": {
+    "unitRole": "member",
+    "isUnitAdmin": true
+  },
+  "toolCtx in the fixture unit · m1": {
+    "unitRole": "member",
+    "isUnitAdmin": false
+  },
+  "toolCtx in the fixture unit · m2": {
+    "unitRole": "admin",
+    "isUnitAdmin": true
+  },
+  "toolCtx in the fixture unit · m3": {
+    "unitRole": "member",
+    "isUnitAdmin": false
+  },
+  "toolCtx in the fixture unit · owner": {
+    "unitRole": "owner",
+    "isUnitAdmin": true
+  },
+  "toolCtx in the fixture unit · support": {
+    "unitRole": "support",
+    "isUnitAdmin": true
+  }
+}

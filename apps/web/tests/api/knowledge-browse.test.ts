@@ -9,10 +9,12 @@
  * visible facts only, and another tenant's entities never appear. With the flag off both are the
  * 404 every `/api/knowledge` route is.
  */
+
 import {
   documentFactsResponseSchema,
   knowledgeEntityListSchema,
 } from '@rocketflare/shared/ai/knowledge-facts'
+import { contracts } from '@rocketflare/shared/contracts'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { setTenantOverride } from '@/api/services/features'
 import { groupMembers, groups, groupTypes } from '@/db/schema'
@@ -78,8 +80,8 @@ beforeAll(async () => {
   inGroup = await person(tenantId, 'member')
   stranger = await person(otherTenantId, 'member')
   unflagged = await person(noFlagTenantId, 'member')
-  await setTenantOverride(db, 'knowledge-facts', tenantId, true, outsider.userId)
-  await setTenantOverride(db, 'knowledge-facts', otherTenantId, true, stranger.userId)
+  await setTenantOverride(db, contracts, 'knowledge-facts', tenantId, true, outsider.userId)
+  await setTenantOverride(db, contracts, 'knowledge-facts', otherTenantId, true, stranger.userId)
 
   const [type] = await db.insert(groupTypes).values({ tenantId, name: 'Department' }).returning()
   const [group] = await db
@@ -95,10 +97,10 @@ beforeAll(async () => {
   unflaggedDoc = (await seedDocument(db, { tenantId: noFlagTenantId, title: 'Unflagged' })).id
 
   for (const [key, name, type] of [
-    ['acme', 'Acme Logistics', 'customer'],
-    ['hidden', 'Hidden Haulage', 'customer'],
-    ['beta', 'Beta Freight', 'supplier'],
-    ['gone', 'Gone Carriers', 'customer'],
+    ['acme', 'Acme Logistics', 'crm.customer'],
+    ['hidden', 'Hidden Haulage', 'crm.customer'],
+    ['beta', 'Beta Freight', 'crm.supplier'],
+    ['gone', 'Gone Carriers', 'crm.customer'],
   ] as const) {
     entity[key] = (await seedEntity(db, { tenantId, name, type, aliases: [`${name} Ltd`] })).id
   }
@@ -144,7 +146,7 @@ beforeAll(async () => {
   })
   await seed('beta', {
     entityId: entity.beta as string,
-    entityType: 'supplier',
+    entityType: 'crm.supplier',
     documentId: openDoc,
     key: 'lead_time',
     value: 3,
@@ -216,7 +218,7 @@ describe('GET /api/knowledge/entities', () => {
     expect(Object.keys(named).sort()).toEqual(['Acme Logistics', 'Beta Freight'])
     expect(named['Acme Logistics']).toMatchObject({ facts: 2, needsLook: 0 })
     expect(named['Beta Freight']).toMatchObject({ facts: 1, needsLook: 1 })
-    expect(named['Beta Freight']?.entity.type).toBe('supplier')
+    expect(named['Beta Freight']?.entity.type).toBe('crm.supplier')
     // Needs a look first.
     expect(list.items[0]?.entity.name).toBe('Beta Freight')
     expect(list.pagination.total).toBe(2)
@@ -236,8 +238,8 @@ describe('GET /api/knowledge/entities', () => {
   })
 
   it('filters by type, source kind, needs a look and name', async () => {
-    expect(byName(await entities(outsider, '?type=supplier'))).toHaveProperty('Beta Freight')
-    expect((await entities(outsider, '?type=supplier')).items).toHaveLength(1)
+    expect(byName(await entities(outsider, '?type=crm.supplier'))).toHaveProperty('Beta Freight')
+    expect((await entities(outsider, '?type=crm.supplier')).items).toHaveLength(1)
     expect((await entities(outsider, '?sourceKind=agent')).items.map(i => i.entity.name)).toEqual([
       'Beta Freight',
     ])
@@ -255,10 +257,10 @@ describe('GET /api/knowledge/entities', () => {
   })
 
   it('facets count entities over every visible current fact', async () => {
-    const { facets } = await entities(outsider, '?type=supplier')
+    const { facets } = await entities(outsider, '?type=crm.supplier')
     expect(facets.types).toEqual([
-      { value: 'customer', label: 'customer', count: 1 },
-      { value: 'supplier', label: 'supplier', count: 1 },
+      { value: 'crm.customer', label: 'crm.customer', count: 1 },
+      { value: 'crm.supplier', label: 'crm.supplier', count: 1 },
     ])
     expect(facets.sourceKinds.map(k => [k.value, k.count])).toEqual(
       [

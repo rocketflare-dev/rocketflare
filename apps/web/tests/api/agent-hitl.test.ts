@@ -14,11 +14,12 @@ import type { AgentInterruptSpec } from '@rocketflare/shared/ai/interrupts'
 import { and, eq } from 'drizzle-orm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { runSendReminders, runSweepLostRuns, SWEEP_STALE_MS } from '@/api/scheduled'
+import type { AnyAgentDefinition } from '@/api/services/agents/definition'
 import { askTiming, TIMEOUT_REJECTION_NOTE } from '@/api/services/agents/hitl'
 import { listInterrupts, requestInterrupt } from '@/api/services/agents/interrupts'
-import { AGENTS, type AnyAgentDefinition } from '@/api/services/agents/registry'
+import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import { enqueueRun, getRun, parkRun } from '@/api/services/agents/runs'
+import { runSendReminders, runSweepLostRuns, SWEEP_STALE_MS } from '@/api/services/agents/sweeps'
 import type { Logger } from '@/api/utils/core/logger'
 import { loadConfig } from '@/config'
 import {
@@ -29,6 +30,7 @@ import {
   groupTypes,
   notifications,
 } from '@/db/schema'
+import { kitRoles } from '@/permissions'
 import {
   createTestSession,
   createTestTenantWithUser,
@@ -37,10 +39,16 @@ import {
   sessionCookieHeader,
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
+import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
+import { withKitDefaultRoles } from '../helpers/roles'
 import { itSweeps } from '../helpers/sweeps'
-import { createTestEnv, stubs, type TestEnv } from '../mocks/bindings'
+import { createTestEnv, stubs, type TestEnv, testRuns } from '../mocks/bindings'
+
+// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
+withKitDefaultRoles()
 
 const db = setupTestDatabase()
 // The two timeout cases backdate a park and sweep: one sweep at a time across files.
@@ -48,6 +56,13 @@ const sweepIt = (name: string, body: () => Promise<void>) => itSweeps(db, name, 
 const originals = { ...AGENTS }
 afterEach(() => {
   Object.assign(AGENTS, originals)
+})
+
+/** What the sweep announces a settle with: the env's queue and the app's units. */
+const sweepSettled = (env: TestEnv) => ({
+  jobs: testPlatform(env).jobs,
+  units: testHost.units,
+  logger: fakeLogger(),
 })
 
 function fakeLogger() {
@@ -79,7 +94,9 @@ async function parkedOn(
     user,
     cookie: sessionCookieHeader(await createTestSession(db, user.id, tenant.id)),
   }
-  const { run } = await enqueueRun(db, loadConfig(env), env, {
+  const { run } = await enqueueRun(db, loadConfig(env), testRuns(env), {
+    units: testHost.units,
+    agents: agentDirectory,
     tenantId: tenant.id,
     agentKey: FIXTURE_AGENT,
     input: { text: 'x' },
@@ -212,8 +229,8 @@ describe('reminders', () => {
       .set({ assigneeUserIds: [assignee.user.id] })
       .where(eq(agentRunInterrupts.id, ask.id))
 
-    await runSendReminders(db, fakeLogger())
-    await runSendReminders(db, fakeLogger())
+    await runSendReminders(db, agentDirectory, kitRoles, fakeLogger())
+    await runSendReminders(db, agentDirectory, kitRoles, fakeLogger())
     const sent = await db
       .select()
       .from(notifications)
@@ -239,7 +256,7 @@ describe("onTimeout: 'reject'", () => {
       .set({ updatedAt: new Date(Date.now() - SWEEP_STALE_MS - 60_000) })
       .where(eq(agentRuns.id, run.id))
 
-    await runSweepLostRuns(db, env, fakeLogger())
+    await runSweepLostRuns(db, testRuns(env), agentDirectory, fakeLogger(), sweepSettled(env))
 
     const [settled] = await listInterrupts(db, tenant.id, run.id)
     expect(settled).toMatchObject({ id: ask.id, status: 'cancelled', resolvedByUserId: null })
@@ -264,7 +281,7 @@ describe("onTimeout: 'reject'", () => {
       .update(agentRuns)
       .set({ updatedAt: new Date(Date.now() - SWEEP_STALE_MS - 60_000) })
       .where(eq(agentRuns.id, run.id))
-    await runSweepLostRuns(db, env, fakeLogger())
+    await runSweepLostRuns(db, testRuns(env), agentDirectory, fakeLogger(), sweepSettled(env))
     expect((await getRun(db, tenant.id, run.id))?.status).toBe('cancelled')
   })
 })

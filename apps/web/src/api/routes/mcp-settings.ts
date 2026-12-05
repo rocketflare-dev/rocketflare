@@ -8,23 +8,20 @@
  *   activity row (`mcp.enabled|disabled|exposure_changed|connect_policy_changed`).
  * - `GET  /tools`    — every tool, whether it can reach a client and whether it is exposed now.
  * - `GET  /calls`    — the newest calls from the log (never their arguments).
+ *
+ * Thin: the flag (again), the action, the tenant's groups, the query and the activity rows are
+ * `services/mcp/admin.ts`'s.
  */
+
+import { mcpToolCallListQuerySchema, updateMcpSettingsRequestSchema } from '@rocketflare/shared/mcp'
+import { hostOf } from '../middleware/host'
+import { platformOf } from '../middleware/platform'
 import {
-  type McpSettingsResponse,
-  type McpToolCallListResponse,
-  type McpToolListResponse,
-  mcpToolCallListQuerySchema,
-  updateMcpSettingsRequestSchema,
-} from '@rocketflare/shared/mcp'
-import { and, desc, eq } from 'drizzle-orm'
-import { mcpToolCalls } from '../../db/schema'
-import { guardPermission } from '../middleware/permissions'
-import { accessScopeOf } from '../services/access'
-import { recordActivity } from '../services/activity'
-import { assertGroupsInTenant } from '../services/groups'
-import { listMcpTools } from '../services/mcp/listing'
-import { getMcpSettings, updateMcpSettings } from '../services/mcp/settings'
-import { mcpResourceUrl } from '../services/mcp/tokens'
+  getMcpSettingsAs,
+  listMcpToolCallsAs,
+  listMcpToolsAs,
+  updateMcpSettingsAs,
+} from '../services/mcp/admin'
 import { withAuthAndDb } from '../utils/routes/route-helpers'
 import { createRouter } from '../utils/routes/router'
 import { validate } from '../utils/routes/validate'
@@ -34,122 +31,32 @@ export const mcpSettingsRouter = createRouter()
 
 mcpSettingsRouter.get('/settings', async c => {
   const { db, tenantId, cfg, auth } = withAuthAndDb(c)
-  guardPermission(c, 'manage', 'McpSettings')
-  const body: McpSettingsResponse = {
-    settings: await getMcpSettings(db, tenantId),
-    serverUrl: mcpResourceUrl(cfg),
-    organisationServerUrl: mcpResourceUrl(cfg, auth.tenant?.slug),
-    serverName: cfg.APP_NAME,
-  }
-  return c.json(body)
+  return c.json(await getMcpSettingsAs({ db, tenantId, cfg, auth }))
 })
 
 mcpSettingsRouter.put('/settings', validate('json', updateMcpSettingsRequestSchema), async c => {
-  const { db, tenantId, user, defer } = withAuthAndDb(c)
-  guardPermission(c, 'manage', 'McpSettings')
-  const patch = c.req.valid('json')
-  if (patch.connectGroupIds) {
-    patch.connectGroupIds = await assertGroupsInTenant(db, tenantId, patch.connectGroupIds)
-  }
-  const { before, after } = await updateMcpSettings(db, tenantId, user.id, patch)
-  const events: { type: string; metadata: Record<string, unknown> }[] = []
-  if (before.enabled !== after.enabled) {
-    events.push({ type: after.enabled ? 'mcp.enabled' : 'mcp.disabled', metadata: {} })
-  }
-  if (
-    before.exposure !== after.exposure ||
-    (after.exposure === 'selected' &&
-      before.exposedTools.join(',') !== after.exposedTools.join(','))
-  ) {
-    events.push({
-      type: 'mcp.exposure_changed',
-      metadata: {
-        from: before.exposure,
-        to: after.exposure,
-        ...(after.exposure === 'selected' && { tools: after.exposedTools }),
-      },
-    })
-  }
-  if (
-    before.connectPolicy !== after.connectPolicy ||
-    (after.connectPolicy === 'groups' &&
-      before.connectGroupIds.join(',') !== after.connectGroupIds.join(','))
-  ) {
-    events.push({
-      type: 'mcp.connect_policy_changed',
-      metadata: {
-        from: before.connectPolicy,
-        to: after.connectPolicy,
-        ...(after.connectPolicy === 'groups' && { groupIds: after.connectGroupIds }),
-      },
-    })
-  }
-  for (const event of events) {
-    defer(() =>
-      recordActivity(db, {
-        tenantId,
-        userId: user.id,
-        type: event.type,
-        subjectType: 'McpSettings',
-        subjectId: tenantId,
-        metadata: event.metadata,
-      })
-    )
-  }
-  return c.json(after)
+  const { db, tenantId, auth, defer } = withAuthAndDb(c)
+  return c.json(await updateMcpSettingsAs({ db, tenantId, auth, defer }, c.req.valid('json')))
 })
 
 mcpSettingsRouter.get('/tools', async c => {
   const { db, tenantId, cfg, auth } = withAuthAndDb(c)
-  guardPermission(c, 'manage', 'McpSettings')
-  const settings = await getMcpSettings(db, tenantId)
-  const tools = await listMcpTools(
-    db,
-    {
+  return c.json(
+    await listMcpToolsAs({
       db,
+      tenantId,
       cfg,
+      auth,
       env: c.env,
-      scope: accessScopeOf(auth),
-      can: (action, subject) => auth.ability.can(action, subject),
-      features: auth.features,
-    },
-    settings
+      platform: platformOf(c),
+      ...hostOf(c),
+    })
   )
-  const body: McpToolListResponse = { tools }
-  return c.json(body)
 })
 
 mcpSettingsRouter.get('/calls', validate('query', mcpToolCallListQuerySchema), async c => {
-  const { db, tenantId } = withAuthAndDb(c)
-  guardPermission(c, 'manage', 'McpSettings')
-  const query = c.req.valid('query')
-  const rows = await db
-    .select()
-    .from(mcpToolCalls)
-    .where(
-      and(
-        eq(mcpToolCalls.tenantId, tenantId),
-        query.tool ? eq(mcpToolCalls.tool, query.tool) : undefined,
-        query.userId ? eq(mcpToolCalls.userId, query.userId) : undefined
-      )
-    )
-    .orderBy(desc(mcpToolCalls.createdAt))
-    .limit(query.limit)
-  const body: McpToolCallListResponse = {
-    items: rows.map(row => ({
-      id: row.id,
-      userId: row.userId,
-      grantId: row.grantId,
-      clientId: row.clientId,
-      tool: row.tool,
-      outcome: row.outcome,
-      code: row.code,
-      durationMs: row.durationMs,
-      costMicrocents: row.costMicrocents,
-      createdAt: row.createdAt,
-    })),
-  }
-  return c.json(body)
+  const { db, tenantId, auth } = withAuthAndDb(c)
+  return c.json(await listMcpToolCallsAs({ db, tenantId, auth }, c.req.valid('query')))
 })
 
 // Every connection in this organisation, and revoking them (`routes/mcp-connections.ts`).

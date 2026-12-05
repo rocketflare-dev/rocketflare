@@ -1,0 +1,1252 @@
+{
+  "apiPrefixes": [
+    "/api",
+    "/auth",
+    "/ws",
+    "/mcp",
+    "/oauth",
+    "/.well-known/oauth-protected-resource",
+    "/.well-known/oauth-authorization-server",
+    "/.well-known/openid-configuration"
+  ],
+  "workerFirst": [
+    "/api",
+    "/api/*",
+    "/auth",
+    "/auth/*",
+    "/ws",
+    "/ws/*",
+    "/mcp",
+    "/mcp/*",
+    "/oauth",
+    "/oauth/*",
+    "/.well-known/oauth-protected-resource",
+    "/.well-known/oauth-protected-resource/*",
+    "/.well-known/oauth-authorization-server",
+    "/.well-known/oauth-authorization-server/*",
+    "/.well-known/openid-configuration",
+    "/.well-known/openid-configuration/*"
+  ],
+  "routes": [
+    "ALL /cdn-cgi/*",
+    "ALL /*",
+    "ALL /*",
+    "ALL /*",
+    "ALL /*",
+    "ALL /*",
+    "ALL /*",
+    "ALL /*",
+    "ALL /api/*",
+    "ALL /auth/*",
+    "ALL /oauth/*",
+    "ALL /mcp/*",
+    "ALL /*",
+    "ALL /*",
+    "ALL /*",
+    "ALL /*",
+    "ALL /api/*",
+    "ALL /mcp/*",
+    "GET /api/health",
+    "GET /api/ready",
+    "ALL /auth/magic-link/request",
+    "ALL /auth/dev-login",
+    "GET /auth/methods",
+    "GET /auth/session",
+    "POST /auth/select-tenant",
+    "POST /auth/select-tenant",
+    "POST /auth/logout",
+    "POST /auth/magic-link/request",
+    "POST /auth/magic-link/request",
+    "GET /auth/magic-link/verify",
+    "POST /auth/magic-link/verify",
+    "POST /auth/dev-login",
+    "POST /auth/dev-login",
+    "GET /auth/providers",
+    "DELETE /auth/providers/:provider",
+    "GET /auth/cli",
+    "POST /auth/cli/confirm",
+    "POST /auth/cli/confirm",
+    "ALL /auth/:provider",
+    "GET /auth/:provider",
+    "GET /auth/:provider/callback",
+    "POST /api/identity/events",
+    "ALL /api/invite/:token/accept",
+    "GET /api/invite/:token",
+    "POST /api/invite/:token/accept",
+    "PUT /api/upload-content/:id",
+    "ALL /mcp/*",
+    "ALL /mcp/*",
+    "ALL /mcp/*",
+    "ALL /mcp",
+    "ALL /mcp/t/:slug",
+    "ALL /oauth/*",
+    "ALL /oauth/token",
+    "ALL /oauth/token",
+    "ALL /oauth/revoke",
+    "ALL /oauth/revoke",
+    "ALL /oauth/authorize",
+    "ALL /oauth/continue",
+    "ALL /oauth/consent/*",
+    "GET /oauth/authorize",
+    "GET /oauth/continue",
+    "GET /oauth/consent/:request",
+    "POST /oauth/consent",
+    "POST /oauth/consent",
+    "POST /oauth/token",
+    "POST /oauth/revoke",
+    "GET /.well-known/oauth-protected-resource",
+    "GET /.well-known/oauth-protected-resource",
+    "GET /.well-known/oauth-protected-resource",
+    "OPTIONS /.well-known/oauth-protected-resource",
+    "OPTIONS /.well-known/oauth-protected-resource",
+    "OPTIONS /.well-known/oauth-protected-resource",
+    "GET /.well-known/oauth-protected-resource/mcp",
+    "GET /.well-known/oauth-protected-resource/mcp",
+    "GET /.well-known/oauth-protected-resource/mcp",
+    "OPTIONS /.well-known/oauth-protected-resource/mcp",
+    "OPTIONS /.well-known/oauth-protected-resource/mcp",
+    "OPTIONS /.well-known/oauth-protected-resource/mcp",
+    "GET /.well-known/oauth-protected-resource/mcp/t/:slug",
+    "GET /.well-known/oauth-protected-resource/mcp/t/:slug",
+    "GET /.well-known/oauth-protected-resource/mcp/t/:slug",
+    "OPTIONS /.well-known/oauth-protected-resource/mcp/t/:slug",
+    "OPTIONS /.well-known/oauth-protected-resource/mcp/t/:slug",
+    "OPTIONS /.well-known/oauth-protected-resource/mcp/t/:slug",
+    "GET /.well-known/oauth-authorization-server",
+    "GET /.well-known/oauth-authorization-server",
+    "GET /.well-known/oauth-authorization-server",
+    "OPTIONS /.well-known/oauth-authorization-server",
+    "OPTIONS /.well-known/oauth-authorization-server",
+    "OPTIONS /.well-known/oauth-authorization-server",
+    "GET /.well-known/openid-configuration",
+    "GET /.well-known/openid-configuration",
+    "GET /.well-known/openid-configuration",
+    "OPTIONS /.well-known/openid-configuration",
+    "OPTIONS /.well-known/openid-configuration",
+    "OPTIONS /.well-known/openid-configuration",
+    "ALL /api/admin/*",
+    "GET /api/admin/access-requests",
+    "GET /api/admin/access-requests",
+    "POST /api/admin/access-requests/:id/decide",
+    "POST /api/admin/access-requests/:id/decide",
+    "GET /api/admin/tenants",
+    "GET /api/admin/tenants",
+    "GET /api/admin/tenants/:id",
+    "PUT /api/admin/tenants/:id/external-org",
+    "PUT /api/admin/tenants/:id/external-org",
+    "DELETE /api/admin/tenants/:id",
+    "DELETE /api/admin/tenants/:id",
+    "POST /api/admin/tenants/:id/suspend",
+    "POST /api/admin/tenants/:id/suspend",
+    "POST /api/admin/tenants/:id/support/enter",
+    "POST /api/admin/tenants/:id/support/leave",
+    "GET /api/admin/users",
+    "GET /api/admin/users",
+    "GET /api/admin/users/:id",
+    "POST /api/admin/users/:id/global-admin",
+    "POST /api/admin/users/:id/global-admin",
+    "POST /api/admin/users/:id/block",
+    "POST /api/admin/users/:id/block",
+    "GET /api/admin/feature-flags",
+    "PATCH /api/admin/feature-flags/:key",
+    "PATCH /api/admin/feature-flags/:key",
+    "GET /api/admin/feature-flags/:key/overrides",
+    "PUT /api/admin/feature-flags/:key/overrides/:tenantId",
+    "PUT /api/admin/feature-flags/:key/overrides/:tenantId",
+    "DELETE /api/admin/feature-flags/:key/overrides/:tenantId",
+    "GET /ws",
+    "ALL /api/hooks/example-feature/*",
+    "ALL /api/hooks/example-feature/*",
+    "GET /api/hooks/example-feature/sso/start",
+    "GET /api/hooks/example-feature/sso/callback",
+    "GET /api/hooks/example-feature/ping",
+    "ALL /api/me/*",
+    "GET /api/me",
+    "PATCH /api/me",
+    "PATCH /api/me",
+    "GET /api/me/preferences",
+    "PATCH /api/me/preferences",
+    "PATCH /api/me/preferences",
+    "ALL /api/tenant/*",
+    "GET /api/tenant",
+    "PATCH /api/tenant",
+    "PATCH /api/tenant",
+    "DELETE /api/tenant",
+    "DELETE /api/tenant",
+    "GET /api/tenant/settings",
+    "PATCH /api/tenant/settings",
+    "PATCH /api/tenant/settings",
+    "ALL /api/tenants/*",
+    "GET /api/tenants",
+    "POST /api/tenants",
+    "POST /api/tenants",
+    "ALL /api/members/*",
+    "GET /api/members",
+    "GET /api/members",
+    "PATCH /api/members/:userId",
+    "PATCH /api/members/:userId",
+    "DELETE /api/members/:userId",
+    "PUT /api/members/:userId/groups",
+    "PUT /api/members/:userId/groups",
+    "ALL /api/groups/*",
+    "GET /api/groups/mine",
+    "GET /api/groups/types",
+    "POST /api/groups/types",
+    "POST /api/groups/types",
+    "PATCH /api/groups/types/:id",
+    "PATCH /api/groups/types/:id",
+    "DELETE /api/groups/types/:id",
+    "GET /api/groups",
+    "GET /api/groups",
+    "POST /api/groups",
+    "POST /api/groups",
+    "GET /api/groups/:id",
+    "PATCH /api/groups/:id",
+    "PATCH /api/groups/:id",
+    "DELETE /api/groups/:id",
+    "POST /api/groups/:id/members",
+    "POST /api/groups/:id/members",
+    "DELETE /api/groups/:id/members/:userId",
+    "ALL /api/domain-grants/*",
+    "GET /api/domain-grants",
+    "PATCH /api/domain-grants/:domain",
+    "PATCH /api/domain-grants/:domain",
+    "PATCH /api/domain-grants/:domain",
+    "PUT /api/domain-grants/:domain/:groupId",
+    "PUT /api/domain-grants/:domain/:groupId",
+    "PUT /api/domain-grants/:domain/:groupId",
+    "DELETE /api/domain-grants/:domain/:groupId",
+    "DELETE /api/domain-grants/:domain/:groupId",
+    "ALL /api/budget-overrides/*",
+    "GET /api/budget-overrides",
+    "PUT /api/budget-overrides/:scope/:key",
+    "PUT /api/budget-overrides/:scope/:key",
+    "PUT /api/budget-overrides/:scope/:key",
+    "DELETE /api/budget-overrides/:scope/:key",
+    "DELETE /api/budget-overrides/:scope/:key",
+    "ALL /api/features/*",
+    "GET /api/features",
+    "ALL /api/invitations/*",
+    "GET /api/invitations/pending",
+    "GET /api/invitations",
+    "GET /api/invitations",
+    "POST /api/invitations",
+    "POST /api/invitations",
+    "POST /api/invitations/bulk",
+    "POST /api/invitations/bulk",
+    "POST /api/invitations/:id/resend",
+    "DELETE /api/invitations/:id",
+    "ALL /api/keys/*",
+    "GET /api/keys",
+    "GET /api/keys",
+    "POST /api/keys",
+    "POST /api/keys",
+    "DELETE /api/keys/:id",
+    "ALL /api/notifications/*",
+    "GET /api/notifications",
+    "GET /api/notifications",
+    "GET /api/notifications/unread-count",
+    "POST /api/notifications/read",
+    "POST /api/notifications/read",
+    "ALL /api/activity/*",
+    "GET /api/activity",
+    "GET /api/activity",
+    "ALL /api/home/*",
+    "GET /api/home/summary",
+    "ALL /api/access-requests/*",
+    "POST /api/access-requests",
+    "POST /api/access-requests",
+    "ALL /api/files/*",
+    "GET /api/files/:id",
+    "DELETE /api/files/:id",
+    "ALL /api/uploads/*",
+    "POST /api/uploads",
+    "POST /api/uploads",
+    "POST /api/uploads/:id/confirm",
+    "ALL /api/ai/config/*",
+    "GET /api/ai/config",
+    "GET /api/ai/config/providers",
+    "GET /api/ai/config/readiness",
+    "GET /api/ai/config/readiness/chat",
+    "POST /api/ai/config/test",
+    "POST /api/ai/config/test",
+    "POST /api/ai/config",
+    "POST /api/ai/config",
+    "DELETE /api/ai/config/:id",
+    "ALL /api/ai/prompts/*",
+    "GET /api/ai/prompts",
+    "GET /api/ai/prompts/:key",
+    "PUT /api/ai/prompts/:key",
+    "PUT /api/ai/prompts/:key",
+    "DELETE /api/ai/prompts/:key",
+    "ALL /api/ai/usage/*",
+    "GET /api/ai/usage/summary",
+    "GET /api/ai/usage/summary",
+    "ALL /api/ai/agent-models/*",
+    "GET /api/ai/agent-models",
+    "PUT /api/ai/agent-models/:promptKey",
+    "PUT /api/ai/agent-models/:promptKey",
+    "DELETE /api/ai/agent-models/:promptKey",
+    "ALL /api/ai/documents/*",
+    "POST /api/ai/documents/ingest",
+    "POST /api/ai/documents/ingest",
+    "GET /api/ai/documents",
+    "GET /api/ai/documents",
+    "POST /api/ai/documents/search",
+    "POST /api/ai/documents/search",
+    "GET /api/ai/documents/facets",
+    "GET /api/ai/documents/health",
+    "POST /api/ai/documents/reembed",
+    "POST /api/ai/documents/contextualize",
+    "GET /api/ai/documents/:id",
+    "GET /api/ai/documents/:id/content",
+    "GET /api/ai/documents/:id/content",
+    "GET /api/ai/documents/:id/passages",
+    "GET /api/ai/documents/:id/passages",
+    "GET /api/ai/documents/:id/card",
+    "DELETE /api/ai/documents/:id",
+    "POST /api/ai/documents/:id/retry",
+    "PUT /api/ai/documents/:id/visibility",
+    "PUT /api/ai/documents/:id/visibility",
+    "ALL /api/knowledge/*",
+    "ALL /api/knowledge/*",
+    "GET /api/knowledge/review",
+    "GET /api/knowledge/review",
+    "POST /api/knowledge/facts/:id/review",
+    "POST /api/knowledge/facts/:id/review",
+    "GET /api/knowledge/mentioned",
+    "GET /api/knowledge/mentioned",
+    "GET /api/knowledge/documents/:id/facts",
+    "GET /api/knowledge/entities",
+    "GET /api/knowledge/entities",
+    "GET /api/knowledge/entities/:id/promote-candidates",
+    "GET /api/knowledge/entities/:id/promote-candidates",
+    "GET /api/knowledge/entities/:type/:id",
+    "GET /api/knowledge/entities/:type/:id",
+    "POST /api/knowledge/entities/:id/merge",
+    "POST /api/knowledge/entities/:id/merge",
+    "POST /api/knowledge/entities/:id/promote",
+    "POST /api/knowledge/entities/:id/promote",
+    "POST /api/knowledge/entities/:id/keep-separate",
+    "ALL /api/mcp/*",
+    "ALL /api/mcp/*",
+    "GET /api/mcp/settings",
+    "PUT /api/mcp/settings",
+    "PUT /api/mcp/settings",
+    "GET /api/mcp/tools",
+    "GET /api/mcp/calls",
+    "GET /api/mcp/calls",
+    "GET /api/mcp/connections",
+    "GET /api/mcp/connections",
+    "DELETE /api/mcp/connections/:id",
+    "POST /api/mcp/connections/revoke-all",
+    "ALL /api/mcp-connections/*",
+    "ALL /api/mcp-connections/*",
+    "GET /api/mcp-connections",
+    "GET /api/mcp-connections",
+    "DELETE /api/mcp-connections/:id",
+    "ALL /api/chat/*",
+    "GET /api/chat/conversations",
+    "GET /api/chat/conversations",
+    "POST /api/chat/conversations",
+    "POST /api/chat/conversations",
+    "GET /api/chat/conversations/:id",
+    "GET /api/chat/conversations/:id/stats",
+    "POST /api/chat/conversations/:id/compact",
+    "DELETE /api/chat/conversations/:id",
+    "POST /api/chat/conversations/:id/messages",
+    "POST /api/chat/conversations/:id/messages",
+    "ALL /api/agui/*",
+    "POST /api/agui/run",
+    "POST /api/agui/run",
+    "ALL /api/agents/*",
+    "GET /api/agents/audit/export",
+    "GET /api/agents/audit/export",
+    "PUT /api/agents/autonomy-limits/:scope/:key",
+    "PUT /api/agents/autonomy-limits/:scope/:key",
+    "PUT /api/agents/autonomy-limits/:scope/:key",
+    "DELETE /api/agents/autonomy-limits/:scope/:key",
+    "DELETE /api/agents/autonomy-limits/:scope/:key",
+    "GET /api/agents",
+    "GET /api/agents/inventory",
+    "GET /api/agents/bindable",
+    "GET /api/agents/bindable",
+    "GET /api/agents/stats",
+    "GET /api/agents/stats",
+    "GET /api/agents/runs",
+    "GET /api/agents/runs",
+    "POST /api/agents/runs",
+    "POST /api/agents/runs",
+    "POST /api/agents/runs/batch",
+    "POST /api/agents/runs/batch",
+    "GET /api/agents/runs/:id",
+    "GET /api/agents/runs/:id/timeline",
+    "GET /api/agents/runs/:id/agui",
+    "GET /api/agents/runs/:id/agui/stream",
+    "POST /api/agents/runs/:id/cancel",
+    "POST /api/agents/runs/:id/interrupts/:interruptId",
+    "POST /api/agents/runs/:id/interrupts/:interruptId",
+    "POST /api/agents/runs/:id/steering",
+    "POST /api/agents/runs/:id/steering",
+    "GET /api/agents/interrupts",
+    "GET /api/agents/interrupts",
+    "ALL /api/traces/*",
+    "GET /api/traces",
+    "GET /api/traces",
+    "GET /api/traces/:id",
+    "GET /api/traces/:id",
+    "ALL /api/feedback/*",
+    "POST /api/feedback",
+    "POST /api/feedback",
+    "DELETE /api/feedback/:target/:targetId",
+    "DELETE /api/feedback/:target/:targetId",
+    "GET /api/feedback/mine",
+    "GET /api/feedback/mine",
+    "GET /api/feedback",
+    "GET /api/feedback",
+    "ALL /api/evals/*",
+    "GET /api/evals/export",
+    "GET /api/evals/export",
+    "ALL /api/example-feature/*",
+    "ALL /api/example-feature/*",
+    "ALL /api/example-feature/*",
+    "ALL /api/example-feature/*",
+    "POST /api/example-feature/ping",
+    "POST /api/example-feature/ping-link",
+    "GET /api/example-feature/notes",
+    "GET /api/example-feature/notes",
+    "POST /api/example-feature/notes",
+    "POST /api/example-feature/notes",
+    "GET /api/example-feature/notes/:id",
+    "PATCH /api/example-feature/notes/:id",
+    "PATCH /api/example-feature/notes/:id",
+    "DELETE /api/example-feature/notes/:id",
+    "ALL /api/example-hr/*",
+    "ALL /api/example-hr/*",
+    "ALL /api/example-hr/*",
+    "ALL /api/example-hr/*",
+    "GET /api/example-hr/leave-requests",
+    "GET /api/example-hr/leave-requests",
+    "POST /api/example-hr/leave-requests",
+    "POST /api/example-hr/leave-requests",
+    "POST /api/example-hr/leave-requests/:id/decision",
+    "POST /api/example-hr/leave-requests/:id/decision",
+    "POST /api/example-hr/policies",
+    "POST /api/example-hr/policies",
+    "ALL /api/example-sales/*",
+    "ALL /api/example-sales/*",
+    "ALL /api/example-sales/*",
+    "ALL /api/example-sales/*",
+    "GET /api/example-sales/leads",
+    "GET /api/example-sales/leads",
+    "POST /api/example-sales/leads",
+    "POST /api/example-sales/leads",
+    "POST /api/example-sales/leads/:id/assign",
+    "POST /api/example-sales/leads/:id/assign",
+    "ALL /*"
+  ],
+  "tools": [
+    ["search_knowledge", "core"],
+    ["get_document", "core"],
+    ["list_documents", "core"],
+    ["lookup_facts", "core"],
+    ["list_example_notes", "example-feature"],
+    ["example_hr_availability", "example-hr"],
+    ["example_sales_leads", "example-sales"]
+  ],
+  "surfaces": {
+    "chat": [
+      ["search_knowledge", "core", null],
+      ["get_document", "core", null],
+      ["list_documents", "core", null],
+      ["lookup_facts", "core", null],
+      ["list_example_notes", "example-feature", null],
+      ["example_hr_availability", "example-hr", null],
+      ["example_sales_leads", "example-sales", null]
+    ],
+    "chat:offered": [
+      "search_knowledge",
+      "get_document",
+      "list_documents",
+      "lookup_facts",
+      "list_example_notes",
+      "example_hr_availability",
+      "example_sales_leads"
+    ],
+    "agents": [
+      ["search_knowledge", "core", null],
+      ["get_document", "core", null],
+      ["list_documents", "core", null],
+      ["lookup_facts", "core", null],
+      ["list_example_notes", "example-feature", null],
+      ["example_hr_availability", "example-hr", null],
+      ["example_sales_leads", "example-sales", null]
+    ],
+    "agents:offered": [
+      "search_knowledge",
+      "get_document",
+      "list_documents",
+      "lookup_facts",
+      "list_example_notes",
+      "example_hr_availability",
+      "example_sales_leads"
+    ],
+    "mcp": [
+      ["search_knowledge", "core", null],
+      ["get_document", "core", null],
+      ["list_documents", "core", null],
+      ["lookup_facts", "core", null],
+      ["list_example_notes", "example-feature", null],
+      ["example_hr_availability", "example-hr", null],
+      ["example_sales_leads", "example-sales", null]
+    ],
+    "mcp:offered": [
+      "search_knowledge",
+      "get_document",
+      "list_documents",
+      "lookup_facts",
+      "list_example_notes",
+      "example_hr_availability",
+      "example_sales_leads"
+    ]
+  },
+  "openUnits": {
+    "all": ["example-feature", "example-hr", "example-sales"],
+    "none": ["example-feature", "example-hr", "example-sales"],
+    "off": ["example-feature", "example-hr"],
+    "only": ["example-sales"]
+  },
+  "knowledgeSources": [],
+  "knowledgeEntityTypes": ["example-feature.note"],
+  "visibilityResources": [["document", "documents"]],
+  "prompts": [
+    ["chat", null, "core"],
+    ["summarize-text", null, "core"],
+    ["chat-compaction", null, "core"],
+    ["research-topic", null, "core"],
+    ["agent-decide", null, "core"],
+    ["triage-research", null, "core"],
+    ["knowledge-extract", null, "core"],
+    ["knowledge-context", null, "core"],
+    ["knowledge-decide", null, "core"],
+    ["evals-judge", null, "core"],
+    ["example-feature-note-stats", "example-feature", "example-feature"],
+    ["example-sales-qualify-lead", "example-sales", "example-sales"],
+    ["example-sales-lead-follow-up", "example-sales", "example-sales"]
+  ],
+  "promptList": [
+    ["chat", "core", "tenant"],
+    ["summarize-text", "core", "tenant"],
+    ["chat-compaction", "core", "tenant"],
+    ["research-topic", "core", "tenant"],
+    ["agent-decide", "core", "tenant"],
+    ["triage-research", "core", "tenant"],
+    ["knowledge-extract", "core", "tenant"],
+    ["knowledge-context", "core", "tenant"],
+    ["knowledge-decide", "core", "tenant"],
+    ["evals-judge", "core", "tenant"],
+    ["example-feature-note-stats", "example-feature", "tenant"],
+    ["example-sales-qualify-lead", "example-sales", "tenant"],
+    ["example-sales-lead-follow-up", "example-sales", "tenant"]
+  ],
+  "budgets": {
+    "overview": {
+      "targets": [
+        {
+          "scope": "domain",
+          "key": "example-feature",
+          "ceiling": {
+            "dailyCostUsd": null,
+            "maxActiveRuns": 50
+          },
+          "override": null,
+          "effective": {
+            "dailyCostUsd": null,
+            "maxActiveRuns": 50
+          },
+          "spentTodayUsd": 0,
+          "activeRuns": 0
+        },
+        {
+          "scope": "domain",
+          "key": "example-hr",
+          "ceiling": {
+            "dailyCostUsd": null,
+            "maxActiveRuns": 50
+          },
+          "override": null,
+          "effective": {
+            "dailyCostUsd": null,
+            "maxActiveRuns": 50
+          },
+          "spentTodayUsd": 0,
+          "activeRuns": 0
+        },
+        {
+          "scope": "domain",
+          "key": "example-sales",
+          "ceiling": {
+            "dailyCostUsd": null,
+            "maxActiveRuns": 50
+          },
+          "override": null,
+          "effective": {
+            "dailyCostUsd": null,
+            "maxActiveRuns": 50
+          },
+          "spentTodayUsd": 0,
+          "activeRuns": 0
+        },
+        {
+          "scope": "agent",
+          "key": "summarize-text",
+          "ceiling": {
+            "dailyCostUsd": null,
+            "maxActiveRuns": 50
+          },
+          "override": null,
+          "effective": {
+            "dailyCostUsd": null,
+            "maxActiveRuns": 50
+          },
+          "spentTodayUsd": 0,
+          "activeRuns": 0
+        },
+        {
+          "scope": "agent",
+          "key": "research-topic",
+          "ceiling": {
+            "dailyCostUsd": null,
+            "maxActiveRuns": 50
+          },
+          "override": null,
+          "effective": {
+            "dailyCostUsd": null,
+            "maxActiveRuns": 50
+          },
+          "spentTodayUsd": 0,
+          "activeRuns": 0
+        },
+        {
+          "scope": "agent",
+          "key": "triage-research",
+          "ceiling": {
+            "dailyCostUsd": null,
+            "maxActiveRuns": 50
+          },
+          "override": null,
+          "effective": {
+            "dailyCostUsd": null,
+            "maxActiveRuns": 50
+          },
+          "spentTodayUsd": 0,
+          "activeRuns": 0
+        },
+        {
+          "scope": "agent",
+          "key": "example-feature.note-stats",
+          "ceiling": {
+            "dailyCostUsd": null,
+            "maxActiveRuns": 50
+          },
+          "override": null,
+          "effective": {
+            "dailyCostUsd": null,
+            "maxActiveRuns": 50
+          },
+          "spentTodayUsd": 0,
+          "activeRuns": 0
+        },
+        {
+          "scope": "agent",
+          "key": "example-sales.qualify-lead",
+          "ceiling": {
+            "dailyCostUsd": null,
+            "maxActiveRuns": 50
+          },
+          "override": null,
+          "effective": {
+            "dailyCostUsd": null,
+            "maxActiveRuns": 50
+          },
+          "spentTodayUsd": 0,
+          "activeRuns": 0
+        },
+        {
+          "scope": "agent",
+          "key": "example-sales.lead-follow-up",
+          "ceiling": {
+            "dailyCostUsd": null,
+            "maxActiveRuns": 50
+          },
+          "override": null,
+          "effective": {
+            "dailyCostUsd": null,
+            "maxActiveRuns": 50
+          },
+          "spentTodayUsd": 0,
+          "activeRuns": 0
+        }
+      ],
+      "tenant": {
+        "dailyCostUsd": null,
+        "maxActiveRuns": 50,
+        "spentTodayUsd": 0,
+        "activeRuns": 0
+      },
+      "chat": {
+        "tenantDailyCostUsd": null,
+        "userDailyCostUsd": null,
+        "spentTodayUsd": 0
+      }
+    },
+    "chains": [
+      {
+        "agent": {
+          "key": "summarize-text"
+        },
+        "domain": null,
+        "tenant": {
+          "key": "t",
+          "maxActiveRuns": 50
+        }
+      },
+      {
+        "agent": {
+          "key": "research-topic"
+        },
+        "domain": null,
+        "tenant": {
+          "key": "t",
+          "maxActiveRuns": 50
+        }
+      },
+      {
+        "agent": {
+          "key": "triage-research"
+        },
+        "domain": null,
+        "tenant": {
+          "key": "t",
+          "maxActiveRuns": 50
+        }
+      },
+      {
+        "agent": {
+          "key": "example-feature.note-stats"
+        },
+        "domain": {
+          "key": "example-feature"
+        },
+        "tenant": {
+          "key": "t",
+          "maxActiveRuns": 50
+        }
+      },
+      {
+        "agent": {
+          "key": "example-sales.qualify-lead"
+        },
+        "domain": {
+          "key": "example-sales"
+        },
+        "tenant": {
+          "key": "t",
+          "maxActiveRuns": 50
+        }
+      },
+      {
+        "agent": {
+          "key": "example-sales.lead-follow-up"
+        },
+        "domain": {
+          "key": "example-sales"
+        },
+        "tenant": {
+          "key": "t",
+          "maxActiveRuns": 50
+        }
+      }
+    ],
+    "targets": {
+      "kit:core": false,
+      "kit:ai": false,
+      "kit:agents": false,
+      "kit:mcp": false,
+      "example-feature": true,
+      "example-hr": true,
+      "example-sales": true,
+      "core": false,
+      "nope": false
+    }
+  },
+  "autonomyTargets": {
+    "kit:core": false,
+    "kit:ai": false,
+    "kit:agents": false,
+    "kit:mcp": false,
+    "example-feature": true,
+    "example-hr": true,
+    "example-sales": true,
+    "core": true,
+    "nope": false
+  },
+  "inventory": {
+    "units": [
+      {
+        "id": "core",
+        "kind": "core",
+        "dependsOn": [],
+        "readBy": [],
+        "tools": [
+          {
+            "name": "search_knowledge",
+            "writes": false,
+            "egress": false,
+            "readsContent": true,
+            "approval": "none",
+            "egressGuard": null,
+            "egressAccepted": null,
+            "surfaces": ["chat", "agents", "mcp"]
+          },
+          {
+            "name": "get_document",
+            "writes": false,
+            "egress": false,
+            "readsContent": true,
+            "approval": "none",
+            "egressGuard": null,
+            "egressAccepted": null,
+            "surfaces": ["chat", "agents", "mcp"]
+          },
+          {
+            "name": "list_documents",
+            "writes": false,
+            "egress": false,
+            "readsContent": true,
+            "approval": "none",
+            "egressGuard": null,
+            "egressAccepted": null,
+            "surfaces": ["chat", "agents", "mcp"]
+          },
+          {
+            "name": "lookup_facts",
+            "writes": false,
+            "egress": false,
+            "readsContent": true,
+            "approval": "none",
+            "egressGuard": null,
+            "egressAccepted": null,
+            "surfaces": ["chat", "agents", "mcp"]
+          }
+        ],
+        "agents": [
+          {
+            "key": "summarize-text",
+            "title": "Summarize text",
+            "offeredTier": "suggest",
+            "mayExceed": false,
+            "triggers": [],
+            "tenantMaxAutonomy": null
+          },
+          {
+            "key": "research-topic",
+            "title": "Research a topic",
+            "offeredTier": "suggest",
+            "mayExceed": false,
+            "triggers": [],
+            "tenantMaxAutonomy": null
+          },
+          {
+            "key": "triage-research",
+            "title": "Triage research",
+            "offeredTier": "suggest",
+            "mayExceed": false,
+            "triggers": [],
+            "tenantMaxAutonomy": null
+          }
+        ],
+        "crons": [],
+        "events": {
+          "emits": [],
+          "handles": []
+        },
+        "surfaces": ["mcp"],
+        "publicFunctions": [],
+        "tenantMaxAutonomy": null,
+        "assessment": {
+          "tier": "suggest",
+          "autonomyExceeded": false,
+          "raisedBy": [],
+          "trifecta": {
+            "violated": false,
+            "readers": ["search_knowledge", "get_document", "list_documents", "lookup_facts"],
+            "egress": [],
+            "answered": []
+          },
+          "tools": 4
+        },
+        "unreadable": null
+      },
+      {
+        "id": "example-feature",
+        "kind": "plugin",
+        "dependsOn": [],
+        "readBy": [],
+        "tools": [
+          {
+            "name": "list_example_notes",
+            "writes": false,
+            "egress": false,
+            "readsContent": true,
+            "approval": "none",
+            "egressGuard": null,
+            "egressAccepted": null,
+            "surfaces": ["chat", "agents", "mcp"]
+          }
+        ],
+        "agents": [
+          {
+            "key": "example-feature.note-stats",
+            "title": "Example note stats",
+            "offeredTier": "suggest",
+            "mayExceed": false,
+            "triggers": ["example-feature.note.created"],
+            "tenantMaxAutonomy": null
+          }
+        ],
+        "crons": [],
+        "events": {
+          "emits": ["example-feature.note.created"],
+          "handles": ["example-feature.note.created"]
+        },
+        "surfaces": ["api", "public", "mcp"],
+        "publicFunctions": [],
+        "tenantMaxAutonomy": null,
+        "assessment": {
+          "tier": "suggest",
+          "autonomyExceeded": false,
+          "raisedBy": [],
+          "trifecta": {
+            "violated": false,
+            "readers": ["list_example_notes"],
+            "egress": [],
+            "answered": []
+          },
+          "tools": 1
+        },
+        "unreadable": null
+      },
+      {
+        "id": "example-hr",
+        "kind": "domain",
+        "dependsOn": [],
+        "readBy": ["example-sales"],
+        "tools": [
+          {
+            "name": "example_hr_availability",
+            "writes": false,
+            "egress": false,
+            "readsContent": false,
+            "approval": "none",
+            "egressGuard": null,
+            "egressAccepted": null,
+            "surfaces": ["chat", "agents", "mcp"]
+          }
+        ],
+        "agents": [],
+        "crons": [],
+        "events": {
+          "emits": ["example-hr.leave.approved"],
+          "handles": []
+        },
+        "surfaces": ["api", "mcp"],
+        "publicFunctions": [
+          {
+            "name": "whoIsOnLeave",
+            "callers": ["example-sales"]
+          }
+        ],
+        "tenantMaxAutonomy": null,
+        "assessment": {
+          "tier": "suggest",
+          "autonomyExceeded": false,
+          "raisedBy": [],
+          "trifecta": {
+            "violated": false,
+            "readers": [],
+            "egress": [],
+            "answered": []
+          },
+          "tools": 1
+        },
+        "unreadable": null
+      },
+      {
+        "id": "example-sales",
+        "kind": "domain",
+        "dependsOn": ["example-hr"],
+        "readBy": [],
+        "tools": [
+          {
+            "name": "example_sales_leads",
+            "writes": false,
+            "egress": false,
+            "readsContent": true,
+            "approval": "none",
+            "egressGuard": null,
+            "egressAccepted": null,
+            "surfaces": ["chat", "agents", "mcp"]
+          }
+        ],
+        "agents": [
+          {
+            "key": "example-sales.qualify-lead",
+            "title": "Qualify a lead (example)",
+            "offeredTier": "suggest",
+            "mayExceed": false,
+            "triggers": [],
+            "tenantMaxAutonomy": null
+          },
+          {
+            "key": "example-sales.lead-follow-up",
+            "title": "Follow up a qualified lead (example)",
+            "offeredTier": "suggest",
+            "mayExceed": false,
+            "triggers": ["kit.agent-run.settled"],
+            "tenantMaxAutonomy": null
+          }
+        ],
+        "crons": [],
+        "events": {
+          "emits": ["example-sales.lead.qualified"],
+          "handles": ["example-hr.leave.approved"]
+        },
+        "surfaces": ["api", "mcp"],
+        "publicFunctions": [],
+        "tenantMaxAutonomy": null,
+        "assessment": {
+          "tier": "suggest",
+          "autonomyExceeded": false,
+          "raisedBy": [],
+          "trifecta": {
+            "violated": false,
+            "readers": ["example_sales_leads"],
+            "egress": [],
+            "answered": []
+          },
+          "tools": 1
+        },
+        "unreadable": null
+      }
+    ],
+    "surfaces": {
+      "chat": {
+        "tier": "suggest",
+        "autonomyExceeded": false,
+        "raisedBy": [],
+        "trifecta": {
+          "violated": false,
+          "readers": [
+            "search_knowledge",
+            "get_document",
+            "list_documents",
+            "lookup_facts",
+            "list_example_notes",
+            "example_sales_leads"
+          ],
+          "egress": [],
+          "answered": []
+        },
+        "tools": 7
+      },
+      "agents": {
+        "tier": "suggest",
+        "autonomyExceeded": false,
+        "raisedBy": [],
+        "trifecta": {
+          "violated": false,
+          "readers": [
+            "search_knowledge",
+            "get_document",
+            "list_documents",
+            "lookup_facts",
+            "list_example_notes",
+            "example_sales_leads"
+          ],
+          "egress": [],
+          "answered": []
+        },
+        "tools": 7
+      }
+    },
+    "trifectaEnforcement": "refuse"
+  },
+  "egress": {
+    "tools": [
+      {
+        "kind": "core",
+        "unit": "core",
+        "tool": "search_knowledge",
+        "egress": false,
+        "readsContent": true,
+        "requiresApproval": false,
+        "answered": false
+      },
+      {
+        "kind": "core",
+        "unit": "core",
+        "tool": "get_document",
+        "egress": false,
+        "readsContent": true,
+        "requiresApproval": false,
+        "answered": false
+      },
+      {
+        "kind": "core",
+        "unit": "core",
+        "tool": "list_documents",
+        "egress": false,
+        "readsContent": true,
+        "requiresApproval": false,
+        "answered": false
+      },
+      {
+        "kind": "core",
+        "unit": "core",
+        "tool": "lookup_facts",
+        "egress": false,
+        "readsContent": true,
+        "requiresApproval": false,
+        "answered": false
+      },
+      {
+        "kind": "plugin",
+        "unit": "example-feature",
+        "tool": "list_example_notes",
+        "egress": false,
+        "readsContent": true,
+        "requiresApproval": false,
+        "answered": false
+      },
+      {
+        "kind": "domain",
+        "unit": "example-hr",
+        "tool": "example_hr_availability",
+        "egress": false,
+        "readsContent": false,
+        "requiresApproval": false,
+        "answered": false
+      },
+      {
+        "kind": "domain",
+        "unit": "example-sales",
+        "tool": "example_sales_leads",
+        "egress": false,
+        "readsContent": true,
+        "requiresApproval": false,
+        "answered": false
+      }
+    ],
+    "unreadable": [],
+    "units": [
+      {
+        "kind": "core",
+        "unit": "core",
+        "builder": true,
+        "returned": 4
+      },
+      {
+        "kind": "plugin",
+        "unit": "example-feature",
+        "builder": true,
+        "returned": 1
+      },
+      {
+        "kind": "domain",
+        "unit": "example-hr",
+        "builder": true,
+        "returned": 1
+      },
+      {
+        "kind": "domain",
+        "unit": "example-sales",
+        "builder": true,
+        "returned": 1
+      }
+    ]
+  },
+  "requester": {
+    "system": {
+      "tenantId": "t",
+      "userId": null,
+      "groupIds": [],
+      "bypass": false,
+      "domains": ["example-feature", "example-hr", "example-sales"]
+    },
+    "member": {
+      "scope": {
+        "tenantId": "t",
+        "userId": "u",
+        "groupIds": [],
+        "bypass": false,
+        "domains": []
+      }
+    },
+    "allOpen": {
+      "userId": "u",
+      "role": "member",
+      "isAdmin": false,
+      "groups": []
+    },
+    "someClosed": {
+      "userId": "u",
+      "role": "member",
+      "isAdmin": false,
+      "groups": [],
+      "domains": ["kit:core", "kit:ai", "kit:agents", "kit:mcp", "example-feature", "example-hr"]
+    }
+  },
+  "placement": {
+    "kit:core": {
+      "enabled": true,
+      "visibility": "tenant"
+    },
+    "kit:ai": {
+      "enabled": true,
+      "visibility": "tenant"
+    },
+    "kit:agents": {
+      "enabled": true,
+      "visibility": "tenant"
+    },
+    "kit:mcp": {
+      "enabled": true,
+      "visibility": "tenant"
+    },
+    "example-feature": {
+      "enabled": true,
+      "visibility": "tenant"
+    },
+    "example-hr": {
+      "enabled": true,
+      "visibility": "tenant"
+    },
+    "example-sales": {
+      "enabled": true,
+      "visibility": "tenant"
+    },
+    "core": {
+      "enabled": true,
+      "visibility": "tenant"
+    },
+    "nope": {
+      "enabled": true,
+      "visibility": "tenant"
+    }
+  },
+  "tenantFeatures": {
+    "none": [],
+    "all": ["mcp"]
+  }
+}

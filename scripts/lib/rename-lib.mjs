@@ -14,12 +14,16 @@
  *   dbuser   `postgresql://rocketflare:` → `<snake>`         the Postgres OWNER must stay a plain
  *            `POSTGRES_USER: rocketflare`, `-U rocketflare`  identifier (db-roles.ts refuses `my-app`)
  *   snake    `rocketflare_`              → `<snake>_`        db names, RLS role, password, key prefix
- *   kebab    `rocketflare-`              → `<slug>-`         worker, queue, workflow, bucket, themes
+ *   kebab    `rocketflare-`              → `<slug>-`         worker, queue, workflow, bucket
  *   display  `Rocketflare`               → display name      APP_NAME, titles, prose
  *   bare     `rocketflare` (word)        → `<slug>`          bin, `cfld.name`, root package, containers
  *
  * `domain` runs before `cfgdir` because `app.rocketflare.dev` contains `.rocketflare`; `dbuser`
- * runs before `bare` for the identifier reason above. Case-sensitive throughout.
+ * runs before `bare` for the identifier reason above. Case-sensitive throughout. The theme names
+ * and the rest of the kit's fixed names are kept verbatim: `KIT.fixed` (whole names) and
+ * `KIT.fixedPatterns` (the `rocketflare.<x>` attribute namespace) keep them out of every class.
+ * The app's brand file (`BRAND_TS`, `src/brand.ts`) is not translated: the rename writes its
+ * values from the names it was given (`applyBrand`).
  */
 import { applyHue, hueOf } from './brand.mjs'
 
@@ -67,6 +71,49 @@ export const KIT = Object.freeze({
     'rocketflare-plugin.json',
     '.rocketflare.json',
   ],
+  /**
+   * Names that are the kit's in every app, kept verbatim like `preserved`, each as a whole name
+   * (`rocketflare-agent`, never `rocketflare-agent-run`). Kit code that arrives as a package is
+   * never translated into an app's names, so the names it runs under are the kit's:
+   *
+   * - the two theme names (`THEMES` in `ThemeToggle.tsx`), which plugins' stylesheets name too;
+   * - the kit's name itself (`KIT_NAME`, `@rocketflare/shared/kit/name`): the OTLP scope, and the
+   *   word no plugin id may contain;
+   * - the HKDF label of signed OAuth/SAML state (`plugins/api/secrets.ts`);
+   * - the eval targets (`apps/evals/kit/*`) and the skill eval's opening sentence;
+   * - the kit tooling's own switches (`ROCKETFLARE_GUARD` and the rest).
+   *
+   * The app's own names are not here: the jobs queue and the API-key prefix come from `APP_SLUG`,
+   * the CLI's from `cli.ts`, and the RLS role (`rocketflare_app`) is still translated, because a
+   * copy's database holds the role under its own name (see the runtime-names guard).
+   */
+  fixed: [
+    'rocketflare-light',
+    'rocketflare-dark',
+    "KIT_NAME = 'rocketflare'",
+    'rocketflare:signed-state:v1',
+    'rocketflare-agent',
+    'rocketflare-chat',
+    'rocketflare-facts',
+    'rocketflare-judge',
+    'rocketflare-retrieval',
+    'rocketflare-skill',
+    'a copy of the Rocketflare kit',
+    'ROCKETFLARE_ALLOW_ROOT',
+    'ROCKETFLARE_BOOTSTRAP_SKIP',
+    'ROCKETFLARE_GUARD',
+    'ROCKETFLARE_UPDATE_CHECK',
+    'ROCKETFLARE_PROC_VERSION',
+    'ROCKETFLARE_WINDOWS_ROOT',
+  ],
+  /**
+   * Fixed by pattern: the kit's attribute and symbol namespace, `rocketflare.<lowercase>` — the
+   * span attributes (`rocketflare.tenant_id`, `rocketflare.${key}`) that the trace store, the
+   * CLI's `traces` and every trace backend read, and the process-wide `Symbol.for(...)` keys.
+   * Not the kit's domains (`rocketflare.dev`, `.local`), its files (`.rocketflare.json`), a git
+   * URL (`/rocketflare.git`) or an address (`admin@rocketflare.example`).
+   */
+  fixedPatterns: [/(?<![\w.@/-])rocketflare\.(?!(?:dev|local|json|git|example)\b)(?=[a-z_$])/g],
 })
 
 export const SLUG_RE = /^[a-z][a-z0-9-]*$/
@@ -183,6 +230,7 @@ export const CLASS_IDS = Object.freeze(buildReplacements(deriveNames('x')).map(c
 
 const PRESERVE_MARK = i => `\u0000P${i}\u0000`
 const UPSTREAM_MARK = i => `\u0000U${i}\u0000`
+const FIXED_MARK = i => `\u0000F${i}\u0000`
 
 /**
  * One pass over `text`: every class in order, counting matches per class. Returns the new text
@@ -200,11 +248,23 @@ export function applyReplacements(text, names) {
       return UPSTREAM_MARK(upstream.length - 1)
     })
   }
-  KIT.preserved.forEach((literal, i) => {
-    const parts = out.split(literal)
+  // A fixed name is kept only as a whole name (`rocketflare-light`, never `rocketflare-lightbox`).
+  const fixed = KIT.fixed.map(name => new RegExp(`${escapeRegExp(name)}(?![\\w-])`))
+  const kept = [...KIT.preserved, ...KIT.fixed]
+  kept.forEach((literal, i) => {
+    const parts = out.split(i < KIT.preserved.length ? literal : fixed[i - KIT.preserved.length])
     preservedHits += parts.length - 1
     out = parts.join(PRESERVE_MARK(i))
   })
+  // The fixed namespace: only the kit's name is held, whatever follows it is translated as usual.
+  const namespaced = []
+  for (const pattern of KIT.fixedPatterns) {
+    out = out.replace(new RegExp(pattern.source, 'g'), ref => {
+      preservedHits += 1
+      namespaced.push(ref)
+      return FIXED_MARK(namespaced.length - 1)
+    })
+  }
   for (const cls of buildReplacements(names)) {
     out = out.replace(cls.pattern, (...m) => {
       counts[cls.id] += 1
@@ -212,7 +272,10 @@ export function applyReplacements(text, names) {
       return cls.replacement.includes('$1') ? cls.replacement.replace('$1', m[1]) : cls.replacement
     })
   }
-  KIT.preserved.forEach((literal, i) => {
+  namespaced.forEach((ref, i) => {
+    out = out.split(FIXED_MARK(i)).join(ref)
+  })
+  kept.forEach((literal, i) => {
     out = out.split(PRESERVE_MARK(i)).join(literal)
   })
   upstream.forEach((ref, i) => {
@@ -309,68 +372,47 @@ export function isBinary(buffer) {
 
 // ---------------------------------------------------------------- careful rows
 
-/** Margins the kit's two display-handle constants keep beyond the `<prefix>_` (hash.ts, config.ts). */
-export const API_KEY_HANDLE_MARGIN = 8 // `rocketflare_` (12) + 8 = 20, the server's `keyPrefix`
-export const REDACTED_KEY_MARGIN = 4 // `rocketflare_` (12) + 4 = 16, the CLI's masked form
+/** The CLI's entry: it passes the app's names (`CliNames`) to every command. */
+export const CLI_TS = 'apps/cli/src/cli.ts'
+
+const CLI_NAME_FIELDS = ['bin', 'envPrefix', 'configDir', 'apiKeyPrefix']
 
 /**
- * Row (a): the two handle lengths as they must read for the new prefix. The CLI tests assume
- * `REDACTED_KEY_CHARS === prefix.length + 4` exactly (`<prefix>_test…`), so both are SET to
- * prefix + margin rather than merely bumped; a shorter prefix therefore also shrinks them.
+ * Row (a): the names the CLI's entry passes, read from its `NAMES` literal, or null when the file
+ * declares no such literal. Each field is `<field>: '<text>'`.
  */
-export function prefixGuard(names, current) {
-  const prefixLength = names.prefix.length
-  const want = (margin, cur) => ({
-    current: cur,
-    required: prefixLength + margin,
-    change: cur === null || cur !== prefixLength + margin,
-  })
+export function readCliNames(source) {
+  const block = source.match(/const NAMES(?::\s*CliNames)?\s*=\s*\{([^}]*)\}/)
+  if (!block) return null
+  const out = {}
+  for (const field of CLI_NAME_FIELDS) {
+    const m = block[1].match(new RegExp(`\\b${field}:\\s*'([^'\\n]*)'`))
+    if (!m) return null
+    out[field] = m[1]
+  }
+  return out
+}
+
+/**
+ * The CLI names a renamed copy must run under: its command is the slug, its env variables carry
+ * the upper snake prefix, its config sits in `~/.<slug>`, and the key prefix it redacts to is the
+ * one the server derives from `APP_SLUG` (`<snake>_`).
+ */
+export function cliNamesFor(names) {
   return {
-    prefix: names.prefix,
-    prefixLength,
-    apiKeyPrefixLength: want(API_KEY_HANDLE_MARGIN, current.apiKeyPrefixLength ?? null),
-    redactedKeyChars: want(REDACTED_KEY_MARGIN, current.redactedKeyChars ?? null),
+    bin: names.slug,
+    envPrefix: names.upper,
+    configDir: `.${names.slug}`,
+    apiKeyPrefix: names.prefix,
   }
 }
 
-const CONST_RE = name => new RegExp(`(export const ${name} = )(\\d+)([^\\n]*)`)
-
-/** The current value of `export const <name> = <int>` in a source, or null. */
-export function readIntConstant(source, name) {
-  const m = source.match(CONST_RE(name))
-  return m ? Number(m[2]) : null
-}
-
-const STRING_CONST_RE = name =>
-  new RegExp(`export const ${name}(?::\\s*string)?\\s*=\\s*'([^'\\n]*)'`)
-
-/**
- * The current value of `export const <name> = '<text>'` in a source, or null. Row (a) reads
- * `API_KEY_PREFIX` with it after the pass: it must equal `names.prefix` (`<snake>_`), because
- * the key format, the handle arithmetic and the tests all assume the snake form.
- */
-export function readStringConstant(source, name) {
-  const m = source.match(STRING_CONST_RE(name))
-  return m ? m[1] : null
-}
-
-/**
- * Rewrites `export const <name> = <old>` to `<value>` and refreshes the trailing comment's
- * `(<n>)` + `<margin>` arithmetic so the comment keeps telling the truth. Applied AFTER the token
- * pass, so the example handle in the comment already carries the new prefix.
- */
-export function rewriteIntConstant(source, name, value, prefix, margin) {
-  return source.replace(CONST_RE(name), (_m, head, _old, tail) => {
-    const comment = tail.replace(/\(\d+\) \+ \d+/, `(${prefix.length}) + ${margin}`)
-    return `${head}${value}${comment}`
-  })
-}
-
-/** Also fix a `\`<prefix>\` (12) + 4` docblock line above the constant, if present. */
-export function rewritePrefixComments(source, prefix, margin) {
-  return source.replace(
-    new RegExp(`(\`${escapeRegExp(prefix)}\` )\\(\\d+\\) \\+ \\d+`, 'g'),
-    `$1(${prefix.length}) + ${margin}`
+/** Each CLI name that does not read as `cliNamesFor(names)` says, as `{ field, got, want }`. */
+export function cliNameMismatches(source, names) {
+  const want = cliNamesFor(names)
+  const got = readCliNames(source)
+  return CLI_NAME_FIELDS.flatMap(field =>
+    got?.[field] === want[field] ? [] : [{ field, got: got?.[field] ?? null, want: want[field] }]
   )
 }
 
@@ -387,6 +429,40 @@ export function applyTagline(source, tagline) {
   const re = /^(APP_TAGLINE[ \t]*=[ \t]*)"(?:[^"\\\n]|\\.)*"/m
   if (!re.test(source)) return null
   return source.replace(re, (_m, head) => `${head}${JSON.stringify(tagline)}`)
+}
+
+/** The app's brand file: plain data the rename writes rather than translates (`applyBrand`). */
+export const BRAND_TS = 'apps/web/src/brand.ts'
+
+/** A TypeScript string literal for `value`: single-quoted, unless the text holds a `'`. */
+function tsString(value) {
+  if (!value.includes("'")) return `'${value.replaceAll('\\', '\\\\')}'`
+  return JSON.stringify(value)
+}
+
+/**
+ * `src/brand.ts` with each given field's value set: `slug`, `name`, `tagline`, `devAccountDomain`.
+ * The rename writes the file this way instead of through the token pass, so the brand is the
+ * names it was given (the slug, the display name, the design's tagline, the `--domain`), not
+ * whatever the kit's values translate to. Fields left undefined keep their value. Returns `{ source, missing }`:
+ * `missing` names each field the file does not declare as `<field>: '<text>'`.
+ */
+export function applyBrand(source, fields) {
+  const missing = []
+  let out = source
+  for (const [field, value] of Object.entries(fields)) {
+    if (value === undefined) continue
+    const re = new RegExp(
+      `^(\\s*${field}:[ \\t]*)(?:'(?:[^'\\\\\\n]|\\\\.)*'|"(?:[^"\\\\\\n]|\\\\.)*")`,
+      'm'
+    )
+    if (!re.test(out)) {
+      missing.push(field)
+      continue
+    }
+    out = out.replace(re, (_m, head) => `${head}${tsString(value)}`)
+  }
+  return { source: out, missing }
 }
 
 /** `#2563eb` → `37, 99, 235`. */
@@ -409,13 +485,13 @@ export function colourProblem(colour) {
  * primary stays as light as the kit's, so text on it still passes. The same code as brand.css
  * `--brand-hue` (`scripts/lib/brand.mjs` `applyHue`).
  */
-export function applyColour({ tokensCss, indexCss, html }, colour) {
+export function applyColour({ tokensCss, themeCss, html }, colour) {
   const h = hueOf(colour)
   if (h.error) throw new Error(h.error)
-  const r = applyHue({ tokensCss, indexCss, indexHtml: html }, h.hue)
+  const r = applyHue({ tokensCss, themeCss, indexHtml: html }, h.hue)
   return {
     tokensCss: r.tokensCss,
-    indexCss: r.indexCss,
+    themeCss: r.themeCss,
     html: r.indexHtml,
     from: r.from,
     to: r.to,
@@ -425,75 +501,8 @@ export function applyColour({ tokensCss, indexCss, html }, colour) {
     manual: [
       'an exact primary (its own lightness or chroma): set `--color-primary` and its derived tones in docs/design/brand.css (`/rf-design`)',
       `the comments in both files that name the kit's hue ${r.from} (now stale)`,
-      'shared/LogoMark.tsx, public/logo.svg and favicon.svg keep their own colours (row f)',
+      'ui/brand/BrandMark.tsx, public/logo.svg and favicon.svg keep their own colours (row f)',
     ],
-  }
-}
-
-// ---------------------------------------------------------------- the Launch kit manifest
-
-/** The Launch kit contract's file (D36, `docs/CONCEPTS.md` §13), kept by every copy. */
-export const KIT_MANIFEST_FILE = 'launch.kit.json'
-
-/** Index of the closing quote of the JSON string opening at `i`. */
-function jsonStringEnd(text, i) {
-  for (let j = i + 1; j < text.length; j++) {
-    if (text[j] === '\\') j++
-    else if (text[j] === '"') return j
-  }
-  return text.length - 1
-}
-
-/**
- * `[start, end)` of the OBJECT value of top-level `key` in a JSON text, or null — found by
- * scanning, not by parsing, so the bytes around it keep their exact formatting.
- */
-export function topLevelObjectSpan(text, key) {
-  let depth = 0
-  for (let i = 0; i < text.length; i++) {
-    const ch = text[i]
-    if (ch === '"') {
-      const end = jsonStringEnd(text, i)
-      const colon = depth === 1 ? /^\s*:\s*/.exec(text.slice(end + 1)) : null
-      if (colon && JSON.parse(text.slice(i, end + 1)) === key) {
-        const start = end + 1 + colon[0].length
-        if (text[start] !== '{') return null
-        let inner = 0
-        for (let k = start; k < text.length; k++) {
-          const c = text[k]
-          if (c === '"') k = jsonStringEnd(text, k)
-          else if (c === '{' || c === '[') inner++
-          else if ((c === '}' || c === ']') && --inner === 0) return [start, k + 1]
-        }
-        return null
-      }
-      i = end
-    } else if (ch === '{' || ch === '[') depth++
-    else if (ch === '}' || ch === ']') depth--
-  }
-  return null
-}
-
-/**
- * `launch.kit.json` through the token map, EXCEPT its `kit` block. A copy keeps the manifest —
- * Launch reads the app's own for its sessions, gate and releases — so every command and env name
- * follows the rename like the files they point at (`ROCKETFLARE_BOOTSTRAP_SKIP` is read by a
- * bootstrap the pass renames too). The `kit` block names the KIT the app came from (`kit.id`,
- * `kit.name`, `kit.repo`), as `.rocketflare.json` `kit` does, so it is left byte for byte.
- * Same result shape as `applyReplacements`.
- */
-export function renameKitManifest(text, names) {
-  const span = topLevelObjectSpan(text, 'kit')
-  if (!span) return applyReplacements(text, names)
-  const head = applyReplacements(text.slice(0, span[0]), names)
-  const tail = applyReplacements(text.slice(span[1]), names)
-  const total = head.total + tail.total
-  const counts = Object.fromEntries(CLASS_IDS.map(id => [id, head.counts[id] + tail.counts[id]]))
-  return {
-    text: total === 0 ? text : head.text + text.slice(span[0], span[1]) + tail.text,
-    counts,
-    total,
-    preserved: head.preserved + tail.preserved,
   }
 }
 
@@ -532,7 +541,7 @@ export function restartAppVersion(packageJson, kitVersion) {
 export const USAGE = `usage: node scripts/rename.mjs [--dry-run] [--force] [--skip-install]
                               [--domain <apex>] [--colour <#hex|hue>] <slug> ["Display Name"]
 
-  <slug>            lowercase, digits, hyphens (my-app); becomes @<slug>/*, the worker, bin, themes
+  <slug>            lowercase, digits, hyphens (my-app); becomes @<slug>/*, the worker, bin
   "Display Name"    what people see (APP_NAME, titles); default: Title Case of the slug
   --domain <apex>   replaces rocketflare.dev / rocketflare.local; default <slug>.example.com
   --colour <#hex|hue>  the brand hue (a colour's hue, or degrees); then run: pnpm web test:ui

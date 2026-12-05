@@ -113,7 +113,7 @@ with the applied migration count and no `role "rocketflare_app" does not exist` 
 After a schema change, `pnpm db:generate` writes the migration and then applies every migration to
 a scratch database it creates beside this one and drops: `✔ scratch check` means the new SQL
 applies to an empty database; a `✖` names the statement Postgres refused, in the file not yet
-applied anywhere — fix it by hand (`.claude/rules/database.md`), then `pnpm db:generate --check`.
+applied anywhere — fix it by hand (`.claude/rules/kit/database.md`), then `pnpm db:generate --check`.
 A non-local `DATABASE_URL` skips the check with a note.
 
 **The port is chosen, not fixed.** `dev:db:up` runs `apps/web/scripts/dev-db.mjs`, which gives this
@@ -207,9 +207,12 @@ pnpm seed --feature hotel=off@other-org   # off for the tenant with that slug (r
 ```
 `pnpm seed` creates the tenant `Acme` (`acme`), `owner@` / `admin@` / `member@example.test`, a
 pending invitation for `invited@example.test`, the global admin `admin@rocketflare.local` and one API
-key. The accounts are `DEV_ACCOUNTS` in `apps/web/src/ui/lib/dev-accounts.ts` — the same list the
-login page's **Dev quick login** buttons read, so an app edits its accounts there once. The API key
-prints on a line labelled `api key:` and the invite link as a `local demo link`: both are values
+key. The accounts are `devAccounts(domain)` in `apps/web/src/ui/lib/dev-accounts.ts`, over the
+app's `devAccountDomain` in `apps/web/src/brand.ts` (the global admin is `admin@<that domain>`) —
+the same list the login page's **Dev quick login** buttons read, so an app edits its accounts there
+once. The API key
+starts with the app's prefix, `<snake slug>_` from `slug` in the same file (`rocketflare_` in the
+kit), and prints on a line labelled `api key:` and the invite link as a `local demo link`: both are values
 for this machine's database only, safe to discard. Each installed plugin's `hooks.seed` runs on
 every `pnpm seed` (its reference data, and the per-organisation flag that shows it); `--feature
 <key>[=on|off][@<tenant-slug>]` writes the same override `/admin/feature-flags` does, after the
@@ -260,7 +263,7 @@ http://localhost:3000 renders the shell. Sign in: enter the seeded owner email, 
 URL from the **wrangler dev console** (no email sender configured → links are logged, not sent), open it,
 press **Sign in** on the confirm page, land on Home. Shortcut (dev only): `http://localhost:3000/login?as=owner@example.test` signs in
 through `/auth/dev-login` on load — honoured only when the server reports `devLogin`
-(`APP_ENV=development`). The page's shortcut acts only for the seeded `DEV_ACCOUNTS`, but the
+(`APP_ENV=development`). The page's shortcut acts only for the seeded accounts, but the
 endpoint itself has no such list: in development, `POST /auth/dev-login` signs in ANY email
 address, with no password or link, and creates the user if it does not exist. It answers 404
 everywhere `APP_ENV` is not `development`.
@@ -288,10 +291,12 @@ as the CLI.
 `/cubejs-api`, no `/mcp`, and no drizzle-cube in either bundle. That is the kit's bare shape, and
 `/rf-plugin add analytics` (by hand: §2.7) is how you add it.
 
-> **Cookie note.** The session cookie is `__Host-session`, and the `__Host-` prefix *requires* the
-> `Secure` flag even in development. Chrome and Firefox treat `http://localhost` as a secure context so
-> this just works; Safari has historically been flaky about it. If Safari won't stay signed in locally,
-> use the HTTPS tunnel (`pnpm dev:tunnel`, §1.10) or another browser.
+> **Cookie note.** Deployed, the session cookie is `__Host-session`: `Secure`, `Path=/`, no `Domain`.
+> Locally, on an `http://` `APP_URL`, it is `dev-session-<port>` (`dev-session-3000`) and not
+> `Secure`: cookies ignore the port, so two apps on one machine would otherwise sign each other out,
+> and Safari refuses a `Secure` cookie over `http://localhost`. With `curl`, keep a cookie jar
+> (`-c`/`-b`) rather than naming the cookie. `DEV_COOKIE_SCOPE=host` in `.dev.vars` keeps the deployed
+> name locally; the HTTPS tunnel (`pnpm dev:tunnel`, §1.10) uses it anyway.
 
 ### 1.7 CLI first run
 The bootstrap already did this once: its `8/9 cli` step ran `pnpm cli whoami` with the seed's
@@ -508,8 +513,10 @@ service's own word for the person's role there.
 
 1. Set up OIDC as in 2.3b. `TENANCY_MODE` must be `multi`
 2. Set **`OIDC_MANAGED_TENANCY=true`** (in `[vars]` of BOTH tomls, like the 2.3b keys), and map the service's roles with `OIDC_ROLE_MAP`:
-   `issuerRole:admin|member` pairs, for example `org_admin:admin,org_member:member` (default
-   `admin:admin,member:member`). An org whose role is not in the map is skipped
+   `issuerRole:appRole` pairs, for example `org_admin:admin,org_member:member` (default
+   `admin:admin,member:member`). The app role is `admin`, `member` or a role the app declares in
+   `APP_ROLES` with `idp` (`docs/ROLES.md` §5); never `owner` or `support`, and an unknown one
+   stops the config loading. An org whose role is not in the map is skipped
 3. Optional: `OIDC_ADMIT_CLAIM` names a boolean claim that admits a person with no orgs (staff who
    may use every app, say), and `OIDC_GLOBAL_ADMIN_CLAIM` one that makes them a global admin while
    it is true
@@ -590,8 +597,9 @@ cost line before relying on it, then pick any of these:
    `summarize-text` agent and the usage table all work against it. Verify: `/chat` streams a reply.
 
 Absent everywhere (no `[ai]` binding, no key, no tenant provider): `/chat` shows "configure AI";
-`POST /api/chat/conversations` and the agent's `execute` step answer 503 `ai_not_configured` (the
-agent enqueue itself still returns 202 and the run settles `failed`). Thinking is OFF unless a config
+`POST /api/chat/conversations` answers 503 `ai_not_configured`, and so does an agent run at its
+first model call (the enqueue still returns 202 and the run settles `failed`). An agent that calls
+no model — the example sales domain's `qualify-lead` — runs to `succeeded`. Thinking is OFF unless a config
 enables it with a budget (cost decision).
 
 **Embeddings** (documents / hybrid search, `index: true` on the example agent): the `AI` Workers AI
@@ -643,10 +651,10 @@ are left). Verify: Settings → Usage shows
 **Knowledge facts** (D43, `docs/CONCEPTS.md` §9 — typed facts read from documents, with conflicts
 and doubtful facts sent to a person for review): off until two things are true.
 
-1. **An entity type is registered** — the kit registers none. Add one to `APP_ENTITY_TYPES` in
-   `apps/web/src/api/services/knowledge/entity-types.ts` (the file's header shows a type over one
-   of your tables and one with no table), or from a plugin through
-   `ServerPlugin.knowledgeEntityTypes`. `pnpm web test:config` runs `knowledge-entity-types.test.ts`,
+1. **An entity type is registered** — the kit registers none. Add one to a domain's
+   `knowledgeEntityTypes` in `defineDomain` (type `<domain id>.<name>`; the header of
+   `apps/web/src/api/services/knowledge/types.ts` shows a type over one of your tables and one
+   with no table), or from a plugin through `ServerPlugin.knowledgeEntityTypes`. `pnpm web test:config` runs `knowledge-entity-types.test.ts`,
    which refuses a bad registration.
 2. **The `knowledge-facts` flag is on for the tenant** — default off. As a global admin, open
    **Admin → Feature flags → Knowledge facts** and set it On (every tenant), to Rollout, or force it
@@ -903,7 +911,8 @@ Postgres, a read cache, one Hyperdrive config per environment. Either writes BOT
 |---|---|---|
 | `CLOUDFLARE_API_TOKEN` | https://dash.cloudflare.com/profile/api-tokens | Account: Workers Scripts, Workers KV Storage, Queues, Workflows, Durable Objects, R2 (+ Hyperdrive under `postgres`) — Edit; Workers AI, Account Analytics — Read. Zone: DNS — Edit on the zone holding your hosts and the sending domain |
 | `CLOUDFLARE_ACCOUNT_ID` | Workers & Pages → Overview (right-hand column / the URL) | the 32-hex account id |
-| `NEON_API_KEY` | https://console.neon.tech/app/settings/api-keys | personal or organisation key; creates the project and branches |
+| `NEON_API_KEY` | https://console.neon.tech/app/settings/api-keys | personal or organisation key; creates the project and branches, in the key's organisation (found with `GET /users/me/organizations`) |
+| `NEON_ORG_ID` (optional) | Neon console → organisation settings | only when the key belongs to more than one organisation: the `org-…` id to create the project in |
 | `RESEND_API_KEY` | https://resend.com/api-keys | Full access (creates the domain, mints a `sending_access` key per environment); or `--skip-email` |
 
 Then `gh auth login` and `pnpm web exec wrangler login` in your own terminal (browser steps), and:
@@ -1054,8 +1063,8 @@ Verify: the host serves the app over HTTPS; the parity test still passes (`route
 > the draft in GitHub's UI), and production deploys that bundle with no build. `gh release create`
 > beside the draft deploys too, but from a fresh build of the tag — so Live no longer runs what
 > Staging validated — and leaves the draft behind. No draft (an older tag, or the attach warned in
-> the staging run): create the release as above; production builds. Launch's Promote already
-> publishes the draft. `docs/DEPLOYER.md` → Build once.
+> the staging run): create the release as above; production builds. `docs/DEPLOYER.md` → Build
+> once.
 
 Verify: production `/auth/session` reports `releaseVersion: "X.Y.Z"`; `pnpm cli status` against it
 prints the same version.

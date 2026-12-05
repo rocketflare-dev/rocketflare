@@ -8,11 +8,13 @@
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { fullAccessScope } from '@/api/services/access'
-import { buildAgentTools, toolsFor } from '@/api/services/agents/tools'
+import { buildAgentTools, toolsFor } from '@/api/services/ai/tools'
 import { loadConfig } from '@/config'
 import type { Database } from '@/db/client'
 import { defineTool, openSecret, sealSecret } from '@/plugins/api'
 import type { AnyServerPlugin } from '@/plugins/server'
+import { testHost } from '../helpers/entry-points'
+import { testPlatform } from '../helpers/platform'
 import { withServerPlugins } from '../helpers/server-plugins'
 import { createTestEnv } from '../mocks/bindings'
 
@@ -77,8 +79,11 @@ const db = {} as Database
 
 const ctxFor = (tenantId: string) => ({
   db,
+  units: testHost.units,
+  contracts: testHost.contracts,
   cfg,
   env,
+  platform: testPlatform(env),
   scope: fullAccessScope(tenantId),
   features: [],
 })

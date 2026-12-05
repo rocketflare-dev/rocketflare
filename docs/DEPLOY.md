@@ -137,12 +137,12 @@ in both files (one local database).
 |---|---|---|---|
 | Hyperdrive (`postgres` only) | `HYPERDRIVE` | `<app>-production` / `<app>-staging` | `pnpm --filter @rocketflare/web exec wrangler hyperdrive create <name> --connection-string="<direct neon url>"` → `id` |
 | KV | `RATE_LIMIT_KV` | `<APP>_RATE_LIMIT` / `<APP>_RATE_LIMIT_STAGING` | `pnpm --filter @rocketflare/web exec wrangler kv namespace create <name>` → `id` |
-| Queue (Phase 2) | `JOBS_QUEUE` | `<app>-jobs` / `<app>-jobs-staging` | `pnpm --filter @rocketflare/web exec wrangler queues create <name>` (name-referenced) |
-| Jobs dead-letter queue | — (no binding; `[[queues.consumers]] dead_letter_queue`) | `<app>-jobs-dlq` / `<app>-jobs-dlq-staging` | `pnpm --filter @rocketflare/web exec wrangler queues create <name>` — must exist before the deploy that names it. Receives a message whose handler threw on every one of `max_retries`; **no consumer is bound** (its name shares the `<app>-jobs` prefix `queue.ts` dispatches on, so one would reprocess it). Inspect it in the dashboard (Queues → the DLQ → Messages) or `… wrangler queues info <name>` |
+| Queue (Phase 2) | `JOBS_QUEUE` | `<app>-jobs` / `<app>-jobs-staging` | `pnpm --filter @rocketflare/web exec wrangler queues create <name>` (name-referenced). `<app>` is `APP_SLUG` (`src/brand.ts` `slug`): the consumer takes only a queue starting `<APP_SLUG>-jobs` and acks any other batch unread |
+| Jobs dead-letter queue | — (no binding; `[[queues.consumers]] dead_letter_queue`) | `<app>-jobs-dlq` / `<app>-jobs-dlq-staging` | `pnpm --filter @rocketflare/web exec wrangler queues create <name>` — must exist before the deploy that names it. Receives a message whose handler threw on every one of `max_retries`; **no consumer is bound** (its name shares the `<APP_SLUG>-jobs` prefix `queue.ts` dispatches on, so one would reprocess it). Inspect it in the dashboard (Queues → the DLQ → Messages) or `… wrangler queues info <name>` |
 | R2 (Phase 2) | `FILES` | `<app>-files` / `<app>-files-staging` | `pnpm --filter @rocketflare/web exec wrangler r2 bucket create <name>`; direct uploads (opt-in) also need its S3 name in `FILES_BUCKET_NAME`, a CORS rule and an R2 API token (§ Direct uploads) |
 | Durable Object (Phase 2) | `NOTIFICATIONS_HUB` | class `NotificationsHub` | declared in toml + `[[migrations]] tag = "v1", new_sqlite_classes` — no create step (an environment that deployed `v1` as `new_classes` keeps its key-value namespace and is unaffected: wrangler sends only migrations after the deployed tag) |
 | Workflow (Phase 3, built) | `AGENT_RUN_WORKFLOW` | `<app>-agent-run` / `<app>-agent-run-staging` | `[[workflows]] name / binding / class_name = "AgentRunWorkflow"` — `wrangler deploy` registers it, no create step; **account-scoped name**. Optional `concurrency = { limit = N }` (Wrangler ≥ 4.127) caps RUNNING instances across every tenant — above it instances queue, and `waiting` (parked) ones do not count; it is a cost backstop, not the per-tenant `AGENT_MAX_ACTIVE_RUNS_PER_TENANT`. Not set by the kit; if you set it, set it in BOTH tomls — a deploy without it removes the limit |
-| Workers AI (Phase 3, built) | `AI` | — | `[ai] binding = "AI"` — no resource; the zero-key floor for chat (`@cf/zai-org/glm-4.7-flash`) and embeddings (`@cf/baai/bge-m3`); **billed per call to this account** (10k free neurons/day), `wrangler dev` proxies to the logged-in account; remove from BOTH tomls for zero-spend |
+| Workers AI (Phase 3, built) | `AI` | — | `[ai] binding = "AI"` — no resource; the zero-key floor for chat (`@cf/zai-org/glm-4.7-flash`) and embeddings (`@cf/baai/bge-m3`); **billed per call to this account** (10k free neurons/day), `wrangler dev` proxies to the logged-in account; remove from BOTH tomls for zero-spend (the deploy guard and `pnpm preflight` then warn that the deploy has no Workers AI; a block commented out by an older `bootstrap --offline` gets the same warning, and fails preflight) |
 | Analytics (a PLUGIN, D31) | — | — | **no resource and no binding**: its cubes read through the request's database handle (either driver), its fact tables rebuild on the `15 * * * *` cron it declares, and `/cubejs-api` is a route of this Worker (its cube tools reach MCP through the app's own `/mcp`). Installing it means adding that cron and that prefix to BOTH tomls — `pnpm provision cloudflare <env>` reads them off the installed surface and writes them (decision 12) |
 | Analytics Engine (optional) | `ANALYTICS_ENGINE` | `<app>_analytics[_staging]` | declared in toml — deliberately NOT wired by the kit (only a comment in both tomls) |
 | Static Assets | `ASSETS` | — | `[assets] directory = "./dist/ui"` uploaded atomically with each deploy; `run_worker_first` keeps `/api`, `/auth`, `/ws` — and every prefix an installed plugin declares — off the asset router |
@@ -300,7 +300,9 @@ missing, `pnpm plugin remove` (or an `upgrade` whose release drops `publicSites`
 ## Crons
 
 `[triggers] crons` must be identical in both tomls (parity test); `apps/web/src/api/scheduled.ts`
-`SCHEDULED_TASKS` is the dispatcher, keyed on the exact expression.
+`dispatchScheduled` runs the tasks every unit in `kit.units` (`src/kit.ts`) declares under the exact
+expression, the kit's own units first; the Worker's `scheduled` export
+is `scheduledHandler(kit)` (`apps/web/src/platform/cloudflare/scheduled.ts`).
 
 | Expression | Task | What it does | Local trigger (`wrangler dev` never fires crons itself) |
 |---|---|---|---|
@@ -351,7 +353,8 @@ Switching back is `EMAIL_SENDER = "resend"` and a deploy; the `RESEND_API_KEY` s
 
 ## Inbound email
 
-The Worker exports `email` (`apps/web/src/api/email.ts`), which hands each message to the installed
+The Worker exports `email` (`emailHandler(kit)`, `apps/web/src/platform/cloudflare/email.ts`, over
+`dispatchEmail` in `apps/web/src/api/email.ts`), which hands each message to the installed
 plugin whose `emailHandlers` claims the recipient's local part, and bounces the rest. The kit claims
 no address itself, so with no such plugin installed nothing below is needed. Nothing in a toml
 declares inbound mail; the route is configured per zone, once per environment:
@@ -460,15 +463,12 @@ All steps run at the repository root; the root scripts fan out with `pnpm -r` / 
 `working-directory` is set anywhere.
 
 ```
- pull request / push to main ─► ci.yml ─► gate (the ONE job and required check): first, only with
-                                  │         LAUNCH_GATE_APP_ID set — did Launch's App post a successful
-                                  │         `launch/gate` for this tree? (`checks: read`)
-                                  │         → pre-pull the test images (background)
+ pull request / push to main ─► ci.yml ─► gate (the ONE job and required check):
+                                  │         pre-pull the test images (background)
                                   │         → pnpm install --frozen-lockfile → gitleaks
                                   │         → pnpm gate: lint → typecheck → test → build
                                   │           (test: compose Postgres + Neon proxy; every package; the web
                                   │            suite under postgres, then the `driver` project under neon)
-                                  │           — or, verified, `pnpm gate build` only
                                   │
                                   └─► kit.yml (the kit only — `kitOnly`, so a copy has no such file)
                                         ├─ kit-checks → porting note → plugin surface diff → plugin check
@@ -477,8 +477,7 @@ All steps run at the repository root; the root scripts fan out with `pnpm -r` / 
                                         └─ plugins    → plugin add each `defaultPlugins` +
                                                           `.github/ci-plugins.json` entry at its ref
                                                         → db:generate → db:migrate:ci
-                                                        → GATE_SUITE_DRIVER=neon pnpm gate (the whole
-                                                          suite under neon; skipped with none)
+                                                        → pnpm gate (skipped with none)
 
  push tag X.Y.Z ──► deploy.yml ─► guard: anything to deploy? (release-check.mjs --deployable)
                                   ├─ no  → gated, ci and both deploys skipped; the step summary says why
@@ -517,7 +516,7 @@ doubt (the API errors, the answer is not a count) means "gate here".
 one parent, `node scripts/release-check.mjs --version-only HEAD^` passes — the diff touches only
 the root `package.json`, and in it only the top-level `"version"` value, byte for byte (a reformat,
 any other key or any other file fails) — and that PARENT has a completed, successful `CI` run on
-its exact sha. That is Launch's release commit (`release: X.Y.Z` straight to main, then the tag):
+its exact sha. That is a release commit (`release: X.Y.Z` straight to main, then the tag):
 its own CI is still running, or skipped (`[skip ci]`), when the tag's deploy asks, and the tree it
 deploys is the parent's plus one version string. The job checks out with `fetch-depth: 2` for the
 diff; a parent whose CI is still running counts as none, so the deploy gates itself. A person's own
@@ -540,39 +539,15 @@ if: |
 ```
 
 **A copy's CI is one job, and it is the gate.** `ci.yml` adds nothing to `pnpm gate` but the
-secrets scan, so a green PR means exactly what a green `pnpm gate` on a laptop means, and what
-Launch's ship gate runs in a sandbox. Keep it that way: no second test job, no `services:`
-database beside the compose file, no `--skip`. The kit pins its own `ci.yml` to that shape, and
-`scripts/kit-check.mjs` checks a copy's against the Launch contract. A copy's
+secrets scan, so a green PR means exactly what a green `pnpm gate` on a laptop means. Keep it
+that way: no second test job, no `services:` database beside the compose file, no `--skip`. The
+kit pins its own `ci.yml` to that shape. `Gate` holds `contents: read` only, and deploy.yml's `ci`
+job grants the same — a called workflow may not ask for more than its caller grants. A copy's
 plugins are installed and committed, so the one gate covers them. What proves the KIT — what a
 rename does to it, what a fresh clone installs, whether its published plugin API moved — is
 `kit.yml`, which is `kitOnly`: the rename deletes it and `kit:upgrade` never ports it. It is a
 required pull-request check in the kit and never a deploy precondition; the kit does not deploy,
 and `guard` ends its tag runs in seconds with a summary saying so.
-
-**Verified once, for an app Launch ships (off by default).** Launch runs `pnpm gate` in its
-sandbox before it pushes, then its GitHub App posts a `launch/gate` check run on the pushed commit:
-`conclusion: success`, `external_id: tree:<tree sha>`, `output.text` JSON
-`{ tree, sessionId, attempt, steps }`. Set the repository variable **`LAUNCH_GATE_APP_ID`** to that
-App's numeric id and the first step of `ci.yml`'s `Gate` job ("Verified by Launch?") looks for it;
-when it finds one for the tree under test, `Gate` runs gitleaks and `pnpm gate build` only. The rule (`scripts/lib/gate-verified-lib.mjs`):
-
-| event | tree compared | where the attestation is looked for |
-|---|---|---|
-| `pull_request` | the checked-out MERGE commit's — what the gate would test | the PR head (what Launch attested), and the merge commit |
-| `push` to main | the pushed commit's | the commit, then the head of every PR `GET /commits/{sha}/pulls` returns |
-| anything else (deploy.yml's `workflow_call` on a tag or dispatch) | — | nothing: `verified=false` |
-
-A pull request whose branch does not contain main's tip has a merge tree Launch never tested, so it
-gets the full gate; so does a push whose tree moved past the PR head. Only a check run whose
-`app.id` is `LAUNCH_GATE_APP_ID` counts — a `launch/gate` from any other app is ignored — and it
-must be `completed`/`success` with that exact `external_id`. Any API error is `verified=false`.
-The lookup reads the tree from the same checkout the gate then tests, and only an explicit
-`verified=true` narrows the gate: a skipped step, `false`, or an empty output runs the full gate.
-With the variable unset the step is skipped (no API call) and `Gate` is exactly the job above. It
-was a separate `verified` job through 0.17.1; one job means one runner to queue for, not two in
-sequence. `Gate` holds `contents`, `checks` and `pull-requests: read`, so deploy.yml's `ci` job
-grants those three — a called workflow may not ask for more than its caller grants.
 
 **CI runners (`RF_RUNNER`, unset = `ubuntu-latest`).** Every job in every workflow says
 `runs-on: ${{ vars.RF_RUNNER || 'ubuntu-latest' }}`, so a repository with no variable runs on
@@ -623,8 +598,7 @@ draft — builds from the tag as before; an asset that fails verification fails 
 
 The gate's steps live in ONE place, `pnpm gate` (`scripts/lib/gate-lib.mjs`), and every workflow
 runs that command rather than restating it: a copy's `ci.yml` once, and in the kit `kit.yml` twice
-more — renamed to a hyphenated slug, and with every CI plugin installed and the whole suite
-under `neon` (`GATE_SUITE_DRIVER=neon`). The CI plugins are `defaultPlugins` (what a fresh clone
+more — renamed to a hyphenated slug, and with every CI plugin installed. The CI plugins are `defaultPlugins` (what a fresh clone
 installs — empty in the kit, where analytics is opt-in) plus the kit-only `.github/ci-plugins.json`
 (analytics, as a canary: the plugin with the most tables, cubes, crons and UI, so a kit change that
 breaks an installed plugin fails on the kit's pull request). A second copy of the steps would prove nothing about the
@@ -724,7 +698,7 @@ imports its MCP transport (MCP SDK + inlined chart rendering) even with MCP disa
 dominates the bundle — it is not the kit shipping React to the Worker. The ceiling is the Workers
 script limit (3 MiB gzip free / higher on Paid, which Workflows need anyway). If a deploy is
 refused for size, look at new `src/api` dependencies first; the structural fix is upstream or a thin
-adapter over `drizzle-cube/server` (`.claude/rules/cloudflare.md`). UI: the analytics chunk
+adapter over `drizzle-cube/server` (`.claude/rules/kit/cloudflare.md`). UI: the analytics chunk
 (drizzle-cube client + recharts + d3) is the largest and lazy — it must never merge into the main
 chunk.
 

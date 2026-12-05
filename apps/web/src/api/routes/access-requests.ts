@@ -3,9 +3,11 @@
  * Tenant-free; the email is always the session user's (the body's is ignored when signed in).
  * Creates or updates the ONE pending request for that address. A session only: an API key acts
  * within its organisation and gets 403 `insufficient_scope`.
+ *
+ * Thin: `requestAccessAs` (`services/auth.ts`) owns the session check, the email and the answer.
  */
 import { createAccessRequestSchema } from '@rocketflare/shared/access-requests'
-import { ensureAccessRequest } from '../services/auth'
+import { requestAccessAs } from '../services/auth'
 import { withAccountAuth } from '../utils/routes/route-helpers'
 import { createRouter } from '../utils/routes/router'
 import { validate } from '../utils/routes/validate'
@@ -13,26 +15,6 @@ import { validate } from '../utils/routes/validate'
 export const accessRequestsRouter = createRouter()
 
 accessRequestsRouter.post('/', validate('json', createAccessRequestSchema), async c => {
-  const { db, user } = withAccountAuth(c)
-  const body = c.req.valid('json')
-  const row = await ensureAccessRequest(db, {
-    email: user.email,
-    userId: user.id,
-    message: body.message ?? null,
-    requestedTenantId: body.requestedTenantId ?? null,
-  })
-  return c.json(
-    {
-      id: row.id,
-      email: row.email,
-      userId: row.userId,
-      requestedTenantId: row.requestedTenantId,
-      message: row.message,
-      status: row.status,
-      decidedByUserId: row.decidedByUserId,
-      decidedAt: row.decidedAt,
-      createdAt: row.createdAt,
-    },
-    201
-  )
+  const { db, auth } = withAccountAuth(c)
+  return c.json(await requestAccessAs({ db, auth }, c.req.valid('json')), 201)
 })

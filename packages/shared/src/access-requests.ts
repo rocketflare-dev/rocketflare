@@ -5,9 +5,9 @@
  */
 import { z } from 'zod'
 import { paginationQuerySchema } from './pagination'
-import { slugSchema, tenantNameSchema, tenantRoleSchema } from './tenants'
+import { slugSchema, type TenantRole, tenantNameSchema, tenantRoleSchema } from './tenants'
 
-export const accessRequestStatusSchema = z.enum(['pending', 'approved', 'rejected'])
+const accessRequestStatusSchema = z.enum(['pending', 'approved', 'rejected'])
 export type AccessRequestStatus = z.infer<typeof accessRequestStatusSchema>
 
 export const accessRequestSchema = z.object({
@@ -39,29 +39,42 @@ export const accessRequestListQuerySchema = paginationQuerySchema.extend({
 })
 export type AccessRequestListQuery = z.infer<typeof accessRequestListQuerySchema>
 
-/** Join an existing org, or mint a new one with the requester as owner. */
-export const approveAccessRequestSchema = z.discriminatedUnion('mode', [
-  z.object({
-    mode: z.literal('join'),
-    tenantId: z.string().uuid(),
-    role: tenantRoleSchema.default('member'),
-  }),
-  z.object({
-    mode: z.literal('new_org'),
-    name: tenantNameSchema,
-    slug: slugSchema.optional(),
-  }),
-])
-export type ApproveAccessRequest = z.infer<typeof approveAccessRequestSchema>
+/**
+ * Join an existing org at `role` (the app's assignable roles,
+ * `contracts.roles.assignableRoleSchema`; `member` when absent), or mint a new one with the
+ * requester as owner.
+ */
+const approveAccessRequestSchemaFor = <T extends z.ZodType<string>>(role: T) =>
+  z.discriminatedUnion('mode', [
+    z.object({
+      mode: z.literal('join'),
+      tenantId: z.string().uuid(),
+      role: role.default('member' as never),
+    }),
+    z.object({
+      mode: z.literal('new_org'),
+      name: tenantNameSchema,
+      slug: slugSchema.optional(),
+    }),
+  ])
+/** The approval over the kit's three assignable roles. */
+export const approveAccessRequestSchema = approveAccessRequestSchemaFor(tenantRoleSchema)
+export type ApproveAccessRequest = z.infer<
+  ReturnType<typeof approveAccessRequestSchemaFor<z.ZodType<TenantRole>>>
+>
 
-export const decideAccessRequestSchema = z.discriminatedUnion('decision', [
-  z.object({ decision: z.literal('approve'), approve: approveAccessRequestSchema }),
-  z.object({ decision: z.literal('reject'), reason: z.string().trim().max(1000).optional() }),
-])
-export type DecideAccessRequest = z.infer<typeof decideAccessRequestSchema>
+/** Approve (at one of `role`, the app's assignable roles) or reject. */
+export const decideAccessRequestSchemaFor = <T extends z.ZodType<string>>(role: T) =>
+  z.discriminatedUnion('decision', [
+    z.object({ decision: z.literal('approve'), approve: approveAccessRequestSchemaFor(role) }),
+    z.object({ decision: z.literal('reject'), reason: z.string().trim().max(1000).optional() }),
+  ])
+export const decideAccessRequestSchema = decideAccessRequestSchemaFor(tenantRoleSchema)
+export type DecideAccessRequest = z.infer<
+  ReturnType<typeof decideAccessRequestSchemaFor<z.ZodType<TenantRole>>>
+>
 
 /** What `/auth/session` surfaces for a user with no tenant (drives the /pending page). */
 export const sessionAccessRequestSchema = z.object({
   status: accessRequestStatusSchema,
 })
-export type SessionAccessRequest = z.infer<typeof sessionAccessRequestSchema>

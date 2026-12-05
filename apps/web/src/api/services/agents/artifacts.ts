@@ -14,8 +14,8 @@
 import type { AgentArtifact, AgentArtifactInput } from '@rocketflare/shared/ai/artifacts'
 import { agentArtifactInputSchema } from '@rocketflare/shared/ai/artifacts'
 import { and, asc, eq } from 'drizzle-orm'
-import type { Database } from '../../../db/client'
-import { type AgentRunArtifactRow, agentRunArtifacts } from '../../../db/schema'
+import { type AgentRunArtifactRow, agentRunArtifacts } from '../../../db/schema/pkg/agents'
+import type { AgentsDatabase } from '../../../db/schema/pkg/agents-database'
 import { ValidationError } from '../../utils/core/errors'
 
 export function toAgentArtifact(row: AgentRunArtifactRow): AgentArtifact {
@@ -39,7 +39,7 @@ export function toAgentArtifact(row: AgentRunArtifactRow): AgentArtifact {
  * characters, 1 000 table rows — are the ones that stop a jsonb column growing without bound.
  */
 export async function upsertArtifact(
-  db: Database,
+  db: AgentsDatabase,
   tenantId: string,
   runId: string,
   input: AgentArtifactInput
@@ -74,7 +74,7 @@ export async function upsertArtifact(
 
 /** Everything this run produced, oldest first. */
 export function listArtifacts(
-  db: Database,
+  db: AgentsDatabase,
   tenantId: string,
   runId: string
 ): Promise<AgentRunArtifactRow[]> {

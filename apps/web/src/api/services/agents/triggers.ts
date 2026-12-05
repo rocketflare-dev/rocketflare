@@ -13,37 +13,65 @@
  * Inside `feature-agents`: an app that deletes the agent runtime deletes this file and the
  * `agentTriggerSubscribers` line in `services/events/subscribers.ts` (`.rocketflare.json`).
  */
-import type { AgentKey, BindableAgent } from '@rocketflare/shared/ai/agents'
+
 import { ERROR_CODES } from '@rocketflare/shared/errors'
-import type { AppConfig } from '../../../config'
-import type { Database } from '../../../db/client'
+import type { AgentKey, BindableAgent } from '@rocketflare/shared/kit/agents'
+import {
+  KIT_RUN_SETTLED_EVENT,
+  RUN_FOLLOW_UP_MAX_DEPTH,
+  type RunSubject,
+  runSettledPayloadSchema,
+} from '@rocketflare/shared/kit/agents'
+import type { AgentsDatabase } from '../../../db/schema/pkg/agents-database'
+import type { Actor } from '../../../permissions/actor'
+import type { Platform } from '../../../platform/types'
 import type { JobContext } from '../../queues/jobs'
-import type { AppBindings } from '../../types'
+import { type CoreUnit, KIT_UNIT_IDS } from '../../units'
 import { ForbiddenError } from '../../utils/core/errors'
 import type { Logger } from '../../utils/core/logger'
-import { recordActivity } from '../activity'
+import { writeActivity } from '../activity-writer'
+import { DomainUnavailableError, mayOpenUnit } from '../domain-settings'
 import type { EventSubscriber } from '../events/subscribers'
 import type { AgentEventTrigger, DeliveredEvent } from '../events/types'
+import { runRequester } from '../member-ability'
 import type { Realtime } from '../realtime'
-import { AGENTS, type AnyAgentDefinition, isAgentKey } from './registry'
+import type { AgentsConfig } from './config'
+import { type AgentDirectory, type AnyAgentEntry, agentDefinitions } from './definition'
 import { enqueueRun } from './runs'
+import { runToStart } from './visibility'
 
 /** What a started run answers — `StartedAgentRun` in the plugin API. */
-export interface EventRunResult {
+interface EventRunResult {
   runId: string
   status: Awaited<ReturnType<typeof enqueueRun>>['run']['status']
   deduplicated: boolean
 }
 
 interface StartContext {
-  db: Database
-  config: AppConfig
-  env: AppBindings
+  db: AgentsDatabase
+  config: AgentsConfig
   logger: Pick<Logger, 'warn'>
+  /** The app's agents (`registry.ts` `agentDirectory`). */
+  agents: AgentDirectory
+  /** The app's units (`kit.units`, the delivery's `ctx.units`). */
+  units: readonly CoreUnit[]
+  /**
+   * The delivery's platform: the engine the run starts on (none = 503) and where its first nudge
+   * goes (no hub = no nudge).
+   */
+  platform: Pick<Platform, 'realtime' | 'runs'>
+  /** Who the delivery acts as (the trigger's system actor): what the activity row records. */
+  actor?: Actor
 }
 
 /** The idempotency key an event's runs share: one run per (tenant, agent, event). */
-export const eventRunKey = (eventId: string) => `event:${eventId}`
+const eventRunKey = (eventId: string) => `event:${eventId}`
+
+/** Who a started run is for, and what it is about. Default: nobody (a system run), nothing. */
+interface StartAs {
+  userId: string | null
+  subject: RunSubject | null
+}
 
 /** Start `agent` for `event` with `input` — the shared tail of both paths. */
 async function startForEvent(
@@ -51,16 +79,23 @@ async function startForEvent(
   agentKey: AgentKey,
   event: DeliveredEvent,
   input: unknown,
-  mode: 'trigger' | 'bindable'
+  mode: 'trigger' | 'bindable' | 'follow-up',
+  as: StartAs = { userId: null, subject: null }
 ): Promise<EventRunResult> {
   // A collecting realtime, settled below: a job has no `waitUntil` to hang a nudge on.
   const pending: Promise<unknown>[] = []
-  const realtime: Realtime = { defer: fn => void pending.push(fn().catch(() => {})), env: ctx.env }
-  const { run, deduplicated } = await enqueueRun(ctx.db, ctx.config, ctx.env, {
+  const realtime: Realtime = {
+    defer: fn => void pending.push(fn().catch(() => {})),
+    hub: ctx.platform.realtime,
+  }
+  const { run, deduplicated } = await enqueueRun(ctx.db, ctx.config, ctx.platform.runs, {
+    agents: ctx.agents,
+    units: ctx.units,
     tenantId: event.tenantId,
     agentKey,
     input,
-    userId: null,
+    userId: as.userId,
+    subject: as.subject,
     realtime,
     idempotencyKey: eventRunKey(event.id),
     trigger: { event: event.name, eventId: event.id },
@@ -68,14 +103,18 @@ async function startForEvent(
   await Promise.all(pending)
   if (!deduplicated) {
     // Logged, never thrown: the run has started, and a throw would make the delivery retry.
-    await recordActivity(ctx.db, {
-      tenantId: event.tenantId,
-      userId: null,
-      type: 'agent_run.requested',
-      subjectType: 'AgentRun',
-      subjectId: run.id,
-      metadata: { agentKey, via: 'event', event: event.name, eventId: event.id, mode },
-    }).catch(err =>
+    await writeActivity(
+      ctx.db,
+      {
+        tenantId: event.tenantId,
+        userId: as.userId,
+        type: 'agent_run.requested',
+        subjectType: 'AgentRun',
+        subjectId: run.id,
+        metadata: { agentKey, via: 'event', event: event.name, eventId: event.id, mode },
+      },
+      ctx.actor
+    ).catch(err =>
       ctx.logger.warn({ err, runId: run.id }, 'event run: could not record the activity row')
     )
   }
@@ -83,16 +122,16 @@ async function startForEvent(
 }
 
 /** One subscriber per (agent, trigger), id `trigger:<agent key>:<index>`. */
-export function agentTriggerSubscribers(
-  agents: Readonly<Record<string, AnyAgentDefinition>> = AGENTS
-): EventSubscriber[] {
-  return Object.values(agents).flatMap(agent =>
+export function agentTriggerSubscribers(agents: AgentDirectory): EventSubscriber[] {
+  return agentDefinitions(agents).flatMap(agent =>
     (agent.triggers ?? []).map(
       (trigger, index): EventSubscriber => ({
         id: `trigger:${agent.meta.key}:${index}`,
         event: trigger.event,
+        owner: agents.unitOf(agent.meta.key),
+        actingUnit: KIT_UNIT_IDS.agents,
         deliver: async (event, ctx) => {
-          await runTrigger(agent, trigger, event, ctx)
+          await runTrigger(agent, trigger, event, { ...ctx, agents })
         },
       })
     )
@@ -103,24 +142,77 @@ export function agentTriggerSubscribers(
  * Deliver one event to one trigger. `where` false → nothing, acknowledged. `where` or `input`
  * throwing is a bug in the agent's declaration: it throws, so the delivery retries and the log
  * names the agent. A refusal from `enqueueRun` (invalid input 400) is acknowledged by the delivery
- * job; a cap, a budget or a missing binding retries.
+ * job; a cap, a budget or a missing binding retries. The kit's run-settled event is a follow-up
+ * (`startFollowUp`).
  */
-export async function runTrigger(
-  agent: AnyAgentDefinition,
+async function runTrigger(
+  agent: AnyAgentEntry,
   trigger: AgentEventTrigger,
   event: DeliveredEvent,
-  ctx: JobContext
+  ctx: JobContext & { agents: AgentDirectory }
 ): Promise<EventRunResult | null> {
   if (trigger.where && !trigger.where(event.payload)) return null
-  return startForEvent(ctx, agent.meta.key, event, trigger.input(event.payload), 'trigger')
+  const input = trigger.input(event.payload)
+  if (event.name === KIT_RUN_SETTLED_EVENT) {
+    return startFollowUp(ctx, agent, trigger, event, input)
+  }
+  const subject = trigger.subject?.(event.payload) ?? null
+  return startForEvent(ctx, agent.meta.key, event, input, 'trigger', { userId: null, subject })
+}
+
+/**
+ * A trigger on another run's settle: the follow-up starts AS the settled run's requester (a system
+ * run stays one), about its subject unless the trigger names another, and is refused as that
+ * person's own start would be — 403 when they are no longer a member or may not start runs, 404
+ * `domain_unavailable` when the agent's unit is closed to them — on top of everything `enqueueRun`
+ * refuses (the unit off, the active-run cap, the budget chain). A refusal is a 4xx, which the
+ * delivery acknowledges: retrying cannot change it. A chain is stopped at
+ * `RUN_FOLLOW_UP_MAX_DEPTH`, logged and acknowledged — the loop guard.
+ */
+async function startFollowUp(
+  ctx: JobContext & { agents: AgentDirectory },
+  agent: AnyAgentEntry,
+  trigger: AgentEventTrigger,
+  event: DeliveredEvent,
+  input: unknown
+): Promise<EventRunResult | null> {
+  const settled = runSettledPayloadSchema.parse(event.payload)
+  if (settled.depth >= RUN_FOLLOW_UP_MAX_DEPTH) {
+    ctx.logger.warn(
+      { eventId: event.id, agentKey: agent.meta.key, depth: settled.depth },
+      'follow-up: the chain reached its depth limit; not started'
+    )
+    return null
+  }
+  const userId = settled.requestedByUserId
+  if (userId) {
+    const { can, requester, scope } = await runRequester(
+      ctx.db,
+      ctx.config,
+      ctx,
+      event.tenantId,
+      userId
+    )
+    if (!requester) {
+      throw new ForbiddenError('The requester is no longer a member', ERROR_CODES.forbidden)
+    }
+    // This agent, for this requester: a matrix cell may let a role start only some agents.
+    if (
+      !can('create', 'AgentRun') ||
+      !can('create', runToStart({ user: { id: userId } }, ctx.agents, agent.meta.key))
+    ) {
+      throw new ForbiddenError('The requester may not start agent runs', ERROR_CODES.forbidden)
+    }
+    const unit = ctx.agents.unitOf(agent.meta.key)
+    if (!mayOpenUnit({ domains: scope.domains ?? [] }, unit)) throw new DomainUnavailableError(unit)
+  }
+  const subject = trigger.subject ? trigger.subject(event.payload) : settled.subject
+  return startForEvent(ctx, agent.meta.key, event, input, 'follow-up', { userId, subject })
 }
 
 /** The agents that opt in to being started by `event` — the "On submit, start" picker's list. */
-export function bindableAgents(
-  event: string,
-  agents: Readonly<Record<string, AnyAgentDefinition>> = AGENTS
-): BindableAgent[] {
-  return Object.values(agents)
+export function bindableAgents(event: string, agents: AgentDirectory): BindableAgent[] {
+  return agentDefinitions(agents)
     .filter(agent => (agent.bindable ?? []).some(b => b.event === event))
     .map(agent => ({
       key: agent.meta.key,
@@ -141,9 +233,7 @@ export async function startBoundAgent(
   event: DeliveredEvent,
   agentKey: string
 ): Promise<EventRunResult> {
-  const binding = isAgentKey(agentKey)
-    ? AGENTS[agentKey].bindable?.find(b => b.event === event.name)
-    : undefined
+  const binding = ctx.agents.get(agentKey)?.bindable?.find(b => b.event === event.name)
   if (!binding) {
     throw new ForbiddenError(
       `That agent cannot be started by ${event.name}`,

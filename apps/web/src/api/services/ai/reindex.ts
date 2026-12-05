@@ -24,16 +24,29 @@
  */
 import type { DocumentsHealth } from '@rocketflare/shared/ai/embeddings'
 import { and, asc, count, eq, exists, isNotNull, sql } from 'drizzle-orm'
-import type { AppConfig } from '../../../config'
-import type { Database } from '../../../db/client'
-import { chunks, type DocumentRow, documents } from '../../../db/schema'
+import { chunks, type DocumentRow, documents } from '../../../db/schema/pkg/ai'
+import type { AiKnowledgeDatabase } from '../../../db/schema/pkg/ai-knowledge-database'
+import type { Platform } from '../../../platform/types'
 import type { Logger } from '../../utils/core/logger'
-import { type AccessScope, visibleDocuments } from '../access'
-import { enqueueJob, type JobsQueue, JobsQueueNotConfiguredError, requireJobsQueue } from '../jobs'
+import type { AccessScope } from '../access'
+import {
+  enqueueJob,
+  JobsQueueNotConfiguredError,
+  requireJobsQueue,
+  type ValidatedJobs,
+} from '../jobs'
+import type { AiConfig } from './config'
+import { visibleDocuments } from './document-visibility'
 import { normalizeAiError } from './errors'
 import { indexDocument, markDocumentFailed } from './ingest'
 import { resolveEmbeddings, resolveEmbeddingsModel } from './resolve'
-import type { AiEnv } from './types'
+
+/**
+ * The view a caller hands `reembedAfterEmbeddingsChange`: this context's. Re-exported for
+ * `configs.ts` (inference), whose save re-embeds before it answers: its one import of this file is
+ * the crossing the contexts baseline already records, and naming the view here adds no second one.
+ */
+export type { AiKnowledgeDatabase }
 
 /** All this module logs: a warning. Both the job's logger and a route's satisfy it. */
 type WarnLogger = Pick<Logger, 'warn'>
@@ -43,13 +56,23 @@ export const REEMBED_BATCH_DOCUMENTS = 20
 /** Chunks one message embeds at most — past its first document, which always runs. */
 export const REEMBED_BATCH_CHUNKS = 400
 
+/** One message's bounds. Production always uses the defaults; a test passes smaller ones. */
+export interface ReembedLimits {
+  documents: number
+  chunks: number
+}
+const DEFAULT_REEMBED_LIMITS: ReembedLimits = {
+  documents: REEMBED_BATCH_DOCUMENTS,
+  chunks: REEMBED_BATCH_CHUNKS,
+}
+
 /** A chunk of this tenant embedded by anything but `model` (null included). */
 function staleChunk(tenantId: string, model: string) {
   return and(eq(chunks.tenantId, tenantId), sql`${chunks.embeddingModel} is distinct from ${model}`)
 }
 
 /** The documents a re-embed rebuilds: indexed, with text, holding at least one stale chunk. */
-function staleDocument(db: Database, tenantId: string, model: string) {
+function staleDocument(db: AiKnowledgeDatabase, tenantId: string, model: string) {
   return and(
     eq(documents.tenantId, tenantId),
     eq(documents.status, 'indexed'),
@@ -68,7 +91,7 @@ function staleDocument(db: Database, tenantId: string, model: string) {
  * every read; an admin's scope bypasses visibility, so for them it equals `staleEmbeddings`.
  */
 export async function countVisibleStaleDocuments(
-  db: Database,
+  db: AiKnowledgeDatabase,
   scope: AccessScope,
   model: string
 ): Promise<number> {
@@ -86,7 +109,7 @@ export interface StaleCounts {
 
 /** How many documents (and their chunks) are not embedded by `model`. */
 export async function countStaleEmbeddings(
-  db: Database,
+  db: AiKnowledgeDatabase,
   tenantId: string,
   model: string
 ): Promise<StaleCounts> {
@@ -113,13 +136,13 @@ export async function countStaleEmbeddings(
 
 /** `GET /api/ai/documents/health`: documents by status, today's model and what is stale. */
 export async function documentsHealth(
-  db: Database,
-  cfg: AppConfig,
-  env: AiEnv,
+  db: AiKnowledgeDatabase,
+  cfg: AiConfig,
+  platform: Pick<Platform, 'ai'>,
   tenantId: string
 ): Promise<DocumentsHealth> {
   const [model, byStatus] = await Promise.all([
-    resolveEmbeddingsModel(db, cfg, env, tenantId),
+    resolveEmbeddingsModel(db, cfg, platform, tenantId),
     db
       .select({ status: documents.status, n: count() })
       .from(documents)
@@ -139,7 +162,7 @@ export async function documentsHealth(
 
 /** Start (or continue) a tenant's re-embed toward `model`. */
 export function enqueueReembed(
-  jobs: JobsQueue | undefined | null,
+  jobs: ValidatedJobs | undefined | null,
   tenantId: string,
   model: string
 ) {
@@ -155,31 +178,35 @@ export interface ReembedBatchResult {
 
 /** One `document.reembed` message's worth of work. Throws on a transient failure (retry). */
 export async function reembedBatch(
-  db: Database,
-  cfg: AppConfig,
-  env: AiEnv,
+  db: AiKnowledgeDatabase,
+  cfg: AiConfig,
+  platform: Pick<Platform, 'ai'>,
   logger: WarnLogger,
   tenantId: string,
-  model: string
+  model: string,
+  limits: ReembedLimits = DEFAULT_REEMBED_LIMITS
 ): Promise<ReembedBatchResult> {
-  const current = await resolveEmbeddingsModel(db, cfg, env, tenantId)
+  const current = await resolveEmbeddingsModel(db, cfg, platform, tenantId)
   if (current !== model) return { status: 'superseded', reembedded: 0, failed: 0 }
-  const embeddings = await resolveEmbeddings(db, cfg, env, tenantId)
+  const embeddings = await resolveEmbeddings(db, cfg, platform, tenantId)
   const candidates = await db
     .select({ id: documents.id, chunkCount: documents.chunkCount })
     .from(documents)
     .where(staleDocument(db, tenantId, model))
     .orderBy(asc(documents.createdAt), asc(documents.id))
-    .limit(REEMBED_BATCH_DOCUMENTS)
+    .limit(limits.documents)
 
   let reembedded = 0
   let failed = 0
   let budget = 0
   for (const doc of candidates) {
-    if (reembedded + failed > 0 && budget + doc.chunkCount > REEMBED_BATCH_CHUNKS) break
+    if (reembedded + failed > 0 && budget + doc.chunkCount > limits.chunks) break
     budget += doc.chunkCount
     try {
-      await indexDocument(db, cfg, env, tenantId, doc.id, { embeddings, markFailedOnError: false })
+      await indexDocument(db, cfg, platform, tenantId, doc.id, {
+        embeddings,
+        markFailedOnError: false,
+      })
       reembedded++
     } catch (err) {
       // The provider refused THIS document (too long, bad input): retrying cannot help, and it
@@ -201,15 +228,15 @@ export async function reembedBatch(
  * `JOBS_QUEUE` (or a failed send) is logged and `POST /api/ai/documents/reembed` is the way back.
  */
 export async function reembedAfterEmbeddingsChange(
-  db: Database,
-  cfg: AppConfig,
-  env: AiEnv,
+  db: AiKnowledgeDatabase,
+  cfg: AiConfig,
+  platform: Pick<Platform, 'ai'>,
   logger: WarnLogger,
-  jobs: JobsQueue | undefined | null,
+  jobs: ValidatedJobs | undefined | null,
   tenantId: string,
   before: string | null
 ): Promise<'unchanged' | 'nothing_stale' | 'enqueued' | 'not_enqueued'> {
-  const after = await resolveEmbeddingsModel(db, cfg, env, tenantId)
+  const after = await resolveEmbeddingsModel(db, cfg, platform, tenantId)
   if (!after || after === before) return 'unchanged'
   const { staleEmbeddings } = await countStaleEmbeddings(db, tenantId, after)
   if (staleEmbeddings === 0) return 'nothing_stale'
@@ -242,8 +269,8 @@ export interface RetryResult {
  * proved BEFORE the write, and a send that throws puts the row back as it was.
  */
 export async function retryFailedDocument(
-  db: Database,
-  jobs: JobsQueue | undefined | null,
+  db: AiKnowledgeDatabase,
+  jobs: ValidatedJobs | undefined | null,
   row: DocumentRow
 ): Promise<RetryResult | null> {
   const queue = requireJobsQueue(jobs)

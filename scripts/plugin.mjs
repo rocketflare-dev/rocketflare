@@ -33,6 +33,7 @@
  * 7 the target path already exists. Zero dependencies, Node ≥ 24.
  */
 import { spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import {
   existsSync,
   lstatSync,
@@ -46,6 +47,7 @@ import {
 } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { bindingNames } from './lib/binding-reads.mjs'
 import { formatWritten as formatWrittenIn, runBiome as runBiomeIn } from './lib/biome-run.mjs'
 import {
   collectChanges,
@@ -103,7 +105,7 @@ import {
   hostFileProblems,
   imagesBindingProblems,
   isAppOwnedPath,
-  isolationEvidence,
+  isolationEvidenceFollowing,
   isVendored,
   jsonKeyLine,
   licenceTerms,
@@ -126,6 +128,7 @@ import {
   pluginCodeDirectories,
   pluginHostFiles,
   pluginIdProblem,
+  pluginImportFindings,
   pluginManifestProblems,
   pluginPlatformProblems,
   pluginRoots,
@@ -165,9 +168,21 @@ import {
   withoutDependencies,
   workerExportNames,
 } from './lib/plugin-lib.mjs'
+import { shapeExceptionsOf, shapeProblems } from './lib/plugin-shape.mjs'
+import { scaffoldHashes, sortProblems, withScaffoldHashes } from './lib/plugin-sort.mjs'
 import { applyReplacements, deriveNames, isBinary, isLicenceFile } from './lib/rename-lib.mjs'
 import { containedPath, writePathProblem } from './lib/repo-paths.mjs'
-import { missingFrom, readLedger, usesOf } from './lib/surface.mjs'
+import {
+  deprecatedUses,
+  hashDrift,
+  missingFrom,
+  PLUGIN_LEDGER_FILE,
+  readLedger,
+  readPluginLedger,
+  usesDrift,
+  usesHashes,
+  usesOf,
+} from './lib/surface.mjs'
 import { incomingPluginFindings, readUnits, unitFindings } from './lib/units.mjs'
 import {
   compareVersions,
@@ -238,7 +253,10 @@ export const USAGE = `usage: node scripts/plugin.mjs <command> [options]
   upgrade <id>            port the plugin's own later releases in, exactly as \`pnpm kit:upgrade\`,
                           and move the host's dependencies to what the new release declares
     --to <ref> / --from <ref> / --apply / --no-fetch / --allow-dirty
-    --continue            after an --apply that left rejects: once every *.rej is resolved and
+    --rehearse <path|url> REHEARSAL: read the releases from this repository (a local checkout, an
+                          unpushed branch's fork) instead of the recorded repo. Never inferred; the
+                          record keeps its repo, and the stamp's history entry names the source
+    --continue           after an --apply that left rejects: once every *.rej is resolved and
                           deleted, finish it — re-apply the idempotent parts and stamp the surface
 
   remove <id>             uninstall: delete its directories, its barrel lines and its surface
@@ -254,10 +272,20 @@ export const USAGE = `usage: node scripts/plugin.mjs <command> [options]
                           repository is listed only when your git credentials can read it
   check                   audit every installed plugin; one line per failure, exit 1 on any.
                           add --apply and upgrade --apply run it last, over the tree they wrote
+    --source              also as the plugin's SOURCE (its repository's host, or authored here):
+                          warn when scaffold.hashes no longer match the scaffold files (re-export
+                          before a release). Never in an app, where a differing file is its edit
 
   export <id> <dir>       copy a plugin back out into a plugin repository checkout (authoring);
-                          its manifest is written to the release manifest AND the anchor copy in
-                          the tree, as the same formatted bytes, so the two agree
+                          its manifest records \`uses\` re-derived from the source, written to the
+                          release manifest AND the anchor copy in the tree, so the two agree.
+                          \`hashes\` (what it uses, from this kit's docs/ledger/plugin-entries.json)
+                          are refreshed only when the installed manifest already carries them
+    --hashes              record \`hashes\` even where the manifest has none (needs the kit's
+                          ledger; a release meant for a kit that publishes no ledger must not)
+    --no-hashes           drop \`hashes\` from the manifest
+    --in-place            instead of copying, rewrite \`uses\` and \`hashes\` in the installed
+                          manifest itself (a plugin authored or vendored here): export <id> --in-place
 
   --json                  on add, upgrade, remove, check and list --available: the same facts as DATA rather than prose.
                           Every step carries its kind — agent (a command plus the assertion that
@@ -277,6 +305,8 @@ export function parseArgs(argv) {
     subdir: null,
     to: null,
     from: null,
+    rehearse: null,
+    source: false,
     apply: false,
     local: false,
     archive: false,
@@ -286,8 +316,15 @@ export function parseArgs(argv) {
     json: false,
     continue: false,
     available: false,
+    inPlace: false,
+    hashes: null,
   }
-  const takesValue = { '--subdir': 'subdir', '--to': 'to', '--from': 'from' }
+  const takesValue = {
+    '--subdir': 'subdir',
+    '--to': 'to',
+    '--from': 'from',
+    '--rehearse': 'rehearse',
+  }
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]
     if (a === '-h' || a === '--help') return { help: true }
@@ -306,6 +343,10 @@ export function parseArgs(argv) {
     else if (a === '--continue') args.continue = true
     else if (a === '--json') args.json = true
     else if (a === '--available') args.available = true
+    else if (a === '--in-place') args.inPlace = true
+    else if (a === '--source') args.source = true
+    else if (a === '--hashes') args.hashes = true
+    else if (a === '--no-hashes') args.hashes = false
     else if (a.startsWith('-')) return { error: `unknown option '${a}'` }
     else if (!args.command) args.command = a
     else args.positional.push(a)
@@ -1016,6 +1057,28 @@ function cmdAdd(args, host) {
     packageJsons: packageJsonsFor(m),
     installed: installedDependencyDeclarations(host),
   })
+  // The recorded hashes against this kit's plugin ledger (`hashDrift`): a used row that is gone
+  // stops the install; a changed shape is a warning naming what changed. A manifest with no
+  // `hashes` (every release exported before they were recorded), or a host with no plugin ledger
+  // (a copy), is compared by name only, above.
+  const hashWarnings = []
+  const drift = hashDrift(m.uses, m.hashes, readPluginLedger(REPO_ROOT))
+  for (const g of drift.missing) {
+    problems.push(`${g.entry} :: ${g.symbol} has no row in this kit's ledger — it is gone`)
+  }
+  for (const c of drift.changed) {
+    const what = [...(c.own ? ['its own signature'] : []), ...c.through.map(k => `${k}`)]
+    hashWarnings.push(
+      `${c.entry} :: ${c.symbol} changed since the plugin was exported (${what.join('; ')}) — compatible only if this kit's release notes say so`
+    )
+  }
+  if (drift.goneRefs.length > 0) {
+    hashWarnings.push(`built against types this kit no longer has: ${drift.goneRefs.join(', ')}`)
+  }
+  // By name, hashes recorded or not: a published release is told what it uses that is deprecated.
+  for (const d of deprecatedUses(m.uses, readPluginLedger(REPO_ROOT))) {
+    hashWarnings.push(`${d.entry} :: ${d.symbol} is deprecated${d.use ? ` — use ${d.use}` : ''}`)
+  }
 
   const byRoot = {}
   for (const root of [...pluginRoots(m.id), ...skills.map(skillTarget)]) {
@@ -1036,6 +1099,7 @@ function cmdAdd(args, host) {
     },
     vendored,
     problems,
+    hashWarnings,
     clashes,
     files,
     byRoot,
@@ -1333,15 +1397,48 @@ function cmdUpgrade(args, host) {
       `If it is your own plugin, it lives only in this app: edit it in place under ${surface.anchor ? path.dirname(surface.anchor) : `apps/web/src/plugins/${id}`}/.`,
       'If it is published, check the repo URL recorded for it and your access, then re-run.'
     )
-  const mirrorDir = source.repo ? pluginMirrorDir(source.repo) : null
+  // **A rehearsal reads another repository, and says so.** `--rehearse` is the only way to read
+  // releases from anywhere but the recorded `repo` — a local checkout holding an unpushed branch,
+  // to try a release before it is published. It is never inferred, it has its own mirror (so the
+  // published one is never repointed), the recorded `repo` is never rewritten, and the stamp's
+  // history entry names it.
+  const rehearsal = args.rehearse
+    ? existsSync(args.rehearse)
+      ? path.resolve(args.rehearse)
+      : args.rehearse
+    : null
+  const readFrom = rehearsal ?? source.repo
+  const mirrorDir = !readFrom
+    ? null
+    : rehearsal
+      ? mirrorDirFor(
+          rehearsal,
+          abs(
+            path.join(
+              WORK_DIR,
+              'rehearsal',
+              createHash('sha256').update(rehearsal).digest('hex').slice(0, 12)
+            )
+          )
+        )
+      : pluginMirrorDir(source.repo)
   if (!mirrorDir) unreachable()
-  if (!existsSync(mirrorDir) && args.fetch && !repoReachable(source.repo, REPO_ROOT)) unreachable()
+  if (!existsSync(mirrorDir) && args.fetch && !repoReachable(readFrom, REPO_ROOT)) {
+    if (rehearsal) stop(3, `error: --rehearse ${rehearsal} cannot be read as a git repository.`)
+    unreachable()
+  }
   let m
   try {
-    m = ensureMirror(source.repo, mirrorDir, { fetch: args.fetch, cwd: REPO_ROOT, warn })
+    m = ensureMirror(readFrom, mirrorDir, { fetch: args.fetch, cwd: REPO_ROOT, warn })
   } catch (err) {
-    if (err?.exitCode === 3) unreachable()
+    if (err?.exitCode === 3 && !rehearsal) unreachable()
     throw err
+  }
+  if (rehearsal) {
+    warn(
+      `note: rehearsal — reading ${id}'s releases from ${rehearsal}, not ${source.repo ?? 'its recorded repo'}.`,
+      '      The record keeps its repo; a later `plugin upgrade` without --rehearse reads that again.'
+    )
   }
   const subdir = (source.subdir ?? '').replace(/^\/|\/$/g, '')
   const relative = subdir === '' ? null : subdir
@@ -1354,9 +1451,9 @@ function cmdUpgrade(args, host) {
       'Pass --from <ref> with the release it was installed at (its CHANGELOG is the best guess).'
     )
   }
-  if (!m.resolves(from)) stop(1, `error: '${from}' is not in ${source.repo}`)
+  if (!m.resolves(from)) stop(1, `error: '${from}' is not in ${readFrom}`)
   const to = m.releaseRef(id, args.to) ?? m.latestTagFor(id, { manifest: manifestInRepo }) ?? 'HEAD'
-  if (!m.resolves(to)) stop(1, `error: '${to}' is not in ${source.repo}`)
+  if (!m.resolves(to)) stop(1, `error: '${to}' is not in ${readFrom}`)
   if (m.commitOf(from) === m.commitOf(to)) {
     out(`${id} is already at ${to} — nothing to do.`)
     return 0
@@ -1672,6 +1769,7 @@ function cmdUpgrade(args, host) {
   const planDoc = {
     id,
     from: m.commitOf(from),
+    rehearsal,
     to: { ref: to, commit: m.commitOf(to), version: toVersion },
     files,
     notes: noteFacts,
@@ -1693,7 +1791,7 @@ function cmdUpgrade(args, host) {
 
   say(
     `${id}  ${source.version ?? '?'} → ${toVersion ?? to}`,
-    `  source    ${source.repo}${subdir ? `#${subdir}` : ''}`,
+    `  source    ${readFrom}${rehearsal ? ' (rehearsal)' : ''}${subdir ? `#${subdir}` : ''}`,
     `  files     ${files.length} changed: ${added.length - replaced.length} added, ${replaced.length} replaced (unchanged since install), ${patches.length} patched` +
       `, ${goneRemoved.length} removed, ${editedGone.length} no longer shipped but edited here (left)`,
     `  artifacts ${path.relative(REPO_ROOT, workRoot)}`
@@ -2030,11 +2128,14 @@ function cmdUpgrade(args, host) {
         from: source.commit ?? from,
         to: m.commitOf(to),
         at: new Date().toISOString().slice(0, 10),
+        ...(rehearsal ? { rehearsal } : {}),
       },
     ]
+    // A tag names its version; a branch (or a bare commit) does not, so the version recorded is
+    // the one the target's own manifest declares — never the old one beside the new commit.
     entry.source = {
       ...entry.source,
-      version: toVersion ?? entry.source.version,
+      version: toVersion ?? targetManifest?.version ?? entry.source.version,
       commit: m.commitOf(to),
     }
     // `requires` is REFRESHED from the manifest at the version just installed, never left at what
@@ -2063,7 +2164,9 @@ function cmdUpgrade(args, host) {
         entry.hostFiles = [...new Set([...(entry.hostFiles ?? []), ...hostGlobs])]
     }
     writeManifestFile(recordFile, raw, { format: !host.sidecarIds.includes(id) })
-    out(`✔ surface '${id}' stamped at ${toVersion ?? m.commitOf(to).slice(0, 12)}`)
+    out(
+      `✔ surface '${id}' stamped at ${toVersion ?? `${targetManifest?.version ? `${targetManifest.version}, ` : ''}${m.commitOf(to).slice(0, 12)}`}`
+    )
     out(...writeDeclarations(targetManifest ?? {}))
   } else {
     if (recordChanged) writeManifestFile(recordFile, raw, { format: !host.sidecarIds.includes(id) })
@@ -2578,9 +2681,285 @@ function hostSkillDirs() {
     .sort()
 }
 
+/**
+ * **`uses` is re-derived, not trusted** — the recorded `uses` was a measurement of the plugin's
+ * tree at export, and a tree edited since (an import added in the plugin's repository after
+ * publishing) is invisible to a check that reads only the record. So, per installed plugin:
+ *
+ * 1. **Deep imports** — every module specifier in the plugin's own files (a `typeof import('…')`
+ *    included), by the one rule (`pluginImportFindings`, `isDeclaredForPlugins`). Each FAILS,
+ *    except a published crossing recorded for this release, which is reported.
+ * 2. **The record against the source** (`usesDrift`). Used and not recorded, on a declared entry:
+ *    the manifest is older than the code. It FAILS for a manifest whose export recorded `hashes`
+ *    (written by this kit's `plugin export`, which writes `uses` and `hashes` together, so a stale
+ *    record is the author's to regenerate) and is a WARNING for one without (every plugin
+ *    published before hashes were recorded: they cannot change retroactively). Recorded and not
+ *    used: a warning (it claims more than it uses, which hides nothing). A derived symbol this kit
+ *    does not provide FAILS like a recorded one.
+ * 3. **Hashes** (`hashDrift`), when the manifest recorded them and this checkout has the plugin
+ *    ledger (the kit; a copy has none and compares names only): a used symbol whose row is gone
+ *    FAILS; a changed shape, or a changed or vanished type it reaches, WARNS. Whether
+ *    a change is compatible is declared by the release that made it (the deprecation rule), which
+ *    is what will turn the warning into a pass or a failure.
+ * 4. **Deprecations** (`deprecatedUses`), by name over the derived `uses`, hashes or not: each
+ *    deprecated row the source uses WARNS with its replacement; never a failure.
+ */
+function checkUses(s, anchor, anchorSource, { add, notes, ledger, pluginLedger }) {
+  const id = s.id
+  const version = s.source?.version ?? anchor.version ?? null
+  const usesLine = jsonKeyLine(anchorSource, 'uses')
+  const files = pluginCodeDirectories(s)
+    .filter(d => existsSync(abs(d)))
+    .flatMap(d => walk(abs(d)).map(f => `${d}/${f}`))
+  for (const f of pluginImportFindings(files, file => readFileSync(abs(file), 'utf8'), {
+    pluginId: id,
+    version,
+  })) {
+    if (f.recorded) {
+      add('warn', `${id}:recorded-crossing:${f.file}:${f.line}`, {
+        file: f.file,
+        line: f.line,
+        problem: `imports '${f.specifier}', a recorded crossing for ${id} ${f.recorded.through} and earlier (${f.recorded.reason})`,
+        fix: `its next release imports a declared entry instead: ${f.message.split(' — ').pop()}`,
+      })
+    } else {
+      add('fail', `${id}:deep-import:${f.file}:${f.line}`, {
+        file: f.file,
+        line: f.line,
+        problem: `imports '${f.specifier}', past the declared entries — a plugin imports only from them`,
+        fix: f.message.split(' — ').pop(),
+      })
+    }
+  }
+
+  const derived = usesOf(REPO_ROOT, id)
+  const exportedWithHashes = anchor.hashes !== undefined && anchor.hashes !== null
+  const drift = usesDrift(anchor.uses, derived)
+  for (const u of drift.unrecorded) {
+    add(exportedWithHashes ? 'fail' : 'warn', `${id}:uses-unrecorded:${u.entry}:${u.symbol}`, {
+      file: s.anchor,
+      line: usesLine,
+      problem: `does not record ${u.symbol} from ${u.entry}, which the plugin's source imports`,
+      fix: exportedWithHashes
+        ? `re-run \`pnpm plugin export ${id} <dir>\` (or \`--in-place\` for a plugin authored here) and commit the manifest it writes`
+        : 'nothing to do for a published release; its next `pnpm plugin export` records it',
+    })
+  }
+  for (const u of drift.unused) {
+    add('warn', `${id}:uses-unused:${u.entry}:${u.symbol}`, {
+      file: s.anchor,
+      line: usesLine,
+      problem: `records ${u.symbol} from ${u.entry}, which the plugin's source no longer imports`,
+      fix: `its next \`pnpm plugin export ${id}\` drops it`,
+    })
+  }
+  const recordedKeys = new Set(
+    missingFrom(anchor.uses, ledger).map(m => `${m.entry} :: ${m.symbol}`)
+  )
+  for (const gone of missingFrom(derived, ledger)) {
+    if (recordedKeys.has(`${gone.entry} :: ${gone.symbol}`)) continue
+    add('fail', `${id}:surface:${gone.entry}:${gone.symbol}`, {
+      file: s.anchor,
+      line: usesLine,
+      problem: `its source uses ${gone.symbol} from ${gone.entry}, which this kit no longer provides`,
+      fix:
+        gone.suggestion ??
+        `${gone.symbol} is gone from the kit's public API — see docs/plugin-api.md for what replaces it`,
+    })
+  }
+
+  // A deprecated row the source uses WARNS, by name, whether or not the manifest recorded hashes
+  // (every plugin published before they were recorded included). Never a failure: a deprecated
+  // form keeps working until the release that removes it.
+  for (const d of deprecatedUses(derived, pluginLedger)) {
+    add('warn', `${id}:deprecated:${d.entry}:${d.symbol}`, {
+      file: s.anchor,
+      line: usesLine,
+      problem: `uses ${d.symbol} from ${d.entry}, which is deprecated`,
+      fix: d.use ? `use ${d.use} instead` : 'see docs/plugin-api.md for its replacement',
+    })
+  }
+
+  if (!exportedWithHashes) return
+  if (!pluginLedger) {
+    notes.push(
+      `${id}: records hashes, and this checkout has no plugin ledger (${PLUGIN_LEDGER_FILE}), so its uses are compared by name only`
+    )
+    return
+  }
+  const hashes = hashDrift(anchor.uses, anchor.hashes, pluginLedger)
+  for (const m of hashes.missing) {
+    add('fail', `${id}:hash-missing:${m.entry}:${m.symbol}`, {
+      file: s.anchor,
+      line: jsonKeyLine(anchorSource, 'hashes'),
+      problem: `was built against ${m.symbol} from ${m.entry}, which has no row in this kit's ledger`,
+      fix: 'see docs/plugin-api.md for what replaces it, then release the plugin',
+    })
+  }
+  for (const c of hashes.changed) {
+    const what = [
+      ...(c.own ? [`its own signature (${c.entry}#${c.symbol})`] : []),
+      ...c.through.map(k => `${k}, which it reaches`),
+    ].join('; ')
+    add('warn', `${id}:hash-changed:${c.entry}:${c.symbol}`, {
+      file: s.anchor,
+      line: jsonKeyLine(anchorSource, 'hashes'),
+      problem: `uses ${c.symbol} from ${c.entry}, whose shape changed since the plugin was exported: ${what}`,
+      fix: `if the kit's release notes do not call the change compatible, rebuild the plugin against this kit, run its tests, and re-export (\`pnpm plugin export ${id}\`)`,
+    })
+  }
+  if (hashes.goneRefs.length > 0) {
+    add('warn', `${id}:hash-gone-refs`, {
+      file: s.anchor,
+      line: jsonKeyLine(anchorSource, 'hashes'),
+      problem: `was built against types this kit no longer has: ${hashes.goneRefs.join(', ')}`,
+      fix: `rebuild the plugin against this kit, run its tests, and re-export (\`pnpm plugin export ${id}\`)`,
+    })
+  }
+}
+
+/**
+ * **The shape a plugin takes before it is split into a package and examples** (`./lib/plugin-shape.mjs`,
+ * docs/CONCEPTS.md §16): the kit's own thin-route and thin-page rules over the
+ * plugin's trees, the platform it reaches past the context, the roles it names, the calls that
+ * record no actor and the deprecated members no ledger row names. Every finding WARNS — a
+ * released plugin cannot satisfy a rule retroactively — and becomes a failure when plugins move
+ * into packages. Read from the plugin's source, so a copy's own plugin gets the same warnings.
+ */
+function checkShape(s, anchor, { add, notes, ledger, pluginLedger, kitBindings }) {
+  const id = s.id
+  const files = pluginCodeDirectories(s)
+    .filter(d => existsSync(abs(d)))
+    .flatMap(d => walk(abs(d)).map(f => `${d}/${f}`))
+  const sources = files
+    .filter(f => /\.[cm]?[jt]sx?$/.test(f))
+    .map(file => ({ file, text: readFileSync(abs(file), 'utf8') }))
+  const deprecated = new Set(
+    deprecatedUses(usesOf(REPO_ROOT, id), pluginLedger).map(d => `${d.entry}#${d.symbol}`)
+  )
+  const actorForms = []
+  for (const [entry, names] of Object.entries(usesOf(REPO_ROOT, id) ?? {})) {
+    for (const symbol of names ?? []) {
+      if (deprecated.has(`${entry}#${symbol}`)) continue
+      if (ledger.has(entry, `${symbol}As`))
+        actorForms.push({ entry, symbol, replacement: `${symbol}As` })
+    }
+  }
+  const ownBindings = new Set(
+    (Array.isArray(anchor.bindings) ? anchor.bindings : [])
+      .map(b => b?.binding ?? b?.name)
+      .filter(b => typeof b === 'string')
+  )
+  // A recorded exception (`shapeExceptions`) turns its file's finding into a note naming the
+  // reason; one that excuses nothing warns, so a stale record does not outlive its cause.
+  const exceptions = shapeExceptionsOf(anchor)
+  const excused = new Set()
+  for (const p of shapeProblems(id, sources, { kitBindings, ownBindings, actorForms })) {
+    const recorded = exceptions.find(e => e.rule === p.rule && e.file === p.file)
+    if (recorded) {
+      excused.add(recorded)
+      notes.push(
+        `${id}: shape:${p.rule} in ${p.file} recorded as not a role use — ${recorded.reason}`
+      )
+      continue
+    }
+    add('warn', `${id}:shape:${p.rule}:${p.file}`, {
+      file: p.file,
+      line: p.line,
+      problem: p.problem,
+      fix: p.fix,
+    })
+  }
+  for (const e of exceptions) {
+    if (excused.has(e)) continue
+    add('warn', `${id}:shape:exception-unused:${e.file}`, {
+      file: s.anchor,
+      line: null,
+      problem: `records a ${e.rule} exception for ${e.file}, which ${e.rule} no longer finds anything in`,
+      fix: 'delete the entry from "shapeExceptions"',
+    })
+  }
+  if (kitBindings.size === 0) {
+    notes.push(
+      `${id}: no binding names to judge (apps/web/worker-configuration.d.ts is missing: run \`pnpm types\`), so platform reads were not checked`
+    )
+  }
+}
+
+/**
+ * **The engine / scaffold sort** (`./lib/plugin-sort.mjs`, docs/CONCEPTS.md §16): which files
+ * become the plugin's sealed package and which are copied into the app as an example domain when
+ * plugins move into packages. One `unsorted` warning for a manifest that declares neither
+ * `scaffold` nor `entries`; otherwise the boundary between the two, each finding a WARNING under
+ * `<id>:shape:<kind>:<file>`. Exit code unchanged.
+ */
+function checkSort(s, anchor, { add }) {
+  const id = s.id
+  const sources = pluginCodeFiles(s).map(file => ({
+    file,
+    text: /\.[cm]?[jt]sx?$/.test(file) ? readFileSync(abs(file), 'utf8') : '',
+  }))
+  for (const p of sortProblems(id, anchor, sources, { anchor: s.anchor })) {
+    add('warn', `${id}:shape:${p.kind}:${p.file}`, {
+      file: p.file,
+      line: p.line,
+      problem: p.problem,
+      fix: p.fix,
+    })
+  }
+}
+
+/**
+ * `check --source`: the recorded `scaffold.hashes` against the scaffold files as they are, for a
+ * plugin's SOURCE (its own repository's host, or a plugin authored in this checkout). One warning
+ * per plugin naming every file whose hash differs, is missing, or has none. Never run in an app's
+ * plain `check`: there a differing scaffold file is the app's edit, which is the point of the hashes.
+ */
+function checkScaffoldHashes(s, anchor, anchorSource, { add }) {
+  const recorded = anchor?.scaffold?.hashes
+  if (!recorded || typeof recorded !== 'object') return
+  const current = currentScaffoldHashes(s, anchor) ?? {}
+  const files = [...new Set([...Object.keys(recorded), ...Object.keys(current)])].sort()
+  const stale = files.filter(f => recorded[f] !== current[f])
+  if (stale.length === 0) return
+  const what = f => (!(f in current) ? `${f} (gone)` : !(f in recorded) ? `${f} (new)` : f)
+  add('warn', `${s.id}:scaffold-hashes`, {
+    file: s.anchor,
+    line: jsonKeyLine(anchorSource, 'scaffold'),
+    problem: `records scaffold.hashes that no longer match ${stale.length} scaffold file(s): ${stale.map(what).join(', ')}`,
+    fix: `re-export before the release: \`pnpm plugin export ${s.id} <plugin repo>\` (or \`pnpm plugin export ${s.id} --in-place\` for a plugin authored in this checkout)`,
+  })
+}
+
+/** Every file under an installed plugin's code trees, repo-relative. */
+function pluginCodeFiles(surface) {
+  return pluginCodeDirectories(surface)
+    .filter(d => existsSync(abs(d)))
+    .flatMap(d => walk(abs(d)).map(f => `${d}/${f}`))
+}
+
+/** `scaffold.hashes` for an installed plugin's manifest (null when it declares no scaffold). */
+function currentScaffoldHashes(surface, manifest) {
+  return scaffoldHashes(manifest, pluginCodeFiles(surface), file => readFileSync(abs(file)))
+}
+
 function cmdCheck(args, host) {
   const findings = []
   const ledger = requireLedger()
+  // The kit's plugin ledger (hashes), or null in a copy: there `uses` is compared by name only.
+  const pluginLedger = readPluginLedger(REPO_ROOT)
+  // The binding names the kit declares, read once and only when a plugin is checked.
+  let bindings = null
+  const kitBindings = () => {
+    if (bindings === null) {
+      try {
+        bindings = bindingNames(REPO_ROOT)
+      } catch {
+        bindings = new Set()
+      }
+    }
+    return bindings
+  }
   /**
    * One finding, carrying the EDIT rather than only the complaint.
    *
@@ -2733,9 +3112,13 @@ function cmdCheck(args, host) {
         problem: `uses ${gone.symbol} from ${gone.entry}, which this kit no longer provides`,
         fix:
           gone.suggestion ??
-          `${gone.symbol} is gone from the kit's surface — see docs/plugin-api.md for what replaces it, then release the plugin`,
+          `${gone.symbol} is gone from the kit's public API — see docs/plugin-api.md for what replaces it, then release the plugin`,
       })
     }
+    checkUses(s, anchor, anchorSource, { add, notes, ledger, pluginLedger })
+    checkShape(s, anchor, { add, notes, ledger, pluginLedger, kitBindings: kitBindings() })
+    checkSort(s, anchor, { add })
+    if (args.source) checkScaffoldHashes(s, anchor, anchorSource, { add })
     for (const kind of BARREL_KINDS) {
       const half = BARRELS[kind].half(id)
       const ships = existsSync(abs(half))
@@ -3031,7 +3414,7 @@ function cmdCheck(args, host) {
 
     // **The tenant-isolation test the kit cannot write for you.** A plugin's tables are
     // tenant-scoped like every other, and no kit suite can see them — which is why both
-    // `docs/CONCEPTS.md` §16 and `.claude/rules/testing.md` say a plugin MUST own this test, and
+    // `docs/CONCEPTS.md` §16 and `.claude/rules/kit/testing.md` say a plugin MUST own this test, and
     // why nothing verified it until now. With agents writing plugins, the one area the kit treats
     // as non-negotiable was the one with no enforcement at all.
     if (tables.length > 0) {
@@ -3039,8 +3422,15 @@ function cmdCheck(args, host) {
       const testFiles = existsSync(abs(testDir))
         ? walk(abs(testDir)).filter(f => /\.tsx?$/.test(f))
         : []
+      // A helper that makes the organisations may live in a test-support file the test imports
+      // (one or two hops, inside the plugin's own tests tree), and counts there.
+      const testsTree = `apps/web/src/plugins/${id}/tests/`
+      const readTest = rel => (existsSync(abs(rel)) ? readFileSync(abs(rel), 'utf8') : null)
       const proven = testFiles.some(
-        f => isolationEvidence(readFileSync(abs(`${testDir}/${f}`), 'utf8')).ok
+        f =>
+          isolationEvidenceFollowing(`${testDir}/${f}`, readTest, {
+            within: rel => rel.startsWith(testsTree),
+          }).ok
       )
       if (!proven) {
         add('fail', `${id}:isolation`, {
@@ -3049,7 +3439,7 @@ function cmdCheck(args, host) {
           fix:
             'add a case that creates a SECOND tenant and drives the real mount as it — copy the ' +
             "describe('tenant isolation') block from apps/web/src/plugins/example-feature/tests/" +
-            'api/example-feature.test.ts. This proves such a test EXISTS, not that it is correct',
+            'api/routes/notes.test.ts. This proves such a test EXISTS, not that it is correct',
         })
       }
     }
@@ -3292,6 +3682,7 @@ function cmdCheck(args, host) {
  */
 function cmdExport(args, host) {
   const [id, dir] = args.positional
+  if (args.inPlace) return exportInPlace(id, host, args)
   if (!id || !dir) stop(2, 'error: export needs a plugin id and a target directory', '', USAGE)
   const surface = findSurface(host, id)
   const target = path.resolve(dir)
@@ -3315,15 +3706,22 @@ function cmdExport(args, host) {
     }
   }
   const anchor = JSON.parse(readFileSync(abs(surface.anchor), 'utf8'))
+  const { uses, hashes } = exportedUses(id, anchor, args)
+  const { hashes: _stale, ...unhashed } = anchor
   const manifest = {
-    ...anchor,
+    ...unhashed,
     repo: anchor.repo ?? surface.source?.repo,
     subdir: anchor.subdir ?? surface.source?.subdir ?? '',
     anchor: surface.anchor,
     // **`uses` is DERIVED here, never carried over from the anchor.** It is a measurement of the
     // tree being exported, so re-deriving it is what keeps a plugin's declared surface true of the
     // code it actually ships — the whole reason compatibility is observed rather than predicted.
-    uses: usesOf(REPO_ROOT, id),
+    uses,
+    // The hash of every row it uses, at this kit (`usesHashes`): what `plugin check` and
+    // `plugin add` compare with the installing kit's rows. Only where the manifest already
+    // carried them, or `--hashes` asked (`exportedUses`): hashes taken from one kit's ledger mean
+    // nothing to a kit that publishes another, or none.
+    ...(hashes ? { hashes } : {}),
     minKit: floorOf(anchor),
     // The skill directories are the HOST's half of a declared skill, derived from "skills" at
     // every install — carrying them in "paths" would be a second statement of the same thing.
@@ -3336,25 +3734,104 @@ function cmdExport(args, host) {
       ),
     registries: surface.registries,
   }
+  // `scaffold.hashes`, when the plugin sorts its files: each scaffold file AS RELEASED, so moving
+  // the scaffold into an app later can tell the app's edits from the release.
+  const sorted = withScaffoldHashes(manifest, currentScaffoldHashes(surface, manifest))
   // **Both copies get the same manifest, as the same bytes.** The loop above copied the HOST's
   // anchor, which still holds the `uses` it was installed with, so a plugin repository kept two
   // manifests that disagreed. `add` writes the anchor from the release manifest (the source of
   // truth), so this changes nothing a host installs; it keeps the repository's own copy true.
   // Both are formatted as `add` leaves the anchor in a host (Biome, at the anchor's path), so the
   // two are byte-identical and re-exporting an untouched plugin rewrites nothing.
-  const json = formattedLikeAdd(
-    surface.anchor,
-    Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`)
-  )
+  const json = formattedLikeAdd(surface.anchor, Buffer.from(`${JSON.stringify(sorted, null, 2)}\n`))
   writeFileSync(path.join(target, PLUGIN_MANIFEST_FILE), json)
-  mkdirSync(path.dirname(path.join(target, surface.anchor)), { recursive: true })
   writeFileSync(path.join(target, surface.anchor), json)
   out(
     `✔ ${copied} file(s) + ${PLUGIN_MANIFEST_FILE} written to ${target}` +
       ` (and ${surface.anchor}, the same manifest)`,
+    ...hashesLine(hashes, anchor, args),
     '',
     'That directory is now a plugin repository. `git init && git add -A && git commit` it, then',
     `install it back with \`pnpm plugin add ${target} --local\`.`
+  )
+  return 0
+}
+
+/**
+ * `uses` re-derived from the plugin's tree, and — where this checkout has the plugin ledger —
+ * `hashes`, the row hash of each used symbol and of every type those reach. `hashes` is null
+ * without a ledger (a copy): never an empty object, which would read as "uses nothing hashed".
+ */
+function derivedUses(id) {
+  const uses = usesOf(REPO_ROOT, id)
+  const pluginLedger = readPluginLedger(REPO_ROOT)
+  return { uses, hashes: pluginLedger ? usesHashes(uses, pluginLedger) : null }
+}
+
+/**
+ * What an export records: `uses` always; `hashes` only where the installed manifest already
+ * carried them, or `--hashes` asked — never added silently. Hashes are taken from THIS kit's plugin
+ * ledger, and a plugin released for a kit that publishes no ledger (0.52 and before), or another
+ * one, would carry rows that kit cannot compare and a later one may not have. `--no-hashes` drops
+ * them. `--hashes` with no ledger here stops: there is nothing to take them from.
+ */
+function exportedUses(id, anchor, args) {
+  const derived = derivedUses(id)
+  const had = anchor.hashes !== undefined && anchor.hashes !== null
+  const want = args.hashes ?? had
+  if (args.hashes === true && !derived.hashes) {
+    stop(
+      1,
+      `error: --hashes needs this checkout's plugin ledger (${PLUGIN_LEDGER_FILE}), and there is none.`,
+      'Export from the kit repository, or leave the flag off.'
+    )
+  }
+  return { uses: derived.uses, hashes: want ? derived.hashes : null }
+}
+
+/** The line an export prints about `hashes`: what it did, and why when it wrote none. */
+function hashesLine(hashes, anchor, args) {
+  if (hashes) return [`  hashes: ${Object.keys(hashes).length} recorded from ${PLUGIN_LEDGER_FILE}`]
+  if (args.hashes === false && anchor.hashes) return ['  hashes: dropped (--no-hashes)']
+  return [
+    '  hashes: none recorded (the manifest had none; `--hashes` records them for a kit that publishes this ledger)',
+  ]
+}
+
+/**
+ * `export <id> --in-place`: rewrite `uses` and `hashes` in the installed manifest (the anchor),
+ * keeping every other field and its order. For a plugin authored or vendored in this checkout,
+ * whose anchor IS its manifest; `plugin check` then holds the record to the source exactly.
+ */
+function exportInPlace(id, host, args) {
+  if (!id) stop(2, 'error: export --in-place needs a plugin id', '', USAGE)
+  const surface = findSurface(host, id)
+  const anchor = JSON.parse(readFileSync(abs(surface.anchor), 'utf8'))
+  const { uses, hashes } = exportedUses(id, anchor, args)
+  const next = {}
+  for (const [key, value] of Object.entries(anchor)) {
+    if (key === 'hashes') continue
+    next[key] = key === 'uses' ? uses : value
+    if (key === 'uses' && hashes) next.hashes = hashes
+  }
+  if (!('uses' in next)) {
+    next.uses = uses
+    if (hashes) next.hashes = hashes
+  }
+  const sorted = withScaffoldHashes(next, currentScaffoldHashes(surface, next))
+  writeFileSync(abs(surface.anchor), `${JSON.stringify(sorted, null, 2)}\n`)
+  formatWritten([surface.anchor])
+  const symbols = Object.values(uses).reduce((n, names) => n + names.length, 0)
+  out(
+    `✔ ${surface.anchor}: uses ${symbols} symbol(s)` +
+      (hashes
+        ? `, ${Object.keys(hashes).length} hash(es) recorded`
+        : readPluginLedger(REPO_ROOT)
+          ? ' — no hashes (the manifest had none; `--hashes` records them)'
+          : ` — no plugin ledger in this checkout (${PLUGIN_LEDGER_FILE}), so no hashes`) +
+      (sorted.scaffold?.hashes
+        ? `; ${Object.keys(sorted.scaffold.hashes).length} scaffold file hash(es)`
+        : '')
   )
   return 0
 }
@@ -3383,6 +3860,14 @@ function main(argv) {
   const command = COMMANDS[args.command]
   if (!command) {
     warn(`error: unknown command '${args.command}'`, '', USAGE)
+    return 2
+  }
+  if (args.rehearse && args.command !== 'upgrade') {
+    warn('error: --rehearse is an option of upgrade only (a rehearsal)', '', USAGE)
+    return 2
+  }
+  if (args.source && args.command !== 'check') {
+    warn('error: --source is an option of check only', '', USAGE)
     return 2
   }
   return command(args, loadHost())

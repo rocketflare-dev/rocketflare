@@ -1,9 +1,9 @@
 /**
- * Status logger. Everything here goes to STDERR so `--json` stdout stays pipe-clean.
- * `debug` lines appear only when `ROCKETFLARE_DEBUG` is set.
+ * Status logger. Everything here goes to STDERR so `--json` stdout stays pipe-clean. A status
+ * line starts with the app's command in bold cyan (`bin`, from the entry's names); `debug` lines
+ * appear only when `<PREFIX>_DEBUG` is set.
  */
 import chalk from 'chalk'
-import { PREFIX } from './brand'
 import { neutralise } from './output'
 
 export interface Logger {
@@ -16,7 +16,9 @@ export interface Logger {
   debug(message: string): void
 }
 
-export interface LoggerOptions {
+interface LoggerOptions {
+  /** The app's command, prefixed to every status line; none, no prefix. */
+  bin?: string
   write?: (line: string) => void
   debug?: boolean
 }
@@ -25,11 +27,12 @@ export function createLogger(options: LoggerOptions = {}): Logger {
   const write = options.write ?? ((line: string) => process.stderr.write(`${line}\n`))
   const debugEnabled = options.debug ?? false
   const inert = neutralise
+  const PREFIX = options.bin ? `${chalk.bold.cyan(options.bin)} ` : ''
   return {
-    info: message => write(`${PREFIX} ${inert(message)}`),
-    success: message => write(`${PREFIX} ${chalk.green('✓')} ${inert(message)}`),
-    warn: message => write(`${PREFIX} ${chalk.yellow('!')} ${inert(message)}`),
-    error: message => write(`${PREFIX} ${chalk.red('✗')} ${inert(message)}`),
+    info: message => write(`${PREFIX}${inert(message)}`),
+    success: message => write(`${PREFIX}${chalk.green('✓')} ${inert(message)}`),
+    warn: message => write(`${PREFIX}${chalk.yellow('!')} ${inert(message)}`),
+    error: message => write(`${PREFIX}${chalk.red('✗')} ${inert(message)}`),
     hint: message => write(chalk.dim(`  ${inert(message)}`)),
     debug: message => {
       if (debugEnabled) write(chalk.dim(`[debug] ${inert(message)}`))

@@ -4,6 +4,7 @@
  * enter/leave (a REAL `support` membership row, not a hidden bypass), users, global-admin flag
  * (the last one cannot be demoted), block (which deletes every session).
  */
+
 import type {
   AccessRequest,
   AccessRequestListQuery,
@@ -18,34 +19,36 @@ import type {
   AdminUserListQuery,
 } from '@rocketflare/shared/admin'
 import { ERROR_CODES } from '@rocketflare/shared/errors'
-import { NON_MEMBER_ROLES } from '@rocketflare/shared/tenants'
+import type { KitContracts } from '@rocketflare/shared/kit/contracts'
+import type { RegisteredBindings } from '@rocketflare/shared/kit/registry'
 import { and, asc, desc, eq, ilike, inArray, isNotNull, or, sql } from 'drizzle-orm'
-import { type AppConfig, isIdpManaged } from '../../config'
-import type { Database } from '../../db/client'
+import type { KitDatabase } from '../../db/client'
 import {
   accessRequests,
-  agentRuns,
   oauthProviders,
   tenants,
   tenantUsers,
   type User,
   userSessions,
   users,
-} from '../../db/schema'
+} from '../../db/schema/pkg/core'
+import type { CoreConfig } from '../../kit-config/core'
+import { isIdpManaged } from '../../kit-config/core'
+import type { Actor } from '../../permissions/actor'
+import { kitRoles, type RoleMatrix, roleProperties } from '../../permissions/roles'
+import type { Platform } from '../../platform/types'
 import { deleteUserSessions, updateSelectedTenant, userTenantIds } from '../auth/sessions'
-import type { AppBindings } from '../types'
+import type { CoreUnit } from '../units'
 import { ConflictError, isUniqueViolation, NotFoundError } from '../utils/core/errors'
 import type { Logger } from '../utils/core/logger'
+import { containsPattern } from '../utils/db/like'
 import { createTenantForUser, runTenantStatusChangedHooks } from '../utils/db/tenant-helpers'
 import { asCount, pageWindow } from '../utils/routes/pagination'
-import { recordActivity } from './activity'
-import { requestCancel } from './agents/runs'
+import { recordActivityAs } from './activity'
 import { nameFromEmail } from './auth'
 import { accessRequestDecidedEmail } from './email'
-import { platformFeatures } from './features'
 import { revokeEveryInvitationIssuedBy } from './invitations'
-import { enqueueJob, type JobsQueue } from './jobs'
-import { revokeMcpGrantsOf } from './mcp/connections'
+import { enqueueJob, type ValidatedJobs } from './jobs'
 import { endSupportMemberships } from './members'
 import { notify } from './notifications'
 import {
@@ -55,6 +58,7 @@ import {
   type Realtime,
   realtimeEvent,
 } from './realtime'
+import { runMembershipEndedHooks, runTenantSuspendedHooks } from './unit-hooks'
 
 type AdminLogger = Pick<Logger, 'info' | 'warn' | 'error'>
 
@@ -78,11 +82,11 @@ function toAccessRequest(
   }
 }
 
-export async function listAccessRequests(db: Database, query: AccessRequestListQuery) {
+export async function listAccessRequests(db: KitDatabase, query: AccessRequestListQuery) {
   const { limit, offset } = pageWindow(query)
   const where = and(
     query.status ? eq(accessRequests.status, query.status) : undefined,
-    query.q ? ilike(accessRequests.email, `%${query.q}%`) : undefined
+    query.q ? ilike(accessRequests.email, containsPattern(query.q)) : undefined
   )
   const [rows, [count]] = await Promise.all([
     db
@@ -102,11 +106,20 @@ export async function listAccessRequests(db: Database, query: AccessRequestListQ
 }
 
 export async function decideAccessRequest(
-  db: Database,
-  cfg: AppConfig,
+  db: KitDatabase,
+  cfg: CoreConfig,
   logger: AdminLogger,
-  jobs: JobsQueue,
-  input: { id: string; decision: DecideAccessRequest; admin: User }
+  jobs: ValidatedJobs | null,
+  input: {
+    id: string
+    decision: DecideAccessRequest
+    admin: User
+    /** Who decides (`auth.actor`): what the `member.joined` row is written as. */
+    actor: Actor | null | undefined
+    /** Every unit (`kit.units`): a new organisation's `onTenantCreated` hooks. */
+    units: readonly CoreUnit[]
+    contracts: KitContracts
+  }
 ): Promise<AccessRequest> {
   const request = await db.query.accessRequests.findFirst({
     where: eq(accessRequests.id, input.id),
@@ -153,11 +166,14 @@ export async function decideAccessRequest(
       tenantName = tenant.name
     } else {
       const tenant = await createTenantForUser(db, {
+        actor: input.actor,
         name: approve.name,
         slug: approve.slug,
         userId,
         role: 'owner',
-        features: await platformFeatures(db, cfg),
+        config: cfg,
+        units: input.units,
+        contracts: input.contracts,
       })
       tenantId = tenant.id
       tenantName = tenant.name
@@ -177,14 +193,18 @@ export async function decideAccessRequest(
   if (!decided) throw new NotFoundError('Access request not found')
 
   if (tenantId && userId) {
-    await recordActivity(db, {
-      tenantId,
-      userId: input.admin.id,
-      type: 'member.joined',
-      subjectType: 'TenantMember',
-      subjectId: userId,
-      metadata: { via: 'access_request', accessRequestId: request.id },
-    })
+    await recordActivityAs(
+      db,
+      {
+        tenantId,
+        userId: input.admin.id,
+        type: 'member.joined',
+        subjectType: 'TenantMember',
+        subjectId: userId,
+        metadata: { via: 'access_request', accessRequestId: request.id },
+      },
+      input.actor
+    )
     await notify(db, {
       tenantId,
       userId,
@@ -218,13 +238,24 @@ export async function decideAccessRequest(
 
 // ---- Tenants --------------------------------------------------------------------------------
 
-const memberCountSql = sql<number>`(
+/**
+ * How many people use the organisation: its memberships whose role `countsAsMember` in the app's
+ * matrix (a visiting platform role does not). A stored role the matrix no longer holds still
+ * counts, as it always did: only the roles the matrix marks as not members are left out.
+ */
+function memberCountSql(roles: RoleMatrix<string>) {
+  const outside = Object.keys(roles.roles).filter(r => !roleProperties(roles, r).countsAsMember)
+  const excluded = outside.length
+    ? sql` AND tu.role NOT IN (${sql.join(
+        outside.map(r => sql`${r}`),
+        sql`, `
+      )})`
+    : sql``
+  return sql<number>`(
   SELECT count(*)::int FROM tenant_users tu
-  WHERE tu.tenant_id = ${tenants.id} AND tu.role NOT IN (${sql.join(
-    NON_MEMBER_ROLES.map(r => sql`${r}`),
-    sql`, `
-  )})
+  WHERE tu.tenant_id = ${tenants.id}${excluded}
 )`
+}
 
 function toAdminTenant(row: typeof tenants.$inferSelect, memberCount: number): AdminTenantListItem {
   return {
@@ -240,17 +271,25 @@ function toAdminTenant(row: typeof tenants.$inferSelect, memberCount: number): A
   }
 }
 
-export async function listAdminTenants(db: Database, query: AdminTenantListQuery) {
+/** `roles`: the app's matrix (whose roles count as members); the kit's when not given. */
+export async function listAdminTenants(
+  db: KitDatabase,
+  query: AdminTenantListQuery,
+  roles: RoleMatrix<string> = kitRoles
+) {
   const { limit, offset } = pageWindow(query)
   const where = and(
     query.status ? eq(tenants.status, query.status) : undefined,
     query.q
-      ? or(ilike(tenants.name, `%${query.q}%`), ilike(tenants.slug, `%${query.q}%`))
+      ? or(
+          ilike(tenants.name, containsPattern(query.q)),
+          ilike(tenants.slug, containsPattern(query.q))
+        )
       : undefined
   )
   const [rows, [count]] = await Promise.all([
     db
-      .select({ tenant: tenants, memberCount: memberCountSql })
+      .select({ tenant: tenants, memberCount: memberCountSql(roles) })
       .from(tenants)
       .where(where)
       .orderBy(asc(tenants.createdAt))
@@ -265,13 +304,14 @@ export async function listAdminTenants(db: Database, query: AdminTenantListQuery
 }
 
 export async function getAdminTenant(
-  db: Database,
-  cfg: AppConfig,
+  db: KitDatabase,
+  cfg: CoreConfig,
   tenantId: string,
-  adminUserId: string
+  adminUserId: string,
+  roles: RoleMatrix<string> = kitRoles
 ): Promise<AdminTenantDetail> {
   const [row] = await db
-    .select({ tenant: tenants, memberCount: memberCountSql })
+    .select({ tenant: tenants, memberCount: memberCountSql(roles) })
     .from(tenants)
     .where(eq(tenants.id, tenantId))
     .limit(1)
@@ -306,10 +346,12 @@ export async function getAdminTenant(
  * remove. 409 `external_org_taken` when another tenant holds the org.
  */
 export async function setTenantExternalOrg(
-  db: Database,
+  db: KitDatabase,
   tenantId: string,
   externalOrgId: string | null,
-  admin: User
+  admin: User,
+  /** Who links (`auth.actor`): what the activity row is written as. */
+  actor: Actor | null | undefined
 ) {
   const holder = externalOrgId
     ? await db.query.tenants.findFirst({ where: eq(tenants.externalOrgId, externalOrgId) })
@@ -333,14 +375,18 @@ export async function setTenantExternalOrg(
     throw externalOrgTaken(taken)
   }
   if (!row) throw new NotFoundError('Organisation not found')
-  await recordActivity(db, {
-    tenantId,
-    userId: admin.id,
-    type: externalOrgId ? 'tenant.idp_linked' : 'tenant.idp_unlinked',
-    subjectType: 'Tenant',
-    subjectId: tenantId,
-    metadata: { from: before.externalOrgId, to: externalOrgId },
-  })
+  await recordActivityAs(
+    db,
+    {
+      tenantId,
+      userId: admin.id,
+      type: externalOrgId ? 'tenant.idp_linked' : 'tenant.idp_unlinked',
+      subjectType: 'Tenant',
+      subjectId: tenantId,
+      metadata: { from: before.externalOrgId, to: externalOrgId },
+    },
+    actor
+  )
   return row
 }
 
@@ -357,18 +403,24 @@ export interface SetTenantSuspendedInput {
   tenantId: string
   suspended: boolean
   admin: User
-  env: AppBindings
+  /** Who suspends (`auth.actor`): what the activity row is written as. */
+  actor: Actor | null | undefined
+  env: RegisteredBindings
+  /** The request's platform, handed to each unit's `onTenantSuspended`. */
+  platform: Platform
+  /** Every unit (`kit.units`), whose suspension and status hooks run, in list order. */
+  units: readonly CoreUnit[]
   logger: AdminLogger
   realtime?: Realtime
 }
 
 /**
- * Suspend or reactivate an organisation. Suspending also ends the runs that are not executing —
- * `queued` and `awaiting_input` settle `cancelled` — and a running one stops at its next cancel
- * poll, so a suspended organisation runs no agents. Either way every plugin's
- * `onTenantStatusChanged` runs last, best-effort.
+ * Suspend or reactivate an organisation. Suspending closes the tenant's sockets and then runs
+ * every unit's `onTenantSuspended` — part of the suspend, so a throw fails it (the status stays
+ * written): the kit's agents end the runs that are not executing, so a suspended organisation runs
+ * no agents. Either way every unit's `onTenantStatusChanged` runs last, best-effort.
  */
-export async function setTenantSuspended(db: Database, input: SetTenantSuspendedInput) {
+export async function setTenantSuspended(db: KitDatabase, input: SetTenantSuspendedInput) {
   const { tenantId, suspended } = input
   const [row] = await db
     .update(tenants)
@@ -378,42 +430,36 @@ export async function setTenantSuspended(db: Database, input: SetTenantSuspended
   if (!row) throw new NotFoundError('Organisation not found')
   if (suspended) {
     closeTenantSockets(input.realtime, tenantId)
-    await cancelIdleRuns(db, tenantId, input)
+    await runTenantSuspendedHooks(db, tenantId, input.units, {
+      platform: input.platform,
+      realtime: input.realtime,
+      logger: input.logger,
+    })
   }
-  await recordActivity(db, {
-    tenantId,
-    userId: input.admin.id,
-    type: suspended ? 'tenant.suspended' : 'tenant.reactivated',
-    subjectType: 'Tenant',
-    subjectId: tenantId,
-  })
-  await runTenantStatusChangedHooks(db, tenantId, row.status, input.env, input.logger)
+  await recordActivityAs(
+    db,
+    {
+      tenantId,
+      userId: input.admin.id,
+      type: suspended ? 'tenant.suspended' : 'tenant.reactivated',
+      subjectType: 'Tenant',
+      subjectId: tenantId,
+    },
+    input.actor
+  )
+  await runTenantStatusChangedHooks(db, tenantId, row.status, input.units, input.env, input.logger)
   return row
 }
 
-/** Cancel the tenant's queued and parked runs. Best effort per run: the runtime re-checks anyway. */
-async function cancelIdleRuns(
-  db: Database,
-  tenantId: string,
-  input: Pick<SetTenantSuspendedInput, 'env' | 'logger' | 'realtime'>
-) {
-  const idle = await db
-    .select({ id: agentRuns.id })
-    .from(agentRuns)
-    .where(
-      and(eq(agentRuns.tenantId, tenantId), inArray(agentRuns.status, ['queued', 'awaiting_input']))
-    )
-  for (const run of idle) {
-    try {
-      await requestCancel(db, tenantId, run.id, input.realtime, input.env)
-    } catch (err) {
-      input.logger.warn({ err, tenantId, runId: run.id }, 'suspend: could not cancel a run')
-    }
-  }
-}
-
 /** Mint (or keep) a `support` membership and point the admin's session at the tenant. */
-export async function enterSupport(db: Database, tenantId: string, admin: User, sessionId: string) {
+export async function enterSupport(
+  db: KitDatabase,
+  tenantId: string,
+  admin: User,
+  sessionId: string,
+  /** The admin as an actor (`auth.actor`): what the `support.entered` row is written as. */
+  actor: Actor | null | undefined
+) {
   const tenant = await db.query.tenants.findFirst({ where: eq(tenants.id, tenantId) })
   if (!tenant) throw new NotFoundError('Organisation not found')
   const existing = await db.query.tenantUsers.findFirst({
@@ -421,13 +467,17 @@ export async function enterSupport(db: Database, tenantId: string, admin: User, 
   })
   if (!existing) {
     await db.insert(tenantUsers).values({ tenantId, userId: admin.id, role: 'support' })
-    await recordActivity(db, {
-      tenantId,
-      userId: admin.id,
-      type: 'support.entered',
-      subjectType: 'TenantMember',
-      subjectId: admin.id,
-    })
+    await recordActivityAs(
+      db,
+      {
+        tenantId,
+        userId: admin.id,
+        type: 'support.entered',
+        subjectType: 'TenantMember',
+        subjectId: admin.id,
+      },
+      actor
+    )
   }
   await updateSelectedTenant(db, sessionId, tenantId)
   return tenant
@@ -435,10 +485,12 @@ export async function enterSupport(db: Database, tenantId: string, admin: User, 
 
 /** Remove the `support` row (a real membership is left alone) and unpin the session. */
 export async function leaveSupport(
-  db: Database,
+  db: KitDatabase,
   tenantId: string,
   admin: User,
   sessionId: string,
+  /** The admin as an actor (`auth.actor`): what the `support.left` row is written as. */
+  actor: Actor | null | undefined,
   realtime?: Realtime
 ) {
   const removed = await db
@@ -452,13 +504,17 @@ export async function leaveSupport(
     )
     .returning({ userId: tenantUsers.userId })
   if (removed.length > 0) {
-    await recordActivity(db, {
-      tenantId,
-      userId: admin.id,
-      type: 'support.left',
-      subjectType: 'TenantMember',
-      subjectId: admin.id,
-    })
+    await recordActivityAs(
+      db,
+      {
+        tenantId,
+        userId: admin.id,
+        type: 'support.left',
+        subjectType: 'TenantMember',
+        subjectId: admin.id,
+      },
+      actor
+    )
     closeUserSockets(realtime, tenantId, admin.id)
   }
   await db
@@ -488,10 +544,15 @@ function toAdminUser(row: User, tenantCount: number): AdminUserListItem {
   }
 }
 
-export async function listAdminUsers(db: Database, query: AdminUserListQuery) {
+export async function listAdminUsers(db: KitDatabase, query: AdminUserListQuery) {
   const { limit, offset } = pageWindow(query)
   const filters = [
-    query.q ? or(ilike(users.email, `%${query.q}%`), ilike(users.name, `%${query.q}%`)) : undefined,
+    query.q
+      ? or(
+          ilike(users.email, containsPattern(query.q)),
+          ilike(users.name, containsPattern(query.q))
+        )
+      : undefined,
     query.filter === 'global_admin' ? eq(users.isGlobalAdmin, true) : undefined,
     query.filter === 'blocked' ? isNotNull(users.blockedAt) : undefined,
     query.filter === 'no_tenant' ? sql`${tenantCountSql} = 0` : undefined,
@@ -522,7 +583,7 @@ export async function listAdminUsers(db: Database, query: AdminUserListQuery) {
   }
 }
 
-export async function getAdminUser(db: Database, userId: string): Promise<AdminUserDetail> {
+export async function getAdminUser(db: KitDatabase, userId: string): Promise<AdminUserDetail> {
   const [row] = await db
     .select({ user: users, tenantCount: tenantCountSql })
     .from(users)
@@ -551,8 +612,15 @@ export async function getAdminUser(db: Database, userId: string): Promise<AdminU
 }
 
 export async function setGlobalAdmin(
-  db: Database,
-  input: { userId: string; isGlobalAdmin: boolean; actor: User; realtime?: Realtime }
+  db: KitDatabase,
+  input: {
+    userId: string
+    isGlobalAdmin: boolean
+    actor: User
+    /** The acting admin as an actor (`auth.actor`): what an ended support row is written as. */
+    actingAs: Actor | null | undefined
+    realtime?: Realtime
+  }
 ) {
   const target = await db.query.users.findFirst({ where: eq(users.id, input.userId) })
   if (!target) throw new NotFoundError('User not found')
@@ -579,9 +647,10 @@ export async function setGlobalAdmin(
       .returning()
     const ended = input.isGlobalAdmin
       ? []
-      : await endSupportMemberships(tx as unknown as Database, {
+      : await endSupportMemberships(tx, {
           userId: input.userId,
           actorUserId: input.actor.id,
+          actor: input.actingAs,
         })
     return { updated: row, endedTenantIds: ended }
   })
@@ -597,8 +666,14 @@ export async function setGlobalAdmin(
  * unblocking restores none.
  */
 export async function setUserBlocked(
-  db: Database,
-  input: { userId: string; blocked: boolean; realtime?: Realtime }
+  db: KitDatabase,
+  input: {
+    userId: string
+    blocked: boolean
+    /** Every unit (`kit.units`): a block runs their `onMembershipEnded` in its transaction. */
+    units: readonly CoreUnit[]
+    realtime?: Realtime
+  }
 ) {
   const { updated, revoked } = await db.transaction(async tx => {
     const [row] = await tx
@@ -612,12 +687,11 @@ export async function setUserBlocked(
       .returning()
     if (!row) throw new NotFoundError('User not found')
     // A blocked person issues nothing: their pending invitations end with the block.
-    const revoked = input.blocked
-      ? await revokeEveryInvitationIssuedBy(tx as unknown as Database, input.userId)
-      : []
-    // ...and so do their AI-client connections, in every organisation. Unblocking restores none.
+    const revoked = input.blocked ? await revokeEveryInvitationIssuedBy(tx, input.userId) : []
+    // ...and so does whatever the units end with a membership (the kit's MCP: every AI-client
+    // connection of theirs, in every organisation). Unblocking restores none.
     if (input.blocked) {
-      await revokeMcpGrantsOf(tx as unknown as Database, {
+      await runMembershipEndedHooks(tx, input.units, {
         userId: input.userId,
         reason: 'blocked',
       })

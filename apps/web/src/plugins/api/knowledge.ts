@@ -49,12 +49,12 @@ import {
   PlatformEmbeddingsError,
   prunePlatformText,
 } from '../../api/services/ai/platform-documents'
-import { createR2Storage, type StorageService } from '../../api/services/storage'
+import { isGovernedUnit } from '../../api/units'
 import { ApiError, BadRequestError, ServiceUnavailableError } from '../../api/utils/core/errors'
 import { groups } from '../../db/schema/groups'
 import type { AccessScope } from './access'
 import type { CronCtx, JobCtx } from './jobs'
-import type { PluginContext } from './types'
+import type { PluginContext, PluginPlatform, PluginUnits } from './types'
 
 interface IngestCommon {
   tenantId: string
@@ -116,12 +116,15 @@ function toResult({ document, mode, deduplicated }: IngestResult): PluginIngestR
   return { documentId: document.id, mode, status: document.status, deduplicated }
 }
 
-/** A unit collection is the unit's own: the source's namespace, and an installed unit. */
-async function checkDomain(input: IngestCommon): Promise<void> {
+/**
+ * A unit collection is the unit's own: the source's namespace, and a governed unit of the
+ * context's list (a plugin or an app domain — never the kit's own).
+ */
+function checkDomain(units: PluginUnits, input: IngestCommon): void {
   if (input.domain === undefined) return
   const namespace = PLUGIN_SOURCE.exec(input.source)?.[1]
-  const { serverUnits } = await import('../../units/server')
-  if (namespace !== input.domain || !serverUnits.some(unit => unit.id === input.domain)) {
+  const installed = units.some(unit => isGovernedUnit(unit) && unit.id === input.domain)
+  if (namespace !== input.domain || !installed) {
     throw new BadRequestError(
       `domain "${input.domain}" must be an installed unit and the namespace of source "${input.source}"`,
       'invalid_domain'
@@ -147,10 +150,6 @@ async function checkGroups(ctx: PluginContext, input: IngestCommon): Promise<voi
   }
 }
 
-function optionalStorage(ctx: PluginContext): StorageService | null {
-  return ctx.env.FILES ? createR2Storage(ctx.env.FILES) : null
-}
-
 /**
  * Index text. Small texts are indexed before this returns; larger ones return `queued`. No
  * embeddings provider → 503 `ai_not_configured`, checked before anything is written.
@@ -159,12 +158,12 @@ export async function ingestDocument(
   ctx: PluginContext,
   input: PluginIngestTextInput
 ): Promise<PluginIngestResult> {
-  await checkDomain(input)
+  checkDomain(ctx.units, input)
   await checkGroups(ctx, input)
   const result = await ingestText(
     ctx.db,
     ctx.config,
-    ctx.env,
+    ctx.platform,
     {
       tenantId: input.tenantId,
       userId: input.userId,
@@ -179,7 +178,12 @@ export async function ingestDocument(
       origin: 'integration',
       reviewerUserId: input.reviewerUserId ?? null,
     },
-    { jobs: ctx.env.JOBS_QUEUE, storage: optionalStorage(ctx) }
+    {
+      units: ctx.units,
+      contracts: ctx.contracts,
+      jobs: ctx.platform.jobs,
+      storage: ctx.platform.storage,
+    }
   )
   return toResult(result)
 }
@@ -205,17 +209,17 @@ export async function ingestDocumentFile(
       }
     )
   }
-  const storage = optionalStorage(ctx)
+  const storage = ctx.platform.storage
   if (!storage) {
     throw new ServiceUnavailableError('File storage is not configured', 'storage_not_configured')
   }
-  await checkDomain(input)
+  checkDomain(ctx.units, input)
   await checkGroups(ctx, input)
   try {
     const result = await ingestFile(
       ctx.db,
       ctx.config,
-      ctx.env,
+      ctx.platform,
       {
         tenantId: input.tenantId,
         userId: input.userId,
@@ -231,7 +235,7 @@ export async function ingestDocumentFile(
         origin: 'integration',
         reviewerUserId: input.reviewerUserId ?? null,
       },
-      { jobs: ctx.env.JOBS_QUEUE, storage }
+      { units: ctx.units, contracts: ctx.contracts, jobs: ctx.platform.jobs, storage }
     )
     return toResult(result)
   } catch (err) {
@@ -247,7 +251,7 @@ export async function deleteIngestedDocument(
   ctx: PluginContext,
   input: { tenantId: string; source: string; externalId: string }
 ): Promise<boolean> {
-  return deleteExternalDocument(ctx.db, input, { storage: optionalStorage(ctx) })
+  return deleteExternalDocument(ctx.db, input, { storage: ctx.platform.storage })
 }
 
 // ---- Platform documents ----------------------------------------------------------------------
@@ -270,14 +274,10 @@ function sourceNamespace(source: string): string {
   return id
 }
 
-/**
- * A WRITE names the installed plugin it belongs to. Read at call time through a dynamic import —
- * the server barrel imports every plugin, and every plugin imports this module.
- */
-async function requireInstalledNamespace(source: string): Promise<void> {
+/** A WRITE names the governed unit it belongs to, from the context's list (`ctx.units`). */
+function requireInstalledNamespace(units: PluginUnits, source: string): void {
   const id = sourceNamespace(source)
-  const { serverUnits } = await import('../../units/server')
-  if (!serverUnits.some(p => p.shared.id === id)) {
+  if (!units.some(unit => isGovernedUnit(unit) && unit.id === id)) {
     throw new BadRequestError(
       `"${source}" is not namespaced with an installed plugin's id`,
       'invalid_source'
@@ -325,8 +325,8 @@ export async function ingestPlatformDocument(
   input: PlatformDocumentInput
 ): Promise<PlatformDocumentResult> {
   requireBackground(ctx, 'ingestPlatformDocument')
-  await requireInstalledNamespace(input.source)
-  return ingestPlatformText(ctx.db, ctx.config, ctx.env, input)
+  requireInstalledNamespace(ctx.units, input.source)
+  return ingestPlatformText(ctx.db, ctx.config, ctx.platform, input)
 }
 
 /**
@@ -339,7 +339,7 @@ export async function prunePlatformDocuments(
   input: { source: string; keepExternalIds: readonly string[] }
 ): Promise<number> {
   requireBackground(ctx, 'prunePlatformDocuments')
-  await requireInstalledNamespace(input.source)
+  requireInstalledNamespace(ctx.units, input.source)
   return prunePlatformText(ctx.db, input)
 }
 
@@ -393,14 +393,27 @@ export interface SearchKnowledgeResult {
 }
 
 /**
+ * What `searchKnowledge` reads of its context. `platform` is the context's own (every context the
+ * kit builds carries it); a context a plugin assembled by hand from `db`, `config` and `env` has
+ * none, and the shell barrel's `searchKnowledge` (`./index.ts`) supplies the app's in its place.
+ * `actor` is who reads, carried with the `scope` it reads by: every context the kit builds has it
+ * (`RequestCtx`, `ToolCtx`, `DetachedCtx`), and it is optional only as the contexts' own is.
+ */
+export type SearchKnowledgeContext = Pick<PluginContext, 'db' | 'config' | 'env' | 'actor'> &
+  Partial<Pick<PluginContext, 'platform'>> & { scope: AccessScope }
+
+/**
  * The kit's hybrid knowledge search, for a plugin: the caller's tenant documents as its
  * `AccessScope` may read them (narrowed by `sources`), plus — only when named — the platform
  * documents of `platformSources`. Works from any context carrying a scope (`RequestCtx`, `ToolCtx`,
  * `DetachedCtx`). A missing embedder degrades to keyword search (`semantic: 'unavailable'`)
- * rather than a 503.
+ * rather than a 503. Published as `searchKnowledge` (`./index.ts`), which hands this the platform.
  */
-export async function searchKnowledge(
-  ctx: Pick<PluginContext, 'db' | 'config' | 'env'> & { scope: AccessScope },
+export async function searchKnowledgeWith(
+  ctx: Pick<PluginContext, 'db' | 'config' | 'actor'> & {
+    scope: AccessScope
+    platform: Pick<PluginPlatform, 'ai'>
+  },
   input: SearchKnowledgeInput
 ): Promise<SearchKnowledgeResult> {
   for (const source of input.platformSources ?? []) sourceNamespace(source)
@@ -411,7 +424,7 @@ export async function searchKnowledge(
   const { hits, semantic, rerank } = await searchKnowledgeChunks(
     ctx.db,
     ctx.config,
-    ctx.env,
+    ctx.platform,
     ctx.scope,
     {
       query: input.query,

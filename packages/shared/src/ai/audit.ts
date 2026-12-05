@@ -1,7 +1,7 @@
 /**
  * The agent audit record — what a tenant's agents did, and who changed the rules they run under,
  * kept for `AGENT_AUDIT_RETENTION_DAYS` (190) whatever happens to the transcript. Read back as
- * NDJSON from `GET /api/agents/audit/export` (admin) and `rocketflare agents audit export|list`.
+ * NDJSON from `GET /api/agents/audit/export` (admin) and the CLI's `agents audit export|list`.
  *
  * One line per event, then ONE trailer line (`{ "end": true, "count": n }`) that proves the
  * export finished: a stream cut short has no trailer. A failure after the first line ends the
@@ -11,6 +11,7 @@
  * `AGENT_AUDIT_FULL_ARGS=true`, so a six-month store holds no tool input by default.
  */
 import { z } from 'zod'
+import { actorRecordFields } from '../activity'
 
 /**
  * The closed set of event types. Text in the database, so a new type is a contract change here,
@@ -41,11 +42,11 @@ export const AUDIT_EVENT_TYPES = [
   'autonomy.changed',
   'run.refused',
 ] as const
-export const auditEventTypeSchema = z.enum(AUDIT_EVENT_TYPES)
+const auditEventTypeSchema = z.enum(AUDIT_EVENT_TYPES)
 export type AuditEventType = z.infer<typeof auditEventTypeSchema>
 
 /** The type-specific payload. Loose on purpose: each writer owns its shape, documented above. */
-export const auditEventDataSchema = z.record(z.string(), z.unknown())
+const auditEventDataSchema = z.record(z.string(), z.unknown())
 export type AuditEventData = z.infer<typeof auditEventDataSchema>
 
 export const auditEventSchema = z.object({
@@ -61,6 +62,7 @@ export const auditEventSchema = z.object({
   /** The unit (`core`, a plugin's or a domain's id) the event belongs to, when it has one. */
   domain: z.string().nullable(),
   data: auditEventDataSchema,
+  ...actorRecordFields,
 })
 export type AuditEvent = z.infer<typeof auditEventSchema>
 
@@ -94,5 +96,4 @@ export const auditExportQuerySchema = z
   })
 export type AuditExportQuery = z.infer<typeof auditExportQuerySchema>
 
-export const AUDIT_EXPORT_PATH = '/api/agents/audit/export'
 export const AUDIT_EXPORT_CONTENT_TYPE = 'application/x-ndjson; charset=utf-8'

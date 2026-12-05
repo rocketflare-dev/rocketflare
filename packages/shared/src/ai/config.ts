@@ -15,7 +15,7 @@ import { z } from 'zod'
  * judgments with probabilities, never text — it serves the `decisions` scope and nothing else.
  * Append values LAST — a Postgres enum cannot use a value in the migration that adds it.
  */
-export const AI_PROVIDERS = [
+const AI_PROVIDERS = [
   'anthropic',
   'anthropic_compatible',
   'openai',
@@ -32,8 +32,8 @@ export type AiProvider = z.infer<typeof aiProviderSchema>
  * reranker knowledge search reorders its fused candidates with (a Cohere-style `POST /rerank`
  * endpoint, or Workers AI's `bge-reranker-base`). Append values LAST.
  */
-export const AI_SCOPES = ['chat', 'embeddings', 'decisions', 'rerank'] as const
-export const aiScopeSchema = z.enum(AI_SCOPES)
+const AI_SCOPES = ['chat', 'embeddings', 'decisions', 'rerank'] as const
+const aiScopeSchema = z.enum(AI_SCOPES)
 export type AiScope = z.infer<typeof aiScopeSchema>
 
 /** Provider floor for `thinking.budget_tokens`; below it the vendor answers 400. */
@@ -56,7 +56,7 @@ export const ADAPTIVE_THINKING_MIN_MAX_TOKENS = 4096
  * the lowest `reasoning.effort` for an OpenAI reasoning model — and some models (Opus 5.5, Fable)
  * cannot be told not to think at all. `budgetTokens` is read only where the model takes a budget.
  */
-export const thinkingSchema = z.object({
+const thinkingSchema = z.object({
   enabled: z.boolean(),
   budgetTokens: z.number().int().min(THINKING_MIN_BUDGET).max(THINKING_MAX_BUDGET).optional(),
 })
@@ -68,7 +68,7 @@ export const THINKING_DISABLED: ThinkingSetting = { enabled: false }
  * per-provider (Anthropic `auto|standard_only`, Fireworks `default|flex|priority`); null = omit
  * the field and let the provider decide.
  */
-export const serviceTierSchema = z.string().min(1).max(32)
+const serviceTierSchema = z.string().min(1).max(32)
 
 /** Sanitised config row — credentials NEVER leave the server, only `hasCredential`. */
 export const aiConfigSchema = z.object({
@@ -91,7 +91,6 @@ export const aiConfigSchema = z.object({
 export type AiConfig = z.infer<typeof aiConfigSchema>
 
 export const aiConfigListResponseSchema = z.object({ items: z.array(aiConfigSchema) })
-export type AiConfigListResponse = z.infer<typeof aiConfigListResponseSchema>
 
 /**
  * `POST /api/ai/config` — upsert on (tenant, scope, label). `apiKey` is write-only: omitted on
@@ -145,6 +144,37 @@ export const testAiConfigRequestSchema = z.union([
 ])
 export type TestAiConfigRequest = z.infer<typeof testAiConfigRequestSchema>
 
+/**
+ * `GET /api/ai/config/providers` — one provider the form may offer: the scopes an adapter exists
+ * for, what it needs, its default and suggested models. Only the fields the form reads;
+ * `passthrough` for anything a newer server adds.
+ */
+export const aiProviderInfoSchema = z
+  .object({
+    id: aiProviderSchema,
+    name: z.string(),
+    scopes: z.array(aiScopeSchema),
+    needsApiKey: z.boolean(),
+    needsBaseUrl: z.boolean(),
+    supportsThinking: z.boolean(),
+    supportsServiceTier: z.boolean(),
+    defaultModel: z.string(),
+    suggestedModels: z.record(z.string(), z.array(z.string())).default({}),
+    /** The suggested list is the whole catalog — the form offers it and no free text. */
+    modelsFixed: z.boolean().default(false),
+  })
+  .passthrough()
+export type AiProviderInfo = z.infer<typeof aiProviderInfoSchema>
+
+/** `GET /api/ai/config/providers` — the catalog, and the output cap a row defaults to. */
+export const aiProvidersResponseSchema = z
+  .object({
+    items: z.array(aiProviderInfoSchema),
+    defaultMaxOutputTokens: z.number().int().positive().optional(),
+  })
+  .passthrough()
+export type AiProvidersResponse = z.infer<typeof aiProvidersResponseSchema>
+
 /** `error` is a normalised sentence from the failure's STATUS — never the upstream body. */
 export const testAiConfigResponseSchema = z.object({
   ok: z.boolean(),
@@ -158,10 +188,9 @@ export const testAiConfigResponseSchema = z.object({
 export type TestAiConfigResponse = z.infer<typeof testAiConfigResponseSchema>
 
 /** `fallback` (decisions only): no TypeSafe key, so `ctx.decide` asks the chat model instead. */
-export const aiReadinessSourceSchema = z.enum(['tenant', 'platform', 'fallback', 'none'])
-export type AiReadinessSource = z.infer<typeof aiReadinessSourceSchema>
+const aiReadinessSourceSchema = z.enum(['tenant', 'platform', 'fallback', 'none'])
 
-export const aiScopeReadinessSchema = z.object({
+const aiScopeReadinessSchema = z.object({
   ready: z.boolean(),
   source: aiReadinessSourceSchema,
   provider: aiProviderSchema.optional(),
@@ -185,6 +214,14 @@ export const aiReadinessSchema = z.object({
   rerank: aiScopeReadinessSchema,
 })
 export type AiReadiness = z.infer<typeof aiReadinessSchema>
+
+/**
+ * Whether chat can answer here (`GET /api/ai/config/readiness/chat`): the chat scope's readiness
+ * and nothing else — no provider, no model — so it is anyone's who may start a conversation
+ * (`create Conversation`), whether or not they may read the AI settings (`read AiConfig`).
+ */
+export const chatReadinessSchema = z.object({ ready: z.boolean() })
+export type ChatReadiness = z.infer<typeof chatReadinessSchema>
 
 /** Default model per provider — what a new config lands on and what the platform fallback uses. */
 export const DEFAULT_MODELS: Record<AiProvider, string> = {
@@ -211,7 +248,7 @@ export const DEFAULT_MODELS: Record<AiProvider, string> = {
 export const WORKERS_AI_CHAT_MODEL = '@cf/zai-org/glm-4.7-flash'
 
 /** Chat defaults for providers whose `DEFAULT_MODELS` entry is an embeddings model. */
-export const DEFAULT_CHAT_MODELS: Partial<Record<AiProvider, string>> = {
+const DEFAULT_CHAT_MODELS: Partial<Record<AiProvider, string>> = {
   openai: 'gpt-6-luna',
   workers_ai: WORKERS_AI_CHAT_MODEL,
 }
@@ -223,7 +260,7 @@ export const DEFAULT_CHAT_MODELS: Partial<Record<AiProvider, string>> = {
 export const WORKERS_AI_RERANK_MODEL = '@cf/baai/bge-reranker-base'
 
 /** Rerank defaults per provider (an `openai_compatible` rerank row names its vendor's model). */
-export const DEFAULT_RERANK_MODELS: Partial<Record<AiProvider, string>> = {
+const DEFAULT_RERANK_MODELS: Partial<Record<AiProvider, string>> = {
   workers_ai: WORKERS_AI_RERANK_MODEL,
   openai_compatible: '',
 }

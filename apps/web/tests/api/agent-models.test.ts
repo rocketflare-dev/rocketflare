@@ -27,8 +27,13 @@ import {
   sessionCookieHeader,
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
+import { withKitDefaultRoles } from '../helpers/roles'
 import { createTestEnv } from '../mocks/bindings'
+
+// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
+withKitDefaultRoles()
 
 const db = setupTestDatabase()
 const env = createTestEnv({ ANTHROPIC_API_KEY: '' })
@@ -111,15 +116,17 @@ describe('/api/ai/agent-models', () => {
     })
     expect(items.find(i => i.promptKey === 'chat')?.effective.configId).toBe(first.id)
 
-    const agent = await resolveChat(db, cfg, env, a.tenant.id, { promptKey: 'agent-decide' })
+    const agent = await resolveChat(db, cfg, testPlatform(env), a.tenant.id, {
+      promptKey: 'agent-decide',
+    })
     expect(agent).toMatchObject({
       source: 'agent',
       model: 'claude-opus-4-1-20250805',
       configId: second.id,
     })
-    const chat = await resolveChat(db, cfg, env, a.tenant.id, { promptKey: 'chat' })
+    const chat = await resolveChat(db, cfg, testPlatform(env), a.tenant.id, { promptKey: 'chat' })
     expect(chat).toMatchObject({ source: 'tenant', model: 'claude-sonnet-4-5', configId: first.id })
-    const bare = await resolveChat(db, cfg, env, a.tenant.id)
+    const bare = await resolveChat(db, cfg, testPlatform(env), a.tenant.id)
     expect(bare).toMatchObject({ source: 'tenant', model: 'claude-sonnet-4-5', configId: first.id })
 
     // Model-only: keeps the default config, overrides the model.
@@ -128,7 +135,9 @@ describe('/api/ai/agent-models', () => {
       { method: 'PUT', headers: a.cookie },
       { env, json: { model: 'claude-haiku-4-5' } }
     )
-    expect(await resolveChat(db, cfg, env, a.tenant.id, { promptKey: 'chat' })).toMatchObject({
+    expect(
+      await resolveChat(db, cfg, testPlatform(env), a.tenant.id, { promptKey: 'chat' })
+    ).toMatchObject({
       source: 'agent',
       model: 'claude-haiku-4-5',
       configId: first.id,
@@ -143,7 +152,9 @@ describe('/api/ai/agent-models', () => {
       (await request('/api/ai/agent-models/chat', { method: 'DELETE', headers: a.cookie }, { env }))
         .status
     ).toBe(204)
-    expect(await resolveChat(db, cfg, env, a.tenant.id, { promptKey: 'chat' })).toMatchObject({
+    expect(
+      await resolveChat(db, cfg, testPlatform(env), a.tenant.id, { promptKey: 'chat' })
+    ).toMatchObject({
       source: 'tenant',
       model: 'claude-sonnet-4-5',
     })
@@ -153,7 +164,7 @@ describe('/api/ai/agent-models', () => {
       (await request(`/api/ai/config/${second.id}`, { method: 'DELETE', headers: a.cookie })).status
     ).toBe(204)
     expect(
-      await resolveChat(db, cfg, env, a.tenant.id, { promptKey: 'agent-decide' })
+      await resolveChat(db, cfg, testPlatform(env), a.tenant.id, { promptKey: 'agent-decide' })
     ).toMatchObject({
       source: 'tenant',
       model: 'claude-sonnet-4-5',
@@ -187,7 +198,7 @@ describe('/api/ai/agent-models', () => {
       model: 'claude-opus-4-1',
     })
     expect(
-      await resolveChat(db, loadConfig(platform), platform, a.tenant.id, {
+      await resolveChat(db, loadConfig(platform), testPlatform(platform), a.tenant.id, {
         promptKey: 'agent-decide',
       })
     ).toMatchObject({ source: 'agent', provider: 'anthropic', model: 'claude-opus-4-1' })

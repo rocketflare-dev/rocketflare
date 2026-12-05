@@ -5,10 +5,11 @@
  * (`WebSocketPair`, the Response) are stand-ins, since Node cannot carry a 101.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { NotificationsHub } from '@/api/durable-objects/notifications-hub'
 import { applyIdentityEvent } from '@/api/services/idp-tenancy'
 import type { Realtime } from '@/api/services/realtime'
 import { loadConfig } from '@/config'
+import { kit } from '@/kit'
+import { createNotificationsHub } from '@/platform/cloudflare/notifications-hub'
 import {
   createTestSession,
   createTestTenantWithUser,
@@ -19,7 +20,13 @@ import {
 } from '../../helpers/auth'
 import { setupTestDatabase } from '../../helpers/db'
 import { request } from '../../helpers/request'
-import { createTestEnv } from '../../mocks/bindings'
+import { createTestEnv, testHub } from '../../mocks/bindings'
+
+// Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
+vi.stubEnv('TENANCY_MODE', 'multi')
+
+/** The class the app exports, made the way `worker.ts` makes it. */
+class NotificationsHub extends createNotificationsHub() {}
 
 const db = setupTestDatabase()
 const APP = 'https://app.example'
@@ -235,10 +242,11 @@ describe('sockets are closed on revocation', () => {
         OIDC_CLIENT_ID: 'test-client',
       })
     ) as never
-    const realtime: Realtime = { defer: work => void work(), env }
+    const realtime: Realtime = { defer: work => void work(), hub: testHub(env) }
     await applyIdentityEvent(
       db,
       cfg,
+      kit.units,
       {
         id: uniqueId(),
         type: 'person.suspended',

@@ -13,11 +13,11 @@
  */
 import type { McpScope } from '@rocketflare/shared/mcp'
 import { and, eq, gt, isNull } from 'drizzle-orm'
-import type { AppConfig } from '../../../config'
-import type { Database } from '../../../db/client'
-import { type McpGrantRow, mcpGrants, mcpTokens } from '../../../db/schema'
+import { type McpGrantRow, mcpGrants, mcpTokens } from '../../../db/schema/pkg/mcp'
+import type { McpDatabase } from '../../../db/schema/pkg/mcp-database'
 import { hashToken } from '../../utils/core/hash'
 import { randomToken } from '../../utils/core/ids'
+import type { McpConfig } from './config'
 
 export const MCP_ACCESS_TOKEN_PREFIX = 'mcpat_'
 export const MCP_REFRESH_TOKEN_PREFIX = 'mcprt_'
@@ -27,7 +27,7 @@ export const MCP_ACCESS_TOKEN_TTL_SECONDS = 60 * 60
 const DAY_MS = 24 * 60 * 60 * 1000
 
 /** The two URLs a grant may be bound to: the shared one, or the organisation's own. */
-export function mcpResourceUrl(cfg: AppConfig, tenantSlug?: string): string {
+export function mcpResourceUrl(cfg: McpConfig, tenantSlug?: string): string {
   const origin = new URL(cfg.APP_URL).origin
   return tenantSlug ? `${origin}/mcp/t/${encodeURIComponent(tenantSlug)}` : `${origin}/mcp`
 }
@@ -51,8 +51,8 @@ export interface CreateMcpGrantInput {
 }
 
 export async function createMcpGrant(
-  db: Database,
-  cfg: AppConfig,
+  db: McpDatabase,
+  cfg: McpConfig,
   input: CreateMcpGrantInput,
   now = new Date()
 ): Promise<McpGrantRow> {
@@ -95,7 +95,7 @@ export function generateMcpTokenPair(): { accessToken: string; refreshToken: str
  * refresh.
  */
 export async function issueMcpTokenPair(
-  db: Database,
+  db: McpDatabase,
   grant: Pick<McpGrantRow, 'id' | 'tenantId' | 'expiresAt'>,
   options: {
     rotatedFrom?: string
@@ -136,7 +136,7 @@ export async function issueMcpTokenPair(
 
 /** Is this grant past its idle or its absolute limit (or revoked)? */
 export function mcpGrantLapsed(
-  cfg: AppConfig,
+  cfg: McpConfig,
   grant: Pick<McpGrantRow, 'revokedAt' | 'expiresAt' | 'lastUsedAt'>,
   now = new Date()
 ): boolean {
@@ -151,8 +151,8 @@ export function mcpGrantLapsed(
  * every credential lookup does, because the tenant is what this answer decides.
  */
 export async function findMcpAccessToken(
-  db: Database,
-  cfg: AppConfig,
+  db: McpDatabase,
+  cfg: McpConfig,
   plaintext: string,
   now = new Date()
 ): Promise<McpGrantRow | null> {
@@ -180,7 +180,7 @@ export async function findMcpAccessToken(
 /** At most once a minute: the idle limit needs minutes, not every call's write. */
 export const MCP_TOUCH_INTERVAL_MS = 60_000
 
-export async function touchMcpGrant(db: Database, grant: McpGrantRow, now = new Date()) {
+export async function touchMcpGrant(db: McpDatabase, grant: McpGrantRow, now = new Date()) {
   if (now.getTime() - grant.lastUsedAt.getTime() < MCP_TOUCH_INTERVAL_MS) return
   await db
     .update(mcpGrants)

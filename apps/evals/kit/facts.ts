@@ -45,7 +45,10 @@ import { setTenantOverride } from '@/api/services/features'
 import { type ExtractionReport, extractDocumentFacts } from '@/api/services/knowledge/extract'
 import type { EntityTypeRegistration } from '@/api/services/knowledge/types'
 import { getPrompt } from '@/api/services/prompts'
-import { knowledgeEntities, knowledgeFacts, tenants } from '@/db/schema'
+import { knowledgeEntities, knowledgeFacts } from '@/db/schema/pkg/ai'
+import { tenants } from '@/db/schema/pkg/core'
+import { testHost } from '../../web/tests/helpers/entry-points'
+import { testPlatform } from '../../web/tests/helpers/platform'
 import type { Corpus } from './corpus'
 import { EVAL_PROVIDER } from './env'
 import { corpusWorld } from './fixtures'
@@ -164,14 +167,23 @@ export function corpusEntityTypes(): EntityTypeRegistration[] {
   })
   return [
     {
-      type: 'customer',
+      type: 'example-sales.customer',
       label: 'Customer',
       facts: customer,
-      refs: { primary_contact: 'person', account_manager: 'person' },
+      refs: { primary_contact: 'example-sales.person', account_manager: 'example-sales.person' },
     },
-    { type: 'supplier', label: 'Supplier', facts: supplier, refs: { primary_contact: 'person' } },
-    { type: 'service', label: 'Service (something the business sells)', facts: service },
-    { type: 'person', label: 'Person', facts: person },
+    {
+      type: 'example-sales.supplier',
+      label: 'Supplier',
+      facts: supplier,
+      refs: { primary_contact: 'example-sales.person' },
+    },
+    {
+      type: 'example-sales.service',
+      label: 'Service (something the business sells)',
+      facts: service,
+    },
+    { type: 'example-sales.person', label: 'Person', facts: person },
   ]
 }
 
@@ -203,7 +215,14 @@ export function factsRun(corpus: Corpus): Promise<FactsRun> {
   if (existing) return existing
   const run = (async (): Promise<FactsRun> => {
     const world = await corpusWorld(corpus, ['knowledge-extract'])
-    await setTenantOverride(world.db, 'knowledge-facts', world.tenantId, true, world.userId)
+    await setTenantOverride(
+      world.db,
+      testHost.contracts,
+      'knowledge-facts',
+      world.tenantId,
+      true,
+      world.userId
+    )
     // A real tenant is named after its business, and the prompt tells the model it is no entity.
     if (corpus.organisation) {
       await world.db
@@ -225,7 +244,8 @@ export function factsRun(corpus: Corpus): Promise<FactsRun> {
         extractDocumentFacts(
           world.db,
           world.cfg,
-          world.env,
+          testPlatform(world.env),
+          testHost,
           { tenantId: world.tenantId, documentId },
           { types }
         )
@@ -304,7 +324,8 @@ export function factsRun(corpus: Corpus): Promise<FactsRun> {
         sourceKind: r.sourceKind,
       })
     )
-    const prompt = (await getPrompt(world.db, world.tenantId, 'knowledge-extract')).effectiveText
+    const prompt = (await getPrompt(world.db, testHost.units, world.tenantId, 'knowledge-extract'))
+      .effectiveText
     return { corpus, facts, reports, model, promptHash: promptHash(prompt) }
   })()
   runs.set(corpus.name, run)

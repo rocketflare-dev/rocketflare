@@ -34,7 +34,7 @@ const STATE_LABELS: Record<FactState, string> = {
   rejected: 'Rejected',
 }
 
-/** `.status-badge` tones from index.css: open states are "waiting for a person", history is grey. */
+/** `.status-badge` tones from styles/kit.css: open states are "waiting for a person", history is grey. */
 const STATE_TONE: Record<FactState, string> = {
   accepted: 'accepted',
   unconfirmed: 'awaiting-review',
@@ -57,7 +57,7 @@ export function factKeyLabel(key: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1)
 }
 
-export const isOpenFact = (state: FactState) =>
+const isOpenFact = (state: FactState) =>
   (OPEN_REVIEW_FACT_STATES as readonly FactState[]).includes(state)
 
 /** "from 1 Jan 2026", "until …", "1 Jan 2026 – 31 Dec 2026", or null when the source gave none. */

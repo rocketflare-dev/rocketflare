@@ -7,10 +7,11 @@
  */
 
 import type Anthropic from '@anthropic-ai/sdk'
-import type { AgentPolicy } from '@rocketflare/shared/ai/agents'
 import { type TokenUsage, tokenUsageSchema } from '@rocketflare/shared/ai/chat'
 import { aiProviderSchema } from '@rocketflare/shared/ai/config'
 import type { AgentInterruptSpec, JsonSchema } from '@rocketflare/shared/ai/interrupts'
+import { ERROR_CODES } from '@rocketflare/shared/errors'
+import type { AgentPolicy } from '@rocketflare/shared/kit/agents'
 import { type ZodType, z } from 'zod'
 import { traceToolCall } from '../../observability/context'
 import { hashToken } from '../../utils/core/hash'
@@ -609,22 +610,61 @@ export interface ToolLoopJournal {
    */
   onEvent?: (event: ToolLoopEvent) => void | Promise<void>
   /**
-   * The run's judgement of the tools this loop was handed, before its first model turn: the
-   * runtime computes their autonomy tier and the trifecta (`tools/governance.ts`), and throws to
-   * refuse a set above the agent's `maxAutonomy`. Absent (a replay, a test journal) = no check.
-   */
-  admit?: (tools: readonly Tool[], key: string) => void | Promise<void>
-  /**
-   * The runtime's audit seam: the loop's tools, each handler recording its calls in the audit
-   * record — so an agent's OWN tools are recorded, not only `ctx.tools`. A tool already wrapped
-   * comes back as it is. Absent (a replay's journal): nothing is recorded.
-   */
-  auditTools?: (tools: readonly Tool[]) => Tool[]
-  /**
    * The URLs the person who requested the run wrote in its input (`requesterUrlsForRun`): the
    * `'user'` source of a tool's {@link Tool.egressGuard}. Absent: no URL counts as the person's.
    */
   requesterUrls?: ReadonlySet<string>
+}
+
+/**
+ * What a {@link ToolLoopAdmission} does with a loop's tools. `admit` judges the set before the
+ * first model turn and throws to refuse it (the runtime computes its autonomy tier and the
+ * trifecta, `tools/governance.ts`). `auditTools` returns the tools as they will RUN: each handler
+ * recording its calls in the audit record and tightened to the organisation's limit, so an agent's
+ * OWN tools are governed like `ctx.tools`. A tool already wrapped comes back as it is.
+ */
+interface ToolAdmissionCheck {
+  admit(tools: readonly Tool[], key: string): void | Promise<void>
+  auditTools?(tools: readonly Tool[]): Tool[]
+}
+
+/**
+ * The run's judgement of a tool loop, and the one thing {@link runToolLoop} cannot run without.
+ * An agent passes `admission: ctx.admission`; the runtime builds it from the agent's
+ * `maxAutonomy`, the organisation's limit and the audit record. It is a class with a private
+ * field, so an object literal never type-checks as one, and the loop checks the same field at run
+ * time: a caller that dodges the compiler (`as any`, plain JavaScript) is refused with
+ * {@link ToolLoopNotAdmittedError} before the model is asked anything.
+ */
+export class ToolLoopAdmission {
+  readonly #check: ToolAdmissionCheck
+  constructor(check: ToolAdmissionCheck) {
+    this.#check = check
+  }
+  /** True only for an admission this class built. */
+  static is(value: unknown): value is ToolLoopAdmission {
+    return typeof value === 'object' && value !== null && #check in value
+  }
+  admit(tools: readonly Tool[], key: string): void | Promise<void> {
+    return this.#check.admit(tools, key)
+  }
+  /** The tools as they will run: the check's `auditTools`, or the same tools. */
+  toolsToRun(tools: readonly Tool[]): Tool[] {
+    return this.#check.auditTools?.(tools) ?? [...tools]
+  }
+}
+
+/** `runToolLoop` was handed no {@link ToolLoopAdmission}: its tools were never judged, none ran. */
+export class ToolLoopNotAdmittedError extends Error {
+  readonly code = ERROR_CODES.toolLoopUnadmitted
+  constructor() {
+    super(
+      'Refused: a tool loop ran without an admission, so its tools were never judged for ' +
+        'autonomy or the trifecta. An agent passes `admission: ctx.admission` to runToolLoop. ' +
+        'Nothing ran.'
+    )
+    this.name = 'ToolLoopNotAdmittedError'
+  }
 }
 
 export interface ToolLoopRecord {
@@ -660,14 +700,14 @@ export interface TurnHashes {
 }
 
 /** The fingerprint of what one model turn answered: the transcript and the tools on offer. */
-export async function toolLoopRequestHash(
+async function toolLoopRequestHash(
   messages: ChatMessage[],
   toolNames: readonly string[]
 ): Promise<string> {
   return (await hashToken(canonicalJson({ messages, tools: toolNames }))).slice(0, 16)
 }
 
-export async function toolLoopSystemHash(system: SystemPrompt): Promise<string> {
+async function toolLoopSystemHash(system: SystemPrompt): Promise<string> {
   return (await hashToken(canonicalJson(system))).slice(0, 16)
 }
 
@@ -700,7 +740,7 @@ export function parseRecordedModelTurn(
 }
 
 /** The journal's turn number for a policy's forced final-answer call. */
-export const SALVAGE_TURN = 0
+const SALVAGE_TURN = 0
 
 /** What a `sideEffects` tool's call settles as when a retry cannot know whether it ran. */
 export const UNKNOWN_OUTCOME_RESULT =
@@ -713,6 +753,12 @@ export interface RunToolLoopOptions {
   messages: ChatMessage[]
   /** Read tools (with handlers) PLUS the terminal tool (no handler). */
   tools: Tool[]
+  /**
+   * The run's judgement of `tools`, REQUIRED: an agent passes `ctx.admission`. The loop asks it
+   * before anything is recorded or sent, and runs the tools it hands back (audited, tightened).
+   * Without one the loop refuses with {@link ToolLoopNotAdmittedError}.
+   */
+  admission: ToolLoopAdmission
   /** Hard cap on model turns (live agents pass `cfg.AGENT_MAX_TURNS`). */
   maxTurns?: number
   maxTokens?: number
@@ -968,10 +1014,12 @@ export async function runToolLoop(
   const policy = opts.policy
   const ceiling = opts.maxTurns ?? 8
   const maxTurns = policy?.maxTurns ? Math.min(ceiling, policy.maxTurns) : ceiling
-  // The handlers that RUN go through the journal's audit seam; what the model is shown is unchanged.
-  const byName = new Map(
-    (opts.journal?.auditTools?.(opts.tools) ?? opts.tools).map(t => [t.name, t])
-  )
+  // No admission, no loop: a caller that slipped past the type (`as any`) is refused here, before
+  // anything is recorded or sent.
+  const admission: unknown = opts.admission
+  if (!ToolLoopAdmission.is(admission)) throw new ToolLoopNotAdmittedError()
+  // The handlers that RUN go through the admission's audit seam; the model is shown the same tools.
+  const byName = new Map(admission.toolsToRun(opts.tools).map(t => [t.name, t]))
   // The loop's own `onEvent` owns its timeline; without one, the journal's default sink records
   // it — minus the terminal tool, whose "call" IS the answer the run's output already shows.
   const journalSink = opts.journal?.onEvent
@@ -988,7 +1036,7 @@ export async function runToolLoop(
   // Opened before anything else: a second loop under the same key in this attempt throws here,
   // before it could read — or overwrite — the first one's record.
   // Judged before anything is recorded or sent: a refused set never reaches the model.
-  await opts.journal?.admit?.(opts.tools, opts.key ?? 'tool-loop')
+  await admission.admit(opts.tools, opts.key ?? 'tool-loop')
   const record = opts.journal ? await opts.journal.open(opts.key ?? 'tool-loop') : null
   const systemHash = record ? await toolLoopSystemHash(opts.system) : ''
   // A resumed loop starts from the stored transcript, NOT the seed: replaying it would re-ask the
@@ -1648,7 +1696,7 @@ export interface StreamingToolCall {
   isError?: boolean
 }
 
-export interface RunStreamingChatOptions {
+interface RunStreamingChatOptions {
   model: string
   system: SystemPrompt
   messages: ChatMessage[]
@@ -1674,7 +1722,7 @@ export interface RunStreamingChatOptions {
   egress?: EgressProvenance
 }
 
-export interface StreamingChatResult {
+interface StreamingChatResult {
   /** The final, tool-free turn's text — what the reader saw. */
   text: string
   toolCalls: StreamingToolCall[]

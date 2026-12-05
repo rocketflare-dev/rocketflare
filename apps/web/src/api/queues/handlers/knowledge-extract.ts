@@ -11,7 +11,7 @@
  * removed facts nudges `entity.changed { entity: 'knowledge' }` tenant-wide, so the review badge,
  * the list and an open entity page refetch.
  */
-import type { JobOf } from '@rocketflare/shared/jobs'
+import type { JobOf } from '@rocketflare/shared/kit/jobs'
 import { noopTracer } from '../../observability/tracer'
 import { extractDocumentFacts } from '../../services/knowledge/extract'
 import { collectingRealtime } from '../../services/realtime'
@@ -22,9 +22,9 @@ export async function handleKnowledgeExtract(
   ctx: JobContext
 ): Promise<void> {
   // A job has no `waitUntil`: the nudge is collected and sent before the handler returns.
-  const realtime = collectingRealtime(ctx.env)
-  const report = await extractDocumentFacts(ctx.db, ctx.config, ctx.env, job.payload, {
-    jobs: ctx.env.JOBS_QUEUE,
+  const realtime = collectingRealtime(ctx.platform.realtime)
+  const report = await extractDocumentFacts(ctx.db, ctx.config, ctx.platform, ctx, job.payload, {
+    jobs: ctx.platform.jobs,
     tracer: ctx.tracer ?? noopTracer,
     logger: ctx.logger,
     realtime,

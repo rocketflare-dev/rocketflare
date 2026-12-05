@@ -9,43 +9,52 @@
  *   - `listFeatureFlags(db, cfg)` is the ADMIN view: the code registry joined to whatever has been
  *     saved, plus how many tenants override each flag.
  *
+ * The flag registry is the app's: every function that reads it takes `contracts` (`kit.contracts`,
+ * `contractsOf(c)` on a request, `ctx.contracts` in a job); one that also reads the units takes
+ * both as one `host` (`HostSlice<'features'>`: `kit`, `hostOf(c)`, a job's `ctx`).
+ *
  * Writes are global-admin only (`globalAdminMiddleware` in `api/index.ts` is the gate; there is no
- * CASL condition here, as everywhere in the app). Flag KEYS are never written — they come from the
+ * CASL condition here). Flag KEYS are never written — they come from the
  * shared registry, so these functions upsert state onto a known key and nothing can invent one.
  *
  * `listFlagOverrides` reads across tenants ON PURPOSE: "which organisations override this flag" is
  * the question the admin detail page asks, and it is reachable only behind `globalAdminMiddleware`.
  * It is the one query in this file that does not name a tenant.
  */
-import {
-  FEATURE_FLAGS,
-  FEATURE_KEYS,
-  type FeatureFlag,
-  type FeatureFlagEvaluation,
-  type TenantFeatureOverride,
-  type UpdateFeatureFlagRequest,
-} from '@rocketflare/shared/features'
-import type { FeatureName } from '@rocketflare/shared/permissions'
+import type { KitContractsSlice } from '@rocketflare/shared/kit/contracts'
+import type {
+  FeatureFlag,
+  FeatureFlagEvaluationBase,
+  FeatureName,
+  TenantFeatureOverride,
+  UpdateFeatureFlagRequest,
+} from '@rocketflare/shared/kit/features'
 import { and, eq, sql } from 'drizzle-orm'
-import type { AppConfig } from '../../config'
-import type { Database } from '../../db/client'
-import { featureFlags, tenantFeatureOverrides, tenants } from '../../db/schema'
+import type { KitDatabase } from '../../db/client'
+import { featureFlags, tenantFeatureOverrides, tenants } from '../../db/schema/pkg/core'
+import type { CoreConfig } from '../../kit-config/core'
 import { deploymentFeatures, resolveFeatures } from '../../permissions/features'
+import type { HostSlice } from '../../platform/host'
 
 /** Is this key permitted in this deployment at all? */
-export function availableInEnvironment(deployed: readonly string[], key: FeatureName): boolean {
-  return !FEATURE_FLAGS[key].environmentGated || deployed.includes(key)
+export function availableInEnvironment(
+  contracts: KitContractsSlice<'features'>,
+  deployed: readonly string[],
+  key: FeatureName
+): boolean {
+  return !contracts.features.FEATURE_FLAGS[key].environmentGated || deployed.includes(key)
 }
 
 /**
  * The rollout state for one tenant, in the shape `resolveFeatures` evaluates. Mirrors the LATERAL
  * in `auth/sessions.ts` — if you change one, change both; `feature-flags.test.ts` asserts the two
- * paths agree for the same tenant.
+ * paths agree for the same tenant. Every stored row: one whose key has left the registry is inert,
+ * because evaluation iterates the registry, not the rows.
  */
 export async function listFeatureFlagRows(
-  db: Database,
+  db: KitDatabase,
   tenantId: string | null
-): Promise<FeatureFlagEvaluation[]> {
+): Promise<FeatureFlagEvaluationBase[]> {
   const rows = await db
     .select({
       key: featureFlags.key,
@@ -64,11 +73,7 @@ export async function listFeatureFlagRows(
       )
     )
     .orderBy(featureFlags.key)
-  // A row whose key has left the registry is inert — evaluation iterates the registry, not the rows
-  // — but filtering here keeps the typed contract honest for everything downstream.
-  return rows.filter((row): row is FeatureFlagEvaluation =>
-    (FEATURE_KEYS as string[]).includes(row.key)
-  )
+  return rows
 }
 
 /**
@@ -78,28 +83,45 @@ export async function listFeatureFlagRows(
  * behalf of the organisation rather than of any one member.
  */
 export async function tenantFeatures(
-  db: Database,
-  cfg: AppConfig,
+  db: KitDatabase,
+  cfg: CoreConfig,
+  host: HostSlice<'features'>,
   tenantId: string
 ): Promise<FeatureName[]> {
   const rows = await listFeatureFlagRows(db, tenantId)
-  return resolveFeatures(cfg, rows, { tenantId, userId: null })
+  // `host` is what the job, the event, the tool or the plugin context was handed, so a unit's own
+  // `deploymentFeatures` counts here as it does on a request.
+  return resolveFeatures(cfg, host, rows, { tenantId, userId: null })
 }
 
 /**
- * The features a deployment has with no tenant in hand — what a brand-new organisation is seeded
- * with. A flag mid-ROLLOUT resolves false here, because the tenant it would be bucketed on
- * does not exist yet; its page then arrives on that tenant's first `GET /api/analytics/pages`
- * through the lazy repair path, which is late but never wrong. The environment layer, which is what
- * must never seed an unreleased surface, is decided correctly.
+ * The features a brand-new organisation has, for its `onTenantCreated` hooks: the deployment's
+ * features resolved for THAT tenant, once its row has committed. A new tenant has no overrides, so
+ * this is the platform state and the environment layer, with a flag mid-rollout bucketed on the
+ * new tenant's id exactly as its first request will be. Never the creator's selected
+ * organisation's features, and never the empty list a tenant-less resolve answers.
+ *
+ * `host` is what the creation was handed (`kit`), so a unit's own `deploymentFeatures` counts
+ * here as it does on every request.
  */
-export async function platformFeatures(db: Database, cfg: AppConfig): Promise<FeatureName[]> {
-  const rows = await listFeatureFlagRows(db, null)
-  return resolveFeatures(cfg, rows, { tenantId: null, userId: null })
+export async function newTenantFeatures(
+  db: KitDatabase,
+  cfg: CoreConfig,
+  host: HostSlice<'features'>,
+  tenantId: string
+): Promise<FeatureName[]> {
+  const rows = await listFeatureFlagRows(db, tenantId)
+  return resolveFeatures(cfg, host, rows, { tenantId, userId: null })
 }
 
 /** The admin list: every registry entry, its saved state (if any) and its override count. */
-export async function listFeatureFlags(db: Database, cfg: AppConfig): Promise<FeatureFlag[]> {
+export async function listFeatureFlags(
+  db: KitDatabase,
+  cfg: CoreConfig,
+  host: HostSlice<'features'>
+): Promise<FeatureFlag[]> {
+  const { units, contracts } = host
+  const { FEATURE_FLAGS, FEATURE_KEYS } = contracts.features
   const saved = await db
     .select({
       key: featureFlags.key,
@@ -113,7 +135,7 @@ export async function listFeatureFlags(db: Database, cfg: AppConfig): Promise<Fe
     })
     .from(featureFlags)
   const byKey = new Map(saved.map(row => [row.key, row]))
-  const deployed = await deploymentFeatures(cfg)
+  const deployed = deploymentFeatures(cfg, units)
 
   return FEATURE_KEYS.map(key => {
     const definition = FEATURE_FLAGS[key]
@@ -126,7 +148,7 @@ export async function listFeatureFlags(db: Database, cfg: AppConfig): Promise<Fe
       rolloutPercent: row?.rolloutPercent ?? 0,
       rolloutUnit: row?.rolloutUnit ?? definition.defaultRolloutUnit,
       environmentGated: definition.environmentGated,
-      availableInEnvironment: availableInEnvironment(deployed, key),
+      availableInEnvironment: availableInEnvironment(contracts, deployed, key),
       overrideCount: Number(row?.overrideCount ?? 0),
       updatedAt: row?.updatedAt ?? null,
     }
@@ -138,13 +160,14 @@ export async function listFeatureFlags(db: Database, cfg: AppConfig): Promise<Fe
  * registry default until somebody moves it — so this is an insert with an update on conflict.
  */
 export async function updateFeatureFlag(
-  db: Database,
-  cfg: AppConfig,
+  db: KitDatabase,
+  cfg: CoreConfig,
+  host: HostSlice<'features'>,
   key: FeatureName,
   patch: UpdateFeatureFlagRequest,
   updatedByUserId: string
 ): Promise<FeatureFlag> {
-  const definition = FEATURE_FLAGS[key]
+  const definition = host.contracts.features.FEATURE_FLAGS[key]
   const current = await db.query.featureFlags.findFirst({ where: eq(featureFlags.key, key) })
   const next = {
     state: patch.state ?? current?.state ?? definition.defaultState,
@@ -158,14 +181,14 @@ export async function updateFeatureFlag(
       target: featureFlags.key,
       set: { ...next, updatedByUserId, updatedAt: new Date() },
     })
-  const [flag] = (await listFeatureFlags(db, cfg)).filter(f => f.key === key)
+  const [flag] = (await listFeatureFlags(db, cfg, host)).filter(f => f.key === key)
   if (!flag) throw new Error(`updateFeatureFlag: ${key} vanished from the registry`)
   return flag
 }
 
 /** Every override on one flag, across tenants — the admin detail page's table. */
 export async function listFlagOverrides(
-  db: Database,
+  db: KitDatabase,
   key: FeatureName
 ): Promise<TenantFeatureOverride[]> {
   const rows = await db
@@ -189,13 +212,14 @@ export async function listFlagOverrides(
  * a perfectly ordinary thing to want (ship it dark, then let one design partner in).
  */
 export async function setTenantOverride(
-  db: Database,
+  db: KitDatabase,
+  contracts: KitContractsSlice<'features'>,
   key: FeatureName,
   tenantId: string,
   enabled: boolean,
   setByUserId: string
 ): Promise<void> {
-  const definition = FEATURE_FLAGS[key]
+  const definition = contracts.features.FEATURE_FLAGS[key]
   await db
     .insert(featureFlags)
     .values({
@@ -215,7 +239,7 @@ export async function setTenantOverride(
 
 /** Remove an override, so this tenant follows the platform state again. */
 export async function clearTenantOverride(
-  db: Database,
+  db: KitDatabase,
   key: FeatureName,
   tenantId: string
 ): Promise<void> {

@@ -17,7 +17,8 @@ import { and, eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { listDecisions } from '@/api/services/agents/decisions'
-import { AGENTS, type AgentContext, type AnyAgentDefinition } from '@/api/services/agents/registry'
+import type { AgentContext, AnyAgentDefinition } from '@/api/services/agents/definition'
+import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import { enqueueRun, getRun, listEvents } from '@/api/services/agents/runs'
 import { claimStep, executeRun } from '@/api/services/agents/runtime'
 import { AiError } from '@/api/services/ai/errors'
@@ -29,12 +30,15 @@ import type { ChatClient } from '@/api/services/ai/types'
 import type { Logger } from '@/api/utils/core/logger'
 import { loadConfig } from '@/config'
 import { agentRuns, aiUsage } from '@/db/schema'
+import { kitRoles } from '@/permissions/roles'
 import { FakeChatClient } from '../helpers/ai'
 import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
+import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
-import { createTestEnv, type TestEnv } from '../mocks/bindings'
+import { createTestEnv, type TestEnv, testRuns } from '../mocks/bindings'
 
 type Decider = (request: DecisionRequest) => DecisionAnswers
 
@@ -129,10 +133,24 @@ async function startFor(
   agentKey: AgentKey,
   input: unknown
 ) {
-  const { run } = await enqueueRun(db, loadConfig(env), env, { tenantId, agentKey, input, userId })
+  const { run } = await enqueueRun(db, loadConfig(env), testRuns(env), {
+    units: testHost.units,
+    agents: agentDirectory,
+    tenantId,
+    agentKey,
+    input,
+    userId,
+  })
   const params = { runId: run.id, tenantId }
-  expect(await claimStep(db, env, fakeLogger(), params)).toBe(true)
-  const outcome = await executeRun(db, loadConfig(env), env, fakeLogger(), params)
+  expect(await claimStep(db, testPlatform(env), fakeLogger(), params, { roles: kitRoles })).toBe(
+    true
+  )
+  const outcome = await executeRun(db, loadConfig(env), env, fakeLogger(), params, {
+    units: testHost.units,
+    contracts: testHost.contracts,
+    platform: testPlatform(env),
+    agents: agentDirectory,
+  })
   return { outcome, runId: run.id, tenantId, userId }
 }
 
@@ -181,7 +199,21 @@ describe('ctx.decide', () => {
       .set({ status: 'running', output: null, finishedAt: null })
       .where(eq(agentRuns.id, runId))
     expect(
-      (await executeRun(db, loadConfig(env), env, fakeLogger(), { runId, tenantId })).status
+      (
+        await executeRun(
+          db,
+          loadConfig(env),
+          env,
+          fakeLogger(),
+          { runId, tenantId },
+          {
+            units: testHost.units,
+            contracts: testHost.contracts,
+            platform: testPlatform(env),
+            agents: agentDirectory,
+          }
+        )
+      ).status
     ).toBe('succeeded')
     expect((await getRun(db, tenantId, runId))?.output).toMatchObject({ replayed: true })
     expect(state.asks).toBe(1)
@@ -236,7 +268,19 @@ describe('ctx.decide', () => {
       .update(agentRuns)
       .set({ status: 'running', output: null, finishedAt: null })
       .where(eq(agentRuns.id, runId))
-    const second = await executeRun(db, loadConfig(env), env, fakeLogger(), { runId, tenantId })
+    const second = await executeRun(
+      db,
+      loadConfig(env),
+      env,
+      fakeLogger(),
+      { runId, tenantId },
+      {
+        units: testHost.units,
+        contracts: testHost.contracts,
+        platform: testPlatform(env),
+        agents: agentDirectory,
+      }
+    )
     expect(second.status).toBe('failed')
     expect((await getRun(db, tenantId, runId))?.error).toContain('different questions')
   })

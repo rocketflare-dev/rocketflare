@@ -21,16 +21,16 @@
  */
 import { INGEST_TEXT_MAX_CHARS } from '@rocketflare/shared/ai/embeddings'
 import { and, eq, isNull, notInArray, sql } from 'drizzle-orm'
-import type { AppConfig } from '../../../config'
-import type { Database } from '../../../db/client'
-import { chunks, documents } from '../../../db/schema'
+import { chunks, documents } from '../../../db/schema/pkg/ai'
+import type { AiKnowledgeDatabase } from '../../../db/schema/pkg/ai-knowledge-database'
+import type { Platform } from '../../../platform/types'
 import { traceEmbed } from '../../observability/context'
 import { BadRequestError, ServiceUnavailableError } from '../../utils/core/errors'
 import { chunkText, embeddingInput, headingPathLabel } from './chunking'
 import type { FetchLike } from './client'
+import type { AiConfig } from './config'
 import { contentHash, embedInBatches, normalizeDocumentText } from './ingest'
 import { resolvePlatformEmbeddings } from './resolve'
-import type { AiEnv } from './types'
 
 /** 503 `platform_embeddings_not_configured`: no `EMBEDDINGS_API_KEY` and no `[ai]` binding. */
 export class PlatformEmbeddingsError extends ServiceUnavailableError {
@@ -59,9 +59,9 @@ export interface PlatformDocumentResult {
 
 /** Upsert one platform document and its chunks, embedded synchronously. See the module comment. */
 export async function ingestPlatformText(
-  db: Database,
-  cfg: AppConfig,
-  env: AiEnv,
+  db: AiKnowledgeDatabase,
+  cfg: AiConfig,
+  platform: Pick<Platform, 'ai'>,
   input: PlatformDocumentInput,
   options: { fetch?: FetchLike } = {}
 ): Promise<PlatformDocumentResult> {
@@ -77,7 +77,7 @@ export async function ingestPlatformText(
       'document_too_large'
     )
   }
-  const embeddings = resolvePlatformEmbeddings(cfg, env, options)
+  const embeddings = resolvePlatformEmbeddings(cfg, platform, options)
   if (!embeddings) throw new PlatformEmbeddingsError()
 
   const [existing] = await db
@@ -181,7 +181,7 @@ export async function ingestPlatformText(
  * list deletes the whole source.
  */
 export async function prunePlatformText(
-  db: Database,
+  db: AiKnowledgeDatabase,
   input: { source: string; keepExternalIds: readonly string[] }
 ): Promise<number> {
   const keep = [...new Set(input.keepExternalIds)]

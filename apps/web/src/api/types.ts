@@ -1,35 +1,26 @@
 /**
- * Hono typing: bindings come from `wrangler types` (`Cloudflare.Env` in
- * worker-configuration.d.ts), variables are declared once here, and every `Hono` instance is
- * `Hono<AppEnv>` via `utils/routes/router.ts`. No `declare module 'hono'` augmentation.
+ * Hono typing: bindings are `RegisteredBindings` from the kit's type registry — the app's own
+ * binding type, registered by `src/env.ts` (on Cloudflare, `Cloudflare.Env` from `wrangler types`)
+ * — so this file names no platform type. Variables are declared once here, and every `Hono`
+ * instance is `Hono<AppEnv>` via `utils/routes/router.ts`. No `declare module 'hono'` augmentation.
  */
+
 import type { GroupRef } from '@rocketflare/shared/groups'
-import type { AppAbility } from '@rocketflare/shared/permissions'
+import type { KitContracts } from '@rocketflare/shared/kit/contracts'
+import type { AppAbility } from '@rocketflare/shared/kit/permissions'
+import type { RegisteredBindings } from '@rocketflare/shared/kit/registry'
 import type { MembershipRole } from '@rocketflare/shared/tenants'
 import type { Context } from 'hono'
 import type { PinoLogger } from 'hono-pino'
-import type { AppConfig, EmailBinding } from '../config'
-import type { Database } from '../db/client'
-import type { User } from '../db/schema'
+import type { Database, DatabaseHandle } from '../db/client'
+import type { User } from '../db/schema/pkg/core'
+import type { AppConfig } from '../kit-config/registry'
+import type { PersonActor } from '../permissions/actor'
 import type { DomainRoles } from '../permissions/domains'
+import type { DeferredWork } from '../platform/deferred'
+import type { Platform } from '../platform/types'
 import type { Tracer } from './observability/tracer'
-
-declare global {
-  namespace Cloudflare {
-    /**
-     * `AI` is declared here as well as by `wrangler types` so that the type exists in BOTH toml
-     * states: a copy that removes `[ai]` from both tomls (the zero-spend switch) regenerates a
-     * `worker-configuration.d.ts` with no `AI`, and every `c.env` handed to an `AiEnv` slice would
-     * then fail TypeScript's weak-type check (TS2559). With `[ai]` present the two declarations are
-     * identical and merge. The runtime value is absent there, and locally under
-     * `DEV_WORKERS_AI=off` (`scripts/lib/dev-ai.mjs`) — read it only through `AiEnv` (`AI?`) and
-     * `services/ai/resolve.ts`.
-     */
-    interface Env {
-      AI: Ai
-    }
-  }
-}
+import type { CoreUnit } from './units'
 
 /**
  * What `authMiddleware` sets. Read ONLY through `withAuthAndDb` in routes and the
@@ -52,6 +43,13 @@ export interface AuthContext {
   accessRequestStatus: 'pending' | 'approved' | 'rejected' | null
   /** `buildAbility({ role, isGlobalAdmin, features })` for this request. */
   ability: AppAbility
+  /**
+   * Who is asking: the person the ability was built for, and by which credential (`via`). Set by
+   * every kit build site (the cookie session, an API key, an MCP token); the request's
+   * `platform.jobs` stamps it on every job it enqueues. Optional only so a hand-built auth context
+   * (a test's) still compiles; the kit always sets it.
+   */
+  actor?: PersonActor
   isGlobalAdmin: boolean
   /** Feature flags on for the active tenant → `can('access', 'Feature:<f>')`. */
   features: string[]
@@ -83,13 +81,6 @@ export interface AuthContext {
   grantedDomains: string[]
 }
 
-/**
- * The generated `Cloudflare.Env` plus the two bindings the tomls ship without, so `wrangler
- * types` omits them: `HYPERDRIVE` (`DATABASE_DRIVER = "postgres"`) and the `send_email` binding
- * `EMAIL` (`EMAIL_SENDER = "cloudflare"`). A copy on either has it. Optional either way.
- */
-export type AppBindings = Cloudflare.Env & { HYPERDRIVE?: Hyperdrive; EMAIL?: EmailBinding }
-
 export interface AppVariables {
   /** Validated config — routes read this, never `c.env`. */
   config: AppConfig
@@ -97,10 +88,35 @@ export interface AppVariables {
   db: Database
   /** Ends the request's DB client; the database middleware schedules it in `waitUntil`. */
   dbClose?: () => Promise<void>
+  /**
+   * Opens ANOTHER handle with the request's opener (`kit.database`): `streamDatabase(c)` for a
+   * stream, the tracer's span store. The caller closes it. Set by `databaseMiddleware`.
+   */
+  openDatabase?: () => DatabaseHandle
+  /**
+   * The work this request deferred (`platform/deferred.ts`): `deferOrAwait` records every promise
+   * here, and the database middleware closes `db` only once all of them have settled.
+   */
+  deferred?: DeferredWork
   logger: PinoLogger
   requestId: string
   /** Per-request tracer: Langfuse batcher when keys are set, else no-op. Set by `tracerMiddleware`. */
   tracer: Tracer
+  /**
+   * The runtime's capabilities (`src/platform/types.ts`), built per request by the app's
+   * `platformMiddleware`. Read through `platformOf(c)` (`middleware/platform.ts`).
+   */
+  platform: Platform
+  /**
+   * The app's units, the kit's first (`kit.units`), set by `unitsMiddleware`. Read through
+   * `unitsOf(c)` (`middleware/units.ts`).
+   */
+  units?: readonly CoreUnit[]
+  /**
+   * The app's contracts object (`kit.contracts`), set by `contractsMiddleware`. Read through
+   * `contractsOf(c)` (`middleware/contracts.ts`).
+   */
+  contracts?: KitContracts
   /** Set by `authMiddleware`; absent on public routes. */
   auth?: AuthContext
   /**
@@ -112,8 +128,8 @@ export interface AppVariables {
   /**
    * Opt-in from ONE route: this response may be framed by a same-origin page
    * (`middleware/security-headers.ts` then relaxes `X-Frame-Options`/`frame-ancestors` for it
-   * alone). Only a route that has PROVED the content type may set it — `routes/files.ts` checks
-   * `isEmbeddableMimeType(row.contentType)` — because framing is the app shell's one clickjacking
+   * alone). Only a route that has PROVED the content type may set it — `routes/files.ts` sets it
+   * from `openFile` (`services/ai/files.ts`), which checks `isEmbeddableMimeType(row.contentType)` — because framing is the app shell's one clickjacking
    * defence and a path allowlist would relax it for the `text/html` we deliberately download.
    */
   embeddable?: boolean
@@ -121,5 +137,5 @@ export interface AppVariables {
   publicSiteCsp?: string
 }
 
-export type AppEnv = { Bindings: AppBindings; Variables: AppVariables }
+export type AppEnv = { Bindings: RegisteredBindings; Variables: AppVariables }
 export type AppContext = Context<AppEnv>

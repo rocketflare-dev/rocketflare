@@ -22,37 +22,48 @@
  * shape a plugin can get subtly wrong.
  */
 
-import type { AgentKey } from '@rocketflare/shared/ai/agents'
 import type { AiProvider } from '@rocketflare/shared/ai/config'
 import type { PromptKey } from '@rocketflare/shared/ai/prompts'
+import type { AgentKey, RunSubject } from '@rocketflare/shared/kit/agents'
 import type { MembershipRole } from '@rocketflare/shared/tenants'
 import type { AccessScope } from '../../api/services/access-sql'
 import type { AgentDecide } from '../../api/services/agents/decisions'
-import type {
-  AgentContext,
-  AgentDefinition,
-  AgentInterruptAnswer,
-  AgentInterruptAsk,
-} from '../../api/services/agents/registry'
-import type { AgentToolContext, ToolRequester } from '../../api/services/agents/tools'
-import { noRequesterUrls } from '../../api/services/agents/tools/requester-urls'
+import {
+  type AgentContext,
+  type AgentDefinition,
+  type AgentDirectory,
+  type AgentInterruptAnswer,
+  type AgentInterruptAsk,
+  agentDefinitions,
+} from '../../api/services/agents/definition'
 import type {
   CallStructuredToolOptions,
   RunToolLoopOptions,
   Tool,
   ToolLoopResult,
 } from '../../api/services/ai/agent-loop'
-import { callStructuredTool, runToolLoop, toolInputSchema } from '../../api/services/ai/agent-loop'
+import {
+  callStructuredTool,
+  runToolLoop,
+  ToolLoopAdmission,
+  toolInputSchema,
+} from '../../api/services/ai/agent-loop'
 import { AiNotConfiguredError } from '../../api/services/ai/errors'
+import type { AgentToolContext as CoreAgentToolContext } from '../../api/services/ai/tools'
+import { noRequesterUrls } from '../../api/services/ai/tools/requester-urls'
 import { recordUsage } from '../../api/services/ai/usage'
 import type { TenantEmit } from '../../api/services/events/types'
 import { tenantFeatures } from '../../api/services/features'
+import type { ToolRequester } from '../../api/services/member-ability'
 import type { StorageService } from '../../api/services/storage'
+import { roleMatrixIfAny } from '../../permissions/abilities'
+import type { Actor } from '../../permissions/actor'
 import { unitRoleOf } from '../../permissions/domains'
+import { kitRoles, roleProperties } from '../../permissions/roles'
 import type { AbilityCheck } from './auth'
 import { tenantEmitter } from './emit'
 import { filesStorage } from './storage'
-import type { Database, PluginBindings, PluginConfig, PluginContext } from './types'
+import type { Database, PluginBindings, PluginConfig, PluginContext, PluginPlatform } from './types'
 
 export type {
   AgentDecide,
@@ -64,21 +75,32 @@ export type {
 } from '../../api/services/agents/decisions'
 export type {
   AgentContext,
-  AgentDefinition,
+  AgentEvent,
   AgentInterruptAnswer,
   AgentInterruptAsk,
-} from '../../api/services/agents/registry'
-export type { AgentToolContext, ToolRequester } from '../../api/services/agents/tools'
+  OnceOptions,
+} from '../../api/services/agents/definition'
+export type { MapOptions } from '../../api/services/agents/fanout'
+// The types a tool's, a loop's or an agent's own signatures name: a plugin writing one names
+// them too (the call a handler is told about, a loop's steps, asks and limits, the authoriser).
 export type {
+  InterruptRequest,
   McpToolAnnotations,
   McpToolScope,
+  StreamingToolCall,
   Tool,
   ToolApproval,
+  ToolAuthorization,
+  ToolCallInfo,
+  ToolCallToAuthorize,
   ToolLoopCheckpoint,
+  ToolLoopExhaustion,
   ToolLoopResult,
+  ToolLoopStep,
   ToolMcpOptions,
   ToolSurface,
 } from '../../api/services/ai/agent-loop'
+export type { EgressGuard } from '../../api/services/ai/egress-guard'
 /**
  * The retrieval primitives, for a plugin that searches a corpus of its own the way the kit
  * searches `chunks`: `anyTermTsquery` (the lexical half's ANY-word tsquery), `candidatePoolSize`
@@ -86,6 +108,38 @@ export type {
  */
 export type { FusedItem } from '../../api/services/ai/fusion'
 export { anyTermTsquery, candidatePoolSize, fuseByRank } from '../../api/services/ai/fusion'
+export type { ChatMessage, StopReason } from '../../api/services/ai/types'
+export type { UsageInput } from '../../api/services/ai/usage'
+/**
+ * What a unit's `tools(ctx)` builder is handed: the runtime's tool context, as the plugin surface
+ * publishes it. Every context the kit builds carries `platform`; a plugin that assembles one by
+ * hand (a test calling its own builder) may leave it out, and `toolCtx` from `@/plugins/api` then
+ * supplies the app's.
+ */
+export type AgentToolContext = Omit<CoreAgentToolContext, 'platform' | 'units' | 'contracts'> & {
+  /**
+   * What the kit's tools run on. Always present on a context the kit built.
+   *
+   * @deprecated No replacement: optional only so a hand-built context without it still compiles; pass it (the
+   * testkit's `makeToolCtx` does). It becomes required at 1.0.
+   */
+  platform?: CoreAgentToolContext['platform']
+  /**
+   * The app's units. Always present on a context the kit built.
+   *
+   * @deprecated No replacement: optional only so a hand-built context without it still compiles;
+   * `toolCtx` from `@/plugins/api` then supplies the app's. It becomes required at 1.0.
+   */
+  units?: CoreAgentToolContext['units']
+  /**
+   * The app's contracts. Always present on a context the kit built.
+   *
+   * @deprecated No replacement: optional only so a hand-built context without it still compiles;
+   * `toolCtx` from `@/plugins/api` then supplies the app's. It becomes required at 1.0.
+   */
+  contracts?: CoreAgentToolContext['contracts']
+}
+export type { ToolRequester } from '../../api/services/member-ability'
 /** A tool whose input schema failed to convert is a tool the model cannot see — fail loudly. */
 /** Ledger one model call (`ai_usage`). `feature` is `<plugin id>:<what>` or `agent:<key>`. */
 /** 503 `ai_not_configured` — throw it BEFORE any row is written or any stream opens. */
@@ -149,6 +203,17 @@ export interface ToolCtx {
   unitRole: MembershipRole | null
   /** Admin-level inside this unit (a global admin always is); `false` with no requester. */
   isUnitAdmin: boolean
+  /**
+   * Who the tools act for: the chatting person, the MCP client's person, or the run's actor (its
+   * requester while they still hold access, else its unit's system actor). Pass it on to what
+   * records (`recordActivityAs`) or reads as the caller (`searchKnowledgeAs`). Read it; never build
+   * one.
+   *
+   * @deprecated No replacement: optional only so a context a plugin assembles by hand (a test's)
+   * still compiles; every context the kit builds for tools that run carries it. It becomes
+   * required at 1.0.
+   */
+  actor?: Actor
 }
 
 /** One lazy read, shared by every call of the returned function. */
@@ -160,8 +225,11 @@ function once<T>(read: () => Promise<T>): () => Promise<T> {
   }
 }
 
-/** Adapt the runtime's tool context. The only place a plugin's tools name a core internal. */
-export function toolCtx(ctx: AgentToolContext): ToolCtx {
+/**
+ * Adapt the runtime's tool context. The only place a plugin's tools name a core internal. The
+ * context must carry its `platform`: `toolCtx` from `@/plugins/api` fills a hand-built one's.
+ */
+export function toolCtx(ctx: CoreAgentToolContext): ToolCtx {
   return {
     db: ctx.db,
     config: ctx.cfg,
@@ -171,26 +239,31 @@ export function toolCtx(ctx: AgentToolContext): ToolCtx {
     can: ctx.can ?? (() => false),
     ...(ctx.maxDocumentChars !== undefined && { maxDocumentChars: ctx.maxDocumentChars }),
     requesterUrls: ctx.requesterUrls ?? noRequesterUrls(),
-    storage: () => filesStorage(ctx.env as PluginBindings),
+    storage: () => filesStorage(ctx.platform.storage),
     // The caller's resolved flags when it has them (chat, MCP); otherwise the tenant's, read once.
     features: ctx.features
       ? async () => ctx.features as readonly string[]
-      : once(() => tenantFeatures(ctx.db, ctx.cfg, ctx.scope.tenantId)),
+      : once(() => tenantFeatures(ctx.db, ctx.cfg, ctx, ctx.scope.tenantId)),
     requester: ctx.requester ?? null,
     ...unitRoleFor(ctx),
+    ...(ctx.actor !== undefined && { actor: ctx.actor }),
   }
 }
 
-/** The requester's role in `ctx.unitId` (a requester's `isAdmin` already folds in a global admin). */
-function unitRoleFor(ctx: AgentToolContext): {
+/**
+ * The requester's role in `ctx.unitId`, and whether it sees every row there (`seesAllRows` of that
+ * role in the app's matrix; a requester's `isAdmin` already folds in a global admin). The kit's
+ * default matrix answers a hand-built context with no units.
+ */
+function unitRoleFor(ctx: CoreAgentToolContext): {
   unitRole: MembershipRole | null
   isUnitAdmin: boolean
 } {
   const requester = ctx.requester
   if (!requester) return { unitRole: null, isUnitAdmin: false }
   const unitRole = unitRoleOf(requester.role, requester.domainRoles, ctx.unitId)
-  const isUnitAdmin =
-    requester.isAdmin || unitRole === 'owner' || unitRole === 'admin' || unitRole === 'support'
+  const roles = roleMatrixIfAny(ctx.units) ?? kitRoles
+  const isUnitAdmin = requester.isAdmin || roleProperties(roles, unitRole).seesAllRows
   return { unitRole, isUnitAdmin }
 }
 
@@ -238,8 +311,27 @@ export interface AgentCtx<Input = unknown> {
   runId: string
   /** Who asked; null for a system-triggered run. */
   userId: string | null
+  /**
+   * Who the run acts as: the person who asked while they still hold access, else its unit's
+   * system actor. Read it; never build one.
+   *
+   * @deprecated No replacement: optional only so a context a plugin assembles by hand (a test's)
+   * still compiles; the runtime always sets it. It becomes required at 1.0.
+   */
+  actor?: Actor
+  /**
+   * The record the run is about (`{ type, id }`), named when it was started; null for none. The
+   * kit nudges it on each state change of the run, to the people who may see the run.
+   */
+  subject: RunSubject | null
   /** Already validated against the agent's own `inputSchema`, twice: at enqueue and before `run()`. */
   input: Input
+  /**
+   * Refresh this organisation's screens of one of YOUR entities — `entity.changed { entity, id }`,
+   * sent at once. `entity` is in your unit's namespace (`<id>:<name>`, the query-key root); any
+   * other throws, as a bug. Carries no data: the screens re-query.
+   */
+  nudge(entity: string, id?: string): void
   /** The built-in knowledge tools plus every installed plugin's, bound to this run's scope. */
   tools: Tool[]
   /**
@@ -327,7 +419,7 @@ export interface AgentCtx<Input = unknown> {
 /** `runToolLoop` minus what the runtime supplies. */
 export type PluginToolLoopOptions = Omit<
   RunToolLoopOptions,
-  'model' | 'maxTokens' | 'approvals' | 'runApproved' | 'journal'
+  'model' | 'maxTokens' | 'approvals' | 'runApproved' | 'journal' | 'admission'
 > & { maxTokens?: number }
 
 /** `callStructuredTool` minus what the runtime supplies. */
@@ -338,6 +430,16 @@ export type PluginStructuredOptions<T> = Omit<
   maxTokens?: number
 }
 
+/** What {@link agentCtx} does with a context the runtime did not build. */
+interface AgentCtxOptions {
+  /**
+   * The admission for a context that carries none (`ctx.admission` is not one the runtime built):
+   * a real judgement of the loop's tools, never an open one. Without it such a loop is refused
+   * (`tool_loop_unadmitted`). The app's `agentCtx` (`@/plugins/api`) supplies it.
+   */
+  admitOutsideRuntime?: () => Promise<ToolLoopAdmission>
+}
+
 /**
  * Adapt the runtime's `AgentContext`.
  *
@@ -345,7 +447,17 @@ export type PluginStructuredOptions<T> = Omit<
  * and `cfg`. An agent that needs the raw client is an agent doing something the loop does not
  * cover, and that is a conversation to have rather than a field to expose by default.
  */
-export function agentCtx<Input>(ctx: AgentContext<Input>): AgentCtx<Input> {
+export function agentCtx<Input>(
+  ctx: AgentContext<Input>,
+  options: AgentCtxOptions = {}
+): AgentCtx<Input> {
+  // The run's own admission when the runtime built this context; otherwise the caller's judgement
+  // of the loop, or none at all, which `runToolLoop` refuses before anything runs.
+  const admission = async (): Promise<ToolLoopAdmission> => {
+    const given: unknown = ctx.admission
+    if (ToolLoopAdmission.is(given) || !options.admitOutsideRuntime) return ctx.admission
+    return options.admitOutsideRuntime()
+  }
   return {
     db: ctx.db,
     config: ctx.cfg,
@@ -354,11 +466,14 @@ export function agentCtx<Input>(ctx: AgentContext<Input>): AgentCtx<Input> {
     tenantId: ctx.tenantId,
     runId: ctx.runId,
     userId: ctx.userId,
+    ...(ctx.actor && { actor: ctx.actor }),
+    subject: ctx.subject ?? null,
     input: ctx.input,
+    nudge: (entity, id) => ctx.nudge(entity, id),
     tools: ctx.tools,
-    storage: () => filesStorage(ctx.env as PluginBindings),
+    storage: () => filesStorage(ctx.platform.storage),
     emit: tenantEmitter(
-      { db: ctx.db, config: ctx.cfg, logger: ctx.logger, env: ctx.env as PluginBindings },
+      { db: ctx.db, logger: ctx.logger, platform: ctx.platform, units: ctx.units },
       ctx.tenantId
     ),
     prompt: vars => ctx.prompt(vars),
@@ -370,23 +485,27 @@ export function agentCtx<Input>(ctx: AgentContext<Input>): AgentCtx<Input> {
     decide: ctx.decide,
     spawn: (key, agentKey, input) => ctx.spawn(key, agentKey, input),
     interrupt: ask => ctx.interrupt(ask),
-    chatModel: { provider: ctx.chat.client.provider, model: ctx.chat.model },
-    toolLoop: options =>
+    // Read when asked, never here: an agent that calls no model runs with no provider at all.
+    get chatModel() {
+      return { provider: ctx.chat.client.provider, model: ctx.chat.model }
+    },
+    toolLoop: async loop =>
       runToolLoop(ctx.chat.client, {
-        ...options,
+        ...loop,
         model: ctx.chat.model,
-        maxTokens: options.maxTokens ?? ctx.chat.maxOutputTokens,
+        maxTokens: loop.maxTokens ?? ctx.chat.maxOutputTokens,
         approvals: ctx.approvals,
         runApproved: ctx.once,
         journal: ctx.journal,
-        signal: options.signal ?? ctx.signal,
+        admission: await admission(),
+        signal: loop.signal ?? ctx.signal,
       }),
-    structured: options =>
+    structured: call =>
       callStructuredTool(ctx.chat.client, {
-        ...options,
+        ...call,
         model: ctx.chat.model,
-        maxTokens: options.maxTokens ?? ctx.chat.maxOutputTokens,
-        signal: options.signal ?? ctx.signal,
+        maxTokens: call.maxTokens ?? ctx.chat.maxOutputTokens,
+        signal: call.signal ?? ctx.signal,
       }),
   }
 }
@@ -397,15 +516,22 @@ export function agentCtx<Input>(ctx: AgentContext<Input>): AgentCtx<Input> {
  * front instead of failing inside a run. A function-scope import, for the barrel cycle `./agent-runs`
  * explains: `services/ai/resolve` reads the prompt registry, which reads the plugin barrel.
  */
-export async function chatModelAvailable(
-  ctx: Pick<PluginContext, 'db' | 'config' | 'env'>,
+export async function chatModelAvailableWith(
+  ctx: Pick<PluginContext, 'db' | 'config'> & { platform: Pick<PluginPlatform, 'ai'> },
   tenantId: string,
   promptKey: string
 ): Promise<boolean> {
   const { planChat, platformChat } = await import('../../api/services/ai/resolve')
   const { config: row } = await planChat(ctx.db, tenantId, promptKey as PromptKey)
-  return row !== undefined || platformChat(ctx.config, ctx.env) !== null
+  return row !== undefined || platformChat(ctx.config, ctx.platform) !== null
 }
+
+/**
+ * What `chatModelAvailable` reads of its context: as `searchKnowledge`'s (`./knowledge`), its own
+ * `platform` when the kit built it, the app's in its place when a plugin assembled it by hand.
+ */
+export type ChatModelContext = Pick<PluginContext, 'db' | 'config' | 'env'> &
+  Partial<Pick<PluginContext, 'platform'>>
 
 /** A plugin's agent, as `ServerPlugin.agents` takes it. */
 export type PluginAgent<Input = unknown, Output = unknown> = AgentDefinition<Input, Output>
@@ -418,14 +544,15 @@ export interface AgentSummary {
 }
 
 /**
- * Every registered agent — the kit's and every installed plugin's — as `{ key, title, description }`,
- * the same catalogue `GET /api/agents` serves. For a plugin that lists or searches agents (a
- * command palette); the caller decides who may see it (`read AgentRun` is the kit's guard).
- *
- * Loaded at CALL time: the registry reads the server barrel, which must stay off `@/plugins/api`'s
- * load path (`tests/config/plugin-api-load-order.test.ts`).
+ * Every agent of a directory — the kit's and every installed plugin's — as `{ key, title,
+ * description }`, the same catalogue `GET /api/agents` serves. Published as `listAgents()` by the
+ * shell barrel (`./index.ts`), which hands it the app's directory; the caller decides who may see
+ * it (`read AgentRun` is the kit's guard).
  */
-export async function listAgents(): Promise<readonly AgentSummary[]> {
-  const { listAgentInfo } = await import('../../api/services/agents/registry')
-  return listAgentInfo().map(a => ({ key: a.key, title: a.title, description: a.description }))
+export function listAgentsIn(agents: AgentDirectory): readonly AgentSummary[] {
+  return agentDefinitions(agents).map(({ meta }) => ({
+    key: meta.key,
+    title: meta.title,
+    description: meta.description,
+  }))
 }

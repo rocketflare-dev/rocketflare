@@ -4,20 +4,19 @@
  * from the values when the builder could be called, statically when it could not. Kit-only: it
  * pins the kit's own tool list, which a copy extends.
  */
+
 import { describe, expect, it } from 'vitest'
-import {
-  coreToolUnit,
-  pluginToolUnits,
-  readToolEgress,
-  type ToolUnit,
-} from '@/api/services/agents/tools/egress'
 import type { Tool } from '@/api/services/ai/agent-loop'
+import { readToolEgress, stubToolContext, type ToolUnit } from '@/api/services/ai/tools/egress'
+import { coreToolUnit, pluginToolUnits } from '@/api/services/ai/tools/tool-units'
+import { loadConfig } from '@/config'
 import {
   declaredToolEgress,
   declaresToolBuilder,
   egressProblems,
   stringConstants,
 } from '../../../../scripts/lib/plugin-lib.mjs'
+import { testHost } from '../helpers/entry-points'
 
 /**
  * The plugins and example domains the kit itself ships. CI also installs published plugins, which
@@ -27,11 +26,11 @@ const KIT_PLUGINS = new Set(['example-feature', 'example-hr', 'example-sales'])
 
 describe("the kit's own tools", () => {
   it('every one answers egress and readsContent', async () => {
-    const plugins = pluginToolUnits()
-    const report = await readToolEgress([
-      coreToolUnit(plugins),
-      ...plugins.filter(u => KIT_PLUGINS.has(u.id)),
-    ])
+    const plugins = pluginToolUnits(testHost.units)
+    const report = await readToolEgress(
+      [coreToolUnit(plugins), ...plugins.filter(u => KIT_PLUGINS.has(u.id))],
+      stubToolContext(testHost, loadConfig)
+    )
     expect(report.unreadable).toEqual([])
     expect(report.tools.length).toBeGreaterThanOrEqual(5)
     for (const t of report.tools) {
@@ -99,7 +98,7 @@ describe('plugin check — egress', () => {
     const problems = egressProblems(report, declarations)
     expect(problems.map(p => `${p.severity}:${p.unit}:${p.tool}:${p.file}`)).toEqual([
       'fail:gamma:gamma_list:g.ts',
-      'fail:core:app_tool:apps/web/src/api/services/agents/tools/index.ts',
+      'fail:core:app_tool:apps/web/src/api/services/ai/tools/index.ts',
       'fail:delta:delta_send:d.ts',
     ])
     expect(problems[0]?.fix).toMatch(/send your data outside your organisation/)
@@ -137,7 +136,7 @@ describe('plugin check — egress', () => {
   }
 
   it('counts every statically defined tool a gated builder did not return', async () => {
-    const report = await readToolEgress([gated])
+    const report = await readToolEgress([gated], stubToolContext(testHost, loadConfig))
     expect(report.tools).toEqual([])
     expect(report.unreadable).toEqual([])
     expect(report.units).toEqual([{ kind: 'plugin', unit: 'gated', builder: true, returned: 0 }])

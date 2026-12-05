@@ -23,27 +23,22 @@ import {
   TrashIcon,
 } from '@heroicons/react/24/outline'
 import {
-  DOCUMENT_UPLOAD_ACCEPT,
   type Document,
   type DocumentStatus,
   documentPath,
   documentSourceLabel,
   documentTypeLabel,
-  INGEST_TEXT_MAX_CHARS,
-  ingestTextRequestSchema,
-  uploadDocumentFieldsSchema,
 } from '@rocketflare/shared/ai/embeddings'
-import { filePath, MAX_UPLOAD_BYTES } from '@rocketflare/shared/files'
-import type { ResourceVisibility } from '@rocketflare/shared/groups'
-import { type FormEvent, type ReactNode, useRef, useState } from 'react'
+import { filePath } from '@rocketflare/shared/files'
+import { type ReactNode, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
+import { IngestTextForm } from '@/ui/components/documents/IngestTextForm'
+import { UploadDocumentForm } from '@/ui/components/documents/UploadDocumentForm'
+import { instanceOf } from '@/ui/components/permissions/AbilityContext'
 import {
   AccessBadge,
-  AccessPicker,
   ConfirmModal,
   EmptyState,
-  FieldError,
-  fieldErrorFor,
   PageHeader,
   PaginationControls,
   SectionPanel,
@@ -53,19 +48,12 @@ import {
   VisibilityModal,
 } from '@/ui/components/shared'
 import { useAuth } from '@/ui/hooks/useAuth'
-import {
-  useDeleteDocument,
-  useDocuments,
-  useIngestText,
-  useRetryDocument,
-  useUploadDocument,
-  validateDocumentUpload,
-} from '@/ui/hooks/useDocuments'
-import { useGroups, useMyGroups, useSetDocumentVisibility } from '@/ui/hooks/useGroups'
+import { useDeleteDocument, useDocuments, useRetryDocument } from '@/ui/hooks/useDocuments'
+import { useSetDocumentVisibility } from '@/ui/hooks/useGroups'
 import { useMyReviewCount } from '@/ui/hooks/useKnowledge'
 import { useNavGuard } from '@/ui/hooks/useNavGuard'
 import { usePermissions } from '@/ui/hooks/usePermissions'
-import { showToast } from '@/ui/lib/api-client'
+import { useShareableGroups } from '@/ui/hooks/useShareableGroups'
 import { KNOWLEDGE_FACTS_GUARD } from '@/ui/lib/feature-guards'
 import { formatDateTime, timeAgoShort } from '@/ui/lib/format'
 import {
@@ -81,15 +69,13 @@ import {
 import { FACTS_VIEW_PARAMS, FactsBrowser } from './FactsBrowser'
 import { ReviewList } from './ReviewList'
 
-type Issue = { path: PropertyKey[]; message: string }
-
 const STATUS_LABELS: Record<DocumentStatus, string> = {
   pending: 'Indexing',
   indexed: 'Indexed',
   failed: 'Failed',
 }
 
-/** `.status-badge` tones from index.css: pending → info, indexed → success, failed → error. */
+/** `.status-badge` tones from styles/kit.css: pending → info, indexed → success, failed → error. */
 const STATUS_TONE: Record<DocumentStatus, string> = {
   pending: 'pending',
   indexed: 'completed',
@@ -104,7 +90,7 @@ export default function DocumentsPage() {
       icon: <PencilSquareIcon className="w-4 h-4" />,
       content: (
         <SectionPanel title="Paste text" description="Paste text to make it searchable.">
-          <IngestForm />
+          <IngestTextForm />
         </SectionPanel>
       ),
     },
@@ -117,7 +103,7 @@ export default function DocumentsPage() {
           title="Upload a document"
           description="PDF, Office, HTML, Markdown and text files are converted and indexed."
         >
-          <UploadForm />
+          <UploadDocumentForm />
         </SectionPanel>
       ),
     },
@@ -209,302 +195,6 @@ function ViewSwitch({
 }
 
 /**
- * The groups this person may share with: every group in the tenant for an admin, their own
- * for a member — exactly what `resolveRequestedVisibility` will accept from them, so the picker
- * cannot offer something the save would refuse.
- */
-function useShareableGroups() {
-  const { can } = usePermissions()
-  const isAdmin = can('manage', 'Group')
-  const all = useGroups(undefined, isAdmin)
-  const mine = useMyGroups()
-  return isAdmin ? (all.data?.items ?? []) : (mine.data?.items ?? [])
-}
-
-function IngestForm() {
-  const ingest = useIngestText()
-  const { tenant } = useAuth()
-  const available = useShareableGroups()
-  const [title, setTitle] = useState('')
-  const [text, setText] = useState('')
-  const [source, setSource] = useState('')
-  const [access, setAccess] = useState<{ visibility: ResourceVisibility; groupIds: string[] }>({
-    visibility: 'tenant',
-    groupIds: [],
-  })
-  const [issues, setIssues] = useState<Issue[] | undefined>()
-  const over = text.length > INGEST_TEXT_MAX_CHARS
-  // What the last add did, beside the button: toasts are for errors only
-  const [notice, setNotice] = useState<string | null>(null)
-
-  const submit = (e: FormEvent) => {
-    e.preventDefault()
-    const parsed = ingestTextRequestSchema.safeParse({
-      title,
-      text,
-      source: source.trim() ? source : undefined,
-      visibility: access.visibility,
-      groupIds: access.groupIds,
-    })
-    if (!parsed.success) return setIssues(parsed.error.issues)
-    setIssues(undefined)
-    setNotice(null)
-    ingest.mutate(parsed.data, {
-      onSuccess: doc => {
-        setNotice(
-          doc.deduplicated
-            ? `"${doc.title}" is already in the knowledge base`
-            : doc.status === 'indexed'
-              ? `"${doc.title}" indexed (${doc.chunkCount} passages)`
-              : `"${doc.title}" queued for indexing`
-        )
-        setTitle('')
-        setText('')
-        setSource('')
-        setAccess({ visibility: 'tenant', groupIds: [] })
-      },
-    })
-  }
-
-  return (
-    <form id="ingest-form" onSubmit={submit} className="space-y-3" noValidate>
-      <div>
-        <label htmlFor="doc-title" className="label text-sm font-medium">
-          Title
-        </label>
-        <input
-          id="doc-title"
-          className="input input-sm w-full"
-          value={title}
-          maxLength={200}
-          onChange={e => setTitle(e.target.value)}
-          disabled={ingest.isPending}
-          aria-invalid={fieldErrorFor(issues, 'title') ? true : undefined}
-        />
-        <FieldError message={fieldErrorFor(issues, 'title')} />
-      </div>
-      <div>
-        <div className="flex items-center justify-between">
-          <label htmlFor="doc-text" className="label text-sm font-medium">
-            Text
-          </label>
-          <span
-            className={`text-xs tabular-nums ${over ? 'text-error' : 'text-muted'}`}
-            aria-live="polite"
-          >
-            {text.length.toLocaleString()} / {INGEST_TEXT_MAX_CHARS.toLocaleString()}
-          </span>
-        </div>
-        <textarea
-          id="doc-text"
-          className={`textarea w-full text-sm leading-relaxed ${over ? 'textarea-error' : ''}`}
-          rows={8}
-          value={text}
-          onChange={e => setText(e.target.value)}
-          disabled={ingest.isPending}
-          aria-invalid={over || fieldErrorFor(issues, 'text') ? true : undefined}
-        />
-        <FieldError message={fieldErrorFor(issues, 'text')} />
-      </div>
-      <div>
-        <label htmlFor="doc-source" className="label text-sm font-medium">
-          Source <span className="text-muted font-normal">(optional)</span>
-        </label>
-        <input
-          id="doc-source"
-          className="input input-sm w-full"
-          placeholder="upload, a URL, a system name…"
-          value={source}
-          maxLength={200}
-          onChange={e => setSource(e.target.value)}
-          disabled={ingest.isPending}
-        />
-        <FieldError message={fieldErrorFor(issues, 'source')} />
-      </div>
-      <AccessPicker
-        idPrefix="ingest"
-        visibility={access.visibility}
-        groupIds={access.groupIds}
-        available={available}
-        tenantName={tenant?.name}
-        onChange={setAccess}
-        disabled={ingest.isPending}
-      />
-      <div className="flex items-center justify-end gap-3">
-        {notice && (
-          <p role="status" className="text-sm text-muted">
-            {notice}
-          </p>
-        )}
-        <button
-          type="submit"
-          className="btn btn-primary btn-sm"
-          disabled={ingest.isPending || over}
-        >
-          {ingest.isPending ? 'Adding…' : 'Add document'}
-        </button>
-      </div>
-    </form>
-  )
-}
-
-const MAX_UPLOAD_MB = Math.round(MAX_UPLOAD_BYTES / (1024 * 1024))
-
-/**
- * Upload a document. The file is checked against the shared allowlist/limit before any
- * request; the server's 415/413 remain the backstop. Text types come back `indexed`; PDF/Office/
- * HTML come back `pending` and the table polls until the `document.convert` job lands.
- */
-function UploadForm() {
-  const upload = useUploadDocument()
-  const { tenant } = useAuth()
-  const available = useShareableGroups()
-  const [access, setAccess] = useState<{ visibility: ResourceVisibility; groupIds: string[] }>({
-    visibility: 'tenant',
-    groupIds: [],
-  })
-  const inputRef = useRef<HTMLInputElement>(null)
-  const [file, setFile] = useState<File | null>(null)
-  const [title, setTitle] = useState('')
-  const [source, setSource] = useState('')
-  const [problem, setProblem] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
-  const [issues, setIssues] = useState<Issue[] | undefined>()
-
-  const onPick = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const picked = e.target.files?.[0] ?? null
-    e.target.value = ''
-    if (!picked) return
-    const message = validateDocumentUpload(picked)
-    setProblem(message)
-    setFile(message ? null : picked)
-  }
-
-  const submit = (e: FormEvent) => {
-    e.preventDefault()
-    if (!file) return setProblem('Choose a file first')
-    const parsed = uploadDocumentFieldsSchema.safeParse({
-      title: title.trim() ? title : undefined,
-      source: source.trim() ? source : undefined,
-      visibility: access.visibility,
-      groupIds: access.groupIds,
-    })
-    if (!parsed.success) return setIssues(parsed.error.issues)
-    setIssues(undefined)
-    setNotice(null)
-    upload.mutate(
-      { file, ...parsed.data },
-      {
-        onSuccess: doc => {
-          if (doc.status === 'failed') showToast(`"${doc.title}" could not be indexed`, 'error')
-          else
-            setNotice(
-              doc.deduplicated
-                ? `"${doc.title}" is already in the knowledge base`
-                : doc.status === 'indexed'
-                  ? `"${doc.title}" indexed (${doc.chunkCount} passages)`
-                  : `"${doc.title}" queued for conversion and indexing`
-            )
-          setFile(null)
-          setTitle('')
-          setSource('')
-          setAccess({ visibility: 'tenant', groupIds: [] })
-        },
-      }
-    )
-  }
-
-  return (
-    <form id="upload-form" onSubmit={submit} className="space-y-3" noValidate>
-      <div>
-        <div className="flex flex-wrap items-center gap-2">
-          <input
-            ref={inputRef}
-            id="doc-file"
-            type="file"
-            accept={DOCUMENT_UPLOAD_ACCEPT}
-            className="hidden"
-            aria-label="Upload document"
-            onChange={onPick}
-            disabled={upload.isPending}
-          />
-          <button
-            type="button"
-            className="btn btn-outline btn-sm"
-            disabled={upload.isPending}
-            onClick={() => inputRef.current?.click()}
-          >
-            Choose file
-          </button>
-          <span className="text-sm truncate max-w-xs" aria-live="polite">
-            {file ? file.name : <span className="text-muted">No file chosen</span>}
-          </span>
-        </div>
-        <p className="text-xs text-muted mt-1">
-          PDF, Word, Excel, OpenDocument, HTML, XML, CSV, JSON, Markdown or text, up to{' '}
-          {MAX_UPLOAD_MB} MB.
-        </p>
-        <FieldError message={problem ?? undefined} />
-      </div>
-      <div>
-        <label htmlFor="upload-title" className="label text-sm font-medium">
-          Title{' '}
-          <span className="text-muted font-normal">(optional — defaults to the filename)</span>
-        </label>
-        <input
-          id="upload-title"
-          className="input input-sm w-full"
-          value={title}
-          maxLength={200}
-          onChange={e => setTitle(e.target.value)}
-          disabled={upload.isPending}
-          aria-invalid={fieldErrorFor(issues, 'title') ? true : undefined}
-        />
-        <FieldError message={fieldErrorFor(issues, 'title')} />
-      </div>
-      <div>
-        <label htmlFor="upload-source" className="label text-sm font-medium">
-          Source <span className="text-muted font-normal">(optional)</span>
-        </label>
-        <input
-          id="upload-source"
-          className="input input-sm w-full"
-          placeholder="a URL, a system name…"
-          value={source}
-          maxLength={200}
-          onChange={e => setSource(e.target.value)}
-          disabled={upload.isPending}
-        />
-        <FieldError message={fieldErrorFor(issues, 'source')} />
-      </div>
-      <AccessPicker
-        idPrefix="upload"
-        visibility={access.visibility}
-        groupIds={access.groupIds}
-        available={available}
-        tenantName={tenant?.name}
-        onChange={setAccess}
-        disabled={upload.isPending}
-      />
-      <div className="flex items-center justify-end gap-3">
-        {notice && (
-          <p role="status" className="text-sm text-muted">
-            {notice}
-          </p>
-        )}
-        <button
-          type="submit"
-          className="btn btn-primary btn-sm"
-          disabled={upload.isPending || !file}
-        >
-          {upload.isPending ? 'Uploading…' : 'Upload document'}
-        </button>
-      </div>
-    </form>
-  )
-}
-
-/**
  * Where a document came from, in words: pasted text, an uploaded file, an agent by name. The blank
  * source of the Paste form is stored as `upload`, so a row without a file there was pasted.
  */
@@ -515,11 +205,10 @@ function sourceLabel(doc: Document): string {
 }
 
 function DocumentsTable() {
-  const { user, tenant } = useAuth()
+  const { tenant } = useAuth()
   const { can } = usePermissions()
   const available = useShareableGroups()
   const setVisibility = useSetDocumentVisibility()
-  const canDeleteAny = can('delete', 'Document')
   const [page, setPage] = useState(1)
   const [status, setStatus] = useState<DocumentStatus | ''>('')
   const documents = useDocuments({ page, status })
@@ -529,10 +218,9 @@ function DocumentsTable() {
   const [sharing, setSharing] = useState<Document | null>(null)
   const rows = documents.data?.items ?? []
 
-  const canDelete = (doc: Document) => canDeleteAny || doc.ownerUserId === user?.id
-  // The same rule the route applies, so the control only appears where the save would succeed.
-  const canManageDocuments = can('manage', 'Document')
-  const canShare = (doc: Document) => canManageDocuments || doc.ownerUserId === user?.id
+  // The same rules the routes apply, on THIS document: the control appears where the call succeeds.
+  const canDelete = (doc: Document) => can('delete', instanceOf('Document', doc))
+  const canShare = (doc: Document) => can('update', instanceOf('Document', doc))
 
   return (
     <SectionPanel

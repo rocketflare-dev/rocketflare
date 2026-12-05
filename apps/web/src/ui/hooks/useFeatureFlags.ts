@@ -8,45 +8,58 @@
  *
  * Overrides are multi-tenant only: with one organisation the platform state already IS that
  * organisation's answer, and the routes answer 404 `tenancy_mode_single`.
+ *
+ * Responses are parsed with the app's flag contracts (`useContracts()`): a flag no unit declares
+ * fails the parse.
  */
+import type { KitContractsSlice } from '@rocketflare/shared/kit/contracts'
+import type {
+  FeatureName,
+  SetTenantOverrideRequest,
+  UpdateFeatureFlagRequest,
+} from '@rocketflare/shared/kit/features'
 import {
-  featureFlagListResponseSchema,
-  type SetTenantOverrideRequest,
-  tenantFeatureOverrideListResponseSchema,
-  type UpdateFeatureFlagRequest,
-} from '@rocketflare/shared/features'
-import type { FeatureName } from '@rocketflare/shared/permissions'
+  clearTenantOverrideRoute,
+  listFeatureFlagsRoute,
+  listFlagOverridesRoute,
+  setTenantOverrideRoute,
+  updateFeatureFlagRoute,
+} from '@rocketflare/shared/routes/admin'
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api } from '@/ui/lib/api-client'
+import { useContracts } from '@/ui/lib/kit-ui'
 import { queryKeys } from '@/ui/lib/query-keys'
+import { callRoute } from '@/ui/lib/route-call'
 
-export function featureFlagsQueryOptions() {
+/** What these hooks parse with: the app's flag contracts (every unit's flag keys). */
+type FeatureContracts = KitContractsSlice<'features'>
+
+export function featureFlagsQueryOptions(contracts: FeatureContracts) {
   return queryOptions({
     queryKey: queryKeys.admin.featureFlags.all,
-    queryFn: () => api.get('/api/admin/feature-flags', { schema: featureFlagListResponseSchema }),
+    queryFn: () => callRoute(listFeatureFlagsRoute, { contracts }),
   })
 }
 
 export function useFeatureFlags() {
-  return useQuery(featureFlagsQueryOptions())
+  const contracts = useContracts()
+  return useQuery(featureFlagsQueryOptions(contracts))
 }
 
 export function useFlagOverrides(key: FeatureName, enabled: boolean) {
+  const contracts = useContracts()
   return useQuery({
     queryKey: queryKeys.admin.featureFlags.overrides(key),
-    queryFn: () =>
-      api.get(`/api/admin/feature-flags/${key}/overrides`, {
-        schema: tenantFeatureOverrideListResponseSchema,
-      }),
+    queryFn: () => callRoute(listFlagOverridesRoute, { params: { key }, contracts }),
     enabled,
   })
 }
 
 export function useUpdateFeatureFlag(key: FeatureName) {
   const queryClient = useQueryClient()
+  const contracts = useContracts()
   return useMutation({
-    mutationFn: (body: UpdateFeatureFlagRequest) =>
-      api.patch(`/api/admin/feature-flags/${key}`, body),
+    mutationFn: (body: UpdateFeatureFlagRequest): Promise<unknown> =>
+      callRoute(updateFeatureFlagRoute, { params: { key }, body, contracts }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.admin.featureFlags.all })
     },
@@ -56,8 +69,11 @@ export function useUpdateFeatureFlag(key: FeatureName) {
 export function useSetTenantOverride(key: FeatureName) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ tenantId, ...body }: SetTenantOverrideRequest & { tenantId: string }) =>
-      api.put(`/api/admin/feature-flags/${key}/overrides/${tenantId}`, body),
+    mutationFn: ({
+      tenantId,
+      ...body
+    }: SetTenantOverrideRequest & { tenantId: string }): Promise<unknown> =>
+      callRoute(setTenantOverrideRoute, { params: { key, tenantId }, body }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.admin.featureFlags.all })
     },
@@ -67,8 +83,8 @@ export function useSetTenantOverride(key: FeatureName) {
 export function useClearTenantOverride(key: FeatureName) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (tenantId: string) =>
-      api.delete(`/api/admin/feature-flags/${key}/overrides/${tenantId}`),
+    mutationFn: (tenantId: string): Promise<unknown> =>
+      callRoute(clearTenantOverrideRoute, { params: { key, tenantId } }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.admin.featureFlags.all })
     },

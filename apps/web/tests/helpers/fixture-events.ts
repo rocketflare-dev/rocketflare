@@ -16,12 +16,11 @@
  *
  * Imported from inside `vi.mock` factories, so it imports nothing at runtime but `zod`.
  */
-import type { AgentKey } from '@rocketflare/shared/ai/agents'
-import type { SharedPlugin } from '@rocketflare/shared/plugins'
+import type { AgentKey } from '@rocketflare/shared/kit/agents'
+import type { SharedPlugin } from '@rocketflare/shared/plugins/types'
 import { z } from 'zod'
-import type { AnyAgentDefinition } from '@/api/services/agents/registry'
+import type { AnyAgentDefinition } from '@/api/services/agents/definition'
 import type { DeliveredEvent, EventContext, EventHandler } from '@/api/services/events/types'
-import type { AnyServerPlugin } from '@/plugins/server'
 
 export const FIXTURE_EVENTS_ID = 'fixture-ev'
 export const THING_HAPPENED = 'fixture-ev.thing.happened'
@@ -39,7 +38,12 @@ export const thingPayloadSchema = z.object({
 export type ThingPayload = z.infer<typeof thingPayloadSchema>
 
 /** What the handlers saw, in order — read and cleared by the tests. */
-export const handled: { handler: string; event: DeliveredEvent; tenantId: string }[] = []
+export const handled: {
+  handler: string
+  event: DeliveredEvent
+  tenantId: string
+  actor?: EventContext['actor']
+}[] = []
 /** Set to make the `flaky` handler throw (a plain error: retried). */
 export const flaky = { fail: false }
 
@@ -74,7 +78,7 @@ const recorder = (name: string): EventHandler => ({
   name,
   handle: async (event: DeliveredEvent, ctx: EventContext) => {
     if (name === 'flaky' && flaky.fail) throw new Error('flaky handler failed')
-    handled.push({ handler: name, event, tenantId: ctx.event.tenantId })
+    handled.push({ handler: name, event, tenantId: ctx.event.tenantId, actor: ctx.actor })
   },
 })
 
@@ -111,17 +115,22 @@ export const fixtureEventsServer = {
     'fixture-ev-bound': prompt('fixture-ev-bound'),
     'fixture-ev-plain': prompt('fixture-ev-plain'),
   },
-} as unknown as AnyServerPlugin
-
-type SharedBarrel = typeof import('@rocketflare/shared/plugins')
-type ServerBarrel = typeof import('@/plugins/server')
-
-export function withFixtureEventsShared(actual: SharedBarrel): SharedBarrel {
-  const plugins = [...actual.sharedPlugins, fixtureEventsShared]
-  return { ...actual, SHARED_PLUGINS: plugins, sharedPlugins: plugins } as unknown as SharedBarrel
 }
 
-export function withFixtureEventsServer(actual: ServerBarrel): ServerBarrel {
+/** The two barrels as `vi.mock` factories receive them: what each fixture is appended to. */
+interface SharedBarrelLike {
+  readonly sharedPlugins: readonly SharedPlugin[]
+}
+interface ServerBarrelLike {
+  readonly serverPlugins: readonly unknown[]
+}
+
+export function withFixtureEventsShared<B extends SharedBarrelLike>(actual: B): B {
+  const plugins = [...actual.sharedPlugins, fixtureEventsShared]
+  return { ...actual, SHARED_PLUGINS: plugins, sharedPlugins: plugins }
+}
+
+export function withFixtureEventsServer<B extends ServerBarrelLike>(actual: B): B {
   const plugins = [...actual.serverPlugins, fixtureEventsServer]
-  return { ...actual, SERVER_PLUGINS: plugins, serverPlugins: plugins } as unknown as ServerBarrel
+  return { ...actual, SERVER_PLUGINS: plugins, serverPlugins: plugins }
 }

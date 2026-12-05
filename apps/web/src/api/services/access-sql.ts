@@ -12,7 +12,7 @@
  * `./access.ts`, so core code is unchanged and only a plugin has to know the distinction.
  */
 import { type SQL, sql } from 'drizzle-orm'
-import { isAdminLevel } from '../middleware/permissions'
+import { seesAllRows } from '../middleware/permissions'
 import type { AuthContext } from '../types'
 
 export interface AccessScope {
@@ -71,8 +71,8 @@ export function sharedWithMyGroups(
  * `createRouter is not a function`. One plugin never showed it — the barrel re-enters a module
  * already in progress and is never re-executed.
  *
- * `isAdminLevel` is safe to reach from here because `middleware/permissions` imports only shared
- * types, `api/types` and the error classes; it touches no barrel.
+ * `seesAllRows` is safe to reach from here because `middleware/permissions` imports only shared
+ * types, `api/types`, the error classes and the pure `permissions/` modules; it touches no barrel.
  */
 export function accessScopeOf(auth: AuthContext): AccessScope {
   if (!auth.tenantId) throw new Error('accessScopeOf: no tenant in the auth context')
@@ -80,7 +80,7 @@ export function accessScopeOf(auth: AuthContext): AccessScope {
     tenantId: auth.tenantId,
     userId: auth.user.id,
     groupIds: auth.groups.map(g => g.id),
-    bypass: isAdminLevel(auth),
+    bypass: seesAllRows(auth),
     // Undefined only on a hand-built auth context (a test's): read as nothing but `core`.
     domains: auth.domains ?? [],
   }

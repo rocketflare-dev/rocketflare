@@ -23,6 +23,7 @@ import { and, eq, isNotNull } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { listArtifacts } from '@/api/services/agents/artifacts'
 import { listInterrupts, resolveInterrupt } from '@/api/services/agents/interrupts'
+import { agentDirectory } from '@/api/services/agents/registry'
 import { enqueueRun, getRun, listEvents, resumeRun } from '@/api/services/agents/runs'
 import { claimStep, executeRun } from '@/api/services/agents/runtime'
 import { parseToolLoopCheckpoint } from '@/api/services/ai/agent-loop'
@@ -33,10 +34,13 @@ import type { ChatClient } from '@/api/services/ai/types'
 import type { Logger } from '@/api/utils/core/logger'
 import { loadConfig } from '@/config'
 import { agentRunEffects, agentRuns, aiUsage, documents } from '@/db/schema'
+import { kitRoles } from '@/permissions/roles'
 import { FakeChatClient, type FakeScript } from '../helpers/ai'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
-import { createTestEnv, type TestEnv } from '../mocks/bindings'
+import { testHost } from '../helpers/entry-points'
+import { testPlatform } from '../helpers/platform'
+import { createTestEnv, type TestEnv, testRuns } from '../mocks/bindings'
 
 const state: { client: ChatClient | null } = { client: null }
 
@@ -62,27 +66,40 @@ function fakeLogger() {
 /** A tenant with one indexed document — what `search_knowledge` will find. */
 async function tenantWithDocument(env: TestEnv) {
   const { user, tenant } = await createTestTenantWithUser(db, 'member')
-  const { document } = await ingestText(db, loadConfig(env), env, {
-    tenantId: tenant.id,
-    userId: user.id,
-    title: 'Onboarding handbook',
-    text: 'Access requests are reviewed by a global admin within two working days.',
-    source: 'test',
-  })
+  const { document } = await ingestText(
+    db,
+    loadConfig(env),
+    testPlatform(env),
+    {
+      tenantId: tenant.id,
+      userId: user.id,
+      title: 'Onboarding handbook',
+      text: 'Access requests are reviewed by a global admin within two working days.',
+      source: 'test',
+    },
+    { units: testHost.units, contracts: testHost.contracts }
+  )
   return { user, tenant, document }
 }
 
 /** Enqueue and run the agent through claim → execute (the workflow steps' bodies). */
 async function runResearch(env: TestEnv, tenantId: string, userId: string, topic: string) {
-  const params = await enqueueRun(db, loadConfig(env), env, {
+  const params = await enqueueRun(db, loadConfig(env), testRuns(env), {
+    units: testHost.units,
+    agents: agentDirectory,
     tenantId,
     agentKey: 'research-topic',
     input: { topic },
     userId,
   }).then(r => ({ runId: r.run.id, tenantId }))
   const logger = fakeLogger()
-  expect(await claimStep(db, env, logger, params)).toBe(true)
-  const outcome = await executeRun(db, loadConfig(env), env, logger, params)
+  expect(await claimStep(db, testPlatform(env), logger, params, { roles: kitRoles })).toBe(true)
+  const outcome = await executeRun(db, loadConfig(env), env, logger, params, {
+    units: testHost.units,
+    contracts: testHost.contracts,
+    platform: testPlatform(env),
+    agents: agentDirectory,
+  })
   return { outcome, runId: params.runId }
 }
 
@@ -110,11 +127,24 @@ async function answerAndReExecute(
     status,
     payload,
     resolvedByUserId: userId,
+    resolvedBy: null,
   })
   await resumeRun(db, tenantId, runId)
   return {
     pending,
-    outcome: await executeRun(db, loadConfig(env), env, fakeLogger(), { runId, tenantId }),
+    outcome: await executeRun(
+      db,
+      loadConfig(env),
+      env,
+      fakeLogger(),
+      { runId, tenantId },
+      {
+        units: testHost.units,
+        contracts: testHost.contracts,
+        platform: testPlatform(env),
+        agents: agentDirectory,
+      }
+    ),
   }
 }
 
@@ -284,15 +314,24 @@ describe('research-topic agent', () => {
       },
       { error: new AiError('unavailable', 'anthropic_compatible', 'provider overloaded') },
     ])
-    const { run } = await enqueueRun(db, loadConfig(env), env, {
+    const { run } = await enqueueRun(db, loadConfig(env), testRuns(env), {
+      units: testHost.units,
+      agents: agentDirectory,
       tenantId: tenant.id,
       agentKey: 'research-topic',
       input: { topic: 'Who reviews access requests?' },
       userId: user.id,
     })
     const params = { runId: run.id, tenantId: tenant.id }
-    expect(await claimStep(db, env, logger, params)).toBe(true)
-    await expect(executeRun(db, loadConfig(env), env, logger, params)).rejects.toThrow(/overloaded/)
+    expect(await claimStep(db, testPlatform(env), logger, params, { roles: kitRoles })).toBe(true)
+    await expect(
+      executeRun(db, loadConfig(env), env, logger, params, {
+        units: testHost.units,
+        contracts: testHost.contracts,
+        platform: testPlatform(env),
+        agents: agentDirectory,
+      })
+    ).rejects.toThrow(/overloaded/)
     expect(first.calls).toHaveLength(2)
 
     // The row is still active and now carries the resume point for the one completed turn.
@@ -317,7 +356,12 @@ describe('research-topic agent', () => {
         usage: { inputTokens: 60, outputTokens: 20 },
       },
     ])
-    const outcome = await executeRun(db, loadConfig(env), env, logger, params)
+    const outcome = await executeRun(db, loadConfig(env), env, logger, params, {
+      units: testHost.units,
+      contracts: testHost.contracts,
+      platform: testPlatform(env),
+      agents: agentDirectory,
+    })
     expect(outcome.status).toBe('succeeded')
 
     // It did NOT replay turn 1: the very first request already carries the stored transcript.
@@ -367,21 +411,28 @@ describe('research-topic agent', () => {
         ],
       },
     ])
-    const { run } = await enqueueRun(db, loadConfig(env), env, {
+    const { run } = await enqueueRun(db, loadConfig(env), testRuns(env), {
+      units: testHost.units,
+      agents: agentDirectory,
       tenantId: tenant.id,
       agentKey: 'research-topic',
       input: { topic: 'Anything?' },
       userId: user.id,
     })
     const params = { runId: run.id, tenantId: tenant.id }
-    expect(await claimStep(db, env, logger, params)).toBe(true)
+    expect(await claimStep(db, testPlatform(env), logger, params, { roles: kitRoles })).toBe(true)
     // A shape an older build might have written, or a corrupted value.
     await db
       .update(agentRuns)
       .set({ checkpoint: { nonsense: true } })
       .where(eq(agentRuns.id, run.id))
 
-    const outcome = await executeRun(db, loadConfig(env), env, logger, params)
+    const outcome = await executeRun(db, loadConfig(env), env, logger, params, {
+      units: testHost.units,
+      contracts: testHost.contracts,
+      platform: testPlatform(env),
+      agents: agentDirectory,
+    })
     expect(outcome.status).toBe('succeeded')
     // Fresh start = the seed only, not a resumed transcript.
     expect(client.calls[0]?.messages.slice(0, 1)).toEqual([

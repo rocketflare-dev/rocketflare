@@ -9,14 +9,16 @@ import { conversationSchema } from '@rocketflare/shared/ai/chat'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { AGENTS, type AnyAgentDefinition } from '@/api/services/agents/registry'
+import type { AnyAgentDefinition } from '@/api/services/agents/definition'
+import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import { claimStep, executeRun } from '@/api/services/agents/runtime'
-import type { AgentToolContext } from '@/api/services/agents/tools'
 import { AiNotConfiguredError } from '@/api/services/ai/errors'
 import { overrideResolveChatForTests } from '@/api/services/ai/resolve'
+import type { AgentToolContext } from '@/api/services/ai/tools'
 import type { Logger } from '@/api/utils/core/logger'
 import { loadConfig } from '@/config'
 import { agentRuns } from '@/db/schema'
+import { kitRoles } from '@/permissions/roles'
 import { agentRunStarter } from '@/plugins/api/agent-runs'
 import type { AnyServerPlugin } from '@/plugins/server'
 import { FakeChatClient } from '../../helpers/ai'
@@ -26,7 +28,9 @@ import {
   sessionCookieHeader,
 } from '../../helpers/auth'
 import { setupTestDatabase } from '../../helpers/db'
+import { testHost } from '../../helpers/entry-points'
 import { FIXTURE_AGENT } from '../../helpers/fixture-agents'
+import { testPlatform } from '../../helpers/platform'
 import { json, request } from '../../helpers/request'
 import { withServerPlugins } from '../../helpers/server-plugins'
 import { createTestEnv, type TestEnv } from '../../mocks/bindings'
@@ -128,8 +132,22 @@ describe('chat: the requester URLs are the person’s own turns', () => {
 
 describe('agent runs: only input a person submitted counts', () => {
   const runAndCapture = async (env: TestEnv, runId: string, tenantId: string) => {
-    expect(await claimStep(db, env, logger(), { runId, tenantId })).toBe(true)
-    await executeRun(db, loadConfig(env), env, logger(), { runId, tenantId })
+    expect(
+      await claimStep(db, testPlatform(env), logger(), { runId, tenantId }, { roles: kitRoles })
+    ).toBe(true)
+    await executeRun(
+      db,
+      loadConfig(env),
+      env,
+      logger(),
+      { runId, tenantId },
+      {
+        units: testHost.units,
+        contracts: testHost.contracts,
+        platform: testPlatform(env),
+        agents: agentDirectory,
+      }
+    )
     return lastUrls()
   }
 
@@ -151,7 +169,15 @@ describe('agent runs: only input a person submitted counts', () => {
   it('a run a plugin started on someone’s behalf has none, whatever its input says', async () => {
     const env = createTestEnv()
     const { user, tenant } = await actor()
-    const start = agentRunStarter({ db, config: loadConfig(env), env, logger: logger() } as never)
+    const start = agentRunStarter({
+      units: testHost.units,
+      contracts: testHost.contracts,
+      db,
+      config: loadConfig(env),
+      env,
+      logger: logger(),
+      platform: testPlatform(env),
+    })
     const { runId } = await start({
       agentKey: FIXTURE_AGENT,
       tenantId: tenant.id,

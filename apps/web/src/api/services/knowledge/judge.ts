@@ -28,15 +28,15 @@ import {
   type DecisionQuestion,
 } from '@rocketflare/shared/ai/decisions'
 import { KNOWLEDGE_USAGE_FEATURES } from '@rocketflare/shared/ai/usage'
-import type { AppConfig } from '../../../config'
-import type { Database } from '../../../db/client'
-import type { ValueVerdict } from '../../../db/schema'
+import type { ValueVerdict } from '../../../db/schema/pkg/ai'
+import type { AiKnowledgeDatabase } from '../../../db/schema/pkg/ai-knowledge-database'
+import type { Platform } from '../../../platform/types'
 import { traceStep } from '../../observability/context'
+import type { AiConfig } from '../ai/config'
 import { AiNotConfiguredError } from '../ai/errors'
 import { type ResolvedDecisions, resolveDecisions } from '../ai/resolve'
-import type { AiEnv } from '../ai/types'
 import { recordUsage } from '../ai/usage'
-import { resolvePrompt } from '../prompts'
+import { type PromptUnit, resolvePrompt } from '../prompts'
 
 /** The prompt key the chat fallback resolves its model and system prompt on. */
 export const KNOWLEDGE_DECIDE_PROMPT_KEY = 'knowledge-decide' as const
@@ -119,7 +119,7 @@ const VALUE_OPTIONS = {
 
 /** The pieces `createKnowledgeJudge` needs; a test passes its own `resolve`. */
 export interface JudgeDeps {
-  db: Database
+  db: AiKnowledgeDatabase
   tenantId: string
   userId: string | null
   resolve: () => Promise<ResolvedDecisions | null>
@@ -285,9 +285,10 @@ export function createKnowledgeJudge(deps: JudgeDeps): KnowledgeJudge {
 
 /** The judge extraction uses: TypeSafe when configured, else the chat model on `knowledge-decide`. */
 export function knowledgeJudgeFor(
-  db: Database,
-  cfg: AppConfig,
-  env: AiEnv,
+  db: AiKnowledgeDatabase,
+  cfg: AiConfig,
+  platform: Pick<Platform, 'ai'>,
+  units: readonly PromptUnit[],
   tenantId: string,
   userId: string | null,
   tenantName: string,
@@ -300,9 +301,9 @@ export function knowledgeJudgeFor(
     logger,
     resolve: async () => {
       try {
-        return await resolveDecisions(db, cfg, env, tenantId, {
+        return await resolveDecisions(db, cfg, platform, tenantId, {
           fallbackPromptKey: KNOWLEDGE_DECIDE_PROMPT_KEY,
-          fallbackSystem: await resolvePrompt(db, tenantId, KNOWLEDGE_DECIDE_PROMPT_KEY, {
+          fallbackSystem: await resolvePrompt(db, units, tenantId, KNOWLEDGE_DECIDE_PROMPT_KEY, {
             appName: cfg.APP_NAME,
             tenantName,
           }),

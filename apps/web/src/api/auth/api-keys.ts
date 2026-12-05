@@ -6,9 +6,17 @@
  */
 import type { MembershipRole, TenantStatus } from '@rocketflare/shared/tenants'
 import { and, eq, isNull, lt, or, sql } from 'drizzle-orm'
-import type { Database } from '../../db/client'
-import { type ApiKey, apiKeys, tenants, tenantUsers, type User, users } from '../../db/schema'
-import { generateApiKey, hashToken } from '../utils/core/hash'
+import type { KitDatabase } from '../../db/client'
+import {
+  type ApiKey,
+  apiKeys,
+  tenants,
+  tenantUsers,
+  type User,
+  users,
+} from '../../db/schema/pkg/core'
+import type { CoreConfig } from '../../kit-config/core'
+import { apiKeyPrefix, generateApiKey, hashToken } from '../utils/core/hash'
 
 export type ApiKeyValidation =
   | {
@@ -20,7 +28,10 @@ export type ApiKeyValidation =
     }
   | { ok: false; reason: 'invalid' | 'revoked' | 'expired' | 'no_membership' }
 
-export async function validateApiKey(db: Database, plaintext: string): Promise<ApiKeyValidation> {
+export async function validateApiKey(
+  db: KitDatabase,
+  plaintext: string
+): Promise<ApiKeyValidation> {
   if (!plaintext || plaintext.length > 256) return { ok: false, reason: 'invalid' }
   const keyHash = await hashToken(plaintext)
   const [row] = await db
@@ -70,7 +81,7 @@ export async function validateApiKey(db: Database, plaintext: string): Promise<A
 }
 
 /** Stamp `last_used_at` — the predicate makes it a no-op within 5 minutes of the last stamp. */
-export async function touchApiKeyUsage(db: Database, keyId: string): Promise<void> {
+export async function touchApiKeyUsage(db: KitDatabase, keyId: string): Promise<void> {
   await db
     .update(apiKeys)
     .set({ lastUsedAt: new Date() })
@@ -90,9 +101,16 @@ export interface MintApiKeyInput {
   expiresAt?: Date | null
 }
 
-/** The ONE way a key comes into existence — `POST /api/keys` and `POST /auth/cli/confirm` use it. */
-export async function mintApiKey(db: Database, input: MintApiKeyInput) {
-  const generated = await generateApiKey()
+/**
+ * The ONE way a key comes into existence — `POST /api/keys` and `POST /auth/cli/confirm` use it.
+ * The key carries the app's prefix (`apiKeyPrefix(cfg)`, from `APP_SLUG`).
+ */
+export async function mintApiKey(
+  db: KitDatabase,
+  cfg: Pick<CoreConfig, 'APP_SLUG'>,
+  input: MintApiKeyInput
+) {
+  const generated = await generateApiKey(apiKeyPrefix(cfg))
   const [row] = await db
     .insert(apiKeys)
     .values({

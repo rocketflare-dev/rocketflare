@@ -25,11 +25,15 @@ import {
   type AgentRunInterrupt,
   aguiReasonFor,
   interruptPayloadSchema,
+  interruptRejectionPayloadSchema,
   rejectionFor,
 } from '@rocketflare/shared/ai/interrupts'
 import { and, asc, eq, inArray } from 'drizzle-orm'
-import type { Database } from '../../../db/client'
-import { type AgentRunInterruptRow, agentRunInterrupts } from '../../../db/schema'
+import type { KitDatabase } from '../../../db/client'
+import { type AgentRunInterruptRow, agentRunInterrupts } from '../../../db/schema/pkg/agents'
+import type { AgentsDatabase } from '../../../db/schema/pkg/agents-database'
+import type { PersonActor } from '../../../permissions/actor'
+import { ValidationError } from '../../utils/core/errors'
 import { type ToolApproval, toolInputSchema } from '../ai/agent-loop'
 import { markNotificationsReadByData } from '../notifications'
 import type { Realtime } from '../realtime'
@@ -44,7 +48,7 @@ export const ASK_NOTIFICATION_TYPE = 'agent_run_awaiting_input'
  * over. Marked read rather than deleted: the list still shows that it was asked.
  */
 function clearAskNotifications(
-  db: Database,
+  db: KitDatabase,
   tenantId: string,
   interruptIds: string[],
   realtime?: Realtime
@@ -116,7 +120,7 @@ function responseSchemaFor(spec: AgentInterruptSpec): Record<string, unknown> | 
  * question somebody is in the middle of reading.
  */
 export async function requestInterrupt(
-  db: Database,
+  db: AgentsDatabase,
   input: RequestInterruptInput
 ): Promise<AgentRunInterruptRow> {
   const toolCallId = input.toolCallId ?? null
@@ -147,7 +151,7 @@ export async function requestInterrupt(
 }
 
 export async function findInterruptByKey(
-  db: Database,
+  db: AgentsDatabase,
   tenantId: string,
   runId: string,
   key: string
@@ -163,7 +167,7 @@ export async function findInterruptByKey(
 }
 
 export async function getInterrupt(
-  db: Database,
+  db: AgentsDatabase,
   tenantId: string,
   runId: string,
   interruptId: string
@@ -180,7 +184,7 @@ export async function getInterrupt(
 
 /** Every ask this run has made, oldest first; narrowed to one status when asked. */
 export function listInterrupts(
-  db: Database,
+  db: AgentsDatabase,
   tenantId: string,
   runId: string,
   status?: AgentInterruptStatus
@@ -206,6 +210,11 @@ export interface ResolveInterruptInput {
   status: 'resolved' | 'cancelled'
   payload?: unknown
   resolvedByUserId: string | null
+  /**
+   * The person answering (`auth.actor`), what `approval.settled` is written as; `null` when the run
+   * engine settles it (a timeout's rejection) — then the run's unit, on behalf of its requester.
+   */
+  resolvedBy: PersonActor | null
   /** Nudges the bells of the people the ask notified (their notifications are marked read). */
   realtime?: Realtime
 }
@@ -215,7 +224,7 @@ export interface ResolveInterruptInput {
  * there first (or it expired), which the route turns into 409 `interrupt_not_pending`.
  */
 export async function resolveInterrupt(
-  db: Database,
+  db: AgentsDatabase,
   input: ResolveInterruptInput
 ): Promise<AgentRunInterruptRow | null> {
   // The answer and its audit row commit together.
@@ -237,7 +246,7 @@ export async function resolveInterrupt(
         )
       )
       .returning()
-    if (settled) await recordApprovals(tx, [settled])
+    if (settled) await recordApprovals(tx, [settled], input.resolvedBy)
     return settled
   })
   if (row) await clearAskNotifications(db, input.tenantId, [row.id], input.realtime)
@@ -249,7 +258,7 @@ export async function resolveInterrupt(
  * cancel, a timeout): a question whose run is over must never sit in somebody's inbox.
  */
 export async function expireInterrupts(
-  db: Database,
+  db: AgentsDatabase,
   tenantId: string,
   runId: string,
   realtime?: Realtime
@@ -266,7 +275,7 @@ export async function expireInterrupts(
         )
       )
       .returning()
-    await recordApprovals(tx, expired)
+    await recordApprovals(tx, expired, null)
     return expired
   })
   await clearAskNotifications(
@@ -287,7 +296,7 @@ export async function expireInterrupts(
  * question that can never be answered, which is the one outcome worse than a refusal.
  */
 export async function approvalsForRun(
-  db: Database,
+  db: AgentsDatabase,
   tenantId: string,
   runId: string
 ): Promise<Map<string, ToolApproval>> {
@@ -433,4 +442,36 @@ export function checkEditedToolInput(spec: AgentInterruptSpec, value: unknown): 
     }
   }
   return issues
+}
+
+// ---- Validating an answer ------------------------------------------------------------------------
+
+/**
+ * Validate a person's answer to an ask before it is stored; returns the parsed payload. A
+ * `resolved` answer validates against `interruptPayloadSchema(spec)` — the SAME function the UI
+ * validates its draft with, so a 400 here is never a surprise — and a `cancelled` one carries a
+ * note and nothing else (400 `validation_failed`, `Invalid answer`).
+ *
+ * The `editedInput` branch is the sharp one: `interruptPayloadSchema` already refuses an edit the
+ * ask did not offer (`tool.allowEdits`), and this then re-checks the edited arguments against the
+ * tool's STORED schema ({@link checkEditedToolInput}, 400 `Invalid edited tool input`). *A client
+ * that can edit tool arguments is a client that can call anything*, so the check is not optional —
+ * and `runHandler` validates once more with the tool's real zod schema before the handler runs,
+ * which is the layer this one is defence in depth for.
+ */
+export function validateAnswer(
+  spec: AgentInterruptSpec,
+  status: 'resolved' | 'cancelled',
+  raw: unknown
+): unknown {
+  const schema =
+    status === 'resolved' ? interruptPayloadSchema(spec) : interruptRejectionPayloadSchema
+  const parsed = schema.safeParse(raw ?? {})
+  if (!parsed.success) throw new ValidationError(parsed.error.issues, 'Invalid answer')
+  const payload = parsed.data as { editedInput?: unknown }
+  if (status === 'resolved' && payload.editedInput !== undefined) {
+    const issues = checkEditedToolInput(spec, payload.editedInput)
+    if (issues.length > 0) throw new ValidationError(issues, 'Invalid edited tool input')
+  }
+  return parsed.data
 }

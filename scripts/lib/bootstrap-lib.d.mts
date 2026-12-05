@@ -22,6 +22,8 @@ export function describeTracing(values: Record<string, string>): string
 export type AiBlockState = 'on' | 'off' | 'absent'
 export function aiBlockState(tomlText: string): AiBlockState
 export function toggleAiBlock(tomlText: string, mode: 'on' | 'off'): string
+/** One warning per toml (path → text) whose `[ai]` binding is commented out or absent. */
+export function aiBindingWarnings(tomls: Record<string, string>): string[]
 
 export function extractSeedKey(stdout: string): string | undefined
 

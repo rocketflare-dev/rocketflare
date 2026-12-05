@@ -7,7 +7,7 @@
  *
  * Nothing is declared for it: it is read off the same evaluated unit list every registry reads
  * (`units/server.ts`) and the tools each builder RETURNS. Two readers, one builder:
- * `GET /api/agents/inventory` (Settings → Domains → Agents and tools, `rocketflare agents
+ * `GET /api/agents/inventory` (Settings → Domains → Agents and tools, the CLI's `agents
  * inventory`) builds it with the admin's own database and every flag on; the gate
  * (`tests/config/tool-governance.test.ts`, `pnpm plugin check` through `scripts/tool-egress.ts`)
  * builds it with the no-database stub context the egress check uses.
@@ -24,17 +24,21 @@ import type {
   UnitInventoryResponse,
 } from '@rocketflare/shared/ai/governance'
 import { CORE_UNIT_ID } from '@rocketflare/shared/domain-grants'
-import { FEATURE_KEYS } from '@rocketflare/shared/features'
-import type { ServerUnit } from '../../../plugins/types'
-import unitDoors from '../../../units/public-functions.json'
-import { serverUnits } from '../../../units/server'
+import type { KitContracts } from '@rocketflare/shared/kit/contracts'
+import type { AppAbility } from '@rocketflare/shared/kit/permissions'
+import type { ConfigLoader } from '../../../platform/host'
+import type { AuthContext } from '../../types'
+import { isGovernedUnit } from '../../units'
+import { assertCan } from '../../utils/core/ability'
 import { TOOL_SURFACES, type Tool } from '../ai/agent-loop'
 import { egressAcceptedReason } from '../ai/egress-guard'
-import { AGENTS, type AnyAgentDefinition, unitOfAgent } from './registry'
-import type { AgentToolContext } from './tools'
-import { buildUnitTools, installedToolUnits, stubToolContext } from './tools/egress'
-import { approvedAlways, assessToolSet, surfaceToolSet } from './tools/governance'
-import { hasApprovalGate } from './tools/surfaces'
+import type { AgentToolContext, ToolSourceUnit } from '../ai/tools'
+import { buildUnitTools, stubToolContext } from '../ai/tools/egress'
+import { approvedAlways, assessToolSet, surfaceToolSet } from '../ai/tools/governance'
+import { hasApprovalGate } from '../ai/tools/surfaces'
+import { installedToolUnits } from '../ai/tools/tool-units'
+import { listAutonomyLimits } from './autonomy-limits'
+import { type AgentDirectory, type AnyAgentEntry, agentDefinitions } from './definition'
 
 /** One tool's facts as the inventory lists them. */
 export function inventoryTool(tool: Tool): InventoryTool {
@@ -54,7 +58,7 @@ export function inventoryTool(tool: Tool): InventoryTool {
 
 /** One agent against the tools it is offered (`ctx.tools`: every unit's agents-surface tools). */
 export function inventoryAgent(
-  agent: AnyAgentDefinition,
+  agent: AnyAgentEntry,
   offered: readonly Tool[],
   tenantMaxAutonomy: InventoryAgent['tenantMaxAutonomy'] = null
 ): InventoryAgent {
@@ -72,20 +76,36 @@ export function inventoryAgent(
 }
 
 /**
- * The functions each unit publishes to the others, with their callers: read from source by
- * `scripts/unit-doors.mjs` into `units/public-functions.json` (a Worker cannot read its source,
- * and a bundled function does not know the name it was exported under). The config test fails
- * when the file no longer matches the source.
+ * The functions one unit publishes to the others, with their callers: read from source by
+ * `scripts/unit-doors.mjs` into the app's `units/public-functions.json` (a Worker cannot read its
+ * source, and a bundled function does not know the name it was exported under), whose `units`
+ * the app hands in. The config test fails when the file no longer matches the source.
  */
-export function publicFunctionsOf(unitId: string): InventoryPublicFunction[] {
-  const door = (unitDoors.units as { unit: string; functions: InventoryPublicFunction[] }[]).find(
-    d => d.unit === unitId
-  )
+interface UnitPublicFunctions {
+  readonly unit: string
+  readonly functions: readonly { readonly name: string; readonly callers: readonly string[] }[]
+}
+
+function publicFunctionsOf(
+  doors: readonly UnitPublicFunctions[],
+  unitId: string
+): InventoryPublicFunction[] {
+  const door = doors.find(d => d.unit === unitId)
   return door ? door.functions.map(f => ({ name: f.name, callers: [...f.callers] })) : []
 }
 
+/**
+ * What the inventory reads from a unit beside its tools: where it is reached from outside the app
+ * shell, and the events its shared half declares.
+ */
+export interface InventorySourceUnit extends ToolSourceUnit {
+  readonly mounts?: readonly unknown[]
+  readonly publicMounts?: readonly unknown[]
+  readonly shared?: { readonly events?: Readonly<Record<string, unknown>> }
+}
+
 /** Where a unit is reached from outside the app shell. */
-function unitSurfaces(unit: ServerUnit | null, tools: readonly Tool[]): string[] {
+function unitSurfaces(unit: InventorySourceUnit | null, tools: readonly Tool[]): string[] {
   const out: string[] = []
   if (unit?.mounts?.length) out.push('api')
   if (unit?.publicMounts?.length) out.push('public')
@@ -95,39 +115,57 @@ function unitSurfaces(unit: ServerUnit | null, tools: readonly Tool[]): string[]
   return out
 }
 
-export interface InventoryOptions {
-  /** The context every builder is called with. Default: the gate's stub (no database). */
-  ctx?: AgentToolContext
-  /** The units to read. Default: every installed one. */
-  units?: readonly ServerUnit[]
-  /** The agents to list, by key. Default: the registry. */
-  agents?: Readonly<Record<string, AnyAgentDefinition>>
+/**
+ * The context every builder is called with: a request's (`ctx`), or the gate's stub (no database),
+ * whose config the app's loader validates (`loadConfig`, `kit.config`).
+ */
+type InventoryToolContext =
+  | { ctx: AgentToolContext; loadConfig?: undefined }
+  | { ctx?: undefined; loadConfig: ConfigLoader }
+
+type InventoryOptions = InventoryToolContext & InventoryOptionsBase
+
+interface InventoryOptionsBase {
+  /**
+   * The app's units (`kit.units`): the governed ones are listed, each with what its builder
+   * returns; the kit's own appear only as `core`, whose tools are the kit's list.
+   */
+  units: readonly InventorySourceUnit[]
+  contracts: KitContracts
+  /** The app's agents (`registry.ts` `agentDirectory`), each listed under the unit that owns it. */
+  agents: AgentDirectory
   /** This organisation's autonomy limits (`autonomy_limits`). Default: none (the gate). */
   limits?: readonly AutonomyLimit[]
+  /**
+   * The app's public functions (`units/public-functions.json` `units`). Default: none listed —
+   * the gate's findings read none.
+   */
+  publicFunctions?: readonly UnitPublicFunctions[]
 }
 
 /** The whole inventory, every set judged. */
-export async function buildInventory(
-  options: InventoryOptions = {}
-): Promise<UnitInventoryResponse> {
-  const units = options.units ?? serverUnits
-  const agents = options.agents ?? AGENTS
-  const built = await buildUnitTools(installedToolUnits(units), options.ctx ?? stubToolContext())
+export async function buildInventory(options: InventoryOptions): Promise<UnitInventoryResponse> {
+  const units = options.units.filter(isGovernedUnit)
+  const agents = options.agents
+  const built = await buildUnitTools(
+    installedToolUnits(units),
+    options.ctx ?? stubToolContext(options, options.loadConfig)
+  )
   const byUnit = new Map(built.map(b => [b.unit.id, b]))
   const all = built.flatMap(b => b.tools ?? [])
   const offered = surfaceToolSet(all, 'agents')
   const limitOf = (scope: AutonomyLimit['scope'], key: string) =>
     options.limits?.find(l => l.scope === scope && l.key === key)?.maxAutonomy ?? null
   const agentsOf = (id: string) =>
-    Object.values(agents)
-      .filter(a => unitOfAgent(a.meta.key) === id)
+    agentDefinitions(agents)
+      .filter(a => agents.unitOf(a.meta.key) === id)
       .map(a => inventoryAgent(a, offered, limitOf('agent', a.meta.key)))
   const readBy = (id: string) => units.filter(u => (u.dependsOn ?? []).includes(id)).map(u => u.id)
 
   const entry = (
     id: string,
     kind: InventoryUnit['kind'],
-    unit: ServerUnit | null
+    unit: InventorySourceUnit | null
   ): InventoryUnit => {
     const b = byUnit.get(id)
     const tools = b?.tools ?? []
@@ -142,11 +180,11 @@ export async function buildInventory(
         tasks.map(task => ({ cron, task: task.name }))
       ),
       events: {
-        emits: Object.keys(unit?.shared.events ?? {}),
+        emits: Object.keys(unit?.shared?.events ?? {}),
         handles: [...new Set((unit?.eventHandlers ?? []).map(h => String(h.event)))],
       },
       surfaces: unitSurfaces(unit, tools),
-      publicFunctions: publicFunctionsOf(id),
+      publicFunctions: publicFunctionsOf(options.publicFunctions ?? [], id),
       tenantMaxAutonomy: limitOf('domain', id),
       assessment: assessToolSet(tools),
       unreadable: b?.error ?? null,
@@ -168,30 +206,66 @@ export async function buildInventory(
 }
 
 /**
- * The context the inventory route builds with: the admin's own database, configuration and
- * bindings, so a builder that reads its settings row answers, but every flag on and every
+ * The context the inventory route builds with: the admin's own database, configuration, bindings
+ * and platform, so a builder that reads its settings row answers, but every flag on and every
  * permission granted, so each returns the most it ever would. The tools are built, never run.
  */
-export function inventoryToolContext(
-  base: Pick<AgentToolContext, 'db' | 'cfg' | 'env'> & {
-    tenantId: string
-    userId: string
-  }
-): AgentToolContext {
+interface InventoryContextBase
+  extends Pick<
+    AgentToolContext,
+    'db' | 'cfg' | 'env' | 'platform' | 'units' | 'contracts' | 'actor'
+  > {
+  tenantId: string
+  userId: string
+}
+
+function inventoryToolContext(base: InventoryContextBase): AgentToolContext {
   return {
     db: base.db,
     cfg: base.cfg,
     env: base.env,
+    platform: base.platform,
+    actor: base.actor,
     scope: { tenantId: base.tenantId, userId: base.userId, groupIds: [], bypass: true },
     can: () => true,
-    features: [...FEATURE_KEYS],
+    features: [...base.contracts.features.FEATURE_KEYS],
     requesterUrls: new Set<string>(),
     requester: { userId: base.userId, role: 'owner', isAdmin: true, groups: [] },
+    units: base.units,
+    contracts: base.contracts,
   }
 }
 
+/**
+ * One organisation's inventory (`GET /api/agents/inventory`): built with {@link inventoryToolContext}
+ * over the admin's own database, with the organisation's autonomy limits beside each set. Admin+
+ * only — it names every tool and what it can reach — so `manage Group` is asserted from `ability`
+ * first (403), the subject Settings → Domains is guarded by.
+ */
+export async function tenantInventory(
+  base: InventoryContextBase &
+    Pick<AuthContext, 'actor'> & {
+      ability: Pick<AppAbility, 'can'>
+      agents: AgentDirectory
+      units: readonly InventorySourceUnit[]
+      contracts: KitContracts
+      /** The app's public functions (`units/public-functions.json` `units`): required here. */
+      publicFunctions: readonly UnitPublicFunctions[]
+    }
+): Promise<UnitInventoryResponse> {
+  assertCan(base.ability, 'manage', 'Group')
+  return buildInventory({
+    agents: base.agents,
+    units: base.units,
+    contracts: base.contracts,
+    publicFunctions: base.publicFunctions,
+    ctx: inventoryToolContext(base),
+    limits: await listAutonomyLimits(base.db, base.tenantId),
+  })
+}
+
 /** What the gate reports for one finding — a set that breaks the trifecta or an agent's ceiling. */
-export interface GovernanceFinding {
+interface GovernanceFinding {
   kind: 'trifecta' | 'autonomy'
   /** The unit, or `chat` / `agents` for a surface's whole set. */
   unit: string

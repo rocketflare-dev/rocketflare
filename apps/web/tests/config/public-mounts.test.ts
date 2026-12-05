@@ -17,11 +17,12 @@ import {
   apiBodyLimit,
   MAX_JSON_BODY_BYTES,
   MAX_PLUGIN_UPLOAD_LIMIT_BYTES,
-  MAX_UPLOAD_PATH_BODY_BYTES,
+  MAX_PUBLIC_MOUNT_BODY_BYTES,
   MULTIPART_OVERHEAD_BYTES,
   pluginUploadLimits,
 } from '@/api/middleware/body-limit'
 import { errorHandler } from '@/api/middleware/error-handler'
+import { platformMiddleware } from '@/api/middleware/platform'
 import {
   mountPublicRoutes,
   PUBLIC_MOUNT_RATE_LIMIT,
@@ -29,8 +30,13 @@ import {
 } from '@/api/middleware/public-mounts'
 import type { AppEnv } from '@/api/types'
 import { createRouter } from '@/api/utils/routes/router'
+import { cloudflareRateLimiter } from '@/platform/cloudflare/rate-limits'
+import { EMPTY_PLATFORM } from '@/platform/types'
 import type { PluginPublicMount } from '@/plugins/types'
 import { MemoryKV } from '../mocks/bindings'
+
+/** What a non-JSON body beneath a deprecated `uploadPaths` prefix may carry (the module's own). */
+const MAX_UPLOAD_PATH_BODY_BYTES = MAX_PUBLIC_MOUNT_BODY_BYTES + MULTIPART_OVERHEAD_BYTES
 
 const OVERRIDE_BYTES = 3 * 1024 * 1024
 
@@ -47,6 +53,11 @@ function echoRouter(): Hono<AppEnv> {
 function hostApp(mounts: readonly PluginPublicMount[]): Hono<AppEnv> {
   const app = createRouter()
   app.onError(errorHandler)
+  // The request's platform, as `api/index.ts` builds it: here only its limiter, over the env's KV.
+  app.use(
+    '*',
+    platformMiddleware(c => ({ ...EMPTY_PLATFORM, rateLimiter: cloudflareRateLimiter(c.env) }))
+  )
   app.use('/api/*', apiBodyLimit({ overrides: publicBodyLimitOverrides(mounts) }))
   mountPublicRoutes(app, mounts)
   app.route('/api/other', echoRouter())

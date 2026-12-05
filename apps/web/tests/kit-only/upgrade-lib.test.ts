@@ -33,6 +33,7 @@ import {
   localEditFor,
   matchesAny,
   parseNote,
+  retiredManual,
   splitDiff,
   stripIndexLines,
   stripKitOnlyHooks,
@@ -79,6 +80,16 @@ describe('the manifest predicate', () => {
     const withoutAgent = ['README.md']
     expect(absentSurfaces(manifest, withoutAgent)).toContain(manifest.surfaces[0]?.id)
     expect(absentSurfaces(manifest, withoutAgent).length).toBe(manifest.surfaces.length)
+  })
+})
+
+describe('retiredManual', () => {
+  it("names the kit's own manual entries the target release dropped, never the copy's", () => {
+    const from = { manual: ['README.md', 'old.kit.json'] }
+    expect(retiredManual(from, { manual: ['README.md'] })).toEqual(['old.kit.json'])
+    expect(retiredManual(from, { manual: ['README.md', 'old.kit.json', 'new.md'] })).toEqual([])
+    expect(retiredManual(null, { manual: [] })).toEqual([])
+    expect(retiredManual(from, {})).toEqual([])
   })
 })
 

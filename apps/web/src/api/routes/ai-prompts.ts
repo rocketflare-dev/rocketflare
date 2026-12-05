@@ -4,100 +4,49 @@
  * them); `PUT /:key` sets an override and `DELETE /:key` reverts to the default (`manage Prompt`,
  * admin+). Unknown keys are 404: the registry is code, not a table.
  *
- * Reads follow the prompt's unit (`canSeePrompt`, `services/prompt-visibility.ts`): a prompt the
- * reader may not see is left out of the list and is the same 404 `prompt_not_found` as an unknown
- * key. `PUT` takes an optional `visibility` for a unit's prompt (400 `invalid_visibility` on a core
- * prompt); a first save without one stamps the unit's access mode (`unitPlacement`).
+ * Thin: one `services/ai/prompt-admin.ts` call per handler with `auth` and the raw key. The
+ * action (asserted before the key, so a 403 precedes the 404), the unit's read rule — a prompt the
+ * reader may not see is the same 404 `prompt_not_found` as an unknown key — the `visibility` rule
+ * (400 `invalid_visibility` on a core prompt) and the activity rows are the service's.
  */
 import { updatePromptRequestSchema } from '@rocketflare/shared/ai/prompts'
-import { CORE_UNIT_ID } from '@rocketflare/shared/domain-grants'
-import { guardPermission } from '../middleware/permissions'
-import { recordActivity } from '../services/activity'
-import { unitPlacement } from '../services/domain-settings'
-import { canSeePrompt } from '../services/prompt-visibility'
+import { unitsOf } from '../middleware/units'
 import {
-  clearPromptOverride,
-  getPrompt,
-  isPromptKey,
-  listPrompts,
-  promptDomain,
-  type RegistryPromptKey,
-  setPromptOverride,
-} from '../services/prompts'
-import type { AppContext } from '../types'
-import { BadRequestError, NotFoundError } from '../utils/core/errors'
+  getPromptAs,
+  listPromptsAs,
+  overridePromptAs,
+  revertPromptAs,
+} from '../services/ai/prompt-admin'
 import { withAuthAndDb } from '../utils/routes/route-helpers'
 import { createRouter } from '../utils/routes/router'
 import { validate } from '../utils/routes/validate'
 
 export const aiPromptsRouter = createRouter()
 
-function keyParam(c: AppContext): RegistryPromptKey {
-  const key = c.req.param('key') ?? ''
-  if (!isPromptKey(key)) throw new NotFoundError(`Unknown prompt: ${key}`, 'prompt_not_found')
-  return key
-}
-
 aiPromptsRouter.get('/', async c => {
   const { db, tenantId, auth } = withAuthAndDb(c)
-  guardPermission(c, 'read', 'Prompt')
-  const items = (await listPrompts(db, tenantId)).filter(p => canSeePrompt(auth, p))
-  return c.json({ items })
+  return c.json(await listPromptsAs({ db, units: unitsOf(c), tenantId, auth }))
 })
 
 aiPromptsRouter.get('/:key', async c => {
   const { db, tenantId, auth } = withAuthAndDb(c)
-  guardPermission(c, 'read', 'Prompt')
-  const key = keyParam(c)
-  const prompt = await getPrompt(db, tenantId, key)
-  if (!canSeePrompt(auth, prompt)) {
-    throw new NotFoundError(`Unknown prompt: ${key}`, 'prompt_not_found')
-  }
-  return c.json(prompt)
+  return c.json(await getPromptAs({ db, units: unitsOf(c), tenantId, auth }, c.req.param('key')))
 })
 
 aiPromptsRouter.put('/:key', validate('json', updatePromptRequestSchema), async c => {
-  const { db, tenantId, user, defer } = withAuthAndDb(c)
-  guardPermission(c, 'manage', 'Prompt')
-  const key = keyParam(c)
-  const { text, visibility } = c.req.valid('json')
-  const domain = promptDomain(key)
-  if (domain === CORE_UNIT_ID && visibility === 'groups') {
-    throw new BadRequestError(
-      'A core prompt is read by every member; only the prompt of a unit can be limited to its groups',
-      'invalid_visibility'
+  const { db, tenantId, auth, defer } = withAuthAndDb(c)
+  return c.json(
+    await overridePromptAs(
+      { db, units: unitsOf(c), tenantId, auth, defer },
+      c.req.param('key'),
+      c.req.valid('json')
     )
-  }
-  const initialVisibility = (await unitPlacement(db, tenantId, domain)).visibility
-  const result = await setPromptOverride(db, tenantId, key, text, user.id, {
-    ...(visibility && { visibility }),
-    initialVisibility,
-  })
-  defer(() =>
-    recordActivity(db, {
-      tenantId,
-      userId: user.id,
-      type: 'prompt.overridden',
-      subjectType: 'Prompt',
-      subjectId: key,
-    })
   )
-  return c.json(result)
 })
 
 aiPromptsRouter.delete('/:key', async c => {
-  const { db, tenantId, user, defer } = withAuthAndDb(c)
-  guardPermission(c, 'manage', 'Prompt')
-  const key = keyParam(c)
-  const result = await clearPromptOverride(db, tenantId, key)
-  defer(() =>
-    recordActivity(db, {
-      tenantId,
-      userId: user.id,
-      type: 'prompt.reverted',
-      subjectType: 'Prompt',
-      subjectId: key,
-    })
+  const { db, tenantId, auth, defer } = withAuthAndDb(c)
+  return c.json(
+    await revertPromptAs({ db, units: unitsOf(c), tenantId, auth, defer }, c.req.param('key'))
   )
-  return c.json(result)
 })

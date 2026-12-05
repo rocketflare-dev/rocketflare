@@ -2,11 +2,15 @@
 /**
  * CLI entry point. Wires commander to the thin command modules; the ONE place that maps
  * errors to exit codes (0 ok · 1 error · 2 not logged in · 3 forbidden) and prints them. Global
- * `--server <url>` and `--json` apply to every command. The bin name comes from `package.json`.
+ * `--server <url>` and `--json` apply to every command. The app's file, not the kit's: it hands
+ * the app's names (its command, env prefix, config directory and API-key prefix) and its
+ * contracts to every command's context.
  */
 import { AUDIT_EVENT_TYPES, type AuditEventType } from '@rocketflare/shared/ai/audit'
+import { contracts } from '@rocketflare/shared/contracts'
 import { Command, InvalidArgumentError } from 'commander'
 import { APP_COMMANDS } from './app'
+import { type CliNames, envNames } from './cli-names'
 import { runActivityList } from './commands/activity'
 import {
   runAgentRunsList,
@@ -30,10 +34,10 @@ import { runMembersList } from './commands/members'
 import { runStatus } from './commands/status'
 import { runTracesList, runTracesShow } from './commands/traces'
 import { runWhoami } from './commands/whoami'
-import { CONFIG_KEYS, DEFAULT_SERVER_URL, ENV } from './config'
+import { CONFIG_KEYS, DEFAULT_SERVER_URL } from './config'
 import { type CommandContext, createContext } from './context'
 import { CliError, exitCodeFor } from './errors'
-import { BIN_NAME, VERSION } from './package-info'
+import { VERSION } from './package-info'
 import { cliPlugins } from './plugins'
 import type { AnyCliPlugin } from './plugins/types'
 import { createLogger } from './utils/logger'
@@ -49,6 +53,19 @@ if (process.env.npm_lifecycle_event === 'cli' && process.env.INIT_CWD) {
   }
 }
 
+/**
+ * The names this CLI runs under. `bin` is `package.json`'s `bin` key; `apiKeyPrefix` is the
+ * server's (`apiKeyPrefix(APP_SLUG)`); the env prefix and the config directory are where a login
+ * already lives, so changing either strands it.
+ */
+const NAMES: CliNames = {
+  bin: 'rocketflare',
+  envPrefix: 'ROCKETFLARE',
+  configDir: '.rocketflare',
+  apiKeyPrefix: 'rocketflare_',
+}
+const ENV = envNames(NAMES)
+
 interface GlobalOptions {
   server?: string
   json?: boolean
@@ -56,8 +73,8 @@ interface GlobalOptions {
 
 const program = new Command()
 program
-  .name(BIN_NAME)
-  .description(`Command-line interface for the ${BIN_NAME} server`)
+  .name(NAMES.bin)
+  .description(`Command-line interface for the ${NAMES.bin} server`)
   .version(VERSION)
   .option(
     '--server <url>',
@@ -79,7 +96,13 @@ function action(handler: (ctx: CommandContext, command: Command) => Promise<void
     const globals = command.optsWithGlobals<GlobalOptions>()
     let ctx: CommandContext | undefined
     try {
-      ctx = await createContext({ server: globals.server, json: globals.json })
+      // The app's contracts: every command (a plugin's and a domain's too) parses with its closed sets.
+      ctx = await createContext({
+        names: NAMES,
+        server: globals.server,
+        json: globals.json,
+        contracts,
+      })
       await handler(ctx, command)
     } catch (error) {
       report(error, ctx)
@@ -89,7 +112,7 @@ function action(handler: (ctx: CommandContext, command: Command) => Promise<void
 }
 
 function report(error: unknown, ctx: CommandContext | undefined): void {
-  const log = ctx?.log ?? createLogger()
+  const log = ctx?.log ?? createLogger({ bin: NAMES.bin })
   if (error instanceof CliError) {
     log.error(error.message)
     if (error.hint) log.hint(error.hint)
@@ -192,6 +215,7 @@ agents
   .description('start a run from a JSON file, or one run per line of a JSONL file')
   .option('--input <file>', 'a JSON file holding one input')
   .option('--batch <file>', 'a JSONL file, one input per line (non-exclusive agents only)')
+  .option('--subject <type:id>', 'the record the run is about, e.g. example-sales:leads:<id>')
   .action(action((ctx, cmd) => runAgentsRun(ctx, cmd.args[0] ?? '', cmd.opts())))
 const agentRuns = agents.command('runs').description('agent runs')
 agentRuns
@@ -208,6 +232,7 @@ agentRuns
     'only runs recorded under this meta.version',
     positiveInt('--agent-version')
   )
+  .option('--subject <type[:id]>', 'only runs about one record, or about records of one type')
   .option('--page <n>', 'page number', positiveInt('--page'))
   .option('--page-size <n>', 'items per page (max 200)', positiveInt('--page-size'))
   .action(action((ctx, cmd) => runAgentRunsList(ctx, cmd.opts())))

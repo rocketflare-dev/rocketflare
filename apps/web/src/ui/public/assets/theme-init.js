@@ -1,5 +1,6 @@
-// Applies the saved theme before React mounts so there is no flash. Only the two known theme names
-// are accepted; anything else falls back to the OS preference, so a stale value can never desync
+// Applies the saved theme before React mounts so there is no flash. Only the two theme names in
+// `THEMES` (ThemeToggle.tsx; fixed in every app, held here by tests/config/theme-names.test.ts) are
+// accepted; anything else falls back to the OS preference, so a stale value can never desync
 // the toggle (ThemeToggle.tsx normalises the same way). A file rather than an inline script because
 // the Worker's CSP refuses inline script, and app navigations can reach the Worker.
 // Set here because a classic script runs before any module: zod otherwise probes `new Function` to

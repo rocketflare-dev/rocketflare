@@ -37,6 +37,7 @@
  * Trust comes from the document (`documentSourceKind`); the reviewer is the person an integration
  * named, else the owner, else null (admins see every item). Nothing here writes a domain column.
  */
+
 import type { TokenUsage } from '@rocketflare/shared/ai/chat'
 import {
   ANSWERABLE_FACT_STATES,
@@ -49,26 +50,30 @@ import {
 import { KNOWLEDGE_USAGE_FEATURES } from '@rocketflare/shared/ai/usage'
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { z } from 'zod'
-import type { AppConfig } from '../../../config'
-import type { Database } from '../../../db/client'
 import {
   chunks,
   type DocumentRow,
   documents,
   knowledgeEntities,
   knowledgeFacts,
-  tenants,
-} from '../../../db/schema'
+} from '../../../db/schema/pkg/ai'
+import type { AiKnowledgeDatabase } from '../../../db/schema/pkg/ai-knowledge-database'
+import type { AiSpendDatabase } from '../../../db/schema/pkg/ai-spend-database'
+import { tenants } from '../../../db/schema/pkg/core'
+import type { HostSlice } from '../../../platform/host'
+import type { Platform } from '../../../platform/types'
 import { activeSpan, traceStep } from '../../observability/context'
 import type { Tracer } from '../../observability/tracer'
-import { traceChatClient, withAgentTrace } from '../../observability/tracing'
+import { withAgentTrace } from '../../observability/tracing'
 import type { Logger } from '../../utils/core/logger'
 import { stripControlChars } from '../../utils/core/text'
-import { type AccessScope, visibleDocuments } from '../access'
+import type { AccessScope } from '../access'
 import { callStructuredTool, StructuredOutputError } from '../ai/agent-loop'
+import type { AiConfig } from '../ai/config'
+import { visibleDocuments } from '../ai/document-visibility'
 import { AiNotConfiguredError } from '../ai/errors'
 import { type ResolvedChat, resolveChat, resolveEmbeddings } from '../ai/resolve'
-import type { AiEnv } from '../ai/types'
+import { traceChatClient } from '../ai/tracing'
 import { addUsage, ZERO_USAGE } from '../ai/types'
 import {
   embedCounted,
@@ -78,7 +83,7 @@ import {
   secondsUntilNextUtcDay,
 } from '../ai/usage'
 import { tenantFeatures } from '../features'
-import { enqueueJob, type JobsQueue } from '../jobs'
+import { enqueueJob, type ValidatedJobs } from '../jobs'
 import { resolvePrompt } from '../prompts'
 import type { Realtime } from '../realtime'
 import { resolveDatePhrase } from './dates'
@@ -327,7 +332,7 @@ const factDocument = (tenantId: string) =>
   and(eq(documents.id, knowledgeFacts.documentId), eq(documents.tenantId, tenantId))
 
 async function knownEntities(
-  db: Database,
+  db: AiKnowledgeDatabase,
   tenantId: string,
   types: readonly string[]
 ): Promise<KnownEntity[]> {
@@ -353,7 +358,7 @@ async function knownEntities(
 }
 
 async function acceptedFactsOf(
-  db: Database,
+  db: AiKnowledgeDatabase,
   tenantId: string,
   entityIds: readonly string[]
 ): Promise<Map<string, string[]>> {
@@ -438,7 +443,7 @@ interface DecidedFact {
 }
 
 async function decidedFactsOf(
-  db: Database,
+  db: AiKnowledgeDatabase,
   tenantId: string,
   documentId: string
 ): Promise<DecidedFact[]> {
@@ -598,19 +603,19 @@ export interface ExtractionReport {
 
 export interface ExtractDeps {
   /** `env.JOBS_QUEUE` — for the next-day re-enqueue when the cap is reached. */
-  jobs?: JobsQueue | null
+  jobs?: ValidatedJobs | null
   /** A trace of its own on this tracer when no span is active (a job passes `ctx.tracer`). */
   tracer?: Tracer
   logger?: Pick<Logger, 'info' | 'warn'>
   /**
-   * Replace the registry (`knowledgeEntityTypes()`). The facts eval registers its corpus's types
+   * Replace the registry (`knowledgeEntityTypes(units)`). The facts eval registers its corpus's types
    * this way; nothing in the app passes it.
    */
   types?: readonly EntityTypeRegistration[]
   now?: () => Date
   /**
    * Where the nudges go once the run has written (`notify.ts`: `knowledge` tenant-wide, the badge
-   * count to the reviewers it moved; a job passes `collectingRealtime(env)` and awaits its
+   * count to the reviewers it moved; a job passes `collectingRealtime(hub)` and awaits its
    * flush). Omitted: no nudge, and no reviewer reads.
    */
   realtime?: Realtime
@@ -648,13 +653,14 @@ const emptyReport = (status: ExtractionReport['status'], reason?: ExtractionRepo
  * failed attempt wrote.
  */
 export async function extractDocumentFacts(
-  db: Database,
-  cfg: AppConfig,
-  env: AiEnv,
+  db: AiKnowledgeDatabase,
+  cfg: AiConfig,
+  platform: Pick<Platform, 'ai'>,
+  host: HostSlice<'features'>,
   input: ExtractInput,
   deps: ExtractDeps = {}
 ): Promise<ExtractionReport> {
-  const run = () => runExtraction(db, cfg, env, input, deps)
+  const run = () => runExtraction(db, cfg, platform, host, input, deps)
   const describe = (r: ExtractionReport) => ({
     output: {
       status: r.status,
@@ -688,9 +694,10 @@ export async function extractDocumentFacts(
 }
 
 async function runExtraction(
-  db: Database,
-  cfg: AppConfig,
-  env: AiEnv,
+  db: AiKnowledgeDatabase,
+  cfg: AiConfig,
+  platform: Pick<Platform, 'ai'>,
+  host: HostSlice<'features'>,
   input: ExtractInput,
   deps: ExtractDeps
 ): Promise<ExtractionReport> {
@@ -704,9 +711,9 @@ async function runExtraction(
   if (input.contentHash && doc.contentHash !== input.contentHash) {
     return emptyReport('skipped', 'content_changed')
   }
-  const types = deps.types ?? knowledgeEntityTypes()
+  const types = deps.types ?? knowledgeEntityTypes(host.units)
   if (types.length === 0) return emptyReport('skipped', 'no_entity_types')
-  if (!(await tenantFeatures(db, cfg, tenantId)).includes(KNOWLEDGE_FACTS_FEATURE)) {
+  if (!(await tenantFeatures(db, cfg, host, tenantId)).includes(KNOWLEDGE_FACTS_FEATURE)) {
     return emptyReport('skipped', 'feature_off')
   }
   if (!(await knowledgeExtractionAllowed(db, cfg, tenantId, now))) {
@@ -728,7 +735,7 @@ async function runExtraction(
 
   let chat: ResolvedChat
   try {
-    chat = await resolveChat(db, cfg, env, tenantId, { promptKey: 'knowledge-extract' })
+    chat = await resolveChat(db, cfg, platform, tenantId, { promptKey: 'knowledge-extract' })
   } catch (err) {
     if (err instanceof AiNotConfiguredError) return emptyReport('skipped', 'no_chat_model')
     throw err
@@ -738,7 +745,7 @@ async function runExtraction(
   report.model = chat.model
   // Whose badge this run can move: the reviewers of the old reading and of its conflicts, read
   // before it goes; `finish` adds the new reading's.
-  const nudging = Boolean(deps.realtime?.env.NOTIFICATIONS_HUB)
+  const nudging = Boolean(deps.realtime?.hub)
   const reviewersBefore = nudging ? await reviewersOfDocument(db, tenantId, documentId) : []
   report.replaced = await removeDocumentFacts(db, tenantId, documentId, { keepDecided: true })
   const decided = await decidedFactsOf(db, tenantId, documentId)
@@ -783,7 +790,7 @@ async function runExtraction(
     columns: { name: true },
     where: eq(tenants.id, tenantId),
   })
-  const system = await resolvePrompt(db, tenantId, 'knowledge-extract', {
+  const system = await resolvePrompt(db, host.units, tenantId, 'knowledge-extract', {
     appName: cfg.APP_NAME,
     tenantName: tenant?.name ?? '',
   })
@@ -798,11 +805,20 @@ async function runExtraction(
     tenantId,
     documentVisibility: visibility,
     reviewerUserId,
-    embedName: await nameEmbedder(db, cfg, env, tenantId, doc.ownerUserId),
+    embedName: await nameEmbedder(db, cfg, platform, tenantId, doc.ownerUserId),
   }
   const judge =
     deps.judge ??
-    knowledgeJudgeFor(db, cfg, env, tenantId, doc.ownerUserId, tenant?.name ?? '', deps.logger)
+    knowledgeJudgeFor(
+      db,
+      cfg,
+      platform,
+      host.units,
+      tenantId,
+      doc.ownerUserId,
+      tenant?.name ?? '',
+      deps.logger
+    )
   const entityCache = new Map<string, ResolvedEntity>()
   const written = new Set<string>()
   const created = new Set<string>()
@@ -1172,7 +1188,7 @@ const refKey = (kind: string, type: string, id: string) => `${kind}:${type}:${id
 
 /** `key = value` lines of the answerable facts held for each entity, a few each. */
 async function factLinesOf(
-  db: Database,
+  db: AiKnowledgeDatabase,
   tenantId: string,
   refs: readonly { kind: 'domain' | 'staging'; type: string; id: string }[]
 ): Promise<Map<string, string[]>> {
@@ -1212,7 +1228,7 @@ async function factLinesOf(
 
 /** The entity questions for a section's planned mentions that have known entities nearby. */
 async function entityQuestions(
-  db: Database,
+  db: AiKnowledgeDatabase,
   tenantId: string,
   documentTitle: string,
   ask: readonly [string, { plan: PlannedEntity }][],
@@ -1277,7 +1293,7 @@ function keyMeaning(reg: EntityTypeRegistration, key: string): string | undefine
  * literal rule decides.
  */
 async function judgeValues(
-  db: Database,
+  db: AiKnowledgeDatabase,
   tenantId: string,
   judge: KnowledgeJudge,
   prepared: readonly PreparedFact[],
@@ -1374,7 +1390,7 @@ async function judgeValues(
  * is what tells a change over time from a disagreement; a rejected one is history either way.
  */
 async function keepDecidedFact(
-  db: Database,
+  db: AiKnowledgeDatabase,
   tenantId: string,
   prior: DecidedFact,
   next: Omit<
@@ -1424,7 +1440,7 @@ function resolveValidity(
 
 /** One `knowledge.extraction` row per section call; never fails the extraction. */
 async function recordExtractionUsage(
-  db: Database,
+  db: AiSpendDatabase,
   tenantId: string,
   userId: string | null,
   chat: ResolvedChat,
@@ -1452,15 +1468,15 @@ async function recordExtractionUsage(
 
 /** Embeds an entity name for resolution, metered as `knowledge.embeddings`; null without an embedder. */
 async function nameEmbedder(
-  db: Database,
-  cfg: AppConfig,
-  env: AiEnv,
+  db: AiKnowledgeDatabase,
+  cfg: AiConfig,
+  platform: Pick<Platform, 'ai'>,
   tenantId: string,
   userId: string | null
 ): Promise<ResolveContext['embedName']> {
   let embeddings: Awaited<ReturnType<typeof resolveEmbeddings>>
   try {
-    embeddings = await resolveEmbeddings(db, cfg, env, tenantId)
+    embeddings = await resolveEmbeddings(db, cfg, platform, tenantId)
   } catch (err) {
     if (err instanceof AiNotConfiguredError) return null
     throw err
@@ -1507,7 +1523,7 @@ interface FactToWrite {
 }
 
 /** Decide the state against the held facts and write it, with the held facts' updates, as one. */
-async function writeFact(db: Database, fact: FactToWrite): Promise<string> {
+async function writeFact(db: AiKnowledgeDatabase, fact: FactToWrite): Promise<string> {
   return db.transaction(async tx => {
     const heldRows = await tx
       .select({

@@ -57,7 +57,7 @@ function engine(answer: (request: DecisionRequest) => Answers | Error) {
 const db = {} as Database
 
 const pair = (a: string, b: string): ValueQuestion => ({
-  entity: { type: 'customer', label: 'Customer', name: 'Harbour View Dental' },
+  entity: { type: 'crm.customer', label: 'Customer', name: 'Harbour View Dental' },
   key: 'primary_contact',
   a: { value: a, quote: a, document: 'one' },
   b: { value: b, quote: b, document: 'two' },
@@ -118,7 +118,7 @@ describe('createKnowledgeJudge — values', () => {
 
 describe('createKnowledgeJudge — entities', () => {
   const question: EntityQuestion = {
-    type: 'service',
+    type: 'crm.service',
     label: 'Service',
     mention: {
       names: ['Winter gritting (annual plan)'],

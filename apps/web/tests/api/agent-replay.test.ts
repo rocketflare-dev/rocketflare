@@ -11,9 +11,10 @@ import type { DecisionAnswers, DecisionRequest } from '@rocketflare/shared/ai/de
 import { count, eq, sql } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { decideWithShapes } from '@/api/services/agents/decisions'
+import type { AgentContext, AnyAgentDefinition } from '@/api/services/agents/definition'
 import { triageResearchAgent } from '@/api/services/agents/examples/triage-research'
 import { effectKey } from '@/api/services/agents/keys'
-import type { AgentContext, AnyAgentDefinition } from '@/api/services/agents/registry'
+import { agentDirectory } from '@/api/services/agents/registry'
 import {
   diffJson,
   listReplayableRuns,
@@ -41,10 +42,13 @@ import {
   agentRunEvents,
   aiUsage,
 } from '@/db/schema'
+import { kitRoles } from '@/permissions/roles'
 import { FakeChatClient, type FakeScript } from '../helpers/ai'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
-import { createTestEnv, type TestEnv } from '../mocks/bindings'
+import { testHost } from '../helpers/entry-points'
+import { testPlatform } from '../helpers/platform'
+import { createTestEnv, type TestEnv, testRuns } from '../mocks/bindings'
 
 type Decider = (request: DecisionRequest) => DecisionAnswers
 
@@ -113,13 +117,19 @@ const QUESTION = 'How long does an access request take?'
 
 async function recordedRun(env: TestEnv) {
   const { user, tenant } = await createTestTenantWithUser(db, 'member')
-  const { document } = await ingestText(db, loadConfig(env), env, {
-    tenantId: tenant.id,
-    userId: user.id,
-    title: 'Onboarding handbook',
-    text: 'Access requests are reviewed by a global admin within two working days.',
-    source: 'test',
-  })
+  const { document } = await ingestText(
+    db,
+    loadConfig(env),
+    testPlatform(env),
+    {
+      tenantId: tenant.id,
+      userId: user.id,
+      title: 'Onboarding handbook',
+      text: 'Access requests are reviewed by a global admin within two working days.',
+      source: 'test',
+    },
+    { units: testHost.units, contracts: testHost.contracts }
+  )
   state.decide = answerAll(0.95)
   script([
     {
@@ -131,15 +141,24 @@ async function recordedRun(env: TestEnv) {
       ],
     },
   ])
-  const { run } = await enqueueRun(db, loadConfig(env), env, {
+  const { run } = await enqueueRun(db, loadConfig(env), testRuns(env), {
+    units: testHost.units,
+    agents: agentDirectory,
     tenantId: tenant.id,
     agentKey: 'triage-research',
     input: { question: QUESTION },
     userId: user.id,
   })
   const params = { runId: run.id, tenantId: tenant.id }
-  expect(await claimStep(db, env, fakeLogger(), params)).toBe(true)
-  const outcome = await executeRun(db, loadConfig(env), env, fakeLogger(), params)
+  expect(await claimStep(db, testPlatform(env), fakeLogger(), params, { roles: kitRoles })).toBe(
+    true
+  )
+  const outcome = await executeRun(db, loadConfig(env), env, fakeLogger(), params, {
+    units: testHost.units,
+    contracts: testHost.contracts,
+    platform: testPlatform(env),
+    agents: agentDirectory,
+  })
   expect(outcome.status).toBe('succeeded')
   const row = await getRun(db, tenant.id, run.id)
   if (!row) throw new Error('run vanished')
@@ -190,6 +209,9 @@ describe('replay', () => {
     const [listed] = await listReplayableRuns(db, { tenantId, agentKey: 'triage-research' })
     expect(listed?.id).toBe(row.id)
     const result = await replayRun(db, loadConfig(env), env, row, triageResearchAgent, {
+      units: testHost.units,
+      contracts: testHost.contracts,
+      platform: testPlatform(env),
       logger: fakeLogger(),
     })
 
@@ -219,6 +241,9 @@ describe('replay', () => {
       return [key, { ...request, questions: { answerable: { ...q, instructions: 'Reworded.' } } }]
     })
     const result = await replayRun(db, loadConfig(env), env, row, reworded, {
+      units: testHost.units,
+      contracts: testHost.contracts,
+      platform: testPlatform(env),
       logger: fakeLogger(),
     })
     expect(result.replayStatus).toBe('succeeded')
@@ -238,6 +263,9 @@ describe('replay', () => {
         : request,
     ])
     const result = await replayRun(db, loadConfig(env), env, row, narrowed, {
+      units: testHost.units,
+      contracts: testHost.contracts,
+      platform: testPlatform(env),
       logger: fakeLogger(),
     })
     expect(result.replayStatus).toBe('succeeded')
@@ -250,6 +278,9 @@ describe('replay', () => {
     const { row } = await recordedRun(env)
     const renamed = withDecide((key, request) => [key === 'answerable' ? 'enough' : key, request])
     const result = await replayRun(db, loadConfig(env), env, row, renamed, {
+      units: testHost.units,
+      contracts: testHost.contracts,
+      platform: testPlatform(env),
       logger: fakeLogger(),
     })
     expect(result).toMatchObject({
@@ -281,6 +312,9 @@ describe('replay', () => {
         }),
     }
     const result = await replayRun(db, loadConfig(env), env, row, unsure, {
+      units: testHost.units,
+      contracts: testHost.contracts,
+      platform: testPlatform(env),
       logger: fakeLogger(),
     })
     expect(result.replayStatus).toBe('miss')
@@ -307,6 +341,9 @@ describe('replay', () => {
     }
     const before = await rowCounts(row.id, row.tenantId)
     const result = await replayRun(db, loadConfig(env), env, row, writer, {
+      units: testHost.units,
+      contracts: testHost.contracts,
+      platform: testPlatform(env),
       logger: fakeLogger(),
     })
     expect(result.replayStatus).toBe('failed')
@@ -325,7 +362,12 @@ describe('replay', () => {
       },
     }
     const before = await rowCounts(row.id, row.tenantId)
-    const result = await replayRun(db, loadConfig(env), env, row, raw, { logger: fakeLogger() })
+    const result = await replayRun(db, loadConfig(env), env, row, raw, {
+      units: testHost.units,
+      contracts: testHost.contracts,
+      platform: testPlatform(env),
+      logger: fakeLogger(),
+    })
     expect(result.replayStatus).toBe('failed')
     expect(result.error).toContain('a write the replay refused')
     expect(await rowCounts(row.id, row.tenantId)).toEqual(before)
@@ -346,6 +388,9 @@ describe('replay', () => {
       },
     ])
     const result = await replayRun(db, loadConfig(env), env, row, triageResearchAgent, {
+      units: testHost.units,
+      contracts: testHost.contracts,
+      platform: testPlatform(env),
       mode: 'live',
       logger: fakeLogger(),
     })
@@ -372,7 +417,7 @@ describe('liveReplayWarnings', () => {
   it('warns when knowledge search would be unavailable or embed with another model', async () => {
     const { tenant } = await createTestTenantWithUser(db, 'member')
     const warn = (env: TestEnv, workerHasAi: boolean) =>
-      liveReplayWarnings(db, loadConfig(env), env, tenant.id, { workerHasAi })
+      liveReplayWarnings(db, loadConfig(env), testPlatform(env), tenant.id, { workerHasAi })
 
     // The Worker's own tier (the AI binding) is reachable: nothing to say.
     expect(await warn(createTestEnv(), true)).toEqual([])

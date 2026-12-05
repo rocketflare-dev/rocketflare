@@ -5,9 +5,9 @@
  */
 import { z } from 'zod'
 import { sessionAccessRequestSchema } from './access-requests'
+import { packedRulesSchema } from './kit/permissions'
+import { heldRoleSchema } from './kit/roles'
 import { isSameOriginPath } from './paths'
-import { packedRulesSchema } from './permissions'
-import { membershipRoleSchema } from './tenants'
 
 export const userSchema = z.object({
   id: z.string().uuid(),
@@ -21,18 +21,18 @@ export const userSchema = z.object({
 export type User = z.infer<typeof userSchema>
 
 /** A tenant as seen from one user's membership — what the org switcher lists. */
-export const tenantSummarySchema = z.object({
+const tenantSummarySchema = z.object({
   id: z.string().uuid(),
   name: z.string(),
   slug: z.string(),
-  role: membershipRoleSchema,
+  role: heldRoleSchema,
 })
 export type TenantSummary = z.infer<typeof tenantSummarySchema>
 
-export const tenancyModeSchema = z.enum(['multi', 'single'])
+const tenancyModeSchema = z.enum(['multi', 'single'])
 export type TenancyMode = z.infer<typeof tenancyModeSchema>
 
-export const signupModeSchema = z.enum(['open', 'invite_only', 'approval'])
+const signupModeSchema = z.enum(['open', 'invite_only', 'approval'])
 export type SignupMode = z.infer<typeof signupModeSchema>
 
 export const sessionResponseSchema = z.object({
@@ -52,6 +52,13 @@ export const sessionResponseSchema = z.object({
    */
   domains: z.array(z.string()).optional(),
   accessRequest: sessionAccessRequestSchema.nullable(),
+  /**
+   * Present only when the organisation this session had selected is suspended: `tenant` is then
+   * null and `permissions` empty, and the UI offers the person's other memberships (`tenants`) —
+   * `POST /auth/select-tenant` to an active one works, every tenant route answers 403
+   * `tenant_suspended` until they switch.
+   */
+  suspendedTenant: tenantSummarySchema.optional(),
   tenancyMode: tenancyModeSchema,
   signupMode: signupModeSchema,
   /**
@@ -77,7 +84,7 @@ export type OAuthProviderName = z.infer<typeof oauthProviderNameSchema>
  * front of the button and sends it as `?email=` (home-realm discovery: the plugin picks the
  * connection from the domain).
  */
-export const pluginLoginMethodSchema = z.object({
+const pluginLoginMethodSchema = z.object({
   /** `<plugin id>:<method id>` on the wire, so two plugins' methods never share a key. */
   id: z.string().min(1).max(120),
   label: z.string().min(1).max(80),
@@ -159,7 +166,6 @@ export type MagicLinkRequest = z.infer<typeof magicLinkRequestSchema>
 export const selectTenantRequestSchema = z.object({
   tenantId: z.string().uuid(),
 })
-export type SelectTenantRequest = z.infer<typeof selectTenantRequestSchema>
 
 /** Dev-only login without email; the server refuses it in production. */
 export const devLoginRequestSchema = z.object({
@@ -167,4 +173,3 @@ export const devLoginRequestSchema = z.object({
   name: z.string().trim().min(1).max(100).optional(),
   redirectTo: redirectToSchema.optional(),
 })
-export type DevLoginRequest = z.infer<typeof devLoginRequestSchema>

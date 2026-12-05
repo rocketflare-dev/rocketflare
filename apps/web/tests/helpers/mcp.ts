@@ -8,10 +8,11 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 import type { McpScope, UpdateMcpSettingsRequest } from '@rocketflare/shared/mcp'
 import { updateMcpSettings } from '@/api/services/mcp/settings'
 import { createMcpGrant, issueMcpTokenPair, mcpResourceUrl } from '@/api/services/mcp/tokens'
-import { type AppConfig, loadConfig } from '@/config'
-import type { Database } from '@/db/client'
-import type { McpGrantRow } from '@/db/schema'
+import type { McpGrantRow } from '@/db/schema/pkg/mcp'
+import type { McpDatabase } from '@/db/schema/pkg/mcp-database'
+import type { AppConfig } from '@/kit-config/registry'
 import { createTestEnv, type TestEnv } from '../mocks/bindings'
+import { testHost } from './entry-points'
 import { request } from './request'
 
 /** A test env whose deployment ships the MCP server. */
@@ -31,7 +32,7 @@ export interface TestMcpConnection {
 
 /** A live connection for `userId` in `tenantId` — what a completed consent leaves behind. */
 export async function connectMcp(
-  db: Database,
+  db: McpDatabase,
   env: TestEnv,
   input: {
     tenantId: string
@@ -43,7 +44,7 @@ export async function connectMcp(
     expiresAt?: Date
   }
 ): Promise<TestMcpConnection> {
-  const cfg = loadConfig(env)
+  const cfg = testHost.config(env)
   const resource = mcpResourceUrl(cfg, input.slug)
   const grant = await createMcpGrant(db, cfg, {
     tenantId: input.tenantId,
@@ -65,7 +66,7 @@ export async function connectMcp(
 
 /** Turn MCP on for a tenant (plus any other settings), as an admin's PUT would. */
 export async function enableMcp(
-  db: Database,
+  db: McpDatabase,
   tenantId: string,
   userId: string,
   patch: UpdateMcpSettingsRequest = {}
@@ -79,7 +80,7 @@ export async function mcpClient(
   token: string,
   options: { path?: string; mode?: 'legacy' | 'auto' | { pin: string } } = {}
 ): Promise<Client> {
-  const cfg: AppConfig = loadConfig(env)
+  const cfg: AppConfig = testHost.config(env)
   const url = new URL(options.path ?? '/mcp', cfg.APP_URL)
   const client = new Client(
     { name: 'test-client', version: '1.0.0' },
@@ -157,7 +158,7 @@ export interface McpToolCallResult {
  * chat-only or flag-gated tool is unknown to the client, never an error it could probe.
  */
 export async function callMcpTool(
-  db: Database,
+  db: McpDatabase,
   toolName: string,
   options: {
     as: string

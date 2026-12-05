@@ -18,19 +18,19 @@ import { KNOWLEDGE_TOOLS } from './embeddings'
 // ── Entity type declarations ──────────────────────────────────────────────────────────────────
 
 /**
- * An entity type: a bare snake_case name for the APP's own types (`customer`, `purchase_order`),
- * or `<plugin id>.<name>` for a plugin's (`example-feature.note`). A dot therefore always means
- * "a plugin owns this", so an app type can never collide with any plugin's, and `kit.` is never
- * a valid prefix (the kit core registers no domain types).
+ * An entity type: `<unit id>.<name>`, the id of the domain or plugin that registers it and a
+ * snake_case name (`sales.customer`, `example-feature.note`). The prefix is required, so one
+ * unit's type never collides with another's, and `kit.` is never a valid one (the kit core
+ * registers no domain types).
  */
-export const ENTITY_TYPE_RE = /^(?:[a-z][a-z0-9-]*\.)?[a-z][a-z0-9]*(?:_[a-z0-9]+)*$/
+export const ENTITY_TYPE_RE = /^[a-z][a-z0-9-]*\.[a-z][a-z0-9]*(?:_[a-z0-9]+)*$/
 
 /** A fact key: snake_case (`delivery_date`, `contact_name`). It is what extraction emits. */
-export const FACT_KEY_RE = /^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$/
+const FACT_KEY_RE = /^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$/
 
 export const entityTypeNameSchema = z
   .string()
-  .regex(ENTITY_TYPE_RE, 'an entity type is `name` or `<plugin id>.name`, snake_case')
+  .regex(ENTITY_TYPE_RE, 'an entity type is `<unit id>.name`, snake_case')
   .max(120)
 export const factKeySchema = z.string().regex(FACT_KEY_RE, 'a fact key is snake_case').max(80)
 
@@ -49,12 +49,12 @@ export interface EntityTypeDeclaration<F extends EntityFactsSchema = EntityFacts
   label: string
   facts: F
   /**
-   * Keys whose value NAMES an entity of another registered type — `{ account_manager: 'person' }`.
-   * The value is still the name as the document writes it (the key's schema must be a string),
-   * but extraction resolves it to an entity of that type exactly as it resolves the fact's own
-   * entity (aliases, the domain resolver, the decision model), and two facts compare by the
-   * entity they name: "Marcus" and "Marcus Bell" agree once both resolve to one person, and two
-   * people with one first name do not.
+   * Keys whose value NAMES an entity of another registered type —
+   * `{ account_manager: 'sales.person' }`. The value is still the name as the document writes it
+   * (the key's schema must be a string), but extraction resolves it to an entity of that type
+   * exactly as it resolves the fact's own entity (aliases, the domain resolver, the decision
+   * model), and two facts compare by the entity they name: "Marcus" and "Marcus Bell" agree
+   * once both resolve to one person, and two people with one first name do not.
    */
   refs?: Partial<Record<keyof F['shape'] & string, string>>
 }
@@ -159,7 +159,7 @@ export const FACT_STATES = [
   'superseded',
   'rejected',
 ] as const
-export const factStateSchema = z.enum(FACT_STATES)
+const factStateSchema = z.enum(FACT_STATES)
 export type FactState = z.infer<typeof factStateSchema>
 
 /** The states that make a fact an open review item (and the partial index's predicate). */
@@ -181,7 +181,7 @@ export const ANSWERABLE_FACT_STATES = [
  * own upload (decision 5).
  */
 export const SOURCE_TRUST = ['person', 'upload', 'agent', 'integration'] as const
-export const sourceKindSchema = z.enum(SOURCE_TRUST)
+const sourceKindSchema = z.enum(SOURCE_TRUST)
 export type SourceKind = z.infer<typeof sourceKindSchema>
 
 /** Higher is more trusted: `person` 4 … `integration` 1. Compare with `>=`. */
@@ -190,7 +190,7 @@ export function trustRank(kind: SourceKind): number {
 }
 
 /** What the preference rule reads about a fact: when its source was written, and how trusted. */
-export interface PreferenceInput {
+interface PreferenceInput {
   observedAt: Date
   sourceKind: SourceKind
 }
@@ -230,7 +230,7 @@ export function preferredFact<T extends PreferenceInput>(facts: readonly T[]): T
 
 /** `domain` = the entity is an app/plugin row; `staging` = a `knowledge_entities` row. */
 export const ENTITY_KINDS = ['domain', 'staging'] as const
-export const entityKindSchema = z.enum(ENTITY_KINDS)
+const entityKindSchema = z.enum(ENTITY_KINDS)
 export type EntityKind = z.infer<typeof entityKindSchema>
 
 /**
@@ -239,13 +239,12 @@ export type EntityKind = z.infer<typeof entityKindSchema>
  * written in this iteration.
  */
 export const FACT_VISIBILITY = ['tenant', 'groups', 'private'] as const
-export const factVisibilitySchema = z.enum(FACT_VISIBILITY)
-export type FactVisibility = z.infer<typeof factVisibilitySchema>
+const factVisibilitySchema = z.enum(FACT_VISIBILITY)
 
 // ── Entities ──────────────────────────────────────────────────────────────────────────────────
 
 /** One candidate a resolver returns for a mention: a row id, its label, a score in [0, 1]. */
-export const entityCandidateSchema = z.object({
+const entityCandidateSchema = z.object({
   id: z.string().min(1),
   label: z.string(),
   score: z.number().min(0).max(1),
@@ -253,17 +252,16 @@ export const entityCandidateSchema = z.object({
 export type EntityCandidate = z.infer<typeof entityCandidateSchema>
 
 /** A candidate stored on a staging entity for review: which kind of row it is, too. */
-export const possibleMatchCandidateSchema = entityCandidateSchema.extend({
+const possibleMatchCandidateSchema = entityCandidateSchema.extend({
   kind: entityKindSchema,
 })
 export type PossibleMatchCandidate = z.infer<typeof possibleMatchCandidateSchema>
 
 /** Where a staging entity was promoted to: a domain row of a registered type. */
-export const entityRefSchema = z.object({ type: z.string(), id: z.string() })
-export type EntityRef = z.infer<typeof entityRefSchema>
+const entityRefSchema = z.object({ type: z.string(), id: z.string() })
 
 /** A `knowledge_entities` row as the API returns it (never its embedding). */
-export const knowledgeEntitySchema = z.object({
+const knowledgeEntitySchema = z.object({
   id: z.string().uuid(),
   type: z.string(),
   name: z.string(),
@@ -278,7 +276,7 @@ export type KnowledgeEntity = z.infer<typeof knowledgeEntitySchema>
 // ── Facts ─────────────────────────────────────────────────────────────────────────────────────
 
 /** Where a fact was read: the document, the passage (null once re-chunked), the span, the quote. */
-export const factSourceSchema = z.object({
+const factSourceSchema = z.object({
   kind: sourceKindSchema,
   documentId: z.string().uuid(),
   documentTitle: z.string(),
@@ -288,9 +286,8 @@ export const factSourceSchema = z.object({
   /** Verbatim text from the cited passage — extraction drops a candidate whose quote is not. */
   quote: z.string(),
 })
-export type FactSource = z.infer<typeof factSourceSchema>
 
-export const factSchema = z.object({
+const factSchema = z.object({
   id: z.string().uuid(),
   entityKind: entityKindSchema,
   entityType: z.string(),
@@ -387,11 +384,10 @@ export function entityPath(type: string, id: string): string {
  * them is neither shown nor touched, so the fact keeps its link to it (and stays `conflicting`
  * for the admins who can see both).
  */
-export const FACT_REVIEW_ACTIONS = ['confirm', 'reject', 'prefer'] as const
-export const factReviewActionSchema = z.enum(FACT_REVIEW_ACTIONS)
+const FACT_REVIEW_ACTIONS = ['confirm', 'reject', 'prefer'] as const
+const factReviewActionSchema = z.enum(FACT_REVIEW_ACTIONS)
 export type FactReviewAction = z.infer<typeof factReviewActionSchema>
 export const factReviewRequestSchema = z.object({ action: factReviewActionSchema })
-export type FactReviewRequest = z.infer<typeof factReviewRequestSchema>
 
 /** The reviewed fact as it now stands, and every other fact the action changed. */
 export const factReviewResponseSchema = z.object({
@@ -404,25 +400,23 @@ export type FactReviewResponse = z.infer<typeof factReviewResponseSchema>
  * A staging entity that might be an existing row: several candidates, or one just under the
  * match threshold. Settled by merge or promote, never automatically.
  */
-export const possibleMatchSchema = z.object({
+const possibleMatchSchema = z.object({
   kind: z.literal('possibleMatch'),
   entity: knowledgeEntitySchema,
   candidates: z.array(possibleMatchCandidateSchema).min(1),
   reviewerUserId: z.string().uuid().nullable(),
 })
-export type PossibleMatch = z.infer<typeof possibleMatchSchema>
 
 /** Which entity an item is about, named for display — what `entityPath` links to. */
-export const reviewEntitySchema = z.object({
+const reviewEntitySchema = z.object({
   kind: entityKindSchema,
   type: z.string(),
   id: z.string(),
   name: z.string(),
 })
-export type ReviewEntity = z.infer<typeof reviewEntitySchema>
 
 /** A fact waiting for a person: unconfirmed, or conflicting with the facts it names. */
-export const factReviewItemSchema = z.object({
+const factReviewItemSchema = z.object({
   kind: z.literal('fact'),
   fact: factSchema,
   /** The entity the fact is about (its staging name, or a domain row's label). */
@@ -430,9 +424,8 @@ export const factReviewItemSchema = z.object({
   /** The other sides of a conflict, so the item can be settled in place. */
   conflicts: z.array(factSchema),
 })
-export type FactReviewItem = z.infer<typeof factReviewItemSchema>
 
-export const knowledgeReviewItemSchema = z.discriminatedUnion('kind', [
+const knowledgeReviewItemSchema = z.discriminatedUnion('kind', [
   factReviewItemSchema,
   possibleMatchSchema,
 ])
@@ -461,14 +454,17 @@ export type KnowledgeReviewList = z.infer<typeof knowledgeReviewListSchema>
 
 // ── Entity actions ────────────────────────────────────────────────────────────────────────────
 
-/** `GET /api/knowledge/entities/:type/:id` — a staging entity's uuid, or a domain row's id. */
+/**
+ * `GET /api/knowledge/entities/:type/:id` — a registered type's name (a bare one is a 400), and a
+ * staging entity's uuid or a domain row's id.
+ */
 export const entityCardParamSchema = z.object({
-  type: z.string().trim().min(1).max(120),
+  type: entityTypeNameSchema,
   id: z.string().trim().min(1).max(200),
 })
 
 /** Where a merge sends a staging entity: another staging entity, or a domain row (= promote). */
-export const entityTargetSchema = z.discriminatedUnion('kind', [
+const entityTargetSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('staging'), id: z.string().uuid() }),
   z.object({ kind: z.literal('domain'), id: z.string().trim().min(1).max(200) }),
 ])
@@ -480,7 +476,6 @@ export type EntityTarget = z.infer<typeof entityTargetSchema>
  * A domain `into` is a promote.
  */
 export const mergeEntityRequestSchema = z.object({ into: entityTargetSchema })
-export type MergeEntityRequest = z.infer<typeof mergeEntityRequestSchema>
 
 /**
  * `POST /api/knowledge/entities/:id/promote` — "this is that row of ours": a row of the entity's
@@ -488,7 +483,6 @@ export type MergeEntityRequest = z.infer<typeof mergeEntityRequestSchema>
  * `promotedTo` and moves the facts onto the row; NEVER writes a domain column.
  */
 export const promoteEntityRequestSchema = z.object({ id: z.string().trim().min(1).max(200) })
-export type PromoteEntityRequest = z.infer<typeof promoteEntityRequestSchema>
 
 /**
  * `GET /api/knowledge/entities/:id/promote-candidates?q=` — the Promote picker: rows of the staging
@@ -497,7 +491,6 @@ export type PromoteEntityRequest = z.infer<typeof promoteEntityRequestSchema>
 export const promoteCandidatesQuerySchema = z.object({
   q: z.string().trim().max(200).optional(),
 })
-export type PromoteCandidatesQuery = z.infer<typeof promoteCandidatesQuerySchema>
 
 /** At most this many rows answer one picker query. */
 export const PROMOTE_CANDIDATES_MAX = 10
@@ -527,7 +520,7 @@ export type EntityActionResponse = z.infer<typeof entityActionResponseSchema>
  * cited, and labelled — `state` says whether it may be stated plainly, `preferred` which side of
  * a conflict an answer leads with (both are always cited).
  */
-export const factHitSchema = z.object({
+const factHitSchema = z.object({
   factId: z.string().uuid(),
   entity: z.object({ kind: entityKindSchema, type: z.string(), id: z.string(), name: z.string() }),
   key: z.string(),
@@ -551,7 +544,7 @@ export const factHitSchema = z.object({
 export type FactHit = z.infer<typeof factHitSchema>
 
 /** Facts about one entity, as `lookup_facts` and `search_knowledge`'s `facts` block group them. */
-export const factHitGroupSchema = z.object({
+const factHitGroupSchema = z.object({
   entity: z.object({ kind: entityKindSchema, type: z.string(), id: z.string(), name: z.string() }),
   facts: z.array(factHitSchema),
 })
@@ -563,13 +556,12 @@ export type FactHitGroup = z.infer<typeof factHitGroupSchema>
  * visibility like every fact read. `entities` is empty when the query names no known entity.
  */
 export const mentionedFactsQuerySchema = z.object({ q: z.string().trim().min(1).max(2000) })
-export type MentionedFactsQuery = z.infer<typeof mentionedFactsQuerySchema>
 
 export const mentionedFactsResponseSchema = z.object({ entities: z.array(factHitGroupSchema) })
 export type MentionedFactsResponse = z.infer<typeof mentionedFactsResponseSchema>
 
 /** What `lookup_facts` answers (JSON-encoded for the model). */
-export const lookupFactsResultSchema = z.object({
+const lookupFactsResultSchema = z.object({
   entities: z.array(factHitGroupSchema),
   /** How to state what came back — always present with results. */
   note: z.string().optional(),
@@ -691,11 +683,10 @@ export const chatEntityCardKey = cardKey
 // ── Browsing facts (the document's facts, the Knowledge page's Facts view) ───────────────────
 
 /** An entity as a browse view names it: the ref, its display name, and its type's label. */
-export const browseEntitySchema = reviewEntitySchema.extend({ typeLabel: z.string() })
-export type BrowseEntity = z.infer<typeof browseEntitySchema>
+const browseEntitySchema = reviewEntitySchema.extend({ typeLabel: z.string() })
 
 /** The facts one document gave about one entity. */
-export const documentFactGroupSchema = z.object({
+const documentFactGroupSchema = z.object({
   entity: browseEntitySchema,
   /** Every state, as on the entity page — `rejected` and `superseded` included, labelled. */
   facts: z.array(factSchema),
@@ -743,7 +734,7 @@ export const knowledgeEntityListQuerySchema = paginationQuerySchema.extend({
 })
 export type KnowledgeEntityListQuery = z.infer<typeof knowledgeEntityListQuerySchema>
 
-export const knowledgeEntitySummarySchema = z.object({
+const knowledgeEntitySummarySchema = z.object({
   entity: browseEntitySchema,
   /** Current facts the reader may see (under the filters). */
   facts: z.number().int().nonnegative(),
@@ -763,7 +754,7 @@ export const SOURCE_KIND_LABELS: Record<SourceKind, string> = {
 }
 
 /** One filter value and how many entities carry it (over every visible current fact, unfiltered). */
-export const knowledgeFacetValueSchema = z.object({
+const knowledgeFacetValueSchema = z.object({
   value: z.string(),
   label: z.string(),
   count: z.number().int().nonnegative(),

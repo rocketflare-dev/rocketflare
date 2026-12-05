@@ -40,6 +40,7 @@
  * `await import(...)`: it reads the plugin barrel at module scope, which imports every plugin,
  * which imports this module — the cycle `http.ts` documents.
  */
+
 import {
   AguiEventType,
   KIT_CUSTOM_EVENTS,
@@ -52,9 +53,10 @@ import {
   type TokenUsage,
 } from '@rocketflare/shared/ai/chat'
 import { stream } from 'hono/streaming'
-import { traceChatClient, withAgentTrace } from '../../api/observability/tracing'
+import { hostOf } from '../../api/middleware/host'
+import { platformOf } from '../../api/middleware/platform'
+import { withAgentTrace } from '../../api/observability/tracing'
 import { accessScopeOf } from '../../api/services/access-sql'
-import { requesterUrlsFromTexts } from '../../api/services/agents/tools/requester-urls'
 import {
   runStreamingChat,
   type StreamingToolCall,
@@ -69,6 +71,8 @@ import {
 import { workersAiStreamsTools } from '../../api/services/ai/client'
 import { AiError, describeAiError, normalizeAiError } from '../../api/services/ai/errors'
 import { resolveChat } from '../../api/services/ai/resolve'
+import { requesterUrlsFromTexts } from '../../api/services/ai/tools/requester-urls'
+import { traceChatClient } from '../../api/services/ai/tracing'
 import type { StopReason } from '../../api/services/ai/types'
 import { recordUsage } from '../../api/services/ai/usage'
 import type { RegistryPromptKey } from '../../api/services/prompts'
@@ -201,10 +205,11 @@ function trimHistory(
  */
 export async function streamChat(c: AppContext, options: StreamChatOptions): Promise<Response> {
   const { db, cfg, tenantId, user, auth, tracer, logger } = withAuthAndDb(c)
+  const { units, contracts } = hostOf(c)
 
   // ---- everything that can fail as JSON, before the first frame ----
   const { promptOwner, resolvePrompt } = await import('../../api/services/prompts')
-  const pluginId = promptOwner(options.promptKey)
+  const pluginId = promptOwner(units, options.promptKey)
   if (!pluginId) {
     throw new Error(
       `streamChat: prompt '${options.promptKey}' is not registered by any installed plugin's ServerPlugin.prompts`
@@ -215,11 +220,13 @@ export async function streamChat(c: AppContext, options: StreamChatOptions): Pro
   // The unit's own daily cap (code, or a lower override): 429 `ai_budget_exceeded`, scope `domain`.
   // Function-scope import for the same cycle as `services/prompts` above (it reads the registry).
   const { assertDomainSpend } = await import('../../api/services/budgets')
-  await assertDomainSpend(db, tenantId, pluginId)
+  await assertDomainSpend(db, units, tenantId, pluginId)
 
   // 503 `ai_not_configured` lands here, as an envelope.
-  const resolved = await resolveChat(db, cfg, c.env, tenantId, { promptKey: options.promptKey })
-  const prompt = await resolvePrompt(db, tenantId, options.promptKey as RegistryPromptKey, {
+  const resolved = await resolveChat(db, cfg, platformOf(c), tenantId, {
+    promptKey: options.promptKey,
+  })
+  const prompt = await resolvePrompt(db, units, tenantId, options.promptKey as RegistryPromptKey, {
     appName: cfg.APP_NAME,
     tenantName: auth.tenant?.name ?? '',
     userName: user.name,
@@ -282,6 +289,10 @@ export async function streamChat(c: AppContext, options: StreamChatOptions): Pro
               db: sdb,
               cfg,
               env: c.env,
+              platform: platformOf(c),
+              units,
+              contracts,
+              actor: auth.actor,
               scope,
               can: (action, subject) => auth.ability.can(action, subject),
             }),

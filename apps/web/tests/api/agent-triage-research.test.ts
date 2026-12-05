@@ -10,6 +10,7 @@ import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { listArtifacts } from '@/api/services/agents/artifacts'
 import { listDecisions } from '@/api/services/agents/decisions'
+import { agentDirectory } from '@/api/services/agents/registry'
 import { enqueueRun, getRun } from '@/api/services/agents/runs'
 import { claimStep, executeRun } from '@/api/services/agents/runtime'
 import { AiError } from '@/api/services/ai/errors'
@@ -22,10 +23,13 @@ import type { ChatClient } from '@/api/services/ai/types'
 import type { Logger } from '@/api/utils/core/logger'
 import { loadConfig } from '@/config'
 import { agentRunDecisions } from '@/db/schema'
+import { kitRoles } from '@/permissions/roles'
 import { FakeChatClient, type FakeScript } from '../helpers/ai'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
-import { createTestEnv, type TestEnv } from '../mocks/bindings'
+import { testHost } from '../helpers/entry-points'
+import { testPlatform } from '../helpers/platform'
+import { createTestEnv, type TestEnv, testRuns } from '../mocks/bindings'
 
 type Decider = (request: DecisionRequest) => DecisionAnswers
 
@@ -113,10 +117,24 @@ async function startFor(
   agentKey: 'triage-research',
   input: unknown
 ) {
-  const { run } = await enqueueRun(db, loadConfig(env), env, { tenantId, agentKey, input, userId })
+  const { run } = await enqueueRun(db, loadConfig(env), testRuns(env), {
+    units: testHost.units,
+    agents: agentDirectory,
+    tenantId,
+    agentKey,
+    input,
+    userId,
+  })
   const params = { runId: run.id, tenantId }
-  expect(await claimStep(db, env, fakeLogger(), params)).toBe(true)
-  const outcome = await executeRun(db, loadConfig(env), env, fakeLogger(), params)
+  expect(await claimStep(db, testPlatform(env), fakeLogger(), params, { roles: kitRoles })).toBe(
+    true
+  )
+  const outcome = await executeRun(db, loadConfig(env), env, fakeLogger(), params, {
+    units: testHost.units,
+    contracts: testHost.contracts,
+    platform: testPlatform(env),
+    agents: agentDirectory,
+  })
   return { outcome, runId: run.id, tenantId, userId }
 }
 
@@ -130,13 +148,19 @@ beforeEach(() => {
 describe('triage-research', () => {
   async function tenantWithDocument(env: TestEnv) {
     const { user, tenant } = await createTestTenantWithUser(db, 'member')
-    const { document } = await ingestText(db, loadConfig(env), env, {
-      tenantId: tenant.id,
-      userId: user.id,
-      title: 'Onboarding handbook',
-      text: 'Access requests are reviewed by a global admin within two working days.',
-      source: 'test',
-    })
+    const { document } = await ingestText(
+      db,
+      loadConfig(env),
+      testPlatform(env),
+      {
+        tenantId: tenant.id,
+        userId: user.id,
+        title: 'Onboarding handbook',
+        text: 'Access requests are reviewed by a global admin within two working days.',
+        source: 'test',
+      },
+      { units: testHost.units, contracts: testHost.contracts }
+    )
     return { user, tenant, document }
   }
 

@@ -1,0 +1,627 @@
+{
+  "owner|mcp": {
+    "list": ["member-doc", "member-private-doc", "owner-doc", "system-doc"],
+    "deleteDocument": {
+      "own": "ok",
+      "members": "ok"
+    },
+    "setVisibility": {
+      "members": "ok"
+    },
+    "deleteFile": {
+      "own": "ok",
+      "members": "ok"
+    }
+  },
+  "admin|mcp": {
+    "list": ["member-doc", "member-private-doc", "owner-doc", "system-doc"],
+    "deleteDocument": {
+      "own": "ok",
+      "members": "ok"
+    },
+    "setVisibility": {
+      "members": "ok"
+    },
+    "deleteFile": {
+      "own": "ok",
+      "members": "ok"
+    }
+  },
+  "member|mcp": {
+    "list": ["member-doc", "member-private-doc", "owner-doc", "system-doc"],
+    "deleteDocument": {
+      "own": "ok",
+      "members": "ok"
+    },
+    "setVisibility": {
+      "members": "ok"
+    },
+    "deleteFile": {
+      "own": "ok",
+      "members": "ok"
+    }
+  },
+  "member2|mcp": {
+    "list": ["member-doc", "owner-doc", "system-doc"],
+    "deleteDocument": {
+      "own": "ok",
+      "members": "403"
+    },
+    "setVisibility": {
+      "members": "403"
+    },
+    "deleteFile": {
+      "own": "ok",
+      "members": "403"
+    }
+  },
+  "support|mcp": "refused 403",
+  "gaMember|mcp": {
+    "list": ["member-doc", "owner-doc", "system-doc"],
+    "deleteDocument": {
+      "own": "ok",
+      "members": "403"
+    },
+    "setVisibility": {
+      "members": "403"
+    },
+    "deleteFile": {
+      "own": "ok",
+      "members": "403"
+    }
+  },
+  "gaNone|mcp": "refused 403",
+  "owner|cookie": {
+    "list": ["member-doc", "member-private-doc", "owner-doc", "system-doc"],
+    "deleteDocument": {
+      "own": 204,
+      "members": 204,
+      "system": 204,
+      "membersPrivate": 204,
+      "ownOtherTenant": 404
+    },
+    "setVisibility": {
+      "own": 200,
+      "members": 200,
+      "system": 200,
+      "membersPrivate": 200,
+      "ownOtherTenant": 404
+    },
+    "retryDocument": {
+      "own": 202,
+      "members": 202,
+      "system": 202,
+      "membersPrivate": 202,
+      "ownOtherTenant": 404
+    },
+    "deleteFile": {
+      "own": 204,
+      "members": 204,
+      "ownOtherTenant": 404
+    }
+  },
+  "owner|key": {
+    "list": ["member-doc", "member-private-doc", "owner-doc", "system-doc"],
+    "deleteDocument": {
+      "own": 204,
+      "members": 204,
+      "system": 204,
+      "membersPrivate": 204,
+      "ownOtherTenant": 404
+    },
+    "setVisibility": {
+      "own": 200,
+      "members": 200,
+      "system": 200,
+      "membersPrivate": 200,
+      "ownOtherTenant": 404
+    },
+    "retryDocument": {
+      "own": 202,
+      "members": 202,
+      "system": 202,
+      "membersPrivate": 202,
+      "ownOtherTenant": 404
+    },
+    "deleteFile": {
+      "own": 204,
+      "members": 204,
+      "ownOtherTenant": 404
+    }
+  },
+  "owner|readKey": {
+    "list": ["member-doc", "member-private-doc", "owner-doc", "system-doc"],
+    "deleteDocument": {
+      "own": 403,
+      "members": 403,
+      "system": 403,
+      "membersPrivate": 403,
+      "ownOtherTenant": 403
+    },
+    "setVisibility": {
+      "own": 403,
+      "members": 403,
+      "system": 403,
+      "membersPrivate": 403,
+      "ownOtherTenant": 403
+    },
+    "retryDocument": {
+      "own": 403,
+      "members": 403,
+      "system": 403,
+      "membersPrivate": 403,
+      "ownOtherTenant": 403
+    },
+    "deleteFile": {
+      "own": 403,
+      "members": 403,
+      "ownOtherTenant": 403
+    }
+  },
+  "admin|cookie": {
+    "list": ["member-doc", "member-private-doc", "owner-doc", "system-doc"],
+    "deleteDocument": {
+      "own": 204,
+      "members": 204,
+      "system": 204,
+      "membersPrivate": 204,
+      "ownOtherTenant": 404
+    },
+    "setVisibility": {
+      "own": 200,
+      "members": 200,
+      "system": 200,
+      "membersPrivate": 200,
+      "ownOtherTenant": 404
+    },
+    "retryDocument": {
+      "own": 202,
+      "members": 202,
+      "system": 202,
+      "membersPrivate": 202,
+      "ownOtherTenant": 404
+    },
+    "deleteFile": {
+      "own": 204,
+      "members": 204,
+      "ownOtherTenant": 404
+    }
+  },
+  "admin|key": {
+    "list": ["member-doc", "member-private-doc", "owner-doc", "system-doc"],
+    "deleteDocument": {
+      "own": 204,
+      "members": 204,
+      "system": 204,
+      "membersPrivate": 204,
+      "ownOtherTenant": 404
+    },
+    "setVisibility": {
+      "own": 200,
+      "members": 200,
+      "system": 200,
+      "membersPrivate": 200,
+      "ownOtherTenant": 404
+    },
+    "retryDocument": {
+      "own": 202,
+      "members": 202,
+      "system": 202,
+      "membersPrivate": 202,
+      "ownOtherTenant": 404
+    },
+    "deleteFile": {
+      "own": 204,
+      "members": 204,
+      "ownOtherTenant": 404
+    }
+  },
+  "admin|readKey": {
+    "list": ["member-doc", "member-private-doc", "owner-doc", "system-doc"],
+    "deleteDocument": {
+      "own": 403,
+      "members": 403,
+      "system": 403,
+      "membersPrivate": 403,
+      "ownOtherTenant": 403
+    },
+    "setVisibility": {
+      "own": 403,
+      "members": 403,
+      "system": 403,
+      "membersPrivate": 403,
+      "ownOtherTenant": 403
+    },
+    "retryDocument": {
+      "own": 403,
+      "members": 403,
+      "system": 403,
+      "membersPrivate": 403,
+      "ownOtherTenant": 403
+    },
+    "deleteFile": {
+      "own": 403,
+      "members": 403,
+      "ownOtherTenant": 403
+    }
+  },
+  "member|cookie": {
+    "list": ["member-doc", "member-private-doc", "owner-doc", "system-doc"],
+    "deleteDocument": {
+      "own": 204,
+      "members": 204,
+      "system": 403,
+      "membersPrivate": 204,
+      "ownOtherTenant": 404
+    },
+    "setVisibility": {
+      "own": 200,
+      "members": 200,
+      "system": 403,
+      "membersPrivate": 200,
+      "ownOtherTenant": 404
+    },
+    "retryDocument": {
+      "own": 202,
+      "members": 202,
+      "system": 403,
+      "membersPrivate": 202,
+      "ownOtherTenant": 404
+    },
+    "deleteFile": {
+      "own": 204,
+      "members": 204,
+      "ownOtherTenant": 404
+    }
+  },
+  "member|key": {
+    "list": ["member-doc", "member-private-doc", "owner-doc", "system-doc"],
+    "deleteDocument": {
+      "own": 204,
+      "members": 204,
+      "system": 403,
+      "membersPrivate": 204,
+      "ownOtherTenant": 404
+    },
+    "setVisibility": {
+      "own": 200,
+      "members": 200,
+      "system": 403,
+      "membersPrivate": 200,
+      "ownOtherTenant": 404
+    },
+    "retryDocument": {
+      "own": 202,
+      "members": 202,
+      "system": 403,
+      "membersPrivate": 202,
+      "ownOtherTenant": 404
+    },
+    "deleteFile": {
+      "own": 204,
+      "members": 204,
+      "ownOtherTenant": 404
+    }
+  },
+  "member|readKey": {
+    "list": ["member-doc", "member-private-doc", "owner-doc", "system-doc"],
+    "deleteDocument": {
+      "own": 403,
+      "members": 403,
+      "system": 403,
+      "membersPrivate": 403,
+      "ownOtherTenant": 403
+    },
+    "setVisibility": {
+      "own": 403,
+      "members": 403,
+      "system": 403,
+      "membersPrivate": 403,
+      "ownOtherTenant": 403
+    },
+    "retryDocument": {
+      "own": 403,
+      "members": 403,
+      "system": 403,
+      "membersPrivate": 403,
+      "ownOtherTenant": 403
+    },
+    "deleteFile": {
+      "own": 403,
+      "members": 403,
+      "ownOtherTenant": 403
+    }
+  },
+  "member2|cookie": {
+    "list": ["member-doc", "owner-doc", "system-doc"],
+    "deleteDocument": {
+      "own": 204,
+      "members": 403,
+      "system": 403,
+      "membersPrivate": 404,
+      "ownOtherTenant": 404
+    },
+    "setVisibility": {
+      "own": 200,
+      "members": 403,
+      "system": 403,
+      "membersPrivate": 404,
+      "ownOtherTenant": 404
+    },
+    "retryDocument": {
+      "own": 202,
+      "members": 403,
+      "system": 403,
+      "membersPrivate": 404,
+      "ownOtherTenant": 404
+    },
+    "deleteFile": {
+      "own": 204,
+      "members": 403,
+      "ownOtherTenant": 404
+    }
+  },
+  "member2|key": {
+    "list": ["member-doc", "owner-doc", "system-doc"],
+    "deleteDocument": {
+      "own": 204,
+      "members": 403,
+      "system": 403,
+      "membersPrivate": 404,
+      "ownOtherTenant": 404
+    },
+    "setVisibility": {
+      "own": 200,
+      "members": 403,
+      "system": 403,
+      "membersPrivate": 404,
+      "ownOtherTenant": 404
+    },
+    "retryDocument": {
+      "own": 202,
+      "members": 403,
+      "system": 403,
+      "membersPrivate": 404,
+      "ownOtherTenant": 404
+    },
+    "deleteFile": {
+      "own": 204,
+      "members": 403,
+      "ownOtherTenant": 404
+    }
+  },
+  "member2|readKey": {
+    "list": ["member-doc", "owner-doc", "system-doc"],
+    "deleteDocument": {
+      "own": 403,
+      "members": 403,
+      "system": 403,
+      "membersPrivate": 403,
+      "ownOtherTenant": 403
+    },
+    "setVisibility": {
+      "own": 403,
+      "members": 403,
+      "system": 403,
+      "membersPrivate": 403,
+      "ownOtherTenant": 403
+    },
+    "retryDocument": {
+      "own": 403,
+      "members": 403,
+      "system": 403,
+      "membersPrivate": 403,
+      "ownOtherTenant": 403
+    },
+    "deleteFile": {
+      "own": 403,
+      "members": 403,
+      "ownOtherTenant": 403
+    }
+  },
+  "support|cookie": {
+    "list": [],
+    "deleteDocument": {
+      "own": 204,
+      "members": 204,
+      "system": 204,
+      "membersPrivate": 204,
+      "ownOtherTenant": 404
+    },
+    "setVisibility": {
+      "own": 200,
+      "members": 200,
+      "system": 200,
+      "membersPrivate": 200,
+      "ownOtherTenant": 404
+    },
+    "retryDocument": {
+      "own": 202,
+      "members": 202,
+      "system": 202,
+      "membersPrivate": 202,
+      "ownOtherTenant": 404
+    },
+    "deleteFile": {
+      "own": 204,
+      "members": 204,
+      "ownOtherTenant": 404
+    }
+  },
+  "support|key": {
+    "list": [],
+    "deleteDocument": {
+      "own": 204,
+      "members": 204,
+      "system": 204,
+      "membersPrivate": 204,
+      "ownOtherTenant": 404
+    },
+    "setVisibility": {
+      "own": 200,
+      "members": 200,
+      "system": 200,
+      "membersPrivate": 200,
+      "ownOtherTenant": 404
+    },
+    "retryDocument": {
+      "own": 202,
+      "members": 202,
+      "system": 202,
+      "membersPrivate": 202,
+      "ownOtherTenant": 404
+    },
+    "deleteFile": {
+      "own": 204,
+      "members": 204,
+      "ownOtherTenant": 404
+    }
+  },
+  "support|readKey": {
+    "list": [],
+    "deleteDocument": {
+      "own": 403,
+      "members": 403,
+      "system": 403,
+      "membersPrivate": 403,
+      "ownOtherTenant": 403
+    },
+    "setVisibility": {
+      "own": 403,
+      "members": 403,
+      "system": 403,
+      "membersPrivate": 403,
+      "ownOtherTenant": 403
+    },
+    "retryDocument": {
+      "own": 403,
+      "members": 403,
+      "system": 403,
+      "membersPrivate": 403,
+      "ownOtherTenant": 403
+    },
+    "deleteFile": {
+      "own": 403,
+      "members": 403,
+      "ownOtherTenant": 403
+    }
+  },
+  "gaMember|cookie": {
+    "list": [],
+    "deleteDocument": {
+      "own": 204,
+      "members": 204,
+      "system": 204,
+      "membersPrivate": 204,
+      "ownOtherTenant": 404
+    },
+    "setVisibility": {
+      "own": 200,
+      "members": 200,
+      "system": 200,
+      "membersPrivate": 200,
+      "ownOtherTenant": 404
+    },
+    "retryDocument": {
+      "own": 202,
+      "members": 202,
+      "system": 202,
+      "membersPrivate": 202,
+      "ownOtherTenant": 404
+    },
+    "deleteFile": {
+      "own": 204,
+      "members": 204,
+      "ownOtherTenant": 404
+    }
+  },
+  "gaMember|key": {
+    "list": [],
+    "deleteDocument": {
+      "own": 204,
+      "members": 204,
+      "system": 204,
+      "membersPrivate": 204,
+      "ownOtherTenant": 404
+    },
+    "setVisibility": {
+      "own": 200,
+      "members": 200,
+      "system": 200,
+      "membersPrivate": 200,
+      "ownOtherTenant": 404
+    },
+    "retryDocument": {
+      "own": 202,
+      "members": 202,
+      "system": 202,
+      "membersPrivate": 202,
+      "ownOtherTenant": 404
+    },
+    "deleteFile": {
+      "own": 204,
+      "members": 204,
+      "ownOtherTenant": 404
+    }
+  },
+  "gaMember|readKey": {
+    "list": [],
+    "deleteDocument": {
+      "own": 403,
+      "members": 403,
+      "system": 403,
+      "membersPrivate": 403,
+      "ownOtherTenant": 403
+    },
+    "setVisibility": {
+      "own": 403,
+      "members": 403,
+      "system": 403,
+      "membersPrivate": 403,
+      "ownOtherTenant": 403
+    },
+    "retryDocument": {
+      "own": 403,
+      "members": 403,
+      "system": 403,
+      "membersPrivate": 403,
+      "ownOtherTenant": 403
+    },
+    "deleteFile": {
+      "own": 403,
+      "members": 403,
+      "ownOtherTenant": 403
+    }
+  },
+  "gaNone|cookie": {
+    "list": 403,
+    "deleteDocument": {
+      "own": 403,
+      "members": 403,
+      "system": 403,
+      "membersPrivate": 403,
+      "ownOtherTenant": 403
+    },
+    "setVisibility": {
+      "own": 403,
+      "members": 403,
+      "system": 403,
+      "membersPrivate": 403,
+      "ownOtherTenant": 403
+    },
+    "retryDocument": {
+      "own": 403,
+      "members": 403,
+      "system": 403,
+      "membersPrivate": 403,
+      "ownOtherTenant": 403
+    },
+    "deleteFile": {
+      "own": 403,
+      "members": 403,
+      "ownOtherTenant": 403
+    }
+  },
+  "gaNone|key": "no credential",
+  "gaNone|readKey": "no credential"
+}

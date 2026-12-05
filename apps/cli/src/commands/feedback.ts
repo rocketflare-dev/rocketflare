@@ -1,16 +1,17 @@
 /**
- * `rocketflare feedback list` — thumbs on AI answers (`GET /api/feedback`, admin+).
+ * The CLI's `feedback list` — thumbs on AI answers (`GET /api/feedback`, admin+).
  *
  * The promotion queue: `--rating down` is where eval cases come from. Each row names the rated
- * target (`message` / `agent_run`) and its id, which is exactly what `rocketflare evals promote`
- * and `rocketflare traces show` take.
+ * target (`message` / `agent_run`) and its id, which is exactly what the CLI's `evals promote`
+ * and the CLI's `traces show` take.
  */
-import { feedbackListResponseSchema } from '@rocketflare/shared/ai/evals'
+import { listFeedbackRoute } from '@rocketflare/shared/routes/feedback'
 import chalk from 'chalk'
 import { type CommandContext, requireClient } from '../context'
+import { callRoute } from '../routes'
 import { formatDate, formatPagination, renderTable } from '../utils/output'
 
-export interface FeedbackListOptions {
+interface FeedbackListOptions {
   rating?: 'up' | 'down'
   target?: 'message' | 'agent_run'
   page?: number
@@ -21,8 +22,7 @@ export async function runFeedbackList(
   ctx: CommandContext,
   options: FeedbackListOptions = {}
 ): Promise<void> {
-  const { data, raw } = await requireClient(ctx).request('GET', '/api/feedback', {
-    schema: feedbackListResponseSchema,
+  const { data, raw } = await callRoute(requireClient(ctx), listFeedbackRoute, {
     query: {
       rating: options.rating,
       target: options.target,

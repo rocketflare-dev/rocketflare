@@ -29,6 +29,7 @@
  * (`deduplicated: true`) — only between two TENANT-wide documents, so a dedupe can never hand
  * back, or reveal, a document restricted to groups the caller may not be in.
  */
+
 import {
   type Document,
   type DocumentUploadType,
@@ -37,22 +38,26 @@ import {
 } from '@rocketflare/shared/ai/embeddings'
 import { KNOWLEDGE_USAGE_FEATURES } from '@rocketflare/shared/ai/usage'
 import type { GroupRef, ResourceVisibility } from '@rocketflare/shared/groups'
+import type { KitContracts } from '@rocketflare/shared/kit/contracts'
 import { and, asc, eq, isNull, ne, sql } from 'drizzle-orm'
-import type { AppConfig } from '../../../config'
-import type { Database } from '../../../db/client'
+import type { KitDatabase } from '../../../db/client'
 import {
   chunks,
   type DocumentOrigin,
   type DocumentRow,
   documentGroups,
   documents,
-  files,
-} from '../../../db/schema'
+} from '../../../db/schema/pkg/ai'
+import type { AiKnowledgeDatabase } from '../../../db/schema/pkg/ai-knowledge-database'
+import { files } from '../../../db/schema/pkg/core'
+import type { HostSlice } from '../../../platform/host'
+import type { Platform } from '../../../platform/types'
 import { activeSpan, traceEmbed, traceStep } from '../../observability/context'
 import type { Tracer } from '../../observability/tracer'
 import { withAgentTrace } from '../../observability/tracing'
+import type { CoreUnit } from '../../units'
 import { stripControlChars } from '../../utils/core/text'
-import { enqueueJob, type JobsQueue } from '../jobs'
+import { enqueueJob, type ValidatedJobs } from '../jobs'
 import { deleteDocumentsWithFacts } from '../knowledge/remove'
 import {
   deleteStoredFile,
@@ -68,18 +73,18 @@ import {
   normalizeLineEndings,
   type TextChunk,
 } from './chunking'
+import type { AiConfig } from './config'
 import { ConversionFailedError, canConvert, convertToText, decodeText } from './convert'
 import { normalizeAiError, redactSecrets } from './errors'
 import { type ResolvedEmbeddings, resolveEmbeddings } from './resolve'
-import type { AiEnv } from './types'
 import { embedCounted, recordKnowledgeUsage } from './usage'
 
 /** Documents with more chunks than this are indexed by the `document.index` job. */
 export const INLINE_CHUNK_LIMIT = 50
 /** Texts per embeddings request. */
-export const EMBED_BATCH_SIZE = 32
+const EMBED_BATCH_SIZE = 32
 
-export interface IngestTextInput {
+interface IngestTextInput {
   tenantId: string
   userId: string | null
   title: string
@@ -113,9 +118,16 @@ export interface IngestTextInput {
   reviewerUserId?: string | null
 }
 
-export interface IngestDeps {
+interface IngestDeps {
+  /**
+   * The app's units (`unitsOf(c)`, a job's or a tool's `units`): what decides, once the text is
+   * indexed, whether a facts extraction or a contextual prefix is enqueued (their flags, and the
+   * entity types the units register).
+   */
+  units: readonly CoreUnit[]
+  contracts: KitContracts
   /** `env.JOBS_QUEUE` — required only when the text exceeds the inline limit. */
-  jobs?: JobsQueue | null
+  jobs?: ValidatedJobs | null
   /** R2 — only to remove an original that an external-id re-ingest replaced. */
   storage?: StorageService | null
   /**
@@ -126,7 +138,7 @@ export interface IngestDeps {
   tracer?: Tracer
 }
 
-/** Thrown by `ingestFile` for a binary upload on a Worker whose `AI` binding cannot convert. */
+/** Thrown by `ingestFile` for a binary upload on a platform with no `converter`. */
 export class ConversionNotConfiguredError extends Error {
   constructor() {
     super(
@@ -141,7 +153,7 @@ export class ConversionNotConfiguredError extends Error {
  * document, so reaching one here is a missing `tenant_id = $t` predicate upstream — fail loudly
  * rather than hand a platform document to a tenant view.
  */
-export function documentTenantId(row: Pick<DocumentRow, 'id' | 'tenantId'>): string {
+function documentTenantId(row: Pick<DocumentRow, 'id' | 'tenantId'>): string {
   if (!row.tenantId) throw new Error(`documents: ${row.id} is a platform document, not a tenant's`)
   return row.tenantId
 }
@@ -202,7 +214,7 @@ export async function embedInBatches(
 
 /** Record why a document could not be indexed (redacted, bounded). Never throws. */
 export async function markDocumentFailed(
-  db: Database,
+  db: AiKnowledgeDatabase,
   tenantId: string,
   documentId: string,
   err: unknown
@@ -226,9 +238,9 @@ export async function markDocumentFailed(
  * failed re-embed never costs a document the search it still had.
  */
 export async function indexDocument(
-  db: Database,
-  cfg: AppConfig,
-  env: AiEnv,
+  db: AiKnowledgeDatabase,
+  cfg: AiConfig,
+  platform: Pick<Platform, 'ai'>,
   tenantId: string,
   documentId: string,
   options: {
@@ -253,7 +265,7 @@ export async function indexDocument(
   let embedder: ResolvedEmbeddings | undefined
   try {
     const hash = await contentHash(row.content ?? '')
-    const embeddings = options.embeddings ?? (await resolveEmbeddings(db, cfg, env, tenantId))
+    const embeddings = options.embeddings ?? (await resolveEmbeddings(db, cfg, platform, tenantId))
     embedder = embeddings
     const vectors = await embedInBatches(
       // One `embeddings <model>` span per batch, under the active span (an agent run, the
@@ -331,7 +343,7 @@ export async function indexDocument(
  * the same text. Anything else (an edit, a re-chunk) starts with none.
  */
 async function keptContexts(
-  db: Database,
+  db: AiKnowledgeDatabase,
   tenantId: string,
   row: DocumentRow,
   pieces: readonly TextChunk[]
@@ -366,7 +378,7 @@ async function keptContexts(
  * junction has an FK to it; a `tenant` document has no grants, so this is a no-op for most rows.
  */
 async function grantDocumentGroups(
-  db: Database,
+  db: AiKnowledgeDatabase,
   tenantId: string,
   row: DocumentRow,
   groupIds: readonly string[] | undefined,
@@ -410,9 +422,9 @@ export interface IngestResult {
  * returns the `failed` row (with `error`) rather than throwing — the document exists and says why.
  */
 async function indexOrEnqueue(
-  db: Database,
-  cfg: AppConfig,
-  env: AiEnv,
+  db: AiKnowledgeDatabase,
+  cfg: AiConfig,
+  platform: Pick<Platform, 'ai'>,
   tenantId: string,
   row: DocumentRow,
   pieces: TextChunk[],
@@ -433,9 +445,9 @@ async function indexOrEnqueue(
   }
   try {
     const document = await traceInlineIndex(deps.tracer, tenantId, row, pieces.length, () =>
-      indexDocument(db, cfg, env, tenantId, row.id, { chunks: pieces, embeddings })
+      indexDocument(db, cfg, platform, tenantId, row.id, { chunks: pieces, embeddings })
     )
-    if (textChanged) await afterTextIndexed(db, cfg, deps.jobs, document)
+    if (textChanged) await afterTextIndexed(db, cfg, deps.jobs, deps, document)
     return { document, mode: 'inline', deduplicated: false }
   } catch {
     const failed = await db.query.documents.findFirst({
@@ -453,9 +465,10 @@ async function indexOrEnqueue(
  * (`services/knowledge/enqueue.ts`, `./contextualize.ts`).
  */
 export async function afterTextIndexed(
-  db: Database,
-  cfg: AppConfig,
-  jobs: JobsQueue | null | undefined,
+  db: AiKnowledgeDatabase,
+  cfg: AiConfig,
+  jobs: ValidatedJobs | null | undefined,
+  host: HostSlice<'features'>,
   document: Pick<DocumentRow, 'id' | 'tenantId' | 'status' | 'contentHash'>
 ): Promise<void> {
   if (document.status !== 'indexed' || !document.tenantId) return
@@ -468,8 +481,8 @@ export async function afterTextIndexed(
     import('../knowledge/enqueue'),
     import('./contextualize'),
   ])
-  await enqueueKnowledgeExtraction(db, cfg, jobs, input)
-  await enqueueContextualize(db, cfg, jobs, input)
+  await enqueueKnowledgeExtraction(db, cfg, jobs, host, input)
+  await enqueueContextualize(db, cfg, jobs, host, input)
 }
 
 /**
@@ -521,7 +534,7 @@ async function traceInlineIndex(
  * one would reveal a document the caller may not be able to read.
  */
 async function findDuplicate(
-  db: Database,
+  db: AiKnowledgeDatabase,
   tenantId: string,
   source: string | null,
   hash: string,
@@ -553,7 +566,7 @@ async function findDuplicate(
  * the model that would embed it now. (Phase 2's extraction will be skipped on this path too.)
  */
 async function isUnchanged(
-  db: Database,
+  db: AiKnowledgeDatabase,
   tenantId: string,
   previous: DocumentRow | undefined,
   hash: string,
@@ -580,7 +593,7 @@ async function isUnchanged(
  * ignored because the text did not change.
  */
 async function touchUnchanged(
-  db: Database,
+  db: AiKnowledgeDatabase,
   tenantId: string,
   previous: DocumentRow,
   values: Pick<DocumentRow, 'title' | 'ownerUserId' | 'visibility' | 'contentType' | 'domain'> &
@@ -613,14 +626,14 @@ async function touchUnchanged(
  * BEFORE any write (no provider → 503 `ai_not_configured`, no orphan row).
  */
 export async function ingestText(
-  db: Database,
-  cfg: AppConfig,
-  env: AiEnv,
+  db: AiKnowledgeDatabase,
+  cfg: AiConfig,
+  platform: Pick<Platform, 'ai'>,
   input: IngestTextInput,
-  deps: IngestDeps = {}
+  deps: IngestDeps
 ): Promise<IngestResult> {
   const text = normalizeDocumentText(input.text)
-  const embeddings = await resolveEmbeddings(db, cfg, env, input.tenantId)
+  const embeddings = await resolveEmbeddings(db, cfg, platform, input.tenantId)
   const hash = await contentHash(text)
   const values = {
     tenantId: input.tenantId,
@@ -676,7 +689,17 @@ export async function ingestText(
     await dropStoredFile(db, deps.storage, input.tenantId, previous.fileId)
   // Same text, re-indexed only because its chunks are another model's: no new facts to read.
   const textChanged = previous?.contentHash !== hash
-  return indexOrEnqueue(db, cfg, env, input.tenantId, row, pieces, embeddings, deps, textChanged)
+  return indexOrEnqueue(
+    db,
+    cfg,
+    platform,
+    input.tenantId,
+    row,
+    pieces,
+    embeddings,
+    deps,
+    textChanged
+  )
 }
 
 // ---- External ids ----------------------------------------------------------------------
@@ -697,7 +720,7 @@ function externalKey(input: {
 }
 
 async function findExternal(
-  db: Database,
+  db: AiKnowledgeDatabase,
   tenantId: string,
   key: ExternalKey
 ): Promise<DocumentRow | undefined> {
@@ -716,7 +739,7 @@ async function findExternal(
  * unique index. `ownerUserId`, visibility and the text all move: the source is the truth.
  */
 async function upsertExternal(
-  db: Database,
+  db: AiKnowledgeDatabase,
   tenantId: string,
   values: typeof documents.$inferInsert & { externalId: string },
   groupIds: readonly string[] | undefined
@@ -743,7 +766,7 @@ async function upsertExternal(
 
 /** Best-effort removal of a replaced original — the new row no longer points at it. */
 async function dropStoredFile(
-  db: Database,
+  db: KitDatabase,
   storage: StorageService,
   tenantId: string,
   fileId: string
@@ -761,7 +784,7 @@ async function dropStoredFile(
  * storage too. Answers whether there was anything to delete.
  */
 export async function deleteExternalDocument(
-  db: Database,
+  db: AiKnowledgeDatabase,
   input: { tenantId: string; source: string; externalId: string },
   deps: { storage?: StorageService | null } = {}
 ): Promise<boolean> {
@@ -778,7 +801,7 @@ export async function deleteExternalDocument(
 
 // ---- Uploads -----------------------------------------------------------------------------------
 
-export interface IngestFileInput {
+interface IngestFileInput {
   tenantId: string
   /** Required: a `files` row always has an owner (it cascades from the user). */
   userId: string
@@ -808,7 +831,7 @@ export interface IngestFileInput {
 }
 
 /** An object already in storage under the tenant's prefix — a confirmed direct upload. */
-export interface StoredOriginal {
+interface StoredOriginal {
   key: string
   size: number
   read(): Promise<Blob>
@@ -817,13 +840,13 @@ export interface StoredOriginal {
 const isStoredOriginal = (file: Blob | StoredOriginal): file is StoredOriginal =>
   !(file instanceof Blob) && 'key' in file
 
-export interface IngestFileDeps extends IngestDeps {
-  /** `createR2Storage(env.FILES)` — the route answers 503 `storage_not_configured` without it. */
+interface IngestFileDeps extends IngestDeps {
+  /** `platform.storage` — the route answers 503 `storage_not_configured` without it. */
   storage: StorageService
 }
 
 /** `report.pdf` → `report`; a bare extension or empty name → `Untitled`. */
-export function titleFromFilename(filename: string): string {
+function titleFromFilename(filename: string): string {
   const base = filename.split(/[/\\]/).pop() ?? filename
   const dot = base.lastIndexOf('.')
   const stem = (dot > 0 ? base.slice(0, dot) : base).trim()
@@ -846,14 +869,15 @@ function tooLong(chars: number): ConversionFailedError {
  * The `files` row and object are rolled back if the `documents` row cannot be written.
  */
 export async function ingestFile(
-  db: Database,
-  cfg: AppConfig,
-  env: AiEnv,
+  db: AiKnowledgeDatabase,
+  cfg: AiConfig,
+  platform: Pick<Platform, 'ai' | 'converter'>,
   input: IngestFileInput,
   deps: IngestFileDeps
 ): Promise<IngestResult> {
-  const embeddings = await resolveEmbeddings(db, cfg, env, input.tenantId)
-  if (input.type.kind === 'convert' && !canConvert(env)) throw new ConversionNotConfiguredError()
+  const embeddings = await resolveEmbeddings(db, cfg, platform, input.tenantId)
+  if (input.type.kind === 'convert' && !canConvert(platform))
+    throw new ConversionNotConfiguredError()
 
   // A text-like upload is decoded BEFORE anything is stored, so an unchanged re-sync or a
   // duplicate answers the existing document without an R2 object or `files` row to clean up.
@@ -987,7 +1011,7 @@ export async function ingestFile(
   return indexOrEnqueue(
     db,
     cfg,
-    env,
+    platform,
     input.tenantId,
     row,
     pieces,
@@ -1005,9 +1029,9 @@ export async function ingestFile(
  * rethrown for a retry.
  */
 export async function convertAndIndexDocument(
-  db: Database,
-  cfg: AppConfig,
-  env: AiEnv,
+  db: AiKnowledgeDatabase,
+  cfg: AiConfig,
+  platform: Pick<Platform, 'ai' | 'converter'>,
   storage: StorageService,
   tenantId: string,
   documentId: string
@@ -1031,7 +1055,7 @@ export async function convertAndIndexDocument(
     const blob = new Blob([await new Response(object.body).arrayBuffer()], {
       type: type.contentType,
     })
-    const converted = await convertToText(env, {
+    const converted = await convertToText(platform, {
       name: file.filename,
       blob,
       contentType: type.contentType,
@@ -1049,5 +1073,5 @@ export async function convertAndIndexDocument(
     await markDocumentFailed(db, tenantId, documentId, err)
     throw err
   }
-  return indexDocument(db, cfg, env, tenantId, documentId)
+  return indexDocument(db, cfg, platform, tenantId, documentId)
 }

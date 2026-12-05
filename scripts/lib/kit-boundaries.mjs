@@ -11,7 +11,17 @@
  *                `Env`, `DurableObjectState`…), used outside `kit-platform-cloudflare` and outside
  *                the shell (plan §8.13);
  * - `cloudflare-alias` the same, reached by importing a type that carries a Cloudflare type
- *                (`AppBindings`, `AiEnv`): it goes once the carrying type is made structural.
+ *                (`AiEnv`, `JobsQueue`): it goes once the carrying type is made structural;
+ * - `binding-read` not an import edge: a package file reading a binding off `env` (below). Its own
+ *                baseline, so moving a carrier type onto the registry never hides the work.
+ * - `internal`   an import from outside a package into a module of it the importer may not reach
+ *                (`PACKAGE_ENTRIES` and `INTERNAL_ENTRIES` in `./kit-packages.mjs`): a private
+ *                module (on neither list) from anywhere; a kit-internal one from the shell, a
+ *                domain or a plugin; a public one from a plugin when it is not a declared plugin
+ *                entry (`isDeclaredForPlugins`). Phase B exports only the listed modules, so such
+ *                an import would not resolve after the move. Its own baseline, like `context`, so
+ *                the package-level counts never move with it. An installed plugin's crossings are
+ *                listed, never ratcheted, and compared with `PUBLISHED_PLUGIN_CROSSINGS`.
  *
  * **Type-only imports count.** A type import is still a dependency between packages: the move
  * gives each package its own `tsc --noEmit`, and a type from a later package or the shell will not
@@ -31,10 +41,42 @@
  * not followed: a carrying type reached through a value's inferred type, or through a namespace
  * import (`import * as t` then `t.AppBindings`).
  *
+ * **Binding reads, a second ratchet.** Kit code types `env` with the registry's
+ * `RegisteredBindings`, which names no Cloudflare type, so the alias rule stops seeing a file that
+ * merely passes `env` along, rightly. What is still platform work is a package file that READS a
+ * binding off it: `env.JOBS_QUEUE`, `c.env.FILES`, `const { AI } = env`, `Pick<AppBindings, 'AI'>`.
+ * Each is recorded per file and binding (`bindingReads`) and ratcheted in its own baseline
+ * (`BINDING_BASELINE_FILE`). Without a type checker this is a rule about NAMES, so it is stated
+ * with its errors:
+ *
+ * - a binding is a non-string member of the generated `Env` (`worker-configuration.d.ts`) or of a
+ *   type in the app's `src/env.ts` (`HYPERDRIVE`): a `[vars]` string read off `env` is config, not
+ *   a binding, and is not counted;
+ * - a bindings object is an identifier named `env` or `bindings` or ending in `Env`/`Bindings`, or
+ *   a member named `env` (`c.env`, `ctx.env`, `this.env`), never `process.env`; casts, `!` and
+ *   parentheses around it are seen through;
+ * - a read is a member access of a binding name on such an object (optional chaining included), a
+ *   destructuring of one from it (a declaration, an assignment, or a parameter whose type is a name
+ *   ending in `Env`/`Bindings`), or, type-only, `Pick<X, 'NAME'>` / `X['NAME']` where X is such a
+ *   name;
+ * - a computed key off a `.env` member (`c.env[target.binding]`) is a read of any binding, recorded
+ *   as `[computed]`; a bare `env[key]` is not (Node code indexes `process.env` copies that way).
+ *
+ * It misses a bindings object under another name (`const e = c.env; e.FILES`), a computed key off
+ * a bare identifier, a binding supplied rather than read (`createTestEnv({ AI: stub })`), and a
+ * structural parameter type (`env: { FILES?: R2Bucket }`: the `cloudflare` rule sees its
+ * `R2Bucket`, this one its `env.FILES`); it flags a binding NAME read off an unrelated object
+ * that happens to be named `env`, and a write (`env.FILES = x`). Shell files and
+ * `kit-platform-cloudflare` may read bindings. A plugin may read the bindings its own
+ * `plugin.json` declares (`bindings[].binding`), which reach it only through `ctx.env`, so those
+ * are never counted; its reads of a kit binding are, and are ratcheted only when the kit vendors
+ * it, like its edges.
+ *
  * **The ratchet.** Existing violations are recorded in a committed baseline, one edge per line. A
  * violation not in it fails; a baseline line that no longer occurs also fails, so a PR that fixes
  * an edge records the fix and the file only ever shrinks. `--update` rewrites it. A file that no
- * glob classifies, or that two groups claim, always fails: it is never baselined.
+ * glob classifies, or that two groups claim, always fails: it is never baselined. The binding
+ * reads follow the same rules in their own file.
  *
  * Pure but for reading files; no type checker (`typescript` is never imported for its API).
  */
@@ -43,16 +85,68 @@ import fs from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { parseSync } from 'oxc-parser'
+import { bindingNames, pluginBindings, readBindings, WORKER_TYPES_FILE } from './binding-reads.mjs'
 import { globToRegExp } from './gate-changed.mjs'
-import { IGNORED, KIT_PACKAGES, SCOPE, SHELL, SPLIT } from './kit-packages.mjs'
+import {
+  entryTier,
+  IGNORED,
+  INTERNAL_ENTRIES,
+  isOwnHostFile,
+  KIT_PACKAGES,
+  PACKAGE_ENTRIES,
+  PACKAGE_ROOTS,
+  PLUGIN_SHELL_ENTRIES,
+  PUBLISHED_PLUGIN_CROSSINGS,
+  SCOPE,
+  SHELL,
+  SPLIT,
+} from './kit-packages.mjs'
 import { pluginSurfaces, readManifest } from './manifest.mjs'
-import { pluginIdOfPath, unalias } from './surface.mjs'
+import {
+  listPackages,
+  packageImportProblem,
+  packageOfPath,
+  packageSpecifierTarget,
+} from './source-roots.mjs'
+import { isDeclaredForPlugins, pluginIdOfPath, unalias } from './surface.mjs'
 import { appDomainIds, DOMAIN_ROOTS } from './units.mjs'
 import { isVendored } from './upgrade-lib.mjs'
 
+// Binding names and reads live in `./binding-reads.mjs`, shared with `pnpm plugin check`.
+export {
+  APP_ENV_FILE,
+  bindingNames,
+  DYNAMIC_BINDING,
+  pluginBindings,
+  WORKER_TYPES_FILE,
+} from './binding-reads.mjs'
+
 export const BASELINE_FILE = 'scripts/kit-boundaries-baseline.txt'
-export const WORKER_TYPES_FILE = 'apps/web/worker-configuration.d.ts'
+export const BINDING_BASELINE_FILE = 'scripts/kit-boundaries-bindings-baseline.txt'
+/** The kind of a binding-read line, kept out of `KINDS`: a read is not an import edge. */
+export const BINDING_READ = 'binding-read'
 export const PLATFORM_PACKAGE = 'kit-platform-cloudflare'
+
+export const CONTEXT_BASELINE_FILE = 'scripts/kit-boundaries-contexts-baseline.txt'
+/**
+ * The kind of an import from one context of a package to a LATER context of the same package. Kept
+ * out of `KINDS` and out of `violations`, like a binding read: it is ratcheted in its own baseline,
+ * so the package-level counts never move when a package gains contexts.
+ */
+export const CONTEXT = 'context'
+
+export const INTERNAL_BASELINE_FILE = 'scripts/kit-boundaries-internal-baseline.txt'
+/**
+ * The kind of an import from outside a package into a module of it the importer may not reach.
+ * Kept out of `KINDS` and out of `violations`, like a context crossing: its own baseline.
+ */
+export const INTERNAL = 'internal'
+
+/**
+ * Whether a plugin may import `file`: the one rule, defined in `./surface.mjs` (it ships with
+ * `pnpm plugin check`; this file is the kit's only) and re-exported here for the lint's readers.
+ */
+export { isDeclaredForPlugins } from './surface.mjs'
 
 /** The violation kinds, in report order. */
 export const KINDS = Object.freeze(['shell', 'upward', 'plugin', 'cloudflare', 'cloudflare-alias'])
@@ -88,8 +182,22 @@ export function compileMap({ packages = KIT_PACKAGES, shell = SHELL } = {}) {
     rank,
     include: group.files.filter(g => !g.startsWith('!')).map(globToRegExp),
     exclude: group.files.filter(g => g.startsWith('!')).map(g => globToRegExp(g.slice(1))),
+    ...(group.contexts && { contexts: group.contexts.map((c, i) => compile(c, 'context', i)) }),
   })
   return [...packages.map((p, i) => compile(p, 'package', i)), compile(shell, 'shell', null)]
+}
+
+const matches = (g, file) =>
+  g.include.some(re => re.test(file)) && !g.exclude.some(re => re.test(file))
+
+/** The one context of a package with contexts that claims the file, or an error. */
+function contextOf(group, file) {
+  const hits = group.contexts.filter(c => matches(c, file))
+  if (hits.length === 1) return { context: hits[0].id, contextRank: hits[0].rank }
+  return {
+    error: hits.length === 0 ? `in no ${group.id} context` : `in two ${group.id} contexts`,
+    claims: hits.map(c => ({ group: `${group.id}/${c.id}` })),
+  }
 }
 
 const inScope = (file, scope) =>
@@ -104,11 +212,18 @@ const inScope = (file, scope) =>
 export function classifyFile(file, { map, domains }) {
   const claims = []
   for (const g of map) {
-    if (g.include.some(re => re.test(file)) && !g.exclude.some(re => re.test(file))) {
-      claims.push({ group: g.id, kind: g.kind, rank: g.rank })
-    }
+    if (!matches(g, file)) continue
+    claims.push({ group: g.id, kind: g.kind, rank: g.rank, ...(g.contexts && contextOf(g, file)) })
   }
-  const pluginId = pluginIdOfPath(file)
+  // A file that physically lives in a package is that package's, whatever the globs say: the
+  // folder is the claim (`./source-roots.mjs`). A kit package the map does not list is an error.
+  const pkg = packageOfPath(file)
+  if (pkg?.kind === 'kit') {
+    const g = map.find(m => m.kind === 'package' && m.id === pkg.name)
+    if (!g) return { error: `in ${pkg.dir}/, a package the map does not list`, claims: [] }
+    claims.push({ group: g.id, kind: g.kind, rank: g.rank, ...(g.contexts && contextOf(g, file)) })
+  }
+  const pluginId = pkg?.kind === 'plugin' ? pkg.id : pluginIdOfPath(file)
   if (pluginId) claims.push({ group: `plugin:${pluginId}`, kind: 'plugin', rank: null })
   for (const id of domains) {
     if (DOMAIN_ROOTS.some(root => file.startsWith(`${root}${id}/`))) {
@@ -120,6 +235,15 @@ export function classifyFile(file, { map, domains }) {
 }
 
 // ---------------------------------------------------------------- files
+
+/**
+ * The scope over one checkout: `SCOPE`, plus every workspace package folder present
+ * (`packages/kit-*`, `packages/plugin-*`; `./source-roots.mjs`), so a file moved into a package is
+ * read, classified and held to the same rules as before the move.
+ */
+export function checkoutScope(repoRoot, scope = SCOPE) {
+  return [...scope, ...listPackages(repoRoot).map(p => `${p.dir}/`)]
+}
 
 /** Every file under the scope, repo-relative and sorted, minus `IGNORED`. */
 export function scopeFiles(repoRoot, scope = SCOPE, ignored = IGNORED) {
@@ -282,12 +406,13 @@ function literalSpecifier(node) {
 }
 
 /**
- * What one source file depends on: `imports` — `{ specifier, typeOnly, line }`, static, re-export,
+ * What one source file depends on, and the bindings it reads (`bindingReads`, when `bindings` names
+ * any — "Binding reads" in the header): `imports` — `{ specifier, typeOnly, line }`, static, re-export,
  * dynamic (literal only), `import x = require()` and `import('x')` types — and `globals`, the
  * Cloudflare-only global names it references (`{ name, typeOnly, line }`, first use each).
  * `computed` lists the lines of dynamic imports whose specifier is not a literal (not checked).
  */
-export function readDependencies(file, text, cfNames = new Set()) {
+export function readDependencies(file, text, cfNames = new Set(), bindings = new Set()) {
   const result = parseSync(file, text, { sourceType: 'module' })
   if (result.errors.length > 0) {
     throw new Error(`${file}: ${result.errors.map(e => e.message).join('; ')}`)
@@ -369,6 +494,11 @@ export function readDependencies(file, text, cfNames = new Set()) {
         break
       case 'TSModuleDeclaration':
         if (node.id?.type === 'Identifier') locals.add(node.id.name)
+        // `declare module './kit/registry' { … }` augments that module: a type-only dependency on
+        // it, and the module must stay importable by that name once it is a package's export.
+        else if (node.id?.type === 'Literal' && typeof node.id.value === 'string') {
+          imports.push({ specifier: node.id.value, typeOnly: true, line: lineOf(node.start) })
+        }
         break
       case 'TSTypeParameter':
         locals.add(node.name?.name ?? node.name)
@@ -407,6 +537,7 @@ export function readDependencies(file, text, cfNames = new Set()) {
     globals: [...globals.values()],
     computed,
     types: typeFacts(result, cfNames, locals, lineOf),
+    bindingReads: bindings.size > 0 ? readBindings(result.program, bindings, lineOf) : [],
   }
 }
 
@@ -449,6 +580,11 @@ function typeFacts(result, cfNames, locals, lineOf) {
       }
     }
   }
+  // `export * from` specifiers: a file holding only these is a barrel (`contextEdgesOf`).
+  const stars = result.module.staticExports
+    .flatMap(e => e.entries)
+    .filter(entry => entry.moduleRequest && entry.importName?.kind === 'AllButDefault')
+    .map(entry => entry.moduleRequest.value)
   const named = []
   for (const i of result.module.staticImports) {
     for (const entry of i.entries) {
@@ -457,11 +593,12 @@ function typeFacts(result, cfNames, locals, lineOf) {
         specifier: i.moduleRequest.value,
         imported: entry.importName.name,
         local: entry.localName.value,
+        typeOnly: entry.isType === true,
         line: lineOf(i.start),
       })
     }
   }
-  return { decls, direct, exported, reexports, named }
+  return { decls, direct, exported, reexports, named, stars }
 }
 
 /**
@@ -581,6 +718,9 @@ export function createResolver(repoRoot) {
       const target = viaExports(exportsMap, sub)
       base = target ? path.posix.join('packages/shared', target) : null
       if (!base) return { missing: specifier }
+    } else if (packageSpecifierTarget(specifier)) {
+      // A workspace package by name: `@rocketflare/kit-core[/x]` → `packages/kit-core/src/…`.
+      base = packageSpecifierTarget(specifier)
     } else if (specifier.startsWith('.')) {
       base = path.posix.normalize(path.posix.join(path.posix.dirname(importer), specifier))
     } else {
@@ -607,6 +747,62 @@ export function edgeKind(from, to) {
 const platformBound = where => where.kind !== 'shell' && where.group !== PLATFORM_PACKAGE
 
 /**
+ * The imports inside each package that has contexts, between files of its contexts, each with
+ * `kind: 'context'` when it reaches a LATER context. Kept apart from `edges`, so the package-level
+ * counts are the same with or without contexts. An import of a pure `export *` barrel (kit-ai's
+ * schema slice re-exports every context's tables) is followed to the file that declares each name
+ * it takes and recorded as `<barrel>#<name>`, since the edge to the barrel itself says nothing; a
+ * name none of the barrel's files exports, and a namespace import, stay an edge to the barrel.
+ */
+function contextEdgesOf(facts, where) {
+  const barrel = file => {
+    const t = facts.get(file)?.types
+    return t && t.stars.length > 0 && t.exported.size === 0 && t.reexports.length === 0
+  }
+  const declaring = (file, name) => {
+    const { types, resolved } = facts.get(file)
+    return types.stars.map(s => resolved.get(s)).find(f => facts.get(f)?.types.exported.has(name))
+  }
+  const out = new Map()
+  for (const [file, { self, deps, resolved, types }] of facts) {
+    if (self.contextRank == null) continue
+    for (const imp of deps.imports) {
+      const target = resolved.get(imp.specifier)
+      if (!target || target === file) continue
+      const names = barrel(target) ? types.named.filter(n => n.specifier === imp.specifier) : []
+      const ends = names.map(n => {
+        const decl = declaring(target, n.imported)
+        const typeOnly = imp.typeOnly || n.typeOnly
+        return decl
+          ? { to: `${target}#${n.imported}`, at: where(decl), typeOnly }
+          : { to: target, typeOnly }
+      })
+      if (ends.length === 0) ends.push({ to: target, typeOnly: imp.typeOnly })
+      for (const { to, at = where(target), typeOnly } of ends) {
+        if (at.group !== self.group || at.contextRank == null) continue
+        const prev = out.get(`${file}\0${to}`)
+        if (prev) {
+          prev.typeOnly &&= typeOnly
+          continue
+        }
+        out.set(`${file}\0${to}`, {
+          from: file,
+          to,
+          fromGroup: self.group,
+          toGroup: at.group,
+          fromContext: self.context,
+          toContext: at.context,
+          kind: at.contextRank > self.contextRank ? CONTEXT : null,
+          typeOnly,
+          line: imp.line,
+        })
+      }
+    }
+  }
+  return [...out.values()].sort((a, b) => a.from.localeCompare(b.from) || a.to.localeCompare(b.to))
+}
+
+/**
  * The plugins the kit VENDORS — shipped inside the kit repository itself, no subdirectory — by the
  * rule `pnpm plugin` uses (`isVendored` over each plugin surface's `source`). Their trees are kit
  * files, so their crossings are in the baseline. A plugin installed on top (CI's plugin gate adds
@@ -628,6 +824,7 @@ export function vendoredPlugins(repoRoot) {
  * @returns {{
  *   files: { file: string, group: string | null, kind: string | null, lines: number }[],
  *   problems: { file: string, error: string, claims: string[] }[],
+ *   escapes: { file: string, specifier: string, line: number, problem: string }[],
  *   violations: Violation[],
  *   ratcheted: Violation[],
  *   edges: { from: string, to: string, fromGroup: string, toGroup: string, typeOnly: boolean }[],
@@ -639,8 +836,18 @@ export function analyse(repoRoot, options = {}) {
   const map = options.map ?? compileMap()
   const domains = options.domains ?? appDomainIds(repoRoot)
   const cfNames = options.cfNames ?? cloudflareGlobalNames(repoRoot)
-  const scope = options.scope ?? SCOPE
+  const scope = options.scope ?? checkoutScope(repoRoot)
   const vendored = new Set(options.vendored ?? vendoredPlugins(repoRoot))
+  const bindings = options.bindingNames ?? bindingNames(repoRoot)
+  const ownBindings = options.pluginBindings ?? pluginBindings(repoRoot)
+  const entryLists = options.entries ?? PACKAGE_ENTRIES
+  const lists = {
+    entries: entryLists,
+    internal: options.internal ?? INTERNAL_ENTRIES,
+    roots: options.roots ?? PACKAGE_ROOTS,
+  }
+  const pluginMayImport = options.pluginMayImport ?? isDeclaredForPlugins
+  const knownPluginCrossings = options.pluginCrossings ?? PUBLISHED_PLUGIN_CROSSINGS
   const resolve = createResolver(repoRoot)
 
   const classified = new Map()
@@ -655,6 +862,7 @@ export function analyse(repoRoot, options = {}) {
 
   const files = []
   const problems = []
+  const escapes = []
   const byPair = new Map()
   const unresolved = []
   const computed = []
@@ -688,9 +896,16 @@ export function analyse(repoRoot, options = {}) {
       files.push({ file, group: null, kind: null, lines })
       continue
     }
-    files.push({ file, group: self.group, kind: self.kind, lines })
+    files.push({
+      file,
+      group: self.group,
+      kind: self.kind,
+      lines,
+      ...(self.context && { context: self.context }),
+      ...(self.unit && { unit: self.unit }),
+    })
     if (!CODE_FILE.test(file)) continue
-    const deps = readDependencies(file, text, cfNames)
+    const deps = readDependencies(file, text, cfNames, bindings)
     const resolved = new Map()
     for (const imp of deps.imports) {
       const target = resolve(file, imp.specifier)
@@ -702,10 +917,18 @@ export function analyse(repoRoot, options = {}) {
   // Pass 2: which exported types carry a Cloudflare type, through any number of aliases.
   const carrying = carriers(facts)
 
-  // Pass 3: the edges.
+  // Pass 3: the edges, and the binding reads beside them.
+  const bindingReads = []
   for (const [file, { self, deps, resolved }] of facts) {
     for (const line of deps.computed) computed.push({ file, line })
     for (const imp of deps.imports) {
+      // A package file naming the app's alias or a path out of its package: never baselined.
+      const leaves = packageImportProblem(file, imp.specifier)
+      // It is not an edge as well, so it can never reach a baseline through `--update`.
+      if (leaves) {
+        escapes.push({ file, specifier: imp.specifier, line: imp.line, problem: leaves })
+        continue
+      }
       const target = resolve(file, imp.specifier)
       if (target.platform) {
         if (platformBound(self)) {
@@ -728,9 +951,27 @@ export function analyse(repoRoot, options = {}) {
       if (!target.file || target.file === file) continue
       const other = where(target.file)
       if (other.outside || other.error) continue
-      add(file, self, target.file, other, imp.typeOnly, imp.line, edgeKind(self, other))
+      // A plugin reaches the app through the declared entries; three of them are shell files, and
+      // so is the directory it seeded for itself (`@/host/<id>/…`).
+      const declared =
+        self.kind === 'plugin' &&
+        (PLUGIN_SHELL_ENTRIES.includes(target.file) ||
+          isOwnHostFile(self.group.slice('plugin:'.length), target.file))
+      add(
+        file,
+        self,
+        target.file,
+        other,
+        imp.typeOnly,
+        imp.line,
+        declared ? null : edgeKind(self, other)
+      )
     }
     if (!platformBound(self)) continue
+    const own = self.kind === 'plugin' ? ownBindings.get(self.group.slice('plugin:'.length)) : null
+    for (const r of deps.bindingReads) {
+      if (!own?.has(r.name)) bindingReads.push({ file, group: self.group, ...r })
+    }
     for (const g of deps.globals) {
       add(file, self, `global ${g.name}`, { group: 'cloudflare' }, g.typeOnly, g.line, 'cloudflare')
     }
@@ -754,14 +995,83 @@ export function analyse(repoRoot, options = {}) {
 
   const edges = [...byPair.values()]
   const violations = edges.filter(e => e.kind)
+  const contextEdges = contextEdgesOf(facts, where)
+  // Only a kit package has contexts, so every context crossing is the kit's own: all ratcheted.
+  const contextViolations = contextEdges.filter(e => e.kind)
   // The baseline covers the kit's own files and its vendored plugins; an edge FROM another
   // installed plugin's tree is that plugin's business. An edge from a kit file into such a tree
   // stays in: that is the kit breaking the plugin rule.
-  const ratcheted = violations.filter(v => {
-    const id = v.fromGroup.startsWith('plugin:') ? v.fromGroup.slice('plugin:'.length) : null
+  const kitOwned = group => {
+    const id = group.startsWith('plugin:') ? group.slice('plugin:'.length) : null
     return id === null || vendored.has(id)
-  })
-  return { files, problems, violations, ratcheted, edges, unresolved, computed }
+  }
+  const ratcheted = violations.filter(v => kitOwned(v.fromGroup))
+  // An import from outside a listed package into one of its modules that the importer may not
+  // reach: a private one (on neither list) from anywhere, a kit-internal one from the shell, a
+  // domain or a plugin, and a public one from a plugin when it is not a declared plugin entry.
+  // Every crossing edge is looked at, whatever its other kind: an upward edge into a private
+  // module is both. `tier` says what the target is.
+  const kindOfGroup = new Map(map.map(g => [g.id, g.kind]))
+  const internalEdges = []
+  for (const e of edges) {
+    if (e.fromGroup === e.toGroup || !entryLists[e.toGroup] || e.to.includes('#')) continue
+    if (kindOfGroup.get(e.toGroup) !== 'package') continue
+    const tier = entryTier(e.toGroup, e.to, lists) ?? 'private'
+    const fromPackage = kindOfGroup.get(e.fromGroup) === 'package'
+    const fromPlugin = e.fromGroup.startsWith('plugin:')
+    const allowed =
+      tier === 'public'
+        ? !fromPlugin || pluginMayImport(e.to)
+        : tier === 'kit-internal' && fromPackage
+    if (!allowed) internalEdges.push({ ...e, kind: INTERNAL, tier })
+  }
+  internalEdges.sort((a, b) => a.from.localeCompare(b.from) || a.to.localeCompare(b.to))
+  // An installed plugin's crossings, by plugin and module: never ratcheted, compared with the
+  // recorded ones (`PUBLISHED_PLUGIN_CROSSINGS`) so the report can say which are new.
+  const installed = new Set(
+    files.filter(f => f.kind === 'plugin').map(f => f.group.slice('plugin:'.length))
+  )
+  const byTarget = new Map()
+  for (const v of internalEdges) {
+    if (kitOwned(v.fromGroup)) continue
+    const plugin = v.fromGroup.slice('plugin:'.length)
+    const key = `${plugin}\0${v.to}`
+    const known = knownPluginCrossings.find(k => k.plugin === plugin && k.target === v.to)
+    const hit = byTarget.get(key) ?? {
+      plugin,
+      target: v.to,
+      tier: v.tier,
+      importers: [],
+      ...(known ? { recorded: true, reason: known.reason } : { recorded: false }),
+    }
+    hit.importers.push(v.from)
+    byTarget.set(key, hit)
+  }
+  const pluginCrossings = [...byTarget.values()].sort(
+    (a, b) => a.plugin.localeCompare(b.plugin) || a.target.localeCompare(b.target)
+  )
+  const stalePluginCrossings = knownPluginCrossings.filter(
+    k => installed.has(k.plugin) && !byTarget.has(`${k.plugin}\0${k.target}`)
+  )
+  bindingReads.sort((a, b) => a.file.localeCompare(b.file) || a.name.localeCompare(b.name))
+  return {
+    files,
+    problems,
+    escapes,
+    violations,
+    ratcheted,
+    bindingReads,
+    bindingRatcheted: bindingReads.filter(r => kitOwned(r.group)),
+    contextViolations,
+    contextEdges,
+    internalViolations: internalEdges,
+    internalRatcheted: internalEdges.filter(v => kitOwned(v.fromGroup)),
+    pluginCrossings,
+    stalePluginCrossings,
+    edges,
+    unresolved,
+    computed,
+  }
 }
 
 // ---------------------------------------------------------------- the ratchet
@@ -769,7 +1079,11 @@ export function analyse(repoRoot, options = {}) {
 /** One violation as a baseline line: stable, greppable, sorted by the importing file. */
 export function violationLine(v) {
   const kind = v.typeOnly ? `${v.kind}, type-only` : v.kind
-  const groups = v.kind.startsWith('cloudflare') ? v.fromGroup : `${v.fromGroup} -> ${v.toGroup}`
+  const groups = v.kind.startsWith('cloudflare')
+    ? v.fromGroup
+    : v.kind === CONTEXT
+      ? `${v.fromGroup} ${v.fromContext} -> ${v.toContext}`
+      : `${v.fromGroup} -> ${v.toGroup}`
   return `${v.from} -> ${v.to} [${kind}: ${groups}]`
 }
 
@@ -785,6 +1099,48 @@ export function formatBaseline(violations) {
   return `${[...BASELINE_HEADER, ...lines].join('\n')}\n`
 }
 
+/** One binding read as a baseline line: the file, the binding, whether only a type names it. */
+export function bindingReadLine(r) {
+  const kind = r.typeOnly ? `${BINDING_READ}, type-only` : BINDING_READ
+  return `${r.file} -> ${r.name} [${kind}: ${r.group}]`
+}
+
+export const BINDING_BASELINE_HEADER = [
+  '# Kit binding-read baseline: every package file that reads a binding off `env` today.',
+  '# Generated by `pnpm kit:boundaries --update`; never edit by hand. A new line fails the lint,',
+  '# and so does a line that no longer occurs: take the capability from the platform instead, then',
+  '# run --update so this file shrinks. Rule: scripts/lib/kit-boundaries.mjs ("Binding reads").',
+]
+
+export function formatBindingBaseline(reads) {
+  const lines = [...new Set(reads.map(bindingReadLine))].sort()
+  return `${[...BINDING_BASELINE_HEADER, ...lines].join('\n')}\n`
+}
+
+export const CONTEXT_BASELINE_HEADER = [
+  '# Kit context baseline: every import from a context inside a package to a later one, today.',
+  '# Generated by `pnpm kit:boundaries --update`; never edit by hand. A new line fails the lint,',
+  '# and so does a line that no longer occurs: fix an edge, then run --update so this file shrinks.',
+  '# Contexts: `contexts` in scripts/lib/kit-packages.mjs.',
+]
+
+export function formatContextBaseline(violations) {
+  const lines = [...new Set(violations.map(violationLine))].sort()
+  return `${[...CONTEXT_BASELINE_HEADER, ...lines].join('\n')}\n`
+}
+
+export const INTERNAL_BASELINE_HEADER = [
+  '# Kit internal-import baseline: every import from outside a package into a module of it the',
+  '# importer may not reach (`PACKAGE_ENTRIES`, `INTERNAL_ENTRIES` in scripts/lib/kit-packages.mjs).',
+  '# Generated by `pnpm kit:boundaries --update`; never edit by hand. A new line fails the lint, and',
+  '# so does a line that no longer occurs: import the public module instead, then run --update.',
+]
+
+export function formatInternalBaseline(violations) {
+  const lines = [...new Set(violations.map(violationLine))].sort()
+  return `${[...INTERNAL_BASELINE_HEADER, ...lines].join('\n')}\n`
+}
+
 export function parseBaseline(text) {
   return text
     .split('\n')
@@ -792,9 +1148,12 @@ export function parseBaseline(text) {
     .filter(l => l !== '' && !l.startsWith('#'))
 }
 
-/** `{ added, fixed }`: lines the tree has and the baseline lacks, and the reverse. Sorted. */
-export function compareBaseline(violations, baselineLines) {
-  const current = new Set(violations.map(violationLine))
+/**
+ * `{ added, fixed }`: lines the tree has and the baseline lacks, and the reverse. Sorted. `lineOf`
+ * is `bindingReadLine` for the binding-read baseline.
+ */
+export function compareBaseline(violations, baselineLines, lineOf = violationLine) {
+  const current = new Set(violations.map(lineOf))
   const recorded = new Set(baselineLines)
   return {
     added: [...current].filter(l => !recorded.has(l)).sort(),
@@ -811,6 +1170,78 @@ export function compareBaseline(violations, baselineLines) {
  * points will have to carry once deep imports stop resolving).
  */
 export function buildReport(result, { packages = KIT_PACKAGES, split = SPLIT } = {}) {
+  return { ...buildInventory(result, { packages, split }), entries: entriesReport(result) }
+}
+
+/** Who an importing file is, for the entries report: the shell, a domain, a plugin or a package. */
+function importerKind(file, group) {
+  if (group.startsWith('plugin:')) return 'plugin'
+  if (group === 'shell') return file?.unit ? 'domain' : 'shell'
+  return 'package'
+}
+
+/**
+ * Per package with entry lists: its modules (code files), how many are public, kit-internal and
+ * private (on neither list), the files outside it that import it by kind (`shell`, `domain`,
+ * `plugin`, `package`), and its internal crossings by kind of importer, kit-owned (ratcheted) and
+ * from installed plugins. What `pnpm kit:boundaries` prints per package.
+ */
+export function entriesReport(
+  result,
+  {
+    packages = KIT_PACKAGES,
+    entries = PACKAGE_ENTRIES,
+    internal = INTERNAL_ENTRIES,
+    roots = PACKAGE_ROOTS,
+  } = {}
+) {
+  const byFile = new Map(result.files.map(f => [f.file, f]))
+  return packages
+    .filter(p => entries[p.id])
+    .map(p => {
+      const own = result.files.filter(f => f.group === p.id && CODE_FILE.test(f.file))
+      const tiers = { public: 0, 'kit-internal': 0, private: 0 }
+      for (const f of own)
+        tiers[entryTier(p.id, f.file, { entries, internal, roots }) ?? 'private']++
+      const importers = {
+        shell: new Set(),
+        domain: new Set(),
+        plugin: new Set(),
+        package: new Set(),
+      }
+      for (const e of result.edges) {
+        if (e.toGroup !== p.id || e.fromGroup === p.id || e.to.includes('#')) continue
+        importers[importerKind(byFile.get(e.from), e.fromGroup)].add(e.from)
+      }
+      const crossings = (result.internalRatcheted ?? []).filter(v => v.toGroup === p.id)
+      return {
+        package: p.id,
+        modules: own.length,
+        ...tiers,
+        importers: Object.fromEntries(Object.entries(importers).map(([k, s]) => [k, s.size])),
+        internalImports: crossings.length,
+        pluginCrossings: (result.pluginCrossings ?? []).filter(
+          c => byFile.get(c.target)?.group === p.id
+        ).length,
+      }
+    })
+}
+
+/** The entries report as lines, one per package. */
+export function formatEntries(rows) {
+  const out = [
+    `${pad('package', 26)}${padL('modules', 8)}${padL('public', 8)}${padL('kit-int', 8)}${padL('private', 8)}   importers from outside: shell/domain/plugin/package   internal`,
+  ]
+  for (const r of rows) {
+    const i = r.importers
+    out.push(
+      `${pad(r.package, 26)}${padL(r.modules, 8)}${padL(r.public, 8)}${padL(r['kit-internal'], 8)}${padL(r.private, 8)}   ${pad(`${i.shell}/${i.domain}/${i.plugin}/${i.package}`, 46)}${padL(r.internalImports, 8)}`
+    )
+  }
+  return out
+}
+
+function buildInventory(result, { packages = KIT_PACKAGES, split = SPLIT } = {}) {
   const groups = [...packages.map(p => p.id), 'shell']
   const size = new Map(groups.map(g => [g, { files: 0, lines: 0 }]))
   for (const f of result.files) {
@@ -883,6 +1314,32 @@ export function buildReport(result, { packages = KIT_PACKAGES, split = SPLIT } =
     unresolved: result.unresolved,
     computed: result.computed,
     matrix: buildMatrix(result, packages),
+    contexts: buildContextReport(result, packages),
+    bindingReads: bindingReadReport(result),
+  }
+}
+
+/** The binding reads, counted by group, by binding and by file (most first). */
+function bindingReadReport(result) {
+  const reads = result.bindingReads ?? []
+  const count = key => {
+    const m = new Map()
+    for (const r of reads) {
+      const k = key(r)
+      const c = m.get(k) ?? { key: k, value: 0, typeOnly: 0 }
+      c[r.typeOnly ? 'typeOnly' : 'value']++
+      m.set(k, c)
+    }
+    return [...m.values()].sort(
+      (a, b) => b.value + b.typeOnly - (a.value + a.typeOnly) || a.key.localeCompare(b.key)
+    )
+  }
+  return {
+    total: reads.length,
+    outsideRatchet: reads.length - (result.bindingRatcheted ?? []).length,
+    byGroup: count(r => r.group),
+    byBinding: count(r => r.name),
+    byFile: count(r => r.file),
   }
 }
 
@@ -911,6 +1368,40 @@ export function buildMatrix(result, packages = KIT_PACKAGES) {
   return { groups, cells }
 }
 
+/**
+ * For each package with contexts: its files per context, its context crossings, and the same
+ * matrix as `buildMatrix` over the edges inside the package, between its contexts.
+ */
+export function buildContextReport(result, packages = KIT_PACKAGES) {
+  return packages
+    .filter(p => p.contexts)
+    .map(p => {
+      const groups = p.contexts.map(c => c.id)
+      const index = new Map(groups.map((g, i) => [g, i]))
+      const cells = groups.map(() => groups.map(() => ({ count: 0, typeOnly: 0, illegal: false })))
+      for (const e of result.contextEdges ?? []) {
+        if (e.fromGroup !== p.id || e.toGroup !== p.id) continue
+        const i = index.get(e.fromContext)
+        const j = index.get(e.toContext)
+        if (i === undefined || j === undefined) continue
+        cells[i][j].count++
+        if (e.typeOnly) cells[i][j].typeOnly++
+        if (e.kind === CONTEXT) cells[i][j].illegal = true
+      }
+      const crossings = (result.contextViolations ?? []).filter(v => v.fromGroup === p.id)
+      return {
+        package: p.id,
+        contexts: groups.map(id => {
+          const own = result.files.filter(f => f.group === p.id && f.context === id)
+          return { id, files: own.length, lines: own.reduce((n, f) => n + f.lines, 0) }
+        }),
+        crossings: crossings.length,
+        typeOnly: crossings.filter(v => v.typeOnly).length,
+        matrix: { groups, cells },
+      }
+    })
+}
+
 const pad = (s, n) => String(s).padEnd(n)
 const padL = (s, n) => String(s).padStart(n)
 
@@ -931,6 +1422,10 @@ export function formatReport(report, { top = 25 } = {}) {
       `${t.outsideRatchet} of them from installed plugins the kit does not vendor: shown, never ratcheted`
     )
   }
+  const br = report.bindingReads
+  out.push(
+    `${br.total} binding reads in package files (${BINDING_BASELINE_FILE}, see "Binding reads" below)`
+  )
   if (t.problems > 0) out.push(`${t.problems} file(s) not classified exactly once — see below`)
   out.push('')
   out.push('Packages, lowest first (may import only those above). "reached": files of the package')
@@ -957,6 +1452,7 @@ export function formatReport(report, { top = 25 } = {}) {
   out.push('')
   out.push(formatMatrix(report.matrix).trimEnd())
   out.push('')
+  if (report.contexts?.length) out.push(formatContexts(report.contexts))
   out.push(`Files with the most violating imports (top ${top} of ${report.offenders.length})`)
   for (const o of report.offenders.slice(0, top)) out.push(`  ${padL(o.count, 4)}  ${o.file}`)
   out.push('')
@@ -964,6 +1460,18 @@ export function formatReport(report, { top = 25 } = {}) {
   for (const x of report.targets.slice(0, top)) {
     out.push(`  ${padL(x.importers, 4)}  ${x.target}  [${x.group}]`)
   }
+  out.push('')
+  out.push(
+    `Binding reads (${br.total}): package files reading a binding off \`env\`, counted all (type-only)`
+  )
+  if (br.outsideRatchet > 0) {
+    out.push(`  ${br.outsideRatchet} of them from installed plugins the kit does not vendor`)
+  }
+  const counts = rows => rows.map(r => `${r.key} ${r.value + r.typeOnly} (${r.typeOnly})`)
+  out.push(`  by package: ${counts(br.byGroup).join(', ')}`)
+  out.push(`  by binding: ${counts(br.byBinding).join(', ')}`)
+  out.push(`  files with the most (top ${top} of ${br.byFile.length}):`)
+  for (const f of br.byFile.slice(0, top)) out.push(`  ${padL(f.value + f.typeOnly, 4)}  ${f.key}`)
   out.push('')
   out.push(`To split before the move (${report.split.length}): file [where it sits] -> parts`)
   for (const s of report.split) {
@@ -990,16 +1498,37 @@ export function formatReport(report, { top = 25 } = {}) {
   return `${out.join('\n')}\n`
 }
 
+/** Each package's contexts: sizes, crossings, and the matrix between them. */
+export function formatContexts(contexts) {
+  const out = []
+  for (const c of contexts) {
+    out.push(
+      `Contexts inside ${c.package}, lowest first (${CONTEXT_BASELINE_FILE}): ${c.crossings} crossing(s) to a later context (${c.typeOnly} type-only)`
+    )
+    for (const x of c.contexts) {
+      out.push(`  ${pad(x.id, 16)}${padL(x.files, 6)} files${padL(x.lines, 8)} lines`)
+    }
+    out.push('')
+    out.push(
+      formatMatrix(
+        c.matrix,
+        `Imports between ${c.package} contexts (row imports column; ! = a later context; . = none)`
+      ).trimEnd()
+    )
+    out.push('')
+  }
+  return out.join('\n')
+}
+
 /** The matrix as a grid: row imports column, `!` marks a cell holding an illegal edge. */
-export function formatMatrix(matrix) {
+export function formatMatrix(
+  matrix,
+  title = 'Imports between groups (row imports column; ! = illegal; . = none). Lowest package first.'
+) {
   const { groups, cells } = matrix
   const label = Math.max(...groups.map(g => g.length)) + 5
   const width = Math.max(5, ...cells.flat().map(c => String(c.count).length + 2))
-  const out = [
-    'Imports between groups (row imports column; ! = illegal; . = none). Lowest package first.',
-    '',
-    `${pad('', label)}${groups.map((_, j) => padL(j + 1, width)).join('')}`,
-  ]
+  const out = [title, '', `${pad('', label)}${groups.map((_, j) => padL(j + 1, width)).join('')}`]
   groups.forEach((g, i) => {
     const row = cells[i].map(c =>
       padL(c.count === 0 ? '.' : `${c.count}${c.illegal ? '!' : ''}`, width)

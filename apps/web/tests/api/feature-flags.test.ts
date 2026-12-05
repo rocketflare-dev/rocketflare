@@ -12,7 +12,7 @@
 import { FEATURE_FLAGS, FEATURE_KEYS, type FeatureDefinition } from '@rocketflare/shared/features'
 import type { FeatureName } from '@rocketflare/shared/permissions'
 import { eq } from 'drizzle-orm'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { featureFlags, tenantFeatureOverrides } from '@/db/schema'
 import {
   createTestApiKey,
@@ -26,6 +26,9 @@ import {
 import { setupTestDatabase } from '../helpers/db'
 import { json, request } from '../helpers/request'
 import { createTestEnv } from '../mocks/bindings'
+
+// Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
+vi.stubEnv('TENANCY_MODE', 'multi')
 
 const db = setupTestDatabase()
 

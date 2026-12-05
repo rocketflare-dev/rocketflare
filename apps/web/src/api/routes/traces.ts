@@ -1,34 +1,30 @@
 /**
  * `/api/traces`: the local trace store read back — `GET /` lists traces
  * (`?runId|conversationId|since|agent|status`, paginated), `GET /:id` returns one trace's spans,
- * where `:id` is a trace id, an agent run id or an assistant message id. Admin+ (`read Trace`): a
- * span carries other people's prompts and tool results, so this is not a member surface even for
- * their own runs. The CLI's `rocketflare traces list|show` is the main reader.
+ * where `:id` is a trace id, an agent run id or an assistant message id. Thin: `listTracesAs` /
+ * `getTraceAs` (`services/traces.ts`) assert `read Trace` — admin-level: a span carries other
+ * people's prompts and tool results, so this is not a member surface even for their own runs. The
+ * CLI's `rocketflare traces list|show` is the main reader.
  */
-import {
-  traceDetailSchema,
-  traceListQuerySchema,
-  traceListResponseSchema,
-  traceLookupParamSchema,
-} from '@rocketflare/shared/ai/traces'
-import { guardPermission } from '../middleware/permissions'
-import { getTrace, listTraces } from '../services/traces'
+import type { RouteResponse } from '@rocketflare/shared/routes/contract'
+import { getTraceRoute, listTracesRoute } from '@rocketflare/shared/routes/traces'
+import { getTraceAs, listTracesAs } from '../services/traces'
 import { withAuthAndDb } from '../utils/routes/route-helpers'
 import { createRouter } from '../utils/routes/router'
 import { validate } from '../utils/routes/validate'
 
 export const tracesRouter = createRouter()
 
-tracesRouter.get('/', validate('query', traceListQuerySchema), async c => {
-  const { db, cfg, tenantId } = withAuthAndDb(c)
-  guardPermission(c, 'read', 'Trace')
-  return c.json(
-    traceListResponseSchema.parse(await listTraces(db, cfg, tenantId, c.req.valid('query')))
-  )
+// Both handlers adopt their route contract (`@rocketflare/shared/routes/traces`): its schemas
+// validate the input, its response types the answer.
+tracesRouter.get('/', validate('query', listTracesRoute.query), async c => {
+  const { db, cfg, tenantId, auth } = withAuthAndDb(c)
+  const body = await listTracesAs({ db, cfg, tenantId, auth }, c.req.valid('query'))
+  return c.json(body satisfies RouteResponse<typeof listTracesRoute>)
 })
 
-tracesRouter.get('/:id', validate('param', traceLookupParamSchema), async c => {
-  const { db, cfg, tenantId } = withAuthAndDb(c)
-  guardPermission(c, 'read', 'Trace')
-  return c.json(traceDetailSchema.parse(await getTrace(db, cfg, tenantId, c.req.valid('param').id)))
+tracesRouter.get('/:id', validate('param', getTraceRoute.params), async c => {
+  const { db, cfg, tenantId, auth } = withAuthAndDb(c)
+  const body = await getTraceAs({ db, cfg, tenantId, auth }, c.req.valid('param').id)
+  return c.json(body satisfies RouteResponse<typeof getTraceRoute>)
 })

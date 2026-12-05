@@ -19,10 +19,10 @@ import path from 'node:path'
 import TOML from '@iarna/toml'
 import { describe, expect, it } from 'vitest'
 import {
-  API_PREFIXES,
+  apiPrefixes,
   PUBLIC_SITES_WORKER_FIRST,
-  WORKER_FIRST_PATTERNS,
   workerFirstPatterns,
+  workerFirstPatternsOf,
 } from '@/api/utils/routes/api-prefixes'
 import { pluginSurfaces, readManifest } from '../../../../scripts/lib/manifest.mjs'
 import {
@@ -41,6 +41,7 @@ import {
   siteHostsFromToml,
   validatePluginManifest,
 } from '../../scripts/provision/plugin-resources'
+import { testHost } from '../helpers/entry-points'
 
 type Toml = Record<string, unknown>
 type Row = Record<string, unknown>
@@ -66,6 +67,11 @@ const installed = readPluginResources(
     anchor: string
   }>
 )
+
+/** The app's prefixes and `run_worker_first` patterns, built from its units as the app builds them. */
+// Read when a test runs: the app the test kit drives is loaded before the first hook, not at import.
+const API_PREFIXES = () => apiPrefixes(testHost.units)
+const WORKER_FIRST_PATTERNS = () => workerFirstPatternsOf(testHost.units)
 
 /** The run_worker_first patterns an installed plugin contributes, rather than the kit itself. */
 const PLUGIN_WORKER_FIRST = new Set(
@@ -207,7 +213,7 @@ describe('wrangler parity: must match', () => {
       expect(
         workerFirst.filter(pattern => !PLUGIN_WORKER_FIRST.has(pattern)),
         label
-      ).toEqual(WORKER_FIRST_PATTERNS.filter(pattern => !PLUGIN_WORKER_FIRST.has(pattern)))
+      ).toEqual(WORKER_FIRST_PATTERNS().filter(pattern => !PLUGIN_WORKER_FIRST.has(pattern)))
     }
   })
 
@@ -536,11 +542,11 @@ describe('wrangler parity: plugin resources', () => {
 
   it('every installed plugin prefix reaches the Worker first', () => {
     // `run_worker_first` is asserted equal to WORKER_FIRST_PATTERNS above, and that list is built
-    // from the server barrel — so this checks the other half: that the MANIFEST and the barrel
+    // from the app's units — so this checks the other half: that the MANIFEST and the barrel
     // agree about which prefixes the plugin owns.
     for (const plugin of installed)
       for (const prefix of plugin.apiPrefixes)
-        expect(API_PREFIXES, `${plugin.id} declares ${prefix}`).toContain(prefix)
+        expect(API_PREFIXES(), `${plugin.id} declares ${prefix}`).toContain(prefix)
   })
 })
 
@@ -594,7 +600,7 @@ describe('wrangler parity: public sites', () => {
   it('this checkout: the tomls hold the value its installed plugins call for', () => {
     const expected = installed.some(p => p.publicSites)
       ? ['/*', '!/assets/*', '!/site-assets/*']
-      : WORKER_FIRST_PATTERNS.filter(pattern => !PLUGIN_WORKER_FIRST.has(pattern))
+      : WORKER_FIRST_PATTERNS().filter(pattern => !PLUGIN_WORKER_FIRST.has(pattern))
     for (const config of [prod, staging]) {
       const workerFirst = (get(config, 'assets.run_worker_first') ?? []) as string[]
       expect(workerFirst.filter(pattern => !PLUGIN_WORKER_FIRST.has(pattern))).toEqual(expected)

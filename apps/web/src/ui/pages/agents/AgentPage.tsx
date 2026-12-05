@@ -6,12 +6,13 @@
 import { CpuChipIcon, PlayIcon } from '@heroicons/react/24/outline'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
+import { formatAvgDuration, formatTokens, formatUsd } from '@/ui/components/agents/agentMetrics'
+import { RunAgentModal } from '@/ui/components/agents/RunAgentModal'
+import { RunsTable } from '@/ui/components/agents/RunsTable'
 import { EmptyState, PageHeader, SkeletonRows } from '@/ui/components/shared'
 import { useAgentList, useAgentStats } from '@/ui/hooks/useAgents'
 import { AgentBadges, STATS_DAYS } from './AgentsPage'
-import { formatAvgDuration, formatTokens, formatUsd } from './agentMetrics'
-import { RunAgentModal } from './RunAgentModal'
-import { RunsTable } from './RunsTable'
+import { formFor } from './forms'
 
 export default function AgentPage() {
   const { agentKey } = useParams<{ agentKey: string }>()
@@ -89,6 +90,7 @@ export default function AgentPage() {
       <RunsTable titleOf={titleOf} fixedAgentKey={agent.key} />
       <RunAgentModal
         agent={runOpen ? agent : null}
+        formFor={formFor}
         onClose={() => setRunOpen(false)}
         onStarted={run => {
           setRunOpen(false)

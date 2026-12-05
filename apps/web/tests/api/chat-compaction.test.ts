@@ -3,7 +3,7 @@
  * conversation's character budget into `conversations.summary`, and the next turn replays that
  * summary instead of the messages.
  *
- * The handler is a plain function, so it is called directly (`.claude/rules/testing.md`). What is
+ * The handler is a plain function, so it is called directly (`.claude/rules/kit/testing.md`). What is
  * worth pinning: the rolling fold (the previous summary goes IN), the watermark, the
  * compare-and-set that makes two concurrent runs safe, the min-chars floor that stops a model call
  * per turn, and that a tenant with no provider degrades to "forgets" rather than a failing job.
@@ -18,9 +18,11 @@ import { AiNotConfiguredError } from '@/api/services/ai/errors'
 import { overrideResolveChatForTests } from '@/api/services/ai/resolve'
 import { loadConfig } from '@/config'
 import { conversations, messages } from '@/db/schema'
+import { kit } from '@/kit'
 import { aguiFrames, customEvent, FakeChatClient } from '../helpers/ai'
 import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testPlatform } from '../helpers/platform'
 import { request } from '../helpers/request'
 import { createTestEnv, stubs, type TestEnv } from '../mocks/bindings'
 
@@ -96,7 +98,15 @@ async function thread(count: number, content = LONG) {
 }
 
 function jobContext(env: TestEnv): JobContext {
-  return { env, config: loadConfig(env), logger: fakeLogger(), db }
+  return {
+    env,
+    config: loadConfig(env),
+    logger: fakeLogger(),
+    db,
+    platform: testPlatform(env),
+    units: kit.units,
+    contracts: kit.contracts,
+  }
 }
 
 const compactJob = (tenantId: string, conversationId: string) =>

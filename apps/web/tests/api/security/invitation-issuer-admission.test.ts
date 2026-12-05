@@ -12,6 +12,7 @@ import { createInvitation } from '@/api/services/invitations'
 import { loadConfig } from '@/config'
 import type { InvitationRole, User } from '@/db/schema'
 import { teamInvitations, tenantUsers, users } from '@/db/schema'
+import { kit } from '@/kit'
 import {
   createTestGlobalAdmin,
   createTestTenantWithUser,
@@ -51,7 +52,7 @@ async function adminOfNewTenant() {
 }
 
 function admit(email: string) {
-  return admitUser(db, cfg, { email, verified: true, proof: 'kit' }, logger)
+  return admitUser(db, cfg, { email, verified: true, proof: 'kit' }, logger, kit)
 }
 
 async function accountExists(email: string) {
@@ -116,7 +117,7 @@ describe('blocking a person revokes the invitations they issued', () => {
     const other = await adminOfNewTenant()
     const untouched = await invite(other.tenant.id, other.admin)
 
-    await setUserBlocked(db, { userId: first.admin.id, blocked: true })
+    await setUserBlocked(db, { userId: first.admin.id, blocked: true, units: kit.units })
 
     const open = await db
       .select({ email: teamInvitations.email })
@@ -134,7 +135,7 @@ describe('blocking a person revokes the invitations they issued', () => {
     const globalAdmin = await createTestGlobalAdmin(db)
     const email = await invite(tenant.id, globalAdmin)
 
-    await setUserBlocked(db, { userId: globalAdmin.id, blocked: true })
+    await setUserBlocked(db, { userId: globalAdmin.id, blocked: true, units: kit.units })
 
     const row = await db.query.teamInvitations.findFirst({
       where: eq(teamInvitations.email, email),
@@ -145,8 +146,8 @@ describe('blocking a person revokes the invitations they issued', () => {
   it('unblocking restores no invitation', async () => {
     const { tenant, admin } = await adminOfNewTenant()
     const email = await invite(tenant.id, admin)
-    await setUserBlocked(db, { userId: admin.id, blocked: true })
-    await setUserBlocked(db, { userId: admin.id, blocked: false })
+    await setUserBlocked(db, { userId: admin.id, blocked: true, units: kit.units })
+    await setUserBlocked(db, { userId: admin.id, blocked: false, units: kit.units })
 
     expect(await admit(email)).toEqual({ ok: false, reason: 'not_invited' })
   })

@@ -15,6 +15,7 @@ import { paginatedResponse } from '@rocketflare/shared/pagination'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
 import { requestInterrupt } from '@/api/services/agents/interrupts'
+import { agentDirectory } from '@/api/services/agents/registry'
 import { enqueueRun } from '@/api/services/agents/runs'
 import { claimStep, executeRun } from '@/api/services/agents/runtime'
 import type { Logger } from '@/api/utils/core/logger'
@@ -27,6 +28,7 @@ import {
   groups,
   groupTypes,
 } from '@/db/schema'
+import { kitRoles } from '@/permissions/roles'
 import {
   createTestSession,
   createTestTenant,
@@ -35,9 +37,15 @@ import {
   sessionCookieHeader,
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
+import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
-import { createTestEnv } from '../mocks/bindings'
+import { withKitDefaultRoles } from '../helpers/roles'
+import { createTestEnv, testRuns } from '../mocks/bindings'
+
+// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
+withKitDefaultRoles()
 
 const db = setupTestDatabase()
 const FIXTURE_UNIT = 'fixture'
@@ -164,7 +172,9 @@ describe('a unit turned off', () => {
     expect((await start(owner.cookie)).status).toBe(404)
     const env = createTestEnv()
     await expect(
-      enqueueRun(db, loadConfig(env), env, {
+      enqueueRun(db, loadConfig(env), testRuns(env), {
+        units: testHost.units,
+        agents: agentDirectory,
         tenantId: o.tenantId,
         agentKey: FIXTURE_AGENT,
         input: { text: 'x' },
@@ -177,16 +187,25 @@ describe('a unit turned off', () => {
     const o = await org()
     const member = await o.person('member')
     const env = createTestEnv()
-    const { run } = await enqueueRun(db, loadConfig(env), env, {
+    const { run } = await enqueueRun(db, loadConfig(env), testRuns(env), {
+      units: testHost.units,
+      agents: agentDirectory,
       tenantId: o.tenantId,
       agentKey: FIXTURE_AGENT,
       input: { text: 'x' },
       userId: member.userId,
     })
     const params = { runId: run.id, tenantId: o.tenantId }
-    expect(await claimStep(db, env, fakeLogger(), params)).toBe(true)
+    expect(await claimStep(db, testPlatform(env), fakeLogger(), params, { roles: kitRoles })).toBe(
+      true
+    )
     await o.set({ enabled: false })
-    const outcome = await executeRun(db, loadConfig(env), env, fakeLogger(), params)
+    const outcome = await executeRun(db, loadConfig(env), env, fakeLogger(), params, {
+      units: testHost.units,
+      contracts: testHost.contracts,
+      platform: testPlatform(env),
+      agents: agentDirectory,
+    })
     expect(outcome).toMatchObject({ status: 'cancelled' })
     const [row] = await db.select().from(agentRuns).where(eq(agentRuns.id, run.id))
     expect(row?.status).toBe('cancelled')
@@ -201,7 +220,9 @@ describe('"waiting on you"', () => {
     await o.grantTo(unitAdmin.userId, 'admin')
     await o.grantTo(unitMember.userId, 'member')
     const env = createTestEnv()
-    const { run } = await enqueueRun(db, loadConfig(env), env, {
+    const { run } = await enqueueRun(db, loadConfig(env), testRuns(env), {
+      units: testHost.units,
+      agents: agentDirectory,
       tenantId: o.tenantId,
       agentKey: FIXTURE_AGENT,
       input: { text: 'x' },

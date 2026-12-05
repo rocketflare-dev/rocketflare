@@ -32,7 +32,7 @@ import { approvalPayloadSchema } from '@rocketflare/shared/ai/interrupts'
 import { z } from 'zod'
 import { callStructuredTool } from '../../ai/agent-loop'
 import { ingestText } from '../../ai/ingest'
-import type { AgentDefinition } from '../registry'
+import type { AgentDefinition } from '../definition'
 
 export const SUBMIT_SUMMARY_TOOL = 'submit_summary'
 
@@ -182,7 +182,7 @@ export const summarizeTextAgent: AgentDefinition<SummarizeTextInput, SummarizeTe
         const { document: row } = await ingestText(
           ctx.db,
           ctx.cfg,
-          ctx.env,
+          ctx.platform,
           {
             tenantId: ctx.tenantId,
             userId: ctx.userId,
@@ -190,7 +190,7 @@ export const summarizeTextAgent: AgentDefinition<SummarizeTextInput, SummarizeTe
             text: [result.summary, ...result.keyPoints.map(p => `- ${p}`)].join('\n\n'),
             source: 'agent:summarize-text',
           },
-          { jobs: ctx.env.JOBS_QUEUE }
+          { units: ctx.units, contracts: ctx.contracts, jobs: ctx.platform.jobs }
         )
         return {
           id: row.id,

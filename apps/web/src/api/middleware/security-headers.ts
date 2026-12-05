@@ -12,8 +12,8 @@
  * holds no security headers, so this is the one place both hits and misses get theirs.
  */
 import { createMiddleware } from 'hono/factory'
-import type { PublicSiteCsp } from '../../plugins/types'
 import type { AppEnv } from '../types'
+import type { PublicSiteCsp } from './public-types'
 
 /** Every directive except `frame-ancestors`, so the two policies below cannot drift apart. */
 const CSP_BASE = [

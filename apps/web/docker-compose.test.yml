@@ -40,6 +40,14 @@ services:
     environment:
       PG_CONNECTION_STRING: postgres://test:test@postgres-test:5432/rocketflare_test
       PROXY_ROLE_PASSWORD: test
+    # Every HTTP query makes the proxy's `postgres` auth backend open a FRESH TCP connection to
+    # Postgres (its control-plane lookup), and each one then waits 60 s in TIME_WAIT on the proxy's
+    # side. The whole suite under neon opens ~450 a second, so in about a minute the container's
+    # 28,232 ephemeral ports run out and every query answers 500 "Control plane request failed"
+    # (the proxy logs "Cannot assign requested address"). Reusing a TIME_WAIT port for a new
+    # outgoing connection lifts that ceiling ~60x; namespaced, so the host is untouched.
+    sysctls:
+      net.ipv4.tcp_tw_reuse: 1
     ports:
       - "4433:4444"
     depends_on:

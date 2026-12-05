@@ -1,8 +1,9 @@
 /**
  * `WebSocketProvider`: connects only when authenticated with a tenant, reconnects on tenant
  * switch, turns events into `queryKeys` invalidations (`notification.created` → `['notifications']`
- * + a toast) and the invalidation table only names real query-key families. Reconnect/backoff
- * mechanics are covered in websocket-client.test.ts.
+ * + a toast) and the invalidation table only names real query-key families: the app's, as its UI
+ * assembly merges them (`kitUi.queryKeys`), so a unit's `realtimeRoots` are checked as well.
+ * Reconnect/backoff mechanics are covered in websocket-client.test.ts.
  */
 import { REALTIME_INVALIDATIONS } from '@rocketflare/shared/realtime'
 import { act, cleanup, waitFor } from '@testing-library/react'
@@ -10,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useToastStore } from '@/ui/components/shared/Toast'
 import { WebSocketProvider } from '@/ui/components/WebSocketProvider'
 import { WebSocketStatus } from '@/ui/components/WebSocketStatus'
+import { kitUi } from '@/ui/kit'
 import { queryKeys } from '@/ui/lib/query-keys'
 import { websocketClient } from '@/ui/lib/websocketClient'
 import { useWebSocketStore } from '@/ui/stores/websocketStore'
@@ -42,7 +44,7 @@ class FakeSocket {
 
 const latest = () => FakeSocket.instances.at(-1) as FakeSocket
 
-/** Every family root in `queryKeys` (the first key element). */
+/** Every family root in a query-key object (the first key element). */
 function queryKeyRoots(node: unknown, out = new Set<string>()): Set<string> {
   if (Array.isArray(node)) {
     if (typeof node[0] === 'string') out.add(node[0])
@@ -55,8 +57,8 @@ function queryKeyRoots(node: unknown, out = new Set<string>()): Set<string> {
 }
 
 describe('REALTIME_INVALIDATIONS', () => {
-  it('only names roots that exist in the queryKeys factory', () => {
-    const roots = queryKeyRoots(queryKeys)
+  it('only names roots that exist in the app’s merged query keys', () => {
+    const roots = queryKeyRoots(kitUi.queryKeys)
     for (const keys of Object.values(REALTIME_INVALIDATIONS)) {
       for (const key of keys) expect(roots).toContain(key[0])
     }

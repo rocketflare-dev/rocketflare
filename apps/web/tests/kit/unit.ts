@@ -25,12 +25,14 @@
 
 import { isEmbeddableImageMimeType, isEmbeddableMimeType } from '@rocketflare/shared/files'
 import type { GroupRef } from '@rocketflare/shared/groups'
+import type { KitContracts } from '@rocketflare/shared/kit/contracts'
+import type { Actions, Subjects } from '@rocketflare/shared/kit/permissions'
+import type { RegisteredRole } from '@rocketflare/shared/kit/registry'
 import type { PaginationQuery } from '@rocketflare/shared/pagination'
-import type { Actions, Subjects } from '@rocketflare/shared/permissions'
-import type { MembershipRole } from '@rocketflare/shared/tenants'
-import type { AgentToolContext } from '@/api/services/agents/tools'
-import { requesterUrlsFromTexts } from '@/api/services/agents/tools/requester-urls'
-import { createR2Storage } from '@/api/services/storage'
+import { isOwnerLevel, type RoleView, seesAllRows } from '@/api/middleware/permissions'
+import type { AgentToolContext } from '@/api/services/ai/tools'
+import { requesterUrlsFromTexts } from '@/api/services/ai/tools/requester-urls'
+import { KIT_UNIT_IDS } from '@/api/units'
 import {
   BadRequestError,
   ConflictError,
@@ -41,17 +43,26 @@ import {
 } from '@/api/utils/core/errors'
 import { createLogger, type Logger } from '@/api/utils/core/logger'
 import { paginated } from '@/api/utils/routes/pagination'
-import { type AppConfig, loadConfig } from '@/config'
 import type { Database } from '@/db/client'
-import type { User } from '@/db/schema'
-import { buildAbility, type DomainRoles, unitRoleOf } from '@/permissions'
-import type { AccessScope } from '@/plugins/api'
-import { durableObject, nudgeEntity } from '@/plugins/api'
+import type { User } from '@/db/schema/pkg/core'
+import type { AppConfig } from '@/kit-config/registry'
+import {
+  type Actor,
+  type AppAbility,
+  buildAbility,
+  type DomainRoles,
+  personActor,
+  unitRoleOf,
+} from '@/permissions'
+import { systemActor } from '@/permissions/system-actor'
+import type { Step } from '@/platform/types'
+import type { AccessScope } from '@/plugins/api/access'
 import type { ToolCtx } from '@/plugins/api/ai'
 import { toolCtx } from '@/plugins/api/ai'
 import type { EmailCtx } from '@/plugins/api/email'
 import { emailCtx } from '@/plugins/api/email'
 import { tenantEmitter } from '@/plugins/api/emit'
+import { durableObject, nudgeEntity } from '@/plugins/api/events'
 import type { RequestCtx } from '@/plugins/api/http'
 import type {
   CronCtx,
@@ -63,10 +74,34 @@ import type {
 import { cronCtx, jobCtx } from '@/plugins/api/jobs'
 import type { PluginLogger } from '@/plugins/api/types'
 import type { WorkflowCtx } from '@/plugins/api/workflow'
-import { workflowCtx } from '@/plugins/api/workflow'
+import { workflowCtxOn } from '@/plugins/api/workflow'
+import { testHost } from '../helpers/entry-points'
 import { createTestEnv, type TestEnv } from '../mocks/bindings'
 import { createFakeWorkflowStep } from '../mocks/cloudflare-workers'
 import { assertRealDatabase } from './real-db'
+
+/** A neutral `JobsQueue` that records; for code written against `platform.jobs`, not a binding. */
+export { type RecordedJob, RecordingJobsQueue } from '../helpers/platform'
+/** A neutral `RateLimiter` and `Locks` in memory; for code handed `platform.rateLimiter` / `locks`. */
+export { MemoryLocks, MemoryRateLimiter } from '../mocks/limits'
+/** A neutral `ModelRuntime` and `DocumentConverter` that record; for code handed `platform.ai` / `converter`. */
+export { RecordingConverter, RecordingModelRuntime } from '../mocks/models'
+/** A neutral `RealtimeHub` that records; for code written against the platform, not a binding. */
+export { type RecordedSend, RecordingRealtimeHub } from '../mocks/realtime-hub'
+/** A neutral `RunEngine` that records every start, wake, terminate and status read. */
+export { RecordingRunEngine } from '../mocks/runs'
+/** A neutral `StorageService` in memory; for code handed `platform.storage` / `bucket()`. */
+export { MemoryStorage } from '../mocks/storage'
+
+/**
+ * The app's contracts, as every context these builders make carries them (`ctx.contracts`): the
+ * closed job, agent, feature and realtime sets with every installed unit's members merged in. A
+ * plugin's test reads its contributions here (`testContracts().jobs.JOB_TYPES`) instead of
+ * importing the app's composers. Read it inside a test or a hook: the app loads before them.
+ */
+export function testContracts(): KitContracts {
+  return testHost.contracts
+}
 
 /** Everything every builder needs: a real handle, and optionally the env and config around it. */
 interface BaseOptions {
@@ -76,6 +111,59 @@ interface BaseOptions {
   env?: TestEnv
   config?: AppConfig
   logger?: PluginLogger
+  /**
+   * Who the context acts for (`ctx.actor`), when the default is not the one the test wants.
+   * Defaults: on a request, the signed-in person (a browser session, or the API key's holder);
+   * in a job, cron task, inbound email or Workflow step, the system actor of `unit` (kit-core's
+   * when not given); in a tool context, the run's requester when it names a `userId`, else the
+   * system actor of `unit`, as a run nobody requested acts.
+   */
+  actor?: Actor
+}
+
+/** What the background and tool builders accept: the unit whose work the context is. */
+interface UnitOption {
+  /**
+   * The unit doing the work — a plugin's id, a domain's — whose system actor the context carries
+   * when it names no person. Default: kit-core, as before this option existed.
+   */
+  unit?: string
+}
+
+/** A context's actor when the test names none: the unit's system actor (kit-core's by default). */
+function backgroundActor(options: BaseOptions & UnitOption): Actor {
+  return options.actor ?? systemActor(options.unit ?? KIT_UNIT_IDS.core)
+}
+
+/**
+ * The ability the app would compile for this person: the REAL `buildAbility` over the app's units
+ * (so its matrix, every unit grant and the role's properties), with the actor in its context — a
+ * conditional rule ("their own runs") names the person, and matches nothing for a system actor.
+ */
+function abilityFor(input: {
+  role: RegisteredRole | null
+  isGlobalAdmin: boolean
+  features: readonly string[]
+  domainRoles?: DomainRoles
+  actor: Actor
+}): AppAbility {
+  const { actor, ...rest } = input
+  return buildAbility({ ...rest, actor: actor.kind === 'person' ? actor : null }, testHost.units)
+}
+
+/** The role facts the kit's own helpers read (`seesAllRows`, `isOwnerLevel`), as a request has them. */
+function roleView(input: {
+  role: RegisteredRole | null
+  isGlobalAdmin: boolean
+  domainRoles: DomainRoles
+  ability: AppAbility
+}): RoleView {
+  return {
+    isGlobalAdmin: input.isGlobalAdmin,
+    tenantUser: input.role ? { role: input.role } : null,
+    domainRoles: input.domainRoles,
+    ability: input.ability,
+  }
 }
 
 /** Silent by default: a builder is used in tests that assert on values, not on log lines. */
@@ -86,7 +174,7 @@ function silentLogger(): Logger {
 function baseParts(options: BaseOptions, builder: string) {
   assertRealDatabase(options.db, builder)
   const env = options.env ?? createTestEnv()
-  const config = options.config ?? loadConfig(env)
+  const config = options.config ?? testHost.config(env)
   const logger = options.logger ?? silentLogger()
   return { db: options.db, env, config, logger }
 }
@@ -101,7 +189,12 @@ export interface RequestCtxOptions extends BaseOptions {
   apiKeyId?: string | null
   /** A real row when the test has one; otherwise a plausible one is built from `userId`. */
   user?: User
-  role?: MembershipRole | null
+  /**
+   * The membership role — ANY role the app registers (`RegisteredRole`: the kit's four and every
+   * role its `APP_ROLES` adds). Default `'owner'`; `null` is no membership. Every answer is the
+   * app's matrix for it: `can`/`guard`, `isAdmin` and `isUnitAdmin` (the role's `seesAllRows`).
+   */
+  role?: RegisteredRole | null
   isGlobalAdmin?: boolean
   /**
    * The unit whose route this is, and the person's roles raised by domain grants — what
@@ -185,29 +278,45 @@ export function makeRequestCtx(options: RequestCtxOptions): FakeRequestCtx {
   const userId = options.userId ?? options.user?.id ?? crypto.randomUUID()
   const isGlobalAdmin = options.isGlobalAdmin ?? options.user?.isGlobalAdmin ?? false
   const user = options.user ?? fakeUser(userId, isGlobalAdmin)
-  const role = options.role === undefined ? 'owner' : options.role
+  const role: RegisteredRole | null = options.role === undefined ? 'owner' : options.role
   const features = options.features ?? []
   const domainRoles = options.domainRoles ?? {}
-  const ability = buildAbility({ role, isGlobalAdmin, features, domainRoles })
-  const isAdminRole = (r: MembershipRole | null) =>
-    isGlobalAdmin || r === 'owner' || r === 'admin' || r === 'support'
-  const isAdmin = isAdminRole(role)
-  const isOwner = isGlobalAdmin || role === 'owner'
+  // The app's units, as the request's `unitsOf(c)` holds them (the test host's `kit.units`).
+  const units = testHost.units
+  const contracts = testHost.contracts
+  const groups = options.groups ?? []
+  const groupIds = options.groupIds ?? groups.map(g => g.id)
+  const actor =
+    options.actor ??
+    personActor(options.apiKeyId ? 'apiKey' : 'session', {
+      userId,
+      tenantId: options.tenantId,
+      role,
+      groupIds,
+    })
+  const ability = abilityFor({ role, isGlobalAdmin, features, domainRoles, actor })
+  // The request adapter's own answers (`requestCtx`): row visibility is the role's `seesAllRows`
+  // in the app's matrix (in the unit, for `isUnitAdmin`), never a list of role names.
+  const view = roleView({ role, isGlobalAdmin, domainRoles, ability })
+  const isAdmin = seesAllRows(view)
+  const isOwner = isOwnerLevel(view)
   const unitRole = unitRoleOf(role, domainRoles, options.unitId)
-  const isUnitAdmin = isAdminRole(unitRole)
+  const isUnitAdmin = seesAllRows(view, options.unitId)
 
   let framed = false
   const deferred: Array<() => Promise<unknown>> = []
   const defer = (fn: () => Promise<unknown>) => {
     deferred.push(fn)
   }
-  const realtime = { defer, env }
+  // The platform the app would build from these bindings (`kit.platform`): a test reading
+  // `stubs(env).hub` sees the nudges a handler sent, `stubs(env).files` what it stored.
+  const platform = testHost.platform(env, config)
+  const realtime = { defer, hub: platform.realtime }
 
-  const groups = options.groups ?? []
   const scope: AccessScope = {
     tenantId: options.tenantId,
     userId,
-    groupIds: options.groupIds ?? groups.map(g => g.id),
+    groupIds,
     bypass: isAdmin,
   }
 
@@ -216,7 +325,10 @@ export function makeRequestCtx(options: RequestCtxOptions): FakeRequestCtx {
     config,
     logger,
     env,
-
+    platform,
+    units,
+    contracts,
+    actor,
     user,
     userId,
     apiKeyId: options.apiKeyId ?? null,
@@ -242,11 +354,11 @@ export function makeRequestCtx(options: RequestCtxOptions): FakeRequestCtx {
       },
       set: async (kind, resourceId, input) => {
         const { setResourceGroups } = await import('@/api/services/access')
-        return setResourceGroups(db, scope, kind, resourceId, input)
+        return setResourceGroups(db, units, scope, kind, resourceId, input)
       },
       grantsFor: async (kind, resourceIds) => {
         const { grantsForResources } = await import('@/api/services/access')
-        return grantsForResources(db, options.tenantId, kind, [...resourceIds])
+        return grantsForResources(db, units, options.tenantId, kind, [...resourceIds])
       },
     },
 
@@ -288,26 +400,26 @@ export function makeRequestCtx(options: RequestCtxOptions): FakeRequestCtx {
     defer,
     enqueue: async (input, opts) => {
       const { enqueueJob } = await import('@/api/services/jobs')
-      return enqueueJob(env.JOBS_QUEUE, input, opts)
+      return enqueueJob(platform.jobs, input, opts)
     },
     enqueueMany: async (inputs, opts) => {
       const { enqueueJobs } = await import('@/api/services/jobs')
-      await enqueueJobs(env.JOBS_QUEUE, inputs, opts)
+      await enqueueJobs(platform.jobs, inputs, opts)
     },
     nudge: (entity, id) => nudgeEntity(realtime, options.tenantId, entity, id),
     storage: () => {
-      if (!env.FILES) {
+      if (!platform.storage) {
         throw new ServiceUnavailableError(
           'File storage is not configured',
           'storage_not_configured'
         )
       }
-      return createR2Storage(env.FILES)
+      return platform.storage
     },
     durableObject: (namespace, key) => durableObject(namespace, options.tenantId, key),
     // The REAL emitter over the real handle: a test of a route that emits proves the row and the
     // queued deliveries (`stubs(env).queue.messages`), not a recording.
-    emit: tenantEmitter({ db, config, logger, env }, options.tenantId),
+    emit: tenantEmitter({ db, logger, platform, units }, options.tenantId),
 
     notFound: (message = 'Not found', code?: string) => {
       throw new NotFoundError(message, code)
@@ -333,6 +445,9 @@ export function makeRequestCtx(options: RequestCtxOptions): FakeRequestCtx {
       config,
       logger,
       env,
+      platform,
+      units,
+      contracts,
       tenantId: options.tenantId,
       userId,
       role,
@@ -365,7 +480,7 @@ export interface RecordedAgentRun {
 }
 
 /** What every background builder accepts beyond the base. */
-export interface BackgroundCtxOptions extends BaseOptions {
+export interface BackgroundCtxOptions extends BaseOptions, UnitOption {
   /**
    * Replace the run starter. By default `startAgentRun` is the REAL one — it validates, inserts the
    * `agent_runs` row on the test database and creates the instance on the env's
@@ -421,7 +536,17 @@ function recordingAgentRuns<C extends JobCtx | CronCtx | EmailCtx>(
 export function makeJobCtx(options: BackgroundCtxOptions): FakeJobCtx {
   const { db, env, config, logger } = baseParts(options, 'makeJobCtx')
   return recordingAgentRuns(
-    jobCtx({ db, env, config, logger: logger as Logger }),
+    jobCtx({
+      db,
+      env,
+      config,
+      logger: logger as Logger,
+      platform: testHost.platform(env, config),
+      // The app's units, as a job's invocation holds them (the test host's `kit.units`).
+      units: testHost.units,
+      contracts: testHost.contracts,
+      actor: backgroundActor(options),
+    }),
     options.startAgentRun
   )
 }
@@ -440,6 +565,10 @@ export function makeCronCtx(options: CronCtxOptions): FakeCronCtx {
       env,
       config,
       logger: logger as Logger,
+      platform: testHost.platform(env, config),
+      units: testHost.units,
+      contracts: testHost.contracts,
+      actor: backgroundActor(options),
       waitUntil: options.waitUntil ?? (p => pending.push(p)),
     }),
     options.startAgentRun
@@ -456,6 +585,10 @@ export function makeEmailCtx(options: CronCtxOptions): FakeEmailCtx {
       env,
       config,
       logger: logger as Logger,
+      platform: testHost.platform(env, config),
+      units: testHost.units,
+      contracts: testHost.contracts,
+      actor: backgroundActor(options),
       waitUntil: options.waitUntil ?? (p => pending.push(p)),
     }),
     options.startAgentRun
@@ -469,7 +602,7 @@ export type FakeWorkflowCtx = WorkflowCtx & {
   readonly recorded: ReturnType<typeof createFakeWorkflowStep>
 }
 
-export interface WorkflowCtxOptions extends BaseOptions {
+export interface WorkflowCtxOptions extends BaseOptions, UnitOption {
   /** Payloads for `waitForEvent`, in order. With none, a wait throws the timeout error. */
   events?: unknown[]
   /** The test's stand-in for a person clicking Approve — it must flip the ROW before the wait resolves. */
@@ -503,24 +636,42 @@ export function makeWorkflowCtx(options: WorkflowCtxOptions): FakeWorkflowCtx {
     ...(options.events && { events: options.events }),
     ...(options.onWait && { onWait: options.onWait }),
   })
-  // The fake covers `do` and `waitForEvent`; the platform type declares rollback options and a
-  // step context neither the kit's workflow nor a plugin's uses. Same cast, and same reason, as
-  // `tests/api/agent-run-workflow.test.ts` — the alias makes them one object at runtime.
-  const step = recorded.step as unknown as Parameters<typeof workflowCtx>[0]
-  const ctx = workflowCtx(step, env, config, logger as Logger)
+  // The fake covers `do` and `waitForEvent`, which is the whole neutral `Step` (it never throws to
+  // steer a run, so `isControlFlow` is absent, as on Cloudflare). The kit's own adapter over a
+  // real `WorkflowStep` (`cloudflareStep`) is the app's, and the shell's `workflowCtx` applies it.
+  const step = recorded.step as unknown as Step
+  const ctx = workflowCtxOn(step, {
+    env,
+    config,
+    logger: logger as Logger,
+    platform: testHost.platform(env, config),
+    units: testHost.units,
+    contracts: testHost.contracts,
+    actor: backgroundActor(options),
+    // The app's own opener (`kit.database`): its whole schema, the driver it picks.
+    openDatabase: () => testHost.database(env, config),
+  })
   return Object.assign(ctx, { recorded })
 }
 
 // ---- ToolCtx -----------------------------------------------------------------------------------
 
-export interface ToolCtxOptions extends BaseOptions {
+export interface ToolCtxOptions extends BaseOptions, UnitOption {
   tenantId: string
   /** Who the run is FOR. A tool reads what its requester may read, never a tenant it chose itself. */
   userId?: string | null
   groupIds?: string[]
   /** Admin-level requesters are not narrowed by visibility. Defaults to `true`, as a system run. */
   bypass?: boolean
-  /** The requester's CASL grant, for a tool gated on one. Omitted: every check is `false`. */
+  /**
+   * The requester's role — any role the app registers. Given, `can` answers from the app's matrix
+   * for that role (the requester as the actor), as a run's requester's grant does.
+   */
+  role?: RegisteredRole | null
+  /**
+   * The requester's CASL grant, for a tool gated on one; wins over `role`. Omitted with no `role`:
+   * every check is `false`.
+   */
   can?: AgentToolContext['can']
   /** The CALLER's budget for one document window — an agent run's is far larger than a chat turn's. */
   maxDocumentChars?: number
@@ -531,6 +682,75 @@ export interface ToolCtxOptions extends BaseOptions {
   requesterUrls?: readonly string[]
 }
 
+export interface AgentToolContextOptions extends ToolCtxOptions {
+  /**
+   * Any field of the context over the one built from the options above: `features`, `requester`,
+   * `unitsOff`, `unitId`, `units`, a `platform` of the test's own. Applied last, as given.
+   */
+  overrides?: Partial<AgentToolContext>
+}
+
+/**
+ * The context a unit's `tools(ctx)` builder (and the kit's `buildAgentTools`) is handed, before
+ * the `toolCtx` adapter: the database, the config, the env's fakes, the platform over them, the
+ * app's units and a scope built from `tenantId` / `userId` / `groupIds` / `bypass`. A test that
+ * calls a builder with a hand-written literal names every field and drifts when one is added.
+ */
+export function makeAgentToolContext(options: AgentToolContextOptions): AgentToolContext {
+  return agentToolContextOf(options, 'makeAgentToolContext')
+}
+
+/**
+ * A tool context's actor when the test names none: the requester (a person, as a run's requester
+ * is) when the run is for somebody, else the unit's system actor, as a run nobody requested acts.
+ */
+function toolActor(options: ToolCtxOptions): Actor {
+  if (options.actor) return options.actor
+  if (!options.userId) return backgroundActor(options)
+  return personActor('runRequester', {
+    userId: options.userId,
+    tenantId: options.tenantId,
+    role: options.role ?? null,
+    groupIds: options.groupIds ?? [],
+  })
+}
+
+/** An ability's answer as the tool context's `can`. */
+function abilityCan(ability: AppAbility): NonNullable<AgentToolContext['can']> {
+  return (action, subject) => ability.can(action as never, subject as never)
+}
+
+function agentToolContextOf(options: AgentToolContextOptions, builder: string): AgentToolContext {
+  const { db, env, config } = baseParts(options, builder)
+  const actor = toolActor(options)
+  const can =
+    options.can ??
+    (options.role !== undefined
+      ? abilityCan(abilityFor({ role: options.role, isGlobalAdmin: false, features: [], actor }))
+      : undefined)
+  return {
+    db,
+    cfg: config,
+    env,
+    platform: testHost.platform(env, config),
+    units: testHost.units,
+    contracts: testHost.contracts,
+    scope: {
+      tenantId: options.tenantId,
+      userId: options.userId ?? null,
+      groupIds: options.groupIds ?? [],
+      bypass: options.bypass ?? true,
+    },
+    ...(can && { can }),
+    ...(options.maxDocumentChars !== undefined && { maxDocumentChars: options.maxDocumentChars }),
+    ...(options.requesterUrls && {
+      requesterUrls: requesterUrlsFromTexts(options.requesterUrls),
+    }),
+    actor,
+    ...options.overrides,
+  }
+}
+
 /**
  * What `ServerPlugin.tools(ctx)` is handed, through the kit's own `toolCtx` adapter.
  *
@@ -539,24 +759,7 @@ export interface ToolCtxOptions extends BaseOptions {
  * tool's own input schema would be the model choosing its own tenant.
  */
 export function makeToolCtx(options: ToolCtxOptions): ToolCtx {
-  const { db, env, config } = baseParts(options, 'makeToolCtx')
-  const agentToolContext: AgentToolContext = {
-    db,
-    cfg: config,
-    env,
-    scope: {
-      tenantId: options.tenantId,
-      userId: options.userId ?? null,
-      groupIds: options.groupIds ?? [],
-      bypass: options.bypass ?? true,
-    },
-    ...(options.can && { can: options.can }),
-    ...(options.maxDocumentChars !== undefined && { maxDocumentChars: options.maxDocumentChars }),
-    ...(options.requesterUrls && {
-      requesterUrls: requesterUrlsFromTexts(options.requesterUrls),
-    }),
-  }
-  return toolCtx(agentToolContext)
+  return toolCtx(agentToolContextOf(options, 'makeToolCtx'))
 }
 
 // ---------------------------------------------------------------- a plugin's own contributions

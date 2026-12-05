@@ -4,19 +4,20 @@
  * default. Both mutations answer with the refreshed `PromptWithResolved`. Members `read Prompt`,
  * admins `manage`.
  */
+import type { UpdatePromptRequest } from '@rocketflare/shared/ai/prompts'
 import {
-  promptListResponseSchema,
-  promptWithResolvedSchema,
-  type UpdatePromptRequest,
-} from '@rocketflare/shared/ai/prompts'
+  clearPromptRoute,
+  listPromptsRoute,
+  updatePromptRoute,
+} from '@rocketflare/shared/routes/ai'
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api } from '@/ui/lib/api-client'
 import { queryKeys } from '@/ui/lib/query-keys'
+import { callRoute } from '@/ui/lib/route-call'
 
-export function promptsQueryOptions() {
+function promptsQueryOptions() {
   return queryOptions({
     queryKey: queryKeys.ai.prompts,
-    queryFn: () => api.get('/api/ai/prompts', { schema: promptListResponseSchema }),
+    queryFn: () => callRoute(listPromptsRoute, {}),
   })
 }
 
@@ -28,9 +29,7 @@ export function useUpdatePrompt() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({ key, ...body }: UpdatePromptRequest & { key: string }) =>
-      api.put(`/api/ai/prompts/${encodeURIComponent(key)}`, body, {
-        schema: promptWithResolvedSchema,
-      }),
+      callRoute(updatePromptRoute, { params: { key }, body }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.ai.prompts }),
   })
 }
@@ -38,10 +37,7 @@ export function useUpdatePrompt() {
 export function useClearPrompt() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (key: string) =>
-      api.delete(`/api/ai/prompts/${encodeURIComponent(key)}`, undefined, {
-        schema: promptWithResolvedSchema,
-      }),
+    mutationFn: (key: string) => callRoute(clearPromptRoute, { params: { key } }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.ai.prompts }),
   })
 }

@@ -24,12 +24,12 @@
  * app, so it imports nothing at runtime but `zod`: a value import of a composer
  * (`@rocketflare/shared/ai/agents`) would read a barrel before the fixture is in it.
  */
-import type { AgentKey } from '@rocketflare/shared/ai/agents'
+
 import type { PromptDefinition } from '@rocketflare/shared/ai/prompts'
-import type { SharedPlugin } from '@rocketflare/shared/plugins'
+import type { AgentKey } from '@rocketflare/shared/kit/agents'
+import type { SharedPlugin } from '@rocketflare/shared/plugins/types'
 import { z } from 'zod'
-import type { AnyAgentDefinition } from '@/api/services/agents/registry'
-import type { AnyServerPlugin } from '@/plugins/server'
+import type { AnyAgentDefinition } from '@/api/services/agents/definition'
 
 const KEY_A = 'fixture-agent'
 const KEY_B = 'fixture-agent-b'
@@ -40,6 +40,12 @@ export const FIXTURE_AGENT = KEY_A as string as AgentKey
 export const FIXTURE_AGENT_B = KEY_B as string as AgentKey
 
 const FIXTURE_PLUGIN_ID = 'fixture'
+
+/**
+ * The fixture unit's own feature flag: a key only the app's contracts know (the kit declares no
+ * such flag), for a test proving a context reads the APP's flags. Off by default, as a unit's are.
+ */
+export const FIXTURE_FLAG = FIXTURE_PLUGIN_ID
 
 const prompt = (key: string, title: string): PromptDefinition => ({
   key,
@@ -55,6 +61,15 @@ export const fixtureShared: SharedPlugin = {
   label: 'Fixture agents (tests)',
   agentKeys: [FIXTURE_AGENT, FIXTURE_AGENT_B],
   promptKeys: [FIXTURE_AGENT, FIXTURE_AGENT_B],
+  features: {
+    [FIXTURE_FLAG]: {
+      label: 'Fixture (tests)',
+      description: 'The fixture unit’s flag: known only to contracts built with the fixture unit.',
+      defaultState: 'off',
+      defaultRolloutUnit: 'tenant',
+      environmentGated: false,
+    },
+  },
 }
 
 const fixtureAgent = (
@@ -74,8 +89,11 @@ const fixtureAgent = (
   run: async () => ({}),
 })
 
-/** The server half: the definitions and their prompts. */
-export const fixtureServer = {
+/**
+ * The server half: the definitions and their prompts. Typed by what it carries, not as the app's
+ * plugin type: the app's setup (`tests/api-fixtures-setup.ts`) puts it in the app's barrel.
+ */
+export const fixtureServer: FixtureServerPlugin = {
   shared: fixtureShared,
   // Keyed by the plain strings: `AgentKey` may be a single literal (an app with one agent), and
   // two computed keys of one literal type are a duplicate property to the compiler.
@@ -95,12 +113,22 @@ export const fixtureServer = {
     [KEY_A]: prompt(KEY_A, 'Fixture agent'),
     [KEY_B]: prompt(KEY_B, 'Fixture agent B'),
   },
-} as unknown as AnyServerPlugin
+}
 
-type SharedBarrel = typeof import('@rocketflare/shared/plugins')
+/** A fixture server plugin as these fixtures build one: its shared half, agents and prompts. */
+export interface FixtureServerPlugin {
+  readonly shared: SharedPlugin
+  readonly agents: Readonly<Record<string, AnyAgentDefinition>>
+  readonly prompts: Readonly<Record<string, PromptDefinition>>
+}
+
+/** The shared plugin barrel as a `vi.mock` factory receives it: what is appended to. */
+export interface SharedBarrelLike {
+  readonly sharedPlugins: readonly SharedPlugin[]
+}
 
 /** `@rocketflare/shared/plugins` with the fixture plugin appended. */
-export function withFixtureShared(actual: SharedBarrel): SharedBarrel {
+export function withFixtureShared<B extends SharedBarrelLike>(actual: B): B {
   const plugins = [...actual.sharedPlugins, fixtureShared]
-  return { ...actual, SHARED_PLUGINS: plugins, sharedPlugins: plugins } as unknown as SharedBarrel
+  return { ...actual, SHARED_PLUGINS: plugins, sharedPlugins: plugins }
 }

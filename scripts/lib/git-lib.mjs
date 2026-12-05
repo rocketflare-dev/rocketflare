@@ -284,6 +284,57 @@ export function mirror(dir) {
       fetchMissing(quiet, [...oids])
     },
     /**
+     * Fetch, in ONE round trip, the blobs of `paths` (files, not directories) at each of `refs`
+     * that the mirror does not hold yet: a file compared with every release (the guidance split)
+     * would otherwise fetch one blob per release. Best effort, as `prefetch`.
+     */
+    prefetchPaths: (refs, paths) => {
+      if (paths.length === 0) return
+      const oids = new Set()
+      for (const ref of refs) {
+        for (const line of quiet(['ls-tree', '-z', ref, '--', ...paths]).out.split(NUL)) {
+          const [meta] = line.split('\t')
+          const [, type, oid] = meta.split(' ')
+          if (type === 'blob' && oid) oids.add(oid)
+        }
+      }
+      fetchMissing(quiet, [...oids])
+    },
+    /**
+     * `<ref>:<path>` specs read in one `git cat-file --batch`: a Map of spec → text, null where the
+     * ref has no such file. One process for hundreds of reads, where `show` is one each.
+     */
+    showMany: specs => {
+      const out = new Map()
+      if (specs.length === 0) return out
+      const r = quiet(['cat-file', '--batch'], {
+        // A Buffer: with `encoding: 'buffer'`, a string input is refused as an unknown encoding.
+        input: Buffer.from(`${specs.join('\n')}\n`),
+        encoding: 'buffer',
+      })
+      if (!r.ok) {
+        for (const spec of specs) out.set(spec, null)
+        return out
+      }
+      const buf = r.out
+      let pos = 0
+      for (const spec of specs) {
+        const nl = buf.indexOf(10, pos)
+        const header = buf.subarray(pos, nl).toString('utf8')
+        pos = nl + 1
+        const [, type, size] = header.split(' ')
+        if (type !== 'blob') {
+          // `<spec> missing` (no such file at that ref) carries no body.
+          out.set(spec, null)
+          if (/^[0-9a-f]+ \w+ \d+$/.test(header)) pos += Number(size) + 1
+          continue
+        }
+        out.set(spec, buf.subarray(pos, pos + Number(size)).toString('utf8'))
+        pos += Number(size) + 1
+      }
+      return out
+    },
+    /**
      * True when `ancestor` is reachable from `descendant` — i.e. the diff from `descendant` to
      * `ancestor` runs BACKWARDS. A target that is an ancestor of the source is almost always a
      * mistake (an untagged branch head as `--from`, so `latestTag()` picks an older release as

@@ -1,13 +1,19 @@
 /**
  * `NotificationsHub` DO unit tests: the class under Node with a fake `DurableObjectState`
- * (tagged fake sockets with `send` spies). Covers the RPC surface — `broadcast`, `broadcastToUser`,
- * `broadcastToUsers`, `connectionCount` — plus `fetch`'s 400 guards and the keepalive fallback. The
- * 101 upgrade itself cannot run under Node (undici rejects status 101); `wrangler dev` proves it.
+ * (tagged fake sockets with `send` spies): what is the Durable Object's alone — a socket whose send
+ * throws, `connectionCount`, `fetch`'s 400 guards and the keepalive. Who a broadcast reaches, and
+ * the closes, are the realtime conformance suite's (`config/platform-realtime-conformance.test.ts`,
+ * which runs this class over a namespace hosting it). A real 101 upgrade cannot run under Node
+ * (undici rejects status 101); `wrangler dev` proves it.
  */
 import type { RealtimeEvent } from '@rocketflare/shared/realtime'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { HUB_HEADERS, NotificationsHub } from '@/api/durable-objects/notifications-hub'
+import { HUB_HEADERS } from '@/platform/cloudflare/hub-headers'
+import { createNotificationsHub } from '@/platform/cloudflare/notifications-hub'
 import { createTestEnv } from '../mocks/bindings'
+
+/** The class the app exports, made the way `worker.ts` makes it. */
+class NotificationsHub extends createNotificationsHub() {}
 
 interface FakeSocket {
   tags: string[]
@@ -75,7 +81,7 @@ beforeAll(() => {
 })
 afterAll(() => vi.unstubAllGlobals())
 
-describe('NotificationsHub', () => {
+describe('Cloudflare: NotificationsHub', () => {
   it('registers a ping → pong auto-response in the constructor (hibernation-safe keepalive)', () => {
     const { ctx } = hub([])
     expect(ctx.setWebSocketAutoResponse).toHaveBeenCalledTimes(1)
@@ -98,37 +104,6 @@ describe('NotificationsHub', () => {
     )
     expect(partial.status).toBe(400)
     expect(await partial.json()).toMatchObject({ error: 'Missing hub identity headers' })
-  })
-
-  it('broadcast sends the serialised event to every socket and counts deliveries', async () => {
-    const a = socket(['tenant:t1', 'user:u1'])
-    const b = socket(['tenant:t1', 'user:u2'])
-    const { instance } = hub([a, b])
-    await expect(instance.broadcast(event)).resolves.toEqual({ delivered: 2 })
-    expect(a.send).toHaveBeenCalledWith(JSON.stringify(event))
-    expect(JSON.parse(b.send.mock.calls[0]?.[0] as string)).toEqual(event)
-  })
-
-  it('broadcastToUser targets the user tag only', async () => {
-    const a = socket(['tenant:t1', 'user:u1'])
-    const a2 = socket(['tenant:t1', 'user:u1'])
-    const b = socket(['tenant:t1', 'user:u2'])
-    const { instance } = hub([a, a2, b])
-    await expect(instance.broadcastToUser('u1', event)).resolves.toEqual({ delivered: 2 })
-    expect(b.send).not.toHaveBeenCalled()
-    await expect(instance.broadcastToUser('nobody', event)).resolves.toEqual({ delivered: 0 })
-  })
-
-  it('broadcastToUsers de-duplicates users and sockets', async () => {
-    const a = socket(['tenant:t1', 'user:u1'])
-    const b = socket(['tenant:t1', 'user:u2'])
-    const c = socket(['tenant:t1', 'user:u3'])
-    const { instance } = hub([a, b, c])
-    await expect(instance.broadcastToUsers(['u1', 'u2', 'u1'], event)).resolves.toEqual({
-      delivered: 2,
-    })
-    expect(a.send).toHaveBeenCalledTimes(1)
-    expect(c.send).not.toHaveBeenCalled()
   })
 
   it('a socket whose send throws is closed with 1011 and not counted', async () => {

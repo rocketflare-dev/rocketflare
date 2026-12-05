@@ -7,14 +7,13 @@
  * retries with backoff. A vanished row is logged and acked. A missing `FILES` binding throws —
  * the consumer must not silently drop uploads.
  */
-import type { JobOf } from '@rocketflare/shared/jobs'
+import type { JobOf } from '@rocketflare/shared/kit/jobs'
 import { and, eq } from 'drizzle-orm'
-import { documents } from '../../../db/schema'
+import { documents } from '../../../db/schema/pkg/ai'
 import { noopTracer } from '../../observability/tracer'
 import { withAgentTrace } from '../../observability/tracing'
 import { ConversionFailedError } from '../../services/ai/convert'
 import { afterTextIndexed, convertAndIndexDocument } from '../../services/ai/ingest'
-import { createR2Storage } from '../../services/storage'
 import type { JobContext } from '../jobs'
 
 export async function handleDocumentConvert(
@@ -30,12 +29,12 @@ export async function handleDocumentConvert(
     ctx.logger.warn({ tenantId, documentId }, 'document.convert: document no longer exists')
     return
   }
-  if (!ctx.env.FILES) {
+  const storage = ctx.platform.storage
+  if (!storage) {
     throw new Error(
       'document.convert: FILES binding is not configured (add [[r2_buckets]] to both tomls)'
     )
   }
-  const storage = createR2Storage(ctx.env.FILES)
   try {
     // A `invoke_workflow document.convert` span, so each embeddings batch nests under something.
     const indexed = await withAgentTrace(
@@ -47,14 +46,14 @@ export async function handleDocumentConvert(
         spanName: 'invoke_workflow document.convert',
         metadata: { documentId },
       },
-      () => convertAndIndexDocument(ctx.db, ctx.config, ctx.env, storage, tenantId, documentId)
+      () => convertAndIndexDocument(ctx.db, ctx.config, ctx.platform, storage, tenantId, documentId)
     )
     ctx.logger.info(
       { tenantId, documentId, chunkCount: indexed.chunkCount, model: indexed.embeddingModel },
       'document.convert: indexed'
     )
     // Knowledge facts (D43): a converted upload is always new text. Never throws.
-    await afterTextIndexed(ctx.db, ctx.config, ctx.env.JOBS_QUEUE, indexed)
+    await afterTextIndexed(ctx.db, ctx.config, ctx.platform.jobs, ctx, indexed)
   } catch (err) {
     if (err instanceof ConversionFailedError) {
       ctx.logger.warn({ tenantId, documentId, reason: err.message }, 'document.convert: failed')

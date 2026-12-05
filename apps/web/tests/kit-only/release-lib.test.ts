@@ -409,7 +409,7 @@ describe('the security audit cadence warning', () => {
       'apps/web/src/db/schema/rls.ts',
       'apps/web/src/plugins/api/identity.ts',
       'apps/web/src/plugins/types.ts',
-      'apps/web/src/api/services/agents/tools/search-knowledge.ts',
+      'apps/web/src/api/services/ai/tools/search-knowledge.ts',
       'apps/web/src/api/services/ai/agent-loop.ts',
     ]
     const ordinary = [

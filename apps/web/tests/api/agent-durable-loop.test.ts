@@ -16,9 +16,9 @@ import { ERROR_CODES } from '@rocketflare/shared/errors'
 import { and, eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { runPruneAgentTurns } from '@/api/scheduled'
 import { abortableChatClient, watchCancel } from '@/api/services/agents/cancel'
-import { AGENTS, type AgentContext, type AnyAgentDefinition } from '@/api/services/agents/registry'
+import type { AgentContext, AnyAgentDefinition } from '@/api/services/agents/definition'
+import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import { replayRun } from '@/api/services/agents/replay'
 import {
   AgentCancelledError,
@@ -28,6 +28,7 @@ import {
   requestCancel,
 } from '@/api/services/agents/runs'
 import { claimStep, executeRun } from '@/api/services/agents/runtime'
+import { runPruneAgentTurns } from '@/api/services/agents/sweeps'
 import { runToolLoop, type Tool } from '@/api/services/ai/agent-loop'
 import { AiError } from '@/api/services/ai/errors'
 import { overrideResolveChatForTests } from '@/api/services/ai/resolve'
@@ -35,11 +36,14 @@ import type { ChatClient } from '@/api/services/ai/types'
 import type { Logger } from '@/api/utils/core/logger'
 import { loadConfig } from '@/config'
 import { agentRunEffects, agentRuns, agentRunTurns, aiUsage } from '@/db/schema'
+import { kitRoles } from '@/permissions/roles'
 import { FakeChatClient, type FakeScript } from '../helpers/ai'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
-import { createTestEnv, type TestEnv } from '../mocks/bindings'
+import { testPlatform } from '../helpers/platform'
+import { createTestEnv, type TestEnv, testRuns } from '../mocks/bindings'
 
 const state: { client: ChatClient | null } = { client: null }
 
@@ -78,20 +82,29 @@ function script(turns: FakeScript) {
 
 async function enqueueAndClaim(env: TestEnv) {
   const { user, tenant } = await createTestTenantWithUser(db, 'member')
-  const { run } = await enqueueRun(db, loadConfig(env), env, {
+  const { run } = await enqueueRun(db, loadConfig(env), testRuns(env), {
+    units: testHost.units,
+    agents: agentDirectory,
     tenantId: tenant.id,
     agentKey: FIXTURE_AGENT,
     input: {},
     userId: user.id,
   })
   const params = { runId: run.id, tenantId: tenant.id }
-  expect(await claimStep(db, env, fakeLogger(), params)).toBe(true)
+  expect(await claimStep(db, testPlatform(env), fakeLogger(), params, { roles: kitRoles })).toBe(
+    true
+  )
   return params
 }
 
 /** A retried `execute` step: claimed again through the row, then run. */
 async function attempt(env: TestEnv, params: { runId: string; tenantId: string }) {
-  return executeRun(db, loadConfig(env), env, fakeLogger(), params)
+  return executeRun(db, loadConfig(env), env, fakeLogger(), params, {
+    units: testHost.units,
+    contracts: testHost.contracts,
+    platform: testPlatform(env),
+    agents: agentDirectory,
+  })
 }
 
 const answerTool: Tool<{ answer: string }> = {
@@ -144,6 +157,7 @@ describe('the durable tool loop', () => {
         resume: (await ctx.checkpoint.load()) ?? undefined,
         onCheckpoint: ctx.checkpoint.save,
         journal: ctx.journal,
+        admission: ctx.admission,
         onEvent: async event => {
           // The isolate dies between b's result settling and the turn finishing.
           if (event.kind === 'tool_result' && event.name === 'b' && crash) {
@@ -168,7 +182,9 @@ describe('the durable tool loop', () => {
 
     await expect(attempt(env, params)).rejects.toThrow(/connection reset/)
     expect(client.calls).toHaveLength(1)
-    expect(await claimStep(db, env, fakeLogger(), params)).toBe(true)
+    expect(await claimStep(db, testPlatform(env), fakeLogger(), params, { roles: kitRoles })).toBe(
+      true
+    )
     const outcome = await attempt(env, params)
 
     expect(outcome.status).toBe('succeeded')
@@ -200,6 +216,9 @@ describe('the durable tool loop', () => {
     const replayClient = script([])
     if (!row) throw new Error('run vanished')
     const replay = await replayRun(db, loadConfig(env), env, row, AGENTS[FIXTURE_AGENT], {
+      units: testHost.units,
+      contracts: testHost.contracts,
+      platform: testPlatform(env),
       logger: fakeLogger(),
     })
     expect(replay).toMatchObject({ verdict: 'match', replayStatus: 'succeeded', misses: [] })
@@ -217,10 +236,14 @@ describe('the durable tool loop', () => {
         messages: [{ role: 'user', content: 'go, and be thorough' }],
         tools: [a.tool, b.tool, answerTool as Tool],
         journal: ctx.journal,
+        admission: ctx.admission,
       })
       return loop.terminalInput
     })
     const drift = await replayRun(db, loadConfig(env), env, row, reworded, {
+      units: testHost.units,
+      contracts: testHost.contracts,
+      platform: testPlatform(env),
       logger: fakeLogger(),
     })
     expect(drift.verdict).toBe('differs')
@@ -243,6 +266,7 @@ describe('the durable tool loop', () => {
             messages: [{ role: 'user', content: 'go' }],
             tools: [search.tool, answerTool as Tool],
             journal: scope.journal,
+            admission: scope.admission,
             onStep: async step => {
               if (step.turn === 2 && crash) {
                 crash = false
@@ -261,7 +285,9 @@ describe('the durable tool loop', () => {
     ])
     const params = await enqueueAndClaim(env)
     await expect(attempt(env, params)).rejects.toThrow(/overloaded/)
-    expect(await claimStep(db, env, fakeLogger(), params)).toBe(true)
+    expect(await claimStep(db, testPlatform(env), fakeLogger(), params, { roles: kitRoles })).toBe(
+      true
+    )
     expect((await attempt(env, params)).status).toBe('succeeded')
 
     // Both turns were recorded by attempt 1 (turn 2 before `onStep` threw); attempt 2 was served
@@ -321,7 +347,9 @@ describe('ctx.once key safety', () => {
     })
     const params = await enqueueAndClaim(env)
     await expect(attempt(env, params)).rejects.toThrow(/slow down/)
-    expect(await claimStep(db, env, fakeLogger(), params)).toBe(true)
+    expect(await claimStep(db, testPlatform(env), fakeLogger(), params, { roles: kitRoles })).toBe(
+      true
+    )
     expect((await attempt(env, params)).status).toBe('succeeded')
 
     expect((await getRun(db, params.tenantId, params.runId))?.output).toEqual(['ALPHA', 'BETA'])
@@ -347,6 +375,7 @@ describe('runPruneAgentTurns', () => {
         messages: [{ role: 'user', content: 'go' }],
         tools: [answerTool as Tool],
         journal: ctx.journal,
+        admission: ctx.admission,
       })
       return loop.terminalInput
     })
@@ -375,8 +404,9 @@ describe('runPruneAgentTurns', () => {
         .where(eq(agentRunTurns.runId, runId))
     }
 
-    const result = await runPruneAgentTurns(db, 30, now)
-    expect(result.turns).toBeGreaterThanOrEqual(1)
+    // The prune is cross-tenant, and another file's prune may take `old`'s rows first: its total
+    // is shared, so only our own rows are asserted.
+    await runPruneAgentTurns(db, 30, now)
     const left = async (runId: string) =>
       (
         await db
@@ -396,11 +426,17 @@ describe('cancel reaches the call in flight', () => {
   it('a cancel requested mid-call settles the run cancelled without waiting for the call', async () => {
     const env = createTestEnv()
     let sawSignal: AbortSignal | undefined
+    // Resolved when the call starts: the test waits for the call itself, not for a time budget.
+    let started: () => void = () => {}
+    const callStarted = new Promise<void>(resolve => {
+      started = resolve
+    })
     // A provider that never answers and ignores its signal — Workers AI's `env.AI.run`.
     state.client = {
       provider: 'anthropic',
       complete: params => {
         sawSignal = params.signal
+        started()
         return new Promise(() => {})
       },
       // biome-ignore lint/correctness/useYield: never reached — this test only calls complete.
@@ -414,10 +450,14 @@ describe('cancel reaches the call in flight', () => {
     })
     const params = await enqueueAndClaim(env)
     const running = executeRun(db, loadConfig(env), env, fakeLogger(), params, {
+      units: testHost.units,
+      contracts: testHost.contracts,
+      platform: testPlatform(env),
+      agents: agentDirectory,
       cancelPollMs: 20,
     })
-    await vi.waitFor(() => expect(sawSignal).toBeDefined())
-    await requestCancel(db, params.tenantId, params.runId)
+    await callStarted
+    await requestCancel(db, params.tenantId, params.runId, undefined, null, null, kitRoles)
 
     const outcome = await running
     expect(outcome.status).toBe('cancelled')
@@ -446,7 +486,12 @@ describe('cancel reaches the call in flight', () => {
 
     let asks = 0
     const watch = watchCancel(async () => ++asks >= 2, { intervalMs: 5 })
-    await vi.waitFor(() => expect(watch.signal.aborted).toBe(true))
+    // The abort event itself, not a time budget.
+    await new Promise<void>(resolve => {
+      if (watch.signal.aborted) resolve()
+      else watch.signal.addEventListener('abort', () => resolve(), { once: true })
+    })
+    expect(watch.signal.aborted).toBe(true)
     const seen = asks
     await new Promise(resolve => setTimeout(resolve, 25))
     expect(asks).toBe(seen)

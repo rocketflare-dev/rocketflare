@@ -13,7 +13,7 @@ import {
 import { runOnce } from '@/api/services/agents/runs'
 import { InterruptRequested, runToolLoop, type Tool } from '@/api/services/ai/agent-loop'
 import { agentRuns } from '@/db/schema'
-import { FakeChatClient } from '../../helpers/ai'
+import { ADMIT_ALL, FakeChatClient } from '../../helpers/ai'
 import { createTestTenantWithUser } from '../../helpers/auth'
 import { setupTestDatabase } from '../../helpers/db'
 import { FIXTURE_AGENT } from '../../helpers/fixture-agents'
@@ -53,6 +53,7 @@ async function parked(second: { text: string; extra?: number }) {
   ])
   let checkpoint: unknown
   const base = {
+    admission: ADMIT_ALL,
     model: 'm',
     system: 's',
     messages: [{ role: 'user' as const, content: 'go' }],
@@ -80,6 +81,7 @@ async function parked(second: { text: string; extra?: number }) {
     interruptId: ask.id,
     status: 'resolved',
     resolvedByUserId: user.id,
+    resolvedBy: null,
   })
   const result = await runToolLoop(client, {
     ...base,

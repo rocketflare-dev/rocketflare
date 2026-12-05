@@ -1,128 +1,84 @@
 /**
  * `/api/invitations`: pending list (read), create / bulk / resend / revoke (`manage
  * Invitation`), plus the tenant-free `GET /pending` — invitations addressed to MY email across
- * tenants (the login-prologue banner; a session only — an API key gets 403 `insufficient_scope`). The public token routes live in `invite.ts`.
+ * tenants (the login-prologue banner; a session only — an API key gets 403 `insufficient_scope`).
+ * The public token routes live in `invite.ts`.
+ *
+ * Thin: each handler validates, calls ONE service in `services/invitation-admin.ts` with the
+ * caller's `auth` and the raw path id, and answers. The CASL action, the id's shape, the tenant,
+ * who may issue which role, the email job, the activity rows and the nudges are the service's.
  */
 import { paginationQuerySchema } from '@rocketflare/shared/pagination'
-import { bulkInviteRequestSchema, inviteMemberRequestSchema } from '@rocketflare/shared/tenants'
-import { guardPermission } from '../middleware/permissions'
-import { recordActivity } from '../services/activity'
 import {
-  bulkInvite,
-  createInvitation,
-  listInvitations,
-  listPendingForEmail,
-  resendInvitation,
-  revokeInvitation,
-} from '../services/invitations'
+  bulkInviteRequestSchemaFor,
+  inviteMemberRequestSchemaFor,
+  type TenantRole,
+} from '@rocketflare/shared/tenants'
+import type { z } from 'zod'
+import { platformOf } from '../middleware/platform'
+import { requestRoleContracts } from '../middleware/units'
+import {
+  bulkInviteAs,
+  inviteMemberAs,
+  listInvitationsAs,
+  listMyPendingInvitations,
+  resendInvitationAs,
+  revokeInvitationAs,
+} from '../services/invitation-admin'
+import type { AppContext } from '../types'
 import { paginated } from '../utils/routes/pagination'
-import { uuidParam, withAccountAuth, withAuthAndDb } from '../utils/routes/route-helpers'
+import { withAccountAuth, withAuthAndDb } from '../utils/routes/route-helpers'
 import { createRouter } from '../utils/routes/router'
-import { validate } from '../utils/routes/validate'
+import { validate, validateFor } from '../utils/routes/validate'
 
 export const invitationsRouter = createRouter()
 
 // Tenant-free, before `/:id` so "pending" is never parsed as an id.
 invitationsRouter.get('/pending', async c => {
-  const { db, user } = withAccountAuth(c)
-  return c.json({ items: await listPendingForEmail(db, user.email) })
+  const { db, auth } = withAccountAuth(c)
+  const { items } = await listMyPendingInvitations({ db, auth })
+  return c.json({ items })
 })
 
 invitationsRouter.get('/', validate('query', paginationQuerySchema), async c => {
-  const { db, tenantId } = withAuthAndDb(c)
-  guardPermission(c, 'read', 'Invitation')
+  const { db, tenantId, auth } = withAuthAndDb(c)
   const query = c.req.valid('query')
-  const { items, total } = await listInvitations(db, tenantId, query)
+  const { items, total } = await listInvitationsAs({ db, tenantId, auth }, query)
   return c.json(paginated(items, total, query))
 })
 
-invitationsRouter.post('/', validate('json', inviteMemberRequestSchema), async c => {
-  const { db, cfg, logger, tenantId, user, auth, defer, realtime } = withAuthAndDb(c)
-  guardPermission(c, 'manage', 'Invitation')
-  const { email, role } = c.req.valid('json')
-  const { invitation } = await createInvitation(db, cfg, logger, c.env.JOBS_QUEUE, {
-    tenantId,
-    email,
-    role,
-    inviter: user,
-    actor: auth,
-    realtime,
-  })
-  defer(() =>
-    recordActivity(db, {
-      tenantId,
-      userId: user.id,
-      type: 'member.invited',
-      subjectType: 'Invitation',
-      subjectId: invitation.id,
-      metadata: { email, role },
-    })
-  )
-  return c.json(invitation, 201)
-})
+/** The roles this app's invitations may give (its role contracts, as the request's matrix carries them). */
+const assignableOf = (c: AppContext) =>
+  requestRoleContracts(c).assignableRoleSchema as z.ZodType<TenantRole>
 
-invitationsRouter.post('/bulk', validate('json', bulkInviteRequestSchema), async c => {
-  const { db, cfg, logger, tenantId, user, auth, defer } = withAuthAndDb(c)
-  guardPermission(c, 'manage', 'Invitation')
-  const { emails, role } = c.req.valid('json')
-  const results = await bulkInvite(db, cfg, logger, c.env.JOBS_QUEUE, {
-    tenantId,
-    emails,
-    role,
-    inviter: user,
-    actor: auth,
-  })
-  defer(() =>
-    recordActivity(db, {
-      tenantId,
-      userId: user.id,
-      type: 'member.bulk_invited',
-      subjectType: 'Invitation',
-      metadata: {
-        invited: results.filter(r => r.status === 'invited').length,
-        total: emails.length,
-        role,
-      },
-    })
-  )
-  return c.json({ results })
-})
+invitationsRouter.post(
+  '/',
+  validateFor('json', c => inviteMemberRequestSchemaFor(assignableOf(c))),
+  async c => {
+    const { db, cfg, logger, tenantId, auth, defer, realtime } = withAuthAndDb(c)
+    const deps = { db, cfg, logger, jobs: platformOf(c).jobs, tenantId, auth, defer, realtime }
+    return c.json(await inviteMemberAs(deps, c.req.valid('json')), 201)
+  }
+)
+
+invitationsRouter.post(
+  '/bulk',
+  validateFor('json', c => bulkInviteRequestSchemaFor(assignableOf(c))),
+  async c => {
+    const { db, cfg, logger, tenantId, auth, defer } = withAuthAndDb(c)
+    const deps = { db, cfg, logger, jobs: platformOf(c).jobs, tenantId, auth, defer }
+    return c.json({ results: await bulkInviteAs(deps, c.req.valid('json')) })
+  }
+)
 
 invitationsRouter.post('/:id/resend', async c => {
-  const { db, cfg, logger, tenantId, user, auth, defer } = withAuthAndDb(c)
-  guardPermission(c, 'manage', 'Invitation')
-  const id = uuidParam(c, 'id')
-  const invitation = await resendInvitation(db, cfg, logger, c.env.JOBS_QUEUE, {
-    tenantId,
-    id,
-    inviter: user,
-    actor: auth,
-  })
-  defer(() =>
-    recordActivity(db, {
-      tenantId,
-      userId: user.id,
-      type: 'invitation.resent',
-      subjectType: 'Invitation',
-      subjectId: id,
-    })
-  )
-  return c.json(invitation)
+  const { db, cfg, logger, tenantId, auth, defer } = withAuthAndDb(c)
+  const deps = { db, cfg, logger, jobs: platformOf(c).jobs, tenantId, auth, defer }
+  return c.json(await resendInvitationAs(deps, c.req.param('id')))
 })
 
 invitationsRouter.delete('/:id', async c => {
-  const { db, tenantId, user, defer, realtime } = withAuthAndDb(c)
-  guardPermission(c, 'manage', 'Invitation')
-  const id = uuidParam(c, 'id')
-  await revokeInvitation(db, tenantId, id, realtime)
-  defer(() =>
-    recordActivity(db, {
-      tenantId,
-      userId: user.id,
-      type: 'invitation.revoked',
-      subjectType: 'Invitation',
-      subjectId: id,
-    })
-  )
+  const { db, tenantId, auth, defer, realtime } = withAuthAndDb(c)
+  await revokeInvitationAs({ db, tenantId, auth, defer, realtime }, c.req.param('id'))
   return c.body(null, 204)
 })

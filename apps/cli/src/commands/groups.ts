@@ -1,20 +1,19 @@
 /**
- * `rocketflare groups list` / `groups members <id>` / `groups grants` — `GET /api/groups`,
- * `GET /api/groups/:id` and `GET /api/domain-grants`, all `manage Group` (admin+), parsed with the
- * shared schemas.
+ * The CLI's `groups list` / `groups members <id>` / `groups grants` — `listGroupsRoute`,
+ * `getGroupRoute` and `listDomainGrantsRoute`, all `manage Group` (admin+), parsed with their
+ * contracts.
  *
  * Read-only on purpose: creating a group is a decision about who sees what, and the confirmation
  * the web UI gives before a delete narrows access has no honest one-line equivalent here.
  */
-import { domainGrantListResponseSchema } from '@rocketflare/shared/domain-grants'
-import { groupDetailSchema, groupListResponseSchema } from '@rocketflare/shared/groups'
+import { listDomainGrantsRoute } from '@rocketflare/shared/routes/domain-grants'
+import { getGroupRoute, listGroupsRoute } from '@rocketflare/shared/routes/groups'
 import { type CommandContext, requireClient } from '../context'
+import { callRoute } from '../routes'
 import { formatDate, renderTable } from '../utils/output'
 
 export async function runGroupsList(ctx: CommandContext): Promise<void> {
-  const { data, raw } = await requireClient(ctx).request('GET', '/api/groups', {
-    schema: groupListResponseSchema,
-  })
+  const { data, raw } = await callRoute(requireClient(ctx), listGroupsRoute, {})
   ctx.out.data(raw, () =>
     renderTable(data.items, [
       { header: 'Type', value: g => g.typeName },
@@ -26,8 +25,8 @@ export async function runGroupsList(ctx: CommandContext): Promise<void> {
 }
 
 export async function runGroupMembers(ctx: CommandContext, groupId: string): Promise<void> {
-  const { data, raw } = await requireClient(ctx).request('GET', `/api/groups/${groupId}`, {
-    schema: groupDetailSchema,
+  const { data, raw } = await callRoute(requireClient(ctx), getGroupRoute, {
+    params: { id: groupId },
   })
   ctx.out.data(raw, () =>
     renderTable(data.members, [
@@ -40,9 +39,7 @@ export async function runGroupMembers(ctx: CommandContext, groupId: string): Pro
 
 /** Which groups hold which role in which domain or plugin. Granting is done in the web app. */
 export async function runGroupGrants(ctx: CommandContext): Promise<void> {
-  const { data, raw } = await requireClient(ctx).request('GET', '/api/domain-grants', {
-    schema: domainGrantListResponseSchema,
-  })
+  const { data, raw } = await callRoute(requireClient(ctx), listDomainGrantsRoute, {})
   ctx.out.data(raw, () =>
     renderTable(data.items, [
       { header: 'Domain', value: g => g.domain },

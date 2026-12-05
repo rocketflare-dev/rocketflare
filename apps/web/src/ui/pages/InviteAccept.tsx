@@ -4,14 +4,13 @@
  * different email is told so and offered a switch (sign out → login with this page as returnUrl).
  */
 import { CheckCircleIcon, ClockIcon, ExclamationTriangleIcon } from '@heroicons/react/24/outline'
-import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router'
 import { AuthCard, SignedInAs } from '@/ui/components/AuthCard'
 import { LoadingIndicator } from '@/ui/components/LoadingIndicator'
 import { RoleBadge } from '@/ui/components/RoleBadge'
 import { useAuth } from '@/ui/hooks/useAuth'
-import { invitationDetailsQueryOptions, useAcceptInvitation } from '@/ui/hooks/useInvitations'
+import { useAcceptInvitation, useInvitationDetails } from '@/ui/hooks/useInvitations'
 import { ApiError } from '@/ui/lib/api-client'
 import { formatDate } from '@/ui/lib/format'
 import { loginUrl } from '@/ui/lib/navigation'
@@ -20,7 +19,7 @@ export default function InviteAccept() {
   const { token = '' } = useParams()
   const navigate = useNavigate()
   const { status, user, applySession, logout } = useAuth()
-  const details = useQuery(invitationDetailsQueryOptions(token))
+  const details = useInvitationDetails(token)
   const accept = useAcceptInvitation()
   const [acceptError, setAcceptError] = useState<string | null>(null)
 

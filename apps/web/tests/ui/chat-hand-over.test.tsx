@@ -6,7 +6,7 @@ import { renderHook } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { MemoryRouter, useLocation } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
-import { chatHandOverState, readHandOver, useHandOverMessage } from '@/ui/pages/chat/handOver'
+import { chatHandOverState, readHandOver, useHandOverMessage } from '@/ui/hooks/useHandOver'
 
 describe('chat hand-over', () => {
   it('reads only a non-empty string message from the state', () => {

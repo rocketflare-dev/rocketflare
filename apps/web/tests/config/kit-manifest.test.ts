@@ -13,15 +13,18 @@
  * tooling it ships) are in `tests/kit-only/kit-manifest.test.ts`, which a copy never carries
  * (`docs/CONCEPTS.md` §13).
  *
- * The `config` project: no database, no filesystem beyond `git ls-files`.
+ * The `config` project: no database, no filesystem beyond `git ls-files` and a fixture directory.
  */
 import { execFileSync } from 'node:child_process'
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import rawManifest from '../../../../.rocketflare.json'
+import { recipeProblems } from '../../../../scripts/lib/examples-lib.mjs'
 import { readManifest } from '../../../../scripts/lib/manifest.mjs'
 import { KIT } from '../../../../scripts/lib/rename-lib.mjs'
+import { listPackages } from '../../../../scripts/lib/source-roots.mjs'
 import { planTests } from '../../../../scripts/lib/test-plan.mjs'
 import type { Manifest } from '../../../../scripts/lib/upgrade-lib.d.mts'
 import {
@@ -60,6 +63,24 @@ const tracked = execFileSync('git', ['ls-files', '--cached', '--others', '--excl
   // so without this filter the scan dies with ENOENT on a file the tool correctly removed.
   .filter(f => existsSync(path.join(REPO_ROOT, f)))
 
+/**
+ * The installed plugins no plugin surface declares: each directory of `apps/web/src/plugins/`
+ * (`plugins/api/**` is the host's plugin API, not a plugin — the same reserved set that stops
+ * anybody taking `api` as an id) and each workspace package `packages/plugin-<id>/`.
+ */
+function undeclaredPlugins(root: string, m: Manifest): string[] {
+  const dir = path.join(root, 'apps/web/src/plugins')
+  const inApp = existsSync(dir)
+    ? readdirSync(dir, { withFileTypes: true })
+        .filter(e => e.isDirectory())
+        .filter(e => !RESERVED_PLUGIN_IDS.has(e.name))
+        .map(e => e.name)
+    : []
+  const asPackages = listPackages(root, { kinds: ['plugin'] }).map(p => p.id)
+  const declared = new Set(m.surfaces.filter(s => s.kind === 'plugin').map(s => s.id))
+  return [...inApp, ...asPackages].filter(id => !declared.has(id)).sort()
+}
+
 describe('.rocketflare.json', () => {
   it('names the KIT, in the kit and in every copy', () => {
     // The rename leaves this file alone by design, so the provenance is the same string everywhere
@@ -84,33 +105,49 @@ describe('surfaces', () => {
       expect(['example', 'optional-feature', 'plugin']).toContain(s.kind)
   })
 
+  it('every removal recipe is well formed (`pnpm examples`)', () => {
+    for (const s of manifest.surfaces) expect(recipeProblems(s), s.id).toEqual([])
+  })
+
   it('every plugin surface says where it came from', () => {
     // `source.repo` is never null. An installed plugin whose origin is unknown cannot be
     // upgraded, cannot be checked against its `requires.kit` range, and cannot be re-fetched — so
     // it would be a directory nobody can maintain, recorded as though somebody could.
     for (const s of manifest.surfaces.filter(x => x.kind === 'plugin')) {
       expect(s.source?.repo, `${s.id} source.repo`).toBeTruthy()
-      expect(s.anchor, `${s.id} anchor`).toMatch(/^apps\/web\/src\/plugins\/[^/]+\//)
+      // In the app's plugin tree, or a plugin built as a workspace package (`packages/plugin-<id>/`).
+      expect(s.anchor, `${s.id} anchor`).toMatch(
+        /^(?:apps\/web\/src\/plugins\/[^/]+\/|packages\/plugin-[^/]+\/)/
+      )
     }
   })
 
   it('every installed plugin directory is a declared surface', () => {
     // The manifest is what `kit:upgrade` reads to leave a plugin's bytes alone. A plugin on disk
     // that no surface claims would be treated as core and rewritten by the next kit release.
-    const dir = path.join(REPO_ROOT, 'apps/web/src/plugins')
-    const installed = existsSync(dir)
-      ? readdirSync(dir, { withFileTypes: true })
-          .filter(e => e.isDirectory())
-          // `plugins/api/**` is the host's plugin API, not an installed plugin — the same reserved
-          // set that stops anybody taking `api` as a plugin id.
-          .filter(e => !RESERVED_PLUGIN_IDS.has(e.name))
-          .map(e => e.name)
-      : []
-    const declared = new Set(manifest.surfaces.filter(s => s.kind === 'plugin').map(s => s.id))
     expect(
-      installed.filter(id => !declared.has(id)),
+      undeclaredPlugins(REPO_ROOT, manifest),
       'run `pnpm plugin add` rather than copying a plugin in by hand'
     ).toEqual([])
+  })
+
+  it('counts a plugin built as a workspace package (packages/plugin-*) as installed', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'kit-manifest-'))
+    try {
+      for (const dir of [
+        'apps/web/src/plugins/api',
+        'apps/web/src/plugins/notes',
+        'packages/plugin-orders/src',
+      ]) {
+        mkdirSync(path.join(root, dir), { recursive: true })
+      }
+      const declared = (...ids: string[]) =>
+        ({ surfaces: ids.map(id => ({ id, kind: 'plugin' })) }) as unknown as Manifest
+      expect(undeclaredPlugins(root, declared('notes'))).toEqual(['orders'])
+      expect(undeclaredPlugins(root, declared('notes', 'orders'))).toEqual([])
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
   })
 })
 

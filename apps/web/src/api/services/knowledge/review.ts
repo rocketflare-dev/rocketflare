@@ -49,8 +49,13 @@ import {
 import { ERROR_CODES } from '@rocketflare/shared/errors'
 import { and, asc, eq, getTableColumns, inArray, isNull, sql } from 'drizzle-orm'
 import type { AnyPgColumn } from 'drizzle-orm/pg-core'
-import type { Database } from '../../../db/client'
-import { type KnowledgeEntityRow, knowledgeEntities, knowledgeFacts } from '../../../db/schema'
+import { asAppDatabase } from '../../../db/client'
+import {
+  type KnowledgeEntityRow,
+  knowledgeEntities,
+  knowledgeFacts,
+} from '../../../db/schema/pkg/ai'
+import type { AiKnowledgeDatabase } from '../../../db/schema/pkg/ai-knowledge-database'
 import {
   BadRequestError,
   ConflictError,
@@ -73,7 +78,7 @@ import {
 import { restoredStateSql } from './facts-sql'
 import { loadJudged, moveJudgements } from './judgements'
 import { nudgeKnowledgeChange, reviewersOfEntity, reviewersOfFacts } from './notify'
-import { knowledgeEntityType } from './registry'
+import { type EntityTypeUnit, knowledgeEntityType } from './registry'
 import { resolverFor, rowSearchFor } from './resolve'
 import { decideFactState, type HeldFact } from './state'
 import { factCompareKey } from './values'
@@ -85,14 +90,14 @@ const ANSWERABLE: readonly FactState[] = ['accepted', 'unconfirmed', 'conflictin
  * badge count to the reviewers of what moved.
  */
 async function nudgeAfter(
-  db: Database,
+  db: AiKnowledgeDatabase,
   realtime: Realtime | undefined,
   tenantId: string,
   id: string,
   reviewers: { factIds?: readonly string[]; entity?: EntityRef; users?: (string | null)[] }
 ) {
   // No hub, nobody to nudge: skip the reviewer reads too.
-  if (!realtime?.env.NOTIFICATIONS_HUB) return
+  if (!realtime?.hub) return
   const users = [...(reviewers.users ?? [])]
   if (reviewers.factIds) users.push(...(await reviewersOfFacts(db, tenantId, reviewers.factIds)))
   if (reviewers.entity) users.push(...(await reviewersOfEntity(db, tenantId, reviewers.entity)))
@@ -112,7 +117,11 @@ function assertMayReview(reader: ReviewReader, reviewerUserId: string | null) {
  * that fails is a 403 for the whole action (inside the transaction, so nothing is written): the
  * conflict stays for an admin, and the reader may still `reject` their own side.
  */
-async function assertMaySettleConflicts(tx: Database, reader: ReviewReader, ids: string[]) {
+async function assertMaySettleConflicts(
+  tx: AiKnowledgeDatabase,
+  reader: ReviewReader,
+  ids: string[]
+) {
   if (reader.canManage || ids.length === 0) return
   const others = await tx
     .select({
@@ -140,7 +149,11 @@ async function assertMaySettleConflicts(tx: Database, reader: ReviewReader, ids:
  * with nothing, or superseded by it, returns to `accepted` / `unconfirmed`. Returns the ids whose
  * state or links changed (the fact itself included).
  */
-async function rejectFact(tx: Database, tenantId: string, id: string): Promise<string[]> {
+async function rejectFact(
+  tx: AiKnowledgeDatabase,
+  tenantId: string,
+  id: string
+): Promise<string[]> {
   const touched = new Set<string>([id])
   await tx
     .update(knowledgeFacts)
@@ -197,7 +210,7 @@ async function rejectFact(tx: Database, tenantId: string, id: string): Promise<s
  * `confirm` on a fact conflicting in the reader's view is 409 `fact_conflicting`) → write.
  */
 export async function reviewFact(
-  db: Database,
+  db: AiKnowledgeDatabase,
   reader: ReviewReader,
   factId: string,
   action: FactReviewAction,
@@ -267,7 +280,7 @@ export async function reviewFact(
  * history and keep their state.
  */
 export async function recomputeKey(
-  tx: Database,
+  tx: AiKnowledgeDatabase,
   tenantId: string,
   ref: EntityRef,
   key: string
@@ -354,7 +367,7 @@ export async function recomputeKey(
 
 /** Keys with answerable facts on this entity. */
 async function answerableKeys(
-  tx: Database,
+  tx: AiKnowledgeDatabase,
   tenantId: string,
   ref: EntityRef
 ): Promise<Set<string>> {
@@ -375,7 +388,7 @@ async function answerableKeys(
 
 /** Re-point every fact of `from` at `to`, then recompute the keys both held. */
 async function moveFacts(
-  tx: Database,
+  tx: AiKnowledgeDatabase,
   tenantId: string,
   from: EntityRef,
   to: EntityRef
@@ -404,7 +417,7 @@ async function moveFacts(
 
 /** The source of a merge / promote / keep-separate: visible (404), the reader's to settle (403). */
 async function settleableEntity(
-  db: Database,
+  db: AiKnowledgeDatabase,
   reader: ReviewReader,
   id: string
 ): Promise<KnowledgeEntityRow> {
@@ -429,12 +442,13 @@ const targetNotFound = () =>
  * promoted to.
  */
 async function domainRowExists(
-  db: Database,
+  db: AiKnowledgeDatabase,
+  units: readonly EntityTypeUnit[],
   scope: AccessScope,
   entity: KnowledgeEntityRow,
   id: string
 ): Promise<boolean> {
-  const reg = knowledgeEntityType(entity.type)
+  const reg = knowledgeEntityType(units, entity.type)
   if (reg?.table) {
     const columns = getTableColumns(reg.table)
     const idColumn = (reg.idColumn ?? columns.id) as AnyPgColumn
@@ -454,7 +468,11 @@ async function domainRowExists(
     )
   }
   for (const name of [entity.name, ...entity.aliases]) {
-    const found = await resolver(name, { db, access: { ...scope, bypass: true }, limit: 20 })
+    const found = await resolver(name, {
+      db: asAppDatabase(db),
+      access: { ...scope, bypass: true },
+      limit: 20,
+    })
     if (found.some(c => c.id === id)) return true
   }
   return false
@@ -467,13 +485,14 @@ async function domainRowExists(
  * the READER's scope, so a resolver that honours visibility shows a row only to who may see it.
  */
 export async function promoteCandidates(
-  db: Database,
+  db: AiKnowledgeDatabase,
+  units: readonly EntityTypeUnit[],
   reader: ReviewReader,
   entityId: string,
   q: string | undefined
 ): Promise<PromoteCandidatesResponse> {
   const entity = await settleableEntity(db, reader, entityId)
-  const reg = knowledgeEntityType(entity.type)
+  const reg = knowledgeEntityType(units, entity.type)
   const search = reg ? rowSearchFor(reg) : null
   if (!search) {
     throw new BadRequestError(
@@ -483,7 +502,7 @@ export async function promoteCandidates(
   }
   const query = q?.trim() || entity.name
   const candidates = await search(query, {
-    db,
+    db: asAppDatabase(db),
     access: reader.scope,
     limit: PROMOTE_CANDIDATES_MAX,
   })
@@ -492,20 +511,21 @@ export async function promoteCandidates(
 
 /** `POST /api/knowledge/entities/:id/promote`. */
 export async function promoteEntity(
-  db: Database,
+  db: AiKnowledgeDatabase,
+  units: readonly EntityTypeUnit[],
   reader: ReviewReader,
   entityId: string,
   domainId: string,
   realtime?: Realtime
 ): Promise<EntityActionResponse> {
   const entity = await settleableEntity(db, reader, entityId)
-  if (!knowledgeEntityType(entity.type)) {
+  if (!knowledgeEntityType(units, entity.type)) {
     throw new BadRequestError(
       `Entity type ${entity.type} is not registered`,
       ERROR_CODES.entityTypeNotPromotable
     )
   }
-  if (!(await domainRowExists(db, reader.scope, entity, domainId))) throw targetNotFound()
+  if (!(await domainRowExists(db, units, reader.scope, entity, domainId))) throw targetNotFound()
   const tenantId = reader.scope.tenantId
   const to: EntityRef = { kind: 'domain', type: entity.type, id: domainId }
   const result = await db.transaction(async tx => {
@@ -553,13 +573,14 @@ export async function promoteEntity(
  * `promoteEntity`.
  */
 export async function mergeEntity(
-  db: Database,
+  db: AiKnowledgeDatabase,
+  units: readonly EntityTypeUnit[],
   reader: ReviewReader,
   entityId: string,
   into: EntityTarget,
   realtime?: Realtime
 ): Promise<EntityActionResponse> {
-  if (into.kind === 'domain') return promoteEntity(db, reader, entityId, into.id, realtime)
+  if (into.kind === 'domain') return promoteEntity(db, units, reader, entityId, into.id, realtime)
   const entity = await settleableEntity(db, reader, entityId)
   if (into.id === entity.id) {
     throw new BadRequestError(
@@ -622,7 +643,7 @@ export async function mergeEntity(
 
 /** `POST /api/knowledge/entities/:id/keep-separate` — "not the same": the possible match is closed. */
 export async function keepEntitySeparate(
-  db: Database,
+  db: AiKnowledgeDatabase,
   reader: ReviewReader,
   entityId: string,
   realtime?: Realtime

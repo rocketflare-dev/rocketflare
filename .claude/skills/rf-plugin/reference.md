@@ -39,7 +39,7 @@ signature, read the entry file (`docs/plugin-api.md` lists them).
 | Run a side effect after the response | `RequestCtx.defer` | `@/plugins/api` |
 | Enqueue a job | `RequestCtx.enqueue` | `@/plugins/api` |
 | Handle a job | `jobCtx` | `@/plugins/api` |
-| Run a scheduled task | `perTenantTask` (once per organisation, never where the unit is off), or `cronCtx` with `allTenants: true` (the one opt-out; a task that is neither fails the gate and is refused while the unit is off anywhere) | `@/plugins/api` |
+| Run a scheduled task | `perTenantTask` (once per organisation, never where the unit is off), or `cronCtx` with `allTenants: true` (the one opt-out, which skips what it does for each organisation in `ctx.tenantsOff`; a task that is neither does not compile) | `@/plugins/api` |
 | Publish a function to other units | `definePublic` (refuses while the unit is off; the gate fails an unwrapped server-entry function) | `@/plugins/api` |
 | Go on when another unit is turned off | `DomainUnavailableError` (what `definePublic` throws; catch with `instanceof`) | `@/plugins/api` |
 | Keep knowledge to the people who may open your unit | `ingestDocument` with `domain: '<your id>'` (the source's namespace; never `knowledgeSources` keyed on `scope.bypass`) | `@/plugins/api` |
@@ -47,9 +47,11 @@ signature, read the entry file (`docs/plugin-api.md` lists them).
 | Park a run until somebody answers | `WorkflowCtx.waitForEvent` | `@/plugins/api` |
 | Tell open tabs a family of rows moved | `RequestCtx.nudge` | `@/plugins/api` |
 | Notify one person | `notify` | `@/plugins/api` |
-| Write to the audit log | `recordActivity` | `@/plugins/api` |
+| Write to the audit log, as who acted | `recordActivityAs(db, input, ctx.actor ?? null)` (`recordActivity` is deprecated: it records no actor) | `@/plugins/api` |
+| Know who a call acts for (to pass it on) | `ctx.actor` (`Actor`) on every context, `ToolCtx` included | `@/plugins/api` |
 | Reach a per-tenant Durable Object | `durableObject` | `@/plugins/api` |
 | Store or read a file | `RequestCtx.storage` | `@/plugins/api` |
+| Reach the runtime from any context (queue, store, hub, models) | `PluginContext.platform` | `@/plugins/api` |
 | Write several rows as one transaction | `transaction` | `@/plugins/api` |
 | Seed a new organisation | `HookCtx` | `@/plugins/api` |
 | Add rows to `pnpm seed --demo` | `SeedCtx` | `@/plugins/api` |
@@ -57,6 +59,9 @@ signature, read the entry file (`docs/plugin-api.md` lists them).
 | Read what the run’s requester may read | `ToolCtx` | `@/plugins/api` |
 | Write an agent | `AgentCtx` | `@/plugins/api` |
 | Make a side effect happen once per run | `AgentCtx.once` | `@/plugins/api` |
+| Tell open tabs a record an agent changed | `AgentCtx.nudge` | `@/plugins/api` |
+| Say which record a run is about (nudged on each state change, listed by) | `StartAgentRunInput.subject` | `@/plugins/api` |
+| Run an agent after another run settles (a follow-up, as the same person) | `eventTrigger` on `KIT_RUN_SETTLED_EVENT` | `@/plugins/api` |
 | Ledger a model call | `recordUsage` | `@/plugins/api` |
 | Trace a model call | `withAgentTrace` | `@/plugins/api` |
 | Restrict a row to groups | `sharedWithMyGroups` | `@/plugins/api` |
@@ -75,7 +80,7 @@ signature, read the entry file (`docs/plugin-api.md` lists them).
 | Add a CLI command | `CliPlugin` | `'./types' (apps/cli/src/plugins/types.ts)` |
 | Call the API from a command | `requireClient` | `'../api' (apps/cli/src/plugins/api.ts)` |
 | Prove tenant isolation | `request` | `@testkit/integration` |
-| Prove a cron task is dispatched | `dispatchScheduled` | `@testkit/integration` |
+| Prove a cron task is dispatched | `runCron(cron, env, ctx, { unit: '<id>', tenants: [tenant.id] })` (was `dispatchScheduled`, kept as a deprecated alias) | `@testkit/integration` |
 | Build a fake request context | `makeRequestCtx` | `@testkit/unit` |
 | Assert only your own entries in a shared registry | `expectOwnContributions` | `@testkit/unit` |
 
@@ -186,6 +191,14 @@ Field notes, in the order they bite:
   difference — every symbol `uses` names that the ledger does not carry fails the install, naming
   the symbol and the import that replaces it. A hand-written `uses` is a claim rather than a
   measurement, which is the failure mode all of this replaced.
+- **`hashes`** sits beside `uses` and is derived with it: `{ "<entry>#<name>": "<hash>" }`, the kit's
+  row hash at export of every symbol in `uses` and of every type those reach (the kit's
+  `docs/ledger/plugin-entries.json`). `plugin add` and `plugin check` compare it with the installing
+  kit's rows: a used row that is gone is an error; a changed hash is a WARNING naming the symbol and
+  what changed under it (whether a change is compatible is the kit release's to declare). Written
+  only where that ledger exists (the kit and a plugin repository's kit checkout); a copy has none,
+  and there everything is checked by name. A manifest without `hashes` (every release exported
+  before it) is checked by name, as before. An older kit ignores the key.
 - **`requires.kit` and `requires.pluginApi` are gone**, and a manifest still carrying either fails
   LOUDLY naming the replacement rather than being ignored. Both were predictions about kits that did
   not exist yet, and both went stale (`docs/CONCEPTS.md` §16, decision 5c).
@@ -322,6 +335,15 @@ where the complaint is AT a place in a file, never fabricated. Per installed plu
   `docs/plugin-surface.json` provides. This is the compatibility check, and unlike the two version numbers
   it replaced it cannot go stale: `uses` is derived from the plugin's own imports and the ledger is
   generated from the kit's own source. Each finding names the symbol and its replacement import;
+- **`uses` re-derived from the plugin's source**, never only the record: every module the plugin's own
+  files name (a `typeof import('…')` included) must be a declared entry — under `@/plugins/api/`
+  the entries themselves, never the SDK file behind the barrel, and nothing in the app's scripts —
+  or it FAILS (`<id>:deep-import`), except a published crossing recorded for that release
+  (`PUBLISHED_PLUGIN_CROSSINGS`, reported as a warning; the plugin's next release is held to the
+  rule). A symbol the source imports and `uses` does not record FAILS for a manifest that carries
+  `hashes` (re-run `pnpm plugin export <id>`; `--in-place` for one authored here) and WARNS for one
+  without (a release published before hashes cannot change). A recorded symbol the source no
+  longer imports warns. Recorded `hashes` are then compared as above;
 - for each of the six barrels, the **line and the half agree both ways** — a barrel that names a
   plugin half that is not on disk, and a half on disk that no barrel names;
 - no **`*.rej`** anywhere under its directories ("an upgrade left work behind");
@@ -518,13 +540,14 @@ The contract is in `apps/web/src/plugins/CLAUDE.md` (never write a session; prov
   plugin back on). Asked once per sign-in attempt — keep it one indexed lookup. A throw fails CLOSED
   for that email; `BOOTSTRAP_ADMIN_EMAILS` are exempt (break-glass).
 - **Host side, for a NEW sign-in path:** `ssoDecisionFor(db, cfg, emails, logger)`
-  (`routes/auth/sso.ts`, the barrel bound into the pure `evaluateSsoPolicyForAll`), then
-  `ssoAllows(decision, 'core' | { pluginId, connectionId? })`; a refusal is `ssoRequiredRedirect(c, decision, {
-  returnUrl })`, or 403 `sso_required` + `details.method` for a JSON route. Pass every address the
-  sign-in involves (asserted and account).
+  (`units/sso.ts`, the unit list bound into the pure `evaluateSsoPolicyForAll`), then
+  `ssoAllows(decision, 'core' | { pluginId, connectionId? })`; a refusal is a redirect to
+  `ssoRequiredLoginPath(decision, { returnUrl })`, or 403 `sso_required` + `details.method` for a
+  JSON route. Pass every address the sign-in involves (asserted and account). The kit's own flows
+  (`api/auth/*-sign-in.ts`) take this as an `SsoCheck` the route binds.
 
-Worked examples: `apps/web/src/plugins/example-feature/api/sso.ts` (dev-only) and `sso-policy.ts`;
-`tests/api/identity.test.ts` under that plugin drives `provisionFor`.
+Worked examples: `apps/web/src/plugins/example-feature/api/sso.ts` (dev-only) and
+`services/sso-policy.ts`; `tests/api/identity.test.ts` under that plugin drives `provisionFor`.
 
 ## Events and agent triggers — "start an agent when X happens" (D42)
 

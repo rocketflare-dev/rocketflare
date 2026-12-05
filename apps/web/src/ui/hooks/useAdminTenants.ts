@@ -1,17 +1,19 @@
 /**
  * Global-admin view of organisations: list, detail, suspend, and "enter as support"
- * (a real `support` membership the org's owners can see). Contract note: the enter/leave
- * responses are unspecified; a session response is applied directly, anything else falls back to
- * an explicit select-tenant / session refresh.
+ * (a real `support` membership the org's owners can see). Entering answers the new session, which
+ * is applied; leaving refreshes it.
  */
+import type { SetTenantExternalOrgRequest, SuspendTenantRequest } from '@rocketflare/shared/admin'
+import type { SessionResponse } from '@rocketflare/shared/auth'
 import {
-  adminTenantDetailSchema,
-  adminTenantListItemSchema,
-  type SetTenantExternalOrgRequest,
-  type SuspendTenantRequest,
-} from '@rocketflare/shared/admin'
-import { sessionResponseSchema } from '@rocketflare/shared/auth'
-import { paginatedResponse } from '@rocketflare/shared/pagination'
+  deleteAdminTenantRoute,
+  enterSupportRoute,
+  getAdminTenantRoute,
+  leaveSupportRoute,
+  listAdminTenantsRoute,
+  setTenantExternalOrgRoute,
+  suspendTenantRoute,
+} from '@rocketflare/shared/routes/admin'
 import type { TenantStatus } from '@rocketflare/shared/tenants'
 import {
   keepPreviousData,
@@ -21,11 +23,9 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 import { useAuth } from '@/ui/hooks/useAuth'
-import { api } from '@/ui/lib/api-client'
 import { navigateTo } from '@/ui/lib/navigation'
-import { cleanFilters, queryKeys, toSearchParams } from '@/ui/lib/query-keys'
-
-export const adminTenantsResponseSchema = paginatedResponse(adminTenantListItemSchema)
+import { cleanFilters, queryKeys } from '@/ui/lib/query-keys'
+import { callRoute } from '@/ui/lib/route-call'
 
 export interface AdminTenantsFilters {
   page?: number
@@ -37,10 +37,7 @@ export interface AdminTenantsFilters {
 export function adminTenantsQueryOptions(filters: AdminTenantsFilters = {}) {
   return queryOptions({
     queryKey: queryKeys.admin.tenants.list(cleanFilters(filters)),
-    queryFn: () =>
-      api.get(`/api/admin/tenants${toSearchParams(filters)}`, {
-        schema: adminTenantsResponseSchema,
-      }),
+    queryFn: () => callRoute(listAdminTenantsRoute, { query: filters }),
     placeholderData: keepPreviousData,
   })
 }
@@ -48,7 +45,7 @@ export function adminTenantsQueryOptions(filters: AdminTenantsFilters = {}) {
 export function adminTenantQueryOptions(id: string) {
   return queryOptions({
     queryKey: queryKeys.admin.tenants.detail(id),
-    queryFn: () => api.get(`/api/admin/tenants/${id}`, { schema: adminTenantDetailSchema }),
+    queryFn: () => callRoute(getAdminTenantRoute, { params: { id } }),
     enabled: id.length > 0,
   })
 }
@@ -67,8 +64,11 @@ export function useAdminTenant(id: string) {
 export function useSuspendTenant(id: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (suspended: boolean) =>
-      api.post(`/api/admin/tenants/${id}/suspend`, { suspended } satisfies SuspendTenantRequest),
+    mutationFn: (suspended: boolean): Promise<unknown> =>
+      callRoute(suspendTenantRoute, {
+        params: { id },
+        body: { suspended } satisfies SuspendTenantRequest,
+      }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.admin.tenants.all }),
   })
 }
@@ -76,8 +76,12 @@ export function useSuspendTenant(id: string) {
 export function useAdminDeleteTenant(id: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (confirm: string) =>
-      api.delete(`/api/admin/tenants/${id}`, { confirm }, { showErrorToast: true }),
+    mutationFn: (confirm: string): Promise<unknown> =>
+      callRoute(
+        deleteAdminTenantRoute,
+        { params: { id }, body: { confirm } },
+        { showErrorToast: true }
+      ),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: queryKeys.admin.tenants.all })
       navigateTo('/admin/tenants', { replace: true })
@@ -88,10 +92,10 @@ export function useAdminDeleteTenant(id: string) {
 export function useSetTenantExternalOrg(id: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (externalOrgId: string | null) =>
-      api.put(
-        `/api/admin/tenants/${id}/external-org`,
-        { externalOrgId } satisfies SetTenantExternalOrgRequest,
+    mutationFn: (externalOrgId: string | null): Promise<unknown> =>
+      callRoute(
+        setTenantExternalOrgRoute,
+        { params: { id }, body: { externalOrgId } satisfies SetTenantExternalOrgRequest },
         { showErrorToast: true }
       ),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.admin.tenants.all }),
@@ -99,13 +103,12 @@ export function useSetTenantExternalOrg(id: string) {
 }
 
 export function useEnterSupport(id: string) {
-  const { applySession, selectTenant } = useAuth()
+  const { applySession } = useAuth()
   return useMutation({
-    mutationFn: () => api.post<unknown>(`/api/admin/tenants/${id}/support/enter`),
-    onSuccess: async result => {
-      const asSession = sessionResponseSchema.safeParse(result)
-      if (asSession.success) applySession(asSession.data)
-      else await selectTenant(id)
+    mutationFn: (): Promise<unknown> => callRoute(enterSupportRoute, { params: { id } }),
+    // The contract's answer, parsed: typed `unknown` only to keep the hook's published signature.
+    onSuccess: session => {
+      applySession(session as SessionResponse)
       navigateTo('/', { replace: true })
     },
   })
@@ -115,7 +118,7 @@ export function useLeaveSupport(id: string) {
   const queryClient = useQueryClient()
   const { refresh } = useAuth()
   return useMutation({
-    mutationFn: () => api.post(`/api/admin/tenants/${id}/support/leave`),
+    mutationFn: (): Promise<unknown> => callRoute(leaveSupportRoute, { params: { id } }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: queryKeys.admin.tenants.all })
       await refresh()

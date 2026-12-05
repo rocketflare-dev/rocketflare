@@ -2,9 +2,10 @@
  * `/agents/runs`: every run the caller may see, across agents — the agent and status filters, and
  * `?awaiting=1`, the link the "waiting on you" button and badges point at.
  */
+
+import { RunsTable } from '@/ui/components/agents/RunsTable'
 import { PageHeader } from '@/ui/components/shared'
 import { useAgentList } from '@/ui/hooks/useAgents'
-import { RunsTable } from './RunsTable'
 
 export default function AllRunsPage() {
   const agents = useAgentList()

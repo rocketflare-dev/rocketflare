@@ -36,10 +36,12 @@ notes in `docs/upgrades/`. So delete freely in §2 below: an upgrade never recre
 
 Keep `.rocketflare.json`. Deleting it is the one thing that costs you the upgrade path.
 
-Keep `launch.kit.json` too: it is the Launch kit contract (D36, `docs/CONCEPTS.md` §13), and Launch
-reads the app's own copy to run its coding sessions, its gate and its releases. The rename rewrites
-it like any other file except its `kit` block, which names the kit the app came from;
-`node scripts/kit-check.mjs` says whether the copy still conforms.
+**Examples and scaffold.** Two words for what the kit gives you. **Examples** are demo content
+you delete or replace: the example domains, the example agents and CLI commands, the reference
+plugin `example-feature`, and a plugin's sample data. Removing them is meant to be one step, the
+examples command (being built); until it lands, §2 says what to delete. The **scaffold** is the
+routes, pages and assembly files (`src/kit.ts`, `api/index.ts`, `App.tsx`): yours to keep and
+edit. `docs/CONCEPTS.md` §13 (D45) defines both and says where 1.0 takes them.
 
 ## 1. Rename (exact find/replace targets)
 
@@ -58,9 +60,9 @@ CI — is preserved as upstream, as is the plugin catalogue page `rocketflare.de
 `DATABASE_URL` must follow the compose file), applies nine ordered token classes — `@rocketflare/`
 → `@<slug>/`, `ROCKETFLARE` → `<UPPER>`, `rocketflare.dev|.local` → `<domain>` (default
 `<slug>.example.com`), `.rocketflare` → `.<slug>`, the Postgres owner `rocketflare` → `<snake>`,
-`rocketflare_` → `<snake>_`, `rocketflare-` → `<slug>-`, `Rocketflare` → the display name, bare
+`rocketflare_` → `<snake>_`, `rocketflare-` → `<slug>-` (except the two fixed theme names), `Rocketflare` → the display name, bare
 `rocketflare` → `<slug>` — refuses a dirty tree without `--force`, then runs `pnpm install`,
-`node scripts/plugin-api-doc.mjs` (the surface's entry labels carry the package name) and
+`node scripts/plugin-api-doc.mjs` (the plugin API's entry labels carry the package name) and
 `biome check --write` (`--skip-install` to defer all three). Exit `0` ok · `1` error · `2` usage. Delete
 `apps/web/.provision.json` (the git-ignored provisioning cache) when re-adapting a copy that was
 already provisioned — the rename never rewrites it (`.dev.vars` is the only git-ignored file it
@@ -72,27 +74,27 @@ or nothing resolves.
 
 | Token | Where | Replace with | Script |
 |---|---|---|---|
-| `@rocketflare/web`, `@rocketflare/cli`, `@rocketflare/shared` | the `name` field of `apps/web/package.json`, `apps/cli/package.json`, `packages/shared/package.json`; every `"@rocketflare/shared": "workspace:*"` dependency; **every import specifier** `@rocketflare/shared/<module>` in `apps/web/src`, `apps/web/tests`, `apps/cli/src` (`grep -rn "@rocketflare/" apps packages --include=*.ts --include=*.tsx --include=*.json -l`); the root `package.json` scripts (`--filter @rocketflare/web`, `--filter @rocketflare/cli`); `.github/workflows/deploy.yml` (`--filter @rocketflare/web`); `CLAUDE.md`, `docs/*.md`, `.claude/rules/*.md` | `@myapp/web`, `@myapp/cli`, `@myapp/shared` — then `pnpm install` (relinks the workspace) | automatic (`scope`) |
+| `@rocketflare/web`, `@rocketflare/cli`, `@rocketflare/shared` | the `name` field of `apps/web/package.json`, `apps/cli/package.json`, `packages/shared/package.json`; every `"@rocketflare/shared": "workspace:*"` dependency; **every import specifier** `@rocketflare/shared/<module>` in `apps/web/src`, `apps/web/tests`, `apps/cli/src` (`grep -rn "@rocketflare/" apps packages --include=*.ts --include=*.tsx --include=*.json -l`); the root `package.json` scripts (`--filter @rocketflare/web`, `--filter @rocketflare/cli`); `.github/workflows/deploy.yml` (`--filter @rocketflare/web`); `CLAUDE.md`, `docs/*.md`, `.claude/rules/kit/*.md` | `@myapp/web`, `@myapp/cli`, `@myapp/shared` — then `pnpm install` (relinks the workspace) | automatic (`scope`) |
 | `rocketflare` (root package name) | root `package.json` `name` | `myapp` | automatic (`bare`) |
-| `rocketflare_` (API key prefix, separator included — keys are `rocketflare_<43 chars>`) | `API_KEY_PREFIX` in `apps/web/src/api/utils/core/hash.ts`; SET `API_KEY_PREFIX_LENGTH` (the stored handle) to `len('<prefix>_') + 8` and `REDACTED_KEY_CHARS` in `apps/cli/src/config.ts` (the CLI's masked form) to `len('<prefix>_') + 4` — shorter and every key in a list shows zero characters of its token; the CLI tests assume exactly prefix + 4; the `rocketflare_…` literals in `apps/web/tests/{api/keys,api/auth-cli,ui/api-keys}.test.*` and `apps/cli/tests/*` | `myapp_` — existing keys keep working (only the display handle changes) | automatic — both handles SET to prefix + 8 / prefix + 4, reported as (a) |
-| `rocketflare` (CLI bin) | `apps/cli/package.json` `bin` key; `program.name('rocketflare')` in `apps/cli/src/cli.ts`; the `pnpm cli` examples in `SETUP.md`, `README.md`, `docs/CONCEPTS.md` | `myapp` — users type `myapp login` | automatic (`bare`) |
-| `~/.rocketflare` (CLI config dir) | `apps/cli/src/config.ts` (`ROCKETFLARE_CONFIG_DIR` default); `.claude/rules/cli.md`; `SETUP.md` 1.7 | `~/.myapp` | automatic (`cfgdir`) |
-| `ROCKETFLARE_` (CLI env prefix: `ROCKETFLARE_API_KEY`, `ROCKETFLARE_URL`, `ROCKETFLARE_CONFIG_DIR`, `ROCKETFLARE_DEBUG`) | `apps/cli/src/config.ts`; `apps/cli/tests`; `docs/CONCEPTS.md` → CLI; `.claude/rules/cli.md` | `MYAPP_` | automatic (`env`) |
-| `ROCKETFLARE_BOOTSTRAP_SKIP`, `ROCKETFLARE_ALLOW_ROOT` (the bootstrap's sandbox switches) | `scripts/bootstrap.mjs`, `scripts/lib/bootstrap-lib.mjs`; `launch.kit.json` `session.env` | `MYAPP_BOOTSTRAP_SKIP`, `MYAPP_ALLOW_ROOT` | automatic (`env`); `launch.kit.json` keeps its `kit` block (`id`, `name`, `repo`) — it names the kit, not the app (`renameKitManifest`) |
-| `rocketflare` | `apps/web/package.json` `cfld.name`; `apps/web/wrangler.toml` / `wrangler.staging.toml` `name` (staging keeps `-staging`); `apps/web/scripts/cf-provision.sh`; `.claude/rules/cloudflare.md` examples | `myapp` | automatic (`bare` / `kebab`) |
-| `rocketflare-agent-run` (Workflow — name is account-scoped) | `name = ` in `[[workflows]]` of both tomls (staging `-staging`); no code references — the binding is always `AGENT_RUN_WORKFLOW`, the class `AgentRunWorkflow`; `docs/DEPLOY.md`, `.claude/rules/cloudflare.md`, `apps/web/src/api/workflows/CLAUDE.md` examples | `myapp-agent-run` — nothing to create; `wrangler deploy` registers it | automatic (`kebab`); the `-staging` suffix reported as (d) |
-| `rocketflare-jobs` (queue — name is account-scoped) | `queue = ` in `[[queues.producers]]` AND `[[queues.consumers]]` of both tomls (staging `-staging`; the commented `dead_letter_queue` too); **`JOBS_QUEUE_NAME_PREFIX` in `apps/web/src/api/services/jobs.ts`** — the consumer matches `batch.queue` by this prefix, so the toml and the constant must agree or every batch is `ackAll()`ed as "unknown queue"; the literals in `apps/web/tests/api/{queue-dispatch,jobs-producer,jobs-consumer}.test.ts` | `myapp-jobs` — then `wrangler queues create myapp-jobs[-staging]` per environment | automatic (`kebab`, incl. `JOBS_QUEUE_NAME_PREFIX`); reported as (d) |
+| `rocketflare_` (API key prefix, separator included — keys are `rocketflare_<43 chars>`) | nowhere as a literal: the server derives it from `APP_SLUG` (`apiKeyPrefix(cfg)`, `<snake>_`, in `apps/web/src/api/utils/core/hash.ts`; the stored handle is that prefix and 8 more); the CLI's `apiKeyPrefix` in the `NAMES` literal of `apps/cli/src/cli.ts` (its masked form is that prefix and 4 more); the `rocketflare_…` literals in `apps/web/tests/{api/keys,api/auth-cli,ui/api-keys}.test.*` and `apps/cli/tests/*` | `myapp_` — existing keys keep working (they are verified by hash) | automatic — `src/brand.ts` `slug` is written, the CLI literal translated (`snake`) and checked, reported as (a) |
+| `rocketflare` (CLI bin) | `apps/cli/package.json` `bin` key; `bin` in the `NAMES` literal of `apps/cli/src/cli.ts` (the command name, the hints, the User-Agent); the `pnpm cli` examples in `SETUP.md`, `README.md`, `docs/CONCEPTS.md` | `myapp` — users type `myapp login` | automatic (`bare`), checked as (a) |
+| `~/.rocketflare` (CLI config dir) | `configDir` in the `NAMES` literal of `apps/cli/src/cli.ts` (`<PREFIX>_CONFIG_DIR` relocates it); `.claude/rules/kit/cli.md`; `SETUP.md` 1.7 | `~/.myapp` | automatic (`cfgdir`), checked as (a) |
+| `ROCKETFLARE_` (CLI env prefix: `ROCKETFLARE_API_KEY`, `ROCKETFLARE_URL`, `ROCKETFLARE_CONFIG_DIR`, `ROCKETFLARE_DEBUG`) | `envPrefix` in the `NAMES` literal of `apps/cli/src/cli.ts`; `apps/cli/tests`; `docs/CONCEPTS.md` → CLI; `.claude/rules/kit/cli.md` | `MYAPP_` | automatic (`env`), checked as (a) |
+| the kit's own names: `KIT_NAME` (`packages/shared/src/kit/name.ts`: the OTLP scope, the word no plugin id may contain), the `rocketflare.<x>` span attributes and `Symbol.for` keys, the signed-state label `rocketflare:signed-state:v1`, the eval targets `rocketflare-{agent,chat,facts,judge,retrieval,skill}`, the tooling switches `ROCKETFLARE_{BOOTSTRAP_SKIP,ALLOW_ROOT,GUARD,UPDATE_CHECK,PROC_VERSION,WINDOWS_ROOT}` | kit code and kit tooling | nothing: they are the kit's in every app | kept verbatim (`KIT.fixed`, `KIT.fixedPatterns` in `scripts/lib/rename-lib.mjs`) |
+| `rocketflare` | `apps/web/package.json` `cfld.name`; `apps/web/wrangler.toml` / `wrangler.staging.toml` `name` (staging keeps `-staging`); `apps/web/scripts/cf-provision.sh`; `.claude/rules/kit/cloudflare.md` examples | `myapp` | automatic (`bare` / `kebab`) |
+| `rocketflare-agent-run` (Workflow — name is account-scoped) | `name = ` in `[[workflows]]` of both tomls (staging `-staging`); no code references — the binding is always `AGENT_RUN_WORKFLOW`, the class `AgentRunWorkflow`; `docs/DEPLOY.md`, `.claude/rules/kit/cloudflare.md`, `apps/web/src/api/workflows/CLAUDE.md` examples | `myapp-agent-run` — nothing to create; `wrangler deploy` registers it | automatic (`kebab`); the `-staging` suffix reported as (d) |
+| `rocketflare-jobs` (queue — name is account-scoped) | `queue = ` in `[[queues.producers]]` AND `[[queues.consumers]]` of both tomls (staging `-staging`; the commented `dead_letter_queue` too). The consumer matches `batch.queue` by the prefix `<APP_SLUG>-jobs` (`isJobsQueue`, `apps/web/src/api/services/jobs.ts`; `APP_SLUG` is `src/brand.ts` `slug`), so the tomls and the slug must agree or every batch is `ackAll()`ed as "unknown queue" (`tests/config/runtime-names.test.ts` checks them); the literals in `apps/web/tests/api/{queue-dispatch,jobs-producer,jobs-consumer}.test.ts` | `myapp-jobs` — then `wrangler queues create myapp-jobs[-staging]` per environment | automatic (`kebab` in the tomls; `src/brand.ts` `slug` written); reported as (d) |
 | `rocketflare-files` (R2 bucket — account-scoped) | `bucket_name` in `[[r2_buckets]]` of both tomls (staging `-staging`); no code references — the binding is always `FILES` | `myapp-files` — then `wrangler r2 bucket create myapp-files[-staging]` | automatic (`kebab`); reported as (d) |
 | `rocketflare_dev`, `rocketflare_test`, `rocketflare` / `rocketflare_pass`, `test` / `test` | `apps/web/docker-compose.dev.yml`, `apps/web/docker-compose.test.yml`, `apps/web/.dev.vars.example`, `apps/web/.env.test`, `apps/web/drizzle.config.ts`, `localConnectionString` in both tomls, `.github/workflows/ci.yml` (Postgres service) | `myapp_dev`, `myapp_test`, `myapp` / a local-only password | automatic (`dbuser` + `snake`: the owner stays the snake form — `db-roles.ts` refuses a hyphenated identifier; `.dev.vars` `DATABASE_URL` rewritten when the file exists); reported as (c) |
 | `rocketflare_app` | `apps/web/src/db/schema/rls.ts` `APP_ROLE`, `apps/web/.env.test` `APP_DATABASE_URL`, `docs/RLS.md` | `myapp_app` (policies name the role; do this before the first migration) | automatic, including `apps/web/migrations/**` (SQL + meta snapshots) — WARNED as (b): a database migrated under the old name keeps the old role; drop it and migrate again |
-| `Rocketflare` / `Rocketflare Test` | `[vars] APP_NAME` in both tomls, `apps/web/.env.test`, `apps/web/src/ui/index.html` `<title>`, `README.md`. After the rename, `APP_NAME` in `apps/web/wrangler.toml` is the one to change: the build writes it into the page's `<title>` | display name | automatic (`display`) |
+| `Rocketflare` / `Rocketflare Test` | `[vars] APP_NAME` in both tomls, `apps/web/.env.test`, `apps/web/src/ui/index.html` `<title>`, `README.md`; `name` in `apps/web/src/brand.ts`, the name the UI shows until the deployment's `APP_NAME` answers, the server's default `APP_NAME` and `EMAIL_FROM` (and the single tenant's name in `pnpm seed`). After the rename, `APP_NAME` in `apps/web/wrangler.toml` is the one to change: the build writes it into the page's `<title>` | display name | automatic (`display`); `src/brand.ts` is written from the display name, not translated |
 | `noreply@rocketflare.dev`, `app.rocketflare.dev`, `staging.rocketflare.dev` | `[vars] EMAIL_FROM`, `APP_URL`, commented `routes` in both tomls | your domains | automatic (`domain`, from `--domain`) |
-| `rocketflare-light` / `rocketflare-dark` | `apps/web/src/ui/index.css` theme blocks, `index.html` pre-hydration script, `ThemeToggle.tsx`, `apps/web/tests/ui/theme-toggle.test.tsx` | `myapp-light` / `myapp-dark` (or keep) | automatic (`kebab`) |
+| `rocketflare-light` / `rocketflare-dark` | `THEMES` in `apps/web/src/ui/components/ThemeToggle.tsx` (the list), the two `@plugin "daisyui/theme"` names in `apps/web/src/shared/theme-tokens.css`, the two `[data-theme]` blocks of `apps/web/src/ui/theme.css`, `data-theme` in `apps/web/src/ui/index.html`, `apps/web/src/ui/public/assets/theme-init.js` | keep: fixed kit names in every app, like a role name; the kit's UI and plugins' stylesheets select on them | never renamed (`KIT.fixed`); `tests/config/theme-names.test.ts` holds the five files to `THEMES` |
 | `rocketflare-dev-postgres` / `rocketflare-test-postgres` | `container_name` in `apps/web/docker-compose.dev.yml` / `docker-compose.test.yml` | `myapp-dev-postgres` / `myapp-test-postgres` — pinned names mean a SECOND checkout of the same kit on one machine shares ONE database (Compose derives the project name `web` from the directory, so `pnpm dev:db:up` attaches to the running container instead of failing; `pnpm bootstrap` detects it and stops unless `--share-db`) until renamed | automatic (`bare`; the `-dev-data` volume too); reported as (c) with the `docker rm` / `volume rm` for the OLD names |
-| `admin@rocketflare.local` | `apps/web/scripts/seed.ts` (the seeded global admin), `DEV_ACCOUNTS` in `apps/web/src/ui/lib/dev-accounts.ts` (the seed and the dev quick-login list both read it), `SETUP.md` | `admin@myapp.local` | automatic (`domain`) |
-| brand colour variables | `apps/web/src/shared/theme-tokens.css` + the two `[data-theme]` blocks of `apps/web/src/ui/index.css` (every hued colour is `oklch(L C 35)`, the kit's ember; the header of `index.css` lists the tokens) | your palette — `docs/design/brand.css` + `pnpm design:docs --apply-brand`, then `pnpm web test:ui` (contrast gate) | `--colour <#hex\|hue>` turns every `oklch()` literal to that hue, keeping lightness and chroma, and sets `<meta name="theme-color">`; the flare and the state colours keep their hue; an exact primary is brand.css's — reported as (e) |
-| the logo | `[vars] APP_LOGO_URL` / `APP_FAVICON_URL` in both tomls (an `https://` URL, or a path under `apps/web/src/ui/public/` such as `/brand/logo.svg`); unset, the bundled mark shows (`LogoMark.tsx`, `public/logo.svg`, `public/favicon.svg`). A configured logo that needs rounding, a ring, padding or a per-theme filter takes a `[data-brand-logo] { … }` rule in `apps/web/src/shared/theme-tokens.css` | your mark, as configuration | not touched — reported as (f) |
-| sign-in panel | `[vars] LOGIN_PANEL_ART` (`rocket\|type\|none`) and `APP_TAGLINE` in both tomls; `apps/web/src/ui/components/LoginArt.tsx` is the drawing | your imagery, `LOGIN_PANEL_ART = "type"`, or `"none"` (no panel) when the app has no artwork of its own; the tagline in your words | `APP_TAGLINE` is set from `docs/design/design.json` `app.tagline` when there is one; the drawing is not touched (it recolours from the tokens) — reported with (f) |
+| `admin@rocketflare.local` | `devAccountDomain` in `apps/web/src/brand.ts` (`rocketflare.local`): the seeded global admin is `admin@<devAccountDomain>`, built by `devAccounts(domain)` (`apps/web/src/ui/lib/dev-accounts.ts`) for both the seed (`apps/web/scripts/seed.ts` hands it in) and the dev quick-login buttons; `SETUP.md` | `admin@<your domain>` | automatic: `src/brand.ts` is written with `--domain` |
+| brand colour variables | `apps/web/src/shared/theme-tokens.css` + the two `[data-theme]` blocks of `apps/web/src/ui/theme.css` (every hued colour is `oklch(L C 35)`, the kit's ember; the header of `theme.css` lists the tokens). The kit's stylesheet, `apps/web/src/ui/styles/kit.css`, holds no colour and is never edited to rebrand; a rule of your own goes at the end of `apps/web/src/ui/index.css` | your palette — `docs/design/brand.css` + `pnpm design:docs --apply-brand`, then `pnpm web test:ui` (contrast gate) | `--colour <#hex\|hue>` turns every `oklch()` literal to that hue, keeping lightness and chroma, and sets `<meta name="theme-color">`; the flare and the state colours keep their hue; an exact primary is brand.css's — reported as (e) |
+| the logo | `[vars] APP_LOGO_URL` / `APP_FAVICON_URL` in both tomls (an `https://` URL, or a path under `apps/web/src/ui/public/` such as `/brand/logo.svg`); unset, the bundled mark shows (`apps/web/src/ui/brand/BrandMark.tsx`, the app's own file the kit's `LogoMark` draws; `public/logo.svg`, `public/favicon.svg`). A configured logo that needs rounding, a ring, padding or a per-theme filter takes a `[data-brand-logo] { … }` rule in `apps/web/src/shared/theme-tokens.css` | your mark, as configuration | not touched — reported as (f) |
+| sign-in panel | `[vars] LOGIN_PANEL_ART` (`rocket\|type\|none`) and `APP_TAGLINE` in both tomls; the fallbacks are the app's, in `apps/web/src/ui/brand/index.ts` (`loginPanelArt`) and `apps/web/src/brand.ts` (`tagline`); `apps/web/src/ui/brand/LoginArt.tsx` is the drawing, coloured by the `.login-art` rules at the end of `apps/web/src/ui/index.css` | your imagery, `LOGIN_PANEL_ART = "type"`, or `"none"` (no panel) when the app has no artwork of its own; the tagline in your words | `APP_TAGLINE` and `src/brand.ts`'s `tagline` are set from `docs/design/design.json` `app.tagline` when there is one; the drawing is not touched (it recolours from the tokens) — reported with (f) |
 | `EMBEDDING_DIM` (1024) | `packages/shared/src/ai/config.ts` (imported by `apps/web/src/db/schema/chunks.ts` and the `openai*` embeddings adapter) — only if you will NOT use the default `@cf/baai/bge-m3`; see §3 "Changing the embedding model or dimension" | before the first migration, never after | not touched — the decision is flagged in (b) |
 
 Then, from the root: `pnpm install && pnpm gate`. The
@@ -102,27 +104,51 @@ an `@rocketflare/shared` import was missed. Keep `packages/shared` **private** (
 
 ## 2. Delete once you have real ones
 
-Each bullet below is a **surface** in `.rocketflare.json`, with an anchor file. Delete the anchor and
+Each example is a **surface** in `.rocketflare.json`, with an anchor file. Delete the anchor and
 `pnpm kit:upgrade` stops offering you that surface's changes forever — no bookkeeping, nothing to
-tell it. That is what makes deleting safe.
+tell it. That is what makes deleting safe, and one command does the deleting:
 
-- The example agents `apps/web/src/api/services/agents/examples/{summarize-text,research-topic,triage-research}.ts` —
-  `summarize-text` is the one-forced-call shape, `research-topic` the tool-loop-over-the-knowledge-base
-  shape, `triage-research` the decisions shape (D37: `ctx.decide` screens and routes, code decides,
-  `research-topic` is its escalation — so deleting `research-topic` means editing its `escalate`);
-  delete whichever you are not copying (keep
-  `services/agents/{registry,runs,runtime}.ts` and `api/workflows/agent-run.ts` — that is the runtime,
-  not the example). Removing it touches: `CORE_AGENT_KEYS` + `summarizeText*Schema` +
-  `SUMMARIZE_TEXT_MAX_CHARS` in `packages/shared/src/ai/agents.ts`, the `summarize-text` entry in
-  `CORE_PROMPT_REGISTRY` (`apps/web/src/api/services/prompts.ts`), the `CORE_AGENTS` entry in
-  `services/agents/registry.ts`, `apps/web/tests/api/{agent-runs,agent-run-workflow,agent-research}.test.ts` (rewrite
-  them around your first agent — the runtime needs at least one), and the agent's TWO UI entries —
-  `apps/web/src/ui/pages/agents/forms/<key>.tsx` and `outputs/<key>.tsx`, with their registry lines
-  (see `apps/web/src/ui/CLAUDE.md`). `RunPage` itself is the runtime's, not the example's. `AGENT_KEYS` must not be empty (it is a `z.enum`, and `CORE_AGENT_KEYS` leads it):
-  `agentKeySchema` is a `z.enum`. Rows in `agent_runs` / `agent_run_events` / `prompt_overrides` /
-  `agent_models` for the old key are inert data — delete them or leave them
-- **Analytics** — it is an opt-in PLUGIN (D31, `docs/CONCEPTS.md` §8); if this copy added it,
-  removing it is one command rather than a list of files:
+```bash
+pnpm examples                          # every example: present, removed or kept, and what needs what
+pnpm examples remove --all             # the plan: files deleted, lines edited, tables dropped — nothing written
+pnpm examples remove --all --apply     # carry it out (a clean git tree, so it is one reviewable diff)
+pnpm db:generate --name remove-examples   # → DROP TABLE the example_* tables; read the SQL first
+pnpm db:migrate && pnpm gate
+```
+
+Name ids instead of `--all` to remove some and keep others — `pnpm examples remove example-sales`,
+or one agent. The examples:
+
+| Id | What it is |
+|---|---|
+| `example-agent-summarize-text` | the one-forced-call agent shape |
+| `example-agent-research-topic` | the tool-loop-over-the-knowledge-base agent shape |
+| `example-agent-triage-research` | the decisions shape: `ctx.decide` screens and routes, code decides; it escalates to `research-topic`, so it needs it |
+| `example-hr`, `example-sales` | the example DOMAINS (`docs/CONCEPTS.md` §20); `example-sales` needs `example-hr` |
+| `example-feature` | the reference PLUGIN: handed to `pnpm plugin remove`, which prints its own plan |
+| `example-cli-commands` | `members list`, `keys list`, `activity list` (keep `login`, `logout`, `whoami`, `status`, `config`) |
+
+A removal is refused whole when it would leave a dependent behind (`example-hr` alone, while
+`example-sales` is present); name both in one call. What removing each one means is its surface's
+`remove` recipe in `.rocketflare.json`: the files it owns (`paths`), the lines in files it does not
+own (the registries — `CORE_AGENT_KEYS`, `CORE_AGENTS`, `CORE_PROMPT_REGISTRY`, the forms and
+outputs lists, the five app lists, the seed), the commands run after (`node scripts/unit-doors.mjs`
+for a domain), and the steps only a person takes, which the plan prints. The agent runtime stays:
+`services/agents/{registry,runs,runtime}.ts`, `api/workflows/agent-run.ts` and `RunPage` are the
+runtime's, not an example's, and an app with no agent at all compiles (`AgentKey` is then `string`,
+and `agentKeySchema` refuses every key). `pnpm kit:upgrade` keeps the recipes current with the
+kit's files; a copy made before they existed is refused with that advice.
+
+Two surfaces the command never removes, and says so: `demo-seed` (the `--demo` workspace of
+`apps/web/scripts/lib/seed.ts` is the kit's; the removed examples take their demo data with them)
+and `threat-model` (rewrite `docs/THREAT-MODEL.md` for your app: `/rf-security` reads it).
+
+What stays by hand:
+
+- Rows a removed example agent left in `agent_runs` / `agent_run_events` / `prompt_overrides` /
+  `agent_models` are inert data — delete them or leave them.
+- **Analytics** — it is an opt-in PLUGIN (D31, `docs/CONCEPTS.md` §8), not an example; if this copy
+  added it, removing it is one command rather than a list of files:
 
   ```bash
   pnpm plugin remove analytics --apply    # three directories, five barrel lines, the surface
@@ -139,30 +165,6 @@ tell it. That is what makes deleting safe.
   `ActivityEvents` / `TenantActivityDaily` cubes, the fact table, the `tenant-overview` template —
   read the plugin's own `CLAUDE.md`; they are its files now, not yours, and `pnpm plugin upgrade`
   will not recreate what you delete
-- The reference PLUGIN `example-feature` (D31) — a feature flag, a `example_notes` table, a CRUD
-  mount at `/api/example-feature`, `example-feature.ping`, an agent tool, two lifecycle hooks, a
-  lazy page with a nav item and two CLI commands, all in three directories. It exists to be read
-  first and deleted second — and deleting it is one command:
-
-  ```bash
-  pnpm plugin remove example-feature            # read the plan: what is deleted, which barrel
-  pnpm plugin remove example-feature --apply    # lines go, which tables db:generate will drop
-  pnpm db:generate --name plugin-example-feature-remove   # → DROP TABLE "example_notes"
-  pnpm db:migrate
-  ```
-
-  It removes the **three directories** (`apps/web/src/plugins/example-feature/`,
-  `packages/shared/src/plugins/example-feature/`, `apps/cli/src/plugins/example-feature/`), the
-  **barrel lines** that name them — five of the six barrels here
-  (`apps/web/src/plugins/{server,ui,schema}.ts`, `packages/shared/src/plugins/index.ts`,
-  `apps/cli/src/plugins/index.ts` — import and list entry both; the sixth,
-  `apps/web/src/plugins/worker-exports.ts`, carries a line only for a plugin that ships a Durable
-  Object or Workflow class, and `example-feature` ships neither) — and its
-  **surface in `.rocketflare.json`**. Nothing else in the kit names it, which is the
-  point of the seam. Add `--archive` to copy `example_notes` into schema `archive` first if you
-  seeded anything into it you want to keep
-- CLI commands you do not want (`apps/cli/src/commands/*` — `members list`, `keys list`,
-  `activity list` are examples of the pattern; keep `login`, `logout`, `whoami`, `status`, `config`)
 - Lines in `README.md` "Features" that describe the kit rather than your app
 
 ## 3. Your first three features — where each goes
@@ -201,24 +203,25 @@ first and lives in the shared package, so the API, the UI and the CLI parse one 
 |---|---|---|
 | contract | `packages/shared/src/<feature>.ts` | `packages/shared/src/plugins/<id>/index.ts` |
 | job types | `CORE_JOB_VARIANTS` (`shared/src/jobs.ts`) | `SharedPlugin.jobs` |
-| CASL subject | `CORE_SUBJECTS` (`shared/src/permissions.ts`) | `SharedPlugin.subjects` + `ServerPlugin.grants` |
+| CASL subject | `CORE_SUBJECTS` (`shared/src/kit/permissions.ts`) + a cell per role in `kitRoles` (`apps/web/src/permissions/roles.ts`): a kit change | `SharedPlugin.subjects` + `ServerPlugin.grants` (keyed by role) |
+| what a role may do; a new role | the app's own: cells and properties in `apps/web/src/kit.ts` (`kit.roles`), roles in `APP_ROLES` (`packages/shared/src/units.ts`) — `docs/ROLES.md` | a domain's `grants` may name an added role; a plugin's reach it through `unitGrantsAs` |
 | feature flag | `CORE_FEATURES` / `CORE_FEATURE_FLAGS` (`shared/src/features.ts`) | `SharedPlugin.features` |
-| `[vars]` | `apps/web/src/config.ts` | `SharedPlugin.config` (a zod raw shape) |
+| `[vars]` | each package's slice (`kit-config/core.ts`, `services/{ai,agents,mcp}/config.ts`), composed in `apps/web/src/config.ts`; the app's own in its `appConfig` there | `SharedPlugin.config` (a zod raw shape) |
 | realtime roots | `REALTIME_INVALIDATIONS` (`shared/src/realtime.ts`) | `SharedPlugin.realtimeRoots` (what `access.changed` invalidates) |
 | table | `apps/web/src/db/schema/<feature>.ts` + the barrel | `<id>/db/schema/*` + one `export *` in `plugins/schema.ts` |
 | route | `api/routes/<feature>.ts` + the mount table | `ServerPlugin.mounts` (+ `apiPrefixes` for a prefix outside `/api`) |
-| job handler | `coreHandlers` (`api/queues/jobs.ts`) | `ServerPlugin.jobHandlers` |
+| job handler | the kit units' `jobHandlers` (`api/kit-unit.ts`, `services/ai/kit-unit.ts`) | `ServerPlugin.jobHandlers` |
 | agent | `CORE_AGENT_KEYS` / `CORE_AGENTS` / `CORE_PROMPT_REGISTRY` | `SharedPlugin.agentKeys` + `ServerPlugin.agents` / `prompts` |
-| agent tool | `buildAgentTools` (`services/agents/tools/index.ts`) | `ServerPlugin.tools(ctx)` |
-| cron | `CORE_SCHEDULED_TASKS` (`api/scheduled.ts`) | `ServerPlugin.scheduledTasks` |
+| agent tool | `buildAgentTools` (`services/ai/tools/index.ts`) | `ServerPlugin.tools(ctx)` |
+| cron | the kit units' `scheduledTasks` (`api/kit-unit.ts`, `services/{agents,mcp}/kit-unit.ts`) | `ServerPlugin.scheduledTasks` (each task `perTenant` or `allTenants`) |
 | RLS exclusion / allow-list | `RLS_EXCLUDED_TABLES` / `CORE_UNSCOPED_ALLOWLIST` | `ServerPlugin.rlsExcludedTables` / `unscopedAllowlist` |
 | D29 visibility | `VISIBILITY_RESOURCES` (`services/access.ts`) | `ServerPlugin.visibilityResources` |
-| knowledge entity type (facts read from documents attach to its rows) | `APP_ENTITY_TYPES` (`api/services/knowledge/entity-types.ts`) | `ServerPlugin.knowledgeEntityTypes` (type `<id>.<name>`) |
+| knowledge entity type (facts read from documents attach to its rows) | none in core: an app registers its types in a domain (`knowledgeEntityTypes` in `defineDomain`, type `<domain id>.<name>`) | `ServerPlugin.knowledgeEntityTypes` (type `<id>.<name>`) |
 | new-tenant / demo data | `onTenantCreated` (`utils/db/tenant-helpers.ts`), `scripts/seed.ts` | `ServerPlugin.hooks.onTenantCreated` / `hooks.seed` (every `pnpm seed`) / `hooks.seedDemo` |
 | page + route | `App.tsx` (lazy) | `UiPlugin.routes` (always `lazy()`) |
-| nav item | `CORE_NAVIGATION` (`SideNav.tsx`) | `UiPlugin.nav` (a group placed `before` a core one) |
+| nav item | the app's nav (`apps/web/src/ui/nav.ts`, items from `KIT_NAV`) | `UiPlugin.nav` (a group placed `before` a core one) |
 | settings tab | `SettingsLayout.tsx` | `UiPlugin.settingsTabs(ctx)` (a tab's `guard` gates it on a feature) |
-| query keys | `CORE_QUERY_KEYS` (`lib/query-keys.ts`) | `UiPlugin.queryKeys` (roots `<id>:…`) |
+| query keys | the app's own: `createKitUi({ queryKeys })` in `ui/kit.ts` (the kit's are `lib/query-keys.ts`) | `UiPlugin.queryKeys` (roots `<id>:…`) |
 | agent form | `CORE_AGENT_FORMS` (`pages/agents/forms/index.ts`) | `UiPlugin.agentForms` |
 | CLI command | `apps/cli/src/commands/<feature>.ts` + `cli.ts` | `CliPlugin.register(program, action)` |
 
@@ -231,11 +234,13 @@ Written into core, the loop is:
    `...timestamps()`, `tenantIsolation('<table>')` in `extraConfig`; export from `schema/index.ts`;
    `pnpm db:generate`; read the SQL; `pnpm db:migrate`.
 3. **Route** — `apps/web/src/api/routes/<feature>.ts` via `createRouter()`, `validate()` with the
-   shared schema, `withAuthAndDb`, `guardPermission` with a new CASL subject added in
-   `apps/web/src/permissions/abilities.ts`; mount in `api/index.ts` behind `authMiddleware`. Test in
+   shared schema, `withAuthAndDb`, `guardPermission` with a new CASL subject added to
+   `CORE_SUBJECTS` and given a cell per role in `kitRoles` (`apps/web/src/permissions/roles.ts`;
+   `apps/web/src/permissions/CLAUDE.md` "Adding a subject"); mount in `api/index.ts` behind `authMiddleware`. Test in
    `apps/web/tests/api/<feature>.test.ts` with the tenant-isolation assertion.
 4. **Hook** — `apps/web/src/ui/hooks/use<Feature>.ts`: `queryOptions` + mutations keyed from
-   `queryKeys` (`lib/query-keys.ts`). If the server should push changes, have the service
+   your family, declared in `apps/web/src/ui/query-keys.ts` and handed to `createKitUi({ queryKeys })`
+   in `ui/kit.ts` (a root the kit or a unit already has stops the app at start). If the server should push changes, have the service
    `nudge(realtime, realtimeEvent('entity.changed', tenantId, { entity: '<root>', id }))` — the
    payload names the `queryKeys` family root and needs no new event type — or add a named type to
    `realtimeEventTypeSchema` + `REALTIME_INVALIDATIONS` in `packages/shared/src/realtime.ts`.
@@ -243,7 +248,7 @@ Written into core, the loop is:
    `App.tsx` (lazy) and `SideNav` with the same guard the page uses.
 6. **Command** (optional) — `apps/cli/src/commands/<feature>.ts`: a thin commander command over
    `apps/cli/src/api.ts`, parsing the response with the same `@rocketflare/shared/<feature>` schema;
-   `--json` on every list; exit codes per `.claude/rules/cli.md`. Register it in `cli.ts`.
+   `--json` on every list; exit codes per `.claude/rules/kit/cli.md`. Register it in `cli.ts`.
 
 Written as a domain, the same six steps land in the domain's trees, and every slot in the table's
 right-hand column is a key of the one `defineDomain({ id, shared, … })` call (the `UiPlugin` ones of
@@ -278,9 +283,10 @@ A model you leave out shows "—" on Settings → Usage rather than a wrong numb
 
 **Adding an agent** (D7, D17 — `apps/web/src/api/services/agents/CLAUDE.md`). No migration:
 
-1. Contract — `packages/shared/src/ai/agents.ts`: append the key to `CORE_AGENT_KEYS`, add
-   `<name>InputSchema` / `<name>OutputSchema` (the input is validated at the route AND again before
-   `run()`; the output when the run persists it).
+1. Contract — append the key to `CORE_AGENT_KEYS` and add `<name>InputSchema` / `<name>OutputSchema`
+   beside it, both in `packages/shared/src/ai/example-agents.ts` (the input is validated at the route AND again before
+   `run()`; the output when the run persists it). Import them from `@rocketflare/shared/ai/example-agents`,
+   or name them in the `from '../units'` re-export of `packages/shared/src/ai/agents.ts`.
 2. Prompt — `CORE_PROMPT_REGISTRY` in `apps/web/src/api/services/prompts.ts`: `{ key, title, description,
    variables, defaultText }` with `{{var}}` placeholders (`appName`/`tenantName` are pre-filled by the
    runtime; pass the rest through `ctx.prompt({ … })`). It becomes editable in Settings → Prompts and
@@ -305,8 +311,10 @@ A model you leave out shows "—" on Settings → Usage rather than a wrong numb
    `runApproved: ctx.once` or the gate is re-asked and the approved call runs twice. Record what the
    run produced with `ctx.artifact({ key, title, data })`, and read what a person typed at it with
    `ctx.steering()` inside `beforeTurn`.
-4. Registry — one entry in `CORE_AGENTS` (`services/agents/registry.ts`); `GET /api/agents` lists
-   it. In a plugin it is `ServerPlugin.agents` instead, checked for exhaustiveness against the keys
+4. Registry — one entry in `CORE_AGENTS` (`services/agents/registry.ts`, the app's list); `GET
+   /api/agents` lists it. The agent's file imports its types (`AgentDefinition`, `AgentContext`)
+   from `services/agents/definition.ts`; nothing else names the registry but the callers that hand
+   its `agentDirectory` to the kit. In a plugin it is `ServerPlugin.agents` instead, checked for exhaustiveness against the keys
    that plugin's `SharedPlugin.agentKeys` declared.
 5. UI — **an agent in this kit is one shared input schema + one `forms/` entry + one `outputs/`
    entry.** There is no per-agent run page to write: `RunPage` is generic, and it renders the
@@ -318,7 +326,7 @@ A model you leave out shows "—" on Settings → Usage rather than a wrong numb
    `apps/web/src/ui/CLAUDE.md`.
 6. Tests — `tests/api/agent-runs.test.ts` (enqueue → row + `stubs(env).workflow.created`) and a
    runtime test handing `overrideResolveChatForTests` a `FakeChatClient` script
-   that answers the terminal tool (`.claude/rules/testing.md`). An agent that interrupts needs one
+   that answers the terminal tool (`.claude/rules/kit/testing.md`). An agent that interrupts needs one
    more: park it, answer it, re-enter `execute` and assert there is still exactly ONE interrupt row
    and one copy of whatever it wrote — `tests/api/agent-research.test.ts` is the template, and
    `createFakeWorkflowStep({ onWait })` is how a test stands in for a person clicking Approve.
@@ -399,10 +407,10 @@ expectations. Do it before the first production migration if you can.
 `apps/web/src/api/queues/handlers/<name>.ts` (copy `document-index.ts` for one that re-reads a row
 by id, or `src/plugins/example-feature/jobs/ping.ts` for the shortest one there is; signature
 `(job: JobOf<'x'>,
-ctx: { env, config, logger, db })`, throw to retry, return to ack, await everything) → one entry in
-`coreHandlers` in `apps/web/src/api/queues/jobs.ts` (its mapped type is the completeness check;
-there is no `runHandler` switch to update) →
-callers use `enqueueJob(c.env.JOBS_QUEUE, { type: 'x', payload })` → a case in
+ctx: { env, config, logger, db, platform })`, throw to retry, return to ack, await everything) → one entry in
+`jobHandlers` of the kit unit in `apps/web/src/api/kit-unit.ts` (its mapped type is the completeness
+check; there is no `runHandler` switch to update) →
+callers use `enqueueJob(platformOf(c).jobs, { type: 'x', payload })` (a handler: `ctx.platform.jobs`) → a case in
 `tests/api/jobs-consumer.test.ts`. A breaking payload change is a NEW type (`x.v2`), never an edited
 schema — in-flight messages of the old type must still parse. In a plugin it is `SharedPlugin.jobs`
 (namespace the `type` with the plugin's id) and `ServerPlugin.jobHandlers`, which is checked to
@@ -436,12 +444,15 @@ limits are an app change (`MAX_UPLOAD_BYTES` is one constant today).
 - **Turning chat's knowledge tools off**: `CHAT_KNOWLEDGE_TOOLS = "false"` in BOTH wrangler tomls
   (the parity test compares `[vars]` keys, so it has to be in both either way). Tool-free chat is
   cheaper per turn and streams token by token on every provider.
-- **Your roles' names and your dev accounts**: the roles are stored as `owner` / `admin` /
-  `member` / `support` and stay so (permissions, the API, the CLI); what people SEE is
-  `ROLE_LABELS` in `packages/shared/src/tenants.ts` — set `admin: 'Manager'`, `member: 'Staff'`
-  and every badge, picker, menu and quick-login button follows. The seeded accounts are
-  `DEV_ACCOUNTS` in `apps/web/src/ui/lib/dev-accounts.ts`, one list read by `pnpm seed` and by the
-  login page's quick-login buttons and `?as=` allow-list: add or rename one there, never in two
+- **Your roles and your dev accounts**: what each role may do, and any role of your own
+  (`APP_ROLES`, with its own label), is `docs/ROLES.md` — app files only, no kit file. The built-in
+  roles are stored as `owner` / `admin` / `member` / `support` and keep the kit's labels: no app
+  setting renames `admin` to "Manager" yet (a recorded local edit of `BUILT_IN_ROLE_CONTRACTS` in
+  `packages/shared/src/kit/roles.ts` until one exists). The seeded accounts are
+  `devAccounts(domain)` in `apps/web/src/ui/lib/dev-accounts.ts` over the app's
+  `devAccountDomain` (`apps/web/src/brand.ts`): one list, which `apps/web/scripts/seed.ts` hands to
+  `pnpm seed` and `ui/kit.ts`'s assembly to the login page's quick-login buttons and `?as=`
+  allow-list. Change the global admin's domain in `src/brand.ts` (then seed again), never in two
   places. A plugin behind its own flag turns it on for its organisation from `hooks.seed`
   (`ctx.setFeature`), or `pnpm seed --feature <key>[@<slug>]` does it from the command line.
 - **Headless CLI login** (CI, agents, no browser): skip `pnpm cli login`; create a tenant API key in
@@ -456,13 +467,20 @@ before domains existed are the ones that need it.
 
 ## 4. Keep the docs true
 
-`CLAUDE.md` is auto-loaded by every agent session; `docs/CONCEPTS.md` is what it points to for
-"does this exist"; `SETUP.md` is what it *runs*. When you add a subsystem, add a CONCEPTS section
-with a "Known gaps" list; when you add an env name or a command, update `SETUP.md`,
-`apps/web/.dev.vars.example` and the `CLAUDE.md` commands block (and the root `package.json` scripts
-if it should be reachable from the root); when you change a convention, edit the
-`.claude/rules/*.md` for that layer (`cli.md` for the CLI). The table in `.claude/rules/code-quality.md` is the checklist.
-Drift is the one failure mode this kit's source apps suffered most; the rule exists because of it.
+`CLAUDE.md` is auto-loaded by every agent session, and imports the kit's `KIT.md`;
+`docs/CONCEPTS.md` is what it points to for "does this exist"; `SETUP.md` is what it *runs*. Those
+three, every `KIT.md`, `.claude/rules/kit/` and the kit's other documents are the KIT's: `kit:upgrade`
+replaces each whole, so text you add to them is not yours to keep (`docs/CONCEPTS.md` §13). Yours
+are every `CLAUDE.md` (below its `@KIT.md` line), `.claude/rules/app/`, your own skills and
+`docs/app/`. When you add a subsystem or a domain, add a section with a "Known gaps" list to
+`docs/app/CONCEPTS.md`; when you add an env name, a command or a setup step, put it in
+`docs/app/SETUP.md`, `apps/web/.dev.vars.example` and the root `CLAUDE.md` (and the root
+`package.json` scripts if it should be reachable from the root); when you change a convention, write
+it in the directory's `CLAUDE.md` or a rule of your own in `.claude/rules/app/` with the same
+`paths:` as the kit's rule it adds to. When you remove a part of the kit, say so in the root
+`CLAUDE.md` ("this app has no knowledge base"): the kit's text still describes it. The table in
+`.claude/rules/kit/code-quality.md` is the checklist. Drift is the one failure mode this kit's
+source apps suffered most; the rule exists because of it.
 
 ## 5. Single-tenant recipe (`TENANCY_MODE=single`)
 
@@ -489,6 +507,6 @@ required: an `apps/web/src/server.ts` using `@hono/node-server` + `serve-static`
 `apps/web/dist/ui`, a WebSocket
 server replacing the Durable Object behind the `Broadcaster` seam in
 `apps/web/src/api/services/realtime.ts`, pg-boss or similar behind the `JobsQueue` interface in
-`services/jobs.ts` (and a Workflow substitute), a filesystem or S3 `StorageService` in
-`services/storage.ts`, and a multi-stage Dockerfile running `db:migrate` then the server. Every seam
+`services/jobs.ts` (and a Workflow substitute), a filesystem or S3 `StorageService` beside
+`platform/cloudflare/storage.ts` (returned as `platform.storage` / `bucket()`), and a multi-stage Dockerfile running `db:migrate` then the server. Every seam
 named there already exists for that reason.

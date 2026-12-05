@@ -33,6 +33,7 @@
  * (the issuer has said something newer since) and is skipped, so events apply in any order, and a
  * retried event, whose `occurredAt` equals the stamp it left, changes nothing.
  */
+
 import {
   type IdentityEvent,
   type IdentityPersonRef,
@@ -42,8 +43,7 @@ import {
 } from '@rocketflare/shared/idp'
 import type { MembershipRole, MembershipSource } from '@rocketflare/shared/tenants'
 import { and, eq, isNull, lt, lte, notInArray, or, sql } from 'drizzle-orm'
-import type { AppConfig } from '../../config'
-import { type Database, isUniqueViolation } from '../../db/client'
+import { isUniqueViolation, type KitDatabase } from '../../db/client'
 import {
   accessRequests,
   oauthProviders,
@@ -54,23 +54,26 @@ import {
   type User,
   userSessions,
   users,
-} from '../../db/schema'
+} from '../../db/schema/pkg/core'
+import type { CoreConfig } from '../../kit-config/core'
+import type { HostSlice } from '../../platform/host'
 import { findProviderLink } from '../auth/oauth-providers'
 import { deleteUserSessions, deleteUserSessionsInTenant, userTenantIds } from '../auth/sessions'
+import type { CoreUnit } from '../units'
 import { ConflictError } from '../utils/core/errors'
 import type { Logger } from '../utils/core/logger'
 import { createTenantForUser, uniqueSlug } from '../utils/db/tenant-helpers'
-import { recordActivity } from './activity'
+import { recordActivityAs } from './activity'
 import { findUserByEmail } from './auth'
 import { revokeInvitationsIssuedBy } from './invitations'
-import { revokeMcpGrantsOf } from './mcp/connections'
 import { endSupportMemberships } from './members'
 import { closeUserSockets, type Realtime } from './realtime'
+import { runMembershipEndedHooks } from './unit-hooks'
 
 export type IdpLogger = Pick<Logger, 'info' | 'warn'>
 
 export type IdpTenancyConfig = Pick<
-  AppConfig,
+  CoreConfig,
   | 'OIDC_ISSUER'
   | 'OIDC_ORGS_CLAIM'
   | 'OIDC_ROLE_MAP'
@@ -146,11 +149,14 @@ export interface IdpReconcileResult {
 
 /** Reconcile tenants, memberships and the global-admin flag from verified claims. */
 export async function reconcileIdpClaims(
-  db: Database,
+  db: KitDatabase,
   user: User,
   claims: IdpClaims,
   logger: IdpLogger,
-  features: readonly string[] = [],
+  /** The app's units and contracts (`kit`): a new tenant's hooks, a removal's membership hooks. */
+  host: HostSlice<'features'>,
+  /** The deployment's config: a tenant created here hands its hooks its own features. */
+  cfg: CoreConfig,
   realtime?: Realtime
 ): Promise<IdpReconcileResult> {
   const at = claims.issuedAt
@@ -159,7 +165,7 @@ export async function reconcileIdpClaims(
   for (const org of claims.orgs) {
     if (seen.has(org.id)) continue
     seen.add(org.id)
-    const tenant = await ensureOrgTenant(db, user, org, features, logger, at)
+    const tenant = await ensureOrgTenant(db, user, org, cfg, host, logger, at)
     await upsertIdpMembership(db, {
       tenantId: tenant.id,
       userId: user.id,
@@ -172,6 +178,7 @@ export async function reconcileIdpClaims(
   const removedTenantIds = await removeIdpMemberships(
     db,
     { userId: user.id, exceptTenantIds: tenantIds },
+    host.units,
     realtime
   )
   const updated = await reconcileGlobalAdmin(db, user, claims.globalAdmin, logger, realtime)
@@ -187,10 +194,11 @@ const TENANT_CREATE_ATTEMPTS = 5
  * unlinked tenant whose slug is the claim's, linked to the org; else created.
  */
 async function ensureOrgTenant(
-  db: Database,
+  db: KitDatabase,
   user: User,
   org: IdpClaims['orgs'][number],
-  features: readonly string[],
+  cfg: CoreConfig,
+  host: HostSlice<'features'>,
   logger: IdpLogger,
   at: Date
 ): Promise<Tenant> {
@@ -216,7 +224,7 @@ async function ensureOrgTenant(
     }
     if (org.slug && (await linkTenantBySlug(db, org.id, org.slug, logger))) continue
     try {
-      return await createOrgTenant(db, user, org, features, logger, at)
+      return await createOrgTenant(db, user, org, cfg, host, logger, at)
     } catch (err) {
       // Another first sign-in to the same org made it (found on the next pass), or another org
       // took the same free slug (the next pass picks again).
@@ -229,23 +237,27 @@ async function ensureOrgTenant(
 
 /** A new tenant for an issuer org; the founding row is the person's `idp` membership. */
 async function createOrgTenant(
-  db: Database,
+  db: KitDatabase,
   user: User,
   org: IdpClaims['orgs'][number],
-  features: readonly string[],
+  cfg: CoreConfig,
+  host: HostSlice<'features'>,
   logger: IdpLogger,
   now: Date
 ): Promise<Tenant> {
   // Never `owner` (see the header).
   const created = await createTenantForUser(db, {
+    actor: null,
     name: org.name,
     slug: await uniqueSlug(db, org.slug ?? org.name),
     userId: user.id,
     role: org.appRole,
     source: 'idp',
     externalOrgId: org.id,
-    features,
+    config: cfg,
     idpSyncedAt: now,
+    units: host.units,
+    contracts: host.contracts,
   })
   logger.info(
     { tenantId: created.id, externalOrgId: org.id },
@@ -261,7 +273,7 @@ async function createOrgTenant(
  * sign-in that linked or created the org's tenant first is found by the caller's next pass.
  */
 async function linkTenantBySlug(
-  db: Database,
+  db: KitDatabase,
   externalOrgId: string,
   slug: string,
   logger: IdpLogger
@@ -284,7 +296,7 @@ async function linkTenantBySlug(
   }
 }
 
-async function findOrgTenant(db: Database, externalOrgId: string): Promise<Tenant | undefined> {
+async function findOrgTenant(db: KitDatabase, externalOrgId: string): Promise<Tenant | undefined> {
   return db.query.tenants.findFirst({ where: eq(tenants.externalOrgId, externalOrgId) })
 }
 
@@ -298,7 +310,7 @@ async function findOrgTenant(db: Database, externalOrgId: string): Promise<Tenan
  * OIDC reconcile from verified claims, a plugin from its own connection — `plugins/api/identity.ts`).
  */
 export async function upsertIdpMembership(
-  db: Database,
+  db: KitDatabase,
   input: { tenantId: string; userId: string; role: IdpAppRole; syncedAt?: Date }
 ): Promise<void> {
   const { tenantId, userId, role } = input
@@ -313,14 +325,18 @@ export async function upsertIdpMembership(
         .onConflictDoNothing()
         .returning({ userId: tenantUsers.userId })
       if (!inserted) continue
-      await recordActivity(db, {
-        tenantId,
-        userId,
-        type: 'member.joined',
-        subjectType: 'TenantMember',
-        subjectId: userId,
-        metadata: { via: 'idp', role },
-      })
+      await recordActivityAs(
+        db,
+        {
+          tenantId,
+          userId,
+          type: 'member.joined',
+          subjectType: 'TenantMember',
+          subjectId: userId,
+          metadata: { via: 'idp', role },
+        },
+        null
+      )
       return
     }
     if (current.role === 'owner' || current.role === 'support') return
@@ -338,14 +354,18 @@ export async function upsertIdpMembership(
       .returning({ userId: tenantUsers.userId })
     if (updated) {
       if (current.role !== role) {
-        await recordActivity(db, {
-          tenantId,
-          userId,
-          type: 'member.role_changed',
-          subjectType: 'TenantMember',
-          subjectId: userId,
-          metadata: { from: current.role, to: role, via: 'idp' },
-        })
+        await recordActivityAs(
+          db,
+          {
+            tenantId,
+            userId,
+            type: 'member.role_changed',
+            subjectType: 'TenantMember',
+            subjectId: userId,
+            metadata: { from: current.role, to: role, via: 'idp' },
+          },
+          null
+        )
       }
       return
     }
@@ -366,13 +386,20 @@ function staleBefore(at: Date | undefined) {
  * Returns whether a row was removed. Same trust contract as `upsertIdpMembership`.
  */
 export async function removeIdpMembership(
-  db: Database,
-  input: { tenantId: string; userId: string; syncedAt?: Date },
+  db: KitDatabase,
+  input: {
+    tenantId: string
+    userId: string
+    syncedAt?: Date
+    /** Every unit (`kit.units`): their `onMembershipEnded` runs in the removal's transaction. */
+    units: readonly CoreUnit[]
+  },
   realtime?: Realtime
 ): Promise<boolean> {
   const removed = await removeIdpMemberships(
     db,
     { tenantId: input.tenantId, userId: input.userId, before: input.syncedAt },
+    input.units,
     realtime
   )
   return removed.length > 0
@@ -405,11 +432,11 @@ export interface IdpDeprovisionResult {
  * Same trust contract as `upsertIdpMembership`.
  */
 export async function deprovisionIdpMember(
-  db: Database,
-  input: { tenantId: string; userId: string },
+  db: KitDatabase,
+  input: { tenantId: string; userId: string; units: readonly CoreUnit[] },
   realtime?: Realtime
 ): Promise<IdpDeprovisionResult> {
-  const { tenantId, userId } = input
+  const { tenantId, userId, units } = input
   const row = await db.query.tenantUsers.findFirst({
     columns: { role: true, source: true },
     where: and(eq(tenantUsers.tenantId, tenantId), eq(tenantUsers.userId, userId)),
@@ -418,7 +445,7 @@ export async function deprovisionIdpMember(
     return { removed: false, sessionsEnded: 0, retained: row }
   }
   const sessionsEnded = await deleteUserSessionsInTenant(db, userId, tenantId)
-  const removed = row ? await removeIdpMembership(db, { tenantId, userId }) : false
+  const removed = row ? await removeIdpMembership(db, { tenantId, userId, units }) : false
   if (removed || sessionsEnded > 0) closeUserSockets(realtime, tenantId, userId)
   return { removed, sessionsEnded, retained: null }
 }
@@ -431,8 +458,13 @@ export async function deprovisionIdpMember(
  * The caller decides whether the IdP speaks for the person (`provisionFor().deprovision`).
  */
 export async function blockDeprovisioned(
-  db: Database,
-  input: { userId: string; source: `plugin:${string}` },
+  db: KitDatabase,
+  input: {
+    userId: string
+    source: `plugin:${string}`
+    /** Every unit (`kit.units`): a block runs their `onMembershipEnded` in its transaction. */
+    units: readonly CoreUnit[]
+  },
   realtime?: Realtime
 ): Promise<number> {
   await db.transaction(async tx => {
@@ -440,8 +472,11 @@ export async function blockDeprovisioned(
       .update(users)
       .set({ blockedAt: new Date(), blockedSource: input.source, updatedAt: new Date() })
       .where(and(eq(users.id, input.userId), isNull(users.blockedAt)))
-    // A blocked person's AI-client connections end with the block, everywhere.
-    await revokeMcpGrantsOf(tx as unknown as Database, { userId: input.userId, reason: 'blocked' })
+    // What the units end with a block (the kit's MCP: every AI-client connection), everywhere.
+    await runMembershipEndedHooks(tx, input.units, {
+      userId: input.userId,
+      reason: 'blocked',
+    })
   })
   const ended = await deleteUserSessions(db, input.userId)
   closeUserSockets(realtime, await userTenantIds(db, input.userId), input.userId)
@@ -453,7 +488,7 @@ export async function blockDeprovisioned(
  * and nothing else — a `manual` block, or another plugin's, stays. `true` when one was lifted.
  */
 export async function liftIdpBlock(
-  db: Database,
+  db: KitDatabase,
   input: { userId: string; source: `plugin:${string}` }
 ): Promise<boolean> {
   const lifted = await db
@@ -470,8 +505,9 @@ export async function liftIdpBlock(
  * or event has stamped. Returns the tenant of each row removed.
  */
 async function removeIdpMemberships(
-  db: Database,
+  db: KitDatabase,
   filter: { userId?: string; tenantId?: string; exceptTenantIds?: string[]; before?: Date },
+  units: readonly CoreUnit[],
   realtime?: Realtime
 ): Promise<string[]> {
   const stale = await db
@@ -510,8 +546,8 @@ async function removeIdpMemberships(
         .update(userSessions)
         .set({ selectedTenantId: null })
         .where(and(eq(userSessions.userId, userId), eq(userSessions.selectedTenantId, tenantId)))
-      await revokeInvitationsIssuedBy(tx as unknown as Database, { tenantId, userId })
-      await revokeMcpGrantsOf(tx as unknown as Database, {
+      await revokeInvitationsIssuedBy(tx, { tenantId, userId })
+      await runMembershipEndedHooks(tx, units, {
         userId,
         tenantId,
         reason: 'member_removed',
@@ -520,21 +556,25 @@ async function removeIdpMemberships(
   })
   for (const { tenantId, userId } of removed) {
     closeUserSockets(realtime, tenantId, userId)
-    await recordActivity(db, {
-      tenantId,
-      userId,
-      type: 'member.removed',
-      subjectType: 'TenantMember',
-      subjectId: userId,
-      metadata: { via: 'idp' },
-    })
+    await recordActivityAs(
+      db,
+      {
+        tenantId,
+        userId,
+        type: 'member.removed',
+        subjectType: 'TenantMember',
+        subjectId: userId,
+        metadata: { via: 'idp' },
+      },
+      null
+    )
   }
   return removed.map(r => r.tenantId)
 }
 
 /** Grant from the claim; revoke only what the claim granted. */
 async function reconcileGlobalAdmin(
-  db: Database,
+  db: KitDatabase,
   user: User,
   globalAdmin: boolean,
   logger: IdpLogger,
@@ -562,7 +602,7 @@ async function reconcileGlobalAdmin(
  * nothing issuer-granted to end.
  */
 async function clearIdpGlobalAdmin(
-  db: Database,
+  db: KitDatabase,
   userId: string,
   realtime?: Realtime
 ): Promise<User | undefined> {
@@ -575,7 +615,7 @@ async function clearIdpGlobalAdmin(
       )
       .returning()
     const ended = row
-      ? await endSupportMemberships(tx as unknown as Database, { userId, actorUserId: userId })
+      ? await endSupportMemberships(tx, { userId, actorUserId: userId, actor: null })
       : []
     return { updated: row, endedTenantIds: ended }
   })
@@ -584,7 +624,7 @@ async function clearIdpGlobalAdmin(
 }
 
 /** A person the claims seat in a tenant is not waiting for anyone. */
-async function closePendingAccessRequests(db: Database, email: string): Promise<void> {
+async function closePendingAccessRequests(db: KitDatabase, email: string): Promise<void> {
   await db
     .update(accessRequests)
     .set({ status: 'approved', decidedAt: new Date() })
@@ -612,7 +652,7 @@ export type IdentityEventOutcome = 'applied' | 'stale' | 'unknown_person' | 'unk
  * has only the email to go on, which is how an issuer names a person before their first sign-in.
  */
 async function findPerson(
-  db: Database,
+  db: KitDatabase,
   cfg: IdpTenancyConfig,
   person: IdentityPersonRef
 ): Promise<User | undefined> {
@@ -639,8 +679,10 @@ async function findPerson(
  * otherwise. Records the event nowhere: `idp_synced_at` makes a repeat a no-op.
  */
 export async function applyIdentityEvent(
-  db: Database,
+  db: KitDatabase,
   cfg: IdpTenancyConfig,
+  /** Every unit (`kit.units`): a removal's `onMembershipEnded`. */
+  units: readonly CoreUnit[],
   event: IdentityEvent,
   realtime?: Realtime
 ): Promise<IdentityEventOutcome> {
@@ -657,7 +699,12 @@ export async function applyIdentityEvent(
         .delete(userSessions)
         .where(and(eq(userSessions.userId, user.id), lt(userSessions.createdAt, cutoff)))
         .returning({ id: userSessions.id })
-      const removed = await removeIdpMemberships(db, { userId: user.id, before: at }, realtime)
+      const removed = await removeIdpMemberships(
+        db,
+        { userId: user.id, before: at },
+        units,
+        realtime
+      )
       // Issuer-granted platform access goes with the suspension; a `manual` grant stays.
       const demoted = await clearIdpGlobalAdmin(db, user.id, realtime)
       if (ended.length > 0) closeUserSockets(realtime, memberOf, user.id)
@@ -672,7 +719,7 @@ export async function applyIdentityEvent(
       if (!tenant) return 'unknown_org'
       const removed = await removeIdpMembership(
         db,
-        { userId: user.id, tenantId: tenant.id, syncedAt: at },
+        { userId: user.id, tenantId: tenant.id, syncedAt: at, units },
         realtime
       )
       return removed ? 'applied' : 'stale'
@@ -689,7 +736,7 @@ export async function applyIdentityEvent(
       if (!role) {
         const removed = await removeIdpMembership(
           db,
-          { userId: user.id, tenantId: tenant.id, syncedAt: at },
+          { userId: user.id, tenantId: tenant.id, syncedAt: at, units },
           realtime
         )
         return removed ? 'applied' : 'stale'
@@ -719,14 +766,18 @@ export async function applyIdentityEvent(
           )
         )
       if (before.role !== role) {
-        await recordActivity(db, {
-          tenantId: tenant.id,
-          userId: user.id,
-          type: 'member.role_changed',
-          subjectType: 'TenantMember',
-          subjectId: user.id,
-          metadata: { from: before.role, to: role, via: 'idp' },
-        })
+        await recordActivityAs(
+          db,
+          {
+            tenantId: tenant.id,
+            userId: user.id,
+            type: 'member.role_changed',
+            subjectType: 'TenantMember',
+            subjectId: user.id,
+            metadata: { from: before.role, to: role, via: 'idp' },
+          },
+          null
+        )
       }
       return 'applied'
     }
@@ -740,6 +791,7 @@ export async function applyIdentityEvent(
       const removed = await removeIdpMemberships(
         db,
         { tenantId: tenant.id, userId: user?.id, before: at },
+        units,
         realtime
       )
       return removed.length > 0 ? 'applied' : 'stale'

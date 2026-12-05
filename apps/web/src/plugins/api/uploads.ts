@@ -18,9 +18,12 @@
  * (400), the key rule above and that nothing is stored at the key yet (409 `upload_key_exists`);
  * the store enforces the signed type, length and single write.
  */
-import type { Actions, Subjects } from '@rocketflare/shared/permissions'
+
+import type { Actions, Subjects } from '@rocketflare/shared/kit/permissions'
+import type { RegisteredObjectBucket } from '@rocketflare/shared/kit/registry'
 import type { z } from 'zod'
 import type { RequestCtx } from './http'
+import type { PluginBindings, StorageService } from './types'
 
 export interface PluginUploadPrepareInput<F = unknown> {
   /** The upload's id — unique, so a key built from it never collides. */
@@ -53,8 +56,18 @@ export interface PluginConfirmedUpload {
   contentType: string
   size: number
   state: Record<string, unknown>
-  /** The target's bucket — the object is in it. */
-  bucket: R2Bucket
+  /**
+   * The target's store (`platform.bucket(binding)`: the `FILES` store `ctx.storage()` reads, or the
+   * plugin's own bucket) — the object is in it, at `key`. Read and delete through this.
+   */
+  storage: StorageService
+  /**
+   * @deprecated Use `storage`: read the object through it. The same bucket as the runtime's raw binding (a
+   * Cloudflare `R2Bucket`, as the app registers it: `KitRegistry['objectBucket']`, `src/env.ts`),
+   * kept so a `confirm` written against it keeps compiling and working; a host on another runtime
+   * has no such object.
+   */
+  bucket: RegisteredObjectBucket
 }
 
 export interface PluginUploadTarget<F = unknown> {
@@ -67,7 +80,7 @@ export interface PluginUploadTarget<F = unknown> {
    */
   bucket?: {
     binding: string
-    name: (env: Cloudflare.Env) => string | undefined
+    name: (env: PluginBindings) => string | undefined
   }
   /**
    * What the caller must be allowed to do to upload here, checked by the host before `prepare` —

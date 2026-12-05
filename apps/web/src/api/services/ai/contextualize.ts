@@ -29,22 +29,27 @@
  * Reached lazily from `ingest.ts` (`afterTextIndexed`), like knowledge-fact extraction, so the
  * module `@/plugins/api` loads gains no static path to the feature registry.
  */
+
 import type { TokenUsage } from '@rocketflare/shared/ai/chat'
 import { KNOWLEDGE_USAGE_FEATURES } from '@rocketflare/shared/ai/usage'
 import { and, asc, eq, isNull, sql } from 'drizzle-orm'
-import type { AppConfig } from '../../../config'
-import type { Database } from '../../../db/client'
-import { chunks, documents } from '../../../db/schema'
+import { chunks, documents } from '../../../db/schema/pkg/ai'
+import type { AiKnowledgeDatabase } from '../../../db/schema/pkg/ai-knowledge-database'
+import type { AiSpendDatabase } from '../../../db/schema/pkg/ai-spend-database'
+import type { HostSlice } from '../../../platform/host'
+import type { Platform } from '../../../platform/types'
 import { activeSpan, traceEmbed, traceStep } from '../../observability/context'
 import type { Tracer } from '../../observability/tracer'
-import { traceChatClient, withAgentTrace } from '../../observability/tracing'
+import { withAgentTrace } from '../../observability/tracing'
 import type { Logger } from '../../utils/core/logger'
 import { stripControlChars } from '../../utils/core/text'
-import { type AccessScope, visibleDocuments } from '../access'
+import type { AccessScope } from '../access'
 import { tenantFeatures } from '../features'
-import { enqueueJob, enqueueJobs, type JobsQueue } from '../jobs'
+import { enqueueJob, enqueueJobs, type ValidatedJobs } from '../jobs'
 import { resolvePrompt } from '../prompts'
 import { SITUATING_CONTEXT_MAX_CHARS, storedEmbeddingInput } from './chunking'
+import type { AiConfig } from './config'
+import { visibleDocuments } from './document-visibility'
 import { AiNotConfiguredError } from './errors'
 import { embedInBatches } from './ingest'
 import {
@@ -53,7 +58,8 @@ import {
   resolveChat,
   resolveEmbeddings,
 } from './resolve'
-import type { AiEnv, ChatClient } from './types'
+import { traceChatClient } from './tracing'
+import type { ChatClient } from './types'
 import {
   embedCounted,
   knowledgeExtractionAllowed,
@@ -79,7 +85,7 @@ export interface ContextualizeInput {
 }
 
 export interface ContextualizeDeps {
-  jobs?: JobsQueue | null
+  jobs?: ValidatedJobs | null
   tracer?: Tracer
   logger?: Pick<Logger, 'info' | 'warn'>
   now?: () => Date
@@ -158,13 +164,14 @@ async function mapLimited<T, R>(
 
 /** `document.contextualize`: situate every passage of one document that has no context yet. */
 export async function contextualizeDocument(
-  db: Database,
-  cfg: AppConfig,
-  env: AiEnv,
+  db: AiKnowledgeDatabase,
+  cfg: AiConfig,
+  platform: Pick<Platform, 'ai'>,
+  host: HostSlice<'features'>,
   input: ContextualizeInput,
   deps: ContextualizeDeps = {}
 ): Promise<ContextualizeReport> {
-  const run = () => runContextualize(db, cfg, env, input, deps)
+  const run = () => runContextualize(db, cfg, platform, host, input, deps)
   const describe = (r: ContextualizeReport) => ({
     output: { status: r.status, reason: r.reason, pending: r.pending, written: r.written },
   })
@@ -198,9 +205,10 @@ interface PendingChunk {
 }
 
 async function runContextualize(
-  db: Database,
-  cfg: AppConfig,
-  env: AiEnv,
+  db: AiKnowledgeDatabase,
+  cfg: AiConfig,
+  platform: Pick<Platform, 'ai'>,
+  host: HostSlice<'features'>,
   input: ContextualizeInput,
   deps: ContextualizeDeps
 ): Promise<ContextualizeReport> {
@@ -214,7 +222,7 @@ async function runContextualize(
   if (input.contentHash && doc.contentHash !== input.contentHash) {
     return report('skipped', 'content_changed')
   }
-  if (!(await tenantFeatures(db, cfg, tenantId)).includes(KNOWLEDGE_CONTEXT_FEATURE)) {
+  if (!(await tenantFeatures(db, cfg, host, tenantId)).includes(KNOWLEDGE_CONTEXT_FEATURE)) {
     return report('skipped', 'feature_off')
   }
   const pending: PendingChunk[] = await db
@@ -248,15 +256,15 @@ async function runContextualize(
 
   let chat: ResolvedChat
   try {
-    chat = await resolveChat(db, cfg, env, tenantId, { promptKey: 'knowledge-context' })
+    chat = await resolveChat(db, cfg, platform, tenantId, { promptKey: 'knowledge-context' })
   } catch (err) {
     if (err instanceof AiNotConfiguredError) return report('skipped', 'no_chat_model')
     throw err
   }
   // No embedder is the 503 an index would have hit too: let the queue retry it.
-  const embeddings = await resolveEmbeddings(db, cfg, env, tenantId)
+  const embeddings = await resolveEmbeddings(db, cfg, platform, tenantId)
   const tenant = await db.query.tenants.findFirst({ where: (t, { eq }) => eq(t.id, tenantId) })
-  const instructions = await resolvePrompt(db, tenantId, 'knowledge-context', {
+  const instructions = await resolvePrompt(db, host.units, tenantId, 'knowledge-context', {
     appName: cfg.APP_NAME,
     tenantName: tenant?.name ?? '',
   })
@@ -303,7 +311,7 @@ async function runContextualize(
 
 /** One passage's context ('' when the model said nothing usable). Records the call's usage. */
 async function situate(
-  db: Database,
+  db: AiKnowledgeDatabase,
   chat: ResolvedChat,
   system: { stable: string },
   chunk: PendingChunk,
@@ -334,7 +342,7 @@ async function situate(
  * while the document still has the text the job read and each row still holds the same passage.
  */
 async function writeWindow(
-  db: Database,
+  db: AiKnowledgeDatabase,
   embeddings: ResolvedEmbeddings,
   input: {
     tenantId: string
@@ -410,7 +418,7 @@ async function writeWindow(
 }
 
 async function recordContextUsage(
-  db: Database,
+  db: AiSpendDatabase,
   who: { tenantId: string; userId: string | null },
   chat: ResolvedChat,
   usage: TokenUsage
@@ -441,13 +449,15 @@ async function recordContextUsage(
  * a context is an improvement to it, not a condition of it.
  */
 export async function enqueueContextualize(
-  db: Database,
-  cfg: AppConfig,
-  jobs: JobsQueue | null | undefined,
+  db: AiKnowledgeDatabase,
+  cfg: AiConfig,
+  jobs: ValidatedJobs | null | undefined,
+  host: HostSlice<'features'>,
   input: { tenantId: string; documentId: string; contentHash: string | null }
 ): Promise<boolean> {
   try {
-    if (!(await tenantFeatures(db, cfg, input.tenantId)).includes(KNOWLEDGE_CONTEXT_FEATURE)) {
+    const features = await tenantFeatures(db, cfg, host, input.tenantId)
+    if (!features.includes(KNOWLEDGE_CONTEXT_FEATURE)) {
       return false
     }
     if (!jobs) {
@@ -488,7 +498,7 @@ export async function enqueueContextualize(
  * not counted, and the notice can reach 0. Tenant AND visibility, like every read.
  */
 export async function countVisibleWithoutContext(
-  db: Database,
+  db: AiKnowledgeDatabase,
   scope: AccessScope
 ): Promise<number> {
   const [row] = await db
@@ -513,8 +523,8 @@ export async function countVisibleWithoutContext(
  * checks the flag and proves the queue; a send failure throws (the route's 5xx).
  */
 export async function enqueueContextualizeBackfill(
-  db: Database,
-  jobs: JobsQueue,
+  db: AiKnowledgeDatabase,
+  jobs: ValidatedJobs,
   tenantId: string,
   max: number
 ): Promise<{ enqueued: number; remaining: number }> {

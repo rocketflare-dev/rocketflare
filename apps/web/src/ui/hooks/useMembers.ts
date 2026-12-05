@@ -1,10 +1,10 @@
 /** Tenant members: `GET /api/members`, role change, removal. Admin-level surface. */
-import { paginatedResponse } from '@rocketflare/shared/pagination'
 import {
-  memberSchema,
-  type TenantRole,
-  type UpdateMemberRoleRequest,
-} from '@rocketflare/shared/tenants'
+  listMembersRoute,
+  removeMemberRoute,
+  updateMemberRoleRoute,
+} from '@rocketflare/shared/routes/members'
+import type { TenantRole, UpdateMemberRoleRequest } from '@rocketflare/shared/tenants'
 import {
   keepPreviousData,
   queryOptions,
@@ -12,10 +12,9 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
-import { api } from '@/ui/lib/api-client'
-import { cleanFilters, queryKeys, toSearchParams } from '@/ui/lib/query-keys'
-
-export const membersResponseSchema = paginatedResponse(memberSchema)
+import { useContracts } from '@/ui/lib/kit-ui'
+import { cleanFilters, queryKeys } from '@/ui/lib/query-keys'
+import { callRoute } from '@/ui/lib/route-call'
 
 export interface MembersFilters {
   page?: number
@@ -25,8 +24,7 @@ export interface MembersFilters {
 export function membersQueryOptions(filters: MembersFilters = {}) {
   return queryOptions({
     queryKey: queryKeys.members.list(cleanFilters(filters)),
-    queryFn: () =>
-      api.get(`/api/members${toSearchParams(filters)}`, { schema: membersResponseSchema }),
+    queryFn: () => callRoute(listMembersRoute, { query: filters }),
     placeholderData: keepPreviousData,
   })
 }
@@ -37,10 +35,13 @@ export function useMembers(filters: MembersFilters = {}) {
 
 export function useUpdateMemberRole() {
   const queryClient = useQueryClient()
+  const contracts = useContracts()
   return useMutation({
     mutationFn: ({ userId, role }: { userId: string; role: TenantRole }) =>
-      api.patch(`/api/members/${userId}`, { role } satisfies UpdateMemberRoleRequest, {
-        schema: memberSchema,
+      callRoute(updateMemberRoleRoute, {
+        params: { userId },
+        body: { role } satisfies UpdateMemberRoleRequest,
+        contracts,
       }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.members.all }),
   })
@@ -49,7 +50,8 @@ export function useUpdateMemberRole() {
 export function useRemoveMember() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (userId: string) => api.delete(`/api/members/${userId}`),
+    mutationFn: (userId: string): Promise<unknown> =>
+      callRoute(removeMemberRoute, { params: { userId } }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.members.all }),
   })
 }

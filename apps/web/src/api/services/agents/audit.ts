@@ -22,28 +22,33 @@ import {
   type AuditEventType,
   type AuditExportQuery,
 } from '@rocketflare/shared/ai/audit'
-import { and, asc, desc, eq, gt, gte, lt, lte, or, type SQL, sql } from 'drizzle-orm'
-import type { Database } from '../../../db/client'
+import { and, asc, desc, eq, gt, gte, inArray, lt, lte, or, type SQL, sql } from 'drizzle-orm'
 import {
   type AgentRunDecisionRow,
   type AgentRunInterruptRow,
   type AgentRunRow,
-  aiUsage,
+  agentRuns,
   auditEvents,
-  users,
-} from '../../../db/schema'
+} from '../../../db/schema/pkg/agents'
+import type { AgentsDatabase } from '../../../db/schema/pkg/agents-database'
+import { aiUsage } from '../../../db/schema/pkg/ai'
+import { users } from '../../../db/schema/pkg/core'
+import { type Actor, actorColumns, type PersonActor } from '../../../permissions/actor'
+import { holdsIn, type RoleView } from '../../middleware/permissions'
+import { ForbiddenError } from '../../utils/core/errors'
 import { hashToken } from '../../utils/core/hash'
 import type { Logger } from '../../utils/core/logger'
 import { stableStringify } from '../../utils/core/stable-stringify'
 import { InterruptRequested, type Tool, type ToolApproval } from '../ai/agent-loop'
 import { redactSecrets } from '../ai/errors'
+import { runActor } from './run-actor'
 
 /** A tool's arguments kept in the record under `AGENT_AUDIT_FULL_ARGS`, as JSON characters. */
-export const AUDIT_FULL_ARGS_CHARS = 8_000
+const AUDIT_FULL_ARGS_CHARS = 8_000
 /** A run's error message, clipped: the record says THAT it failed and roughly why. */
 const AUDIT_ERROR_CHARS = 500
 
-export interface AuditInput {
+interface AuditInput {
   tenantId: string
   type: AuditEventType
   actorUserId?: string | null
@@ -53,10 +58,16 @@ export interface AuditInput {
   data?: AuditEventData
   /** Makes a retried write of the SAME event a no-op. Omit for an event that is new every time. */
   dedupeKey?: string
+  /**
+   * Who it acted as (`actor_kind`, `actor_unit`, `actor_via`): a person and their credential, or a
+   * unit's system actor. Required: name the actor at hand; `null` or `undefined` writes the three
+   * columns null and is right only where none exists (a job enqueued before jobs carried one).
+   */
+  actor: Actor | null | undefined
 }
 
 /** Append one event. With a `dedupeKey`, a second write of the same event changes nothing. */
-export async function recordAudit(db: Database, input: AuditInput): Promise<void> {
+export async function recordAudit(db: AgentsDatabase, input: AuditInput): Promise<void> {
   const insert = db.insert(auditEvents).values({ ...toRow(input), tenantId: input.tenantId })
   await (input.dedupeKey ? insert.onConflictDoNothing() : insert)
 }
@@ -71,11 +82,12 @@ function toRow(input: AuditInput) {
     domain: input.domain ?? null,
     data: input.data ?? {},
     dedupeKey: input.dedupeKey ?? null,
+    ...actorColumns(input.actor),
   }
 }
 
 /** `sha256:<hex>` over the canonical JSON of `value` — equal inputs, equal digests. */
-export async function auditDigest(value: unknown): Promise<string> {
+async function auditDigest(value: unknown): Promise<string> {
   const canonical = stableStringify(JSON.parse(JSON.stringify(value ?? null)))
   return `sha256:${await hashToken(canonical)}`
 }
@@ -94,13 +106,15 @@ async function recordedArgs(input: unknown, fullArgs: boolean) {
 // ---- Tool calls -----------------------------------------------------------------------------------
 
 export interface ToolAuditDeps {
-  db: Database
+  db: AgentsDatabase
   tenantId: string
   runId: string
   agentKey: string
   domain: string
   /** The run's requester — on whose behalf the agent called the tool. */
   actorUserId: string | null
+  /** Who the run acts as (`runActor`): the requester, or its unit's system actor. */
+  actor: Actor | null | undefined
   /** The run's answered gates, by tool call id — who approved a gated call. */
   approvals: ReadonlyMap<string, ToolApproval>
   /** `AGENT_AUDIT_FULL_ARGS`. */
@@ -114,7 +128,7 @@ export const UNRECORDED_TOOL_CALL =
 
 /**
  * The tools this module already wrapped. A run's `ctx.tools` are wrapped when the run is built,
- * and the tool loop wraps its whole list again through `ctx.journal.auditTools` (to reach the
+ * and the tool loop wraps its whole list again through `ctx.admission` (to reach the
  * agent's own tools): a tool in here is passed through, so no call is recorded twice.
  */
 const AUDITED = new WeakSet<Tool>()
@@ -142,6 +156,7 @@ export function auditedTools(tools: readonly Tool[], deps: ToolAuditDeps): Tool[
                 tenantId: deps.tenantId,
                 type: 'tool.called',
                 actorUserId: deps.actorUserId,
+                actor: deps.actor,
                 runId: deps.runId,
                 agentKey: deps.agentKey,
                 domain: deps.domain,
@@ -213,7 +228,12 @@ async function settleToolCall(deps: ToolAuditDeps, id: string, outcome: AuditEve
  * `run.settled`: the run row as it settled, and what it spent (every `ai_usage` row billed to it).
  * Called inside the settle's transaction; once per run (`dedupe_key`).
  */
-export async function recordRunSettled(db: Database, run: AgentRunRow): Promise<void> {
+export async function recordRunSettled(
+  db: AgentsDatabase,
+  run: AgentRunRow,
+  /** Who settled it: the run's own actor, or the sweep's or a canceller's. */
+  actor: Actor | null | undefined
+): Promise<void> {
   const [spend] = await db
     .select({
       calls: sql<number>`count(*)::int`,
@@ -230,6 +250,7 @@ export async function recordRunSettled(db: Database, run: AgentRunRow): Promise<
     tenantId: run.tenantId,
     type: 'run.settled',
     actorUserId: run.requestedByUserId,
+    actor,
     runId: run.id,
     agentKey: run.agentKey,
     domain: run.domain,
@@ -260,14 +281,15 @@ export async function recordRunSettled(db: Database, run: AgentRunRow): Promise<
 
 /** `decision.made`: what was asked (as hashes), what came back, and which engine answered. */
 export async function recordDecision(
-  db: Database,
+  db: AgentsDatabase,
   row: AgentRunDecisionRow,
-  run: { agentKey: string; actorUserId: string | null }
+  run: { agentKey: string; actorUserId: string | null; actor: Actor | null | undefined }
 ): Promise<void> {
   await recordAudit(db, {
     tenantId: row.tenantId,
     type: 'decision.made',
     actorUserId: run.actorUserId,
+    actor: run.actor,
     runId: row.runId,
     agentKey: run.agentKey,
     dedupeKey: `decision:${row.runId}:${row.key}`,
@@ -285,12 +307,34 @@ export async function recordDecision(
   })
 }
 
-/** `approval.settled` for each ask that was answered, declined or expired. */
+/**
+ * `approval.settled` for each ask that was answered, declined or expired: written as the person who
+ * answered, or — `null`, the run engine settling it — as each ask's run (`runActor`: its unit, on
+ * behalf of its requester).
+ */
 export async function recordApprovals(
-  db: Database,
-  rows: readonly AgentRunInterruptRow[]
+  db: AgentsDatabase,
+  rows: readonly AgentRunInterruptRow[],
+  settledBy: PersonActor | null
 ): Promise<void> {
   if (rows.length === 0) return
+  const runIds = [...new Set(rows.map(row => row.runId))]
+  const owners = settledBy
+    ? []
+    : await db
+        .select({
+          id: agentRuns.id,
+          domain: agentRuns.domain,
+          requestedByUserId: agentRuns.requestedByUserId,
+        })
+        .from(agentRuns)
+        .where(and(eq(agentRuns.tenantId, rows[0].tenantId), inArray(agentRuns.id, runIds)))
+  const runOf = new Map(owners.map(run => [run.id, run]))
+  const actorOf = (runId: string): Actor | null => {
+    if (settledBy) return settledBy
+    const run = runOf.get(runId)
+    return run ? runActor(run, undefined) : null
+  }
   await db
     .insert(auditEvents)
     .values(
@@ -300,6 +344,7 @@ export async function recordApprovals(
           tenantId: row.tenantId,
           type: 'approval.settled',
           actorUserId: row.resolvedByUserId,
+          actor: actorOf(row.runId),
           runId: row.runId,
           dedupeKey: `approval:${row.id}`,
           data: {
@@ -320,7 +365,7 @@ export async function recordApprovals(
 // ---- Export ---------------------------------------------------------------------------------------
 
 /** Rows read per round trip while an export streams. */
-export const AUDIT_EXPORT_BATCH = 500
+const AUDIT_EXPORT_BATCH = 500
 
 /**
  * The tenant's audit events matching `query`, a batch at a time, through `write`. Without a
@@ -329,7 +374,7 @@ export const AUDIT_EXPORT_BATCH = 500
  * first. Returns the number of events written.
  */
 export async function exportAudit(
-  db: Database,
+  db: AgentsDatabase,
   tenantId: string,
   query: AuditExportQuery,
   write: (event: AuditEvent) => Promise<void>,
@@ -380,6 +425,9 @@ export async function exportAudit(
         agentKey: event.agentKey,
         domain: event.domain,
         data: event.data,
+        actorKind: event.actorKind,
+        actorUnit: event.actorUnit,
+        actorVia: event.actorVia,
       })
       count += 1
     }
@@ -388,4 +436,30 @@ export async function exportAudit(
     cursor = { at: last.event.at, id: last.event.id }
   }
   return count
+}
+
+/** One export, its caller already admitted: reads `db` and writes each event through `write`. */
+type AuditExportRun = (
+  db: AgentsDatabase,
+  write: (event: AuditEvent) => Promise<void>,
+  shouldStop?: () => boolean
+) => Promise<number>
+
+/**
+ * `GET /api/agents/audit/export`: the tenant role holds `read ActivityEvent` in the matrix (owner,
+ * admin, support in the kit's) or a global admin, else 403. A unit's own admin is not enough,
+ * because the record spans every unit. Asserted HERE, when the export is asked for, so the caller
+ * learns of a refusal before it opens a stream; the run handed back reads only `tenantId`'s
+ * events. Asked of the core matrix (`holdsIn`), not the ability: a unit's grants may add to any
+ * subject and must not open the record.
+ */
+export function exportAuditAs(
+  scope: { tenantId: string; auth: RoleView },
+  query: AuditExportQuery
+): AuditExportRun {
+  if (!holdsIn(scope.auth, undefined, 'read', 'ActivityEvent')) {
+    throw new ForbiddenError('Only admins can export the audit record')
+  }
+  const { tenantId } = scope
+  return (db, write, shouldStop) => exportAudit(db, tenantId, query, write, shouldStop)
 }

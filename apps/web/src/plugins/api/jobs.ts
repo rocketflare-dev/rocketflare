@@ -16,7 +16,7 @@
  * which is exactly the mistake the missing field prevents. Every method that needs one takes it.
  */
 
-import type { JobEnvelope, JobInput } from '@rocketflare/shared/jobs'
+import type { JobEnvelope, JobInput } from '@rocketflare/shared/kit/jobs'
 import type { JobContext } from '../../api/queues/jobs'
 import type { ScheduledTask, TaskContext } from '../../api/scheduled'
 import { tenantFeatures } from '../../api/services/features'
@@ -25,13 +25,14 @@ import type { StorageService } from '../../api/services/storage'
 import { iterateTenants } from '../../api/services/tenant-tasks'
 import { agentRunStarter, type StartAgentRunInput, type StartedAgentRun } from './agent-runs'
 import { type Emit, eventEmitter } from './emit'
-import { createStepRealtimeFor } from './realtime-step'
+import type { DurableObjectNamespaceLike } from './events'
+import { stepRealtime } from './realtime-step'
 import { filesStorage } from './storage'
 import type { PluginContext } from './types'
 
-export type { JobEnvelope, JobInput, JobOf, JobType } from '@rocketflare/shared/jobs'
-export type { JobContext, JobHandler } from '../../api/queues/jobs'
-export type { ScheduledTask, TaskContext } from '../../api/scheduled'
+export type { JobEnvelope, JobInput, JobOf, JobType } from '@rocketflare/shared/kit/jobs'
+export type { JobHandler } from '../../api/queues/jobs'
+export type { ScheduledTask } from '../../api/scheduled'
 export type { StartAgentRun, StartAgentRunInput, StartedAgentRun } from './agent-runs'
 
 /** What every background context can do, tenant supplied per call. */
@@ -51,11 +52,11 @@ export interface BackgroundMethods {
    */
   nudge(tenantId: string, entity: string, id?: string): Promise<void>
   /** A per-tenant Durable Object stub, with the tenant prefix built here rather than by the caller. */
-  durableObject<T extends Rpc.DurableObjectBranded | undefined = undefined>(
-    namespace: DurableObjectNamespace<T>,
+  durableObject<Id, Stub>(
+    namespace: DurableObjectNamespaceLike<Id, Stub>,
     tenantId: string,
     key?: string
-  ): DurableObjectStub<T>
+  ): Stub
   /**
    * The feature keys one organisation has — what `auth.features` is on a request, resolved
    * here for a tenant named per call. A cron that fans out across every organisation reads this to
@@ -109,21 +110,24 @@ export interface CronCtx extends PluginContext, BackgroundMethods {
   waitUntil(promise: Promise<unknown>): void
 }
 
-/** Shared by `JobCtx`, `CronCtx` and the public-mount context (`./public`). */
+/**
+ * Shared by `JobCtx`, `CronCtx`, `EmailCtx` and the public-mount context (`./public`). Every
+ * capability is the context's own `platform`, the one its invocation built.
+ */
 export function backgroundMethods(ctx: PluginContext): BackgroundMethods {
-  const { db, config, env } = ctx
+  const { db, config, platform } = ctx
   return {
-    enqueue: (input, options) => enqueueJob(env.JOBS_QUEUE, input, options),
+    enqueue: (input, options) => enqueueJob(platform.jobs, input, options),
     enqueueMany: async (inputs, options) => {
-      await enqueueJobs(env.JOBS_QUEUE, inputs, options)
+      await enqueueJobs(platform.jobs, inputs, options)
     },
     nudge: async (tenantId, entity, id) => {
-      await createStepRealtimeFor(env).nudgeEntity(tenantId, entity, id)
+      await stepRealtime(platform.realtime).nudgeEntity(tenantId, entity, id)
     },
     durableObject: (namespace, tenantId, key) =>
       namespace.get(namespace.idFromName(key ? `${tenantId}:${key}` : tenantId)),
-    features: tenantId => tenantFeatures(db, config, tenantId),
-    storage: () => filesStorage(env),
+    features: tenantId => tenantFeatures(db, config, ctx, tenantId),
+    storage: () => filesStorage(platform.storage),
     startAgentRun: agentRunStarter(ctx),
     emit: eventEmitter(ctx),
   }
@@ -137,6 +141,10 @@ export function jobCtx(ctx: JobContext): JobCtx {
     config: ctx.config,
     logger: ctx.logger,
     env: ctx.env,
+    platform: ctx.platform,
+    units: ctx.units,
+    contracts: ctx.contracts,
+    ...(ctx.actor && { actor: ctx.actor }),
     ...backgroundMethods(ctx),
   }
 }
@@ -170,6 +178,10 @@ export function cronCtx(ctx: TaskContext): CronCtx {
     config: ctx.config,
     logger: ctx.logger,
     env: ctx.env,
+    platform: ctx.platform,
+    units: ctx.units,
+    contracts: ctx.contracts,
+    ...(ctx.actor && { actor: ctx.actor }),
     waitUntil: ctx.waitUntil,
     ...backgroundMethods(ctx),
   }

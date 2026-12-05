@@ -15,25 +15,31 @@
  * The plugin is a fixture (`withServerPlugins`), not an installed one.
  */
 import { and, eq } from 'drizzle-orm'
-import { afterAll, describe, expect, it } from 'vitest'
+import { afterAll, describe, expect, it, vi } from 'vitest'
 import { SESSION_COOKIE_NAME } from '@/api/auth/cookies'
+import { requestSignInEmail as sendSignInEmail } from '@/api/auth/magic-link-sign-in'
 import { configMiddleware } from '@/api/middleware/config'
-import { databaseMiddleware } from '@/api/middleware/database'
 import { errorHandler } from '@/api/middleware/error-handler'
 import { requestIdMiddleware, requestLogger } from '@/api/middleware/request-logger'
-import { requestSignInEmail } from '@/api/routes/auth/magic-link'
 import { createLogger } from '@/api/utils/core/logger'
 import { getSingleTenant } from '@/api/utils/db/tenant-helpers'
 import { createRouter } from '@/api/utils/routes/router'
-import { loadConfig } from '@/config'
+import { type AppConfig, loadConfig } from '@/config'
+import type { Database } from '@/db/client'
 import { domainSettings, users } from '@/db/schema'
+import { kit } from '@/kit'
 import { identityFor } from '@/plugins/api'
 import type { AnyServerPlugin } from '@/plugins/server'
+import { ssoDecisionFor } from '@/units/sso'
 import { createTestTenant, createTestUser, linkUserToTenant, uniqueId } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testDatabaseMiddleware } from '../helpers/entry-points'
 import { json, request } from '../helpers/request'
 import { withServerPlugins } from '../helpers/server-plugins'
 import { createTestEnv } from '../mocks/bindings'
+
+// Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
+vi.stubEnv('TENANCY_MODE', 'multi')
 
 const PLUGIN = 'switch-sso'
 /** Email domain → the organisation whose connection claims it (`null`: a claim with no tenant). */
@@ -55,6 +61,21 @@ withServerPlugins([
 ] as unknown as AnyServerPlugin[])
 
 const db = setupTestDatabase()
+
+/** What `POST /auth/magic-link/request` does: bind the app's SSO check, then run the flow. */
+function requestSignInEmail(
+  db: Database,
+  cfg: AppConfig,
+  logger: Parameters<typeof sendSignInEmail>[0]['logger'],
+  input: { email: string; redirectTo?: string | null }
+) {
+  const sso = (emails: readonly (string | null | undefined)[]) =>
+    ssoDecisionFor(db, cfg, emails, logger)
+  return sendSignInEmail(
+    { db, config: cfg, logger, sso, units: kit.units, contracts: kit.contracts },
+    input
+  )
+}
 const env = createTestEnv({ APP_ENV: 'development', SIGNUP_MODE: 'open' })
 const cfg = loadConfig(env)
 const logger = createLogger({ level: 'silent' })
@@ -62,7 +83,13 @@ const logger = createLogger({ level: 'silent' })
 /** The plugin's ACS, on the kit's own middleware: the "assertion" is the query string. */
 const idp = createRouter()
 idp.onError(errorHandler)
-idp.use('*', requestIdMiddleware, requestLogger, configMiddleware, databaseMiddleware)
+idp.use(
+  '*',
+  requestIdMiddleware,
+  requestLogger(loadConfig),
+  configMiddleware(loadConfig),
+  testDatabaseMiddleware
+)
 idp.get('/acs', c => {
   const q = c.req.query()
   return identityFor(c, PLUGIN).signIn({

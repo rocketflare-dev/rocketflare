@@ -1,5 +1,5 @@
 /**
- * `rocketflare agents audit export|list` — the organisation's agent audit record
+ * The CLI's `agents audit export|list` — the organisation's agent audit record
  * (`GET /api/agents/audit/export`, admin+, NDJSON).
  *
  * `export` streams every matching event, oldest first, as NDJSON to stdout or `--out <file>`
@@ -13,35 +13,36 @@
 import { once } from 'node:events'
 import { createWriteStream, type WriteStream } from 'node:fs'
 import {
-  AUDIT_EXPORT_PATH,
   type AuditEvent,
   type AuditEventType,
   auditEventSchema,
   auditExportEndSchema,
   auditExportErrorSchema,
 } from '@rocketflare/shared/ai/audit'
+import { exportAuditRoute } from '@rocketflare/shared/routes/agents'
 import type { QueryValue } from '../api'
 import { type CommandContext, requireClient } from '../context'
 import { CliError } from '../errors'
+import { routeLines } from '../routes'
 import { formatDate, renderTable } from '../utils/output'
 
-export interface AuditQueryOptions {
+interface AuditQueryOptions {
   from?: string
   to?: string
   type?: AuditEventType
   run?: string
 }
 
-export interface AuditExportOptions extends AuditQueryOptions {
+interface AuditExportOptions extends AuditQueryOptions {
   out?: string
 }
 
-export interface AuditListOptions extends AuditQueryOptions {
+interface AuditListOptions extends AuditQueryOptions {
   limit?: number
 }
 
 /** Rows `agents audit list` shows without `--limit`. */
-export const AUDIT_LIST_DEFAULT_LIMIT = 50
+const AUDIT_LIST_DEFAULT_LIMIT = 50
 
 function queryOf(options: AuditQueryOptions, limit?: number): Record<string, QueryValue> {
   return { from: options.from, to: options.to, type: options.type, runId: options.run, limit }
@@ -56,7 +57,7 @@ async function* auditLines(
   query: Record<string, QueryValue>
 ): AsyncGenerator<{ text: string; event: AuditEvent }> {
   let ended = false
-  for await (const text of requireClient(ctx).getLines(AUDIT_EXPORT_PATH, { query })) {
+  for await (const text of routeLines(requireClient(ctx), exportAuditRoute, { query })) {
     if (ended) throw new CliError('The export sent data after its last line')
     let value: unknown
     try {
@@ -113,7 +114,7 @@ export async function runAuditExport(
 }
 
 /** What a row of `list` says about the event, beyond its type. */
-export function auditDetail(event: AuditEvent): string {
+function auditDetail(event: AuditEvent): string {
   const d = event.data
   const str = (v: unknown) => (typeof v === 'string' || typeof v === 'number' ? String(v) : '')
   switch (event.type) {

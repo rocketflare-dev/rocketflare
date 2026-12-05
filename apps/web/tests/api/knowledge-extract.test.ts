@@ -10,6 +10,7 @@
  */
 
 import { preferredFact } from '@rocketflare/shared/ai/knowledge-facts'
+import { contracts } from '@rocketflare/shared/contracts'
 import type { JobEnvelope } from '@rocketflare/shared/jobs'
 import { and, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -46,10 +47,14 @@ import {
   knowledgeFacts,
   knowledgeValueJudgements,
 } from '@/db/schema'
+import { kit } from '@/kit'
+import { EMPTY_PLATFORM } from '@/platform/types'
 import { FakeChatClient } from '../helpers/ai'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
-import { createTestEnv, stubs, type TestEnv } from '../mocks/bindings'
+import { testHost } from '../helpers/entry-points'
+import { testPlatform } from '../helpers/platform'
+import { createTestEnv, stubs, type TestEnv, testHub } from '../mocks/bindings'
 
 const state: {
   client: FakeChatClient | null
@@ -79,7 +84,7 @@ overrideKnowledgeEntityTypesForTests(() => state.types)
 const db = setupTestDatabase()
 
 const customer: EntityTypeRegistration = {
-  type: 'customer',
+  type: 'crm.customer',
   label: 'Customer',
   facts: z.object({
     monthly_fee_gbp: z.number().describe('Monthly fee in pounds'),
@@ -91,7 +96,7 @@ const customer: EntityTypeRegistration = {
 
 /** A domain type whose rows come from a registered resolver (as a table-backed type would). */
 const account: EntityTypeRegistration = {
-  type: 'account',
+  type: 'crm.account',
   label: 'Account',
   facts: z.object({ monthly_fee_gbp: z.number() }),
   resolve: async (name, scope) => {
@@ -116,7 +121,7 @@ function model(...turns: Partial<FactCandidate>[][]) {
           name: 'submit_facts',
           input: {
             facts: facts.map(f => ({
-              entityType: 'customer',
+              entityType: 'crm.customer',
               entityName: 'Harbour View Dental',
               confidence: 0.95,
               ...f,
@@ -143,7 +148,7 @@ beforeEach(() => {
 async function world(options: { flag?: boolean } = {}) {
   const { user, tenant } = await createTestTenantWithUser(db, 'owner')
   if (options.flag !== false) {
-    await setTenantOverride(db, 'knowledge-facts', tenant.id, true, user.id)
+    await setTenantOverride(db, contracts, 'knowledge-facts', tenant.id, true, user.id)
   }
   return { tenantId: tenant.id, userId: user.id }
 }
@@ -156,7 +161,7 @@ async function addDoc(
   const { document } = await ingestText(
     db,
     cfg,
-    env,
+    testPlatform(env),
     {
       tenantId: w.tenantId,
       userId: w.userId,
@@ -164,7 +169,7 @@ async function addDoc(
       text,
       origin: options.origin,
     },
-    { jobs: env.JOBS_QUEUE }
+    { units: testHost.units, contracts: testHost.contracts, jobs: testPlatform(env).jobs }
   )
   if (options.date) {
     const at = new Date(`${options.date}T09:00:00Z`)
@@ -180,9 +185,10 @@ const extract = (w: { tenantId: string }, documentId: string, extra = {}) =>
   extractDocumentFacts(
     db,
     cfg,
-    env,
+    testPlatform(env),
+    testHost,
     { tenantId: w.tenantId, documentId },
-    { jobs: env.JOBS_QUEUE, ...extra }
+    { jobs: testPlatform(env).jobs, ...extra }
   )
 
 const factsOf = (tenantId: string, documentId?: string) =>
@@ -234,9 +240,9 @@ describe('enqueue: only for a changed text, with the flag and a registered type'
       ingestText(
         db,
         cfg,
-        env,
+        testPlatform(env),
         { tenantId: w.tenantId, userId: w.userId, title: 't', text, source, externalId },
-        { jobs: env.JOBS_QUEUE }
+        { units: testHost.units, contracts: testHost.contracts, jobs: testPlatform(env).jobs }
       )
     await ingest(HVD, 'crm', 'item-1')
     expect(extractMessages(env)).toHaveLength(1)
@@ -256,7 +262,15 @@ describe('enqueue: only for a changed text, with the flag and a registered type'
     const w = await world()
     const id = await addDoc(w, HVD)
     stubs(env).queue.clear()
-    const ctx: JobContext = { env, config: cfg, logger: fakeLogger(), db }
+    const ctx: JobContext = {
+      env,
+      config: cfg,
+      logger: fakeLogger(),
+      db,
+      platform: testPlatform(env),
+      units: kit.units,
+      contracts: kit.contracts,
+    }
     await handleDocumentIndex(
       buildJobEnvelope({
         type: 'document.index',
@@ -280,11 +294,11 @@ describe('enqueue: only for a changed text, with the flag and a registered type'
     const id = await addDoc(w, HVD)
     model([{ key: 'visit_day', value: 'Tuesday', quote: 'Routine visits take place on Tuesdays' }])
     expect(await extract(w, id)).toMatchObject({ status: 'skipped', reason: 'feature_off' })
-    await setTenantOverride(db, 'knowledge-facts', w.tenantId, true, w.userId)
+    await setTenantOverride(db, contracts, 'knowledge-facts', w.tenantId, true, w.userId)
     state.types = []
     expect(await extract(w, id)).toMatchObject({ status: 'skipped', reason: 'no_entity_types' })
     state.types = [customer]
-    const report = await extractDocumentFacts(db, cfg, env, {
+    const report = await extractDocumentFacts(db, cfg, testPlatform(env), testHost, {
       tenantId: w.tenantId,
       documentId: id,
       contentHash: 'not-the-current-hash',
@@ -371,7 +385,7 @@ describe('the pass: prompt, verifier, values, dates, provenance', () => {
     const { document } = await ingestText(
       db,
       cfg,
-      env,
+      testPlatform(env),
       {
         tenantId: w.tenantId,
         userId: null,
@@ -380,7 +394,7 @@ describe('the pass: prompt, verifier, values, dates, provenance', () => {
         origin: 'integration',
         reviewerUserId: connector.id,
       },
-      { jobs: env.JOBS_QUEUE }
+      { units: testHost.units, contracts: testHost.contracts, jobs: testPlatform(env).jobs }
     )
     model([
       { key: 'monthly_fee_gbp', value: 285, confidence: 0.4, quote: 'Monthly Fee: £285 per month' },
@@ -516,11 +530,15 @@ describe('entity resolution', () => {
     const w = await world()
     const id = await addDoc(w, HVD)
     model([
-      { entityType: 'account', key: 'monthly_fee_gbp', value: 285, quote: 'Monthly Fee: £285' },
+      { entityType: 'crm.account', key: 'monthly_fee_gbp', value: 285, quote: 'Monthly Fee: £285' },
     ])
     await extract(w, id)
     const [fact] = await factsOf(w.tenantId, id)
-    expect(fact).toMatchObject({ entityKind: 'domain', entityType: 'account', entityId: 'acct-42' })
+    expect(fact).toMatchObject({
+      entityKind: 'domain',
+      entityType: 'crm.account',
+      entityId: 'acct-42',
+    })
     expect(state.resolved.every(r => r.tenantId === w.tenantId)).toBe(true)
   })
 
@@ -607,7 +625,15 @@ describe('cost, retries and re-extraction', () => {
       costMicrocents: 5_000_000, // $0.05
     })
     const client = model([{ key: 'monthly_fee_gbp', value: 285, quote: 'Monthly Fee: £285' }])
-    const ctx: JobContext = { env: capped, config: cappedCfg, logger: fakeLogger(), db }
+    const ctx: JobContext = {
+      env: capped,
+      config: cappedCfg,
+      logger: fakeLogger(),
+      db,
+      platform: testPlatform(capped),
+      units: kit.units,
+      contracts: kit.contracts,
+    }
     await handleKnowledgeExtract(
       buildJobEnvelope({
         type: 'knowledge.extract',
@@ -699,7 +725,7 @@ describe('a person’s decision survives re-extracting its own document', () => 
     await db.insert(knowledgeValueJudgements).values({
       tenantId: w.tenantId,
       entityKind: before?.entityKind ?? 'staging',
-      entityType: before?.entityType ?? 'customer',
+      entityType: before?.entityType ?? 'crm.customer',
       entityId: before?.entityId ?? '',
       key: 'primary_contact',
       valueA: x ?? '',
@@ -795,7 +821,7 @@ describe('the nudge', () => {
     const w = await world()
     const a = await addDoc(w, HVD)
     model([{ key: 'monthly_fee_gbp', value: 285, quote: 'Monthly Fee: £285' }])
-    const realtime = collectingRealtime(env)
+    const realtime = collectingRealtime(testHub(env))
     await extract(w, a, { realtime })
     await realtime.flush()
     expect(knowledgeNudges(w.tenantId)).toEqual([
@@ -822,7 +848,7 @@ describe('the nudge', () => {
     const w = await world()
     const a = await addDoc(w, HVD)
     model([])
-    const realtime = collectingRealtime(env)
+    const realtime = collectingRealtime(testHub(env))
     await extract(w, a, { realtime })
     await realtime.flush()
     expect(knowledgeNudges(w.tenantId)).toEqual([])
@@ -836,7 +862,15 @@ describe('the nudge', () => {
       type: 'knowledge.extract',
       payload: { tenantId: w.tenantId, documentId: a },
     })
-    await handleKnowledgeExtract(job as never, { env, config: cfg, logger: fakeLogger(), db })
+    await handleKnowledgeExtract(job as never, {
+      env,
+      config: cfg,
+      logger: fakeLogger(),
+      db,
+      platform: { ...EMPTY_PLATFORM, realtime: testHub(env) },
+      units: kit.units,
+      contracts: kit.contracts,
+    })
     expect(knowledgeNudges(w.tenantId).map(n => n.method)).toEqual([
       'broadcast',
       'broadcastToUsers',
@@ -1012,18 +1046,18 @@ describe('the decision model: same value? same entity?', () => {
 
 describe('a key that names an entity (refs)', () => {
   const person: EntityTypeRegistration = {
-    type: 'person',
+    type: 'crm.person',
     label: 'Person',
     facts: z.object({ role: z.string().describe('Their job title') }),
   }
   const client: EntityTypeRegistration = {
-    type: 'client',
+    type: 'crm.client',
     label: 'Client',
     facts: z.object({ account_manager: z.string().describe('Who manages the account') }),
-    refs: { account_manager: 'person' },
+    refs: { account_manager: 'crm.person' },
   }
   const am = (value: string, quote: string) => ({
-    entityType: 'client',
+    entityType: 'crm.client',
     entityName: 'Quayside Bakery',
     key: 'account_manager',
     value,
@@ -1059,13 +1093,15 @@ describe('a key that names an entity (refs)', () => {
     const people = await db
       .select()
       .from(knowledgeEntities)
-      .where(and(eq(knowledgeEntities.tenantId, w.tenantId), eq(knowledgeEntities.type, 'person')))
+      .where(
+        and(eq(knowledgeEntities.tenantId, w.tenantId), eq(knowledgeEntities.type, 'crm.person'))
+      )
     expect(people).toHaveLength(1)
     expect(people[0]?.aliases).toContain('Marcus')
     const facts = await factsOf(w.tenantId)
     expect(facts.map(f => f.value).sort()).toEqual(['Marcus', 'Marcus Bell'])
     expect(new Set(facts.map(f => f.valueRef))).toEqual(
-      new Set([`staging:person:${people[0]?.id}`])
+      new Set([`staging:crm.person:${people[0]?.id}`])
     )
     expect(facts.every(f => f.state === 'accepted' && f.conflictsWith.length === 0)).toBe(true)
 
@@ -1098,14 +1134,14 @@ describe('a key that names an entity (refs)', () => {
 
   it('a ref to an unregistered type, or on a non-string key, does not compose', async () => {
     const { entityTypeIssues } = await import('@/api/services/knowledge/registry')
-    expect(entityTypeIssues([{ owner: null, types: [client] }]).join('\n')).toMatch(
-      /names person, which is not registered/
+    expect(entityTypeIssues([{ owner: 'crm', types: [client] }]).join('\n')).toMatch(
+      /names crm\.person, which is not registered/
     )
     const bad: EntityTypeRegistration = {
       ...client,
       facts: z.object({ account_manager: z.number() }),
     }
-    expect(entityTypeIssues([{ owner: null, types: [person, bad] }]).join('\n')).toMatch(
+    expect(entityTypeIssues([{ owner: 'crm', types: [person, bad] }]).join('\n')).toMatch(
       /must be a string/
     )
   })

@@ -105,6 +105,23 @@ route around:
   `kind: "fix"` entry, check whether this release carries the same fix (the note, the kit's
   hunk): if it does, take the kit side and **delete the entry**; if it does not, keep both.
 
+Agent guidance has one owner per file (`docs/CONCEPTS.md` §13), and two classes say so:
+
+- **`replaced`** — a kit-owned guidance file (`KIT.md`, `.claude/rules/kit/`, an `rf-*` skill, a
+  kit document such as `docs/CONCEPTS.md`): written whole from the target release, never patched,
+  so it never rejects. Any text this copy had written into it is moved first — to the `CLAUDE.md`
+  beside a `KIT.md`, `.claude/rules/app/<name>.md`, or `docs/app/<name>` — and the report says so
+  (`moved N block(s) … from X to Y`). Text that resembles a kit line but differs lands there inside
+  an HTML comment: read it with the user, keep what is still true as the app's own sentence above
+  it, and delete the comment.
+- **`guidance-split`** — the release that splits guidance: a `CLAUDE.md` becomes the app's file
+  (`@KIT.md` plus this copy's own text), and a rule at its old path moves to `.claude/rules/kit/`,
+  its own text to `.claude/rules/app/`. Everything written is under `.upgrade/work/<version>/guidance/`
+  and the copy's files as they were under `guidance-was/`, to compare before committing.
+
+An app-owned guidance file (`CLAUDE.md`, `.claude/rules/app/`, `docs/app/`) is
+`skipped-app-owned`: the kit never changes it, even when its stub changed.
+
 Four more things can appear, and each is the upgrader doing its job:
 
 - **a vendored-plugin file with `base: <version>`** in `plan.json` (reason "still the kit's
@@ -115,7 +132,8 @@ Four more things can appear, and each is the upgrader doing its job:
   this app's domain, put back;
 - **`formatted`** after `--apply` — the copy's Biome over what the run wrote, because the app's
   names change line lengths and import order;
-- **a look file as `manual`** (`theme-tokens.css`, `index.css`, `index.html`, `main.tsx`, reason
+- **a look file as `manual`** (`theme-tokens.css`, `theme.css`, `index.html`, `main.tsx`, and
+  `index.css` on the release that split the stylesheet, reason
   "this app has its own look") — the copy's look differs from the kit's, so nothing restyles it hunk
   by hunk. Its `merged/` copy already keeps the tokens, `[data-theme]` blocks, `theme-color` and
   font imports as the app has them and takes only the non-look hunks; the `own-look` lines in the
@@ -248,7 +266,11 @@ hand-port anything drizzle cannot derive from schema: data backfills, `CREATE EX
 pnpm install && pnpm gate
 ```
 
-Expect exit 0. Then commit — one commit per kit release, message `Upgrade to kit <version>`, so the
+Expect exit 0. A failing `tests/config/roles-table.test.ts` means the release changed a default
+cell your matrix inherits: run `pnpm web roles:table`, read the diff of `docs/roles-table.md` (a
+subject the kit added reaches every role, a narrowed or added one too: replace the cell in
+`apps/web/src/kit.ts` if it should not, `docs/ROLES.md`), and commit it with the upgrade. Then
+commit — one commit per kit release, message `Upgrade to kit <version>`, so the
 next upgrade can be read against it.
 
 ## 6. Then upgrade each plugin — separately, and after the kit

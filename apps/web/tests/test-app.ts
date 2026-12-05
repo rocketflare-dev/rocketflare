@@ -1,0 +1,39 @@
+/**
+ * The app hands itself to the test kit, as `src/kit.ts` hands itself to the entry points: a setup
+ * file of every test project (`vitest.config.ts`, and the eval suites' `apps/evals/setup.ts`). The
+ * test kit imports nothing of the app's (`tests/helpers/test-app.ts` says why, and when this
+ * loads): its unit list and database opener (`kit`), the schema the harness's pooled handle is
+ * opened over, the Hono app, the two barrels a fixture is spliced into, and its UI assembly
+ * (`ui/kit.ts`), which `renderWithProviders` mounts.
+ *
+ * Registering the loader imports nothing, so a test file's `vi.mock` still applies to the app.
+ */
+import { provideTestApp } from './helpers/test-app'
+
+provideTestApp(async () => {
+  // One at a time, the app first, as its entry imports it: a concurrent import of a barrel the app
+  // also imports can meet a test file's `vi.mock` factory half-way and get the real module.
+  const { kit } = await import('@/kit')
+  const schema = await import('@/db/schema')
+  const { serverPlugins } = await import('@/plugins/server')
+  const { APP_DOMAINS } = await import('@/app')
+  return {
+    kit,
+    schema,
+    // Imported on the first request only: a file that sends none does not load every route.
+    app: async () => (await import('@/api/index')).app,
+    buildApp: async () => {
+      ;(await import('@/api/index')).theApp()
+    },
+    plugins: serverPlugins as unknown[],
+    domains: APP_DOMAINS as unknown as unknown[],
+    // The browser half, imported on the first call: only a file rendering through it loads it.
+    kitUi: async () => (await import('@/ui/kit')).kitUi,
+  }
+})
+
+/**
+ * Also a global setup, before `tests/setup.ts` (which seeds through the harness): vitest wants a
+ * function there, and registering the loader above is all this file does.
+ */
+export default function setup(): void {}

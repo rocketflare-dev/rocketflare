@@ -1,7 +1,9 @@
+import { BUILT_IN_ROLE_KEYS } from '@rocketflare/shared/kit/roles'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { parseEmailList } from '@/ui/pages/settings/InviteModal'
 import People from '@/ui/pages/settings/People'
+import { withKitDefaultRoles } from '../helpers/roles'
 import {
   IDS,
   makeSession,
@@ -12,6 +14,9 @@ import {
   requestBody,
   stubFetch,
 } from './helpers/renderWithProviders'
+
+// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
+withKitDefaultRoles()
 
 const ADMIN_ID = '44444444-4444-4444-8444-444444444444'
 const MEMBER_ID = '55555555-5555-4555-8555-555555555555'
@@ -58,8 +63,11 @@ function renderAs(role: 'owner' | 'admin' | 'member', self = IDS.user) {
   return fetchMock
 }
 
+/** The kit's roles a select offers: a role the app adds is the app's tests' to pin. */
 const optionValues = (select: HTMLElement) =>
-  Array.from(select.querySelectorAll('option')).map(o => o.getAttribute('value'))
+  Array.from(select.querySelectorAll('option'))
+    .map(o => o.getAttribute('value') ?? '')
+    .filter(v => (BUILT_IN_ROLE_KEYS as readonly string[]).includes(v))
 const row = (name: string) => screen.getByText(name).closest('tr') as HTMLTableRowElement
 
 describe('Settings → People', () => {

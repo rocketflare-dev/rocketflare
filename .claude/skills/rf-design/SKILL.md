@@ -166,7 +166,7 @@ Write these files. Number prefixes set the order of the rendered pages:
 | `docs/design/05-fog.md` | each open question: who can answer it, and by which stage |
 | `docs/design/boundaries.md` | one section per domain, from `shape.md` §1 "First: where does this go?": the domain id, the decision and its reason, what it depends on, and the alternatives rejected (a new app, a plugin). Written whenever the design ends at a new copy too, an override included |
 | `docs/design/06-brand.md` | what the style was borrowed from, the palette before and after the contrast nudge, the fonts, and the density, tone, shape and sign-in image chosen. Only if §4 ran |
-| `docs/design/DESIGN.md` | the visual system in one short page, for the agents that build screens later (`.claude/rules/ui.md` sends them here): the hue and what carries it, the fonts, density, radius and depth, the sign-in panel, and anything the owner ruled out ("no gradients"). Facts, not the conversation. Written even when §4 kept the kit's look, so it says so |
+| `docs/design/DESIGN.md` | the visual system in one short page, for the agents that build screens later (`.claude/rules/kit/ui.md` sends them here): the hue and what carries it, the fonts, density, radius and depth, the sign-in panel, and anything the owner ruled out ("no gradients"). Facts, not the conversation. Written even when §4 kept the kit's look, so it says so |
 | `docs/design/diagrams/*.svg` | at least `shape.svg`: who the organisations are, who is inside each, and what crosses between them. Use `currentColor` and the tokens' CSS variables (`var(--color-primary)`), never fixed colours, so it follows light and dark |
 | `docs/design/design.json` | the machine-readable summary below |
 
@@ -182,7 +182,7 @@ not suggestions:
   "owner": { "legalName": "<legal name>", "licence": "all-rights-reserved" },
   "tenancy": { "mode": "<multi|single>", "shape": "<shape id>", "why": "<one line>" },
   "signup": { "mode": "<open|invite_only|approval>", "sso": null },
-  "roles": [{ "screen": "<their word>", "kitRole": "<owner|admin|member|support>" }],
+  "roles": [{ "screen": "<their word>", "kitRole": "<owner|admin|member|support|new>", "key": "<role key, for new>", "like": "<admin|member, for new>", "differs": ["<subject: what changes>"] }],
   "outsiders": [{ "who": "<e.g. guests>", "access": "<none|link|api-key|account>" }],
   "ai": "<on|off>",
   "plugins": [{ "id": "<plugin id>", "stage": 1 }],
@@ -194,6 +194,9 @@ not suggestions:
 
 `app.tagline` is one line in their words, shown on the sign-in panel; the rename writes it into
 `APP_TAGLINE` in both wrangler tomls, where it stays a setting they can change later. `tenancy.mode` is the kit's `TENANCY_MODE`. `shape` is one of the ids in `shape.md` §1.
+A `roles` entry with `kitRole: "new"` is a role the app adds in `APP_ROLES` (`key`, `like`);
+`differs` lists what changes per subject, for any role, and becomes `withCells` lines in
+`apps/web/src/kit.ts` when the app is built (`docs/ROLES.md`).
 `signup.mode` is `SIGNUP_MODE`, and `sso` is null or the identity provider's name. `licence` is an
 SPDX id, or `all-rights-reserved`. The glossary and the non-functional requirements live in
 `03-glossary.md` and `02-shape.md` only.

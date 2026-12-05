@@ -14,28 +14,28 @@
  * `onTimeout: 'reject'` answers an expired ask as a REJECTION (`cancelled`, a note saying nobody
  * answered) and wakes the run, exactly as if a person had said no. Never approve-by-default.
  */
-import type { AgentHitl } from '@rocketflare/shared/ai/agents'
+
 import { CORE_UNIT_ID } from '@rocketflare/shared/domain-grants'
+import type { AgentHitl } from '@rocketflare/shared/kit/agents'
 import { and, eq, inArray, type SQL, sql } from 'drizzle-orm'
-import type { AppConfig } from '../../../config'
-import type { Database } from '../../../db/client'
-import {
-  type AgentRunInterruptRow,
-  agentRunInterrupts,
-  domainGrants,
-  groupMembers,
-  tenantUsers,
-} from '../../../db/schema'
+import type { KitDatabase } from '../../../db/client'
+import { type AgentRunInterruptRow, agentRunInterrupts } from '../../../db/schema/pkg/agents'
+import type { AgentsDatabase } from '../../../db/schema/pkg/agents-database'
+import { domainGrants, groupMembers, tenantUsers } from '../../../db/schema/pkg/core'
+import type { MembershipRole } from '../../../db/schema/tenant-users'
+import type { RoleMatrix } from '../../../permissions/roles'
 import { notifyMany } from '../notifications'
 import type { Realtime } from '../realtime'
+import type { AgentsConfig } from './config'
 import { ASK_NOTIFICATION_TYPE, parseDurationMs } from './interrupts'
+import { runAdminRoles } from './visibility'
 
 /** The note an ask rejected by its deadline carries — what the agent and the timeline read. */
 export const TIMEOUT_REJECTION_NOTE = 'Nobody answered before the deadline'
 
 /** When an ask raised `now` expires and when its assignees are reminded. */
 export function askTiming(
-  cfg: Pick<AppConfig, 'AGENT_INTERRUPT_TIMEOUT'>,
+  cfg: Pick<AgentsConfig, 'AGENT_INTERRUPT_TIMEOUT'>,
   hitl: AgentHitl | undefined,
   now = new Date()
 ): { expiresAt: Date | null; remindAt: Date | null } {
@@ -57,7 +57,7 @@ function hasAssignees(ask: Pick<AgentRunInterruptRow, 'assigneeUserIds' | 'assig
 }
 
 /** The members of the ask's groups who belong to the tenant, plus its named users who do. */
-async function assigneeIds(db: Database, ask: AgentRunInterruptRow): Promise<string[]> {
+async function assigneeIds(db: KitDatabase, ask: AgentRunInterruptRow): Promise<string[]> {
   const fromGroups = ask.assigneeGroupIds.length
     ? await db
         .select({ userId: groupMembers.userId })
@@ -79,25 +79,35 @@ async function assigneeIds(db: Database, ask: AgentRunInterruptRow): Promise<str
   return members.map(m => m.userId)
 }
 
-async function tenantAdmins(db: Database, tenantId: string): Promise<string[]> {
+export async function tenantAdmins(
+  db: KitDatabase,
+  tenantId: string,
+  roles: readonly string[]
+): Promise<string[]> {
+  if (roles.length === 0) return []
   const admins = await db
     .select({ userId: tenantUsers.userId })
     .from(tenantUsers)
-    .where(and(eq(tenantUsers.tenantId, tenantId), sql`${tenantUsers.role} IN ('owner', 'admin')`))
+    .where(
+      and(eq(tenantUsers.tenantId, tenantId), inArray(tenantUsers.role, roles as MembershipRole[]))
+    )
   return admins.map(a => a.userId)
 }
 
 /**
- * The run's admins: the tenant's owners and admins, and — for a run of a unit — the members of
- * groups granted `admin` of that unit, who may answer its asks and see its runs. With no domain
- * grants this is exactly `tenantAdmins`.
+ * The run's admins: the members holding a role that administers runs in the app's matrix
+ * (`runAdminRoles`: owners and admins in the kit's), and, for a run of a unit while the grant's
+ * `admin` is such a role, the members of groups granted `admin` of that unit, who may answer its
+ * asks and see its runs. With no domain grants this is exactly the tenant's.
  */
-async function runAdmins(
-  db: Database,
-  run: { tenantId: string; domain?: string }
+export async function runAdmins(
+  db: KitDatabase,
+  run: { tenantId: string; domain?: string },
+  matrix: RoleMatrix<string>
 ): Promise<string[]> {
-  const admins = await tenantAdmins(db, run.tenantId)
-  if (!run.domain || run.domain === CORE_UNIT_ID) return admins
+  const roles = runAdminRoles(matrix)
+  const admins = await tenantAdmins(db, run.tenantId, roles)
+  if (!run.domain || run.domain === CORE_UNIT_ID || !roles.includes('admin')) return admins
   const granted = await db
     .selectDistinct({ userId: groupMembers.userId })
     .from(domainGrants)
@@ -130,30 +140,32 @@ async function runAdmins(
  * has an admin.
  */
 export async function recipientsFor(
-  db: Database,
+  db: KitDatabase,
   run: { tenantId: string; requestedByUserId: string | null; domain?: string },
   approvers: 'requester' | 'admin',
-  ask: AgentRunInterruptRow
+  ask: AgentRunInterruptRow,
+  matrix: RoleMatrix<string>
 ): Promise<string[]> {
   if (hasAssignees(ask)) {
     const assigned = await assigneeIds(db, ask)
-    return assigned.length > 0 ? assigned : runAdmins(db, run)
+    return assigned.length > 0 ? assigned : runAdmins(db, run, matrix)
   }
   if (approvers === 'requester' && run.requestedByUserId) return [run.requestedByUserId]
-  return runAdmins(db, run)
+  return runAdmins(db, run, matrix)
 }
 
 /** Tell the people who can answer that a run is waiting on them (`reminder` for the second time). */
 export async function notifyApprovers(
-  db: Database,
+  db: KitDatabase,
   run: { tenantId: string; id: string; requestedByUserId: string | null; domain?: string },
   agentTitle: string,
   approvers: 'requester' | 'admin',
   ask: AgentRunInterruptRow,
   realtime: Realtime | undefined,
+  matrix: RoleMatrix<string>,
   options: { reminder?: boolean } = {}
 ): Promise<void> {
-  const recipients = await recipientsFor(db, run, approvers, ask)
+  const recipients = await recipientsFor(db, run, approvers, ask, matrix)
   await notifyMany(
     db,
     recipients,
@@ -173,17 +185,17 @@ export async function notifyApprovers(
 }
 
 /**
- * May this caller answer this ask? An assigned ask: an assignee, or an owner/admin. Otherwise the
- * agent's own rule (`fallback`, the route's `canAnswer`).
+ * May this caller answer this ask? An assigned ask: an assignee, or an admin of the run
+ * (`isRunAdmin`). Otherwise the agent's own rule (`fallback`: `canAnswerRun` in `visibility.ts`).
  */
 export async function canAnswerAsk(
-  db: Database,
-  user: { id: string; isAdminLevel: boolean },
+  db: KitDatabase,
+  user: { id: string; isRunAdmin: boolean },
   ask: AgentRunInterruptRow,
   fallback: () => boolean
 ): Promise<boolean> {
   if (!hasAssignees(ask)) return fallback()
-  if (user.isAdminLevel) return true
+  if (user.isRunAdmin) return true
   return (await assigneeIds(db, ask)).includes(user.id)
 }
 
@@ -197,7 +209,7 @@ export function assignedToSql(tenantId: string, userId: string): SQL {
 
 /** `true` when some ask of this run is assigned to `userId` — they may then see the run. */
 export async function runAssignedTo(
-  db: Database,
+  db: AgentsDatabase,
   tenantId: string,
   runId: string,
   userId: string
@@ -217,7 +229,10 @@ export async function runAssignedTo(
 }
 
 /** Mark the reminder sent — compare-and-set, so two sweeps never remind twice. */
-export async function claimReminder(db: Database, ask: AgentRunInterruptRow): Promise<boolean> {
+export async function claimReminder(
+  db: AgentsDatabase,
+  ask: AgentRunInterruptRow
+): Promise<boolean> {
   const [row] = await db
     .update(agentRunInterrupts)
     .set({ remindedAt: new Date() })

@@ -1,7 +1,7 @@
 /* The brand: fonts, shape and the two DaisyUI themes (light default, dark on prefers-color-scheme).
    ONE file, read by the admin stylesheet (`ui/index.css`) and by any public-site stylesheet, so a
-   rebrand is one edit. Colour literals appear here and in the token blocks of `ui/index.css` and
-   nowhere else; the rebrand steps and the contrast floors are in the header of `ui/index.css`, and
+   rebrand is one edit. Colour literals appear here and in the token blocks of `ui/theme.css` and
+   nowhere else; the rebrand steps and the contrast floors are in the header of `ui/theme.css`, and
    `tests/ui/contrast.test.ts` gates both files.
    Imported from outside `ui/` on purpose: a public site bundle never imports admin UI code.
 
@@ -39,7 +39,7 @@
   --color-primary-content: oklch(0.99 0.003 35);
   /* Same tone as --text-secondary. DaisyUI generates a `text-secondary` UTILITY from this,
      which sorts after `@layer components` and therefore wins over the `.text-secondary` class
-     in index.css — so the two are made to agree rather than left to fight. */
+     in ui/styles/kit.css — so the two are made to agree rather than left to fight. */
   --color-secondary: oklch(0.43 0.016 35);
   --color-secondary-content: oklch(0.99 0.003 35);
   --color-accent: oklch(0.5 0.068 340); /* automation / AI affordances: the hue turned −55°, a muted magenta */
@@ -109,7 +109,7 @@
 
 /* ------------------------------------------------------------------- Logo */
 :root {
-  /* The logo mark's illustration colours (`ui/components/shared/LogoMark.tsx`): one set for
+  /* The logo mark's illustration colours (`ui/brand/BrandMark.tsx`): one set for
      both themes, because a mark keeps its colours. */
   --logo-body: #3B82C4;
   --logo-gold: #F2C94C;

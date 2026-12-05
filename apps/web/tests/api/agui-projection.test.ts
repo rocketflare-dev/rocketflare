@@ -26,6 +26,10 @@ import {
 import { setupTestDatabase } from '../helpers/db'
 import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '../helpers/fixture-agents'
 import { json, request } from '../helpers/request'
+import { withKitDefaultRoles } from '../helpers/roles'
+
+// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
+withKitDefaultRoles()
 
 const db = setupTestDatabase()
 
@@ -235,7 +239,7 @@ describe('projectRunToAgui', () => {
   })
 
   it('projects a lookup_facts result into the same entity cards a live chat shows', () => {
-    const entity = { kind: 'staging', type: 'customer', id: 'e-1', name: 'Harbour View Dental' }
+    const entity = { kind: 'staging', type: 'crm.customer', id: 'e-1', name: 'Harbour View Dental' }
     const out = projectRunToAgui(run(), [
       event('tool.start', { name: 'lookup_facts', input: { entity: 'Harbour View' } }),
       event('tool.end', {

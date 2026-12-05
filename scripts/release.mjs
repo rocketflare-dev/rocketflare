@@ -43,6 +43,13 @@
  * 0 = do not wait) and prints `✔` or `⚠ <plugin> fails on main: <step>, <run>` per plugin. It
  * warns and never blocks; without `gh` (or with `--no-matrix`) it says it did not check.
  *
+ * In the KIT, when the tree has a ledger (`docs/ledger`), it refuses a STALE one (the tag's files
+ * are the released ledger, the baseline the next release is held to) and then holds every public
+ * export changed since the previous release to the fragments' `exports` and the deprecation age,
+ * with this version (`scripts/lib/ledger-diff.mjs`); the note gains an `exports` front-matter
+ * list and a table in "What changed". A previous release with no ledger (every release before
+ * 1.0.0) is no baseline: nothing to hold, and this release's ledger becomes the first.
+ *
  * In the KIT it refuses a `breaking: true` part that names no `app_steps` — except in the REPLANT
  * release (`REPLANT_RELEASE`, `scripts/lib/upgrade-lib.mjs`): a fragment saying `replant: true`
  * marks it, the note gains `replant: true` and opens with the notice that a copy below it replants
@@ -56,15 +63,17 @@
 import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { ciPluginEntries, readCiPlugins } from './default-plugins.mjs'
 import { ensureMirror, mirrorDirFor, PLUGIN_MIRROR_ROOT } from './lib/git-lib.mjs'
+import { ledgerGate, noteExports, withExports } from './lib/ledger-diff.mjs'
 import { MANIFEST_FILE, readManifest } from './lib/manifest.mjs'
 import { PLUGIN_MANIFEST_FILE } from './lib/plugin-lib.mjs'
 import {
   breakingWithoutAppStep,
   changelogSection,
   defaultPluginProblems,
+  exportDeclarations,
   fragmentProblems,
   fragmentRank,
   fragmentsDir,
@@ -188,6 +197,7 @@ export const AUDIT_CADENCE_GLOBS = Object.freeze([
   // Authentication: sessions, keys, magic links, OAuth/OIDC providers, the auth routes
   'apps/web/src/api/auth/**',
   'apps/web/src/api/routes/auth/**',
+  'apps/web/src/units/sso.ts',
   'apps/web/src/api/middleware/auth.ts',
   'apps/web/src/api/middleware/csrf.ts',
   'apps/web/src/api/middleware/permissions.ts',
@@ -211,7 +221,7 @@ export const AUDIT_CADENCE_GLOBS = Object.freeze([
   'apps/web/src/plugins/types.ts',
   'packages/shared/src/plugins/types.ts',
   // AI tool binding and the agent loop
-  'apps/web/src/api/services/agents/tools/**',
+  'apps/web/src/api/services/ai/tools/**',
   'apps/web/src/api/services/agents/runtime.ts',
   'apps/web/src/api/services/ai/agent-loop.ts',
   'apps/web/src/api/services/ai/chat-turn.ts',
@@ -719,7 +729,57 @@ _One line each: \`path → what changed → what to do\`. Or exactly \`None.\`_
 _Numbered checkable commands and assertions only._
 `
 
-function main(argv) {
+/**
+ * The ledger half of a kit release: the ledger must be fresh (`stale()` lists the files that are
+ * not), and every public change since `previous` must be declared and old enough
+ * (`ledgerGate`). `{ problems, lines, exports }`; `exports` is what `withExports` writes into
+ * the note. Seams injected by the tests: `stale`, `gate`.
+ */
+export async function releaseLedger({
+  repoRoot,
+  version,
+  previous,
+  parts,
+  stale,
+  gate = ledgerGate,
+}) {
+  const declarations = exportDeclarations(parts)
+  const stalePaths = await stale()
+  if (stalePaths.length > 0) {
+    return {
+      problems: [
+        `the ledger is out of date (${stalePaths.join(', ')}): run \`pnpm kit:ledger\` and commit what it writes — the tag's files ARE the released ledger`,
+      ],
+      lines: [],
+      exports: noteExports({ diff: null, declarations }),
+    }
+  }
+  const result = await gate({ root: repoRoot, ref: previous, nextVersion: version, declarations })
+  const lines = result.notes.map(n => `  exports: ${n}`)
+  if (result.status === 'no-baseline') {
+    lines.push(`  exports: ${version}'s ledger is the baseline the next release is held to`)
+  }
+  return {
+    problems: result.problems,
+    lines,
+    exports: noteExports({ diff: result.diff, declarations }),
+  }
+}
+
+/** The ledger files a fresh generation would change, from this checkout's own generator. */
+async function staleLedgerFiles(repoRoot) {
+  const { generate, render } = await import(
+    pathToFileURL(path.join(repoRoot, 'scripts/kit-ledger.mjs')).href
+  )
+  const { staleOutputs } = await import(
+    pathToFileURL(path.join(repoRoot, 'scripts/lib/ledger-hash.mjs')).href
+  )
+  return staleOutputs(render(generate()), file =>
+    existsSync(abs(repoRoot, file)) ? read(repoRoot, file) : null
+  ).map(([file]) => file)
+}
+
+async function main(argv) {
   const { root: repoRoot, rest, error } = resolveRepoRoot(argv)
   if (error) {
     warn(`error: ${error}`, '', USAGE)
@@ -947,8 +1007,33 @@ function main(argv) {
     }
     const notes = releaseNotes(target.notesDir, { root: repoRoot })
     const previous = notes.length > 0 ? notes[notes.length - 1].version : null
+    // The export rule: only the kit, and only once the tree has a ledger (never the 0.51 line).
+    let ledger = null
+    if (target.kind === 'kit' && existsSync(abs(repoRoot, 'docs/ledger'))) {
+      ledger = await releaseLedger({
+        repoRoot,
+        version,
+        previous,
+        parts: [
+          ...(legacyHasEntries ? [{ name: unreleasedPath, text: unreleased }] : []),
+          ...fragments.map(f => ({ name: f.file, text: f.text })),
+        ],
+        stale: () => staleLedgerFiles(repoRoot),
+      })
+      if (ledger.problems.length > 0) {
+        warn(
+          `error: ${version} cannot be released — its exports break the deprecation rule:`,
+          ...ledger.problems.map(p => `  ${p}`),
+          '',
+          'Declare each change in a fragment (`exports:`, docs/upgrades/unreleased/README.md), or',
+          'deprecate the export first and remove it at least one minor later.'
+        )
+        return 1
+      }
+      out(...ledger.lines)
+    }
     // No fragment: the legacy file IS the note, byte for byte, as it always was.
-    const note =
+    const merged =
       fragments.length === 0
         ? unreleased
             .replace(/^version: .*$/m, `version: ${version}`)
@@ -963,6 +1048,19 @@ function main(argv) {
             ],
             { version, previous, date }
           )
+    // With no ledger the fragments' own `exports` (if any) are carried as written; with no entry
+    // at all the note is byte for byte what it was before the rule.
+    const note = withExports(
+      merged,
+      ledger?.exports ??
+        noteExports({
+          diff: null,
+          declarations: exportDeclarations([
+            ...(legacyHasEntries ? [{ name: unreleasedPath, text: unreleased }] : []),
+            ...fragments.map(f => ({ name: f.file, text: f.text })),
+          ]),
+        })
+    )
     // Released anyway — a guide, not a gate — but said, so the next one is cut sooner.
     const tooLong = noteLengthWarning(note, notePath)
     if (tooLong) out(tooLong)
@@ -1117,7 +1215,7 @@ function main(argv) {
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   try {
-    process.exitCode = main(process.argv.slice(2))
+    process.exitCode = await main(process.argv.slice(2))
   } catch (err) {
     warn(`error: ${err instanceof Error ? err.message : String(err)}`)
     process.exitCode = 1

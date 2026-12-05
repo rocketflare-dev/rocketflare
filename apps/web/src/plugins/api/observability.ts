@@ -13,12 +13,11 @@
 
 import type { Tracer } from '../../api/observability/tracer'
 import { noopTracer } from '../../api/observability/tracer'
-import { traceChatClient, withAgentTrace } from '../../api/observability/tracing'
+import { withAgentTrace } from '../../api/observability/tracing'
+import { traceChatClient } from '../../api/services/ai/tracing'
 
 export { traceStep } from '../../api/observability/context'
 export type {
-  GenerationParams,
-  SpanAttributes,
   SpanKind,
   SpanParams,
   ToolCallParams,
@@ -26,7 +25,6 @@ export type {
   Tracer,
 } from '../../api/observability/tracer'
 export type { AgentTraceContext } from '../../api/observability/tracing'
-export type { Logger } from '../../api/utils/core/logger'
 /**
  * Bracket a unit of model work as one trace, and wrap the client so every call inside it is one
  * `chat <model>` span with its token usage. `traceStep` nests a span of your own (a retrieval, a

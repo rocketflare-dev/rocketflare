@@ -1,0 +1,142 @@
+/**
+ * `get_document`: read one knowledge document's text, whole or a window of it. The
+ * companion of `search_knowledge` — search finds the passage, this reads around it or the full
+ * text. Windows are character offsets over the stored `content` (pasted text, or the converted
+ * markdown of an upload), capped per call so a 500 000-char document is paged, never dumped into
+ * one turn; the answer says how much is left and where to continue. **The cap belongs to the
+ * CALLER, not the tool** (`AgentToolContext.maxDocumentChars`): an agent run may read 50 000
+ * characters because reading the document is the job, while a chat turn gets
+ * `CHAT_GET_DOCUMENT_MAX_CHARS` because it shares one context window with the whole thread.
+ * Scoped by the run's `AccessScope`; another tenant's id, an unknown id, a document the requester
+ * may not see (the SAME answer as unknown, and the hint never says the document exists) or a
+ * not-yet-converted upload each get a plain answer rather than an error.
+ */
+import { type DocumentContent, KNOWLEDGE_TOOLS } from '@rocketflare/shared/ai/embeddings'
+import { z } from 'zod'
+import type { Tool } from '../agent-loop'
+import { readDocumentWindow } from '../document-content'
+import type { AgentToolContext } from './context'
+import { type KnowledgeBaseEntry, listKnowledgeDocuments } from './list-documents'
+
+/** Documents offered back when the model names one that does not exist. */
+const SUGGEST_DOCUMENTS = 20
+
+export const GET_DOCUMENT_TOOL = KNOWLEDGE_TOOLS.get
+/** Characters per call when the model does not say (~5 000 tokens at 4 chars per token). */
+export const GET_DOCUMENT_DEFAULT_CHARS = 20_000
+/** The ceiling for an AGENT RUN, where reading a document IS the job (~12 500 tokens). */
+export const GET_DOCUMENT_MAX_CHARS = 50_000
+/**
+ * The ceiling for a CHAT turn (~1 500 tokens). One number cannot serve both: an agent run gets a
+ * Workflow step to itself, while a chat turn shares one context window with the thread's history
+ * and every later turn — 50 000 characters there is most of a small model's window spent on one
+ * tool result, which is how a thread poisons its own next turn. Sized against `RESPONSE_MAX_CHARS`
+ * in `search-knowledge.ts`, and a quarter of the default `CHAT_HISTORY_MAX_CHARS`, so a window plus
+ * the history still fits.
+ */
+export const CHAT_GET_DOCUMENT_MAX_CHARS = 6_000
+
+/**
+ * The schema the model is shown. `maxChars`' upper bound is the CALLER's cap so the bound is
+ * declared rather than discovered — but an over-ask is clamped by the handler, never rejected: a
+ * validation error costs a turn the model usually cannot diagnose, while a short answer that says
+ * `hasMore` and `nextOffset` is a next call it already knows how to make.
+ */
+export function getDocumentSchema(maxChars = GET_DOCUMENT_MAX_CHARS) {
+  return z.object({
+    documentId: z.string().uuid().describe('The document id (from search_knowledge or the user)'),
+    offset: z.coerce
+      .number()
+      .int()
+      .min(0)
+      .optional()
+      .describe('Character offset to start from (default 0 = the beginning)'),
+    maxChars: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .optional()
+      .describe(
+        `How many characters to return at most (default and maximum ${maxChars}; a larger request is trimmed to it)`
+      ),
+  })
+}
+
+export const getDocumentInputSchema = getDocumentSchema()
+export type GetDocumentInput = z.infer<typeof getDocumentInputSchema>
+
+/**
+ * What the tool hands back to the model (JSON-encoded): the shared `DocumentContent` window plus
+ * one sentence of guidance. The window is read by `services/ai/document-content.ts`, the same
+ * service `GET /api/ai/documents/:id/content` uses, so the tool and the viewer can never disagree
+ * about what a document says.
+ */
+export type GetDocumentResult = DocumentContent & {
+  /** What to do next, in one sentence — present when there is more to read. */
+  hint?: string
+}
+
+/** An answer the model can act on: why it got no text, and what it could ask for instead. */
+export interface GetDocumentProblem {
+  documentId: string
+  error: 'document_not_found' | 'not_yet_converted' | 'conversion_failed'
+  hint: string
+  /** Only for `document_not_found`: the documents that DO exist. */
+  knowledgeBase?: KnowledgeBaseEntry[]
+}
+
+export function getDocumentTool(ctx: AgentToolContext): Tool<GetDocumentInput> {
+  // The window one call may return, capped by the caller (chat asks for far less than an agent run).
+  const cap = Math.min(ctx.maxDocumentChars ?? GET_DOCUMENT_MAX_CHARS, GET_DOCUMENT_MAX_CHARS)
+  const fallback = Math.min(GET_DOCUMENT_DEFAULT_CHARS, cap)
+  return {
+    name: GET_DOCUMENT_TOOL,
+    mcp: { title: 'Read a document' },
+    description: `Read one knowledge-base document's text, whole or in windows: \`offset\` and \`maxChars\` select a character range (default and maximum ${cap} characters, from the start; the answer reports \`totalChars\`, \`hasMore\` and \`nextOffset\`, so a long document is read by calling again with \`nextOffset\` until \`hasMore\` is false). Use it after search_knowledge when a passage is cut off or you need the surrounding context, or on any id from list_documents. An unknown id answers with the documents that do exist.`,
+    schema: getDocumentSchema(cap),
+    // Reads this organisation's documents from its own database; nothing leaves.
+    egress: false,
+    readsContent: true,
+    async handler(input) {
+      const window = await readDocumentWindow(
+        ctx.db,
+        ctx.scope,
+        {
+          documentId: input.documentId,
+          offset: input.offset,
+          maxChars: input.maxChars ?? fallback,
+        },
+        cap
+      )
+      if (!window.ok) {
+        if (window.reason === 'document_not_found') {
+          const knowledgeBase = await listKnowledgeDocuments(ctx, { limit: SUGGEST_DOCUMENTS })
+          const problem: GetDocumentProblem = {
+            documentId: input.documentId,
+            error: 'document_not_found',
+            hint: knowledgeBase.total
+              ? 'No document with that id exists in this workspace. Pick one of the documents listed here, or search again.'
+              : 'The knowledge base is empty — nothing has been indexed for this workspace.',
+            knowledgeBase: knowledgeBase.documents,
+          }
+          return JSON.stringify(problem)
+        }
+        const problem: GetDocumentProblem = {
+          documentId: input.documentId,
+          error: window.reason,
+          hint:
+            window.reason === 'conversion_failed'
+              ? `"${window.title}" could not be indexed (${window.error ?? 'unknown error'}), so its text is not available. Use another document.`
+              : `"${window.title}" is still being converted and has no text yet. Use another document or answer without it.`,
+        }
+        return JSON.stringify(problem)
+      }
+      const result: GetDocumentResult = { ...window.content }
+      if (result.hasMore) {
+        const remaining = result.totalChars - (result.offset + result.returnedChars)
+        result.hint = `${remaining} characters remain — call again with offset ${result.nextOffset} to continue.`
+      }
+      return JSON.stringify(result)
+    },
+  }
+}

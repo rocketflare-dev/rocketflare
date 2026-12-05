@@ -4,8 +4,8 @@
  */
 import { eq } from 'drizzle-orm'
 import { describe, expect, inject, it } from 'vitest'
-import { validateCliRedirectUri } from '@/api/routes/auth/cli'
-import { API_KEY_PREFIX_LENGTH } from '@/api/utils/core/hash'
+import { validateCliRedirectUri } from '@/api/auth/cli-login'
+import { API_KEY_HANDLE_CHARS } from '@/api/utils/core/hash'
 import { apiKeys } from '@/db/schema'
 import {
   bearerHeader,
@@ -15,6 +15,9 @@ import {
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { json, request } from '../helpers/request'
+
+/** The stored handle: the app's prefix (`rocketflare_`) and the first characters of the key. */
+const KEY_HANDLE = 'rocketflare_'.length + API_KEY_HANDLE_CHARS
 
 const db = setupTestDatabase()
 const seed = inject('seed')
@@ -107,7 +110,7 @@ describe('POST /auth/cli/confirm', () => {
     const [row] = await db
       .select()
       .from(apiKeys)
-      .where(eq(apiKeys.keyPrefix, key.slice(0, API_KEY_PREFIX_LENGTH)))
+      .where(eq(apiKeys.keyPrefix, key.slice(0, KEY_HANDLE)))
     expect(row).toMatchObject({
       name: 'cli:my-laptop.local',
       scopes: ['*'],
@@ -129,7 +132,7 @@ describe('POST /auth/cli/confirm', () => {
     const [row] = await db
       .select()
       .from(apiKeys)
-      .where(eq(apiKeys.keyPrefix, key.slice(0, API_KEY_PREFIX_LENGTH)))
+      .where(eq(apiKeys.keyPrefix, key.slice(0, KEY_HANDLE)))
     expect(row?.name).toBe('cli:cli')
   })
 })

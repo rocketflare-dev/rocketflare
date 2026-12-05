@@ -13,7 +13,7 @@ import {
   kindAttributes,
   spanNameFor,
 } from '@/api/observability/genai-attributes'
-import { toOtlpRequest, tracesUrl } from '@/api/observability/otlp-fetch'
+import { SCOPE_NAME, toOtlpRequest, tracesUrl } from '@/api/observability/otlp-fetch'
 import { encodeOtlpProtobuf } from '@/api/observability/otlp-protobuf'
 import { createTracer, type RecordedSpan } from '@/api/observability/recorder'
 import { isSpanId, isTraceId, rootSpanIdForRun, traceIdForRun } from '@/api/observability/trace-ids'
@@ -21,13 +21,13 @@ import { noopTracer } from '@/api/observability/tracer'
 import {
   exporterSettings,
   parseOtlpHeaders,
-  traceChatClient,
   tracerFor,
   withAgentTrace,
 } from '@/api/observability/tracing'
 import { runToolLoop, type Tool } from '@/api/services/ai/agent-loop'
+import { traceChatClient } from '@/api/services/ai/tracing'
 import { loadConfig } from '@/config'
-import { FakeChatClient } from '../helpers/ai'
+import { ADMIT_ALL, FakeChatClient } from '../helpers/ai'
 import { FIXTURE_AGENT_B } from '../helpers/fixture-agents'
 import { createTestEnv } from '../mocks/bindings'
 
@@ -150,13 +150,13 @@ describe('OTLP/JSON shape', () => {
               { key: 'service.name', value: { stringValue: 'Rocketflare' } },
               { key: 'service.version', value: { stringValue: '1.2.3' } },
               { key: 'deployment.environment.name', value: { stringValue: 'test' } },
-              { key: 'telemetry.sdk.name', value: { stringValue: 'rocketflare' } },
+              { key: 'telemetry.sdk.name', value: { stringValue: SCOPE_NAME } },
               { key: 'telemetry.sdk.language', value: { stringValue: 'webjs' } },
             ],
           },
           scopeSpans: [
             {
-              scope: { name: 'rocketflare', version: '1.2.3' },
+              scope: { name: SCOPE_NAME, version: '1.2.3' },
               schemaUrl: 'https://opentelemetry.io/schemas/1.45.0',
               spans: [
                 {
@@ -263,6 +263,7 @@ describe('nesting', () => {
     ])
     await withAgentTrace(FIXTURE_AGENT_B, { tracer, tenantId: 't', runId: 'r' }, trace =>
       runToolLoop(traceChatClient(fake, trace, { provider: 'anthropic' }, tracer), {
+        admission: ADMIT_ALL,
         model: 'm',
         system: 's',
         messages: [{ role: 'user', content: 'go' }],
@@ -309,6 +310,7 @@ describe('nesting', () => {
     await expect(
       withAgentTrace('a', { tracer, tenantId: 't' }, trace =>
         runToolLoop(traceChatClient(fake, trace, { provider: 'anthropic' }, tracer), {
+          admission: ADMIT_ALL,
           model: 'm',
           system: 's',
           messages: [{ role: 'user', content: 'go' }],

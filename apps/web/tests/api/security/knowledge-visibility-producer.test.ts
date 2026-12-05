@@ -7,17 +7,19 @@
  * an entity: the aliases on an entity card and behind the Facts view's name filter come from
  * documents every member can open.
  */
+
 import { entityCardSchema } from '@rocketflare/shared/ai/knowledge-facts'
+import { contracts } from '@rocketflare/shared/contracts'
 import { and, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { buildAgentTools } from '@/api/services/agents/tools'
 import { AiNotConfiguredError } from '@/api/services/ai/errors'
 import { ingestText } from '@/api/services/ai/ingest'
 import {
   overrideResolveChatForTests,
   overrideResolveDecisionsForTests,
 } from '@/api/services/ai/resolve'
+import { buildAgentTools } from '@/api/services/ai/tools'
 import { setTenantOverride } from '@/api/services/features'
 import { extractDocumentFacts, type FactCandidate } from '@/api/services/knowledge/extract'
 import type {
@@ -39,7 +41,9 @@ import {
   sessionCookieHeader,
 } from '../../helpers/auth'
 import { setupTestDatabase } from '../../helpers/db'
+import { testHost } from '../../helpers/entry-points'
 import { seedDocument, seedEntity, seedFact } from '../../helpers/knowledge-facts'
+import { testPlatform } from '../../helpers/platform'
 import { json, request } from '../../helpers/request'
 import { createTestEnv, type TestEnv } from '../../mocks/bindings'
 
@@ -69,7 +73,7 @@ overrideKnowledgeEntityTypesForTests(() => state.types)
 const db = setupTestDatabase()
 
 const customer: EntityTypeRegistration = {
-  type: 'customer',
+  type: 'crm.customer',
   label: 'Customer',
   facts: z.object({ monthly_fee_gbp: z.number().describe('Monthly fee in pounds') }),
 }
@@ -89,7 +93,7 @@ async function world() {
   const tenantId = (await createTestTenant(db)).id
   const admin = await createTestUser(db)
   await linkUserToTenant(db, admin.id, tenantId, 'admin')
-  await setTenantOverride(db, 'knowledge-facts', tenantId, true, admin.id)
+  await setTenantOverride(db, contracts, 'knowledge-facts', tenantId, true, admin.id)
   const insider = await createTestUser(db)
   await linkUserToTenant(db, insider.id, tenantId, 'member')
   const outsider = await createTestUser(db)
@@ -116,7 +120,7 @@ async function addDoc(
   const { document } = await ingestText(
     db,
     cfg,
-    env,
+    testPlatform(env),
     {
       tenantId: w.tenantId,
       userId,
@@ -124,7 +128,7 @@ async function addDoc(
       text,
       ...(restricted ? { visibility: 'groups' as const, groupIds: [w.groupId] } : {}),
     },
-    { jobs: env.JOBS_QUEUE }
+    { units: testHost.units, contracts: testHost.contracts, jobs: testPlatform(env).jobs }
   )
   return document.id
 }
@@ -136,7 +140,7 @@ function model(facts: Partial<FactCandidate>[]) {
       {
         name: 'submit_facts',
         input: {
-          facts: facts.map(f => ({ entityType: 'customer', confidence: 0.95, ...f })),
+          facts: facts.map(f => ({ entityType: 'crm.customer', confidence: 0.95, ...f })),
         },
       },
     ],
@@ -150,9 +154,10 @@ const extract = (w: World, documentId: string, extra = {}) =>
   extractDocumentFacts(
     db,
     cfg,
-    env,
+    testPlatform(env),
+    testHost,
     { tenantId: w.tenantId, documentId },
-    { jobs: env.JOBS_QUEUE, ...extra }
+    { jobs: testPlatform(env).jobs, ...extra }
   )
 
 function scriptedJudge() {
@@ -249,7 +254,7 @@ describe('the extraction prompt is built from documents every reader of the new 
               facts: shown
                 ? [
                     {
-                      entityType: 'customer',
+                      entityType: 'crm.customer',
                       entityName: 'Brightside Bakery',
                       key: 'monthly_fee_gbp',
                       value: Number(shown[1]),
@@ -265,9 +270,12 @@ describe('the extraction prompt is built from documents every reader of the new 
     })
     await extract(w, note)
     const tools = await buildAgentTools({
+      units: testHost.units,
+      contracts: testHost.contracts,
       db,
       cfg,
       env,
+      platform: testPlatform(env),
       scope: { tenantId: w.tenantId, userId: w.outsiderId, groupIds: [], bypass: false },
       features: ['knowledge-facts'],
     })
@@ -391,7 +399,7 @@ describe('the names a restricted document reads stay with that document', () => 
     const card = entityCardSchema.parse(
       await json(
         await request(
-          `/api/knowledge/entities/customer/${acme.id}`,
+          `/api/knowledge/entities/crm.customer/${acme.id}`,
           { headers: outsiderCookie },
           { env }
         )

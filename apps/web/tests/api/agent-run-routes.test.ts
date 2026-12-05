@@ -21,7 +21,7 @@ import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { RECONCILE_LIVENESS_MS } from '@/api/services/agents/runs'
 import { agentRunEvents, agentRuns } from '@/db/schema'
-import { fieldsFromJsonSchema } from '@/ui/pages/agents/fields/schemaFields'
+import { fieldsFromJsonSchema } from '@/ui/components/agents/fields/schemaFields'
 import {
   createTestSession,
   createTestTenantWithUser,
@@ -32,7 +32,11 @@ import {
 import { setupTestDatabase } from '../helpers/db'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
 import { json, request } from '../helpers/request'
+import { withKitDefaultRoles } from '../helpers/roles'
 import { createTestEnv, stubs, type TestEnv } from '../mocks/bindings'
+
+// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
+withKitDefaultRoles()
 
 const db = setupTestDatabase()
 

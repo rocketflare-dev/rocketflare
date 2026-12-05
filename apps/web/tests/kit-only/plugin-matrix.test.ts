@@ -4,6 +4,7 @@
  * neither the workflow nor the release script. The `kit-only` project: no database, no network —
  * the release half runs against a scripted `gh`.
  */
+import { spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -25,6 +26,7 @@ import {
   parseFailures,
   parseReleaseTag,
   pluginsFromTree,
+  pluginsRefProblem,
   readPlugins,
   STEP_NAMES,
   summaryTable,
@@ -311,6 +313,25 @@ describe('the workflow', () => {
         "github.repository == 'rocketflare-dev/rocketflare' && github.event_name == 'push'"
       )
     }
+  })
+
+  it('refuses a plugins ref that `plugin add <repo>@<ref>` would read as a path', () => {
+    for (const ref of ['3.17.0', 'analytics-v3.17.0', 'prep-all', 'main']) {
+      expect(pluginsRefProblem(ref), ref).toBeNull()
+    }
+    for (const ref of ['prep/all', 'feature/x/y', 'a:b']) {
+      expect(pluginsRefProblem(ref), ref).toMatch(/contains '\/' or ':'/)
+    }
+    expect(pluginsRefProblem('prep/all')).toContain("e.g. 'prep-all'")
+    // Refused before anything is cloned: no network here.
+    const r = spawnSync(
+      'node',
+      [path.join(REPO_ROOT, 'scripts/plugin-matrix.mjs'), 'resolve', '--plugins-ref', 'prep/all'],
+      { encoding: 'utf8' }
+    )
+    expect(r.status).not.toBe(0)
+    expect(r.stderr).toContain("--plugins-ref 'prep/all' contains '/' or ':'")
+    expect(WORKFLOW).toMatch(/plugins_ref:\n\s+description: .*no '\/' or ':'/)
   })
 
   it('reports through the run alone: it never writes an issue', () => {

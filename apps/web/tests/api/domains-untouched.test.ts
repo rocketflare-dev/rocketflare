@@ -24,19 +24,20 @@ import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { authMiddleware, unitDoorMiddleware, unitMiddleware } from '@/api/middleware/auth'
 import { configMiddleware } from '@/api/middleware/config'
-import { databaseMiddleware } from '@/api/middleware/database'
 import { errorHandler } from '@/api/middleware/error-handler'
 import { mountPublicRoutes } from '@/api/middleware/public-mounts'
 import { requestIdMiddleware, requestLogger } from '@/api/middleware/request-logger'
-import { unitMayRun } from '@/api/queues/jobs'
-import { dispatchScheduled, type ScheduledTask } from '@/api/scheduled'
+import { jobDispatchOf, unitMayRun } from '@/api/queues/jobs'
+import type { ScheduledTask } from '@/api/scheduled'
 import { budgetFor } from '@/api/services/agents/budget'
-import { buildAgentTools } from '@/api/services/agents/tools'
+import { agentDirectory } from '@/api/services/agents/registry'
+import { buildAgentTools } from '@/api/services/ai/tools'
 import { chainRunBudget, resolveBudgetChain } from '@/api/services/budgets'
 import { runRequester } from '@/api/services/member-ability'
 import type { AppEnv } from '@/api/types'
 import { loadConfig } from '@/config'
 import { agentRuns, budgetOverrides, domainGrants, domainSettings } from '@/db/schema'
+import { kit } from '@/kit'
 import {
   createRouter,
   definePublic,
@@ -59,10 +60,22 @@ import {
   sessionCookieHeader,
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import {
+  runCron,
+  testContractsMiddleware,
+  testDatabaseMiddleware,
+  testHost,
+  testUnitsMiddleware,
+} from '../helpers/entry-points'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
+import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
+import { withKitDefaultRoles } from '../helpers/roles'
 import { withServerPlugins } from '../helpers/server-plugins'
 import { createExecutionContext, createTestEnv, waitOnExecutionContext } from '../mocks/bindings'
+
+// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
+withKitDefaultRoles()
 
 const U = 'untouched-fixture'
 const SUBJECT = 'UntouchedFixture'
@@ -124,7 +137,14 @@ hooks.get('/consent', async c => {
 
 const probe = new Hono<AppEnv>()
 probe.onError(errorHandler)
-probe.use('*', requestIdMiddleware, requestLogger, configMiddleware, databaseMiddleware)
+probe.use(
+  '*',
+  requestIdMiddleware,
+  requestLogger(loadConfig),
+  configMiddleware(loadConfig),
+  testDatabaseMiddleware
+)
+probe.use('*', testUnitsMiddleware, testContractsMiddleware)
 mountPublicRoutes(probe, [[`/api/hooks/${U}`, hooks]])
 probe.use('/u/*', authMiddleware, unitMiddleware(U), unitDoorMiddleware(U))
 probe.get('/u/ctx', async c => {
@@ -206,12 +226,15 @@ describe('with every domain table empty', () => {
     expect(await listed(other.cookie)).toEqual([])
 
     // Every unit's tools, and a requester with no unit list.
-    const requester = await runRequester(db, cfg, tenantId, member.userId)
+    const requester = await runRequester(db, cfg, testHost, tenantId, member.userId)
     expect(requester.requester).not.toHaveProperty('domains')
     const tools = await buildAgentTools({
+      units: testHost.units,
+      contracts: testHost.contracts,
       db,
       cfg,
       env,
+      platform: testPlatform(env),
       scope: requester.scope,
       can: requester.can,
       features: [],
@@ -220,17 +243,26 @@ describe('with every domain table empty', () => {
     expect(tools.map(t => t.name)).toContain('untouched_fixture_lookup')
 
     // No agent or domain cap in the chain: a run's budget is the tenant's, as it was.
-    const chain = await resolveBudgetChain(db, cfg, tenantId, FIXTURE_AGENT)
+    const chain = await resolveBudgetChain(
+      db,
+      cfg,
+      agentDirectory,
+      testHost.units,
+      tenantId,
+      FIXTURE_AGENT
+    )
     expect(chain.agent.dailyMicrocents).toBeUndefined()
     expect(chain.domain?.dailyMicrocents).toBeUndefined()
     expect(chainRunBudget(budgetFor(cfg), chain)).toEqual(budgetFor(cfg))
 
     // Jobs and crons run for the organisation.
-    expect(await unitMayRun(db, { type: JOB, payload: { tenantId } } as never)).toBe(true)
+    expect(
+      await unitMayRun(db, { type: JOB, payload: { tenantId } } as never, jobDispatchOf(kit.units))
+    ).toBe(true)
     eachRan.length = 0
     spanSkipped.length = 0
     const exec = createExecutionContext()
-    const reports = await dispatchScheduled('* * * * *', env, exec, { '* * * * *': [EACH, SPAN] })
+    const reports = await runCron('* * * * *', env, exec, { unit: U, tenants: [tenantId] })
     await waitOnExecutionContext(exec)
     expect(reports.map(r => r.status)).toEqual(['ok', 'ok'])
     expect(eachRan).toContain(tenantId)

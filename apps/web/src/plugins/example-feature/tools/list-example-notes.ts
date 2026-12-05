@@ -26,7 +26,7 @@ import { EXAMPLE_FEATURE_FLAG } from '@rocketflare/shared/plugins/example-featur
 import { z } from 'zod'
 import type { Tool, ToolCtx } from '@/plugins/api'
 import { defineTool } from '@/plugins/api'
-import { listExampleNotes } from '../api/notes'
+import { listExampleNotes } from '../services/notes'
 
 export const LIST_EXAMPLE_NOTES_TOOL = 'list_example_notes'
 const DEFAULT_LIMIT = 20

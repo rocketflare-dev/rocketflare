@@ -5,8 +5,8 @@
  * the user row may not exist yet; `admitUser` decides that at verify time.
  */
 import { and, eq, isNull, sql } from 'drizzle-orm'
-import type { Database } from '../../db/client'
-import { magicLinkTokens } from '../../db/schema'
+import type { KitDatabase } from '../../db/client'
+import { magicLinkTokens } from '../../db/schema/pkg/core'
 import { hashToken } from '../utils/core/hash'
 import { randomToken } from '../utils/core/ids'
 
@@ -19,7 +19,7 @@ export interface IssuedMagicLink {
 }
 
 export async function issueMagicLinkToken(
-  db: Database,
+  db: KitDatabase,
   email: string,
   redirectTo: string | null
 ): Promise<IssuedMagicLink> {
@@ -40,7 +40,7 @@ export type MagicLinkConsumeResult =
 
 /** Consume exactly once. An expired row is reported as `expired` (and left for the nightly prune). */
 export async function consumeMagicLinkToken(
-  db: Database,
+  db: KitDatabase,
   token: string
 ): Promise<MagicLinkConsumeResult> {
   if (!token || token.length > 256) return { ok: false, reason: 'invalid_token' }
@@ -60,7 +60,7 @@ export async function consumeMagicLinkToken(
 }
 
 /** Nightly prune (scheduled.ts): expired or consumed rows. Returns the count removed. */
-export async function pruneMagicLinkTokens(db: Database): Promise<number> {
+export async function pruneMagicLinkTokens(db: KitDatabase): Promise<number> {
   const rows = await db
     .delete(magicLinkTokens)
     .where(sql`${magicLinkTokens.expiresAt} < now() OR ${magicLinkTokens.consumedAt} IS NOT NULL`)

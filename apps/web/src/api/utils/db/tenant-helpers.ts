@@ -6,12 +6,15 @@
  * anchor: the first tenant row. `resolveOwnerTenant` picks the tenant that owns content served
  * without a signed-in member, in either tenancy mode.
  */
+
 import { ERROR_CODES } from '@rocketflare/shared/errors'
+import type { KitContractsSlice } from '@rocketflare/shared/kit/contracts'
+import type { RegisteredBindings } from '@rocketflare/shared/kit/registry'
 import type { MembershipRole, MembershipSource } from '@rocketflare/shared/tenants'
 import { slugify } from '@rocketflare/shared/tenants'
 import { and, asc, eq, like, sql } from 'drizzle-orm'
-import type { AppConfig } from '../../../config'
-import type { Database } from '../../../db/client'
+import type { KitDatabase } from '../../../db/client'
+import { asAppDatabase } from '../../../db/client'
 import {
   type Tenant,
   tenantCreationCounters,
@@ -19,25 +22,28 @@ import {
   tenants,
   tenantUsers,
   users,
-} from '../../../db/schema'
-import type { AnyServerPlugin } from '../../../plugins/server'
-import { serverUnits } from '../../../units/server'
-import { recordActivity } from '../../services/activity'
-import type { AppBindings } from '../../types'
+} from '../../../db/schema/pkg/core'
+import type { CoreConfig } from '../../../kit-config/core'
+import type { Actor } from '../../../permissions/actor'
+import type { HostSlice } from '../../../platform/host'
+import { recordActivityAs } from '../../services/activity'
+import { newTenantFeatures } from '../../services/features'
+import type { CoreUnit } from '../../units'
 import { ConflictError, ForbiddenError } from '../core/errors'
 import { randomToken } from '../core/ids'
 import type { Logger } from '../core/logger'
 import { asCount } from '../routes/pagination'
+import { prefixPattern } from './like'
 
 /** `slugify(name)`, with `-2`, `-3`… appended while the slug is taken. */
-export async function uniqueSlug(db: Database, base: string, fallback = 'org'): Promise<string> {
+export async function uniqueSlug(db: KitDatabase, base: string, fallback = 'org'): Promise<string> {
   const root = slugify(base, fallback)
   const taken = new Set(
     (
       await db
         .select({ slug: tenants.slug })
         .from(tenants)
-        .where(like(tenants.slug, `${root}%`))
+        .where(like(tenants.slug, prefixPattern(root)))
     ).map(r => r.slug)
   )
   if (!taken.has(root)) return root
@@ -55,6 +61,12 @@ export interface CreateTenantForUserInput {
   /** Explicit slug (must be free → 409 `slug_taken`), else derived from `name`. */
   slug?: string
   userId: string
+  /**
+   * Who creates it, what the `tenant.created` row is written as: the request's person
+   * (`auth.actor`). `null` where none exists yet — a sign-in founding the person's first
+   * organisation is issuing their first credential — or in a script (the seed).
+   */
+  actor: Actor | null | undefined
   role?: MembershipRole
   /** The founding membership's source (`manual` unless IdP-managed tenancy creates the tenant). */
   source?: MembershipSource
@@ -64,12 +76,12 @@ export interface CreateTenantForUserInput {
   idpSyncedAt?: Date | null
   invitedByUserId?: string | null
   /**
-   * The features this deployment ships, so the new tenant is seeded with the template
-   * dashboards its environment actually has. Omitted, only unconditional templates are copied and a
-   * gated feature's page arrives on the tenant's first `GET /api/analytics/pages` instead — the lazy
-   * repair path that already exists, so forgetting this is late, never wrong.
+   * The deployment's config: once the tenant has committed, its `onTenantCreated` hooks are handed
+   * the features resolved for IT (`newTenantFeatures`), so a hook that seeds a feature's rows sees
+   * exactly what the new organisation's first request will. `null` only for a script with no
+   * deployment config (the seed): the hooks are then handed no features.
    */
-  features?: readonly string[]
+  config: CoreConfig | null
   /**
    * The ceiling on organisations `userId` may own; the new one is refused with 403
    * `tenant_limit_reached` at it. Counted under a lock on the user row, so simultaneous creations
@@ -78,6 +90,10 @@ export interface CreateTenantForUserInput {
    * is counted (sign-up, the admin paths, IdP-managed tenancy).
    */
   maxOwnedTenants?: number
+  /** Every unit (`kit.units`): their `onTenantCreated` hooks run once the tenant has committed. */
+  units: readonly CoreUnit[]
+  /** The app's contracts (`kit.contracts`): the new tenant's features resolve over their registry. */
+  contracts: KitContractsSlice<'features'>
 }
 
 function tenantLimitReached(): ForbiddenError {
@@ -93,7 +109,7 @@ function tenantLimitReached(): ForbiddenError {
  * invitation). Takes a lock on the user row, so simultaneous grants cannot pass the ceiling; call
  * it inside the transaction that writes the owner row. A global admin is exempt.
  */
-export async function assertMayOwnAnother(tx: Database, userId: string, max: number) {
+export async function assertMayOwnAnother(tx: KitDatabase, userId: string, max: number) {
   const [user] = await tx
     .select({ isGlobalAdmin: users.isGlobalAdmin })
     .from(users)
@@ -112,7 +128,7 @@ export async function assertMayOwnAnother(tx: Database, userId: string, max: num
  * no foreign key to `tenants`, so deleting an organisation does not give the day's creation back:
  * one person creates at most `max` organisations a day, however many they delete.
  */
-async function chargeTenantCreation(tx: Database, userId: string, max: number) {
+async function chargeTenantCreation(tx: KitDatabase, userId: string, max: number) {
   const [counted] = await tx
     .insert(tenantCreationCounters)
     .values({ userId, created: 1 })
@@ -126,7 +142,7 @@ async function chargeTenantCreation(tx: Database, userId: string, max: number) {
 }
 
 /** Nightly prune: counters from before yesterday can no longer limit anything. */
-export async function pruneTenantCreationCounters(db: Database): Promise<number> {
+export async function pruneTenantCreationCounters(db: KitDatabase): Promise<number> {
   const rows = await db
     .delete(tenantCreationCounters)
     .where(sql`${tenantCreationCounters.day} < (now() at time zone 'utc')::date - 1`)
@@ -135,7 +151,7 @@ export async function pruneTenantCreationCounters(db: Database): Promise<number>
 }
 
 export async function createTenantForUser(
-  db: Database,
+  db: KitDatabase,
   input: CreateTenantForUserInput
 ): Promise<Tenant> {
   const slug = input.slug ?? (await uniqueSlug(db, input.name))
@@ -146,9 +162,8 @@ export async function createTenantForUser(
   const role = input.role ?? 'owner'
   const tenant = await db.transaction(async tx => {
     if (input.maxOwnedTenants !== undefined) {
-      const txDb = tx as unknown as Database
-      await assertMayOwnAnother(txDb, input.userId, input.maxOwnedTenants)
-      await chargeTenantCreation(txDb, input.userId, input.maxOwnedTenants)
+      await assertMayOwnAnother(tx, input.userId, input.maxOwnedTenants)
+      await chargeTenantCreation(tx, input.userId, input.maxOwnedTenants)
     }
     const [tenant] = await tx
       .insert(tenants)
@@ -169,17 +184,21 @@ export async function createTenantForUser(
       invitedByUserId: input.invitedByUserId ?? null,
     })
     await tx.insert(tenantSettings).values({ tenantId: tenant.id }).onConflictDoNothing()
-    await recordActivity(tx as unknown as Database, {
-      tenantId: tenant.id,
-      userId: input.userId,
-      type: 'tenant.created',
-      subjectType: 'Tenant',
-      subjectId: tenant.id,
-      metadata: { name: tenant.name, slug: tenant.slug },
-    })
+    await recordActivityAs(
+      tx,
+      {
+        tenantId: tenant.id,
+        userId: input.userId,
+        type: 'tenant.created',
+        subjectType: 'Tenant',
+        subjectId: tenant.id,
+        metadata: { name: tenant.name, slug: tenant.slug },
+      },
+      input.actor
+    )
     return tenant
   })
-  await onTenantCreated(db, tenant, input.userId, input.features ?? [])
+  await onTenantCreated(db, input.config, input, tenant, input.userId)
   return tenant
 }
 
@@ -187,22 +206,29 @@ export async function createTenantForUser(
  * Post-commit hooks for a new organisation. Best-effort and OUTSIDE the transaction — nothing here
  * may break sign-up or invite accept.
  *
- * Core contributes none: every hook is an
- * installed plugin's, each in its OWN try/catch, so one plugin's bad hook costs neither the next
- * plugin its rows nor anybody a sign-up. The contract each must keep:
+ * The kit's own units contribute none: every hook is a plugin's or a domain's, run in unit order,
+ * each in its OWN try/catch, so one unit's bad hook costs neither the next its rows nor anybody a
+ * sign-up. The contract each must keep:
  * post-commit, idempotent, and with a lazy repair path of its own (the
  * analytics plugin's is `ensureDefaultDashboards` on every `GET /api/analytics/pages`), because a
  * swallowed failure here is a tenant that quietly starts life half-seeded.
  */
 async function onTenantCreated(
-  db: Database,
+  db: KitDatabase,
+  cfg: CoreConfig | null,
+  host: HostSlice<'features'>,
   tenant: Tenant,
-  userId: string,
-  features: readonly string[]
+  userId: string
 ): Promise<void> {
-  for (const plugin of serverUnits) {
+  let features: readonly string[] = []
+  try {
+    if (cfg) features = await newTenantFeatures(db, cfg, host, tenant.id)
+  } catch {
+    // Best-effort like the hooks: a hook seeded with no features is repaired lazily, as ever.
+  }
+  for (const unit of host.units) {
     try {
-      await plugin.hooks?.onTenantCreated?.(db, tenant, userId, features)
+      await unit.hooks?.onTenantCreated?.(asAppDatabase(db), tenant, userId, features)
     } catch {
       // Best-effort: the plugin owns its repair path.
     }
@@ -216,22 +242,21 @@ async function onTenantCreated(
  * is logged rather than swallowed silently, and the job still acks. A plugin whose hook throws must
  * not make the purge retry for ever, because every retry re-runs core's own deletion too.
  *
- * `plugins` is injectable so the hook contract can be tested against fixtures rather than against
- * whatever happens to be installed.
+ * `units` is the job's (`kit.units`), in list order.
  */
 export async function runTenantDeletedHooks(
-  db: Database,
+  db: KitDatabase,
   tenantId: string,
-  env: AppBindings,
-  logger?: Logger,
-  plugins: readonly AnyServerPlugin[] = serverUnits
+  units: readonly CoreUnit[],
+  env: RegisteredBindings,
+  logger?: Logger
 ): Promise<void> {
-  for (const plugin of plugins) {
+  for (const unit of units) {
     try {
-      await plugin.hooks?.onTenantDeleted?.(db, tenantId, env)
+      await unit.hooks?.onTenantDeleted?.(asAppDatabase(db), tenantId, env)
     } catch (err) {
       logger?.warn(
-        { err, tenantId, plugin: plugin.shared.id },
+        { err, tenantId, plugin: unit.id },
         'tenant.purge: plugin onTenantDeleted hook failed'
       )
     }
@@ -239,24 +264,24 @@ export async function runTenantDeletedHooks(
 }
 
 /**
- * After a tenant's status changed (`setTenantSuspended`): every plugin's `onTenantStatusChanged`,
- * each in its own try/catch, a failure logged and swallowed — the status change has committed and
- * stands whatever a plugin does. `plugins` is injectable, as for `runTenantDeletedHooks`.
+ * After a tenant's status changed (`setTenantSuspended`): every unit's `onTenantStatusChanged`, in
+ * unit order, each in its own try/catch, a failure logged and swallowed — the status change has
+ * committed and stands whatever a unit does.
  */
 export async function runTenantStatusChangedHooks(
-  db: Database,
+  db: KitDatabase,
   tenantId: string,
   status: 'active' | 'suspended',
-  env: AppBindings,
-  logger?: Pick<Logger, 'warn'>,
-  plugins: readonly AnyServerPlugin[] = serverUnits
+  units: readonly CoreUnit[],
+  env: RegisteredBindings,
+  logger?: Pick<Logger, 'warn'>
 ): Promise<void> {
-  for (const plugin of plugins) {
+  for (const unit of units) {
     try {
-      await plugin.hooks?.onTenantStatusChanged?.(db, tenantId, status, env)
+      await unit.hooks?.onTenantStatusChanged?.(asAppDatabase(db), tenantId, status, env)
     } catch (err) {
       logger?.warn(
-        { err, tenantId, status, plugin: plugin.shared.id },
+        { err, tenantId, status, plugin: unit.id },
         'tenant status: plugin onTenantStatusChanged hook failed'
       )
     }
@@ -264,7 +289,7 @@ export async function runTenantStatusChangedHooks(
 }
 
 /** `TENANCY_MODE=single`: the one tenant everybody joins — the oldest row. */
-export async function getSingleTenant(db: Database): Promise<Tenant | null> {
+export async function getSingleTenant(db: KitDatabase): Promise<Tenant | null> {
   const [row] = await db.select().from(tenants).orderBy(asc(tenants.createdAt)).limit(1)
   return row ?? null
 }
@@ -275,8 +300,8 @@ export async function getSingleTenant(db: Database): Promise<Tenant | null> {
  * tenant's content stops being served in both modes.
  */
 export async function resolveOwnerTenant(
-  db: Database,
-  config: Pick<AppConfig, 'TENANCY_MODE'>,
+  db: KitDatabase,
+  config: Pick<CoreConfig, 'TENANCY_MODE'>,
   ownerSlug?: string
 ): Promise<Tenant | null> {
   const tenant = await findOwnerTenant(db, config, ownerSlug)
@@ -284,8 +309,8 @@ export async function resolveOwnerTenant(
 }
 
 async function findOwnerTenant(
-  db: Database,
-  config: Pick<AppConfig, 'TENANCY_MODE'>,
+  db: KitDatabase,
+  config: Pick<CoreConfig, 'TENANCY_MODE'>,
   ownerSlug?: string
 ): Promise<Tenant | null> {
   if (config.TENANCY_MODE === 'single') return getSingleTenant(db)

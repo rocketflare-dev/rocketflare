@@ -7,13 +7,13 @@
 import { createHash } from 'node:crypto'
 import { and, eq, ne, sql } from 'drizzle-orm'
 import type { UsageSummary } from 'vitest-evals'
-import type { Database } from '@/db/client'
-import { aiUsage } from '@/db/schema'
+import { aiUsage } from '@/db/schema/pkg/ai'
+import type { AiSpendDatabase } from '@/db/schema/pkg/ai-spend-database'
 
 export const JUDGE_FEATURE = 'evals.judge'
 
 export async function tenantSpend(
-  db: Database,
+  db: AiSpendDatabase,
   tenantId: string
 ): Promise<Pick<UsageSummary, 'inputTokens' | 'outputTokens' | 'totalTokens' | 'costUsd'>> {
   const [row] = await db

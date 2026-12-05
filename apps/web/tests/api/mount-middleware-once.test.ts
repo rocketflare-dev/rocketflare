@@ -7,10 +7,12 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { app } from '@/api/index'
+import { createApp } from '@/api/index'
+import { kit } from '@/kit'
 
 describe('the app’s middleware, per request', () => {
   it('runs each middleware at most once on every mount’s own path and beneath it', () => {
+    const app = createApp(kit.units)
     const bases = new Set<string>()
     for (const route of app.routes) {
       if (route.method !== 'ALL' || !route.path.endsWith('/*')) continue

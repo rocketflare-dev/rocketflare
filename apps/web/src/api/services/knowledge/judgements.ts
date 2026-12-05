@@ -5,8 +5,8 @@
  * the tenant.
  */
 import { and, eq, inArray, sql } from 'drizzle-orm'
-import type { Database } from '../../../db/client'
-import { knowledgeValueJudgements, type ValueVerdict } from '../../../db/schema'
+import { knowledgeValueJudgements, type ValueVerdict } from '../../../db/schema/pkg/ai'
+import type { AiKnowledgeDatabase } from '../../../db/schema/pkg/ai-knowledge-database'
 import type { EntityRef } from './facts-read'
 import type { Judgement } from './judge'
 import type { JudgedPair } from './state'
@@ -24,7 +24,7 @@ const refWhere = (tenantId: string, ref: EntityRef) =>
 
 /** Every stored verdict for one entity and key, as a lookup (`different` and unknown → undefined). */
 export async function loadJudged(
-  db: Database,
+  db: AiKnowledgeDatabase,
   tenantId: string,
   ref: EntityRef,
   key: string
@@ -62,7 +62,7 @@ export interface StoredJudgement {
 
 /** Store one verdict per pair; a pair already stored keeps its first answer. */
 export async function storeJudgements(
-  db: Database,
+  db: AiKnowledgeDatabase,
   tenantId: string,
   ref: EntityRef,
   key: string,
@@ -95,7 +95,7 @@ export async function storeJudgements(
  * the pair yet, then deleted from `from`.
  */
 export async function moveJudgements(
-  tx: Database,
+  tx: AiKnowledgeDatabase,
   tenantId: string,
   from: EntityRef,
   to: EntityRef
@@ -126,7 +126,7 @@ export async function moveJudgements(
 
 /** For tests and the eval: how many verdicts a tenant holds, by verdict. */
 export async function judgementCounts(
-  db: Database,
+  db: AiKnowledgeDatabase,
   tenantId: string
 ): Promise<Record<ValueVerdict, number>> {
   const rows = await db

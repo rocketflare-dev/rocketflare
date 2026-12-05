@@ -15,7 +15,8 @@
     "tests/**/*",
     "scripts/**/*",
     "*.ts",
-    "../web/worker-configuration.d.ts"
+    "../web/worker-configuration.d.ts",
+    "../web/src/env.ts"
   ],
   "exclude": ["node_modules", ".evals"]
 }

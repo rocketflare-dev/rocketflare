@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fullAccessScope } from '@/api/services/access'
 import { listArtifacts } from '@/api/services/agents/artifacts'
 import { listInterrupts, resolveInterrupt } from '@/api/services/agents/interrupts'
+import { agentDirectory } from '@/api/services/agents/registry'
 import { enqueueRun, getRun, listEvents, resumeRun } from '@/api/services/agents/runs'
 import { claimStep, executeRun } from '@/api/services/agents/runtime'
 import { AiError } from '@/api/services/ai/errors'
@@ -10,14 +11,21 @@ import { overrideResolveChatForTests } from '@/api/services/ai/resolve'
 import { searchChunks } from '@/api/services/ai/retrieval'
 import type { ChatClient, ChatParams } from '@/api/services/ai/types'
 import type { Logger } from '@/api/utils/core/logger'
-import { AgentRunWorkflow } from '@/api/workflows/agent-run'
+import { createAgentRunWorkflow } from '@/api/workflows/agent-run'
 import { loadConfig } from '@/config'
 import { agentRunEffects, agentRuns, aiUsage, chunks, documents } from '@/db/schema'
+import { kit } from '@/kit'
+import { kitRoles } from '@/permissions/roles'
 import { FakeChatClient, type FakeScript } from '../helpers/ai'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
-import { createExecutionContext, createTestEnv, type TestEnv } from '../mocks/bindings'
+import { testHost } from '../helpers/entry-points'
+import { testPlatform } from '../helpers/platform'
+import { createExecutionContext, createTestEnv, type TestEnv, testRuns } from '../mocks/bindings'
 import { createFakeWorkflowStep, type FakeWorkflowStepOptions } from '../mocks/cloudflare-workers'
+
+/** The app's Workflow class, declared as `worker.ts` declares it. */
+class AgentRunWorkflow extends createAgentRunWorkflow(kit) {}
 
 const state: { client: ChatClient | null } = { client: null }
 
@@ -61,7 +69,9 @@ async function queuedRun(
   input: Record<string, unknown> = { text: 'Volcanoes erupt.' }
 ) {
   const { user, tenant } = await createTestTenantWithUser(db, 'member')
-  const { run } = await enqueueRun(db, loadConfig(env), env, {
+  const { run } = await enqueueRun(db, loadConfig(env), testRuns(env), {
+    units: testHost.units,
+    agents: agentDirectory,
     tenantId: tenant.id,
     agentKey: 'summarize-text',
     input,
@@ -115,6 +125,7 @@ async function answerAndResume(tenantId: string, runId: string, userId: string) 
       status: 'resolved',
       payload: { approved: true },
       resolvedByUserId: userId,
+      resolvedBy: null,
     })
   }
   await resumeRun(db, tenantId, runId)
@@ -253,7 +264,7 @@ describe('AgentRunWorkflow', () => {
     ])
 
     const cfg = loadConfig(env)
-    const hits = await searchChunks(db, cfg, env, fullAccessScope(tenant.id), {
+    const hits = await searchChunks(db, cfg, testPlatform(env), fullAccessScope(tenant.id), {
       query: 'volcanoes erupt',
       limit: 5,
     })
@@ -261,7 +272,7 @@ describe('AgentRunWorkflow', () => {
     expect(hits[0]?.text).toContain('Volcanoes are mountains that erupt.')
     const other = await createTestTenantWithUser(db, 'owner')
     expect(
-      await searchChunks(db, cfg, env, fullAccessScope(other.tenant.id), {
+      await searchChunks(db, cfg, testPlatform(env), fullAccessScope(other.tenant.id), {
         query: 'volcanoes erupt',
         limit: 5,
       })
@@ -282,6 +293,7 @@ describe('AgentRunWorkflow', () => {
             status: 'cancelled',
             payload: { note: 'Not for the knowledge base' },
             resolvedByUserId: user.id,
+            resolvedBy: null,
           })
         }
         await resumeRun(db, tenant.id, run.id)
@@ -320,10 +332,22 @@ describe('AgentRunWorkflow', () => {
       .set({ status: 'running', output: null, finishedAt: null })
       .where(eq(agentRuns.id, run.id))
 
-    const second = await executeRun(db, loadConfig(env), env, fakeLogger(), {
-      runId: run.id,
-      tenantId: tenant.id,
-    })
+    const second = await executeRun(
+      db,
+      loadConfig(env),
+      env,
+      fakeLogger(),
+      {
+        runId: run.id,
+        tenantId: tenant.id,
+      },
+      {
+        units: testHost.units,
+        contracts: testHost.contracts,
+        platform: testPlatform(env),
+        agents: agentDirectory,
+      }
+    )
     expect(second.status).toBe('succeeded')
 
     // Same document id replayed from the ledger, and exactly one document in the tenant.
@@ -356,10 +380,26 @@ describe('AgentRunWorkflow', () => {
     const { run, tenant } = await queuedRun(env)
     const cfg = loadConfig(env)
     const params = { runId: run.id, tenantId: tenant.id }
-    await claimStep(db, env, fakeLogger(), params)
+    await claimStep(db, testPlatform(env), fakeLogger(), params, { roles: kitRoles })
     // The step retry, as Workflows runs it: the same round again, `run.attempt` unchanged.
-    await expect(executeRun(db, cfg, env, fakeLogger(), params)).rejects.toThrow('overloaded')
-    expect((await executeRun(db, cfg, env, fakeLogger(), params)).status).toBe('succeeded')
+    await expect(
+      executeRun(db, cfg, env, fakeLogger(), params, {
+        units: testHost.units,
+        contracts: testHost.contracts,
+        platform: testPlatform(env),
+        agents: agentDirectory,
+      })
+    ).rejects.toThrow('overloaded')
+    expect(
+      (
+        await executeRun(db, cfg, env, fakeLogger(), params, {
+          units: testHost.units,
+          contracts: testHost.contracts,
+          platform: testPlatform(env),
+          agents: agentDirectory,
+        })
+      ).status
+    ).toBe('succeeded')
 
     const rows = (await listEvents(db, tenant.id, run.id))
       .filter(

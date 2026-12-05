@@ -14,7 +14,11 @@ import {
 import { setupTestDatabase } from '../../helpers/db'
 import { FIXTURE_AGENT } from '../../helpers/fixture-agents'
 import { json, request } from '../../helpers/request'
+import { withKitDefaultRoles } from '../../helpers/roles'
 import { createTestEnv } from '../../mocks/bindings'
+
+// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
+withKitDefaultRoles()
 
 const db = setupTestDatabase()
 const INPUT = 'Text only its requester should read back'

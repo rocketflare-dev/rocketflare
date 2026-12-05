@@ -3,7 +3,11 @@
  * UI review. Every case is a fixture string, so this suite says nothing about the app's own
  * screens and travels into every copy unchanged. The `config` project: no database.
  */
-import { describe, expect, it } from 'vitest'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { afterAll, describe, expect, it } from 'vitest'
+import { lintedFiles, lintFiles } from '../../../../scripts/design-lint.mjs'
 import {
   allowComments,
   isUiPath,
@@ -34,6 +38,53 @@ describe('the rule table', () => {
     expect(isUiPath('apps/web/src/plugins/approvals/server.ts')).toBe(false)
     expect(isUiPath('apps/web/src/api/index.ts')).toBe(false)
     expect(isUiPath('apps/web/tests/ui/home.test.tsx')).toBe(false)
+  })
+
+  it('reads a UI package’s source and a plugin package’s UI, and no other package', () => {
+    expect(isUiPath('packages/kit-ui/src/members/MembersTable.tsx')).toBe(true)
+    expect(isUiPath('packages/kit-ui/src/styles.css')).toBe(true)
+    expect(isUiPath('packages/plugin-orders/src/ui/pages/List.tsx')).toBe(true)
+    expect(isUiPath('packages/plugin-orders/src/server.ts')).toBe(false)
+    expect(isUiPath('packages/kit-core/src/members/list.ts')).toBe(false)
+    expect(isUiPath('packages/kit-ui/package.json')).toBe(false)
+  })
+})
+
+describe('pnpm design:lint with no path, over a fixture tree', () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'design-lint-'))
+  afterAll(() => rmSync(root, { recursive: true, force: true }))
+  const write = (rel: string, text: string) => {
+    mkdirSync(path.dirname(path.join(root, rel)), { recursive: true })
+    writeFileSync(path.join(root, rel), text)
+  }
+  write('apps/web/src/ui/pages/Good.tsx', '<div className="bg-base-200" />\n')
+  write('packages/kit-ui/src/Bad.tsx', '<div className="bg-blue-50" />\n')
+  write('packages/plugin-orders/src/ui/Worse.tsx', "<div style={{ color: '#2563eb' }} />\n")
+  write('packages/kit-core/src/not-ui.tsx', '<div className="bg-blue-50" />\n')
+  write('packages/kit-ui/node_modules/dep/x.tsx', '<div className="bg-blue-50" />\n')
+
+  it('reads the app’s UI and every package’s, and finds the bans in the packages', () => {
+    const files = lintedFiles(root)
+    expect(files).toEqual([
+      'apps/web/src/ui/pages/Good.tsx',
+      'packages/kit-ui/src/Bad.tsx',
+      'packages/plugin-orders/src/ui/Worse.tsx',
+    ])
+    expect(lintFiles(root, files).bans.map(f => `${f.file} ${f.rule}`)).toEqual([
+      'packages/kit-ui/src/Bad.tsx palette-utility',
+      'packages/plugin-orders/src/ui/Worse.tsx raw-colour',
+    ])
+  })
+
+  it('reads the app alone when there is no package', () => {
+    const bare = mkdtempSync(path.join(tmpdir(), 'design-lint-bare-'))
+    try {
+      mkdirSync(path.join(bare, 'apps/web/src/ui'), { recursive: true })
+      writeFileSync(path.join(bare, 'apps/web/src/ui/A.tsx'), '<div />\n')
+      expect(lintedFiles(bare)).toEqual(['apps/web/src/ui/A.tsx'])
+    } finally {
+      rmSync(bare, { recursive: true, force: true })
+    }
   })
 })
 
@@ -85,7 +136,7 @@ describe('bans in TSX', () => {
     expect(rules(tsx('<span className="text-[0.6875rem]" />'))).toEqual(['tiny-type'])
     expect(rules(tsx('<text fontSize={11}>x</text>'))).toEqual(['tiny-type'])
     expect(tsx('<span className="text-[12px] text-xs" />')).toEqual([])
-    // DaisyUI's xs controls are lifted to 12px in ui/index.css, so the class itself is fine.
+    // DaisyUI's xs controls are lifted to 12px in ui/styles/kit.css, so the class itself is fine.
     expect(tsx('<button className="btn btn-xs">Go</button>')).toEqual([])
     expect(tsx('<span className="badge badge-xs">3</span>')).toEqual([])
   })

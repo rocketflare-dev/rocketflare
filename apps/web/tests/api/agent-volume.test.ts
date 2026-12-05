@@ -26,8 +26,9 @@ import { paginatedResponse } from '@rocketflare/shared/pagination'
 import { and, eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
+import type { AgentContext, AnyAgentDefinition } from '@/api/services/agents/definition'
 import { listInterrupts } from '@/api/services/agents/interrupts'
-import { AGENTS, type AgentContext, type AnyAgentDefinition } from '@/api/services/agents/registry'
+import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import { replayRun } from '@/api/services/agents/replay'
 import { enqueueRun, getRun, listEvents, requestCancel } from '@/api/services/agents/runs'
 import { claimStep, executeRun } from '@/api/services/agents/runtime'
@@ -42,12 +43,15 @@ import type { Logger } from '@/api/utils/core/logger'
 import { loadConfig } from '@/config'
 import { isUniqueViolation } from '@/db/client'
 import { agentRunEffects, agentRuns, aiUsage } from '@/db/schema'
+import { kitRoles } from '@/permissions/roles'
 import { FakeChatClient } from '../helpers/ai'
 import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
+import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
-import { createTestEnv, stubs, type TestEnv } from '../mocks/bindings'
+import { createTestEnv, stubs, type TestEnv, testRuns } from '../mocks/bindings'
 
 const state: { client: ChatClient | null; asks: number } = { client: null, asks: 0 }
 
@@ -132,14 +136,18 @@ async function enqueueAndClaim(
   userId: string,
   input: unknown = {}
 ) {
-  const { run } = await enqueueRun(db, loadConfig(env), env, {
+  const { run } = await enqueueRun(db, loadConfig(env), testRuns(env), {
+    units: testHost.units,
+    agents: agentDirectory,
     tenantId,
     agentKey: FIXTURE_AGENT,
     input,
     userId,
   })
   const params = { runId: run.id, tenantId }
-  expect(await claimStep(db, env, fakeLogger(), params)).toBe(true)
+  expect(await claimStep(db, testPlatform(env), fakeLogger(), params, { roles: kitRoles })).toBe(
+    true
+  )
   return params
 }
 
@@ -151,7 +159,12 @@ function recorder(env: TestEnv) {
 }
 
 const execute = (env: TestEnv, params: { runId: string; tenantId: string }) =>
-  executeRun(db, loadConfig(env), env, fakeLogger(), params)
+  executeRun(db, loadConfig(env), env, fakeLogger(), params, {
+    units: testHost.units,
+    contracts: testHost.contracts,
+    platform: testPlatform(env),
+    agents: agentDirectory,
+  })
 
 const ask = (client: ChatClient) =>
   client.complete({
@@ -179,8 +192,18 @@ describe('exclusive vs non-exclusive', () => {
     const env = createTestEnv()
     const { user, tenant } = await createTestTenantWithUser(db, 'member')
     const input = { tenantId: tenant.id, agentKey: FIXTURE_AGENT, userId: user.id }
-    const first = await enqueueRun(db, loadConfig(env), env, { ...input, input: { text: 'one' } })
-    const second = await enqueueRun(db, loadConfig(env), env, { ...input, input: { text: 'two' } })
+    const first = await enqueueRun(db, loadConfig(env), testRuns(env), {
+      units: testHost.units,
+      agents: agentDirectory,
+      ...input,
+      input: { text: 'one' },
+    })
+    const second = await enqueueRun(db, loadConfig(env), testRuns(env), {
+      units: testHost.units,
+      agents: agentDirectory,
+      ...input,
+      input: { text: 'two' },
+    })
     expect(first.run.concurrencyKey).toBe('')
     expect(second).toMatchObject({ deduplicated: true, run: { id: first.run.id } })
   })
@@ -190,8 +213,18 @@ describe('exclusive vs non-exclusive', () => {
     installAgent(async () => ({}), { exclusive: false })
     const { user, tenant } = await createTestTenantWithUser(db, 'member')
     const base = { tenantId: tenant.id, agentKey: FIXTURE_AGENT, userId: user.id }
-    const a = await enqueueRun(db, loadConfig(env), env, { ...base, input: { n: 1 } })
-    const b = await enqueueRun(db, loadConfig(env), env, { ...base, input: { n: 2 } })
+    const a = await enqueueRun(db, loadConfig(env), testRuns(env), {
+      units: testHost.units,
+      agents: agentDirectory,
+      ...base,
+      input: { n: 1 },
+    })
+    const b = await enqueueRun(db, loadConfig(env), testRuns(env), {
+      units: testHost.units,
+      agents: agentDirectory,
+      ...base,
+      input: { n: 2 },
+    })
     expect(a.deduplicated).toBe(false)
     expect(b.deduplicated).toBe(false)
     expect(a.run.id).not.toBe(b.run.id)
@@ -262,7 +295,9 @@ describe('enqueue gates', () => {
     const env = createTestEnv({ AGENT_TENANT_DAILY_COST_USD: '5' })
     installBatchable()
     const a = await actor()
-    const first = await enqueueRun(db, loadConfig(env), env, {
+    const first = await enqueueRun(db, loadConfig(env), testRuns(env), {
+      units: testHost.units,
+      agents: agentDirectory,
       tenantId: a.tenant.id,
       agentKey: FIXTURE_AGENT,
       input: { question: 'one' },
@@ -564,7 +599,12 @@ describe('ctx.map / ctx.scope', () => {
 
     const row = await getRun(db, tenant.id, params.runId)
     if (!row) throw new Error('run vanished')
-    const same = await replayRun(db, loadConfig(env), env, row, agent, { logger: fakeLogger() })
+    const same = await replayRun(db, loadConfig(env), env, row, agent, {
+      units: testHost.units,
+      contracts: testHost.contracts,
+      platform: testPlatform(env),
+      logger: fakeLogger(),
+    })
     expect(same.verdict).toBe('match')
     expect(same.decisions.map(d => [d.key, d.status]).sort()).toEqual([
       ['screen[0]/relevant', 'served'],
@@ -577,6 +617,9 @@ describe('ctx.map / ctx.scope', () => {
     // are only a cache), so the change shows up as a different output.
     const stricter = { ...agent, run: screen(0.9) } as AnyAgentDefinition
     const changed = await replayRun(db, loadConfig(env), env, row, stricter, {
+      units: testHost.units,
+      contracts: testHost.contracts,
+      platform: testPlatform(env),
       logger: fakeLogger(),
     })
     expect(changed.verdict).toBe('differs')
@@ -735,6 +778,7 @@ describe('policy and per-turn usage', () => {
       async ctx => {
         const loop = await runToolLoop(ctx.chat.client, {
           model: ctx.chat.model,
+          admission: ctx.admission,
           system: 'sys',
           messages: [{ role: 'user', content: 'go' }],
           tools: [lookup as Tool, submit as Tool],
@@ -800,13 +844,15 @@ describe('policy and per-turn usage', () => {
     installAgent(async ctx => {
       await runToolLoop(ctx.chat.client, {
         model: ctx.chat.model,
+        admission: ctx.admission,
         system: 'sys',
         messages: [{ role: 'user', content: 'go' }],
         tools: [lookup as Tool, submit as Tool],
         maxTurns: 10,
         onStep: async () => {
           turns += 1
-          if (turns === 2) await requestCancel(db, tenant.id, ctx.runId)
+          if (turns === 2)
+            await requestCancel(db, tenant.id, ctx.runId, undefined, null, null, kitRoles)
           await ctx.checkCancelled()
         },
       })

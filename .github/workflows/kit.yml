@@ -5,15 +5,14 @@ name: Kit
 # copy's CI is ci.yml's one job; this file proves what only the kit can prove about itself:
 #
 #   kit-checks  the published plugin API is current, the vendored plugin audits clean, a behaviour
-#               change carries its porting note, the plugin lists are well formed, the kit conforms
-#               to the Launch kit contract (launch.kit.json, D36) — no database;
-#   renamed     the gate on the checkout renamed to a HYPHENATED slug, as every copy is born, and
-#               then provisioned as Launch's write_config does it, with the copy's own Launch kit
-#               check in both states;
+#               change carries its porting note, the plugin lists are well formed — no database;
+#   renamed     the gate on the checkout renamed to a HYPHENATED slug, as every copy is born;
+#   examples-removed  the same renamed copy after `pnpm examples remove --all --apply` and the
+#               migration it names: green with no further edit;
 #   plugins     the gate with every CI plugin installed — `defaultPlugins` (empty) plus the
-#               canaries in .github/ci-plugins.json (analytics and web-knowledge, opt-in for a clone) — and the WHOLE
-#               suite under `neon`, the backstop for the driver seam, which a copy's gate proves
-#               through the conformance pass alone (apps/web/src/db/CLAUDE.md).
+#               canaries in .github/ci-plugins.json (analytics and web-knowledge, opt-in for a clone). The
+#               driver seam is proven as in every gate: the `driver` conformance pass under both
+#               drivers (apps/web/src/db/CLAUDE.md).
 #
 # A required pull-request check through branch protection, never a deploy precondition: the kit
 # does not deploy (deploy.yml's guard says so and skips), and a deploy of a copy must not wait on a
@@ -50,12 +49,6 @@ jobs:
       # plugin-api-doc.mjs parses the declared entries with oxc-parser.
       - run: pnpm install --frozen-lockfile
 
-      # The Launch kit contract (D36): `launch.kit.json` and the files it names conform — the same
-      # static check Launch runs before the kit can be picked (scripts/kit-check.mjs, shared with
-      # the meta-kit). `--exec` also runs the gate list the manifest names.
-      - name: Launch kit check
-        run: node scripts/kit-check.mjs --exec
-
       # A behaviour change with no porting note is invisible to every copy already out there:
       # `pnpm kit:upgrade` replays a translated diff guided by those notes, so the gap is permanent.
       - name: A behaviour change carries its porting note
@@ -75,6 +68,16 @@ jobs:
         run: |
           node scripts/plugin-api-doc.mjs
           git diff --exit-code -- docs/plugin-api.md docs/plugin-surface.json
+
+      # The ledger (`docs/ledger/<package>.json`): one hash per export of every kit package's
+      # entries. `--check` fails when a committed file differs from a fresh one (run
+      # `pnpm kit:ledger` and commit what it writes); `--registries` fails when a row's hash moves
+      # with the app's registry (a row naming the app's agent keys, job types, schema or config
+      # instead of the kit type). The kit's check, not a copy's: a copy publishes no ledger.
+      - name: docs/ledger is up to date and independent of the app's registry
+        run: |
+          node scripts/kit-ledger.mjs --check
+          node scripts/kit-ledger.mjs --registries
 
       # The same audit `plugin add|upgrade --apply` ends with, over the vendored reference plugin.
       - name: pnpm plugin check
@@ -111,9 +114,6 @@ jobs:
       - name: Rename the checkout to my-app
         run: | # jactionlint ignore=unlocked-install
           set -euo pipefail
-          # The Launch fixture lives in tests/kit-only/, which the rename deletes; the provisioning
-          # step below still needs it, so it is kept outside the tree.
-          cp apps/web/tests/kit-only/fixtures/kit-fixture.mjs "$RUNNER_TEMP/kit-fixture.mjs"
           node scripts/rename.mjs my-app --domain example.com --force --skip-install
           # The rename's own install is frozen on a runner and the workspace names just changed.
           pnpm install --no-frozen-lockfile
@@ -157,29 +157,60 @@ jobs:
           git add -A
           git -c user.name=ci -c user.email=ci@example.com -c commit.gpgsign=false \
             commit --quiet --no-verify -m "Rename to my-app"
-      # A copy keeps launch.kit.json — Launch drives the APP through its own — so the renamed copy
-      # must conform too: names checked against `my-app`, the kit block still the kit's.
-      - name: The renamed copy conforms to the Launch kit contract
-        run: node scripts/kit-check.mjs --exec
-      # Then the state every app Launch deploys is in: its `write_config` commits real KV ids, its
-      # vars and `workers_dev = false` into both tomls (0.18.1 — a copy's tests judged its own
-      # placeholders, so every provisioned copy failed its Gate). The gate below runs on THAT tree.
-      - name: Provision the copy as Launch's write_config does
-        run: |
-          set -euo pipefail
-          node --input-type=module -e \
-            "const m = await import(process.env.RUNNER_TEMP + '/kit-fixture.mjs'); console.log(m.provisionLikeLaunch('.'))"
-          git diff --stat
-          git add -A
-          git -c user.name=ci -c user.email=ci@example.com -c commit.gpgsign=false \
-            commit --quiet --no-verify -m "Provision as Launch does"
-      - name: The provisioned copy conforms (--provisioned)
-        run: node scripts/kit-check.mjs --provisioned
       # The renamed compose file names the renamed database (`my_app_test`); `pnpm test` starts it.
       - run: pnpm gate
 
+  examples-removed:
+    # A copy that removes every example with one command (`pnpm examples remove --all --apply`,
+    # then the migration it names) gates green with NO further edit. The recipes in
+    # .rocketflare.json are pinned to the kit's files by tests/kit-only/example-recipes.test.ts;
+    # this proves what they leave behind compiles, lints and passes, renamed as every copy is.
+    name: Gate on a renamed copy with every example removed
+    runs-on: ${{ vars.RF_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Rename the checkout to my-app, then remove every example
+        run: | # jactionlint ignore=unlocked-install
+          set -euo pipefail
+          node scripts/rename.mjs my-app --domain example.com --force --skip-install
+          pnpm install --no-frozen-lockfile
+          node scripts/plugin-api-doc.mjs
+          pnpm lint:fix
+          git add -A
+          git -c user.name=ci -c user.email=ci@example.com -c commit.gpgsign=false \
+            commit --quiet --no-verify -m "Rename to my-app"
+          pnpm examples remove --all --apply
+          # db:generate runs `dotenv -e .dev.vars`; a throwaway local URL, nothing secret.
+          printf 'DATABASE_URL=postgresql://test:test@localhost:5433/my_app_test\n' > apps/web/.dev.vars
+          pnpm db:generate --name remove-examples
+          # The migration drops the example tables and nothing else.
+          sql=$(cat apps/web/migrations/*_remove-examples.sql)
+          echo "$sql"
+          if echo "$sql" | grep -E 'DROP TABLE' | grep -vE '"example_(leads|leave_requests|notes)"'; then
+            echo "::error::the examples' migration drops a table that is not an example's"
+            exit 1
+          fi
+          if pnpm -s examples remove --all | grep -q '^Remove '; then
+            echo "::error::an example is still present after pnpm examples remove --all --apply"
+            exit 1
+          fi
+          git add -A
+          git -c user.name=ci -c user.email=ci@example.com -c commit.gpgsign=false \
+            commit --quiet --no-verify -m "Remove the examples"
+      - run: pnpm gate
+
   plugins:
-    name: Gate with the CI plugins, the whole suite under neon
+    name: Gate with the CI plugins
     needs: kit-checks
     if: needs.kit-checks.outputs.count != '0'
     runs-on: ${{ vars.RF_RUNNER || 'ubuntu-latest' }}
@@ -235,7 +266,6 @@ jobs:
         run: |
           docker compose -f apps/web/docker-compose.test.yml --profile neon up -d --wait
           pnpm db:migrate:ci
-      # The suite under `neon` through the proxy, the conformance pass under `postgres`.
+      # The same gate a copy runs: the suite under `postgres`, the `driver` conformance pass under
+      # `neon` through the proxy.
       - run: pnpm gate
-        env:
-          GATE_SUITE_DRIVER: neon

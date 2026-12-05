@@ -10,9 +10,10 @@
 
 import { processJobsBatch } from '@/api/queues/jobs'
 import { createLogger } from '@/api/utils/core/logger'
-import { loadConfig } from '@/config'
 import type { Database } from '@/db/client'
+import { testPlatform } from '../helpers/platform'
 import { stubs, type TestEnv } from '../mocks/bindings'
+import { testHost } from './entry-points'
 
 export interface EventDelivery {
   /** `handler:<plugin id>:<name>`, `app:<name>` or `trigger:<agent key>:<index>`. */
@@ -30,7 +31,7 @@ export async function deliverEvents(env: TestEnv, db: Database): Promise<EventDe
   queue.clear()
   queue.messages.push(...kept)
 
-  const config = loadConfig(env)
+  const config = testHost.config(env)
   const out: EventDelivery[] = []
   for (const m of taken) {
     let outcome: EventDelivery['outcome'] = 'ack'
@@ -50,6 +51,9 @@ export async function deliverEvents(env: TestEnv, db: Database): Promise<EventDe
         env,
         config,
         logger: createLogger({ level: 'silent' }),
+        platform: testPlatform(env),
+        units: testHost.units,
+        contracts: testHost.contracts,
         createDb: () => ({ db, close: async () => {} }),
       }
     )

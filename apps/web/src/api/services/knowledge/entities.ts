@@ -27,8 +27,9 @@
  */
 import type { EntityKind, PossibleMatchCandidate } from '@rocketflare/shared/ai/knowledge-facts'
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
-import type { Database } from '../../../db/client'
-import { knowledgeEntities } from '../../../db/schema'
+import { asAppDatabase } from '../../../db/client'
+import { knowledgeEntities } from '../../../db/schema/pkg/ai'
+import type { AiKnowledgeDatabase } from '../../../db/schema/pkg/ai-knowledge-database'
 import { type AccessScope, fullAccessScope } from '../access'
 import { entityVisibleSql } from './facts-sql'
 import { mentionFinderFor, resolverFor } from './resolve'
@@ -62,7 +63,7 @@ export interface ResolvedEntity {
 }
 
 export interface ResolveContext {
-  db: Database
+  db: AiKnowledgeDatabase
   tenantId: string
   /**
    * The visibility of the document the mention was read from. Only a `tenant` document adds
@@ -297,7 +298,11 @@ export async function planMention(
   const candidates = new Map<string, Candidate>()
   const resolver = resolverFor(reg)
   if (resolver) {
-    const scope = { db: ctx.db, access: fullAccessScope(ctx.tenantId), limit: CANDIDATE_LIMIT }
+    const scope = {
+      db: asAppDatabase(ctx.db),
+      access: fullAccessScope(ctx.tenantId),
+      limit: CANDIDATE_LIMIT,
+    }
     for (const name of names) {
       for (const c of await resolver(name, scope)) {
         merge(candidates, {
@@ -466,7 +471,7 @@ function addFound(into: Map<string, FoundEntity>, found: FoundEntity) {
  * caller's predicate.
  */
 export async function findEntitiesByName(
-  db: Database,
+  db: AiKnowledgeDatabase,
   scope: AccessScope,
   name: string,
   options: {
@@ -516,7 +521,7 @@ export async function findEntitiesByName(
     const resolver = resolverFor(reg)
     if (!resolver) continue
     const candidates = await resolver(query, {
-      db,
+      db: asAppDatabase(db),
       access: fullAccessScope(tenantId),
       limit: options.limit,
     })
@@ -544,7 +549,7 @@ export async function findEntitiesByName(
  * Best first, at most `limit` of each source; the caller caps the merged list.
  */
 export async function entitiesMentionedIn(
-  db: Database,
+  db: AiKnowledgeDatabase,
   scope: AccessScope,
   query: string,
   limit: number,
@@ -589,7 +594,11 @@ export async function entitiesMentionedIn(
   for (const reg of registrations) {
     const finder = mentionFinderFor(reg)
     if (!finder) continue
-    const candidates = await finder(text, { db, access: fullAccessScope(tenantId), limit })
+    const candidates = await finder(text, {
+      db: asAppDatabase(db),
+      access: fullAccessScope(tenantId),
+      limit,
+    })
     for (const c of candidates) {
       addFound(found, { kind: 'domain', type: reg.type, id: c.id, name: c.label, score: c.score })
     }

@@ -1,12 +1,10 @@
 /**
  * `/api/ai/usage`: `GET /summary?from&to` — token totals per (provider, model, feature) for
- * the tenant, default last 30 days. Admin+ (`manage AiConfig`: usage is a cost/configuration
- * concern, not a member one).
+ * the tenant, default last 30 days. Thin: `usageSummaryAs` (`services/ai/usage.ts`) asserts
+ * `manage AiConfig` (admin-level: usage is a cost concern, not a member one), then the range.
  */
-import { aiUsageSummaryQuerySchema, aiUsageSummarySchema } from '@rocketflare/shared/ai/usage'
-import { guardPermission } from '../middleware/permissions'
-import { summarizeUsage } from '../services/ai/usage'
-import { BadRequestError } from '../utils/core/errors'
+import { aiUsageSummaryQuerySchema } from '@rocketflare/shared/ai/usage'
+import { usageSummaryAs } from '../services/ai/usage'
 import { withAuthAndDb } from '../utils/routes/route-helpers'
 import { createRouter } from '../utils/routes/router'
 import { validate } from '../utils/routes/validate'
@@ -14,10 +12,6 @@ import { validate } from '../utils/routes/validate'
 export const aiUsageRouter = createRouter()
 
 aiUsageRouter.get('/summary', validate('query', aiUsageSummaryQuerySchema), async c => {
-  const { db, tenantId } = withAuthAndDb(c)
-  guardPermission(c, 'manage', 'AiConfig')
-  const { from, to } = c.req.valid('query')
-  if (from && to && from >= to)
-    throw new BadRequestError('`from` must be before `to`', 'invalid_range')
-  return c.json(aiUsageSummarySchema.parse(await summarizeUsage(db, tenantId, { from, to })))
+  const { db, tenantId, auth } = withAuthAndDb(c)
+  return c.json(await usageSummaryAs({ db, tenantId, auth }, c.req.valid('query')))
 })

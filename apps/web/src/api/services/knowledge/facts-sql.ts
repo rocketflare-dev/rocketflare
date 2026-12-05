@@ -12,8 +12,9 @@
  * `"documents".…` and must bind to the inner row (`src/api/services/CLAUDE.md`, Visibility).
  */
 import { type SQL, sql } from 'drizzle-orm'
-import { documents, knowledgeEntities, knowledgeFacts } from '../../../db/schema'
-import { type AccessScope, visibleDocuments } from '../access'
+import { documents, knowledgeEntities, knowledgeFacts } from '../../../db/schema/pkg/ai'
+import type { AccessScope } from '../access'
+import { visibleDocuments } from '../ai/document-visibility'
 import { restoredStateSql } from './remove'
 import { ACCEPT_CONFIDENCE } from './state'
 

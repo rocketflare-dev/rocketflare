@@ -6,11 +6,11 @@
  */
 import { CpuChipIcon, EllipsisHorizontalIcon } from '@heroicons/react/24/outline'
 import { useState } from 'react'
+import { pretty, truncate } from '@/ui/components/agents/timeline/toolResults'
 import { FeedbackThumbs } from '@/ui/components/ai/FeedbackThumbs'
 import { EmptyStateCard } from '@/ui/components/shared'
 import { useMyFeedback } from '@/ui/hooks/useFeedback'
 import { outputFor } from '../../outputs'
-import { pretty, truncate } from '../timeline/toolResults'
 
 export function RunOutputTab({
   agentKey,

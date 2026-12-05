@@ -6,6 +6,7 @@
  * The partial unique index is the "one pending invitation per address per tenant" rule, enforced
  * without a read-then-insert race.
  */
+import type { TenantRole } from '@rocketflare/shared/tenants'
 import { relations, sql } from 'drizzle-orm'
 import { index, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import { tenantRef } from './_helpers'
@@ -13,9 +14,8 @@ import { tenantIsolation } from './rls'
 import { tenants } from './tenants'
 import { users } from './users'
 
-/** Assignable roles — `support` is deliberately absent (minted only via /admin). */
-export const INVITATION_ROLES = ['owner', 'admin', 'member'] as const
-export type InvitationRole = (typeof INVITATION_ROLES)[number]
+/** A role an invitation may give: the app's assignable roles (`TenantRole`). */
+export type InvitationRole = TenantRole
 
 export const teamInvitations = pgTable(
   'team_invitations',
@@ -24,7 +24,8 @@ export const teamInvitations = pgTable(
     tenantId: tenantRef(tenants),
     /** Lower-cased at write time; the unique index lowers it again regardless. */
     email: text('email').notNull(),
-    role: text('role', { enum: INVITATION_ROLES }).notNull().default('member'),
+    // Plain text, no constraint: the app's roles (`contracts.roles`) are validated at write time.
+    role: text('role').$type<InvitationRole>().notNull().default('member'),
     tokenHash: text('token_hash').notNull().unique(),
     invitedByUserId: uuid('invited_by_user_id')
       .notNull()

@@ -19,7 +19,10 @@ export const SURFACE_ALIASES: Readonly<Record<string, string>>
 /** `specifier` with its alias applied, or unchanged. */
 export function unalias(specifier: string, aliases?: Readonly<Record<string, string>>): string
 
+export function pluginEntriesUnder(root: string, id: string): string[]
 export const PLUGIN_ROOTS: readonly string[]
+export const DECLARED_PACKAGE_ENTRIES: readonly string[]
+export function isDeclaredEntry(normalised: string): boolean
 export const DECLARED_ENTRIES: readonly string[]
 export const RESERVED_PLUGIN_IDS: ReadonlySet<string>
 export const SUGGESTED_ENTRY: ReadonlyArray<readonly [string, string]>
@@ -65,7 +68,7 @@ export interface LedgerMember {
   name: string
 }
 
-/** The kit's surface, with membership keyed `"<entry> :: <name>"`. */
+/** The kit's public API, with membership keyed `"<entry> :: <name>"`. */
 export interface Ledger {
   /** Which file it was read from: always `docs/plugin-surface.json` now. */
   source?: 'json'
@@ -102,3 +105,73 @@ export function missingFrom(
   uses: PluginUses | null | undefined,
   ledger: Ledger | null | undefined
 ): MissingSymbol[]
+
+/** Whether a plugin may import `file`, a host module: the one plugin import rule's predicate. */
+export function isDeclaredForPlugins(file: string): boolean
+
+/** A published plugin's recorded import past the declared entries. */
+export interface PublishedCrossing {
+  plugin: string
+  /** The module's file today. */
+  target: string
+  /** The last release of the plugin known to make it; a later release is held to the rule. */
+  through: string
+  reason: string
+}
+export const PUBLISHED_PLUGIN_CROSSINGS: readonly PublishedCrossing[]
+/** The recorded crossing covering `pluginId` at `version` reaching `target`, or null. */
+export function recordedCrossing(
+  pluginId: string,
+  version: string | null | undefined,
+  target: string,
+  crossings?: readonly PublishedCrossing[]
+): PublishedCrossing | null
+
+/** One source parsed to its ESTree program; throws naming the file when no reading parses. */
+export function parseProgram(source: string, fileName?: string): { body: unknown[] }
+
+/** Every module specifier a source names: declarations, literal dynamic and type-level imports. */
+export function importSpecifiers(source: string, fileName?: string): StaticImport[]
+
+/** One (entry, symbol) pair of `uses`. */
+export interface UsesSymbol {
+  entry: string
+  symbol: string
+}
+/** Recorded `uses` against derived `uses`: used-not-recorded and recorded-not-used. */
+export function usesDrift(
+  recorded: PluginUses | null | undefined,
+  derived: PluginUses | null | undefined
+): { unrecorded: UsesSymbol[]; unused: UsesSymbol[] }
+
+export const PLUGIN_LEDGER_FILE: string
+export interface PluginLedgerRow {
+  kind: string
+  /** Null for a row whose shape depends on the app's registries: never compared. */
+  hash: string | null
+  refs: string[]
+  deprecated: { since: string | null; use: string | null } | null
+}
+export interface PluginLedger {
+  rows: ReadonlyMap<string, PluginLedgerRow>
+  get(entry: string, name: string): PluginLedgerRow | undefined
+}
+/** `docs/ledger/plugin-entries.json`, or null when absent (a copy) or unreadable. */
+export function readPluginLedger(repoRoot: string): PluginLedger | null
+/** `{ "<entry>#<name>": "<hash>" }`: the used rows and every row they reach through `refs`. */
+export function usesHashes(
+  uses: PluginUses | null | undefined,
+  ledger: PluginLedger | null | undefined
+): Record<string, string>
+export interface HashDrift {
+  missing: UsesSymbol[]
+  changed: (UsesSymbol & { own: boolean; through: string[] })[]
+  goneRefs: string[]
+  deprecated: (UsesSymbol & { use: string | null })[]
+}
+/** Recorded `hashes` against this kit's plugin ledger; empty without either. */
+export function hashDrift(
+  uses: PluginUses | null | undefined,
+  recorded: Readonly<Record<string, string>> | null | undefined,
+  ledger: PluginLedger | null | undefined
+): HashDrift

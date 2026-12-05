@@ -1,9 +1,9 @@
 /**
- * `rocketflare evals promote <messageId|runId> --dataset <name>` — turn one real answer into
+ * The CLI's `evals promote <messageId|runId> --dataset <name>` — turn one real answer into
  * a draft eval case and append it to `apps/evals/datasets/<name>.jsonl` for review in a pull
  * request.
  *
- * The draft comes from `GET /api/evals/export` (admin+): the question, the conversation before it,
+ * The draft comes from `exportEvalCaseRoute` (admin+): the question, the conversation before it,
  * the passages the knowledge tools retrieved, the tools called, and the OBSERVED answer as
  * `expected.output` — a starting point a person corrects, never a gold answer. **It is tenant
  * data**, so the command says so and will not write without `--yes` or a confirmed prompt; a
@@ -15,20 +15,18 @@ import { existsSync } from 'node:fs'
 import { appendFile, mkdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { createInterface } from 'node:readline/promises'
-import {
-  type EvalCase,
-  evalCaseSchema,
-  evalExportResponseSchema,
-} from '@rocketflare/shared/ai/evals'
+import { type EvalCase, evalCaseSchema } from '@rocketflare/shared/ai/evals'
+import { exportEvalCaseRoute } from '@rocketflare/shared/routes/evals'
 import { CliApiError } from '../api'
 import { type CommandContext, requireClient } from '../context'
 import { CliError } from '../errors'
+import { callRoute } from '../routes'
 import { neutralise } from '../utils/output'
 
-export const DATASETS_DIR = path.join('apps', 'evals', 'datasets')
+const DATASETS_DIR = path.join('apps', 'evals', 'datasets')
 const DATASET_NAME_RE = /^[a-z0-9][a-z0-9._-]*$/
 
-export interface EvalsPromoteOptions {
+interface EvalsPromoteOptions {
   dataset: string
   /** Directory holding `<dataset>.jsonl`; default: `apps/evals/datasets` found from the cwd up. */
   dir?: string
@@ -58,8 +56,8 @@ export function findDatasetsDir(start: string): string | null {
 
 async function exportCase(ctx: CommandContext, id: string, asRun: boolean) {
   const client = requireClient(ctx)
-  const get = (query: Record<string, string>) =>
-    client.request('GET', '/api/evals/export', { schema: evalExportResponseSchema, query })
+  const get = (query: { messageId: string } | { runId: string }) =>
+    callRoute(client, exportEvalCaseRoute, { query })
   if (!asRun) {
     try {
       return await get({ messageId: id })

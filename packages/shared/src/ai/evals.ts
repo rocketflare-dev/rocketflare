@@ -4,7 +4,7 @@
  * - **`EvalCase`** — one line of a dataset (`apps/evals/datasets/<name>.jsonl`): the input a target
  *   is driven with, the context it may retrieve, and what "good" means (an expected output, a
  *   rubric, the tools it should call). Suites parse every line with it; `GET /api/evals/export`
- *   answers with one; `rocketflare evals promote` appends one.
+ *   answers with one; the CLI's `evals promote` appends one.
  * - **Feedback** — a person's thumbs up/down on an assistant message or an agent run's output
  *   (`POST /api/feedback`, `ai_feedback`), which is where promotion candidates come from.
  * - **The export query** — which real message or run to turn into a draft case.
@@ -18,15 +18,15 @@ import { paginatedResponse, paginationQuerySchema } from '../pagination'
 
 // ---- Feedback ------------------------------------------------------------------------------------
 
-export const FEEDBACK_TARGETS = ['message', 'agent_run'] as const
-export const feedbackTargetSchema = z.enum(FEEDBACK_TARGETS)
+const FEEDBACK_TARGETS = ['message', 'agent_run'] as const
+const feedbackTargetSchema = z.enum(FEEDBACK_TARGETS)
 export type FeedbackTarget = z.infer<typeof feedbackTargetSchema>
 
 /** `1` = thumbs up, `-1` = thumbs down. There is no neutral vote: withdrawing one is a DELETE. */
-export const feedbackRatingSchema = z.union([z.literal(1), z.literal(-1)])
+const feedbackRatingSchema = z.union([z.literal(1), z.literal(-1)])
 export type FeedbackRating = z.infer<typeof feedbackRatingSchema>
 
-export const FEEDBACK_COMMENT_MAX = 2000
+const FEEDBACK_COMMENT_MAX = 2000
 
 export const createFeedbackRequestSchema = z.object({
   target: feedbackTargetSchema,
@@ -44,7 +44,7 @@ export const feedbackSchema = z.object({
   rating: feedbackRatingSchema,
   comment: z.string().nullable(),
   userId: z.string().uuid().nullable(),
-  /** The trace the rated answer recorded, so `rocketflare traces show` can open it. */
+  /** The trace the rated answer recorded, so the CLI's `traces show` can open it. */
   traceId: z.string().nullable(),
   createdAt: z.coerce.date(),
   updatedAt: z.coerce.date(),
@@ -66,7 +66,7 @@ export const feedbackTargetParamSchema = z.object({
   targetId: z.string().uuid(),
 })
 
-export const FEEDBACK_MINE_MAX_IDS = 200
+const FEEDBACK_MINE_MAX_IDS = 200
 
 /**
  * `GET /api/feedback/mine?target=message&targetIds=a,b,c` — the caller's OWN votes on those targets,
@@ -80,15 +80,13 @@ export const feedbackMineQuerySchema = z.object({
     .transform(value => value.split(',').filter(Boolean))
     .pipe(z.array(z.string().uuid()).max(FEEDBACK_MINE_MAX_IDS)),
 })
-export type FeedbackMineQuery = z.infer<typeof feedbackMineQuerySchema>
 
 export const feedbackMineResponseSchema = z.object({ items: z.array(feedbackSchema) })
-export type FeedbackMineResponse = z.infer<typeof feedbackMineResponseSchema>
 
 // ---- Eval cases ----------------------------------------------------------------------------------
 
 /** A tool the target is expected to call; `arguments` is matched per the scorer's strategy. */
-export const evalExpectedToolSchema = z.union([
+const evalExpectedToolSchema = z.union([
   z.string().min(1),
   z.object({ name: z.string().min(1), arguments: z.record(z.string(), z.unknown()).optional() }),
 ])
@@ -100,23 +98,23 @@ export type EvalExpectedTool = z.infer<typeof evalExpectedToolSchema>
  * expected set · `superset` at least every expected tool. `strict` with `tools: []` = "call none".
  */
 export const EVAL_TRAJECTORY_MODES = ['strict', 'unordered', 'subset', 'superset'] as const
-export const evalTrajectoryModeSchema = z.enum(EVAL_TRAJECTORY_MODES)
+const evalTrajectoryModeSchema = z.enum(EVAL_TRAJECTORY_MODES)
 export type EvalTrajectoryMode = z.infer<typeof evalTrajectoryModeSchema>
 
-export const evalMessageSchema = z.object({
+const evalMessageSchema = z.object({
   role: z.enum(['user', 'assistant']),
   content: z.string(),
 })
 export type EvalMessage = z.infer<typeof evalMessageSchema>
 
 /** A document the case's tenant holds before the target runs (ingested into the eval tenant). */
-export const evalContextDocSchema = z.object({
+const evalContextDocSchema = z.object({
   title: z.string().min(1).max(200),
   text: z.string().min(1),
 })
 export type EvalContextDoc = z.infer<typeof evalContextDocSchema>
 
-export const EVAL_CASE_SOURCES = ['hand', 'message', 'agent_run'] as const
+const EVAL_CASE_SOURCES = ['hand', 'message', 'agent_run'] as const
 
 export const evalCaseSchema = z.object({
   /** Stable within its dataset — baselines and comparisons key on it. */

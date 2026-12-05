@@ -1,21 +1,28 @@
 /**
- * Test harness for the UI (06 §12). Wraps `QueryClientProvider` → `AuthProvider` → `AbilityProvider`
- * → `MemoryRouter`, mirroring App.tsx. The `session` option seeds the query cache AND stubs `fetch`
+ * Test harness for the UI (06 §12). Wraps `KitUiProvider` (the app's UI assembly, or the `kitUi`
+ * option) → `QueryClientProvider` → `AuthProvider` → `AbilityProvider` → `MemoryRouter`, mirroring
+ * App.tsx. The `session` option seeds the query cache AND stubs `fetch`
  * for `/auth/session` (composing with whatever the test already stubbed) so a test never builds
  * the auth stack by hand. Fixtures are post-parse shapes (real `Date`s), built by `makeSession`.
  */
 import type { SessionResponse, TenantSummary, User } from '@rocketflare/shared/auth'
-import type { MembershipRole } from '@rocketflare/shared/tenants'
+import type { RegisteredRole } from '@rocketflare/shared/kit/registry'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { type RenderOptions, render } from '@testing-library/react'
 import type { ReactElement, ReactNode } from 'react'
 import { MemoryRouter } from 'react-router'
 import { vi } from 'vitest'
+import { kit } from '@/kit'
 import { buildAbility, packRules } from '@/permissions'
 import { AbilityProvider } from '@/ui/components/permissions/AbilityContext'
 import { AuthProvider } from '@/ui/hooks/useAuth'
+import { type KitUi, KitUiProvider } from '@/ui/lib/kit-ui'
 import { NavigationBridge } from '@/ui/lib/navigation'
 import { queryKeys } from '@/ui/lib/query-keys'
+import { needTestKitUi, testAppKitUi } from '../../helpers/test-app'
+
+// The app's UI assembly is what every render mounts: load it before the file's tests run.
+needTestKitUi()
 
 interface ProviderOptions extends Omit<RenderOptions, 'wrapper'> {
   /** Initial router location (default `/`) */
@@ -30,6 +37,11 @@ interface ProviderOptions extends Omit<RenderOptions, 'wrapper'> {
    * file's environment is torn down ("window is not defined" from react-dom, failing the run).
    */
   session?: SessionResponse | null
+  /**
+   * The UI assembly to mount; default the app's (`ui/kit.ts`). `testKitUi()` from
+   * `@testkit/integration` is one with no app, for a block tested on its own.
+   */
+  kitUi?: KitUi
 }
 
 /** Every client a render used since the last `settleTestQueryClients()`. */
@@ -59,7 +71,13 @@ export function createTestQueryClient() {
 
 export function renderWithProviders(
   ui: ReactElement,
-  { route = '/', queryClient = createTestQueryClient(), session, ...options }: ProviderOptions = {}
+  {
+    route = '/',
+    queryClient = createTestQueryClient(),
+    session,
+    kitUi = testAppKitUi(),
+    ...options
+  }: ProviderOptions = {}
 ) {
   liveClients.add(queryClient)
   if (session !== undefined) {
@@ -75,16 +93,18 @@ export function renderWithProviders(
 
   function Wrapper({ children }: { children: ReactNode }) {
     return (
-      <QueryClientProvider client={queryClient}>
-        <AuthProvider>
-          <AbilityProvider>
-            <MemoryRouter initialEntries={[route]}>
-              <NavigationBridge />
-              {children}
-            </MemoryRouter>
-          </AbilityProvider>
-        </AuthProvider>
-      </QueryClientProvider>
+      <KitUiProvider value={kitUi}>
+        <QueryClientProvider client={queryClient}>
+          <AuthProvider>
+            <AbilityProvider>
+              <MemoryRouter initialEntries={[route]}>
+                <NavigationBridge />
+                {children}
+              </MemoryRouter>
+            </AbilityProvider>
+          </AuthProvider>
+        </QueryClientProvider>
+      </KitUiProvider>
     )
   }
   return { queryClient, ...render(ui, { wrapper: Wrapper, ...options }) }
@@ -204,13 +224,28 @@ export function makeTenant(overrides: Partial<TenantSummary> = {}): TenantSummar
   return { id: IDS.tenant, name: 'Acme', slug: 'acme', role: 'owner', ...overrides }
 }
 
-/** Packed rules EXACTLY as the server emits them for this role (same matrix, same packer). */
+/**
+ * Packed rules EXACTLY as the server emits them for this role — any role the app registers —
+ * (the app's matrix, the same packer), for
+ * `IDS.user` in `IDS.tenant`: a conditional rule ("their own documents") names that person.
+ */
 export function rulesFor(
-  role: MembershipRole | null,
+  role: RegisteredRole | null,
   isGlobalAdmin = false,
-  features: string[] = []
+  features: string[] = [],
+  userId: string = IDS.user
 ) {
-  return packRules(buildAbility({ role, isGlobalAdmin, features }))
+  return packRules(
+    buildAbility(
+      {
+        role,
+        isGlobalAdmin,
+        features,
+        actor: { kind: 'person', via: 'session', userId, tenantId: IDS.tenant, role, groupIds: [] },
+      },
+      kit.units
+    )
+  )
 }
 
 /**

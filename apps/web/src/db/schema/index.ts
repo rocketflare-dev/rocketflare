@@ -2,6 +2,11 @@
  * Schema barrel — every table file is re-exported from here so `drizzle.config.ts`,
  * `src/db/client.ts` (`typeof schema`) and the RLS coverage test see one surface.
  * Read ./CLAUDE.md before adding a table (RLS checklist).
+ *
+ * The kit's tables reach it through one slice per kit package (`pkg/{core,ai,agents,mcp}.ts`, each
+ * re-exporting the table files that package owns); a kit file imports from its package's slice,
+ * never from here. The app's own domains and the installed plugins sit beside them, and the
+ * relations the shell composes.
  */
 
 /**
@@ -14,54 +19,8 @@
  */
 export * from '../../app-schema'
 export * from '../../plugins/schema'
-export * from './_helpers'
-export * from './access-requests'
-export * from './activity-events'
-export * from './agent-models'
-export * from './agent-run-artifacts'
-export * from './agent-run-decisions'
-export * from './agent-run-effects'
-export * from './agent-run-events'
-export * from './agent-run-interrupts'
-export * from './agent-run-turns'
-export * from './agent-runs'
-export * from './ai-configs'
-export * from './ai-feedback'
-export * from './ai-spans'
-export * from './ai-usage'
-export * from './api-keys'
-export * from './audit-events'
-export * from './autonomy-limits'
-export * from './budget-overrides'
-export * from './chunks'
-export * from './conversations'
-export * from './document-groups'
-export * from './documents'
-export * from './domain-grants'
-export * from './domain-settings'
-export * from './feature-flags'
-export * from './files'
-export * from './groups'
-export * from './invitation-send-counters'
-export * from './knowledge-entities'
-export * from './knowledge-facts'
-export * from './knowledge-value-judgements'
-export * from './magic-link-tokens'
-export * from './mcp'
-export * from './messages'
-export * from './notifications'
-export * from './oauth'
-export * from './oauth-providers'
-export * from './pending-uploads'
-export * from './plugin-events'
-export * from './prompt-overrides'
+export * from './pkg/agents'
+export * from './pkg/ai'
+export * from './pkg/core'
+export * from './pkg/mcp'
 export * from './relations'
-export * from './rls'
-export * from './team-invitations'
-export * from './tenant-creation-counters'
-export * from './tenant-settings'
-export * from './tenant-user-settings'
-export * from './tenant-users'
-export * from './tenants'
-export * from './user-sessions'
-export * from './users'

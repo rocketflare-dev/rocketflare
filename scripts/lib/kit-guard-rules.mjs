@@ -22,6 +22,8 @@
  * there is no seam the rule says so, rather than inventing one.
  */
 
+import { PACKAGE_KINDS, PACKAGES_DIR } from './source-roots.mjs'
+
 /** @type {import('./kit-guard-rules.d.mts').GuardRule[]} */
 export const GUARD_RULES = [
   // ------------------------------------------------------------------ sealed
@@ -86,12 +88,17 @@ export const GUARD_RULES = [
       'apps/web/src/ui/pages/home-links.ts',
       'apps/web/src/ui/pages/home-sections.ts',
       'apps/web/src/shared/theme-tokens.css',
-      'apps/web/src/ui/components/shared/LogoMark.tsx',
+      // The app's stylesheet entry and its theme tokens; the kit's stylesheet is `ui-primitives`.
+      'apps/web/src/ui/index.css',
+      'apps/web/src/ui/theme.css',
+      // The app's brand: its name, tagline, dev accounts' domain, mark and sign-in drawing.
+      'apps/web/src/brand.ts',
+      'apps/web/src/ui/brand/**',
       'apps/web/src/ui/public/**',
       'docs/design/**',
       '.rocketflare.json',
     ],
-    why: 'Made to be replaced: the examples, Home, the theme tokens, the logo, the design docs.',
+    why: 'Made to be replaced: the examples, Home, the theme tokens and the stylesheet entry, the brand, the design docs.',
   },
   {
     id: 'app-domains',
@@ -111,7 +118,43 @@ export const GUARD_RULES = [
     why: "The app's own: its lists of its domains (docs/CONCEPTS.md §20) and the two example domains. A domain of the app's own is open wherever it lives.",
   },
 
+  {
+    id: 'app-guidance',
+    tier: 'open',
+    // `guidance.app` in `.rocketflare.json`: the app's half of every guidance pair. A per-directory
+    // `CLAUDE.md` sits inside steered directories (`permissions/`, `api/middleware/`), and is the
+    // app's all the same.
+    paths: ['CLAUDE.md', '**/CLAUDE.md', '.claude/rules/app/**', 'docs/app/**'],
+    why: "The app's own guidance: every `CLAUDE.md` below its `@KIT.md` line, its rules and its documents. `kit:upgrade` never changes them.",
+  },
+
   // ------------------------------------------------------------------ steer
+  {
+    id: 'kit-guidance',
+    tier: 'steer',
+    // `guidance.kit` in `.rocketflare.json` (a config test keeps the two equal). First among the
+    // steer rules, so a `KIT.md` inside a steered directory is answered with the app's file.
+    paths: [
+      'KIT.md',
+      '**/KIT.md',
+      '.claude/rules/kit/**',
+      '.claude/skills/rf-*/**',
+      'SETUP.md',
+      'docs/CONCEPTS.md',
+      'docs/CONNECTORS.md',
+      'docs/DEPLOY.md',
+      'docs/DEPLOYER.md',
+      'docs/EVALS.md',
+      'docs/NEON-DRIVER.md',
+      'docs/POSITIONING.md',
+      'docs/RLS.md',
+      'docs/ROLES.md',
+      'docs/SECURITY-AUDIT.md',
+    ],
+    why: "The kit's guidance: `kit:upgrade` replaces it whole, so text added here is moved out on the next upgrade.",
+    instead:
+      "The app's file beside it, which an upgrade never touches: the directory's `CLAUDE.md` below its `@KIT.md` line (for a `KIT.md`); `.claude/rules/app/<name>.md` with the same `paths:` (for a kit rule); `docs/app/<name>.md` (for a kit document); a skill of your own under a new name (for an `rf-*` skill). Where the app differs from the kit, say so there. A correction to the kit's own text is a recorded local edit, and worth raising upstream.",
+  },
   {
     id: 'worker-entry',
     tier: 'steer',
@@ -235,8 +278,8 @@ export const GUARD_RULES = [
   {
     id: 'queue-dispatch',
     tier: 'steer',
-    paths: ['apps/web/src/api/queue.ts'],
-    why: 'The queue consumer: retries, acknowledgement and dispatch for every job type.',
+    paths: ['apps/web/src/platform/cloudflare/queue.ts'],
+    why: 'The queue entry: routes a batch to the jobs consumer, whose retries, acknowledgement and dispatch serve every job type.',
     instead:
       "A job: `SharedPlugin.jobs` + `ServerPlugin.jobHandlers`, or an app's own core job in `coreHandlers` (`api/queues/jobs.ts`). There is no seam for changing dispatch itself.",
   },
@@ -247,6 +290,16 @@ export const GUARD_RULES = [
     why: 'The tracer and the OTLP exporters behind `ai_spans` and `rocketflare traces`.',
     instead:
       'Tracing your own work: `traceStep`, `withAgentTrace`, `traceChatClient` from `@/plugins/api`. A backend: `OTEL_EXPORTER_OTLP_ENDPOINT` / `OTEL_EXPORTER_OTLP_PROTOCOL` / the `LANGFUSE_*` vars. There is no seam for a new exporter.',
+  },
+  {
+    id: 'kit-packages',
+    tier: 'steer',
+    // Every kit workspace package (`lib/source-roots.mjs`): the kit's code once it is moved out of
+    // `apps/web/src`, so moving a file never takes it out of the guard.
+    paths: [`${PACKAGES_DIR}/${PACKAGE_KINDS.kit}*/**`],
+    why: "A kit package, ported whole by `kit:upgrade`; the kit's code, not the app's.",
+    instead:
+      "The seam the package exposes: a unit's slots (`defineDomain`, `ServerPlugin`), the plugin API (`@/plugins/api`), or the app's own file wired in with one line. A change the seams cannot carry is a recorded local edit, and worth raising upstream.",
   },
   {
     id: 'kit-tooling',
@@ -267,10 +320,10 @@ export const GUARD_RULES = [
   {
     id: 'ui-primitives',
     tier: 'steer',
-    paths: ['apps/web/src/ui/index.css'],
-    why: 'The shared primitives (`.surface-panel`, `.data-table`, `.status-badge`, the shell).',
+    paths: ['apps/web/src/ui/styles/**'],
+    why: "The kit's stylesheet: the shared primitives (`.surface-panel`, `.data-table`, `.status-badge`, the shell).",
     instead:
-      "Colours, type, radius and depth: `apps/web/src/shared/theme-tokens.css` (open), or `docs/design/brand.css` applied with `pnpm design:docs --apply-brand`. A component's own styling stays in the component.",
+      "Colours, type, radius and depth: `apps/web/src/ui/theme.css` and `apps/web/src/shared/theme-tokens.css` (open), or `docs/design/brand.css` applied with `pnpm design:docs --apply-brand`. A rule of the app's own goes at the end of `apps/web/src/ui/index.css` (open), after the kit's; a component's own styling stays in the component.",
   },
 ]
 

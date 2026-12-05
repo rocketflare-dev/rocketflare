@@ -25,10 +25,11 @@ import {
 } from '@rocketflare/shared/ai/embeddings'
 import type { PaginationQuery } from '@rocketflare/shared/pagination'
 import { and, asc, count, eq, sql } from 'drizzle-orm'
-import type { Database } from '../../../db/client'
-import { chunks, documents } from '../../../db/schema'
+import { chunks, documents } from '../../../db/schema/pkg/ai'
+import type { AiKnowledgeDatabase } from '../../../db/schema/pkg/ai-knowledge-database'
 import { pageWindow } from '../../utils/routes/pagination'
-import { type AccessScope, visibleDocuments } from '../access'
+import type { AccessScope } from '../access'
+import { visibleDocuments } from './document-visibility'
 import { chunkCharOffsetSql } from './retrieval'
 
 export interface ReadDocumentWindowInput {
@@ -61,7 +62,7 @@ export type ReadDocumentWindowResult =
  * model) already knows how to make, while an error costs a turn nobody can diagnose.
  */
 export async function readDocumentWindow(
-  db: Database,
+  db: AiKnowledgeDatabase,
   scope: AccessScope,
   input: ReadDocumentWindowInput,
   cap = DOCUMENT_WINDOW_MAX_CHARS
@@ -138,7 +139,7 @@ export async function readDocumentWindow(
  * exist in this tenant.
  */
 export async function listDocumentPassages(
-  db: Database,
+  db: AiKnowledgeDatabase,
   scope: AccessScope,
   documentId: string,
   query: PaginationQuery
@@ -195,7 +196,7 @@ export async function listDocumentPassages(
  * an honest preview can be. `null` while the document is `pending` or `failed`.
  */
 export async function readDocumentCard(
-  db: Database,
+  db: AiKnowledgeDatabase,
   scope: AccessScope,
   documentId: string
 ): Promise<DocumentCard | null> {

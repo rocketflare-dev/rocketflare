@@ -4,7 +4,7 @@
  */
 import type { SessionResponse } from '@rocketflare/shared/auth'
 import { and, eq, ne, sql } from 'drizzle-orm'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { setGlobalAdmin } from '@/api/services/admin'
 import { ensureAccessRequest } from '@/api/services/auth'
 import type { Database } from '@/db/client'
@@ -28,6 +28,9 @@ import {
 import { setupTestDatabase } from '../helpers/db'
 import { json, request } from '../helpers/request'
 import { createTestEnv } from '../mocks/bindings'
+
+// Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
+vi.stubEnv('TENANCY_MODE', 'multi')
 
 const db = setupTestDatabase()
 
@@ -194,7 +197,14 @@ describe('tenants', () => {
     const denied = await request('/api/members', { headers: cookie })
     expect(denied.status).toBe(403)
     expect(await json(denied)).toMatchObject({ code: 'tenant_suspended' })
-    expect((await request('/auth/session', { headers: cookie })).status).toBe(403)
+    // The session itself still answers, with no organisation, naming the suspended one.
+    const session = await request('/auth/session', { headers: cookie })
+    expect(session.status).toBe(200)
+    expect(await json(session)).toMatchObject({
+      tenant: null,
+      permissions: [],
+      suspendedTenant: { id: tenant.id },
+    })
     await request(
       `/api/admin/tenants/${tenant.id}/suspend`,
       { method: 'POST', headers: a.cookie },
@@ -353,6 +363,7 @@ describe('users', () => {
             userId: a.user.id,
             isGlobalAdmin: false,
             actor: a.user,
+            actingAs: null,
           })
         ).rejects.toMatchObject({ statusCode: 409, code: 'last_global_admin' })
         tx.rollback()

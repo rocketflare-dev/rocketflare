@@ -8,12 +8,13 @@
  * sign-in under `OIDC_MANAGED_TENANCY`): `touchSession` extends at most hourly (SQL-throttled) and
  * is called through `waitUntil`, never awaited on the response path.
  */
-import type { FeatureFlagEvaluation } from '@rocketflare/shared/features'
+
 import type { GroupRef } from '@rocketflare/shared/groups'
+import type { FeatureFlagEvaluation } from '@rocketflare/shared/kit/features'
 import type { MembershipRole, TenantStatus } from '@rocketflare/shared/tenants'
 import { and, eq, isNull, lt, or, sql } from 'drizzle-orm'
-import { type Database, rows } from '../../db/client'
-import { tenants, tenantUsers, type User, userSessions, users } from '../../db/schema'
+import { type KitDatabase, rows } from '../../db/client'
+import { tenants, tenantUsers, type User, userSessions, users } from '../../db/schema/pkg/core'
 import type { HeldDomainGrant, StoredDomainSetting } from '../../permissions/domains'
 import { hashToken } from '../utils/core/hash'
 import { randomToken } from '../utils/core/ids'
@@ -36,7 +37,7 @@ export interface CreatedSession {
 }
 
 export async function createSession(
-  db: Database,
+  db: KitDatabase,
   input: CreateSessionInput
 ): Promise<CreatedSession> {
   const token = randomToken(32)
@@ -135,7 +136,10 @@ const asDate = (v: Date | string): Date => (v instanceof Date ? v : new Date(v))
 const asDateOrNull = (v: Date | string | null): Date | null => (v === null ? null : asDate(v))
 
 /** One round trip: session → user → best membership → tenant → latest access request. */
-export async function resolveSession(db: Database, token: string): Promise<ResolvedSession | null> {
+export async function resolveSession(
+  db: KitDatabase,
+  token: string
+): Promise<ResolvedSession | null> {
   const tokenHash = await hashToken(token)
   const result = await db.execute(sql`
     SELECT
@@ -283,7 +287,7 @@ export async function resolveSession(db: Database, token: string): Promise<Resol
  * Slide the expiry by `SESSION_TTL_MS`, capped at `max_expires_at`; the SQL predicate makes it a
  * no-op unless the last touch is > 1 hour old.
  */
-export async function touchSession(db: Database, sessionId: string): Promise<void> {
+export async function touchSession(db: KitDatabase, sessionId: string): Promise<void> {
   const slideTo = new Date(Date.now() + SESSION_TTL_MS)
   await db
     .update(userSessions)
@@ -300,7 +304,7 @@ export async function touchSession(db: Database, sessionId: string): Promise<voi
 }
 
 /** Throttled `tenants.last_accessed_at` (once an hour) — drives idle-tenant housekeeping. */
-export async function touchTenantAccess(db: Database, tenantId: string): Promise<void> {
+export async function touchTenantAccess(db: KitDatabase, tenantId: string): Promise<void> {
   await db
     .update(tenants)
     .set({ lastAccessedAt: new Date() })
@@ -316,7 +320,7 @@ export async function touchTenantAccess(db: Database, tenantId: string): Promise
 }
 
 export async function updateSelectedTenant(
-  db: Database,
+  db: KitDatabase,
   sessionId: string,
   tenantId: string | null
 ): Promise<void> {
@@ -327,7 +331,7 @@ export async function updateSelectedTenant(
 }
 
 /** Every tenant the user belongs to — the hubs that can hold one of their sockets. */
-export async function userTenantIds(db: Database, userId: string): Promise<string[]> {
+export async function userTenantIds(db: KitDatabase, userId: string): Promise<string[]> {
   const rows = await db
     .select({ tenantId: tenantUsers.tenantId })
     .from(tenantUsers)
@@ -335,12 +339,27 @@ export async function userTenantIds(db: Database, userId: string): Promise<strin
   return rows.map(r => r.tenantId)
 }
 
-export async function deleteSession(db: Database, sessionId: string): Promise<void> {
+export async function deleteSession(db: KitDatabase, sessionId: string): Promise<void> {
   await db.delete(userSessions).where(eq(userSessions.id, sessionId))
 }
 
+/**
+ * Sign-out: delete the session a cookie's token names, whatever state its person or organisation
+ * is in (blocked, suspended, expired) — what was deleted, or null when no row matched.
+ */
+export async function deleteSessionByToken(
+  db: KitDatabase,
+  token: string
+): Promise<{ id: string; userId: string } | null> {
+  const [row] = await db
+    .delete(userSessions)
+    .where(eq(userSessions.tokenHash, await hashToken(token)))
+    .returning({ id: userSessions.id, userId: userSessions.userId })
+  return row ?? null
+}
+
 /** Logout everywhere / block: every session of one user. */
-export async function deleteUserSessions(db: Database, userId: string): Promise<number> {
+export async function deleteUserSessions(db: KitDatabase, userId: string): Promise<number> {
   const rows = await db
     .delete(userSessions)
     .where(eq(userSessions.userId, userId))
@@ -354,7 +373,7 @@ export async function deleteUserSessions(db: Database, userId: string): Promise<
  * re-resolves membership on every request, so they never act in a tenant the person has left.
  */
 export async function deleteUserSessionsInTenant(
-  db: Database,
+  db: KitDatabase,
   userId: string,
   tenantId: string
 ): Promise<number> {

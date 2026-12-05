@@ -9,7 +9,7 @@
  * The `kit-only` project: no database, no filesystem beyond `git ls-files`.
  */
 import { execFileSync } from 'node:child_process'
-import { existsSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import rawManifest from '../../../../.rocketflare.json'
@@ -108,10 +108,8 @@ describe('never-port, kit-only and manual lists in the kit', () => {
   it('keeps the pending porting notes out of every copy — fragments as well as unreleased.md', () => {
     // A copy reads only released `X.Y.Z.md` notes: the rename deletes what `kitOnly` names and
     // `kit:upgrade` never ports it, so a fragment written in the kit can never land in an app.
-    const launch = JSON.parse(readFileSync(path.join(REPO_ROOT, 'launch.kit.json'), 'utf8'))
     for (const pending of ['docs/upgrades/unreleased.md', 'docs/upgrades/unreleased/x-y.md']) {
       expect(matchesAny(pending, kitOnlyGlobs(committed)), pending).toBe(true)
-      expect(matchesAny(pending, launch.scaffold.kitOnly), pending).toBe(true)
       expect(
         classifyPath(pending, { manifest, change: 'added' }).class,
         `${pending} is never ported`
@@ -142,24 +140,6 @@ describe('the tooling the kit ships', () => {
     ]) {
       expect(existsSync(path.join(REPO_ROOT, f)), f).toBe(true)
     }
-  })
-})
-
-describe('launch.kit.json in the kit (the Launch kit contract, D36)', () => {
-  const launch = JSON.parse(readFileSync(path.join(REPO_ROOT, 'launch.kit.json'), 'utf8'))
-
-  it('mirrors defaultPlugins, which stays the source of truth (the bootstrap and kit.yml read it)', () => {
-    expect(launch.plugins.defaults).toEqual(committed.defaultPlugins)
-  })
-
-  it('points the upgrade notes at a note every release has', () => {
-    const note = launch.upgrade.notes.replace('{version}', root.version)
-    expect(existsSync(path.join(REPO_ROOT, note)), note).toBe(true)
-    expect(existsSync(path.join(REPO_ROOT, launch.upgrade.skill))).toBe(true)
-  })
-
-  it('is manual for kit:upgrade: its kit block must never go through the token map', () => {
-    expect(classifyPath('launch.kit.json', { manifest, existsLocally: true }).class).toBe('manual')
   })
 })
 
@@ -203,5 +183,25 @@ describe('coverage', () => {
       unclassified,
       'add these to a surface, neverPort, kitOnly, manual or core in .rocketflare.json'
     ).toEqual([])
+  })
+
+  it('places every file of a kit package in core, and none of a plugin package', () => {
+    // A kit package is the kit's code moved out of `apps/web/src` (`scripts/lib/source-roots.mjs`),
+    // so a move keeps it ported. A plugin package is a surface's, recorded when it is installed.
+    for (const f of [
+      'packages/kit-core/src/db/client.ts',
+      'packages/kit-ui/src/styles.css',
+      'packages/kit-core/tsconfig.json',
+    ]) {
+      expect(matchesAny(f, manifest.core), f).toBe(true)
+      expect(
+        matchesAny(
+          f,
+          manifest.core.filter(g => g !== 'packages/kit-*/**')
+        ),
+        f
+      ).toBe(false)
+    }
+    expect(matchesAny('packages/plugin-orders/src/index.ts', manifest.core)).toBe(false)
   })
 })

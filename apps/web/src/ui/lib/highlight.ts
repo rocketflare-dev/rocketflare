@@ -27,7 +27,7 @@ const STOP_WORDS = new Set(
 )
 
 /** The query's words worth marking: two characters or more, not a stop-word, each once. */
-export function highlightTerms(query: string | null | undefined): string[] {
+function highlightTerms(query: string | null | undefined): string[] {
   const terms = (query ?? '')
     .toLowerCase()
     .split(/\s+/)

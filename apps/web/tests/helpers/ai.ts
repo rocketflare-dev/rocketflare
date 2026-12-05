@@ -11,6 +11,7 @@ import {
 } from '@rocketflare/shared/ai/agui'
 import type { TokenUsage } from '@rocketflare/shared/ai/chat'
 import type { AiProvider } from '@rocketflare/shared/ai/config'
+import { ToolLoopAdmission } from '@/api/services/ai/agent-loop'
 import type {
   ChatClient,
   ChatDelta,
@@ -19,6 +20,12 @@ import type {
   ContentBlock,
   StopReason,
 } from '@/api/services/ai/types'
+
+/**
+ * For a test of the tool loop ITSELF, run outside an agent: an admission that judges nothing and
+ * wraps nothing. An agent's loop under test passes `ctx.admission`, which judges.
+ */
+export const ADMIT_ALL = new ToolLoopAdmission({ admit: () => {} })
 
 export interface FakeTurn {
   text?: string
@@ -160,67 +167,13 @@ export function sseResponse(chunks: string[], init: ResponseInit = {}): Response
   })
 }
 
-/** One model turn of {@link scriptPlatformChat}: what the platform model answers. */
-export interface PlatformChatTurn {
-  text?: string
-  toolCalls?: Array<{ id?: string; name: string; input: unknown }>
-  usage?: { inputTokens: number; outputTokens: number }
-}
-
-/** What the platform model was asked, one entry per chat call. */
-export interface PlatformChatCall {
-  model: string
-  messages: unknown[]
-  tools: unknown[]
-}
-
 /**
- * Script the PLATFORM chat model — the `AI` binding's stub — so a request resolves a real chat
- * client through the real seam (`resolveChat` → `platformChat` → the Workers AI adapter) and no
- * module needs `vi.mock`. The way a plugin's test drives `streamChat` (or anything else that
- * resolves chat) with a deterministic model. Turns are answered in order and the last one repeats;
- * embeddings calls keep the stub's deterministic vectors. Returns the recorded chat calls.
- *
- * Needs `env.AI` (the default `createTestEnv()` has it) and no `ANTHROPIC_API_KEY` (the platform
- * prefers that key); a tenant `ai_configs` row would answer instead of the platform.
+ * `scriptPlatformChat(env, turns)` scripts the PLATFORM chat model (the Workers AI fake), so a
+ * request resolves a real chat client through the real seam. It lives with the binding fakes it
+ * scripts (`tests/mocks/bindings.ts`); the test kit re-exports it under the same name.
  */
-export function scriptPlatformChat(
-  env: { AI?: unknown },
-  script: PlatformChatTurn[] | ((call: PlatformChatCall, index: number) => PlatformChatTurn)
-): PlatformChatCall[] {
-  const ai = env.AI as
-    | { respond: (model: string, inputs: Record<string, unknown>) => unknown }
-    | undefined
-  if (!ai) throw new Error('scriptPlatformChat: the env has no AI binding')
-  const calls: PlatformChatCall[] = []
-  const fallback = ai.respond.bind(ai)
-  ai.respond = (model, inputs) => {
-    if (!Array.isArray(inputs.messages)) return fallback(model, inputs)
-    const call: PlatformChatCall = {
-      model,
-      messages: inputs.messages,
-      tools: Array.isArray(inputs.tools) ? inputs.tools : [],
-    }
-    const index = calls.length
-    calls.push(call)
-    const turn =
-      typeof script === 'function'
-        ? script(call, index)
-        : (script[index] ?? script[script.length - 1] ?? {})
-    const usage = turn.usage ?? { inputTokens: 10, outputTokens: 5 }
-    return {
-      response: turn.text ?? '',
-      tool_calls: (turn.toolCalls ?? []).map((t, i) => ({
-        id: t.id ?? `call_${index}_${i}`,
-        name: t.name,
-        arguments: t.input,
-      })),
-      usage: {
-        prompt_tokens: usage.inputTokens,
-        completion_tokens: usage.outputTokens,
-        total_tokens: usage.inputTokens + usage.outputTokens,
-      },
-    }
-  }
-  return calls
-}
+export {
+  type PlatformChatCall,
+  type PlatformChatTurn,
+  scriptPlatformChat,
+} from '../mocks/bindings'

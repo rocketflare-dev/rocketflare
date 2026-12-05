@@ -7,16 +7,16 @@
  * plugin's to build, under `tenants/<tenantId>/<plugin id>/…`: the tenant prefix is what the
  * `tenant.purge` job deletes, so an object anywhere else outlives its organisation.
  *
- * A missing binding is a 503 `storage_not_configured` — loud, because a silently absent bucket
- * loses bytes.
+ * A missing store is a 503 `storage_not_configured` — loud, because a silently absent bucket
+ * loses bytes. The store is the context's `platform.storage`, built once by its invocation.
  */
-
-import { createR2Storage, type StorageService } from '../../api/services/storage'
+import type { StorageService } from '../../api/services/storage'
 import { ServiceUnavailableError } from '../../api/utils/core/errors'
 
-export function filesStorage(env: { FILES?: R2Bucket }): StorageService {
-  if (!env.FILES) {
+/** The store, or the 503 when there is none. */
+export function filesStorage(storage: StorageService | null): StorageService {
+  if (!storage) {
     throw new ServiceUnavailableError('File storage is not configured', 'storage_not_configured')
   }
-  return createR2Storage(env.FILES)
+  return storage
 }

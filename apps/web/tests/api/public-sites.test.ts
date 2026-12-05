@@ -4,17 +4,21 @@
  * The Cache API does not exist under Node, so `caches.default` is an in-memory stub. `openDatabase`
  * is wrapped to count any use of the handle: that is what proves a cache hit costs no database work.
  */
+
 import { Hono } from 'hono'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { configMiddleware } from '@/api/middleware/config'
 import { publicSitesMiddleware } from '@/api/middleware/public-sites'
+import type { PublicSiteUnit } from '@/api/middleware/public-types'
 import { requestIdMiddleware, requestLogger } from '@/api/middleware/request-logger'
 import { publicSiteCsp } from '@/api/middleware/security-headers'
 import { bumpPublicSiteSwitch } from '@/api/services/public-site-switch'
 import type { AppEnv } from '@/api/types'
+import { loadConfig } from '@/config'
 import type { AnyServerPlugin, PublicSitesDeclaration } from '@/plugins/types'
+import { testPlatform } from '../helpers/platform'
 import { request } from '../helpers/request'
-import { createTestEnv } from '../mocks/bindings'
+import { createTestEnv, stubs } from '../mocks/bindings'
 
 const state = vi.hoisted(() => ({
   hosts: ['www.example.test'] as readonly string[] | null,
@@ -422,11 +426,32 @@ describe('the cache', () => {
     expect(state.routerCalls).toBe(1)
     // Switched off (or on) for some organisation: the stored page is not served again, so the
     // router runs and proves the tenant (`requireOn`) before anything is answered.
-    await bumpPublicSiteSwitch(env, 'site-fixture')
+    await bumpPublicSiteSwitch(testPlatform(env).publicSiteSwitches, 'site-fixture')
     await request(`${SITE}/about`, {}, { env })
     expect(state.routerCalls).toBe(2)
     expect([...cache.store.keys()].at(-1)).toMatch(/\/g1\.[a-z0-9-]+\/about$/)
     expect(state.dbTouches).toBe(0)
+  })
+
+  it('keys the cache by the switch value stored under public-site-switch:<unit id>', async () => {
+    const env = createTestEnv()
+    // A value an earlier deployment wrote: the key and its reading are a stored format.
+    await stubs(env).kv.put('public-site-switch:site-fixture', 'earlier1')
+    await request(`${SITE}/about`, {}, { env })
+    expect([...cache.store.keys()].at(-1)).toMatch(/\/g1\.earlier1\/about$/)
+    await bumpPublicSiteSwitch(testPlatform(env).publicSiteSwitches, 'site-fixture')
+    const value = await stubs(env).kv.get('public-site-switch:site-fixture')
+    expect(value).toMatch(/^[0-9a-z]+[0-9a-f]{8}$/)
+    expect(value).not.toBe('earlier1')
+    await request(`${SITE}/about`, {}, { env })
+    expect([...cache.store.keys()].at(-1)).toMatch(new RegExp(`/g1\\.${value}/about$`))
+  })
+
+  it('keys by the generation alone, and writes nothing, without the store', async () => {
+    const env = createTestEnv({ RATE_LIMIT_KV: undefined })
+    await bumpPublicSiteSwitch(testPlatform(env).publicSiteSwitches, 'site-fixture')
+    await request(`${SITE}/about`, {}, { env })
+    expect([...cache.store.keys()].at(-1)).toMatch(/\/g1\/about$/)
   })
 
   it('moves to a new entry when the deployment changes, so new code is never hidden', async () => {
@@ -618,12 +643,12 @@ describe('claims', () => {
       const router = new Hono<AppEnv>()
       router.get('/', c => c.text(id))
       return {
-        shared: { id },
+        id,
         publicSites: { hosts: () => [], router, ...declaration },
-      } as unknown as AnyServerPlugin
+      } as unknown as PublicSiteUnit
     })
     const app = new Hono<AppEnv>()
-    app.use('*', requestIdMiddleware, requestLogger, configMiddleware)
+    app.use('*', requestIdMiddleware, requestLogger(loadConfig), configMiddleware(loadConfig))
     app.use('*', publicSitesMiddleware(plugins))
     app.get('*', c => c.text('core'))
     return app
@@ -631,8 +656,8 @@ describe('claims', () => {
 
   it('is a pass-through when no plugin declares publicSites', async () => {
     const app = new Hono<AppEnv>()
-    app.use('*', requestIdMiddleware, requestLogger, configMiddleware)
-    app.use('*', publicSitesMiddleware([{ shared: { id: 'plain' } } as unknown as AnyServerPlugin]))
+    app.use('*', requestIdMiddleware, requestLogger(loadConfig), configMiddleware(loadConfig))
+    app.use('*', publicSitesMiddleware([{ id: 'plain' }]))
     app.get('*', c => c.text('core'))
     const res = await request(`${SITE}/about`, {}, { app })
     expect(await res.text()).toBe('core')

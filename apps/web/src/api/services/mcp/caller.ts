@@ -16,20 +16,26 @@
  *   outside the policy, the tenant suspended, MCP off). Signing in again would change nothing, so
  *   it must not send the client round the authorization loop.
  */
+
 import { ERROR_CODES } from '@rocketflare/shared/errors'
+import type { KitContracts } from '@rocketflare/shared/kit/contracts'
 import type { McpScope, McpSettings } from '@rocketflare/shared/mcp'
 import type { MembershipRole } from '@rocketflare/shared/tenants'
 import { and, eq } from 'drizzle-orm'
-import type { AppConfig } from '../../../config'
-import type { Database } from '../../../db/client'
-import { type McpGrantRow, tenants, tenantUsers, users } from '../../../db/schema'
+import { tenants, tenantUsers, users } from '../../../db/schema/pkg/core'
+import type { McpGrantRow } from '../../../db/schema/pkg/mcp'
+import type { McpDatabase } from '../../../db/schema/pkg/mcp-database'
+import { roleMatrixOf } from '../../../permissions/abilities'
+import { roleProperties } from '../../../permissions/roles'
 import { tenantAuthContext } from '../../middleware/auth'
 import type { AuthContext } from '../../types'
+import type { CoreUnit } from '../../units'
 import { ForbiddenError, UnauthorizedError } from '../../utils/core/errors'
 import { listUserDomainGrants } from '../domain-grants'
 import { listDomainSettings } from '../domain-settings'
 import { listFeatureFlagRows } from '../features'
 import { listUserGroups } from '../groups'
+import type { McpConfig } from './config'
 import { getMcpSettings, mayConnect } from './settings'
 import { findMcpAccessToken, mcpResourceMetadataUrl } from './tokens'
 
@@ -60,11 +66,14 @@ function bearerOf(header: string | undefined): string | undefined {
 }
 
 export interface ResolveMcpCallerInput {
-  db: Database
-  cfg: AppConfig
+  db: McpDatabase
+  cfg: McpConfig
   authorization: string | undefined
   /** The URL this request arrived on — `/mcp` or `/mcp/t/<slug>`; the grant must be for it. */
   resource: string
+  /** The app's units (`unitsOf(c)`): the member's grants, features and open units are built over them. */
+  units: readonly CoreUnit[]
+  contracts: KitContracts
   now?: Date
 }
 
@@ -82,6 +91,8 @@ export async function resolveMcpCaller(input: ResolveMcpCallerInput): Promise<Mc
   }
 
   const member = await resolveMcpMember(db, cfg, {
+    units: input.units,
+    contracts: input.contracts,
     userId: grant.userId,
     tenantId: grant.tenantId,
     sessionId: `mcp:${grant.id}`,
@@ -108,9 +119,15 @@ export interface McpMember {
  * organisations it offers, and again when it approves). `null` only when the user row is gone.
  */
 export async function resolveMcpMember(
-  db: Database,
-  cfg: AppConfig,
-  input: { userId: string; tenantId: string; sessionId: string }
+  db: McpDatabase,
+  cfg: McpConfig,
+  input: {
+    units: readonly CoreUnit[]
+    contracts: KitContracts
+    userId: string
+    tenantId: string
+    sessionId: string
+  }
 ): Promise<McpMember | null> {
   const [row] = await db
     .select({ user: users, role: tenantUsers.role, tenant: tenants })
@@ -133,7 +150,7 @@ export async function resolveMcpMember(
   if (row.tenant.status === 'suspended') {
     throw new ForbiddenError('Organisation is suspended', ERROR_CODES.tenantSuspended)
   }
-  if (row.role === 'support') {
+  if (roleProperties(roleMatrixOf(input.units), row.role).platform) {
     throw new ForbiddenError(
       'A support role cannot use an AI client in an organisation',
       ERROR_CODES.mcpNotAllowed
@@ -149,6 +166,8 @@ export async function resolveMcpMember(
   ])
   const tenant = { id: row.tenant.id, name: row.tenant.name, slug: row.tenant.slug }
   const auth = await tenantAuthContext(cfg, {
+    units: input.units,
+    contracts: input.contracts,
     user: row.user,
     tenant,
     role: row.role,
@@ -158,6 +177,7 @@ export async function resolveMcpMember(
     domainSettings,
     sessionId: input.sessionId,
     isGlobalAdmin: false,
+    actorKind: 'mcp',
   })
   if (!auth.features.includes('mcp') || !settings.enabled) {
     throw new ForbiddenError(
@@ -169,7 +189,8 @@ export async function resolveMcpMember(
     !mayConnect(
       settings,
       row.role,
-      groups.map(g => g.id)
+      groups.map(g => g.id),
+      roleMatrixOf(input.units)
     )
   ) {
     throw new ForbiddenError(

@@ -21,7 +21,7 @@ export type ContentBlock =
  * the reasoning (and the cache) otherwise. Only the adapter that produced one reads `data`; every
  * other adapter drops it. It is never shown, persisted to chat history or counted as text.
  */
-export interface ReasoningBlock {
+interface ReasoningBlock {
   type: 'reasoning'
   provider: AiProvider
   data: unknown
@@ -47,7 +47,7 @@ export interface ToolDefinition {
   inputSchema: Record<string, unknown>
 }
 
-export type ToolChoice =
+type ToolChoice =
   | { type: 'auto' }
   | { type: 'none' }
   | { type: 'any' }
@@ -114,41 +114,6 @@ export interface EmbedResult {
 export interface RequestDefaults {
   serviceTier?: string | null
   thinking?: ThinkingSetting
-}
-
-/** One file handed to Workers AI Markdown Conversion. */
-export interface MarkdownDocumentInput {
-  name: string
-  blob: Blob
-}
-
-/** What `AI.toMarkdown` answers for one file — the platform's `ConversionResponse`, declared here so shared code never sees the global. */
-export type MarkdownConversion =
-  | { name: string; mimeType: string; format: 'markdown' | 'text'; tokens: number; data: string }
-  | { name: string; mimeType: string; format: 'error'; error: string }
-
-/**
- * The narrow slice of the `AI` binding the app needs (`Ai` in production, `RecordingAi` in tests):
- * `run` for the embeddings/chat adapters, `toMarkdown` for document conversion (uploads).
- */
-export interface WorkersAiBinding {
-  run(model: string, inputs: Record<string, unknown>): Promise<unknown>
-  toMarkdown?(document: MarkdownDocumentInput): Promise<MarkdownConversion>
-}
-
-/** The bindings the resolver may read. Optional: a Worker without `[ai]` still chats. */
-export interface AiEnv {
-  AI?: WorkersAiBinding | Ai
-}
-
-/** The conversion slice of the binding, or null when the Worker has no `[ai]` (or a stub without it). */
-export function markdownConverterOf(
-  env: AiEnv
-): ((document: MarkdownDocumentInput) => Promise<MarkdownConversion>) | null {
-  const ai = env.AI as WorkersAiBinding | undefined
-  if (!ai || typeof ai.toMarkdown !== 'function') return null
-  return document =>
-    (ai.toMarkdown as NonNullable<WorkersAiBinding['toMarkdown']>).call(ai, document)
 }
 
 /** Sum two usage reports (multi-turn loops report the total). */

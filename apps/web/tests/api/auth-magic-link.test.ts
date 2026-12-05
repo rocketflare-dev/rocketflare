@@ -7,7 +7,7 @@
 import { and, eq, isNull } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
 import { SESSION_COOKIE_NAME } from '@/api/auth/cookies'
-import { requestMagicLink } from '@/api/routes/auth/magic-link'
+import { requestMagicLink } from '@/api/auth/magic-link-sign-in'
 import { hashToken } from '@/api/utils/core/hash'
 import { randomToken } from '@/api/utils/core/ids'
 import { loadConfig } from '@/config'
@@ -28,6 +28,9 @@ import {
 import { setupTestDatabase } from '../helpers/db'
 import { json, request } from '../helpers/request'
 import { createTestEnv, RecordingSendEmail, type TestEnv } from '../mocks/bindings'
+
+// Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
+vi.stubEnv('TENANCY_MODE', 'multi')
 
 const db = setupTestDatabase()
 

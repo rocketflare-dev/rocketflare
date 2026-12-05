@@ -9,8 +9,8 @@
  */
 import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, vi } from 'vitest'
-import { runSweepLostRuns, SWEEP_STALE_MS } from '@/api/scheduled'
 import { requestInterrupt } from '@/api/services/agents/interrupts'
+import { agentDirectory } from '@/api/services/agents/registry'
 import {
   ATTEMPT_DEAD_MS,
   claimRun,
@@ -20,18 +20,29 @@ import {
   parkRun,
   requestCancel,
 } from '@/api/services/agents/runs'
+import { runSweepLostRuns, SWEEP_STALE_MS } from '@/api/services/agents/sweeps'
 import type { Logger } from '@/api/utils/core/logger'
 import { loadConfig } from '@/config'
 import { agentRuns } from '@/db/schema'
+import { kitRoles } from '@/permissions/roles'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
+import { testPlatform } from '../helpers/platform'
 import { itSweeps } from '../helpers/sweeps'
-import { createTestEnv, stubs, type TestEnv } from '../mocks/bindings'
+import { createTestEnv, stubs, type TestEnv, testRuns } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 // Every case backdates a run past the sweep's staleness: one sweep at a time across files.
 const sweepIt = (name: string, body: () => Promise<void>) => itSweeps(db, name, body)
+
+/** What the sweep announces a settle with: the env's queue and the app's units. */
+const sweepSettled = (env: TestEnv) => ({
+  jobs: testPlatform(env).jobs,
+  units: testHost.units,
+  logger: fakeLogger(),
+})
 
 function fakeLogger() {
   const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn(), child: () => log }
@@ -46,7 +57,9 @@ function workflowStub(env: TestEnv) {
 
 async function staleRun(env: TestEnv, options: { claim?: boolean } = { claim: true }) {
   const { user, tenant } = await createTestTenantWithUser(db, 'member')
-  const { run } = await enqueueRun(db, loadConfig(env), env, {
+  const { run } = await enqueueRun(db, loadConfig(env), testRuns(env), {
+    units: testHost.units,
+    agents: agentDirectory,
     tenantId: tenant.id,
     agentKey: FIXTURE_AGENT,
     input: { text: 'anything' },
@@ -90,7 +103,13 @@ describe('sweepLostRuns', () => {
     workflowStub(env).setStatus(waiting.run.id, { status: 'waiting' })
     workflowStub(env).setStatus(fresh.run.id, { status: 'errored' })
 
-    const result = await runSweepLostRuns(db, env, fakeLogger())
+    const result = await runSweepLostRuns(
+      db,
+      testRuns(env),
+      agentDirectory,
+      fakeLogger(),
+      sweepSettled(env)
+    )
 
     expect(await statusOf(errored.tenant.id, errored.run.id)).toBe('failed')
     expect((await getRun(db, errored.tenant.id, errored.run.id))?.error).toBe('boom')
@@ -107,7 +126,13 @@ describe('sweepLostRuns', () => {
     await db.update(agentRuns).set({ instanceId: null }).where(eq(agentRuns.id, run.id))
     await backdate(run.id)
 
-    const result = await runSweepLostRuns(db, env, fakeLogger())
+    const result = await runSweepLostRuns(
+      db,
+      testRuns(env),
+      agentDirectory,
+      fakeLogger(),
+      sweepSettled(env)
+    )
 
     expect(result.dispatched).toBeGreaterThanOrEqual(1)
     expect((await getRun(db, tenant.id, run.id))?.instanceId).toBe(run.id)
@@ -131,7 +156,7 @@ describe('sweepLostRuns', () => {
       await backdate(run.id)
     }
 
-    await runSweepLostRuns(db, env, fakeLogger())
+    await runSweepLostRuns(db, testRuns(env), agentDirectory, fakeLogger(), sweepSettled(env))
 
     expect(await statusOf(expired.tenant.id, expired.run.id)).toBe('cancelled')
     expect(await statusOf(inDate.tenant.id, inDate.run.id)).toBe('awaiting_input')
@@ -155,7 +180,15 @@ describe('cancel without a live attempt', () => {
     async () => {
       const { run, tenant } = await staleRun(env)
       await silence(run.id)
-      const settled = await requestCancel(db, tenant.id, run.id, undefined, env)
+      const settled = await requestCancel(
+        db,
+        tenant.id,
+        run.id,
+        undefined,
+        testRuns(env),
+        null,
+        kitRoles
+      )
       expect(settled?.status).toBe('cancelled')
       expect((await statusEvents(tenant.id, run.id)).at(-1)).toEqual({
         status: 'cancelled',
@@ -169,9 +202,15 @@ describe('cancel without a live attempt', () => {
     async () => {
       const { run, tenant } = await staleRun(env)
       await db.update(agentRuns).set({ updatedAt: new Date() }).where(eq(agentRuns.id, run.id))
-      expect((await requestCancel(db, tenant.id, run.id, undefined, env))?.status).toBe('running')
+      expect(
+        (await requestCancel(db, tenant.id, run.id, undefined, testRuns(env), null, kitRoles))
+          ?.status
+      ).toBe('running')
       expect(await statusEvents(tenant.id, run.id)).toEqual([])
-      expect((await requestCancel(db, tenant.id, run.id, undefined, env))?.status).toBe('cancelled')
+      expect(
+        (await requestCancel(db, tenant.id, run.id, undefined, testRuns(env), null, kitRoles))
+          ?.status
+      ).toBe('cancelled')
       expect((await statusEvents(tenant.id, run.id)).at(-1)).toEqual({
         status: 'cancelled',
         reason: 'forced',
@@ -182,7 +221,7 @@ describe('cancel without a live attempt', () => {
   sweepIt('a settle found by reconciling with the engine ends the log too', async () => {
     const { run, tenant } = await staleRun(env)
     workflowStub(env).setStatus(run.id, { status: 'terminated' })
-    await runSweepLostRuns(db, env, fakeLogger())
+    await runSweepLostRuns(db, testRuns(env), agentDirectory, fakeLogger(), sweepSettled(env))
     expect((await statusEvents(tenant.id, run.id)).at(-1)).toEqual({
       status: 'cancelled',
       reason: 'reconciled',

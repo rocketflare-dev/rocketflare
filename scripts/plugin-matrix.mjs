@@ -440,10 +440,23 @@ const output = (name, value) => {
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `${name}=${value}\n`)
 }
 
+/**
+ * Why `ref` cannot be the plugins ref, or null. Every job installs with `pnpm plugin add
+ * <repo>@<ref>`, from the kit ref under test, and that splits off a ref only when it holds no '/'
+ * or ':' (`splitRef` in `scripts/plugin.mjs`): `feature/x` would be read as part of the repository
+ * path, so the resolve step refuses it rather than let every job fail at the install.
+ */
+export function pluginsRefProblem(ref) {
+  if (!/[/:]/.test(ref)) return null
+  return `--plugins-ref '${ref}' contains '/' or ':', and \`pnpm plugin add <repo>@<ref>\` reads such a ref as part of the repository path; push a branch or tag without them (e.g. '${ref.replaceAll(/[/:]/g, '-')}') and pass that`
+}
+
 function cmdResolve(args) {
   const repo = typeof args['plugins-repo'] === 'string' ? args['plugins-repo'] : PLUGINS_REPO
   let ref =
     typeof args['plugins-ref'] === 'string' && args['plugins-ref'] ? args['plugins-ref'] : null
+  const refProblem = ref ? pluginsRefProblem(ref) : null
+  if (refProblem) throw new Error(refProblem)
   const git = (...a) =>
     execFileSync('git', a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
   const dir = mkdtempSync(path.join(tmpdir(), 'plugin-matrix-'))

@@ -1,11 +1,11 @@
 /**
  * `request(path, init?)` drives the real Hono app with test bindings and a collecting
  * ExecutionContext, then drains `waitUntil` so the per-request DB close (middleware/database.ts)
- * has completed before assertions run — the production path, no test hooks in src/.
+ * has completed before assertions run — the production path, no test hooks in src/. The app is the
+ * one the app hands the test kit (`./test-app.ts`).
  */
 
 import type { Hono } from 'hono'
-import { app } from '@/api/index'
 import type { AppEnv } from '@/api/types'
 import {
   createExecutionContext,
@@ -13,6 +13,15 @@ import {
   type TestEnv,
   waitOnExecutionContext,
 } from '../mocks/bindings'
+import { loadTestApp } from './test-app'
+
+/**
+ * Build the app now, over the units installed now (it is otherwise built at its first request), so
+ * a file that splices fixture units in (`withServerPlugins`) never becomes the set it is built over.
+ */
+export async function buildAppNow(): Promise<void> {
+  await (await loadTestApp()).buildApp()
+}
 
 export interface RequestOptions {
   /** Defaults to a fresh `createTestEnv()`. */
@@ -36,7 +45,7 @@ export async function request(
     headers.set('Content-Type', 'application/json')
     body = JSON.stringify(options.json)
   }
-  const target = options.app ?? app
+  const target = options.app ?? (await (await loadTestApp()).app())
   const res = await target.request(path, { ...init, headers, body }, env, ctx)
   await waitOnExecutionContext(ctx)
   return res

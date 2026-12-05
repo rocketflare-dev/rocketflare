@@ -150,7 +150,7 @@ describe('an answer over the size cap', () => {
     caller,
     cfg: loadConfig(mcpTestEnv()),
     db,
-    kv: undefined,
+    rateLimiter: null,
     logger: { warn: () => {}, debug: () => {} } as unknown as McpServerContext['logger'],
     tracer: noopTracer,
     defer: () => {},

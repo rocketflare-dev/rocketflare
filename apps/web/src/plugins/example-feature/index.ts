@@ -29,14 +29,14 @@ import {
 import type { ServerPlugin } from '@/plugins/api'
 import { requireFeature, toolCtx } from '@/plugins/api'
 import { exampleNoteStatsAgent, exampleNoteStatsPrompt } from './agents/note-stats'
-import { onTenantCreated, seedDemo } from './api/hooks'
-import { exampleFeaturePublicRouter } from './api/public'
-import { exampleFeatureRouter } from './api/routes'
-import { EXAMPLE_SSO_START_PATH } from './api/sso'
-import { EXAMPLE_SSO_METHOD_ID, exampleSsoPolicy } from './api/sso-policy'
+// The routes are scaffold, reached through their one mount; everything else here is engine.
+import { exampleFeaturePublicRouter, exampleFeatureRouter } from './api/mount'
 import { exampleNoteCreatedHandler } from './events/note-created'
 import { handleExamplePing } from './jobs/ping'
 import { exampleNoteEntityType } from './knowledge/entity-types'
+import { onTenantCreated, seedDemo } from './services/hooks'
+import { EXAMPLE_SSO_METHOD_ID, exampleSsoPolicy } from './services/sso-policy'
+import { EXAMPLE_SSO_START_PATH } from './shared'
 import { exampleAgentTools } from './tools/list-example-notes'
 
 export const exampleFeatureServer = {

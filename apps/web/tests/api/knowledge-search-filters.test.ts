@@ -9,8 +9,10 @@
  * date range and an empty list are 400s. Also: `lexical: 'no_terms'` when every query word is a
  * Postgres stopword, and the facets' reader-scoped `staleEmbeddings`.
  */
+
 import { documentFacetsSchema, searchResponseSchema } from '@rocketflare/shared/ai/embeddings'
 import { mentionedFactsResponseSchema } from '@rocketflare/shared/ai/knowledge-facts'
+import { contracts } from '@rocketflare/shared/contracts'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { ingestText } from '@/api/services/ai/ingest'
@@ -25,7 +27,9 @@ import {
   sessionCookieHeader,
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
 import { seedEntity, seedFact } from '../helpers/knowledge-facts'
+import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
 import { createTestEnv, type TestEnv } from '../mocks/bindings'
 
@@ -75,15 +79,21 @@ async function seed(
   input: { source: string; contentType: string; createdAt: string; groupIds?: string[] }
 ) {
   const cfg = loadConfig(env)
-  const { document } = await ingestText(db, cfg, env, {
-    tenantId: tenant,
-    userId: owner.userId,
-    title: `Warehouse ${key}`,
-    text: `Warehouse pallets note ${key}: stack the pallets two high in aisle ${key}.`,
-    source: input.source,
-    contentType: input.contentType,
-    ...(input.groupIds ? { visibility: 'groups' as const, groupIds: input.groupIds } : {}),
-  })
+  const { document } = await ingestText(
+    db,
+    cfg,
+    testPlatform(env),
+    {
+      tenantId: tenant,
+      userId: owner.userId,
+      title: `Warehouse ${key}`,
+      text: `Warehouse pallets note ${key}: stack the pallets two high in aisle ${key}.`,
+      source: input.source,
+      contentType: input.contentType,
+      ...(input.groupIds ? { visibility: 'groups' as const, groupIds: input.groupIds } : {}),
+    },
+    { units: testHost.units, contracts: testHost.contracts }
+  )
   await db
     .update(documents)
     .set({ createdAt: new Date(input.createdAt) })
@@ -245,7 +255,7 @@ describe('GET /api/knowledge/mentioned', () => {
   })
 
   it("answers the facts about the entities the query names, through the documents' visibility", async () => {
-    await setTenantOverride(db, 'knowledge-facts', tenantId, true, owner.userId)
+    await setTenantOverride(db, contracts, 'knowledge-facts', tenantId, true, owner.userId)
     const acme = await seedEntity(db, { tenantId, name: 'Acme Logistics' })
     await seedFact(db, {
       tenantId,

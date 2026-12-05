@@ -11,18 +11,19 @@
  *
  * The units are fixtures (`withServerPlugins`), not the example domains an app may delete.
  */
+
 import { Hono } from 'hono'
 import { describe, expect, it } from 'vitest'
 import { authMiddleware, unitMiddleware } from '@/api/middleware/auth'
 import { configMiddleware } from '@/api/middleware/config'
-import { databaseMiddleware } from '@/api/middleware/database'
 import { isAdminLevel } from '@/api/middleware/permissions'
 import { requestIdMiddleware, requestLogger } from '@/api/middleware/request-logger'
-import { pluginTools } from '@/api/services/agents/tools'
+import { pluginTools } from '@/api/services/ai/tools'
 import { authRequester, runRequester } from '@/api/services/member-ability'
 import type { AppEnv } from '@/api/types'
 import { loadConfig } from '@/config'
 import { domainGrants, groupMembers, groups, groupTypes } from '@/db/schema'
+import { kit } from '@/kit'
 import { abilityFromPackedRules, buildAbility, packRules } from '@/permissions'
 import { type RequestCtx, requestCtx, toolCtx } from '@/plugins/api'
 import type { AnyServerPlugin } from '@/plugins/server'
@@ -36,9 +37,19 @@ import {
   sessionCookieHeader,
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import {
+  testContractsMiddleware,
+  testDatabaseMiddleware,
+  testHost,
+  testUnitsMiddleware,
+} from '../helpers/entry-points'
 import { json, request } from '../helpers/request'
+import { withKitDefaultRoles } from '../helpers/roles'
 import { withServerPlugins } from '../helpers/server-plugins'
 import { createTestEnv } from '../mocks/bindings'
+
+// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
+withKitDefaultRoles()
 
 const A = 'grants-fixture-a'
 const B = 'grants-fixture-b'
@@ -81,7 +92,14 @@ const cfg = loadConfig(env)
  * handler calling A's public function with its own ctx: A's rule is `ctx.can` on A's subject.
  */
 const probe = new Hono<AppEnv>()
-probe.use('*', requestIdMiddleware, requestLogger, configMiddleware, databaseMiddleware)
+probe.use(
+  '*',
+  requestIdMiddleware,
+  requestLogger(loadConfig),
+  configMiddleware(loadConfig),
+  testDatabaseMiddleware
+)
+probe.use('*', testUnitsMiddleware, testContractsMiddleware)
 probe.use('/core/*', authMiddleware)
 probe.use('/a/*', authMiddleware, unitMiddleware(A))
 probe.use('/b/*', authMiddleware, unitMiddleware(B))
@@ -147,9 +165,11 @@ const grant = (tenantId: string, domain: string, groupId: string, role: 'admin' 
 describe('with no grants', () => {
   it('builds exactly the ability it built before, for every role', () => {
     for (const role of ['owner', 'admin', 'support', 'member'] as const) {
-      const before = packRules(buildAbility({ role, isGlobalAdmin: false, features: [] }))
+      const before = packRules(
+        buildAbility({ role, isGlobalAdmin: false, features: [] }, kit.units)
+      )
       const after = packRules(
-        buildAbility({ role, isGlobalAdmin: false, features: [], domainRoles: {} })
+        buildAbility({ role, isGlobalAdmin: false, features: [], domainRoles: {} }, kit.units)
       )
       expect(after).toEqual(before)
     }
@@ -259,14 +279,14 @@ describe('a grant', () => {
     const o = await org()
     const hr = await o.person('member')
     await grant(o.tenantId, A, await o.group('HR', [hr.userId]), 'admin')
-    const run = await runRequester(db, cfg, o.tenantId, hr.userId)
+    const run = await runRequester(db, cfg, testHost, o.tenantId, hr.userId)
     expect(run.can('manage', A_SUBJECT as never)).toBe(true)
     expect(run.can('manage', B_SUBJECT as never)).toBe(false)
     expect(run.requester?.isAdmin).toBe(false)
 
     const base = { db, cfg, env, scope: run.scope, can: run.can, requester: run.requester }
     for (const unit of [A, B]) {
-      await pluginTools({ shared: { id: unit }, tools: fixtureTools(unit) } as never, base as never)
+      await pluginTools({ id: unit, tools: fixtureTools(unit) } as never, base as never)
     }
     expect(seenTools.get(A)).toEqual({ unitRole: 'admin', isUnitAdmin: true })
     expect(seenTools.get(B)).toEqual({ unitRole: 'member', isUnitAdmin: false })
@@ -314,13 +334,16 @@ describe('isAdminLevel', () => {
     const o = await org()
     const hr = await o.person('member')
     await grant(o.tenantId, A, await o.group('HR', [hr.userId]), 'admin')
-    const requester = authRequester({
-      user: { id: hr.userId },
-      tenantUser: { role: 'member' },
-      isGlobalAdmin: false,
-      groups: [],
-      domainRoles: { [A]: 'admin' },
-    } as never)
+    const requester = authRequester(
+      {
+        user: { id: hr.userId },
+        tenantUser: { role: 'member' },
+        isGlobalAdmin: false,
+        groups: [],
+        domainRoles: { [A]: 'admin' },
+      } as never,
+      testHost.units
+    )
     expect(requester).toMatchObject({ isAdmin: false, domainRoles: { [A]: 'admin' } })
   })
 })

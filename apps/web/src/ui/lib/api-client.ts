@@ -14,12 +14,9 @@
  */
 
 import { type ApiErrorBody, apiErrorSchema } from '@rocketflare/shared/errors'
-import { confirmUploadPath, createUploadResponseSchema } from '@rocketflare/shared/uploads'
+import { pathOf } from '@rocketflare/shared/routes/contract'
 import type { z } from 'zod'
 import { showToast } from '../components/shared/Toast'
-
-// Re-export so hooks that fire a toast around a request need one import
-export { showToast }
 
 /** Thrown for every non-2xx response. `body` is the parsed error envelope. */
 export class ApiError extends Error {
@@ -93,12 +90,12 @@ export interface ApiRequestOptions<T = unknown> extends Omit<RequestInit, 'body'
   /** Show an error toast on failure (default: false for GET, true for mutations) */
   showErrorToast?: boolean
   /**
-   * @deprecated Toasts are for errors only: the kit never shows a success toast, the changed UI
+   * @deprecated No replacement: toasts are for errors only. The kit never shows a success toast, the changed UI
    * is the answer (a row that updates or goes, a form back to clean, a button saying "Copied").
    * Kept so a plugin that passes it still compiles; it will be removed in a later release.
    */
   showSuccessToast?: boolean
-  /** @deprecated See `showSuccessToast`. */
+  /** @deprecated No replacement: see `showSuccessToast`. */
   successMessage?: string
   /** Transform the error message before it is displayed */
   errorMessageTransform?: (message: string) => string
@@ -240,8 +237,6 @@ export const api = {
   postForm,
 }
 
-const UPLOADS_PATH = '/api/uploads'
-
 type UploadOptions<T> = ApiRequestOptions<T> & { fields?: Record<string, unknown> }
 
 /**
@@ -255,8 +250,9 @@ function upload<T>(target: string, file: File, options?: UploadOptions<T>): Prom
 /**
  * The 0.45 call: multipart `POST` of `form` to `url`, exactly as {@link postForm}.
  *
- * @deprecated Kept so a plugin UI posting to its own `uploadPaths` route keeps compiling. Move the
- * route to an `uploadTargets` entry and call `api.upload('<id>.<name>', file, { fields })`.
+ * @deprecated Use `api.upload` with a target. Kept so a plugin UI posting to its own `uploadPaths`
+ * route keeps compiling. Move the route to an `uploadTargets` entry and call
+ * `api.upload('<id>.<name>', file, { fields })`.
  */
 function upload<T>(url: string, form: FormData, options?: ApiRequestOptions<T>): Promise<T>
 function upload<T>(
@@ -275,7 +271,8 @@ function upload<T>(
  * The same cookie, `X-Requested-With` marker, error envelope and `schema` handling as every other
  * call; no JSON `Content-Type`, so the browser writes the multipart one. Errors toast.
  *
- * @deprecated Kept so a plugin that has not moved to `uploadTargets` keeps its upload page. Declare
+ * @deprecated Use `api.upload` with a target. Kept so a plugin that has not moved to
+ * `uploadTargets` keeps its upload page. Declare
  * an `uploadTargets` entry and call `api.upload('<id>.<name>', file, { fields })` instead. It goes
  * in a release that only removes deprecated API.
  */
@@ -290,10 +287,14 @@ async function directUpload<T>(
 ): Promise<T> {
   const { fields, ...rest } = options
   const toastOnError = rest.showErrorToast ?? true
-  const ticket = await request(UPLOADS_PATH, {
-    method: 'POST',
+  // The two calls are their routes' contracts (`@rocketflare/shared/routes/uploads`), built here
+  // rather than through `callRoute`, which is built on this client; loaded on the first upload, so
+  // the app's first page carries neither.
+  const { confirmUploadRoute, createUploadRoute } = await import('@/ui/lib/upload-routes')
+  const ticket = await request(pathOf(createUploadRoute), {
+    method: createUploadRoute.method,
     ...withBody({ target, name: file.name, contentType: file.type, size: file.size, fields }),
-    schema: createUploadResponseSchema,
+    schema: createUploadRoute.response,
     showErrorToast: toastOnError,
   })
   // No cookie: the URL is its own credential, and R2 is another origin.
@@ -312,8 +313,8 @@ async function directUpload<T>(
     if (toastOnError) showToast(error.message, 'error')
     throw error
   }
-  return request<T>(confirmUploadPath(ticket.uploadId), {
-    method: 'POST',
+  return request<T>(pathOf(confirmUploadRoute, { id: ticket.uploadId }), {
+    method: confirmUploadRoute.method,
     showErrorToast: true,
     ...rest,
   })

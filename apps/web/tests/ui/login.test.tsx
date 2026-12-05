@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { Route, Routes, useLocation } from 'react-router'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { useToastStore } from '@/ui/components/shared/Toast'
 import { overrideHardNavigateForTests } from '@/ui/lib/navigation'
 import Login, { LOGIN_ERROR_COPY } from '@/ui/pages/Login'
 import {
@@ -104,6 +105,69 @@ describe('Login', () => {
       redirectTo: '/settings',
     })
     expect(screen.getByText('someone@example.test')).toBeInTheDocument()
+  })
+
+  it('magic link refused: says why beside the form, sends no one to "check your email", and re-enables', async () => {
+    render('/login', ALL_METHODS, {
+      'POST /auth/magic-link/request': () =>
+        new Response(JSON.stringify({ error: 'Too many requests', statusCode: 429 }), {
+          status: 429,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+    })
+    const input = await screen.findByLabelText('Email address')
+    fireEvent.change(input, { target: { value: 'someone@example.test' } })
+    fireEvent.submit(input.closest('form') as HTMLFormElement)
+    expect(await screen.findByText('Too many requests')).toBeInTheDocument()
+    expect(screen.queryByText('Check your email')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Continue with Google' })).toBeEnabled()
+  })
+
+  it('dev quick login refused for another reason stays on the page with its buttons enabled', async () => {
+    render('/login', ALL_METHODS, {
+      'POST /auth/dev-login': () =>
+        new Response(JSON.stringify({ error: 'Nope', statusCode: 500 }), {
+          status: 500,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+    })
+    fireEvent.click(await screen.findByRole('button', { name: 'Global admin' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Global admin' })).toBeEnabled())
+    expect(hardNavigate).not.toHaveBeenCalled()
+  })
+
+  it('a refused magic link raises no toast', async () => {
+    render('/login', ALL_METHODS, {
+      'POST /auth/magic-link/request': () =>
+        new Response(JSON.stringify({ error: 'Too many requests', statusCode: 429 }), {
+          status: 429,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+    })
+    const input = await screen.findByLabelText('Email address')
+    fireEvent.change(input, { target: { value: 'someone@example.test' } })
+    fireEvent.submit(input.closest('form') as HTMLFormElement)
+    await screen.findByText('Too many requests')
+    expect(useToastStore.getState().toasts).toEqual([])
+  })
+
+  it('?as= does nothing for a reader already signed in', async () => {
+    const fetchMock = stubFetch({
+      '/auth/methods': ALL_METHODS,
+      'POST /auth/dev-login': makeSession(),
+    })
+    renderWithProviders(
+      <Routes>
+        <Route path="/login" element={<Login />} />
+        <Route path="*" element={<Where />} />
+      </Routes>,
+      { route: '/login?as=owner%40example.test', session: makeSession() }
+    )
+    expect(await screen.findByTestId('path')).toHaveTextContent('/')
+    await waitFor(() =>
+      expect(fetchMock.mock.calls.some(([u]) => String(u).endsWith('/auth/methods'))).toBe(true)
+    )
+    expect(fetchMock.mock.calls.some(([u]) => String(u).endsWith('/auth/dev-login'))).toBe(false)
   })
 
   it('dev quick login posts the seeded email and hard-navigates to returnUrl', async () => {

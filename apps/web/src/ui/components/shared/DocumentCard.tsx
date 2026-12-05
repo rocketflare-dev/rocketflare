@@ -21,7 +21,7 @@ const STATUS_LABELS: Record<DocumentCardData['status'], string> = {
   failed: 'Failed',
 }
 
-/** `.status-badge` tones from index.css. */
+/** `.status-badge` tones from styles/kit.css. */
 const STATUS_TONE: Record<DocumentCardData['status'], string> = {
   pending: 'pending',
   indexed: 'completed',

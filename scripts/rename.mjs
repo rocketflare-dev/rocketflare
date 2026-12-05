@@ -10,14 +10,16 @@
  * nine ordered replacement classes from `scripts/lib/rename-lib.mjs`, then checks and reports the
  * rows a rename cannot do blindly ("careful rows", the letters in `docs/ADAPTING.md`):
  *
- *   (a) the API-key display handles `API_KEY_PREFIX_LENGTH` / `REDACTED_KEY_CHARS` — fixed;
- *       `API_KEY_PREFIX` itself must come out as `<snake>_` — checked, warned
+ *   (a) the runtime names: `src/brand.ts` `slug` is WRITTEN (the server derives the jobs queue
+ *       and the API-key prefix from it), the CLI's `NAMES` must come out as the slug, `<UPPER>`,
+ *       `.<slug>` and `<snake>_` — checked, warned
  *   (b) `apps/web/migrations/**` names the RLS role — rename BEFORE the first migration — warned
  *   (c) the docker `container_name`s / volume — renamed, reported
  *   (d) staging names keep `-staging` — the parity test is the proof — reported
  *   (e) `--colour` turns the whole palette to the colour's hue, keeping every lightness — reported
  *   (f) the logo is a human choice (`APP_LOGO_URL`, `APP_FAVICON_URL`) — reported;
- *       `APP_TAGLINE` is set from the design
+ *       `APP_TAGLINE` is set from the design; `src/brand.ts` (the slug, the UI's fallback name and
+ *       tagline, the dev accounts' domain) is WRITTEN from the names, never translated (`applyBrand`)
  *
  * First it DELETES what only the kit is — every file under a `kitOnly` glob in `.rocketflare.json`
  * (the kit's own tests, workflows and maintainer scripts) — unwires their vitest project, and drops
@@ -51,27 +53,22 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { formatJson } from './lib/json-format.mjs'
 import {
-  API_KEY_HANDLE_MARGIN,
+  applyBrand,
   applyColour,
   applyReplacements,
   applyTagline,
+  BRAND_TS,
   CLASS_IDS,
+  CLI_TS,
+  cliNameMismatches,
   deriveNames,
   designTagline,
   isBinary,
   isExcluded,
   KIT,
-  KIT_MANIFEST_FILE,
   OPT_IN_IGNORED_PATHS,
   parseArgs,
-  prefixGuard,
-  REDACTED_KEY_MARGIN,
-  readIntConstant,
-  readStringConstant,
-  renameKitManifest,
   restartAppVersion,
-  rewriteIntConstant,
-  rewritePrefixComments,
   USAGE,
 } from './lib/rename-lib.mjs'
 import {
@@ -82,9 +79,7 @@ import {
 } from './lib/upgrade-lib.mjs'
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const HASH_TS = 'apps/web/src/api/utils/core/hash.ts'
-const CLI_CONFIG_TS = 'apps/cli/src/config.ts'
-const INDEX_CSS = 'apps/web/src/ui/index.css'
+const THEME_CSS = 'apps/web/src/ui/theme.css'
 const THEME_TOKENS_CSS = 'apps/web/src/shared/theme-tokens.css'
 const INDEX_HTML = 'apps/web/src/ui/index.html'
 const WRANGLER_TOMLS = ['apps/web/wrangler.toml', 'apps/web/wrangler.staging.toml']
@@ -267,7 +262,8 @@ function main(argv) {
   const rows = []
   const skippedBinary = []
   const edits = new Map() // rel → new content, written at the end
-  for (const rel of candidateFiles(new Set(kitOnly))) {
+  // The brand file is written from the names below (careful row f), never translated.
+  for (const rel of candidateFiles(new Set([...kitOnly, BRAND_TS]))) {
     const abs = path.join(REPO_ROOT, rel)
     const buf = readFileSync(abs)
     if (isBinary(buf)) {
@@ -275,11 +271,7 @@ function main(argv) {
       continue
     }
     const before = buf.toString('utf8')
-    // The Launch kit manifest keeps its `kit` block: it names the kit, not the app.
-    const result =
-      rel === KIT_MANIFEST_FILE
-        ? renameKitManifest(before, names)
-        : applyReplacements(before, names)
+    const result = applyReplacements(before, names)
     if (result.total === 0) continue
     rows.push({ rel, counts: result.counts, total: result.total })
     edits.set(rel, result.text)
@@ -325,68 +317,26 @@ function main(argv) {
 
   // ------------------------------------------------------------- careful rows
   const report = []
-  // (a) API-key display handles
+  // (a) the runtime names. The server's are derived from `src/brand.ts` `slug` (written below,
+  // with the rest of the brand); the CLI's entry passes its own, which the pass translated.
   {
-    const hash = current(HASH_TS)
-    const cli = current(CLI_CONFIG_TS)
-    const guard = prefixGuard(names, {
-      apiKeyPrefixLength: readIntConstant(hash, 'API_KEY_PREFIX_LENGTH'),
-      redactedKeyChars: readIntConstant(cli, 'REDACTED_KEY_CHARS'),
-    })
-    const a = guard.apiKeyPrefixLength
-    const r = guard.redactedKeyChars
-    if (a.current === null || r.current === null) {
-      report.push(
-        `(a) API-key handles: could not read API_KEY_PREFIX_LENGTH (${HASH_TS}) or REDACTED_KEY_CHARS ` +
-          `(${CLI_CONFIG_TS}) — set them to ${a.required} / ${r.required} by hand (prefix \`${guard.prefix}\` is ${guard.prefixLength} chars)`
-      )
-    } else {
-      if (a.change) {
-        edits.set(
-          HASH_TS,
-          rewriteIntConstant(
-            hash,
-            'API_KEY_PREFIX_LENGTH',
-            a.required,
-            guard.prefix,
-            API_KEY_HANDLE_MARGIN
-          )
-        )
-      }
-      if (r.change) {
-        edits.set(
-          CLI_CONFIG_TS,
-          rewritePrefixComments(
-            rewriteIntConstant(
-              cli,
-              'REDACTED_KEY_CHARS',
-              r.required,
-              guard.prefix,
-              REDACTED_KEY_MARGIN
-            ),
-            guard.prefix,
-            REDACTED_KEY_MARGIN
-          )
-        )
-      }
-      // The handle arithmetic assumes the key starts with exactly `<snake>_`; a prefix the pass
-      // renamed to anything else (the bare kit name becomes the hyphenated slug) breaks that.
-      const keyPrefix = readStringConstant(edits.get(HASH_TS) ?? hash, 'API_KEY_PREFIX')
-      if (keyPrefix !== guard.prefix) {
-        report.push(
-          `(a) WARNING: API_KEY_PREFIX in ${HASH_TS} reads ${keyPrefix === null ? 'as nothing' : `'${keyPrefix}'`}` +
-            ` after the rename, not '${guard.prefix}' — keys, handles and the key tests expect '${guard.prefix}'; set it by hand.`
-        )
-      }
-      const show = (label, v) =>
-        `${label} ${v.current}${v.change ? ` → ${v.required}` : ' (unchanged)'}`
-      report.push(
-        `(a) API-key handles for prefix \`${guard.prefix}\` (${guard.prefixLength} chars): ` +
-          `${show('API_KEY_PREFIX_LENGTH', a)} in ${HASH_TS}; ${show('REDACTED_KEY_CHARS', r)} in ${CLI_CONFIG_TS}` +
-          ` — set to prefix + ${API_KEY_HANDLE_MARGIN} / + ${REDACTED_KEY_MARGIN} so a listed key still shows token characters` +
-          ' (the CLI tests assume exactly prefix + 4). Existing keys keep working; only the display handle changes.'
-      )
-    }
+    const mismatches = existsSync(path.join(REPO_ROOT, CLI_TS))
+      ? cliNameMismatches(current(CLI_TS), names)
+      : []
+    report.push(
+      mismatches.length === 0
+        ? `(a) Runtime names: the jobs queue is \`${names.slug}-jobs\` and new API keys start ` +
+            `\`${names.prefix}\` (both from APP_SLUG, \`src/brand.ts\` \`slug\`); the CLI runs as ` +
+            `\`${names.slug}\`, reads ${names.upper}_*, keeps its config in ~/.${names.slug}. ` +
+            'Keys issued before keep working.'
+        : `(a) WARNING: the CLI's names in ${CLI_TS} read ` +
+            mismatches
+              .map(
+                m => `${m.field} ${m.got === null ? 'as nothing' : `'${m.got}'`} (want '${m.want}')`
+              )
+              .join(', ') +
+            ' — set them by hand.'
+    )
   }
   // (b) migrations / RLS role / EMBEDDING_DIM
   {
@@ -439,18 +389,18 @@ function main(argv) {
     const r = applyColour(
       {
         tokensCss: current(THEME_TOKENS_CSS),
-        indexCss: current(INDEX_CSS),
+        themeCss: current(THEME_CSS),
         html: current(INDEX_HTML),
       },
       names.colour
     )
     edits.set(THEME_TOKENS_CSS, r.tokensCss)
-    edits.set(INDEX_CSS, r.indexCss)
+    edits.set(THEME_CSS, r.themeCss)
     edits.set(INDEX_HTML, r.html)
     report.push(
       [
         `(e) Colour: the palette turned from hue ${r.from} to ${r.to} (${names.colour}) in ${THEME_TOKENS_CSS} + ` +
-          `${INDEX_CSS} (${r.cssReplacements} oklch() literals, each keeping its lightness and chroma; ` +
+          `${THEME_CSS} (${r.cssReplacements} oklch() literals, each keeping its lightness and chroma; ` +
           'the flare and the state colours keep their own hue)' +
           `${r.htmlReplaced ? `, and <meta name="theme-color"> in ${INDEX_HTML} is now ${r.primary}` : ''}. Left for you:`,
         ...r.manual.map(m => `      - ${m}`),
@@ -460,7 +410,7 @@ function main(argv) {
   } else {
     report.push(
       `(e) Colour: unchanged (no --colour). The palette is oklch() on one hue in ${THEME_TOKENS_CSS} + ` +
-        `${INDEX_CSS}; \`--colour <#hex|hue>\` turns it, docs/design/brand.css (\`/rf-design\`) sets the rest. ` +
+        `${THEME_CSS}; \`--colour <#hex|hue>\` turns it, docs/design/brand.css (\`/rf-design\`) sets the rest. ` +
         'After any change run `pnpm web test:ui` (contrast gate).'
     )
   }
@@ -468,7 +418,8 @@ function main(argv) {
   report.push(
     '(f) Logo: the app still shows the kit mark. Set APP_LOGO_URL and APP_FAVICON_URL in [vars] ' +
       'of both tomls (an https:// URL, or a path under apps/web/src/ui/public/ such as ' +
-      '/brand/logo.svg) — no code edit; the bundled mark stays as the fallback (not touched).'
+      '/brand/logo.svg) — no code edit; the bundled mark (apps/web/src/ui/brand/BrandMark.tsx, ' +
+      'the app’s own file) stays as the fallback (not touched).'
   )
   const design = existsSync(path.join(REPO_ROOT, DESIGN_JSON))
     ? (() => {
@@ -481,6 +432,25 @@ function main(argv) {
     : null
   const tagline = designTagline(design)
   const taglineSetIn = tagline ? setTagline(tagline, current, edits) : []
+  // The brand: the UI's fallback name and tagline, the dev accounts' domain — the names given.
+  let brandLine = `    Brand: ${BRAND_TS} is missing — the UI falls back to a neutral name.`
+  if (existsSync(path.join(REPO_ROOT, BRAND_TS))) {
+    const brand = applyBrand(current(BRAND_TS), {
+      slug: names.slug,
+      name: names.display,
+      tagline: tagline ?? undefined,
+      devAccountDomain: names.domain,
+    })
+    if (brand.source !== current(BRAND_TS)) edits.set(BRAND_TS, brand.source)
+    brandLine =
+      `    Brand: ${BRAND_TS} names ${names.display}` +
+      `${tagline ? ` with ${DESIGN_JSON}'s tagline` : ''}, and the seeded global admin is ` +
+      `admin@${names.domain} (the seed and the sign-in page's quick-login buttons both read it)` +
+      (brand.missing.length > 0
+        ? ` — WARNING: no ${brand.missing.join(', ')} field to set; set it by hand.`
+        : '.')
+  }
+  report.push(brandLine)
   report.push(
     `    Sign-in panel: ${
       taglineSetIn.length > 0
@@ -491,7 +461,7 @@ function main(argv) {
               ? ' (no APP_TAGLINE in the tomls to set)'
               : ` (no app.tagline in ${DESIGN_JSON})`
           } — write it in the product's words, in [vars] of both tomls`
-    }. The drawing (components/LoginArt.tsx) is the kit's rocket in your colours: replace it ` +
+    }. The drawing (apps/web/src/ui/brand/LoginArt.tsx) and the mark (ui/brand/BrandMark.tsx) are the kit's rocket in your colours: replace them ` +
       'with your own imagery, set LOGIN_PANEL_ART = "type" in [vars] for the name and ' +
       'tagline alone, or LOGIN_PANEL_ART = "none" for no panel if the app has no artwork of its own.'
   )
@@ -542,7 +512,7 @@ function main(argv) {
   )
   out('Careful rows (docs/ADAPTING.md §1):', ...report.map(r => `  ${r}`), '')
   out(
-    `Preserved as upstream: the rocketflare-dev org and its repos (the kit, plugins, the neon-proxy image, plugin CI), the kit website rocketflare.dev and its pages, ${KIT.preserved.join(', ')}. Not touched by design: ` +
+    `Preserved as upstream: the rocketflare-dev org and its repos (the kit, plugins, the neon-proxy image, plugin CI), the kit website rocketflare.dev and its pages, ${KIT.preserved.join(', ')}. Fixed in every app: the theme names ${KIT.fixed.join(', ')}. Not touched by design: ` +
       'LICENSE, the two svgs, this tool, ' +
       'the rf-adapt skill and .rocketflare.json (it names the kit, and gets an `app` block instead).',
     ''

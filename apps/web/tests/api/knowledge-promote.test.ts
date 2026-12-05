@@ -8,16 +8,18 @@
  * (`GET /entities/:id/promote-candidates`) and the facts block finding a domain row named in a
  * query with no staging entity behind it (`GET /mentioned`).
  */
+
 import {
   entityActionResponseSchema,
   entityCardSchema,
   mentionedFactsResponseSchema,
   promoteCandidatesResponseSchema,
 } from '@rocketflare/shared/ai/knowledge-facts'
+import { contracts } from '@rocketflare/shared/contracts'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { buildAgentTools } from '@/api/services/agents/tools'
+import { buildAgentTools } from '@/api/services/ai/tools'
 import { setTenantOverride } from '@/api/services/features'
 import { overrideKnowledgeEntityTypesForTests } from '@/api/services/knowledge/registry'
 import type { EntityTypeRegistration } from '@/api/services/knowledge/types'
@@ -31,12 +33,18 @@ import {
   sessionCookieHeader,
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
 import { seedDocument, seedEntity, seedFact } from '../helpers/knowledge-facts'
+import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
+import { withKitDefaultRoles } from '../helpers/roles'
 import { createTestEnv } from '../mocks/bindings'
 
+// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
+withKitDefaultRoles()
+
 const team: EntityTypeRegistration = {
-  type: 'team',
+  type: 'crm.team',
   label: 'Team',
   table: groups,
   labelColumn: groups.name,
@@ -73,7 +81,7 @@ beforeAll(async () => {
   adminId = user.id
   await linkUserToTenant(db, user.id, tenantId, 'admin')
   adminCookie = sessionCookieHeader(await createTestSession(db, user.id, tenantId))
-  await setTenantOverride(db, 'knowledge-facts', tenantId, true, user.id)
+  await setTenantOverride(db, contracts, 'knowledge-facts', tenantId, true, user.id)
   const [type] = await db.insert(groupTypes).values({ tenantId, name: 'Customers' }).returning()
   groupTypeId = type?.id ?? ''
   docId = (await seedDocument(db, { tenantId, title: 'Contract' })).id
@@ -85,16 +93,16 @@ describe('promote', () => {
     const held = await seedFact(db, {
       tenantId,
       entityKind: 'domain',
-      entityType: 'team',
+      entityType: 'crm.team',
       entityId: row.id,
       documentId: docId,
       value: 100,
       observedAt: new Date('2025-01-01T00:00:00Z'),
     })
-    const staging = await seedEntity(db, { tenantId, type: 'team', name: 'Brightside' })
+    const staging = await seedEntity(db, { tenantId, type: 'crm.team', name: 'Brightside' })
     const moved = await seedFact(db, {
       tenantId,
-      entityType: 'team',
+      entityType: 'crm.team',
       entityId: staging.id,
       documentId: docId,
       value: 120,
@@ -105,7 +113,7 @@ describe('promote', () => {
     const cardOf = async (id: string) =>
       entityCardSchema.parse(
         await json(
-          await request(`/api/knowledge/entities/team/${id}`, { headers: adminCookie }, { env })
+          await request(`/api/knowledge/entities/crm.team/${id}`, { headers: adminCookie }, { env })
         )
       )
     expect((await cardOf(staging.id)).entity.promotable).toBe(true)
@@ -115,8 +123,8 @@ describe('promote', () => {
     expect((await cardOf(staging.id)).entity.promotable).toBe(false)
     const body = entityActionResponseSchema.parse(await json(res))
     expect(body).toMatchObject({
-      entity: { promotedTo: { type: 'team', id: row.id } },
-      into: { kind: 'domain', type: 'team', id: row.id },
+      entity: { promotedTo: { type: 'crm.team', id: row.id } },
+      into: { kind: 'domain', type: 'crm.team', id: row.id },
       movedFacts: 1,
       recomputedKeys: ['monthly_fee_gbp'],
     })
@@ -138,7 +146,11 @@ describe('promote', () => {
     // The row's card: its label, the staging name as an alias, both facts.
     const card = entityCardSchema.parse(
       await json(
-        await request(`/api/knowledge/entities/team/${row.id}`, { headers: adminCookie }, { env })
+        await request(
+          `/api/knowledge/entities/crm.team/${row.id}`,
+          { headers: adminCookie },
+          { env }
+        )
       )
     )
     expect(card.entity).toMatchObject({
@@ -151,21 +163,28 @@ describe('promote', () => {
 
     // lookup_facts finds the row by the staging entity's name.
     const tools = await buildAgentTools({
+      units: testHost.units,
+      contracts: testHost.contracts,
       db,
       cfg,
       env,
+      platform: testPlatform(env),
       scope: { tenantId, userId: adminId, groupIds: [], bypass: true },
       features: ['knowledge-facts'],
     })
     const lookup = tools.find(t => t.name === 'lookup_facts')
     const result = JSON.parse((await lookup?.handler?.({ entity: 'Brightside' } as never)) ?? '{}')
-    expect(result.entities[0].entity).toMatchObject({ kind: 'domain', type: 'team', id: row.id })
+    expect(result.entities[0].entity).toMatchObject({
+      kind: 'domain',
+      type: 'crm.team',
+      id: row.id,
+    })
     expect(result.entities[0].facts).toHaveLength(2)
   })
 
   it('merge into a domain row is a promote', async () => {
     const row = await teamRow(tenantId, groupTypeId, 'Harbour View Dental')
-    const staging = await seedEntity(db, { tenantId, type: 'team', name: 'HVD' })
+    const staging = await seedEntity(db, { tenantId, type: 'crm.team', name: 'HVD' })
     const res = await post(`/api/knowledge/entities/${staging.id}/merge`, {
       into: { kind: 'domain', id: row.id },
     })
@@ -173,7 +192,7 @@ describe('promote', () => {
     const entity = await db.query.knowledgeEntities.findFirst({
       where: and(eq(knowledgeEntities.tenantId, tenantId), eq(knowledgeEntities.id, staging.id)),
     })
-    expect(entity).toMatchObject({ promotedType: 'team', promotedId: row.id, mergedInto: null })
+    expect(entity).toMatchObject({ promotedType: 'crm.team', promotedId: row.id, mergedInto: null })
   })
 
   it('refuses a row that does not exist, or exists in another tenant', async () => {
@@ -183,7 +202,7 @@ describe('promote', () => {
       .values({ tenantId: other.id, name: 'Customers' })
       .returning()
     const foreign = await teamRow(other.id, otherType?.id ?? '', 'Foreign Bakery')
-    const staging = await seedEntity(db, { tenantId, type: 'team', name: 'Foreign Bakery' })
+    const staging = await seedEntity(db, { tenantId, type: 'crm.team', name: 'Foreign Bakery' })
     for (const id of [crypto.randomUUID(), foreign.id]) {
       const res = await post(`/api/knowledge/entities/${staging.id}/promote`, { id })
       expect(res.status).toBe(400)
@@ -199,10 +218,10 @@ describe('promote', () => {
 describe('the Promote picker', () => {
   /** A staging entity is visible through its facts' documents, so each one gets a fact. */
   const stagingWithFact = async (name: string, reviewerUserId?: string) => {
-    const e = await seedEntity(db, { tenantId, type: 'team', name, reviewerUserId })
+    const e = await seedEntity(db, { tenantId, type: 'crm.team', name, reviewerUserId })
     await seedFact(db, {
       tenantId,
-      entityType: 'team',
+      entityType: 'crm.team',
       entityId: e.id,
       documentId: docId,
       value: 1,
@@ -273,7 +292,7 @@ describe("search_knowledge's facts block over domain rows", () => {
     await seedFact(db, {
       tenantId,
       entityKind: 'domain',
-      entityType: 'team',
+      entityType: 'crm.team',
       entityId: row.id,
       documentId: docId,
       value: 240,
@@ -289,7 +308,7 @@ describe("search_knowledge's facts block over domain rows", () => {
     await seedFact(db, {
       tenantId: other.id,
       entityKind: 'domain',
-      entityType: 'team',
+      entityType: 'crm.team',
       entityId: foreign.id,
       documentId: otherDoc.id,
       value: 999,
@@ -301,7 +320,7 @@ describe("search_knowledge's facts block over domain rows", () => {
     expect(body.entities.map(e => e.entity)).toEqual([
       expect.objectContaining({
         kind: 'domain',
-        type: 'team',
+        type: 'crm.team',
         id: row.id,
         name: 'Wrenfield Garden Centre',
       }),
@@ -315,7 +334,7 @@ describe("search_knowledge's facts block over domain rows", () => {
     await seedFact(db, {
       tenantId,
       entityKind: 'domain',
-      entityType: 'team',
+      entityType: 'crm.team',
       entityId: row.id,
       documentId: docId,
       value: 50,

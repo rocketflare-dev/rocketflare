@@ -6,7 +6,7 @@
  *     export const SERVER_PLUGINS = [approvalsServer] as const satisfies readonly AnyServerPlugin[]
  *
  * Read by `api/index.ts` (mounts), `utils/routes/api-prefixes.ts`, `utils/db/tenant-helpers.ts`,
- * `services/access.ts`, `services/groups.ts`, `routes/auth/sso.ts` (`ssoPolicy`),
+ * `services/access.ts`, `services/groups.ts`, `units/sso.ts` (`ssoPolicy`),
  * `scripts/seed.ts`, and the jobs, agents, prompts, permissions and scheduled registries.
  *
  * `SERVER_PLUGINS` is an `as const` TUPLE so those type-level derivations can read it; an EMPTY

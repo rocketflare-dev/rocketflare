@@ -69,6 +69,8 @@ export function unreleasedVerdict(
 export function findPluginManifests(root?: string, options?: { maxDepth?: number }): string[]
 
 export function deployable(root?: string): Deployability
+/** One warning per deploy toml without a live `[ai]` binding. */
+export function deployWarnings(root?: string): string[]
 
 /** The five facts `versionOnlyProblems` decides on — see `versionOnly` for how each is read. */
 export interface VersionOnlyFacts {
@@ -113,3 +115,18 @@ export function gatedDecision(input: {
   runs: (sha: string) => number | null
   versionOnly: () => VersionOnly
 }): { gated: boolean; reason: string }
+
+/**
+ * The export rule for a pull request (kit repository, a tree with `docs/ledger`): pushes each
+ * violation onto `problems`; null when the tree has no ledger or no ledger lib.
+ */
+export function checkUnreleasedExports(
+  root: string,
+  problems: string[],
+  options?: {
+    ledgerRef?: string | null
+    next?: string | null
+    gate?: typeof import('./lib/ledger-diff.mjs').ledgerGate
+    print?: (line: string) => void
+  }
+): Promise<import('./lib/ledger-diff.mjs').LedgerGateResult | null>

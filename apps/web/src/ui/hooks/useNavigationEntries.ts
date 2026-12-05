@@ -3,28 +3,33 @@
  * any other "go to" surface. Three sources, each filtered by the SAME guards that hide it
  * elsewhere (`useNavGuard`), so the list never offers a door the page would refuse:
  *
- * - the side navigation exactly as `SideNav` composes it (`composeNav` over `CORE_NAVIGATION` and
- *   every plugin's `nav` groups),
- * - the `/settings?tab=` tabs: the core ones (`pages/settings/tabs.ts`, the list `SettingsLayout`
- *   renders) and every plugin's `settingsTabs({ can })`, all behind the page's own `admin` guard,
- * - the Home quick links: every plugin's `homeLinks` and the core ones (Profile, Notifications…).
+ * - the side navigation exactly as `SideNav` composes it (`composeNav` over the app's nav and
+ *   every unit's `nav` groups),
+ * - the `/settings?tab=` tabs: the core ones (the assembly's `settings.tabs`, the list
+ *   `SettingsLayout` renders) and every unit's `settingsTabs({ can })`, all behind the page's own
+ *   guard (`settings.guard`),
+ * - the Home quick links: every unit's `homeLinks` and the core ones (`quickLinks`: Profile,
+ *   Notifications…).
+ *
+ * The sources are the app's assembly (`useKitUi()`); `navigationEntries` is the pure half, which
+ * takes them as an argument.
  *
  * The first entry for a path wins, so a quick link repeating a nav item is listed once. Order is
  * nav, then settings tabs, then quick links — a consumer ranks it however it likes.
  */
-import type { Actions, Subjects } from '@rocketflare/shared/permissions'
+import type { Actions, Subjects } from '@rocketflare/shared/kit/permissions'
 import { type ComponentType, useMemo } from 'react'
-import type { AnyUiPlugin } from '@/plugins/types'
+import type { PluginSettingsTab, QuickLink } from '@/ui/components/plugin-slots'
+import { type KitSettings, useKitUi } from '@/ui/lib/kit-ui'
 import {
-  CORE_NAVIGATION,
   composeNav,
   filterNavConfig,
   isNavGroup,
+  type NavConfig,
   type NavItem,
-} from '@/ui/components/SideNav'
-import { CORE_QUICK_LINKS } from '@/ui/pages/home-links'
-import { CORE_SETTINGS_TABS, SETTINGS_PAGE_GUARD, settingsTabPath } from '@/ui/pages/settings/tabs'
-import { uiUnits } from '@/units/ui'
+  type PluginNavGroup,
+} from '@/ui/lib/nav-config'
+import { settingsTabPath } from '@/ui/lib/settings-path'
 import { type NavGuard, useNavGuard } from './useNavGuard'
 import { usePermissions } from './usePermissions'
 
@@ -52,10 +57,32 @@ export interface NavigationChecks {
   can: (action: string, subject: string) => boolean
 }
 
-/** The list, pure: the plugins and the checks are passed in, so it is unit-tested directly. */
+/** What the list reads of a unit (`UiPlugin`): its id, nav groups, settings tabs and Home links. */
+export interface NavigationUnit {
+  readonly shared: { readonly id: string }
+  readonly nav?: readonly PluginNavGroup[]
+  readonly settingsTabs?: (ctx: {
+    can: (action: string, subject: string) => boolean
+  }) => PluginSettingsTab[]
+  readonly homeLinks?: readonly QuickLink[]
+}
+
+/** Where the list's kit entries come from: the app's nav, core settings tabs and quick links. */
+export interface NavigationSources {
+  /** The app's nav, before any unit's groups are spliced in (`KitUi.appNav`). */
+  readonly nav: NavConfig
+  readonly quickLinks: readonly QuickLink[]
+  readonly settings: KitSettings
+}
+
+/**
+ * The list, pure: the units, the checks and the sources are passed in, so it is unit-tested
+ * directly.
+ */
 export function navigationEntries(
-  plugins: readonly AnyUiPlugin[],
-  { canAccess, can }: NavigationChecks
+  plugins: readonly NavigationUnit[],
+  { canAccess, can }: NavigationChecks,
+  sources: NavigationSources
 ): NavigationEntry[] {
   const out: NavigationEntry[] = []
   const seen = new Set<string>()
@@ -71,7 +98,7 @@ export function navigationEntries(
     for (const g of p.nav ?? []) for (const i of g.items) owner.set(i, p.shared.id)
   const nav = filterNavConfig(
     composeNav(
-      CORE_NAVIGATION,
+      sources.nav,
       plugins.flatMap(p => p.nav ?? [])
     ),
     canAccess
@@ -91,9 +118,9 @@ export function navigationEntries(
   }
 
   // Settings tabs, only for someone who may open the page at all.
-  if (canAccess(SETTINGS_PAGE_GUARD)) {
-    const settingsIcon = CORE_SETTINGS_TABS[0]?.icon
-    for (const tab of CORE_SETTINGS_TABS) {
+  if (canAccess(sources.settings.guard)) {
+    const settingsIcon = sources.settings.tabs[0]?.icon
+    for (const tab of sources.settings.tabs) {
       if (!canAccess(tab.guard)) continue
       add({
         id: `settings:${tab.id}`,
@@ -124,7 +151,7 @@ export function navigationEntries(
   // Quick links: plugins' first, as Home shows them.
   const links = [
     ...plugins.flatMap(p => (p.homeLinks ?? []).map(l => ({ link: l, source: p.shared.id }))),
-    ...CORE_QUICK_LINKS.map(l => ({ link: l, source: 'kit' })),
+    ...sources.quickLinks.map(l => ({ link: l, source: 'kit' })),
   ]
   for (const { link, source } of links) {
     if (!canAccess(link.guard)) continue
@@ -141,16 +168,21 @@ export function navigationEntries(
   return out
 }
 
-/** `navigationEntries` for the signed-in reader and the installed plugins. */
+/** `navigationEntries` for the signed-in reader, over the app's assembly. */
 export function useNavigationEntries(): NavigationEntry[] {
+  const kitUi = useKitUi()
   const canAccess = useNavGuard()
   const { can } = usePermissions()
   return useMemo(
     () =>
-      navigationEntries(uiUnits, {
-        canAccess,
-        can: (action, subject) => can(action as Actions, subject as Subjects),
-      }),
-    [canAccess, can]
+      navigationEntries(
+        kitUi.units,
+        {
+          canAccess,
+          can: (action, subject) => can(action as Actions, subject as Subjects),
+        },
+        { nav: kitUi.appNav, quickLinks: kitUi.quickLinks, settings: kitUi.settings }
+      ),
+    [kitUi, canAccess, can]
   )
 }

@@ -9,11 +9,12 @@
  */
 import type { TestAiConfigRequest, TestAiConfigResponse } from '@rocketflare/shared/ai/config'
 import { and, eq } from 'drizzle-orm'
-import type { AppConfig } from '../../../config'
-import type { Database } from '../../../db/client'
-import { type AiConfigRow, aiConfigs } from '../../../db/schema'
+import { type AiConfigRow, aiConfigs } from '../../../db/schema/pkg/ai'
+import type { AiInferenceDatabase } from '../../../db/schema/pkg/ai-inference-database'
+import type { Platform } from '../../../platform/types'
 import { BadRequestError, NotFoundError } from '../../utils/core/errors'
 import { createChatClient, createEmbeddingsClient, type FetchLike } from './client'
+import type { AiConfig } from './config'
 import type { DecisionClient } from './decisions/types'
 import { createTypesafeClient } from './decisions/typesafe'
 import { AiError, describeAiError, normalizeAiError } from './errors'
@@ -30,7 +31,7 @@ import {
   embeddingsClientFromRow,
   rerankClientFromRow,
 } from './resolve'
-import type { AiEnv, ChatClient, EmbeddingsClient } from './types'
+import type { ChatClient, EmbeddingsClient } from './types'
 
 /** A test that hangs is worse than one that fails — the admin is watching a spinner. */
 export const PROBE_TIMEOUT_MS = 20_000
@@ -67,9 +68,9 @@ const DECISION_PROBE = {
 }
 
 async function candidateFor(
-  db: Database,
-  cfg: AppConfig,
-  env: AiEnv,
+  db: AiInferenceDatabase,
+  cfg: AiConfig,
+  platform: Pick<Platform, 'ai'>,
   tenantId: string,
   input: TestAiConfigRequest,
   fetchImpl?: FetchLike
@@ -84,7 +85,7 @@ async function candidateFor(
         scope: 'rerank',
         provider: row.provider,
         model: row.model,
-        rerank: await rerankClientFromRow(row, cfg, env, fetchImpl),
+        rerank: await rerankClientFromRow(row, cfg, platform, fetchImpl),
       }
     }
     if (row.scope === 'decisions') {
@@ -100,13 +101,13 @@ async function candidateFor(
           scope: 'chat',
           provider: row.provider,
           model: row.model,
-          chat: await chatClientFromRow(row, cfg, env, fetchImpl),
+          chat: await chatClientFromRow(row, cfg, platform, fetchImpl),
         }
       : {
           scope: 'embeddings',
           provider: row.provider,
           model: row.model,
-          embeddings: await embeddingsClientFromRow(row, cfg, env, fetchImpl),
+          embeddings: await embeddingsClientFromRow(row, cfg, platform, fetchImpl),
         }
   }
   if (!providerSupportsScope(input.provider, input.scope)) {
@@ -128,7 +129,7 @@ async function candidateFor(
       model: input.model,
       rerank:
         input.provider === 'workers_ai'
-          ? createWorkersAiRerankClient({ ai: env.AI, model: input.model })
+          ? createWorkersAiRerankClient({ ai: platform.ai, model: input.model })
           : createRerankClient({
               baseUrl: input.baseUrl,
               model: input.model,
@@ -157,13 +158,13 @@ async function candidateFor(
         scope: 'chat',
         provider: input.provider,
         model: input.model,
-        chat: createChatClient({ ...common, ai: env.AI }),
+        chat: createChatClient({ ...common, ai: platform.ai }),
       }
     : {
         scope: 'embeddings',
         provider: input.provider,
         model: input.model,
-        embeddings: createEmbeddingsClient({ ...common, model: input.model, ai: env.AI }),
+        embeddings: createEmbeddingsClient({ ...common, model: input.model, ai: platform.ai }),
       }
 }
 
@@ -172,16 +173,16 @@ async function candidateFor(
  * config id) or 400 (unsupported scope) escapes, before anything is called.
  */
 export async function testConfig(
-  db: Database,
-  cfg: AppConfig,
-  env: AiEnv,
+  db: AiInferenceDatabase,
+  cfg: AiConfig,
+  platform: Pick<Platform, 'ai'>,
   tenantId: string,
   input: TestAiConfigRequest,
   options: { fetch?: FetchLike; timeoutMs?: number } = {}
 ): Promise<TestAiConfigResponse> {
   let candidate: Candidate
   try {
-    candidate = await candidateFor(db, cfg, env, tenantId, input, options.fetch)
+    candidate = await candidateFor(db, cfg, platform, tenantId, input, options.fetch)
   } catch (caught) {
     const err =
       caught instanceof RerankError

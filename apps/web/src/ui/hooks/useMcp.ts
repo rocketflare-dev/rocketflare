@@ -9,25 +9,25 @@
  * `DELETE /:id`. A revoke refetches both lists — an admin revoking their own shows in both.
  */
 
+import type { UpdateMcpSettingsRequest } from '@rocketflare/shared/mcp'
 import {
-  type McpSettings,
-  mcpSettingsResponseSchema,
-  mcpSettingsSchema,
-  mcpToolListResponseSchema,
-  type UpdateMcpSettingsRequest,
-} from '@rocketflare/shared/mcp'
-import {
-  mcpConnectionListResponseSchema,
-  mcpRevokeAllResponseSchema,
-} from '@rocketflare/shared/oauth'
+  getMcpSettingsRoute,
+  listMcpConnectionsRoute,
+  listMcpToolsRoute,
+  listMyMcpConnectionsRoute,
+  revokeAllMcpConnectionsRoute,
+  revokeMcpConnectionRoute,
+  revokeMyMcpConnectionRoute,
+  updateMcpSettingsRoute,
+} from '@rocketflare/shared/routes/mcp'
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api } from '@/ui/lib/api-client'
 import { queryKeys } from '@/ui/lib/query-keys'
+import { callRoute } from '@/ui/lib/route-call'
 
 export function mcpSettingsQueryOptions() {
   return queryOptions({
     queryKey: queryKeys.mcp.settings,
-    queryFn: () => api.get('/api/mcp/settings', { schema: mcpSettingsResponseSchema }),
+    queryFn: () => callRoute(getMcpSettingsRoute, {}),
   })
 }
 
@@ -38,7 +38,7 @@ export function useMcpSettings() {
 export function mcpToolsQueryOptions() {
   return queryOptions({
     queryKey: queryKeys.mcp.tools,
-    queryFn: () => api.get('/api/mcp/tools', { schema: mcpToolListResponseSchema }),
+    queryFn: () => callRoute(listMcpToolsRoute, {}),
   })
 }
 
@@ -54,7 +54,7 @@ export function useUpdateMcpSettings() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (patch: UpdateMcpSettingsRequest) =>
-      api.put<McpSettings>('/api/mcp/settings', patch, { schema: mcpSettingsSchema }),
+      callRoute(updateMcpSettingsRoute, { body: patch }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.mcp.all }),
   })
 }
@@ -62,14 +62,14 @@ export function useUpdateMcpSettings() {
 export function useMcpConnections() {
   return useQuery({
     queryKey: queryKeys.mcp.connections,
-    queryFn: () => api.get('/api/mcp/connections', { schema: mcpConnectionListResponseSchema }),
+    queryFn: () => callRoute(listMcpConnectionsRoute, {}),
   })
 }
 
 export function useMyMcpConnections(enabled = true) {
   return useQuery({
     queryKey: queryKeys.mcp.myConnections,
-    queryFn: () => api.get('/api/mcp-connections', { schema: mcpConnectionListResponseSchema }),
+    queryFn: () => callRoute(listMyMcpConnectionsRoute, {}),
     enabled,
   })
 }
@@ -87,14 +87,10 @@ function useRefetchConnections() {
 export function useRevokeMcpConnection(as: 'tenant' | 'own') {
   const refetch = useRefetchConnections()
   return useMutation({
-    mutationFn: (id: string) =>
-      api.delete(
-        as === 'tenant' ? `/api/mcp/connections/${id}` : `/api/mcp-connections/${id}`,
-        undefined,
-        {
-          showErrorToast: true,
-        }
-      ),
+    mutationFn: (id: string): Promise<unknown> =>
+      as === 'tenant'
+        ? callRoute(revokeMcpConnectionRoute, { params: { id } }, { showErrorToast: true })
+        : callRoute(revokeMyMcpConnectionRoute, { params: { id } }, { showErrorToast: true }),
     onSuccess: refetch,
   })
 }
@@ -102,11 +98,7 @@ export function useRevokeMcpConnection(as: 'tenant' | 'own') {
 export function useRevokeAllMcpConnections() {
   const refetch = useRefetchConnections()
   return useMutation({
-    mutationFn: () =>
-      api.post('/api/mcp/connections/revoke-all', undefined, {
-        schema: mcpRevokeAllResponseSchema,
-        showErrorToast: true,
-      }),
+    mutationFn: () => callRoute(revokeAllMcpConnectionsRoute, {}, { showErrorToast: true }),
     onSuccess: refetch,
   })
 }

@@ -176,12 +176,12 @@ describe('retrieval scorers', () => {
 
 describe('fact scorers', () => {
   const index = entityIndex([
-    { entityType: 'customer', name: 'Harbour View Dental', aliases: ['HVD'] },
+    { entityType: 'example-sales.customer', name: 'Harbour View Dental', aliases: ['HVD'] },
   ])
   const planted = [
     {
       id: 'f1',
-      entityType: 'customer',
+      entityType: 'example-sales.customer',
       entity: 'Harbour View Dental',
       key: 'monthly_fee_gbp',
       value: 95,
@@ -189,7 +189,7 @@ describe('fact scorers', () => {
     },
     {
       id: 'f2',
-      entityType: 'customer',
+      entityType: 'example-sales.customer',
       entity: 'Harbour View Dental',
       key: 'service_plan',
       value: 'Premium',
@@ -197,7 +197,7 @@ describe('fact scorers', () => {
     },
     {
       id: 'f3',
-      entityType: 'customer',
+      entityType: 'example-sales.customer',
       entity: 'Harbour View Dental',
       key: 'monthly_fee_gbp',
       value: 110,
@@ -216,10 +216,22 @@ describe('fact scorers', () => {
 
   it('matches through aliases, per document, each planted fact once', () => {
     const extracted = [
-      { entityType: 'customer', entity: 'hvd', key: 'monthly_fee_gbp', value: '95', doc: 'd1' },
-      { entityType: 'customer', entity: 'HVD', key: 'monthly_fee_gbp', value: 95, doc: 'd1' },
       {
-        entityType: 'customer',
+        entityType: 'example-sales.customer',
+        entity: 'hvd',
+        key: 'monthly_fee_gbp',
+        value: '95',
+        doc: 'd1',
+      },
+      {
+        entityType: 'example-sales.customer',
+        entity: 'HVD',
+        key: 'monthly_fee_gbp',
+        value: 95,
+        doc: 'd1',
+      },
+      {
+        entityType: 'example-sales.customer',
         entity: 'Harbour View Dental',
         key: 'monthly_fee_gbp',
         value: 110,

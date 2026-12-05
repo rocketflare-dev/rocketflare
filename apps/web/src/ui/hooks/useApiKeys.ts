@@ -1,10 +1,14 @@
 /** Tenant API keys. The plaintext exists only in the create response — show it once. */
 import {
-  apiKeySchema,
+  type ApiKeyScope,
   type CreateApiKeyRequest,
-  createApiKeyResponseSchema,
+  createApiKeyRequestSchema,
 } from '@rocketflare/shared/api-keys'
-import { paginatedResponse } from '@rocketflare/shared/pagination'
+import {
+  createApiKeyRoute,
+  listApiKeysRoute,
+  revokeApiKeyRoute,
+} from '@rocketflare/shared/routes/keys'
 import {
   keepPreviousData,
   queryOptions,
@@ -12,10 +16,13 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
-import { api } from '@/ui/lib/api-client'
-import { cleanFilters, queryKeys, toSearchParams } from '@/ui/lib/query-keys'
+import { type FormEvent, useState } from 'react'
+import { fieldErrorFor } from '@/ui/components/shared'
+import { cleanFilters, queryKeys } from '@/ui/lib/query-keys'
+import { callRoute } from '@/ui/lib/route-call'
 
-export const apiKeysResponseSchema = paginatedResponse(apiKeySchema)
+/** The page member of the contract's answer: this server always pages. */
+const apiKeysResponseSchema = listApiKeysRoute.response.options[1]
 
 export interface ApiKeysFilters {
   page?: number
@@ -26,7 +33,7 @@ export function apiKeysQueryOptions(filters: ApiKeysFilters = {}) {
   return queryOptions({
     queryKey: [...queryKeys.keys.all, cleanFilters(filters)] as const,
     queryFn: () =>
-      api.get(`/api/keys${toSearchParams(filters)}`, { schema: apiKeysResponseSchema }),
+      callRoute(listApiKeysRoute, { query: filters }, { schema: apiKeysResponseSchema }),
     placeholderData: keepPreviousData,
   })
 }
@@ -38,8 +45,7 @@ export function useApiKeys(filters: ApiKeysFilters = {}) {
 export function useCreateApiKey() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (body: CreateApiKeyRequest) =>
-      api.post('/api/keys', body, { schema: createApiKeyResponseSchema }),
+    mutationFn: (body: CreateApiKeyRequest) => callRoute(createApiKeyRoute, { body }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.keys.all }),
   })
 }
@@ -47,7 +53,60 @@ export function useCreateApiKey() {
 export function useRevokeApiKey() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (id: string) => api.delete(`/api/keys/${id}`),
+    mutationFn: (id: string): Promise<unknown> => callRoute(revokeApiKeyRoute, { params: { id } }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.keys.all }),
   })
+}
+
+const DEFAULT_SCOPES: ApiKeyScope[] = ['read', 'write']
+
+/**
+ * The create-key form: name, scopes (read and write by default), an optional expiry date, checked
+ * with `createApiKeyRequestSchema` before it is sent. `plaintext` is the new key from the create
+ * answer: the only time it exists, so the screen shows it once. `reset()` empties everything.
+ */
+export function useCreateApiKeyForm() {
+  const create = useCreateApiKey()
+  const [name, setName] = useState('')
+  const [scopes, setScopes] = useState<ApiKeyScope[]>(DEFAULT_SCOPES)
+  const [expiresAt, setExpiresAt] = useState('')
+  const [issues, setIssues] = useState<{ path: PropertyKey[]; message: string }[]>()
+  const [plaintext, setPlaintext] = useState<string | null>(null)
+
+  const reset = () => {
+    setName('')
+    setScopes(DEFAULT_SCOPES)
+    setExpiresAt('')
+    setIssues(undefined)
+    setPlaintext(null)
+  }
+
+  const toggleScope = (scope: ApiKeyScope) =>
+    setScopes(prev => (prev.includes(scope) ? prev.filter(s => s !== scope) : [...prev, scope]))
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    const parsed = createApiKeyRequestSchema.safeParse({
+      name,
+      scopes,
+      expiresAt: expiresAt ? new Date(expiresAt) : null,
+    })
+    if (!parsed.success) return setIssues(parsed.error.issues)
+    setIssues(undefined)
+    create.mutate(parsed.data, { onSuccess: result => setPlaintext(result.key) })
+  }
+
+  return {
+    name,
+    setName,
+    scopes,
+    toggleScope,
+    expiresAt,
+    setExpiresAt,
+    plaintext,
+    submit,
+    reset,
+    pending: create.isPending,
+    err: (field: string) => fieldErrorFor(issues, field),
+  }
 }

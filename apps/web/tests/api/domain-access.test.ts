@@ -24,14 +24,13 @@ import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { authMiddleware, unitDoorMiddleware, unitMiddleware } from '@/api/middleware/auth'
 import { configMiddleware } from '@/api/middleware/config'
-import { databaseMiddleware } from '@/api/middleware/database'
 import { errorHandler } from '@/api/middleware/error-handler'
 import { mountPublicRoutes } from '@/api/middleware/public-mounts'
 import { requestIdMiddleware, requestLogger } from '@/api/middleware/request-logger'
-import { unitMayRun } from '@/api/queues/jobs'
-import { dispatchScheduled, type ScheduledTask, UnitTaskUndeclaredError } from '@/api/scheduled'
+import { jobDispatchOf, unitMayRun } from '@/api/queues/jobs'
+import { type ScheduledTask, UnitTaskUndeclaredError } from '@/api/scheduled'
 import { recipientsFor } from '@/api/services/agents/hitl'
-import { buildAgentTools } from '@/api/services/agents/tools'
+import { buildAgentTools } from '@/api/services/ai/tools'
 import { runUnitToggledHooks } from '@/api/services/domain-settings'
 import { authRequester, runRequester } from '@/api/services/member-ability'
 import { readPublicSiteSwitch } from '@/api/services/public-site-switch'
@@ -39,7 +38,8 @@ import type { AppEnv } from '@/api/types'
 import { loggerFor } from '@/api/utils/core/logger'
 import { loadConfig } from '@/config'
 import { domainGrants, domainSettings, groupMembers, groups, groupTypes } from '@/db/schema'
-import { resolveOpenDomains } from '@/permissions'
+import { kit } from '@/kit'
+import { kitRoles, resolveOpenDomains } from '@/permissions'
 import {
   createRouter,
   DomainUnavailableError,
@@ -64,9 +64,29 @@ import {
   sessionCookieHeader,
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import {
+  runCron,
+  testContractsMiddleware,
+  testDatabaseMiddleware,
+  testHost,
+  testUnitsMiddleware,
+} from '../helpers/entry-points'
+import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
+import { withKitDefaultRoles } from '../helpers/roles'
 import { withServerPlugins } from '../helpers/server-plugins'
-import { createExecutionContext, createTestEnv, waitOnExecutionContext } from '../mocks/bindings'
+import {
+  createExecutionContext,
+  createTestEnv,
+  stubs,
+  waitOnExecutionContext,
+} from '../mocks/bindings'
+
+// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
+withKitDefaultRoles()
+
+// Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
+vi.stubEnv('TENANCY_MODE', 'multi')
 
 /** "HR": the unit others read from. "Sales": reads A through A's public function. */
 const A = 'access-fixture-a'
@@ -85,13 +105,18 @@ const A_TASK: ScheduledTask = {
   },
 }
 const plainRan: string[] = []
-/** Neither per-tenant nor `allTenants`: refused while A is off anywhere. */
-const A_PLAIN: ScheduledTask = {
+/**
+ * Neither per-tenant nor `allTenants` — which the type refuses, so only a cast (or an untyped
+ * JavaScript unit) can make one: refused while A is off anywhere.
+ */
+const A_PLAIN = {
   name: 'access-fixture-a-plain',
   async run() {
     plainRan.push('ran')
   },
-}
+} as unknown as ScheduledTask
+/** The job dispatch over the app's units, fixtures included, as the consumer builds it. */
+const jobs = () => jobDispatchOf(kit.units)
 const perTenantRan: string[] = []
 const A_PER_TENANT = perTenantTask('access-fixture-a-each', async ({ tenantId }) => {
   perTenantRan.push(tenantId)
@@ -134,6 +159,12 @@ function fixtureUnit(id: string, subject: string, dependsOn: string[] = []) {
       }),
     ],
     ...(id === A && {
+      // A serves a cached public site (on no host), so switching it moves the kit's kill switch.
+      publicSites: {
+        hosts: () => [],
+        router: createRouter(),
+        cache: { generation: async () => 'g', ttlSeconds: 60 },
+      },
       hooks: {
         onUnitToggled: async (_db: unknown, tenantId: string, enabled: boolean) => {
           toggled.push({ tenantId, enabled })
@@ -165,7 +196,14 @@ const aPublicManage = definePublic(A, async (ctx: Pick<RequestCtx, 'db' | 'tenan
  */
 const probe = new Hono<AppEnv>()
 probe.onError(errorHandler)
-probe.use('*', requestIdMiddleware, requestLogger, configMiddleware, databaseMiddleware)
+probe.use(
+  '*',
+  requestIdMiddleware,
+  requestLogger(loadConfig),
+  configMiddleware(loadConfig),
+  testDatabaseMiddleware
+)
+probe.use('*', testUnitsMiddleware, testContractsMiddleware)
 // A's public mount, through the host's own wiring (the stamp `publicCtx` reads).
 mountPublicRoutes(probe, [[`/api/hooks/${A}`, hooks]])
 probe.use('/core/*', authMiddleware)
@@ -223,11 +261,14 @@ async function org() {
 }
 
 const toolNames = async (tenantId: string, userId: string) => {
-  const run = await runRequester(db, cfg, tenantId, userId)
+  const run = await runRequester(db, cfg, testHost, tenantId, userId)
   const tools = await buildAgentTools({
+    units: testHost.units,
+    contracts: testHost.contracts,
     db,
     cfg,
     env,
+    platform: testPlatform(env),
     scope: run.scope,
     can: run.can,
     features: [],
@@ -275,7 +316,7 @@ describe('with no domain settings', () => {
     const { key } = await createTestApiKey(db, o.tenantId, member.userId, { scopes: ['*'] })
     expect((await get('/a/ping', bearerHeader(key))).status).toBe(200)
     // The requester carries no list at all, so it is exactly what it was before.
-    const run = await runRequester(db, cfg, o.tenantId, member.userId)
+    const run = await runRequester(db, cfg, testHost, o.tenantId, member.userId)
     expect(run.requester).not.toHaveProperty('domains')
     expect(await toolNames(o.tenantId, member.userId)).toEqual([A_TOOL, B_TOOL])
   })
@@ -314,14 +355,17 @@ describe('a unit restricted to groups', () => {
     }
     // The MCP and chat requester carries the same list.
     expect(
-      authRequester({
-        user: { id: hr.userId },
-        tenantUser: { role: 'member' },
-        isGlobalAdmin: false,
-        groups: [],
-        domainRoles: {},
-        domains: [B],
-      } as never)
+      authRequester(
+        {
+          user: { id: hr.userId },
+          tenantUser: { role: 'member' },
+          isGlobalAdmin: false,
+          groups: [],
+          domainRoles: {},
+          domains: [B],
+        } as never,
+        testHost.units
+      )
     ).toMatchObject({ domains: [B] })
   })
 })
@@ -338,9 +382,12 @@ describe('the kill switch', () => {
     expect(await toolNames(o.tenantId, owner.userId)).toEqual([B_TOOL])
     // A system run's tools leave it out when the caller says it is off.
     const system = await buildAgentTools({
+      units: testHost.units,
+      contracts: testHost.contracts,
       db,
       cfg,
       env,
+      platform: testPlatform(env),
       scope: { tenantId: o.tenantId, userId: null, groupIds: [], bypass: false },
       can: () => false,
       features: [],
@@ -354,18 +401,24 @@ describe('the kill switch', () => {
     const off = await org()
     await off.set(A, { enabled: false })
     const job = (tenantId: string) => ({ type: A_JOB, payload: { tenantId } }) as never
-    expect(await unitMayRun(db, job(on.tenantId))).toBe(true)
-    expect(await unitMayRun(db, job(off.tenantId))).toBe(false)
+    expect(await unitMayRun(db, job(on.tenantId), jobs())).toBe(true)
+    expect(await unitMayRun(db, job(off.tenantId), jobs())).toBe(false)
     // A core job type is never the switch's business.
     expect(
-      await unitMayRun(db, { type: 'email.send', payload: { tenantId: off.tenantId } } as never)
+      await unitMayRun(
+        db,
+        { type: 'email.send', payload: { tenantId: off.tenantId } } as never,
+        jobs()
+      )
     ).toBe(true)
 
     cronRan.length = 0
     perTenantRan.length = 0
     const ctx = createExecutionContext()
-    const reports = await dispatchScheduled('* * * * *', env, ctx, {
-      '* * * * *': [A_TASK, A_PER_TENANT],
+    const reports = await runCron('* * * * *', env, ctx, {
+      unit: A,
+      tasks: [A_TASK.name, A_PER_TENANT.name],
+      tenants: [on.tenantId, off.tenantId],
     })
     await waitOnExecutionContext(ctx)
     expect(reports.map(r => r.status)).toEqual(['ok', 'ok'])
@@ -378,13 +431,34 @@ describe('the kill switch', () => {
     expect(perTenantRan).not.toContain(off.tenantId)
   })
 
+  it('skips the unit’s per-tenant task only for the organisation that turned it off', async () => {
+    // No registry handed in: the tick derives its table from `kit.units`, which sees this file's
+    // fixture units exactly as it sees an installed plugin. Not narrowed to organisations: the
+    // all-organisations task is asserted to be told exactly the one where A is off.
+    await db.delete(domainSettings).where(eq(domainSettings.domain, A))
+    const on = await org()
+    const off = await org()
+    await off.set(A, { enabled: false })
+    cronRan.length = 0
+    perTenantRan.length = 0
+    const ctx = createExecutionContext()
+    const reports = await runCron('* * * * *', env, ctx, { unit: A })
+    await waitOnExecutionContext(ctx)
+    const status = Object.fromEntries(reports.map(r => [r.task, r.status]))
+    // The per-tenant task and the all-tenants one both run: one organisation's switch refuses
+    // neither for every organisation.
+    expect(status[A_PER_TENANT.name]).toBe('ok')
+    expect(status[A_TASK.name]).toBe('ok')
+    expect(perTenantRan).toContain(on.tenantId)
+    expect(perTenantRan).not.toContain(off.tenantId)
+    expect(cronRan[0]?.split(',')).toEqual([off.tenantId])
+  })
+
   it('refuses a plain cron task of the unit while it is off for any organisation', async () => {
     const run = async () => {
       plainRan.length = 0
       const ctx = createExecutionContext()
-      const reports = await dispatchScheduled('* * * * *', env, ctx, {
-        '* * * * *': [A_PLAIN],
-      })
+      const reports = await runCron('* * * * *', env, ctx, { unit: A, tasks: [A_PLAIN.name] })
       await waitOnExecutionContext(ctx)
       return reports
     }
@@ -438,7 +512,15 @@ describe('the kill switch', () => {
     expect(consentOff.status).toBe(404)
 
     // And so does every identity provisioning method that takes the organisation.
-    const plugin = { db, config: cfg, env, logger: loggerFor(cfg, { test: 'domain-access' }) }
+    const plugin = {
+      db,
+      config: cfg,
+      env,
+      logger: loggerFor(cfg, { test: 'domain-access' }),
+      platform: testPlatform(env),
+      units: testHost.units,
+      contracts: testHost.contracts,
+    }
     await expect(
       provisionFor(plugin, A).setMembership({
         tenantId: off.tenantId,
@@ -494,11 +576,13 @@ describe('an ask', () => {
     await o.grant(A, await o.group('HR', [hrMember.userId]), 'member')
     const ask = { assigneeUserIds: [], assigneeGroupIds: [] } as never
     const run = { tenantId: o.tenantId, requestedByUserId: null }
-    expect((await recipientsFor(db, { ...run, domain: A }, 'admin', ask)).sort()).toEqual(
+    expect((await recipientsFor(db, { ...run, domain: A }, 'admin', ask, kitRoles)).sort()).toEqual(
       [owner.userId, hrAdmin.userId].sort()
     )
-    expect(await recipientsFor(db, { ...run, domain: B }, 'admin', ask)).toEqual([owner.userId])
-    expect(await recipientsFor(db, { ...run, domain: 'core' }, 'admin', ask)).toEqual([
+    expect(await recipientsFor(db, { ...run, domain: B }, 'admin', ask, kitRoles)).toEqual([
+      owner.userId,
+    ])
+    expect(await recipientsFor(db, { ...run, domain: 'core' }, 'admin', ask, kitRoles)).toEqual([
       owner.userId,
     ])
   })
@@ -534,16 +618,23 @@ describe('/api/domain-grants settings', () => {
       enabled: true,
     })
     expect((await get('/a/ping', member.cookie)).status).toBe(404)
+    const switchOf = () => stubs(env).kv.get(`public-site-switch:${A}`)
+    const before = await switchOf()
     expect(await json(await patch({ enabled: false }))).toMatchObject({
       access: 'groups',
       enabled: false,
     })
+    // The switch moved: the kit's public-site cache for A is passed over from now on.
+    const afterOff = await switchOf()
+    expect(afterOff).not.toBeNull()
+    expect(afterOff).not.toBe(before)
     expect((await get('/a/ping', admin.cookie)).status).toBe(404)
     expect(await json(await patch({ access: 'tenant', enabled: true }))).toMatchObject({
       access: 'tenant',
       enabled: true,
     })
     expect((await get('/a/ping', member.cookie)).status).toBe(200)
+    expect(await switchOf()).not.toBe(afterOff)
     // The unit heard each time its switch moved here, and only then (not the mode-only change).
     expect(toggled.filter(t => t.tenantId === o.tenantId)).toEqual([
       { tenantId: o.tenantId, enabled: false },
@@ -579,8 +670,11 @@ describe('runUnitToggledHooks', () => {
   it('invalidates the kit’s public-site cache for a unit that declares one, then runs its hook, swallowing a failure', async () => {
     const o = await org()
     const kvEnv = createTestEnv()
+    const kvPlatform = testPlatform(kvEnv)
     const heard: boolean[] = []
     const site = {
+      id: 'toggle-site',
+      kind: 'plugin',
       shared: { id: 'toggle-site' },
       publicSites: { cache: { generation: async () => 'g', ttlSeconds: 60 } },
       hooks: {
@@ -590,19 +684,24 @@ describe('runUnitToggledHooks', () => {
         },
       },
     } as unknown as ServerUnit
-    const plain = { shared: { id: 'toggle-plain' } } as unknown as ServerUnit
+    const plain = {
+      id: 'toggle-plain',
+      kind: 'plugin',
+      shared: { id: 'toggle-plain' },
+    } as unknown as ServerUnit
     const units = [site, plain]
     const warn = vi.fn()
 
-    expect(await readPublicSiteSwitch(kvEnv, 'toggle-site')).toBeNull()
+    expect(await readPublicSiteSwitch(kvPlatform.publicSiteSwitches, 'toggle-site')).toBeNull()
     await runUnitToggledHooks(
       db,
       { tenantId: o.tenantId, unitId: 'toggle-site', enabled: false },
+      units,
+      kvPlatform,
       kvEnv,
-      { warn },
-      units
+      { warn }
     )
-    const first = await readPublicSiteSwitch(kvEnv, 'toggle-site')
+    const first = await readPublicSiteSwitch(kvPlatform.publicSiteSwitches, 'toggle-site')
     expect(first).not.toBeNull()
     expect(heard).toEqual([false])
     expect(warn).toHaveBeenCalledWith(
@@ -613,29 +712,32 @@ describe('runUnitToggledHooks', () => {
     await runUnitToggledHooks(
       db,
       { tenantId: o.tenantId, unitId: 'toggle-site', enabled: true },
+      units,
+      kvPlatform,
       kvEnv,
-      { warn },
-      units
+      { warn }
     )
-    expect(await readPublicSiteSwitch(kvEnv, 'toggle-site')).not.toBe(first)
+    expect(await readPublicSiteSwitch(kvPlatform.publicSiteSwitches, 'toggle-site')).not.toBe(first)
     expect(heard).toEqual([false, true])
 
     // A unit with no public-site cache writes nothing; an unknown unit is a no-op.
     await runUnitToggledHooks(
       db,
       { tenantId: o.tenantId, unitId: 'toggle-plain', enabled: false },
+      units,
+      kvPlatform,
       kvEnv,
-      { warn },
-      units
+      { warn }
     )
-    expect(await readPublicSiteSwitch(kvEnv, 'toggle-plain')).toBeNull()
+    expect(await readPublicSiteSwitch(kvPlatform.publicSiteSwitches, 'toggle-plain')).toBeNull()
     await expect(
       runUnitToggledHooks(
         db,
         { tenantId: o.tenantId, unitId: 'nobody', enabled: false },
+        units,
+        kvPlatform,
         kvEnv,
-        { warn },
-        units
+        { warn }
       )
     ).resolves.toBeUndefined()
   })

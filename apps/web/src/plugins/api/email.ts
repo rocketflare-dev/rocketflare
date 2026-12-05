@@ -12,12 +12,28 @@
  * message the handler wants bounced is `message.setReject(reason)`.
  */
 
-import type { EmailContext } from '../../api/email'
+import type { RegisteredEmailMessage } from '@rocketflare/shared/kit/registry'
+import type { EmailHandler as CoreEmailHandler, EmailContext } from '../../api/email'
+import type { InboundEmail } from '../../platform/types'
 import { type BackgroundMethods, backgroundMethods } from './jobs'
 import type { PluginContext } from './types'
 
-export type { EmailContext, EmailHandler } from '../../api/email'
+export type { EmailContext } from '../../api/email'
 export { EMAIL_CATCH_ALL, emailLocalPart, emailSubaddress } from '../../api/email-address'
+
+/**
+ * The message a plugin's handler receives: the runtime's own, as the app registers it
+ * (`KitRegistry['emailMessage']`, `src/env.ts`: Cloudflare's `ForwardableEmailMessage`), so a
+ * handler may use every member of it; the neutral `InboundEmail` when nothing is registered.
+ */
+export type PluginEmailMessage =
+  RegisteredEmailMessage<InboundEmail> extends infer M extends InboundEmail ? M : InboundEmail
+
+/**
+ * A `ServerPlugin.emailHandlers` entry, typed against the runtime's message
+ * (`PluginEmailMessage`); the kit's dispatch reads only the neutral `InboundEmail` part.
+ */
+export interface EmailHandler extends CoreEmailHandler<PluginEmailMessage> {}
 
 /** One inbound message's context. */
 export interface EmailCtx extends PluginContext, BackgroundMethods {
@@ -31,6 +47,10 @@ export function emailCtx(ctx: EmailContext): EmailCtx {
     config: ctx.config,
     logger: ctx.logger,
     env: ctx.env,
+    platform: ctx.platform,
+    units: ctx.units,
+    contracts: ctx.contracts,
+    ...(ctx.actor && { actor: ctx.actor }),
     waitUntil: ctx.waitUntil,
     ...backgroundMethods(ctx),
   }

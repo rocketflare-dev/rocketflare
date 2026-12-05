@@ -11,11 +11,15 @@ import { describe, expect, it } from 'vitest'
 import { brandHue } from '../../../../scripts/lib/brand.mjs'
 import { themeTokens } from '../../../../scripts/lib/contrast.mjs'
 import {
-  API_KEY_HANDLE_MARGIN,
+  applyBrand,
   applyColour,
   applyReplacements,
   applyTagline,
+  BRAND_TS,
   CLASS_IDS,
+  CLI_TS,
+  cliNameMismatches,
+  cliNamesFor,
   colourProblem,
   deriveNames,
   designTagline,
@@ -26,17 +30,9 @@ import {
   isExcluded,
   isLicenceFile,
   KIT,
-  KIT_MANIFEST_FILE,
   parseArgs,
-  prefixGuard,
-  REDACTED_KEY_MARGIN,
-  readIntConstant,
-  readStringConstant,
-  renameKitManifest,
+  readCliNames,
   restartAppVersion,
-  rewriteIntConstant,
-  rewritePrefixComments,
-  topLevelObjectSpan,
   validateSlug,
 } from '../../../../scripts/lib/rename-lib.mjs'
 import {
@@ -106,7 +102,7 @@ const SAMPLE = [
   'POSTGRES_USER: rocketflare',
   'pg_isready -U rocketflare -d rocketflare_dev',
   'rocketflare_app rocketflare_test rocketflare_ab12cd34',
-  'rocketflare-agent-run-staging rocketflare-jobs rocketflare-files-staging rocketflare-light',
+  'rocketflare-agent-run-staging rocketflare-jobs rocketflare-files-staging rocketflare-light rocketflare-dark',
   'APP_NAME=Rocketflare Test <title>Rocketflare</title>',
   'name = "rocketflare" bin rocketflare, cfld.name rocketflare; container rocketflare-dev-postgres',
   'https://github.com/rocketflare-dev/rocketflare.git stays',
@@ -126,7 +122,7 @@ describe('applyReplacements', () => {
         'POSTGRES_USER: my_app',
         'pg_isready -U my_app -d my_app_dev',
         'my_app_app my_app_test my_app_ab12cd34',
-        'my-app-agent-run-staging my-app-jobs my-app-files-staging my-app-light',
+        'my-app-agent-run-staging my-app-jobs my-app-files-staging rocketflare-light rocketflare-dark',
         'APP_NAME=My App Test <title>My App</title>',
         'name = "my-app" bin my-app, cfld.name my-app; container my-app-dev-postgres',
         'https://github.com/rocketflare-dev/rocketflare.git stays',
@@ -135,7 +131,7 @@ describe('applyReplacements', () => {
     // The classic mismatches: scope/env must not pick up the hyphenated or snake forms.
     expect(text).not.toMatch(/my-app_|@my_app\/|MY-APP|my_app-|\.my_app\b/)
     expect(text).toContain('-staging')
-    expect(preserved).toBe(1)
+    expect(preserved).toBe(3)
     expect(counts).toEqual({
       scope: 2,
       env: 3,
@@ -143,7 +139,7 @@ describe('applyReplacements', () => {
       cfgdir: 3,
       dbuser: 3,
       snake: 6,
-      kebab: 5,
+      kebab: 4,
       display: 2,
       bare: 3,
     })
@@ -159,7 +155,9 @@ describe('applyReplacements', () => {
     expect(text).toContain('acme_app')
     expect(text).toContain('acme-agent-run-staging')
     expect(text).toContain('APP_NAME=Acme Ops Test')
-    expect(text.replace(KIT.preservedPattern, '')).not.toMatch(/[Rr]ocketflare/)
+    expect(
+      text.replace(KIT.preservedPattern, '').replace(/rocketflare-(light|dark)/g, '')
+    ).not.toMatch(/[Rr]ocketflare/)
   })
 
   /**
@@ -232,6 +230,54 @@ describe('applyReplacements', () => {
     expect(text).toContain('acme-web and @acme/shared still move')
     expect(text).not.toMatch(/\.acme\.json|acme-plugin\.json|acme\.example\.com\.json/)
     expect(preserved).toBe(4)
+  })
+
+  /**
+   * The theme names are the kit's in every app (`THEMES`, `tests/config/theme-names.test.ts`).
+   * Rewritten, a copy's stylesheets and toggle said `acme-light` while the kit's own UI and the
+   * plugins said `rocketflare-light`. Only the whole name is kept: a longer kebab name moves.
+   */
+  it('keeps the two theme names in every shape they are written, and only those', () => {
+    const input = [
+      '@plugin "daisyui/theme" { name: "rocketflare-light"; default: true; }',
+      '[data-theme="rocketflare-dark"] { --surface-app: #000; }',
+      '<html lang="en" data-theme="rocketflare-light">',
+      "export const THEMES = ['rocketflare-light', 'rocketflare-dark'] as const",
+      ":root[data-theme='rocketflare-dark'] .x {}",
+      'rocketflare-lightbox rocketflare-dark-mode rocketflare-light_x rocketflare-jobs',
+    ].join('\n')
+    const { text, preserved, counts } = applyReplacements(input, deriveNames('acme', 'Acme'))
+    expect(text.split('\n')).toEqual([
+      '@plugin "daisyui/theme" { name: "rocketflare-light"; default: true; }',
+      '[data-theme="rocketflare-dark"] { --surface-app: #000; }',
+      '<html lang="en" data-theme="rocketflare-light">',
+      "export const THEMES = ['rocketflare-light', 'rocketflare-dark'] as const",
+      ":root[data-theme='rocketflare-dark'] .x {}",
+      'acme-lightbox acme-dark-mode acme-light_x acme-jobs',
+    ])
+    expect(KIT.fixed.slice(0, 2)).toEqual(['rocketflare-light', 'rocketflare-dark'])
+    expect(preserved).toBe(6)
+    expect(counts.kebab).toBe(4)
+  })
+
+  it('keeps the kit’s attribute namespace, and nothing else that starts with its name and a dot', () => {
+    const input = [
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: source text, not a template
+      "attrs['rocketflare.tenant_id'] = 1; out[`rocketflare.${key}`] = v",
+      "Symbol.for('rocketflare.publicUnit') rocketflare.feedback.rating",
+      'admin@rocketflare.local https://app.rocketflare.dev ~/.rocketflare/config.json',
+      'repo https://example.com/x/rocketflare.git; admin@rocketflare.example',
+      "KIT_NAME = 'rocketflare' then 'rocketflare'",
+    ].join('\n')
+    const { text } = applyReplacements(input, deriveNames('my-app', 'My App', { domain: 'x.io' }))
+    expect(text.split('\n')).toEqual([
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: source text, not a template
+      "attrs['rocketflare.tenant_id'] = 1; out[`rocketflare.${key}`] = v",
+      "Symbol.for('rocketflare.publicUnit') rocketflare.feedback.rating",
+      'admin@x.io https://app.x.io ~/.my-app/config.json',
+      'repo https://example.com/x/my-app.git; admin@my-app.example',
+      "KIT_NAME = 'rocketflare' then 'my-app'",
+    ])
   })
 
   it('never rewrites the published plugin catalogue page, while the app domain still moves', () => {
@@ -374,52 +420,47 @@ describe('exclusions', () => {
   })
 })
 
-describe('prefix guard (row a)', () => {
-  it('sets both handle lengths to prefix + margin for a longer prefix', () => {
-    const g = prefixGuard(deriveNames('northwind-traders'), {
-      apiKeyPrefixLength: 20,
-      redactedKeyChars: 16,
+describe('runtime names (row a)', () => {
+  it('reads the CLI entry’s names literal, and nothing from a file without one', () => {
+    const cli =
+      'const NAMES: CliNames = {\n' +
+      "  bin: 'acme',\n  envPrefix: 'ACME',\n  configDir: '.acme',\n  apiKeyPrefix: 'acme_',\n}\n"
+    expect(readCliNames(cli)).toEqual({
+      bin: 'acme',
+      envPrefix: 'ACME',
+      configDir: '.acme',
+      apiKeyPrefix: 'acme_',
     })
-    expect(g.prefix).toBe('northwind_traders_')
-    expect(g.prefixLength).toBe(18)
-    expect(g.apiKeyPrefixLength).toEqual({ current: 20, required: 26, change: true })
-    expect(g.redactedKeyChars).toEqual({ current: 16, required: 22, change: true })
-    expect(API_KEY_HANDLE_MARGIN).toBe(8)
-    expect(REDACTED_KEY_MARGIN).toBe(4)
+    expect(readCliNames('const OTHER = {}')).toBeNull()
+    expect(readCliNames("const NAMES = { bin: 'acme' }")).toBeNull()
+    expect(cliNameMismatches(cli, deriveNames('acme'))).toEqual([])
+    expect(cliNameMismatches(cli, deriveNames('acme-ops'))).toEqual([
+      { field: 'bin', got: 'acme', want: 'acme-ops' },
+      { field: 'envPrefix', got: 'ACME', want: 'ACME_OPS' },
+      { field: 'configDir', got: '.acme', want: '.acme-ops' },
+      { field: 'apiKeyPrefix', got: 'acme_', want: 'acme_ops_' },
+    ])
   })
 
-  it('shrinks them for a shorter prefix (the CLI tests assume prefix + 4 exactly)', () => {
-    const g = prefixGuard(deriveNames('acme'), { apiKeyPrefixLength: 20, redactedKeyChars: 16 })
-    expect(g.apiKeyPrefixLength).toEqual({ current: 20, required: 13, change: true })
-    expect(g.redactedKeyChars).toEqual({ current: 16, required: 9, change: true })
-  })
-
-  it('reads and rewrites the constants and their arithmetic comments', () => {
-    const hash =
-      "export const API_KEY_PREFIX = 'acme_'\n" +
-      'export const API_KEY_PREFIX_LENGTH = 20 // `acme_` (12) + 8 chars — must exceed the prefix\n'
-    expect(readIntConstant(hash, 'API_KEY_PREFIX_LENGTH')).toBe(20)
-    expect(readIntConstant(hash, 'NOPE')).toBeNull()
-    const out = rewriteIntConstant(hash, 'API_KEY_PREFIX_LENGTH', 13, 'acme_', 8)
-    expect(out).toContain('export const API_KEY_PREFIX_LENGTH = 13 // `acme_` (5) + 8 chars')
-    const cli = '/** Characters shown of a key: `acme_` (12) + 4 — never the full secret. */\n'
-    expect(rewritePrefixComments(cli, 'acme_', 4)).toContain('`acme_` (5) + 4 — never')
-  })
-
-  it('the real API_KEY_PREFIX renames to exactly `<snake>_`, hyphenated slug or not', () => {
+  it('the real CLI entry renames to the slug, UPPER, .slug and <snake>_, hyphenated or not', () => {
     const root = path.resolve(__dirname, '../../../..')
-    const hash = readFileSync(path.join(root, 'apps/web/src/api/utils/core/hash.ts'), 'utf8')
-    // This file is not renamed, but hash.ts is: in a renamed copy the prefix is already the app's.
-    const app = JSON.parse(readFileSync(path.join(root, '.rocketflare.json'), 'utf8')).app
-    const expected = app ? deriveNames(app.slug).prefix : `${KIT.slug}_`
-    expect(readStringConstant(hash, 'API_KEY_PREFIX')).toBe(expected)
-    expect(readStringConstant(hash, 'NOPE')).toBeNull()
-    if (app) return
+    const cli = readFileSync(path.join(root, CLI_TS), 'utf8')
+    expect(readCliNames(cli)).toEqual({
+      bin: KIT.slug,
+      envPrefix: KIT.slug.toUpperCase(),
+      configDir: `.${KIT.slug}`,
+      apiKeyPrefix: `${KIT.slug}_`,
+    })
     for (const slug of ['acme', 'my-app', 'northwind-traders']) {
       const names = deriveNames(slug)
-      const renamed = applyReplacements(hash, names).text
-      expect(readStringConstant(renamed, 'API_KEY_PREFIX')).toBe(names.prefix)
+      expect(cliNameMismatches(applyReplacements(cli, names).text, names), slug).toEqual([])
     }
+    expect(cliNamesFor(deriveNames('my-app'))).toEqual({
+      bin: 'my-app',
+      envPrefix: 'MY_APP',
+      configDir: '.my-app',
+      apiKeyPrefix: 'my_app_',
+    })
   })
 })
 
@@ -428,14 +469,14 @@ describe('colour (row e)', () => {
   const read = (rel: string) => readFileSync(path.join(repo, rel), 'utf8')
   const files = () => ({
     tokensCss: read('apps/web/src/shared/theme-tokens.css'),
-    indexCss: read('apps/web/src/ui/index.css'),
+    themeCss: read('apps/web/src/ui/theme.css'),
     html: read('apps/web/src/ui/index.html'),
   })
 
   it("turns the palette to the colour's hue, keeping lightness, the flare and the state colours", () => {
     const before = files()
-    const kitHue = brandHue(`${before.tokensCss}\n${before.indexCss}`) as number
-    const kitTokens = themeTokens(`${before.tokensCss}\n${before.indexCss}`).light.tokens
+    const kitHue = brandHue(`${before.tokensCss}\n${before.themeCss}`) as number
+    const kitTokens = themeTokens(`${before.tokensCss}\n${before.themeCss}`).light.tokens
     const lc = (token: string) => {
       const [, l, c, h] = /oklch\(([\d.]+) ([\d.]+) ([\d.]+)\)/.exec(kitTokens[token]) ?? []
       return { l: l.replace('.', '\\.'), c: c.replace('.', '\\.'), h: Number(h) }
@@ -459,23 +500,23 @@ describe('colour (row e)', () => {
       )
     )
     // The flare and the hex state colours are their own.
-    expect(r.indexCss).toContain(`--flare: ${kitTokens['--flare']};`)
+    expect(r.themeCss).toContain(`--flare: ${kitTokens['--flare']};`)
     expect(r.tokensCss).toContain('--color-error: #be123c;')
     // Comments are not rewritten: the header still documents the kit's own hue.
     const header =
-      before.indexCss.match(/\/\*[\s\S]*?\*\//g)?.find(c => c.includes('REBRANDING')) ?? ''
+      before.themeCss.match(/\/\*[\s\S]*?\*\//g)?.find(c => c.includes('REBRANDING')) ?? ''
     expect(header).toContain(`oklch(L C ${kitHue})`)
-    expect(r.indexCss).toContain(header)
+    expect(r.themeCss).toContain(header)
     expect(r.primary).toMatch(/^#[0-9a-f]{6}$/)
     expect(r.html).toContain(`<meta name="theme-color" content="${r.primary}"`)
     expect(r.htmlReplaced).toBe(true)
     // Turning back to the kit's hue restores the kit's files byte for byte.
     const back = applyColour(
-      { tokensCss: r.tokensCss, indexCss: r.indexCss, html: r.html },
+      { tokensCss: r.tokensCss, themeCss: r.themeCss, html: r.html },
       String(kitHue)
     )
     expect(back.tokensCss).toBe(before.tokensCss)
-    expect(back.indexCss).toBe(before.indexCss)
+    expect(back.themeCss).toBe(before.themeCss)
   })
 
   it('takes a hue in degrees, refuses a grey, and keeps the hex helper', () => {
@@ -517,6 +558,63 @@ LOGIN_PANEL_ART = "rocket"
 
   it('answers null for a toml that declares no APP_TAGLINE', () => {
     expect(applyTagline('[vars]\nAPP_NAME = "Inn"\n# APP_TAGLINE = "x"\n', 'x')).toBeNull()
+  })
+})
+
+describe('applyBrand', () => {
+  const kitBrand = readFileSync(path.join(path.resolve(__dirname, '../../../..'), BRAND_TS), 'utf8')
+  const FIELD =
+    /^\s*(slug|name|tagline|devAccountDomain): ('(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*")/gm
+  /** The four values as the module declares them. */
+  const valuesOf = (source: string) =>
+    Object.fromEntries(
+      [...source.matchAll(FIELD)].map(m => [
+        m[1],
+        m[2]?.startsWith('"') ? JSON.parse(m[2]) : m[2]?.slice(1, -1),
+      ])
+    )
+  const strip = (t: string) =>
+    t.replace(/^(\s*(?:slug|name|tagline|devAccountDomain): ).*$/gm, '$1')
+
+  it("reads the kit's brand file: the kit's slug, name, tagline and dev-account domain", () => {
+    expect(valuesOf(kitBrand)).toEqual({
+      slug: KIT.slug,
+      name: KIT.display,
+      tagline: "Your team's work, its knowledge and its agents, in one place.",
+      devAccountDomain: 'rocketflare.local',
+    })
+  })
+
+  it('writes the names it is given, keeping everything else in the file', () => {
+    const names = deriveNames('front-desk', 'Front Desk', { domain: 'frontdesk.example.com' })
+    const { source, missing } = applyBrand(kitBrand, {
+      slug: names.slug,
+      name: names.display,
+      tagline: 'Rooms, guests, done.',
+      devAccountDomain: names.domain,
+    })
+    expect(missing).toEqual([])
+    expect(valuesOf(source)).toEqual({
+      slug: names.slug,
+      name: 'Front Desk',
+      tagline: 'Rooms, guests, done.',
+      devAccountDomain: 'frontdesk.example.com',
+    })
+    expect(strip(source)).toBe(strip(kitBrand))
+  })
+
+  it("quotes a value holding a ' with double quotes, and leaves an undefined field alone", () => {
+    const { source } = applyBrand(kitBrand, { name: "Bob's Inn", tagline: undefined })
+    expect(source).toContain(`name: "Bob's Inn",`)
+    expect(valuesOf(source).tagline).toBe(valuesOf(kitBrand).tagline)
+  })
+
+  it('names a field the file does not declare', () => {
+    const source = "export const BRAND = { name: 'X' }\n"
+    expect(applyBrand(source, { devAccountDomain: 'a.io' })).toEqual({
+      source,
+      missing: ['devAccountDomain'],
+    })
   })
 })
 
@@ -587,52 +685,6 @@ describe('restartAppVersion', () => {
       version: '0.1.0',
       engines: { version: '1.0.0' },
     })
-  })
-})
-
-describe('renameKitManifest (launch.kit.json, kept by every copy)', () => {
-  const REPO = path.resolve(__dirname, '../../../..')
-  const text = readFileSync(path.join(REPO, KIT_MANIFEST_FILE), 'utf8')
-  const names = deriveNames('my-app', 'My App', { domain: 'example.com' })
-
-  it('finds the top-level kit block by scanning, past strings that contain braces', () => {
-    const json =
-      '{\n  "a": "{ \\"kit\\": {} }",\n  "kit": { "id": "x", "b": [1, { "c": "}" }] },\n  "z": 1\n}\n'
-    const span = topLevelObjectSpan(json, 'kit')
-    expect(span).not.toBeNull()
-    const [start, end] = span ?? [0, 0]
-    expect(JSON.parse(json.slice(start, end))).toEqual({ id: 'x', b: [1, { c: '}' }] })
-    expect(topLevelObjectSpan('{ "a": { "kit": {} } }', 'kit')).toBeNull()
-    expect(topLevelObjectSpan('{ "kit": "x" }', 'kit')).toBeNull()
-  })
-
-  it("keeps the kit block byte for byte and renames the env names the copy's scripts read", () => {
-    const out = renameKitManifest(text, names)
-    const before = JSON.parse(text)
-    const after = JSON.parse(out.text)
-    expect(after.kit).toEqual(before.kit)
-    expect(after.kit.id).toBe(KIT.slug)
-    expect(after.kit.name).toBe(KIT.display)
-    expect(after.session.env).toEqual({
-      skip: 'MY_APP_BOOTSTRAP_SKIP',
-      allowRoot: 'MY_APP_ALLOW_ROOT',
-    })
-    // The provenance file keeps its name, and upstream references stay upstream.
-    expect(after.scaffold.appManifest).toBe('.rocketflare.json')
-    expect(after.plugins.defaults).toEqual(before.plugins.defaults)
-    expect(out.total).toBe(2)
-    expect(out.counts.env).toBe(2)
-  })
-
-  it('a plain applyReplacements would have renamed the kit — which is why it is special-cased', () => {
-    expect(JSON.parse(applyReplacements(text, names).text).kit.id).toBe('my-app')
-  })
-
-  it('is the identity when nothing outside the kit block names the kit', () => {
-    const plain = '{\n  "kit": { "id": "rocketflare", "name": "Rocketflare" },\n  "x": 1\n}\n'
-    const out = renameKitManifest(plain, names)
-    expect(out.total).toBe(0)
-    expect(out.text).toBe(plain)
   })
 })
 

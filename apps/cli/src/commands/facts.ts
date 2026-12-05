@@ -1,7 +1,7 @@
 /**
- * `rocketflare facts review` and `facts confirm|reject|prefer <factId>` — the knowledge-facts
- * review items (`GET /api/knowledge/review`) and settling one fact
- * (`POST /api/knowledge/facts/:id/review`), parsed with the shared schemas.
+ * The CLI's `facts review` and `facts confirm|reject|prefer <factId>` — the knowledge-facts
+ * review items (`listKnowledgeReviewRoute`) and settling one fact (`reviewFactRoute`), through
+ * their route contracts.
  *
  * `review` lists the items addressed to the key's user — everyone's for an admin unless `--mine`.
  * A possible match (two names that may be one entity) is listed with its candidates but settled in
@@ -11,18 +11,18 @@
  */
 import {
   type FactReviewAction,
-  factReviewResponseSchema,
   KNOWLEDGE_REVIEW_KINDS,
   type KnowledgeReviewItem,
-  knowledgeReviewListSchema,
 } from '@rocketflare/shared/ai/knowledge-facts'
+import { listKnowledgeReviewRoute, reviewFactRoute } from '@rocketflare/shared/routes/knowledge'
 import chalk from 'chalk'
 import { CliApiError } from '../api'
 import { type CommandContext, requireClient } from '../context'
 import { CliError } from '../errors'
+import { callRoute } from '../routes'
 import { formatPagination, neutralise, renderTable } from '../utils/output'
 
-export interface FactsReviewOptions {
+interface FactsReviewOptions {
   mine?: boolean
   kind?: string
   page?: number
@@ -48,17 +48,14 @@ export async function runFactsReview(
   if (options.kind && !(KNOWLEDGE_REVIEW_KINDS as readonly string[]).includes(options.kind)) {
     throw new CliError(`--kind must be one of ${KNOWLEDGE_REVIEW_KINDS.join(', ')}`)
   }
-  const { data, raw } = await requireClient(ctx)
-    .request('GET', '/api/knowledge/review', {
-      schema: knowledgeReviewListSchema,
-      query: {
-        mine: options.mine ? 'true' : undefined,
-        kind: options.kind,
-        page: options.page,
-        pageSize: options.pageSize,
-      },
-    })
-    .catch(featureHint)
+  const { data, raw } = await callRoute(requireClient(ctx), listKnowledgeReviewRoute, {
+    query: {
+      mine: options.mine ? 'true' : undefined,
+      kind: options.kind,
+      page: options.page,
+      pageSize: options.pageSize,
+    },
+  }).catch(featureHint)
   ctx.out.data(raw, () =>
     renderTable(data.items, [
       {
@@ -104,12 +101,10 @@ export async function runFactsSettle(
   factId: string
 ): Promise<void> {
   if (!factId) throw new CliError('Give the id of the fact (from `facts review`)')
-  const { data, raw } = await requireClient(ctx)
-    .request('POST', `/api/knowledge/facts/${encodeURIComponent(factId)}/review`, {
-      schema: factReviewResponseSchema,
-      body: { action },
-    })
-    .catch(featureHint)
+  const { data, raw } = await callRoute(requireClient(ctx), reviewFactRoute, {
+    params: { id: factId },
+    body: { action },
+  }).catch(featureHint)
   const others = data.affected.length
   ctx.out.data(
     raw,

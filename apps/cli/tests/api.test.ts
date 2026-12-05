@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { buildUrl, CliApiError, createApiClient } from '../src/api'
 import { EXIT_ERROR, EXIT_FORBIDDEN, EXIT_NOT_LOGGED_IN, exitCodeFor } from '../src/errors'
-import { captureError, headersOf, jsonResponse, mockFetch, TEST_KEY } from './helpers'
+import { captureError, headersOf, jsonResponse, mockFetch, TEST_KEY, TEST_NAMES } from './helpers'
 
 const SERVER = 'http://server.test'
 
@@ -21,7 +21,13 @@ describe('createApiClient', () => {
     const { fetch, calls } = mockFetch({
       '/api/thing': () => jsonResponse({ id: 'x', n: 1 }),
     })
-    const client = createApiClient({ serverUrl: SERVER, apiKey: TEST_KEY, fetch })
+    const client = createApiClient({
+      bin: TEST_NAMES.bin,
+      urlEnv: `${TEST_NAMES.envPrefix}_URL`,
+      serverUrl: SERVER,
+      apiKey: TEST_KEY,
+      fetch,
+    })
     const data = await client.get('/api/thing', {
       schema: z.object({ id: z.string(), n: z.number() }),
       query: { page: 1 },
@@ -36,7 +42,12 @@ describe('createApiClient', () => {
 
   it('omits Authorization without a key and posts JSON bodies', async () => {
     const { fetch, calls } = mockFetch({ '/api/x': () => new Response(null, { status: 204 }) })
-    const client = createApiClient({ serverUrl: SERVER, fetch })
+    const client = createApiClient({
+      bin: TEST_NAMES.bin,
+      urlEnv: `${TEST_NAMES.envPrefix}_URL`,
+      serverUrl: SERVER,
+      fetch,
+    })
     expect(await client.post('/api/x', { body: { a: 1 } })).toBeUndefined()
     const init = calls[0]?.init
     expect(headersOf(calls).Authorization).toBeUndefined()
@@ -49,7 +60,13 @@ describe('createApiClient', () => {
       '/api/me': () =>
         jsonResponse({ error: 'Unauthorized', statusCode: 401, code: 'unauthorized' }, 401),
     })
-    const client = createApiClient({ serverUrl: SERVER, apiKey: 'bad', fetch })
+    const client = createApiClient({
+      bin: TEST_NAMES.bin,
+      urlEnv: `${TEST_NAMES.envPrefix}_URL`,
+      serverUrl: SERVER,
+      apiKey: 'bad',
+      fetch,
+    })
     const error = await captureError(client.get('/api/me'))
     expect(error).toBeInstanceOf(CliApiError)
     expect(error).toMatchObject({ status: 401, code: 'unauthorized', message: 'Unauthorized' })
@@ -65,7 +82,13 @@ describe('createApiClient', () => {
       details: { need: 'admin' },
     }
     const { fetch } = mockFetch({ '/api/activity': () => jsonResponse(body, 403) })
-    const client = createApiClient({ serverUrl: SERVER, apiKey: TEST_KEY, fetch })
+    const client = createApiClient({
+      bin: TEST_NAMES.bin,
+      urlEnv: `${TEST_NAMES.envPrefix}_URL`,
+      serverUrl: SERVER,
+      apiKey: TEST_KEY,
+      fetch,
+    })
     const error = await captureError(client.get('/api/activity'))
     expect(error).toMatchObject({ status: 403, code: 'forbidden', body })
     expect(exitCodeFor(error)).toBe(EXIT_FORBIDDEN)
@@ -75,7 +98,12 @@ describe('createApiClient', () => {
     const { fetch } = mockFetch({
       '/api/health': () => new Response('<html>bad gateway</html>', { status: 502 }),
     })
-    const client = createApiClient({ serverUrl: SERVER, fetch })
+    const client = createApiClient({
+      bin: TEST_NAMES.bin,
+      urlEnv: `${TEST_NAMES.envPrefix}_URL`,
+      serverUrl: SERVER,
+      fetch,
+    })
     const error = await captureError(client.get('/api/health'))
     expect(error).toBeInstanceOf(CliApiError)
     expect(error.status).toBe(502)
@@ -85,7 +113,13 @@ describe('createApiClient', () => {
 
   it('reports a schema mismatch as invalid_response but keeps the raw body', async () => {
     const { fetch } = mockFetch({ '/api/thing': () => jsonResponse({ id: 42 }) })
-    const client = createApiClient({ serverUrl: SERVER, apiKey: TEST_KEY, fetch })
+    const client = createApiClient({
+      bin: TEST_NAMES.bin,
+      urlEnv: `${TEST_NAMES.envPrefix}_URL`,
+      serverUrl: SERVER,
+      apiKey: TEST_KEY,
+      fetch,
+    })
     const error = await captureError(
       client.request('GET', '/api/thing', { schema: z.object({ id: z.string() }) })
     )
@@ -97,7 +131,12 @@ describe('createApiClient', () => {
     const cause = Object.assign(new TypeError('fetch failed'), {
       cause: Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' }),
     })
-    const client = createApiClient({ serverUrl: SERVER, fetch: () => Promise.reject(cause) })
+    const client = createApiClient({
+      bin: TEST_NAMES.bin,
+      urlEnv: `${TEST_NAMES.envPrefix}_URL`,
+      serverUrl: SERVER,
+      fetch: () => Promise.reject(cause),
+    })
     const error = await captureError(client.get('/api/health'))
     expect(error).toMatchObject({ status: 0, code: 'network_error' })
     expect(error.message).toBe(`Could not reach ${SERVER} (ECONNREFUSED)`)
@@ -108,7 +147,12 @@ describe('createApiClient', () => {
     const { fetch } = mockFetch({
       '/api/t': () => jsonResponse({ at: '2026-01-02T03:04:05.000Z' }),
     })
-    const client = createApiClient({ serverUrl: SERVER, fetch })
+    const client = createApiClient({
+      bin: TEST_NAMES.bin,
+      urlEnv: `${TEST_NAMES.envPrefix}_URL`,
+      serverUrl: SERVER,
+      fetch,
+    })
     const res = await client.request('GET', '/api/t', { schema: z.object({ at: z.coerce.date() }) })
     expect(res.raw).toEqual({ at: '2026-01-02T03:04:05.000Z' })
     expect(res.data.at).toBeInstanceOf(Date)
@@ -116,7 +160,12 @@ describe('createApiClient', () => {
 
   it.each(['PUT', 'PATCH'] as const)('sends %s with a JSON body', async method => {
     const { fetch, calls } = mockFetch({ '/api/thing': () => jsonResponse({ ok: true }) })
-    const client = createApiClient({ serverUrl: SERVER, fetch })
+    const client = createApiClient({
+      bin: TEST_NAMES.bin,
+      urlEnv: `${TEST_NAMES.envPrefix}_URL`,
+      serverUrl: SERVER,
+      fetch,
+    })
     const res = await client.request(method, '/api/thing', { body: { name: 'a' } })
     expect(res.data).toEqual({ ok: true })
     expect(calls[0].init.method).toBe(method)
@@ -130,7 +179,13 @@ describe('raw transfers', () => {
     const { fetch, calls } = mockFetch(routes)
     return {
       calls,
-      api: createApiClient({ serverUrl: 'http://test.local', apiKey: 'k', fetch }),
+      api: createApiClient({
+        bin: TEST_NAMES.bin,
+        urlEnv: `${TEST_NAMES.envPrefix}_URL`,
+        serverUrl: 'http://test.local',
+        apiKey: 'k',
+        fetch,
+      }),
     }
   }
 
@@ -159,7 +214,13 @@ describe('upload', () => {
       '/bucket/tenants/t/uploads/x': () => new Response(null, { status: 200 }),
       [`/api/uploads/${UPLOAD_ID}/confirm`]: () => jsonResponse({ id: 'f' }, 201),
     })
-    const api = createApiClient({ serverUrl: 'http://test.local', apiKey: 'k', fetch })
+    const api = createApiClient({
+      bin: TEST_NAMES.bin,
+      urlEnv: `${TEST_NAMES.envPrefix}_URL`,
+      serverUrl: 'http://test.local',
+      apiKey: 'k',
+      fetch,
+    })
     expect(await api.upload('uploads', file, { fields: { title: 'A' } })).toEqual({ id: 'f' })
 
     const [presign, put, confirm] = calls
@@ -183,7 +244,13 @@ describe('upload', () => {
       '/api/uploads': () => jsonResponse(ticket, 201),
       '/bucket/tenants/t/uploads/x': () => new Response('<Error/>', { status: 403 }),
     })
-    const api = createApiClient({ serverUrl: 'http://test.local', apiKey: 'k', fetch })
+    const api = createApiClient({
+      bin: TEST_NAMES.bin,
+      urlEnv: `${TEST_NAMES.envPrefix}_URL`,
+      serverUrl: 'http://test.local',
+      apiKey: 'k',
+      fetch,
+    })
     await expect(api.upload('uploads', file)).rejects.toMatchObject({
       status: 403,
       code: 'upload_refused',
@@ -198,7 +265,13 @@ describe('postForm (deprecated)', () => {
     const { fetch, calls } = mockFetch({
       '/api/plugin-x/upload': () => jsonResponse({ id: 'f' }, 201),
     })
-    const api = createApiClient({ serverUrl: 'http://test.local', apiKey: 'k', fetch })
+    const api = createApiClient({
+      bin: TEST_NAMES.bin,
+      urlEnv: `${TEST_NAMES.envPrefix}_URL`,
+      serverUrl: 'http://test.local',
+      apiKey: 'k',
+      fetch,
+    })
     const form = new FormData()
     form.append('file', new Blob(['hi'], { type: 'text/plain' }), 'a.txt')
     const schema = z.object({ id: z.string() })
@@ -216,7 +289,13 @@ describe('postForm (deprecated)', () => {
         jsonResponse({ error: 'Too large', statusCode: 413, code: 'payload_too_large' }, 413),
       '/api/plugin-x/odd': () => jsonResponse({ nope: true }, 201),
     })
-    const api = createApiClient({ serverUrl: 'http://test.local', apiKey: 'k', fetch })
+    const api = createApiClient({
+      bin: TEST_NAMES.bin,
+      urlEnv: `${TEST_NAMES.envPrefix}_URL`,
+      serverUrl: 'http://test.local',
+      apiKey: 'k',
+      fetch,
+    })
     await expect(api.postForm('/api/plugin-x/upload', new FormData())).rejects.toMatchObject({
       status: 413,
       code: 'payload_too_large',

@@ -1,3 +1,4 @@
+// @vitest-fixture-agents
 /**
  * PLATFORM documents (`documents.tenant_id` NULL — knowledge about the app itself), end to end on
  * real Postgres:
@@ -17,13 +18,11 @@
 import { and, eq, isNull, sql } from 'drizzle-orm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fullAccessScope } from '@/api/services/access'
-import {
-  getDocumentTool,
-  listDocumentsTool,
-  searchKnowledgeTool,
-} from '@/api/services/agents/tools'
 import { ingestText } from '@/api/services/ai/ingest'
 import { searchChunks } from '@/api/services/ai/retrieval'
+import { getDocumentTool } from '@/api/services/ai/tools/get-document'
+import { listDocumentsTool } from '@/api/services/ai/tools/list-documents'
+import { searchKnowledgeTool } from '@/api/services/ai/tools/search-knowledge'
 import { loadConfig } from '@/config'
 import { affected, rows } from '@/db/client'
 import { chunks, documents } from '@/db/schema'
@@ -36,14 +35,19 @@ import {
 } from '@/plugins/api'
 import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
+import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
 import { makeCronCtx, makeEmailCtx, makeJobCtx, makeRequestCtx } from '../kit/unit'
 import { createTestEnv, stubs } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 
-/** A source of the vendored reference plugin, unique per test (platform rows are not per-tenant). */
-const aSource = () => `example-feature:guide-${crypto.randomUUID().slice(0, 8)}`
+/**
+ * A source of the fixture unit (`tests/helpers/fixture-agents.ts`, installed by this file's
+ * `api-fixtures` project), unique per test (platform rows are not per-tenant).
+ */
+const aSource = () => `fixture:guide-${crypto.randomUUID().slice(0, 8)}`
 
 /** A unit vector along axis `i` (1024-dim) — a fake embedding a test controls exactly. */
 function axis(i: number): number[] {
@@ -96,18 +100,30 @@ describe('RLS on platform documents (scoped app-role connection)', () => {
     })
     const cfg = loadConfig(createTestEnv())
     const env = createTestEnv()
-    const docA = await ingestText(db, cfg, env, {
-      tenantId: a.tenant.id,
-      userId: a.user.id,
-      title: 'A only',
-      text: 'Tenant A private notes.',
-    })
-    const docB = await ingestText(db, cfg, env, {
-      tenantId: b.tenant.id,
-      userId: b.user.id,
-      title: 'B only',
-      text: 'Tenant B private notes.',
-    })
+    const docA = await ingestText(
+      db,
+      cfg,
+      testPlatform(env),
+      {
+        tenantId: a.tenant.id,
+        userId: a.user.id,
+        title: 'A only',
+        text: 'Tenant A private notes.',
+      },
+      { units: testHost.units, contracts: testHost.contracts }
+    )
+    const docB = await ingestText(
+      db,
+      cfg,
+      testPlatform(env),
+      {
+        tenantId: b.tenant.id,
+        userId: b.user.id,
+        title: 'B only',
+        text: 'Tenant B private notes.',
+      },
+      { units: testHost.units, contracts: testHost.contracts }
+    )
 
     for (const [self, other] of [
       [a.tenant.id, docB.document.id],
@@ -318,20 +334,29 @@ describe('searching platform documents', () => {
     const { tenant, user } = await createTestTenantWithUser(db, 'member')
     const env = createTestEnv()
     const cfg = loadConfig(env)
-    await ingestText(db, cfg, env, {
-      tenantId: tenant.id,
-      userId: user.id,
-      title: 'Our onboarding',
-      text: 'Our own onboarding: invite new hires on their first day.',
-      source: 'upload',
-    })
+    await ingestText(
+      db,
+      cfg,
+      testPlatform(env),
+      {
+        tenantId: tenant.id,
+        userId: user.id,
+        title: 'Our onboarding',
+        text: 'Our own onboarding: invite new hires on their first day.',
+        source: 'upload',
+      },
+      { units: testHost.units, contracts: testHost.contracts }
+    )
     return { source, tenant, user, env, cfg }
   }
 
   it('finds platform passages only when the source is named, beside the tenant’s own', async () => {
     const { source, tenant, env, cfg } = await seeded()
     const scope = fullAccessScope(tenant.id)
-    const without = await searchChunks(db, cfg, env, scope, { query: 'invite teammate', limit: 10 })
+    const without = await searchChunks(db, cfg, testPlatform(env), scope, {
+      query: 'invite teammate',
+      limit: 10,
+    })
     expect(without.map(h => h.title)).toEqual(['Our onboarding'])
 
     const ctx = makeRequestCtx({ db, env, tenantId: tenant.id, role: 'member' })
@@ -461,7 +486,15 @@ describe('tenant document views never show a platform document', () => {
     expect(del.status).toBe(404)
     expect(await platformRows(source)).toHaveLength(1)
 
-    const tool = { db, cfg, env, scope: fullAccessScope(tenant.id) }
+    const tool = {
+      db,
+      cfg,
+      env,
+      platform: testPlatform(env),
+      units: testHost.units,
+      contracts: testHost.contracts,
+      scope: fullAccessScope(tenant.id),
+    }
     const listed = JSON.parse((await listDocumentsTool(tool).handler?.({})) ?? '{}') as {
       documents: { documentId: string }[]
     }

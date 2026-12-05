@@ -97,11 +97,15 @@ const COPY_ORDER = ["import { a } from './a'", "import { b } from './b'"]
 let tmp = ''
 let kitManifest: Record<string, any> = {}
 
-/** A kit at 0.1.0 and 0.2.0; `base` adds files to both, `extra` adds (or changes) them in 0.2.0. */
+/**
+ * A kit at 0.1.0 and 0.2.0; `base` adds files to both, `extra` adds (or changes) them in 0.2.0,
+ * `removed` deletes them in 0.2.0.
+ */
 function makeKit(
   name: string,
   extra: Record<string, string> = {},
-  base: Record<string, string> = {}
+  base: Record<string, string> = {},
+  removed: string[] = []
 ) {
   const kit = path.join(tmp, name)
   mkdirSync(kit)
@@ -119,6 +123,7 @@ function makeKit(
   writeAt(kit, ENV_EXAMPLE, 'APP_NAME=Rocketflare\nLOG_LEVEL=info\nNEW_VAR=1\n')
   writeAt(kit, 'docs/upgrades/0.2.0.md', note('0.2.0', '0.1.0'))
   for (const [rel, text] of Object.entries(extra)) writeAt(kit, rel, text)
+  for (const rel of removed) rmSync(path.join(kit, rel))
   git(kit, ['add', '-A'])
   git(kit, ['commit', '-q', '-m', '0.2.0'])
   git(kit, ['tag', '0.2.0'])
@@ -245,50 +250,60 @@ describe('a patch that no longer applies', () => {
 })
 
 describe('the starting point for a file that is yours to decide', () => {
-  const LAUNCH = 'launch.kit.json'
   const README = 'README.md'
-  const launch = (description: string, gate: string) =>
-    `${JSON.stringify(
-      {
-        kit: { id: 'rocketflare', name: 'Rocketflare', description },
-        commands: { gate },
-      },
-      null,
-      2
-    )}\n`
   const readme = (intro: string, site: string) =>
     `# Rocketflare\n\n${intro}\n\ncurl -fsSL https://${site}/install.sh | bash\n`
 
-  it("keeps launch.kit.json's kit block the kit's, and the kit-website links the kit's", () => {
+  it("keeps the kit-website links the kit's", () => {
     const kit = makeKit(
       'kit-manual-names',
-      {
-        [LAUNCH]: launch('The kit, described anew by Rocketflare', 'pnpm gate --all'),
-        [README]: readme('Rocketflare, described anew.', 'rocketflare.dev'),
-      },
-      {
-        [LAUNCH]: launch('A Rocketflare starter', 'pnpm gate'),
-        [README]: readme('Rocketflare, described.', 'rocketflare.dev'),
-      }
+      { [README]: readme('Rocketflare, described anew.', 'rocketflare.dev') },
+      { [README]: readme('Rocketflare, described.', 'rocketflare.dev') }
     )
     // The copy as the rename left it, plus a link an older name map rewrote into its domain.
     const app = makeApp('manual-names', kit, '1', {
-      [LAUNCH]: launch('A Rocketflare starter', 'pnpm gate'),
       [README]: readme('Acme, described.', 'acme.example.com'),
     })
     expect(run(app, [], true).status).toBe(0)
     const r = run(app, ['--json'])
     expect(r.status, r.stderr).toBe(0)
-    const merged = JSON.parse(read(app, `.upgrade/work/0.2.0/merged/${LAUNCH}`))
-    expect(merged.kit).toEqual({
-      id: 'rocketflare',
-      name: 'Rocketflare',
-      description: 'The kit, described anew by Rocketflare',
-    })
-    expect(merged.commands.gate).toBe('pnpm gate --all')
     const startingPoint = read(app, `.upgrade/work/0.2.0/merged/${README}`)
     expect(startingPoint).toContain('https://rocketflare.dev/install.sh')
     expect(startingPoint).not.toContain('acme.example.com/install.sh')
+  })
+})
+
+describe('a manual file the kit deleted and stopped declaring manual', () => {
+  const RETIRED = 'retired.kit.json'
+  const BODY = '{ "kit": "rocketflare" }\n'
+  const withManual = (manual: string[]) =>
+    `${JSON.stringify({ ...kitManifest, app: null, manual }, null, 2)}\n`
+
+  it('ports as a deletion, which --apply-deletes removes', () => {
+    const kept = kitManifest.manual as string[]
+    const manual = [...kept, RETIRED]
+    const kit = makeKit(
+      'kit-retired-manual',
+      { [MANIFEST]: withManual(kept) },
+      { [MANIFEST]: withManual(manual), [RETIRED]: BODY },
+      [RETIRED]
+    )
+    // The copy's own manifest still lists it: `.rocketflare.json` is never ported.
+    const app = makeApp('retired-manual', kit, '1', { [RETIRED]: BODY })
+    const own = JSON.parse(read(app, MANIFEST))
+    writeAt(app, MANIFEST, `${JSON.stringify({ ...own, manual }, null, 2)}\n`)
+    git(app, ['commit', '-qam', 'The copy lists it manual'])
+    expect(run(app, [], true).status).toBe(0)
+    const plan = run(app, ['--json'])
+    expect(plan.status, plan.stderr).toBe(0)
+    const files = JSON.parse(read(app, '.upgrade/work/0.2.0/plan.json')).files as {
+      path: string
+      class: string
+    }[]
+    expect(files.find(f => f.path === RETIRED)?.class).toBe('deleted')
+    const applied = run(app, ['--apply', '--apply-deletes'])
+    expect(applied.status, applied.stderr).toBe(0)
+    expect(existsSync(path.join(app, RETIRED))).toBe(false)
   })
 })
 

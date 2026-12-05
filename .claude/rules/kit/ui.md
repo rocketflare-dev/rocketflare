@@ -1,0 +1,277 @@
+---
+paths:
+  - apps/web/src/ui/**
+  - apps/web/vite.config.ts
+  - apps/web/postcss.config.js
+---
+
+# UI Patterns
+
+React 19 + Vite, DaisyUI 5 on Tailwind v4, React Router 7, TanStack Query 5; served as Workers
+Static Assets (SPA fallback). Dev: Vite :3000 proxies `/api`, `/auth`, `/ws` (+ each installed
+plugin's prefixes and aliases, read from its manifest's `dev` block by `scripts/lib/plugin-dev.mjs`) to `wrangler dev` :3001;
+`DEV_UI_PORT` / `DEV_API_PORT` / `DEV_ALLOWED_HOSTS` (`scripts/lib/dev-ports.mjs`). Map,
+providers, identity flow: `apps/web/src/ui/CLAUDE.md`.
+
+## Design tokens, not raw colours
+
+- Themes are two `@plugin "daisyui/theme"` blocks in `apps/web/src/shared/theme-tokens.css`
+  (`rocketflare-light` default, `rocketflare-dark` prefersdark), imported by `ui/index.css` and by
+  any public-site stylesheet; the semantic tokens are the two `[data-theme]` blocks of
+  `ui/theme.css`. Those two files are the look and the only place a colour literal appears
+  (rebrand steps: the header comment in `ui/theme.css`). Use DaisyUI semantic classes
+  (`bg-base-200`, `badge-warning`) or the kit's tokens (`--surface-*`, `--border-*`, `--text-*`,
+  `--tone-*`; `.surface-panel`, `.data-table`, `.status-badge`, `.text-muted`); **never
+  `bg-blue-50`-style palette utilities**
+- `apps/web/tests/ui/contrast.test.ts` gates the emitted tokens (WCAG); if you change a colour, run it
+- The brand is the app's: `src/brand.ts` (name, tagline, dev-account domain; plain data the seed
+  reads too) and `ui/brand/` (the mark, the sign-in drawing), handed in as `createKitUi({ brand })`.
+  Kit components read it through `useBrand()` and never name a brand value
+- The stylesheet: `ui/index.css` is the app's entry — it imports `theme-tokens.css`, `theme.css`,
+  then the kit's `ui/styles/kit.css`, in that order (the tokens before the kit's rules; an
+  `@import` after a rule is refused) — and an app's own rule goes at its end. `kit.css` holds the
+  structure and primitives and no colour: never edit it to rebrand. A token the kit reads is in
+  `KIT_TOKENS` (`ui/lib/tokens.ts`), the `:where(:root)` fallbacks at the top of `kit.css` and both
+  blocks of `theme.css`; `tests/ui/kit-tokens.test.ts` fails when the three drift
+- Theme state is `data-theme` on `<html>` (`ThemeToggle`), mirrored to `localStorage['theme']`.
+  The two names are fixed in every app (the rename keeps them); `THEMES` is the list, and a new
+  theme name or a file naming one fails `tests/config/theme-names.test.ts`
+- Tailwind scanning is scoped (`source(none)` + explicit `@source` lines in `index.css`, including
+  `../plugins/**/ui/**` and `../*/ui/**` for every app domain, without which a plugin or domain page
+  renders unstyled; the kit's stylesheet scans the kit's own folders itself, relative to
+  `kit.css`, and `tests/config/ui-sources.test.ts` holds both); unscoped, v4 scans the whole
+  repo and DaisyUI emits a component per stray class-like word. Never `@source` node_modules without
+  measuring. Safelist (`@source inline(...)`, in `kit.css`) only prop-built classes, never data or a dependency
+- Heroicons only (`components/icons` marks use `currentColor`); `<details>/<summary>` dropdowns;
+  `<dialog>` `Modal` capped at `max-h-[85vh]` — the BODY scrolls, title and actions stay; a child's
+  `autoFocus` gets focus when it opens (React sets no attribute, so `showModal()` alone would not). No new
+  UI library without a stated reason in the PR
+
+## Visual quality
+
+**Before UI work, read `docs/design/DESIGN.md` if it exists** — the app's own visual system wins
+over the defaults below. `pnpm design:lint` checks what a heuristic can see (`scripts/lib/ui-lint.mjs`),
+and the guard reports it after every edit under `ui/**` or `plugins/*/ui/**`. An earned exception
+is `// ui-allow <rule>: <reason>` on the line above; an allow with no reason is itself a finding.
+
+**The craft floor** — every screen, before it ships:
+
+- Contrast at the floors `contrast.test.ts` holds (text 4.5:1, control edges and focus 3:1)
+- One type scale with a readable measure: prose at 65–75ch, never full-width paragraphs
+- Every state: hover, focus, disabled, loading (a skeleton shaped like the content), error, empty
+  (an `EmptyState` that says what to do next)
+- The browser's own surfaces themed: selection, caret, scrollbars, the focus ring, link underline
+  offset, tabular numerals wherever numbers line up
+- Copy in the product's own words — the thing the person is doing, never the kit's internals or a
+  raw event code
+- One authored motion moment per screen at most; everything else is a short state transition
+
+**Bans** — never right, so the lint fails on them:
+
+- `gradient-text` — gradient-filled type reads as decoration and fails contrast at its pale end.
+  Solid `--text-primary`; size and weight carry emphasis
+- `eyebrow-label` — a small uppercase kicker above a heading repeats the heading and pushes it
+  down. Context goes under the title (`PageHeader` / `SectionPanel` description)
+- `glow-shadow` — a zero-offset or coloured halo is light from nowhere; it reads as a toy.
+  Elevation is `--shadow-panel` / `--shadow-popover`
+- `side-stripe` — a thick border on one side of a rounded box fights its own corner. Use a tone
+  (`.tone-*`, `.status-badge`) or the icon and the words
+- `emoji-icon` — emoji and symbol glyphs render differently per platform and carry no accessible
+  name. Heroicons (`currentColor`), or the word
+- `border-and-shadow` — elevation is declared once: a surface has a border OR a shadow
+  (`.surface-panel` already chose)
+- `raw-colour` / `palette-utility` — a literal colour or `bg-blue-50` ignores the theme, dark mode
+  and the brand step. Tokens (`--surface-*`, `--text-*`, `--border-*`, `--tone-*`) or DaisyUI
+  semantic classes; raw values live only in custom-property definitions and `theme-tokens.css`
+- `tiny-type` — under 12px is unreadable for many people. `text-xs` (12px) is the floor; quieten
+  with `.text-muted`, not size. DaisyUI's `-xs` controls are lifted to it in `ui/styles/kit.css`
+- `hard-shadow` — an offset shadow with no blur is a print costume, not depth
+- `nested-card` — a card inside a card doubles every edge and wastes the padding. Inside a
+  `SectionPanel`, group with space, a `--border-subtle` divider or `.surface-inset`
+- `decorative-background` — stripes, dots and grid paper behind content are noise. Flat
+  `--surface-app` / `--surface-panel`
+
+**Reflexes** — usually wrong, sometimes earned. The lint notes them and the guard asks once,
+"does the brief earn it?":
+
+- `identical-card-grid` — a grid of same-shaped icon cards is a menu pretending to be content; a
+  list, a table or the nav usually says it better
+- `hero-metric` — a giant number with a tiny label tells nobody what to do. Put the number in the
+  work area it describes
+- `decorative-chart` — a ring or sparkline with no question behind it. `RunsChart` / `TrendLine`
+  only beside the number they explain
+- `decorative-mono` — monospace is for code, ids and aligned figures, not a label costume
+- `reflex-modal` — a form of three or more fields, or anything somebody acts on, is usually a page
+  (see Conventions)
+- `section-numbers` — "01 / 02" headings number what the layout already orders
+
+## Data layer
+
+- Imports: `@/ui/...` and `@rocketflare/shared/...` (never a relative path into `packages/`); never
+  import from `src/api`, `src/db` or `src/permissions` — the ability MATRIX is server code, the UI
+  only unpacks rules
+- From the kit's UI (`components/`, `hooks/`, `lib/`, `stores/`) a page, the app's shell files, a
+  domain or a plugin imports the module a block or area OFFERS — the `components/shared` barrel, a
+  hook, a component, a `lib/` module written for callers — never a block's own parts
+  (`components/shared/Modal`, a timeline row, a private helper). These modules become the kit UI
+  package's subpaths in 1.0, one each, and a part is not one, so an import of it will not resolve
+- All HTTP via `lib/api-client.ts` (`api.get/post/put/patch/delete/upload`): cookie credentials,
+  typed `ApiError` from the shared envelope, a `schema` option that zod-parses the response with
+  the same `@rocketflare/shared/<module>` schema the server uses. No `hono/client` RPC (D13)
+- **A schema embedding an agent or flag key** (the agent list, a run, the flag admin contracts) is
+  the app's: kit hooks and components read it from `useContracts()` (`KitContractsSlice<'agents'>`
+  for a `…QueryOptions(contracts, …)` factory), never from the `@rocketflare/shared/ai/agents` or
+  `features` composer, and name a type from `@rocketflare/shared/kit/<module>`. A page (the app's)
+  may import the composer
+- Server data lives ONLY in the query cache. One hook file per resource, `hooks/use<Resource>.ts`,
+  exporting `xQueryOptions()` factories + `useX()` + mutation hooks; keys from the `queryKeys`
+  factory in `lib/query-keys.ts` (the kit's families) or a unit's own `query-keys.ts` — never
+  inline key arrays. An app's own families outside a domain go to `createKitUi({ queryKeys })` in
+  `ui/kit.ts`; `kitUi.queryKeys` merges them all and refuses a root declared twice. `lib/queryClient.ts` is the
+  module-level client
+- Mutations live in the resource hook and invalidate via `queryKeys`. Write methods toast errors by
+  default (`showErrorToast`). **Toasts are for errors only**: success shows in the UI itself (the
+  row updates or goes, the form is clean again, the button reads "Copied" or "Sent", a
+  `role="status"` line beside it); `showSuccessToast` / `successMessage` are deprecated, never pass them
+- **Polling rules**: poll only while the server still owes an answer, the decision a pure function
+  on the cached row — `refetchInterval: q => runPollInterval(q.state.data?.status)` (`RUN_POLL_MS`
+  while **`runOwesAnswer`** = `queued || running`, deliberately NOT `isRunActive`, which includes
+  `awaiting_input`; lists while any row owes one); documents `DOCUMENT_POLL_MS` while a row is
+  `pending`. A nudged resource still polls (the socket may be down). Never poll a settled row or
+  unconditionally; never fight `refetchInterval` with timers in tests
+- Pagination meta is `{ page, pageSize, total, totalPages }`; every list renders
+  `PaginationControls` (hides itself at one page). Forms: controlled inputs validated with the
+  server's `@rocketflare/shared` schema, `FieldError` per field
+- Files (D23): `api.upload(target, file, { fields, schema })` is the direct upload — presign
+  (`POST /api/uploads`), `PUT` the file straight to storage with exactly the answered headers and
+  no cookie, then confirm, whose answer `schema` parses. Never post a file to the Worker. Check
+  type/size with `@rocketflare/shared/files` first (`validateAvatarFile`) so 413/415 are a
+  backstop. `<img src={user.avatarUrl}>` needs an `onError` fallback to initials —
+  the object is tenant-scoped, the URL is not. `api.postForm(url, formData)` (and the 0.45
+  overload `api.upload(url, formData)`) is DEPRECATED, kept only for a plugin's own `uploadPaths`
+  route; never write a new call
+- **A third-party provider with its own TanStack Query** escapes the global `onError`: give it a
+  `QueryClient` mapping 401 → `notifyUnauthorized`, and pass `credentials` + `X-Requested-With`
+
+## State
+
+TanStack Query owns server state — never add a store for it. zustand owns only
+`stores/websocketStore.ts` (written by `lib/websocketClient.ts`); theme/density are DOM attributes.
+
+## Realtime (D8) — DB is the truth, the WebSocket is a nudge
+
+- Realtime events never become state: `WebSocketProvider` invalidates query roots and the hooks
+  re-fetch. The event → root map is **`REALTIME_INVALIDATIONS` / `invalidationsFor()` in
+  `@rocketflare/shared/realtime`** (the provider reads the app's from `useContracts().realtime`,
+  with every unit's `access.changed` roots); a new event type adds its roots there
+  (`tests/ui/websocket-provider.test.tsx` asserts each is a real family of `kitUi.queryKeys`)
+- **Convention: the `entity` string of an `entity.changed { entity, id }` nudge IS the query-key
+  family root** (`entity: 'agent-run'` → `queryKeys.agentRuns.all` = `['agent-run']`). Adding a
+  resource: pick the root first, use the same string in the service's nudge and `query-keys.ts`,
+  and never subscribe to the socket from a hook. Components read query state, never the socket
+
+## Streaming (AG-UI over SSE, D17)
+
+- SSE is consumed with **`fetch`, never `EventSource`** (GET-only, cannot carry the CSRF header),
+  through `lib/sse.ts`, never `api-client`'s `request()`. Transports, socket client, frame order:
+  `lib/CLAUDE.md`
+- **Spec AG-UI frames carry no `event:` line**; the type is inside the JSON, so nothing may key on
+  the SSE event field. A new event is an AG-UI type added to `kitAguiEventSchema`, or a CUSTOM
+  member, in `@rocketflare/shared/ai/agui` first — an APP's CUSTOM events use its own prefix,
+  never `kit.`
+- **A read-stream carrying DURABLE rows writes them into the cache; only chat's in-flight text is
+  local state** (`pages/chat/CLAUDE.md`). `useRunStream` is the ONLY writer of
+  `['agent-run-agui', id]`, which must stay out of `REALTIME_INVALIDATIONS` (a nudge would wipe
+  the live timeline). Merge purely, never append blindly
+- **A read-stream closing with no terminal event means RECONNECT, not error** — the inverse of the
+  chat write-stream, where the stream IS the run and a failure is a `RUN_ERROR`
+
+## Guards
+
+- One guard primitive, `RequireGuard`, decided in ONE place, `useNavGuard` (`AdminRoute` /
+  `GlobalAdminRoute` are sugar). Coarse guards are `'admin'` (`manage
+  TenantMember`: owner/admin/support/globalAdmin by default) and `'globalAdmin'`; fine gates are abilities
+  (`{ action, subject }`, `<IfCan>` / `<IfCannot>`). Owner-ONLY actions (delete org, assign/strip
+  owner) check `tenant.role === 'owner'` — `manage Tenant` is also held by support and global
+  admins. A `SideNav` item uses the SAME guard as its page. All cosmetic; the server enforces
+- **Feature flags (D30)**: gate with `{ feature: 'x' }` as a `NavGuard` or `useFeature('x')`, both
+  reading `session.features`. **Never `{ action: 'access', subject: 'Feature:x' }`**: a global
+  admin's `manage all` satisfies it, so they would see a nav item whose routes the server 404s. A
+  `NavGuard` LIST means AND — `featureGuard(MY_FEATURE, { action: 'read', subject: 'Thing' })`.
+  One const per feature, in `lib/feature-guards.ts` for an app's own flag (core ships none), beside
+  the route for a plugin's. Tests drive the REAL `useNavGuard`, for a global admin and an owner
+
+## Conventions
+
+- **A page is layout and choices.** Route params, layout, copy, and which blocks and hooks it
+  uses. A server call or its loading/error state goes in a resource hook (`hooks/use<Resource>.ts`),
+  never `api` or `useQuery` in the page; a role or permission rule beyond one `can()` goes in a
+  hook over a pure `lib/` function (`useMemberAccess` over `lib/member-access.ts`), so it can be
+  tested without a screen; a form's rules and state go in a hook beside it; a pure model or
+  formatter longer than a few lines goes in `lib/`; a part another page reuses goes in
+  `components/<area>/`. A component never imports a page: it takes what is the app's to choose
+  (a registry, a callback) as a prop
+- Check `components/shared/` before writing a modal, empty state, toast, pagination control or
+  section panel
+- **A surface somebody is asked to ACT on is a page, not a modal** (own route and lazy chunk, no
+  `role="dialog"`): the decision panel pinned ABOVE the content, **focus lands on its heading and
+  never on the destructive button**, a non-approver sees one sentence rather than a disabled
+  control, and a 409 is `alert-info` plus a refetch — no toast, no red
+- **A countdown chooses its own tick rate from a pure function** (`expiryState` → 1 s under an
+  hour, 1 min under a day, `null` beyond). **A growing list windows; it does not virtualise**, and
+  auto-scroll fires only when the reader is at the bottom AND the last row's **id** changed
+- **A live count in the nav is `NavItem.badgeKey` resolved in `SideNav`**, never a hook inside
+  the nav (`KIT_NAV` items in `ui/nav.ts`, plain data for the pure, tested `filterNavConfig`); fed from a root the
+  server already nudges — **never a poll** — with **a dot on the icon when the nav is
+  collapsed**
+- **A notification's `data` is its deep link** (`lib/notificationLink.ts`, unknown → `null`),
+  shared by the bell AND the list
+- `components/ai/` (`Markdown`, `ChatBubble`, `StatRows`) is NOT in the eager `components/shared`
+  barrel. Import it by path ONLY from `pages/chat/**`, `pages/agents/**`, `components/agents/**` (reached
+  only from those lazy pages) and `pages/documents/DocumentViewPage.tsx`; nothing under `components/shared` may import a markdown
+  renderer (`tests/config/ui-bundle.test.ts` checks the source, and `scripts/check-ui-bundle.mjs`
+  checks the built chunks after every `build:ui`). `Markdown` shows images as links
+  (`MarkdownImageLink`, also for a plugin's own renderer): text from a model or document must not make the
+  browser fetch anything by itself. Model output renders through `Markdown`
+  (`skipHtml`, links `noopener`), never `dangerouslySetInnerHTML`; user text verbatim
+  (`whitespace-pre-wrap`)
+- Heavy dependencies stay in a lazy chunk, never reached from the shared barrel, `App.tsx`,
+  `SideNav` or an eager hook; when you touch an import, compare `pnpm web build:ui` before/after
+- **The start-up set is three files and a stylesheet**, plus one for the installed plugins:
+  `vite.config.ts` groups what the entry imports statically (`$initial`) into the entry, a
+  `vendor` chunk and a `plugins` chunk (each plugin's eager `ui/index.ts` and the contracts it
+  reads), so no lazy page joins them, the entry stays the app's, and the count does not move with
+  the import graph. `scripts/check-ui-bundle.mjs` fails above the app's ceilings
+  (`uiBuildReport({ startUp, views })` in `vite.config.ts`: files and gzip bytes of JavaScript for
+  a first visit, and for Home's lazy sections beyond it; a plugin's share and its chunk are not
+  counted, nor the stylesheet), on a start-up module only a lazy import reaches, on a plugin's
+  module in the entry chunk, and on a second copy of a shared library among the bundle's modules.
+  Raise a ceiling only with the reason in the commit. One copy is held at resolution too: a
+  library the app and a UI package share (`UI_SHARED_LIBRARIES`, `scripts/lib/source-roots.mjs`)
+  is the package's `peerDependency`, and `tests/config/ui-single-copy.test.ts` fails a package
+  that resolves its own copy
+- **Visibility (D29)**: `AccessPicker` / `AccessBadge` / `VisibilityModal` are the ONE wording of
+  "who can see this". Render them only where the save would succeed; offer an admin every group, a
+  member only `useMyGroups()` (what `resolveRequestedVisibility` accepts). An EMPTY selection is
+  WARNED about, never blocked
+
+## Tests
+
+`tests/ui/` (jsdom + Testing Library; `fetch` via `stubFetch()` route tables, no MSW) — run with
+`pnpm web test:ui`. Wrap with `renderWithProviders(ui, { session })` — it mounts the app's UI assembly
+(`ui/kit.ts`; `{ kitUi: testKitUi(...) }` for a block on its own); `makeSession()` builds a
+post-parse session whose `permissions` come from the real matrix via `packRules(buildAbility(...))`.
+
+## Plugins (D31)
+
+A plugin's UI (`UiPlugin`, `src/plugins/<id>/ui/`; there is no `pages/ExampleFeature.tsx`) and
+its eager-entry import allowlist: `apps/web/src/plugins/CLAUDE.md`.
+
+A plugin's top-bar control is a `UiPlugin.header` item rendered by `PluginHeaderSlot`, never an
+edit to `Layout` or `App.tsx`: each item sits behind its own guard, `Suspense` and error boundary,
+so a header item that throws must render nothing rather than break the shell. A card on Home is a
+`UiPlugin.homeCards` entry rendered by `PluginHomeCards` the same way, never an edit to `Home.tsx`.
+Home's work areas are `pages/home-sections.ts` entries, each owned by its feature and fed by one
+`GET /api/home/summary`; an app adds its own area there. The core quick links are data in
+`pages/home-links.ts` (destinations, no longer rendered on Home), handed to the UI assembly
+(`ui/kit.ts`) and read from it (`useKitUi().quickLinks`), never from the page.

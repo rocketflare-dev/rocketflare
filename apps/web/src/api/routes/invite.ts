@@ -5,6 +5,8 @@
  * is transactional and answers with the session response so the UI can switch straight in.
  */
 import { resolveCookieAuth } from '../middleware/auth'
+import { platformOf } from '../middleware/platform'
+import { requestRoles } from '../middleware/units'
 import { buildSessionResponse } from '../services/auth'
 import { acceptInvitation, getInvitationDetails } from '../services/invitations'
 import { NotFoundError, UnauthorizedError } from '../utils/core/errors'
@@ -28,7 +30,9 @@ inviteRouter.post('/:token/accept', async c => {
     token: c.req.param('token'),
     user: auth.user,
     sessionId: auth.session.id,
-    realtime: { defer: makeDefer(c), env: c.env },
+    actor: auth.actor,
+    roles: requestRoles(c),
+    realtime: { defer: makeDefer(c), hub: platformOf(c).realtime },
     maxOwnedTenants: cfg.MAX_OWNED_TENANTS_PER_USER,
   })
   const refreshed = await resolveCookieAuth(c)

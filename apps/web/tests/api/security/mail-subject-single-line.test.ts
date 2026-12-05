@@ -5,6 +5,7 @@ import { processJobsBatch } from '@/api/queues/jobs'
 import type { Logger } from '@/api/utils/core/logger'
 import { loadConfig } from '@/config'
 import { tenants } from '@/db/schema'
+import { kit } from '@/kit'
 import {
   createTestSession,
   createTestTenantWithUser,
@@ -12,6 +13,7 @@ import {
   uniqueId,
 } from '../../helpers/auth'
 import { setupTestDatabase } from '../../helpers/db'
+import { testPlatform } from '../../helpers/platform'
 import { request } from '../../helpers/request'
 import { createTestEnv, RecordingSendEmail, stubs } from '../../mocks/bindings'
 
@@ -51,6 +53,9 @@ async function deliverQueuedEmail(env: ReturnType<typeof createTestEnv>) {
     env,
     config: loadConfig(env),
     logger: fakeLogger(),
+    platform: testPlatform(env),
+    units: kit.units,
+    contracts: kit.contracts,
     createDb: () => ({ db, close: async () => {} }),
   })
 }
@@ -85,7 +90,7 @@ describe('organisation names and mail subjects are single-line', () => {
     const { tenant, cookie } = await owned()
     await db.update(tenants).set({ name: TWO_LINES }).where(eq(tenants.id, tenant.id))
     const binding = new RecordingSendEmail()
-    const env = createTestEnv({ EMAIL_SENDER: 'cloudflare', EMAIL: binding } as never)
+    const env = createTestEnv({ EMAIL_SENDER: 'cloudflare', EMAIL: binding })
 
     const invited = await request(
       '/api/invitations',

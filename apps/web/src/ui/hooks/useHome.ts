@@ -8,16 +8,17 @@
  * the server owes an answer — a run queued or running, a document still being indexed — in case
  * the socket is down, and never otherwise.
  */
-import { type HomeSummary, homeSummarySchema } from '@rocketflare/shared/home'
-import { queryOptions, useQuery } from '@tanstack/react-query'
-import { api } from '@/ui/lib/api-client'
+import type { HomeSummary } from '@rocketflare/shared/home'
+import { getHomeSummaryRoute } from '@rocketflare/shared/routes/home'
+import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query'
 import { queryKeys } from '@/ui/lib/query-keys'
+import { callRoute } from '@/ui/lib/route-call'
 
 /** How often Home re-reads itself while something on it is still in progress. */
 export const HOME_POLL_MS = 4000
 
 /** How long a summary counts as fresh when another section mounts and asks for it. */
-export const HOME_STALE_MS = 30_000
+const HOME_STALE_MS = 30_000
 
 /** The pure polling decision: poll only while a run or a document on Home is still in progress. */
 export function homePollInterval(summary: HomeSummary | undefined): number | false {
@@ -29,7 +30,7 @@ export function homePollInterval(summary: HomeSummary | undefined): number | fal
 export function homeSummaryQueryOptions() {
   return queryOptions({
     queryKey: queryKeys.home.summary,
-    queryFn: () => api.get('/api/home/summary', { schema: homeSummarySchema }),
+    queryFn: () => callRoute(getHomeSummaryRoute, {}),
     // Sections mount at different moments (the feature ones are lazy); without this each mount
     // would re-read a summary seconds old. Freshness comes from the nudges and the poll.
     staleTime: HOME_STALE_MS,
@@ -41,4 +42,10 @@ export function useHomeSummary() {
     ...homeSummaryQueryOptions(),
     refetchInterval: q => homePollInterval(q.state.data),
   })
+}
+
+/** Re-read every Home area now: after an action taken on Home itself, which has no nudge. */
+export function useRefreshHome(): () => void {
+  const queryClient = useQueryClient()
+  return () => void queryClient.invalidateQueries({ queryKey: queryKeys.home.all })
 }

@@ -1,0 +1,35 @@
+# The actor rule: public functions that touch a tenant’s data with no actor (scripts/lib/kit-actor-rule.mjs).
+# May only shrink: give one an actor, or unexport it, then `pnpm kit:boundaries --update`. Never add a line.
+apps/web/src/api/services/agents/audit.ts#exportAudit
+apps/web/src/api/services/agents/autonomy-limits.ts#listAutonomyLimits
+apps/web/src/api/services/agents/autonomy-limits.ts#tenantAutonomyFor
+apps/web/src/api/services/agents/run-reads.ts#settleOnRead
+apps/web/src/api/services/agents/run-stream.ts#tailRunEvents
+apps/web/src/api/services/ai/ingest.ts#afterTextIndexed
+apps/web/src/api/services/ai/ingest.ts#convertAndIndexDocument
+apps/web/src/api/services/ai/ingest.ts#deleteExternalDocument
+apps/web/src/api/services/ai/ingest.ts#indexDocument
+apps/web/src/api/services/ai/ingest.ts#ingestFile
+apps/web/src/api/services/ai/ingest.ts#markDocumentFailed
+apps/web/src/api/services/ai/usage.ts#chatSpendToday
+apps/web/src/api/services/ai/usage.ts#domainSpendToday
+apps/web/src/api/services/ai/usage.ts#knowledgeExtractionAllowed
+apps/web/src/api/services/ai/usage.ts#knowledgeSpendToday
+apps/web/src/api/services/ai/usage.ts#runSpend
+apps/web/src/api/services/ai/usage.ts#runsSpendToday
+apps/web/src/api/services/ai/usage.ts#summarizeUsage
+apps/web/src/api/services/ai/usage.ts#tenantAgentSpendToday
+apps/web/src/api/services/budgets.ts#assertChainCapacity
+apps/web/src/api/services/budgets.ts#assertDomainSpend
+apps/web/src/api/services/budgets.ts#budgetOverview
+apps/web/src/api/services/budgets.ts#resolveBudgetChain
+apps/web/src/api/services/budgets.ts#setBudgetOverride
+apps/web/src/api/services/invitations.ts#bulkInvite
+apps/web/src/api/services/invitations.ts#createInvitation
+apps/web/src/api/services/invitations.ts#listInvitations
+apps/web/src/api/services/invitations.ts#resendInvitation
+apps/web/src/api/services/invitations.ts#revokeInvitation
+apps/web/src/api/services/invitations.ts#revokeInvitationsIssuedBy
+apps/web/src/api/services/members.ts#countOwners
+apps/web/src/api/services/notifications.ts#markNotificationsReadByData
+apps/web/src/api/services/tenant-admin.ts#deleteTenantConfirmed

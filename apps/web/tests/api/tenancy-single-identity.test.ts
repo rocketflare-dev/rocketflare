@@ -18,11 +18,10 @@
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { SESSION_COOKIE_NAME } from '@/api/auth/cookies'
+import { requestMagicLink } from '@/api/auth/magic-link-sign-in'
 import { configMiddleware } from '@/api/middleware/config'
-import { databaseMiddleware } from '@/api/middleware/database'
 import { errorHandler } from '@/api/middleware/error-handler'
 import { requestIdMiddleware, requestLogger } from '@/api/middleware/request-logger'
-import { requestMagicLink } from '@/api/routes/auth/magic-link'
 import { createLogger } from '@/api/utils/core/logger'
 import { getSingleTenant } from '@/api/utils/db/tenant-helpers'
 import { createRouter } from '@/api/utils/routes/router'
@@ -41,10 +40,12 @@ import {
   uniqueId,
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testDatabaseMiddleware, testHost } from '../helpers/entry-points'
+import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
 import { createTestEnv, type TestEnv } from '../mocks/bindings'
 
-vi.mock('@/api/routes/auth/sso', async () => {
+vi.mock('@/units/sso', async () => {
   const { evaluateSsoPolicyForAll } = await import('@/api/auth/sso-policy')
   const fixtures = [
     {
@@ -83,7 +84,15 @@ beforeAll(async () => {
 })
 
 const newEmail = (domain = 'example.test') => `single_${uniqueId().toLowerCase()}@${domain}`
-const ctxFor = (env: TestEnv) => ({ db, config: loadConfig(env), logger, env })
+const ctxFor = (env: TestEnv) => ({
+  db,
+  config: loadConfig(env),
+  logger,
+  env,
+  platform: testPlatform(env),
+  units: testHost.units,
+  contracts: testHost.contracts,
+})
 const provision = (pluginId = 'scim', env: TestEnv = singleEnv) =>
   provisionFor(ctxFor(env), pluginId)
 
@@ -102,7 +111,13 @@ function sessionCookieFrom(res: Response): string | undefined {
 function idpApp(pluginId: string) {
   const app = createRouter()
   app.onError(errorHandler)
-  app.use('*', requestIdMiddleware, requestLogger, configMiddleware, databaseMiddleware)
+  app.use(
+    '*',
+    requestIdMiddleware,
+    requestLogger(loadConfig),
+    configMiddleware(loadConfig),
+    testDatabaseMiddleware
+  )
   app.get('/sign-in', c => {
     const q = c.req.query()
     return identityFor(c, pluginId).signIn({

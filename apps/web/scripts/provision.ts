@@ -477,7 +477,12 @@ async function preflight(flags: Flags): Promise<void> {
     )
   log(`cloudflare: ${accountName} (${accountId})`)
 
-  const neon = new NeonClient(token('NEON_API_KEY') as string, fetch, flags.debug)
+  const neon = new NeonClient(
+    token('NEON_API_KEY') as string,
+    fetch,
+    flags.debug,
+    token('NEON_ORG_ID')
+  )
   const neonIdentity = await neon.identify()
   log(`neon: ${neonIdentity}`)
 
@@ -804,7 +809,12 @@ async function resolveNeonUncached(
 ): Promise<Record<EnvName, NeonBranchInfo>> {
   const say = opts.quiet ? () => {} : log
   const rotate = opts.rotate ?? false
-  const neon = new NeonClient(requireToken('NEON_API_KEY'), fetch, flags.debug)
+  const neon = new NeonClient(
+    requireToken('NEON_API_KEY'),
+    fetch,
+    flags.debug,
+    token('NEON_ORG_ID')
+  )
   const answers = await collectAnswers(flags)
   const app = readAppName()
   const cache = readCache()

@@ -20,6 +20,7 @@
  * 7. the SDK's handler, inside the tenant scope, with the response buffered so no tool runs
  *    after the scope's transaction has closed.
  */
+
 import { createMcpHandler } from '@modelcontextprotocol/server'
 import { ERROR_CODES } from '@rocketflare/shared/errors'
 import { cors } from 'hono/cors'
@@ -28,8 +29,11 @@ import { withTenantScope } from '../../db/tenant-scope'
 import { deploymentFeatures } from '../../permissions/features'
 import { allowedOrigins } from '../middleware/cors'
 import { isAllowedOrigin } from '../middleware/csrf'
-import type { RateLimitKv } from '../middleware/rate-limit'
+import { hostOf } from '../middleware/host'
+import { platformOf } from '../middleware/platform'
+import { unitsOf } from '../middleware/units'
 import { noopTracer } from '../observability/tracer'
+import { platformActingAs } from '../services/job-actor'
 import { McpChallengeError, resolveMcpCaller } from '../services/mcp/caller'
 import { buildMcpServer } from '../services/mcp/server'
 import { mcpResourceMetadataUrl, mcpResourceUrl, touchMcpGrant } from '../services/mcp/tokens'
@@ -78,7 +82,7 @@ function refuse(c: AppContext, status: 403 | 405, code: string, error: string) {
  * authorization server's routes and documents sit behind the same gate.
  */
 export const mcpDeploymentGate = createMiddleware<AppEnv>(async (c, next) => {
-  const deployed = await deploymentFeatures(c.get('config'))
+  const deployed = deploymentFeatures(c.get('config'), unitsOf(c))
   if (!deployed.includes('mcp')) {
     throw new NotFoundError(`Not found: ${c.req.path}`, ERROR_CODES.featureDisabled)
   }
@@ -144,6 +148,7 @@ async function serve(c: AppContext, slug: string | undefined): Promise<Response>
       cfg,
       authorization: c.req.header('Authorization'),
       resource,
+      ...hostOf(c),
     })
   } catch (err) {
     if (err instanceof McpChallengeError) c.header('WWW-Authenticate', err.challenge)
@@ -168,6 +173,9 @@ async function serve(c: AppContext, slug: string | undefined): Promise<Response>
       db: sdb,
       cfg,
       env: c.env,
+      // A tool's enqueue is the caller's: stamped with the person the token was issued to.
+      platform: platformActingAs(platformOf(c), auth.actor),
+      ...hostOf(c),
       auth,
       settings: caller.settings,
     })
@@ -179,7 +187,7 @@ async function serve(c: AppContext, slug: string | undefined): Promise<Response>
             caller,
             cfg,
             db,
-            kv: c.env.RATE_LIMIT_KV as RateLimitKv | undefined,
+            rateLimiter: platformOf(c).rateLimiter,
             logger: c.get('logger'),
             tracer,
             defer,

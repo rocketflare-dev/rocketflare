@@ -9,7 +9,7 @@ import { z } from 'zod'
 import { groupRefSchema, resourceVisibilitySchema } from '../groups'
 import { paginationQuerySchema } from '../pagination'
 
-export const documentStatusSchema = z.enum(['pending', 'indexed', 'failed'])
+const documentStatusSchema = z.enum(['pending', 'indexed', 'failed'])
 export type DocumentStatus = z.infer<typeof documentStatusSchema>
 
 export const documentSchema = z.object({
@@ -126,7 +126,7 @@ export type DocumentListQuery = z.infer<typeof documentListQuerySchema>
 export const SEARCH_MAX_LIMIT = 20
 
 /** Most values one search filter list (`sources`, `contentTypes`) takes. */
-export const SEARCH_FILTER_MAX_VALUES = 50
+const SEARCH_FILTER_MAX_VALUES = 50
 
 const filterValues = z
   .array(z.string().trim().min(1).max(200))
@@ -140,7 +140,7 @@ const filterValues = z
  * `documents.content_type` exactly (any of the listed values); `createdFrom` / `createdTo` are
  * UTC calendar days, both inclusive. The values worth offering are `GET /facets`.
  */
-export const searchFiltersSchema = z
+const searchFiltersSchema = z
   .object({
     sources: filterValues,
     contentTypes: filterValues,
@@ -164,7 +164,7 @@ export const searchRequestSchema = z.object({
 export type SearchRequest = z.infer<typeof searchRequestSchema>
 
 /** One value of a facet and how many indexed documents the reader can see carry it. */
-export const documentFacetValueSchema = z.object({
+const documentFacetValueSchema = z.object({
   value: z.string(),
   count: z.number().int().nonnegative(),
 })
@@ -210,7 +210,7 @@ export function documentSourceLabel(source: string): string {
   return source
 }
 
-export const searchHitSchema = z.object({
+const searchHitSchema = z.object({
   chunkId: z.string().uuid(),
   documentId: z.string().uuid(),
   title: z.string(),
@@ -248,7 +248,7 @@ export type SearchHit = z.infer<typeof searchHitSchema>
  * query is a stopword of the search's text configuration (or there was no word at all), so only
  * meaning-based search could answer. Decided by Postgres, never by a word list in a client.
  */
-export const searchLexicalSchema = z.enum(['used', 'no_terms'])
+const searchLexicalSchema = z.enum(['used', 'no_terms'])
 export type SearchLexical = z.infer<typeof searchLexicalSchema>
 
 export const searchResponseSchema = z.object({
@@ -300,8 +300,8 @@ export const DOCUMENT_UPLOAD_TYPES = {
   { extensions: readonly string[]; kind: 'text' | 'convert'; label: string }
 >
 
-export type DocumentUploadMimeType = keyof typeof DOCUMENT_UPLOAD_TYPES
-export type DocumentUploadKind = (typeof DOCUMENT_UPLOAD_TYPES)[DocumentUploadMimeType]['kind']
+type DocumentUploadMimeType = keyof typeof DOCUMENT_UPLOAD_TYPES
+type DocumentUploadKind = (typeof DOCUMENT_UPLOAD_TYPES)[DocumentUploadMimeType]['kind']
 
 export interface DocumentUploadType {
   contentType: DocumentUploadMimeType

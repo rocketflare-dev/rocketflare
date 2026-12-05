@@ -5,9 +5,9 @@
  */
 import type { OAuthProviderName } from '@rocketflare/shared/auth'
 import { and, eq } from 'drizzle-orm'
-import type { AppConfig } from '../../config'
-import { type Database, isUniqueViolation } from '../../db/client'
-import { oauthProviders } from '../../db/schema'
+import { isUniqueViolation, type KitDatabase } from '../../db/client'
+import { oauthProviders } from '../../db/schema/pkg/core'
+import type { CoreConfig } from '../../kit-config/core'
 import { ConflictError } from '../utils/core/errors'
 import { encryptToken } from './oauth-encryption'
 import type { OAuthProfile, OAuthTokenSet } from './providers/types'
@@ -21,7 +21,7 @@ export type PluginProviderKey = `plugin:${string}`
 export type ProviderKey = OAuthProviderName | PluginProviderKey
 
 export async function findProviderLink(
-  db: Database,
+  db: KitDatabase,
   provider: ProviderKey,
   providerUserId: string
 ) {
@@ -35,8 +35,8 @@ export async function findProviderLink(
 
 /** Insert or refresh the link for `(provider, providerUserId)` → `userId`. */
 export async function upsertProviderLink(
-  db: Database,
-  cfg: AppConfig,
+  db: KitDatabase,
+  cfg: CoreConfig,
   userId: string,
   provider: OAuthProviderName,
   profile: OAuthProfile,
@@ -73,7 +73,7 @@ export async function upsertProviderLink(
  * concurrent insert losing the unique race.
  */
 export async function linkPluginIdentity(
-  db: Database,
+  db: KitDatabase,
   input: { userId: string; provider: PluginProviderKey; providerUserId: string; email: string }
 ): Promise<void> {
   const elsewhere = () =>
@@ -112,7 +112,10 @@ export interface LinkedProvider {
   createdAt: Date
 }
 
-export async function listProviderLinks(db: Database, userId: string): Promise<LinkedProvider[]> {
+export async function listProviderLinks(
+  db: KitDatabase,
+  userId: string
+): Promise<LinkedProvider[]> {
   const rows = await db
     .select({
       provider: oauthProviders.provider,
@@ -127,7 +130,7 @@ export async function listProviderLinks(db: Database, userId: string): Promise<L
 
 /** Magic link is always available, so unlinking the last provider is allowed. */
 export async function unlinkProvider(
-  db: Database,
+  db: KitDatabase,
   userId: string,
   provider: OAuthProviderName
 ): Promise<boolean> {

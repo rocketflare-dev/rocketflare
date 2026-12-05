@@ -10,7 +10,7 @@
  *   the `driver` project again under `neon` through the proxy — the conformance pass that proves
  *   the driver seam (apps/web/src/db/CLAUDE.md).
  * - **remote**: `TEST_DATABASE_BRANCH` is set — a coding sandbox's throwaway Neon gate branch
- *   (Launch's ship gate), 443 only, no Docker. The whole web suite under `neon` straight to the
+ *   (`docs/CONCEPTS.md` §4), 443 only, no Docker. The whole web suite under `neon` straight to the
  *   branch; there is no TCP for `postgres`, so the conformance pass is skipped and says so.
  *   tests/helpers/db-safety.ts still refuses unless the branch name and the endpoint id match.
  *
@@ -66,6 +66,55 @@ export function envTestDatabasePort(envTestText) {
     return null
   }
 }
+
+/**
+ * What the local Neon proxy said while a step ran, for the runner to print when a step under
+ * `neon` fails. The proxy reports every backend problem to the driver as the same 500, "Control
+ * plane request failed", so a broken proxy fails hundreds of tests with one identical trace that
+ * names nothing; the cause is only in the proxy's own log. This reads that log (`docker logs`
+ * output: one JSON object a line) and returns its ERROR messages, most frequent first, each with
+ * what it means when it is one the kit has met.
+ * @param {string} logText
+ * @returns {string[]} lines to print; empty when the proxy logged no error
+ */
+export function explainProxyLog(logText) {
+  const counts = new Map()
+  for (const line of String(logText).split('\n')) {
+    let entry
+    try {
+      entry = JSON.parse(line)
+    } catch {
+      continue
+    }
+    // An empty message is its tracer failing to export spans to a collector that is not there.
+    if (entry?.level !== 'ERROR' || !entry.message) continue
+    counts.set(entry.message, (counts.get(entry.message) ?? 0) + 1)
+  }
+  const out = []
+  for (const [message, n] of [...counts].sort((a, b) => b[1] - a[1]).slice(0, 3)) {
+    out.push(`${n} × ${message}`)
+    const known = PROXY_ERRORS.find(e => e.pattern.test(message))
+    if (known) out.push(`  → ${known.meaning}`)
+  }
+  return out
+}
+
+const PROXY_ERRORS = [
+  {
+    pattern: /Cannot assign requested address|os error 99/,
+    meaning:
+      'the proxy ran out of local ports: each HTTP query opens a fresh control-plane connection ' +
+      'to Postgres, which then waits 60 s in TIME_WAIT. Its compose service needs ' +
+      '`sysctls: net.ipv4.tcp_tw_reuse: 1`, and the container recreated (`docker compose up -d`).',
+  },
+  {
+    pattern: /too many clients/,
+    meaning:
+      'Postgres refused a connection at max_connections: something holds connections (forks × ' +
+      'pools, or a handle never closed). `select count(*), application_name from ' +
+      'pg_stat_activity group by 2` in the test Postgres names them.',
+  },
+]
 
 const DRIVERS = ['postgres', 'neon']
 

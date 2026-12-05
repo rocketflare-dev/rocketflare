@@ -114,7 +114,7 @@ Allowed only on an `approved` ticket (otherwise **409**). Request:
 - `source` (optional, likewise): `bundle` when the job deploys the staging release bundle
   (`scripts/bundle.mjs fetch` → `source=bundle`, passed as `DEPLOYER_SOURCE`), `build` when it
   built the bytes itself — staging always, production with no bundle. A deployer may refuse a
-  `bundle` upload whose `digest` differs from what staging uploaded for the same version (Launch:
+  `bundle` upload whose `digest` differs from what staging uploaded for the same version (with a
   409); a `build` one can only be compared and warned about.
 - `version` becomes the Worker's `RELEASE_VERSION` var; the deployer sets it, the toml's `[vars]`
   otherwise apply as written. Worker secrets are the deployer's to manage and must survive the
@@ -209,7 +209,7 @@ production. A draft fires nothing until it is published, and publishing it (`PAT
 or Publish in the GitHub UI) fires `published` exactly once. Releases stay the external record.
 `attach` replaces the asset on a draft (a staging re-run) and never on a published release.
 
-**What a promoter must do** (Launch, or a person): publish the existing draft for the tag rather
+**What a promoter must do** (a deployment service, or a person): publish the existing draft for the tag rather
 than create a new release. `GET /repos/{o}/{r}/releases/tags/{tag}` answers 404 for a draft, so:
 
 1. `GET …/releases/tags/{tag}` → 200: already published, nothing to do.

@@ -4,16 +4,20 @@
  * organisation; it never gets a platform role and never holds an address it has not proved.
  */
 import { eq } from 'drizzle-orm'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { admitUser } from '@/api/services/auth'
 import { createRouter } from '@/api/utils/routes/router'
 import { loadConfig } from '@/config'
 import { oauthProviders, tenants, users } from '@/db/schema'
+import { kit } from '@/kit'
 import { identityFor, type PluginSignInInput, provisionFor } from '@/plugins/api'
 import { createTestTenant, createTestUser, uniqueId } from '../../helpers/auth'
 import { setupTestDatabase } from '../../helpers/db'
 import { request } from '../../helpers/request'
 import { createTestEnv } from '../../mocks/bindings'
+
+// Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
+vi.stubEnv('TENANCY_MODE', 'multi')
 
 const db = setupTestDatabase()
 const PLUGIN = 'acme-sso'
@@ -123,7 +127,8 @@ describe('an IdP asserting a BOOTSTRAP_ADMIN_EMAILS address', () => {
       db,
       cfg,
       { email, verified: true, admittedBy: 'idp', proof: 'plugin' },
-      logger as never
+      logger as never,
+      kit
     )
     expect(viaPlugin).toMatchObject({ ok: true })
     if (!viaPlugin.ok) return
@@ -132,7 +137,8 @@ describe('an IdP asserting a BOOTSTRAP_ADMIN_EMAILS address', () => {
       db,
       cfg,
       { email, verified: true, proof: 'kit' },
-      logger as never
+      logger as never,
+      kit
     )
     expect(viaKit).toMatchObject({ ok: true })
     if (!viaKit.ok) return

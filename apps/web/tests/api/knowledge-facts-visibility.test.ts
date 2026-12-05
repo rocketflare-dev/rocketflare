@@ -11,16 +11,18 @@
  *
  * Readers: somebody in the group, somebody who is not, and an admin (who sees everything).
  */
+
 import {
   entityCardSchema,
   knowledgeReviewListSchema,
   type LookupFactsResult,
 } from '@rocketflare/shared/ai/knowledge-facts'
+import { contracts } from '@rocketflare/shared/contracts'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { type AccessScope, accessScopeForUser } from '@/api/services/access'
-import { buildAgentTools } from '@/api/services/agents/tools'
-import type { SearchKnowledgeResult } from '@/api/services/agents/tools/search-knowledge'
+import { buildAgentTools } from '@/api/services/ai/tools'
+import type { SearchKnowledgeResult } from '@/api/services/ai/tools/search-knowledge'
 import { setTenantOverride } from '@/api/services/features'
 import { loadConfig } from '@/config'
 import { groupMembers, groups, groupTypes, knowledgeFacts } from '@/db/schema'
@@ -32,9 +34,15 @@ import {
   sessionCookieHeader,
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
 import { linkConflict, seedDocument, seedEntity, seedFact } from '../helpers/knowledge-facts'
+import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
+import { withKitDefaultRoles } from '../helpers/roles'
 import { createTestEnv } from '../mocks/bindings'
+
+// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
+withKitDefaultRoles()
 
 const db = setupTestDatabase()
 const env = createTestEnv()
@@ -69,7 +77,16 @@ async function reader(role: 'admin' | 'member'): Promise<Reader> {
 const get = (path: string, who: Reader) => request(path, { headers: who.cookie }, { env })
 
 async function tool(who: Reader, name: string, input: unknown, features = ['knowledge-facts']) {
-  const tools = await buildAgentTools({ db, cfg, env, scope: who.scope, features })
+  const tools = await buildAgentTools({
+    units: testHost.units,
+    contracts: testHost.contracts,
+    db,
+    cfg,
+    env,
+    platform: testPlatform(env),
+    scope: who.scope,
+    features,
+  })
   const found = tools.find(t => t.name === name)
   if (!found?.handler) throw new Error(`no tool ${name}`)
   return JSON.parse(await found.handler(input as never)) as unknown
@@ -80,7 +97,7 @@ beforeAll(async () => {
   inGroup = await reader('member')
   outsider = await reader('member')
   admin = await reader('admin')
-  await setTenantOverride(db, 'knowledge-facts', tenantId, true, admin.userId)
+  await setTenantOverride(db, contracts, 'knowledge-facts', tenantId, true, admin.userId)
 
   const [type] = await db.insert(groupTypes).values({ tenantId, name: 'Department' }).returning()
   const [group] = await db
@@ -212,7 +229,7 @@ describe('a review action on a hidden fact', () => {
 
 describe('the entity card', () => {
   it('gives an outsider only the visible fact, in their view of its state', async () => {
-    const res = await get(`/api/knowledge/entities/customer/${bakeryId}`, outsider)
+    const res = await get(`/api/knowledge/entities/crm.customer/${bakeryId}`, outsider)
     const card = entityCardSchema.parse(await json(res))
     expect(card.facts.map(f => [f.id, f.state, f.conflictsWith])).toEqual([
       [openFee, 'accepted', []],
@@ -220,33 +237,45 @@ describe('the entity card', () => {
   })
 
   it('gives the group member both sides, conflicting', async () => {
-    const res = await get(`/api/knowledge/entities/customer/${bakeryId}`, inGroup)
+    const res = await get(`/api/knowledge/entities/crm.customer/${bakeryId}`, inGroup)
     const card = entityCardSchema.parse(await json(res))
     const fees = card.facts.filter(f => f.key === 'monthly_fee_gbp')
     expect(fees.map(f => f.state)).toEqual(['conflicting', 'conflicting'])
   })
 
   it('is a 404 for an entity known only from a hidden document', async () => {
-    expect((await get(`/api/knowledge/entities/customer/${secretEntityId}`, outsider)).status).toBe(
-      404
-    )
-    expect((await get(`/api/knowledge/entities/customer/${secretEntityId}`, inGroup)).status).toBe(
-      200
-    )
-    expect((await get(`/api/knowledge/entities/customer/${secretEntityId}`, admin)).status).toBe(
-      200
-    )
+    expect(
+      (await get(`/api/knowledge/entities/crm.customer/${secretEntityId}`, outsider)).status
+    ).toBe(404)
+    expect(
+      (await get(`/api/knowledge/entities/crm.customer/${secretEntityId}`, inGroup)).status
+    ).toBe(200)
+    expect(
+      (await get(`/api/knowledge/entities/crm.customer/${secretEntityId}`, admin)).status
+    ).toBe(200)
   })
 })
 
 describe('lookup_facts', () => {
   it('is offered only with the flag', async () => {
-    const off = await buildAgentTools({ db, cfg, env, scope: outsider.scope, features: [] })
-    expect(off.map(t => t.name)).not.toContain('lookup_facts')
-    const on = await buildAgentTools({
+    const off = await buildAgentTools({
+      units: testHost.units,
+      contracts: testHost.contracts,
       db,
       cfg,
       env,
+      platform: testPlatform(env),
+      scope: outsider.scope,
+      features: [],
+    })
+    expect(off.map(t => t.name)).not.toContain('lookup_facts')
+    const on = await buildAgentTools({
+      units: testHost.units,
+      contracts: testHost.contracts,
+      db,
+      cfg,
+      env,
+      platform: testPlatform(env),
       scope: outsider.scope,
       features: ['knowledge-facts'],
     })

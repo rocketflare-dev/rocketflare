@@ -10,8 +10,10 @@ import { buildJobEnvelope } from '@/api/services/jobs'
 import type { Logger } from '@/api/utils/core/logger'
 import { loadConfig } from '@/config'
 import { chunks, documents } from '@/db/schema'
+import { kit } from '@/kit'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testPlatform } from '../helpers/platform'
 import { createTestEnv, stubs } from '../mocks/bindings'
 
 const db = setupTestDatabase()
@@ -70,7 +72,10 @@ describe('document.index', () => {
     await processJobsBatch(batch([msg]), {
       env,
       config: loadConfig(env),
+      platform: testPlatform(env),
       logger,
+      units: kit.units,
+      contracts: kit.contracts,
       createDb: () => ({ db, close }),
     })
 
@@ -109,7 +114,10 @@ describe('document.index', () => {
     await processJobsBatch(batch([msg]), {
       env,
       config: loadConfig(env),
+      platform: testPlatform(env),
       logger,
+      units: kit.units,
+      contracts: kit.contracts,
       createDb: () => ({ db, close: async () => {} }),
     })
     expect(msg.ack).toHaveBeenCalledTimes(1)
@@ -142,7 +150,10 @@ describe('document.index', () => {
     await processJobsBatch(batch([msg]), {
       env,
       config: loadConfig(env),
+      platform: testPlatform(env),
       logger: fakeLogger(),
+      units: kit.units,
+      contracts: kit.contracts,
       createDb: () => ({ db, close: async () => {} }),
     })
     expect(msg.ack).not.toHaveBeenCalled()

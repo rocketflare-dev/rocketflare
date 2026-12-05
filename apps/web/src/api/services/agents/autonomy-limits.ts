@@ -12,7 +12,8 @@
  *
  * The runtime reads the limit in force ({@link tenantAutonomyFor}) when an attempt starts, so a
  * change reaches the next run and the next resumed attempt. Every query names the tenant; every
- * change is in the audit record (`autonomy.changed`), written by the route in the same transaction.
+ * change is in the audit record (`autonomy.changed`), written in the change's own transaction by
+ * {@link setAutonomyLimitAs} / {@link removeAutonomyLimitAs}, which assert `manage Group` first.
  */
 import {
   type AutonomyLimit,
@@ -24,22 +25,36 @@ import {
 import { CORE_UNIT_ID } from '@rocketflare/shared/domain-grants'
 import { ERROR_CODES } from '@rocketflare/shared/errors'
 import { and, eq, or } from 'drizzle-orm'
-import type { Database } from '../../../db/client'
-import { autonomyLimits } from '../../../db/schema'
-import { serverUnits } from '../../../units/server'
+import type { AgentsDatabase } from '../../../db/schema/pkg/agents-database'
+import { autonomyLimits } from '../../../db/schema/pkg/ai'
+import type { AiInferenceDatabase } from '../../../db/schema/pkg/ai-inference-database'
+import type { AuthContext } from '../../types'
+import { type CoreUnit, isGovernedUnit } from '../../units'
+import { assertCan } from '../../utils/core/ability'
 import { BadRequestError, NotFoundError } from '../../utils/core/errors'
-import { getAgent, isAgentKey, unitOfAgent } from './registry'
+import type { Defer } from '../../utils/routes/route-helpers'
+import { recordActivityAs } from '../activity'
+import { recordAudit } from './audit'
+import type { AgentDirectory } from './definition'
 
 function toLimit(row: typeof autonomyLimits.$inferSelect): AutonomyLimit {
   return { scope: row.scope, key: row.key, maxAutonomy: row.maxAutonomy, updatedAt: row.updatedAt }
 }
 
-/** 404 `autonomy_target_not_found` for an agent or unit that is not installed. */
-export function assertAutonomyTarget(scope: AutonomyLimitScope, key: string): void {
+/**
+ * 404 `autonomy_target_not_found` for an agent or unit that is not installed. A unit target is
+ * `core` or a governed unit; the kit's own units are never one.
+ */
+export function assertAutonomyTarget(
+  agents: AgentDirectory,
+  units: readonly CoreUnit[],
+  scope: AutonomyLimitScope,
+  key: string
+): void {
   const known =
     scope === 'agent'
-      ? isAgentKey(key)
-      : key === CORE_UNIT_ID || serverUnits.some(unit => unit.id === key)
+      ? agents.get(key) !== undefined
+      : key === CORE_UNIT_ID || units.some(unit => isGovernedUnit(unit) && unit.id === key)
   if (!known) {
     throw new NotFoundError(
       scope === 'agent'
@@ -51,7 +66,10 @@ export function assertAutonomyTarget(scope: AutonomyLimitScope, key: string): vo
 }
 
 /** This organisation's limits, every scope. Empty for one that never set any. */
-export async function listAutonomyLimits(db: Database, tenantId: string): Promise<AutonomyLimit[]> {
+export async function listAutonomyLimits(
+  db: AiInferenceDatabase,
+  tenantId: string
+): Promise<AutonomyLimit[]> {
   const rows = await db.select().from(autonomyLimits).where(eq(autonomyLimits.tenantId, tenantId))
   return rows.map(toLimit)
 }
@@ -61,15 +79,18 @@ export async function listAutonomyLimits(db: Database, tenantId: string): Promis
  * `autonomy_above_ceiling` (a unit has no ceiling of its own: its agents' are each applied at run
  * time, the lower one answering). Returns the limit and the one it replaced, for the audit row.
  */
-export async function setAutonomyLimit(
-  db: Database,
+async function setAutonomyLimit(
+  db: AgentsDatabase,
+  agents: AgentDirectory,
+  units: readonly CoreUnit[],
   tenantId: string,
   input: { scope: AutonomyLimitScope; key: string; maxAutonomy: MaxAutonomy; userId: string }
 ): Promise<{ limit: AutonomyLimit; previous: MaxAutonomy | null }> {
   const { scope, key, maxAutonomy } = input
-  assertAutonomyTarget(scope, key)
-  if (scope === 'agent' && isAgentKey(key)) {
-    const ceiling = getAgent(key).meta.maxAutonomy
+  assertAutonomyTarget(agents, units, scope, key)
+  const agent = scope === 'agent' ? agents.get(key) : undefined
+  if (agent) {
+    const ceiling = agent.meta.maxAutonomy
     if (ceiling && exceedsAutonomy(maxAutonomy, ceiling)) {
       throw new BadRequestError(
         `A limit may only lower an agent's autonomy: '${key}' already asserts maxAutonomy '${ceiling}'`,
@@ -101,8 +122,8 @@ export async function setAutonomyLimit(
 }
 
 /** Remove one limit; returns the value it held. 404 `autonomy_limit_not_found` when there is none. */
-export async function removeAutonomyLimit(
-  db: Database,
+async function removeAutonomyLimit(
+  db: AgentsDatabase,
   tenantId: string,
   scope: AutonomyLimitScope,
   key: string
@@ -131,7 +152,8 @@ export async function removeAutonomyLimit(
  * unit's, or undefined when neither is set. One read.
  */
 export async function tenantAutonomyFor(
-  db: Database,
+  db: AiInferenceDatabase,
+  agents: AgentDirectory,
   tenantId: string,
   agentKey: string
 ): Promise<MaxAutonomy | undefined> {
@@ -143,12 +165,118 @@ export async function tenantAutonomyFor(
         eq(autonomyLimits.tenantId, tenantId),
         or(
           and(eq(autonomyLimits.scope, 'agent'), eq(autonomyLimits.key, agentKey)),
-          and(eq(autonomyLimits.scope, 'domain'), eq(autonomyLimits.key, unitOfAgent(agentKey)))
+          and(eq(autonomyLimits.scope, 'domain'), eq(autonomyLimits.key, agents.unitOf(agentKey)))
         )
       )
     )
   return rows.reduce<MaxAutonomy | undefined>(
     (low, r) => lowerAutonomy(low, r.maxAutonomy),
     undefined
+  )
+}
+
+// ---- Administering the limits as a person ---------------------------------------------------------
+
+/** Who changes a limit, in which organisation, and where its activity row goes. */
+interface AutonomyAdminScope {
+  db: AgentsDatabase
+  tenantId: string
+  /** Its `ability` (asserted) and, for the change's audit and activity rows, `user.id`. */
+  auth: Pick<AuthContext, 'ability' | 'actor'> & { user: { id: string } }
+  /** The activity row, after the change commits (the route's `defer`). */
+  defer: Defer
+}
+
+const auditSubject = (scope: AutonomyLimitScope, key: string) =>
+  scope === 'domain' ? { domain: key } : { agentKey: key }
+
+/**
+ * `PUT /api/agents/autonomy-limits/:scope/:key`: `manage Group` (admin-level, like the rest of
+ * Settings → Domains), then the target (404 `autonomy_target_not_found`) and the ceiling (400
+ * `autonomy_above_ceiling`). The limit and its `autonomy.changed` audit row commit together; the
+ * activity row `autonomy_limit.set` follows through `defer`.
+ */
+export async function setAutonomyLimitAs(
+  deps: AutonomyAdminScope & {
+    agents: AgentDirectory
+    /** The app's units (`unitsOf(c)`): which unit a limit may name. */
+    units: readonly CoreUnit[]
+  },
+  target: { scope: AutonomyLimitScope; key: string },
+  maxAutonomy: MaxAutonomy
+): Promise<AutonomyLimit> {
+  const { db, tenantId, auth, agents, units, defer } = deps
+  assertCan(auth.ability, 'manage', 'Group')
+  const { scope, key } = target
+  const limit = await db.transaction(async tx => {
+    const saved = await setAutonomyLimit(tx, agents, units, tenantId, {
+      scope,
+      key,
+      maxAutonomy,
+      userId: auth.user.id,
+    })
+    await recordAudit(tx, {
+      tenantId,
+      type: 'autonomy.changed',
+      actorUserId: auth.user.id,
+      actor: auth.actor,
+      ...auditSubject(scope, key),
+      data: { scope, key, from: saved.previous, to: maxAutonomy },
+    })
+    return saved.limit
+  })
+  defer(() =>
+    recordActivityAs(
+      db,
+      {
+        tenantId,
+        userId: auth.user.id,
+        type: 'autonomy_limit.set',
+        subjectType: 'Group',
+        subjectId: null,
+        metadata: { scope, key, maxAutonomy },
+      },
+      auth.actor
+    )
+  )
+  return limit
+}
+
+/**
+ * `DELETE /api/agents/autonomy-limits/:scope/:key`: `manage Group`, then the row (404
+ * `autonomy_limit_not_found`) and its `autonomy.changed` audit row in one transaction; the
+ * activity row `autonomy_limit.removed` follows through `defer`.
+ */
+export async function removeAutonomyLimitAs(
+  deps: AutonomyAdminScope,
+  target: { scope: AutonomyLimitScope; key: string }
+): Promise<void> {
+  const { db, tenantId, auth, defer } = deps
+  assertCan(auth.ability, 'manage', 'Group')
+  const { scope, key } = target
+  await db.transaction(async tx => {
+    const from = await removeAutonomyLimit(tx, tenantId, scope, key)
+    await recordAudit(tx, {
+      tenantId,
+      type: 'autonomy.changed',
+      actorUserId: auth.user.id,
+      actor: auth.actor,
+      ...auditSubject(scope, key),
+      data: { scope, key, from, to: null },
+    })
+  })
+  defer(() =>
+    recordActivityAs(
+      db,
+      {
+        tenantId,
+        userId: auth.user.id,
+        type: 'autonomy_limit.removed',
+        subjectType: 'Group',
+        subjectId: null,
+        metadata: { scope, key },
+      },
+      auth.actor
+    )
   )
 }

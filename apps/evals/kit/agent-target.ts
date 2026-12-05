@@ -1,7 +1,7 @@
 /**
  * The agent target: one case → one real agent run, IN-PROCESS, through the real runtime —
  * `enqueueRun` (the row, validated input), then the three Workflow step bodies inline (`claimStep` →
- * `executeRun` → `finishStep`) exactly as `AgentRunWorkflow` calls them, with no Workflow binding.
+ * `executeRun` → `finishStep`) exactly as `AgentRunWorkflow` calls them, over the test platform.
  * `executeRun` throws only to ask for a step retry, so it is retried here up to the same limit the
  * Workflow gives it (`EXECUTE_RETRIES`).
  *
@@ -10,14 +10,19 @@
  * is. The transcript is built from `agent_run_events`, the same rows the run page and the AG-UI
  * projection read.
  */
-import type { AgentKey } from '@rocketflare/shared/ai/agents'
+
 import { decisionAnswerLabel } from '@rocketflare/shared/ai/decisions'
 import type { EvalCase } from '@rocketflare/shared/ai/evals'
+import type { AgentKey } from '@rocketflare/shared/kit/agents'
 import { and, asc, eq } from 'drizzle-orm'
 import { createHarness, type Harness, type JsonValue } from 'vitest-evals'
 import { withEvalScope } from '@/api/observability/context'
 import { listDecisions } from '@/api/services/agents/decisions'
-import { getAgent } from '@/api/services/agents/registry'
+import {
+  type AgentDirectory,
+  type AnyAgentDefinition,
+  agentOf,
+} from '@/api/services/agents/definition'
 import { enqueueRun, getRun } from '@/api/services/agents/runs'
 import {
   claimStep,
@@ -28,22 +33,33 @@ import {
 } from '@/api/services/agents/runtime'
 import { getPrompt } from '@/api/services/prompts'
 import { loggerFor } from '@/api/utils/core/logger'
-import { agentRunEvents } from '@/db/schema'
+import { agentRunEvents } from '@/db/schema/pkg/agents'
+import { roleMatrixOf } from '@/permissions'
+import { testHost } from '../../web/tests/helpers/entry-points'
+import { testPlatform } from '../../web/tests/helpers/platform'
 import { caseWorld } from './fixtures'
 import type { RecordedDecisions } from './scoring'
 import { promptHash, tenantSpend } from './spend'
 import { transcriptFromRunEvents } from './transcript'
 
-export function agentHarness(agentKey: AgentKey): Harness<EvalCase, JsonValue | undefined> {
+/** `agents` is the app's directory (`registry.ts` `agentDirectory`), handed in by the suite. */
+export function agentHarness(
+  agentKey: AgentKey,
+  agents: AgentDirectory<AnyAgentDefinition>
+): Harness<EvalCase, JsonValue | undefined> {
   return createHarness<EvalCase, JsonValue | undefined>({
     name: `rocketflare-agent:${agentKey}`,
     run: async ({ input: evalCase }) => {
-      const agent = getAgent(agentKey)
+      const agent = agentOf(agents, agentKey)
       const world = await caseWorld(evalCase, [agent.meta.promptKey])
       const logger = loggerFor(world.cfg, { eval: evalCase.id })
       const started = Date.now()
+      // One platform for the run, as the Workflow builds one per `run()` and shares it.
+      const platform = testPlatform(world.env)
       const runId = await withEvalScope(async () => {
-        const { run } = await enqueueRun(world.db, world.cfg, world.env, {
+        const { run } = await enqueueRun(world.db, world.cfg, platform.runs, {
+          agents,
+          units: testHost.units,
           tenantId: world.tenantId,
           agentKey,
           input: evalCase.input,
@@ -51,10 +67,15 @@ export function agentHarness(agentKey: AgentKey): Harness<EvalCase, JsonValue | 
         })
         const params = { runId: run.id, tenantId: world.tenantId }
         let outcome: ExecuteOutcome | undefined
-        if (await claimStep(world.db, world.env, logger, params)) {
+        const roles = roleMatrixOf(testHost.units)
+        if (await claimStep(world.db, platform, logger, params, { roles })) {
           for (let attempt = 0; attempt <= EXECUTE_RETRIES && !outcome; attempt++) {
             try {
               outcome = await executeRun(world.db, world.cfg, world.env, logger, params, {
+                platform,
+                agents,
+                units: testHost.units,
+                contracts: testHost.contracts,
                 round: 0,
               })
             } catch (err) {
@@ -62,7 +83,7 @@ export function agentHarness(agentKey: AgentKey): Harness<EvalCase, JsonValue | 
             }
           }
         }
-        await finishStep(world.db, world.env, logger, params, outcome, { cfg: world.cfg })
+        await finishStep(world.db, platform, logger, params, outcome, { cfg: world.cfg, roles })
         return run.id
       })
       const totalMs = Date.now() - started
@@ -95,8 +116,9 @@ export function agentHarness(agentKey: AgentKey): Harness<EvalCase, JsonValue | 
           ])
         )
       }
-      const prompt = (await getPrompt(world.db, world.tenantId, agent.meta.promptKey as 'chat'))
-        .effectiveText
+      const prompt = (
+        await getPrompt(world.db, testHost.units, world.tenantId, agent.meta.promptKey as 'chat')
+      ).effectiveText
       return {
         output,
         events: transcript.events,

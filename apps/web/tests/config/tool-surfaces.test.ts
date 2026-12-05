@@ -4,13 +4,13 @@
  */
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
+import type { Tool } from '@/api/services/ai/agent-loop'
 import {
   mcpToolProfile,
   mcpUnavailableReason,
   offeredOn,
   toolSurfaces,
-} from '@/api/services/agents/tools/surfaces'
-import type { Tool } from '@/api/services/ai/agent-loop'
+} from '@/api/services/ai/tools/surfaces'
 
 const tool = (extra: Partial<Tool> = {}): Tool => ({
   name: 'a_tool',

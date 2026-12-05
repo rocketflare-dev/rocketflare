@@ -1,0 +1,204 @@
+/**
+ * What the brand renders, end to end through the kit's chrome: the name, the sign-in panel's
+ * tagline and art and the mark, on the sign-in card (`AuthCard` through `Login`) and in the side
+ * nav, for a deployment that says nothing, one that sets each `[vars]` branding value, and while
+ * `GET /api/health` is slow or failing (the bundled fallback). The tab title is not runtime: the
+ * build writes it from `APP_NAME` (`tests/config/page-identity.test.ts`). The dev quick-login
+ * buttons are the seeded accounts, shown only when the server offers dev login (development).
+ */
+import { screen, waitFor, within } from '@testing-library/react'
+import { Route, Routes } from 'react-router'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import SideNav from '@/ui/components/SideNav'
+import Login from '@/ui/pages/Login'
+import {
+  type FetchLike,
+  makeSession,
+  renderWithProviders,
+  stubFetch,
+} from './helpers/renderWithProviders'
+
+const KIT_TAGLINE = "Your team's work, its knowledge and its agents, in one place."
+const HEALTH = { status: 'ok', version: '1.2.3', env: 'production' }
+/** What a deployment that sets no branding var answers: the server's `APP_NAME` default only. */
+const DEFAULTS = { name: 'Rocketflare' }
+const NO_DEV = { magicLink: true, providers: [], devLogin: false }
+
+type Health = Record<string, unknown> | Response | (() => Promise<Response>)
+
+function stubHealth(health: Health, methods: unknown = NO_DEV) {
+  const routes = stubFetch({ '/auth/methods': methods })
+  const fn = vi.fn<FetchLike>(async (input, init) => {
+    const url = new URL(String(input instanceof Request ? input.url : input), 'http://localhost')
+    if (url.pathname === '/api/health') {
+      if (typeof health === 'function') return health()
+      if (health instanceof Response) return health
+      return new Response(JSON.stringify({ ...HEALTH, ...health }), {
+        headers: { 'Content-Type': 'application/json' },
+      })
+    }
+    return routes(input, init)
+  })
+  vi.stubGlobal('fetch', fn)
+  return fn
+}
+
+function renderSignIn(health: Health, methods?: unknown) {
+  stubHealth(health, methods)
+  return renderWithProviders(
+    <Routes>
+      <Route path="/login" element={<Login />} />
+    </Routes>,
+    { route: '/login', session: null }
+  )
+}
+
+function renderNav(health: Health) {
+  stubHealth(health)
+  return renderWithProviders(<SideNav />, { session: makeSession() })
+}
+
+/** The brand row of the sign-in card: the name and the mark beside it. */
+const cardBrand = (name = 'Rocketflare') => {
+  const row = screen.getAllByText(name)[0]?.parentElement
+  if (!row) throw new Error(`no brand row naming ${name}`)
+  return row
+}
+
+/** A mark: the configured `<img>` or the bundled `<svg>`, never both. */
+function markOf(scope: Element) {
+  const img = scope.querySelector('img[data-brand-logo]')
+  const svg = scope.querySelector('svg')
+  return img ? `img ${img.getAttribute('src')}` : svg ? 'svg' : 'none'
+}
+
+/** What the sign-in panel shows: `none` with no panel, else its art and the type text. */
+function panelOf() {
+  const panel = screen.queryByTestId('login-panel')
+  if (!panel) return 'none'
+  const art = panel.getAttribute('data-art')
+  if (art === 'rocket') return panel.querySelector('svg.login-art') ? 'rocket drawing' : 'rocket'
+  return `${art}: ${panel.textContent}`
+}
+
+afterEach(() => vi.unstubAllGlobals())
+
+describe('the sign-in card', () => {
+  it('a deployment that sets nothing: the name, the bundled mark, the rocket drawing', async () => {
+    renderSignIn(DEFAULTS)
+    await screen.findByText('Rocketflare')
+    expect(markOf(cardBrand())).toBe('svg')
+    expect(panelOf()).toBe('rocket drawing')
+  })
+
+  it('APP_NAME: the configured name', async () => {
+    renderSignIn({ name: 'Front Desk' })
+    await waitFor(() => expect(markOf(cardBrand('Front Desk'))).toBe('svg'))
+    expect(screen.queryByText('Rocketflare')).toBeNull()
+  })
+
+  it('APP_TAGLINE on the type panel: the configured line; without one, the bundled line', async () => {
+    const first = renderSignIn({ name: 'Front Desk', tagline: 'Rooms.', loginPanelArt: 'type' })
+    await waitFor(() => expect(panelOf()).toBe('type: Front DeskRooms.'))
+    first.unmount()
+    renderSignIn({ name: 'Front Desk', loginPanelArt: 'type' })
+    await waitFor(() => expect(panelOf()).toBe(`type: Front Desk${KIT_TAGLINE}`))
+  })
+
+  it('APP_LOGO_URL: the configured logo in place of the bundled mark', async () => {
+    renderSignIn({ ...DEFAULTS, logoUrl: 'https://cdn.example.com/mark.svg' })
+    await waitFor(() => expect(markOf(cardBrand())).toBe('img https://cdn.example.com/mark.svg'))
+  })
+
+  it('LOGIN_PANEL_ART: none drops the panel, type sets the name, rocket draws', async () => {
+    const none = renderSignIn({ ...DEFAULTS, loginPanelArt: 'none' })
+    await screen.findByText('Rocketflare')
+    await waitFor(() => expect(panelOf()).toBe('none'))
+    none.unmount()
+    const type = renderSignIn({ ...DEFAULTS, loginPanelArt: 'type' })
+    await waitFor(() => expect(panelOf()).toBe(`type: Rocketflare${KIT_TAGLINE}`))
+    type.unmount()
+    renderSignIn({ ...DEFAULTS, loginPanelArt: 'rocket' })
+    await screen.findByText('Rocketflare')
+    expect(panelOf()).toBe('rocket drawing')
+  })
+
+  it('health failing: the bundled name, mark and drawing', async () => {
+    const fetch = stubHealth(new Response('{}', { status: 500 }))
+    renderWithProviders(
+      <Routes>
+        <Route path="/login" element={<Login />} />
+      </Routes>,
+      { route: '/login', session: null }
+    )
+    await waitFor(() =>
+      expect(fetch.mock.calls.some(([u]) => String(u).includes('/api/health'))).toBe(true)
+    )
+    await screen.findByText('Rocketflare')
+    expect(markOf(cardBrand())).toBe('svg')
+    expect(panelOf()).toBe('rocket drawing')
+  })
+
+  it('health slow: the bundled brand until it answers, then the configured one', async () => {
+    let answer: (r: Response) => void = () => {}
+    const pending = new Promise<Response>(resolve => {
+      answer = resolve
+    })
+    renderSignIn(() => pending)
+    await screen.findByText('Rocketflare')
+    expect(markOf(cardBrand())).toBe('svg')
+    expect(panelOf()).toBe('rocket drawing')
+    answer(
+      new Response(
+        JSON.stringify({ ...HEALTH, name: 'Front Desk', loginPanelArt: 'none', logoUrl: '/m.svg' }),
+        { headers: { 'Content-Type': 'application/json' } }
+      )
+    )
+    await screen.findByText('Front Desk')
+    expect(markOf(cardBrand('Front Desk'))).toBe('img /m.svg')
+    expect(panelOf()).toBe('none')
+  })
+})
+
+describe('the side nav', () => {
+  it('a deployment that sets nothing: the name and the bundled mark', async () => {
+    renderNav(DEFAULTS)
+    const link = await screen.findByRole('link', { name: 'Rocketflare' })
+    expect(markOf(link)).toBe('svg')
+  })
+
+  it('APP_NAME and APP_LOGO_URL: the configured name and logo', async () => {
+    renderNav({ name: 'Front Desk', logoUrl: '/brand/mark.png' })
+    const link = await screen.findByRole('link', { name: 'Front Desk' })
+    await waitFor(() => expect(markOf(link)).toBe('img /brand/mark.png'))
+  })
+
+  it('health failing: the bundled name and mark', async () => {
+    renderNav(new Response('{}', { status: 503 }))
+    const link = await screen.findByRole('link', { name: 'Rocketflare' })
+    expect(markOf(link)).toBe('svg')
+  })
+})
+
+describe('the dev quick-login buttons', () => {
+  const DEV = { magicLink: true, providers: [], devLogin: true }
+
+  it('are the seeded accounts, by role label, when the server offers dev login', async () => {
+    renderSignIn(DEFAULTS, DEV)
+    await screen.findByText('Dev quick login')
+    const section = screen.getByRole('region', { name: 'Dev quick login' })
+    const buttons = within(section).getAllByRole('button')
+    expect(buttons.map(b => [b.textContent, b.getAttribute('title')])).toEqual([
+      ['Owner', 'owner@example.test'],
+      ['Admin', 'admin@example.test'],
+      ['Member', 'member@example.test'],
+      ['Global admin', 'admin@rocketflare.local'],
+    ])
+  })
+
+  it('are absent when it does not (staging, production)', async () => {
+    renderSignIn(DEFAULTS, NO_DEV)
+    await screen.findByLabelText('Email address')
+    expect(screen.queryByText('Dev quick login')).toBeNull()
+  })
+})

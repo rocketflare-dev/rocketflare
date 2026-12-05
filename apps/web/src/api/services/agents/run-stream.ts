@@ -34,7 +34,9 @@
  * connection, no query and no invocation, and the page re-opens on the existing nudge when the
  * answer lands.
  */
-import type { AgentRunEvent } from '@rocketflare/shared/ai/agents'
+
+import type { KitAguiEvent } from '@rocketflare/shared/ai/agui'
+import type { AgentRunEvent } from '@rocketflare/shared/kit/agents'
 import {
   isRunActive,
   RUN_STREAM_HEARTBEAT_MS,
@@ -46,13 +48,18 @@ import {
   RUN_STREAM_SLOW_AFTER_TICKS,
   RUN_STREAM_SLOW_MS,
   RUN_STREAM_TAIL_LIMIT,
-} from '@rocketflare/shared/ai/agents'
-import type { KitAguiEvent } from '@rocketflare/shared/ai/agui'
+} from '@rocketflare/shared/kit/agents'
 import { and, asc, eq, gt } from 'drizzle-orm'
 import { stream } from 'hono/streaming'
-import type { Database } from '../../../db/client'
-import { type AgentRunEventRow, type AgentRunRow, agentRunEvents } from '../../../db/schema'
-import type { AppContext } from '../../types'
+import {
+  type AgentRunEventRow,
+  type AgentRunRow,
+  agentRunEvents,
+} from '../../../db/schema/pkg/agents'
+import type { AgentsDatabase } from '../../../db/schema/pkg/agents-database'
+import type { AppContext, AuthContext } from '../../types'
+import { assertCan } from '../../utils/core/ability'
+import { ValidationError } from '../../utils/core/errors'
 import { streamDatabase, withAuthAndDb } from '../../utils/routes/route-helpers'
 import { createAguiEncoder } from '../ai/agui'
 import { createRunProjector, type RunProjectionContext } from './agui-projection'
@@ -65,7 +72,7 @@ import { getRun, toAgentRun, toAgentRunEvent } from './runs'
  * latency-bound either: reaching the real 10-minute cap is ~320 ticks of real queries, which a test
  * over a slow link cannot afford, so the cap test lowers `maxMs` instead of raising its timeout.
  */
-export interface RunStreamDeps {
+interface RunStreamDeps {
   now: () => number
   sleep: (ms: number) => Promise<void>
   maxMs: number
@@ -83,9 +90,9 @@ export interface RunStreamSink {
   readonly aborted: boolean
 }
 
-export interface RunStreamParams {
+interface RunStreamParams extends Pick<AuthContext, 'actor'> {
   /** The stream's OWN client — never the request's, which is closed with the Response. */
-  db: Database
+  db: AgentsDatabase
   tenantId: string
   /** The run as it was at open, already reconciled. Re-read each tick from `db`. */
   run: AgentRunRow
@@ -97,7 +104,7 @@ export interface RunStreamParams {
 
 /** Rows after `cursor`, oldest first, bounded. The one query a quiet tick makes. */
 export async function tailRunEvents(
-  db: Database,
+  db: AgentsDatabase,
   tenantId: string,
   runId: string,
   cursor: number,
@@ -129,7 +136,7 @@ export function runStreamTickMs(emptyTicks: number): number {
 }
 
 /** Why the loop stopped — logged, never sent: the client only ever sees the absence of a terminal. */
-export type RunStreamOutcome =
+type RunStreamOutcome =
   | 'terminal'
   | 'aborted'
   | 'idle_cap'
@@ -138,7 +145,7 @@ export type RunStreamOutcome =
 
 /**
  * The loop, as a plain function over a sink: no hono, no ExecutionContext, no real timers. The
- * route wraps it; the tests drive it directly (`.claude/rules/testing.md`).
+ * route wraps it; the tests drive it directly (`.claude/rules/kit/testing.md`).
  */
 export async function runStreamBody(
   params: RunStreamParams,
@@ -244,7 +251,7 @@ export async function runStreamBody(
  * `agent_run_interrupts`, and the same holds for an artifact.
  */
 async function loadContext(
-  db: Database,
+  db: AgentsDatabase,
   tenantId: string,
   runId: string,
   rows: AgentRunEventRow[],
@@ -265,12 +272,39 @@ async function loadContext(
 }
 
 /**
+ * The resume cursor, from the request's `?afterSeq=` and `Last-Event-ID` (raw, as received).
+ * **`afterSeq` wins when both are present**: the app's own client is explicit, and a stale browser
+ * value must never override it. An explicit `afterSeq` that is not a non-negative integer is a
+ * **400** — the client meant something and got it wrong, and silently rewinding it to 0 would
+ * replay a long run as if nothing had happened. A malformed `Last-Event-ID` is merely ignored: the
+ * browser sets that one, a value from an older build is not the caller's mistake, and a full replay
+ * is always correct.
+ */
+export function resolveStreamCursor(raw: { afterSeq?: string; lastEventId?: string }): number {
+  if (raw.afterSeq !== undefined) {
+    const value = Number(raw.afterSeq)
+    if (!Number.isInteger(value) || value < 0) {
+      throw new ValidationError(
+        [{ path: ['afterSeq'], message: 'afterSeq must be a non-negative integer' }],
+        'Invalid cursor'
+      )
+    }
+    return value
+  }
+  const header = Number(raw.lastEventId)
+  return Number.isInteger(header) && header >= 0 ? header : 0
+}
+
+/**
  * The route's half: negotiate the transport, open the stream's own database client and run the
  * loop. Everything that can fail as JSON — auth, the ability, the uuid, the 404 for an invisible
  * run, `reconcileRun`, a garbage cursor — has already happened in the route, above this call.
  */
 export function streamRunAgui(c: AppContext, run: AgentRunRow, afterSeq: number): Response {
-  const { tenantId, logger } = withAuthAndDb(c)
+  const { tenantId, logger, auth } = withAuthAndDb(c)
+  // Its own check too, though `loadRun` already made it: this opens a stream on whatever run it is
+  // handed, so it must not rely on its caller having asked.
+  assertCan(auth.ability, 'read', 'AgentRun')
   const encoder = createAguiEncoder(c.req.header('Accept'))
   c.header('Content-Type', encoder.contentType)
   if (!encoder.binary) {
@@ -296,7 +330,14 @@ export function streamRunAgui(c: AppContext, run: AgentRunRow, afterSeq: number)
     }
     try {
       const outcome = await runStreamBody(
-        { db: handle.db, tenantId, run, afterSeq, accept: c.req.header('Accept') },
+        {
+          db: handle.db,
+          tenantId,
+          actor: auth.actor,
+          run,
+          afterSeq,
+          accept: c.req.header('Accept'),
+        },
         sink
       )
       logger.debug({ runId: run.id, outcome }, 'run-stream: closed')

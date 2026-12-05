@@ -24,8 +24,13 @@ import {
   sessionCookieHeader,
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
+import { withKitDefaultRoles } from '../helpers/roles'
 import { createTestEnv } from '../mocks/bindings'
+
+// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
+withKitDefaultRoles()
 
 const db = setupTestDatabase()
 
@@ -546,7 +551,9 @@ describe('resolveDecisions', () => {
   it('tenant row → platform TypeSafe key → the chat-model fallback → 503', async () => {
     const a = await actor()
     const resolve = (env: ReturnType<typeof createTestEnv>) =>
-      resolveDecisions(db, loadConfig(env), env, a.tenant.id, { fallbackSystem: 'judge' })
+      resolveDecisions(db, loadConfig(env), testPlatform(env), a.tenant.id, {
+        fallbackSystem: 'judge',
+      })
 
     const chatOnly = createTestEnv({
       ANTHROPIC_API_KEY: 'sk-ant-platform-0123456789',

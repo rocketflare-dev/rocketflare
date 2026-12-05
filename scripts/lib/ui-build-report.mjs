@@ -1,0 +1,82 @@
+/**
+ * The UI build's report: a Vite plugin that writes, beside `dist/ui` (never into it, so it is not
+ * served), what `apps/web/scripts/check-ui-bundle.mjs` needs and cannot read from the emitted
+ * files alone — every chunk with its modules and their rendered sizes, the static and dynamic
+ * imports between chunks, each chunk's stylesheets, which module imports which (statically and
+ * lazily), and the app's
+ * start-up budget, handed in from `vite.config.ts`, the app's own file. The check then measures
+ * what a first visit loads (what `index.html` names), the copies of each shared library among the
+ * module ids, and the signed-in views the budget names.
+ *
+ * Module ids are repo-relative (`apps/web/src/ui/main.tsx`,
+ * `node_modules/.pnpm/react@19.3.1/node_modules/react/index.js`); a virtual module keeps its id.
+ */
+import fs from 'node:fs'
+import path from 'node:path'
+
+/** Where the report is written, relative to the app's folder (`apps/web`). */
+export const UI_BUILD_REPORT = 'dist/ui-build.json'
+
+/**
+ * @param {{
+ *   webDir: string,
+ *   startUp?: { files?: number, jsGzipBytes?: number },
+ *   views?: Record<string, { modules: string[], files?: number, jsGzipBytes?: number }>,
+ * }} options `startUp`: the ceilings on what `index.html` loads (files, gzip bytes of the app's
+ *   and the kit's JavaScript — an installed plugin's share and its own chunk are not counted, nor
+ *   the stylesheet); `views`: the same for a signed-in view, beyond the start-up set — `modules`
+ *   are app-relative module paths whose lazy imports the view loads
+ *   (`src/ui/pages/home-sections.ts`).
+ */
+export function uiBuildReport({ webDir, startUp, views = {} }) {
+  const repoRoot = path.resolve(webDir, '../..')
+  const rel = id =>
+    id.startsWith('\0') ? id : path.relative(repoRoot, id).split(path.sep).join('/')
+  return {
+    name: 'ui-build-report',
+    apply: 'build',
+    generateBundle(_options, bundle) {
+      const chunks = []
+      const seen = new Set()
+      for (const out of Object.values(bundle)) {
+        if (out.type !== 'chunk') continue
+        const ids = out.moduleIds ?? Object.keys(out.modules)
+        for (const id of ids) seen.add(id)
+        chunks.push({
+          file: out.fileName,
+          name: out.name,
+          isEntry: out.isEntry,
+          isDynamicEntry: out.isDynamicEntry,
+          facade: out.facadeModuleId ? rel(out.facadeModuleId) : null,
+          imports: out.imports,
+          dynamicImports: out.dynamicImports,
+          css: [...(out.viteMetadata?.importedCss ?? [])],
+          modules: ids.map(id => ({ id: rel(id), size: out.modules[id]?.renderedLength ?? 0 })),
+        })
+      }
+      // Every module of the graph, not only those a chunk renders: a barrel the bundler dropped
+      // (`zod/index.js`) still carries the static edge through it.
+      const modules = {}
+      for (const id of new Set([...seen, ...this.getModuleIds()])) {
+        const info = this.getModuleInfo(id)
+        if (!info) continue
+        const entry = {}
+        if (info.importers.length > 0) entry.importers = info.importers.map(rel)
+        if (info.importedIds.length > 0) entry.imports = info.importedIds.map(rel)
+        if (info.dynamicallyImportedIds.length > 0) {
+          entry.dynamicImports = info.dynamicallyImportedIds.map(rel)
+        }
+        if (Object.keys(entry).length > 0) modules[rel(id)] = entry
+      }
+      const report = {
+        webDir: rel(path.resolve(webDir)),
+        budget: { startUp: startUp ?? null, views },
+        chunks,
+        modules,
+      }
+      const file = path.join(webDir, UI_BUILD_REPORT)
+      fs.mkdirSync(path.dirname(file), { recursive: true })
+      fs.writeFileSync(file, `${JSON.stringify(report)}\n`)
+    },
+  }
+}

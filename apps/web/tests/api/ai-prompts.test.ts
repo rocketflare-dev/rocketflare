@@ -5,7 +5,7 @@
  */
 import { promptListResponseSchema, promptWithResolvedSchema } from '@rocketflare/shared/ai/prompts'
 import { describe, expect, it } from 'vitest'
-import { CORE_PROMPT_REGISTRY, PROMPT_REGISTRY, resolvePrompt } from '@/api/services/prompts'
+import { CORE_PROMPT_REGISTRY, promptRegistry, resolvePrompt } from '@/api/services/prompts'
 import {
   createTestSession,
   createTestTenantWithUser,
@@ -14,6 +14,7 @@ import {
   sessionCookieHeader,
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
 import { json, request } from '../helpers/request'
 
 const db = setupTestDatabase()
@@ -42,7 +43,7 @@ describe('/api/ai/prompts', () => {
     expect(list.items[0]).toMatchObject({
       isOverridden: false,
       override: null,
-      effectiveText: PROMPT_REGISTRY.chat.defaultText,
+      effectiveText: promptRegistry(testHost.units).chat.defaultText,
     })
     expect(list.items[0]?.definition.variables).toEqual(['appName', 'tenantName', 'userName'])
 
@@ -64,12 +65,15 @@ describe('/api/ai/prompts', () => {
     })
 
     expect(
-      await resolvePrompt(db, a.tenant.id, 'chat', { userName: 'Ada', tenantName: 'Acme' })
+      await resolvePrompt(db, testHost.units, a.tenant.id, 'chat', {
+        userName: 'Ada',
+        tenantName: 'Acme',
+      })
     ).toBe('Be terse, Ada of Acme. {{unknown}}')
     // Another tenant still resolves the default, interpolated.
     const b = await actor()
     expect(
-      await resolvePrompt(db, b.tenant.id, 'chat', {
+      await resolvePrompt(db, testHost.units, b.tenant.id, 'chat', {
         appName: 'Kit',
         tenantName: 'B',
         userName: 'Bob',
@@ -94,10 +98,14 @@ describe('/api/ai/prompts', () => {
     expect(del.status).toBe(200)
     expect(promptWithResolvedSchema.parse(await json(del))).toMatchObject({
       isOverridden: false,
-      effectiveText: PROMPT_REGISTRY.chat.defaultText,
+      effectiveText: promptRegistry(testHost.units).chat.defaultText,
     })
     expect(
-      await resolvePrompt(db, a.tenant.id, 'chat', { appName: 'X', tenantName: 'Y', userName: 'Z' })
+      await resolvePrompt(db, testHost.units, a.tenant.id, 'chat', {
+        appName: 'X',
+        tenantName: 'Y',
+        userName: 'Z',
+      })
     ).toContain('built into X')
   })
 

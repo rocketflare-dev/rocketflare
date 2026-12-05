@@ -12,7 +12,7 @@
  * barrel. They live at `apps/web/src/db/schema/kit.ts` — beside `rls.ts`, below the barrel.
  */
 
-import type { Tenant } from '../../db/schema'
+import type { Tenant } from '../../db/schema/pkg/core'
 import type { PluginContext } from './types'
 
 /**
@@ -27,8 +27,7 @@ import type { PluginContext } from './types'
  * session advisory locks) outside `transaction()`.
  */
 export { affected, isUniqueViolation, pgErrorCode, rows } from '../../db/client'
-export type { Tenant } from '../../db/schema'
-export type { Database, DatabaseHandle } from './types'
+export type { Tenant } from '../../db/schema/pkg/core'
 
 /**
  * A lifecycle hook: `onTenantCreated`, `onTenantDeleted`, `seed`, `seedDemo`.

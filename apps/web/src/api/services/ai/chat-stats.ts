@@ -21,17 +21,19 @@ import {
 } from '@rocketflare/shared/ai/chat'
 import type { AiProvider } from '@rocketflare/shared/ai/config'
 import { estimateCostMicrocents } from '@rocketflare/shared/ai/pricing'
-import type { AppConfig } from '../../../config'
-import type { Database } from '../../../db/client'
-import type { ConversationRow, MessageRow } from '../../../db/schema'
+import { asAppDatabase } from '../../../db/client'
+import type { ConversationRow, MessageRow } from '../../../db/schema/pkg/ai'
+import type { AiDatabase } from '../../../db/schema/pkg/ai-database'
+import { asAppConfig } from '../../../kit-config/registry'
 import { fullAccessScope } from '../access'
-import { toolsFor } from '../agents/tools'
 import { resolvePrompt } from '../prompts'
 import { toToolDefinition } from './agent-loop'
 import { pendingCompaction, selectHistoryWindow, withSummary } from './chat-history'
 import { CHARS_PER_TOKEN } from './chunking'
+import type { AiConfig } from './config'
 import { readiness } from './resolve'
-import type { AiEnv, SystemPrompt } from './types'
+import { type AgentToolContext, toolsFor } from './tools'
+import type { SystemPrompt } from './types'
 
 const ZERO: TokenUsage = { inputTokens: 0, outputTokens: 0 }
 
@@ -91,20 +93,24 @@ export interface ConversationStatsInput {
 }
 
 export async function buildConversationStats(
-  db: Database,
-  cfg: AppConfig,
-  env: AiEnv,
+  db: AiDatabase,
+  cfg: AiConfig,
+  /**
+   * What the next turn's tools and prompt are built with: the request's bindings, its platform and
+   * the app's units.
+   */
+  invocation: Pick<AgentToolContext, 'env' | 'platform' | 'units' | 'contracts' | 'actor'>,
   tenantId: string,
   input: ConversationStatsInput
 ): Promise<ConversationStats> {
   const { conversation, rows } = input
-  const ready = await readiness(db, cfg, env, tenantId)
+  const ready = await readiness(db, cfg, invocation.platform, tenantId)
   const chat = ready.chat
 
   // The same pure window the route and the compaction job use, so the panel cannot claim a
   // different history from the one the next turn will actually send.
   const { window, dropped } = selectHistoryWindow(rows, { maxChars: cfg.CHAT_HISTORY_MAX_CHARS })
-  const prompt = await resolvePrompt(db, tenantId, 'chat', {
+  const prompt = await resolvePrompt(db, invocation.units, tenantId, 'chat', {
     appName: cfg.APP_NAME,
     tenantName: input.tenantName,
     userName: input.userName,
@@ -129,7 +135,14 @@ export async function buildConversationStats(
   // Only their SCHEMAS are measured here, so a full-access scope is right: the panel reports what
   // the next turn will send, and the tool definitions do not vary by reader.
   const tools = cfg.CHAT_KNOWLEDGE_TOOLS
-    ? await toolsFor('chat', { db, cfg, env, scope: fullAccessScope(tenantId), can: () => true })
+    ? await toolsFor('chat', {
+        // The tool context is handed to every unit's tool builder: app and plugin code.
+        db: asAppDatabase(db),
+        cfg: asAppConfig(cfg),
+        ...invocation,
+        scope: fullAccessScope(tenantId),
+        can: () => true,
+      })
     : []
   const knowledgeTools = tools.map(t => t.name)
   const toolSchemaChars = tools.reduce(

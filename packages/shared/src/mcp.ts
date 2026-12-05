@@ -25,13 +25,13 @@ export const MCP_TOOL_NAME_PATTERN = /^[A-Za-z0-9_-]{1,64}$/
  * - `all` — every tool, writes too, new ones included (a write still needs `mcp:write`);
  * - `selected` — only the tools named in `exposedTools`.
  */
-export const MCP_EXPOSURE_MODES = ['read_only', 'all', 'selected'] as const
-export const mcpExposureSchema = z.enum(MCP_EXPOSURE_MODES)
+const MCP_EXPOSURE_MODES = ['read_only', 'all', 'selected'] as const
+const mcpExposureSchema = z.enum(MCP_EXPOSURE_MODES)
 export type McpExposure = z.infer<typeof mcpExposureSchema>
 
 /** Who may connect a client: every member (default), owners and admins only, or chosen groups. */
-export const MCP_CONNECT_POLICIES = ['everyone', 'admins', 'groups'] as const
-export const mcpConnectPolicySchema = z.enum(MCP_CONNECT_POLICIES)
+const MCP_CONNECT_POLICIES = ['everyone', 'admins', 'groups'] as const
+const mcpConnectPolicySchema = z.enum(MCP_CONNECT_POLICIES)
 export type McpConnectPolicy = z.infer<typeof mcpConnectPolicySchema>
 
 const toolNameSchema = z.string().regex(MCP_TOOL_NAME_PATTERN, 'not a valid tool name')
@@ -79,11 +79,10 @@ export const updateMcpSettingsRequestSchema = z
 export type UpdateMcpSettingsRequest = z.infer<typeof updateMcpSettingsRequestSchema>
 
 /** Why a tool cannot reach an MCP client whatever the exposure mode — shown greyed out. */
-export const MCP_UNAVAILABLE_REASONS = ['not_on_mcp', 'terminal', 'approval'] as const
-export const mcpUnavailableReasonSchema = z.enum(MCP_UNAVAILABLE_REASONS)
-export type McpUnavailableReason = z.infer<typeof mcpUnavailableReasonSchema>
+const MCP_UNAVAILABLE_REASONS = ['not_on_mcp', 'terminal', 'approval'] as const
+const mcpUnavailableReasonSchema = z.enum(MCP_UNAVAILABLE_REASONS)
 
-export const mcpToolAnnotationsSchema = z.object({
+const mcpToolAnnotationsSchema = z.object({
   readOnlyHint: z.boolean(),
   destructiveHint: z.boolean(),
   idempotentHint: z.boolean(),
@@ -91,7 +90,7 @@ export const mcpToolAnnotationsSchema = z.object({
 })
 
 /** One row of the settings page's tool list. */
-export const mcpToolListingSchema = z.object({
+const mcpToolListingSchema = z.object({
   name: z.string(),
   /** `core` for the kit's own tools, else the plugin id that contributes it. */
   provider: z.string(),
@@ -116,12 +115,12 @@ export type McpToolListResponse = z.infer<typeof mcpToolListResponseSchema>
  * How a call ended: `ok`; `error` (the tool answered `isError`, a bad argument included);
  * `rate_limited` (a per-connection or per-organisation cap); `denied` (a missing scope).
  */
-export const MCP_CALL_OUTCOMES = ['ok', 'error', 'rate_limited', 'denied'] as const
-export const mcpCallOutcomeSchema = z.enum(MCP_CALL_OUTCOMES)
+const MCP_CALL_OUTCOMES = ['ok', 'error', 'rate_limited', 'denied'] as const
+const mcpCallOutcomeSchema = z.enum(MCP_CALL_OUTCOMES)
 export type McpCallOutcome = z.infer<typeof mcpCallOutcomeSchema>
 
 /** One call, as the log keeps it: who, through which connection, which tool — never the arguments. */
-export const mcpToolCallSchema = z.object({
+const mcpToolCallSchema = z.object({
   id: z.string().uuid(),
   userId: z.string().uuid().nullable(),
   grantId: z.string().uuid().nullable(),
@@ -133,12 +132,11 @@ export const mcpToolCallSchema = z.object({
   costMicrocents: z.number().int().nullable(),
   createdAt: z.coerce.date(),
 })
-export type McpToolCall = z.infer<typeof mcpToolCallSchema>
 
 export const mcpToolCallListQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(200).default(50),
   tool: toolNameSchema.optional(),
   userId: z.string().uuid().optional(),
 })
-export const mcpToolCallListResponseSchema = z.object({ items: z.array(mcpToolCallSchema) })
+const mcpToolCallListResponseSchema = z.object({ items: z.array(mcpToolCallSchema) })
 export type McpToolCallListResponse = z.infer<typeof mcpToolCallListResponseSchema>

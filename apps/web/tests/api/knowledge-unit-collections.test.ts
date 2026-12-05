@@ -10,10 +10,10 @@
  */
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { toolsFor } from '@/api/services/agents/tools'
 import { AiNotConfiguredError } from '@/api/services/ai/errors'
 import { ingestText } from '@/api/services/ai/ingest'
 import { overrideResolveChatForTests } from '@/api/services/ai/resolve'
+import { toolsFor } from '@/api/services/ai/tools'
 import { runRequester } from '@/api/services/member-ability'
 import { loadConfig } from '@/config'
 import {
@@ -34,6 +34,8 @@ import {
   sessionCookieHeader,
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
+import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
 import { withServerPlugins } from '../helpers/server-plugins'
 import { createTestEnv, stubs, type TestEnv } from '../mocks/bindings'
@@ -120,12 +122,18 @@ async function org() {
     text: 'Annual leave is 25 days a year.',
   })
   // A core document beside it, which everyone reads: proof the paths below do return rows.
-  const core = await ingestText(db, cfg, env, {
-    tenantId,
-    userId: owner.userId,
-    title: 'Leave the office tidy',
-    text: 'Please leave the office tidy.',
-  })
+  const core = await ingestText(
+    db,
+    cfg,
+    testPlatform(env),
+    {
+      tenantId,
+      userId: owner.userId,
+      title: 'Leave the office tidy',
+      text: 'Please leave the office tidy.',
+    },
+    { units: testHost.units, contracts: testHost.contracts }
+  )
   return { tenantId, owner, hr, outsider, hrDocId, coreDocId: core.document.id }
 }
 
@@ -149,11 +157,14 @@ async function searched(who: Who): Promise<string> {
 }
 
 async function agentTools(o: Org, who: Who) {
-  const requester = await runRequester(db, cfg, o.tenantId, who.userId)
+  const requester = await runRequester(db, cfg, testHost, o.tenantId, who.userId)
   const tools = await toolsFor('agents', {
+    units: testHost.units,
+    contracts: testHost.contracts,
     db,
     cfg,
     env,
+    platform: testPlatform(env),
     scope: requester.scope,
     can: requester.can,
     ...(requester.requester && { requester: requester.requester }),

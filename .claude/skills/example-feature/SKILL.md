@@ -72,7 +72,26 @@ Without a tenant the usual `SIGNUP_MODE` applies (`invite_only` → "There's no 
 organisation with a membership marked "Managed" on Settings → People. The plugin wrote no session,
 user or membership itself — that is the point.
 
-## 6. Deleting it
+## 6. Copying its shape into your own plugin
+
+Most plugins start as a copy of this one, so two shapes are worth copying exactly:
+
+- **Thin routes.** `api/routes.ts` validates, makes ONE call into `services/notes.ts` and answers.
+  Each `…As(ctx: RequestCtx, …)` service takes the request context whole and does the checks in
+  the kit's order: the role (`ctx.guard`), the id's shape, the row (404), the own-row rule (403).
+  A route never guards, queries or decides by role itself; `pnpm plugin check` warns
+  (`shape:fat-route`) when one does.
+- **The engine / scaffold sort** in `plugin.json`. `scaffold` lists what an app will be handed as
+  an example later: routes (`api/**`), the page (`ui/pages/**`), the route table and nav
+  (`ui/routes.ts`), the CLI commands, and the tests that drive them (`tests/{api,ui}/routes/**`).
+  Everything else is engine. The engine reaches the scaffold only through `mounts`
+  (`api/mount.ts`, `ui/routes.ts`); the scaffold reaches the engine only through `entries`
+  (`public.ts`, `ui/public.ts`, the shared contracts). After moving files, run
+  `pnpm plugin export <id> --in-place` (it records `scaffold.hashes`), then `pnpm plugin check`:
+  every `shape:` warning names the file and the fix. A plugin with no sort gets one `unsorted`
+  warning; none of them changes the exit code.
+
+## 7. Deleting it
 
 `pnpm plugin remove example-feature` shows the plan; `--apply` deletes its directories (this skill
 included), its barrel lines and its surface. Then `pnpm db:generate` emits `DROP TABLE

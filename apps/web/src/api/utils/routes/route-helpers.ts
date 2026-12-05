@@ -12,24 +12,27 @@
  * Never `c.get('auth' | 'db')` by hand in a route. `defer(fn)` runs a side effect through
  * `waitUntil` (awaited inline when there is no ExecutionContext — tests, Node tooling) and logs
  * instead of throwing, so an email or activity write can never fail the response. `realtime`
- * bundles that `defer` with the hub binding for `services/realtime.ts` nudges — routes pass
- * it to services, never touch `NOTIFICATIONS_HUB` themselves. `tracer` is the request's
+ * bundles that `defer` with the platform's hub for `services/realtime.ts` nudges — routes pass
+ * it to services, never address the hub themselves. `tracer` is the request's
  * Langfuse batcher (or the no-op) for `withAgentTrace` / `traceChatClient`.
  */
 import { ERROR_CODES } from '@rocketflare/shared/errors'
 import type { PinoLogger } from 'hono-pino'
-import type { AppConfig } from '../../../config'
-import { type Database, type DatabaseHandle, openDatabase } from '../../../db/client'
-import type { User } from '../../../db/schema'
-import { isApiKeySession } from '../../auth/api-key-session'
+import type { Database, DatabaseHandle } from '../../../db/client'
+import type { User } from '../../../db/schema/pkg/core'
+import type { AppConfig } from '../../../kit-config/registry'
+import type { Defer } from '../../../platform/types'
+import { assertAccountSession } from '../../auth/api-key-session'
 import { deferOrAwait } from '../../middleware/database'
 import { requireAuth } from '../../middleware/permissions'
+import { platformOf } from '../../middleware/platform'
 import { noopTracer, type Tracer } from '../../observability/tracer'
 import type { Realtime } from '../../services/realtime'
 import type { AppContext, AuthContext } from '../../types'
-import { ForbiddenError, NotFoundError } from '../../utils/core/errors'
+import { requireUuid } from '../../utils/core/ability'
+import { ForbiddenError } from '../../utils/core/errors'
 
-export type Defer = (fn: () => Promise<unknown>) => void
+export type { Defer } from '../../../platform/types'
 
 export interface TenantFreeRouteContext {
   auth: AuthContext
@@ -70,7 +73,7 @@ export function withAuth(c: AppContext): TenantFreeRouteContext {
     cfg: c.get('config'),
     logger: c.get('logger'),
     defer,
-    realtime: { defer, env: c.env },
+    realtime: { defer, hub: platformOf(c).realtime },
     tracer: safeTracer(c),
   }
 }
@@ -82,12 +85,7 @@ export function withAuth(c: AppContext): TenantFreeRouteContext {
  */
 export function withAccountAuth(c: AppContext): TenantFreeRouteContext {
   const ctx = withAuth(c)
-  if (isApiKeySession(ctx.auth)) {
-    throw new ForbiddenError(
-      'An API key acts only within its own organisation; sign in to do this',
-      ERROR_CODES.insufficientScope
-    )
-  }
+  assertAccountSession(ctx.auth)
   return ctx
 }
 
@@ -115,28 +113,26 @@ export function withAuthAndDb(c: AppContext): RouteContext {
 }
 
 /** Routes that only make sense multi-tenant answer 404 `tenancy_mode_single` in `single`. */
-export function requireMultiTenant(cfg: AppConfig): void {
-  if (cfg.TENANCY_MODE === 'single') {
-    throw new NotFoundError('Not available in single-tenant mode', ERROR_CODES.tenancyModeSingle)
-  }
-}
+export { requireMultiTenant } from '../core/tenancy'
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-
-/** A `:id`-style param that must be a UUID; anything else is a 404 (never a DB error). */
+/**
+ * A `:id`-style param that must be a UUID; anything else is a 404 (never a DB error). A service
+ * that asserts its own ability takes the RAW param and calls `requireUuid` after that check, so a
+ * caller without the permission still sees the 403 first.
+ */
 export function uuidParam(c: AppContext, name: string): string {
-  const value = c.req.param(name)
-  if (!value || !UUID_RE.test(value)) throw new NotFoundError(`Not found: ${name}`)
-  return value
+  return requireUuid(c.req.param(name), name)
 }
 
 /**
  * A SECOND database client for a streaming response (SSE). `databaseMiddleware` ends the request's
  * client in `waitUntil` as soon as the handler returns the Response — which for `streamSSE` is
  * before the stream body runs — so writes made while streaming need their own handle, closed in the
- * stream's `finally`. Same driver and URL as the middleware.
+ * stream's `finally`. Opened with the middleware's own opener (`kit.database`), so the same driver
+ * and URL.
  */
 export function streamDatabase(c: AppContext): DatabaseHandle {
-  const cfg = c.get('config')
-  return openDatabase({ ...cfg, HYPERDRIVE: c.env.HYPERDRIVE })
+  const open = c.get('openDatabase')
+  if (!open) throw new Error('streamDatabase: no database opener (databaseMiddleware not mounted)')
+  return open()
 }

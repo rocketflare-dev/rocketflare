@@ -27,8 +27,8 @@ pnpm cli traces show <traceId | runId | messageId> [--full] [--json]
 - "The latest failure" → `traces list --status error`, newest first; `--agent chat` for chat turns.
 - `show … --json` is the whole span list (parse it with `jq` when the tree is large); `--full`
   prints tool and model content unclipped (default clip: 400 chars).
-- **401** → `pnpm cli login`. **403 (exit 3)** → the key's role is below admin: `/api/traces` is
-  `read Trace`, admin+ only, because spans hold other people's prompts. **404 `trace_not_found`** →
+- **401** → `pnpm cli login`. **403 (exit 3)** → the key's role holds no `read Trace`: `/api/traces`
+  is admin+ in the kit's matrix, because spans hold other people's prompts. **404 `trace_not_found`** →
   nothing recorded yet (a run still `queued`), another tenant's id, or pruned — spans older than
   `OBSERVABILITY_SPAN_RETENTION_DAYS` (default 14) are deleted by the nightly `pruneAiSpans`.
 
@@ -64,7 +64,7 @@ invoke_agent research-topic   ERROR …            ← root: the run / turn / jo
    is the sentence the run stored. A provider error on a `chat <model>` span (rate limit,
    overloaded, bad credentials) is infrastructure — point at `resolveChat`'s tier (tenant config,
    platform key, Workers AI) rather than the agent.
-2. **Tool arguments and results.** Read `in:` against the tool's schema (`services/agents/tools/`):
+2. **Tool arguments and results.** Read `in:` against the tool's schema (`services/ai/tools/`):
    a model passing strings for numbers, a wrong document id, an offset past the end. Read `out:`: a
    tool answering `{ error, hint }` is a dead end the model should act on — did the next generation
    act on it or call the same thing again?

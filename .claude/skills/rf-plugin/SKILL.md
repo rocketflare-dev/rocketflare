@@ -88,7 +88,9 @@ blocks and **"Nothing written. Read the plan, then re-run with --apply to instal
 - `Requirements` — four `✔` lines or one `✖` per unmet requirement: the kit is at or above the
   plugin's `minKit` floor (or `⚠` when it declares none, meaning no kit version is ever checked
   against it); **`surface`, the measured one** — every symbol the plugin `uses` is in this kit's
-  ledger; then `surfaces` and `plugins`. **Any `✖` is exit 6 and nothing is written** — report it
+  ledger (with the count of recorded `hashes`, when it has them); then `surfaces` and `plugins`. A
+  `⚠` line below them is a recorded hash that differs from this kit's row: report it, it does not
+  stop the install. **Any `✖` is exit 6 and nothing is written** — report it
   and stop. A surface `✖` names the symbol and the import that replaces it, so it is actionable
   without reading anything else.
 - `Files (n)` — a count per root, plus `(not copied) migrations/` for any install fragment.
@@ -192,7 +194,7 @@ it to `false`. `<id>:trifecta` is a failure too: an egress tool sits in a set wi
 readers and nothing answers it. A tool that requests a URL gets a source rule
 (`egressGuard: { urlInput, urlFrom }`); one that sends only to a party the organisation chose gets a
 recorded acceptance (`egressAccepted: '<reason>'`); anything else gets `requiresApproval: true`
-(`.claude/rules/tools.md` "The trifecta"). Again, a published plugin's fix is its next release.
+(`.claude/rules/kit/tools.md` "The trifecta"). Again, a published plugin's fix is its next release.
 
 ## 5. `upgrade` and `remove`
 
@@ -220,7 +222,10 @@ patched; it is written from the release's manifest, as `add` writes it.
 
 `--to <branch>` reads the branch where it is now (the mirror's heads follow every fetch). A name
 that is both a tag and a branch at different commits stops with exit 1: ask which one, then pass
-`refs/tags/<name>` or `refs/heads/<name>`.
+`refs/tags/<name>` or `refs/heads/<name>`. To try a plugin release before it is published (an
+unpushed branch in a local checkout), `--rehearse <path>` reads the releases from there; it is a
+rehearsal, recorded as one in the stamp's history, and the plugin's recorded `repo` stays as it was.
+Never suggest `--rehearse` to make an upgrade work against a repository the person did not name.
 
 The plan ends with a **`Dependencies`** block: each dependency whose declaration the release
 changes, marked `+` added, `~` range changed or `-` removed, with what `--apply` will do — `install`
@@ -310,9 +315,17 @@ compatibility, and only one of them is written by a person: a top-level **`minKi
 supports, a floor with no ceiling — and **`uses`**, the host symbols it imports. **Never hand-write
 `uses`**: `pnpm plugin export` derives it from the plugin's own imports, and a hand-written one is
 exactly the prediction this replaced. Re-export after any change to what the plugin imports, and
-paste the block it writes into the manifest. Export writes the same manifest to the anchor
-`plugin.json` in the tree, as the same Biome-formatted bytes, so re-exporting an untouched plugin
-changes neither file.
+paste the block it writes into the manifest — `uses`, and `hashes` beside it only where the
+manifest already had them or `--hashes` asks (the row hash of everything it uses, from the kit's
+ledger: never for a release meant for a kit that publishes no ledger; `--no-hashes` drops them).
+Export writes the same manifest to the anchor `plugin.json` in the tree, as the same Biome-formatted
+bytes, so re-exporting an untouched plugin changes neither file. `plugin check` re-derives
+`uses` from the source: once a manifest carries `hashes`, an import it does not record fails, and
+an import past the declared entries fails always (`export <id> --in-place` rewrites both in a
+plugin authored in this checkout). Before a release of a sorted plugin, run `pnpm plugin check
+--source`: it warns when `scaffold.hashes` no longer match the scaffold files (a test or a doc
+edited after the last export) — re-export, then release. Never pass `--source` in an app: there a
+changed scaffold file is the app's own edit.
 
 **Test only your own contributions to anything shared.** A test over a registry other plugins also
 write to (providers, tools, nav, events) asserts that the plugin's OWN entries are there —

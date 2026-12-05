@@ -103,8 +103,8 @@ The repo's **non-negotiables** are listed in `CLAUDE.md`; the ones contributors 
 - **Routes enqueue, never run** long work; concurrency is a database claim row, never a `Map`.
 - **Two tomls, one shape**: a binding, cron or `[vars]` key is added to both `wrangler*.toml` files.
 - **Docs in sync**: a behaviour change updates `docs/CONCEPTS.md` (and its "Known gaps"), `SETUP.md`,
-  `docs/DEPLOY.md` or the relevant `.claude/rules/*.md` in the same PR. The table in
-  `.claude/rules/code-quality.md` says which.
+  `docs/DEPLOY.md` or the relevant `.claude/rules/kit/*.md` in the same PR. The table in
+  `.claude/rules/kit/code-quality.md` says which.
 - **No secrets** in a toml, a test, a fixture comment or a response body; `gitleaks` runs in CI over
   the full history.
 
@@ -127,7 +127,7 @@ pnpm --filter @rocketflare/cli test
 pnpm test:coverage
 ```
 
-Conventions (`.claude/rules/testing.md`): tests never truncate tables — create unique data and let
+Conventions (`.claude/rules/kit/testing.md`): tests never truncate tables — create unique data and let
 it stay; a file that uses `vi.mock` / `vi.stubGlobal` / `vi.spyOn(globalThis…)` starts with exactly
 `// @vitest-isolate`; every API test file has a tenant-isolation assertion, a 401, a wrong-role 403
 and one error-envelope check. A new job type, cube, fact table, agent or realtime event has a named
@@ -212,35 +212,317 @@ adds one step, because rocketflare.dev keeps its own copy of the release list.
 
 ### <a name="kit-boundaries"></a> Package boundaries (`pnpm kit:boundaries`)
 
-The kit holds itself to its future package boundaries (the plan is `docs/plans/hybrid-kit-1-0.md`
-§6–§7). Every file of the tool is `kitOnly`, so a copy never has it — which is why this text lives
-here and not in `CLAUDE.md` or `docs/CONCEPTS.md`, which copies receive. `pnpm kit:boundaries`
-places every file of `apps/web/src`, `apps/cli/src`, `packages/shared/src`, `apps/evals/kit`, the
-test support and the tooling in one of twelve future `packages/kit-*` packages (coarse on purpose: every
+This tool is kit-repository-only, so it is described here and not in `CLAUDE.md` or
+`docs/CONCEPTS.md`, which copies receive. Run `pnpm kit:boundaries [--report|--matrix|--json|--update]`;
+`--update` after fixing a crossing or a binding read.
+
+**The kit holds itself to its future package boundaries** (kit repository only, every file
+`kitOnly`; the plan is `docs/plans/hybrid-kit-1-0.md` §6–§7): `pnpm kit:boundaries` places every
+file of `apps/web/src`, `apps/cli/src`, `packages/shared/src`, `apps/evals/kit` (and the app's eval
+suites, `apps/evals/suites`, as shell), the test support
+and the tooling in one of twelve future `packages/kit-*` packages (coarse on purpose: every
 import across a package line becomes a public export to keep), the app's shell, a plugin's tree or a
 domain (the map, `scripts/lib/kit-packages.mjs`, with the files to split first), parses every
 import with `oxc-parser`, and fails a package importing the shell, a package listed after it, a
 plugin, or a Cloudflare module or global type outside `kit-platform-cloudflare` — directly, or
-by importing a type that carries one (`AppBindings`, `AiEnv`; `cloudflare-alias`). Type-only
+by importing a type that carries one (`cloudflare-alias`). `kit-platform-cloudflare`
+is `src/platform/cloudflare/**` (carved out of kit-core's `platform/**`) and the Workflow class. Type-only
 imports count. Today's crossings are a ratchet, `scripts/kit-boundaries-baseline.txt`: a new one
 fails, and so does a recorded one that no longer occurs, so a fix runs `pnpm kit:boundaries
---update` and commits the shorter file. The ratchet covers the kit's files and the plugins it
+--update` and commits the shorter file. Kit code types `env` as the registry's
+`RegisteredBindings` (the app's `src/env.ts` registers `AppBindings`, so the type is unchanged in
+the app and a record of unknowns in a package compiled alone), which names no Cloudflare type, so
+a file that only passes `env` along crosses nothing. What is still platform work — a package file
+READING a binding off `env` (`env.JOBS_QUEUE`, `c.env.FILES`, `const { AI } = env`,
+`Pick<AppBindings, 'AI'>`, `c.env[name]`) — is a second kind, `binding-read`, ratcheted the same
+way in its own file, `scripts/kit-boundaries-bindings-baseline.txt`, one line per file and
+binding, with its own section in `--report`. A binding is a non-string member of the generated
+`Env` or of `src/env.ts`; a bindings object is anything named `env`/`bindings`/`…Env`/`…Bindings`
+or a `.env` member, never `process.env` (the rule's misses are listed in
+`scripts/lib/kit-boundaries.mjs`). The shell and `kit-platform-cloudflare` may read bindings, and
+a plugin may read the ones its own `plugin.json` declares. **Contexts inside a package** are a
+third kind, `context`: a package may list `contexts`, ordered sub-groups by path, and a file
+importing a later context of its own package is a crossing, ratcheted in
+`scripts/kit-boundaries-contexts-baseline.txt` (every file of the package must fall in exactly
+one context, like a file in one package). Only `kit-ai` has them (plan §17, decision 24):
+`spend` (the budget engine and the usage ledger), `inference` (models, providers, the tool loop
+and its governance, AG-UI, tracing, prompts), `knowledge` (documents, files, ingest, retrieval,
+facts, the knowledge tools) and `conversation` (chat, and the files that assemble the whole
+package: its unit, its Home sections, its schema slice). An import of a pure `export *` barrel
+(the schema slice) is followed to the file declaring each name and recorded as
+`<barrel>#<name>`, because the barrel re-exports every context. Context crossings are kept apart
+from the package-level counts, which do not change when a package gains contexts; `--report`
+and `--matrix` add a matrix between the contexts, and `--json` lists them as `contextLines`.
+**Entries.** Every package lists what it offers outside itself, in the map, as **future
+subpaths** (`PACKAGE_ROOTS`: a file's path in place maps to `packages/<id>/src/<subpath>`, so
+kit-core's `api/services/jobs.ts` is `./services/jobs`, kit-ui's `ui/hooks/useAuth.ts` is
+`./hooks/useAuth`, `@testkit/unit` is `./unit`; `subpathOf`). Two lists, grouped by what each
+module is for: `PACKAGE_ENTRIES`, the **public** modules an app's shell, its domains and its
+plugins may import (kit-ui's is `KIT_UI_ENTRIES`), and `INTERNAL_ENTRIES`, the **kit-internal**
+ones only another kit package may import. A module on neither is **private**. The lists were
+taken from what was imported from outside each package (step 8 L2) and narrowed by step 8's N
+slices to what an outside caller needs: 965 modules, 430 public, 130 kit-internal, 405 private
+(the ok output, per package). `packageEntries(id)` reads them back with each module's tier and
+file: the ledger and the Phase B codemod read that, and Phase B writes each listed module as one
+key of the package's `exports`. An import from outside a package into a private module, from
+the shell, a domain or a plugin into a kit-internal one, or from a plugin into a public module
+that is not a declared plugin entry (`isDeclaredForPlugins`: under `@/plugins/api/` only the
+ledgered `ui-wiring`, else `plugin check`'s declared entries; defined in `surface.mjs`, so
+`pnpm plugin check` applies the same rule in a copy), is an `internal` crossing,
+ratcheted in a fourth baseline, `scripts/kit-boundaries-internal-baseline.txt` (empty): import
+a public module that offers it, or, if callers are meant to use the module, list it in its
+group in the same commit as its first outside importer. A `declare module '…'` augmentation
+counts as a type-only import of the module it augments. An installed plugin's crossings are
+never ratcheted: `pnpm kit:boundaries` lists them, marking those recorded in
+`PUBLISHED_PLUGIN_CROSSINGS` (the plugin side's baseline, each with its reason and the last
+release `through` which `pnpm plugin check` reports it rather than failing it) and any recorded
+one that no longer occurs. The ok output prints, per package, its modules by tier and its
+importers from outside by kind; `--json` lists `internalLines`, `pluginCrossings` and `entries`,
+`--report` prints them. `kit-boundaries.test.ts` holds each listed module to one file of its
+package, no module to two lists, every kit-internal module to an importer in another package,
+the published plugin UI entries (`@/plugins/api/ui`, `ui-kit`, `ui-wiring`) to kit-ui's public
+modules, and the plugin entries to the plugin surface (`LEDGER_ENTRIES` in a package are public
+there, and `DECLARED_PACKAGE_ENTRIES` is `DECLARED_ENTRIES` under the subpath mapping). Tests
+outside the lint's scope (`tests/{api,ui,config,driver}/`, `apps/cli/tests`) may reach any
+module: they move with their package.
+The ratchet covers the kit's files and the plugins it
 vendors (a plugin surface whose source is the kit repository itself, the rule `pnpm plugin`
 uses: `example-feature`); a plugin installed on top, as CI's plugin gate installs the published
 ones, is classified and reported under `plugin:<id>`, but its own crossings are its
 repository's business (`pnpm plugin check`) and never compared. `--report` (or `--json`) is the
-work inventory for the move; `--matrix` is every import between groups, legal and illegal (row
-imports column), the evidence for the order. The platform package sits above every platform-neutral server package
+work inventory for the move; `--matrix` is every import between groups, legal and illegal (row imports column), the
+evidence for the order. The platform package sits above every platform-neutral server package
 (it implements kit-core's `Platform`; only the shell imports it). The gate runs it as
 `tests/kit-only/kit-boundaries.test.ts`, which reads the tree, so `pnpm gate --changed` selects it
-for any change in the map's scope (a test there pins that). Known gaps: entry points
-(`index.ts` per package, no deep imports) are not checked yet, only measured ("reached" in the
-report); a Cloudflare type reached through a value's inferred type or a namespace import is not
-followed; a dynamic import with a computed specifier is listed, not checked.
+for any change in the map's scope (a test there pins that). Known gaps: the kit's own tests
+(`tests/{api,ui,config,driver}/`) are outside the lint, so they may still reach a private module;
+the app's shell is held to the lists here, but a copy runs none of this, so a copy's shell
+imports go unchecked; a Cloudflare type reached through a value's inferred type or a namespace import is not
+followed; a dynamic import with a computed specifier is listed, not checked; a binding read off
+an object under another name (`const e = c.env; e.FILES`) is not seen.
 
-```bash
-pnpm kit:boundaries [--report|--matrix|--json|--update]  # --update after fixing a crossing
+**Conformance** (plan §8.11): `pnpm kit:boundaries` also runs `scripts/lib/kit-conformance.mjs`.
+`scripts/lib/kit-conformance-contracts.mjs` declares, per package and contract id, each contract a
+sealed caller depends on: the database driver, the platform's capabilities, the unit hooks, the
+route areas kit-ui's hooks and kit-cli's commands call. Its callers are derived (imports of the
+names an `offers` entry lists; route literals under a `routes` prefix in kit-ui and kit-cli), and
+the declared caller packages and status must match. A suite marks its contract with
+`conformance('<id>', title, body)` from `@testkit/conformance` (parsed, so a comment never counts;
+the literal id is read without running it), and counts once a test file imports the name it is
+bound to. A contract with callers and no such suite fails unless it is a line of
+`scripts/kit-conformance-baseline.txt`, which only shrinks: `--update` drops a covered or
+caller-less line and never adds one, and a line its committed version (`HEAD`, the merge base with
+`origin/main`) lacks fails. A marker naming an undeclared id, and a sealed client calling a path
+no route contract owns, fail too. A route contract with a module (`offers: ./routes/<area>`,
+`packages/shared/src/routes/`) is covered only when the suites marked with its id import every
+route a sealed caller imports from it and no caller still holds a literal under its prefixes; until
+then it stays on the baseline and the summary counts it as reaching only some callers. kit-cli calls
+every route through a contract (`CONTRACT_ONLY_CALLER_PACKAGES`): any path literal there fails.
+`tests/kit-only/kit-conformance.test.ts` has the fixtures.
+
+**Every guard already reads `packages/kit-*` and `packages/plugin-*`**, so moving a file into a
+package never takes it out of a check. Where source lives is one list, `scripts/lib/source-roots.mjs`
+(`APP_SOURCE`, the package prefixes, `CONTRACT_PACKAGES`, `UI_PACKAGES`, `sourceRoots()`), and the
+guards read it rather than spelling paths: `pnpm kit:boundaries` (a package file belongs to its
+package by its directory, and an import that leaves its package — the app alias `@/`, `@testkit`,
+or a relative climb out — is an error of its own, never baselined), the source scans in
+`tests/config/` through `tests/helpers/source-files.ts` (the driver seam, the tenant-query scan, the
+`@testkit` scan; `shared-imports` holds `kit-contracts` to the contract allow-list), the plugin
+surface parser and `pnpm plugin check` (`surface.mjs`, `units.mjs`), `pnpm design:lint` and the edit
+guard (`packages/kit-*/**` is steered like core), and `.rocketflare.json` (`packages/kit-*/**` is
+core). The app alias is refused twice: `packageBoundaryPlugin` in `vite.config.ts` and
+`vitest.config.ts` fails a package file importing it, at build and in tests, and each package
+typechecks on its own in the gate (`pnpm -r typecheck`): `tests/config/package-typecheck.test.ts`
+requires a `typecheck` script of `tsc --noEmit` over a tsconfig with no `paths`, no `baseUrl` and
+an explicit `types`, so a package cannot borrow the app's alias or Node's types. Every widening is
+proven on a fixture tree in the OS temp directory; a checkout with no package scans what it did
+before.
+
+**The actor rule** runs in the same command (`scripts/lib/kit-actor-rule.mjs`, plan §14 and step 8
+§3): every function a public entry exports — a server package's `public` tier, or a server-side
+plugin entry (`@/plugins/api`, `@/plugins/api/peers`, `@/plugins/types`, `@/db/schema/kit`), the
+shell barrel's own functions included — whose parameter types reach a database view and a tenant
+must reach `Actor` by type identity, be a constructor (it returns one), take a carrier (the Hono
+context), or be named in `ACTOR_EXEMPT` with a kind the checker confirms. A stale or unconfirmed
+exemption fails. `scripts/kit-actor-baseline.txt` holds the public functions that failed when the
+rule was made and only shrinks (`--update` removes lines, never adds). `pnpm kit:ledger --actors`
+prints the whole measure, including what the rule does not judge (kit-internal and private).
+
+### <a name="kit-thin-pages"></a> Thin pages (`pnpm kit:thin-pages`)
+
+Kit-repository-only, like the boundaries tool (plan `docs/plans/hybrid-kit-1-0.md` §8.2). It reads
+every file under `apps/web/src/ui/pages/` and gives each a verdict: THIN, or FAT with its reasons —
+`api` (a server call or a stream transport; an error type or a toast does not count), `query` (the
+query library, keys or client), `access` (a role compared, or two access terms combined), `state`
+(a reducer, two effects, seven `useState` cells), `hook` (a hook declared), `logic` (25 lines of
+plain helpers) and `widget` (a component, hook or 5-line function another page or any file outside
+pages imports). The rules and thresholds are the header of `scripts/lib/kit-thin-pages.mjs`. The
+fat reasons are a ratchet, `scripts/kit-thin-pages-baseline.txt`, one line per file and reason,
+generated and never hand-edited: a new line fails, so does a recorded one that no longer occurs.
+A page left fat because it needs a decision is listed in `AWAITING_DECISION`, which writes the
+decision above its line. Run `pnpm kit:thin-pages [--report|--json|--update]`; the check runs in
+the kit-only suite (`tests/kit-only/kit-thin-pages.test.ts`). The rule an app developer follows is
+`.claude/rules/kit/ui.md` → Conventions ("A page is layout and choices"), which says it without the
+tool.
+
+### <a name="kit-ledger"></a> The ledger (`pnpm kit:ledger`)
+
+Kit-repository-only (plan `docs/plans/hybrid-kit-1-0-step-8.md` §1, "As built").
+`docs/ledger/<package>.json` holds one row per export of each kit package's entries: its key
+`<package>/<subpath>#<name>` (the subpath the name will be imported from once the packages exist,
+never today's file), its kind, its tier (`public` or `kit-internal`), a 12-hex hash of its shape,
+the kit types it names (`refs`), and `deprecated` where the declaration carries a `@deprecated`
+tag. Which modules are entries, and their tiers, is the boundary map's lists (`PACKAGE_ENTRIES`,
+`INTERNAL_ENTRIES` in `kit-packages.mjs`, read through its `packageEntries`): a module joins the
+ledger when it joins a list. The shape and the hash are `scripts/lib/ledger-hash.mjs` (its header
+says what a hash sees and cannot see).
+
+- `pnpm kit:ledger` writes the files; never edit one by hand, and never hand-merge one: resolve the
+  source, regenerate, commit.
+- `--check` fails when a committed file differs from a fresh one, and `--registries` when a row's
+  hash moves between the app's registry and a fixture one; `kit.yml` runs both. A registry failure
+  means a value's INFERRED type reaches the app's members: write the kit type it returns.
+- Every rule of the walk is pinned by `tests/kit-only/ledger-hash.test.ts` (each edit with its
+  expected outcome); a change to the walk changes that file, and a change to the shape's meaning
+  bumps `SHAPE_VERSION`.
+- `--stats` prints rows per package and tier; `--shapes <text>` prints the shape behind a row.
+- **Deprecations** are read from JSDoc: `deprecated: { use }` on a row whose declaration (or a
+  one-name export statement) carries `@deprecated`, `deprecatedMembers` for its members. `use` is
+  the name a tag opens with (`@deprecated Use X.`); `@deprecated No replacement: …` has none. A
+  statement exporting several names deprecates none of them: give the deprecated name its own
+  statement, an import plus a local `export { a as b }` (Biome merges re-exports of one module). No version goes in the text: a deprecation's age is derived from the release tags.
+- `--diff [<ref>] [--json]` compares this tree with the ledger at a ref (default: the last
+  release). It is the input of the deprecation rule, which `release-check --unreleased` and
+  `pnpm kit:release` enforce against the last release tag (`scripts/lib/ledger-diff.mjs`; the
+  fragment's `exports` key, `docs/upgrades/unreleased/README.md`). A released ledger is the files
+  at the tag; `kit:release` refuses a stale one so the tag carries a fresh one. Before the first
+  release that ships a ledger there is no baseline, and nothing is enforced.
+- `docs/ledger/plugin-entries.json` is the plugin side: one row per export of every module a
+  plugin may import (the declared entries, every shared contract module, the test kit), keyed
+  `<entry>#<name>` as a plugin spells it. A name re-exported from a package hashes as its package
+  row (the generator refuses when the two disagree); a name declared in a declared entry file
+  (the barrel's wrappers) is hashed from its own signature, when that is the same under both
+  registries; a name declared in an app file (a composer) has `hash: null`. `pnpm plugin export`
+  records these hashes in a plugin's manifest; `pnpm plugin add|check` compare them. The vendored
+  `example-feature` manifest is pinned to this file: after `pnpm kit:ledger`, run
+  `pnpm plugin export example-feature --in-place`.
+
+### <a name="public-surface"></a> Changing the public surface
+
+What an app may rely on is written for app authors in `docs/KIT-API.md`; this is the maintainer's
+side. Every rule below runs in the kit repository only.
+
+**Adding, changing or removing a public name.** Change the source, run `pnpm kit:ledger`, and
+commit the regenerated `docs/ledger/*.json` with the change. Then:
+
+- **Added** (a new export of a public module, or a module moved from kit-internal to public):
+  nothing to declare.
+- **Changed shape**: name the row in the fragment's front matter, as `compatible` when every
+  existing caller still compiles, else `breaking`.
+- **Removed, or changed incompatibly**: deprecate it first. Put `@deprecated Use X.` (or
+  `@deprecated No replacement: <why>`) on the declaration, give it an export statement of its
+  own, and release that. At least one minor release after the first release carrying the
+  deprecation, remove it with `change: removed` (or `breaking`) and `breaking: true` on the
+  fragment, which then needs `app_steps`. A major release skips the wait, never the declaration.
+- **Moving a public module to kit-internal** is a removal of each of its rows.
+
+This was rehearsed in a scratch clone tagged `1.0.0` (so the rule has a baseline), adding an
+optional `hint` to `RouteError` in `packages/shared/src/routes/contract.ts`. Without a fragment,
+`node scripts/release-check.mjs --unreleased --base 1.0.0 --ledger-ref 1.0.0` failed:
+
 ```
+kit-contracts/./routes/contract#RouteError changed shape since 1.0.0, and no fragment declares it: add to the fragment's front matter `exports:` an entry `- row: kit-contracts/./routes/contract#RouteError` with `change: compatible` (or 'breaking')
+```
+
+With this in the fragment's front matter it passed (`exports: 1 row(s) changed since 1.0.0, every
+public change declared`):
+
+```yaml
+exports:
+  - row: kit-contracts/./routes/contract#RouteError
+    change: compatible
+```
+
+Removing `dispatchScheduled` (deprecated in that `1.0.0`) with `change: removed` and
+`breaking: true` failed under `--next 1.0.1` (`is deprecated since 1.0.0: its removal may ship
+from 1.1.0, not in 1.0.1`) and passed under `--next 1.1.0`. Without `--next`, `release-check`
+only notes the earliest release it may ship in; `pnpm kit:release` enforces it. The row key is
+what `pnpm kit:ledger --diff` prints (`<package>/<subpath>#<name>`, with the `./`). Until a release
+ships a ledger, `release-check` says there is no baseline and enforces nothing: 0.52.0 shipped
+none, so 1.0.0 is the first baseline.
+
+**Adding a module.** A file under a package's roots belongs to that package by its path
+(`PACKAGE_ROOTS`). If anything outside the package will import it, add it to the package's block
+of `PACKAGE_ENTRIES` (callers in the app, its domains or its plugins) or `INTERNAL_ENTRIES` (other
+kit packages only), in its group, in the same commit as that first importer. What fails otherwise:
+
+- `pnpm kit:boundaries`: `new import(s) of a package file that is not one of its public modules`
+  (the importer reached a private module), or `file(s) not classified exactly once` (the path is
+  in no package, or in two);
+- `tests/kit-only/kit-boundaries.test.ts`: a kit-internal module with no importer in another
+  package, a module on two lists, or a listed path with no file;
+- `pnpm kit:ledger --check`: the new module's rows are not in the committed ledger.
+
+A plugin can still import only the declared plugin entries (`surface.mjs`); a new name a plugin
+needs goes through `@/plugins/api` or a sibling entry, then `node scripts/plugin-api-doc.mjs`.
+
+**Generated files and the command that writes them.** Never edit one by hand, and never
+hand-merge one: resolve the source, run the command, commit what it writes.
+
+| File | Command |
+|---|---|
+| `docs/ledger/<package>.json`, `docs/ledger/plugin-entries.json` | `pnpm kit:ledger` |
+| `apps/web/src/plugins/example-feature/plugin.json` (`uses`, `hashes`) | `pnpm plugin export example-feature --in-place`, after `pnpm kit:ledger` |
+| `docs/plugin-surface.json`, `docs/plugin-api.md` | `node scripts/plugin-api-doc.mjs` |
+| `scripts/kit-boundaries-baseline.txt`, `-bindings-`, `-contexts-`, `-internal-baseline.txt`, `scripts/kit-conformance-baseline.txt`, `scripts/kit-actor-baseline.txt` | `pnpm kit:boundaries --update` (each only shrinks) |
+| `scripts/kit-thin-pages-baseline.txt` | `pnpm kit:thin-pages --update` |
+| `docs/roles-table.md` | `pnpm web roles:table` |
+| `apps/web/worker-configuration.d.ts` | `pnpm typecheck` (runs `wrangler types`) |
+| `apps/web/migrations/*` | `pnpm db:generate` |
+| `docs/upgrades/<version>.md`, `CHANGELOG.md`, the folded fragments | `pnpm kit:release <version>` |
+
+**Adding a contract and its suite.** Declare the contract in
+`scripts/lib/kit-conformance-contracts.mjs` (`CONFORMANCE_CONTRACTS`: its package, id, what it
+promises, the names or route module it `offers`, its caller packages and status). Write the suite
+in `apps/web/tests/kit/conformance/` as a function of the implementation, wrapped in
+`conformance('<id>', title, body)` from `@testkit/conformance`; it reaches only the neutral
+interface it proves (`tests/config/platform-conformance-imports.test.ts` holds the platform
+suites to that). Add a run file that hands it each implementation: `tests/config/` for a platform
+capability (the Cloudflare one and the in-memory fake), `tests/api/` for one that needs the app
+and the database. `pnpm kit:boundaries` then reports it covered. A contract with callers and no
+suite fails, and the baseline never takes a new line; a route contract counts as covered only once
+its suite imports every route a sealed caller imports and no caller keeps a path literal under its
+prefixes.
+
+**The actor rule's baseline and exemptions.** `scripts/kit-actor-baseline.txt` (33 lines today:
+kit-core 9, kit-ai 14, kit-agents 10, none reached from the app) is the public functions that
+failed when the rule was made. It only shrinks: give one an actor (a scope picking `'actor'`, a
+context, an `Actor`) or unexport it, then `pnpm kit:boundaries --update`. A new public function
+that touches a tenant's data with no actor fails; never add it to the baseline. An exemption is an
+`ACTOR_EXEMPT` entry in `scripts/lib/kit-actor-rule.mjs` with a kind the checker confirms:
+`deprecated` (the function carries `@deprecated`), `read-only` (its body writes nothing) or
+`by-design` (a reason in words). Eight today: `recordActivity` (deprecated); `notify`,
+`notifyMany`, `recordUsage`, `ingestText` (by design); `requireUnitOn`, `chatModelAvailableWith`
+and the barrel's `chatModelAvailable` (read-only). An exemption that no longer exempts anything
+fails. `pnpm kit:ledger --actors` prints the whole measure, the tiers the rule does not judge
+included.
+
+**Reading `pnpm kit:boundaries`.** On success it prints, in order:
+
+| Line | Means | When it fails |
+|---|---|---|
+| `Database: N function(s) take it (…), N named carrier(s)` and `AppConfig: …` | functions taking the app's whole `Database` or `AppConfig`; each must be a named carrier | `takes the whole … and is not a named carrier`: type the parameter with the package's view or slice, or add it to `CARRIERS` (`kit-wide-params.mjs`) with the reason |
+| `Host pairs: 0 function(s) take units and contracts apart` | functions taking the units and the contracts as two parameters | take one `host: HostSlice<K>`; a call site handing `unitsOf(c)` beside `contractsOf(c)` passes `hostOf(c)` |
+| the package table | per package: modules by tier, importers from outside by kind (shell / domain / plugin / package), and its `internal` crossings | see "Adding a module" |
+| `conformance — 39 contracts, 39 covered by a suite, 0 without one` | every declared contract and its suite | see "Adding a contract" |
+| `actor rule — 33 public functions without an actor (baseline), 8 named exemptions` | the actor rule | `touches a tenant's data with no actor`: give it one, or a confirmed exemption |
+| `ok — N files classified, 3 known violations and 0 binding reads and 1 context crossings and 0 internal imports (baselines)` | the four ratchets: package crossings, binding reads, kit-ai context crossings, internal imports | `new import(s) cross a future package boundary`, `new binding read(s)`, `new import(s) from a context to a later one`: fix the import (the message says how). `baseline line(s) no longer occur`: run `--update` and commit the shorter file |
+
+Before the ok line, an installed plugin's imports past the entries are listed and never fail
+(`recorded` when in `PUBLISHED_PLUGIN_CROSSINGS`, `NEW` otherwise). The three known violations
+are `services/mcp/authorization.ts` and `services/mcp/tools.ts` naming the global `Cloudflare`
+type, and `plugins/api/identity.ts` importing the shell's `units/sso.ts`; the one context crossing
+is `services/ai/configs.ts` → `services/ai/reindex.ts` (inference → knowledge).
 
 ### <a name="kit-only-text"></a> Kit-only text stays in kit-only files
 
@@ -251,9 +533,10 @@ describing something the copy does not have — 0.51.3's `kit:boundaries` text d
 such a tool here. `tests/kit-only/kit-only-mentions.test.ts` fails a received markdown file that
 names a kit-only root script or `scripts/` path beyond the counts it allows, each with its reason
 (mostly the release flow, marked "kit repository only"); lower a count when a mention goes. It
-reads markdown only, not code comments or config, and released porting notes are exempt. No file
-an agent auto-loads is kit-only yet, so an agent in the kit learns of a maintainer tool from here
-or from the gate, not from `CLAUDE.md`.
+reads markdown only, not code comments or config, and released porting notes are exempt. The one
+kit-only file an agent loads by itself is `.claude/rules/kit-maintainer.md` (no `paths:` front
+matter, so always loaded in the kit, and never in a copy): it holds the short rules and points
+here for the rest. Of the maintainer tools, `CLAUDE.md` names only `pnpm kit:release`.
 
 ### <a name="architecture-guidelines"></a> Architecture guidelines
 
@@ -270,7 +553,7 @@ or from the gate, not from `CLAUDE.md`.
   which; a new binding must choose.
 - **Frozen names.** Cube members, job `type` strings and realtime event types are contracts stored or
   consumed elsewhere — add, never rename.
-- **Agent-readable by default.** If you change a convention, change the `.claude/rules/*.md` or
+- **Agent-readable by default.** If you change a convention, change the `.claude/rules/kit/*.md` or
   directory `CLAUDE.md` that states it; a future contributor's coding agent reads those first.
 
 ## Getting help

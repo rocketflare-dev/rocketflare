@@ -6,8 +6,8 @@
  * everything the route enforces applies here too: the input is validated against the agent's
  * `inputSchema` (400), an exclusive agent answers its active run, the tenant's active-run cap is a
  * 429 `agent_runs_limit` and its daily spend a 429 `ai_budget_exceeded`, a missing
- * `AGENT_RUN_WORKFLOW` binding is a 503 `agent_runs_not_configured` before any write, and the run
- * goes onto the Workflow. The caller never runs the agent. In a job those errors are throws, which
+ * run engine (`platform.runs`, the `AGENT_RUN_WORKFLOW` binding on Cloudflare) is a 503
+ * `agent_runs_not_configured` before any write, and the run goes onto the engine. The caller never runs the agent. In a job those errors are throws, which
  * means retry with backoff — usually what a cap or a budget wants.
  *
  * **Pass an `idempotencyKey` from a job.** A queue delivers at least once, so the same message can
@@ -20,18 +20,19 @@
  * surface's `registries[]`, so an app that deletes the agent runtime deletes `startAgentRun` with it.
  *
  * The runtime is reached through a FUNCTION-SCOPE `await import(...)`, for the reason `./http`'s
- * visibility methods give: `services/agents/registry` composes the agent table by reading the
- * plugin barrel, every plugin imports this module through `@/plugins/api`, and a static import
- * here would close that cycle — `serverUnits` read before the barrel has finished evaluating.
+ * visibility methods give, and the app's agents are read off the context's own unit list
+ * (`agentDirectoryOf(units)`, the directory the agents unit carries) — never from the app's
+ * registry, which composes the agent table by reading the plugin barrel.
  */
 
-import type { AgentKey, AgentRunStatus, BindableAgent } from '@rocketflare/shared/ai/agents'
 import { ERROR_CODES } from '@rocketflare/shared/errors'
-import { recordActivity } from '../../api/services/activity'
+import type { AgentKey, AgentRunStatus, RunSubject } from '@rocketflare/shared/kit/agents'
+import { runSubjectSchema } from '@rocketflare/shared/kit/agents'
+import { writeActivity } from '../../api/services/activity-writer'
 import type { EventName } from '../../api/services/events/registry'
 import type { AgentEventBinding, AgentEventTrigger } from '../../api/services/events/types'
-import { BadRequestError } from '../../api/utils/core/errors'
-import { createStepRealtimeFor } from './realtime-step'
+import { BadRequestError, ValidationError } from '../../api/utils/core/errors'
+import { stepRealtime } from './realtime-step'
 import type { PluginContext } from './types'
 
 export interface StartAgentRunInput {
@@ -57,6 +58,13 @@ export interface StartAgentRunInput {
    * and the built-in knowledge tools read tenant-visible documents only.
    */
   triggeredBy?: string | null
+  /**
+   * The record the run is about (`{ type: '<unit id>:<name>', id }`) — stored on the run, listed by
+   * (`?subjectType=&subjectId=`) and nudged on each state change to the people who may see the
+   * run. A label: it grants nothing. For one active run per record, also pass
+   * `concurrencyKey: \`${type}:${id}\``.
+   */
+  subject?: RunSubject | null
 }
 
 export interface StartedAgentRun {
@@ -70,6 +78,13 @@ export interface StartedAgentRun {
   deduplicated: boolean
 }
 
+/** A subject from trusted code, still held to the contract: a malformed one is a 400. */
+function checkedSubject(subject: RunSubject): RunSubject {
+  const parsed = runSubjectSchema.safeParse(subject)
+  if (!parsed.success) throw new ValidationError(parsed.error.issues, 'Invalid run subject')
+  return parsed.data
+}
+
 export type StartAgentRun = (input: StartAgentRunInput) => Promise<StartedAgentRun>
 
 /**
@@ -78,22 +93,32 @@ export type StartAgentRun = (input: StartAgentRunInput) => Promise<StartedAgentR
  * activity row, as the route does (a failure to write it is logged, never thrown); a deduplicated
  * one does neither.
  */
-export function agentRunStarter({ db, config, env, logger }: PluginContext): StartAgentRun {
+export function agentRunStarter({
+  db,
+  config,
+  logger,
+  platform,
+  units,
+  actor,
+}: PluginContext): StartAgentRun {
   return async input => {
-    const [{ isAgentKey }, { enqueueRun }] = await Promise.all([
-      import('../../api/services/agents/registry'),
+    const [{ agentDirectoryOf }, { enqueueRun }] = await Promise.all([
+      import('../../api/services/agents/kit-unit'),
       import('../../api/services/agents/runs'),
     ])
-    if (!isAgentKey(input.agentKey)) {
+    const agents = agentDirectoryOf(units)
+    if (!agents.get(input.agentKey)) {
       throw new BadRequestError(
         `Unknown agent: ${String(input.agentKey)}`,
         ERROR_CODES.validationFailed,
         { agentKey: input.agentKey }
       )
     }
-    const step = createStepRealtimeFor(env)
+    const step = stepRealtime(platform.realtime)
     const userId = input.triggeredBy ?? null
-    const { run, deduplicated } = await enqueueRun(db, config, env, {
+    const { run, deduplicated } = await enqueueRun(db, config, platform.runs, {
+      agents,
+      units,
       tenantId: input.tenantId,
       agentKey: input.agentKey,
       input: input.input,
@@ -101,19 +126,24 @@ export function agentRunStarter({ db, config, env, logger }: PluginContext): Sta
       realtime: step.realtime,
       ...(input.concurrencyKey !== undefined && { concurrencyKey: input.concurrencyKey }),
       ...(input.idempotencyKey !== undefined && { idempotencyKey: input.idempotencyKey }),
+      ...(input.subject && { subject: checkedSubject(input.subject) }),
     })
     await step.settle()
     if (!deduplicated) {
       // Logged, never thrown: the run has started, and a throw here would make a job retry —
       // which, without an `idempotencyKey`, starts it a second time.
-      await recordActivity(db, {
-        tenantId: input.tenantId,
-        userId,
-        type: 'agent_run.requested',
-        subjectType: 'AgentRun',
-        subjectId: run.id,
-        metadata: { agentKey: input.agentKey, via: 'plugin' },
-      }).catch(err =>
+      await writeActivity(
+        db,
+        {
+          tenantId: input.tenantId,
+          userId,
+          type: 'agent_run.requested',
+          subjectType: 'AgentRun',
+          subjectId: run.id,
+          metadata: { agentKey: input.agentKey, via: 'plugin' },
+        },
+        actor
+      ).catch(err =>
         logger.warn({ err, runId: run.id }, 'startAgentRun: could not record the activity row')
       )
     }
@@ -147,14 +177,4 @@ export function eventBinding<E extends EventName, Input = unknown>(
   spec: Omit<AgentEventBinding<E, Input>, 'event'>
 ): AgentEventBinding<E, Input> {
   return { ...spec, event }
-}
-
-/**
- * The agents that opt in (`bindable`) to being started by `event` — what an editor's agent picker
- * lists. The same list for every tenant: agents are code. A browser reads it through
- * `GET /api/agents/bindable?event=` (`read AgentRun`), which answers this.
- */
-export async function listBindableAgents(event: EventName | string): Promise<BindableAgent[]> {
-  const { bindableAgents } = await import('../../api/services/agents/triggers')
-  return bindableAgents(event)
 }

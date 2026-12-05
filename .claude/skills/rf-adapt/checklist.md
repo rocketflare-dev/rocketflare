@@ -7,27 +7,25 @@ has a plugin installed. Paths are repository-relative; `<slug>` / `<snake>` /
 
 ---
 
-## (a) API-key display handles — usually done by the script
+## (a) The runtime names — done by the script
 
-**What to check.** Keys are `<snake>_<43 chars>`. Two constants decide how many characters of a
-key are shown in lists: `API_KEY_PREFIX_LENGTH` in `apps/web/src/api/utils/core/hash.ts` (the
-server's stored handle, prefix + 8) and `REDACTED_KEY_CHARS` in `apps/cli/src/config.ts` (the
-CLI's masked form, prefix + 4). If either is not longer than `<snake>_`, every listed key shows
-zero characters of its token; the CLI tests assume exactly prefix + 4.
+**What to check.** The app's runtime names come from two places. `slug` in `apps/web/src/brand.ts`
+is the server's `APP_SLUG`: the jobs queue it consumes is `<slug>-jobs` and the API keys it issues
+start `<snake>_` (the stored handle is that prefix and 8 more). The CLI's names are the `NAMES`
+literal in `apps/cli/src/cli.ts`: `bin` `<slug>` (also the `package.json` `bin` key), `envPrefix`
+`<UPPER>`, `configDir` `.<slug>`, `apiKeyPrefix` `<snake>_` (a key shows that prefix and 4 more).
 
 **How to check.**
 ```
-grep -n "API_KEY_PREFIX\b\|API_KEY_PREFIX_LENGTH" apps/web/src/api/utils/core/hash.ts
-grep -n "REDACTED_KEY_CHARS" apps/cli/src/config.ts
+grep -n "slug:" apps/web/src/brand.ts
+grep -n "bin:\|envPrefix:\|configDir:\|apiKeyPrefix:" apps/cli/src/cli.ts
+pnpm web test:config tests/config/runtime-names.test.ts
 ```
-Expect `API_KEY_PREFIX = '<snake>_'` (separator included, never the hyphenated `<slug>`),
-`API_KEY_PREFIX_LENGTH = <len(snake_) + 8>` and `REDACTED_KEY_CHARS = <len(snake_) + 4>`, with
-the `(<n>) + 8` / `+ 4` comments matching.
+Expect the values above and a green test (it also checks both tomls' queue names against the slug).
 
-**What to change.** Nothing if the values match. If the script reported it could not read a
-constant, set both by hand to the values it printed; if it warned about `API_KEY_PREFIX`, set it
-to `'<snake>_'`. Existing keys keep working — only the handle
-in lists changes.
+**What to change.** Nothing if the values match. If the script warned about a CLI name, set it by
+hand to the value it printed. Existing keys keep working: a key is verified by its hash, never by
+its prefix.
 
 ## (b) The RLS role and the database — a decision, not a find/replace
 
@@ -78,13 +76,13 @@ compose file, `apps/web/.dev.vars.example`, `.dev.vars` and `.env.test` together
 **What to check.** Workflow, queue and R2 names are unique per Cloudflare account. Staging must
 be `<slug>-staging`, `<slug>-jobs-staging`, `<slug>-agent-run-staging`, `<slug>-files-staging` in
 `apps/web/wrangler.staging.toml`; production the same names without the suffix in
-`apps/web/wrangler.toml`. `JOBS_QUEUE_NAME_PREFIX` in `apps/web/src/api/services/jobs.ts` must be
-`<slug>-jobs` — the consumer matches the queue by that prefix.
+`apps/web/wrangler.toml`. The queue names must start `<slug>-jobs` — the consumer matches the queue
+by that prefix, built from `APP_SLUG` (`src/brand.ts` `slug`).
 
 **How to check.**
 ```
 grep -n "^name = \|queue = \|bucket_name = \|^name = \"" apps/web/wrangler.toml apps/web/wrangler.staging.toml
-grep -n "JOBS_QUEUE_NAME_PREFIX =" apps/web/src/api/services/jobs.ts
+grep -n "slug:" apps/web/src/brand.ts
 pnpm web test:config
 ```
 Expect the names above and a green `tests/config/wrangler-parity.test.ts`.
@@ -96,17 +94,17 @@ resources are created later (`SETUP.md` Part 3), with these names.
 
 **What to check.** The palette is `oklch()` on one hue (the kit's default, ember, is 35) in
 `apps/web/src/shared/theme-tokens.css` and the two `[data-theme]` blocks of
-`apps/web/src/ui/index.css`. With `--colour <#hex|hue>`, the script turned every one of those
+`apps/web/src/ui/theme.css`. With `--colour <#hex|hue>`, the script turned every one of those
 literals to the colour's hue, keeping each lightness and chroma (which is what keeps contrast),
 and set `<meta name="theme-color">` in `apps/web/src/ui/index.html` to the new light primary. The
 flare (the logo's gold, in the sign-in drawing) and the state colours keep their own hue. It takes
 only the HUE: an exact primary of the user's own lightness is a brand.css job. Without `--colour`,
-the kit's ember (a warm rust at low chroma) is still there. The header comment block of `index.css`
+the kit's ember (a warm rust at low chroma) is still there. The header comment block of `theme.css`
 ("REBRANDING — change these and nothing else") lists every knob.
 
 **How to check.**
 ```
-grep -n "color-primary\|rail-surface\|series-1\|flare" apps/web/src/shared/theme-tokens.css apps/web/src/ui/index.css
+grep -n "color-primary\|rail-surface\|series-1\|flare" apps/web/src/shared/theme-tokens.css apps/web/src/ui/theme.css
 pnpm web test:ui
 ```
 Expect the new hue as each literal's third number (the flare unchanged), and
@@ -114,7 +112,7 @@ Expect the new hue as each literal's third number (the flare unchanged), and
 
 **From the design.** If `docs/design/brand.css` exists (the `rf-design` style step, signed off),
 apply it instead of asking: `pnpm design:docs --apply-brand` writes each property into whichever of
-`theme-tokens.css` and `index.css` defines it (a `--brand-hue` turns the whole palette first), plus
+`theme-tokens.css` and `theme.css` defines it (a `--brand-hue` turns the whole palette first), plus
 `<meta name="theme-color">`. A brand.css that names a new font also needs its
 `@fontsource-variable/*` package added to `apps/web/package.json` and imported in
 `apps/web/src/ui/main.tsx`. Then run `pnpm web test:ui`. Show the user `git diff --stat` and the
@@ -136,13 +134,15 @@ unsettled name or mark is no reason to postpone the rename.
 are set. The script never sets them.
 
 Beside them, the sign-in page's right-hand panel:
-- **the image:** `LOGIN_PANEL_ART` — `rocket` is `apps/web/src/ui/components/LoginArt.tsx`, the
-  kit's rocket as tonal linework. It takes its colours from the rail and flare tokens, so it
+- **the image:** `LOGIN_PANEL_ART` — `rocket` is `apps/web/src/ui/brand/LoginArt.tsx` (the app's
+  own file, like the mark beside it, `BrandMark.tsx`), the kit's rocket as tonal linework. It takes its colours from the rail and flare tokens, so it
   already wears the new hue, but it is still the kit's picture; `type` shows the name and tagline;
   `none` drops the panel and centres the form;
 - **the tagline:** `APP_TAGLINE`. The rename set it in both tomls from
   `docs/design/design.json` `app.tagline` when the design has one (the report says which);
-  otherwise it is still the kit's neutral line.
+  otherwise it is still the kit's neutral line. The rename also wrote `apps/web/src/brand.ts`
+  (the name and tagline the UI shows before the deployment's answer arrives, and the dev
+  accounts' domain, `admin@<--domain>`): check it reads as the app.
 
 **How to check.**
 ```
@@ -157,8 +157,9 @@ example `brand/logo.svg` and `brand/favicon.svg`) and set `APP_LOGO_URL = "/bran
 `APP_FAVICON_URL = "/brand/favicon.svg"` in both tomls, or point them at an `https://` URL. The
 logo is shown as one image in both themes, so it must read on a light and a dark ground. For the
 panel, do what `docs/design/06-brand.md` recorded, or ask: keep the rocket in their colours,
-replace the SVG in `LoginArt.tsx` with imagery they own (colours from `currentColor` and the
-`.login-art*` classes, so it follows the theme), set `LOGIN_PANEL_ART = "type"` for the name
+replace the SVG in `apps/web/src/ui/brand/LoginArt.tsx` with imagery they own (colours from
+`currentColor` and the `.login-art*` rules at the end of `apps/web/src/ui/index.css`, so it follows
+the theme), set `LOGIN_PANEL_ART = "type"` for the name
 and tagline alone, or `LOGIN_PANEL_ART = "none"` for no panel — the choice for an app with no
 artwork of its own. Write `APP_TAGLINE` in their words if the rename did not. Locally the same
 names go in `apps/web/.dev.vars`.

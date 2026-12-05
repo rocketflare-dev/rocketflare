@@ -5,7 +5,7 @@
  * explicitly `false`.
  */
 import type { OAuthProviderName } from '@rocketflare/shared/auth'
-import type { AppConfig } from '../../../config'
+import type { CoreConfig } from '../../../kit-config/core'
 
 export interface OAuthProfile {
   /** The provider's stable subject id (`sub`), never the email. */
@@ -60,7 +60,7 @@ export interface OAuthClient {
 
 /** What the callback knows beyond the tokens — the config, and the nonce bound to the flow. */
 export interface ProfileContext {
-  cfg: AppConfig
+  cfg: CoreConfig
   nonce?: string
 }
 
@@ -69,10 +69,10 @@ export interface ProviderDefinition {
   label: string
   scopes: string[]
   /** The credentials it needs are present (client id + secret; OIDC: issuer + client id). */
-  configured(cfg: AppConfig): boolean
-  client(cfg: AppConfig, redirectUri: string): OAuthClient
+  configured(cfg: CoreConfig): boolean
+  client(cfg: CoreConfig, redirectUri: string): OAuthClient
   /** Scopes for THIS deployment when they are configurable (OIDC); else `scopes`. */
-  scopesFor?(cfg: AppConfig): string[]
+  scopesFor?(cfg: CoreConfig): string[]
   fetchProfile(tokens: OAuthTokenSet, ctx: ProfileContext): Promise<OAuthProfile>
 }
 

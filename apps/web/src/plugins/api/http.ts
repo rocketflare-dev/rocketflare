@@ -28,11 +28,13 @@
 import { ERROR_CODES } from '@rocketflare/shared/errors'
 import { isEmbeddableImageMimeType, isEmbeddableMimeType } from '@rocketflare/shared/files'
 import type { GroupRef, ResourceVisibility } from '@rocketflare/shared/groups'
-import type { JobEnvelope, JobInput } from '@rocketflare/shared/jobs'
+import type { JobEnvelope, JobInput } from '@rocketflare/shared/kit/jobs'
+import type { Actions, Subjects } from '@rocketflare/shared/kit/permissions'
 import type { PaginationMeta, PaginationQuery } from '@rocketflare/shared/pagination'
-import type { Actions, Subjects } from '@rocketflare/shared/permissions'
 import { apiKeyIdOf } from '../../api/auth/api-key-session'
+import { hostOf } from '../../api/middleware/host'
 import { can as canDo, guardPermission } from '../../api/middleware/permissions'
+import { platformOf } from '../../api/middleware/platform'
 import type { SetResourceGroupsInput } from '../../api/services/access'
 import type { AccessScope } from '../../api/services/access-sql'
 import { accessScopeOf } from '../../api/services/access-sql'
@@ -54,9 +56,9 @@ import { uuidParam, withAuthAndDb } from '../../api/utils/routes/route-helpers'
 import { createRouter } from '../../api/utils/routes/router'
 import { validate } from '../../api/utils/routes/validate'
 import { unitRoleOf } from '../../permissions/domains'
-import { isAdminLevel, isGlobalAdmin, isOwnerLevel, type PluginAuth } from './auth'
+import { isGlobalAdmin, isOwnerLevel, type PluginAuth, seesAllRows } from './auth'
 import { tenantEmitter } from './emit'
-import { durableObject, nudgeEntity } from './events'
+import { type DurableObjectNamespaceLike, durableObject, nudgeEntity } from './events'
 import { filesStorage } from './storage'
 import type { PluginContext } from './types'
 
@@ -213,10 +215,7 @@ export interface RequestCtx extends PluginContext, PluginAuth {
    */
   emit: TenantEmit
   /** A per-tenant Durable Object stub. The plugin never spells the name; the prefix is structural. */
-  durableObject<T extends Rpc.DurableObjectBranded | undefined = undefined>(
-    namespace: DurableObjectNamespace<T>,
-    key?: string
-  ): DurableObjectStub<T>
+  durableObject<Id, Stub>(namespace: DurableObjectNamespaceLike<Id, Stub>, key?: string): Stub
 
   // ---- failing -----------------------------------------------------------------------------
 
@@ -282,20 +281,26 @@ export function requestCtx(c: AppContext): RequestCtx {
   const unitId = c.get('unitId')
   const role = auth.tenantUser?.role ?? null
   const unitRole = unitRoleOf(role, auth.domainRoles, unitId)
-  const isUnitAdmin = isAdminLevel(auth, unitId)
+  const isUnitAdmin = seesAllRows(auth, unitId)
+  const platform = platformOf(c)
+  const { units, contracts } = hostOf(c)
 
   const ctx: RequestCtx = {
     db: route.db,
     config: route.cfg,
     logger: route.logger,
     env: c.env,
+    platform,
+    units,
+    contracts,
+    ...(auth.actor && { actor: auth.actor }),
 
     user: route.user,
     userId: route.user.id,
     apiKeyId: apiKeyIdOf(auth),
     tenantId: route.tenantId,
     role,
-    isAdmin: isAdminLevel(auth),
+    isAdmin: seesAllRows(auth),
     unitRole,
     isUnitAdmin,
     isOwner: isOwnerLevel(auth),
@@ -334,11 +339,11 @@ export function requestCtx(c: AppContext): RequestCtx {
       },
       set: async (kind, resourceId, input) => {
         const { setResourceGroups } = await import('../../api/services/access')
-        return setResourceGroups(route.db, ctx.scope, kind, resourceId, input)
+        return setResourceGroups(route.db, units, ctx.scope, kind, resourceId, input)
       },
       grantsFor: async (kind, resourceIds) => {
         const { grantsForResources } = await import('../../api/services/access')
-        return grantsForResources(route.db, route.tenantId, kind, [...resourceIds])
+        return grantsForResources(route.db, units, route.tenantId, kind, [...resourceIds])
       },
     },
 
@@ -363,16 +368,13 @@ export function requestCtx(c: AppContext): RequestCtx {
     },
 
     defer: route.defer,
-    enqueue: (input, options) => enqueueJob(c.env.JOBS_QUEUE, input, options),
+    enqueue: (input, options) => enqueueJob(platform.jobs, input, options),
     enqueueMany: async (inputs, options) => {
-      await enqueueJobs(c.env.JOBS_QUEUE, inputs, options)
+      await enqueueJobs(platform.jobs, inputs, options)
     },
     nudge: (entity, id) => nudgeEntity(route.realtime, route.tenantId, entity, id),
-    storage: () => filesStorage(c.env),
-    emit: tenantEmitter(
-      { db: route.db, config: route.cfg, logger: route.logger, env: c.env },
-      route.tenantId
-    ),
+    storage: () => filesStorage(platform.storage),
+    emit: tenantEmitter({ db: route.db, logger: route.logger, platform, units }, route.tenantId),
     durableObject: (namespace, key) => durableObject(namespace, route.tenantId, key),
 
     notFound: (message = 'Not found', code = ERROR_CODES.notFound) => {
@@ -399,10 +401,14 @@ export function requestCtx(c: AppContext): RequestCtx {
       config: route.cfg,
       logger: route.logger,
       env: c.env,
+      platform,
+      units,
+      contracts,
+      ...(auth.actor && { actor: auth.actor }),
       tenantId: route.tenantId,
       userId: route.user.id,
       role,
-      isAdmin: isAdminLevel(auth),
+      isAdmin: seesAllRows(auth),
       unitRole,
       isUnitAdmin,
       features: auth.features,

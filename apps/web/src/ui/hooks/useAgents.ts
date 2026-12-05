@@ -5,29 +5,31 @@
  * is `agent-run`, the entity named by the server's `entity.changed` nudge, so `WebSocketProvider`
  * invalidates it generically; an active run ALSO polls every `RUN_POLL_MS` in case the socket is
  * down. Members see their own runs, admin+ every run — the route decides, the hook just lists.
+ * Responses are parsed with the app's agent contracts (`useContracts()`): an agent no unit declares
+ * fails the parse. The `…QueryOptions` factories take them as their first argument.
  */
-import { agentRunTimelineSchema } from '@rocketflare/shared/ai/agent-timeline'
-import {
-  type AgentRun,
-  type AgentRunEvent,
-  type AgentRunStatus,
-  agentListResponseSchema,
-  agentRunEventSchema,
-  agentRunListItemSchema,
-  agentRunSchema,
-  agentRunWithEventsSchema,
-  agentStatsResponseSchema,
-  type CreateAgentRunRequest,
-  createAgentRunResponseSchema,
-} from '@rocketflare/shared/ai/agents'
-import {
-  type AgentRunInterrupt,
-  agentRunInterruptSchema,
-  interruptInboxItemSchema,
-  type ResolveInterruptRequest,
-} from '@rocketflare/shared/ai/interrupts'
+import type { AgentRunInterrupt, ResolveInterruptRequest } from '@rocketflare/shared/ai/interrupts'
 import { ERROR_CODES } from '@rocketflare/shared/errors'
-import { paginatedResponse } from '@rocketflare/shared/pagination'
+import type {
+  AgentRun,
+  AgentRunEvent,
+  AgentRunStatus,
+  CreateAgentRunRequest,
+} from '@rocketflare/shared/kit/agents'
+import type { KitContractsSlice } from '@rocketflare/shared/kit/contracts'
+import {
+  agentRunTimelineRoute,
+  agentStatsRoute,
+  cancelAgentRunRoute,
+  getAgentRunRoute,
+  getAgentRunRowRoute,
+  listAgentRunsRoute,
+  listAgentsRoute,
+  listInterruptsRoute,
+  resolveInterruptRoute,
+  startAgentRunRoute,
+  steerAgentRunRoute,
+} from '@rocketflare/shared/routes/agents'
 import {
   keepPreviousData,
   queryOptions,
@@ -35,10 +37,14 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
-import { ApiError, api, showToast } from '@/ui/lib/api-client'
-import { cleanFilters, queryKeys, toSearchParams } from '@/ui/lib/query-keys'
+import { showToast } from '@/ui/components/shared/Toast'
+import { ApiError } from '@/ui/lib/api-client'
+import { useContracts } from '@/ui/lib/kit-ui'
+import { cleanFilters, queryKeys } from '@/ui/lib/query-keys'
+import { callRoute } from '@/ui/lib/route-call'
 
-export const agentRunsResponseSchema = paginatedResponse(agentRunListItemSchema)
+/** What these hooks parse with: the app's agent contracts (every unit's agent keys). */
+type AgentContracts = KitContractsSlice<'agents'>
 
 /** How often an open, still-active run re-reads its row + events without a nudge. */
 export const RUN_POLL_MS = 3000
@@ -85,48 +91,48 @@ export function isInterruptNotPending(error: unknown): boolean {
   return error instanceof ApiError && error.code === ERROR_CODES.interruptNotPending
 }
 
-export function agentsQueryOptions() {
+export function agentsQueryOptions(contracts: AgentContracts) {
   return queryOptions({
     queryKey: queryKeys.agents.list,
-    queryFn: () => api.get('/api/agents', { schema: agentListResponseSchema }),
+    queryFn: () => callRoute(listAgentsRoute, { contracts }),
     // The registry is code: it changes with a deploy, not with a click.
     staleTime: Number.POSITIVE_INFINITY,
   })
 }
 
-export function agentRunsQueryOptions(filters: AgentRunsFilters = {}) {
+export function agentRunsQueryOptions(contracts: AgentContracts, filters: AgentRunsFilters = {}) {
   return queryOptions({
     queryKey: queryKeys.agentRuns.list(cleanFilters(filters)),
-    queryFn: () =>
-      api.get(`/api/agents/runs${toSearchParams(filters)}`, { schema: agentRunsResponseSchema }),
+    queryFn: () => callRoute(listAgentRunsRoute, { query: filters, contracts }),
     placeholderData: keepPreviousData,
   })
 }
 
 /** The bare row (`?events=0`): one indexed read, for a header beside a list the page already has. */
-export function agentRunRowQueryOptions(id: string) {
+export function agentRunRowQueryOptions(contracts: AgentContracts, id: string) {
   return queryOptions({
     queryKey: queryKeys.agentRuns.row(id),
     queryFn: () =>
-      api.get(`/api/agents/runs/${encodeURIComponent(id)}?events=0`, { schema: agentRunSchema }),
+      callRoute(getAgentRunRowRoute, { params: { id }, query: { events: 0 }, contracts }),
   })
 }
 
-export function agentRunQueryOptions(id: string) {
+export function agentRunQueryOptions(contracts: AgentContracts, id: string) {
   return queryOptions({
     queryKey: queryKeys.agentRuns.detail(id),
-    queryFn: () =>
-      api.get(`/api/agents/runs/${encodeURIComponent(id)}`, { schema: agentRunWithEventsSchema }),
+    queryFn: () => callRoute(getAgentRunRoute, { params: { id }, contracts }),
   })
 }
 
 export function useAgentList() {
-  return useQuery(agentsQueryOptions())
+  const contracts = useContracts()
+  return useQuery(agentsQueryOptions(contracts))
 }
 
 export function useAgentRuns(filters: AgentRunsFilters = {}) {
+  const contracts = useContracts()
   const query = useQuery({
-    ...agentRunsQueryOptions(filters),
+    ...agentRunsQueryOptions(contracts, filters),
     // A page with a live run keeps itself fresh even when the socket is down. `runOwesAnswer`, not
     // `isRunActive`: a list holding one parked run would otherwise poll for days.
     refetchInterval: q =>
@@ -136,8 +142,9 @@ export function useAgentRuns(filters: AgentRunsFilters = {}) {
 }
 
 export function useAgentRun(id: string | undefined) {
+  const contracts = useContracts()
   return useQuery({
-    ...agentRunQueryOptions(id ?? ''),
+    ...agentRunQueryOptions(contracts, id ?? ''),
     enabled: Boolean(id),
     refetchInterval: q => runPollInterval(q.state.data?.status),
   })
@@ -145,20 +152,19 @@ export function useAgentRun(id: string | undefined) {
 
 /** Per-agent runs, outcomes, tokens, cost and mean duration over `days`, plus each last run. */
 export function useAgentStats(days = 30) {
+  const contracts = useContracts()
   return useQuery({
     queryKey: queryKeys.agentRuns.stats(days),
-    queryFn: () => api.get(`/api/agents/stats?days=${days}`, { schema: agentStatsResponseSchema }),
+    queryFn: () => callRoute(agentStatsRoute, { query: { days }, contracts }),
   })
 }
 
 /** The inspector's timeline (`GET /runs/:id/timeline`) — admins only, read when its tab opens. */
 export function useAgentRunTimeline(id: string | undefined) {
+  const contracts = useContracts()
   return useQuery({
     queryKey: queryKeys.agentRuns.timeline(id ?? ''),
-    queryFn: () =>
-      api.get(`/api/agents/runs/${encodeURIComponent(id ?? '')}/timeline`, {
-        schema: agentRunTimelineSchema,
-      }),
+    queryFn: () => callRoute(agentRunTimelineRoute, { params: { id: id ?? '' }, contracts }),
     enabled: Boolean(id),
     refetchInterval: q => runPollInterval(q.state.data?.run.status),
   })
@@ -166,8 +172,9 @@ export function useAgentRunTimeline(id: string | undefined) {
 
 /** The bare row — for anything that wants the status without re-reading the whole log. */
 export function useAgentRunRow(id: string | undefined) {
+  const contracts = useContracts()
   return useQuery({
-    ...agentRunRowQueryOptions(id ?? ''),
+    ...agentRunRowQueryOptions(contracts, id ?? ''),
     enabled: Boolean(id),
     refetchInterval: q => runPollInterval(q.state.data?.status),
   })
@@ -181,12 +188,10 @@ export function useAgentRunRow(id: string | undefined) {
  */
 export function useCreateAgentRun() {
   const queryClient = useQueryClient()
+  const contracts = useContracts()
   return useMutation({
     mutationFn: (body: CreateAgentRunRequest) =>
-      api.post('/api/agents/runs', body, {
-        schema: createAgentRunResponseSchema,
-        showErrorToast: false,
-      }),
+      callRoute(startAgentRunRoute, { body, contracts }, { showErrorToast: false }),
     onSuccess: run => {
       if (run.deduplicated) {
         showToast('This agent is already running — showing the existing run', 'info')
@@ -202,11 +207,10 @@ export function useCreateAgentRun() {
 /** `POST /api/agents/runs/:id/cancel` — answers the (possibly already settled) row. */
 export function useCancelAgentRun() {
   const queryClient = useQueryClient()
+  const contracts = useContracts()
   return useMutation({
-    mutationFn: (id: string) =>
-      api.post<AgentRun>(`/api/agents/runs/${encodeURIComponent(id)}/cancel`, undefined, {
-        schema: agentRunSchema,
-      }),
+    mutationFn: (id: string): Promise<AgentRun> =>
+      callRoute(cancelAgentRunRoute, { params: { id }, contracts }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.agentRuns.all }),
   })
 }
@@ -229,10 +233,10 @@ export function useResolveInterrupt(runId: string) {
       interruptId,
       ...body
     }: ResolveInterruptRequest & { interruptId: string }): Promise<AgentRunInterrupt> =>
-      api.post(
-        `/api/agents/runs/${encodeURIComponent(runId)}/interrupts/${encodeURIComponent(interruptId)}`,
-        body,
-        { schema: agentRunInterruptSchema, showErrorToast: false }
+      callRoute(
+        resolveInterruptRoute,
+        { params: { id: runId, interruptId }, body },
+        { showErrorToast: false }
       ),
     onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.agentRuns.all }),
     onError: error => {
@@ -252,18 +256,10 @@ export function useSendSteering(runId: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (text: string): Promise<AgentRunEvent> =>
-      api.post(
-        `/api/agents/runs/${encodeURIComponent(runId)}/steering`,
-        { text },
-        {
-          schema: agentRunEventSchema,
-        }
-      ),
+      callRoute(steerAgentRunRoute, { params: { id: runId }, body: { text } }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.agentRuns.all }),
   })
 }
-
-export const interruptInboxResponseSchema = paginatedResponse(interruptInboxItemSchema)
 
 /**
  * How many asks are waiting on this person — the SideNav badge.
@@ -277,8 +273,8 @@ export function useAwaitingInterruptCount(enabled = true) {
     queryKey: queryKeys.agentRuns.awaiting,
     queryFn: () =>
       // `mine`: the asks put to this reader, not every ask an admin may read.
-      api.get('/api/agents/interrupts?status=pending&mine=true&pageSize=1', {
-        schema: interruptInboxResponseSchema,
+      callRoute(listInterruptsRoute, {
+        query: { status: 'pending', mine: true, pageSize: 1 },
       }),
     enabled,
     select: data => data.pagination.total,

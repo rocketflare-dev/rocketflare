@@ -3,7 +3,7 @@
  *
  * A copy never has a `kitOnly` file, nor the package.json script that runs one (the rename removes
  * both), but it does receive every other doc, and `kit:upgrade` ports each change to one as a
- * hunk. 0.51.3 added a `pnpm kit:boundaries` line to `CLAUDE.md` and a long bullet about it to
+ * hunk. 0.51.3 added a `pnpm kit:boundaries` line to the root `CLAUDE.md` (now `KIT.md`) and a long bullet about it to
  * `docs/CONCEPTS.md`: in copies those hunks rejected, or landed as text about a tool the copy does
  * not have. Text about a kit-only tool belongs in a kit-only document (`CONTRIBUTING.md`).
  *
@@ -24,6 +24,7 @@ import {
   matchesAny,
   stripKitOnlyWiring,
 } from '../../../../scripts/lib/upgrade-lib.mjs'
+import { ADDED_PLUGINS } from './added-plugins'
 
 const REPO = path.resolve(__dirname, '../../../..')
 const manifest = JSON.parse(readFileSync(path.join(REPO, '.rocketflare.json'), 'utf8'))
@@ -42,7 +43,7 @@ const RELEASED_NOTE = /^docs\/upgrades\/(\d+\.\d+\.\d+\.md|rollups\/)/
  */
 const ALLOWED: Record<string, Record<string, number>> = {
   // The "in the kit repository only" porting-note paragraph and the commands block's pointer to it.
-  'CLAUDE.md': { 'kit:release': 2 },
+  'KIT.md': { 'kit:release': 2 },
   // Why `/rf-agent-docs` expects the scripts the rename removed (`kitOnlyScripts`) to be missing.
   '.claude/skills/rf-agent-docs/SKILL.md': { 'kit:release': 1, 'test:kit-only': 1 },
   // A plugin repository releases with the same script; the kit's check of `defaultPlugins`.
@@ -83,6 +84,12 @@ function kitOnlyScripts(): string[] {
   return [...names]
 }
 
+/** A file under an installed plugin's directory (`…/plugins/<id>/…`), in any of its trees. */
+function ofAddedPlugin(rel: string): boolean {
+  const parts = rel.split('/')
+  return parts.some((p, i) => p === 'plugins' && ADDED_PLUGINS.has(parts[i + 1] ?? ''))
+}
+
 /** What each received markdown file names, `file → name → lines`. */
 function mentions(): Record<string, Record<string, number>> {
   const scripts = kitOnlyScripts()
@@ -96,6 +103,9 @@ function mentions(): Record<string, Record<string, number>> {
   for (const rel of tracked) {
     if (!rel.endsWith('.md') || RELEASED_NOTE.test(rel)) continue
     if (matchesAny(rel, globs) || matchesAny(rel, manifest.neverPort ?? [])) continue
+    // An installed plugin's docs are the plugin's, written in its own repository about its own
+    // release tooling: not text the kit sends a copy.
+    if (ofAddedPlugin(rel)) continue
     // AGENTS.md is a symlink to CLAUDE.md: one file, counted once.
     if (lstatSync(path.join(REPO, rel)).isSymbolicLink()) continue
     for (const line of readFileSync(path.join(REPO, rel), 'utf8').split('\n')) {

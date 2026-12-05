@@ -24,6 +24,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import type { AgentKey, CORE_AGENT_KEYS } from '@rocketflare/shared/ai/agents'
 import type { CoreJobType, JobOf, JobType } from '@rocketflare/shared/jobs'
+import { KIT_NAME } from '@rocketflare/shared/kit/name'
 import type { Subjects } from '@rocketflare/shared/permissions'
 import {
   type AgentKeyOf,
@@ -52,13 +53,13 @@ import {
   MAX_PUBLIC_MOUNT_BODY_BYTES,
 } from '@/api/middleware/body-limit'
 import { AGENTS } from '@/api/services/agents/registry'
-import { APP_EVENT_HANDLERS } from '@/api/services/events/app-handlers'
 import { loadConfig } from '@/config'
 import type { Database } from '@/db/client'
 import { SERVER_PLUGINS, serverPlugins } from '@/plugins/server'
 import { UI_PLUGINS, uiPlugins } from '@/plugins/ui'
 import { queryKeys } from '@/ui/lib/query-keys'
 import { serverUnits } from '@/units/server'
+import { pluginSurfaces, readManifest } from '../../../../scripts/lib/manifest.mjs'
 import {
   DECLARED_ENTRIES,
   deepImportIssue,
@@ -70,6 +71,7 @@ import {
   MAX_UPLOAD_TARGET_BYTES,
   PLUGIN_IMPORT_ENFORCEMENT,
   pluginIdOfPath,
+  pluginImportFindings,
   pluginImportIssue,
   publicMountIssues,
   publicMountOptionIssues,
@@ -96,9 +98,8 @@ describe('plugin ids', () => {
     expect(isPluginId('Analytics')).toBe(false)
     expect(isPluginId('2fa')).toBe(false)
     expect(isPluginId('my_plugin')).toBe(false)
-    // The rename translates a copy of the kit into somebody's app; an id carrying the kit's name
-    // would be rewritten with everything else, and the barrel line would stop resolving.
-    expect(isPluginId('rocketflare-extras')).toBe(false)
+    // The kit's name (`KIT_NAME`) is reserved in every app: a renamed copy's too.
+    expect(isPluginId(`${KIT_NAME}-extras`)).toBe(false)
   })
 })
 
@@ -602,6 +603,35 @@ describe('the plugin boundary', () => {
   })
 })
 
+describe('a plugin or kit code built as a workspace package (packages/plugin-*, packages/kit-*)', () => {
+  const PKG_ROUTE = 'packages/plugin-orders/src/api/routes.ts'
+
+  it('is the same plugin, reached only through its entries', () => {
+    expect(isPluginFile(PKG_ROUTE)).toBe(true)
+    expect(isPluginEntry('packages/plugin-orders/src/index.ts')).toBe(true)
+    expect(isPluginEntry('packages/plugin-orders/src/ui/index.ts')).toBe(true)
+    expect(isPluginEntry('packages/plugin-orders/src/api/routes.ts')).toBe(false)
+    expect(
+      deepImportIssue('apps/web/src/ui/pages/Home.tsx', '@rocketflare/plugin-orders/api/routes')
+    ).toMatch(/reach a plugin only through its entry/)
+    expect(deepImportIssue('apps/web/src/ui/App.tsx', '@rocketflare/plugin-orders/ui')).toBeNull()
+    expect(deepImportIssue(PKG_ROUTE, './service')).toBeNull()
+  })
+
+  it('reaches the kit only through a declared package, never another kit package', () => {
+    expect(pluginImportIssue(PKG_ROUTE, '@rocketflare/kit-core/members/list')).toMatch(
+      /replace with/
+    )
+    expect(
+      pluginImportIssue('apps/web/src/plugins/orders/api/routes.ts', '@rocketflare/kit-core')
+    ).toMatch(/replace with/)
+    expect(pluginImportIssue(PKG_ROUTE, '@rocketflare/kit-sdk')).toBeNull()
+    expect(pluginImportIssue(PKG_ROUTE, '@rocketflare/kit-contracts/pagination')).toBeNull()
+    expect(pluginImportIssue(PKG_ROUTE, '@rocketflare/kit-testkit/integration')).toBeNull()
+    expect(pluginImportIssue(PKG_ROUTE, 'drizzle-orm')).toBeNull()
+  })
+})
+
 describe('a plugin UI entry', () => {
   const good = `
     import { lazy } from 'react'
@@ -685,6 +715,7 @@ describe('the plugin import rule', () => {
       "routes.ts:3 imports '@/host/billing/content.generated' — a plugin imports only its own host files, '@/host/orders/…'"
     )
     expect(pluginImportIssue(ROUTE, '@/host')).not.toBeNull()
+    expect(pluginImportIssue(ROUTE, '@/kit')).not.toBeNull()
   })
 
   it('says nothing about a core file — this guards ONE direction', () => {
@@ -729,6 +760,30 @@ describe('the plugin import rule', () => {
     expect(pluginImportIssue(TEST, '../../../../../tests/helpers/db')).toMatch(/setupTestDatabase/)
     expect(pluginImportIssue(TEST, '@testkit/integration')).toBeNull()
     expect(pluginImportIssue(TEST, '@testkit/unit')).toBeNull()
+  })
+
+  it('refuses the SDK file behind the barrel, the app scripts and a type-level import', () => {
+    const TEST = 'apps/web/src/plugins/orders/tests/api/orders.test.ts'
+    // `@/plugins/api` is the entry; `@/plugins/api/ai` is the SDK file it re-exports.
+    expect(pluginImportIssue(TEST, '@/plugins/api/ai')).toMatch(/replace with/)
+    expect(pluginImportIssue(ROUTE, '@/plugins/api/http')).toMatch(/replace with/)
+    expect(pluginImportIssue(TEST, '../../../../../scripts/migrate')).toMatch(/replace with/)
+    const read = () =>
+      "import type { AgentContext } from '@/plugins/api/ai'\ntype Db = typeof import('@/db/client')\n"
+    const at = (version: string) =>
+      pluginImportFindings(['apps/web/src/plugins/sites/tests/api/x.test.ts'], read, {
+        pluginId: 'sites',
+        version,
+      }).map(f => [f.specifier, f.line, f.recorded !== null])
+    // Recorded for the published release, reported; the next release is held to the rule.
+    expect(at('0.13.1')).toEqual([
+      ['@/plugins/api/ai', 1, true],
+      ['@/db/client', 2, true],
+    ])
+    expect(at('0.14.0')).toEqual([
+      ['@/plugins/api/ai', 1, false],
+      ['@/db/client', 2, false],
+    ])
   })
 })
 
@@ -882,12 +937,9 @@ describe('installed plugins', () => {
         id: u.id,
         events: Object.keys(u.shared.events ?? {}),
       })),
-      handlers: [
-        ...serverUnits.flatMap(u =>
-          (u.eventHandlers ?? []).map(h => ({ owner: u.id, event: h.event, name: h.name }))
-        ),
-        ...APP_EVENT_HANDLERS.map(h => ({ owner: 'app', event: h.event, name: h.name })),
-      ],
+      handlers: serverUnits.flatMap(u =>
+        (u.eventHandlers ?? []).map(h => ({ owner: u.id, event: h.event, name: h.name }))
+      ),
       agentEvents: Object.values(AGENTS).flatMap(a => [
         ...(a.triggers ?? []).map(t => ({
           agentKey: a.meta.key,
@@ -943,9 +995,18 @@ describe('installed plugins', () => {
   })
 
   it('keeps every UI entry free of pages and heavy dependencies', () => {
-    const entries = tracked.filter(
+    const indexes = tracked.filter(
       f => pluginIdOfPath(f) !== null && /\/(ui\.ts|ui\/index\.ts)$/.test(f)
     )
+    // A plugin that sorts its files declares its UI MOUNT (`scaffold.mounts.ui`): the route table
+    // its entry imports statically, so it ships in the main bundle under the same rule.
+    const manifests = [
+      ...new Set(indexes.map(f => `apps/web/src/plugins/${pluginIdOfPath(f)}/plugin.json`)),
+    ].filter(f => existsSync(path.join(REPO_ROOT, f)))
+    const mounts = manifests
+      .map(f => JSON.parse(readFileSync(path.join(REPO_ROOT, f), 'utf8'))?.scaffold?.mounts?.ui)
+      .filter((f): f is string => typeof f === 'string' && tracked.includes(f))
+    const entries = [...indexes, ...mounts]
     const issues = entries.flatMap(f =>
       uiEntryIssues(f, readFileSync(path.join(REPO_ROOT, f), 'utf8'))
     )
@@ -960,14 +1021,22 @@ describe('installed plugins', () => {
      * measured from a plugin's `uses` against the kit's ledger — and with it the tier, so there is
      * nothing here a released plugin cannot satisfy by being re-exported.
      */
+    // Each installed plugin's release, for its recorded crossings (`PUBLISHED_PLUGIN_CROSSINGS`):
+    // reported for the release they were recorded at, failed for a later one.
+    const versions = new Map(
+      pluginSurfaces(readManifest(REPO_ROOT).manifest).map(s => [s.id, s.source?.version ?? null])
+    )
     const issues: string[] = []
-    for (const file of tracked.filter(isPluginFile)) {
-      const id = pluginIdOfPath(file)
-      if (!id) continue
-      const source = readFileSync(path.join(REPO_ROOT, file), 'utf8')
-      for (const { specifier, line } of staticImports(source)) {
-        const issue = pluginImportIssue(file, specifier, line)
-        if (issue) issues.push(issue)
+    const files = tracked.filter(isPluginFile)
+    const read = (file: string) => readFileSync(path.join(REPO_ROOT, file), 'utf8')
+    for (const id of new Set(files.map(f => pluginIdOfPath(f) as string))) {
+      for (const f of pluginImportFindings(
+        files.filter(file => pluginIdOfPath(file) === id),
+        read,
+        { pluginId: id, version: versions.get(id) ?? null }
+      )) {
+        if (f.recorded) console.warn(`recorded crossing (${f.recorded.reason}): ${f.message}`)
+        else issues.push(f.message)
       }
     }
 
@@ -1013,7 +1082,7 @@ describe('the closed sets a plugin opens', () => {
     expectTypeOf<JobOf<'chat.compact'>['payload']['conversationId']>().toEqualTypeOf<string>()
     // The installed agent-key union may only be wider than the kit's own (which keys those are
     // is the app's business: each example agent is a removable surface).
-    expectTypeOf<(typeof CORE_AGENT_KEYS)[number]>().toMatchTypeOf<AgentKey>()
+    expectTypeOf<typeof CORE_AGENT_KEYS>().toMatchTypeOf<readonly AgentKey[]>()
     // A plugin's subjects union in beside the kit's; naming one is that plugin's own test.
     expectTypeOf<'Document'>().toMatchTypeOf<Subjects>()
     expectTypeOf(queryKeys.members.all).toEqualTypeOf<readonly ['members']>()

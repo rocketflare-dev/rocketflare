@@ -13,31 +13,31 @@
  * holding `undefined` at module-evaluation time.
  *
  * A RUNTIME import is the only kind that can do that, so a whole-declaration `import type` is
- * fine — which is why `FeatureDefinition` is imported from `../features` below rather than
- * restated: one definition of what a feature flag is, and no copy to drift. `import { type X }
+ * fine. `FeatureDefinition`, `JobVariant` and `DeclaredBy` come from the kit's generic contracts
+ * (`../kit/`), which import nothing app-owned: one definition of each, and no copy to drift. `import { type X }
  * from` is NOT fine: eliding every specifier leaves an empty import clause, and whether that
  * survives as a bare side-effect import is the bundler's decision rather than ours.
  * `apps/web/tests/config/shared-imports.test.ts` checks all three spellings.
- *
- * `JobVariant` is spelled locally, and not because of that rule: zod's own
- * `ZodObject<{ type: ZodTypeAny } & ZodRawShape>` IS the constraint `jobInputSchema` puts on a variant, so
- * naming it here rejects a malformed one where the plugin author is looking.
  *
  * Everything a plugin keys is namespaced with its `id` (tables `<id>_*`, job types `<id>.x`,
  * subjects, prompt/agent/feature keys, query-key roots `<id>:…`, the API prefix `/api/<id>`), so
  * two plugins installed in one app cannot collide and the host can always say which one owns a row.
  */
-import type { TypeOf, ZodObject, ZodRawShape, ZodTypeAny } from 'zod'
-import type { FeatureDefinition } from '../features'
+import type { TypeOf, ZodRawShape, ZodTypeAny } from 'zod'
+import type { FeatureDefinition } from '../kit/features'
+import { KIT_NAME } from '../kit/name'
+import type { DeclaredBy, JobVariant } from '../kit/units'
+
+export type { DeclaredBy, JobVariant } from '../kit/units'
 
 /**
- * `^[a-z][a-z0-9-]*$` and never containing `rocketflare`: an id carrying the app's
- * original name would be rewritten with everything else when the app is renamed.
+ * `^[a-z][a-z0-9-]*$` and never containing the kit's name (`KIT_NAME`): the kit's name is
+ * reserved in every app, and an id carrying it would be rewritten when a copy is renamed.
  */
 export const PLUGIN_ID_RE = /^[a-z][a-z0-9-]*$/
 
 export function isPluginId(value: string): boolean {
-  return PLUGIN_ID_RE.test(value) && !value.includes('rocketflare')
+  return PLUGIN_ID_RE.test(value) && !value.includes(KIT_NAME)
 }
 
 /**
@@ -63,13 +63,6 @@ export function pluginNamespace(id: string): string {
   return `${id}:`
 }
 
-/**
- * One job envelope variant: a zod object whose `type` is the discriminant. Spelled as zod's own
- * discriminated-union option type, so a variant that would not compose into `jobInputSchema` is
- * rejected here, where the plugin author is looking.
- */
-export type JobVariant = ZodObject<{ type: ZodTypeAny } & ZodRawShape>
-
 export interface SharedPlugin {
   /** Matches `PLUGIN_ID_RE`; the namespace for everything below. */
   readonly id: string
@@ -78,10 +71,10 @@ export interface SharedPlugin {
   /** The plugin's own semver, mirrored from its `rocketflare-plugin.json`. */
   readonly version?: string
   /**
-   * Agent keys this plugin registers — `AGENT_KEYS = [...CORE_AGENT_KEYS, ...plugins]`. Declared
-   * here rather than server-side because the UI and the CLI validate agent input against the same
-   * enum. Write it `as const` (the barrel is `as const satisfies …`), or the keys widen to `string`
-   * and `agentKeySchema` stops naming them.
+   * Agent keys this plugin registers — `AGENT_KEYS` is the example agents' keys, then every
+   * unit's. Declared here rather than server-side because the UI and the CLI validate agent input
+   * against the same schema. Write it `as const` (the barrel is `as const satisfies …`), or the keys
+   * widen to `string` and `AgentKey` stops naming them.
    */
   readonly agentKeys?: readonly string[]
   /** Prompt registry keys this plugin owns; `ServerPlugin.prompts` must cover exactly these. */
@@ -117,7 +110,7 @@ export interface SharedPlugin {
    * Events this plugin EMITS (D42), name → payload schema. Every name is `<id>.<name>` — this
    * plugin's id, a dot, then lower-case segments (`sites.form.submitted`) — and never `kit.`.
    * `ctx.emit(name, …)` validates the payload against the schema and records the event;
-   * `ServerPlugin.eventHandlers`, the app's own `APP_EVENT_HANDLERS` and an agent's `triggers` /
+   * `ServerPlugin.eventHandlers`, a domain's `eventHandlers` and an agent's `triggers` /
    * `bindable` subscribe to it by name. A payload may hold personal data (a form's fields): it is
    * kept for `EVENTS_RETENTION_DAYS` and never logged. Write it `as const` so the names stay
    * literals. The name is the version seam, as a job type is: a breaking payload change is a new
@@ -147,23 +140,8 @@ export function eventNameProblem(pluginId: string, name: string): string | null 
 
 // ---- Derivations the host's closed sets read ------------------------------------------------
 
-/**
- * The value of an OPTIONAL `SharedPlugin` field across the whole barrel, skipping the plugins that
- * do not declare it.
- *
- * Why not `(typeof SHARED_PLUGINS)[number]['agentKeys']`: the barrel holds `as const satisfies
- * SharedPlugin` LITERALS, and a literal that omits an optional field genuinely has no such
- * property — so the indexed access is a compile error rather than `undefined`, and installing a
- * plugin with no agents would break the agent-key derivation for every other plugin. `Extract`
- * narrows the union to the members that DO declare the field first; with none, it is `never`, and
- * `never` is exactly the empty contribution every one of these derivations wants.
- */
-export type DeclaredBy<P, K extends PropertyKey> =
-  Extract<P, Record<K, unknown>> extends infer Declaring
-    ? Declaring extends Record<K, unknown>
-      ? Declaring[K]
-      : never
-    : never
+// `DeclaredBy<P, K>` (`../kit/units.ts`, re-exported above) narrows a union of unit literals to the
+// ones that DECLARE an optional field; every derivation below starts from it.
 
 /** The agent keys one plugin declares — what its `ServerPlugin.agents` must cover, exhaustively. */
 export type AgentKeyOf<S extends SharedPlugin> = NonNullable<DeclaredBy<S, 'agentKeys'>>[number]

@@ -6,21 +6,45 @@ export type {
   PackedRules,
   Role,
   Subjects,
-} from '@rocketflare/shared/permissions'
+} from '@rocketflare/shared/kit/permissions'
 export {
   type AbilityContext,
-  ADMIN_MANAGED,
   abilityFromPackedRules,
+  abilityRoles,
   applyFeatureFlags,
   buildAbility,
   emptyAbility,
   getEffectiveRole,
-  MEMBER_READABLE,
   packRules,
   type RoleGrant,
-  rolePermissions,
+  RoleMatrixMissingError,
+  roleMatrixIfAny,
+  roleMatrixOf,
+  unknownRoleOf,
   unpackRules,
 } from './abilities'
+export {
+  type Actor,
+  type ActorColumns,
+  type ActorKind,
+  type ActorVia,
+  actorColumns,
+  actorUserId,
+  type PersonActor,
+  PUBLIC_ACTOR,
+  type PublicActor,
+  personActor,
+  type SystemActor,
+} from './actor'
+export {
+  type ActorRef,
+  abilityToQuery,
+  actorRef,
+  type CellCondition,
+  type ConditionValue,
+  type QueryEmitter,
+  UntranslatableConditionError,
+} from './conditions'
 export {
   accessModeOf,
   type DomainRoles,
@@ -33,3 +57,39 @@ export {
   unitRoleOf,
 } from './domains'
 export { type FeatureSubjectContext, hasFeature, resolveFeatures } from './features'
+export {
+  BUILT_IN_ROLES,
+  type CellRule,
+  CONDITIONAL_ACTIONS,
+  cellRules,
+  checkMatrix,
+  compileRole,
+  declaredRole,
+  isCheckedMatrix,
+  KIT_ROLE_CONTRACTS,
+  kitRoles,
+  OWNER_GOVERNANCE,
+  organisationAdmins,
+  PLATFORM_SUBJECTS,
+  type RoleCell,
+  type RoleCells,
+  type RoleDefinition,
+  type RoleMatrix,
+  RoleMatrixInvariantError,
+  type RoleProperties,
+  roleContractsOf,
+  roleHolds,
+  roleProperties,
+  rolesThatCan,
+  rolesWith,
+  withAppRoles,
+  withCells,
+  withProperties,
+} from './roles'
+export { ROLES_TABLE_FILE, rolesTable } from './roles-table'
+export {
+  type DeclaredSubjects,
+  describeUnitGrantScope,
+  type UnitGrantScopeFinding,
+  unitGrantScope,
+} from './unit-grants'

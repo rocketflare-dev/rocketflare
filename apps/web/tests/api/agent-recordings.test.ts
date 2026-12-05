@@ -13,7 +13,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
-import { getAgent, isAgentKey } from '@/api/services/agents/registry'
+import { agentDirectory, getAgent, isAgentKey } from '@/api/services/agents/registry'
 import {
   parseRunRecording,
   type ReplayResult,
@@ -27,6 +27,8 @@ import type { Logger } from '@/api/utils/core/logger'
 import { loadConfig } from '@/config'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
+import { testPlatform } from '../helpers/platform'
 import { createTestEnv } from '../mocks/bindings'
 
 const db = setupTestDatabase()
@@ -57,9 +59,20 @@ describe('recorded runs still replay under their meta.version', () => {
         db,
         loadConfig(env),
         env as unknown as RuntimeEnv,
-        recordingRunRow(recording, tenant.id, recording.run.requesterRole ? user.id : null),
+        recordingRunRow(
+          agentDirectory,
+          recording,
+          tenant.id,
+          recording.run.requesterRole ? user.id : null
+        ),
         agent,
-        { logger, rows: recording.rows }
+        {
+          units: testHost.units,
+          contracts: testHost.contracts,
+          platform: testPlatform(env),
+          logger,
+          rows: recording.rows,
+        }
       )
       const problem = versionBumpNeeded(recording, agentVersionOf(agent.meta), result)
       expect(problem, problem ?? '').toBeNull()

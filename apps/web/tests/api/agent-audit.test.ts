@@ -17,7 +17,6 @@ import type { AgentInterruptSpec } from '@rocketflare/shared/ai/interrupts'
 import { and, eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { runPruneAgentTurns, runPruneAuditEvents } from '@/api/scheduled'
 import {
   auditedTools,
   recordAudit,
@@ -25,14 +24,16 @@ import {
   type ToolAuditDeps,
   UNRECORDED_TOOL_CALL,
 } from '@/api/services/agents/audit'
+import type { AgentContext, AnyAgentDefinition } from '@/api/services/agents/definition'
 import {
   expireInterrupts,
   requestInterrupt,
   resolveInterrupt,
 } from '@/api/services/agents/interrupts'
-import { AGENTS, type AgentContext, type AnyAgentDefinition } from '@/api/services/agents/registry'
+import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import { enqueueRun } from '@/api/services/agents/runs'
 import { claimStep, executeRun } from '@/api/services/agents/runtime'
+import { runPruneAgentTurns, runPruneAuditEvents } from '@/api/services/agents/sweeps'
 import { runToolLoop, type Tool } from '@/api/services/ai/agent-loop'
 import { overrideResolveChatForTests } from '@/api/services/ai/resolve'
 import type { ChatClient } from '@/api/services/ai/types'
@@ -46,6 +47,7 @@ import {
   auditEvents,
   tenants,
 } from '@/db/schema'
+import { kitRoles } from '@/permissions/roles'
 import { FakeChatClient, type FakeScript } from '../helpers/ai'
 import {
   createTestSession,
@@ -55,9 +57,11 @@ import {
   sessionCookieHeader,
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
+import { testPlatform } from '../helpers/platform'
 import { request } from '../helpers/request'
-import { createTestEnv, type TestEnv } from '../mocks/bindings'
+import { createTestEnv, type TestEnv, testRuns } from '../mocks/bindings'
 
 const state: { client: ChatClient | null } = { client: null }
 overrideResolveChatForTests(async () => ({
@@ -108,15 +112,24 @@ const lookupTool: Tool<{ q: string }> = {
 
 async function runOnce(env: TestEnv) {
   const { user, tenant } = await createTestTenantWithUser(db, 'member')
-  const { run } = await enqueueRun(db, loadConfig(env), env, {
+  const { run } = await enqueueRun(db, loadConfig(env), testRuns(env), {
+    units: testHost.units,
+    agents: agentDirectory,
     tenantId: tenant.id,
     agentKey: FIXTURE_AGENT,
     input: { topic: 'x' },
     userId: user.id,
   })
   const params = { runId: run.id, tenantId: tenant.id }
-  expect(await claimStep(db, env, fakeLogger(), params)).toBe(true)
-  const result = await executeRun(db, loadConfig(env), env, fakeLogger(), params)
+  expect(await claimStep(db, testPlatform(env), fakeLogger(), params, { roles: kitRoles })).toBe(
+    true
+  )
+  const result = await executeRun(db, loadConfig(env), env, fakeLogger(), params, {
+    units: testHost.units,
+    contracts: testHost.contracts,
+    platform: testPlatform(env),
+    agents: agentDirectory,
+  })
   return { ...params, userId: user.id, status: result.status }
 }
 
@@ -141,6 +154,7 @@ function lookupAgent() {
       messages: [{ role: 'user', content: 'go' }],
       tools: [...ctx.tools, lookupTool as Tool, answerTool as Tool],
       journal: ctx.journal,
+      admission: ctx.admission,
     })
     return loop.terminalInput
   })
@@ -206,6 +220,7 @@ describe('the tool wrapper', () => {
     agentKey: FIXTURE_AGENT,
     domain: 'core',
     actorUserId: null,
+    actor: null,
     approvals: new Map(),
     fullArgs: false,
     logger: fakeLogger(),
@@ -256,7 +271,7 @@ describe('decisions and asks', () => {
       questionsHash: 'abc',
       latencyMs: 5,
     } as unknown as AgentRunDecisionRow
-    const run = { agentKey: FIXTURE_AGENT, actorUserId: null }
+    const run = { agentKey: FIXTURE_AGENT, actorUserId: null, actor: null }
     await recordDecision(db, row, run)
     await recordDecision(db, row, run)
     const rows = await eventsOf(tenant.id, 'decision.made')
@@ -270,7 +285,9 @@ describe('decisions and asks', () => {
     installAgent(async () => ({}))
     const env = createTestEnv()
     const { user, tenant } = await createTestTenantWithUser(db)
-    const { run } = await enqueueRun(db, loadConfig(env), env, {
+    const { run } = await enqueueRun(db, loadConfig(env), testRuns(env), {
+      units: testHost.units,
+      agents: agentDirectory,
       tenantId: tenant.id,
       agentKey: FIXTURE_AGENT,
       input: {},
@@ -285,6 +302,7 @@ describe('decisions and asks', () => {
       interruptId: ask.id,
       status: 'resolved',
       resolvedByUserId: user.id,
+      resolvedBy: null,
     })
     await expireInterrupts(db, tenant.id, run.id)
     const rows = await eventsOf(tenant.id, 'approval.settled')
@@ -341,6 +359,7 @@ describe('GET /api/agents/audit/export', () => {
       tenantId: other.tenant.id,
       type: 'run.settled',
       data: { foreign: true },
+      actor: null,
     })
 
     const admin = sessionCookieHeader(await createTestSession(db, user.id, tenant.id))

@@ -3,12 +3,12 @@
  * `unreadOnly=true` parameter from `notificationListQuerySchema`. The websocket store
  * invalidates `queryKeys.notifications.all`; the count also polls quietly.
  */
+import type { MarkNotificationsReadRequest } from '@rocketflare/shared/notifications'
 import {
-  type MarkNotificationsReadRequest,
-  notificationSchema,
-  unreadCountSchema,
-} from '@rocketflare/shared/notifications'
-import { paginatedResponse } from '@rocketflare/shared/pagination'
+  listNotificationsRoute,
+  markNotificationsReadRoute,
+  unreadCountRoute,
+} from '@rocketflare/shared/routes/notifications'
 import {
   keepPreviousData,
   queryOptions,
@@ -16,10 +16,8 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
-import { api } from '@/ui/lib/api-client'
-import { cleanFilters, queryKeys, toSearchParams } from '@/ui/lib/query-keys'
-
-export const notificationsResponseSchema = paginatedResponse(notificationSchema)
+import { cleanFilters, queryKeys } from '@/ui/lib/query-keys'
+import { callRoute } from '@/ui/lib/route-call'
 
 export interface NotificationsFilters {
   page?: number
@@ -30,10 +28,7 @@ export interface NotificationsFilters {
 export function notificationsQueryOptions(filters: NotificationsFilters = {}) {
   return queryOptions({
     queryKey: queryKeys.notifications.list(cleanFilters(filters)),
-    queryFn: () =>
-      api.get(`/api/notifications${toSearchParams(filters)}`, {
-        schema: notificationsResponseSchema,
-      }),
+    queryFn: () => callRoute(listNotificationsRoute, { query: filters }),
     placeholderData: keepPreviousData,
   })
 }
@@ -41,7 +36,7 @@ export function notificationsQueryOptions(filters: NotificationsFilters = {}) {
 export function unreadCountQueryOptions() {
   return queryOptions({
     queryKey: queryKeys.notifications.unreadCount,
-    queryFn: () => api.get('/api/notifications/unread-count', { schema: unreadCountSchema }),
+    queryFn: () => callRoute(unreadCountRoute, {}),
     refetchInterval: 60_000,
   })
 }
@@ -57,8 +52,8 @@ export function useUnreadCount() {
 export function useMarkNotificationsRead() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (body: MarkNotificationsReadRequest) =>
-      api.post('/api/notifications/read', body, { showErrorToast: true }),
+    mutationFn: (body: MarkNotificationsReadRequest): Promise<unknown> =>
+      callRoute(markNotificationsReadRoute, { body }, { showErrorToast: true }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.notifications.all }),
   })
 }

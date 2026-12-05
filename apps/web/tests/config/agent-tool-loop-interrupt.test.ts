@@ -25,7 +25,7 @@ import {
   type ToolLoopCheckpoint,
 } from '@/api/services/ai/agent-loop'
 import type { ChatMessage } from '@/api/services/ai/types'
-import { FakeChatClient, type FakeScript, type FakeTurn } from '../helpers/ai'
+import { ADMIT_ALL, FakeChatClient, type FakeScript, type FakeTurn } from '../helpers/ai'
 
 /**
  * `FakeChatClient` records `params` BY REFERENCE, and `runToolLoop` keeps pushing onto the same
@@ -70,6 +70,7 @@ const answerTool: Tool<{ answer: string }> = {
 function loop(script: FakeScript, opts: Partial<RunToolLoopOptions> = {}) {
   const client = new FakeChatClient(script, 'anthropic_compatible')
   const run = runToolLoop(client, {
+    admission: ADMIT_ALL,
     model: 'fake',
     system: 'be useful',
     messages: [{ role: 'user', content: 'do the thing' }],

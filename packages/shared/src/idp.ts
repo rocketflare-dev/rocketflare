@@ -14,6 +14,7 @@
  * events only with a valid signature (`services/identity-events.ts`).
  */
 import { z } from 'zod'
+import type { RegisteredRole } from './kit/registry'
 
 /** At most this many orgs are read from one id_token; a longer list is refused as malformed. */
 export const IDP_ORGS_MAX = 200
@@ -32,9 +33,13 @@ export type IdpOrgClaim = z.infer<typeof idpOrgClaimSchema>
 
 export const idpOrgsClaimSchema = z.array(idpOrgClaimSchema).max(IDP_ORGS_MAX)
 
-/** The app roles an issuer role may map to: never `owner` (the app's own) or `support`. */
+/**
+ * The kit's two app roles an issuer role may map to: never `owner` (the app's own) or `support`.
+ * An app that adds a role maps to it too: `contracts.roles.idpRoleSchema` is the app's set.
+ */
 export const idpAppRoleSchema = z.enum(['admin', 'member'])
-export type IdpAppRole = z.infer<typeof idpAppRoleSchema>
+/** An app role an issuer role may map to: the app's roles but `owner` and `support`. */
+export type IdpAppRole = Exclude<RegisteredRole, 'owner' | 'support'>
 
 export const IDENTITY_EVENT_TYPES = [
   'person.suspended',

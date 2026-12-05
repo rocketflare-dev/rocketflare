@@ -9,16 +9,22 @@ import { eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
 import { processJobsBatch } from '@/api/queues/jobs'
 import { buildJobEnvelope } from '@/api/services/jobs'
-import { createR2Storage, purgeTenantObjects, tenantStoragePrefix } from '@/api/services/storage'
+import { purgeTenantObjects, tenantStoragePrefix } from '@/api/services/storage'
+import type { CoreUnit } from '@/api/units'
 import type { Logger } from '@/api/utils/core/logger'
 import { runTenantDeletedHooks } from '@/api/utils/db/tenant-helpers'
 import { loadConfig } from '@/config'
 import { tenants } from '@/db/schema'
-import type { AnyServerPlugin } from '@/plugins/server'
+import { kit } from '@/kit'
 import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testPlatform } from '../helpers/platform'
 import { request } from '../helpers/request'
-import { createTestEnv, MemoryR2Bucket, stubs, type TestEnv } from '../mocks/bindings'
+import { createTestEnv, stubs, type TestEnv } from '../mocks/bindings'
+import { MemoryStorage } from '../mocks/storage'
+
+// Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
+vi.stubEnv('TENANCY_MODE', 'multi')
 
 const db = setupTestDatabase()
 
@@ -50,7 +56,15 @@ function fakeBatch(messages: ReturnType<typeof fakeMessage>[]) {
 function deps(env: TestEnv) {
   const logger = fakeLogger()
   return {
-    deps: { env, config: loadConfig(env), logger, createDb: () => ({ db, close: async () => {} }) },
+    deps: {
+      env,
+      config: loadConfig(env),
+      logger,
+      platform: testPlatform(env),
+      units: kit.units,
+      contracts: kit.contracts,
+      createDb: () => ({ db, close: async () => {} }),
+    },
     logger,
   }
 }
@@ -157,23 +171,23 @@ describe('the tenant.purge handler', () => {
 
 describe('purgeTenantObjects', () => {
   it('pages through the prefix rather than assuming one page', async () => {
-    const bucket = new MemoryR2Bucket()
+    const storage = new MemoryStorage()
     const tenantId = '66666666-6666-4666-8666-666666666666'
+    const plain = { contentType: 'text/plain' }
     for (let i = 0; i < 5; i++) {
-      await bucket.put(`${tenantStoragePrefix(tenantId)}uploads/${i}-f.txt`, 'x')
+      await storage.put(`${tenantStoragePrefix(tenantId)}uploads/${i}-f.txt`, 'x', plain)
     }
-    await bucket.put('tenants/other/uploads/keep.txt', 'x')
-    const storage = createR2Storage(bucket as unknown as R2Bucket)
+    await storage.put('tenants/other/uploads/keep.txt', 'x', plain)
 
     // A page size the fixture exceeds: one page would silently leave three objects behind.
     expect(await purgeTenantObjects(storage, tenantId, { limit: 2 })).toBe(5)
-    expect([...bucket.objects.keys()]).toEqual(['tenants/other/uploads/keep.txt'])
+    expect([...storage.objects.keys()]).toEqual(['tenants/other/uploads/keep.txt'])
   })
 })
 
 describe('onTenantDeleted', () => {
   const plugin = (id: string, onTenantDeleted: () => Promise<void>) =>
-    ({ shared: { id }, hooks: { onTenantDeleted } }) as unknown as AnyServerPlugin
+    ({ id, kind: 'plugin', shared: { id }, hooks: { onTenantDeleted } }) as unknown as CoreUnit
 
   it('runs every plugin’s hook, and one that throws costs the next nothing', async () => {
     const env = createTestEnv()
@@ -193,7 +207,7 @@ describe('onTenantDeleted', () => {
     ]
 
     await expect(
-      runTenantDeletedHooks(db, '77777777-7777-4777-8777-777777777777', env, logger, plugins)
+      runTenantDeletedHooks(db, '77777777-7777-4777-8777-777777777777', plugins, env, logger)
     ).resolves.toBeUndefined()
 
     expect(calls).toEqual(['first', 'broken', 'last'])
@@ -211,7 +225,7 @@ describe('onTenantDeleted', () => {
         seen.push({ tenantId, hasFiles: Boolean(e.FILES) })
       }) as unknown as () => Promise<void>),
     ]
-    await runTenantDeletedHooks(db, '88888888-8888-4888-8888-888888888888', env, undefined, plugins)
+    await runTenantDeletedHooks(db, '88888888-8888-4888-8888-888888888888', plugins, env)
     expect(seen).toEqual([{ tenantId: '88888888-8888-4888-8888-888888888888', hasFiles: true }])
   })
 })

@@ -9,8 +9,8 @@
 import { and, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { accessScopeForUser } from '@/api/services/access'
-import { buildAgentTools } from '@/api/services/agents/tools'
 import { overrideResolveChatForTests } from '@/api/services/ai/resolve'
+import { buildAgentTools } from '@/api/services/ai/tools'
 import { loadConfig } from '@/config'
 import { tenants, tenantUsers, users } from '@/db/schema'
 import { memberCan, toolCtx } from '@/plugins/api'
@@ -25,6 +25,8 @@ import {
   sessionCookieHeader,
 } from '../../helpers/auth'
 import { setupTestDatabase } from '../../helpers/db'
+import { testHost } from '../../helpers/entry-points'
+import { testPlatform } from '../../helpers/platform'
 import { json, request } from '../../helpers/request'
 import { withServerPlugins } from '../../helpers/server-plugins'
 import { createTestEnv, type TestEnv } from '../../mocks/bindings'
@@ -104,21 +106,31 @@ describe('a plugin tool sees the requester’s grant', () => {
   it('in a run: the requester’s current role, and no requester holds nothing', async () => {
     const { user, tenant } = await createTestTenantWithUser(db, 'admin')
     const { requesterCan } = await import('@/api/services/member-ability')
-    const can = await requesterCan(db, config, tenant.id, user.id)
+    const can = await requesterCan(db, config, testHost, tenant.id, user.id)
     expect(can('manage', SUBJECT)).toBe(true)
     await db
       .update(tenantUsers)
       .set({ role: 'member' })
       .where(and(eq(tenantUsers.userId, user.id), eq(tenantUsers.tenantId, tenant.id)))
-    expect((await requesterCan(db, config, tenant.id, user.id))('manage', SUBJECT)).toBe(false)
-    expect((await requesterCan(db, config, tenant.id, null))('read', SUBJECT)).toBe(false)
+    expect((await requesterCan(db, config, testHost, tenant.id, user.id))('manage', SUBJECT)).toBe(
+      false
+    )
+    expect((await requesterCan(db, config, testHost, tenant.id, null))('read', SUBJECT)).toBe(false)
   })
 
   it('`toolCtx` answers false when the runtime passed no ability', async () => {
     const { tenant } = await createTestTenantWithUser(db)
     const scope = await accessScopeForUser(db, tenant.id, null)
-    await buildAgentTools({ db, cfg: config, env, scope })
-    const built = toolCtx({ db, cfg: config, env, scope })
+    await buildAgentTools({
+      units: testHost.units,
+      contracts: testHost.contracts,
+      db,
+      cfg: config,
+      env,
+      platform: testPlatform(env),
+      scope,
+    })
+    const built = toolCtx({ db, cfg: config, env, platform: testPlatform(env), scope })
     expect(built.can('read', SUBJECT)).toBe(false)
   })
 })

@@ -12,9 +12,9 @@
  * test exercises the wiring rather than a copy of it.
  */
 import type { Hono, MiddlewareHandler } from 'hono'
-import type { PluginPublicMount } from '../../plugins/types'
 import type { AppEnv } from '../types'
 import { type BodyLimitOverride, isUnderPrefix } from './body-limit'
+import type { PluginPublicMount } from './public-types'
 import { rateLimit } from './rate-limit'
 
 /**
@@ -24,7 +24,7 @@ import { rateLimit } from './rate-limit'
 export const PUBLIC_MOUNT_RATE_LIMIT = { max: 120, windowSeconds: 60 } as const
 
 /** The bucket a public mount's limiter writes, so two plugins (or two prefixes) never share one. */
-export function publicMountRateLimitName(prefix: string): string {
+function publicMountRateLimitName(prefix: string): string {
   return `hooks:${prefix}`
 }
 

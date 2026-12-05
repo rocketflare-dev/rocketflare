@@ -1,5 +1,6 @@
 /**
- * `JOBS_QUEUE` producer: `enqueueJob` validates and stamps the envelope; the invitation routes
+ * `JOBS_QUEUE` producer: `enqueueJob` stamps the envelope and the platform's producer validates it;
+ * the invitation routes
  * (create / bulk / resend) enqueue `email.send` instead of sending inline; the magic-link request
  * stays inline (a person is waiting) and enqueues nothing. Assertions run against the
  * `RecordingQueue` behind `stubs(env).queue`.
@@ -7,14 +8,14 @@
 
 import { jobEnvelopeSchema } from '@rocketflare/shared/jobs'
 import { eq } from 'drizzle-orm'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   buildJobEnvelope,
   enqueueJob,
   enqueueJobs,
   isJobsQueue,
-  JOBS_QUEUE_NAME_PREFIX,
   JobsQueueNotConfiguredError,
+  jobsQueuePrefix,
 } from '@/api/services/jobs'
 import { teamInvitations } from '@/db/schema'
 import {
@@ -24,8 +25,9 @@ import {
   uniqueId,
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
-import { createTestEnv, RecordingQueue, stubs } from '../mocks/bindings'
+import { createTestEnv, stubs } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 const TENANT = '11111111-1111-4111-8111-111111111111'
@@ -43,8 +45,14 @@ async function tenantWithOwner() {
 type EmailJob = { type: string; payload: Record<string, unknown> }
 
 describe('enqueueJob / enqueueJobs', () => {
+  /** The app's producer over a test env, and the binding fake it sends to. */
+  const producer = () => {
+    const env = createTestEnv()
+    return { queue: testPlatform(env).jobs, recorded: stubs(env).queue }
+  }
+
   it('validates the input and stamps id + enqueuedAt', async () => {
-    const queue = new RecordingQueue()
+    const { queue, recorded } = producer()
     const before = Date.now()
     const job = await enqueueJob(queue, {
       type: 'activity.record',
@@ -53,20 +61,20 @@ describe('enqueueJob / enqueueJobs', () => {
     expect(job.id).toMatch(/^[0-9a-f-]{36}$/)
     expect(Date.parse(job.enqueuedAt)).toBeGreaterThanOrEqual(before - 1000)
     expect(job.attempt).toBeUndefined()
-    expect(queue.messages).toHaveLength(1)
-    expect(queue.messages[0]?.body).toEqual(job)
-    expect(queue.messages[0]?.options).toBeUndefined()
-    expect(jobEnvelopeSchema.parse(queue.messages[0]?.body)).toEqual(job)
+    expect(recorded.messages).toHaveLength(1)
+    expect(recorded.messages[0]?.body).toEqual(job)
+    expect(recorded.messages[0]?.options).toBeUndefined()
+    expect(jobEnvelopeSchema.parse(recorded.messages[0]?.body)).toEqual(job)
   })
 
   it('passes delaySeconds through and rejects an invalid payload without sending', async () => {
-    const queue = new RecordingQueue()
+    const { queue, recorded } = producer()
     await enqueueJob(
       queue,
       { type: 'activity.record', payload: { tenantId: TENANT, type: 't', subjectType: 'T' } },
       { delaySeconds: 30 }
     )
-    expect(queue.messages[0]?.options).toEqual({ delaySeconds: 30 })
+    expect(recorded.messages[0]?.options).toEqual({ delaySeconds: 30 })
 
     await expect(
       enqueueJob(queue, {
@@ -75,8 +83,12 @@ describe('enqueueJob / enqueueJobs', () => {
         payload: { subject: 's', html: '<p>x</p>', reason: 'test' },
       })
     ).rejects.toThrow()
-    expect(queue.messages).toHaveLength(1)
-    expect(() => buildJobEnvelope({ type: 'nope' } as never)).toThrow()
+    expect(recorded.messages).toHaveLength(1)
+    // Stamping does not validate; the producer refuses the envelope before it reaches the queue.
+    const unknown = buildJobEnvelope({ type: 'nope' } as never)
+    expect(unknown.type).toBe('nope')
+    await expect(queue?.send(unknown)).rejects.toThrow()
+    expect(recorded.messages).toHaveLength(1)
   })
 
   it('a missing binding is a clear configuration error, never a silent drop', async () => {
@@ -94,7 +106,8 @@ describe('enqueueJob / enqueueJobs', () => {
   })
 
   it('enqueueJobs chunks sendBatch at 100 and returns every envelope', async () => {
-    const queue = new RecordingQueue()
+    const { queue, recorded } = producer()
+    const batches = vi.spyOn(recorded, 'sendBatch')
     const jobs = await enqueueJobs(
       queue,
       Array.from({ length: 150 }, (_, i) => ({
@@ -103,17 +116,22 @@ describe('enqueueJob / enqueueJobs', () => {
       }))
     )
     expect(jobs).toHaveLength(150)
-    expect(queue.messages).toHaveLength(150)
+    expect(recorded.messages).toHaveLength(150)
+    expect(batches.mock.calls.map(([messages]) => [...messages].length)).toEqual([100, 50])
     expect(new Set(jobs.map(j => j.id)).size).toBe(150)
   })
 
   it('isJobsQueue matches every environment of the queue by prefix', () => {
-    expect(isJobsQueue(JOBS_QUEUE_NAME_PREFIX)).toBe(true)
-    expect(isJobsQueue('rocketflare-jobs')).toBe(true)
-    expect(isJobsQueue('rocketflare-jobs-staging')).toBe(true)
-    expect(isJobsQueue('rocketflare-jobs-dlq')).toBe(true)
-    expect(isJobsQueue('other-queue')).toBe(false)
-    expect(isJobsQueue('')).toBe(false)
+    const cfg = { APP_SLUG: 'rocketflare' }
+    expect(jobsQueuePrefix(cfg)).toBe('rocketflare-jobs')
+    expect(isJobsQueue('rocketflare-jobs', cfg)).toBe(true)
+    expect(isJobsQueue('rocketflare-jobs-staging', cfg)).toBe(true)
+    expect(isJobsQueue('rocketflare-jobs-dlq', cfg)).toBe(true)
+    expect(isJobsQueue('other-queue', cfg)).toBe(false)
+    expect(isJobsQueue('', cfg)).toBe(false)
+    // Another app's slug is another app's queue.
+    expect(isJobsQueue('rocketflare-jobs', { APP_SLUG: 'acme' })).toBe(false)
+    expect(isJobsQueue('acme-jobs-staging', { APP_SLUG: 'acme' })).toBe(true)
   })
 })
 

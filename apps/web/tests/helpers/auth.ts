@@ -2,15 +2,16 @@
  * Auth fixtures: users, tenants, memberships, sessions and API keys inserted the way
  * production writes them — credentials stored as `hashToken(raw)`, the raw value returned for the
  * request. Every factory suffixes `uniqueId()` so parallel files never collide, and rows are left
- * behind on purpose (see .claude/rules/testing.md — no per-file truncation).
+ * behind on purpose (see .claude/rules/kit/testing.md — no per-file truncation).
  */
+
+import type { RegisteredRole } from '@rocketflare/shared/kit/registry'
 import { SESSION_COOKIE_NAME } from '@/api/auth/cookies'
-import { generateApiKey, hashToken } from '@/api/utils/core/hash'
+import { apiKeyPrefix, generateApiKey, hashToken } from '@/api/utils/core/hash'
 import { randomToken } from '@/api/utils/core/ids'
-import type { Database } from '@/db/client'
+import type { KitDatabase } from '@/db/client'
 import {
   apiKeys,
-  type MembershipRole,
   type NewApiKey,
   type NewTenant,
   type NewUser,
@@ -18,7 +19,9 @@ import {
   tenantUsers,
   userSessions,
   users,
-} from '@/db/schema'
+} from '@/db/schema/pkg/core'
+import { createTestEnv } from '../mocks/bindings'
+import { testApp } from './test-app'
 
 /** The session cookie's name — the auth module's export, re-exported for test convenience. */
 export { SESSION_COOKIE_NAME }
@@ -36,7 +39,7 @@ export function uniqueId(): string {
   return `${Date.now().toString(36)}-${random}`
 }
 
-export async function createTestUser(db: Database, overrides: Partial<NewUser> = {}) {
+export async function createTestUser(db: KitDatabase, overrides: Partial<NewUser> = {}) {
   const id = uniqueId().toLowerCase()
   const [user] = await db
     .insert(users)
@@ -54,14 +57,14 @@ export async function createTestUser(db: Database, overrides: Partial<NewUser> =
 }
 
 /** A platform staff account (`users.isGlobalAdmin`), the gate for `/api/admin/*`. */
-export function createTestGlobalAdmin(db: Database, overrides: Partial<NewUser> = {}) {
+export function createTestGlobalAdmin(db: KitDatabase, overrides: Partial<NewUser> = {}) {
   return createTestUser(db, { ...overrides, isGlobalAdmin: true })
 }
 
 /** The slug `createTestTenant` gives a tenant: valid under `SLUG_RE`, so it survives a request. */
 export const testTenantSlug = (id: string = uniqueId()) => `test-org-${id}`
 
-export async function createTestTenant(db: Database, overrides: Partial<NewTenant> = {}) {
+export async function createTestTenant(db: KitDatabase, overrides: Partial<NewTenant> = {}) {
   const id = uniqueId().toLowerCase()
   const [tenant] = await db
     .insert(tenants)
@@ -71,12 +74,15 @@ export async function createTestTenant(db: Database, overrides: Partial<NewTenan
   return tenant
 }
 
-/** Membership row. `support` is allowed here because fixtures must reach states only /admin mints. */
+/**
+ * Membership row, at ANY role the app registers (`RegisteredRole`: the kit's four and its own).
+ * `support` is allowed here because fixtures must reach states only /admin mints.
+ */
 export async function linkUserToTenant(
-  db: Database,
+  db: KitDatabase,
   userId: string,
   tenantId: string,
-  role: MembershipRole = 'member',
+  role: RegisteredRole = 'member',
   invitedByUserId: string | null = null
 ) {
   const [membership] = await db
@@ -89,8 +95,8 @@ export async function linkUserToTenant(
 
 /** Tenant + one member in one call (default `owner`). */
 export async function createTestTenantWithUser(
-  db: Database,
-  role: MembershipRole = 'owner',
+  db: KitDatabase,
+  role: RegisteredRole = 'owner',
   userOverrides: Partial<NewUser> = {},
   tenantOverrides: Partial<NewTenant> = {}
 ) {
@@ -107,7 +113,7 @@ const DAY_MS = 24 * 60 * 60 * 1000
  * raw token; the row stores only `hashToken(token)`.
  */
 export async function createTestSession(
-  db: Database,
+  db: KitDatabase,
   userId: string,
   tenantId?: string | null,
   options: { expiresInDays?: number; ip?: string; userAgent?: string } = {}
@@ -134,16 +140,18 @@ export function sessionCookieHeader(token: string): Record<string, string> {
 }
 
 /**
- * A tenant API key created by `userId` (who must be a member). Returns the plaintext `key` for an
- * `Authorization: Bearer` header plus the stored row.
+ * A tenant API key created by `userId` (who must be a member), carrying the app's prefix (its
+ * `APP_SLUG`, as `kit.config` loads it). Returns the plaintext `key` for an `Authorization:
+ * Bearer` header plus the stored row.
  */
 export async function createTestApiKey(
-  db: Database,
+  db: KitDatabase,
   tenantId: string,
   userId: string,
   overrides: Partial<Omit<NewApiKey, 'keyHash' | 'keyPrefix'>> = {}
 ) {
-  const { key, keyHash, keyPrefix } = await generateApiKey()
+  const prefix = apiKeyPrefix(testApp().kit.config(createTestEnv()))
+  const { key, keyHash, keyPrefix } = await generateApiKey(prefix)
   const [row] = await db
     .insert(apiKeys)
     .values({
@@ -170,7 +178,7 @@ export interface TestSeed {
   user: { id: string; email: string; name: string }
   tenant: { id: string; name: string; slug: string }
   /** `owner` membership of `user` in `tenant`. */
-  role: MembershipRole
+  role: RegisteredRole
   /** Plaintext API key for `tenant`, created by `user`. */
   apiKey: string
   /** Cookie value (raw session token) for `user`, selected tenant = `tenant`. */
@@ -184,7 +192,7 @@ declare module 'vitest' {
 }
 
 /** One owner + tenant + API key + session, seeded once per run by `tests/setup.ts`. */
-export async function seedTestFixtures(db: Database): Promise<TestSeed> {
+export async function seedTestFixtures(db: KitDatabase): Promise<TestSeed> {
   const { user, tenant, membership } = await createTestTenantWithUser(
     db,
     'owner',

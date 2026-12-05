@@ -55,6 +55,7 @@ import {
   findProjectTsconfig,
   hasBarrelLine,
   isolationEvidence,
+  isolationEvidenceFollowing,
   isVendored,
   jsonKeyLine,
   kitOwnsCoreLine,
@@ -686,11 +687,11 @@ describe('requirements', () => {
     expect(
       checkRequirements({ ...base, uses: { '@/plugins/api': ['withAuthAndDb'] }, ledger })[0]
     ).toBe(
-      "@/plugins/api :: withAuthAndDb is not in this kit's surface — no replacement: it is gone (see docs/plugin-api.md)"
+      "@/plugins/api :: withAuthAndDb is not in this kit's public API — no replacement: it is gone (see docs/plugin-api.md)"
     )
     // Moved entry: the replacement is a FACT the ledger already carries.
     expect(checkRequirements({ ...base, uses: { '@/plugins/api': ['api'] }, ledger })[0]).toBe(
-      "@/plugins/api :: api is not in this kit's surface — import { api } from '@/plugins/api/ui'"
+      "@/plugins/api :: api is not in this kit's public API — import { api } from '@/plugins/api/ui'"
     )
     // No ledger handed in, nothing about the surface is checked — the CALLER owns that.
     expect(checkRequirements({ ...base, uses: { '@/plugins/api': ['gone'] } })).toEqual([])
@@ -1415,13 +1416,13 @@ describe('the audit', () => {
   /**
    * **The mandatory tenant-isolation test, which nothing verified until now.**
    *
-   * `docs/CONCEPTS.md` §16 and `.claude/rules/testing.md` both say a plugin declaring tenant-scoped
+   * `docs/CONCEPTS.md` §16 and `.claude/rules/kit/testing.md` both say a plugin declaring tenant-scoped
    * tables MUST own a test proving another organisation cannot read its rows — *because the kit
    * cannot*. Neither `plugins.test.ts` nor `helpers/plugins.ts` mentioned isolation at all, so the
    * one area the kit treats as non-negotiable had no enforcement whatsoever.
    */
   it("accepts the reference plugin's isolation test and refuses a stub", () => {
-    const real = read('apps/web/src/plugins/example-feature/tests/api/example-feature.test.ts')
+    const real = read('apps/web/src/plugins/example-feature/tests/api/routes/notes.test.ts')
     expect(isolationEvidence(real).ok).toBe(true)
     // Two signals, because either alone is noise. Naming the property proves nothing on its own…
     expect(isolationEvidence("describe('tenant isolation', () => {})").ok).toBe(false)
@@ -1436,6 +1437,53 @@ describe('the audit', () => {
     ).toBe(true)
   })
 
+  it('counts organisations made through a helper, inline or in a test-support file', () => {
+    const T = 'apps/web/src/plugins/orders/tests'
+    const test = [
+      "import { tenantWithOwner as make } from '../fixtures'",
+      "describe('tenant isolation', () => {",
+      "  it('x', async () => { const a = await make(db); const b = await make(db) })",
+      '})',
+    ].join('\n')
+    const files: Record<string, string> = {
+      [`${T}/api/isolation.test.ts`]: test,
+      [`${T}/fixtures.ts`]:
+        "import { orgOf } from './base'\nexport async function tenantWithOwner(db) { return orgOf(db) }\n",
+      [`${T}/base.ts`]: 'export const orgOf = async db => createTestTenant(db)\n',
+    }
+    const read = (f: string) => files[f] ?? null
+    const within = (f: string) => f.startsWith(`${T}/`)
+    const follow = (file = `${T}/api/isolation.test.ts`) =>
+      isolationEvidenceFollowing(file, read, { within })
+
+    // Inline: a helper called twice makes two; its body's creation counts only through the calls.
+    const inline =
+      "describe('tenant isolation')\nconst mk = () => createTestTenant(db)\nmk()\nmk()\n"
+    expect(isolationEvidence(inline).tenantsCreated).toBe(2)
+    expect(isolationEvidence(inline).ok).toBe(true)
+    expect(
+      isolationEvidence(
+        "describe('tenant isolation')\nconst mk = () => createTestTenant(db)\nmk()\n"
+      ).ok
+    ).toBe(false)
+
+    // In a fixtures file, two hops deep (fixtures → base), under an alias.
+    expect(follow()).toMatchObject({ tenantsCreated: 2, ok: true })
+    // Read alone, the test file shows no organisation at all: what failed `plugin check` before.
+    expect(isolationEvidence(test).ok).toBe(false)
+    // One hop is not enough to reach `base.ts`.
+    expect(
+      isolationEvidenceFollowing(`${T}/api/isolation.test.ts`, read, { within, hops: 1 }).ok
+    ).toBe(false)
+    // Only files `within` accepts are followed (the plugin's tests tree, in `plugin check`).
+    expect(isolationEvidenceFollowing(`${T}/api/isolation.test.ts`, read).ok).toBe(true)
+    expect(
+      isolationEvidenceFollowing(`${T}/api/isolation.test.ts`, read, { within: () => false }).ok
+    ).toBe(false)
+    // No second organisation anywhere still fails.
+    files[`${T}/base.ts`] = 'export const orgOf = async db => db\n'
+    expect(follow()).toMatchObject({ tenantsCreated: 0, ok: false })
+  })
   /**
    * The same failure mode as `declaresProperty`, in the check that matters most: a file whose
    * HEADER talks about tenant isolation, or whose two tenant creations are commented out, is talk

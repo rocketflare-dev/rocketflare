@@ -13,7 +13,11 @@
  *                 resolve route flips the row `awaiting_input → running` and THEN wakes us, so the
  *                 next `execute#N+1` re-enters `run()` from the top and finds the answer as a row
  *   expire#N    → nobody answered inside `AGENT_INTERRUPT_TIMEOUT`: settle `cancelled`, `error` NULL
- *   finish      → backstop settle + final nudge
+ *   finish      → backstop settle + final nudge, then the settle is announced
+ *                 (`kit.agent-run.settled`, `announceRunSettled` — once per run, keyed on its id,
+ *                 so a retried `finish` or a restarted instance announces nothing new; a failure
+ *                 to announce is logged, never the run's). A run settled before its claim (a
+ *                 cancel while queued) is announced by the `claim` step that finds it so.
  * **Every step name carries its round.** A step name is its identity to the platform: a fixed
  * `'execute'` called twice replays the first call's result, and the bug reads as "the agent ignored
  * my approval". `MAX_INTERRUPT_ROUNDS` bounds the loop — a correctness guard, not a capacity one
@@ -27,14 +31,19 @@
  * step excludes I/O and goes to 300 s via `[limits] cpu_ms`, and a retry resumes from the run's
  * records instead of redoing work: the checkpoint, and the turn journal (`agent_run_turns` — each
  * model turn and tool result, so a retry neither re-bills a turn nor re-runs a finished tool).
- * Each step opens its OWN DB client (`openDatabase`, either driver) and closes it in `finally`;
+ * Each step opens its OWN DB client (`deps.openDatabase`, either driver) and closes it in `finally`;
  * Hyperdrive or Neon is the pool.
  */
 
-import { AGENT_RESUME_EVENT, MAX_INTERRUPT_ROUNDS } from '@rocketflare/shared/ai/agents'
-import { type AppConfig, loadConfig } from '../../config'
-import { type Database, openDatabase } from '../../db/client'
+import { AGENT_RESUME_EVENT, MAX_INTERRUPT_ROUNDS } from '@rocketflare/shared/kit/agents'
+import type { KitContracts } from '@rocketflare/shared/kit/contracts'
+import type { RegisteredBindings } from '@rocketflare/shared/kit/registry'
+import type { DatabaseHandle, DatabaseSchema, SchemaDatabase } from '../../db/client'
+import { roleMatrixOf } from '../../permissions/abilities'
 import type { Duration, Step } from '../../platform/types'
+import type { AgentsConfig } from '../services/agents/config'
+import type { AgentDirectory, AnyAgentDefinition } from '../services/agents/definition'
+import { agentDirectoryOf } from '../services/agents/kit-unit'
 import { type AgentRunParams, getRun } from '../services/agents/runs'
 import {
   claimStep,
@@ -42,17 +51,21 @@ import {
   type ExecuteOutcome,
   executeRun,
   finishStep,
+  type RunPlatform,
 } from '../services/agents/runtime'
-import type { AppBindings } from '../types'
+import { announceRunSettled } from '../services/agents/settled'
+import type { CoreUnit } from '../units'
 import { loggerFor } from '../utils/core/logger'
 
-/** One DB client per step, closed whatever happens (rule: `.claude/rules/cloudflare.md`). */
-export async function withStepDatabase<T>(
-  env: AppBindings,
-  cfg: AppConfig,
-  fn: (db: Database) => Promise<T>
+/**
+ * One DB client per step, closed whatever happens (rule: `.claude/rules/kit/cloudflare.md`). `fn` is
+ * handed the database `open` returns, typed as it is: the app's, for `deps.openDatabase`.
+ */
+export async function withStepDatabase<S extends DatabaseSchema, T>(
+  open: () => DatabaseHandle<S>,
+  fn: (db: SchemaDatabase<S>) => Promise<T>
 ): Promise<T> {
-  const handle = openDatabase({ ...cfg, HYPERDRIVE: env.HYPERDRIVE })
+  const handle = open()
   try {
     return await fn(handle.db)
   } finally {
@@ -61,8 +74,37 @@ export async function withStepDatabase<T>(
 }
 
 export interface AgentRunDeps {
-  /** Vars (for `loadConfig`), the database binding and what the run touches: realtime, AI, jobs. */
-  env: AppBindings
+  /**
+   * The invocation's bindings: what the agent is handed as `ctx.env`. Never read for a capability
+   * — those come from `platform`.
+   */
+  env: RegisteredBindings
+  /**
+   * Opens one database handle (the app's `kit.database` over this invocation's bindings and
+   * config); each step opens its own and closes it (`withStepDatabase`).
+   */
+  openDatabase: () => DatabaseHandle
+  /** The invocation's validated config, built once per `run()` by the engine's adapter. */
+  config: AgentsConfig
+  /**
+   * The app's agents. Default: the directory the agents unit in `units` carries
+   * (`agentDirectoryOf`); a list with no agents unit throws `AgentDirectoryMissingError`.
+   */
+  agents?: AgentDirectory<AnyAgentDefinition>
+  /**
+   * The run's platform, built once per `run()` call by the engine's adapter (the app's host) and
+   * shared by its steps: `realtime` takes each step's nudges, `ai` answers the agent's models when
+   * no keyed provider does, `runs` starts and wakes other runs, `versionId` is recorded on the row.
+   * Required: a caller without one passes a platform whose members are `null`.
+   */
+  platform: RunPlatform
+  /**
+   * The app's units (`host.units`): who hears the run's settle (`kit.agent-run.settled`).
+   * Required: a caller with none passes `[]`, and the settle is announced to nobody.
+   */
+  units: readonly CoreUnit[]
+  /** The app's contracts (`kit.contracts`), beside `units`. */
+  contracts: KitContracts
   /**
    * The runaway guard's round count. Overridable so a test can lower it: the behaviour under test
    * is what happens AT the cap, and 32 rounds of real queries is latency-bound on a slow link.
@@ -73,13 +115,31 @@ export interface AgentRunDeps {
 export async function runAgentRun(
   params: AgentRunParams,
   step: Step,
-  { env, maxInterruptRounds = MAX_INTERRUPT_ROUNDS }: AgentRunDeps
+  {
+    env,
+    openDatabase,
+    config: cfg,
+    platform,
+    units,
+    contracts,
+    // After `units`: a default reads the bindings to its left, and only those.
+    agents = agentDirectoryOf(units),
+    maxInterruptRounds = MAX_INTERRUPT_ROUNDS,
+  }: AgentRunDeps
 ): Promise<ExecuteOutcome> {
-  const cfg = loadConfig(env)
   const logger = loggerFor(cfg, { handler: 'workflow', workflow: 'agent-run', ...params })
+  const settled = { jobs: platform.jobs, units, logger }
+  // The app's role matrix: who hears the run's subject change at the claim and the finish.
+  const roles = roleMatrixOf(units)
 
   const claimed = await step.do('claim', () =>
-    withStepDatabase(env, cfg, db => claimStep(db, env, logger, params, { cfg }))
+    withStepDatabase(openDatabase, async db => {
+      const ok = await claimStep(db, platform, logger, params, { cfg, roles })
+      // Not claimable: settled before it ran (a cancel while queued) — or gone, which announces
+      // nothing. Inside the step, so a replayed claim does not announce again.
+      if (!ok) await announceRunSettled(db, settled, params)
+      return ok
+    })
   )
   if (!claimed) return { runId: params.runId, status: 'skipped' }
 
@@ -96,7 +156,10 @@ export async function runAgentRun(
           retries: { limit: EXECUTE_RETRIES, delay: '10 seconds', backoff: 'exponential' },
           timeout: '10 minutes',
         },
-        () => withStepDatabase(env, cfg, db => executeRun(db, cfg, env, logger, params, { round }))
+        () =>
+          withStepDatabase(openDatabase, db =>
+            executeRun(db, cfg, env, logger, params, { agents, platform, units, contracts, round })
+          )
       )
     } catch (err) {
       if (step.isControlFlow?.(err)) throw err
@@ -138,7 +201,7 @@ export async function runAgentRun(
         // resolve route flips the row `awaiting_input → running` BEFORE it sends, so a row that
         // has already left `awaiting_input` means the answer landed while we were getting here.
         arrived: () =>
-          withStepDatabase(env, cfg, async db => {
+          withStepDatabase(openDatabase, async db => {
             const row = await getRun(db, params.tenantId, params.runId)
             return row?.status !== 'awaiting_input'
           }),
@@ -150,13 +213,19 @@ export async function runAgentRun(
       // parked row `cancelled` with `error` NULL — a cancel is a status, not a message.
       logger.info({ err, round }, 'agent-run: nobody answered, expiring the park')
       outcome = await step.do(`expire#${round}`, () =>
-        withStepDatabase(env, cfg, db => finishStep(db, env, logger, params, outcome))
+        withStepDatabase(openDatabase, db =>
+          finishStep(db, platform, logger, params, outcome, { roles })
+        )
       )
       break
     }
   }
 
   return step.do('finish', () =>
-    withStepDatabase(env, cfg, db => finishStep(db, env, logger, params, outcome, { cfg }))
+    withStepDatabase(openDatabase, async db => {
+      const finished = await finishStep(db, platform, logger, params, outcome, { cfg, roles })
+      await announceRunSettled(db, settled, params)
+      return finished
+    })
   )
 }

@@ -3,8 +3,9 @@
  * surface that is. List items are deliberately flatter than the tenant-scoped schemas.
  */
 import { z } from 'zod'
+import { heldRoleSchema } from './kit/roles'
 import { paginationQuerySchema } from './pagination'
-import { membershipRoleSchema, tenantStatusSchema } from './tenants'
+import { tenantStatusSchema } from './tenants'
 
 // ---- Tenants ------------------------------------------------------------------------------
 
@@ -13,7 +14,7 @@ export const adminTenantListItemSchema = z.object({
   name: z.string(),
   slug: z.string(),
   status: tenantStatusSchema,
-  /** Real members — `NON_MEMBER_ROLES` excluded. */
+  /** Real members — roles that do not count as members excluded. */
   memberCount: z.number().int(),
   seedDataCreated: z.boolean(),
   lastAccessedAt: z.coerce.date().nullable(),
@@ -29,11 +30,11 @@ export const adminTenantListQuerySchema = paginationQuerySchema.extend({
 })
 export type AdminTenantListQuery = z.infer<typeof adminTenantListQuerySchema>
 
-export const adminTenantMemberSchema = z.object({
+const adminTenantMemberSchema = z.object({
   userId: z.string().uuid(),
   email: z.string().email(),
   name: z.string(),
-  role: membershipRoleSchema,
+  role: heldRoleSchema,
   isGlobalAdmin: z.boolean(),
   blockedAt: z.coerce.date().nullable(),
   joinedAt: z.coerce.date(),
@@ -97,7 +98,7 @@ export const adminUserDetailSchema = adminUserListItemSchema.extend({
       tenantId: z.string().uuid(),
       name: z.string(),
       slug: z.string(),
-      role: membershipRoleSchema,
+      role: heldRoleSchema,
       joinedAt: z.coerce.date(),
     })
   ),

@@ -5,20 +5,22 @@
  * target uses. A tenant per case is what makes retrieval honest: the
  * model can only find what THIS case put there, and nothing a previous case left behind.
  *
- * Rows are left in the test database, as the test suites leave theirs (`.claude/rules/testing.md`).
+ * Rows are left in the test database, as the test suites leave theirs (`.claude/rules/kit/testing.md`).
  */
 import type { EvalCase } from '@rocketflare/shared/ai/evals'
 import { and, eq } from 'drizzle-orm'
 import { contextualizeDocument } from '@/api/services/ai/contextualize'
 import { ingestText } from '@/api/services/ai/ingest'
 import { setTenantOverride } from '@/api/services/features'
-import { agentModels, documents, messages } from '@/db/schema'
+import { agentModels, documents, messages } from '@/db/schema/pkg/ai'
 import {
   createTestSession,
   createTestTenantWithUser,
   sessionCookieHeader,
 } from '../../web/tests/helpers/auth'
 import { setupTestDatabase } from '../../web/tests/helpers/db'
+import { testHost } from '../../web/tests/helpers/entry-points'
+import { testPlatform } from '../../web/tests/helpers/platform'
 import type { TestEnv } from '../../web/tests/mocks/bindings'
 import type { Corpus } from './corpus'
 import {
@@ -62,9 +64,9 @@ export async function caseWorld(
     await ingestText(
       db,
       cfg,
-      env,
+      testPlatform(env),
       { tenantId: tenant.id, userId: user.id, title: doc.title, text: doc.text },
-      { jobs: env.JOBS_QUEUE }
+      { jobs: testPlatform(env).jobs, units: testHost.units, contracts: testHost.contracts }
     )
   }
   return {
@@ -127,7 +129,8 @@ export function corpusWorld(corpus: Corpus, promptKeys: readonly string[]): Prom
     await useProvider(db, cfg, tenant.id, EVAL_PROVIDER, EVAL_MODEL)
     await useEmbeddings(db, cfg, tenant.id)
     await useRerank(db, cfg, tenant.id, EVAL_RERANK)
-    if (EVAL_CONTEXT) await setTenantOverride(db, 'knowledge-context', tenant.id, true, user.id)
+    if (EVAL_CONTEXT)
+      await setTenantOverride(db, testHost.contracts, 'knowledge-context', tenant.id, true, user.id)
     // `--context` situates passages with the target model too.
     const keys = EVAL_CONTEXT ? [...new Set([...promptKeys, 'knowledge-context'])] : promptKeys
     if (EVAL_MODEL && keys.length > 0) {
@@ -141,7 +144,7 @@ export function corpusWorld(corpus: Corpus, promptKeys: readonly string[]): Prom
       const { document } = await ingestText(
         db,
         cfg,
-        env,
+        testPlatform(env),
         {
           tenantId: tenant.id,
           userId: user.id,
@@ -153,7 +156,7 @@ export function corpusWorld(corpus: Corpus, promptKeys: readonly string[]): Prom
           // `integration` document carry that (weaker) trust (D43).
           origin: doc.origin,
         },
-        { jobs: env.JOBS_QUEUE }
+        { jobs: testPlatform(env).jobs, units: testHost.units, contracts: testHost.contracts }
       )
       if (document.status !== 'indexed') {
         throw new Error(
@@ -171,7 +174,7 @@ export function corpusWorld(corpus: Corpus, promptKeys: readonly string[]): Prom
     // `--context`: the queued `document.contextualize` jobs run here, before any case reads.
     if (EVAL_CONTEXT) {
       for (const [documentId, docId] of docIdOf) {
-        const report = await contextualizeDocument(db, cfg, env, {
+        const report = await contextualizeDocument(db, cfg, testPlatform(env), testHost, {
           tenantId: tenant.id,
           documentId,
         })

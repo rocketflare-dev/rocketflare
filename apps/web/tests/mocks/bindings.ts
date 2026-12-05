@@ -8,10 +8,23 @@
  *
  * Also `createExecutionContext()` — `waitUntil` collects promises so `waitOnExecutionContext`
  * can drain them; this is how the per-request DB close (middleware/database.ts) is awaited.
+ *
+ * This file is the Cloudflare platform's testing entry, not the test kit's: every binding a test
+ * env carries is faked and read HERE (`stubs(env)`, the members built over the fakes, and
+ * `scriptPlatformChat`, which scripts the Workers AI fake). The test kit hands these on and reads
+ * no binding itself; the neutral fakes it builds on are kit-core's (`./runs`, `./storage`, …).
  */
+import type { RegisteredBindings } from '@rocketflare/shared/kit/registry'
 import { deterministicEmbedding } from '@/api/services/ai/deterministic-embedding'
-import type { AppBindings } from '@/api/types'
-import type { OutboundEmail } from '@/config'
+import { createNotificationsHub } from '@/platform/cloudflare/notifications-hub'
+import { kvLocks, kvRateLimiter } from '@/platform/cloudflare/rate-limits'
+import { cloudflareRealtime } from '@/platform/cloudflare/realtime'
+import { cloudflareRuns } from '@/platform/cloudflare/runs'
+import type { Locks, ModelRuntime, RateLimiter, RealtimeHub, RunEngine } from '@/platform/types'
+import { headersOfRawEmail, type InboundEmailInit } from './email'
+import { type RecordedDelivery, recordDelivery } from './jobs-queue'
+import { defaultChatAnswer, rerankAnswer, workersAiChatAnswer } from './models'
+import { RecordingRunEngine } from './runs'
 
 // ---- KV -----------------------------------------------------------------------------------
 
@@ -100,14 +113,53 @@ export interface RecordedMessage<T = unknown> {
   options?: unknown
 }
 
-/** Records `send`/`sendBatch` calls so tests can assert what routes enqueued. */
+/**
+ * Records `send`/`sendBatch` calls so tests can assert what routes enqueued: one entry per message,
+ * `options` the delay it waits (`{ delaySeconds }`; a send's options as given). As Queues does, a
+ * body is serialised at the send (a structured clone: mutating the sent object afterwards changes
+ * nothing recorded, and a body Queues cannot serialise throws), and in a batch a message's own
+ * `delaySeconds` wins over the call's.
+ */
 export class RecordingQueue<T = unknown> {
   readonly messages: RecordedMessage<T>[] = []
-  async send(body: T, options?: unknown): Promise<void> {
-    this.messages.push({ body, options })
+  async send(body: T, options?: QueueSendOptions): Promise<void> {
+    this.messages.push({ body: structuredClone(body), options })
   }
-  async sendBatch(messages: Iterable<{ body: T; options?: unknown }>): Promise<void> {
-    for (const m of messages) this.messages.push({ body: m.body, options: m.options })
+  async sendBatch(
+    messages: Iterable<{ body: T; delaySeconds?: number }>,
+    options?: QueueSendBatchOptions
+  ): Promise<void> {
+    const recorded = [...messages].map(m => {
+      const delaySeconds = m.delaySeconds ?? options?.delaySeconds
+      return {
+        body: structuredClone(m.body),
+        options: delaySeconds === undefined ? undefined : { delaySeconds },
+      }
+    })
+    this.messages.push(...recorded)
+  }
+  /**
+   * Everything sent so far, delivered once as the Workers runtime hands a consumer a
+   * `MessageBatch` (`queue` is its name): give `batch` to the queue entry, then read how each
+   * message was settled from `outcomes`. Nothing is taken off `messages`.
+   */
+  deliver(queue = 'jobs'): RecordedDelivery<MessageBatch<T>> {
+    const timestamp = new Date()
+    const { messages, outcomes } = recordDelivery(
+      this.messages.map(m => structuredClone(m.body)),
+      message => ({ ...message, timestamp }) as unknown as Message<T>
+    )
+    const batch = {
+      queue,
+      messages,
+      ackAll: () => {
+        for (const message of messages) message.ack()
+      },
+      retryAll: (options?: QueueRetryOptions) => {
+        for (const message of messages) message.retry(options)
+      },
+    } as unknown as MessageBatch<T>
+    return { batch, outcomes }
   }
   clear(): void {
     this.messages.length = 0
@@ -121,7 +173,18 @@ interface R2Entry {
   httpMetadata?: R2HTTPMetadata
   customMetadata?: Record<string, string>
   uploaded: Date
+  /** A digest of the bytes, as R2's is (MD5 there): new bytes, new etag. */
+  etag: string
 }
+
+/** Hex SHA-256 of the bytes, cut to MD5's length: an etag that changes exactly when they do. */
+async function digestOf(bytes: Uint8Array): Promise<string> {
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes as BufferSource))
+  return [...digest.slice(0, 16)].map(b => b.toString(16).padStart(2, '0')).join('')
+}
+
+/** R2 lists keys in byte order; `localeCompare` would disagree with the cursor's `>`. */
+const byKey = ([a]: [string, unknown], [b]: [string, unknown]) => (a < b ? -1 : a > b ? 1 : 0)
 
 /** R2's "only if absent": `etagDoesNotMatch: '*'`, or the `If-None-Match: *` header. */
 function onlyIfAbsent(cond: R2Conditional | Headers): boolean {
@@ -131,19 +194,20 @@ function onlyIfAbsent(cond: R2Conditional | Headers): boolean {
   return keys.length === 1 && cond.etagDoesNotMatch === '*'
 }
 
-/** Enough of R2Bucket for `services/storage.ts`: put/get/head/delete/list. */
+/** Enough of R2Bucket for `platform/cloudflare/storage.ts`: put/get/head/delete/list. */
 export class MemoryR2Bucket {
   readonly objects = new Map<string, R2Entry>()
 
+  /** A fresh object per call, as each R2 answer is: nothing in it aliases what is stored. */
   private toObject(key: string, e: R2Entry): R2Object {
     return {
       key,
       size: e.body.byteLength,
-      etag: `"${e.body.byteLength}-${e.uploaded.getTime()}"`,
-      httpEtag: `"${e.body.byteLength}-${e.uploaded.getTime()}"`,
-      uploaded: e.uploaded,
-      httpMetadata: e.httpMetadata ?? {},
-      customMetadata: e.customMetadata ?? {},
+      etag: e.etag,
+      httpEtag: `"${e.etag}"`,
+      uploaded: new Date(e.uploaded),
+      httpMetadata: { ...e.httpMetadata },
+      customMetadata: { ...e.customMetadata },
       version: '1',
       checksums: {} as R2Checksums,
       storageClass: 'Standard',
@@ -168,19 +232,21 @@ export class MemoryR2Bucket {
         : typeof value === 'string'
           ? new TextEncoder().encode(value)
           : value instanceof ArrayBuffer
-            ? new Uint8Array(value)
+            ? new Uint8Array(value.slice(0))
             : ArrayBuffer.isView(value)
-              ? new Uint8Array(value.buffer, value.byteOffset, value.byteLength)
+              ? new Uint8Array(value.buffer, value.byteOffset, value.byteLength).slice()
               : new Uint8Array(await new Response(value as ReadableStream | Blob).arrayBuffer())
     const httpMetadata =
       options?.httpMetadata instanceof Headers
         ? { contentType: options.httpMetadata.get('content-type') ?? undefined }
         : options?.httpMetadata
+    // Copies, as R2 serialises them at the call: the caller's objects stay the caller's.
     const entry: R2Entry = {
       body,
-      httpMetadata,
-      customMetadata: options?.customMetadata,
+      httpMetadata: httpMetadata && { ...httpMetadata },
+      customMetadata: options?.customMetadata && { ...options.customMetadata },
       uploaded: new Date(),
+      etag: await digestOf(body),
     }
     // Checked at the write itself, after the body is in, as R2 does: two puts racing on "only if
     // absent" cannot both land. Only that condition is modelled; any other is refused loudly.
@@ -198,7 +264,7 @@ export class MemoryR2Bucket {
     const e = this.objects.get(key)
     if (!e) return null
     const obj = this.toObject(key, e) as unknown as Record<string, unknown>
-    const bytes = e.body
+    const bytes = e.body.slice()
     return {
       ...obj,
       body: new Response(bytes as unknown as BodyInit).body,
@@ -230,9 +296,7 @@ export class MemoryR2Bucket {
   async list(options?: { prefix?: string; limit?: number; cursor?: string }): Promise<R2Objects> {
     const prefix = options?.prefix ?? ''
     const limit = options?.limit ?? 1000
-    const matching = [...this.objects.entries()]
-      .filter(([k]) => k.startsWith(prefix))
-      .sort(([a], [b]) => a.localeCompare(b))
+    const matching = [...this.objects.entries()].filter(([k]) => k.startsWith(prefix)).sort(byKey)
     const after = options?.cursor
     const start = after ? matching.findIndex(([k]) => k > after) : 0
     const page = start < 0 ? [] : matching.slice(start, start + limit)
@@ -291,6 +355,163 @@ export class RecordingDurableObjectNamespace {
   }
 }
 
+// ---- Durable Object namespace hosting the real hub ------------------------------------------
+
+/**
+ * One end of a fake `WebSocketPair`: what one end sends, the other end's `frames` receive; closing
+ * either end closes both with that code. `send` on a closed end throws, as the runtime's does.
+ */
+export class FakeWebSocket {
+  /** The text frames this end received, in order. */
+  readonly frames: string[] = []
+  /** The close code; `null` while open. */
+  closeCode: number | null = null
+  private attachment: unknown = null
+  peer: FakeWebSocket | null = null
+
+  get open(): boolean {
+    return this.closeCode === null
+  }
+
+  send(data: string): void {
+    if (!this.open) throw new TypeError('WebSocket send() after close')
+    this.peer?.frames.push(data)
+  }
+
+  close(code = 1000, _reason = ''): void {
+    if (!this.open) return
+    this.closeCode = code
+    this.peer?.close(code)
+  }
+
+  serializeAttachment(value: unknown): void {
+    this.attachment = structuredClone(value)
+  }
+
+  deserializeAttachment(): unknown {
+    return structuredClone(this.attachment)
+  }
+}
+
+/** `new WebSocketPair()`: `[client, server]`, each the other's peer. */
+class FakeWebSocketPair {
+  0: FakeWebSocket
+  1: FakeWebSocket
+  constructor() {
+    this[0] = new FakeWebSocket()
+    this[1] = new FakeWebSocket()
+    this[0].peer = this[1]
+    this[1].peer = this[0]
+  }
+}
+
+/**
+ * The `Response` workerd builds: a `101` carries the client end as `webSocket` (undici refuses a
+ * status below 200, so it is built as a 200 and reports 101).
+ */
+function workersResponse(Base: typeof Response): typeof Response {
+  return class extends Base {
+    readonly webSocket: WebSocket | null = null
+    private readonly upgradeStatus: number | null = null
+    constructor(body?: BodyInit | null, init?: ResponseInit & { webSocket?: FakeWebSocket }) {
+      const upgrade = init?.status === 101
+      super(upgrade ? null : body, upgrade ? { ...init, status: 200 } : init)
+      if (upgrade) {
+        this.upgradeStatus = 101
+        this.webSocket = (init?.webSocket ?? null) as unknown as WebSocket | null
+      }
+    }
+    get status(): number {
+      return this.upgradeStatus ?? super.status
+    }
+  } as unknown as typeof Response
+}
+
+/**
+ * Run `fn` with the Workers globals the hub class reaches for (`WebSocketPair`,
+ * `WebSocketRequestResponsePair`, a `Response` that can carry a 101). `fn` must construct them
+ * before its first `await`: the globals are put back as soon as it returns.
+ */
+function withWorkersGlobals<T>(fn: () => T): T {
+  const scope = globalThis as Record<string, unknown>
+  const saved = {
+    Response: scope.Response,
+    WebSocketPair: scope.WebSocketPair,
+    WebSocketRequestResponsePair: scope.WebSocketRequestResponsePair,
+  }
+  scope.Response = workersResponse(saved.Response as typeof Response)
+  scope.WebSocketPair = FakeWebSocketPair
+  scope.WebSocketRequestResponsePair ??= class {
+    constructor(
+      readonly request: string,
+      readonly response: string
+    ) {}
+  }
+  try {
+    return fn()
+  } finally {
+    Object.assign(scope, saved)
+  }
+}
+
+/**
+ * A `NOTIFICATIONS_HUB` namespace that HOSTS the app's real hub class: one object per name, built
+ * over a fake `DurableObjectState` whose `getWebSockets(tag)` answers the open sockets it accepted
+ * (the runtime drops a closed one), reached by RPC (arguments and results copied, as RPC
+ * serialises them) and by `fetch` for the upgrade, whose 101 carries the client end of a
+ * `FakeWebSocket` pair as `webSocket`. `createTestEnv({ NOTIFICATIONS_HUB: new HostedHubNamespace()
+ * })` puts it in an env; the realtime conformance suite runs the Cloudflare hub over it.
+ */
+export class HostedHubNamespace {
+  private readonly objects = new Map<string, Record<string, unknown>>()
+
+  idFromName(name: string) {
+    return { toString: () => name, name, equals: (o: { name?: string }) => o.name === name }
+  }
+
+  /** The sockets the hub object for `name` accepted, server ends, open or not. */
+  readonly sockets = new Map<string, { socket: FakeWebSocket; tags: string[] }[]>()
+
+  get(id: { name: string }) {
+    const hub = this.objectFor(id.name)
+    return new Proxy(hub, {
+      get: (target, prop: string) => {
+        if (prop === 'fetch') {
+          return (request: Request) =>
+            withWorkersGlobals(() => (target.fetch as (r: Request) => Promise<Response>)(request))
+        }
+        const member = target[prop]
+        if (typeof member !== 'function') return member
+        return async (...args: unknown[]) =>
+          structuredClone(await member.apply(target, structuredClone(args)))
+      },
+    })
+  }
+
+  private objectFor(name: string): Record<string, unknown> {
+    const existing = this.objects.get(name)
+    if (existing) return existing
+    const accepted: { socket: FakeWebSocket; tags: string[] }[] = []
+    this.sockets.set(name, accepted)
+    const ctx = {
+      setWebSocketAutoResponse: () => {},
+      acceptWebSocket: (socket: FakeWebSocket, tags: string[]) => {
+        accepted.push({ socket, tags: [...tags] })
+      },
+      getWebSockets: (tag?: string) =>
+        accepted
+          .filter(({ socket, tags }) => socket.open && (tag === undefined || tags.includes(tag)))
+          .map(({ socket }) => socket),
+    }
+    class Hub extends createNotificationsHub() {}
+    const hub = withWorkersGlobals(
+      () => new Hub(ctx as unknown as DurableObjectState, {})
+    ) as unknown as Record<string, unknown>
+    this.objects.set(name, hub)
+    return hub
+  }
+}
+
 // ---- Workers AI ------------------------------------------------------------------------------
 
 export interface RecordedAiRun {
@@ -340,21 +561,16 @@ export class RecordingAi {
     return this.convert(doc)
   }
   /**
-   * Default answers: a chat call (`inputs.messages`) gets `{ response: 'ok', usage }` in the
-   * non-streamed shape — override `respond` with an SSE `ReadableStream` to exercise streaming —
-   * an embeddings call (`inputs.text`) gets deterministic 1024-dim vectors, and a rerank call
-   * (`inputs.contexts`, `@cf/baai/bge-reranker-base`) scores the contexts in the order given —
-   * descending, inside [0, 1] — so the stub reranker never changes a search's order. A test that
-   * needs a real reordering overrides `respond`.
+   * Default answers: a chat call (`inputs.messages`) gets `{ response: 'ok', usage }`, and with
+   * `stream: true` the same turn as Workers AI streams it (an SSE byte stream ending
+   * `data: [DONE]`); an embeddings call (`inputs.text`) gets deterministic 1024-dim vectors, and a
+   * rerank call (`inputs.contexts`, `@cf/baai/bge-reranker-base`) scores the contexts in the order
+   * given — descending, inside [0, 1], at most `top_k` — so the stub reranker never changes a
+   * search's order. A test that needs a real reordering overrides `respond`.
    */
   respond: (model: string, inputs: Record<string, unknown>) => unknown = (_model, inputs) => {
-    if (Array.isArray(inputs.messages)) {
-      return { response: 'ok', usage: { prompt_tokens: 3, completion_tokens: 1, total_tokens: 4 } }
-    }
-    if (Array.isArray(inputs.contexts)) {
-      const n = inputs.contexts.length
-      return { response: inputs.contexts.map((_, id) => ({ id, score: 1 - id / (n + 1) })) }
-    }
+    if (Array.isArray(inputs.messages)) return defaultChatAnswer(inputs)
+    if (Array.isArray(inputs.contexts)) return rerankAnswer(inputs)
     const text = inputs.text
     const texts = Array.isArray(text) ? text : [String(text ?? '')]
     return {
@@ -372,154 +588,141 @@ export class RecordingAi {
   }
 }
 
-// ---- Workflow --------------------------------------------------------------------------------
-
-export interface RecordedWorkflowInstance {
-  id: string
-  params: unknown
+/** One model turn of {@link scriptPlatformChat}: what the platform model answers. */
+export interface PlatformChatTurn {
+  text?: string
+  toolCalls?: Array<{ id?: string; name: string; input: unknown }>
+  usage?: { inputTokens: number; outputTokens: number }
 }
 
-/** What `instance.status()` answers — the shape of the platform's `InstanceStatus`. */
-export interface FakeInstanceStatus {
-  status:
-    | 'queued'
-    | 'running'
-    | 'paused'
-    | 'errored'
-    | 'terminated'
-    | 'complete'
-    | 'waiting'
-    | 'waitingForPause'
-    | 'unknown'
-  error?: { name: string; message: string }
-  output?: unknown
-}
-
-/** What `instance.sendEvent()` was called with — the resume nudge of a parked run. */
-export interface RecordedWorkflowEvent {
-  instanceId: string
-  type: string
-  payload: unknown
+/** What the platform model was asked, one entry per chat call. */
+export interface PlatformChatCall {
+  model: string
+  messages: unknown[]
+  tools: unknown[]
 }
 
 /**
- * Stub `AGENT_RUN_WORKFLOW` binding: `create()` records `{ id, params }` and
- * answers an instance whose `status()` is whatever `setStatus(id, …)` said (default `running`);
- * a second `create` with the same id throws like the platform; `get()` throws `instance.not_found`
- * for an id never created unless a status was pre-seeded for it. Nothing runs — tests drive the
- * `AgentRunWorkflow` class directly with a fake step.
+ * Script the PLATFORM chat model — the `AI` binding's stub — so a request resolves a real chat
+ * client through the real seam (`resolveChat` → `platformChat` → the Workers AI adapter) and no
+ * module needs `vi.mock`. The way a plugin's test drives `streamChat` (or anything else that
+ * resolves chat) with a deterministic model. Turns are answered in order and the last one repeats,
+ * in Workers AI's shape: whole, or streamed as SSE when the call asks to stream
+ * (`workersAiChatAnswer`, the same answers the neutral runtime's `script` gives). Embeddings calls
+ * keep the stub's deterministic vectors. Returns the recorded chat calls.
  *
- * `sendEvent` RECORDS rather than no-ops, because the resume path is a behaviour worth asserting
- * ("the parked instance was woken, with this interrupt id"), and `notFoundOnSendEvent` makes it
- * throw the platform's own error so a test can drive the restart fallback — the branch that stops
- * an answered run hanging forever when its instance is gone (T4/T5).
+ * Needs `env.AI` (the default `createTestEnv()` has it) and no `ANTHROPIC_API_KEY` (the platform
+ * prefers that key); a tenant `ai_configs` row would answer instead of the platform.
  */
-export class RecordingWorkflow {
-  readonly created: RecordedWorkflowInstance[] = []
-  readonly statuses = new Map<string, FakeInstanceStatus>()
-  /** Instance ids a forced cancel terminated, in order. */
-  readonly terminated: string[] = []
-  /** Every `sendEvent` that was delivered, in order. */
-  readonly events: RecordedWorkflowEvent[] = []
-  /** Instance ids `status()` was asked about, in order — the spy for "reconcile ran exactly once". */
-  readonly statusCalls: string[] = []
-  /** Make `sendEvent` fail the way a retention-expired or dev-restarted instance does. */
-  notFoundOnSendEvent = false
-  defaultStatus: FakeInstanceStatus = { status: 'running' }
-  /** The size of every `createBatch()` call that landed, in order. */
-  readonly batches: number[] = []
-  /**
-   * Fail one instance's creation — consulted by `create()` AND, for every member, by
-   * `createBatch()`, which then fails WHOLE like the platform's (one bad id, nothing created).
-   */
-  failCreate: ((options: { id: string; params?: unknown }) => boolean) | null = null
+export function scriptPlatformChat(
+  env: { AI?: unknown },
+  script: PlatformChatTurn[] | ((call: PlatformChatCall, index: number) => PlatformChatTurn)
+): PlatformChatCall[] {
+  const ai = env.AI as
+    | { respond: (model: string, inputs: Record<string, unknown>) => unknown }
+    | undefined
+  if (!ai) throw new Error('scriptPlatformChat: the env has no AI binding')
+  const calls: PlatformChatCall[] = []
+  const fallback = ai.respond.bind(ai)
+  ai.respond = (model, inputs) => {
+    if (!Array.isArray(inputs.messages)) return fallback(model, inputs)
+    const call: PlatformChatCall = {
+      model,
+      messages: inputs.messages,
+      tools: Array.isArray(inputs.tools) ? inputs.tools : [],
+    }
+    const index = calls.length
+    calls.push(call)
+    const turn =
+      typeof script === 'function'
+        ? script(call, index)
+        : (script[index] ?? script[script.length - 1] ?? {})
+    return workersAiChatAnswer(turn, index, inputs)
+  }
+  return calls
+}
 
-  async create(options: { id?: string; params?: unknown } = {}) {
-    const id = options.id ?? crypto.randomUUID()
-    if (this.created.some(c => c.id === id)) {
-      throw new Error(`instance.already_exists: an instance with id ${id} already exists`)
-    }
-    if (this.failCreate?.({ id, params: options.params })) {
-      throw new Error(`workflow.internal_error: could not create ${id}`)
-    }
-    this.created.push({ id, params: options.params })
-    return this.instance(id)
+// ---- Email ---------------------------------------------------------------------------------
+
+/**
+ * The message Cloudflare Email Routing hands the Worker's `email` entry (`ForwardableEmailMessage`),
+ * built from an envelope and the raw RFC 822 text: the envelope, the headers parsed from the raw
+ * message, `raw` streaming its UTF-8 bytes once, and the runtime's own members (`canBeForwarded`,
+ * `reply`; `forward` resolving to a send result). What the handler answered is recorded:
+ * `rejected` (the reason, or null), `forwarded` (each forward) and `replies`.
+ */
+export class MemoryForwardableEmail {
+  readonly from: string
+  readonly to: string
+  readonly headers: Headers
+  readonly raw: ReadableStream<Uint8Array>
+  readonly rawSize: number
+  readonly canBeForwarded = true
+  rejected: string | null = null
+  readonly forwarded: { rcptTo: string; headers: Record<string, string> }[] = []
+  readonly replies: unknown[] = []
+
+  constructor(init: InboundEmailInit) {
+    this.from = init.from
+    this.to = init.to
+    this.headers = headersOfRawEmail(init.raw)
+    const bytes = new TextEncoder().encode(init.raw)
+    this.rawSize = bytes.byteLength
+    this.raw = new Response(bytes).body as ReadableStream<Uint8Array>
   }
 
-  async createBatch(batch: { id: string; params?: unknown }[]) {
-    for (const options of batch) {
-      if (this.created.some(c => c.id === options.id)) {
-        throw new Error(`instance.already_exists: an instance with id ${options.id} already exists`)
-      }
-      if (this.failCreate?.(options)) {
-        throw new Error(`workflow.internal_error: could not create ${options.id}`)
-      }
-    }
-    for (const options of batch) this.created.push({ id: options.id, params: options.params })
-    this.batches.push(batch.length)
-    return batch.map(options => this.instance(options.id))
+  setReject(reason: string): void {
+    this.rejected = reason
   }
 
-  async get(id: string) {
-    if (!this.created.some(c => c.id === id) && !this.statuses.has(id)) {
-      throw new Error(`instance.not_found: no instance with id ${id}`)
-    }
-    return this.instance(id)
+  async forward(rcptTo: string, headers?: Headers): Promise<EmailSendResult> {
+    this.forwarded.push({ rcptTo, headers: Object.fromEntries(headers ?? []) })
+    return { messageId: `<${crypto.randomUUID()}@forward.test>` }
   }
 
-  /** Make `status()` for `id` answer this (also makes `get(id)` resolve). */
-  setStatus(id: string, status: FakeInstanceStatus): void {
-    this.statuses.set(id, status)
-  }
-
-  private instance(id: string) {
-    return {
-      id,
-      status: async (): Promise<FakeInstanceStatus> => {
-        this.statusCalls.push(id)
-        return this.statuses.get(id) ?? this.defaultStatus
-      },
-      pause: async () => {},
-      resume: async () => {},
-      terminate: async () => {
-        this.terminated.push(id)
-        this.statuses.set(id, { status: 'terminated' })
-      },
-      restart: async () => {},
-      sendEvent: async (event: { type: string; payload?: unknown }) => {
-        if (this.notFoundOnSendEvent) {
-          throw new Error(`instance.not_found: no instance with id ${id}`)
-        }
-        this.events.push({ instanceId: id, type: event.type, payload: event.payload ?? null })
-      },
-    }
-  }
-
-  clear(): void {
-    this.created.length = 0
-    this.batches.length = 0
-    this.failCreate = null
-    this.terminated.length = 0
-    this.events.length = 0
-    this.statusCalls.length = 0
-    this.notFoundOnSendEvent = false
-    this.statuses.clear()
+  async reply(message: unknown): Promise<EmailSendResult> {
+    this.replies.push(message)
+    return { messageId: `<${crypto.randomUUID()}@reply.test>` }
   }
 }
 
-// ---- Email sending ------------------------------------------------------------------------
+// ---- Email sending ---------------------------------------------------------------------------
 
-/** The `EMAIL` `send_email` binding: records each message, or rejects with `failWith`. */
-export class RecordingSendEmail {
-  readonly sent: OutboundEmail[] = []
+/**
+ * The `EMAIL` `send_email` binding (`EMAIL_SENDER=cloudflare`): `sent` keeps a copy of each message
+ * builder as the binding received it (`from` as `{ name, email }` or a bare address), answering
+ * ids `cf_msg_1`, `cf_msg_2`…; with `failWith` set, `send` rejects with it and keeps nothing. Not in
+ * the default env (neither shipped toml declares the binding): `createTestEnv({ EMAIL_SENDER:
+ * 'cloudflare', EMAIL: new RecordingSendEmail() })`.
+ */
+export class RecordingSendEmail implements SendEmail {
+  readonly sent: EmailMessageBuilder[] = []
   failWith: Error | undefined
 
-  async send(message: OutboundEmail): Promise<{ messageId: string }> {
+  send(message: EmailMessage): Promise<EmailSendResult>
+  send(builder: EmailMessageBuilder): Promise<EmailSendResult>
+  async send(message: EmailMessage | EmailMessageBuilder): Promise<EmailSendResult> {
     if (this.failWith) throw this.failWith
-    this.sent.push(message)
+    if (!('subject' in message)) {
+      throw new Error(
+        'RecordingSendEmail: a raw EmailMessage is not faked; the kit sends a builder'
+      )
+    }
+    this.sent.push(structuredClone(message))
     return { messageId: `cf_msg_${this.sent.length}` }
   }
 }
+
+// ---- Workflow --------------------------------------------------------------------------------
+
+// The `AGENT_RUN_WORKFLOW` fake is the neutral recording run engine: the binding already has the
+// `RunEngine` shape, so `testRuns(env)` / `testPlatform(env).runs` IS `stubs(env).workflow`.
+export {
+  type FakeInstanceStatus,
+  type RecordedWorkflowEvent,
+  type RecordedWorkflowInstance,
+  RecordingRunEngine as RecordingWorkflow,
+} from './runs'
 
 // ---- Env -----------------------------------------------------------------------------------
 
@@ -528,7 +731,7 @@ export class RecordingSendEmail {
  * `scheduled()`. The bindings are in-memory stubs cast to the platform types; reach the stubs'
  * inspection surface (recorded messages, stored objects, KV store) through `stubs(env)`.
  */
-export type TestEnv = AppBindings & {
+export type TestEnv = RegisteredBindings & {
   DATABASE_URL: string
   [secret: string]: unknown
 }
@@ -588,8 +791,7 @@ function hyperdriveStub(connectionString: string): Hyperdrive {
  * process.env with .env.test-compatible defaults; pass `overrides` to change any of them.
  */
 export function createTestEnv(overrides: Partial<TestEnv> = {}): TestEnv {
-  const databaseUrl =
-    process.env.DATABASE_URL ?? 'postgresql://test:test@localhost:5433/rocketflare_test'
+  const databaseUrl = process.env.DATABASE_URL ?? 'postgresql://test:test@localhost:5433/app_test'
   const driver = process.env.DATABASE_DRIVER || 'postgres'
   const env: Record<string, unknown> = {
     RATE_LIMIT_KV: new MemoryKV() as unknown as KVNamespace,
@@ -600,16 +802,19 @@ export function createTestEnv(overrides: Partial<TestEnv> = {}): TestEnv {
     FILES: new MemoryR2Bucket() as unknown as R2Bucket,
     NOTIFICATIONS_HUB: new RecordingDurableObjectNamespace() as unknown as DurableObjectNamespace,
     AI: new RecordingAi() as unknown as Ai,
-    AGENT_RUN_WORKFLOW: new RecordingWorkflow() as unknown as Workflow,
+    AGENT_RUN_WORKFLOW: new RecordingRunEngine() as unknown as Workflow,
     APP_ENV: process.env.APP_ENV ?? 'development',
     APP_URL: process.env.APP_URL ?? 'http://localhost:3001',
-    APP_NAME: process.env.APP_NAME ?? 'Rocketflare Test',
+    APP_NAME: process.env.APP_NAME ?? 'Test App',
     RELEASE_VERSION: process.env.RELEASE_VERSION ?? 'test',
     LOG_LEVEL: process.env.LOG_LEVEL ?? 'silent',
-    EMAIL_FROM: process.env.EMAIL_FROM ?? 'Rocketflare Test <noreply@example.com>',
+    EMAIL_FROM: process.env.EMAIL_FROM ?? 'Test App <noreply@example.com>',
     TENANCY_MODE: process.env.TENANCY_MODE ?? 'multi',
     SIGNUP_MODE: process.env.SIGNUP_MODE ?? 'invite_only',
     TENANT_SCOPE_MODE: process.env.TENANT_SCOPE_MODE ?? 'off',
+    // The deployed `__Host-` cookie names on the test's http APP_URL, so a test (a plugin's too)
+    // reads the cookie it would in production; `security/session-cookie-scope` covers `port`.
+    DEV_COOKIE_SCOPE: process.env.DEV_COOKIE_SCOPE ?? 'host',
     DATABASE_DRIVER: driver,
     ...(process.env.NEON_LOCAL_PROXY ? { NEON_LOCAL_PROXY: process.env.NEON_LOCAL_PROXY } : {}),
   }
@@ -621,6 +826,45 @@ export function createTestEnv(overrides: Partial<TestEnv> = {}): TestEnv {
   return { ...env, ...overrides } as TestEnv
 }
 
+/**
+ * The hub the app builds over this env's `NOTIFICATIONS_HUB` (`null` without one): what a test puts
+ * in a hand-built `Realtime` when it reads the calls back from `stubs(env).hub`.
+ */
+export function testHub(env: TestEnv): RealtimeHub | null {
+  return cloudflareRealtime(env)
+}
+
+/**
+ * The run engine the app builds over this env's `AGENT_RUN_WORKFLOW` (`null` without it): what a
+ * test hands a run service that takes `platform.runs`, reading the calls back from
+ * `stubs(env).workflow`.
+ */
+export function testRuns(env: TestEnv): RunEngine | null {
+  return cloudflareRuns(env)
+}
+
+/**
+ * The lock store the app builds over a `MemoryKV` (what `RATE_LIMIT_KV` holds in a test env): for
+ * a test that seeds or reads the `op_lock:<key>` entries back from the KV.
+ */
+export function testLocks(kv: MemoryKV): Locks {
+  return kvLocks(kv)
+}
+
+/** The rate limiter the app builds over a `MemoryKV`: for a test that ages hits in the KV. */
+export function testRateLimiter(kv: MemoryKV): RateLimiter {
+  return kvRateLimiter(kv)
+}
+
+/**
+ * The env overrides that put a neutral model runtime where the `AI` binding goes, for a test (or an
+ * eval) that answers model calls with something other than the recording fake. `platform.ai` is
+ * the binding itself (`platform/cloudflare/ai.ts`), so it is exactly this runtime.
+ */
+export function withWorkersAi(runtime: ModelRuntime): Partial<TestEnv> {
+  return { AI: runtime as unknown as Ai }
+}
+
 /** Typed access to the in-memory stubs behind a `createTestEnv()` env. */
 export function stubs(env: TestEnv) {
   return {
@@ -629,7 +873,7 @@ export function stubs(env: TestEnv) {
     files: env.FILES as unknown as MemoryR2Bucket,
     hub: env.NOTIFICATIONS_HUB as unknown as RecordingDurableObjectNamespace,
     ai: env.AI as unknown as RecordingAi | undefined,
-    workflow: env.AGENT_RUN_WORKFLOW as unknown as RecordingWorkflow | undefined,
+    workflow: env.AGENT_RUN_WORKFLOW as unknown as RecordingRunEngine | undefined,
   }
 }
 

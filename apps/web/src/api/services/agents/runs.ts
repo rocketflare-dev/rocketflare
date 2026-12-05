@@ -5,7 +5,7 @@
  *                 agent, or the caller's `concurrencyKey`? return it, `deduplicated`) → the tenant's active-run cap (429 `agent_runs_limit`) and daily
  *                 spend (429 `ai_budget_exceeded`) → insert `queued` with the slot (the partial
  *                 unique index rejects a second active run in it → the existing one) →
- *                 `AGENT_RUN_WORKFLOW.create({ id: runId })` → store `instanceId`. No binding →
+ *                 `runs.create({ id: runId })` → store `instanceId`. No run engine →
  *                 `AgentRunsNotConfiguredError` (503) BEFORE any write. An `idempotencyKey` derives
  *                 the run id from (tenant, agent, key), so a second call — a redelivered job —
  *                 answers the run the first one started, whatever its status, `deduplicated`.
@@ -17,7 +17,7 @@
  *                 the row is the idempotency gate; a retried step re-claims, a settled row is a no-op.
  *   requestCancel — queued → `cancelled` outright; running → `cancelRequestedAt` (the run polls).
  *   reconcileRun — on read: an active row whose instance is `not_found|errored|terminated|complete`
- *                 is stale → settle it. `not_found` is an ANSWER, not an error; no binding → no-op.
+ *                 is stale → settle it. `not_found` is an ANSWER, not an error; no engine → no-op.
  *                 A caller with the run's log in hand passes `lastEventAt` and a recent row skips
  *                 the subrequest entirely — see RECONCILE_LIVENESS_MS.
  *   appendEvent — durable progress row + `entity.changed { entity: 'agent-run' }` nudge.
@@ -28,22 +28,23 @@
  *                 attempts (an ingest, a ledger write) runs once and replays its recorded result.
  * Every query carries the tenant predicate; `runId` alone is never trusted.
  */
+
+import { ERROR_CODES } from '@rocketflare/shared/errors'
 import type {
   AgentKey,
   AgentRun,
   AgentRunEvent,
   AgentRunEventType,
-} from '@rocketflare/shared/ai/agents'
+  RunSubject,
+} from '@rocketflare/shared/kit/agents'
 import {
   ACTIVE_RUN_STATUSES,
   AGENT_RESUME_EVENT,
   CLAIMABLE_RUN_STATUSES,
   isRunActive,
-} from '@rocketflare/shared/ai/agents'
-import { ERROR_CODES } from '@rocketflare/shared/errors'
+} from '@rocketflare/shared/kit/agents'
 import { and, asc, count, desc, eq, inArray, sql } from 'drizzle-orm'
-import type { AppConfig } from '../../../config'
-import { type Database, isUniqueViolation, rows } from '../../../db/client'
+import { isUniqueViolation, type KitDatabase, rows } from '../../../db/client'
 import {
   type AgentRunEventRow,
   type AgentRunInterruptRow,
@@ -51,9 +52,15 @@ import {
   agentRunEffects,
   agentRunEvents,
   agentRuns,
-  tenants,
-} from '../../../db/schema'
+} from '../../../db/schema/pkg/agents'
+import type { AgentsDatabase } from '../../../db/schema/pkg/agents-database'
+import { tenants } from '../../../db/schema/pkg/core'
+import { roleMatrixOf } from '../../../permissions/abilities'
+import type { PersonActor } from '../../../permissions/actor'
+import type { RoleMatrix } from '../../../permissions/roles'
+import type { RunEngine, RunStatus } from '../../../platform/types'
 import { traceIdForRun } from '../../observability/trace-ids'
+import type { CoreUnit } from '../../units'
 import {
   ApiError,
   BadRequestError,
@@ -61,15 +68,19 @@ import {
   ServiceUnavailableError,
   ValidationError,
 } from '../../utils/core/errors'
+import type { Logger } from '../../utils/core/logger'
 import { parseToolLoopCheckpoint, type ToolLoopCheckpoint } from '../ai/agent-loop'
 import { assertChainCapacity, resolveBudgetChain } from '../budgets'
 import { DomainUnavailableError, unitPlacement } from '../domain-settings'
 import { nudge, type Realtime, realtimeEvent } from '../realtime'
 import { recordRunSettled } from './audit'
 import { assertTenantDailyBudget } from './budget'
+import type { AgentsConfig } from './config'
+import { type AgentDirectory, agentOf } from './definition'
 import { TIMEOUT_REJECTION_NOTE } from './hitl'
 import { expireInterrupts, listInterrupts, resolveInterrupt } from './interrupts'
-import { getAgent, isAgentKey, unitOfAgent } from './registry'
+import { runActor } from './run-actor'
+import { nudgeSubject, subjectColumns, subjectOf } from './subject'
 
 /** `{ runId, tenantId }` — everything else is re-read from the row (a retry must not trust a message). */
 export interface AgentRunParams {
@@ -77,26 +88,12 @@ export interface AgentRunParams {
   tenantId: string
 }
 
-/** The slice of the `Workflow` binding the service uses; the test `RecordingWorkflow` satisfies it. */
-export interface AgentRunWorkflowBinding {
-  create(options: { id: string; params: AgentRunParams }): Promise<{ id: string }>
-  /**
-   * Up to 100 instances in one call. All or nothing — an id that already exists fails the
-   * whole call — so `enqueueRunBatch` falls back to `create()` per instance when it throws.
-   */
-  createBatch?(batch: { id: string; params: AgentRunParams }[]): Promise<{ id: string }[]>
-  get(id: string): Promise<{
-    status(): Promise<{ status: string; error?: { name: string; message: string } }>
-    /** Kills the instance mid-step — the escape hatch behind a forced cancel. */
-    terminate(): Promise<void>
-    /** Wakes a parked instance sitting on `step.waitForEvent`. */
-    sendEvent(event: { type: string; payload?: unknown }): Promise<void>
-  }>
-}
-
-export interface AgentRunsEnv {
-  AGENT_RUN_WORKFLOW?: AgentRunWorkflowBinding
-}
+/**
+ * The run engine as this service uses it: the platform's `runs` (`platform/types.ts`), typed by the
+ * agent run's params. `null` where the deployment has none — starting a run is then a 503, and
+ * every best-effort call on an instance is skipped. The test `RecordingWorkflow` satisfies it.
+ */
+export type AgentRunEngine = RunEngine<AgentRunParams>
 
 /** 503 `agent_runs_not_configured`: the Workflow binding is missing from the toml. */
 export class AgentRunsNotConfiguredError extends ServiceUnavailableError {
@@ -147,6 +144,7 @@ export function toAgentRun(row: AgentRunRow): AgentRun {
     parentRunId: row.parentRunId,
     domain: row.domain,
     visibility: row.visibility,
+    subject: subjectOf(row),
   }
 }
 
@@ -171,7 +169,7 @@ const ACTIVE = ACTIVE_RUN_STATUSES
 const CLAIMABLE = CLAIMABLE_RUN_STATUSES
 
 export async function getRun(
-  db: Database,
+  db: AgentsDatabase,
   tenantId: string,
   runId: string
 ): Promise<AgentRunRow | null> {
@@ -183,7 +181,7 @@ export async function getRun(
 
 /** The active run holding an exclusive slot (`''` = the agent's tenant-wide one), if any. */
 export async function findActiveRun(
-  db: Database,
+  db: AgentsDatabase,
   tenantId: string,
   agentKey: AgentKey,
   concurrencyKey = ''
@@ -200,6 +198,10 @@ export async function findActiveRun(
 }
 
 export interface EnqueueRunInput {
+  /** The app's agents (`registry.ts` `agentDirectory`): the definition, and the unit it is stamped with. */
+  agents: AgentDirectory
+  /** The app's units (`kit.units`): whether the agent's unit is on here, and its spend caps. */
+  units: readonly CoreUnit[]
   tenantId: string
   agentKey: AgentKey
   input: unknown
@@ -232,6 +234,13 @@ export interface EnqueueRunInput {
   parentRunId?: string
   /** A cap below the agent's own `meta.budget`: a child's share of its parent's remainder. */
   budget?: { maxTokens?: number; maxCostUsd?: number }
+  /**
+   * The record the run is about (`runSubjectSchema`, validated by the caller's contract). A label:
+   * stored, listed by and nudged on each state change, to the people who may see the run. It does
+   * not narrow the exclusive slot — pass `concurrencyKey: \`${type}:${id}\`` for one active run of
+   * this agent per record.
+   */
+  subject?: RunSubject | null
 }
 
 export interface EnqueueRunResult {
@@ -295,7 +304,7 @@ function isInstanceExistsError(err: unknown): boolean {
 }
 
 /** Runs the tenant has queued, running or parked — what the concurrency cap counts. */
-export async function countActiveRuns(db: Database, tenantId: string): Promise<number> {
+export async function countActiveRuns(db: AgentsDatabase, tenantId: string): Promise<number> {
   const [row] = await db
     .select({ n: count() })
     .from(agentRuns)
@@ -307,7 +316,7 @@ export async function countActiveRuns(db: Database, tenantId: string): Promise<n
  * A suspended organisation starts no runs, whoever asks — a route, a plugin, an event trigger.
  * 403 `tenant_suspended`, the refusal its members get at sign-in; a missing tenant reads the same.
  */
-export async function assertTenantActive(db: Database, tenantId: string): Promise<void> {
+export async function assertTenantActive(db: KitDatabase, tenantId: string): Promise<void> {
   const tenant = await db.query.tenants.findFirst({
     columns: { status: true },
     where: eq(tenants.id, tenantId),
@@ -322,9 +331,15 @@ export async function assertTenantActive(db: Database, tenantId: string): Promis
  * person, a trigger, a cron, a parent run. Answers where the run lands: the `visibility` its row is
  * stamped with, from the unit's access mode now.
  */
-async function assertUnitOn(db: Database, tenantId: string, agentKey: string) {
-  const unitId = unitOfAgent(agentKey)
-  const placement = await unitPlacement(db, tenantId, unitId)
+async function assertUnitOn(
+  db: KitDatabase,
+  units: readonly CoreUnit[],
+  agents: AgentDirectory,
+  tenantId: string,
+  agentKey: string
+) {
+  const unitId = agents.unitOf(agentKey)
+  const placement = await unitPlacement(db, units, tenantId, unitId)
   if (!placement.enabled) throw new DomainUnavailableError(unitId)
   return placement
 }
@@ -337,13 +352,15 @@ async function assertUnitOn(db: Database, tenantId: string, agentKey: string) {
  * few, which is fine for a brake.
  */
 async function assertCapacity(
-  db: Database,
-  cfg: AppConfig,
+  db: AgentsDatabase,
+  cfg: AgentsConfig,
+  agents: AgentDirectory,
+  units: readonly CoreUnit[],
   tenantId: string,
   agentKey: AgentKey,
   adding: number
 ) {
-  const chain = await resolveBudgetChain(db, cfg, tenantId, agentKey)
+  const chain = await resolveBudgetChain(db, cfg, agents, units, tenantId, agentKey)
   await assertChainCapacity(db, chain, tenantId, adding, async () => {
     const active = await countActiveRuns(db, tenantId)
     if (active + adding > cfg.AGENT_MAX_ACTIVE_RUNS_PER_TENANT) {
@@ -368,18 +385,23 @@ async function assertCapacity(
  * row under the derived id would answer every retry with "deduplicated" and the work would never run.
  */
 export async function enqueueRun(
-  db: Database,
-  cfg: AppConfig,
-  env: AgentRunsEnv,
+  db: AgentsDatabase,
+  cfg: AgentsConfig,
+  runs: AgentRunEngine | null,
   input: EnqueueRunInput
 ): Promise<EnqueueRunResult> {
-  const workflow = env.AGENT_RUN_WORKFLOW
-  if (!workflow) throw new AgentRunsNotConfiguredError()
-  const agent = getAgent(input.agentKey)
+  if (!runs) throw new AgentRunsNotConfiguredError()
+  const agent = agentOf(input.agents, input.agentKey)
   const parsed = agent.meta.inputSchema.safeParse(input.input)
   if (!parsed.success) throw new ValidationError(parsed.error.issues, 'Invalid agent input')
   await assertTenantActive(db, input.tenantId)
-  const placement = await assertUnitOn(db, input.tenantId, input.agentKey)
+  const placement = await assertUnitOn(
+    db,
+    input.units,
+    input.agents,
+    input.tenantId,
+    input.agentKey
+  )
   const concurrencyKey = input.parentRunId
     ? (input.concurrencyKey ?? null)
     : (input.concurrencyKey ?? (agent.meta.exclusive ? '' : null))
@@ -391,7 +413,7 @@ export async function enqueueRun(
     const existing = await getRun(db, input.tenantId, runId)
     if (existing) {
       return {
-        run: await ensureInstance(db, workflow, existing, input.tenantId),
+        run: await ensureInstance(db, runs, existing, input.tenantId),
         deduplicated: true,
       }
     }
@@ -400,7 +422,7 @@ export async function enqueueRun(
     const existing = await findActiveRun(db, input.tenantId, input.agentKey, concurrencyKey)
     if (existing) return { run: existing, deduplicated: true }
   }
-  await assertCapacity(db, cfg, input.tenantId, input.agentKey, 1)
+  await assertCapacity(db, cfg, input.agents, input.units, input.tenantId, input.agentKey, 1)
 
   let row: AgentRunRow | undefined
   try {
@@ -421,10 +443,11 @@ export async function enqueueRun(
         requestedByUserId: input.userId,
         inputFromRequester: input.inputFromRequester === true && input.userId !== null,
         agentVersion: agentVersionOf(agent.meta),
-        domain: unitOfAgent(input.agentKey),
+        domain: input.agents.unitOf(input.agentKey),
         visibility: placement.visibility,
         parentRunId: input.parentRunId ?? null,
         budget: input.budget ?? null,
+        ...subjectColumns(input.subject),
         ...(input.trigger && {
           triggerEvent: input.trigger.event,
           triggerEventId: input.trigger.eventId,
@@ -446,7 +469,7 @@ export async function enqueueRun(
   if (!row) throw new Error('agent_runs: insert returned no row')
 
   try {
-    const instance = await workflow.create({
+    const instance = await runs.create({
       id: row.id,
       params: { runId: row.id, tenantId: input.tenantId },
     })
@@ -471,6 +494,7 @@ export async function enqueueRun(
     }
   }
   nudgeRun(input.realtime, input.tenantId, row.id)
+  nudgeSubject(db, input.realtime, row, roleMatrixOf(input.units))
   return { run: row, deduplicated: false }
 }
 
@@ -479,15 +503,15 @@ export async function enqueueRun(
  * is the run id, so a racing creator makes the platform answer "already exists", which is success.
  */
 async function ensureInstance(
-  db: Database,
-  workflow: AgentRunWorkflowBinding,
+  db: AgentsDatabase,
+  runs: AgentRunEngine,
   row: AgentRunRow,
   tenantId: string
 ): Promise<AgentRunRow> {
   if (row.instanceId || row.status !== 'queued') return row
   let instanceId = row.id
   try {
-    instanceId = (await workflow.create({ id: row.id, params: { runId: row.id, tenantId } })).id
+    instanceId = (await runs.create({ id: row.id, params: { runId: row.id, tenantId } })).id
   } catch (err) {
     if (!isInstanceExistsError(err)) throw err
   }
@@ -495,7 +519,7 @@ async function ensureInstance(
 }
 
 async function storeInstanceId(
-  db: Database,
+  db: AgentsDatabase,
   tenantId: string,
   runId: string,
   instanceId: string
@@ -509,6 +533,10 @@ async function storeInstanceId(
 }
 
 export interface EnqueueBatchInput {
+  /** As `EnqueueRunInput.agents`. */
+  agents: AgentDirectory
+  /** As `EnqueueRunInput.units`. */
+  units: readonly CoreUnit[]
   tenantId: string
   agentKey: AgentKey
   inputs: unknown[]
@@ -543,14 +571,13 @@ export interface EnqueueBatchResult {
  *    and only the rows whose `create()` really fails are settled `failed`
  */
 export async function enqueueRunBatch(
-  db: Database,
-  cfg: AppConfig,
-  env: AgentRunsEnv,
+  db: AgentsDatabase,
+  cfg: AgentsConfig,
+  runs: AgentRunEngine | null,
   input: EnqueueBatchInput
 ): Promise<EnqueueBatchResult> {
-  const workflow = env.AGENT_RUN_WORKFLOW
-  if (!workflow) throw new AgentRunsNotConfiguredError()
-  const agent = getAgent(input.agentKey)
+  if (!runs) throw new AgentRunsNotConfiguredError()
+  const agent = agentOf(input.agents, input.agentKey)
   if (agent.meta.exclusive) throw new AgentExclusiveError(input.agentKey)
 
   const batchId = crypto.randomUUID()
@@ -573,8 +600,22 @@ export async function enqueueRunBatch(
   })
   if (valid.length === 0) return { batchId, items }
   await assertTenantActive(db, input.tenantId)
-  const placement = await assertUnitOn(db, input.tenantId, input.agentKey)
-  await assertCapacity(db, cfg, input.tenantId, input.agentKey, valid.length)
+  const placement = await assertUnitOn(
+    db,
+    input.units,
+    input.agents,
+    input.tenantId,
+    input.agentKey
+  )
+  await assertCapacity(
+    db,
+    cfg,
+    input.agents,
+    input.units,
+    input.tenantId,
+    input.agentKey,
+    valid.length
+  )
 
   const ids = valid.map(() => crypto.randomUUID())
   const inserted = await db
@@ -590,7 +631,7 @@ export async function enqueueRunBatch(
         requestedByUserId: input.userId,
         inputFromRequester: input.inputFromRequester === true && input.userId !== null,
         agentVersion: agentVersionOf(agent.meta),
-        domain: unitOfAgent(input.agentKey),
+        domain: input.agents.unitOf(input.agentKey),
         visibility: placement.visibility,
         batchId,
       }))
@@ -609,9 +650,9 @@ export async function enqueueRunBatch(
     params: { runId: row.id, tenantId: input.tenantId },
   })
   let started: Map<string, string> | null = null
-  if (workflow.createBatch) {
+  if (runs.createBatch) {
     try {
-      const instances = await workflow.createBatch(rowsInOrder.map(e => params(e.row)))
+      const instances = await runs.createBatch(rowsInOrder.map(e => params(e.row)))
       started = new Map(rowsInOrder.map((e, i) => [e.row.id, instances[i]?.id ?? e.row.id]))
     } catch {
       // All or nothing: find out which ones cannot start, one at a time, below.
@@ -623,7 +664,7 @@ export async function enqueueRunBatch(
     let failure: string | null = null
     if (!instanceId) {
       try {
-        instanceId = (await workflow.create(params(entry.row))).id
+        instanceId = (await runs.create(params(entry.row))).id
       } catch (err) {
         if (isInstanceExistsError(err)) instanceId = entry.row.id
         else failure = errorMessage(err)
@@ -653,7 +694,7 @@ export async function enqueueRunBatch(
  * earlier attempt) — the caller skips.
  */
 export async function claimRun(
-  db: Database,
+  db: AgentsDatabase,
   tenantId: string,
   runId: string
 ): Promise<AgentRunRow | null> {
@@ -680,11 +721,18 @@ export async function claimRun(
  * lifecycle timestamp is the DATABASE clock (`now()`), like `startedAt` in `claimRun`: a Workflow
  * isolate's `Date` can sit behind Postgres, and `finishedAt < startedAt` is not a row we want.
  */
+/**
+ * Who settles a run, for its `run.settled` row: a person who cancelled it, or `null` for the run
+ * engine itself — recorded as the run's unit, on behalf of its requester (`runActor`).
+ */
+export type RunSettler = PersonActor | null
+
 async function settle(
-  db: Database,
+  db: AgentsDatabase,
   tenantId: string,
   runId: string,
-  patch: Partial<Pick<AgentRunRow, 'status' | 'output' | 'error'>>
+  patch: Partial<Pick<AgentRunRow, 'status' | 'output' | 'error'>>,
+  settledBy: RunSettler
 ): Promise<AgentRunRow | null> {
   // The settle and its audit row commit together: a settled run is never missing from the record.
   return db.transaction(async tx => {
@@ -701,21 +749,29 @@ async function settle(
         )
       )
       .returning()
-    if (row) await recordRunSettled(tx, row)
+    if (row) await recordRunSettled(tx, row, settledBy ?? runActor(row, undefined))
     return row ?? null
   })
 }
 
-export function finishRun(db: Database, tenantId: string, runId: string, output: unknown) {
-  return settle(db, tenantId, runId, { status: 'succeeded', output, error: null })
+/** Settle `succeeded`, recorded as the run engine (`RunSettler`). */
+export function finishRun(db: AgentsDatabase, tenantId: string, runId: string, output: unknown) {
+  return settle(db, tenantId, runId, { status: 'succeeded', output, error: null }, null)
 }
 
-export function failRun(db: Database, tenantId: string, runId: string, error: string) {
-  return settle(db, tenantId, runId, { status: 'failed', error: error.slice(0, 2000) })
+/** Settle `failed`, recorded as the run engine (`RunSettler`). */
+export function failRun(db: AgentsDatabase, tenantId: string, runId: string, error: string) {
+  return settle(db, tenantId, runId, { status: 'failed', error: error.slice(0, 2000) }, null)
 }
 
-export function cancelRun(db: Database, tenantId: string, runId: string) {
-  return settle(db, tenantId, runId, { status: 'cancelled', error: null })
+/** Settle `cancelled`: by the person who cancelled it, or `null` for the run engine. */
+export function cancelRun(
+  db: AgentsDatabase,
+  tenantId: string,
+  runId: string,
+  settledBy: RunSettler = null
+) {
+  return settle(db, tenantId, runId, { status: 'cancelled', error: null }, settledBy)
 }
 
 /**
@@ -730,7 +786,7 @@ export function cancelRun(db: Database, tenantId: string, runId: string) {
  * most likely — and the caller reports what the row says rather than what it intended.
  */
 export async function parkRun(
-  db: Database,
+  db: AgentsDatabase,
   tenantId: string,
   runId: string
 ): Promise<AgentRunRow | null> {
@@ -757,7 +813,7 @@ export async function parkRun(
  * Null means the row was not parked: 409 `run_not_awaiting_input`.
  */
 export async function resumeRun(
-  db: Database,
+  db: AgentsDatabase,
   tenantId: string,
   runId: string
 ): Promise<AgentRunRow | null> {
@@ -794,16 +850,20 @@ export async function resumeRun(
  *   stop the row being settled — the row is the truth.
  */
 export async function requestCancel(
-  db: Database,
+  db: AgentsDatabase,
   tenantId: string,
   runId: string,
-  realtime?: Realtime,
-  env?: AgentRunsEnv
+  realtime: Realtime | undefined,
+  runs: AgentRunEngine | null,
+  /** The person cancelling, or `null` for the kit (a suspension): what `run.settled` records. */
+  settledBy: RunSettler,
+  /** The app's role matrix (`roleMatrixOf(units)`): who hears the run's subject change. */
+  roles: RoleMatrix<string>
 ): Promise<AgentRunRow | null> {
-  const result = await requestCancelOne(db, tenantId, runId, realtime, env)
+  const result = await requestCancelOne(db, tenantId, runId, realtime, runs, settledBy, roles)
   // A child cancelled before its instance ran ends no Workflow, so nothing else wakes its parent.
-  if (result?.parentRunId && !isRunActive(result.status) && env) {
-    await wakeParent(db, env, tenantId, result.parentRunId, realtime)
+  if (result?.parentRunId && !isRunActive(result.status)) {
+    await wakeParent(db, runs, tenantId, result.parentRunId, realtime)
   }
   // A cancel cascades to the run's children (`ctx.spawn`), and through this same call to theirs.
   const children = await db
@@ -811,17 +871,53 @@ export async function requestCancel(
     .from(agentRuns)
     .where(and(eq(agentRuns.tenantId, tenantId), eq(agentRuns.parentRunId, runId)))
   for (const child of children) {
-    if (isRunActive(child.status)) await requestCancel(db, tenantId, child.id, realtime, env)
+    if (isRunActive(child.status)) {
+      await requestCancel(db, tenantId, child.id, realtime, runs, settledBy, roles)
+    }
   }
   return result
 }
 
+/**
+ * A suspended organisation's queued and parked runs settle `cancelled` (`kitAgentsUnit`'s
+ * `onTenantSuspended`); a running one stops at its next cancel poll. Best effort per run — a run
+ * that cannot be cancelled is logged and the next tried, the runtime re-checks the tenant anyway
+ * — but a failure to READ them throws, and fails the suspend.
+ */
+export async function cancelIdleRuns(
+  db: AgentsDatabase,
+  tenantId: string,
+  deps: {
+    runs: AgentRunEngine | null
+    realtime: Realtime | undefined
+    logger: Pick<Logger, 'warn'>
+    /** The app's role matrix: who hears a cancelled run's subject change. */
+    roles: RoleMatrix<string>
+  }
+): Promise<void> {
+  const idle = await db
+    .select({ id: agentRuns.id })
+    .from(agentRuns)
+    .where(
+      and(eq(agentRuns.tenantId, tenantId), inArray(agentRuns.status, ['queued', 'awaiting_input']))
+    )
+  for (const run of idle) {
+    try {
+      await requestCancel(db, tenantId, run.id, deps.realtime, deps.runs, null, deps.roles)
+    } catch (err) {
+      deps.logger.warn({ err, tenantId, runId: run.id }, 'suspend: could not cancel a run')
+    }
+  }
+}
+
 async function requestCancelOne(
-  db: Database,
+  db: AgentsDatabase,
   tenantId: string,
   runId: string,
-  realtime?: Realtime,
-  env?: AgentRunsEnv
+  realtime: Realtime | undefined,
+  runs: AgentRunEngine | null,
+  settledBy: RunSettler,
+  roles: RoleMatrix<string>
 ): Promise<AgentRunRow | null> {
   const row = await getRun(db, tenantId, runId)
   if (!row) return null
@@ -841,7 +937,7 @@ async function requestCancelOne(
           )
         )
         .returning()
-      if (settled) await recordRunSettled(tx, settled)
+      if (settled) await recordRunSettled(tx, settled, settledBy ?? runActor(settled, undefined))
       return settled
     })
     if (row.status === 'awaiting_input') {
@@ -849,10 +945,11 @@ async function requestCancelOne(
       // has to be woken or it holds its seven-day `waitForEvent` for nothing — it wakes, reads a
       // settled row and exits. Both are best-effort: the ROW is the truth.
       await expireInterrupts(db, tenantId, runId, realtime)
-      await sendResumeEvent(env, updated ?? row, { interruptId: null })
+      await sendResumeEvent(runs, updated ?? row, { interruptId: null })
     }
     if (updated) await recordOutOfBandSettle(db, updated, 'cancel_requested', realtime)
     nudgeRun(realtime, tenantId, runId)
+    nudgeSubject(db, realtime, updated ?? row, roles)
     return updated ?? getRun(db, tenantId, runId)
   }
   if (row.status !== 'running') return row
@@ -861,10 +958,11 @@ async function requestCancelOne(
   // restarted, the isolate evicted), so there is no poll to wait for — cancel it now, as a force
   // would. A retried attempt that does turn up finds it settled and claims nothing.
   if (Date.now() - (await lastSignOfLife(db, row)).getTime() > ATTEMPT_DEAD_MS) {
-    await terminateInstance(env, row)
-    const settled = await cancelRun(db, tenantId, runId)
+    await terminateInstance(runs, row)
+    const settled = await cancelRun(db, tenantId, runId, settledBy)
     if (settled) await recordOutOfBandSettle(db, settled, 'no_live_attempt', realtime)
     nudgeRun(realtime, tenantId, runId)
+    nudgeSubject(db, realtime, settled ?? row, roles)
     return settled ?? getRun(db, tenantId, runId)
   }
 
@@ -875,13 +973,15 @@ async function requestCancelOne(
       .where(and(eq(agentRuns.id, runId), eq(agentRuns.tenantId, tenantId)))
       .returning()
     nudgeRun(realtime, tenantId, runId)
+    nudgeSubject(db, realtime, updated ?? row, roles)
     return updated ?? row
   }
 
-  await terminateInstance(env, row)
-  const forced = await cancelRun(db, tenantId, runId)
+  await terminateInstance(runs, row)
+  const forced = await cancelRun(db, tenantId, runId, settledBy)
   if (forced) await recordOutOfBandSettle(db, forced, 'forced', realtime)
   nudgeRun(realtime, tenantId, runId)
+  nudgeSubject(db, realtime, forced ?? row, roles)
   return forced ?? row
 }
 
@@ -892,7 +992,7 @@ async function requestCancelOne(
 export const ATTEMPT_DEAD_MS = 12 * 60 * 1000
 
 /** The newest of the row's own update and its newest event: what a live attempt keeps moving. */
-async function lastSignOfLife(db: Database, row: AgentRunRow): Promise<Date> {
+async function lastSignOfLife(db: AgentsDatabase, row: AgentRunRow): Promise<Date> {
   const [latest] = await db
     .select({ at: agentRunEvents.at })
     .from(agentRunEvents)
@@ -913,7 +1013,7 @@ async function lastSignOfLife(db: Database, row: AgentRunRow): Promise<Date> {
  * Best-effort: the ROW is the truth, so a failed append is logged by the caller's absence of it.
  */
 async function recordOutOfBandSettle(
-  db: Database,
+  db: AgentsDatabase,
   run: AgentRunRow,
   reason: 'cancel_requested' | 'forced' | 'no_live_attempt' | 'reconciled',
   realtime?: Realtime
@@ -932,10 +1032,10 @@ async function recordOutOfBandSettle(
 }
 
 /** Best-effort kill of the run's Workflow instance. Every failure is ignored on purpose. */
-async function terminateInstance(env: AgentRunsEnv | undefined, run: AgentRunRow): Promise<void> {
-  if (!env?.AGENT_RUN_WORKFLOW || !run.instanceId) return
+async function terminateInstance(runs: AgentRunEngine | null, run: AgentRunRow): Promise<void> {
+  if (!runs || !run.instanceId) return
   try {
-    await (await env.AGENT_RUN_WORKFLOW.get(run.instanceId)).terminate()
+    await (await runs.get(run.instanceId)).terminate()
   } catch {
     // Already terminated, already finished, or gone with the local dev server: settle anyway.
   }
@@ -945,13 +1045,13 @@ async function terminateInstance(env: AgentRunsEnv | undefined, run: AgentRunRow
 
 /** Best-effort wake of a parked instance. Returns false when it could not be delivered. */
 async function sendResumeEvent(
-  env: AgentRunsEnv | undefined,
+  runs: AgentRunEngine | null,
   run: AgentRunRow,
   payload: { interruptId: string | null }
 ): Promise<boolean> {
-  if (!env?.AGENT_RUN_WORKFLOW || !run.instanceId) return false
+  if (!runs || !run.instanceId) return false
   try {
-    const instance = await env.AGENT_RUN_WORKFLOW.get(run.instanceId)
+    const instance = await runs.get(run.instanceId)
     await instance.sendEvent({ type: AGENT_RESUME_EVENT, payload })
     return true
   } catch {
@@ -989,14 +1089,13 @@ export function nextInstanceId(runId: string, current: string | null): string {
  * stays `unique()`, so a probe still maps back 1:1.
  */
 export async function nudgeOrRestartInstance(
-  db: Database,
-  env: AgentRunsEnv,
+  db: AgentsDatabase,
+  runs: AgentRunEngine | null,
   run: AgentRunRow,
   payload: { interruptId: string | null }
 ): Promise<AgentRunRow> {
-  const workflow = env.AGENT_RUN_WORKFLOW
-  if (!workflow) return run
-  if (run.instanceId && (await sendResumeEvent(env, run, payload))) return run
+  if (!runs) return run
+  if (run.instanceId && (await sendResumeEvent(runs, run, payload))) return run
 
   // Either there was no instance to send to, or it is gone. Seed a fresh one from the ROW — never
   // from a message — and try a couple of ids in case an earlier attempt already made one.
@@ -1004,7 +1103,7 @@ export async function nudgeOrRestartInstance(
   let candidate = nextInstanceId(run.id, run.instanceId)
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
-      const instance = await workflow.create({
+      const instance = await runs.create({
         id: candidate,
         params: { runId: run.id, tenantId: run.tenantId },
       })
@@ -1035,24 +1134,30 @@ export async function nudgeOrRestartInstance(
  * milliseconds.
  */
 export async function expireParkedRun(
-  db: Database,
+  db: AgentsDatabase,
   run: AgentRunRow,
+  /** The app's role matrix (`roleMatrixOf(units)`): who hears the run's subject change. */
+  roles: RoleMatrix<string>,
   realtime?: Realtime,
   now: Date = new Date(),
-  /** The Workflow binding, which `onTimeout: 'reject'` needs to wake the run it answered. */
-  env?: AgentRunsEnv
+  /**
+   * The run engine, which `onTimeout: 'reject'` needs to wake the run it answered, and the app's
+   * agents, where that policy is declared. Without it the asks expire and the run cancels.
+   */
+  wake?: { runs: AgentRunEngine | null; agents: AgentDirectory }
 ): Promise<AgentRunRow> {
   if (run.status !== 'awaiting_input') return run
   const pending = await listInterrupts(db, run.tenantId, run.id, 'pending')
   if (pending.length === 0) return run
   // One ask without a deadline, or one still in date, is a run that is legitimately waiting.
   if (pending.some(row => !row.expiresAt || row.expiresAt.getTime() > now.getTime())) return run
-  if (isAgentKey(run.agentKey) && getAgent(run.agentKey).meta.hitl?.onTimeout === 'reject' && env) {
-    return rejectExpiredAsks(db, env, run, pending, realtime)
+  if (wake && wake.agents.get(run.agentKey)?.meta.hitl?.onTimeout === 'reject') {
+    return rejectExpiredAsks(db, wake.runs, run, pending, realtime)
   }
   await expireInterrupts(db, run.tenantId, run.id, realtime)
   const settled = (await cancelRun(db, run.tenantId, run.id)) ?? run
   nudgeRun(realtime, run.tenantId, run.id)
+  nudgeSubject(db, realtime, settled, roles)
   return settled
 }
 
@@ -1062,8 +1167,8 @@ export async function expireParkedRun(
  * child's settle and by the sweeper; safe to call twice (the second finds nothing parked).
  */
 export async function wakeParent(
-  db: Database,
-  env: AgentRunsEnv,
+  db: AgentsDatabase,
+  runs: AgentRunEngine | null,
   tenantId: string,
   parentRunId: string,
   realtime?: Realtime
@@ -1081,7 +1186,7 @@ export async function wakeParent(
   const resumed = await resumeRun(db, tenantId, parentRunId)
   if (!resumed) return false
   nudgeRun(realtime, tenantId, parentRunId)
-  await nudgeOrRestartInstance(db, env, resumed, { interruptId: null })
+  await nudgeOrRestartInstance(db, runs, resumed, { interruptId: null })
   return true
 }
 
@@ -1091,8 +1196,8 @@ export async function wakeParent(
  * gate whose `onReject` is `tell_model` tells the model, any other ask cancels the run.
  */
 async function rejectExpiredAsks(
-  db: Database,
-  env: AgentRunsEnv,
+  db: AgentsDatabase,
+  runs: AgentRunEngine | null,
   run: AgentRunRow,
   asks: AgentRunInterruptRow[],
   realtime?: Realtime
@@ -1105,6 +1210,7 @@ async function rejectExpiredAsks(
       status: 'cancelled',
       payload: { note: TIMEOUT_REJECTION_NOTE },
       resolvedByUserId: null,
+      resolvedBy: null,
       realtime,
     })
     if (!rejected) continue
@@ -1126,7 +1232,7 @@ async function rejectExpiredAsks(
   const resumed = await resumeRun(db, run.tenantId, run.id)
   if (!resumed) return (await getRun(db, run.tenantId, run.id)) ?? run
   nudgeRun(realtime, run.tenantId, run.id)
-  return nudgeOrRestartInstance(db, env, resumed, { interruptId: asks[0]?.id ?? null })
+  return nudgeOrRestartInstance(db, runs, resumed, { interruptId: asks[0]?.id ?? null })
 }
 
 /**
@@ -1134,7 +1240,7 @@ async function rejectExpiredAsks(
  * run makes between turns.
  */
 export async function isCancelRequested(
-  db: Database,
+  db: AgentsDatabase,
   tenantId: string,
   runId: string
 ): Promise<boolean> {
@@ -1193,7 +1299,7 @@ export const RECONCILE_LIVENESS_MS = 30_000
  * detected up to {@link RECONCILE_LIVENESS_MS} later than it would have been.
  */
 async function reconciled(
-  db: Database,
+  db: AgentsDatabase,
   run: AgentRunRow,
   settled: AgentRunRow | null
 ): Promise<AgentRunRow> {
@@ -1203,18 +1309,18 @@ async function reconciled(
 }
 
 export async function reconcileRun(
-  db: Database,
-  env: AgentRunsEnv,
+  db: AgentsDatabase,
+  runs: AgentRunEngine | null,
   run: AgentRunRow,
   options: { lastEventAt?: Date | null } = {}
 ): Promise<AgentRunRow> {
   if (run.status !== 'queued' && run.status !== 'running') return run
   const lastEventAt = options.lastEventAt
   if (lastEventAt && Date.now() - lastEventAt.getTime() < RECONCILE_LIVENESS_MS) return run
-  if (!env.AGENT_RUN_WORKFLOW || !run.instanceId) return run
-  let status: Awaited<ReturnType<Awaited<ReturnType<AgentRunWorkflowBinding['get']>>['status']>>
+  if (!runs || !run.instanceId) return run
+  let status: RunStatus
   try {
-    status = await (await env.AGENT_RUN_WORKFLOW.get(run.instanceId)).status()
+    status = await (await runs.get(run.instanceId)).status()
   } catch (err) {
     if (!isMissingInstanceError(err)) return run
     return reconciled(
@@ -1257,19 +1363,37 @@ export async function reconcileRun(
  * Never settles a run the runtime still holds: a slow step is `running`, a park is `waiting`.
  */
 export async function sweepRun(
-  db: Database,
-  env: AgentRunsEnv,
+  db: AgentsDatabase,
+  runs: AgentRunEngine | null,
   run: AgentRunRow,
-  options: { lastEventAt?: Date | null; realtime?: Realtime } = {}
+  options: {
+    agents: AgentDirectory
+    /** The app's role matrix: who hears the run's subject change. */
+    roles: RoleMatrix<string>
+    lastEventAt?: Date | null
+    realtime?: Realtime
+  }
 ): Promise<{ run: AgentRunRow; action: 'none' | 'dispatched' | 'settled' }> {
-  if (run.status === 'queued' && !run.instanceId && env.AGENT_RUN_WORKFLOW) {
-    const row = await ensureInstance(db, env.AGENT_RUN_WORKFLOW, run, run.tenantId)
+  if (run.status === 'queued' && !run.instanceId && runs) {
+    const row = await ensureInstance(db, runs, run, run.tenantId)
     return { run: row, action: row.instanceId ? 'dispatched' : 'none' }
   }
-  const reconciled = await reconcileRun(db, env, run, { lastEventAt: options.lastEventAt })
-  const settled = await expireParkedRun(db, reconciled, options.realtime, new Date(), env)
+  const reconciled = await reconcileRun(db, runs, run, { lastEventAt: options.lastEventAt })
+  const settled = await expireParkedRun(
+    db,
+    reconciled,
+    options.roles,
+    options.realtime,
+    new Date(),
+    {
+      runs,
+      agents: options.agents,
+    }
+  )
   if (settled.status === run.status) return { run: settled, action: 'none' }
   nudgeRun(options.realtime, run.tenantId, run.id)
+  // A park the sweep expired has nudged its subject already (`expireParkedRun`).
+  if (reconciled.status !== run.status) nudgeSubject(db, options.realtime, settled, options.roles)
   return { run: settled, action: 'settled' }
 }
 
@@ -1297,7 +1421,11 @@ export function nudgeInterrupts(
 }
 
 /** `max(seq)` for a run — the writer continues numbering from here across attempts. */
-export async function lastEventSeq(db: Database, tenantId: string, runId: string): Promise<number> {
+export async function lastEventSeq(
+  db: AgentsDatabase,
+  tenantId: string,
+  runId: string
+): Promise<number> {
   const [row] = await db
     .select({ max: sql<number | null>`max(${agentRunEvents.seq})` })
     .from(agentRunEvents)
@@ -1306,7 +1434,7 @@ export async function lastEventSeq(db: Database, tenantId: string, runId: string
 }
 
 export async function appendEvent(
-  db: Database,
+  db: AgentsDatabase,
   input: {
     tenantId: string
     runId: string
@@ -1343,7 +1471,7 @@ export async function appendEvent(
  * It is not the hot path: the emitter's counter is still what a step uses for its own stream.
  */
 export async function appendEventAtomic(
-  db: Database,
+  db: AgentsDatabase,
   input: {
     tenantId: string
     runId: string
@@ -1378,7 +1506,7 @@ export async function appendEventAtomic(
 }
 
 export async function listEvents(
-  db: Database,
+  db: AgentsDatabase,
   tenantId: string,
   runId: string
 ): Promise<AgentRunEventRow[]> {
@@ -1398,7 +1526,7 @@ export async function listEvents(
  * existed. Never widen this to a throw.
  */
 export async function loadCheckpoint(
-  db: Database,
+  db: AgentsDatabase,
   tenantId: string,
   runId: string
 ): Promise<ToolLoopCheckpoint | null> {
@@ -1412,7 +1540,7 @@ export async function loadCheckpoint(
 
 /** Store the resume point. Only ever writes to an ACTIVE row — a settled run stays settled. */
 export async function saveCheckpoint(
-  db: Database,
+  db: AgentsDatabase,
   tenantId: string,
   runId: string,
   checkpoint: ToolLoopCheckpoint
@@ -1439,7 +1567,7 @@ export async function saveCheckpoint(
  * so return ids and scalars, never rows with dates in them.
  */
 export async function runOnce<T>(
-  db: Database,
+  db: AgentsDatabase,
   tenantId: string,
   runId: string,
   key: string,
@@ -1469,7 +1597,7 @@ export async function runOnce<T>(
  * jsonb `true` while reading as though the work were replayable; it is not — it already happened.
  */
 export async function claimEffect(
-  db: Database,
+  db: AgentsDatabase,
   tenantId: string,
   runId: string,
   key: string
@@ -1484,7 +1612,7 @@ export async function claimEffect(
 
 /** Wrapped so `null`/`undefined` results are distinguishable from "not recorded". */
 async function readEffect<T>(
-  db: Database,
+  db: AgentsDatabase,
   tenantId: string,
   runId: string,
   key: string

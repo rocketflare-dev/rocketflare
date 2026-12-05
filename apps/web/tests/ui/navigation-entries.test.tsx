@@ -6,13 +6,11 @@
 import { BeakerIcon } from '@heroicons/react/24/outline'
 import { screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
+// The published pure list: the kit's entries from the app's assembly, as a plugin calls it.
+import { navigationEntries } from '@/plugins/api/ui'
 import type { AnyUiPlugin } from '@/plugins/types'
 import type { NavGuard } from '@/ui/hooks/useNavGuard'
-import {
-  type NavigationEntry,
-  navigationEntries,
-  useNavigationEntries,
-} from '@/ui/hooks/useNavigationEntries'
+import { type NavigationEntry, useNavigationEntries } from '@/ui/hooks/useNavigationEntries'
 import { makeSession, makeTenant, renderWithProviders } from './helpers/renderWithProviders'
 
 const LAB_GUARD: NavGuard = { action: 'read', subject: 'Lab' }

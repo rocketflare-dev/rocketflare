@@ -14,16 +14,16 @@
 import { McpServer, type ScopeChallengeHandler } from '@modelcontextprotocol/server'
 import type { McpCallOutcome } from '@rocketflare/shared/mcp'
 import type { PinoLogger } from 'hono-pino'
-import type { AppConfig } from '../../../config'
-import type { Database } from '../../../db/client'
-import { mcpToolCalls } from '../../../db/schema'
-import { checkRateLimit, type RateLimitKv } from '../../middleware/rate-limit'
+import { mcpToolCalls } from '../../../db/schema/pkg/mcp'
+import type { McpDatabase } from '../../../db/schema/pkg/mcp-database'
+import type { RateLimiter } from '../../../platform/types'
 import type { Tracer } from '../../observability/tracer'
 import { isApiError } from '../../utils/core/errors'
 import type { Defer } from '../../utils/routes/route-helpers'
-import { mcpToolProfile } from '../agents/tools/surfaces'
 import type { Tool } from '../ai/agent-loop'
+import { mcpToolProfile } from '../ai/tools/surfaces'
 import type { McpCaller } from './caller'
+import type { McpConfig } from './config'
 
 /** One answer's ceiling. A client's model pays for every character, and pages a document itself. */
 export const MCP_RESULT_MAX_CHARS = 60_000
@@ -34,9 +34,10 @@ export const MCP_TOOL_LIST_TTL_MS = 60_000
 
 export interface McpServerContext {
   caller: McpCaller
-  cfg: AppConfig
-  db: Database
-  kv: RateLimitKv | undefined
+  cfg: McpConfig
+  db: McpDatabase
+  /** `platform.rateLimiter`; `null` (no limiter bound) = no caps. */
+  rateLimiter: RateLimiter | null
   logger: PinoLogger
   tracer: Tracer
   defer: Defer
@@ -49,7 +50,7 @@ type CallResult = {
 }
 
 /** What the client's model is told about this server, in the organisation's own words. */
-export function mcpInstructions(cfg: AppConfig, organisation: string): string {
+export function mcpInstructions(cfg: McpConfig, organisation: string): string {
   return [
     `${cfg.APP_NAME} — the workspace of ${organisation}.`,
     'The tools read and act on this organisation’s data as the person who connected you, with',
@@ -125,7 +126,8 @@ function logCall(
  * cannot spend the whole organisation's minute.
  */
 async function rateLimited(ctx: McpServerContext): Promise<CallResult | null> {
-  if (!ctx.kv) return null
+  const limiter = ctx.rateLimiter
+  if (!limiter) return null
   const { caller, cfg } = ctx
   const { tenantId, user } = caller.auth
   for (const [key, max] of [
@@ -133,7 +135,7 @@ async function rateLimited(ctx: McpServerContext): Promise<CallResult | null> {
     [`rl:mcp:user:${tenantId}:${user.id}`, cfg.MCP_CALLS_PER_USER_PER_MINUTE],
     [`rl:mcp:tenant:${tenantId}`, cfg.MCP_CALLS_PER_TENANT_PER_MINUTE],
   ] as const) {
-    const decision = await checkRateLimit(ctx.kv, key, { max, windowSeconds: 60 })
+    const decision = await limiter.check(key, { max, windowSeconds: 60 })
     if (!decision.allowed) {
       return errorResult('rate_limited', 'Too many calls in the last minute.', {
         retryAfterSeconds: decision.retryAfterSeconds,

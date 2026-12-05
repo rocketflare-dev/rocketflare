@@ -13,12 +13,15 @@
  * Log lines carry the event's name and id and the subscriber's id — never the payload, which may
  * hold a form's personal data.
  */
-import type { JobOf } from '@rocketflare/shared/jobs'
+import type { JobOf } from '@rocketflare/shared/kit/jobs'
 import { and, eq } from 'drizzle-orm'
 import { pluginEvents } from '../../../db/schema/plugin-events'
+import { systemActor } from '../../../permissions/system-actor'
 import { isUnitOff } from '../../services/domain-switch'
 import { eventDefinition } from '../../services/events/registry'
-import { eventSubscribers } from '../../services/events/subscribers'
+import { eventSubscribersOf } from '../../services/events/subscribers'
+import { platformActingAs } from '../../services/job-actor'
+import { KIT_UNIT_IDS } from '../../units'
 import { ApiError } from '../../utils/core/errors'
 import type { JobContext } from '../jobs'
 
@@ -47,8 +50,10 @@ export async function handleEventDeliver(
     ctx.logger.warn(log, 'event.deliver: the event is gone (pruned or purged); acknowledging')
     return
   }
-  const definition = eventDefinition(row.name)
-  const target = eventSubscribers().find(s => s.id === subscriber && s.event === row.name)
+  const definition = eventDefinition(ctx.units, row.name)
+  const target = eventSubscribersOf(ctx.units).find(
+    s => s.id === subscriber && s.event === row.name
+  )
   if (!definition || !target) {
     ctx.logger.warn(
       { ...log, event: row.name, declared: Boolean(definition) },
@@ -73,6 +78,8 @@ export async function handleEventDeliver(
     )
     return
   }
+  // The subscriber's unit acts: its system actor, on the context and on the jobs it enqueues.
+  const actor = systemActor(target.actingUnit ?? KIT_UNIT_IDS.core)
   try {
     await target.deliver(
       {
@@ -82,7 +89,7 @@ export async function handleEventDeliver(
         payload: parsed.data as never,
         occurredAt: row.createdAt,
       },
-      ctx
+      { ...ctx, actor, platform: platformActingAs(ctx.platform, actor) }
     )
   } catch (err) {
     if (!isFinalRefusal(err)) throw err

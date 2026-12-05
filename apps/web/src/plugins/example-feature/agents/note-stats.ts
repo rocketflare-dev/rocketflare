@@ -26,7 +26,7 @@ import {
 import type { z } from 'zod'
 import type { PluginAgent } from '@/plugins/api'
 import { agentCtx, eventBinding, eventTrigger } from '@/plugins/api'
-import { getExampleNote } from '../api/notes'
+import { getExampleNote } from '../services/notes'
 
 type Input = z.infer<typeof exampleNoteStatsInputSchema>
 

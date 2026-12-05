@@ -1,0 +1,123 @@
+/**
+ * What the session routes do beyond reading the session: the sign-in methods the login page may
+ * offer (`GET /auth/methods`), switching the session's organisation (`POST /auth/select-tenant`)
+ * and signing out (`POST /auth/logout`).
+ */
+import type { AuthMethods } from '@rocketflare/shared/auth'
+import { ERROR_CODES } from '@rocketflare/shared/errors'
+import { and, eq } from 'drizzle-orm'
+import type { KitDatabase } from '../../db/client'
+import { tenantUsers } from '../../db/schema/tenant-users'
+import { tenants } from '../../db/schema/tenants'
+import type { CoreConfig } from '../../kit-config/core'
+import { hasOidc, isOidcOnly } from '../../kit-config/core'
+import { unitsOff } from '../services/domain-switch'
+import { closeSessionSockets, type Realtime } from '../services/realtime'
+import type { AuthContext } from '../types'
+import { ForbiddenError } from '../utils/core/errors'
+import type { Logger } from '../utils/core/logger'
+import { getSingleTenant } from '../utils/db/tenant-helpers'
+import { type CookieJar, clearSessionCookie, readSessionToken } from './cookies'
+import { type LoginMethodSource, pluginLoginMethods } from './plugin-login-methods'
+import { configuredProviders } from './providers'
+import { oidcEndSessionUrl } from './providers/oidc'
+import { deleteSessionByToken, updateSelectedTenant, userTenantIds } from './sessions'
+
+/**
+ * A plugin's methods, less those of a plugin turned off for THE tenant under `TENANCY_MODE=single`
+ * — the one case where the organisation is known before anybody signs in. Under `multi` the page
+ * cannot know whose sign-in it is, so every installed plugin's method shows and the plugin's
+ * `identityFor().signIn` refuses where it is off.
+ */
+async function offeredPluginMethods(
+  deps: { db: KitDatabase; config: CoreConfig; logger: Pick<Logger, 'warn'> },
+  units: readonly LoginMethodSource[]
+) {
+  const { db, config: cfg } = deps
+  const methods = pluginLoginMethods(units, cfg, deps.logger)
+  if (methods.length === 0 || cfg.TENANCY_MODE !== 'single') return methods
+  const tenant = await getSingleTenant(db)
+  if (!tenant) return methods
+  const off = await unitsOff(db, tenant.id)
+  return off.size === 0 ? methods : methods.filter(m => !off.has(m.id.split(':')[0] ?? ''))
+}
+
+/** `GET /auth/methods` for the app's unit list (`serverUnits`, passed by the route). */
+export async function authMethods(
+  deps: { db: KitDatabase; config: CoreConfig; logger: Pick<Logger, 'warn'> },
+  units: readonly LoginMethodSource[]
+): Promise<AuthMethods> {
+  const cfg = deps.config
+  const methods: AuthMethods = {
+    magicLink: !isOidcOnly(cfg),
+    providers: configuredProviders(cfg),
+    devLogin: cfg.APP_ENV === 'development',
+  }
+  // Only when an issuer is configured, so a deployment without OIDC answers exactly as before.
+  if (hasOidc(cfg)) {
+    methods.oidc = { label: cfg.OIDC_LABEL }
+    methods.oidcOnly = isOidcOnly(cfg)
+  }
+  // Only when a plugin contributes one; shown under `oidcOnly` too — they are SSO as well.
+  const pluginMethods = await offeredPluginMethods(deps, units)
+  if (pluginMethods.length > 0) methods.pluginMethods = pluginMethods
+  return methods
+}
+
+/**
+ * Point the session at `tenantId`, which must be one of the person's memberships (403 otherwise)
+ * and not suspended (403 `tenant_suspended`, the selection left as it was: a suspended selection
+ * would refuse every later request). The caller re-resolves the session afterwards for the
+ * response.
+ */
+export async function selectSessionTenant(
+  db: KitDatabase,
+  /** The caller (`auth`): their session is moved, to one of their own memberships. */
+  auth: Pick<AuthContext, 'actor'> & { session: { id: string }; user: { id: string } },
+  tenantId: string
+): Promise<void> {
+  const [membership] = await db
+    .select({ status: tenants.status })
+    .from(tenantUsers)
+    .innerJoin(tenants, eq(tenants.id, tenantUsers.tenantId))
+    .where(and(eq(tenantUsers.tenantId, tenantId), eq(tenantUsers.userId, auth.user.id)))
+    .limit(1)
+  if (!membership) throw new ForbiddenError('You are not a member of that organisation')
+  if (membership.status === 'suspended') {
+    throw new ForbiddenError('Organisation is suspended', ERROR_CODES.tenantSuspended)
+  }
+  await updateSelectedTenant(db, auth.session.id, tenantId)
+}
+
+/**
+ * `POST /auth/logout`: end the session the cookie names (and close its sockets in every tenant),
+ * clear the cookie whether or not there was one, and answer the issuer's `end_session_endpoint`
+ * when an OIDC issuer is configured and advertises one — so the browser ends the issuer's session
+ * too (otherwise an OIDC-only login page would sign the person straight back in). A discovery
+ * failure is logged and answers null: the local sign-out stands either way.
+ *
+ * The session is found by the cookie's token alone, never through the full auth context: a
+ * blocked person (or a suspended organisation) refuses that context, and the row must still go,
+ * or unblocking the person before it expires would revive a token they had signed out.
+ */
+export async function signOut(
+  deps: {
+    db: KitDatabase
+    config: CoreConfig
+    logger: Pick<Logger, 'warn'>
+    realtime: Realtime
+  },
+  jar: CookieJar
+): Promise<{ endSessionUrl: string | null }> {
+  const { db, config: cfg } = deps
+  const token = readSessionToken(jar)
+  const ended = token ? await deleteSessionByToken(db, token) : null
+  if (ended) closeSessionSockets(deps.realtime, await userTenantIds(db, ended.userId), ended.id)
+  clearSessionCookie(jar)
+  if (!hasOidc(cfg)) return { endSessionUrl: null }
+  const endSessionUrl = await oidcEndSessionUrl(cfg).catch(err => {
+    deps.logger.warn({ err }, 'OIDC discovery failed during logout; local logout only')
+    return null
+  })
+  return { endSessionUrl }
+}

@@ -2,7 +2,7 @@
  * `/api/hooks/example-feature/sso` — an EXAMPLE single sign-on, **development only**, to show the
  * shape of `identityFor(c, id).signIn` and `ServerPlugin.loginMethods`. Delete it with the plugin.
  *
- *   GET /sso/start?email=…[&tenantId=…&role=admin|member][&returnUrl=…]   → 302 to the callback
+ *   GET /sso/start?email=…[&tenantId=…&role=<an app role>][&returnUrl=…]   → 302 to the callback
  *   GET /sso/callback?state=…                                          → signs in, 302 onward
  *
  * A real SSO plugin's `start` redirects to the person's identity provider and its callback (a SAML
@@ -22,7 +22,7 @@
  *    a cookie, a user row or a membership; refusals (an unverified email, a blocked person) come
  *    back as the kit's own `/login?error=` redirects.
  *
- * **SSO required** (`ServerPlugin.ssoPolicy`) is `./sso-policy.ts`: `@sso-required.example.test`
+ * **SSO required** (`ServerPlugin.ssoPolicy`) is `../services/sso-policy.ts`: `@sso-required.example.test`
  * may sign in only through this method.
  *
  * `subject` is namespaced by the plugin: `demo|<email>`. A plugin with several connections makes it
@@ -33,14 +33,24 @@ import {
   EXAMPLE_FEATURE_ID,
 } from '@rocketflare/shared/plugins/example-feature/index'
 import { z } from 'zod'
-import type { PublicCtx } from '@/plugins/api'
+import type { IdpAppRole, PublicCtx } from '@/plugins/api'
 import { createRouter, identityFor, publicCtx, signState, verifyState } from '@/plugins/api'
-import { EXAMPLE_SSO_PURPOSE, EXAMPLE_SSO_TTL_SECONDS } from '../shared'
+import { EXAMPLE_SSO_PURPOSE, EXAMPLE_SSO_TTL_SECONDS } from '../public'
+
+/**
+ * The role the pretend IdP asserts, named by NO role here: which roles an issuer may map to is the
+ * app's (its role contracts, which may add roles), and `signIn` checks the assertion against
+ * exactly those — an unknown role is its refusal (`/login?error=oauth_failed`), never a list this
+ * plugin keeps that an app's added role would never match.
+ */
+const assertedRoleSchema = z.custom<IdpAppRole>(
+  value => typeof value === 'string' && value.length > 0 && value.length <= 64
+)
 
 const startQuerySchema = z.object({
   email: z.string().trim().toLowerCase().email(),
   tenantId: z.string().uuid().optional(),
-  role: z.enum(['admin', 'member']).optional(),
+  role: assertedRoleSchema.optional(),
   returnUrl: z.string().optional(),
 })
 
@@ -51,13 +61,10 @@ const assertionSchema = z.object({
   emailVerified: z.boolean(),
   linkByEmail: z.boolean(),
   tenantId: z.string().uuid().optional(),
-  role: z.enum(['admin', 'member']).optional(),
+  role: assertedRoleSchema.optional(),
   redirectTo: z.string().optional(),
 })
 export type ExampleSsoAssertion = z.infer<typeof assertionSchema>
-
-/** Where the login page's button goes (`ServerPlugin.loginMethods` in `../index.ts`). */
-export const EXAMPLE_SSO_START_PATH = `/api/hooks/${EXAMPLE_FEATURE_ID}/sso/start`
 
 export const exampleSsoRouter = createRouter()
 

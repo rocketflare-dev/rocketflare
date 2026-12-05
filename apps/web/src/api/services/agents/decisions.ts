@@ -29,8 +29,9 @@ import {
   decisionRequestSchema,
 } from '@rocketflare/shared/ai/decisions'
 import { and, asc, eq } from 'drizzle-orm'
-import type { Database } from '../../../db/client'
-import { type AgentRunDecisionRow, agentRunDecisions } from '../../../db/schema'
+import { type AgentRunDecisionRow, agentRunDecisions } from '../../../db/schema/pkg/agents'
+import type { AgentsDatabase } from '../../../db/schema/pkg/agents-database'
+import type { Actor } from '../../../permissions/actor'
 import { traceStep } from '../../observability/context'
 import { decisionAttributes } from '../../observability/genai-attributes'
 import { hashToken } from '../../utils/core/hash'
@@ -105,10 +106,12 @@ export interface AgentDecide {
 }
 
 export interface DecideDeps {
-  db: Database
+  db: AgentsDatabase
   tenantId: string
   runId: string
   userId: string | null
+  /** Who the run acts as: what each `decision.made` row records. */
+  actor?: Actor
   agentKey: string
   /** Resolved on first use, not per attempt — an agent that never decides never resolves. */
   resolve: () => Promise<ResolvedDecisions>
@@ -138,7 +141,7 @@ export function createDecide(deps: DecideDeps): AgentDecide {
     return resolved
   }
 
-  const auditRun = { agentKey: deps.agentKey, actorUserId: deps.userId }
+  const auditRun = { agentKey: deps.agentKey, actorUserId: deps.userId, actor: deps.actor }
   return decideWithShapes(async (key: string, request: DecisionRequest): Promise<Decision> => {
     const parsed = decisionRequestSchema.parse(request)
     const hash = await questionsHash(parsed.questions)
@@ -316,7 +319,7 @@ export function pickRequest<T>(options: PickOptions<T>): {
 // ---- persistence -----------------------------------------------------------------------------
 
 export async function findDecision(
-  db: Database,
+  db: AgentsDatabase,
   tenantId: string,
   runId: string,
   key: string
@@ -337,7 +340,7 @@ export async function findDecision(
 
 /** Insert, or — when a concurrent attempt won the race — the row that won. */
 async function insertDecision(
-  db: Database,
+  db: AgentsDatabase,
   values: typeof agentRunDecisions.$inferInsert
 ): Promise<AgentRunDecisionRow> {
   const [inserted] = await db
@@ -352,7 +355,7 @@ async function insertDecision(
 }
 
 export async function listDecisions(
-  db: Database,
+  db: AgentsDatabase,
   tenantId: string,
   runId: string
 ): Promise<AgentRunDecision[]> {

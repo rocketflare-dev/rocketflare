@@ -33,12 +33,12 @@ import { applyReplacements, deriveNames } from '../../../../scripts/lib/rename-l
 const REPO = path.resolve(__dirname, '../../../..')
 const SCRIPT = path.join(REPO, 'scripts/design-docs.mjs')
 const TOKENS = 'apps/web/src/shared/theme-tokens.css'
-const INDEX = 'apps/web/src/ui/index.css'
+const THEME = 'apps/web/src/ui/theme.css'
 const HTML = 'apps/web/src/ui/index.html'
 const read = (rel: string) => readFileSync(path.join(REPO, rel), 'utf8')
-const kit = () => ({ tokensCss: read(TOKENS), indexCss: read(INDEX), indexHtml: read(HTML) })
-const both = (files: { tokensCss: string; indexCss: string }) =>
-  `${files.tokensCss}\n${files.indexCss}`
+const kit = () => ({ tokensCss: read(TOKENS), themeCss: read(THEME), indexHtml: read(HTML) })
+const both = (files: { tokensCss: string; themeCss: string }) =>
+  `${files.tokensCss}\n${files.themeCss}`
 /** The kit's own token values, per theme. */
 const kitTokens = () => {
   const t = themeTokens(both(kit()))
@@ -53,8 +53,8 @@ const turned = (value: string, delta: number) =>
   })
 /** A kit token at brand hue `hue`: its offset from the kit's hue kept. */
 const atHue = (value: string, hue: number) => turned(value, hue - KIT_HUE)
-const failures = (files: { tokensCss: string; indexCss: string }) => {
-  const themes = themeTokens(`${files.tokensCss}\n${files.indexCss}`)
+const failures = (files: { tokensCss: string; themeCss: string }) => {
+  const themes = themeTokens(`${files.tokensCss}\n${files.themeCss}`)
   return (['light', 'dark'] as const).flatMap(kind =>
     checkTheme(themes[kind].tokens)
       .pairs.filter(p => !p.ok)
@@ -91,7 +91,7 @@ describe('one hue turns the palette', () => {
     const t = themeTokens(both(r))
     for (const kind of ['light', 'dark'] as const)
       expect(t[kind].tokens['--flare']).toBe(k[kind]['--flare'])
-    expect(r.indexCss).toContain('--tone-error-surface: #ffe4e6;')
+    expect(r.themeCss).toContain('--tone-error-surface: #ffe4e6;')
     expect(t.light.tokens['--rail-surface']).toBe(atHue(k.light['--rail-surface'], 25))
     expect(t.light.tokens['--rail-surface']).toMatch(/ 25\)$/)
     // A series off the brand hue keeps its offset from it.
@@ -114,7 +114,7 @@ describe('brand.css', () => {
     expect(r.problems).toEqual([])
     expect(r.tokensCss).toContain(`--color-primary: ${atHue(k.light['--color-primary'], 145)};`)
     expect(r.tokensCss).toContain('--color-accent: oklch(0.5 0.1 60);')
-    expect(r.indexCss).toContain(`--rail-active: ${atHue(k.light['--rail-active'], 145)};`)
+    expect(r.themeCss).toContain(`--rail-active: ${atHue(k.light['--rail-active'], 145)};`)
     expect(r.warnings).toEqual([])
   })
 
@@ -141,8 +141,8 @@ describe('brand.css', () => {
     expect(r.tokensCss).toContain('--font-sans: "Fraunces Variable", Georgia, serif;')
     expect(r.tokensCss).toContain('--radius-control: 4px;')
     expect(r.tokensCss).toContain('--radius-panel: 6px;')
-    expect(r.indexCss).toContain('--shadow-panel: 0 1px 3px oklch(0.3 0.02 35 / 0.1);')
-    expect(r.indexCss).toContain('--series-1: oklch(0.5 0.13 30);')
+    expect(r.themeCss).toContain('--shadow-panel: 0 1px 3px oklch(0.3 0.02 35 / 0.1);')
+    expect(r.themeCss).toContain('--series-1: oklch(0.5 0.13 30);')
   })
 
   it('a new primary without its rail and selection tones is the half-applied brand', () => {
@@ -175,10 +175,10 @@ function oldCopy() {
     tokensCss: t(k.tokensCss)
       .replace(/--color-primary: oklch\([^)]*\)/, '--color-primary: #2563eb')
       .replace('--radius-panel: 14px;', '--radius-panel: 14px;\n  --radius-pill: 999px;'),
-    indexCss: t(k.indexCss)
+    themeCss: t(k.themeCss)
       .replace(/ {2}--rail-[\w-]+: [^;]+;\n/g, '')
       .replace(/--surface-app: oklch\([^)]*\);/, '--surface-app: #f4f4f5;')
-      .replace(/(\[data-theme="acme-light"\] \{)/, '$1\n  --app-own: #123456;')
+      .replace(/(\[data-theme="rocketflare-light"\] \{)/, '$1\n  --app-own: #123456;')
       .concat('\n.app-own { color: var(--app-own); }\n'),
     indexHtml: t(k.indexHtml).replace(/content="#[0-9a-f]{6}"/, 'content="#2563eb"'),
   }
@@ -190,7 +190,7 @@ describe('adoptDefaultLook', () => {
     const k = kit()
     return {
       tokensCss: applyReplacements(k.tokensCss, names).text,
-      indexCss: applyReplacements(k.indexCss, names).text,
+      themeCss: applyReplacements(k.themeCss, names).text,
       indexHtml: applyReplacements(k.indexHtml, names).text,
     }
   }
@@ -200,11 +200,11 @@ describe('adoptDefaultLook', () => {
     const r = adoptDefaultLook({ current: oldCopy(), defaults: defaults() })
     expect(r.tokensCss).toContain(`--color-primary: ${k.light['--color-primary']};`)
     expect(r.tokensCss).toContain('--radius-pill: 999px;')
-    expect(r.indexCss).toContain(`--rail-surface: ${k.light['--rail-surface']};`)
-    expect(r.indexCss).toContain(`--surface-app: ${k.light['--surface-app']};`)
-    expect(r.indexCss).toContain('--app-own: #123456;')
-    expect(r.indexCss).toContain('.app-own { color: var(--app-own); }')
-    expect(r.kept).toEqual(['theme-tokens.css @theme --radius-pill', 'index.css light --app-own'])
+    expect(r.themeCss).toContain(`--rail-surface: ${k.light['--rail-surface']};`)
+    expect(r.themeCss).toContain(`--surface-app: ${k.light['--surface-app']};`)
+    expect(r.themeCss).toContain('--app-own: #123456;')
+    expect(r.themeCss).toContain('.app-own { color: var(--app-own); }')
+    expect(r.kept).toEqual(['theme-tokens.css @theme --radius-pill', 'theme.css light --app-own'])
     expect(r.missing).toEqual([])
     expect(r.indexHtml).toContain(`content="${/content="(#[0-9a-f]{6})"/.exec(read(HTML))?.[1]}"`)
     expect(failures(r)).toEqual([])
@@ -220,7 +220,7 @@ describe('adoptDefaultLook', () => {
     expect(r.brand?.hue?.to).toBe(25)
     expect(r.tokensCss).toContain(`--color-primary: ${atHue(k.light['--color-primary'], 25)};`)
     expect(r.tokensCss).toContain('--radius-control: 6px;')
-    expect(r.indexCss).toContain(`--rail-surface: ${atHue(k.light['--rail-surface'], 25)};`)
+    expect(r.themeCss).toContain(`--rail-surface: ${atHue(k.light['--rail-surface'], 25)};`)
     expect(r.indexHtml).toContain(
       `content="${r.brand?.indexHtml?.match(/content="([^"]+)"/)?.[1]}"`
     )
@@ -234,7 +234,7 @@ describe("adoptDefaultLook keeps the app's rules outside the token blocks (#213)
     const k = kit()
     return {
       tokensCss: applyReplacements(k.tokensCss, names).text,
-      indexCss: applyReplacements(k.indexCss, names).text,
+      themeCss: applyReplacements(k.themeCss, names).text,
       indexHtml: applyReplacements(k.indexHtml, names).text,
     }
   }
@@ -338,7 +338,7 @@ describe('pnpm design:docs --adopt-default-look', () => {
     root = mkdtempSync(path.join(tmpdir(), 'adopt-look-'))
     const old = oldCopy()
     write(TOKENS, old.tokensCss)
-    write(INDEX, old.indexCss)
+    write(THEME, old.themeCss)
     write(HTML, old.indexHtml)
   })
   afterEach(() => rmSync(root, { recursive: true, force: true }))
@@ -349,20 +349,20 @@ describe('pnpm design:docs --adopt-default-look', () => {
     const r = run('--adopt-default-look', '--from', REPO)
     expect(r.status, r.stderr).toBe(0)
     expect(r.stdout).toMatch(/wrote apps\/web\/src\/shared\/theme-tokens\.css/)
-    expect(r.stdout).toMatch(/kept index\.css light --app-own/)
+    expect(r.stdout).toMatch(/kept theme\.css light --app-own/)
     const tokens = readFileSync(path.join(root, TOKENS), 'utf8')
-    expect(tokens).toContain('name: "acme-light";')
-    expect(tokens).not.toContain('rocketflare-light')
+    expect(tokens).toContain('name: "rocketflare-light";')
+    expect(tokens).not.toContain('acme-light')
     const k = kitTokens()
     expect(tokens).toContain(`--color-primary: ${atHue(k.light['--color-primary'], 145)};`)
-    expect(readFileSync(path.join(root, INDEX), 'utf8')).toContain(
+    expect(readFileSync(path.join(root, THEME), 'utf8')).toContain(
       `--rail-surface: ${atHue(k.light['--rail-surface'], 145)};`
     )
   })
 
   it("from the upgrade's mirror at the recorded kit commit", () => {
     const src = path.join(root, 'kit-src')
-    for (const rel of [TOKENS, INDEX, HTML]) {
+    for (const rel of [TOKENS, THEME, HTML]) {
       mkdirSync(path.dirname(path.join(src, rel)), { recursive: true })
       writeFileSync(path.join(src, rel), read(rel))
     }
@@ -378,7 +378,7 @@ describe('pnpm design:docs --adopt-default-look', () => {
     expect(r.status, r.stderr).toBe(0)
     expect(r.stdout).toContain(`from the kit at ${commit.slice(0, 12)}`)
     const tokens = readFileSync(path.join(root, TOKENS), 'utf8')
-    expect(tokens).toContain('name: "acme-light";')
+    expect(tokens).toContain('name: "rocketflare-light";')
     expect(tokens).toContain('--radius-pill: 999px;')
     expect(readFileSync(path.join(root, TOKENS), 'utf8')).toContain(
       `--color-primary: ${kitTokens().light['--color-primary']};`

@@ -193,6 +193,39 @@ describe('the parser', () => {
   })
 })
 
+describe('the parser, across a workspace package', () => {
+  it('follows `export *` and named re-exports from a declared entry into packages/kit-*', () => {
+    const root = fixtureRepo({
+      'apps/web/src/plugins/api/index.ts': [
+        "export * from '@rocketflare/kit-sdk'",
+        "export { tenantRef } from '@rocketflare/kit-core/tables'",
+      ].join('\n'),
+      'packages/kit-sdk/src/index.ts': "export * from './http'\nexport type { Ctx } from './ctx'",
+      'packages/kit-sdk/src/http.ts': 'export function createRouter() {}',
+      'packages/kit-sdk/src/ctx.ts': 'export interface Ctx { db: unknown }',
+      'packages/kit-core/src/tables/index.ts': 'export const tenantRef = 1',
+    })
+    const reader = createExportReader({ repoRoot: root, resolve: resolveSpecifier })
+    expect(
+      reader.exportsOf('apps/web/src/plugins/api/index.ts').map(e => [e.name, e.kind, e.file])
+    ).toEqual([
+      ['createRouter', 'function', 'packages/kit-sdk/src/http.ts'],
+      ['Ctx', 'interface', 'packages/kit-sdk/src/ctx.ts'],
+      ['tenantRef', 'const', 'packages/kit-core/src/tables/index.ts'],
+    ])
+  })
+
+  it('fails, naming the file, when the package has no such entry', () => {
+    const root = fixtureRepo({
+      'apps/web/src/plugins/api/index.ts': "export * from '@rocketflare/kit-sdk/gone'",
+    })
+    const reader = createExportReader({ repoRoot: root, resolve: resolveSpecifier })
+    expect(() => reader.exportsOf('apps/web/src/plugins/api/index.ts')).toThrow(
+      /plugins\/api\/index\.ts: cannot resolve '@rocketflare\/kit-sdk\/gone'/
+    )
+  })
+})
+
 // ---- the two files ------------------------------------------------------------------------------
 
 describe('docs/plugin-surface.json', () => {

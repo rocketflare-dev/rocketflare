@@ -20,14 +20,11 @@ import { budgetOverviewSchema } from '@rocketflare/shared/budgets'
 import { and, eq } from 'drizzle-orm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import {
-  AgentBudgetExceededError,
-  BudgetExceededError,
-  budgetFor,
-  createRunMeter,
-} from '@/api/services/agents/budget'
-import { AGENTS, type AnyAgentDefinition } from '@/api/services/agents/registry'
+import { AgentBudgetExceededError, budgetFor, createRunMeter } from '@/api/services/agents/budget'
+import type { AnyAgentDefinition } from '@/api/services/agents/definition'
+import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import { enqueueRun } from '@/api/services/agents/runs'
+import { BudgetExceededError } from '@/api/services/ai/budgets'
 import { assertDomainSpend, chainRunBudget, resolveBudgetChain } from '@/api/services/budgets'
 import type { Logger } from '@/api/utils/core/logger'
 import { loadConfig } from '@/config'
@@ -40,9 +37,10 @@ import {
   sessionCookieHeader,
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
 import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '../helpers/fixture-agents'
 import { json, request } from '../helpers/request'
-import { createTestEnv, type TestEnv } from '../mocks/bindings'
+import { createTestEnv, type TestEnv, testRuns } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 const FIXTURE_UNIT = 'fixture'
@@ -138,7 +136,9 @@ const spend = (
   })
 
 const enqueue = (env: TestEnv, tenantId: string, agentKey = FIXTURE_AGENT) =>
-  enqueueRun(db, loadConfig(env), env, {
+  enqueueRun(db, loadConfig(env), testRuns(env), {
+    units: testHost.units,
+    agents: agentDirectory,
     tenantId,
     agentKey,
     input: agentKey === FIXTURE_AGENT_B ? { topic: 'x' } : { text: 'x' },
@@ -160,7 +160,14 @@ describe('with no ceilings and no overrides', () => {
     const a = await actor()
     const env = createTestEnv()
     const cfg = loadConfig(env)
-    const chain = await resolveBudgetChain(db, cfg, a.tenant.id, FIXTURE_AGENT)
+    const chain = await resolveBudgetChain(
+      db,
+      cfg,
+      agentDirectory,
+      testHost.units,
+      a.tenant.id,
+      FIXTURE_AGENT
+    )
     expect(chain.agent).toEqual({
       key: FIXTURE_AGENT,
       dailyMicrocents: undefined,
@@ -180,7 +187,15 @@ describe('with no ceilings and no overrides', () => {
   it('a core run has no domain level at all', async () => {
     const a = await actor()
     const cfg = loadConfig(createTestEnv())
-    const chain = await resolveBudgetChain(db, cfg, a.tenant.id, FIXTURE_AGENT, 'core')
+    const chain = await resolveBudgetChain(
+      db,
+      cfg,
+      agentDirectory,
+      testHost.units,
+      a.tenant.id,
+      FIXTURE_AGENT,
+      'core'
+    )
     expect(chain.domain).toBeNull()
   })
 })
@@ -193,7 +208,14 @@ describe('the chain: the lower of code and override, tightest first', () => {
     const a = await actor()
     const cfg = loadConfig(createTestEnv())
     await override(a.tenant.id, 'agent', FIXTURE_AGENT, { dailyUsd: 2, maxActiveRuns: 10 })
-    const chain = await resolveBudgetChain(db, cfg, a.tenant.id, FIXTURE_AGENT)
+    const chain = await resolveBudgetChain(
+      db,
+      cfg,
+      agentDirectory,
+      testHost.units,
+      a.tenant.id,
+      FIXTURE_AGENT
+    )
     expect(chain.agent).toMatchObject({ dailyMicrocents: usd(2), maxActiveRuns: 3 })
   })
 
@@ -201,7 +223,14 @@ describe('the chain: the lower of code and override, tightest first', () => {
     const a = await actor()
     const cfg = loadConfig(createTestEnv())
     await override(a.tenant.id, 'domain', FIXTURE_UNIT, { maxActiveRuns: 4 })
-    const chain = await resolveBudgetChain(db, cfg, a.tenant.id, FIXTURE_AGENT)
+    const chain = await resolveBudgetChain(
+      db,
+      cfg,
+      agentDirectory,
+      testHost.units,
+      a.tenant.id,
+      FIXTURE_AGENT
+    )
     expect(chain.domain).toMatchObject({ maxActiveRuns: 4, dailyMicrocents: undefined })
   })
 
@@ -247,7 +276,15 @@ describe('the chain: the lower of code and override, tightest first', () => {
       domain: run.domain,
       budget: chainRunBudget(
         budgetFor(cfg),
-        await resolveBudgetChain(db, cfg, a.tenant.id, FIXTURE_AGENT, run.domain)
+        await resolveBudgetChain(
+          db,
+          cfg,
+          agentDirectory,
+          testHost.units,
+          a.tenant.id,
+          FIXTURE_AGENT,
+          run.domain
+        )
       ),
       billedToPlatform: false,
       logger,
@@ -304,7 +341,15 @@ describe("a domain's cap stops that domain only", () => {
         domain,
         budget: chainRunBudget(
           budgetFor(cfg),
-          await resolveBudgetChain(db, cfg, a.tenant.id, FIXTURE_AGENT, domain)
+          await resolveBudgetChain(
+            db,
+            cfg,
+            agentDirectory,
+            testHost.units,
+            a.tenant.id,
+            FIXTURE_AGENT,
+            domain
+          )
         ),
         billedToPlatform: false,
         logger,
@@ -318,10 +363,14 @@ describe("a domain's cap stops that domain only", () => {
     const a = await actor()
     await override(a.tenant.id, 'domain', FIXTURE_UNIT, { dailyUsd: 1 })
     await spend(a.tenant.id, 5, { domain: OTHER_UNIT, feature: 'other-unit:ask' })
-    await expect(assertDomainSpend(db, a.tenant.id, FIXTURE_UNIT)).resolves.toBeUndefined()
-    await expect(assertDomainSpend(db, a.tenant.id, OTHER_UNIT)).resolves.toBeUndefined()
+    await expect(
+      assertDomainSpend(db, testHost.units, a.tenant.id, FIXTURE_UNIT)
+    ).resolves.toBeUndefined()
+    await expect(
+      assertDomainSpend(db, testHost.units, a.tenant.id, OTHER_UNIT)
+    ).resolves.toBeUndefined()
     await spend(a.tenant.id, 1, { domain: FIXTURE_UNIT, feature: 'fixture:ask' })
-    const err = await assertDomainSpend(db, a.tenant.id, FIXTURE_UNIT).catch(
+    const err = await assertDomainSpend(db, testHost.units, a.tenant.id, FIXTURE_UNIT).catch(
       e => e as BudgetExceededError
     )
     expect(err).toBeInstanceOf(BudgetExceededError)

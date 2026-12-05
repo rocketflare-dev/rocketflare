@@ -1,7 +1,7 @@
 /**
  * A brand being tried: `docs/design/brand.css`, layered over the two files the app's palette
  * lives in. `apps/web/src/shared/theme-tokens.css` holds the DaisyUI palette (and `@theme` fonts);
- * `apps/web/src/ui/index.css` holds the derived tones (surfaces, text, `--focus-ring`,
+ * `apps/web/src/ui/theme.css` holds the derived tones (surfaces, text, `--focus-ring`,
  * `--tone-*-surface/-border`) in its `[data-theme="…"]` blocks; `apps/web/src/ui/index.html`
  * carries the primary again in `<meta name="theme-color">`.
  *
@@ -15,7 +15,9 @@
  * brand.css uses the same block shapes — an optional `@theme { --font-sans: … }`, and
  * `@plugin "daisyui/theme" { name: "…-light"; … }` / `[data-theme="…-dark"] { … }` blocks
  * (either shape, for either file's properties) — and holds only the properties it changes. A
- * block is matched by its theme name's `-light` / `-dark` suffix, so a renamed app still matches.
+ * block is matched by its theme name's `-light` / `-dark` suffix, so any prefix matches: the fixed
+ * `rocketflare-light`, brand.css's own, or `<slug>-light` in an app renamed before the names
+ * were fixed.
  *
  * `applyBrand` writes each property into whichever block DEFINES it, per theme, in place: the
  * same function previews the brand (the design pages and `--contrast` read its result in memory)
@@ -157,19 +159,19 @@ export function setThemeColor(html, colour) {
  * The palette turned to `hue` (degrees): both token files rotated by the same amount from the
  * hue they are on now, and `<meta name="theme-color">` set to the new light primary as hex.
  * The one implementation behind the rename's `--colour` and brand.css `--brand-hue`.
- * `{ tokensCss, indexCss, indexHtml, from, to, rotated, primary }`.
+ * `{ tokensCss, themeCss, indexHtml, from, to, rotated, primary }`.
  */
-export function applyHue({ tokensCss, indexCss, indexHtml = null }, hue) {
-  const from = brandHue(`${tokensCss}\n${indexCss}`)
+export function applyHue({ tokensCss, themeCss, indexHtml = null }, hue) {
+  const from = brandHue(`${tokensCss}\n${themeCss}`)
   if (from === null) throw new Error('the token files have no oklch() colours to turn')
   const delta = normaliseHue(hue) - from
   const t = rotateHue(tokensCss, delta)
-  const x = rotateHue(indexCss, delta)
+  const x = rotateHue(themeCss, delta)
   const primaryValue = lightPrimary(t.css)
   const primary = primaryValue ? hexOf(primaryValue) : null
   return {
     tokensCss: t.css,
-    indexCss: x.css,
+    themeCss: x.css,
     indexHtml: indexHtml !== null && primary ? setThemeColor(indexHtml, primary) : indexHtml,
     from,
     to: normaliseHue(hue),
@@ -287,15 +289,15 @@ function declared(css, kind) {
 }
 
 /**
- * The brand applied to the app's files: `{ tokensCss, indexCss, indexHtml, applied, unknown,
- * warnings, problems }`. `files` is `{ tokensCss, indexCss, indexHtml? }` as read from disk.
+ * The brand applied to the app's files: `{ tokensCss, themeCss, indexHtml, applied, unknown,
+ * warnings, problems }`. `files` is `{ tokensCss, themeCss, indexHtml? }` as read from disk.
  * `applied` lists `{ kind, prop, value, files }`; `unknown` names a property neither file
  * defines for that theme (a typo, most often — nothing is invented); `warnings` names a derived
  * tone left at the kit's value beside a colour the brand changed, the half-applied brand.
  */
 export function applyBrand(files, brandCss) {
   const { overrides, problems } = parseBrand(brandCss)
-  let { tokensCss, indexCss } = files
+  let { tokensCss, themeCss } = files
   let indexHtml = files.indexHtml ?? null
   const applied = []
   const unknown = []
@@ -308,32 +310,32 @@ export function applyBrand(files, brandCss) {
     const h = hueOf(value)
     if (h.error) problems.push(`@theme ${BRAND_HUE}: ${h.error}; ignored`)
     else {
-      const r = applyHue({ tokensCss, indexCss, indexHtml }, h.hue)
-      ;({ tokensCss, indexCss, indexHtml } = r)
+      const r = applyHue({ tokensCss, themeCss, indexHtml }, h.hue)
+      ;({ tokensCss, themeCss, indexHtml } = r)
       hue = { from: r.from, to: r.to, rotated: r.rotated }
       applied.push({
         kind: 'theme',
         prop: BRAND_HUE,
         value,
-        files: ['theme-tokens.css', 'index.css'],
+        files: ['theme-tokens.css', 'theme.css'],
       })
     }
   }
-  const base = { tokensCss, indexCss }
+  const base = { tokensCss, themeCss }
   for (const kind of ['theme', 'light', 'dark']) {
     for (const [prop, value] of Object.entries(overrides[kind])) {
       const t = setInBlocks(tokensCss, kind, prop, value)
-      const x = setInBlocks(indexCss, kind, prop, value)
+      const x = setInBlocks(themeCss, kind, prop, value)
       tokensCss = t.css
-      indexCss = x.css
-      const where = [t.hits && 'theme-tokens.css', x.hits && 'index.css'].filter(Boolean)
+      themeCss = x.css
+      const where = [t.hits && 'theme-tokens.css', x.hits && 'theme.css'].filter(Boolean)
       if (where.length) applied.push({ kind, prop, value, files: where })
       else unknown.push(`${kind === 'theme' ? '@theme' : kind} ${prop}`)
     }
   }
   const warnings = []
   for (const kind of ['light', 'dark']) {
-    const before = { ...declared(base.tokensCss, kind), ...declared(base.indexCss, kind) }
+    const before = { ...declared(base.tokensCss, kind), ...declared(base.themeCss, kind) }
     for (const [colour, derived] of Object.entries(DERIVED)) {
       if (!(colour in overrides[kind]) || overrides[kind][colour] === before[colour]) continue
       for (const tone of derived) {
@@ -347,7 +349,7 @@ export function applyBrand(files, brandCss) {
   }
   const primary = overrides.light['--color-primary']
   if (indexHtml !== null && primary) indexHtml = setThemeColor(indexHtml, primary)
-  return { tokensCss, indexCss, indexHtml, applied, unknown, warnings, problems, hue }
+  return { tokensCss, themeCss, indexHtml, applied, unknown, warnings, problems, hue }
 }
 
 /** The `@theme` declarations (fonts) of a CSS text. */
@@ -362,7 +364,7 @@ const withoutComments = t => t.replace(/\/\*[\s\S]*?\*\//g, '')
 /**
  * The token blocks of `into`, each body replaced by the matching block of `look` (`@theme`,
  * light, dark) with the declarations `mine` has and `look` lacks appended — a token of the app's
- * own survives. `into` and `mine` are both the app's file (index.css), or `into` IS `look`
+ * own survives. `into` and `mine` are both the app's file (theme.css), or `into` IS `look`
  * (theme-tokens.css, taken whole). A kind `look` has and `into` lacks lands in `missing`.
  */
 function lookBlocks({ into, look, mine, kept, missing, file }) {
@@ -500,14 +502,13 @@ function carryRules({ into, mine, carried, file }) {
  * - `theme-tokens.css` becomes the default file, keeping any token declaration of the app's own
  *   the defaults lack, in its block, and every statement of the app's outside the token blocks
  *   (a `[data-brand-logo]` rule, its `:root` logo colours) through `carryRules`.
- * - `index.css` keeps everything but its token blocks, which become the defaults' (keeping the
- *   app's extra declarations the same way): the rest of that file is styles, which the upgrade's
- *   own patch ports.
+ * - `theme.css` keeps everything but its token blocks, which become the defaults' (keeping the
+ *   app's extra declarations the same way): anything else in that file is the app's own.
  * - `<meta name="theme-color">` in `index.html` becomes the default's.
  * - Then `brandCss` (the app's `docs/design/brand.css`), when there is one, through `applyBrand`,
  *   so a brand of a hue, fonts and a radius lands whole on the new look.
  *
- * Pure. `{ tokensCss, indexCss, indexHtml, kept, carried, missing, brand }`.
+ * Pure. `{ tokensCss, themeCss, indexHtml, kept, carried, missing, brand }`.
  */
 export function adoptDefaultLook({ current, defaults, brandCss = null }) {
   const kept = []
@@ -526,21 +527,21 @@ export function adoptDefaultLook({ current, defaults, brandCss = null }) {
     carried,
     file: 'theme-tokens.css',
   })
-  const indexCss = lookBlocks({
-    into: current.indexCss,
-    look: defaults.indexCss,
-    mine: current.indexCss,
+  const themeCss = lookBlocks({
+    into: current.themeCss,
+    look: defaults.themeCss,
+    mine: current.themeCss,
     kept,
     missing,
-    file: 'index.css',
+    file: 'theme.css',
   })
   const color = /<meta name="theme-color" content="([^"]*)"/.exec(defaults.indexHtml ?? '')?.[1]
   let indexHtml = current.indexHtml ?? null
   if (indexHtml !== null && color) indexHtml = setThemeColor(indexHtml, color)
-  const brand = brandCss ? applyBrand({ tokensCss, indexCss, indexHtml }, brandCss) : null
+  const brand = brandCss ? applyBrand({ tokensCss, themeCss, indexHtml }, brandCss) : null
   return {
     tokensCss: brand?.tokensCss ?? tokensCss,
-    indexCss: brand?.indexCss ?? indexCss,
+    themeCss: brand?.themeCss ?? themeCss,
     indexHtml: brand ? brand.indexHtml : indexHtml,
     kept,
     carried,
@@ -591,7 +592,7 @@ const sameValue = (a, b) => a === b || (px(a) !== null && px(a) === px(b))
 /** The declarations of one kind across both token files, merged. */
 const declaredIn = (files, kind) => ({
   ...declared(files.tokensCss, kind),
-  ...declared(files.indexCss, kind),
+  ...declared(files.themeCss, kind),
 })
 
 /**
@@ -703,23 +704,23 @@ const namesAFace = value => !/^var\(/.test(value.trim())
  * (`holdFloors`). A missing `--font-*` naming a face is left out: the kit's face is part of the
  * new look, and the app's stays as it renders today.
  *
- * Pure. `{ tokensCss, indexCss, added: [{ file, kind, prop, value, from, adjusted }], skipped,
+ * Pure. `{ tokensCss, themeCss, added: [{ file, kind, prop, value, from, adjusted }], skipped,
  * missing, failing }`. A non-empty `failing` (a pair no nudge could fix) means: write nothing.
  */
 export function addMissingTokens({ current, defaults }) {
   const kinds = ['theme', 'light', 'dark']
   const kit = Object.fromEntries(kinds.map(k => [k, declaredIn(defaults, k)]))
   const app = Object.fromEntries(kinds.map(k => [k, declaredIn(current, k)]))
-  const kitHue = brandHue(`${defaults.tokensCss}\n${defaults.indexCss}`) ?? 0
+  const kitHue = brandHue(`${defaults.tokensCss}\n${defaults.themeCss}`) ?? 0
   const primary = hueOf(app.light['--color-primary'] ?? '')
-  const appHue = brandHue(`${current.tokensCss}\n${current.indexCss}`) ?? primary.hue ?? kitHue
+  const appHue = brandHue(`${current.tokensCss}\n${current.themeCss}`) ?? primary.hue ?? kitHue
   const delta = appHue - kitHue
   const plan = []
   const skipped = []
   for (const kind of kinds)
     for (const [key, file] of [
       ['tokensCss', 'theme-tokens.css'],
-      ['indexCss', 'index.css'],
+      ['themeCss', 'theme.css'],
     ])
       for (const [prop, kitValue] of Object.entries(declared(defaults[key], kind))) {
         if (prop in app[kind] || plan.some(x => x.kind === kind && x.prop === prop)) continue
@@ -745,10 +746,10 @@ export function addMissingTokens({ current, defaults }) {
         `${kind} ${p.fg} ${p.fgValue} on ${p.bg} ${p.bgValue}: ${p.ratio}:1, minimum ${p.floor}:1`
       )
   }
-  const files = { tokensCss: current.tokensCss, indexCss: current.indexCss }
+  const files = { tokensCss: current.tokensCss, themeCss: current.themeCss }
   const added = []
   const missing = []
-  for (const key of ['tokensCss', 'indexCss'])
+  for (const key of ['tokensCss', 'themeCss'])
     for (const kind of kinds) {
       const mine = plan.filter(x => x.key === key && x.kind === kind)
       if (!mine.length) continue
@@ -817,14 +818,15 @@ function dependencies(text) {
 
 /**
  * Whether each face the `@theme` block of `tokensCss` names is loaded: imported in `ui/main.tsx`
- * (or `@import`ed by `index.css`) and declared in `apps/web/package.json`, or loaded another way
- * (an `@font-face` of that family, a stylesheet link naming it in `index.html`). `kit` is the kit
+ * (or `@import`ed by the app's stylesheets, `stylesCss`: `ui/index.css` and `ui/theme.css`) and
+ * declared in `apps/web/package.json`, or loaded another way (an `@font-face` of that family, a
+ * stylesheet link naming it in `index.html`). `kit` is the kit
  * release's `main.tsx` and `package.json` when known: they give the exact package and version of
  * the kit's own faces. `[{ family, tokens, pkg, version, imported, declared, loaded }]`.
  */
 export function fontLoading({
   tokensCss,
-  indexCss = '',
+  stylesCss = '',
   mainTsx = '',
   packageJson = '',
   indexHtml = '',
@@ -860,9 +862,9 @@ export function fontLoading({
       tokens,
       pkg,
       version: theirs[pkg] ?? null,
-      imported: imports.test(mainTsx) || imports.test(indexCss),
+      imported: imports.test(mainTsx) || imports.test(stylesCss),
       declared: pkg in mine,
-      loaded: face.test(`${tokensCss}\n${indexCss}`) || link.test(indexHtml),
+      loaded: face.test(`${tokensCss}\n${stylesCss}`) || link.test(indexHtml),
     }
   })
 }

@@ -13,8 +13,8 @@
  * UI's own mutations invalidate the count for the person acting.
  */
 import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm'
-import type { Database } from '../../../db/client'
-import { knowledgeFacts } from '../../../db/schema'
+import { knowledgeFacts } from '../../../db/schema/pkg/ai'
+import type { AiKnowledgeDatabase } from '../../../db/schema/pkg/ai-knowledge-database'
 import { nudge, nudgeUsers, type Realtime, realtimeEvent } from '../realtime'
 
 /** The UI's query-key root for the review badge (`queryKeys.knowledgeReviewCount`). */
@@ -22,7 +22,7 @@ export const REVIEW_COUNT_ENTITY = 'knowledge-review-count'
 
 /** The reviewers of these facts (ids that no longer exist are skipped). */
 export async function reviewersOfFacts(
-  db: Database,
+  db: AiKnowledgeDatabase,
   tenantId: string,
   factIds: readonly string[]
 ): Promise<string[]> {
@@ -42,7 +42,7 @@ export async function reviewersOfFacts(
 
 /** The reviewers of every fact on one entity (after a merge or promote re-decided its keys). */
 export async function reviewersOfEntity(
-  db: Database,
+  db: AiKnowledgeDatabase,
   tenantId: string,
   ref: { kind: string; type: string; id: string }
 ): Promise<string[]> {
@@ -67,7 +67,7 @@ export async function reviewersOfEntity(
  * old facts go and again after the new ones land.
  */
 export async function reviewersOfDocument(
-  db: Database,
+  db: AiKnowledgeDatabase,
   tenantId: string,
   documentId: string
 ): Promise<string[]> {

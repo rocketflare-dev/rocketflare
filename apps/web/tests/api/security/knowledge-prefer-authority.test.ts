@@ -5,7 +5,9 @@
  * `fact_conflict_needs_admin` with nothing written and nothing nudged: the pair stays conflicting
  * for an admin, who may prefer either side. A member can still reject their own side.
  */
+
 import { factReviewResponseSchema } from '@rocketflare/shared/ai/knowledge-facts'
+import { contracts } from '@rocketflare/shared/contracts'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { setTenantOverride } from '@/api/services/features'
@@ -106,7 +108,7 @@ beforeAll(async () => {
   tenantId = (await createTestTenant(db)).id
   admin = await person(tenantId, 'admin')
   member = await person(tenantId, 'member')
-  await setTenantOverride(db, 'knowledge-facts', tenantId, true, admin.userId)
+  await setTenantOverride(db, contracts, 'knowledge-facts', tenantId, true, admin.userId)
   adminDoc = (await seedDocument(db, { tenantId, title: 'Signed', ownerUserId: admin.userId })).id
   memberDoc = (await seedDocument(db, { tenantId, title: 'Note', ownerUserId: member.userId })).id
 })

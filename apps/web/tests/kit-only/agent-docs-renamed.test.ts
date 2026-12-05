@@ -3,7 +3,7 @@
  *
  * The rename deletes the kit-only files and every package.json script that runs one
  * (`kit:release`, `test:kit-only`), but kit text that stays true of the kit still names them —
- * root `CLAUDE.md` ("in the kit repository only"), `.claude/rules/testing.md`, the rf-plugin
+ * root `CLAUDE.md` ("in the kit repository only"), `.claude/rules/kit/testing.md`, the rf-plugin
  * reference. The check failed a brand-new copy on those four lines, before its builder had changed
  * anything. The rename now records the scripts it removed (`kitOnlyScripts` in
  * `.rocketflare.json`) and the check expects them to be missing in a copy.
@@ -79,6 +79,20 @@ describe('a renamed copy and /rf-agent-docs', () => {
     expect(manifest.app.slug).toBe('acme-hotel')
     expect(manifest.kitOnlyScripts).toEqual(
       expect.arrayContaining(['kit:release', 'test:kit-only'])
+    )
+  })
+
+  // The same renamed copy, for the one file the rename WRITES rather than translates.
+  it("the rename writes the copy's brand: its display name and its domain's dev accounts", () => {
+    expect(rename.status, String(rename.stderr)).toBe(0)
+    const brand = readFileSync(path.join(copy, 'apps/web/src/brand.ts'), 'utf8')
+    expect(brand).toContain("name: 'Acme Hotel',")
+    expect(brand).toContain("devAccountDomain: 'acme-hotel.example.com',")
+    expect(brand).toContain(
+      `tagline: "Your team's work, its knowledge and its agents, in one place.",`
+    )
+    expect(String(rename.stdout)).toContain(
+      'the seeded global admin is admin@acme-hotel.example.com'
     )
   })
 

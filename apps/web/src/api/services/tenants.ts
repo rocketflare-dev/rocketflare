@@ -14,12 +14,13 @@ import type {
   UserPreferences,
 } from '@rocketflare/shared/user-settings'
 import { and, eq } from 'drizzle-orm'
-import { type AppConfig, isIdpManaged } from '../../config'
-import type { Database } from '../../db/client'
-import { tenantSettings, tenants, tenantUserSettings } from '../../db/schema'
+import type { KitDatabase } from '../../db/client'
+import { tenantSettings, tenants, tenantUserSettings } from '../../db/schema/pkg/core'
+import type { CoreConfig } from '../../kit-config/core'
+import { isIdpManaged } from '../../kit-config/core'
 import type { AuthContext } from '../types'
 import { ConflictError, ForbiddenError, NotFoundError } from '../utils/core/errors'
-import { enqueueJob, type JobsQueue, requireJobsQueue } from './jobs'
+import { enqueueJob, requireJobsQueue, type ValidatedJobs } from './jobs'
 import { nudge, type Realtime, realtimeEvent } from './realtime'
 
 /**
@@ -31,7 +32,7 @@ import { nudge, type Realtime, realtimeEvent } from './realtime'
  * creation, where the count is read under the lock.
  */
 export function tenantCreationRefusal(
-  cfg: AppConfig,
+  cfg: CoreConfig,
   auth: Pick<AuthContext, 'isGlobalAdmin' | 'tenantId' | 'accessRequestStatus'>
 ): ConflictError | ForbiddenError | null {
   if (isIdpManaged(cfg)) {
@@ -64,14 +65,14 @@ export function toTenantDto(row: typeof tenants.$inferSelect): TenantDto {
   }
 }
 
-export async function getTenant(db: Database, tenantId: string): Promise<TenantDto> {
+export async function getTenant(db: KitDatabase, tenantId: string): Promise<TenantDto> {
   const row = await db.query.tenants.findFirst({ where: eq(tenants.id, tenantId) })
   if (!row) throw new NotFoundError('Organisation not found')
   return toTenantDto(row)
 }
 
 export async function updateTenant(
-  db: Database,
+  db: KitDatabase,
   tenantId: string,
   patch: UpdateTenantRequest,
   realtime?: Realtime
@@ -110,9 +111,9 @@ export async function updateTenant(
  * organisation that still exists.
  */
 export async function deleteTenant(
-  db: Database,
+  db: KitDatabase,
   tenantId: string,
-  jobs: JobsQueue | undefined | null,
+  jobs: ValidatedJobs | undefined | null,
   realtime?: Realtime
 ): Promise<void> {
   const queue = requireJobsQueue(jobs)
@@ -141,7 +142,7 @@ function toSettingsDto(row: typeof tenantSettings.$inferSelect): TenantSettingsD
 
 /** Read (creating the default row on first access). */
 export async function getTenantSettings(
-  db: Database,
+  db: KitDatabase,
   tenantId: string
 ): Promise<TenantSettingsDto> {
   const existing = await db.query.tenantSettings.findFirst({
@@ -158,7 +159,7 @@ export async function getTenantSettings(
 }
 
 export async function updateTenantSettings(
-  db: Database,
+  db: KitDatabase,
   tenantId: string,
   patch: UpdateTenantSettingsRequest
 ): Promise<TenantSettingsDto> {
@@ -185,7 +186,7 @@ function toPrefsDto(row: typeof tenantUserSettings.$inferSelect): TenantUserSett
   }
 }
 
-export async function getUserPreferences(db: Database, tenantId: string, userId: string) {
+export async function getUserPreferences(db: KitDatabase, tenantId: string, userId: string) {
   const existing = await db.query.tenantUserSettings.findFirst({
     where: and(eq(tenantUserSettings.tenantId, tenantId), eq(tenantUserSettings.userId, userId)),
   })
@@ -201,7 +202,7 @@ export async function getUserPreferences(db: Database, tenantId: string, userId:
 
 /** Shallow merge; a key set to `null` is removed. */
 export async function updateUserPreferences(
-  db: Database,
+  db: KitDatabase,
   tenantId: string,
   userId: string,
   preferences: UserPreferences

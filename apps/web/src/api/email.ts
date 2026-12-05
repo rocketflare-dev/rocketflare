@@ -1,28 +1,30 @@
 /**
  * Inbound email dispatcher: the Worker's `email` handler, reached through Cloudflare Email
  * Routing when a rule's action is "Send to a Worker". Core handles no address itself — every
- * handler comes from an installed plugin's `ServerPlugin.emailHandlers`, keyed by the LOCAL PART of
+ * handler comes from a unit's `emailHandlers` (an installed plugin's `ServerPlugin.emailHandlers`), keyed by the LOCAL PART of
  * the recipient (`receipts` takes `receipts@…` and `receipts+anything@…`), with `*` as the
  * catch-all. A message no handler claims is rejected with a permanent SMTP error, so a typo'd
  * address bounces rather than vanishing.
  *
  * The context is the cron's `TaskContext` shape on purpose — config validated as `fetch` does it,
- * one DB client per message closed in `waitUntil`, a logger tagged with the handler — so a
+ * the message's platform, one DB client per message closed after everything the handler deferred,
+ * a logger tagged with the handler — so a
  * plugin adapts it with `emailCtx` exactly as it adapts a cron with `cronCtx`. Keep the handler
  * itself short: store the raw message, write a row, enqueue the real work. Email Workers run under
  * the ordinary CPU limit, and a message the handler throws on is retried by the sending server
  * (a temporary failure), never silently dropped.
  *
- * Local testing against `wrangler dev` (port 3001):
- *   curl -X POST 'http://localhost:3001/cdn-cgi/handler/email?from=me@example.com&to=receipts@example.com' \
- *     --data-binary @message.eml
+ * The Worker's `email` entry (`platform/cloudflare/email.ts`) builds the invocation and calls
+ * `dispatchEmail`; the dispatch reads only the neutral `InboundEmail`.
  */
-import { loadConfig } from '../config'
-import { openDatabase } from '../db/client'
-import { serverUnits } from '../units/server'
+
+import { systemActor } from '../permissions/system-actor'
+import type { CoreHost, Invocation } from '../platform/host'
+import type { InboundEmail } from '../platform/types'
 import { EMAIL_CATCH_ALL, emailLocalPart } from './email-address'
 import type { TaskContext } from './scheduled'
-import type { AppBindings } from './types'
+import { platformActingAs } from './services/job-actor'
+import { type CoreUnit, KIT_UNIT_IDS } from './units'
 import { loggerFor } from './utils/core/logger'
 
 export { EMAIL_CATCH_ALL, emailLocalPart, emailSubaddress } from './email-address'
@@ -30,7 +32,12 @@ export { EMAIL_CATCH_ALL, emailLocalPart, emailSubaddress } from './email-addres
 /** What an email handler is given — the cron's context, for the same reasons. */
 export type EmailContext = TaskContext
 
-export interface EmailHandler {
+/**
+ * One handler, generic over the message type it is written against: kit-core dispatches the
+ * neutral `InboundEmail`; a plugin's handler (`plugins/api/email.ts`) is typed against the
+ * runtime's message, which is one. `handle` is a METHOD so such a handler still fits here.
+ */
+export interface EmailHandler<M extends InboundEmail = InboundEmail> {
   /**
    * The recipient's local part this handler owns, lower-case and without a `+tag` (`receipts`), or
    * `*` for every address no other handler claims. Two plugins claiming one local part is a
@@ -39,7 +46,7 @@ export interface EmailHandler {
   localPart: string
   /** A name for the logs. */
   name: string
-  handle(message: ForwardableEmailMessage, ctx: EmailContext): Promise<void>
+  handle(message: M, ctx: EmailContext): Promise<void>
 }
 
 /** The handler for `to`: an exact local-part match first, then the catch-all, else undefined. */
@@ -53,19 +60,23 @@ export function resolveEmailHandler(
   )
 }
 
-/** Every installed plugin's handlers, in barrel order. */
-export const EMAIL_HANDLERS: readonly EmailHandler[] = serverUnits.flatMap(
-  p => p.emailHandlers ?? []
-)
+/** Every unit's handlers, in list order. Derived per message, never at import. */
+export function emailHandlersOf(units: readonly CoreUnit[]): readonly EmailHandler[] {
+  return units.flatMap(unit => unit.emailHandlers ?? [])
+}
 
-/** Routes one message. Exported with an injectable registry for tests. */
+/**
+ * Routes one message in one invocation over the host's units. `registry` replaces the derived
+ * handlers for a test. The handle is opened only once a handler claims the message, and closed
+ * through `closeWhenSettled`.
+ */
 export async function dispatchEmail(
-  message: ForwardableEmailMessage,
-  env: AppBindings,
-  ctx: Pick<ExecutionContext, 'waitUntil'>,
-  registry: readonly EmailHandler[] = EMAIL_HANDLERS
+  host: CoreHost,
+  inv: Invocation,
+  message: InboundEmail,
+  registry: readonly EmailHandler[] = emailHandlersOf(host.units)
 ): Promise<void> {
-  const config = loadConfig(env)
+  const { env, config, platform } = inv
   const logger = loggerFor(config, { handler: 'email' })
   const handler = resolveEmailHandler(message.to, registry)
   if (!handler) {
@@ -75,15 +86,23 @@ export async function dispatchEmail(
     return
   }
 
-  const handle = openDatabase({ ...config, HYPERDRIVE: env.HYPERDRIVE })
+  const handle = inv.openDatabase()
   const handlerLogger = logger.child({ emailHandler: handler.name })
+  // The unit whose handler claimed the message acts: nobody proved who sent it.
+  const actor = systemActor(
+    host.units.find(unit => unit.emailHandlers?.includes(handler))?.id ?? KIT_UNIT_IDS.core
+  )
   try {
     await handler.handle(message, {
       env,
       config,
       db: handle.db,
       logger: handlerLogger,
-      waitUntil: p => ctx.waitUntil(p),
+      platform: platformActingAs(platform, actor),
+      actor,
+      units: host.units,
+      contracts: host.contracts,
+      waitUntil: p => inv.waitUntil(p),
     })
   } catch (error) {
     // Rethrown: an exception is a temporary failure, so the sending server retries. Rejecting here
@@ -91,15 +110,6 @@ export async function dispatchEmail(
     handlerLogger.error({ err: error, to: message.to }, 'email: handler failed')
     throw error
   } finally {
-    ctx.waitUntil(handle.close())
+    await inv.closeWhenSettled(handle.close)
   }
-}
-
-/** The Worker `email` handler (src/worker.ts). */
-export async function email(
-  message: ForwardableEmailMessage,
-  env: AppBindings,
-  ctx: ExecutionContext
-): Promise<void> {
-  await dispatchEmail(message, env, ctx)
 }

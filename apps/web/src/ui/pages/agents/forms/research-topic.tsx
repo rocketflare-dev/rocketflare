@@ -4,8 +4,8 @@
  * else to set; validated with the SAME `researchTopicInputSchema` the route and the runtime apply.
  */
 import { RESEARCH_TOPIC_MAX_CHARS, researchTopicInputSchema } from '@rocketflare/shared/ai/agents'
+import type { AgentForm, AgentFormProps } from '@/ui/components/agents/forms/types'
 import { FieldError, fieldErrorFor } from '@/ui/components/shared'
-import type { AgentForm, AgentFormProps } from './types'
 
 type Draft = { topic: string }
 

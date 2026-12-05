@@ -5,22 +5,33 @@
  * proven. A trace's status is its ROOT's when the root has been recorded (a tool that answered an
  * error inside a run that recovered is not a failed run), otherwise "any span errored" — which is
  * how a run still in flight, whose root `finishStep` has not written yet, reads.
+ *
+ * A person reads through `listTracesAs` / `getTraceAs`, which assert `read Trace` first (owner,
+ * admin, support; never a member, even for their own run: a span carries other people's prompts
+ * and tool results). Another tenant's id is the same 404 `trace_not_found` as an unknown one.
  */
-import type {
-  TraceDetail,
-  TraceListQuery,
-  TraceListResponse,
-  TraceSpan,
-  TraceSummary,
+import {
+  type TraceDetail,
+  type TraceListQuery,
+  type TraceListResponse,
+  type TraceSpan,
+  type TraceSummary,
+  traceDetailSchema,
+  traceListResponseSchema,
 } from '@rocketflare/shared/ai/traces'
 import { paginationMeta } from '@rocketflare/shared/pagination'
 import { and, asc, eq, type SQL, sql } from 'drizzle-orm'
-import type { AppConfig } from '../../config'
-import { type Database, rows } from '../../db/client'
-import { agentRuns, aiSpans, messages } from '../../db/schema'
+import { rows } from '../../db/client'
+import { agentRuns } from '../../db/schema/pkg/agents'
+import type { AgentsDatabase } from '../../db/schema/pkg/agents-database'
+import { messages } from '../../db/schema/pkg/ai'
+import { aiSpans } from '../../db/schema/pkg/core'
 import { isTraceId, traceIdForRun } from '../observability/trace-ids'
 import { traceUrlFor } from '../observability/tracing'
+import type { AuthContext } from '../types'
+import { assertCan } from '../utils/core/ability'
 import { NotFoundError } from '../utils/core/errors'
+import type { AgentsConfig } from './agents/config'
 
 interface TraceAggregateRow extends Record<string, unknown> {
   trace_id: string
@@ -42,7 +53,7 @@ interface TraceAggregateRow extends Record<string, unknown> {
 
 const asDate = (value: string | Date) => (value instanceof Date ? value : new Date(value))
 
-function toSummary(cfg: AppConfig, row: TraceAggregateRow): TraceSummary {
+function toSummary(cfg: AgentsConfig, row: TraceAggregateRow): TraceSummary {
   const startedAt = asDate(row.started_at)
   const endedAt = asDate(row.ended_at)
   const errorCount = Number(row.error_count)
@@ -110,9 +121,9 @@ function aggregateQuery(
   `
 }
 
-export async function listTraces(
-  db: Database,
-  cfg: AppConfig,
+async function listTraces(
+  db: AgentsDatabase,
+  cfg: AgentsConfig,
   tenantId: string,
   query: TraceListQuery
 ): Promise<TraceListResponse> {
@@ -147,7 +158,7 @@ export async function listTraces(
  * trace id) or an assistant message (the turn that wrote it). Both lookups carry the tenant, so
  * another tenant's run id is exactly as unknown as a made-up one.
  */
-export async function resolveTraceId(db: Database, tenantId: string, id: string): Promise<string> {
+async function resolveTraceId(db: AgentsDatabase, tenantId: string, id: string): Promise<string> {
   if (isTraceId(id)) return id
   const [run] = await db
     .select({ id: agentRuns.id, traceId: agentRuns.traceId })
@@ -164,9 +175,9 @@ export async function resolveTraceId(db: Database, tenantId: string, id: string)
   throw new NotFoundError('No trace for that id', 'trace_not_found')
 }
 
-export async function getTrace(
-  db: Database,
-  cfg: AppConfig,
+async function getTrace(
+  db: AgentsDatabase,
+  cfg: AgentsConfig,
   tenantId: string,
   id: string
 ): Promise<TraceDetail> {
@@ -202,4 +213,27 @@ export async function getTrace(
     content: row.content,
   }))
   return { trace: toSummary(cfg, summary), spans }
+}
+
+/** Who reads, in which tenant. `tenantId` is the auth context's, never the request's. */
+interface TraceReader {
+  db: AgentsDatabase
+  cfg: AgentsConfig
+  tenantId: string
+  auth: Pick<AuthContext, 'ability' | 'actor'>
+}
+
+/** `GET /api/traces`: `read Trace` (403), then the tenant's traces. */
+export async function listTracesAs(
+  deps: TraceReader,
+  query: TraceListQuery
+): Promise<TraceListResponse> {
+  assertCan(deps.auth.ability, 'read', 'Trace')
+  return traceListResponseSchema.parse(await listTraces(deps.db, deps.cfg, deps.tenantId, query))
+}
+
+/** `GET /api/traces/:id`: `read Trace` (403), then one trace by trace, run or message id (404). */
+export async function getTraceAs(deps: TraceReader, id: string): Promise<TraceDetail> {
+  assertCan(deps.auth.ability, 'read', 'Trace')
+  return traceDetailSchema.parse(await getTrace(deps.db, deps.cfg, deps.tenantId, id))
 }

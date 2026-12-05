@@ -22,13 +22,14 @@
  *   client.* The abort is checked explicitly rather than swallowed, so a real write failure still
  *   surfaces as `RUN_ERROR`.
  *
- * The streaming discipline (`.claude/rules/api.md`): everything that can fail as JSON happens
+ * The streaming discipline (`.claude/rules/kit/api.md`): everything that can fail as JSON happens
  * BEFORE this is called — the caller resolves the client, the prompt, the history and the user row,
  * so a 503 `ai_not_configured` is an envelope rather than a broken stream. Inside, every write uses
  * `streamDatabase(c)`'s own client (the request's `db` is closed in `waitUntil` the moment the
  * Response is returned, which is before this body runs), every write and `tracer.flush()` is
  * awaited, and the handle is closed in `finally`. There is no `defer` after the Response.
  */
+
 import {
   AguiEventType,
   type ChatRunResult,
@@ -44,30 +45,34 @@ import {
 import { and, desc, eq } from 'drizzle-orm'
 import { stream } from 'hono/streaming'
 import type { Database } from '../../../db/client'
-import type { ConversationRow, MessageRow } from '../../../db/schema'
-import { conversations, messages } from '../../../db/schema'
-import { traceChatClient, withAgentTrace } from '../../observability/tracing'
+import type { ConversationRow, MessageRow } from '../../../db/schema/pkg/ai'
+import { conversations, messages } from '../../../db/schema/pkg/ai'
+import { hostOf } from '../../middleware/host'
+import { platformOf } from '../../middleware/platform'
+import { withAgentTrace } from '../../observability/tracing'
 import type { AppContext } from '../../types'
 import { ConflictError, isUniqueViolation } from '../../utils/core/errors'
 import { streamDatabase, withAuthAndDb } from '../../utils/routes/route-helpers'
 import { accessScopeOf } from '../access'
-import { CHAT_GET_DOCUMENT_MAX_CHARS, toolsFor } from '../agents/tools'
-import { requesterUrlsFromTexts } from '../agents/tools/requester-urls'
-import { assertChatBudget } from '../budgets'
 import { enqueueJob } from '../jobs'
 import { authRequester } from '../member-ability'
 import { resolvePrompt } from '../prompts'
 import { runStreamingChat, type Tool } from './agent-loop'
 import { aguiTextSegmenter, aguiToolEvents, createAguiEncoder, kitCustom } from './agui'
+import { assertChatBudget } from './budgets'
 import { pendingCompaction, selectHistoryWindow, withSummary } from './chat-history'
 import { workersAiStreamsTools } from './client'
 import type { EgressProvenance } from './egress-guard'
 import { AiError, describeAiError, normalizeAiError } from './errors'
 import { type ResolvedChat, resolveChat } from './resolve'
+import { toolsFor } from './tools'
+import { CHAT_GET_DOCUMENT_MAX_CHARS } from './tools/get-document'
+import { requesterUrlsFromTexts } from './tools/requester-urls'
+import { traceChatClient } from './tracing'
 import type { ChatMessage, SystemPrompt } from './types'
 import { recordUsage } from './usage'
 
-export interface ChatTurnParams {
+interface ChatTurnParams {
   conversation: ConversationRow
   /** The persisted user turn this run answers. */
   userMessage: MessageRow
@@ -296,7 +301,7 @@ export function streamChatTurn(c: AppContext, params: ChatTurnParams): Response 
  */
 export const HISTORY_FETCH_LIMIT = CHAT_HISTORY_MAX_MESSAGES + 1
 
-export interface PrepareChatTurnOptions {
+interface PrepareChatTurnOptions {
   /** Already resolved by the caller (the AG-UI endpoint resolves before it adopts a thread). */
   resolved?: ResolvedChat
   /**
@@ -328,11 +333,12 @@ export async function prepareChatTurn(
   options: PrepareChatTurnOptions = {}
 ): Promise<ChatTurnParams> {
   const { db, tenantId, user, cfg, auth, defer } = withAuthAndDb(c)
+  const { units, contracts } = hostOf(c)
   const scope = accessScopeOf(auth)
   if (!options.budgetChecked) await assertChatBudget(db, cfg, tenantId, user.id)
   const resolved =
-    options.resolved ?? (await resolveChat(db, cfg, c.env, tenantId, { promptKey: 'chat' }))
-  const system = await resolvePrompt(db, tenantId, 'chat', {
+    options.resolved ?? (await resolveChat(db, cfg, platformOf(c), tenantId, { promptKey: 'chat' }))
+  const system = await resolvePrompt(db, units, tenantId, 'chat', {
     appName: cfg.APP_NAME,
     tenantName: auth.tenant?.name ?? '',
     userName: user.name,
@@ -359,7 +365,7 @@ export async function prepareChatTurn(
     // material is worth a model call, so enqueuing on every long turn is cheap and idempotent.
     if (pendingCompaction(dropped, conversation.summarisedThroughId).length > 0) {
       defer(() =>
-        enqueueJob(c.env.JOBS_QUEUE, {
+        enqueueJob(platformOf(c).jobs, {
           type: 'chat.compact',
           payload: { tenantId, conversationId: conversation.id },
         })
@@ -427,13 +433,17 @@ export async function prepareChatTurn(
             db: sdb,
             cfg,
             env: c.env,
+            platform: platformOf(c),
+            units,
+            contracts,
+            actor: auth.actor,
             // The chatting person's own visibility — chat cannot surface a document its
             // reader could not open on the Knowledge page.
             scope,
             can: (action, subject) => auth.ability.can(action, subject),
             // The request's own flags — `lookup_facts` rides on `knowledge-facts`.
             features: auth.features,
-            requester: authRequester(auth),
+            requester: authRequester(auth, units),
             // An agent run may read 50 000 characters of a document because that is the job; a chat
             // turn may not, because the result sits in the same window as the history and every
             // turn after it. The prompt already discourages it — this is the limit.

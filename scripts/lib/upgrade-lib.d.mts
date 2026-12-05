@@ -53,11 +53,6 @@ export interface Surface {
   history?: HistoryEntry[]
 }
 export interface KitBlock {
-  /**
-   * The kit's id in the Launch kit contract (`launch.kit.json` `kit.id`, D36) — what Launch
-   * reads from a copy's app manifest. Absent from a manifest written before the contract.
-   */
-  id?: string
   name: string
   repo: string
   version: string
@@ -96,6 +91,11 @@ export interface Manifest {
    * fails its gate. Absent in a manifest older than 0.15.8 — `KIT_ONLY_PATHS` is the floor.
    */
   kitOnly?: string[]
+  /**
+   * Who owns each agent guidance file (docs/CONCEPTS.md §13): `kit` replaced whole on upgrade,
+   * `app` never written once it exists. Absent before the guidance split.
+   */
+  guidance?: { kit: string[]; app: string[] }
   manual: string[]
   core: string[]
 }
@@ -158,12 +158,19 @@ export type FileClass =
   | 'manual'
   | 'binary'
   | 'verbatim'
+  | 'replaced'
+  | 'guidance-split'
 export const CLASSES: readonly FileClass[]
 
 /** The app's unit lists: never ported, created empty where missing. */
 export const APP_OWNED_PATHS: readonly string[]
 export const EMPTY_APP_LISTS: Readonly<Record<string, string>>
 export function missingAppLists(exists: (path: string) => boolean): Array<{ path: string; text: string }>
+/** The `manual` globs the kit's own manifest dropped between `from` and the target release. */
+export function retiredManual(
+  fromManifest: { manual?: string[] } | null | undefined,
+  targetManifest: { manual?: string[] } | null | undefined
+): string[]
 /**
  * Example surfaces the target release adds: in the target manifest, in neither the copy's nor the
  * base release's (a copy's deleted entry is in the base, so it stays deleted).
@@ -184,6 +191,10 @@ export interface ClassifyContext {
   includeKitTooling?: boolean
   /** Extra kit-only globs — `upgrade.mjs` passes the TARGET kit's `kitOnly` list. */
   kitOnly?: readonly string[]
+  /** The TARGET kit's `guidance` lists; null = the split has not reached the target. */
+  guidance?: { kit: string[]; app: string[] } | null
+  /** Whether the copy has a path (file or directory) — or the kit adds it in this hop. */
+  has?: (path: string) => boolean
 }
 export interface Classification {
   class: FileClass
@@ -245,6 +256,26 @@ export interface ParsedNote {
   body: string
 }
 export function parseNote(text: string): ParsedNote | null
+
+/** One `exports` entry: a ledger row a change names, and what the change did to it. */
+export interface ExportDeclaration {
+  row: string
+  change: string
+  member?: string
+  use?: string
+}
+export const EXPORT_ROW_RE: RegExp
+export const FRAGMENT_EXPORT_CHANGES: readonly ('compatible' | 'breaking' | 'removed')[]
+export const NOTE_EXPORT_CHANGES: readonly string[]
+/** The shape of a note's (`fragment: false`) or fragment's `exports`; absent is fine. */
+export function exportsProblems(
+  data: Record<string, unknown>,
+  options?: { fragment?: boolean; say?: (message: string) => string }
+): string[]
+/** Every `exports` entry of the parts, each with `file`: the part's name. */
+export function exportDeclarations(
+  parts: readonly { name: string; text: string }[] | null | undefined
+): (ExportDeclaration & { file: string })[]
 
 /** Where a plan run copies each release note in range, relative to its work dir. */
 export const NOTES_SUBDIR: 'notes'
@@ -423,12 +454,17 @@ export function matchingRelease(
   options?: { normalise?: ((text: string) => string) | null }
 ): string | null
 export function withOwnLook(relPath: string, text: string, ours: string): string
+export function ownLookForAddedFile(
+  relPath: string,
+  kitText: string | null,
+  local: Readonly<Record<string, string | null>> | null
+): string | null
 export function keepOwnLookTokens(
-  files: { tokensCss: string | null; indexCss: string | null },
-  defaults: { tokensCss: string | null; indexCss: string | null }
+  files: { tokensCss: string | null; themeCss: string | null },
+  defaults: { tokensCss: string | null; themeCss: string | null }
 ): {
   tokensCss: string | null
-  indexCss: string | null
+  themeCss: string | null
   added: { file: string; kind: string; prop: string; value: string }[]
   failing: string[]
 }
@@ -468,3 +504,4 @@ export function manifestDefaults(
   local: Record<string, unknown> | null | undefined,
   target: Record<string, unknown> | null | undefined
 ): Record<string, unknown>
+export function exampleRecipes(local: unknown, target: unknown): Record<string, unknown>

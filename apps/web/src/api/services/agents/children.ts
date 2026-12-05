@@ -24,24 +24,29 @@
  * - **Traces link** by attribute: the child's spans carry `rocketflare.parent_run_id` and
  *   `rocketflare.parent_trace_id`.
  */
-import type { AgentKey } from '@rocketflare/shared/ai/agents'
-import { isRunActive } from '@rocketflare/shared/ai/agents'
+
 import { ERROR_CODES } from '@rocketflare/shared/errors'
+import type { AgentKey } from '@rocketflare/shared/kit/agents'
+import { isRunActive } from '@rocketflare/shared/kit/agents'
 import { and, eq } from 'drizzle-orm'
-import type { AppConfig } from '../../../config'
-import type { Database } from '../../../db/client'
-import { type AgentRunRow, agentRuns } from '../../../db/schema'
+import { type AgentRunRow, agentRuns } from '../../../db/schema/pkg/agents'
+import type { AgentsDatabase } from '../../../db/schema/pkg/agents-database'
+import type { RoleMatrix } from '../../../permissions/roles'
+import type { CoreUnit } from '../../units'
 import type { Logger } from '../../utils/core/logger'
 import type { Realtime } from '../realtime'
 import { type RunMeter, remainingBudget } from './budget'
+import type { AgentsConfig } from './config'
+import type { AgentDirectory } from './definition'
 import {
-  type AgentRunsEnv,
+  type AgentRunEngine,
   enqueueRun,
   getRun,
   idempotentRunId,
   requestCancel,
   runOnce,
 } from './runs'
+import { subjectOf } from './subject'
 
 export { wakeParent } from './runs'
 
@@ -71,9 +76,14 @@ export class ChildRunFailedError extends Error {
 }
 
 export interface SpawnDeps {
-  db: Database
-  cfg: AppConfig
-  env: AgentRunsEnv
+  db: AgentsDatabase
+  cfg: AgentsConfig
+  /** The run's engine, which the child is started on (`null`: the spawn is a 503). */
+  runs: AgentRunEngine | null
+  /** The app's agents, which the child is enqueued against. */
+  agents: AgentDirectory
+  /** The app's units, as the parent run holds them. */
+  units: readonly CoreUnit[]
   run: AgentRunRow
   meter: RunMeter
   logger: Logger
@@ -85,7 +95,7 @@ export interface SpawnDeps {
  * would otherwise park while the others are still being created).
  */
 export function createSpawn(deps: SpawnDeps) {
-  const { db, cfg, env, run, meter } = deps
+  const { db, cfg, runs, run, meter } = deps
   const inflight: Promise<unknown>[] = []
   const spawn = async <Output = unknown>(
     key: string,
@@ -101,7 +111,9 @@ export function createSpawn(deps: SpawnDeps) {
         // nothing — the child would fail on its first call anyway, having cost a run.
         await meter.check()
         child = (
-          await enqueueRun(db, cfg, env, {
+          await enqueueRun(db, cfg, runs, {
+            agents: deps.agents,
+            units: deps.units,
             tenantId: run.tenantId,
             agentKey,
             input,
@@ -109,6 +121,8 @@ export function createSpawn(deps: SpawnDeps) {
             idempotencyKey: `spawn:${run.id}:${key}`,
             parentRunId: run.id,
             budget: remainingBudget(meter.budget, meter.spent()),
+            // A child is about what its parent is about: its state changes nudge the same record.
+            subject: subjectOf(run),
           })
         ).run
       }
@@ -134,7 +148,7 @@ export function createSpawn(deps: SpawnDeps) {
 
 /** The active children of a run. */
 export async function activeChildren(
-  db: Database,
+  db: AgentsDatabase,
   tenantId: string,
   parentRunId: string
 ): Promise<AgentRunRow[]> {
@@ -147,13 +161,17 @@ export async function activeChildren(
 
 /** Cancel every active child of a run (and, through `requestCancel`, theirs). */
 export async function cancelChildren(
-  db: Database,
-  env: AgentRunsEnv,
+  db: AgentsDatabase,
+  runs: AgentRunEngine | null,
   tenantId: string,
   parentRunId: string,
+  /** The app's role matrix: who hears a cancelled child's subject change. */
+  roles: RoleMatrix<string>,
   realtime?: Realtime
 ): Promise<number> {
   const children = await activeChildren(db, tenantId, parentRunId)
-  for (const child of children) await requestCancel(db, tenantId, child.id, realtime, env)
+  for (const child of children) {
+    await requestCancel(db, tenantId, child.id, realtime, runs, null, roles)
+  }
   return children.length
 }

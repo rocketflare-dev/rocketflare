@@ -16,22 +16,29 @@
  * by design — the only cross-tenant auth path.
  */
 import { ERROR_CODES } from '@rocketflare/shared/errors'
-import type { FeatureFlagEvaluation } from '@rocketflare/shared/features'
 import type { GroupRef } from '@rocketflare/shared/groups'
+import type { KitContractsSlice } from '@rocketflare/shared/kit/contracts'
+import type { FeatureFlagEvaluationBase } from '@rocketflare/shared/kit/features'
 import type { MembershipRole } from '@rocketflare/shared/tenants'
 import { createMiddleware } from 'hono/factory'
-import type { AppConfig } from '../../config'
-import type { User } from '../../db/schema'
+import type { User } from '../../db/schema/pkg/core'
+import type { CoreConfig } from '../../kit-config/core'
 import {
   buildAbility,
+  declaredRole,
   type HeldDomainGrant,
+  personActor,
   resolveDomainRoles,
   resolveFeatures,
+  roleContractsOf,
+  roleMatrixIfAny,
+  roleMatrixOf,
   type StoredDomainSetting,
+  unknownRoleOf,
 } from '../../permissions'
-import { API_KEY_SESSION_PREFIX, isApiKeySession } from '../auth/api-key-session'
+import { API_KEY_SESSION_PREFIX } from '../auth/api-key-session'
 import { touchApiKeyUsage, validateApiKey } from '../auth/api-keys'
-import { readSessionToken } from '../auth/cookies'
+import { cookieJar, readSessionToken } from '../auth/cookies'
 import {
   deleteSession,
   resolveSession,
@@ -39,6 +46,7 @@ import {
   touchTenantAccess,
   updateSelectedTenant,
 } from '../auth/sessions'
+import { recordActivityAs } from '../services/activity'
 import { listUserDomainGrants } from '../services/domain-grants'
 import {
   DomainUnavailableError,
@@ -47,12 +55,13 @@ import {
 } from '../services/domain-settings'
 import { listFeatureFlagRows } from '../services/features'
 import { listUserGroups } from '../services/groups'
+import { platformActingAs } from '../services/job-actor'
 import type { AppContext, AppEnv, AuthContext } from '../types'
+import type { CoreUnit } from '../units'
 import { ForbiddenError, UnauthorizedError } from '../utils/core/errors'
 import { deferOrAwait } from './database'
-import { isAdminLevel } from './permissions'
-
-export { API_KEY_SESSION_PREFIX, isApiKeySession }
+import { hostOf } from './host'
+import { seesAllRows } from './permissions'
 
 /** Fire-and-forget side effect: `waitUntil` when available, awaited inline otherwise; never throws. */
 export function fireAndForget(c: AppContext, work: () => Promise<unknown>, what: string): void {
@@ -70,21 +79,59 @@ export function fireAndForget(c: AppContext, work: () => Promise<unknown>, what:
  */
 export async function resolveCookieAuth(
   c: AppContext,
-  token: string | undefined = readSessionToken(c)
+  token: string | undefined = readSessionToken(cookieJar(c))
 ): Promise<AuthContext | null> {
+  const resolved = await resolveCookie(c, token, 'refuse')
+  return resolved?.auth ?? null
+}
+
+/** The organisation a session had selected, when it is suspended. */
+export interface SuspendedSelection {
+  id: string
+  name: string
+  slug: string
+}
+
+/**
+ * `resolveCookieAuth` for the two routes a person whose selected organisation is SUSPENDED must
+ * still reach — `GET /auth/session` (to learn why) and `POST /auth/select-tenant` (to switch to
+ * another membership). Instead of throwing 403 `tenant_suspended` it answers the session as if it
+ * had no organisation (`tenantId: null`, no tenant role, no domains) and names the suspended one in
+ * `suspendedTenant`. Never use it for anything that reads tenant data: every other route keeps the
+ * refusal. Still throws 403 `blocked`.
+ */
+export async function resolveCookieAuthAllowingSuspended(
+  c: AppContext
+): Promise<{ auth: AuthContext; suspendedTenant: SuspendedSelection | null } | null> {
+  return resolveCookie(c, readSessionToken(cookieJar(c)), 'detach')
+}
+
+async function resolveCookie(
+  c: AppContext,
+  token: string | undefined,
+  onSuspended: 'refuse' | 'detach'
+): Promise<{ auth: AuthContext; suspendedTenant: SuspendedSelection | null } | null> {
   if (!token) return null
   const db = c.get('db')
   const resolved = await resolveSession(db, token)
   if (!resolved) return null
 
-  const { session, user, membership, accessRequestStatus } = resolved
+  const { session, user, accessRequestStatus } = resolved
   if (session.expiresAt.getTime() <= Date.now()) {
     fireAndForget(c, () => deleteSession(db, session.id), 'delete expired session')
     return null
   }
   if (user.blockedAt) throw new ForbiddenError('Account is blocked', ERROR_CODES.blocked)
+  let membership = resolved.membership
+  let suspendedTenant: SuspendedSelection | null = null
   if (membership?.tenant.status === 'suspended') {
-    throw new ForbiddenError('Organisation is suspended', ERROR_CODES.tenantSuspended)
+    if (onSuspended === 'refuse') {
+      throw new ForbiddenError('Organisation is suspended', ERROR_CODES.tenantSuspended)
+    }
+    const { id, name, slug } = membership.tenant
+    suspendedTenant = { id, name, slug }
+    // Nothing of the suspended organisation reaches the context, and the selection is not moved.
+    membership = null
   }
 
   fireAndForget(c, () => touchSession(db, session.id), 'touch session')
@@ -100,22 +147,39 @@ export async function resolveCookieAuth(
     fireAndForget(c, () => touchTenantAccess(db, membership.tenantId), 'touch tenant access')
   }
 
-  const features = await resolveFeatures(c.get('config'), resolved.flagRows, {
+  // The flag rows carry the resolved membership's overrides; a detached session has none.
+  const flagRows = suspendedTenant
+    ? resolved.flagRows.map(row => ({ ...row, override: null }))
+    : resolved.flagRows
+  const host = hostOf(c)
+  const { units } = host
+  const features = await resolveFeatures(c.get('config'), host, flagRows, {
     tenantId: membership?.tenantId ?? null,
     userId: user.id,
   })
-  const domainRoles = resolveDomainRoles(membership?.role ?? null, membership?.domainGrants ?? [])
-  const open = openDomainsFor({
-    tenantRole: membership?.role ?? null,
-    bypass: isAdminLevel({
+  const domainRoles = resolveDomainRoles(
+    membership?.role ?? null,
+    membership?.domainGrants ?? [],
+    roleContractsOf(roleMatrixIfAny(units))
+  )
+  const open = openDomainsFor(units, {
+    tenantRole: declaredRole(roleMatrixIfAny(units), membership?.role),
+    bypass: seesAllRows({
       isGlobalAdmin: user.isGlobalAdmin,
       tenantUser: membership ? { role: membership.role } : null,
+      ...(membership ? { roles: roleMatrixOf(units) } : {}),
     }),
     grants: membership?.domainGrants ?? [],
     settings: membership?.domainSettings ?? [],
   })
 
-  return {
+  const actor = personActor('session', {
+    userId: user.id,
+    tenantId: membership?.tenantId ?? null,
+    role: membership?.role ?? null,
+    groupIds: (membership?.groups ?? []).map(g => g.id),
+  })
+  const auth: AuthContext = {
     user,
     tenantId: membership?.tenantId ?? null,
     tenantUser: membership ? { role: membership.role } : null,
@@ -123,12 +187,17 @@ export async function resolveCookieAuth(
       ? { id: membership.tenant.id, name: membership.tenant.name, slug: membership.tenant.slug }
       : null,
     session: { id: session.id },
-    ability: buildAbility({
-      role: membership?.role ?? null,
-      isGlobalAdmin: user.isGlobalAdmin,
-      features,
-      domainRoles,
-    }),
+    ability: buildAbility(
+      {
+        role: membership?.role ?? null,
+        isGlobalAdmin: user.isGlobalAdmin,
+        features,
+        domainRoles,
+        actor,
+      },
+      units
+    ),
+    actor,
     isGlobalAdmin: user.isGlobalAdmin,
     features,
     groups: membership?.groups ?? [],
@@ -137,6 +206,7 @@ export async function resolveCookieAuth(
     grantedDomains: open.granted,
     accessRequestStatus,
   }
+  return { auth, suspendedTenant }
 }
 
 async function resolveBearerAuth(c: AppContext, plaintext: string): Promise<AuthContext> {
@@ -168,6 +238,7 @@ async function resolveBearerAuth(c: AppContext, plaintext: string): Promise<Auth
   // the domain grants those groups hold are re-read the same way, so a rollout or a grant reaches
   // API-key callers on their next request too.
   return tenantAuthContext(c.get('config'), {
+    ...hostOf(c),
     user: result.user,
     tenant: result.tenant,
     role: result.role,
@@ -181,11 +252,15 @@ async function resolveBearerAuth(c: AppContext, plaintext: string): Promise<Auth
 }
 
 export interface TenantAuthInput {
+  /** The app's units (`hostOf(c)`): their grants, deployment features and access modes. */
+  units: readonly CoreUnit[]
+  /** The app's contracts (`hostOf(c)`): the flag registry the features are resolved over. */
+  contracts: KitContractsSlice<'features'>
   user: User
   tenant: { id: string; name: string; slug: string }
   role: MembershipRole
   groups: GroupRef[]
-  flagRows: readonly FeatureFlagEvaluation[]
+  flagRows: readonly FeatureFlagEvaluationBase[]
   /** The domain grants `groups` hold (`listUserDomainGrants`) — `[]` when the tenant has none. */
   domainGrants: readonly HeldDomainGrant[]
   /** The tenant's `domain_settings` rows (`listDomainSettings`) — `[]` when it has none. */
@@ -194,6 +269,8 @@ export interface TenantAuthInput {
   sessionId: string
   /** The person's platform flag — or `false` for a credential that must act as the member only. */
   isGlobalAdmin: boolean
+  /** Which credential this is, for the ability's actor; an API key (the CLI's too) when absent. */
+  actorKind?: 'apiKey' | 'mcp'
 }
 
 /**
@@ -202,19 +279,33 @@ export interface TenantAuthInput {
  * exactly as the cookie path builds it. One assembly, so no credential can drift from the others.
  */
 export async function tenantAuthContext(
-  cfg: AppConfig,
+  cfg: CoreConfig,
   input: TenantAuthInput
 ): Promise<AuthContext> {
-  const features = await resolveFeatures(cfg, input.flagRows, {
+  const features = await resolveFeatures(cfg, input, input.flagRows, {
     tenantId: input.tenant.id,
     userId: input.user.id,
   })
-  const domainRoles = resolveDomainRoles(input.role, input.domainGrants)
-  const open = openDomainsFor({
-    tenantRole: input.role,
-    bypass: isAdminLevel({ isGlobalAdmin: input.isGlobalAdmin, tenantUser: { role: input.role } }),
+  const domainRoles = resolveDomainRoles(
+    input.role,
+    input.domainGrants,
+    roleContractsOf(roleMatrixOf(input.units))
+  )
+  const open = openDomainsFor(input.units, {
+    tenantRole: declaredRole(roleMatrixOf(input.units), input.role),
+    bypass: seesAllRows({
+      isGlobalAdmin: input.isGlobalAdmin,
+      tenantUser: { role: input.role },
+      roles: roleMatrixOf(input.units),
+    }),
     grants: input.domainGrants,
     settings: input.domainSettings,
+  })
+  const actor = personActor(input.actorKind ?? 'apiKey', {
+    userId: input.user.id,
+    tenantId: input.tenant.id,
+    role: input.role,
+    groupIds: input.groups.map(g => g.id),
   })
   return {
     user: input.user,
@@ -222,12 +313,17 @@ export async function tenantAuthContext(
     tenantUser: { role: input.role },
     tenant: { id: input.tenant.id, name: input.tenant.name, slug: input.tenant.slug },
     session: { id: input.sessionId },
-    ability: buildAbility({
-      role: input.role,
-      isGlobalAdmin: input.isGlobalAdmin,
-      features,
-      domainRoles,
-    }),
+    ability: buildAbility(
+      {
+        role: input.role,
+        isGlobalAdmin: input.isGlobalAdmin,
+        features,
+        domainRoles,
+        actor,
+      },
+      input.units
+    ),
+    actor,
     isGlobalAdmin: input.isGlobalAdmin,
     features,
     groups: input.groups,
@@ -255,11 +351,64 @@ function bearerToken(c: AppContext): string | undefined {
   return header?.startsWith('Bearer ') ? header.slice(7).trim() : undefined
 }
 
+/**
+ * The request is authenticated: its auth context, and from here on a `platform` whose `jobs` stamps
+ * every job this request enqueues with its person (`services/job-actor.ts`), so the consumer runs
+ * the job as that person — re-derived when it runs — or refuses it once they have lost access.
+ */
+function setAuth(c: AppContext, auth: AuthContext): void {
+  c.set('auth', auth)
+  reportUnknownRole(c, auth)
+  const platform = c.get('platform')
+  if (platform && auth.actor) c.set('platform', platformActingAs(platform, auth.actor))
+}
+
+/** Members already reported by this isolate, as `tenant:user:role`: one report each, not one a request. */
+const reportedUnknownRoles = new Set<string>()
+
+/**
+ * A membership whose stored role the app does not declare (a role it removed, or a hand-edited
+ * row) was given an EMPTY ability: it may do nothing in the organisation, so it fails closed. Say
+ * so once per isolate and member: a warning in the log, and a `member.role_unknown` row in the
+ * activity log, where an owner sees it — and repairs it in People, which offers the row a role.
+ */
+function reportUnknownRole(c: AppContext, auth: AuthContext): void {
+  const role = unknownRoleOf(auth.ability)
+  if (!role || !auth.tenantId) return
+  const key = `${auth.tenantId}:${auth.user.id}:${role}`
+  if (reportedUnknownRoles.has(key)) return
+  if (reportedUnknownRoles.size >= 1000) reportedUnknownRoles.clear()
+  reportedUnknownRoles.add(key)
+  const tenantId = auth.tenantId
+  c.get('logger').warn(
+    { tenantId, userId: auth.user.id, role },
+    'auth: the membership holds a role the app does not declare; it grants nothing'
+  )
+  fireAndForget(
+    c,
+    () =>
+      recordActivityAs(
+        c.get('db'),
+        {
+          tenantId,
+          userId: auth.user.id,
+          type: 'member.role_unknown',
+          subjectType: 'user',
+          subjectId: auth.user.id,
+          metadata: { role },
+        },
+        // Nobody acted: the kit noticed a stored role it cannot honour.
+        null
+      ),
+    'record an unknown role'
+  )
+}
+
 export const authMiddleware = createMiddleware<AppEnv>(async (c, next) => {
   const bearer = bearerToken(c)
   const auth = bearer ? await resolveBearerAuth(c, bearer) : await resolveCookieAuth(c)
   if (!auth) throw new UnauthorizedError('Authentication required')
-  c.set('auth', auth)
+  setAuth(c, auth)
   await next()
 })
 
@@ -267,7 +416,7 @@ export const globalAdminMiddleware = createMiddleware<AppEnv>(async (c, next) =>
   const auth = await resolveCookieAuth(c)
   if (!auth) throw new UnauthorizedError('Authentication required')
   if (!auth.isGlobalAdmin) throw new ForbiddenError('Global admin access required')
-  c.set('auth', auth)
+  setAuth(c, auth)
   await next()
 })
 

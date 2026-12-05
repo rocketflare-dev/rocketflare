@@ -8,29 +8,77 @@
  * already shaped by `defineDomain`. `id` is the key the namespaces — and, later, budgets, kill
  * switches and the inventory — are keyed by.
  *
+ * One slot is translated on the way in: a unit's declared `uploadTargets` (the plugin API's
+ * `PluginUploadTarget`) are adapted to the kit's `UploadTarget` by the SDK
+ * (`adaptPluginUploadTarget`) and appended to its `uploadTargetHandlers`, the one slot the kit's
+ * upload service reads. The adapter is handed this app's way to the raw bucket a `confirm` still
+ * receives as `bucket` (Cloudflare's, `r2UploadBucket`).
+ *
  * Plugins first, so a collision the boundary check refuses resolves the way it did before domains.
  */
+
+import { type CoreUnit, checkedUnits } from '../api/units'
 import { APP_DOMAINS } from '../app'
+import { r2UploadBucket } from '../platform/cloudflare/storage'
+import { adaptPluginUploadTarget } from '../plugins/api/upload-targets'
 import { serverPlugins } from '../plugins/server'
 import type { AnyServerPlugin, ServerUnit } from '../plugins/types'
 import { liveList } from './live-list'
 
 export type { ServerUnit } from '../plugins/types'
 
-const wrapped = new WeakMap<AnyServerPlugin, ServerUnit>()
+/**
+ * One entry of the app's whole list (`kit.units`) as the shell reads it: a kit unit, which has
+ * only the kit's slots, or a plugin or domain, whose every other slot is then optional here. What
+ * the shell's own readers (the app's mounts, the seed) take; a kit package takes the narrower view
+ * it reads.
+ */
+export type AppUnit = CoreUnit & Partial<Omit<ServerUnit, keyof CoreUnit>>
+
+const wrapped = new WeakMap<object, ServerUnit>()
+
+/** The unit with its declared `uploadTargets` adapted into `uploadTargetHandlers`. */
+function withUploadHandlers(unit: ServerUnit & Pick<CoreUnit, 'uploadTargetHandlers'>): ServerUnit {
+  if (!unit.uploadTargets?.length) return unit
+  const adapted: ServerUnit & Pick<CoreUnit, 'uploadTargetHandlers'> = {
+    ...unit,
+    uploadTargetHandlers: [
+      ...(unit.uploadTargetHandlers ?? []),
+      ...unit.uploadTargets.map(declared =>
+        adaptPluginUploadTarget(unit.id, declared, r2UploadBucket)
+      ),
+    ],
+  }
+  return adapted
+}
 
 /** A plugin as a unit: the same object's slots, with its id lifted beside them. One per plugin. */
 export function pluginUnit(plugin: AnyServerPlugin): ServerUnit {
   let unit = wrapped.get(plugin)
   if (!unit) {
-    unit = { ...plugin, id: plugin.shared.id, kind: 'plugin' }
+    unit = withUploadHandlers({ ...plugin, id: plugin.shared.id, kind: 'plugin' })
     wrapped.set(plugin, unit)
   }
   return unit
 }
 
-/** Joined on every read, never at import (`live-list.ts` says why). */
+/** A domain as a unit: itself, unless it declares upload targets. One per domain. */
+function domainUnit(domain: ServerUnit): ServerUnit {
+  let unit = wrapped.get(domain)
+  if (!unit) {
+    unit = withUploadHandlers(domain)
+    wrapped.set(domain, unit)
+  }
+  return unit
+}
+
+/**
+ * Joined on every read, never at import (`live-list.ts` says why). An entry still `undefined` when
+ * read — a module imported a plugin or domain entry before its barrel — fails here, naming the
+ * barrel and the position (`UnitListError`), rather than in whichever registry reads it first.
+ */
 export const serverUnits: readonly ServerUnit[] = liveList(() => {
-  const appDomains: readonly ServerUnit[] = APP_DOMAINS
-  return [...serverPlugins.map(pluginUnit), ...appDomains]
+  const plugins = checkedUnits('serverPlugins (src/plugins/server.ts)', serverPlugins)
+  const appDomains: readonly ServerUnit[] = checkedUnits('APP_DOMAINS (src/app.ts)', APP_DOMAINS)
+  return [...plugins.map(pluginUnit), ...appDomains.map(domainUnit)]
 })
