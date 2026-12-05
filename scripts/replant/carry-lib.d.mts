@@ -38,7 +38,8 @@ export interface KeyedConflict {
 }
 export function mergeKeyed(
   texts: { base: string | null; ours: string; theirs: string },
-  flavor?: 'toml' | 'dotenv'
+  flavor?: 'toml' | 'dotenv',
+  options?: { appValues?: (blockKey: string | null) => boolean }
 ): {
   text: string
   added: string[]
@@ -46,6 +47,7 @@ export function mergeKeyed(
   removed: string[]
   kept: string[]
   fresh: string[]
+  held: string[]
   conflicts: KeyedConflict[]
 }
 export function cssIndex(root: any): Map<string, any>

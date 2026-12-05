@@ -3,7 +3,19 @@ import type { Leftover } from './carry-lib.mjs'
 
 export const EXAMPLE: string
 export const DEV_VARS: string
+export const COMPOSE_TEST: string
+export const ENV_TEST: string
 export function envKeys(text: string): string[]
+/** The app's test ports onto 1.0's compose file and `.env.test`. */
+export function carryTestPorts(texts: {
+  old: Record<string, string | null>
+  pin: Record<string, string | null>
+  now: Record<string, string | null>
+}): {
+  map: Record<string, number>
+  writes: { path: string; text: string; format: false }[]
+  onlyPorts: Record<string, boolean>
+}
 export interface CarrySeam {
   id: string
   title: string
