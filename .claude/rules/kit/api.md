@@ -84,7 +84,8 @@ router is a `['/api/x', xRouter]` entry in the mount table — never auth inside
   logger, sso }`, `cookieJar(c)`, the headers, `() => resolveCookieAuth(c)`) and applies the
   `AuthRedirect` it answers. Nothing outside `apps/web/src/api/routes/` imports from a route file, tests included
 - Validate with `validate('json'|'query'|'param', schema)` (`packages/kit-core/src/http/validate.ts`) over a schema from the contracts (`@rocketflare/kit-contracts`, or the app's `packages/shared/src/`); never `zValidator` directly; a bad input is the
-  shared 400
+  shared 400 `validation_failed`, its `error` naming the failing fields (`Invalid json: name: …`)
+  and `details` the zod issues
 - `const { db, tenantId, user, cfg, logger, defer, realtime, tracer } = withAuthAndDb(c)`
   (`packages/kit-core/src/http/route-helpers.ts`) is the
   **only** way to read auth in a route (`withAuth(c)` is the tenant-free variant). Never
@@ -112,7 +113,8 @@ router is a `['/api/x', xRouter]` entry in the mount table — never auth inside
   as separate parameters; a deps object spreads it (`{ db, ...hostOf(c) }`)
 - **Feature flags gate at the MOUNT, and never through CASL.** `requireFeature('x')` is the optional
   third element of a mount entry (`['/api/thing', thingRouter, requireFeature('thing')]`) → **404
-  `feature_disabled`** (a 403 confirms it exists). Never `access Feature:x` — a global admin's
+  `feature_disabled`** (a 403 confirms it exists); a session with no organisation gets 403
+  `no_tenant` there like any tenant route, unless the deployment does not ship the feature. Never `access Feature:x` — a global admin's
   `manage all` satisfies it. **The nav is not the only door**: a surface with no nav entry, and
   above all a hook that CREATES rows, gates on `features` itself. A service behind a gated mount checks the
   flag again BEFORE its CASL action (`hasFeature(auth, …)` from `@rocketflare/kit-core/features/flags` → the same 404:

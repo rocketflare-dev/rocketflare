@@ -103,7 +103,8 @@ export async function loginFlow(options: LoginOptions): Promise<LoginResult> {
     log.hint(`API key: ${keyPrefix} (stored in ${store.file})`)
     return { serverUrl, keyPrefix, tenantId: data.tenantId, tenantName: data.tenantName, user }
   } finally {
-    callback.close()
+    // Awaited: the login resolves only once the loopback server has let go of its port and sockets.
+    await callback.close()
   }
 }
 
@@ -165,7 +166,8 @@ export interface CallbackServer {
   state: string
   /** Resolves with the handoff data, rejects on `?error=`, bad params or timeout. */
   result: Promise<CallbackData>
-  close(): void
+  /** Stops listening, drops open connections, and resolves once the server has closed. */
+  close(): Promise<void>
 }
 
 /** `bin` is the app's command, for the hints and the page title. */
@@ -197,8 +199,10 @@ export async function startCallbackServer(timeoutMs: number, bin: string): Promi
     result,
     close: () => {
       clearTimeout(timer)
-      server.close()
+      if (!server.listening) return Promise.resolve()
+      const closed = new Promise<void>(resolve => server.close(() => resolve()))
       server.closeAllConnections?.()
+      return closed
     },
   }
 }

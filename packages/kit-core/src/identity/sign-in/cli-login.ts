@@ -7,7 +7,9 @@
  * checked before the session is looked at.
  *
  * `cliLoginStart` never creates anything: no session → the login page with a `returnUrl` back to
- * `/auth/cli`; session but no tenant → `/select-tenant`; otherwise the SPA's `/cli/confirm`, where
+ * `/auth/cli`; session but no tenant → `/select-tenant` (under `TENANCY_MODE=single`, where there
+ * is nothing to select, `/`, which routes a member-less person exactly as after a web sign-in:
+ * `/pending`, `/no-access`, or the suspended notice); otherwise the SPA's `/cli/confirm`, where
  * the person sees what is about to happen. `confirmCliLogin` (JSON, cookie session, so the CSRF
  * middleware applies) mints a tenant API key named `cli:<hostname>` (scopes `['*']`, via the same
  * helper `POST /api/keys` uses), records `api_key.created` (`via: 'cli'`) and answers the loopback
@@ -63,10 +65,15 @@ function requireCliRedirectUri(value: string | undefined): URL {
   return url
 }
 
-/** `GET /auth/cli`: where the browser goes next. Throws 400 for a non-loopback `redirect_uri`. */
+/**
+ * `GET /auth/cli`: where the browser goes next. Throws 400 for a non-loopback `redirect_uri`.
+ * `cfg` tells a single-tenant deployment, whose tenant-less person has nothing to select; without
+ * it the deployment is treated as multi-tenant.
+ */
 export async function cliLoginStart(
   query: { redirectUri?: string; hostname?: string; state?: string },
-  currentAuth: CurrentAuth
+  currentAuth: CurrentAuth,
+  cfg?: Pick<CoreConfig, 'TENANCY_MODE'>
 ): Promise<AuthRedirect> {
   const redirectUri = requireCliRedirectUri(query.redirectUri)
   const params = new URLSearchParams({ redirect_uri: redirectUri.toString() })
@@ -76,6 +83,9 @@ export async function cliLoginStart(
   const auth = await currentAuth()
   if (!auth) return { location: `/login?returnUrl=${encodeURIComponent(returnUrl)}`, status: 302 }
   if (!auth.tenantId || !auth.tenant) {
+    // Single mode: no organisation to pick, and joining one is admission's decision, never this
+    // hand-off's (a removed member signs in to no organisation on the web too).
+    if (cfg?.TENANCY_MODE === 'single') return { location: '/', status: 302 }
     return { location: `/select-tenant?returnUrl=${encodeURIComponent(returnUrl)}`, status: 302 }
   }
   return { location: `/cli/confirm?${params}`, status: 302 }

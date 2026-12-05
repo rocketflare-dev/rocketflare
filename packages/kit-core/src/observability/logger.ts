@@ -45,6 +45,8 @@ export function createLogger(options: LoggerOptions): Logger {
     browser: {
       asObject: true,
       ...(options.transmit && { transmit: options.transmit }),
+      // Run the serializers in a Worker too: without this an Error reaches console.* raw and logs as `{}`.
+      serialize: true,
       ...(options.pretty
         ? {
             write: debugLog({
