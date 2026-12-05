@@ -1312,6 +1312,13 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   so it follows a new hue until someone replaces it; `LOGIN_PANEL_ART = "type"` switches to
   a type-only panel of the app's name and tagline, and `"none"` drops the panel at every width,
   leaving the form alone and centred (the choice for an app with no artwork of its own).
+- **The sign-in frame is the app's to replace**: the nine pages outside the shell (sign-in, the
+  magic-link pages, invitation, CLI and MCP consent, organisation picker, pending, no access)
+  each render through kit-ui's `AuthCard`, which draws `brand.AuthFrame` when the brand has one
+  (`ComponentType<AuthCardProps>`: the page's content, `width`, `footer`, and `split` on the
+  sign-in page), else the kit's `KitAuthFrame`. A replacement may draw `KitAuthFrame` inside its
+  own. The pages stay the kit's; the frame is set once in `ui/brand/index.ts`.
+  `brand.authHeaderTagline: true` puts the tagline beside the name in the kit frame's header.
 - **Branding is deployment configuration** (`@rocketflare/shared/branding`): the name, the sign-in
   tagline, the panel art and the mark are `[vars]` — `APP_NAME`, `APP_TAGLINE`, `LOGIN_PANEL_ART`
   (`rocket|type|none`), `APP_LOGO_URL`, `APP_FAVICON_URL` — read through `loadConfig` and served by the

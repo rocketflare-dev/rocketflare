@@ -30,7 +30,10 @@ streaming, guards, bundle rules, tests) are `.claude/rules/kit/ui.md`, loaded wi
   dev-account domain, the default `loginPanelArt`, `Mark`, `LoginArt`), `BrandMark.tsx` (the mark
   `LogoMark` draws when no `APP_LOGO_URL` is set) and `LoginArt.tsx` (the sign-in panel's drawing,
   coloured by the `.login-art` rules at the end of `index.css`). A rebrand edits these and
-  `src/brand.ts`, never a kit component; the kit reads them only through `useBrand()`.
+  `src/brand.ts`, never a kit component; the kit reads them only through `useBrand()`. A
+  different frame for every page outside the shell is `AuthFrame` on `brand` (a component taking
+  `AuthCardProps`; it may draw `KitAuthFrame` inside), never an edit to those nine pages;
+  `authHeaderTagline: true` shows the tagline beside the name in the kit frame's header.
 - `App.tsx` — providers `KitUiProvider` (with `dev={import.meta.env.DEV}`) → `ErrorBoundary` →
   `QueryClientProvider` → `AuthProvider` → `AbilityProvider` → `WebSocketProvider` →
   `BrowserRouter`; dev-only `ReactQueryDevtools` in a

@@ -5032,6 +5032,9 @@
       "AgentForm": { "hash": "65076bd54af9", "refs": ["AgentFormProps"] },
       "AgentFormProps": "beae1fc7a9da"
     },
+    "kit-ui/./components/identity/AuthCard": {
+      "AuthCardProps": "fb181c7b938f"
+    },
     "kit-ui/./components/identity/dev-accounts": {
       "DevAccount": { "hash": "bc00de1d7e73", "refs": ["@rocketflare/kit-contracts/org/tenants#TenantRole"] }
     },
@@ -5044,7 +5047,7 @@
     },
     "kit-ui/./kit-ui": {
       "AppQueryKeys": "39125794317b",
-      "KitBrand": { "hash": "68f5de99c64d", "refs": ["@rocketflare/kit-contracts/branding#LoginPanelArt"] },
+      "KitBrand": { "hash": "d2c2e2044571", "refs": ["@rocketflare/kit-contracts/branding#LoginPanelArt","kit-ui/./components/identity/AuthCard#AuthCardProps"] },
       "KitSettings": { "hash": "c026ee2009d7", "refs": ["@rocketflare/kit-sdk/ui-kit#NavGuard","SettingsTabInfo"] },
       "KitUi": { "hash": "27fe4392d4b5", "refs": ["@rocketflare/kit-sdk/plugin-types#NavBadgeSource","@rocketflare/kit-sdk/plugin-types#UserMenuLink","@rocketflare/kit-sdk/ui-wiring#NavConfig","@rocketflare/kit-sdk/ui-wiring#QuickLink","kit-ui/./components/identity/dev-accounts#DevAccount","KitBrand","KitSettings","KitUiUnit","UiContracts"] },
       "KitUiInput": { "hash": "4729d7dff426", "refs": ["@rocketflare/kit-sdk/plugin-types#NavBadgeSource","@rocketflare/kit-sdk/plugin-types#UserMenuLink","@rocketflare/kit-sdk/ui-wiring#NavConfig","@rocketflare/kit-sdk/ui-wiring#QuickLink","AppQueryKeys","KitBrand","KitSettings","KitUiUnit","UiContracts"] },

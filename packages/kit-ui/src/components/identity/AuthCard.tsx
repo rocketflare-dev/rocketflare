@@ -7,6 +7,11 @@
  * the app's name and tagline when the deployment's `LOGIN_PANEL_ART` is `type` (`useAppInfo`, which
  * falls back to the brand's). Below `lg` the panel folds away and the form takes the screen; with
  * `none` there is no panel at any width, the form alone, centred.
+ *
+ * The app replaces the frame with `brand.AuthFrame` (`ui/brand/`): every public page renders
+ * through `AuthCard`, so one component restyles them all, and the pages stay the kit's. A
+ * replacement may draw `KitAuthFrame` inside its own. `brand.authHeaderTagline` puts the tagline
+ * beside the name in the kit frame's header.
  */
 import { ShieldCheckIcon } from '@heroicons/react/24/outline'
 import type { ReactNode } from 'react'
@@ -16,7 +21,7 @@ import { useBrand } from '../../kit-ui'
 import { LogoMark } from '../shared/LogoMark'
 import ThemeToggle from '../shell/internal/ThemeToggle'
 
-interface AuthCardProps {
+export interface AuthCardProps {
   children: ReactNode
   /** `max-w-md` (default) or wider for lists */
   width?: 'md' | 'lg'
@@ -26,7 +31,15 @@ interface AuthCardProps {
   split?: boolean
 }
 
-export function AuthCard({ children, width = 'md', footer, split = false }: AuthCardProps) {
+/** The frame every public page renders in: the app's `brand.AuthFrame`, else the kit's. */
+export function AuthCard(props: AuthCardProps) {
+  const { AuthFrame } = useBrand()
+  const Frame = AuthFrame ?? KitAuthFrame
+  return <Frame {...props} />
+}
+
+/** The kit's frame: what `AuthCard` draws with no `brand.AuthFrame`. */
+export function KitAuthFrame({ children, width = 'md', footer, split = false }: AuthCardProps) {
   const { name, loginPanelArt } = useAppInfo()
   if (split) {
     const panel = loginPanelArt !== 'none'
@@ -36,10 +49,7 @@ export function AuthCard({ children, width = 'md', footer, split = false }: Auth
       >
         <div className="flex min-w-0 flex-col px-6 py-5 sm:px-10">
           <div className="flex h-12 items-center justify-between">
-            <span className="flex items-center gap-2.5">
-              <LogoMark />
-              <span className="text-[15px] font-semibold tracking-tight">{name}</span>
-            </span>
+            <BrandHeading name={name} size="split" />
             <ThemeToggle />
           </div>
           <div className="flex flex-1 items-center justify-center py-10">
@@ -56,10 +66,7 @@ export function AuthCard({ children, width = 'md', footer, split = false }: Auth
       <div className={`w-full ${width === 'lg' ? 'max-w-lg' : 'max-w-md'}`}>
         <div className="surface-panel !p-0 overflow-hidden">
           <div className="flex h-14 items-center justify-between px-6 border-b border-[color:var(--border-subtle)]">
-            <span className="flex items-center gap-2.5">
-              <LogoMark />
-              <span className="text-sm font-semibold tracking-tight">{name}</span>
-            </span>
+            <BrandHeading name={name} size="card" />
             <ThemeToggle />
           </div>
           <div className="p-6 md:p-8">{children}</div>
@@ -67,6 +74,30 @@ export function AuthCard({ children, width = 'md', footer, split = false }: Auth
         {footer && <div className="mt-4 text-center text-sm text-secondary">{footer}</div>}
       </div>
     </div>
+  )
+}
+
+/** The mark and the name, and the tagline beside them when the brand asks for it. */
+function BrandHeading({ name, size }: { name: string; size: 'split' | 'card' }) {
+  const { tagline } = useAppInfo()
+  const { authHeaderTagline } = useBrand()
+  return (
+    <span className="flex min-w-0 items-center gap-2.5">
+      <LogoMark />
+      <span
+        className={`shrink-0 font-semibold tracking-tight ${size === 'split' ? 'text-[15px]' : 'text-sm'}`}
+      >
+        {name}
+      </span>
+      {authHeaderTagline && tagline && (
+        <span
+          data-testid="auth-header-tagline"
+          className="min-w-0 truncate border-l border-[color:var(--border-subtle)] pl-2.5 text-sm text-secondary"
+        >
+          {tagline}
+        </span>
+      )}
+    </span>
   )
 }
 

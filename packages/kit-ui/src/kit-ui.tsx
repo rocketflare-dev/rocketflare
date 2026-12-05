@@ -26,6 +26,7 @@ import {
   type QueryFamilies,
 } from './api/query-key-merge'
 import type { KitQueryKeys } from './api/query-keys'
+import type { AuthCardProps } from './components/identity/AuthCard'
 import {
   type DevAccount,
   devAccounts,
@@ -104,6 +105,14 @@ export interface KitBrand {
   readonly LoginArt?: ComponentType<{ className?: string }>
   /** The seeded global admin's domain (`admin@<domain>`): `devAccounts(domain)`. */
   readonly devAccountDomain?: string
+  /**
+   * The frame every page outside the shell renders in (sign-in, invitation, organisation picker,
+   * pending…), in place of the kit's (`KitAuthFrame`, which it may draw inside its own). It gets
+   * what each page hands `AuthCard`: the content, `width`, `footer` and `split` (the sign-in page).
+   */
+  readonly AuthFrame?: ComponentType<AuthCardProps>
+  /** The kit frame's header shows the tagline beside the name (default: the name alone). */
+  readonly authHeaderTagline?: boolean
 }
 
 /** What `useBrand()` answers with no assembly mounted: no app's name, mark or drawing. */
