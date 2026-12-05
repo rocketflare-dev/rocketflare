@@ -8,16 +8,18 @@
  * project: no database, no network.
  */
 import { spawnSync } from 'node:child_process'
-import { readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
   hashBytes,
   LOCK_FILE,
+  PATCHES_DIR,
   packageDigest,
   RELEASE_MANIFEST,
   readLock,
 } from '../../src/upgrade/release-manifest.mjs'
+import { parsePatch } from '../../src/upgrade/unified-diff.mjs'
 import {
   EXIT,
   renderReport,
@@ -31,6 +33,21 @@ const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..')
 const BIN = path.join(REPO_ROOT, 'packages/kit-tools/bin/verify.mjs')
 const ALPHA = 'packages/kit-alpha/src/alpha.ts'
 const PATCH = { mode: 'patch', kind: 'fix', reason: 'r', since: '1.0.0' }
+
+/**
+ * The files package `id`'s saved patch (`patches/<id>.patch`) adds, less those it deletes: what a
+ * patched package holds beyond its shipped files. 0 for a patch opened and not saved yet.
+ */
+function filesAddedByPatch(root: string, id: string): number {
+  const file = path.join(root, PATCHES_DIR, `${id}.patch`)
+  if (!existsSync(file)) return 0
+  const parsed = parsePatch(readFileSync(file, 'latin1'))
+  if ('error' in parsed) throw new Error(`${file}: ${parsed.error}`)
+  return parsed.files.reduce(
+    (n, f) => n + (f.oldPath === null ? 1 : f.newPath === null ? -1 : 0),
+    0
+  )
+}
 
 const differences = (report: VerifyReport) =>
   (report.packages ?? []).flatMap(p => p.differences.map(d => `${d.kind} ${d.path}`))
@@ -326,6 +343,24 @@ describe('ownership (checks 2 and 3)', () => {
     expect(report.packages?.find(p => p.id === 'kit-alpha')?.state).toBe('patched')
   })
 
+  it('counts and checks a file the patch adds: the release does not list it, the patch does', () => {
+    const shipped = verifyTree(sealedTree({ ownership: { 'kit-alpha': PATCH } }).root)
+    const before = shipped.packages?.find(p => p.id === 'kit-alpha')?.files ?? 0
+    const ADDED = 'packages/kit-alpha/src/observability/added.ts'
+    const t = patched(t => t.write(ADDED, 'export const added = 1\n'))
+    const report = verifyTree(t.root)
+    expect(report.exitCode).toBe(EXIT.clean)
+    expect(report.packages?.find(p => p.id === 'kit-alpha')?.files).toBe(before + 1)
+    expect(report.checked?.files).toBe((shipped.checked?.files ?? 0) + 1)
+    expect(filesAddedByPatch(t.root, 'kit-alpha')).toBe(1)
+    expect(renderReport(report)).toContain(
+      `kit-alpha: patched, the release plus patches/kit-alpha.patch (${before + 1} files, 1 file of them added by it)`
+    )
+    // Checked, not only counted: an edit beyond what the patch adds is a difference.
+    t.write(ADDED, 'export const added = 2\n')
+    expect(differences(verifyTree(t.root))).toEqual([`changed ${ADDED}`])
+  })
+
   it('refuses a patch with a part that climbs out of its package, never skipping it', () => {
     const t = patched(t =>
       t.write(ALPHA, "export const alpha = 'patched'\nexport const beta = 'b'\n")
@@ -528,15 +563,22 @@ describe('over this checkout', () => {
   it('checks every sealed file in well under a second', () => {
     const report = verifyTree(REPO_ROOT)
     // A floor, so a listing that lost the packages cannot pass by checking nothing: every file of
-    // each package the app has not ejected (none, in the kit; all, in an app that ejected every
-    // package, which checks nothing).
-    const owned = new Set(report.packages?.filter(p => p.state === 'ejected').map(p => p.id))
+    // each kit package the app has not ejected (none, in the kit; all, in an app that ejected
+    // every package, which checks nothing), a patched one's as its saved patch leaves it.
+    const reports = report.packages ?? []
+    expect(report.checked?.files).toBe(reports.reduce((n, p) => n + p.files, 0))
     const manifest = JSON.parse(readFileSync(path.join(REPO_ROOT, RELEASE_MANIFEST), 'utf8'))
-    const expected = Object.entries(manifest.packages as Record<string, { files: object }>)
-      .filter(([id]) => !owned.has(id))
-      .reduce((n, [, p]) => n + Object.keys(p.files).length, 0)
-    expect(report.checked?.files).toBe(expected)
-    if (owned.size === 0) expect(expected).toBeGreaterThan(1000)
+    const shipped = manifest.packages as Record<string, { files: Record<string, string> }>
+    let kitFiles = 0
+    for (const [id, p] of Object.entries(shipped)) {
+      const state = reports.find(r => r.id === id)?.state
+      if (state === 'ejected') continue
+      const expected =
+        Object.keys(p.files).length + (state === 'patched' ? filesAddedByPatch(REPO_ROOT, id) : 0)
+      expect(reports.find(r => r.id === id)?.files, id).toBe(expected)
+      kitFiles += expected
+    }
+    if (!reports.some(p => p.state === 'ejected')) expect(kitFiles).toBeGreaterThan(1000)
     // Measured at about 0.12 s for 1,500 files on a loaded laptop; the bound is generous on purpose.
     expect(report.ms).toBeLessThan(2000)
   })

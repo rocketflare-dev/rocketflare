@@ -42,6 +42,8 @@ export interface PackageReport {
   state: 'sealed' | 'patched' | 'ejected' | 'missing' | 'unknown' | 'app-owned'
   /** A patched package: its patch is saved (`patches/<id>.patch`), or opened and not yet saved. */
   patch?: 'saved' | 'none'
+  /** A patched package: its files the release does not list (a saved patch adds them). */
+  added?: number
   files: number
   differences: Difference[]
 }

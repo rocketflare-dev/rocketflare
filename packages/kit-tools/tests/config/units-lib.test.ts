@@ -7,16 +7,14 @@
  * wrapped in `definePublic` (a failure in a domain, a warning in a plugin). The check over THIS
  * checkout is `tests/config/units.test.ts`.
  */
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   appDomainIds,
-  DOMAIN_ROOTS,
   dependencyCycles,
   incomingPluginFindings,
-  KIT_ROOT_NAMES,
   readDomainDefinition,
   readUnits,
   type UnitFinding,
@@ -480,21 +478,5 @@ describe('ids', () => {
     expect(unitIdProblem('units')).toContain('kit module')
     expect(unitIdProblem('expenses')).toBeNull()
     expect(unitIdProblem('Sales')).not.toBeNull()
-  })
-})
-
-describe('the kit’s own tree', () => {
-  it('names every top-level module of a domain root in KIT_ROOT_NAMES', () => {
-    const REPO_ROOT = path.resolve(__dirname, '../../../..')
-    const domains = new Set(appDomainIds(REPO_ROOT))
-    const stray: string[] = []
-    for (const root of DOMAIN_ROOTS) {
-      for (const entry of readdirSync(path.join(REPO_ROOT, root))) {
-        const stem = entry.replace(/\.(tsx?|mts|d\.ts)$/, '')
-        if (stem === 'app' || domains.has(stem) || KIT_ROOT_NAMES.includes(stem)) continue
-        stray.push(`${root}${entry}`)
-      }
-    }
-    expect(stray).toEqual([])
   })
 })

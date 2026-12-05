@@ -230,6 +230,9 @@ jobs:
     # nothing and every package's tests run over the copy's app, as the app's own. The guard's
     # steering and the update check stand down by themselves (packages/kit-tools/README.md). Green
     # with NO further edit: a package test that only holds in the kit belongs in tests/kit-only.
+    # The copy first takes on what real copies have (moved test ports, its own code folder, a
+    # replant record, a patch that adds a file), so a package test that reads the kit's facts
+    # instead of the checkout's fails here, not in the first app that patches its package.
     name: Gate on a renamed copy, every package ejected
     runs-on: ${{ vars.RF_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
@@ -255,6 +258,37 @@ jobs:
           git add -A
           git -c user.name=ci -c user.email=ci@example.com -c commit.gpgsign=false \
             commit --quiet --no-verify -m "Rename to my-app"
+          # What a real copy has and the kit has not, so a package test that holds only in the kit
+          # fails here: test ports moved off :5433/:4433, the app's own code in a folder of its
+          # own (where a replant puts it), and the record a replant leaves.
+          node -e '
+            const fs = require("node:fs")
+            const edit = (f, ...subs) => {
+              let s = fs.readFileSync(f, "utf8")
+              for (const [a, b] of subs) s = s.replaceAll(a, b)
+              fs.writeFileSync(f, s)
+            }
+            edit("apps/web/docker-compose.test.yml", [`"5433:5432"`, `"5743:5432"`], [`"4433:4444"`, `"4743:4444"`])
+            edit("apps/web/.env.test", ["localhost:5433", "localhost:5743"])
+            fs.mkdirSync("apps/web/src/my-app/lib", { recursive: true })
+            fs.writeFileSync("apps/web/src/my-app/lib/own.ts", "export const own = (n: number): number => n + 1\n")
+            const m = JSON.parse(fs.readFileSync(".rocketflare.json", "utf8"))
+            m.replanted = { from: "0.51.4", at: "2026-12-04", legacyRole: "my_desk_app" }
+            fs.writeFileSync(".rocketflare.json", JSON.stringify(m, null, 2) + "\n")
+          '
+          grep -q '"5743:5432"' apps/web/docker-compose.test.yml
+          # A patch that ADDS a file to a sealed package: kit:verify counts and checks it, and
+          # kit-tools' own verify test agrees over this copy, before the eject takes it over.
+          pnpm kit:own kit-core patch --kind change --reason "The exit proof: a patch that adds a file" --apply
+          echo 'export const exitProof = 1' > packages/kit-core/src/exit-proof.ts
+          pnpm kit:own kit-core patch --save --apply
+          pnpm -s kit:verify | tee verify.txt
+          grep -q 'kit-core: patched, .*1 file of them added by it' verify.txt
+          rm verify.txt
+          TEST_SEALED_PACKAGES=kit-tools pnpm test config packages/kit-tools/tests/config/verify.test.ts
+          git add -A
+          git -c user.name=ci -c user.email=ci@example.com -c commit.gpgsign=false \
+            commit --quiet --no-verify -m "Look like a real copy; patch kit-core"
           pnpm kit:own --all eject --reason "The exit proof: this app owns every package as its own code" --apply
           # Nothing is left to check, and the verify says the app has left the kit.
           pnpm -s kit:verify | tee verify.txt
