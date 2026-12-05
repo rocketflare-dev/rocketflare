@@ -90,7 +90,10 @@ since the kit's guidance says :5433.
   module.)
 - `internal`, `private`, `gone`: the kit module is not public in 1.0. Find the public module that
   exports the same thing (`docs/KIT-API.md`), or the seam that replaced it; never import a
-  package's internals.
+  package's internals. For a known helper the item names its "public form" (`claimStep` →
+  `runAgent` from `@testkit/integration`, `enqueueJob` → `ctx.enqueue`, `searchChunks` →
+  `searchKnowledge`, `fullAccessScope` → `ctx.scope`; `scripts/replant/public-forms.mjs` in the
+  kit).
 - `moved`: the kit file moved whole to a place no package entry exports (a script into a
   package's `bin/`); the item names the new path. Import it from there by path, as 1.0's own tests
   do.

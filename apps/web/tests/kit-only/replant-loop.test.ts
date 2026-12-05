@@ -13,6 +13,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   rmSync,
@@ -37,6 +38,7 @@ import {
   removeSkill,
   SKILL_DIR,
 } from '../../../../scripts/replant/next-skill.mjs'
+import { PUBLIC_FORMS, publicFormsOf } from '../../../../scripts/replant/public-forms.mjs'
 import type { Item } from '../../../../scripts/replant/state.mjs'
 import { ENV, fakePnpm, git, replantWorld } from './fixtures/replant-kit'
 
@@ -593,6 +595,25 @@ describe('replant next: an edit a 1.0 API made obsolete', () => {
     // The sign must be in what the copy ADDED: a removed FormData line is no match.
     expect(knownObsolete('apps/cli/src/api.ts', diff.replaceAll('\n+', '\n-'))).toEqual([])
     expect(knownObsolete('apps/web/src/api/utils/text.ts', diff)).toEqual([])
+  })
+})
+
+describe('replant next: the public form of a kit-internal name', () => {
+  it('names it for the names an import item names', () => {
+    expect(publicFormsOf(['executeRun', 'other'])).toEqual([
+      expect.objectContaining({ id: 'agent-run-steps', names: ['executeRun'] }),
+    ])
+    expect(publicFormsOf(['enqueueJob'])[0].use).toContain('ctx.enqueue')
+    expect(publicFormsOf(['somethingElse'])).toEqual([])
+  })
+
+  it('points every entry at rows the 1.0 ledger has as public', () => {
+    const root = path.resolve(import.meta.dirname, '../../../..')
+    const rows: Record<string, { tier: string }> = {}
+    for (const f of readdirSync(path.join(root, 'docs/ledger')).filter(f => f.startsWith('kit-')))
+      Object.assign(rows, JSON.parse(readFileSync(path.join(root, 'docs/ledger', f), 'utf8')).rows)
+    for (const e of PUBLIC_FORMS)
+      for (const key of e.ledger) expect(rows[key]?.tier, `${e.id}: ${key}`).toBe('public')
   })
 })
 

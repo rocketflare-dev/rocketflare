@@ -39,6 +39,7 @@ import {
   seamHints,
 } from './next-lib.mjs'
 import { placeSkill } from './next-skill.mjs'
+import { publicFormsOf } from './public-forms.mjs'
 import { writeState } from './state.mjs'
 
 export const USAGE = `usage: node scripts/replant.mjs next <worktree> [--json] [--kind <kind|group>] [--id <id>]
@@ -279,6 +280,8 @@ async function render(state, wt, item, ctx) {
       `  ${s.detail}`
     )
     if (s.candidates?.length) L.push(`  candidates: ${s.candidates.join(', ')}`)
+    for (const f of publicFormsOf(s.names))
+      L.push(`  public form of ${f.names.join(', ')}: ${f.use}`)
     if (s.moveTo)
       L.push(`  move to: ${moveHome(s)} (with the sealed edit that added it, if still open)`)
     if (s.helper) L.push(`  test-kit helper: ${s.helper}`)
