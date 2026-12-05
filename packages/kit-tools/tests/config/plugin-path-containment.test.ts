@@ -1,7 +1,9 @@
 /**
  * Every path a plugin release names stays inside its root: `plugin add` and `plugin upgrade`
  * refuse it before anything is written, and the plan names what will be written. (The 0.x
- * upgrader's own cases went with it; the 1.x upgrader brings its own.)
+ * upgrader's own cases went with it; the 1.x upgrader brings its own.) It also refuses a secret
+ * named after a credential the kit or the operator holds, and lists every declared secret in the
+ * plan.
  *
  * These run the real commands over a throwaway host. Plugin trees that carry `..` or `.git`
  * entries cannot be made with ordinary `git add`, so they are assembled with `git mktree`. The
@@ -666,5 +668,54 @@ describe('public-site routing across plugins', () => {
     ])
     expect(added.status).toBe(0)
     expect(run(host, 'plugin.mjs', ['check']).status).toBe(0)
+  })
+})
+
+describe('plugin add and the secrets a plugin declares', () => {
+  it("refuses a secret named after the operator's provisioning token and writes nothing", () => {
+    const host = makeHost('secret-cf')
+    const plugin = localPlugin('secret-cf', {
+      id: 'orders',
+      vars: [{ key: 'CLOUDFLARE_API_TOKEN', secret: true }],
+    })
+    const { status, output } = run(host, 'plugin.mjs', ['add', plugin, '--apply', '--allow-dirty'])
+    expect(status).toBe(6)
+    expect(output).toContain('CLOUDFLARE_API_TOKEN')
+    expect(output).toContain('provisioning token')
+    expect(existsSync(path.join(host, 'apps/web/src/plugins/orders'))).toBe(false)
+  })
+
+  it('refuses a well-known credential name until the app allows it by name', () => {
+    const plugin = localPlugin('secret-gh', {
+      id: 'orders',
+      vars: [{ key: 'GITHUB_TOKEN', secret: true }],
+    })
+    const refused = run(makeHost('secret-gh'), 'plugin.mjs', ['add', plugin])
+    expect(refused.status).toBe(6)
+    expect(refused.output).toContain('allowedSecretNames')
+    const allowed = run(
+      makeHost('secret-gh-allowed', m => {
+        m.allowedSecretNames = ['GITHUB_TOKEN']
+      }),
+      'plugin.mjs',
+      ['add', plugin]
+    )
+    expect(allowed.status).toBe(0)
+  })
+
+  it('lists each declared secret, name and description, in the plan before --apply', () => {
+    const host = makeHost('secret-plan')
+    const plugin = localPlugin('secret-plan', {
+      id: 'orders',
+      vars: [
+        { key: 'ORDERS_API_KEY', secret: true, description: "the orders provider's key" },
+        { key: 'ORDERS_REGION', example: 'eu' },
+      ],
+    })
+    const { status, output } = run(host, 'plugin.mjs', ['add', plugin])
+    expect(status).toBe(0)
+    const secrets = output.slice(output.indexOf('Secrets ('))
+    expect(secrets).toMatch(/ORDERS_API_KEY\s+the orders provider's key/)
+    expect(secrets.split('\n\n')[0]).not.toContain('ORDERS_REGION')
   })
 })

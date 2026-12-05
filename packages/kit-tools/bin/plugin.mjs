@@ -132,6 +132,7 @@ import {
   pluginManifestProblems,
   pluginPlatformProblems,
   pluginRoots,
+  pluginSecretProblems,
   pluginSkillDirs,
   pruneCrons,
   pruneWorkerFirst,
@@ -212,6 +213,7 @@ import {
 } from '../src/plugins/package/plugin-package.mjs'
 import { shapeExceptionsOf, shapeProblems } from '../src/plugins/plugin-shape.mjs'
 import { scaffoldHashes, sortProblems, withScaffoldHashes } from '../src/plugins/plugin-sort.mjs'
+import { readAllowedSecretNames } from '../src/provision/internal/app-secrets.mjs'
 import {
   collectChanges,
   dirtyTree,
@@ -1356,6 +1358,13 @@ function cmdAdd(args, host) {
       problems.push(`${p.field}: ${p.problem} — ${p.fix}`)
     }
   }
+  // A secret named after a kit key, a provisioning token or a well-known credential is refused
+  // before anything is copied: provisioning reads a secret's value by its name.
+  for (const p of pluginSecretProblems(m, {
+    allowedSecretNames: readAllowedSecretNames(REPO_ROOT),
+  })) {
+    problems.push(`${p.field}: ${p.problem} — ${p.fix}`)
+  }
   // The app's own domains share every namespace with plugins: an id or a table a domain already
   // holds is refused here, before anything is copied (docs/CONCEPTS.md §17).
   for (const f of incomingPluginFindings(REPO_ROOT, m, { kitManifest: host.manifest })) {
@@ -1887,7 +1896,9 @@ function cmdUpgrade(args, host) {
   // Checked as `plugin check` checks the installed one, before a byte of the release is written.
   const targetProblems = targetManifest
     ? [
-        ...pluginManifestProblems(targetManifest).map(p => `${p.field}: ${p.problem}`),
+        ...pluginManifestProblems(targetManifest, {
+          allowedSecretNames: readAllowedSecretNames(REPO_ROOT),
+        }).map(p => `${p.field}: ${p.problem}`),
         ...imagesBindingProblems(targetManifest, others),
       ]
     : []
@@ -3958,7 +3969,9 @@ function cmdCheck(args, host) {
     }
 
     // Every field, naming the field and its legal values.
-    for (const p of pluginManifestProblems(anchor)) {
+    for (const p of pluginManifestProblems(anchor, {
+      allowedSecretNames: readAllowedSecretNames(REPO_ROOT),
+    })) {
       add('fail', `${id}:manifest:${p.field || 'root'}`, {
         file: s.anchor,
         line: p.field ? jsonKeyLine(anchorSource, p.field) : null,
@@ -4989,6 +5002,10 @@ function cmdAddPackage(args, host, source) {
     presentSurfaces: host.presentSurfaces,
     installedPlugins: host.plugins.map(p => ({ id: p.id, version: p.source?.version ?? null })),
   })
+  for (const p of pluginSecretProblems(pj, {
+    allowedSecretNames: readAllowedSecretNames(REPO_ROOT),
+  }))
+    requirements.push(`${p.field}: ${p.problem} — ${p.fix}`)
   if (requirements.length > 0) {
     warn(
       `error: ${id} cannot be installed here:`,
@@ -5265,6 +5282,11 @@ function checkPackagePlugin(s, anchor, add, host) {
   }
   for (const problem of unsupportedManifestProblems(anchor)) {
     add('fail', `${id}:manifest`, { file: s.anchor, problem, fix: 'that is a bug in the plugin' })
+  }
+  for (const p of pluginSecretProblems(anchor, {
+    allowedSecretNames: readAllowedSecretNames(REPO_ROOT),
+  })) {
+    add('fail', `${id}:manifest:vars`, { file: s.anchor, problem: p.problem, fix: p.fix })
   }
   let packageJson = {}
   try {

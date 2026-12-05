@@ -55,6 +55,7 @@ import {
 import {
   apexOf,
   capture,
+  declaredSecretValue,
   ENV_NAMES,
   type EnvName,
   heading,
@@ -85,8 +86,9 @@ import {
 } from '../src/provision/config'
 import { parseEnvFile } from '../src/provision/env-file'
 import {
-  appSecretIssues,
   appSecretOwner,
+  declaredSecretProblems,
+  readAllowedSecretNames,
   readAppSecrets,
 } from '../src/provision/internal/app-secrets.mjs'
 import {
@@ -129,7 +131,7 @@ import {
   zoneCandidates,
 } from '../src/provision/resend'
 import { generateHexKey, listWorkerSecrets, putWorkerSecret } from '../src/provision/secrets'
-import { tokensPhase } from '../src/provision/tokens'
+import { promptHidden, tokensPhase } from '../src/provision/tokens'
 import { readManifest } from '../src/repository/internal/manifest.mjs'
 import { parseToml } from '../src/repository/internal/toml-lite.mjs'
 
@@ -204,7 +206,8 @@ flags
 tokens: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, NEON_API_KEY, RESEND_API_KEY — an exported variable
 wins (CI), else apps/web/.provision.env (git-ignored, 0600; \`pnpm provision tokens\` writes it, or copy
 .provision.env.example). Never pasted into a chat, never printed. Optional Worker secrets copied by
-\`secrets\` from the same two places: ${OPTIONAL_WORKER_SECRETS.join(', ')}.
+\`secrets\` from the same two places: ${OPTIONAL_WORKER_SECRETS.join(', ')}. A plugin's or the app's
+declared secret is read from apps/web/.provision.env (or a hidden prompt) only, never an exported variable.
 Answers and ids are cached in apps/web/.provision.json (git-ignored, non-secret).`
 
 function parseArgs(argv: string[]): { positional: string[]; flags: Flags } {
@@ -1021,23 +1024,25 @@ function declaredSecrets(): Array<{
   required: boolean
   description?: string
 }> {
-  const seen = new Set<string>([...OPTIONAL_WORKER_SECRETS, 'OAUTH_ENCRYPTION_KEY', 'DATABASE_URL'])
-  const taken: Record<string, string> = Object.fromEntries([...seen].map(k => [k, 'the kit']))
-  const out: Array<{ key: string; by: string; required: boolean; description?: string }> = []
-  for (const p of installedPluginResources())
-    for (const v of p.vars)
-      if (v.secret && !seen.has(v.key)) {
-        seen.add(v.key)
-        taken[v.key] = `the ${p.id} plugin`
-        out.push({ key: v.key, by: `${p.id} plugin`, required: false })
-      }
+  const pluginSecrets = installedPluginResources().flatMap(p =>
+    p.vars.filter(v => v.secret).map(v => ({ plugin: p.id, key: v.key }))
+  )
   const app = readAppSecrets(ROOT_DIR)
   const tomlVarKeys = ENV_NAMES.flatMap(env => {
     const vars = parseToml(fs.readFileSync(tomlFor(env), 'utf8')).vars
     return vars && typeof vars === 'object' ? Object.keys(vars) : []
   })
-  const issues = appSecretIssues(app, { taken, tomlVarKeys })
+  // A kit name, a provisioning token or (unless the app allows it by name) a well-known
+  // credential is refused before anything is put: its value would be read by that name.
+  const issues = declaredSecretProblems({
+    pluginSecrets,
+    appSecrets: app,
+    tomlVarKeys,
+    allowed: readAllowedSecretNames(ROOT_DIR),
+  })
   if (issues.length) throw new ProvisionError(issues.join('\n'))
+  const out: Array<{ key: string; by: string; required: boolean; description?: string }> =
+    pluginSecrets.map(s => ({ key: s.key, by: `${s.plugin} plugin`, required: false }))
   for (const s of app)
     out.push({
       key: s.name,
@@ -1056,9 +1061,9 @@ function declaredSecrets(): Array<{
 function offerPluginSecrets(): void {
   const secrets = declaredSecrets()
   if (secrets.length === 0) return
-  const unset = secrets.filter(s => !token(s.key))
+  const unset = secrets.filter(s => !declaredSecretValue(s.key))
   log(
-    `declared secrets: ${secrets.map(s => `${s.key} (${s.by}) ${token(s.key) ? 'set' : 'UNSET'}`).join(', ')}`
+    `declared secrets: ${secrets.map(s => `${s.key} (${s.by}) ${declaredSecretValue(s.key) ? 'set' : 'UNSET'}`).join(', ')}`
   )
   if (unset.length === 0 || !fs.existsSync(TOKEN_FILE)) return
   const text = fs.readFileSync(TOKEN_FILE, 'utf8')
@@ -1480,15 +1485,20 @@ async function secretsPhase(env: EnvName, flags: Flags): Promise<void> {
   }
 
   // Plugin vars marked `secret`, and the app's declared secrets (`.rocketflare.json` `secrets`),
-  // are Worker secrets, not `[vars]` keys, so they are offered here from the same two places as
-  // the kit's: an exported variable first, then apps/web/.provision.env. An unset one is SKIPPED
+  // are Worker secrets, not `[vars]` keys. Their values come from apps/web/.provision.env, or a
+  // hidden prompt in a terminal, and NEVER from an exported variable: a name somebody else chose
+  // must not sweep a credential out of the operator's shell. An unset one is SKIPPED
   // rather than written blank — code that needs it should 503 loudly at runtime, not read an empty
   // string as a configured value. A REQUIRED one the Worker still lacks fails the phase, after the
   // rest are put. Names only, never a value, in every line.
   const missingRequired: string[] = []
   for (const v of declaredSecrets()) {
     if (set.includes(v.key)) continue
-    const value = token(v.key)
+    const value =
+      declaredSecretValue(v.key) ??
+      (process.stdin.isTTY && !existing.includes(v.key)
+        ? (await promptHidden(`${v.key} (${v.by}), blank to skip: `)).trim() || undefined
+        : undefined)
     if (!value) {
       skipped.push(v.key)
       if (!existing.includes(v.key)) {
@@ -1517,7 +1527,7 @@ async function secretsPhase(env: EnvName, flags: Flags): Promise<void> {
     throw new ProvisionError(`secrets ${env}: not listed after put: ${missing.join(', ')}`)
   if (missingRequired.length)
     throw new ProvisionError(
-      `secrets ${env}: required by .rocketflare.json secrets and not on the Worker: ${missingRequired.join(', ')} — add each to ${TOKEN_FILE_LABEL} (or export it) and re-run \`pnpm provision secrets ${env}\``
+      `secrets ${env}: required by .rocketflare.json secrets and not on the Worker: ${missingRequired.join(', ')} — add each to ${TOKEN_FILE_LABEL} (a declared secret is never read from an exported variable) and re-run \`pnpm provision secrets ${env}\``
     )
   log(
     `set: ${set.length} (${set.join(', ') || '-'}), skipped (unset): ${skipped.length} (${skipped.join(', ') || '-'})`

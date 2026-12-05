@@ -16,6 +16,7 @@ import {
   parseEnvFile,
   REDACT_EXEMPT_KEYS,
   type ResolvedToken,
+  resolveDeclaredSecret,
   resolveToken,
   secretValuesOf,
 } from './env-file'
@@ -131,6 +132,11 @@ export function tokenSource(name: string): ResolvedToken | undefined {
 
 export function token(name: string): string | undefined {
   return tokenSource(name)?.value
+}
+
+/** A declared (plugin or app) secret's value: `.provision.env` only, never the environment. */
+export function declaredSecretValue(name: string): string | undefined {
+  return resolveDeclaredSecret(name, readTokenFile())
 }
 
 /** The standard "missing token" sentence: `pnpm provision tokens`, the file, or an export. */

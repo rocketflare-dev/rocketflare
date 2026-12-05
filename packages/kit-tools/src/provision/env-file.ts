@@ -108,6 +108,19 @@ export function resolveToken(
   return undefined
 }
 
+/**
+ * A DECLARED secret's value (a plugin's `secret` var, the app's `.rocketflare.json` `secrets`):
+ * the token file only, never the process environment. The name was chosen by a plugin or the
+ * app, not by the kit, so it must not be able to pick a credential out of the operator's shell
+ * (`GITHUB_TOKEN`, `AWS_SECRET_ACCESS_KEY`…) just by naming it. Empty counts as unset.
+ */
+export function resolveDeclaredSecret(
+  name: string,
+  file: Record<string, string>
+): string | undefined {
+  return file[name]?.trim() || undefined
+}
+
 /** The one sentence every "missing token" message ends with. */
 export function missingTokenHint(name: string, help?: { url: string; scopes: string }): string {
   return (

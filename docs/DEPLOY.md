@@ -196,17 +196,27 @@ because the ordinary parity test compares binding names, `[vars]` keys, crons an
 `run_worker_first` on every `pnpm test`; the placeholder in the other environment is refused by
 `REQUIRE_PROVISIONED=1` until `pnpm provision cloudflare <other>` runs — exactly how the kit's own
 `<KV_RATE_LIMIT_ID>` behaves. A `var` marked `"secret": true` is a Worker secret offered by
-`pnpm provision secrets <env>`, never a `[vars]` key.
+`pnpm provision secrets <env>`, never a `[vars]` key; `plugin add` lists each one (name and
+`description`) in its plan.
 
 **The app's own secrets.** A secret the app or one of its domains reads is declared in
 `.rocketflare.json` `secrets`, never in a plugin manifest: `[{ "name": "PAYMENTS_API_KEY",
 "description": "the payment provider's key; checkout answers 503 without it", "required": true,
 "unit": "billing" }]` (`unit`, optional, names the domain that reads it). Names and descriptions
-only, never a value. `pnpm provision secrets <env>` offers each from an exported variable or
-`apps/web/.provision.env` and fails while a `required` one is on neither and not on the Worker;
+only, never a value. `pnpm provision secrets <env>` reads each from `apps/web/.provision.env`
+(or a hidden prompt in a terminal), never from an exported variable, and fails while a `required`
+one is unset and not on the Worker;
 `pnpm bootstrap` adds a blank line for each to `apps/web/.dev.vars`, and `pnpm preflight` warns
 about an unset one. The app's config test (`tests/config/app-secrets.test.ts`) fails a name an
 installed plugin declares, a `[vars]` key of either toml, or a `unit` that is not a domain.
+
+**Reserved secret names.** `provision secrets` reads a declared secret's value by its name, so an
+app, a domain or a plugin may not declare a name the kit owns: a kit config key, a secret the kit
+sets (`OAUTH_ENCRYPTION_KEY`, `IDENTITY_WEBHOOK_SECRET`…) or a provisioning token
+(`CLOUDFLARE_API_TOKEN`, `NEON_API_KEY`, the account `RESEND_API_KEY`…). Nor a well-known
+credential name (`GITHUB_TOKEN`, `GH_TOKEN`, `NPM_TOKEN`, `AWS_*`, `CLOUDFLARE_*`…) unless the app
+names it in `.rocketflare.json` `allowedSecretNames` (`["GITHUB_TOKEN"]`). `plugin check`,
+`plugin add`/`upgrade` and `provision secrets` refuse each, naming it.
 
 `pnpm provision <phase> [env]` (`packages/kit-tools/bin/provision.ts`, driven by the `/rf-provision` skill) is
 the orchestrator around it — phases `tokens` (TTY only: hidden prompts → `apps/web/.provision.env`) · `preflight` · `email create|status|verify` · `neon` ·

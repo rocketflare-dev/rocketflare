@@ -17,6 +17,7 @@ import fs from 'node:fs'
 import { createRequire, isBuiltin } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { reservedSecretNameProblem } from '../../provision/internal/app-secrets.mjs'
 import { kitFile } from '../../repository/kit-files.mjs'
 import { repoPathProblem } from '../../repository/repo-paths.mjs'
 import { KIT } from '../../setup/internal/rename-lib.mjs'
@@ -2210,6 +2211,15 @@ export function renderAddPlan(plan) {
     )
   }
 
+  const secrets = pluginDeclaredSecrets(m)
+  if (secrets.length > 0) {
+    lines.push(
+      '',
+      'Secrets (Worker secrets this plugin reads; `pnpm provision secrets <env>` asks you for each value)'
+    )
+    for (const s of secrets) lines.push(`  ${pad(s.key, 44)}${s.description ?? '(no description)'}`)
+  }
+
   const dev = devPlanLines(m)
   if (dev.length > 0) {
     lines.push('', 'Dev wiring (read from the manifest by the kit; no kit file is edited)', ...dev)
@@ -2572,6 +2582,7 @@ export function addPlanJson(plan) {
       lines: barrelLines(kind, m.id, m),
     })),
     dependencies: m.dependencies ?? {},
+    secrets: pluginDeclaredSecrets(m),
     dependencyClashes: (plan.clashes ?? []).map(c => ({ ...c, message: describeClash(c) })),
     coreEdits: [...coreEditsByFile(m)].map(([file, edits]) => ({
       file,
@@ -2910,6 +2921,39 @@ const isStrArray = v => Array.isArray(v) && v.every(x => typeof x === 'string')
 const isObj = v => typeof v === 'object' && v !== null && !Array.isArray(v)
 
 /**
+ * The plugin's declared secrets whose NAME is reserved: a kit config key, a secret the kit sets, a
+ * provisioning token, or a well-known credential (`GITHUB_TOKEN`, `AWS_*`…) the app has not named
+ * in `.rocketflare.json` `allowedSecretNames` (`reservedSecretNameProblem`). `provision secrets`
+ * reads a secret's value by its name, so a plugin naming `CLOUDFLARE_API_TOKEN` would be handed
+ * the operator's token. `{ field, problem, fix }` per name, as `pluginManifestProblems` reports.
+ */
+export function pluginSecretProblems(manifest, { allowedSecretNames = [] } = {}) {
+  if (!isObj(manifest) || !Array.isArray(manifest.vars)) return []
+  const by = `the ${isStr(manifest.id) ? manifest.id : 'plugin'} plugin`
+  const out = []
+  for (const v of manifest.vars) {
+    if (!isObj(v) || v.secret !== true) continue
+    const key = v.key ?? v.name
+    if (!isStr(key)) continue
+    const problem = reservedSecretNameProblem(key, { allowed: allowedSecretNames, by })
+    if (problem)
+      out.push({ field: 'vars', problem, fix: `rename ${key} to a name of the plugin's own` })
+  }
+  return out
+}
+
+/**
+ * The secrets a plugin declares (`vars` with `secret: true`): `{ key, description }` each, for the
+ * plan a person reads before `--apply`. `description` is the var's own, or null.
+ */
+export function pluginDeclaredSecrets(manifest) {
+  if (!isObj(manifest) || !Array.isArray(manifest.vars)) return []
+  return manifest.vars
+    .filter(v => isObj(v) && v.secret === true && isStr(v.key ?? v.name))
+    .map(v => ({ key: v.key ?? v.name, description: isStr(v.description) ? v.description : null }))
+}
+
+/**
  * Every field of a plugin manifest that is missing, mistyped or unreadable — each naming the FIELD
  * and its legal values, never "invalid manifest".
  *
@@ -2920,7 +2964,7 @@ const isObj = v => typeof v === 'object' && v !== null && !Array.isArray(v)
  * `pluginPlatformProblems` owns the `bindings[]` half and is called from here, so a caller asks
  * once and gets one list.
  */
-export function pluginManifestProblems(manifest) {
+export function pluginManifestProblems(manifest, { allowedSecretNames = [] } = {}) {
   const out = []
   const bad = (field, problem, fix) => out.push({ field, problem, fix })
   if (!isObj(manifest)) {
@@ -3270,7 +3314,7 @@ export function pluginManifestProblems(manifest) {
         bad(
           'vars',
           `carries the entry ${JSON.stringify(v)}`,
-          'each var is { "key", "example"?, "secret"? }'
+          'each var is { "key", "example"?, "secret"?, "description"? }'
         )
         continue
       }
@@ -3283,6 +3327,8 @@ export function pluginManifestProblems(manifest) {
       }
     }
   }
+
+  out.push(...pluginSecretProblems(m, { allowedSecretNames }))
 
   if (m.schema !== undefined && !isObj(m.schema)) {
     bad(

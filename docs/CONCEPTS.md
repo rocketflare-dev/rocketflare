@@ -3325,7 +3325,8 @@ of the kit at 1.0.0, never in an app. What an app sees of it:
   from (`{ name, repo, version, commit }`; `repo` may be a mirror that carries the kit's release
   tags), the app's names (`app`; null means "this is the kit", asked only through
   `readManifest()`), `history`, `ownership`, `overrides`, `guard`, `defaultPlugins`, `secrets`
-  (the Worker secrets the app and its domains read, by name: `docs/DEPLOY.md`), the surfaces
+  (the Worker secrets the app and its domains read, by name: `docs/DEPLOY.md`),
+  `allowedSecretNames` (well-known credential names a declared secret may use), the surfaces
   (each with an anchor file whose presence says the app has it), and the path lists `kitOnly`,
   `neverPort`, `manual`, `core` and `guidance`. `kit:upgrade` updates only `kit`, `history` and the
   keys the release owns.

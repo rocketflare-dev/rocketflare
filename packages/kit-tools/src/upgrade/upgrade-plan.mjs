@@ -124,6 +124,7 @@ const APP_KEYS = Object.freeze([
   'overrides',
   'defaultPlugins',
   'secrets',
+  'allowedSecretNames',
   'history',
   'kitOnlyScripts',
   'localEdits',
