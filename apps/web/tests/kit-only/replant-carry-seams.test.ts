@@ -336,6 +336,31 @@ describe('provenance', () => {
       since: '1.0.0',
     })
     expect(r.leftovers.map(l => l.key)).toEqual(['patch:apps/web/src/api/x.ts'])
+    expect(r.leftovers[0].detail).toBe('recorded reason: r')
+  })
+
+  it('makes no second item for a recorded edit the inventory already found: one item per file', () => {
+    const r = carryProvenance({
+      ours: {
+        app: expected.app,
+        localEdits: [
+          { path: 'apps/web/src/api/x.ts', kind: 'fix', reason: 'r', date: '2026-11-01' },
+          { path: 'apps/web/src/api/y.ts', kind: 'change', reason: 's', date: '2026-11-01' },
+        ],
+      },
+      theirs,
+      pinManifest: { surfaces: [] },
+      expected,
+      version: '1.0.0',
+      movedTo: (p: string) => p.replace('apps/web/src/api/', 'packages/kit-core/src/'),
+      editedId: (p: string) => (p === 'apps/web/src/api/x.ts' ? 'edited-x' : null),
+    })
+    // The record stays (the loop's patch rung reads it); the edit is the inventory's item.
+    expect(r.data.ownership['kit-core']).toMatchObject({ mode: 'patch' })
+    expect(r.leftovers.map(l => l.key)).toEqual(['patch:apps/web/src/api/y.ts'])
+    expect(r.notes.join('\n')).toContain(
+      'localEdits apps/web/src/api/x.ts: a patch record on kit-core; the edit is item edited-x'
+    )
   })
 
   it('verifies the names the plant wrote', () => {

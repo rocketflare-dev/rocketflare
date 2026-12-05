@@ -10,6 +10,8 @@ export function carryProvenance(args: {
   expected: { app: { slug: string; display: string; domain: string }; replanted: { from: string; legacyRole: string } }
   version: string
   movedTo: (path: string) => string | null
+  /** The inventory's id for a file it classed `edited`, else null. */
+  editedId?: (path: string) => string | null
 }): { data: any; leftovers: Leftover[]; notes: string[] }
 export interface CarrySeam {
   id: string

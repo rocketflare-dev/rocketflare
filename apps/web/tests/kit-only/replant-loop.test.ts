@@ -694,6 +694,57 @@ function withKitTests(wt: string) {
   git(wt, 'commit', '-q', '-m', 'the kit tests of the 1.0 tree')
 }
 
+describe('replant next: an edit the copy recorded in localEdits', () => {
+  it('is one item, the edited file, carrying the recorded reason', async () => {
+    const w = world()
+    // The copy's branch point as a real commit holding its 0.x provenance file.
+    const blob = spawnSync('git', ['hash-object', '-w', '--stdin'], {
+      cwd: w.wt,
+      encoding: 'utf8',
+      input: JSON.stringify({
+        localEdits: [
+          {
+            path: 'apps/web/src/api/utils/text.ts',
+            kind: 'change',
+            reason: 'order numbers live beside the slug helper',
+            date: '2026-11-01',
+          },
+        ],
+      }),
+    }).stdout.trim()
+    const tree = spawnSync('git', ['mktree'], {
+      cwd: w.wt,
+      encoding: 'utf8',
+      input: `100644 blob ${blob}\t.rocketflare.json\n`,
+    }).stdout.trim()
+    const base = git(w.wt, 'commit-tree', tree, '-m', 'the copy at its branch point')
+    const inv = path.join(w.wb, '.upgrade/replant', SLUG, 'inventory.json')
+    const report = JSON.parse(readFileSync(inv, 'utf8'))
+    report.copy = { head: base, provenance: '.rocketflare.json' }
+    writeFileSync(inv, JSON.stringify(report))
+    const statePath = path.join(w.wt, `.upgrade/replant-${V}/state.json`)
+    const s = w.stateOf()
+    s.copy.base = base
+    writeFileSync(statePath, JSON.stringify(s))
+
+    const r = await run(next, [w.wt, '--id', 'edited-core'])
+    expect(r.code, r.out).toBe(0)
+    // One item whose own file is the edited one (the import that names it links to it).
+    const items = w
+      .stateOf()
+      .items.filter((i: Item) => i.paths?.[0] === 'apps/web/src/api/utils/text.ts')
+    expect(items.map((i: Item) => i.id)).toEqual(['edited-core'])
+    expect(items[0].source.recorded).toEqual({
+      reason: 'order numbers live beside the slug helper',
+      kind: 'change',
+    })
+    expect(r.out).toContain(
+      "recorded in the copy's localEdits (change): order numbers live beside the slug helper"
+    )
+    expect(r.out).toContain('the provenance carry made it a patch record on kit-core')
+  })
+})
+
 describe('replant done: the kit tests an item brings into the gate', () => {
   it('selects a package on its first patch, the roles suites and pins for a role cell, the route suite for a route, the theme floors', () => {
     const w = world()

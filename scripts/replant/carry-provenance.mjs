@@ -7,8 +7,10 @@
  * - `localEdits` → `ownership` by kit-tools' own `convertLocalEdits` (what `kit:own` runs), each
  *   path placed by where the kit moved it from the pin to 1.0. An entry inside a sealed package
  *   becomes a `patch` record with no patch file yet: the edit itself is re-made by the agent loop
- *   (`kit:own <id> patch`, edit, `--save`), so each is an item. An entry on a scaffold file needs
- *   no record (the file is the app's) and is listed;
+ *   (`kit:own <id> patch`, edit, `--save`), so each is an item. When the inventory found the file
+ *   edited (it diffs every kit file against the pin, recorded or not), that edit is already an
+ *   item: no second one is made, and the loop shows the recorded reason on it (`next-lib.mjs`
+ *   `intake`). An entry on a scaffold file needs no record (the file is the app's) and is listed;
  * - `surfaces` the app removed: an example the plant already left out is checked; an optional
  *   feature the app removed (chat, agents, knowledge) is an item, since `kit.ts` and the schema
  *   barrel must leave it out before `db:generate`;
@@ -50,9 +52,18 @@ const CARRIED = Object.freeze(['defaultPlugins', 'history', 'guard'])
  * The provenance carried, pure: `ours` the app's 0.x file (parsed), `theirs` the planted 1.0 file
  * (parsed), `pinManifest` the kit's at the pin, `expected` `{ app, replanted }` as the plant wrote
  * them, `version` the release, `movedTo(oldPath)` the path the kit moved a pin file to (null:
- * gone). `{ data, leftovers, notes }`.
+ * gone), `editedId(oldPath)` the inventory's id for a file it classed `edited` (null otherwise).
+ * `{ data, leftovers, notes }`.
  */
-export function carryProvenance({ ours, theirs, pinManifest, expected, version, movedTo }) {
+export function carryProvenance({
+  ours,
+  theirs,
+  pinManifest,
+  expected,
+  version,
+  movedTo,
+  editedId = () => null,
+}) {
   const data = structuredClone(theirs)
   const leftovers = []
   const notes = []
@@ -108,12 +119,20 @@ export function carryProvenance({ ours, theirs, pinManifest, expected, version, 
   if (converted.converted.length) {
     data.ownership = converted.ownership
     for (const c of converted.converted) {
+      const edited = editedId(c.path)
+      if (edited) {
+        notes.push(
+          `localEdits ${c.path}: a patch record on ${c.id}; the edit is item ${edited}, which shows the recorded reason`
+        )
+        continue
+      }
+      const reason = (ours.localEdits ?? []).find(e => e?.path === c.path)?.reason
       leftovers.push(
         leftover(
           `patch:${c.path}`,
           [c.path, movedTo(c.path)],
           `the app's recorded edit to ${c.path} is now a patch record on ${c.id} with no patch yet: re-make the edit on ${movedTo(c.path)} (\`pnpm kit:own ${c.id} patch\`, edit, \`pnpm kit:own ${c.id} patch --save\`), or close it if 1.0 made it obsolete`,
-          null,
+          reason ? `recorded reason: ${reason}` : null,
           { package: c.id }
         )
       )
@@ -188,6 +207,10 @@ export const seam = {
       expected: ctx.expected,
       version: ctx.version,
       movedTo: ctx.movedTo,
+      editedId: p => {
+        const f = ctx.inventory?.files?.find(x => x.path === p)
+        return f?.class === 'edited' ? f.id : null
+      },
     })
     const text = formatJson(r.data)
     const writes = text === ctx.now(PROVENANCE) ? [] : [{ path: PROVENANCE, text, format: false }]
