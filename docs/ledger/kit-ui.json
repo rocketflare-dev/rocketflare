@@ -542,7 +542,7 @@
     "kit-ui/./kit-ui#KitUiInput": { "kind": "interface", "tier": "public", "hash": "4729d7dff426", "refs": ["AppQueryKeys","KitBrand","KitSettings","KitUiUnit","NavBadgeSource","NavConfig","QuickLink","UiContracts","UserMenuLink"] },
     "kit-ui/./kit-ui#KitUiMissingError": { "kind": "class", "tier": "public", "hash": "c41b0b2a8626", "refs": [] },
     "kit-ui/./kit-ui#KitUiProvider": { "kind": "function", "tier": "public", "hash": "06070c2d159f", "refs": ["KitUi"] },
-    "kit-ui/./kit-ui#KitUiUnit": { "kind": "interface", "tier": "public", "hash": "3f90609728c4", "refs": ["ChatCards","NavBadgeSource","NavGuard","NotificationLinks","PluginHeaderItem","PluginHomeCard","PluginNavGroup","PluginSettingsTab","QueryFamilies","QuickLink","UnitSection","UserMenuLink"] },
+    "kit-ui/./kit-ui#KitUiUnit": { "kind": "interface", "tier": "public", "hash": "efbca5754c07", "refs": ["ChatCards","NavBadgeSource","NavGuard","NotificationLinks","PluginHeaderItem","PluginHomeCard","PluginNavGroup","PluginSettingsTab","QueryFamilies","QuickLink","UnitSection","UserMenuLink"] },
     "kit-ui/./kit-ui#MergedQueryKeys": { "kind": "type", "tier": "public", "hash": "ba435389d9a1", "refs": ["KitQueryKeys","UnitQueryKeys"] },
     "kit-ui/./kit-ui#NEUTRAL_BRAND": { "kind": "const", "tier": "public", "hash": "1a25897d7f4f", "refs": ["KitBrand"] },
     "kit-ui/./kit-ui#NavSourceError": { "kind": "class", "tier": "public", "hash": "1998488c1b51", "refs": [] },

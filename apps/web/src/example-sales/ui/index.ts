@@ -2,7 +2,8 @@
  * `example-sales`' UI half: one lazy page and its nav group, behind the domain's flag. The group
  * shows two nav seams as data: a primary action (`New lead`) and rows from data (the latest
  * leads, one nav item each, refreshed by the leads nudge, with an empty line and a "more" link).
- * And a section on `example-hr`'s leave requests (`sections`), which `dependsOn` allows, and the
+ * And a section on `example-hr`'s leave requests (`sections`), which `dependsOn` allows (here and
+ * in the server half), and the
  * chat card its leads tool makes of one lead (`chatCards`).
  */
 import { BriefcaseIcon, PlusIcon, UserIcon } from '@heroicons/react/24/outline'
@@ -27,6 +28,8 @@ export const EXAMPLE_SALES_GUARD: NavGuard = { feature: EXAMPLE_SALES_FLAG }
 export const exampleSalesUi = defineDomainUi({
   id: EXAMPLE_SALES_ID,
   shared: exampleSalesShared,
+  // The slots its sections fill: a subset of the server half's dependsOn (`createKitUi` holds it).
+  dependsOn: ['example-hr'],
   routes: [{ path: '/example-sales', Component: LeadsPage, guard: EXAMPLE_SALES_GUARD }],
   nav: [
     {

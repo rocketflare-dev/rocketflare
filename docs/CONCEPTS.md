@@ -4064,7 +4064,11 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   `<UnitSections slot>` as literals: a unit renders only its own slots; it fills its own or one of
   a unit in its `dependsOn` (the section reads the host's record through the host's `public.ts`
   or routes, the same edge an import needs); a plugin never fills a domain's slot; another plugin's
-  is a warning. `createKitUi` stops the app at start on a malformed slot or a duplicate id.
+  is a warning; whatever it cannot read as a literal (a const or spread `sections`, an aliased
+  `UnitSections`) fails. `createKitUi` holds the same edge at run time: it stops the app at start
+  on a malformed slot, a duplicate id, a domain's section on a slot of a unit its
+  `defineDomainUi({ dependsOn })` does not list (a subset of its server `dependsOn`), and a
+  plugin's on a domain's slot.
 - **Nav seams (data, on `UiPlugin` and `defineDomainUi`, and in the app's own `ui/nav.ts`)**: a
   `NavGroup` may carry a `section` heading (an `<h2>` over its run of groups, hidden in the
   collapsed rail; its run is the unlabelled groups after it; a heading whose group is filtered

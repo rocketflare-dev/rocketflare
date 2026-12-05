@@ -1306,7 +1306,10 @@ export function coreSourceFiles(repoRoot, units) {
  * its own or one of a unit it depends on: the section reads the host's record through the host's
  * public door, so the edge is the same one an import would need. A plugin never fills a domain's
  * slot (it cannot know this app's domains); a plugin filling another plugin's is a `warn`, as a
- * plugin import a domain's `dependsOn` does not list is. Both literals: anything else fails.
+ * plugin import a domain's `dependsOn` does not list is. Both literals: anything else fails — a
+ * `sections` that is not an array literal (a const, `.concat`), a spread or a non-object entry, a
+ * slot that is not a string literal, `UnitSections` under an alias or a namespace rendered with
+ * spread props or used other than as a JSX tag. `createKitUi` holds the same edge at run time.
  */
 export function sectionFindings(repoRoot, units) {
   const out = []
@@ -1315,38 +1318,130 @@ export function sectionFindings(repoRoot, units) {
   for (const unit of units) {
     for (const file of unit.files) {
       const source = read(repoRoot, file)
-      if (!source.includes('slot')) continue
       if (!/\bsections\b|UnitSections/.test(source)) continue
       const program = parse(file, source)
       const at = node => ({ file, line: lineAt(source, node.start) })
+      const fail = (node, problem, fix) =>
+        out.push(finding('fail', unit.id, 'slot', { ...at(node), problem, fix }))
       const filled = []
       const rendered = []
-      walkAst(program, node => {
-        if (node.type === 'Property' && !node.computed) {
-          const key = node.key.type === 'Identifier' ? node.key.name : stringOf(node.key)
-          if (key !== 'sections' || node.value?.type !== 'ArrayExpression') return
-          for (const el of node.value.elements) {
-            if (el?.type !== 'ObjectExpression') continue
-            const props = new Map(
-              el.properties
-                .filter(p => p.type === 'Property' && !p.computed)
-                .map(p => [p.key.type === 'Identifier' ? p.key.name : stringOf(p.key), p.value])
-            )
-            if (!props.has('slot') || !props.has('Component')) continue
-            filled.push({ slot: stringOf(props.get('slot')), node: el })
-          }
-        }
-        if (
-          node.type === 'JSXOpeningElement' &&
-          node.name?.type === 'JSXIdentifier' &&
-          node.name.name === 'UnitSections'
-        ) {
-          const attr = node.attributes.find(
-            a => a.type === 'JSXAttribute' && a.name?.name === 'slot'
+      // The unit's UI entry, or a file naming the UI types: every `sections` key in it is the
+      // page-slot list. Elsewhere only an object that looks like a UI unit, or a list holding a
+      // `slot`, is — a plugin's own `sections` of something else is left alone.
+      const strictFile =
+        /(^|\/)ui(\/index)?\.[cm]?[jt]sx?$/.test(file) ||
+        /\b(UiPlugin|defineDomainUi|DomainUi)\b/.test(source)
+      // `UnitSections` under any local name: `import { UnitSections as S }`, `import * as K`.
+      const sectionNames = new Set()
+      const namespaces = new Set()
+      const importIds = new Set()
+      for (const stmt of program.body) {
+        if (stmt.type !== 'ImportDeclaration') continue
+        const from = stmt.source.value
+        for (const spec of stmt.specifiers ?? []) {
+          importIds.add(spec.local.start)
+          if (spec.imported) importIds.add(spec.imported.start)
+          const imported = spec.imported?.name ?? stringOf(spec.imported)
+          if (spec.type === 'ImportSpecifier' && imported === 'UnitSections')
+            sectionNames.add(spec.local.name)
+          if (
+            spec.type === 'ImportNamespaceSpecifier' &&
+            /plugins\/api|@rocketflare\/kit-(ui|sdk)/.test(from)
           )
+            namespaces.add(spec.local.name)
+        }
+      }
+      const keyOf = p =>
+        p.type === 'Property' && !p.computed
+          ? p.key.type === 'Identifier'
+            ? p.key.name
+            : stringOf(p.key)
+          : null
+      const UI_KEYS = new Set(['routes', 'nav', 'notificationLinks', 'homeLinks', 'chatCards'])
+      const holdsSlot = el =>
+        el?.type === 'ObjectExpression' && el.properties.some(p => keyOf(p) === 'slot')
+      walkAst(program, node => {
+        if (node.type === 'JSXOpeningElement' || node.type === 'JSXClosingElement') {
+          const name = node.name
+          const isSections =
+            (name?.type === 'JSXIdentifier' && sectionNames.has(name.name)) ||
+            (name?.type === 'JSXMemberExpression' &&
+              name.object?.type === 'JSXIdentifier' &&
+              namespaces.has(name.object.name) &&
+              name.property?.name === 'UnitSections')
+          if (!isSections || node.type === 'JSXClosingElement') return
+          const attrs = node.attributes ?? []
+          if (attrs.some(a => a.type === 'JSXSpreadAttribute')) {
+            fail(
+              node,
+              'renders <UnitSections> with spread props: the slot cannot be read from source',
+              `write slot="${unit.id}.<name>" as a string literal, with no spread`
+            )
+            return
+          }
+          const attr = attrs.find(a => a.type === 'JSXAttribute' && a.name?.name === 'slot')
           const value =
             attr?.value?.type === 'JSXExpressionContainer' ? attr.value.expression : attr?.value
           rendered.push({ slot: stringOf(value), node })
+          return
+        }
+        // `UnitSections` other than as a JSX tag (`createElement(UnitSections, …)`, a const
+        // alias): the slot it renders cannot be read.
+        if (
+          (node.type === 'Identifier' &&
+            sectionNames.has(node.name) &&
+            !importIds.has(node.start)) ||
+          (node.type === 'MemberExpression' &&
+            !node.computed &&
+            node.object?.type === 'Identifier' &&
+            namespaces.has(node.object.name) &&
+            node.property?.name === 'UnitSections')
+        ) {
+          fail(
+            node,
+            'uses UnitSections other than as a JSX element, so the slot it renders cannot be read from source',
+            `render it as <UnitSections slot="${unit.id}.<name>" … />`
+          )
+          return
+        }
+        if (node.type !== 'ObjectExpression') return
+        const keys = node.properties.map(keyOf)
+        const prop = node.properties.find(p => keyOf(p) === 'sections')
+        if (!prop) return
+        const value = prop.value
+        const looksUi = keys.some(k => UI_KEYS.has(k))
+        const strict =
+          strictFile ||
+          looksUi ||
+          (value?.type === 'ArrayExpression' && value.elements.some(holdsSlot))
+        if (!strict) return
+        const literalFix = `write sections: [{ id, slot: '${unit.id}.<name>', Component }] inline — the boundary check reads every slot from source`
+        if (value?.type !== 'ArrayExpression') {
+          fail(prop, '`sections` is not an array literal, so its slots cannot be read', literalFix)
+          return
+        }
+        for (const el of value.elements) {
+          if (el === null) continue
+          if (el.type !== 'ObjectExpression') {
+            fail(
+              el,
+              el.type === 'SpreadElement'
+                ? '`sections` spreads a list in, so its slots cannot be read'
+                : 'a `sections` entry is not an object literal, so its slot cannot be read',
+              literalFix
+            )
+            continue
+          }
+          if (el.properties.some(p => p.type !== 'Property' || p.computed)) {
+            fail(
+              el,
+              'a `sections` entry spreads or computes a key, so its slot cannot be read',
+              literalFix
+            )
+            continue
+          }
+          const slotProp = el.properties.find(p => keyOf(p) === 'slot')
+          filled.push({ slot: slotProp ? stringOf(slotProp.value) : null, node: el })
         }
       })
       for (const { slot, node } of rendered) {
