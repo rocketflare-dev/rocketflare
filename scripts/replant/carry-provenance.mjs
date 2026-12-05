@@ -22,6 +22,8 @@
  *
  * Kit repository only.
  */
+
+import { testTiers, writtenFormEdits } from '../../packages/kit-tools/src/gate/test-tiers.mjs'
 import { formatJson } from '../../packages/kit-tools/src/repository/json-format.mjs'
 import { convertLocalEdits } from '../../packages/kit-tools/src/upgrade/ownership.mjs'
 import {
@@ -205,6 +207,24 @@ export function carryProvenance({
   return { data, leftovers, notes }
 }
 
+/**
+ * The tsconfig includes and Biome's skip list the carried ownership needs, as `kit:own` writes them
+ * for a record it adds (its `planTiers`): a patch record converted from `localEdits` brings the
+ * package's tests into the typecheck and its source into the lint, as `kit:own <pkg> patch` would
+ * have. `read` gives a file's current text (the carry's `now`), `root` the worktree, whose
+ * `packages/<id>/tests/<kind>` folders decide which includes are written.
+ */
+export function tierWrites({ root, data, read }) {
+  const manifest = structuredClone(data)
+  delete manifest.localEdits
+  const tiers = testTiers(root, { manifest, env: {} })
+  return writtenFormEdits(root, tiers, { read }).map(e => ({
+    path: e.file,
+    text: e.text,
+    why: `package tests and lint: [${e.want.join(', ')}]`,
+  }))
+}
+
 export const seam = {
   id: 'provenance',
   title: 'the provenance file: names verified, localEdits as ownership',
@@ -226,11 +246,16 @@ export const seam = {
     })
     const text = formatJson(r.data)
     const writes = text === ctx.now(PROVENANCE) ? [] : [{ path: PROVENANCE, text, format: false }]
-    const notes = r.notes.length
-      ? r.notes
-      : [
-          'the names and `replanted` are as the plant wrote them; nothing else of the app’s to carry',
-        ]
+    const tiers = ctx.root ? tierWrites({ root: ctx.root, data: r.data, read: ctx.now }) : []
+    for (const t of tiers) writes.push({ path: t.path, text: t.text, format: false })
+    const notes = [
+      ...(r.notes.length
+        ? r.notes
+        : [
+            'the names and `replanted` are as the plant wrote them; nothing else of the app’s to carry',
+          ]),
+      ...tiers.map(t => `${t.path}: ${t.why}, as \`kit:own\` writes for the ownership`),
+    ]
     const covers = ctx
       .carryIds('provenance')
       .filter(() => !r.leftovers.some(l => !l.key.startsWith('patch:')))

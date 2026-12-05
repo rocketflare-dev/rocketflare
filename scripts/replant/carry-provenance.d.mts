@@ -15,6 +15,12 @@ export function carryProvenance(args: {
   /** Whether the app's 0.x tree has the file: a surface whose anchor it has was not removed. */
   appHas?: (path: string) => boolean
 }): { data: any; leftovers: Leftover[]; notes: string[] }
+/** The tsconfig includes and Biome skip list the carried ownership needs, as `kit:own` writes them. */
+export function tierWrites(args: {
+  root: string
+  data: any
+  read: (path: string) => string | null
+}): { path: string; text: string; why: string }[]
 export interface CarrySeam {
   id: string
   title: string

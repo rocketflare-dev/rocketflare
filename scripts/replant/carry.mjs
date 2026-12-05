@@ -247,6 +247,7 @@ async function buildContext(state, wt, overlay) {
     return moves.deleted.has(p) ? null : p
   }
   const ctx = {
+    root: wt,
     version: state.release.version,
     names,
     legacyRole: `${names.snake}_app`,

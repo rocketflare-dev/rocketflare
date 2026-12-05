@@ -3,6 +3,9 @@
  * the app's 0.x text, the kit's at the pin and 1.0's, returning the 1.0 text and what it could not
  * carry. Nothing here reads the live tree.
  */
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { carryAssembly } from '../../../../scripts/replant/carry-assembly.mjs'
 import {
@@ -25,7 +28,7 @@ import { carryHooks } from '../../../../scripts/replant/carry-hooks.mjs'
 import { mergeKeyed, threeWay } from '../../../../scripts/replant/carry-lib.mjs'
 import { rewriteMigrations } from '../../../../scripts/replant/carry-migrations-folder.mjs'
 import { CLI_PACKAGE, CLI_TS, carryNames } from '../../../../scripts/replant/carry-names.mjs'
-import { carryProvenance } from '../../../../scripts/replant/carry-provenance.mjs'
+import { carryProvenance, tierWrites } from '../../../../scripts/replant/carry-provenance.mjs'
 import {
   carryTheme,
   INDEX_CSS,
@@ -568,6 +571,39 @@ describe('provenance', () => {
     })
     expect(r.leftovers.map(l => l.key)).toEqual(['surface:example-notes'])
     expect(r.notes.join('\n')).toContain('the app has docs/THREAT-MODEL.md: kept (not removed)')
+  })
+
+  it("writes the tsconfig includes and Biome's skip list a converted patch record needs, as kit:own does", () => {
+    const root = mkdtempSync(path.join(os.tmpdir(), 'rf-provenance-tiers-'))
+    try {
+      for (const d of ['kit-core/tests/api', 'kit-core/src', 'kit-ui/src'])
+        mkdirSync(path.join(root, 'packages', d), { recursive: true })
+      const files: Record<string, string> = {
+        'apps/web/tsconfig.json': '{ "include": ["src/**/*"] }\n',
+        'biome.json':
+          '{ "files": { "includes": ["**", "!packages/kit-core", "!packages/kit-ui"] } }\n',
+      }
+      const data = {
+        app: expected.app,
+        ownership: { 'kit-core': { mode: 'patch', kind: 'fix', reason: 'r', since: '1.0.0' } },
+      }
+      const writes = tierWrites({ root, data, read: p => files[p] ?? null })
+      const byPath = Object.fromEntries(writes.map(w => [w.path, JSON.parse(w.text)]))
+      expect(byPath['apps/web/tsconfig.json'].include).toContain(
+        '../../packages/kit-core/tests/api/**/*'
+      )
+      expect(byPath['biome.json'].files.includes).toEqual(['**', '!packages/kit-ui'])
+      // Nothing owned: nothing to write.
+      expect(
+        tierWrites({
+          root,
+          data: { app: expected.app, ownership: {} },
+          read: p => files[p] ?? null,
+        })
+      ).toEqual([])
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
   })
 
   it('verifies the names the plant wrote', () => {
