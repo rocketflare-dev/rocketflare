@@ -198,7 +198,8 @@ export interface PluginProvision {
    * the account exists or not: else 409 `account_exists`, answered identically in both cases, and
    * always for a `BOOTSTRAP_ADMIN_EMAILS` address. An unverified email never links to an existing
    * account: 409 `email_unverified`. A subject already linked to somebody else: 409
-   * `provider_linked_elsewhere`.
+   * `provider_linked_elsewhere`. With `ALLOWED_EMAIL_DOMAINS` set, the email or an existing
+   * account's own outside it: 403 `email_domain_not_allowed`, nothing written.
    */
   upsertUser(input: {
     subject: string
@@ -212,7 +213,8 @@ export interface PluginProvision {
    * Answers the row as it now stands. 404 when the tenant or the person does not exist, 403
    * `tenant_suspended` when the tenant is suspended (every tenant-taking method here). This is
    * the IdP (re)admitting them, so it also lifts a block THIS plugin's `deprovision` set
-   * (single-tenant mode) — never an admin's or another plugin's.
+   * (single-tenant mode) — never an admin's or another plugin's. A person whose address is outside
+   * `ALLOWED_EMAIL_DOMAINS` is 403 `email_domain_not_allowed`.
    */
   setMembership(input: {
     tenantId: string
@@ -271,6 +273,18 @@ export interface PluginIdentity {
 }
 
 const PLUGIN_ID = /^[a-z][a-z0-9-]*$/
+
+/** 403 `email_domain_not_allowed` unless every address is inside `ALLOWED_EMAIL_DOMAINS`. */
+function assertInsideFence(
+  config: Pick<PluginContext['config'], 'ALLOWED_EMAIL_DOMAINS' | 'BOOTSTRAP_ADMIN_EMAILS'>,
+  addresses: Array<string | undefined>
+): void {
+  if (addresses.every(a => !a || emailDomainAllowed(config, a))) return
+  throw new ForbiddenError(
+    'This email address is not in a domain this app accepts',
+    ERROR_CODES.emailDomainNotAllowed
+  )
+}
 
 function providerKeyOf(pluginId: string): PluginProviderKey {
   if (!PLUGIN_ID.test(pluginId)) throw new Error(`identity: '${pluginId}' is not a plugin id`)
@@ -427,6 +441,9 @@ export function provisionFor(ctx: PluginContext, pluginId: string): PluginProvis
           user = byEmail
         }
       }
+      // `ALLOWED_EMAIL_DOMAINS`: neither the asserted address nor an existing account's own may be
+      // outside it, so a provider never links, or later grants, a person the deployment fences out.
+      assertInsideFence(ctx.config, [email, user?.email])
       if (!user) {
         const admitted = await admitUser(
           db,
@@ -435,8 +452,7 @@ export function provisionFor(ctx: PluginContext, pluginId: string): PluginProvis
           ctx.logger,
           ctx
         )
-        // An IdP admission is refused for a blocked existing row (looked up above) or an address
-        // outside `ALLOWED_EMAIL_DOMAINS` (409 `email_domain_not_allowed`).
+        // An IdP admission is refused for a blocked existing row (looked up above).
         if (!admitted.ok) throw new ConflictError('The person cannot be admitted', admitted.reason)
         user = admitted.user
       } else if (name && name !== user.name) {
@@ -453,7 +469,9 @@ export function provisionFor(ctx: PluginContext, pluginId: string): PluginProvis
 
     async setMembership({ tenantId, userId, role }) {
       await requireTenant(ctx, tenantId, pluginId)
-      if (!(await userById(db, userId))) throw new NotFoundError('User not found')
+      const member = await userById(db, userId)
+      if (!member) throw new NotFoundError('User not found')
+      assertInsideFence(ctx.config, [member.email])
       await upsertIdpMembership(db, {
         tenantId,
         userId,

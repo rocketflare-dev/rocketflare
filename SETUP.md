@@ -567,7 +567,8 @@ not admit `eu.acme.com`, list it too. `BOOTSTRAP_ADMIN_EMAILS` addresses always 
 domain, Google and Microsoft open on that organisation's accounts; Google also has to say the
 account belongs to that Workspace, so a personal Google account using a company address is refused;
 Microsoft has to have verified the domain in the organisation's directory.
-Turning it on does not end existing sessions: revoke those from `/admin`. Absent: every domain, as
+Turning it on stops the API keys and AI-client connections of people outside it, but does not end
+their sessions: block them in `/admin` to sign them out now. Absent: every domain, as
 before. Verify: a magic link requested for another domain never arrives, and inviting one answers
 "Only addresses at … can be invited".
 

@@ -13,6 +13,8 @@ import {
   type TestEnv,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
+  bearerHeader,
+  createTestApiKey,
   createTestSession,
   createTestTenantWithUser,
   createTestUser,
@@ -25,9 +27,17 @@ import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
 import { loadConfig } from '@/config'
-import { magicLinkTokens, oauthProviders, teamInvitations, users } from '@/db/schema'
+import {
+  accessRequests,
+  magicLinkTokens,
+  oauthProviders,
+  teamInvitations,
+  tenantUsers,
+  users,
+} from '@/db/schema'
 import { kit } from '@/kit'
-import { identityFor, type PluginSignInInput } from '@/plugins/api'
+import { identityFor, type PluginSignInInput, provisionFor } from '@/plugins/api'
+import { decideAccessRequest } from '../../../src/admin/internal/admin'
 import { createRouter } from '../../../src/http/router'
 import { admitUser, emailDomainAllowed } from '../../../src/identity/admission'
 import { SESSION_COOKIE_NAME } from '../../../src/identity/sessions/cookies'
@@ -340,5 +350,128 @@ describe("a plugin's identity provider", () => {
     expect(
       await signIn({ subject, email: inFence(), emailVerified: true, linkByEmail: true })
     ).toContain('error=email_domain_not_allowed')
+  })
+})
+
+describe('what outlives the sign-in', () => {
+  it('a pre-fence invitation to an address outside it is not resent', async () => {
+    const { user: owner, tenant } = await createTestTenantWithUser(db, 'owner', {
+      email: inFence(),
+    })
+    const cookie = sessionCookieHeader(await createTestSession(db, owner.id, tenant.id))
+    const { invitation } = await createInvitation(db, loadConfig(createTestEnv()), logger, jobs, {
+      tenantId: tenant.id,
+      email: outside(),
+      role: 'member',
+      inviter: owner,
+      actor: { isGlobalAdmin: false, tenantUser: { role: 'owner' } },
+    })
+    const [before] = await db
+      .select()
+      .from(teamInvitations)
+      .where(eq(teamInvitations.id, invitation.id))
+    await db
+      .update(teamInvitations)
+      .set({ lastSentAt: new Date(Date.now() - 3_600_000) })
+      .where(eq(teamInvitations.id, invitation.id))
+    const res = await request(
+      `/api/invitations/${invitation.id}/resend`,
+      { method: 'POST', headers: cookie },
+      { env: fenced() }
+    )
+    expect(res.status).toBe(403)
+    expect(await json(res)).toMatchObject({ code: 'email_domain_not_allowed' })
+    const [row] = await db
+      .select()
+      .from(teamInvitations)
+      .where(eq(teamInvitations.id, invitation.id))
+    expect(row?.tokenHash).toBe(before?.tokenHash)
+  })
+
+  it('a pre-fence access request from an address outside it cannot be approved', async () => {
+    const admin = await createTestUser(db, { isGlobalAdmin: true, email: inFence() })
+    const email = outside()
+    const [pending] = await db.insert(accessRequests).values({ email }).returning()
+    await expect(
+      decideAccessRequest(db, loadConfig(fenced()), logger, jobs, {
+        id: pending?.id as string,
+        decision: {
+          decision: 'approve',
+          approve: { mode: 'new_org', name: 'Outside', slug: `out-${uniqueId().toLowerCase()}` },
+        },
+        admin,
+        actor: null,
+        units: kit.units,
+        contracts: kit.contracts,
+      } as never)
+    ).rejects.toMatchObject({ statusCode: 403, code: 'email_domain_not_allowed' })
+    expect(await db.select().from(users).where(eq(users.email, email))).toHaveLength(0)
+    const [still] = await db
+      .select()
+      .from(accessRequests)
+      .where(eq(accessRequests.id, pending?.id ?? ''))
+    expect(still?.status).toBe('pending')
+  })
+
+  it("an API key whose maker is outside the fence stops working; one inside's still works", async () => {
+    const { user: out, tenant } = await createTestTenantWithUser(db, 'owner', { email: outside() })
+    const { user: ins } = await createTestTenantWithUser(db, 'owner', { email: inFence() })
+    const outKey = await createTestApiKey(db, tenant.id, out.id)
+    const insTenant = await db.select().from(tenantUsers).where(eq(tenantUsers.userId, ins.id))
+    const insKey = await createTestApiKey(db, insTenant[0]?.tenantId ?? '', ins.id)
+    expect((await request('/api/me', { headers: bearerHeader(outKey.key) })).status).toBe(200)
+    const refused = await request(
+      '/api/me',
+      { headers: bearerHeader(outKey.key) },
+      { env: fenced() }
+    )
+    expect(refused.status).toBe(403)
+    expect(await json(refused)).toMatchObject({ code: 'email_domain_not_allowed' })
+    expect(
+      (await request('/api/me', { headers: bearerHeader(insKey.key) }, { env: fenced() })).status
+    ).toBe(200)
+  })
+
+  describe("a plugin's provisioning", () => {
+    const PLUGIN = 'acme-scim'
+    const provision = () =>
+      provisionFor({ db, config: loadConfig(fenced()), logger, env: fenced() } as never, PLUGIN)
+
+    it('upsertUser will not link an existing account outside the fence, even by an allowed address', async () => {
+      const user = await createTestUser(db, { email: outside() })
+      const subject = `s|${uniqueId()}`
+      await db.insert(oauthProviders).values({
+        userId: user.id,
+        provider: `plugin:${PLUGIN}`,
+        providerUserId: subject,
+        email: user.email,
+      })
+      await expect(
+        provision().upsertUser({ subject, email: inFence(), emailVerified: true })
+      ).rejects.toMatchObject({ statusCode: 403, code: 'email_domain_not_allowed' })
+      await expect(
+        provision().upsertUser({
+          subject: `s|${uniqueId()}`,
+          email: user.email,
+          emailVerified: true,
+          linkByEmail: true,
+        })
+      ).rejects.toMatchObject({ statusCode: 403, code: 'email_domain_not_allowed' })
+    })
+
+    it('setMembership will not grant a person outside the fence', async () => {
+      const { tenant } = await createTestTenantWithUser(db, 'owner', { email: inFence() })
+      const user = await createTestUser(db, { email: outside() })
+      await expect(
+        provision().setMembership({ tenantId: tenant.id, userId: user.id, role: 'member' })
+      ).rejects.toMatchObject({ statusCode: 403, code: 'email_domain_not_allowed' })
+      expect(
+        await db.select().from(tenantUsers).where(eq(tenantUsers.userId, user.id))
+      ).toHaveLength(0)
+      const inside = await createTestUser(db, { email: inFence() })
+      await expect(
+        provision().setMembership({ tenantId: tenant.id, userId: inside.id, role: 'member' })
+      ).resolves.toMatchObject({ role: 'member' })
+    })
   })
 })

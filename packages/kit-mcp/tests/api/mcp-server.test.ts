@@ -19,6 +19,7 @@ import {
   createTestUser,
   linkUserToTenant,
   sessionCookieHeader,
+  uniqueId,
 } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { KIT_NAME } from '@rocketflare/kit-testkit/fixtures/kit-name'
@@ -306,6 +307,21 @@ describe('the 403s', () => {
       expect(res.status, label).toBe(403)
       expect(await res.json(), label).toMatchObject({ code })
     }
+  })
+
+  it('ALLOWED_EMAIL_DOMAINS holds at every call: a grant made before the fence stops working', async () => {
+    const fenced = mcpTestEnv({ ALLOWED_EMAIL_DOMAINS: 'fence.test' })
+    const { tenant } = await tenantWithMcp()
+    const outside = await memberOf(tenant.id)
+    const inside = await createTestUser(db, { email: `in_${uniqueId().toLowerCase()}@fence.test` })
+    await linkUserToTenant(db, inside.id, tenant.id, 'member')
+    const out = await connectMcp(db, env, { tenantId: tenant.id, userId: outside.id })
+    const ins = await connectMcp(db, env, { tenantId: tenant.id, userId: inside.id })
+    const refused = await mcpPost(fenced, '/mcp', LIST, { ...LEGACY, ...bearer(out.accessToken) })
+    expect(refused.status).toBe(403)
+    expect(await refused.json()).toMatchObject({ code: 'email_domain_not_allowed' })
+    const allowed = await mcpPost(fenced, '/mcp', LIST, { ...LEGACY, ...bearer(ins.accessToken) })
+    expect(allowed.status).toBe(200)
   })
 
   it('applies the connect policy on every call', async () => {

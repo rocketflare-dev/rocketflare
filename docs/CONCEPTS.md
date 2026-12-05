@@ -73,16 +73,26 @@ suites on vitest 4, §9 — never part of the gate).
   linking or admitting, redirecting to `/login?error=email_domain_not_allowed`. It is the outer
   fence: an invitation, open sign-up, `admittedBy: 'idp'`, `OIDC_ADMIT_CLAIM` and
   `OIDC_MANAGED_TENANCY` claims all sit inside it. `POST /api/invitations` answers 403
-  `email_domain_not_allowed`, a bulk invite skips the address with that reason, and accepting an
-  invitation sent before the fence is 403 too. With exactly one domain the sign-in redirect carries
+  `email_domain_not_allowed`, a bulk invite skips the address with that reason, and resending or
+  accepting an invitation sent before the fence is 403 too (`acceptInvitation` requires the
+  fence's config, so no caller can leave it out); so is approving an access request lodged before
+  it. A plugin's provisioning (`upsertUser`, `setMembership`) refuses a person outside it, existing
+  or not. What a sign-in left behind is checked at each use: an API key made by a person outside
+  the fence, and an MCP grant of one (each call and the consent screen), answer 403
+  `email_domain_not_allowed`. With exactly one domain the sign-in redirect carries
   a hint (Google `hd`, Microsoft `domain_hint`); the hint only picks the account, the server checks.
   Google must also return an `hd` claim (its Workspace) in the list, since a consumer Google account
   can carry a company address; only a bootstrap admin whose domain is not listed is spared it.
   Microsoft must have verified the address's domain in its directory (`emailVerified`), linked
-  account or not, since a personal Microsoft account can use any address as its sign-in name. Known gaps: sessions
-  that exist when the fence is turned on stay until they end (revoke them from `/admin`); a generic
-  OIDC issuer has no standard hint, so only the server check applies; dev login and linking a
-  provider to the signed-in account are not fenced.
+  account or not, since a personal Microsoft account can use any address as its sign-in name. Known gaps, by design: a SESSION
+  that exists when the fence is turned on lasts until it ends, and from it the person can still mint
+  a key or connect an AI client (neither works). To cut someone off now, block them in `/admin`
+  (`POST /api/admin/users/:id/block`: every session ends, their MCP grants are revoked) or remove
+  them from each organisation (`DELETE /api/members/:userId`); revoke their keys from Settings → API
+  keys (`DELETE /api/keys/:id`; `rocketflare keys list` shows them) and an organisation's AI
+  clients from its MCP page (`POST /api/mcp/connections/revoke-all`). A generic OIDC issuer has no
+  standard hint, so only the server check applies; dev login and linking a provider to the
+  signed-in account are not fenced.
 - **Roles (D10).** The built-in `owner | admin | member` plus `support` (minted from `/admin`,
   visible to the customer), and any role the app declares (below); `users.isGlobalAdmin` is a
   platform flag. **Changing what a role can do — a cell, a condition, a field rule, a property, an

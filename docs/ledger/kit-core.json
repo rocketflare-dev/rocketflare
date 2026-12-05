@@ -810,7 +810,7 @@
     "kit-core/./org/invitations#BulkInviteOutcome": { "kind": "interface", "tier": "public", "hash": "d9fc59f60516", "refs": [] },
     "kit-core/./org/invitations#InviteInput": { "kind": "interface", "tier": "public", "hash": "fbb4f2ada0fa", "refs": ["Realtime","RoleView","TenantRole","User"] },
     "kit-core/./org/invitations#IssuerStanding": { "kind": "interface", "tier": "public", "hash": "19d35875a888", "refs": [] },
-    "kit-core/./org/invitations#acceptInvitation": { "kind": "function", "tier": "public", "hash": "35a217168307", "refs": ["Actor","CoreConfig","KitDatabase","MembershipRole","Realtime","RoleMatrix","TeamInvitation","User"] },
+    "kit-core/./org/invitations#acceptInvitation": { "kind": "function", "tier": "public", "hash": "de6c9caec584", "refs": ["Actor","CoreConfig","KitDatabase","MembershipRole","Realtime","RoleMatrix","TeamInvitation","User"] },
     "kit-core/./org/invitations#bulkInvite": { "kind": "function", "tier": "public", "hash": "5aa4efe4d5b9", "refs": ["BulkInviteOutcome","CoreConfig","KitDatabase","Logger","RoleView","TenantRole","User","ValidatedJobs"] },
     "kit-core/./org/invitations#createInvitation": { "kind": "function", "tier": "public", "hash": "cff747d539b4", "refs": ["CoreConfig","Invitation","InviteInput","KitDatabase","Logger","ValidatedJobs"] },
     "kit-core/./org/invitations#getInvitationDetails": { "kind": "function", "tier": "public", "hash": "ab6c3136dc88", "refs": ["InvitationDetails","KitDatabase"] },

@@ -25,6 +25,7 @@ import { listFeatureFlagRows } from '@rocketflare/kit-core/features/internal/fea
 import { ForbiddenError, UnauthorizedError } from '@rocketflare/kit-core/http/errors'
 import { tenantAuthContext } from '@rocketflare/kit-core/http/middleware/auth'
 import type { AuthContext } from '@rocketflare/kit-core/http/types'
+import { emailDomainAllowed } from '@rocketflare/kit-core/identity/admission'
 import { listUserDomainGrants } from '@rocketflare/kit-core/org/internal/domain-grants'
 import { listDomainSettings } from '@rocketflare/kit-core/org/internal/domain-settings'
 import { listUserGroups } from '@rocketflare/kit-core/org/internal/groups'
@@ -141,6 +142,14 @@ export async function resolveMcpMember(
     .limit(1)
   if (!row) return null
   if (row.user.blockedAt) throw new ForbiddenError('Account is blocked', ERROR_CODES.blocked)
+  // A grant outlives the sign-in that made it: `ALLOWED_EMAIL_DOMAINS` holds at every call, and
+  // the consent screen offers (and approves) nothing to a person outside it.
+  if (!emailDomainAllowed(cfg, row.user.email)) {
+    throw new ForbiddenError(
+      'This email address is not in a domain this app accepts',
+      ERROR_CODES.emailDomainNotAllowed
+    )
+  }
   if (!row.role || !row.tenant) {
     throw new ForbiddenError(
       'You are no longer a member of this organisation',

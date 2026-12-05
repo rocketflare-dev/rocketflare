@@ -424,6 +424,8 @@ export async function resendInvitation(
     throw new ConflictError('Only pending invitations can be resent', 'invitation_not_pending')
   }
   assertMayIssueRole(input.actor, existing.role)
+  // One sent before the fence to an address outside it is not mailed again.
+  assertInvitableDomain(cfg, existing.email)
   const token = randomToken(32)
   const tokenHash = await hashToken(token)
   const row = await db.transaction(async tx => {
@@ -655,11 +657,12 @@ export async function acceptInvitation(
      */
     maxOwnedTenants?: number
     /**
-     * `ALLOWED_EMAIL_DOMAINS` (with `BOOTSTRAP_ADMIN_EMAILS`, always admitted): an invitation to
-     * an address outside them — sent before the fence, or by hand — is refused (403
-     * `email_domain_not_allowed`, the invitation left pending). Omitted, no fence.
+     * `ALLOWED_EMAIL_DOMAINS` (with `BOOTSTRAP_ADMIN_EMAILS`, always admitted), the request's
+     * config: an invitation to an address outside them — sent before the fence, or by hand — is
+     * refused (403 `email_domain_not_allowed`, the invitation left pending). Required, so no
+     * caller can skip the fence by leaving it out.
      */
-    emailDomains?: Pick<CoreConfig, 'ALLOWED_EMAIL_DOMAINS' | 'BOOTSTRAP_ADMIN_EMAILS'>
+    emailDomains: Pick<CoreConfig, 'ALLOWED_EMAIL_DOMAINS' | 'BOOTSTRAP_ADMIN_EMAILS'>
   }
 ): Promise<{
   tenantId: string
@@ -681,7 +684,7 @@ export async function acceptInvitation(
       'invitation_email_mismatch'
     )
   }
-  if (input.emailDomains && !emailDomainAllowed(input.emailDomains, inv.email)) {
+  if (!emailDomainAllowed(input.emailDomains, inv.email)) {
     throw new ForbiddenError(
       'This email address is not in a domain this app accepts',
       ERROR_CODES.emailDomainNotAllowed
