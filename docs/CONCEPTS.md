@@ -77,7 +77,9 @@ suites on vitest 4, §9 — never part of the gate).
   invitation sent before the fence is 403 too. With exactly one domain the sign-in redirect carries
   a hint (Google `hd`, Microsoft `domain_hint`); the hint only picks the account, the server checks.
   Google must also return an `hd` claim (its Workspace) in the list, since a consumer Google account
-  can carry a company address; Microsoft is checked on the email (UPN) alone. Known gaps: sessions
+  can carry a company address; only a bootstrap admin whose domain is not listed is spared it.
+  Microsoft must have verified the address's domain in its directory (`emailVerified`), linked
+  account or not, since a personal Microsoft account can use any address as its sign-in name. Known gaps: sessions
   that exist when the fence is turned on stay until they end (revoke them from `/admin`); a generic
   OIDC issuer has no standard hint, so only the server check applies; dev login and linking a
   provider to the signed-in account are not fenced.

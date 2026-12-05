@@ -556,7 +556,7 @@
     "kit-core": {
       "name": "@rocketflare/kit-core",
       "version": "0.52.3",
-      "digest": "e0a4c2788ea5da5f857ce46948592a06eafb067cfbc62632ca34baab826e0162",
+      "digest": "bac7e4996604313979881a8d89dac87b5a37da7c734de15047ae5825f14978ae",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@hono/zod-validator": "0.9.1",
@@ -680,7 +680,7 @@
         "src/identity/sign-in/login.ts": "d9b3a1a504cb050f42013f14d139827f000f3ac6bdd288cf3c238bc2a1fb5f7c",
         "src/identity/sign-in/magic-link-sign-in.ts": "1f8a1474919a0fdd52ca373abf7e1f0b0d626d2c75200ab8e3b779118bb2db53",
         "src/identity/sign-in/magic-link.ts": "15c009f65cb0aaa1be2f38fe3c99b4ecf074a38d6ca3fb5aedd6c9cbe674b407",
-        "src/identity/sign-in/oauth-sign-in.ts": "9be34a1206dfa3dcf0f88de761c88014b78f5ec20bfe185107c0c8f1d48c200c",
+        "src/identity/sign-in/oauth-sign-in.ts": "c867ad92ec236b3ae2a215cbb218510d446f5d680ebf4c6349583b756395ace2",
         "src/identity/sign-in/sso-policy.ts": "2be4aa3af9d8ebc66a208e13dcd7b7d8457a4f4b63dbd3d2e24687d0894ed5c7",
         "src/identity/tables/access-requests.ts": "4021187a1c7448d2e2b1f1bec692d8f8ae078ebae3b4fc24e7f39c7270cd3228",
         "src/identity/tables/api-keys.ts": "c7afd90a0fc6c6ae671979c3aa991ff8ee244f4dacc0bf7861592cd2c4bea9e3",
@@ -782,7 +782,7 @@
         "tests/api/auth-cli.test.ts": "b4897b37491e4cecc1b29d65bdf68acb4cd86c8cc602e86294e128c34200bb25",
         "tests/api/auth-dev-login.test.ts": "0d0c0779701f1cfbd14d63a2b3ff209efebe940ebd82ad89528171fb5795be44",
         "tests/api/auth-magic-link.test.ts": "4804d85361b8d785c81712fa58890199a86bd382ea811b593762999e4b3177a4",
-        "tests/api/auth-oauth.test.ts": "868054fad110ad8635fee221289ab055490ab7bb8933461be32cebb55710c088",
+        "tests/api/auth-oauth.test.ts": "26a4e4da14b82c5bb82fadade2fba1d91f447772f3eb7778805826a01e74823b",
         "tests/api/auth-oidc.test.ts": "035dda8badba80e0759054bbdcfa679037f17e2d3c6fecaa3c80e6d812ecee72",
         "tests/api/auth-session.test.ts": "a7245cf1388cd8991224cb68319cafbd31b868e2c0ee5b17ca3184202cf612ba",
         "tests/api/auth-sso-required.test.ts": "1c23af1b97b0f01b022dcd031f601ec51fc2b1dfa3ea731346f889c182379ac8",

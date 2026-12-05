@@ -565,7 +565,8 @@ with nobody to approve it (`SIGNUP_MODE=invite_only` default). Verify: `/admin` 
 only those domains sign in, by every method, and be invited. The match is exact: `acme.com` does
 not admit `eu.acme.com`, list it too. `BOOTSTRAP_ADMIN_EMAILS` addresses always get in. With one
 domain, Google and Microsoft open on that organisation's accounts; Google also has to say the
-account belongs to that Workspace, so a personal Google account using a company address is refused.
+account belongs to that Workspace, so a personal Google account using a company address is refused;
+Microsoft has to have verified the domain in the organisation's directory.
 Turning it on does not end existing sessions: revoke those from `/admin`. Absent: every domain, as
 before. Verify: a magic link requested for another domain never arrives, and inviting one answers
 "Only addresses at … can be invited".

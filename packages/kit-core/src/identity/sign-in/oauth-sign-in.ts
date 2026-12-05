@@ -180,20 +180,30 @@ export async function startOAuthSignIn(
 }
 
 /**
- * `ALLOWED_EMAIL_DOMAINS` over one callback: every address it names is allowed, and a Google
- * account is also managed by an allowed Workspace (`hd`), since a consumer Google account can
- * carry a company address it does not belong to. A bootstrap admin's address passes both.
+ * `ALLOWED_EMAIL_DOMAINS` over one callback: every address it names is allowed, and the provider
+ * vouches for it, linked or not:
+ *   - Google: the account is managed by an allowed Workspace (`hd`), since a consumer Google
+ *     account can carry a company address it does not belong to. Only a bootstrap admin whose
+ *     domain is NOT listed (a personal address kept for the operator) is spared `hd`; one at a
+ *     listed domain is checked like everyone there.
+ *   - Microsoft: the address is on a domain its directory verified (`emailVerified`), since a
+ *     personal Microsoft account can carry any address as its sign-in name.
  */
 function domainFenceAdmits(
   cfg: CoreConfig,
   def: ProviderDefinition,
-  profile: { hostedDomain?: string },
+  profile: { hostedDomain?: string; emailVerified?: boolean },
   addresses: Array<string | undefined>
 ): boolean {
   if (cfg.ALLOWED_EMAIL_DOMAINS.length === 0) return true
   const named = addresses.filter((a): a is string => !!a)
   if (!named.every(address => emailDomainAllowed(cfg, address))) return false
-  if (def.id !== 'google' || named.every(a => isBootstrapAdmin(cfg, a))) return true
+  if (def.id === 'microsoft') return profile.emailVerified === true
+  if (def.id !== 'google') return true
+  const sparedHd = (address: string) =>
+    isBootstrapAdmin(cfg, address) &&
+    !cfg.ALLOWED_EMAIL_DOMAINS.includes(address.slice(address.lastIndexOf('@') + 1).toLowerCase())
+  if (named.every(sparedHd)) return true
   return !!profile.hostedDomain && cfg.ALLOWED_EMAIL_DOMAINS.includes(profile.hostedDomain)
 }
 
