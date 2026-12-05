@@ -226,7 +226,7 @@ export const LEFT_KINDS = Object.freeze({
   'test-imports-scaffold':
     'an engine test imports a scaffold file: the test belongs to the scaffold (add it to `scaffold.tests`), or tests the engine through what it exports',
   crossing:
-    'a scaffold file imports an engine module the package does not export: export it through `./public` (or `./testing` for test support), or move the file to the side that uses it',
+    'a scaffold file imports an engine module the package does not export: export it through `./public` (`src/public.ts`), or for test support `./testing` (`src/testing.ts`: an export outside `src/` fails `plugin check`), or move the file to the side that uses it',
   'app-import':
     'an app module that is not a declared plugin entry: the package cannot import the app — receive it through the context, or keep the importing file in the scaffold',
   'not-allowed':
@@ -242,8 +242,10 @@ export const LEFT_KINDS = Object.freeze({
   'self-path':
     'the file names its own tree by path (`apps/web/src/plugins/<id>/…`, `packages/shared/src/plugins/<id>/…`): point it at the package path, or keep the file in the scaffold',
   parse: 'the file does not parse, so nothing in it was rewritten: fix it and convert again',
+  assembly:
+    'convert could not write (or finish) this half of the assembly, for the reason on the item: write `server.ts` / `ui.ts` by hand (`withRoutes` / `withPages`, the reference plugin’s are the model) and declare `scaffold.assembly`',
   'host-crossing':
-    'an app file outside the plugin imports one of its modules the package does not export: export it through `./public` (or `./testing`), or move the importing code into the plugin',
+    'an app file outside the plugin imports one of its modules the package does not export: export it through `./public` (`src/public.ts`) or `./testing` (`src/testing.ts`, never outside `src/`), or move the importing code into the plugin',
 })
 
 /** Third-party libraries the host shares with every plugin: peers, so one copy runs. */
@@ -403,7 +405,10 @@ export function pluginPackageJson({ name, version, license = null, exports, deps
 /**
  * The package's `tsconfig.json`: the workspace base, no `paths`, no ambient types, its source
  * only. Its tests compile and run in the host that collects them, as a kit package's do
- * (`isPackageTest`), and `scaffold/` compiles in the app against the app's registrations.
+ * (`isPackageTest`), and `scaffold/` compiles in the app against the app's registrations. `jsx`
+ * is set whether or not the package has a `.tsx` file of its own: `ServerPlugin`
+ * (`@rocketflare/kit-sdk/plugin-types`) reaches kit-ui's `.tsx` modules, which every package
+ * compiles from source.
  */
 export function pluginTsconfig({ jsx = true } = {}) {
   return {
@@ -420,9 +425,12 @@ export function pluginTsconfig({ jsx = true } = {}) {
  * features and subjects are the closed unions its code is written against). The kit's half comes
  * from the SDK's public names (`KitSchema`, `KitConfig` in `@rocketflare/kit-sdk/types`), never a
  * kit-internal module. `sharedExport` is the contract unit's export name; `hasSchema` whether the package has
- * `./schema`. Test-only: no entry exports it, and an app never loads it.
+ * `./schema`. `peers` are the plugin packages it depends on (`{ packageName, sharedExport,
+ * hasSchema }`, a provider's `connectors`): their units and tables are registered before its own,
+ * since their sources compile under this package's registry too. Test-only: no entry exports it,
+ * and an app never loads it.
  */
-export function pluginRegistrySource({ sharedExport, hasSchema }) {
+export function pluginRegistrySource({ sharedExport, hasSchema, peers = [] }) {
   const lines = [
     '/**',
     " * The type registrations this package's own typecheck compiles against, in place of an app's",
@@ -430,16 +438,44 @@ export function pluginRegistrySource({ sharedExport, hasSchema }) {
     " * beside the kit's, and its contract unit, so its job types, events, features and subjects are",
     ' * the closed unions its code is written against. Test-only: no entry exports it, and an app',
     ' * never loads it.',
+    ...(peers.length > 0
+      ? [
+          ' *',
+          ' * The plugins it depends on are registered first: their sources compile under this',
+          ' * registry too.',
+        ]
+      : []),
     ' */',
     "import type { KitConfig, KitSchema } from '@rocketflare/kit-sdk/types'",
   ]
-  if (sharedExport) lines.push(`import type { ${sharedExport} } from './contracts'`)
+  const peerTables = []
+  const units = []
+  for (const peer of peers) {
+    if (peer.sharedExport) {
+      lines.push(`import type { ${peer.sharedExport} } from '${peer.packageName}/contracts'`)
+      units.push(peer.sharedExport)
+    }
+    if (peer.hasSchema) {
+      const alias = `${peer.sharedExport ? peer.sharedExport.replace(/Shared$/, '') : 'peer'}Tables`
+      lines.push(`import type * as ${alias} from '${peer.packageName}/schema'`)
+      peerTables.push(alias)
+    }
+  }
+  if (sharedExport) {
+    lines.push(`import type { ${sharedExport} } from './contracts'`)
+    units.push(sharedExport)
+  }
   if (hasSchema) lines.push("import type * as tables from './schema'")
+  const schema = [
+    'KitSchema',
+    ...peerTables.map(t => `typeof ${t}`),
+    ...(hasSchema ? ['typeof tables'] : []),
+  ].join(' & ')
   lines.push(
     '',
     `declare module '${PLUGIN_REGISTRY_MODULES[0]}' {`,
     '  interface DatabaseRegistry {',
-    `    schema: ${hasSchema ? 'KitSchema & typeof tables' : 'KitSchema'}`,
+    `    schema: ${schema}`,
     '  }',
     '}',
     '',
@@ -449,11 +485,11 @@ export function pluginRegistrySource({ sharedExport, hasSchema }) {
     '  }',
     '}',
     '',
-    ...(sharedExport
+    ...(units.length > 0
       ? [
           `declare module '${PLUGIN_REGISTRY_MODULES[2]}' {`,
           '  interface KitRegistry {',
-          `    units: readonly [typeof ${sharedExport}]`,
+          `    units: readonly [${units.map(u => `typeof ${u}`).join(', ')}]`,
           '  }',
           '}',
           '',
@@ -534,7 +570,7 @@ export function pluginReadme({ name, label, kitPackages, folders, exports, scaff
   out.push(
     '## Testing it',
     '',
-    'The engine’s tests are in `tests/<project>/` and run in the plugin repository’s CI (and in an app only when the package is patched or ejected). `pnpm --filter <name> typecheck` compiles the package alone.',
+    `The engine’s tests are in \`tests/<project>/\` and run in the plugin repository’s CI. In an app they run on request: \`TEST_SEALED_PACKAGES=${name.split('/').pop()} pnpm test\`. \`pnpm --filter <name> typecheck\` compiles the package alone.`,
     ''
   )
   if (guidance.length > 0) {

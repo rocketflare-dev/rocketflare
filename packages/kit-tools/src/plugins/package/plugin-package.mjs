@@ -72,6 +72,7 @@ import {
   PATCHES_DIR,
   PLUGIN_RELEASE_FILE,
   PLUGIN_SCAFFOLD_DIR,
+  packageDigest,
   pluginLockRow,
   pluginPackageId,
   pluginScaffoldPathProblem,
@@ -1576,7 +1577,11 @@ export function planPackageRemove(input) {
         )
       )
     : {}
-  const born = row?.scaffold ?? kitBorn
+  // A package with no baseline recorded (converted in place by `plugin convert`, or added where
+  // there is no lock): its own `scaffold/` copy is the scaffold as born, so a file still equal to
+  // it is the package's, not the app's.
+  const ownBorn = !row && !kitSealed && !appOwned ? packageScaffoldBorn(root, into, pluginJson) : {}
+  const born = row?.scaffold ?? (kitSealed ? kitBorn : ownBorn)
   const appFiles = []
   const candidates = new Set([
     ...Object.keys(born),
@@ -1614,6 +1619,8 @@ export function planPackageRemove(input) {
     else plan.dependencies.push({ path: e.path, dependency: e.dependency, add: false })
   }
   const recordsFile = input.recordsFile ?? KIT_MANIFEST
+  const sidecar = input.sidecar ?? null
+  const holds = file => (tryJson(path.join(root, file))?.surfaces ?? []).some(s => s?.id === id)
   let recordText = recordsText(root, recordsFile, id, null)
   const ownedKeys = input.force ? [pkgId, ...copyOuts].filter(k => ownership.records[k]) : copyOuts
   if (recordsFile === KIT_MANIFEST && ownedKeys.length > 0) {
@@ -1621,9 +1628,19 @@ export function planPackageRemove(input) {
     plan.records.push({ path: recordsFile, what: `ownership ${ownedKeys.join(', ')} dropped` })
   }
   const records = new Map()
-  if (recordsFile === input.sidecar) records.set(recordsFile, Buffer.from(recordText, 'utf8'))
-  else texts.set(recordsFile, recordText)
-  plan.records.push({ path: recordsFile, what: `surface '${id}' dropped` })
+  // The surface goes from every record that holds it: the committed manifest and the sidecar a
+  // `--local` install (or a conversion of one) wrote, so no record outlives the plugin.
+  const inSidecar = sidecar !== null && sidecar !== recordsFile && holds(sidecar)
+  if (!inSidecar || holds(recordsFile) || ownedKeys.length > 0) {
+    if (recordsFile === sidecar) records.set(recordsFile, Buffer.from(recordText, 'utf8'))
+    else texts.set(recordsFile, recordText)
+    if (holds(recordsFile) || !inSidecar)
+      plan.records.push({ path: recordsFile, what: `surface '${id}' dropped` })
+  }
+  if (inSidecar) {
+    records.set(sidecar, Buffer.from(recordsText(root, sidecar, id, null), 'utf8'))
+    plan.records.push({ path: sidecar, what: `surface '${id}' dropped` })
+  }
   if (row && !('error' in lock)) {
     records.set(LOCK_FILE, Buffer.from(lockTextWithPlugin(lock.lock, id, null), 'utf8'))
     plan.records.push({ path: LOCK_FILE, what: `plugins.${id} dropped` })
@@ -1644,6 +1661,20 @@ export function planPackageRemove(input) {
     c => c.id !== 'declarations'
   )
   return plan
+}
+
+/**
+ * The scaffold a package carries, by app path, hashed as `plugin add` hashes what it lays down:
+ * each `scaffold/` file (and each declared skill's) of the package at `into`, read from the disk.
+ */
+function packageScaffoldBorn(root, into, pluginJson) {
+  const files = trackedUnder(root, into).map(f => f.slice(into.length + 1))
+  const out = {}
+  for (const [app, file] of scaffoldSources(files, pluginJson)) {
+    const entry = readEntry(root, `${into}/${file}`)
+    if (entry && entry.kind !== 'directory') out[app] = scaffoldHash(app, entry.bytes)
+  }
+  return out
 }
 
 // ------------------------------------------------------------------ text
@@ -1940,11 +1971,11 @@ export function exportPackage(
   if (!sealed) return { pluginJson: next, release: null, changed }
   // The manifest is built over the plugin.json just written (or as it would be).
   let release
-  if (write || pluginText === before) release = buildPluginRelease(dir, { lister })
+  if (write || pluginText === before) release = withoutNotes(buildPluginRelease(dir, { lister }))
   else {
     writeFileSync(file, pluginText)
     try {
-      release = buildPluginRelease(dir, { lister })
+      release = withoutNotes(buildPluginRelease(dir, { lister }))
     } finally {
       writeFileSync(file, before)
     }
@@ -1955,6 +1986,45 @@ export function exportPackage(
   if (old !== releaseText) changed.push(PLUGIN_RELEASE_FILE)
   if (write && old !== releaseText) writeFileSync(releaseFile, releaseText)
   return { pluginJson: next, release, changed }
+}
+
+/**
+ * A release manifest without the release notes (`docs/upgrades/`): they sit beside the package in
+ * its repository and are read from the release by `plugin upgrade`, never installed, so they are
+ * not files of the package. Unlisted, `add` lays none of them into an app, and editing a note
+ * changes no digest (`readPackageRelease` excuses them when unlisted).
+ */
+function withoutNotes(release) {
+  for (const pkg of Object.values(release.packages)) {
+    const files = Object.fromEntries(
+      Object.entries(pkg.files).filter(([rel]) => !rel.startsWith(NOTES_DIR))
+    )
+    if (Object.keys(files).length === Object.keys(pkg.files).length) continue
+    pkg.files = files
+    pkg.digest = packageDigest(files)
+  }
+  return release
+}
+
+/**
+ * The records (`files`, absolute: the sidecar, `.rocketflare.json`) whose plugin surface anchored at
+ * `anchor` names another `source.version` than `version`, each parsed with that version put in:
+ * `[{ file, raw }]` for the caller to write. A bump made in a package's `plugin.json` and
+ * `package.json` is then the version `plugin list` and `check` read. None when `version` is not a
+ * string or no record has a `source`.
+ */
+export function surfaceVersionEdits({ anchor, version, files }) {
+  if (typeof version !== 'string') return []
+  const out = []
+  for (const file of files) {
+    const raw = existsSync(file) ? tryJson(file) : null
+    const entry = (raw?.surfaces ?? []).find(s => s?.kind === 'plugin' && s.anchor === anchor)
+    if (!entry?.source || typeof entry.source !== 'object' || entry.source.version === version)
+      continue
+    entry.source = { ...entry.source, version }
+    out.push({ file, raw })
+  }
+  return out
 }
 
 /**
@@ -2042,6 +2112,20 @@ export function packageFindings(root, id, { appOwned = false } = {}) {
         `exports ${sub} from ${file}, which does not exist`,
         'point it at the file, or drop the export'
       )
+  }
+  // A plugin package another one depends on (a provider's `connectors`) is a plugin it requires:
+  // installed alone it would not resolve, and `add` orders by `requires.plugins`.
+  const required = new Set(pluginJson.requires?.plugins ?? [])
+  for (const dep of Object.keys({ ...packageJson.dependencies, ...packageJson.peerDependencies })) {
+    const other = /^@[^/]+\/plugin-([a-z][a-z0-9-]*)$/.exec(dep)?.[1]
+    if (!other || other === id || required.has(other)) continue
+    f(
+      'fail',
+      'requires',
+      `${into}/plugin.json`,
+      `depends on ${dep}, and requires.plugins does not list '${other}'`,
+      `add '${other}' to requires.plugins: the plugin this one imports is installed first`
+    )
   }
   if (!existsSync(path.join(root, into, 'README.md')))
     f(

@@ -402,6 +402,7 @@
     "kit-sdk/./ui-kit#sourceFromFact": { "kind": "function", "tier": "public", "hash": "a168f86ad10b", "refs": ["ProvenanceSource"] },
     "kit-sdk/./ui-kit#sourceTypeIcon": { "kind": "function", "tier": "public", "hash": "4798553a42f3", "refs": [] },
     "kit-sdk/./ui-kit#timeAgo": { "kind": "function", "tier": "public", "hash": "65dd02230e49", "refs": [] },
+    "kit-sdk/./ui-kit#useAgentContracts": { "kind": "function", "tier": "public", "hash": "f76f001621b0", "refs": ["UiContracts"] },
     "kit-sdk/./ui-kit#useAuth": { "kind": "function", "tier": "public", "hash": "ff2b4c2b046b", "refs": ["AuthContextValue"] },
     "kit-sdk/./ui-kit#useFeature": { "kind": "function", "tier": "public", "hash": "3dd9b8198800", "refs": ["FeatureName"] },
     "kit-sdk/./ui-kit#useGroupTypes": { "kind": "function", "tier": "public", "hash": "1ae97a43b775", "refs": [] },

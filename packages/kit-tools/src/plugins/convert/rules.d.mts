@@ -95,6 +95,7 @@ export function pluginTsconfig(options?: { jsx?: boolean }): Record<string, unkn
 export function pluginRegistrySource(options: {
   sharedExport: string | null
   hasSchema: boolean
+  peers?: readonly { packageName: string; sharedExport: string | null; hasSchema: boolean }[]
 }): string
 export const REGISTRY_PACKAGES: readonly string[]
 

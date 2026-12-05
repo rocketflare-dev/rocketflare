@@ -1,6 +1,7 @@
 /**
  * Hand-written types for `plugin-convert-plan.mjs` (no `allowJs`). Keep in step with its exports.
  */
+import type { AssemblyHalf } from './assembly.mjs'
 import type { DerivedDependencies, Placement } from './rules.mjs'
 
 /** The plugin cannot be converted at all; nothing was written. */
@@ -33,6 +34,12 @@ export interface ConvertPlan {
     hostRewritten: number
   }
   left: LeftItem[]
+  /** The assembly convert wrote (`./assembly.mjs`): each half, the declared files, the mounts removed. */
+  assembly: {
+    halves: AssemblyHalf[]
+    declared: { server?: string; ui?: string; cli?: string }
+    removed: string[]
+  }
   deps: DerivedDependencies
   manifest: Record<string, unknown>
   packageJson: Record<string, unknown>
@@ -46,10 +53,16 @@ export interface ConvertPlan {
   deletes: string[]
   /** Reasons the plan cannot be applied (checked before the first write). */
   problems: string[]
-  apiTable: { kitVersion: string } | { reason: string }
+  /** The tree plugin's version and the package's (the next major, or `--version`). */
+  version: { was: string | null; now: string | null }
 }
 
-export function planConvert(root: string, id: string, options?: { scope?: string }): ConvertPlan
+export function planConvert(
+  root: string,
+  id: string,
+  options?: { scope?: string; version?: string | null }
+): ConvertPlan
+export function nextMajor(version: string | null | undefined): string | null
 export function leftSummary(plan: Pick<ConvertPlan, 'left'>): {
   total: number
   byKind: Record<string, number>
