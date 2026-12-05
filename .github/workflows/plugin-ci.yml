@@ -346,6 +346,15 @@ jobs:
               echo "${1%/}/rocketflare-plugin.json"
             fi
           }
+          # `--local` records a TREE plugin in the git-ignored sidecar; a plugin package refuses it,
+          # since its record is `.rocketflare.json` and its lock row (written here, then staged).
+          local_flag() {
+            if [ -f "$GITHUB_WORKSPACE/plugin/${1%/}/plugin.json" ] && [ -f "$GITHUB_WORKSPACE/plugin/${1%/}/package.json" ]; then
+              :
+            else
+              echo --local
+            fi
+          }
           id=$(node -p "require('$(manifest_of "$GITHUB_WORKSPACE/plugin/$PLUGIN_SUBDIR")').id")
           # Nothing edits the cloned kit before the FIRST install, so `pnpm plugin add`'s refusal of
           # a dirty tree — which keeps an install to ONE reviewable diff — is satisfied by doing
@@ -366,15 +375,20 @@ jobs:
           dirty=()
           for dep in $PLUGIN_DEPS; do
             echo "installing required plugin $dep"
-            pnpm plugin add "$GITHUB_WORKSPACE/plugin" --apply --local --subdir "$dep" "${dirty[@]}"
+            pnpm plugin add "$GITHUB_WORKSPACE/plugin" --apply $(local_flag "$dep") --subdir "$dep" "${dirty[@]}"
             dirty=(--allow-dirty)
             dep_id=$(node -p "require('$(manifest_of "$GITHUB_WORKSPACE/plugin/$dep")').id")
             pnpm db:generate --name "plugin-$dep_id-ci"
           done
-          args=(add "$GITHUB_WORKSPACE/plugin" --apply --local)
+          args=(add "$GITHUB_WORKSPACE/plugin" --apply $(local_flag "$PLUGIN_SUBDIR"))
           if [ -n "$PLUGIN_SUBDIR" ]; then args+=(--subdir "$PLUGIN_SUBDIR"); fi
           pnpm plugin "${args[@]}" "${dirty[@]}"
           pnpm db:generate --name "plugin-$id-ci"
+          # This clone is the kit repository (`.rocketflare.json` names no app), where every package
+          # folder is the kit's and `release.json` must describe the tree: `kit:verify --strict`, the
+          # gate's first step, and kit-tools' own verify test fail on a plugin package it does not
+          # list. In an app the lock row checks the package against its own manifest instead.
+          pnpm kit:manifest
           # Staged, as an adopter commits it: the kit's source scanners (`unscoped-allowlist`,
           # `driver-results`, …) read `git ls-files`, so an untracked install was never scanned here
           # and analytics 3.4.1 shipped a test that failed the first app to install it (plugins#8).
