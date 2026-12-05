@@ -89,6 +89,7 @@ import {
   revertCoreEditsKeeping,
   STEP_KINDS,
   SUPPORTED_PLUGIN_BINDING_TYPES,
+  skillDirProblem,
   surfaceDirectories,
   tableClashes,
   tupleEntries,
@@ -155,6 +156,16 @@ describe('plugin ids', () => {
     for (const reserved of ['index', 'server', 'ui', 'schema', 'types', 'worker-exports']) {
       expect(pluginIdProblem(reserved)).toMatch(/barrel filename/)
     }
+  })
+
+  it("refuses rf and rf-*, the kit's skill namespace, as an id and as a skill", () => {
+    expect(pluginIdProblem('rf')).toMatch(/reserved/)
+    expect(pluginIdProblem('rf-tools')).toMatch(/reserved/)
+    expect(pluginIdProblem('rfq')).toBeNull()
+    expect(skillDirProblem('rf', 'rf-provision')).toMatch(/kit's namespace/)
+    expect(skillDirProblem('rf', 'rf')).toMatch(/kit's namespace/)
+    expect(skillDirProblem('orders', 'rf-orders')).toMatch(/kit's namespace/)
+    expect(skillDirProblem('orders', 'orders-rf')).toBeNull()
   })
 
   it("refuses 'api', the host's plugin API directory", () => {

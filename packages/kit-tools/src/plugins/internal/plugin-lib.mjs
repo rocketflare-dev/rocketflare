@@ -95,6 +95,9 @@ export function pluginIdProblem(id) {
   // Every unit's reserved ids (`RESERVED_UNIT_IDS` in `@rocketflare/shared/plugins`): the kit, its
   // event namespace, and the app's own lists of its domains.
   if (['core', 'kit', 'app'].includes(id)) return `'${id}' is a reserved unit id (core, kit, app)`
+  // `rf-*` is the kit's skill namespace (`.claude/skills/rf-*`): a plugin `rf` or `rf-…` could ship
+  // a skill under a kit skill's name, and with it the kit's authority.
+  if (id === 'rf' || id.startsWith('rf-')) return `'${id}' is reserved: rf and rf-* are the kit's`
   return null
 }
 
@@ -663,6 +666,9 @@ export function skillTarget(dir) {
 export function skillDirProblem(id, dir) {
   if (typeof dir !== 'string' || !PLUGIN_ID_RE.test(dir)) {
     return `skill ${JSON.stringify(dir)} must be a directory name matching ${PLUGIN_ID_RE.source}`
+  }
+  if (dir === 'rf' || dir.startsWith('rf-')) {
+    return `skill '${dir}' is in the kit's namespace: rf and rf-* skills are the kit's alone`
   }
   if (dir !== id && !dir.startsWith(`${id}-`)) {
     return `skill '${dir}' is not namespaced — it must be '${id}' or start with '${id}-'`
