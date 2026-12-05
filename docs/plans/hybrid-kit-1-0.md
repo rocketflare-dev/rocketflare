@@ -1453,10 +1453,10 @@ plugin out of an app for reuse is *export*.
 
 ## 22. Progress
 
-Updated 2026-12-05. This section is the handover: read "Where the work is", "What is left, in
-order" and "Waiting on the owner" first when picking the work up. The dated entries further down
-are the record of how each slice was built; where an older paragraph and these three disagree,
-these three are right.
+Updated 2026-12-05. This section is the handover: read "Where the work is" and
+`hybrid-kit-1-0-finish.md` (what is left, in order) first when picking the work up. The dated
+entries further down are the record of how each slice was built; where an older paragraph and
+these disagree, these are right.
 
 ### Where the work is
 
@@ -1514,96 +1514,14 @@ these three are right.
 | B4, tooling | `node scripts/replant.mjs` (check, inventory, plant, carry, rewrite, guidance, tests, plugins, next, done, finish, status, refresh, and the database's carry-migrations, db-check, parity), the `rf-replant` skill, `docs/REPLANT.md`, the database runbook; rehearsed end to end on a scratch copy shaped like a middle-to-heavy real one | Built: ready for a supervised pilot |
 | Alongside | Five app seams (nav badges, user-menu links, the side nav model, response headers and `NO_INDEX`, the knowledge filter); slow tests fixed at the cause; mount middleware runs once; tree plugins' tests load in any order; package tests hold in any app; the tree lock; the route conformance waiver | Built |
 
-### What is left, in order
+### What is left, and waiting on the owner
 
-Each step names who starts it. "The owner" means a go-ahead at the time, not a standing one.
-
-1. **A 0.52.4 back-port (the owner decides).** Released 0.52.3 registers each mount's middleware
-   on both `prefix` and `prefix/*`; in Hono the second also matches the first, so a request to a
-   mount's own path (every list route) runs auth, the unit door and the feature gate twice, and
-   a public mount's rate limit and the MCP consent limit count each request double. Fixed on
-   the 1.0 branch (`apps/web/src/api/index.ts`, kit-core's `public-mounts.ts`, kit-mcp's
-   `oauth-router.ts`; test `apps/web/tests/api/mount-middleware-once.test.ts`; note
-   `docs/upgrades/unreleased/mount-middleware-once.md`). A back-port is a small change on
-   `main`'s tree shape (the files are at their 0.x paths there), then the usual 0.x release.
-2. **Before PR #310 merges:** cut a `0.52` maintenance branch from the last 0.52 tag (after the
-   merge `main` can no longer cut a 0.x release). Then merge #310, then #323 (the owner).
-3. **The pilot replant (the owner starts it; nothing on a real copy is pushed, and no
-   production database is touched, without a further go-ahead).** Order by effort, lightest
-   first, letters as in `hybrid-kit-1-0-phase-b4.md` Part 1: E, G, B, F, I, H, A, D, C.
-   1. `node scripts/replant.mjs inventory <copy>` (read-only; add
-      `--plugin-source <plugins checkout>` or plugin edits are missed) and show the owner its
-      table before anything else.
-   2. From a workbench clone of the kit at the release (or the branch tagged locally),
-      `check`, then `/rf-replant <copy>`: phases 0 to 3 as plans then `--apply`, the loop item
-      by item, `finish`.
-   3. The database step by the runbook `docs/replant/database.md`, first on a branch of
-      production data: parity before, the role rename, `db:generate`, `db-check`, migrate,
-      parity after, the rollback tried.
-   4. A staging deploy, then the hand-over (`refresh --apply`, `git merge -s ours main`), the
-      owner merging.
-   - It is **supervised**: the loop does not yet force the kit tests that a new patch, a role
-     cell or a changed scaffold route brings into the gate (the skill says to run them; the
-     rehearsal's `finish` needed five gate runs), and turning a feature into its own domain
-     settles about a dozen items at once.
-   - To check on the first real copy, never yet verified: Neon's control plane (may its owner
-     role rename a role; how branches inherit roles); `TENANT_SCOPE_MODE=enforce`; a copy that
-     reached 0.51 through many upgrade hops; a staging deploy; a workbench that is not macOS.
-   - What the pilot finds that is the kit's fault is fixed in the kit before 1.0.0.
-4. **Release 1.0.0 (the owner).** Before the tag:
-   - the owner's last look at what freezes: `.rocketflare.json` (`format`, `ownership`,
-     `overrides`, `replanted`), `.rocketflare.lock.json`, `packages/kit-tools/release.json`,
-     `plugin.json` and a plugin's `release.json`, `packages/kit-tools/api.json`,
-     `patches/<package>.patch`, the `.upgrade/<version>/` layout and the report's JSON, the
-     hand-over (`KIT_UPGRADE_ROOT`, `bin/upgrade.mjs` and its four flags), command names and
-     exit codes, the route case keys (`packages/kit-testkit/ROUTE-CASES.md`), and the public
-     API in the ledger (the plugin surface is 916 members). Real examples of each are in the
-     As-built entries of the B2 and B3 designs;
-   - `pnpm kit:release 1.0.0` (it stamps every package's version, regenerates the manifest,
-     refuses an untracked package file and a case-only rename, and names
-     `upgrade.mjs --verify-release .` to run before the tag); the 160 fragments in
-     `docs/upgrades/unreleased/` become the 1.0.0 note: read as a guide to what changed, since
-     no copy ports them (copies replant);
-   - update the published `install.sh` (it clones `main` and names 0.x paths) and the website;
-   - re-set the bundle ceilings; decide whether the release carries the first API table as
-     the baseline (it should: `since` and `removed` carry forward from it).
-   - Releases are unsigned in 1.0; signing comes with the long-term-support versions.
-5. **Plugin majors (after 1.0.0; each release is the owner's).** Design
-   `hybrid-kit-1-0-phase-b3.md` Part 9, P9 to P13: sso 1.0.0, analytics 4.0.0, the other eight
-   public plugins at 4.0.0 (connectors before m365), sites 1.0.0 last after its own public API
-   design (its scaffold reaches into its engine about 155 times, and it has a second bundle and
-   whole sites on their own hostnames). Per plugin: `pnpm plugin convert <id>` in the plugin's
-   host checkout, write the two assembly files (`withRoutes`, `withPages`), move the
-   app-written members to their kit-sdk forms, settle what convert lists, `pnpm plugin export`
-   (it writes `release.json`), release. Measured on four public plugins: every file placed, 3
-   to 16 items left each. Old majors keep a branch per plugin, security fixes only. To build
-   first: `plugin upgrade` from a tree plugin to its package major as one planned step (today
-   a refusal with a read-only report and manual steps; it needs tree `plugin remove` rewritten
-   to plan before it writes). To settle: the three-folder scaffold rule excludes a plugin that
-   ships a host file elsewhere (the guide plugin); the fork's plugin names (set aside by the
-   owner).
-6. **After the last plugin major:** remove the 82 deprecated stubs, the deprecated plugin-API
-   adapters and tree-plugin support (B3 P13), in the first kit minor that follows.
-7. **The rest of the copies replant**, one at a time, in the order of step 3.
-8. **After 1.0, already agreed or offered:** reduce CI (about 18 runner-minutes a push; the
-   renamed-copy, exit and plugins jobs and the replant's fixture tests are the candidates for
-   path filters); a pooler in front of the test Postgres (a new connection per request is the
-   suspect for timeouts when several gates share the machine); an agent run's 65 queries;
-   `KIT.md` under 200 lines; the 1.1 list in the B2 design's Part 8 (partial eject, a
-   `requires` skip for package tests, `kit:verify --online`, registry keys in the report).
-
-### Waiting on the owner
-
-1. The pilot's go-ahead, and which copy.
-2. Whether to release 0.52.4 with the middleware fix.
-3. Merging #310 and #323, with the 0.52 maintenance branch cut first.
-4. The 1.0.0 release, after the look at what freezes.
-5. Small, with a recommendation each, none blocking: when both database roles already exist
-   the rename changes nothing and warns (keep; an explicit move step only if a copy needs it);
-   a namespace import of a split module becomes an item for a person (keep); the upgrade
-   report's "files that run code" lists `.npmrc`, `pnpm-workspace.yaml` and tool configs
-   (keep until a real report shows it is noisy); a stray `apps/web/_introspect.mjs` from
-   before the programme (delete).
+Moved on 2026-12-05 to `hybrid-kit-1-0-finish.md`: the run-book from here to 1.0.0 and the
+plugin majors, a stage per step, each naming who starts it and when it is done. The owner
+decided that day: release 0.52.4 with the mount-middleware back-port; the pilot replant is a
+real app the owner runs (at 0.45.0, so it takes the 0.x upgrader to 0.52.4 first), in place
+of copies E and B; read-only inventories of A, D and C settle the missing seams before the
+freeze. The stray `apps/web/_introspect.mjs` is to be deleted.
 
 ### Known gaps, none blocking
 
@@ -2752,8 +2670,8 @@ shown, file by file, before the move (S2) runs.
 
 ### Open, as it stood at the end of Phase A
 
-This list predates Phase B and is kept as its record. What is open today is in "What is left, in
-order", "Waiting on the owner" and "Known gaps" above. Of the items below: the draft pull
+This list predates Phase B and is kept as its record. What is open today is in
+`hybrid-kit-1-0-finish.md` and "Known gaps" above. Of the items below: the draft pull
 requests exist and CI runs every job; the upgrader applies SQL supplements; the replant covers
 the domain move, the handler ids and the older-release guidance mode; the brand, the role-shaped
 choices and the security headers have their seams. The product gaps at the end are unchanged.
