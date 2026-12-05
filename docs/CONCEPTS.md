@@ -3264,9 +3264,11 @@ scaffold like any other: replaced while the app has not changed it, left alone w
 otherwise.
 
 **`--apply`** checks the tree is still clean, writes every file (each beside itself, then renamed
-into place; the lock last), then runs, stopping at the first failure: `pnpm install`, the
-generators (`plugin-api-doc`, `unit-doors`, `pnpm types`), `drizzle-kit generate --name
-kit-<version>` and `test-tiers --write`. It never commits and never runs the gate: its last line
+into place; the lock last), then runs, stopping at the first failure: `pnpm install`; the scaffold
+files it wrote formatted by the release's Biome as the install left it, and their lock hashes
+taken again; the generators (`plugin-api-doc`, `unit-doors`, `pnpm types`); `drizzle-kit generate
+--name kit-<version>`, with no terminal: a question it would ask is an item, and each statement of
+the new migration that is not plainly additive is an item; and `test-tiers --write`. It never commits and never runs the gate: its last line
 says how many items are left and that the gate has not run. "Done" (every item settled, every held
 file with a reason, `pnpm gate` green) is `/rf-upgrade`'s to judge. `--no-gate` is accepted and
 does nothing. `.upgrade/<version>/state.json` records how far it got.

@@ -386,8 +386,14 @@ export function reportMarkdown(plan, { diffDir, run = null } = {}) {
       ...list(plan.database.migrations, m => `${m.version}: ${m.migration}`),
       ...list(plan.database.supplements, x => `supplement changed: ${code(x.path)}`),
       ...list(plan.database.warnings, w => w),
+      ...list(plan.database.generated ?? [], g => `generated: ${code(g.path)}`),
+      ...list(
+        plan.database.destructive ?? [],
+        d => `**destructive**, ${code(`${d.path}:${d.line}`)}: ${d.kind}: ${d.why}`
+      ),
+      ...list(plan.database.prompts ?? [], q => `**not generated**: ${q}`),
     ],
-    'The upgrade writes a migration with `drizzle-kit generate` when a table changed; it never connects to a database. Read the new SQL, then `pnpm db:generate --check` (a scratch database) and `pnpm db:migrate`.'
+    'The upgrade writes a migration with `drizzle-kit generate` when a table changed, with no terminal (a question it would ask is listed here instead), and reads it for statements that are not plainly additive; it never connects to a database. Read the new SQL, then `pnpm db:generate --check` (a scratch database) and `pnpm db:migrate`.'
   )
   section(
     'Export changes',

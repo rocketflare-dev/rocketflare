@@ -397,7 +397,16 @@ export function planUpgrade(input) {
     manifestKeys: { updated: [], kept: [] },
     regenerated: [],
     dependencies: { packages: [], overrides: [], packageJson: [] },
-    database: { supplements: [], warnings: [], migrations: [] },
+    // `generated` and `destructive` are filled by `--apply` from the migration `drizzle-kit
+    // generate` wrote; `prompts` names a generate that stopped to ask (a rename it cannot decide).
+    database: {
+      supplements: [],
+      warnings: [],
+      migrations: [],
+      generated: [],
+      destructive: [],
+      prompts: [],
+    },
     exportChanges: [],
     notes: [],
     commands: [],
@@ -1134,6 +1143,8 @@ export function patchTarget(plan, { root, id, base, target }) {
 // ------------------------------------------------------------------ scaffold
 
 const WORKSPACE_FILE = 'pnpm-workspace.yaml'
+/** Where `drizzle-kit generate` writes the app's migrations (`apps/web/drizzle.config.ts`). */
+export const MIGRATIONS_DIR = 'apps/web/migrations'
 
 /** The package name an override selector pins: `name`, `name@range`, `parent>name`, `@s/n@r`. */
 function overrideName(selector) {
@@ -1815,7 +1826,8 @@ export function noteSteps(howToApply, taken) {
 /**
  * What the upgrade leaves for a person or an agent, in order: the package files it held (a
  * conflict) and those held before it that stay held, then the installed plugins that do not fit
- * the release, then every other package file it kept, then the scaffold files it left alone with
+ * the release, then the generated migration's destructive statements and a question
+ * `drizzle-kit generate` stopped on (filled by `--apply`), then every other package file it kept, then the scaffold files it left alone with
  * the kit's diff, then the rest (copied-out originals, ejected packages, porting-note steps,
  * dependencies, migrations). Each item: `{ kind, files, diff?, conflict?, … }`, its paths under the
  * report's folder. The report JSON's `items` is this list: the contract with the agent.
@@ -1850,6 +1862,19 @@ export function planItems(plan) {
       reason: x.reason ?? null,
       ways: x.ways ?? [],
     })
+  }
+  for (const d of plan.database.destructive ?? []) {
+    items.push({
+      kind: 'migration-destructive',
+      files: [d.path],
+      line: d.line,
+      statement: d.text,
+      what: d.kind,
+      why: d.why,
+    })
+  }
+  for (const q of plan.database.prompts ?? []) {
+    items.push({ kind: 'migration-prompt', files: [MIGRATIONS_DIR], question: q })
   }
   for (const w of p.warnings) {
     items.push({
@@ -1914,6 +1939,7 @@ export function planItems(plan) {
  */
 export function upgradeCommands(plan) {
   const name = `kit-${plan.to.replaceAll('.', '-')}`
+  const formatted = formattedAfterInstall(plan)
   return [
     {
       id: 'install',
@@ -1921,6 +1947,18 @@ export function upgradeCommands(plan) {
       args: ['install', '--no-frozen-lockfile'],
       why: 'the packages and their dependencies as the release has them',
     },
+    ...(formatted.length > 0
+      ? [
+          {
+            id: 'format',
+            cmd: 'biome',
+            args: ['check', '--write'],
+            files: formatted,
+            internal: true,
+            why: `the ${formatted.length} scaffold file${formatted.length === 1 ? '' : 's'} the upgrade wrote, formatted by the Biome and biome.json the install left (the release's), and recorded in the lock as formatted`,
+          },
+        ]
+      : []),
     {
       id: 'plugin-api-doc',
       cmd: 'node',
@@ -1946,7 +1984,8 @@ export function upgradeCommands(plan) {
       id: 'db-generate',
       cmd: 'pnpm',
       args: ['--filter', './apps/web', 'exec', 'drizzle-kit', 'generate', '--name', name],
-      why: 'a migration when the release changed a table (no database is touched)',
+      capture: true,
+      why: 'a migration when the release changed a table (no database is touched; run with no terminal, so a question it would ask is an item, and the new migration is read for destructive SQL)',
     },
     {
       id: 'test-tiers',
@@ -1955,4 +1994,27 @@ export function upgradeCommands(plan) {
       why: 'the tsconfig and Biome entries for the packages the app owns',
     },
   ]
+}
+
+/** What Biome formats: its languages, by extension. */
+const FORMATTED = /\.(?:[cm]?[jt]sx?|jsonc?|css|graphql|gql)$/
+
+/**
+ * The scaffold files the plan writes that the release's Biome formats after the install: each
+ * text file replaced or added, but the tiers files and the workspace file, whose lock hash is
+ * taken of a normalised form (`planScaffold`) and which the release writes as it formats them.
+ */
+function formattedAfterInstall(plan) {
+  return (plan.writes ?? [])
+    .filter(
+      w =>
+        w.section === 'scaffold' &&
+        (w.kind === 'file' || w.kind === 'exec') &&
+        FORMATTED.test(w.path) &&
+        !TIERS_FILES.includes(w.path) &&
+        w.path !== WORKSPACE_FILE &&
+        !isBinary(w.bytes ?? Buffer.alloc(0))
+    )
+    .map(w => w.path)
+    .sort(byteOrder)
 }

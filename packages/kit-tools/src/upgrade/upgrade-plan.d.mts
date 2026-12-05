@@ -18,6 +18,12 @@ export interface PlannedCommand {
   args: string[]
   why: string
   regenerates?: string[]
+  /** Run in-process, not spawned (`format`). */
+  internal?: boolean
+  /** The files an in-process step works on. */
+  files?: string[]
+  /** Run with no terminal, its output read (`db-generate`). */
+  capture?: boolean
 }
 
 export interface Refusal {
@@ -127,6 +133,12 @@ export interface UpgradePlan {
     supplements: { path: string }[]
     warnings: string[]
     migrations: { version: string; migration: string }[]
+    /** The migrations `drizzle-kit generate` wrote (filled by `--apply`). */
+    generated: { path: string }[]
+    /** Their statements that are not plainly additive (`destructive-sql.mjs`). */
+    destructive: { path: string; line: number; text: string; kind: string; why: string }[]
+    /** A question `drizzle-kit generate` stopped on, or a run stopped as stuck. */
+    prompts: string[]
   }
   exportChanges: { package: string; added: string[]; removed: string[]; changed: string[] }[]
   notes: {
@@ -193,7 +205,11 @@ export function caseOnlyRenames(before: string[], after: string[]): [string, str
 export function overrideLines(text: string, names: string[]): string[]
 export function withoutOverrides(text: string, names: string[]): string
 export function withOverrides(text: string, entries: string[]): string
-export function upgradeCommands(plan: { to: string }): PlannedCommand[]
+export function upgradeCommands(plan: {
+  to: string
+  writes?: PlannedWrite[]
+}): PlannedCommand[]
+export const MIGRATIONS_DIR: string
 export function notWritable(root: string, rel: string): string | null
 export function notesInRange(
   base: { version: string },

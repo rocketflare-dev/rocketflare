@@ -2,7 +2,10 @@
  * Hand-written types for `destructive-sql.mjs` (the workspace has no `allowJs`). Keep in step with
  * the module; `apps/web/tests/kit-only/replant-database.test.ts` typechecks against this.
  */
-import type { Statement } from './sql-lexer.mjs'
+import type { Flagged } from '../../packages/kit-tools/src/upgrade/destructive-sql.mjs'
+import type { Statement } from '../../packages/kit-tools/src/upgrade/sql-lexer.mjs'
+
+export type { Flagged }
 
 export const EXPLAINED_SUFFIX: string
 export interface SupersededDrop {
@@ -13,13 +16,6 @@ export interface SupersededDrop {
 }
 export const SUPERSEDED_DROPS: readonly SupersededDrop[]
 
-export interface Flagged {
-  index: number
-  line: number
-  text: string
-  kind: string
-  why: string
-}
 export interface Explanation {
   statement: string
   reason: string

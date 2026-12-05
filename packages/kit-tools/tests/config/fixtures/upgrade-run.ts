@@ -1,6 +1,8 @@
 /**
  * Running the upgrader in a test: in-process, no hand-over, the identity formatter unless a test
- * passes Biome's, and a command runner that records what it was asked to run and runs nothing.
+ * passes Biome's, a command runner that records what it was asked to run and runs nothing (unless
+ * `respond` acts for one), and an after-install formatter that changes nothing unless a test
+ * passes one.
  */
 import { execFileSync } from 'node:child_process'
 import { readdirSync, readFileSync, readlinkSync, statSync } from 'node:fs'
@@ -26,6 +28,10 @@ export function upgrade(
     format?: (files: Map<string, string>, label: string) => Map<string, string>
     afterWrite?: (index: number, rel: string) => void
     comparePlugin?: typeof comparePluginWithKit
+    /** Acts for one command (writes a file, says what it printed); its answer replaces `{ status: 0 }`. */
+    respond?: (line: string) => { status?: number; output?: string; timedOut?: boolean } | undefined
+    /** The `format` step: rewrite `files` in place under the copy's root. */
+    formatWritten?: (files: string[]) => { status: number; error?: string }
   } = {}
 ): Ran {
   const lines: string[] = []
@@ -41,9 +47,12 @@ export function upgrade(
     warn: l => lines.push(l),
     afterWrite: options.afterWrite,
     comparePlugin: options.comparePlugin,
+    formatWritten: options.formatWritten ?? (() => ({ status: 0 })),
     run: (cmd, args) => {
       const line = [cmd, ...args].join(' ')
       commands.push(line)
+      const answer = options.respond?.(line)
+      if (answer) return { status: 0, ...answer }
       return { status: options.fail && line.includes(options.fail) ? 1 : 0 }
     },
   })

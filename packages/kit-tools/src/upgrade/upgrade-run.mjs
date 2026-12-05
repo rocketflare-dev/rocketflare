@@ -44,19 +44,24 @@ import {
 } from 'node:fs'
 import path from 'node:path'
 import { formatJson } from '../repository/json-format.mjs'
+import { destructiveStatements } from './destructive-sql.mjs'
 import { compareVersions, UPGRADE_ROOT_ENV, VERSION_RE } from './internal/upgrade-lib.mjs'
 import { readOwnership } from './ownership.mjs'
 import {
   byteOrder,
+  formatLock,
   hashBytes,
   KIT_MANIFEST,
   kitManifestProblem,
+  LOCK_FILE,
   PATCHES_DIR,
   RELEASE_MANIFEST,
   readKitManifest,
   readLock,
   readReleaseManifest,
+  scaffoldHash,
   sealedPackageOf,
+  sortedHashes,
 } from './release-manifest.mjs'
 import {
   extractTree,
@@ -76,7 +81,7 @@ import {
   workDirOf,
 } from './release-tree.mjs'
 import { applyFilePatchAcross, parsePatch } from './unified-diff.mjs'
-import { planUpgrade, writeProblem } from './upgrade-plan.mjs'
+import { MIGRATIONS_DIR, planItems, planUpgrade, writeProblem } from './upgrade-plan.mjs'
 import {
   RUNS_CODE_HEADING,
   RUNS_CODE_INTRO,
@@ -149,13 +154,58 @@ export function parseArgs(argv, { passThrough = false } = {}) {
   return args
 }
 
-/** The default runner: one command in `root`, its output shown. `{ status }`. */
+/** How long a captured command (`drizzle-kit generate`) may run before it is taken as stuck. */
+export const CAPTURE_TIMEOUT_MS = 180_000
+
+/**
+ * The default runner: one command in `root`, its output shown. `{ status }`. With `capture`, the
+ * command has no terminal (stdin closed, `CI=1`), its output is shown and returned (`output`),
+ * and one that runs past `CAPTURE_TIMEOUT_MS` is stopped (`timedOut`): a command that would ask a
+ * question cannot hang the upgrade.
+ */
 export function spawnRunner(root) {
-  return (cmd, args) => {
-    const r = spawnSync(cmd, args, { cwd: root, stdio: 'inherit', env: process.env })
-    return { status: r.status ?? 1, error: r.error?.message ?? null }
+  return (cmd, args, options = {}) => {
+    if (!options.capture) {
+      const r = spawnSync(cmd, args, { cwd: root, stdio: 'inherit', env: process.env })
+      return { status: r.status ?? 1, error: r.error?.message ?? null }
+    }
+    const r = spawnSync(cmd, args, {
+      cwd: root,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      env: { ...process.env, CI: '1' },
+      encoding: 'utf8',
+      timeout: CAPTURE_TIMEOUT_MS,
+      maxBuffer: 64 * 1024 * 1024,
+    })
+    const output = `${r.stdout ?? ''}${r.stderr ?? ''}`
+    if (output) process.stdout.write(output.endsWith('\n') ? output : `${output}\n`)
+    const timedOut = r.error?.code === 'ETIMEDOUT' || r.signal === 'SIGTERM'
+    return { status: r.status ?? 1, error: r.error?.message ?? null, output, timedOut }
   }
 }
+
+/**
+ * The default in-place formatter (the `format` step): the app's Biome, as the install left it,
+ * over `files` with the app's `biome.json`, as the rename's `biome check --write` formats a copy
+ * at birth. `{ status, error? }`; Biome's own exit for a lint finding it cannot fix is not a
+ * failure (the gate shows it), one that did not run is.
+ */
+export function biomeInPlace(root) {
+  return files => {
+    const bin = path.join(root, 'node_modules', '.bin', 'biome')
+    if (!existsSync(bin)) return { status: 1, error: 'node_modules/.bin/biome is not installed' }
+    const r = spawnSync(
+      bin,
+      ['check', '--write', '--vcs-enabled=false', '--no-errors-on-unmatched', ...files],
+      { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }
+    )
+    if (r.status === null) return { status: 1, error: r.error?.message ?? 'biome did not run' }
+    return { status: 0 }
+  }
+}
+
+/** A question `drizzle-kit generate` asks (a table or column it cannot tell created from renamed). */
+const DRIZZLE_PROMPT = /created or renamed|\? .*(?:rename|create)/i
 
 /**
  * The whole upgrade. `self` names this upgrader: `{ version, binDir }` (its release and its
@@ -442,6 +492,7 @@ export function runUpgrade(options) {
     workDir,
     rootRel,
     run: options.run ?? spawnRunner(root),
+    formatWritten: options.formatWritten ?? biomeInPlace(root),
     log,
     warn,
     afterWrite: options.afterWrite,
@@ -785,7 +836,88 @@ export function writeEntry(root, w) {
   renameSync(temp, abs)
 }
 
-function applyPlan({ root, plan, workDir, rootRel, run, log, warn, afterWrite }) {
+/** The `.sql` files under the migrations folder, sorted. */
+function migrationFiles(root) {
+  try {
+    return readdirSync(path.join(root, MIGRATIONS_DIR))
+      .filter(f => f.endsWith('.sql'))
+      .sort(byteOrder)
+  } catch {
+    return []
+  }
+}
+
+/**
+ * After `drizzle-kit generate`: a question it stopped on (or a run stopped as stuck) is recorded
+ * in `plan.database.prompts`, and every destructive statement of each migration it wrote in
+ * `plan.database.destructive` (`./destructive-sql.mjs`). Each becomes an item. `{ failed }`: true
+ * only when it failed for another reason.
+ */
+function readGenerated(root, plan, r, before) {
+  const output = r.output ?? ''
+  const asked = output.split('\n').find(l => DRIZZLE_PROMPT.test(l))
+  if (asked || r.timedOut) {
+    plan.database.prompts.push(
+      asked
+        ? `drizzle-kit generate stopped to ask: ${asked.trim()} Run \`pnpm db:generate\` in a terminal and answer it`
+        : `drizzle-kit generate ran past ${CAPTURE_TIMEOUT_MS / 1000} s and was stopped (most likely waiting on a question). Run \`pnpm db:generate\` in a terminal`
+    )
+    return { failed: false }
+  }
+  if (r.status !== 0) return { failed: true }
+  for (const file of migrationFiles(root).filter(f => !before.includes(f))) {
+    const rel = `${MIGRATIONS_DIR}/${file}`
+    plan.database.generated.push({ path: rel })
+    let flagged
+    try {
+      flagged = destructiveStatements(readFileSync(path.join(root, rel), 'utf8'))
+    } catch (err) {
+      flagged = [
+        {
+          index: 0,
+          line: 1,
+          text: '',
+          kind: 'unreadable',
+          why: `cannot be read as SQL: ${err.message}`,
+        },
+      ]
+    }
+    for (const f of flagged) {
+      plan.database.destructive.push({
+        path: rel,
+        line: f.line,
+        text: f.text,
+        kind: f.kind,
+        why: f.why,
+      })
+    }
+  }
+  return { failed: false }
+}
+
+/**
+ * The `format` step: the scaffold files the upgrade wrote, formatted in place by the release's
+ * Biome, then their lock hashes taken again, so the next upgrade finds them untouched. The lock is
+ * written whole, beside itself, last.
+ */
+function formatAndRelock(root, c, formatWritten) {
+  const r = formatWritten(c.files ?? [])
+  if (r.status !== 0) return r
+  const read = readLock(root)
+  if ('error' in read) return { status: 1, error: read.message }
+  const scaffold = { ...(read.lock.scaffold ?? {}) }
+  for (const rel of c.files ?? []) {
+    if (!(rel in scaffold) || !existsSync(path.join(root, rel))) continue
+    scaffold[rel] = scaffoldHash(rel, readFileSync(path.join(root, rel)))
+  }
+  const text = formatLock({ ...read.lock, scaffold: sortedHashes(scaffold) })
+  if (text !== read.text) {
+    writeEntry(root, { path: LOCK_FILE, kind: 'file', bytes: Buffer.from(text, 'utf8') })
+  }
+  return { status: 0 }
+}
+
+function applyPlan({ root, plan, workDir, rootRel, run, formatWritten, log, warn, afterWrite }) {
   // The tree is checked once more: nothing may have changed since the plan read it.
   const status = spawnSync('git', ['status', '--porcelain', '--untracked-files=all'], {
     cwd: root,
@@ -844,8 +976,21 @@ function applyPlan({ root, plan, workDir, rootRel, run, log, warn, afterWrite })
     // Recorded before and after each command, so a run killed mid-command says which.
     commands[i].status = 'running'
     writeState(workDir, state)
-    const r = run(c.cmd, c.args)
+    const migrationsBefore = c.id === 'db-generate' ? migrationFiles(root) : []
+    const r = c.internal
+      ? formatAndRelock(root, c, formatWritten)
+      : c.capture
+        ? run(c.cmd, c.args, { capture: true })
+        : run(c.cmd, c.args)
     if (c.id === 'install') installed = true
+    if (c.id === 'db-generate') {
+      const { failed } = readGenerated(root, plan, r, migrationsBefore)
+      if (!failed) {
+        commands[i].status = plan.database.prompts.length > 0 ? 'stopped to ask (an item)' : 'done'
+        writeState(workDir, state)
+        continue
+      }
+    }
     if (r.status !== 0) {
       commands[i].status = `failed (exit ${r.status}${r.error ? `: ${r.error}` : ''})`
       failed = i
@@ -859,6 +1004,12 @@ function applyPlan({ root, plan, workDir, rootRel, run, log, warn, afterWrite })
   state.phase = failed === null ? 'done' : 'failed'
   writeState(workDir, state)
   plan.status = failed === null ? 'applied' : 'failed'
+  // What the commands found (a destructive migration, a question) joins the items.
+  plan.items = planItems(plan)
+  for (const d of plan.database.destructive) {
+    warn(`  migration ${d.path}:${d.line}: ${d.kind}: ${d.why}`)
+  }
+  for (const q of plan.database.prompts) warn(`  ${q}`)
   const runInfo = {
     summary:
       failed === null

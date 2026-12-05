@@ -365,10 +365,18 @@ usage.
    release with no table, a plugin that records no hashes and names nothing the release lacks)
    the comparer answers `cannot-compare`, printed as a `warning:` line by the plan and before an
    apply, never a refusal.
-5. **Write**, then run: `pnpm install`, `plugin-api-doc`, `unit-doors`, `pnpm types`,
-   `drizzle-kit generate --name kit-<version, dots as dashes>` (a migration file; no database is
-   touched: run `pnpm db:migrate` yourself after), `test-tiers.mjs --write`. The first failure
-   stops the run. Every file is written beside itself and renamed into place, the lock last, so a
+5. **Write**, then run: `pnpm install`; `format` (in-process: the text scaffold files the upgrade
+   wrote, formatted in place by the Biome and `biome.json` the install left, the release's, and
+   their lock hashes taken again, so a release that moves Biome or its rules writes files the
+   gate accepts and the next upgrade finds untouched; the tiers files and the workspace file are
+   left out); `plugin-api-doc`, `unit-doors`, `pnpm types`; `drizzle-kit generate --name
+   kit-<version, dots as dashes>` (a migration file; no database is touched: run `pnpm db:migrate`
+   yourself after), run with no terminal (stdin closed, `CI=1`, stopped after
+   `CAPTURE_TIMEOUT_MS`): a question it would ask (a table or column it cannot tell created from
+   renamed) or a run stopped as stuck is an item (`migration-prompt`), and each statement of the
+   migration it wrote that is not plainly additive (`src/upgrade/destructive-sql.mjs`, the
+   replant's allow-list check) is an item (`migration-destructive`); `test-tiers.mjs --write`.
+   The first failure stops the run. Every file is written beside itself and renamed into place, the lock last, so a
    run killed part way leaves no half-written file and the old lock, and git undoes the rest. The
    upgrade never runs the gate: its last line says how many items are left and that the gate has
    not run (`/rf-upgrade` defines done: every item settled, every held file with a reason, the

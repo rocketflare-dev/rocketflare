@@ -26,7 +26,15 @@ export function writeEntry(
   root: string,
   w: { path: string; kind: string; bytes?: Buffer | null }
 ): void
-export type Runner = (cmd: string, args: string[]) => { status: number; error?: string | null }
+export type Runner = (
+  cmd: string,
+  args: string[],
+  options?: { capture?: boolean }
+) => { status: number; error?: string | null; output?: string; timedOut?: boolean }
+/** The `format` step: rewrite `files` (repository paths) in place. */
+export type WrittenFormatter = (files: string[]) => { status: number; error?: string }
+export const CAPTURE_TIMEOUT_MS: number
+export function biomeInPlace(root: string): WrittenFormatter
 export function runUpgrade(options: {
   root: string
   argv: string[]
@@ -40,6 +48,7 @@ export function runUpgrade(options: {
   afterWrite?: (index: number, rel: string) => void
   today?: string
   comparePlugin?: typeof comparePluginWithKit
+  formatWritten?: WrittenFormatter
 }): { exitCode: number; plan?: UpgradePlan; report?: { md: string; json: string } }
 export function summaryLines(plan: UpgradePlan): string[]
 export const UNSIGNED: string

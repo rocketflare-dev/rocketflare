@@ -187,8 +187,10 @@ pnpm kit:upgrade --to <version> --apply
 ```
 
 It checks the tree is still clean, writes every file (each one whole, the lock last), then runs
-`pnpm install`, the generators, `drizzle-kit generate` (a migration file when a table changed; it
-never connects to a database) and the test tiers, stopping at the first failure. It never commits
+`pnpm install`, formats the scaffold files it wrote with the release's Biome (recording them in
+the lock as formatted), the generators, `drizzle-kit generate` (a migration file when a table
+changed; it never connects to a database, and runs with no terminal) and the test tiers, stopping
+at the first failure. It never commits
 and never runs the gate: its last line says how many items are left and that the gate has not run.
 
 **When a command fails**, the report's "Where it got to" names it, with a "To finish" line. Fix
@@ -230,7 +232,12 @@ before touching any of them.
 Then the porting notes' steps ("What a person must do"), top to bottom: each step is
 self-contained.
 
-**Database.** Read the generated `apps/web/migrations/*_kit-<version>.sql` with the person, then:
+**Database.** A `migration-prompt` item means `drizzle-kit generate` stopped on a question (a
+table or column it cannot tell created from renamed) and wrote nothing: run `pnpm db:generate` in
+a terminal and answer it with the person. A `migration-destructive` item names a statement of the
+new migration that is not plainly additive (a drop, a rename, a type change): read it with the
+person; a rename drizzle-kit wrote as a drop and an add loses data, so regenerate it as a rename.
+Read the generated `apps/web/migrations/*_kit-<version>.sql` with the person, then:
 
 ```
 pnpm db:generate --check     # a scratch database: the journal applies cleanly

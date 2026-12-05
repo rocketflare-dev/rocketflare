@@ -56,7 +56,10 @@
   "database": {
     "supplements": [],
     "warnings": [],
-    "migrations": []
+    "migrations": [],
+    "generated": [],
+    "destructive": [],
+    "prompts": []
   },
   "exportChanges": [],
   "notes": [],
@@ -66,6 +69,14 @@
       "cmd": "pnpm",
       "args": ["install", "--no-frozen-lockfile"],
       "why": "the packages and their dependencies as the release has them"
+    },
+    {
+      "id": "format",
+      "cmd": "biome",
+      "args": ["check", "--write"],
+      "files": ["apps/web/src/home.ts"],
+      "internal": true,
+      "why": "the 1 scaffold file the upgrade wrote, formatted by the Biome and biome.json the install left (the release's), and recorded in the lock as formatted"
     },
     {
       "id": "plugin-api-doc",
@@ -92,7 +103,8 @@
       "id": "db-generate",
       "cmd": "pnpm",
       "args": ["--filter", "./apps/web", "exec", "drizzle-kit", "generate", "--name", "kit-1-0-1"],
-      "why": "a migration when the release changed a table (no database is touched)"
+      "capture": true,
+      "why": "a migration when the release changed a table (no database is touched; run with no terminal, so a question it would ask is an item, and the new migration is read for destructive SQL)"
     },
     {
       "id": "test-tiers",
