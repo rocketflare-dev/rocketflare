@@ -368,7 +368,7 @@
     "kit-cli": {
       "name": "@rocketflare/kit-cli",
       "version": "0.52.3",
-      "digest": "e0d6fd81fe7a170cde7c3b6339ba50f84ced7e87c6f6e496c88f3cb533c337dc",
+      "digest": "bf5dd5c424c5c42979d534a34020ad25f486e8974d41f2c143cc372df9502f8a",
       "dependencies": {
         "chalk": "6.0.1",
         "commander": "15.0.0",
@@ -385,7 +385,7 @@
         "README.md": "e0529345d8ad5efbbc41c1021f58bb7ffaf0c47fd1d0cd4371378f003d86e0e0",
         "package.json": "1b2b9bc7c5feae4413103b8bb3a65ffa3da0714b6b20f8a81b10d9ca55596119",
         "src/api.ts": "b121b0eefbd1e9ae59350b6175790083263f5d2d2e26c71e8532d28ec4c70517",
-        "src/auth.ts": "65cec698d28c41a415fbc048d66196239a98cf31bb7e06de73c5bb5dbfa4541a",
+        "src/auth.ts": "0589b3c0e54c8982eff22db68ee3d43254130535c35e143339f7698ce54f2bea",
         "src/cli-names.ts": "040ef01e5b6db2eda5ef95ab09f704bd1b27654f8c92645972ef3e3ec9ae3f73",
         "src/commands/activity.ts": "0fab183aef20f3eb9d59601033cfe9cf0b3a3a23689efee53f52210c0849c508",
         "src/commands/agents-audit.ts": "e0a2184597bfc26ec9586540f75630a01392c467882f2053aced59557cca10a1",
@@ -423,7 +423,7 @@
         "tests/cli/evals.test.ts": "a558c30a030a3b9128cbb3b87b8a32a6819a8710e3f4fd7596e59a03b1201f0d",
         "tests/cli/helpers.ts": "0daaad8bfd75d45aa81cc6d2f3292675a76289608b3f52cbe935d434eb79cf55",
         "tests/cli/knowledge.test.ts": "4d699bacffd7d6030787276fec7b33d9c232343515382e2b5c1cce14763287f1",
-        "tests/cli/login.test.ts": "9b1bb76537777a1bf227404b8e1bc4e0e5d299b27f119402df1fa4d099fca7f7",
+        "tests/cli/login.test.ts": "3fdf990f81b0119ad179a60f29ec5c0bdafb1184c5c7ee0f9cd55c0fef274b04",
         "tests/cli/names.test.ts": "a0ce7dfa94eb46529172a614952d5baca744cf055ac3881cc3a2cc646f2c36e2",
         "tests/cli/output.test.ts": "59fd766d676583337452e65496e336741d502deffd066ca53c69c0a7c4578214",
         "tests/cli/route-pins-examples.test.ts": "e75b6540581a0f76227bee9b974fe9f6e8fbf1c8676ae475a924d7bc174752c6",

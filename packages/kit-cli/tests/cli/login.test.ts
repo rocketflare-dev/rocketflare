@@ -1,5 +1,6 @@
 /** Login handoff tests: real loopback server, simulated browser redirect, stubbed `open`, redaction. */
 
+import { Agent, request as httpRequest } from 'node:http'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   buildAuthUrl,
@@ -72,8 +73,28 @@ describe('callback server', () => {
         tenantName: 'Acme <co>',
       })
     } finally {
-      cb.close()
+      await cb.close()
     }
+  })
+
+  // Found in the field: close() returned before the server had closed, so a login could resolve
+  // (and the process race to exit) with the loopback server still shutting down.
+  it('close() resolves once the server has closed, with a browser connection still open', async () => {
+    const cb = await startCallbackServer(5_000, TEST_NAMES.bin)
+    const agent = new Agent({ keepAlive: true })
+    await new Promise<void>(resolve => {
+      httpRequest(`${cb.url}?state=${cb.state}&error=x`, { agent }, res => {
+        res.resume()
+        res.on('end', () => resolve())
+      }).end()
+    })
+    const closing = cb.close()
+    expect(closing).toBeInstanceOf(Promise)
+    await closing
+    await expect(fetch(cb.url)).rejects.toThrow()
+    agent.destroy()
+    // A second close is a no-op, not a hang.
+    await cb.close()
   })
 
   it('moves to the next port when one is taken', async () => {
@@ -82,8 +103,8 @@ describe('callback server', () => {
     try {
       expect(b.port).toBe(a.port + 1)
     } finally {
-      a.close()
-      b.close()
+      await a.close()
+      await b.close()
     }
   })
 
@@ -98,7 +119,7 @@ describe('callback server', () => {
       expect(res.status).toBe(400)
       await expect(cb.result).rejects.toThrow(/missing required parameter\(s\): tenant_id/)
     } finally {
-      cb.close()
+      await cb.close()
     }
     const cb2 = await startCallbackServer(5_000, TEST_NAMES.bin)
     try {
@@ -106,7 +127,7 @@ describe('callback server', () => {
       expect(res.status).toBe(400)
       await expect(cb2.result).rejects.toThrow(/Sign-in failed: access_denied/)
     } finally {
-      cb2.close()
+      await cb2.close()
     }
   })
 
@@ -126,7 +147,7 @@ describe('callback server', () => {
       expect(ok.status).toBe(200)
       await expect(cb.result).resolves.toMatchObject({ key: TEST_KEY, tenantId: TENANT_ID })
     } finally {
-      cb.close()
+      await cb.close()
     }
   })
 
@@ -135,7 +156,7 @@ describe('callback server', () => {
     try {
       await expect(cb.result).rejects.toThrow(/Timed out/)
     } finally {
-      cb.close()
+      await cb.close()
     }
   })
 })
