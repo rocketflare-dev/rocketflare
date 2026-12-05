@@ -139,7 +139,7 @@ export function withPages<E extends UiEngine>(
   pages: PagesArg
 ): Assembled<E, UiPlugin<E['shared']>, PageSlot> {
   const id = engine.shared.id
-  return assemble(engine, pages, {
+  const unit = assemble(engine, pages, {
     routes: (own, added) => {
       const joined = [...((own ?? []) as PluginRoute[]), ...((added ?? []) as PluginRoute[])]
       const seen = new Set<string>()
@@ -161,7 +161,13 @@ export function withPages<E extends UiEngine>(
       const joined: SettingsTabs = ctx => fns.flatMap(f => f(ctx))
       return joined
     },
-  }) as Assembled<E, UiPlugin<E['shared']>, PageSlot>
+  })
+  // `UiPlugin.routes` is required, and the shell flat-maps it over every unit: an assembly that
+  // attaches only settings tabs or Home slots to an engine with no pages still hands back a list.
+  if (!Object.hasOwn(unit, 'routes')) {
+    Object.defineProperty(unit, 'routes', { value: [], enumerable: true, writable: false })
+  }
+  return unit as Assembled<E, UiPlugin<E['shared']>, PageSlot>
 }
 
 // ---- the joining --------------------------------------------------------------------------------

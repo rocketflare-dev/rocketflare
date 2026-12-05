@@ -103,6 +103,7 @@ import {
   barrelLines,
   CLAUDE_SETTINGS_FILE,
   claudeHookProblems,
+  dependenciesToInstall,
   describeClaudeHook,
   hasBarrelLine,
   hostFileProblems,
@@ -778,11 +779,40 @@ function withDependency(text, name, add) {
 }
 
 /**
+ * Package.json with each `name: range` of `ranges` set: added to `dependencies` when the file
+ * holds the name nowhere, re-ranged where it holds it (in `dependencies` or `devDependencies`).
+ */
+function withRanges(text, ranges) {
+  let json = JSON.parse(text)
+  for (const [name, range] of Object.entries(ranges)) {
+    const section = ['dependencies', 'devDependencies'].find(s => json[s]?.[name] !== undefined)
+    if (section) {
+      json[section] = { ...json[section], [name]: range }
+      continue
+    }
+    json = JSON.parse(withDependency(`${JSON.stringify(json)}\n`, name, true))
+    json.dependencies[name] = range
+  }
+  return `${JSON.stringify(json, null, 2)}\n`
+}
+
+/**
  * The app files that change around a package (barrels, consumers' `package.json`), as planned
  * writes: `[{ path, text, lines?, kind: 'barrel'|'dependency' }]`. `add` and `remove` are manifest
  * views (`packageBarrelView`) or null: the lines of `remove` come out, those of `add` go in.
+ *
+ * `scaffoldDependencies` is the release's `plugin.json` `dependencies` (`{ '<host package>': {
+ * library: range } }`): the libraries its SCAFFOLD imports, which compiles in the app and so
+ * resolves them from the app's packages, not the plugin package's. Each one the host package
+ * lacks, or holds at a range outside the declared one (`dependenciesToInstall`, as a tree plugin's
+ * install decides), is written into that `package.json`; the install below fetches it. `remove`
+ * leaves them: the app may import them by then, as it may after a tree plugin's removal.
  */
-function wiringEdits(root, id, { add = null, remove = null, appPaths = [] }) {
+function wiringEdits(
+  root,
+  id,
+  { add = null, remove = null, appPaths = [], scaffoldDependencies = {} }
+) {
   const edits = []
   const kinds = add ? packageBarrelKinds(add) : []
   for (const kind of BARREL_KINDS) {
@@ -806,15 +836,33 @@ function wiringEdits(root, id, { add = null, remove = null, appPaths = [] }) {
   }
   const name = (add ?? remove)?.packageName
   if (!name) return edits
-  for (const c of CONSUMERS) {
-    const file = `${c.pkg}/package.json`
-    if (!existsSync(path.join(root, file))) continue
+  const hosts = new Set([...CONSUMERS.map(c => c.pkg), ...Object.keys(scaffoldDependencies)])
+  const before = new Map()
+  for (const pkg of hosts) {
+    const file = `${pkg}/package.json`
+    if (existsSync(path.join(root, file)))
+      before.set(pkg, readFileSync(path.join(root, file), 'utf8'))
+  }
+  const install = add
+    ? dependenciesToInstall(
+        { dependencies: scaffoldDependencies },
+        Object.fromEntries([...before].map(([pkg, text]) => [pkg, JSON.parse(text)]))
+      )
+    : {}
+  for (const pkg of hosts) {
+    if (!before.has(pkg)) continue
+    const file = `${pkg}/package.json`
+    const c = CONSUMERS.find(x => x.pkg === pkg)
     const wants =
       add != null &&
+      c != null &&
       (c.kinds.some(k => kinds.includes(k)) || appPaths.some(p => p.startsWith(c.prefix)))
-    const before = readFileSync(path.join(root, file), 'utf8')
-    const text = withDependency(before, name, wants)
-    if (text !== before)
+    const was = before.get(pkg)
+    const workspace = c ? withDependency(was, name, wants) : was
+    const ranges = install[pkg] ?? {}
+    const text = Object.keys(ranges).length > 0 ? withRanges(workspace, ranges) : workspace
+    if (text === was) continue
+    if (workspace !== was)
       edits.push({
         kind: 'dependency',
         path: file,
@@ -822,6 +870,15 @@ function wiringEdits(root, id, { add = null, remove = null, appPaths = [] }) {
         dependency: `"${name}": "${WORKSPACE_RANGE}"`,
         add: wants,
       })
+    for (const [lib, range] of Object.entries(ranges)) {
+      edits.push({
+        kind: 'dependency',
+        path: file,
+        text,
+        dependency: `"${lib}": "${range}"`,
+        add: true,
+      })
+    }
   }
   return edits
 }
@@ -1085,7 +1142,11 @@ export function planPackageAdd(input) {
   // Barrels, dependencies, records.
   const view = packageBarrelView(pluginJson, packageJson)
   const appPaths = [...rendered.keys()]
-  const edits = wiringEdits(root, id, { add: view, appPaths })
+  const edits = wiringEdits(root, id, {
+    add: view,
+    appPaths,
+    scaffoldDependencies: pluginJson?.dependencies ?? {},
+  })
   const texts = new Map()
   for (const e of edits) {
     texts.set(e.path, e.text)
@@ -1496,7 +1557,12 @@ export function planPackageUpgrade(input) {
   const newView = packageBarrelView(target.pluginJson, target.packageJson)
   const appPaths = Object.keys(scaffold)
   const texts = new Map()
-  for (const e of wiringEdits(root, id, { add: newView, remove: oldView, appPaths })) {
+  for (const e of wiringEdits(root, id, {
+    add: newView,
+    remove: oldView,
+    appPaths,
+    scaffoldDependencies: target.pluginJson?.dependencies ?? {},
+  })) {
     texts.set(e.path, e.text)
     if (e.kind === 'barrel') plan.barrels.push({ path: e.path, lines: e.lines, removed: e.removed })
     else plan.dependencies.push({ path: e.path, dependency: e.dependency, add: e.add })
@@ -1906,7 +1972,7 @@ export function renderPackagePlan(plan, { label = 'this app', source = null } = 
       (plan.secrets ?? []).map(x => `${x.key}  ${x.description ?? '(no description)'}`)
     )
   section(
-    'Workspace dependency',
+    'Dependencies (the package, and the libraries its scaffold imports)',
     plan.dependencies.map(d => `${d.add ? '+' : '-'} ${d.path}: ${d.dependency}`)
   )
   section(

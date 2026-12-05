@@ -4420,7 +4420,9 @@ package byte for byte at `packages/plugin-<id>/`, its `scaffold/` translated and
 app (a path the app holds with other bytes refuses, exit 7), one barrel line per subpath it exports
 or file `scaffold.assembly` names (`@rocketflare/plugin-<id>/server`, `…/contracts`, `…/schema`,
 `…/worker`, `…/cli`), `"@rocketflare/plugin-<id>": "workspace:*"` in each consumer's
-`package.json`, the surface (`anchor` the package's `plugin.json`, `package` its package name) and the
+`package.json` (with each library its `plugin.json` `dependencies` names for its scaffold, which
+compiles in the app and resolves from the app's packages: added where the app lacks it or holds a
+range outside the declared one; `remove` leaves them), the surface (`anchor` the package's `plugin.json`, `package` its package name) and the
 lock row (`.rocketflare.lock` `plugins.<id>`, its `scaffold` the hashes of the files as written in
 this app). `--apply` writes them deletes-first and records last, so a run killed between two is
 undone by `git checkout -- . && git clean -fd`. The plan says a release is its author's code (its
