@@ -7,8 +7,6 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { type Copy, gitIn, type Kit, kitRepo, patchInCopy, renamedCopy } from './fixtures/upgrade-kit'
-import { upgrade } from './fixtures/upgrade-run'
 import {
   applyPackagePlan,
   fetchPackageRelease,
@@ -22,6 +20,15 @@ import { deriveNames } from '../../src/setup/internal/rename-lib.mjs'
 import { applyPlan, planOwn } from '../../src/upgrade/own-lib.mjs'
 import { identityFormatter } from '../../src/upgrade/upgrade-plan.mjs'
 import { appTree, ID, PKG, pluginRepo, SUBDIR, V100, V101 } from './fixtures/plugin-repo'
+import {
+  type Copy,
+  gitIn,
+  type Kit,
+  kitRepo,
+  patchInCopy,
+  renamedCopy,
+} from './fixtures/upgrade-kit'
+import { upgrade } from './fixtures/upgrade-run'
 
 const ALPHA = 'packages/kit-alpha/src/alpha.ts'
 const BETA = 'packages/kit-alpha/src/beta.ts'
@@ -99,6 +106,13 @@ describe('attack: an app edit dropped', () => {
     // 1.0.1's alpha10 = 100 was never taken: it must not be silently dropped for good.
     const offered = text.includes('alpha10 = 100\n') || lock(copy).held?.[ALPHA]
     expect(offered, `alpha.ts now:\n${text}\nheld: ${JSON.stringify(lock(copy).held)}`).toBeTruthy()
+    // Fixed: not merged at all, the record kept at 1.0.0, and an item that says why.
+    expect(lock(copy).held?.[ALPHA]?.base).toBe('1.0.0')
+    expect(r.plan.items[0]).toMatchObject({
+      kind: 'held-base-missing',
+      files: [ALPHA],
+      base: '1.0.0',
+    })
   })
 
   it.skipIf(process.platform !== 'darwin')(
@@ -125,9 +139,13 @@ describe('attack: the A1b steps', () => {
     const r = upgrade(copy, ['--to', '1.0.1', '--apply'], {
       formatWritten: () => ({ status: 1, error: 'biome crashed' }),
     })
-    const resume = r.out.split('\n').find(l => l.includes('biome check --write')) ?? ''
-    // `biome check --write` with no files formats every file of the app, and no relock follows.
-    expect(resume, r.out).toMatch(/biome check --write \S+/)
+    // The resume line is one command that formats exactly the written files and re-hashes them
+    // (`bin/upgrade.mjs --format-written <files…>`): `biome check --write` with no files would
+    // format every file of the app, and no relock would follow.
+    const resume = r.out.split('\n').find(l => /^\s+node \S+ --format-written/.test(l)) ?? ''
+    expect(resume, r.out).toMatch(/--format-written apps\/web\/src\/home\.ts( && |$)/)
+    const item = r.plan.items.find((i: { kind: string }) => i.kind === 'format-failed')
+    expect(item, r.out).toMatchObject({ files: ['apps/web/src/home.ts'], error: 'biome crashed' })
   })
 
   it("drizzle-kit 0.31's real answer to a rename question (exit 0, no TTY) becomes an item", () => {

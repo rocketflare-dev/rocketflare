@@ -223,10 +223,12 @@ export function reportMarkdown(plan, { diffDir, run = null } = {}) {
         h =>
           `${code(h.path)}: ${h.why}, merged from ${h.base}${h.heldSince ? ` (held since ${h.heldSince})` : ''}; ${h.conflict ? `the merge with its conflict markers is ${at(h.conflict)}, ` : ''}the kit's diff ${at(h.diff)}`
       ),
-      ...list(
-        heldBefore,
-        ([rel, r]) => `${code(rel)}: held since ${r.base}${r.reason ? ` (${r.reason})` : ''}`
-      ),
+      ...list(heldBefore, ([rel, r]) => {
+        const missing = (p.heldBaseMissing ?? []).find(m => m.path === rel)
+        return missing
+          ? `${code(rel)}: held since ${r.base}, which cannot be read (${missing.error}), so it was NOT merged and its record stays at ${r.base}; make ${r.base} readable (fetch its tag, or pass \`--repo\` a clone that has it) and upgrade again, or merge it by hand`
+          : `${code(rel)}: held since ${r.base}${r.reason ? ` (${r.reason})` : ''}`
+      }),
     ],
     "The app's file is kept as it is and recorded in `.rocketflare.lock.json` `held` with the release it was merged from, so the next upgrade offers every change it missed. Resolve each (take the release's lines into the app's file) or keep the app's version, and write why in its `reason`."
   )
@@ -267,10 +269,12 @@ export function reportMarkdown(plan, { diffDir, run = null } = {}) {
     "A file the app had not changed is the release's; one it changed was merged three ways with the release's change."
   )
   section(
-    'Patches re-applied',
+    'Patched packages',
     list(p.patched, s => {
       if (s.unsaved)
-        return `${s.id}: opened for a patch with nothing saved; replaced as the release's`
+        return `${s.id}: opened for a patch with nothing saved; merged like any other package`
+      if (s.merged)
+        return `${s.id}: ${code(`patches/${s.id}.patch`)} was not re-applied: the app's files already hold it, so they were merged with the release's change one by one (see the files above); the patch file is left as it was and no longer describes the package`
       const drift = s.drift.length
         ? `; moved: ${s.drift.map(d => `${d.file} (${d.offsets.map(o => (o > 0 ? `+${o}` : `${o}`)).join(', ')} lines)`).join('; ')}`
         : '; every hunk where it was'
@@ -390,6 +394,10 @@ export function reportMarkdown(plan, { diffDir, run = null } = {}) {
       ...list(
         plan.database.destructive ?? [],
         d => `**destructive**, ${code(`${d.path}:${d.line}`)}: ${d.kind}: ${d.why}`
+      ),
+      ...list(
+        plan.database.review ?? [],
+        d => `**to read**, ${code(`${d.path}:${d.line}`)}: ${d.kind}: ${d.why}`
       ),
       ...list(plan.database.prompts ?? [], q => `**not generated**: ${q}`),
     ],

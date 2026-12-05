@@ -6,9 +6,11 @@
  * goes once it takes a release cleanly; a run killed between two writes leaves a tree git undoes,
  * with the lock untouched. Local git only (`fixtures/upgrade-kit.ts`).
  */
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
+import { decidePackageFiles } from '../../src/upgrade/package-merge.mjs'
 import { type Copy, type Kit, kitRepo, renamedCopy } from './fixtures/upgrade-kit'
 import { gitStatus, snapshot, upgrade } from './fixtures/upgrade-run'
 
@@ -185,5 +187,57 @@ describe('a kit package file the app edited', () => {
     expect(copy.read(ALPHA)).toContain('alpha3 = 30\n')
     expect(copy.read(ALPHA)).toContain('alpha15 = 150\n')
     expect(existsSync(path.join(copy.root, '.upgrade/1.0.1/state.json'))).toBe(true)
+  })
+})
+
+describe('a held file whose recorded base cannot be read', () => {
+  const lines = (n: number, edit: Record<number, string> = {}) =>
+    Buffer.from(
+      Array.from({ length: n }, (_, i) => `${edit[i + 1] ?? `line ${i + 1}`}\n`).join(''),
+      'utf8'
+    )
+  const decide = (mine: Buffer, target: Buffer) => {
+    const scratch = mkdtempSync(path.join(os.tmpdir(), 'rf-merge-'))
+    made.push({ cleanup: () => rmSync(scratch, { recursive: true, force: true }) })
+    const base11 = lines(20, { 5: 'kit five' })
+    return decidePackageFiles({
+      prefix: 'packages/kit-alpha/',
+      files: ['src/a.ts'],
+      base: { version: '1.0.1', hash: () => 'b', read: () => ({ kind: 'file', bytes: base11 }) },
+      target: { version: '1.0.2', hash: () => 't', read: () => ({ kind: 'file', bytes: target }) },
+      app: () => ({ kind: 'file', bytes: mine }),
+      held: { 'packages/kit-alpha/src/a.ts': { base: '1.0.0', reason: 'kept on purpose' } },
+      heldBase: () => ({ error: 'the mirror has no release 1.0.0' }),
+      scratch,
+    })
+  }
+
+  it('a merge that would be clean: not merged, the record kept at its old base, listed', () => {
+    const out = decide(lines(20, { 5: 'mine' }), lines(20, { 5: 'kit five', 18: 'kit 18' }))
+    expect(out.writes).toEqual([])
+    expect(out.merged).toEqual([])
+    expect(out.held).toEqual({
+      'packages/kit-alpha/src/a.ts': { base: '1.0.0', reason: 'kept on purpose' },
+    })
+    expect(out.heldBaseMissing).toEqual([
+      {
+        path: 'packages/kit-alpha/src/a.ts',
+        base: '1.0.0',
+        error: 'the mirror has no release 1.0.0',
+      },
+    ])
+  })
+
+  it('a merge that would conflict: the record is not moved forward to the later base', () => {
+    const out = decide(lines(20, { 5: 'mine' }), lines(20, { 5: 'kit again' }))
+    expect(out.conflicts).toEqual([])
+    expect(out.held['packages/kit-alpha/src/a.ts'].base).toBe('1.0.0')
+  })
+
+  it('the app already holds the release: nothing missed, the record goes', () => {
+    const target = lines(20, { 18: 'kit 18' })
+    const out = decide(target, target)
+    expect(out.held).toEqual({})
+    expect(out.heldBaseMissing).toEqual([])
   })
 })

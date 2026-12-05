@@ -44,7 +44,7 @@ import {
 } from 'node:fs'
 import path from 'node:path'
 import { formatJson } from '../repository/json-format.mjs'
-import { destructiveStatements } from './destructive-sql.mjs'
+import { destructiveStatements, reviewStatements } from './destructive-sql.mjs'
 import { compareVersions, UPGRADE_ROOT_ENV, VERSION_RE } from './internal/upgrade-lib.mjs'
 import { readOwnership } from './ownership.mjs'
 import {
@@ -158,28 +158,60 @@ export function parseArgs(argv, { passThrough = false } = {}) {
 export const CAPTURE_TIMEOUT_MS = 180_000
 
 /**
+ * What runs a captured command: the command in a process group of its own, so a stop at the time
+ * limit kills it and everything it started (a `pnpm exec` child that still holds the output pipes
+ * would otherwise keep the upgrade waiting), and whatever it leaves running when it exits too. Its
+ * exit code is passed on; a stop is said by `TIMED_OUT` on stderr and exit 124.
+ */
+const TIMED_OUT = '[kit:upgrade: stopped at the time limit]'
+const SUPERVISOR = `
+const { spawn } = require('node:child_process')
+const [cmd, args, ms, marker] = JSON.parse(process.argv[1])
+const child = spawn(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'], detached: true })
+child.stdout.pipe(process.stdout)
+child.stderr.pipe(process.stderr)
+let timedOut = false
+let code = 1
+const group = () => { try { process.kill(-child.pid, 'SIGKILL') } catch {} }
+const timer = setTimeout(() => { timedOut = true; group() }, ms)
+child.on('error', e => { clearTimeout(timer); process.stderr.write(e.message + '\\n'); process.exit(127) })
+child.on('exit', c => { clearTimeout(timer); code = c ?? 1; group() })
+child.on('close', () => {
+  if (timedOut) { process.stderr.write('\\n' + marker + '\\n'); process.exit(124) }
+  process.exit(code)
+})
+`
+
+/**
  * The default runner: one command in `root`, its output shown. `{ status }`. With `capture`, the
  * command has no terminal (stdin closed, `CI=1`), its output is shown and returned (`output`),
- * and one that runs past `CAPTURE_TIMEOUT_MS` is stopped (`timedOut`): a command that would ask a
- * question cannot hang the upgrade.
+ * and one that runs past `timeoutMs` (`CAPTURE_TIMEOUT_MS`) is stopped with every process it
+ * started (`timedOut`): a command that would ask a question cannot hang the upgrade.
  */
-export function spawnRunner(root) {
+export function spawnRunner(root, { timeoutMs = CAPTURE_TIMEOUT_MS } = {}) {
   return (cmd, args, options = {}) => {
     if (!options.capture) {
       const r = spawnSync(cmd, args, { cwd: root, stdio: 'inherit', env: process.env })
       return { status: r.status ?? 1, error: r.error?.message ?? null }
     }
-    const r = spawnSync(cmd, args, {
-      cwd: root,
-      stdio: ['ignore', 'pipe', 'pipe'],
-      env: { ...process.env, CI: '1' },
-      encoding: 'utf8',
-      timeout: CAPTURE_TIMEOUT_MS,
-      maxBuffer: 64 * 1024 * 1024,
-    })
-    const output = `${r.stdout ?? ''}${r.stderr ?? ''}`
+    const r = spawnSync(
+      process.execPath,
+      ['-e', SUPERVISOR, JSON.stringify([cmd, args, timeoutMs, TIMED_OUT])],
+      {
+        cwd: root,
+        stdio: ['ignore', 'pipe', 'pipe'],
+        env: { ...process.env, CI: '1' },
+        encoding: 'utf8',
+        // The supervisor stops the command itself; this only guards the supervisor.
+        timeout: timeoutMs + 30_000,
+        maxBuffer: 64 * 1024 * 1024,
+      }
+    )
+    const stderr = r.stderr ?? ''
+    const timedOut =
+      stderr.includes(TIMED_OUT) || r.error?.code === 'ETIMEDOUT' || r.signal === 'SIGTERM'
+    const output = `${r.stdout ?? ''}${stderr.replace(`\n${TIMED_OUT}\n`, '')}`
     if (output) process.stdout.write(output.endsWith('\n') ? output : `${output}\n`)
-    const timedOut = r.error?.code === 'ETIMEDOUT' || r.signal === 'SIGTERM'
     return { status: r.status ?? 1, error: r.error?.message ?? null, output, timedOut }
   }
 }
@@ -187,8 +219,10 @@ export function spawnRunner(root) {
 /**
  * The default in-place formatter (the `format` step): the app's Biome, as the install left it,
  * over `files` with the app's `biome.json`, as the rename's `biome check --write` formats a copy
- * at birth. `{ status, error? }`; Biome's own exit for a lint finding it cannot fix is not a
- * failure (the gate shows it), one that did not run is.
+ * at birth. `{ status, error? }`. Biome exits 1 both for a lint finding it cannot fix (the files
+ * were still formatted; the gate shows it) and for a run that formatted nothing (a broken
+ * `biome.json`, a file it cannot parse, a crash), so its JSON report is read: only `lint/` and
+ * `assist/` errors pass. Output that is not that report is a failure.
  */
 export function biomeInPlace(root) {
   return files => {
@@ -196,16 +230,59 @@ export function biomeInPlace(root) {
     if (!existsSync(bin)) return { status: 1, error: 'node_modules/.bin/biome is not installed' }
     const r = spawnSync(
       bin,
-      ['check', '--write', '--vcs-enabled=false', '--no-errors-on-unmatched', ...files],
+      [
+        'check',
+        '--write',
+        '--vcs-enabled=false',
+        '--no-errors-on-unmatched',
+        '--reporter=json',
+        '--max-diagnostics=none',
+        ...files,
+      ],
       { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }
     )
-    if (r.status === null) return { status: 1, error: r.error?.message ?? 'biome did not run' }
-    return { status: 0 }
+    return biomeOutcome(r)
+  }
+}
+
+/** What a `biome check --write --reporter=json` run (`spawnSync`'s result) means: `{ status, error? }`. */
+export function biomeOutcome(r) {
+  if (r.status === null) return { status: 1, error: r.error?.message ?? 'biome did not run' }
+  if (r.status === 0) return { status: 0 }
+  const firstLine = text =>
+    (text ?? '')
+      .split('\n')
+      .map(l => l.trim())
+      .find(Boolean) ?? ''
+  let report = null
+  try {
+    const json = (r.stdout ?? '').split('\n').find(l => l.trimStart().startsWith('{'))
+    report = json ? JSON.parse(json) : null
+  } catch {}
+  if (!report?.summary || !Array.isArray(report.diagnostics)) {
+    const said = firstLine(r.stderr) || firstLine(r.stdout)
+    return { status: 1, error: `biome exited ${r.status}${said ? `: ${said}` : ''}` }
+  }
+  const blocking = report.diagnostics.filter(
+    d => d?.severity === 'error' && !/^(?:lint|assist)\//.test(d.category ?? '')
+  )
+  if (blocking.length === 0) return { status: 0 }
+  const d = blocking[0]
+  const where = d.location?.path ? ` (${d.location.path})` : ''
+  return {
+    status: 1,
+    error: `biome: ${d.category ?? 'error'}: ${d.message ?? ''}${where}${blocking.length > 1 ? ` and ${blocking.length - 1} more` : ''}`,
   }
 }
 
 /** A question `drizzle-kit generate` asks (a table or column it cannot tell created from renamed). */
-const DRIZZLE_PROMPT = /created or renamed|\? .*(?:rename|create)/i
+const DRIZZLE_PROMPT = /created or renamed|\? .*(?:rename|create)|prompts? require a TTY/i
+/**
+ * An error line. drizzle-kit 0.31 with no terminal prints `Error: Interactive prompts require a
+ * TTY terminal …`, writes no migration and exits 0; any `Error:` line in a run that exited 0 is
+ * taken the same way: not done.
+ */
+const ERROR_LINE = /^\s*(?:\w*Error|error):/
 
 /**
  * The whole upgrade. `self` names this upgrader: `{ version, binDir }` (its release and its
@@ -337,9 +414,13 @@ export function runUpgrade(options) {
   if (compareVersions(target, current) < 0)
     return refuse(`${target} is older than this app's ${current}`)
   // A release tag that moved is refused before anything else is decided, the same version as the
-  // app's included: "already there" is a claim about a commit, not a number.
+  // app's included: "already there" is a claim about a commit, not a number. So is the release a
+  // held file is merged from (`lock.held`): a moved one would offer the file another base.
+  const heldBases = Object.values(lock.lock.held ?? {})
+    .map(r => r?.base)
+    .filter(v => typeof v === 'string' && versions.includes(v))
   if (args.fetch && !options.handedOver) {
-    for (const version of [...new Set([target, current])]) {
+    for (const version of [...new Set([target, current, ...heldBases.sort(compareVersions)])]) {
       const moved = movedTag(mirror, version)
       const clobbered = mirror.fetchFailure?.clobberedTags.includes(version) ?? false
       if (!moved && !clobbered) continue
@@ -348,7 +429,7 @@ export function runUpgrade(options) {
           moved
             ? `this app's mirror of ${repo} holds it at ${moved.held.slice(0, 12)}, and ${repo} now names ${moved.now.slice(0, 12)}`
             : `the fetch from ${repo} would have moved it in this app's mirror, and git refused (${mirror.fetchFailure.lines.find(l => l.includes(version)) ?? 'would clobber existing tag'})`
-        }. A release tag never moves; one that has may not be the kit's release`,
+        }. A release tag never moves; one that has may not be the kit's release${version !== target && version !== current ? ` (a file of this app is held at ${version}, and is merged from it)` : ''}`,
         [
           `ask the kit's maintainers which commit ${version} is; if the move is theirs and meant (a release cut again before it shipped), delete ${mirrorRel} and run the upgrade again${version === current ? `, with --to ${current}` : ''}`,
         ]
@@ -559,7 +640,7 @@ export function summaryLines(plan) {
       ? `Upgrade ${plan.from} (commit ${plan.fromCommit.slice(0, 12)}) → ${plan.to} cut again (commit ${plan.commit.slice(0, 12)})`
       : `Upgrade ${plan.from} → ${plan.to} (commit ${plan.commit.slice(0, 12)})`,
     ...(plan.source?.override ? [`  source: ${plan.source.repo} (--repo, this run only)`] : []),
-    `  packages: ${n(p.swapped, 'changed')}, ${n(p.added, 'added')}, ${n(p.removed, 'removed')}, ${n(p.patched, 'patched')} (re-applied), ${n(p.ejected, 'ejected')} (left alone); files: ${n(p.merged ?? [], 'merged with the app’s edits')}, ${n(p.held ?? [], 'held (conflict)')}`,
+    `  packages: ${n(p.swapped, 'changed')}, ${n(p.added, 'added')}, ${n(p.removed, 'removed')}, ${n(p.patched, 'patched')} (merged), ${n(p.ejected, 'ejected')} (left alone); files: ${n(p.merged ?? [], 'merged with the app’s edits')}, ${n(p.held ?? [], 'held (conflict)')}`,
     `  copied-out originals changed: ${plan.copyOuts.length}`,
     `  scaffold: ${n(s.replaced, 'replaced')}, ${n(s.added, 'added')}, ${n(s.removed, 'removed')}; left alone: ${n(s.changedByApp, 'changed by the app')}, ${n(s.ownSinceBirth, "the app's own since birth")}, ${n(s.deletedByApp, 'deleted by the app')}, ${n(s.appFileThere, 'new where the app has a file')}, ${n(s.skippedSurface, 'of removed parts')}`,
     `  porting notes: ${plan.notes.length}${plan.notes.some(x => x.manual) ? ' (steps for a person)' : ''}; files to write: ${plan.writes.length}`,
@@ -855,12 +936,16 @@ function migrationFiles(root) {
  */
 function readGenerated(root, plan, r, before) {
   const output = r.output ?? ''
-  const asked = output.split('\n').find(l => DRIZZLE_PROMPT.test(l))
-  if (asked || r.timedOut) {
+  const lines = output.split('\n')
+  const asked = lines.find(l => DRIZZLE_PROMPT.test(l))
+  const errored = r.status === 0 ? lines.find(l => ERROR_LINE.test(l)) : undefined
+  if (asked || errored || r.timedOut) {
     plan.database.prompts.push(
       asked
         ? `drizzle-kit generate stopped to ask: ${asked.trim()} Run \`pnpm db:generate\` in a terminal and answer it`
-        : `drizzle-kit generate ran past ${CAPTURE_TIMEOUT_MS / 1000} s and was stopped (most likely waiting on a question). Run \`pnpm db:generate\` in a terminal`
+        : errored
+          ? `drizzle-kit generate exited 0 but printed an error, so no migration may have been written: ${errored.trim()} Run \`pnpm db:generate\` in a terminal`
+          : `drizzle-kit generate ran past ${CAPTURE_TIMEOUT_MS / 1000} s and was stopped (most likely waiting on a question). Run \`pnpm db:generate\` in a terminal`
     )
     return { failed: false }
   }
@@ -869,8 +954,11 @@ function readGenerated(root, plan, r, before) {
     const rel = `${MIGRATIONS_DIR}/${file}`
     plan.database.generated.push({ path: rel })
     let flagged
+    let review = []
     try {
-      flagged = destructiveStatements(readFileSync(path.join(root, rel), 'utf8'))
+      const sql = readFileSync(path.join(root, rel), 'utf8')
+      flagged = destructiveStatements(sql)
+      review = reviewStatements(sql)
     } catch (err) {
       flagged = [
         {
@@ -891,6 +979,9 @@ function readGenerated(root, plan, r, before) {
         why: f.why,
       })
     }
+    for (const f of review) {
+      plan.database.review.push({ path: rel, line: f.line, text: f.text, kind: f.kind, why: f.why })
+    }
   }
   return { failed: false }
 }
@@ -898,15 +989,16 @@ function readGenerated(root, plan, r, before) {
 /**
  * The `format` step: the scaffold files the upgrade wrote, formatted in place by the release's
  * Biome, then their lock hashes taken again, so the next upgrade finds them untouched. The lock is
- * written whole, beside itself, last.
+ * written whole, beside itself, last. A formatter that fails re-hashes nothing. Also run on its own
+ * by `node packages/kit-tools/bin/upgrade.mjs --format-written <files…>`, the step's resume line.
  */
-function formatAndRelock(root, c, formatWritten) {
-  const r = formatWritten(c.files ?? [])
+export function formatAndRelock(root, files, formatWritten) {
+  const r = formatWritten(files)
   if (r.status !== 0) return r
   const read = readLock(root)
   if ('error' in read) return { status: 1, error: read.message }
   const scaffold = { ...(read.lock.scaffold ?? {}) }
-  for (const rel of c.files ?? []) {
+  for (const rel of files) {
     if (!(rel in scaffold) || !existsSync(path.join(root, rel))) continue
     scaffold[rel] = scaffoldHash(rel, readFileSync(path.join(root, rel)))
   }
@@ -978,7 +1070,7 @@ function applyPlan({ root, plan, workDir, rootRel, run, formatWritten, log, warn
     writeState(workDir, state)
     const migrationsBefore = c.id === 'db-generate' ? migrationFiles(root) : []
     const r = c.internal
-      ? formatAndRelock(root, c, formatWritten)
+      ? formatAndRelock(root, c.files ?? [], formatWritten)
       : c.capture
         ? run(c.cmd, c.args, { capture: true })
         : run(c.cmd, c.args)
@@ -993,6 +1085,14 @@ function applyPlan({ root, plan, workDir, rootRel, run, formatWritten, log, warn
     }
     if (r.status !== 0) {
       commands[i].status = `failed (exit ${r.status}${r.error ? `: ${r.error}` : ''})`
+      // The files stay as the upgrade wrote them, their lock hashes too; the item says how to
+      // format and re-hash them once Biome runs.
+      if (c.id === 'format')
+        plan.formatFailed = {
+          files: c.files ?? [],
+          command: commands[i].command,
+          error: r.error ?? null,
+        }
       failed = i
       break
     }
@@ -1008,6 +1108,9 @@ function applyPlan({ root, plan, workDir, rootRel, run, formatWritten, log, warn
   plan.items = planItems(plan)
   for (const d of plan.database.destructive) {
     warn(`  migration ${d.path}:${d.line}: ${d.kind}: ${d.why}`)
+  }
+  for (const d of plan.database.review ?? []) {
+    warn(`  migration ${d.path}:${d.line}: to read: ${d.kind}: ${d.why}`)
   }
   for (const q of plan.database.prompts) warn(`  ${q}`)
   const runInfo = {

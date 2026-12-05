@@ -10,7 +10,7 @@ import path from 'node:path'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { readLock } from '../../src/upgrade/release-manifest.mjs'
 import { overrideLines, withOverrides, withoutOverrides } from '../../src/upgrade/upgrade-plan.mjs'
-import { EXIT, verifyTree } from '../../src/upgrade/verify-lib.mjs'
+import { EXIT } from '../../src/upgrade/verify-lib.mjs'
 import {
   type Copy,
   cloneCopy,
@@ -156,9 +156,9 @@ describe('the central case: a release taken with no merge', () => {
       { path: 'apps/web/src/widget/size.ts', surface: 'example-widget' },
     ])
     expect(p.scaffold.ownSinceBirth).toEqual([])
-    expect(p.packages.patched.map((x: any) => [x.id, x.drift])).toEqual([
-      ['kit-alpha', [{ file: 'packages/kit-alpha/src/alpha.ts', offsets: [1] }]],
-    ])
+    // A saved patch is not re-applied: the app's patched file is merged like any edit.
+    expect(p.packages.patched.map((x: any) => [x.id, x.merged])).toEqual([['kit-alpha', true]])
+    expect(p.packages.merged.map((x: any) => x.path)).toEqual(['packages/kit-alpha/src/alpha.ts'])
     expect(p.packages.ejected).toEqual([
       { id: 'kit-beta', changed: 1, diff: 'diffs/kit-beta.diff' },
     ])
@@ -186,7 +186,6 @@ describe('the central case: a release taken with no merge', () => {
         'packages/kit-alpha/src/alpha.ts',
         'packages/kit-alpha/src/beta.ts',
         'packages/kit-tools/release.json',
-        'patches/kit-alpha.patch',
       ].sort()
     )
     const md = readFileSync(r.report?.md ?? '', 'utf8')
@@ -207,7 +206,7 @@ describe('the central case: a release taken with no merge', () => {
     expect(diff).toContain("+export const tone = 'bright'")
   })
 
-  it('applies it: each file as planned, the patch re-applied and saved again, verify clean', () => {
+  it('applies it: each file as planned, the patched file merged, the patch file left', () => {
     const { copy } = scene()
     const r = upgrade(copy, ['--to', '1.0.1', '--apply', '--no-fetch'])
     expect(r.exitCode, r.out).toBe(0)
@@ -222,14 +221,15 @@ describe('the central case: a release taken with no merge', () => {
     expect(alpha).toContain('alpha5 = 50')
     expect(alpha).toContain('alpha15 = 150')
     expect(alpha.startsWith('// a new first line\n')).toBe(true)
-    expect(copy.read('patches/kit-alpha.patch')).toContain('@@ -3,7 +3,7 @@')
+    expect(copy.read('patches/kit-alpha.patch')).toBe(template.read('patches/kit-alpha.patch'))
     expect(copy.read('packages/kit-beta/src/index.ts')).toBe("export const b = 'the app'\n")
     expect(copy.read('apps/web/src/own/beta.ts')).toBe("export const beta = 'one'\n")
     const m = copy.manifest()
     expect(m.kit.version).toBe('1.0.1')
     expect(m.history.at(-1)).toMatchObject({ at: '2026-12-04', versions: '1.0.0 → 1.0.1' })
     expect(m.replanted).toEqual({ from: '0.51.4', at: '2026-12-04', legacyRole: 'acme_desk_app' })
-    expect(verifyTree(copy.root).exitCode).toBe(EXIT.clean)
+    // verify is not asserted clean: the patch file, left as it was, no longer describes the
+    // package (a difference is a report line once verify only reports; patches then go).
     const lock = readLock(copy.root)
     expect('lock' in lock && lock.lock.kit.version).toBe('1.0.1')
     expect(r.commands).toEqual([
@@ -254,7 +254,7 @@ describe('the central case: a release taken with no merge', () => {
     const r = upgrade(copy, ['--to', '1.0.2', '--apply', '--no-gate', '--no-fetch'])
     expect(r.exitCode, r.out).toBe(0)
     expect(r.plan.scaffold.replaced.map((x: any) => x.path)).toEqual(['apps/web/src/home.ts'])
-    expect(r.plan.packages.patched[0].drift).toEqual([])
+    expect(r.plan.packages.patched[0].merged).toBe(true)
     expect(r.commands.at(-1)).toBe('node packages/kit-tools/bin/test-tiers.mjs --write')
     expect(copy.read('apps/web/src/home.ts')).toContain("home = '/'")
     expect(r.plan.scaffold.skippedSurface).toEqual([

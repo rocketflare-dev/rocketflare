@@ -8,8 +8,9 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
+import { reviewStatements } from '../../src/upgrade/destructive-sql.mjs'
 import { scaffoldHash } from '../../src/upgrade/release-manifest.mjs'
-import { spawnRunner } from '../../src/upgrade/upgrade-run.mjs'
+import { biomeOutcome, spawnRunner } from '../../src/upgrade/upgrade-run.mjs'
 import { type Copy, type Kit, kitRepo, renamedCopy } from './fixtures/upgrade-kit'
 import { upgrade } from './fixtures/upgrade-run'
 
@@ -52,7 +53,7 @@ describe("the scaffold the upgrade wrote, formatted by the release's Biome", () 
     expect(r.exitCode, r.out).toBe(0)
     // Only the text files it wrote, after the install.
     expect(asked).toEqual([['apps/web/src/fresh.ts', HOME]])
-    expect(r.out.indexOf('pnpm install')).toBeLessThan(r.out.indexOf('biome check --write'))
+    expect(r.out.indexOf('pnpm install')).toBeLessThan(r.out.indexOf('--format-written'))
     const lock = JSON.parse(copy.read('.rocketflare.lock.json'))
     for (const rel of [HOME, 'apps/web/src/fresh.ts']) {
       expect(copy.read(rel)).not.toContain("'")
@@ -83,8 +84,47 @@ describe("the scaffold the upgrade wrote, formatted by the release's Biome", () 
       formatWritten: () => ({ status: 1, error: 'node_modules/.bin/biome is not installed' }),
     })
     expect(r.exitCode).toBe(1)
-    expect(r.out).toContain('Stopped: biome check --write failed')
+    expect(r.out).toContain(
+      `Stopped: node packages/kit-tools/bin/upgrade.mjs --format-written ${HOME} failed`
+    )
     expect(r.commands).toEqual(['pnpm install --no-frozen-lockfile'])
+    // Not formatted, so not hashed again: the lock holds the hash of the file as written.
+    const lock = JSON.parse(copy.read('.rocketflare.lock.json'))
+    expect(lock.scaffold[HOME]).toBe(scaffoldHash(HOME, readFileSync(path.join(copy.root, HOME))))
+    expect(r.plan.items.find((i: { kind: string }) => i.kind === 'format-failed')).toMatchObject({
+      files: [HOME],
+      command: `node packages/kit-tools/bin/upgrade.mjs --format-written ${HOME}`,
+    })
+  })
+
+  it("reads Biome's JSON report: a lint finding passes, anything else that stopped it fails", () => {
+    const report = (diagnostics: object[]) =>
+      `${JSON.stringify({ summary: { errors: diagnostics.length }, diagnostics })}\n`
+    expect(biomeOutcome({ status: 0, stdout: '', stderr: '' })).toEqual({ status: 0 })
+    const lint = { severity: 'error', category: 'lint/suspicious/noDebugger', message: 'debugger' }
+    expect(biomeOutcome({ status: 1, stdout: report([lint]), stderr: '' })).toEqual({ status: 0 })
+    const parse = {
+      severity: 'error',
+      category: 'parse',
+      message: 'expected )',
+      location: { path: 'a.ts' },
+    }
+    expect(biomeOutcome({ status: 1, stdout: report([lint, parse]), stderr: '' })).toMatchObject({
+      status: 1,
+      error: 'biome: parse: expected ) (a.ts)',
+    })
+    // A broken biome.json: Biome prints its text diagnostics, no report.
+    expect(
+      biomeOutcome({
+        status: 1,
+        stdout: '',
+        stderr: 'biome.json:2:1 parse\n  × Expected an array\nconfiguration\n',
+      })
+    ).toMatchObject({ status: 1, error: 'biome exited 1: biome.json:2:1 parse' })
+    expect(biomeOutcome({ status: null, error: new Error('spawn EACCES') })).toMatchObject({
+      status: 1,
+      error: 'spawn EACCES',
+    })
   })
 })
 
@@ -128,6 +168,39 @@ describe('drizzle-kit generate in --apply', () => {
       'stopped to ask (an item)'
     )
     expect(readFileSync(r.report?.md ?? '', 'utf8')).toContain('**not generated**')
+  })
+
+  it('a run past the time limit is stopped with every process it started', () => {
+    // The child starts a grandchild that holds the output pipes and outlives it.
+    const run = spawnRunner(process.cwd(), { timeoutMs: 500 })
+    const started = Date.now()
+    const r = run(
+      process.execPath,
+      [
+        '-e',
+        "require('node:child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], { stdio: 'inherit' }); setTimeout(() => {}, 60000)",
+      ],
+      { capture: true }
+    )
+    expect(r.timedOut).toBe(true)
+    expect(Date.now() - started).toBeLessThan(15_000)
+  })
+
+  it('a command that exits leaving a child that holds its pipes does not keep the run waiting', () => {
+    const run = spawnRunner(process.cwd(), { timeoutMs: 60_000 })
+    const started = Date.now()
+    const r = run(
+      process.execPath,
+      [
+        '-e',
+        "require('node:child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], { stdio: 'inherit' }).unref(); console.log('done')",
+      ],
+      { capture: true }
+    )
+    expect(r.status).toBe(0)
+    expect(r.timedOut).toBe(false)
+    expect(r.output).toContain('done')
+    expect(Date.now() - started).toBeLessThan(15_000)
   })
 
   it('a run stopped as stuck is an item too', () => {
@@ -175,5 +248,88 @@ describe('drizzle-kit generate in --apply', () => {
     expect(r.out).toContain(`migration ${migration}:3: ALTER TABLE: drops a column and its data`)
     expect(r.out.split('\n').at(-1)).toMatch(/^\d+ items? left/)
     expect(readFileSync(r.report?.md ?? '', 'utf8')).toContain('**destructive**')
+  })
+
+  it('an additive statement a person should read is a migration-review item', () => {
+    const { kit, copy } = scene()
+    kit.release('1.0.1', {
+      [HOME]: "export const title = 'Rocketflare'\nexport const home = '/s'\n",
+    })
+    const migration = 'apps/web/migrations/0001_kit-1-0-1.sql'
+    const r = upgrade(copy, ['--to', '1.0.1', '--apply'], {
+      respond: line => {
+        if (!line.includes('drizzle-kit')) return undefined
+        writeFileSync(
+          path.join(copy.root, migration),
+          'CREATE TABLE "widgets" ("id" integer);\n--> statement-breakpoint\nCREATE POLICY "open" ON "widgets" USING (true);\n'
+        )
+        return { status: 0, output: '' }
+      },
+    })
+    expect(r.exitCode, r.out).toBe(0)
+    const items = r.plan.items.filter((i: { kind: string }) => i.kind === 'migration-review')
+    expect(items).toEqual([
+      expect.objectContaining({ files: [migration], line: 3, what: 'CREATE POLICY' }),
+    ])
+    expect(items[0].why).toContain('every row')
+    expect(readFileSync(r.report?.md ?? '', 'utf8')).toContain('**to read**')
+  })
+})
+
+describe('the statements of a migration to read (reviewStatements)', () => {
+  const kinds = (sql: string) => reviewStatements(sql).map(f => f.kind)
+  it.each([
+    ['CREATE POLICY "p" ON "t" USING (true)', 'CREATE POLICY', 'every row'],
+    ['CREATE POLICY "p" ON "t" FOR INSERT WITH CHECK (true)', 'CREATE POLICY', 'every row'],
+    [
+      'CREATE POLICY "p" ON "t" AS PERMISSIVE TO "app" USING ("tenant_id" = current_setting(\'app.tenant\')::uuid)',
+      'CREATE POLICY',
+      'permissive',
+    ],
+    ['CREATE POLICY "p" ON "t" AS RESTRICTIVE USING (false)', 'CREATE POLICY', 'restrictive'],
+    ['CREATE RULE "r" AS ON INSERT TO "t" DO INSTEAD NOTHING', 'CREATE RULE', 'rewrites'],
+    [
+      'CREATE TRIGGER "g" AFTER INSERT ON "t" FOR EACH ROW EXECUTE FUNCTION f()',
+      'CREATE TRIGGER',
+      'runs code',
+    ],
+    [
+      'CREATE CONSTRAINT TRIGGER "g" AFTER INSERT ON "t" FOR EACH ROW EXECUTE FUNCTION f()',
+      'CREATE TRIGGER',
+      'runs code',
+    ],
+    ['GRANT SELECT ON "t" TO "app"', 'GRANT', 'privilege'],
+    ['INSERT INTO "t" ("id") VALUES (1)', 'INSERT', 'writes rows'],
+    [
+      'INSERT INTO "t" ("id") VALUES (1) ON CONFLICT ("id") DO UPDATE SET "n" = 2',
+      'INSERT … ON CONFLICT DO UPDATE',
+      'rewrites existing',
+    ],
+    [
+      "DO $$ BEGIN PERFORM dblink_exec('dbname=x', 'DROP TABLE t'); END $$",
+      'DO with a body',
+      'built at run time',
+    ],
+    [
+      "DO $$ BEGIN PERFORM dblink('dbname=x', 'SELECT 1'); END $$",
+      'DO with a body',
+      'built at run time',
+    ],
+  ])('%s', (sql, kind, why) => {
+    const found = reviewStatements(`${sql};`)
+    expect(found.map(f => f.kind)).toEqual([kind])
+    expect(found[0]?.why).toContain(why)
+  })
+
+  it('INSERT … ON CONFLICT DO NOTHING only writes rows', () => {
+    expect(kinds('INSERT INTO "t" VALUES (1) ON CONFLICT DO NOTHING;')).toEqual(['INSERT'])
+  })
+
+  it('a plain table, index or column is not to read; a destructive statement is listed elsewhere', () => {
+    expect(
+      kinds(
+        'CREATE TABLE "t" ("id" integer);\nCREATE INDEX "i" ON "t" ("id");\nALTER TABLE "t" ADD COLUMN "n" text;\nUPDATE "t" SET "n" = 1;\nTRUNCATE "t";\nDELETE FROM "t";\nDO $$ BEGIN EXECUTE \'DROP TABLE t\'; END $$;'
+      )
+    ).toEqual([])
   })
 })

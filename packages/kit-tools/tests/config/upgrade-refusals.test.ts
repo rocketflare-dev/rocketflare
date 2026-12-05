@@ -81,14 +81,13 @@ function refused(copy: Copy, argv: string[]) {
 }
 
 describe('refusals', () => {
-  it('a patch that no longer applies: not refused; the file merged, the conflict held', () => {
+  it('a patched file the release changed on the same lines: not refused; merged, the conflict held', () => {
     const copy = fresh()
     const r = upgrade(copy, ['--to', '1.0.1', '--apply', '--no-fetch'])
     expect(r.exitCode, r.out).toBe(0)
     expect(r.plan.refusals).toEqual([])
-    expect(r.plan.packages.warnings[0].warning).toContain(
-      'patches/kit-alpha.patch does not apply to release 1.0.1'
-    )
+    // The patch is not re-applied: the patched file is the app's edit, merged like any other.
+    expect(r.plan.packages.patched).toMatchObject([{ id: 'kit-alpha', merged: true }])
     // Both changed alpha5: the app's line stands, and the file is held from 1.0.0.
     expect(copy.read('packages/kit-alpha/src/alpha.ts')).toContain('alpha5 = 50\n')
     expect(r.plan.items[0]).toMatchObject({

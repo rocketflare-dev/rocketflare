@@ -11,3 +11,5 @@ export interface Flagged {
 
 export function classifyStatement(statement: Statement): { kind: string; why: string } | null
 export function destructiveStatements(sql: string): Flagged[]
+export function reviewStatement(statement: Statement): { kind: string; why: string } | null
+export function reviewStatements(sql: string): Flagged[]

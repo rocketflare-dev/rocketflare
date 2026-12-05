@@ -25,8 +25,8 @@
  *   app has not changed is the release's, one it changed is merged three ways with the release's
  *   change, and a conflict keeps the app's file and records it in the lock's `held`, merged again
  *   from that release at the next upgrade; a patch the app keeps on the package
- *   (`kit:own plugin-<id> patch`) is carried across as before when it applies, and the files are
- *   merged when it does not;
+ *   (`kit:own plugin-<id> patch`) is not re-applied: the app's files already hold it, so they are
+ *   merged like any other edit, and the patch file is left as it was;
  * - the files that run code are named before `--apply` is offered (`runsCodeEntry`).
  *
  * The scaffold after an upgrade follows the kit's rule: a file still as it was born is replaced; a
@@ -94,7 +94,6 @@ import {
   ignoredWrites,
   notWritable,
   onDiskPath,
-  patchTarget,
   readEntry,
   writeProblem,
 } from '../../upgrade/upgrade-plan.mjs'
@@ -1205,9 +1204,10 @@ export function planPackageUpgrade(input) {
   for (const w of input.api?.warn ?? []) plan.warnings.push(w)
   for (const n of input.api?.note ?? []) plan.notes.push(n)
 
-  // The package: merged file by file, or the patch carried across it.
+  // The package: merged file by file. A saved patch is not re-applied: the app's files already
+  // hold it, so they are edits like any other (a held file, or a direct edit the patch does not
+  // cover, is never written over); the patch file is left as it was.
   const patchFile = path.join(root, PATCHES_DIR, `${pkgId}.patch`)
-  let patchedDigest = null
   const targetEntry = file => ({
     kind: target.source?.modes?.[`${into}/${file}`] === 'exec' ? 'exec' : 'file',
     bytes: readEntry(target.dir, `${into}/${file}`).bytes,
@@ -1230,100 +1230,65 @@ export function planPackageUpgrade(input) {
         hashBytes(Buffer.from(input.base.text ?? '', 'utf8')) !== installed.row.manifest
       )
   )
-  let heldAfter = heldHere
-  let carried = false
-  if (mode === 'patch' && existsSync(patchFile)) {
-    const trial = { from: plan.from, refusals: [] }
-    const patched = baseUsable
-      ? patchTarget(trial, {
-          root,
-          id: pkgId,
-          base: { dir: input.base.dir, manifest: input.base.manifest, version: plan.from },
-          target: {
-            dir: target.dir,
-            manifest: target.manifest,
-            version: plan.to,
-            modes: target.source?.modes,
-          },
-        })
-      : null
-    if (patched) {
-      carried = true
-      for (const [file, e] of patched.files) {
-        const now = readEntry(root, `${into}/${file}`)
-        if (!now || !sameBytes(now.bytes, e.bytes)) put(plan, `${into}/${file}`, e, 'package')
-      }
-      for (const file of patched.deletes)
-        put(plan, `${into}/${file}`, { kind: 'delete' }, 'package')
-      patchedDigest = patched.digest
-      const resaved = patched.patchText !== patched.previousText
-      if (resaved)
-        put(
-          plan,
-          `${PATCHES_DIR}/${pkgId}.patch`,
-          { kind: 'file', bytes: Buffer.from(patched.patchText, 'latin1') },
-          'package'
-        )
-      plan.package.patched = { files: patched.parts, drift: patched.drift, resaved }
-    } else {
-      plan.warnings.push(
-        `${PATCHES_DIR}/${pkgId}.patch ${baseUsable ? `does not apply to ${id} ${plan.to}` : `cannot be carried (the installed release ${plan.from} could not be read again)`}: the package's files were merged one by one instead, and the patch file is left as it was`
-      )
-    }
-  }
-  if (!carried) {
-    const decided = decidePackageFiles({
-      prefix,
-      files: [
-        ...Object.keys(baseFiles),
-        ...Object.keys(targetFiles),
-        ...Object.keys(heldHere).map(rel => rel.slice(prefix.length)),
-      ],
-      base: {
-        version: plan.from,
-        hash: f => baseFiles[f] ?? null,
-        read: f => {
-          if (!(f in baseFiles)) return null
-          if (baseUsable) {
-            const e = readEntry(input.base.dir, `${into}/${f}`)
-            if (e) return { kind: e.kind, bytes: e.bytes }
-          }
-          // No base release to read: the app's own file stands in when it hashes as installed.
-          const mine = readEntry(root, `${into}/${f}`)
-          if (mine && mine.kind !== 'directory' && hashBytes(mine.bytes) === baseFiles[f])
-            return { kind: mine.kind, bytes: mine.bytes }
-          return { unknown: true }
-        },
+  if (mode === 'patch' && existsSync(patchFile))
+    plan.warnings.push(
+      `${PATCHES_DIR}/${pkgId}.patch is no longer re-applied: the package's files were merged with the app's edits one by one, and the patch file is left as it was`
+    )
+  const decided = decidePackageFiles({
+    prefix,
+    files: [
+      ...Object.keys(baseFiles),
+      ...Object.keys(targetFiles),
+      ...Object.keys(heldHere).map(rel => rel.slice(prefix.length)),
+    ],
+    base: {
+      version: plan.from,
+      hash: f => baseFiles[f] ?? null,
+      read: f => {
+        if (!(f in baseFiles)) return null
+        if (baseUsable) {
+          const e = readEntry(input.base.dir, `${into}/${f}`)
+          if (e) return { kind: e.kind, bytes: e.bytes }
+        }
+        // No base release to read: the app's own file stands in when it hashes as installed.
+        const mine = readEntry(root, `${into}/${f}`)
+        if (mine && mine.kind !== 'directory' && hashBytes(mine.bytes) === baseFiles[f])
+          return { kind: mine.kind, bytes: mine.bytes }
+        return { unknown: true }
       },
-      target: {
-        version: plan.to,
-        hash: f => targetFiles[f] ?? null,
-        read: f => (f in targetFiles ? targetEntry(f) : null),
-      },
-      app: f => readEntry(root, `${into}/${f}`),
-      held: heldHere,
-      heldBase: input.heldBase,
-      scratch: input.scratch ?? path.join(tmpdir(), `rf-plugin-merge-${process.pid}`),
-    })
-    for (const w of decided.writes) put(plan, w.path, w.entry, 'package')
-    for (const rel of decided.deletes) put(plan, rel, { kind: 'delete' }, 'package')
-    plan.diffs.push(...decided.diffs)
-    plan.package.merged = decided.merged
-    plan.package.held = decided.conflicts
-    plan.package.kept = [
-      ...decided.keptRemovedByKit.map(f => ({
-        ...f,
-        why: 'removed by the release, changed by the app',
-      })),
-      ...decided.deletedByApp.map(f => ({ ...f, why: 'deleted by the app' })),
-      ...decided.appFileThere.map(f => ({
-        ...f,
-        why: 'new in the release, and the app has its own file there',
-      })),
-    ]
-    for (const n of decided.notes) plan.warnings.push(`${n.path}: ${n.note}`)
-    heldAfter = decided.held
-  }
+    },
+    target: {
+      version: plan.to,
+      hash: f => targetFiles[f] ?? null,
+      read: f => (f in targetFiles ? targetEntry(f) : null),
+    },
+    app: f => readEntry(root, `${into}/${f}`),
+    held: heldHere,
+    heldBase: input.heldBase,
+    scratch: input.scratch ?? path.join(tmpdir(), `rf-plugin-merge-${process.pid}`),
+  })
+  for (const w of decided.writes) put(plan, w.path, w.entry, 'package')
+  for (const rel of decided.deletes) put(plan, rel, { kind: 'delete' }, 'package')
+  plan.diffs.push(...decided.diffs)
+  plan.package.merged = decided.merged
+  plan.package.held = decided.conflicts
+  plan.package.kept = [
+    ...decided.keptRemovedByKit.map(f => ({
+      ...f,
+      why: 'removed by the release, changed by the app',
+    })),
+    ...decided.deletedByApp.map(f => ({ ...f, why: 'deleted by the app' })),
+    ...decided.appFileThere.map(f => ({
+      ...f,
+      why: 'new in the release, and the app has its own file there',
+    })),
+  ]
+  for (const n of decided.notes) plan.warnings.push(`${n.path}: ${n.note}`)
+  for (const m of decided.heldBaseMissing)
+    plan.warnings.push(
+      `${m.path}: held since ${m.base}, which cannot be read (${m.error}), so it was not merged and its record stays at ${m.base}: upgrade from a source that has ${m.base} (the plugin's git repository), or merge it by hand and remove its record from .rocketflare.lock.json held`
+    )
+  const heldAfter = decided.held
   put(
     plan,
     `${into}/${PLUGIN_RELEASE_FILE}`,
@@ -1512,7 +1477,6 @@ export function planPackageUpgrade(input) {
       },
       scaffold,
     })
-    if (patchedDigest) lockRow.patched = patchedDigest
     plan.lockRow = lockRow
     plan.held = heldAfter
     records.set(
@@ -1779,7 +1743,7 @@ export function renderPackagePlan(plan, { label = 'this app', source = null } = 
   if (plan.command === 'upgrade') {
     const p = plan.package
     section('Package', [
-      `${packageDirOf(plan.id)}/  ${p.changed} file(s) changed, ${p.removed} removed${p.patched ? `; your patch carried across${p.patched.drift.length ? ` (moved: ${p.patched.drift.map(d => d.file).join(', ')})` : ''}${p.patched.resaved ? ', re-saved' : ''}` : ''}`,
+      `${packageDirOf(plan.id)}/  ${p.changed} file(s) changed, ${p.removed} removed`,
       ...(p.merged ?? []).map(m => `${m.path}  merged with your edits`),
       ...(p.kept ?? []).map(k => `${k.path}  kept as yours (${k.why})`),
     ])

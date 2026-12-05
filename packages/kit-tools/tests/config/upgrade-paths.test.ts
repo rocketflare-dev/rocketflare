@@ -147,8 +147,9 @@ describe('a patch carried across a release', () => {
     expect(r.exitCode, r.out).toBe(0)
     const after = copy.read('packages/kit-alpha/src/dup.ts')
     expect(after.indexOf('step(50)')).toBeGreaterThan(after.indexOf('// two'))
-    expect(r.plan.packages.patched[0].drift).toEqual([
-      { file: 'packages/kit-alpha/src/dup.ts', offsets: [12] },
+    // The patch is not re-applied: the patched file is merged three ways like any edit.
+    expect(r.plan.packages.merged.map((m: { path: string }) => m.path)).toEqual([
+      'packages/kit-alpha/src/dup.ts',
     ])
   })
 })
@@ -163,6 +164,26 @@ describe('trust', () => {
     gitIn(kit.dir, 'tag', '-f', '1.0.1')
     const r = refused(copy, ['--to', '1.0.1'])
     expect(r.out).toMatch(/release 1\.0\.1's tag moved: this app's mirror of .+ holds it at \w{12}/)
+  })
+
+  it('the tag of a release a file is held at moved upstream: refused, as for the base and target', () => {
+    const alpha = 'packages/kit-alpha/src/alpha.ts'
+    const { kit, copy } = scene()
+    copy.write(alpha, copy.read(alpha).replace('alpha5 = 5', 'alpha5 = 50'))
+    copy.commit('edit alpha5')
+    kit.release('1.0.1', { [alpha]: kit.read(alpha).replace('alpha5 = 5', 'alpha5 = 500') })
+    expect(upgrade(copy, ['--to', '1.0.1', '--apply']).exitCode).toBe(0)
+    expect(JSON.parse(copy.read('.rocketflare.lock.json')).held[alpha].base).toBe('1.0.0')
+    copy.commit('upgrade to 1.0.1 (alpha.ts held at 1.0.0)')
+    kit.release('1.0.2', { 'README.md': '# two\n' })
+    // 1.0.0, the release alpha.ts is held at, is cut again upstream.
+    gitIn(kit.dir, 'checkout', '-q', '1.0.0')
+    kit.write('README.md', '# moved\n')
+    gitIn(kit.dir, 'commit', '-qam', 'moved')
+    gitIn(kit.dir, 'tag', '-f', '1.0.0')
+    gitIn(kit.dir, 'checkout', '-q', '-')
+    const r = refused(copy, ['--to', '1.0.2', '--apply'])
+    expect(r.out).toMatch(/release 1\.0\.0's tag moved: .*a file of this app is held at 1\.0\.0/)
   })
 
   it('a release.json and lock edited together pass verify, and the upgrade names that cause', () => {

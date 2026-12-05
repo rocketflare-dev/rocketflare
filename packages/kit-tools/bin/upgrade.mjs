@@ -5,6 +5,11 @@
  *
  *     pnpm kit:upgrade [--to X.Y.Z] [--apply] [--no-gate] [--no-fetch]
  *     node packages/kit-tools/bin/upgrade.mjs --verify-release <dir>
+ *     node packages/kit-tools/bin/upgrade.mjs --format-written <file…>
+ *
+ * `--format-written <file…>` finishes an applied upgrade's `format` step when it failed: Biome
+ * over those files, then their hashes in `.rocketflare.lock.json` taken again (the resume line
+ * an upgrade that stopped there prints).
  *
  * `--verify-release <dir>` checks a release tree (a checkout at a tag) against its own
  * `release.json`, as an upgrade checks what it fetched: `pnpm kit:release` names it.
@@ -23,7 +28,13 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { listTree, verifyReleaseTree } from '../src/upgrade/release-tree.mjs'
 import { TreeLockBusy, takeTreeLock } from '../src/upgrade/tree-lock.mjs'
-import { EXIT, runUpgrade, UPGRADE_ROOT_ENV } from '../src/upgrade/upgrade-run.mjs'
+import {
+  biomeInPlace,
+  EXIT,
+  formatAndRelock,
+  runUpgrade,
+  UPGRADE_ROOT_ENV,
+} from '../src/upgrade/upgrade-run.mjs'
 
 const TOOLS_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -68,6 +79,23 @@ function main(argv) {
       return EXIT.usage
     }
     return verifyRelease(path.resolve(dir))
+  }
+  if (argv[0] === '--format-written') {
+    const files = argv.slice(1)
+    if (files.length === 0) {
+      console.error('usage: node packages/kit-tools/bin/upgrade.mjs --format-written <file…>')
+      return EXIT.usage
+    }
+    const root = path.resolve(TOOLS_DIR, '..', '..')
+    const r = formatAndRelock(root, files, biomeInPlace(root))
+    if (r.status !== 0) {
+      console.error(`kit:upgrade: the files were not formatted: ${r.error ?? `exit ${r.status}`}`)
+      return EXIT.refused
+    }
+    console.log(
+      `✔ ${files.length} file${files.length === 1 ? '' : 's'} formatted, and their hashes taken again in .rocketflare.lock.json`
+    )
+    return EXIT.ok
   }
   const handedOver = Boolean(process.env[UPGRADE_ROOT_ENV])
   const root = handedOver

@@ -81,8 +81,10 @@ export function mergeFile(dir, { base, ours, theirs, labels = ['this app', 'base
  * that release had none, or `{ error }`).
  *
  * Returns `{ writes: [{ path, entry }], deletes: [path], merged, conflicts, held, deletedByApp,
- * keptRemovedByKit, appFileThere, diffs }`; `held` is the package's records as the upgrade leaves
- * them (every other file's record gone).
+ * keptRemovedByKit, appFileThere, heldBaseMissing, diffs }`; `held` is the package's records as the
+ * upgrade leaves them (every other file's record gone). A held file whose recorded base cannot be
+ * read is not merged at all: the app's file stays, its record keeps its old base, and it is listed
+ * in `heldBaseMissing` (`{ path, base, error }`) so the person can supply that release.
  *
  * @param {{
  *   prefix: string,
@@ -107,6 +109,7 @@ export function decidePackageFiles(input) {
     deletedByApp: [],
     keptRemovedByKit: [],
     appFileThere: [],
+    heldBaseMissing: [],
     notes: [],
     diffs: [],
   }
@@ -119,20 +122,23 @@ export function decidePackageFiles(input) {
     // The base the app's file is merged from: the release it was held at, else the base release.
     let fromVersion = base.version
     let before = base.read(file)
+    const after = target.read(file)
+    const mine = app(file)
     if (record && record.base !== base.version) {
       const got = input.heldBase ? input.heldBase(record.base, rel) : { error: 'not readable' }
       if ('error' in got) {
-        out.notes.push({
-          path: rel,
-          note: `held since ${record.base}, which cannot be read (${got.error}): merged from ${base.version} instead, so a change between the two is not offered again`,
-        })
-      } else {
-        fromVersion = record.base
-        before = got.entry
+        // Merging from a later base would drop every change between the two for good, and a
+        // conflict would move the record forward past them. The app's file stays as it is, its
+        // record at its old base, until that release can be read.
+        if (mine && after && mine.kind !== 'directory' && sameBytes(mine.bytes, after.bytes))
+          continue
+        out.held[rel] = record
+        out.heldBaseMissing.push({ path: rel, base: record.base, error: got.error })
+        continue
       }
+      fromVersion = record.base
+      before = got.entry
     }
-    const after = target.read(file)
-    const mine = app(file)
     const unknownBase = before?.unknown === true
     if (unknownBase) before = null
     const kitDiffPath = `${PACKAGE_DIFFS}/${rel}.diff`

@@ -519,7 +519,7 @@ describe('a patch carried across a plugin release', () => {
     [
       'the release deleted the patched file',
       { 'src/server.ts': null, 'src/other.ts': SERVER },
-      'does not apply',
+      'no longer re-applied',
     ],
   ] as const) {
     it(`not refused, the app's file kept: ${label}`, () => {
@@ -556,7 +556,7 @@ describe('a patch carried across a plugin release', () => {
     })
   }
 
-  it('a hand-edited patch that climbs out of the package is refused before anything is written', () => {
+  it('a hand-edited patch that climbs out of the package reaches nothing: a patch is not re-applied', () => {
     const repo = forgeRepo()
     repo.publish('1.0.0', V100)
     const t = patched(repo, text => text.replace('total = 1', 'total = 2'))
@@ -585,8 +585,11 @@ describe('a patch carried across a plugin release', () => {
       today: '2026-12-04',
       source: { repo: repo.root, commit: null },
     })
-    expect(plan.status).toBe('refused')
-    expect(plan.writes).toEqual([])
+    expect(plan.status).toBe('plan')
+    expect(
+      plan.writes.map((w: any) => w.path).filter((p: string) => !p.startsWith(PKG))
+    ).not.toContain('apps/web/src/evil.ts')
+    expect(plan.writes.map((w: any) => w.path)).not.toContain(`${PKG}/src/server.ts`)
     expect(snapshot(t.root)).toEqual(before)
   })
 
@@ -646,7 +649,7 @@ describe('formats and the release a patch was made on', () => {
       source: { repo: repo.root, commit: null },
     })
     expect(plan.status).toBe('plan')
-    expect(plan.warnings.join('\n')).toContain('could not be read again')
+    expect(plan.warnings.join('\n')).toContain('no longer re-applied')
     // The other repository's bytes reach nothing: the app's edit stands, its README is not used.
     const paths = plan.writes.map((w: any) => w.path)
     expect(paths).not.toContain(`${PKG}/src/server.ts`)

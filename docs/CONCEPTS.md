@@ -3077,7 +3077,7 @@ Take the first level that works. Each step down costs the app more at every upgr
 | --- | --- | --- | --- |
 | **1. Use the public API** | none | nothing | replaces the package |
 | **2. Copy one file out** | `pnpm kit:own <package>/<file> copy-out [--to <path>]` | that one file | replaces the package; writes the original's diff for the app to read |
-| **3. Patch** | `pnpm kit:own <package> patch --reason "…" [--kind fix\|change]`, edit, then `pnpm kit:own <package> patch --save` | a recorded diff, `patches/<package>.patch` | replaces the package, then re-applies the patch; refuses if it no longer applies |
+| **3. Patch** | `pnpm kit:own <package> patch --reason "…" [--kind fix\|change]`, edit, then `pnpm kit:own <package> patch --save` | a recorded diff, `patches/<package>.patch` | merges the patched files like any edit (the patch is not re-applied; the file is left as it was) |
 | **4. Eject** | `pnpm kit:own <package> eject --reason "…"` | the whole package | leaves it alone; writes the kit's diff |
 
 - **1. Use the public API.** Most changes need no ownership at all: a domain's or a plugin's
@@ -3247,8 +3247,8 @@ refusal.
 | Kind | On upgrade |
 | --- | --- |
 | Kit package file the app has not changed | replaced by the target's file (it hashes as the base release lists it) |
-| Kit package file the app changed | merged three ways (`git merge-file`: the base release's file, the app's, the target's) and the clean result written. A conflict keeps the app's file as it is and **holds** it: `.rocketflare.lock.json` `held: { "<path>": { "base": "<release>", "reason": "" } }`, the merge with its markers and the kit's diff under `.upgrade/<version>/diffs/`. A held file is merged from its recorded base at every later upgrade, so each change it missed is offered again; its record goes when it takes a release cleanly. The agent resolves it or writes in `reason` why the app's version stands (`packages/kit-tools/src/upgrade/package-merge.mjs`; `plugin upgrade` applies the same rule to a plugin package) |
-| Patched package | the patch carried across and saved again when it applies (each hunk follows the release's own edit of the file, never searched for); when it does not, the package's files are merged as above and the patch file is left as it was |
+| Kit package file the app changed | merged three ways (`git merge-file`: the base release's file, the app's, the target's) and the clean result written. A conflict keeps the app's file as it is and **holds** it: `.rocketflare.lock.json` `held: { "<path>": { "base": "<release>", "reason": "" } }`, the merge with its markers and the kit's diff under `.upgrade/<version>/diffs/`. A held file is merged from its recorded base at every later upgrade, so each change it missed is offered again; its record goes when it takes a release cleanly. One whose recorded base cannot be read is not merged: the file and its record stay, listed as a `held-base-missing` item. The agent resolves it or writes in `reason` why the app's version stands (`packages/kit-tools/src/upgrade/package-merge.mjs`; `plugin upgrade` applies the same rule to a plugin package) |
+| Patched package | the patch is not re-applied: the app's files already hold it, so they are merged as above, and the patch file is left as it was |
 | Ejected package | left alone; the kit's diff is written for the app to read |
 | Copied-out file | the app's copy left alone; the original's diff is written |
 | Scaffold file the app has not changed | replaced by the target's file in the app's names, when the lock hash and the base release's file (rendered as the rename rendered it) both say it is still the kit's |
@@ -3292,7 +3292,7 @@ hooks (`.husky/`, lefthook, pre-commit), a `package.json` whose `scripts` change
 old and new), `.npmrc` and `pnpm-workspace.yaml`, tool configs (`*.config.ts` and the like),
 `scripts/` and `apps/*/scripts/`, shell scripts, Dockerfiles, compose files and
 `.devcontainer/`, and a wrangler toml whose `[build]` changed. The section is absent when the list
-is empty. Then: plugins, kit packages (merged, kept), patches re-applied, ejected packages, copied-out files whose
+is empty. Then: plugins, kit packages (merged, kept), patched packages, ejected packages, copied-out files whose
 original changed, scaffold replaced, added, removed, changed by the app, own since birth, deleted by
 the app, new files skipped, `.rocketflare.json`, regenerated files, dependencies and overrides,
 database, export changes, the porting notes' steps, and the commands with their state. Every diff it
@@ -4475,8 +4475,8 @@ package runs in the Worker, its scaffold tests and its `package.json` install sc
 machine: pnpm runs a workspace package's `postinstall`), shows each script, and lists the
 third-party dependencies it brings (fetched at the install; `release.json` does not cover them).
 Then `pnpm install`, the test tiers, the toml
-declarations, the generated docs and `plugin check`. `upgrade` replaces the package whole, carries
-a `kit:own plugin-<id> patch` with `patchTarget` (refusing, naming hunks), refuses an ejected one,
+declarations, the generated docs and `plugin check`. `upgrade` replaces the package whole, merges
+the files of a `kit:own plugin-<id> patch` like any edit (the patch is not re-applied), refuses an ejected one,
 and treats the scaffold as `kit:upgrade` does. `remove` deletes the package and the scaffold files
 still as born (and lists any git-ignored file deleted with the folder), unwires, drops the surface
 and lock row, leaves tables and toml blocks; a file the
