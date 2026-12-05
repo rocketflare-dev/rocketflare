@@ -433,6 +433,32 @@ describe('public functions', () => {
     expect(found[0]?.fix).toContain("definePublic('hr'")
   })
 
+  it('passes a pure SQL builder (sync, declared to return SQL), and only that', () => {
+    const root = withPublic(
+      header +
+        "import { type SQL, sql } from 'drizzle-orm'\n" +
+        "import type * as d from 'drizzle-orm'\n" +
+        'export function forReviewSql(tenantId: string): SQL { return sql`x` }\n' +
+        'export const countSql = (id: string): SQL<number> => sql`y`\n' +
+        'export const qualified = (): d.SQL => sql`z`\n' +
+        "export { fromSibling } from './server/sql'\n" +
+        // Not exempt: async, an inferred return type, another type named like it.
+        'export async function asyncSql(): Promise<SQL> { return sql`a` }\n' +
+        'export const inferred = () => sql`b`\n' +
+        'export const notSql = (): SQLite => null as never\n',
+      {
+        'apps/web/src/hr/server/sql.ts':
+          "import { type SQL, sql } from 'drizzle-orm'\nexport function fromSibling(): SQL { return sql`c` }\n",
+      }
+    )
+    const found = unitFindings(root).filter(f => f.kind === 'public-unwrapped')
+    expect(found.map(f => f.problem.match(/'([^']+)' without/)?.[1])).toEqual([
+      'asyncSql',
+      'inferred',
+      'notSql',
+    ])
+  })
+
   it('fails a plugin’s unwrapped published function too, where objects are not read', () => {
     const root = repo({
       'apps/web/src/plugins/orders/index.ts':

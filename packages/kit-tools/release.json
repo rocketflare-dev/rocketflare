@@ -1270,7 +1270,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "0.52.3",
-      "digest": "558dc05beff90eae88bcad41df7d6491504f777cb770fb268ba4c6c04841b5a6",
+      "digest": "5bd25e6702e0334db4c066a7381972a7a9af657b25a08a3e09038e85fd232130",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1397,7 +1397,7 @@
         "src/plugins/internal/surface.d.mts": "04c7a019aef22b9996f4415c5d0857b74600a25553db80fc807cf0bbfd3b001d",
         "src/plugins/internal/surface.mjs": "9ab1e6532e238aff91544ad9f4cfbb774ed154c93617a4a7db4db36a0cc4bb84",
         "src/plugins/internal/units.d.mts": "b1d7e4671a218fd99bc5b57adf47e063f16ed1570dd8584248e6879e0805929f",
-        "src/plugins/internal/units.mjs": "67f4e706a1db3cf4d7f76c84231d427626e51ddf8d0c4254917ae30ac2d24872",
+        "src/plugins/internal/units.mjs": "45ce93f53b3c763d89e237a10681c04d8216d98e3bf53b75335005e68d72153f",
         "src/plugins/package/plugin-package.d.mts": "43188df96cc227140e5cebe53f4171fa8773ad57f508c0bb4e8a1e615878adb5",
         "src/plugins/package/plugin-package.mjs": "98739a4bd7c9c284f970de99b37209c9f4579bbdf15e9be11568709fb426d7c4",
         "src/plugins/plugin-dev.d.mts": "c24f506a54b2a097c9a245b1e39fbdfb97a2b6351eb9bde303c4659c0df965c2",
@@ -1569,7 +1569,7 @@
         "tests/config/ui-bundle-check.test.ts": "a07c6830db11de80a54c9840ae50fdca055d4175645cdbbfba83c9e4951c3ffc",
         "tests/config/ui-lint-lib.test.ts": "b7d54d8d65bc76761b07bffaaddc7f5c7fd3d14e183dda344f9734c99fae7c03",
         "tests/config/unified-diff.test.ts": "a24b448e65232dcb32c38d9a5dc2b01578cf6c40adb6bc6e874e08e2c6d740b6",
-        "tests/config/units-lib.test.ts": "d8e90f0cf0438a21458098ccb2244ed65ca60278181c39dfb70609f9843606fd",
+        "tests/config/units-lib.test.ts": "34a1d1f7e97c91037dd46c949b4feca0db356d4e8cbd9c8aa0bb864261a5753c",
         "tests/config/update-check-lib.test.ts": "a451576345533ab76e15be9769b4c51967f3a20aad72a6bea8b88ea7e4f35f1f",
         "tests/config/upgrade-apply.test.ts": "6a5f019d520313d1bab15d66906661429e9d0b1c648b375cfb9f36ec972ebbb0",
         "tests/config/upgrade-handover.test.ts": "dacef0b27271ef1442548977d8202f1f130512bd88cf5a6ffcdc2013e278518a",
