@@ -1752,6 +1752,27 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   `chat-turn.ts`), `withAgentTrace`, and `recordUsage` under the plugin's `feature`. Its CUSTOM
   events are `<plugin id>.…`, checked at emit time. Tests script the platform model with
   `scriptPlatformChat` (the `AI` binding stub) rather than mocking the resolver.
+- **A unit's one-shot structured call**: `ctx.ai.structured({ promptKey, vars?, input, schema,
+  feature, model?, maxTokens?, ...ModelCallOptions })` (`@rocketflare/kit-sdk/ai`, `UnitAi`) on a
+  route's `RequestCtx`, an event handler's `EventCtx` and a job's `JobCtx` (which names its
+  `tenantId` per call, a job carrying none). One `callStructuredTool` call (one forced
+  `submit_answer` tool; a reply failing `schema` is asked again once, then `StructuredOutputError`)
+  in the context's organisation, outside any agent run. `promptKey` must be registered by an
+  installed unit, and that unit is the one charged (on a route it must also be the answering
+  unit's own); `feature` is `<unit>`, `<unit>:…` or `<unit>.…`. Before any model request, in order:
+  the unit is on for the organisation (404 `domain_unavailable`), the organisation is active (403
+  `tenant_suspended`), a person actor belongs to it (403), the unit's daily cap and the
+  organisation's `AGENT_TENANT_DAILY_COST_USD` are unspent (429 `ai_budget_exceeded`), then
+  `resolveChat` under the call's options (503 `ai_not_configured`) and the prompt (the
+  organisation's override, `appName` / `tenantName` / `vars` filled in). Each model request is one
+  `ai_usage` row as it returns: `domain` the unit, `user_id` the actor's person (null for a system
+  actor), `unit_call = true`, which is what counts it toward the tenant's agent cap beside run
+  rows (`tenantAgentSpendToday`); chat and `streamChat` rows stay out of that sum as before. It is
+  traced as a `structured <feature>` span with the `chat <model>` generation under it: a child of
+  the active span when there is one, else a trace of its own on the context's tracer (tenant,
+  person, tags `[unit, 'structured']`); `privacy: 'strict'` opens both without content. A public
+  mount (`PublicCtx`) has no `ai`. `@testkit/unit`'s `makeRequestCtx` / `makeJobCtx` carry the
+  real one, with a `tracer` option to record its spans.
 - **Agents (D7)**: `POST /api/agents/runs` enqueues (row → Workflow instance → 202); the exclusive
   index dedupes, per (tenant, agent, `agent_runs.concurrency_key`) — the SLOT a run holds: `''`
   for an exclusive agent (one per tenant), a caller's `enqueueRun({ concurrencyKey })` to narrow it
@@ -2022,9 +2043,11 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   answers. The run is `meta.budget.maxTokens` / `maxCostUsd` over `AGENT_RUN_MAX_*` (the meter,
   above). The agent is `meta.budget.dailyCostUsd` / `maxActiveRuns`, across all its runs in one
   tenant. The domain is `defineDomain({ budget: { dailyCostUsd, maxActiveRuns } })`, across every
-  run of the unit's agents and its own `streamChat` turns (`ai_usage.domain`); a plugin declares no
+  run of the unit's agents, its own `streamChat` turns and its `ctx.ai.structured` calls
+  (`ai_usage.domain`); a plugin declares no
   ceiling but can still be given one. The tenant is `AGENT_TENANT_DAILY_COST_USD` and
-  `AGENT_MAX_ACTIVE_RUNS_PER_TENANT`, unchanged. **Ceilings come from code and config; a tenant
+  `AGENT_MAX_ACTIVE_RUNS_PER_TENANT`; its spend also counts units' `ctx.ai.structured` calls
+  (`ai_usage.unit_call`). **Ceilings come from code and config; a tenant
   admin may only lower them**: one `budget_overrides` row per (tenant, `agent` | `domain`, key)
   (`tenantIsolation()`), set through `/api/budget-overrides` (`manage AiConfig`; a value above the
   ceiling — the code's cap, and the tenant's above it — is 400 `budget_above_ceiling`) or Settings
@@ -4410,7 +4433,10 @@ the repository, not by any licence record.
 `startAgentRun`'s `idempotencyKey` is forever per (tenant, agent, key) — there is no expiry, so a
 plugin that wants to re-run the same work later must vary the key. `RequestCtx.startAgentRun` has
 no batch form (`POST /api/agents/runs/batch` has no unit-route twin), and `makeRequestCtx` checks
-none of the person gates (the request does: test them with `request(...)`). `streamChat` stores no turn (the plugin owns
+none of the person gates (the request does: test them with `request(...)`). `ctx.ai.structured`
+checks no permission of its own: the route's `guard` (or the mount's) decides who may cause the
+call, and a job or a system actor's event may call it in any organisation it names, as its other
+writes may; it has no streamed or batch form, and no per-person cap. `streamChat` stores no turn (the plugin owns
 its history and sends it back), has no feedback thumbs (its STATE_SNAPSHOT says `feedback: false`),
 no summary of a trimmed history and no daily cost cap; a CUSTOM name a TOOL refuses still reaches
 the model as that tool's error result before the run ends. Header items get no overflow menu: on a

@@ -47,6 +47,7 @@ import {
   seesAllRows,
 } from '@rocketflare/kit-core/http/middleware/internal/permissions'
 import { paginated } from '@rocketflare/kit-core/http/pagination'
+import type { Tracer } from '@rocketflare/kit-core/observability/internal/tracer'
 import { createLogger, type Logger } from '@rocketflare/kit-core/observability/logger'
 import {
   type Actor,
@@ -68,7 +69,7 @@ import { createFakeWorkflowStep } from '@rocketflare/kit-platform-cloudflare/tes
 import type { AccessScope } from '@rocketflare/kit-sdk/access'
 import { agentRunStarter } from '@rocketflare/kit-sdk/agent-runs'
 import type { ToolCtx } from '@rocketflare/kit-sdk/ai'
-import { toolCtx } from '@rocketflare/kit-sdk/ai'
+import { toolCtx, unitAi } from '@rocketflare/kit-sdk/ai'
 import type { EmailCtx } from '@rocketflare/kit-sdk/email'
 import { emailCtx } from '@rocketflare/kit-sdk/email'
 import { tenantEmitter } from '@rocketflare/kit-sdk/emit'
@@ -141,6 +142,11 @@ interface BaseOptions {
    * system actor of `unit`, as a run nobody requested acts.
    */
   actor?: Actor
+  /**
+   * The invocation's tracer — what `ctx.ai.structured` opens its spans on. Default none (the
+   * no-op): pass a recording one to assert on the spans a handler's model call leaves.
+   */
+  tracer?: Tracer
 }
 
 /** What the background and tool builders accept: the unit whose work the context is. */
@@ -378,6 +384,19 @@ export function makeRequestCtx(options: RequestCtxOptions): FakeRequestCtx {
     scope,
     groups,
     realtime,
+    // The REAL call: the app's units, chain, budgets and ledger, on the test database.
+    ai: unitAi(
+      {
+        db,
+        config,
+        platform,
+        units,
+        actor,
+        ...(options.tracer && { tracer: options.tracer }),
+        ...(options.unitId !== undefined && { unitId: options.unitId }),
+      },
+      options.tenantId
+    ),
 
     // Lazily imported for the same reason the real adapter does it: `@rocketflare/kit-sdk/access` composes the
     // visibility registry by reading the plugin barrel. These are the REAL helpers over the real
@@ -599,6 +618,7 @@ export function makeJobCtx(options: BackgroundCtxOptions): FakeJobCtx {
       units: testHost.units,
       contracts: testHost.contracts,
       actor: backgroundActor(options),
+      ...(options.tracer && { tracer: options.tracer }),
     }),
     options.startAgentRun
   )
