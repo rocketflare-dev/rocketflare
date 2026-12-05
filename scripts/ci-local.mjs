@@ -576,6 +576,7 @@ async function main() {
 
   if (!opts.keep) {
     rmSync(scratch, { recursive: true, force: true })
+    if (readdirSync(SCRATCH_BASE).length === 0) rmSync(SCRATCH_BASE, { recursive: true })
     spawnSync('git', ['worktree', 'prune'], { cwd: ROOT })
     if (started) {
       spawnSync('docker', ['compose', '-f', COMPOSE_FILE, '--profile', 'neon', 'down', '-v'], {
