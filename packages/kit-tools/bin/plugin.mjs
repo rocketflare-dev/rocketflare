@@ -103,6 +103,8 @@ import {
   isolationEvidenceFollowing,
   isVendored,
   jsonKeyLine,
+  KIT_CRONS,
+  kitCronsIn,
   licenceTerms,
   manifestCrons,
   manifestPathProblems,
@@ -753,7 +755,7 @@ function restoreWranglerTomls(prefixes) {
 
 /**
  * Cron expressions no plugin upgrade or removal may take out of the tomls besides the kit's own
- * (`KIT_CRONS`) and other plugins' (their manifests): those the kit's toml carries at the release
+ * (`kitCronsIn`, the kit units of this checkout) and other plugins' (their manifests): those the kit's toml carries at the release
  * this host records, and any of `candidates` an app domain's source names — a domain has no
  * manifest, its expression is a key of its `scheduledTasks`, so a quoted literal is the record.
  */
@@ -786,9 +788,16 @@ function tomlCrons(text) {
 
 /** The crons a plugin stops declaring, net of everything that still needs them. */
 function cronsToDrop(host, before, after, others) {
-  const candidates = droppedCrons(before, after, { others })
+  // The kit's crons as THIS checkout's kit units declare them (a patched unit's included), not
+  // the list the kit shipped: a copy that moved the sweep keeps its own expression.
+  const kitCrons = kitCronsIn(REPO_ROOT) ?? KIT_CRONS
+  const candidates = droppedCrons(before, after, { others, kitCrons })
   if (candidates.length === 0) return []
-  return droppedCrons(before, after, { others, protectedCrons: protectedCrons(host, candidates) })
+  return droppedCrons(before, after, {
+    others,
+    kitCrons,
+    protectedCrons: protectedCrons(host, candidates),
+  })
 }
 
 function writeWranglerTomls(routed) {

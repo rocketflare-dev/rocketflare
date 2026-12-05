@@ -10,6 +10,7 @@ import {
   droppedCrons,
   isSubHourlyCron,
   KIT_CRONS,
+  kitCronsIn,
   manifestCrons,
   pruneCrons,
   subHourlyCronProblem,
@@ -40,6 +41,10 @@ describe("the kit's own crons", () => {
       .map(key => read(kitFile(key)))
       .join('\n')
     for (const c of KIT_CRONS) expect(units, c).toContain(`'${c}'`)
+  })
+
+  it('are what the kit units declare: the fallback list and the read of the packages agree', () => {
+    expect(kitCronsIn(REPO_ROOT)).toEqual([...KIT_CRONS].sort())
   })
 })
 

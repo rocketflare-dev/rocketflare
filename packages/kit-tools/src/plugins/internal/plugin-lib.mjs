@@ -1542,11 +1542,97 @@ export function pruneWorkerFirst(text, dropped) {
 // ---------------------------------------------------------------- crons
 
 /**
- * The kit's own `[triggers] crons`: the nightly prune and the hourly agent-run sweep. No plugin
- * upgrade or removal takes one out of a toml, whatever a plugin manifest once declared.
- * `tests/kit-only/cron-rules.test.ts` keeps it equal to the kit's tomls.
+ * The kit's own `[triggers] crons` as the kit ships them: the nightly prune and the hourly
+ * agent-run sweep. Only the FALLBACK for a checkout with no kit packages to read: what a plugin
+ * upgrade or removal keeps is {@link kitCronsIn}, the expressions the kit units in THIS checkout
+ * declare, so a copy that patched a kit unit's schedule keeps its own and not this list.
+ * `tests/kit-only/cron-rules.test.ts` keeps it equal to the kit's tomls and to `kitCronsIn`.
  */
 export const KIT_CRONS = Object.freeze(['0 4 * * *', '16 * * * *'])
+
+/**
+ * The keys of every `scheduledTasks: { '<cron>': [...] }` object literal in `source`: the cron
+ * expressions a unit's source declares. Read by bracket matching, so a nested object's keys are
+ * not taken for the unit's.
+ */
+export function scheduledTaskKeys(source) {
+  const text = String(source)
+  const out = []
+  for (const m of text.matchAll(/\bscheduledTasks\s*:\s*\{/g)) {
+    let depth = 0
+    // Whether the next string at depth 1 sits where a key does: right after `{` or `,`.
+    let keyPosition = false
+    for (let i = m.index + m[0].length - 1; i < text.length; i++) {
+      const ch = text[i]
+      if (ch === '/' && text[i + 1] === '/') {
+        i = text.indexOf('\n', i)
+        if (i === -1) break
+        continue
+      }
+      if (ch === '/' && text[i + 1] === '*') {
+        i = text.indexOf('*/', i + 2)
+        if (i === -1) break
+        i += 1
+        continue
+      }
+      if (/\s/.test(ch)) continue
+      if (ch === "'" || ch === '"' || ch === '`') {
+        const close = text.indexOf(ch, i + 1)
+        if (close === -1) break
+        if (depth === 1 && keyPosition && /^\s*:/.test(text.slice(close + 1)))
+          out.push(text.slice(i + 1, close).trim())
+        keyPosition = false
+        i = close
+        continue
+      }
+      if (ch === '{' || ch === '[' || ch === '(') depth += 1
+      else if (ch === '}' || ch === ']' || ch === ')') {
+        depth -= 1
+        if (depth === 0) break
+      }
+      keyPosition = depth === 1 && (ch === '{' || ch === ',')
+    }
+  }
+  return out
+}
+
+/**
+ * The cron expressions the kit's own units declare in the checkout at `repoRoot`: every
+ * `scheduledTasks` key in `packages/kit-*\/src/` (the sealed packages a copy carries, a patched
+ * one as patched). Null when the checkout holds no kit packages, so a caller falls back to
+ * {@link KIT_CRONS}. Never a plugin's or a domain's: those have their own records.
+ */
+export function kitCronsIn(repoRoot) {
+  // Tooling and test fixtures, not units the Worker runs.
+  const NOT_UNITS = ['kit-tools', 'kit-testkit']
+  const packages = path.join(repoRoot, 'packages')
+  let dirs
+  try {
+    dirs = fs
+      .readdirSync(packages, { withFileTypes: true })
+      .filter(e => e.isDirectory() && e.name.startsWith('kit-') && !NOT_UNITS.includes(e.name))
+      .map(e => path.join(packages, e.name, 'src'))
+      .filter(d => fs.existsSync(d))
+  } catch {
+    return null
+  }
+  if (dirs.length === 0) return null
+  const found = new Set()
+  const visit = dir => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (e.name === 'node_modules') continue
+      const full = path.join(dir, e.name)
+      if (e.isDirectory()) visit(full)
+      else if (/\.tsx?$/.test(e.name) && !/\.(test|d)\.tsx?$/.test(e.name)) {
+        const text = fs.readFileSync(full, 'utf8')
+        if (!text.includes('scheduledTasks')) continue
+        for (const key of scheduledTaskKeys(text)) found.add(key)
+      }
+    }
+  }
+  for (const d of dirs) visit(d)
+  return [...found].sort()
+}
 
 /** The expressions a manifest's `crons` declare (a string, or `{ cron }`). */
 export const manifestCrons = m =>
@@ -1581,15 +1667,20 @@ export function subHourlyCronProblem(expression) {
 /**
  * The crons a plugin release stopped declaring that no one else still needs: what `before`
  * declared and `after` does not (`after` null = the plugin is being removed), less any expression
- * another installed unit declares (`others`: their manifests), the kit owns, or `protectedCrons`
+ * another installed unit declares (`others`: their manifests), the kit owns (`kitCrons`: what the
+ * checkout's kit units declare, {@link kitCronsIn}; {@link KIT_CRONS} when not given), or `protectedCrons`
  * names (the kit's toml at its release, an app domain's expressions). A shared expression stays
  * while anybody still runs a task on it.
  */
-export function droppedCrons(before, after, { others = [], protectedCrons = [] } = {}) {
+export function droppedCrons(
+  before,
+  after,
+  { others = [], protectedCrons = [], kitCrons = KIT_CRONS } = {}
+) {
   const keep = new Set([
     ...manifestCrons(after),
     ...others.flatMap(manifestCrons),
-    ...KIT_CRONS,
+    ...kitCrons,
     ...protectedCrons,
   ])
   return [...new Set(manifestCrons(before))].filter(c => !keep.has(c))

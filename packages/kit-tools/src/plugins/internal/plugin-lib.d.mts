@@ -219,8 +219,12 @@ export function awaitsReprovision(text: string): boolean
 export function settleReprovision(text: string, prefixes: readonly string[]): string
 /** `run_worker_first` without the patterns of `dropped` API prefixes (one kept for a kit path). */
 export function pruneWorkerFirst(text: string, dropped: string[]): { text: string; removed: string[] }
-/** The kit's own `[triggers] crons`; never removed by a plugin upgrade or removal. */
+/** The kit's own `[triggers] crons` as shipped: the fallback when no kit package can be read. */
 export const KIT_CRONS: readonly string[]
+/** The cron keys of every `scheduledTasks` object literal in a unit's source. */
+export function scheduledTaskKeys(source: string): string[]
+/** The crons the kit units under `packages/kit-*\/src` declare; null with no kit packages. */
+export function kitCronsIn(repoRoot: string): string[] | null
 /** The expressions a manifest's `crons` declare. */
 export function manifestCrons(manifest: unknown): string[]
 /** Does a five-field cron fire more often than once an hour (any minute field but one value)? */
@@ -231,7 +235,11 @@ export function subHourlyCronProblem(expression: string): { problem: string; fix
 export function droppedCrons(
   before: unknown,
   after: unknown,
-  options?: { others?: unknown[]; protectedCrons?: readonly string[] }
+  options?: {
+    others?: unknown[]
+    protectedCrons?: readonly string[]
+    kitCrons?: readonly string[]
+  }
 ): string[]
 /** `[triggers] crons` without the `dropped` entries. */
 export function pruneCrons(text: string, dropped: readonly string[]): { text: string; removed: string[] }
