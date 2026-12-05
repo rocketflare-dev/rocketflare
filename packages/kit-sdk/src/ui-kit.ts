@@ -19,6 +19,8 @@
  * of the same function come to look like two different functions. One path.
  */
 
+import { type UiContracts, useContracts } from '@rocketflare/kit-ui/kit-ui'
+
 export type { ApiRequestOptions } from '@rocketflare/kit-ui/api/api-client'
 /** Every request goes through this: `credentials: 'include'`, the shared error envelope, and a
  * `schema` option that parses the response with the same contract the server validated with. */
@@ -146,5 +148,16 @@ export {
   useNavigationEntries,
 } from '@rocketflare/kit-ui/hooks/useNavigationEntries'
 export { useFeature, usePermissions } from '@rocketflare/kit-ui/hooks/usePermissions'
+/**
+ * The app's roles as a page needs them: the label of a stored role key (an added role's included;
+ * a role the app no longer has reads as its key), and the app's role contracts — every role with
+ * its rank and label, and the schemas of what an invitation (`assignableRoleSchema`) or an identity
+ * provider (`idpRoleSchema`) may give. A page offering a role picks from these, never from a list of
+ * the kit's role names: an app adds roles (`docs/ROLES.md` §5).
+ */
+export { useRoleLabel } from '@rocketflare/kit-ui/hooks/useRoleLabel'
+export function useRoleContracts(): UiContracts['roles'] {
+  return useContracts().roles
+}
 /** A page may also want the wiring vocabulary — a guard on a sub-route, say. */
 export type { NavGuard } from './ui-wiring'

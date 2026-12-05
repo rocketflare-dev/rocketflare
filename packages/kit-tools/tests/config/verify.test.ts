@@ -529,6 +529,18 @@ describe('in the kit repository', () => {
     expect(text).toContain('This is the kit repository: release.json must describe this tree.')
     expect(text).not.toContain('kit:own')
   })
+
+  it('reports a plugin package folder the release does not have, without a record of its own', () => {
+    // What `pnpm plugin convert` writes in a kit checkout used as a plugin host.
+    const t = sealedTree({ app: null })
+    t.write('packages/plugin-orders/package.json', '{ "name": "@acme/plugin-orders" }\n')
+    const report = verifyTree(t.root)
+    expect(report.exitCode).toBe(EXIT.differences)
+    expect(differences(report)).toEqual(['unknown-package packages/plugin-orders'])
+    expect(report.plugins).toEqual([
+      { id: 'orders', package: 'plugin-orders', version: null, state: 'unknown' },
+    ])
+  })
 })
 
 describe('the command', () => {
