@@ -324,6 +324,8 @@ export function verifyTree(root, options = {}) {
     const entry = { id, ...extra, state, files: Object.keys(tree).length }
     if (state === 'patched') {
       entry.patch = existsSync(path.join(root, PATCHES_DIR, `${id}.patch`)) ? 'saved' : 'none'
+      // Files the release does not list: a saved patch adds them, and check 2 holds each to it.
+      entry.added = Object.keys(tree).filter(file => !(file in shipped.files)).length
     }
     entry.differences =
       state === 'patched'
@@ -758,7 +760,16 @@ export function renderReport(report) {
       `kit:verify: ${plural(n, 'difference')} in ${plural(counted.length, 'sealed package')} from ${release} (${scope}).`
     )
   }
-  if (ejected.length + appOwned.length > 0) lines.push('')
+  const patched = report.packages.filter(
+    p => p.state === 'patched' && p.patch === 'saved' && p.differences.length === 0
+  )
+  if (ejected.length + appOwned.length + patched.length > 0) lines.push('')
+  for (const pkg of patched) {
+    const added = pkg.added ? `, ${plural(pkg.added, 'file')} of them added by it` : ''
+    lines.push(
+      `${pkg.id}: patched, the release plus ${PATCHES_DIR}/${pkg.id}.patch (${plural(pkg.files, 'file')}${added})`
+    )
+  }
   for (const pkg of ejected) lines.push(`${pkg.id}: ejected, the app's own (not checked)`)
   for (const pkg of appOwned) {
     lines.push(

@@ -3002,6 +3002,12 @@ and in CI. What it reads differs:
   `pnpm test` and `pnpm gate` print it in one line. `TEST_SEALED_PACKAGES=<id>[,<id>…]|all` adds
   sealed packages for one run. The tsconfig includes and Biome's skip list say the same thing in
   writing (`node packages/kit-tools/bin/test-tiers.mjs --write` rewrites them; `kit:own` runs it).
+  Because they run in apps, they read the app's own facts (its test ports, its `replanted`
+  record, its folders, its sealed files as its patches leave them); a claim true only of the kit
+  repository is a kit-only test.
+- **`kit:verify` over a patched package** holds the package to the release plus its saved patch,
+  file by file, a file the patch adds included (the release does not list it; the patch does). It
+  prints one line per patched package with its file count and how many of them the patch adds.
 - **Biome** lints the scaffold and owned packages only: a sealed package is skipped, so the app's
   lint settings cannot fail files it may not edit.
 - **An owned package's tests can fail where the app removed a unit they test** (a patched kit-ai
