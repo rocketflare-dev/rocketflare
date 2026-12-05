@@ -55,8 +55,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
 
-      # Repository hygiene, not an app check, so it is not a gate step: the full history, so a
-      # secret committed and then removed is still caught. The binary directly (the marketplace
+      # Repository hygiene, not an app check, so it is not a gate step: the full history of the
+      # commit checked (not every branch), so a secret committed and then removed is still caught. The binary directly (the marketplace
       # action needs a licence for org repos).
       - name: gitleaks
         shell: bash
@@ -68,6 +68,6 @@ jobs:
             "https://github.com/gitleaks/gitleaks/releases/download/v8.24.3/gitleaks_8.24.3_linux_x64.tar.gz"
           echo "$GITLEAKS_SHA256  $gitleaks_tgz" | sha256sum --check --strict
           tar -xzf "$gitleaks_tgz" -C "$RUNNER_TEMP" gitleaks
-          "$RUNNER_TEMP/gitleaks" git --redact --exit-code 1 --verbose .
+          "$RUNNER_TEMP/gitleaks" git --redact --exit-code 1 --verbose --log-opts="--full-history HEAD" .
 
       - run: pnpm gate
