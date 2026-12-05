@@ -72,13 +72,16 @@ const realishOrUrl = v => (/^[a-z][a-z0-9+.-]*:\/\/|^[^/]+@[^:]+:/i.test(v) ? v 
 
 /**
  * A 0.x upgrade not finished in the copy's checkout: a plan its `--apply` wrote that `--continue`
- * has not recorded, or an untracked reject. Lines, empty when none.
+ * has not recorded, or an untracked reject. Lines, empty when none. A plan for a release below the
+ * copy's recorded `version` is a hop the copy has since gone past: an upgrader up to 0.51.3 marked
+ * no plan continued, so a copy that upgraded often keeps several, all finished.
  */
-function upgradeInFlight(root) {
+function upgradeInFlight(root, version) {
   const found = []
   const work = path.join(root, '.upgrade', 'work')
   if (existsSync(work)) {
     for (const d of readdirSync(work)) {
+      if (version && /^\d+\.\d+\.\d+$/.test(d) && compareVersions(d, version) < 0) continue
       const file = path.join(work, d, 'plan.json')
       if (!existsSync(file)) continue
       try {
@@ -190,7 +193,7 @@ export function runChecks(options) {
   pass('copy', `a 0.x copy, ${prov.data.app?.slug ?? '?'}`)
   if (!atLeast(prov.version, FIRST_PIN)) {
     fail('pin', `${copy.main} is on ${prov.version ?? 'an unknown release'}, below ${FIRST_PIN}`, [
-      `upgrade within 0.x first with the app's own upgrader: \`pnpm kit:upgrade --to 0.52.3 --apply\` on ${copy.main}, then merge it`,
+      `upgrade within 0.x first with the app's own upgrader on ${copy.main}: \`pnpm kit:upgrade --apply\` aims a 0.x app at the newest 0.x release; then merge it`,
       `a replant starts from ${FIRST_PIN} or later, whose migrations are 1.0's`,
     ])
   } else pass('pin', `${copy.main} is on ${prov.version}`)
@@ -211,7 +214,7 @@ export function runChecks(options) {
       'commit or stash them; the replant reads main, but a clean tree keeps its starting point plain',
     ])
   } else pass('clean', 'the checkout is clean')
-  const inFlight = upgradeInFlight(copy.root)
+  const inFlight = upgradeInFlight(copy.root, prov.version)
   if (inFlight.length) {
     fail('upgrade', 'a 0.x upgrade is not finished', [
       ...inFlight.map(l => `  ${l}`),

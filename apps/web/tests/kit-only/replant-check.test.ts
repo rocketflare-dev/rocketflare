@@ -38,6 +38,20 @@ describe('replant check', () => {
     expect(snapshot(copy.root)).toBe(before)
   })
 
+  it('passes a copy whose finished hops left plans an older upgrader never marked continued', () => {
+    const { copy } = world.freshCopy()
+    for (const hop of ['0.44.1', '0.45.0']) {
+      mkdirSync(path.join(copy.root, '.upgrade/work', hop), { recursive: true })
+      writeFileSync(
+        path.join(copy.root, '.upgrade/work', hop, 'plan.json'),
+        JSON.stringify({ applied: { conflicted: [] } })
+      )
+    }
+    const r = replant(['check', copy.root, '--kit', world.kit.dir])
+    expect(r.code, r.out).toBe(0)
+    expect(r.out).toContain('✔ upgrade: no 0.x upgrade in flight')
+  })
+
   const cases: [string, (c: Copy, kit: string) => string[] | undefined, RegExp][] = [
     [
       'a folder inside the repository',
@@ -78,7 +92,7 @@ describe('replant check', () => {
       manifest(m => {
         m.kit.version = '0.40.0'
       }, 'old'),
-      /below 0\.51\.0[\s\S]*kit:upgrade --to 0\.52\.3/,
+      /below 0\.51\.0[\s\S]*kit:upgrade --apply` aims a 0\.x app at the newest 0\.x release/,
     ],
     [
       'a name the rename does not take',
