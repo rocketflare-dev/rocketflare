@@ -732,6 +732,37 @@ describe('the assembly convert writes for a plugin of the mounts shape', () => {
     expect(text(plan, `${D}/ui.ts`)).toContain('export const deltaSettingsTabs = ')
   })
 
+  it('moves a mount name the engine re-exports from its mount into the assembly', () => {
+    const root = fixture('', "\nexport { DELTA_GUARD } from './routes'\n")
+    write(
+      `${D}/ui/routes.ts`,
+      "import { lazy } from 'react'\n\nconst Page = lazy(() => import('./pages/DeltaPage'))\n\nexport const DELTA_GUARD = { feature: 'delta' }\nexport const deltaSettingsTabs = () => [Page]\n"
+    )
+    const plan = planConvert(root, 'delta')
+    expect(plan.assembly.halves.map(h => h.kind)).toEqual(['server', 'ui'])
+    expect(text(plan, `${DP}/src/ui/index.ts`)).not.toContain('DELTA_GUARD')
+    expect(text(plan, `${D}/ui.ts`)).toContain('export const DELTA_GUARD = ')
+  })
+
+  it('imports and exports a re-exported mount name when the mount stays', () => {
+    const root = fixture('', "\nexport { DELTA_GUARD } from './routes'\n")
+    write(
+      `${D}/ui/routes.ts`,
+      "import { lazy } from 'react'\n\nconst Page = lazy(() => import('./pages/DeltaPage'))\n\nexport const DELTA_GUARD = { feature: 'delta' }\nexport const deltaSettingsTabs = () => [Page]\n"
+    )
+    // A page reading the mount keeps it a file of its own.
+    write(
+      `${D}/ui/pages/DeltaPage.tsx`,
+      "import { DELTA_GUARD } from '../routes'\n\nexport default function DeltaPage() {\n  return DELTA_GUARD ? null : null\n}\n"
+    )
+    const plan = planConvert(root, 'delta')
+    expect(plan.assembly.halves.map(h => h.kind)).toEqual(['server', 'ui'])
+    expect(text(plan, `${DP}/src/ui/index.ts`)).not.toContain('DELTA_GUARD')
+    const assembly = text(plan, `${D}/ui.ts`)
+    expect(assembly).toMatch(/import \{[^}]*DELTA_GUARD[^}]*\} from '\.\/ui\/routes'/)
+    expect(assembly).toContain('export { DELTA_GUARD }')
+  })
+
   it('leaves the half when another file reads the name the engine passes on', () => {
     const root = fixture('', '\nexport { deltaSettingsTabs }\n')
     write(

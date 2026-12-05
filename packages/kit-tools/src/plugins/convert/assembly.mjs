@@ -294,11 +294,32 @@ function planHalf(kind, ctx) {
       `\`${unit}\` names nothing its mount exports in a slot \`${half.helper}\` fills`
     )
 
-  // The engine passing a mount name on (`export { GUARD }`): the assembly exports it instead, so
-  // the statement goes — unless another file of the plugin imports that name from the engine.
+  // The engine passing a mount name on (`export { GUARD }`, or `export { GUARD } from './routes'`):
+  // the assembly exports it instead, so the statement goes — unless another file of the plugin
+  // imports that name from the engine.
   const reexported = []
+  const reexportDecls = []
   for (const s of program.body) {
-    if (s.type !== 'ExportNamedDeclaration' || s.source || s.declaration) continue
+    if (s.type !== 'ExportNamedDeclaration' || s.declaration) continue
+    if (s.source) {
+      if (probeFrom(engine.from, s.source.value) !== mount) continue
+      reexportDecls.push(s)
+      for (const e of s.specifiers) {
+        const local = e.local.name ?? e.local.value
+        const exported = e.exported.name ?? e.exported.value
+        if (exported !== local)
+          throw new Unsafe(`${engine.from} re-exports \`${local}\` under another name`)
+        if (!fromMount.has(local))
+          fromMount.set(local, {
+            imported: local,
+            local,
+            type: s.exportKind === 'type' || e.exportKind === 'type',
+          })
+        reexported.push(local)
+      }
+      removals.push({ ...declarationSpan(text, s), text: '' })
+      continue
+    }
     const names = s.specifiers.map(e => e.local.name ?? e.local.value)
     if (!names.some(n => fromMount.has(n))) continue
     if (!names.every(n => fromMount.has(n)))
@@ -414,7 +435,10 @@ function planHalf(kind, ctx) {
 
   // The mount: inlined, read through, or imported as it is.
   const file = assemblyPath(kind, id)
-  const others = mountImporters(mount, ctx, { engine, mountDecls })
+  const others = mountImporters(mount, ctx, {
+    engine,
+    mountDecls: [...mountDecls, ...reexportDecls],
+  })
   const mountText = texts.get(mount)
   const mountParsed = typeof mountText === 'string' ? parse(mount, mountText) : null
   const reexports = mountParsed ? pureReexports(mountParsed.program) : null
