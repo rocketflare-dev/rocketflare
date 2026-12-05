@@ -342,7 +342,9 @@ the CLI command `<id>`; skills `<id>` / `<id>-<what>`; AG-UI CUSTOM events `<id>
   REQUESTER may read, never a `tenantId` it chose). A tool that writes is offered on
   `ToolCtx.can('manage', YOUR_SUBJECT)`, never on `scope.bypass`, which is row visibility.
   `ToolCtx.requester` (`{ userId, role, isAdmin, groups, domainRoles? }`, null with nobody behind the run) is
-  the caller's own role and groups, already resolved — scope by it, never query for them. A tool
+  the caller's own role and groups, already resolved — scope by it, never query for them.
+  `ToolCtx.units` is the app's units: a tool reading a registry other units fill passes the
+  context to `extensions(ctx, key)`. A tool
   that fetches a URL declares a source rule (`egressGuard: { urlInput: 'url', urlFrom: ['user',
   '<search tool>'] }`) and the KIT refuses or asks for any URL the person did not write and the
   search did not return; a tool that sends only to a provider the organisation contracted records

@@ -332,7 +332,7 @@
     "@rocketflare/kit-sdk/ai#ToolAuthorization": "1a705cf59480",
     "@rocketflare/kit-sdk/ai#ToolCallInfo": "4ff92c710599",
     "@rocketflare/kit-sdk/ai#ToolCallToAuthorize": "01c7c1960595",
-    "@rocketflare/kit-sdk/ai#ToolCtx": "80e97bfc4d6f",
+    "@rocketflare/kit-sdk/ai#ToolCtx": "b29e5f11ea24",
     "@rocketflare/kit-sdk/ai#ToolLoopCheckpoint": "baf5fb1e8222",
     "@rocketflare/kit-sdk/ai#ToolLoopExhaustion": "4ecb4a6fa79c",
     "@rocketflare/kit-sdk/ai#ToolLoopResult": "2260b1472322",

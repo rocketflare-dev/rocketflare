@@ -1086,7 +1086,7 @@
     "kit-sdk": {
       "name": "@rocketflare/kit-sdk",
       "version": "0.52.3",
-      "digest": "c1b073ba61e7b2f9f1a52d830700e7873a954545031fdfaaf4f24a6d4c688774",
+      "digest": "4dac9f895711ca4c4c15e9641469eafe29ed828157b84b51c41178aac9b5e3c8",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "hono": "4.13.16",
@@ -1106,7 +1106,7 @@
         "package.json": "0f8aab6ad07ad4421e394cfce470fcf79207de71c2dee1cc15f766ff4e7ef571",
         "src/access.ts": "d742015c404fc36dd1de7d0ac6f9bd3f3ac507a08fbd9787d1b64248a36d64e9",
         "src/agent-runs.ts": "492f679f161003bb8036d12e5816a8780dba3f2abb1b5e8dc9d5ebfeb15ccb27",
-        "src/ai.ts": "f6a9c6ea70914a2cf8f239f292941a2cf5968833b0d49efa0ff561ae59b1a0cf",
+        "src/ai.ts": "fcfdea4a7909f5722271ac11958bab6601ff586e05c71a32cc0d40ba2fb8dbfd",
         "src/assembly.ts": "1fa73fd5205a770d527648a17ba32729152f5af4092a879829ca695af89f5504",
         "src/auth.ts": "47ad03425ab06ca8e4f3ccde90a208e1ff8940fa8adf1479aa1cb123801b1b05",
         "src/chat.ts": "bd46c0859d284649500d8bad2f61c7c870e2468c21f4a66325444e0ca832300c",
@@ -1135,7 +1135,7 @@
         "src/upload-targets.ts": "57d3491805eab88baaf863bef42e3597844449803548462320a989b14b44fdd4",
         "src/uploads.ts": "a466f41cffb093612ae73012d3390243d0f613430039f4e392a3dce359ea8905",
         "src/workflow.ts": "b63eb110e2b380ec46b33226dc1abd03ce06ac7eff28c2908add0e54fc095730",
-        "tests/api/context-forms.test.ts": "6574682162436b14f1ec6acdf4eb49e0279bc65c404053e947b67ec73ed0c21f",
+        "tests/api/context-forms.test.ts": "b83b333c4cb3ebaaf4eafe050b9ce826ac71bbf2b25efae8047c3d6a677157d9",
         "tests/api/knowledge-search-tool.test.ts": "a5f9d49a196b7ffc36321ff14b70ba992aebdd8ce9440d4a54c8e60288b32d88",
         "tests/api/plugin-agent-runs.test.ts": "1d49dd9f46b7aee2c0d022f5a90f88a2d6ef7639a248fd33ef75c2373fdad73b",
         "tests/api/plugin-events.test.ts": "809a3e274d060d813d3288fa06b31927fc06f6b58f59d1c9d92723e5dcd99d01",
@@ -1293,7 +1293,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "0.52.3",
-      "digest": "b28ec1f9c407eb806e9d8f9da9b5cb8bb8f02bd1a8287f870c34da786d7d5e07",
+      "digest": "e505ea0c9c7b885e1891316d489c6185ee5dffe48a3becaae6f639bae882bba7",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1314,7 +1314,7 @@
       "files": {
         "CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
         "README.md": "b0e03925551e33fd6d0f6b27be759fa183c3a5ff0687c7914b08b7b61a124ea3",
-        "api.json": "bbba0ab422ff6db99b358092d47971b177ba08eb3e4e1130cefd8cfb1515a564",
+        "api.json": "018cfc3ce77fd40f766bba45da2152694a74dbf1d0d355f739c7d150d80d18b5",
         "bin/bootstrap.mjs": "e8409d239556ae5a3b5bda98c379ed50c2e274fa3214d32d533e76c809125e39",
         "bin/bootstrap.sh": "e2c77f9e93c677c25b0ec27c847f733dc49cfd34070bcd87df69886b299e22dd",
         "bin/bundle.mjs": "0dd8fa5fb1430e867cb53beaaa72b2677ba81f2d552fdcb50a31e153d35db8a4",
@@ -1901,7 +1901,7 @@
     "plugin-example-feature": {
       "name": "@rocketflare/plugin-example-feature",
       "version": "0.52.3",
-      "digest": "b66272185b10814fb1b5293d7a5e659739917df89e5ae4a543337a07768fd55e",
+      "digest": "fd7ef4c7c7426b15a5ade87db9fe6d8a7aa9196a810e91e4a87717b9bdc208b1",
       "dependencies": {
         "@tanstack/react-query": "5.105.1",
         "drizzle-orm": "0.45.4",
@@ -1915,7 +1915,7 @@
         "CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
         "README.md": "92210050fe7d4612b6f54201005a85e3755bb12f18cf138bbe7719500e48ec51",
         "package.json": "6bfb39885d92418e1a3b224eb63a40cd4eaea483e9e992e879e4f6a40db1192f",
-        "plugin.json": "60e3e90013d3c21b1dee311bd8888c59d8e599cbca671ce94deae50b7f87e9ea",
+        "plugin.json": "73ceb30502a383d8048b432c0dc2a770a524bb36db2dc553652267e290f87eef",
         "scaffold/apps/cli/src/plugins/example-feature/index.ts": "ea1d6dd95c7b3cad7d8518682f87504b47cb5497f72785548a0774886b6faa4a",
         "scaffold/apps/web/src/plugins/example-feature/api/public.ts": "707aa1d52aa81c3b1bb4e3843be3476f8623a192717f37c200772c1a71ce5594",
         "scaffold/apps/web/src/plugins/example-feature/api/routes.ts": "3b50f68756d21c3f1470ec71d98d88f3103d9e893685cfefa352bc76411a5533",

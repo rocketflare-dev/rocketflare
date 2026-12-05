@@ -228,7 +228,7 @@
     "@/plugins/api#ToolCallInfo": { "kind": "interface", "hash": "4ff92c710599", "refs": [] },
     "@/plugins/api#ToolCallParams": { "kind": "interface", "hash": "8866172926eb", "refs": [] },
     "@/plugins/api#ToolCallToAuthorize": { "kind": "interface", "hash": "01c7c1960595", "refs": [] },
-    "@/plugins/api#ToolCtx": { "kind": "interface", "hash": "80e97bfc4d6f", "refs": ["AbilityCheck","AccessScope","Actor","Database","MembershipRole","PluginBindings","PluginConfig","PluginPlatform","StorageService","ToolRequester"] },
+    "@/plugins/api#ToolCtx": { "kind": "interface", "hash": "b29e5f11ea24", "refs": ["AbilityCheck","AccessScope","Actor","Database","MembershipRole","PluginBindings","PluginConfig","PluginContext","PluginPlatform","StorageService","ToolRequester"] },
     "@/plugins/api#ToolLoopCheckpoint": { "kind": "interface", "hash": "baf5fb1e8222", "refs": ["ChatMessage","TokenUsage"] },
     "@/plugins/api#ToolLoopExhaustion": { "kind": "type", "hash": "4ecb4a6fa79c", "refs": [] },
     "@/plugins/api#ToolLoopResult": { "kind": "interface", "hash": "2260b1472322", "refs": ["ChatMessage","InterruptRequest","StopReason","TokenUsage","ToolLoopExhaustion"] },

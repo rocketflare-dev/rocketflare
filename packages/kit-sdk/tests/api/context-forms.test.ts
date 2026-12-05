@@ -102,6 +102,13 @@ describe('toolCtx', () => {
     expect(toolCtx(withNone).platform.converter).toBeNull()
     expect(toolCtx(withNone).platform.ai).toBe(base.platform.ai)
   })
+
+  it('hands a tool the run’s units, which extensions reads', () => {
+    const raw = makeAgentToolContext({ db, tenantId: crypto.randomUUID() })
+    const tool = toolCtx(raw)
+    expect(tool.units).toBe(raw.units)
+    expect(extensions(tool, 'no-unit-contributes-this')).toEqual([])
+  })
 })
 
 function never(): never {

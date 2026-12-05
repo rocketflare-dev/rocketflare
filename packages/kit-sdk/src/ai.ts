@@ -262,6 +262,12 @@ export interface ToolCtx {
   /** Admin-level inside this unit (a global admin always is); `false` with no requester. */
   isUnitAdmin: boolean
   /**
+   * The app's units, as the run was handed them: what a tool reading a registry other units fill
+   * passes to `extensions(ctx, key)` (the analytics plugin's cube tools compile every contributed
+   * cube), and what `listAgents(ctx)` reads.
+   */
+  units: PluginContext['units']
+  /**
    * Who the tools act for: the chatting person, the MCP client's person, or the run's actor (its
    * requester while they still hold access, else its unit's system actor). Pass it on to what
    * records (`recordActivityAs`) or reads as the caller (`searchKnowledgeAs`). Read it; never build
@@ -322,6 +328,7 @@ export function toolCtx(raw: AgentToolContext): ToolCtx {
       : once(() => tenantFeatures(ctx.db, ctx.cfg, ctx, ctx.scope.tenantId)),
     requester: ctx.requester ?? null,
     ...unitRoleFor(ctx),
+    units: ctx.units,
     // Set on every context the kit builds for tools that run; the public actor stands in for a
     // hand-built one that names nobody (`actorOrPublic`).
     actor: actorOrPublic(ctx.actor),

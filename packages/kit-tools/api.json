@@ -1745,7 +1745,7 @@
       "ToolAuthorization": "1a705cf59480",
       "ToolCallInfo": "4ff92c710599",
       "ToolCallToAuthorize": "01c7c1960595",
-      "ToolCtx": { "hash": "80e97bfc4d6f", "refs": ["@rocketflare/kit-contracts/org/tenants#MembershipRole","@rocketflare/kit-sdk/access#AccessScope","ToolRequester","@rocketflare/kit-sdk/auth#AbilityCheck","@rocketflare/kit-sdk/types#Actor","@rocketflare/kit-sdk/types#Database","@rocketflare/kit-sdk/types#PluginBindings","@rocketflare/kit-sdk/types#PluginConfig","@rocketflare/kit-sdk/types#PluginPlatform","@rocketflare/kit-sdk/types#StorageService"] },
+      "ToolCtx": { "hash": "b29e5f11ea24", "refs": ["@rocketflare/kit-contracts/org/tenants#MembershipRole","@rocketflare/kit-sdk/access#AccessScope","ToolRequester","@rocketflare/kit-sdk/auth#AbilityCheck","@rocketflare/kit-sdk/types#Actor","@rocketflare/kit-sdk/types#Database","@rocketflare/kit-sdk/types#PluginBindings","@rocketflare/kit-sdk/types#PluginConfig","@rocketflare/kit-sdk/types#PluginContext","@rocketflare/kit-sdk/types#PluginPlatform","@rocketflare/kit-sdk/types#StorageService"] },
       "ToolLoopCheckpoint": { "hash": "baf5fb1e8222", "refs": ["@rocketflare/kit-contracts/ai/chat#TokenUsage","ChatMessage"] },
       "ToolLoopExhaustion": "4ecb4a6fa79c",
       "ToolLoopResult": { "hash": "2260b1472322", "refs": ["@rocketflare/kit-contracts/ai/chat#TokenUsage","ChatMessage","InterruptRequest","StopReason","ToolLoopExhaustion"] },
