@@ -208,8 +208,12 @@ const recorded = (host: string, file: string) =>
     .version
 
 describe('plugin upgrade over a copy that edited the plugin', () => {
+  // The copy the first case leaves (rejects pending) is the one the second finishes: one install
+  // and one apply between them, so each case runs two commands.
+  let host = ''
+
   it('merges, keeps conflicts and still-imported files, and never loses an edit', () => {
-    const host = editedCopy('apply')
+    host = editedCopy('apply')
     // A neighbour that fails `plugin check` (its anchor is gone): not this upgrade's failure.
     const manifest = JSON.parse(read(host, '.rocketflare.json'))
     const orders = manifest.surfaces.find((s: { id: string }) => s.id === 'orders')
@@ -237,17 +241,17 @@ describe('plugin upgrade over a copy that edited the plugin', () => {
     expect(doc.removedButImported).toEqual([
       { path: `${P}/api/settings.ts`, importers: [`${P}/server/uses-settings.ts`] },
     ])
-    const prose = run(host, ['upgrade', 'orders', '--to', '1.1.0'])
-    const listed = /files\s+(\d+) changed in the release:\n((?:\s+\d+\s+.+\n)+)/.exec(prose.out)
-    expect(listed, prose.out).not.toBeNull()
+
+    const up = run(host, ['upgrade', 'orders', '--to', '1.1.0', '--apply', '--allow-dirty'])
+    expect(up.status, up.out).toBe(4)
+    // The prose plan the apply prints adds up too.
+    const listed = /files\s+(\d+) changed in the release:\n((?:\s+\d+\s+.+\n)+)/.exec(up.out)
+    expect(listed, up.out).not.toBeNull()
     const sum = [...(listed?.[2] ?? '').matchAll(/^\s+(\d+)\s/gm)].reduce(
       (a, m) => a + Number(m[1]),
       0
     )
     expect(sum).toBe(Number(listed?.[1]))
-
-    const up = run(host, ['upgrade', 'orders', '--to', '1.1.0', '--apply', '--allow-dirty'])
-    expect(up.status, up.out).toBe(4)
     // (b) both changes in the merged file; the conflict keeps the app's line, the release's
     // change is in the reject.
     expect(read(host, `${P}/server/merge.ts`)).toBe(
@@ -266,7 +270,10 @@ describe('plugin upgrade over a copy that edited the plugin', () => {
     expect(existsSync(path.join(host, `${P}/api/old.ts`))).toBe(false)
     expect(existsSync(path.join(host, `${P}/api/settings.ts`))).toBe(true)
     expect(recorded(host, '.rocketflare.json')).toBe('1.0.0')
+  })
 
+  it('finishes with --continue: both records stamped, the audit the plugin’s own', () => {
+    expect(host, 'the first case left a copy').not.toBe('')
     // Resolved by hand, then finished.
     write(host, `${P}/server/clash.ts`, lines(12, { 6: 'export const line6 = "app+release"' }))
     rmSync(path.join(host, `${P}/server/clash.ts.rej`))
