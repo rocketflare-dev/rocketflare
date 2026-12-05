@@ -43,11 +43,13 @@ Run each without `--apply`, show the person the plan (the table, the counts), ap
    URL). Without it the plugins' files are "not compared" and an edit the app made to a plugin is
    missed. Show the summary table and its "Agent items (estimate)" row: what the loop takes in
    from the inventory, one item per edited kit file, changed test, guidance file to review and
-   plugin edit. The rewriter adds about one item per own import of something 1.0 moved or sealed
+   edit to a kit example plugin (edits to a published plugin are counted apart: they wait for its
+   next upgrade), plus one item for the own files at a former kit path, if any. The rewriter adds about one item per own import of something 1.0 moved or sealed
    (the rehearsal: 57 estimated, 18 import items on top).
 3. `plant <app> --apply --install`: the branch `replant/<version>` in a new worktree, the 1.0 tree
    in the app's names. Then `pnpm kit:verify` in the worktree must be clean.
-4. `carry <worktree>` then `--apply`: the mechanical carries, one commit per seam.
+4. `carry <worktree>` then `--apply`: the mechanical carries, one commit per seam (a seam with
+   nothing to write is recorded in the next seam's commit).
 5. From here, `next <worktree>` says what is left: `guidance`, `tests`, `rewrite`, then
    `plugins`, each run as a plan first. `rewrite --apply` leaves its writes uncommitted: `next`
    shows them as the item `phase:rewrite`; read the diff, then close it. `plugins` takes the same
