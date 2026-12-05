@@ -10,7 +10,7 @@
     {
       "id": "web-knowledge",
       "repo": "https://github.com/rocketflare-dev/rocketflare-plugins.git",
-      "ref": "web-knowledge-v3.18.0",
+      "ref": "web-knowledge-v3.18.1",
       "subdir": "plugins/web-knowledge"
     }
   ]
