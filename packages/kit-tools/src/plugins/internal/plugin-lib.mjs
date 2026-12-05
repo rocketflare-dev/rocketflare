@@ -1539,6 +1539,48 @@ export function pruneWorkerFirst(text, dropped) {
   }
 }
 
+// ---------------------------------------------------------------- removals
+
+/** The source files whose imports {@link importersOf} reads. */
+const IMPORTING_FILE = /\.(?:[cm]?[jt]sx?)$/
+
+/**
+ * Which of `targets` (repo-relative files an upgrade is about to remove) something in `files`
+ * still imports: `Map<target, importer[]>`, only the targets with an importer. `read(file)` gives
+ * a file's text as the upgrade will leave it (null: skip it). A specifier is resolved as the
+ * boundary check resolves one (`resolveSpecifier`: relative, `@/`, `@rocketflare/shared/`), with
+ * or without its extension, and `x/index` as `x`. A file that cannot be parsed is skipped: the
+ * gate reports it on its own.
+ */
+export function importersOf(targets, files, read) {
+  const key = rel => normaliseModulePath(rel.replace(/\.[cm]js$/, '.js'))
+  const wanted = new Map(targets.map(t => [key(t), t]))
+  const stems = [...new Set(targets.map(t => path.posix.basename(t).replace(/\.[^.]+$/, '')))]
+  const out = new Map()
+  for (const file of files) {
+    if (!IMPORTING_FILE.test(file) || targets.includes(file)) continue
+    const text = read(file)
+    if (text == null) continue
+    const source = String(text)
+    // `x/index.ts` is imported as `x`: the folder's name is the stem to look for.
+    if (!stems.some(stem => source.includes(stem === 'index' ? '/' : stem))) continue
+    let specifiers
+    try {
+      specifiers = importSpecifiers(source, file)
+    } catch {
+      continue
+    }
+    for (const { specifier } of specifiers) {
+      const resolved = resolveSpecifier(file, specifier)
+      if (!resolved) continue
+      const target = wanted.get(key(resolved))
+      if (!target) continue
+      out.set(target, [...new Set([...(out.get(target) ?? []), file])])
+    }
+  }
+  return out
+}
+
 // ---------------------------------------------------------------- crons
 
 /**

@@ -3542,13 +3542,28 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   tomls. DO migration tags `plugin-<id>-vN` are append-only. A file the new release no longer
   ships (deleted, or moved: a move is a delete and an add) is REMOVED by `upgrade --apply` when it
   is unchanged since install (its bytes the installed release's, as `add` wrote them, translated
-  and formatted), and the directories it leaves empty go with it; one the app changed is listed and
-  left in place, never deleted. The plan shows both lists (`--json`: `removed`,
-  `removedButEdited`). By the same test, a file the release CHANGES is replaced whole with the
-  target's bytes when it is unchanged since install (`replaced`), so an app that edited nothing
-  upgrades with no reject even when the release's bytes are not formatted as `add` leaves them;
-  only a file the app changed is patched. The anchor is never patched: it is written from the
-  target's `rocketflare-plugin.json` and formatted, exactly as `add` writes it. A mirror fetches
+  and formatted) AND nothing in the app, as the upgrade leaves it, still imports it; the
+  directories it leaves empty go with it. One the app changed, or one the app's code imports, is
+  listed and left in place, never deleted. The plan shows the lists (`--json`: `removed`,
+  `removedButEdited`, `removedButImported` with each file's importers). By the same test, a file
+  the release CHANGES is replaced whole with the target's bytes when it is unchanged since install
+  (`replaced`), so an app that edited nothing upgrades with no reject even when the release's
+  bytes are not formatted as `add` leaves them. A file the app changed is **merged three ways**
+  (`git merge-file`: base the installed release's file, ours the app's, theirs the new release's,
+  both releases' in the app's names and formatted as `add` formats): a clean merge is written
+  (`merged`), one already holding the release's change is left (`alreadyMerged`), and a conflict
+  keeps the app's file — for code the hunks that fit are applied and the rest go to `<file>.rej`;
+  for a skill file or a note, the file stays as the app's with the release's diff in
+  `<file>.rej` (`conflicts`). The same holds for the plugin's skills under `.claude/skills/` and
+  its notes under `docs/plugins/<id>/upgrades/` (an app records its own plugin edits in
+  `unreleased.md`): a file the app changed is never overwritten. The plan lists every file the
+  release changed once, by what the upgrade does with it, and the counts add up (`--json`:
+  `counts`). A surface recorded in both `.rocketflare.json` and the sidecar is stamped in both. The
+  audit an apply ends with is `plugin check <id>`: another plugin's failure is counted in its
+  scope line, never this command's exit status. When the declarations writer cannot run, the
+  warning lists exactly the crons, bindings and vars missing from both tomls and why it failed.
+  The anchor is never patched: it is written from the target's `rocketflare-plugin.json` and
+  formatted, exactly as `add` writes it. A mirror fetches
   the remote's branches onto its own heads (`+refs/heads/*:refs/heads/*`, set on every fetch), so
   `--to <branch>` reads the branch where it is now, and a ref naming both a tag and a branch at
   different commits is refused (pass `refs/tags/<x>` or `refs/heads/<x>`). `upgrade --rehearse
@@ -4243,8 +4258,9 @@ the kit later starts declaring too is still the plugin's to remove. Public mount
 on the client IP — a sender behind a shared egress shares one bucket; `verifyState` has no replay ledger — a token is reusable until it
 expires, so a plugin whose callback must run once records that itself; an ingested document's
 upsert reads the previous row before writing, so two racing re-ingests of a FILE may leave one
-replaced original behind in R2; a plugin skill edited in place is overwritten by the next
-`plugin upgrade` (copy it to a skill of your own first), and `check` validates a skill's name and
+replaced original behind in R2; a plugin skill edited in place is merged with the next
+`plugin upgrade`'s change, and a conflict leaves a `*.rej` to resolve by hand (a skill of your own
+never conflicts), and `check` validates a skill's name and
 description, not what it says — a stale command in a SKILL.md is caught only by reading it.
 The catalogue reads only the two published repositories (a third-party plugin is installed by URL
 and listed nowhere; `PLUGIN_CATALOGUES` replaces the list but does not extend it), describes a

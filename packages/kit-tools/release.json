@@ -1270,7 +1270,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "0.52.3",
-      "digest": "e9cd39d4fd5b7ae6a261e592dfa774b2c43e993285871b497b868c064cf7992b",
+      "digest": "558dc05beff90eae88bcad41df7d6491504f777cb770fb268ba4c6c04841b5a6",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1316,7 +1316,7 @@
         "bin/plugin-api-doc.mjs": "af530121c4d35f4b654e5577b3729c60d7a7a8ae4bfd31348aba346d2957dbad",
         "bin/plugin-builds.mjs": "7a68a6c173b2e20a45eb84116decf3fdd4d6e964e562af962d01bc5e6f1de522",
         "bin/plugin-convert.mjs": "ad6dfe153e27c979b221968e45788e5ff7d6803087cf0b765a1a0ab560f32d36",
-        "bin/plugin.mjs": "4830cdc0b1e67f92ac7e5cf3149fe70b220f7f3f904860d06f278b2a51ddbc3b",
+        "bin/plugin.mjs": "ab70fa2574d02ad0d4838970d7f040fe931243b4e29e0b55d3b6d2cb77d4f583",
         "bin/provision.ts": "ce46c9285b0095747c3b9c54aa528de41ad8e0f6f8198ab83782bc5ecc66fe9b",
         "bin/release-check.d.mts": "0a081d94569843669cab826ee293a09f68230cde81d08fe113875699989cbe5d",
         "bin/release-check.mjs": "683c710ccbde6d7709282cd503e0366793b49ed0a4a6fbab3e348f1e68fd4205",
@@ -1392,8 +1392,8 @@
         "src/plugins/internal/api-table.mjs": "035cc1059fabf5c70738fa1833d660ec776ddebad6f7bf2e3db345e4428c7ac0",
         "src/plugins/internal/examples-lib.d.mts": "fd16e6e6b12659d470afa17212fe6c9bf0c8e7a5a20f5f7499ea04310c55da39",
         "src/plugins/internal/examples-lib.mjs": "cbf41a5763dd6e1f39f7ad512a399f98efdcf7ea0436affd6d908ca3cc6046b8",
-        "src/plugins/internal/plugin-lib.d.mts": "2a44a11c7fd8b500336736c0891e094a90e23d13537a222ff49e7e1693a23265",
-        "src/plugins/internal/plugin-lib.mjs": "0adab51e54a1debf724102981d2e1f798317c64a87dc6a105102c07e6a01b371",
+        "src/plugins/internal/plugin-lib.d.mts": "0922d7abbd30abe1c0cdad044bf553ddfd3e56b74f47ec5063df10c5c05c8049",
+        "src/plugins/internal/plugin-lib.mjs": "d7bed9f87f5fa5f64298a9579d39cfd5bc09aa380cd81ec8be7f03032c0ecaa5",
         "src/plugins/internal/surface.d.mts": "04c7a019aef22b9996f4415c5d0857b74600a25553db80fc807cf0bbfd3b001d",
         "src/plugins/internal/surface.mjs": "9ab1e6532e238aff91544ad9f4cfbb774ed154c93617a4a7db4db36a0cc4bb84",
         "src/plugins/internal/units.d.mts": "b1d7e4671a218fd99bc5b57adf47e063f16ed1570dd8584248e6879e0805929f",

@@ -282,6 +282,7 @@
     "kit-tools/./plugins/internal/plugin-lib#hostFileRoots": { "kind": "function", "tier": "kit-internal", "hash": "e59e754e9fe1", "refs": [] },
     "kit-tools/./plugins/internal/plugin-lib#hostFileTarget": { "kind": "function", "tier": "kit-internal", "hash": "bf34adc1aa0c", "refs": ["HostFile"] },
     "kit-tools/./plugins/internal/plugin-lib#imagesBindingProblems": { "kind": "function", "tier": "kit-internal", "hash": "8d35ce3da279", "refs": [] },
+    "kit-tools/./plugins/internal/plugin-lib#importersOf": { "kind": "function", "tier": "kit-internal", "hash": "55bd8065323e", "refs": [] },
     "kit-tools/./plugins/internal/plugin-lib#isAppOwnedPath": { "kind": "function", "tier": "kit-internal", "hash": "df597a287ddc", "refs": [] },
     "kit-tools/./plugins/internal/plugin-lib#isPluginFile": { "kind": "function", "tier": "kit-internal", "hash": "6c2ad5efb37d", "refs": [] },
     "kit-tools/./plugins/internal/plugin-lib#isPluginRegistryFile": { "kind": "function", "tier": "kit-internal", "hash": "6c2ad5efb37d", "refs": [] },

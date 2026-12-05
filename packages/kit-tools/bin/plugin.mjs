@@ -99,6 +99,7 @@ import {
   hasBarrelLine,
   hostFileProblems,
   imagesBindingProblems,
+  importersOf,
   isAppOwnedPath,
   isolationEvidenceFollowing,
   isVendored,
@@ -246,6 +247,7 @@ import {
 } from '../src/upgrade/internal/upgrade-lib.mjs'
 import { kitPackageIds } from '../src/upgrade/release-manifest.mjs'
 import { TreeLockBusy, takeTreeLock } from '../src/upgrade/tree-lock.mjs'
+import { createFilePatch } from '../src/upgrade/unified-diff.mjs'
 import { biomeFormatter } from '../src/upgrade/upgrade-plan.mjs'
 import { verifyTree } from '../src/upgrade/verify-lib.mjs'
 
@@ -537,7 +539,7 @@ export const USAGE = `usage: node packages/kit-tools/bin/plugin.mjs <command> [o
 
 Exit 0 ok · 1 error · 2 usage · 3 unreachable with no cached mirror · 4 applied with rejects ·
 5 no ${PLUGIN_MANIFEST_FILE} at the source · 6 a requirement is unmet · 7 the target path exists ·
-8 applied, but the tree fails \`plugin check\`.`
+8 applied, but the plugin fails \`plugin check <id>\` (another plugin's failures are reported, not this exit).`
 
 /** A member as `--accept-changed` names it, and as the API table keys it: `<entry>#<name>`. */
 const ACCEPTED_MEMBER_RE = /^[^\s#,]+#[^\s#,]+$/
@@ -964,6 +966,21 @@ function dropSurface(host, id) {
     written.push(host.manifestPath)
   }
   return written
+}
+
+/**
+ * Every record of plugin `id`, the one in effect first: the sidecar's (`--local`, gitignored) and
+ * the committed manifest's. `[{ file, raw, entry }]`, `raw` the parsed file to write back.
+ */
+function surfaceRecords(host, id) {
+  const records = []
+  for (const file of [host.sidecarPath, host.manifestPath]) {
+    if (!file || !existsSync(file)) continue
+    const raw = JSON.parse(readFileSync(file, 'utf8'))
+    const entry = (raw.surfaces ?? []).find(s => s.id === id)
+    if (entry) records.push({ file, raw, entry })
+  }
+  return records
 }
 
 const findSurface = (host, id) => {
@@ -1468,7 +1485,7 @@ function cmdAdd(args, host) {
     'Now work the steps above — the schema migration first; nothing else can run until the tables',
     'exist. Each AGENT step names the assertion that proves it; each HUMAN step is a decision.'
   )
-  return auditAfterApply(args)
+  return auditAfterApply(args, m.id)
 }
 
 /**
@@ -1498,6 +1515,33 @@ function readToolEgressReport() {
   }
 }
 
+/**
+ * What `m` declares that is not in BOTH tomls yet, one line each: a cron of `[triggers] crons`, a
+ * binding name, a non-secret `[vars]` key. A toml that cannot be read counts as holding nothing.
+ */
+function missingDeclarations(m) {
+  const tomls = ['apps/web/wrangler.toml', 'apps/web/wrangler.staging.toml'].map(f =>
+    existsSync(abs(f)) ? readFileSync(abs(f), 'utf8') : ''
+  )
+  const inBoth = test => tomls.every(test)
+  const out = []
+  for (const c of manifestCrons(m))
+    if (!inBoth(t => tomlCrons(t).includes(c))) out.push(`cron "${c}" ([triggers] crons)`)
+  for (const b of m.bindings ?? []) {
+    const name = b?.binding ?? b?.className
+    if (!name) continue
+    const line = new RegExp(`^\\s*(binding|name|class_name)\\s*=\\s*"${name}"`, 'm')
+    if (!inBoth(t => line.test(t))) out.push(`binding ${name} (${b.type ?? 'binding'})`)
+  }
+  for (const v of m.vars ?? []) {
+    const key = typeof v === 'string' ? v : (v?.key ?? v?.name)
+    if (!key || (typeof v === 'object' && v?.secret)) continue
+    const line = new RegExp(`^\\s*${key}\\s*=`, 'm')
+    if (!inBoth(t => line.test(t))) out.push(`var ${key} ([vars])`)
+  }
+  return out
+}
+
 function writeDeclarations(m) {
   const declares = ['bindings', 'crons', 'vars'].some(k => (m[k] ?? []).length > 0)
   if (!declares) return []
@@ -1515,11 +1559,28 @@ function writeDeclarations(m) {
     {
       cwd: REPO_ROOT,
       stdio: ['ignore', 'pipe', 'pipe'],
+      encoding: 'utf8',
     }
   )
   if (r.error || r.status !== 0) {
+    // Say exactly what is missing — nothing when both tomls already hold every declaration (an
+    // upgrade that changed none of them) — and why the writer did not run.
+    const missing = missingDeclarations(m)
+    if (missing.length === 0) return []
+    const lastLine = text =>
+      String(text ?? '')
+        .trim()
+        .split('\n')
+        .filter(Boolean)
+        .at(-1)
+    const why =
+      r.error?.message ?? lastLine(r.stderr) ?? lastLine(r.stdout) ?? `exit status ${r.status}`
     warn(
-      `note: the plugin's bindings, crons and vars are not in the tomls yet — run \`pnpm provision declarations\`.`
+      `note: ${m.id ?? 'the plugin'} declares what the tomls do not hold yet, and writing it failed`,
+      `  (\`pnpm provision declarations\`: ${why}):`,
+      ...missing.map(x => `  ${x}`),
+      '  That command writes them into both tomls, offline (binding ids stay placeholders until',
+      '  `/rf-provision`): run it once the error is fixed.'
     )
     return []
   }
@@ -1537,21 +1598,29 @@ function writeDeclarations(m) {
  * the plugin lands — rather than in every commit's gate. The files stay written either way: a
  * failure names the file, the line and the edit, and `pnpm plugin remove` undoes the install.
  */
-function auditAfterApply(args) {
-  out('', '— pnpm plugin check —')
+function auditAfterApply(args, id = null) {
+  // Scoped to the plugin just written: its findings, its collisions and the host's own decide the
+  // exit code, and another plugin's are counted in the scope line (`check <id>`), never this
+  // command's failure — an upgrade cannot fix a neighbour, and exiting 8 for one says it should.
+  const host = loadHost()
+  const scope = id && host.plugins.some(p => p.id === id) ? id : null
+  out('', `— pnpm plugin check${scope ? ` ${scope}` : ''} —`)
   muted = Boolean(args.json)
   let code
   try {
-    code = cmdCheck({ ...args, positional: [], json: false, pendingMigrations: true }, loadHost())
+    code = cmdCheck(
+      { ...args, positional: scope ? [scope] : [], json: false, pendingMigrations: true },
+      host
+    )
   } finally {
     muted = false
   }
   if (code === 0) return 0
   warn(
     '',
-    'error: written, but the tree fails `pnpm plugin check`' +
+    `error: written, but the tree fails \`pnpm plugin check${scope ? ` ${scope}` : ''}\`` +
       (args.json ? ' — run it for the findings.' : ' (above).') +
-      ' Fix what it names, or `pnpm plugin remove` the plugin.'
+      ` Fix what it names, or \`pnpm plugin remove${scope ? ` ${scope}` : ''}\` the plugin.`
   )
   return 8
 }
@@ -1952,32 +2021,91 @@ function cmdUpgrade(args, host) {
   const editedGone = []
   // Files the app has not changed since install: written whole from the target (`added` too).
   const replaced = []
+  // Files the app changed and the release changed too, merged three ways (base: the installed
+  // release's file, ours: the app's, theirs: the new release's). A clean merge is written; a
+  // conflict leaves the app's file as it is, with the release's change beside it in `<file>.rej`.
+  const merged = []
+  const alreadyMerged = []
+  const conflicts = []
+  // Every changed file of the release, by what this upgrade does with it: the plan's counts are
+  // these, so they add up to the number of files the release changed.
+  const disposition = new Map()
+  const settle = (f, what) => {
+    if (!disposition.has(f.path)) disposition.set(f.path, what)
+  }
   const inRepo = rel => (subdir === '' ? rel : `${subdir}/${rel}`)
+  /** One changed file the app also changed: merged, or a conflict, or (binary) a patch. */
+  const mergeOne = (f, { base, theirs, format }) => {
+    const ours = readFileSync(abs(f.target))
+    const shape = bytes => (format ? formattedLikeAdd(f.target, bytes) : bytes)
+    const result = mergeThreeWay(path.join(workRoot, 'merge', f.target), {
+      base: base == null ? Buffer.alloc(0) : shape(base),
+      ours,
+      theirs: shape(theirs),
+    })
+    if (!result) return null
+    if (result.state === 'same') {
+      alreadyMerged.push(f.target)
+      settle(f, 'already in your copy')
+    } else if (result.state === 'clean') {
+      artifacts.write(path.join('merged', f.target), result.bytes)
+      merged.push(f.target)
+      settle(f, 'merged with your changes')
+    } else {
+      // The merge with its conflict markers, for reference. Code goes on to `git apply --reject`
+      // (the hunks that fit are applied, the rest rejected); a file with no patch (a skill, a note)
+      // is left as the app's with the release's change beside it.
+      artifacts.write(path.join('conflicts', f.target), result.bytes)
+      if (!format)
+        conflicts.push({
+          path: f.target,
+          reject: rejectText(f.target, base, theirs),
+        })
+      settle(f, 'conflicting with your changes (*.rej beside the file)')
+    }
+    return result.state
+  }
   for (const f of files) {
     if (f.role === 'seed') {
       hostFilesLeft.push(f.target)
+      settle(f, 'host files left alone')
       continue
     }
     if (f.target && isAppOwnedPath(f.target, appOwned)) {
       appOwnedLeft.push(f.target)
+      settle(f, 'appOwned left alone')
       continue
     }
     // **A skill is REPLACED, never patched.** It is instructions for an agent that the plugin
     // owns outright — nobody is meant to edit it in place — so the release's bytes are the answer,
     // and a file the release deleted is deleted rather than "left in place" like code.
+    //
+    // Unless the app changed it: a skill the app edited goes through the same three-way merge as
+    // code (never a blind write that loses the edit), and one the release deletes is left in place.
     if (f.skill) {
-      if (f.change === 'deleted' || droppedSkills.includes(f.skill)) skillDeletes.push(f.target)
-      else {
-        artifacts.write(
-          path.join('added', f.target),
-          materialise(
-            m.showRaw(to, subdir === '' ? f.path : `${subdir}/${f.path}`),
-            host.names,
-            f.path
-          )
-        )
-        added.push(f.target)
+      const state = goneFileState(f, { m, from, inRepo, names: host.names })
+      if (f.change === 'deleted' || droppedSkills.includes(f.skill)) {
+        if (state === 'edited') {
+          editedGone.push(f.target)
+          settle(f, 'no longer shipped, but edited here (left)')
+        } else {
+          skillDeletes.push(f.target)
+          settle(f, 'removed')
+        }
+        continue
       }
+      const theirs = materialise(m.showRaw(to, inRepo(f.path)), host.names, f.path)
+      if (state === 'edited' && f.change !== 'binary') {
+        const shown = m.tryShow(from, inRepo(f.path))
+        const base = shown.ok
+          ? materialise(m.showRaw(from, inRepo(f.path)), host.names, f.path)
+          : null
+        if (mergeOne(f, { base, theirs, format: false })) continue
+      }
+      artifacts.write(path.join('added', f.target), theirs)
+      added.push(f.target)
+      if (state === 'unchanged') replaced.push(f.target)
+      settle(f, state === 'unchanged' ? 'replaced' : 'added')
       continue
     }
     if (f.role === 'note') {
@@ -1986,6 +2114,7 @@ function cmdUpgrade(args, host) {
           path.join('notes', path.basename(f.path)),
           m.show(to, subdir === '' ? f.path : `${subdir}/${f.path}`)
         )
+      settle(f, 'release notes (docs/plugins/<id>/upgrades/)')
       continue
     }
     if (f.role === 'fragment' || f.role === 'meta') {
@@ -1995,6 +2124,7 @@ function cmdUpgrade(args, host) {
           m.show(to, subdir === '' ? f.path : `${subdir}/${f.path}`)
         )
       }
+      settle(f, 'reference only (not installed)')
       continue
     }
     const gone =
@@ -2004,14 +2134,28 @@ function cmdUpgrade(args, host) {
       const left = goneFileState(f, { m, from, inRepo, names: host.names })
       if (left === 'unchanged') goneRemoved.push(f.target)
       else if (left === 'edited') editedGone.push(f.target)
+      settle(
+        f,
+        left === 'unchanged'
+          ? 'removed'
+          : left === 'edited'
+            ? 'no longer shipped, but edited here (left)'
+            : 'no longer shipped, already gone here'
+      )
       continue
     }
-    if (f.role === 'repo-only' || f.change === 'deleted' || f.change === 'binary') continue
+    if (f.role === 'repo-only' || f.change === 'deleted' || f.change === 'binary') {
+      settle(f, f.role === 'repo-only' ? "the plugin repository's own (not installed)" : 'skipped')
+      continue
+    }
     // **The anchor is never patched.** `add` writes it from the release's
     // `rocketflare-plugin.json`, not from the copy in the plugin's tree (which may carry other
     // `uses`, or other formatting), so a patch made between two tree copies does not fit it. It is
     // written from the target's manifest below, exactly as `add` writes it.
-    if (f.target === surface.anchor) continue
+    if (f.target === surface.anchor) {
+      settle(f, 'the anchor (written from the release manifest)')
+      continue
+    }
     // **A file unchanged since install is REPLACED, never patched.** `add` formats what it copies,
     // so a release whose bytes are not Biome-formatted lands on disk as other bytes, and a patch
     // made between two releases' raw bytes does not fit the file it lands on: a reject in an app
@@ -2028,6 +2172,7 @@ function cmdUpgrade(args, host) {
       )
       added.push(f.target)
       replaced.push(f.target)
+      settle(f, 'replaced')
       continue
     }
     if (f.change === 'added' || !local.has(f.target)) {
@@ -2038,8 +2183,20 @@ function cmdUpgrade(args, host) {
       )
       artifacts.write(path.join('added', f.target), body)
       added.push(f.target)
+      settle(f, 'added')
       continue
     }
+    // **Changed here AND in the release: merged three ways**, base the installed release's file as
+    // `add` left it (translated, formatted), theirs the new release's in the same form. A clean
+    // merge is written; a conflict keeps the app's file and gets the release's hunks as a reject.
+    const mergedState = mergeOne(f, {
+      base: m.tryShow(from, inRepo(f.path)).ok
+        ? materialise(m.showRaw(from, inRepo(f.path)), host.names, f.path)
+        : null,
+      theirs: materialise(m.showRaw(to, inRepo(f.path)), host.names, f.path),
+      format: true,
+    })
+    if (mergedState && mergedState !== 'conflict') continue
     const raw = m.run([
       'diff',
       '--no-renames',
@@ -2050,7 +2207,12 @@ function cmdUpgrade(args, host) {
       subdir === '' ? f.path : `${subdir}/${f.path}`,
     ])
     const blocks = splitDiff(raw)
-    if (blocks.length === 0) continue
+    if (blocks.length === 0) {
+      settle(f, 'skipped')
+      continue
+    }
+    // Not merged (binary, or git could not run): a patch, applied with --reject below.
+    settle(f, 'patched')
     try {
       const translated = blocks
         .map(b => {
@@ -2071,6 +2233,67 @@ function cmdUpgrade(args, host) {
     }
   }
   artifacts.write('apply.patch', patches.map(p => p.text).join(''))
+
+  // **The plugin's notes in this app.** `docs/plugins/<id>/upgrades/` holds the release notes
+  // (what the next upgrade's `from` is read against) and the unversioned files `add` copies
+  // (`README.md`, `unreleased.md`) — and an app records its own local changes to the plugin in
+  // `unreleased.md`. So a note file the app changed is merged like code, never overwritten.
+  const notesDir = subdir === '' ? 'docs/upgrades' : `${subdir}/docs/upgrades`
+  const listedNotes = m.quiet(['ls-tree', '--name-only', `${to}:${notesDir}`]).out.trim()
+  const noteWrites = [
+    ...notes.map(n => ({ name: path.basename(n.file), text: n.text })),
+    ...(listedNotes === '' ? [] : listedNotes.split('\n'))
+      .filter(f => f.endsWith('.md') && !/^\d+\.\d+\.\d+\.md$/.test(f))
+      .map(f => ({ name: f, text: m.quiet(['show', `${to}:${notesDir}/${f}`]).out })),
+  ].flatMap(({ name, text }) => {
+    const target = `docs/plugins/${id}/upgrades/${name}`
+    const disk = existsSync(abs(target)) ? readFileSync(abs(target)) : null
+    const theirs = Buffer.from(text)
+    if (disk?.equals(theirs)) return []
+    const shownBase = m.tryShow(from, `${notesDir}/${name}`)
+    const base = shownBase.ok ? Buffer.from(shownBase.out) : null
+    if (disk === null || (base && disk.equals(base))) return [{ target, bytes: theirs }]
+    const result = mergeThreeWay(path.join(workRoot, 'merge', target), {
+      base: base ?? Buffer.alloc(0),
+      ours: disk,
+      theirs,
+    })
+    if (result?.state === 'same') return []
+    if (result?.state === 'clean') {
+      artifacts.write(path.join('merged', target), result.bytes)
+      merged.push(target)
+      return []
+    }
+    conflicts.push({ path: target, reject: rejectText(target, base, theirs) })
+    return []
+  })
+
+  // **A removal nothing still imports.** A file the release stops shipping is removed only when
+  // it is unchanged since install AND no file of the app, as this upgrade leaves it, imports it:
+  // a copy's own code may have started importing a plugin file the release then dropped.
+  const removedHere = new Set([...goneRemoved, ...skillDeletes])
+  const afterUpgrade = rel => {
+    for (const dir of ['merged', 'added']) {
+      const file = path.join(workRoot, dir, rel)
+      if ((dir === 'merged' ? merged : added).includes(rel) && existsSync(file))
+        return readFileSync(file, 'utf8')
+    }
+    return existsSync(abs(rel)) ? readFileSync(abs(rel), 'utf8') : null
+  }
+  const stillImported =
+    goneRemoved.length === 0
+      ? new Map()
+      : importersOf(
+          goneRemoved,
+          [...new Set([...host.tracked, ...added])].filter(f => !removedHere.has(f)),
+          afterUpgrade
+        )
+  const importedGone = [...stillImported].map(([file, importers]) => ({ path: file, importers }))
+  for (const { path: file } of importedGone) {
+    goneRemoved.splice(goneRemoved.indexOf(file), 1)
+    const f = files.find(x => x.target === file)
+    if (f) disposition.set(f.path, 'no longer shipped, but still imported here (left)')
+  }
 
   const noteFacts = notes.map(n => {
     const data = parseNote(n.text)?.data ?? {}
@@ -2121,8 +2344,13 @@ function cmdUpgrade(args, host) {
     notes: noteFacts,
     appOwnedLeft,
     replaced,
+    merged,
+    alreadyMerged,
+    conflicts: [...new Set([...conflicts.map(c => c.path), ...patches.map(p => p.path)])],
     removed: goneRemoved,
     removedButEdited: editedGone,
+    removedButImported: importedGone,
+    counts: Object.fromEntries(countsOf(disposition)),
     hostFiles: { left: hostFilesLeft, seeded: newSeeds.map(s => s.target) },
     claudeHooks: { file: CLAUDE_SETTINGS_FILE, added: settings.added, removed: settings.removed },
     warnings,
@@ -2138,10 +2366,34 @@ function cmdUpgrade(args, host) {
   say(
     `${id}  ${source.version ?? '?'} → ${toVersion ?? to}`,
     `  source    ${readFrom}${rehearsal ? ' (rehearsal)' : ''}${subdir ? `#${subdir}` : ''}`,
-    `  files     ${files.length} changed: ${added.length - replaced.length} added, ${replaced.length} replaced (unchanged since install), ${patches.length} patched` +
-      `, ${goneRemoved.length} removed, ${editedGone.length} no longer shipped but edited here (left)`,
+    `  files     ${files.length} changed in the release:`,
+    ...countsOf(disposition).map(([what, n]) => `    ${String(n).padStart(4)}  ${what}`),
     `  artifacts ${path.relative(REPO_ROOT, workRoot)}`
   )
+  if (merged.length > 0) {
+    say(
+      '',
+      'Merged (you changed these, and so did the release; the two changes merge cleanly):',
+      ...merged.map(f => `  ${f}`)
+    )
+  }
+  const conflictPaths = [...new Set([...conflicts.map(c => c.path), ...patches.map(p => p.path)])]
+  if (conflictPaths.length > 0) {
+    say(
+      '',
+      'Conflicts (you changed these, and the release changed the same lines — your file is kept,',
+      "the release's hunks that do not fit go to <file>.rej for you to apply by hand):",
+      ...conflictPaths.map(f => `  ${f}`)
+    )
+  }
+  if (importedGone.length > 0) {
+    say(
+      '',
+      'Left in place (this release no longer ships them, but your code still imports them — move',
+      'what you need into your own files, then `git rm` them):',
+      ...importedGone.map(g => `  ${g.path}  ← ${g.importers.join(', ')}`)
+    )
+  }
   if (notes.length > 0) {
     say('', 'Release notes:')
     for (const n of noteFacts) {
@@ -2262,7 +2514,7 @@ function cmdUpgrade(args, host) {
   // On `--continue` the files are already there, resolved by hand: patching them again would only
   // reject again, and rewriting an added file would undo whatever was done to it since.
   const pendingRejects = args.continue
-    ? patches.map(p => `${p.path}.rej`).filter(r => existsSync(abs(r)))
+    ? [...patches, ...conflicts].map(p => `${p.path}.rej`).filter(r => existsSync(abs(r)))
     : []
   if (pendingRejects.length > 0) {
     stop(
@@ -2271,8 +2523,11 @@ function cmdUpgrade(args, host) {
       ...pendingRejects.map(r => `  ${r}`)
     )
   }
-  if (!args.continue)
+  if (!args.continue) {
     for (const rel of added) writeInto(rel, readFileSync(path.join(workRoot, 'added', rel)))
+    for (const rel of merged) writeInto(rel, readFileSync(path.join(workRoot, 'merged', rel)))
+    for (const c of conflicts) writeInto(`${c.path}.rej`, c.reject)
+  }
   for (const s of args.continue ? [] : newSeeds) {
     writeInto(
       s.target,
@@ -2287,9 +2542,13 @@ function cmdUpgrade(args, host) {
   }
   // A skill the new release no longer declares goes as a WHOLE directory — the surface stops
   // naming it below, so anything left would be a file no surface claims.
-  for (const dir of droppedSkills) rmSync(abs(skillTarget(dir)), { recursive: true, force: true })
-  let rejected = 0
-  const rejectedPaths = []
+  // A file of it the app edited is left (`editedGone`), and so is the directory holding it.
+  for (const dir of droppedSkills) {
+    if (editedGone.some(f => f.startsWith(skillTarget(dir)))) continue
+    rmSync(abs(skillTarget(dir)), { recursive: true, force: true })
+  }
+  let rejected = args.continue ? 0 : conflicts.length
+  const rejectedPaths = args.continue ? [] : conflicts.map(c => c.path)
   if (patches.length > 0 && !args.continue) {
     const combined = path.join(workRoot, 'apply.patch')
     const check = gitQuiet([
@@ -2323,16 +2582,10 @@ function cmdUpgrade(args, host) {
     }
   }
   // The plugin's own notes are kept beside it, in the host's vocabulary-free corner: they describe
-  // the PLUGIN's releases, which is what the next upgrade's `from` is read against.
-  for (const n of notes) writeInto(`docs/plugins/${id}/upgrades/${path.basename(n.file)}`, n.text)
-  // `add` copies every note file, the unversioned ones (`README.md`, `unreleased.md`) too; an
-  // upgrade that left those at the installed release would leave a tree no fresh install has.
-  const notesDir = subdir === '' ? 'docs/upgrades' : `${subdir}/docs/upgrades`
-  const listedNotes = m.quiet(['ls-tree', '--name-only', `${to}:${notesDir}`]).out.trim()
-  for (const f of listedNotes === '' ? [] : listedNotes.split('\n')) {
-    if (!f.endsWith('.md') || /^\d+\.\d+\.\d+\.md$/.test(f)) continue
-    writeInto(`docs/plugins/${id}/upgrades/${f}`, m.quiet(['show', `${to}:${notesDir}/${f}`]).out)
-  }
+  // the PLUGIN's releases, which is what the next upgrade's `from` is read against. `add` copies
+  // every note file, the unversioned ones too; each was decided above (merged where the app
+  // changed it, a conflict left as the app's).
+  if (!args.continue) for (const w of noteWrites) writeInto(w.target, w.bytes)
 
   // The anchor: the same copy `add` writes — the target's `rocketflare-plugin.json`, translated,
   // then formatted below with the rest. Never patched (above), so it is never a reject. `remove`
@@ -2404,6 +2657,7 @@ function cmdUpgrade(args, host) {
     [
       ...new Set([
         ...added,
+        ...merged,
         ...patches.map(p => p.path).filter(p => !rejectedPaths.includes(p)),
         ...coreEditFiles,
         ...(anchorWritten ? [surface.anchor] : []),
@@ -2420,9 +2674,12 @@ function cmdUpgrade(args, host) {
 
   out(
     '',
-    `✔ ${added.length - replaced.length} added, ${replaced.length} replaced, ${patches.length - rejected} patched` +
+    `✔ ${added.length - replaced.length} added, ${replaced.length} replaced, ${merged.length} merged, ${patches.length - rejectedPaths.filter(p => patches.some(x => x.path === p)).length} patched` +
       (goneRemoved.length > 0 ? `, ${goneRemoved.length} removed` : '') +
       (rejected > 0 ? `, ${rejected} with rejects (*.rej beside the file)` : '') +
+      (importedGone.length > 0
+        ? `, ${importedGone.length} no longer shipped but still imported (left)`
+        : '') +
       (appOwnedLeft.length > 0 ? `, ${appOwnedLeft.length} appOwned left alone` : '') +
       (hostFilesLeft.length > 0 ? `, ${hostFilesLeft.length} host file(s) left alone` : '') +
       (newSeeds.length > 0 ? `, ${newSeeds.length} host file(s) seeded` : ''),
@@ -2457,65 +2714,76 @@ function cmdUpgrade(args, host) {
       ? renderSteps([reprovisionStep(lostPatterns)], 'Steps that remain')
       : [])
   )
-  const recordFile = host.sidecarIds.includes(id) ? host.sidecarPath : host.manifestPath
-  const raw = JSON.parse(readFileSync(recordFile, 'utf8'))
-  const entry = raw.surfaces.find(s => s.id === id)
+  // **Every record of the surface is stamped.** A plugin can be recorded in the committed
+  // `.rocketflare.json` AND the gitignored sidecar (installed `--local`, then committed, or the
+  // other way round): stamping only the one in effect leaves the committed record at the old
+  // release, and the next clone — which has no sidecar — upgrades from the wrong `from`.
+  const records = surfaceRecords(host, id)
+  const effective = records[0].entry
   // Recorded whether or not rejects remain: `package.json` has already changed, and a re-run finds
   // those installs satisfied ('none'), so this run is the only one that knows it put them there.
   // A surface with no record yet starts one here — its older packages stay unrecorded, so kept.
-  const nextAdded = nextAddedDependencies(entry.addedDependencies, deps)
-  const recordChanged =
-    JSON.stringify(nextAdded) !== JSON.stringify(entry.addedDependencies ?? null)
-  entry.addedDependencies = nextAdded
+  const nextAdded = nextAddedDependencies(effective.addedDependencies, deps)
+  const recordChanged = records.some(
+    r => JSON.stringify(nextAdded) !== JSON.stringify(r.entry.addedDependencies ?? null)
+  )
+  for (const { entry } of records) entry.addedDependencies = nextAdded
+  const writeRecords = () => {
+    for (const r of records)
+      writeManifestFile(r.file, r.raw, { format: r.file !== host.sidecarPath })
+  }
   if (rejected === 0) {
-    entry.history = [
-      ...(entry.history ?? []),
-      {
-        from: source.commit ?? from,
-        to: m.commitOf(to),
-        at: new Date().toISOString().slice(0, 10),
-        ...(rehearsal ? { rehearsal } : {}),
-      },
-    ]
-    // A tag names its version; a branch (or a bare commit) does not, so the version recorded is
-    // the one the target's own manifest declares — never the old one beside the new commit.
-    entry.source = {
-      ...entry.source,
-      version: toVersion ?? targetManifest?.version ?? entry.source.version,
-      commit: m.commitOf(to),
-    }
-    // `requires` is REFRESHED from the manifest at the version just installed, never left at what
-    // the plugin said on the day it was first installed. Frozen, a plugin that raised its floor or
-    // gained a plugin dependency stays recorded as wanting the old one — and `plugin check`,
-    // `kit:upgrade` and `kit:release` all read the surface, so all three would keep agreeing with
-    // a statement that is no longer true. Nothing ELSE on the entry is rewritten here.
-    if (targetManifest) {
-      entry.minKit = floorOf(targetManifest)
-      entry.requires = {
-        surfaces: targetManifest.requires?.surfaces ?? [],
-        plugins: targetManifest.requires?.plugins ?? [],
-      }
-      // The skill directories are the one part of `paths` a release can move: it may add a skill
-      // or stop shipping one, and `remove` deletes exactly what the surface names.
-      entry.paths = [
-        ...new Set([
-          ...(entry.paths ?? []).filter(p => !p.startsWith(SKILLS_ROOT)),
-          ...targetSkills.map(d => `${skillTarget(d)}**`),
-        ]),
+    for (const { entry } of records) {
+      entry.history = [
+        ...(entry.history ?? []),
+        {
+          from: source.commit ?? from,
+          to: m.commitOf(to),
+          at: new Date().toISOString().slice(0, 10),
+          ...(rehearsal ? { rehearsal } : {}),
+        },
       ]
-      // Every host file either release declared stays recorded: an entry a release drops is still
-      // the developer's file on disk, and nothing else would say whose it is.
-      const hostGlobs = allHostFiles.flatMap(e => [e.path, `${e.path}/**`])
-      if (hostGlobs.length > 0)
-        entry.hostFiles = [...new Set([...(entry.hostFiles ?? []), ...hostGlobs])]
+      // A tag names its version; a branch (or a bare commit) does not, so the version recorded is
+      // the one the target's own manifest declares — never the old one beside the new commit.
+      entry.source = {
+        ...entry.source,
+        version: toVersion ?? targetManifest?.version ?? entry.source?.version,
+        commit: m.commitOf(to),
+      }
+      // `requires` is REFRESHED from the manifest at the version just installed, never left at what
+      // the plugin said on the day it was first installed. Frozen, a plugin that raised its floor or
+      // gained a plugin dependency stays recorded as wanting the old one — and `plugin check`,
+      // `kit:upgrade` and `kit:release` all read the surface, so all three would keep agreeing with
+      // a statement that is no longer true. Nothing ELSE on the entry is rewritten here.
+      if (targetManifest) {
+        entry.minKit = floorOf(targetManifest)
+        entry.requires = {
+          surfaces: targetManifest.requires?.surfaces ?? [],
+          plugins: targetManifest.requires?.plugins ?? [],
+        }
+        // The skill directories are the one part of `paths` a release can move: it may add a skill
+        // or stop shipping one, and `remove` deletes exactly what the surface names.
+        entry.paths = [
+          ...new Set([
+            ...(entry.paths ?? []).filter(p => !p.startsWith(SKILLS_ROOT)),
+            ...targetSkills.map(d => `${skillTarget(d)}**`),
+          ]),
+        ]
+        // Every host file either release declared stays recorded: an entry a release drops is still
+        // the developer's file on disk, and nothing else would say whose it is.
+        const hostGlobs = allHostFiles.flatMap(e => [e.path, `${e.path}/**`])
+        if (hostGlobs.length > 0)
+          entry.hostFiles = [...new Set([...(entry.hostFiles ?? []), ...hostGlobs])]
+      }
     }
-    writeManifestFile(recordFile, raw, { format: !host.sidecarIds.includes(id) })
+    writeRecords()
     out(
-      `✔ surface '${id}' stamped at ${toVersion ?? `${targetManifest?.version ? `${targetManifest.version}, ` : ''}${m.commitOf(to).slice(0, 12)}`}`
+      `✔ surface '${id}' stamped at ${toVersion ?? `${targetManifest?.version ? `${targetManifest.version}, ` : ''}${m.commitOf(to).slice(0, 12)}`}` +
+        (records.length > 1 ? ` in ${records.map(r => path.basename(r.file)).join(' and ')}` : '')
     )
     out(...writeDeclarations(targetManifest ?? {}))
   } else {
-    if (recordChanged) writeManifestFile(recordFile, raw, { format: !host.sidecarIds.includes(id) })
+    if (recordChanged) writeRecords()
     out(
       'The surface is NOT stamped while rejects remain. Resolve each *.rej by hand, delete it, then',
       `run \`pnpm plugin upgrade ${id}${args.to ? ` --to ${args.to}` : ''} --continue\`.`
@@ -2534,7 +2802,7 @@ function cmdUpgrade(args, host) {
     out('', 'Verify, once the rejects are resolved: pnpm plugin check && pnpm gate')
     return 4
   }
-  const audit = auditAfterApply(args)
+  const audit = auditAfterApply(args, id)
   if (audit === 0) out('', 'Verify: pnpm gate')
   return audit
 }
@@ -2558,6 +2826,65 @@ function goneFileState(f, { m, from, inRepo, names }) {
   if (disk.equals(pristine)) return 'unchanged'
   if (isBinary(pristine)) return 'edited'
   return disk.equals(Buffer.from(formattedLikeAdd(f.target, pristine))) ? 'unchanged' : 'edited'
+}
+
+/**
+ * A three-way merge of one file the app changed and the release changed too: `base` the installed
+ * release's bytes (as `add` left them in this app), `ours` the app's, `theirs` the new release's.
+ * `git merge-file` decides: `{ state: 'same' }` when the app already holds the result,
+ * `{ state: 'clean', bytes }` when the two changes merge, `{ state: 'conflict', bytes }` (with
+ * conflict markers) when they do not. Null for a binary file or when git cannot run: the caller
+ * falls back to a patch. Nothing is written in the tree; the three inputs go under `dir`.
+ */
+function mergeThreeWay(dir, { base, ours, theirs }) {
+  const bufs = [base, ours, theirs].map(b => Buffer.from(b))
+  if (bufs.some(b => isBinary(b))) return null
+  mkdirSync(dir, { recursive: true })
+  const [basePath, oursPath, theirsPath] = ['base', 'ours', 'theirs'].map(n => path.join(dir, n))
+  writeFileSync(basePath, bufs[0])
+  writeFileSync(oursPath, bufs[1])
+  writeFileSync(theirsPath, bufs[2])
+  const r = spawnSync(
+    'git',
+    [
+      'merge-file',
+      '-p',
+      '-L',
+      'this app',
+      '-L',
+      'installed release',
+      '-L',
+      'new release',
+      oursPath,
+      basePath,
+      theirsPath,
+    ],
+    { stdio: ['ignore', 'pipe', 'pipe'] }
+  )
+  // The exit status is the number of conflicts (at most 127); a negative one (255) is an error.
+  if (r.error || r.status === null || r.status > 127) return null
+  if (r.status > 0) return { state: 'conflict', bytes: r.stdout }
+  return r.stdout.equals(bufs[1]) ? { state: 'same' } : { state: 'clean', bytes: r.stdout }
+}
+
+/** `[what, count]` for each disposition in `map` (path → what), the largest first. */
+function countsOf(map) {
+  const counts = new Map()
+  for (const what of map.values()) counts.set(what, (counts.get(what) ?? 0) + 1)
+  return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+}
+
+/**
+ * The release's change to one file, written beside it as `<file>.rej` when it could not be merged
+ * into the app's copy: a unified diff from the installed release's text to the new one's, which is
+ * what a person applies by hand. The app's file is left exactly as it is.
+ */
+function rejectText(rel, base, theirs) {
+  return createFilePatch(
+    rel,
+    base == null ? null : Buffer.from(base).toString('utf8'),
+    Buffer.from(theirs).toString('utf8')
+  )
 }
 
 /**
@@ -4396,7 +4723,7 @@ function finishPackagePlan(args, host, plan, { work, source }) {
     work,
   })
   if (exitCode !== 0) return exitCode
-  return auditAfterApply(args)
+  return auditAfterApply(args, plan.id)
 }
 
 /**

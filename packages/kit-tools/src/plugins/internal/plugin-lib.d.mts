@@ -219,6 +219,12 @@ export function awaitsReprovision(text: string): boolean
 export function settleReprovision(text: string, prefixes: readonly string[]): string
 /** `run_worker_first` without the patterns of `dropped` API prefixes (one kept for a kit path). */
 export function pruneWorkerFirst(text: string, dropped: string[]): { text: string; removed: string[] }
+/** Which of `targets` the `files` still import, as the upgrade leaves them (`read`). */
+export function importersOf(
+  targets: readonly string[],
+  files: readonly string[],
+  read: (file: string) => string | Buffer | null
+): Map<string, string[]>
 /** The kit's own `[triggers] crons` as shipped: the fallback when no kit package can be read. */
 export const KIT_CRONS: readonly string[]
 /** The cron keys of every `scheduledTasks` object literal in a unit's source. */

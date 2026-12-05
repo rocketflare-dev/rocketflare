@@ -111,6 +111,7 @@ assembled by hand without `platform`, `units` and `contracts`: build it with `@t
 | 5 | no `rocketflare-plugin.json` at the SOURCE | the path or repo is not a plugin. That is the filename at a plugin REPOSITORY's root; the copy inside a host is `plugin.json` |
 | 6 | a requirement is unmet | the `minKit` floor, `requires.surfaces`, `requires.plugins`, or a symbol its `uses` names that this kit's ledger does not carry. **Nothing is written** |
 | 7 | the target path exists | most often "plugin '<id>' is already installed — `pnpm plugin upgrade <id>` moves it forward" |
+| 8 | applied, but the plugin fails `plugin check <id>` (`add`, `upgrade`) | the files are written; fix what the check names. Another plugin's failures are counted in its scope line and never set this code |
 
 ## The catalogue — `plugin list --available`
 

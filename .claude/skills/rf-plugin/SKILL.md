@@ -228,14 +228,19 @@ means its own `<id>-vX.Y.Z` when that tag exists. A plugin installed at a lockst
 its own tag with no extra step.
 
 Files the release no longer ships (deleted or moved) are in the plan under **Removed** when they
-are unchanged since install — `--apply` deletes them — and under **Left in place** when the person
-changed them. Show the second list: each is now their own code, to keep or `git rm`; nothing there
-is deleted for them.
+are unchanged since install and nothing imports them — `--apply` deletes them — and under **Left in
+place** when the person changed them or their code still imports them (the importers are named).
+Show those lists: each file there is now their own code, to keep or `git rm`; nothing there is
+deleted for them.
 
 A file the release changes is **replaced** whole when the person has not changed it since install
-(the plan counts it as `replaced`), and **patched** only when they have: so an unedited install
-upgrades with no reject, whatever the release's formatting. The anchor `plugin.json` is never
-patched; it is written from the release's manifest, as `add` writes it.
+(the plan counts it as `replaced`), and **merged** three ways when they have (base: the installed
+release's file, theirs: the new one's): a clean merge is written, a real conflict keeps their file
+and puts the release's change in `<file>.rej`. Plugin skills and the notes under
+`docs/plugins/<id>/upgrades/` (their `unreleased.md` records their own plugin edits) go through
+the same merge — never overwritten. The plan's file list counts every changed file once, by what
+happens to it. The anchor `plugin.json` is never patched; it is written from the release's
+manifest, as `add` writes it.
 
 `--to <branch>` reads the branch where it is now (the mirror's heads follow every fetch). A name
 that is both a tag and a branch at different commits stops with exit 1: ask which one, then pass
