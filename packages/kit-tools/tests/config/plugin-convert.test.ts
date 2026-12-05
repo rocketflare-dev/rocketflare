@@ -576,6 +576,9 @@ describe('the plan', () => {
       "import type { deltaShared } from '@rocketflare/plugin-delta/contracts'"
     )
     expect(registry).toContain('units: readonly [typeof deltaShared, typeof gammaShared]')
+    // No `.tsx` of its own, yet `ServerPlugin` reaches kit-ui's `.tsx` modules: jsx is set.
+    const tsconfig = JSON.parse(String(plan.writes.get(`${PKG}/tsconfig.json`)))
+    expect(tsconfig.compilerOptions.jsx).toBe('react-jsx')
   })
 })
 

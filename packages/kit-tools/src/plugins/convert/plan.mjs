@@ -705,7 +705,6 @@ export function planConvert(root, id, { scope = DEFAULT_SCOPE, version = null } 
     ranges: hostRanges(root, manifest),
     typescriptRange,
   })
-  const hasTsx = packageFiles.some(f => /\.tsx$/.test(f))
   const sharedExport = subpaths.has('contracts') ? barrelExportName('shared', id) : null
   // The plugin packages it depends on (a provider's `connectors`): registered before its own unit.
   const peers = [...new Set([...kit.engine, ...kit.tests])]
@@ -799,7 +798,7 @@ export function planConvert(root, id, { scope = DEFAULT_SCOPE, version = null } 
   }
   for (const mount of asm.removed) deletes.push(mount)
   writes.set(`${pkgDir}/package.json`, formatJson(pkgJson))
-  writes.set(`${pkgDir}/tsconfig.json`, formatJson(pluginTsconfig({ jsx: hasTsx })))
+  writes.set(`${pkgDir}/tsconfig.json`, formatJson(pluginTsconfig()))
   writes.set(`${pkgDir}/src/registry.test-d.ts`, registry)
   const assets = assetDeclarations(packageFiles)
   if (assets) writes.set(`${pkgDir}/src/assets.d.ts`, assets)

@@ -405,7 +405,10 @@ export function pluginPackageJson({ name, version, license = null, exports, deps
 /**
  * The package's `tsconfig.json`: the workspace base, no `paths`, no ambient types, its source
  * only. Its tests compile and run in the host that collects them, as a kit package's do
- * (`isPackageTest`), and `scaffold/` compiles in the app against the app's registrations.
+ * (`isPackageTest`), and `scaffold/` compiles in the app against the app's registrations. `jsx`
+ * is set whether or not the package has a `.tsx` file of its own: `ServerPlugin`
+ * (`@rocketflare/kit-sdk/plugin-types`) reaches kit-ui's `.tsx` modules, which every package
+ * compiles from source.
  */
 export function pluginTsconfig({ jsx = true } = {}) {
   return {
