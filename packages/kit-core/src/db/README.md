@@ -63,7 +63,7 @@ everywhere else, and three things hold it:
   |---|---|
   | a cast, index or `.rows`/`.rowCount`/`.count`/`.length` on an `execute()` result | `rows(result)`, `affected(result)` |
   | a driver import (`postgres`, `@neondatabase/serverless`, `drizzle-orm/postgres-js`, `drizzle-orm/neon-*`) | `openDatabase(env)` |
-  | a SQLSTATE read by hand (`err.code === '23505'`, `case '40001':`) | `isUniqueViolation(err)`, `pgErrorCode(err) === '40001'` |
+  | a SQLSTATE read by hand (`err.code === '23505'`, `case '40001':`), or a constraint (`err.constraint_name`) | `isUniqueViolation(err, constraint?)`, `pgErrorCode(err) === '40001'` |
   | session state outside a transaction: a statement `SET`, `set_config(…, false)`, `pg_advisory_lock`, `CREATE TEMP TABLE` | run it inside `db.transaction(…)` / `withTenantScope(…)`, or use the transaction-scoped form (`SET LOCAL`, `set_config(…, true)`, `pg_advisory_xact_lock`) |
   | `LISTEN` / `UNLISTEN` anywhere | a queue job or the `NotificationsHub` Durable Object |
 

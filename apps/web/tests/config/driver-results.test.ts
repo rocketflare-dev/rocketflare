@@ -20,7 +20,8 @@
  *    `drizzle-orm/neon-*`) — `openDatabase` picks the driver;
  * 4. no SQLSTATE read by hand (`err.code === '23505'`, `case '40001':` on a `.code`) — drizzle
  *    wraps each driver's error differently, so `pgErrorCode()` / `isUniqueViolation()` from
- *    `@/db/client` walk the chain;
+ *    `@/db/client` walk the chain; nor postgres.js's `constraint_name` (Neon says `constraint`) —
+ *    `isUniqueViolation(err, constraint)`;
  * 5. no session state outside a transaction. neon-http runs every query on a FRESH connection, so
  *    a statement-level `SET`, `set_config(…, false)`, a session advisory lock
  *    (`pg_advisory_lock`, not `pg_advisory_xact_lock`) or a `CREATE TEMP TABLE` works under
@@ -231,6 +232,9 @@ function findViolations(file: string, text: string): string[] {
     ) {
       at(node, 'SQLSTATE read by hand — use pgErrorCode() / isUniqueViolation()')
     }
+    if (ts.isPropertyAccessExpression(node) && node.name.text === 'constraint_name') {
+      at(node, 'constraint read by hand — use isUniqueViolation(err, constraint)')
+    }
     if (
       ts.isCaseClause(node) &&
       isSqlstateLiteral(node.expression) &&
@@ -313,6 +317,17 @@ describe('driver-specific code (the driver seam)', () => {
     const found = findViolations(path.join(SRC, 'sample.ts'), sample)
     expect(found).toHaveLength(3)
     expect(found.every(f => /SQLSTATE read by hand/.test(f))).toBe(true)
+  })
+
+  it("catches postgres.js's constraint_name read by hand", () => {
+    const sample = `
+      function f(err: any) {
+        if (err.constraint_name === 'tenants_slug_unique') return 1
+        if (isUniqueViolation(err, 'tenants_slug_unique')) return 2
+      }`
+    const found = findViolations(path.join(SRC, 'sample.ts'), sample)
+    expect(found).toHaveLength(1)
+    expect(found[0]).toMatch(/constraint read by hand/)
   })
 
   it('catches session state outside a transaction, and allows it inside one', () => {

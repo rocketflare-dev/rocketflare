@@ -116,7 +116,7 @@
     "kit-sdk/./db#allTables": { "kind": "function", "tier": "public", "hash": "4cbefede70cd", "refs": ["AllTables"] },
     "kit-sdk/./db#containsPattern": { "kind": "function", "tier": "public", "hash": "88e09c945565", "refs": [] },
     "kit-sdk/./db#escapeLike": { "kind": "function", "tier": "public", "hash": "88e09c945565", "refs": [] },
-    "kit-sdk/./db#isUniqueViolation": { "kind": "function", "tier": "public", "hash": "eb90a88246d3", "refs": [] },
+    "kit-sdk/./db#isUniqueViolation": { "kind": "function", "tier": "public", "hash": "40037033fb5a", "refs": [] },
     "kit-sdk/./db#pgErrorCode": { "kind": "function", "tier": "public", "hash": "5fe7bd494e92", "refs": [] },
     "kit-sdk/./db#prefixPattern": { "kind": "function", "tier": "public", "hash": "88e09c945565", "refs": [] },
     "kit-sdk/./db#rows": { "kind": "function", "tier": "public", "hash": "812596ae930d", "refs": [] },

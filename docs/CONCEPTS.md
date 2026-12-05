@@ -828,7 +828,8 @@ path); no per-PR previews.
   Normalised: a raw `db.execute()` is `unknown` (`Database` is drizzle's `PgDatabase` base) and is
   read with `rows()` / `affected()`, because postgres.js returns an array with `.count` and Neon
   `{ rows, rowCount }`; raw arrays parse to arrays under both (Neon's own parsers installed on
-  postgres.js, `ARRAY_PARSERS`); a SQLSTATE is read with `pgErrorCode()` / `isUniqueViolation()`.
+  postgres.js, `ARRAY_PARSERS`); a SQLSTATE is read with `pgErrorCode()` / `isUniqueViolation(err, constraint?)` (the constraint
+  is postgres.js's `constraint_name`, Neon's `constraint`).
   Raw timestamps are Postgres's text under both. Banned by `tests/config/driver-results.test.ts`
   (an AST scan over `src/`, installed plugins included): a cast, index or `.rows`/`.count` read on
   a raw result, a driver import, a SQLSTATE compared by hand, session state (a statement `SET`,

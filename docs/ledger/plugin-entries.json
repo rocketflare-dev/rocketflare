@@ -277,7 +277,7 @@
     "@/plugins/api#isApiError": { "kind": "function", "hash": "55d6ce2eb56b", "refs": ["ApiError"] },
     "@/plugins/api#isGlobalAdmin": { "kind": "function", "hash": "abb8caa009d5", "refs": ["RoleView"] },
     "@/plugins/api#isOwnerLevel": { "kind": "function", "hash": "abb8caa009d5", "refs": ["RoleView"] },
-    "@/plugins/api#isUniqueViolation": { "kind": "function", "hash": "eb90a88246d3", "refs": [] },
+    "@/plugins/api#isUniqueViolation": { "kind": "function", "hash": "40037033fb5a", "refs": [] },
     "@/plugins/api#jobCtx": { "kind": "function", "hash": "eaa3a4cb4b7c", "refs": ["JobContext","JobCtx"] },
     "@/plugins/api#knowledgeSearchTool": { "kind": "function", "hash": "624e4f8c4164", "refs": ["AgentToolContext","KnowledgeSearchToolOptions","Tool"] },
     "@/plugins/api#listAgents": { "kind": "function", "hash": "4c3a69443dc9", "refs": ["AgentSummary"], "deprecated": {"use":"listAgents"} },
