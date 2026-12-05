@@ -165,7 +165,9 @@ async function render(state, wt, item, ctx) {
       )
       if (home?.package) {
         L.push(
-          `  the provenance carry made it a patch record on ${home.package} (no patch file yet): closed at another rung, and no other item patches ${home.package}, take the record out of .rocketflare.json \`ownership\` in this item`
+          existsSync(path.join(wt, 'patches', `${home.package}.patch`))
+            ? `  ${home.package} has a patch file now (patches/${home.package}.patch, another item's): its record stays; patch this edit into it, or close it at another rung`
+            : `  the provenance carry made it a patch record on ${home.package} (no patch file yet): closed at another rung, and no other item patches ${home.package}, take the record out of .rocketflare.json \`ownership\` in this item`
         )
       }
     }

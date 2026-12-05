@@ -342,7 +342,9 @@ export async function main(argv, io = consoleIo()) {
     ownership = JSON.parse(readFileSync(path.join(wt, '.rocketflare.json'), 'utf8')).ownership ?? {}
   } catch {}
   const problem = closeProblem(item, {
-    changed: changed.length ? changed : ignoredPlaced,
+    // A git-ignored file placed (the untracked `.dev.vars`) is the change of a plain close; with
+    // --nothing it is no change either way: it is never committed.
+    changed: changed.length || parsed.flags.nothing ? changed : ignoredPlaced,
     nothing: Boolean(parsed.flags.nothing),
     rung,
     ownership,

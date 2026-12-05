@@ -724,6 +724,33 @@ describe('replant done', () => {
     )
   })
 
+  it('closes the git-ignored .dev.vars item with --nothing as well as plainly', async () => {
+    const w = world()
+    write(w.wt, '.gitignore', `${readFileSync(path.join(w.wt, '.gitignore'), 'utf8')}.dev.vars\n`)
+    git(w.wt, 'commit', '-q', '-am', 'ignore .dev.vars')
+    const statePath = path.join(w.wt, `.upgrade/replant-${V}/state.json`)
+    const s = w.stateOf()
+    s.items.push({
+      id: 'carry:dev-vars:local-dev-vars',
+      kind: 'carry-leftover',
+      paths: ['apps/web/.dev.vars'],
+      state: 'todo',
+      source: { description: 'copy the .dev.vars' },
+    })
+    s.head = git(w.wt, 'rev-parse', 'HEAD')
+    writeFileSync(statePath, JSON.stringify(s))
+    write(w.wt, 'apps/web/.dev.vars', 'APP_DATABASE_URL=\n')
+    await run(next, [w.wt, '--id', 'carry:dev-vars:local-dev-vars'])
+    const r = await run(done, [
+      w.wt,
+      'carry:dev-vars:local-dev-vars',
+      '--nothing',
+      '--note',
+      'copied by hand; it names no role to change',
+    ])
+    expect(r.code, r.out).toBe(0)
+  })
+
   it('records an owner question as an empty commit, and next moves on', async () => {
     const w = world()
     await run(next, [w.wt, '--id', 'edited-ui'])
@@ -818,6 +845,11 @@ describe('replant next: an edit the copy recorded in localEdits', () => {
       "recorded in the copy's localEdits (change): order numbers live beside the slug helper"
     )
     expect(r.out).toContain('the provenance carry made it a patch record on kit-core')
+    // Once another item saved the package's patch, the hint says so instead of "no patch file yet".
+    write(w.wt, 'patches/kit-core.patch', 'diff --git a/x b/x\n')
+    const again = await run(next, [w.wt, '--id', 'edited-core'])
+    expect(again.out).toContain('kit-core has a patch file now (patches/kit-core.patch')
+    expect(again.out).not.toContain('no patch file yet')
   })
 })
 
