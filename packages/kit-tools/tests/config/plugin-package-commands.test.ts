@@ -621,6 +621,23 @@ describe('plugin export and check (a package)', () => {
     expect(packageFindings(t.root, ID).map(f => f.key)).toEqual([`${ID}:package-lock`])
   })
 
+  it('export lists no release note in release.json, so editing a note changes no digest', () => {
+    const dir = path.join(repo.root, SUBDIR)
+    const note = path.join(dir, 'docs/upgrades/1.0.2.md')
+    const was = readFileSync(note)
+    const first = exportPackage(dir, { uses: {}, write: false, lister: 'walk' }).release
+    const files = Object.keys(first.packages['plugin-orders'].files)
+    expect(files.length).toBeGreaterThan(0)
+    expect(files.filter(f => f.startsWith('docs/'))).toEqual([])
+    try {
+      writeFileSync(note, 'edited\n')
+      const second = exportPackage(dir, { uses: {}, write: false, lister: 'walk' }).release
+      expect(second.packages['plugin-orders'].digest).toBe(first.packages['plugin-orders'].digest)
+    } finally {
+      writeFileSync(note, was)
+    }
+  })
+
   it('tells a package source from a tree one', () => {
     const has = (files: string[]) => (rel: string) => files.includes(rel)
     expect(isPackageSource(has(['package.json', 'plugin.json']))).toBe(true)

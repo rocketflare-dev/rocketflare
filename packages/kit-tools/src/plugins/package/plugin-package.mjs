@@ -67,6 +67,7 @@ import {
   KIT_MANIFEST,
   LOCK_FILE,
   lockPluginRow,
+  packageDigest,
   lockTextWithPlugin,
   PACKAGES_DIR,
   PATCHES_DIR,
@@ -1940,11 +1941,11 @@ export function exportPackage(
   if (!sealed) return { pluginJson: next, release: null, changed }
   // The manifest is built over the plugin.json just written (or as it would be).
   let release
-  if (write || pluginText === before) release = buildPluginRelease(dir, { lister })
+  if (write || pluginText === before) release = withoutNotes(buildPluginRelease(dir, { lister }))
   else {
     writeFileSync(file, pluginText)
     try {
-      release = buildPluginRelease(dir, { lister })
+      release = withoutNotes(buildPluginRelease(dir, { lister }))
     } finally {
       writeFileSync(file, before)
     }
@@ -1955,6 +1956,24 @@ export function exportPackage(
   if (old !== releaseText) changed.push(PLUGIN_RELEASE_FILE)
   if (write && old !== releaseText) writeFileSync(releaseFile, releaseText)
   return { pluginJson: next, release, changed }
+}
+
+/**
+ * A release manifest without the release notes (`docs/upgrades/`): they sit beside the package in
+ * its repository and are read from the release by `plugin upgrade`, never installed, so they are
+ * not files of the package. Unlisted, `add` lays none of them into an app, and editing a note
+ * changes no digest (`readPackageRelease` excuses them when unlisted).
+ */
+function withoutNotes(release) {
+  for (const pkg of Object.values(release.packages)) {
+    const files = Object.fromEntries(
+      Object.entries(pkg.files).filter(([rel]) => !rel.startsWith(NOTES_DIR))
+    )
+    if (Object.keys(files).length === Object.keys(pkg.files).length) continue
+    pkg.files = files
+    pkg.digest = packageDigest(files)
+  }
+  return release
 }
 
 /**
