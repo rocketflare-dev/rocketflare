@@ -64,7 +64,7 @@ tracked file changes) until a key exists. If you are working somewhere Docker ca
 
 A pnpm workspace; `CLAUDE.md` is the map and every significant directory has its own `CLAUDE.md`.
 
-- 📂 `packages/kit-*/` — the twelve sealed packages: the kit's code, the same bytes in every app.
+- 📂 `packages/kit-*/` — the twelve kit packages: the kit's code, the release's bytes until an app edits them.
   Each `README.md` says what the package holds, how to test it and where a new thing goes. The
   tooling a copy runs is `packages/kit-tools/` (`bin/`, one file per command)
 - 📂 `apps/web/` — `@rocketflare/web`: the app's scaffold for the Cloudflare Worker and the React UI
@@ -137,7 +137,7 @@ projects beside the app's (kit-cli's run in `apps/cli`, kit-evals' in `apps/eval
 reaches its own package by a relative path and another package only by its public or `internal/`
 entries; `tests/kit-only/test-imports.test.ts` holds that. Each package README's "Testing it"
 names its commands, e.g. `pnpm test api config packages/kit-mcp/tests`. Here every package's
-tests run; a copy collects only the packages it patched or ejected (`gate/test-tiers` in
+tests run; a copy collects only the packages `TEST_KIT_PACKAGES` names (`gate/test-tiers` in
 kit-tools, `docs/CONCEPTS.md` §13), so the "Gate on a renamed copy" jobs run the app's tests alone.
 
 ```bash
@@ -156,8 +156,8 @@ test shape in that file — follow it.
 ### <a name="ci-local"></a> Every CI job, locally (`pnpm ci:local`)
 
 `pnpm gate` is one of the jobs a pull request runs. The others gate a TRANSFORMED tree: the
-checkout renamed to `my-app`, the same with every example removed, the same with every package
-ejected, and the plain one with the published CI plugins installed (`kit.yml`). A change can pass
+checkout renamed to `my-app`, the same with every example removed, the same with a kit-core file
+edited, and the plain one with the published CI plugins installed (`kit.yml`). A change can pass
 `pnpm gate` and fail only there, and CI is a slow and costly place to find out. `pnpm ci:local`
 runs them all here:
 
@@ -410,7 +410,7 @@ or a relative climb out — is an error of its own, never baselined), the source
 `tests/config/` through `packages/kit-testkit/src/fixtures/source-files.ts` (the driver seam, the tenant-query scan, the
 `@testkit` scan; `shared-imports` holds `kit-contracts` to the contract allow-list), the plugin
 surface parser and `pnpm plugin check` (`surface.mjs`, `units.mjs`), `pnpm design:lint` and the edit
-guard (`packages/kit-*/**` is its sealed tier), and `.rocketflare.json` (`packages/kit-*/**` is
+guard (`packages/kit-*/**` is its package tier, `sealed` in its map), and `.rocketflare.json` (`packages/kit-*/**` is
 core). The app alias is refused twice: `packageBoundaryPlugin` in `vite.config.ts` and
 `vitest.config.ts` fails a package file importing it, at build and in tests, and each package
 typechecks on its own in the gate (`pnpm -r typecheck`): `packages/kit-tools/tests/config/package-typecheck.test.ts`
@@ -489,7 +489,7 @@ says what a hash sees and cannot see).
   replacement and first release, removed `in` a release, carried forward from the previous
   release's table at its tag). It ships in kit-tools, so every app has it: `pnpm plugin export`
   records its hashes in a plugin's manifest (with `hashesFrom`), and `pnpm plugin
-  add|upgrade|check|list` compare them in an app as here (`docs/KIT-API.md`). It is a sealed
+  add|upgrade|check|list` compare them in an app as here (`docs/KIT-API.md`). It is a
   kit-tools file, so `pnpm kit:manifest` follows. `node scripts/plugin-api-range.mjs <plugin.json>`
   prints the oldest and newest release a plugin fits, from the tables at the release tags. The vendored `example-feature` manifest is pinned
   to the table: after `pnpm kit:ledger`, run `pnpm plugin export example-feature --in-place`.
@@ -497,7 +497,7 @@ says what a hash sees and cannot see).
 ### <a name="release-manifest"></a> The release manifest (`pnpm kit:manifest`)
 
 Kit-repository-only. `packages/kit-tools/release.json` records the sha256 of every file of every
-sealed package, each package's digest and resolved third-party versions, and the kit version;
+kit package, each package's digest and resolved third-party versions, and the kit version;
 a copy's `pnpm kit:verify` holds its packages to it (format and rules:
 `packages/kit-tools/README.md`). It is generated and committed: never edit it by hand, never
 hand-merge it.
@@ -705,7 +705,7 @@ seams), both `kitOnly`.
   `NAMES` and bin from the old `ENV_PREFIX`/`CONFIG_DIR_NAME`), `hooks` (`.claude/settings.json`),
   `ci` (a workflow taken whole only when the kit's side is unchanged since the pin), `assembly`
   (the app's registrations in `app.ts` and its twins: whole, added entries, or a `git merge-file`
-  proposal), `provenance` (names verified, `localEdits` → `ownership` by `convertLocalEdits`), `own`
+  proposal), `provenance` (names verified, `localEdits` reasons shown as items), `own`
   (the app's own files at their paths, imports not rewritten). It reads the app only through git at
   the branch point (`Replant-Base`), through the worktree, never the copy's checkout; computes and
   checks every write before the first; commits each seam with `Replant-Phase: carry/<seam>` and
@@ -771,12 +771,11 @@ seams), both `kitOnly`.
   and why). `next` takes in the inventory's edited files and the rewriter's findings
   (`rewrite.json`) as items, keeping their ids, then prints one: a deterministic step not run yet
   first, then carry leftovers, imports with the sealed edit they depend on, scaffold edits (with a
-  three-way proposal beside the state), sealed edits by the ladder (each rung's evidence and
-  `kit:own` commands), tests (the three texts), guidance, `main`'s later commits, and
+  three-way proposal beside the state), package edits by the ladder (each rung's evidence), tests (the three texts), guidance, `main`'s later commits, and
   `db:generate` last. An item `doing` with uncommitted changes is shown again with its diff; a
   change that belongs to no item is refused. `done` commits the item (`Replant-Item`, and
-  `Replant-Rung`) after checking that something changed or `--nothing` says why, that a sealed
-  edit names its rung and its `kit:own` record exists, `kit:verify` and Biome on the changed files;
+  `Replant-Rung`) after checking that something changed or `--nothing` says why, that a package
+  edit names its rung, and Biome on the changed files;
   `--deferred`/`--owner` are empty commits (`Replant-Deferred`/`Replant-Owner`, the reason in the
   body), so the loop rebuilds from the branch. `finish` refuses with any item open, runs install,
   `kit:verify` and the gate, commits `docs/app/replant-<version>.md`, removes the skill and prints

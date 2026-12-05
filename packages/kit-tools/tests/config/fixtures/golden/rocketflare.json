@@ -1,12 +1,12 @@
 {
   "$purpose": "Provenance for this copy of the Rocketflare starter kit: which kit version and commit it came from, the rename applied to it, and the manifest of replaceable surfaces. `pnpm kit:upgrade` and the /rf-upgrade skill read this file to port later kit improvements forward without recreating anything you deleted.",
-  "$doNotDelete": "Deleting or renaming this file breaks upgrades: `pnpm kit:upgrade` reads from it the kit release this app is on, the app's names and what it owns of the kit. It holds no secrets and is safe to commit.",
+  "$doNotDelete": "Deleting or renaming this file breaks upgrades: `pnpm kit:upgrade` reads from it the kit release this app is on and the app's names. It holds no secrets and is safe to commit.",
   "format": 1,
   "kit": {
     "name": "rocketflare",
     "repo": "https://github.com/rocketflare-dev/rocketflare.git",
     "version": "0.52.4",
-    "commit": "0ed188092e4e8336b416e2eef06e763f2cd96ab7"
+    "commit": "e61ba3f1aa94de3e11406ea5376009f1867b63cf"
   },
   "app": {
     "slug": "acme-desk",
@@ -20,21 +20,10 @@
   "$allowedSecretNames": "Well-known credential names (`GITHUB_TOKEN`, `GH_TOKEN`, `NPM_TOKEN`, `AWS_*`, `CLOUDFLARE_*`…) this app lets a declared secret (its own, a domain's or a plugin's) use, one name per entry. Without an entry `plugin check`, `plugin add` and `provision secrets` refuse such a name: a secret's value is read by its name, so a declaration could otherwise sweep a shell credential onto the Worker. A kit key or a provisioning token can never be allowed. The app's key: `kit:upgrade` never changes it.",
   "allowedSecretNames": [],
   "history": [],
-  "$guard": "The Claude Code guard (`packages/kit-tools/bin/guard.mjs`, docs/CONCEPTS.md §13): a UI review after every edit to a UI file, and, in a copy, generated files and the sealed packages (`packages/kit-*`) refused with the command to use instead, and a note before an edit to kit scaffold on the seam that usually fits. `enabled: false` turns it off for everyone; `ROCKETFLARE_GUARD=0` for one shell.",
+  "$guard": "The Claude Code guard (`packages/kit-tools/bin/guard.mjs`, docs/CONCEPTS.md §13): a UI review after every edit to a UI file, and, in a copy, generated files refused with the command to use instead, and a note before the first edit in a session to a kit package file (`packages/kit-*`) or to kit scaffold, on the seam that usually fits. `enabled: false` turns it off for everyone; `ROCKETFLARE_GUARD=0` for one shell.",
   "guard": {
     "enabled": true
   },
-  "$ownership": "The pieces of the sealed kit packages (`packages/kit-*`) this app has taken as its own, written by `pnpm kit:own` (docs/CONCEPTS.md §13): `{ \"<package>\": { mode: \"patch\"|\"eject\", kind?, reason, since } }` for a whole package (a patch's diff is `patches/<package>.patch`), `{ \"<package>/<file>\": { mode: \"copy-out\", to, since } }` for one file copied into the app. `pnpm kit:verify` checks the rest is the release's; `kit:own <piece> release` gives a piece back.",
-  "ownership": {
-    "kit-alpha": {
-      "mode": "patch",
-      "kind": "fix",
-      "reason": "Changes the alpha constant the billing proxy reads",
-      "since": "1.0.0"
-    }
-  },
-  "$overrides": "Third-party versions this app resolves instead of the ones the kit release was tested with: `{ \"<dependency>\": { version, reason, since? } }`. `pnpm kit:verify` accepts exactly that version for that name, and an upgrade re-applies it.",
-  "overrides": {},
   "$guidance": "Who owns each agent guidance file (docs/CONCEPTS.md §13). `kit`: replaced whole by `pnpm kit:upgrade` (the target release's text, translated) while the app has not changed it, never merged; a changed one is left alone and the kit's diff reported. `app`: the copy's own; an upgrade creates a missing one from the kit's stub and never changes one that exists. A path under a surface is classified by the surface first, so a plugin's CLAUDE.md is the plugin's. `kit:upgrade` reads the TARGET release's lists, as it does `kitOnly`.",
   "guidance": {
     "kit": [
@@ -517,7 +506,8 @@
         "apps/web/src/sample-8/**",
         "packages/shared/src/sample-8/**",
         "apps/cli/src/sample-8/**",
-        "apps/web/tests/sample-8/**"
+        "apps/web/tests/sample-8/**",
+        "apps/web/tests/ui/example-sales-chat-card.test.tsx"
       ],
       "registries": [
         "apps/web/src/app.ts",
@@ -821,23 +811,6 @@
       }
     }
   ],
-  "neverPort": [
-    "LICENSE",
-    "LICENSES/**",
-    "SECURITY.md",
-    "pnpm-lock.yaml",
-    "CHANGELOG.md",
-    "docs/ADAPTING.md",
-    ".claude/skills/rf-adapt/**",
-    "packages/kit-tools/bin/rename.mjs",
-    "apps/web/wrangler.toml",
-    "apps/web/wrangler.staging.toml",
-    "apps/web/.dev.vars.example",
-    "apps/web/.env.test",
-    "apps/web/migrations/**",
-    "apps/web/src/ui/public/**",
-    ".rocketflare.json"
-  ],
   "$kitOnly": "What is true of the kit repository and of nothing made from it. The kit's OWN tests (its release notes and version chain, the release and rename machinery, the maintainer hooks, the plugin CI plugin repositories call from here, this file's kit-state invariants, and the tests of the kit's tooling — scripts/** and the rf-security runner, which a copy runs but receives already tested — docs/CONCEPTS.md §13), the kit's OWN workflows (kit.yml, plugin-ci.yml, notify-plugins.yml), its maintainer scripts (the release cutter, the porting-note and release-site nudges, the default-plugins CI helper, the curl installer) and its project files (CONTRIBUTING.md, CODE_OF_CONDUCT.md). `packages/kit-tools/bin/rename.mjs` deletes every file under these globs when a copy is born, unwires their vitest project (`kit-only`), drops every package.json script and `.claude/settings.json` hook that names one; `pnpm kit:upgrade` never ports one (it also honours the TARGET kit's list); and `apps/web/tests/config/kit-manifest.test.ts` fails a copy that carries one. `apps/web/tests/kit-only/**` is also the built-in floor (`KIT_ONLY_PATHS` in packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs) for a copy whose manifest predates this key.",
   "kitOnly": [
     "apps/web/tests/kit-only/**",
@@ -906,6 +879,9 @@
     "scripts/lib/nudge-lib.d.mts",
     "scripts/default-plugins.mjs",
     "scripts/default-plugins.d.mts",
+    "scripts/ci-local.mjs",
+    "scripts/lib/ci-local.mjs",
+    "scripts/lib/ci-local.d.mts",
     ".github/ci-plugins.json",
     "scripts/install.sh",
     "CONTRIBUTING.md",
@@ -919,17 +895,6 @@
     "docs/replant/**",
     "docs/REPLANT.md",
     ".claude/skills/rf-replant/**"
-  ],
-  "manual": [
-    "README.md",
-    ".claude/settings.json",
-    "package.json",
-    "apps/*/package.json",
-    "packages/*/package.json",
-    ".github/workflows/**",
-    "apps/web/src/brand.ts",
-    "apps/web/src/ui/brand/**",
-    "docs/THREAT-MODEL.md"
   ],
   "core": [
     "apps/web/src/**",

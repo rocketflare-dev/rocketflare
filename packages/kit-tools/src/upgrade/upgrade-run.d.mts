@@ -1,4 +1,5 @@
 /** Hand-written types for `upgrade-run.mjs` (the workspace has no `allowJs`). */
+import type { HeldBaseReader } from './package-merge.mjs'
 import type { comparePluginWithKit } from './plugin-compat.mjs'
 import type { Formatter, UpgradePlan } from './upgrade-plan.mjs'
 
@@ -20,12 +21,27 @@ export function parseArgs(
     }
   | { help: true }
   | { error: string }
-export function spawnRunner(root: string): Runner
+export function spawnRunner(root: string, options?: { timeoutMs?: number }): Runner
+/** What a `biome check --write --reporter=json` run (`spawnSync`'s result) means. */
+export function biomeOutcome(r: {
+  status: number | null
+  stdout?: string | null
+  stderr?: string | null
+  error?: Error
+}): { status: number; error?: string }
 export function writeEntry(
   root: string,
   w: { path: string; kind: string; bytes?: Buffer | null }
 ): void
-export type Runner = (cmd: string, args: string[]) => { status: number; error?: string | null }
+export type Runner = (
+  cmd: string,
+  args: string[],
+  options?: { capture?: boolean }
+) => { status: number; error?: string | null; output?: string; timedOut?: boolean }
+/** The `format` step: rewrite `files` (repository paths) in place. */
+export type WrittenFormatter = (files: string[]) => { status: number; error?: string }
+export const CAPTURE_TIMEOUT_MS: number
+export function biomeInPlace(root: string): WrittenFormatter
 export function runUpgrade(options: {
   root: string
   argv: string[]
@@ -39,7 +55,11 @@ export function runUpgrade(options: {
   afterWrite?: (index: number, rel: string) => void
   today?: string
   comparePlugin?: typeof comparePluginWithKit
+  formatWritten?: WrittenFormatter
 }): { exitCode: number; plan?: UpgradePlan; report?: { md: string; json: string } }
 export function summaryLines(plan: UpgradePlan): string[]
 export const UNSIGNED: string
 export function runsCodeOutput(plan: UpgradePlan, rootRel: string): string[]
+export function heldOutput(plan: UpgradePlan, rootRel: string): string[]
+export function itemsLine(plan: UpgradePlan, options: { applied: boolean }): string
+export function heldBaseReader(gitDir: string): HeldBaseReader

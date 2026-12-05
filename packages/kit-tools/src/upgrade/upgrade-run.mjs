@@ -3,8 +3,10 @@
  * release's own upgrader, the plan, and (with `--apply`) the writes and the commands after them.
  *
  * **Atomicity.** The upgrade needs a clean git tree, and every check comes before the first write:
- * both releases fetched and verified, every patch applied to the target in memory, every scaffold
- * file decided, every path checked. Then it writes the planned files, and only then runs commands.
+ * both releases fetched and verified, every package file merged in memory, every scaffold file
+ * decided, every path checked. Then it writes the planned files (each one whole: written beside
+ * itself and renamed into place, so a file is never half written), the lock last of all, and only
+ * then runs commands.
  * It writes nothing outside the work tree except under the git-ignored `.upgrade/`, and commits
  * nothing, so `git checkout -- . && git clean -fd` is always a complete undo of the files, at any
  * point, a crash between two writes included. A command that fails stops the run; the report says
@@ -18,21 +20,20 @@
  * how it is applied. The upgrader that runs first checks the preconditions, fetches and verifies
  * the target, then runs `node .upgrade/<version>/tree/packages/kit-tools/bin/upgrade.mjs` with the
  * same arguments plus `--no-fetch`, with `KIT_UPGRADE_ROOT` set to the app's root, and exits with
- * its code. When the app patched kit-tools, the target's kit-tools is first copied to
- * `.upgrade/<version>/handover/packages/kit-tools` and patched there (a patch that does not apply
- * refuses); when the app ejected it, the upgrade refuses. A run that was handed over never hands
- * over again, and refuses unless its own release is the target. The upgrader imports nothing but
+ * its code. An app's edits to kit-tools never run here: the release's upgrader is the mirror's,
+ * and the app's kit-tools files are merged like any other package's. A run that was handed over
+ * never hands over again, and refuses unless its own release is the target. The upgrader imports nothing but
  * `node:` modules and its own relative files, so it runs from the mirror with no `node_modules`.
  */
 import { spawnSync } from 'node:child_process'
 import {
   chmodSync,
-  cpSync,
   existsSync,
   lstatSync,
   mkdirSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmdirSync,
   rmSync,
   symlinkSync,
@@ -40,17 +41,22 @@ import {
 } from 'node:fs'
 import path from 'node:path'
 import { formatJson } from '../repository/json-format.mjs'
+import { destructiveStatements, reviewStatements } from './destructive-sql.mjs'
 import { compareVersions, UPGRADE_ROOT_ENV, VERSION_RE } from './internal/upgrade-lib.mjs'
-import { readOwnership } from './ownership.mjs'
 import {
   byteOrder,
+  formatLock,
+  hashBytes,
   KIT_MANIFEST,
   kitManifestProblem,
-  PATCHES_DIR,
+  LOCK_FILE,
   RELEASE_MANIFEST,
   readKitManifest,
   readLock,
   readReleaseManifest,
+  scaffoldHash,
+  sealedPackageOf,
+  sortedHashes,
 } from './release-manifest.mjs'
 import {
   extractTree,
@@ -69,17 +75,14 @@ import {
   verifyReleaseTree,
   workDirOf,
 } from './release-tree.mjs'
-import { applyFilePatchAcross, parsePatch } from './unified-diff.mjs'
-import { planUpgrade, writeProblem } from './upgrade-plan.mjs'
+import { MIGRATIONS_DIR, planItems, planUpgrade, writeProblem } from './upgrade-plan.mjs'
 import {
   RUNS_CODE_HEADING,
   RUNS_CODE_INTRO,
   runsCodeLines,
   UNDO,
-  UNDO_TEST_DATABASE,
   writeReport,
 } from './upgrade-report.mjs'
-import { renderReport, EXIT as VERIFY_EXIT, verifyTree } from './verify-lib.mjs'
 
 export { UPGRADE_ROOT_ENV }
 
@@ -94,14 +97,15 @@ export const USAGE = `usage: pnpm kit:upgrade [--to X.Y.Z] [--apply] [--repo <pa
 
   pnpm kit:upgrade                 the plan for the newest release: what would change, and why
   pnpm kit:upgrade --to 1.2.0      the plan for that release
-  pnpm kit:upgrade --apply         write it, then install, regenerate, verify and gate
+  pnpm kit:upgrade --apply         write it, then install and regenerate (the gate is yours to run)
   --repo <path|url>                take the release from this repository, for this run only (a
                                    local release, a mirror): .rocketflare.json kit.repo is not
                                    changed, and the report names the source
-  --no-gate                        stop after kit:verify (run \`pnpm gate\` yourself)
+  --no-gate                        accepted for older callers; the upgrade never runs the gate
   --no-fetch                       use the mirror in .upgrade/kit.git as it is
 
-The plan and the report: .upgrade/<version>/report.md (and report.json).
+The plan and the report: .upgrade/<version>/report.md (and report.json, whose \`items\` list what
+is left: held package files first, then plugins, then scaffold diffs).
 Undo an applied upgrade: ${UNDO}
 
 exit: 0 planned, applied or already there · 1 refused or failed · 2 usage`
@@ -144,13 +148,135 @@ export function parseArgs(argv, { passThrough = false } = {}) {
   return args
 }
 
-/** The default runner: one command in `root`, its output shown. `{ status }`. */
-export function spawnRunner(root) {
-  return (cmd, args) => {
-    const r = spawnSync(cmd, args, { cwd: root, stdio: 'inherit', env: process.env })
-    return { status: r.status ?? 1, error: r.error?.message ?? null }
+/** How long a captured command (`drizzle-kit generate`) may run before it is taken as stuck. */
+export const CAPTURE_TIMEOUT_MS = 180_000
+
+/**
+ * What runs a captured command: the command in a process group of its own, so a stop at the time
+ * limit kills it and everything it started (a `pnpm exec` child that still holds the output pipes
+ * would otherwise keep the upgrade waiting), and whatever it leaves running when it exits too. Its
+ * exit code is passed on; a stop is said by `TIMED_OUT` on stderr and exit 124.
+ */
+const TIMED_OUT = '[kit:upgrade: stopped at the time limit]'
+const SUPERVISOR = `
+const { spawn } = require('node:child_process')
+const [cmd, args, ms, marker] = JSON.parse(process.argv[1])
+const child = spawn(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'], detached: true })
+child.stdout.pipe(process.stdout)
+child.stderr.pipe(process.stderr)
+let timedOut = false
+let code = 1
+const group = () => { try { process.kill(-child.pid, 'SIGKILL') } catch {} }
+const timer = setTimeout(() => { timedOut = true; group() }, ms)
+child.on('error', e => { clearTimeout(timer); process.stderr.write(e.message + '\\n'); process.exit(127) })
+child.on('exit', c => { clearTimeout(timer); code = c ?? 1; group() })
+child.on('close', () => {
+  if (timedOut) { process.stderr.write('\\n' + marker + '\\n'); process.exit(124) }
+  process.exit(code)
+})
+`
+
+/**
+ * The default runner: one command in `root`, its output shown. `{ status }`. With `capture`, the
+ * command has no terminal (stdin closed, `CI=1`), its output is shown and returned (`output`),
+ * and one that runs past `timeoutMs` (`CAPTURE_TIMEOUT_MS`) is stopped with every process it
+ * started (`timedOut`): a command that would ask a question cannot hang the upgrade.
+ */
+export function spawnRunner(root, { timeoutMs = CAPTURE_TIMEOUT_MS } = {}) {
+  return (cmd, args, options = {}) => {
+    if (!options.capture) {
+      const r = spawnSync(cmd, args, { cwd: root, stdio: 'inherit', env: process.env })
+      return { status: r.status ?? 1, error: r.error?.message ?? null }
+    }
+    const r = spawnSync(
+      process.execPath,
+      ['-e', SUPERVISOR, JSON.stringify([cmd, args, timeoutMs, TIMED_OUT])],
+      {
+        cwd: root,
+        stdio: ['ignore', 'pipe', 'pipe'],
+        env: { ...process.env, CI: '1' },
+        encoding: 'utf8',
+        // The supervisor stops the command itself; this only guards the supervisor.
+        timeout: timeoutMs + 30_000,
+        maxBuffer: 64 * 1024 * 1024,
+      }
+    )
+    const stderr = r.stderr ?? ''
+    const timedOut =
+      stderr.includes(TIMED_OUT) || r.error?.code === 'ETIMEDOUT' || r.signal === 'SIGTERM'
+    const output = `${r.stdout ?? ''}${stderr.replace(`\n${TIMED_OUT}\n`, '')}`
+    if (output) process.stdout.write(output.endsWith('\n') ? output : `${output}\n`)
+    return { status: r.status ?? 1, error: r.error?.message ?? null, output, timedOut }
   }
 }
+
+/**
+ * The default in-place formatter (the `format` step): the app's Biome, as the install left it,
+ * over `files` with the app's `biome.json`, as the rename's `biome check --write` formats a copy
+ * at birth. `{ status, error? }`. Biome exits 1 both for a lint finding it cannot fix (the files
+ * were still formatted; the gate shows it) and for a run that formatted nothing (a broken
+ * `biome.json`, a file it cannot parse, a crash), so its JSON report is read: only `lint/` and
+ * `assist/` errors pass. Output that is not that report is a failure.
+ */
+export function biomeInPlace(root) {
+  return files => {
+    const bin = path.join(root, 'node_modules', '.bin', 'biome')
+    if (!existsSync(bin)) return { status: 1, error: 'node_modules/.bin/biome is not installed' }
+    const r = spawnSync(
+      bin,
+      [
+        'check',
+        '--write',
+        '--vcs-enabled=false',
+        '--no-errors-on-unmatched',
+        '--reporter=json',
+        '--max-diagnostics=none',
+        ...files,
+      ],
+      { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }
+    )
+    return biomeOutcome(r)
+  }
+}
+
+/** What a `biome check --write --reporter=json` run (`spawnSync`'s result) means: `{ status, error? }`. */
+export function biomeOutcome(r) {
+  if (r.status === null) return { status: 1, error: r.error?.message ?? 'biome did not run' }
+  if (r.status === 0) return { status: 0 }
+  const firstLine = text =>
+    (text ?? '')
+      .split('\n')
+      .map(l => l.trim())
+      .find(Boolean) ?? ''
+  let report = null
+  try {
+    const json = (r.stdout ?? '').split('\n').find(l => l.trimStart().startsWith('{'))
+    report = json ? JSON.parse(json) : null
+  } catch {}
+  if (!report?.summary || !Array.isArray(report.diagnostics)) {
+    const said = firstLine(r.stderr) || firstLine(r.stdout)
+    return { status: 1, error: `biome exited ${r.status}${said ? `: ${said}` : ''}` }
+  }
+  const blocking = report.diagnostics.filter(
+    d => d?.severity === 'error' && !/^(?:lint|assist)\//.test(d.category ?? '')
+  )
+  if (blocking.length === 0) return { status: 0 }
+  const d = blocking[0]
+  const where = d.location?.path ? ` (${d.location.path})` : ''
+  return {
+    status: 1,
+    error: `biome: ${d.category ?? 'error'}: ${d.message ?? ''}${where}${blocking.length > 1 ? ` and ${blocking.length - 1} more` : ''}`,
+  }
+}
+
+/** A question `drizzle-kit generate` asks (a table or column it cannot tell created from renamed). */
+const DRIZZLE_PROMPT = /created or renamed|\? .*(?:rename|create)|prompts? require a TTY/i
+/**
+ * An error line. drizzle-kit 0.31 with no terminal prints `Error: Interactive prompts require a
+ * TTY terminal …`, writes no migration and exits 0; any `Error:` line in a run that exited 0 is
+ * taken the same way: not done.
+ */
+const ERROR_LINE = /^\s*(?:\w*Error|error):/
 
 /**
  * The whole upgrade. `self` names this upgrader: `{ version, binDir }` (its release and its
@@ -242,29 +368,6 @@ export function runUpgrade(options) {
       `${UPGRADE_DIR}/ is not ignored by git: add it to .gitignore, commit, and run it again`
     )
   }
-  const ownership = readOwnership(kitManifest)
-  if (ownership.problems.length) {
-    return refuse('`.rocketflare.json` `ownership` or `overrides` is malformed', ownership.problems)
-  }
-  if (ownership.packages['kit-tools']?.mode === 'eject') {
-    return refuse(
-      'kit-tools is ejected: the app owns its upgrader, so a release cannot be applied by the kit’s',
-      [
-        'pnpm kit:own kit-tools release --apply   (give it back; the release’s kit-tools then runs the upgrade)',
-        'or upgrade by hand from the release’s porting notes',
-      ]
-    )
-  }
-  const verified = verifyTree(root)
-  if (verified.exitCode !== VERIFY_EXIT.clean) {
-    warn(renderReport(verified))
-    return refuse(
-      verified.exitCode === VERIFY_EXIT.cannotVerify
-        ? '`pnpm kit:verify` cannot verify this tree'
-        : 'a sealed package differs from its release and the app does not own the difference (above)'
-    )
-  }
-
   // 2. Fetch, and verify both releases. `--repo` names the source for this run only: it is
   // never written to `.rocketflare.json`, and has a mirror of its own.
   const recordedRepo = kitManifest.kit?.repo
@@ -292,9 +395,13 @@ export function runUpgrade(options) {
   if (compareVersions(target, current) < 0)
     return refuse(`${target} is older than this app's ${current}`)
   // A release tag that moved is refused before anything else is decided, the same version as the
-  // app's included: "already there" is a claim about a commit, not a number.
+  // app's included: "already there" is a claim about a commit, not a number. So is the release a
+  // held file is merged from (`lock.held`): a moved one would offer the file another base.
+  const heldBases = Object.values(lock.lock.held ?? {})
+    .map(r => r?.base)
+    .filter(v => typeof v === 'string' && versions.includes(v))
   if (args.fetch && !options.handedOver) {
-    for (const version of [...new Set([target, current])]) {
+    for (const version of [...new Set([target, current, ...heldBases.sort(compareVersions)])]) {
       const moved = movedTag(mirror, version)
       const clobbered = mirror.fetchFailure?.clobberedTags.includes(version) ?? false
       if (!moved && !clobbered) continue
@@ -303,7 +410,7 @@ export function runUpgrade(options) {
           moved
             ? `this app's mirror of ${repo} holds it at ${moved.held.slice(0, 12)}, and ${repo} now names ${moved.now.slice(0, 12)}`
             : `the fetch from ${repo} would have moved it in this app's mirror, and git refused (${mirror.fetchFailure.lines.find(l => l.includes(version)) ?? 'would clobber existing tag'})`
-        }. A release tag never moves; one that has may not be the kit's release`,
+        }. A release tag never moves; one that has may not be the kit's release${version !== target && version !== current ? ` (a file of this app is held at ${version}, and is merged from it)` : ''}`,
         [
           `ask the kit's maintainers which commit ${version} is; if the move is theirs and meant (a release cut again before it shipped), delete ${mirrorRel} and run the upgrade again${version === current ? `, with --to ${current}` : ''}`,
         ]
@@ -394,9 +501,7 @@ export function runUpgrade(options) {
       root,
       argv: args.repo !== null ? withRepoArg(options.argv, repo) : options.argv,
       repo,
-      base: fetched.base,
       target: fetched.target,
-      ownership,
       log,
       warn,
       refuse,
@@ -414,6 +519,7 @@ export function runUpgrade(options) {
     format: options.format,
     today: options.today,
     comparePlugin: options.comparePlugin,
+    heldBase: heldBaseReader(mirror.dir),
   })
   const rootRel = `${UPGRADE_DIR}/${target}`
   if (plan.status === 'refused') {
@@ -427,17 +533,18 @@ export function runUpgrade(options) {
     warn(`Nothing in the app was written. The report: ${path.relative(root, report.md)}`)
     return { exitCode: EXIT.refused, plan, report }
   }
-  if (!args.gate) plan.commands = plan.commands.filter(c => c.id !== 'gate')
   if (!args.apply) {
     const report = writeReport(workDir, plan, { rootRel })
     log(summaryLines(plan).join('\n'))
     for (const line of runsCodeOutput(plan, rootRel)) log(line)
+    for (const line of heldOutput(plan, rootRel)) log(line)
     log(
       `\nThe plan: ${path.relative(root, report.md)}. Nothing was written; \`--apply\` writes it.`
     )
+    log(itemsLine(plan, { applied: false }))
     return { exitCode: EXIT.ok, plan, report }
   }
-  // An installed plugin this release could not be compared with: said before any write.
+  // An installed plugin this release could not be compared with, or does not fit: said first.
   for (const line of pluginWarnings(plan)) warn(line)
   return applyPlan({
     root,
@@ -445,6 +552,7 @@ export function runUpgrade(options) {
     workDir,
     rootRel,
     run: options.run ?? spawnRunner(root),
+    formatWritten: options.formatWritten ?? biomeInPlace(root),
     log,
     warn,
     afterWrite: options.afterWrite,
@@ -461,11 +569,44 @@ export function runsCodeOutput(plan, rootRel) {
   return ['', `${RUNS_CODE_HEADING} (${plan.runsCode.length}):`, RUNS_CODE_INTRO, ...lines]
 }
 
-/** One `warning:` line per installed plugin the target could not be compared with. */
+/**
+ * The tool's last line: how many items the report leaves, and that the gate has not run (an
+ * upgrade is done when its items are settled and the gate passes: `/rf-upgrade` says how).
+ */
+export function itemsLine(plan, { applied }) {
+  const n = (plan.items ?? []).length
+  const held = (plan.packages?.held ?? []).length
+  return `${n} item${n === 1 ? '' : 's'} left${held ? ` (${held} held package file${held === 1 ? '' : 's'} first)` : ''} in report.json \`items\`${applied ? '' : ' once applied'}; the gate has not run.`
+}
+
+/** The package files the plan holds against a conflict, as the plan prints them. */
+export function heldOutput(plan, rootRel) {
+  const held = plan.packages?.held ?? []
+  if (held.length === 0) return []
+  return [
+    '',
+    `Held package files (${held.length}): both the app and the release changed the same lines, so the app's file is kept as it is and recorded in .rocketflare.lock.json \`held\`:`,
+    ...held.map(
+      h =>
+        `  - ${h.path} (merged from ${h.base}): ${h.conflict ? `the merge is ${rootRel}/${h.conflict}, ` : ''}the kit's diff ${rootRel}/${h.diff}`
+    ),
+  ]
+}
+
+/**
+ * One `warning:` line per installed plugin the target could not be compared with, and one line per
+ * plugin that does not fit it (an item in the report: the upgrade goes ahead).
+ */
 function pluginWarnings(plan) {
-  return (plan.plugins ?? [])
-    .filter(x => x.status === 'cannot-compare')
-    .map(x => `  warning: ${x.id}: ${x.reason}`)
+  return (plan.plugins ?? []).flatMap(x =>
+    x.status === 'cannot-compare'
+      ? [`  warning: ${x.id}: ${x.reason}`]
+      : x.status === 'incompatible'
+        ? [
+            `  plugin ${x.id} does not fit ${plan.to}: ${(x.members ?? []).map(m => `${m.member} (${m.change})`).join(', ') || x.reason || 'see the report'}`,
+          ]
+        : []
+  )
 }
 
 /** A few lines a person reads first. */
@@ -478,8 +619,7 @@ export function summaryLines(plan) {
       ? `Upgrade ${plan.from} (commit ${plan.fromCommit.slice(0, 12)}) → ${plan.to} cut again (commit ${plan.commit.slice(0, 12)})`
       : `Upgrade ${plan.from} → ${plan.to} (commit ${plan.commit.slice(0, 12)})`,
     ...(plan.source?.override ? [`  source: ${plan.source.repo} (--repo, this run only)`] : []),
-    `  packages: ${n(p.swapped, 'replaced')}, ${n(p.added, 'added')}, ${n(p.removed, 'removed')}, ${n(p.patched, 'patched')} (re-applied), ${n(p.ejected, 'ejected')} (left alone)`,
-    `  copied-out originals changed: ${plan.copyOuts.length}`,
+    `  packages: ${n(p.swapped, 'changed')}, ${n(p.added, 'added')}, ${n(p.removed, 'removed')}; files: ${n(p.merged ?? [], 'merged with the app’s edits')}, ${n(p.held ?? [], 'held (conflict)')}`,
     `  scaffold: ${n(s.replaced, 'replaced')}, ${n(s.added, 'added')}, ${n(s.removed, 'removed')}; left alone: ${n(s.changedByApp, 'changed by the app')}, ${n(s.ownSinceBirth, "the app's own since birth")}, ${n(s.deletedByApp, 'deleted by the app')}, ${n(s.appFileThere, 'new where the app has a file')}, ${n(s.skippedSurface, 'of removed parts')}`,
     `  porting notes: ${plan.notes.length}${plan.notes.some(x => x.manual) ? ' (steps for a person)' : ''}; files to write: ${plan.writes.length}`,
     ...((plan.plugins ?? []).length
@@ -548,28 +688,8 @@ function listedTree(gitDir, ref) {
   }
 }
 
-function handOver({ root, argv, repo, base, target, ownership, log, warn, refuse }) {
-  let toolsDir = path.join(target.dir, 'packages', 'kit-tools')
-  if (
-    ownership.packages['kit-tools']?.mode === 'patch' &&
-    existsSync(path.join(root, PATCHES_DIR, 'kit-tools.patch'))
-  ) {
-    const dest = path.join(workDirOf(root, target.version), 'handover', 'packages', 'kit-tools')
-    rmSync(dest, { recursive: true, force: true })
-    mkdirSync(path.dirname(dest), { recursive: true })
-    cpSync(toolsDir, dest, { recursive: true, verbatimSymlinks: true })
-    const patched = applyToolsPatch(root, dest, path.join(base.dir, 'packages', 'kit-tools'))
-    if (patched.problems.length) {
-      return refuse(
-        'the app’s patch to kit-tools does not apply to the release’s kit-tools, so its upgrader cannot run',
-        [
-          ...patched.problems,
-          'pnpm kit:own kit-tools release --apply   (give the patch back, upgrade, then make the edit again)',
-        ]
-      )
-    }
-    toolsDir = dest
-  }
+function handOver({ root, argv, repo, target, log, warn, refuse }) {
+  const toolsDir = path.join(target.dir, 'packages', 'kit-tools')
   const bin = path.join(toolsDir, 'bin', 'upgrade.mjs')
   if (!existsSync(bin))
     return refuse(`release ${target.version} has no packages/kit-tools/bin/upgrade.mjs`)
@@ -594,50 +714,44 @@ function handOver({ root, argv, repo, base, target, ownership, log, warn, refuse
   return { exitCode: r.status }
 }
 
+// ------------------------------------------------------------------ held files
+
 /**
- * Carry `patches/kit-tools.patch` from the base release's kit-tools (`baseTools`) to the target's
- * copy at `dest`. `{ problems }`.
+ * A reader of a held package file at the release it was held at, from the kit's mirror (`gitDir`):
+ * `(version, rel) => { entry }` (null when that release did not ship the file) or `{ error }`. The
+ * file must hash as that release's own `release.json` lists it.
  */
-function applyToolsPatch(root, dest, baseTools) {
-  const prefix = 'packages/kit-tools/'
-  const parsed = parsePatch(readFileSync(path.join(root, PATCHES_DIR, 'kit-tools.patch'), 'latin1'))
-  if ('error' in parsed) return { problems: [parsed.error] }
-  const problems = []
-  const writes = []
-  for (const part of parsed.files) {
-    const rel = part.newPath ?? part.oldPath
-    if (!rel.startsWith(prefix)) {
-      problems.push(`${rel}: outside ${prefix}`)
-      continue
+export function heldBaseReader(gitDir) {
+  const git = args =>
+    spawnSync('git', args, { cwd: gitDir, maxBuffer: 256 * 1024 * 1024, encoding: 'buffer' })
+  const manifests = new Map()
+  return (version, rel) => {
+    if (!VERSION_RE.test(version)) return { error: `${JSON.stringify(version)} is not a release` }
+    const ref = `refs/tags/${version}`
+    if (!manifests.has(version)) {
+      const r = git(['cat-file', 'blob', `${ref}:${RELEASE_MANIFEST}`])
+      let m = null
+      try {
+        m = r.status === 0 ? JSON.parse(r.stdout.toString('utf8')) : null
+      } catch {}
+      manifests.set(version, m)
     }
-    const file = rel.slice(prefix.length)
-    const abs = path.join(dest, file)
-    const problem = writeProblem(dest, file)
-    if (problem) {
-      problems.push(`${rel} ${problem}`)
-      continue
-    }
-    const text = part.oldPath === null ? '' : existsSync(abs) ? readFileSync(abs, 'latin1') : null
-    if (text === null) {
-      problems.push(`${rel}: the release does not ship it`)
-      continue
-    }
-    const baseAbs = path.join(baseTools, file)
-    const baseText =
-      part.oldPath !== null && existsSync(baseAbs) ? readFileSync(baseAbs, 'latin1') : text
-    const out = applyFilePatchAcross(baseText, text, part)
-    if ('error' in out) problems.push(`${rel}: ${out.error}`)
-    else writes.push([abs, part.newPath === null ? null : out.text])
+    const manifest = manifests.get(version)
+    if (!manifest?.packages) return { error: `the kit's mirror has no release ${version}` }
+    const placed = sealedPackageOf(rel)
+    const listed = placed ? (manifest.packages[placed.id]?.files?.[placed.file] ?? null) : null
+    if (listed === null) return { entry: null }
+    const tree = git(['ls-tree', ref, '--', rel])
+    const mode = tree.status === 0 ? tree.stdout.toString('utf8').split(' ')[0] : ''
+    const blob = git(['cat-file', 'blob', `${ref}:${rel}`])
+    if (blob.status !== 0) return { error: `release ${version} has no ${rel}` }
+    const bytes =
+      mode === '120000' ? Buffer.from(blob.stdout.toString('utf8'), 'utf8') : blob.stdout
+    if (hashBytes(bytes) !== listed)
+      return { error: `release ${version}'s ${rel} does not hash as its release.json lists` }
+    const kind = mode === '100755' ? 'exec' : mode === '120000' ? 'symlink' : 'file'
+    return { entry: { kind, bytes } }
   }
-  if (problems.length) return { problems }
-  for (const [abs, text] of writes) {
-    if (text === null) rmSync(abs, { force: true })
-    else {
-      mkdirSync(path.dirname(abs), { recursive: true })
-      writeFileSync(abs, Buffer.from(text, 'latin1'))
-    }
-  }
-  return { problems: [] }
 }
 
 // ------------------------------------------------------------------ applying
@@ -705,14 +819,111 @@ export function writeEntry(root, w) {
     return
   }
   mkdirSync(path.dirname(abs), { recursive: true })
-  if (w.kind === 'symlink') symlinkSync(w.bytes.toString('utf8'), abs)
+  // Written beside itself and renamed into place: a run killed mid-write leaves the old file or
+  // the new one, never part of one (and a stray `.rf-upgrade-<pid>` that `git clean` removes).
+  const temp = `${abs}.rf-upgrade-${process.pid}`
+  rmSync(temp, { force: true })
+  if (w.kind === 'symlink') symlinkSync(w.bytes.toString('utf8'), temp)
   else {
-    writeFileSync(abs, w.bytes)
-    if (w.kind === 'exec') chmodSync(abs, 0o755)
+    writeFileSync(temp, w.bytes)
+    if (w.kind === 'exec') chmodSync(temp, 0o755)
+  }
+  renameSync(temp, abs)
+}
+
+/** The `.sql` files under the migrations folder, sorted. */
+function migrationFiles(root) {
+  try {
+    return readdirSync(path.join(root, MIGRATIONS_DIR))
+      .filter(f => f.endsWith('.sql'))
+      .sort(byteOrder)
+  } catch {
+    return []
   }
 }
 
-function applyPlan({ root, plan, workDir, rootRel, run, log, warn, afterWrite }) {
+/**
+ * After `drizzle-kit generate`: a question it stopped on (or a run stopped as stuck) is recorded
+ * in `plan.database.prompts`, and every destructive statement of each migration it wrote in
+ * `plan.database.destructive` (`./destructive-sql.mjs`). Each becomes an item. `{ failed }`: true
+ * only when it failed for another reason.
+ */
+function readGenerated(root, plan, r, before) {
+  const output = r.output ?? ''
+  const lines = output.split('\n')
+  const asked = lines.find(l => DRIZZLE_PROMPT.test(l))
+  const errored = r.status === 0 ? lines.find(l => ERROR_LINE.test(l)) : undefined
+  if (asked || errored || r.timedOut) {
+    plan.database.prompts.push(
+      asked
+        ? `drizzle-kit generate stopped to ask: ${asked.trim()} Run \`pnpm db:generate\` in a terminal and answer it`
+        : errored
+          ? `drizzle-kit generate exited 0 but printed an error, so no migration may have been written: ${errored.trim()} Run \`pnpm db:generate\` in a terminal`
+          : `drizzle-kit generate ran past ${CAPTURE_TIMEOUT_MS / 1000} s and was stopped (most likely waiting on a question). Run \`pnpm db:generate\` in a terminal`
+    )
+    return { failed: false }
+  }
+  if (r.status !== 0) return { failed: true }
+  for (const file of migrationFiles(root).filter(f => !before.includes(f))) {
+    const rel = `${MIGRATIONS_DIR}/${file}`
+    plan.database.generated.push({ path: rel })
+    let flagged
+    let review = []
+    try {
+      const sql = readFileSync(path.join(root, rel), 'utf8')
+      flagged = destructiveStatements(sql)
+      review = reviewStatements(sql)
+    } catch (err) {
+      flagged = [
+        {
+          index: 0,
+          line: 1,
+          text: '',
+          kind: 'unreadable',
+          why: `cannot be read as SQL: ${err.message}`,
+        },
+      ]
+    }
+    for (const f of flagged) {
+      plan.database.destructive.push({
+        path: rel,
+        line: f.line,
+        text: f.text,
+        kind: f.kind,
+        why: f.why,
+      })
+    }
+    for (const f of review) {
+      plan.database.review.push({ path: rel, line: f.line, text: f.text, kind: f.kind, why: f.why })
+    }
+  }
+  return { failed: false }
+}
+
+/**
+ * The `format` step: the scaffold files the upgrade wrote, formatted in place by the release's
+ * Biome, then their lock hashes taken again, so the next upgrade finds them untouched. The lock is
+ * written whole, beside itself, last. A formatter that fails re-hashes nothing. Also run on its own
+ * by `node packages/kit-tools/bin/upgrade.mjs --format-written <files…>`, the step's resume line.
+ */
+export function formatAndRelock(root, files, formatWritten) {
+  const r = formatWritten(files)
+  if (r.status !== 0) return r
+  const read = readLock(root)
+  if ('error' in read) return { status: 1, error: read.message }
+  const scaffold = { ...(read.lock.scaffold ?? {}) }
+  for (const rel of files) {
+    if (!(rel in scaffold) || !existsSync(path.join(root, rel))) continue
+    scaffold[rel] = scaffoldHash(rel, readFileSync(path.join(root, rel)))
+  }
+  const text = formatLock({ ...read.lock, scaffold: sortedHashes(scaffold) })
+  if (text !== read.text) {
+    writeEntry(root, { path: LOCK_FILE, kind: 'file', bytes: Buffer.from(text, 'utf8') })
+  }
+  return { status: 0 }
+}
+
+function applyPlan({ root, plan, workDir, rootRel, run, formatWritten, log, warn, afterWrite }) {
   // The tree is checked once more: nothing may have changed since the plan read it.
   const status = spawnSync('git', ['status', '--porcelain', '--untracked-files=all'], {
     cwd: root,
@@ -771,37 +982,66 @@ function applyPlan({ root, plan, workDir, rootRel, run, log, warn, afterWrite })
     // Recorded before and after each command, so a run killed mid-command says which.
     commands[i].status = 'running'
     writeState(workDir, state)
-    const r = run(c.cmd, c.args)
+    const migrationsBefore = c.id === 'db-generate' ? migrationFiles(root) : []
+    const r = c.internal
+      ? formatAndRelock(root, c.files ?? [], formatWritten)
+      : c.capture
+        ? run(c.cmd, c.args, { capture: true })
+        : run(c.cmd, c.args)
     if (c.id === 'install') installed = true
+    if (c.id === 'db-generate') {
+      const { failed } = readGenerated(root, plan, r, migrationsBefore)
+      if (!failed) {
+        commands[i].status = plan.database.prompts.length > 0 ? 'stopped to ask (an item)' : 'done'
+        writeState(workDir, state)
+        continue
+      }
+    }
     if (r.status !== 0) {
       commands[i].status = `failed (exit ${r.status}${r.error ? `: ${r.error}` : ''})`
+      // The files stay as the upgrade wrote them, their lock hashes too; the item says how to
+      // format and re-hash them once Biome runs.
+      if (c.id === 'format')
+        plan.formatFailed = {
+          files: c.files ?? [],
+          command: commands[i].command,
+          error: r.error ?? null,
+        }
       failed = i
       break
     }
     commands[i].status = 'done'
     writeState(workDir, state)
   }
-  const gateRan = commands.some(c => c.id === 'gate' && c.status !== 'not run')
   const rest = failed === null ? [] : commands.slice(failed)
   const resume = rest.length ? rest.map(c => c.command).join(' && ') : null
   state.phase = failed === null ? 'done' : 'failed'
   writeState(workDir, state)
   plan.status = failed === null ? 'applied' : 'failed'
+  // What the commands found (a destructive migration, a question) joins the items.
+  plan.items = planItems(plan)
+  for (const d of plan.database.destructive) {
+    warn(`  migration ${d.path}:${d.line}: ${d.kind}: ${d.why}`)
+  }
+  for (const d of plan.database.review ?? []) {
+    warn(`  migration ${d.path}:${d.line}: to read: ${d.kind}: ${d.why}`)
+  }
+  for (const q of plan.database.prompts) warn(`  ${q}`)
   const runInfo = {
     summary:
       failed === null
-        ? `Applied: ${plan.writes.length} files written, every command passed. Nothing was committed: review with \`git status\` and \`git diff\`, then commit.`
+        ? `Applied: ${plan.writes.length} files written, every command passed. Nothing was committed and the gate has not run: settle the report's items, run \`pnpm gate\`, then commit.`
         : `Stopped: ${commands[failed].command} ${commands[failed].status}. Every planned file was written; the commands after it did not run.`,
     resume,
     commands,
     installed,
-    ...(gateRan ? { testDatabase: UNDO_TEST_DATABASE } : {}),
   }
   const report = writeReport(workDir, plan, { rootRel, run: runInfo })
   log(`\n${runInfo.summary}`)
   if (resume) log(`To finish, fix what failed, then:\n  ${resume}`)
   log(`To undo: ${UNDO}${installed ? ' && pnpm install' : ''}`)
-  if (gateRan) log(UNDO_TEST_DATABASE)
+  for (const line of heldOutput(plan, rootRel)) log(line)
   log(`The report: ${path.relative(root, report.md)}`)
+  log(itemsLine(plan, { applied: true }))
   return { exitCode: failed === null ? EXIT.ok : EXIT.refused, plan, report }
 }

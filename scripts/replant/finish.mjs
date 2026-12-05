@@ -171,9 +171,7 @@ export async function main(argv, io = consoleIo()) {
     io.log(`… ${UNIT_DOORS.file} regenerated and committed`)
   }
   if (!step('pnpm kit:verify', process.execPath, ['packages/kit-tools/bin/verify.mjs'])) {
-    io.warn(
-      'replant finish: kit:verify is not clean: a sealed package differs without a saved patch'
-    )
+    io.warn('replant finish: kit:verify cannot verify the tree (its output is above)')
     return EXIT.refused
   }
   const testDb = await testDatabaseOf(wt)
@@ -213,7 +211,6 @@ export async function main(argv, io = consoleIo()) {
     inventory: inv.report ?? null,
     items: state.items,
     commits: itemCommits(withSubjects),
-    ownership: rf.ownership ?? {},
     dropped,
     checks,
     others: withSubjects.filter(c => !Object.keys(c.trailers).some(k => k.startsWith('Replant-'))),

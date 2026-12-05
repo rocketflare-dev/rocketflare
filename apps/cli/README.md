@@ -77,7 +77,7 @@ tenant name.
 
 ## Adding a command
 
-The kit's own commands are the sealed package `@rocketflare/kit-cli` (`packages/kit-cli/README.md`).
+The kit's own commands are the kit package `@rocketflare/kit-cli` (`packages/kit-cli/README.md`).
 An app's own command belongs to the domain it serves: a `CliPlugin` in the `index.ts` of the
 domain's folder under `src/`, listed in `src/app.ts` (`src/example-sales/` is the example).
 
@@ -111,5 +111,5 @@ cli …`) needs no build. Run `node apps/cli/dist/cli.js --help` to check the bu
 tests are in `tests/` (the example commands' `example-commands.test.ts`, which `pnpm examples remove
 example-cli-commands` deletes with them). kit-cli's tests (config, the API client, the login
 handoff, the commands' tables and `--json`) live in its package, `packages/kit-cli/tests/cli/`, and
-run here: always in the kit, in an app only when it patches or ejects kit-cli (`docs/CONCEPTS.md`
-§13).
+run here: always in the kit, in an app only when asked (`TEST_KIT_PACKAGES=kit-cli`,
+`docs/CONCEPTS.md` §13.6).

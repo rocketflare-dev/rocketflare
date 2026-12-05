@@ -96,9 +96,9 @@ describe('surfaces in the kit', () => {
   })
 })
 
-describe('never-port, kit-only and manual lists in the kit', () => {
-  it('name files that exist, so a rename cannot silently empty them', () => {
-    for (const glob of [...manifest.neverPort, ...(manifest.kitOnly ?? []), ...manifest.manual]) {
+describe('the kit-only list in the kit', () => {
+  it('names files that exist, so a rename cannot silently empty it', () => {
+    for (const glob of manifest.kitOnly ?? []) {
       expect(
         tracked.some(f => matchesAny(f, [glob])),
         glob
@@ -166,11 +166,6 @@ describe('the tooling the kit ships', () => {
 describe('the threat model (a surface the copy owns)', () => {
   // A copy rewrites its own threat model for its own product, so a later kit release may show
   // its diff but never patch it in, and never recreates one the copy deleted.
-  it('is shown as a manual diff while present', () => {
-    const c = classifyPath('docs/THREAT-MODEL.md', { manifest, existsLocally: true })
-    expect(c.class).toBe('manual')
-  })
-
   it('is skipped once the copy deletes it', () => {
     const absent = absentSurfaces(
       manifest,
@@ -193,16 +188,11 @@ describe('coverage', () => {
     const all = [
       // A plugin's seeded host files are the developer's, recorded beside its paths.
       ...manifest.surfaces.flatMap(s => [...s.paths, ...(s.hostFiles ?? [])]),
-      ...manifest.neverPort,
       ...kitOnlyGlobs(manifest),
-      ...manifest.manual,
       ...manifest.core,
     ]
     const unclassified = tracked.filter(f => !matchesAny(f, all))
-    expect(
-      unclassified,
-      'add these to a surface, neverPort, kitOnly, manual or core in .rocketflare.json'
-    ).toEqual([])
+    expect(unclassified, 'add these to a surface, kitOnly or core in .rocketflare.json').toEqual([])
   })
 
   it('places every file of a kit package in core, and none of a plugin package', () => {

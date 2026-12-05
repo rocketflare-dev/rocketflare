@@ -1,8 +1,7 @@
 /**
  * The hand-over and the formatter. Only the target release's upgrader plans and writes: the first
- * one runs it from `.upgrade/<version>/tree/` with `KIT_UPGRADE_ROOT`, or from a patched copy when
- * the app patched kit-tools, and a handed-over run refuses a release that is not its own. The
- * upgrader must run with no `node_modules` (its imports are `node:` and relative only). And a
+ * one runs it from `.upgrade/<version>/tree/` with `KIT_UPGRADE_ROOT` (as released, whatever the app
+ * edited in its own kit-tools), and a handed-over run refuses a release that is not its own. The upgrader must run with no `node_modules` (its imports are `node:` and relative only). And a
  * scaffold file the app's formatter reflowed at birth is still recognised as the kit's: a short and
  * a long app name, through Biome itself.
  */
@@ -18,9 +17,9 @@ import { runUpgrade } from '../../src/upgrade/upgrade-run.mjs'
 import {
   type Copy,
   cloneCopy,
+  editInCopy,
   type Kit,
   kitRepo,
-  patchInCopy,
   renamedCopy,
 } from './fixtures/upgrade-kit'
 import { upgrade } from './fixtures/upgrade-run'
@@ -61,26 +60,23 @@ function handOver(copy: Copy, argv: string[]) {
 }
 
 describe('the hand-over', () => {
-  // 1.0.0 ships the stub; 1.0.1 adds a line to it; 1.0.2 rewrites the line the patch changes.
+  // 1.0.0 ships the stub; 1.0.1 adds a line to it.
   let kit: Kit
   let plain: Copy
-  let patched: Copy
+  let edited: Copy
   beforeAll(() => {
     kit = kitRepo({ 'packages/kit-tools/bin/upgrade.mjs': STUB })
     plain = renamedCopy(kit)
-    patched = renamedCopy(kit)
-    patchInCopy(patched, 'kit-tools', 'bin/upgrade.mjs', t =>
-      t.replace('// the stub upgrader', '// the stub upgrader, patched')
+    edited = renamedCopy(kit)
+    editInCopy(edited, 'kit-tools', 'bin/upgrade.mjs', t =>
+      t.replace('// the stub upgrader', '// the stub upgrader, edited')
     )
-    patched.commit('patch kit-tools')
+    edited.commit('edit kit-tools')
     kit.release('1.0.1', { 'packages/kit-tools/bin/upgrade.mjs': `${STUB}// 1.0.1\n` })
-    kit.release('1.0.2', {
-      'packages/kit-tools/bin/upgrade.mjs': STUB.replace('// the stub upgrader', '// rewritten'),
-    })
   })
   afterAll(() => {
     plain?.cleanup()
-    patched?.cleanup()
+    edited?.cleanup()
     kit?.cleanup()
   })
   const fresh = (from: Copy) => {
@@ -101,22 +97,14 @@ describe('the hand-over', () => {
     expect(copy.git('status', '--porcelain')).toBe('')
   })
 
-  it("with kit-tools patched, runs a patched copy of the target's kit-tools", () => {
-    const copy = fresh(patched)
+  it("with kit-tools edited by the app, still runs the target's upgrader as released", () => {
+    const copy = fresh(edited)
     const r = handOver(copy, ['--to', '1.0.1'])
     expect(r.exitCode, r.out).toBe(0)
-    expect(r.handed.from).toContain('/.upgrade/1.0.1/handover/packages/kit-tools/bin/upgrade.mjs')
+    expect(r.handed.from).toContain('/.upgrade/1.0.1/tree/packages/kit-tools/bin/upgrade.mjs')
     const ran = readFileSync(new URL(r.handed.from), 'utf8')
-    expect(ran).toContain('// the stub upgrader, patched')
+    expect(ran).not.toContain('// the stub upgrader, edited')
     expect(ran).toContain('// 1.0.1')
-  })
-
-  it("refuses when kit-tools' patch does not apply to the target's", () => {
-    const copy = fresh(patched)
-    const r = handOver(copy, ['--to', '1.0.2'])
-    expect(r.exitCode).toBe(1)
-    expect(r.out).toContain('the app’s patch to kit-tools does not apply')
-    expect(r.handed).toBeNull()
   })
 
   it('a handed-over run refuses a release that is not its own', () => {

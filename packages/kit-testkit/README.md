@@ -125,7 +125,7 @@ describeDocumentsRoutes({
 - Case ids are public names. A renamed case keeps its old key for a release through
   `ROUTE_CASE_ALIASES` (the waiver resolves, with a warning naming the new key).
 - Only the route suites take waivers. The platform, driver, roles and unit-hooks suites prove what
-  the kit's sealed code relies on: one of theirs that fails is a defect, not a choice.
+  the kit's code relies on: one of theirs that fails is a defect, not a choice.
 
 `tests/config/route-cases.test.ts` keeps the table equal to the suites (every case listed, none
 marked weaker than its test shows: a 401 is authentication at least, a 403 a permission) and
@@ -207,12 +207,10 @@ database (`pnpm test` starts it).
 conformance marker, the database safety, the latency factor, the network guard, the source
 files, the start-up error, the factories, the contributions, the WebSocket relay). Beyond those, every suite is its test, since every test runs on it.
 
-In the kit repository every package's tests run in `pnpm test` and the gate. In an app, a
-sealed package's tests are not collected: they ran when the kit released it. They join the
-app's gate once the app patches or ejects the package (`.rocketflare.json` `ownership`,
-`docs/CONCEPTS.md` §13). To run them over an
-app anyway: `TEST_SEALED_PACKAGES=kit-testkit pnpm test api config packages/kit-testkit/tests` (`all` names every
-package); a host test of a unit the app removed can then fail.
+In the kit repository every package's tests run in `pnpm test` and the gate. In an app they
+are not collected, edited or not: they ran when the kit released the package
+(`docs/CONCEPTS.md` §13.6). To run them over an app: `TEST_KIT_PACKAGES=kit-testkit pnpm test api config packages/kit-testkit/tests`
+(`all` names every package); a host test of a unit the app removed can then fail.
 `@rocketflare/kit-tools/gate/test-tiers` answers which packages run.
 
 - Its own: `pnpm test api config packages/kit-testkit/tests`.

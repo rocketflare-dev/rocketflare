@@ -8,7 +8,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { gateListSchema } from '@rocketflare/kit-contracts/internal/gate'
 import { describe, expect, it } from 'vitest'
-import { GATE_STEPS, gateList, parseGateArgs } from '../../src/gate/gate-lib.mjs'
+import { GATE_STEPS, gateList, gateSteps, parseGateArgs } from '../../src/gate/gate-lib.mjs'
 import type { TestPlan } from '../../src/gate/internal/test-plan.d.mts'
 import {
   DEFAULT_TEST_PORTS,
@@ -53,22 +53,32 @@ describe('pnpm gate', () => {
     expect(GATE_STEPS.find(s => s.id === 'test')?.command).toEqual(['pnpm', 'test'])
   })
 
+  it('runs verify --strict in the kit repository only: there a difference is a stale release.json', () => {
+    const verify = (kitRepository: boolean) =>
+      gateSteps({ kitRepository }).find(s => s.id === 'verify')?.command
+    expect(verify(false)).toEqual(['pnpm', 'kit:verify'])
+    expect(verify(true)).toEqual(['pnpm', 'kit:verify', '--strict'])
+    expect(gateList(undefined, { kitRepository: true }).steps[0]?.command).toBe(
+      'pnpm kit:verify --strict'
+    )
+    expect(gateSteps({ kitRepository: true }).map(s => s.id)).toEqual(GATE_STEPS.map(s => s.id))
+  })
+
   it('--list --json says which packages’ tests the test step collects, in the schema', () => {
     const tiers = {
       repository: 'app' as const,
       packages: ['kit-ai', 'kit-mcp'],
-      owned: [{ id: 'kit-mcp', mode: 'patch' as const }],
-      forced: [],
+      forced: ['kit-mcp'],
       collected: ['kit-mcp'],
-      sealed: ['kit-ai'],
       skipped: ['kit-ai'],
+      variable: 'TEST_KIT_PACKAGES' as const,
     }
     const list = gateListSchema.parse(gateList(tiers))
     expect(list.packageTests).toEqual({
       collected: ['kit-mcp'],
       notCollected: ['kit-ai'],
-      override: 'TEST_SEALED_PACKAGES',
-      line: expect.stringMatching(/^package tests: kit-mcp \(patched\) collected/),
+      override: 'TEST_KIT_PACKAGES',
+      line: expect.stringMatching(/^package tests: kit-mcp collected \(TEST_KIT_PACKAGES\)/),
     })
     // A reader of the version-1 document without the field still parses it.
     expect(gateListSchema.parse(gateList()).packageTests).toBeUndefined()

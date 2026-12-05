@@ -183,7 +183,7 @@ Three other kinds of line, none of which changes the exit code:
 - `warn: …` — the same shape, for a finding that is not a fault in the plugin itself. **There is no
   longer a tier a plugin opts into**: every installed plugin is checked strictly, because nothing
   left is a rule a released plugin cannot retroactively satisfy. An `app-written` warning names a
-  member of `@/plugins/api` the app writes, which a sealed plugin package cannot import; its `fix`
+  member of `@/plugins/api` the app writes, which a plugin package cannot import; its `fix`
   is the `@rocketflare/kit-sdk/<subpath>` form to call instead (`reference.md`, "Members the app
   writes").
 - `note: …` — a state that is legitimately fine, or a silence worth knowing about: a plugin
@@ -196,7 +196,7 @@ others stay in scope) and ends with a line counting the other plugins' findings:
 the plugin you just touched, and plain `check` for the whole tree.
 
 A `--apply` refused with *"another command is writing this checkout: `…` (pid n, …)"* means a
-plugin, `kit:upgrade`, `kit:own` or rename run is still going: wait for it, never delete
+plugin, `kit:upgrade` or rename run is still going: wait for it, never delete
 `.upgrade/tree.lock` while that pid is alive.
 
 Use `pnpm plugin check --json` when you are driving rather than reading: `{ format, ok, plugins,
@@ -314,7 +314,7 @@ A release with a `plugin.json` beside a `package.json` (and no `rocketflare-plug
 what to show the person:
 
 - **add**: `verified: every file hashes as its release.json lists` (say plugin releases are not
-  signed — the check proves the release is whole, not who made it); **Package** (sealed, byte for
+  signed — the check proves the release is whole, not who made it); **Package** (byte for
   byte); **Scaffold added** (the app's files from now on, in its names); **Barrel lines**;
   **Workspace dependency**; **Records** (`.rocketflare.json` surface, `.rocketflare.lock`
   `plugins.<id>`); **Files that run code** — read each with the person before `--apply`; the undo
@@ -323,20 +323,19 @@ what to show the person:
 - **Refusals write nothing** and name the way out: a release that does not match its
   `release.json` (exit 1, report it to the plugin), an app file where the scaffold lands (exit 7:
   move it, commit, re-run), the API table (exit 6), an ignored path.
-- **upgrade**: the package is replaced whole. An app edit to it must be a saved
-  `pnpm kit:own plugin-<id> patch` — the upgrade carries it across or refuses naming the hunk (the
-  three ways out are printed; never edit the patch to force it). An ejected package is refused,
-  its release diff written under `.upgrade/plugins/<id>/`. The scaffold: untouched files replaced,
-  changed ones left with the release's diff beside them (offer to apply it by hand), deleted ones
-  stay deleted. A copied-out file whose original changed is listed with its diff.
+- **upgrade**: the package is merged per file, as `kit:upgrade` merges a kit package: an untouched
+  file replaced, one the app edited merged three ways, a conflict kept as the app's and held in
+  `.rocketflare.lock.json` `held` with the conflict and the release's diff under
+  `.upgrade/plugins/<id>/` (resolve it, or write in its `reason` why the app's version stands).
+  The scaffold: untouched files replaced, changed ones left with the release's diff beside them
+  (offer to apply it by hand), deleted ones stay deleted.
 - **remove**: deletes the package and the scaffold files still as born; leaves the tables (say
   so) and the toml blocks. Refused, naming them, while the plugin's folders hold files the person
-  changed or added (offer to move them into a domain of their own first), and while the package
-  is patched or ejected. `--force-app-owned` deletes those too (git keeps them) — ask first.
+  changed or added (offer to move them into a domain of their own first). `--force-app-owned` deletes those too (git keeps them) — ask first.
 - **A plugin copied as files whose next release is a package** is refused with the manual steps
   (remove, add the new major, `db:generate` expecting nothing). Walk them one commit at a time.
-- **The kit's example, `packages/plugin-example-feature/`**, is sealed by the kit's own release
-  manifest: `kit:verify` and `kit:own plugin-example-feature …` treat it as a kit package,
+- **The kit's example, `packages/plugin-example-feature/`**, is held to the kit's own release
+  manifest: `kit:verify` treats it as a kit package,
   `kit:upgrade` moves it, and `plugin upgrade example-feature` says so and does nothing. `plugin
   remove example-feature` (or `pnpm examples remove example-feature`) removes it as any package.
 - **The app's own plugin package**: `pnpm plugin add packages/plugin-<id>` wires it (nothing to

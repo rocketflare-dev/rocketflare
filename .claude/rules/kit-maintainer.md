@@ -21,7 +21,7 @@ A new directory's guidance is a `KIT.md` plus a copy of a stub beside it.
 
 ## Every CI job, locally
 
-`pnpm ci:local` runs every job a pull request runs (the renamed, examples-removed and ejected
+`pnpm ci:local` runs every job a pull request runs (the renamed, examples-removed and edited-package
 copies and the CI plugins too), read from the workflows: run it before the first push of a pull
 request touching `packages/kit-*`, a plugin entry, the rename or `.github/workflows/`. A new CI
 step it cannot map fails `tests/kit-only/ci-local.test.ts`: map it in `scripts/lib/ci-local.mjs`
@@ -126,13 +126,13 @@ take either side and run `pnpm kit:manifest` again.
 
 ## Package tests run in copies
 
-A test under `packages/<id>/tests/` joins the gate of every app that patches or ejects `<id>`, so
+A test under `packages/<id>/tests/` runs in any app that asks for it (`TEST_KIT_PACKAGES=<id>`), so
 it asserts the checkout's own facts (its test ports from its compose file, its `replanted`
-record, its units, its sealed files as its patches leave them), never the kit repository's. A
+record, its units, its package files as the app edited them), never the kit repository's. A
 claim only the kit holds (the default ports, the kit's own tree, its exact makeup) goes in
 `apps/web/tests/kit-only/`; there is no per-test kit-only switch. kit.yml's `exit` job proves it:
-a renamed copy with moved test ports, an own-code folder, a replant record and a patch that adds a
-file runs every package's tests.
+a renamed copy with moved test ports, an own-code folder, a replant record and an edited kit-core
+file runs every package's tests (`TEST_KIT_PACKAGES=all`).
 
 ## Releases and the 0.x line
 

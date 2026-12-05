@@ -1616,7 +1616,7 @@ export function importersOf(targets, files, read) {
  * The kit's own `[triggers] crons` as the kit ships them: the nightly prune and the hourly
  * agent-run sweep. Only the FALLBACK for a checkout with no kit packages to read: what a plugin
  * upgrade or removal keeps is {@link kitCronsIn}, the expressions the kit units in THIS checkout
- * declare, so a copy that patched a kit unit's schedule keeps its own and not this list.
+ * declare, so a copy that edited a kit unit's schedule keeps its own and not this list.
  * `tests/kit-only/cron-rules.test.ts` keeps it equal to the kit's tomls and to `kitCronsIn`.
  */
 export const KIT_CRONS = Object.freeze(['0 4 * * *', '16 * * * *'])
@@ -1675,8 +1675,8 @@ export function scheduledTaskKeys(source) {
 
 /**
  * The cron expressions the kit owns in the checkout at `repoRoot`: every string-literal
- * `scheduledTasks` key in `packages/kit-*\/src/` (the sealed packages a copy carries, a patched
- * one as patched), ALWAYS with {@link KIT_CRONS} — a key the reader cannot see (a constant, a
+ * `scheduledTasks` key in `packages/kit-*\/src/` (the kit packages a copy carries, an edited
+ * one as edited), ALWAYS with {@link KIT_CRONS} — a key the reader cannot see (a constant, a
  * variable holding the object) must not make a kit cron look like a plugin's to strip, so this
  * only ever adds to the shipped list. Null when the checkout holds no kit packages, so a caller
  * falls back to {@link KIT_CRONS}. Never a plugin's or a domain's: those have their own records.

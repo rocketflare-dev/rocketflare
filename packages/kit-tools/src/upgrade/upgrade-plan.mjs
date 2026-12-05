@@ -8,17 +8,17 @@
  *
  * **Plugin packages** (`packages/plugin-*` the app installed, each held to its own release
  * manifest and its lock row under `plugins`): never written, and the lock's `plugins` half is
- * carried as it is. Each one not ejected is checked against the target release first
- * (`./plugin-compat.mjs`); one that uses a kit member the target removed or broke refuses the
- * upgrade, naming the members, before anything else is planned.
+ * carried as it is. Each one is checked against the target release first (`./plugin-compat.mjs`);
+ * one that uses a kit member the target removed or broke is an item in the report, naming the
+ * members.
  *
- * **Sealed packages** (the kit's, `packages/kit-*`): a sealed one is replaced by the target's files; a
- * patched one is replaced and its patch carried to the target's files (exact lines, each hunk
- * where the release's own edits moved its lines: `applyFilePatchAcross`), then saved again against them; one patch that does not apply
- * refuses the whole upgrade, naming the patch and its hunks. An ejected one is the app's: never
- * touched, the kit's own diff written. A copied-out file's original is compared, and a change is
- * reported with its diff. A package the target adds arrives; one it removes goes, unless the app
- * owns a piece of it, which refuses.
+ * **Kit packages** (`packages/kit-*`): merged per file (`./package-merge.mjs`). A file the app has
+ * not changed (it hashes as the base release lists it) is replaced by the target's; one it changed
+ * is merged three ways (base, the app's, the target's) and the clean result written; a conflict
+ * keeps the app's file, records it under the lock's `held` with the release it was merged from,
+ * and writes the conflict and the kit's diff beside the report. A held file merges from its
+ * recorded base at every later upgrade until it takes a release cleanly. A package the target
+ * adds arrives; one it removes goes, file by file, keeping what the app changed.
  *
  * **Scaffold** (every other file the release ships, less what `isScaffoldPath` and the release's
  * `kitOnly` leave out). A file is untouched when its bytes still hash as the lock recorded (as born,
@@ -31,7 +31,7 @@
  * the kit's. A file the app deleted stays deleted. A file new in the target is added, unless it
  * belongs to an example or feature the app removed, or the app has a file of its own there.
  *
- * No three-way merge: a file is replaced whole or left alone.
+ * Scaffold is never merged: a file is replaced whole or left alone. Package files are.
  */
 
 import { spawnSync } from 'node:child_process'
@@ -73,22 +73,19 @@ import {
   stripKitOnlyHooks,
   stripKitOnlyWiring,
 } from './internal/upgrade-lib.mjs'
-import { readOwnership } from './ownership.mjs'
+import { decidePackageFiles } from './package-merge.mjs'
 import { comparePluginWithKit } from './plugin-compat.mjs'
 import {
   buildLock,
   byteOrder,
   classifyPluginFolders,
   formatLock,
-  hashBytes,
   isScaffoldPath,
   KIT_MANIFEST,
   KIT_MANIFEST_FORMAT,
   kitPluginRemoved,
   lockPluginRow,
   PACKAGES_DIR,
-  PATCHES_DIR,
-  packageDigest,
   packageKindOf,
   pluginIdOf,
   pluginPackageId,
@@ -99,7 +96,7 @@ import {
   sealedPackageOf,
 } from './release-manifest.mjs'
 import { runsCodeEntry } from './runs-code.mjs'
-import { applyFilePatchAcross, createFilePatch, formatPatch, parsePatch } from './unified-diff.mjs'
+import { createFilePatch } from './unified-diff.mjs'
 
 /** The plan's and the JSON report's own format; it rises only when a field changes meaning. */
 export const PLAN_FORMAT = 1
@@ -107,7 +104,7 @@ export const PLAN_FORMAT = 1
 /** The root `package.json` files the rename strips of kit-only scripts. */
 const PACKAGE_JSONS = Object.freeze(['package.json', 'apps/web/package.json'])
 const CLAUDE_SETTINGS = '.claude/settings.json'
-/** The files whose package-test entries `kit:own` and the test tiers rewrite. */
+/** The files whose package-test entries the test tiers rewrite. */
 const TIERS_FILES = Object.freeze([...TYPECHECK_PROGRAMS.map(p => p.config), BIOME_CONFIG])
 
 /**
@@ -116,12 +113,16 @@ const TIERS_FILES = Object.freeze([...TYPECHECK_PROGRAMS.map(p => p.config), BIO
  */
 /** Keys the rename drops from a copy: only the kit's own checks read them. */
 const KIT_ONLY_KEYS = Object.freeze(['retiredSurfaces'])
+/**
+ * Keys no 1.x tool reads, which an upgrade removes from the app's manifest with their `$` notes:
+ * the ownership record and its dependency overrides (an app edits a package file directly, and
+ * the upgrade merges it), and two lists only the 0.x upgrader read.
+ */
+export const RETIRED_KEYS = Object.freeze(['ownership', 'overrides', 'neverPort', 'manual'])
 const APP_KEYS = Object.freeze([
   'format',
   'app',
   'kit',
-  'ownership',
-  'overrides',
   'defaultPlugins',
   'secrets',
   'allowedSecretNames',
@@ -134,7 +135,6 @@ const APP_KEYS = Object.freeze([
 ])
 
 const latin1 = buf => Buffer.from(buf).toString('latin1')
-const fromLatin1 = text => Buffer.from(text, 'latin1')
 const sameBytes = (a, b) => a != null && b != null && Buffer.compare(a, b) === 0
 const deepEqual = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 
@@ -286,8 +286,8 @@ function renderAll(entries, side, format, label) {
 // ------------------------------------------------------------------ the app
 
 /**
- * Everything the plan reads from the app: `{ kitManifest, names, ownership, lock, lockText,
- * appVersion }`, or `{ error }`.
+ * Everything the plan reads from the app: `{ kitManifest, names, lock, appVersion }`, or
+ * `{ error }`.
  */
 export function appState(root) {
   const kitManifest = readKitManifest(root)
@@ -336,7 +336,9 @@ export function appState(root) {
  *   format?: (files: Map<string, string>, label: string) => Map<string, string>,
  *   today?: string,
  *   comparePlugin?: typeof comparePluginWithKit,
- * }} input `comparePlugin` judges an installed plugin against the target (a test injects one)
+ *   heldBase?: (version: string, rel: string) => { entry: any } | { error: string },
+ * }} input `comparePlugin` judges an installed plugin against the target (a test injects one);
+ *   `heldBase` reads a held file at the release it was held at (from the kit's mirror)
  */
 export function planUpgrade(input) {
   const { root, workDir } = input
@@ -356,9 +358,24 @@ export function planUpgrade(input) {
     runsCode: [],
     writes: [],
     diffs: [],
-    packages: { swapped: [], added: [], removed: [], patched: [], ejected: [] },
+    packages: {
+      swapped: [],
+      added: [],
+      removed: [],
+      merged: [],
+      held: [],
+      deletedByApp: [],
+      keptRemovedByKit: [],
+      appFileThere: [],
+      heldBaseMissing: [],
+      warnings: [],
+    },
+    // The lock's `held` as the upgrade leaves it: each package file the app keeps against a
+    // conflict, with the release it was merged from (`./package-merge.mjs`).
+    held: {},
+    // What is left for a person or an agent, in order (`planItems`): the report JSON's contract.
+    items: [],
     plugins: [],
-    copyOuts: [],
     scaffold: {
       replaced: [],
       added: [],
@@ -372,8 +389,18 @@ export function planUpgrade(input) {
     },
     manifestKeys: { updated: [], kept: [] },
     regenerated: [],
-    dependencies: { packages: [], overrides: [], packageJson: [] },
-    database: { supplements: [], warnings: [], migrations: [] },
+    dependencies: { packages: [], packageJson: [] },
+    // `generated`, `destructive` and `review` are filled by `--apply` from the migration
+    // `drizzle-kit generate` wrote; `prompts` names a generate that stopped to ask (a rename it cannot decide).
+    database: {
+      supplements: [],
+      warnings: [],
+      migrations: [],
+      generated: [],
+      destructive: [],
+      review: [],
+      prompts: [],
+    },
     exportChanges: [],
     notes: [],
     commands: [],
@@ -403,17 +430,8 @@ export function planUpgrade(input) {
   ]
     .filter(id => !kitIds.includes(id) && packageKindOf(id) === 'plugin')
     .sort(byteOrder)
-  const ownership = readOwnership(kitManifest, { packages: [...kitIds, ...pluginIds] })
-  if (ownership.problems.length > 0) {
-    return refuse(
-      plan,
-      'ownership',
-      '`.rocketflare.json` `ownership` or `overrides` is malformed',
-      ownership.problems
-    )
-  }
-  // The base renders as the app was born: owning no package. The target as the app is now.
-  const asApp = { app: {}, ownership: {} }
+  // The base renders as the app was born; the target as the app is now.
+  const asApp = { app: {} }
   const base = sideOf(
     { ...input.base, manifest: baseManifest },
     testTiers(input.base.dir, { manifest: asApp, env: {} })
@@ -448,16 +466,21 @@ export function planUpgrade(input) {
     target,
     pluginIds,
     lock,
-    ownership,
     compare: input.comparePlugin ?? comparePluginWithKit,
   })
   if (plan.refusals.length > 0) return finish(plan, 'refused')
   const lockPackages = {}
-  planPackages(plan, { root, base, target, ownership, lockPackages, kitManifest })
-  if (plan.refusals.length > 0) {
-    pointPatchRefusalsAtNotes(plan, { base, target })
-    return finish(plan, 'refused')
-  }
+  planPackages(plan, {
+    root,
+    base,
+    target,
+    lockPackages,
+    kitManifest,
+    lock,
+    heldBase: input.heldBase,
+    scratch: path.join(workDir, 'merge'),
+  })
+  if (plan.refusals.length > 0) return finish(plan, 'refused')
   // The release manifest itself: what `kit:verify` holds the packages to from now on.
   write(
     plan,
@@ -480,7 +503,7 @@ export function planUpgrade(input) {
   })
   planRunsCode(plan, seen)
   planManifest(plan, { base, target, kitManifest, today })
-  planReport(plan, { root, base, target, ownership })
+  planReport(plan, { root, base, target })
 
   // The lock as this upgrade leaves the app.
   const nextLock = buildLock({
@@ -489,6 +512,7 @@ export function planUpgrade(input) {
     packages: lockPackages,
     plugins: lock.plugins, // as it is: a kit upgrade never changes a plugin's row
     scaffold,
+    held: plan.held,
     extra: lock,
   })
   write(
@@ -532,6 +556,7 @@ export function planUpgrade(input) {
   if (plan.refusals.length > 0) return finish(plan, 'refused')
 
   plan.commands = upgradeCommands(plan)
+  plan.items = planItems(plan)
   return finish(plan, 'plan')
 }
 
@@ -689,13 +714,13 @@ export function ignoredWrites(root, rels) {
 
 /**
  * Each installed plugin package against the target release. Never a write: a kit upgrade leaves a
- * plugin package's bytes and its lock row as they are. A plugin the app ejected is the app's to
- * keep fitting (`ejected`, not compared). A plugin that uses a kit member the target removed or
- * broke refuses the upgrade (`plugin-incompatible`); one that cannot be compared is a warning in
- * the plan and the report. A target release that ships a kit package under an installed plugin's
- * folder name refuses too: the two would be one folder.
+ * plugin package's bytes and its lock row as they are. A plugin that uses a kit member the target removed or
+ * broke is an item in the report (`incompatible`, the members and the ways named): the agent
+ * applying the upgrade fixes it or upgrades the plugin; one that cannot be compared is a warning.
+ * A target release that ships a kit package under an installed plugin's folder name refuses: the
+ * two would be one folder, and the upgrade cannot write one without the other.
  */
-function planPlugins(plan, { root, target, pluginIds, lock, ownership, compare }) {
+function planPlugins(plan, { root, target, pluginIds, lock, compare }) {
   for (const id of pluginIds) {
     const pluginId = pluginIdOf(id)
     const row = lockPluginRow(lock, id)
@@ -719,11 +744,6 @@ function planPlugins(plan, { root, target, pluginIds, lock, ownership, compare }
       })
       continue
     }
-    if (ownership.packages[id]?.mode === 'eject') {
-      entry.status = 'ejected'
-      entry.reason = "ejected: the app's own, so its fit with the release is the app's to keep"
-      continue
-    }
     const fit = compare(
       {
         id: pluginId,
@@ -742,385 +762,117 @@ function planPlugins(plan, { root, target, pluginIds, lock, ownership, compare }
     const broken = entry.members.filter(m => m.change === 'removed' || m.change === 'breaking')
     if (fit.status === 'incompatible' || broken.length > 0) {
       entry.status = 'incompatible'
-      plan.refusals.push({
-        code: 'plugin-incompatible',
-        reason: `plugin ${pluginId}${version ? ` ${version}` : ''} uses kit members release ${target.version} removed or changed incompatibly`,
-        details: broken.map(m => `${m.member} (${m.change})`),
-        ways: [
-          `pnpm plugin upgrade ${pluginId}   (to a release of it that fits ${target.version}; \`pnpm plugin list --available\` lists them)`,
-          `pnpm kit:own ${id} eject --reason "…"   (the package becomes the app's, and keeping it fitting the kit is the app's work)`,
-          `pnpm plugin remove ${pluginId}`,
-        ],
-      })
+      entry.ways = [
+        `pnpm plugin upgrade ${pluginId}   (to a release of it that fits ${target.version}; \`pnpm plugin list --available\` lists them)`,
+        `edit ${PACKAGES_DIR}/${id} so it fits ${target.version} (an edit is the app's, and the plugin's next upgrade merges it)`,
+        `pnpm plugin remove ${pluginId}`,
+      ]
     }
   }
 }
 
-// ------------------------------------------------------------------ sealed packages
+// ------------------------------------------------------------------ kit packages
 
-function planPackages(plan, { root, base, target, ownership, lockPackages, kitManifest }) {
-  const ids = [
-    ...new Set([...Object.keys(base.manifest.packages), ...Object.keys(target.manifest.packages)]),
-  ].sort(byteOrder)
-  for (const id of ids) {
-    // The kit's own plugin package (the vendored example) goes and stays gone with its plugin.
-    if (
-      kitPluginRemoved(kitManifest, id) &&
-      !existsSync(path.join(root, PACKAGES_DIR, id)) &&
-      !ownership.packages[id]
-    )
-      continue
-    const inBase = base.manifest.packages[id]
-    const inTarget = target.manifest.packages[id]
-    const record = ownership.packages[id]
-    const mode = record?.mode ?? 'sealed'
-    const copyOuts = Object.keys(ownership.files).filter(key => key.split('/')[0] === id)
-    if (!inTarget) {
-      if (mode !== 'sealed' || copyOuts.length > 0) {
-        const pieces = [
-          ...(mode !== 'sealed' ? [`${id} (${mode})`] : []),
-          ...copyOuts.map(k => `${k} (copy-out)`),
-        ]
-        plan.refusals.push({
-          code: 'owned-package-removed',
-          reason: `release ${target.version} no longer ships ${id}, and the app owns ${pieces.join(', ')}`,
-          details: [],
-          ways: pieces.map(
-            p =>
-              `pnpm kit:own ${p.split(' ')[0]} release   (give it back first; the app's own copy of a copied-out file stays)`
-          ),
-        })
-        continue
-      }
-      for (const file of Object.keys(inBase.files)) {
-        write(plan, `${PACKAGES_DIR}/${id}/${file}`, { kind: 'delete' }, 'packages')
-      }
-      plan.packages.removed.push({ id })
-      continue
-    }
-    lockPackages[id] = { shipped: inTarget.digest }
-    const targetFiles = inTarget.files
-    const baseFiles = inBase?.files ?? {}
-    const changed = Object.keys(targetFiles).filter(f => baseFiles[f] !== targetFiles[f])
-    const gone = Object.keys(baseFiles).filter(f => !(f in targetFiles))
-    if (mode === 'eject') {
-      const diff = packageDiff(id, base, target, [...changed, ...gone])
-      const rel = `diffs/${id}.diff`
-      if (diff) plan.diffs.push({ path: rel, text: diff })
-      plan.packages.ejected.push({
-        id,
-        changed: changed.length + gone.length,
-        diff: diff ? rel : null,
-      })
-      continue
-    }
-    const patchFile = path.join(root, PATCHES_DIR, `${id}.patch`)
-    if (mode === 'patch' && existsSync(patchFile)) {
-      const patched = patchTarget(plan, { root, id, base, target })
-      if (!patched) continue
-      for (const [file, entry] of patched.files) {
-        const rel = `${PACKAGES_DIR}/${id}/${file}`
-        const now = readEntry(root, rel)
-        if (!now || !sameBytes(now.bytes, entry.bytes) || now.kind !== entry.kind) {
-          write(plan, rel, entry, 'packages')
-        }
-      }
-      for (const file of patched.deletes) {
-        write(plan, `${PACKAGES_DIR}/${id}/${file}`, { kind: 'delete' }, 'packages')
-      }
-      lockPackages[id].patched = patched.digest
-      const resaved = patched.patchText !== patched.previousText
-      if (resaved) {
-        write(
-          plan,
-          `${PATCHES_DIR}/${id}.patch`,
-          { kind: 'file', bytes: fromLatin1(patched.patchText) },
-          'packages'
-        )
-      }
-      plan.packages.patched.push({
-        id,
-        files: patched.parts,
-        drift: patched.drift,
-        resaved,
-        changed: changed.length + gone.length,
-      })
-      continue
-    }
-    if (mode === 'patch') {
-      // Opened for a patch with nothing saved: the release's bytes, swapped as a sealed package.
-      plan.packages.patched.push({
-        id,
-        files: [],
-        drift: [],
-        resaved: false,
-        unsaved: true,
-        changed: changed.length + gone.length,
-      })
-    }
-    // Sealed: the app's files are the base's (kit:verify said so), so the change is the release's.
-    for (const file of changed)
-      write(
-        plan,
-        `${PACKAGES_DIR}/${id}/${file}`,
-        targetEntry(target, `${PACKAGES_DIR}/${id}/${file}`),
-        'packages'
-      )
-    for (const file of gone)
-      write(plan, `${PACKAGES_DIR}/${id}/${file}`, { kind: 'delete' }, 'packages')
-    if (!inBase) plan.packages.added.push({ id, files: Object.keys(targetFiles).length })
-    else if (changed.length + gone.length > 0) {
-      plan.packages.swapped.push({ id, changed: changed.length, removed: gone.length })
-    }
+/** The held records (`lock.held`) under `prefix`, and the rest. */
+function heldUnder(held, prefix) {
+  const here = {}
+  for (const [rel, record] of Object.entries(held ?? {})) {
+    if (rel.startsWith(prefix) && record && typeof record.base === 'string') here[rel] = record
   }
-  // Copied-out files: the package moves on; the app's copy does not.
-  for (const [key, record] of Object.entries(ownership.files)) {
-    const [id, ...rest] = key.split('/')
-    const file = rest.join('/')
-    if (!target.manifest.packages[id]) continue // refused above
-    const before = base.manifest.packages[id]?.files[file] ?? null
-    const after = target.manifest.packages[id].files[file] ?? null
-    if (before === after) continue
-    const rel = `${PACKAGES_DIR}/${id}/${file}`
-    const diffPath = `diffs/copy-out/${id}/${file}.diff`
-    const diff = createFilePatch(
-      rel,
-      before === null ? null : latin1(readFileSync(path.join(base.dir, rel))),
-      after === null ? null : latin1(readFileSync(path.join(target.dir, rel)))
-    )
-    plan.diffs.push({ path: diffPath, text: diff })
-    plan.copyOuts.push({
-      key,
-      to: record.to,
-      change: after === null ? 'removed' : 'changed',
-      diff: diffPath,
-    })
-  }
+  return here
 }
 
-/** A target file as a write: its bytes and git mode. */
-function targetEntry(target, rel) {
-  const entry = readEntry(target.dir, rel)
-  const kind = target.modes?.[rel] ?? entry.kind
+/** A release's file of a package as an entry (its git mode from the tree), or null. */
+function releaseEntry(side, files, rel, file) {
+  if (!files || !(file in files)) return null
+  const entry = readEntry(side.dir, rel)
+  if (!entry) return null
+  const kind = side.modes?.[rel] ?? entry.kind
   return { kind: kind === 'exec' ? 'exec' : kind, bytes: entry.bytes }
 }
 
-/** The kit's diff for one package from base to target, over `files`. Empty when none changed. */
-function packageDiff(id, base, target, files) {
-  const parts = []
-  for (const file of [...new Set(files)].sort(byteOrder)) {
-    const rel = `${PACKAGES_DIR}/${id}/${file}`
-    const before = readEntry(base.dir, rel)
-    const after = readEntry(target.dir, rel)
-    parts.push(
-      createFilePatch(rel, before ? latin1(before.bytes) : null, after ? latin1(after.bytes) : null)
-    )
+function planPackages(
+  plan,
+  { root, base, target, lockPackages, kitManifest, lock, heldBase, scratch }
+) {
+  const ids = [
+    ...new Set([...Object.keys(base.manifest.packages), ...Object.keys(target.manifest.packages)]),
+  ].sort(byteOrder)
+  // Held files outside the kit's packages (an installed plugin's) are carried as they are.
+  const kitPrefixes = ids.map(id => `${PACKAGES_DIR}/${id}/`)
+  for (const [rel, record] of Object.entries(lock.held ?? {})) {
+    if (!kitPrefixes.some(p => rel.startsWith(p))) plan.held[rel] = record
   }
-  return formatPatch(parts)
-}
-
-/**
- * The target's files of a patched package with the app's patch applied: `{ files: Map<file,
- * entry>, deletes, digest, patchText, previousText, parts, drift }`, or null with a refusal
- * recorded. Every part of the patch must apply; one that does not refuses the upgrade.
- *
- * The one implementation for both kinds of sealed package: `pnpm plugin upgrade` carries a patch
- * on a plugin package (`plugin-<id>`) through it too. `base` and `target` are release trees in the
- * app's layout (`<dir>/packages/<id>/…`), each with its release manifest (`manifest.packages[id]`)
- * and `version`; `plan` needs `from` and `refusals`.
- */
-export function patchTarget(plan, { root, id, base, target }) {
-  const patchRel = `${PATCHES_DIR}/${id}.patch`
-  const prefix = `${PACKAGES_DIR}/${id}/`
-  const shipped = target.manifest.packages[id].files
-  const files = new Map()
-  for (const file of Object.keys(shipped)) files.set(file, targetEntry(target, `${prefix}${file}`))
-  const previousText = latin1(readFileSync(path.join(root, patchRel)))
-  const parsed = parsePatch(previousText)
-  const refuseWith = (reason, details) => {
-    plan.refusals.push({
-      code: 'patch-does-not-apply',
-      id,
-      patch: patchRel,
-      files: 'error' in parsed ? [] : parsed.files.map(p => p.newPath ?? p.oldPath),
-      reason,
-      details,
-      ways: [
-        `pnpm kit:own ${id} release --apply   (give the patch back: the package is the release's again; after the upgrade, make the edit again and \`pnpm kit:own ${id} patch --save --apply\`)`,
-        `pnpm kit:own ${id} eject --reason "…" --apply   (keep the package as it is, as the app's own; the upgrade then leaves it alone and writes the kit's diff)`,
-        `or stay on ${plan.from} until a release this patch applies to, or that makes it unnecessary`,
+  for (const id of ids) {
+    // The kit's own plugin package (the vendored example) goes and stays gone with its plugin.
+    if (kitPluginRemoved(kitManifest, id) && !existsSync(path.join(root, PACKAGES_DIR, id)))
+      continue
+    const prefix = `${PACKAGES_DIR}/${id}/`
+    const inBase = base.manifest.packages[id]
+    const inTarget = target.manifest.packages[id]
+    const heldHere = heldUnder(lock.held, prefix)
+    const targetFiles = inTarget?.files ?? {}
+    const baseFiles = inBase?.files ?? {}
+    const changed = Object.keys(targetFiles).filter(f => baseFiles[f] !== targetFiles[f])
+    const gone = Object.keys(baseFiles).filter(f => !(f in targetFiles))
+    if (inTarget) lockPackages[id] = { shipped: inTarget.digest }
+    const decided = decidePackageFiles({
+      prefix,
+      files: [
+        ...Object.keys(baseFiles),
+        ...Object.keys(targetFiles),
+        ...Object.keys(heldHere).map(rel => rel.slice(prefix.length)),
       ],
+      base: {
+        version: base.version,
+        hash: f => baseFiles[f] ?? null,
+        read: f => releaseEntry(base, baseFiles, `${prefix}${f}`, f),
+      },
+      target: {
+        version: target.version,
+        hash: f => targetFiles[f] ?? null,
+        read: f => releaseEntry(target, targetFiles, `${prefix}${f}`, f),
+      },
+      app: f => readEntry(root, `${prefix}${f}`),
+      held: heldHere,
+      heldBase,
+      scratch,
     })
-    return null
-  }
-  if ('error' in parsed) return refuseWith(`${patchRel} cannot be read: ${parsed.error}`, [])
-  const failures = []
-  const parts = []
-  const drift = []
-  const touched = new Map()
-  for (const part of parsed.files) {
-    const rel = part.newPath ?? part.oldPath
-    if (
-      !rel.startsWith(prefix) ||
-      (part.oldPath && part.newPath && part.oldPath !== part.newPath)
-    ) {
-      failures.push(`${rel}: a patch part outside ${prefix}, or a rename`)
+    for (const w of decided.writes) write(plan, w.path, w.entry, 'packages')
+    for (const rel of decided.deletes) write(plan, rel, { kind: 'delete' }, 'packages')
+    Object.assign(plan.held, decided.held)
+    plan.diffs.push(...decided.diffs)
+    const tag = xs => xs.map(x => ({ id, ...x }))
+    plan.packages.merged.push(...tag(decided.merged))
+    plan.packages.held.push(...tag(decided.conflicts))
+    plan.packages.deletedByApp.push(...tag(decided.deletedByApp))
+    plan.packages.keptRemovedByKit.push(...tag(decided.keptRemovedByKit))
+    plan.packages.appFileThere.push(...tag(decided.appFileThere))
+    plan.packages.heldBaseMissing.push(...tag(decided.heldBaseMissing))
+    for (const n of decided.notes)
+      plan.packages.warnings.push({ id, warning: `${n.path}: ${n.note}`, details: [] })
+    if (!inTarget) {
+      plan.packages.removed.push({ id, kept: decided.keptRemovedByKit.length })
       continue
     }
-    const file = rel.slice(prefix.length)
-    const current = touched.has(file)
-      ? touched.get(file)
-      : files.has(file)
-        ? latin1(files.get(file).bytes)
-        : null
-    if (part.oldPath === null && current !== null) {
-      failures.push(`${rel}: the patch adds this file, and release ${target.version} ships one`)
-      continue
+    if (!inBase) plan.packages.added.push({ id, files: Object.keys(targetFiles).length })
+    else if (decided.writes.length + decided.deletes.length + decided.conflicts.length > 0) {
+      plan.packages.swapped.push({
+        id,
+        changed: changed.length,
+        removed: gone.length,
+        merged: decided.merged.length,
+        held: decided.conflicts.length,
+      })
     }
-    if (part.oldPath !== null && current === null) {
-      failures.push(`${rel}: release ${target.version} no longer ships this file`)
-      continue
-    }
-    // The patch applies to the base release's file exactly (kit:verify said so); the hunks follow
-    // the release's own edits from there.
-    const baseRel = path.join(base.dir, `${prefix}${file}`)
-    const baseText =
-      part.oldPath === null || touched.has(file) || !existsSync(baseRel)
-        ? (current ?? '')
-        : latin1(readFileSync(baseRel))
-    const applied = applyFilePatchAcross(baseText, current ?? '', part)
-    if ('error' in applied) {
-      failures.push(
-        `${rel}: ${applied.error}`,
-        ...applied.failed.map(
-          f => `  hunk ${f.hunk} ${f.header} (line ${f.at} in release ${base.version})`
-        )
-      )
-      continue
-    }
-    if (applied.offsets.some(o => o !== 0)) drift.push({ file: rel, offsets: applied.offsets })
-    touched.set(file, part.newPath === null ? null : applied.text)
-    if (!parts.includes(rel)) parts.push(rel)
   }
-  if (failures.length > 0) {
-    return refuseWith(
-      `the patch ${patchRel} does not apply to release ${target.version}'s ${id}, so nothing was written`,
-      failures
-    )
-  }
-  const out = {
-    files: new Map(),
-    deletes: [],
-    digest: null,
-    patchText: '',
-    previousText,
-    parts,
-    drift,
-  }
-  const after = {}
-  for (const [file, entry] of files) {
-    if (touched.has(file)) continue
-    out.files.set(file, entry)
-    after[file] = hashBytes(entry.bytes)
-  }
-  const newParts = new Map()
-  for (const [file, text] of touched) {
-    const original = files.has(file) ? latin1(files.get(file).bytes) : null
-    if (text !== null) {
-      out.files.set(file, { kind: files.get(file)?.kind ?? 'file', bytes: fromLatin1(text) })
-      after[file] = hashBytes(fromLatin1(text))
-    }
-    newParts.set(file, createFilePatch(`${prefix}${file}`, original, text))
-  }
-  // The app's files of the package now: the base's, plus what the old patch added, less what it
-  // deleted. Any of them the patched target does not have goes.
-  const appFiles = new Set(Object.keys(base.manifest.packages[id]?.files ?? {}))
-  for (const part of parsed.files) {
-    const rel = part.newPath ?? part.oldPath
-    const file = rel.slice(prefix.length)
-    if (part.oldPath === null) appFiles.add(file)
-    if (part.newPath === null) appFiles.delete(file)
-  }
-  for (const file of appFiles) if (!out.files.has(file)) out.deletes.push(file)
-  out.digest = packageDigest(after)
-  // The parts in the order the old patch had them, so a re-save with nothing moved is the same bytes.
-  const order = []
-  for (const part of parsed.files) {
-    const file = (part.newPath ?? part.oldPath).slice(prefix.length)
-    if (!order.includes(file)) order.push(file)
-  }
-  out.patchText = formatPatch(order.map(file => newParts.get(file) ?? ''))
-  return out
 }
 
 // ------------------------------------------------------------------ scaffold
 
 const WORKSPACE_FILE = 'pnpm-workspace.yaml'
-
-/** The package name an override selector pins: `name`, `name@range`, `parent>name`, `@s/n@r`. */
-function overrideName(selector) {
-  const last = selector.split('>').at(-1) ?? selector
-  const at = last.lastIndexOf('@')
-  return at > 0 ? last.slice(0, at) : last
-}
-
-/** `[start, end)` line indices of the top-level `overrides:` block's entries, or null. */
-function overridesBlock(lines) {
-  const head = lines.findIndex(l => /^overrides:\s*$/.test(l))
-  if (head === -1) return null
-  let end = head + 1
-  while (end < lines.length && /^\s+\S/.test(lines[end])) end += 1
-  return { head, start: head + 1, end }
-}
-
-/** The selector of one override entry line, quotes removed, or null. */
-function entrySelector(line) {
-  const m = /^\s+(['"]?)(.+?)\1\s*:/.exec(line)
-  return m ? m[2] : null
-}
-
-/** The `overrides:` entry lines (with their newline) that pin one of `names`. */
-export function overrideLines(text, names) {
-  if (names.length === 0) return []
-  const lines = text.split('\n')
-  const block = overridesBlock(lines)
-  if (!block) return []
-  return lines
-    .slice(block.start, block.end)
-    .filter(l => names.includes(overrideName(entrySelector(l) ?? '')))
-    .map(l => `${l}\n`)
-}
-
-/** The workspace file without the override entries pinning `names` (and no empty block left). */
-export function withoutOverrides(text, names) {
-  if (names.length === 0) return text
-  const lines = text.split('\n')
-  const block = overridesBlock(lines)
-  if (!block) return text
-  const kept = lines
-    .slice(block.start, block.end)
-    .filter(l => !names.includes(overrideName(entrySelector(l) ?? '')))
-  const entries = kept.filter(l => entrySelector(l) !== null)
-  const head = entries.length === 0 ? [] : [lines[block.head], ...kept]
-  return [...lines.slice(0, block.head), ...head, ...lines.slice(block.end)].join('\n')
-}
-
-/** The workspace file with `entries` in its `overrides:` block, replacing the same selectors. */
-export function withOverrides(text, entries) {
-  if (entries.length === 0) return text
-  const selectors = entries.map(e => entrySelector(e))
-  const lines = text.split('\n')
-  const block = overridesBlock(lines)
-  const added = entries.map(e => e.replace(/\n$/, ''))
-  if (!block) {
-    const body = text.endsWith('\n') ? text : `${text}\n`
-    return `${body}overrides:\n${added.join('\n')}\n`
-  }
-  const kept = lines
-    .slice(block.start, block.end)
-    .filter(l => !selectors.includes(entrySelector(l)))
-  return [...lines.slice(0, block.start), ...kept, ...added, ...lines.slice(block.end)].join('\n')
-}
+/** Where `drizzle-kit generate` writes the app's migrations (`apps/web/drizzle.config.ts`). */
+export const MIGRATIONS_DIR = 'apps/web/migrations'
 
 /**
  * Decide every scaffold file and return the lock's scaffold half as the upgrade leaves it.
@@ -1132,34 +884,18 @@ function planScaffold(
   const baseFiles = scaffoldOf(base)
   const targetFiles = scaffoldOf(target)
   const scaffold = { ...(lock.scaffold ?? {}) }
-  // The app's files are compared on the form the rename gave them: a tiers file as the app owning
-  // no package (what `kit:own` writes into it is the tool's, not the app's), and the workspace file
-  // without the dependency overrides the app recorded in `.rocketflare.json` `overrides`.
-  const overrideNames = Object.keys(kitManifest.overrides ?? {})
+  // The app's files are compared on the form the rename gave them: a tiers file as the app with no
+  // installed plugin package (what the test tiers write into it is the tool's, not the app's).
   const nextTiers = testTiers(target.dir, { manifest: asApp, env: {} })
   const formOf = (dir, tiers) => (rel, entry) => {
     if (!entry || entry.kind === 'symlink' || entry.kind === 'directory') return entry
     let text = null
     if (TIERS_FILES.includes(rel)) text = tiersForm(rel, entry.bytes.toString('utf8'), dir, tiers)
-    if (rel === WORKSPACE_FILE) text = withoutOverrides(entry.bytes.toString('utf8'), overrideNames)
     return text === null ? entry : { kind: entry.kind, bytes: Buffer.from(text, 'utf8') }
   }
   const normalised = formOf(base.dir, base.tiers)
   const nextNormalised = formOf(target.dir, nextTiers)
   const hashOf = (rel, entry) => scaffoldHash(rel, entry.bytes)
-  // The app's recorded overrides, carried into a workspace file the upgrade replaces.
-  const appWorkspace = readEntry(root, WORKSPACE_FILE)
-  const carried = appWorkspace
-    ? overrideLines(appWorkspace.bytes.toString('utf8'), overrideNames)
-    : []
-  const withCarried = (rel, entry) => {
-    if (rel !== WORKSPACE_FILE || carried.length === 0) return entry
-    plan.dependencies.overridesCarried = carried.map(l => l.trim())
-    return {
-      kind: entry.kind,
-      bytes: Buffer.from(withOverrides(entry.bytes.toString('utf8'), carried), 'utf8'),
-    }
-  }
   const surfaces = removedSurfaces(root, base, target)
   // The app's own guidance files (the target release's list): created when missing, never changed.
   const appGuidance = rel => matchesAny(rel, target.treeManifest?.guidance?.app ?? [])
@@ -1321,7 +1057,7 @@ function planScaffold(
       plan.scaffold.ownSinceBirth.push({ path: rel, diff: kitDiff() })
       continue
     }
-    const written = withCarried(rel, after)
+    const written = after
     seen.get(rel).after = written.bytes
     scaffold[rel] = hashOf(rel, nextNormalised(rel, written))
     // The release changed the kit's file, and rendered into this app it is still the same bytes
@@ -1453,12 +1189,19 @@ function planManifest(plan, { base, target, kitManifest, today }) {
       versions: `${base.version} → ${target.version}`,
     },
   ]
+  for (const key of RETIRED_KEYS) {
+    if (!(key in next) && !(`$${key}` in next)) continue
+    delete next[key]
+    delete next[`$${key}`]
+    plan.manifestKeys.updated.push(key)
+  }
   const A = base.treeManifest ?? {}
   const B = target.treeManifest ?? {}
   // The kit's own keys: the release's value where the app still holds the base's.
   for (const key of [...new Set([...Object.keys(A), ...Object.keys(B)])]) {
     const bare = key.startsWith('$') ? key.slice(1) : key
-    if (APP_KEYS.includes(bare) || KIT_ONLY_KEYS.includes(bare)) continue
+    if (APP_KEYS.includes(bare) || KIT_ONLY_KEYS.includes(bare) || RETIRED_KEYS.includes(bare))
+      continue
     if (deepEqual(A[key], B[key])) continue
     if (!(key in next) && !(key in A)) {
       // Added by the target and absent from the app: a new key arrives.
@@ -1494,7 +1237,7 @@ function planManifest(plan, { base, target, kitManifest, today }) {
 
 // ------------------------------------------------------------------ the report's other sections
 
-function planReport(plan, { root, base, target, ownership }) {
+function planReport(plan, { root, base, target }) {
   // Dependencies: what each sealed package is tested with, before and after.
   for (const [id, pkg] of Object.entries(target.manifest.packages)) {
     const before = base.manifest.packages[id]?.dependencies ?? {}
@@ -1510,21 +1253,6 @@ function planReport(plan, { root, base, target, ownership }) {
         to: after[name] ?? null,
       })
     }
-  }
-  for (const [name, record] of Object.entries(ownership.overrides ?? {})) {
-    const tested = [
-      ...new Set(
-        Object.values(target.manifest.packages)
-          .map(p => p.dependencies?.[name] ?? p.devDependencies?.[name])
-          .filter(Boolean)
-      ),
-    ]
-    plan.dependencies.overrides.push({
-      name,
-      version: record.version,
-      release: tested,
-      caughtUp: tested.length > 0 && tested.every(v => v === record.version),
-    })
   }
   // A workspace package.json the plan does not replace, whose dependencies on kit packages the
   // release changes.
@@ -1551,7 +1279,7 @@ function planReport(plan, { root, base, target, ownership }) {
       if (!(name in after)) plan.dependencies.packageJson.push({ file: rel, remove: name })
     }
   }
-  // SQL supplements: where they changed, and where one sits in a package the app patched.
+  // SQL supplements: where they changed.
   for (const [id, pkg] of Object.entries(target.manifest.packages)) {
     for (const file of Object.keys(pkg.files)) {
       if (!/\.(m?[jt]s)$/.test(file)) continue
@@ -1566,12 +1294,6 @@ function planReport(plan, { root, base, target, ownership }) {
       if (/export function sqlSupplements/.test(text)) continue
       const changed = base.manifest.packages[id]?.files[file] !== pkg.files[file]
       if (changed) plan.database.supplements.push({ path: rel })
-      const mode = ownership.packages[id]?.mode
-      if (mode === 'patch' || mode === 'eject') {
-        plan.database.warnings.push(
-          `${rel} declares SQL supplements and ${id} is ${mode === 'patch' ? 'patched' : 'ejected'}: \`pnpm db:migrate\` applies them from the app's copy, so check they still create what the release's tables need`
-        )
-      }
     }
   }
   // Export changes per package, from the release's ledger (`docs/ledger/<package>.json`).
@@ -1638,33 +1360,6 @@ export function notesInRange(base, target) {
   return out.sort((a, b) => compareVersions(a.version, b.version))
 }
 
-/**
- * A patch that does not apply, and a porting note of the releases crossed that names it (its
- * `patches/<id>.patch`, or a file the patch changes): the release may make the patch unnecessary,
- * so the refusal says where, and giving the patch back comes first among the ways out.
- */
-function pointPatchRefusalsAtNotes(plan, { base, target }) {
-  const refusals = plan.refusals.filter(r => r.code === 'patch-does-not-apply' && r.id)
-  if (refusals.length === 0) return
-  const notes = notesInRange(base, target)
-  for (const r of refusals) {
-    const names = [r.patch, ...(r.files ?? [])].filter(Boolean)
-    const naming = notes.filter(n => names.some(name => n.text.includes(name)))
-    if (naming.length === 0) continue
-    r.notes = naming.map(n => n.path)
-    for (const n of naming) {
-      r.details.push(
-        `release ${n.version}'s porting note ${n.path} names this patch: the release may make it unnecessary (read its "How to apply" in ${UPGRADE_DIR_REL}/${target.version}/tree/${n.path})`
-      )
-    }
-    r.ways.unshift(
-      `pnpm kit:own ${r.id} release --discard --apply   (drop the patch: the package is the release's again; then do what ${naming.map(n => n.path).join(' and ')} says in its place, and upgrade)`
-    )
-  }
-}
-
-const UPGRADE_DIR_REL = '.upgrade'
-
 /** A step that opens by asking for nothing: the note says so in words. */
 const NOTHING_STEP =
   /^(?:nothing(?: is)? (?:required|to do)|no action(?: is)? (?:required|needed)|none)\b/i
@@ -1680,17 +1375,22 @@ function asksNothing(text) {
 
 /**
  * What this upgrade took whole: `(rel) => boolean` over a path a porting note names — a scaffold
- * file it replaced or added, or a sealed package (or a file of one) it replaced, added or carried
- * a patch across. An ejected package, a file the app changed, anything else: not taken.
+ * file it replaced or added, or a kit package (or a file of one) it replaced, merged or added. A
+ * file the app kept, anything else: not taken.
  */
 function takenPaths(plan) {
   const files = new Set([...plan.scaffold.replaced, ...plan.scaffold.added].map(f => f.path))
-  const pkgs = new Set(
-    [...plan.packages.swapped, ...plan.packages.added, ...plan.packages.patched].map(p => p.id)
+  const pkgs = new Set([...plan.packages.swapped, ...plan.packages.added].map(p => p.id))
+  // A package file the app kept (a conflict, or one it changed that the release removed): not
+  // taken, nor is the package or folder that holds it.
+  const p = plan.packages
+  const kept = [...p.held, ...p.keptRemovedByKit, ...p.deletedByApp, ...p.appFileThere].map(
+    f => f.path
   )
   return rel => {
     const clean = rel.replace(/\/+$/, '')
     if (files.has(clean)) return true
+    if (kept.some(k => k === clean || k.startsWith(`${clean}/`))) return false
     const m = clean.match(/^packages\/([^/]+)(?:\/|$)/)
     return Boolean(m && pkgs.has(m[1]))
   }
@@ -1752,15 +1452,157 @@ export function noteSteps(howToApply, taken) {
   })
 }
 
+// ------------------------------------------------------------------ what is left
+
+/**
+ * What the upgrade leaves for a person or an agent, in order: the package files it held (a
+ * conflict) and those held before it that stay held (`held-base-missing` for one whose release
+ * cannot be read, so it was not merged), then the installed plugins that do not fit the release,
+ * then the generated migration's destructive statements, its statements to read
+ * (`migration-review`), a question `drizzle-kit generate` stopped on, and a `format` step that
+ * failed (filled by `--apply`), then every other package file it kept, then the scaffold files it
+ * left alone with the kit's diff, then the rest (porting-note steps, dependencies,
+ * migrations). Each item: `{ kind, files, diff?, conflict?, … }`, its paths under the
+ * report's folder. The report JSON's `items` is this list: the contract with the agent.
+ */
+export function planItems(plan) {
+  const items = []
+  const p = plan.packages
+  const conflicts = new Set(p.held.map(c => c.path))
+  for (const c of p.held) {
+    items.push({
+      kind: 'conflict',
+      files: [c.path],
+      base: c.base,
+      why: c.why,
+      conflict: c.conflict,
+      diff: c.diff,
+      ...(c.heldSince ? { heldSince: c.heldSince } : {}),
+    })
+  }
+  const baseMissing = new Map((p.heldBaseMissing ?? []).map(m => [m.path, m]))
+  for (const [rel, record] of Object.entries(plan.held ?? {})) {
+    if (conflicts.has(rel)) continue
+    const missing = baseMissing.get(rel)
+    if (missing) {
+      // Not merged: the release it is held at cannot be read, so nothing it missed is lost.
+      items.push({
+        kind: 'held-base-missing',
+        files: [rel],
+        base: record.base,
+        reason: record.reason ?? '',
+        error: missing.error,
+        ways: [
+          `make release ${record.base} readable (fetch its tag into the kit repository the upgrade reads, or pass \`--repo\` a clone that has it) and run the upgrade again: the file is then merged from ${record.base}`,
+          `or merge it by hand: ${record.base}'s file against this release's, into the app's; then remove its record from \`.rocketflare.lock.json\` \`held\``,
+        ],
+      })
+      continue
+    }
+    items.push({ kind: 'held', files: [rel], base: record.base, reason: record.reason ?? '' })
+  }
+  for (const x of plan.plugins ?? []) {
+    if (x.status !== 'incompatible' && x.status !== 'cannot-compare') continue
+    items.push({
+      kind: 'plugin',
+      files: [`${PACKAGES_DIR}/${x.package}`],
+      plugin: x.id,
+      status: x.status,
+      members: x.members ?? [],
+      reason: x.reason ?? null,
+      ways: x.ways ?? [],
+    })
+  }
+  for (const d of plan.database.destructive ?? []) {
+    items.push({
+      kind: 'migration-destructive',
+      files: [d.path],
+      line: d.line,
+      statement: d.text,
+      what: d.kind,
+      why: d.why,
+    })
+  }
+  for (const d of plan.database.review ?? []) {
+    items.push({
+      kind: 'migration-review',
+      files: [d.path],
+      line: d.line,
+      statement: d.text,
+      what: d.kind,
+      why: d.why,
+    })
+  }
+  for (const q of plan.database.prompts ?? []) {
+    items.push({ kind: 'migration-prompt', files: [MIGRATIONS_DIR], question: q })
+  }
+  if (plan.formatFailed) {
+    items.push({
+      kind: 'format-failed',
+      files: plan.formatFailed.files,
+      error: plan.formatFailed.error,
+      command: plan.formatFailed.command,
+    })
+  }
+  for (const w of p.warnings) {
+    items.push({
+      kind: 'package-warning',
+      files: [`${PACKAGES_DIR}/${w.id}`],
+      warning: w.warning,
+      details: w.details ?? [],
+    })
+  }
+  for (const f of p.keptRemovedByKit)
+    items.push({ kind: 'package-kept-removed-by-kit', files: [f.path], diff: f.diff })
+  for (const f of p.deletedByApp)
+    items.push({ kind: 'package-deleted-by-app', files: [f.path], diff: f.diff })
+  for (const f of p.appFileThere)
+    items.push({ kind: 'package-app-file-there', files: [f.path], kit: f.kit })
+  const s = plan.scaffold
+  for (const [cls, kind] of [
+    ['changedByApp', 'scaffold-changed-by-app'],
+    ['ownSinceBirth', 'scaffold-own-since-birth'],
+    ['keptRemovedByKit', 'scaffold-kept-removed-by-kit'],
+    ['deletedByApp', 'scaffold-deleted-by-app'],
+    ['appFileThere', 'scaffold-app-file-there'],
+  ]) {
+    for (const f of s[cls]) {
+      items.push({
+        kind,
+        files: [f.path],
+        ...(f.diff ? { diff: f.diff } : {}),
+        ...(f.kit ? { kit: f.kit } : {}),
+        ...(f.why ? { why: f.why } : {}),
+      })
+    }
+  }
+  for (const n of plan.notes) {
+    for (const step of (n.steps ?? []).filter(x => x.state === 'todo')) {
+      items.push({ kind: 'porting-note', files: [n.path], version: n.version, step: step.text })
+    }
+  }
+  for (const d of plan.dependencies.packageJson) {
+    items.push({
+      kind: 'dependency',
+      files: [d.file],
+      ...(d.add ? { add: d.add, spec: d.spec } : { remove: d.remove }),
+    })
+  }
+  return items
+}
+
 // ------------------------------------------------------------------ the commands after the writes
 
 /**
  * The commands an applied upgrade runs after it has written the files, in order, each with why.
  * Every one is offline and touches no database: `db:generate`'s own scratch check (which creates
- * a database) is not run; the report names it as the next step.
+ * a database) is not run; the report names it as the next step. The gate is not among them: the
+ * upgrade is done when the items it leaves are settled and the gate passes, which is the agent's
+ * work (`/rf-upgrade`), not the tool's.
  */
 export function upgradeCommands(plan) {
   const name = `kit-${plan.to.replaceAll('.', '-')}`
+  const formatted = formattedAfterInstall(plan)
   return [
     {
       id: 'install',
@@ -1768,6 +1610,20 @@ export function upgradeCommands(plan) {
       args: ['install', '--no-frozen-lockfile'],
       why: 'the packages and their dependencies as the release has them',
     },
+    ...(formatted.length > 0
+      ? [
+          {
+            id: 'format',
+            // Run in-process (`internal`); the command is what a person runs to finish it:
+            // Biome over these files, then their lock hashes taken again.
+            cmd: 'node',
+            args: ['packages/kit-tools/bin/upgrade.mjs', '--format-written', ...formatted],
+            files: formatted,
+            internal: true,
+            why: `the ${formatted.length} scaffold file${formatted.length === 1 ? '' : 's'} the upgrade wrote, formatted by the Biome and biome.json the install left (the release's), and recorded in the lock as formatted`,
+          },
+        ]
+      : []),
     {
       id: 'plugin-api-doc',
       cmd: 'node',
@@ -1793,25 +1649,37 @@ export function upgradeCommands(plan) {
       id: 'db-generate',
       cmd: 'pnpm',
       args: ['--filter', './apps/web', 'exec', 'drizzle-kit', 'generate', '--name', name],
-      why: 'a migration when the release changed a table (no database is touched)',
-    },
-    {
-      id: 'verify',
-      cmd: 'node',
-      args: ['packages/kit-tools/bin/verify.mjs', '--save'],
-      why: "every sealed package is the release's and every patched one the release plus its patch; the lock records them",
+      capture: true,
+      why: 'a migration when the release changed a table (no database is touched; run with no terminal, so a question it would ask is an item, and the new migration is read for destructive SQL)',
     },
     {
       id: 'test-tiers',
       cmd: 'node',
       args: ['packages/kit-tools/bin/test-tiers.mjs', '--write'],
-      why: 'the tsconfig and Biome entries for the packages the app owns',
-    },
-    {
-      id: 'gate',
-      cmd: 'pnpm',
-      args: ['gate'],
-      why: 'lint, typecheck, test and build over the upgraded app',
+      why: 'the tsconfig and Biome entries for the installed plugin packages',
     },
   ]
+}
+
+/** What Biome formats: its languages, by extension. */
+const FORMATTED = /\.(?:[cm]?[jt]sx?|jsonc?|css|graphql|gql)$/
+
+/**
+ * The scaffold files the plan writes that the release's Biome formats after the install: each
+ * text file replaced or added, but the tiers files and the workspace file, whose lock hash is
+ * taken of a normalised form (`planScaffold`) and which the release writes as it formats them.
+ */
+function formattedAfterInstall(plan) {
+  return (plan.writes ?? [])
+    .filter(
+      w =>
+        w.section === 'scaffold' &&
+        (w.kind === 'file' || w.kind === 'exec') &&
+        FORMATTED.test(w.path) &&
+        !TIERS_FILES.includes(w.path) &&
+        w.path !== WORKSPACE_FILE &&
+        !isBinary(w.bytes ?? Buffer.alloc(0))
+    )
+    .map(w => w.path)
+    .sort(byteOrder)
 }

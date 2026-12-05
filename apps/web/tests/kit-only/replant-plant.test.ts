@@ -86,7 +86,7 @@ describe('replant plant', () => {
     expect(prov.kit).toMatchObject({ version: '1.0.0', commit: release })
     expect(Object.keys(prov).indexOf('replanted')).toBe(Object.keys(prov).indexOf('app') + 1)
     expect(git(wt, 'status', '--porcelain')).toBe('')
-    expect(verifyTree(wt).exitCode).toBe(0)
+    expect(verifyTree(wt).status).toBe('clean')
     const state = JSON.parse(readFileSync(statePathOf(wt, '1.0.0'), 'utf8'))
     expect(state.format).toBe(1)
     expect(state.phases.map((p: { id: string; state: string }) => `${p.id}:${p.state}`)).toEqual([
@@ -112,7 +112,7 @@ describe('replant plant', () => {
     expect(existsSync(path.join(wt, 'apps/web/src/gadget'))).toBe(false)
     expect(existsSync(path.join(wt, 'apps/web/src/widget/index.ts'))).toBe(true)
     expect(readFileSync(path.join(wt, 'docs/plugin-api.md'), 'utf8')).toContain('acme-desk')
-    expect(verifyTree(wt).exitCode).toBe(0)
+    expect(verifyTree(wt).status).toBe('clean')
     expect(snapshot(copy.root)).toBe(before)
     const head = git(wt, 'rev-parse', 'HEAD')
     const again = replant(

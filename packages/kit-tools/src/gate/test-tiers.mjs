@@ -1,33 +1,33 @@
 /**
- * Which sealed packages' tests this repository runs (docs/CONCEPTS.md §4, "Package tests").
+ * Which kit packages' tests this repository runs (docs/CONCEPTS.md §13.6, "The gate in an app").
  *
- * A sealed package (`packages/kit-*`, and an installed plugin's `packages/plugin-*`) keeps its
- * tests in `packages/<id>/tests/<kind>/`, and they run in the app's own vitest projects, because
- * the app is the host they drive. Which packages:
+ * A kit package (`packages/kit-*`, and an installed plugin's `packages/plugin-*`) keeps its tests
+ * in `packages/<id>/tests/<kind>/`, and they run in the app's own vitest projects, because the app
+ * is the host they drive. Which packages:
  *
  * - in the kit repository (`.rocketflare.json` `app` is null), every package;
+ * - in an app, none by default, edited or not: a package's tests ran when the kit released it,
+ *   and an edit never pulls them into the app's gate. The app's gate runs
+ *   its own tests and the conformance suites;
+ * - `TEST_KIT_PACKAGES=<id>[,<id>…]` or `=all` adds packages for one run (a person checking an
+ *   edited package against this app). Their host tests run over this app, so a test of a unit the
+ *   app removed can fail. `TEST_SEALED_PACKAGES`, the old name, is still read, with a line saying so;
  * - a plugin package the app wrote itself (no release manifest, no lock row) is not in the tiers:
- *   it is the app's, so Biome lints it, and its tests are the plugin tooling's to collect;
- * - in an app, only the packages it has taken over: an `ownership` record with mode `patch` or
- *   `eject`. A sealed package's tests ran when the kit released it, so the app does not collect
- *   them. A `copy-out` record names one file the app copied into its own tree; the package stays
- *   sealed, so it does not count;
- * - `TEST_SEALED_PACKAGES=<id>[,<id>…]` or `=all` adds sealed packages for one run (a person
- *   checking a sealed package against this app). Their host tests run over this app, so a test of
- *   a unit the app removed can fail.
+ *   it is the app's, so Biome lints it, and its tests are the plugin tooling's to collect.
  *
  * This file is the one answer. The web projects collect through `testDirs` (the test kit's
  * `setup/isolation`), the cli and eval apps' vitest configs through `packageTestDirs`, and
  * `pnpm test` and `pnpm gate` print `tiersLine`. Static JSON cannot ask, so two kinds of file hold
- * a written form of it: the three tsconfig `include`s (a copy typechecks only its owned packages'
- * tests) and Biome's `files.includes` (a copy lints no sealed package). `writtenFormEdits` derives
- * both from `ownership` alone (never from the variable), and the app's `tests/config/test-tiers.test.ts`
- * holds them equal; `node packages/kit-tools/bin/test-tiers.mjs --write` rewrites them.
+ * a written form of what kind of repository this is: the three tsconfig `include`s (the kit
+ * typechecks every package's tests, an app none) and Biome's `files.includes` (an app lints no kit
+ * or installed plugin package). `writtenFormEdits` derives both from the repository and its
+ * packages, never from the variable; the app's `tests/config/test-tiers.test.ts`
+ * holds them equal, and `node packages/kit-tools/bin/test-tiers.mjs --write` rewrites them (the
+ * rename and `plugin add` run it).
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { PACKAGE_KINDS } from '../repository/source-roots.mjs'
-import { OWNERSHIP_MODES, ownershipProblems, PACKAGE_MODES } from '../upgrade/ownership.mjs'
 import {
   classifyPluginFolders,
   packageKindOf,
@@ -35,15 +35,11 @@ import {
   sealedPackageFolders,
 } from '../upgrade/release-manifest.mjs'
 
-// The record's one schema lives with its reader and writer; these two stay exported here, where
-// the app's own tests first found them.
-export { OWNERSHIP_MODES, ownershipProblems }
+/** The variable that adds kit packages' tests to one run: a comma list of ids, or `all`. */
+export const KIT_TESTS_ENV = 'TEST_KIT_PACKAGES'
 
-/** The variable that adds sealed packages' tests to one run: a comma list of ids, or `all`. */
-export const SEALED_TESTS_ENV = 'TEST_SEALED_PACKAGES'
-
-/** The modes that make a package's tests the app's to run. */
-export const TESTED_MODES = PACKAGE_MODES
+/** The variable's old name, still read when `TEST_KIT_PACKAGES` is unset. */
+const SEALED_TESTS_ENV = 'TEST_SEALED_PACKAGES'
 
 const MANIFEST_FILE = '.rocketflare.json'
 
@@ -95,30 +91,13 @@ export function tieredPackages(root, { kit, extra = [] }) {
 }
 
 /**
- * The packages an app has patched or ejected, with the mode, in package order. Throws, naming
- * every problem, when the record is malformed: a test run must not guess which tests to collect.
- * @param {unknown} ownership
- * @param {string[]} packages
- * @returns {{ id: string, mode: 'patch' | 'eject' }[]}
- */
-export function ownedPackages(ownership, packages) {
-  const problems = ownershipProblems(ownership, packages)
-  if (problems.length) {
-    throw new Error(`${MANIFEST_FILE} ownership is malformed:\n  ${problems.join('\n  ')}`)
-  }
-  const records = /** @type {Record<string, { mode: string }>} */ (ownership ?? {})
-  return packages
-    .filter(id => TESTED_MODES.includes(records[id]?.mode))
-    .map(id => ({ id, mode: /** @type {'patch' | 'eject'} */ (records[id].mode) }))
-}
-
-/**
- * The sealed packages `TEST_SEALED_PACKAGES` adds: none when unset or empty, every one for `all`.
- * Throws on an id that is not a package, so a typo never runs fewer tests than asked for.
+ * The packages `TEST_KIT_PACKAGES` adds: none when unset or empty, every one for `all`. Throws on
+ * an id that is not a package, so a typo never runs fewer tests than asked for.
  * @param {string | undefined} value
  * @param {string[]} packages
+ * @param {string} [name] the variable the value came from, named in the error
  */
-export function sealedOverride(value, packages) {
+export function sealedOverride(value, packages, name = KIT_TESTS_ENV) {
   const raw = String(value ?? '').trim()
   if (!raw) return []
   if (raw === 'all') return [...packages]
@@ -129,7 +108,7 @@ export function sealedOverride(value, packages) {
   const unknown = ids.filter(id => !packages.includes(id))
   if (unknown.length) {
     throw new Error(
-      `${SEALED_TESTS_ENV}: no package ${unknown.join(', ')} (one of ${packages.join(', ')}, or all)`
+      `${name}: no package ${unknown.join(', ')} (one of ${packages.join(', ')}, or all)`
     )
   }
   return packages.filter(id => ids.includes(id))
@@ -146,16 +125,24 @@ export function readManifestFile(root) {
  * @typedef {{
  *   repository: 'kit' | 'app',
  *   packages: string[],
- *   owned: { id: string, mode: 'patch' | 'eject' }[],
  *   forced: string[],
  *   collected: string[],
- *   sealed: string[],
  *   skipped: string[],
+ *   variable: string | null,
  * }} TestTiers
- *   `packages` every sealed package (kit and installed plugin); `owned` the app's patched and ejected ones; `forced` sealed ones
- *   the variable added; `collected` whose tests this run collects; `sealed` not owned (in the kit,
- *   none); `skipped` sealed and not collected
+ *   `packages` every kit package and installed plugin package; `forced` those the variable added;
+ *   `collected` whose tests this run collects; `skipped` not collected; `variable` the name the
+ *   request was read from (`TEST_SEALED_PACKAGES` when only the old name was set), null for none
  */
+
+/** The request for one run: the value and the name it came from (the old name as an alias). */
+function requested(env) {
+  const now = String(env[KIT_TESTS_ENV] ?? '').trim()
+  if (now) return { value: now, name: KIT_TESTS_ENV }
+  const old = String(env[SEALED_TESTS_ENV] ?? '').trim()
+  if (old) return { value: old, name: SEALED_TESTS_ENV }
+  return { value: '', name: null }
+}
 
 /**
  * The answer for `root`.
@@ -169,38 +156,31 @@ export function testTiers(root, options = {}) {
   const env = options.env ?? process.env
   const manifest =
     options.manifest !== undefined ? options.manifest : readManifestFile(path.resolve(root))
-  const m = /** @type {{ app?: unknown, ownership?: unknown } | null} */ (manifest)
+  const m = /** @type {{ app?: unknown } | null} */ (manifest)
   const packages = tieredPackages(path.resolve(root), {
     kit: m != null && m.app == null,
     extra: options.plugins ?? [],
   })
-  // The kit always has its manifest; a checkout without one is read as an app that owns nothing.
+  // The kit always has its manifest; a checkout without one is read as an app.
   if (m != null && m.app == null) {
     return {
       repository: 'kit',
       packages,
-      owned: [],
       forced: [],
       collected: [...packages],
-      sealed: [],
       skipped: [],
+      variable: null,
     }
   }
-  const owned = ownedPackages(m?.ownership, packages)
-  const ownedIds = owned.map(o => o.id)
-  const forced = sealedOverride(env[SEALED_TESTS_ENV], packages).filter(
-    id => !ownedIds.includes(id)
-  )
-  const collected = packages.filter(id => ownedIds.includes(id) || forced.includes(id))
-  const sealed = packages.filter(id => !ownedIds.includes(id))
+  const request = requested(env)
+  const forced = sealedOverride(request.value, packages, request.name ?? KIT_TESTS_ENV)
   return {
     repository: 'app',
     packages,
-    owned,
     forced,
-    collected,
-    sealed,
-    skipped: sealed.filter(id => !forced.includes(id)),
+    collected: [...forced],
+    skipped: packages.filter(id => !forced.includes(id)),
+    variable: forced.length > 0 ? request.name : null,
   }
 }
 
@@ -212,17 +192,18 @@ export function tiersLine(tiers) {
   if (tiers.repository === 'kit') {
     return `package tests: every package's (${tiers.packages.length}), the kit repository`
   }
-  const how = `${SEALED_TESTS_ENV}=<id>[,<id>…]|all runs a sealed package's too`
-  const owned = tiers.owned.map(o => `${o.id} (${o.mode === 'patch' ? 'patched' : 'ejected'})`)
-  const forced = tiers.forced.map(id => `${id} (${SEALED_TESTS_ENV})`)
-  const ran = [...owned, ...forced]
-  if (ran.length === 0) {
-    return `package tests: not collected — the ${tiers.skipped.length} sealed packages' tests ran in the kit's release; ${how}`
+  const how = `${KIT_TESTS_ENV}=<id>[,<id>…]|all runs a package's`
+  if (tiers.forced.length === 0) {
+    return `package tests: not collected — the ${tiers.skipped.length} kit packages' tests ran in the kit's release; ${how}`
   }
   const rest = tiers.skipped.length
-    ? `; the ${tiers.skipped.length} other sealed packages' are not (${how})`
+    ? `; the ${tiers.skipped.length} other packages' are not (${how})`
     : ''
-  return `package tests: ${ran.join(', ')} collected, over this app${rest}`
+  const alias =
+    tiers.variable === SEALED_TESTS_ENV
+      ? ` (${SEALED_TESTS_ENV} is the old name: use ${KIT_TESTS_ENV})`
+      : ''
+  return `package tests: ${tiers.forced.join(', ')} collected (${tiers.variable ?? KIT_TESTS_ENV}), over this app${rest}${alias}`
 }
 
 /**
@@ -249,17 +230,17 @@ const TEST_INCLUDE = new RegExp(`^(?:\\.\\./)*packages/(?:${KIND_PREFIXES})[^/]+
 const BIOME_SKIP = new RegExp(`^!packages/(?:${KIND_PREFIXES})[a-z0-9-]+$`)
 
 /**
- * The packages whose tests the written forms name: every one in the kit, the owned ones in an app.
- * Never the variable's: a file in git does not change for one run.
+ * The packages whose tests the written forms name: every one in the kit, none in an app. Never the
+ * variable's: a file in git does not change for one run.
  * @param {TestTiers} tiers
  */
 function writtenPackages(tiers) {
-  return tiers.repository === 'kit' ? tiers.packages : tiers.owned.map(o => o.id)
+  return tiers.repository === 'kit' ? tiers.packages : []
 }
 
 /**
  * The package-test entries one tsconfig's `include` holds. In the kit, one glob per kind over
- * every package; in an app, one entry per owned package and kind it has.
+ * every package; in an app, none.
  * @param {string} root
  * @param {{ config: string, kinds: readonly string[] }} program
  * @param {TestTiers} tiers
@@ -285,12 +266,12 @@ export function typecheckIncludes(root, program, tiers, hasTests = undefined) {
 }
 
 /**
- * Biome's skip entries: in an app, every sealed package (a sealed package is the kit's, linted by
- * its release); none in the kit. An ejected or patched package is the app's, so Biome lints it.
+ * Biome's skip entries: in an app, every kit package and installed plugin package, edited or not
+ * (the kit's code, linted by its release; the app's lint settings must not fail it); none in the kit.
  * @param {TestTiers} tiers
  */
 export function biomeSkips(tiers) {
-  return tiers.repository === 'kit' ? [] : tiers.sealed.map(id => `!packages/${id}`)
+  return tiers.repository === 'kit' ? [] : tiers.packages.map(id => `!packages/${id}`)
 }
 
 /**

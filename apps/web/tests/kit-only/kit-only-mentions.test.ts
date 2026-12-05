@@ -7,7 +7,7 @@
  * `docs/CONCEPTS.md`: in copies those hunks rejected, or landed as text about a tool the copy does
  * not have. Text about a kit-only tool belongs in a kit-only document (`CONTRIBUTING.md`).
  *
- * The check: every markdown file a copy receives (not `kitOnly`, not `neverPort`, not a released
+ * The check: every markdown file a copy receives (not `kitOnly`, not a released
  * porting note — those are history, written for the kit's own release), counted for the names of
  * the kit-only root scripts and the kit-only `scripts/` paths. The counts that stand today are
  * ALLOWED below, each with the reason it is true in a copy too; a new mention, or one more in an
@@ -51,8 +51,11 @@ const ALLOWED: Record<string, Record<string, number>> = {
   // A plugin repository releases with the same script; the kit's check of `defaultPlugins`.
   '.claude/skills/rf-plugin/SKILL.md': { 'scripts/release.mjs': 1 },
   '.claude/skills/rf-plugin/reference.md': { 'kit:release': 2 },
+  // The kit's release index: the rename starts a copy's CHANGELOG.md empty.
+  'CHANGELOG.md': { 'kit:boundaries': 1 },
   // The installer a new copy is made with, read before running it.
   'README.md': { 'scripts/install.sh': 1 },
+  'docs/ADAPTING.md': { 'scripts/install.sh': 1 },
   // "Kit repository only: `pnpm kit:release` does this step instead" in the release steps.
   'SETUP.md': { 'kit:release': 1 },
   // §13 (releases and porting notes), §16 (plugin CI), the decision table and §18's release audit.
@@ -105,7 +108,7 @@ function mentions(): Record<string, Record<string, number>> {
   const found: Record<string, Record<string, number>> = {}
   for (const rel of tracked) {
     if (!rel.endsWith('.md') || RELEASED_NOTE.test(rel)) continue
-    if (matchesAny(rel, globs) || matchesAny(rel, manifest.neverPort ?? [])) continue
+    if (matchesAny(rel, globs)) continue
     // An installed plugin's docs are the plugin's, written in its own repository about its own
     // release tooling: not text the kit sends a copy.
     if (ofAddedPlugin(rel)) continue

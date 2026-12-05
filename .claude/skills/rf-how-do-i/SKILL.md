@@ -1,6 +1,6 @@
 ---
 name: rf-how-do-i
-description: Coach someone through adding a feature to this kit — where each layer goes, the decisions the kit forces, and the traps it will fail them on. Use when the user asks how to add or build a feature, resource or screen ("how do I add orders", "add expense approvals to my app", "I want approvals and a dashboard"), or wants a plan before writing code; also how to add a role or change what a role can do ("a member who may only chat", "add a reviewer role"), how to change what a sealed kit package does ("change how the chat stream formats tool calls"), and how to run or pin tests ("run kit-ai's tests", "a kit test fails after I removed knowledge", "pin my own nav"). Produces a plan, never an implementation.
+description: Coach someone through adding a feature to this kit — where each layer goes, the decisions the kit forces, and the traps it will fail them on. Use when the user asks how to add or build a feature, resource or screen ("how do I add orders", "add expense approvals to my app", "I want approvals and a dashboard"), or wants a plan before writing code; also how to add a role or change what a role can do ("a member who may only chat", "add a reviewer role"), how to change what a kit package does ("change how the chat stream formats tool calls"), and how to run or pin tests ("run kit-ai's tests", "a kit test fails after I removed knowledge", "pin my own nav"). Produces a plan, never an implementation.
 argument-hint: "[what you want to build]"
 ---
 
@@ -42,32 +42,23 @@ roles:table` (commit the table), the roles conformance suite, the gate, and the 
 tests for what was taken away or given.
 
 **Not a feature, a change to kit behaviour?** "Change how the chat stream formats tool calls",
-"the kit's run badge should show X", "the kit does Y wrong". The code is in a sealed package
-(`packages/kit-*`): the same bytes in every app, checked by `pnpm kit:verify`, replaced by every
-upgrade. Find the module first (each package's `README.md` maps it), then walk the four levels in
-`docs/CONCEPTS.md` §13.3 with them, cheapest first, and recommend the first that works:
+"the kit's run badge should show X", "the kit does Y wrong". The code is in a kit package
+(`packages/kit-*`). Find the module first (each package's `README.md` maps it), then walk
+`docs/CONCEPTS.md` §13.3 with them and recommend the first that works:
 
 1. **Use the public API or the scaffold.** Is there a slot, a config var, a public subpath, a
    prop, or a route or page in the app (scaffold, the app's own) that already decides this? Then
-   change that, and no ownership is needed.
-2. **Copy one file out**, for one public module (often a UI component):
-   `pnpm kit:own <package>/<file> copy-out`. The app imports its copy; code inside the kit still
-   uses the original, so this does not change what other kit modules do with it, and nor does an
-   app file importing it through a package barrel (the plan names those).
-3. **Patch**, for a small change inside the package that kit code must see:
-   `pnpm kit:own <package> patch --reason "…" --kind fix|change`, edit, then
-   `pnpm kit:own <package> patch --save`. Every upgrade re-applies it where the release's own
-   edits moved its lines, and refuses if the release changed those lines. A `fix` is a kit bug:
-   suggest reporting it upstream.
-4. **Eject**, when the app reshapes the package: `pnpm kit:own <package> eject --reason "…"`.
-   The package is the app's: no more upgrades for it, and its tests join the app's gate.
+   change that, and the package stays as released.
+2. **Edit the package file directly**, when nothing above carries the change. No command and no
+   record: the guard pauses the first edit once with a note, `pnpm kit:verify` lists the file,
+   and every `pnpm kit:upgrade` merges the release's changes into it (a conflict keeps the app's
+   file, held for the agent to settle). The package's own tests run with
+   `TEST_KIT_PACKAGES=<id> pnpm test`. A kit bug is worth reporting upstream.
 
-Each command prints a plan; `--apply` carries it out. `pnpm kit:own <piece> release` gives a piece
-back (`--discard` drops the edits it holds). The chat stream example: the page is
-scaffold (`apps/web/src/ui/pages/chat/ChatPage.tsx`, the app's: level 1); a bubble's rendering of a
-tool call is kit-ui's public `components/chat/ChatBubble.tsx` (level 2, a copy-out); the AG-UI
-events the server emits for a tool call are built in kit-ai's kit-internal `chat/internal/agui.ts`,
-which cannot be copied out, so changing them is a patch on kit-ai (level 3). The plan (step 5)
+The chat stream example: the page is scaffold (`apps/web/src/ui/pages/chat/ChatPage.tsx`, the
+app's: level 1); a bubble's rendering of a tool call is kit-ui's `components/chat/ChatBubble.tsx`,
+and the AG-UI events the server emits for a tool call are built in kit-ai's
+`chat/internal/agui.ts`: changing either is an edit to that file (level 2). The plan (step 5)
 names the level, the module and the reason. Write no code here.
 
 **Not a feature, a small shell or search seam?** Each is data on the unit (`defineDomainUi` /
@@ -93,16 +84,14 @@ names the level, the module and the reason. Write no code here.
 
 - **Run a package's tests:** they live in `packages/<id>/tests/<project>/` and run through the
   root runner: `pnpm test config packages/kit-mcp/tests/config`, `pnpm test api
-  packages/kit-ai/tests/api/<file>`, `pnpm test ui packages/kit-ui/tests/ui`. In an app only a
-  patched or ejected package's tests are collected; `TEST_SEALED_PACKAGES=<id> pnpm test …` adds a
-  sealed one for one run (`docs/CONCEPTS.md` §13.6, the package's `README.md` "Testing it").
+  packages/kit-ai/tests/api/<file>`, `pnpm test ui packages/kit-ui/tests/ui`. In an app no
+  package's tests are collected unless asked: `TEST_KIT_PACKAGES=<id> pnpm test …` adds one for a
+  run (`docs/CONCEPTS.md` §13.6, the package's `README.md` "Testing it").
 - **A kit package's test fails after the app removed a unit** (knowledge, chat): it can only
-  happen for a package the app patches or ejects, because only those tests run over this app (a
-  failing test under `apps/` is the app's own: fix it there). It is an accepted 1.0 limit, not a
-  bug in the app: say so, and offer the choices in `docs/CONCEPTS.md` §13.6. An ejected package's
-  tests are the app's: adapt or delete them. A patched package: give it back
-  (`pnpm kit:own <package> release`) if the change can live elsewhere, or keep the failing tests
-  until the planned `requires` skip.
+  happen in a run that asked for that package (`TEST_KIT_PACKAGES`), because the app's gate runs
+  no package's tests (a failing test under `apps/` is the app's own: fix it there). It is an
+  accepted 1.0 limit, not a bug in the app: say so, and offer the choices in
+  `docs/CONCEPTS.md` §13.6.
 - **I changed a kit route's behaviour on purpose and its conformance case fails:** waive that
   one case, never the suite. In `apps/web/tests/api/route-conformance.test.ts`, add the case's
   key (the failing test's name starts with its id; the keys are in
@@ -166,11 +155,10 @@ choose to move it (the adoption recipe in `docs/CONCEPTS.md` §20). Core is stil
 change is to the kit's
 OWN tables (`tenants`, `users`, `tenant_users`, `documents`…), to auth or tenancy, or to a
 cross-cutting middleware — the things a unit composes ON TOP of and must not redefine. That code
-lives in the sealed `packages/kit-*` packages: the app never edits them and an upgrade replaces
-them, so "core" means the app's scaffold files (`apps/web/src/kit.ts`, `api/index.ts`, the
-config) or, when no seam carries the change, `pnpm kit:own`: copy one module out, record a patch
-on the package with a reason (a kit bug is `--kind fix`, worth raising upstream), or eject the
-package; say so to the developer. A domain that needs another domain imports its
+lives in the `packages/kit-*` packages, so "core" means the app's scaffold files
+(`apps/web/src/kit.ts`, `api/index.ts`, the config) or, when no seam carries the change, an edit to
+the package file itself, which every upgrade merges (a kit bug is worth raising upstream); say so
+to the developer. A domain that needs another domain imports its
 `public.ts` and lists it in `dependsOn`, or handles its event; `example-hr/` and `example-sales/`
 show both. A domain that reads from a plugin (its published entries or its tables) lists the
 plugin in `dependsOn` too.

@@ -133,7 +133,7 @@ describe.skipIf(!HAS_OLD_RELEASE)('replant carry (needs the 0.51.4 tag in this c
     expect(read(a.wt, 'apps/web/src/acme-orders/index.ts')).toContain('acme-orders')
     expect(read(a.wt, '.github/workflows/nightly.yml')).toContain('acme-lint')
     const prov = JSON.parse(read(a.wt, '.rocketflare.json'))
-    expect(prov.ownership['kit-core']).toMatchObject({ mode: 'patch', kind: 'fix', since: '1.0.0' })
+    expect(prov.ownership).toBeUndefined()
     expect(prov.app.slug).toBe('acme-desk')
 
     // The state: every seam done at its commit, what was not carried an item to do.
@@ -148,7 +148,7 @@ describe.skipIf(!HAS_OLD_RELEASE)('replant carry (needs the 0.51.4 tag in this c
       'carry:brand:beyond:devAccounts',
       'carry:brand:name-sources',
       'carry:ci:.github/workflows/ci.yml',
-      'carry:provenance:patch:apps/web/src/api/utils/core/mailbox.ts',
+      'carry:provenance:edit:apps/web/src/api/utils/core/mailbox.ts',
     ])
     // The copy: its checkout and its refs as they were.
     expect(snapshot(a.copy.root)).toBe(a.before)

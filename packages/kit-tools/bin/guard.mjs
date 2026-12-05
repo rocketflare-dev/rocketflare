@@ -4,24 +4,22 @@
  *
  * - `SessionStart`: about ten lines on what the guard does.
  * - `PreToolUse` (Edit/Write/MultiEdit/NotebookEdit): a generated file is refused, naming the
- *   command that regenerates it; a file of a sealed package (`packages/kit-*`, or an installed
- *   plugin's `packages/plugin-*`) is refused every time, naming the three `pnpm kit:own` commands
- *   for it, unless `.rocketflare.json` `ownership` records the package as patched or ejected, or it
- *   is a plugin package the app wrote itself (no release manifest, no lock row); the first edit to an existing steered scaffold file
- *   in a session is paused once (refused, with the seam that usually fits) and the retry goes
- *   through. An allowed edit's context would reach the model only after the edit landed.
+ *   command that regenerates it. The first edit in a session to a file of a kit package
+ *   (`packages/kit-*`, or an installed plugin's `packages/plugin-*`) is paused once with a note
+ *   (prefer the public API or the scaffold; an upgrade merges the edit; the command that runs the
+ *   package's tests), and the retry goes through; so is the first edit to an existing steered
+ *   scaffold file, with the seam that usually fits. An allowed edit's context would reach the
+ *   model only after the edit landed, which is why a note is a pause.
  * - `PostToolUse` (Edit/Write/MultiEdit): a UI file is linted (`src/design/ui-lint.mjs`) and its
  *   findings are reported as a review, each with its fix.
- * - `Stop`: UI bans still present, sealed files changed through Bash in a package the app does not
- *   own, or `ownership` records without a good reason hold the turn ONCE; reflexes are asked once
- *   and never hold it. `stop_hook_active` is honoured.
+ * - `Stop`: UI bans still present hold the turn ONCE; package files changed through Bash are a
+ *   notice; reflexes are asked once and never hold it. `stop_hook_active` is honoured.
  *
  * Every decision is in `src/guard/kit-guard-lib.mjs`; the rules are
  * `src/guard/internal/kit-guard-rules.mjs`. The core
  * half runs in a copy (`.rocketflare.json` `app != null`) or with `ROCKETFLARE_GUARD=1`; the UI
  * half wherever the guard is enabled. `guard.enabled: false` or `ROCKETFLARE_GUARD=0` turns both
- * off. Every kit package ejected (the app has left the kit): steering stops, generated files are
- * still refused. Per-session state is `$TMPDIR/rocketflare-guard/<session_id>.json`.
+ * off. Per-session state is `$TMPDIR/rocketflare-guard/<session_id>.json`.
  *
  * Known gaps (docs/CONCEPTS.md §13): Claude Code only — an editor or a terminal never sees it —
  * and an edit made through Bash is seen only at Stop, through `git status`.
@@ -34,7 +32,6 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { isUiPath, lintSource } from '../src/design/ui-lint.mjs'
-import { kitPackages } from '../src/gate/test-tiers.mjs'
 import {
   blockOutput,
   denyOutput,
@@ -133,7 +130,7 @@ function main() {
   const manifest = readJson(path.join(ROOT, MANIFEST_FILE))
   // A manifest a later release's tools wrote is not read: the guard stands down rather than guess.
   if (!manifest || kitManifestProblem(manifest)) return
-  const settings = guardSettings(manifest, process.env, kitPackages(ROOT))
+  const settings = guardSettings(manifest, process.env)
   if (!settings.lint && !settings.core) return
   const event = payload.hook_event_name
   const sessionId = payload.session_id

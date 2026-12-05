@@ -3,13 +3,13 @@
  * for nothing, or only to take what the upgrade took, are left out; a step naming only files the
  * upgrade replaced whole is listed as done; a scaffold file whose only kit change is the version
  * line the app numbers itself is not listed as "changed by the app" with an empty diff; and a patch
- * that no longer applies points at the porting note that names it, giving the patch back first.
+ * that no longer applies is no refusal: its file's conflict is the first item, the note's step after.
  * Local git only.
  */
 import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it } from 'vitest'
 import { noteSteps, stepPaths } from '../../src/upgrade/upgrade-plan.mjs'
-import { type Copy, type Kit, kitRepo, patchInCopy, renamedCopy } from './fixtures/upgrade-kit'
+import { type Copy, editInCopy, type Kit, kitRepo, renamedCopy } from './fixtures/upgrade-kit'
 import { upgrade } from './fixtures/upgrade-run'
 
 let made: { cleanup(): void }[] = []
@@ -144,43 +144,26 @@ describe('the report on an upgrade', () => {
   })
 })
 
-describe('a patch the release makes unnecessary', () => {
-  it('the refusal names the porting note that names the patch, and giving it back comes first', () => {
+describe('an edit the release makes unnecessary', () => {
+  it('is not a refusal: the conflict is held first among the items, the note step after it', () => {
     const { kit, copy } = scene()
-    patchInCopy(copy, 'kit-alpha', 'src/alpha.ts', t => t.replace('alpha5 = 5', 'alpha5 = 50'))
-    copy.commit('patch kit-alpha')
+    editInCopy(copy, 'kit-alpha', 'src/alpha.ts', t => t.replace('alpha5 = 5', 'alpha5 = 50'))
+    copy.commit('edit kit-alpha')
     const alpha = kit.read('packages/kit-alpha/src/alpha.ts')
     kit.release('1.0.1', {
       'packages/kit-alpha/src/alpha.ts': alpha.replace('alpha5 = 5', 'alpha5 = option()'),
       'docs/upgrades/1.0.1.md': note(
-        '- An app that carries `patches/kit-alpha.patch` for `alpha5` drops it (`pnpm kit:own kit-alpha release --discard`) and passes the option instead.'
+        '- An app that edited `alpha5` in `packages/kit-alpha/src/alpha.ts` drops the edit and passes the option instead.'
       ),
     })
     const r = upgrade(copy, ['--to', '1.0.1'])
-    expect(r.exitCode).toBe(1)
-    const refusal = r.plan.refusals[0]
-    expect(refusal.notes).toEqual(['docs/upgrades/1.0.1.md'])
-    expect(refusal.ways[0]).toMatch(/^pnpm kit:own kit-alpha release --discard --apply/)
-    expect(r.out).toContain(
-      "release 1.0.1's porting note docs/upgrades/1.0.1.md names this patch: the release may make it unnecessary"
-    )
-    expect(r.out.indexOf('release --discard --apply')).toBeLessThan(
-      r.out.indexOf('pnpm kit:own kit-alpha release --apply')
-    )
-  })
-
-  it('a note that does not name the patch changes nothing in the refusal', () => {
-    const { kit, copy } = scene()
-    patchInCopy(copy, 'kit-alpha', 'src/alpha.ts', t => t.replace('alpha5 = 5', 'alpha5 = 50'))
-    copy.commit('patch kit-alpha')
-    const alpha = kit.read('packages/kit-alpha/src/alpha.ts')
-    kit.release('1.0.1', {
-      'packages/kit-alpha/src/alpha.ts': alpha.replace('alpha5 = 5', 'alpha5 = option()'),
-      'docs/upgrades/1.0.1.md': note('- Run `pnpm db:migrate`.'),
-    })
-    const r = upgrade(copy, ['--to', '1.0.1'])
-    expect(r.exitCode).toBe(1)
-    expect(r.plan.refusals[0].notes).toBeUndefined()
-    expect(r.plan.refusals[0].ways[0]).toMatch(/^pnpm kit:own kit-alpha release --apply/)
+    expect(r.exitCode, r.out).toBe(0)
+    expect(r.plan.refusals).toEqual([])
+    const kinds = r.plan.items.map((i: { kind: string }) => i.kind)
+    expect(kinds[0]).toBe('conflict')
+    expect(r.plan.items[0].files).toEqual(['packages/kit-alpha/src/alpha.ts'])
+    expect(kinds.indexOf('porting-note')).toBeGreaterThan(0)
+    const md = readFileSync(r.report?.md ?? '', 'utf8')
+    expect(md.indexOf('## Held package files')).toBeLessThan(md.indexOf('## What a person must do'))
   })
 })

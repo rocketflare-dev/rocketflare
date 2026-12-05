@@ -83,7 +83,7 @@ export function handOverSteps({ workbench, wt, copyRoot, branch, main }) {
 
 /**
  * The report's Markdown. `inventory` is the inventory's JSON; `items` the state's items;
- * `commits` the branch's item commits (`itemCommits`); `ownership` the app's record;
+ * `commits` the branch's item commits (`itemCommits`);
  * `dropped` the tests step's dropped list; `checks` what `finish` ran; `others` the branch's
  * commits that carry no `Replant-*` trailer.
  */
@@ -92,7 +92,6 @@ export function renderReport({
   inventory,
   items,
   commits,
-  ownership,
   dropped = [],
   checks = [],
   others = [],
@@ -151,24 +150,18 @@ export function renderReport({
     }
     L.push('')
   }
-  const owned = Object.entries(ownership ?? {})
-  L.push('## Kit code this app owns', '')
-  if (owned.length === 0) L.push('None: every sealed package is as the release shipped it.', '')
+  const edits = worked.filter(i => commits[i.id].rung === 'edit')
+  L.push('## Kit package files this app edits', '')
+  if (edits.length === 0) L.push('None: every kit package is as the release shipped it.', '')
   else {
-    L.push(row(['Piece', 'Mode', 'Kind', 'Reason']), row(['---', '---', '---', '---']))
-    for (const [piece, rec] of owned) {
-      L.push(
-        row([
-          `\`${piece}\``,
-          rec.mode,
-          rec.kind ?? '',
-          rec.reason ?? (rec.to ? `copied to \`${rec.to}\`` : ''),
-        ])
-      )
+    L.push(row(['Item', 'File', 'What was done']), row(['---', '---', '---']))
+    for (const i of edits) {
+      const at = i.source?.home?.path ?? i.paths?.[0] ?? ''
+      L.push(row([`\`${i.id}\``, at ? `\`${at}\`` : '', commits[i.id].note]))
     }
     L.push(
       '',
-      'A patch of `kind: fix` is a kit bug worth reporting upstream. Each patch and copy-out is a place 1.0 had no seam for what this app does.',
+      '`pnpm kit:verify` lists them, and every kit upgrade merges them. A kit bug among them is worth reporting upstream; each is a place 1.0 had no seam for what this app does.',
       ''
     )
   }

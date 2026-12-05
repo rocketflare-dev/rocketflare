@@ -3,7 +3,7 @@
 `next` prints one item; this file says how to work it. Every item ends with `done`, which commits
 it; nothing is committed any other way. The order `next` uses (phases, carry leftovers, the
 database unless an item edits a kit table, the imports with the edits they depend on, scaffold
-edits, sealed edits, tests, guidance, main's later commits, the database when it waited) is
+edits, package edits, tests, guidance, main's later commits, the database when it waited) is
 explained at the top of `scripts/replant/next-lib.mjs` in the kit.
 
 ## Proving an item
@@ -13,8 +13,8 @@ Before `done`, run the acceptance `next` printed, narrowest first:
 - `pnpm typecheck`: no error in the files this item touched. Errors in files of items not done
   yet are expected; say so in your summary, do not fix them in this item.
 - The one test that covers the change: `pnpm test api|ui|config <file>` (the test database must be
-  up: `pnpm test:db:up`). A patched package's own tests run the same way, with the path under
-  `packages/<package>/tests/`.
+  up: `pnpm test:db:up`). An edited package's own tests run the same way, with the path under
+  `packages/<package>/tests/` and `TEST_KIT_PACKAGES=<package>`.
 - A test that fails for a change of an item already closed belongs to that change: fix the test
   only when it is this item's test file (and say which earlier item it follows); otherwise set
   this item aside (`--deferred`) and take that test's item.
@@ -27,15 +27,14 @@ Before `done`, run the acceptance `next` printed, narrowest first:
   subject) fails. Close an item whose `done` fails only on that with `--tests-failing
   "carry:migrations:generate: …"`; `finish`'s gate runs those tests again. Never generate a
   provisional migration inside another item: `done` would commit it.
-- **`done` runs the kit tests your change brings into the app's gate**, before it commits:
-  every test of a package on its first patch or eject (or a change to its patch), the roles
-  suites, the roles table and the patched packages' role pins for a role cell (a line about
+- **`done` runs the kit tests your change touches**, before it commits: the tests of a package
+  the item edits, the roles suites, the roles table and the edited packages' role pins for a role cell (a line about
   roles in `src/kit.ts`, `APP_ROLES`), the route conformance suite and those pins for a scaffold route, the theme floors
   for a stylesheet. The api suites need the test database up (`pnpm test:db:up`). When one fails,
   carry its intent where it belongs:
   - a package's own test pins the kit's behaviour and may pin something the app changed elsewhere
     (a scaffold route, its `appConfig` slice; not a role cell: package tests run under the kit's
-    default cells by rule): carry the intent into that package's patch (a role pin re-recorded
+    default cells by rule): carry the intent into that package's edit (a role pin re-recorded
     only for the answers the app changed);
   - a route conformance case the app no longer meets on purpose is waived, that one case, never
     the suite: add `'<contract> <case id>': '<what the app changed and why>'` to the host's
@@ -55,8 +54,8 @@ Before `done`, run the acceptance `next` printed, narrowest first:
 - A carried theme can fail 1.0's contrast floors (`tests/ui/kit-tokens.test.ts`): the theme carry
   is not an item, so run them after it.
 
-`done` itself checks what is mechanical: something changed (or `--nothing`), the rung and its
-`kit:own` record, `pnpm kit:verify` clean, Biome on the changed files, the kit tests above. It
+`done` itself checks what is mechanical: something changed (or `--nothing`), the rung, Biome on
+the changed files, the kit tests above. It
 also regenerates the units' `apps/web/src/units/public-functions.json` at every close (and
 `finish` once more), so no item leaves it behind.
 
@@ -77,14 +76,14 @@ had); keep any the app made its own and say so in `--note`. Close a dropped file
 the proposal file, when there is one, is beside the state. `.dev.vars` is git-ignored: copying it
 in (the user name changed) is the change, and it is never printed or committed. The tomls keep
 every one of the app's `[vars]` values; a `crons:` leftover is a cron 1.0's toml declares that the
-app had moved (the kit's sweep at :16, which sealed kit-agents schedules on): it was put back
-beside the app's own, so `--nothing` unless the app's reason needs a patch. `test-ports`: the app's
+app had moved (the kit's sweep at :16, which kit-agents schedules on): it was put back
+beside the app's own, so `--nothing` unless the app's reason needs a package edit. `test-ports`: the app's
 test ports were kept in the compose file and `.env.test`; name them in the app's own `CLAUDE.md`,
 since the kit's guidance says :5433.
 
 **`import-*`** (the rewriter's findings, in the copy's own code):
 - `app-added-to-kit-module`: the copy added a name to a kit file and imports it from there. It is
-  worked right after the sealed edit that added it (rung 3, move): create the app file the item
+  worked right after the package edit that added it (rung 3, move): create the app file the item
   names, move the symbol, point the import at it, and close both with `--also`. (A name a kit
   barrel only re-exported from the app's own module is no item: the rewriter imports it from that
   module.)
@@ -98,7 +97,8 @@ since the kit's guidance says :5433.
   package's `bin/`); the item names the new path. Import it from there by path, as 1.0's own tests
   do.
 - `ambiguous-split`, `unresolved`, `collision`: the candidates are listed; read each and choose.
-- `mock-of-sealed`: a test mocks a module that is sealed now; mock the public module it imports.
+- `mock-of-sealed`: a test mocks a module that is inside a package now; mock the public module it
+  imports.
 
 **`edit-scaffold`**: the app's own file in 1.0. Read the proposal (a three-way merge of the kit at
 the pin, the copy, and 1.0) against the 1.0 file. A clean merge is usually right: copy it over.
@@ -107,10 +107,7 @@ changed an import, `rewrite --also <file> --apply` (1.0's own imports in it are 
 Close with `--rung scaffold`.
 
 **`edit-sealed`**: the ladder (below). Read the copy's diff and the 1.0 file before choosing. An
-edit the copy recorded in `localEdits` is this one item, with the recorded reason printed; its
-package already has a `patch` record from the provenance carry. Closed at another rung, with no
-other item patching that package, take the record out of `.rocketflare.json` `ownership` in this
-item (else the package's tests stay in the gate for nothing).
+edit the copy recorded in `localEdits` is this one item, with the recorded reason printed.
 
 **`edit-gone`**: 1.0 retired the file. Find where its job went (`seams.md`, `docs/CONCEPTS.md`),
 then the same ladder from rung 1.
@@ -172,22 +169,15 @@ Take the first rung the evidence supports; write that evidence in your summary a
    that place itself (a contract in `packages/shared/src/<domain>/`), and an own file it moves out
    of a folder 1.0 emptied (or kept fewer than one in ten of its kit files, `EMPTIED_SHARE`) lands in the domain when one domain alone imports it. A seam or move
    close touches other files than the item's: `done` takes it.
-4. **copy-out**: the edit changes behaviour of one **public** module, and the app reaches that
-   behaviour only through its own imports of it (`api/index.ts`, its pages). Before applying, read
-   the plan's warning about re-exports: if a kit module reaches the original for the same
-   behaviour, a copy-out does not change it, so it is a patch. After applying, edit the copy (not
-   the package) and run the test that covers it.
-5. **patch**: everything else that changes the kit's behaviour. `pnpm kit:own <package> patch
-   --reason "<why, in the app's words>" --kind change|fix --apply`; edit the package; `pnpm kit:own
-   <package> patch --save --apply`. `--kind fix` when the edit fixes a kit bug: the owner should
-   report it upstream. One package's edits share one patch: a second edit to a patched package is
-   another edit, then `--save` again.
-6. **eject**: the package becomes the app's for good. Never chosen by you: close with `--owner`
-   and the question (what, why no lower rung fits, what it costs: no upgrades for that package).
+4. **edit**: everything else that changes the kit's behaviour. Make the edit to the package file
+   directly: no command and no record (`pnpm kit:verify` lists it; every later upgrade merges the
+   release's changes into it). Say in the note what the app changed and why; when the edit fixes
+   a kit bug, say so: the owner should report it upstream. An edit so wide it reshapes the package
+   (tens of files) is the owner's call: close with `--owner` and the question.
 
 ## Asking the owner
 
 `done <worktree> <id> --owner "<question>"` with nothing uncommitted. One question per item,
 answerable with a choice, naming the evidence: "kit-agents' run scheduler edit has no seam and is
-too wide for a patch (40 files): eject kit-agents, or drop the behaviour?" When the answer comes,
+40 files wide: edit kit-agents that far, or drop the behaviour?" When the answer comes,
 `next --id <id>` takes the item back.

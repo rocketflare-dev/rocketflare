@@ -3,7 +3,9 @@
  * both from one plan (`./upgrade-plan.mjs`). One section per class of change, each listing exactly
  * the files it names; a class with nothing in it is left out of the Markdown and kept, empty, in
  * the JSON. The JSON's shape is fixed in 1.0.0 (`format: 1`): a field may be added, never renamed
- * or given another meaning.
+ * or given another meaning. Its `items` is the contract with the agent applying the upgrade: what
+ * is left, each with a kind, its files and the diff or conflict, held package files first, then
+ * plugins, then scaffold diffs (`planItems` in `./upgrade-plan.mjs`).
  */
 import { mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -82,18 +84,18 @@ export function runsCodeLines(entries, at = p => code(p)) {
 /** The heading of the plugins section, in the report and the plan's output. */
 export const PLUGINS_HEADING = 'Installed plugins'
 export const PLUGINS_INTRO =
-  "A kit upgrade never writes a plugin package or its row in the lock. Each installed plugin is checked against the release's kit members before anything is written: one that uses a member the release removed or broke refuses the upgrade until it is upgraded, ejected or removed."
+  "A kit upgrade never writes a plugin package or its row in the lock. Each installed plugin is checked against the release's kit members: one that uses a member the release removed or broke is an item to settle (upgrade the plugin, fix it, or remove it); the gate's typecheck shows where."
 
 /** One line per installed plugin: its fit with the release, the members named where it fails. */
 export function pluginLines(plan) {
   return (plan.plugins ?? []).map(p => {
     const name = `${p.id}${p.version ? ` ${p.version}` : ''} (${code(`packages/${p.package}`)})`
     if (p.status === 'compatible') return `- ${name}: fits ${plan.to}`
-    if (p.status === 'ejected') return `- ${name}: ejected, not compared (${p.reason})`
     if (p.status === 'cannot-compare')
       return `- ${name}: warning, cannot compare: ${p.reason ?? 'no reason given'}`
     const members = p.members.map(m => `${code(m.member)} (${m.change})`).join(', ')
-    return `- ${name}: does not fit ${plan.to}${members ? `: ${members}` : ''}${p.reason ? ` (${p.reason})` : ''}`
+    const ways = (p.ways ?? []).map(w => `\n  - ${w}`).join('')
+    return `- ${name}: does not fit ${plan.to}${members ? `: ${members}` : ''}${p.reason ? ` (${p.reason})` : ''}${ways}`
   })
 }
 
@@ -200,45 +202,70 @@ export function reportMarkdown(plan, { diffDir, run = null } = {}) {
     if (intro) out.push(intro, '')
     out.push(...lines, '')
   }
-  // First of the classes: these run on their own once written, so they are read before the rest.
+  const p = plan.packages
+  const items = plan.items ?? []
+  if (plan.status !== 'refused') {
+    out.push(
+      `${items.length} item${items.length === 1 ? '' : 's'} ${plan.status === 'plan' ? 'will be' : 'are'} left (\`report.json\` \`items\`, in this order: held package files, plugins, then scaffold diffs). The gate has not run: the upgrade is done when every item is settled, every held file has a reason in \`.rocketflare.lock.json\` \`held\`, and \`pnpm gate\` passes.`,
+      ''
+    )
+  }
+  // First: the package files the app keeps against a conflict, and those held before.
+  const heldBefore = Object.entries(plan.held ?? {}).filter(
+    ([rel]) => !(p.held ?? []).some(h => h.path === rel)
+  )
+  section(
+    'Held package files (conflicts)',
+    [
+      ...list(
+        p.held ?? [],
+        h =>
+          `${code(h.path)}: ${h.why}, merged from ${h.base}${h.heldSince ? ` (held since ${h.heldSince})` : ''}; ${h.conflict ? `the merge with its conflict markers is ${at(h.conflict)}, ` : ''}the kit's diff ${at(h.diff)}`
+      ),
+      ...list(heldBefore, ([rel, r]) => {
+        const missing = (p.heldBaseMissing ?? []).find(m => m.path === rel)
+        return missing
+          ? `${code(rel)}: held since ${r.base}, which cannot be read (${missing.error}), so it was NOT merged and its record stays at ${r.base}; make ${r.base} readable (fetch its tag, or pass \`--repo\` a clone that has it) and upgrade again, or merge it by hand`
+          : `${code(rel)}: held since ${r.base}${r.reason ? ` (${r.reason})` : ''}`
+      }),
+    ],
+    "The app's file is kept as it is and recorded in `.rocketflare.lock.json` `held` with the release it was merged from, so the next upgrade offers every change it missed. Resolve each (take the release's lines into the app's file) or keep the app's version, and write why in its `reason`."
+  )
+  // These run on their own once written, so they are read before the rest.
   section(RUNS_CODE_HEADING, runsCodeLines(plan.runsCode ?? [], at), RUNS_CODE_INTRO)
   section(PLUGINS_HEADING, pluginLines(plan), PLUGINS_INTRO)
-  const p = plan.packages
-  section('Sealed packages replaced', [
-    ...list(
-      p.swapped,
-      s => `${s.id}: ${s.changed} file${s.changed === 1 ? '' : 's'} changed, ${s.removed} removed`
-    ),
-    ...list(p.added, s => `${s.id}: new in ${plan.to} (${s.files} files)`),
-    ...list(p.removed, s => `${s.id}: removed by ${plan.to}`),
-  ])
   section(
-    'Patches re-applied',
-    list(p.patched, s => {
-      if (s.unsaved)
-        return `${s.id}: opened for a patch with nothing saved; replaced as the release's`
-      const drift = s.drift.length
-        ? `; moved: ${s.drift.map(d => `${d.file} (${d.offsets.map(o => (o > 0 ? `+${o}` : `${o}`)).join(', ')} lines)`).join('; ')}`
-        : '; every hunk where it was'
-      return `${s.id}: the package replaced, then ${code(`patches/${s.id}.patch`)} applied to ${s.files.join(', ')}${drift}${s.resaved ? '; the patch saved again against the new release' : ''}`
-    })
-  )
-  section(
-    'Ejected packages (not touched)',
-    list(p.ejected, s =>
-      s.diff
-        ? `${s.id}: the release changed ${s.changed} file${s.changed === 1 ? '' : 's'}; the kit's diff is ${at(s.diff)}`
-        : `${s.id}: the release did not change it`
-    )
-  )
-  section(
-    'Copied-out files whose original changed',
-    list(plan.copyOuts, c =>
-      c.change === 'removed'
-        ? `${code(c.to)} (from ${code(`packages/${c.key}`)}): the release no longer ships the original; the diff is ${at(c.diff)}`
-        : `${code(c.to)} (from ${code(`packages/${c.key}`)}): the original changed; the diff is ${at(c.diff)}`
-    ),
-    "The app's copy was not touched. Read the diff and carry over what applies."
+    'Kit packages',
+    [
+      ...list(
+        p.swapped,
+        s =>
+          `${s.id}: ${s.changed} file${s.changed === 1 ? '' : 's'} changed, ${s.removed} removed${s.merged ? `; ${s.merged} merged with the app's edits` : ''}${s.held ? `; ${s.held} held` : ''}`
+      ),
+      ...list(p.added, s => `${s.id}: new in ${plan.to} (${s.files} files)`),
+      ...list(
+        p.removed,
+        s =>
+          `${s.id}: removed by ${plan.to}${s.kept ? ` (${s.kept} file${s.kept === 1 ? '' : 's'} the app changed kept)` : ''}`
+      ),
+      ...list(p.merged ?? [], m => `${code(m.path)}: merged with the app's edits`),
+      ...list(
+        p.keptRemovedByKit ?? [],
+        f =>
+          `${code(f.path)}: the release removes it and the app changed it, so it was kept; the kit's last change is ${at(f.diff)}`
+      ),
+      ...list(
+        p.deletedByApp ?? [],
+        f => `${code(f.path)}: the app deleted it; the kit's change is ${at(f.diff)}`
+      ),
+      ...list(
+        p.appFileThere ?? [],
+        f =>
+          `${code(f.path)}: new in the release, and the app has its own file there (kept); the release's is ${at(f.kit)}`
+      ),
+      ...list(p.warnings ?? [], w => `${w.id}: ${w.warning}`),
+    ],
+    "A file the app had not changed is the release's; one it changed was merged three ways with the release's change."
   )
   const s = plan.scaffold
   section(
@@ -310,14 +337,6 @@ export function reportMarkdown(plan, { diffDir, run = null } = {}) {
         d.packages,
         x => `${x.package}: ${x.name} ${x.from ?? '(none)'} → ${x.to ?? '(removed)'}`
       ),
-      ...list(d.overrides, o =>
-        o.caughtUp
-          ? `override ${o.name} ${o.version}: the release now tests with it too; the override can go`
-          : `override ${o.name} ${o.version}: kept (the release tests with ${o.release.join(', ') || 'none'})`
-      ),
-      ...(d.overridesCarried?.length
-        ? [`- carried into pnpm-workspace.yaml: ${d.overridesCarried.map(code).join(', ')}`]
-        : []),
       ...list(d.packageJson, x =>
         x.add
           ? `${code(x.file)}: the release adds a dependency on ${x.name} (${x.spec}); add it`
@@ -332,8 +351,18 @@ export function reportMarkdown(plan, { diffDir, run = null } = {}) {
       ...list(plan.database.migrations, m => `${m.version}: ${m.migration}`),
       ...list(plan.database.supplements, x => `supplement changed: ${code(x.path)}`),
       ...list(plan.database.warnings, w => w),
+      ...list(plan.database.generated ?? [], g => `generated: ${code(g.path)}`),
+      ...list(
+        plan.database.destructive ?? [],
+        d => `**destructive**, ${code(`${d.path}:${d.line}`)}: ${d.kind}: ${d.why}`
+      ),
+      ...list(
+        plan.database.review ?? [],
+        d => `**to read**, ${code(`${d.path}:${d.line}`)}: ${d.kind}: ${d.why}`
+      ),
+      ...list(plan.database.prompts ?? [], q => `**not generated**: ${q}`),
     ],
-    'The upgrade writes a migration with `drizzle-kit generate` when a table changed; it never connects to a database. Read the new SQL, then `pnpm db:generate --check` (a scratch database) and `pnpm db:migrate`.'
+    'The upgrade writes a migration with `drizzle-kit generate` when a table changed, with no terminal (a question it would ask is listed here instead), and reads it for statements that are not plainly additive; it never connects to a database. Read the new SQL, then `pnpm db:generate --check` (a scratch database) and `pnpm db:migrate`.'
   )
   section(
     'Export changes',

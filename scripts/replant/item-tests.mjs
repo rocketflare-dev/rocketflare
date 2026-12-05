@@ -1,23 +1,21 @@
 /**
- * The kit tests one item of the replant loop brings into the app's gate, so `done` runs them
- * before it commits the item instead of `finish`'s gate finding them one run at a time (the dress
- * rehearsal's `finish` ran the gate five times, each failure a kit test the loop had not run).
+ * The kit tests one item of the replant loop touches, so `done` runs them before it commits the
+ * item instead of `finish`'s gate finding them one run at a time (the dress rehearsal's `finish`
+ * ran the gate five times, each failure a kit test the loop had not run).
  *
- * A 1.0 app's gate runs its own tests, its conformance tests, and the tests of every sealed
- * package it patched or ejected (the gate tiers, `packages/kit-tools/src/gate/test-tiers.mjs`).
- * An item changes which of those can fail in three ways, and each selects from data that already
- * exists rather than a list of its own:
+ * A 1.0 app's gate runs its own tests and its conformance tests; a package's own tests run only
+ * when asked (`TEST_KIT_PACKAGES`, the gate tiers, `packages/kit-tools/src/gate/test-tiers.mjs`).
+ * An item can break them in four ways, and each selects from data that already exists rather than
+ * a list of its own:
  *
- * - **a package's tests join the gate** (its first patch or eject: an `ownership` record of mode
- *   `patch` or `eject` that HEAD's `.rocketflare.json` does not have), or a package already in the
- *   tiers changed (its `patches/<id>.patch`, or its files once ejected): every test of that
- *   package, from its `tests/<kind>/` folders (`PACKAGE_TEST_FOLDERS`, the kinds the gate tiers
- *   collect);
+ * - **a package file changed** (an edit carried onto a kit package directly): every test of that
+ *   package, from its `tests/<kind>/` folders (`PACKAGE_TEST_FOLDERS`), run with
+ *   `TEST_KIT_PACKAGES` naming it;
  * - **the roles the app composes changed** (`apps/web/src/kit.ts`, where 1.0 keeps the role cells,
  *   and `packages/shared/src/units.ts`, `APP_ROLES`; only when a changed line there is about roles,
  *   `ROLE_LINE`: `kit.ts` also carries the database and the platform, whose changes select nothing): the app's conformance and scaffold tests
  *   over roles (`test-homes.mjs` `CONFORMANCE` and `SCAFFOLD`, the roles suites and the committed
- *   roles table), and the role pins of every package in the tiers (a package test that reads a
+ *   roles table), and the role pins of every package the item edits (a package test that reads a
  *   `__pins__` folder: it pins answers per role over the composed app);
  * - **a scaffold route changed** (`apps/web/src/api/routes/**`): the route conformance suite (the
  *   same `CONFORMANCE` list) and those role pins;
@@ -31,7 +29,6 @@
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
-import { PACKAGE_MODES } from '../../packages/kit-tools/src/upgrade/ownership.mjs'
 import { CONFORMANCE, PACKAGE_TEST_FOLDERS, SCAFFOLD } from '../lib/test-homes.mjs'
 import { git } from './common.mjs'
 
@@ -66,18 +63,6 @@ const ROLE_TESTS = APP_TESTS.filter(f => /\/roles-[^/]*\.test\.tsx?$/.test(f))
 const ROUTE_TESTS = APP_TESTS.filter(f => /\/route-conformance\.test\.tsx?$/.test(f))
 const THEME_TESTS = APP_TESTS.filter(f => /\/(?:contrast|kit-tokens)\.test\.tsx?$/.test(f))
 
-/** The packages a `.rocketflare.json` text gives to the app (`patch` or `eject`), sorted. */
-export function ownedIds(manifestText) {
-  let ownership = {}
-  try {
-    ownership = JSON.parse(manifestText ?? '{}')?.ownership ?? {}
-  } catch {}
-  return Object.entries(ownership)
-    .filter(([key, r]) => !key.includes('/') && PACKAGE_MODES.includes(r?.mode))
-    .map(([key]) => key)
-    .sort()
-}
-
 /** Every test file under `dir` (repo-relative), sorted. */
 function testFilesUnder(root, dir) {
   const out = []
@@ -101,38 +86,43 @@ function rolePins(root, id) {
   )
 }
 
+/** The kit packages (and installed plugin packages) whose files `changed` names, sorted. */
+export function editedPackages(changed) {
+  const ids = new Set()
+  for (const p of changed) {
+    const m = /^packages\/((?:kit|plugin)-[a-z0-9-]+)\//.exec(p)
+    if (m) ids.add(m[1])
+  }
+  return [...ids].sort()
+}
+
 /**
- * The tests an item's change brings into the gate, pure over the facts:
- * `{ web: string[], apps: string[], reasons: string[] }`. `web` are repo-relative test files and
- * folders for `pnpm test`; `apps` the other apps whose suite collects a package's `cli` or `evals`
- * tests; `reasons` one line per selection, for the message.
+ * The tests an item's change touches, pure over the facts:
+ * `{ web: string[], apps: string[], packages: string[], reasons: string[] }`. `web` are
+ * repo-relative test files and folders for `pnpm test`; `apps` the other apps whose suite collects
+ * a package's `cli` or `evals` tests; `packages` the edited packages, for `TEST_KIT_PACKAGES`;
+ * `reasons` one line per selection, for the message.
  * @param {string} root the worktree
- * @param {{ changed: readonly string[], ownedBefore: readonly string[], ownedNow: readonly string[], roleChange?: (file: string) => boolean }} facts
+ * @param {{ changed: readonly string[], roleChange?: (file: string) => boolean }} facts
  */
-export function selectItemTests(root, { changed, ownedBefore, ownedNow, roleChange = () => true }) {
+export function selectItemTests(root, { changed, roleChange = () => true }) {
   const web = new Set()
   const apps = new Set()
   const reasons = []
   const exists = f => existsSync(path.join(root, f))
 
-  const packages = ownedNow.filter(
-    id =>
-      !ownedBefore.includes(id) ||
-      changed.includes(`patches/${id}.patch`) ||
-      changed.some(p => p.startsWith(`packages/${id}/`))
-  )
+  const packages = editedPackages(changed)
   for (const id of packages) {
-    const how = ownedBefore.includes(id) ? 'changed' : 'joins the gate'
     const kinds = PACKAGE_TEST_FOLDERS.filter(k => exists(`packages/${id}/tests/${k}`))
     if (!kinds.length) continue
     for (const k of kinds) {
       if (WEB_KINDS.includes(k)) web.add(`packages/${id}/tests/${k}`)
       else if (OTHER_APPS[k] && exists(OTHER_APPS[k])) apps.add(OTHER_APPS[k])
     }
-    reasons.push(`${id} ${how} (patched or ejected): its tests (${kinds.join(', ')})`)
+    reasons.push(`${id} edited: its tests (${kinds.join(', ')})`)
   }
 
-  const pins = () => ownedNow.flatMap(id => rolePins(root, id))
+  const pins = () => packages.flatMap(id => rolePins(root, id))
   const roles = changed.filter(p => ROLE_FILES.includes(p) && roleChange(p))
   if (roles.length) {
     const files = [...ROLE_TESTS.filter(exists), ...pins()]
@@ -158,19 +148,10 @@ export function selectItemTests(root, { changed, ownedBefore, ownedNow, roleChan
   // A folder already selected covers the files in it.
   const folders = [...web].filter(p => !/\.test\.[cm]?[jt]sx?$/.test(p))
   const files = [...web].filter(p => !folders.some(d => p.startsWith(`${d}/`)))
-  return { web: files.sort(), apps: [...apps].sort(), reasons }
+  return { web: files.sort(), apps: [...apps].sort(), packages, reasons }
 }
 
-/** The facts for `selectItemTests` from the worktree: HEAD's ownership against the tree's. */
+/** The facts for `selectItemTests` from the worktree. */
 export function itemTests(wt, changed) {
-  const head = git(wt, ['show', 'HEAD:.rocketflare.json'])
-  const now = existsSync(path.join(wt, '.rocketflare.json'))
-    ? readFileSync(path.join(wt, '.rocketflare.json'), 'utf8')
-    : null
-  return selectItemTests(wt, {
-    changed,
-    ownedBefore: ownedIds(head.ok ? head.out : null),
-    ownedNow: ownedIds(now),
-    roleChange: file => roleLinesChanged(wt, file),
-  })
+  return selectItemTests(wt, { changed, roleChange: file => roleLinesChanged(wt, file) })
 }

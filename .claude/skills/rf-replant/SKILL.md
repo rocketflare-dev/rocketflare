@@ -1,6 +1,6 @@
 ---
 name: rf-replant
-description: Replant a 0.x app onto kit 1.0 — a fresh 1.0 tree on its own branch and worktree, the app's own code, settings and migrations carried over, then every kit file the app edited re-made one item at a time by the ladder (obsolete, seam, move, copy-out, patch; eject only with the owner). Use when a 0.x app's upgrade refuses 1.0.0, or someone asks to replant, cross to 1.0, or resume a replant.
+description: Replant a 0.x app onto kit 1.0 — a fresh 1.0 tree on its own branch and worktree, the app's own code, settings and migrations carried over, then every kit file the app edited re-made one item at a time by the ladder (obsolete, seam, move, edit: a direct edit to the package file). Use when a 0.x app's upgrade refuses 1.0.0, or someone asks to replant, cross to 1.0, or resume a replant.
 argument-hint: "<path to the 0.x app>"
 ---
 
@@ -21,8 +21,9 @@ the release (the workbench): `status` prints it, and every command `next` prints
 ## Rules, at every step
 
 1. **One item at a time.** Never batch items, never make a change that belongs to no item.
-2. **Never edit a sealed package by hand** (`packages/kit-*`): the guard refuses it. Own kit code
-   only through `pnpm kit:own` (plan first, then `--apply`).
+2. **Edit a kit package (`packages/kit-*`) only as an item's last rung**: prefer what 1.0 already
+   has, a seam, or the app's own file. The guard pauses the first edit to a package file once;
+   read its note, then make the edit again.
 3. **Never weaken or delete a test** to make it pass. A failing test is evidence: find whose item
    it is, and carry its intent.
 4. **Never push.** Never open a PR, never deploy.
@@ -44,10 +45,10 @@ Run each without `--apply`, show the person the plan (the table, the counts), ap
    missed. Show the summary table and its "Agent items (estimate)" row: what the loop takes in
    from the inventory, one item per edited kit file, changed test, guidance file to review and
    edit to a kit example plugin (edits to a published plugin are counted apart: they wait for its
-   next upgrade), plus one item for the own files at a former kit path, if any. The rewriter adds about one item per own import of something 1.0 moved or sealed
+   next upgrade), plus one item for the own files at a former kit path, if any. The rewriter adds about one item per own import of something 1.0 moved
    (the rehearsal: 57 estimated, 18 import items on top).
 3. `plant <app> --apply --install`: the branch `replant/<version>` in a new worktree, the 1.0 tree
-   in the app's names. Then `pnpm kit:verify` in the worktree must be clean.
+   in the app's names. `pnpm kit:verify` in the worktree then lists no edited file.
 4. `carry <worktree>` then `--apply`: the mechanical carries, one commit per seam (a seam with
    nothing to write is recorded in the next seam's commit).
 5. From here, `next <worktree>` says what is left: `guidance`, `tests`, `rewrite`, then
@@ -65,31 +66,28 @@ done <worktree> <id> --note "<the intent, in one line>" [--rung <rung>] [--also 
 
 `next` prints the item's files, the app's old diff, the 1.0 file, the proposal or the three texts,
 the ladder with each rung's evidence and exact commands, the acceptance, and the `done` line.
-`done` refuses unless something changed (or `--nothing` with the reason in the note), a sealed edit
-names its rung and its `kit:own` record exists, `pnpm kit:verify` is clean, Biome passes on the
-changed files, and the kit tests the change brings into the app's gate pass (a package's on its
-first patch, the roles suites for a role cell, the route conformance suite for a scaffold route;
+`done` refuses unless something changed (or `--nothing` with the reason in the note), an edit to
+kit code names its rung, Biome passes on the changed files, and the kit tests the change touches
+pass (a package's own tests when the item edits it, the roles suites for a role cell, the route conformance suite for a scaffold route;
 the test database must be up). It regenerates the units' `public-functions.json`, then commits with
 `Replant-Item: <id>`. A kit test that fails because of another open item's change: close with
 `--tests-failing "<that item, and why>"`, which the report lists. Per-kind steps and the evidence each rung
 needs: [loop.md](loop.md). The 1.0 seams an edit may move to: [seams.md](seams.md).
 
-**The ladder**, for an edit to kit code that is sealed in 1.0. Take the first rung that holds:
+**The ladder**, for an edit to kit code that is a package in 1.0. Take the first rung that holds:
 
 1. **obsolete**: 1.0 already does it. Show the 1.0 lines; change nothing (`--nothing`).
-2. **seam**: 1.0 has a place for it ([seams.md](seams.md)). Use it; the package stays sealed.
+2. **seam**: 1.0 has a place for it ([seams.md](seams.md)). Use it; the package stays as released.
 3. **move**: the edit only added the app's own code to a kit file. Move it to an app file and
    point the imports at it.
-4. **copy-out**: one public module, copied into the app and imported from there
-   (`pnpm kit:own <package>/<file> copy-out`).
-5. **patch**: the package keeps the edit as a recorded patch (`pnpm kit:own <package> patch
-   --reason "…"`, edit, `patch --save`).
-6. **eject**: never yours. Close with `--owner "<question>"`.
+4. **edit**: make the edit to the package file directly. No record: `pnpm kit:verify` lists the
+   file, and every later `pnpm kit:upgrade` merges the release's changes into it. An edit so wide it
+   reshapes a package is the owner's call: close with `--owner "<question>"`.
 
 ## When to ask the owner
 
 Close the item with `done <worktree> <id> --owner "<question>"` (nothing uncommitted) and `next`
-moves on. Ask when: the only fitting rung is eject; a destructive statement in the generated
+moves on. Ask when: an edit would reshape a whole package; a destructive statement in the generated
 migration needs a reason; two of the app's intents conflict; an edit's purpose cannot be read from
 its diff, its commit or its tests. One question, answerable with a choice. An item you cannot do
 now but needs no owner: `--deferred "<reason>"`.

@@ -7,15 +7,11 @@ export interface GuardManifest {
   app?: unknown
   kit?: { repo?: string | null } | null
   guard?: { enabled?: boolean } | null
-  ownership?: Record<string, { mode?: string; reason?: unknown } | null> | null
-  localEdits?: unknown[]
   surfaces?: Array<{ kind?: string; paths?: string[] }>
 }
 export interface GuardSettings {
   lint: boolean
   core: boolean
-  /** Every kit package ejected: steering stops, generated files are still refused. */
-  left?: boolean
 }
 export interface GuardState {
   v: number
@@ -31,8 +27,7 @@ export interface PorcelainChange {
 
 export function guardSettings(
   manifest: GuardManifest | null,
-  env?: Record<string, string | undefined>,
-  packages?: readonly string[]
+  env?: Record<string, string | undefined>
 ): GuardSettings
 export function toRepoPath(roots: string | readonly string[], filePath: unknown): string | null
 export function classifyGuardPath(
@@ -41,18 +36,19 @@ export function classifyGuardPath(
   rules?: readonly GuardRule[]
 ): { tier: GuardTier; rule: GuardRule | null }
 export function sealedPieceOf(rel: string): { id: string; file: string } | null
-export function ownsPackage(manifest: GuardManifest | null, id: string): boolean
 export function seamAdviceFor(rel: string, advice?: readonly SeamAdvice[]): SeamAdvice | null
-export const APPLY_LINE: string
-export function sealedReason(rel: string): string
 export const RETRY_LINE: string
+/** `TEST_KIT_PACKAGES=<id> pnpm test`: a package's own tests, which the app's gate leaves out. */
+export function packageTestCommand(id: string): string
+/** The once-per-path note before the first edit to a kit or plugin package file. */
+export function packageNote(rel: string, options?: { repo?: string | null }): string
 export function steerGuidance(
   rule: GuardRule,
   rel: string,
   options?: { repo?: string | null }
 ): string
 export function generatedReason(rule: GuardRule, rel: string): string
-export function sessionStartText(settings: { core: boolean; left?: boolean }): string
+export function sessionStartText(settings: { core: boolean }): string
 export function postToolText(rel: string, findings: readonly UiFinding[]): string | null
 export function normaliseState(raw: unknown): GuardState
 export function stateName(sessionId: unknown): string
@@ -61,7 +57,7 @@ export function parsePorcelain(text: unknown): PorcelainChange[]
 export function coreStopProblems(
   changes: readonly PorcelainChange[],
   manifest: GuardManifest | null
-): { text: string | null; keys: string[] }
+): { notice: string | null; noticeKeys: string[] }
 export function preToolDecision(input: {
   rel: string | null
   manifest: GuardManifest | null

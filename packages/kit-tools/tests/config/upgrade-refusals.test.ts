@@ -1,9 +1,10 @@
 /**
  * Every way `pnpm kit:upgrade` refuses, and what it leaves: a refusal says why, names the way out
- * and writes nothing to the app (only the git-ignored `.upgrade/`). A patch that no longer applies,
- * an ejected kit-tools, an unowned difference, a dirty tree, a release that does not match its own
- * manifest, and the path cases: an entry under `.git`, a climbing `..`, a write through the app's
- * symlink, and the ordinary add beside them. Local git only.
+ * and writes nothing to the app (only the git-ignored `.upgrade/`). It refuses only when it cannot
+ * act safely: a dirty tree, a release that does not match its own manifest, and the path cases (an
+ * entry under `.git`, a climbing `..`, a write through the app's symlink), with the ordinary add
+ * beside them. An edited package file the release also changed is not a refusal: the files are
+ * merged, and a conflict is held. Local git only.
  */
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs'
 import os from 'node:os'
@@ -13,9 +14,9 @@ import {
   type Copy,
   cloneCopy,
   doctorRelease,
+  editInCopy,
   type Kit,
   kitRepo,
-  patchInCopy,
   renamedCopy,
 } from './fixtures/upgrade-kit'
 import { gitStatus, snapshot, upgrade } from './fixtures/upgrade-run'
@@ -25,15 +26,15 @@ let template: Copy
 let made: { cleanup(): void }[] = []
 
 /**
- * The copy patches `alpha5`. Releases: 1.0.1 changes `alpha5` (the patch cannot apply); 1.0.2 adds
+ * The copy edits `alpha5`. Releases: 1.0.1 changes `alpha5` too (the merge conflicts); 1.0.2 adds
  * a `.git/config` entry; 1.0.3 a `../escape.txt`; 1.0.4 has a package file its manifest does not
  * list the hash of; 1.0.5 adds `apps/web/src/linked/new.ts` and `apps/web/src/plain.ts`.
  */
 beforeAll(() => {
   kit = kitRepo()
   const copy = renamedCopy(kit)
-  patchInCopy(copy, 'kit-alpha', 'src/alpha.ts', t => t.replace('alpha5 = 5', 'alpha5 = 50'))
-  copy.commit('patch kit-alpha')
+  editInCopy(copy, 'kit-alpha', 'src/alpha.ts', t => t.replace('alpha5 = 5', 'alpha5 = 50'))
+  copy.commit('edit kit-alpha')
   const alpha = kit.read('packages/kit-alpha/src/alpha.ts')
   kit.release('1.0.1', {
     'packages/kit-alpha/src/alpha.ts': alpha.replace('alpha5 = 5', 'alpha5 = 5_000'),
@@ -80,42 +81,31 @@ function refused(copy: Copy, argv: string[]) {
 }
 
 describe('refusals', () => {
-  it('a patch that no longer applies: nothing written, the patch and its hunk named, the ways out', () => {
+  it('an edited file the release changed on the same lines: not refused; merged, the conflict held', () => {
     const copy = fresh()
-    const r = refused(copy, ['--to', '1.0.1', '--apply'])
-    expect(r.out).toContain(
-      "the patch patches/kit-alpha.patch does not apply to release 1.0.1's kit-alpha"
-    )
-    expect(r.out).toContain(
-      'packages/kit-alpha/src/alpha.ts: hunk 1 of 1: the release changed or removed the lines it needs'
-    )
-    expect(r.out).toContain('hunk 1 @@ -2,7 +2,7 @@')
-    expect(r.out).toContain('pnpm kit:own kit-alpha release --apply')
-    expect(r.plan.status).toBe('refused')
-    expect(r.plan.writes).toEqual([])
-  })
-
-  it('an ejected kit-tools: refused, the app owns its upgrader', () => {
-    const copy = fresh()
-    copy.setManifest(m => {
-      m.ownership['kit-tools'] = {
-        mode: 'eject',
-        reason: 'the app keeps its own tooling for a while',
-        since: '1.0.0',
-      }
+    const r = upgrade(copy, ['--to', '1.0.1', '--apply', '--no-fetch'])
+    expect(r.exitCode, r.out).toBe(0)
+    expect(r.plan.refusals).toEqual([])
+    // Both changed alpha5: the app's line stands, and the file is held from 1.0.0.
+    expect(copy.read('packages/kit-alpha/src/alpha.ts')).toContain('alpha5 = 50\n')
+    expect(r.plan.items[0]).toMatchObject({
+      kind: 'conflict',
+      files: ['packages/kit-alpha/src/alpha.ts'],
+      base: '1.0.0',
     })
-    copy.commit('eject kit-tools')
-    const r = refused(copy, ['--to', '1.0.5'])
-    expect(r.out).toContain('kit-tools is ejected')
+    expect(JSON.parse(copy.read('.rocketflare.lock.json')).held).toEqual({
+      'packages/kit-alpha/src/alpha.ts': { base: '1.0.0', reason: '' },
+    })
   })
 
-  it('an unowned difference in a sealed package: refused with the verify report', () => {
+  it('an edit to a kit package the release does not change: not refused, the file left as the app has it', () => {
     const copy = fresh()
     copy.write('packages/kit-beta/src/index.ts', "export const b = 'edited'\n")
-    copy.commit('an edit nobody recorded')
-    const r = refused(copy, ['--to', '1.0.5'])
-    expect(r.out).toContain('packages/kit-beta/src/index.ts')
-    expect(r.out).toContain('the app does not own the difference')
+    copy.commit('an edit to kit-beta')
+    const r = upgrade(copy, ['--to', '1.0.5', '--apply', '--no-fetch'])
+    expect(r.exitCode, r.out).toBe(0)
+    expect(copy.read('packages/kit-beta/src/index.ts')).toBe("export const b = 'edited'\n")
+    expect(r.plan.writes.map((w: any) => w.path)).not.toContain('packages/kit-beta/src/index.ts')
   })
 
   it('a dirty tree: refused, naming the files', () => {

@@ -1,9 +1,9 @@
 # The 1.0 seams: where an edit to kit code goes instead
 
 Rung 2 of the ladder. Each row: what the app writes, where, and the 0.x edit it replaces. A seam
-keeps the package sealed, so it is always preferred over copy-out or a patch. Paths are from the
+leaves the package as released, so it is always preferred over an edit to the package file. Paths are from the
 app's root; the doc column says where the seam is explained. When no row fits, the edit is a
-move, a copy-out or a patch (the last section lists the known gaps).
+move or an edit to the package file (the last section lists the known gaps).
 
 ## Access and roles
 
@@ -72,15 +72,13 @@ table is the domain's `db/schema.ts`. The kit-sdk subpaths a domain imports are 
 | Feature flags | a unit's `features` | `CORE_FEATURES` | `docs/CONCEPTS.md` §15 |
 | Test helpers | `@testkit/integration`, `@testkit/unit`, `@rocketflare/kit-testkit/fixtures/*` | copying kit test helpers | `packages/kit-testkit/README.md` |
 
-## No seam yet: a move, copy-out or patch
+## No seam yet: a move or an edit
 
 - The app's own symbols added to a kit service, helper or registry: **move** them to an app file.
-- A kit component restyled beyond the tokens: copy-out if the module is public, else patch.
-- A column on a kit table: patch, or the app's own table beside it.
-- Kit behaviour changed (a default, a limit with no config var, a provider option): copy-out if the
-  module is public and the app imports it, else patch. A copy-out changes only what imports the
-  copy: check that the kit's own modules do not reach the original for the same behaviour.
+- A kit component restyled beyond the tokens: edit.
+- A column on a kit table: edit, or the app's own table beside it.
+- Kit behaviour changed (a default, a limit with no config var, a provider option): edit.
 - The sign-in frame beyond `LoginArt`, hiding kit menu links, a realtime subscription hook, a
   public agent-run step API, constraint-aware unique violations, per-provider model options:
-  patch, and say in its reason that 1.0 has no seam for it.
-- Email templates are neutral and have no slot: patch.
+  edit, and say in the item's note that 1.0 has no seam for it.
+- Email templates are neutral and have no slot: edit.

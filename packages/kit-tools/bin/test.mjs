@@ -189,8 +189,8 @@ const plan =
 if ('error' in plan) fail(plan.error)
 
 console.log(plan.banner)
-// Which kit packages' tests the projects collect (every one in the kit; in an app, the patched and
-// ejected ones): said once, so a run never looks like more than it was.
+// Which kit packages' tests the projects collect (every one in the kit; in an app, the ones
+// `TEST_KIT_PACKAGES` asks for): said once, so a run never looks like more than it was.
 try {
   console.log(`· ${tiersLine(testTiers(ROOT))}`)
 } catch (err) {

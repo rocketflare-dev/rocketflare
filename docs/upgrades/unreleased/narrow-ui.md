@@ -31,11 +31,11 @@ Kit-ui stops exporting 84 names nothing outside it imported, before the 1.0 ledg
   - `PluginSettingsTab` from `useNavigationEntries` → `@/ui/components/plugin-slots`;
   - a contract re-exported by a hook (`PendingInvitation`, `pendingInvitationSchema`, `LinkedProviders`, `linkedProvidersSchema`, `AiProvidersResponse`, `aiProvidersResponseSchema`, `aiProviderInfoSchema`, `ResourceVisibility`, `AppAbility`) → its contract module (`@rocketflare/shared/tenants`, `…/ai/config`, `…/groups`, `…/kit/permissions`);
   - a hook's `…ResponseSchema` → the route contract's `.response` (`listMembersRoute.response`);
-  - any other name, the first answer that fits: a re-export → import it from the module that declares it; a type alias of a zod schema or a route contract → `z.infer<typeof schema>`, or the contract's `RouteResponse<typeof route>` / `RouteBody<typeof route>`; any other type → type the value where it is used (never `Parameters<typeof fn>`, which moves when the function does); a module's own helper → copy it into the copy's own code, or keep `export` on it in the kit file as a recorded patch (`pnpm kit:own <package> patch`; `localEdits` on 0.x).
+  - any other name, the first answer that fits: a re-export → import it from the module that declares it; a type alias of a zod schema or a route contract → `z.infer<typeof schema>`, or the contract's `RouteResponse<typeof route>` / `RouteBody<typeof route>`; any other type → type the value where it is used (never `Parameters<typeof fn>`, which moves when the function does); a module's own helper → copy it into the copy's own code, or keep `export` on it in the kit file as a direct edit to that file (`localEdits` on 0.x).
 
 ## Conflicts to expect
 
-- A copy that edited one of these kit-ui files (recorded in its 0.x `localEdits`; a 1.0 app records such an edit as a patch, `pnpm kit:own <package> patch`) → conflicts on `export` keywords and import lines → keep the copy's edit and take the dropped `export` unless the copy's own code imports that name; then keep it exported and say so in the entry.
+- A copy that edited one of these kit-ui files (recorded in its 0.x `localEdits`; in a 1.0 app, an edit made directly to the package file) → conflicts on `export` keywords and import lines → keep the copy's edit and take the dropped `export` unless the copy's own code imports that name; then keep it exported and say so in the entry.
 - A copy whose page imported a removed name → no patch conflict, a typecheck error → the replacements above.
 
 ## Verify

@@ -63,8 +63,8 @@ changed. Apply the first answer that fits:
    read the route contract's `response` or `body` type (`RouteResponse<typeof route>`), or type
    the value where you use it. Never `Parameters<typeof fn>`: it changes when the function does.
 4. **The name was a module's own helper.** Copy it into your own code. If you would rather keep
-   the kit's, record a patch that puts `export` back in the kit file (`pnpm kit:own <package>
-   patch --reason "…"`, `docs/CONCEPTS.md` §13).
+   the kit's, put `export` back in the kit file yourself: an edit to a package file is the app's,
+   and every upgrade merges it (`docs/CONCEPTS.md` §13.3).
 
 ### How a public name is retired
 
@@ -110,8 +110,8 @@ the plugin imports, entry by entry, derived from its source. `hashes` records th
 of each one, and of every type it reaches, from the kit's **API table**. `hashesFrom` is the kit
 release that table belongs to.
 
-The API table is `packages/kit-tools/api.json`. Every app has it, because it ships in the sealed
-`kit-tools` package and an upgrade replaces it whole. It lists every member a plugin may import:
+The API table is `packages/kit-tools/api.json`. Every app has it, because it ships in the
+`kit-tools` package and an upgrade replaces it. It lists every member a plugin may import:
 the plugin entries (`@/plugins/api`, `@/db/schema/kit`, `@testkit/*`, the CLI's `../api`) and the
 public entries of `kit-sdk`, `kit-contracts`, `kit-testkit` and the CLI's plugin API. Each member
 has a signature hash, the members it names (`refs`), and a state. The state is current,

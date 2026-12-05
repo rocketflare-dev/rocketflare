@@ -1,6 +1,6 @@
 /**
  * One lock for every command that writes this checkout's tree: `plugin add|upgrade|remove|convert`
- * with `--apply`, `kit:upgrade --apply`, `kit:own --apply` and the rename. Each checks a clean tree
+ * with `--apply`, `kit:upgrade --apply` and the rename. Each checks a clean tree
  * before its first write, which two of them started together both pass; the lock is what stops the
  * second. A plan (no `--apply`) writes nothing and takes none.
  *
@@ -10,8 +10,7 @@
  * line saying so. The holder deletes it on exit and on SIGINT, SIGTERM or SIGHUP; a SIGKILL leaves
  * it, and the next command takes it over as stale.
  *
- * A command a holder runs as a child (`plugin add` running `kit:own`, a rename running a plugin
- * command) is the same run: the holder's pid is in the environment (`RF_TREE_LOCK_PID`), and a
+ * A command a holder runs as a child (a rename running a plugin command) is the same run: the holder's pid is in the environment (`RF_TREE_LOCK_PID`), and a
  * child finding the lock held by that pid goes on without taking it.
  *
  * A handful of synchronous file operations: no measurable time on a command.

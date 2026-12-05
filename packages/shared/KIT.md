@@ -4,7 +4,7 @@ Zod schemas and inferred types used by both the API and the UI (and the CLI). Co
 new or changed API surface starts with its schema, then the route `validate()`s with it, then the
 UI parses the response with the same schema.
 
-The kit's own contracts are the sealed package `@rocketflare/kit-contracts`
+The kit's own contracts are the kit package `@rocketflare/kit-contracts`
 (`packages/kit-contracts/README.md`: its naming rules, the generic halves in `registry/`, the
 route contracts, every module by area, where a new kit contract goes). This package holds the
 APP's side, and the stubs.

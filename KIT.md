@@ -31,11 +31,12 @@ zod contracts (`packages/shared`). `AGENTS.md` symlinks to `CLAUDE.md`, which im
 > same slots and namespaces, one boundary check (`packages/kit-tools/src/plugins/internal/units.mjs`). Another domain is reached
 > through its `public.ts` along a `dependsOn` edge, or by its event; its tables only with a warning.
 > `example-hr` / `example-sales` are the examples (fresh copies only).
-> **The kit and the app** (`docs/CONCEPTS.md` §13): the `packages/kit-*` packages are sealed (the
-> same bytes in every app, checked by `pnpm kit:verify`, replaced whole on upgrade); everything else
-> is the app's scaffold. `/rf-upgrade` takes a later 1.x release (`pnpm kit:upgrade`: a plan, then
-> `--apply`; it never merges; its plan lists first the hooks, workflows and scripts it replaces,
-> which run on their own: read them before `--apply`). A 0.x app does not upgrade to 1.0: it replants (not shipped yet,
+> **The kit and the app** (`docs/CONCEPTS.md` §13): the `packages/kit-*` packages are the kit's
+> code (`pnpm kit:verify` lists the files an app edited); everything else is the app's scaffold.
+> `/rf-upgrade` takes a later 1.x release (`pnpm kit:upgrade`: a plan, then `--apply`; it merges
+> package files three ways and holds one that conflicts, never merges scaffold; its plan lists
+> first the hooks, workflows and scripts it replaces, which run on their own: read them before
+> `--apply`). A 0.x app does not upgrade to 1.0: it replants (not shipped yet,
 > §13.8). **In the kit repository only** (`.rocketflare.json`
 > `app` is null): a behaviour change adds a porting-note fragment, `docs/upgrades/unreleased/<slug>.md`,
 > in the same commit — `kit.yml` fails without one — and `pnpm kit:release <version>` cuts the release. **In an
@@ -76,8 +77,8 @@ zod contracts (`packages/shared`). `AGENTS.md` symlinks to `CLAUDE.md`, which im
   `config` · `config-isolated` (Postgres :5433, a database per checkout; the suite under
   `postgres`, then `driver`, the driver seam's conformance suite, under `neon` through the local
   proxy); cli; the eval kit's unit tests. The app's tests live in `apps/*/tests/`; a kit package's
-  in `packages/<id>/tests/<project>/`, collected in the kit always and in an app only for a package
-  it patches or ejects (`TEST_SEALED_PACKAGES=<id>|all` adds one for a run; CONCEPTS §13.6). The
+  in `packages/<id>/tests/<project>/`, collected in the kit always and in an app only when asked
+  (`TEST_KIT_PACKAGES=<id>|all pnpm test`, edited or not; CONCEPTS §13.6). The
   kit's own `kit-only` + `kit-only-ui` (`apps/web/tests/kit-only/`) are deleted by the rename.
   Evals are `pnpm eval`, outside the gate
 - **Lint**: Biome 2 at the root (single quotes, `asNeeded` semicolons, 100 cols)
@@ -102,8 +103,7 @@ pnpm security:sandbox build|verify|test --run <dir>|down  # the /rf-security san
 pnpm lint · pnpm typecheck · pnpm build  # workspace-wide
 pnpm web <script>  # any apps/web script (test:api, db:check…)
 pnpm db:generate · pnpm db:studio · pnpm run deploy[:staging] · pnpm provision all  # (or one phase: --help)
-pnpm kit:verify [--json] [--save]  # sealed packages vs packages/kit-tools/release.json: 0 clean, 1 differs (ways out named), 2 cannot verify
-pnpm kit:own [<piece> copy-out|patch|eject|release] [--apply]  # take a kit piece as the app's, or give it back (CONCEPTS §13.3)
+pnpm kit:verify [--json] [--strict]  # package files vs packages/kit-tools/release.json: lists edited and held files; 0 clean or reported, 1 differs under --strict, 2 cannot verify
 pnpm kit:upgrade [--to X.Y.Z] [--apply]  # a later 1.x release: plan, then apply; report in .upgrade/<v>/ (/rf-upgrade)
 pnpm examples · pnpm examples remove <id…>|--all [--apply]  # list the kit's examples; remove them (plan, then --apply)
 ```
@@ -135,7 +135,7 @@ apps/cli/          @rocketflare/cli — src/cli.ts (assembles kit-cli's commands
                    commands), plugins/ (CLI_PLUGINS barrel + each plugin's commands)
 apps/evals/        @rocketflare/evals — the app's eval suites/, datasets/*.jsonl, baselines/ over
                    apps/web in-process; `pnpm eval` only, never the gate (docs/EVALS.md)
-packages/kit-*/    the kit's code, sealed: each package's README.md says what it holds and where things go
+packages/kit-*/    the kit's code: each package's README.md says what it holds and where things go
 │  kit-contracts   zod contracts for every kit route, record, event and job; the registry builders
 │  kit-core        the server foundation: db, http, identity, org, permissions, jobs, files, events…
 │  kit-ai          models, prompts, decisions, the tool loop, spend, knowledge, chat
@@ -146,14 +146,13 @@ packages/kit-*/    the kit's code, sealed: each package's README.md says what it
 │  kit-sdk         what a domain or a plugin is handed: the context family, the plugin slot types
 │  kit-cli         the CLI framework and the generic commands, as factories
 │  kit-tools       every command (bin/<name>.mjs): bootstrap, gate, test, migrate, rename, guard,
-│                  verify, own, upgrade, plugin, examples, provision…; release.json, the manifest
+│                  verify, upgrade, plugin, examples, provision…; release.json, the manifest
 │  kit-testkit     the test kit (`@testkit/*`): integration and unit harnesses, public fixtures
 │  kit-evals       the eval kit: targets, judges, scoring
 packages/shared/   @rocketflare/shared — the app's contracts: units.ts, app.ts, contracts.ts, each domain's
                    and plugin's contracts, and a stub per public kit-contracts module (CLAUDE.md)
-patches/           an app's recorded patches over sealed packages (`kit:own <package> patch --save`)
-.rocketflare.json  the kit release, the app's names, ownership, overrides, surfaces, guidance owners
-.rocketflare.lock.json  in an app: what it was born with; written by rename, kit:own, kit:upgrade
+.rocketflare.json  the kit release, the app's names, surfaces, guidance owners
+.rocketflare.lock.json  in an app: what it was born with, and its held files; written by rename, kit:upgrade, plugin
 scripts/           kit repository only (deleted by the rename): release, ledger, manifest and
                    boundary checks, codemods, nudge hooks, the 0.x refuser
 docs/upgrades/     one porting note per kit release (+ unreleased/ fragments, kit repo only) — CHANGELOG.md is the index
@@ -229,28 +228,18 @@ corrections and removals ("this app has no knowledge base") in its own files (CO
 
 ## Changing the core
 
-**The kit packages (`packages/kit-*`) are sealed:** every app has the same bytes, an upgrade
-replaces them whole, and `pnpm kit:verify` (the gate's first step) checks them. Everything else is
-the app's scaffold: edit it directly. To change kit behaviour, take the first of four levels that
-works (CONCEPTS §13.3):
-
-1. **Use the public API**: a domain's or a plugin's slots, `@rocketflare/kit-sdk`, the packages'
-   public subpaths, config, the role matrix, theme tokens. Or change the scaffold that calls it.
-2. **Copy one file out**: `pnpm kit:own <package>/<file> copy-out` (one public module, the package
-   stays sealed).
-3. **Patch**: `pnpm kit:own <package> patch --reason "…" [--kind fix|change]`, edit, then
-   `pnpm kit:own <package> patch --save` (`patches/<package>.patch`, re-applied by every upgrade;
-   one whose lines the release changed refuses the upgrade).
-4. **Eject**: `pnpm kit:own <package> eject --reason "…"` (the package is the app's from then on).
-
-Each prints its plan; `--apply` writes it and the record in `.rocketflare.json` `ownership`. Show
-the user the reason in your final message (a kit bug is `--kind fix`, worth reporting upstream).
-`pnpm kit:own <piece> release` gives a piece back (`--discard` drops edits a patch or an eject
-holds). The guard (CONCEPTS §13.5) refuses an edit to a
-sealed file every time with these commands; pauses the first edit to kit scaffold it steers (the
-Worker entry, `api/index.ts`, the kit's routes and guidance…) once with the seam that fits, then
-lets it through; and refuses generated files: run the command it names. UI work passes
-`pnpm design:lint`.
+**The kit packages (`packages/kit-*`) are the kit's code;** everything else is the app's scaffold:
+edit it directly. To change kit behaviour (CONCEPTS §13.3), prefer the public API: a domain's or a
+plugin's slots, `@rocketflare/kit-sdk`, the packages' public subpaths, config, the role matrix,
+theme tokens, or the scaffold that calls them. When none carries the change, edit the package file
+directly: no record is needed, `pnpm kit:verify` lists it, and `pnpm kit:upgrade` merges the kit's
+later changes into it (a conflict keeps the app's file, held in `.rocketflare.lock.json`). Tell
+the user what you changed and why; a kit bug is worth reporting upstream. The guard (CONCEPTS
+§13.5) pauses the first edit to a package file once with a note (prefer the public API or the
+scaffold; `kit:upgrade` merges the edit; `TEST_KIT_PACKAGES=<id> pnpm test` runs the package's
+tests), and the first edit to kit scaffold it steers (the Worker entry, `api/index.ts`, the kit's
+routes and guidance…) once with the seam that fits; the retry goes through. It refuses generated
+files: run the command it names. UI work passes `pnpm design:lint`.
 
 ## Non-Negotiables
 

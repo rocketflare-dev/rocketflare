@@ -408,7 +408,6 @@ describe('one command writes a checkout at a time', () => {
     ['plugin.mjs', ['upgrade', 'orders', '--apply']],
     ['plugin.mjs', ['remove', 'orders', '--apply']],
     ['plugin.mjs', ['convert', 'orders', '--apply']],
-    ['own.mjs', ['kit-tools', 'eject', '--reason', 'x', '--apply']],
     ['upgrade.mjs', ['--apply', '--no-fetch']],
     ['rename.mjs', ['acme-two', 'Acme Two', '--force', '--skip-install']],
   ]

@@ -18,8 +18,6 @@ export function closeProblem(
     changed: readonly string[]
     nothing: boolean
     rung?: string
-    ownership: Record<string, { mode?: string } | undefined>
-    patchFiles: ReadonlySet<string>
   }
 ): string | null
 /** The units' public functions file and the command that writes it, worktree-relative. */

@@ -23,7 +23,6 @@ export function renderReport(args: {
     string,
     { commit: string; note: string; rung: string | null; testsFailing?: string | null }
   >
-  ownership: Record<string, Record<string, unknown>>
   dropped?: readonly { path: string; why: string }[]
   checks?: readonly { command: string; result: string }[]
   others?: readonly { sha: string; subject: string }[]

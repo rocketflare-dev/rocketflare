@@ -989,9 +989,9 @@ export const LAYOUT = Object.freeze({
         'a plugin that is a sealed package (a `plugin-<id>` folder under packages/): its release fetched and checked, the plans for add, upgrade and remove, and its export and check',
       gate: 'the gate and the test run: its steps, what a change reaches, Biome, the test database per checkout',
       guard:
-        'the edit guard the agent hooks run: its tiers (generated, sealed, open, steer), rules and the seam advice a sealed refusal gives',
+        'the edit guard the agent hooks run: its tiers (generated, sealed, open, steer), rules and the seam advice the package note gives',
       upgrade:
-        'the update check, the release manifest, the lock file and `kit:verify`, the ownership record and `kit:own`, the unified diffs a patch is made of, `kit:upgrade` (a release fetched and checked, the plan, the run, the report and the rules for the files that run code), the upgrade library the other commands share (release notes, globs, the rename’s kit-only stripping) and the guidance split',
+        'the update check, the release manifest, the lock file and `kit:verify`, the unified diffs the reports write, `kit:upgrade` (a release fetched and checked, the plan, the run, the report and the rules for the files that run code), the upgrade library the other commands share (release notes, globs, the rename’s kit-only stripping) and the guidance split',
       setup:
         'a new checkout: the bootstrap’s steps, its prerequisites, the rename, the local dev ports and the Workers AI switch',
       design:
@@ -1145,7 +1145,7 @@ export const LAYOUT = Object.freeze({
     },
     large: {
       upgrade:
-        'one family over one record: verify, own and upgrade all read the release manifest, the lock, the ownership record and the patch format, and the upgrader runs from a fetched release by relative imports alone, so a split would make every module import across it',
+        'one family over one record: verify and upgrade both read the release manifest and the lock, and the upgrader runs from a fetched release by relative imports alone, so a split would make every module import across it',
     },
     single: {
       deploy: 'the deploy bundle’s library; its two commands, `bundle` and `deployer`, are bins',
@@ -1158,34 +1158,37 @@ export const LAYOUT = Object.freeze({
         '`plugin add|upgrade|remove|export|check` for a plugin that is a sealed package: the release fetched and checked against its own release.json, every write planned before the first, the scaffold by the kit’s rule',
       'plugins/package/plugin-package.d.mts': 'with its module',
       'gate/test-tiers.mjs':
-        'which kit packages’ tests a checkout collects (every one in the kit, the patched and ejected ones in an app), public: the app’s vitest configs ask it',
+        'which kit packages’ tests a checkout collects (every one in the kit, the ones asked for in an app), public: the app’s vitest configs ask it',
       'gate/test-tiers.d.mts': 'with its module',
       'upgrade/release-manifest.mjs':
         'the release manifest and the lock file: the hash rule, which files count, the two formats, read and written',
       'upgrade/release-manifest.d.mts': 'with its module',
       'upgrade/unified-diff.mjs':
-        'reads a recorded package patch and applies it exactly, so `kit:verify` checks a patched package without git',
+        'writes a unified diff of one file and a patch of several, as git does, for the upgrade’s and the plugin tooling’s reports',
       'upgrade/unified-diff.d.mts': 'with its module',
       'upgrade/verify-lib.mjs':
-        "`kit:verify`'s four checks, its report and the ways out it names, and `--save`",
+        "`kit:verify`'s checks (the package files against the release, held files, dependency drift) and its report",
       'upgrade/verify-lib.d.mts': 'with its module',
-      'upgrade/ownership.mjs':
-        'the ownership record: `.rocketflare.json` `ownership` and `overrides`, their one schema, reader and writer, and the conversion of a 0.x `localEdits`',
-      'upgrade/ownership.d.mts': 'with its module',
-      'upgrade/own-lib.mjs':
-        '`kit:own`: the plans for copy-out, patch, eject and release, carried out on `--apply`, and where the shipped bytes come from',
-      'upgrade/own-lib.d.mts': 'with its module',
       'upgrade/release-tree.mjs':
         'a release as `kit:upgrade` reads it: the mirror, its tags, the tree written out with every path checked, and checked against its own release manifest',
       'upgrade/release-tree.d.mts': 'with its module',
       'upgrade/upgrade-plan.mjs':
-        '`kit:upgrade`’s decisions, all made before a write: the sealed packages, the patches re-applied, the scaffold files against the lock, `.rocketflare.json` and the report’s sections',
+        '`kit:upgrade`’s decisions, all made before a write: the package files merged, the scaffold files against the lock, `.rocketflare.json` and the report’s sections',
       'upgrade/upgrade-plan.d.mts': 'with its module',
       'upgrade/upgrade-run.mjs':
         '`kit:upgrade` end to end: the preconditions, the fetch, the hand-over to the target release’s upgrader, the writes and the commands after them',
       'upgrade/upgrade-run.d.mts': 'with its module',
       'upgrade/upgrade-report.mjs': '`kit:upgrade`’s report, `report.md` and its JSON twin',
       'upgrade/upgrade-report.d.mts': 'with its module',
+      'upgrade/package-merge.mjs':
+        'the one rule for a release’s package files in an app that edited them, `kit:upgrade`’s and `plugin upgrade`’s: untouched replaced, edited merged three ways, a conflict held in the lock',
+      'upgrade/package-merge.d.mts': 'with its module',
+      'upgrade/destructive-sql.mjs':
+        'the allow-list check of a generated migration: every statement that is not plainly additive, named; `kit:upgrade` runs it over what `drizzle-kit generate` wrote, the replant over its own',
+      'upgrade/destructive-sql.d.mts': 'with its module',
+      'upgrade/sql-lexer.mjs':
+        'a Postgres lexer, enough to split a migration into statements and tell a keyword from a string or a body, for the destructive-SQL check',
+      'upgrade/sql-lexer.d.mts': 'with its module',
       'provision/app-secrets.mjs':
         'the Worker secrets the app and its domains declare in `.rocketflare.json` `secrets`: read, validated and checked by `provision secrets`, preflight, the bootstrap and `plugin add`; private to kit-tools',
       'provision/app-secrets.d.mts': 'with its module',
@@ -1199,7 +1202,7 @@ export const LAYOUT = Object.freeze({
         'module specifiers in source text, found with the parser and rewritten in place: one rewriter for every move of code between places (`pnpm plugin convert`, the maintainer codemods)',
       'repository/specifiers.d.mts': 'with its module',
       'upgrade/tree-lock.mjs':
-        'the one lock every command that writes the tree takes (`plugin add|upgrade|remove|convert`, `kit:upgrade` and `kit:own` with `--apply`, the rename): a second refuses naming the first, a stale one is taken over',
+        'the one lock every command that writes the tree takes (`plugin add|upgrade|remove|convert`, `kit:upgrade` with `--apply`, the rename): a second refuses naming the first, a stale one is taken over',
       'upgrade/tree-lock.d.mts': 'with its module',
       'plugins/convert/places.mjs':
         'where a plugin’s files are as a tree and as a package, with no parser, so `bin/plugin.mjs` reads it wherever it runs',

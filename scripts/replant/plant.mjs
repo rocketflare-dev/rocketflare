@@ -41,10 +41,7 @@ import path from 'node:path'
 import { formatJson } from '../../packages/kit-tools/src/repository/json-format.mjs'
 import { containedPath } from '../../packages/kit-tools/src/repository/repo-paths.mjs'
 import { biomeFormatter } from '../../packages/kit-tools/src/upgrade/upgrade-plan.mjs'
-import {
-  EXIT as VERIFY_EXIT,
-  verifyTree,
-} from '../../packages/kit-tools/src/upgrade/verify-lib.mjs'
+import { verifyTree } from '../../packages/kit-tools/src/upgrade/verify-lib.mjs'
 import { COPY_OPTIONS, copyOptions, examplesToRemove, printResults, runChecks } from './check.mjs'
 import {
   branchFor,
@@ -334,7 +331,7 @@ function plantPhase(ctx) {
   checkpoint('provenance')
 
   const verified = verifyTree(wt)
-  if (verified.exitCode !== VERIFY_EXIT.clean) {
+  if (verified.status !== 'clean') {
     throw new Error(
       `kit:verify does not find the planted tree clean (${verified.status}${verified.error ? `: ${verified.error}` : ''})`
     )

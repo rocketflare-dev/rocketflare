@@ -5,10 +5,9 @@
  * - `app` (the names) and `replanted`: written by the plant; VERIFIED here, never written again;
  * - `defaultPlugins`, `history`, `guard`, `secrets` (the app's declared Worker secrets): the app's
  *   values;
- * - `localEdits` → `ownership` by kit-tools' own `convertLocalEdits` (what `kit:own` runs), each
- *   path placed by where the kit moved it from the pin to 1.0. An entry inside a sealed package
- *   becomes a `patch` record with no patch file yet: the edit itself is re-made by the agent loop
- *   (`kit:own <id> patch`, edit, `--save`), so each is an item. When the inventory found the file
+ * - `localEdits`: each path placed by where the kit moved it from the pin to 1.0. An entry inside a
+ *   kit package is an edit the agent loop re-makes directly on the 1.0 file (1.0 keeps no record of
+ *   an edit: the upgrade merges it), so each is an item. When the inventory found the file
  *   edited (it diffs every kit file against the pin, recorded or not), that edit is already an
  *   item: no second one is made, and the loop shows the recorded reason on it (`next-lib.mjs`
  *   `intake`). An entry on a scaffold file needs no record (the file is the app's) and is listed;
@@ -18,7 +17,7 @@
  *   example the plant already left out is checked; an optional
  *   feature the app removed (chat, agents, knowledge) is an item, since `kit.ts` and the schema
  *   barrel must leave it out before `db:generate`;
- * - `neverPort`, `manual`, `core`, `kitOnly`, `localEdits`: the 0.x upgrader's, not carried;
+ * - `neverPort`, `manual`, `core`, `kitOnly`, `localEdits`, `ownership`, `overrides`: not carried;
  *   installed plugins are the plugin step's.
  *
  * Kit repository only.
@@ -26,7 +25,6 @@
 
 import { testTiers, writtenFormEdits } from '../../packages/kit-tools/src/gate/test-tiers.mjs'
 import { formatJson } from '../../packages/kit-tools/src/repository/json-format.mjs'
-import { convertLocalEdits } from '../../packages/kit-tools/src/upgrade/ownership.mjs'
 import {
   readReplanted,
   sealedPackageOf,
@@ -67,7 +65,6 @@ export function carryProvenance({
   theirs,
   pinManifest,
   expected,
-  version,
   movedTo,
   editedId = () => null,
   appHas = () => false,
@@ -119,44 +116,42 @@ export function carryProvenance({
     const sealed = to ? sealedPackageOf(to) : null
     return sealed ? { id: sealed.id } : null
   }
-  const converted = convertLocalEdits(ours.localEdits ?? [], {
-    since: version,
-    packageOf: placed,
-    existing: data.ownership ?? {},
-  })
-  if (converted.converted.length) {
-    data.ownership = converted.ownership
-    for (const c of converted.converted) {
-      const edited = editedId(c.path)
-      if (edited) {
-        notes.push(
-          `localEdits ${c.path}: a patch record on ${c.id}; the edit is item ${edited}, which shows the recorded reason`
-        )
-        continue
-      }
-      const reason = (ours.localEdits ?? []).find(e => e?.path === c.path)?.reason
+  for (const entry of Array.isArray(ours.localEdits) ? ours.localEdits : []) {
+    const p = typeof entry?.path === 'string' ? entry.path : null
+    if (!p) {
       leftovers.push(
         leftover(
-          `patch:${c.path}`,
-          [c.path, movedTo(c.path)],
-          `the app's recorded edit to ${c.path} is now a patch record on ${c.id} with no patch yet: re-make the edit on ${movedTo(c.path)} (\`pnpm kit:own ${c.id} patch\`, edit, \`pnpm kit:own ${c.id} patch --save\`), or close it if 1.0 made it obsolete`,
-          reason ? `recorded reason: ${reason}` : null,
-          { package: c.id }
+          'localEdit:?',
+          PROVENANCE,
+          'a localEdits entry was not carried: it has no path',
+          JSON.stringify(entry)
         )
       )
+      continue
     }
-  }
-  for (const d of converted.dropped)
-    notes.push(
-      `localEdits ${d.path} (${d.kind}): a scaffold file in 1.0, the app's own; no record needed (${d.reason || 'no reason recorded'})`
-    )
-  for (const s of converted.skipped) {
+    const kind = entry.kind === 'fix' ? 'fix' : 'change'
+    const reason = typeof entry.reason === 'string' ? entry.reason.trim() : ''
+    const at = placed(p)
+    if (!at) {
+      notes.push(
+        `localEdits ${p} (${kind}): a scaffold file in 1.0, the app's own; no record needed (${reason || 'no reason recorded'})`
+      )
+      continue
+    }
+    const edited = editedId(p)
+    if (edited) {
+      notes.push(
+        `localEdits ${p}: an edit to ${at.id}; it is item ${edited}, which shows the recorded reason`
+      )
+      continue
+    }
     leftovers.push(
       leftover(
-        `localEdit:${s.entry?.path ?? '?'}`,
-        PROVENANCE,
-        `a localEdits entry was not converted: ${s.why}`,
-        JSON.stringify(s.entry)
+        `edit:${p}`,
+        [p, movedTo(p)],
+        `the app's recorded edit to ${p} (in ${at.id} in 1.0): re-make it directly on ${movedTo(p)} (the app's edit from then on, merged by every kit upgrade), or close it if 1.0 made it obsolete`,
+        reason ? `recorded reason: ${reason}` : null,
+        { package: at.id }
       )
     )
   }
@@ -209,10 +204,8 @@ export function carryProvenance({
 }
 
 /**
- * The tsconfig includes and Biome's skip list the carried ownership needs, as `kit:own` writes them
- * for a record it adds (its `planTiers`): a patch record converted from `localEdits` brings the
- * package's tests into the typecheck and its source into the lint, as `kit:own <pkg> patch` would
- * have. `read` gives a file's current text (the carry's `now`), `root` the worktree, whose
+ * The tsconfig includes and Biome's skip list the carried tree needs: the written form of the
+ * repository and its packages (`test-tiers.mjs`). `read` gives a file's current text (the carry's `now`), `root` the worktree, whose
  * `packages/<id>/tests/<kind>` folders decide which includes are written.
  */
 export function tierWrites({ root, data, read }) {
@@ -228,7 +221,7 @@ export function tierWrites({ root, data, read }) {
 
 export const seam = {
   id: 'provenance',
-  title: 'the provenance file: names verified, localEdits as ownership',
+  title: 'the provenance file: names verified, localEdits as items',
   run(ctx) {
     const ours = JSON.parse(ctx.old(ctx.provenancePath))
     const theirs = JSON.parse(ctx.now(PROVENANCE))
@@ -255,11 +248,11 @@ export const seam = {
         : [
             'the names and `replanted` are as the plant wrote them; nothing else of the app’s to carry',
           ]),
-      ...tiers.map(t => `${t.path}: ${t.why}, as \`kit:own\` writes for the ownership`),
+      ...tiers.map(t => `${t.path}: ${t.why}, as the test tiers write it`),
     ]
     const covers = ctx
       .carryIds('provenance')
-      .filter(() => !r.leftovers.some(l => !l.key.startsWith('patch:')))
+      .filter(() => !r.leftovers.some(l => !l.key.startsWith('edit:')))
     return { writes, leftovers: r.leftovers, notes, covers }
   },
 }

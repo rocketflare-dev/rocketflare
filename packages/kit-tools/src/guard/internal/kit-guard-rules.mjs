@@ -9,16 +9,16 @@
  *
  * - `generated`: generated files. Editing one by hand is undone by the next run of its generator,
  *   so the guard refuses and names the command (`regenerate`) instead.
- * - `sealed`: the sealed packages (`packages/kit-*`, and installed plugins' `packages/plugin-*`),
- *   every file, their `CLAUDE.md` and `README.md` included. Every app has the same bytes and an
- *   upgrade replaces them whole, so an edit is refused every time, naming the three `pnpm kit:own`
- *   commands for the path and the seam that usually fits (`SEAM_ADVICE`). Silent once
- *   `.rocketflare.json` `ownership` records the package as patched or ejected, and for a plugin
- *   package the app wrote itself (no release manifest, no lock row: `classifyPluginFolders`).
+ * - `sealed`: the kit's packages (`packages/kit-*`, and installed plugins' `packages/plugin-*`),
+ *   every file, their `CLAUDE.md` and `README.md` included. An app may edit them: the first edit
+ *   to a path in a session is paused once with a note (the seam that usually fits, `SEAM_ADVICE`;
+ *   that an upgrade merges the edit; the command that runs the package's tests), and the retry
+ *   goes through. Silent for a plugin package the app wrote itself (no release manifest, no lock
+ *   row: `classifyPluginFolders`).
  * - `open`: no friction: the examples, Home and its registries, the theme tokens and the logo,
  *   the Login image, the design docs, the app's guidance, and anything that is the app's own.
  * - `steer`: scaffold the kit ships and most often changes (the Worker entry, the API shell, the
- *   kit's routes, its guidance and tooling). The file is the app's: the first edit in a session
+ *   kit's routes, its guidance). The file is the app's: the first edit in a session
  *   is paused once with the seam that usually fits, and the retry goes through. No record is
  *   needed; an upgrade compares a scaffold file with its hash as born (`.rocketflare.lock.json`).
  *
@@ -77,8 +77,15 @@ export const GUARD_RULES = [
     id: 'release-manifest',
     tier: 'generated',
     paths: ['packages/kit-tools/release.json'],
-    why: 'The sealed packages as the kit release shipped them: `pnpm kit:verify` checks the tree against it, and an upgrade replaces it whole.',
+    why: 'The kit packages as the release shipped them: `pnpm kit:verify` lists the files that differ from it, and an upgrade merges from it, so it is replaced only by an upgrade.',
     regenerate: 'pnpm kit:upgrade',
+  },
+  {
+    id: 'plugin-release-manifest',
+    tier: 'generated',
+    paths: ['packages/plugin-*/release.json'],
+    why: "An installed plugin's package as its release shipped it, whose hash `.rocketflare.lock.json` records: `pnpm kit:verify` and `pnpm plugin upgrade` read it.",
+    regenerate: 'pnpm plugin upgrade <id>',
   },
   {
     id: 'api-table',
@@ -91,8 +98,8 @@ export const GUARD_RULES = [
     id: 'kit-lock',
     tier: 'generated',
     paths: ['.rocketflare.lock.json'],
-    why: 'This app as it was born or last upgraded, written by the rename, `kit:own` and `kit:upgrade`.',
-    regenerate: 'pnpm kit:verify --save',
+    why: 'This app as it was born or last upgraded, written by the rename, `kit:upgrade` and `pnpm plugin add|upgrade|remove`.',
+    regenerate: 'pnpm kit:upgrade',
   },
   {
     id: 'plugin-barrels',
@@ -114,7 +121,7 @@ export const GUARD_RULES = [
     id: 'sealed-packages',
     tier: 'sealed',
     paths: [...SEALED_PACKAGE_GLOBS],
-    why: 'every app has the same bytes, and an upgrade replaces it whole.',
+    why: "the kit release's code: an upgrade merges the kit's changes into an edited file.",
   },
 
   // ------------------------------------------------------------------ open
@@ -285,14 +292,6 @@ export const GUARD_RULES = [
       "A new route: a plugin's `ServerPlugin.mounts` (`[prefix, router, middleware?]`), or an app's own `api/routes/<feature>.ts` plus one mount line in `api/index.ts` (docs/ADAPTING.md §3). Extra behaviour on a kit route usually belongs in a service, a tool (`ServerPlugin.tools`) or a hook (`ServerPlugin.hooks`) rather than in the route file.",
   },
   {
-    id: 'kit-tooling',
-    tier: 'steer',
-    paths: ['scripts/**'],
-    why: "The kit's own tooling (bootstrap, gate, upgrade, plugin, this guard), ported by `kit:upgrade`.",
-    instead:
-      'There is no seam: a script of your own is a new file (`scripts/<name>.mjs`) and a root `package.json` entry, which the guard leaves alone.',
-  },
-  {
     id: 'config-tests',
     tier: 'steer',
     paths: ['apps/web/tests/config/**'],
@@ -307,14 +306,14 @@ export const TIER_ORDER = ['generated', 'sealed', 'open', 'steer']
 
 /**
  * The seam that usually fits an edit inside a sealed package, by path; the first match wins and
- * the last entry matches every package file. The sealed refusal quotes it (`sealedReason`).
+ * the last entry matches every package file. The package note quotes it (`packageNote`).
  */
 export const SEAM_ADVICE = [
   {
     id: 'middleware',
     paths: ['packages/kit-core/src/http/middleware/**'],
     instead:
-      'Middleware for your own routes: the third element of a `ServerPlugin.mounts` entry. Limits on an unauthenticated route: `publicMounts` options. There is no seam for a GLOBAL middleware: that one is a patch to kit-core.',
+      'Middleware for your own routes: the third element of a `ServerPlugin.mounts` entry. Limits on an unauthenticated route: `publicMounts` options. There is no seam for a GLOBAL middleware: that one is an edit to kit-core.',
   },
   {
     id: 'auth',

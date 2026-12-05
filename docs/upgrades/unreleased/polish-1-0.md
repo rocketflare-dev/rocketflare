@@ -37,7 +37,7 @@ Seven fixes before 1.0.0, to the test kit and the commands that write a checkout
   the exact flag to copy; a bare `--accept-changed` is refused with that flag; a named member that
   did not change is warned about and accepts nothing.
 - **One command writes a checkout at a time.** `plugin add|upgrade|remove|convert` with `--apply`,
-  `kit:upgrade --apply`, `kit:own --apply` and the rename take `.upgrade/tree.lock`; a second
+  `kit:upgrade --apply` and the rename take `.upgrade/tree.lock`; a second
   refuses naming the first, a stale lock (its pid gone) is taken over with a line saying so. Plans
   take none.
 

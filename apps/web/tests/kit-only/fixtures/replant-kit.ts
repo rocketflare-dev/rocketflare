@@ -46,7 +46,6 @@ const RENAME_FILES = [
   'packages/kit-tools/bin/rename.mjs',
   'packages/kit-tools/src/gate/test-tiers.mjs',
   'packages/kit-tools/src/repository/source-roots.mjs',
-  'packages/kit-tools/src/upgrade/ownership.mjs',
   'packages/kit-tools/src/repository/json-format.mjs',
   'packages/kit-tools/src/upgrade/release-manifest.mjs',
   'packages/kit-tools/src/plugins/convert/places.mjs',

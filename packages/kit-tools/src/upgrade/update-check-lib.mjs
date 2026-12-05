@@ -13,7 +13,6 @@ import {
   stopBefore,
   VERSION_RE,
 } from './internal/upgrade-lib.mjs'
-import { leftTheKit } from './ownership.mjs'
 
 /** How long a cached "newest release" answer is trusted: one network call a day, at most. */
 export const CACHE_TTL_MS = 24 * 60 * 60 * 1000
@@ -37,10 +36,8 @@ export const MAX_LISTED = 3
  *   and "once per session" means they were already told.
  * - Only a COPY: the kit itself (`app` null) is by definition on its own newest release.
  * - Never in CI, and never when opted out.
- * - Never once the app has left the kit (every kit package in `packages` ejected): it takes no
- *   release, so there is nothing to offer.
  */
-export function skipReason({ source, manifest, env, packages = [] }) {
+export function skipReason({ source, manifest, env }) {
   const optOut = String(env[OPT_OUT_ENV] ?? '')
     .trim()
     .toLowerCase()
@@ -49,8 +46,6 @@ export function skipReason({ source, manifest, env, packages = [] }) {
   if (source && source !== 'startup') return `session ${source}`
   if (!manifest) return 'no .rocketflare.json'
   if (manifest.app == null) return 'this is the kit itself'
-  if (leftTheKit(manifest, packages))
-    return 'every kit package is ejected: the app has left the kit'
   if (!manifest.kit?.repo) return 'no kit.repo in .rocketflare.json'
   if (!VERSION_RE.test(manifest.kit?.version ?? '')) return 'no kit.version in .rocketflare.json'
   return null

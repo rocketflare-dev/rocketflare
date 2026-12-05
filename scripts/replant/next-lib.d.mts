@@ -14,7 +14,7 @@ export const GROUPS: readonly [
   'database',
 ]
 export type Group = (typeof GROUPS)[number]
-export const RUNGS: readonly ['obsolete', 'seam', 'move', 'copy-out', 'patch', 'eject']
+export const RUNGS: readonly ['obsolete', 'seam', 'move', 'edit']
 export const PHASE_STEPS: readonly ['carry', 'guidance', 'tests', 'rewrite']
 export const CARRY_SEAMS: readonly string[]
 export const DATABASE_ITEM: 'carry:migrations:generate'

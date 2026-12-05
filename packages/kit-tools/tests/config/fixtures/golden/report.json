@@ -3,8 +3,8 @@
   "status": "plan",
   "from": "1.0.0",
   "to": "1.0.1",
-  "commit": "a2984bb8de212e6be784125453620d3a767195fc",
-  "fromCommit": "0ed188092e4e8336b416e2eef06e763f2cd96ab7",
+  "commit": "d1d65ca9cbf7631ee93468e6a7b1b2965cff214c",
+  "fromCommit": "e61ba3f1aa94de3e11406ea5376009f1867b63cf",
   "source": {
     "repo": "/tmp/rf-upkit",
     "override": false
@@ -15,11 +15,17 @@
     "swapped": [],
     "added": [],
     "removed": [],
-    "patched": [],
-    "ejected": []
+    "merged": [],
+    "held": [],
+    "deletedByApp": [],
+    "keptRemovedByKit": [],
+    "appFileThere": [],
+    "heldBaseMissing": [],
+    "warnings": []
   },
+  "held": {},
+  "items": [],
   "plugins": [],
-  "copyOuts": [],
   "scaffold": {
     "replaced": [
       {
@@ -42,13 +48,16 @@
   "regenerated": [],
   "dependencies": {
     "packages": [],
-    "overrides": [],
     "packageJson": []
   },
   "database": {
     "supplements": [],
     "warnings": [],
-    "migrations": []
+    "migrations": [],
+    "generated": [],
+    "destructive": [],
+    "review": [],
+    "prompts": []
   },
   "exportChanges": [],
   "notes": [],
@@ -58,6 +67,14 @@
       "cmd": "pnpm",
       "args": ["install", "--no-frozen-lockfile"],
       "why": "the packages and their dependencies as the release has them"
+    },
+    {
+      "id": "format",
+      "cmd": "node",
+      "args": ["packages/kit-tools/bin/upgrade.mjs", "--format-written", "apps/web/src/home.ts"],
+      "files": ["apps/web/src/home.ts"],
+      "internal": true,
+      "why": "the 1 scaffold file the upgrade wrote, formatted by the Biome and biome.json the install left (the release's), and recorded in the lock as formatted"
     },
     {
       "id": "plugin-api-doc",
@@ -84,25 +101,14 @@
       "id": "db-generate",
       "cmd": "pnpm",
       "args": ["--filter", "./apps/web", "exec", "drizzle-kit", "generate", "--name", "kit-1-0-1"],
-      "why": "a migration when the release changed a table (no database is touched)"
-    },
-    {
-      "id": "verify",
-      "cmd": "node",
-      "args": ["packages/kit-tools/bin/verify.mjs", "--save"],
-      "why": "every sealed package is the release's and every patched one the release plus its patch; the lock records them"
+      "capture": true,
+      "why": "a migration when the release changed a table (no database is touched; run with no terminal, so a question it would ask is an item, and the new migration is read for destructive SQL)"
     },
     {
       "id": "test-tiers",
       "cmd": "node",
       "args": ["packages/kit-tools/bin/test-tiers.mjs", "--write"],
-      "why": "the tsconfig and Biome entries for the packages the app owns"
-    },
-    {
-      "id": "gate",
-      "cmd": "pnpm",
-      "args": ["gate"],
-      "why": "lint, typecheck, test and build over the upgraded app"
+      "why": "the tsconfig and Biome entries for the installed plugin packages"
     }
   ],
   "writes": [

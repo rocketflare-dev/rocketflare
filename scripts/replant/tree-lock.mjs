@@ -1,10 +1,10 @@
 /**
  * The replant's writing commands take the checkout's tree lock (`.upgrade/tree.lock`, kit-tools'
- * `tree-lock.mjs`) in the replant worktree, as `plugin add`, `kit:upgrade --apply`, `kit:own
- * --apply` and the rename do: a `kit:own --apply` started beside a `done` or a `carry --apply` in
- * the same worktree is refused rather than interleaved. The lock module sets `RF_TREE_LOCK_PID`
- * in this process's environment, and every child the replant runs (the release's rename, `pnpm
- * kit:own`, `pnpm install`) is spawned with it, so a child goes on under its parent's lock instead
+ * `tree-lock.mjs`) in the replant worktree, as `plugin add`, `kit:upgrade --apply` and the rename
+ * do: a `plugin add --apply` started beside a `done` or a `carry --apply` in the same worktree is
+ * refused rather than interleaved. The lock module sets `RF_TREE_LOCK_PID` in this process's
+ * environment, and every child the replant runs (the release's rename, `pnpm install`) is spawned
+ * with it, so a child goes on under its parent's lock instead
  * of refusing against the replant itself.
  *
  * `plant` takes none here: its worktree does not exist yet, and the rename it runs there takes the

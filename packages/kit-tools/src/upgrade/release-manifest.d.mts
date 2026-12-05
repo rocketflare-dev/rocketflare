@@ -15,7 +15,6 @@ export const PLUGIN_RELEASE_FILE: string
 export const PLUGIN_SCAFFOLD_DIR: string
 export const LOCK_FILE: string
 export const KIT_MANIFEST: string
-export const PATCHES_DIR: string
 export const WALK_SKIP: readonly string[]
 export const GENERATED_FILES: readonly string[]
 export const SCAFFOLD_EXCLUDED: { readonly files: readonly string[]; readonly prefixes: readonly string[] }
@@ -48,7 +47,6 @@ export interface ReleaseManifest {
 
 export interface LockPackage {
   shipped: string
-  patched?: string
   [key: string]: unknown
 }
 
@@ -60,8 +58,6 @@ export interface LockPlugin {
   manifest: string
   /** The package's digest as shipped. */
   shipped: string
-  /** The package's digest as patched, once a patch is saved. */
-  patched?: string
   /** The scaffold files as born: app path → sha256. */
   scaffold: FileHashes
   [key: string]: unknown
@@ -91,8 +87,17 @@ export interface Lock {
   /** Installed plugins, by id: absent until one is installed. A kit upgrade carries it as it is. */
   plugins?: Record<string, LockPlugin>
   scaffold: FileHashes
+  /** Package files the app holds against a release (a conflicted merge), with that release. */
+  held?: Record<string, HeldRecord>
   [key: string]: unknown
 }
+
+/** One held package file: the release it was last merged from, and why the app keeps its own. */
+export interface HeldRecord {
+  base: string
+  reason: string
+}
+export function sortedHeld(held: Record<string, HeldRecord>): Record<string, HeldRecord>
 
 export type RecordError = { error: 'missing' | 'unreadable' | 'format'; message: string }
 
@@ -166,15 +171,13 @@ export function buildLock(input: {
   /** The plugins half, carried as given; absent: `extra.plugins`; null: none. */
   plugins?: Record<string, LockPlugin> | null
   scaffold: FileHashes
+  /** The held files; absent: `extra.held`. Written only when one is held. */
+  held?: Record<string, HeldRecord>
   extra?: Record<string, unknown>
 }): Lock
 export function shippedPackages(manifest: ReleaseManifest): Record<string, LockPackage>
 export function formatLock(lock: Lock): string
 export function readLock(root: string): { lock: Lock; text: string } | RecordError
-export function setLockPackages(
-  root: string,
-  changes: Record<string, { patched: string | null }>
-): { written: string | null } | RecordError
 export function orderPluginRow(row: Record<string, unknown>): LockPlugin
 export function pluginLockRow(input: {
   manifest: PluginReleaseManifest
@@ -183,7 +186,6 @@ export function pluginLockRow(input: {
   scaffold?: Record<string, string>
 }): LockPlugin
 export function lockPluginRow(lock: Lock | null | undefined, id: string): LockPlugin | null
-export function lockPatchedOf(lock: Lock | null | undefined, id: string): string | null
 export function setLockPlugin(
   root: string,
   pluginId: string,

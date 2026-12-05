@@ -115,7 +115,7 @@ describe('the tree lock', () => {
       JSON.stringify({ pid, command: 'pnpm plugin remove orders --apply', startedAt: 'then' })
     )
     const said: string[] = []
-    const release = takeTreeLock(root, 'pnpm kit:own --all eject --apply', {
+    const release = takeTreeLock(root, 'pnpm plugin remove orders --apply', {
       say: line => said.push(line),
       env: {},
     })
@@ -124,7 +124,7 @@ describe('the tree lock', () => {
     ])
     expect(readTreeLock(root)).toMatchObject({
       pid: process.pid,
-      command: 'pnpm kit:own --all eject --apply',
+      command: 'pnpm plugin remove orders --apply',
     })
     release()
   })
@@ -152,7 +152,7 @@ describe('the tree lock', () => {
   it("lets the holder's own child through, as part of the same run", async () => {
     const root = checkout()
     const first = await holder(root)
-    const release = takeTreeLock(root, 'pnpm kit:own example patch --apply', {
+    const release = takeTreeLock(root, 'pnpm plugin upgrade example --apply', {
       env: { [TREE_LOCK_ENV]: String(first.pid) },
     })
     expect(readTreeLock(root)?.pid).toBe(first.pid)

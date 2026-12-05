@@ -81,7 +81,6 @@ export interface Manifest {
    * history is never rewritten, so both readers of a note accept them (§13).
    */
   retiredSurfaces?: Record<string, string>
-  neverPort: string[]
   /**
    * The kit's own tests (globs): deleted by the rename, never ported, and a copy that carries one
    * fails its gate. Absent in a manifest older than 0.15.8 — `KIT_ONLY_PATHS` is the floor.
@@ -92,14 +91,11 @@ export interface Manifest {
    * `app` never written once it exists. Absent before the guidance split.
    */
   guidance?: { kit: string[]; app: string[] }
-  manual: string[]
   core: string[]
 }
 
 export function isKitManifest(manifest: Manifest | null): boolean
 export const KIT_ONLY_PATHS: readonly string[]
-/** Tooling a ported script imports: ported verbatim whatever a copy's `neverPort` says. */
-export const ALWAYS_PORTED_TOOLING: readonly string[]
 export const KIT_ONLY_PROJECT: string
 export const UPGRADE_ROOT_ENV: string
 export const UPGRADE_DELEGATED_ENV: string
@@ -146,9 +142,7 @@ export type FileClass =
   | 'migration-derived'
   | 'manual-toml'
   | 'manual-env'
-  | 'manual'
   | 'binary'
-  | 'verbatim'
   | 'replaced'
   | 'guidance-split'
 export const CLASSES: readonly FileClass[]
@@ -163,7 +157,6 @@ export interface ClassifyContext {
   absent?: readonly string[]
   existsLocally?: boolean
   change?: Change
-  includeKitTooling?: boolean
   /** Extra kit-only globs — `upgrade.mjs` passes the TARGET kit's `kitOnly` list. */
   kitOnly?: readonly string[]
   /** The TARGET kit's `guidance` lists; null = the split has not reached the target. */

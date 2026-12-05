@@ -38,8 +38,6 @@ import {
   LOCK_FILE,
   RELEASE_MANIFEST,
 } from '../../../src/upgrade/release-manifest.mjs'
-import { createFilePatch, formatPatch } from '../../../src/upgrade/unified-diff.mjs'
-import { saveLock, verifyTree } from '../../../src/upgrade/verify-lib.mjs'
 
 const ENV = {
   ...process.env,
@@ -227,7 +225,7 @@ export function renamedCopy(
   pkg.version = '0.1.0'
   writeFileSync(path.join(root, 'package.json'), `${JSON.stringify(pkg, null, 2)}\n`)
   // The test tiers' written form, as an app owning no package (Biome skips the sealed packages).
-  const tiers = testTiers(root, { manifest: { app: {}, ownership: {} }, env: {} })
+  const tiers = testTiers(root, { manifest: { app: {} }, env: {} })
   for (const edit of writtenFormEdits(root, tiers))
     writeFileSync(path.join(root, edit.file), edit.text)
   writeFileSync(path.join(root, LOCK_FILE), formatLock(bornLock(root)))
@@ -275,29 +273,10 @@ export function cloneCopy(template: Copy): Copy {
   return copyAt(root)
 }
 
-/**
- * Patch a package file in the copy the way `kit:own <id> patch --save` records it: edit the file,
- * write `patches/<id>.patch`, record the ownership, and set the lock's patched digest.
- */
-export function patchInCopy(copy: Copy, id: string, file: string, edit: (text: string) => string) {
+/** Edit a package file in the copy directly, as an app does: the upgrade merges it. */
+export function editInCopy(copy: Copy, id: string, file: string, edit: (text: string) => string) {
   const rel = `packages/${id}/${file}`
-  const before = copy.read(rel)
-  const after = edit(before)
-  copy.write(rel, after)
-  copy.write(`patches/${id}.patch`, formatPatch([createFilePatch(rel, before, after)]))
-  copy.setManifest(m => {
-    m.ownership = {
-      ...(m.ownership ?? {}),
-      [id]: {
-        mode: 'patch',
-        kind: 'fix',
-        reason: 'a fix the app needs before the kit ships it',
-        since: '1.0.0',
-      },
-    }
-  })
-  const saved = saveLock(copy.root, verifyTree(copy.root))
-  if ('error' in saved) throw new Error(saved.error)
+  copy.write(rel, edit(copy.read(rel)))
 }
 
 function gitInput(cwd: string, input: string, ...args: string[]): string {

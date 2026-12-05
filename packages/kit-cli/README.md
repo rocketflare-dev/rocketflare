@@ -118,12 +118,10 @@ test reaches the package's private modules by a relative path; the entry tests r
 `apps/cli/src/cli.ts` as a process. In the kit repository,
 `apps/web/tests/kit-only/test-imports.test.ts` holds the import rule.
 
-In the kit repository every package's tests run in `pnpm test` and the gate. In an app, a
-sealed package's tests are not collected: they ran when the kit released it. They join the
-app's gate once the app patches or ejects the package (`.rocketflare.json` `ownership`,
-`docs/CONCEPTS.md` §13). To run them over an
-app anyway: `TEST_SEALED_PACKAGES=kit-cli pnpm --filter ./apps/cli test` (`all` names every
-package); a host test of a unit the app removed can then fail.
+In the kit repository every package's tests run in `pnpm test` and the gate. In an app they
+are not collected, edited or not: they ran when the kit released the package
+(`docs/CONCEPTS.md` §13.6). To run them over an app: `TEST_KIT_PACKAGES=kit-cli pnpm --filter ./apps/cli test`
+(`all` names every package); a host test of a unit the app removed can then fail.
 `@rocketflare/kit-tools/gate/test-tiers` answers which packages run.
 
 - All of them, with the app's own: `pnpm --filter ./apps/cli test`.

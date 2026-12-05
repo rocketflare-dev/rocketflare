@@ -78,20 +78,6 @@ export function isKitManifest(manifest) {
 export const KIT_ONLY_PATHS = Object.freeze(['apps/web/tests/kit-only/**'])
 
 /**
- * Kit tooling that a PORTED script imports, so it is ported too — verbatim, since the rename never
- * translates it — whatever the copy's own `neverPort` says. `rename-lib.mjs` is the token map the
- * rename runs once, but `upgrade.mjs`, `plugin.mjs` and `manifest.mjs` import it every day: kept on
- * a copy's `neverPort` (where every copy made before 0.44.0 has it, because `.rocketflare.json` is
- * never ported), a release whose `plugin.mjs` imported a new export from it crashed the first
- * `pnpm plugin upgrade` after the kit upgrade (#178). This list is that floor; the kit's own
- * manifest no longer names them.
- */
-export const ALWAYS_PORTED_TOOLING = Object.freeze([
-  'packages/kit-tools/src/setup/internal/rename-lib.mjs',
-  'packages/kit-tools/src/setup/internal/rename-lib.d.mts',
-])
-
-/**
  * The variables `kit:upgrade` hands its run over with (#178). `pnpm kit:upgrade` runs the COPY's
  * `upgrade.mjs`, so a fix to the upgrader released inside the range it crosses never applied to
  * that crossing. Since 0.44.0 the copy's script extracts the TARGET release's `upgrade.mjs` and
@@ -448,9 +434,7 @@ export const CLASSES = Object.freeze([
   'migration-derived',
   'manual-toml',
   'manual-env',
-  'manual',
   'binary',
-  'verbatim',
   'replaced',
   'guidance-split',
 ])
@@ -486,7 +470,6 @@ export function classifyPath(relPath, ctx) {
     absent = [],
     existsLocally = false,
     change = 'modified',
-    includeKitTooling = false,
     kitOnly = [],
     guidance = null,
     has = () => false,
@@ -557,32 +540,11 @@ export function classifyPath(relPath, ctx) {
   if (ENV_PATHS.includes(relPath)) {
     return { class: 'manual-env', translate: false, reason: 'carries your local database naming' }
   }
-  if (matchesAny(relPath, manifest.neverPort) && !ALWAYS_PORTED_TOOLING.includes(relPath)) {
-    if (includeKitTooling && isExcluded(relPath)) {
-      return {
-        class: 'verbatim',
-        translate: false,
-        reason: 'kit tooling, ported untranslated on request',
-      }
-    }
-    return {
-      class: 'skipped-kit-only',
-      translate: false,
-      reason: 'belongs to the kit, not to your app',
-    }
-  }
   // A file the RENAME refuses to touch is untranslated in this tree, so its body must stay in the
   // kit's names here too — translating it would guarantee a conflict against its own context. The
   // release notes under `docs/upgrades/` are the case that matters: an app accumulates them as a
   // record of what it has absorbed, still describing the kit.
   const translate = !isExcluded(relPath)
-  if (matchesAny(relPath, manifest.manual)) {
-    return {
-      class: 'manual',
-      translate,
-      reason: 'yours to decide — read the diff, apply what you want',
-    }
-  }
   // Agent guidance has one owner per file (`guidance`, the TARGET release's lists; docs/CONCEPTS.md
   // §13). The app's is never written once it exists; the kit's is replaced whole, never patched
   // (the 0.x upgrader moved the copy's own text out of it first: `guidance-split.mjs`).

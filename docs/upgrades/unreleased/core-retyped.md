@@ -28,7 +28,7 @@ Kit-core's functions take kit-core's own view of the database (`KitDatabase`) an
 
 ## Conflicts to expect
 
-- A kit-core service file the copy edited (recorded in its 0.x `localEdits`; a 1.0 app records such an edit as a patch, `pnpm kit:own <package> patch`) → conflicts on its signature lines and, where it held one, on the removed `tx as unknown as Database` cast → keep the copy's edit and take the kit's parameter types; where the copy's own code in that file passes the handle to a function of its own typed `Database`, wrap it in `asAppDatabase(...)`, never a cast.
+- A kit-core service file the copy edited (recorded in its 0.x `localEdits`; in a 1.0 app, an edit made directly to the package file) → conflicts on its signature lines and, where it held one, on the removed `tx as unknown as Database` cast → keep the copy's edit and take the kit's parameter types; where the copy's own code in that file passes the handle to a function of its own typed `Database`, wrap it in `asAppDatabase(...)`, never a cast.
 - A copy that implemented one of the kit's own scope interfaces by hand (`MemberListScope` and friends) → nothing: the narrower field type accepts its `Database`.
 - A copy calling `withTenantScope` with a callback typed `(db: KitDatabase) => …` → keeps compiling; one typed `(db: Database)` on a `Database` handle now matches exactly.
 

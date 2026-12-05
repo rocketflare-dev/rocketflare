@@ -51,12 +51,12 @@ An app can ship its spans, logs and SQL to a telemetry vendor of its own from `s
 
 - In `src/api/index.ts`, change `requestLogger(kit.config)` to `requestLogger(kit.config, kit.platform)` so request logs reach an app's log transmit. Without telemetry it changes nothing.
 - If `tests/driver/implementation.ts` defines `open` itself, pass the options through: `open: options => openDatabase(env(), appSchema, options)`.
-- An app that carries `patches/kit-core.patch` and `patches/kit-agents.patch` for its own telemetry vendor (a module-level `registerObservabilitySinks`, `tracerFor` options `extraSinks` / `detachFrom`, `LoggerOptions.transmit`, `openDatabase`'s `instrument`) drops both patches (`pnpm kit:own kit-core release --discard`, the same for `kit-agents`) and moves to the seam:
+- An app that edited kit-core and kit-agents for its own telemetry vendor (a module-level `registerObservabilitySinks`, `tracerFor` options `extraSinks` / `detachFrom`, `LoggerOptions.transmit`, `openDatabase`'s `instrument`) puts those package files back to the release's (`git checkout` of the release's versions) and moves to the seam:
   - Delete the registration call (`registerObservabilitySinks(...)`) and its import from `@rocketflare/kit-core/observability/sinks`, which no longer exists.
-  - Build a `Telemetry` for a config: `spanSink: origin => origin.kind === 'agent-run' ? null : vendorSink(cfg, { detachFrom: origin.remoteParentSpanId })` (the `extraSinks: false` the patch passed on the run's start and root is now the app's `agent-run` check; `detachFrom` is `origin.remoteParentSpanId`), and `logTransmit: vendorEnabled ? pinoTransmit(...) : undefined`.
+  - Build a `Telemetry` for a config: `spanSink: origin => origin.kind === 'agent-run' ? null : vendorSink(cfg, { detachFrom: origin.remoteParentSpanId })` (the `extraSinks: false` the edit passed on the run's start and root is now the app's `agent-run` check; `detachFrom` is `origin.remoteParentSpanId`), and `logTransmit: vendorEnabled ? pinoTransmit(...) : undefined`.
   - In `kit.platform`, return `{ ...platform, telemetry: telemetryFor(config) }` around what it built before (any `withRunTraceparent`-style wrapper stays).
   - `kit.database` keeps `openDatabase(..., { instrument })` unchanged; import `DatabaseInstrumentation` from `@rocketflare/kit-core/db/client` as before.
-  - Import `SpanSink` / `RecordedSpan` from `@rocketflare/kit-core/observability/telemetry`. The patch's `ATTR` re-export is not public: use the attribute name itself (`'rocketflare.tenant_id'`).
+  - Import `SpanSink` / `RecordedSpan` from `@rocketflare/kit-core/observability/telemetry`. The edit's `ATTR` re-export is not public: use the attribute name itself (`'rocketflare.tenant_id'`).
   - In `worker.ts`, type the Workflow override with `AgentRunParams` from `@rocketflare/kit-platform-cloudflare/agent-run` (`WorkflowEvent<AgentRunParams>`) instead of reading it off the class.
   - In `src/config.ts`, import `blankAsUnset` and `optionalBoolean` from `@rocketflare/kit-core/config/build` and delete the copies.
   - Mount `requestLogger(kit.config, kit.platform)` as above. The vendor's request middleware, queue/cron/email wrappers and Workflow subclass stay as they are.
@@ -70,4 +70,4 @@ An app that edited the `requestLogger(...)` line in `src/api/index.ts` keeps its
 - `pnpm test config packages/kit-core/tests/config/telemetry.test.ts` passes.
 - `pnpm test api packages/kit-core/tests/api/app-telemetry.test.ts packages/kit-agents/tests/api/agent-run-telemetry.test.ts` passes.
 - `pnpm test driver` passes, and again with `GATE_SUITE_DRIVER=neon`.
-- Once an app has moved to the seam, `.rocketflare.json` `ownership` names neither `kit-core` nor `kit-agents`, and `pnpm kit:verify` passes.
+- Once an app has moved to the seam, `pnpm kit:verify` lists no edited file in `kit-core` or `kit-agents`.

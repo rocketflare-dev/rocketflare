@@ -1,6 +1,6 @@
 # Replanting a 0.x app onto 1.0
 
-Kit 1.0 is not reached by `kit:upgrade`. Its kit code lives in sealed packages, and a 0.x app's
+Kit 1.0 is not reached by `kit:upgrade`. Its kit code lives in packages, and a 0.x app's
 tree has the same code spread through `apps/web/src`, often edited. Merging the two would mean
 resolving every one of those edits against moved files. The replant does the opposite: it plants
 a fresh 1.0 tree in the app's names, carries the app's own work onto it, and re-makes each edit
@@ -34,7 +34,7 @@ too, since they wait for that plugin's next upgrade.
 | Nothing of the kit | 1–3 (the database, `.dev.vars`) | under an hour: the phases are scripted |
 | A few files | about one per edited file | a few hours; the first rehearsal copy (below) had 12 |
 | Tens of files, the kit's services | tens | a day or more; the second rehearsal copy had 79 |
-| A kit file rewritten (an agent runtime, a nav) | one item, but a large one | the owner decides between a patch and eject |
+| A kit file rewritten (an agent runtime, a nav) | one item, but a large one | the owner decides whether to carry it as an edit |
 
 Measured on a scratch copy of 0.51.4 with eight hand edits (one per rung, a scaffold route and
 its test), one own domain, own text in a `CLAUDE.md`, and one commit on `main` during the replant:
@@ -64,7 +64,7 @@ the rollback brought back a working 0.51.4.
 2. **Inventory** (`inventory <app>`): the table of classes and the item estimate. Writes only in
    the workbench.
 3. **Plant** (`plant <app> --apply --install`): the branch, the worktree, the 1.0 tree renamed to
-   the app's names and installed. `pnpm kit:verify` is clean from here on.
+   the app's names and installed. `pnpm kit:verify` lists no edited file at this point.
 4. **Carry** (`carry <worktree> --apply`): the mechanical carries, a commit each (a carry with
    nothing to write is recorded in the next one's commit instead of an empty one): migrations,
    tomls (every one of the app's `[vars]` values and its crons; a cron 1.0's toml declares that
@@ -80,14 +80,12 @@ the rollback brought back a working 0.51.4.
 6. **The item loop** (`next`, then `done`): one item at a time, in a fixed order: what the carries
    left, the files at a former kit path to drop, the database (last instead when an item edits a kit table: until then kit tests that
    read a 1.0 column fail on the carried 0.x schema), the imports with the edits they depend on,
-   scaffold edits (with a three-way proposal), edits to sealed code, tests, guidance, the app's
-   later commits. An edit to sealed code goes down a ladder, and stops at the first rung that
+   scaffold edits (with a three-way proposal), edits to kit package code, tests, guidance, the
+   app's later commits. An edit to kit package code goes down a ladder, and stops at the first rung that
    holds: **obsolete** (1.0 does it),
-   **seam** (1.0 has a place for it), **move** (it only added the app's own code), **copy-out**
-   (one public module, the app's from then on), **patch** (a recorded diff the upgrades re-apply),
-   **eject** (the package becomes the app's; only the owner decides that). `done` commits an
-   item only once `kit:verify`, Biome and the kit tests its change brings into the app's gate
-   pass (a package's tests on its first patch, the roles suites for a role cell, the route
+   **seam** (1.0 has a place for it), **move** (it only added the app's own code), **edit** (a direct
+   edit to the package file, which every later upgrade merges). `done` commits an item only once Biome and the kit tests its change
+   touches pass (the tests of a package the item edits, the roles suites for a role cell, the route
    conformance suite for a scaffold route), and keeps the units' `public-functions.json`
    current. A kit edit the app recorded in `localEdits` is one item, with the recorded reason.
 7. **Finish** (`finish <worktree> --apply`): install, `pnpm kit:verify`, `pnpm gate` on the
