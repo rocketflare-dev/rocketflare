@@ -843,7 +843,7 @@
     },
     "@rocketflare/kit-contracts/errors": {
       "ApiErrorBody": { "hash": "46a487e6b6eb", "refs": ["apiErrorSchema"] },
-      "ERROR_CODES": "196417d27bb6",
+      "ERROR_CODES": "b8b051b46ecc",
       "ErrorCode": { "hash": "85c26c5ff161", "refs": ["ERROR_CODES"] },
       "apiErrorSchema": "0f7a073849be"
     },
@@ -1103,7 +1103,7 @@
       "AgentKeyOf": { "hash": "588a0e211b5a", "refs": ["DeclaredBy","SharedPlugin"] },
       "ApiErrorBody": "@rocketflare/kit-contracts/errors#ApiErrorBody",
       "DeclaredBy": "9df225b41f26",
-      "ERROR_CODES": "196417d27bb6",
+      "ERROR_CODES": "b8b051b46ecc",
       "EVENT_NAME_RE": "8bed230ab167",
       "ErrorCode": "@rocketflare/kit-contracts/errors#ErrorCode",
       "EventNameOf": { "hash": "7d837af764a9", "refs": ["EventsOf","SharedPlugin"] },
@@ -3882,7 +3882,7 @@
       "EMBEDDING_DIM": "602387feb1e1",
       "ENTITY_KINDS": "bf2e6f8adbac",
       "ENTITY_TYPE_RE": "8bed230ab167",
-      "ERROR_CODES": "196417d27bb6",
+      "ERROR_CODES": "b8b051b46ecc",
       "EVAL_TRAJECTORY_MODES": "9dea12947943",
       "EffectiveFeature": null,
       "EffectiveFeaturesResponse": null,
@@ -4685,7 +4685,7 @@
     "kit-core/./config": {
       "CoreConfig": { "hash": "62496cb8fc12", "refs": ["coreConfig","kit-core/./config/build#SliceConfig"] },
       "CoreConfigDefaults": { "hash": "cc3489c6e352", "refs": ["@rocketflare/kit-contracts/registry/roles#RoleContracts"] },
-      "coreConfig": { "hash": "e2e3e4cf5d79", "refs": ["@rocketflare/kit-sdk/identity#IdpAppRole","CoreConfigDefaults","kit-core/./config/build#ConfigSlice"] }
+      "coreConfig": { "hash": "814b33d377c9", "refs": ["@rocketflare/kit-sdk/identity#IdpAppRole","CoreConfigDefaults","kit-core/./config/build#ConfigSlice"] }
     },
     "kit-core/./config/build": {
       "ConfigSlice": "6cd21941f8e3",

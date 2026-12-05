@@ -18,6 +18,11 @@ export interface OAuthProfile {
   emailVerified?: boolean
   name: string | null
   avatarUrl: string | null
+  /**
+   * Google's `hd`: the Workspace domain that manages the account; absent for a consumer account,
+   * whatever its address. Under `ALLOWED_EMAIL_DOMAINS` a Google sign-in needs it listed too.
+   */
+  hostedDomain?: string
   /** Group names the issuer asserted (OIDC `groups`). Read, never stored — a known gap. */
   groups?: string[]
   /**
@@ -74,6 +79,14 @@ export interface ProviderDefinition {
   /** Scopes for THIS deployment when they are configurable (OIDC); else `scopes`. */
   scopesFor?(cfg: CoreConfig): string[]
   fetchProfile(tokens: OAuthTokenSet, ctx: ProfileContext): Promise<OAuthProfile>
+}
+
+/**
+ * The one domain `ALLOWED_EMAIL_DOMAINS` lists, for a provider's sign-in hint (Google's `hd`,
+ * Microsoft's `domain_hint`); null with none or several. A hint, never the check.
+ */
+export function singleAllowedDomain(cfg: Pick<CoreConfig, 'ALLOWED_EMAIL_DOMAINS'>): string | null {
+  return cfg.ALLOWED_EMAIL_DOMAINS.length === 1 ? (cfg.ALLOWED_EMAIL_DOMAINS[0] ?? null) : null
 }
 
 export async function fetchJson<T>(url: string, accessToken: string, what: string): Promise<T> {

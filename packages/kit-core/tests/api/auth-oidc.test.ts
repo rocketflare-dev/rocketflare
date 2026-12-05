@@ -1462,3 +1462,83 @@ describe('OIDC_MANAGED_TENANCY', () => {
     expect(await membership(tenantId, b.userId)).toBeUndefined()
   })
 })
+
+describe('ALLOWED_EMAIL_DOMAINS', () => {
+  const fenced = (overrides: Record<string, unknown> = {}) =>
+    oidcEnv({ SIGNUP_MODE: 'open', ALLOWED_EMAIL_DOMAINS: 'fence.test', ...overrides })
+
+  it('refuses an address outside the domains before anyone is admitted, linked or signed in', async () => {
+    const email = `out_${uniqueId().toLowerCase()}@elsewhere.test`
+    const sub = `sub_${uniqueId()}`
+    idp.claims = { sub, email, email_verified: true }
+    const res = await signIn(fenced())
+    expect(location(res).searchParams.get('error')).toBe('email_domain_not_allowed')
+    expect(cookieValue(res, SESSION_COOKIE_NAME)).toBeFalsy()
+    expect(await db.select().from(users).where(eq(users.email, email))).toHaveLength(0)
+    expect(await linkFor(sub)).toHaveLength(0)
+  })
+
+  it('admits an address in a listed domain, whatever its case', async () => {
+    const email = `In_${uniqueId()}@Fence.TEST`
+    idp.claims = { sub: `sub_${uniqueId()}`, email, email_verified: true }
+    const env = fenced()
+    const res = await signIn(env)
+    expect(location(res).searchParams.get('error')).toBeNull()
+    expect(await sessionUserId(res, env)).toBeTruthy()
+  })
+
+  it('refuses a subdomain of a listed domain: the match is exact', async () => {
+    idp.claims = {
+      sub: `sub_${uniqueId()}`,
+      email: `sub_${uniqueId().toLowerCase()}@eu.fence.test`,
+      email_verified: true,
+    }
+    const res = await signIn(fenced())
+    expect(location(res).searchParams.get('error')).toBe('email_domain_not_allowed')
+  })
+
+  it('refuses a LINKED account outside the domains, which never reaches admission', async () => {
+    const user = await createTestUser(db, {
+      email: `linked_${uniqueId().toLowerCase()}@elsewhere.test`,
+    })
+    const sub = `sub_${uniqueId()}`
+    await db.insert(oauthProviders).values({
+      userId: user.id,
+      provider: 'oidc',
+      providerUserId: `${ISSUER}|${sub}`,
+      email: user.email,
+    })
+    // The issuer now asserts an allowed address: the account's own is still outside.
+    idp.claims = { sub, email: `new_${uniqueId().toLowerCase()}@fence.test`, email_verified: true }
+    const res = await signIn(fenced())
+    expect(location(res).searchParams.get('error')).toBe('email_domain_not_allowed')
+    expect(cookieValue(res, SESSION_COOKIE_NAME)).toBeFalsy()
+  })
+
+  it('OIDC_MANAGED_TENANCY: a claim that admits does not lift the fence', async () => {
+    const managed = {
+      OIDC_MANAGED_TENANCY: 'true',
+      OIDC_ADMIT_CLAIM: 'staff',
+      SIGNUP_MODE: 'invite_only',
+    }
+    const admitted = () => ({
+      sub: `sub_${uniqueId()}`,
+      email: `idp_${uniqueId().toLowerCase()}@elsewhere.test`,
+      email_verified: true,
+      staff: true,
+      orgs: [],
+    })
+    idp.claims = admitted()
+    const open = await signIn(oidcEnv(managed))
+    expect(location(open).searchParams.get('error')).toBeNull()
+    idp.claims = admitted()
+    const res = await signIn(fenced(managed))
+    expect(location(res).searchParams.get('error')).toBe('email_domain_not_allowed')
+  })
+
+  it('sends no login hint: OIDC has no standard one, and the server check is the control', async () => {
+    const { target } = await start(fenced())
+    expect(target.searchParams.get('hd')).toBeNull()
+    expect(target.searchParams.get('domain_hint')).toBeNull()
+  })
+})

@@ -14,7 +14,7 @@ import { ClientSecretBasic, type Configuration, discovery } from 'openid-client'
 import type { CoreConfig } from '../../config'
 import { DISCOVERY_TTL_MS } from './oidc'
 import { openidOAuthClient } from './openid'
-import { fetchJson, type ProviderDefinition } from './types'
+import { fetchJson, type ProviderDefinition, singleAllowedDomain } from './types'
 
 const ENTRA_COMMON = new URL('https://login.microsoftonline.com/common/v2.0')
 
@@ -87,7 +87,12 @@ export const microsoftProvider: ProviderDefinition = {
   scopes: ['openid', 'profile', 'email', 'User.Read'],
   configured: cfg => Boolean(cfg.MICROSOFT_CLIENT_ID && cfg.MICROSOFT_CLIENT_SECRET),
   client(cfg, redirectUri) {
-    return openidOAuthClient(() => entraConfiguration(cfg), redirectUri, { sendsNonce: false })
+    // One allowed domain: Entra goes straight to that organisation's sign-in. A hint only.
+    const domain = singleAllowedDomain(cfg)
+    return openidOAuthClient(() => entraConfiguration(cfg), redirectUri, {
+      sendsNonce: false,
+      ...(domain && { authorizationParams: { domain_hint: domain } }),
+    })
   },
   async fetchProfile(tokens) {
     const me = await fetchJson<GraphUser>(

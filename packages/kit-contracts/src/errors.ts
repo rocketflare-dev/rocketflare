@@ -145,6 +145,11 @@ export const ERROR_CODES = {
    * it may claim (no `linkByEmail`) — linking it would let one tenant's IdP take over that account.
    */
   accountExists: 'account_exists',
+  /**
+   * 403: the address's domain is not one `ALLOWED_EMAIL_DOMAINS` lists — an invitation to it, or
+   * its acceptance. A sign-in lands on `/login?error=email_domain_not_allowed` instead.
+   */
+  emailDomainNotAllowed: 'email_domain_not_allowed',
   /** 409: `confirm` on a fact in conflict — settle it with `prefer` (use this one) or `reject`. */
   factConflicting: 'fact_conflicting',
   /**

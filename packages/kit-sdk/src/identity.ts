@@ -61,6 +61,7 @@ import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
 import type { AppContext } from '@rocketflare/kit-core/http/types'
 import {
   admitUser,
+  emailDomainAllowed,
   findUserByEmail,
   isBootstrapAdmin,
 } from '@rocketflare/kit-core/identity/admission'
@@ -261,6 +262,8 @@ export interface PluginIdentity {
    * with no link from this plugin, or a `BOOTSTRAP_ADMIN_EMAILS` address), `no_access` (the tenant
    * does not exist or is suspended — in single-tenant mode, is not THE tenant),
    * `domain_unavailable` (this plugin is turned off for `tenantId` in Settings → Domains),
+   * `email_domain_not_allowed` (the address, or the linked person's, is outside
+   * `ALLOWED_EMAIL_DOMAINS`),
    * `oauth_failed` (input that would not parse) — so the handler just returns what this returns.
    */
   signIn(input: PluginSignInInput): Promise<Response>
@@ -432,7 +435,8 @@ export function provisionFor(ctx: PluginContext, pluginId: string): PluginProvis
           ctx.logger,
           ctx
         )
-        // An IdP admission is refused only for a blocked existing row, which was looked up above.
+        // An IdP admission is refused for a blocked existing row (looked up above) or an address
+        // outside `ALLOWED_EMAIL_DOMAINS` (409 `email_domain_not_allowed`).
         if (!admitted.ok) throw new ConflictError('The person cannot be admitted', admitted.reason)
         user = admitted.user
       } else if (name && name !== user.name) {
@@ -602,6 +606,11 @@ export function identityFor(c: AppContext, pluginId: string, sso?: SsoCheck): Pl
         logger.warn({ plugin: pluginId }, 'identity.signIn: another connection requires SSO here')
         const returnUrl = safeRedirectPath(input.redirectTo)
         return c.redirect(ssoRequiredLoginPath(decision, { returnUrl }), 302)
+      }
+      // The deployment's domain fence, for a linked person too (`admitUser` applies it to the rest).
+      if (![input.email, user?.email].every(a => !a || emailDomainAllowed(config, a))) {
+        logger.info({ plugin: pluginId }, 'identity.signIn: email domain not allowed')
+        return refuse('email_domain_not_allowed')
       }
       if (!user && !mayClaimEmail(config, input.email, input.linkByEmail)) {
         // No link yet and no right to claim the address: `admitUser` would hand back or create

@@ -86,5 +86,12 @@ export const acceptInvitationRoute = defineRoute({
   path: '/api/invite/:token/accept',
   auth: 'session',
   response: sessionResponseSchema,
-  errors: [{ status: 404, code: 'not_found', when: 'no invitation has the token' }],
+  errors: [
+    { status: 404, code: 'not_found', when: 'no invitation has the token' },
+    {
+      status: 403,
+      code: 'email_domain_not_allowed',
+      when: 'the invited address is outside the domains ALLOWED_EMAIL_DOMAINS lists',
+    },
+  ],
 })

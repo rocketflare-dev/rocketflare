@@ -17,6 +17,7 @@ import { z } from 'zod'
 import { configSlice, type SliceConfig } from './config/build'
 import {
   blankAsUnset,
+  csvDomains,
   csvKeys,
   csvList,
   optionalBoolean,
@@ -101,6 +102,14 @@ const coreShape = (defaults: CoreConfigDefaults) => ({
   TENANCY_MODE: z.enum(['multi', 'single']).default('multi'),
   /** Who may create an account. */
   SIGNUP_MODE: z.enum(['open', 'invite_only', 'approval']).default('invite_only'),
+  /**
+   * The email domains that may sign in or be invited (`acme.com,acme.co.uk`), matched exactly on
+   * the part after `@`, case-insensitively: `acme.com` admits `a@acme.com`, never
+   * `a@eu.acme.com` (list each subdomain). Every login path refuses another domain before it
+   * admits, links or mints a session, and a magic link is never sent to one;
+   * `BOOTSTRAP_ADMIN_EMAILS` are admitted whatever their domain. Unset or blank: no restriction.
+   */
+  ALLOWED_EMAIL_DOMAINS: csvDomains,
   /** `enforce` wraps tenant-scoped work in a transaction with `set_config(..., true)`. */
   TENANT_SCOPE_MODE: z.enum(['off', 'enforce']).default('off'),
   /**

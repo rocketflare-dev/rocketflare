@@ -62,6 +62,25 @@ suites on vitest 4, §9 — never part of the gate).
   (`tenant_creation_counters`, no foreign key to `tenants`, pruned nightly), so deleting an
   organisation frees a place under the ceiling but not the day's creation: one account's daily
   agent allowance is bounded by `AGENT_TENANT_DAILY_COST_USD` × the ceiling × 2 at most.
+- **`ALLOWED_EMAIL_DOMAINS` (the email-domain fence)**, a comma list, unset = every domain. Set,
+  only an address whose domain (the part after the last `@`, lowercased) equals a listed one may
+  sign in, be admitted, be invited or accept an invitation; `acme.com` does not admit
+  `a@eu.acme.com`, so list each subdomain. An address in `BOOTSTRAP_ADMIN_EMAILS` always passes.
+  One check (`emailDomainAllowed`, `@rocketflare/kit-core/identity/admission`) runs at each door: a
+  magic-link request outside the fence mints and mails nothing and still answers 202; `admitUser`
+  refuses `email_domain_not_allowed` before anything else; the OAuth/OIDC callback and a plugin's
+  `identity.signIn` refuse every address they name (the asserted one and a linked account's) before
+  linking or admitting, redirecting to `/login?error=email_domain_not_allowed`. It is the outer
+  fence: an invitation, open sign-up, `admittedBy: 'idp'`, `OIDC_ADMIT_CLAIM` and
+  `OIDC_MANAGED_TENANCY` claims all sit inside it. `POST /api/invitations` answers 403
+  `email_domain_not_allowed`, a bulk invite skips the address with that reason, and accepting an
+  invitation sent before the fence is 403 too. With exactly one domain the sign-in redirect carries
+  a hint (Google `hd`, Microsoft `domain_hint`); the hint only picks the account, the server checks.
+  Google must also return an `hd` claim (its Workspace) in the list, since a consumer Google account
+  can carry a company address; Microsoft is checked on the email (UPN) alone. Known gaps: sessions
+  that exist when the fence is turned on stay until they end (revoke them from `/admin`); a generic
+  OIDC issuer has no standard hint, so only the server check applies; dev login and linking a
+  provider to the signed-in account are not fenced.
 - **Roles (D10).** The built-in `owner | admin | member` plus `support` (minted from `/admin`,
   visible to the customer), and any role the app declares (below); `users.isGlobalAdmin` is a
   platform flag. **Changing what a role can do — a cell, a condition, a field rule, a property, an

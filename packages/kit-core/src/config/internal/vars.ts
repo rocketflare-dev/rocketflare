@@ -69,3 +69,22 @@ export const csvList = z.preprocess(
       : (value ?? []),
   z.array(z.string().email())
 )
+
+/** One DNS name, lowercase, at least two labels: `acme.com`, `eu.acme.co.uk`. */
+const DOMAIN_NAME =
+  /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$/
+
+/**
+ * A comma-separated list of email domains, lowercase, a leading `@` dropped (`@acme.com, Acme.io`
+ * → `['acme.com', 'acme.io']`). Blank or absent is the empty list.
+ */
+export const csvDomains = z.preprocess(
+  value =>
+    typeof value === 'string'
+      ? value
+          .split(',')
+          .map(s => s.trim().toLowerCase().replace(/^@/, ''))
+          .filter(Boolean)
+      : (value ?? []),
+  z.array(z.string().regex(DOMAIN_NAME, 'a domain name, such as acme.com'))
+)

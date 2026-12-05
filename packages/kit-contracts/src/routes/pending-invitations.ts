@@ -32,5 +32,12 @@ export const inviteMemberRoute = defineRoute({
   body: ({ roles }: Roles) => inviteMemberRequestSchemaFor(roles.assignableRoleSchema),
   response: invitationSchema,
   status: [201],
-  errors: [{ status: 403, code: 'forbidden', when: 'the caller is a member, not an admin' }],
+  errors: [
+    { status: 403, code: 'forbidden', when: 'the caller is a member, not an admin' },
+    {
+      status: 403,
+      code: 'email_domain_not_allowed',
+      when: 'the address is outside the domains ALLOWED_EMAIL_DOMAINS lists',
+    },
+  ],
 })
