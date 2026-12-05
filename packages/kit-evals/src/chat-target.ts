@@ -13,16 +13,16 @@
 
 import { getPrompt } from '@rocketflare/kit-ai/prompts/internal/registry'
 import { conversationSchema } from '@rocketflare/kit-contracts/ai/chat'
-import type { EvalCase } from '@rocketflare/kit-contracts/ai/evals'
+import type { EvalCase, EvalContextDoc } from '@rocketflare/kit-contracts/ai/evals'
 import { withEvalScope } from '@rocketflare/kit-core/observability/internal/context'
 import { aguiFrames } from '@rocketflare/kit-testkit/fixtures/ai'
 import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { request } from '@rocketflare/kit-testkit/fixtures/request'
-import { createHarness, type Harness } from 'vitest-evals'
+import { createHarness, type Harness, type JsonValue } from 'vitest-evals'
 import type { Corpus } from './corpus'
-import { caseWorld, corpusWorld, seedHistory } from './fixtures'
+import { type CaseWorld, caseWorld, corpusWorld, seedHistory } from './fixtures'
 import { promptHash, spendSince, tenantSpend } from './spend'
-import { transcriptFromAgui } from './transcript'
+import { type TranscriptToolCall, transcriptFromAgui } from './transcript'
 
 export interface ChatHarnessOptions {
   /**
@@ -36,6 +36,42 @@ export interface ChatHarnessOptions {
    * corpus's facts here, so chat answers with them.
    */
   prepare?: () => Promise<void>
+  /**
+   * Seed the case's tenant before the turn (records, flags, a plan): runs once per case, after the
+   * tenant exists. What it answers is handed to `inspect`.
+   */
+  seed?: (world: CaseWorld, evalCase: EvalCase) => Promise<unknown>
+  /**
+   * Read the tenant back AFTER the turn, into `artifacts.inspected` — row counts that prove nothing
+   * was written, say. Gets what `seed` answered.
+   */
+  inspect?: (world: CaseWorld, seeded: unknown) => Promise<JsonValue>
+  /**
+   * Tools whose RESULTS are the evidence an answer must stand on, by name prefix (`crm_`). Their
+   * results join `artifacts.retrieved`, so the rubric and faithfulness judges grade the answer
+   * against what the model was shown, and are kept whole in `artifacts.evidence`.
+   */
+  evidence?: string
+}
+
+/** A tool result as a judge reads it in `retrieved`; `evidence` keeps the whole. */
+const EVIDENCE_DOC_CHARS = 12_000
+
+/** The calls of tools named `prefix…` that answered, as `retrieved` documents and whole results. */
+export function evidenceOf(
+  toolCalls: readonly TranscriptToolCall[],
+  prefix: string
+): { docs: EvalContextDoc[]; results: string[] } {
+  const calls = toolCalls.filter(
+    call => call.name.startsWith(prefix) && call.result && !call.isError
+  )
+  return {
+    docs: calls.map(call => ({
+      title: `${call.name} ${JSON.stringify(call.arguments)}`.slice(0, 200),
+      text: (call.result ?? '').slice(0, EVIDENCE_DOC_CHARS),
+    })),
+    results: calls.map(call => call.result ?? ''),
+  }
 }
 
 export function chatHarness(options: ChatHarnessOptions = {}): Harness<EvalCase, string> {
@@ -50,6 +86,7 @@ export function chatHarness(options: ChatHarnessOptions = {}): Harness<EvalCase,
       const world = options.corpus
         ? await corpusWorld(options.corpus, ['chat'])
         : await caseWorld(evalCase, ['chat'])
+      const seeded = options.seed ? await options.seed(world, evalCase) : undefined
       const before = options.corpus ? await tenantSpend(world.db, world.tenantId) : null
       const started = Date.now()
       const { events, conversationId } = await withEvalScope(async () => {
@@ -82,6 +119,7 @@ export function chatHarness(options: ChatHarnessOptions = {}): Harness<EvalCase,
       // tenant name, and "which prompt ran" must hash the same across cases.
       const prompt = (await getPrompt(world.db, testHost.units, world.tenantId, 'chat'))
         .effectiveText
+      const evidence = options.evidence ? evidenceOf(transcript.toolCalls, options.evidence) : null
       return {
         output: transcript.output,
         events: transcript.events,
@@ -93,7 +131,9 @@ export function chatHarness(options: ChatHarnessOptions = {}): Harness<EvalCase,
         },
         timings: { totalMs },
         artifacts: {
-          retrieved: transcript.retrieved,
+          retrieved: evidence ? [...transcript.retrieved, ...evidence.docs] : transcript.retrieved,
+          ...(evidence && { evidence: evidence.results }),
+          ...(options.inspect && { inspected: await options.inspect(world, seeded) }),
           promptKey: 'chat',
           promptHash: promptHash(prompt),
           conversationId,

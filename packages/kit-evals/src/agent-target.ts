@@ -37,15 +37,30 @@ import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { and, asc, eq } from 'drizzle-orm'
 import { createHarness, type Harness, type JsonValue } from 'vitest-evals'
-import { caseWorld } from './fixtures'
+import { type CaseWorld, caseWorld } from './fixtures'
 import type { RecordedDecisions } from './scoring'
 import { promptHash, tenantSpend } from './spend'
 import { transcriptFromRunEvents } from './transcript'
 
+export interface AgentHarnessOptions {
+  /**
+   * Seed the case's tenant before the run and answer the agent's INPUT (default: `evalCase.input`
+   * as it is) — for an agent whose input names rows (a deal id) that must first exist in the case's
+   * own tenant.
+   */
+  prepare?: (world: CaseWorld, evalCase: EvalCase) => Promise<unknown>
+  /**
+   * Read what the run left behind, once it settled, into `artifacts.observed` — for an agent whose
+   * verdict is a row rather than its output (one that parks on a person has no output at all).
+   */
+  observe?: (world: CaseWorld, evalCase: EvalCase, input: unknown) => Promise<JsonValue>
+}
+
 /** `agents` is the app's directory (`registry.ts` `agentDirectory`), handed in by the suite. */
 export function agentHarness(
   agentKey: AgentKey,
-  agents: AgentDirectory<AnyAgentDefinition>
+  agents: AgentDirectory<AnyAgentDefinition>,
+  options: AgentHarnessOptions = {}
 ): Harness<EvalCase, JsonValue | undefined> {
   return createHarness<EvalCase, JsonValue | undefined>({
     name: `rocketflare-agent:${agentKey}`,
@@ -53,6 +68,7 @@ export function agentHarness(
       const agent = agentOf(agents, agentKey)
       const world = await caseWorld(evalCase, [agent.meta.promptKey])
       const logger = loggerFor(world.cfg, { eval: evalCase.id })
+      const input = options.prepare ? await options.prepare(world, evalCase) : evalCase.input
       const started = Date.now()
       // One platform for the run, as the Workflow builds one per `run()` and shares it.
       const platform = testPlatform(world.env)
@@ -62,7 +78,7 @@ export function agentHarness(
           units: testHost.units,
           tenantId: world.tenantId,
           agentKey,
-          input: evalCase.input,
+          input,
           userId: world.userId,
         })
         const params = { runId: run.id, tenantId: world.tenantId }
@@ -134,6 +150,7 @@ export function agentHarness(
           promptKey: agent.meta.promptKey,
           promptHash: promptHash(prompt),
           decisions: decisions as unknown as JsonValue,
+          ...(options.observe && { observed: await options.observe(world, evalCase, input) }),
         },
       }
     },

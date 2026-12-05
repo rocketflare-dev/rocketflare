@@ -17,11 +17,21 @@ export interface DescribeCasesOptions<TOutput extends JsonValue | undefined> {
   cases: EvalCase[]
   /** Mean judge score a case must reach to pass (default 0.7). */
   threshold?: number
+  /**
+   * Skip on top of the suite-wide check (no model key): a suite that needs another key — a search
+   * API, a second provider — says so here and is skipped, not failed, without it.
+   */
+  skipIf?: () => boolean
+}
+
+/** The suite-wide skip, and the suite's own when it gives one. */
+export function caseSkip(skipIf?: () => boolean): () => boolean {
+  return () => skipEvals() || (skipIf?.() ?? false)
 }
 
 export function describeCases<TOutput extends JsonValue | undefined>(
   name: string,
-  { harness, judges, cases, threshold = 0.7 }: DescribeCasesOptions<TOutput>
+  { harness, judges, cases, threshold = 0.7, skipIf }: DescribeCasesOptions<TOutput>
 ): void {
   for (const evalCase of cases) {
     describeEval(
@@ -31,7 +41,7 @@ export function describeCases<TOutput extends JsonValue | undefined>(
         judgeHarness,
         judges: judges.filter(j => j.appliesTo?.(evalCase) ?? true),
         judgeThreshold: threshold,
-        skipIf: skipEvals,
+        skipIf: caseSkip(skipIf),
       },
       it => {
         it(evalCase.id, async ({ run }) => {

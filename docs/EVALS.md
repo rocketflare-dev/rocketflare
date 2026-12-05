@@ -17,8 +17,8 @@ make answers better or worse?** They run locally with `pnpm eval`, cost real tok
    the starter cases, which share vocabulary with their documents.
 3. `pnpm eval`. The first run takes a minute or two for the three starter suites (12 cases), and
    about $0.16 on the default Claude model plus the judge.
-4. Optional, to compare vendors: `FIREWORKS_API_KEY` and/or `GEMINI_API_KEY` in `.dev.vars`, then
-   `--provider fireworks|gemini` (and `--judge-provider`, see below).
+4. Optional, to compare vendors: `FIREWORKS_API_KEY`, `OPENAI_API_KEY` and/or `GEMINI_API_KEY` in
+   `.dev.vars`, then `--provider fireworks|openai|gemini` (and `--judge-provider`, see below).
 
 Only the model keys (Anthropic, Fireworks, Gemini), the embeddings key and the tracing keys are
 read from `.dev.vars`. A variable in the environment
@@ -203,14 +203,16 @@ pnpm eval                          # everything
 pnpm eval knowledge --case refund-window,not-covered
 pnpm eval agents --model claude-haiku-5-5 --judge-model claude-opus-5-5
 pnpm eval knowledge --provider gemini                      # gemini-2.5-flash as the target
+pnpm eval knowledge --provider openai                      # OpenAI's API, the kit's default model for it
 pnpm eval knowledge --provider fireworks --model accounts/fireworks/models/gpt-oss-120b
 pnpm eval knowledge --judge-provider gemini                # a non-Claude judge
 pnpm eval retrieval --rerank fireworks                     # retrieval with a reranker
 ```
 
-`--provider anthropic` (the default) is the resolver's platform tier. `fireworks` and `gemini`
-write a real, encrypted `ai_configs` row on each case's tenant (Fireworks through the kit's own
-`fireworks` preset, which is exactly what Settings → AI offers a tenant; Gemini as
+`--provider anthropic` (the default) is the resolver's platform tier. `fireworks`, `openai` and
+`gemini` write a real, encrypted `ai_configs` row on each case's tenant (Fireworks through the kit's
+own `fireworks` preset, which is exactly what Settings → AI offers a tenant; OpenAI as the `openai`
+provider at `https://api.openai.com/v1`; Gemini as
 `openai_compatible` at Google's OpenAI-compatible endpoint), so those runs also exercise the
 tenant-config tier. `--model` picks a model on that
 provider. Fireworks serverless availability varies by account, so pick one your key can call.
