@@ -281,6 +281,9 @@ jobs:
             m.replanted = { from: "0.51.4", at: "2026-12-04", legacyRole: "my_desk_app" }
             fs.writeFileSync(".rocketflare.json", JSON.stringify(m, null, 2) + "\n")
           '
+          # JSON.stringify spreads short arrays over lines; Biome keeps them on one, so the gate's
+          # lint would fail on a file only this step wrote.
+          pnpm exec biome format --write .rocketflare.json
           grep -q '"5743:5432"' apps/web/docker-compose.test.yml
           # An app's edits to a kit package, made directly: one file changed and one added. kit:verify
           # names both and exits 0, and kit-tools' own verify test agrees over this copy.
