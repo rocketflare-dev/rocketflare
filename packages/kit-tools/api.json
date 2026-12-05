@@ -220,9 +220,12 @@
       "deleteIngestedDocument": { "hash": "6d6fdc8a0cbf", "refs": ["@rocketflare/kit-sdk/types#PluginContext"], "deprecated": {"use":"deleteIngestedDocument","since":null} },
       "domainIdProblem": "6175b57c5526",
       "durableObject": "@rocketflare/kit-sdk/events#durableObject",
+      "emailButton": "fced1d3329df",
       "emailCtx": "@rocketflare/kit-sdk/email#emailCtx",
       "emailLocalPart": "88e09c945565",
+      "emailShell": "@rocketflare/kit-sdk/email#emailShell",
       "emailSubaddress": "b279363ede5d",
+      "escapeHtml": "88e09c945565",
       "escapeLike": "88e09c945565",
       "eventBinding": "@rocketflare/kit-sdk/agent-runs#eventBinding",
       "eventCtx": "@rocketflare/kit-sdk/emit#eventCtx",
@@ -1815,9 +1818,12 @@
       "EmailCtx": { "hash": "179f871219d4", "refs": ["@rocketflare/kit-sdk/jobs#BackgroundMethods","@rocketflare/kit-sdk/types#PluginContext"] },
       "EmailHandler": { "hash": "09a735ee0bd4", "refs": ["PluginEmailMessage","kit-core/./email/internal/inbound#EmailHandler"] },
       "PluginEmailMessage": { "hash": "8cb34eb34839", "refs": ["@rocketflare/kit-contracts/registry/registry#RegisteredEmailMessage","kit-core/./platform/types#InboundEmail"] },
+      "emailButton": "fced1d3329df",
       "emailCtx": { "hash": "cae2e1939d97", "refs": ["EmailContext","EmailCtx"] },
       "emailLocalPart": "88e09c945565",
-      "emailSubaddress": "b279363ede5d"
+      "emailShell": { "hash": "9675344c7579", "refs": ["kit-core/./config#CoreConfig"] },
+      "emailSubaddress": "b279363ede5d",
+      "escapeHtml": "88e09c945565"
     },
     "@rocketflare/kit-sdk/emit": {
       "AgentEventBinding": { "hash": "56fa62edefd0", "refs": ["EventName","EventPayload"] },

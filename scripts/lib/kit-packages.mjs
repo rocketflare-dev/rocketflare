@@ -1478,6 +1478,7 @@ export const INTERNAL_ENTRIES = Object.freeze({
     // Dispatch: jobs, crons, events, email, realtime, storage, flags, the per-tenant task runner.
     'email/internal/inbound',
     'email/internal/email-address',
+    'email/internal/layout',
     'jobs/internal/consumer',
     'jobs/internal/scheduled',
     'events/internal/emit',

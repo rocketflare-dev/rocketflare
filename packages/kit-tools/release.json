@@ -561,7 +561,7 @@
     "kit-core": {
       "name": "@rocketflare/kit-core",
       "version": "0.52.3",
-      "digest": "3139eed05f15e138136c66495036790616b7f5dec74213a8161f8383e4512a97",
+      "digest": "cac1f0583b2d5c76b6e5fdadd9256d2bf195401372adf451ca2dbb1327530211",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@hono/zod-validator": "0.9.1",
@@ -582,7 +582,7 @@
       "files": {
         "CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
         "README.md": "9055c82fa2d8b3aaaa5ac65ec3406e3b15860709ff89799f50db157719a94289",
-        "package.json": "743ec338e09996367804ae1945dae31a2cfd2e8ebf0d2c2d5ed4512867a65ffd",
+        "package.json": "88a2f69172fb66d4f949478e4ad18695ae0433d760be1561dede4765311eac4e",
         "src/activity/activity-record.ts": "d1279037155c4ce9adbcf9b44f0625478c4605adb8e16c749a0f561c7fdad335",
         "src/activity/activity.ts": "31a09ad793ee3008ff5ac90734f5fadd8ccd6565dd1bb9182c9100d83eb7da78",
         "src/activity/internal/activity-writer.ts": "b5ea7f9acc3880281cb659635c95cd3cb4027dcf0b327911ecf9fd5fb7c88acf",
@@ -609,8 +609,9 @@
         "src/email/email-send.ts": "5f949bd1b50ce3f9b93cf8e3ed97f06f675c4d9744e3692cfc787cccb9900430",
         "src/email/internal/email-address.ts": "b64723b2fc1d3e1207c4a5fd706c14654365cedd0968bdae6e1f8627c49ac587",
         "src/email/internal/inbound.ts": "da1d67a9b502325dac903fdfac52e0081a5dfa778bb1f3b666487a4228217643",
+        "src/email/internal/layout.ts": "232d2ea633ee1a46d2643337e786d0c64a895bf38fd20bb5bf2f88ae23e0a55e",
         "src/email/mailbox.ts": "de4c942019a3498c7df5ae022d9b8211707aedd38adc598c5d4a79aee4c971ff",
-        "src/email/outbound.ts": "84f5ca37d268e2e008125fe1324e02ca871dbff719c0b7c21abf4e84777d3c1c",
+        "src/email/outbound.ts": "176fe1125fc1b37d2d333f7df4d1bae13bd8c42b1677817d0ecad14121d77261",
         "src/events/event-deliver.ts": "370182a8fa03db7091cf2cd06b81990d78534e46b515d3df9e048a38432636a4",
         "src/events/internal/emit.ts": "f5d22309b1226255f4a4e23b02194399c9992b54081caf6fc6f068a32f992467",
         "src/events/internal/subscribers.ts": "82ba86c20a75eec9a0fea7fc9d2d446ee1129fefc134d766d878ce1f7ab9d89a",
@@ -885,6 +886,7 @@
         "tests/config/deployment-features.test.ts": "a686974c7fc5cc4d3de2d4f1b5ccd5f1a65a1dff1e2d0a58c238579cdf01b269",
         "tests/config/dispatch-bindings.test.ts": "431106ee735686333f1a5fc1f7b142b25bf3a68a45f20f09f0d5c1bed99e5769",
         "tests/config/domain-roles.test.ts": "a06aeb77d8f3dd1916814290fc473239ec9cbf83e341bc2b6e648ce611961400",
+        "tests/config/email-layout.test.ts": "af27fce5681058084d27b26fd30cb7b9af890fc3df4097da4904a903e2642bad",
         "tests/config/enqueue-behaviour.test.ts": "e7d2ade3005897fdf35539166d984dbd41dfd6f2bc54c1f951c9f9771481bc08",
         "tests/config/env-schema.test.ts": "b5a62161f22f96b4f226ded44ecb68a19a2e0ad054f4826563528ae00bb232b1",
         "tests/config/event-names-registry.test.ts": "e2169ee1457c6fffd6985f9457a56ad2e03065a770f92c7c881f2b68cf5d86d6",
@@ -1080,7 +1082,7 @@
     "kit-sdk": {
       "name": "@rocketflare/kit-sdk",
       "version": "0.52.3",
-      "digest": "9a1b31ed6e75fa2ce5494a21ab70d07c2fed12160f1da85e3e37e809046dc039",
+      "digest": "d48c11f8c7f2c23fe7a5cce7f279c851ca3fe383ca9ac1cc3918d1935ce09b1c",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "hono": "4.13.16",
@@ -1106,7 +1108,7 @@
         "src/chat.ts": "bd46c0859d284649500d8bad2f61c7c870e2468c21f4a66325444e0ca832300c",
         "src/db.ts": "1f12ce0b52e6ecee828e71f737c1f92e4453cca7a931a8923a79fedf54285f28",
         "src/domain.ts": "3468919858c255f364b4a70f8e33e5bb20174a83359fb3a15b1e84d6d8f6d4ac",
-        "src/email.ts": "5cabe963d744ec0a03de91923ec021e6947157817851cb82c4e836b5d4c1afbe",
+        "src/email.ts": "b0974f56aa0d5edebcdc4a96f3df3f4193d0526f14c782bd2a025409b7ac2903",
         "src/emit.ts": "2d5aa82910b62321fc77752fa55b0c20ecec2d390799a870e5390a6b4348e683",
         "src/errors.ts": "1fb974293d80a9b4b594264b3165ce0f3ad1001b5f4f75e998af306480e979d5",
         "src/events.ts": "9f1275e92c630b8b1ee0503eecefc25101a5f2d5acb228cedf028e0332958507",
@@ -1286,7 +1288,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "0.52.3",
-      "digest": "329d13f678b2313ba9308c230738a9fbe42413eb889fc96a4cbc6ee2811e875e",
+      "digest": "22cc1dbf1346c8946292818c98b2358028a899a12254a7f3e7ae5f7aa68bd5b5",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1307,7 +1309,7 @@
       "files": {
         "CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
         "README.md": "8431fe1e330333902b66d439e99aef90b0c9b83194d117e9ad4f0333412c9acb",
-        "api.json": "d8c45f009fe9fcb30a4533b2b1169e1abc60c54d8ee459775b5150d7fe703998",
+        "api.json": "b30cae6386672fbd18c74d10dec23ea61397a0d79097a7a622584b079c39015f",
         "bin/bootstrap.mjs": "ddd1c9df938b438b8638d3655760843f81e16c29834d7e544de126ba92720fa8",
         "bin/bootstrap.sh": "e2c77f9e93c677c25b0ec27c847f733dc49cfd34070bcd87df69886b299e22dd",
         "bin/bundle.mjs": "0dd8fa5fb1430e867cb53beaaa72b2677ba81f2d552fdcb50a31e153d35db8a4",

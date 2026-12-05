@@ -160,9 +160,12 @@ export type {
 } from '@rocketflare/kit-sdk/email'
 export {
   EMAIL_CATCH_ALL,
+  emailButton,
   emailCtx,
   emailLocalPart,
+  emailShell,
   emailSubaddress,
+  escapeHtml,
 } from '@rocketflare/kit-sdk/email'
 export type {
   AgentEventBinding,

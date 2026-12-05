@@ -1185,6 +1185,11 @@ inbound email handler is still typed against Cloudflare's `ForwardableEmailMessa
   `pnpm provision` does not onboard a Cloudflare sending domain (by hand; `email verify` only checks
   the binding), and `wrangler dev` simulates the binding, so under `cloudflare` the link is not
   logged locally.
+- **A unit's own email** uses the kit's layout: `emailShell(ctx.config, subject, bodyHtml)` (the
+  app's name above, "Sent by …" below), `emailButton(url, label)` and `escapeHtml` from
+  `@rocketflare/kit-sdk/email` (and `@/plugins/api`), the same functions the kit's templates use
+  (kit-core `email/internal/layout.ts`). The body is the unit's: it escapes what it puts in. It
+  is sent as an `email.send` job (`ctx.enqueue`), never inline.
 - **Storage (D23)**: the `StorageService` seam, `platform.storage` (the `FILES` R2 binding on
   Cloudflare; §5 "The platform seam"). Keys are
   `tenants/<tenantId>/<scope>/<uuid>-<name>`. The `files` table is the immutable index and the only
