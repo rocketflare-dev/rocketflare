@@ -79,11 +79,14 @@ Done when: merged before the pilot's loop starts (Stage 5).
 3. On a branch in the app, run `/rf-upgrade` to 0.52.4: plan, `--apply`, the manual decisions,
    then the app's gate. Fix each upgrader defect in the kit (on `0.52`; also on `main` if the
    1.0 upgrader shares it), with a fragment.
-4. **[owner]** Deploy the upgrade as an ordinary 0.x release, staging first, then production.
-   This keeps a replant problem separate from an upgrade problem, and production starts the
-   replant on 0.52's schema.
+4. No deploy (the owner, 2026-12-05): the pilot works locally. The replant starts from the
+   upgrade branch, against the local development database.
 
-Done when: the app runs 0.52.4 in production and its gate is green.
+Done when: the app's gate is green on 0.52.4. **Done 2026-12-05**: seven local commits on the
+app's upgrade branch, its gate green, `db:generate` and `db:check` clean. The faults it found
+in the kit's tooling were triaged against the 1.0 tooling: those 1.0 shares are fixed on
+`kit/1.0-phase-b`; those only the 0.x upgrader has are not fixed, since every remaining copy is
+on 0.51.4 or later and reaches 1.0 by replanting.
 
 ## Stage 5: replant the pilot app [owner go-ahead; no production database touched without a further yes]
 
@@ -92,19 +95,22 @@ Follow `docs/REPLANT.md`, the `rf-replant` skill and `docs/replant/database.md`.
 1. From a workbench clone of the kit at `main`: `check`, then `/rf-replant <app>`. Phases 0 to
    3 run as plans, then `--apply`. Then the loop item by item (analytics, the three app-owned
    plugins, any own code in kit folders), then `finish`.
-2. The database, on a Neon branch of production: parity before, the role rename (open
+2. The database, locally (the owner, 2026-12-05: no deploy, no production branch for the
+   pilot): parity before, the role rename (open
    question 14), `db:generate`, `db-check`, migrate, parity after, then a rollback test. Check
    what was never verified: whether Neon's owner role may rename a role, how a branch inherits
    roles, and `TENANT_SCOPE_MODE=enforce` if the app runs it.
-3. **[owner]** Deploy to staging and use it. Then hand over (`refresh --apply`,
-   `git merge -s ours main`); the owner merges, and production follows on the owner's word.
+3. Run the app locally and use it (`pnpm dev`), every plugin included. The hand-over
+   (`refresh --apply`, `git merge -s ours main`), a staging deploy and production wait for
+   the owner's word. The Neon checks (owner role renaming a role, branch inheritance) stay
+   unverified until a copy is replanted against a real Neon branch.
 
 - A finding that is the kit's fault is fixed by a PR on `main`, with a fragment.
 - If the inventory shows the import rewriter or `plugin add` at a new major left unproven, B
   is replanted as a second pilot before Stage 7.
 
 Done when: B4 §7.4 acceptance passes; parity before equals parity after; the rollback was
-tried; the app's gate is green on 1.0; staging is healthy with every plugin working.
+tried; the app's gate is green on 1.0; it runs locally with every plugin working.
 
 ## Stage 6: seams from the heavy copies [maintainer → owner decides]
 
