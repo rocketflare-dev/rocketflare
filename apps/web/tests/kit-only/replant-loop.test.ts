@@ -22,7 +22,11 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { main as finish } from '../../../../scripts/replant/finish.mjs'
-import { ownedIds, selectItemTests } from '../../../../scripts/replant/item-tests.mjs'
+import {
+  ownedIds,
+  roleLinesChanged,
+  selectItemTests,
+} from '../../../../scripts/replant/item-tests.mjs'
 import { knownObsolete } from '../../../../scripts/replant/known-obsolete.mjs'
 import { main as next } from '../../../../scripts/replant/next.mjs'
 import { alsoProblem, closeProblem, main as done } from '../../../../scripts/replant/next-done.mjs'
@@ -887,6 +891,29 @@ describe('replant done: the kit tests an item brings into the gate', () => {
       'apps/web/tests/config/roles-table.test.ts',
       'packages/kit-core/tests/api/role-rules-reads.test.ts',
     ])
+    // kit.ts also carries the database and the platform: a change there that is not about roles
+    // selects no roles suite.
+    write(
+      w.wt,
+      'apps/web/src/kit.ts',
+      'export const kit = { database: openDatabase(env, schema, { instrument }) }\n'
+    )
+    expect(roleLinesChanged(w.wt, 'apps/web/src/kit.ts')).toBe(false)
+    expect(
+      selectItemTests(w.wt, {
+        changed: ['apps/web/src/kit.ts'],
+        ownedBefore: ['kit-core'],
+        ownedNow: ['kit-core'],
+        roleChange: f => roleLinesChanged(w.wt, f),
+      }).web
+    ).toEqual([])
+    write(
+      w.wt,
+      'apps/web/src/kit.ts',
+      "export const kit = { roles: withCells({ member: ['x'] }) }\n"
+    )
+    expect(roleLinesChanged(w.wt, 'apps/web/src/kit.ts')).toBe(true)
+    git(w.wt, 'checkout', '--', 'apps/web/src/kit.ts')
     expect(
       selectItemTests(w.wt, {
         changed: ['apps/web/src/api/routes/health.ts'],
