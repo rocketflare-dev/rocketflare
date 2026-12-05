@@ -47,6 +47,7 @@ import {
   checkActorRule,
   formatActorBaseline,
   measureActorRule,
+  pluginBarrelProblem,
   readActorBaseline,
   updatedActorBaseline,
 } from './lib/kit-actor-rule.mjs'
@@ -121,6 +122,8 @@ function main(argv) {
   const actorRule = () => {
     const baseline = readActorBaseline(ROOT)
     const measure = measureActorRule({ repoRoot: ROOT })
+    const barrel = pluginBarrelProblem(measure)
+    if (barrel) measure.problems = [...measure.problems, barrel]
     return { baseline, measure, check: checkActorRule(measure, baseline) }
   }
   if (args.has('--json')) {

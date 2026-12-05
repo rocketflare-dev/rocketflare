@@ -106,6 +106,12 @@ export interface ActorCheck {
 
 export function readActorBaseline(repoRoot?: string): string[]
 export function formatActorBaseline(lines: readonly string[]): string
+/** The shell barrel whose own functions the rule must judge. */
+export const PLUGIN_BARREL_FILE: string
+/** A problem when none of the shell barrel's own functions was judged, else null. */
+export function pluginBarrelProblem(measure: {
+  functions: readonly { file: string; judged: boolean }[]
+}): string | null
 export function checkActorRule(
   measure: Pick<ActorMeasure, 'stale' | 'problems'> & {
     functions: readonly Pick<JudgedFunction, 'file' | 'name' | 'judged' | 'fails'>[]

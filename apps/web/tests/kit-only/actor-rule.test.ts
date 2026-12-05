@@ -7,19 +7,17 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, describe, expect, it } from 'vitest'
 import {
   actorLineKey,
   checkActorRule,
   DEPRECATED_REASON,
   judgeFunctions,
-  measureActorRule,
-  readActorBaseline,
+  PLUGIN_BARREL_FILE,
+  pluginBarrelProblem,
   updatedActorBaseline,
 } from '../../../../scripts/lib/kit-actor-rule.mjs'
 import { loadTypeScript } from '../../../../scripts/lib/ledger-hash.mjs'
-
-const REPO_ROOT = path.resolve(__dirname, '../../../..')
 
 type Exemption = { file: string; name: string; kind: string; reason: string }
 
@@ -240,31 +238,17 @@ describe('the baseline only shrinks', () => {
 })
 
 // ---------------------------------------------------------------- this checkout
+// The checkout itself is held by `pnpm kit:boundaries` (the kit-checks job, and `pnpm ci:local`),
+// which builds the program once; building it again here took ~6 s idle and timed out under load.
 
-describe('this checkout', () => {
-  let measure: ReturnType<typeof measureActorRule>
-  beforeAll(() => {
-    measure = measureActorRule({ repoRoot: REPO_ROOT })
+describe('pluginBarrelProblem', () => {
+  const fn = (file: string, judged: boolean) => ({ file, name: 'f', judged, fails: false })
+  it('passes when one of the shell barrel’s own functions was judged', () => {
+    expect(pluginBarrelProblem({ functions: [fn(PLUGIN_BARREL_FILE, true)] })).toBeNull()
   })
-
-  it('has no public function without an actor beyond its baseline, and no stale line', () => {
-    const check = checkActorRule(measure, readActorBaseline(REPO_ROOT))
-    expect(check.failures).toEqual([])
-    expect(check.fixed).toEqual([])
-  })
-
-  it('has no stale or unconfirmed exemption', () => {
-    expect(measure.stale).toEqual([])
-    expect(measure.problems).toEqual([])
-  })
-
-  it("judges the plugin barrel's own functions, not only the packages'", () => {
-    const own = measure.functions.filter(
-      (f: { file: string }) => f.file === 'apps/web/src/plugins/api/index.ts'
-    )
-    expect(own.find((f: { name: string }) => f.name === 'searchKnowledge')).toMatchObject({
-      judged: true,
-      fails: false,
-    })
+  it('names the barrel when none of its functions was judged', () => {
+    expect(
+      pluginBarrelProblem({ functions: [fn(PLUGIN_BARREL_FILE, false), fn('x.ts', true)] })
+    ).toContain(PLUGIN_BARREL_FILE)
   })
 })

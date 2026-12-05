@@ -100,7 +100,8 @@ describe('the app’s domains', () => {
   it('claim in a UI half no edge their server half lacks', () => {
     for (const ui of APP_DOMAIN_UIS as readonly { id: string; dependsOn?: readonly string[] }[]) {
       const server = domains.find(d => d.id === ui.id)
-      for (const id of ui.dependsOn ?? []) expect(server?.dependsOn, `${ui.id} → ${id}`).toContain(id)
+      for (const id of ui.dependsOn ?? [])
+        expect(server?.dependsOn, `${ui.id} → ${id}`).toContain(id)
     }
   })
 

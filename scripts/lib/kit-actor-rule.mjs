@@ -542,6 +542,19 @@ export function formatActorBaseline(lines) {
   ].join('\n')}\n`
 }
 
+/** The shell barrel whose own functions the rule must judge, beside the packages'. */
+export const PLUGIN_BARREL_FILE = 'apps/web/src/plugins/api/index.ts'
+
+/**
+ * A problem when the measure judged none of the shell barrel's own functions: the rule would then
+ * pass while blind to `@/plugins/api`. `kit:boundaries` adds it to the exemption problems.
+ */
+export function pluginBarrelProblem(measure) {
+  return measure.functions.some(f => f.file === PLUGIN_BARREL_FILE && f.judged)
+    ? null
+    : `the actor rule judged none of ${PLUGIN_BARREL_FILE}'s own functions: check PLUGIN_ENTRIES`
+}
+
 /**
  * The rule against its baseline: `failures` (judged, failing, not on the baseline), `fixed`
  * (baseline lines that no longer fail), `stale` exemptions and exemption `problems`.
