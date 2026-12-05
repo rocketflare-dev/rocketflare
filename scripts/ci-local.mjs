@@ -305,7 +305,8 @@ const LEAKS =
 function cleanEnv() {
   const env = {}
   for (const [k, v] of Object.entries(process.env)) {
-    if (LEAKS.test(k)) continue
+    // TEST_LATENCY_FACTOR is the kit's own knob for a slow machine (it only raises limits).
+    if (LEAKS.test(k) && k !== 'TEST_LATENCY_FACTOR') continue
     env[k] = v
   }
   // pnpm puts this checkout's node_modules/.bin first on PATH; a worktree resolves its own.
@@ -522,8 +523,8 @@ function printSummary(results, totalMs) {
       if (onlyTimeouts(r.lines)) {
         console.log(
           `  (only time limits, no assertion: on a busy machine — other test runs on the shared ` +
-            `test server, fewer cores — run it alone: \`pnpm ci:local ${r.job.id}\`. A test ` +
-            `that is slow alone is a defect to fix, not a limit to raise.)`
+            `test server, fewer cores — run it alone: \`pnpm ci:local ${r.job.id}\`, or with ` +
+            `TEST_LATENCY_FACTOR=2. A test that is slow on an idle machine is a defect to fix.)`
         )
       }
     }

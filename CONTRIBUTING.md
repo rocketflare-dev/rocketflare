@@ -194,7 +194,8 @@ recipes) or `.github/workflows/`, and after a change that made one job fail.
 - **A busy machine**: the jobs share this machine and the shared test server with whatever else
   runs on them; three at once beside another checkout's test run took 5 s test limits on tests
   that take 0.2 s alone. The summary says when a job failed on time limits alone: run that job
-  by itself before reading it as a regression.
+  by itself, or with `TEST_LATENCY_FACTOR=2` (passed through to every job; it only raises the
+  limits), before reading it as a regression.
 - **Not run**: `evals.yml` (real models, a labelled pull request only: `pnpm eval`) and
   Blacksmith's "Proof" check, which is not a workflow in this repository.
 
