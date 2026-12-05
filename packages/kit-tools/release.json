@@ -4,7 +4,7 @@
   "hash": "sha256",
   "kit": {
     "name": "rocketflare",
-    "version": "0.52.3"
+    "version": "0.52.4"
   },
   "packages": {
     "kit-agents": {
