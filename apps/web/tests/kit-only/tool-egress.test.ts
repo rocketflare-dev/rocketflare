@@ -111,6 +111,10 @@ describe('plugin check — egress', () => {
     ])
     expect(problems[0]?.fix).toMatch(/send your data outside your organisation/)
     expect(problems[0]?.fix).toMatch(/Never default it to false/)
+    // The 0.x upgrader's `--decide tool-egress` is retired: the fix names no command a copy lacks,
+    // and says to follow the handler's calls into other units.
+    expect(problems[0]?.fix).not.toMatch(/--decide/)
+    expect(problems[0]?.fix).toMatch(/into another unit too/)
   })
 
   it('reads every plugin statically when the value check could not run', () => {

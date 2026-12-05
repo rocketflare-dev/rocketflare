@@ -1270,7 +1270,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "0.52.3",
-      "digest": "5bd25e6702e0334db4c066a7381972a7a9af657b25a08a3e09038e85fd232130",
+      "digest": "4b09b1c86e8dfe18f62657ad689558da9e292b3da6842a0d41acea7985f4ef3e",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1393,7 +1393,7 @@
         "src/plugins/internal/examples-lib.d.mts": "fd16e6e6b12659d470afa17212fe6c9bf0c8e7a5a20f5f7499ea04310c55da39",
         "src/plugins/internal/examples-lib.mjs": "cbf41a5763dd6e1f39f7ad512a399f98efdcf7ea0436affd6d908ca3cc6046b8",
         "src/plugins/internal/plugin-lib.d.mts": "0922d7abbd30abe1c0cdad044bf553ddfd3e56b74f47ec5063df10c5c05c8049",
-        "src/plugins/internal/plugin-lib.mjs": "d7bed9f87f5fa5f64298a9579d39cfd5bc09aa380cd81ec8be7f03032c0ecaa5",
+        "src/plugins/internal/plugin-lib.mjs": "45f64f7835d5bd8862935240b3a47370f35d9faac4f6e174d0b983f07a246549",
         "src/plugins/internal/surface.d.mts": "04c7a019aef22b9996f4415c5d0857b74600a25553db80fc807cf0bbfd3b001d",
         "src/plugins/internal/surface.mjs": "9ab1e6532e238aff91544ad9f4cfbb774ed154c93617a4a7db4db36a0cc4bb84",
         "src/plugins/internal/units.d.mts": "b1d7e4671a218fd99bc5b57adf47e063f16ed1570dd8584248e6879e0805929f",
