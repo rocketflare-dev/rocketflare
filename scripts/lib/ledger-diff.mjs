@@ -16,7 +16,8 @@
  * **The rules**, per public row changed since the ref (a kit-internal row is listed and free: one
  * lockstep version covers every package):
  *
- * - added (or kit-internal → public): free;
+ * - added (or kit-internal → public): free of a declaration, but a minor: a patch release that
+ *   adds a public row, or deprecates one, is refused (semver; at PR time a note says so);
  * - hash changed: a fragment's `exports` names it `compatible` or `breaking`;
  * - removed (or public → kit-internal): a fragment names it `removed`;
  * - `breaking` and `removed` only for a row deprecated in the released ledger at the ref (or, for
@@ -360,11 +361,42 @@ export function checkExports({ diff, declarations, sinceOf, ref, refVersion, nex
       }
     }
   }
+  // Semver: a release that adds to the public surface, or deprecates part of it, is a minor.
+  const additions = diff.changes
+    .filter(c => c.kind === 'added' && c.tier === 'public')
+    .map(c => c.key)
+  const deprecated = diff.deprecations
+    .filter(d => d.tier === 'public')
+    .map(d => (d.member ? `${d.key} member ${d.member}` : d.key))
+  if (refVersion && (additions.length > 0 || deprecated.length > 0)) {
+    const minor = `${major(refVersion)}.${Number(refVersion.split('.')[1]) + 1}.0`
+    const what = [
+      additions.length > 0 ? `adds ${additions.length} public export(s): ${additions.join(', ')}` : '',
+      deprecated.length > 0
+        ? `deprecates ${deprecated.length} public export(s): ${deprecated.join(', ')}`
+        : '',
+    ]
+      .filter(Boolean)
+      .join('; and ')
+    if (nextVersion && isPatchOf(nextVersion, refVersion)) {
+      problems.push(
+        `${nextVersion} is a patch release, but it ${what} since ${ref}: a release that adds to the public surface or deprecates part of it is a minor — release ${minor} (or later) instead`
+      )
+    } else if (!nextVersion) {
+      notes.push(`this ${what} since ${ref}, so the release that ships it must be ${minor} or later`)
+    }
+  }
   const internal = diff.changes.filter(c => c.tier !== 'public')
   if (internal.length > 0) {
     notes.push(`${internal.length} kit-internal row(s) changed: no promise, listed only`)
   }
   return { problems, notes }
+}
+
+/** `1.0.1` against `1.0.0`: the same major and minor, a later patch. */
+function isPatchOf(next, ref) {
+  const [a, b] = [next, ref].map(v => v.split('.').map(Number))
+  return a[0] === b[0] && a[1] === b[1] && a[2] > b[2]
 }
 
 // ---------------------------------------------------------------- the output
