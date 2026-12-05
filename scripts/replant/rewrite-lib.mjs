@@ -48,6 +48,8 @@ export const ITEM_KINDS = Object.freeze({
     'the name is kit-internal in 1.0 (another kit package may import it, an app may not): climb the ladder (the public form through the injected context, a seam, then copy-out, patch or eject)',
   private:
     'the name lives in a module of a sealed package that no entry exports, or is no longer exported at all: use its public form if the item names one, else climb the ladder',
+  moved:
+    "the kit file moved in 1.0 to a place no package entry exports (a script into a package's `bin/`): import the name from the file the item names, by its path, as 1.0's own tests do, or carry what the import was for another way",
   gone: 'no 1.0 module exports the name: use what replaced it (named on the item when the design or the API table names it), or move the code that needed it',
   'app-added-to-kit-module':
     'the copy added this name inside a kit file, and its own code imports it from there: move the symbol to the app file the item names (with the edit that added it), then point this import at it',
@@ -619,7 +621,27 @@ export function rewriteSource({ file, oldFile, text: original, ctx }) {
             }
           )
         } else {
-          lineItem('gone', name, `${kitPath} did not export \`${name}\` at the pin`)
+          // The moved-file map before "gone": a kit file the symbol map does not cover (a script)
+          // may have moved whole, its names with it.
+          const rec = ctx.maps.paths[kitPath]
+          if (rec?.file && rec.file !== kitPath) {
+            lineItem(
+              'moved',
+              name,
+              `${kitPath} moved to ${rec.file} in 1.0: import \`${name}\` from there`,
+              { movedTo: rec.file, candidates: [`${rec.file}#${name}`] }
+            )
+          } else if (ctx.maps.symbols[kitPath]) {
+            lineItem('gone', name, `${kitPath} did not export \`${name}\` at the pin`)
+          } else {
+            lineItem(
+              'gone',
+              name,
+              rec
+                ? `${kitPath} has no 1.0 home, and the replant's symbol map does not cover it: find where \`${name}\` went`
+                : `${kitPath} is not a kit module the replant's maps know: find where \`${name}\` went`
+            )
+          }
         }
         keep()
         continue

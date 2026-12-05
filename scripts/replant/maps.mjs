@@ -8,6 +8,8 @@
  * the pin to the target, checked against the layout, the layout winning where its path exists in
  * 1.0. Each kit file's homes (two for a split file), with what the first home is in 1.0: a sealed
  * package module and its tier, a scaffold file, or nothing.
+ * The kit's scripts (`scripts/`) are mapped by path too (1.0 moved many into a package's `bin/`), not
+ * by name: the rewriter names their new place before calling a name gone.
  *
  * **The symbol map** is built from the sources, never from name guessing. The pin's modules are
  * parsed (`createExportReader`, oxc) in a tree extracted from git, so every export is followed to
@@ -48,7 +50,7 @@ const posix = path.posix
 const KIT_ROOT = path.resolve(import.meta.dirname, '../..')
 
 /** Bumped when the maps' shape or rules change: a cached map of another format is rebuilt. */
-export const MAPS_FORMAT = 1
+export const MAPS_FORMAT = 2
 
 /** A module file: what an import can name and the export reader can parse. */
 export const CODE_FILE = /\.(?:[cm]?[jt]sx?)$/
@@ -655,7 +657,7 @@ export function buildMaps({ kitDir = KIT_ROOT, pin, target, layout }) {
     const problems = []
     for (const old of [...kitPin.keys()].sort()) {
       if (isKitOnly(old)) continue
-      if (!old.startsWith('apps/') && !old.startsWith('packages/')) continue
+      if (!/^(?:apps|packages|scripts)\//.test(old)) continue
       const { home, list } = homesOf(old)
       const first = list[0] ?? null
       const stub = first ? stubOf(first) : null
@@ -670,6 +672,9 @@ export function buildMaps({ kitDir = KIT_ROOT, pin, target, layout }) {
         ...(!first && GONE_MODULES[old] ? { replacement: GONE_MODULES[old] } : {}),
       }
       paths[old] = record
+      // A script's path is mapped (it may have moved into a package's `bin/`), never its names:
+      // the symbol map is the packages' public surface.
+      if (old.startsWith('scripts/')) continue
       if (!CODE_FILE.test(old) || DECLARATION_FILE.test(old) || TEST_FILE.test(old)) continue
       let exps
       try {

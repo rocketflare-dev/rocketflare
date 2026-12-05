@@ -74,6 +74,7 @@ const PIN_TREE: Tree = {
   'apps/web/src/db/schema/kit.ts': 'export const tenants = {}\n',
   'apps/web/tests/kit/integration.ts': 'export function setupTestDatabase() {}\n',
   'apps/web/src/ui/App.tsx': 'export const App = () => null\n',
+  'scripts/release-check.mjs': 'export function gatedDecision() {}\n',
 }
 
 const pkg = (name: string, exports: Record<string, string>) =>
@@ -138,6 +139,7 @@ const TARGET_TREE: Tree = {
   'apps/web/src/plugins/api/index.ts': 'export const requestCtx = () => null\n',
   'apps/web/src/db/schema/kit.ts': "export * from '@rocketflare/kit-sdk/schema-symbols'\n",
   'apps/web/src/ui/App.tsx': 'export const App = () => null\n',
+  'packages/kit-tools/bin/release-check.mjs': 'export function gatedDecision() {}\n',
   'docs/ledger/kit-core.json': JSON.stringify({
     rows: {
       'kit-core/./roles#seesAllRows': { kind: 'function', tier: 'public', hash: 'h1', refs: [] },
@@ -163,6 +165,7 @@ const LAYOUT: Record<string, string | string[]> = {
   [`${S}/format.ts`]: 'packages/kit-core/src/format.ts',
   'packages/shared/src/pagination.ts': 'packages/shared/src/pagination.ts',
   'apps/web/tests/kit/integration.ts': 'packages/kit-testkit/src/integration.ts',
+  'scripts/release-check.mjs': 'packages/kit-tools/bin/release-check.mjs',
 }
 
 /** The copy's own service: every kind of import a copy's own code makes. */
@@ -261,6 +264,9 @@ function copyTree(pin: string): Tree {
   // One import line naming two kit-internal names: one item, not one per name.
   tree[`${S}/queue-admin.ts`] =
     "import { drainJobs, enqueueJob } from '@/api/services/jobs'\n\nexport const admin = [drainJobs, enqueueJob]\n"
+  // A test of the app's CI importing a kit script 1.0 moved into a package's bin/.
+  tree['apps/web/tests/config/ci.test.ts'] =
+    "import { gatedDecision } from '../../../../scripts/release-check.mjs'\n\nexport const gate = gatedDecision\n"
   tree['apps/web/src/ledger/index.ts'] = "export { ledgerRoutes } from './server/routes'\n"
   tree['apps/web/src/ledger/server/routes.ts'] = LEDGER_ROUTES
   tree['.ivy.json'] = `${JSON.stringify({
@@ -517,6 +523,17 @@ describe('the items', () => {
         names: ['isAdminLevel'],
         detail: '`isAdminLevel` is `seesAllRows` in 1.0; the file already has a `seesAllRows`',
         candidates: ['@rocketflare/kit-core/roles#seesAllRows'],
+      },
+      {
+        kind: 'moved',
+        file: 'apps/web/tests/config/ci.test.ts',
+        line: 1,
+        specifier: '../../../../scripts/release-check.mjs',
+        names: ['gatedDecision'],
+        movedTo: 'packages/kit-tools/bin/release-check.mjs',
+        candidates: ['packages/kit-tools/bin/release-check.mjs#gatedDecision'],
+        detail:
+          'scripts/release-check.mjs moved to packages/kit-tools/bin/release-check.mjs in 1.0: import `gatedDecision` from there',
       },
     ])
   })

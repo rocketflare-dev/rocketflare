@@ -84,6 +84,9 @@ since the kit's guidance says :5433.
 - `internal`, `private`, `gone`: the kit module is not public in 1.0. Find the public module that
   exports the same thing (`docs/KIT-API.md`), or the seam that replaced it; never import a
   package's internals.
+- `moved`: the kit file moved whole to a place no package entry exports (a script into a
+  package's `bin/`); the item names the new path. Import it from there by path, as 1.0's own tests
+  do.
 - `ambiguous-split`, `unresolved`, `collision`: the candidates are listed; read each and choose.
 - `mock-of-sealed`: a test mocks a module that is sealed now; mock the public module it imports.
 
