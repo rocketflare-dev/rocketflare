@@ -442,6 +442,26 @@ describe('provenance', () => {
     )
   })
 
+  it("reads a surface the app's manifest lacks but whose file it has as kept, not removed", () => {
+    const pinManifest = {
+      surfaces: [
+        { id: 'threat-model', kind: 'doc', anchor: 'docs/THREAT-MODEL.md' },
+        { id: 'example-notes', kind: 'example', anchor: 'apps/web/src/notes/index.ts' },
+      ],
+    }
+    const r = carryProvenance({
+      ours: { app: expected.app, surfaces: [] },
+      theirs: { ...theirs, surfaces: pinManifest.surfaces },
+      pinManifest,
+      expected,
+      version: '1.0.0',
+      movedTo: p => p,
+      appHas: p => p === 'docs/THREAT-MODEL.md',
+    })
+    expect(r.leftovers.map(l => l.key)).toEqual(['surface:example-notes'])
+    expect(r.notes.join('\n')).toContain('the app has docs/THREAT-MODEL.md: kept (not removed)')
+  })
+
   it('verifies the names the plant wrote', () => {
     const r = carryProvenance({
       ours: { app: expected.app },

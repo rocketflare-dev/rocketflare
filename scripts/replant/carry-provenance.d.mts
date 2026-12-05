@@ -12,6 +12,8 @@ export function carryProvenance(args: {
   movedTo: (path: string) => string | null
   /** The inventory's id for a file it classed `edited`, else null. */
   editedId?: (path: string) => string | null
+  /** Whether the app's 0.x tree has the file: a surface whose anchor it has was not removed. */
+  appHas?: (path: string) => boolean
 }): { data: any; leftovers: Leftover[]; notes: string[] }
 export interface CarrySeam {
   id: string
