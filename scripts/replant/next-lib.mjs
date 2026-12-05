@@ -95,6 +95,7 @@ export const LOOP_TRAILER = Object.freeze({
   deferred: 'Replant-Deferred',
   owner: 'Replant-Owner',
   rung: 'Replant-Rung',
+  testsFailing: 'Replant-Tests-Failing',
 })
 
 /** The rewriter's items file, beside the state. */

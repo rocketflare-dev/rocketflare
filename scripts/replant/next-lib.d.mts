@@ -18,7 +18,12 @@ export const RUNGS: readonly ['obsolete', 'seam', 'move', 'copy-out', 'patch', '
 export const PHASE_STEPS: readonly ['carry', 'guidance', 'tests', 'rewrite']
 export const CARRY_SEAMS: readonly string[]
 export const DATABASE_ITEM: 'carry:migrations:generate'
-export const LOOP_TRAILER: Readonly<{ deferred: string; owner: string; rung: string }>
+export const LOOP_TRAILER: Readonly<{
+  deferred: string
+  owner: string
+  rung: string
+  testsFailing: string
+}>
 export function rewriteFileOf(state: ReplantState): string
 export function proposalsDirOf(state: ReplantState): string
 export function groupOf(item: Pick<Item, 'id' | 'kind'>): Group

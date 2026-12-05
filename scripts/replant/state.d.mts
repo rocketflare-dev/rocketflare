@@ -9,6 +9,8 @@ export interface Item {
   kind: string
   paths: string[]
   rung?: string
+  /** Closed with `--tests-failing`: why the kit tests it brought into the gate still fail. */
+  testsFailing?: string
   state: ItemState
   reason?: string
   commit?: string
