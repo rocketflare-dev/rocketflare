@@ -7,6 +7,8 @@ argument-hint: "[--driver neon|postgres] [--deploy staging|both] [--skip-email] 
 
 # /rf-provision — from "runs on my laptop" to "deployed"
 
+> **This app's additions.** If `docs/app/skills/rf-provision.md` exists, read it before you start: it is the app's addition to this skill (its own warnings, limits and steps), never replaced by an upgrade, and where the two differ it wins.
+
 **This one is user-invoked only** (`disable-model-invocation`), unlike `/rf-setup` and `/rf-adapt`:
 it creates paid cloud resources and its `tokens` phase needs a TTY for hidden prompts. Asked
 to deploy, tell the user to run `/rf-provision` themselves rather than attempting it.

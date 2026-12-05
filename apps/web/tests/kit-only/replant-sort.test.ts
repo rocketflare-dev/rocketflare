@@ -353,19 +353,18 @@ describe('replant guidance', () => {
     )
   })
 
-  it("keeps an edited rf-* skill's own text in docs/app/kit-edits/, and carries own rules and skills whole", () => {
-    expect(read('docs/app/kit-edits/.claude/skills/rf-demo/SKILL.md')).toBe(
+  it("carries an edited rf-* skill's own text to docs/app/skills/, and own rules and skills whole", () => {
+    expect(read('docs/app/skills/rf-demo.md')).toBe(
       `${CARRIED('.claude/skills/rf-demo/SKILL.md')}\n\n<!-- under the kit's "Demo" -->\n\nAcme Desk runs it against the staging tenant first.\n`
     )
     expect(read('.claude/skills/rf-demo/SKILL.md')).toBe(SKILL_KIT)
-    // The parked text is not loaded any more: the item says so, and where an agent still reads it.
+    // The app's additions to the skill, which the 1.0 skill reads: the item says so.
     const state = JSON.parse(
       readFileSync(path.join(wt, '.upgrade/replant-1.0.0/state.json'), 'utf8')
     ) as { items: { id: string; reason?: string }[] }
     const reason = state.items.find(i => i.id === ITEMS.skill)?.reason ?? ''
-    expect(reason).toContain('NOT LOADED any more, so an agent running rf-demo no longer reads it')
-    expect(reason).toContain('.claude/rules/app/')
-    expect(reason).toContain("the app's own CLAUDE.md")
+    expect(reason).toContain('carried to docs/app/skills/rf-demo.md')
+    expect(reason).toContain('the 1.0 skill tells the agent to read that file before it starts')
     expect(read('.claude/rules/billing.md')).toBe(OWN_RULE)
     expect(read('.claude/skills/billing-runbook/SKILL.md')).toBe(OWN_SKILL)
   })

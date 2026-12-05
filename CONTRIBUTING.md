@@ -672,8 +672,9 @@ seams), both `kitOnly`.
   the kit's with `separate()` against every release up to the pin: a `CLAUDE.md`'s below
   `@KIT.md` in the same folder's `CLAUDE.md` (parked as `docs/app/guidance/<dir>/CLAUDE.parked.md`
   when 1.0 moved that folder into a package), a rule's into `.claude/rules/app/<name>.md` with its
-  `paths:`, a kit document's into `docs/app/`, an edited `rf-*` skill file's into
-  `docs/app/kit-edits/`; text resembling a kit block goes in an HTML comment beside that block and
+  `paths:`, a kit document's into `docs/app/`, an edited `rf-*` skill's `SKILL.md` into
+  `docs/app/skills/<skill>.md` (the app's additions, which the 1.0 skill reads) and any other
+  edited skill file into `docs/app/kit-edits/`; text resembling a kit block goes in an HTML comment beside that block and
   the releases that held it; own rules, skills and docs are carried whole. A 0.x path in own text
   gets its 1.0 path where the kit's move gives one, else it is listed; a rule glob matching nothing
   in 1.0 and a file over 40,000 characters (with its largest sections and a split by folder) are

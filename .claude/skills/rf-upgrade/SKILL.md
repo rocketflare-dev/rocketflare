@@ -6,6 +6,8 @@ argument-hint: "[--to <version>]"
 
 # /rf-upgrade — take a later kit release
 
+> **This app's additions.** If `docs/app/skills/rf-upgrade.md` exists, read it before you start: it is the app's addition to this skill (its own warnings, limits and steps), never replaced by an upgrade, and where the two differ it wins.
+
 The app has two kinds of kit code (`docs/CONCEPTS.md` §13). **Sealed packages**
 (`packages/kit-*`) are the kit's: an upgrade replaces them whole. The **scaffold** is the app's: an
 upgrade replaces a scaffold file only while the app has not changed it, and otherwise leaves it
@@ -194,8 +196,9 @@ before touching any of them.
 - **A file the app deleted**: usually nothing; say what the kit changed in case it matters.
 - **A kit guidance file the app changed** (a `KIT.md`, a kit rule or skill, a kit document): left
   alone like any changed scaffold file. Better: move the app's own text into the app's file beside
-  it (`CLAUDE.md`, `.claude/rules/app/`, `docs/app/`) and restore the kit's file from the release
-  tree, `.upgrade/<version>/tree/`, so the next upgrade replaces it.
+  it (`CLAUDE.md`, `.claude/rules/app/`, `docs/app/`; for a kit skill's `SKILL.md`,
+  `docs/app/skills/<skill>.md`, which the skill reads before it starts) and restore the kit's file
+  from the release tree, `.upgrade/<version>/tree/`, so the next upgrade replaces it.
 - **`package.json`, the wrangler tomls, `.dev.vars.example`**: scaffold too. A new binding goes in
   both tomls with its `<PLACEHOLDER>`, never a resource id (`pnpm provision cloudflare <env>`
   fills it). A dependency the report lists goes into the `package.json` it names.

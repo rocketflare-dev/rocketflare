@@ -3288,6 +3288,11 @@ of the kit at 1.0.0, never in an app. What an app sees of it:
   of the list). The app's: every `CLAUDE.md`, which opens with `@KIT.md` so Claude Code loads the
   kit's text first (an import counts against the 40,000-character cap as a file of its own),
   `.claude/rules/app/`, its own skills, and `docs/app/`. A plugin's guidance is the plugin's.
+  **An app extends a kit skill** in `docs/app/skills/<skill>.md` (`docs/app/skills/rf-provision.md`:
+  "production only, never staging"): every `rf-*` skill opens by telling the agent to read that
+  file, if it exists, before it starts, and where the two differ the app's wins. The kit's skill
+  stays the kit's bytes, so the upgrade keeps replacing it; `/rf-agent-docs`'s check fails such a
+  file that names no skill and warns on one its skill does not read.
   `.claude/settings.json` stays the app's: each kit hook entry calls a kit-tools bin. In a fresh
   app every `CLAUDE.md` is a stub: the import and an ownership comment (the root adds `## This
   app`, which `/rf-adapt` fills). The 0.x line moved an app's text out of kit guidance files

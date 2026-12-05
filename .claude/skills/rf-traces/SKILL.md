@@ -6,6 +6,8 @@ argument-hint: "[run id | trace id | message id | \"latest failure\"]"
 
 # Traces — debug AI work from its span tree
 
+> **This app's additions.** If `docs/app/skills/rf-traces.md` exists, read it before you start: it is the app's addition to this skill (its own warnings, limits and steps), never replaced by an upgrade, and where the two differ it wins.
+
 Every agent run, chat turn and AI job (`chat.compact`, `document.index`, `document.convert`) is
 recorded as OTLP spans (`docs/CONCEPTS.md` §9). They **always** land in the tenant-scoped
 `ai_spans` table, whether or not a backend is configured, so this works on a laptop with zero

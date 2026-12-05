@@ -6,6 +6,8 @@ argument-hint: "<slug> [\"Display Name\"] [--domain example.com] [--colour #hex|
 
 # Adapt — rename the kit to your app
 
+> **This app's additions.** If `docs/app/skills/rf-adapt.md` exists, read it before you start: it is the app's addition to this skill (its own warnings, limits and steps), never replaced by an upgrade, and where the two differ it wins.
+
 `docs/ADAPTING.md` §1 is a 20-row find/replace table. `packages/kit-tools/bin/rename.mjs` does the mechanical
 rows in one pass and reports the six that need a person; `checklist.md` beside this file walks
 those six, plus a seventh — (g) — when a plugin is installed. You drive both. Every step ends with

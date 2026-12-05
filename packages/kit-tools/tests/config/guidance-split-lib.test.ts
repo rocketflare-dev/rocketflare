@@ -11,6 +11,7 @@ import {
   guidanceOwner,
   importsKit,
   separate,
+  skillAdditionsFor,
 } from '../../src/upgrade/guidance-split.mjs'
 import { classifyPath, type Manifest } from '../../src/upgrade/internal/upgrade-lib.mjs'
 
@@ -42,9 +43,20 @@ describe('ownership', () => {
     expect(appFileFor('.claude/rules/ui.md')).toBe('.claude/rules/app/ui.md')
     expect(appFileFor('docs/CONCEPTS.md')).toBe('docs/app/CONCEPTS.md')
     expect(appFileFor('SETUP.md')).toBe('docs/app/SETUP.md')
-    expect(appFileFor('.claude/skills/rf-setup/SKILL.md')).toBe(
-      'docs/app/kit-edits/.claude/skills/rf-setup/SKILL.md'
+    // A kit skill's SKILL.md: the app's additions, which the kit skill tells the agent to read.
+    expect(appFileFor('.claude/skills/rf-setup/SKILL.md')).toBe('docs/app/skills/rf-setup.md')
+    // Any other skill file has no such slot: kept for a person.
+    expect(appFileFor('.claude/skills/rf-setup/reference.md')).toBe(
+      'docs/app/kit-edits/.claude/skills/rf-setup/reference.md'
     )
+  })
+
+  it("names the app's additions to a skill, and nothing for another file", () => {
+    expect(skillAdditionsFor('.claude/skills/rf-provision/SKILL.md')).toBe(
+      'docs/app/skills/rf-provision.md'
+    )
+    expect(skillAdditionsFor('.claude/skills/rf-provision/reference.md')).toBeNull()
+    expect(skillAdditionsFor('.claude/rules/kit/ui.md')).toBeNull()
   })
 
   it('sees the import only on a line of its own', () => {

@@ -6,6 +6,7 @@ export function guidanceOwner(rel: string, guidance: Guidance | null | undefined
 export const KIT_IMPORT: '@KIT.md'
 export function importsKit(text: string): boolean
 export function appFileFor(kitPath: string): string
+export function skillAdditionsFor(skillPath: string): string | null
 export function frontmatterOf(text: string): string
 export interface Block {
   text: string
