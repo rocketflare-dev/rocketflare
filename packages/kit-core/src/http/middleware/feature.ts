@@ -8,6 +8,11 @@
  * feature exists, which is exactly what an unreleased surface must not do. That matches
  * `requireMultiTenant`'s 404 `tenancy_mode_single` for the same class of "configured away" surface.
  *
+ * A session with NO organisation has no features at all (`resolveFeatures`), and every gated
+ * surface is tenant-scoped, so it gets what the rest of the tenant API answers: 403 `no_tenant`
+ * (or `pending_approval`). Only where this deployment ships the feature: an environment-gated
+ * feature missing from `FEATURES_ENABLED` stays a 404 for it too.
+ *
  * It reads `AuthContext.features` — the same array `cubesFor` and `listTemplates` read — so there is
  * exactly one answer to "is this feature on for this request", and never the CASL ability, whose
  * `manage all` would hand the dark surface to every global admin. See `features/flags.ts`.
@@ -16,14 +21,20 @@ import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import type { FeatureName } from '@rocketflare/kit-contracts/registry/features'
 import { createMiddleware } from 'hono/factory'
 import { hasFeature } from '../../features/flags'
+import { availableInEnvironment } from '../../features/internal/features'
+import { deploymentFeatures } from '../../features/internal/resolve'
 import { NotFoundError } from '../errors'
-import type { AppEnv } from '../types'
+import type { AppContext, AppEnv } from '../types'
+import { hostOf } from './host'
+import { noTenantError } from './internal/permissions'
 
 export function requireFeature(feature: FeatureName) {
   return createMiddleware<AppEnv>(async (c, next) => {
     // The features ARRAY, never the ability: `manage all` satisfies a `Feature:` subject and would
     // hand every global admin the dark surface. See `features/flags.ts`.
-    if (!hasFeature({ features: c.get('auth')?.features ?? [] }, feature)) {
+    const auth = c.get('auth')
+    if (auth && !auth.tenantId && shippedHere(c, feature)) throw noTenantError(auth)
+    if (!hasFeature({ features: auth?.features ?? [] }, feature)) {
       throw new NotFoundError(
         `Not found: ${new URL(c.req.url).pathname}`,
         ERROR_CODES.featureDisabled
@@ -31,4 +42,14 @@ export function requireFeature(feature: FeatureName) {
     }
     await next()
   })
+}
+
+/** Does this deployment ship `feature` at all (the environment layer, before any rollout)? */
+function shippedHere(c: AppContext, feature: FeatureName): boolean {
+  const host = hostOf(c)
+  return availableInEnvironment(
+    host.contracts,
+    deploymentFeatures(c.get('config'), host.units),
+    feature
+  )
 }

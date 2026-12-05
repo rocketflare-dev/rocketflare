@@ -333,6 +333,7 @@
     "kit-core/./http/middleware/internal/permissions#isAdminLevel": { "kind": "function", "tier": "kit-internal", "hash": "6cc8b019f75b", "refs": ["RoleView"], "deprecated": {"use":"seesAllRows"} },
     "kit-core/./http/middleware/internal/permissions#isGlobalAdmin": { "kind": "function", "tier": "kit-internal", "hash": "abb8caa009d5", "refs": ["RoleView"] },
     "kit-core/./http/middleware/internal/permissions#isOwnerLevel": { "kind": "function", "tier": "kit-internal", "hash": "abb8caa009d5", "refs": ["RoleView"] },
+    "kit-core/./http/middleware/internal/permissions#noTenantError": { "kind": "function", "tier": "kit-internal", "hash": "5f09f5dd1c1b", "refs": ["AuthContext","ForbiddenError"] },
     "kit-core/./http/middleware/internal/permissions#requireAuth": { "kind": "function", "tier": "kit-internal", "hash": "81bf83b2c71a", "refs": ["AppContext","AuthContext"] },
     "kit-core/./http/middleware/internal/permissions#roleIn": { "kind": "function", "tier": "kit-internal", "hash": "ffc9f4ab49ff", "refs": ["MembershipRole","RoleView"] },
     "kit-core/./http/middleware/internal/permissions#rolePropertiesOf": { "kind": "function", "tier": "kit-internal", "hash": "2571058b16af", "refs": ["RoleProperties","RoleView"] },

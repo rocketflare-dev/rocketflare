@@ -16,7 +16,6 @@
  * pass it to services, never address the hub themselves. `tracer` is the request's
  * Langfuse batcher (or the no-op) for `withAgentTrace` / `traceChatClient`.
  */
-import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import type { PinoLogger } from 'hono-pino'
 import type { AppConfig } from '../config/registry'
 import type { Database, DatabaseHandle } from '../db/client'
@@ -26,9 +25,8 @@ import { requireUuid } from '../permissions/internal/assert-can'
 import type { Defer } from '../platform/types'
 import type { Realtime } from '../realtime/internal/realtime'
 import type { User } from '../schema'
-import { ForbiddenError } from './errors'
 import { deferOrAwait } from './middleware/database'
-import { requireAuth } from './middleware/internal/permissions'
+import { noTenantError, requireAuth } from './middleware/internal/permissions'
 import { platformOf } from './middleware/platform'
 import type { AppContext, AuthContext } from './types'
 
@@ -100,15 +98,7 @@ function safeTracer(c: AppContext): Tracer {
 
 export function withAuthAndDb(c: AppContext): RouteContext {
   const ctx = withAuth(c)
-  if (!ctx.tenantId) {
-    if (ctx.auth.accessRequestStatus === 'pending') {
-      throw new ForbiddenError(
-        'Your access request is awaiting approval',
-        ERROR_CODES.pendingApproval
-      )
-    }
-    throw new ForbiddenError('No organisation selected', ERROR_CODES.noTenant)
-  }
+  if (!ctx.tenantId) throw noTenantError(ctx.auth)
   return { ...ctx, tenantId: ctx.tenantId }
 }
 

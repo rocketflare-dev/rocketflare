@@ -7,6 +7,7 @@
  * role properties (`seesAllRows`, `rolePropertiesOf`), never from its name.
  */
 
+import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import type { MembershipRole } from '@rocketflare/kit-contracts/org/tenants'
 import type {
   Actions,
@@ -31,6 +32,17 @@ export function requireAuth(c: AppContext): AuthContext {
   const auth = c.get('auth')
   if (!auth) throw new UnauthorizedError()
   return auth
+}
+
+/**
+ * The refusal for a session with no organisation on a route that needs one: 403
+ * `pending_approval` while its access request waits, else 403 `no_tenant`. `withAuthAndDb` and
+ * `requireFeature` answer the same.
+ */
+export function noTenantError(auth: AuthContext): ForbiddenError {
+  return auth.accessRequestStatus === 'pending'
+    ? new ForbiddenError('Your access request is awaiting approval', ERROR_CODES.pendingApproval)
+    : new ForbiddenError('No organisation selected', ERROR_CODES.noTenant)
 }
 
 /** `true` when the request may `action` the `subject`; `false` when unauthenticated. */
