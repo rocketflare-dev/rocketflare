@@ -9,7 +9,7 @@ manual: false
 
 ## What changed
 
-`pnpm plugin upgrade` and `pnpm plugin remove` decide which of a plugin's crons to take out of the tomls against the kit's own crons as the kit units in THIS checkout declare them (`kitCronsIn`: every `scheduledTasks` key under `packages/kit-*/src/`, a patched unit's included), not against the list the kit shipped (`KIT_CRONS`, now only the fallback for a checkout with no kit packages). A copy that moved the agent-run sweep off `16 * * * *` keeps its own expression when a plugin sharing it is removed, and the shipped one is no longer kept for ever.
+`pnpm plugin upgrade` and `pnpm plugin remove` decide which of a plugin's crons to take out of the tomls against the kit's own crons as the kit units in THIS checkout declare them (`kitCronsIn`: every `scheduledTasks` key under `packages/kit-*/src/`, a patched unit's included), always together with the list the kit shipped (`KIT_CRONS`), so a key the reader cannot see (a constant, a variable holding the object) never lets a kit cron be stripped. A copy that moved the agent-run sweep off `16 * * * *` keeps its own expression when a plugin sharing it is removed. A key with an escaped quote is read correctly.
 
 ## How to apply
 

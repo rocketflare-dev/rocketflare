@@ -1036,8 +1036,9 @@ work goes to `AGENT_RUN_WORKFLOW`, and cron only dispatches.
   do. `plugin upgrade` and `plugin remove` take the crons a plugin stops declaring out of both
   tomls, keeping any expression another installed plugin, an app domain's source, or the kit
   still declares — the kit's read from the `scheduledTasks` of the kit units this checkout carries
-  (`kitCronsIn`, a patched unit's own schedule included), not from a shipped list — provisioning
-  only ever adds them.
+  (`kitCronsIn`, a patched unit's own schedule included), always together with the shipped list
+  (`KIT_CRONS`), so a key the reader cannot see (a constant) never lets a kit cron be stripped —
+  provisioning only ever adds them.
   `scheduled.ts` looks up the task by expression; the Worker's `scheduled` entry is
   `scheduledHandler(kit)` (`packages/kit-platform-cloudflare/src/scheduled.ts`), which hands kit-core's
   `dispatchScheduled(inv, cron)` an `Invocation` (config, platform, database opener and a recorded

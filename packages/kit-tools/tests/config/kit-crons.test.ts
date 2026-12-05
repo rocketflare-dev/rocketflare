@@ -51,7 +51,7 @@ describe('kitCronsIn', () => {
     expect(kitCronsIn(checkout({ 'apps/web/src/x.ts': '' }))).toBeNull()
   })
 
-  it("reads a patched kit unit's moved sweep, and drops the expression it moved away from", () => {
+  it("reads a patched kit unit's moved sweep, and never drops a shipped kit expression", () => {
     const root = checkout({
       'packages/kit-core/src/unit.ts': "const u = { scheduledTasks: { '0 4 * * *': [a] } }\n",
       'packages/kit-agents/src/unit.ts':
@@ -60,12 +60,20 @@ describe('kitCronsIn', () => {
       'packages/kit-testkit/src/fixtures.ts': "const f = { scheduledTasks: { '9 9 * * *': [] } }\n",
     })
     const kitCrons = kitCronsIn(root) as string[]
-    expect(kitCrons).toEqual(['0 4 * * *', '23 * * * *'])
-    // A plugin that also ran on the kit's two expressions is removed: the copy's sweep stays,
-    // the shipped literal does not protect an expression nothing in this copy runs any more.
-    const plugin = { id: 'orders', crons: ['23 * * * *', '16 * * * *'] }
-    expect(droppedCrons(plugin, null, { kitCrons })).toEqual(['16 * * * *'])
-    // Before: the shipped list kept 16 and stripped the copy's own sweep.
-    expect(droppedCrons(plugin, null, { kitCrons: KIT_CRONS })).toEqual(['23 * * * *'])
+    expect(kitCrons).toEqual(['0 4 * * *', '16 * * * *', '23 * * * *'])
+    // A plugin that also ran on the kit's expressions is removed: the copy's sweep stays, and so
+    // does the shipped one (a key the reader cannot see must never let a kit cron be stripped).
+    const plugin = { id: 'orders', crons: ['23 * * * *', '16 * * * *', '5 5 * * *'] }
+    expect(droppedCrons(plugin, null, { kitCrons })).toEqual(['5 5 * * *'])
+    // Before: the shipped list alone stripped the copy's own sweep.
+    expect(droppedCrons(plugin, null, { kitCrons: KIT_CRONS })).toEqual(['23 * * * *', '5 5 * * *'])
+  })
+
+  it('reads a key with an escaped quote in it', () => {
+    expect(
+      scheduledTaskKeys(
+        "const u = { scheduledTasks: { 'it\\'s 0 4 * * *': [a], '7 * * * *': [b] } }"
+      )
+    ).toEqual(["it's 0 4 * * *", '7 * * * *'])
   })
 })

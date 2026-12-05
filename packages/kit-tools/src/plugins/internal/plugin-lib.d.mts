@@ -229,7 +229,7 @@ export function importersOf(
 export const KIT_CRONS: readonly string[]
 /** The cron keys of every `scheduledTasks` object literal in a unit's source. */
 export function scheduledTaskKeys(source: string): string[]
-/** The crons the kit units under `packages/kit-*\/src` declare; null with no kit packages. */
+/** The crons the kit units under `packages/kit-*\/src` declare, always with KIT_CRONS; null with no kit packages. */
 export function kitCronsIn(repoRoot: string): string[] | null
 /** The expressions a manifest's `crons` declare. */
 export function manifestCrons(manifest: unknown): string[]

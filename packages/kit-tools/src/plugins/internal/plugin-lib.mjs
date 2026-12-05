@@ -1619,10 +1619,16 @@ export function scheduledTaskKeys(source) {
       }
       if (/\s/.test(ch)) continue
       if (ch === "'" || ch === '"' || ch === '`') {
-        const close = text.indexOf(ch, i + 1)
-        if (close === -1) break
+        let close = i + 1
+        while (close < text.length && text[close] !== ch) close += text[close] === '\\' ? 2 : 1
+        if (close >= text.length) break
         if (depth === 1 && keyPosition && /^\s*:/.test(text.slice(close + 1)))
-          out.push(text.slice(i + 1, close).trim())
+          out.push(
+            text
+              .slice(i + 1, close)
+              .replace(/\\(.)/g, '$1')
+              .trim()
+          )
         keyPosition = false
         i = close
         continue
@@ -1639,10 +1645,12 @@ export function scheduledTaskKeys(source) {
 }
 
 /**
- * The cron expressions the kit's own units declare in the checkout at `repoRoot`: every
+ * The cron expressions the kit owns in the checkout at `repoRoot`: every string-literal
  * `scheduledTasks` key in `packages/kit-*\/src/` (the sealed packages a copy carries, a patched
- * one as patched). Null when the checkout holds no kit packages, so a caller falls back to
- * {@link KIT_CRONS}. Never a plugin's or a domain's: those have their own records.
+ * one as patched), ALWAYS with {@link KIT_CRONS} — a key the reader cannot see (a constant, a
+ * variable holding the object) must not make a kit cron look like a plugin's to strip, so this
+ * only ever adds to the shipped list. Null when the checkout holds no kit packages, so a caller
+ * falls back to {@link KIT_CRONS}. Never a plugin's or a domain's: those have their own records.
  */
 export function kitCronsIn(repoRoot) {
   // Tooling and test fixtures, not units the Worker runs.
@@ -1673,6 +1681,7 @@ export function kitCronsIn(repoRoot) {
     }
   }
   for (const d of dirs) visit(d)
+  for (const c of KIT_CRONS) found.add(c)
   return [...found].sort()
 }
 
