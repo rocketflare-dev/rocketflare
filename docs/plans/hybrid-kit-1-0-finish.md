@@ -151,6 +151,10 @@ reloads it. The replant's `finish` and the upgrade report should say so.
 
 ## Stage 7: the freeze sheet, then 1.0.0 [owner]
 
+**Freeze sheet (draft for the owner), 2026-12-05:** `hybrid-kit-1-0-freeze.md`. It holds the
+formats with their examples and version fields, the freeze risks found, the decisions with
+recommendations, the release mechanics, what blocks the tag, and the owner's yes/no list.
+
 1. **[maintainer]** Write a freeze sheet as an appendix here: one real example, linked, of each
    format that freezes:
    - `.rocketflare.json` (`format`, `ownership`, `overrides`, `replanted`) and
