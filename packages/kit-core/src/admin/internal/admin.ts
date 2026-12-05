@@ -28,9 +28,9 @@ import { isIdpManaged } from '../../config'
 import type { KitDatabase } from '../../db/client'
 import { containsPattern } from '../../db/internal/like'
 import { accessRequestDecidedEmail } from '../../email/outbound'
-import { ConflictError, isUniqueViolation, NotFoundError } from '../../http/errors'
+import { ConflictError, ForbiddenError, isUniqueViolation, NotFoundError } from '../../http/errors'
 import { asCount, pageWindow } from '../../http/pagination'
-import { nameFromEmail } from '../../identity/admission'
+import { emailDomainAllowed, nameFromEmail } from '../../identity/admission'
 import {
   deleteUserSessions,
   updateSelectedTenant,
@@ -141,6 +141,13 @@ export async function decideAccessRequest(
   let userId = request.userId
 
   if (input.decision.decision === 'approve') {
+    // A request lodged before the fence, from an address outside it, cannot be approved in.
+    if (!emailDomainAllowed(cfg, request.email)) {
+      throw new ForbiddenError(
+        'This email address is not in a domain this app accepts',
+        ERROR_CODES.emailDomainNotAllowed
+      )
+    }
     // A request lodged from the login page may predate any user row.
     if (!userId) {
       const existing = await db.query.users.findFirst({

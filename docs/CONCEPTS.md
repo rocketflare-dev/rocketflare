@@ -62,6 +62,37 @@ suites on vitest 4, §9 — never part of the gate).
   (`tenant_creation_counters`, no foreign key to `tenants`, pruned nightly), so deleting an
   organisation frees a place under the ceiling but not the day's creation: one account's daily
   agent allowance is bounded by `AGENT_TENANT_DAILY_COST_USD` × the ceiling × 2 at most.
+- **`ALLOWED_EMAIL_DOMAINS` (the email-domain fence)**, a comma list, unset = every domain. Set,
+  only an address whose domain (the part after the last `@`, lowercased) equals a listed one may
+  sign in, be admitted, be invited or accept an invitation; `acme.com` does not admit
+  `a@eu.acme.com`, so list each subdomain. An address in `BOOTSTRAP_ADMIN_EMAILS` always passes.
+  One check (`emailDomainAllowed`, `@rocketflare/kit-core/identity/admission`) runs at each door: a
+  magic-link request outside the fence mints and mails nothing and still answers 202; `admitUser`
+  refuses `email_domain_not_allowed` before anything else; the OAuth/OIDC callback and a plugin's
+  `identity.signIn` refuse every address they name (the asserted one and a linked account's) before
+  linking or admitting, redirecting to `/login?error=email_domain_not_allowed`. It is the outer
+  fence: an invitation, open sign-up, `admittedBy: 'idp'`, `OIDC_ADMIT_CLAIM` and
+  `OIDC_MANAGED_TENANCY` claims all sit inside it. `POST /api/invitations` answers 403
+  `email_domain_not_allowed`, a bulk invite skips the address with that reason, and resending or
+  accepting an invitation sent before the fence is 403 too (`acceptInvitation` requires the
+  fence's config, so no caller can leave it out); so is approving an access request lodged before
+  it. A plugin's provisioning (`upsertUser`, `setMembership`) refuses a person outside it, existing
+  or not. What a sign-in left behind is checked at each use: an API key made by a person outside
+  the fence, and an MCP grant of one (each call and the consent screen), answer 403
+  `email_domain_not_allowed`. With exactly one domain the sign-in redirect carries
+  a hint (Google `hd`, Microsoft `domain_hint`); the hint only picks the account, the server checks.
+  Google must also return an `hd` claim (its Workspace) in the list, since a consumer Google account
+  can carry a company address; only a bootstrap admin whose domain is not listed is spared it.
+  Microsoft must have verified the address's domain in its directory (`emailVerified`), linked
+  account or not, since a personal Microsoft account can use any address as its sign-in name. Known gaps, by design: a SESSION
+  that exists when the fence is turned on lasts until it ends, and from it the person can still mint
+  a key or connect an AI client (neither works). To cut someone off now, block them in `/admin`
+  (`POST /api/admin/users/:id/block`: every session ends, their MCP grants are revoked) or remove
+  them from each organisation (`DELETE /api/members/:userId`); revoke their keys from Settings → API
+  keys (`DELETE /api/keys/:id`; `rocketflare keys list` shows them) and an organisation's AI
+  clients from its MCP page (`POST /api/mcp/connections/revoke-all`). A generic OIDC issuer has no
+  standard hint, so only the server check applies; dev login and linking a provider to the
+  signed-in account are not fenced.
 - **Roles (D10).** The built-in `owner | admin | member` plus `support` (minted from `/admin`,
   visible to the customer), and any role the app declares (below); `users.isGlobalAdmin` is a
   platform flag. **Changing what a role can do — a cell, a condition, a field rule, a property, an
@@ -1312,6 +1343,13 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   so it follows a new hue until someone replaces it; `LOGIN_PANEL_ART = "type"` switches to
   a type-only panel of the app's name and tagline, and `"none"` drops the panel at every width,
   leaving the form alone and centred (the choice for an app with no artwork of its own).
+- **The sign-in frame is the app's to replace**: the nine pages outside the shell (sign-in, the
+  magic-link pages, invitation, CLI and MCP consent, organisation picker, pending, no access)
+  each render through kit-ui's `AuthCard`, which draws `brand.AuthFrame` when the brand has one
+  (`ComponentType<AuthCardProps>`: the page's content, `width`, `footer`, and `split` on the
+  sign-in page), else the kit's `KitAuthFrame`. A replacement may draw `KitAuthFrame` inside its
+  own. The pages stay the kit's; the frame is set once in `ui/brand/index.ts`.
+  `brand.authHeaderTagline: true` puts the tagline beside the name in the kit frame's header.
 - **Branding is deployment configuration** (`@rocketflare/shared/branding`): the name, the sign-in
   tagline, the panel art and the mark are `[vars]` — `APP_NAME`, `APP_TAGLINE`, `LOGIN_PANEL_ART`
   (`rocket|type|none`), `APP_LOGO_URL`, `APP_FAVICON_URL` — read through `loadConfig` and served by the
@@ -1685,7 +1723,8 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   derived from the three (`idempotentRunId`, a SHA-256-shaped v8 UUID), so the primary key is the
   gate and a repeat answers the first run, settled or not; a failed `create()` deletes the row
   rather than failing it, so the retry can start it. A plugin starts a run from a job, cron, email
-  or public handler with `ctx.startAgentRun` (§16), the same `enqueueRun`. A plugin agent
+  or public handler with `ctx.startAgentRun` (§16), the same `enqueueRun`, and from a route as
+  the signed-in person with `RequestCtx.startAgentRun` (the kit route's own `startRun`). A plugin agent
   reaches `ctx.interrupt`, the resolved `chatModel` and `storage()` through `AgentCtx` (`@/plugins/api`).
   **A run needs a chat provider only to call the model**: `execute` resolves one up front, and with
   none (`ai_not_configured`) the run goes on with a `ctx.chat` whose model, provider and client
@@ -3906,7 +3945,10 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   - `maxBytes`, at most 5 GiB (one PUT);
   - optional `contentTypes` (others 415) and a zod `fields` schema (without one, any field is a 400);
   - a required `permission: { action, subject }`, which the host checks before anything else (403),
-    as the core targets check `create File` / `create Document`;
+    as the core targets check `create File` / `create Document`. Before that, the request becomes
+    the unit's, as its own mount would make it: stamped with the unit (so `ctx.unitRole` is the
+    person's role in it and `ctx.startAgentRun` holds to its `dependsOn`) and behind its door (404
+    `domain_unavailable`, at `prepare` and again at `confirm`);
   - optional `prepare(ctx, { uploadId, filename, contentType, size, fields })`, which makes any
     further check and may return `{ key?, contentType?, state? }`;
   - `confirm(ctx, { uploadId, key, filename, contentType, size, state, bucket, read() })` →
@@ -4047,6 +4089,22 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   It is part of `feature-agents` and reaches the runtime by a function-scope import (the agent
   registry reads the plugin barrel). `@testkit/unit`'s `makeJobCtx` / `makeCronCtx` /
   `makeEmailCtx` record every call in `startedRuns` and take a `startAgentRun` replacement.
+- **Starting agent runs from a unit's route**: `RequestCtx.startAgentRun({ agentKey, input,
+  idempotencyKey?, concurrencyKey?, subject? })` → `{ runId, status, deduplicated }` starts a run
+  AS the signed-in person: the tenant and the requester are the request's, and it calls the kit
+  route's own `startRun` (kit-agents `runs/run-actions`), so `create AgentRun` and the matrix's
+  cell for the agent (403), the agent's unit open to the person (404 `domain_unavailable`), input
+  validation (400), the cap and the budgets (429), the engine (503) and the exclusive slot (409
+  when another member holds it) are the route's. On top, the unit answering (its stamped
+  `unitId`) may start only its own agents, the core ones and those of a unit in its `dependsOn`
+  (403 `agent_outside_unit`). The input is the unit's code's, not the person's typing, so the run
+  is stored with `input_from_requester = false` and its URLs grant the tools nothing. A
+  `concurrencyKey` is for a non-exclusive agent: for an exclusive one it would split the
+  organisation's one slot into one per key, so it is 400 `agent_exclusive` (a background starter
+  may still narrow the slot, as `enqueueRun` callers always could). An `idempotencyKey` is the
+  person's (the user id is folded into the derived run id): another member's same key is another
+  run, and learns nothing of this one.
+  `makeRequestCtx` starts a real run as its person and records it in `startedRuns`.
 - **Plugin events (D42)**: "something happened in a plugin" as a declared, durable, tenant-scoped
   fact — the way an inbound email is something that happened outside. **Declare** in the shared
   entry, `events: { '<id>.<thing>.<happened>': zodSchema }` (never `kit.`; listed in `plugin.json`
@@ -4309,8 +4367,9 @@ plugin from its README until manifests carry a `description`, lists only each re
 tag (not what a given `minKit` can install), and judges commercial access by whether git can read
 the repository, not by any licence record.
 `startAgentRun`'s `idempotencyKey` is forever per (tenant, agent, key) — there is no expiry, so a
-plugin that wants to re-run the same work later must vary the key; `RequestCtx` has no
-`startAgentRun` (a route calls `POST /api/agents/runs`, or enqueues a job that does). `streamChat` stores no turn (the plugin owns
+plugin that wants to re-run the same work later must vary the key. `RequestCtx.startAgentRun` has
+no batch form (`POST /api/agents/runs/batch` has no unit-route twin), and `makeRequestCtx` checks
+none of the person gates (the request does: test them with `request(...)`). `streamChat` stores no turn (the plugin owns
 its history and sends it back), has no feedback thumbs (its STATE_SNAPSHOT says `feedback: false`),
 no summary of a trimmed history and no daily cost cap; a CUSTOM name a TOOL refuses still reaches
 the model as that tool's error result before the run ends. Header items get no overflow menu: on a

@@ -48,7 +48,15 @@ import {
 import { and, eq, isNotNull } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { pendingUploads, users } from '@/db/schema'
+import {
+  domainGrants,
+  domainSettings,
+  groupMembers,
+  groups,
+  groupTypes,
+  pendingUploads,
+  users,
+} from '@/db/schema'
 import type { PluginUploadTarget } from '@/plugins/api'
 import type { AnyServerPlugin } from '@/plugins/server'
 import {
@@ -149,10 +157,25 @@ const adminsOnly: PluginUploadTarget = {
     return { body: { ok: true } }
   },
 }
+/** Records the role its `RequestCtx` reads in `prepare` and `confirm`: the unit's, once stamped. */
+const seenRoles: { step: string; unitRole: string | null; isUnitAdmin: boolean }[] = []
+const whoami: PluginUploadTarget = {
+  id: 'uptest.whoami',
+  permission: { action: 'create', subject: 'File' },
+  maxBytes: 64,
+  async prepare(ctx) {
+    seenRoles.push({ step: 'prepare', unitRole: ctx.unitRole, isUnitAdmin: ctx.isUnitAdmin })
+    return {}
+  },
+  async confirm(ctx) {
+    seenRoles.push({ step: 'confirm', unitRole: ctx.unitRole, isUnitAdmin: ctx.isUnitAdmin })
+    return { body: { ok: true } }
+  },
+}
 withServerPlugins([
   {
     shared: { id: 'uptest' },
-    uploadTargets: [receipts, plain, big, keyed, occupied, adminsOnly, media],
+    uploadTargets: [receipts, plain, big, keyed, occupied, adminsOnly, media, whoami],
   },
 ] as unknown as AnyServerPlugin[])
 
@@ -694,5 +717,54 @@ describe("a plugin's upload target", () => {
         and(eq(pendingUploads.tenantId, tenant.id), eq(pendingUploads.target, 'uptest.occupied'))
       )
     expect(rows).toEqual([])
+  })
+})
+
+describe("a plugin's upload target runs as its unit", () => {
+  const closeUnit = (tenantId: string) =>
+    db.insert(domainSettings).values({ tenantId, domain: 'uptest', enabled: false })
+
+  it("its ctx reads the person's role in the unit, in prepare and in confirm", async () => {
+    const { cookie, tenant, user } = await actor('member')
+    const [type] = await db
+      .insert(groupTypes)
+      .values({ tenantId: tenant.id, name: 'Team' })
+      .returning()
+    const [group] = await db
+      .insert(groups)
+      .values({ tenantId: tenant.id, groupTypeId: type?.id ?? '', name: 'Uploaders' })
+      .returning()
+    await db
+      .insert(groupMembers)
+      .values({ tenantId: tenant.id, groupId: group?.id ?? '', userId: user.id })
+    await db
+      .insert(domainGrants)
+      .values({ tenantId: tenant.id, domain: 'uptest', groupId: group?.id ?? '', role: 'admin' })
+    seenRoles.length = 0
+    expect((await directUpload(createTestEnv(), cookie, 'uptest.whoami', text())).status).toBe(201)
+    expect(seenRoles).toEqual([
+      { step: 'prepare', unitRole: 'admin', isUnitAdmin: true },
+      { step: 'confirm', unitRole: 'admin', isUnitAdmin: true },
+    ])
+  })
+
+  it("is behind the unit's door: 404 domain_unavailable once it is turned off, at either step", async () => {
+    const { cookie, tenant } = await actor()
+    const env = createTestEnv()
+    // A ticket the target issued before its unit was closed.
+    const open = await createUploadRequest(env, cookie, 'uptest.whoami', text())
+    const issued = await ticketOf(open)
+    expect((await putUpload(env, issued, 'hello world')).status).toBe(200)
+    await closeUnit(tenant.id)
+    seenRoles.length = 0
+    const refused = await createUploadRequest(env, cookie, 'uptest.whoami', text())
+    expect(refused.status).toBe(404)
+    expect(await json(refused)).toMatchObject({ code: 'domain_unavailable' })
+    const confirm = await confirmUploadRequest(env, cookie, issued.uploadId)
+    expect(confirm.status).toBe(404)
+    expect(await json(confirm)).toMatchObject({ code: 'domain_unavailable' })
+    expect(seenRoles).toEqual([])
+    // The kit's own target is no unit's: it still answers.
+    expect((await createUploadRequest(env, cookie, 'uploads', text())).status).toBe(201)
   })
 })

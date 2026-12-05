@@ -248,8 +248,9 @@ the CLI command `<id>`; skills `<id>` / `<id>-<what>`; AG-UI CUSTOM events `<id>
   `event.id` — delivery is at-least-once); start agents with `triggers` / `bindable` on the agent
   (`eventTrigger` / `eventBinding`), and a picker's stored choice with `eventCtx(ctx).startBoundAgent`
   — never an agent key from a visitor's payload. Worked example: `example-feature/events/`.
-- **`ctx.startAgentRun`** (`JobCtx`, `CronCtx`, `EmailCtx`, `PublicCtx`) starts a run from the
-  background through the route's own gates; each refusal throws. **A job always passes an
+- **`ctx.startAgentRun`** (`JobCtx`, `CronCtx`, `EmailCtx`, `PublicCtx`; `RequestCtx` as the
+  person, reaching only its unit's, core's and `dependsOn` agents) starts a run through the route's
+  own gates; each refusal throws. **A job always passes an
   `idempotencyKey` naming the work** (`receipt:<documentId>`, never the message id). Never insert
   into `agent_runs` or call `AGENT_RUN_WORKFLOW`. It finds the agent in the app's agents as the
   context's `units` carry them (the agents unit's directory): a context a test assembles with a

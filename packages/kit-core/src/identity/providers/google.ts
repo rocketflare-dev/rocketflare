@@ -1,10 +1,10 @@
 /**
  * Google: code + PKCE against its fixed endpoints (no discovery); profile from the OIDC userinfo
- * endpoint, which carries `email_verified`.
+ * endpoint, which carries `email_verified` and, for a Workspace account, `hd`.
  */
 import { ClientSecretPost, Configuration, type ServerMetadata } from 'openid-client'
 import { openidOAuthClient } from './openid'
-import { fetchJson, type ProviderDefinition } from './types'
+import { fetchJson, type ProviderDefinition, singleAllowedDomain } from './types'
 
 const GOOGLE: ServerMetadata = {
   issuer: 'https://accounts.google.com',
@@ -18,6 +18,8 @@ interface GoogleUserInfo {
   email_verified?: boolean
   name?: string
   picture?: string
+  /** The Workspace domain managing the account; absent for a consumer account. */
+  hd?: string
 }
 
 export const googleProvider: ProviderDefinition = {
@@ -34,7 +36,13 @@ export const googleProvider: ProviderDefinition = {
         // Not Basic: Google does not percent-decode it, and its client ids have "-" and ".".
         ClientSecretPost(cfg.GOOGLE_CLIENT_SECRET ?? '')
       )
-    return openidOAuthClient(configuration, redirectUri, { sendsNonce: false })
+    // One allowed domain: Google's account chooser offers that Workspace's accounts. A hint
+    // only; the callback checks `hd` and the address (`oauth-sign-in.ts`).
+    const domain = singleAllowedDomain(cfg)
+    return openidOAuthClient(configuration, redirectUri, {
+      sendsNonce: false,
+      ...(domain && { authorizationParams: { hd: domain } }),
+    })
   },
   async fetchProfile(tokens) {
     const info = await fetchJson<GoogleUserInfo>(
@@ -48,6 +56,7 @@ export const googleProvider: ProviderDefinition = {
       emailVerified: info.email_verified,
       name: info.name ?? null,
       avatarUrl: info.picture ?? null,
+      ...(info.hd && { hostedDomain: info.hd.toLowerCase() }),
     }
   },
 }

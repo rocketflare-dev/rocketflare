@@ -35,6 +35,7 @@ inviteRouter.post('/:token/accept', async c => {
     roles: requestRoles(c),
     realtime: { defer: makeDefer(c), hub: platformOf(c).realtime },
     maxOwnedTenants: cfg.MAX_OWNED_TENANTS_PER_USER,
+    emailDomains: cfg,
   })
   const refreshed = await resolveCookieAuth(c)
   if (!refreshed) throw new UnauthorizedError()

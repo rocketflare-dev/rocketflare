@@ -66,6 +66,7 @@ import {
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { createFakeWorkflowStep } from '@rocketflare/kit-platform-cloudflare/testing/internal/cloudflare-workers'
 import type { AccessScope } from '@rocketflare/kit-sdk/access'
+import { agentRunStarter } from '@rocketflare/kit-sdk/agent-runs'
 import type { ToolCtx } from '@rocketflare/kit-sdk/ai'
 import { toolCtx } from '@rocketflare/kit-sdk/ai'
 import type { EmailCtx } from '@rocketflare/kit-sdk/email'
@@ -238,6 +239,14 @@ export interface RequestCtxOptions extends BaseOptions {
   valid?: Partial<Record<'json' | 'query' | 'param' | 'form' | 'header' | 'cookie', unknown>>
   /** What `ctx.uuid(name)` answers. A name that is absent or not a UUID is a 404, as in a route. */
   params?: Record<string, string>
+  /**
+   * Replace the run starter. By default `ctx.startAgentRun` starts a REAL run as this person
+   * (`triggeredBy` the user, in `tenantId`): input validation, the caps and the budgets apply, and
+   * the instance lands on `stubs(env).workflow.created`. The route's own person gates (the
+   * matrix's cell, the unit door, the `dependsOn` edge) need the request: `request(...)` proves
+   * those.
+   */
+  startAgentRun?: StartAgentRun
 }
 
 /**
@@ -247,13 +256,14 @@ export interface RequestCtxOptions extends BaseOptions {
  * collects instead, and `settle()` is the test's stand-in for the platform draining it. Asserting
  * that something WAS deferred (rather than awaited on the response path) is usually the point.
  */
-export type FakeRequestCtx = RequestCtx & {
-  readonly deferred: ReadonlyArray<() => Promise<unknown>>
-  /** Whether `ctx.embeddable(...)` let the response be framed — there is no response to read. */
-  readonly framed: boolean
-  /** Run everything deferred so far, swallowing failures exactly as `defer` does. */
-  settle(): Promise<void>
-}
+export type FakeRequestCtx = RequestCtx &
+  RecordsAgentRuns & {
+    readonly deferred: ReadonlyArray<() => Promise<unknown>>
+    /** Whether `ctx.embeddable(...)` let the response be framed — there is no response to read. */
+    readonly framed: boolean
+    /** Run everything deferred so far, swallowing failures exactly as `defer` does. */
+    settle(): Promise<void>
+  }
 
 /**
  * A plausible `users` row, for a test that has a tenant but no person it cares about.
@@ -340,6 +350,10 @@ export function makeRequestCtx(options: RequestCtxOptions): FakeRequestCtx {
     groupIds,
     bypass: isAdmin,
   }
+  const startedRuns: RecordedAgentRun[] = []
+  const startAgentRun =
+    options.startAgentRun ??
+    agentRunStarter({ db, config, logger, env, platform, units, contracts, actor })
 
   const ctx: FakeRequestCtx = {
     db,
@@ -444,6 +458,18 @@ export function makeRequestCtx(options: RequestCtxOptions): FakeRequestCtx {
       return platform.storage
     },
     durableObject: (namespace, key) => durableObject(namespace, options.tenantId, key),
+    startedRuns,
+    startAgentRun: async input => {
+      const full: StartAgentRunInput = { ...input, tenantId: options.tenantId, triggeredBy: userId }
+      try {
+        const result = await startAgentRun(full)
+        startedRuns.push({ input: full, result })
+        return result
+      } catch (error) {
+        startedRuns.push({ input: full, error })
+        throw error
+      }
+    },
     // The REAL emitter over the real handle: a test of a route that emits proves the row and the
     // queued deliveries (`stubs(env).queue.messages`), not a recording.
     emit: tenantEmitter({ db, logger, platform, units }, options.tenantId),

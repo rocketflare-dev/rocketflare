@@ -1,7 +1,9 @@
 /**
  * Sign-up gating and login plumbing. `admitUser` is the ONE function every login path
  * (magic link, OAuth, invite accept, dev-login bypasses it) runs to turn a verified email into a
- * user row — or a refusal. `onNoTenant` is the one hook that decides what a member-less user
+ * user row — or a refusal. `emailDomainAllowed` is the deployment's domain fence
+ * (`ALLOWED_EMAIL_DOMAINS`), which `admitUser` applies first and the paths that skip it for a
+ * linked identity apply themselves. `onNoTenant` is the one hook that decides what a member-less user
  * gets: the single tenant, a personal workspace, or nothing (→ /pending or /select-tenant).
  * `buildSessionResponse` is `/auth/session`'s body, also returned by select-tenant and accept.
  */
@@ -22,6 +24,9 @@ import { packRules, type RoleMatrix, roleContractsOf, roleMatrixOf } from '../pe
 import type { HostSlice } from '../platform/host'
 import { accessRequests, teamInvitations, tenants, tenantUsers, type User, users } from '../schema'
 import { assertAccountSession } from './api-keys/internal/api-key-session'
+import { emailDomainAllowed } from './email-domains'
+
+export { emailDomainAllowed }
 
 export interface AdmitInput {
   email: string
@@ -46,7 +51,7 @@ export interface AdmitInput {
 
 export type AdmitResult =
   | { ok: true; user: User; created: boolean }
-  | { ok: false; reason: 'not_invited' | 'blocked' }
+  | { ok: false; reason: 'not_invited' | 'blocked' | 'email_domain_not_allowed' }
 
 export type AdmitLogger = Pick<Logger, 'info' | 'warn'>
 
@@ -152,6 +157,8 @@ export async function admitUser(
   host: HostSlice<'features'>
 ): Promise<AdmitResult> {
   const email = input.email.toLowerCase()
+  // The deployment's domain fence comes first: no row is read, created or promoted past it.
+  if (!emailDomainAllowed(cfg, email)) return { ok: false, reason: 'email_domain_not_allowed' }
   // Only the kit's own login earns the platform role: a plugin's IdP may assert any address.
   const bootstrap = input.proof === 'kit' && input.verified && isBootstrapAdmin(cfg, email)
 

@@ -10,6 +10,7 @@
     "AGENT_RUN_MAX_TOKENS",
     "AGENT_TENANT_DAILY_COST_USD",
     "AGENT_TRANSCRIPT_RETENTION_DAYS",
+    "ALLOWED_EMAIL_DOMAINS",
     "ANTHROPIC_API_KEY",
     "APP_ENV",
     "APP_FAVICON_URL",
@@ -102,6 +103,7 @@
     "AGENT_MAX_OUTPUT_TOKENS": 16384,
     "AGENT_MAX_TURNS": 30,
     "AGENT_TRANSCRIPT_RETENTION_DAYS": 30,
+    "ALLOWED_EMAIL_DOMAINS": [],
     "APP_ENV": "development",
     "APP_NAME": "Rocketflare",
     "APP_SLUG": "rocketflare",
@@ -257,6 +259,7 @@
       "AGENT_RUN_MAX_TOKENS": 100000,
       "AGENT_TENANT_DAILY_COST_USD": 20,
       "AGENT_TRANSCRIPT_RETENTION_DAYS": 9,
+      "ALLOWED_EMAIL_DOMAINS": ["acme.com", "acme.co.uk"],
       "ANTHROPIC_API_KEY": "sk-ant",
       "APP_ENV": "staging",
       "APP_FAVICON_URL": "https://cdn.example.org/favicon.ico",
@@ -368,6 +371,7 @@
         "AGENT_MAX_OUTPUT_TOKENS": 16384,
         "AGENT_MAX_TURNS": 30,
         "AGENT_TRANSCRIPT_RETENTION_DAYS": 30,
+        "ALLOWED_EMAIL_DOMAINS": [],
         "APP_ENV": "production",
         "APP_NAME": "Rocketflare",
         "APP_SLUG": "rocketflare",
@@ -431,6 +435,7 @@
         "AGENT_MAX_OUTPUT_TOKENS": 16384,
         "AGENT_MAX_TURNS": 30,
         "AGENT_TRANSCRIPT_RETENTION_DAYS": 30,
+        "ALLOWED_EMAIL_DOMAINS": [],
         "APP_ENV": "production",
         "APP_NAME": "Rocketflare",
         "APP_SLUG": "rocketflare",
@@ -507,6 +512,7 @@
         "AGENT_MAX_OUTPUT_TOKENS": 16384,
         "AGENT_MAX_TURNS": 30,
         "AGENT_TRANSCRIPT_RETENTION_DAYS": 30,
+        "ALLOWED_EMAIL_DOMAINS": [],
         "APP_ENV": "staging",
         "APP_NAME": "Rocketflare",
         "APP_SLUG": "rocketflare",
@@ -570,6 +576,7 @@
         "AGENT_MAX_OUTPUT_TOKENS": 16384,
         "AGENT_MAX_TURNS": 30,
         "AGENT_TRANSCRIPT_RETENTION_DAYS": 30,
+        "ALLOWED_EMAIL_DOMAINS": [],
         "APP_ENV": "staging",
         "APP_NAME": "Rocketflare",
         "APP_SLUG": "rocketflare",
@@ -634,6 +641,7 @@
       "AGENT_MAX_OUTPUT_TOKENS": 16384,
       "AGENT_MAX_TURNS": 30,
       "AGENT_TRANSCRIPT_RETENTION_DAYS": 30,
+      "ALLOWED_EMAIL_DOMAINS": [],
       "APP_ENV": "development",
       "APP_NAME": "Rocketflare Test",
       "APP_SLUG": "rocketflare",
@@ -736,6 +744,11 @@
     "AGENT_TRANSCRIPT_RETENTION_DAYS": {
       "ok": {
         "AGENT_TRANSCRIPT_RETENTION_DAYS": 9
+      }
+    },
+    "ALLOWED_EMAIL_DOMAINS": {
+      "ok": {
+        "ALLOWED_EMAIL_DOMAINS": ["acme.com", "acme.co.uk"]
       }
     },
     "ANTHROPIC_API_KEY": {
@@ -1246,6 +1259,12 @@
       "ok": {}
     },
     "AGENT_TRANSCRIPT_RETENTION_DAYS='  '": {
+      "ok": {}
+    },
+    "ALLOWED_EMAIL_DOMAINS=''": {
+      "ok": {}
+    },
+    "ALLOWED_EMAIL_DOMAINS='  '": {
       "ok": {}
     },
     "ANTHROPIC_API_KEY=''": {
@@ -2377,6 +2396,7 @@
         "AGENT_MAX_OUTPUT_TOKENS": 16384,
         "AGENT_MAX_TURNS": 30,
         "AGENT_TRANSCRIPT_RETENTION_DAYS": 30,
+        "ALLOWED_EMAIL_DOMAINS": [],
         "APP_ENV": "development",
         "APP_NAME": "Rocketflare",
         "APP_SLUG": "rocketflare",
@@ -2433,6 +2453,7 @@
         "AGENT_MAX_OUTPUT_TOKENS": 16384,
         "AGENT_MAX_TURNS": 30,
         "AGENT_TRANSCRIPT_RETENTION_DAYS": 30,
+        "ALLOWED_EMAIL_DOMAINS": [],
         "APP_ENV": "development",
         "APP_NAME": "Rocketflare",
         "APP_SLUG": "rocketflare",
@@ -2844,6 +2865,58 @@
         ]
       }
     },
+    "ALLOWED_EMAIL_DOMAINS=<number 0>": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - ALLOWED_EMAIL_DOMAINS: Invalid input: expected array, received number",
+        "issues": [
+          {
+            "path": ["ALLOWED_EMAIL_DOMAINS"],
+            "code": "invalid_type",
+            "message": "Invalid input: expected array, received number"
+          }
+        ]
+      }
+    },
+    "ALLOWED_EMAIL_DOMAINS=<object>": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - ALLOWED_EMAIL_DOMAINS: Invalid input: expected array, received object",
+        "issues": [
+          {
+            "path": ["ALLOWED_EMAIL_DOMAINS"],
+            "code": "invalid_type",
+            "message": "Invalid input: expected array, received object"
+          }
+        ]
+      }
+    },
+    "ALLOWED_EMAIL_DOMAINS=\"acme\"": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - ALLOWED_EMAIL_DOMAINS.0: a domain name, such as acme.com",
+        "issues": [
+          {
+            "path": ["ALLOWED_EMAIL_DOMAINS", 0],
+            "code": "invalid_format",
+            "message": "a domain name, such as acme.com"
+          }
+        ]
+      }
+    },
+    "ALLOWED_EMAIL_DOMAINS=\"a@acme.com\"": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - ALLOWED_EMAIL_DOMAINS.0: a domain name, such as acme.com",
+        "issues": [
+          {
+            "path": ["ALLOWED_EMAIL_DOMAINS", 0],
+            "code": "invalid_format",
+            "message": "a domain name, such as acme.com"
+          }
+        ]
+      }
+    },
     "ANTHROPIC_API_KEY=<number 0>": {
       "error": {
         "name": "ConfigError",
@@ -3178,6 +3251,7 @@
         "AGENT_MAX_OUTPUT_TOKENS": 16384,
         "AGENT_MAX_TURNS": 30,
         "AGENT_TRANSCRIPT_RETENTION_DAYS": 30,
+        "ALLOWED_EMAIL_DOMAINS": [],
         "APP_ENV": "development",
         "APP_NAME": "Rocketflare",
         "APP_SLUG": "rocketflare",
@@ -3325,6 +3399,7 @@
         "AGENT_MAX_OUTPUT_TOKENS": 16384,
         "AGENT_MAX_TURNS": 30,
         "AGENT_TRANSCRIPT_RETENTION_DAYS": 30,
+        "ALLOWED_EMAIL_DOMAINS": [],
         "APP_ENV": "development",
         "APP_NAME": "Rocketflare",
         "APP_SLUG": "rocketflare",
@@ -3381,6 +3456,7 @@
         "AGENT_MAX_OUTPUT_TOKENS": 16384,
         "AGENT_MAX_TURNS": 30,
         "AGENT_TRANSCRIPT_RETENTION_DAYS": 30,
+        "ALLOWED_EMAIL_DOMAINS": [],
         "APP_ENV": "development",
         "APP_NAME": "Rocketflare",
         "APP_SLUG": "rocketflare",
@@ -4776,6 +4852,7 @@
         "AGENT_MAX_OUTPUT_TOKENS": 16384,
         "AGENT_MAX_TURNS": 30,
         "AGENT_TRANSCRIPT_RETENTION_DAYS": 30,
+        "ALLOWED_EMAIL_DOMAINS": [],
         "APP_ENV": "development",
         "APP_NAME": "Rocketflare",
         "APP_SLUG": "rocketflare",
@@ -4832,6 +4909,7 @@
         "AGENT_MAX_OUTPUT_TOKENS": 16384,
         "AGENT_MAX_TURNS": 30,
         "AGENT_TRANSCRIPT_RETENTION_DAYS": 30,
+        "ALLOWED_EMAIL_DOMAINS": [],
         "APP_ENV": "development",
         "APP_NAME": "Rocketflare",
         "APP_SLUG": "rocketflare",
@@ -4927,6 +5005,7 @@
         "AGENT_MAX_OUTPUT_TOKENS": 16384,
         "AGENT_MAX_TURNS": 30,
         "AGENT_TRANSCRIPT_RETENTION_DAYS": 30,
+        "ALLOWED_EMAIL_DOMAINS": [],
         "APP_ENV": "development",
         "APP_NAME": "Rocketflare",
         "APP_SLUG": "rocketflare",
@@ -4983,6 +5062,7 @@
         "AGENT_MAX_OUTPUT_TOKENS": 16384,
         "AGENT_MAX_TURNS": 30,
         "AGENT_TRANSCRIPT_RETENTION_DAYS": 30,
+        "ALLOWED_EMAIL_DOMAINS": [],
         "APP_ENV": "development",
         "APP_NAME": "Rocketflare",
         "APP_SLUG": "rocketflare",
@@ -5351,6 +5431,7 @@
         "AGENT_MAX_OUTPUT_TOKENS": 16384,
         "AGENT_MAX_TURNS": 30,
         "AGENT_TRANSCRIPT_RETENTION_DAYS": 30,
+        "ALLOWED_EMAIL_DOMAINS": [],
         "APP_ENV": "development",
         "APP_NAME": "Rocketflare",
         "APP_SLUG": "rocketflare",
@@ -5602,6 +5683,7 @@
         "AGENT_MAX_OUTPUT_TOKENS": 16384,
         "AGENT_MAX_TURNS": 30,
         "AGENT_TRANSCRIPT_RETENTION_DAYS": 30,
+        "ALLOWED_EMAIL_DOMAINS": [],
         "APP_ENV": "development",
         "APP_NAME": "Rocketflare",
         "APP_SLUG": "rocketflare",
@@ -5658,6 +5740,7 @@
         "AGENT_MAX_OUTPUT_TOKENS": 16384,
         "AGENT_MAX_TURNS": 30,
         "AGENT_TRANSCRIPT_RETENTION_DAYS": 30,
+        "ALLOWED_EMAIL_DOMAINS": [],
         "APP_ENV": "development",
         "APP_NAME": "Rocketflare",
         "APP_SLUG": "rocketflare",
@@ -6013,6 +6096,7 @@
         "AGENT_MAX_OUTPUT_TOKENS": 16384,
         "AGENT_MAX_TURNS": 30,
         "AGENT_TRANSCRIPT_RETENTION_DAYS": 30,
+        "ALLOWED_EMAIL_DOMAINS": [],
         "APP_ENV": "development",
         "APP_NAME": "Rocketflare",
         "APP_SLUG": "rocketflare",

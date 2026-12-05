@@ -5,7 +5,8 @@
  * `OAUTH_ENCRYPTION_KEY`, `isDefault: true`), so an eval on Fireworks or Gemini also exercises the
  * tenant-config tier of the resolver rather than a side door.
  *
- * Fireworks is the built-in `fireworks` preset (`anthropic_compatible`); Gemini is
+ * Fireworks is the built-in `fireworks` preset (`anthropic_compatible`); OpenAI is the `openai`
+ * provider on its own API, at the kit's default chat model for it; Gemini is
  * `openai_compatible` against Google's OpenAI-compatible endpoint (the client appends
  * `/chat/completions`).
  */
@@ -13,7 +14,7 @@
 import type { AiInferenceDatabase } from '@rocketflare/kit-ai/models/internal/database'
 import { aiConfigs } from '@rocketflare/kit-ai/schema'
 import type { AiProvider } from '@rocketflare/kit-contracts/ai/config'
-import { PROVIDER_PRESETS } from '@rocketflare/kit-contracts/ai/config'
+import { defaultModelFor, PROVIDER_PRESETS } from '@rocketflare/kit-contracts/ai/config'
 import type { CoreConfig } from '@rocketflare/kit-core/config'
 import {
   encrypt,
@@ -38,6 +39,15 @@ export const EVAL_PROVIDERS = {
       provider: 'anthropic_compatible',
       baseUrl: fireworks?.baseUrl ?? 'https://api.fireworks.ai/inference',
       defaultModel: fireworks?.defaultModel ?? 'accounts/fireworks/models/gpt-oss-120b',
+    },
+  },
+  openai: {
+    keyEnv: 'OPENAI_API_KEY',
+    // The `openai` provider (the Responses API), as Settings → AI writes a row for it.
+    config: {
+      provider: 'openai',
+      baseUrl: 'https://api.openai.com/v1',
+      defaultModel: defaultModelFor('openai', 'chat'),
     },
   },
   gemini: {

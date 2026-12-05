@@ -31,6 +31,8 @@ interface Profile {
   email_verified?: boolean
   name?: string
   picture?: string
+  /** Google's Workspace domain; absent for a consumer account. */
+  hd?: string
 }
 
 const GOOGLE_TOKEN_ENDPOINT = 'https://oauth2.googleapis.com/token'
@@ -48,6 +50,8 @@ let profile: Profile
 let tokenFailure: (() => Response) | null
 /** Claims of the `id_token` the next token response carries; null = no `id_token`. */
 let idTokenClaims: JWTPayload | null
+/** The Microsoft directory does not list the address's domain: a personal account's sign-in name. */
+let msDomainUnverified = false
 let tokenRequests: Array<{ url: string; authorization: string | null; body: URLSearchParams }>
 const realFetch = globalThis.fetch
 const signingKey = await generateKeyPair('RS256')
@@ -92,6 +96,7 @@ async function tokenResponse(req: Request): Promise<Response> {
 
 beforeEach(() => {
   tokenFailure = null
+  msDomainUnverified = false
   idTokenClaims = null
   tokenRequests = []
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
@@ -109,7 +114,9 @@ beforeEach(() => {
       })
     }
     if (url.startsWith('https://graph.microsoft.com/v1.0/organization')) {
-      const domain = profile.email.slice(profile.email.indexOf('@') + 1)
+      const domain = msDomainUnverified
+        ? 'contoso.invalid'
+        : profile.email.slice(profile.email.indexOf('@') + 1)
       return jsonResponse({ value: [{ verifiedDomains: [{ name: domain }] }] })
     }
     if (url.startsWith('https://graph.microsoft.com/')) {
@@ -454,5 +461,118 @@ describe('GET /auth/:provider/callback', () => {
       ).status
     ).toBe(404)
     expect((await request('/auth/providers')).status).toBe(401)
+  })
+})
+
+describe('ALLOWED_EMAIL_DOMAINS', () => {
+  const fenced = (overrides: Record<string, unknown> = {}) =>
+    createTestEnv({ SIGNUP_MODE: 'open', ALLOWED_EMAIL_DOMAINS: 'fence.test', ...overrides })
+  const inFence = () => `in_${uniqueId().toLowerCase()}@fence.test`
+  const outside = () => `out_${uniqueId().toLowerCase()}@elsewhere.test`
+
+  it('one allowed domain: Google gets hd and Microsoft domain_hint; several or none, neither', async () => {
+    const google = await request('/auth/google', {}, { env: fenced() })
+    expect(location(google).searchParams.get('hd')).toBe('fence.test')
+    const ms = await request('/auth/microsoft', {}, { env: fenced() })
+    expect(location(ms).searchParams.get('domain_hint')).toBe('fence.test')
+    for (const env of [
+      fenced({ ALLOWED_EMAIL_DOMAINS: 'fence.test,other.test' }),
+      createTestEnv(),
+    ]) {
+      expect(location(await request('/auth/google', {}, { env })).searchParams.get('hd')).toBeNull()
+      expect(
+        location(await request('/auth/microsoft', {}, { env })).searchParams.get('domain_hint')
+      ).toBeNull()
+    }
+  })
+
+  it('google: an allowed address on an allowed Workspace signs in', async () => {
+    profile = { sub: `sub_${uniqueId()}`, email: inFence(), email_verified: true, hd: 'fence.test' }
+    const res = await callback('google', await start('google', fenced()))
+    expect(location(res).pathname).toBe('/')
+    expect(cookieValue(res, SESSION_COOKIE_NAME)).toBeTruthy()
+  })
+
+  it('google: an allowed address on a consumer account (no hd) is refused, and nothing is written', async () => {
+    profile = { sub: `sub_${uniqueId()}`, email: inFence(), email_verified: true }
+    const res = await callback('google', await start('google', fenced()))
+    expect(location(res).searchParams.get('error')).toBe('email_domain_not_allowed')
+    expect(cookieValue(res, SESSION_COOKIE_NAME)).toBeFalsy()
+    expect(await db.select().from(users).where(eq(users.email, profile.email))).toHaveLength(0)
+    expect(
+      await db.select().from(oauthProviders).where(eq(oauthProviders.providerUserId, profile.sub))
+    ).toHaveLength(0)
+  })
+
+  it('google: an address outside the domains is refused, whatever hd says', async () => {
+    profile = { sub: `sub_${uniqueId()}`, email: outside(), email_verified: true, hd: 'fence.test' }
+    const res = await callback('google', await start('google', fenced()))
+    expect(location(res).searchParams.get('error')).toBe('email_domain_not_allowed')
+  })
+
+  it('google: a BOOTSTRAP_ADMIN_EMAILS address is admitted from any domain, with no hd', async () => {
+    const admin = outside()
+    profile = { sub: `sub_${uniqueId()}`, email: admin, email_verified: true }
+    const env = fenced({ BOOTSTRAP_ADMIN_EMAILS: admin, SIGNUP_MODE: 'invite_only' })
+    const res = await callback('google', await start('google', env))
+    expect(location(res).pathname).toBe('/')
+    const [row] = await db.select().from(users).where(eq(users.email, admin))
+    expect(row?.isGlobalAdmin).toBe(true)
+  })
+
+  it('microsoft: a UPN outside the domains is refused; one inside signs in', async () => {
+    profile = { sub: `ms_${uniqueId()}`, email: outside() }
+    const refused = await callback('microsoft', await start('microsoft', fenced()))
+    expect(location(refused).searchParams.get('error')).toBe('email_domain_not_allowed')
+    profile = { sub: `ms_${uniqueId()}`, email: inFence() }
+    const admitted = await callback('microsoft', await start('microsoft', fenced()))
+    expect(location(admitted).pathname).toBe('/')
+  })
+
+  it('microsoft: an address its directory did not verify is refused, even once linked', async () => {
+    const user = await createTestUser(db, { email: inFence() })
+    const sub = `ms_${uniqueId()}`
+    await db.insert(oauthProviders).values({
+      userId: user.id,
+      provider: 'microsoft',
+      providerUserId: sub,
+      email: user.email,
+    })
+    profile = { sub, email: user.email }
+    msDomainUnverified = true
+    // Unfenced, a linked identity signs in on its link, verified or not.
+    expect(location(await callback('microsoft', await start('microsoft'))).pathname).toBe('/')
+    const res = await callback('microsoft', await start('microsoft', fenced()))
+    expect(location(res).searchParams.get('error')).toBe('email_domain_not_allowed')
+    expect(cookieValue(res, SESSION_COOKIE_NAME)).toBeFalsy()
+  })
+
+  it('google: a bootstrap admin AT a listed domain still needs the Workspace hd', async () => {
+    const admin = inFence()
+    const env = fenced({ BOOTSTRAP_ADMIN_EMAILS: admin })
+    profile = { sub: `sub_${uniqueId()}`, email: admin, email_verified: true }
+    const consumer = await callback('google', await start('google', env))
+    expect(location(consumer).searchParams.get('error')).toBe('email_domain_not_allowed')
+    expect(await db.select().from(users).where(eq(users.email, admin))).toHaveLength(0)
+    profile = { ...profile, hd: 'fence.test' }
+    expect(location(await callback('google', await start('google', env))).pathname).toBe('/')
+  })
+
+  it('a LINKED identity whose account is outside the domains is refused', async () => {
+    const user = await createTestUser(db, { email: outside() })
+    profile = { sub: `sub_${uniqueId()}`, email: user.email, email_verified: true }
+    expect(location(await callback('google', await start())).pathname).toBe('/')
+    profile = { ...profile, email: inFence(), hd: 'fence.test' }
+    const res = await callback('google', await start('google', fenced()))
+    expect(location(res).searchParams.get('error')).toBe('email_domain_not_allowed')
+  })
+
+  it('unset: every domain signs in as before', async () => {
+    profile = { sub: `sub_${uniqueId()}`, email: outside(), email_verified: true }
+    const res = await callback(
+      'google',
+      await start('google', createTestEnv({ SIGNUP_MODE: 'open' }))
+    )
+    expect(location(res).pathname).toBe('/')
   })
 })

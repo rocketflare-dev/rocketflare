@@ -4,6 +4,7 @@
  * "resend" mints a new token (the old link dies). Accept never demotes an existing higher role.
  */
 
+import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import type {
   Invitation,
   InvitationDetails,
@@ -29,6 +30,7 @@ import {
 } from '../http/errors'
 import { isOwnerLevel, type RoleView } from '../http/middleware/internal/permissions'
 import { asCount, pageWindow } from '../http/pagination'
+import { emailDomainAllowed } from '../identity/email-domains'
 import { enqueueJob, type ValidatedJobs } from '../jobs/internal/producer'
 import { notify, notifyMany } from '../notifications/notifications'
 import type { Logger } from '../observability/logger'
@@ -268,7 +270,22 @@ async function tenantName(db: KitDatabase, tenantId: string): Promise<string> {
   return row?.name ?? 'your organisation'
 }
 
-/** Insert the row and queue the email. Throws 409 when the address is a member or already invited. */
+/** 403 `email_domain_not_allowed` for an address the deployment's domain fence refuses. */
+function assertInvitableDomain(
+  cfg: Pick<CoreConfig, 'ALLOWED_EMAIL_DOMAINS' | 'BOOTSTRAP_ADMIN_EMAILS'>,
+  email: string
+): void {
+  if (emailDomainAllowed(cfg, email)) return
+  throw new ForbiddenError(
+    `Only addresses at ${cfg.ALLOWED_EMAIL_DOMAINS.join(', ')} can be invited: this deployment signs in no other domain`,
+    ERROR_CODES.emailDomainNotAllowed
+  )
+}
+
+/**
+ * Insert the row and queue the email. Throws 409 when the address is a member or already invited,
+ * 403 `email_domain_not_allowed` when `ALLOWED_EMAIL_DOMAINS` would never let it sign in.
+ */
 export async function createInvitation(
   db: KitDatabase,
   cfg: CoreConfig,
@@ -278,6 +295,7 @@ export async function createInvitation(
 ): Promise<{ invitation: Invitation; token: string }> {
   assertMayIssueRole(input.actor, input.role)
   const email = input.email.toLowerCase()
+  assertInvitableDomain(cfg, email)
   const member = await db
     .select({ userId: tenantUsers.userId })
     .from(tenantUsers)
@@ -374,6 +392,8 @@ export async function bulkInvite(
     } catch (err) {
       if (err instanceof ConflictError) {
         results.push({ email, status: 'skipped', reason: err.code ?? 'conflict' })
+      } else if (err instanceof ForbiddenError && err.code === ERROR_CODES.emailDomainNotAllowed) {
+        results.push({ email, status: 'skipped', reason: ERROR_CODES.emailDomainNotAllowed })
       } else if (err instanceof RateLimitedError) {
         // Nothing queued at all is the refusal; otherwise report what went out and what did not.
         if (!results.some(r => r.status === 'invited')) throw err
@@ -404,6 +424,8 @@ export async function resendInvitation(
     throw new ConflictError('Only pending invitations can be resent', 'invitation_not_pending')
   }
   assertMayIssueRole(input.actor, existing.role)
+  // One sent before the fence to an address outside it is not mailed again.
+  assertInvitableDomain(cfg, existing.email)
   const token = randomToken(32)
   const tokenHash = await hashToken(token)
   const row = await db.transaction(async tx => {
@@ -634,6 +656,13 @@ export async function acceptInvitation(
      * that many. Omitted, no ceiling.
      */
     maxOwnedTenants?: number
+    /**
+     * `ALLOWED_EMAIL_DOMAINS` (with `BOOTSTRAP_ADMIN_EMAILS`, always admitted), the request's
+     * config: an invitation to an address outside them — sent before the fence, or by hand — is
+     * refused (403 `email_domain_not_allowed`, the invitation left pending). Required, so no
+     * caller can skip the fence by leaving it out.
+     */
+    emailDomains: Pick<CoreConfig, 'ALLOWED_EMAIL_DOMAINS' | 'BOOTSTRAP_ADMIN_EMAILS'>
   }
 ): Promise<{
   tenantId: string
@@ -653,6 +682,12 @@ export async function acceptInvitation(
     throw new ForbiddenError(
       'This invitation was sent to a different email address',
       'invitation_email_mismatch'
+    )
+  }
+  if (!emailDomainAllowed(input.emailDomains, inv.email)) {
+    throw new ForbiddenError(
+      'This email address is not in a domain this app accepts',
+      ERROR_CODES.emailDomainNotAllowed
     )
   }
 

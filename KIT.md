@@ -188,6 +188,7 @@ composed in `src/config.ts`, where an app's own typed vars go (`appConfig`): `AP
 `NO_INDEX` (`true|false`: `X-Robots-Tag: noindex, nofollow` on Worker responses; staging `true`) ·
 `TENANCY_MODE` (`multi|single` — same schema; single auto-joins the one tenant) ·
 `SIGNUP_MODE` (`open|invite_only|approval`; `BOOTSTRAP_ADMIN_EMAILS` seeds the first admin) ·
+`ALLOWED_EMAIL_DOMAINS` (comma list, exact domains that may sign in or be invited; unset = all) ·
 `TENANT_SCOPE_MODE` (`off|enforce`, `docs/RLS.md`) · `DEV_COOKIE_SCOPE` (`port|host`, development on http
 only; `port` names the session cookie `dev-session-<port>`, not Secure) · `EMAIL_SENDER` (`resend|cloudflare`; missing =
 `resend`; `cloudflare` sends through the app's `[[send_email]]` binding, no fallback — `docs/DEPLOY.md` § Email sender) · `DATABASE_DRIVER` (`neon|postgres`; missing =

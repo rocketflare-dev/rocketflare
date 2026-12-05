@@ -29,8 +29,8 @@ Pick the mode from `$ARGUMENTS`, or from what the person says. If you can't tell
 
 1. `pnpm test:db:up` — the evals use the test database and migrate it themselves.
 2. A model key: `ANTHROPIC_API_KEY` in `apps/web/.dev.vars` (or in the environment), or
-   `FIREWORKS_API_KEY` / `GEMINI_API_KEY` for `--provider fireworks|gemini`. Without one,
-   every suite skips and prints why. That is not a failure, but it's not a result either. Say so.
+   `FIREWORKS_API_KEY` / `OPENAI_API_KEY` / `GEMINI_API_KEY` for
+   `--provider fireworks|openai|gemini`. Without one, every suite skips and prints why. That is not a failure, but it's not a result either. Say so.
    `EMBEDDINGS_API_KEY` is optional: without it retrieval uses the test stub's deterministic vectors
    plus lexical search, which is fine for the starter cases.
 3. `pnpm cli login` is needed only for **Harvest** (`feedback list`, `evals promote` are admin+).

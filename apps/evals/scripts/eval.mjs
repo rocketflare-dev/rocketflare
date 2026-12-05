@@ -2,7 +2,7 @@
 /**
  * `pnpm eval` — run the eval suites locally, outside the gate.
  *
- *   pnpm eval [suite…] [--provider anthropic|fireworks|gemini] [--model x] [--judge-provider p]
+ *   pnpm eval [suite…] [--provider anthropic|fireworks|openai|gemini] [--model x] [--judge-provider p]
  *             [--judge-model y] [--rerank none|fireworks|workers-ai] [--context] [--case id,id] [--compare [baseline|<run.json>]]
  *             [--threshold 0.1] [--concurrency 2]
  *   pnpm eval:baseline [suite…] [--from <run.json>]   write baselines/<suite>.json from a run (default: latest)
@@ -45,6 +45,7 @@ const VITEST = path.join(ROOT, 'node_modules', '.bin', 'vitest')
 const DEV_VARS_KEYS = [
   'ANTHROPIC_API_KEY',
   'FIREWORKS_API_KEY',
+  'OPENAI_API_KEY',
   'GEMINI_API_KEY',
   'EMBEDDINGS_API_KEY',
   'LANGFUSE_PUBLIC_KEY',
@@ -115,6 +116,7 @@ function run(opts) {
   const keyFor = {
     anthropic: 'ANTHROPIC_API_KEY',
     fireworks: 'FIREWORKS_API_KEY',
+    openai: 'OPENAI_API_KEY',
     gemini: 'GEMINI_API_KEY',
   }
   for (const p of new Set([opts.provider ?? 'anthropic', opts.judgeProvider ?? 'anthropic'])) {

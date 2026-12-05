@@ -5,7 +5,8 @@
  * fails `pnpm typecheck` here. Kit-only: it pins the kit's own keys, and a copy's `appConfig` adds
  * its own. Two members were added since, on purpose: `APP_SLUG` (the app's machine name, which the
  * jobs queue and the API-key prefix derive from) `EMAIL_SENDER` (0.52.0: the deployment's
- * email sender) and `NO_INDEX` (1.0: ask search engines not to index the app).
+ * email sender), `NO_INDEX` (1.0: ask search engines not to index the app) and
+ * `ALLOWED_EMAIL_DOMAINS` (1.0: the email domains that may sign in).
  *
  * `OIDC_ROLE_MAP`'s value is the app's roles an issuer may map to (`IdpAppRole`), so an app role
  * added the documented way (`APP_ROLES`, docs/ROLES.md §5) widens it. The member is pinned to that
@@ -109,6 +110,7 @@ interface AppConfigBefore {
   RERANK_MIN_SCORE?: number | undefined
   RESEND_API_KEY?: string | undefined
   SIGNUP_MODE: 'open' | 'invite_only' | 'approval'
+  ALLOWED_EMAIL_DOMAINS: string[]
   TENANCY_MODE: 'multi' | 'single'
   TENANT_SCOPE_MODE: 'off' | 'enforce'
   TYPESAFE_API_KEY?: string | undefined

@@ -8,7 +8,7 @@
 | `--case id,id` | Only these case ids (`EVAL_CASE`) |
 | `--model <id>` | Pin the TARGET's model: an `agent_models` row per prompt key on each case's tenant |
 | `--judge-model <id>` | Pin the JUDGE's model (`evals-judge` on the judge's tenant) |
-| `--provider anthropic\|fireworks\|gemini` | The target's provider: `anthropic` = the platform key (default); the others write an encrypted `ai_configs` row (Fireworks = the kit's `fireworks` preset, Gemini = `openai_compatible`) from `FIREWORKS_API_KEY` / `GEMINI_API_KEY` in `.dev.vars` |
+| `--provider anthropic\|fireworks\|openai\|gemini` | The target's provider: `anthropic` = the platform key (default); the others write an encrypted `ai_configs` row (Fireworks = the kit's `fireworks` preset, OpenAI = the `openai` provider, Gemini = `openai_compatible`) from `FIREWORKS_API_KEY` / `OPENAI_API_KEY` / `GEMINI_API_KEY` in `.dev.vars` |
 | `--judge-provider …` | The same for the judge |
 | `--rerank none\|fireworks` | Knowledge search's reranker (`EVAL_RERANK`): `none` (default) searches with `rerank: false`; `fireworks` writes a tenant `rerank` row (`fireworks/qwen3-reranker-8b`, `FIREWORKS_API_KEY`) and the summary prints the median rerank latency |
 | `--compare [baseline\|<run.json>]` | Diff against the committed baselines (default) or another run; exit 1 on a regression |
@@ -82,8 +82,8 @@ The scorers are plain functions in `packages/kit-evals/src/scoring.ts`. An app's
 
 | | How it runs | Transcript |
 |---|---|---|
-| `chatHarness({ corpus? })` | `POST /api/chat/conversations` → seed `messages` → `POST …/messages` in-process (the real route, `prepareChatTurn` included) | answer text, tool calls from AG-UI, `retrieved` from `search_knowledge` results, usage from `ai_usage` |
-| `agentHarness(key)` | `enqueueRun` → `claimStep` → `executeRun` (retried up to `EXECUTE_RETRIES`) → `finishStep` inline, no Workflow binding | output, `tool.start`/`tool.end` events, `retrieved` (600-char passage previews), run status |
+| `chatHarness({ corpus?, prepare?, seed?, inspect?, evidence? })` | `POST /api/chat/conversations` → seed `messages` → `POST …/messages` in-process (the real route, `prepareChatTurn` included). `seed(world, case)` writes the tenant's rows before the turn; `inspect(world, seeded)` reads them back after | answer text, tool calls from AG-UI, `retrieved` from `search_knowledge` results (plus the results of tools named `evidence…`, kept whole in `artifacts.evidence`), `artifacts.inspected`, usage from `ai_usage` |
+| `agentHarness(key, agents, { prepare?, observe? })` | `enqueueRun` → `claimStep` → `executeRun` (retried up to `EXECUTE_RETRIES`) → `finishStep` inline, no Workflow binding. `prepare(world, case)` seeds the tenant and answers the input (default `case.input`) | output, `tool.start`/`tool.end` events, `retrieved` (600-char passage previews), run status, `artifacts.observed` from `observe(world, case, input)` (a run whose verdict is a row) |
 
 | `retrievalHarness(corpus)` | `searchKnowledgeChunks` as the corpus tenant's owner, `limit` 20 | the ranked hits (corpus doc id, text, dense and lexical rank) |
 

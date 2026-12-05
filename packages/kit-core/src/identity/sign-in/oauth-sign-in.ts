@@ -24,6 +24,10 @@
  * `/login?error=sso_required&method=<plugin id>:<method id>`. Link mode is not a sign-in and is not
  * checked.
  *
+ * **`ALLOWED_EMAIL_DOMAINS`**: once the identity is resolved, the asserted address and a linked
+ * person's own must both be in an allowed domain, and a Google account's Workspace (`hd`) too;
+ * else `/login?error=email_domain_not_allowed`, before anything is written.
+ *
  * **`OIDC_MANAGED_TENANCY`** (`identity/idp/internal/idp-tenancy.ts`): after the identity is
  * resolved and BEFORE the session, every `oidc` sign-in reconciles tenants, memberships and global
  * admin from the verified id_token's claims — here, not in `admitUser`, because a linked user never
@@ -41,7 +45,7 @@ import { ConflictError, NotFoundError, UnauthorizedError } from '../../http/erro
 import type { Logger } from '../../observability/logger'
 import type { Realtime } from '../../realtime/internal/realtime'
 import type { CoreUnit } from '../../units/units'
-import { admitUser, findUserByEmail } from '../admission'
+import { admitUser, emailDomainAllowed, findUserByEmail, isBootstrapAdmin } from '../admission'
 import { idpClaimsAdmit, readIdpClaims, reconcileIdpClaims } from '../idp/internal/idp-tenancy'
 import { getProvider, type ProviderDefinition, scopesOf } from '../providers'
 import { requireEncryptionKey } from '../providers/internal/oauth-encryption'
@@ -175,6 +179,34 @@ export async function startOAuthSignIn(
   return { location: url.toString(), status: 302 }
 }
 
+/**
+ * `ALLOWED_EMAIL_DOMAINS` over one callback: every address it names is allowed, and the provider
+ * vouches for it, linked or not:
+ *   - Google: the account is managed by an allowed Workspace (`hd`), since a consumer Google
+ *     account can carry a company address it does not belong to. Only a bootstrap admin whose
+ *     domain is NOT listed (a personal address kept for the operator) is spared `hd`; one at a
+ *     listed domain is checked like everyone there.
+ *   - Microsoft: the address is on a domain its directory verified (`emailVerified`), since a
+ *     personal Microsoft account can carry any address as its sign-in name.
+ */
+function domainFenceAdmits(
+  cfg: CoreConfig,
+  def: ProviderDefinition,
+  profile: { hostedDomain?: string; emailVerified?: boolean },
+  addresses: Array<string | undefined>
+): boolean {
+  if (cfg.ALLOWED_EMAIL_DOMAINS.length === 0) return true
+  const named = addresses.filter((a): a is string => !!a)
+  if (!named.every(address => emailDomainAllowed(cfg, address))) return false
+  if (def.id === 'microsoft') return profile.emailVerified === true
+  if (def.id !== 'google') return true
+  const sparedHd = (address: string) =>
+    isBootstrapAdmin(cfg, address) &&
+    !cfg.ALLOWED_EMAIL_DOMAINS.includes(address.slice(address.lastIndexOf('@') + 1).toLowerCase())
+  if (named.every(sparedHd)) return true
+  return !!profile.hostedDomain && cfg.ALLOWED_EMAIL_DOMAINS.includes(profile.hostedDomain)
+}
+
 /** What the callback leg needs beyond the cookie jar. */
 export interface OAuthCallbackDeps {
   db: KitDatabase
@@ -272,6 +304,13 @@ export async function finishOAuthSignIn(
   const sso = await deps.sso([email, user?.email])
   if (!ssoAllows(sso, 'core')) {
     return { location: ssoRequiredLoginPath(sso, { returnUrl: flow.redirectTo }), status: 302 }
+  }
+
+  // The domain fence (`ALLOWED_EMAIL_DOMAINS`): before anyone is admitted, linked or signed in,
+  // and for a linked person too, who never reaches `admitUser`. Both addresses, as the SSO check.
+  if (!domainFenceAdmits(cfg, def, profile, [email, user?.email])) {
+    logger.info({ provider: def.id }, 'Sign-in refused: email domain not allowed')
+    return loginError('email_domain_not_allowed')
   }
 
   // IdP-managed tenancy: verified claims, or null (absent/malformed → ignored, logged).

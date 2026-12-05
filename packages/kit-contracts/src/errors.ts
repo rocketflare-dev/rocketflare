@@ -48,6 +48,11 @@ export const ERROR_CODES = {
   agentRunActive: 'agent_run_active',
   /** 429: the tenant already has `AGENT_MAX_ACTIVE_RUNS_PER_TENANT` runs queued, running or parked. */
   agentRunsLimit: 'agent_runs_limit',
+  /**
+   * 403: a domain's or plugin's route started an agent of another unit (`RequestCtx.startAgentRun`)
+   * that it does not list in `dependsOn`. Its own agents and the core agents need no edge.
+   */
+  agentOutsideUnit: 'agent_outside_unit',
   /** 400: `POST /api/agents/runs/batch` named an exclusive agent — one run at a time cannot batch. */
   agentExclusive: 'agent_exclusive',
   /** 400: an event name no installed plugin declares. */
@@ -140,6 +145,11 @@ export const ERROR_CODES = {
    * it may claim (no `linkByEmail`) — linking it would let one tenant's IdP take over that account.
    */
   accountExists: 'account_exists',
+  /**
+   * 403: the address's domain is not one `ALLOWED_EMAIL_DOMAINS` lists — an invitation to it, or
+   * its acceptance. A sign-in lands on `/login?error=email_domain_not_allowed` instead.
+   */
+  emailDomainNotAllowed: 'email_domain_not_allowed',
   /** 409: `confirm` on a fact in conflict — settle it with `prefer` (use this one) or `reject`. */
   factConflicting: 'fact_conflicting',
   /**
