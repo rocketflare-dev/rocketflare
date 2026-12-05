@@ -13,6 +13,14 @@
  *     .upgrade/<version>/handover/     the target's kit-tools with the app's patch, when it has one
  *     .upgrade/<version>/state.json    where an `--apply` run got to
  *
+ * Two additions since, each used only where the fixed layout cannot serve:
+ *
+ *     .upgrade/kit-repo-<hash>.git/    the mirror of a `--repo` given for one run (a local release,
+ *                                      a fork): never `kit.git`, whose remote is `kit.repo`
+ *     .upgrade/<version>-<commit>/tree/  the base's tree when the target is the same version cut
+ *                                      again at another commit (before 1.0.0 shipped): the target
+ *                                      keeps `.upgrade/<version>/`, so a report is where it was
+ *
  * **What authenticates a release.** A release is a tag `X.Y.Z` of the repository `kit.repo` names,
  * fetched over that URL's transport (https to GitHub for the kit). The tree is then checked
  * against its own `packages/kit-tools/release.json`: every file of every sealed package present,
@@ -29,6 +37,7 @@
  * as a link, with its target text kept as git stores it, and only read as text afterwards.
  */
 import { execFileSync, spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { chmodSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { ensureMirror } from '../repository/git-lib.mjs'
@@ -53,6 +62,14 @@ export const KIT_MIRROR = `${UPGRADE_DIR}/kit.git`
 /** The first release the 1.x upgrader takes: an app below it replants. */
 export const FIRST_UPGRADABLE = '1.0.0'
 
+/** The mirror of a `--repo` given for one run, relative to the app's root: one per repository. */
+export const repoMirrorOf = repo =>
+  `${UPGRADE_DIR}/kit-repo-${createHash('sha256').update(repo).digest('hex').slice(0, 12)}.git`
+
+/** `.upgrade/<version>-<commit>/tree`: the base's tree when the target is its version cut again. */
+export const recutTreeDirOf = (root, version, commit) =>
+  path.join(root, UPGRADE_DIR, `${version}-${commit.slice(0, 12)}`, 'tree')
+
 /** `.upgrade/<version>` under `root`. */
 export const workDirOf = (root, version) => path.join(root, UPGRADE_DIR, version)
 /** `.upgrade/<version>/tree` under `root`: the release's files. */
@@ -65,10 +82,15 @@ export function releaseVersions(tags) {
 
 /**
  * The kit's mirror under `root`, fetched from `repo` (`fetch: false` uses it as it is). Throws
- * when the repository cannot be reached and there is no mirror yet.
+ * when the repository cannot be reached and there is no mirror yet. `dir` is `KIT_MIRROR` unless
+ * the run was given a `--repo` (`repoMirrorOf`).
  */
-export function openKitMirror(root, repo, { fetch = true, quiet = true, warn = () => {} } = {}) {
-  return ensureMirror(repo, path.join(root, KIT_MIRROR), { fetch, quiet, cwd: root, warn })
+export function openKitMirror(
+  root,
+  repo,
+  { fetch = true, quiet = true, warn = () => {}, dir = KIT_MIRROR } = {}
+) {
+  return ensureMirror(repo, path.join(root, dir), { fetch, quiet, cwd: root, warn })
 }
 
 /** The release tags a mirror holds, oldest first. */

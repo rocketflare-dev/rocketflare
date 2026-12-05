@@ -17,14 +17,47 @@ person must still do (below).
 up to the target, from the release tree it fetched (`.upgrade/<version>/tree/docs/upgrades/`),
 never from the app's own `docs/upgrades/`:
 
-- **`## How to apply`** and **`## Conflicts to expect`** go into the report as they are, under
-  "What a person must do", one note at a time. Write the steps a person or agent takes that the
+- **`## How to apply`** goes into the report under "What a person must do", one note at a time,
+  one step per list item. A step that asks for nothing ("Nothing is required: …", with no later
+  sentence asking for something), or only says to take what this upgrade took whole ("Take the
+  kit packages (`packages/kit-core`)"), is counted and left out; a step every path of which (its
+  code spans holding a `/`, `{a,b}` expanded) is a file this upgrade replaced or added whole, or a
+  package it replaced, is listed apart as done; the rest are numbered for the person. So name the
+  files a step is about by their full path, and write the steps a person or agent takes that the
   upgrader does not: it already replaces the packages, re-applies patches, adds and replaces
   untouched scaffold files, regenerates the generated files and writes the migration.
+- A note that names a patch file (`patches/<package>.patch`), or a file that patch changes, is
+  pointed at when that patch no longer applies: the refusal names the note and offers
+  `pnpm kit:own <package> release --discard --apply` first. A release that makes a known patch
+  unnecessary says so by path.
+- **`## Conflicts to expect`** goes into the report as it is.
 - **`migrations`** is listed under "Database": the upgrader runs `drizzle-kit generate --name
   kit-<version>` and connects to no database, so a step says what the generated SQL should hold
   and what to run.
 - **`breaking`** marks the note in the report, and **`manual`** is carried with it.
+
+**Where the releases come from.** `kit.repo` in `.rocketflare.json`, or, for one run,
+`pnpm kit:upgrade --repo <path|url>` (a local release, a mirror): the run reads that repository
+into a mirror of its own (`.upgrade/kit-repo-<hash>.git`), the report names it, and
+`.rocketflare.json` is not changed. Never edit `kit.repo` to point at a local release.
+
+**The same version cut again** (before a release ships, never after: a released tag never moves).
+`kit:upgrade` compares the commit, not only the version: a mirror that holds the old tag refuses
+(`release X.Y.Z's tag moved`, git's own line shown); with a fresh mirror, plain `kit:upgrade`
+refuses naming both commits, and `kit:upgrade --to X.Y.Z` takes the release cut again: the base's
+tree goes to `.upgrade/X.Y.Z-<commit>/tree/` (the target keeps `.upgrade/X.Y.Z/`), and the
+release's own note is read. The repository must still hold the commit the app took (a branch on
+it). An app whose installed upgrader predates this says "Already on X.Y.Z": run the new
+release's upgrader against it (`docs/REPLANT.md`, "The kit's 1.0.0 cut again before the hand-over").
+
+**The hand-over contract** (fixed in 1.0.0). The app's installed upgrader runs first and may be
+older than the release it takes. It reads only the flags that pick and fetch the target (`--to`,
+`--repo`, `--no-fetch`) and those it acts on itself (`--apply`, `--no-gate`, `--help`); every
+other argument it passes, in order, to the target release's `bin/upgrade.mjs`, run with
+`KIT_UPGRADE_ROOT=<app root>` and `--no-fetch` appended, which reads its arguments strictly and
+refuses one it does not know (exit 2). So a flag a release adds works on the first upgrade to that
+release; a release never removes or renames one of those six, never reads `KIT_UPGRADE_ROOT`
+differently, and keeps `bin/upgrade.mjs` where it is.
 
 It reads no other field: `touches_surfaces` and `requires_surfaces` were read by the 0.x upgrader,
 and are still written and checked (below) for the notes 0.x copies read. `app_steps`, which named

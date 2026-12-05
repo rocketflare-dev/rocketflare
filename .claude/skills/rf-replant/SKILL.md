@@ -100,7 +100,11 @@ A new session: `status <worktree>`, then `next <worktree>`. An item left `doing`
 with its uncommitted diff: finish it, or undo only its paths. Changes that belong to no item are
 refused until undone. `next --id <id>` takes another item while the one `doing` has nothing
 uncommitted (it goes back to todo). The app's main moved meanwhile: `refresh <worktree> --apply`,
-and its commits become items.
+and its commits become items. The kit's 1.0.0 was cut again since the plant (the
+owner says so; only before 1.0.0 ships): not `refresh`, but the worktree's own `pnpm kit:upgrade
+--to 1.0.0` after `rm -rf .upgrade`, one commit (`docs/REPLANT.md`, "The kit's 1.0.0 cut again").
+An upgrader that answers "Already on 1.0.0" predates that: run the new release's, as that section
+shows.
 
 ## Finish
 

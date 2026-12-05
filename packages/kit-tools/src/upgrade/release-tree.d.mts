@@ -9,11 +9,13 @@ export const KIT_MIRROR: string
 export const FIRST_UPGRADABLE: string
 export function workDirOf(root: string, version: string): string
 export function treeDirOf(root: string, version: string): string
+export function repoMirrorOf(repo: string): string
+export function recutTreeDirOf(root: string, version: string, commit: string): string
 export function releaseVersions(tags: string[]): string[]
 export function openKitMirror(
   root: string,
   repo: string,
-  options?: { fetch?: boolean; quiet?: boolean; warn?: (line: string) => void }
+  options?: { fetch?: boolean; quiet?: boolean; warn?: (line: string) => void; dir?: string }
 ): Mirror
 export function mirrorVersions(m: Mirror): string[]
 export function tagCommit(m: Mirror, version: string): string | null

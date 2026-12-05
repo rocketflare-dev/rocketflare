@@ -346,6 +346,9 @@ export function planUpgrade(input) {
     from: input.base.version,
     to: input.target.version,
     commit: input.target.commit,
+    fromCommit: input.base.commit ?? null,
+    // Where the releases were read: `kit.repo`, or a `--repo` given for this run only.
+    source: input.source ?? null,
     refusals: [],
     runsCode: [],
     writes: [],
@@ -448,7 +451,10 @@ export function planUpgrade(input) {
   if (plan.refusals.length > 0) return finish(plan, 'refused')
   const lockPackages = {}
   planPackages(plan, { root, base, target, ownership, lockPackages, kitManifest })
-  if (plan.refusals.length > 0) return finish(plan, 'refused')
+  if (plan.refusals.length > 0) {
+    pointPatchRefusalsAtNotes(plan, { base, target })
+    return finish(plan, 'refused')
+  }
   // The release manifest itself: what `kit:verify` holds the packages to from now on.
   write(
     plan,
@@ -931,6 +937,9 @@ export function patchTarget(plan, { root, id, base, target }) {
   const refuseWith = (reason, details) => {
     plan.refusals.push({
       code: 'patch-does-not-apply',
+      id,
+      patch: patchRel,
+      files: 'error' in parsed ? [] : parsed.files.map(p => p.newPath ?? p.oldPath),
       reason,
       details,
       ways: [
@@ -1255,6 +1264,19 @@ function planScaffold(
       }
       continue
     }
+    // Changed in the target, but rendered into this app the release's file is the base's (a root
+    // `package.json` whose only change was the kit's version line, which the app numbers itself):
+    // there is nothing to carry over, so a file the app changed is not listed with an empty diff.
+    if (
+      app &&
+      !(untouched && isKits) &&
+      before &&
+      after &&
+      sameBytes(before.bytes, after.bytes) &&
+      before.kind === after.kind
+    ) {
+      continue
+    }
     // Changed in the target.
     if (!app) {
       plan.scaffold.deletedByApp.push({ path: rel, diff: kitDiff() })
@@ -1562,20 +1584,18 @@ function planReport(plan, { root, base, target, ownership }) {
     })
   }
   // The porting notes between the two releases: what a person must do.
-  for (const file of target.files.filter(f => /^docs\/upgrades\/\d+\.\d+\.\d+\.md$/.test(f))) {
-    const version = file.slice('docs/upgrades/'.length, -'.md'.length)
-    if (compareVersions(version, base.version) <= 0 || compareVersions(version, target.version) > 0)
-      continue
-    const parsed = parseNote(readFileSync(path.join(target.dir, file), 'utf8'))
-    if (!parsed) continue
+  const taken = takenPaths(plan)
+  for (const { version, path: file, parsed } of notesInRange(base, target)) {
     const data = parsed.data
+    const howToApply = sectionOf(parsed.body, '## How to apply') ?? ''
     plan.notes.push({
       version,
       path: file,
       breaking: data.breaking === true,
       manual: data.manual === true,
       migrations: Array.isArray(data.migrations) ? data.migrations : [],
-      howToApply: sectionOf(parsed.body, '## How to apply') ?? '',
+      howToApply,
+      steps: noteSteps(howToApply, taken),
       conflicts: sectionOf(parsed.body, '## Conflicts to expect') ?? '',
     })
     for (const m of Array.isArray(data.migrations) ? data.migrations : []) {
@@ -1583,6 +1603,142 @@ function planReport(plan, { root, base, target, ownership }) {
     }
   }
   plan.notes.sort((a, b) => compareVersions(a.version, b.version))
+}
+
+/**
+ * The porting notes of the releases this upgrade crosses, from the target's tree: every
+ * `docs/upgrades/X.Y.Z.md` after the base up to the target, oldest first. A release cut again
+ * under the same version (the base and the target are one version at two commits) crosses its own
+ * note. `[{ version, path, text, parsed }]`.
+ */
+export function notesInRange(base, target) {
+  const recut = base.version === target.version
+  const out = []
+  for (const file of target.files.filter(f => /^docs\/upgrades\/\d+\.\d+\.\d+\.md$/.test(f))) {
+    const version = file.slice('docs/upgrades/'.length, -'.md'.length)
+    const afterBase = recut
+      ? compareVersions(version, base.version) >= 0
+      : compareVersions(version, base.version) > 0
+    if (!afterBase || compareVersions(version, target.version) > 0) continue
+    const text = readFileSync(path.join(target.dir, file), 'utf8')
+    const parsed = parseNote(text)
+    if (parsed) out.push({ version, path: file, text, parsed })
+  }
+  return out.sort((a, b) => compareVersions(a.version, b.version))
+}
+
+/**
+ * A patch that does not apply, and a porting note of the releases crossed that names it (its
+ * `patches/<id>.patch`, or a file the patch changes): the release may make the patch unnecessary,
+ * so the refusal says where, and giving the patch back comes first among the ways out.
+ */
+function pointPatchRefusalsAtNotes(plan, { base, target }) {
+  const refusals = plan.refusals.filter(r => r.code === 'patch-does-not-apply' && r.id)
+  if (refusals.length === 0) return
+  const notes = notesInRange(base, target)
+  for (const r of refusals) {
+    const names = [r.patch, ...(r.files ?? [])].filter(Boolean)
+    const naming = notes.filter(n => names.some(name => n.text.includes(name)))
+    if (naming.length === 0) continue
+    r.notes = naming.map(n => n.path)
+    for (const n of naming) {
+      r.details.push(
+        `release ${n.version}'s porting note ${n.path} names this patch: the release may make it unnecessary (read its "How to apply" in ${UPGRADE_DIR_REL}/${target.version}/tree/${n.path})`
+      )
+    }
+    r.ways.unshift(
+      `pnpm kit:own ${r.id} release --discard --apply   (drop the patch: the package is the release's again; then do what ${naming.map(n => n.path).join(' and ')} says in its place, and upgrade)`
+    )
+  }
+}
+
+const UPGRADE_DIR_REL = '.upgrade'
+
+/** A step that opens by asking for nothing: the note says so in words. */
+const NOTHING_STEP =
+  /^(?:nothing(?: is)? (?:required|to do)|no action(?: is)? (?:required|needed)|none)\b/i
+/** A later sentence that asks for something after all ("… Run `pnpm plugin check` after it."). */
+const IMPERATIVE =
+  /^(?:run|read|add|set|take|move|replace|remove|delete|pass|call|import|update|change|check|put|use|drop|write|make|give|rename|keep|turn|open|edit)\b/i
+
+/** True when a step asks for nothing: it opens so, and no sentence after asks for something. */
+function asksNothing(text) {
+  const sentences = text.trim().split(/(?<=[.!?])\s+/)
+  return NOTHING_STEP.test(sentences[0]) && !sentences.slice(1).some(x => IMPERATIVE.test(x))
+}
+
+/**
+ * What this upgrade took whole: `(rel) => boolean` over a path a porting note names — a scaffold
+ * file it replaced or added, or a sealed package (or a file of one) it replaced, added or carried
+ * a patch across. An ejected package, a file the app changed, anything else: not taken.
+ */
+function takenPaths(plan) {
+  const files = new Set([...plan.scaffold.replaced, ...plan.scaffold.added].map(f => f.path))
+  const pkgs = new Set(
+    [...plan.packages.swapped, ...plan.packages.added, ...plan.packages.patched].map(p => p.id)
+  )
+  return rel => {
+    const clean = rel.replace(/\/+$/, '')
+    if (files.has(clean)) return true
+    const m = clean.match(/^packages\/([^/]+)(?:\/|$)/)
+    return Boolean(m && pkgs.has(m[1]))
+  }
+}
+
+/** `a/{b,c}.ts` → `a/b.ts`, `a/c.ts` (one level of braces, as the notes write them). */
+function expandBraces(token) {
+  const m = token.match(/^(.*?)\{([^{}]*)\}(.*)$/)
+  if (!m) return [token]
+  return m[2].split(',').flatMap(part => expandBraces(`${m[1]}${part.trim()}${m[3]}`))
+}
+
+/** The repository paths a step names: its code spans that look like one (a `/`, no space or glob). */
+export function stepPaths(text) {
+  const out = []
+  for (const [, span] of text.matchAll(/`([^`\n]+)`/g)) {
+    const token = span.trim().replace(/:\d+(?::\d+)?$/, '')
+    if (!token.includes('/') || /\s|\*|^[@~/]|^\.\.?\/|:\/\/|^-/.test(token)) continue
+    if (!/^[\w./{},-]+$/.test(token)) continue
+    out.push(...expandBraces(token))
+  }
+  return [...new Set(out)]
+}
+
+/**
+ * A note's "How to apply" as steps, each with what this upgrade makes of it:
+ *
+ * - `none`: the step asks for nothing ("Nothing is required"), or it only says to take what the
+ *   upgrade took ("Take the kit packages (`packages/kit-core`)", every path it names taken);
+ * - `done`: every path it names is a file this upgrade replaced or added whole, so the release's
+ *   version, which already carries the change, is in place (`invite.ts`: pass …);
+ * - `todo`: anything else, a step naming no path among them.
+ *
+ * `taken(rel)` says whether the upgrade took a path whole. `[{ text, state, paths }]`.
+ */
+export function noteSteps(howToApply, taken) {
+  const items = []
+  let current = null
+  for (const line of (howToApply ?? '').split('\n')) {
+    const marker = line.match(/^(?:\d+[.)]|[-*])\s+/)
+    if (marker) {
+      current = { lines: [line.slice(marker[0].length)] }
+      items.push(current)
+    } else if (current) current.lines.push(line)
+    else if (line.trim() !== '') {
+      current = { lines: [line.trim()] }
+      items.push(current)
+    }
+  }
+  return items.map(({ lines }) => {
+    const text = lines.join('\n').trimEnd()
+    const paths = stepPaths(text)
+    let state = 'todo'
+    if (asksNothing(text)) state = 'none'
+    else if (paths.length > 0 && paths.every(taken)) {
+      state = /^take\b/i.test(text.trim()) ? 'none' : 'done'
+    }
+    return { text, state, paths }
+  })
 }
 
 // ------------------------------------------------------------------ the commands after the writes

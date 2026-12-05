@@ -94,6 +94,31 @@ the rollback brought back a working 0.51.4.
    worktree's test database, the report (`docs/app/replant-1.0.0.md`) committed. Then the person:
    the review, the database rehearsal, a staging deploy, the owner's sign-off, the hand-over.
 
+### The kit's 1.0.0 cut again before the hand-over
+
+Before 1.0.0 ships, the kit may cut it again at a later commit after a replant planted the old
+one. `refresh` does not take it (it carries the 0.x app's own new commits); the replanted worktree
+takes it as an upgrade of the same version, one commit of its own, before the hand-over:
+
+```
+rm -rf .upgrade                                  # in the worktree: the mirror holds the old tag
+pnpm kit:upgrade --to 1.0.0 [--repo <kit>]       # the plan: "1.0.0 (commit A) → 1.0.0 cut again (commit B)"
+pnpm kit:upgrade --to 1.0.0 [--repo <kit>] --apply
+```
+
+The kit repository must still hold the commit the worktree took (a branch on it): the upgrade
+compares the two 1.0.0 trees, replaces what the app has not changed and reads 1.0.0's note in
+full. A worktree planted from a 1.0.0 cut before this existed answers "Already on 1.0.0": run the
+release's own upgrader on it instead, from a checkout of the kit at the new tag:
+
+```
+rm -rf .upgrade
+KIT_UPGRADE_ROOT="$PWD" node <kit checkout at 1.0.0>/packages/kit-tools/bin/upgrade.mjs --to 1.0.0 --repo <kit>
+```
+
+then the same with `--apply`. Only before 1.0.0 ships: a released tag never moves, and an upgrade
+refuses one that has.
+
 ## The database
 
 The replant changes no data. 1.0's schema changes against 0.51 are additive (columns, an index),
