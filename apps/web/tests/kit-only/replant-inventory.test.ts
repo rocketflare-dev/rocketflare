@@ -171,6 +171,10 @@ const PLUGIN_FILES: Tree = {
 }
 
 /** The copy: the pin's tree in the copy's names, then the app's own work. */
+const FORMER_TEST = 'apps/web/tests/config/patch-toml.test.ts'
+const FORMER_TEXT =
+  "import { patchToml } from '@rocketflare/kit-tools'\n\nit('patches', () => patchToml())\n"
+
 function copyTree(pluginCommit: string): Tree {
   const tr = (s: string) =>
     s
@@ -184,10 +188,12 @@ function copyTree(pluginCommit: string): Tree {
   }
   // The rename's own Biome run re-wrapped the import under the shorter name.
   tree['apps/web/src/wrapped.ts'] = WRAPPED_COPY
+  // A file 0.50.0 had and 0.51.0 removed, which the copy's upgrade never deleted.
+  tree[FORMER_TEST] = tr(FORMER_TEXT)
   // Edits.
   tree['CHANGELOG.md'] = '# Changelog\n\n## 0.2.0\n\nIvy release.\n'
   tree['apps/web/src/ui/pages/Home.tsx'] =
-    "export function Home() {\n  onboardIvy()\n  return null\n}\n"
+    'export function Home() {\n  onboardIvy()\n  return null\n}\n'
   tree['apps/web/src/api/services/mailbox.ts'] = `${lines(6, 'mail')}\nexport const ivyMail = 1\n`
   tree['apps/web/src/api/services/loop.ts'] = `${LOOP}export const ivyLoop = 1\n`
   tree['apps/web/src/api/services/legacy.ts'] = 'export const legacy = 2\n'
@@ -254,6 +260,7 @@ beforeAll(async () => {
   const older: Tree = {
     ...PIN_TREE,
     '.claude/rules/api.md': RULE_0_50,
+    [FORMER_TEST]: FORMER_TEXT,
     '.rocketflare.json': JSON.stringify({
       ...PIN_MANIFEST,
       kit: { ...PIN_MANIFEST.kit, version: '0.50.0' },
@@ -402,10 +409,19 @@ describe('the classes', () => {
     expect(cls('pnpm-lock.yaml')).toBe('identical')
   })
 
+  it('marks an own file at a path an earlier release had, and as that release had it', () => {
+    expect(byPath(first, FORMER_TEST)).toMatchObject({
+      class: 'own',
+      formerKit: { release: '0.50.0', same: true },
+    })
+    expect(first.summary.formerKit).toEqual({ all: 1, same: 1 })
+    expect(first.files.filter(f => f.formerKit).map(f => f.path)).toEqual([FORMER_TEST])
+  })
+
   it('counts every class', () => {
     expect(first.summary.classes).toEqual({
       identical: 8,
-      own: 2,
+      own: 3,
       edited: 4,
       test: 1,
       guidance: 1,

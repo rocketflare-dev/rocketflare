@@ -56,6 +56,9 @@ import { mergeItems, replantHistory, stateDirOf, writeState } from './state.mjs'
 import { loadWorktreeState } from './status.mjs'
 
 /** The groups, in the order the loop works them (the file comment says why). */
+/** The one item for the copy's own files at a former kit path. */
+export const FORMER_KIT_ITEM = 'former-kit'
+
 export const GROUPS = Object.freeze([
   'phase',
   'carry',
@@ -146,7 +149,7 @@ export function groupOf(item) {
   const k = item.kind ?? ''
   if (k === 'phase') return 'phase'
   if (item.id === DATABASE_ITEM) return 'database'
-  if (k === 'carry-leftover') return 'carry'
+  if (k === 'carry-leftover' || k === 'former-kit') return 'carry'
   if (k === 'edit-scaffold') return 'scaffold'
   if (k === 'edit-sealed' || k === 'edit-gone') return 'sealed'
   if (k.startsWith('import-')) return 'import'
@@ -162,7 +165,8 @@ const PACKAGE_ORDER = new Map(KIT_PACKAGES.map((p, i) => [p.id, i]))
 function sortKey(item) {
   const pkg = item.source?.home?.package
   const rank = pkg !== undefined && PACKAGE_ORDER.has(pkg) ? PACKAGE_ORDER.get(pkg) : 99
-  const kindRank = item.kind === 'edit-gone' ? 1 : 0
+  // A gone edit after the sealed ones; the former-kit item after the carries' leftovers.
+  const kindRank = item.kind === 'edit-gone' || item.kind === 'former-kit' ? 1 : 0
   const step = item.kind === 'phase' ? PHASE_STEPS.indexOf(item.source?.step) : 0
   return [step, kindRank, rank, item.paths?.[0] ?? '', item.id]
 }
@@ -365,6 +369,25 @@ export function intake(state) {
         diff: f.diff ? path.join(read.dir, f.diff) : null,
         copyOid: f.evidence?.copyOid ?? null,
         ...(recorded[f.path] ? { recorded: recorded[f.path] } : {}),
+      },
+    })
+  }
+  // The copy's own files at a path an earlier kit release had: one item, offered for dropping
+  // (carried as the app's meanwhile, so nothing is lost until the agent drops them).
+  const former = read.report.files.filter(f => f.class === 'own' && f.formerKit)
+  if (former.length && !known.has(FORMER_KIT_ITEM)) {
+    const same = former.filter(f => f.formerKit.same)
+    items.push({
+      id: FORMER_KIT_ITEM,
+      kind: 'former-kit',
+      paths: former.map(f => f.path),
+      reason: `${former.length} file(s) at a path an earlier kit release had and removed before the pin (${same.length} exactly as that release had them): an old upgrade left them. Delete those that are the kit's leftovers (\`git rm\`); keep any the app made its own, with a --note. A dropped file's import items close with --nothing`,
+      source: {
+        files: former.map(f => ({
+          path: f.path,
+          release: f.formerKit.release,
+          same: f.formerKit.same,
+        })),
       },
     })
   }

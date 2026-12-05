@@ -66,6 +66,13 @@ also regenerates the units' `apps/web/src/units/public-functions.json` at every 
 item (`phase:rewrite`) is its writes, already made: read `git status` and `git diff`, then close it.
 Do not fix what the rewriter reported in this item; each finding is an item of its own.
 
+**`former-kit`**: one item listing the app's files at a path an earlier kit release had and
+removed before the pin (old tests, provisioning helpers an old upgrade never deleted). They were
+carried as the app's, so nothing is lost yet. `git rm` the ones that are the kit's leftovers (the
+item's source says, per file, the last release that had it and whether the text is one a release
+had); keep any the app made its own and say so in `--note`. Close a dropped file's import items with
+`--nothing`.
+
 **`carry-leftover`**: what a mechanical carry could not decide. Read its description and detail;
 the proposal file, when there is one, is beside the state. `.dev.vars` is git-ignored: copying it
 in (the user name changed) is the change, and it is never printed or committed. The tomls keep

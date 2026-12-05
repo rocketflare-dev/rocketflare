@@ -240,6 +240,14 @@ writeFileSync(\`\${src}/units/public-functions.json\`, JSON.stringify(units) + '
       path: 'apps/web/wrangler.toml',
       home: { kind: 'scaffold' },
     },
+    // An own file at a path an earlier release had: the one former-kit item.
+    {
+      id: 'own-patch-toml',
+      class: 'own',
+      path: 'apps/web/tests/config/patch-toml.test.ts',
+      formerKit: { release: '0.50.0', same: true },
+    },
+    { id: 'own-orders', class: 'own', path: 'apps/web/src/orders/routes.ts' },
   ]
   write(
     inv,
@@ -336,6 +344,7 @@ writeFileSync(\`\${src}/units/public-functions.json\`, JSON.stringify(units) + '
 
 const EXPECTED_ORDER = [
   'carry:tomls:conflict:X',
+  'former-kit',
   'carry:migrations:generate',
   'edited-core',
   'app-added-to-kit-module-1',
@@ -447,6 +456,8 @@ describe('replant next: one item at a time, in a fixed order', () => {
     expect(texts['guidance-1']).toContain('rf-agent-docs/check.mjs')
     expect(texts['main:abc']).toContain("main's commit cccccccccccc: later work")
     expect(texts['plugin-later']).toContain('Fields:')
+    expect(texts['former-kit']).toContain('apps/web/tests/config/patch-toml.test.ts')
+    expect(texts['former-kit']).toContain('an earlier kit release had and removed before the pin')
     expect(texts['carry:migrations:generate']).toContain('pnpm db:generate --name replant')
     expect(texts['carry:migrations:generate']).toContain('db-check')
     expect(texts['carry:migrations:generate']).toContain(
@@ -454,7 +465,7 @@ describe('replant next: one item at a time, in a fixed order', () => {
     )
     // Every item set aside: nothing open, and the deferrals are commits with their reasons.
     const last = await run(next, [w.wt])
-    expect(last.out).toMatch(/No open item left\. 11 set aside/)
+    expect(last.out).toMatch(/No open item left\. 12 set aside/)
     expect(git(w.wt, 'log', '--format=%(trailers:key=Replant-Deferred,valueonly)', '-1')).toBe(
       'plugin-later'
     )

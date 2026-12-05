@@ -18,6 +18,8 @@ export const RUNGS: readonly ['obsolete', 'seam', 'move', 'copy-out', 'patch', '
 export const PHASE_STEPS: readonly ['carry', 'guidance', 'tests', 'rewrite']
 export const CARRY_SEAMS: readonly string[]
 export const DATABASE_ITEM: 'carry:migrations:generate'
+/** The one item for the copy's own files at a former kit path. */
+export const FORMER_KIT_ITEM: 'former-kit'
 export const LOOP_TRAILER: Readonly<{
   deferred: string
   owner: string

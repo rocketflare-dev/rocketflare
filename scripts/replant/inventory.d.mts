@@ -133,6 +133,8 @@ export interface InventoryFile {
   /** carry: the seam that takes it. */
   seam?: string
   home?: FileHome
+  /** own: the last earlier release that had this path, and whether the text is that release's. */
+  formerKit?: { release: string; same: boolean }
   appFile?: string
   seams?: string[]
   reappliesWithoutJudgement?: boolean
@@ -161,6 +163,8 @@ export interface Summary {
   classes: Record<FileClass, number>
   identical: { all: number; share: number; via: Record<string, number>; tests: number; guidance: number }
   own: Record<string, number>
+  /** Own files at a path an earlier kit release had: offered for dropping. */
+  formerKit: { all: number; same: number }
   edited: {
     all: number
     code: number
@@ -271,3 +275,5 @@ export function main(
 export function pluginPackageHome(path: string, files: readonly string[]): string | null
 /** True when every line a formatted diff changes is a comment line or blank, for the file's kind. */
 export function commentOnlyPatch(rel: string, patch: string): boolean
+/** Mark the own files at a path an earlier kit release had (`formerKit`), in place. */
+export function markFormerKit(files: InventoryFile[], context: any): void

@@ -765,6 +765,8 @@ export async function takeInventory(options) {
       )
     }
 
+    markFormerKit(files, { kitDir, pin, kitPin, copyTree, readCopy, readKit, translate })
+
     files.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : a.class < b.class ? -1 : 1))
     const ids = new Set()
     for (const f of files) {
@@ -961,6 +963,54 @@ function pluginRecord(p, plugin, entry, up, c) {
   })
 }
 
+/**
+ * The copy's own files at a path the kit had in an earlier release and removed before the pin: an
+ * old upgrade that never deleted them left them (three to fifty-seven per copy in the survey: old
+ * tests, provisioning helpers). Each such \`own\` record gains \`formerKit: { release, same }\`:
+ * the last release before the pin that had the path, and whether the copy's text is one an
+ * earlier release had, in the copy's names. The loop offers them for dropping (\`former-kit\`); they are still
+ * carried as the app's, so nothing is lost until the agent drops them. In place.
+ */
+export function markFormerKit(
+  files,
+  { kitDir, pin, kitPin, copyTree, readCopy, readKit, translate }
+) {
+  const own = files.filter(f => f.class === 'own' && !kitPin.has(f.path))
+  if (!own.length) return
+  const tags = releaseTags(kitDir).filter(
+    t => pin.version === null || compareVersions(t, pin.version) < 0
+  )
+  const last = new Map()
+  const oids = new Map()
+  const wanted = new Set(own.map(f => f.path))
+  for (const tag of tags) {
+    const tree = lsTree(kitDir, tag)
+    for (const p of wanted) {
+      const e = tree.get(p)
+      if (!e) continue
+      last.set(p, tag)
+      oids.set(p, new Set([...(oids.get(p) ?? []), e.oid]))
+    }
+  }
+  if (!last.size) return
+  const marked = own.filter(f => last.has(f.path))
+  const kitBlobs = readKit([...new Set(marked.flatMap(f => [...oids.get(f.path)]))])
+  const copyBlobs = readCopy(marked.map(f => copyTree.get(f.path).oid))
+  for (const f of marked) {
+    const copyOid = copyTree.get(f.path).oid
+    const copyText = copyBlobs.get(copyOid)?.toString('utf8')
+    // The same as ANY earlier release had it: a copy keeps the text of the release it last took.
+    const same = [...oids.get(f.path)].some(oid => {
+      if (oid === copyOid) return true
+      const kitText = kitBlobs.get(oid)?.toString('utf8')
+      return (
+        kitText !== undefined && copyText !== undefined && translate(f.path, kitText) === copyText
+      )
+    })
+    f.formerKit = { release: last.get(f.path), same }
+  }
+}
+
 /** Guidance split, in place: each record gains `guidance: { appChars, editedChars, kitBlocks, … }`. */
 function splitGuidance(items, { kitDir, pin, translate, domains = [] }) {
   if (items.length === 0) return
@@ -1102,6 +1152,10 @@ export function summarise(files, tracked) {
       files.filter(f => f.class === 'own'),
       f => f.kind
     ),
+    formerKit: {
+      all: count(f => f.class === 'own' && f.formerKit),
+      same: count(f => f.class === 'own' && f.formerKit?.same),
+    },
     edited: {
       all: edited.length,
       code: code.length,
@@ -1211,6 +1265,7 @@ export function renderReport(report) {
     `| Tracked files | ${s.tracked} |`,
     `| (a) identical, dropped | ${s.identical.all} (${pct(s.identical.share)}; ${kv(s.identical.via)}) |`,
     `| (b) own, carried | ${Object.values(s.own).reduce((a, b) => a + b, 0)} (${kv(s.own)}) |`,
+    `|  at a former kit path (offered for dropping) | ${s.formerKit.all} (${s.formerKit.same} as an earlier release had it) |`,
     `| (c) edited kit code and config | ${s.edited.all} (code ${s.edited.code}, config ${s.edited.config}) |`,
     `|  code by 1.0 home | scaffold ${s.edited.scaffold}, sealed ${s.edited.sealed}, gone ${s.edited.gone}${s.edited.pluginPackage ? `, plugin package ${s.edited.pluginPackage}` : ''} |`,
     `|  code seam-tagged / kit side <= 10 lines | ${s.edited.seamTagged} / ${s.edited.kitSideSmall} |`,
