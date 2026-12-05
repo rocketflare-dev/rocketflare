@@ -21,6 +21,7 @@ export function runsCodeLines(
   entries: UpgradePlan['runsCode'],
   at?: (path: string) => string
 ): string[]
+export function howToApplyLines(note: UpgradePlan['notes'][number]): string[]
 export function reportJson(plan: UpgradePlan, extra?: Record<string, unknown>): Record<string, unknown>
 export function reportMarkdown(plan: UpgradePlan, options: { diffDir: string; run?: RunInfo | null }): string
 export function writeReport(

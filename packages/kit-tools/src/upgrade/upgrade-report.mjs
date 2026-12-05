@@ -97,6 +97,46 @@ export function pluginLines(plan) {
   })
 }
 
+/** One step under a new number, its continuation lines indented beneath it. */
+const numberedStep = (text, i) => {
+  const [first, ...rest] = text.split('\n')
+  return [`${i + 1}. ${first}`, ...rest]
+}
+
+/**
+ * A note's "How to apply" for this app: the steps left to a person, numbered; the steps whose
+ * every named file this upgrade took whole, listed apart as done; the ones asking for nothing, or
+ * only to take what the upgrade took, counted and left out. A note read without steps (a plan
+ * from an older upgrader) is shown as written.
+ */
+export function howToApplyLines(note) {
+  if (!Array.isArray(note.steps)) return note.howToApply ? [note.howToApply, ''] : []
+  const todo = note.steps.filter(s => s.state === 'todo')
+  const done = note.steps.filter(s => s.state === 'done')
+  const none = note.steps.filter(s => s.state === 'none')
+  const out = []
+  if (todo.length) out.push(...todo.flatMap((s, i) => numberedStep(s.text, i)), '')
+  else out.push('Nothing is left for a person to do.', '')
+  if (done.length) {
+    out.push(
+      `Done by this upgrade: ${done.length === 1 ? 'this step names only files' : `these ${done.length} steps name only files`} the upgrade replaced or added whole, so the release's version, which carries the change, is in place.`,
+      '',
+      ...done.flatMap(s => {
+        const [first, ...rest] = s.text.split('\n')
+        return [`- ${first}`, ...rest]
+      }),
+      ''
+    )
+  }
+  if (none.length) {
+    out.push(
+      `Left out: ${none.length} step${none.length === 1 ? '' : 's'} asking for nothing, or only to take what this upgrade took (${code(note.path)} has them all).`,
+      ''
+    )
+  }
+  return out
+}
+
 /** The report as Markdown. `diffDir` is where the diffs it names were written, relative to root. */
 export function reportMarkdown(plan, { diffDir, run = null } = {}) {
   const at = p => code(`${diffDir}/${p}`)
@@ -109,6 +149,18 @@ export function reportMarkdown(plan, { diffDir, run = null } = {}) {
         : `# Upgrade ${plan.from} → ${plan.to}`
   out.push(title, '')
   out.push(`Release ${plan.to} is commit ${code(plan.commit ?? 'unknown')}. ${AUTHENTICATION}`, '')
+  if (plan.from === plan.to && plan.fromCommit && plan.fromCommit !== plan.commit) {
+    out.push(
+      `Release ${plan.to} was cut again after this app took it: the app is on commit ${code(plan.fromCommit)}, the release is now ${code(plan.commit)}. Its own porting note is read in full below.`,
+      ''
+    )
+  }
+  if (plan.source?.override) {
+    out.push(
+      `Read from ${code(plan.source.repo)}, given with \`--repo\` for this run only: \`.rocketflare.json\` \`kit.repo\` is unchanged.`,
+      ''
+    )
+  }
   if (plan.status === 'refused') {
     out.push('Nothing in the app was written.', '')
     for (const r of plan.refusals) {
@@ -305,7 +357,7 @@ export function reportMarkdown(plan, { diffDir, run = null } = {}) {
         `From ${code(n.path)} in the release.`,
         ''
       )
-      if (n.howToApply) out.push(n.howToApply, '')
+      out.push(...howToApplyLines(n))
       if (n.conflicts) out.push('Conflicts to expect:', '', n.conflicts, '')
     }
   }

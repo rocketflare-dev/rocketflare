@@ -23,6 +23,19 @@ export interface Refusal {
   reason: string
   details: string[]
   ways: string[]
+  /** A patch that does not apply: the package, the patch, the files it changes. */
+  id?: string
+  patch?: string
+  files?: string[]
+  /** The porting notes of the releases crossed that name the patch. */
+  notes?: string[]
+}
+
+/** One step of a porting note's "How to apply", and what this upgrade makes of it. */
+export interface NoteStep {
+  text: string
+  state: 'todo' | 'done' | 'none'
+  paths: string[]
 }
 
 export interface PathEntry {
@@ -38,6 +51,10 @@ export interface UpgradePlan {
   from: string
   to: string
   commit: string
+  /** The commit the app was on (the base release's). */
+  fromCommit: string | null
+  /** Where the releases were read: `kit.repo`, or a `--repo` for this run only (`override`). */
+  source: { repo: string; override: boolean } | null
   refusals: Refusal[]
   /** Scaffold files the upgrade touches that run code the app does not import (`runs-code.mjs`). */
   runsCode: (RunsCodeEntry & {
@@ -103,6 +120,7 @@ export interface UpgradePlan {
     manual: boolean
     migrations: string[]
     howToApply: string
+    steps: NoteStep[]
     conflicts: string
   }[]
   commands: PlannedCommand[]
@@ -130,6 +148,7 @@ export function planUpgrade(input: {
   root: string
   base: ReleaseSide
   target: ReleaseSide
+  source?: { repo: string; override: boolean }
   workDir: string
   format?: Formatter
   today?: string
@@ -148,6 +167,12 @@ export function withoutOverrides(text: string, names: string[]): string
 export function withOverrides(text: string, entries: string[]): string
 export function upgradeCommands(plan: { to: string }): PlannedCommand[]
 export function notWritable(root: string, rel: string): string | null
+export function notesInRange(
+  base: { version: string },
+  target: { version: string; dir: string; files: string[] }
+): { version: string; path: string; text: string; parsed: { data: Record<string, unknown>; body: string } }[]
+export function stepPaths(text: string): string[]
+export function noteSteps(howToApply: string, taken: (rel: string) => boolean): NoteStep[]
 export function patchTarget(
   plan: { from: string; refusals: { code: string; reason: string; details: string[]; ways: string[] }[] },
   input: {

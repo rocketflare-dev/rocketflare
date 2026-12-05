@@ -356,6 +356,26 @@ describe('the rules a release is held to', () => {
     expect(r.problems).toEqual([])
   })
 
+  it('an added or newly deprecated public row needs a minor: a patch is refused, naming the rows', () => {
+    const before: [string, StoredRow][] = [[A, storedOf(alpha)]]
+    const added = { before, after: [alpha, live(B)] }
+    expect(judge({ ...added, nextVersion: '1.2.1' }).problems).toEqual([
+      `1.2.1 is a patch release, but it adds 1 public export(s): ${B} since 1.2.0: a release that adds to the public surface or deprecates part of it is a minor — release 1.3.0 (or later) instead`,
+    ])
+    expect(judge({ ...added, nextVersion: '1.3.0' }).problems).toEqual([])
+    expect(judge({ ...added, nextVersion: '2.0.0' }).problems).toEqual([])
+    expect(judge(added).notes).toContain(
+      `this adds 1 public export(s): ${B} since 1.2.0, so the release that ships it must be 1.3.0 or later`
+    )
+    const deprecating = { before, after: [deprecated] }
+    expect(judge({ ...deprecating, nextVersion: '1.2.1' }).problems).toEqual([
+      expect.stringMatching(/^1\.2\.1 is a patch release, but it deprecates 1 public export\(s\)/),
+    ])
+    // A kit-internal addition is no promise: a patch may carry it.
+    const internal = { before, after: [alpha, live(B, { tier: 'kit-internal' })] }
+    expect(judge({ ...internal, nextVersion: '1.2.1' }).problems).toEqual([])
+  })
+
   it('a public hash change fails undeclared, passes declared compatible', () => {
     const before: [string, StoredRow][] = [[A, storedOf(alpha)]]
     expect(judge({ before, after: [changed] }).problems).toEqual([

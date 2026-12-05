@@ -53,7 +53,11 @@ plugins. Tell the person all four before planning.
 pnpm kit:upgrade $ARGUMENTS
 ```
 
-With no `--to` it plans the newest release. It writes only under `.upgrade/` (git-ignored): the
+With no `--to` it plans the newest release. `--repo <path|url>` reads the releases from another
+repository for this run only (a local release, a mirror without network): it is never written to
+`.rocketflare.json`, and the report names it. Use it instead of editing `kit.repo`. A flag this
+app's `kit:upgrade` does not know is passed to the target release's upgrader, which refuses it if
+it does not know it either. It writes only under `.upgrade/` (git-ignored): the
 kit's mirror, both releases' trees, the diffs, and the report, `.upgrade/<version>/report.md` (and
 `report.json`, the same in a fixed shape). Exit 0 is a plan, 1 a refusal, 2 a usage error.
 
@@ -86,13 +90,15 @@ Never work around one by editing a record, the lock, `release.json` or a `.patch
 | `kit-tools is ejected` | the app owns its upgrader. `pnpm kit:own kit-tools release --apply` gives it back if it is still the release's; otherwise upgrade by hand from the porting notes |
 | `` `pnpm kit:verify` cannot verify this tree `` | verify's report above it says why: line endings git rewrote (run the command it prints), no `release.json`, a newer format, or a malformed record |
 | `a sealed package differs from its release and the app does not own the difference` | verify's report above it names each file: undo it, or record it with `pnpm kit:own`. It counts an ignored file inside a package, an edited `release.json` (the kit's, or an installed plugin's: `manifest-changed`, `unknown-plugin`), and a patch with a part outside its package or a rename (re-save it: `pnpm kit:own <package> patch --save`) |
-| `` `kit.repo` is not set `` | set it to the kit's repository, or a mirror of it that carries the release tags |
+| `` `kit.repo` is not set `` | set it to the kit's repository, or pass `--repo <path|url>` for this run |
 | `cannot read the kit's repository …: cannot clone` / `cannot reach` | the network or credentials (`git ls-remote <kit.repo>` shows which); a cached mirror is used when a fetch fails |
 | `… .upgrade/kit.git points at <url>, not <kit.repo> — delete it and re-run` | `kit.repo` changed: `rm -rf .upgrade/kit.git`, run again |
 | `no cached mirror … and --no-fetch was given` | run without `--no-fetch` once |
 | `<repo> has no release tags` / `has no release X.Y.Z (newest: …)` | pick a release it names; check `kit.repo` (a mirror must carry the tags) |
 | `X.Y.Z is older than this app's …` | pick a later release |
-| `release X.Y.Z's tag moved` | a release tag never moves: ask the kit's maintainers which commit is the release. Only if the move is theirs and meant: `rm -rf .upgrade/kit.git`, run again |
+| `release X.Y.Z's tag moved` (git's own `would clobber existing tag` line above it) | a release tag never moves: ask the kit's maintainers which commit is the release. Only if the move is theirs and meant (a release cut again before it shipped): delete the mirror it names, run again (with `--to X.Y.Z` when it is the app's own version) |
+| `release X.Y.Z's tag names commit A, and this app records B: X.Y.Z was cut again` | the same version at another commit (only before it shipped). If the maintainers mean it: `pnpm kit:upgrade --to X.Y.Z` (with `--repo` if it came from one) plans it like any upgrade |
+| `<repo> does not hold the commit this app records …` | the release cut again replaced the one the app took: `--repo` a repository with a branch on the old commit |
 | `<repo> has neither the commit this app records nor the tag …` | `kit.repo` does not hold this app's own release (a mirror missing it): fix `kit.repo` or the mirror |
 | `release X.Y.Z's tree has paths that may not be written` (`..`, `.git`, absolute, a backslash or NUL, a submodule, an unknown git mode) | stop and tell the person: no kit release holds these; report it to the kit |
 | `release X.Y.Z does not match its own release.json` (a file missing, changed or extra, a digest, another version's manifest, two paths that differ only by case) | stop: the download is not what the release says it is |
@@ -118,7 +124,7 @@ Never work around one by editing a record, the lock, `release.json` or a `.patch
 | **`plugin-incompatible`**: `plugin <id> <version> uses kit members release X.Y.Z removed or changed incompatibly` | each line under it names a member and how it changed. Ask the person which: (1) `pnpm plugin upgrade <id>` to a plugin release that fits, then run again; (2) `pnpm kit:own plugin-<id> eject --reason "…" --apply` (the app keeps it fitting); (3) `pnpm plugin remove <id>`; (4) stay on this release. A `warning: <id>: … carries no API table` line is not a refusal: the release could not be compared; say so to the person and go on |
 | `case-rename`: `release X.Y.Z renames files by case only` | stay on this release and tell the kit: git on macOS or Windows records such a rename as no change |
 | `owned-package-removed`: `release X.Y.Z no longer ships <package>, and the app owns …` | `pnpm kit:own <piece> release --apply` for each piece it names (a copy-out keeps the app's copy), then upgrade |
-| **`patch-does-not-apply`**: `the patch patches/<package>.patch does not apply` | each line under it says why: a hunk whose lines the release changed or removed (`hunk n of m: the release changed or removed the lines it needs`, with its header and line), a part outside the package or a rename, a file the patch adds that the release now ships, a file it patches that the release no longer ships, or a patch that cannot be read. Three ways out; ask the person which: (1) `pnpm kit:own <package> release --apply` (the package is the release's again; with edits never saved, `--discard` drops them), upgrade, then make the edit again and `pnpm kit:own <package> patch --save --apply`; (2) `pnpm kit:own <package> eject --reason "…" --apply` (the package becomes the app's and the upgrade leaves it alone); (3) stay on this release |
+| **`patch-does-not-apply`**: `the patch patches/<package>.patch does not apply` | when a line says `release X.Y.Z's porting note … names this patch`, read that note's "How to apply" first: the release usually replaces the patch with a seam, and the first way out, `pnpm kit:own <package> release --discard --apply`, is the one to take. Otherwise each line under it says why: a hunk whose lines the release changed or removed (`hunk n of m: the release changed or removed the lines it needs`, with its header and line), a part outside the package or a rename, a file the patch adds that the release now ships, a file it patches that the release no longer ships, or a patch that cannot be read. Three ways out; ask the person which: (1) `pnpm kit:own <package> release --apply` (the package is the release's again; with edits never saved, `--discard` drops them), upgrade, then make the edit again and `pnpm kit:own <package> patch --save --apply`; (2) `pnpm kit:own <package> eject --reason "…" --apply` (the package becomes the app's and the upgrade leaves it alone); (3) stay on this release |
 | `path`: `<path> passes through the symlink <dir>`, `needs <dir> to be a folder, and the app has a file there`, `is a folder in the app`, or a path rule (`..`, `.git`, absolute) | the app has a link, a file or a folder where the release writes: move or remove it in a commit of its own, then run again |
 | `path`: `<path> cannot be written: the folder <dir> is read-only` | make it writable (`chmod u+w <dir>`), run again |
 | `ignored-path`: `the release writes files this app's .gitignore ignores` | git would neither show nor undo them: add a `!<path>` line for each to `.gitignore`, commit, run again |

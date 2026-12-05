@@ -60,6 +60,8 @@ import {
   mirrorVersions,
   openKitMirror,
   prefetchReleases,
+  recutTreeDirOf,
+  repoMirrorOf,
   tagCommit,
   treeDirOf,
   UPGRADE_DIR,
@@ -88,11 +90,14 @@ export const UNSIGNED =
 /** Exit codes: 0 planned, applied, or already there · 1 refused or failed · 2 usage. */
 export const EXIT = Object.freeze({ ok: 0, refused: 1, usage: 2 })
 
-export const USAGE = `usage: pnpm kit:upgrade [--to X.Y.Z] [--apply] [--no-gate] [--no-fetch]
+export const USAGE = `usage: pnpm kit:upgrade [--to X.Y.Z] [--apply] [--repo <path|url>] [--no-gate] [--no-fetch]
 
   pnpm kit:upgrade                 the plan for the newest release: what would change, and why
   pnpm kit:upgrade --to 1.2.0      the plan for that release
   pnpm kit:upgrade --apply         write it, then install, regenerate, verify and gate
+  --repo <path|url>                take the release from this repository, for this run only (a
+                                   local release, a mirror): .rocketflare.json kit.repo is not
+                                   changed, and the report names the source
   --no-gate                        stop after kit:verify (run \`pnpm gate\` yourself)
   --no-fetch                       use the mirror in .upgrade/kit.git as it is
 
@@ -101,8 +106,18 @@ Undo an applied upgrade: ${UNDO}
 
 exit: 0 planned, applied or already there · 1 refused or failed · 2 usage`
 
-export function parseArgs(argv) {
-  const args = { to: null, apply: false, gate: true, fetch: true }
+/**
+ * The arguments. **The hand-over contract** (fixed in 1.0.0): the upgrader that runs first is the
+ * app's installed one, which may be older than the release it takes, so it reads only the flags
+ * that pick and fetch the target (`--to`, `--repo`, `--no-fetch`) and the few it acts on itself
+ * (`--apply`, `--no-gate`, `--help`), and with `passThrough` it keeps every other argument, in
+ * order, in `passThrough`: the argv handed over carries them to the target release's upgrader,
+ * which reads them strictly and refuses one it does not know. So a flag a later release adds works
+ * on the first upgrade to that release. A handed-over run, or one that will not hand over, is
+ * strict.
+ */
+export function parseArgs(argv, { passThrough = false } = {}) {
+  const args = { to: null, apply: false, gate: true, fetch: true, repo: null, passThrough: [] }
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i]
     if (a === '--help' || a === '-h') return { help: true }
@@ -113,8 +128,14 @@ export function parseArgs(argv) {
       args.to = argv[i + 1]
       i += 1
     } else if (a.startsWith('--to=')) args.to = a.slice('--to='.length)
+    else if (a === '--repo' && argv[i + 1]) {
+      args.repo = argv[i + 1]
+      i += 1
+    } else if (a.startsWith('--repo=')) args.repo = a.slice('--repo='.length)
+    else if (passThrough) args.passThrough.push(a)
     else return { error: `unknown argument '${a}'` }
   }
+  if (args.repo === '') return { error: '--repo takes a path or a URL' }
   if (args.to !== null && !VERSION_RE.test(args.to)) {
     return {
       error: `--to takes a release, X.Y.Z (a branch or a commit is not a release): '${args.to}'`,
@@ -155,7 +176,10 @@ export function runUpgrade(options) {
   const { root } = options
   const log = options.log ?? (l => console.log(l))
   const warn = options.warn ?? (l => console.error(l))
-  const args = parseArgs(options.argv)
+  // The installed upgrader passes what it does not know to the release's (the hand-over contract).
+  const args = parseArgs(options.argv, {
+    passThrough: !options.handedOver && options.handover !== false,
+  })
   if ('help' in args) {
     log(USAGE)
     return { exitCode: EXIT.ok }
@@ -241,13 +265,22 @@ export function runUpgrade(options) {
     )
   }
 
-  // 2. Fetch, and verify both releases.
-  const repo = kitManifest.kit?.repo
+  // 2. Fetch, and verify both releases. `--repo` names the source for this run only: it is
+  // never written to `.rocketflare.json`, and has a mirror of its own.
+  const recordedRepo = kitManifest.kit?.repo
+  const repo = args.repo !== null ? repoArg(args.repo) : recordedRepo
   if (typeof repo !== 'string' || repo === '')
-    return refuse(`${KIT_MANIFEST} \`kit.repo\` is not set`)
+    return refuse(`${KIT_MANIFEST} \`kit.repo\` is not set (or pass --repo <path|url>)`)
+  const mirrorRel =
+    args.repo !== null && repo !== recordedRepo ? repoMirrorOf(repo) : KIT_MIRROR_REL
+  if (args.repo !== null) {
+    log(
+      `Reading the kit's releases from ${repo} (--repo, this run only; ${KIT_MANIFEST} \`kit.repo\` stays ${recordedRepo ?? 'unset'}).`
+    )
+  }
   let mirror
   try {
-    mirror = openKitMirror(root, repo, { fetch: args.fetch, warn })
+    mirror = openKitMirror(root, repo, { fetch: args.fetch, warn, dir: mirrorRel })
   } catch (err) {
     return refuse(`cannot read the kit's repository ${repo}: ${err.message}`)
   }
@@ -258,30 +291,62 @@ export function runUpgrade(options) {
     return refuse(`${repo} has no release ${target} (newest: ${versions.at(-1) ?? 'none'})`)
   if (compareVersions(target, current) < 0)
     return refuse(`${target} is older than this app's ${current}`)
-  if (target === current) {
-    log(`Already on ${current}${args.to ? '' : `, the newest release`}. Nothing to do.`)
-    return { exitCode: EXIT.ok }
-  }
+  // A release tag that moved is refused before anything else is decided, the same version as the
+  // app's included: "already there" is a claim about a commit, not a number.
   if (args.fetch && !options.handedOver) {
-    const moved = movedTag(mirror, target)
-    if (moved) {
+    for (const version of [...new Set([target, current])]) {
+      const moved = movedTag(mirror, version)
+      const clobbered = mirror.fetchFailure?.clobberedTags.includes(version) ?? false
+      if (!moved && !clobbered) continue
       return refuse(
-        `release ${target}'s tag moved: this app's mirror of ${repo} holds it at ${moved.held.slice(0, 12)}, and ${repo} now names ${moved.now.slice(0, 12)}. A release tag never moves; one that has may not be the kit's release`,
+        `release ${version}'s tag moved: ${
+          moved
+            ? `this app's mirror of ${repo} holds it at ${moved.held.slice(0, 12)}, and ${repo} now names ${moved.now.slice(0, 12)}`
+            : `the fetch from ${repo} would have moved it in this app's mirror, and git refused (${mirror.fetchFailure.lines.find(l => l.includes(version)) ?? 'would clobber existing tag'})`
+        }. A release tag never moves; one that has may not be the kit's release`,
         [
-          `ask the kit's maintainers which commit ${target} is; if the move is theirs and meant, delete ${KIT_MIRROR_REL} and run the upgrade again`,
+          `ask the kit's maintainers which commit ${version} is; if the move is theirs and meant (a release cut again before it shipped), delete ${mirrorRel} and run the upgrade again${version === current ? `, with --to ${current}` : ''}`,
         ]
       )
     }
+  }
+  const recorded = typeof kitManifest.kit?.commit === 'string' ? kitManifest.kit.commit : null
+  const tagAt = tagCommit(mirror, target)
+  const sameCommit = (a, b) => a.startsWith(b) || b.startsWith(a)
+  // The same version at another commit: the release was cut again after this app took it. Taken
+  // only when asked for by name (`--to`), into a base folder of its own.
+  let recut = false
+  if (target === current) {
+    if (!recorded || !tagAt || sameCommit(recorded, tagAt)) {
+      log(`Already on ${current}${args.to ? '' : `, the newest release`}. Nothing to do.`)
+      return { exitCode: EXIT.ok }
+    }
+    const take = `pnpm kit:upgrade --to ${current}${args.repo !== null ? ` --repo ${repo}` : ''}`
+    if (args.to === null) {
+      return refuse(
+        `release ${current}'s tag names commit ${tagAt.slice(0, 12)}, and this app records ${recorded.slice(0, 12)}: ${current} was cut again after this app took it`,
+        [
+          `if the kit's maintainers cut ${current} again on purpose (before it shipped; a released tag never moves), take it: ${take}`,
+          `otherwise stay where you are, and ask them which commit ${current} is`,
+        ]
+      )
+    }
+    if (!mirror.resolves(recorded)) {
+      return refuse(
+        `${repo} does not hold the commit this app records (${recorded.slice(0, 12)}), the ${current} it took, so the ${current} cut again cannot be compared with it`,
+        [
+          `fetch from a repository that still holds ${recorded.slice(0, 12)} (a branch on it): ${take.replace(/ --repo .*$/, '')} --repo <that repository>`,
+        ]
+      )
+    }
+    recut = true
   }
   if (options.handedOver && options.self.version !== target) {
     return refuse(
       `this upgrader is release ${options.self.version ?? 'unknown'}'s, and was handed release ${target}`
     )
   }
-  const baseRef =
-    typeof kitManifest.kit?.commit === 'string' && mirror.resolves(kitManifest.kit.commit)
-      ? kitManifest.kit.commit
-      : tagCommit(mirror, current)
+  const baseRef = recorded && mirror.resolves(recorded) ? recorded : tagCommit(mirror, current)
   if (!baseRef)
     return refuse(`${repo} has neither the commit this app records nor the tag ${current}`)
   const fetched = {}
@@ -290,7 +355,8 @@ export function runUpgrade(options) {
     ['base', current, baseRef],
     ['target', target, `refs/tags/${target}`],
   ]) {
-    const dir = treeDirOf(root, version)
+    const dir =
+      recut && name === 'base' ? recutTreeDirOf(root, version, baseRef) : treeDirOf(root, version)
     // A run that was handed over reads the trees the first run wrote (its own files among them).
     const out =
       options.handedOver && existsSync(dir)
@@ -326,7 +392,7 @@ export function runUpgrade(options) {
   if (!options.handedOver && options.handover !== false) {
     return handOver({
       root,
-      argv: options.argv,
+      argv: args.repo !== null ? withRepoArg(options.argv, repo) : options.argv,
       repo,
       base: fetched.base,
       target: fetched.target,
@@ -343,6 +409,7 @@ export function runUpgrade(options) {
     root,
     base: fetched.base,
     target: fetched.target,
+    source: { repo, override: args.repo !== null },
     workDir,
     format: options.format,
     today: options.today,
@@ -407,7 +474,10 @@ export function summaryLines(plan) {
   const p = plan.packages
   const n = (xs, word) => `${xs.length} ${word}`
   return [
-    `Upgrade ${plan.from} → ${plan.to} (commit ${plan.commit.slice(0, 12)})`,
+    plan.from === plan.to && plan.fromCommit
+      ? `Upgrade ${plan.from} (commit ${plan.fromCommit.slice(0, 12)}) → ${plan.to} cut again (commit ${plan.commit.slice(0, 12)})`
+      : `Upgrade ${plan.from} → ${plan.to} (commit ${plan.commit.slice(0, 12)})`,
+    ...(plan.source?.override ? [`  source: ${plan.source.repo} (--repo, this run only)`] : []),
     `  packages: ${n(p.swapped, 'replaced')}, ${n(p.added, 'added')}, ${n(p.removed, 'removed')}, ${n(p.patched, 'patched')} (re-applied), ${n(p.ejected, 'ejected')} (left alone)`,
     `  copied-out originals changed: ${plan.copyOuts.length}`,
     `  scaffold: ${n(s.replaced, 'replaced')}, ${n(s.added, 'added')}, ${n(s.removed, 'removed')}; left alone: ${n(s.changedByApp, 'changed by the app')}, ${n(s.ownSinceBirth, "the app's own since birth")}, ${n(s.deletedByApp, 'deleted by the app')}, ${n(s.appFileThere, 'new where the app has a file')}, ${n(s.skippedSurface, 'of removed parts')}`,
@@ -424,6 +494,27 @@ export function summaryLines(plan) {
 // ------------------------------------------------------------------ the hand-over
 
 const KIT_MIRROR_REL = `${UPGRADE_DIR}/kit.git`
+
+/** `--repo`'s value as the mirror records it: a local folder made absolute, a URL as given. */
+function repoArg(value) {
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(value) || /^[^/\\]+@[^:]+:/.test(value)) return value
+  const abs = path.resolve(value)
+  return existsSync(abs) ? abs : value
+}
+
+/** `argv` with `--repo` set to `repo` (made absolute), for the upgrader handed over to. */
+function withRepoArg(argv, repo) {
+  const out = []
+  for (let i = 0; i < argv.length; i += 1) {
+    if (argv[i] === '--repo') {
+      i += 1
+      continue
+    }
+    if (argv[i].startsWith('--repo=')) continue
+    out.push(argv[i])
+  }
+  return [...out, '--repo', repo]
+}
 
 /**
  * `{ held, now }` when `kit.repo` names a different commit for the tag `version` than the mirror

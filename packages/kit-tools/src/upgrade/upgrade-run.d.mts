@@ -6,9 +6,18 @@ export const UPGRADE_ROOT_ENV: string
 export const EXIT: Readonly<{ ok: 0; refused: 1; usage: 2 }>
 export const USAGE: string
 export function parseArgs(
-  argv: string[]
+  argv: string[],
+  options?: { passThrough?: boolean }
 ):
-  | { to: string | null; apply: boolean; gate: boolean; fetch: boolean }
+  | {
+      to: string | null
+      apply: boolean
+      gate: boolean
+      fetch: boolean
+      repo: string | null
+      /** Arguments this upgrader does not read, handed over to the target release's. */
+      passThrough: string[]
+    }
   | { help: true }
   | { error: string }
 export function spawnRunner(root: string): Runner

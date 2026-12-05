@@ -239,3 +239,42 @@ describe('the formatter: a scaffold file Biome reflowed at birth', () => {
     })
   }
 })
+
+describe('the hand-over contract: flags the installed upgrader does not know', () => {
+  // 1.0.0's upgrader is the one installed; 1.0.1's is a stub that records what it was given.
+  let kit: Kit
+  let copy: Copy
+  beforeAll(() => {
+    kit = kitRepo()
+    copy = renamedCopy(kit)
+    kit.release('1.0.1', { 'packages/kit-tools/bin/upgrade.mjs': STUB })
+  })
+  afterAll(() => {
+    copy?.cleanup()
+    kit?.cleanup()
+  })
+
+  it('a flag only a later release knows is handed over to it, in order, not refused', () => {
+    const c = cloneCopy(copy)
+    made.push(c)
+    const r = handOver(c, ['--to', '1.0.1', '--from-the-future', 'x'])
+    expect(r.exitCode, r.out).toBe(0)
+    expect(r.handed.argv).toEqual(['--to', '1.0.1', '--from-the-future', 'x', '--no-fetch'])
+  })
+
+  it('a flag neither knows is refused by the release’s upgrader with the usual message', () => {
+    const c = cloneCopy(copy)
+    made.push(c)
+    const lines: string[] = []
+    const r = runUpgrade({
+      root: c.root,
+      argv: ['--to', '1.0.1', '--from-the-future', '--no-fetch'],
+      self: { version: '1.0.1', toolsDir: '' },
+      handedOver: true,
+      log: l => lines.push(l),
+      warn: l => lines.push(l),
+    })
+    expect(r.exitCode).toBe(2)
+    expect(lines.join('\n')).toContain("kit:upgrade: unknown argument '--from-the-future'")
+  })
+})
