@@ -35,6 +35,7 @@ interface AppConfigBefore {
   AGENT_TENANT_DAILY_COST_USD?: number | undefined
   AGENT_TRANSCRIPT_RETENTION_DAYS: number
   AI_IMAGE_MAX_BYTES: number
+  AI_IMAGE_MAX_TOTAL_BYTES: number
   ANTHROPIC_API_KEY?: string | undefined
   APP_ENV: 'development' | 'staging' | 'production'
   APP_FAVICON_URL?: string | undefined

@@ -55,6 +55,7 @@
   },
   "devDependencies": {
     "@iarna/toml": "^2.2.5",
+    "@rocketflare/kit-mcp": "workspace:*",
     "@rocketflare/kit-platform-cloudflare": "workspace:*",
     "@rocketflare/kit-testkit": "workspace:*",
     "@rocketflare/kit-ui": "workspace:*",

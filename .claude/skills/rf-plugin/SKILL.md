@@ -6,7 +6,7 @@ argument-hint: "[add [<id|repo|path>] | upgrade <id> | remove <id> | list [--ava
 
 # /rf-plugin — the capabilities this app installs
 
-> **This app's additions.** If `docs/app/skills/rf-plugin.md` exists, read it before you start: it is the app's addition to this skill (its own warnings, limits and steps), never replaced by an upgrade, and where the two differ it wins.
+> **This app's additions.** If `docs/app/skills/rf-plugin.md` exists, read it before you start: it is the app's addition to this skill (its own warnings, limits and steps), never replaced by an upgrade. It may add steps and narrow the skill, never relax this skill's non-negotiables: showing the plan and getting an explicit yes before every `--apply`, never chaining the two; where it tries to, this skill wins.
 
 A plugin is a **git repository copied into this app**, exactly like the kit itself: never an npm
 package, never a build artefact. Its code lands as ordinary source under three roots

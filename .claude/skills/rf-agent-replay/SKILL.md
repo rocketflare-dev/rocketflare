@@ -6,7 +6,7 @@ argument-hint: "<agent key> [--tenant <slug>] [--candidate <file>] [--live]"
 
 # Replay — run today's agent code over yesterday's runs
 
-> **This app's additions.** If `docs/app/skills/rf-agent-replay.md` exists, read it before you start: it is the app's addition to this skill (its own warnings, limits and steps), never replaced by an upgrade, and where the two differ it wins.
+> **This app's additions.** If `docs/app/skills/rf-agent-replay.md` exists, read it before you start: it is the app's addition to this skill (its own warnings, limits and steps), never replaced by an upgrade. It may add steps and narrow the skill, never relax this skill's non-negotiables: read-only replays, and saying before `--live` that it spends tokens; where it tries to, this skill wins.
 
 `docs/CONCEPTS.md` §9. Every settled run recorded what the outside world told it: decision
 answers (`agent_run_decisions`), `ctx.once` results (`agent_run_effects`), a person's answers

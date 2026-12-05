@@ -191,6 +191,7 @@ export async function chatClientFromRow(
     ai: platform.ai,
     fetch: fetchImpl,
     imageMaxBytes: cfg.AI_IMAGE_MAX_BYTES,
+    imageMaxTotalBytes: cfg.AI_IMAGE_MAX_TOTAL_BYTES,
   })
 }
 
@@ -218,6 +219,7 @@ export function platformChat(cfg: AiConfig, platform: Pick<Platform, 'ai'>): Pla
           apiKey,
           fetch: fetchImpl,
           imageMaxBytes: cfg.AI_IMAGE_MAX_BYTES,
+          imageMaxTotalBytes: cfg.AI_IMAGE_MAX_TOTAL_BYTES,
         }),
     }
   }
@@ -227,7 +229,12 @@ export function platformChat(cfg: AiConfig, platform: Pick<Platform, 'ai'>): Pla
       provider: 'workers_ai',
       model: WORKERS_AI_CHAT_MODEL,
       build: () =>
-        createChatClient({ provider: 'workers_ai', ai, imageMaxBytes: cfg.AI_IMAGE_MAX_BYTES }),
+        createChatClient({
+          provider: 'workers_ai',
+          ai,
+          imageMaxBytes: cfg.AI_IMAGE_MAX_BYTES,
+          imageMaxTotalBytes: cfg.AI_IMAGE_MAX_TOTAL_BYTES,
+        }),
     }
   }
   return null

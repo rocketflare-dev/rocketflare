@@ -533,6 +533,22 @@ export function packageSurface({
 // ------------------------------------------------------------------ the plan
 
 /** A new plan for plugin `id`: `{ command, status, refusals, writes, … }`. */
+/**
+ * The secrets a plugin declares (`vars` with `secret: true`), `{ key, description }` each: listed
+ * in the plan so the person sees every credential the plugin will ask for before `--apply`.
+ */
+function declaredSecretsOf(pluginJson) {
+  const vars = Array.isArray(pluginJson?.vars) ? pluginJson.vars : []
+  return vars
+    .filter(
+      v => v && typeof v === 'object' && v.secret === true && typeof (v.key ?? v.name) === 'string'
+    )
+    .map(v => ({
+      key: v.key ?? v.name,
+      description: typeof v.description === 'string' && v.description.trim() ? v.description : null,
+    }))
+}
+
 function newPlan(command, id) {
   return {
     format: 1,
@@ -547,6 +563,7 @@ function newPlan(command, id) {
     writes: [],
     diffs: [],
     runsCode: [],
+    secrets: [],
     package: { files: 0, changed: 0, removed: 0, patched: null, appOwned: false },
     scaffold: {
       added: [],
@@ -822,6 +839,7 @@ export function planPackageAdd(input) {
     )
   const pluginJson = release.pluginJson
   const packageJson = release.packageJson
+  plan.secrets = declaredSecretsOf(pluginJson)
   const into = packageDirOf(id)
   const pkgId = pluginPackageId(id)
   const packageFiles = appOwned
@@ -1732,6 +1750,11 @@ export function renderPackagePlan(plan, { label = 'this app', source = null } = 
     'Third-party dependencies it brings (pnpm fetches them from the registry at the install below; release.json does not cover their bytes)',
     plan.packageDependencies.map(d => `${d.name} ${d.range}${d.from ? ` (was ${d.from})` : ''}`)
   )
+  if (plan.command !== 'remove')
+    section(
+      'Secrets (Worker secrets this plugin reads; `pnpm provision secrets <env>` asks you for each value)',
+      (plan.secrets ?? []).map(x => `${x.key}  ${x.description ?? '(no description)'}`)
+    )
   section(
     'Workspace dependency',
     plan.dependencies.map(d => `${d.add ? '+' : '-'} ${d.path}: ${d.dependency}`)

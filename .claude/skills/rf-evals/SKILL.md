@@ -6,7 +6,7 @@ argument-hint: "[explain | author <what> | run [suite] | compare <a> <b> | harve
 
 # Evals — measure whether chat and agents got better or worse
 
-> **This app's additions.** If `docs/app/skills/rf-evals.md` exists, read it before you start: it is the app's addition to this skill (its own warnings, limits and steps), never replaced by an upgrade, and where the two differ it wins.
+> **This app's additions.** If `docs/app/skills/rf-evals.md` exists, read it before you start: it is the app's addition to this skill (its own warnings, limits and steps), never replaced by an upgrade. It may add steps and narrow the skill, never relax this skill's non-negotiables: never editing an `expected` value, a rubric or a baseline to make a case pass, and never weakening a judge without asking; where it tries to, this skill wins.
 
 The kit ships a developer-run eval harness (`docs/CONCEPTS.md` §9, how-to in `docs/EVALS.md`).
 It lives in `apps/evals` (vitest-evals on vitest 4), runs locally with `pnpm eval`, and is **never

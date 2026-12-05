@@ -42,7 +42,7 @@ import type {
   UnitSection,
   UserMenuLink,
 } from './components/plugins/plugin-slots'
-import { unitSlotProblem } from './components/plugins/plugin-slots'
+import { slotOwner, unitSlotProblem } from './components/plugins/plugin-slots'
 import type { NavGuard } from './hooks/useNavGuard'
 import type { NavBadgeSource } from './navigation/nav-config'
 import { composeNav, type NavConfig, type PluginNavGroup } from './navigation/nav-config'
@@ -54,6 +54,10 @@ export type { AppQueryKeys, MergedQueryKeys }
 /** What the kit's UI reads of a unit: the doors it offers and its extensions. */
 export interface KitUiUnit {
   readonly id: string
+  /** `plugin` or `domain`; a unit without one is held to a plugin's rules. */
+  readonly kind?: 'plugin' | 'domain'
+  /** A domain's UI edges: the units whose slots its `sections` may fill. */
+  readonly dependsOn?: readonly string[]
   readonly shared: { readonly id: string }
   readonly routes: readonly {
     readonly path: string
@@ -337,6 +341,11 @@ function checkUnitNamespaces(units: readonly KitUiUnit[]): void {
       const why = unitSlotProblem(section.slot)
       if (why)
         throw new NavSourceError(`the unit '${unit.id}': section '${section.id}' slot ${why}`)
+      const edge = sectionEdgeProblem(unit, slotOwner(section.slot), units)
+      if (edge)
+        throw new NavSourceError(
+          `the unit '${unit.id}': section '${section.id}' fills '${section.slot}', ${edge}`
+        )
       if (sectionIds.has(section.id))
         throw new NavSourceError(`the unit '${unit.id}': section '${section.id}' is declared twice`)
       sectionIds.add(section.id)
@@ -354,6 +363,27 @@ function checkUnitNamespaces(units: readonly KitUiUnit[]): void {
       }
     }
   }
+}
+
+/**
+ * Why `unit` may not fill a slot of `owner`, or null: a unit fills its own slots; a domain fills a
+ * slot of a unit its UI `dependsOn` lists; a plugin never fills a domain's (it cannot know this
+ * app's domains). A plugin filling a plugin's that is not installed is an empty slot, not an error.
+ * The boundary check reads the same rule from source; this holds it whatever the source looks like.
+ */
+function sectionEdgeProblem(
+  unit: KitUiUnit,
+  owner: string,
+  units: readonly KitUiUnit[]
+): string | null {
+  if (owner === unit.id) return null
+  if (unit.kind === 'domain')
+    return unit.dependsOn?.includes(owner)
+      ? null
+      : `a slot of '${owner}', which its defineDomainUi dependsOn does not list`
+  return units.find(u => u.id === owner)?.kind === 'domain'
+    ? `a slot of the domain '${owner}': a plugin never fills a domain's slot`
+    : null
 }
 
 /** The kit's own badge keys (`NavBadgeKey`): resolved by `useNavBadges`, never declared. */

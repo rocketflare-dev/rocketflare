@@ -36,6 +36,7 @@ import {
   AiImageRefusedError,
   assertImagesAllowed,
   DEFAULT_IMAGE_MAX_BYTES,
+  DEFAULT_IMAGE_MAX_TOTAL_BYTES,
 } from '@rocketflare/kit-ai/models/internal/images'
 import { traceChatClient } from '@rocketflare/kit-ai/models/internal/tracing'
 import type {
@@ -852,6 +853,7 @@ async function structuredUnitCall<S extends ZodType>(
       { messages, model },
       {
         maxBytes: config.AI_IMAGE_MAX_BYTES ?? DEFAULT_IMAGE_MAX_BYTES,
+        maxTotalBytes: config.AI_IMAGE_MAX_TOTAL_BYTES ?? DEFAULT_IMAGE_MAX_TOTAL_BYTES,
       }
     )
   } catch (error) {

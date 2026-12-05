@@ -11,6 +11,7 @@
     "AGENT_TENANT_DAILY_COST_USD",
     "AGENT_TRANSCRIPT_RETENTION_DAYS",
     "AI_IMAGE_MAX_BYTES",
+    "AI_IMAGE_MAX_TOTAL_BYTES",
     "ALLOWED_EMAIL_DOMAINS",
     "ANTHROPIC_API_KEY",
     "APP_ENV",
@@ -105,6 +106,7 @@
     "AGENT_MAX_TURNS": 30,
     "AGENT_TRANSCRIPT_RETENTION_DAYS": 30,
     "AI_IMAGE_MAX_BYTES": 5000000,
+    "AI_IMAGE_MAX_TOTAL_BYTES": 20000000,
     "ALLOWED_EMAIL_DOMAINS": [],
     "APP_ENV": "development",
     "APP_NAME": "Rocketflare",
@@ -262,6 +264,7 @@
       "AGENT_TENANT_DAILY_COST_USD": 20,
       "AGENT_TRANSCRIPT_RETENTION_DAYS": 9,
       "AI_IMAGE_MAX_BYTES": 1000000,
+      "AI_IMAGE_MAX_TOTAL_BYTES": 4000000,
       "ALLOWED_EMAIL_DOMAINS": ["acme.com", "acme.co.uk"],
       "ANTHROPIC_API_KEY": "sk-ant",
       "APP_ENV": "staging",
@@ -375,6 +378,7 @@
         "AGENT_MAX_TURNS": 30,
         "AGENT_TRANSCRIPT_RETENTION_DAYS": 30,
         "AI_IMAGE_MAX_BYTES": 5000000,
+        "AI_IMAGE_MAX_TOTAL_BYTES": 20000000,
         "ALLOWED_EMAIL_DOMAINS": [],
         "APP_ENV": "production",
         "APP_NAME": "Rocketflare",
@@ -440,6 +444,7 @@
         "AGENT_MAX_TURNS": 30,
         "AGENT_TRANSCRIPT_RETENTION_DAYS": 30,
         "AI_IMAGE_MAX_BYTES": 5000000,
+        "AI_IMAGE_MAX_TOTAL_BYTES": 20000000,
         "ALLOWED_EMAIL_DOMAINS": [],
         "APP_ENV": "production",
         "APP_NAME": "Rocketflare",
@@ -518,6 +523,7 @@
         "AGENT_MAX_TURNS": 30,
         "AGENT_TRANSCRIPT_RETENTION_DAYS": 30,
         "AI_IMAGE_MAX_BYTES": 5000000,
+        "AI_IMAGE_MAX_TOTAL_BYTES": 20000000,
         "ALLOWED_EMAIL_DOMAINS": [],
         "APP_ENV": "staging",
         "APP_NAME": "Rocketflare",
@@ -583,6 +589,7 @@
         "AGENT_MAX_TURNS": 30,
         "AGENT_TRANSCRIPT_RETENTION_DAYS": 30,
         "AI_IMAGE_MAX_BYTES": 5000000,
+        "AI_IMAGE_MAX_TOTAL_BYTES": 20000000,
         "ALLOWED_EMAIL_DOMAINS": [],
         "APP_ENV": "staging",
         "APP_NAME": "Rocketflare",
@@ -649,6 +656,7 @@
       "AGENT_MAX_TURNS": 30,
       "AGENT_TRANSCRIPT_RETENTION_DAYS": 30,
       "AI_IMAGE_MAX_BYTES": 5000000,
+      "AI_IMAGE_MAX_TOTAL_BYTES": 20000000,
       "ALLOWED_EMAIL_DOMAINS": [],
       "APP_ENV": "development",
       "APP_NAME": "Rocketflare Test",
@@ -757,6 +765,11 @@
     "AI_IMAGE_MAX_BYTES": {
       "ok": {
         "AI_IMAGE_MAX_BYTES": 1000000
+      }
+    },
+    "AI_IMAGE_MAX_TOTAL_BYTES": {
+      "ok": {
+        "AI_IMAGE_MAX_TOTAL_BYTES": 4000000
       }
     },
     "ALLOWED_EMAIL_DOMAINS": {
@@ -1278,6 +1291,12 @@
       "ok": {}
     },
     "AI_IMAGE_MAX_BYTES='  '": {
+      "ok": {}
+    },
+    "AI_IMAGE_MAX_TOTAL_BYTES=''": {
+      "ok": {}
+    },
+    "AI_IMAGE_MAX_TOTAL_BYTES='  '": {
       "ok": {}
     },
     "ALLOWED_EMAIL_DOMAINS=''": {
@@ -2416,6 +2435,7 @@
         "AGENT_MAX_TURNS": 30,
         "AGENT_TRANSCRIPT_RETENTION_DAYS": 30,
         "AI_IMAGE_MAX_BYTES": 5000000,
+        "AI_IMAGE_MAX_TOTAL_BYTES": 20000000,
         "ALLOWED_EMAIL_DOMAINS": [],
         "APP_ENV": "development",
         "APP_NAME": "Rocketflare",
@@ -2474,6 +2494,7 @@
         "AGENT_MAX_TURNS": 30,
         "AGENT_TRANSCRIPT_RETENTION_DAYS": 30,
         "AI_IMAGE_MAX_BYTES": 5000000,
+        "AI_IMAGE_MAX_TOTAL_BYTES": 20000000,
         "ALLOWED_EMAIL_DOMAINS": [],
         "APP_ENV": "development",
         "APP_NAME": "Rocketflare",
@@ -2912,6 +2933,32 @@
         ]
       }
     },
+    "AI_IMAGE_MAX_TOTAL_BYTES=<number 0>": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - AI_IMAGE_MAX_TOTAL_BYTES: Too small: expected number to be >0",
+        "issues": [
+          {
+            "path": ["AI_IMAGE_MAX_TOTAL_BYTES"],
+            "code": "too_small",
+            "message": "Too small: expected number to be >0"
+          }
+        ]
+      }
+    },
+    "AI_IMAGE_MAX_TOTAL_BYTES=<object>": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - AI_IMAGE_MAX_TOTAL_BYTES: Invalid input: expected number, received NaN",
+        "issues": [
+          {
+            "path": ["AI_IMAGE_MAX_TOTAL_BYTES"],
+            "code": "invalid_type",
+            "message": "Invalid input: expected number, received NaN"
+          }
+        ]
+      }
+    },
     "ALLOWED_EMAIL_DOMAINS=<number 0>": {
       "error": {
         "name": "ConfigError",
@@ -3299,6 +3346,7 @@
         "AGENT_MAX_TURNS": 30,
         "AGENT_TRANSCRIPT_RETENTION_DAYS": 30,
         "AI_IMAGE_MAX_BYTES": 5000000,
+        "AI_IMAGE_MAX_TOTAL_BYTES": 20000000,
         "ALLOWED_EMAIL_DOMAINS": [],
         "APP_ENV": "development",
         "APP_NAME": "Rocketflare",
@@ -3448,6 +3496,7 @@
         "AGENT_MAX_TURNS": 30,
         "AGENT_TRANSCRIPT_RETENTION_DAYS": 30,
         "AI_IMAGE_MAX_BYTES": 5000000,
+        "AI_IMAGE_MAX_TOTAL_BYTES": 20000000,
         "ALLOWED_EMAIL_DOMAINS": [],
         "APP_ENV": "development",
         "APP_NAME": "Rocketflare",
@@ -3506,6 +3555,7 @@
         "AGENT_MAX_TURNS": 30,
         "AGENT_TRANSCRIPT_RETENTION_DAYS": 30,
         "AI_IMAGE_MAX_BYTES": 5000000,
+        "AI_IMAGE_MAX_TOTAL_BYTES": 20000000,
         "ALLOWED_EMAIL_DOMAINS": [],
         "APP_ENV": "development",
         "APP_NAME": "Rocketflare",
@@ -4903,6 +4953,7 @@
         "AGENT_MAX_TURNS": 30,
         "AGENT_TRANSCRIPT_RETENTION_DAYS": 30,
         "AI_IMAGE_MAX_BYTES": 5000000,
+        "AI_IMAGE_MAX_TOTAL_BYTES": 20000000,
         "ALLOWED_EMAIL_DOMAINS": [],
         "APP_ENV": "development",
         "APP_NAME": "Rocketflare",
@@ -4961,6 +5012,7 @@
         "AGENT_MAX_TURNS": 30,
         "AGENT_TRANSCRIPT_RETENTION_DAYS": 30,
         "AI_IMAGE_MAX_BYTES": 5000000,
+        "AI_IMAGE_MAX_TOTAL_BYTES": 20000000,
         "ALLOWED_EMAIL_DOMAINS": [],
         "APP_ENV": "development",
         "APP_NAME": "Rocketflare",
@@ -5058,6 +5110,7 @@
         "AGENT_MAX_TURNS": 30,
         "AGENT_TRANSCRIPT_RETENTION_DAYS": 30,
         "AI_IMAGE_MAX_BYTES": 5000000,
+        "AI_IMAGE_MAX_TOTAL_BYTES": 20000000,
         "ALLOWED_EMAIL_DOMAINS": [],
         "APP_ENV": "development",
         "APP_NAME": "Rocketflare",
@@ -5116,6 +5169,7 @@
         "AGENT_MAX_TURNS": 30,
         "AGENT_TRANSCRIPT_RETENTION_DAYS": 30,
         "AI_IMAGE_MAX_BYTES": 5000000,
+        "AI_IMAGE_MAX_TOTAL_BYTES": 20000000,
         "ALLOWED_EMAIL_DOMAINS": [],
         "APP_ENV": "development",
         "APP_NAME": "Rocketflare",
@@ -5486,6 +5540,7 @@
         "AGENT_MAX_TURNS": 30,
         "AGENT_TRANSCRIPT_RETENTION_DAYS": 30,
         "AI_IMAGE_MAX_BYTES": 5000000,
+        "AI_IMAGE_MAX_TOTAL_BYTES": 20000000,
         "ALLOWED_EMAIL_DOMAINS": [],
         "APP_ENV": "development",
         "APP_NAME": "Rocketflare",
@@ -5739,6 +5794,7 @@
         "AGENT_MAX_TURNS": 30,
         "AGENT_TRANSCRIPT_RETENTION_DAYS": 30,
         "AI_IMAGE_MAX_BYTES": 5000000,
+        "AI_IMAGE_MAX_TOTAL_BYTES": 20000000,
         "ALLOWED_EMAIL_DOMAINS": [],
         "APP_ENV": "development",
         "APP_NAME": "Rocketflare",
@@ -5797,6 +5853,7 @@
         "AGENT_MAX_TURNS": 30,
         "AGENT_TRANSCRIPT_RETENTION_DAYS": 30,
         "AI_IMAGE_MAX_BYTES": 5000000,
+        "AI_IMAGE_MAX_TOTAL_BYTES": 20000000,
         "ALLOWED_EMAIL_DOMAINS": [],
         "APP_ENV": "development",
         "APP_NAME": "Rocketflare",
@@ -6154,6 +6211,7 @@
         "AGENT_MAX_TURNS": 30,
         "AGENT_TRANSCRIPT_RETENTION_DAYS": 30,
         "AI_IMAGE_MAX_BYTES": 5000000,
+        "AI_IMAGE_MAX_TOTAL_BYTES": 20000000,
         "ALLOWED_EMAIL_DOMAINS": [],
         "APP_ENV": "development",
         "APP_NAME": "Rocketflare",

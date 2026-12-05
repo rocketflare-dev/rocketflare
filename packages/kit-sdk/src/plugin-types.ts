@@ -589,11 +589,19 @@ export interface DomainUiDefinition<S extends SharedPlugin = SharedPlugin>
   extends Omit<UiPlugin<S>, 'shared'> {
   id: S['id']
   shared: S
+  /**
+   * The units whose page slots this domain's `sections` fill: a subset of its server half's
+   * `dependsOn` (`defineDomain`), which the app's config test holds. `createKitUi` stops the app
+   * on a section in a slot of a unit not listed here.
+   */
+  dependsOn?: readonly string[]
 }
 
 export interface UiDomain<S extends SharedPlugin = SharedPlugin> extends UiPlugin<S> {
   readonly id: string
   readonly kind: 'domain'
+  /** Always set by `defineDomainUi` (`[]` when none); optional so a hand-built one still types. */
+  readonly dependsOn?: readonly string[]
 }
 
 /**
@@ -611,7 +619,12 @@ export type ServerUnit = AnyServerPlugin & {
 }
 
 /** The UI twin of `ServerUnit` (`apps/web/src/units/ui.ts`; gated by `createKitUi`). */
-export type UiUnit = AnyUiPlugin & { readonly id: string; readonly kind: 'plugin' | 'domain' }
+export type UiUnit = AnyUiPlugin & {
+  readonly id: string
+  readonly kind: 'plugin' | 'domain'
+  /** A domain's UI edges (`defineDomainUi({ dependsOn })`); a plugin has none. */
+  readonly dependsOn?: readonly string[]
+}
 
 export type AnyServerDomain = ServerDomain<SharedPlugin>
 export type AnyUiDomain = UiDomain<SharedPlugin>

@@ -1652,11 +1652,14 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   without an image keeps its plain-text shape. Every client checks first
   (`models/internal/images.ts`) and refuses with `AiImageRefusedError` (`AiError`
   `invalid_request`, a `reason`) before the provider sees anything: a type off the list or bytes
-  that are not it, over `AI_IMAGE_MAX_BYTES` decoded (5 000 000) or 20 per call, an image in an
-  assistant turn, a URL that is not https, carries credentials or names an internal address, a URL
+  that are not it, over `AI_IMAGE_MAX_BYTES` decoded (5 000 000), over `AI_IMAGE_MAX_TOTAL_BYTES`
+  across the call (20 000 000) or 20 per call, an image in an assistant turn, a URL that is not
+  https, carries credentials or names an internal address (a trailing dot ignored; IPv6 forms that
+  carry an IPv4 address, NAT64, 6to4 and site-local included; names are not resolved), a URL
   on Workers AI, a model whose rules say it reads no image (`ModelTraits.images`: GPT-3.5, the
   original GPT-4, o1/o3-mini, every Workers AI model off the list). **A URL is passed to the
-  provider, never fetched by the kit**, so it cannot reach the deployment's own network. A trace
+  provider, never fetched by the kit**, so it cannot reach the deployment's own network; a
+  self-hosted OpenAI-compatible server fetches from its own, so such a deployment sends bytes. A trace
   holds an image's type and decoded size (`source: 'url'` for a URL), never its bytes or URL; strict
   holds nothing. A tool-loop checkpoint keeps the images of its transcript
   (the organisation's own data, in its database). **Gaps**: the kit chat (`/api/chat`, AG-UI)
@@ -3325,7 +3328,8 @@ of the kit at 1.0.0, never in an app. What an app sees of it:
   from (`{ name, repo, version, commit }`; `repo` may be a mirror that carries the kit's release
   tags), the app's names (`app`; null means "this is the kit", asked only through
   `readManifest()`), `history`, `ownership`, `overrides`, `guard`, `defaultPlugins`, `secrets`
-  (the Worker secrets the app and its domains read, by name: `docs/DEPLOY.md`), the surfaces
+  (the Worker secrets the app and its domains read, by name: `docs/DEPLOY.md`),
+  `allowedSecretNames` (well-known credential names a declared secret may use), the surfaces
   (each with an anchor file whose presence says the app has it), and the path lists `kitOnly`,
   `neverPort`, `manual`, `core` and `guidance`. `kit:upgrade` updates only `kit`, `history` and the
   keys the release owns.
@@ -3346,7 +3350,10 @@ of the kit at 1.0.0, never in an app. What an app sees of it:
   `.claude/rules/app/`, its own skills, and `docs/app/`. A plugin's guidance is the plugin's.
   **An app extends a kit skill** in `docs/app/skills/<skill>.md` (`docs/app/skills/rf-provision.md`:
   "production only, never staging"): every `rf-*` skill opens by telling the agent to read that
-  file, if it exists, before it starts, and where the two differ the app's wins. The kit's skill
+  file, if it exists, before it starts. The app's file adds steps and may narrow the skill, but
+  never relaxes the skill's non-negotiables, which the line names per skill (`/rf-provision` is
+  user-invoked only and never prints a secret; `/rf-security` agrees mode and budget first;
+  `/rf-plugin` and `/rf-upgrade` show the plan before `--apply`); there the skill wins. The kit's skill
   stays the kit's bytes, so the upgrade keeps replacing it; `/rf-agent-docs`'s check fails such a
   file that names no skill and warns on one its skill does not read.
   `.claude/settings.json` stays the app's: each kit hook entry calls a kit-tools bin. In a fresh
@@ -3973,8 +3980,9 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   `rl:unit:<unitId>:<name>:<key>`, the unit being the one whose mount answers (core when none), so
   it never shares a count with a kit limit (`rl:<name>:<ip>`) or another unit's. The key defaults
   to the person (`user:<id>`), else the client IP (`ip:<ip>`, as the kit's own limits key); a
-  route's `key(c)` replaces it. Over the limit: 429 `rate_limited`, the kit's envelope, with
-  `Retry-After`. Same limiter and same caveats as the kit's (approximate, a no-op without
+  route's `key(c)` replaces it (over 200 bytes, counted by its SHA-256). A `name` with `:`, or a
+  `limit`/`window` that is not a positive integer, throws where it is written. Over the limit: 429
+  `rate_limited`, the kit's envelope, with `Retry-After`. Same limiter and same caveats as the kit's (approximate, a no-op without
   `RATE_LIMIT_KV`).
 - **Public sites**: `ServerPlugin.publicSites` serves whole hosts from a plugin's router, for
   anonymous readers. `hosts(config)` lists the hosts it answers (lowercase, no port); `null` means
@@ -4063,7 +4071,11 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   `<UnitSections slot>` as literals: a unit renders only its own slots; it fills its own or one of
   a unit in its `dependsOn` (the section reads the host's record through the host's `public.ts`
   or routes, the same edge an import needs); a plugin never fills a domain's slot; another plugin's
-  is a warning. `createKitUi` stops the app at start on a malformed slot or a duplicate id.
+  is a warning; whatever it cannot read as a literal (a const or spread `sections`, an aliased
+  `UnitSections`) fails. `createKitUi` holds the same edge at run time: it stops the app at start
+  on a malformed slot, a duplicate id, a domain's section on a slot of a unit its
+  `defineDomainUi({ dependsOn })` does not list (a subset of its server `dependsOn`), and a
+  plugin's on a domain's slot.
 - **Nav seams (data, on `UiPlugin` and `defineDomainUi`, and in the app's own `ui/nav.ts`)**: a
   `NavGroup` may carry a `section` heading (an `<h2>` over its run of groups, hidden in the
   collapsed rail; its run is the unlabelled groups after it; a heading whose group is filtered
@@ -4092,8 +4104,9 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   bell and on `/notifications` (`useNotificationLink`, kit-ui `navigation/notificationLink.ts`).
   The units' map is read first, then the kit's switch (`agent_run_awaiting_input`). A key outside
   `<id>.` stops the app at `createKitUi` (`NavSourceError`), so a unit cannot relink the kit's
-  types or another unit's; an answer that is not a path in the app (`/…`, never `//…`, `/\…` or a
-  URL) reads as no link. Known gap: the link is not gated by the unit's domain (the page it opens is).
+  types or another unit's; an answer that is not a same-origin path (`isSameOriginPath`: `/…`, never
+  `//…`, a URL, or a control character or backslash anywhere, which a browser strips or folds into
+  `//host`) reads as no link. Known gap: the link is not gated by the unit's domain (the page it opens is).
 - **Framing a response (`ctx.embeddable(contentType)`)**: a plugin route that has proved its body
   is an `EMBEDDABLE_MIME_TYPES` type (PDF) or an `EMBEDDABLE_IMAGE_MIME_TYPES` raster image (PNG,
   JPEG, GIF, WebP — never SVG; an attachment preview) — from its own row, never the request — lets a

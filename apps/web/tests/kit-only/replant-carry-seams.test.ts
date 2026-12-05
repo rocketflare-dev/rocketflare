@@ -199,10 +199,10 @@ describe('test ports', () => {
 })
 
 describe('dev vars: the app’s own keys', () => {
-  const run = (ours: string) => {
+  const run = (ours: string, toml = '[vars]\nAPP_ENV = "development"\n') => {
     const pin = 'OAUTH_ENCRYPTION_KEY=\n'
     const files: Record<string, Record<string, string>> = {
-      old: { [DEV_VARS_EXAMPLE]: ours },
+      old: { [DEV_VARS_EXAMPLE]: ours, 'apps/web/wrangler.toml': toml },
       pin: { [DEV_VARS_EXAMPLE]: pin },
       now: { [DEV_VARS_EXAMPLE]: `${pin}EMAIL_SENDER=resend\n` },
     }
@@ -221,6 +221,15 @@ describe('dev vars: the app’s own keys', () => {
     expect(item?.paths).toEqual(['.rocketflare.json'])
     expect(item?.title).toContain('PAYMENTS_API_KEY')
     expect(item?.title).toContain('.rocketflare.json `secrets`')
+  })
+
+  it("counts a key the app's toml declares in [vars] as that var set locally, not a secret", () => {
+    const toml = '[vars]\nAPP_ENV = "development"\nACME_REGION = "eu"\n'
+    const varOnly = run('OAUTH_ENCRYPTION_KEY=\nACME_REGION=eu\n', toml)
+    expect(varOnly.leftovers.map((l: { key: string }) => l.key)).not.toContain('app-secrets')
+    const both = run('OAUTH_ENCRYPTION_KEY=\nACME_REGION=eu\nPAYMENTS_API_KEY=\n', toml)
+    const item = both.leftovers.find((l: { key: string }) => l.key === 'app-secrets')
+    expect(item?.title).toContain('the app added PAYMENTS_API_KEY to')
   })
 
   it('makes no secrets item when the app added no key', () => {

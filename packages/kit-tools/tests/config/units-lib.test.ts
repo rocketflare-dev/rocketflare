@@ -222,6 +222,61 @@ describe('page slots (UiPlugin.sections)', () => {
     expect(fails(unitFindings(repo(files)))).toEqual(['plugin-imports-domain'])
   })
 
+  it('fails a sections list the check cannot read: a const, a spread, an identifier, a concat', () => {
+    const section = "{ id: 's', slot: 'hr.leave-request', Component: lazy(() => import('./S')) }"
+    const head = "import { lazy } from 'react'\n"
+    for (const [label, body] of [
+      ['a const array', `const S = [${section}]\nexport const ui = { routes: [], sections: S }\n`],
+      ['a spread', `const S = [${section}]\nexport const ui = { sections: [...S] }\n`],
+      ['an identifier entry', `const s = ${section}\nexport const ui = { sections: [s] }\n`],
+      ['a concat', `const S = [${section}]\nexport const ui = { sections: [].concat(S) }\n`],
+      [
+        'a shorthand',
+        `const sections = [${section}]\nexport const ui = { routes: [], sections }\n`,
+      ],
+      [
+        'a spread inside an entry',
+        `const s = ${section}\nexport const ui = { sections: [{ ...s, id: 't' }] }\n`,
+      ],
+      [
+        'a non-literal slot',
+        `const slot = 'hr.leave-request'\nexport const ui = { sections: [{ id: 's', slot, Component: () => null }] }\n`,
+      ],
+    ]) {
+      const files = twoDomains('', '')
+      files['apps/web/src/sales/ui/index.tsx'] = head + body
+      expect(fails(unitFindings(repo(files))), label).toContain('slot')
+    }
+  })
+
+  it('leaves a plugin’s own unrelated `sections` alone outside its UI entry', () => {
+    const files = twoDomains('', '')
+    files['apps/web/src/sales/ui/pages/Toc.tsx'] =
+      'export const toc = (part: { sections: string[] }) => ({ sections: part.sections })\n'
+    expect(fails(unitFindings(repo(files)))).toEqual([])
+  })
+
+  it('fails UnitSections rendered under an alias or a namespace on a slot not its own', () => {
+    const page = (imp: string, tag: string) =>
+      `${imp}\nexport const P = () => <${tag} slot="hr.leave-request" recordType="x" recordId="1" />\n`
+    for (const [imp, tag] of [
+      ["import { UnitSections as Slot } from '@/plugins/api/ui'", 'Slot'],
+      ["import * as K from '@/plugins/api/ui'", 'K.UnitSections'],
+    ]) {
+      const files = twoDomains('')
+      files['apps/web/src/sales/ui/pages/Leads.tsx'] = page(imp as string, tag as string)
+      expect(fails(unitFindings(repo(files))), tag).toEqual(['slot'])
+    }
+  })
+
+  it('fails UnitSections used other than as a JSX tag', () => {
+    const files = twoDomains('')
+    files['apps/web/src/sales/ui/pages/Leads.tsx'] =
+      "import { createElement } from 'react'\nimport { UnitSections } from '@/plugins/api/ui'\n" +
+      "export const P = () => createElement(UnitSections, { slot: 'hr.leave-request' })\n"
+    expect(fails(unitFindings(repo(files)))).toEqual(['slot'])
+  })
+
   it('fails a unit rendering a slot that is not its own', () => {
     const files = twoDomains('')
     files['apps/web/src/sales/ui/pages/Leads.tsx'] = hostPage('"hr.leave-request"')

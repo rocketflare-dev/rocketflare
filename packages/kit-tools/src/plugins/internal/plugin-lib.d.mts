@@ -525,8 +525,16 @@ export function renderDiagnostic(d: Diagnostic): string
 export function jsonKeyLine(source: string, keyPath: string): number | null
 
 /** Everything wrong with a manifest, each naming the FIELD and its legal values. */
-export function pluginManifestProblems(
+export function pluginSecretProblems(
+  manifest: unknown,
+  options?: { allowedSecretNames?: readonly string[] }
+): Array<{ field: string; problem: string; fix: string }>
+export function pluginDeclaredSecrets(
   manifest: unknown
+): Array<{ key: string; description: string | null }>
+export function pluginManifestProblems(
+  manifest: unknown,
+  options?: { allowedSecretNames?: readonly string[] }
 ): Array<{ field: string; problem: string; fix: string }>
 /** The dev wiring a manifest declares, as plan lines. */
 export function devPlanLines(manifest: unknown): string[]

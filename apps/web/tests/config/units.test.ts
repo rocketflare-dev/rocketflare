@@ -97,6 +97,13 @@ describe('the app’s domains', () => {
     }
   })
 
+  it('claim in a UI half no edge their server half lacks', () => {
+    for (const ui of APP_DOMAIN_UIS as readonly { id: string; dependsOn?: readonly string[] }[]) {
+      const server = domains.find(d => d.id === ui.id)
+      for (const id of ui.dependsOn ?? []) expect(server?.dependsOn, `${ui.id} → ${id}`).toContain(id)
+    }
+  })
+
   it('have a shared half for every server half, and a UI half only for a domain that exists', () => {
     const shared = new Set(sharedUnits.map(s => s.id))
     for (const d of domains) expect(shared.has(d.id), d.id).toBe(true)

@@ -8,7 +8,9 @@
  *   - the bucket is the unit's and the name's: another unit, another name and the kit's own
  *     `rl:<name>:<ip>` limits never share it;
  *   - counted per person when signed in, per IP on a public mount, or by the route's own `key`;
- *   - no limiter (local dev) → never limited.
+ *   - no limiter (local dev) → never limited;
+ *   - a bad definition (a `:` in the name, a limit or window that is not a positive integer) throws
+ *     where it is written, and an over-long `key()` is counted by its hash, so KV never refuses it.
  */
 
 import { errorHandler } from '@rocketflare/kit-core/http/middleware/error-handler'
@@ -150,6 +152,33 @@ describe('rateLimit, a unit route', () => {
     )
     for (let i = 0; i < 3; i++) {
       expect((await app.request('/api/notes/x', asUser('u1'), env())).status).toBe(200)
+    }
+  })
+
+  it('refuses a bad definition where it is written', () => {
+    expect(() => rateLimit({ name: 'a:b', limit: 1, window: 60 })).toThrow(/without ':'/)
+    expect(() => rateLimit({ name: '', limit: 1, window: 60 })).toThrow(/name/)
+    for (const limit of [0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY])
+      expect(() => rateLimit({ name: 'x', limit, window: 60 }), String(limit)).toThrow(/limit/)
+    for (const window of [0, -5, 0.5, Number.NaN])
+      expect(() => rateLimit({ name: 'x', limit: 1, window }), String(window)).toThrow(/window/)
+    expect(() => rateLimit({ name: 'x', limit: 1, window: 1 })).not.toThrow()
+  })
+
+  it('counts an over-long key() by its hash, keeping every bucket key short', async () => {
+    const long = (c: { req: { header: (n: string) => string | undefined } }) =>
+      `form:${'x'.repeat(600)}${c.req.header('x-form') ?? ''}`
+    const app = hostApp({ forms: rateLimit({ name: 'submit', limit: 1, window: 60, key: long }) })
+    const kv = new MemoryKV()
+    const e = env(kv)
+    expect((await app.request('/api/forms/x', post({ 'x-form': 'a' }), e)).status).toBe(200)
+    expect((await app.request('/api/forms/x', post({ 'x-form': 'a' }), e)).status).toBe(429)
+    expect((await app.request('/api/forms/x', post({ 'x-form': 'b' }), e)).status).toBe(200)
+    const keys = [...kv.store.keys()]
+    expect(keys.length).toBeGreaterThan(0)
+    for (const key of keys) {
+      expect(new TextEncoder().encode(key).length).toBeLessThanOrEqual(512)
+      expect(key).toMatch(/^rl:unit:forms:submit:sha256:[0-9a-f]{64}/)
     }
   })
 })

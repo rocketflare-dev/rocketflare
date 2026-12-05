@@ -6,7 +6,7 @@
     "name": "rocketflare",
     "repo": "https://github.com/rocketflare-dev/rocketflare.git",
     "version": "0.52.4",
-    "commit": "bf0b84f7292e101612edfb868b75c7284e9977d9"
+    "commit": "0ed188092e4e8336b416e2eef06e763f2cd96ab7"
   },
   "app": {
     "slug": "acme-desk",
@@ -15,6 +15,10 @@
   },
   "$defaultPlugins": "The plugins a FRESH clone installs before the app is first run (D31, docs/CONCEPTS.md §16). `packages/kit-tools/bin/bootstrap.mjs`'s `plugins` step reads it, skips every id already recorded as a surface, runs `pnpm plugin add <repo>[@ref] --apply` for the rest and then generates and applies their migration; `pnpm bootstrap --no-plugins` skips it. Each entry is { \"id\", \"repo\", \"ref\"?, \"subdir\"? } — the id is what answers \"is this one already here?\" without fetching anything. The kit ships it EMPTY: analytics is opt-in (`/rf-plugin add analytics`). An app may list the plugins its own fresh clones should get.",
   "defaultPlugins": [],
+  "$secrets": "The Worker secrets the APP and its domains read (a plugin declares its own in its plugin.json): `[{ \"name\": \"PAYMENTS_API_KEY\", \"description\": \"what it is for and what breaks without it\", \"required\"?: true, \"unit\"?: \"<domain id>\" }]`. `pnpm provision secrets <env>` reads each from apps/web/.provision.env (or a hidden prompt), never the environment, and refuses to finish while a required one is missing; `pnpm bootstrap` adds a blank line for each to apps/web/.dev.vars and `pnpm preflight` warns about an unset one. Names only: a value never goes here, in a toml or in output. The app's key: `kit:upgrade` never changes it.",
+  "secrets": [],
+  "$allowedSecretNames": "Well-known credential names (`GITHUB_TOKEN`, `GH_TOKEN`, `NPM_TOKEN`, `AWS_*`, `CLOUDFLARE_*`…) this app lets a declared secret (its own, a domain's or a plugin's) use, one name per entry. Without an entry `plugin check`, `plugin add` and `provision secrets` refuse such a name: a secret's value is read by its name, so a declaration could otherwise sweep a shell credential onto the Worker. A kit key or a provisioning token can never be allowed. The app's key: `kit:upgrade` never changes it.",
+  "allowedSecretNames": [],
   "history": [],
   "$guard": "The Claude Code guard (`packages/kit-tools/bin/guard.mjs`, docs/CONCEPTS.md §13): a UI review after every edit to a UI file, and, in a copy, generated files and the sealed packages (`packages/kit-*`) refused with the command to use instead, and a note before an edit to kit scaffold on the seam that usually fits. `enabled: false` turns it off for everyone; `ROCKETFLARE_GUARD=0` for one shell.",
   "guard": {
@@ -54,20 +58,20 @@
   },
   "surfaces": [
     {
-      "id": "example-agent-summarize-text",
+      "id": "sample-3",
       "kind": "example",
       "label": "The single-call example agent (one forced tool call)",
-      "anchor": "apps/web/src/api/services/agents/examples/summarize-text.ts",
+      "anchor": "apps/web/src/api/services/agents/examples/sample-7.ts",
       "paths": [
-        "apps/web/src/api/services/agents/examples/summarize-text.ts",
-        "apps/web/src/ui/pages/agents/forms/summarize-text.tsx",
+        "apps/web/src/api/services/agents/examples/sample-7.ts",
+        "apps/web/src/ui/pages/agents/forms/sample-7.tsx",
         "apps/web/tests/api/agent-runs.test.ts",
         "apps/web/tests/api/agent-run-workflow.test.ts",
-        "apps/web/src/ui/pages/agents/outputs/summarize-text.tsx",
+        "apps/web/src/ui/pages/agents/outputs/sample-7.tsx",
         "apps/web/tests/ui/agent-form-summarize-text.test.tsx",
         "apps/web/tests/ui/agent-output-summarize-text.test.tsx",
-        "apps/evals/suites/agents/summarize-text.eval.ts",
-        "apps/evals/datasets/summarize-text.jsonl",
+        "apps/evals/suites/agents/sample-7.eval.ts",
+        "apps/evals/datasets/sample-7.jsonl",
         "apps/evals/baselines/agents-summarize-text.json"
       ],
       "registries": [
@@ -89,17 +93,17 @@
           },
           {
             "file": "apps/web/src/api/services/agents/registry.ts",
-            "entries": ["summarize-text"],
+            "entries": ["sample-7"],
             "in": "CORE_AGENTS"
           },
           {
             "file": "apps/web/src/api/services/agents/registry.ts",
-            "entries": ["summarize-text"],
+            "entries": ["sample-7"],
             "in": "AGENT_PROMPTS"
           },
           {
             "file": "packages/shared/src/ai/example-agents.ts",
-            "entries": ["summarize-text"],
+            "entries": ["sample-7"],
             "in": "CORE_AGENT_KEYS"
           },
           {
@@ -143,7 +147,7 @@
           },
           {
             "file": "apps/web/src/ui/pages/agents/forms/index.ts",
-            "entries": ["summarize-text"],
+            "entries": ["sample-7"],
             "in": "CORE_AGENT_FORMS"
           },
           {
@@ -152,7 +156,7 @@
           },
           {
             "file": "apps/web/src/ui/pages/agents/outputs/index.ts",
-            "entries": ["summarize-text"],
+            "entries": ["sample-7"],
             "in": "AGENT_OUTPUTS"
           },
           {
@@ -175,18 +179,18 @@
       }
     },
     {
-      "id": "example-agent-research-topic",
+      "id": "sample-2",
       "kind": "example",
       "label": "The agentic example agent (tool loop over the knowledge base)",
-      "anchor": "apps/web/src/api/services/agents/examples/research-topic.ts",
+      "anchor": "apps/web/src/api/services/agents/examples/sample-6.ts",
       "paths": [
-        "apps/web/src/api/services/agents/examples/research-topic.ts",
-        "apps/web/src/ui/pages/agents/forms/research-topic.tsx",
+        "apps/web/src/api/services/agents/examples/sample-6.ts",
+        "apps/web/src/ui/pages/agents/forms/sample-6.tsx",
         "apps/web/tests/api/agent-research.test.ts",
-        "apps/web/src/ui/pages/agents/outputs/research-topic.tsx",
+        "apps/web/src/ui/pages/agents/outputs/sample-6.tsx",
         "apps/web/tests/ui/agent-output-research-topic.test.tsx",
-        "apps/evals/suites/agents/research-topic.eval.ts",
-        "apps/evals/datasets/research-topic.jsonl",
+        "apps/evals/suites/agents/sample-6.eval.ts",
+        "apps/evals/datasets/sample-6.jsonl",
         "apps/evals/baselines/agents-research-topic.json",
         "apps/web/tests/agent-recordings/research-topic-onboarding.json"
       ],
@@ -209,17 +213,17 @@
           },
           {
             "file": "apps/web/src/api/services/agents/registry.ts",
-            "entries": ["research-topic"],
+            "entries": ["sample-6"],
             "in": "CORE_AGENTS"
           },
           {
             "file": "apps/web/src/api/services/agents/registry.ts",
-            "entries": ["research-topic"],
+            "entries": ["sample-6"],
             "in": "AGENT_PROMPTS"
           },
           {
             "file": "packages/shared/src/ai/example-agents.ts",
-            "entries": ["research-topic"],
+            "entries": ["sample-6"],
             "in": "CORE_AGENT_KEYS"
           },
           {
@@ -272,7 +276,7 @@
           },
           {
             "file": "apps/web/src/ui/pages/agents/forms/index.ts",
-            "entries": ["research-topic"],
+            "entries": ["sample-6"],
             "in": "CORE_AGENT_FORMS"
           },
           {
@@ -281,7 +285,7 @@
           },
           {
             "file": "apps/web/src/ui/pages/agents/outputs/index.ts",
-            "entries": ["research-topic"],
+            "entries": ["sample-6"],
             "in": "AGENT_OUTPUTS"
           },
           {
@@ -300,17 +304,17 @@
       }
     },
     {
-      "id": "example-agent-triage-research",
+      "id": "sample-1",
       "kind": "example",
       "label": "The decisions example agent (ctx.decide screen, triage and escalation)",
-      "anchor": "apps/web/src/api/services/agents/examples/triage-research.ts",
+      "anchor": "apps/web/src/api/services/agents/examples/sample-5.ts",
       "paths": [
-        "apps/web/src/api/services/agents/examples/triage-research.ts",
-        "apps/web/src/ui/pages/agents/outputs/triage-research.tsx",
+        "apps/web/src/api/services/agents/examples/sample-5.ts",
+        "apps/web/src/ui/pages/agents/outputs/sample-5.tsx",
         "apps/web/tests/api/agent-triage-research.test.ts",
         "apps/web/tests/api/agent-replay.test.ts",
-        "apps/evals/suites/agents/triage-research.eval.ts",
-        "apps/evals/datasets/triage-research.jsonl"
+        "apps/evals/suites/agents/sample-5.eval.ts",
+        "apps/evals/datasets/sample-5.jsonl"
       ],
       "registries": [
         "apps/web/src/api/services/agents/registry.ts#CORE_AGENTS",
@@ -319,7 +323,7 @@
         "apps/web/src/ui/pages/agents/outputs/index.ts#AGENT_OUTPUTS"
       ],
       "requires": {
-        "surfaces": ["example-agent-research-topic"]
+        "surfaces": ["sample-2"]
       },
       "remove": {
         "edits": [
@@ -329,17 +333,17 @@
           },
           {
             "file": "apps/web/src/api/services/agents/registry.ts",
-            "entries": ["triage-research"],
+            "entries": ["sample-5"],
             "in": "CORE_AGENTS"
           },
           {
             "file": "apps/web/src/api/services/agents/registry.ts",
-            "entries": ["triage-research"],
+            "entries": ["sample-5"],
             "in": "AGENT_PROMPTS"
           },
           {
             "file": "packages/shared/src/ai/example-agents.ts",
-            "entries": ["triage-research"],
+            "entries": ["sample-5"],
             "in": "CORE_AGENT_KEYS"
           },
           {
@@ -386,7 +390,7 @@
           },
           {
             "file": "apps/web/src/ui/pages/agents/outputs/index.ts",
-            "entries": ["triage-research"],
+            "entries": ["sample-5"],
             "in": "AGENT_OUTPUTS"
           }
         ],
@@ -429,7 +433,7 @@
       "history": []
     },
     {
-      "id": "example-cli-commands",
+      "id": "sample-4",
       "kind": "example",
       "label": "The members / keys / activity CLI commands registered in cli.ts (the read-list pattern; the commands themselves are the kit’s)",
       "anchor": "apps/cli/tests/example-commands.test.ts",
@@ -449,14 +453,14 @@
       }
     },
     {
-      "id": "example-hr",
+      "id": "sample-10",
       "kind": "example",
       "label": "The example HR app domain (leave requests, an approval event, an HR-only knowledge source)",
-      "anchor": "apps/web/src/example-hr/index.ts",
+      "anchor": "apps/web/src/sample-10/index.ts",
       "paths": [
-        "apps/web/src/example-hr/**",
-        "packages/shared/src/example-hr/**",
-        "apps/web/tests/example-hr/**"
+        "apps/web/src/sample-10/**",
+        "packages/shared/src/sample-10/**",
+        "apps/web/tests/sample-10/**"
       ],
       "registries": [
         "apps/web/src/app.ts",
@@ -489,7 +493,7 @@
           },
           {
             "file": "apps/web/src/app-schema.ts",
-            "lines": ["export * from './example-hr/db/schema'"]
+            "lines": ["export * from './sample-10/db/schema'"]
           },
           {
             "file": "packages/shared/src/app.ts",
@@ -505,15 +509,15 @@
       }
     },
     {
-      "id": "example-sales",
+      "id": "sample-8",
       "kind": "example",
       "label": "The example sales app domain (leads, a public.ts call into HR, a two-domain agent run)",
-      "anchor": "apps/web/src/example-sales/index.ts",
+      "anchor": "apps/web/src/sample-8/index.ts",
       "paths": [
-        "apps/web/src/example-sales/**",
-        "packages/shared/src/example-sales/**",
-        "apps/cli/src/example-sales/**",
-        "apps/web/tests/example-sales/**"
+        "apps/web/src/sample-8/**",
+        "packages/shared/src/sample-8/**",
+        "apps/cli/src/sample-8/**",
+        "apps/web/tests/sample-8/**"
       ],
       "registries": [
         "apps/web/src/app.ts",
@@ -523,7 +527,7 @@
         "apps/cli/src/app.ts"
       ],
       "requires": {
-        "surfaces": ["example-hr"]
+        "surfaces": ["sample-10"]
       },
       "remove": {
         "edits": [
@@ -547,7 +551,7 @@
           },
           {
             "file": "apps/web/src/app-schema.ts",
-            "lines": ["export * from './example-sales/db/schema'"]
+            "lines": ["export * from './sample-8/db/schema'"]
           },
           {
             "file": "packages/shared/src/app.ts",
@@ -795,7 +799,7 @@
       "registries": ["package.json#eval", "pnpm-workspace.yaml"]
     },
     {
-      "id": "demo-seed",
+      "id": "sample-11",
       "kind": "example",
       "label": "The --demo block of the seed script",
       "anchor": "apps/web/scripts/seed.ts",
@@ -806,7 +810,7 @@
       }
     },
     {
-      "id": "threat-model",
+      "id": "sample-9",
       "kind": "example",
       "label": "The threat model the security audit reads (yours to rewrite; also manual, so an upgrade only shows the kit's diff)",
       "anchor": "docs/THREAT-MODEL.md",

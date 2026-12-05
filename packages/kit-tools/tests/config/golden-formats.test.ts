@@ -73,6 +73,32 @@ afterAll(() => {
   for (const c of cleanups) c()
 })
 
+/**
+ * `manifest` with each of the kit's example surfaces (`kind: 'example'`) under a neutral name —
+ * its id, and the agent key or domain id its anchor names — wherever it appears: the shape is
+ * what is compared, and a kit package's test names no example (`example-surfaces.test.ts`).
+ */
+function neutralExamples<T>(manifest: T): T {
+  const surfaces = (manifest as { surfaces?: { id: string; kind?: string; anchor?: string }[] })
+    .surfaces
+  const tokens = new Set<string>()
+  for (const s of surfaces ?? []) {
+    if (s.kind !== 'example') continue
+    tokens.add(s.id)
+    const key =
+      /\/examples\/([a-z0-9-]+)\.ts$/.exec(s.anchor ?? '')?.[1] ??
+      /^apps\/web\/src\/([a-z0-9-]+)\/index\.ts$/.exec(s.anchor ?? '')?.[1]
+    if (key) tokens.add(key)
+  }
+  let text = JSON.stringify(manifest)
+  ;[...tokens]
+    .sort((a, b) => b.length - a.length || a.localeCompare(b))
+    .forEach((token, i) => {
+      text = text.replace(new RegExp(`(?<![a-z0-9-])${token}(?![a-z0-9-])`, 'g'), `sample-${i + 1}`)
+    })
+  return JSON.parse(text) as T
+}
+
 /** The example `name`, or (under `GOLDEN_WRITE=1`) today's `text` written as it. */
 function golden(name: string, text: string): string {
   const file = path.join(GOLDEN, name)
@@ -169,7 +195,11 @@ describe('1.0.0 formats: the committed example matches what today writes', () =>
     const ran = upgrade(copy, ['--to', '1.0.1'])
     if (!ran.report) throw new Error(`no report: ${ran.out}`)
     // The run's own facts (paths under a temporary directory, commits) are values, not shape.
-    const text = readFileSync(ran.report.json, 'utf8')
+    const written = JSON.parse(readFileSync(ran.report.json, 'utf8'))
+    // The kit repository it read is a temporary directory: written as a fixed path, so a re-record
+    // does not carry this machine's.
+    if (written.source) written.source.repo = '/tmp/rf-upkit'
+    const text = `${JSON.stringify(written, null, 2)}\n`
     const example = golden('report.json', text)
     const records: string[] = []
     expect(shapeOf(JSON.parse(text), records)).toEqual(shapeOf(JSON.parse(example), records))
@@ -188,9 +218,10 @@ describe('1.0.0 formats: the committed example matches what today writes', () =>
     }
     delete stamped.retiredSurfaces
     delete stamped.$retiredSurfaces
-    const example = JSON.parse(golden('rocketflare.json', `${JSON.stringify(stamped, null, 2)}\n`))
+    const shown = neutralExamples(stamped)
+    const example = JSON.parse(golden('rocketflare.json', `${JSON.stringify(shown, null, 2)}\n`))
     const records = ['ownership', 'overrides']
-    expect(shapeOf(stamped, records)).toEqual(shapeOf(example, records))
+    expect(shapeOf(shown, records)).toEqual(shapeOf(example, records))
     expect(example.format ?? 1).toBe(KIT_MANIFEST_FORMAT)
     expect(kitManifestProblem(example)).toBeNull()
     expect(readOwnership(example).problems).toEqual([])

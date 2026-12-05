@@ -601,7 +601,7 @@
     "kit-ai/./chat/schema#messagesRelations": "24a62439dcb2",
     "kit-ai/./config#AiConfig": "e8adfe414e3f",
     "kit-ai/./config#AiSliceConfig": "92c1f9847044",
-    "kit-ai/./config#aiConfig": "fd2d4e706ff1",
+    "kit-ai/./config#aiConfig": "17a6fae5f994",
     "kit-ai/./internal/database#AiSchema": "1b1f1bdfacbd",
     "kit-ai/./knowledge/schema#ChunkRow": "c48cbf19e10b",
     "kit-ai/./knowledge/schema#DOCUMENT_ORIGIN_VALUES": "4f5edc203c90",
@@ -921,7 +921,7 @@
     "kit-ui/./kit-ui#KitSettings": "c026ee2009d7",
     "kit-ui/./kit-ui#KitUi": "ab2ef6af6372",
     "kit-ui/./kit-ui#KitUiInput": "4729d7dff426",
-    "kit-ui/./kit-ui#KitUiUnit": "3f90609728c4",
+    "kit-ui/./kit-ui#KitUiUnit": "efbca5754c07",
     "kit-ui/./kit-ui#MergedQueryKeys": "ba435389d9a1",
     "kit-ui/./kit-ui#SettingsTabInfo": "a4e8cc1e1c3e",
     "kit-ui/./kit-ui#UiContracts": "c8897c5d052e"

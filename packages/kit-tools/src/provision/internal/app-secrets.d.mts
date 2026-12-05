@@ -28,3 +28,21 @@ export function withDeclaredSecretLines(
   secrets: readonly AppSecret[],
   options: { assigned: readonly string[] }
 ): { text: string; added: string[] }
+export const PROVISIONING_TOKENS: readonly string[]
+export const KIT_WORKER_SECRETS: readonly string[]
+export const KIT_CONFIG_KEYS: readonly string[]
+export const WELL_KNOWN_CREDENTIAL_NAMES: readonly string[]
+export const WELL_KNOWN_CREDENTIAL_PREFIXES: readonly string[]
+export const ALLOWED_SECRET_NAMES_KEY: 'allowedSecretNames'
+export function reservedSecretNameProblem(
+  name: string,
+  options?: { allowed?: readonly string[]; by?: string }
+): string | null
+export function readAllowedSecretNames(repoRoot: string): string[]
+export function declaredSecretProblems(options?: {
+  pluginSecrets?: ReadonlyArray<{ plugin: string; key: string }>
+  appSecrets?: readonly AppSecret[]
+  tomlVarKeys?: readonly string[]
+  allowed?: readonly string[]
+  domainIds?: readonly string[] | null
+}): string[]

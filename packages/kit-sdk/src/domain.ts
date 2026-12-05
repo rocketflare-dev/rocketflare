@@ -52,7 +52,11 @@ export function defineDomainUi<
 >(definition: DomainUiDefinition<S> & { readonly queryKeys?: Q }): DefinedUiDomain<S, Q> {
   const problem = domainIdProblem(definition.id, definition.shared.id)
   if (problem) throw new Error(`defineDomainUi: ${problem}`)
-  return Object.freeze({ ...definition, kind: 'domain' }) as UiDomain<S> as DefinedUiDomain<S, Q>
+  return Object.freeze({
+    ...definition,
+    kind: 'domain',
+    dependsOn: [...(definition.dependsOn ?? [])],
+  }) as UiDomain<S> as DefinedUiDomain<S, Q>
 }
 
 /** What `defineDomainUi` answers: a `UiDomain`, with its query families as the domain typed them. */

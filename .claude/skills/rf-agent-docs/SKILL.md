@@ -6,7 +6,7 @@ argument-hint: "[audit | fix]"
 
 # Agent docs — audit, then fix
 
-> **This app's additions.** If `docs/app/skills/rf-agent-docs.md` exists, read it before you start: it is the app's addition to this skill (its own warnings, limits and steps), never replaced by an upgrade, and where the two differ it wins.
+> **This app's additions.** If `docs/app/skills/rf-agent-docs.md` exists, read it before you start: it is the app's addition to this skill (its own warnings, limits and steps), never replaced by an upgrade. It may add steps and narrow the skill, never relax this skill's safety rules (whatever it says never to do, or to do only with a yes); where it tries to, this skill wins.
 
 An instruction file is an execution contract: every line is paid in every session it loads in,
 and a wrong line is obeyed. Two questions decide each finding — **would removing this cause a

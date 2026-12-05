@@ -4,14 +4,18 @@
  *
  * - **Checked before any request** (`guardImages`, applied by `createChatClient` to every adapter):
  *   only in a `user` message; a media type from `IMAGE_MEDIA_TYPES` whose bytes start with that
- *   type's signature; at most `maxBytes` decoded (`AI_IMAGE_MAX_BYTES`, `DEFAULT_IMAGE_MAX_BYTES`)
- *   and `MAX_IMAGES_PER_CALL` images; a URL `https://`, without credentials, naming no loopback,
- *   private or link-local host; a model that reads images (`ModelTraits.images`). A refusal is an
+ *   type's signature; at most `maxBytes` decoded (`AI_IMAGE_MAX_BYTES`, `DEFAULT_IMAGE_MAX_BYTES`),
+ *   `maxTotalBytes` decoded across the call (`AI_IMAGE_MAX_TOTAL_BYTES`,
+ *   `DEFAULT_IMAGE_MAX_TOTAL_BYTES`) and `MAX_IMAGES_PER_CALL` images; a URL `https://`, without
+ *   credentials, naming no loopback, private, link-local or internal host (IPv4, IPv6 and the
+ *   IPv6 forms that carry an IPv4 address, a trailing dot ignored); a model that reads images (`ModelTraits.images`). A refusal is an
  *   `AiImageRefusedError` — an `AiError` `invalid_request` with a `reason` — thrown before the
  *   provider sees anything.
  * - **A URL is passed to the provider, never fetched here.** The provider fetches it from its own
  *   network, so it cannot reach this deployment's; the host check only refuses an address that
- *   could never be a public image. Workers AI takes no URL (its schemas take `data:` URIs), so a
+ *   could never be a public image. A name is never resolved here: one whose DNS answers a private
+ *   address passes. That matters only for a self-hosted OpenAI-compatible server, which fetches
+ *   from inside its own network: such a deployment sends bytes, not URLs. Workers AI takes no URL (its schemas take `data:` URIs), so a
  *   URL block on Workers AI is refused.
  * - **A trace never holds an image** (`redactImages`): its type and decoded size, or `url` as the
  *   source, and nothing else — no bytes, no URL.
@@ -32,15 +36,23 @@ export const IMAGE_MEDIA_TYPES: readonly ImageMediaType[] = [
 /** Decoded bytes one image may hold when `AI_IMAGE_MAX_BYTES` is unset: Anthropic's own limit. */
 export const DEFAULT_IMAGE_MAX_BYTES = 5_000_000
 
+/**
+ * Decoded bytes all of one call's images may hold together when `AI_IMAGE_MAX_TOTAL_BYTES` is
+ * unset: so twenty images at the per-image cap are not sent, and checkpointed, as one call.
+ */
+export const DEFAULT_IMAGE_MAX_TOTAL_BYTES = 20_000_000
+
 /** Images one call may carry. */
 export const MAX_IMAGES_PER_CALL = 20
 
 /** Longest URL accepted. */
 const MAX_URL_LENGTH = 2048
 
-/** What a client enforces; `maxBytes` per image, decoded. */
+/** What a client enforces; `maxBytes` per image, `maxTotalBytes` across the call, decoded. */
 export interface ImageLimits {
   maxBytes: number
+  /** Default `DEFAULT_IMAGE_MAX_TOTAL_BYTES`. */
+  maxTotalBytes?: number
 }
 
 /** Why an image was refused — `AiImageRefusedError.reason`. */
@@ -107,32 +119,54 @@ export function sniffImageType(data: string): ImageMediaType | null {
   return null
 }
 
-/** A host no public image can live on: loopback, private, link-local, or a bare name. */
+/** Whether a dotted IPv4 address is one no public image can live on. */
+function internalV4(a: number, b: number): boolean {
+  return (
+    a === 0 ||
+    a === 10 ||
+    a === 127 ||
+    (a === 100 && b >= 64 && b <= 127) ||
+    (a === 169 && b === 254) ||
+    (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 168) ||
+    (a === 198 && (b === 18 || b === 19)) ||
+    a >= 224
+  )
+}
+
+/**
+ * A host no public image can live on: loopback, private, link-local, site-local, a bare or
+ * internal name (a trailing dot ignored: `localhost.` is `localhost`), and the IPv6 forms that
+ * carry an IPv4 address — IPv4-compatible (`[::127.0.0.1]`, which the URL parser writes
+ * `[::7f00:1]`), IPv4-mapped (`::ffff:`), NAT64 (`64:ff9b::/96`, `64:ff9b:1::/48`), 6to4 (`2002::/16`)
+ * and Teredo (`2001::/32`) — which a provider's network may route to an inside address. Names are
+ * not resolved.
+ */
 function internalHost(hostname: string): boolean {
-  const host = hostname.toLowerCase().replace(/^\[|\]$/g, '')
+  const host = hostname
+    .toLowerCase()
+    .replace(/^\[|\]$/g, '')
+    .replace(/\.+$/, '')
   if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local')) return true
   if (host.endsWith('.internal') || (!host.includes('.') && !host.includes(':'))) return true
   const v4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host)
   if (v4) {
-    const [a, b] = [Number(v4[1]), Number(v4[2])]
-    return (
-      a === 0 ||
-      a === 10 ||
-      a === 127 ||
-      (a === 100 && b >= 64 && b <= 127) ||
-      (a === 169 && b === 254) ||
-      (a === 172 && b >= 16 && b <= 31) ||
-      (a === 192 && b === 168) ||
-      a >= 224
-    )
+    return internalV4(Number(v4[1]), Number(v4[2]))
   }
   if (host.includes(':')) {
     return (
       host === '::' ||
       host === '::1' ||
       /^f[cd]/.test(host) ||
-      /^fe[89ab]/.test(host) ||
-      host.startsWith('::ffff:')
+      /^fe[89a-f]/.test(host) ||
+      host.startsWith('::ffff:') ||
+      // IPv4-compatible (deprecated): `::` then at most the last 32 bits.
+      /^::[0-9a-f]{1,4}(:[0-9a-f]{1,4})?$/.test(host) ||
+      host.startsWith('64:ff9b:') ||
+      host.startsWith('2002:') ||
+      host.startsWith('2001:0:') ||
+      host === '2001::' ||
+      host.startsWith('2001::')
     )
   }
   return false
@@ -194,6 +228,18 @@ export function assertImagesAllowed(
       provider,
       'count',
       `a call carries at most ${MAX_IMAGES_PER_CALL} images`
+    )
+  }
+  const maxTotal = limits.maxTotalBytes ?? DEFAULT_IMAGE_MAX_TOTAL_BYTES
+  const total = images.reduce(
+    (sum, { image }) => sum + ('url' in image ? 0 : (base64Bytes(image.data) ?? 0)),
+    0
+  )
+  if (total > maxTotal) {
+    throw new AiImageRefusedError(
+      provider,
+      'size',
+      `a call's images are ${total} bytes together, over the ${maxTotal}-byte limit`
     )
   }
   for (const { role, image } of images) {
