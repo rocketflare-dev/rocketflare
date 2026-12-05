@@ -23,6 +23,8 @@ import {
 } from '@rocketflare/kit-core/observability/internal/recorder'
 import { withAgentTrace } from '@rocketflare/kit-core/observability/internal/tracing'
 import type { Logger } from '@rocketflare/kit-core/observability/logger'
+import { systemActor } from '@rocketflare/kit-core/permissions/internal/system-actor'
+import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import {
   createTestEnv,
   stubs,
@@ -302,6 +304,7 @@ describe('document.reembed', () => {
           platform: testPlatform(env),
           units: kit.units,
           contracts: kit.contracts,
+          actor: systemActor(KIT_UNIT_IDS.core),
         },
         limits
       )

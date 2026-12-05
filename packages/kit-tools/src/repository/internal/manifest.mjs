@@ -23,6 +23,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { KIT } from '../../setup/internal/rename-lib.mjs'
 import { isKitManifest } from '../../upgrade/internal/upgrade-lib.mjs'
+import { kitManifestProblem } from '../../upgrade/release-manifest.mjs'
 
 /**
  * Both names are BUILT from `KIT.slug` rather than written as literals, and that is not style.
@@ -34,6 +35,33 @@ import { isKitManifest } from '../../upgrade/internal/upgrade-lib.mjs'
  */
 export const MANIFEST_FILE = `.${KIT.slug}.json`
 export const SIDECAR_FILE = `.${KIT.slug}.local.json`
+
+/**
+ * The sidecar's version: `format` in `.rocketflare.local.json`, written by `plugin --local`.
+ * Absent reads as 1 (every sidecar written before it existed); a higher one is refused.
+ */
+export const SIDECAR_FORMAT = 1
+
+/** Why the sidecar cannot be read by these tools, or null. */
+export function sidecarProblem(sidecar) {
+  const format = sidecar?.format
+  if (format === undefined) return null
+  if (!Number.isInteger(format) || format < 1) {
+    return `${SIDECAR_FILE} \`format\` must be a whole number from 1, got ${JSON.stringify(format)}`
+  }
+  if (format > SIDECAR_FORMAT) {
+    return `${SIDECAR_FILE} is format ${format}, newer than this kit-tools reads (${SIDECAR_FORMAT}): a later release's tools wrote it, so run those`
+  }
+  return null
+}
+
+/** Thrown by `readManifest` for a manifest or sidecar of a format these tools do not read. */
+export class ManifestFormatError extends Error {
+  constructor(message) {
+    super(message)
+    this.name = 'ManifestFormatError'
+  }
+}
 
 /** The repository root, from this file's location — the same anchor every other script uses. */
 export const REPO_ROOT = path.resolve(
@@ -77,6 +105,8 @@ function readJson(file) {
 /**
  * `{ manifest, isKit, sidecar }` for a checkout.
  *
+ * Throws `ManifestFormatError` when either file is of a `format` newer than these tools read.
+ *
  * `manifest` is null when there is no `.rocketflare.json` at all (somebody deleted it, or this is
  * not a copy of the kit); `isKit` is then false, because an unknown state is not a licence to
  * behave like the kit. `sidecar` is the raw sidecar object or null — a caller that is about to
@@ -87,6 +117,10 @@ export function readManifest(rootDir = REPO_ROOT) {
   const sidecarPath = path.join(rootDir, SIDECAR_FILE)
   const manifest = readJson(manifestPath)
   const sidecar = readJson(sidecarPath)
+  // A newer format is refused, never read and written back: a reader that does not know a key's
+  // new meaning would rewrite the file in the old one.
+  const problem = kitManifestProblem(manifest) ?? sidecarProblem(sidecar)
+  if (problem) throw new ManifestFormatError(problem)
   return {
     manifest: mergeSidecar(manifest, sidecar),
     isKit: isKitManifest(manifest),

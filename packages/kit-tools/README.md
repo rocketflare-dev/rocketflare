@@ -227,7 +227,12 @@ A key is a package id (patch, eject: the whole package, never part of one) or `<
 (copy-out). `since` is the kit version the record was made on; `kind` is `fix` (a kit bug, worth
 reporting upstream) or `change`. Unknown fields are kept. `.rocketflare.json` itself carries
 `format: 1` (`KIT_MANIFEST_FORMAT`; absent reads as 1): `kitManifestProblem` makes `kit:verify`,
-`kit:upgrade` and `kit:own` refuse a newer one, and the guard stay silent rather than misread it.
+`kit:upgrade`, `kit:own`, `pnpm plugin` (through `readManifest`), the bootstrap's first step and
+the rename refuse a newer one, and the guard stay silent rather than misread it. The `plugin
+--local` sidecar, `.rocketflare.local.json`, carries its own `format: 1` (`SIDECAR_FORMAT`), checked
+the same way. Every `pnpm plugin … --json` document and `plugin upgrade`'s `plan.json` open with
+`format: 1` (`PLUGIN_JSON_OUTPUT_FORMAT`). 1.0.0's example of each frozen file is in
+`tests/config/fixtures/golden/`, and `golden-formats.test.ts` fails when a writer's shape moves.
 
 `pnpm kit:own` (`bin/own.mjs` over `src/upgrade/own-lib.mjs`): `<package>/<file> copy-out [--to
 <path>]`, `<package> patch --reason "…" [--kind fix|change]` then `<package> patch --save`,

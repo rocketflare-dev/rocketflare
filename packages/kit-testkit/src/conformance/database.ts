@@ -47,6 +47,7 @@ import { evaluateSsoPolicyForAll } from '@rocketflare/kit-core/identity/sign-in/
 import { createLogger } from '@rocketflare/kit-core/observability/logger'
 import { getSingleTenant } from '@rocketflare/kit-core/org/internal/tenant-creation'
 import { fullAccessScope } from '@rocketflare/kit-core/permissions/internal/access'
+import { systemActor } from '@rocketflare/kit-core/permissions/internal/system-actor'
 import type { Platform } from '@rocketflare/kit-core/platform/types'
 import {
   aiSpans,
@@ -662,6 +663,7 @@ export const describeIdentitySeam = conformance(
           logger,
           env: workerEnv,
           platform: database.platform(workerEnv),
+          actor: systemActor(PLUGIN),
         },
         PLUGIN
       ).findUser({
@@ -700,6 +702,7 @@ export const describeIdentitySeam = conformance(
           logger,
           env: workerEnv,
           platform: database.platform(workerEnv),
+          actor: systemActor(PLUGIN),
         },
         PLUGIN
       )
@@ -764,6 +767,7 @@ export const describeIdentitySeam = conformance(
           logger,
           env: workerEnv,
           platform: database.platform(workerEnv),
+          actor: systemActor(PLUGIN),
         },
         PLUGIN
       )

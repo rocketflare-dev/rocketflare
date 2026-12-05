@@ -62,6 +62,7 @@ import { enqueueJob, enqueueJobs } from '@rocketflare/kit-core/jobs/internal/pro
 import type { SetResourceGroupsInput } from '@rocketflare/kit-core/permissions/internal/access'
 import type { AccessScope } from '@rocketflare/kit-core/permissions/internal/access-sql'
 import { accessScopeOf } from '@rocketflare/kit-core/permissions/internal/access-sql'
+import { actorOfAuth } from '@rocketflare/kit-core/permissions/internal/actor'
 import { unitRoleOf } from '@rocketflare/kit-core/permissions/internal/domains'
 import type { Realtime } from '@rocketflare/kit-core/realtime/internal/realtime'
 import type { CoreUnit } from '@rocketflare/kit-core/units/units'
@@ -337,6 +338,8 @@ export function requestCtx(c: AppContext): RequestCtx {
   const isUnitAdmin = seesAllRows(auth, unitId)
   const platform = platformOf(c)
   const { units, contracts } = hostOf(c)
+  // Stamped by every kit build site of the auth context; `actorOfAuth` covers a hand-built one.
+  const actor = actorOfAuth(auth)
 
   const ctx: RequestCtx = {
     db: route.db,
@@ -346,7 +349,7 @@ export function requestCtx(c: AppContext): RequestCtx {
     platform,
     units,
     contracts,
-    ...(auth.actor && { actor: auth.actor }),
+    actor,
 
     user: route.user,
     userId: route.user.id,
@@ -415,7 +418,7 @@ export function requestCtx(c: AppContext): RequestCtx {
         platform,
         units,
         tracer: route.tracer,
-        ...(auth.actor && { actor: auth.actor }),
+        actor,
         ...(unitId !== undefined && { unitId }),
       },
       route.tenantId
@@ -446,7 +449,10 @@ export function requestCtx(c: AppContext): RequestCtx {
     },
     nudge: (entity, id) => nudgeEntity(route.realtime, route.tenantId, entity, id),
     storage: () => filesStorage(platform.storage),
-    emit: tenantEmitter({ db: route.db, logger: route.logger, platform, units }, route.tenantId),
+    emit: tenantEmitter(
+      { db: route.db, logger: route.logger, platform, units, actor },
+      route.tenantId
+    ),
     durableObject: (namespace, key) => durableObject(namespace, route.tenantId, key),
     startAgentRun: async input => {
       // Function-scope, as `./agent-runs`: the agent runtime is reached only when a run starts.
@@ -533,7 +539,7 @@ export function requestCtx(c: AppContext): RequestCtx {
       platform,
       units,
       contracts,
-      ...(auth.actor && { actor: auth.actor }),
+      actor,
       tenantId: route.tenantId,
       userId: route.user.id,
       role,

@@ -13,8 +13,10 @@ import { preferredFact } from '@rocketflare/kit-contracts/ai/knowledge-facts'
 import { setTenantOverride } from '@rocketflare/kit-core/features/internal/features'
 import type { JobContext } from '@rocketflare/kit-core/jobs/internal/consumer'
 import { buildJobEnvelope } from '@rocketflare/kit-core/jobs/internal/producer'
+import { systemActor } from '@rocketflare/kit-core/permissions/internal/system-actor'
 import { EMPTY_PLATFORM } from '@rocketflare/kit-core/platform/types'
 import { collectingRealtime } from '@rocketflare/kit-core/realtime/internal/realtime'
+import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import {
   createTestEnv,
   stubs,
@@ -278,6 +280,7 @@ describe('enqueue: only for a changed text, with the flag and a registered type'
       platform: testPlatform(env),
       units: kit.units,
       contracts: kit.contracts,
+      actor: systemActor(KIT_UNIT_IDS.core),
     }
     await handleDocumentIndex(
       buildJobEnvelope({
@@ -641,6 +644,7 @@ describe('cost, retries and re-extraction', () => {
       platform: testPlatform(capped),
       units: kit.units,
       contracts: kit.contracts,
+      actor: systemActor(KIT_UNIT_IDS.core),
     }
     await handleKnowledgeExtract(
       buildJobEnvelope({
@@ -878,6 +882,7 @@ describe('the nudge', () => {
       platform: { ...EMPTY_PLATFORM, realtime: testHub(env) },
       units: kit.units,
       contracts: kit.contracts,
+      actor: systemActor(KIT_UNIT_IDS.core),
     })
     expect(knowledgeNudges(w.tenantId).map(n => n.method)).toEqual([
       'broadcast',

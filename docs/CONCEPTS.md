@@ -1043,7 +1043,11 @@ work goes to `AGENT_RUN_WORKFLOW`, and cron only dispatches.
   Workflow (`systemActor`, kit-internal, `packages/kit-core/src/permissions/internal/system-actor.ts`); the public actor only on
   the public-route path. A kit-only scan pins all three. Every context carries one as `actor`: the
   request's auth context, `JobContext`, `TaskContext` (cron and email), the event delivery, the
-  agent run's `AgentContext`, and `PluginContext` (optional and deprecated there, required at 1.0).
+  agent run's `AgentContext`, a plugin Workflow's steps, and `PluginContext`. A job with no stamp
+  runs as the system actor of the unit that handles its type; an adapter handed a context built by
+  hand with no actor hands on the public actor. On `PluginContext`, `ToolCtx` and `AgentCtx` the
+  field is optional and deprecated, required with the plugin majors (published plugins build these
+  contexts by hand in their tests).
   A `userId` condition matches nothing for a system or public actor, standing in or not.
   **The envelope's stamp.** An envelope may carry `actor` (`{ kind: 'person', userId, via,
   tenantId }` or `{ kind: 'system', unit }`, `jobActorStampSchema`). A request's `platform.jobs`
@@ -3186,7 +3190,7 @@ and in CI. What it reads differs:
   in an app without knowledge fails its knowledge tests). That is accepted in 1.0, and only an owned
   package's tests can do it. For an ejected package the tests are the app's own: adapt or delete
   them. For a patched package, give it back (`pnpm kit:own <package> release`) if the change can
-  live elsewhere, or keep the failing tests until a `requires` skip arrives (planned for 1.1).
+  live elsewhere, or keep the failing tests (no `requires` skip is planned).
 - **Tests that pin the kit's own makeup** (its default nav, its exact units) are kit-only
   (`apps/web/tests/kit-only/`) and never reach an app. An app that wants its own nav pinned writes
   its own scaffold test.
@@ -3301,7 +3305,8 @@ of the kit at 1.0.0, never in an app. What an app sees of it:
   in; below 0.51.0, first the newest 0.x release), exits 1 and writes nothing. The kit keeps that
   file for this purpose; an app made from 1.0 does not have it.
 - The SessionStart update check tells a 0.x app that 1.0 is a replant, not an upgrade, and offers
-  only the newest 0.x release. Fixes for 0.x apps ship on a 0.x maintenance line.
+  only the newest 0.x release. 0.x apps are served by the `0.52` maintenance line (cut from tag
+  0.52.4), which takes security fixes only until every copy is replanted.
 - The replant's database step ships in 1.0.0's kit-tools: `.rocketflare.json` `replanted`
   (`{ from, at, legacyRole }`, written once by the replant, kept by `kit:upgrade`) makes the role
   phase rename the app's 0.x role to `rocketflare_app` when the old role alone exists, and refuse
@@ -3431,7 +3436,7 @@ of the kit at 1.0.0, never in an app. What an app sees of it:
   bytes from `.upgrade/<version>/tree/`. Not tried at all: Windows paths (a CRLF checkout is
   refused by `kit:verify` rather than handled), two upgrades at once on one checkout, a network
   failure part way through a fetch, `kit:own` on a package patched across two upgrades.
-- **Ownership**: an eject is a whole package (a folder or file eject is planned for 1.1); a patch
+- **Ownership**: an eject is a whole package (a folder or file eject is not planned); a patch
   holds text only (a binary change needs an eject); `kit:own` and `kit:verify` know `kit-*`
   packages only. `copy-out` does not detect a module with side effects at import (two copies run
   them twice), and an editor backup inside a package (`x.ts~`) is reported as an extra file.
@@ -3673,8 +3678,8 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   every context the kit builds: the request's person, a cron task's, an email's or an event
   delivery's unit, a job's stamp, a run's actor, the public on a public mount, and on a tool's
   `ToolCtx` the chatting person, the MCP client's person or the run's actor. A plugin passes it to
-  what records (`recordActivityAs`); it is optional on the published types until 1.0 so a
-  hand-built test context compiles. `recordActivity` is the deprecated form and records none.
+  what records (`recordActivityAs`); it is optional on the published types until the plugin
+  majors so a hand-built test context compiles. `recordActivity` is the deprecated form and records none.
 - **The plugin matrix** (`.github/workflows/plugin-matrix.yml`, logic in kit-only
   `scripts/plugin-matrix.mjs`): the LATEST release of every published plugin (each plugin's
   newest release tag of either form, below) against ONE kit ref — one `matrix <id>` job per plugin, its
@@ -5029,13 +5034,14 @@ conformance suite per contract proves the kit's parts keep their rules.** The gu
   notes, and a removal or a breaking change ships only for a name deprecated in an earlier release,
   at least one minor after it (a major lifts the wait, not the declaration). A deprecated name
   carries `@deprecated Use X.` (or `No replacement:` and why). Each release's notes end with a
-  table of the public exports it changed. Before 1.0.0 the kit narrowed its public names (contracts
-  1429 → 1102, core 689 → 648, AI 342 → 228, agents 199 → 139, UI 650 → 566, CLI 136 → 111; the
-  rest in the guide).
+  table of the public exports it changed. Before 1.0.0 the kit narrowed its public names (the
+  counts before and after in the guide); the ledger, `docs/ledger/<package>.json`, counts them now
+  (a row with `tier: public` is one).
 - **The actor** (§5): one `Actor`, a `person`, a unit's `system` actor or the `public`. The kit
   builds every one; code reads it as `auth.actor` or `ctx.actor` and passes it to the `…As` forms
   (`recordActivityAs`). A queued job carries its enqueuer's stamp and is refused if they have lost
-  access. `actor` is optional on the published context types until 1.0, then required.
+  access; one with no stamp runs as its unit's system actor. `actor` is optional on the published
+  context types until the plugin majors, then required.
 - **One host** (§20): a kit function reading the units and the contracts takes one
   `HostSlice<K>`; a route passes `hostOf(c)`.
 - **Conformance.** 39 contracts, each with a suite in `@testkit/conformance/*` declared by

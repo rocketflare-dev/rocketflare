@@ -426,8 +426,8 @@ signature; each tool then picks `surfaces` and an optional `mcp` block — see
 `apps/web/src/plugins/CLAUDE.md`). A later kit release removes the old name with a porting-note
 step, and only then does it fail.
 
-`pnpm plugin check --json` prints the same audit as data: `{ ok, plugins, failures, warnings,
-notes }`. `failures` and `warnings` are separate lists so `ok` keeps meaning "this exits 0", and
+`pnpm plugin check --json` prints the same audit as data: `{ format, ok, plugins, failures,
+warnings, notes }`. `failures` and `warnings` are separate lists so `ok` keeps meaning "this exits 0", and
 each entry carries `file`, `line`, `problem`, `fix`, `kind` and `assert` as fields. CI runs the same
 command a person runs.
 

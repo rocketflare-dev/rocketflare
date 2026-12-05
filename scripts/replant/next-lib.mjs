@@ -238,14 +238,33 @@ export function orderedOpen(items) {
 }
 
 /**
+ * The bodies of the commits that set an item aside, in ONE git call: a call per commit made every
+ * `next` and `done` cost a process per earlier deferral, quadratic over a loop.
+ */
+function asideBodies(wt, commits) {
+  const shas = commits
+    .filter(c => (c.trailers[LOOP_TRAILER.deferred] ?? c.trailers[LOOP_TRAILER.owner])?.length)
+    .map(c => c.sha)
+  const bodies = new Map()
+  if (shas.length === 0) return bodies
+  const out = gitOut(wt, ['show', '-s', '--format=%H%x1f%b%x1e', ...shas])
+  for (const record of out.split('\x1e')) {
+    const [sha, body] = record.replace(/^\n/, '').split('\x1f')
+    if (sha && body !== undefined) bodies.set(sha, body)
+  }
+  return bodies
+}
+
+/**
  * The loop's own trailers read back from the branch: `{ id → { state, commit, reason?, rung? } }`,
  * the latest commit naming an item winning. `Replant-Item` closes an item; `Replant-Deferred` and
  * `Replant-Owner` set it aside (the reason is the commit's body). `status` (state.mjs) knows only
  * `Replant-Item`, so the loop applies these after it.
  */
-export function loopHistory(wt) {
-  const { commits } = replantHistory(wt, 'HEAD')
+export function loopHistory(wt, ref = 'HEAD') {
+  const { commits } = replantHistory(wt, ref)
   const out = {}
+  const bodies = asideBodies(wt, commits)
   for (const c of commits) {
     const rung = c.trailers[LOOP_TRAILER.rung]?.[0] ?? null
     for (const id of c.trailers[TRAILER.item] ?? []) {
@@ -256,7 +275,7 @@ export function loopHistory(wt) {
       [LOOP_TRAILER.owner, 'owner'],
     ]) {
       for (const id of c.trailers[key] ?? []) {
-        const body = gitOut(wt, ['log', '-1', '--format=%b', c.sha])
+        const body = bodies.get(c.sha) ?? ''
         const reason = /^(?:Reason|Question): (.*)$/m.exec(body)?.[1] ?? null
         out[id] = { state, commit: c.sha, ...(reason ? { reason } : {}) }
       }
@@ -272,9 +291,9 @@ export function loopHistory(wt) {
 export function loadLoop(wtPath, { intake: doIntake = true } = {}) {
   const loaded = loadWorktreeState(wtPath)
   if (loaded.problem) return { problem: loaded.problem }
-  const { state, wt, notes } = loaded
+  const { state, wt, notes, head } = loaded
   let changed = false
-  for (const [id, h] of Object.entries(loopHistory(wt))) {
+  for (const [id, h] of Object.entries(loopHistory(wt, head ?? 'HEAD'))) {
     const item = state.items.find(i => i.id === id)
     if (!item) continue
     if (item.state !== h.state || item.commit !== h.commit) {

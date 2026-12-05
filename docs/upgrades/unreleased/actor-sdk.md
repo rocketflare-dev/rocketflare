@@ -12,7 +12,7 @@ manual: false
 A plugin's tools now receive who they act for as `ToolCtx.actor`, `Actor` is exported from `@/plugins/api`, and `pnpm plugin check` warns about every deprecated plugin-API form a plugin uses.
 
 - `AgentToolContext.actor` (`packages/kit-ai/src/tool-loop/internal/context.ts`, optional): set by every context the kit builds for tools that run (chat and a plugin's `streamChat`: the request's person; MCP: the client's person; an agent run and its replay: `runActor`, the requester while their grant holds, else the run's unit; the inventory: the admin). The egress check's stub, whose tools never run, carries none.
-- `toolCtx(ctx)` passes it on as `ToolCtx.actor`: optional and `@deprecated No replacement`, required at 1.0, like `PluginContext.actor`. A context assembled with no actor gives tools no `actor` key, exactly as before.
+- `toolCtx(ctx)` passes it on as `ToolCtx.actor`: optional and `@deprecated No replacement`, required with the plugin majors, like `PluginContext.actor`. A context assembled with no actor gives tools the public actor (`actor-on-every-context`).
 - `Actor` is exported from `@/plugins/api` (`./types`), so a plugin's own function can take one and pass it on.
 - `SearchKnowledgeContext` and `searchKnowledgeWith` pick `'actor'` from `PluginContext` (optional): every call compiles as before.
 - Readers and helpers whose scope picked only `'ability'` now pick `'actor'` too (`MemberListScope`, `InboxScope`, `usageSummaryAs`, `exportEvalCaseAs`, `FeedbackScope` and `listFeedbackAs`, `TraceReader`, `InventoryContextBase` and `tenantInventory`, `RunStreamParams`, `EmitterContext`, `buildConversationStats`' `invocation`): a route passing its `auth` is unchanged.

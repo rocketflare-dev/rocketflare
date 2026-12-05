@@ -1,0 +1,128 @@
+{
+  "format": 1,
+  "status": "plan",
+  "from": "1.0.0",
+  "to": "1.0.1",
+  "commit": "3f805c53315805ee71172a0a2145b3f05127e75c",
+  "refusals": [],
+  "runsCode": [],
+  "packages": {
+    "swapped": [],
+    "added": [],
+    "removed": [],
+    "patched": [],
+    "ejected": []
+  },
+  "plugins": [],
+  "copyOuts": [],
+  "scaffold": {
+    "replaced": [
+      {
+        "path": "apps/web/src/home.ts"
+      }
+    ],
+    "added": [],
+    "removed": [],
+    "changedByApp": [],
+    "ownSinceBirth": [],
+    "deletedByApp": [],
+    "skippedSurface": [],
+    "appFileThere": [],
+    "keptRemovedByKit": []
+  },
+  "manifestKeys": {
+    "updated": [],
+    "kept": []
+  },
+  "regenerated": [],
+  "dependencies": {
+    "packages": [],
+    "overrides": [],
+    "packageJson": []
+  },
+  "database": {
+    "supplements": [],
+    "warnings": [],
+    "migrations": []
+  },
+  "exportChanges": [],
+  "notes": [],
+  "commands": [
+    {
+      "id": "install",
+      "cmd": "pnpm",
+      "args": ["install", "--no-frozen-lockfile"],
+      "why": "the packages and their dependencies as the release has them"
+    },
+    {
+      "id": "plugin-api-doc",
+      "cmd": "node",
+      "args": ["packages/kit-tools/bin/plugin-api-doc.mjs"],
+      "why": "the plugin API reference",
+      "regenerates": ["docs/plugin-api.md", "docs/plugin-surface.json"]
+    },
+    {
+      "id": "unit-doors",
+      "cmd": "node",
+      "args": ["packages/kit-tools/bin/unit-doors.mjs"],
+      "why": "the units' public functions",
+      "regenerates": ["apps/web/src/units/public-functions.json"]
+    },
+    {
+      "id": "types",
+      "cmd": "pnpm",
+      "args": ["types"],
+      "why": "the Worker's binding types",
+      "regenerates": ["apps/web/worker-configuration.d.ts"]
+    },
+    {
+      "id": "db-generate",
+      "cmd": "pnpm",
+      "args": ["--filter", "./apps/web", "exec", "drizzle-kit", "generate", "--name", "kit-1-0-1"],
+      "why": "a migration when the release changed a table (no database is touched)"
+    },
+    {
+      "id": "verify",
+      "cmd": "node",
+      "args": ["packages/kit-tools/bin/verify.mjs", "--save"],
+      "why": "every sealed package is the release's and every patched one the release plus its patch; the lock records them"
+    },
+    {
+      "id": "test-tiers",
+      "cmd": "node",
+      "args": ["packages/kit-tools/bin/test-tiers.mjs", "--write"],
+      "why": "the tsconfig and Biome entries for the packages the app owns"
+    },
+    {
+      "id": "gate",
+      "cmd": "pnpm",
+      "args": ["gate"],
+      "why": "lint, typecheck, test and build over the upgraded app"
+    }
+  ],
+  "writes": [
+    {
+      "path": "packages/kit-tools/release.json",
+      "kind": "file",
+      "section": "packages"
+    },
+    {
+      "path": "apps/web/src/home.ts",
+      "kind": "file",
+      "section": "scaffold"
+    },
+    {
+      "path": ".rocketflare.json",
+      "kind": "file",
+      "section": "manifest"
+    },
+    {
+      "path": ".rocketflare.lock.json",
+      "kind": "file",
+      "section": "lock"
+    }
+  ],
+  "diffs": [],
+  "authentication": "The release was checked against its own release.json: every sealed package's files present, none extra, each hashing as listed. That proves the download is whole; it does not prove who published it, because kit releases are not signed (signing is planned with the long-term-support versions). Compare the commit above with the release's published commit if that matters here.",
+  "undo": null
+}

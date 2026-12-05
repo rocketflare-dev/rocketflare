@@ -74,10 +74,10 @@ export interface TaskContext {
   tenantsOff?: ReadonlySet<string>
   /**
    * The system actor of the unit that registered the task: who a cron task acts as. The jobs it
-   * enqueues through `platform.jobs` carry the same stamp. Optional only so a hand-built context
-   * (a test's) still compiles; the dispatcher always sets it.
+   * enqueues through `platform.jobs` carry the same stamp. The dispatcher always sets it, as the
+   * inbound-email dispatcher does for an email's context.
    */
-  actor?: Actor
+  actor: Actor
 }
 
 /** What every cron task has: a name for the logs and the report, and the run. */

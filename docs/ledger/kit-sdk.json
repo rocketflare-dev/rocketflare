@@ -459,6 +459,6 @@
     "kit-sdk/./workflow#StepCtx": { "kind": "interface", "tier": "public", "hash": "cdb3f8f4cec8", "refs": ["PluginContext","StepRealtime"], "deprecatedMembers": [{"member":"actor","use":null}] },
     "kit-sdk/./workflow#StepOptions": { "kind": "interface", "tier": "public", "hash": "4b66816dba41", "refs": ["Duration"] },
     "kit-sdk/./workflow#WorkflowCtx": { "kind": "interface", "tier": "public", "hash": "d542dd6ec1e9", "refs": ["AppConfig","Duration","Logger","PluginBindings","PluginPlatform","StepCtx","StepOptions"] },
-    "kit-sdk/./workflow#workflowCtxOn": { "kind": "function", "tier": "public", "hash": "21124d2f55b0", "refs": ["Actor","AppConfig","DatabaseHandle","KitContracts","Logger","PluginBindings","PluginPlatform","PluginUnits","Step","WorkflowCtx"] }
+    "kit-sdk/./workflow#workflowCtxOn": { "kind": "function", "tier": "public", "hash": "af89ff913d0a", "refs": ["Actor","AppConfig","DatabaseHandle","KitContracts","Logger","PluginBindings","PluginPlatform","PluginUnits","Step","WorkflowCtx"] }
   }
 }

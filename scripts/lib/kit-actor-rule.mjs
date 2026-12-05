@@ -26,8 +26,9 @@
  * - **Passes** when it touches no tenant data, reaches the actor, is a **constructor** (its return
  *   type reaches `Actor`), or is EXEMPT: named in `ACTOR_EXEMPT` with a kind and a reason the
  *   checker confirms — `deprecated` (its declaration carries `@deprecated`, and the reason says
- *   `deprecated: carried to 1.1`), `read-only` (its own body calls no `.insert(`, `.update(`,
- *   `.delete(`, `.transaction(` or `.execute(` — a shallow test, so each is still named), or
+ *   `deprecated: carried to the plugin majors`), `read-only` (its own body calls no `.insert(`,
+ *   `.update(`, `.delete(`, `.transaction(` or `.execute(` — a shallow test, so each is still
+ *   named), or
  *   `by-design` (a reason in words). An exemption whose check fails does not exempt, and is a
  *   problem; one that matches no judged failing function is stale, also a problem.
  * - **The baseline** (`scripts/kit-actor-baseline.txt`, `file#name` per line) holds the public
@@ -97,7 +98,7 @@ export const CARRIER_TYPES = Object.freeze([
 ])
 
 /** The reason a `deprecated` exemption states: the form is kept for published plugins until 1.1. */
-export const DEPRECATED_REASON = 'deprecated: carried to 1.1'
+export const DEPRECATED_REASON = 'deprecated: carried to the plugin majors'
 
 /** The exemption kinds, each with what the checker confirms. */
 export const EXEMPTION_KINDS = Object.freeze(['deprecated', 'read-only', 'by-design'])

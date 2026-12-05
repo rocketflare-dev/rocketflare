@@ -291,7 +291,7 @@
       "verifyState": "@rocketflare/kit-sdk/secrets#verifyState",
       "withAgentTrace": "@rocketflare/kit-sdk/observability#withAgentTrace",
       "withRoutes": "@rocketflare/kit-sdk/assembly#withRoutes",
-      "workflowCtx": { "hash": "16a75e14dd8f", "refs": ["@rocketflare/kit-sdk/types#Logger","@rocketflare/kit-sdk/types#PluginBindings","@rocketflare/kit-sdk/workflow#WorkflowCtx","kit-core/./config/registry#AppConfig"] }
+      "workflowCtx": { "hash": "ed13a8ccfdd7", "refs": ["@rocketflare/kit-sdk/types#Logger","@rocketflare/kit-sdk/types#PluginBindings","@rocketflare/kit-sdk/workflow#WorkflowCtx","kit-core/./config/registry#AppConfig"] }
     },
     "@/plugins/api/peers": {
       "AllTables": "@rocketflare/kit-sdk/db#AllTables",
@@ -2199,7 +2199,7 @@
       "StepCtx": { "hash": "cdb3f8f4cec8", "refs": ["@rocketflare/kit-sdk/realtime-step#StepRealtime","@rocketflare/kit-sdk/types#PluginContext"] },
       "StepOptions": { "hash": "4b66816dba41", "refs": ["kit-core/./platform/types#Duration"] },
       "WorkflowCtx": { "hash": "d542dd6ec1e9", "refs": ["@rocketflare/kit-sdk/types#Logger","@rocketflare/kit-sdk/types#PluginBindings","@rocketflare/kit-sdk/types#PluginPlatform","StepCtx","StepOptions","kit-core/./config/registry#AppConfig","kit-core/./platform/types#Duration"] },
-      "workflowCtxOn": { "hash": "21124d2f55b0", "refs": ["@rocketflare/kit-contracts/registry/contracts#KitContracts","@rocketflare/kit-sdk/types#Actor","@rocketflare/kit-sdk/types#DatabaseHandle","@rocketflare/kit-sdk/types#Logger","@rocketflare/kit-sdk/types#PluginBindings","@rocketflare/kit-sdk/types#PluginPlatform","@rocketflare/kit-sdk/types#PluginUnits","WorkflowCtx","kit-core/./config/registry#AppConfig","kit-core/./platform/types#Step"] }
+      "workflowCtxOn": { "hash": "af89ff913d0a", "refs": ["@rocketflare/kit-contracts/registry/contracts#KitContracts","@rocketflare/kit-sdk/types#Actor","@rocketflare/kit-sdk/types#DatabaseHandle","@rocketflare/kit-sdk/types#Logger","@rocketflare/kit-sdk/types#PluginBindings","@rocketflare/kit-sdk/types#PluginPlatform","@rocketflare/kit-sdk/types#PluginUnits","WorkflowCtx","kit-core/./config/registry#AppConfig","kit-core/./platform/types#Step"] }
     },
     "@rocketflare/kit-testkit/conformance": {
       "ConformanceOptions": "f53e341f9965",
@@ -4835,7 +4835,7 @@
       "NewUser": "4638a47c8355"
     },
     "kit-core/./jobs/internal/consumer": {
-      "JobContext": { "hash": "49243ecbbc93", "refs": ["@rocketflare/kit-contracts/registry/contracts#KitContracts","@rocketflare/kit-contracts/registry/registry#RegisteredBindings","@rocketflare/kit-sdk/observability#Tracer","@rocketflare/kit-sdk/types#Actor","@rocketflare/kit-sdk/types#DatabaseHandle","@rocketflare/kit-sdk/types#Logger","kit-core/./config/registry#AppConfig","kit-core/./platform/types#Platform","kit-core/./units/units#CoreUnit"] }
+      "JobContext": { "hash": "0e7889ed6970", "refs": ["@rocketflare/kit-contracts/registry/contracts#KitContracts","@rocketflare/kit-contracts/registry/registry#RegisteredBindings","@rocketflare/kit-sdk/observability#Tracer","@rocketflare/kit-sdk/types#Actor","@rocketflare/kit-sdk/types#DatabaseHandle","@rocketflare/kit-sdk/types#Logger","kit-core/./config/registry#AppConfig","kit-core/./platform/types#Platform","kit-core/./units/units#CoreUnit"] }
     },
     "kit-core/./jobs/internal/producer": {
       "JobsQueue": { "hash": "e855ba56f08a", "refs": ["@rocketflare/kit-contracts/registry/jobs#JobEnvelope","kit-core/./platform/types#JobSendOptions","kit-core/./platform/types#JobSendRequest"] },
@@ -4844,7 +4844,7 @@
     "kit-core/./jobs/internal/scheduled": {
       "AllTenantsScheduledTask": { "hash": "40e0624cfdb2", "refs": ["TaskContext"] },
       "PerTenantScheduledTask": { "hash": "9c0b4dc0be9d", "refs": ["TaskContext"] },
-      "TaskContext": { "hash": "603284daa844", "refs": ["@rocketflare/kit-contracts/registry/contracts#KitContracts","@rocketflare/kit-contracts/registry/registry#RegisteredBindings","@rocketflare/kit-sdk/types#Actor","@rocketflare/kit-sdk/types#Database","@rocketflare/kit-sdk/types#Logger","kit-core/./config/registry#AppConfig","kit-core/./platform/types#Platform","kit-core/./units/units#CoreUnit"] }
+      "TaskContext": { "hash": "62eef5410881", "refs": ["@rocketflare/kit-contracts/registry/contracts#KitContracts","@rocketflare/kit-contracts/registry/registry#RegisteredBindings","@rocketflare/kit-sdk/types#Actor","@rocketflare/kit-sdk/types#Database","@rocketflare/kit-sdk/types#Logger","kit-core/./config/registry#AppConfig","kit-core/./platform/types#Platform","kit-core/./units/units#CoreUnit"] }
     },
     "kit-core/./observability/internal/context": {
       "StepOutcome": { "hash": "0e81675ac24e", "refs": ["kit-core/./observability/internal/tracer#SpanAttributes"] },

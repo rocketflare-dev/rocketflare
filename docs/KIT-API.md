@@ -33,11 +33,13 @@ entries and `@testkit/*`), listed in `docs/plugin-api.md`.
 
 **The names narrowed before 1.0.** Before 1.0.0 fixes the promise, the kit stopped exporting most
 of the names nothing outside its own part imported (a name the kit's own files or tests import, or
-a kept signature names, stayed). Public names per part of the kit,
-before the narrowing and in this release, counted from the kit's export ledger (one row per export
-of a public module, so a name two modules export counts twice):
+a kept signature names, stayed). Public names per part of the kit, before the narrowing and just
+after it, on the layout before the packages (one row per export of a public module, so a name two
+modules export counts twice). The kit's export ledger counts this release's by package: each
+`docs/ledger/<package>.json` row with `tier: public` is one public name, and it is regenerated
+with every change, so it is never stale.
 
-| Part | Public names before | Public names now |
+| Part | Public names before | Public names after |
 |---|---|---|
 | contracts (`@rocketflare/shared`) | 1429 | 1102 |
 | core (auth, tenancy, members, middleware, services) | 689 | 648 |
@@ -99,7 +101,7 @@ The ledger starts with 1.0.0. Releases before it carry no table and promise noth
 | the UI client's `api.postForm` and its `upload` overload | `api.upload` |
 | `showSuccessToast`, `successMessage` on a UI request | none: the kit shows errors only |
 | `bucket` on a confirmed upload | `storage` |
-| `actor` being optional on every context, and `contracts`, `platform`, `units` being optional on `AgentToolContext` | none: each becomes required at 1.0 |
+| `actor` being optional on every context, and `contracts`, `platform`, `units` being optional on `AgentToolContext` | none: each becomes required with the plugin majors (every context the kit builds already carries them) |
 
 ### What a plugin's `uses` and `hashes` mean
 
@@ -173,7 +175,8 @@ the envelope is stamped with its actor; nobody can stamp another's. When the job
 - three job types run anyway, as their unit's system actor on the person's behalf, because the
   work outlives the person: `tenant.purge`, `activity.record` and `event.deliver`;
 - a job with no stamp (enqueued before this release, or by code that built its own platform) runs
-  as before, with no actor on its context.
+  as the system actor of the unit that handles its type (kit-core's for a type no unit claims):
+  every job's context carries an actor.
 
 A refused job whose payload names no tenant has no activity log to write to: the worker log's
 warning is its only record.
@@ -181,10 +184,11 @@ warning is its only record.
 **What a plugin context carries.** `ctx.actor` is on every context the kit builds: a request's
 person, a cron task's, email's or event delivery's unit, a job's stamp, a run's actor, the public on
 a public mount, and on a tool's context the chatting person, the MCP client's person or the run's
-actor. On the published types it is still optional, so a context you build by hand in a test
-compiles. **At 1.0 it becomes required** on every context, as do `contracts`, `platform` and
-`units` on `AgentToolContext`. The test kit's context builders (`@testkit/unit`) already fill them
-in.
+actor, and the system actor of a plugin's Workflow on its steps. On the published types it is
+still optional, so a context you build by hand in a test compiles; an adapter (`toolCtx`,
+`agentCtx`) handed one with no actor hands on the public actor. **With the plugin majors it becomes
+required** on every context, as do `contracts`, `platform` and `units` on `AgentToolContext`. The
+test kit's context builders (`@testkit/unit`) already fill them in.
 
 ## 3. One host for the units and the contracts
 

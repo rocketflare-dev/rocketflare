@@ -1,0 +1,6 @@
+{
+  "mode": "patch",
+  "kind": "fix",
+  "reason": "Changes the alpha constant the billing proxy reads",
+  "since": "1.0.0"
+}

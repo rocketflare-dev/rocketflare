@@ -116,7 +116,22 @@ export function setPhase(state, id, fields) {
  * whose `Replant-Phase` is `plant`: `{ plant, commits: [{ sha, trailers }] }`, oldest first, or
  * `{ plant: null }` when the branch has no plant commit. `trailers` maps a key to its values.
  */
+/**
+ * `replantHistory` per (worktree, commit): a commit's first-parent history never changes, so a
+ * read named by its full sha is kept. One `next` or `done` reads it for the status and again for
+ * the loop's trailers; under load each read is two git processes.
+ */
+const historyBySha = new Map()
+
 export function replantHistory(cwd, ref) {
+  const memo = /^[0-9a-f]{40}$/.test(ref) ? `${cwd}\0${ref}` : null
+  if (memo && historyBySha.has(memo)) return historyBySha.get(memo)
+  const read = readReplantHistory(cwd, ref)
+  if (memo) historyBySha.set(memo, read)
+  return read
+}
+
+function readReplantHistory(cwd, ref) {
   const found = git(cwd, [
     'log',
     '--first-parent',

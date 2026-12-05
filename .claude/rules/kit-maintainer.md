@@ -65,7 +65,8 @@ move the work into kit-ui (`packages/kit-ui/src/hooks/`, `components/` or `displ
   own functions included) whose parameters reach a database and a tenant must reach `Actor` by
   type (a scope picking `'actor'`, a context, an `Actor`), be a constructor, or be named in
   `ACTOR_EXEMPT` with a kind the checker confirms (`deprecated`: tagged `@deprecated`, reason
-  `deprecated: carried to 1.1`; `read-only`: its body writes nothing; `by-design`: a reason).
+  `deprecated: carried to the plugin majors`; `read-only`: its body writes nothing; `by-design`:
+  a reason).
   `scripts/kit-actor-baseline.txt` holds the rest and only shrinks. A new public function gets an
   actor; never add a baseline line.
 - `--report` lists what is left by package and kind; `--matrix` shows every import between
@@ -139,6 +140,5 @@ file runs every package's tests.
   `node packages/kit-tools/bin/upgrade.mjs --verify-release .`, which the release prints: the
   check every app's upgrade makes of what it fetches. A release tag never moves: an app's upgrade
   refuses one that has.
-- A 0.x copy never upgrades to 1.0: it replants (not shipped yet). Once 1.0 reaches `main`, 0.x
-  releases come from a `0.52` maintenance branch cut from tag 0.52.2, and take security and
-  serious fixes only.
+- A 0.x copy never upgrades to 1.0: it replants. 0.x releases come from the `0.52` maintenance
+  branch, cut from tag 0.52.4, which takes security fixes only until every copy is replanted.

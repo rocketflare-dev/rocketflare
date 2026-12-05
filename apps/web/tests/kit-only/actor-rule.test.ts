@@ -167,7 +167,7 @@ describe('exemptions are checked before they exempt', () => {
     expect(r.problems.join('\n')).toMatch(/oldForm says deprecated, and .* no @deprecated tag/)
   })
 
-  it('a deprecated exemption whose reason does not say "carried to 1.1" exempts nothing', () => {
+  it('a deprecated exemption whose reason does not say "carried to the plugin majors" exempts nothing', () => {
     const r = judge([deprecatedExemption('kept for now')])
     expect(r.of('oldForm')).toMatchObject({ fails: true })
     expect(r.problems).toHaveLength(1)

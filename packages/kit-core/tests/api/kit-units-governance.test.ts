@@ -36,6 +36,7 @@ import { kit } from '@/kit'
 import { ingestDocument } from '@/plugins/api'
 import { assertGrantableUnit, setDomainGrant } from '../../src/org/internal/domain-grants'
 import { openDomainsFor, unitSettingsView } from '../../src/org/internal/domain-settings'
+import { systemActor } from '../../src/permissions/internal/system-actor'
 import { type CoreUnit, isGovernedUnit, KIT_UNIT_IDS } from '../../src/units/units'
 
 const db = setupTestDatabase()
@@ -179,6 +180,7 @@ describe('a kit unit that declares what a governed unit does', () => {
           platform: testPlatform(env),
           units,
           contracts,
+          actor: systemActor(ID),
         },
         { tenantId: tenant.id, source: `${ID}:doc`, title: 'x', text: 'x', domain: ID } as never
       )

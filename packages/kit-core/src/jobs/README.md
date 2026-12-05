@@ -92,7 +92,8 @@ job.
   one: `platform.jobs` stamps it (a request's person; a job's, cron task's, email's, event
   delivery's or run's own actor), it REPLACES whatever the body held, and `buildJobEnvelope` drops
   one from an input. After the tenant and unit checks the consumer resolves it
-  (`resolveJobActor`): none → no `ctx.actor`, exactly as before; system → `systemActor(unit)`;
+  (`resolveJobActor`): none → the system actor of the unit that handles the type (a job always has
+  a `ctx.actor`); system → `systemActor(unit)`;
   person → re-derived in the job's payload tenant (`currentEnqueuer`). `UNGATED_JOB_TYPES`
   (`tenant.purge`, `activity.record`, `event.deliver`) run as their unit on the person's behalf. A
   person who lost access: `LOST_ACCESS_POLICY` — `'refuse'` acks, runs `onJobDropped` and writes

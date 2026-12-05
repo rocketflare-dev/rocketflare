@@ -1752,7 +1752,7 @@ as a tree, one file edited and one added, the refusal listed exactly those two (
 its engine home) and the table; following its steps, `remove --apply` then `add --apply` from the
 scratch tag ended with `plugin check` passing.
 
-**What 1.0.0's code requires of every later plugin release** (and what a 1.1 can add):
+**What 1.0.0's code requires of every later plugin release** (and what a later 1.x release can add):
 
 1. Tags `<id>-vX.Y.Z` (or lockstep `X.Y.Z`) that never move; the plugin folder at the recorded
    `subdir`, holding `package.json` and `plugin.json` and no `rocketflare-plugin.json`.
@@ -1767,7 +1767,7 @@ scratch tag ended with `plugin check` passing.
 4. `plugin.json`: `id`, `version` equal to the release's when present, `format` absent or 1, no
    `claudeHooks`, `hostFiles` or `coreEdits`, skills named `<id>` or `<id>-…`, assembly files plain
    `.ts`/`.tsx` paths the release ships in its folders, no control character anywhere. Unknown keys
-   are ignored, so a 1.1 key that 1.0.0 may safely ignore is optional; one it may not ignore needs
+   are ignored, so a later key that 1.0.0 may safely ignore is optional; one it may not ignore needs
    `format: 2`.
 5. The barrel specifiers `<name>/<subpath>` and the export names `<camelId>Server|Ui|Shared|Cli`.
 6. The lock row's `version`, `source { repo, commit }`, `manifest`, `shipped`, `patched`,
@@ -1775,7 +1775,7 @@ scratch tag ended with `plugin check` passing.
 7. Exit codes 1, 6 (API), 7 (a path there); the plan's JSON (`format` 1; this review added the key
    `packageDependencies`).
 
-Signing in 1.1: a `signatures/` folder beside the package (excused now). A ledger of the plugin's
+Signing (dropped, owner 2026-12-05): a `signatures/` folder beside the package (excused now). A ledger of the plugin's
 own public API: a file listed in `release.json` like any other. Tree → package: the refusal above,
 until the tree `remove` is a planner.
 
@@ -2105,7 +2105,7 @@ so a stale one cannot linger. It is about 20 lines in `conformance/index.ts`, 3 
 and the driver-conformance config test's "no skip but the unit one" rule must allow it. Every case
 can be named: 131 of the 136 direct `it(` calls carry a case id, and the 109 generated sign-in and
 API-key cases carry the route id. It is additive, an optional field with no change to any suite,
-so the recommendation is **1.1**, unless an app the owner knows of needs it at the 1.0 cut.
+so the recommendation was a later minor; as built, it landed in 1.0 (`RouteHost.waive`).
 
 **Freezes at 1.0.0:** `@rocketflare/kit-testkit/fixtures/cli` (`commandTestContext`, its options,
 `mockFetch`, `jsonResponse`, `TEST_CLI_NAMES`); `FetchLike` in `@rocketflare/kit-cli/plugins/api`;

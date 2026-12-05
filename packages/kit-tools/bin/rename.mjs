@@ -81,7 +81,12 @@ import {
   stripKitOnlyHooks,
   stripKitOnlyWiring,
 } from '../src/upgrade/internal/upgrade-lib.mjs'
-import { bornLock, formatLock, LOCK_FILE } from '../src/upgrade/release-manifest.mjs'
+import {
+  bornLock,
+  formatLock,
+  kitManifestProblem,
+  LOCK_FILE,
+} from '../src/upgrade/release-manifest.mjs'
 import { TreeLockBusy, takeTreeLock } from '../src/upgrade/tree-lock.mjs'
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
@@ -214,6 +219,13 @@ function main(argv) {
   if ('error' in args) {
     warn(`error: ${args.error}`, '', USAGE)
     return 2
+  }
+  // A `.rocketflare.json` of a newer format is refused before anything is written: the rename
+  // rewrites it (`app`, `surfaces`, `retiredSurfaces`), and would rewrite it in the old meaning.
+  const manifestProblem = kitManifestProblem(readKitManifest())
+  if (manifestProblem) {
+    warn(`error: ${manifestProblem}`)
+    return 1
   }
   // Two commands writing one checkout at once are refused; a dry run takes no lock.
   if (!args.dryRun) {

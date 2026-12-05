@@ -97,13 +97,14 @@ export default defineConfig({
     // today's numbers.
     uiBuildReport({
       webDir: import.meta.dirname,
-      // Raised from 196 000 (seven plugins measured 196 825): the ceiling is to be revisited before 1.0.
+      // Raised from 196 000 (seven plugins measured 196 825); 192 209 measured at the 1.0 freeze,
+      // left here by the owner's decision (2026-12-05).
       startUp: { files: 5, jsGzipBytes: 197_500 },
-      // Raised from 24 000 to the measured 25 774: kit-ui is a package declaring `sideEffects`, so
-      // the bundler moves the parts of its shared barrel only lazy pages use out of the start-up
-      // set (189.2 kB, from 195.8) and into the views that use them, Home's among them. Both
-      // ceilings are to be re-set before 1.0.
-      views: { home: { modules: ['src/ui/pages/home-sections.ts'], jsGzipBytes: 25_800 } },
+      // 26 500 at the 1.0 freeze (2026-12-05): Home measured 25 769 against 25 800, so any change to
+      // Home failed the build; 3 % of room. Earlier raised from 24 000, when kit-ui became a package
+      // declaring `sideEffects` and the bundler moved the parts of its shared barrel only lazy pages
+      // use out of the start-up set and into the views that use them, Home's among them.
+      views: { home: { modules: ['src/ui/pages/home-sections.ts'], jsGzipBytes: 26_500 } },
     }),
   ],
   root: 'src/ui',

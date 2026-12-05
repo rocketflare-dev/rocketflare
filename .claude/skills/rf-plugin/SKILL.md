@@ -60,8 +60,11 @@ Expect one line per plugin under `Plugins (github.com/rocketflare-dev/rocketflar
 `Commercial plugins (…)` with a `licence:` line. Say the commercial ones are licensed separately
 and point at that line; never offer one as if it were free. Exit 3 with one `error:` line means the
 repository could not be reached: say so and stop — never answer from memory or an old list.
-`--json` gives `{ catalogues: [{ repo, tag, commercial, licence, plugins: [{ id, version, tag,
-description, subdir, installed, installedVersion }] }] }`. Ask (`AskUserQuestion`) which to
+`--json` gives `{ format, catalogues: [{ repo, tag, commercial, licence, plugins: [{ id, version,
+tag, description, subdir, installed, installedVersion }] }] }`. **Every `pnpm plugin … --json`
+document, and `plugin upgrade`'s `plan.json`, opens with `format`**: read it first. This skill
+knows `1`; a higher number means the kit's tools are newer than this skill, so stop and say so
+rather than read fields whose meaning may have changed. Ask (`AskUserQuestion`) which to
 install, offering the ones not yet installed, then continue below with that id. People browsing
 rather than installing can read https://rocketflare.dev/plugins.
 
@@ -196,8 +199,8 @@ A `--apply` refused with *"another command is writing this checkout: `…` (pid 
 plugin, `kit:upgrade`, `kit:own` or rename run is still going: wait for it, never delete
 `.upgrade/tree.lock` while that pid is alive.
 
-Use `pnpm plugin check --json` when you are driving rather than reading: `{ ok, plugins, failures,
-warnings, notes }`, and every failure carries `file`, `line`, `problem`, `fix` and `assert` as
+Use `pnpm plugin check --json` when you are driving rather than reading: `{ format, ok, plugins,
+failures, warnings, notes }`, and every failure carries `file`, `line`, `problem`, `fix` and `assert` as
 fields rather than as a sentence you have to parse.
 
 The common failure is `apps/web/migrations/meta/_journal.json names no migration for '<id>' …` —

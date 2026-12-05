@@ -12,6 +12,8 @@
 import { KIT_CUSTOM_EVENTS } from '@rocketflare/kit-contracts/ai/agui'
 import { CHAT_COMPACTION_MIN_CHARS } from '@rocketflare/kit-contracts/ai/chat'
 import type { JobContext } from '@rocketflare/kit-core/jobs/internal/consumer'
+import { systemActor } from '@rocketflare/kit-core/permissions/internal/system-actor'
+import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import {
   createTestEnv,
   stubs,
@@ -115,6 +117,7 @@ function jobContext(env: TestEnv): JobContext {
     platform: testPlatform(env),
     units: kit.units,
     contracts: kit.contracts,
+    actor: systemActor(KIT_UNIT_IDS.core),
   }
 }
 

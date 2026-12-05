@@ -491,7 +491,7 @@ export function makeRequestCtx(options: RequestCtxOptions): FakeRequestCtx {
     },
     // The REAL emitter over the real handle: a test of a route that emits proves the row and the
     // queued deliveries (`stubs(env).queue.messages`), not a recording.
-    emit: tenantEmitter({ db, logger, platform, units }, options.tenantId),
+    emit: tenantEmitter({ db, logger, platform, units, actor }, options.tenantId),
 
     notFound: (message = 'Not found', code?: string) => {
       throw new NotFoundError(message, code)
@@ -520,6 +520,7 @@ export function makeRequestCtx(options: RequestCtxOptions): FakeRequestCtx {
       platform,
       units,
       contracts,
+      actor,
       tenantId: options.tenantId,
       userId,
       role,

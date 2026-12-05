@@ -1,0 +1,953 @@
+{
+  "$purpose": "Provenance for this copy of the Rocketflare starter kit: which kit version and commit it came from, the rename applied to it, and the manifest of replaceable surfaces. `pnpm kit:upgrade` and the /rf-upgrade skill read this file to port later kit improvements forward without recreating anything you deleted.",
+  "$doNotDelete": "Deleting or renaming this file breaks upgrades: `pnpm kit:upgrade` reads from it the kit release this app is on, the app's names and what it owns of the kit. It holds no secrets and is safe to commit.",
+  "format": 1,
+  "kit": {
+    "name": "rocketflare",
+    "repo": "https://github.com/rocketflare-dev/rocketflare.git",
+    "version": "0.52.4",
+    "commit": "bf0b84f7292e101612edfb868b75c7284e9977d9"
+  },
+  "app": {
+    "slug": "acme-desk",
+    "display": "Acme Desk",
+    "domain": "acme-desk.example.com"
+  },
+  "$defaultPlugins": "The plugins a FRESH clone installs before the app is first run (D31, docs/CONCEPTS.md §16). `packages/kit-tools/bin/bootstrap.mjs`'s `plugins` step reads it, skips every id already recorded as a surface, runs `pnpm plugin add <repo>[@ref] --apply` for the rest and then generates and applies their migration; `pnpm bootstrap --no-plugins` skips it. Each entry is { \"id\", \"repo\", \"ref\"?, \"subdir\"? } — the id is what answers \"is this one already here?\" without fetching anything. The kit ships it EMPTY: analytics is opt-in (`/rf-plugin add analytics`). An app may list the plugins its own fresh clones should get.",
+  "defaultPlugins": [],
+  "history": [],
+  "$guard": "The Claude Code guard (`packages/kit-tools/bin/guard.mjs`, docs/CONCEPTS.md §13): a UI review after every edit to a UI file, and, in a copy, generated files and the sealed packages (`packages/kit-*`) refused with the command to use instead, and a note before an edit to kit scaffold on the seam that usually fits. `enabled: false` turns it off for everyone; `ROCKETFLARE_GUARD=0` for one shell.",
+  "guard": {
+    "enabled": true
+  },
+  "$ownership": "The pieces of the sealed kit packages (`packages/kit-*`) this app has taken as its own, written by `pnpm kit:own` (docs/CONCEPTS.md §13): `{ \"<package>\": { mode: \"patch\"|\"eject\", kind?, reason, since } }` for a whole package (a patch's diff is `patches/<package>.patch`), `{ \"<package>/<file>\": { mode: \"copy-out\", to, since } }` for one file copied into the app. `pnpm kit:verify` checks the rest is the release's; `kit:own <piece> release` gives a piece back.",
+  "ownership": {
+    "kit-alpha": {
+      "mode": "patch",
+      "kind": "fix",
+      "reason": "Changes the alpha constant the billing proxy reads",
+      "since": "1.0.0"
+    }
+  },
+  "$overrides": "Third-party versions this app resolves instead of the ones the kit release was tested with: `{ \"<dependency>\": { version, reason, since? } }`. `pnpm kit:verify` accepts exactly that version for that name, and an upgrade re-applies it.",
+  "overrides": {},
+  "$guidance": "Who owns each agent guidance file (docs/CONCEPTS.md §13). `kit`: replaced whole by `pnpm kit:upgrade` (the target release's text, translated) while the app has not changed it, never merged; a changed one is left alone and the kit's diff reported. `app`: the copy's own; an upgrade creates a missing one from the kit's stub and never changes one that exists. A path under a surface is classified by the surface first, so a plugin's CLAUDE.md is the plugin's. `kit:upgrade` reads the TARGET release's lists, as it does `kitOnly`.",
+  "guidance": {
+    "kit": [
+      "KIT.md",
+      "**/KIT.md",
+      ".claude/rules/kit/**",
+      ".claude/skills/rf-*/**",
+      "SETUP.md",
+      "docs/CONCEPTS.md",
+      "docs/CONNECTORS.md",
+      "docs/DEPLOY.md",
+      "docs/DEPLOYER.md",
+      "docs/EVALS.md",
+      "docs/NEON-DRIVER.md",
+      "docs/POSITIONING.md",
+      "docs/RLS.md",
+      "docs/ROLES.md",
+      "docs/SECURITY-AUDIT.md"
+    ],
+    "app": ["CLAUDE.md", "**/CLAUDE.md", ".claude/rules/app/**", "docs/app/**"]
+  },
+  "surfaces": [
+    {
+      "id": "example-agent-summarize-text",
+      "kind": "example",
+      "label": "The single-call example agent (one forced tool call)",
+      "anchor": "apps/web/src/api/services/agents/examples/summarize-text.ts",
+      "paths": [
+        "apps/web/src/api/services/agents/examples/summarize-text.ts",
+        "apps/web/src/ui/pages/agents/forms/summarize-text.tsx",
+        "apps/web/tests/api/agent-runs.test.ts",
+        "apps/web/tests/api/agent-run-workflow.test.ts",
+        "apps/web/src/ui/pages/agents/outputs/summarize-text.tsx",
+        "apps/web/tests/ui/agent-form-summarize-text.test.tsx",
+        "apps/web/tests/ui/agent-output-summarize-text.test.tsx",
+        "apps/evals/suites/agents/summarize-text.eval.ts",
+        "apps/evals/datasets/summarize-text.jsonl",
+        "apps/evals/baselines/agents-summarize-text.json"
+      ],
+      "registries": [
+        "apps/web/src/api/services/agents/registry.ts#CORE_AGENTS",
+        "apps/web/src/api/services/agents/registry.ts#AGENT_PROMPTS",
+        "packages/shared/src/ai/example-agents.ts#CORE_AGENT_KEYS",
+        "apps/web/src/ui/pages/agents/forms/index.ts#CORE_AGENT_FORMS",
+        "apps/web/src/ui/pages/agents/outputs/index.ts#AGENT_OUTPUTS",
+        "apps/web/scripts/seed.ts#exampleAgents"
+      ],
+      "requires": {
+        "surfaces": ["feature-knowledge"]
+      },
+      "remove": {
+        "edits": [
+          {
+            "file": "apps/web/src/api/services/agents/registry.ts",
+            "specifiers": ["summarizeTextAgent", "summarizeTextPrompt"]
+          },
+          {
+            "file": "apps/web/src/api/services/agents/registry.ts",
+            "entries": ["summarize-text"],
+            "in": "CORE_AGENTS"
+          },
+          {
+            "file": "apps/web/src/api/services/agents/registry.ts",
+            "entries": ["summarize-text"],
+            "in": "AGENT_PROMPTS"
+          },
+          {
+            "file": "packages/shared/src/ai/example-agents.ts",
+            "entries": ["summarize-text"],
+            "in": "CORE_AGENT_KEYS"
+          },
+          {
+            "file": "packages/shared/src/ai/example-agents.ts",
+            "from": "// ---- The example agent ----",
+            "to": "export type SummarizeTextOutput ="
+          },
+          {
+            "file": "packages/shared/src/ai/agents.ts",
+            "specifiers": [
+              "SUMMARIZE_TEXT_MAX_CHARS",
+              "SummarizeTextInput",
+              "SummarizeTextOutput",
+              "summarizeTextInputSchema",
+              "summarizeTextOutputSchema"
+            ]
+          },
+          {
+            "file": "packages/shared/src/ai/index.ts",
+            "specifiers": [
+              "SUMMARIZE_TEXT_MAX_CHARS",
+              "SummarizeTextInput",
+              "SummarizeTextOutput",
+              "summarizeTextInputSchema",
+              "summarizeTextOutputSchema"
+            ]
+          },
+          {
+            "file": "packages/shared/src/index.ts",
+            "specifiers": [
+              "SUMMARIZE_TEXT_MAX_CHARS",
+              "SummarizeTextInput",
+              "SummarizeTextOutput",
+              "summarizeTextInputSchema",
+              "summarizeTextOutputSchema"
+            ]
+          },
+          {
+            "file": "apps/web/src/ui/pages/agents/forms/index.ts",
+            "specifiers": ["summarizeTextForm"]
+          },
+          {
+            "file": "apps/web/src/ui/pages/agents/forms/index.ts",
+            "entries": ["summarize-text"],
+            "in": "CORE_AGENT_FORMS"
+          },
+          {
+            "file": "apps/web/src/ui/pages/agents/outputs/index.ts",
+            "specifiers": ["summarizeTextOutput"]
+          },
+          {
+            "file": "apps/web/src/ui/pages/agents/outputs/index.ts",
+            "entries": ["summarize-text"],
+            "in": "AGENT_OUTPUTS"
+          },
+          {
+            "file": "apps/web/scripts/seed.ts",
+            "specifiers": [
+              "SUMMARIZE_TEXT_MAX_CHARS",
+              "summarizeTextInputSchema",
+              "summarizeTextOutputSchema"
+            ]
+          },
+          {
+            "file": "apps/web/scripts/seed.ts",
+            "entries": ["summarizeText"],
+            "in": "exampleAgents"
+          }
+        ],
+        "steps": [
+          "Rows a removed example agent left in agent_runs, agent_run_events, prompt_overrides and agent_models are inert data: delete them or leave them"
+        ]
+      }
+    },
+    {
+      "id": "example-agent-research-topic",
+      "kind": "example",
+      "label": "The agentic example agent (tool loop over the knowledge base)",
+      "anchor": "apps/web/src/api/services/agents/examples/research-topic.ts",
+      "paths": [
+        "apps/web/src/api/services/agents/examples/research-topic.ts",
+        "apps/web/src/ui/pages/agents/forms/research-topic.tsx",
+        "apps/web/tests/api/agent-research.test.ts",
+        "apps/web/src/ui/pages/agents/outputs/research-topic.tsx",
+        "apps/web/tests/ui/agent-output-research-topic.test.tsx",
+        "apps/evals/suites/agents/research-topic.eval.ts",
+        "apps/evals/datasets/research-topic.jsonl",
+        "apps/evals/baselines/agents-research-topic.json",
+        "apps/web/tests/agent-recordings/research-topic-onboarding.json"
+      ],
+      "registries": [
+        "apps/web/src/api/services/agents/registry.ts#CORE_AGENTS",
+        "apps/web/src/api/services/agents/registry.ts#AGENT_PROMPTS",
+        "packages/shared/src/ai/example-agents.ts#CORE_AGENT_KEYS",
+        "apps/web/src/ui/pages/agents/forms/index.ts#CORE_AGENT_FORMS",
+        "apps/web/src/ui/pages/agents/outputs/index.ts#AGENT_OUTPUTS",
+        "apps/web/scripts/seed.ts#exampleAgents"
+      ],
+      "requires": {
+        "surfaces": ["feature-knowledge"]
+      },
+      "remove": {
+        "edits": [
+          {
+            "file": "apps/web/src/api/services/agents/registry.ts",
+            "specifiers": ["researchTopicAgent", "researchTopicPrompt"]
+          },
+          {
+            "file": "apps/web/src/api/services/agents/registry.ts",
+            "entries": ["research-topic"],
+            "in": "CORE_AGENTS"
+          },
+          {
+            "file": "apps/web/src/api/services/agents/registry.ts",
+            "entries": ["research-topic"],
+            "in": "AGENT_PROMPTS"
+          },
+          {
+            "file": "packages/shared/src/ai/example-agents.ts",
+            "entries": ["research-topic"],
+            "in": "CORE_AGENT_KEYS"
+          },
+          {
+            "file": "packages/shared/src/ai/example-agents.ts",
+            "from": "// ---- The research agent ----",
+            "to": "export type ResearchTopicOutput ="
+          },
+          {
+            "file": "packages/shared/src/ai/agents.ts",
+            "specifiers": [
+              "RESEARCH_TOPIC_MAX_CHARS",
+              "RESEARCH_TOPIC_MAX_CITATIONS",
+              "ResearchCitation",
+              "ResearchTopicInput",
+              "ResearchTopicOutput",
+              "researchCitationSchema",
+              "researchTopicInputSchema",
+              "researchTopicOutputSchema"
+            ]
+          },
+          {
+            "file": "packages/shared/src/ai/index.ts",
+            "specifiers": [
+              "RESEARCH_TOPIC_MAX_CHARS",
+              "RESEARCH_TOPIC_MAX_CITATIONS",
+              "ResearchCitation",
+              "ResearchTopicInput",
+              "ResearchTopicOutput",
+              "researchCitationSchema",
+              "researchTopicInputSchema",
+              "researchTopicOutputSchema"
+            ]
+          },
+          {
+            "file": "packages/shared/src/index.ts",
+            "specifiers": [
+              "RESEARCH_TOPIC_MAX_CHARS",
+              "RESEARCH_TOPIC_MAX_CITATIONS",
+              "ResearchCitation",
+              "ResearchTopicInput",
+              "ResearchTopicOutput",
+              "researchCitationSchema",
+              "researchTopicInputSchema",
+              "researchTopicOutputSchema"
+            ]
+          },
+          {
+            "file": "apps/web/src/ui/pages/agents/forms/index.ts",
+            "specifiers": ["researchTopicForm"]
+          },
+          {
+            "file": "apps/web/src/ui/pages/agents/forms/index.ts",
+            "entries": ["research-topic"],
+            "in": "CORE_AGENT_FORMS"
+          },
+          {
+            "file": "apps/web/src/ui/pages/agents/outputs/index.ts",
+            "specifiers": ["researchTopicOutput"]
+          },
+          {
+            "file": "apps/web/src/ui/pages/agents/outputs/index.ts",
+            "entries": ["research-topic"],
+            "in": "AGENT_OUTPUTS"
+          },
+          {
+            "file": "apps/web/scripts/seed.ts",
+            "specifiers": ["researchTopicInputSchema", "researchTopicOutputSchema"]
+          },
+          {
+            "file": "apps/web/scripts/seed.ts",
+            "entries": ["researchTopic"],
+            "in": "exampleAgents"
+          }
+        ],
+        "steps": [
+          "Rows a removed example agent left in agent_runs, agent_run_events, prompt_overrides and agent_models are inert data: delete them or leave them"
+        ]
+      }
+    },
+    {
+      "id": "example-agent-triage-research",
+      "kind": "example",
+      "label": "The decisions example agent (ctx.decide screen, triage and escalation)",
+      "anchor": "apps/web/src/api/services/agents/examples/triage-research.ts",
+      "paths": [
+        "apps/web/src/api/services/agents/examples/triage-research.ts",
+        "apps/web/src/ui/pages/agents/outputs/triage-research.tsx",
+        "apps/web/tests/api/agent-triage-research.test.ts",
+        "apps/web/tests/api/agent-replay.test.ts",
+        "apps/evals/suites/agents/triage-research.eval.ts",
+        "apps/evals/datasets/triage-research.jsonl"
+      ],
+      "registries": [
+        "apps/web/src/api/services/agents/registry.ts#CORE_AGENTS",
+        "apps/web/src/api/services/agents/registry.ts#AGENT_PROMPTS",
+        "packages/shared/src/ai/example-agents.ts#CORE_AGENT_KEYS",
+        "apps/web/src/ui/pages/agents/outputs/index.ts#AGENT_OUTPUTS"
+      ],
+      "requires": {
+        "surfaces": ["example-agent-research-topic"]
+      },
+      "remove": {
+        "edits": [
+          {
+            "file": "apps/web/src/api/services/agents/registry.ts",
+            "specifiers": ["triageResearchAgent", "triageResearchPrompt"]
+          },
+          {
+            "file": "apps/web/src/api/services/agents/registry.ts",
+            "entries": ["triage-research"],
+            "in": "CORE_AGENTS"
+          },
+          {
+            "file": "apps/web/src/api/services/agents/registry.ts",
+            "entries": ["triage-research"],
+            "in": "AGENT_PROMPTS"
+          },
+          {
+            "file": "packages/shared/src/ai/example-agents.ts",
+            "entries": ["triage-research"],
+            "in": "CORE_AGENT_KEYS"
+          },
+          {
+            "file": "packages/shared/src/ai/example-agents.ts",
+            "from": "// ---- The decisions example agent ----",
+            "to": "export type TriageResearchOutput ="
+          },
+          {
+            "file": "packages/shared/src/ai/agents.ts",
+            "specifiers": [
+              "TRIAGE_RESEARCH_MAX_CHARS",
+              "TRIAGE_ROUTES",
+              "TriageResearchInput",
+              "TriageResearchOutput",
+              "triageResearchInputSchema",
+              "triageResearchOutputSchema"
+            ]
+          },
+          {
+            "file": "packages/shared/src/ai/index.ts",
+            "specifiers": [
+              "TRIAGE_RESEARCH_MAX_CHARS",
+              "TRIAGE_ROUTES",
+              "TriageResearchInput",
+              "TriageResearchOutput",
+              "triageResearchInputSchema",
+              "triageResearchOutputSchema"
+            ]
+          },
+          {
+            "file": "packages/shared/src/index.ts",
+            "specifiers": [
+              "TRIAGE_RESEARCH_MAX_CHARS",
+              "TRIAGE_ROUTES",
+              "TriageResearchInput",
+              "TriageResearchOutput",
+              "triageResearchInputSchema",
+              "triageResearchOutputSchema"
+            ]
+          },
+          {
+            "file": "apps/web/src/ui/pages/agents/outputs/index.ts",
+            "specifiers": ["triageResearchOutput"]
+          },
+          {
+            "file": "apps/web/src/ui/pages/agents/outputs/index.ts",
+            "entries": ["triage-research"],
+            "in": "AGENT_OUTPUTS"
+          }
+        ],
+        "steps": [
+          "Rows a removed example agent left in agent_runs, agent_run_events, prompt_overrides and agent_models are inert data: delete them or leave them"
+        ]
+      }
+    },
+    {
+      "id": "example-feature",
+      "kind": "plugin",
+      "label": "The example-feature reference plugin (flag, notes table, route, agent tool, CLI)",
+      "anchor": "packages/plugin-example-feature/plugin.json",
+      "package": "@rocketflare/plugin-example-feature",
+      "paths": [
+        "packages/plugin-example-feature/**",
+        "apps/web/src/plugins/example-feature/**",
+        "apps/cli/src/plugins/example-feature/**",
+        ".claude/skills/example-feature/**"
+      ],
+      "registries": [
+        "packages/shared/src/plugins/index.ts",
+        "apps/web/src/plugins/server.ts",
+        "apps/web/src/plugins/ui.ts",
+        "apps/web/src/plugins/schema.ts",
+        "apps/cli/src/plugins/index.ts"
+      ],
+      "source": {
+        "repo": "https://github.com/rocketflare-dev/rocketflare.git",
+        "subdir": "",
+        "version": "0.52.3",
+        "commit": null
+      },
+      "installedAt": "2026-09-16",
+      "minKit": "0.8.0",
+      "requires": {
+        "surfaces": [],
+        "plugins": []
+      },
+      "history": []
+    },
+    {
+      "id": "example-cli-commands",
+      "kind": "example",
+      "label": "The members / keys / activity CLI commands registered in cli.ts (the read-list pattern; the commands themselves are the kit’s)",
+      "anchor": "apps/cli/tests/example-commands.test.ts",
+      "paths": ["apps/cli/tests/example-commands.test.ts"],
+      "registries": ["apps/cli/src/cli.ts"],
+      "remove": {
+        "edits": [
+          {
+            "file": "apps/cli/src/cli.ts",
+            "specifiers": ["runMembersList", "runKeysList", "runActivityList"]
+          },
+          {
+            "file": "apps/cli/src/cli.ts",
+            "statements": ["members", "keys", "activity"]
+          }
+        ]
+      }
+    },
+    {
+      "id": "example-hr",
+      "kind": "example",
+      "label": "The example HR app domain (leave requests, an approval event, an HR-only knowledge source)",
+      "anchor": "apps/web/src/example-hr/index.ts",
+      "paths": [
+        "apps/web/src/example-hr/**",
+        "packages/shared/src/example-hr/**",
+        "apps/web/tests/example-hr/**"
+      ],
+      "registries": [
+        "apps/web/src/app.ts",
+        "apps/web/src/app-ui.ts",
+        "apps/web/src/app-schema.ts",
+        "packages/shared/src/app.ts"
+      ],
+      "requires": {
+        "surfaces": ["feature-knowledge"]
+      },
+      "remove": {
+        "edits": [
+          {
+            "file": "apps/web/src/app.ts",
+            "specifiers": ["exampleHr"]
+          },
+          {
+            "file": "apps/web/src/app.ts",
+            "entries": ["exampleHr"],
+            "in": "APP_DOMAINS"
+          },
+          {
+            "file": "apps/web/src/app-ui.ts",
+            "specifiers": ["exampleHrUi"]
+          },
+          {
+            "file": "apps/web/src/app-ui.ts",
+            "entries": ["exampleHrUi"],
+            "in": "APP_DOMAIN_UIS"
+          },
+          {
+            "file": "apps/web/src/app-schema.ts",
+            "lines": ["export * from './example-hr/db/schema'"]
+          },
+          {
+            "file": "packages/shared/src/app.ts",
+            "specifiers": ["exampleHrShared"]
+          },
+          {
+            "file": "packages/shared/src/app.ts",
+            "entries": ["exampleHrShared"],
+            "in": "SHARED_DOMAINS"
+          }
+        ],
+        "run": ["node packages/kit-tools/bin/unit-doors.mjs"]
+      }
+    },
+    {
+      "id": "example-sales",
+      "kind": "example",
+      "label": "The example sales app domain (leads, a public.ts call into HR, a two-domain agent run)",
+      "anchor": "apps/web/src/example-sales/index.ts",
+      "paths": [
+        "apps/web/src/example-sales/**",
+        "packages/shared/src/example-sales/**",
+        "apps/cli/src/example-sales/**",
+        "apps/web/tests/example-sales/**"
+      ],
+      "registries": [
+        "apps/web/src/app.ts",
+        "apps/web/src/app-ui.ts",
+        "apps/web/src/app-schema.ts",
+        "packages/shared/src/app.ts",
+        "apps/cli/src/app.ts"
+      ],
+      "requires": {
+        "surfaces": ["example-hr"]
+      },
+      "remove": {
+        "edits": [
+          {
+            "file": "apps/web/src/app.ts",
+            "specifiers": ["exampleSales"]
+          },
+          {
+            "file": "apps/web/src/app.ts",
+            "entries": ["exampleSales"],
+            "in": "APP_DOMAINS"
+          },
+          {
+            "file": "apps/web/src/app-ui.ts",
+            "specifiers": ["exampleSalesUi"]
+          },
+          {
+            "file": "apps/web/src/app-ui.ts",
+            "entries": ["exampleSalesUi"],
+            "in": "APP_DOMAIN_UIS"
+          },
+          {
+            "file": "apps/web/src/app-schema.ts",
+            "lines": ["export * from './example-sales/db/schema'"]
+          },
+          {
+            "file": "packages/shared/src/app.ts",
+            "specifiers": ["exampleSalesShared"]
+          },
+          {
+            "file": "packages/shared/src/app.ts",
+            "entries": ["exampleSalesShared"],
+            "in": "SHARED_DOMAINS"
+          },
+          {
+            "file": "apps/cli/src/app.ts",
+            "specifiers": ["exampleSalesCli"]
+          },
+          {
+            "file": "apps/cli/src/app.ts",
+            "entries": ["exampleSalesCli"],
+            "in": "APP_COMMANDS"
+          }
+        ],
+        "run": ["node packages/kit-tools/bin/unit-doors.mjs"]
+      }
+    },
+    {
+      "id": "feature-chat",
+      "kind": "optional-feature",
+      "label": "Streamed chat (conversations, SSE, the chat page)",
+      "anchor": "apps/web/src/ui/pages/chat/ChatPage.tsx",
+      "paths": [
+        "apps/web/src/ui/pages/chat/**",
+        "apps/web/src/api/routes/chat.ts",
+        "apps/web/tests/ui/chat-page.test.tsx",
+        "apps/web/tests/ui/home-chat.test.tsx",
+        "apps/web/tests/api/schema-relations-chat.test.ts"
+      ],
+      "registries": [
+        "apps/web/src/kit.ts#kitUnits",
+        "apps/web/src/db/schema/index.ts",
+        "apps/web/src/db/schema/relations.ts",
+        "apps/web/src/api/index.ts",
+        "apps/web/src/ui/App.tsx",
+        "apps/web/src/ui/nav.ts#NAV",
+        "apps/web/src/ui/pages/home-sections.ts#HOME_SECTIONS"
+      ],
+      "remove": {
+        "edits": [
+          {
+            "file": "apps/web/src/kit.ts",
+            "specifiers": ["kitChatUnit"]
+          },
+          {
+            "file": "apps/web/src/kit.ts",
+            "entries": ["kitChatUnit"],
+            "in": "kitUnits"
+          },
+          {
+            "file": "apps/web/src/db/schema/index.ts",
+            "lines": ["export * from '@rocketflare/kit-ai/chat/schema'"]
+          },
+          {
+            "file": "apps/web/src/db/schema/relations.ts",
+            "specifiers": ["chatUserRelations", "chatTenantRelations"]
+          },
+          {
+            "file": "apps/web/src/db/schema/relations.ts",
+            "lines": ["...chatUserRelations(helpers),", "...chatTenantRelations(helpers),"]
+          },
+          {
+            "file": "apps/web/src/api/index.ts",
+            "specifiers": ["chatRouter", "aguiRouter"]
+          },
+          {
+            "file": "apps/web/src/api/index.ts",
+            "entries": ["/api/chat", "/api/agui"],
+            "in": "mounts"
+          },
+          {
+            "file": "apps/web/src/ui/App.tsx",
+            "statements": ["ChatPage"]
+          },
+          {
+            "file": "apps/web/src/ui/App.tsx",
+            "routes": ["/chat/:conversationId?"]
+          },
+          {
+            "file": "apps/web/src/ui/nav.ts",
+            "entries": ["KIT_NAV.chat"],
+            "in": "items"
+          },
+          {
+            "file": "apps/web/src/ui/pages/home-sections.ts",
+            "entries": ["chat"],
+            "in": "HOME_SECTIONS"
+          }
+        ],
+        "tables": ["conversations", "messages"],
+        "steps": [
+          "Remove CHAT_KNOWLEDGE_TOOLS, CHAT_HISTORY_MAX_CHARS, CHAT_TENANT_DAILY_COST_USD and CHAT_USER_DAILY_COST_USD from both tomls and .dev.vars if you set them: nothing reads them now"
+        ]
+      }
+    },
+    {
+      "id": "feature-agents",
+      "kind": "optional-feature",
+      "label": "The agent runtime (workflow, runs, run pages)",
+      "anchor": "apps/web/src/ui/pages/agents/AgentsPage.tsx",
+      "paths": [
+        "apps/web/src/ui/pages/agents/**",
+        "apps/web/src/api/routes/agents.ts",
+        "apps/web/src/api/routes/agents-audit.ts",
+        "apps/web/src/api/routes/agents-autonomy.ts",
+        "apps/web/tests/ui/home-runs.test.tsx",
+        "apps/web/tests/ui/agents-page.test.tsx",
+        "apps/web/tests/ui/run-page.test.tsx",
+        "apps/web/tests/ui/run-agent-modal.test.tsx",
+        "apps/web/tests/ui/run-agent-modal-callers.test.tsx",
+        "apps/web/scripts/agent-replay.ts",
+        "apps/web/tests/config/agent-replay-script.test.ts",
+        ".claude/skills/rf-agent-replay/**"
+      ],
+      "registries": [
+        "apps/web/src/kit.ts#kitUnits",
+        "apps/web/src/api/index.ts",
+        "apps/web/src/ui/App.tsx",
+        "apps/web/src/ui/nav.ts#NAV",
+        "apps/web/src/ui/pages/home-sections.ts#HOME_SECTIONS"
+      ]
+    },
+    {
+      "id": "feature-knowledge",
+      "kind": "optional-feature",
+      "label": "Documents, ingestion and hybrid search",
+      "anchor": "apps/web/src/ui/pages/documents/DocumentsPage.tsx",
+      "paths": [
+        "apps/web/src/ui/pages/documents/**",
+        "apps/web/src/ui/pages/knowledge/**",
+        "apps/web/src/api/routes/ai-documents.ts",
+        "apps/web/src/api/routes/knowledge.ts",
+        "apps/web/tests/ui/documents-page.test.tsx",
+        "apps/web/tests/ui/home-documents.test.tsx",
+        "apps/web/tests/ui/document-view.test.tsx",
+        "apps/web/tests/ui/search-page.test.tsx",
+        "apps/web/tests/ui/knowledge-browse.test.tsx",
+        "apps/web/tests/ui/knowledge-review.test.tsx",
+        "apps/web/tests/ui/knowledge-entity-page.test.tsx",
+        "apps/web/tests/api/schema-relations-knowledge.test.ts"
+      ],
+      "registries": [
+        "apps/web/src/kit.ts#kitUnits",
+        "apps/web/src/db/schema/index.ts",
+        "apps/web/src/db/schema/relations.ts",
+        "apps/web/src/api/index.ts",
+        "apps/web/src/ui/App.tsx",
+        "apps/web/src/ui/nav.ts#NAV",
+        "apps/web/src/ui/pages/home-sections.ts#HOME_SECTIONS",
+        "apps/cli/src/cli.ts"
+      ],
+      "remove": {
+        "edits": [
+          {
+            "file": "apps/web/src/kit.ts",
+            "specifiers": ["kitKnowledgeUnit"]
+          },
+          {
+            "file": "apps/web/src/kit.ts",
+            "entries": ["kitKnowledgeUnit"],
+            "in": "kitUnits"
+          },
+          {
+            "file": "apps/web/src/db/schema/index.ts",
+            "lines": ["export * from '@rocketflare/kit-ai/knowledge/schema'"]
+          },
+          {
+            "file": "apps/web/src/db/schema/relations.ts",
+            "specifiers": ["knowledgeUserRelations", "knowledgeTenantRelations"]
+          },
+          {
+            "file": "apps/web/src/db/schema/relations.ts",
+            "lines": [
+              "...knowledgeUserRelations(helpers),",
+              "...knowledgeTenantRelations(helpers),"
+            ]
+          },
+          {
+            "file": "apps/web/src/api/index.ts",
+            "specifiers": ["aiDocumentsRouter", "knowledgeRouter"]
+          },
+          {
+            "file": "apps/web/src/api/index.ts",
+            "entries": ["/api/ai/documents", "/api/knowledge"],
+            "in": "mounts"
+          },
+          {
+            "file": "apps/web/src/ui/App.tsx",
+            "statements": ["DocumentsPage", "SearchPage", "DocumentViewPage", "EntityPage"]
+          },
+          {
+            "file": "apps/web/src/ui/App.tsx",
+            "routes": [
+              "/documents",
+              "/documents/:documentId",
+              "/knowledge/entities/:type/:id",
+              "/search"
+            ]
+          },
+          {
+            "file": "apps/web/src/ui/nav.ts",
+            "entries": ["KIT_NAV.knowledge", "KIT_NAV.search"],
+            "in": "items"
+          },
+          {
+            "file": "apps/web/src/ui/pages/home-sections.ts",
+            "entries": ["knowledge"],
+            "in": "HOME_SECTIONS"
+          },
+          {
+            "file": "apps/cli/src/cli.ts",
+            "statements": ["docs", "facts"]
+          },
+          {
+            "file": "apps/cli/src/cli.ts",
+            "from": "for (const [verb, help] of [",
+            "to": "}"
+          }
+        ],
+        "tables": [
+          "chunks",
+          "document_groups",
+          "documents",
+          "knowledge_entities",
+          "knowledge_facts",
+          "knowledge_value_judgements"
+        ],
+        "steps": [
+          "Remove KNOWLEDGE_TENANT_DAILY_COST_USD, RERANK_MIN_SCORE and RERANK_CANDIDATES from both tomls and .dev.vars if you set them: nothing reads them now"
+        ]
+      }
+    },
+    {
+      "id": "feature-evals",
+      "kind": "optional-feature",
+      "label": "Developer-run eval suites (apps/evals, pnpm eval, the rf-evals skill)",
+      "anchor": "apps/evals/vitest.config.ts",
+      "paths": ["apps/evals/**", ".claude/skills/rf-evals/**", "docs/EVALS.md"],
+      "registries": ["package.json#eval", "pnpm-workspace.yaml"]
+    },
+    {
+      "id": "demo-seed",
+      "kind": "example",
+      "label": "The --demo block of the seed script",
+      "anchor": "apps/web/scripts/seed.ts",
+      "paths": ["apps/web/scripts/seed.ts"],
+      "registries": [],
+      "remove": {
+        "keep": "the --demo workspace that apps/web/scripts/seed.ts runs is kit-tools’ (`@rocketflare/kit-tools/seed/seed`) (its embeddings come from the kit’s deterministic embedder, which the test harness uses too); the example agents and domains you remove take their demo data with them"
+      }
+    },
+    {
+      "id": "threat-model",
+      "kind": "example",
+      "label": "The threat model the security audit reads (yours to rewrite; also manual, so an upgrade only shows the kit's diff)",
+      "anchor": "docs/THREAT-MODEL.md",
+      "paths": ["docs/THREAT-MODEL.md"],
+      "registries": [],
+      "remove": {
+        "keep": "rewrite docs/THREAT-MODEL.md for your app rather than deleting it: /rf-security reads it"
+      }
+    }
+  ],
+  "neverPort": [
+    "LICENSE",
+    "LICENSES/**",
+    "SECURITY.md",
+    "pnpm-lock.yaml",
+    "CHANGELOG.md",
+    "docs/ADAPTING.md",
+    ".claude/skills/rf-adapt/**",
+    "packages/kit-tools/bin/rename.mjs",
+    "apps/web/wrangler.toml",
+    "apps/web/wrangler.staging.toml",
+    "apps/web/.dev.vars.example",
+    "apps/web/.env.test",
+    "apps/web/migrations/**",
+    "apps/web/src/ui/public/**",
+    ".rocketflare.json"
+  ],
+  "$kitOnly": "What is true of the kit repository and of nothing made from it. The kit's OWN tests (its release notes and version chain, the release and rename machinery, the maintainer hooks, the plugin CI plugin repositories call from here, this file's kit-state invariants, and the tests of the kit's tooling — scripts/** and the rf-security runner, which a copy runs but receives already tested — docs/CONCEPTS.md §13), the kit's OWN workflows (kit.yml, plugin-ci.yml, notify-plugins.yml), its maintainer scripts (the release cutter, the porting-note and release-site nudges, the default-plugins CI helper, the curl installer) and its project files (CONTRIBUTING.md, CODE_OF_CONDUCT.md). `packages/kit-tools/bin/rename.mjs` deletes every file under these globs when a copy is born, unwires their vitest project (`kit-only`), drops every package.json script and `.claude/settings.json` hook that names one; `pnpm kit:upgrade` never ports one (it also honours the TARGET kit's list); and `apps/web/tests/config/kit-manifest.test.ts` fails a copy that carries one. `apps/web/tests/kit-only/**` is also the built-in floor (`KIT_ONLY_PATHS` in packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs) for a copy whose manifest predates this key.",
+  "kitOnly": [
+    "apps/web/tests/kit-only/**",
+    "docs/plans/**",
+    "apps/evals/datasets/kit-only/**",
+    "docs/research/**",
+    ".github/workflows/kit.yml",
+    ".github/workflows/plugin-ci.yml",
+    ".github/workflows/plugin-matrix.yml",
+    "scripts/release.mjs",
+    "scripts/release.d.mts",
+    "scripts/plugin-matrix.mjs",
+    "scripts/plugin-matrix.d.mts",
+    "scripts/replant.mjs",
+    "scripts/replant.d.mts",
+    "scripts/replant/**",
+    "scripts/lib/replant-entity-types.mjs",
+    "scripts/lib/replant-entity-types.d.mts",
+    "scripts/codemod/**",
+    "scripts/lib/test-homes.mjs",
+    "scripts/lib/test-homes.json",
+    "scripts/kit-boundaries.mjs",
+    "scripts/kit-boundaries-baseline.txt",
+    "scripts/kit-boundaries-bindings-baseline.txt",
+    "scripts/kit-boundaries-contexts-baseline.txt",
+    "scripts/kit-boundaries-internal-baseline.txt",
+    "scripts/lib/kit-boundaries.mjs",
+    "scripts/lib/kit-boundaries.d.mts",
+    "scripts/kit-conformance-baseline.txt",
+    "scripts/lib/kit-conformance.mjs",
+    "scripts/lib/kit-conformance.d.mts",
+    "scripts/lib/kit-conformance-contracts.mjs",
+    "scripts/lib/kit-conformance-contracts.d.mts",
+    "scripts/lib/kit-packages.mjs",
+    "scripts/lib/kit-packages.d.mts",
+    "scripts/lib/kit-layout.mjs",
+    "scripts/lib/kit-layout.d.mts",
+    "scripts/kit-thin-pages.mjs",
+    "scripts/kit-thin-pages-baseline.txt",
+    "scripts/lib/kit-thin-pages.mjs",
+    "scripts/lib/kit-thin-pages.d.mts",
+    "scripts/lib/kit-wide-params.mjs",
+    "scripts/lib/kit-wide-params.d.mts",
+    "scripts/lib/kit-host-pairs.mjs",
+    "scripts/lib/kit-host-pairs.d.mts",
+    "scripts/lib/kit-actor-rule.mjs",
+    "scripts/lib/kit-actor-rule.d.mts",
+    "scripts/kit-actor-baseline.txt",
+    "scripts/kit-ledger.mjs",
+    "scripts/kit-manifest.mjs",
+    "scripts/kit-manifest.d.mts",
+    "scripts/lib/ledger-hash.mjs",
+    "scripts/lib/ledger-hash.d.mts",
+    "scripts/lib/ledger-entries.mjs",
+    "scripts/lib/ledger-entries.d.mts",
+    "scripts/lib/ledger-diff.mjs",
+    "scripts/lib/ledger-diff.d.mts",
+    "scripts/lib/ledger-api-table.mjs",
+    "scripts/lib/ledger-api-table.d.mts",
+    "scripts/plugin-api-range.mjs",
+    "scripts/plugin-api-range.d.mts",
+    "docs/ledger/**",
+    "scripts/changelog-nudge.mjs",
+    "scripts/release-site-nudge.mjs",
+    "scripts/lib/nudge-lib.mjs",
+    "scripts/lib/nudge-lib.d.mts",
+    "scripts/default-plugins.mjs",
+    "scripts/default-plugins.d.mts",
+    ".github/ci-plugins.json",
+    "scripts/install.sh",
+    "CONTRIBUTING.md",
+    ".claude/rules/kit-maintainer.md",
+    "CODE_OF_CONDUCT.md",
+    "docs/upgrades/unreleased.md",
+    "docs/upgrades/unreleased/**",
+    "scripts/upgrade.mjs",
+    "scripts/lib/replant.mjs",
+    "scripts/lib/replant.d.mts",
+    "docs/replant/**",
+    "docs/REPLANT.md",
+    ".claude/skills/rf-replant/**"
+  ],
+  "manual": [
+    "README.md",
+    ".claude/settings.json",
+    "package.json",
+    "apps/*/package.json",
+    "packages/*/package.json",
+    ".github/workflows/**",
+    "apps/web/src/brand.ts",
+    "apps/web/src/ui/brand/**",
+    "docs/THREAT-MODEL.md"
+  ],
+  "core": [
+    "apps/web/src/**",
+    "apps/web/tests/**",
+    "apps/web/scripts/**",
+    "apps/web/docker/**",
+    "apps/web/*",
+    "apps/cli/src/**",
+    "apps/cli/tests/**",
+    "apps/cli/*",
+    "packages/shared/src/**",
+    "packages/shared/*",
+    "packages/kit-*/**",
+    "scripts/*",
+    "scripts/lib/*",
+    "docs/*",
+    "docs/upgrades/*",
+    "docs/upgrades/rollups/*",
+    ".claude/rules/*",
+    ".claude/rules/kit/*",
+    ".claude/skills/**",
+    ".github/**",
+    "*"
+  ]
+}
