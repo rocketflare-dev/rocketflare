@@ -37,7 +37,7 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { availableParallelism, tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { COMPOSE_FILE, testPorts } from '../packages/kit-tools/src/gate/internal/test-plan.mjs'
@@ -317,6 +317,16 @@ function cleanEnv() {
   return env
 }
 
+/**
+ * Vitest forks per job. Each gate sizes itself for the whole machine (`apps/web/vitest.config.ts`:
+ * up to 10), and each fork holds its own Postgres pools; three gates doing that at once on one
+ * machine ran a 0.2 s test past its 5 s limit. A CI job has a runner to itself, so here the
+ * machine is split between the jobs running together, never below vitest's own floor of 3.
+ */
+function testWorkers(parallel) {
+  return Math.max(3, Math.floor(Math.min(10, availableParallelism() - 2) / parallel))
+}
+
 const children = new Set()
 
 /**
@@ -547,11 +557,12 @@ async function main() {
     pg,
     keep: opts.keep,
     interrupted: false,
-    env: cleanEnv(),
+    env: { ...cleanEnv(), TEST_MAX_WORKERS: String(testWorkers(opts.parallel)) },
   }
   console.log(
     `· tree: ${dirty ? `HEAD + the working tree (snapshot ${sha.slice(0, 9)})` : `HEAD ${sha.slice(0, 9)}`}` +
-      ` · base ${base.slice(0, 9)} · ${chosen.jobs.length} job(s), ${opts.parallel} at once · logs ${logs}`
+      ` · base ${base.slice(0, 9)} · ${chosen.jobs.length} job(s), ${opts.parallel} at once,` +
+      ` ${run.env.TEST_MAX_WORKERS} test workers each · logs ${logs}`
   )
   for (const s of plan.skipped) console.log(`· not run: ${s.id} — ${s.reason}`)
 

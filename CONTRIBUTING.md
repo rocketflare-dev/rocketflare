@@ -185,7 +185,8 @@ recipes) or `.github/workflows/`, and after a change that made one job fail.
   the pull request into `main`; rebase first when `main` has moved.
 - **Each job** gets its own scratch worktree (`rf-ci-local/<run>/<job>` beside the checkout), its
   own `pnpm install --frozen-lockfile` and its own test database on the shared test server
-  (started when nothing holds :5433/:4433). The `exit` job's copy moves its test ports to
+  (started when nothing holds :5433/:4433). A CI job has a runner to itself; here the jobs share
+  one machine, so each gate's vitest gets its share of the forks (`TEST_MAX_WORKERS`, at least 3). The `exit` job's copy moves its test ports to
   :5743/:4743 and starts its own containers there. Logs go to `$TMPDIR/rf-ci-local-<run>/`.
 - **Cleanup**: each job's worktree, the containers whose compose directory is inside it and the
   databases labelled with its path are removed when it ends, unless `--keep`. It never stops or
