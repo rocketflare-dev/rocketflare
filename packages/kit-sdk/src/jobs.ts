@@ -184,9 +184,20 @@ export interface TenantCronCtx extends CronCtx {
  */
 export function perTenantTask(
   name: string,
-  run: (ctx: TenantCronCtx) => Promise<void>
+  run: (ctx: TenantCronCtx) => Promise<void>,
+  options: PerTenantTaskOptions = {}
 ): ScheduledTask {
-  return iterateTenants(name, ctx => run({ ...cronCtx(ctx), tenantId: ctx.tenantId }))
+  return iterateTenants(name, ctx => run({ ...cronCtx(ctx), tenantId: ctx.tenantId }), options)
+}
+
+/** `perTenantTask`'s options. */
+export interface PerTenantTaskOptions {
+  /**
+   * A feature flag the task belongs to: organisations where it is off are skipped like those where
+   * the unit is off, and the whole task is skipped where the deployment does not ship the flag
+   * (`environmentGated`, not in `FEATURES_ENABLED`). Logged once per tick.
+   */
+  feature?: string
 }
 
 /** Adapt the core `TaskContext`. */

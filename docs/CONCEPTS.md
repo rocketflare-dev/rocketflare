@@ -334,7 +334,12 @@ suites on vitest 4, §9 — never part of the gate).
   (`ScheduledTask` is `PerTenantScheduledTask | AllTenantsScheduledTask`), so a task with neither
   does not compile; only an untyped or cast task can lack it, and the scheduler still refuses such
   a task (`UnitTaskUndeclaredError`, the task's failure) wherever its unit is off for some
-  organisation, since one run cannot be split by organisation; and **its
+  organisation, since one run cannot be split by organisation. A task may also name a feature
+  flag (`ScheduledTask.feature`, `perTenantTask(name, fn, { feature })`): the organisations where
+  it resolves off (no user, as `tenantFeatures`) join `tenantsOff`, and a flag the deployment does
+  not ship (`environmentGated` and not in `FEATURES_ENABLED`, or no such key) skips the whole task;
+  one log line per tick says which (`featureOffTenants`, kit-core `features/internal/features.ts`);
+  and **its
   public mounts refuse once a
   tenant is proved** — the host stamps the unit on `/api/hooks/<id>` and on its public site, and
   `publicCtx(c).requireOn(tenantId)`, `memberCan` and every `provisionFor(…)` method that takes a

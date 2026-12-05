@@ -253,6 +253,7 @@ export type {
   JobInput,
   JobOf,
   JobType,
+  PerTenantTaskOptions,
   ScheduledTask,
   StartAgentRun,
   StartAgentRunInput,

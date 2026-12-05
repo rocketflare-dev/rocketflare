@@ -91,6 +91,7 @@
       "OnceOptions": "f667c253796b",
       "PUBLIC_MOUNT_ROOT": "3dd0eeaa8404",
       "PUBLIC_SITE_PAGE_CSP_HEADER": "dc0d726c5175",
+      "PerTenantTaskOptions": "12fbc7e3c331",
       "PickOptions": "@rocketflare/kit-sdk/ai#PickOptions",
       "PickResult": "@rocketflare/kit-sdk/ai#PickResult",
       "PlatformDocumentInput": "aa5a7fbc59a6",
@@ -1914,6 +1915,7 @@
       "JobInput": "@rocketflare/kit-contracts/plugins/api#JobInput",
       "JobOf": "@rocketflare/kit-contracts/plugins/api#JobOf",
       "JobType": "@rocketflare/kit-contracts/plugins/api#JobType",
+      "PerTenantTaskOptions": "12fbc7e3c331",
       "ScheduledTask": { "hash": "e126ab85701f", "refs": ["kit-core/./jobs/internal/scheduled#AllTenantsScheduledTask","kit-core/./jobs/internal/scheduled#PerTenantScheduledTask"] },
       "StartAgentRun": "@rocketflare/kit-sdk/agent-runs#StartAgentRun",
       "StartAgentRunInput": "@rocketflare/kit-sdk/agent-runs#StartAgentRunInput",
@@ -1922,7 +1924,7 @@
       "backgroundMethods": { "hash": "30e1db22b873", "refs": ["BackgroundMethods","@rocketflare/kit-sdk/types#PluginContext"] },
       "cronCtx": { "hash": "db5ae4eea315", "refs": ["CronCtx","kit-core/./jobs/internal/scheduled#TaskContext"] },
       "jobCtx": { "hash": "eaa3a4cb4b7c", "refs": ["JobCtx","kit-core/./jobs/internal/consumer#JobContext"] },
-      "perTenantTask": { "hash": "a4a2524657f0", "refs": ["ScheduledTask","TenantCronCtx"] }
+      "perTenantTask": { "hash": "5d89c0ee757c", "refs": ["PerTenantTaskOptions","ScheduledTask","TenantCronCtx"] }
     },
     "@rocketflare/kit-sdk/knowledge": {
       "DEFAULT_RESOLVE_MIN_SCORE": "74b9e53c0281",
@@ -4816,8 +4818,8 @@
       "ValidatedJobs": { "hash": "582a9925f318", "refs": ["@rocketflare/kit-contracts/registry/jobs#JobEnvelope","JobsQueue","kit-core/./platform/types#JobContracts","kit-core/./platform/types#JobSendOptions","kit-core/./platform/types#JobSendRequest"] }
     },
     "kit-core/./jobs/internal/scheduled": {
-      "AllTenantsScheduledTask": { "hash": "686409590eeb", "refs": ["TaskContext"] },
-      "PerTenantScheduledTask": { "hash": "004a1e13fa7b", "refs": ["TaskContext"] },
+      "AllTenantsScheduledTask": { "hash": "40e0624cfdb2", "refs": ["TaskContext"] },
+      "PerTenantScheduledTask": { "hash": "9c0b4dc0be9d", "refs": ["TaskContext"] },
       "TaskContext": { "hash": "603284daa844", "refs": ["@rocketflare/kit-contracts/registry/contracts#KitContracts","@rocketflare/kit-contracts/registry/registry#RegisteredBindings","@rocketflare/kit-sdk/types#Actor","@rocketflare/kit-sdk/types#Database","@rocketflare/kit-sdk/types#Logger","kit-core/./config/registry#AppConfig","kit-core/./platform/types#Platform","kit-core/./units/units#CoreUnit"] }
     },
     "kit-core/./observability/internal/context": {

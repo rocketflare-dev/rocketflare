@@ -167,7 +167,10 @@ Response is returned, and there is no `defer` after it. **Never `streamSSE`.**
 | periodic | `[triggers] crons` → a unit's `scheduledTasks`, dispatched over `kit.units` (`packages/kit-core/src/jobs/internal/scheduled.ts`) |
 
 - Cron: each task try/caught, one DB client per run. A plugin declares the TASK, the kit's tomls
-  the EXPRESSION — a task under an expression no toml carries never runs
+  the EXPRESSION — a task under an expression no toml carries never runs. A task behind a feature
+  flag names it (`perTenantTask(name, fn, { feature })`, or `feature` on an `allTenants` task):
+  the kit skips the organisations where it is off, and the whole task where the deployment does
+  not ship it; never check the flag per organisation in the task
 - Missing `JOBS_QUEUE` → `JobsQueueNotConfiguredError`, never a silent inline fallback. The
   **magic-link email stays inline** — a person is waiting on it
 - A job is enqueued AS someone: after auth, `platformOf(c).jobs` stamps every envelope with the
