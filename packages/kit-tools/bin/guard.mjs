@@ -4,17 +4,17 @@
  *
  * - `SessionStart`: about ten lines on what the guard does.
  * - `PreToolUse` (Edit/Write/MultiEdit/NotebookEdit): a generated file is refused, naming the
- *   command that regenerates it; a file of a sealed package (`packages/kit-*`, or an installed
- *   plugin's `packages/plugin-*`) is refused every time, naming the three `pnpm kit:own` commands
- *   for it, unless `.rocketflare.json` `ownership` records the package as patched or ejected, or it
- *   is a plugin package the app wrote itself (no release manifest, no lock row); the first edit to an existing steered scaffold file
- *   in a session is paused once (refused, with the seam that usually fits) and the retry goes
- *   through. An allowed edit's context would reach the model only after the edit landed.
+ *   command that regenerates it. The first edit in a session to a file of a kit package
+ *   (`packages/kit-*`, or an installed plugin's `packages/plugin-*`) is paused once with a note
+ *   (prefer the public API or the scaffold; an upgrade merges the edit; the command that runs the
+ *   package's tests), and the retry goes through; so is the first edit to an existing steered
+ *   scaffold file, with the seam that usually fits. An allowed edit's context would reach the
+ *   model only after the edit landed, which is why a note is a pause.
  * - `PostToolUse` (Edit/Write/MultiEdit): a UI file is linted (`src/design/ui-lint.mjs`) and its
  *   findings are reported as a review, each with its fix.
- * - `Stop`: UI bans still present, sealed files changed through Bash in a package the app does not
- *   own, or `ownership` records without a good reason hold the turn ONCE; reflexes are asked once
- *   and never hold it. `stop_hook_active` is honoured.
+ * - `Stop`: UI bans still present, or `ownership` records without a good reason, hold the turn
+ *   ONCE; package files changed through Bash are a notice; reflexes are asked once and never hold
+ *   it. `stop_hook_active` is honoured.
  *
  * Every decision is in `src/guard/kit-guard-lib.mjs`; the rules are
  * `src/guard/internal/kit-guard-rules.mjs`. The core

@@ -3156,14 +3156,15 @@ has four tiers, checked in this order:
 
 | Tier | Paths | What happens |
 | --- | --- | --- |
-| **generated** | worker types, `docs/plugin-api.md`, the unit doors, the migration journal, `pnpm-lock.yaml`, `release.json`, the lock, the plugin barrels | refused every time, naming the command that regenerates it |
-| **sealed** | every file under `packages/kit-*/` and `packages/plugin-*/`, their `README.md` and `CLAUDE.md` included | refused every time, naming the three `kit:own` commands for the path and the seam that usually fits; silent for a package recorded as patched or ejected, and for an app's copy-out |
+| **generated** | worker types, `docs/plugin-api.md`, the unit doors, the migration journal, `pnpm-lock.yaml`, `release.json` (the kit's and each installed plugin's), the lock, the plugin barrels | refused every time, naming the command that regenerates it |
+| **sealed** (the packages) | every file under `packages/kit-*/` and `packages/plugin-*/`, their `README.md` and `CLAUDE.md` included | the first edit to a path in a session is paused once with a note: prefer the public API or the scaffold (the seam that usually fits), `kit:upgrade` merges the edit, and `TEST_KIT_PACKAGES=<id> pnpm test` runs the package's tests; made again, it goes through. Silent for a package recorded as patched or ejected, and for the app's own plugin |
 | **open** | the examples, Home and its registries, the theme tokens and logo, `docs/design/`, the app's guidance, and every path no rule names | no friction |
-| **steer** | scaffold the kit ships and an app often changes: the Worker entry, `api/index.ts`, the auth routes, the plugin seam files, the kit's route files, `scripts/**`, `apps/web/tests/config/**`, the kit's guidance | the first edit in a session is refused once with the seam that usually fits; made again, it goes through. No record: the file is the app's |
+| **steer** | scaffold the kit ships and an app often changes: the Worker entry, `api/index.ts`, the auth routes, the plugin seam files, the kit's route files, `apps/web/tests/config/**`, the kit's guidance | the first edit in a session is refused once with the seam that usually fits; made again, it goes through. No record: the file is the app's |
 
-At `Stop`, a sealed file changed in the working tree (by any tool, Bash included) in a package the
-app does not own holds the turn once, naming `pnpm kit:verify` and `pnpm kit:own`; so does a
-malformed `ownership` record, a thin reason, or a 0.x `localEdits` key left to convert. The same
+At `Stop`, package files changed in the working tree (by any tool, Bash included) are a notice,
+said once: they are the app's edits, `kit:upgrade` merges them, and it names the command that runs
+their packages' tests; it never holds the turn. A malformed `ownership` record, a thin reason, or
+a 0.x `localEdits` key left to convert holds it once. The same
 hook runs the UI lint (`pnpm design:lint`, `.claude/rules/kit/ui.md`). The core half runs in an
 app (`app != null`) or with `ROCKETFLARE_GUARD=1`; the UI lint wherever the guard is on.
 `guard.enabled: false` in `.rocketflare.json`, or `ROCKETFLARE_GUARD=0`, turns both off. In an app
@@ -3464,7 +3465,7 @@ of the kit at 1.0.0, never in an app. What an app sees of it:
 - **The gate in an app** runs an owned package's host tests even for units the app removed
   (13.6).
 - **The guard** is Claude Code only: an editor, a terminal or another agent never sees it, and
-  `kit:verify` in the gate is what holds the seal for them. An edit made through Bash is seen only
+  `kit:verify` in the gate is what lists their package edits. An edit made through Bash is seen only
   at `Stop`, through `git status`. The steer pause costs one refused tool call per path per
   session, and an agent that retries without reading the reason passes it. `Stop` reads the whole
   working tree, so in a checkout shared by two sessions one can be held for the other's change.

@@ -1171,7 +1171,7 @@ The tooling a copy keeps: one command per pnpm script (`bin/`, beside `src/`) an
 | `dev/` | 6 | local development: the tunnel and cloudflared, the agent replay and the tool egress report the app’s entries call |
 | `gate/` | 12 | the gate and the test run: its steps, what a change reaches, Biome, the test database per checkout |
 | `gate/internal/` | 2 | kit-internal modules of `gate/` |
-| `guard/` | 2 | the edit guard the agent hooks run: its tiers (generated, sealed, open, steer), rules and the seam advice a sealed refusal gives |
+| `guard/` | 2 | the edit guard the agent hooks run: its tiers (generated, sealed, open, steer), rules and the seam advice the package note gives |
 | `guard/internal/` | 2 | kit-internal modules of `guard/` |
 | `plugins/` | 10 | installing, checking, converting and removing units: the plugin library and its checks (shape, order, surface, dev wiring), turning a tree plugin into a package, the rules a unit’s source keeps (boundaries, binding reads, thin routes and pages), and the examples |
 | `plugins/convert/` | 6 | `pnpm plugin convert`: where each file of a tree plugin goes in its package, what each import becomes, and the plan written before anything is |

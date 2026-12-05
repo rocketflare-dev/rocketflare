@@ -9,14 +9,15 @@
  * - **The UI lint** (`../design/ui-lint.mjs`): findings reported after an edit to a UI file, and
  *   bans still present holding the Stop once. On wherever the guard is enabled, the kit included.
  * - **The core guard** (`./internal/kit-guard-rules.mjs`): a generated file is refused with the
- *   command that regenerates it; a file of a sealed package is refused every time with the three
- *   `pnpm kit:own` commands for it, unless `.rocketflare.json` `ownership` records the package as
- *   patched or ejected; the first edit to a steered scaffold file in a session is paused once with
- *   the seam that usually fits, and the retry goes through. At Stop, a sealed file changed by
- *   other means (Bash) or an ownership record without a good reason holds the turn once. On in a
- *   copy (`app != null`) or with `ROCKETFLARE_GUARD=1`. In an app that has left the kit (every
- *   package ejected, `leftTheKit`) nothing is sealed and no upgrade is taken, so steering stops by
- *   itself; generated files are still refused, as the app's own commands still write them.
+ *   command that regenerates it. The first edit in a session to a file of a kit package (or an
+ *   installed plugin's package) is paused once with a note (prefer the public API or the scaffold;
+ *   an edit here is merged on upgrade; the command that runs the package's tests), and the retry
+ *   goes through; so is the first edit to a steered scaffold file, with the seam that usually fits.
+ *   At Stop, package files changed by other means (Bash) are a notice, never a hold; an ownership
+ *   record without a good reason holds the turn once. On in a copy (`app != null`) or with
+ *   `ROCKETFLARE_GUARD=1`. In an app that has left the kit (every package ejected, `leftTheKit`)
+ *   no upgrade is taken, so steering stops by itself; generated files are still refused, as the
+ *   app's own commands still write them.
  *
  * `guard.enabled: false` in `.rocketflare.json`, or `ROCKETFLARE_GUARD=0`, turns both off.
  */
@@ -35,8 +36,11 @@ import { GUARD_RULES, SEAM_ADVICE, TIER_ORDER } from './internal/kit-guard-rules
 
 const STATE_VERSION = 1
 
-/** Where the seams are described, named in every refusal. */
+/** Where the seams are described, named in every package note. */
 const SEAMS = 'docs/CONCEPTS.md §13'
+
+/** The variable that adds a kit package's own tests to `pnpm test` (`../gate/test-tiers.mjs`). */
+const TESTS_ENV = 'TEST_KIT_PACKAGES'
 
 // ------------------------------------------------------------------ activation
 
@@ -123,33 +127,34 @@ export function seamAdviceFor(rel, advice = SEAM_ADVICE) {
 
 // ------------------------------------------------------------------ the words
 
-/** The sentence after every set of `kit:own` commands: each prints a plan until `--apply`. */
-export const APPLY_LINE = 'Each command prints its plan; add `--apply` to carry it out.'
-
-/** The PreToolUse refusal for a file of a sealed package, every time. */
-export function sealedReason(rel) {
-  const piece = sealedPieceOf(rel)
-  if (!piece) return `${rel} is part of a sealed package.`
-  const { id, file } = piece
-  const advice = seamAdviceFor(rel)
-  const ways = []
-  if (file.startsWith('src/')) {
-    ways.push(`copy the module into your app (\`pnpm kit:own ${id}/${file} copy-out\`)`)
-  }
-  ways.push(
-    `record a patch with a reason (\`pnpm kit:own ${id} patch --reason "…"\`, then edit, then \`pnpm kit:own ${id} patch --save\`)`,
-    `or take the whole package as yours (\`pnpm kit:own ${id} eject --reason "…"\`)`
-  )
-  return [
-    `${rel} is part of the sealed ${id} package: every app has the same bytes, and an upgrade replaces it whole.`,
-    `To change it, choose one: ${ways.join(', ')}. ${APPLY_LINE}`,
-    `First check whether a seam fits (${SEAMS}). ${advice ? advice.instead : ''}`.trimEnd(),
-  ].join('\n')
-}
-
 /** The sentence that ends every pause: the retry goes through. */
 export const RETRY_LINE =
   'If the edit should still stand after this, make it again; it will go through.'
+
+/** The command that runs package `id`'s own tests, which the app's gate leaves out. */
+export const packageTestCommand = id => `${TESTS_ENV}=${id} pnpm test`
+
+/**
+ * The PreToolUse pause for a file of a kit package (or an installed plugin's), said once per path
+ * per session like a steer: prefer the public API or the scaffold; the edit is the app's and is
+ * merged on upgrade; the command that runs the package's tests. The retry goes through.
+ */
+export function packageNote(rel, { repo = null } = {}) {
+  const piece = sealedPieceOf(rel)
+  const id = piece?.id ?? 'this'
+  const advice = seamAdviceFor(rel)
+  const kind = packageKindOf(id) === 'plugin' ? 'plugin package' : 'kit package'
+  const upstream = repo ? ` (${repo.replace(/\.git$/, '')}/issues)` : ''
+  return [
+    `${rel} is in the ${id} ${kind}. Editing it is allowed and needs no record: \`pnpm kit:upgrade\``,
+    "merges the kit's later changes into your version, and keeps yours (listed as held) where the",
+    'two conflict. Before you make this edit:',
+    `  1. Prefer the public API or the scaffold (${SEAMS}).${advice ? ` ${advice.instead}` : ''}`,
+    `  2. The package's own tests do not run in the app's gate: run them with \`${packageTestCommand(id)}\`.`,
+    `A bug in the kit itself is worth reporting upstream${upstream}.`,
+    RETRY_LINE,
+  ].join('\n')
+}
 
 /**
  * The PreToolUse pause for a steer path, said once per path per session. It is a deny on
@@ -188,15 +193,15 @@ export function sessionStartText({ core, left = false }) {
     lines.push(LEFT_THE_KIT_LINE)
   } else if (core) {
     lines.push(
-      'The kit packages (packages/kit-*) and installed plugin packages (packages/plugin-*) are sealed:',
-      'every app has the same bytes, and an edit to one is refused every time (a plugin package the app',
-      'wrote itself is not sealed). Extend them through their seams (unit slots, `@/plugins/api`, theme tokens,',
-      "docs/CONCEPTS.md §13). To change one anyway, `pnpm kit:own` takes a piece as the app's:",
-      '`<package>/<file> copy-out`, `<package> patch --reason "…"` (then edit, then `--save`) or',
-      '`<package> eject --reason "…"`, each recorded in .rocketflare.json `ownership`; `pnpm kit:verify`',
-      "checks the rest. Kit scaffold (the Worker entry, the API shell, the kit routes) is the app's:",
-      'the first edit to one in a session is paused once with the seam that usually fits, and the retry',
-      'goes through. Generated files are refused: the guard names the command that regenerates each one.'
+      'The kit packages (packages/kit-*) and installed plugin packages (packages/plugin-*) are the kit',
+      "release's code. Extend them through their seams first (unit slots, `@rocketflare/kit-sdk`, public",
+      'subpaths, config, theme tokens; docs/CONCEPTS.md §13). An edit to a package file is allowed: the',
+      'first one to a path in a session is paused once with a note, and the retry goes through.',
+      "`pnpm kit:upgrade` merges the kit's later changes into an edited file and holds one that conflicts;",
+      '`pnpm kit:verify` lists the edited and held files; `TEST_KIT_PACKAGES=<package> pnpm test` runs a',
+      "package's own tests, which the app's gate leaves out. Kit scaffold (the Worker entry, the API shell,",
+      "the kit routes) is the app's too, paused once the same way with the seam that usually fits.",
+      'Generated files are refused: the guard names the command that regenerates each one.'
     )
   }
   return lines.join('\n')
@@ -275,11 +280,12 @@ export function parsePorcelain(text) {
 /**
  * PreToolUse for one edited path: `{ kind: 'deny', reason } | null`, and the next state. `exists`
  * is whether the file is already on disk: a NEW file under a steered directory is the app's own,
- * and is left alone. A generated path is always denied; so is a sealed one, unless `ownership`
- * records its package as patched or ejected. A steer path is paused once: the first edit in a
- * session is denied with the seam guidance, and the path is recorded as steered in the returned
- * state, so the retry goes through (the hook must save that state before it answers). `appOwned`
- * answers whether a plugin package is the app's own (unsealed); it is asked only for such a path.
+ * and is left alone. A generated path is always denied. A package path (new or not) and a steer
+ * path are paused once: the first edit in a session is denied with the note (`packageNote`) or the
+ * seam guidance, and the path is recorded as steered in the returned state, so the retry goes
+ * through (the hook must save that state before it answers). A package `ownership` records as
+ * patched or ejected, and a plugin package the app wrote itself (`appOwned`, asked only for such a
+ * path), get no note.
  */
 export function preToolDecision({
   rel,
@@ -294,15 +300,21 @@ export function preToolDecision({
   const { tier, rule } = classifyGuardPath(rel, manifest)
   if (tier === 'generated')
     return { decision: { kind: 'deny', reason: generatedReason(rule, rel) }, state: next }
+  const repo = manifest?.kit?.repo ?? null
   if (tier === 'sealed') {
     const piece = sealedPieceOf(rel)
     if (piece && openPackage(manifest, piece.id, appOwned)) return { decision: null, state: next }
-    return { decision: { kind: 'deny', reason: sealedReason(rel) }, state: next }
+    if (next.steered.includes(rel)) return { decision: null, state: next }
+    next.steered.push(rel)
+    return {
+      decision: { kind: 'deny', reason: packageNote(rel, { repo }), steer: true },
+      state: next,
+    }
   }
   if (tier !== 'steer' || !exists || settings.left) return { decision: null, state: next }
   if (next.steered.includes(rel)) return { decision: null, state: next }
   next.steered.push(rel)
-  const reason = steerGuidance(rule, rel, { repo: manifest?.kit?.repo ?? null })
+  const reason = steerGuidance(rule, rel, { repo })
   return { decision: { kind: 'deny', reason, steer: true }, state: next }
 }
 
@@ -320,10 +332,11 @@ export function postToolDecision({ rel, findings, state, settings }) {
 }
 
 /**
- * The core half of the Stop check: `{ text, keys }`, `text` null when there is nothing to ask.
+ * The core half of the Stop check: `{ text, keys, notice, noticeKeys }`. `text` (null when there
+ * is nothing to ask) holds the turn; `notice` (null when there is nothing to say) never does.
  *
- * - A sealed package file changed in this tree (modified, added, deleted) whose package
- *   `ownership` does not open: name it, and the ways out `pnpm kit:verify` prints.
+ * - Kit package files changed in this tree (modified, added, deleted): a notice naming them, that
+ *   an upgrade merges them, and the command that runs their packages' tests.
  * - An `ownership` record that is malformed, or a patch or eject whose reason does not say what
  *   and why: name it, and ask for the reason.
  * - A `localEdits` key still present: `pnpm kit:own` converts it.
@@ -331,25 +344,23 @@ export function postToolDecision({ rel, findings, state, settings }) {
 export function coreStopProblems(changes, manifest, appOwned = NO_APP_PLUGINS) {
   const keys = []
   const sections = []
-  const sealed = []
+  const edited = []
   for (const { status, path } of changes) {
     if (status === '!!') continue
     const piece = sealedPieceOf(path)
     if (!piece || openPackage(manifest, piece.id, appOwned)) continue
     if (classifyGuardPath(path, manifest).tier !== 'sealed') continue
-    sealed.push(path)
-    keys.push(`sealed:${path}`)
+    edited.push(path)
   }
-  if (sealed.length > 0) {
-    const ids = [...new Set(sealed.map(p => sealedPieceOf(p)?.id))]
-    sections.push(
-      [
-        'Sealed package files changed in this tree, in packages .rocketflare.json `ownership` does not open:',
-        ...sealed.map(p => `  ${p}`),
-        `Run \`pnpm kit:verify\`: it names the ways out for each (${ids.join(', ')}). Undo the change, or take`,
-        "the piece as the app's with `pnpm kit:own` (copy-out, patch or eject) and show the record to the person.",
-      ].join('\n')
-    )
+  let notice = null
+  if (edited.length > 0) {
+    const ids = [...new Set(edited.map(p => sealedPieceOf(p)?.id))]
+    notice = [
+      'Kit package files changed in this tree:',
+      ...edited.map(p => `  ${p}`),
+      "They are the app's edits: `pnpm kit:upgrade` merges the kit's later changes into each, and",
+      `\`pnpm kit:verify\` lists them. Their packages' own tests are not in the gate: \`${packageTestCommand(ids.join(','))}\`.`,
+    ].join('\n')
   }
   const ownership = manifest?.ownership
   const records = []
@@ -379,17 +390,22 @@ export function coreStopProblems(changes, manifest, appOwned = NO_APP_PLUGINS) {
       '.rocketflare.json still has `localEdits`, which the kit no longer reads: run `pnpm kit:own` to see it converted to `ownership`, then `pnpm kit:own --apply`.'
     )
   }
-  return { text: sections.length ? sections.join('\n\n') : null, keys }
+  return {
+    text: sections.length ? sections.join('\n\n') : null,
+    keys,
+    notice,
+    noticeKeys: edited.map(p => `package:${p}`),
+  }
 }
 
 /**
  * Stop: `{ block: reason | null, notice: text | null }` and the next state.
  *
  * - UI bans in changed files hold the Stop once (for a given set of bans).
- * - Sealed package files changed in this tree (through Bash, which the PreToolUse refusal never
- *   sees) in a package `ownership` does not open, and `ownership` records with no good reason,
- *   hold it once (for a given set), asking the agent to choose a way out or write the reason and
- *   show it to the person.
+ * - `ownership` records with no good reason hold it once (for a given set), asking the agent to
+ *   write the reason and show it to the person.
+ * - Kit package files changed in this tree (through Bash, which the PreToolUse note never sees)
+ *   never hold it: they are said once (for a given set), beside a block or as a notice.
  * - Reflexes never hold it: they are asked once — inside a block that happens anyway, or as a
  *   notice in the transcript.
  */
@@ -420,6 +436,7 @@ export function stopDecision({
     )
   }
 
+  const notices = []
   if (settings.core) {
     const core = coreStopProblems(changes, manifest, appOwned)
     const coreFp = fingerprint(core.keys)
@@ -427,18 +444,27 @@ export function stopDecision({
       next.stopBlocked.push(`core\n${coreFp}`)
       parts.push(core.text)
     }
+    const packagesFp = `packages\n${fingerprint(core.noticeKeys)}`
+    if (core.notice && !next.reflexAsked.includes(packagesFp)) {
+      next.reflexAsked.push(packagesFp)
+      notices.push(core.notice)
+    }
   }
 
   const reflexFp = fingerprint(reflexes.map(findingKey))
-  let notice = null
   if (reflexes.length > 0 && !next.reflexAsked.includes(reflexFp)) {
     next.reflexAsked.push(reflexFp)
-    const text = [
-      `Design notes on files changed here (${reflexes.length}) — does the brief earn each one?`,
-      ...reflexes.map(f => `  ${f.file}:${f.line} ${f.rule}: ${f.message}`),
-    ].join('\n')
-    if (parts.length > 0) parts.push(`${text}\n(A question, not a blocker.)`)
-    else notice = text
+    notices.push(
+      [
+        `Design notes on files changed here (${reflexes.length}) — does the brief earn each one?`,
+        ...reflexes.map(f => `  ${f.file}:${f.line} ${f.rule}: ${f.message}`),
+      ].join('\n')
+    )
+  }
+  let notice = null
+  if (notices.length > 0) {
+    if (parts.length > 0) parts.push(`${notices.join('\n\n')}\n(Not a blocker.)`)
+    else notice = notices.join('\n\n')
   }
 
   return { block: parts.length > 0 ? parts.join('\n\n') : null, notice, state: next }

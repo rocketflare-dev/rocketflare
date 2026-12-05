@@ -35,7 +35,7 @@ rules (Node APIs, the driver seam, theme and class names) leave it out by name.
 | `design/` | the UI and brand tools: the design lint, contrast, the design documents and their renderer, a brand being tried, the page identity, the UI build report |
 | `dev/` | local development: the tunnel and cloudflared, the agent replay and the tool egress report the app’s entries call |
 | `gate/` | the gate and the test run: its steps, what a change reaches, Biome, the test database per checkout |
-| `guard/` | the edit guard the agent hooks run: its tiers (generated, sealed, open, steer), rules and the seam advice a sealed refusal gives |
+| `guard/` | the edit guard the agent hooks run: its tiers (generated, sealed, open, steer), rules and the seam advice the package note gives |
 | `plugins/` | installing, checking, converting and removing units: the plugin library and its checks (shape, order, surface, dev wiring), turning a tree plugin into a package, the rules a unit’s source keeps (boundaries, binding reads, thin routes and pages), and the examples |
 | `plugins/package/` | a plugin that is a sealed package (a `plugin-<id>` folder under packages/): its release fetched and checked, the plans for add, upgrade and remove, and its export and check |
 | `provision/` | creating what a deployment needs: Cloudflare resources and DNS, Neon, Resend, R2 uploads, tokens and secrets, the toml patches |

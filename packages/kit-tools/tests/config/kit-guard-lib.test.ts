@@ -1,7 +1,7 @@
 /**
  * The guard's decisions (`packages/kit-tools/src/guard/kit-guard-lib.mjs`, rules in
- * `kit-guard-rules.mjs`): which paths are generated, sealed, open or steered; the sealed refusal
- * and when ownership silences it; the steer pause; and when a session's Stop is held. Every case
+ * `kit-guard-rules.mjs`): which paths are generated, package files, open or steered; the package
+ * note and when ownership silences it; the steer pause; and when a session's Stop is held. Every case
  * is built from fixtures (a manifest, a state, a finding list), so the suite never judges the
  * checkout it runs in and travels into every copy. The hook end to end, through stdin, is
  * `kit-guard-hook.test.ts`. The `config` project: no database.
@@ -16,15 +16,14 @@ import {
   SEAM_ADVICE,
 } from '../../src/guard/internal/kit-guard-rules.mjs'
 import {
-  APPLY_LINE,
   classifyGuardPath,
   guardSettings,
   normaliseState,
+  packageNote,
   parsePorcelain,
   postToolDecision,
   preToolDecision,
   RETRY_LINE,
-  sealedReason,
   sessionStartText,
   stateName,
   stopDecision,
@@ -218,40 +217,43 @@ describe('the rules', () => {
   })
 })
 
-describe('PreToolUse: a sealed package', () => {
+describe('PreToolUse: a kit package file', () => {
   const rel = `packages/${CSRF}`
 
-  it('refuses with the three kit:own commands for the path and the seam advice, every time', () => {
+  it('pauses the first edit once with the note, then lets the retry through', () => {
     const first = pre(rel)
     expect(first.decision?.kind).toBe('deny')
-    expect(first.decision?.steer).toBeUndefined()
+    expect(first.decision?.steer).toBe(true)
+    expect(first.state.steered).toContain(rel)
     const text = first.decision?.reason ?? ''
-    expect(text).toBe(sealedReason(rel))
-    expect(text).toContain(
-      `${rel} is part of the sealed kit-core package: every app has the same bytes, and an upgrade replaces it whole.`
-    )
-    expect(text).toContain(`\`pnpm kit:own ${CSRF} copy-out\``)
-    expect(text).toContain(
-      '`pnpm kit:own kit-core patch --reason "…"`, then edit, then `pnpm kit:own kit-core patch --save`'
-    )
-    expect(text).toContain('`pnpm kit:own kit-core eject --reason "…"`')
-    expect(text).toContain(APPLY_LINE)
-    expect(text).toContain('First check whether a seam fits (docs/CONCEPTS.md §13).')
-    // The middleware advice, moved from the old steer rule, looked up by the path.
+    expect(text).toBe(packageNote(rel, { repo: COPY.kit.repo }))
+    expect(text).toContain(`${rel} is in the kit-core kit package. Editing it is allowed`)
+    expect(text).toContain("`pnpm kit:upgrade`\nmerges the kit's later changes into your version")
+    expect(text).toContain('Prefer the public API or the scaffold (docs/CONCEPTS.md §13).')
+    // The middleware advice, looked up by the path.
     expect(text).toContain('the third element of a `ServerPlugin.mounts` entry')
-    // A second attempt is refused again: no state lets it through.
-    expect(pre(rel, COPY, first.state).decision?.kind).toBe('deny')
+    expect(text).toContain('`TEST_KIT_PACKAGES=kit-core pnpm test`')
+    expect(text).toContain('https://github.com/x/kit/issues')
+    expect(text).toContain(RETRY_LINE)
+    expect(text).not.toContain('kit:own')
+    expect(text).not.toContain('sealed')
+    // The retry goes through; so does every later edit to the path in this session.
+    expect(pre(rel, COPY, first.state).decision).toBeNull()
+    // A new file in a package is noted too: it is a package edit.
+    expect(pre('packages/kit-core/src/new.ts', COPY, null, false).decision?.steer).toBe(true)
   })
 
-  it('names no copy-out for a file outside src/, and the general advice where no specific one fits', () => {
-    const text = sealedReason('packages/kit-mcp/CLAUDE.md')
-    expect(text).not.toContain('copy-out')
-    expect(text).toContain('`pnpm kit:own kit-mcp eject --reason "…"`')
+  it('gives the general advice where no specific one fits, and names a plugin package as one', () => {
+    const text = packageNote('packages/kit-mcp/CLAUDE.md')
     expect(text).toContain("The package's own seams")
-    expect(sealedReason('packages/kit-ui/src/styles/kit.css')).toContain('theme.css')
+    expect(text).toContain('`TEST_KIT_PACKAGES=kit-mcp pnpm test`')
+    expect(packageNote('packages/kit-ui/src/styles/kit.css')).toContain('theme.css')
+    expect(packageNote('packages/plugin-orders/src/server.ts')).toContain(
+      'in the plugin-orders plugin package'
+    )
   })
 
-  it('is silent for a package opened for a patch, or ejected; a copy-out record keeps it sealed', () => {
+  it('is silent for a package opened for a patch, or ejected; a copy-out record leaves the note', () => {
     expect(
       pre(
         rel,
@@ -268,16 +270,16 @@ describe('PreToolUse: a sealed package', () => {
         since: '1.0.0',
       },
     })
-    expect(pre(rel, copied).decision?.kind).toBe('deny')
+    expect(pre(rel, copied).decision?.steer).toBe(true)
     // The app's copy is the app's own file.
     expect(pre('apps/web/src/own/kit-core/http/middleware/csrf.ts', copied).decision).toBeNull()
-    // Another package stays sealed.
+    // Another package still gets the note.
     expect(
       pre(
         'packages/kit-ai/src/x.ts',
         owning({ 'kit-core': { mode: 'eject', reason: REASON, since: '1.0.0' } })
-      ).decision?.kind
-    ).toBe('deny')
+      ).decision?.steer
+    ).toBe(true)
   })
 
   it('is off in the kit repository, unless ROCKETFLARE_GUARD=1 turns it on', () => {
@@ -346,15 +348,18 @@ describe('PreToolUse: scaffold and generated files', () => {
     expect(decision?.reason ?? '').toContain('docs/ADAPTING.md §3')
   })
 
-  it('tells the session about the sealed packages and kit:own, not localEdits', () => {
+  it('tells the session the packages may be edited, merged on upgrade, and how to run their tests', () => {
     const text = sessionStartText({ core: true })
     expect(text).toContain(
-      'packages/kit-*) and installed plugin packages (packages/plugin-*) are sealed'
+      'packages/kit-*) and installed plugin packages (packages/plugin-*) are the kit'
     )
-    expect(text).toContain('pnpm kit:own')
-    expect(text).toContain('`ownership`')
+    expect(text).toContain('An edit to a package file is allowed')
+    expect(text).toContain('`pnpm kit:upgrade` merges')
+    expect(text).toContain('TEST_KIT_PACKAGES=<package> pnpm test')
+    expect(text).not.toContain('sealed')
+    expect(text).not.toContain('kit:own')
     expect(text).not.toContain('localEdits')
-    expect(sessionStartText({ core: false })).not.toContain('kit:own')
+    expect(sessionStartText({ core: false })).not.toContain('kit:upgrade')
   })
 })
 
@@ -406,7 +411,7 @@ describe('Stop', () => {
     expect(stopDecision({ ...input, findings: [reflex(ui)], state: first.state }).notice).toBeNull()
   })
 
-  it('holds once for sealed files changed through Bash, modified, new or deleted, in a package the app does not own', () => {
+  it('never holds for package files changed through Bash: a notice, said once, naming the test command', () => {
     const changes = [
       { status: ' M', path: sealed },
       { status: '??', path: 'packages/kit-core/src/new.ts' },
@@ -414,18 +419,33 @@ describe('Stop', () => {
       { status: ' M', path: 'apps/web/src/api/index.ts' },
     ]
     const first = run(changes, COPY)
-    expect(first.block).toContain(sealed)
-    expect(first.block).toContain('packages/kit-core/src/new.ts')
-    expect(first.block).toContain('packages/kit-ai/README.md')
-    expect(first.block).toContain('pnpm kit:verify')
-    // Scaffold needs no record.
-    expect(first.block).not.toContain('apps/web/src/api/index.ts')
-    expect(run(changes, COPY, first.state).block).toBeNull()
+    expect(first.block).toBeNull()
+    expect(first.notice).toContain(sealed)
+    expect(first.notice).toContain('packages/kit-core/src/new.ts')
+    expect(first.notice).toContain('packages/kit-ai/README.md')
+    expect(first.notice).toContain('`pnpm kit:upgrade` merges')
+    expect(first.notice).toContain('pnpm kit:verify')
+    expect(first.notice).toContain('`TEST_KIT_PACKAGES=kit-core,kit-ai pnpm test`')
+    // Scaffold is not a package.
+    expect(first.notice).not.toContain('apps/web/src/api/index.ts')
+    expect(run(changes, COPY, first.state).notice).toBeNull()
     const ejected = owning({
       'kit-core': { mode: 'eject', reason: REASON, since: '1.0.0' },
       'kit-ai': { mode: 'patch', kind: 'fix', reason: REASON, since: '1.0.0' },
     })
-    expect(run(changes, ejected).block).toBeNull()
+    expect(run(changes, ejected).notice).toBeNull()
+    // Beside a hold, the notice rides along in the block.
+    const withBan = stopDecision({
+      changes: [...changes, { status: ' M', path: ui }],
+      manifest: COPY,
+      findings: [ban(ui)],
+      state: null,
+      settings: ON,
+      stopHookActive: false,
+    })
+    expect(withBan.block).toContain('palette-utility')
+    expect(withBan.block).toContain('Kit package files changed in this tree')
+    expect(withBan.notice).toBeNull()
   })
 
   it('asks once for a reason on an ownership record that has a thin one, or is malformed', () => {

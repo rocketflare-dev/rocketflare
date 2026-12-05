@@ -246,10 +246,11 @@ works (CONCEPTS §13.3):
 Each prints its plan; `--apply` writes it and the record in `.rocketflare.json` `ownership`. Show
 the user the reason in your final message (a kit bug is `--kind fix`, worth reporting upstream).
 `pnpm kit:own <piece> release` gives a piece back (`--discard` drops edits a patch or an eject
-holds). The guard (CONCEPTS §13.5) refuses an edit to a
-sealed file every time with these commands; pauses the first edit to kit scaffold it steers (the
-Worker entry, `api/index.ts`, the kit's routes and guidance…) once with the seam that fits, then
-lets it through; and refuses generated files: run the command it names. UI work passes
+holds). The guard (CONCEPTS §13.5) pauses the first edit to a package file once with a note
+(prefer the public API or the scaffold; `kit:upgrade` merges the edit; `TEST_KIT_PACKAGES=<id> pnpm
+test` runs the package's tests), and the first edit to kit scaffold it steers (the Worker entry,
+`api/index.ts`, the kit's routes and guidance…) once with the seam that fits; the retry goes
+through. It refuses generated files: run the command it names. UI work passes
 `pnpm design:lint`.
 
 ## Non-Negotiables

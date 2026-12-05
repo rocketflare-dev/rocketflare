@@ -43,9 +43,11 @@ export function classifyGuardPath(
 export function sealedPieceOf(rel: string): { id: string; file: string } | null
 export function ownsPackage(manifest: GuardManifest | null, id: string): boolean
 export function seamAdviceFor(rel: string, advice?: readonly SeamAdvice[]): SeamAdvice | null
-export const APPLY_LINE: string
-export function sealedReason(rel: string): string
 export const RETRY_LINE: string
+/** `TEST_KIT_PACKAGES=<id> pnpm test`: a package's own tests, which the app's gate leaves out. */
+export function packageTestCommand(id: string): string
+/** The once-per-path note before the first edit to a kit or plugin package file. */
+export function packageNote(rel: string, options?: { repo?: string | null }): string
 export function steerGuidance(
   rule: GuardRule,
   rel: string,
@@ -61,7 +63,7 @@ export function parsePorcelain(text: unknown): PorcelainChange[]
 export function coreStopProblems(
   changes: readonly PorcelainChange[],
   manifest: GuardManifest | null
-): { text: string | null; keys: string[] }
+): { text: string | null; keys: string[]; notice: string | null; noticeKeys: string[] }
 export function preToolDecision(input: {
   rel: string | null
   manifest: GuardManifest | null
