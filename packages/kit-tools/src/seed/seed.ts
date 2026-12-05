@@ -341,7 +341,7 @@ async function main(app: SeedApp) {
     serverUnits,
     'seed',
     db,
-    plugin => pluginSeedContext(db, contracts, serverUnits, plugin, tenant.id, owner.id, log),
+    plugin => pluginSeedContext(db, app, plugin, tenant.id, owner.id, log),
     log
   )
 
@@ -357,8 +357,7 @@ async function main(app: SeedApp) {
 /** What a plugin's `seed` / `seedDemo` hook is handed: ids namespaced with its id, a log prefix. */
 function pluginSeedContext(
   db: KitDatabase,
-  contracts: KitContracts,
-  units: readonly CoreUnit[],
+  app: Pick<SeedApp, 'contracts' | 'units'>,
   plugin: { shared: { id: string } },
   tenantId: string,
   ownerId: string,
@@ -369,8 +368,8 @@ function pluginSeedContext(
     ownerId,
     demoId: (key: string) => demoId(`${plugin.shared.id}:${key}`),
     log: (line: string) => log(`  ${plugin.shared.id.padEnd(7)} ${line}`),
-    setFeature: seedFeatureSetter(db, contracts, tenantId, ownerId),
-    units,
+    setFeature: seedFeatureSetter(db, app.contracts, tenantId, ownerId),
+    units: app.units,
   }
 }
 
@@ -2205,7 +2204,7 @@ Before release, the export coordinator runs the pre-departure checklist — a ve
     serverUnits,
     'seedDemo',
     db,
-    plugin => pluginSeedContext(db, contracts, serverUnits, plugin, tenantId, owner.id, log),
+    plugin => pluginSeedContext(db, app, plugin, tenantId, owner.id, log),
     log
   )
 

@@ -1293,7 +1293,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "0.52.3",
-      "digest": "e505ea0c9c7b885e1891316d489c6185ee5dffe48a3becaae6f639bae882bba7",
+      "digest": "6b05dfc0fe872f053b6e082bb0f27b95de00014470d9dbe95a9a6643884757ff",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1469,7 +1469,7 @@
         "src/repository/yaml-lite.mjs": "08be004ca3c5634dfd958c20c14c645d9f16773653d790cc0c09659f29aa35e5",
         "src/seed/seed-features.ts": "911bc56fd9643bace8dc3bcc84f8b93e7e18e2b2f4763dbe8a3aaa2e6cc726ea",
         "src/seed/seed-run-events.ts": "c4e98860c6d8737d7f0d304e2130f59263fcdfc9d800f4d31850544e49504bd5",
-        "src/seed/seed.ts": "540eca961a7fa2e43465a99d3ad6eedfd3d43cfb470232ac010f85e907d86c77",
+        "src/seed/seed.ts": "d319023fec5e6b9ff33f92f431b0c07b2b9f0741c5059124efeed85caba491b0",
         "src/setup/bootstrap-lib.d.mts": "b5ecdd5df22cac830605e9de12c8a23c9ca7efb2e7a69a86a599a97150eeb3ea",
         "src/setup/bootstrap-lib.mjs": "8def39f8ed55137a770afb1ee02238666fae7cb5aa6b5e77942e7b8b6295c40b",
         "src/setup/dev-ai.d.mts": "58d66d534fada550c9509be96f7a2db5eb07c819e9dd7cb76cb7727b787ff335",
