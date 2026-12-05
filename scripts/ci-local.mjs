@@ -321,10 +321,10 @@ function cleanEnv() {
  * Vitest forks per job. Each gate sizes itself for the whole machine (`apps/web/vitest.config.ts`:
  * up to 10), and each fork holds its own Postgres pools; three gates doing that at once on one
  * machine ran a 0.2 s test past its 5 s limit. A CI job has a runner to itself, so here the
- * machine is split between the jobs running together, never below vitest's own floor of 3.
+ * machine is split between the jobs running together, within vitest's own bounds (3 to 10).
  */
 function testWorkers(parallel) {
-  return Math.max(3, Math.floor(Math.min(10, availableParallelism() - 2) / parallel))
+  return Math.max(3, Math.min(10, Math.floor((availableParallelism() - 2) / parallel)))
 }
 
 const children = new Set()
@@ -428,7 +428,8 @@ async function runJob(job, run) {
       if (code !== 0 || timedOut) {
         result.status = timedOut ? 'timed out' : 'failed'
         result.failedStep = step.label
-        const text = readFileSync(logFile, 'utf8').slice(offset)
+        // `offset` counts bytes: slice the bytes, then decode (the log is full of multi-byte marks).
+        const text = readFileSync(logFile).subarray(offset).toString('utf8')
         result.lines = failingLines(text)
         break
       }
