@@ -139,7 +139,7 @@ pass in a patched copy (the pilot's K13); eight kit bugs found in the field (the
 wrote the account id as a Hyperdrive id on a failed create); every pilot replant finding and
 seven inventory defects.
 
-Also picked by the owner for 1.0 and following on a second branch:
+Also picked by the owner and landed the same day, after a review of the brief found them missing:
 `ModelCallOptions` (`privacy: 'strict'`, `requireConfigured`, `temperature`) and a one-shot,
 budgeted and traced `ctx.ai.structured` for units. For 1.1: image content blocks, worker
 secrets declared by an app or a domain, extending a kit skill from the app, and the B4 9.3
