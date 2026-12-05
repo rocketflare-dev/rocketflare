@@ -1,0 +1,66 @@
+/** Hand-written types for `ci-local.mjs` (no `allowJs`). */
+export interface PlannedStep {
+  label: string
+  kind: 'setup' | 'skip' | 'run'
+  why: string | null
+  run?: string
+  env?: Record<string, string>
+  requires?: string | null
+  shell?: string | null
+}
+export interface PlannedJob {
+  key: string
+  id: string
+  file: string
+  workflowName: string
+  name: string
+  if: string | null
+  needs: string[]
+  timeoutMinutes: number
+  steps: PlannedStep[]
+}
+export interface SkippedJob {
+  key: string
+  id: string
+  file: string
+  name: string
+  reason: string
+}
+export interface JobContext {
+  base: string
+  ciPluginCount: number
+  tempDir: string
+  outputFile: string
+  testPort: number
+  databaseName: (db: string) => string
+  databases?: Set<string>
+}
+export function triggersOnPullRequest(doc: unknown): boolean
+export const SKIPPED_JOBS: Record<string, string>
+export const SETUP_ACTIONS: Record<string, string>
+export const STEP_OVERRIDES: Record<
+  string,
+  { skip?: string; run?: string; requires?: string; why?: string }
+>
+export const EXPRESSIONS: Record<string, { why: string; value: (ctx: JobContext) => unknown }>
+export const RUNNER_VARIABLES: Record<string, { why: string; value: (ctx: JobContext) => string }>
+export const WORKFLOW_COMMANDS: string[]
+export function planWorkflows(workflows: { file: string; text: string }[]): {
+  runnable: PlannedJob[]
+  skipped: SkippedJob[]
+  problems: string[]
+  used: Set<string>
+}
+export function unusedEntries(used: Set<string>): string[]
+export function rewrite(text: string, ctx: JobContext): { text: string; applied: string[] }
+export function jobCondition(job: PlannedJob, ctx: JobContext): boolean
+export function materializeStep(
+  step: PlannedStep,
+  ctx: JobContext
+): { script: string; env: Record<string, string>; applied: string[] }
+export function selectJobs(
+  runnable: PlannedJob[],
+  selected: string[]
+): { jobs: PlannedJob[] } | { error: string }
+export function failingLines(output: string, max?: number): string[]
+export function formatDuration(ms: number): string
