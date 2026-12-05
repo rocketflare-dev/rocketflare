@@ -707,7 +707,24 @@ export function planConvert(root, id, { scope = DEFAULT_SCOPE, version = null } 
   })
   const hasTsx = packageFiles.some(f => /\.tsx$/.test(f))
   const sharedExport = subpaths.has('contracts') ? barrelExportName('shared', id) : null
-  const registry = pluginRegistrySource({ sharedExport, hasSchema: subpaths.has('schema') })
+  // The plugin packages it depends on (a provider's `connectors`): registered before its own unit.
+  const peers = [...new Set([...kit.engine, ...kit.tests])]
+    .map(packageName => ({ packageName, id: /\/plugin-([a-z][a-z0-9-]*)$/.exec(packageName)?.[1] }))
+    .filter(p => p.id)
+    .map(({ packageName, id: peer }) => {
+      const json = readJsonAt(root, `packages/plugin-${peer}/package.json`)
+      return {
+        packageName,
+        sharedExport: json?.exports?.['./contracts'] ? barrelExportName('shared', peer) : null,
+        hasSchema: Boolean(json?.exports?.['./schema']),
+      }
+    })
+    .sort((a, b) => a.packageName.localeCompare(b.packageName))
+  const registry = pluginRegistrySource({
+    sharedExport,
+    hasSchema: subpaths.has('schema'),
+    peers,
+  })
   // `uses`: what `pnpm plugin check` derives from the package's files, measured on the texts about
   // to be written (each at its place in the package), the registry file among them.
   const usesRecord = usesOfSources(

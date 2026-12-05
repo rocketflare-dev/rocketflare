@@ -422,9 +422,12 @@ export function pluginTsconfig({ jsx = true } = {}) {
  * features and subjects are the closed unions its code is written against). The kit's half comes
  * from the SDK's public names (`KitSchema`, `KitConfig` in `@rocketflare/kit-sdk/types`), never a
  * kit-internal module. `sharedExport` is the contract unit's export name; `hasSchema` whether the package has
- * `./schema`. Test-only: no entry exports it, and an app never loads it.
+ * `./schema`. `peers` are the plugin packages it depends on (`{ packageName, sharedExport,
+ * hasSchema }`, a provider's `connectors`): their units and tables are registered before its own,
+ * since their sources compile under this package's registry too. Test-only: no entry exports it,
+ * and an app never loads it.
  */
-export function pluginRegistrySource({ sharedExport, hasSchema }) {
+export function pluginRegistrySource({ sharedExport, hasSchema, peers = [] }) {
   const lines = [
     '/**',
     " * The type registrations this package's own typecheck compiles against, in place of an app's",
@@ -432,16 +435,44 @@ export function pluginRegistrySource({ sharedExport, hasSchema }) {
     " * beside the kit's, and its contract unit, so its job types, events, features and subjects are",
     ' * the closed unions its code is written against. Test-only: no entry exports it, and an app',
     ' * never loads it.',
+    ...(peers.length > 0
+      ? [
+          ' *',
+          ' * The plugins it depends on are registered first: their sources compile under this',
+          ' * registry too.',
+        ]
+      : []),
     ' */',
     "import type { KitConfig, KitSchema } from '@rocketflare/kit-sdk/types'",
   ]
-  if (sharedExport) lines.push(`import type { ${sharedExport} } from './contracts'`)
+  const peerTables = []
+  const units = []
+  for (const peer of peers) {
+    if (peer.sharedExport) {
+      lines.push(`import type { ${peer.sharedExport} } from '${peer.packageName}/contracts'`)
+      units.push(peer.sharedExport)
+    }
+    if (peer.hasSchema) {
+      const alias = `${peer.sharedExport ? peer.sharedExport.replace(/Shared$/, '') : 'peer'}Tables`
+      lines.push(`import type * as ${alias} from '${peer.packageName}/schema'`)
+      peerTables.push(alias)
+    }
+  }
+  if (sharedExport) {
+    lines.push(`import type { ${sharedExport} } from './contracts'`)
+    units.push(sharedExport)
+  }
   if (hasSchema) lines.push("import type * as tables from './schema'")
+  const schema = [
+    'KitSchema',
+    ...peerTables.map(t => `typeof ${t}`),
+    ...(hasSchema ? ['typeof tables'] : []),
+  ].join(' & ')
   lines.push(
     '',
     `declare module '${PLUGIN_REGISTRY_MODULES[0]}' {`,
     '  interface DatabaseRegistry {',
-    `    schema: ${hasSchema ? 'KitSchema & typeof tables' : 'KitSchema'}`,
+    `    schema: ${schema}`,
     '  }',
     '}',
     '',
@@ -451,11 +482,11 @@ export function pluginRegistrySource({ sharedExport, hasSchema }) {
     '  }',
     '}',
     '',
-    ...(sharedExport
+    ...(units.length > 0
       ? [
           `declare module '${PLUGIN_REGISTRY_MODULES[2]}' {`,
           '  interface KitRegistry {',
-          `    units: readonly [typeof ${sharedExport}]`,
+          `    units: readonly [${units.map(u => `typeof ${u}`).join(', ')}]`,
           '  }',
           '}',
           '',

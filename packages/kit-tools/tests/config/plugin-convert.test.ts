@@ -570,6 +570,12 @@ describe('the plan', () => {
     expect(server).toContain("from '@rocketflare/plugin-delta/contracts'")
     expect(plan.left).toEqual([])
     expect(plan.deps.dependencies).toMatchObject({ '@rocketflare/plugin-delta': 'workspace:*' })
+    // Its sources compile under gamma's registry too: delta's unit is registered first.
+    const registry = String(plan.writes.get(`${PKG}/src/registry.test-d.ts`))
+    expect(registry).toContain(
+      "import type { deltaShared } from '@rocketflare/plugin-delta/contracts'"
+    )
+    expect(registry).toContain('units: readonly [typeof deltaShared, typeof gammaShared]')
   })
 })
 
