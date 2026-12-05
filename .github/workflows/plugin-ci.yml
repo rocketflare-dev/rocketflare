@@ -387,8 +387,12 @@ jobs:
           # This clone is the kit repository (`.rocketflare.json` names no app), where every package
           # folder is the kit's and `release.json` must describe the tree: `kit:verify --strict`, the
           # gate's first step, and kit-tools' own verify test fail on a plugin package it does not
-          # list. In an app the lock row checks the package against its own manifest instead.
-          pnpm kit:manifest
+          # list. In an app the lock row checks the package against its own manifest instead. Only a
+          # 1.0 kit installs a package, and only a 1.0 kit has the script: a released 0.x floor
+          # proving a tree plugin skips it.
+          if node -e "process.exit(require('./package.json').scripts?.['kit:manifest'] ? 0 : 1)"; then
+            pnpm kit:manifest
+          fi
           # Staged, as an adopter commits it: the kit's source scanners (`unscoped-allowlist`,
           # `driver-results`, …) read `git ls-files`, so an untracked install was never scanned here
           # and analytics 3.4.1 shipped a test that failed the first app to install it (plugins#8).
