@@ -1270,7 +1270,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "0.52.3",
-      "digest": "08661cdcb55adc9edd6eaf11fbb3b5926f377cf35d92aa6e9ad5c5a089fec0dc",
+      "digest": "c3762bd100e5525538ad2ec3945f768af93c7c00e65a13f283fc0d99039544c3",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1295,7 +1295,7 @@
         "bin/bootstrap.mjs": "ddd1c9df938b438b8638d3655760843f81e16c29834d7e544de126ba92720fa8",
         "bin/bootstrap.sh": "e2c77f9e93c677c25b0ec27c847f733dc49cfd34070bcd87df69886b299e22dd",
         "bin/bundle.mjs": "0dd8fa5fb1430e867cb53beaaa72b2677ba81f2d552fdcb50a31e153d35db8a4",
-        "bin/cf-provision.sh": "a7e2f4997f0076e2bcf4d987218a33bd15ecb1272eb5f10ebb1871f2b2b1bb63",
+        "bin/cf-provision.sh": "2a7a7cd7e8cc307bd94f569813e57e72ca2866a56ca96bea6f1b77c2b7141213",
         "bin/cfld.mjs": "133e72128899fb4ef1cbb7d5bc244e5090550ba66c7e80f2851616426dcddb56",
         "bin/check-ui-bundle.d.mts": "d8859446b07c116937b500169eb0b81546fcd4b3a4bc61169dea16b37c474bc5",
         "bin/check-ui-bundle.mjs": "b421fcaec2d245b9c0dd7469424952db049cdf53e95efe94e4b35e1513a509e5",
@@ -1493,6 +1493,7 @@
         "tests/config/brand-look.test.ts": "fbf6479631b753d5f555cb1c408e157154d340b84180ab6890804860bbbae755",
         "tests/config/bundle-lib.test.ts": "404ce0fab39e21de9702d94a6433c954ed509f4f8d2623b01abb71a132d748ad",
         "tests/config/bundle.test.ts": "c37af2ed943490f2aeb960a07a5281656346a150bd0fb009da342793ba9228cd",
+        "tests/config/cf-provision-ids.test.ts": "72d1bb0d0af9637087a1247e320e7c86366693cf47b958e1fd683aff479bd708",
         "tests/config/cloudflared.test.ts": "550abe6ca3857862330144aead155ce18fb5df14d5757832588adb429c54b8aa",
         "tests/config/deployer.test.ts": "182db0e544536b3e8b64eaa2731a794c88b3c3d62dfad68a8d9565e466329a60",
         "tests/config/design-docs.test.ts": "2dd75c507d8d1c3e4bf55bd27cbb2a16a6f5a7b90ba213bc18c339f12afc2f67",

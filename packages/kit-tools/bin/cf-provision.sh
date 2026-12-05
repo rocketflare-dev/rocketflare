@@ -109,6 +109,16 @@ wr() { pnpm exec wrangler "$@"; }
 # Every echoed wrangler line passes through this: connection strings never reach the terminal.
 redact() { sed -E 's#postgres[a-z]*://[^ "'"'"']*#<redacted>#g'; }
 
+# The id a SUCCESSFUL `wrangler … create` printed, read from its labelled field only: the JSON or
+# toml snippet (`"id": "<hex>"`, `id = "<hex>"`) or "Created new Hyperdrive … config: <hex>". Never
+# the first 32-hex string: a failed call prints the API path, and that holds the ACCOUNT id.
+created_id() {
+  printf '%s\n' "$1" | sed -nE \
+    -e 's/.*"id"[[:space:]]*:[[:space:]]*"([0-9a-f]{32})".*/\1/p' \
+    -e 's/^[[:space:]]*id[[:space:]]*=[[:space:]]*"([0-9a-f]{32})".*/\1/p' \
+    -e 's/.*Created new Hyperdrive[^:]*config:[[:space:]]*([0-9a-f]{32}).*/\1/p' | head -1
+}
+
 # ---- preflight ------------------------------------------------------------------------------
 if ! command -v pnpm >/dev/null 2>&1; then echo "pnpm not found (corepack enable)" >&2; exit 1; fi
 if ! wr whoami >/dev/null 2>&1; then
@@ -184,16 +194,19 @@ ensure_hyperdrive() {
     return
   fi
   echo "hyperdrive  ${name}  creating…"
+  local status
   set +e
   OUT="$(wr hyperdrive create "$name" --connection-string="$NEON_DATABASE_URL" 2>&1 | redact)"
+  status=$?
   set -e
-  RESULT_ID="$(printf '%s\n' "$OUT" | grep -oE '[0-9a-f]{32}' | head -1)"
+  RESULT_ID=""
+  [ "$status" = "0" ] && RESULT_ID="$(created_id "$OUT")"
   if [ -z "$RESULT_ID" ]; then
     printf '%s\n' "$OUT" >&2
     if printf '%s' "$OUT" | grep -qiE 'paid|plan|upgrade|not (available|enabled)|10021|entitle'; then
       echo "Hyperdrive requires Workers Paid: https://dash.cloudflare.com/?to=/:account/workers/plans" >&2
     fi
-    echo "could not parse Hyperdrive id" >&2; exit 1
+    echo "could not create the Hyperdrive config or read its id" >&2; exit 1
   fi
   echo "hyperdrive  ${name}  created id=${RESULT_ID}"
 }
@@ -209,9 +222,9 @@ ensure_kv() {
     return
   fi
   echo "kv          ${name}  creating…"
-  OUT="$(wr kv namespace create "$name" 2>&1)"
-  RESULT_ID="$(printf '%s\n' "$OUT" | grep -oE '[0-9a-f]{32}' | head -1)"
-  if [ -z "$RESULT_ID" ]; then echo "$OUT" >&2; echo "could not parse KV namespace id" >&2; exit 1; fi
+  RESULT_ID=""
+  if OUT="$(wr kv namespace create "$name" 2>&1)"; then RESULT_ID="$(created_id "$OUT")"; fi
+  if [ -z "$RESULT_ID" ]; then echo "$OUT" >&2; echo "could not create the KV namespace or read its id" >&2; exit 1; fi
   echo "kv          ${name}  created id=${RESULT_ID}"
 }
 
