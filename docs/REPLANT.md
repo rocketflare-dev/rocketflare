@@ -49,7 +49,8 @@ edited; one the app's own). The scripted phases took about six minutes; the loop
 (42 closed with a change, 31 settled by another item's change or with nothing to do) and about
 twenty minutes of an agent's work, most of it turning the app's shipments code into a domain;
 `finish` ran the gate five times before it passed (90 s each), each failure a kit test the loop
-had not run. The database step on a restored copy of the seeded database: the migration was
+had not run (since then, `done` runs the kit tests each item brings into the gate; not yet
+measured on a rehearsal). The database step on a restored copy of the seeded database: the migration was
 additive, the role renamed, every row and policy equal, isolation held as `rocketflare_app`, and
 the rollback brought back a working 0.51.4.
 
@@ -62,8 +63,10 @@ the rollback brought back a working 0.51.4.
 3. **Plant** (`plant <app> --apply --install`): the branch, the worktree, the 1.0 tree renamed to
    the app's names and installed. `pnpm kit:verify` is clean from here on.
 4. **Carry** (`carry <worktree> --apply`): the mechanical carries, a commit each: migrations,
-   tomls, `.dev.vars.example`, config, brand, theme, runtime names, hooks, CI, the app's units,
-   the provenance file, and the app's own files.
+   tomls (every one of the app's `[vars]` values and its crons; a cron 1.0's toml declares that
+   the app moved is put back, as an item), `.dev.vars.example` and the app's test ports, config,
+   brand, theme, runtime names, hooks, CI, the app's units, the provenance file, and the app's own
+   files.
 5. **Guidance, tests, rewrite, plugins**: the app's own text in its 1.0 homes; its tests sorted
    (unchanged kit tests dropped, changed ones by their 1.0 home, its own carried); the imports of
    its own code rewritten onto 1.0's modules; its installed plugins carried, one commit each.
@@ -73,7 +76,11 @@ the rollback brought back a working 0.51.4.
    code goes down a ladder, and stops at the first rung that holds: **obsolete** (1.0 does it),
    **seam** (1.0 has a place for it), **move** (it only added the app's own code), **copy-out**
    (one public module, the app's from then on), **patch** (a recorded diff the upgrades re-apply),
-   **eject** (the package becomes the app's; only the owner decides that).
+   **eject** (the package becomes the app's; only the owner decides that). `done` commits an
+   item only once `kit:verify`, Biome and the kit tests its change brings into the app's gate
+   pass (a package's tests on its first patch, the roles suites for a role cell, the route
+   conformance suite for a scaffold route), and keeps the units' `public-functions.json`
+   current. A kit edit the app recorded in `localEdits` is one item, with the recorded reason.
 7. **Finish** (`finish <worktree> --apply`): install, `pnpm kit:verify`, `pnpm gate` on the
    worktree's test database, the report (`docs/app/replant-1.0.0.md`) committed. Then the person:
    the review, the database rehearsal, a staging deploy, the owner's sign-off, the hand-over.

@@ -14,6 +14,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from 'node:fs'
@@ -21,6 +22,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { main as finish } from '../../../../scripts/replant/finish.mjs'
+import { ownedIds, selectItemTests } from '../../../../scripts/replant/item-tests.mjs'
 import { main as next } from '../../../../scripts/replant/next.mjs'
 import { main as done } from '../../../../scripts/replant/next-done.mjs'
 import { currentHome, orderedOpen, pendingPhases } from '../../../../scripts/replant/next-lib.mjs'
@@ -107,7 +109,7 @@ const COPY_SCAFFOLD = `export const health = { status: 'ok', region: 'eu' }\n`
  * A replant worktree with one open item of every kind. `opts.carried: false` leaves `carry:own`
  * open (so `next` shows the carry step first).
  */
-function world(opts: { carried?: boolean } = {}) {
+function world(opts: { carried?: boolean; doors?: boolean } = {}) {
   const wb = tmp('rf-loop-kit-')
   const wt = tmp('rf-loop-wt-')
   cpSync(path.join(REPO, SKILL_DIR), path.join(wb, SKILL_DIR), { recursive: true })
@@ -131,6 +133,19 @@ function world(opts: { carried?: boolean } = {}) {
   write(wt, 'apps/web/src/orders/routes.ts', "import { orderNo } from '../api/utils/text'\n")
   write(wt, 'apps/web/tests/api/health.test.ts', "it('works', () => {})\n")
   write(wt, 'CLAUDE.md', '# App\n')
+  if (opts.doors) {
+    // The units' public functions writer: one line per own domain with a public.ts.
+    write(
+      wt,
+      'packages/kit-tools/bin/unit-doors.mjs',
+      `import { existsSync, readdirSync, writeFileSync } from 'node:fs'
+const src = 'apps/web/src'
+const units = readdirSync(src).filter(d => existsSync(\`\${src}/\${d}/public.ts\`))
+writeFileSync(\`\${src}/units/public-functions.json\`, JSON.stringify(units) + '\\n')
+`
+    )
+    write(wt, 'apps/web/src/units/public-functions.json', '[]\n')
+  }
   write(
     wt,
     'node_modules/.bin/biome',
@@ -644,6 +659,308 @@ describe('replant done', () => {
     expect(w.stateOf().items.find((i: Item) => i.id === 'edited-ui').state).toBe('owner')
     const n = await run(next, [w.wt, '--json'])
     expect(JSON.parse(n.out).item.id).not.toBe('edited-ui')
+  })
+})
+
+/** A `pnpm` that logs its arguments and passes `test` unless FAKE_TEST_FAIL is set. */
+function testPnpm() {
+  const bin = tmp('rf-loop-pnpm-')
+  const log = path.join(bin, 'calls.log')
+  write(
+    bin,
+    'pnpm',
+    `#!/bin/sh\necho "$@" >> "${log}"\ncase "$1" in\n  test) if [ -n "$FAKE_TEST_FAIL" ]; then echo "FAIL packages/kit-core/tests/api/config-builder.test.ts" >&2; exit 1; fi ;;\n  *) exit 0 ;;\nesac\n`
+  )
+  chmodSync(path.join(bin, 'pnpm'), 0o755)
+  return { bin, calls: () => (existsSync(log) ? readFileSync(log, 'utf8') : '') }
+}
+
+/** The kit tests a 1.0 app's gate runs, placed in a world's worktree and committed. */
+function withKitTests(wt: string) {
+  write(wt, 'apps/web/tests/api/route-conformance.test.ts', "it('routes', () => {})\n")
+  write(wt, 'apps/web/tests/api/roles-conformance.test.ts', "it('roles', () => {})\n")
+  write(wt, 'apps/web/tests/config/roles-table.test.ts', "it('table', () => {})\n")
+  write(wt, 'apps/web/tests/ui/contrast.test.ts', "it('contrast', () => {})\n")
+  write(
+    wt,
+    'packages/kit-core/tests/api/role-rules-reads.test.ts',
+    "const pins = new URL('./__pins__/role-rules-reads.json', import.meta.url)\n"
+  )
+  write(wt, 'packages/kit-core/tests/config/config-builder.test.ts', "it('slices', () => {})\n")
+  write(wt, 'packages/kit-ui/tests/ui/empty.test.tsx', "it('empty', () => {})\n")
+  write(wt, 'apps/web/src/kit.ts', 'export const kit = {}\n')
+  write(wt, 'apps/web/src/ui/index.css', ':root {}\n')
+  git(wt, 'add', '-A')
+  git(wt, 'commit', '-q', '-m', 'the kit tests of the 1.0 tree')
+}
+
+describe('replant next: an edit the copy recorded in localEdits', () => {
+  it('is one item, the edited file, carrying the recorded reason', async () => {
+    const w = world()
+    // The copy's branch point as a real commit holding its 0.x provenance file.
+    const blob = spawnSync('git', ['hash-object', '-w', '--stdin'], {
+      cwd: w.wt,
+      encoding: 'utf8',
+      input: JSON.stringify({
+        localEdits: [
+          {
+            path: 'apps/web/src/api/utils/text.ts',
+            kind: 'change',
+            reason: 'order numbers live beside the slug helper',
+            date: '2026-11-01',
+          },
+        ],
+      }),
+    }).stdout.trim()
+    const tree = spawnSync('git', ['mktree'], {
+      cwd: w.wt,
+      encoding: 'utf8',
+      input: `100644 blob ${blob}\t.rocketflare.json\n`,
+    }).stdout.trim()
+    const base = git(w.wt, 'commit-tree', tree, '-m', 'the copy at its branch point')
+    const inv = path.join(w.wb, '.upgrade/replant', SLUG, 'inventory.json')
+    const report = JSON.parse(readFileSync(inv, 'utf8'))
+    report.copy = { head: base, provenance: '.rocketflare.json' }
+    writeFileSync(inv, JSON.stringify(report))
+    const statePath = path.join(w.wt, `.upgrade/replant-${V}/state.json`)
+    const s = w.stateOf()
+    s.copy.base = base
+    writeFileSync(statePath, JSON.stringify(s))
+
+    const r = await run(next, [w.wt, '--id', 'edited-core'])
+    expect(r.code, r.out).toBe(0)
+    // One item whose own file is the edited one (the import that names it links to it).
+    const items = w
+      .stateOf()
+      .items.filter((i: Item) => i.paths?.[0] === 'apps/web/src/api/utils/text.ts')
+    expect(items.map((i: Item) => i.id)).toEqual(['edited-core'])
+    expect(items[0].source.recorded).toEqual({
+      reason: 'order numbers live beside the slug helper',
+      kind: 'change',
+    })
+    expect(r.out).toContain(
+      "recorded in the copy's localEdits (change): order numbers live beside the slug helper"
+    )
+    expect(r.out).toContain('the provenance carry made it a patch record on kit-core')
+  })
+})
+
+describe('replant done: the kit tests an item brings into the gate', () => {
+  it('selects a package on its first patch, the roles suites and pins for a role cell, the route suite for a route, the theme floors', () => {
+    const w = world()
+    withKitTests(w.wt)
+    const patched = selectItemTests(w.wt, {
+      changed: [
+        '.rocketflare.json',
+        'patches/kit-core.patch',
+        'packages/kit-core/src/text/slug.ts',
+      ],
+      ownedBefore: [],
+      ownedNow: ['kit-core'],
+    })
+    expect(patched.web).toEqual(['packages/kit-core/tests/api', 'packages/kit-core/tests/config'])
+    expect(patched.reasons.join('\n')).toContain('kit-core joins the gate')
+    // A second edit to the same patch runs them again; a package the item did not touch does not.
+    expect(
+      selectItemTests(w.wt, {
+        changed: ['patches/kit-core.patch'],
+        ownedBefore: ['kit-core', 'kit-ui'],
+        ownedNow: ['kit-core', 'kit-ui'],
+      }).web
+    ).toEqual(['packages/kit-core/tests/api', 'packages/kit-core/tests/config'])
+    expect(
+      selectItemTests(w.wt, {
+        changed: ['apps/web/src/kit.ts'],
+        ownedBefore: ['kit-core'],
+        ownedNow: ['kit-core'],
+      }).web
+    ).toEqual([
+      'apps/web/tests/api/roles-conformance.test.ts',
+      'apps/web/tests/config/roles-table.test.ts',
+      'packages/kit-core/tests/api/role-rules-reads.test.ts',
+    ])
+    expect(
+      selectItemTests(w.wt, {
+        changed: ['apps/web/src/api/routes/health.ts'],
+        ownedBefore: [],
+        ownedNow: [],
+      }).web
+    ).toEqual(['apps/web/tests/api/route-conformance.test.ts'])
+    expect(
+      selectItemTests(w.wt, {
+        changed: ['apps/web/src/ui/index.css'],
+        ownedBefore: [],
+        ownedNow: [],
+      }).web
+    ).toEqual(['apps/web/tests/ui/contrast.test.ts'])
+    expect(
+      selectItemTests(w.wt, {
+        changed: ['apps/web/src/orders/routes.ts', 'CLAUDE.md'],
+        ownedBefore: ['kit-core'],
+        ownedNow: ['kit-core'],
+      })
+    ).toEqual({ web: [], apps: [], reasons: [] })
+    expect(
+      ownedIds(
+        JSON.stringify({
+          ownership: {
+            'kit-core': { mode: 'patch' },
+            'kit-ui/src/a.tsx': { mode: 'copy-out' },
+            'kit-ai': { mode: 'eject' },
+          },
+        })
+      )
+    ).toEqual(['kit-ai', 'kit-core'])
+  })
+
+  it("runs them before the commit, refuses while they fail, and records --tests-failing's reason", async () => {
+    const w = world()
+    withKitTests(w.wt)
+    const pnpm = testPnpm()
+    const PATH = process.env.PATH
+    process.env.PATH = `${pnpm.bin}${path.delimiter}${PATH}`
+    try {
+      await run(next, [w.wt, '--id', 'edited-core'])
+      // The patch rung, as `kit:own kit-core patch` and `--save` leave it.
+      write(
+        w.wt,
+        '.rocketflare.json',
+        `${JSON.stringify(
+          {
+            kit: { version: V },
+            ownership: { 'kit-core': { mode: 'patch', kind: 'change', reason: 'slugs keep case' } },
+          },
+          null,
+          2
+        )}\n`
+      )
+      write(w.wt, 'packages/kit-core/src/text/slug.ts', 'export const slug = (s: string) => s\n')
+      write(w.wt, 'patches/kit-core.patch', '--- a\n+++ b\n')
+      const args = [w.wt, 'edited-core', '--rung', 'patch', '--note', 'slugs keep their case']
+      process.env.FAKE_TEST_FAIL = '1'
+      let refused: { code: number; out: string }
+      try {
+        refused = await run(done, args)
+      } finally {
+        delete process.env.FAKE_TEST_FAIL
+      }
+      expect(refused.code).toBe(1)
+      expect(refused.out).toContain('kit-core joins the gate')
+      expect(refused.out).toContain('kit tests this change brings into the gate fail')
+      expect(refused.out).toContain('config-builder.test.ts')
+      const real = realpathSync(w.wt)
+      expect(pnpm.calls()).toContain(
+        `test ${path.join(real, 'packages/kit-core/tests/api')} ${path.join(real, 'packages/kit-core/tests/config')}`
+      )
+      expect(w.stateOf().items.find((i: Item) => i.id === 'edited-core').state).toBe('doing')
+
+      process.env.FAKE_TEST_FAIL = '1'
+      let closed: { code: number; out: string }
+      try {
+        closed = await run(done, [
+          ...args,
+          '--tests-failing',
+          'config-builder waits on carry:config, which adds the app slice',
+        ])
+      } finally {
+        delete process.env.FAKE_TEST_FAIL
+      }
+      expect(closed.code, closed.out).toBe(0)
+      expect(git(w.wt, 'log', '-1', '--format=%b')).toContain('Kit tests left failing (pnpm test')
+      expect(
+        git(w.wt, 'log', '-1', '--format=%(trailers:key=Replant-Tests-Failing,valueonly)')
+      ).toBe('config-builder waits on carry:config, which adds the app slice')
+      expect(w.stateOf().items.find((i: Item) => i.id === 'edited-core').testsFailing).toBe(
+        'config-builder waits on carry:config, which adds the app slice'
+      )
+
+      // Passing, an item closes with nothing to say; a change that brings no kit test runs none.
+      await run(next, [w.wt, '--id', 'edited-scaffold'])
+      write(w.wt, 'apps/web/src/api/routes/health.ts', COPY_SCAFFOLD)
+      const route = await run(done, [
+        w.wt,
+        'edited-scaffold',
+        '--rung',
+        'scaffold',
+        '--note',
+        'the region in the health answer',
+      ])
+      expect(route.code, route.out).toBe(0)
+      expect(route.out).toContain('passed: pnpm test apps/web/tests/api/route-conformance.test.ts')
+      expect(route.out).toContain('packages/kit-core/tests/api/role-rules-reads.test.ts')
+      const before = pnpm.calls()
+      await run(next, [w.wt, '--id', 'guidance-1'])
+      write(w.wt, 'CLAUDE.md', '# App\n\nOwn text.\n')
+      const plain = await run(done, [w.wt, 'guidance-1', '--note', 'own text kept in CLAUDE.md'])
+      expect(plain.code, plain.out).toBe(0)
+      expect(pnpm.calls()).toBe(before)
+    } finally {
+      process.env.PATH = PATH
+    }
+  })
+})
+
+describe("replant done and finish: the units' public functions", () => {
+  it('regenerates public-functions.json at every close, and finish commits it when a hand commit left it behind', async () => {
+    const w = world({ doors: true })
+    await run(next, [w.wt, '--id', 'edited-core'])
+    write(w.wt, 'apps/web/src/orders/public.ts', 'export const orders = {}\n')
+    const r = await run(done, [
+      w.wt,
+      'edited-core',
+      '--rung',
+      'move',
+      '--note',
+      'the orders domain publishes its door',
+    ])
+    expect(r.code, r.out).toBe(0)
+    expect(git(w.wt, 'show', 'HEAD:apps/web/src/units/public-functions.json')).toBe('["orders"]')
+    expect(git(w.wt, 'log', '-1', '--format=%b')).toContain(
+      'apps/web/src/units/public-functions.json regenerated.'
+    )
+    // A --nothing close changes nothing else, and the file is already current.
+    await run(next, [w.wt, '--id', 'edited-gone'])
+    const nothing = await run(done, [
+      w.wt,
+      'edited-gone',
+      '--rung',
+      'obsolete',
+      '--nothing',
+      '--note',
+      '1.0 retired it and does its job',
+    ])
+    expect(nothing.code, nothing.out).toBe(0)
+    expect(git(w.wt, 'status', '--porcelain')).toBe('')
+
+    // Everything else closed, then a by-hand commit adds a domain without its door.
+    for (let n = 0; n < 20; n++) {
+      const step = await run(next, [w.wt, '--json'])
+      if (!step.out.startsWith('{')) break
+      const id = JSON.parse(step.out).item.id
+      const closed = await run(done, [w.wt, id, '--deferred', 'not this test’s concern'])
+      expect(closed.code, closed.out).toBe(0)
+    }
+    write(w.wt, 'apps/web/src/billing/public.ts', 'export const billing = {}\n')
+    git(w.wt, 'add', '-A')
+    git(w.wt, 'commit', '-q', '-m', 'a domain added by hand after the loop')
+    const pnpmBin = fakePnpm()
+    made.push(pnpmBin)
+    const PATH = process.env.PATH
+    process.env.PATH = `${pnpmBin}${path.delimiter}${PATH}`
+    let f: { code: number; out: string }
+    try {
+      f = await run(finish, [w.wt, '--apply', '--no-gate'])
+    } finally {
+      process.env.PATH = PATH
+    }
+    expect(f.code, f.out).toBe(0)
+    expect(f.out).toContain('public-functions.json regenerated and committed')
+    expect(git(w.wt, 'show', 'HEAD~1:apps/web/src/units/public-functions.json')).toBe(
+      '["billing","orders"]'
+    )
+    expect(
+      git(w.wt, 'log', '-1', '--format=%(trailers:key=Replant-Phase,valueonly)', 'HEAD~1')
+    ).toBe('finish-units')
   })
 })
 

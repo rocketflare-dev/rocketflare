@@ -12,6 +12,11 @@ import {
   OLD,
 } from '../../../../scripts/replant/carry-brand.mjs'
 import { carryPackageJson } from '../../../../scripts/replant/carry-config.mjs'
+import {
+  COMPOSE_TEST,
+  carryTestPorts,
+  ENV_TEST,
+} from '../../../../scripts/replant/carry-dev-vars.mjs'
 import { carryHooks } from '../../../../scripts/replant/carry-hooks.mjs'
 import { mergeKeyed, threeWay } from '../../../../scripts/replant/carry-lib.mjs'
 import { rewriteMigrations } from '../../../../scripts/replant/carry-migrations-folder.mjs'
@@ -62,9 +67,83 @@ describe('tomls', () => {
     expect(r.text).not.toContain('later phases')
   })
 
+  it("keeps every one of the app's [vars] values, even one left at the pin's that 1.0 changed", () => {
+    const vars = (t: string, add: string) =>
+      t.replace('LOG_LEVEL = "info"\n', `LOG_LEVEL = "info"\n${add}`)
+    const pin = vars(base, 'APP_TAGLINE = "Ship it"\nLOGIN_PANEL_ART = "rocket"\n')
+    // The app kept the kit's tagline of its day and dropped the login art; 1.0 changed both.
+    const ours = vars(base, 'APP_TAGLINE = "Ship it"\n')
+    const later = vars(theirs, 'APP_TAGLINE = "Build what matters"\nLOGIN_PANEL_ART = "type"\n')
+    const r = carryToml({ base: pin, ours, theirs: later })
+    expect(r.text).toContain('APP_TAGLINE = "Ship it"')
+    expect(r.text).not.toContain('Build what matters')
+    expect(r.text).not.toContain('LOGIN_PANEL_ART')
+    expect(r.report.held).toEqual(['[vars] APP_TAGLINE'])
+    expect(r.report.conflicts).toEqual([
+      {
+        name: '[vars] LOGIN_PANEL_ART',
+        base: '"rocket"',
+        ours: null,
+        theirs: '"type"',
+        kept: 'ours',
+      },
+    ])
+    // Outside [vars], an entry the app left alone takes 1.0's value (a three-way merge).
+    const kv = carryToml({ base, ours: base, theirs: theirs.replace('id = "kit"', 'id = "kit2"') })
+    expect(kv.text).toContain('id = "kit2"')
+  })
+
+  it("keeps the app's crons, and puts back one 1.0's toml declares that the app moved", () => {
+    const crons = (list: string) => `\n[triggers]\ncrons = [\n${list}]\n`
+    const pin = `${base}${crons('  "0 4 * * *",\n  "16 * * * *",    # Hourly at :16\n')}`
+    const ours = `${base}${crons('  "0 4 * * *",\n  "15 * * * *",    # Hourly at :15, with the facts\n  "30 2 * * *",\n')}`
+    const later = `${theirs}${crons('  "0 4 * * *",\n  "16 * * * *",    # Hourly at :16 — sweep lost runs\n')}`
+    const r = carryToml({ base: pin, ours, theirs: later })
+    expect(r.problem).toBeNull()
+    expect(r.restored).toEqual(['16 * * * *'])
+    expect(r.text).toContain(
+      'crons = [\n  "0 4 * * *",\n  "15 * * * *",    # Hourly at :15, with the facts\n  "30 2 * * *",\n  "16 * * * *",    # Hourly at :16 — sweep lost runs\n]'
+    )
+    // Nothing to put back when the app kept them.
+    expect(carryToml({ base: pin, ours: pin, theirs: later }).restored).toEqual([])
+  })
+
   it('merges a dotenv file the same way', () => {
     const r = mergeKeyed({ base: 'A=1\n', ours: 'A=1\nMINE=2\n', theirs: 'A=1\nNEW=3\n' }, 'dotenv')
     expect(r.text).toBe('A=1\nMINE=2\nNEW=3\n')
+  })
+})
+
+describe('test ports', () => {
+  const compose = (pg: number, proxy: number, extra = '') =>
+    `# Test Postgres on ${pg}.\nservices:\n  postgres-test:\n    image: pgvector/pgvector:pg17\n    ports:\n      - "${pg}:5432"\n${extra}  neon-proxy-test:\n    ports:\n      - "${proxy}:4444"\n`
+  const env = (pg: number) =>
+    `# Test database (host port ${pg}).\nDATABASE_URL=postgresql://test:test@localhost:${pg}/acme_test\nAPP_DATABASE_URL=postgresql://rocketflare_app:x@localhost:${pg}/acme_test\n`
+
+  it("keeps the app's test ports in 1.0's compose file and .env.test, and covers a file that changed only them", () => {
+    const r = carryTestPorts({
+      old: { [COMPOSE_TEST]: compose(5633, 4633), [ENV_TEST]: env(5633) },
+      pin: { [COMPOSE_TEST]: compose(5433, 4433), [ENV_TEST]: env(5433) },
+      now: {
+        [COMPOSE_TEST]: compose(5433, 4433, '    command: postgres -c max_connections=300\n'),
+        [ENV_TEST]: env(5433),
+      },
+    })
+    expect(r.map).toEqual({ 5433: 5633, 4433: 4633 })
+    expect(Object.fromEntries(r.writes.map(w => [w.path, w.text]))).toEqual({
+      [COMPOSE_TEST]: compose(5633, 4633, '    command: postgres -c max_connections=300\n'),
+      [ENV_TEST]: env(5633),
+    })
+    expect(r.onlyPorts).toEqual({ [COMPOSE_TEST]: true, [ENV_TEST]: true })
+  })
+
+  it("writes nothing for an app on the kit's ports", () => {
+    const same = { [COMPOSE_TEST]: compose(5433, 4433), [ENV_TEST]: env(5433) }
+    expect(carryTestPorts({ old: same, pin: same, now: same })).toEqual({
+      map: {},
+      writes: [],
+      onlyPorts: {},
+    })
   })
 })
 
@@ -336,6 +415,31 @@ describe('provenance', () => {
       since: '1.0.0',
     })
     expect(r.leftovers.map(l => l.key)).toEqual(['patch:apps/web/src/api/x.ts'])
+    expect(r.leftovers[0].detail).toBe('recorded reason: r')
+  })
+
+  it('makes no second item for a recorded edit the inventory already found: one item per file', () => {
+    const r = carryProvenance({
+      ours: {
+        app: expected.app,
+        localEdits: [
+          { path: 'apps/web/src/api/x.ts', kind: 'fix', reason: 'r', date: '2026-11-01' },
+          { path: 'apps/web/src/api/y.ts', kind: 'change', reason: 's', date: '2026-11-01' },
+        ],
+      },
+      theirs,
+      pinManifest: { surfaces: [] },
+      expected,
+      version: '1.0.0',
+      movedTo: (p: string) => p.replace('apps/web/src/api/', 'packages/kit-core/src/'),
+      editedId: (p: string) => (p === 'apps/web/src/api/x.ts' ? 'edited-x' : null),
+    })
+    // The record stays (the loop's patch rung reads it); the edit is the inventory's item.
+    expect(r.data.ownership['kit-core']).toMatchObject({ mode: 'patch' })
+    expect(r.leftovers.map(l => l.key)).toEqual(['patch:apps/web/src/api/y.ts'])
+    expect(r.notes.join('\n')).toContain(
+      'localEdits apps/web/src/api/x.ts: a patch record on kit-core; the edit is item edited-x'
+    )
   })
 
   it('verifies the names the plant wrote', () => {

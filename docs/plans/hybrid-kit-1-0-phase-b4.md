@@ -1845,3 +1845,98 @@ intent kept in an app test), the role pins (re-recorded in the patch).
 **Not exercised:** `TENANT_SCOPE_MODE=enforce`; Neon (local Postgres only); a staging deploy; a
 plugin release newer than the copy's, or a published plugin released as a package; copy-out and
 eject; `--owner` questions answered; a second checkout or CI of the copy after the hand-over.
+
+## As built: Stage 3, the replant loop's gaps
+
+The four loop gaps the dress rehearsal left (R9's "Open, for the loop": D5/D16, D7, D14, D20–D22,
+N4), closed before the pilot's loop (`hybrid-kit-1-0-finish.md` Stage 3), and the 1.0-side lessons
+of the pilot app's real 0.x upgrade checked against the replant's carries. Each with a fixture
+test in `apps/web/tests/kit-only/replant-*.test.ts` that fails before the change.
+
+**Built.**
+
+- **`done` runs the kit tests an item brings into the gate** (D20–D22).
+  `scripts/replant/item-tests.mjs` selects them from data the kit already has: the gate tiers'
+  rule (a package's tests are the app's once it is patched or ejected, `ownership` against HEAD's
+  `.rocketflare.json`) and `scripts/lib/test-homes.mjs`'s `CONFORMANCE` and `SCAFFOLD` lists. A
+  package's first patch or eject, or a change to its patch: every test of that package
+  (`tests/api`, `tests/config`, `tests/ui`; `cli` and `evals` through their apps). A role cell
+  (`src/kit.ts`, `APP_ROLES`): the roles suites, the roles table test, and every collected
+  package's role pins (its tests that read a `__pins__` folder). A scaffold route
+  (`apps/web/src/api/routes/**`): the route conformance suite and those pins. A stylesheet: the
+  theme floors. `done` refuses while they fail; `--tests-failing "<reason>"` closes anyway, the
+  reason in the commit (`Replant-Tests-Failing`) and in the report's "Closed with kit tests
+  failing". The override is for a failure that waits on another open item (K2: kit-core's
+  `config-builder.test.ts` waits on the item that adds the app's config slice); `finish`'s gate
+  runs everything again. Tests: `replant-loop.test.ts` "the kit tests an item brings into the gate"
+  (selection over a world with every kind; refusal, override and pass through `done` with a `pnpm`
+  that records its calls).
+- **One item per recorded edit** (D5/D16). The provenance carry makes no `patch:<path>` leftover
+  for a path the inventory classed edited (the patch record stays; the note names the item);
+  `next`'s intake reads the copy's `localEdits` at the branch point and puts the reason and kind
+  on the edited item (`source.recorded`), which `next` prints with what to do with the patch
+  record when the item closes at another rung. A recorded entry the inventory did not find edited
+  keeps its leftover, now with the reason. Tests: `replant-carry-seams.test.ts` (provenance),
+  `replant-loop.test.ts` ("an edit the copy recorded in localEdits").
+- **No item for a barrel re-export** (D7). The rewriter follows a name the copy's kit barrel only
+  re-exports (`export { x } from '<own module>'`, `export *`) to the own module that declares and
+  exports it, and imports it from where that module is in the 1.0 tree. Test:
+  `replant-rewrite.test.ts` "a kit barrel that re-exports an own module" (the exact item list
+  holds: no item for it).
+- **`public-functions.json`** (N4): `done` runs the worktree's `unit-doors.mjs` before its checks
+  at every close (a tree that does not parse yet is said and skipped), so each item's commit
+  leaves it current; `finish` runs it once more before `kit:verify` and commits a change on its own
+  (`Replant-Phase: finish-units`). Test: `replant-loop.test.ts` "the units' public functions".
+- **From the pilot app's 0.x upgrade:**
+  - *`[vars]`*: the toml merge took 1.0's value for a var the app had left at the pin's (a kit
+    default tagline would have become 1.0's) and seeded 1.0's value for one the app removed.
+    `mergeKeyed` takes `appValues`; the toml carry passes `[vars]`: the app's value is held
+    (`held`), a removed var stays removed (an item when 1.0 changed it).
+  - *crons*: the app's crons were already carried (its own and its plugins'). One the app moved
+    (the kit sweep from :16 to :15) would have failed `units.test.ts`, because sealed kit-agents
+    schedules on `16 * * * *` (`packages/kit-agents/src/unit.ts`); the carry puts 1.0's line back
+    beside the app's and leaves an item. Nothing in the replant hard-codes `16 * * * *`.
+  - *test ports*: not carried before (the compose file and `.env.test` were scaffold edits, worked
+    by hand). The dev-vars carry now moves 1.0's `docker-compose.test.yml` and `.env.test` to the
+    app's test Postgres and proxy ports (covering the edited item when the ports were the app's
+    only change), and leaves an item to name them in the app's `CLAUDE.md`. The dev database's
+    port is chosen by `dev:db:up` and lives in the untracked `.dev.vars`, copied by hand.
+  - *an unrecorded kit edit*: classed `edited` already (the inventory diffs against the pin);
+    pinned by an assertion in `replant-inventory.test.ts`.
+
+**Measured** (this kit's tree, Postgres 17 in Docker, macOS): the selection on this repository,
+read as an app, gives kit-core's first patch 127 files (1,886 tests, 18.7 s); a role cell six
+files (515 tests, 10.6 s); a scaffold route the route conformance suite (318 tests, 8.8 s). The
+replant's kit-only tests: 13 files, 215 tests, about 50 s together; `replant-loop.test.ts` 19
+tests in about 25 s.
+
+**Written up, not built: mid-loop tests on the carried 0.x schema** (D14). Until the database
+item, the worktree's test database is built from `apps/web/migrations` as carried, so a test that
+reads a column 1.0 added answers 500. A clean fix needs a decision:
+
+- `pnpm db:generate --name replant` early writes a provisional migration, but it also rewrites
+  `meta/_journal.json` and adds a snapshot, both tracked: `done` (`git add -A`) would commit them
+  into whichever item closes next, and `next` refuses them as changes belonging to no item. An
+  `info/exclude` line cannot hide a change to a tracked file.
+- Generated mid-loop, the migration diffs a schema the app has not finished composing: a column
+  the app added to a kit table is not there until its patch item, so the provisional migration
+  drops it. Harmless on the test database, wrong if ever committed; the final one must be
+  generated afresh, and the test database (whose migrations table has the provisional entry) be
+  dropped by name each time it is regenerated.
+- Options: (a) a loop step that keeps the provisional migration on a stash-like side branch and
+  applies it only for test runs (`done`'s test run and the agent's), with `skip-worktree` on the
+  journal; (b) the test harness given a "replant" mode that, after the migrations, pushes the
+  composed schema's additive difference (drizzle-kit `push` semantics, additive only); (c) keep
+  the workaround (generate, test, take it out, drop the test database). (b) touches the test kit
+  (sealed, shipped to apps); (a) is replant-only. Recommended: (a), decided with the owner before
+  the pilot's loop reaches a test that needs a 1.0 column.
+
+The workaround in `loop.md` is now exact about it (take the generated files out before `done`,
+drop the worktree's test database by name).
+
+**Not verified.** A rehearsal with these changes (the gate runs `finish` needs is not measured
+again); `done`'s test run against a real worktree's api suites (the tests use a recording `pnpm`);
+the `cli` and `evals` kinds of a patched package (selected, never run here); the ports carry on a
+copy whose compose file differs from the kit's beyond the ports; the kit guidance that names
+:5433 in a copy on other ports (KIT.md, `.claude/rules/kit/testing.md` are the kit's: a port in
+the app's names for the rename and the upgrader is a kit-wide question, not the replant's).

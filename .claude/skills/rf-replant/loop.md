@@ -18,31 +18,46 @@ Before `done`, run the acceptance `next` printed, narrowest first:
   only when it is this item's test file (and say which earlier item it follows); otherwise set
   this item aside (`--deferred`) and take that test's item.
 - Until the database item, the test database is built from the app's carried 0.x migrations: a
-  test that reads a column 1.0 added (`actor_kind`, an agent run's subject) answers 500. Run
-  `pnpm db:generate --name replant` early when that blocks an item's test (the database item
-  then checks and commits it).
-- **The first patch of a package brings all its tests into the gate.** They pin the kit's
-  behaviour; one may pin something the app changed elsewhere (a scaffold route, its `appConfig`
-  slice; not a role cell: package tests run under the kit's default cells by rule). Right after `kit:own <package> patch --apply`, run the
-  package's tests (`pnpm test api|config packages/<package>/tests`), and carry each failure's
-  intent into that package's patch (a role pin re-recorded only for the answers the app changed).
-- **A change of behaviour in a scaffold route** (who may read it, what it answers) also meets the
-  route's conformance suite (`apps/web/tests/api/route-conformance.test.ts` runs the test kit's)
-  and kit-core's role pins (`packages/kit-core/tests/api/__pins__/`): run both. A conformance case
-  the app no longer meets on purpose is waived, that one case, never the suite: add
-  `'<contract> <case id>': '<what the app changed and why>'` to the host's `waive` in
-  `route-conformance.test.ts` (the keys: `packages/kit-testkit/ROUTE-CASES.md`); every other case
-  keeps running. A `permission` case takes `{ reason, replacedBy: '<the app test proving the new
-  rule, naming the case key>' }`. An `authentication` or `tenant-isolation` case (every
-  `:sign-in` / `:session-only` case among them) cannot be waived: the route keeps that behaviour,
-  so carry the app's change some other way, or stop and ask the person.
-- A role cell changed (`withCells`) regenerates `docs/roles-table.md`: `pnpm web roles:table`. A
-  nav item or badge: a UI test that renders the shell (a key the shell refuses fails only there).
-- A carried theme can fail 1.0's contrast floors (`tests/ui/kit-tokens.test.ts`): run it after
-  the theme carry.
+  test that reads a column 1.0 added (`actor_kind`, an agent run's subject) answers 500. When that
+  blocks an item's proof: `pnpm db:generate --name replant`, run the test, then take the
+  generated files out again before `done` (`git checkout -- apps/web/migrations` and `git clean -f
+  apps/web/migrations`; `done` would commit them into this item) and drop this worktree's test
+  database by the name `pnpm test` prints, so the next run builds it again from the carried
+  migrations. The database item generates the real one last. (Not yet a step of its own: the
+  generated journal and snapshot are tracked files, so a provisional migration cannot stay out of
+  the items' commits; see the plan's "As built: Stage 3".)
+- **`done` runs the kit tests your change brings into the app's gate**, before it commits:
+  every test of a package on its first patch or eject (or a change to its patch), the roles
+  suites, the roles table and the patched packages' role pins for a role cell (`src/kit.ts`,
+  `APP_ROLES`), the route conformance suite and those pins for a scaffold route, the theme floors
+  for a stylesheet. The api suites need the test database up (`pnpm test:db:up`). When one fails,
+  carry its intent where it belongs:
+  - a package's own test pins the kit's behaviour and may pin something the app changed elsewhere
+    (a scaffold route, its `appConfig` slice; not a role cell: package tests run under the kit's
+    default cells by rule): carry the intent into that package's patch (a role pin re-recorded
+    only for the answers the app changed);
+  - a route conformance case the app no longer meets on purpose is waived, that one case, never
+    the suite: add `'<contract> <case id>': '<what the app changed and why>'` to the host's
+    `waive` in `route-conformance.test.ts` (the keys: `packages/kit-testkit/ROUTE-CASES.md`);
+    every other case keeps running. A `permission` case takes `{ reason, replacedBy: '<the app
+    test proving the new rule, naming the case key>' }`. An `authentication` or
+    `tenant-isolation` case (every `:sign-in` / `:session-only` case among them) cannot be
+    waived: the route keeps that behaviour, so carry the app's change some other way, or stop
+    and ask the person;
+  - the roles table fails after a role cell changed: regenerate it in this item (`pnpm web
+    roles:table`);
+  - a failure that waits on another open item's change (a package test that needs the app slice
+    a later item adds): close with `--tests-failing "<that item, and why>"`. The commit and the
+    report say so, and `finish`'s gate runs it again.
+- A nav item or badge: a UI test that renders the shell (a key the shell refuses fails only
+  there).
+- A carried theme can fail 1.0's contrast floors (`tests/ui/kit-tokens.test.ts`): the theme carry
+  is not an item, so run them after it.
 
 `done` itself checks what is mechanical: something changed (or `--nothing`), the rung and its
-`kit:own` record, `pnpm kit:verify` clean, Biome on the changed files.
+`kit:own` record, `pnpm kit:verify` clean, Biome on the changed files, the kit tests above. It
+also regenerates the units' `apps/web/src/units/public-functions.json` at every close (and
+`finish` once more), so no item leaves it behind.
 
 ## Each kind
 
@@ -52,12 +67,19 @@ Do not fix what the rewriter reported in this item; each finding is an item of i
 
 **`carry-leftover`**: what a mechanical carry could not decide. Read its description and detail;
 the proposal file, when there is one, is beside the state. `.dev.vars` is git-ignored: copying it
-in (the user name changed) is the change, and it is never printed or committed.
+in (the user name changed) is the change, and it is never printed or committed. The tomls keep
+every one of the app's `[vars]` values; a `crons:` leftover is a cron 1.0's toml declares that the
+app had moved (the kit's sweep at :16, which sealed kit-agents schedules on): it was put back
+beside the app's own, so `--nothing` unless the app's reason needs a patch. `test-ports`: the app's
+test ports were kept in the compose file and `.env.test`; name them in the app's own `CLAUDE.md`,
+since the kit's guidance says :5433.
 
 **`import-*`** (the rewriter's findings, in the copy's own code):
 - `app-added-to-kit-module`: the copy added a name to a kit file and imports it from there. It is
   worked right after the sealed edit that added it (rung 3, move): create the app file the item
-  names, move the symbol, point the import at it, and close both with `--also`.
+  names, move the symbol, point the import at it, and close both with `--also`. (A name a kit
+  barrel only re-exported from the app's own module is no item: the rewriter imports it from that
+  module.)
 - `internal`, `private`, `gone`: the kit module is not public in 1.0. Find the public module that
   exports the same thing (`docs/KIT-API.md`), or the seam that replaced it; never import a
   package's internals.
@@ -70,7 +92,11 @@ A conflict is marked `<<<<<<<`: keep both intents by hand. Only when the app's c
 changed an import, `rewrite --also <file> --apply` (1.0's own imports in it are right already).
 Close with `--rung scaffold`.
 
-**`edit-sealed`**: the ladder (below). Read the copy's diff and the 1.0 file before choosing.
+**`edit-sealed`**: the ladder (below). Read the copy's diff and the 1.0 file before choosing. An
+edit the copy recorded in `localEdits` is this one item, with the recorded reason printed; its
+package already has a `patch` record from the provenance carry. Closed at another rung, with no
+other item patching that package, take the record out of `.rocketflare.json` `ownership` in this
+item (else the package's tests stay in the gate for nothing).
 
 **`edit-gone`**: 1.0 retired the file. Find where its job went (`seams.md`, `docs/CONCEPTS.md`),
 then the same ladder from rung 1.

@@ -339,12 +339,30 @@ export async function planRewrite(options) {
     return names
   }
 
+  /**
+   * The copy's own module a name the copy added to a kit module really comes from, when the kit
+   * module only re-exports it (`export { x } from '<own module>'`, `export * from …`): an export
+   * line in a barrel, not code added to the kit. Null for a name declared in the kit module itself,
+   * or one the own module does not export under the same name.
+   */
+  const copyExportOrigin = (kitPath, name) => {
+    if (!copyExports(kitPath)?.has(name)) return null
+    try {
+      const file = copyReader.exportsOf(kitPath).find(e => e.name === name)?.file
+      if (!file || file === kitPath || isKitFile(file) || !hasCopy(file)) return null
+      return copyReader.exportsOf(file).some(e => e.name === name) ? file : null
+    } catch {
+      return null
+    }
+  }
+
   const ctx = {
     reversal,
     resolveOld,
     maps,
     placeOf,
     copyExports,
+    copyExportOrigin,
     suggestHome: (p, importer) =>
       suggestHome(p, app.slug, domainOf(importer, domains) ?? homeOf.get(importer) ?? null),
   }

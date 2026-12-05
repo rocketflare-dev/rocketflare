@@ -4,6 +4,7 @@
  * needs; `next` stays a read (it only marks an item doing).
  *
  *   done <wt> <id> --note "<one line>" [--rung <rung>] [--also <id>]… [--nothing]
+ *                  [--tests-failing "<reason>"]
  *       commit the worktree's changes as this item, after the checks below. The note is the
  *       item's intent in one line; it goes into the commit and the report.
  *   done <wt> <id> --deferred "<reason>"   set it aside (nothing may be uncommitted)
@@ -15,7 +16,17 @@
  *   ownership (and the patch file), and a scaffold, test, guidance or import item touched its own
  *   paths;
  * - `pnpm kit:verify` clean: a sealed package differs only through a saved patch;
- * - Biome passes on the files changed.
+ * - Biome passes on the files changed;
+ * - the kit tests the change brings into the app's gate pass (`./item-tests.mjs` selects them: a
+ *   package's tests on its first patch or eject or a change to its patch, the roles suites and
+ *   role pins for a role cell, the route conformance suite and role pins for a scaffold route, the
+ *   theme floors for a stylesheet). `--tests-failing "<reason>"` closes the item anyway, the
+ *   reason (the item whose change the failure belongs to) recorded in the commit and the report;
+ *   `finish`'s gate still runs them.
+ *
+ * Before the checks, the units' `public-functions.json` is regenerated (`unit-doors.mjs`), so
+ * every item's commit leaves it matching the units' source (the conformance test that reads it
+ * fails otherwise, and no other step writes it).
  *
  * The commit carries `Replant-Item: <id>` (and one per `--also` id), `Replant-Rung` when given; a
  * deferred or owner item is an empty commit with `Replant-Deferred` / `Replant-Owner` and the
@@ -26,6 +37,7 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { consoleIo, EXIT, git, gitOut, parseArgs, realish, TRAILER } from './common.mjs'
+import { itemTests } from './item-tests.mjs'
 import {
   changedPaths,
   groupOf,
@@ -37,18 +49,20 @@ import {
 } from './next-lib.mjs'
 import { writeState } from './state.mjs'
 
-export const USAGE = `usage: node scripts/replant.mjs done <worktree> <id> --note "<one line>" [--rung <rung>] [--also <id>]… [--nothing]
+export const USAGE = `usage: node scripts/replant.mjs done <worktree> <id> --note "<one line>" [--rung <rung>] [--also <id>]… [--nothing] [--tests-failing "<reason>"]
        node scripts/replant.mjs done <worktree> <id> --deferred "<reason>"
        node scripts/replant.mjs done <worktree> <id> --owner "<question>"
 
-Close one item: commit the worktree's changes as that item, after kit:verify and Biome on what
-changed. Never pushes.
+Close one item: commit the worktree's changes as that item, after kit:verify, Biome on what
+changed, and the kit tests the change brings into the gate. Never pushes.
 
   --note "<…>"      what was done, in one line (the commit and the report keep it)
   --rung <rung>     for an edit to sealed code: ${RUNGS.join(', ')} (eject: --owner); scaffold
                     for a scaffold edit
   --also <id>       an item settled by the same change (a linked test or import, as next listed)
   --nothing         nothing was needed (with --note saying why); nothing may be uncommitted
+  --tests-failing "<…>"  close it although the kit tests it brings into the gate fail: why
+                    (the open item whose change they wait on); the commit and the report say so
   --deferred "<…>"  set the item aside, with the reason
   --owner "<…>"     the item waits on the app's owner, with the question to ask`
 
@@ -63,6 +77,51 @@ function run(wt, command, args) {
     env: { ...process.env, FORCE_COLOR: '0' },
   })
   return { ok: r.status === 0, out: `${r.stdout ?? ''}${r.stderr ?? ''}`.trim() }
+}
+
+/** The units' public functions file, and the command that writes it, in the worktree. */
+export const UNIT_DOORS = Object.freeze({
+  file: 'apps/web/src/units/public-functions.json',
+  bin: 'packages/kit-tools/bin/unit-doors.mjs',
+})
+
+/**
+ * Write the units' public functions file again from the source (`unit-doors.mjs`), when the
+ * worktree has the command: `{ changed, problem }`. A tree that does not parse yet (an item
+ * half-done elsewhere) leaves the file as it is, said in `problem`; the gate's check names it.
+ */
+export function regenerateUnitDoors(wt) {
+  if (!existsSync(path.join(wt, UNIT_DOORS.bin))) return { changed: false, problem: null }
+  const before = existsSync(path.join(wt, UNIT_DOORS.file))
+    ? readFileSync(path.join(wt, UNIT_DOORS.file), 'utf8')
+    : null
+  const r = run(wt, process.execPath, [UNIT_DOORS.bin])
+  if (!r.ok) return { changed: false, problem: r.out.split('\n').slice(-3).join(' ') }
+  const after = existsSync(path.join(wt, UNIT_DOORS.file))
+    ? readFileSync(path.join(wt, UNIT_DOORS.file), 'utf8')
+    : null
+  return { changed: before !== after, problem: null }
+}
+
+/**
+ * Run the kit tests an item brings into the gate (`itemTests`): `{ ran, failed, reasons }`, each
+ * run `{ label, ok, out }`. Nothing to run: `ran` is empty.
+ */
+export function runItemTests(wt, changed) {
+  const tests = itemTests(wt, changed)
+  const ran = []
+  if (tests.web.length) {
+    // Absolute paths: `pnpm test` resolves a path against the caller's directory.
+    const r = run(wt, 'pnpm', ['test', ...tests.web.map(p => path.join(wt, p))])
+    ran.push({ label: `pnpm test ${tests.web.join(' ')}`, ...r })
+  }
+  for (const app of tests.apps) {
+    ran.push({
+      label: `pnpm --filter ./${app} test`,
+      ...run(wt, 'pnpm', ['--filter', `./${app}`, 'test']),
+    })
+  }
+  return { ran, failed: ran.filter(r => !r.ok), reasons: tests.reasons }
 }
 
 /** Biome over the changed files it reads (the app's own config decides what it skips). */
@@ -123,7 +182,7 @@ export function closeProblem(item, { changed, nothing, rung, ownership, patchFil
 
 export async function main(argv, io = consoleIo()) {
   const parsed = parseArgs(argv, {
-    values: ['note', 'rung', 'deferred', 'owner', 'also'],
+    values: ['note', 'rung', 'deferred', 'owner', 'also', 'tests-failing'],
     flags: ['nothing'],
   })
   // `--also` repeats: parseArgs keeps the last, so collect them here.
@@ -146,15 +205,21 @@ export async function main(argv, io = consoleIo()) {
     return EXIT.usage
   }
   const { note, rung, deferred, owner } = parsed.values
+  const testsFailing = parsed.values['tests-failing']
   const modes = [note !== undefined, deferred !== undefined, owner !== undefined].filter(Boolean)
   if (modes.length !== 1) {
     io.warn(`replant done: give exactly one of --note, --deferred, --owner\n\n${USAGE}`)
+    return EXIT.usage
+  }
+  if (testsFailing !== undefined && note === undefined) {
+    io.warn('replant done: --tests-failing goes with --note: an item set aside commits no change')
     return EXIT.usage
   }
   for (const [flag, v] of [
     ['note', note],
     ['deferred', deferred],
     ['owner', owner],
+    ['tests-failing', testsFailing],
   ]) {
     if (v !== undefined && (v.trim().length < 8 || /[\r\n]/.test(v))) {
       io.warn(`replant done: --${flag} is one line of at least a few words`)
@@ -190,7 +255,7 @@ export async function main(argv, io = consoleIo()) {
       return EXIT.refused
     }
   }
-  const changed = changedPaths(wt)
+  let changed = changedPaths(wt)
   // A file git ignores (the untracked `.dev.vars`) is never committed: placing it is the change.
   const ignoredPlaced = (item.paths ?? []).filter(
     p => existsSync(path.join(wt, p)) && git(wt, ['check-ignore', '-q', '--', p]).ok
@@ -245,6 +310,15 @@ export async function main(argv, io = consoleIo()) {
     io.warn(`replant done: ${id}: ${problem}`)
     return EXIT.refused
   }
+  // The units' public functions follow the source the item changed (an own domain's `public.ts`,
+  // an import of one, a carried unit): written here so no item leaves the file behind.
+  const doors = regenerateUnitDoors(wt)
+  if (doors.problem) {
+    io.warn(
+      `replant done: ${id}: ${UNIT_DOORS.file} not regenerated (the source does not read yet: ${doors.problem}); a later item's close writes it`
+    )
+  }
+  if (doors.changed) changed = changedPaths(wt)
   const verify = run(wt, process.execPath, ['packages/kit-tools/bin/verify.mjs'])
   if (!verify.ok) {
     io.warn(
@@ -272,15 +346,41 @@ export async function main(argv, io = consoleIo()) {
       return EXIT.refused
     }
   }
+  // The kit tests this change brings into the app's gate: run now, not found by `finish`.
+  const tests = runItemTests(wt, changed)
+  if (tests.ran.length) {
+    io.log(
+      `${id}: the kit tests this change brings into the gate:`,
+      ...tests.reasons.map(r => `  ${r}`),
+      ...tests.ran.map(r => `  ${r.ok ? 'passed' : 'FAILED'}: ${r.label}`)
+    )
+  }
+  if (tests.failed.length && testsFailing === undefined) {
+    io.warn(
+      `replant done: ${id}: kit tests this change brings into the gate fail. Carry each failure's intent (into this package's patch, a waiver the suite allows, the regenerated roles table), or, when a failure waits on another open item's change, close with --tests-failing "<that item and why>". The api suites need the test database up (\`pnpm test:db:up\`).`,
+      ...tests.failed.map(r => `${r.label}:\n${r.out.split('\n').slice(-40).join('\n')}`)
+    )
+    return EXIT.refused
+  }
+  const failingNote =
+    tests.failed.length && testsFailing !== undefined
+      ? [
+          `Kit tests left failing (${tests.failed.map(r => r.label).join('; ')}): ${testsFailing.trim()}`,
+          '',
+        ]
+      : []
   const ids = [id, ...also]
   const message = [
     `Replant ${state.release.version}: ${note.trim()}`,
     '',
     `${item.kind} ${id}${rung ? `, rung ${rung}` : ''}${parsed.flags.nothing ? ', nothing needed' : ''}.`,
     ...(also.length ? [`Settled with it: ${also.join(', ')}.`] : []),
+    ...(doors.changed ? [`${UNIT_DOORS.file} regenerated.`] : []),
     '',
+    ...failingNote,
     ...ids.map(i => `${TRAILER.item}: ${i}`),
     ...(rung ? [`${LOOP_TRAILER.rung}: ${rung}`] : []),
+    ...(failingNote.length ? [`${LOOP_TRAILER.testsFailing}: ${testsFailing.trim()}`] : []),
     '',
   ].join('\n')
   if (changed.length) gitOut(wt, ['add', '-A'])
@@ -295,6 +395,8 @@ export async function main(argv, io = consoleIo()) {
   for (const i of ids) {
     const it = state.items.find(x => x.id === i)
     Object.assign(it, { state: 'done', commit: sha, note: note.trim(), ...(rung ? { rung } : {}) })
+    if (failingNote.length) it.testsFailing = testsFailing.trim()
+    else delete it.testsFailing
     delete it.reason
   }
   state.head = sha

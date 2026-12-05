@@ -95,6 +95,7 @@ export const LOOP_TRAILER = Object.freeze({
   deferred: 'Replant-Deferred',
   owner: 'Replant-Owner',
   rung: 'Replant-Rung',
+  testsFailing: 'Replant-Tests-Failing',
 })
 
 /** The rewriter's items file, beside the state. */
@@ -271,13 +272,37 @@ export function readInventory(state) {
 }
 
 /**
+ * The copy's `localEdits` at the branch point, by path: `{ path → { reason, kind } }`. Read from
+ * git in the worktree (it shares the copy's objects); empty when there is none to read.
+ */
+export function recordedEdits(state, report) {
+  const file = report?.copy?.provenance
+  if (!state.copy?.base || !file) return {}
+  const r = git(state.worktree, ['show', `${state.copy.base}:${file}`])
+  if (!r.ok) return {}
+  try {
+    const out = {}
+    for (const e of JSON.parse(r.out).localEdits ?? []) {
+      if (typeof e?.path === 'string')
+        out[e.path] = { reason: e.reason ?? null, kind: e.kind ?? null }
+    }
+    return out
+  } catch {
+    return {}
+  }
+}
+
+/**
  * Take the inventory's edited files and the rewriter's items into the state (new ids only; a known
  * id keeps its state). An edited file a carry covered (a `carry` item of that id) or a carry
- * leftover stands for (`source.inventory`) is not taken: that item is its work.
+ * leftover stands for (`source.inventory`) is not taken: that item is its work. An edited file the
+ * copy recorded in `localEdits` carries the recorded reason (`source.recorded`): one item per file,
+ * whether or not the copy recorded it (the provenance carry makes no second one).
  */
 export function intake(state) {
   const read = readInventory(state)
   if (read.problem) return { problem: read.problem, added: [] }
+  const recorded = recordedEdits(state, read.report)
   const known = new Set(state.items.map(i => i.id))
   const carriedBy = new Set(
     state.items.filter(i => i.kind === 'carry-leftover').map(i => i.source?.inventory)
@@ -304,6 +329,7 @@ export function intake(state) {
         reappliesWithoutJudgement: Boolean(f.reappliesWithoutJudgement),
         diff: f.diff ? path.join(read.dir, f.diff) : null,
         copyOid: f.evidence?.copyOid ?? null,
+        ...(recorded[f.path] ? { recorded: recorded[f.path] } : {}),
       },
     })
   }

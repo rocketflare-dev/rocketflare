@@ -299,14 +299,32 @@ function insertAfter(list, item, precedingKeys) {
  * value it changed, a key or block it added (after the one it follows in the app's file), a key
  * it removed. Where 1.0 changed the same entry differently, the app's value is kept (the app's
  * file is the truth for values) and the clash is listed. `{ text, added, changed, removed, kept,
- * fresh, conflicts }`, each a list of `<block>.<key>` names (`conflicts`: `{ name, base, ours,
- * theirs, kept }`).
+ * fresh, held, conflicts }`, each a list of `<block>.<key>` names (`conflicts`: `{ name, base,
+ * ours, theirs, kept }`).
+ *
+ * `appValues(blockKey)` names the blocks whose every value is the app's whatever the pin said (a
+ * toml's `[vars]`: its tagline, its login art): there the app's value is kept even where it equals
+ * the pin's and 1.0 changed it (listed in `held`), and an entry the app removed stays removed even
+ * where 1.0 changed its default (a conflict, `kept: 'ours'`). Elsewhere an unchanged entry takes
+ * 1.0's value, as a three-way merge does.
  */
-export function mergeKeyed({ base, ours, theirs }, flavor = 'toml') {
+export function mergeKeyed(
+  { base, ours, theirs },
+  flavor = 'toml',
+  { appValues = () => false } = {}
+) {
   const P = parseKeyed(base, flavor)
   const O = parseKeyed(ours, flavor)
   const N = parseKeyed(theirs, flavor)
-  const report = { added: [], changed: [], removed: [], kept: [], fresh: [], conflicts: [] }
+  const report = {
+    added: [],
+    changed: [],
+    removed: [],
+    kept: [],
+    fresh: [],
+    held: [],
+    conflicts: [],
+  }
   const name = (b, k) => (b ? `[${b}] ${k}` : k)
   const find = (doc, key) => doc.blocks.find(b => b.key === key)
   const oKeys = O.blocks.map(b => b.key)
@@ -353,7 +371,13 @@ export function mergeKeyed({ base, ours, theirs }, flavor = 'toml') {
       const at = bN.entries.findIndex(e => e.key === eO.key)
       const eN = at === -1 ? null : bN.entries[at]
       const nm = name(bO.key, eO.key)
-      if (eP && eP.value === eO.value) continue
+      if (eP && eP.value === eO.value) {
+        if (appValues(bO.key) && eN && eN.value !== eO.value) {
+          bN.entries[at] = { ...eO, lead: eN.lead }
+          report.held.push(nm)
+        }
+        continue
+      }
       if (!eN) {
         insertAfter(bN.entries, structuredClone(eO), oOrder.slice(0, j))
         ;(eP ? report.kept : report.added).push(nm)
@@ -375,12 +399,21 @@ export function mergeKeyed({ base, ours, theirs }, flavor = 'toml') {
       if (bO.entries.some(e => e.key === eP.key)) continue
       const at = bN.entries.findIndex(e => e.key === eP.key)
       if (at === -1) continue
-      if (bN.entries[at].value === eP.value) {
+      const ownsValues = appValues(bO.key)
+      if (bN.entries[at].value === eP.value || ownsValues) {
+        if (ownsValues && bN.entries[at].value !== eP.value) {
+          report.conflicts.push({
+            name: name(bO.key, eP.key),
+            base: eP.value,
+            ours: null,
+            theirs: bN.entries[at].value,
+            kept: 'ours',
+          })
+        } else report.removed.push(name(bO.key, eP.key))
         const [gone] = bN.entries.splice(at, 1)
         // Its comment stays with the entry after it, so nothing of 1.0's documentation is lost.
         if (gone.lead.length && bN.entries[at])
           bN.entries[at].lead = [...gone.lead, ...bN.entries[at].lead]
-        report.removed.push(name(bO.key, eP.key))
       } else {
         report.conflicts.push({
           name: name(bO.key, eP.key),

@@ -156,6 +156,16 @@ async function render(state, wt, item, ctx) {
         `  1.0 home: ${home.path} (${home.kind}${home.package ? `, ${home.package} ${home.module} ${home.tier}` : ''})${kc ? `; the kit changed it +${kc.added}/-${kc.removed} between the pin and 1.0` : ''}`
       )
     } else L.push('  1.0 home: none (1.0 retired this file)')
+    if (s.recorded) {
+      L.push(
+        `  recorded in the copy's localEdits (${s.recorded.kind ?? 'no kind'}): ${s.recorded.reason ?? 'no reason recorded'}`
+      )
+      if (home?.package) {
+        L.push(
+          `  the provenance carry made it a patch record on ${home.package} (no patch file yet): closed at another rung, and no other item patches ${home.package}, take the record out of .rocketflare.json \`ownership\` in this item`
+        )
+      }
+    }
     const diff = readDiff(s.diff)
     L.push(
       '',

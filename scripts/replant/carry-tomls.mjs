@@ -7,8 +7,54 @@
  * planted 1.0 toml. A clash (the app and 1.0 changed the same key differently) keeps the app's
  * value and becomes an item; so does a value the app set that 1.0 no longer declares. The two
  * results are checked to parse as TOML. Kit repository only.
+ *
+ * Two rules beyond the three-way merge, both from a real 0.x upgrade:
+ *
+ * - **`[vars]` are the app's, every one.** A var the app left at the pin's value (the kit's
+ *   tagline, its login art) keeps the app's value where 1.0 changed the default, and a var the app
+ *   removed stays removed (`mergeKeyed`'s `appValues`): the app's branding never turns into 1.0's.
+ * - **The crons 1.0's toml declares stay.** The app's crons are carried (its own and its plugins'),
+ *   but an expression 1.0's toml declares that the app's lacks (the app moved the kit's hourly
+ *   sweep from :16) is put back, with an item: the sealed kit units run on 1.0's expressions
+ *   (`units.test.ts` holds every unit cron to the tomls), and moving one is a patch of that unit.
  */
 import { leftover, mergeKeyed, TOML } from './carry-lib.mjs'
+
+/** A toml block whose every value is the app's: `[vars]`, and an environment's. */
+export const appValueBlock = key => /(?:^|\.)vars$/.test(key ?? '')
+
+/** The `[triggers] crons` of a toml text, or [] when it has none or does not parse. */
+export function cronsOf(text) {
+  try {
+    return TOML.parse(text ?? '').triggers?.crons ?? []
+  } catch {
+    return []
+  }
+}
+
+/**
+ * Put back into `text` each cron of `theirs` (1.0's toml) that `text` lacks: the line 1.0 writes
+ * for it (its comment kept), before the close of `text`'s `crons = [ … ]`. `{ text, restored }`.
+ */
+export function restoreCrons(text, theirs) {
+  const have = cronsOf(text)
+  const missing = cronsOf(theirs).filter(c => !have.includes(c))
+  if (!missing.length) return { text, restored: [] }
+  const lines = text.split('\n')
+  const open = lines.findIndex(l => /^\s*crons\s*=\s*\[/.test(l))
+  if (open === -1 || /\]/.test(lines[open].replace(/#.*$/, ''))) return { text, restored: [] }
+  const close = lines.findIndex((l, i) => i > open && /^\s*\]/.test(l))
+  if (close === -1) return { text, restored: [] }
+  const theirLines = theirs.split('\n')
+  const added = missing.map(
+    c => theirLines.find(l => l.includes(JSON.stringify(c))) ?? `  ${JSON.stringify(c)},`
+  )
+  lines.splice(close, 0, ...added)
+  const out = lines.join('\n')
+  return cronsOf(out).length === have.length + missing.length
+    ? { text: out, restored: missing }
+    : { text, restored: [] }
+}
 
 export const TOMLS = Object.freeze(['apps/web/wrangler.toml', 'apps/web/wrangler.staging.toml'])
 /** The Env type wrangler generates from the toml. */
@@ -16,14 +62,16 @@ export const TYPES = 'apps/web/worker-configuration.d.ts'
 
 /** One toml: `{ text, report, problem? }` (`problem`: the result does not parse). */
 export function carryToml({ base, ours, theirs }) {
-  const r = mergeKeyed({ base, ours, theirs }, 'toml')
+  const r = mergeKeyed({ base, ours, theirs }, 'toml', { appValues: appValueBlock })
   let problem = null
   try {
     TOML.parse(r.text)
   } catch (err) {
     problem = err.message.split('\n')[0]
   }
-  return { text: r.text, report: r, problem }
+  if (problem) return { text: r.text, report: r, problem, restored: [] }
+  const crons = restoreCrons(r.text, theirs)
+  return { text: crons.text, report: r, problem, restored: crons.restored }
 }
 
 /** The vars both tomls declare after the carry that neither the pin's nor 1.0's declares. */
@@ -60,7 +108,7 @@ export const seam = {
         writes.push({ path: file, text: ours, format: false })
         continue
       }
-      const { text, report, problem } = carryToml({ base: ctx.pin(file), ours, theirs })
+      const { text, report, problem, restored } = carryToml({ base: ctx.pin(file), ours, theirs })
       if (problem) {
         leftovers.push(
           leftover(
@@ -79,6 +127,19 @@ export const seam = {
       if (report.changed.length) said.push(`set ${report.changed.join(', ')}`)
       if (report.removed.length) said.push(`removed ${report.removed.join(', ')}`)
       if (report.fresh.length) said.push(`new in 1.0, with its default: ${report.fresh.join(', ')}`)
+      if (report.held.length) {
+        said.push(`the app's value kept over 1.0's new default: ${report.held.join(', ')}`)
+      }
+      if (restored.length) {
+        const own = cronsOf(ours).filter(c => !cronsOf(theirs).includes(c))
+        leftovers.push(
+          leftover(
+            `crons:${file}`,
+            file,
+            `${file}: the app's crons lack ${restored.join(', ')}, which 1.0's toml declares; put back, because a sealed kit unit runs on it (units.test.ts holds every unit cron to both tomls). The app's own crons are kept${own.length ? ` (${own.join(', ')})` : ''}. Close with --nothing if that is right; to run the kit's task at the app's minute instead, patch the package that schedules it (kit-agents' \`scheduledTasks\`)`
+          )
+        )
+      }
       notes.push(`${file}: ${said.join('; ') || 'nothing of the app’s to apply'}`)
       for (const c of report.conflicts) {
         leftovers.push(

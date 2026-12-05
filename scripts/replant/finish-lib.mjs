@@ -18,13 +18,19 @@ const row = cells =>
     )
     .join(' | ')} |`
 
-/** Every item commit of the branch: `{ id → { commit, note, rung } }`, from the trailers. */
+/**
+ * Every item commit of the branch: `{ id → { commit, note, rung, testsFailing } }`, from the
+ * trailers (`testsFailing`: closed with `--tests-failing`, its reason; else null).
+ */
 export function itemCommits(commits) {
   const out = {}
   for (const c of commits) {
     const rung = c.trailers[LOOP_TRAILER.rung]?.[0] ?? null
+    const testsFailing = c.trailers[LOOP_TRAILER.testsFailing]?.[0] ?? null
     const note = (c.subject ?? '').replace(/^Replant [^:]+: /, '')
-    for (const id of c.trailers[TRAILER.item] ?? []) out[id] = { commit: c.sha, note, rung }
+    for (const id of c.trailers[TRAILER.item] ?? []) {
+      out[id] = { commit: c.sha, note, rung, testsFailing }
+    }
   }
   return out
 }
@@ -165,6 +171,17 @@ export function renderReport({
       'A patch of `kind: fix` is a kit bug worth reporting upstream. Each patch and copy-out is a place 1.0 had no seam for what this app does.',
       ''
     )
+  }
+  const failing = worked.filter(i => commits[i.id].testsFailing)
+  if (failing.length) {
+    L.push(
+      '## Closed with kit tests failing',
+      '',
+      'Each was closed with `--tests-failing`: the kit tests its change brought into the gate failed, waiting on another item. The gate below ran them all again.',
+      ''
+    )
+    for (const i of failing) L.push(`- \`${i.id}\` (${i.kind}): ${commits[i.id].testsFailing}`)
+    L.push('')
   }
   const deferred = byState('deferred')
   const owner = byState('owner')

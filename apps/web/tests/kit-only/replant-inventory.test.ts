@@ -319,6 +319,20 @@ describe('the classes', () => {
     })
   })
 
+  it('classes an edit the copy never recorded in localEdits as edited: the pin is the reference', () => {
+    // A real copy had nine kit files edited with no localEdits entry; the inventory diffs against
+    // the pin, so the record is not what finds them.
+    const copyProvenance = JSON.parse(git(COPY, 'show', 'HEAD:.ivy.json'))
+    expect(copyProvenance.localEdits ?? []).toEqual([])
+    for (const p of [
+      'apps/web/src/ui/pages/Home.tsx',
+      'apps/web/src/api/services/mailbox.ts',
+      'apps/web/src/api/services/loop.ts',
+    ]) {
+      expect(cls(p), p).toBe('edited')
+    }
+  })
+
   it("carries the copy's own files by kind, and its migrations, tomls and provenance by seam", () => {
     expect(byPath(first, 'apps/web/src/api/services/billing.ts')).toMatchObject({
       class: 'own',

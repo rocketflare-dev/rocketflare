@@ -4,7 +4,8 @@
  *
  * 1. Refuse while any item is `todo` or `doing`, a deterministic step is not done, or the worktree
  *    has uncommitted changes.
- * 2. The acceptance a script can run, in the worktree: `pnpm install --frozen-lockfile`,
+ * 2. The acceptance a script can run, in the worktree: `pnpm install --frozen-lockfile`, the
+ *    units' `public-functions.json` regenerated (committed on its own when it changed),
  *    `pnpm kit:verify`, and `pnpm gate` (`--no-gate` skips it and the report says so). The gate
  *    uses the worktree's own test database; its name is printed so it can be dropped by name.
  *    The database step itself is never run: it needs a copy of production data, which is the
@@ -23,6 +24,7 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { consoleIo, EXIT, git, gitOut, parseArgs, realish, TRAILER } from './common.mjs'
 import { databaseSteps, handOverSteps, itemCommits, renderReport } from './finish-lib.mjs'
+import { regenerateUnitDoors, UNIT_DOORS } from './next-done.mjs'
 import { changedPaths, loadLoop, orderedOpen, pendingPhases, readInventory } from './next-lib.mjs'
 import { removeSkill } from './next-skill.mjs'
 import { replantHistory, writeState } from './state.mjs'
@@ -121,7 +123,7 @@ export async function main(argv, io = consoleIo()) {
     io.log(
       `Every item is closed. \`finish --apply\` will, in ${wt}:`,
       '  1. pnpm install --frozen-lockfile',
-      '  2. pnpm kit:verify',
+      `  2. regenerate ${UNIT_DOORS.file} (its own commit, if it changed), then pnpm kit:verify`,
       gate ? '  3. pnpm gate (its own test database)' : '  3. not the gate (--no-gate)',
       `  4. write and commit ${report}`,
       '  5. remove the temporary rf-replant skill and its info/exclude line',
@@ -153,6 +155,20 @@ export async function main(argv, io = consoleIo()) {
       `replant finish: the install changed ${afterInstall.join(', ')}: the branch's lockfile is not the one it installs. Settle it (commit it on its own, with what changed in the subject), then finish again.`
     )
     return EXIT.refused
+  }
+  // The units' public functions, from the source as the loop left it (`done` writes it at every
+  // close; a commit by hand after the last one may have left it behind). Its own commit.
+  const doors = regenerateUnitDoors(wt)
+  if (doors.problem) {
+    io.warn(`replant finish: ${UNIT_DOORS.file} cannot be regenerated: ${doors.problem}`)
+    return EXIT.refused
+  }
+  if (doors.changed) {
+    git(wt, ['add', '--', UNIT_DOORS.file])
+    gitOut(wt, ['commit', '--no-verify', '-q', '-F', '-'], {
+      input: `Replant ${state.release.version}: the units' public functions regenerated\n\n${UNIT_DOORS.file}, from the units' source as the loop left it.\n\n${TRAILER.phase}: finish-units\n`,
+    })
+    io.log(`… ${UNIT_DOORS.file} regenerated and committed`)
   }
   if (!step('pnpm kit:verify', process.execPath, ['packages/kit-tools/bin/verify.mjs'])) {
     io.warn(
