@@ -141,7 +141,7 @@ seven inventory defects.
 
 Also picked by the owner and landed the same day, after a review of the brief found them missing:
 `ModelCallOptions` (`privacy: 'strict'`, `requireConfigured`, `temperature`) and a one-shot,
-budgeted and traced `ctx.ai.structured` for units. For 1.1: image content blocks, worker
+budgeted and traced `ctx.ai.structured` for units. For 1.1: a `validate()` message that names the failing fields (reverted from this branch: published plugins pin `Invalid json`; their next majors can follow), For 1.1: image content blocks, worker
 secrets declared by an app or a domain, extending a kit skill from the app, and the B4 9.3
 1.1 list.
 
