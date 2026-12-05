@@ -750,6 +750,21 @@ describe('the assembly convert writes for a plugin of the mounts shape', () => {
     )
   })
 
+  it('makes react a peer, with its types, for an engine .tsx that imports nothing of react', () => {
+    const root = fixture()
+    write(
+      'apps/web/package.json',
+      JSON.stringify({
+        dependencies: { react: '^19.0.0' },
+        devDependencies: { '@types/react': '^19.0.0' },
+      })
+    )
+    write(`${D}/ui/components/Badge.tsx`, 'export const Badge = () => <span />\n')
+    const plan = planConvert(root, 'delta')
+    expect(plan.deps.peerDependencies).toMatchObject({ react: '^19.0.0' })
+    expect(plan.deps.devDependencies).toMatchObject({ react: '^19.0.0', '@types/react': '^19.0.0' })
+  })
+
   it('moves an unscopedAllowlist key with its file into the package', () => {
     const plan = planConvert(
       fixture("\n  unscopedAllowlist: { 'src/plugins/delta/protocol.ts': 'why' },"),

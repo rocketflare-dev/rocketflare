@@ -596,7 +596,9 @@ export function planConvert(root, id, { scope = DEFAULT_SCOPE, version = null } 
     for (const k of Object.keys(totals)) totals[k] += r.counts[k]
     for (const l of r.left) left.push({ file: p.from, to: p.to, ...l })
     const side = p.role === 'engine' ? 'engine' : p.role === 'engine-test' ? 'tests' : 'scaffold'
-    for (const lib of r.libraries) {
+    // A `.tsx` file compiles against `react/jsx-runtime` without importing `react` by name.
+    const libraries = /\.tsx$/.test(p.from) ? [...r.libraries, 'react'] : r.libraries
+    for (const lib of libraries) {
       if (!uses[side].has(lib)) uses[side].set(lib, new Set())
       uses[side].get(lib).add(p.from)
     }
