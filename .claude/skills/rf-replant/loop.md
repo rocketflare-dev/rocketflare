@@ -140,7 +140,9 @@ and their reason goes in `<n>_replant.explained.json`. Nothing runs against a re
 Take the first rung the evidence supports; write that evidence in your summary and the note.
 
 1. **obsolete**: 1.0 does what the edit did. `next` counts the edit's lines found in the 1.0 file;
-   that is a hint, not proof. Show the 1.0 lines that do it. Behaviour, not text: a fix made
+   that is a hint, not proof. It also names a 1.0 API that does what a known 0.x edit did
+   ("obsolete: use …", `scripts/replant/known-obsolete.mjs` in the kit) where the lines differ;
+   check it covers this edit's purpose. Show the 1.0 lines that do it. Behaviour, not text: a fix made
    differently in 1.0 is obsolete too. Close with `--rung obsolete --nothing`.
 2. **seam**: a row of [seams.md](seams.md) does what the edit did, without touching the package.
    Check the seam's scope: `NO_INDEX` skips public sites where a hand-added header did not, for

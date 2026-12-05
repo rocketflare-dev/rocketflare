@@ -19,6 +19,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { consoleIo, EXIT, git, parseArgs, quote, realish } from './common.mjs'
+import { knownObsolete } from './known-obsolete.mjs'
 import {
   changedPaths,
   currentHome,
@@ -216,6 +217,12 @@ async function render(state, wt, item, ctx) {
     L.push(
       `  1 obsolete  ${ev ? `${ev.addedIn} of ${ev.added} added line(s) are in the 1.0 file, ${ev.removedGone} of ${ev.removed} removed line(s) are gone from it${ev.likely ? ': 1.0 likely does it already, read both to be sure' : ''}` : 'no 1.0 file to compare'}`
     )
+    const diffText = s.diff && existsSync(s.diff) ? readFileSync(s.diff, 'utf8') : null
+    for (const k of knownObsolete(item.paths?.[0], diffText)) {
+      L.push(
+        `              obsolete: use ${k.use} (a known 0.x edit, ${k.id}; check it covers this one)`
+      )
+    }
     if (seams.length) {
       for (const h of seams) L.push(`  2 seam      ${h.seam}: ${h.where} (${h.doc})`)
     } else L.push('  2 seam      none known for this path: check seams.md beside the skill')

@@ -23,6 +23,7 @@ import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { main as finish } from '../../../../scripts/replant/finish.mjs'
 import { ownedIds, selectItemTests } from '../../../../scripts/replant/item-tests.mjs'
+import { knownObsolete } from '../../../../scripts/replant/known-obsolete.mjs'
 import { main as next } from '../../../../scripts/replant/next.mjs'
 import { alsoProblem, closeProblem, main as done } from '../../../../scripts/replant/next-done.mjs'
 import { currentHome, orderedOpen, pendingPhases } from '../../../../scripts/replant/next-lib.mjs'
@@ -558,6 +559,25 @@ describe('replant next --id', () => {
     const refused = await run(next, [w.wt, '--id', 'guidance-1'])
     expect(refused.code).toBe(1)
     expect(refused.out).toContain('main:abc is doing, with uncommitted changes')
+  })
+})
+
+describe('replant next: an edit a 1.0 API made obsolete', () => {
+  it('names the 1.0 API for a known 0.x edit the line count cannot see, and nothing for another', () => {
+    const diff = [
+      '--- the kit at the pin: apps/cli/src/api.ts',
+      '+++ the app: apps/cli/src/api.ts',
+      '@@ -40,3 +40,9 @@',
+      '+  async postFile(path: string, file: Blob) {',
+      '+    const form = new FormData()',
+      "+    form.append('file', file)",
+      '+  }',
+    ].join('\n')
+    expect(knownObsolete('apps/cli/src/api.ts', diff).map(k => k.id)).toEqual(['cli-form-upload'])
+    expect(knownObsolete('apps/cli/src/api.ts', diff)[0].use).toContain('postForm')
+    // The sign must be in what the copy ADDED: a removed FormData line is no match.
+    expect(knownObsolete('apps/cli/src/api.ts', diff.replaceAll('\n+', '\n-'))).toEqual([])
+    expect(knownObsolete('apps/web/src/api/utils/text.ts', diff)).toEqual([])
   })
 })
 
