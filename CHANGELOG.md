@@ -8,6 +8,11 @@ If you are running a copy: `pnpm kit:upgrade` tells you which of these you are m
 Jumping a whole series at once? A roll-up in [`docs/upgrades/rollups/`](docs/upgrades/rollups/)
 orders its notes into one document: [0.47–0.49](docs/upgrades/rollups/0.47-0.49.md).
 
+## 0.52.4 — 2026-12-05
+
+A request to a mount's own path, such as `GET /api/members`, now runs auth, the unit door, the feature gate and a public mount's rate limit once instead of twice.
+[Porting note](docs/upgrades/0.52.4.md).
+
 ## 0.52.3 — 2026-12-03
 
 `pnpm kit:upgrade` now refuses to carry an app on kit 0.x to 1.0.0 or later, and the session update notice offers such an app only the newest 0.x release.
