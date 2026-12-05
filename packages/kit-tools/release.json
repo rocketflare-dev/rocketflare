@@ -556,7 +556,7 @@
     "kit-core": {
       "name": "@rocketflare/kit-core",
       "version": "0.52.3",
-      "digest": "4a4a4e5e0ed2b75a158181253fd477b26a3f3209af5e98283f01022a16dee09d",
+      "digest": "42e8372e49629d5d6e75ecd4c71e588cebd219500f52bfa6175e38b2e00348ea",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@hono/zod-validator": "0.9.1",
@@ -704,7 +704,7 @@
         "src/observability/internal/trace-ids.ts": "fc6a7e5c28fa91054f0bc7414af27c1e3fa07a6c3bd6023196408e656ff4ae3d",
         "src/observability/internal/tracer.ts": "26db9cf94d99e054d2e33a3836ee19c5ea086687fc0c2fc7afa1e2100296df12",
         "src/observability/internal/tracing.ts": "0f2fee0e7289039f0677a461d795c634250e2ac4f60b2ca67442beeb580dbb35",
-        "src/observability/logger.ts": "9f53b95a557b8d315fb669b1c2f58359b450052a11711c6fa4e30bb8a2e65583",
+        "src/observability/logger.ts": "1c0bff84261cc73beabfb332421440398e042313a50a46856c2230f98af2106c",
         "src/observability/otlp-fetch.ts": "4cc68e23d001cc276d2d0f0b260b110051717556af8ad9078dd2e59eddba579f",
         "src/observability/otlp-protobuf.ts": "791fa7743776c1bef96e325a5fc0438063931e654f0ccc12be094bbf9bff0706",
         "src/observability/tables/ai-spans.ts": "c33b0a467706750e60c05dfbbd0cf26d47265d9dc73702568abe93c866985f21",
@@ -882,6 +882,7 @@
         "tests/config/host-slice.test.ts": "3b2655a8d44547bf287632f3f25f92530cd0ed1734ab5ceeec1e32aacfafa78e",
         "tests/config/jobs-dispatch.test.ts": "605d928ea1032a8a0912508bbe376feb679fa7fbd682516ddc2f7721706d65be",
         "tests/config/kit-database.test.ts": "adc43e844ffdfaf34164b8ec0a9d253ced9561848ab6316316aba2357f6f0772",
+        "tests/config/logger-browser.test.ts": "5606eb4bfd6455b8a8caf6944069a7d9fb7bbeaf82cf0e006b25bf04784d16c3",
         "tests/config/observability.test.ts": "00ba37a5e4b01fa8b192ec4c3de3588d0a6faca9333d9b6e02364be30a0566aa",
         "tests/config/permissions.test.ts": "4060188b37f37a7e70a3a6ca5073857652bf00127ba55f52aaf2952905eb9353",
         "tests/config/plugin-login-methods.test.ts": "0255d7eb60d0ba7bec2006f7776d1a93bc6ea69cdb6f8ffe3130347fc91be6f2",

@@ -29,6 +29,8 @@ export function createLogger(options: LoggerOptions): Logger {
     serializers: { err: pino.stdSerializers.err, error: pino.stdSerializers.err },
     browser: {
       asObject: true,
+      // Run the serializers in a Worker too: without this an Error reaches console.* raw and logs as `{}`.
+      serialize: true,
       ...(options.pretty
         ? {
             write: debugLog({
