@@ -23,6 +23,12 @@ import type { CoreHost, EnvHost } from '@rocketflare/kit-core/platform/host'
 import { cloudflareStep } from './step'
 
 /**
+ * What a run's Workflow instance is created with (`event.payload`): the run's id, tenant and
+ * agent. An app that overrides `run()` on its subclass types the event with it.
+ */
+export type { AgentRunParams }
+
+/**
  * The Workflow class over the app's host. Each `run()` builds the invocation's config and platform
  * once (`host.config`, `host.platform`) and shares them across the run's steps; nothing is cached
  * across calls.

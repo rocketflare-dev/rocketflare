@@ -67,6 +67,12 @@ everywhere else, and three things hold it:
   | session state outside a transaction: a statement `SET`, `set_config(…, false)`, `pg_advisory_lock`, `CREATE TEMP TABLE` | run it inside `db.transaction(…)` / `withTenantScope(…)`, or use the transaction-scoped form (`SET LOCAL`, `set_config(…, true)`, `pg_advisory_xact_lock`) |
   | `LISTEN` / `UNLISTEN` anywhere | a queue job or the `NotificationsHub` Durable Object |
 
+- **Instrumentation is the one sanctioned meeting with a driver's client**: `openDatabase(env,
+  schema, { instrument })` hands each driver's own client (postgres.js, neon-http, the Neon pool)
+  to the app's hook before drizzle wraps it (`DatabaseInstrumentation`, typed there, so the hook
+  needs no driver import). An app's tracing library wraps it at its query function; the
+  conformance suite proves a statement in and out of a transaction reaches the hook under both
+  drivers. Absent, nothing is wrapped.
 - **`apps/web/tests/driver/` proves it**: the conformance suite, run by `pnpm test` under both
   drivers on a local target (postgres, then neon through the local proxy) and under neon on a
   remote Neon branch. Each test states one equivalence and passes unchanged under both.

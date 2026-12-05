@@ -438,6 +438,8 @@ export const LAYOUT = Object.freeze({
         'the SQL supplement declaration, public: every unit declares its own with it and the migrator reads them from the composed schema',
       'http/middleware/response-headers.ts':
         "the app's and the units' own response headers, public: the app's `api/index.ts` mounts it, refusing a name the kit owns",
+      'observability/telemetry.ts':
+        "the app's own telemetry beside the kit's, public: `kit.platform` adds a span sink and a log transmit as `platform.telemetry`",
     },
     crossed: {
       'files/files.ts': 'kit-ai',

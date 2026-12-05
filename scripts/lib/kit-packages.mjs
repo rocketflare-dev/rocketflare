@@ -1070,6 +1070,8 @@ const CORE_ENTRIES = Object.freeze([
   'http/errors',
   'units/live-record',
   'observability/logger',
+  // The app's own telemetry beside the kit's: a span sink per tracer, a log transmit.
+  'observability/telemetry',
   // Auth: signing in, as the app's auth routes call it.
   'identity/sign-in/cli-login',
   'identity/sessions/cookies',

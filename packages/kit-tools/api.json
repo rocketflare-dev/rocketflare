@@ -2161,7 +2161,7 @@
       "whenComposed": "c37e77b131f4"
     },
     "@rocketflare/kit-testkit/conformance/database": {
-      "DatabaseImplementation": { "hash": "546e0f1bcd1f", "refs": ["@rocketflare/kit-contracts/registry/registry#RegisteredBindings","@rocketflare/kit-sdk/types#DatabaseHandle","kit-core/./config/registry#AppConfig","kit-core/./platform/types#Platform"] },
+      "DatabaseImplementation": { "hash": "07134ed45229", "refs": ["@rocketflare/kit-contracts/registry/registry#RegisteredBindings","@rocketflare/kit-sdk/types#DatabaseHandle","kit-core/./config/registry#AppConfig","kit-core/./db/client#CreateDatabaseOptions","kit-core/./platform/types#Platform"] },
       "describeDatabase": { "hash": "36d8292d4eb8", "refs": ["@rocketflare/kit-testkit/conformance#ConformanceSuite","DatabaseImplementation"] },
       "describeIdentitySeam": { "hash": "36d8292d4eb8", "refs": ["@rocketflare/kit-testkit/conformance#ConformanceSuite","DatabaseImplementation"] },
       "describeUnreachableDatabase": { "hash": "36d8292d4eb8", "refs": ["@rocketflare/kit-testkit/conformance#ConformanceSuite","DatabaseImplementation"] }
@@ -4697,6 +4697,8 @@
     },
     "kit-core/./db/client": {
       "CoreSchema": { "hash": "b6e301d0c466", "refs": ["@rocketflare/kit-contracts/files#FILE_SCOPES","@rocketflare/kit-contracts/files#FileScope","@rocketflare/kit-sdk/auth#User","@rocketflare/kit-sdk/db#Tenant","@rocketflare/kit-sdk/schema-symbols#RESOURCE_VISIBILITY_VALUES","@rocketflare/kit-sdk/schema-symbols#activityEvents","@rocketflare/kit-sdk/schema-symbols#groupMembers","@rocketflare/kit-sdk/schema-symbols#groupTypes","@rocketflare/kit-sdk/schema-symbols#groups","@rocketflare/kit-sdk/schema-symbols#membershipIsolation","@rocketflare/kit-sdk/schema-symbols#tenantIsolation","@rocketflare/kit-sdk/schema-symbols#tenantRef","@rocketflare/kit-sdk/schema-symbols#tenantUsers","@rocketflare/kit-sdk/schema-symbols#tenants","@rocketflare/kit-sdk/schema-symbols#timestamps","@rocketflare/kit-sdk/schema-symbols#users","kit-core/./activity/internal/tables/activity-events#ActivityEvent","kit-core/./activity/internal/tables/activity-events#NewActivityEvent","kit-core/./activity/internal/tables/activity-events#activityEventsRelations","kit-core/./db/internal/columns#platformTenantRef","kit-core/./db/internal/rls#APP_ROLE","kit-core/./db/internal/rls#RLS_EXCLUDED_TABLES","kit-core/./db/internal/rls#RLS_REVOKED_TABLES","kit-core/./db/internal/rls#platformReadable","kit-core/./events/internal/tables/plugin-events#PluginEventRow","kit-core/./events/internal/tables/plugin-events#pluginEvents","kit-core/./files/internal/tables/files#FileRow","kit-core/./files/internal/tables/files#NewFileRow","kit-core/./files/internal/tables/files#files","kit-core/./files/internal/tables/files#filesRelations","kit-core/./identity/tables/users#BlockedSource","kit-core/./identity/tables/users#GLOBAL_ADMIN_SOURCES","kit-core/./identity/tables/users#GlobalAdminSource","kit-core/./identity/tables/users#NewUser","kit-core/./org/internal/tables/groups#GroupMemberRow","kit-core/./org/internal/tables/groups#GroupRow","kit-core/./org/internal/tables/groups#GroupTypeRow","kit-core/./org/internal/tables/groups#NewGroupRow","kit-core/./org/internal/tables/groups#NewGroupTypeRow","kit-core/./org/internal/tables/groups#groupMembersRelations","kit-core/./org/internal/tables/groups#groupTypesRelations","kit-core/./org/internal/tables/groups#groupsRelations","kit-core/./org/internal/tables/tenant-users#MEMBERSHIP_SOURCES","kit-core/./org/internal/tables/tenant-users#MembershipRole","kit-core/./org/internal/tables/tenant-users#MembershipSource","kit-core/./org/internal/tables/tenant-users#NewTenantUser","kit-core/./org/internal/tables/tenant-users#TenantUser","kit-core/./org/internal/tables/tenant-users#tenantUsersRelations","kit-core/./org/tables/tenants#NewTenant","kit-core/./org/tables/tenants#tenantStatusEnum","kit-core/./schema#AccessRequest","kit-core/./schema#AiSpanRow","kit-core/./schema#ApiKey","kit-core/./schema#DomainGrantRow","kit-core/./schema#DomainSettingsRow","kit-core/./schema#FeatureFlagRow","kit-core/./schema#InvitationRole","kit-core/./schema#MagicLinkToken","kit-core/./schema#NewAccessRequest","kit-core/./schema#NewAiSpanRow","kit-core/./schema#NewApiKey","kit-core/./schema#NewFeatureFlagRow","kit-core/./schema#NewMagicLinkToken","kit-core/./schema#NewNotification","kit-core/./schema#NewOauthProvider","kit-core/./schema#NewTeamInvitation","kit-core/./schema#NewTenantFeatureOverrideRow","kit-core/./schema#NewTenantSettings","kit-core/./schema#NewTenantUserSettings","kit-core/./schema#NewUserSession","kit-core/./schema#Notification","kit-core/./schema#OauthProvider","kit-core/./schema#PendingUploadRow","kit-core/./schema#TeamInvitation","kit-core/./schema#TenantFeatureOverrideRow","kit-core/./schema#TenantSettings","kit-core/./schema#TenantUserSettings","kit-core/./schema#UserSession","kit-core/./schema#accessRequestStatusEnum","kit-core/./schema#accessRequests","kit-core/./schema#accessRequestsRelations","kit-core/./schema#aiSpans","kit-core/./schema#aiSpansRelations","kit-core/./schema#apiKeys","kit-core/./schema#apiKeysRelations","kit-core/./schema#domainGrants","kit-core/./schema#domainSettings","kit-core/./schema#featureFlagStateEnum","kit-core/./schema#featureFlags","kit-core/./schema#featureFlagsRelations","kit-core/./schema#featureRolloutUnitEnum","kit-core/./schema#invitationSendCounters","kit-core/./schema#magicLinkTokens","kit-core/./schema#notifications","kit-core/./schema#notificationsRelations","kit-core/./schema#oauthProviders","kit-core/./schema#oauthProvidersRelations","kit-core/./schema#pendingUploads","kit-core/./schema#teamInvitations","kit-core/./schema#teamInvitationsRelations","kit-core/./schema#tenantCreationCounters","kit-core/./schema#tenantFeatureOverrides","kit-core/./schema#tenantFeatureOverridesRelations","kit-core/./schema#tenantSettings","kit-core/./schema#tenantSettingsRelations","kit-core/./schema#tenantUserSettings","kit-core/./schema#tenantUserSettingsRelations","kit-core/./schema#userSessions","kit-core/./schema#userSessionsRelations"] },
+      "CreateDatabaseOptions": { "hash": "b2ac41db8afe", "refs": ["DatabaseInstrumentation"] },
+      "DatabaseInstrumentation": "83865888c9b5",
       "DatabaseRegistry": "146753d20091",
       "DatabaseSchema": "2b44de9df40e",
       "KitDatabase": { "hash": "5a466ff86151", "refs": ["CoreSchema","DatabaseSchema","SchemaDatabase"] },
@@ -4796,11 +4798,22 @@
       "StepOutcome": { "hash": "0e81675ac24e", "refs": ["kit-core/./observability/internal/tracer#SpanAttributes"] },
       "StepParams": { "hash": "fe3c022b3a1e", "refs": ["@rocketflare/kit-sdk/observability#SpanKind","kit-core/./observability/internal/tracer#SpanAttributes"] }
     },
+    "kit-core/./observability/internal/recorder": {
+      "RecordedSpan": { "hash": "7e5f96d44d4c", "refs": ["@rocketflare/kit-sdk/observability#SpanKind","kit-core/./observability/internal/tracer#SpanAttributeValue"] },
+      "SpanSink": { "hash": "1dd100171282", "refs": ["RecordedSpan"] }
+    },
     "kit-core/./observability/internal/tracer": {
       "GenerationParams": { "hash": "cecf5c204a26", "refs": ["@rocketflare/kit-contracts/ai/chat#TokenUsage"] },
       "SpanAttributeValue": "24a4222fef9f",
       "SpanAttributes": { "hash": "80f8ef574e15", "refs": ["SpanAttributeValue"] },
       "TraceParams": { "hash": "91a1c6e6369c", "refs": ["@rocketflare/kit-sdk/observability#SpanKind"] }
+    },
+    "kit-core/./observability/logger": {
+      "LogTransmit": "3295431d1676"
+    },
+    "kit-core/./observability/telemetry": {
+      "Telemetry": { "hash": "d73c346c3178", "refs": ["kit-core/./observability/internal/recorder#SpanSink","kit-core/./observability/logger#LogTransmit","TraceOrigin"] },
+      "TraceOrigin": "07441f0bf7b4"
     },
     "kit-core/./org/internal/tables/groups": {
       "GroupMemberRow": "c48cbf19e10b",
@@ -4871,7 +4884,7 @@
       "MarkdownDocumentInput": "8b32f262bcf6",
       "ModelRuntime": "1b5de5c2cb9c",
       "OutgoingEmail": "e5710568ae45",
-      "Platform": { "hash": "330064f86f6b", "refs": ["@rocketflare/kit-sdk/types#StorageService","kit-core/./jobs/internal/producer#JobsQueue","kit-core/./jobs/internal/producer#ValidatedJobs","DocumentConverter","Locks","Mailer","ModelRuntime","PublicSiteSwitches","RateLimiter","RealtimeHub","RunEngine"] },
+      "Platform": { "hash": "4f66b7df857f", "refs": ["@rocketflare/kit-sdk/types#StorageService","kit-core/./jobs/internal/producer#JobsQueue","kit-core/./jobs/internal/producer#ValidatedJobs","kit-core/./observability/telemetry#Telemetry","DocumentConverter","Locks","Mailer","ModelRuntime","PublicSiteSwitches","RateLimiter","RealtimeHub","RunEngine"] },
       "PresignPutOptions": "77964bc6f372",
       "PresignedPut": "7ce48ec4c3af",
       "PublicSiteSwitches": "5648a69747b5",

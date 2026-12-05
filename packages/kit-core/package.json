@@ -106,6 +106,7 @@
     "./observability/internal/tracer": "./src/observability/internal/tracer.ts",
     "./observability/internal/tracing": "./src/observability/internal/tracing.ts",
     "./observability/logger": "./src/observability/logger.ts",
+    "./observability/telemetry": "./src/observability/telemetry.ts",
     "./org/domain-grant-admin": "./src/org/domain-grant-admin.ts",
     "./org/group-admin": "./src/org/group-admin.ts",
     "./org/internal/domain-grants": "./src/org/internal/domain-grants.ts",
