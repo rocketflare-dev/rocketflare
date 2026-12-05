@@ -64,7 +64,8 @@ export function loadWorktreeState(wtPath, { main } = {}) {
     return { problem: `${wt} is not a replant worktree (not a git worktree's top level)` }
   }
   const head = resolveCommit(wt, 'HEAD')
-  const history = head ? stateFromHistory(wt, 'HEAD') : null
+  // By its sha: the loop reads the same history again (`loopHistory`), and a sha's is kept.
+  const history = head ? stateFromHistory(wt, head) : null
   const versions = stateVersions(wt)
   const version = history?.release.version ?? versions[0] ?? null
   if (!version) return { problem: `${wt} has no replant: no state file and no plant commit` }
@@ -91,7 +92,7 @@ export function loadWorktreeState(wtPath, { main } = {}) {
     state.rebuilt = 'stale: brought into line with the commit trailers'
   }
   if (!read.state || changed.length) writeState(state)
-  return { state, wt, notes }
+  return { state, wt, notes, head }
 }
 
 /** A state from history alone, for a worktree whose file is gone. */
