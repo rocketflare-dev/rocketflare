@@ -4319,6 +4319,12 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   A plugin imports its own `apps/web/src/host/<id>/` as `@/host/<id>/…` (the existing `@/*` alias),
   and only its own id's (`packages/kit-testkit/src/fixtures/plugins.ts`). **Known gap:** `plugin export` does not write
   host files back to `from` — they are the app's content, not the plugin's.
+  A plugin PACKAGE carries both the same way: `from` is a path in the package (a `seed/` folder,
+  never `src/`, `scaffold/`, `skills/` or a manifest), seeds are rendered as its scaffold is, and
+  hooks run a script its declared skill ships. Only its scaffold imports `@/host/<id>/…` (a package
+  file never imports `@/`): the assembly hands the engine what it needs from there. `plugin
+  convert` leaves a `host-seed` item for each entry: the host holds only the seeded copies, so the
+  author copies the seeds in from the plugin's repository.
 - **Hooks** (`onTenantCreated`, `onTenantDeleted`, `onTenantStatusChanged`, `seed`, `seedDemo`) run
   post-commit, are idempotent, and are try/caught. `onTenantCreated`'s `features` are the new
   organisation's own (the deployment's flags resolved for it), on every path that creates one:
@@ -4463,7 +4469,7 @@ upgraded to its package major in one step (refused: the refusal lists the tree's
 changed since its release, each diff under `.upgrade/plugins/<id>/to-package/` and its home in the
 package, and whether the package's tables are the tree's, then the steps: remove, add,
 `db:generate`); `--local`, `--rehearse`,
-`--continue`, `hostFiles`, `claudeHooks` and `coreEdits` are refused for a package; a lockstep tag is
+`--continue` and `coreEdits` are refused for a package; a lockstep tag is
 read only when it holds `rocketflare-plugin.json` (a package plugin is tagged `<id>-vX.Y.Z`); the
 scaffold is never merged (a changed file gets the release's diff); releases are not signed; the
 kit repository has no lock, so a package added there gets no lock row.
