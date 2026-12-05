@@ -1293,7 +1293,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "0.52.3",
-      "digest": "ad3bc6eca316c8e3cb1bf285f6700b88582fa1df6d8fb282b68070b719c26606",
+      "digest": "d71bbe4b87ec6add953488945f04f8470924405a3d38b7be4e837a28cdcf287c",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1355,7 +1355,7 @@
         "bin/upgrade.mjs": "f80f4059ce07d1877fc0a8b970ff98cffebeaf2a64bb8e70f9aeb9cf98147265",
         "bin/verify.mjs": "be6b3f46fee73689a28c6ec53a79f376dc956298cca137d44eb75ca7a9aec4e8",
         "bin/wrangler-dev.mjs": "74f9137fe818b91897984d09c45e25927933f0c83ad3a87d329e63fd592ae50f",
-        "package.json": "6c979964bce20e72e52c7df87bfa36e1f3d117efc546b9a1e478c90db2e0a66e",
+        "package.json": "3c5976caf3b19048c0d2662c20f791f9cf796abf8d97cd6da5169cb658541254",
         "src/database/db-roles.ts": "f0e2e5ae54d7680bc8f3271ebb2b11db76abf1811cc7a44f3e969afb2b6fb25f",
         "src/database/internal/sql.ts": "ba0b5c4cf08ef7d28a032bb436ccb42a0d46f98b7a250def886f19e9d6c74b80",
         "src/database/kit-with.d.mts": "41bb498cd0237acbdc72fea9bf4a7ba7203c7533d296bcd4fb616807da5f35b8",

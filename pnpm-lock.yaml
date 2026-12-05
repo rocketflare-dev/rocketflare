@@ -877,6 +877,9 @@ importers:
       '@iarna/toml':
         specifier: ^2.2.5
         version: 2.2.5
+      '@rocketflare/kit-mcp':
+        specifier: workspace:*
+        version: link:../kit-mcp
       '@rocketflare/kit-platform-cloudflare':
         specifier: workspace:*
         version: link:../kit-platform-cloudflare

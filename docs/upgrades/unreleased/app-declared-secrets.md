@@ -26,6 +26,7 @@ An app and its domains declare their Worker secrets in `.rocketflare.json` `secr
 - If the app wrote a `plugin.json` only to declare its own secrets, move each `vars` entry marked `"secret": true` to `.rocketflare.json` `secrets` as `{ "name": <key>, "description": <what it is for and what breaks without it> }`, add `"required": true` where the app cannot run without it and `"unit"` where one domain reads it, then delete that manifest and its surface entry.
 
 - A secret the app exported in the shell for `provision secrets` (rather than writing it to `apps/web/.provision.env`) must now go in that file, or be typed at the prompt.
+- `packages/kit-tools/package.json` gains `@rocketflare/kit-mcp` as a dev dependency (its tests read every kit config slice): take the kit's file and run `pnpm install`.
 - If `plugin check` or `provision secrets` now refuses a secret name, rename it (the plugin's author, for a plugin's), or, for a well-known credential the Worker really needs, add the name to `.rocketflare.json` `allowedSecretNames`.
 
 ## Conflicts to expect
