@@ -13,8 +13,11 @@
  * A unit maps its OWN types (`<unit id>.…`) with `notificationLinks` on its UI half; the kit reads
  * those first and falls back to its own switch. A unit's answer must be a path in this app
  * (`/…`, never `//…` or a URL): anything else reads as `null`, so a notification's `data` can
- * never send the reader off the site.
+ * never send the reader off the site. The check is `isSameOriginPath`, the rule return URLs use:
+ * no control character or backslash anywhere (browsers strip tabs and newlines, so `/\t/host`
+ * would navigate as `//host`), and the value must resolve to this origin.
  */
+import { isSameOriginPath } from '@rocketflare/kit-contracts/identity/auth'
 import type { Notification } from '@rocketflare/kit-contracts/notifications'
 import { useCallback } from 'react'
 import { useKitUi } from '../kit-ui'
@@ -30,9 +33,6 @@ export type NotificationLinkFn = (data: Notification['data']) => string | null
 /** A unit's `notificationLinks`: its own notification types (`<unit id>.…`) to their links. */
 export type NotificationLinks = Readonly<Record<string, NotificationLinkFn>>
 
-/** A path inside this app: `/` then anything but a second `/` or a `\` (no protocol-relative URL). */
-const IN_APP_PATH = /^\/(?![/\\])/
-
 /**
  * Where a notification goes: the units' map first (`links`, `useNotificationLink` passes every
  * unit's), then the kit's own types. Without `links`, the kit's types only.
@@ -44,7 +44,7 @@ export function notificationLink(
   const own = links && Object.hasOwn(links, notification.type) ? links[notification.type] : null
   if (own) {
     const to = own(notification.data)
-    return typeof to === 'string' && IN_APP_PATH.test(to) ? to : null
+    return typeof to === 'string' && isSameOriginPath(to) ? to : null
   }
   switch (notification.type) {
     // An agent parked on a question. The run page is where it is answered, in front of

@@ -21,7 +21,7 @@ exports:
 A unit's UI half may declare `notificationLinks`, a map from its own notification types (`<id>.…`) to an in-app link, which the bell and `/notifications` use before the kit's own mapping.
 
 - `notificationLinks: { '<id>.<type>': data => path | null }` on `UiPlugin` and `defineDomainUi`; `createKitUi` merges every unit's into `kitUi.notificationLinks` and refuses a key outside the unit's namespace (`NavSourceError`).
-- `notificationLink(n, links?)` reads `links` first, then the kit's switch. An answer that is not a path in the app (`/…`; never `//…`, `/\…` or a URL) reads as no link.
+- `notificationLink(n, links?)` reads `links` first, then the kit's switch. An answer that is not a same-origin path reads as no link: it must start with `/`, never `//…` or a URL, hold no control character (tab, CR, LF…) and no backslash anywhere (a browser strips the one and reads the other as `/`, so `/\t/host` would open `//host`), and resolve to the app's origin (the `isSameOriginPath` rule return URLs use).
 - New hook `useNotificationLink()` (`@rocketflare/kit-ui/navigation/notificationLink`): `notificationLink` over the mounted assembly's links. kit-ui's `NotificationsBell` and the app's `ui/pages/Notifications.tsx` call it.
 - New types `NotificationLinks`, `NotificationLinkFn` (kit-ui, re-exported by `@rocketflare/kit-sdk/plugin-types` and `@/plugins/api`).
 - With no unit declaring links, every notification links where it did before.

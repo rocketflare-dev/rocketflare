@@ -57,6 +57,33 @@ describe('notificationLink', () => {
     }
   })
 
+  it('never links off the site through a character a browser strips or folds', () => {
+    // Browsers drop tab, CR and LF while parsing a URL and read a backslash as `/`, so each of these
+    // navigates to `https://evil.com/` although its second character is not `/`.
+    for (const path of [
+      '/\t/evil.com',
+      '/\n/evil.com',
+      '/\r\\evil.com',
+      '/./\t/evil.com',
+      '/\t\\evil.com',
+      '/a/\u0000b',
+      '/a\u007f',
+      '/a\\b',
+    ]) {
+      expect(
+        notificationLink({ type: 'billing.any', data: {} }, { 'billing.any': () => path })
+      ).toBeNull()
+    }
+  })
+
+  it('keeps a same-origin path, an encoded slash included', () => {
+    for (const path of ['/billing', '/a/b?c=d#e', '/%2F%2Fevil.com', '/ /x']) {
+      expect(
+        notificationLink({ type: 'billing.any', data: {} }, { 'billing.any': () => path })
+      ).toBe(path)
+    }
+  })
+
   it('reads only own keys of the map, never its prototype', () => {
     expect(notificationLink({ type: 'toString', data: {} }, billing)).toBeNull()
   })

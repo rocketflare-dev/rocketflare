@@ -1622,7 +1622,7 @@
     "kit-ui": {
       "name": "@rocketflare/kit-ui",
       "version": "0.52.3",
-      "digest": "36bd080d1ee3e27cd1674c8646fa963ef2eecb5a501d1bf1df4c8304e44f241e",
+      "digest": "a21993af6c988ff9e04650b6d9c737768a1381af6d9a054be5a2e9a1a37aff21",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@heroicons/react": "2.2.0",
@@ -1820,7 +1820,7 @@
         "src/navigation/kit-nav.ts": "73847e2f90ff2cc1225dd1df203d5453e356bbd950de9ad57f2b015fac8efa09",
         "src/navigation/nav-config.ts": "814b8ee7df590a16713bdb96e574ac6fbe7fa145f6dd6e497ab83d8f92450b51",
         "src/navigation/navigation.ts": "a30a40bfd23564a7c7b2d2cce82f3ed653ccc0122c352cdd257be430bab43b40",
-        "src/navigation/notificationLink.ts": "b440914eca571a05fb9fad36e6bfea6216b3bf8623ed128b1d047b3e90eace74",
+        "src/navigation/notificationLink.ts": "b70ecfd9dc045d35614787f514b312f714cb462a3b30c6bc130ff017668e5872",
         "src/navigation/settings-path.ts": "37aa56ebb07c0980aa48b3a6363313770ec0307152517f0bfc8f29b9f91b1a4b",
         "src/streams/aguiStream.ts": "68bfe9a6320a97243958ab4ebb45fc1aca4f9f14ed405029e6e367749a359d27",
         "src/streams/internal/websocketClient.ts": "84b4f652de39e98a3b91f1725838851cb8ea9a4bac116e71f0a63d4fda63fd6a",
@@ -1856,7 +1856,7 @@
         "tests/ui/modal-escape.test.tsx": "26359af1f1cc2f9e11da9bd3aca4b0b9d3929994fc27d472aea231a56c6cb935",
         "tests/ui/nav-guard.test.tsx": "ac63f0f475263ab06a4d08e6e98d51f5648ce1a081ecaa79102c35913b5e96b5",
         "tests/ui/nav-model.test.tsx": "46705267cd5a3f94a8fc1c89d563a4412d2df6e178304ccc6a77974d7dd21ba8",
-        "tests/ui/notification-links.test.tsx": "5abf662464b18fc1cd2394497d2b067d4f1b44bb9547a8ceccce7ad3dca9c7e5",
+        "tests/ui/notification-links.test.tsx": "2b646a860e0f7263473ea9413f15f602b6a7ec08455999c5c091a24852f2b2b8",
         "tests/ui/org-switcher.test.tsx": "b1b952bbaca3215ae2c60b71ca5913fd5cb09413359a77f9a17c39a175212ca2",
         "tests/ui/page-header-title.test.tsx": "cb6fd01906032735dfb9018aac70f90c7a5553a19a85988dd57f74e3ddd765c4",
         "tests/ui/permission-gates.test.tsx": "09fda319fe304b4fa46673e24cf6b75630668ac5ea0fb2e01418048fc23d1533",

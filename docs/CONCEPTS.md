@@ -4092,8 +4092,9 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   bell and on `/notifications` (`useNotificationLink`, kit-ui `navigation/notificationLink.ts`).
   The units' map is read first, then the kit's switch (`agent_run_awaiting_input`). A key outside
   `<id>.` stops the app at `createKitUi` (`NavSourceError`), so a unit cannot relink the kit's
-  types or another unit's; an answer that is not a path in the app (`/…`, never `//…`, `/\…` or a
-  URL) reads as no link. Known gap: the link is not gated by the unit's domain (the page it opens is).
+  types or another unit's; an answer that is not a same-origin path (`isSameOriginPath`: `/…`, never
+  `//…`, a URL, or a control character or backslash anywhere, which a browser strips or folds into
+  `//host`) reads as no link. Known gap: the link is not gated by the unit's domain (the page it opens is).
 - **Framing a response (`ctx.embeddable(contentType)`)**: a plugin route that has proved its body
   is an `EMBEDDABLE_MIME_TYPES` type (PDF) or an `EMBEDDABLE_IMAGE_MIME_TYPES` raster image (PNG,
   JPEG, GIF, WebP — never SVG; an attachment preview) — from its own row, never the request — lets a
