@@ -41,6 +41,16 @@ export {
   useUiExtensionSources,
   useUiExtensions,
 } from '@rocketflare/kit-ui/components/plugins/plugin-extensions'
+/**
+ * A named slot on a unit's page that other units fill (`UiPlugin.sections`): the host renders
+ * `<UnitSections slot="<its id>.<name>" recordType recordId />`; a section receives
+ * `UnitSectionProps` (the slot and the record's type and id, never the record).
+ */
+export type {
+  ChatCardProps,
+  UnitSectionProps,
+} from '@rocketflare/kit-ui/components/plugins/plugin-slots'
+export { UnitSections } from '@rocketflare/kit-ui/components/plugins/UnitSections'
 export type {
   AccessPickerProps,
   Breadcrumb,

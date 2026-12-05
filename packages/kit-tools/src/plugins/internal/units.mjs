@@ -26,6 +26,8 @@
  * - public functions: every function a domain's `public.ts` or a plugin's server entry exports is
  *   `definePublic(...)`, so it refuses while the unit is off — a `fail` for both (a plugin's
  *   objects are not read: its `ServerPlugin` object is one);
+ * - page slots (`UiPlugin.sections`, `<UnitSections slot>`): a unit renders only its own slots and
+ *   fills its own or one of a unit it `dependsOn`; a plugin never fills a domain's;
  * - inside a plugin that declares a scaffold assembly (`scaffold.assembly` in its manifest): an
  *   engine file importing a scaffold file of the same plugin — a `fail`. The assembly files are
  *   the one place allowed to import both halves; the scaffold's other files reach the engine
@@ -1298,6 +1300,127 @@ export function coreSourceFiles(repoRoot, units) {
     .filter(f => !unitOfPath(f, units))
 }
 
+/**
+ * The page slots a unit fills and renders (`UiPlugin.sections`, `<UnitSections slot=…>`), read
+ * from source. A slot is `<owner unit id>.<name>`; a unit renders only its own slots, and fills
+ * its own or one of a unit it depends on: the section reads the host's record through the host's
+ * public door, so the edge is the same one an import would need. A plugin never fills a domain's
+ * slot (it cannot know this app's domains); a plugin filling another plugin's is a `warn`, as a
+ * plugin import a domain's `dependsOn` does not list is. Both literals: anything else fails.
+ */
+export function sectionFindings(repoRoot, units) {
+  const out = []
+  const byId = new Map(units.map(u => [u.id, u]))
+  const SLOT = /^[a-z][a-z0-9-]*\.[a-z0-9][a-z0-9._-]*$/
+  for (const unit of units) {
+    for (const file of unit.files) {
+      const source = read(repoRoot, file)
+      if (!source.includes('slot')) continue
+      if (!/\bsections\b|UnitSections/.test(source)) continue
+      const program = parse(file, source)
+      const at = node => ({ file, line: lineAt(source, node.start) })
+      const filled = []
+      const rendered = []
+      walkAst(program, node => {
+        if (node.type === 'Property' && !node.computed) {
+          const key = node.key.type === 'Identifier' ? node.key.name : stringOf(node.key)
+          if (key !== 'sections' || node.value?.type !== 'ArrayExpression') return
+          for (const el of node.value.elements) {
+            if (el?.type !== 'ObjectExpression') continue
+            const props = new Map(
+              el.properties
+                .filter(p => p.type === 'Property' && !p.computed)
+                .map(p => [p.key.type === 'Identifier' ? p.key.name : stringOf(p.key), p.value])
+            )
+            if (!props.has('slot') || !props.has('Component')) continue
+            filled.push({ slot: stringOf(props.get('slot')), node: el })
+          }
+        }
+        if (
+          node.type === 'JSXOpeningElement' &&
+          node.name?.type === 'JSXIdentifier' &&
+          node.name.name === 'UnitSections'
+        ) {
+          const attr = node.attributes.find(
+            a => a.type === 'JSXAttribute' && a.name?.name === 'slot'
+          )
+          const value =
+            attr?.value?.type === 'JSXExpressionContainer' ? attr.value.expression : attr?.value
+          rendered.push({ slot: stringOf(value), node })
+        }
+      })
+      for (const { slot, node } of rendered) {
+        if (slot === null || !SLOT.test(slot)) {
+          out.push(
+            finding('fail', unit.id, 'slot', {
+              ...at(node),
+              problem: `renders <UnitSections> with a slot that is not a literal '<unit id>.<name>'`,
+              fix: `write slot="${unit.id}.<name>" as a string literal — the boundary check reads it from source`,
+            })
+          )
+        } else if (slot.slice(0, slot.indexOf('.')) !== unit.id) {
+          out.push(
+            finding('fail', unit.id, 'slot', {
+              ...at(node),
+              problem: `renders the slot '${slot}', which is not its own`,
+              fix: `a unit renders only its own slots: name it '${unit.id}.<name>'`,
+            })
+          )
+        }
+      }
+      for (const { slot, node } of filled) {
+        if (slot === null || !SLOT.test(slot)) {
+          out.push(
+            finding('fail', unit.id, 'slot', {
+              ...at(node),
+              problem: "fills a section slot that is not a literal '<unit id>.<name>'",
+              fix: 'write slot as a string literal — the boundary check reads it from source',
+            })
+          )
+          continue
+        }
+        const ownerId = slot.slice(0, slot.indexOf('.'))
+        if (ownerId === unit.id) continue
+        const owner = byId.get(ownerId)
+        if (!owner) {
+          out.push(
+            finding('fail', unit.id, 'slot', {
+              ...at(node),
+              problem: `fills the slot '${slot}' of '${ownerId}', which is no unit of this app`,
+              fix: `drop the section, or install or add the unit '${ownerId}'`,
+            })
+          )
+        } else if (unit.kind === 'plugin' && owner.kind === 'domain') {
+          out.push(
+            finding('fail', unit.id, 'plugin-imports-domain', {
+              ...at(node),
+              problem: `fills the slot '${slot}' of the app's domain '${ownerId}'`,
+              fix: 'a plugin is installable in any app, so it cannot know this one’s domains — let the domain fill a slot of the plugin instead',
+            })
+          )
+        } else if (unit.kind === 'domain' && !unit.dependsOn.includes(ownerId)) {
+          out.push(
+            finding('fail', unit.id, 'undeclared-dependency', {
+              ...at(node),
+              problem: `fills the slot '${slot}' of '${ownerId}', which its dependsOn does not list`,
+              fix: `add '${ownerId}' to dependsOn in apps/web/src/${unit.id}/index.ts — a section reads the host's record through its public door, so it needs the edge`,
+            })
+          )
+        } else if (unit.kind === 'plugin') {
+          out.push(
+            finding('warn', unit.id, 'undeclared-dependency', {
+              ...at(node),
+              problem: `fills the slot '${slot}' of the plugin '${ownerId}'`,
+              fix: `say in the plugin's README that it needs '${ownerId}' installed: the slot is empty without it`,
+            })
+          )
+        }
+      }
+    }
+  }
+  return out
+}
+
 /** Everything: ids, edges, tables, imports. Sorted so two runs print the same list. */
 export function unitFindings(repoRoot, { manifest = null, units = null } = {}) {
   const all = units ?? readUnits(repoRoot, { manifest })
@@ -1306,6 +1429,7 @@ export function unitFindings(repoRoot, { manifest = null, units = null } = {}) {
     ...tableFindings(all),
     ...importFindings(repoRoot, all),
     ...publicDoorFindings(repoRoot, all),
+    ...sectionFindings(repoRoot, all),
   ]
   return out.sort(
     (a, b) =>

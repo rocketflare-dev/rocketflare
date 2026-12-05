@@ -198,6 +198,16 @@ because the ordinary parity test compares binding names, `[vars]` keys, crons an
 `<KV_RATE_LIMIT_ID>` behaves. A `var` marked `"secret": true` is a Worker secret offered by
 `pnpm provision secrets <env>`, never a `[vars]` key.
 
+**The app's own secrets.** A secret the app or one of its domains reads is declared in
+`.rocketflare.json` `secrets`, never in a plugin manifest: `[{ "name": "PAYMENTS_API_KEY",
+"description": "the payment provider's key; checkout answers 503 without it", "required": true,
+"unit": "billing" }]` (`unit`, optional, names the domain that reads it). Names and descriptions
+only, never a value. `pnpm provision secrets <env>` offers each from an exported variable or
+`apps/web/.provision.env` and fails while a `required` one is on neither and not on the Worker;
+`pnpm bootstrap` adds a blank line for each to `apps/web/.dev.vars`, and `pnpm preflight` warns
+about an unset one. The app's config test (`tests/config/app-secrets.test.ts`) fails a name an
+installed plugin declares, a `[vars]` key of either toml, or a `unit` that is not a domain.
+
 `pnpm provision <phase> [env]` (`packages/kit-tools/bin/provision.ts`, driven by the `/rf-provision` skill) is
 the orchestrator around it — phases `tokens` (TTY only: hidden prompts → `apps/web/.provision.env`) · `preflight` · `email create|status|verify` · `neon` ·
 `cloudflare <env>` (this script with `--apply`) · `migrate <env>` · `github <env>` · `urls` ·

@@ -83,6 +83,7 @@ export function importFindings(
   units: readonly Unit[],
   options?: { coreFiles?: readonly string[] | null }
 ): UnitFinding[]
+export function sectionFindings(repoRoot: string, units: readonly Unit[]): UnitFinding[]
 export function publicDoorOf(repoRoot: string, unit: Pick<Unit, 'kind' | 'id'>): string | null
 export function unwrappedPublicExports(
   repoRoot: string,

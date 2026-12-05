@@ -6,6 +6,8 @@ argument-hint: "[quick|standard|deep] [path | <ref>..<ref>]"
 
 # Security audit
 
+> **This app's additions.** If `docs/app/skills/rf-security.md` exists, read it before you start: it is the app's addition to this skill (its own warnings, limits and steps), never replaced by an upgrade, and where the two differ it wins.
+
 **Run it only when the user asks** (it spends agent calls: see the cost table) and agree the
 budget first. Docker must be running. The method, cadence and how to read the outputs are in
 `docs/SECURITY-AUDIT.md`; the threat model it audits against is `docs/THREAT-MODEL.md`, which this

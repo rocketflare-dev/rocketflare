@@ -62,6 +62,7 @@ import {
   isBinary,
   isExcluded,
 } from '../setup/internal/rename-lib.mjs'
+import { skillAdditionsFor } from './guidance-split.mjs'
 import {
   APP_OWNED_PATHS,
   compareVersions,
@@ -122,6 +123,7 @@ const APP_KEYS = Object.freeze([
   'ownership',
   'overrides',
   'defaultPlugins',
+  'secrets',
   'history',
   'kitOnlyScripts',
   'localEdits',
@@ -1303,7 +1305,15 @@ function planScaffold(
       continue
     }
     if (!untouched) {
-      plan.scaffold.changedByApp.push({ path: rel, diff: kitDiff() })
+      // A kit skill the app edited: its additions have a home the skill reads.
+      const skillHome = skillAdditionsFor(rel)
+      plan.scaffold.changedByApp.push({
+        path: rel,
+        diff: kitDiff(),
+        ...(skillHome && {
+          why: `move the app's lines to ${skillHome}, which the skill reads, then take the release's file`,
+        }),
+      })
       continue
     }
     if (!isKits) {

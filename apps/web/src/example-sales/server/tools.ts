@@ -5,7 +5,9 @@
 import {
   EXAMPLE_LEAD_SUBJECT,
   EXAMPLE_SALES_FLAG,
+  EXAMPLE_SALES_LEAD_CARD,
   EXAMPLE_SALES_LEADS_TOOL,
+  leadCardSchema,
 } from '@rocketflare/shared/example-sales/index'
 import { z } from 'zod'
 import type { Tool, ToolCtx } from '@/plugins/api'
@@ -41,6 +43,12 @@ export function leadsTool(ctx: ToolCtx): Tool<LeadsInput> {
     egress: false,
     readsContent: true,
     mcp: { title: 'Sales leads', annotations: { openWorldHint: false } },
+    // In chat, one lead read by id shows as a card (`chatCards` in the UI half): a pure mapper of
+    // the result, named in this domain's namespace.
+    cards(result) {
+      const lead = leadCardSchema.safeParse((JSON.parse(result) as { lead?: unknown }).lead)
+      return lead.success ? [{ name: EXAMPLE_SALES_LEAD_CARD, value: lead.data }] : []
+    },
     async handler(input) {
       if (input.leadId) {
         const lead = await getLead(ctx.db, ctx.tenantId, input.leadId)

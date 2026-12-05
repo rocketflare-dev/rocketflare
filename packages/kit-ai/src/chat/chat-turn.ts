@@ -41,6 +41,7 @@ import {
   CHAT_HISTORY_MAX_MESSAGES,
   CHAT_MAX_TOOL_TURNS,
   CONVERSATION_TITLE_LENGTH,
+  type UnitChatCard,
 } from '@rocketflare/kit-contracts/ai/chat'
 import type { Database } from '@rocketflare/kit-core/db/client'
 import { ConflictError, isUniqueViolation } from '@rocketflare/kit-core/http/errors'
@@ -54,7 +55,7 @@ import { accessScopeOf } from '@rocketflare/kit-core/permissions/internal/access
 import { authRequester } from '@rocketflare/kit-core/permissions/internal/member-ability'
 import { and, desc, eq } from 'drizzle-orm'
 import { stream } from 'hono/streaming'
-import { toolsFor } from '../knowledge/tools'
+import { toolsFor, unitOfTool } from '../knowledge/tools'
 import { CHAT_GET_DOCUMENT_MAX_CHARS } from '../knowledge/tools/get-document'
 import { workersAiStreamsTools } from '../models/internal/client'
 import { AiError, describeAiError, normalizeAiError } from '../models/internal/errors'
@@ -70,7 +71,13 @@ import { runStreamingChat, type Tool } from '../tool-loop/agent-loop'
 import type { EgressProvenance } from '../tool-loop/internal/egress-guard'
 import { requesterUrlsFromTexts } from '../tool-loop/internal/requester-urls'
 import { pendingCompaction, selectHistoryWindow, withSummary } from './chat-history'
-import { aguiTextSegmenter, aguiToolEvents, createAguiEncoder, kitCustom } from './internal/agui'
+import {
+  aguiTextSegmenter,
+  aguiToolEvents,
+  createAguiEncoder,
+  kitCustom,
+  unitChatCardsOf,
+} from './internal/agui'
 
 interface ChatTurnParams {
   conversation: ConversationRow
@@ -132,7 +139,18 @@ export function streamChatTurn(c: AppContext, params: ChatTurnParams): Response 
     }
     const tools = await params.buildTools(sdb)
     const text = aguiTextSegmenter(emit, assistantMessageId)
-    const toolEvents = aguiToolEvents(emit, text)
+    // A unit tool's cards (`Tool.cards`): sent as its own CUSTOM events and kept on the call's
+    // record, so a reloaded thread shows them again. A card outside the unit's namespace is dropped.
+    const toolsByName = new Map(tools.map(t => [t.name, t]))
+    const cardsByCall = new Map<string, UnitChatCard[]>()
+    const toolEvents = aguiToolEvents(emit, text, call => {
+      const tool = toolsByName.get(call.name)
+      if (!tool?.cards) return []
+      const { cards, dropped } = unitChatCardsOf(tool, unitOfTool(tool), call)
+      for (const why of dropped) logger.warn({ tool: call.name }, `chat card dropped: ${why}`)
+      if (cards.length) cardsByCall.set(call.toolUseId, cards)
+      return cards
+    })
 
     try {
       await emit({ type: AguiEventType.RUN_STARTED, threadId: conversation.id, runId })
@@ -218,7 +236,11 @@ export function streamChatTurn(c: AppContext, params: ChatTurnParams): Response 
         tenantId,
         role: 'assistant',
         content: result.text,
-        toolCalls: result.toolCalls.length ? result.toolCalls : null,
+        toolCalls: result.toolCalls.length
+          ? result.toolCalls.map(call =>
+              cardsByCall.has(call.id) ? { ...call, cards: cardsByCall.get(call.id) } : call
+            )
+          : null,
         usage: result.usage,
         // What actually answered. The turn re-resolves, so this is the only durable record of it —
         // without it a thread whose provider changed cannot be priced or explained after the fact.

@@ -5,6 +5,8 @@ description: Diagnose a broken local dev environment (node, pnpm, .dev.vars, Pos
 
 # Preflight — read-only diagnosis
 
+> **This app's additions.** If `docs/app/skills/rf-preflight.md` exists, read it before you start: it is the app's addition to this skill (its own warnings, limits and steps), never replaced by an upgrade, and where the two differ it wins.
+
 Use this when `pnpm dev`, `pnpm db:migrate`, `pnpm test` or the app itself is misbehaving on a
 laptop and nobody knows why. **This skill changes nothing.** It runs a handful of read-only commands, maps
 every failure line to its fix, and then *tells* the user what the fix does before anyone runs it.

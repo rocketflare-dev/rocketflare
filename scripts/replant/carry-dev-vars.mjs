@@ -116,6 +116,18 @@ export const seam = {
       }
       const id = ctx.inventoryId(EXAMPLE)
       if (id && r.conflicts.length === 0) covers.push(id)
+      // A key the app added may be a Worker secret its code reads. 1.0 declares those in
+      // `.rocketflare.json` `secrets`, so `provision secrets`, preflight and the bootstrap know
+      // them; a 0.x app had nowhere to say so (or faked a plugin manifest for it).
+      if (r.added.length) {
+        leftovers.push(
+          leftover(
+            'app-secrets',
+            '.rocketflare.json',
+            `the app added ${r.added.join(', ')} to ${EXAMPLE}: declare each that is a Worker secret in .rocketflare.json \`secrets\` ({ "name", "description", "required"?, "unit"? }), so \`pnpm provision secrets <env>\` offers it and preflight checks .dev.vars for it; a plugin.json written only to declare one goes`
+          )
+        )
+      }
     }
     const read = f => ({ [COMPOSE_TEST]: f(COMPOSE_TEST), [ENV_TEST]: f(ENV_TEST) })
     const ports = carryTestPorts({ old: read(ctx.old), pin: read(ctx.pin), now: read(ctx.now) })

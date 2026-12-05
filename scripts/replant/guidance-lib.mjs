@@ -15,6 +15,8 @@
  *                                     1.0 or now inside a sealed package (an item)
  *   .claude/rules/<name>.md           .claude/rules/app/<name>.md, with the copy's `paths:`
  *   docs/<rest>, SETUP.md, README.md  docs/app/<rest>
+ *   .claude/skills/rf-<x>/SKILL.md    docs/app/skills/rf-<x>.md, the app's additions the 1.0 skill
+ *                                     tells the agent to read
  *   .claude/skills/rf-<x>/<file>.md   docs/app/kit-edits/.claude/skills/rf-<x>/<file>.md (a non-
  *                                     markdown skill file: its diff, `<file>.diff`)
  *   any other .claude/<file>          docs/app/kit-edits/.claude/<file> (`appFileFor`)

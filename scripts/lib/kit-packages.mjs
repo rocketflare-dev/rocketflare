@@ -765,6 +765,7 @@ export const KIT_UI_ENTRIES = Object.freeze([
   'components/shell/PendingInvitationsBanner',
   'components/plugins/PluginHeaderSlot',
   'components/plugins/PluginHomeCards',
+  'components/plugins/UnitSections',
   'components/guards/ProtectedRoute',
   'components/guards/RequireGuard',
   'components/shell/ScrollToTop',
@@ -1641,6 +1642,9 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'guard/internal/kit-guard-rules',
     'plugins/internal/examples-lib',
     'plugins/internal/units',
+    // The app's declared Worker secrets, which the app's config test checks (`provision secrets`,
+    // preflight and the bootstrap read the same declaration).
+    'provision/internal/app-secrets',
     'provision/internal/plugin-resources',
     'repository/internal/manifest',
     'repository/internal/toml-lite',

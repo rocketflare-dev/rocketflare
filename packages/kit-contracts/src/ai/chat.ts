@@ -21,6 +21,32 @@ export const tokenUsageSchema = z.object({
 })
 export type TokenUsage = z.infer<typeof tokenUsageSchema>
 
+/**
+ * `<unit id>.<name>`: a unit's chat card name, its AG-UI CUSTOM event name on the wire. Never
+ * `kit.` (the kit's own namespace), always the id of the unit whose tool made it.
+ */
+export const UNIT_CHAT_CARD_RE = /^[a-z][a-z0-9-]*\.[a-z0-9][a-z0-9._-]*$/
+
+/** `null` when `name` is a card name in unit `unitId`'s namespace, else the sentence saying why not. */
+export function unitChatCardProblem(unitId: string, name: string): string | null {
+  if (name.startsWith('kit.')) return `'${name}' is in the kit's own namespace ('kit.')`
+  if (!name.startsWith(`${unitId}.`)) return `'${name}' must start with '${unitId}.'`
+  if (name.length > 120 || !UNIT_CHAT_CARD_RE.test(name))
+    return `'${name}' must be '${unitId}.' then lower-case letters, digits, '.', '_' or '-'`
+  return null
+}
+
+/**
+ * A card a unit's tool put in a chat turn (`Tool.cards`): sent as the AG-UI event
+ * `CUSTOM { name, value }` while streaming and kept on the tool call's record, so a reloaded
+ * thread shows it again. `value` is the unit's own shape: its card component narrows it.
+ */
+export const unitChatCardSchema = z.object({
+  name: z.string().regex(UNIT_CHAT_CARD_RE),
+  value: z.unknown(),
+})
+export type UnitChatCard = z.infer<typeof unitChatCardSchema>
+
 /** A tool call the assistant made in a turn, with the result the loop fed back (if any). */
 const toolCallRecordSchema = z.object({
   id: z.string(),
@@ -28,8 +54,17 @@ const toolCallRecordSchema = z.object({
   input: z.unknown(),
   result: z.string().optional(),
   isError: z.boolean().optional(),
+  /** The cards its unit's tool made of the result (`Tool.cards`), when it made any. */
+  cards: z.array(unitChatCardSchema).optional(),
 })
 export type ToolCallRecord = z.infer<typeof toolCallRecordSchema>
+
+/** Every unit card a persisted turn's tool calls carry, in call order. Pure. */
+export function unitChatCardsFromToolCalls(
+  toolCalls: readonly ToolCallRecord[] | null | undefined
+): UnitChatCard[] {
+  return (toolCalls ?? []).flatMap(call => call.cards ?? [])
+}
 
 export const conversationSchema = z.object({
   id: z.string().uuid(),

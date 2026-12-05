@@ -11,7 +11,7 @@ import {
 } from '@rocketflare/shared/example-hr/index'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { api, EmptyState, SectionPanel, usePermissions } from '@/plugins/api/ui'
+import { api, EmptyState, SectionPanel, UnitSections, usePermissions } from '@/plugins/api/ui'
 import { leaveKeys } from '../query-keys'
 
 function useLeaveRequests() {
@@ -123,6 +123,15 @@ export default function LeavePage() {
                     {r.status}
                     {r.reason ? ` · ${r.reason}` : ''}
                   </p>
+                  {/* Other domains' sections on a pending request (none unless one fills it). */}
+                  {r.status === 'pending' && (
+                    <UnitSections
+                      slot="example-hr.leave-request"
+                      recordType="example-hr:leave-request"
+                      recordId={r.id}
+                      className="mt-1"
+                    />
+                  )}
                 </div>
                 {canDecide && r.status === 'pending' && (
                   <div className="flex gap-2">

@@ -3,7 +3,8 @@
  * 1.0's own, with the app's names and `replanted`), with what the app's 0.x file records:
  *
  * - `app` (the names) and `replanted`: written by the plant; VERIFIED here, never written again;
- * - `defaultPlugins`, `history`, `guard`: the app's values;
+ * - `defaultPlugins`, `history`, `guard`, `secrets` (the app's declared Worker secrets): the app's
+ *   values;
  * - `localEdits` → `ownership` by kit-tools' own `convertLocalEdits` (what `kit:own` runs), each
  *   path placed by where the kit moved it from the pin to 1.0. An entry inside a sealed package
  *   becomes a `patch` record with no patch file yet: the edit itself is re-made by the agent loop
@@ -51,7 +52,7 @@ export const NOT_CARRIED = Object.freeze([
   'overrides',
   'guidance',
 ])
-const CARRIED = Object.freeze(['defaultPlugins', 'history', 'guard'])
+const CARRIED = Object.freeze(['defaultPlugins', 'history', 'guard', 'secrets'])
 
 /**
  * The provenance carried, pure: `ours` the app's 0.x file (parsed), `theirs` the planted 1.0 file

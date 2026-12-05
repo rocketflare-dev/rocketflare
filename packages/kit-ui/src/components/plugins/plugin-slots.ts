@@ -1,7 +1,7 @@
 /**
  * The slot types a unit fills — top-bar items, Home cards and links, settings tabs — as the code
  * that renders them reads them (`PluginHeaderSlot`, `PluginHomeCards`, the assembly, the navigation
- * list). Types only, so the plugin SDK's `UiPlugin` can name them
+ * list). Types, and the one naming rule for a slot, so the plugin SDK's `UiPlugin` can name them
  * without loading a component; `@/plugins/types` re-exports each under the same name, which is
  * where a plugin imports them from.
  */
@@ -98,3 +98,76 @@ export interface PluginSettingsTab extends TabConfig {
   /** The same guard semantics as a nav item or route (`useNavGuard`); hidden when it fails. */
   guard?: NavGuard
 }
+
+/**
+ * What a host page hands a section it renders in one of its slots (`UnitSections`): which slot,
+ * and the record it is about, by type and id — never the record itself. A section that needs
+ * the record's data reads it through the host's own public door or route, along the `dependsOn`
+ * edge the boundary check requires, so the host's rules apply to that read too.
+ */
+export interface UnitSectionProps {
+  /** `<host unit id>.<name>`, as the host page wrote it. */
+  readonly slot: string
+  /** The host's record type, `<host unit id>:<name>` (the unit entity form). */
+  readonly recordType: string
+  readonly recordId: string
+}
+
+/**
+ * A section one unit puts on another's page (`UiPlugin.sections`), or on its own: rendered by the
+ * host page's `<UnitSections slot=…>` in that named slot, each inside its own `Suspense` (a chunk
+ * still loading renders nothing) and error boundary (a throw renders nothing and is logged), so
+ * one unit's broken section never breaks the host page. The slot is `<host unit id>.<name>`; a
+ * section on ANOTHER unit's slot needs that unit in the contributor's `dependsOn` (the boundary
+ * check, `pnpm plugin check` and the app's units test fail it otherwise), and a plugin never fills
+ * a domain's slot. Written as a literal in the unit's UI index: the boundary check reads `slot`
+ * from source.
+ */
+export interface UnitSection {
+  /** Unique within the unit; the React key is `<unit id>:<id>`. */
+  id: string
+  /** The slot it fills: `<host unit id>.<name>`, a string literal. */
+  slot: string
+  /** `lazy(() => import('./ui/sections/X'))`, exactly like a route's `Component`. */
+  Component: LazyExoticComponent<ComponentType<UnitSectionProps>>
+  /** The same guard semantics as a nav item or route (`useNavGuard`); hidden when it fails. */
+  guard?: NavGuard
+  /** Ascending, default 0; ties break on unit id, then section id. */
+  order?: number
+}
+
+/** `<host unit id>.<name>`: a slot's name, owned by the unit whose id prefixes it. */
+export const UNIT_SLOT_RE = /^[a-z][a-z0-9-]*\.[a-z0-9][a-z0-9._-]*$/
+
+/** `null` when `slot` is a well-formed slot name, else why not. */
+export function unitSlotProblem(slot: string): string | null {
+  return UNIT_SLOT_RE.test(slot)
+    ? null
+    : `'${slot}' must be '<unit id>.<name>' (lower-case letters, digits, '.', '_' or '-')`
+}
+
+/** The unit id that owns a slot: what precedes its first `.`. */
+export const slotOwner = (slot: string): string => slot.slice(0, slot.indexOf('.'))
+
+/** What a slot reads of a unit: its id and its sections. */
+export interface SectionsUnit {
+  readonly shared: { readonly id: string }
+  readonly sections?: readonly UnitSection[]
+}
+
+/** What a unit's chat card is handed: its name and the value its tool made (`Tool.cards`). */
+export interface ChatCardProps {
+  /** `<unit id>.<name>`: the card's name, the AG-UI CUSTOM event's. */
+  readonly name: string
+  /** The unit's own shape, unparsed: the card narrows it with its own schema. */
+  readonly value: unknown
+}
+
+/**
+ * A unit's chat cards (`UiPlugin.chatCards`), by card name: `<unit id>.<name>` → a lazy component.
+ * The kit chat renders a card a unit's tool made (`Tool.cards`) with the component its OWN unit
+ * registered under that name, inside its own `Suspense` and error boundary; a name no unit
+ * registers, or one another unit registered, renders nothing. A card that acts (confirm a
+ * proposal) calls its unit's own route.
+ */
+export type ChatCards = Readonly<Record<string, LazyExoticComponent<ComponentType<ChatCardProps>>>>

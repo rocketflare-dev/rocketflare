@@ -18,7 +18,7 @@ import {
   TrashIcon,
 } from '@heroicons/react/24/outline'
 import type { KitNoticeCode } from '@rocketflare/kit-contracts/ai/agui'
-import type { Conversation } from '@rocketflare/kit-contracts/ai/chat'
+import { type Conversation, unitChatCardsFromToolCalls } from '@rocketflare/kit-contracts/ai/chat'
 import { documentCardsFromToolCalls } from '@rocketflare/kit-contracts/ai/embeddings'
 import { entityCardsFromToolCalls } from '@rocketflare/kit-contracts/ai/knowledge-facts'
 import { ChatBubble } from '@rocketflare/kit-ui/components/chat/ChatBubble'
@@ -330,6 +330,7 @@ function Transcript({
               // Derived, never stored: the same mapper the stream used, over the row's tool calls.
               documents={documentCardsFromToolCalls(message.toolCalls)}
               entities={facts ? entityCardsFromToolCalls(message.toolCalls) : undefined}
+              cards={unitChatCardsFromToolCalls(message.toolCalls)}
               actions={
                 message.role === 'assistant' ? (
                   <FeedbackThumbs
@@ -353,6 +354,7 @@ function Transcript({
           notice={turn.notice ? NOTICE_TEXT[turn.notice] : undefined}
           documents={turn.documents}
           entities={facts ? turn.entities : undefined}
+          cards={turn.cards}
           error={turn.error?.message}
         />
       )}

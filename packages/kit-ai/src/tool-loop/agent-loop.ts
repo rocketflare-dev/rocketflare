@@ -7,7 +7,11 @@
  */
 
 import type Anthropic from '@anthropic-ai/sdk'
-import { type TokenUsage, tokenUsageSchema } from '@rocketflare/kit-contracts/ai/chat'
+import {
+  type TokenUsage,
+  tokenUsageSchema,
+  type UnitChatCard,
+} from '@rocketflare/kit-contracts/ai/chat'
 import { aiProviderSchema } from '@rocketflare/kit-contracts/ai/config'
 import type { AgentInterruptSpec, JsonSchema } from '@rocketflare/kit-contracts/ai/interrupts'
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
@@ -211,6 +215,20 @@ export interface Tool<Input = unknown> {
    * `['mcp', 'agents']`.
    */
   surfaces?: readonly ToolSurface[]
+  /**
+   * **Cards for the chat** (`UnitChatCard`): what of this call's result the person should see as
+   * a card under the answer — a proposal to confirm, a record it found. A pure mapper of the
+   * result (and the validated input), like the kit's own document cards: it queries nothing and
+   * writes nothing. Each card's `name` is `<unit id>.<name>`, the unit that contributed the tool
+   * (never `kit.`): chat drops, and logs, any other, or one whose value is not JSON. Chat sends
+   * each as the AG-UI event `CUSTOM { name, value }` and keeps it on the tool call's record; the
+   * kit chat renders it with the unit's `UiPlugin.chatCards[name]` and renders nothing for a name
+   * no unit registers. A card that acts calls its unit's own route. Chat only: an agent run's
+   * timeline, MCP and the AG-UI projection of a run do not read it.
+   *
+   * Method syntax for the same bivariance reason as `handler`.
+   */
+  cards?(result: string, input: Input): readonly UnitChatCard[]
   /**
    * How the tool reads to an MCP client. Everything is optional and defaults from the tool
    * itself (`mcpToolProfile`): the scope and annotations from {@link Tool.sideEffects}. A tool

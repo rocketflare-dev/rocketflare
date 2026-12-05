@@ -52,6 +52,7 @@
     "./components/plugins/plugin-slots": "./src/components/plugins/plugin-slots.ts",
     "./components/plugins/PluginHeaderSlot": "./src/components/plugins/PluginHeaderSlot.tsx",
     "./components/plugins/PluginHomeCards": "./src/components/plugins/PluginHomeCards.tsx",
+    "./components/plugins/UnitSections": "./src/components/plugins/UnitSections.tsx",
     "./components/shared": "./src/components/shared/index.ts",
     "./components/shell/BrandFavicon": "./src/components/shell/BrandFavicon.tsx",
     "./components/shell/ConnectionBanner": "./src/components/shell/ConnectionBanner.tsx",

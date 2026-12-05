@@ -23,7 +23,9 @@ import type {
   CreateConversationRequest,
   Message,
   TokenUsage,
+  UnitChatCard,
 } from '@rocketflare/kit-contracts/ai/chat'
+import { unitChatCardSchema } from '@rocketflare/kit-contracts/ai/chat'
 import type { DocumentCard } from '@rocketflare/kit-contracts/ai/embeddings'
 import {
   type ChatEntityCard,
@@ -125,6 +127,8 @@ export interface StreamingTurn {
   documents: DocumentCard[]
   /** Knowledge-facts entities the turn's tools touched (`CUSTOM kit.entity`), one card each. */
   entities: ChatEntityCard[]
+  /** Cards units' tools made (`Tool.cards`): every non-`kit.` CUSTOM event, in arrival order. */
+  cards: UnitChatCard[]
   error?: { message: string; code: string }
 }
 
@@ -153,6 +157,7 @@ const IDLE_TURN: StreamingTurn = {
   toolSteps: [],
   documents: [],
   entities: [],
+  cards: [],
 }
 
 const OPTIMISTIC_PREFIX = 'optimistic-'
@@ -238,6 +243,14 @@ export function useSendMessage(conversationId: string | undefined) {
                       ? t
                       : { ...t, documents: [...t.documents, document.card] }
                   )
+                }
+                // A unit's card (`Tool.cards`): any CUSTOM name outside the kit's own namespace.
+                if (!event.name.startsWith('kit.')) {
+                  const card = unitChatCardSchema.safeParse({
+                    name: event.name,
+                    value: event.value,
+                  })
+                  if (card.success) setTurn(t => ({ ...t, cards: [...t.cards, card.data] }))
                 }
                 const entity = parseKitCustom(KIT_CUSTOM_EVENTS.entity, event)
                 if (entity) {

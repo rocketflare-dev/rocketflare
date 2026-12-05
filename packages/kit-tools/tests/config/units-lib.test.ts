@@ -176,6 +176,61 @@ describe('imports between domains', () => {
   })
 })
 
+describe('page slots (UiPlugin.sections)', () => {
+  const salesUi = (slot: string) =>
+    "import { lazy } from 'react'\n" +
+    `export const ui = { sections: [{ id: 's', slot: ${slot}, Component: lazy(() => import('./S')) }] }\n`
+  const hostPage = (slot: string) =>
+    "import { UnitSections } from '@/plugins/api/ui'\n" +
+    `export const P = () => <UnitSections slot=${slot} recordType="hr:leave" recordId="1" />\n`
+
+  it('passes a section on a slot of a unit in dependsOn, and the host rendering its own slot', () => {
+    const files = twoDomains('')
+    files['apps/web/src/sales/ui/index.tsx'] = salesUi("'hr.leave-request'")
+    files['apps/web/src/hr/ui/pages/Leave.tsx'] = hostPage('"hr.leave-request"')
+    expect(fails(unitFindings(repo(files)))).toEqual([])
+  })
+
+  it('passes a section on its own slot with no edge at all', () => {
+    const files = twoDomains('', '')
+    files['apps/web/src/sales/ui/index.tsx'] = salesUi("'sales.lead'")
+    expect(fails(unitFindings(repo(files)))).toEqual([])
+  })
+
+  it('fails a section on a slot of a domain dependsOn does not list', () => {
+    const files = twoDomains('', '')
+    files['apps/web/src/sales/ui/index.tsx'] = salesUi("'hr.leave-request'")
+    const found = unitFindings(repo(files))
+    expect(fails(found)).toEqual(['undeclared-dependency'])
+    expect(found[0]?.problem).toContain("fills the slot 'hr.leave-request'")
+    expect(found[0]?.fix).toContain("add 'hr' to dependsOn")
+  })
+
+  it('fails a slot of no unit, and one that is not a literal', () => {
+    const files = twoDomains('')
+    files['apps/web/src/sales/ui/index.tsx'] = salesUi("'billing.invoice'")
+    expect(unitFindings(repo(files)).find(f => f.kind === 'slot')?.problem).toContain(
+      "'billing', which is no unit"
+    )
+    files['apps/web/src/sales/ui/index.tsx'] = salesUi('SLOT')
+    expect(fails(unitFindings(repo(files)))).toEqual(['slot'])
+  })
+
+  it('fails a plugin filling a domain’s slot', () => {
+    const files = twoDomains('')
+    files['apps/web/src/plugins/notes/ui/index.tsx'] = salesUi("'hr.leave-request'")
+    expect(fails(unitFindings(repo(files)))).toEqual(['plugin-imports-domain'])
+  })
+
+  it('fails a unit rendering a slot that is not its own', () => {
+    const files = twoDomains('')
+    files['apps/web/src/sales/ui/pages/Leads.tsx'] = hostPage('"hr.leave-request"')
+    const found = unitFindings(repo(files))
+    expect(fails(found)).toEqual(['slot'])
+    expect(found[0]?.fix).toContain("'sales.<name>'")
+  })
+})
+
 describe('plugins and domains together', () => {
   it('fails a plugin and a domain sharing an id', () => {
     const files = twoDomains('')

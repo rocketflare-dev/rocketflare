@@ -15,6 +15,7 @@
  * the query families once, when it is called (`./api/query-key-merge`): the kit's, the app's own
  * and every unit's, refusing a root two of them declare.
  */
+import { unitChatCardProblem } from '@rocketflare/kit-contracts/ai/chat'
 import type { LoginPanelArt } from '@rocketflare/kit-contracts/branding'
 import type { KitContractsSlice } from '@rocketflare/kit-contracts/registry/contracts'
 import { unitEntityProblem } from '@rocketflare/kit-contracts/registry/realtime'
@@ -33,12 +34,15 @@ import {
   NEUTRAL_DEV_ACCOUNT_DOMAIN,
 } from './components/identity/dev-accounts'
 import type {
+  ChatCards,
   PluginHeaderItem,
   PluginHomeCard,
   PluginSettingsTab,
   QuickLink,
+  UnitSection,
   UserMenuLink,
 } from './components/plugins/plugin-slots'
+import { unitSlotProblem } from './components/plugins/plugin-slots'
 import type { NavGuard } from './hooks/useNavGuard'
 import type { NavBadgeSource } from './navigation/nav-config'
 import { composeNav, type NavConfig, type PluginNavGroup } from './navigation/nav-config'
@@ -69,6 +73,10 @@ export interface KitUiUnit {
   readonly navBadges?: Readonly<Record<string, NavBadgeSource>>
   /** Links in the header's account menu. */
   readonly userMenu?: readonly UserMenuLink[]
+  /** Sections it puts in a page's named slot, its own or a unit's it depends on (`UnitSections`). */
+  readonly sections?: readonly UnitSection[]
+  /** Its chat cards by name, every name `<id>.` (`UnitChatCards`). */
+  readonly chatCards?: ChatCards
 }
 
 /** One core `/settings?tab=` tab, as data: what the settings page and the navigation list show. */
@@ -222,6 +230,9 @@ function gateUnit<U extends KitUiUnit>(unit: U): U {
     ...(unit.header && {
       header: unit.header.map(item => ({ ...item, guard: gate(item.guard) })),
     }),
+    ...(unit.sections && {
+      sections: unit.sections.map(section => ({ ...section, guard: gate(section.guard) })),
+    }),
     ...(settingsTabs && {
       settingsTabs: (ctx: { can: (action: string, subject: string) => boolean }) =>
         settingsTabs(ctx).map(tab => ({ ...tab, guard: gate(tab.guard) })),
@@ -307,6 +318,19 @@ function checkUnitNamespaces(units: readonly KitUiUnit[]): void {
     }
     for (const group of unit.nav ?? []) {
       if (group.rows) problem('nav rows query key root', group.rows.queryKey[0])
+    }
+    const sectionIds = new Set<string>()
+    for (const section of unit.sections ?? []) {
+      const why = unitSlotProblem(section.slot)
+      if (why)
+        throw new NavSourceError(`the unit '${unit.id}': section '${section.id}' slot ${why}`)
+      if (sectionIds.has(section.id))
+        throw new NavSourceError(`the unit '${unit.id}': section '${section.id}' is declared twice`)
+      sectionIds.add(section.id)
+    }
+    for (const name of Object.keys(unit.chatCards ?? {})) {
+      const why = unitChatCardProblem(unit.id, name)
+      if (why) throw new NavSourceError(`the unit '${unit.id}': chat card ${why}`)
     }
   }
 }

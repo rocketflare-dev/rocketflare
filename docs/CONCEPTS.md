@@ -1743,8 +1743,18 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   after a clean apply, since the kit's copy names the kit's examples). **Long threads are compacted**: a
   character-budget window (`CHAT_HISTORY_MAX_CHARS`), with the dropped prefix folded into
   `conversations.summary` by the `chat.compact` job (compare-and-set). Document cards come from
-  `kit.document` events produced by a pure mapper, so nothing about a card is stored. The admin
-  inspector (`/stats`) is derived per request.
+  `kit.document` events produced by a pure mapper, so nothing about a card is stored. **A unit's
+  cards**: a unit's tool may declare `cards(result, input)` (`Tool.cards`), a pure mapper of the
+  call's result to `{ name: '<unit id>.<name>', value }[]`. The kit chat (`chat-turn.ts`, through
+  `aguiToolEvents`' optional third argument) sends each as `CUSTOM <name>` after the call's
+  `TOOL_CALL_RESULT` and the kit's own cards, and keeps them on the call's record
+  (`toolCalls[].cards`), so a reloaded thread shows them. A name outside the tool's unit (another
+  unit's, `kit.`, malformed), a value that is not JSON, a failed call, a mapper that throws and a
+  tool of no unit make no card, and each drop is a log line. The browser renders a card with the
+  component its OWN unit registers (`UiPlugin.chatCards['<id>.<name>']`, lazy), inside its own
+  `Suspense` and error boundary; a name nobody registers renders nothing. A card that acts calls
+  its unit's own route: the kit adds none. Chat only: an agent run's timeline, MCP and a plugin's
+  `streamChat` do not emit them (not built). The admin inspector (`/stats`) is derived per request.
 - **A plugin's chat turn**: `streamChat` (`plugins/api/chat.ts`, §16) streams a conversation the
   PLUGIN owns — no `conversations` row, no compaction, only the plugin's tools — over the same
   pieces as chat: `resolveChat` (its `promptKey` may carry an `agent_models` assignment),
@@ -3268,7 +3278,8 @@ of the kit at 1.0.0, never in an app. What an app sees of it:
 - **`.rocketflare.json`** holds what a person writes or reads: its `format` (1), the kit it came
   from (`{ name, repo, version, commit }`; `repo` may be a mirror that carries the kit's release
   tags), the app's names (`app`; null means "this is the kit", asked only through
-  `readManifest()`), `history`, `ownership`, `overrides`, `guard`, `defaultPlugins`, the surfaces
+  `readManifest()`), `history`, `ownership`, `overrides`, `guard`, `defaultPlugins`, `secrets`
+  (the Worker secrets the app and its domains read, by name: `docs/DEPLOY.md`), the surfaces
   (each with an anchor file whose presence says the app has it), and the path lists `kitOnly`,
   `neverPort`, `manual`, `core` and `guidance`. `kit:upgrade` updates only `kit`, `history` and the
   keys the release owns.
@@ -3287,6 +3298,11 @@ of the kit at 1.0.0, never in an app. What an app sees of it:
   of the list). The app's: every `CLAUDE.md`, which opens with `@KIT.md` so Claude Code loads the
   kit's text first (an import counts against the 40,000-character cap as a file of its own),
   `.claude/rules/app/`, its own skills, and `docs/app/`. A plugin's guidance is the plugin's.
+  **An app extends a kit skill** in `docs/app/skills/<skill>.md` (`docs/app/skills/rf-provision.md`:
+  "production only, never staging"): every `rf-*` skill opens by telling the agent to read that
+  file, if it exists, before it starts, and where the two differ the app's wins. The kit's skill
+  stays the kit's bytes, so the upgrade keeps replacing it; `/rf-agent-docs`'s check fails such a
+  file that names no skill and warns on one its skill does not read.
   `.claude/settings.json` stays the app's: each kit hook entry calls a kit-tools bin. In a fresh
   app every `CLAUDE.md` is a stub: the import and an ownership comment (the root adds `## This
   app`, which `/rf-adapt` fills). The 0.x line moved an app's text out of kit guidance files
@@ -3975,6 +3991,24 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   "Shortcuts" panel in Home's side column; the core quick links are no longer on Home (the nav
   carries them) but stay data in `pages/home-links.ts` as destinations, so the plugin UI kit never
   imports the Home page (`plugin-ui-kit-graph.test.ts`).
+- **Chat cards (`UiPlugin.chatCards`)**: `{ '<id>.<name>': lazy(() => import(...)) }`, the
+  component for each card the unit's tools make (`Tool.cards`, §11 chat), handed `ChatCardProps`
+  (`name`, `value`: unparsed, the card narrows it with the unit's own schema). Looked up only in the
+  registry of the unit the name starts with, so one unit cannot render under another's name;
+  `createKitUi` stops the app at start on a registered name outside `<id>.` or in `kit.`.
+- **Page sections (`UiPlugin.sections`)**: `{ id, slot, Component, guard?, order? }[]` — a section
+  one unit puts in a named slot of a page, its own or another unit's (a field copy's sales summary
+  on an HR record). The host page writes `<UnitSections slot="<its id>.<name>" recordType
+  recordId />` (`@/plugins/api/ui`) where sections go and never learns who fills it; each section
+  gets `UnitSectionProps` (the slot and the record's type and id, never the record) and renders
+  behind its guard (ANDed with its unit's domain), its own `Suspense` and its own error boundary,
+  ordered like Home cards. An empty slot renders nothing, so a host page with no contributor is
+  unchanged. `Component` is `lazy(() => import(...))`, so the main bundle carries only the
+  declaration. The boundary check (`units.mjs` `sectionFindings`) reads `slot` and the host's
+  `<UnitSections slot>` as literals: a unit renders only its own slots; it fills its own or one of
+  a unit in its `dependsOn` (the section reads the host's record through the host's `public.ts`
+  or routes, the same edge an import needs); a plugin never fills a domain's slot; another plugin's
+  is a warning. `createKitUi` stops the app at start on a malformed slot or a duplicate id.
 - **Nav seams (data, on `UiPlugin` and `defineDomainUi`, and in the app's own `ui/nav.ts`)**: a
   `NavGroup` may carry a `section` heading (an `<h2>` over its run of groups, hidden in the
   collapsed rail; its run is the unlabelled groups after it; a heading whose group is filtered

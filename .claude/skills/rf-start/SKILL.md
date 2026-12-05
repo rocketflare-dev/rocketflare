@@ -6,6 +6,8 @@ argument-hint: "[folder]"
 
 # Start an app
 
+> **This app's additions.** If `docs/app/skills/rf-start.md` exists, read it before you start: it is the app's addition to this skill (its own warnings, limits and steps), never replaced by an upgrade, and where the two differ it wins.
+
 Someone pasted the website's prompt, so you have just cloned the kit into a folder (default
 `my-app`) and read its `CLAUDE.md`. They may never have run a terminal command. This skill takes
 them from that clone to a running, renamed app with a written design, in five steps, always in this

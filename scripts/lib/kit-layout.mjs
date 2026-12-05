@@ -913,6 +913,12 @@ export const LAYOUT = Object.freeze({
     single: {
       'components/mcp': "the MCP feature's one component, named for kit-mcp",
     },
+    added: {
+      'components/plugins/UnitSections.tsx':
+        'the named slot on a unit’s page that other units fill with lazy sections, beside the other plugin slots',
+      'components/chat/UnitChatCards.tsx':
+        'the cards units’ tools put in a chat turn, each rendered by its own unit’s registered component, beside the chat bubble',
+    },
   },
 
   'kit-sdk': {
@@ -1176,6 +1182,9 @@ export const LAYOUT = Object.freeze({
       'upgrade/upgrade-run.d.mts': 'with its module',
       'upgrade/upgrade-report.mjs': '`kit:upgrade`’s report, `report.md` and its JSON twin',
       'upgrade/upgrade-report.d.mts': 'with its module',
+      'provision/internal/app-secrets.mjs':
+        'the Worker secrets the app and its domains declare in `.rocketflare.json` `secrets`: read, validated and checked by `provision secrets`, preflight, the bootstrap and the app’s config test',
+      'provision/internal/app-secrets.d.mts': 'with its module',
       'upgrade/runs-code.mjs':
         'the scaffold files that run code without the app importing them (hooks, workflows, scripts, containers), by rule, for `kit:upgrade`’s report',
       'upgrade/runs-code.d.mts': 'with its module',
