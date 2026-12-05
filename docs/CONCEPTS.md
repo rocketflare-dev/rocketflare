@@ -4473,6 +4473,13 @@ and lock row, leaves tables and toml blocks; a file the
 app changed or added in the plugin's folders, or a patched or ejected package, needs
 `--force-app-owned` (a plugin folder with no surface fails the app's checks). An app's own package (`pnpm plugin add packages/plugin-<id>`)
 has nothing to fetch or verify (`source.repo` `.`, no lock row); `remove` deletes it only with `--force-app-owned`.
+A plugin package that extends another (a `connectors` provider such as `m365`) imports it by
+package name, through one of its exports (`@rocketflare/plugin-connectors/server`), never its old
+tree path; lists it in `package.json` `dependencies` (`workspace:*`) and in `requires.plugins`
+(`plugin check` fails a dependency on a plugin package that `requires.plugins` does not list); and
+its `src/registry.test-d.ts` registers that plugin's unit and tables before its own, since its
+typecheck compiles the other package from source. `plugin convert` writes all three when the other
+plugin was converted first.
 `plugin export <dir> [--check]` writes a package's `uses`/`hashes` and `release.json`.
 **The app's own tree plugin** (its surface recorded `appOwned`, or with no `source.repo`, or `.`, or
 one of the checkout's own remotes): `upgrade` says it is the app's own, that there is nothing to

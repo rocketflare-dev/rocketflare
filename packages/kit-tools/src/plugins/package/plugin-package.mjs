@@ -2113,6 +2113,20 @@ export function packageFindings(root, id, { appOwned = false } = {}) {
         'point it at the file, or drop the export'
       )
   }
+  // A plugin package another one depends on (a provider's `connectors`) is a plugin it requires:
+  // installed alone it would not resolve, and `add` orders by `requires.plugins`.
+  const required = new Set(pluginJson.requires?.plugins ?? [])
+  for (const dep of Object.keys({ ...packageJson.dependencies, ...packageJson.peerDependencies })) {
+    const other = /^@[^/]+\/plugin-([a-z][a-z0-9-]*)$/.exec(dep)?.[1]
+    if (!other || other === id || required.has(other)) continue
+    f(
+      'fail',
+      'requires',
+      `${into}/plugin.json`,
+      `depends on ${dep}, and requires.plugins does not list '${other}'`,
+      `add '${other}' to requires.plugins: the plugin this one imports is installed first`
+    )
+  }
   if (!existsSync(path.join(root, into, 'README.md')))
     f(
       'fail',

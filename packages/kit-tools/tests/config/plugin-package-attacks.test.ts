@@ -743,6 +743,34 @@ describe('what a later plugin release may add and still install here', () => {
     expect(plan.writes.some((w: any) => w.path.includes('signatures'))).toBe(false)
   })
 
+  it('depending on another plugin package fails unless requires.plugins lists it', () => {
+    const repo = forgeRepo()
+    repo.publish('1.0.0', {
+      ...V100,
+      'package.json': withPkg({
+        dependencies: {
+          ...JSON.parse(V100['package.json'] as string).dependencies,
+          '@rocketflare/plugin-billing': 'workspace:*',
+        },
+      }),
+    })
+    const t = app()
+    install(t, repo)
+    const findings = packageFindings(t.root, ID)
+    expect(findings).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ severity: 'fail', key: `${ID}:package-requires` }),
+      ])
+    )
+    const manifest = path.join(t.root, PKG, 'plugin.json')
+    const json = JSON.parse(readFileSync(manifest, 'utf8'))
+    writeFileSync(
+      manifest,
+      JSON.stringify({ ...json, requires: { surfaces: [], plugins: ['billing'] } })
+    )
+    expect(packageFindings(t.root, ID).some(f => f.key === `${ID}:package-requires`)).toBe(false)
+  })
+
   it('an export subpath this kit does not know is a warning, not a failure', () => {
     const repo = forgeRepo()
     repo.publish('1.0.0', {
