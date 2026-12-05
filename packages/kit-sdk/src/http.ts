@@ -556,18 +556,51 @@ export function requestCtx(c: AppContext): RequestCtx {
 
 /** A unit route's own rate limit: `rateLimit({ name, limit, window, key? })`. */
 export interface UnitRateLimitOptions {
-  /** The limit's name inside the unit: the bucket is `<unitId>:<name>`, so no other unit shares it. */
+  /**
+   * The limit's name inside the unit: the bucket is `<unitId>:<name>`, so no other unit shares it.
+   * Non-empty, no `:`; `rateLimit` throws at definition otherwise.
+   */
   name: string
-  /** Requests allowed per window, per key. */
+  /** Requests allowed per window, per key: a positive integer. */
   limit: number
-  /** The window, in seconds. */
+  /** The window, in seconds: a positive integer. */
   window: number
   /**
    * Who is counted. Default: the signed-in person (`user:<id>`), else the client IP (`ip:<ip>`) on
    * a public mount. Return a value of your own (an organisation id, a form token) to count by it;
-   * it is namespaced under the unit and the name all the same.
+   * it is namespaced under the unit and the name all the same. A value over
+   * 200 bytes is counted by its SHA-256.
    */
   key?: (c: AppContext) => string
+}
+
+/** Longest `key()` result kept as written (UTF-8 bytes); a longer one is counted by its hash. */
+const UNIT_RATE_LIMIT_KEY_MAX_BYTES = 200
+
+/**
+ * Why `options` cannot define a limit, or null: `name` a non-empty string with no `:` (it is one
+ * segment of the bucket), `limit` and `window` positive integers.
+ */
+function unitRateLimitProblem(options: UnitRateLimitOptions): string | null {
+  const { name, limit, window } = options
+  if (typeof name !== 'string' || name === '' || name.includes(':'))
+    return `name must be a non-empty string without ':' (got ${JSON.stringify(name)})`
+  if (!Number.isSafeInteger(limit) || limit < 1)
+    return `limit must be a positive integer (got ${String(limit)})`
+  if (!Number.isSafeInteger(window) || window < 1)
+    return `window must be a positive integer number of seconds (got ${String(window)})`
+  return null
+}
+
+/**
+ * `who` as written while it fits the bucket name, else `sha256:<hex>` of it: a KV key is at most
+ * 512 bytes, and a route's own `key()` may return anything (a form token, a long id).
+ */
+async function boundedKey(who: string): Promise<string> {
+  const bytes = new TextEncoder().encode(who)
+  if (bytes.length <= UNIT_RATE_LIMIT_KEY_MAX_BYTES) return who
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))
+  return `sha256:${Array.from(digest, b => b.toString(16).padStart(2, '0')).join('')}`
 }
 
 /**
@@ -579,14 +612,17 @@ export interface UnitRateLimitOptions {
  * Cloudflare: approximate, not for billing) and does nothing where there is none (local dev).
  */
 export function rateLimit(options: UnitRateLimitOptions): MiddlewareHandler<AppEnv> {
+  const problem = unitRateLimitProblem(options)
+  if (problem) throw new TypeError(`rateLimit: ${problem}`)
   return async (c, next) => {
     const limiter = platformOf(c).rateLimiter
     if (!limiter) return next()
     const unitId = c.get('unitId') ?? CORE_UNIT_ID
     const userId = c.get('auth')?.user.id
-    const who =
+    const who = await boundedKey(
       options.key?.(c) ??
-      (userId ? `user:${userId}` : `ip:${clientIp({ get: name => c.req.header(name) })}`)
+        (userId ? `user:${userId}` : `ip:${clientIp({ get: name => c.req.header(name) })}`)
+    )
     const decision = await limiter.check(`rl:unit:${unitId}:${options.name}:${who}`, {
       max: options.limit,
       windowSeconds: options.window,

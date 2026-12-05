@@ -3980,8 +3980,9 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   `rl:unit:<unitId>:<name>:<key>`, the unit being the one whose mount answers (core when none), so
   it never shares a count with a kit limit (`rl:<name>:<ip>`) or another unit's. The key defaults
   to the person (`user:<id>`), else the client IP (`ip:<ip>`, as the kit's own limits key); a
-  route's `key(c)` replaces it. Over the limit: 429 `rate_limited`, the kit's envelope, with
-  `Retry-After`. Same limiter and same caveats as the kit's (approximate, a no-op without
+  route's `key(c)` replaces it (over 200 bytes, counted by its SHA-256). A `name` with `:`, or a
+  `limit`/`window` that is not a positive integer, throws where it is written. Over the limit: 429
+  `rate_limited`, the kit's envelope, with `Retry-After`. Same limiter and same caveats as the kit's (approximate, a no-op without
   `RATE_LIMIT_KV`).
 - **Public sites**: `ServerPlugin.publicSites` serves whole hosts from a plugin's router, for
   anonymous readers. `hosts(config)` lists the hosts it answers (lowercase, no port); `null` means

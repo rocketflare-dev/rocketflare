@@ -1086,7 +1086,7 @@
     "kit-sdk": {
       "name": "@rocketflare/kit-sdk",
       "version": "0.52.3",
-      "digest": "39f79a289b43e5bee28a919ff244b1b917b759e634b255c0a1cfde9e638db8a1",
+      "digest": "259cb03582740d19666be200aee3c594a5ee991cb25c7f33bca94f019a077c10",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "hono": "4.13.16",
@@ -1116,7 +1116,7 @@
         "src/emit.ts": "2a4c90c0e20e20a71e6b0eeebce43f8fa155c11dc3928e8c6a24309f97689909",
         "src/errors.ts": "1fb974293d80a9b4b594264b3165ce0f3ad1001b5f4f75e998af306480e979d5",
         "src/events.ts": "9f1275e92c630b8b1ee0503eecefc25101a5f2d5acb228cedf028e0332958507",
-        "src/http.ts": "ea201d3099365c1dd4a41b2b3bd79f85c2cd3362e69be175eb207b9fec321231",
+        "src/http.ts": "c1fc10fafd798fd6c7b5b0eebbe823fa6f8f5393b870614175d2c1d805f15b35",
         "src/identity.ts": "3e8866b27ace1c8f00fe384290946bde1353f44e6dad48f119d4f8b16e5bc0df",
         "src/jobs.ts": "e532f74df1aab0d51fccfea14c354e6c500e9354a17a2f56d19f5150c4b42711",
         "src/knowledge.ts": "0e5b0ce98e36afe7857690519d8e2a0856a34cf9d1e51cbec4a505d4f017833f",
@@ -1150,7 +1150,7 @@
         "tests/config/knowledge-not-installed.test.ts": "9fdb7d752c4543e496e7986b7fd9d3d0083f9b83ca6b2e3c841f2757895ac876",
         "tests/config/plugin-context-platform.test.ts": "9edc1b70bfda1afdde4650bc6d1b7f3a19fb632034f5a989e6a754a7ecc1d41c",
         "tests/config/plugin-signed-state.test.ts": "6cc231b1ffe7c90ffa591d6dddea56fd7582eb30a7456e51af0772bd25b61ee0",
-        "tests/config/unit-rate-limit.test.ts": "bcdabd6ae9c51f846e6601c2009cb3b3879647a085811fce657705832e02e37b",
+        "tests/config/unit-rate-limit.test.ts": "58ec2d53615e669c845bf818d0dbcd59c3850f66555937d02f70c6ff119e605b",
         "tests/ui/plugin-home-cards.test.tsx": "c780300e7d6e4274ccb3c1d871d3217e049f107c0d5a321db340ee02670ca0b6",
         "tsconfig.json": "8a57b58278cc8cb4073582a5f5829606b14a5c540847d88ec175ebfb7078954b"
       }
