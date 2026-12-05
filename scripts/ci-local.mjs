@@ -13,7 +13,7 @@
  *
  *   job…        ids from `--list` (default: every runnable job)
  *   --list      the jobs, their steps and what each step runs locally; runs nothing
- *   --jobs <n>  jobs at once (default 3)
+ *   --jobs <n>  jobs at once (default 2)
  *   --keep      keep the worktrees, their containers and databases (`--clean` removes them)
  *   --base <r>  the porting-note check's base (default: the merge base with origin/main)
  *   --clean     remove what earlier `--keep` runs left, and exit
@@ -73,7 +73,7 @@ function die(message, code = 2) {
 }
 
 function parseArgs(argv) {
-  const opts = { jobs: [], list: false, parallel: 3, keep: false, base: null, clean: false }
+  const opts = { jobs: [], list: false, parallel: 2, keep: false, base: null, clean: false }
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]
     if (a === '--list') opts.list = true
@@ -492,6 +492,12 @@ function cleanAll() {
   )
 }
 
+/** The failure lines show time limits and no assertion. */
+function onlyTimeouts(lines) {
+  const text = lines.join('\n')
+  return /timed out in \d+ms/i.test(text) && !/AssertionError|expected .* to /.test(text)
+}
+
 function printSummary(results, totalMs) {
   const rows = results.map(r => [
     r.job.id,
@@ -513,6 +519,13 @@ function printSummary(results, totalMs) {
     if (r.status !== 'passed' && r.lines.length) {
       console.log(`\n${r.job.id} (${r.status}${r.failedStep ? `: ${r.failedStep}` : ''}):`)
       for (const l of r.lines) console.log(`  ${l}`)
+      if (onlyTimeouts(r.lines)) {
+        console.log(
+          `  (only time limits, no assertion: on a busy machine — other test runs on the shared ` +
+            `test server, fewer cores — run it alone: \`pnpm ci:local ${r.job.id}\`. A test ` +
+            `that is slow alone is a defect to fix, not a limit to raise.)`
+        )
+      }
     }
     for (const note of r.notes ?? []) console.log(`\n${r.job.id}: ${note}`)
     const over = r.ms > r.job.timeoutMinutes * 60_000

@@ -163,9 +163,9 @@ runs them all here:
 
 ```bash
 pnpm ci:local --list            # the jobs, their steps, and what each step runs locally
-pnpm ci:local                   # every job, 3 at a time; a summary table, exit 1 if one fails
+pnpm ci:local                   # every job, 2 at a time; a summary table, exit 1 if one fails
 pnpm ci:local plugins renamed   # some of them, by id
-pnpm ci:local --jobs 2 --keep   # fewer at once; keep the worktrees (`--clean` removes them)
+pnpm ci:local --jobs 3 --keep   # more at once; keep the worktrees (`--clean` removes them)
 ```
 
 Run it before the first push of any pull request that touches `packages/kit-*`, a plugin entry
@@ -191,6 +191,10 @@ recipes) or `.github/workflows/`, and after a change that made one job fail.
 - **Cleanup**: each job's worktree, the containers whose compose directory is inside it and the
   databases labelled with its path are removed when it ends, unless `--keep`. It never stops or
   removes a container it did not start.
+- **A busy machine**: the jobs share this machine and the shared test server with whatever else
+  runs on them; three at once beside another checkout's test run took 5 s test limits on tests
+  that take 0.2 s alone. The summary says when a job failed on time limits alone: run that job
+  by itself before reading it as a regression.
 - **Not run**: `evals.yml` (real models, a labelled pull request only: `pnpm eval`) and
   Blacksmith's "Proof" check, which is not a workflow in this repository.
 
