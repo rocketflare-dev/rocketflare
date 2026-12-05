@@ -3426,10 +3426,19 @@ function readCatalogue(source, { fetch = true } = {}) {
   // Each plugin at its newest release (#181): the newest lockstep `X.Y.Z` tag for every plugin
   // in it, and a plugin's own `<id>-vX.Y.Z` tag where that is at least as new.
   const tags = m.run(['tag', '--list']).trim().split('\n').filter(Boolean)
+  // Every file the catalogue may read at `ref`, in one `cat-file --batch` (a `git show` each cost
+  // a process apiece: most of a bare-id `add`'s second); a file not at `ref` is null without
+  // asking git, and any other is read alone.
   const readAt = ref => {
     const files = m.listFiles(ref)
-    m.prefetch(ref, catalogueReads(files))
+    const wanted = catalogueReads(files)
+    m.prefetch(ref, wanted)
+    const texts = m.showMany(wanted.map(rel => `${ref}:${rel}`))
+    const present = new Set(files)
     const read = rel => {
+      const spec = `${ref}:${rel}`
+      if (texts.has(spec)) return texts.get(spec)
+      if (!present.has(rel)) return null
       const r = m.tryShow(ref, rel)
       return r.ok ? r.out : null
     }
