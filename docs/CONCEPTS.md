@@ -4065,7 +4065,9 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   is stored with `input_from_requester = false` and its URLs grant the tools nothing. A
   `concurrencyKey` is for a non-exclusive agent: for an exclusive one it would split the
   organisation's one slot into one per key, so it is 400 `agent_exclusive` (a background starter
-  may still narrow the slot, as `enqueueRun` callers always could).
+  may still narrow the slot, as `enqueueRun` callers always could). An `idempotencyKey` is the
+  person's (the user id is folded into the derived run id): another member's same key is another
+  run, and learns nothing of this one.
   `makeRequestCtx` starts a real run as its person and records it in `startedRuns`.
 - **Plugin events (D42)**: "something happened in a plugin" as a declared, durable, tenant-scoped
   fact — the way an inbound email is something that happened outside. **Declare** in the shared

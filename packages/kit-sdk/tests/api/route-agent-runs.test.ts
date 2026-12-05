@@ -120,6 +120,14 @@ async function person(role: 'owner' | 'member' = 'member') {
 
 type Person = Awaited<ReturnType<typeof person>>
 
+/** A second member of the same organisation. */
+async function memberOf(tenantId: string) {
+  const user = await createTestUser(db)
+  await linkUserToTenant(db, user.id, tenantId, 'member')
+  const cookie = sessionCookieHeader(await createTestSession(db, user.id, tenantId))
+  return { userId: user.id, cookie }
+}
+
 const viaUnit = (p: Person, body: unknown, env: TestEnv = createTestEnv(), unit = FIXTURE_UNIT) =>
   request(`/${unit}/start`, { method: 'POST', headers: p.cookie }, { app, env, json: body })
 const viaKit = (p: Person, body: unknown, env: TestEnv = createTestEnv()) =>
@@ -244,6 +252,21 @@ describe('RequestCtx.startAgentRun', () => {
       (await json<{ runId: string }>(await viaUnit(p, { ...good, concurrencyKey: 'record:2' })))
         .runId
     ).not.toBe(first.runId)
+  })
+
+  it("an idempotencyKey is the person's: another member's same key is another run", async () => {
+    installNonExclusive()
+    const a = await person()
+    const b = { ...a, ...(await memberOf(a.tenantId)) }
+    const keyed = { ...good, idempotencyKey: 'invoice:42' }
+    const first = await json<{ runId: string; deduplicated: boolean }>(await viaUnit(a, keyed))
+    const again = await json<{ runId: string; deduplicated: boolean }>(await viaUnit(a, keyed))
+    expect(again).toMatchObject({ runId: first.runId, deduplicated: true })
+    const other = await viaUnit(b, keyed)
+    expect(other.status).toBe(202)
+    const theirs = await json<{ runId: string; deduplicated: boolean }>(other)
+    expect(theirs.deduplicated).toBe(false)
+    expect(theirs.runId).not.toBe(first.runId)
   })
 
   it('answers 400 for an agent no unit declares', async () => {

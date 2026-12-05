@@ -234,7 +234,9 @@ export interface RequestCtx extends PluginContext, PluginAuth {
    * those of a unit it `dependsOn` (403 `agent_outside_unit`). The input is the unit's, not typed
    * by the person, so its URLs grant the run's tools nothing. A `concurrencyKey` is for a
    * non-exclusive agent only (one active run per key): an exclusive agent's slot is the whole
-   * organisation's, so a key for one is 400 `agent_exclusive`. Enqueues; never runs the agent.
+   * organisation's, so a key for one is 400 `agent_exclusive`. An `idempotencyKey` is the
+   * person's: the same key from another member is another run, and tells them nothing about this
+   * one. Enqueues; never runs the agent.
    */
   startAgentRun(
     input: Omit<StartAgentRunInput, 'tenantId' | 'triggeredBy'>
@@ -472,7 +474,10 @@ export function requestCtx(c: AppContext): RequestCtx {
           subject,
           strict: false,
           inputFromRequester: false,
-          ...(input.idempotencyKey !== undefined && { idempotencyKey: input.idempotencyKey }),
+          // The person's own: another member's key never answers (or reveals) this one's run.
+          ...(input.idempotencyKey !== undefined && {
+            idempotencyKey: `user:${auth.user.id}:${input.idempotencyKey}`,
+          }),
           ...(input.concurrencyKey !== undefined && { concurrencyKey: input.concurrencyKey }),
         }
       )

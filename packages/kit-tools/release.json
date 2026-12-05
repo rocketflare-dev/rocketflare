@@ -1070,7 +1070,7 @@
     "kit-sdk": {
       "name": "@rocketflare/kit-sdk",
       "version": "0.52.3",
-      "digest": "068fb85b93a18c3928ec4cb321567ae94f88aae11e00acba99d428a92c37f7ba",
+      "digest": "d65e0b29b663262cf483472893a62e7b0ad8745d7e31953c0bbea49ee95eeb26",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "hono": "4.13.16",
@@ -1100,7 +1100,7 @@
         "src/emit.ts": "3da77def5b4fb15011fa97ac7dd091cd2ad0bac35965e9ff3d2f1a12bc3d99dd",
         "src/errors.ts": "1fb974293d80a9b4b594264b3165ce0f3ad1001b5f4f75e998af306480e979d5",
         "src/events.ts": "9f1275e92c630b8b1ee0503eecefc25101a5f2d5acb228cedf028e0332958507",
-        "src/http.ts": "8d081b8954e0c114bd648d2fc1e1e8b14b9e349e90a20b04cb6b8a09487ec3d7",
+        "src/http.ts": "36257c1db4c8b6eeb1782382a3929b07a058792fcd8baa0a44b9956e74347ac8",
         "src/identity.ts": "d0a5fc5ffb3239204bbd88f791cff4172c245437083103d1e27f141f2ccf89dd",
         "src/jobs.ts": "c109fa0564a6f9b9c52b0ab105def557953eeebe6a4d450a0aa6d1986efc5ff9",
         "src/knowledge.ts": "0e5b0ce98e36afe7857690519d8e2a0856a34cf9d1e51cbec4a505d4f017833f",
@@ -1126,7 +1126,7 @@
         "tests/api/plugin-hand-built-contexts.test.ts": "f178e8d773f9e6dc62a131a6ac54817b15d2f553dcabb8a4f45301b65bd899e0",
         "tests/api/plugin-stream-chat.test.ts": "99f7d36258a930f55b71d65b08ed9069c1ce2df48c695be026ada244f5a02a30",
         "tests/api/public-sites.test.ts": "41413c9116ac3d6f5b038120b398a95d722df87458bd94d92a575df27ae109b7",
-        "tests/api/route-agent-runs.test.ts": "23cd0176d23d7c2449ef9322db5d12278b282f6d93c6f3e4a2c01960e600eaa1",
+        "tests/api/route-agent-runs.test.ts": "c7384fac3503adf8593042c96c8bdcec3db3c7226e17572ad1e833f421a14529",
         "tests/api/security/like-search-literal.test.ts": "765d51000e6a5e84cd8c9565daba8a78483885860a7211b7fae9728294a512af",
         "tests/config/assembly.test.ts": "14cbf6d78c92ed06ed70e4fc1486fb2de1770ebb74e9ea09216e68cc229c7b9d",
         "tests/config/knowledge-not-installed.test.ts": "9fdb7d752c4543e496e7986b7fd9d3d0083f9b83ca6b2e3c841f2757895ac876",

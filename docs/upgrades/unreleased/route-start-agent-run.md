@@ -26,6 +26,7 @@ A domain's or plugin's route starts an agent run as the signed-in person with `c
 - It calls `startRun` (kit-agents `runs/run-actions`), the function `POST /api/agents/runs` calls: `create AgentRun` and the agent's cell (403), the unit door (404 `domain_unavailable`), input (400), the active-run cap and budgets (429), no engine (503), another member's exclusive run (409).
 - A unit's route may start its own agents, the core ones and those of a unit in its `dependsOn`; any other is 403 `agent_outside_unit` (new `ERROR_CODES.agentOutsideUnit`).
 - A `concurrencyKey` is for a non-exclusive agent only: for an exclusive one it is 400 `agent_exclusive`, since it would split the organisation's one slot into one per key.
+- An `idempotencyKey` is the person's: the user id is folded into it, so another member's same key starts another run and learns nothing of this one.
 - The run is stored with `input_from_requester = false`: the unit built the input, so its URLs grant the run's tools nothing.
 - `startRun`'s request takes optional `idempotencyKey`, `concurrencyKey` and `inputFromRequester` (default `true`); the kit's own route is unchanged.
 - `makeRequestCtx` (`@testkit/unit`) starts a real run as its person, records it in `startedRuns`, and takes a `startAgentRun` replacement.
