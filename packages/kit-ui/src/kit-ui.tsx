@@ -42,6 +42,7 @@ import type {
 import type { NavGuard } from './hooks/useNavGuard'
 import type { NavBadgeSource } from './navigation/nav-config'
 import { composeNav, type NavConfig, type PluginNavGroup } from './navigation/nav-config'
+import type { NotificationLinks } from './navigation/notificationLink'
 
 /** The type parameters of `createKitUi`, so a caller names them from this module. */
 export type { AppQueryKeys, MergedQueryKeys }
@@ -69,6 +70,8 @@ export interface KitUiUnit {
   readonly navBadges?: Readonly<Record<string, NavBadgeSource>>
   /** Links in the header's account menu. */
   readonly userMenu?: readonly UserMenuLink[]
+  /** Deep links for its own notification types, every key `<id>.…` (`notificationLink`). */
+  readonly notificationLinks?: NotificationLinks
 }
 
 /** One core `/settings?tab=` tab, as data: what the settings page and the navigation list show. */
@@ -161,6 +164,8 @@ export interface KitUi<U extends readonly KitUiUnit[] = readonly KitUiUnit[], Q 
   readonly navBadges: Readonly<Record<string, NavBadgeSource>>
   /** The account menu's extra links, the app's then each unit's (gated by its domain). */
   readonly userMenu: readonly UserMenuLink[]
+  /** Every unit's `notificationLinks`, merged: what `useNotificationLink` reads before the kit's. */
+  readonly notificationLinks: NotificationLinks
 }
 
 /**
@@ -254,6 +259,10 @@ export function createKitUi<
   const units = () => input.units.map(gate) as unknown as U
   const brand = input.brand ?? NEUTRAL_BRAND
   checkUnitNamespaces(input.units)
+  // Merged once: each key is in one unit's namespace, so no two units can share one.
+  const notificationLinks: NotificationLinks = Object.freeze(
+    Object.assign({}, ...input.units.map(unit => unit.notificationLinks ?? {}))
+  )
   mergeNavBadges(input.navBadges, input.units)
   const navBadges = () => mergeNavBadges(input.navBadges, units())
   return Object.freeze({
@@ -279,10 +288,14 @@ export function createKitUi<
     get userMenu() {
       return [...(input.userMenu ?? []), ...units().flatMap(u => u.userMenu ?? [])]
     },
+    notificationLinks,
   })
 }
 
-/** A unit's nav badge or nav rows outside its namespace, or a badge key two sources declare. */
+/**
+ * A unit's nav badge, nav rows or notification link outside its namespace, or a badge key two
+ * sources declare.
+ */
 export class NavSourceError extends Error {
   constructor(message: string) {
     super(message)
@@ -307,6 +320,14 @@ function checkUnitNamespaces(units: readonly KitUiUnit[]): void {
     }
     for (const group of unit.nav ?? []) {
       if (group.rows) problem('nav rows query key root', group.rows.queryKey[0])
+    }
+    // A unit links its own notification types only, `<id>.…`: never the kit's or another unit's.
+    for (const type of Object.keys(unit.notificationLinks ?? {})) {
+      if (!type.startsWith(`${unit.id}.`) || type.length === unit.id.length + 1) {
+        throw new NavSourceError(
+          `the unit '${unit.id}': notification link '${type}' must start with '${unit.id}.'`
+        )
+      }
     }
   }
 }

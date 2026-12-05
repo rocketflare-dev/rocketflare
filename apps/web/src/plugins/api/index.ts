@@ -295,6 +295,8 @@ export type {
   AnyUiPlugin,
   DomainDefinition,
   DomainServerSlots,
+  NotificationLinkFn,
+  NotificationLinks,
   PluginHeaderItem,
   PluginHeaderPlacement,
   PluginHomeCard,
