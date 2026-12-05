@@ -521,6 +521,56 @@ describe('the plan', () => {
       rmSync(out, { recursive: true, force: true })
     }
   })
+  it('imports a plugin it extends, already converted, by its package name', () => {
+    root = mkdtempSync(path.join(tmpdir(), 'plugin-convert-peer-'))
+    write(
+      '.rocketflare.json',
+      JSON.stringify({
+        kit: { version: '0.52.3', repo: 'x' },
+        app: null,
+        surfaces: [
+          {
+            id: 'gamma',
+            kind: 'plugin',
+            anchor: `${W}/plugin.json`,
+            paths: [`${W}/**`, `${S}/**`],
+            source: { repo: 'https://example.com/gamma.git', version: '0.3.0', commit: 'abc' },
+          },
+        ],
+      })
+    )
+    write('package.json', JSON.stringify({ name: 'kit', version: '0.52.3' }))
+    write('apps/web/package.json', JSON.stringify({ dependencies: {} }))
+    // The plugin gamma extends, converted first: its tree is gone, its package is here.
+    write(
+      'packages/plugin-delta/package.json',
+      JSON.stringify({
+        name: '@rocketflare/plugin-delta',
+        exports: { './server': './src/server.ts', './contracts': './src/contracts/index.ts' },
+      })
+    )
+    write('packages/plugin-delta/src/server.ts', 'export const deltaExtensions = 1\n')
+    write('packages/plugin-delta/src/contracts/index.ts', 'export const DELTA_KEY = 1\n')
+    const { anchor: _a, ...onDisk } = manifest({
+      dependencies: {},
+      scaffold: { files: [], tests: [] },
+      requires: { surfaces: [], plugins: ['delta'] },
+    })
+    write(`${W}/plugin.json`, JSON.stringify(onDisk))
+    write(
+      `${W}/index.ts`,
+      "import { DELTA_KEY } from '@rocketflare/shared/plugins/delta/index'\nimport { deltaExtensions } from '@/plugins/delta'\nexport const gammaServer = { DELTA_KEY, deltaExtensions }\n"
+    )
+    write(`${S}/index.ts`, 'export const gammaShared = { id: "gamma" }\n')
+
+    const plan = planConvert(root, 'gamma')
+
+    const server = String(plan.writes.get(`${PKG}/src/server.ts`))
+    expect(server).toContain("from '@rocketflare/plugin-delta/server'")
+    expect(server).toContain("from '@rocketflare/plugin-delta/contracts'")
+    expect(plan.left).toEqual([])
+    expect(plan.deps.dependencies).toMatchObject({ '@rocketflare/plugin-delta': 'workspace:*' })
+  })
 })
 
 describe('the assembly convert writes for a plugin of the mounts shape', () => {

@@ -313,6 +313,26 @@ function createHostResolver(root) {
   }
 }
 
+/**
+ * An import of ANOTHER plugin's tree entry (its server entry `@/plugins/<other>`, or its shared
+ * contracts `@rocketflare/shared/plugins/<other>/index`) whose plugin this app already holds as a
+ * package (`packages/plugin-<other>/`, converted first): the package subpath that replaced it
+ * (`./server`, `./contracts`), or null. A provider plugin converting after the plugin it extends
+ * imports it by package name; the package's typecheck then proves each name is still exported.
+ */
+function convertedPeerEntry(root, modulePath, selfId) {
+  const server = /^apps\/web\/src\/plugins\/([a-z][a-z0-9-]*)(?:\/index)?$/.exec(modulePath)
+  const contracts = /^packages\/shared\/src\/plugins\/([a-z][a-z0-9-]*)(?:\/index)?$/.exec(
+    modulePath
+  )
+  const other = (server ?? contracts)?.[1]
+  if (!other || other === selfId) return null
+  const sub = server ? 'server' : 'contracts'
+  const json = readJsonAt(root, `packages/plugin-${other}/package.json`)
+  if (typeof json?.name !== 'string' || !json.exports?.[`./${sub}`]) return null
+  return { packageName: json.name, spec: `${json.name}/${sub}` }
+}
+
 // ---------------------------------------------------------------- rewriting one file
 
 /**
@@ -360,6 +380,12 @@ function rewriteFile(placed, text, ctx) {
     }
     const file = probe(root, modulePath)
     if (!file) {
+      const peer = convertedPeerEntry(root, modulePath, ctx.id)
+      if (peer) {
+        kitPackages.add(peer.packageName)
+        if (setSpec(lit, peer.spec)) counts.rewritten += 1
+        continue
+      }
       leave(lit, 'outside', `${modulePath} does not resolve`)
       continue
     }
