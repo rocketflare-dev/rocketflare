@@ -1577,7 +1577,11 @@ export function planPackageRemove(input) {
         )
       )
     : {}
-  const born = row?.scaffold ?? kitBorn
+  // A package with no baseline recorded (converted in place by `plugin convert`, or added where
+  // there is no lock): its own `scaffold/` copy is the scaffold as born, so a file still equal to
+  // it is the package's, not the app's.
+  const ownBorn = !row && !kitSealed && !appOwned ? packageScaffoldBorn(root, into, pluginJson) : {}
+  const born = row?.scaffold ?? (kitSealed ? kitBorn : ownBorn)
   const appFiles = []
   const candidates = new Set([
     ...Object.keys(born),
@@ -1615,6 +1619,8 @@ export function planPackageRemove(input) {
     else plan.dependencies.push({ path: e.path, dependency: e.dependency, add: false })
   }
   const recordsFile = input.recordsFile ?? KIT_MANIFEST
+  const sidecar = input.sidecar ?? null
+  const holds = file => (tryJson(path.join(root, file))?.surfaces ?? []).some(s => s?.id === id)
   let recordText = recordsText(root, recordsFile, id, null)
   const ownedKeys = input.force ? [pkgId, ...copyOuts].filter(k => ownership.records[k]) : copyOuts
   if (recordsFile === KIT_MANIFEST && ownedKeys.length > 0) {
@@ -1622,9 +1628,19 @@ export function planPackageRemove(input) {
     plan.records.push({ path: recordsFile, what: `ownership ${ownedKeys.join(', ')} dropped` })
   }
   const records = new Map()
-  if (recordsFile === input.sidecar) records.set(recordsFile, Buffer.from(recordText, 'utf8'))
-  else texts.set(recordsFile, recordText)
-  plan.records.push({ path: recordsFile, what: `surface '${id}' dropped` })
+  // The surface goes from every record that holds it: the committed manifest and the sidecar a
+  // `--local` install (or a conversion of one) wrote, so no record outlives the plugin.
+  const inSidecar = sidecar !== null && sidecar !== recordsFile && holds(sidecar)
+  if (!inSidecar || holds(recordsFile) || ownedKeys.length > 0) {
+    if (recordsFile === sidecar) records.set(recordsFile, Buffer.from(recordText, 'utf8'))
+    else texts.set(recordsFile, recordText)
+    if (holds(recordsFile) || !inSidecar)
+      plan.records.push({ path: recordsFile, what: `surface '${id}' dropped` })
+  }
+  if (inSidecar) {
+    records.set(sidecar, Buffer.from(recordsText(root, sidecar, id, null), 'utf8'))
+    plan.records.push({ path: sidecar, what: `surface '${id}' dropped` })
+  }
   if (row && !('error' in lock)) {
     records.set(LOCK_FILE, Buffer.from(lockTextWithPlugin(lock.lock, id, null), 'utf8'))
     plan.records.push({ path: LOCK_FILE, what: `plugins.${id} dropped` })
@@ -1645,6 +1661,20 @@ export function planPackageRemove(input) {
     c => c.id !== 'declarations'
   )
   return plan
+}
+
+/**
+ * The scaffold a package carries, by app path, hashed as `plugin add` hashes what it lays down:
+ * each `scaffold/` file (and each declared skill's) of the package at `into`, read from the disk.
+ */
+function packageScaffoldBorn(root, into, pluginJson) {
+  const files = trackedUnder(root, into).map(f => f.slice(into.length + 1))
+  const out = {}
+  for (const [app, file] of scaffoldSources(files, pluginJson)) {
+    const entry = readEntry(root, `${into}/${file}`)
+    if (entry && entry.kind !== 'directory') out[app] = scaffoldHash(app, entry.bytes)
+  }
+  return out
 }
 
 // ------------------------------------------------------------------ text

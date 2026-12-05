@@ -535,6 +535,65 @@ describe('plugin remove (a package)', () => {
   })
 })
 
+describe('plugin remove (a package converted in place, recorded in the sidecar)', () => {
+  const SIDECAR = '.rocketflare.local.json'
+  /**
+   * What `plugin convert` leaves: no lock row (nothing was installed from a release), the scaffold
+   * in the app byte for byte as the package's `scaffold/` copy, and, for a `--local` tree plugin,
+   * the surface in the sidecar rather than `.rocketflare.json`.
+   */
+  function converted(): SealedTree {
+    const t = installed()
+    t.write(UI, read(t, `${PKG}/scaffold/${UI}`))
+    const lock = JSON.parse(read(t, LOCK_FILE))
+    delete lock.plugins
+    t.write(LOCK_FILE, `${JSON.stringify(lock, null, 2)}\n`)
+    const raw = JSON.parse(read(t, '.rocketflare.json'))
+    const surface = raw.surfaces.find((s: { id: string }) => s.id === ID)
+    raw.surfaces = raw.surfaces.filter((s: { id: string }) => s.id !== ID)
+    t.write('.rocketflare.json', `${JSON.stringify(raw, null, 2)}\n`)
+    t.write('.gitignore', `${read(t, '.gitignore')}${SIDECAR}\n`)
+    t.write(SIDECAR, `${JSON.stringify({ format: 1, surfaces: [surface] }, null, 2)}\n`)
+    commit(t, 'converted')
+    return t
+  }
+  const planConverted = (t: SealedTree, force = false) => {
+    const sidecar = JSON.parse(read(t, SIDECAR))
+    return planPackageRemove({
+      root: t.root,
+      id: ID,
+      surface: sidecar.surfaces[0],
+      format: identityFormatter,
+      force,
+      kitManifest: JSON.parse(read(t, '.rocketflare.json')),
+      recordsFile: '.rocketflare.json',
+      sidecar: SIDECAR,
+    })
+  }
+
+  it('removes a scaffold equal to the package’s own copy without --force-app-owned', () => {
+    const t = converted()
+    const manifestBefore = read(t, '.rocketflare.json')
+    const plan = unchanged(t, () => planConverted(t))
+    expect(plan.refusals).toEqual([])
+    expect(plan.scaffold.removed).toEqual([{ path: UI }])
+    expect(plan.records.map((r: { path: string }) => r.path)).toEqual([SIDECAR])
+    expect(apply(t, plan).exitCode).toBe(0)
+    expect(JSON.parse(read(t, SIDECAR)).surfaces).toEqual([])
+    expect(read(t, '.rocketflare.json')).toBe(manifestBefore)
+    expect(() => read(t, UI)).toThrow()
+  })
+
+  it('still refuses a scaffold file the app changed', () => {
+    const t = converted()
+    t.write(UI, `${read(t, UI)}export const mine = true\n`)
+    commit(t, 'mine')
+    const plan = unchanged(t, () => planConverted(t))
+    expect(plan.refusals[0].code).toBe('app-files')
+    expect(plan.refusals[0].details).toEqual([UI])
+  })
+})
+
 describe('plugin remove (the kit’s own plugin package)', () => {
   /**
    * The vendored example is sealed by the kit's release manifest: its lock entry is a kit package

@@ -5158,6 +5158,8 @@ function cmdRemovePackage(args, host, surface) {
     force: args.forceAppOwned,
     kitManifest: rawKitManifest(host),
     recordsFile: path.relative(REPO_ROOT, host.manifestPath),
+    // A surface recorded `--local` (or converted from one) lives in the sidecar: it goes too.
+    sidecar: host.sidecarPath ? path.relative(REPO_ROOT, host.sidecarPath) : null,
   })
   return finishPackagePlan(args, host, plan, { work, source: null })
 }
