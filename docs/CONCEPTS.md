@@ -4322,7 +4322,9 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
 - **Hooks** (`onTenantCreated`, `onTenantDeleted`, `onTenantStatusChanged`, `seed`, `seedDemo`) run
   post-commit, are idempotent, and are try/caught. `onTenantCreated`'s `features` are the new
   organisation's own (the deployment's flags resolved for it), on every path that creates one:
-  sign-up, "create organisation", an admin's approval and IdP-managed tenancy. `seed` runs on EVERY `pnpm seed` (demo or not)
+  sign-up, "create organisation", an admin's approval and IdP-managed tenancy; its last argument,
+  `{ units }`, and the seed hooks' `ctx.units` are the app's units, so a hook that seeds from a
+  registry other units fill reads it with `extensions(ctx, key)`. `seed` runs on EVERY `pnpm seed` (demo or not)
   for reference data a plugin needs to be usable, `seedDemo` only with `--demo`; both get
   `ctx.setFeature(key, enabled?, tenantId?)`, a per-organisation override (unknown key throws), and
   `pnpm seed --feature <key>[=on|off][@<slug>]` writes the same row afterwards

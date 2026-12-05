@@ -403,7 +403,8 @@ the CLI command `<id>`; skills `<id>` / `<id>-<what>`; AG-UI CUSTOM events `<id>
   `seed` runs on every `pnpm seed` (reference data the plugin needs), `seedDemo` only with
   `--demo`; both get a namespaced `demoId` (fixed ids + `onConflictDoNothing`) and
   `setFeature(key, enabled?, tenantId?)` — the per-organisation override that shows a plugin
-  behind its own flag after a plain seed.
+  behind its own flag after a plain seed. `onTenantCreated`'s last argument and the seed context
+  carry `units`, so a hook seeding from a registry other units fill reads `extensions(ctx, key)`.
 - **`onTenantStatusChanged(db, tenantId, status, env)`** runs after a suspend / reactivate
   (`setTenantSuspended`), each failure logged and swallowed — invalidate anything the plugin
   serves or caches for the tenant outside the auth middleware (public pages, KV, edge caches).

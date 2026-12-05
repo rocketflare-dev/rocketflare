@@ -100,8 +100,8 @@ export const exampleFeatureEngine = {
     },
   },
   hooks: {
-    onTenantCreated: (db, tenant, userId, features) =>
-      onTenantCreated({ db, tenant, tenantId: tenant.id, userId, features }),
+    onTenantCreated: (db, tenant, userId, features, { units }) =>
+      onTenantCreated({ db, tenant, tenantId: tenant.id, userId, features, units }),
     seedDemo: (db, ctx) =>
       seedDemo({
         db,
@@ -109,6 +109,7 @@ export const exampleFeatureEngine = {
         ownerId: ctx.ownerId,
         demoId: ctx.demoId,
         log: ctx.log,
+        units: ctx.units,
       }),
   },
 } satisfies ServerPlugin<typeof exampleFeatureShared>

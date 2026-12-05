@@ -228,7 +228,9 @@ async function onTenantCreated(
   }
   for (const unit of host.units) {
     try {
-      await unit.hooks?.onTenantCreated?.(asAppDatabase(db), tenant, userId, features)
+      await unit.hooks?.onTenantCreated?.(asAppDatabase(db), tenant, userId, features, {
+        units: host.units,
+      })
     } catch {
       // Best-effort: the plugin owns its repair path.
     }

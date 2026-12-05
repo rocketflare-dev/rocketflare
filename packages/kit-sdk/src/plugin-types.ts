@@ -64,6 +64,7 @@ import type { Hono, MiddlewareHandler } from 'hono'
 import type { ComponentType, LazyExoticComponent } from 'react'
 import type { AgentToolContext } from './ai'
 import type { EmailHandler } from './email'
+import type { PluginContext } from './types'
 import type { PluginUploadTarget } from './uploads'
 
 // The public-surface slot types are kit-core's
@@ -120,6 +121,11 @@ export interface PluginSeedContext {
    */
   demoId: (key: string) => string
   log: (line: string) => void
+  /**
+   * The app's units (`kit.units`): what a seed that reads a registry other units fill passes to
+   * `extensions(ctx, key)`.
+   */
+  units: PluginContext['units']
   /**
    * Turn a registered feature flag on (default) or off for one organisation — `tenantId`, or the
    * seeded tenant — as a per-tenant override, the same row `/admin/feature-flags` writes. An
@@ -319,7 +325,12 @@ export interface ServerPlugin<S extends SharedPlugin = SharedPlugin> {
       db: Database,
       tenant: Tenant,
       userId: string,
-      features: readonly string[]
+      features: readonly string[],
+      /**
+       * The app's units (`kit.units`): what a hook that seeds from a registry other units fill
+       * reads with `extensions(host, key)`.
+       */
+      host: Pick<PluginContext, 'units'>
     ) => Promise<void>
     /**
      * A tenant has been deleted: drop whatever of its state lives OUTSIDE Postgres. Run from the

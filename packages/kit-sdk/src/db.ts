@@ -77,6 +77,12 @@ export interface HookCtx extends Pick<PluginContext, 'db'> {
    * deployment does not have.
    */
   features: readonly string[]
+  /**
+   * The app's units, as the hook was handed them (`onTenantCreated`'s last argument): what
+   * `extensions(ctx, key)` reads when the hook seeds from a registry other units fill. Optional
+   * so a hook that reads no registry builds its context without them.
+   */
+  units?: PluginContext['units']
 }
 
 /**
@@ -97,6 +103,8 @@ export interface SeedCtx extends Pick<PluginContext, 'db'> {
    * the host always passes it.
    */
   setFeature?: (key: string, enabled?: boolean, tenantId?: string) => Promise<void>
+  /** The app's units (`PluginSeedContext.units`): what `extensions(ctx, key)` reads; optional. */
+  units?: PluginContext['units']
 }
 
 /**
