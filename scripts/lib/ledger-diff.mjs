@@ -371,7 +371,9 @@ export function checkExports({ diff, declarations, sinceOf, ref, refVersion, nex
   if (refVersion && (additions.length > 0 || deprecated.length > 0)) {
     const minor = `${major(refVersion)}.${Number(refVersion.split('.')[1]) + 1}.0`
     const what = [
-      additions.length > 0 ? `adds ${additions.length} public export(s): ${additions.join(', ')}` : '',
+      additions.length > 0
+        ? `adds ${additions.length} public export(s): ${additions.join(', ')}`
+        : '',
       deprecated.length > 0
         ? `deprecates ${deprecated.length} public export(s): ${deprecated.join(', ')}`
         : '',
@@ -383,7 +385,9 @@ export function checkExports({ diff, declarations, sinceOf, ref, refVersion, nex
         `${nextVersion} is a patch release, but it ${what} since ${ref}: a release that adds to the public surface or deprecates part of it is a minor — release ${minor} (or later) instead`
       )
     } else if (!nextVersion) {
-      notes.push(`this ${what} since ${ref}, so the release that ships it must be ${minor} or later`)
+      notes.push(
+        `this ${what} since ${ref}, so the release that ships it must be ${minor} or later`
+      )
     }
   }
   const internal = diff.changes.filter(c => c.tier !== 'public')
