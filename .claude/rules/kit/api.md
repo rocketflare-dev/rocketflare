@@ -84,7 +84,8 @@ router is a `['/api/x', xRouter]` entry in the mount table — never auth inside
   logger, sso }`, `cookieJar(c)`, the headers, `() => resolveCookieAuth(c)`) and applies the
   `AuthRedirect` it answers. Nothing outside `apps/web/src/api/routes/` imports from a route file, tests included
 - Validate with `validate('json'|'query'|'param', schema)` (`packages/kit-core/src/http/validate.ts`) over a schema from the contracts (`@rocketflare/kit-contracts`, or the app's `packages/shared/src/`); never `zValidator` directly; a bad input is the
-  shared 400
+  shared 400 `validation_failed`, its `error` naming the failing fields (`Invalid json: name: …`)
+  and `details` the zod issues
 - `const { db, tenantId, user, cfg, logger, defer, realtime, tracer } = withAuthAndDb(c)`
   (`packages/kit-core/src/http/route-helpers.ts`) is the
   **only** way to read auth in a route (`withAuth(c)` is the tenant-free variant). Never

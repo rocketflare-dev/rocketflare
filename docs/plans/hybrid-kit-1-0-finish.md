@@ -141,9 +141,10 @@ seven inventory defects.
 
 Also picked by the owner and landed the same day, after a review of the brief found them missing:
 `ModelCallOptions` (`privacy: 'strict'`, `requireConfigured`, `temperature`) and a one-shot,
-budgeted and traced `ctx.ai.structured` for units. For 1.1: a `validate()` message that names the failing fields (reverted from this branch: published plugins pin `Invalid json`; their next majors can follow), For 1.1: image content blocks, worker
-secrets declared by an app or a domain, extending a kit skill from the app, and the B4 9.3
-1.1 list.
+budgeted and traced `ctx.ai.structured` for units; then a `validate()` message that names the
+failing fields (the published plugins' tests that pinned `Invalid json` match its start first)
+and image content blocks for model calls. For 1.1: worker secrets declared by an app or a
+domain, extending a kit skill from the app, and the B4 9.3 1.1 list.
 
 A session open across a replant or the 0.x → 1.0 merge keeps the hook paths it loaded
 (`scripts/kit-guard.mjs`), so its Stop hook fails until the session restarts or `/hooks`
