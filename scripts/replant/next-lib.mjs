@@ -34,8 +34,12 @@
  *  6. `test`, then `guidance`: they follow the code they describe.
  *  7. `main`: `main`'s commits since the branch point (`refresh`), on top of the replanted code.
  *  8. `other`: any kind this list does not know (a later slice's), shown with its fields.
- *  9. `database`: `db:generate` last, because it diffs the schema the app finally composes (a
- *     patched kit table, an own table).
+ *  9. `database`: `db:generate` last when an open item edits a kit table (a column the app added
+ *     or changed: the schema the app composes is not final until that item). Otherwise it is
+ *     worked right after `carry` (`databaseEarly`): the kit tables are 1.0's and the own tables are
+ *     carried, so the migration is already known, and every later `done` runs its kit tests on
+ *     1.0's schema instead of the carried 0.x one (the pilot's first kit-core patch failed ~300
+ *     tests on `actor_kind` before it).
  *
  * Within a group: path order. An item `doing` is always shown first (resume).
  */
@@ -52,6 +56,9 @@ import { mergeItems, replantHistory, stateDirOf, writeState } from './state.mjs'
 import { loadWorktreeState } from './status.mjs'
 
 /** The groups, in the order the loop works them (the file comment says why). */
+/** The one item for the copy's own files at a former kit path. */
+export const FORMER_KIT_ITEM = 'former-kit'
+
 export const GROUPS = Object.freeze([
   'phase',
   'carry',
@@ -142,7 +149,7 @@ export function groupOf(item) {
   const k = item.kind ?? ''
   if (k === 'phase') return 'phase'
   if (item.id === DATABASE_ITEM) return 'database'
-  if (k === 'carry-leftover') return 'carry'
+  if (k === 'carry-leftover' || k === 'former-kit') return 'carry'
   if (k === 'edit-scaffold') return 'scaffold'
   if (k === 'edit-sealed' || k === 'edit-gone') return 'sealed'
   if (k.startsWith('import-')) return 'import'
@@ -158,7 +165,8 @@ const PACKAGE_ORDER = new Map(KIT_PACKAGES.map((p, i) => [p.id, i]))
 function sortKey(item) {
   const pkg = item.source?.home?.package
   const rank = pkg !== undefined && PACKAGE_ORDER.has(pkg) ? PACKAGE_ORDER.get(pkg) : 99
-  const kindRank = item.kind === 'edit-gone' ? 1 : 0
+  // A gone edit after the sealed ones; the former-kit item after the carries' leftovers.
+  const kindRank = item.kind === 'edit-gone' || item.kind === 'former-kit' ? 1 : 0
   const step = item.kind === 'phase' ? PHASE_STEPS.indexOf(item.source?.step) : 0
   return [step, kindRank, rank, item.paths?.[0] ?? '', item.id]
 }
@@ -169,6 +177,31 @@ function compareKeys(a, b) {
     if (a[i] > b[i]) return 1
   }
   return 0
+}
+
+/** A kit table's schema at the pin, or in a 1.0 package. */
+const KIT_SCHEMA = [
+  /^apps\/web\/src\/db\/schema\/(?!.*\.md$)/,
+  /^packages\/kit-[^/]+\/src\/(?:.*\/)?schema(?:\/[^/]+)?\.ts$/,
+]
+
+/** Whether an item is an edit to a kit table's schema (a column the app added or changed). */
+export function editsKitTable(item) {
+  if (!item.kind?.startsWith('edit-')) return false
+  const paths = [...(item.paths ?? []), item.source?.home?.path].filter(Boolean)
+  return paths.some(p => KIT_SCHEMA.some(re => re.test(p)))
+}
+
+/**
+ * Whether the database item is worked early (right after the carry leftovers): no open item edits
+ * a kit table, so the migration `db:generate` makes now is the one the app ends with.
+ * `{ early, blockers }`, `blockers` the open kit-table edits' ids.
+ */
+export function databaseEarly(items) {
+  const blockers = items
+    .filter(i => (i.state === 'todo' || i.state === 'doing') && editsKitTable(i))
+    .map(i => i.id)
+  return { early: blockers.length === 0, blockers }
 }
 
 /** The open items (todo and doing) of `state`, in the loop's order; `doing` first. */
@@ -190,9 +223,15 @@ export function orderedOpen(items) {
     const anchor = item.kind?.startsWith('edit-') ? item.paths[0] : (item.source?.definedIn ?? '~')
     return [anchor, item.kind?.startsWith('edit-') ? 0 : 1, ...k]
   }
+  const { early } = databaseEarly(items)
+  // Early, the database item sits between the carry leftovers and the imports.
+  const rank = item =>
+    early && placed(item) === 'database'
+      ? GROUPS.indexOf('carry') + 0.5
+      : GROUPS.indexOf(placed(item))
   return open.sort((a, b) => {
     if ((a.state === 'doing') !== (b.state === 'doing')) return a.state === 'doing' ? -1 : 1
-    const g = GROUPS.indexOf(placed(a)) - GROUPS.indexOf(placed(b))
+    const g = rank(a) - rank(b)
     if (g !== 0) return g
     return compareKeys(key(a), key(b))
   })
@@ -330,6 +369,25 @@ export function intake(state) {
         diff: f.diff ? path.join(read.dir, f.diff) : null,
         copyOid: f.evidence?.copyOid ?? null,
         ...(recorded[f.path] ? { recorded: recorded[f.path] } : {}),
+      },
+    })
+  }
+  // The copy's own files at a path an earlier kit release had: one item, offered for dropping
+  // (carried as the app's meanwhile, so nothing is lost until the agent drops them).
+  const former = read.report.files.filter(f => f.class === 'own' && f.formerKit)
+  if (former.length && !known.has(FORMER_KIT_ITEM)) {
+    const same = former.filter(f => f.formerKit.same)
+    items.push({
+      id: FORMER_KIT_ITEM,
+      kind: 'former-kit',
+      paths: former.map(f => f.path),
+      reason: `${former.length} file(s) at a path an earlier kit release had and removed before the pin (${same.length} exactly as that release had them): an old upgrade left them. Delete those that are the kit's leftovers (\`git rm\`); keep any the app made its own, with a --note. A dropped file's import items close with --nothing`,
+      source: {
+        files: former.map(f => ({
+          path: f.path,
+          release: f.formerKit.release,
+          same: f.formerKit.same,
+        })),
       },
     })
   }

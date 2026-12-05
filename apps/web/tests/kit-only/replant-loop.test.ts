@@ -13,6 +13,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   rmSync,
@@ -22,9 +23,14 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { main as finish } from '../../../../scripts/replant/finish.mjs'
-import { ownedIds, selectItemTests } from '../../../../scripts/replant/item-tests.mjs'
+import {
+  ownedIds,
+  roleLinesChanged,
+  selectItemTests,
+} from '../../../../scripts/replant/item-tests.mjs'
+import { knownObsolete } from '../../../../scripts/replant/known-obsolete.mjs'
 import { main as next } from '../../../../scripts/replant/next.mjs'
-import { main as done } from '../../../../scripts/replant/next-done.mjs'
+import { alsoProblem, closeProblem, main as done } from '../../../../scripts/replant/next-done.mjs'
 import { currentHome, orderedOpen, pendingPhases } from '../../../../scripts/replant/next-lib.mjs'
 import {
   EXCLUDE_LINE,
@@ -32,6 +38,7 @@ import {
   removeSkill,
   SKILL_DIR,
 } from '../../../../scripts/replant/next-skill.mjs'
+import { PUBLIC_FORMS, publicFormsOf } from '../../../../scripts/replant/public-forms.mjs'
 import type { Item } from '../../../../scripts/replant/state.mjs'
 import { ENV, fakePnpm, git, replantWorld } from './fixtures/replant-kit'
 
@@ -235,6 +242,14 @@ writeFileSync(\`\${src}/units/public-functions.json\`, JSON.stringify(units) + '
       path: 'apps/web/wrangler.toml',
       home: { kind: 'scaffold' },
     },
+    // An own file at a path an earlier release had: the one former-kit item.
+    {
+      id: 'own-patch-toml',
+      class: 'own',
+      path: 'apps/web/tests/config/patch-toml.test.ts',
+      formerKit: { release: '0.50.0', same: true },
+    },
+    { id: 'own-orders', class: 'own', path: 'apps/web/src/orders/routes.ts' },
   ]
   write(
     inv,
@@ -331,6 +346,8 @@ writeFileSync(\`\${src}/units/public-functions.json\`, JSON.stringify(units) + '
 
 const EXPECTED_ORDER = [
   'carry:tomls:conflict:X',
+  'former-kit',
+  'carry:migrations:generate',
   'edited-core',
   'app-added-to-kit-module-1',
   'edited-scaffold',
@@ -340,7 +357,6 @@ const EXPECTED_ORDER = [
   'guidance-1',
   'main:abc',
   'plugin-later',
-  'carry:migrations:generate',
 ]
 
 describe('replant next: one item at a time, in a fixed order', () => {
@@ -365,7 +381,7 @@ describe('replant next: one item at a time, in a fixed order', () => {
     expect(ids.filter((i: string) => i === 'edited-carried')).toHaveLength(1)
   })
 
-  it('orders every kind: carry, imports after the edit they need, scaffold, sealed, tests, guidance, main, other, database', () => {
+  it('orders every kind: carry, the database (no kit table edited), imports after the edit they need, scaffold, sealed, tests, guidance, main, other', () => {
     const open = orderedOpen(
       w
         .stateOf()
@@ -373,6 +389,27 @@ describe('replant next: one item at a time, in a fixed order', () => {
         .map((i: Item) => ({ ...i, state: 'todo' as const }))
     )
     expect(open.map(i => i.id)).toEqual(EXPECTED_ORDER)
+  })
+
+  it('keeps the database item last while an open item edits a kit table, and says why tests may fail until it', async () => {
+    const items = w
+      .stateOf()
+      .items.filter((i: Item) => i.state !== 'done')
+      .map((i: Item) => ({ ...i, state: 'todo' as const }))
+    const column = {
+      id: 'edited-users-column',
+      kind: 'edit-sealed',
+      paths: ['apps/web/src/db/schema/users.ts', 'packages/kit-core/src/schema.ts'],
+      state: 'todo' as const,
+      source: {
+        home: { kind: 'sealed', package: 'kit-core', path: 'packages/kit-core/src/schema.ts' },
+      },
+    }
+    const open = orderedOpen([...items, column] as Item[])
+    expect(open.at(-1)?.id).toBe('carry:migrations:generate')
+    // Once that edit is done, the database item moves up again.
+    const after = orderedOpen([...items, { ...column, state: 'done' }] as Item[])
+    expect(after.map(i => i.id)).toEqual(EXPECTED_ORDER)
   })
 
   it('prints what each kind needs, marks it doing, and moves on once it is set aside', async () => {
@@ -421,13 +458,18 @@ describe('replant next: one item at a time, in a fixed order', () => {
     expect(texts['guidance-1']).toContain('rf-agent-docs/check.mjs')
     expect(texts['main:abc']).toContain("main's commit cccccccccccc: later work")
     expect(texts['plugin-later']).toContain('Fields:')
+    expect(texts['former-kit']).toContain('apps/web/tests/config/patch-toml.test.ts')
+    expect(texts['former-kit']).toContain('an earlier kit release had and removed before the pin')
     expect(texts['carry:migrations:generate']).toContain('pnpm db:generate --name replant')
     expect(texts['carry:migrations:generate']).toContain('db-check')
+    expect(texts['carry:migrations:generate']).toContain(
+      'Worked early: no open item edits a kit table'
+    )
     // Every item set aside: nothing open, and the deferrals are commits with their reasons.
     const last = await run(next, [w.wt])
-    expect(last.out).toMatch(/No open item left\. 11 set aside/)
+    expect(last.out).toMatch(/No open item left\. 12 set aside/)
     expect(git(w.wt, 'log', '--format=%(trailers:key=Replant-Deferred,valueonly)', '-1')).toBe(
-      'carry:migrations:generate'
+      'plugin-later'
     )
   })
 
@@ -534,6 +576,44 @@ describe('replant next --id', () => {
     const refused = await run(next, [w.wt, '--id', 'guidance-1'])
     expect(refused.code).toBe(1)
     expect(refused.out).toContain('main:abc is doing, with uncommitted changes')
+  })
+})
+
+describe('replant next: an edit a 1.0 API made obsolete', () => {
+  it('names the 1.0 API for a known 0.x edit the line count cannot see, and nothing for another', () => {
+    const diff = [
+      '--- the kit at the pin: apps/cli/src/api.ts',
+      '+++ the app: apps/cli/src/api.ts',
+      '@@ -40,3 +40,9 @@',
+      '+  async postFile(path: string, file: Blob) {',
+      '+    const form = new FormData()',
+      "+    form.append('file', file)",
+      '+  }',
+    ].join('\n')
+    expect(knownObsolete('apps/cli/src/api.ts', diff).map(k => k.id)).toEqual(['cli-form-upload'])
+    expect(knownObsolete('apps/cli/src/api.ts', diff)[0].use).toContain('postForm')
+    // The sign must be in what the copy ADDED: a removed FormData line is no match.
+    expect(knownObsolete('apps/cli/src/api.ts', diff.replaceAll('\n+', '\n-'))).toEqual([])
+    expect(knownObsolete('apps/web/src/api/utils/text.ts', diff)).toEqual([])
+  })
+})
+
+describe('replant next: the public form of a kit-internal name', () => {
+  it('names it for the names an import item names', () => {
+    expect(publicFormsOf(['executeRun', 'other'])).toEqual([
+      expect.objectContaining({ id: 'agent-run-steps', names: ['executeRun'] }),
+    ])
+    expect(publicFormsOf(['enqueueJob'])[0].use).toContain('ctx.enqueue')
+    expect(publicFormsOf(['somethingElse'])).toEqual([])
+  })
+
+  it('points every entry at rows the 1.0 ledger has as public', () => {
+    const root = path.resolve(import.meta.dirname, '../../../..')
+    const rows: Record<string, { tier: string }> = {}
+    for (const f of readdirSync(path.join(root, 'docs/ledger')).filter(f => f.startsWith('kit-')))
+      Object.assign(rows, JSON.parse(readFileSync(path.join(root, 'docs/ledger', f), 'utf8')).rows)
+    for (const e of PUBLIC_FORMS)
+      for (const key of e.ledger) expect(rows[key]?.tier, `${e.id}: ${key}`).toBe('public')
   })
 })
 
@@ -648,6 +728,65 @@ describe('replant done', () => {
     expect(ok.code, ok.out).toBe(0)
   })
 
+  it('takes --also for items one change settles: one import line, a shared file, a file the change touches', () => {
+    const mk = (id: string, kind: string, paths: string[], source = {}) =>
+      ({ id, kind, paths, state: 'todo', source }) as Item
+    const edit = mk('edited-tracing', 'edit-sealed', ['apps/web/src/api/observability/tracing.ts'])
+    const sameLine = [
+      mk('private-a', 'import-private', ['apps/cli/tests/a.test.ts']),
+      mk('internal-b', 'import-internal', ['apps/cli/tests/a.test.ts']),
+    ]
+    expect(alsoProblem(sameLine[0], sameLine[1])).toBeNull()
+    const importer = mk('internal-c', 'import-internal', ['apps/web/src/acme/houston.ts'])
+    expect(alsoProblem(edit, importer, { changed: ['apps/web/src/acme/houston.ts'] })).toBeNull()
+    expect(alsoProblem(edit, importer, { changed: ['apps/web/src/kit.ts'] })).toContain(
+      'not settled by this change'
+    )
+    expect(alsoProblem(edit, { ...importer, state: 'done' } as Item)).toContain('not open')
+  })
+
+  it('accepts an import closed by a new file its specifier now resolves to, not one elsewhere', () => {
+    const item = {
+      id: 'private-1',
+      kind: 'import-private',
+      paths: ['apps/cli/tests/keys.test.ts'],
+      state: 'todo',
+      source: { file: 'apps/cli/tests/keys.test.ts', specifier: './helpers' },
+    } as Item
+    const facts = { nothing: false, ownership: {}, patchFiles: new Set<string>() }
+    expect(closeProblem(item, { ...facts, changed: ['apps/cli/tests/helpers.ts'] })).toBeNull()
+    expect(closeProblem(item, { ...facts, changed: ['apps/cli/src/other.ts'] })).toContain(
+      'its change is elsewhere'
+    )
+  })
+
+  it('closes the git-ignored .dev.vars item with --nothing as well as plainly', async () => {
+    const w = world()
+    write(w.wt, '.gitignore', `${readFileSync(path.join(w.wt, '.gitignore'), 'utf8')}.dev.vars\n`)
+    git(w.wt, 'commit', '-q', '-am', 'ignore .dev.vars')
+    const statePath = path.join(w.wt, `.upgrade/replant-${V}/state.json`)
+    const s = w.stateOf()
+    s.items.push({
+      id: 'carry:dev-vars:local-dev-vars',
+      kind: 'carry-leftover',
+      paths: ['apps/web/.dev.vars'],
+      state: 'todo',
+      source: { description: 'copy the .dev.vars' },
+    })
+    s.head = git(w.wt, 'rev-parse', 'HEAD')
+    writeFileSync(statePath, JSON.stringify(s))
+    write(w.wt, 'apps/web/.dev.vars', 'APP_DATABASE_URL=\n')
+    await run(next, [w.wt, '--id', 'carry:dev-vars:local-dev-vars'])
+    const r = await run(done, [
+      w.wt,
+      'carry:dev-vars:local-dev-vars',
+      '--nothing',
+      '--note',
+      'copied by hand; it names no role to change',
+    ])
+    expect(r.code, r.out).toBe(0)
+  })
+
   it('records an owner question as an empty commit, and next moves on', async () => {
     const w = world()
     await run(next, [w.wt, '--id', 'edited-ui'])
@@ -742,6 +881,11 @@ describe('replant next: an edit the copy recorded in localEdits', () => {
       "recorded in the copy's localEdits (change): order numbers live beside the slug helper"
     )
     expect(r.out).toContain('the provenance carry made it a patch record on kit-core')
+    // Once another item saved the package's patch, the hint says so instead of "no patch file yet".
+    write(w.wt, 'patches/kit-core.patch', 'diff --git a/x b/x\n')
+    const again = await run(next, [w.wt, '--id', 'edited-core'])
+    expect(again.out).toContain('kit-core has a patch file now (patches/kit-core.patch')
+    expect(again.out).not.toContain('no patch file yet')
   })
 })
 
@@ -779,6 +923,29 @@ describe('replant done: the kit tests an item brings into the gate', () => {
       'apps/web/tests/config/roles-table.test.ts',
       'packages/kit-core/tests/api/role-rules-reads.test.ts',
     ])
+    // kit.ts also carries the database and the platform: a change there that is not about roles
+    // selects no roles suite.
+    write(
+      w.wt,
+      'apps/web/src/kit.ts',
+      'export const kit = { database: openDatabase(env, schema, { instrument }) }\n'
+    )
+    expect(roleLinesChanged(w.wt, 'apps/web/src/kit.ts')).toBe(false)
+    expect(
+      selectItemTests(w.wt, {
+        changed: ['apps/web/src/kit.ts'],
+        ownedBefore: ['kit-core'],
+        ownedNow: ['kit-core'],
+        roleChange: f => roleLinesChanged(w.wt, f),
+      }).web
+    ).toEqual([])
+    write(
+      w.wt,
+      'apps/web/src/kit.ts',
+      "export const kit = { roles: withCells({ member: ['x'] }) }\n"
+    )
+    expect(roleLinesChanged(w.wt, 'apps/web/src/kit.ts')).toBe(true)
+    git(w.wt, 'checkout', '--', 'apps/web/src/kit.ts')
     expect(
       selectItemTests(w.wt, {
         changed: ['apps/web/src/api/routes/health.ts'],

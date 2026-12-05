@@ -166,6 +166,28 @@ describe('patch', () => {
     expect(released.again.status).toBe('unchanged')
   })
 
+  it("releases a patch whose files were put back to the release's bytes (git checkout), refusing only real edits", () => {
+    const t = copy()
+    own(t, { piece: 'kit-alpha', mode: 'patch', reason: REASON })
+    t.write(ALPHA, "export const alpha = 'A'\nexport const beta = 'b'\n")
+    own(t, { piece: 'kit-alpha', mode: 'patch', save: true })
+    // The patched file back as the release has it, the patch file still there: nothing to lose.
+    t.write(ALPHA, SHIPPED_ALPHA)
+    const plan = planOwn(t.root, { piece: 'kit-alpha', mode: 'release' })
+    expect(plan.refusal).toBeFalsy()
+    // A file changed beyond the release's bytes and the patch is still an edit the patch lacks.
+    t.write('packages/kit-alpha/src/internal/gamma.ts', 'export const gamma = 4\n')
+    const refused = planOwn(t.root, { piece: 'kit-alpha', mode: 'release' })
+    expect(refused.refusal?.reason).toContain('has edits the saved patch does not hold')
+    expect(refused.refusal?.reason).toContain('packages/kit-alpha/src/internal/gamma.ts')
+    expect(refused.refusal?.reason).not.toContain(ALPHA)
+    t.write('packages/kit-alpha/src/internal/gamma.ts', 'export const gamma = 3\n')
+    const released = own(t, { piece: 'kit-alpha', mode: 'release' })
+    expect(released.result.verify.exitCode).toBe(EXIT.clean)
+    expect(existsSync(path.join(t.root, 'patches/kit-alpha.patch'))).toBe(false)
+    expect(read(t, ALPHA)).toBe(SHIPPED_ALPHA)
+  })
+
   it('saves again after more edits on a committed patch, finding the shipped bytes through it', () => {
     const t = copy()
     own(t, { piece: 'kit-alpha', mode: 'patch', reason: REASON })

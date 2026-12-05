@@ -16,17 +16,20 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { itemId, resolveHome } from '../../../../scripts/replant/classify.mjs'
+import { carryOf, itemId, resolveHome } from '../../../../scripts/replant/classify.mjs'
 import {
+  commentOnlyPatch,
   type Inventory,
   type InventoryFile,
   kitLayoutHome,
+  pluginPackageHome,
   replantGate,
   reportDir,
   resolvePin,
   type TestHomeRow,
   takeInventory,
 } from '../../../../scripts/replant/inventory.mjs'
+import { HAS_OLD_RELEASE } from './fixtures/replant-carry'
 import {
   checkoutState,
   commitTree,
@@ -168,6 +171,10 @@ const PLUGIN_FILES: Tree = {
 }
 
 /** The copy: the pin's tree in the copy's names, then the app's own work. */
+const FORMER_TEST = 'apps/web/tests/config/patch-toml.test.ts'
+const FORMER_TEXT =
+  "import { patchToml } from '@rocketflare/kit-tools'\n\nit('patches', () => patchToml())\n"
+
 function copyTree(pluginCommit: string): Tree {
   const tr = (s: string) =>
     s
@@ -181,10 +188,12 @@ function copyTree(pluginCommit: string): Tree {
   }
   // The rename's own Biome run re-wrapped the import under the shorter name.
   tree['apps/web/src/wrapped.ts'] = WRAPPED_COPY
+  // A file 0.50.0 had and 0.51.0 removed, which the copy's upgrade never deleted.
+  tree[FORMER_TEST] = tr(FORMER_TEXT)
   // Edits.
   tree['CHANGELOG.md'] = '# Changelog\n\n## 0.2.0\n\nIvy release.\n'
   tree['apps/web/src/ui/pages/Home.tsx'] =
-    "export function Home() {\n  // Ivy's onboarding first.\n  return null\n}\n"
+    'export function Home() {\n  onboardIvy()\n  return null\n}\n'
   tree['apps/web/src/api/services/mailbox.ts'] = `${lines(6, 'mail')}\nexport const ivyMail = 1\n`
   tree['apps/web/src/api/services/loop.ts'] = `${LOOP}export const ivyLoop = 1\n`
   tree['apps/web/src/api/services/legacy.ts'] = 'export const legacy = 2\n'
@@ -251,6 +260,7 @@ beforeAll(async () => {
   const older: Tree = {
     ...PIN_TREE,
     '.claude/rules/api.md': RULE_0_50,
+    [FORMER_TEST]: FORMER_TEXT,
     '.rocketflare.json': JSON.stringify({
       ...PIN_MANIFEST,
       kit: { ...PIN_MANIFEST.kit, version: '0.50.0' },
@@ -399,10 +409,19 @@ describe('the classes', () => {
     expect(cls('pnpm-lock.yaml')).toBe('identical')
   })
 
+  it('marks an own file at a path an earlier release had, and as that release had it', () => {
+    expect(byPath(first, FORMER_TEST)).toMatchObject({
+      class: 'own',
+      formerKit: { release: '0.50.0', same: true },
+    })
+    expect(first.summary.formerKit).toEqual({ all: 1, same: 1 })
+    expect(first.files.filter(f => f.formerKit).map(f => f.path)).toEqual([FORMER_TEST])
+  })
+
   it('counts every class', () => {
     expect(first.summary.classes).toEqual({
       identical: 8,
-      own: 2,
+      own: 3,
       edited: 4,
       test: 1,
       guidance: 1,
@@ -413,15 +432,17 @@ describe('the classes', () => {
     })
     expect(first.summary.edited).toMatchObject({ scaffold: 1, sealed: 2, gone: 1, kitSideSmall: 2 })
     // What the loop takes in: each edited file is an item (two of them quick: their kit side did
-    // not change), the changed test, the plugin edit; the guidance file carries only the app's own
-    // text, which the guidance step settles without an item.
+    // not change), the changed test; the guidance file carries only the app's own text, which the
+    // guidance step settles without an item. The edit to the external plugin is counted apart: the
+    // plugins step keeps it, deferred to that plugin's next upgrade.
     expect(first.summary.agentItems).toEqual({
-      all: 6,
+      all: 5,
       edited: 4,
       quick: 2,
       tests: 1,
       guidance: 0,
-      plugins: 1,
+      plugins: 0,
+      pluginsDeferred: 1,
     })
     expect(first.copy.tracked).toBe(first.files.filter(f => f.class !== 'deleted').length)
   })
@@ -457,6 +478,34 @@ describe('the 1.0 home', () => {
   })
 })
 
+describe('comment-only edits', () => {
+  const patch = (minus: string, plus: string) =>
+    `--- a/x\n+++ b/x\n@@ -1,3 +1,3 @@\n context\n-${minus}\n+${plus}\n`
+  it('reads a diff that changes only comment lines as no edit, and nothing else', () => {
+    expect(commentOnlyPatch('a.ts', patch('// the kit says', '// the app says'))).toBe(true)
+    expect(commentOnlyPatch('a.ts', patch(' * a doc line', " * the app's doc line"))).toBe(true)
+    expect(commentOnlyPatch('a.toml', patch('# kit', '# app'))).toBe(true)
+    // Code, a trailing comment on code, a URL in a string, a Markdown file: edits.
+    expect(commentOnlyPatch('a.ts', patch('const a = 1', 'const a = 2'))).toBe(false)
+    expect(commentOnlyPatch('a.ts', patch('f() // kit', 'f() // app'))).toBe(false)
+    expect(commentOnlyPatch('a.ts', patch("u = 'https://a'", "u = 'https://b'"))).toBe(false)
+    expect(commentOnlyPatch('a.md', patch('# kit', '# app'))).toBe(false)
+  })
+})
+
+describe('the carries', () => {
+  it('takes the brand mark and the theme toggle by the seams that convert them, not as edited files', () => {
+    expect(carryOf('apps/web/src/ui/components/shared/LogoMark.tsx')).toEqual({
+      seam: 'brand',
+      always: false,
+    })
+    expect(carryOf('apps/web/src/ui/components/ThemeToggle.tsx')).toEqual({
+      seam: 'theme',
+      always: false,
+    })
+  })
+})
+
 describe("the kit's own layout", () => {
   it('places an old kit path where the layout and test-homes put it, a split test in both halves', async () => {
     const { layout } = await kitLayoutHome()
@@ -468,6 +517,44 @@ describe("the kit's own layout", () => {
       'packages/kit-agents/tests/config/version-bump.test.ts',
     ])
     expect(layout('apps/web/src/app.ts')).toBeNull()
+  })
+
+  it.skipIf(!HAS_OLD_RELEASE)(
+    'follows a pin path already in packages/ at the layout base, and a kit example plugin into its package',
+    async () => {
+      const { layout } = await kitLayoutHome(undefined, { pin: '0.51.4' })
+      // The layout base already holds these in packages/: placed there, not "gone".
+      expect(layout('apps/web/src/ui/hooks/useNavBadges.ts')).toBe(
+        'packages/kit-ui/src/hooks/useNavBadges.ts'
+      )
+      expect(layout('apps/web/src/api/services/member-ability.ts')).toBe(
+        'packages/kit-core/src/permissions/internal/member-ability.ts'
+      )
+      expect(layout('apps/web/src/plugins/example-feature/plugin.json')).toBe(
+        'packages/plugin-example-feature/plugin.json'
+      )
+      expect(layout('apps/web/src/plugins/example-feature/api/notes.ts')).toBe(
+        'packages/plugin-example-feature/src/services/notes.ts'
+      )
+    }
+  )
+
+  it("finds a kit example plugin's file in its package only when one file answers", () => {
+    const files = [
+      'packages/plugin-x/plugin.json',
+      'packages/plugin-x/src/services/notes.ts',
+      'packages/plugin-x/src/a/index.ts',
+      'packages/plugin-x/src/b/index.ts',
+      'packages/plugin-x/scaffold/apps/web/src/plugins/x/notes.ts',
+    ]
+    expect(pluginPackageHome('apps/web/src/plugins/x/plugin.json', files)).toBe(
+      'packages/plugin-x/plugin.json'
+    )
+    expect(pluginPackageHome('apps/web/src/plugins/x/api/notes.ts', files)).toBe(
+      'packages/plugin-x/src/services/notes.ts'
+    )
+    expect(pluginPackageHome('apps/web/src/plugins/x/api/index.ts', files)).toBeNull()
+    expect(pluginPackageHome('apps/web/src/plugins/y/api/notes.ts', files)).toBeNull()
   })
 })
 
@@ -506,6 +593,16 @@ describe('ids, the pin and safety', () => {
     } finally {
       git(COPY, 'checkout', '--', 'apps/web/src/identical.ts')
       rmSync(path.join(COPY, 'apps/web/src/half.ts.rej'))
+    }
+  })
+
+  it('reads an empty .upgrade/decisions/ as no upgrade in flight, as check does', async () => {
+    mkdirSync(path.join(COPY, '.upgrade', 'decisions'), { recursive: true })
+    try {
+      const inv = await run()
+      expect(inv.copy.midUpgrade).toMatchObject({ active: false, lines: [], upgradeFolder: true })
+    } finally {
+      rmSync(path.join(COPY, '.upgrade'), { recursive: true, force: true })
     }
   })
 

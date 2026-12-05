@@ -1276,7 +1276,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "0.52.3",
-      "digest": "6868eef9456bb20beb4f95bdf03138872d9c16c2a9c167f5226cfd172c19ff43",
+      "digest": "0d976b4ce39e438331dbb5d4bb85614da1947bd45f304692632293f5ae642e16",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1464,7 +1464,7 @@
         "src/upgrade/internal/upgrade-lib.d.mts": "5b8e37a060837e0b4341d39ed016aa367c97b7c2d269dac7a2209aa044b4b2a4",
         "src/upgrade/internal/upgrade-lib.mjs": "54f490f7e93ed828ac00d83a0271736053c29e9bd888f5f9d22a2711ab593a53",
         "src/upgrade/own-lib.d.mts": "0d7be55fa3b44d6ea829e6290e0798ebb3c75271f3d290286b5f9c81f9ccdf4f",
-        "src/upgrade/own-lib.mjs": "617d241f95960ed031a7c6ed005fa493710716572d9cf18ccb7af3b9519d9b58",
+        "src/upgrade/own-lib.mjs": "b85d9a0e34326c19fab2208d21e9568752d5eb5daaf16f0c9410f55cce582a55",
         "src/upgrade/ownership.d.mts": "5c4621f206763545d2532be53c297a26f10433bd54f28dc722951d6292157455",
         "src/upgrade/ownership.mjs": "0329bc1f0eb2bc5f89d489eeef464dede550e225618aa60829c2d5973396a79e",
         "src/upgrade/plugin-compat.d.mts": "857551a4508d5e790bcea47c76579ce14c0d5861bcc42186f4971c83a40c77fd",
@@ -1530,7 +1530,7 @@
         "tests/config/manifest-lib.test.ts": "d3d1ef84efd59993f4c1ad3676f3f997de23976a4d71d8a3041cfe299698e5f7",
         "tests/config/mcp-plugin-seam.test.ts": "44209f16ef0dbdcfe4ab43b0265c6a9b45cadb4e9b10d88abcc467ad0044b26b",
         "tests/config/migration-check.test.ts": "ebb7baef315ee38bf7bd327d9f1c935d35aaf5a40c630d0cdf50562d62c3c6e7",
-        "tests/config/own.test.ts": "af3c36e2ea5af59ca864246405185e089fb823ba29ee4c1f3940302b9f1da3de",
+        "tests/config/own.test.ts": "971279ccdaad951a43e0eb8f07ca1bdbee75408bf3cdd8938d8b6240756d615c",
         "tests/config/ownership.test.ts": "ec69bc4d63a190817c886a83452b7428a5dab290e768962a6468c6345254c038",
         "tests/config/package-boundary.test.ts": "d5655bfd107b0600ffc9f65d80d3b5367e052f6195a87161eb844a62f11cb4cb",
         "tests/config/package-typecheck.test.ts": "88ccd22326ebac17b8be6c554604ec84e53b5b26bec2ea679af3fde44936334c",

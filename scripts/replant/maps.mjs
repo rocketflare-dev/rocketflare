@@ -8,6 +8,8 @@
  * the pin to the target, checked against the layout, the layout winning where its path exists in
  * 1.0. Each kit file's homes (two for a split file), with what the first home is in 1.0: a sealed
  * package module and its tier, a scaffold file, or nothing.
+ * The kit's scripts (`scripts/`) are mapped by path too (1.0 moved many into a package's `bin/`), not
+ * by name: the rewriter names their new place before calling a name gone.
  *
  * **The symbol map** is built from the sources, never from name guessing. The pin's modules are
  * parsed (`createExportReader`, oxc) in a tree extracted from git, so every export is followed to
@@ -48,7 +50,7 @@ const posix = path.posix
 const KIT_ROOT = path.resolve(import.meta.dirname, '../..')
 
 /** Bumped when the maps' shape or rules change: a cached map of another format is rebuilt. */
-export const MAPS_FORMAT = 1
+export const MAPS_FORMAT = 3
 
 /** A module file: what an import can name and the export reader can parse. */
 export const CODE_FILE = /\.(?:[cm]?[jt]sx?)$/
@@ -655,7 +657,7 @@ export function buildMaps({ kitDir = KIT_ROOT, pin, target, layout }) {
     const problems = []
     for (const old of [...kitPin.keys()].sort()) {
       if (isKitOnly(old)) continue
-      if (!old.startsWith('apps/') && !old.startsWith('packages/')) continue
+      if (!/^(?:apps|packages|scripts)\//.test(old)) continue
       const { home, list } = homesOf(old)
       const first = list[0] ?? null
       const stub = first ? stubOf(first) : null
@@ -670,6 +672,9 @@ export function buildMaps({ kitDir = KIT_ROOT, pin, target, layout }) {
         ...(!first && GONE_MODULES[old] ? { replacement: GONE_MODULES[old] } : {}),
       }
       paths[old] = record
+      // A script's path is mapped (it may have moved into a package's `bin/`), never its names:
+      // the symbol map is the packages' public surface.
+      if (old.startsWith('scripts/')) continue
       if (!CODE_FILE.test(old) || DECLARATION_FILE.test(old) || TEST_FILE.test(old)) continue
       let exps
       try {
@@ -725,20 +730,38 @@ export function buildMaps({ kitDir = KIT_ROOT, pin, target, layout }) {
 // ---------------------------------------------------------------- where an own file goes
 
 /**
+ * The share of a folder's kit files (the ones directly in it at the pin) below which 1.0 has
+ * emptied it: a folder that keeps fewer than one file in ten (\`api/services/\` at the pin held
+ * dozens, 1.0 keeps two) is no longer a kit folder an own file belongs beside, so the file moves as
+ * from an empty one. The survey of copies found 54 to 109 own files per copy left in such folders
+ * when only an empty folder counted.
+ */
+export const EMPTIED_SHARE = 0.1
+
+/**
  * Where an own file of the copy lands in the 1.0 tree (R10): at its own path, unless the nearest
- * folder above it that held kit files at the pin holds none in 1.0 (the move emptied it into a
- * package), in which case it moves into `domain`'s folder when one domain alone uses it
+ * folder above it that held kit files at the pin holds none in 1.0, or keeps fewer than
+ * \`EMPTIED_SHARE\` of the files directly in it at the pin (\`pinCounts\`, \`targetCounts\`: files directly
+ * in each folder; without them only an empty folder counts) — the move emptied it into a package —
+ * in which case it moves into `domain`'s folder when one domain alone uses it
  * (`inDomain`: a domain imports only its own folder), else under `apps/web/src/<slug>/` with the
  * same sub-path. Only web sources move; a test, a script or a contract keeps its path.
  *
  * `pinDirs` and `targetDirs` are the folders that hold at least one file in each tree.
  */
-export function placeOwn(p, { slug, pinDirs, targetDirs, domain = null }) {
+export function placeOwn(
+  p,
+  { slug, pinDirs, targetDirs, domain = null, pinCounts = null, targetCounts = null }
+) {
   const root = 'apps/web/src/'
   if (!p.startsWith(root)) return p
   let dir = posix.dirname(p)
   while (dir !== '.' && dir !== 'apps/web/src' && !pinDirs.has(dir)) dir = posix.dirname(dir)
-  if (dir === '.' || dir === 'apps/web/src' || targetDirs.has(dir)) return p
+  if (dir === '.' || dir === 'apps/web/src') return p
+  const had = pinCounts?.get(dir) ?? 0
+  const emptied =
+    !targetDirs.has(dir) || (had > 0 && (targetCounts?.get(dir) ?? 0) / had < EMPTIED_SHARE)
+  if (!emptied) return p
   return domain ? inDomain(p, domain) : `${root}${slug}/${p.slice(root.length)}`
 }
 
@@ -807,6 +830,16 @@ export function homeDomains(importers, domainOfFile) {
     if (!changed) break
   }
   return home
+}
+
+/** The number of files directly in each folder, for `placeOwn`'s share: `a/b/c.ts` counts for `a/b`. */
+export function directCounts(files) {
+  const out = new Map()
+  for (const f of files) {
+    const d = posix.dirname(f)
+    out.set(d, (out.get(d) ?? 0) + 1)
+  }
+  return out
 }
 
 /** Every folder that holds a file, for `placeOwn`: `a/b/c.ts` gives `a` and `a/b`. */

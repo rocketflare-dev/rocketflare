@@ -5,6 +5,8 @@ export const THEMES: readonly string[]
 export function normWs(text: string | null | undefined): string
 export function sameText(a: string | null, b: string | null): boolean
 export function fixThemeNames(text: string, slug: string): string
+/** The prefix of the app's theme names in its 0.x ThemeToggle.tsx, or null. */
+export function themePrefixOf(text: string | null | undefined): string | null
 /** What a seam could not carry: a state item once applied. */
 export interface Leftover {
   key: string

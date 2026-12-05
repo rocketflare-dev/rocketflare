@@ -101,6 +101,7 @@ export const CARRIES = Object.freeze([
       'apps/web/src/ui/lib/login-panel.ts',
       'apps/web/src/ui/lib/dev-accounts.ts',
       'apps/web/src/ui/components/LoginArt.tsx',
+      'apps/web/src/ui/components/shared/LogoMark.tsx',
       'apps/web/src/ui/public/logo.svg',
       'apps/web/src/ui/public/favicon.svg',
     ],
@@ -113,6 +114,7 @@ export const CARRIES = Object.freeze([
       'apps/web/src/ui/index.css',
       'apps/web/src/ui/index.html',
       'apps/web/src/ui/public/assets/theme-init.js',
+      'apps/web/src/ui/components/ThemeToggle.tsx',
     ],
   },
   {

@@ -14,7 +14,8 @@
  *   package, from its `tests/<kind>/` folders (`PACKAGE_TEST_FOLDERS`, the kinds the gate tiers
  *   collect);
  * - **the roles the app composes changed** (`apps/web/src/kit.ts`, where 1.0 keeps the role cells,
- *   and `packages/shared/src/units.ts`, `APP_ROLES`): the app's conformance and scaffold tests
+ *   and `packages/shared/src/units.ts`, `APP_ROLES`; only when a changed line there is about roles,
+ *   `ROLE_LINE`: `kit.ts` also carries the database and the platform, whose changes select nothing): the app's conformance and scaffold tests
  *   over roles (`test-homes.mjs` `CONFORMANCE` and `SCAFFOLD`, the roles suites and the committed
  *   roles table), and the role pins of every package in the tiers (a package test that reads a
  *   `__pins__` folder: it pins answers per role over the composed app);
@@ -42,6 +43,23 @@ const OTHER_APPS = Object.freeze({ cli: 'apps/cli', evals: 'apps/evals' })
 export const ROLE_FILES = Object.freeze(['apps/web/src/kit.ts', 'packages/shared/src/units.ts'])
 /** The scaffold routes: the app's own in 1.0, held to the route conformance suite. */
 export const ROUTES_DIR = 'apps/web/src/api/routes/'
+
+/** A changed line of a role file that is about roles (cells, properties, the role list, grants). */
+export const ROLE_LINE = /\brole|withCells|withProperties|APP_ROLES|grants?\b|\bcells?\b/i
+
+/**
+ * Whether the worktree's change to `file` touches a line about roles (`ROLE_LINE`): its diff
+ * against HEAD, the added and removed lines. A file HEAD lacks counts as a role change.
+ */
+export function roleLinesChanged(wt, file) {
+  const r = git(wt, ['diff', 'HEAD', '--unified=0', '--', file])
+  if (!r.ok) return true
+  if (!r.out.trim()) return git(wt, ['cat-file', '-e', `HEAD:${file}`]).ok === false
+  return r.out
+    .split('\n')
+    .filter(l => /^[+-]/.test(l) && !/^(\+\+\+|---)/.test(l))
+    .some(l => ROLE_LINE.test(l))
+}
 
 const APP_TESTS = Object.keys({ ...CONFORMANCE, ...SCAFFOLD })
 const ROLE_TESTS = APP_TESTS.filter(f => /\/roles-[^/]*\.test\.tsx?$/.test(f))
@@ -89,9 +107,9 @@ function rolePins(root, id) {
  * folders for `pnpm test`; `apps` the other apps whose suite collects a package's `cli` or `evals`
  * tests; `reasons` one line per selection, for the message.
  * @param {string} root the worktree
- * @param {{ changed: readonly string[], ownedBefore: readonly string[], ownedNow: readonly string[] }} facts
+ * @param {{ changed: readonly string[], ownedBefore: readonly string[], ownedNow: readonly string[], roleChange?: (file: string) => boolean }} facts
  */
-export function selectItemTests(root, { changed, ownedBefore, ownedNow }) {
+export function selectItemTests(root, { changed, ownedBefore, ownedNow, roleChange = () => true }) {
   const web = new Set()
   const apps = new Set()
   const reasons = []
@@ -115,7 +133,7 @@ export function selectItemTests(root, { changed, ownedBefore, ownedNow }) {
   }
 
   const pins = () => ownedNow.flatMap(id => rolePins(root, id))
-  const roles = changed.filter(p => ROLE_FILES.includes(p))
+  const roles = changed.filter(p => ROLE_FILES.includes(p) && roleChange(p))
   if (roles.length) {
     const files = [...ROLE_TESTS.filter(exists), ...pins()]
     for (const f of files) web.add(f)
@@ -153,5 +171,6 @@ export function itemTests(wt, changed) {
     changed,
     ownedBefore: ownedIds(head.ok ? head.out : null),
     ownedNow: ownedIds(now),
+    roleChange: file => roleLinesChanged(wt, file),
   })
 }

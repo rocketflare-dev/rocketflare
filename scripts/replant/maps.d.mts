@@ -97,8 +97,20 @@ export function buildMaps(options: {
 }): Maps
 export function placeOwn(
   p: string,
-  options: { slug: string; pinDirs: Set<string>; targetDirs: Set<string>; domain?: string | null }
+  options: {
+    slug: string
+    pinDirs: Set<string>
+    targetDirs: Set<string>
+    domain?: string | null
+    /** Files directly in each folder at the pin and in 1.0: a folder keeping < EMPTIED_SHARE is emptied. */
+    pinCounts?: Map<string, number> | null
+    targetCounts?: Map<string, number> | null
+  }
 ): string
+/** The share of a folder's kit files below which 1.0 has emptied it. */
+export const EMPTIED_SHARE: number
+/** The number of files directly in each folder. */
+export function directCounts(files: Iterable<string>): Map<string, number>
 export function inDomain(p: string, domain: string): string
 export function domainOf(p: string | undefined, domains: Set<string>): string | null
 export function copyDomains(

@@ -18,11 +18,15 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { itemId } from '../../../../scripts/replant/classify.mjs'
+import { pluginGuidanceNote } from '../../../../scripts/replant/guidance.mjs'
 import {
   pathLookup,
   rewritePaths,
   ruleGlob,
   rulePaths,
+  separateNormalised,
+  sizeProposal,
+  sizeReport,
 } from '../../../../scripts/replant/guidance-lib.mjs'
 import {
   type TestHomeRow,
@@ -354,6 +358,14 @@ describe('replant guidance', () => {
       `${CARRIED('.claude/skills/rf-demo/SKILL.md')}\n\n<!-- under the kit's "Demo" -->\n\nAcme Desk runs it against the staging tenant first.\n`
     )
     expect(read('.claude/skills/rf-demo/SKILL.md')).toBe(SKILL_KIT)
+    // The parked text is not loaded any more: the item says so, and where an agent still reads it.
+    const state = JSON.parse(
+      readFileSync(path.join(wt, '.upgrade/replant-1.0.0/state.json'), 'utf8')
+    ) as { items: { id: string; reason?: string }[] }
+    const reason = state.items.find(i => i.id === ITEMS.skill)?.reason ?? ''
+    expect(reason).toContain('NOT LOADED any more, so an agent running rf-demo no longer reads it')
+    expect(reason).toContain('.claude/rules/app/')
+    expect(reason).toContain("the app's own CLAUDE.md")
     expect(read('.claude/rules/billing.md')).toBe(OWN_RULE)
     expect(read('.claude/skills/billing-runbook/SKILL.md')).toBe(OWN_SKILL)
   })
@@ -489,6 +501,47 @@ describe('the rules, alone', () => {
     expect(e.other).toEqual(['changed: members › counts'])
     expect(e.text).toBe(`import { describe, expect, it } from 'vitest'\n\n${INVOICES_BLOCK}`)
     expect(extractedPathOf('apps/web/tests/ui/x.test.tsx')).toBe('apps/web/tests/ui/x.app.test.tsx')
+  })
+
+  it("counts a block that differs from the kit's only by a port or the app's domain as the kit's", () => {
+    const kit =
+      'Tests run on **real Postgres** on 5433, shared at :5433.\n\nMail goes from no-reply@acme.example.\n'
+    const copy =
+      'Tests run on **real Postgres** on 5633, shared at :5633.\n\nMail goes from no-reply@mail.acme.example.\n\nAcme bills in GBP.\n'
+    const s = separateNormalised(copy, [kit], { domains: ['acme.example'] })
+    expect(s.kit).toBe(2)
+    expect(s.edited).toEqual([])
+    expect(s.app.map(b => b.text)).toEqual(['Acme bills in GBP.'])
+  })
+
+  it("says that installed plugins' guidance is written before the plugins step", () => {
+    expect(pluginGuidanceNote([{ kind: 'rule' }])).toBeNull()
+    expect(
+      pluginGuidanceNote([
+        { kind: 'plugin', plugin: 'inbox' },
+        { kind: 'plugin', plugin: 'analytics' },
+        { kind: 'plugin', plugin: 'inbox' },
+      ])
+    ).toContain(
+      '3 file(s) of analytics, inbox written here as the copy had them, BEFORE the plugins step'
+    )
+  })
+
+  it("proposes a section's home only where its CLAUDE.md loads: a subfolder, never docs/", () => {
+    const file = 'apps/web/src/plugins/receipts/CLAUDE.md'
+    const text = `# Receipts\n\n${'See docs/plugins/receipts/upgrades/unreleased.md and docs/plugins/receipts/guide.md. '.repeat(3)}Matching lives in apps/web/src/plugins/receipts/services/match.ts.\n`
+    const folderOk = () => true
+    const roots = ['apps', 'docs']
+    const r = sizeReport(file, text, { roots, folderOk })
+    expect(r.sections[0].folder).toBe('apps/web/src/plugins/receipts/services')
+    const docsOnly = sizeReport(file, text.replace(/Matching lives.*\n/, '\n'), {
+      roots,
+      folderOk,
+    })
+    expect(docsOnly.sections[0].folder).toBeNull()
+    expect(sizeProposal(file, docsOnly).join('\n')).toContain(
+      'split it into CLAUDE.md files in the subfolders it is about'
+    )
   })
 
   it('reads a rule glob as the agent-docs check does, and a one-line paths array', () => {

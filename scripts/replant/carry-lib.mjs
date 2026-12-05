@@ -46,6 +46,16 @@ export function fixThemeNames(text, slug) {
   return text.replace(new RegExp(`(?<![\\w-])${esc}-(light|dark)(?![\\w-])`, 'g'), 'rocketflare-$1')
 }
 
+/**
+ * The prefix of the app's own theme names in its 0.x `ThemeToggle.tsx` (`THEMES = ['x-light',
+ * 'x-dark']`): a copy that renamed its themes away from `<slug>-*` (several did) names them there.
+ * Null when the text has no such list.
+ */
+export function themePrefixOf(text) {
+  const m = /THEMES\s*=\s*\[\s*['"]([\w-]+)-light['"]\s*,\s*['"]\1-dark['"]/.exec(text ?? '')
+  return m ? m[1] : null
+}
+
 /** One thing a carry could not do: `{ key, paths, title, detail? }`, the agent loop's item. */
 export function leftover(key, paths, title, detail, extra = {}) {
   return {

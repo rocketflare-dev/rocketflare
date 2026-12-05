@@ -318,6 +318,13 @@ export const seam = {
         )
       }
     }
+    // An edit beyond the brand value is the inventory's edited file too: the leftover stands for
+    // that item (intake takes no second one), so the work is done and closed once.
+    for (const l of r.leftovers) {
+      if (!l.key.startsWith('beyond:') || l.inventory) continue
+      const f = ctx.inventory?.files?.find(x => x.path === l.paths[0])
+      if (f?.class === 'edited') l.inventory = f.id
+    }
     const covers = ctx
       .carryIds('brand')
       .filter(id => !r.leftovers.some(l => l.paths.includes(ctx.pathOfId(id))))

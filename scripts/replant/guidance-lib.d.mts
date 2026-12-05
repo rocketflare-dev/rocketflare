@@ -60,6 +60,8 @@ export function renderAppFile(
 ): string
 export interface SizeReport {
   chars: number
+  /** The file's own folder ('' at the root). */
+  own: string
   sections: { heading: string; chars: number; folder: string | null }[]
 }
 export function sizeReport(
@@ -68,3 +70,11 @@ export function sizeReport(
   context: { roots: readonly string[]; folderOk(dir: string): boolean; top?: number }
 ): SizeReport
 export function sizeProposal(file: string, report: SizeReport): string[]
+/** A guidance text with ports and the app's domains made equal, for comparing only. */
+export function normaliseForCompare(text: string, options?: { domains?: readonly string[] }): string
+/** The kit's guidance split over normalised texts, answered with the copy's own blocks. */
+export function separateNormalised(
+  local: string,
+  kitTexts: readonly (string | null | undefined)[],
+  options?: { domains?: readonly string[] }
+): { app: Block[]; edited: Block[]; kit: number }

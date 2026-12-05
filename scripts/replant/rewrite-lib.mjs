@@ -48,6 +48,8 @@ export const ITEM_KINDS = Object.freeze({
     'the name is kit-internal in 1.0 (another kit package may import it, an app may not): climb the ladder (the public form through the injected context, a seam, then copy-out, patch or eject)',
   private:
     'the name lives in a module of a sealed package that no entry exports, or is no longer exported at all: use its public form if the item names one, else climb the ladder',
+  moved:
+    "the kit file moved in 1.0 to a place no package entry exports (a script into a package's `bin/`): import the name from the file the item names, by its path, as 1.0's own tests do, or carry what the import was for another way",
   gone: 'no 1.0 module exports the name: use what replaced it (named on the item when the design or the API table names it), or move the code that needed it',
   'app-added-to-kit-module':
     'the copy added this name inside a kit file, and its own code imports it from there: move the symbol to the app file the item names (with the edit that added it), then point this import at it',
@@ -377,9 +379,19 @@ export function rewriteSource({ file, oldFile, text: original, ctx }) {
     return true
   }
 
+  /**
+   * A specifier kept for the same module (`modulePath`, a path in the copy): the same text, unless
+   * this file moved and the specifier is relative; then the relative path from the new place. A
+   * file the rewrite moves one folder deeper (R10) keeps reaching the kit files it reached.
+   */
+  const moved = oldFile != null && file !== oldFile
+  const stay = (spec, modulePath) =>
+    moved && modulePath && isRelative(spec) ? relativeSpecifier(file, modulePath, spec) : spec
+
   /** The specifier a 1.0 answer is imported by from this file. */
   const specFor = (answer, keepAs) => {
-    if (answer.tier === 'scaffold' && answer.file === keepAs?.path) return keepAs.spec
+    if (answer.tier === 'scaffold' && answer.file === keepAs?.path)
+      return stay(keepAs.spec, keepAs.path)
     if (answer.spec) return answer.spec
     if (answer.file) return relativeSpecifier(file, answer.file, keepAs?.spec ?? './x')
     return null
@@ -421,7 +433,8 @@ export function rewriteSource({ file, oldFile, text: original, ctx }) {
     const rec = ctx.maps.paths[kitPath]
     if (!rec) return { item: 'gone', detail: `${kitPath} is not a kit module the maps know` }
     const keepAs = { path: kitPath, spec }
-    if (rec.tier === 'scaffold' && rec.file === kitPath && !rec.stub) return { spec }
+    if (rec.tier === 'scaffold' && rec.file === kitPath && !rec.stub)
+      return { spec: stay(spec, kitPath) }
     if (rec.whole)
       return { spec: specFor({ ...rec.whole, tier: rec.tier }, keepAs), file: rec.file }
     if (rec.parts) {
@@ -467,6 +480,7 @@ export function rewriteSource({ file, oldFile, text: original, ctx }) {
         null,
         `${r.path ?? spec} does not exist at the copy's commit`
       )
+      setSpec(lit, stay(spec, r.path))
       continue
     }
     if (r.kind === 'own') {
@@ -504,6 +518,7 @@ export function rewriteSource({ file, oldFile, text: original, ctx }) {
             ...(helper ? { helper } : {}),
           }
         )
+        setSpec(lit, stay(spec, kitPath))
         continue
       }
       setSpec(lit, w.spec)
@@ -541,6 +556,7 @@ export function rewriteSource({ file, oldFile, text: original, ctx }) {
         w.detail,
         w.candidates ? { candidates: w.candidates } : w.file ? { candidates: [w.file] } : {}
       )
+      setSpec(lit, stay(spec, kitPath))
       continue
     }
     // Named members: each to its 1.0 entry.
@@ -557,6 +573,19 @@ export function rewriteSource({ file, oldFile, text: original, ctx }) {
       else groups.get(target).named.push(part)
     }
     const renameUses = []
+    // One item per import line and kind: the names it could not settle, together (the pilot had
+    // seven items, and seven commits, for one `import { … } from './helpers'`).
+    const lineItems = new Map()
+    const lineItem = (kind, name, detail, extra = {}) => {
+      if (!lineItems.has(kind)) lineItems.set(kind, { names: [], details: [], extra: {} })
+      const g = lineItems.get(kind)
+      g.names.push(name)
+      g.details.push(detail)
+      for (const [k, v] of Object.entries(extra)) {
+        if (k === 'candidates') g.extra.candidates = [...(g.extra.candidates ?? []), ...v]
+        else g.extra[k] ??= v
+      }
+    }
     for (const s of decl.specifiers) {
       if (s.type === 'ImportDefaultSpecifier') defaultOf = s
       const name =
@@ -582,10 +611,8 @@ export function rewriteSource({ file, oldFile, text: original, ctx }) {
         const added = ctx.copyExports(kitPath)
         if (added?.has(name)) {
           const home = ctx.suggestHome(kitPath, oldFile ?? file)
-          item(
+          lineItem(
             'app-added-to-kit-module',
-            decl.start,
-            spec,
             name,
             `\`${name}\` is the copy's own, added to ${kitPath}: move it to ${home}`,
             {
@@ -594,7 +621,27 @@ export function rewriteSource({ file, oldFile, text: original, ctx }) {
             }
           )
         } else {
-          item('gone', decl.start, spec, name, `${kitPath} did not export \`${name}\` at the pin`)
+          // The moved-file map before "gone": a kit file the symbol map does not cover (a script)
+          // may have moved whole, its names with it.
+          const rec = ctx.maps.paths[kitPath]
+          if (rec?.file && rec.file !== kitPath) {
+            lineItem(
+              'moved',
+              name,
+              `${kitPath} moved to ${rec.file} in 1.0: import \`${name}\` from there`,
+              { movedTo: rec.file, candidates: [`${rec.file}#${name}`] }
+            )
+          } else if (ctx.maps.symbols[kitPath]) {
+            lineItem('gone', name, `${kitPath} did not export \`${name}\` at the pin`)
+          } else {
+            lineItem(
+              'gone',
+              name,
+              rec
+                ? `${kitPath} has no 1.0 home, and the replant's symbol map does not cover it: find where \`${name}\` went`
+                : `${kitPath} is not a kit module the replant's maps know: find where \`${name}\` went`
+            )
+          }
         }
         keep()
         continue
@@ -602,15 +649,13 @@ export function rewriteSource({ file, oldFile, text: original, ctx }) {
       if (a.to === 'entry' || a.to === 'renamed' || a.to === 'external') {
         const target = a.to === 'external' ? a.spec : specFor(a, keepAs)
         if (!target) {
-          item('private', decl.start, spec, name, `${a.file} cannot be imported from here`)
+          lineItem('private', name, `${a.file} cannot be imported from here`)
           keep()
           continue
         }
         if (a.deprecated) {
-          item(
+          lineItem(
             'deprecated',
-            decl.start,
-            spec,
             name,
             `\`${name}\` is deprecated in ${target}: its replacement is \`${a.deprecated.use}\``,
             {
@@ -627,16 +672,9 @@ export function rewriteSource({ file, oldFile, text: original, ctx }) {
           if (isImport && local === name) {
             const r2 = renameBinding(program, name, a.name, s.local)
             if (r2.unsafe) {
-              item(
-                'unsafe-rename',
-                decl.start,
-                spec,
-                name,
-                `\`${name}\` is \`${a.name}\` in 1.0; ${r2.unsafe}`,
-                {
-                  candidates: [`${target}#${a.name}`],
-                }
-              )
+              lineItem('unsafe-rename', name, `\`${name}\` is \`${a.name}\` in 1.0; ${r2.unsafe}`, {
+                candidates: [`${target}#${a.name}`],
+              })
               add(
                 target,
                 namedSpecifierText({ ...s, local: { name } }, a.name, isImport, wholeIsType)
@@ -669,14 +707,35 @@ export function rewriteSource({ file, oldFile, text: original, ctx }) {
                 ? `\`${name}\` is gone in 1.0: ${a.replacement}`
                 : `\`${name}\` is not exported anywhere in 1.0`
       const kind = a.to === 'ambiguous' ? 'ambiguous-split' : a.to
-      item(kind, decl.start, spec, name, detail, {
+      lineItem(kind, name, detail, {
         ...(a.candidates?.length ? { candidates: a.candidates } : {}),
         ...(a.to === 'internal' ? { candidates: [`${a.spec}#${name}`] } : {}),
         ...(a.to === 'private' ? { candidates: [`${a.file}#${name}`] } : {}),
       })
       keep()
     }
-    if (groups.size === 0) continue
+    for (const [kind, g] of lineItems) {
+      const candidates = g.extra.candidates ? [...new Set(g.extra.candidates)] : null
+      item(kind, decl.start, spec, g.names, g.details.join('; '), {
+        ...g.extra,
+        ...(candidates ? { candidates } : {}),
+      })
+    }
+    // The names kept as they were (each an item) stay on the kit module the copy named, reached
+    // from this file's place; with a group bound for the same specifier, in the same statement.
+    const keptSpec = stay(spec, kitPath)
+    if (kept.length > 0 && groups.has(keptSpec)) {
+      const g = groups.get(keptSpec)
+      for (const k of kept) {
+        if (typeof k === 'object') g.default = k.default
+        else g.named.push(k)
+      }
+      kept.length = 0
+    }
+    if (groups.size === 0) {
+      setSpec(lit, keptSpec)
+      continue
+    }
     // One target, nothing kept, names unchanged: only the specifier changes.
     const only = groups.size === 1 && kept.length === 0 ? [...groups][0] : null
     if (only && renameUses.length === 0) {
@@ -707,7 +766,7 @@ export function rewriteSource({ file, oldFile, text: original, ctx }) {
         default: kept.find(k => typeof k === 'object')?.default ?? null,
         named: kept.filter(k => typeof k === 'string'),
       }
-      lines.push(line(spec, g))
+      lines.push(line(keptSpec, g))
     }
     replacements.push({ start: decl.start, end: decl.end, text: lines.join('\n') })
     replacements.push(...renameUses)
