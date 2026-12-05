@@ -49,6 +49,10 @@ export interface AuthContextValue {
   /** The selected organisation when it is suspended (`tenant` is then null) — `/select-tenant` says so */
   suspendedTenant: TenantSummary | null
   isGlobalAdmin: boolean
+  /**
+   * The server's mode, once the session has answered. Before that (`status` not
+   * `'authenticated'`) it reads `'multi'` as a placeholder: render nothing that depends on it.
+   */
   tenancyMode: TenancyMode
   signupMode: SignupMode
   /** The server's `canCreateTenant`: whether to offer "Create organisation" at all */
