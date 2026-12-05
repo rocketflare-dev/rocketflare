@@ -657,7 +657,7 @@ describe('provenance', () => {
     expect(r.notes.join('\n')).toContain('the app has docs/THREAT-MODEL.md: kept (not removed)')
   })
 
-  it("writes the tsconfig includes and Biome's skip list a converted patch record needs, as kit:own does", () => {
+  it('writes no tsconfig include or Biome skip for a converted patch record: package tests are opt-in', () => {
     const root = mkdtempSync(path.join(os.tmpdir(), 'rf-provenance-tiers-'))
     try {
       for (const d of ['kit-core/tests/api', 'kit-core/src', 'kit-ui/src'])
@@ -667,24 +667,14 @@ describe('provenance', () => {
         'biome.json':
           '{ "files": { "includes": ["**", "!packages/kit-core", "!packages/kit-ui"] } }\n',
       }
-      const data = {
-        app: expected.app,
-        ownership: { 'kit-core': { mode: 'patch', kind: 'fix', reason: 'r', since: '1.0.0' } },
+      for (const ownership of [
+        { 'kit-core': { mode: 'patch', kind: 'fix', reason: 'r', since: '1.0.0' } },
+        {},
+      ]) {
+        expect(
+          tierWrites({ root, data: { app: expected.app, ownership }, read: p => files[p] ?? null })
+        ).toEqual([])
       }
-      const writes = tierWrites({ root, data, read: p => files[p] ?? null })
-      const byPath = Object.fromEntries(writes.map(w => [w.path, JSON.parse(w.text)]))
-      expect(byPath['apps/web/tsconfig.json'].include).toContain(
-        '../../packages/kit-core/tests/api/**/*'
-      )
-      expect(byPath['biome.json'].files.includes).toEqual(['**', '!packages/kit-ui'])
-      // Nothing owned: nothing to write.
-      expect(
-        tierWrites({
-          root,
-          data: { app: expected.app, ownership: {} },
-          read: p => files[p] ?? null,
-        })
-      ).toEqual([])
     } finally {
       rmSync(root, { recursive: true, force: true })
     }

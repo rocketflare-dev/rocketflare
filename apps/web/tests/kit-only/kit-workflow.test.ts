@@ -74,11 +74,11 @@ describe('kit.yml', () => {
     expect(exit).toContain('pnpm kit:own kit-core patch --save --apply')
     expect(exit).toContain("grep -q 'kit-core: patched, .*1 file of them added by it'")
     expect(exit).toContain(
-      'TEST_SEALED_PACKAGES=kit-tools pnpm test config packages/kit-tools/tests/config/verify.test.ts'
+      'TEST_KIT_PACKAGES=kit-tools pnpm test config packages/kit-tools/tests/config/verify.test.ts'
     )
     expect(exit.indexOf('patch --save')).toBeLessThan(exit.indexOf('--all eject'))
     expect(exit).toContain("grep -q 'this app has left the kit'")
-    expect(exit).toMatch(/- run: pnpm gate\s*$/)
+    expect(exit).toMatch(/- run: TEST_KIT_PACKAGES=all pnpm gate\s*$/)
   })
 
   it('plugins: installs the CI plugins (defaults + .github/ci-plugins.json), then the same gate', () => {

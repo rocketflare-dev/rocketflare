@@ -114,10 +114,10 @@ export function testDirs(
 }
 
 /**
- * The sealed packages (kit packages and plugin packages, the name predates the second) whose
- * `tests/` the projects collect, sorted by folder: every one in the kit repository; in an app, only those it has patched or ejected (`.rocketflare.json` `ownership`),
- * plus any `TEST_SEALED_PACKAGES` names for this run. The answer is kit-tools' `gate/test-tiers`,
- * the one the typecheck includes, Biome and `pnpm test`'s printed line follow too.
+ * The kit packages and installed plugin packages whose `tests/` the projects collect, sorted by
+ * folder: every one in the kit repository; in an app, only those `TEST_KIT_PACKAGES` names for this
+ * run (none by default, edited or not). The answer is kit-tools' `gate/test-tiers`, the one
+ * `pnpm test`'s printed line follows too.
  */
 export function kitPackageIds(webRoot: string): string[] {
   return testTiers(path.resolve(webRoot, '../..')).collected

@@ -885,9 +885,9 @@ path); no per-PR previews.
   `driver` project under `neon`. `pnpm test <suite…> [file…]` (`api|ui|config|driver`, the
   `pnpm web test:*` aliases) is the inner loop: `postgres`, no compose management.
 - **Package tests.** A kit package's tests live in `packages/<id>/tests/<project>/` and run in the
-  app's vitest projects, over the app: every package's in the kit repository, in an app only those
-  of a package it patches or ejects. `TEST_SEALED_PACKAGES=<id>[,<id>…]|all` adds sealed packages
-  to one run. The rule, its written form and its known gap: §13.6.
+  app's vitest projects, over the app: every package's in the kit repository, in an app none
+  unless asked: `TEST_KIT_PACKAGES=<id>[,<id>…]|all` adds packages to one run. The rule, its
+  written form and its known gap: §13.6.
 - **One test database per checkout** (`packages/kit-tools/src/gate/test-db.mjs`). Every checkout on a machine —
   the main one, each worktree, each copy — reaches the same test Postgres on :5433, and global
   setup truncates every table, so a shared database meant one checkout's truncate landing in
@@ -3181,24 +3181,26 @@ and in CI. What it reads differs:
   `fixtures/composition` gives `composes(unit)` and `composedUnits()`, and a conformance suite named
   for a unit (`conformance(…, { unit })`) runs only when the app composes it.
 - **A package's own tests** (`packages/<id>/tests/<project>/`) run in the kit for every package,
-  and in an app only for a package it patches or ejects: they test the kit's code, which a sealed
-  package's verified bytes already prove. The answer is `packages/kit-tools/src/gate/test-tiers.mjs`;
-  `pnpm test` and `pnpm gate` print it in one line. `TEST_SEALED_PACKAGES=<id>[,<id>…]|all` adds
-  sealed packages for one run. The tsconfig includes and Biome's skip list say the same thing in
-  writing (`node packages/kit-tools/bin/test-tiers.mjs --write` rewrites them; `kit:own` runs it).
-  Because they run in apps, they read the app's own facts (its test ports, its `replanted`
-  record, its folders, its sealed files as its patches leave them); a claim true only of the kit
-  repository is a kit-only test.
+  and in an app only when asked: they ran when the kit released the package, and an edit to it or
+  an ownership record never pulls them into the app's gate (kit-core alone has over a hundred
+  test files driving the app's routes). `TEST_KIT_PACKAGES=<id>[,<id>…]|all pnpm test` runs them
+  for one pass, over this app; `kit:verify` and the guard's note name the command for an edited
+  package. `TEST_SEALED_PACKAGES`, the old name, is still read, with a line saying so. The answer
+  is `packages/kit-tools/src/gate/test-tiers.mjs`; `pnpm test` and `pnpm gate` print it in one
+  line. In writing, an app's tsconfig includes name no package tests and Biome's skip list names
+  every kit and installed plugin package (`node packages/kit-tools/bin/test-tiers.mjs --write`
+  rewrites them from the repository and its packages, never from `ownership`). Because they run
+  in apps, they read the app's own facts (its test ports, its `replanted` record, its folders,
+  its package files as it edited them); a claim true only of the kit repository is a kit-only
+  test.
 - **`kit:verify` over a patched package** holds the package to the release plus its saved patch,
   file by file, a file the patch adds included (the release does not list it; the patch does). It
   prints one line per patched package with its file count and how many of them the patch adds.
-- **Biome** lints the scaffold and owned packages only: a sealed package is skipped, so the app's
-  lint settings cannot fail files it may not edit.
-- **An owned package's tests can fail where the app removed a unit they test** (a patched kit-ai
-  in an app without knowledge fails its knowledge tests). That is accepted in 1.0, and only an owned
-  package's tests can do it. For an ejected package the tests are the app's own: adapt or delete
-  them. For a patched package, give it back (`pnpm kit:own <package> release`) if the change can
-  live elsewhere, or keep the failing tests (no `requires` skip is planned).
+- **Biome** lints the scaffold only: every kit and installed plugin package is skipped, edited or
+  not, so the app's lint settings cannot fail the kit's code.
+- **A package's tests can fail where the app removed a unit they test** (kit-ai's knowledge tests
+  in an app without knowledge, run with `TEST_KIT_PACKAGES=kit-ai`). That is accepted in 1.0: the
+  gate never runs them, and a run that asks for them reads such a failure as the removed unit's.
 - **Tests that pin the kit's own makeup** (its default nav, its exact units) are kit-only
   (`apps/web/tests/kit-only/`) and never reach an app. An app that wants its own nav pinned writes
   its own scaffold test.
@@ -3462,8 +3464,8 @@ of the kit at 1.0.0, never in an app. What an app sees of it:
   holds text only (a binary change needs an eject); `kit:own` and `kit:verify` know `kit-*`
   packages only. `copy-out` does not detect a module with side effects at import (two copies run
   them twice), and an editor backup inside a package (`x.ts~`) is reported as an extra file.
-- **The gate in an app** runs an owned package's host tests even for units the app removed
-  (13.6).
+- **Package tests in an app** run only when asked (`TEST_KIT_PACKAGES`), and then over the app,
+  even for units it removed (13.6).
 - **The guard** is Claude Code only: an editor, a terminal or another agent never sees it, and
   `kit:verify` in the gate is what lists their package edits. An edit made through Bash is seen only
   at `Stop`, through `git status`. The steer pause costs one refused tool call per path per

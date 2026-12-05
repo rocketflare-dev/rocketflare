@@ -291,7 +291,7 @@ jobs:
           pnpm -s kit:verify | tee verify.txt
           grep -q 'kit-core: patched, .*1 file of them added by it' verify.txt
           rm verify.txt
-          TEST_SEALED_PACKAGES=kit-tools pnpm test config packages/kit-tools/tests/config/verify.test.ts
+          TEST_KIT_PACKAGES=kit-tools pnpm test config packages/kit-tools/tests/config/verify.test.ts
           git add -A
           git -c user.name=ci -c user.email=ci@example.com -c commit.gpgsign=false \
             commit --quiet --no-verify -m "Look like a real copy; patch kit-core"
@@ -303,7 +303,8 @@ jobs:
           git add -A
           git -c user.name=ci -c user.email=ci@example.com -c commit.gpgsign=false \
             commit --quiet --no-verify -m "Eject every package"
-      - run: pnpm gate
+      # Package tests are opt-in in an app: ask for every package's, over this copy.
+      - run: TEST_KIT_PACKAGES=all pnpm gate
 
   plugins:
     name: Gate with the CI plugins

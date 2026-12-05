@@ -207,12 +207,10 @@ database (`pnpm test` starts it).
 conformance marker, the database safety, the latency factor, the network guard, the source
 files, the start-up error, the factories, the contributions, the WebSocket relay). Beyond those, every suite is its test, since every test runs on it.
 
-In the kit repository every package's tests run in `pnpm test` and the gate. In an app, a
-sealed package's tests are not collected: they ran when the kit released it. They join the
-app's gate once the app patches or ejects the package (`.rocketflare.json` `ownership`,
-`docs/CONCEPTS.md` §13). To run them over an
-app anyway: `TEST_SEALED_PACKAGES=kit-testkit pnpm test api config packages/kit-testkit/tests` (`all` names every
-package); a host test of a unit the app removed can then fail.
+In the kit repository every package's tests run in `pnpm test` and the gate. In an app they
+are not collected, edited or not: they ran when the kit released the package
+(`docs/CONCEPTS.md` §13.6). To run them over an app: `TEST_KIT_PACKAGES=kit-testkit pnpm test api config packages/kit-testkit/tests`
+(`all` names every package); a host test of a unit the app removed can then fail.
 `@rocketflare/kit-tools/gate/test-tiers` answers which packages run.
 
 - Its own: `pnpm test api config packages/kit-testkit/tests`.

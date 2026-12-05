@@ -11,7 +11,7 @@
  * `pnpm plugin check` runs at `plugin add|upgrade` and in plugin CI.
  */
 
-import { SEALED_TESTS_ENV, tiersLine } from './test-tiers.mjs'
+import { KIT_TESTS_ENV, tiersLine } from './test-tiers.mjs'
 
 export const GATE_LIST_SCHEMA_VERSION = 1
 
@@ -94,7 +94,7 @@ export function gateList(tiers, options = {}) {
           packageTests: {
             collected: tiers.collected,
             notCollected: tiers.skipped,
-            override: SEALED_TESTS_ENV,
+            override: KIT_TESTS_ENV,
             line: tiersLine(tiers),
           },
         }

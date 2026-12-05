@@ -209,10 +209,8 @@ export function carryProvenance({
 }
 
 /**
- * The tsconfig includes and Biome's skip list the carried ownership needs, as `kit:own` writes them
- * for a record it adds (its `planTiers`): a patch record converted from `localEdits` brings the
- * package's tests into the typecheck and its source into the lint, as `kit:own <pkg> patch` would
- * have. `read` gives a file's current text (the carry's `now`), `root` the worktree, whose
+ * The tsconfig includes and Biome's skip list the carried tree needs: the written form of the
+ * repository and its packages (`test-tiers.mjs`), which an ownership record no longer changes. `read` gives a file's current text (the carry's `now`), `root` the worktree, whose
  * `packages/<id>/tests/<kind>` folders decide which includes are written.
  */
 export function tierWrites({ root, data, read }) {

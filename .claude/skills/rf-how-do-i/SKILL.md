@@ -93,9 +93,9 @@ names the level, the module and the reason. Write no code here.
 
 - **Run a package's tests:** they live in `packages/<id>/tests/<project>/` and run through the
   root runner: `pnpm test config packages/kit-mcp/tests/config`, `pnpm test api
-  packages/kit-ai/tests/api/<file>`, `pnpm test ui packages/kit-ui/tests/ui`. In an app only a
-  patched or ejected package's tests are collected; `TEST_SEALED_PACKAGES=<id> pnpm test …` adds a
-  sealed one for one run (`docs/CONCEPTS.md` §13.6, the package's `README.md` "Testing it").
+  packages/kit-ai/tests/api/<file>`, `pnpm test ui packages/kit-ui/tests/ui`. In an app no
+  package's tests are collected unless asked: `TEST_KIT_PACKAGES=<id> pnpm test …` adds one for a
+  run (`docs/CONCEPTS.md` §13.6, the package's `README.md` "Testing it").
 - **A kit package's test fails after the app removed a unit** (knowledge, chat): it can only
   happen for a package the app patches or ejects, because only those tests run over this app (a
   failing test under `apps/` is the app's own: fix it there). It is an accepted 1.0 limit, not a

@@ -76,8 +76,8 @@ zod contracts (`packages/shared`). `AGENTS.md` symlinks to `CLAUDE.md`, which im
   `config` · `config-isolated` (Postgres :5433, a database per checkout; the suite under
   `postgres`, then `driver`, the driver seam's conformance suite, under `neon` through the local
   proxy); cli; the eval kit's unit tests. The app's tests live in `apps/*/tests/`; a kit package's
-  in `packages/<id>/tests/<project>/`, collected in the kit always and in an app only for a package
-  it patches or ejects (`TEST_SEALED_PACKAGES=<id>|all` adds one for a run; CONCEPTS §13.6). The
+  in `packages/<id>/tests/<project>/`, collected in the kit always and in an app only when asked
+  (`TEST_KIT_PACKAGES=<id>|all pnpm test`, edited or not; CONCEPTS §13.6). The
   kit's own `kit-only` + `kit-only-ui` (`apps/web/tests/kit-only/`) are deleted by the rename.
   Evals are `pnpm eval`, outside the gate
 - **Lint**: Biome 2 at the root (single quotes, `asNeeded` semicolons, 100 cols)

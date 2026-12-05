@@ -79,7 +79,7 @@ by name. Every command, and the scripts that run it:
 | `bin/test-db-connection.ts` | `pnpm web db:check` |
 | `bin/test-db-prune.ts` | `pnpm test:db:prune` |
 | `bin/test.mjs` | `pnpm test`, and every `test:*` script of the web app |
-| `bin/test-tiers.mjs` | after a hand edit to `.rocketflare.json` `ownership`: which packages' tests run, and `--write` rewrites the tsconfig includes and Biome's skip list to match |
+| `bin/test-tiers.mjs` | which packages' tests run; `--write` rewrites the tsconfig includes and Biome's skip list from the repository and its packages |
 | `bin/tunnel-dev.mjs` | `pnpm dev:tunnel`, as cfld's child |
 | `bin/unit-doors.mjs` | after a unit's published functions change; a removal recipe runs it |
 | `bin/update-check.mjs` | the `SessionStart` hook: a newer kit release, once per session |
@@ -492,12 +492,10 @@ the seed's features). They ship with the copy, as the package does. The kit repo
 tests of its maintainer tooling (the release, the codemods, the ledger, the kit manifest) stay
 in `apps/web/tests/kit-only/`, which a copy never has.
 
-In the kit repository every package's tests run in `pnpm test` and the gate. In an app, a
-sealed package's tests are not collected: they ran when the kit released it. They join the
-app's gate once the app patches or ejects the package (`.rocketflare.json` `ownership`,
-`docs/CONCEPTS.md` §13). To run them over an
-app anyway: `TEST_SEALED_PACKAGES=kit-tools pnpm test api config packages/kit-tools/tests` (`all` names every
-package); a host test of a unit the app removed can then fail.
+In the kit repository every package's tests run in `pnpm test` and the gate. In an app they
+are not collected, edited or not: they ran when the kit released the package
+(`docs/CONCEPTS.md` §13.6). To run them over an app: `TEST_KIT_PACKAGES=kit-tools pnpm test api config packages/kit-tools/tests`
+(`all` names every package); a host test of a unit the app removed can then fail.
 `@rocketflare/kit-tools/gate/test-tiers` answers which packages run.
 
 - All of them: `pnpm test api config packages/kit-tools/tests`.

@@ -4,7 +4,7 @@
  * model and no database, so they run in `pnpm test` and the gate like any other package's. The
  * suites themselves (`suites/**`) never do; that is `vitest.config.ts`, behind `pnpm eval`.
  * kit-evals' are collected when kit-tools' `gate/test-tiers` says so: always in the kit, in an app
- * only when it patched or ejected kit-evals (or names it in `TEST_SEALED_PACKAGES`).
+ * only when a run names kit-evals in `TEST_KIT_PACKAGES`.
  */
 import path from 'node:path'
 import { packageTestDirs } from '@rocketflare/kit-tools/gate/test-tiers'

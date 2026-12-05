@@ -1,14 +1,16 @@
 #!/usr/bin/env node
 /**
  * Which kit packages' tests this checkout collects, and the files that must agree with it
- * (`../src/gate/test-tiers.mjs` decides; docs/CONCEPTS.md §4, "Package tests").
+ * (`../src/gate/test-tiers.mjs` decides; docs/CONCEPTS.md §13.6, "The gate in an app").
  *
  *   node packages/kit-tools/bin/test-tiers.mjs          print the answer; exit 1 when a tsconfig
  *                                                       `include` or Biome's skip list disagrees
- *   node packages/kit-tools/bin/test-tiers.mjs --write  rewrite those entries from `ownership`
+ *   node packages/kit-tools/bin/test-tiers.mjs --write  rewrite those entries from the repository
+ *                                                       and its installed packages
  *
- * `--write` is what to run after an `ownership` record in `.rocketflare.json` changes by hand; the
- * rename runs the same writer when a copy is born.
+ * The written forms follow the kind of repository (the kit typechecks every package's tests; an
+ * app none, and Biome skips every package) and the installed plugin packages, never `ownership`.
+ * The rename and `plugin add|upgrade|remove` run `--write`.
  */
 import { writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -37,9 +39,6 @@ try {
   process.exit(1)
 }
 console.log(tiersLine(tiers))
-if (tiers.owned.length) {
-  console.log(`owned: ${tiers.owned.map(o => `${o.id} (${o.mode})`).join(', ')}`)
-}
 
 const edits = writtenFormEdits(ROOT, tiers)
 if (edits.length === 0) {
@@ -52,7 +51,7 @@ for (const edit of edits) {
   console.log(`  want: ${edit.want.length ? edit.want.join(', ') : '(none)'}`)
 }
 if (!args.includes('--write')) {
-  console.error('\n✖ these disagree with .rocketflare.json: run with --write to rewrite them')
+  console.error('\n✖ these disagree with this checkout: run with --write to rewrite them')
   process.exit(1)
 }
 for (const edit of edits) writeFileSync(path.join(ROOT, edit.file), edit.text)

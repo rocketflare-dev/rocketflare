@@ -60,23 +60,24 @@ app keeps the half about its own files.
 packages/kit-tools/tests/config`, `pnpm test api packages/kit-mcp/tests/api` (the test database
 must be up), `pnpm test ui packages/kit-ui/tests/ui`; kit-cli's run with the CLI's tests (`pnpm
 --filter @rocketflare/cli test`), kit-evals' with `pnpm --filter @rocketflare/evals test`. Each
-package README's "Testing it" names its own. In an app, a sealed package's tests are not
-collected, so add `TEST_SEALED_PACKAGES=<id>` to the same command (below).
+package README's "Testing it" names its own. In an app, a package's tests are not collected,
+so add `TEST_KIT_PACKAGES=<id>` to the same command (below).
 
-**Which packages' tests run.** In the kit repository, every package's. In an app, only the
-packages `.rocketflare.json` `ownership` records as patched or ejected (a copied-out file does
-not count): a sealed package's tests ran when the kit released it, and its host tests may test a
-unit the app removed. One answer, `@rocketflare/kit-tools/gate/test-tiers` (`testTiers`), decides
-for everything that collects tests or their types: `testDirs` (so the web projects and the
-isolation contract), the cli's and eval app's vitest configs, and the line `pnpm test`,
+**Which packages' tests run.** In the kit repository, every package's. In an app, none unless
+asked, whatever the app edited or records in `ownership`: a package's tests ran when the kit
+released it, and its host tests may test a unit the app removed. The app's gate runs its own
+tests and the conformance suites. One answer, `@rocketflare/kit-tools/gate/test-tiers`
+(`testTiers`), decides for everything that collects tests: `testDirs` (so the web projects and
+the isolation contract), the cli's and eval app's vitest configs, and the line `pnpm test`,
 `pnpm gate` and `pnpm gate --list` print (`packageTests` in `--json`). Static JSON holds a written
-form of it: the tsconfig `include`s of `apps/{web,cli,evals}` name only the collected packages'
-tests (the kit's, one `kit-*` glob per kind), and in an app Biome's `files.includes` skips every
-sealed package whole. `tests/config/test-tiers.test.ts` holds both equal to the record;
-`node packages/kit-tools/bin/test-tiers.mjs --write` rewrites them, and the rename writes the
-app's form when a copy is born. `TEST_SEALED_PACKAGES=<id>[,<id>…]|all` adds sealed packages to
-one run (`TEST_SEALED_PACKAGES=kit-mcp pnpm test api config packages/kit-mcp/tests`): never
-written to a file, and a host test of a removed unit can then fail. Nothing an app's or a
+form of the repository's kind: the tsconfig `include`s of `apps/{web,cli,evals}` name every
+package's tests in the kit (one `kit-*` glob per kind) and none in an app, and in an app Biome's
+`files.includes` skips every kit and installed plugin package whole.
+`tests/config/test-tiers.test.ts` holds both equal; `node packages/kit-tools/bin/test-tiers.mjs
+--write` rewrites them, and the rename writes the app's form when a copy is born.
+`TEST_KIT_PACKAGES=<id>[,<id>…]|all` adds packages to one run (`TEST_KIT_PACKAGES=kit-mcp pnpm
+test api config packages/kit-mcp/tests`): never written to a file, and a host test of a removed
+unit can then fail. `TEST_SEALED_PACKAGES`, its old name, is still read, with a line saying so. Nothing an app's or a
 plugin's test needs lives in a package's `tests/`: shared helpers are the test kit's.
 
 **An app test asserts over what the app composes, never over what the kit ships.** A copy may

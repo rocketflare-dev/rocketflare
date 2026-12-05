@@ -68,18 +68,17 @@ describe('pnpm gate', () => {
     const tiers = {
       repository: 'app' as const,
       packages: ['kit-ai', 'kit-mcp'],
-      owned: [{ id: 'kit-mcp', mode: 'patch' as const }],
-      forced: [],
+      forced: ['kit-mcp'],
       collected: ['kit-mcp'],
-      sealed: ['kit-ai'],
       skipped: ['kit-ai'],
+      variable: 'TEST_KIT_PACKAGES' as const,
     }
     const list = gateListSchema.parse(gateList(tiers))
     expect(list.packageTests).toEqual({
       collected: ['kit-mcp'],
       notCollected: ['kit-ai'],
-      override: 'TEST_SEALED_PACKAGES',
-      line: expect.stringMatching(/^package tests: kit-mcp \(patched\) collected/),
+      override: 'TEST_KIT_PACKAGES',
+      line: expect.stringMatching(/^package tests: kit-mcp collected \(TEST_KIT_PACKAGES\)/),
     })
     // A reader of the version-1 document without the field still parses it.
     expect(gateListSchema.parse(gateList()).packageTests).toBeUndefined()
