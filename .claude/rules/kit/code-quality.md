@@ -102,9 +102,11 @@ leave a stale document sitting beside a current one.
 - **`.dev.vars` comments are not a safe place for alternate credentials.** A commented-out
   connection string is still a credential on disk read by every tool that opens the file. Keep
   other environments' strings in your password manager, not in the file
-- `gitleaks` runs in CI over the full history. If it fires, rotate the credential first, then fix
-  the history. `.gitleaks.toml` allowlists deterministic test fixtures only (path + regex,
-  never a rule) — a real credential is never allowlisted
+- `gitleaks` runs in CI over the full history of the commit checked. If it fires on a real
+  credential, rotate it first, then fix the history; a real credential is never allowlisted.
+  `.gitleaks.toml` allows by shape, never by rule: a test value that looks like a secret contains
+  `notasecret` or `fake` inside the quoted value (`'sk_notasecret_…'`, `"fake-token-…"`); quoted
+  UUIDs and sha256 hashes keyed by a file path are allowed. A new fixture needs no allowlist entry
 - Never log a connection string, token or key; `packages/kit-tools/bin/cf-provision.sh` redacts them for that
   reason; the CLI prints key prefixes only
 - Resource ids (Hyperdrive, KV) are not secrets and are committed in the tomls

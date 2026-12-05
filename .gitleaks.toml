@@ -1,11 +1,36 @@
-# gitleaks configuration — extends the default ruleset; CI runs `gitleaks git` over the full history.
-# Allowlist ONLY deterministic test fixtures. Never add a real credential path here: rotate it and
-# rewrite history instead (.claude/rules/kit/code-quality.md).
-# The scan covers every commit, so a fixture that moved keeps its former path here beside the new one.
+# gitleaks configuration — extends the default ruleset; CI runs `gitleaks git` over the full history
+# of the commit it checks (`--log-opts=--full-history HEAD`, not every branch).
+# Allow by SHAPE, so a new fixture or manifest needs no entry here. Never allow a real credential:
+# rotate it and rewrite history instead (.claude/rules/kit/code-quality.md).
+# One [allowlist] table matched against the whole LINE: gitleaks 8.21 (laptops) and 8.24 (CI) both
+# read it; the newer [[allowlists]] form is ignored by 8.21.
 [extend]
 useDefault = true
 
 [allowlist]
-description = "Test fixtures that look like API keys, the package map (a list of module paths, one named routes/keys), the release manifests (the kit's and each plugin package's) and lock file (sha256 file hashes keyed by path)"
-paths = ['''apps/cli/tests/helpers\.ts''', '''apps/cli/tests/names\.test\.ts''', '''packages/kit-cli/tests/cli/helpers\.ts''', '''packages/kit-cli/tests/cli/names\.test\.ts''', '''packages/kit-testkit/src/conformance/platform/limits\.ts''', '''apps/web/tests/kit/conformance/platform/limits\.ts''', '''scripts/lib/kit-packages\.mjs''', '''packages/kit-tools/release\.json''', '''packages/plugin-[^/]+/release\.json''', '''\.rocketflare\.lock\.json''']
-regexes = ['''_test_0123456789abcdefghijklmnopqrstuvwxyz''', '''acme_0123456789''', '''rl:auth-email:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08''']
+description = "Test fixtures, sha256 file hashes keyed by path, UUIDs, and the package map"
+regexTarget = "line"
+regexes = [
+  # A test value that looks like a secret says so: it contains `notasecret` or `fake`
+  # (`sk_notasecret_…`, `fake-token-…`). The convention for new fixtures.
+  # The marker is inside the quoted value, so a `fakeX` name beside a real value does not hide it.
+  '''['"`][^'"`\s]*(?i:notasecret|fake)[^'"`\s]*['"`]''',
+  # A sha256 keyed by a file path: release.json, the lock, plugin manifests, any generated hash list.
+  '''"[^"\s]*(?:/|\.[a-z]{1,5})"\s*:\s*"[0-9a-f]{64}"''',
+  # A quoted UUID is an id (tenants, tokens' ids, fixtures), never a key the kit's stack issues.
+  '''['"`][0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}['"`]''',
+  # Fixtures written before the convention.
+  '''_test_0123456789abcdefghijklmnopqrstuvwxyz''',
+  '''acme_0123456789''',
+  '''rl:auth-email:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08''',
+]
+# Kept because the scan covers history: these files held fixtures from before the shapes above.
+paths = [
+  '''apps/cli/tests/helpers\.ts''',
+  '''apps/cli/tests/names\.test\.ts''',
+  '''packages/kit-cli/tests/cli/helpers\.ts''',
+  '''packages/kit-cli/tests/cli/names\.test\.ts''',
+  '''packages/kit-testkit/src/conformance/platform/limits\.ts''',
+  '''apps/web/tests/kit/conformance/platform/limits\.ts''',
+  '''scripts/lib/kit-packages\.mjs''',
+]
