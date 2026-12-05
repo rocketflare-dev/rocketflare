@@ -9,9 +9,10 @@
  *
  * - U0 PROMISED: every kit unit is listed before any plugin or domain, so a kit unit's hook runs
  *   before any other unit's, whatever the app installs.
- * - U1 PROMISED `onTenantCreated(db, tenant, userId, features)`: once per unit, in list order,
- *   AFTER the tenant committed (the hook reads the tenant and the founder's membership through the
- *   handle it is given); a throw is swallowed — the tenant stands and the next unit still runs.
+ * - U1 PROMISED `onTenantCreated(db, tenant, userId, features, { units })`: once per unit, in
+ *   list order, AFTER the tenant committed (the hook reads the tenant and the founder's membership
+ *   through the handle it is given), handed the units it runs over; a throw is swallowed — the
+ *   tenant stands and the next unit still runs.
  * - U2 PROMISED `onTenantSuspended(db, tenantId, { platform, realtime, logger, units })`: part of
  *   the suspension, after the status write, before every `onTenantStatusChanged`; in list order;
  *   a throw fails the suspension (the status stays written) and no later unit runs. Not called on
@@ -182,10 +183,16 @@ export const describeUnitHooks = conformance(
       const calls = of('onTenantCreated')
       expect(calls.map(c => c.unit)).toEqual(ORDER)
       for (const call of calls) {
-        const [handed, userId, features] = call.args as [Tenant, string, unknown]
+        const [handed, userId, features, host] = call.args as [
+          Tenant,
+          string,
+          unknown,
+          { units: readonly CoreUnit[] },
+        ]
         expect(handed.id).toBe(tenant.id)
         expect(userId).toBe(owner)
         expect(Array.isArray(features)).toBe(true)
+        expect(host.units, 'the hook is handed the units it runs over').toBe(units)
       }
       expect(seen.membership, 'the hook reads the committed founder').toBe('owner')
       expect(await statusOf(tenant.id)).toBe('active')

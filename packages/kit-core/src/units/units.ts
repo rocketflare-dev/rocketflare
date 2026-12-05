@@ -43,6 +43,16 @@ export type CoreUnitKind = 'kit' | 'plugin' | 'domain'
  */
 export type UnitJobHandler = (job: never, ctx: JobContext) => Promise<void>
 
+/**
+ * What a unit's `onTenantCreated` is handed after the features: the app's units, so a unit that
+ * keeps a registry other units fill (`extensions(ctx, key)`) reads it for the new organisation —
+ * the analytics plugin seeds every contributed dashboard template.
+ */
+export interface TenantCreatedContext {
+  /** The app's units, the list the hooks run over (`kit.units`). */
+  readonly units: readonly CoreUnit[]
+}
+
 /** What a unit's `onTenantSuspended` is handed besides the database and the tenant. */
 export interface TenantSuspendedContext {
   /** The request's platform (the kit's agents end idle runs on its `runs`). */
@@ -83,7 +93,8 @@ export interface UnitHooks {
     db: Database,
     tenant: Tenant,
     userId: string,
-    features: readonly string[]
+    features: readonly string[],
+    host: TenantCreatedContext
   ): Promise<void>
   onTenantDeleted?(db: Database, tenantId: string, env: RegisteredBindings): Promise<void>
   onTenantStatusChanged?(

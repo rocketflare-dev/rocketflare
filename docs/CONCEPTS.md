@@ -3526,7 +3526,10 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   import rewritten to a kit package or the package's own subpaths, its manifest without the tree
   keys, and the shared, schema and worker barrel lines naming the package. What it cannot rewrite
   (an engine importing its routes, a member the app writes, a scaffold file reaching a private
-  engine module) is listed by file, line and kind for the author. `pnpm plugin check` reads a
+  engine module) is listed by file, line and kind for the author. The manifest's `dev` paths follow
+  their files into the package (one naming the scaffold is listed), and a library the manifest
+  declares that no file imports (a peer of one it does) stays the package's and the app's.
+  `pnpm plugin check` reads a
   package plugin's server code and contracts from the package. Converting a plugin and installing
   its release record the same surface (`paths`: the package, the scaffold folders that hold files,
   its skills, `docs/plugins/<id>/**` only when that holds files).
@@ -3534,7 +3537,8 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   the dev server and the build is declared in `plugin.json` and read at start-up from every
   installed plugin's manifest by one reader, `packages/kit-tools/src/plugins/plugin-dev.mjs` (`node:fs` and
   `node:path` only), which `vite.config.ts`, `packages/kit-tools/bin/dev-server.mjs`, `packages/kit-tools/src/dev/tunnel-dev.mjs`
-  and `packages/kit-tools/bin/plugin-builds.mjs` all use. Paths are relative to the plugin's directory:
+  and `packages/kit-tools/bin/plugin-builds.mjs` all use. Paths are relative to the plugin's directory
+  (a package's is `packages/plugin-<id>/`, so its files are under `src/`):
   ```json
   "dev": {
     "proxy": ["/site-assets"],
@@ -4328,7 +4332,9 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
 - **Hooks** (`onTenantCreated`, `onTenantDeleted`, `onTenantStatusChanged`, `seed`, `seedDemo`) run
   post-commit, are idempotent, and are try/caught. `onTenantCreated`'s `features` are the new
   organisation's own (the deployment's flags resolved for it), on every path that creates one:
-  sign-up, "create organisation", an admin's approval and IdP-managed tenancy. `seed` runs on EVERY `pnpm seed` (demo or not)
+  sign-up, "create organisation", an admin's approval and IdP-managed tenancy; its last argument,
+  `{ units }`, and the seed hooks' `ctx.units` are the app's units, so a hook that seeds from a
+  registry other units fill reads it with `extensions(ctx, key)`. `seed` runs on EVERY `pnpm seed` (demo or not)
   for reference data a plugin needs to be usable, `seedDemo` only with `--demo`; both get
   `ctx.setFeature(key, enabled?, tenantId?)`, a per-organisation override (unknown key throws), and
   `pnpm seed --feature <key>[=on|off][@<slug>]` writes the same row afterwards

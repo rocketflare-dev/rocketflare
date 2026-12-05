@@ -337,13 +337,13 @@ the CLI command `<id>`; skills `<id>` / `<id>-<what>`; AG-UI CUSTOM events `<id>
   retry). A job whose payload carries a `tenantId` is acked unrun while that tenant is not
   `active` (suspended or deleted), so work that must happen on suspension belongs in
   `onTenantStatusChanged`, not in a job (kit-core's `packages/kit-core/src/jobs/README.md`).
-- **`tools(ctx)`** (the old name `agentTools` still works and draws a `plugin check` warning) is
+- **`tools(ctx)`** (`agentTools`, its old name, is warned by `plugin check`) is
   bound to the caller's `AgentToolContext` (its `AccessScope`: read what the
   REQUESTER may read, never a `tenantId` it chose). A tool that writes is offered on
   `ToolCtx.can('manage', YOUR_SUBJECT)`, never on `scope.bypass`, which is row visibility.
   `ToolCtx.requester` (`{ userId, role, isAdmin, groups, domainRoles? }`, null with nobody behind the run) is
-  the caller's own role and groups, already resolved — scope by it, never query for them. A tool
-  that fetches a URL declares a source rule (`egressGuard: { urlInput: 'url', urlFrom: ['user',
+  already resolved: scope by it, never query for it. `ToolCtx.units` feeds `extensions(ctx, key)`.
+  A tool that fetches a URL declares a source rule (`egressGuard: { urlInput: 'url', urlFrom: ['user',
   '<search tool>'] }`) and the KIT refuses or asks for any URL the person did not write and the
   search did not return; a tool that sends only to a provider the organisation contracted records
   why (`egressAccepted: '<reason>'`). Never check provenance in the handler — the kit's judge is
@@ -403,7 +403,7 @@ the CLI command `<id>`; skills `<id>` / `<id>-<what>`; AG-UI CUSTOM events `<id>
   `seed` runs on every `pnpm seed` (reference data the plugin needs), `seedDemo` only with
   `--demo`; both get a namespaced `demoId` (fixed ids + `onConflictDoNothing`) and
   `setFeature(key, enabled?, tenantId?)` — the per-organisation override that shows a plugin
-  behind its own flag after a plain seed.
+  behind its own flag after a plain seed. `onTenantCreated` and the seed context carry `units`.
 - **`onTenantStatusChanged(db, tenantId, status, env)`** runs after a suspend / reactivate
   (`setTenantSuspended`), each failure logged and swallowed — invalidate anything the plugin
   serves or caches for the tenant outside the auth middleware (public pages, KV, edge caches).

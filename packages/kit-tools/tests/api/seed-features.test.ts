@@ -141,6 +141,7 @@ describe('hooks.seed', () => {
         demoId: key => `${plugin.shared.id}:${key}`,
         log: line => log.push(line),
         setFeature: seedFeatureSetter(db, contracts, seeded.tenant.id, seeded.user.id),
+        units: [],
       }),
       line => log.push(line)
     )

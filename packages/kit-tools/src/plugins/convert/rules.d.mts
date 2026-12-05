@@ -71,6 +71,8 @@ export interface DerivedDependencies {
   /** The scaffold's libraries, by the host package that compiles them. */
   scaffold: Record<string, Record<string, string>>
   ambiguous: { library: string; reason: string; ranges?: string[] }[]
+  /** Libraries the tree manifest declared and no file imports, kept as the package's. */
+  declaredOnly: string[]
 }
 export function deriveDependencies(options: {
   uses: {
@@ -81,7 +83,19 @@ export function deriveDependencies(options: {
   kitPackages: { engine: Set<string>; tests: Set<string> }
   ranges: Map<string, { range: string; from: string }[]>
   typescriptRange?: string | null
+  /** The tree manifest's `dependencies`, by library: the host packages that declared it. */
+  declared?: Map<string, Set<string>>
 }): DerivedDependencies
+/** The `dev` block with its paths moved into the package; what could not move is left. */
+export function remapDevBlock(
+  dev: unknown,
+  options: {
+    id: string
+    byFrom: Map<string, { to?: string | null; role: string }>
+    pkgDir: string
+    file: string
+  }
+): { dev: unknown; left: { file: string; to: string; kind: string; line: number; specifier: string; detail: string }[] }
 export function hostPackageOf(file: string): string | null
 
 export function pluginPackageJson(options: {
