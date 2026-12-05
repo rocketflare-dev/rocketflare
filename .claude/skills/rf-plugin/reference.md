@@ -303,7 +303,9 @@ Field notes, in the order they bite:
   changed upstream, and seeds only an entry the release ADDS, where absent; `remove` leaves them
   all and lists them for you to delete by hand. The surface records them in `hostFiles`, outside
   `paths`. Plugin code imports `apps/web/src/host/<id>/…` as **`@/host/<id>/…`** (its own id
-  only — `tests/config/plugins.test.ts`), through the existing `@/*` alias.
+  only — `tests/config/plugins.test.ts`), through the existing `@/*` alias. A plugin PACKAGE
+  declares both the same way, `from` a folder of the package (`seed/`); only its scaffold may
+  import `@/host/<id>/…`, so the assembly (`server.ts`) hands the engine what it reads there.
 - **`schema.tables`** drives the "generate a migration" step, the isolation-test check and the
   cross-plugin collision check below — so a table missing from it is a table nothing verifies;
   `schema.rlsExcluded` is the plugin's half of `RLS_EXCLUDED_TABLES`, with a reason, for a table

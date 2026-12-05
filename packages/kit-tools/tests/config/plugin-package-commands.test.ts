@@ -821,3 +821,209 @@ describe('plugin export and check (a package)', () => {
     expect(isPackageSource(has(['rocketflare-plugin.json']))).toBe(false)
   })
 })
+
+describe('a package’s Claude Code hooks and host files', () => {
+  const SETTINGS = '.claude/settings.json'
+  const KIT_HOOKS = `${JSON.stringify(
+    { hooks: { Stop: [{ hooks: [{ type: 'command', command: 'node kit-stop.mjs' }] }] } },
+    null,
+    2
+  )}\n`
+  const hook = (timeout: number) => ({
+    command: 'node "$CLAUDE_PROJECT_DIR/.claude/skills/orders/scripts/stale.mjs" --hook',
+    timeout,
+  })
+  const withHooks = (version: string, extra: Record<string, unknown>, files = {}) =>
+    release(version, {
+      'plugin.json': `${JSON.stringify(
+        {
+          id: ID,
+          label: 'Orders',
+          version,
+          scaffold: { assembly: { ui: UI } },
+          skills: ['orders'],
+          ...extra,
+        },
+        null,
+        2
+      )}\n`,
+      'skills/orders/SKILL.md':
+        '---\nname: orders\ndescription: Keep the orders docs in step. Use when they change.\n---\n\n# orders\n',
+      'skills/orders/scripts/stale.mjs': 'process.exit(0)\n',
+      'seed/docs/a.md': '# A\n',
+      'seed/docs/b.md': '# B\n',
+      'seed/data.ts': 'export const DATA = 1\n',
+      ...files,
+    })
+  const HOST = [
+    { path: 'docs/orders', from: 'seed/docs' },
+    { path: 'apps/web/src/host/orders/data.ts', from: 'seed/data.ts' },
+  ]
+  let hooks: PluginRepo
+  beforeAll(() => {
+    hooks = pluginRepo()
+    made.push(hooks.root)
+    hooks.publish(
+      '1.0.0',
+      withHooks('1.0.0', { claudeHooks: { Stop: [hook(30)] }, hostFiles: HOST })
+    )
+    hooks.publish(
+      '1.1.0',
+      withHooks(
+        '1.1.0',
+        {
+          claudeHooks: { Stop: [hook(60)] },
+          hostFiles: [...HOST, { path: 'docs/orders/extra', from: 'seed/extra' }],
+        },
+        { 'seed/docs/a.md': '# A, rewritten\n', 'seed/extra/c.md': '# C\n' }
+      )
+    )
+  })
+  const fetchHooks = (t: SealedTree, version: string) => {
+    const got = fetchPackageRelease({
+      root: t.root,
+      gitDir: hooks.root,
+      ref: `orders-v${version}`,
+      subdir: SUBDIR,
+      id: ID,
+    })
+    if ('problems' in got) throw new Error(got.problems.join('\n'))
+    return readPackageRelease(got, { id: ID, version })
+  }
+
+  it('add seeds where absent and merges the hook; upgrade seeds only a new entry and replaces the hook; remove takes the hook out and leaves the files', () => {
+    const t = app()
+    t.write(SETTINGS, KIT_HOOKS)
+    t.write('docs/orders/b.md', '# B, the developer’s\n')
+    commit(t, 'kit hook, a page of mine')
+
+    const plan = unchanged(t, () =>
+      planPackageAdd({
+        root: t.root,
+        release: fetchHooks(t, '1.0.0'),
+        names,
+        format: identityFormatter,
+        source: { repo: hooks.root, subdir: SUBDIR, version: '1.0.0', commit: null },
+        today: TODAY,
+      })
+    )
+    expect(plan.refusals).toEqual([])
+    expect(plan.hostFiles).toEqual([
+      { path: 'apps/web/src/host/orders/data.ts', state: 'seeded' },
+      { path: 'docs/orders/a.md', state: 'seeded' },
+      { path: 'docs/orders/b.md', state: 'kept' },
+    ])
+    expect(plan.claudeHooks?.added).toEqual([{ event: 'Stop', ...hook(30) }])
+    const text = renderPackagePlan(plan).join('\n')
+    expect(text).toContain('Claude Code hooks (.claude/settings.json')
+    expect(text).toContain('kept    docs/orders/b.md')
+    expect(apply(t, plan).exitCode).toBe(0)
+    expect(read(t, 'docs/orders/a.md')).toBe('# A\n')
+    expect(read(t, 'docs/orders/b.md')).toBe('# B, the developer’s\n')
+    expect(read(t, 'apps/web/src/host/orders/data.ts')).toBe('export const DATA = 1\n')
+    expect(read(t, '.claude/skills/orders/scripts/stale.mjs')).toBe('process.exit(0)\n')
+    const stops = JSON.parse(read(t, SETTINGS)).hooks.Stop
+    expect(stops).toHaveLength(2)
+    expect(stops[0].hooks[0].command).toBe('node kit-stop.mjs')
+    expect(stops[1].hooks[0]).toMatchObject({ command: hook(30).command, timeout: 30 })
+    const surface = JSON.parse(read(t, '.rocketflare.json')).surfaces[0]
+    expect(surface.hostFiles).toEqual([
+      'docs/orders',
+      'docs/orders/**',
+      'apps/web/src/host/orders/data.ts',
+      'apps/web/src/host/orders/data.ts/**',
+    ])
+    expect(surface.paths.some((p: string) => p.startsWith('docs/orders'))).toBe(false)
+    commit(t, 'add orders')
+
+    // The developer rewrites a seeded page; the release rewrites its seed and adds an entry.
+    t.write('docs/orders/a.md', '# A, mine now\n')
+    commit(t, 'my page')
+    const installed = installedPackage(t.root, ID)
+    if ('error' in installed) throw new Error(installed.error)
+    const up = unchanged(t, () =>
+      planPackageUpgrade({
+        root: t.root,
+        id: ID,
+        installed,
+        target: fetchHooks(t, '1.1.0'),
+        names,
+        format: identityFormatter,
+        verify: verifyTree(t.root),
+        kitManifest: JSON.parse(read(t, '.rocketflare.json')),
+        today: TODAY,
+        source: { repo: hooks.root, commit: hooks.git('rev-parse', 'orders-v1.1.0').trim() },
+      })
+    )
+    expect(up.refusals).toEqual([])
+    expect(up.hostFiles).toEqual([{ path: 'docs/orders/extra/c.md', state: 'seeded' }])
+    expect(up.claudeHooks?.removed).toEqual([{ event: 'Stop', ...hook(30) }])
+    expect(up.claudeHooks?.added).toEqual([{ event: 'Stop', ...hook(60) }])
+    expect(apply(t, up).exitCode).toBe(0)
+    expect(read(t, 'docs/orders/a.md')).toBe('# A, mine now\n')
+    expect(read(t, 'docs/orders/extra/c.md')).toBe('# C\n')
+    expect(JSON.parse(read(t, SETTINGS)).hooks.Stop[1].hooks[0].timeout).toBe(60)
+    commit(t, 'upgrade orders')
+
+    const gone = unchanged(t, () => planRemove(t, true))
+    expect(gone.refusals).toEqual([])
+    expect(gone.hostFiles).toEqual([
+      { path: 'docs/orders', state: 'left' },
+      { path: 'apps/web/src/host/orders/data.ts', state: 'left' },
+      { path: 'docs/orders/extra', state: 'left' },
+    ])
+    expect(apply(t, gone).exitCode).toBe(0)
+    expect(read(t, SETTINGS)).toBe(KIT_HOOKS)
+    expect(read(t, 'docs/orders/a.md')).toBe('# A, mine now\n')
+    expect(read(t, 'apps/web/src/host/orders/data.ts')).toBe('export const DATA = 1\n')
+  })
+
+  it('refuses a hook whose script the package does not ship, and a host file seeded from its code', () => {
+    const t = app()
+    for (const [manifest, said] of [
+      [
+        {
+          claudeHooks: {
+            Stop: [
+              { command: 'node "$CLAUDE_PROJECT_DIR/.claude/skills/orders/scripts/gone.mjs"' },
+            ],
+          },
+        },
+        'claudeHooks.Stop runs skills/orders/scripts/gone.mjs, which the package does not ship',
+      ],
+      [
+        { hostFiles: [{ path: 'apps/web/src/host/orders/server.ts', from: 'src/server.ts' }] },
+        'hostFiles from "src/server.ts" is the package\'s own code or manifest, not content it seeds',
+      ],
+      [
+        { hostFiles: [{ path: 'docs/orders', from: 'seed/none' }] },
+        'hostFiles from "seed/none" matches no file the package ships',
+      ],
+      [{ hostFiles: [{ path: 'apps/web/src/kit.ts', from: 'seed/data.ts' }] }, 'is outside'],
+    ] as const) {
+      const bad = pluginRepo()
+      made.push(bad.root)
+      bad.publish('1.0.0', withHooks('1.0.0', manifest))
+      const got = fetchPackageRelease({
+        root: t.root,
+        gitDir: bad.root,
+        ref: 'orders-v1.0.0',
+        subdir: SUBDIR,
+        id: ID,
+      })
+      if ('problems' in got) throw new Error(got.problems.join('\n'))
+      const plan = unchanged(t, () =>
+        planPackageAdd({
+          root: t.root,
+          release: readPackageRelease(got, { id: ID, version: '1.0.0' }),
+          names,
+          format: identityFormatter,
+          source: { repo: bad.root, subdir: SUBDIR, version: '1.0.0', commit: null },
+          today: TODAY,
+        })
+      )
+      expect(plan.refusals[0]?.code).toBe('manifest')
+      expect(plan.refusals[0]?.details.join('\n')).toContain(said)
+    }
+  })
+})

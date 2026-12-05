@@ -25,7 +25,13 @@ import {
   specifierLiterals,
   namedSpecifierText as specifierText,
 } from '../../repository/specifiers.mjs'
-import { BARRELS, barrelExportName, barrelTarget, hasBarrelLine } from '../internal/plugin-lib.mjs'
+import {
+  BARRELS,
+  barrelExportName,
+  barrelTarget,
+  hasBarrelLine,
+  pluginHostFiles,
+} from '../internal/plugin-lib.mjs'
 import {
   APP_WRITTEN_MEMBERS,
   DECLARED_PACKAGE_ENTRIES,
@@ -924,6 +930,20 @@ export function planConvert(root, id, { scope = DEFAULT_SCOPE, version = null } 
           detail: `imports \`${h.unit}\` with other names from ${from}: import it from ${h.file}`,
         })
     }
+  }
+
+  // 7b. Host files: the package seeds each from its own `from`, which the host never held (it
+  // holds the seeded copies, now the app's): the author copies the seeds in from the plugin's repository.
+  for (const e of pluginHostFiles(manifest)) {
+    if (packageFiles.some(f => f === e.from || f.startsWith(`${e.from}/`))) continue
+    left.push({
+      file: anchor,
+      to: `${pkgDir}/plugin.json`,
+      kind: 'host-seed',
+      line: 1,
+      specifier: e.from,
+      detail: `hostFiles seeds ${e.path} from ${e.from}: copy ${e.from} from the plugin's repository into ${pkgDir}/${e.from}`,
+    })
   }
 
   // 8. In the kit, the tsconfigs that include every package's tests gain the plugin packages'

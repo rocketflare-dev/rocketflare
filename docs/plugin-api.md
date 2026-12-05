@@ -57,7 +57,8 @@ files: read a merged value (the app's job types, flags or agents) from the conte
   plugin's entries are found again. Replaced on upgrade, removed exactly on remove.
 - **`hostFiles`** — `[{ "path", "from" }]`, a file or a directory seeded into `docs/<id>/`,
   `apps/web/public/<id>/` or `apps/web/src/host/<id>/` only where absent. Never touched by
-  upgrade, left in place by remove.
+  upgrade, left in place by remove. In a plugin package `from` is a package path (a `seed/`
+  folder), and only the scaffold imports `@/host/<id>/*`: the assembly hands it to the engine.
 - **`dev`** and **`appOwned`** — the dev wiring the kit reads from the manifest (proxy
   prefixes, aliases, site hosts, dev and build processes; `docs/CONCEPTS.md` §16; `coreEdits` is
   refused), and paths inside the plugin's own roots that the developer owns

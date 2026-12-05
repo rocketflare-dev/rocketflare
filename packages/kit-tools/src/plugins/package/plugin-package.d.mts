@@ -100,6 +100,15 @@ export interface PackagePlan {
   package: any
   scaffold: Record<string, any[]>
   barrels: { path: string; lines: string[]; removed: string[] }[]
+  /** The host files (`hostFiles`): `seeded` where absent, `kept` (already there) or `left` (remove). */
+  hostFiles: { path: string; state: 'seeded' | 'kept' | 'left' }[]
+  /** The Claude Code hooks the plan adds and removes in `.claude/settings.json`, or null. */
+  claudeHooks: {
+    added: { event: string; matcher?: string; command: string; timeout?: number }[]
+    removed: { event: string; matcher?: string; command: string; timeout?: number }[]
+    created: boolean
+    deleted: boolean
+  } | null
   dependencies: { path: string; dependency: string; add: boolean }[]
   records: { path: string; what: string }[]
   tables: string[]
@@ -151,6 +160,7 @@ export function planPackageUpgrade(input: {
   /** Scratch space for the three-way merges (a temporary folder by default). */
   scratch?: string
   heldBase?: HeldBaseReader
+  installedIds?: readonly string[]
 }): PackagePlan
 export function heldReleaseEntry(
   release: PackageRelease | null | undefined,
@@ -167,6 +177,7 @@ export function planPackageRemove(input: {
   kitManifest?: any
   recordsFile?: string
   sidecar?: string | null
+  installedIds?: readonly string[]
 }): PackagePlan
 export function renderPackagePlan(
   plan: PackagePlan,
