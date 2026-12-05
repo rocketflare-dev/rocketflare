@@ -2132,6 +2132,7 @@
       "sourceFromFact": { "hash": "a168f86ad10b", "refs": ["ProvenanceSource"] },
       "sourceTypeIcon": "4798553a42f3",
       "timeAgo": "65dd02230e49",
+      "useAgentContracts": { "hash": "f76f001621b0", "refs": ["kit-ui/./kit-ui#UiContracts"] },
       "useAuth": { "hash": "ff2b4c2b046b", "refs": ["kit-ui/./hooks/useAuth#AuthContextValue"] },
       "useFeature": { "hash": "3dd9b8198800", "refs": ["@rocketflare/kit-contracts/registry/features#FeatureName"] },
       "useGroupTypes": "1ae97a43b775",

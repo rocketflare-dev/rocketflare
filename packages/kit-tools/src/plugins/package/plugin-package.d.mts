@@ -199,6 +199,12 @@ export function exportPackage(
     release?: boolean
   }
 ): { pluginJson: Record<string, unknown>; release: any; changed: string[] }
+/** Each record of the surface anchored at `anchor` whose `source.version` is not `version`, fixed. */
+export function surfaceVersionEdits(input: {
+  anchor: string
+  version: unknown
+  files: readonly string[]
+}): { file: string; raw: any }[]
 export interface PackageFinding {
   severity: 'fail' | 'warn'
   key: string

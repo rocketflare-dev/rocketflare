@@ -159,5 +159,15 @@ export { useRoleLabel } from '@rocketflare/kit-ui/hooks/useRoleLabel'
 export function useRoleContracts(): UiContracts['roles'] {
   return useContracts().roles
 }
+/**
+ * The app's agent contracts, composed over every unit's agent keys: what a page parses an agent
+ * run with (`agentRunSchema`, `agentRunWithEventsSchema`, `createAgentRunResponseSchema`, …) when
+ * it calls the kit's `/api/agents/runs` routes itself. A plugin cannot import the app's composed
+ * schemas; its types (`AgentRun`, `AgentRunWithEvents`) are the registered app's, from
+ * `@rocketflare/kit-contracts/registry/agents`.
+ */
+export function useAgentContracts(): UiContracts['agents'] {
+  return useContracts().agents
+}
 /** A page may also want the wiring vocabulary — a guard on a sub-route, say. */
 export type { NavGuard } from './ui-wiring'

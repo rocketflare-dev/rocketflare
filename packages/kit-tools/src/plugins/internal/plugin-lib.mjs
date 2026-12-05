@@ -22,7 +22,7 @@ import { kitFile } from '../../repository/kit-files.mjs'
 import { repoPathProblem } from '../../repository/repo-paths.mjs'
 import { KIT } from '../../setup/internal/rename-lib.mjs'
 import { compareVersions, fragmentsDir, isVendored } from '../../upgrade/internal/upgrade-lib.mjs'
-import { packagePluginRoots } from '../convert/places.mjs'
+import { packagePluginRoots, pluginPackageDir } from '../convert/places.mjs'
 import { pluginDevProblems } from '../plugin-dev.mjs'
 import { shapeExceptionProblems } from '../plugin-shape.mjs'
 import { assemblyOf, sortManifestProblems } from '../plugin-sort.mjs'
@@ -4399,9 +4399,11 @@ export function declaredToolEgress(source, constants = new Map()) {
 /**
  * The `defineTool({ … })` declarations of each unit, read from its own source tree — the static
  * half the gate unions with the value check (`apps/web/tests/config/tool-egress.test.ts`), the
- * same read `pnpm plugin check` makes over the plugins. A plugin's tree is
+ * same read `pnpm plugin check` makes over the plugins. A tree plugin's tree is
  * `apps/web/src/plugins/<id>/` and a domain's `apps/web/src/<id>/`, each with its contracts under
- * `packages/shared/src/…` for the name constants; tests are never read.
+ * `packages/shared/src/…` for the name constants. A plugin package (`packages/plugin-<id>/`, its
+ * `plugin.json` beside the package) is read from its engine, `src/`, with its contracts at
+ * `src/contracts/`, and its scaffold in the app as well. Tests are never read.
  *
  * @param {string} root the repository root
  * @param {readonly { kind: string, id: string }[]} units
@@ -4434,11 +4436,14 @@ export function unitToolDeclarations(root, units) {
       unit.kind === 'plugin'
         ? `packages/shared/src/plugins/${unit.id}`
         : `packages/shared/src/${unit.id}`
-    const sources = list(tree).map(file => ({
+    const pkg = unit.kind === 'plugin' ? pluginPackageDir(unit.id) : null
+    const packaged = pkg !== null && fs.existsSync(path.join(root, pkg, 'plugin.json'))
+    const trees = packaged ? [`${pkg}/src`, tree] : [tree]
+    const sources = trees.flatMap(list).map(file => ({
       file,
       text: fs.readFileSync(path.join(root, file), 'utf8'),
     }))
-    const sharedText = list(shared)
+    const sharedText = [...list(shared), ...(packaged ? list(`${pkg}/src/contracts`) : [])]
       .map(file => fs.readFileSync(path.join(root, file), 'utf8'))
       .join('\n')
     const constants = stringConstants([sharedText, ...sources.map(x => x.text)].join('\n'))

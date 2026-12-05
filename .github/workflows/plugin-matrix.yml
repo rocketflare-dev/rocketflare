@@ -114,9 +114,11 @@ jobs:
           ref: ${{ env.TOOLS_REF }}
           path: tools
           persist-credentials: false
-          # Two FILES, so not cone mode (which takes directories).
+          # Files, so not cone mode (which takes directories). The script imports isEntry from
+          # repo-paths.mjs: without it every run fails with ERR_MODULE_NOT_FOUND.
           sparse-checkout: |
             /scripts/plugin-matrix.mjs
+            /packages/kit-tools/src/repository/repo-paths.mjs
             /.nvmrc
           sparse-checkout-cone-mode: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -173,9 +175,11 @@ jobs:
           ref: ${{ env.TOOLS_REF }}
           path: tools
           persist-credentials: false
-          # Two FILES, so not cone mode (which takes directories).
+          # Files, so not cone mode (which takes directories). The script imports isEntry from
+          # repo-paths.mjs: without it every run fails with ERR_MODULE_NOT_FOUND.
           sparse-checkout: |
             /scripts/plugin-matrix.mjs
+            /packages/kit-tools/src/repository/repo-paths.mjs
             /.nvmrc
           sparse-checkout-cone-mode: false
       # --depth 2: the kit's suite resolves HEAD~1 in places (plugin-ci.yml says why).
@@ -301,9 +305,11 @@ jobs:
           ref: ${{ env.TOOLS_REF }}
           path: tools
           persist-credentials: false
-          # Two FILES, so not cone mode (which takes directories).
+          # Files, so not cone mode (which takes directories). The script imports isEntry from
+          # repo-paths.mjs: without it every run fails with ERR_MODULE_NOT_FOUND.
           sparse-checkout: |
             /scripts/plugin-matrix.mjs
+            /packages/kit-tools/src/repository/repo-paths.mjs
             /.nvmrc
           sparse-checkout-cone-mode: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2

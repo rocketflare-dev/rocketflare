@@ -45,7 +45,7 @@ export const STEP_OVERRIDES = {
     skip: 'the local runner starts the shared test servers before any job',
   },
   'ci.yml#gate#gitleaks': {
-    run: 'gitleaks git --redact --exit-code 1 --verbose .',
+    run: 'gitleaks git --redact --exit-code 1 --verbose --log-opts="--full-history HEAD" .',
     requires: 'gitleaks',
     why: 'CI downloads and checksums the Linux binary; locally the gitleaks on PATH',
   },

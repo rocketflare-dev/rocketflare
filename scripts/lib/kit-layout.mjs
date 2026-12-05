@@ -1213,6 +1213,9 @@ export const LAYOUT = Object.freeze({
       'plugins/convert/plan.mjs':
         '`pnpm plugin convert`’s plan and its writes: every import resolved and rewritten or left for the author by kind, all checked before the first write',
       'plugins/convert/plan.d.mts': 'with its module',
+      'plugins/convert/assembly.mjs':
+        '`plugin convert` writes the assembly files (`server.ts` with `withRoutes`, `ui.ts` with `withPages`) from the tree plugin’s mounts',
+      'plugins/convert/assembly.d.mts': 'with its module',
     },
   },
 
