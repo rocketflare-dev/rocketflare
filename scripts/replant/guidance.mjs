@@ -24,11 +24,7 @@
  */
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
-import {
-  blocksOf,
-  frontmatterOf,
-  separate,
-} from '../../packages/kit-tools/src/upgrade/guidance-split.mjs'
+import { blocksOf, frontmatterOf } from '../../packages/kit-tools/src/upgrade/guidance-split.mjs'
 import { isGuidancePath, itemId } from './classify.mjs'
 import { consoleIo, EXIT, parseArgs } from './common.mjs'
 import {
@@ -44,6 +40,7 @@ import {
   rewritePaths,
   rulePaths,
   SIZE_LIMIT,
+  separateNormalised,
   sizeProposal,
   sizeReport,
 } from './guidance-lib.mjs'
@@ -124,6 +121,7 @@ export async function planGuidance({ wt, state, report, plant, kit, inventoryDir
   const items = []
   const counts = { identical: 0, neverAdded: 0, noOwnText: 0 }
   const rewriteAll = text => rewritePaths(text, roots, lookup)
+  const appDomains = [state.copy?.app?.domain].filter(Boolean)
 
   for (const f of report.files) {
     const cls = f.class
@@ -150,9 +148,10 @@ export async function planGuidance({ wt, state, report, plant, kit, inventoryDir
       }
       const copyText = blobText(wt, f.evidence?.copyOid) ?? ''
       const rels = kit.releaseTexts(f.path)
-      const s = separate(
+      const s = separateNormalised(
         copyText,
-        rels.map(r => r.text)
+        rels.map(r => r.text),
+        { domains: appDomains }
       )
       const rewrites = []
       const stale = []

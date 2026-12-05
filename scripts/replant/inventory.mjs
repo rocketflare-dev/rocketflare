@@ -26,7 +26,7 @@
 import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { appFileFor, separate } from '../../packages/kit-tools/src/upgrade/guidance-split.mjs'
+import { appFileFor } from '../../packages/kit-tools/src/upgrade/guidance-split.mjs'
 import { createFilePatch } from '../../packages/kit-tools/src/upgrade/unified-diff.mjs'
 import {
   CLASSES,
@@ -64,6 +64,7 @@ import {
   tryGit,
   workingStatus,
 } from './git-read.mjs'
+import { separateNormalised } from './guidance-lib.mjs'
 import {
   createFormatter,
   loadPinRename,
@@ -669,7 +670,12 @@ export async function takeInventory(options) {
     }
 
     // ---- guidance: the copy's own text, against every kit release up to the pin
-    splitGuidance(guidanceFiles, { kitDir, pin, translate })
+    splitGuidance(guidanceFiles, {
+      kitDir,
+      pin,
+      translate,
+      domains: [names.domain].filter(Boolean),
+    })
 
     // ---- kit files the copy does not have
     const surfaces = pinManifest.surfaces ?? []
@@ -883,7 +889,7 @@ function pluginRecord(p, plugin, entry, up, c) {
 }
 
 /** Guidance split, in place: each record gains `guidance: { appChars, editedChars, kitBlocks, … }`. */
-function splitGuidance(items, { kitDir, pin, translate }) {
+function splitGuidance(items, { kitDir, pin, translate, domains = [] }) {
   if (items.length === 0) return
   const tags = releaseTags(kitDir).filter(
     t => pin.version === null || compareVersions(t, pin.version) <= 0
@@ -898,7 +904,7 @@ function splitGuidance(items, { kitDir, pin, translate }) {
       .map(r => blobs.get(`${r}:${rec.path}`))
       .filter(Boolean)
       .map(b => translate(rec.path, b.toString('utf8')))
-    const s = separate(copyText ?? '', kitTexts)
+    const s = separateNormalised(copyText ?? '', kitTexts, { domains })
     const chars = blocks => blocks.reduce((n, b) => n + b.text.length, 0)
     rec.guidance = {
       releases: kitTexts.length,

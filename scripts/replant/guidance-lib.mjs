@@ -33,6 +33,7 @@ import {
   blocksOf,
   frontmatterOf,
   KIT_IMPORT,
+  separate,
 } from '../../packages/kit-tools/src/upgrade/guidance-split.mjs'
 
 /** The per-file cap Claude Code reads whole (`rf-agent-docs`' `onDemandChars`). */
@@ -102,6 +103,57 @@ export function ownGuidanceHome(p, { has }) {
 }
 
 // ---- resemblance -------------------------------------------------------------------------------
+
+const escapeRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+/**
+ * A guidance text with what differs between one app and the kit for no reason of the app's own
+ * made equal, for comparing only (never written): a port (`:5633`, `on 5633`, `port 5633`) and the
+ * app's domain and its hosts. The pilot's "resembles the kit's" blocks were ~60% the kit's text
+ * with the app's test port or domain in it. Never changes a line count, so blocks keep their order.
+ */
+export function normaliseForCompare(text, { domains = [] } = {}) {
+  let out = text
+    .replace(/(localhost|127\.0\.0\.1):\d{2,5}\b/g, '$1:<port>')
+    .replace(/(^|[\s(`'"])(:)\d{4,5}\b/g, '$1$2<port>')
+    .replace(/\b(on|port|ports|host port) \d{4,5}\b/gi, '$1 <port>')
+  for (const d of domains.filter(Boolean)) {
+    out = out.replace(
+      new RegExp(`(?<![\\w-])(?:[\\w-]+\\.)*${escapeRe(d)}(?![\\w-])`, 'g'),
+      '<domain>'
+    )
+  }
+  return out
+}
+
+/**
+ * `separate` (the kit's guidance split) over normalised texts (`normaliseForCompare`), answered
+ * with the copy's own blocks: a block that differs from a kit release's only by a port or the
+ * app's domain counts as the kit's. `{ app, edited, kit }` like `separate`.
+ */
+export function separateNormalised(local, kitTexts, options = {}) {
+  const n = t => normaliseForCompare(t, options)
+  const s = separate(
+    n(local),
+    kitTexts.map(t => (typeof t === 'string' ? n(t) : t))
+  )
+  const normal = blocksOf(n(local))
+  const original = blocksOf(local)
+  if (normal.length !== original.length) return separate(local, kitTexts)
+  const out = { app: [], edited: [], kit: s.kit }
+  let ai = 0
+  let ei = 0
+  for (let i = 0; i < normal.length; i++) {
+    if (ai < s.app.length && s.app[ai].text === normal[i].text) {
+      out.app.push(original[i])
+      ai += 1
+    } else if (ei < s.edited.length && s.edited[ei].text === normal[i].text) {
+      out.edited.push(original[i])
+      ei += 1
+    }
+  }
+  return out
+}
 
 const norm = s => s.replace(/\s+/g, ' ').trim()
 const words = s => new Set(s.toLowerCase().match(/[a-z0-9_]+/g) ?? [])

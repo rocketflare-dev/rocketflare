@@ -23,6 +23,7 @@ import {
   rewritePaths,
   ruleGlob,
   rulePaths,
+  separateNormalised,
   sizeProposal,
   sizeReport,
 } from '../../../../scripts/replant/guidance-lib.mjs'
@@ -491,6 +492,17 @@ describe('the rules, alone', () => {
     expect(e.other).toEqual(['changed: members › counts'])
     expect(e.text).toBe(`import { describe, expect, it } from 'vitest'\n\n${INVOICES_BLOCK}`)
     expect(extractedPathOf('apps/web/tests/ui/x.test.tsx')).toBe('apps/web/tests/ui/x.app.test.tsx')
+  })
+
+  it("counts a block that differs from the kit's only by a port or the app's domain as the kit's", () => {
+    const kit =
+      'Tests run on **real Postgres** on 5433, shared at :5433.\n\nMail goes from no-reply@acme.example.\n'
+    const copy =
+      'Tests run on **real Postgres** on 5633, shared at :5633.\n\nMail goes from no-reply@mail.acme.example.\n\nAcme bills in GBP.\n'
+    const s = separateNormalised(copy, [kit], { domains: ['acme.example'] })
+    expect(s.kit).toBe(2)
+    expect(s.edited).toEqual([])
+    expect(s.app.map(b => b.text)).toEqual(['Acme bills in GBP.'])
   })
 
   it("proposes a section's home only where its CLAUDE.md loads: a subfolder, never docs/", () => {
