@@ -141,7 +141,7 @@ export function fixtureRegistrySource(ts, fileName, text, repoRoot) {
  */
 export function createProgram(
   ts,
-  { configPath, repoRoot, roots = [], registry = 'app', files, cache }
+  { configPath, repoRoot, roots = [], registry = 'app', files, cache, skipRoot }
 ) {
   let options
   let rootNames
@@ -156,7 +156,7 @@ export function createProgram(
       configPath
     )
     options = parsed.options
-    rootNames = parsed.fileNames
+    rootNames = skipRoot ? parsed.fileNames.filter(f => !skipRoot(f)) : parsed.fileNames
   } else {
     options = {
       target: ts.ScriptTarget.ES2022,

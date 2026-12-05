@@ -30,6 +30,8 @@ export interface ProgramOptions {
   cache?: Map<string, ts.SourceFile | undefined>
   /** Sources in memory, by path (absolute, or relative to the working directory). */
   files?: Record<string, string>
+  /** A root file of the config left out of the program (a file it imports still loads). */
+  skipRoot?: (fileName: string) => boolean
 }
 export function createProgram(ts: TypeScript, options: ProgramOptions): ts.Program
 
