@@ -3,8 +3,8 @@
   "status": "plan",
   "from": "1.0.0",
   "to": "1.0.1",
-  "commit": "a2984bb8de212e6be784125453620d3a767195fc",
-  "fromCommit": "0ed188092e4e8336b416e2eef06e763f2cd96ab7",
+  "commit": "e1d46d4ba80c7789d08a8f1dfac2dd259b43a1ef",
+  "fromCommit": "c59bad93add7b78d95f86b302cd63029d9a92131",
   "source": {
     "repo": "/tmp/rf-upkit",
     "override": false
@@ -22,6 +22,7 @@
     "deletedByApp": [],
     "keptRemovedByKit": [],
     "appFileThere": [],
+    "heldBaseMissing": [],
     "warnings": []
   },
   "held": {},
@@ -59,6 +60,7 @@
     "migrations": [],
     "generated": [],
     "destructive": [],
+    "review": [],
     "prompts": []
   },
   "exportChanges": [],
@@ -72,8 +74,8 @@
     },
     {
       "id": "format",
-      "cmd": "biome",
-      "args": ["check", "--write"],
+      "cmd": "node",
+      "args": ["packages/kit-tools/bin/upgrade.mjs", "--format-written", "apps/web/src/home.ts"],
       "files": ["apps/web/src/home.ts"],
       "internal": true,
       "why": "the 1 scaffold file the upgrade wrote, formatted by the Biome and biome.json the install left (the release's), and recorded in the lock as formatted"

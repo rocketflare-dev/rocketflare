@@ -376,7 +376,7 @@ function installed(): SealedTree {
 }
 
 describe('plugin upgrade (a package)', () => {
-  it('the cycle: a changed scaffold file left, a new one added, a patch carried, then removed', () => {
+  it('the cycle: a changed scaffold file left, a new one added, a patched file merged, then removed', () => {
     const t = installed()
     // The app edits its scaffold file, and patches one engine line through kit:own.
     t.write(UI, `${read(t, UI)}export const mine = true\n`)
@@ -401,7 +401,10 @@ describe('plugin upgrade (a package)', () => {
     expect(plan.status).toBe('plan')
     expect(plan.from).toBe('1.0.0')
     expect(plan.to).toBe('1.0.1')
-    expect(plan.package.patched.files).toEqual([`${PKG}/src/server.ts`])
+    // The patch is not re-applied: the patched file is the app's edit, merged like any other.
+    expect(plan.package.patched).toBeNull()
+    expect(plan.warnings.join('\n')).toContain('no longer re-applied')
+    expect(plan.package.merged.map((m: any) => m.path)).toEqual([`${PKG}/src/server.ts`])
     expect(plan.scaffold.changedByApp.map((f: any) => f.path)).toEqual([UI])
     expect(plan.scaffold.added).toEqual([{ path: EXTRA }])
     expect(apply(t, plan).exitCode).toBe(0)
@@ -413,7 +416,7 @@ describe('plugin upgrade (a package)', () => {
     expect(read(t, EXTRA)).toBe('export const extra = 1\n')
     const row = JSON.parse(read(t, LOCK_FILE)).plugins.orders
     expect(row.version).toBe('1.0.1')
-    expect(row.patched).toMatch(/^[0-9a-f]{64}$/)
+    expect(row.patched).toBeUndefined()
     expect(Object.keys(row.scaffold).sort()).toEqual([EXTRA, UI].sort())
     expect(verifyTree(t.root).status).toBe('clean')
     const surface = JSON.parse(read(t, '.rocketflare.json')).surfaces[0]
@@ -421,11 +424,10 @@ describe('plugin upgrade (a package)', () => {
     expect(surface.history).toHaveLength(1)
     commit(t, 'upgrade')
 
-    // A 1.0.2 that rewrites the patched line: not refused. The patch cannot be carried, so the
-    // file is merged; both changed the line, so the app's file is held (planned, not applied).
+    // A 1.0.2 that rewrites the patched line: not refused. Both changed the line, so the app's
+    // file is held (planned, not applied).
     const broken = unchanged(t, () => planUp(t, '1.0.2'))
     expect(broken.status).toBe('plan')
-    expect(broken.warnings.join('\n')).toContain('does not apply')
     expect(broken.package.held.map((h: any) => h.path)).toEqual([`${PKG}/src/server.ts`])
     expect(broken.held).toEqual({ [`${PKG}/src/server.ts`]: { base: '1.0.1', reason: '' } })
 

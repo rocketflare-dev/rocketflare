@@ -153,7 +153,10 @@ kept, then scaffold diffs, then the rest. The sections that matter most:
   `.rocketflare.lock.json` `held` with the release it was merged from. Each names the merge with
   its conflict markers (`.upgrade/<version>/diffs/<path>.conflict`) and the kit's diff. A file
   held at an earlier upgrade is listed too: it is merged from its recorded release every time, so
-  every change it missed is offered again (step 4).
+  every change it missed is offered again (step 4). A `held-base-missing` item is a held file
+  whose recorded release could not be read: it was not merged at all and its record kept its old
+  base. Make that release readable (fetch its tag, or `--repo` a clone that has it) and upgrade
+  again, or merge it by hand from the two releases' files and remove its record.
 
 - **Files that run code: read this section before you apply.** It comes first in the plan's
   output and the report (and is `runsCode` in `report.json`); it is absent when the list is
@@ -165,10 +168,10 @@ kept, then scaffold diffs, then the rest. The sections that matter most:
   workflow at the next push): open each with the person in `.upgrade/<version>/tree/` and say what
   it will run. One *left alone* keeps the app's; its diff is the kit's change.
 
-- **Kit packages** and **Patches re-applied**. A file the app had not changed is the release's;
-  one it changed was merged with the release's change (listed as merged). A patch is carried
-  across when it applies (a hunk is never searched for: it follows the release's own edits); when
-  it does not, the package's files were merged instead and the patch file was left as it was.
+- **Kit packages** and **Patched packages**. A file the app had not changed is the release's;
+  one it changed was merged with the release's change (listed as merged). A saved patch is not
+  re-applied: the app's files already hold it, so they are merged like any other edit, and the
+  patch file is left as it was (it no longer describes the package).
 - **Scaffold files replaced / added / removed**: files the app never changed. Nothing to do.
 - **Scaffold files the app changed (left alone)**, **the app's own since birth**, **the app
   deleted**, **Ejected packages** and **Copied-out files whose original changed**: each names a
@@ -239,6 +242,10 @@ table or column it cannot tell created from renamed) and wrote nothing: run `pnp
 a terminal and answer it with the person. A `migration-destructive` item names a statement of the
 new migration that is not plainly additive (a drop, a rename, a type change): read it with the
 person; a rename drizzle-kit wrote as a drop and an add loses data, so regenerate it as a rename.
+A `migration-review` item is additive but changes who sees or may write what, or writes rows (a
+`CREATE POLICY`, `USING (true)` above all; a rule, a trigger, a `GRANT`, an `INSERT`, a `dblink`
+call): read it with the person. A `format-failed` item means the release's Biome did not run over
+the scaffold files the upgrade wrote: fix what it names, then run the item's `command`.
 Read the generated `apps/web/migrations/*_kit-<version>.sql` with the person, then:
 
 ```

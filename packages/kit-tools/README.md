@@ -323,10 +323,10 @@ usage.
    release's `release.json`) at every later upgrade, so each change it missed is offered again;
    its record goes when it takes a release cleanly, and its `reason` is the agent's to fill. A file
    new in the release where the app has its own is kept (the release's beside the report); a file
-   the release removes is deleted only when the app left it untouched. Patched packages: the patch
-   carried across and saved again when it applies (each hunk follows the release's own edit of
-   the file, `applyFilePatchAcross`, never searched for); when it does not, the files are merged
-   as above and the patch file is left as it was. Ejected: untouched, the kit's diff written.
+   the release removes is deleted only when the app left it untouched. A held file whose recorded
+   base cannot be read is not merged: the app's file and its record stay, and the report lists a
+   `held-base-missing` item. Patched packages: the patch is not re-applied; the app's files
+   already hold it, so they are merged as above and the patch file is left as it was. Ejected: untouched, the kit's diff written.
    Copied out: the original's change written as a diff. A package the release removes goes file
    by file, keeping what the app changed. Scaffold: a file whose bytes hash as the lock says (the tiers
    entries and the recorded `overrides` read out) and that the base release, rendered into the
@@ -415,7 +415,7 @@ JSON's fields (added to, never renamed).
 `rocketflare-plugin.json`) to `src/plugins/package/plugin-package.mjs`; a plugin copied as files
 keeps the bin's own path. The library reuses the upgrader's pieces rather than copying them:
 `extractTree` (with `prefix`/`into`, the plugin's folder laid out as the app holds it),
-`verifyReleaseTree` (with the plugin's reader, and `docs/upgrades/` ignored), `patchTarget`,
+`verifyReleaseTree` (with the plugin's reader, and `docs/upgrades/` ignored), `decidePackageFiles`,
 `writeProblem`/`notWritable`/`ignoredWrites`, `writeEntry`, `runsCodeEntry`, `pluginLockRow` (with
 the scaffold as born) and `lockTextWithPlugin`.
 

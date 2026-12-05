@@ -137,6 +137,8 @@ export interface UpgradePlan {
     generated: { path: string }[]
     /** Their statements that are not plainly additive (`destructive-sql.mjs`). */
     destructive: { path: string; line: number; text: string; kind: string; why: string }[]
+    /** Their additive statements a person should still read (`reviewStatements`). */
+    review?: { path: string; line: number; text: string; kind: string; why: string }[]
     /** A question `drizzle-kit generate` stopped on, or a run stopped as stuck. */
     prompts: string[]
   }
@@ -217,20 +219,3 @@ export function notesInRange(
 ): { version: string; path: string; text: string; parsed: { data: Record<string, unknown>; body: string } }[]
 export function stepPaths(text: string): string[]
 export function noteSteps(howToApply: string, taken: (rel: string) => boolean): NoteStep[]
-export function patchTarget(
-  plan: { from: string; refusals: { code: string; reason: string; details: string[]; ways: string[] }[] },
-  input: {
-    root: string
-    id: string
-    base: { dir: string; manifest: any; version: string }
-    target: { dir: string; manifest: any; version: string; modes?: Record<string, string> }
-  }
-): {
-  files: Map<string, { kind: string; bytes: Buffer }>
-  deletes: string[]
-  digest: string
-  patchText: string
-  previousText: string
-  parts: string[]
-  drift: { file: string; offsets: number[] }[]
-} | null
