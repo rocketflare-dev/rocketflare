@@ -134,6 +134,12 @@ export const KIT_CUSTOM_EVENTS = {
    */
   entity: 'kit.entity',
   /**
+   * The words a person is shown for a tool call, when the tool declares its own (`Tool.label`).
+   * Emitted straight after the `TOOL_CALL_START` it names; a client that ignores it shows the
+   * tool's name, as AG-UI does.
+   */
+  toolLabel: 'kit.tool.label',
+  /**
    * An agent run asked a person something. This is the ONE new kit CUSTOM event the
    * HITL work needs, and it is not the *pending* ask — `RUN_FINISHED.outcome` carries those, in
    * the spec's own vocabulary, which is what lets a third-party client answer a run with zero
@@ -204,6 +210,9 @@ const kitDocumentSchema = z.object({ card: documentCardSchema })
 /** One knowledge-facts entity a tool call surfaced; built from the tool's JSON, never a query. */
 const kitEntitySchema = z.object({ card: chatEntityCardSchema })
 
+/** A tool call's label, keyed by the `toolCallId` of its `TOOL_CALL_START`. */
+const kitToolLabelSchema = z.object({ toolCallId: z.string(), label: z.string().min(1) })
+
 const kitNoticeSchema = z.object({
   code: kitNoticeCodeSchema,
   message: z.string().optional(),
@@ -229,6 +238,7 @@ export const kitCustomPayloadSchema = {
   [KIT_CUSTOM_EVENTS.notice]: kitNoticeSchema,
   [KIT_CUSTOM_EVENTS.document]: kitDocumentSchema,
   [KIT_CUSTOM_EVENTS.entity]: kitEntitySchema,
+  [KIT_CUSTOM_EVENTS.toolLabel]: kitToolLabelSchema,
   [KIT_CUSTOM_EVENTS.agentInterrupt]: kitAgentInterruptSchema,
   [KIT_CUSTOM_EVENTS.agentInterruptResolved]: kitAgentInterruptResolvedSchema,
   [KIT_CUSTOM_EVENTS.agentSteering]: kitAgentSteeringSchema,

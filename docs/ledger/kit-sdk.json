@@ -50,7 +50,7 @@
     "kit-sdk/./ai#StreamingToolCall": { "kind": "interface", "tier": "public", "hash": "c1a1ed23932e", "refs": [] },
     "kit-sdk/./ai#StructuredCallOptions": { "kind": "interface", "tier": "public", "hash": "ec01b767c33e", "refs": ["ModelCallOptions"] },
     "kit-sdk/./ai#StructuredOutputError": { "kind": "class", "tier": "public", "hash": "87f9e6fdac82", "refs": [] },
-    "kit-sdk/./ai#Tool": { "kind": "interface", "tier": "public", "hash": "d094b9883acd", "refs": ["EgressGuard","ToolCallInfo","ToolMcpOptions","ToolSurface"] },
+    "kit-sdk/./ai#Tool": { "kind": "interface", "tier": "public", "hash": "dfe4d7e621c2", "refs": ["EgressGuard","ToolCallInfo","ToolMcpOptions","ToolSurface"] },
     "kit-sdk/./ai#ToolApproval": { "kind": "interface", "tier": "public", "hash": "1c7588cefd4b", "refs": [] },
     "kit-sdk/./ai#ToolAuthorization": { "kind": "type", "tier": "public", "hash": "1a705cf59480", "refs": [] },
     "kit-sdk/./ai#ToolCallInfo": { "kind": "interface", "tier": "public", "hash": "4ff92c710599", "refs": [] },

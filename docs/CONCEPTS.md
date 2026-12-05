@@ -1745,6 +1745,14 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   `conversations.summary` by the `chat.compact` job (compare-and-set). Document cards come from
   `kit.document` events produced by a pure mapper, so nothing about a card is stored. The admin
   inspector (`/stats`) is derived per request.
+- **A tool's words for people and for the model**: `Tool.label` is what the chat UI shows for a
+  call (`kit.tool.label`, emitted after its `TOOL_CALL_START` by `aguiToolEvents`; kit-ui's
+  `useChat` swaps it into the row), with kit-ui's own map for the kit's tools and the wire name
+  as the fallbacks. `Tool.promptHint` is one sentence appended to the system prompt's stable part
+  (`withToolHints`, `packages/kit-ai/src/tool-loop/agent-loop.ts`) on every request whose tool set
+  offers that tool: chat (`runStreamingChat`, which withholds a gated tool and so its hint),
+  `streamChat` and agent loops (`runToolLoop`). A set with no hint sends the prompt unchanged.
+  Known gap: a reloaded thread's past calls are not relabelled (the tool steps are the live turn's).
 - **A plugin's chat turn**: `streamChat` (`plugins/api/chat.ts`, §16) streams a conversation the
   PLUGIN owns — no `conversations` row, no compaction, only the plugin's tools — over the same
   pieces as chat: `resolveChat` (its `promptKey` may carry an `agent_models` assignment),

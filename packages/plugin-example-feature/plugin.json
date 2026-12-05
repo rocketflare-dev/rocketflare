@@ -321,7 +321,7 @@
     "@rocketflare/kit-sdk/ai#SiftResult": "7078068ee497",
     "@rocketflare/kit-sdk/ai#StopReason": "3eb10227b3be",
     "@rocketflare/kit-sdk/ai#StructuredCallOptions": "ec01b767c33e",
-    "@rocketflare/kit-sdk/ai#Tool": "d094b9883acd",
+    "@rocketflare/kit-sdk/ai#Tool": "dfe4d7e621c2",
     "@rocketflare/kit-sdk/ai#ToolApproval": "1c7588cefd4b",
     "@rocketflare/kit-sdk/ai#ToolAuthorization": "1a705cf59480",
     "@rocketflare/kit-sdk/ai#ToolCallInfo": "4ff92c710599",
