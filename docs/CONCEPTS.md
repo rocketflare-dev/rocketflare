@@ -3549,19 +3549,25 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   tomls. DO migration tags `plugin-<id>-vN` are append-only. A file the new release no longer
   ships (deleted, or moved: a move is a delete and an add) is REMOVED by `upgrade --apply` when it
   is unchanged since install (its bytes the installed release's, as `add` wrote them, translated
-  and formatted) AND nothing in the app, as the upgrade leaves it, still imports it; the
-  directories it leaves empty go with it. One the app changed, or one the app's code imports, is
+  and formatted) AND nothing in the app, as the upgrade leaves it, still imports it (a static or
+  dynamic import, a re-export, `require()`, a test's `vi.mock()`, a stylesheet's `@import`; `'.'`
+  for an `index.ts`; tracked files and untracked ones git does not ignore; a file kept this way
+  is an importer in turn, to a fixpoint); the directories it leaves empty go with it. One the app changed, or one the app's code imports, is
   listed and left in place, never deleted. The plan shows the lists (`--json`: `removed`,
   `removedButEdited`, `removedButImported` with each file's importers). By the same test, a file
   the release CHANGES is replaced whole with the target's bytes when it is unchanged since install
   (`replaced`), so an app that edited nothing upgrades with no reject even when the release's
   bytes are not formatted as `add` leaves them. A file the app changed is **merged three ways**
   (`git merge-file`: base the installed release's file, ours the app's, theirs the new release's,
-  both releases' in the app's names and formatted as `add` formats): a clean merge is written
-  (`merged`), one already holding the release's change is left (`alreadyMerged`), and a conflict
-  keeps the app's file — for code the hunks that fit are applied and the rest go to `<file>.rej`;
-  for a skill file or a note, the file stays as the app's with the release's diff in
-  `<file>.rej` (`conflicts`). The same holds for the plugin's skills under `.claude/skills/` and
+  both releases' in the app's names and formatted as `add` formats, line endings set aside and a
+  merged CRLF file written back as CRLF): a clean merge is written (`merged`), one already
+  holding the release's change is left (`alreadyMerged`), and a conflict keeps the app's file as
+  it is with the release's diff in `<file>.rej` (`conflicts`) — no hunk is applied to it, so none
+  lands on a look-alike block elsewhere in the file. A file the release ADDS where the app already
+  has one is merged against an empty base (a conflict unless identical, the app's kept); a binary
+  file the app changed, or a symlink, is a conflict (never written through); a file the app
+  deleted stays deleted (`deletedHere`). Only where `git merge-file` cannot run is the release's
+  diff applied as a patch. The same holds for the plugin's skills under `.claude/skills/` and
   its notes under `docs/plugins/<id>/upgrades/` (an app records its own plugin edits in
   `unreleased.md`): a file the app changed is never overwritten. The plan lists every file the
   release changed once, by what the upgrade does with it, and the counts add up (`--json`:
@@ -3570,7 +3576,11 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   scope line, never this command's exit status. When the declarations writer cannot run, the
   warning lists exactly the crons, bindings and vars missing from both tomls and why it failed.
   The anchor is never patched: it is written from the target's `rocketflare-plugin.json` and
-  formatted, exactly as `add` writes it. A mirror fetches
+  formatted, as `add` writes it, merged key by key with the app's: a key the app changed or added
+  (`appOwned`, say) that the release did not change keeps the app's value; one both changed takes
+  the release's, and the plan names it (`--json`: `anchor`). A skill the release stops declaring
+  loses only the files the installed release shipped and unchanged; the app's own files in its
+  directory stay. A mirror fetches
   the remote's branches onto its own heads (`+refs/heads/*:refs/heads/*`, set on every fetch), so
   `--to <branch>` reads the branch where it is now, and a ref naming both a tag and a branch at
   different commits is refused (pass `refs/tags/<x>` or `refs/heads/<x>`). `upgrade --rehearse

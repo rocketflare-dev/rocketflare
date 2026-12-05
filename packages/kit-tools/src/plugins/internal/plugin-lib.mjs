@@ -1541,36 +1541,58 @@ export function pruneWorkerFirst(text, dropped) {
 
 // ---------------------------------------------------------------- removals
 
-/** The source files whose imports {@link importersOf} reads. */
-const IMPORTING_FILE = /\.(?:[cm]?[jt]sx?)$/
+/** The source files whose imports {@link importersOf} reads: code, and stylesheets. */
+const IMPORTING_FILE = /\.(?:[cm]?[jt]sx?|css|scss)$/
+const STYLESHEET = /\.s?css$/
+
+/**
+ * The module names a file reaches without an `import` statement: `require('…')`, a test's
+ * `vi.mock('…')` (and `doMock`, `importActual`, `importMock`, `jest.mock`), each with a literal
+ * name. Read by pattern: a call the parser would not count as an import edge still keeps a file.
+ */
+const CALL_SPECIFIER =
+  /\b(?:require(?:\.resolve)?|(?:vi|jest)\.(?:mock|doMock|unmock|importActual|importMock|requireActual))\s*\(\s*(['"`])([^'"`\n]+)\1/g
+
+/** A stylesheet's `@import '…'` / `@import url(…)` targets. */
+const CSS_IMPORT = /@import\s+(?:url\(\s*)?(['"]?)([^'")\s;]+)\1/g
 
 /**
  * Which of `targets` (repo-relative files an upgrade is about to remove) something in `files`
  * still imports: `Map<target, importer[]>`, only the targets with an importer. `read(file)` gives
  * a file's text as the upgrade will leave it (null: skip it). A specifier is resolved as the
  * boundary check resolves one (`resolveSpecifier`: relative, `@/`, `@rocketflare/shared/`), with
- * or without its extension, and `x/index` as `x`. A file that cannot be parsed is skipped: the
- * gate reports it on its own.
+ * or without its extension, and `x/index` as `x` (so `'.'` and `'..'` too). Counted: static and
+ * dynamic imports and re-exports, `require()`, a test's `vi.mock()`, and a stylesheet's
+ * `@import`. A file that cannot be parsed is read by pattern only: the gate reports it on its own.
+ *
+ * One pass: an importer that is itself among `targets` is not counted. The caller iterates to a
+ * fixpoint when a target it keeps may import another (`a.ts` kept re-exports the removed `b.ts`).
  */
 export function importersOf(targets, files, read) {
   const key = rel => normaliseModulePath(rel.replace(/\.[cm]js$/, '.js'))
   const wanted = new Map(targets.map(t => [key(t), t]))
   const stems = [...new Set(targets.map(t => path.posix.basename(t).replace(/\.[^.]+$/, '')))]
+  // `x/index.ts` is imported as `x`, `.` or `..`: no stem of its own to look for.
+  const anyIndex = stems.includes('index')
   const out = new Map()
   for (const file of files) {
     if (!IMPORTING_FILE.test(file) || targets.includes(file)) continue
     const text = read(file)
     if (text == null) continue
     const source = String(text)
-    // `x/index.ts` is imported as `x`: the folder's name is the stem to look for.
-    if (!stems.some(stem => source.includes(stem === 'index' ? '/' : stem))) continue
-    let specifiers
-    try {
-      specifiers = importSpecifiers(source, file)
-    } catch {
-      continue
+    if (!anyIndex && !stems.some(stem => source.includes(stem))) continue
+    const specifiers = []
+    if (STYLESHEET.test(file)) {
+      for (const m of source.matchAll(CSS_IMPORT)) specifiers.push(m[2])
+    } else {
+      try {
+        for (const { specifier } of importSpecifiers(source, file)) specifiers.push(specifier)
+      } catch {
+        // Unparseable: the calls below still count.
+      }
+      for (const m of source.matchAll(CALL_SPECIFIER)) specifiers.push(m[2])
     }
-    for (const { specifier } of specifiers) {
+    for (const specifier of specifiers) {
       const resolved = resolveSpecifier(file, specifier)
       if (!resolved) continue
       const target = wanted.get(key(resolved))

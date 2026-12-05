@@ -236,11 +236,14 @@ deleted for them.
 A file the release changes is **replaced** whole when the person has not changed it since install
 (the plan counts it as `replaced`), and **merged** three ways when they have (base: the installed
 release's file, theirs: the new one's): a clean merge is written, a real conflict keeps their file
-and puts the release's change in `<file>.rej`. Plugin skills and the notes under
+exactly as it is and puts the release's change in `<file>.rej` (so does a file the release adds
+where they already have one, and a binary file they changed). A file they deleted stays deleted
+(**Left deleted**). Plugin skills and the notes under
 `docs/plugins/<id>/upgrades/` (their `unreleased.md` records their own plugin edits) go through
 the same merge — never overwritten. The plan's file list counts every changed file once, by what
 happens to it. The anchor `plugin.json` is never patched; it is written from the release's
-manifest, as `add` writes it.
+manifest, as `add` writes it, keeping the keys they changed that the release did not (the plan
+names any key where the release's value replaced theirs).
 
 `--to <branch>` reads the branch where it is now (the mirror's heads follow every fetch). A name
 that is both a tag and a branch at different commits stops with exit 1: ask which one, then pass

@@ -47,6 +47,7 @@ import {
 } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { isDeepStrictEqual } from 'node:util'
 import { formatWritten as formatWrittenIn, runBiome as runBiomeIn } from '../src/gate/biome-run.mjs'
 import { bindingNames } from '../src/plugins/binding-reads.mjs'
 import { pluginSourceDirs } from '../src/plugins/convert/places.mjs'
@@ -2004,7 +2005,6 @@ function cmdUpgrade(args, host) {
 
   // Every note's `requires_kit` is checked against THIS kit, because a plugin release may raise
   // its floor and the whole point of the range is that nobody finds out at the gate.
-  const local = new Set(host.tracked)
   const workRoot = abs(path.join(WORK_DIR, 'work', id, toVersion ?? to.slice(0, 12)))
   const artifacts = makeWriter(workRoot)
   artifacts.reset()
@@ -2034,169 +2034,94 @@ function cmdUpgrade(args, host) {
     if (!disposition.has(f.path)) disposition.set(f.path, what)
   }
   const inRepo = rel => (subdir === '' ? rel : `${subdir}/${rel}`)
-  /** One changed file the app also changed: merged, or a conflict, or (binary) a patch. */
-  const mergeOne = (f, { base, theirs, format }) => {
-    const ours = readFileSync(abs(f.target))
-    const shape = bytes => (format ? formattedLikeAdd(f.target, bytes) : bytes)
-    const result = mergeThreeWay(path.join(workRoot, 'merge', f.target), {
-      base: base == null ? Buffer.alloc(0) : shape(base),
-      ours,
-      theirs: shape(theirs),
-    })
-    if (!result) return null
-    if (result.state === 'same') {
-      alreadyMerged.push(f.target)
-      settle(f, 'already in your copy')
-    } else if (result.state === 'clean') {
-      artifacts.write(path.join('merged', f.target), result.bytes)
-      merged.push(f.target)
-      settle(f, 'merged with your changes')
-    } else {
-      // The merge with its conflict markers, for reference. Code goes on to `git apply --reject`
-      // (the hunks that fit are applied, the rest rejected); a file with no patch (a skill, a note)
-      // is left as the app's with the release's change beside it.
-      artifacts.write(path.join('conflicts', f.target), result.bytes)
-      if (!format)
-        conflicts.push({
-          path: f.target,
-          reject: rejectText(f.target, base, theirs),
-        })
-      settle(f, 'conflicting with your changes (*.rej beside the file)')
-    }
-    return result.state
+  const deletedHere = []
+  /** A conflict: the app's file is kept as it is, the release's change goes beside it as a reject. */
+  const conflict = (f, reject) => {
+    conflicts.push({ path: f.target, reject })
+    settle(f, 'conflicting with your changes (kept as yours, *.rej beside the file)')
   }
-  for (const f of files) {
-    if (f.role === 'seed') {
-      hostFilesLeft.push(f.target)
-      settle(f, 'host files left alone')
-      continue
-    }
-    if (f.target && isAppOwnedPath(f.target, appOwned)) {
-      appOwnedLeft.push(f.target)
-      settle(f, 'appOwned left alone')
-      continue
-    }
-    // **A skill is REPLACED, never patched.** It is instructions for an agent that the plugin
-    // owns outright — nobody is meant to edit it in place — so the release's bytes are the answer,
-    // and a file the release deleted is deleted rather than "left in place" like code.
-    //
-    // Unless the app changed it: a skill the app edited goes through the same three-way merge as
-    // code (never a blind write that loses the edit), and one the release deletes is left in place.
-    if (f.skill) {
-      const state = goneFileState(f, { m, from, inRepo, names: host.names })
-      if (f.change === 'deleted' || droppedSkills.includes(f.skill)) {
-        if (state === 'edited') {
-          editedGone.push(f.target)
-          settle(f, 'no longer shipped, but edited here (left)')
-        } else {
-          skillDeletes.push(f.target)
-          settle(f, 'removed')
-        }
-        continue
-      }
-      const theirs = materialise(m.showRaw(to, inRepo(f.path)), host.names, f.path)
-      if (state === 'edited' && f.change !== 'binary') {
-        const shown = m.tryShow(from, inRepo(f.path))
-        const base = shown.ok
-          ? materialise(m.showRaw(from, inRepo(f.path)), host.names, f.path)
-          : null
-        if (mergeOne(f, { base, theirs, format: false })) continue
+  /**
+   * **One file the release ships, against what the app has at its path.** Absent: written when the
+   * release adds it, left out when the installed release shipped it (the app deleted it). The
+   * release's bytes already, or the installed release's bytes (raw, or formatted as `add` left
+   * them, line endings aside): replaced. Anything else — an edit, the app's own file at a path the
+   * release now uses, a symlink — is the app's: merged three ways (base: the installed release's
+   * file, or nothing for a file new in the release), a clean merge written in the file's own line
+   * endings, a conflict kept as the app's with the release's change in `<file>.rej`. Nothing is
+   * ever written through a symlink. Only where `git merge-file` cannot run on text is a patch
+   * made, applied with `--reject`.
+   */
+  const decide = (f, { format }) => {
+    const theirs = Buffer.from(materialise(m.showRaw(to, inRepo(f.path)), host.names, f.path))
+    const shownBase = m.tryShow(from, inRepo(f.path))
+    const base = shownBase.ok
+      ? Buffer.from(materialise(m.showRaw(from, inRepo(f.path)), host.names, f.path))
+      : null
+    const target = abs(f.target)
+    if (!existsSync(target) && !isSymlink(target)) {
+      if (base) {
+        deletedHere.push(f.target)
+        settle(f, 'deleted here (left deleted)')
+        return
       }
       artifacts.write(path.join('added', f.target), theirs)
       added.push(f.target)
-      if (state === 'unchanged') replaced.push(f.target)
-      settle(f, state === 'unchanged' ? 'replaced' : 'added')
-      continue
+      settle(f, 'added')
+      return
     }
-    if (f.role === 'note') {
-      if (f.change !== 'deleted')
-        artifacts.write(
-          path.join('notes', path.basename(f.path)),
-          m.show(to, subdir === '' ? f.path : `${subdir}/${f.path}`)
-        )
-      settle(f, 'release notes (docs/plugins/<id>/upgrades/)')
-      continue
+    if (isSymlink(target) || lstatSync(target).isDirectory()) {
+      conflict(f, rejectText(f.target, base, theirs))
+      return
     }
-    if (f.role === 'fragment' || f.role === 'meta') {
-      if (f.change !== 'deleted') {
-        artifacts.write(
-          path.join('reference', f.path),
-          m.show(to, subdir === '' ? f.path : `${subdir}/${f.path}`)
-        )
-      }
-      settle(f, 'reference only (not installed)')
-      continue
+    const ours = readFileSync(target)
+    const shape = bytes => (format && !isBinary(bytes) ? formattedLikeAdd(f.target, bytes) : bytes)
+    const same = (x, y) => x.equals(y) || (!isBinary(x) && !isBinary(y) && sameText(x, y))
+    if (same(ours, theirs) || same(ours, Buffer.from(shape(theirs)))) {
+      alreadyMerged.push(f.target)
+      settle(f, 'already in your copy')
+      return
     }
-    const gone =
-      f.role === 'copy' &&
-      (f.change === 'deleted' || (f.change === 'binary' && !m.tryShow(to, inRepo(f.path)).ok))
-    if (gone) {
-      const left = goneFileState(f, { m, from, inRepo, names: host.names })
-      if (left === 'unchanged') goneRemoved.push(f.target)
-      else if (left === 'edited') editedGone.push(f.target)
-      settle(
-        f,
-        left === 'unchanged'
-          ? 'removed'
-          : left === 'edited'
-            ? 'no longer shipped, but edited here (left)'
-            : 'no longer shipped, already gone here'
-      )
-      continue
-    }
-    if (f.role === 'repo-only' || f.change === 'deleted' || f.change === 'binary') {
-      settle(f, f.role === 'repo-only' ? "the plugin repository's own (not installed)" : 'skipped')
-      continue
-    }
-    // **The anchor is never patched.** `add` writes it from the release's
-    // `rocketflare-plugin.json`, not from the copy in the plugin's tree (which may carry other
-    // `uses`, or other formatting), so a patch made between two tree copies does not fit it. It is
-    // written from the target's manifest below, exactly as `add` writes it.
-    if (f.target === surface.anchor) {
-      settle(f, 'the anchor (written from the release manifest)')
-      continue
-    }
-    // **A file unchanged since install is REPLACED, never patched.** `add` formats what it copies,
-    // so a release whose bytes are not Biome-formatted lands on disk as other bytes, and a patch
-    // made between two releases' raw bytes does not fit the file it lands on: a reject in an app
-    // that edited nothing. Unchanged — raw, or formatted the way `add` formats it, the test the
-    // removal above uses — means the target's bytes are what a fresh install would leave there.
-    if (
-      f.change !== 'added' &&
-      local.has(f.target) &&
-      goneFileState(f, { m, from, inRepo, names: host.names }) === 'unchanged'
-    ) {
-      artifacts.write(
-        path.join('added', f.target),
-        materialise(m.showRaw(to, inRepo(f.path)), host.names, f.path)
-      )
+    if (base && (same(ours, base) || same(ours, Buffer.from(shape(base))))) {
+      artifacts.write(path.join('added', f.target), inEolOf(ours, theirs))
       added.push(f.target)
       replaced.push(f.target)
       settle(f, 'replaced')
-      continue
+      return
     }
-    if (f.change === 'added' || !local.has(f.target)) {
-      const body = materialise(
-        m.showRaw(to, subdir === '' ? f.path : `${subdir}/${f.path}`),
-        host.names,
-        f.path
+    if ([ours, theirs, ...(base ? [base] : [])].some(x => isBinary(x))) {
+      conflict(
+        f,
+        `binary file: the release's version is at ${path.relative(REPO_ROOT, path.join(workRoot, 'theirs', f.target))}\n`
       )
-      artifacts.write(path.join('added', f.target), body)
-      added.push(f.target)
-      settle(f, 'added')
-      continue
+      artifacts.write(path.join('theirs', f.target), theirs)
+      return
     }
-    // **Changed here AND in the release: merged three ways**, base the installed release's file as
-    // `add` left it (translated, formatted), theirs the new release's in the same form. A clean
-    // merge is written; a conflict keeps the app's file and gets the release's hunks as a reject.
-    const mergedState = mergeOne(f, {
-      base: m.tryShow(from, inRepo(f.path)).ok
-        ? materialise(m.showRaw(from, inRepo(f.path)), host.names, f.path)
-        : null,
-      theirs: materialise(m.showRaw(to, inRepo(f.path)), host.names, f.path),
-      format: true,
+    const result = mergeThreeWay(path.join(workRoot, 'merge', f.target), {
+      base: base === null ? Buffer.alloc(0) : lf(shape(base)),
+      ours: lf(ours),
+      theirs: lf(shape(theirs)),
     })
-    if (mergedState && mergedState !== 'conflict') continue
+    if (result?.state === 'same') {
+      alreadyMerged.push(f.target)
+      settle(f, 'already in your copy')
+      return
+    }
+    if (result?.state === 'clean') {
+      artifacts.write(path.join('merged', f.target), inEolOf(ours, result.bytes))
+      merged.push(f.target)
+      settle(f, 'merged with your changes')
+      return
+    }
+    if (result?.state === 'conflict') {
+      // The merge with its conflict markers, for reference; the app's file is not touched.
+      artifacts.write(path.join('conflicts', f.target), result.bytes)
+      conflict(f, rejectText(f.target, base === null ? null : shape(base), shape(theirs)))
+      return
+    }
+    patchOne(f)
+  }
+  /** `git merge-file` could not run: the release's diff as a patch, applied with --reject. */
+  const patchOne = f => {
     const raw = m.run([
       'diff',
       '--no-renames',
@@ -2204,21 +2129,19 @@ function cmdUpgrade(args, host) {
       from,
       to,
       '--',
-      subdir === '' ? f.path : `${subdir}/${f.path}`,
+      inRepo(f.path),
     ])
     const blocks = splitDiff(raw)
     if (blocks.length === 0) {
       settle(f, 'skipped')
-      continue
+      return
     }
-    // Not merged (binary, or git could not run): a patch, applied with --reject below.
     settle(f, 'patched')
     try {
       const translated = blocks
         .map(b => {
           // The kit itself (no `app`) has no names to translate into: null leaves every line as
-          // the plugin wrote it. `deriveNames('rocketflare')` used to stand in here and threw
-          // ("the kit's own name"), so every patched file became a warning and nothing applied.
+          // the plugin wrote it.
           const t = translateBlock(b, host.names, { translate: Boolean(host.names) })
           if (countLines(stripIndexLines(b.raw)) !== countLines(t)) {
             throw new Error(`translation changed the line count of ${f.path}`)
@@ -2231,6 +2154,68 @@ function cmdUpgrade(args, host) {
     } catch (err) {
       warnings.push(`${f.path}: ${err.message}`)
     }
+  }
+  for (const f of files) {
+    if (f.role === 'seed') {
+      hostFilesLeft.push(f.target)
+      settle(f, 'host files left alone')
+      continue
+    }
+    if (f.target && isAppOwnedPath(f.target, appOwned)) {
+      appOwnedLeft.push(f.target)
+      settle(f, 'appOwned left alone')
+      continue
+    }
+    if (f.role === 'note') {
+      if (f.change !== 'deleted')
+        artifacts.write(path.join('notes', path.basename(f.path)), m.show(to, inRepo(f.path)))
+      settle(f, 'release notes (docs/plugins/<id>/upgrades/)')
+      continue
+    }
+    if (f.role === 'fragment' || f.role === 'meta') {
+      if (f.change !== 'deleted')
+        artifacts.write(path.join('reference', f.path), m.show(to, inRepo(f.path)))
+      settle(f, 'reference only (not installed)')
+      continue
+    }
+    if (f.role === 'repo-only') {
+      settle(f, "the plugin repository's own (not installed)")
+      continue
+    }
+    // A file the release no longer ships (deleted, a dropped skill's, or a binary that is gone):
+    // removed when unchanged since install, left when the app changed it.
+    const gone =
+      (f.role === 'copy' || f.skill) &&
+      (f.change === 'deleted' ||
+        (f.skill && droppedSkills.includes(f.skill)) ||
+        !m.tryShow(to, inRepo(f.path)).ok)
+    if (gone) {
+      const left = goneFileState(f, { m, from, inRepo, names: host.names })
+      if (left === 'unchanged') (f.skill ? skillDeletes : goneRemoved).push(f.target)
+      else if (left === 'edited') editedGone.push(f.target)
+      settle(
+        f,
+        left === 'unchanged'
+          ? 'removed'
+          : left === 'edited'
+            ? 'no longer shipped, but edited here (left)'
+            : 'no longer shipped, already gone here'
+      )
+      continue
+    }
+    if (f.role !== 'copy' && !f.skill) {
+      settle(f, 'skipped')
+      continue
+    }
+    // **The anchor is never patched.** `add` writes it from the release's
+    // `rocketflare-plugin.json`, not from the copy in the plugin's tree; it is written below from
+    // the target's manifest, with the keys the app changed kept.
+    if (f.target === surface.anchor) {
+      settle(f, 'the anchor (written from the release manifest)')
+      continue
+    }
+    // A skill is the plugin's instructions, formatted by nobody; code is formatted as `add` does.
+    decide(f, { format: !f.skill })
   }
   artifacts.write('apply.patch', patches.map(p => p.text).join(''))
 
@@ -2270,29 +2255,42 @@ function cmdUpgrade(args, host) {
 
   // **A removal nothing still imports.** A file the release stops shipping is removed only when
   // it is unchanged since install AND no file of the app, as this upgrade leaves it, imports it:
-  // a copy's own code may have started importing a plugin file the release then dropped.
-  const removedHere = new Set([...goneRemoved, ...skillDeletes])
+  // a copy's own code may have started importing a plugin file the release then dropped. The
+  // app's files are the tracked ones and the untracked ones git does not ignore (`--allow-dirty`
+  // lets a draft hold an import); a file kept because something imports it is an importer in turn,
+  // so the check runs to a fixpoint (`a.ts` kept re-exports `b.ts`: `b.ts` is kept too).
   const afterUpgrade = rel => {
     for (const dir of ['merged', 'added']) {
       const file = path.join(workRoot, dir, rel)
       if ((dir === 'merged' ? merged : added).includes(rel) && existsSync(file))
         return readFileSync(file, 'utf8')
     }
-    return existsSync(abs(rel)) ? readFileSync(abs(rel), 'utf8') : null
+    const file = abs(rel)
+    return existsSync(file) && !lstatSync(file).isDirectory() ? readFileSync(file, 'utf8') : null
   }
-  const stillImported =
-    goneRemoved.length === 0
-      ? new Map()
-      : importersOf(
-          goneRemoved,
-          [...new Set([...host.tracked, ...added])].filter(f => !removedHere.has(f)),
-          afterUpgrade
-        )
-  const importedGone = [...stillImported].map(([file, importers]) => ({ path: file, importers }))
-  for (const { path: file } of importedGone) {
-    goneRemoved.splice(goneRemoved.indexOf(file), 1)
-    const f = files.find(x => x.target === file)
-    if (f) disposition.set(f.path, 'no longer shipped, but still imported here (left)')
+  const importedGone = []
+  if (goneRemoved.length > 0) {
+    const untracked = git(['ls-files', '--others', '--exclude-standard'])
+      .split('\n')
+      .filter(Boolean)
+    const appFiles = [...new Set([...host.tracked, ...untracked, ...added])].filter(
+      f => !skillDeletes.includes(f)
+    )
+    for (;;) {
+      const removing = new Set(goneRemoved)
+      const found = importersOf(
+        goneRemoved,
+        appFiles.filter(f => !removing.has(f)),
+        afterUpgrade
+      )
+      if (found.size === 0) break
+      for (const [file, importers] of found) {
+        importedGone.push({ path: file, importers })
+        goneRemoved.splice(goneRemoved.indexOf(file), 1)
+        const f = files.find(x => x.target === file)
+        if (f) disposition.set(f.path, 'no longer shipped, but still imported here (left)')
+      }
+    }
   }
 
   const noteFacts = notes.map(n => {
@@ -2335,6 +2333,18 @@ function cmdUpgrade(args, host) {
         others
       )
     : []
+  // **The anchor keeps the app's own keys.** It is written from the new release's manifest, merged
+  // key by key with the one on disk: a key the app changed (or added) and the release did not
+  // touch keeps the app's value; one both changed takes the release's, and the plan says so.
+  const anchor = targetManifest
+    ? mergedAnchor({
+        disk: installedManifest,
+        base: shownFrom.ok
+          ? parseJsonOrNull(materialise(Buffer.from(shownFrom.out), host.names))
+          : null,
+        theirs: String(materialise(m.showRaw(to, pluginManifestPath), host.names)),
+      })
+    : null
   const planDoc = {
     id,
     from: m.commitOf(from),
@@ -2350,6 +2360,8 @@ function cmdUpgrade(args, host) {
     removed: goneRemoved,
     removedButEdited: editedGone,
     removedButImported: importedGone,
+    deletedHere,
+    anchor: anchor ? { keptFromApp: anchor.kept, replacedAppEdits: anchor.replaced } : null,
     counts: Object.fromEntries(countsOf(disposition)),
     hostFiles: { left: hostFilesLeft, seeded: newSeeds.map(s => s.target) },
     claudeHooks: { file: CLAUDE_SETTINGS_FILE, added: settings.added, removed: settings.removed },
@@ -2381,8 +2393,9 @@ function cmdUpgrade(args, host) {
   if (conflictPaths.length > 0) {
     say(
       '',
-      'Conflicts (you changed these, and the release changed the same lines — your file is kept,',
-      "the release's hunks that do not fit go to <file>.rej for you to apply by hand):",
+      'Conflicts (you changed these, and the release changed the same lines, or added a file where',
+      "you have one: your file is kept as it is, the release's change goes to <file>.rej for you",
+      'to apply by hand):',
       ...conflictPaths.map(f => `  ${f}`)
     )
   }
@@ -2410,6 +2423,24 @@ function cmdUpgrade(args, host) {
       '',
       'Removed (this release no longer ships them, and they are unchanged since install):',
       ...goneRemoved.map(f => `  ${f}`)
+    )
+  }
+  if (anchor && anchor.kept.length > 0) {
+    say('', `The anchor (${surface.anchor}) keeps your changes to: ${anchor.kept.join(', ')}`)
+  }
+  if (anchor && anchor.replaced.length > 0) {
+    say(
+      '',
+      `The anchor (${surface.anchor}): the release changed keys you also changed, and its values`,
+      `replace yours: ${anchor.replaced.join(', ')} — your version is in git; re-apply what you need.`
+    )
+  }
+  if (deletedHere.length > 0) {
+    say(
+      '',
+      'Left deleted (you deleted these, and the release changed them — restore one from the',
+      "release's tree if you want it back):",
+      ...deletedHere.map(f => `  ${f}`)
     )
   }
   if (editedGone.length > 0) {
@@ -2540,13 +2571,9 @@ function cmdUpgrade(args, host) {
     rmSync(abs(rel), { force: true })
     pruneEmptyDirs(rel, surface.paths ?? [])
   }
-  // A skill the new release no longer declares goes as a WHOLE directory — the surface stops
-  // naming it below, so anything left would be a file no surface claims.
-  // A file of it the app edited is left (`editedGone`), and so is the directory holding it.
-  for (const dir of droppedSkills) {
-    if (editedGone.some(f => f.startsWith(skillTarget(dir)))) continue
-    rmSync(abs(skillTarget(dir)), { recursive: true, force: true })
-  }
+  // A skill the new release no longer declares: only the files the installed release shipped went (above); a directory left empty goes too,
+  // and one holding the app's own files stays.
+  for (const dir of droppedSkills) removeEmptyDirs(skillTarget(dir).replace(/\/$/, ''))
   let rejected = args.continue ? 0 : conflicts.length
   const rejectedPaths = args.continue ? [] : conflicts.map(c => c.path)
   if (patches.length > 0 && !args.continue) {
@@ -2593,7 +2620,7 @@ function cmdUpgrade(args, host) {
   // release before this.
   const anchorWritten = Boolean(targetManifest)
   if (anchorWritten) {
-    writeInto(surface.anchor, materialise(m.showRaw(to, pluginManifestPath), host.names))
+    writeInto(surface.anchor, anchor.text)
   }
 
   // The new release declares no `coreEdits` (refused above), so every line the INSTALLED release
@@ -2824,8 +2851,34 @@ function goneFileState(f, { m, from, inRepo, names }) {
     : readFileSync(abs(f.target))
   const pristine = Buffer.from(materialise(m.showRaw(from, inRepo(f.path)), names, f.path))
   if (disk.equals(pristine)) return 'unchanged'
-  if (isBinary(pristine)) return 'edited'
-  return disk.equals(Buffer.from(formattedLikeAdd(f.target, pristine))) ? 'unchanged' : 'edited'
+  if (isBinary(pristine) || isBinary(disk)) return 'edited'
+  // Line endings aside: a checkout with `core.autocrlf` (or an editor) may have rewritten them.
+  if (sameText(disk, pristine)) return 'unchanged'
+  return sameText(disk, Buffer.from(formattedLikeAdd(f.target, pristine))) ? 'unchanged' : 'edited'
+}
+
+/** Whether `rel` (absolute) is a symlink, dangling or not. */
+function isSymlink(file) {
+  try {
+    return lstatSync(file).isSymbolicLink()
+  } catch {
+    return false
+  }
+}
+
+/** Text with CRLF line endings made LF. */
+const lf = bytes => Buffer.from(Buffer.from(bytes).toString('utf8').replace(/\r\n/g, '\n'))
+
+/** The same text once line endings are set aside. */
+const sameText = (a, b) => lf(a).equals(lf(b))
+
+/** `bytes` in the line endings of `like`: CRLF when most of `like`'s lines end so, else as given. */
+function inEolOf(like, bytes) {
+  const text = Buffer.from(like).toString('utf8')
+  const crlf = (text.match(/\r\n/g) ?? []).length
+  const all = (text.match(/\n/g) ?? []).length
+  if (all === 0 || crlf * 2 <= all || isBinary(Buffer.from(bytes))) return Buffer.from(bytes)
+  return Buffer.from(lf(bytes).toString('utf8').replace(/\n/g, '\r\n'))
 }
 
 /**
@@ -2900,6 +2953,55 @@ function pruneEmptyDirs(rel, paths) {
     rmSync(full, { recursive: true, force: true })
     dir = path.posix.dirname(dir)
   }
+}
+
+/** `text` parsed as JSON, or null. */
+function parseJsonOrNull(text) {
+  try {
+    return JSON.parse(String(text))
+  } catch {
+    return null
+  }
+}
+
+/**
+ * The anchor an upgrade writes: the new release's manifest (`theirs`, translated text), merged key
+ * by key with the app's (`disk`) against the installed release's (`base`). A key the app changed
+ * or added that the release left as it was keeps the app's value (`kept`); a key both changed
+ * takes the release's (`replaced`). No base, or no readable anchor: the release's, as `add` writes.
+ */
+function mergedAnchor({ disk, base, theirs }) {
+  const next = parseJsonOrNull(theirs)
+  if (!next || !disk || !base) return { text: theirs, kept: [], replaced: [] }
+  const same = (a, b) => isDeepStrictEqual(a, b)
+  const kept = []
+  const replaced = []
+  const out = { ...next }
+  for (const key of Object.keys(disk)) {
+    if (same(disk[key], base[key])) continue
+    if (same(next[key], base[key])) {
+      out[key] = disk[key]
+      kept.push(key)
+    } else if (!same(next[key], disk[key])) replaced.push(key)
+  }
+  // A key the app removed that the release did not change stays removed.
+  for (const key of Object.keys(base)) {
+    if (!(key in disk) && key in next && same(next[key], base[key])) {
+      delete out[key]
+      kept.push(key)
+    }
+  }
+  if (kept.length === 0) return { text: theirs, kept, replaced }
+  return { text: `${JSON.stringify(out, null, 2)}\n`, kept: kept.sort(), replaced: replaced.sort() }
+}
+
+/** Remove `rel` (host-relative) and the directories under it when they hold no file. */
+function removeEmptyDirs(rel) {
+  const full = abs(rel)
+  if (!existsSync(full) || isSymlink(full) || !lstatSync(full).isDirectory()) return
+  for (const e of readdirSync(full, { withFileTypes: true }))
+    if (e.isDirectory()) removeEmptyDirs(`${rel}/${e.name}`)
+  if (readdirSync(full).length === 0) rmSync(full, { recursive: true, force: true })
 }
 
 /** Every file on disk under a host-relative path. */
