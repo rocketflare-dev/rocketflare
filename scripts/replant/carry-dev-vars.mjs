@@ -14,7 +14,7 @@
  * runs and lives in the untracked `.dev.vars`, copied by hand.
  */
 import { testPorts } from '../../packages/kit-tools/src/gate/internal/test-plan.mjs'
-import { leftover, mergeKeyed } from './carry-lib.mjs'
+import { leftover, mergeKeyed, TOML } from './carry-lib.mjs'
 
 export const EXAMPLE = 'apps/web/.dev.vars.example'
 export const DEV_VARS = 'apps/web/.dev.vars'
@@ -72,6 +72,16 @@ export function carryTestPorts({ old, pin, now }) {
   return { map, writes, onlyPorts }
 }
 
+/** The `[vars]` keys of a toml text (none when it is absent or does not parse). */
+export function tomlVarKeys(text) {
+  if (!text) return []
+  try {
+    return Object.keys(TOML.parse(text).vars ?? {})
+  } catch {
+    return []
+  }
+}
+
 /** The keys a dotenv text assigns (commented lines excluded). */
 export const envKeys = text =>
   (text ?? '')
@@ -118,13 +128,20 @@ export const seam = {
       if (id && r.conflicts.length === 0) covers.push(id)
       // A key the app added may be a Worker secret its code reads. 1.0 declares those in
       // `.rocketflare.json` `secrets`, so `provision secrets`, preflight and the bootstrap know
-      // them; a 0.x app had nowhere to say so (or faked a plugin manifest for it).
-      if (r.added.length) {
+      // them; a 0.x app had nowhere to say so (or faked a plugin manifest for it). A key the
+      // app's own toml declares in `[vars]` is that var set locally, not a secret.
+      const vars = new Set(
+        ['apps/web/wrangler.toml', 'apps/web/wrangler.staging.toml'].flatMap(f =>
+          tomlVarKeys(ctx.old(f))
+        )
+      )
+      const unvarred = r.added.filter(k => !vars.has(k))
+      if (unvarred.length) {
         leftovers.push(
           leftover(
             'app-secrets',
             '.rocketflare.json',
-            `the app added ${r.added.join(', ')} to ${EXAMPLE}: declare each that is a Worker secret in .rocketflare.json \`secrets\` ({ "name", "description", "required"?, "unit"? }), so \`pnpm provision secrets <env>\` offers it and preflight checks .dev.vars for it; a plugin.json written only to declare one goes`
+            `the app added ${unvarred.join(', ')} to ${EXAMPLE}: declare each that is a Worker secret in .rocketflare.json \`secrets\` ({ "name", "description", "required"?, "unit"? }), so \`pnpm provision secrets <env>\` offers it and preflight checks .dev.vars for it; a plugin.json written only to declare one goes`
           )
         )
       }
