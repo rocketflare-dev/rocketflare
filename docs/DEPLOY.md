@@ -207,8 +207,8 @@ only, never a value. `pnpm provision secrets <env>` reads each from `apps/web/.p
 (or a hidden prompt in a terminal), never from an exported variable, and fails while a `required`
 one is unset and not on the Worker;
 `pnpm bootstrap` adds a blank line for each to `apps/web/.dev.vars`, and `pnpm preflight` warns
-about an unset one. The app's config test (`tests/config/app-secrets.test.ts`) fails a name an
-installed plugin declares, a `[vars]` key of either toml, or a `unit` that is not a domain.
+about an unset one. `provision secrets` refuses, before it puts any, a name an installed plugin
+declares, a `[vars]` key of either toml, or a `unit` that is not one of the app's domains.
 
 **Reserved secret names.** `provision secrets` reads a declared secret's value by its name, so an
 app, a domain or a plugin may not declare a name the kit owns: a kit config key, a secret the kit

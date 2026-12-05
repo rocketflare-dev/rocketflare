@@ -46,6 +46,7 @@ import os from 'node:os'
 import path from 'node:path'
 import readline from 'node:readline/promises'
 import { openScriptSql } from '../src/database/internal/sql'
+import { appDomainIds } from '../src/plugins/internal/units.mjs'
 import {
   CloudflareClient,
   hostsNeedingZone,
@@ -1039,6 +1040,7 @@ function declaredSecrets(): Array<{
     appSecrets: app,
     tomlVarKeys,
     allowed: readAllowedSecretNames(ROOT_DIR),
+    domainIds: appDomainIds(ROOT_DIR),
   })
   if (issues.length) throw new ProvisionError(issues.join('\n'))
   const out: Array<{ key: string; by: string; required: boolean; description?: string }> =

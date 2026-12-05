@@ -44,4 +44,5 @@ export function declaredSecretProblems(options?: {
   appSecrets?: readonly AppSecret[]
   tomlVarKeys?: readonly string[]
   allowed?: readonly string[]
+  domainIds?: readonly string[] | null
 }): string[]

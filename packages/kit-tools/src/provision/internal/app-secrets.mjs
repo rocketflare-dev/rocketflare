@@ -286,7 +286,8 @@ export function readAllowedSecretNames(repoRoot) {
 /**
  * Every reason the declared secrets cannot stand together, as sentences: a plugin's or the app's
  * name that is reserved (`reservedSecretNameProblem`), a plugin's name another plugin declared
- * first, and the app's issues (`appSecretIssues`: one already declared, one a `[vars]` key).
+ * first, the app's issues (`appSecretIssues`: one already declared, one a `[vars]` key), and,
+ * when `domainIds` is given (the ids `apps/web/src/app.ts` lists), a `unit` that names none.
  * `pluginSecrets` is `{ plugin, key }[]`. What `provision secrets` refuses before it puts any.
  */
 export function declaredSecretProblems({
@@ -294,6 +295,7 @@ export function declaredSecretProblems({
   appSecrets = [],
   tomlVarKeys = [],
   allowed = [],
+  domainIds = null,
 } = {}) {
   const problems = []
   const taken = {}
@@ -309,6 +311,12 @@ export function declaredSecretProblems({
     if (reserved) problems.push(reserved)
   }
   problems.push(...appSecretIssues(appSecrets, { taken, tomlVarKeys }))
+  if (domainIds)
+    for (const s of appSecrets)
+      if (s.unit && !domainIds.includes(s.unit))
+        problems.push(
+          `${s.name} names the unit '${s.unit}', which is not one of the app's domains (apps/web/src/app.ts)`
+        )
   return problems
 }
 

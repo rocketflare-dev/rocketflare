@@ -498,7 +498,7 @@
     "kit-tools/./provision/internal/app-secrets#WELL_KNOWN_CREDENTIAL_PREFIXES": { "kind": "const", "tier": "kit-internal", "hash": "f074fb711bac", "refs": [] },
     "kit-tools/./provision/internal/app-secrets#appSecretIssues": { "kind": "function", "tier": "kit-internal", "hash": "9de0fbf87995", "refs": ["AppSecret"] },
     "kit-tools/./provision/internal/app-secrets#appSecretOwner": { "kind": "function", "tier": "kit-internal", "hash": "714294a8a391", "refs": ["AppSecret"] },
-    "kit-tools/./provision/internal/app-secrets#declaredSecretProblems": { "kind": "function", "tier": "kit-internal", "hash": "0160131c8060", "refs": ["AppSecret"] },
+    "kit-tools/./provision/internal/app-secrets#declaredSecretProblems": { "kind": "function", "tier": "kit-internal", "hash": "40bbc8cc9521", "refs": ["AppSecret"] },
     "kit-tools/./provision/internal/app-secrets#devVarsSecretNotes": { "kind": "function", "tier": "kit-internal", "hash": "af119b5228ba", "refs": ["AppSecret"] },
     "kit-tools/./provision/internal/app-secrets#readAllowedSecretNames": { "kind": "function", "tier": "kit-internal", "hash": "e59e754e9fe1", "refs": [] },
     "kit-tools/./provision/internal/app-secrets#readAppSecrets": { "kind": "function", "tier": "kit-internal", "hash": "6d17608806f0", "refs": ["AppSecret"] },

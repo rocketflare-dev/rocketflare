@@ -201,6 +201,14 @@ describe('provision secrets refuses a reserved declaration before it puts any', 
     expect(clash[0]).toContain('the orders plugin already declares')
   })
 
+  it("refuses a domain secret whose unit is none of the app's domains, when they are known", () => {
+    const [billing] = validateAppSecrets([PAYMENTS]).secrets
+    expect(declaredSecretProblems({ appSecrets: [billing], domainIds: ['billing'] })).toEqual([])
+    expect(declaredSecretProblems({ appSecrets: [billing], domainIds: ['sales'] })[0]).toContain(
+      "the unit 'billing', which is not one of the app's domains"
+    )
+  })
+
   it("reads a declared secret's value from the token file only, never the environment", () => {
     expect(resolveDeclaredSecret('ORDERS_API_KEY', { ORDERS_API_KEY: ' fake-value ' })).toBe(
       'fake-value'

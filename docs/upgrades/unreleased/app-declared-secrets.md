@@ -18,11 +18,11 @@ An app and its domains declare their Worker secrets in `.rocketflare.json` `secr
 - Reserved names: neither the app, a domain nor a plugin may declare a secret named after a kit config key, a secret the kit sets (`OAUTH_ENCRYPTION_KEY`, `IDENTITY_WEBHOOK_SECRET`…) or a provisioning token (`CLOUDFLARE_API_TOKEN`, `NEON_API_KEY`, `RESEND_API_KEY`…), nor a well-known credential name (`GITHUB_TOKEN`, `GH_TOKEN`, `NPM_TOKEN`, `AWS_*`, `CLOUDFLARE_*`…) unless `.rocketflare.json` `allowedSecretNames` (new, the app's key) lists it. `plugin check`, `plugin add`, `plugin upgrade` and `provision secrets` refuse each, naming it. A plugin secret with a kit name used to be skipped silently; it is now refused.
 - `plugin add` lists each secret a plugin declares, its name and `description` (a new optional field of a `vars` entry), in the plan before `--apply`.
 - `pnpm bootstrap` adds a blank `NAME=` line for each declared secret `apps/web/.dev.vars` lacks; `pnpm preflight` warns about each unset one by name and purpose, never printing a value.
-- `apps/web/tests/config/app-secrets.test.ts` (new): the declaration parses, collides with no plugin secret and no `[vars]` key, and each `unit` is one of the app's domains.
+- `pnpm provision secrets <env>` refuses, before it puts any, a declaration that does not parse, a name an installed plugin already declares, a `[vars]` key of either toml, and a `unit` that is not one of the app's domains (`apps/web/src/app.ts`). The kit's own checkout is held to it by `packages/kit-tools/tests/config/app-secrets-checkout.test.ts`.
 
 ## How to apply
 
-- Take the kit's `packages/kit-tools/` (sealed) and `apps/web/tests/config/app-secrets.test.ts`.
+- Take the kit's `packages/kit-tools/` (sealed). If the app has `apps/web/tests/config/app-secrets.test.ts` (an earlier 1.0 tree shipped it), delete it: it imported a kit-internal module, and `provision secrets` now makes its checks.
 - If the app wrote a `plugin.json` only to declare its own secrets, move each `vars` entry marked `"secret": true` to `.rocketflare.json` `secrets` as `{ "name": <key>, "description": <what it is for and what breaks without it> }`, add `"required": true` where the app cannot run without it and `"unit"` where one domain reads it, then delete that manifest and its surface entry.
 
 - A secret the app exported in the shell for `provision secrets` (rather than writing it to `apps/web/.provision.env`) must now go in that file, or be typed at the prompt.
@@ -35,5 +35,5 @@ None.
 
 ## Verify
 
-- `pnpm test config apps/web/tests/config/app-secrets.test.ts` passes.
+- `pnpm provision secrets <env>` lists the declared secrets and refuses none of them.
 - `pnpm preflight` prints a `warning:` line for each declared secret unset in `apps/web/.dev.vars`.
