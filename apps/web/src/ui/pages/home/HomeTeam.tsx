@@ -6,7 +6,7 @@
  */
 import { UserPlusIcon } from '@heroicons/react/24/outline'
 import type { HomeTeam as Team } from '@rocketflare/kit-contracts/home'
-import { inviteMemberRequestSchema, roleLabel } from '@rocketflare/kit-contracts/org/tenants'
+import { inviteMemberRequestSchema } from '@rocketflare/kit-contracts/org/tenants'
 import {
   AvatarStack,
   FieldError,
@@ -24,12 +24,10 @@ import { settingsTabPath } from '../settings/tabs'
 
 /**
  * "1 owner · 2 admins · 9 members" — only the roles somebody holds, in the server's order (the
- * kit's three, then each role the app added that counts as a member), each in the app's words.
+ * kit's three, then each role the app added that counts as a member), each in the app's words
+ * (`label`: `useRoleLabel()`).
  */
-export function roleCounts(
-  roles: Team['roles'],
-  label: (role: string) => string = roleLabel
-): string {
+export function roleCounts(roles: Team['roles'], label: (role: string) => string): string {
   return Object.entries(roles)
     .filter(([, n]) => n > 0)
     .map(([r, n]) => {
@@ -45,7 +43,7 @@ export function roleCounts(
  */
 export function teamDescription(
   team: Pick<Team, 'total' | 'roles' | 'support'>,
-  label: (role: string) => string = roleLabel
+  label: (role: string) => string
 ): string {
   const people = team.total === 1 ? '1 person' : `${team.total} people`
   const support =

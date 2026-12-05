@@ -5,6 +5,7 @@
  * section in `home-runs.test.tsx` (it needs the fixture agent), the chat composer in
  * `home-chat.test.tsx`, the documents section in `home-documents.test.tsx`.
  */
+import { BUILT_IN_ROLE_CONTRACTS, roleLabelIn } from '@rocketflare/kit-contracts/registry/roles'
 import { arrivedIds } from '@rocketflare/kit-ui/hooks/useArrivals'
 import { HOME_POLL_MS, homePollInterval } from '@rocketflare/kit-ui/hooks/useHome'
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
@@ -13,6 +14,10 @@ import Home, { greeting } from '@/ui/pages/Home'
 import { HomeActivity } from '@/ui/pages/home/HomeActivity'
 import { HomeSpend, spendDirection } from '@/ui/pages/home/HomeSpend'
 import { HomeTeam, roleCounts, teamDescription } from '@/ui/pages/home/HomeTeam'
+
+/** The kit's own role labels, as `useRoleLabel()` reads them with no role the app added. */
+const kitLabel = (role: string) => roleLabelIn({ definitions: BUILT_IN_ROLE_CONTRACTS }, role)
+
 import { HOME_SECTIONS, type HomeSection, sectionsFor } from '@/ui/pages/home-sections'
 import { queryKeys } from '../../../../../packages/kit-ui/src/api/query-keys'
 import {
@@ -146,15 +151,15 @@ describe('homePollInterval', () => {
 })
 describe('HomeTeam', () => {
   it('counts the roles in words', () => {
-    expect(roleCounts({ owner: 1, admin: 2, member: 0 })).toBe('1 owner · 2 admins')
+    expect(roleCounts({ owner: 1, admin: 2, member: 0 }, kitLabel)).toBe('1 owner · 2 admins')
   })
 
   it('names a support visitor apart, so the count reconciles with People', () => {
     const roles = { owner: 1, admin: 2, member: 5 }
-    expect(teamDescription({ total: 8, roles, support: 0 })).toBe(
+    expect(teamDescription({ total: 8, roles, support: 0 }, kitLabel)).toBe(
       '8 people · 1 owner · 2 admins · 5 members'
     )
-    expect(teamDescription({ total: 8, roles, support: 1 })).toBe(
+    expect(teamDescription({ total: 8, roles, support: 1 }, kitLabel)).toBe(
       '8 people · 1 owner · 2 admins · 5 members · 1 support visitor'
     )
   })
