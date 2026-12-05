@@ -1186,9 +1186,9 @@ export const LAYOUT = Object.freeze({
       'upgrade/upgrade-run.d.mts': 'with its module',
       'upgrade/upgrade-report.mjs': '`kit:upgrade`’s report, `report.md` and its JSON twin',
       'upgrade/upgrade-report.d.mts': 'with its module',
-      'provision/internal/app-secrets.mjs':
-        'the Worker secrets the app and its domains declare in `.rocketflare.json` `secrets`: read, validated and checked by `provision secrets`, preflight, the bootstrap and the app’s config test',
-      'provision/internal/app-secrets.d.mts': 'with its module',
+      'provision/app-secrets.mjs':
+        'the Worker secrets the app and its domains declare in `.rocketflare.json` `secrets`: read, validated and checked by `provision secrets`, preflight, the bootstrap and `plugin add`; private to kit-tools',
+      'provision/app-secrets.d.mts': 'with its module',
       'upgrade/runs-code.mjs':
         'the scaffold files that run code without the app importing them (hooks, workflows, scripts, containers), by rule, for `kit:upgrade`’s report',
       'upgrade/runs-code.d.mts': 'with its module',

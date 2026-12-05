@@ -16,7 +16,7 @@ import {
   declaredSecretProblems,
   readAllowedSecretNames,
   readAppSecrets,
-} from '../../src/provision/internal/app-secrets.mjs'
+} from '../../src/provision/app-secrets.mjs'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
 const WEB_DIR = path.join(REPO_ROOT, 'apps/web')

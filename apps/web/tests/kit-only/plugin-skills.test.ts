@@ -60,7 +60,7 @@ describe('skill directories', () => {
     expect(skillDirProblem('orders', 'orders-admin')).toBeNull()
     expect(skillDirProblem('orders', 'order')).toMatch(/not namespaced/)
     expect(skillDirProblem('orders', 'ordersx')).toMatch(/not namespaced/)
-    expect(skillDirProblem('orders', 'rf-plugin')).toMatch(/not namespaced/)
+    expect(skillDirProblem('orders', 'rf-plugin')).toMatch(/kit's namespace/)
     expect(skillDirProblem('orders', 'Orders')).toMatch(/must be a directory name/)
     expect(skillDirProblem('orders', 42)).toMatch(/must be a directory name/)
   })
@@ -156,7 +156,7 @@ describe('the manifest field', () => {
     expect(skillProblems(['orders', 'orders-admin'])).toEqual([])
     expect(skillProblems(undefined)).toEqual([])
     expect(skillProblems('orders')[0].problem).toMatch(/array of strings/)
-    expect(skillProblems(['rf-plugin'])[0].problem).toMatch(/not namespaced/)
+    expect(skillProblems(['rf-plugin'])[0].problem).toMatch(/kit's namespace/)
     expect(skillProblems(['orders', 'orders'])[0].problem).toMatch(/twice/)
   })
 
@@ -487,7 +487,7 @@ describe('pnpm plugin, with skills, end to end', () => {
 
   it('refuses a skill directory that already exists — the kit’s or anyone else’s', () => {
     const host = makeHost()
-    // `rf` is a legal id and `rf-plugin` is in its namespace, so only the collision stops it.
+    // `rf` and `rf-*` are the kit's: a plugin claiming the kit's skill is refused before any write.
     const kitClash = run(host, [
       'add',
       makePlugin({ id: 'rf', skills: ['rf-plugin'] }),
@@ -495,8 +495,8 @@ describe('pnpm plugin, with skills, end to end', () => {
       '--apply',
       '--allow-dirty',
     ])
-    expect(kitClash.status).toBe(7)
-    expect(kitClash.out).toContain('.claude/skills/rf-plugin/')
+    expect(kitClash.status).toBe(1)
+    expect(kitClash.out).toContain("rf and rf-* are the kit's")
     expect(readFileSync(path.join(host, '.claude/skills/rf-plugin/SKILL.md'), 'utf8')).toBe(
       readFileSync(path.join(REPO_ROOT, '.claude/skills/rf-plugin/SKILL.md'), 'utf8')
     )

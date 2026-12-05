@@ -213,7 +213,7 @@ import {
 } from '../src/plugins/package/plugin-package.mjs'
 import { shapeExceptionsOf, shapeProblems } from '../src/plugins/plugin-shape.mjs'
 import { scaffoldHashes, sortProblems, withScaffoldHashes } from '../src/plugins/plugin-sort.mjs'
-import { readAllowedSecretNames } from '../src/provision/internal/app-secrets.mjs'
+import { readAllowedSecretNames } from '../src/provision/app-secrets.mjs'
 import {
   collectChanges,
   dirtyTree,

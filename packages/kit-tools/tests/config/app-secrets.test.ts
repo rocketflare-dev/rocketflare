@@ -1,5 +1,5 @@
 /**
- * `packages/kit-tools/src/provision/internal/app-secrets.mjs` — the Worker secrets the app and its
+ * `packages/kit-tools/src/provision/app-secrets.mjs` — the Worker secrets the app and its
  * domains declare in `.rocketflare.json` `secrets`, read by `provision secrets`, `pnpm preflight`
  * and `pnpm bootstrap` without importing app TypeScript. Pure apart from one temp-dir read.
  */
@@ -12,8 +12,6 @@ import { type CoreConfigDefaults, coreConfig } from '@rocketflare/kit-core/confi
 import { mcpConfig } from '@rocketflare/kit-mcp/config'
 import { afterAll, describe, expect, it } from 'vitest'
 import { pluginManifestProblems } from '../../src/plugins/internal/plugin-lib.mjs'
-import { OPTIONAL_WORKER_SECRETS, REQUIRED_TOKENS, TOKEN_HELP } from '../../src/provision/config'
-import { resolveDeclaredSecret } from '../../src/provision/env-file'
 import {
   AppSecretsError,
   appSecretIssues,
@@ -27,7 +25,9 @@ import {
   reservedSecretNameProblem,
   validateAppSecrets,
   withDeclaredSecretLines,
-} from '../../src/provision/internal/app-secrets.mjs'
+} from '../../src/provision/app-secrets.mjs'
+import { OPTIONAL_WORKER_SECRETS, REQUIRED_TOKENS, TOKEN_HELP } from '../../src/provision/config'
+import { resolveDeclaredSecret } from '../../src/provision/env-file'
 
 const PAYMENTS = {
   name: 'PAYMENTS_API_KEY',

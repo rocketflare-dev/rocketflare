@@ -48,6 +48,12 @@ import readline from 'node:readline/promises'
 import { openScriptSql } from '../src/database/internal/sql'
 import { appDomainIds } from '../src/plugins/internal/units.mjs'
 import {
+  appSecretOwner,
+  declaredSecretProblems,
+  readAllowedSecretNames,
+  readAppSecrets,
+} from '../src/provision/app-secrets.mjs'
+import {
   CloudflareClient,
   hostsNeedingZone,
   missingZoneHint,
@@ -86,12 +92,6 @@ import {
   writeCache,
 } from '../src/provision/config'
 import { parseEnvFile } from '../src/provision/env-file'
-import {
-  appSecretOwner,
-  declaredSecretProblems,
-  readAllowedSecretNames,
-  readAppSecrets,
-} from '../src/provision/internal/app-secrets.mjs'
 import {
   type PluginResources,
   parseHostsVar,
@@ -1015,7 +1015,7 @@ function installedPluginResources(): PluginResources[] {
 /**
  * Every Worker secret beyond the kit's own: each installed plugin's (`plugin.json` `vars` with
  * `secret: true`), then the app's and its domains' (`.rocketflare.json` `secrets`,
- * `../src/provision/internal/app-secrets.mjs`). `by` says who declares it, for the line beside the
+ * `../src/provision/app-secrets.mjs`). `by` says who declares it, for the line beside the
  * name; `required` only an app declaration sets. A name the kit or a plugin already declares is
  * refused, as is one that is a `[vars]` key: a secret never goes in a toml.
  */

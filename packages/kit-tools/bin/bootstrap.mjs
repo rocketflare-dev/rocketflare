@@ -39,7 +39,7 @@ import {
   devVarsSecretNotes,
   readAppSecrets,
   withDeclaredSecretLines,
-} from '../src/provision/internal/app-secrets.mjs'
+} from '../src/provision/app-secrets.mjs'
 import { pluginSurfaces, readManifest } from '../src/repository/internal/manifest.mjs'
 import {
   aiBindingWarnings,

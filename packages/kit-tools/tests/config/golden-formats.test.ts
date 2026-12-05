@@ -206,7 +206,7 @@ describe('1.0.0 formats: the committed example matches what today writes', () =>
     expect(JSON.parse(example).format).toBe(1)
   })
 
-  it(".rocketflare.json: an app's, read by today's readers, the shape of the kit's own file", () => {
+  it(".rocketflare.json: an app's, read by today's readers, every key still in this checkout's file", () => {
     // The kit's committed file, stamped as the rename stamps a copy's (`app`, `kit.commit`, the
     // kit-only key dropped; `upgrade-kit.ts` `renamedCopy` does the same), with kit:own's record.
     const kitFile = JSON.parse(readFileSync(path.join(REPO_ROOT, '.rocketflare.json'), 'utf8'))
@@ -220,8 +220,14 @@ describe('1.0.0 formats: the committed example matches what today writes', () =>
     delete stamped.$retiredSurfaces
     const shown = neutralExamples(stamped)
     const example = JSON.parse(golden('rocketflare.json', `${JSON.stringify(shown, null, 2)}\n`))
+    // Every key the frozen example holds is still in this checkout's file, read by today's readers.
+    // A copy's file may hold more (`replanted`, its own keys); that the kit's own file holds
+    // exactly the example's keys is the kit's claim, in `tests/kit-only/golden-rocketflare-json`.
     const records = ['ownership', 'overrides']
-    expect(shapeOf(shown, records)).toEqual(shapeOf(example, records))
+    const now = shapeOf(shown, records) as Record<string, unknown>
+    for (const [key, shape] of Object.entries(shapeOf(example, records) as Record<string, unknown>))
+      if (key in now && typeof shape !== 'object') expect(now[key], key).toEqual(shape)
+    expect(Object.keys(example).filter(k => !(k in now))).toEqual([])
     expect(example.format ?? 1).toBe(KIT_MANIFEST_FORMAT)
     expect(kitManifestProblem(example)).toBeNull()
     expect(readOwnership(example).problems).toEqual([])
