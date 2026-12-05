@@ -91,6 +91,9 @@ The repo's **non-negotiables** are listed in `CLAUDE.md`; the ones contributors 
 
 - **The gate is green**: `pnpm gate` before every commit (it starts the test database itself).
   `typecheck` regenerates `apps/web/worker-configuration.d.ts` — commit it if it changed.
+- **Every CI job is green before the first push** of a pull request that touches
+  `packages/kit-*`, a plugin entry, the rename or a workflow: `pnpm ci:local`
+  ([Every CI job, locally](#ci-local)).
 - **A behaviour change adds a porting-note fragment, `docs/upgrades/unreleased/<slug>.md`.** People
   are running copies of this kit that were detached and renamed; they absorb your change by running
   `/rf-upgrade`, which is guided by those notes. A change with no note never reaches them. One file
@@ -149,6 +152,52 @@ it stay; a file that uses `vi.mock` / `vi.stubGlobal` / `vi.spyOn(globalThis…)
 `// @vitest-isolate`; every API test file has a tenant-isolation assertion, a 401, a wrong-role 403
 and one error-envelope check. A new job type, cube, fact table, agent or realtime event has a named
 test shape in that file — follow it.
+
+### <a name="ci-local"></a> Every CI job, locally (`pnpm ci:local`)
+
+`pnpm gate` is one of the jobs a pull request runs. The others gate a TRANSFORMED tree: the
+checkout renamed to `my-app`, the same with every example removed, the same with every package
+ejected, and the plain one with the published CI plugins installed (`kit.yml`). A change can pass
+`pnpm gate` and fail only there, and CI is a slow and costly place to find out. `pnpm ci:local`
+runs them all here:
+
+```bash
+pnpm ci:local --list            # the jobs, their steps, and what each step runs locally
+pnpm ci:local                   # every job, 2 at a time; a summary table, exit 1 if one fails
+pnpm ci:local plugins renamed   # some of them, by id
+pnpm ci:local --jobs 3 --keep   # more at once; keep the worktrees (`--clean` removes them)
+```
+
+Run it before the first push of any pull request that touches `packages/kit-*`, a plugin entry
+(`docs/plugin-api.md`), the rename (`packages/kit-tools/bin/rename.mjs`, `kitOnly`, the example
+recipes) or `.github/workflows/`, and after a change that made one job fail.
+
+- **What it runs** is read from the workflow files, never listed twice: every job of a workflow a
+  pull request triggers (`ci.yml`, `kit.yml`), its `run:` steps as written with their `env:`. The
+  few things a laptop cannot run as written are mapped in one place, the tables in
+  `scripts/lib/ci-local.mjs`: the setup actions, `$RUNNER_TEMP` / `$GITHUB_OUTPUT`, the `${{ }}`
+  expressions, CI's hard-coded test database (`localhost:5433/<db>` becomes the worktree's own,
+  `<db>_<hash>`), and gitleaks (the binary on PATH, skipped with a note when there is none).
+  Anything else, a new expression, action, runner variable or job key, stops it before it starts,
+  and `tests/kit-only/ci-local.test.ts` fails on it: a new CI job or step needs a line there.
+- **What tree**: HEAD plus the working tree, untracked files included (ignored ones not),
+  committed to a throwaway snapshot so the `git ls-files` scanners see it. CI tests the merge of
+  the pull request into `main`; rebase first when `main` has moved.
+- **Each job** gets its own scratch worktree (`rf-ci-local/<run>/<job>` beside the checkout), its
+  own `pnpm install --frozen-lockfile` and its own test database on the shared test server
+  (started when nothing holds :5433/:4433). A CI job has a runner to itself; here the jobs share
+  one machine, so each gate's vitest gets its share of the forks (`TEST_MAX_WORKERS`, at least 3). The `exit` job's copy moves its test ports to
+  :5743/:4743 and starts its own containers there. Logs go to `$TMPDIR/rf-ci-local-<run>/`.
+- **Cleanup**: each job's worktree, the containers whose compose directory is inside it and the
+  databases labelled with its path are removed when it ends, unless `--keep`. It never stops or
+  removes a container it did not start.
+- **A busy machine**: the jobs share this machine and the shared test server with whatever else
+  runs on them; three at once beside another checkout's test run took 5 s test limits on tests
+  that take 0.2 s alone. The summary says when a job failed on time limits alone: run that job
+  by itself, or with `TEST_LATENCY_FACTOR=2` (passed through to every job; it only raises the
+  limits), before reading it as a regression.
+- **Not run**: `evals.yml` (real models, a labelled pull request only: `pnpm eval`) and
+  Blacksmith's "Proof" check, which is not a workflow in this repository.
 
 ### <a name="commit-message-guidelines"></a> Commit message guidelines
 

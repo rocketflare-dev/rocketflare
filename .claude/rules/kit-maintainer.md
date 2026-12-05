@@ -19,6 +19,14 @@ a `KIT.md` is the stub a fresh copy starts with and the app's file from then on,
 `@KIT.md` import and the ownership comment and nothing else (`tests/kit-only/guidance-stubs.test.ts`).
 A new directory's guidance is a `KIT.md` plus a copy of a stub beside it.
 
+## Every CI job, locally
+
+`pnpm ci:local` runs every job a pull request runs (the renamed, examples-removed and ejected
+copies and the CI plugins too), read from the workflows: run it before the first push of a pull
+request touching `packages/kit-*`, a plugin entry, the rename or `.github/workflows/`. A new CI
+step it cannot map fails `tests/kit-only/ci-local.test.ts`: map it in `scripts/lib/ci-local.mjs`
+(`CONTRIBUTING.md`, "Every CI job, locally").
+
 ## Thin pages
 
 `pnpm kit:thin-pages` gives every file under `ui/pages/` a thin/fat verdict (`CONTRIBUTING.md`,

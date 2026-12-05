@@ -16,6 +16,12 @@ name: Kit
 #               driver seam is proven as in every gate: the `driver` conformance pass under both
 #               drivers (packages/kit-core/src/db/README.md).
 #
+# `pnpm ci:local` runs these jobs and ci.yml's gate on a laptop, each in a scratch worktree, from
+# this file's own steps (scripts/ci-local.mjs; the few things a runner has and a laptop has not
+# are mapped in scripts/lib/ci-local.mjs, and tests/kit-only/ci-local.test.ts fails on a new step
+# it cannot map). Run it before the first push of a pull request that touches packages/kit-*, a
+# plugin entry, the rename or a workflow (CONTRIBUTING.md, "Every CI job, locally").
+#
 # A required pull-request check through branch protection, never a deploy precondition: the kit
 # does not deploy (deploy.yml's guard says so and skips), and a deploy of a copy must not wait on a
 # plugin installed from another repository.
