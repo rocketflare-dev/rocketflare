@@ -1,21 +1,21 @@
 /**
  * What `.rocketflare.json` claims about the KIT itself — a kit-only suite (`docs/CONCEPTS.md` §13):
- * `scripts/rename.mjs` deletes this directory when a copy is born, because every claim here is
+ * `packages/kit-tools/bin/rename.mjs` deletes this directory when a copy is born, because every claim here is
  * false in a copy on purpose. A copy deletes surfaces (that IS the design — `absentSurfaces`, the
  * `existsSync` anchor rule), and its root `package.json` version is its own release, not the kit
  * release it came from. What is true of ANY manifest is in `tests/config/kit-manifest.test.ts`,
  * which travels.
  *
- * The `kit-only` project: no database, no filesystem beyond `git ls-files`.
+ * The `kit-only` project: no database; it reads only the kit's own tracked files.
  */
 import { execFileSync } from 'node:child_process'
-import { existsSync, statSync } from 'node:fs'
+import { existsSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import rawManifest from '../../../../.rocketflare.json'
 import root from '../../../../package.json'
-import { readManifest } from '../../../../scripts/lib/manifest.mjs'
-import type { Manifest } from '../../../../scripts/lib/upgrade-lib.d.mts'
+import { readManifest } from '../../../../packages/kit-tools/src/repository/internal/manifest.mjs'
+import type { Manifest } from '../../../../packages/kit-tools/src/upgrade/internal/upgrade-lib.d.mts'
 import {
   absentSurfaces,
   classifyPath,
@@ -23,7 +23,8 @@ import {
   KIT_ONLY_PATHS,
   kitOnlyGlobs,
   matchesAny,
-} from '../../../../scripts/lib/upgrade-lib.mjs'
+  stripKitOnlyHooks,
+} from '../../../../packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs'
 
 // A JSON import widens every literal to `string`; the manifest's shape is the lib's contract.
 const committed = rawManifest as unknown as Manifest
@@ -47,7 +48,7 @@ describe('.rocketflare.json in the kit', () => {
 
   it('carries the two prose keys that stop it being deleted as cruft', () => {
     expect(committed.$purpose).toMatch(/kit:upgrade/)
-    expect(committed.$doNotDelete).toMatch(/--adopt/)
+    expect(committed.$doNotDelete).toMatch(/kit:upgrade/)
   })
 
   it('pins a version that matches the root package.json', () => {
@@ -127,12 +128,13 @@ describe('never-port, kit-only and manual lists in the kit', () => {
 })
 
 describe('the tooling the kit ships', () => {
-  it('includes the upgrade and release tooling it promises', () => {
+  it('includes the release tooling and the 0.x hand-over refuser it promises', () => {
     for (const f of [
       'scripts/upgrade.mjs',
-      'scripts/lib/upgrade-lib.mjs',
-      'scripts/lib/upgrade-lib.d.mts',
-      'scripts/release-check.mjs',
+      'scripts/lib/replant.mjs',
+      'packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs',
+      'packages/kit-tools/src/upgrade/internal/upgrade-lib.d.mts',
+      'packages/kit-tools/bin/release-check.mjs',
       'scripts/release.mjs',
       'docs/upgrades/README.md',
       'docs/upgrades/unreleased.md',
@@ -140,6 +142,24 @@ describe('the tooling the kit ships', () => {
     ]) {
       expect(existsSync(path.join(REPO_ROOT, f)), f).toBe(true)
     }
+  })
+
+  it('sends a copy nothing from scripts/: the refuser and its library are kit-only too', () => {
+    // `scripts/` is the kit repository's own: the maintainer commands, and the refuser a 0.x
+    // copy's upgrader reaches in the kit's history (in the fetched release, never in a copy). A
+    // copy's `kit:upgrade` is kit-tools' own command.
+    const globs = kitOnlyGlobs(committed)
+    const shipped = tracked.filter(f => f.startsWith('scripts/') && !matchesAny(f, globs))
+    expect(shipped.sort()).toEqual([])
+    expect(root.scripts['kit:upgrade']).toBe('node packages/kit-tools/bin/upgrade.mjs')
+  })
+
+  it("strips exactly the maintainer hooks the kit's own settings name", () => {
+    const own = readFileSync(path.join(REPO_ROOT, '.claude/settings.json'), 'utf8')
+    const { text } = stripKitOnlyHooks(own, kitOnlyGlobs(committed))
+    const commands = JSON.stringify(JSON.parse(text))
+    expect(commands).not.toMatch(/nudge/)
+    expect(commands).toContain('update-check.mjs')
   })
 })
 
@@ -186,7 +206,7 @@ describe('coverage', () => {
   })
 
   it('places every file of a kit package in core, and none of a plugin package', () => {
-    // A kit package is the kit's code moved out of `apps/web/src` (`scripts/lib/source-roots.mjs`),
+    // A kit package is the kit's code moved out of `apps/web/src` (`packages/kit-tools/src/repository/source-roots.mjs`),
     // so a move keeps it ported. A plugin package is a surface's, recorded when it is installed.
     for (const f of [
       'packages/kit-core/src/db/client.ts',

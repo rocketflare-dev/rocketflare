@@ -2,6 +2,7 @@
 paths:
   - apps/cli/src/**
   - apps/cli/tests/**
+  - packages/kit-cli/src/**
 ---
 
 # CLI Patterns (`apps/cli`, `@rocketflare/cli`, bin `rocketflare`)
@@ -17,13 +18,13 @@ The package is **private**; publishing it is an app decision (docs/DEPLOY.md).
   (`--server <url>`, `--json`), one `.command()` per file, one catch that prints a `CliError` once and
   sets `process.exitCode`. No business logic. It is the app's file: it hands the app's contracts
   (`@rocketflare/shared/contracts`) to `createContext`, so every command's context carries them
-- `apps/cli/src/commands/<name>.ts` — one file per command, **thin**: options → `api.ts` → output.
+- `packages/kit-cli/src/commands/<name>.ts` — one file per command, **thin**: options → `api.ts` → output.
   Each is an exported function taking a `CommandContext` (`context.ts`: config store, `fetch`, `open`,
   output, `contracts` — all injectable) so tests run it in-process without spawning. A response
   that embeds a closed set (an agent key, a flag) is parsed with the schema read from
   `ctx.contracts` (typed with `KitContractsSlice<'agents'>`, say), never by importing a composer
   (`@rocketflare/shared/ai/agents`, `features`…) for the value: those are the app's
-- `apps/cli/src/api.ts` — the only `fetch` call site (`createApiClient`). Adds `Authorization: Bearer
+- `packages/kit-cli/src/api.ts` — the only `fetch` call site (`createApiClient`). Adds `Authorization: Bearer
   <key>`, parses every response with the matching `@rocketflare/shared/<module>` schema (errors with the shared
   envelope), throws `CliApiError` with the exit code for the status. Never hand-write a response type
   here; add the schema to `packages/shared` first
@@ -40,36 +41,36 @@ The package is **private**; publishing it is an app decision (docs/DEPLOY.md).
   `routeLines` is the NDJSON read. A tolerant read passes a view DERIVED from the response
   (`getMeRoute.response.partial()`), never a schema of its own. No kit command holds a path
   literal under `/api` or `/auth`. A new command: the contract first, then the command, then the
-  area's suite in `apps/web/tests/kit/conformance/routes/<area>.ts`
-- `apps/cli/src/errors.ts` — `CliError { exitCode, hint }`, `NotLoggedInError`, the `EXIT_*` constants.
+  area's suite in `packages/kit-testkit/src/conformance/routes/<area>.ts`
+- `packages/kit-cli/src/errors.ts` — `CliError { exitCode, hint }`, `NotLoggedInError`, the `EXIT_*` constants.
   Commands throw; they never print errors or call `process.exit()`
-- `apps/cli/src/config.ts` — `~/.rocketflare/config.json` (`ROCKETFLARE_CONFIG_DIR` relocates it; tests use a temp
+- `packages/kit-cli/src/config.ts` — `~/.rocketflare/config.json` (`ROCKETFLARE_CONFIG_DIR` relocates it; tests use a temp
   dir): directory `0700`, file `0600`, re-tightened on every write. Env overrides win over the file:
   `ROCKETFLARE_API_KEY`, `ROCKETFLARE_URL` (for CI — no browser); `ROCKETFLARE_DEBUG` enables debug lines
-- `apps/cli/src/auth.ts` — the browser handoff: loopback `http.Server` on the first free port in
+- `packages/kit-cli/src/auth.ts` — the browser handoff: loopback `http.Server` on the first free port in
   `127.0.0.1:8765–8770`, `open(<server>/auth/cli?redirect_uri=http://127.0.0.1:<port>/callback&state=<random>)`,
   (plus `&hostname=<os.hostname()>` so the server can name the key `cli:<hostname>`), the person
   confirms in the browser, receive `?key=&tenant_id=&tenant_name=&state=` once — a request with the
   wrong `state` gets a `400` and leaves the login waiting (an `?error=` query is handled defensively), answer a
   self-closing page, verify the key against `/api/me`, save, shut down. Five-minute timeout. Never
   log the key
-- `apps/cli/src/utils/output.ts` — tables (`renderTable`), `formatJson`, pagination footer; `--json`
+- `packages/kit-cli/src/output.ts` — tables (`renderTable`), `formatJson`, pagination footer; `--json`
   switches the whole `Output` to JSON-only
 - Never import from `apps/web`; only `@rocketflare/shared`, `commander`, `chalk`, `open`, `zod`, `node:*`
 
-Feature flags (D30) are read-only here: `features list` shows the EFFECTIVE flags for the key's
+Feature flags are read-only here: `features list` shows the EFFECTIVE flags for the key's
 organisation via `GET /api/features`. Administering one is a global-admin act and
 `globalAdminMiddleware` resolves the session cookie only, so a tenant API key cannot reach
 `/api/admin/*` — by design; do not widen that middleware to make a CLI command possible.
 
-Evals (D33): `feedback list` reads the thumbs queue (`GET /api/feedback`, admin+) and `evals promote
+Evals: `feedback list` reads the thumbs queue (`GET /api/feedback`, admin+) and `evals promote
 <id> --dataset <name>` fetches `GET /api/evals/export` (message id first, run id on a 404, `--run`
 skips the first try) and APPENDS one `EvalCase` line to `apps/evals/datasets/<name>.jsonl`, found by
 walking up from the cwd (`--dir` overrides). It is the one kit command that writes into the
 repository, and what it writes is tenant data, so it warns and refuses without `--yes` or a
 confirmed TTY prompt (tests inject `confirm`), and refuses a duplicate case id.
 
-Agents (D39): `agents list` (which agents can batch), `agents run <key> --input x.json` (one run)
+Agents: `agents list` (which agents can batch), `agents run <key> --input x.json` (one run)
 or `--batch x.jsonl` (one run per line, sent to `POST /api/agents/runs/batch` in chunks of
 `AGENT_RUN_BATCH_MAX`; every line that did not start is reported by number and the command exits 1
 AFTER the rest have started; `--subject <unit id>:<name>:<id>` names the record one run is about,
@@ -90,7 +91,7 @@ checked against `@rocketflare/shared/ai/audit` and written as received (`--out` 
 complete one. `agents audit list [--limit]` is the newest events as a table (`--json`: the array).
 `ApiClient.getLines` is the streaming read, `Output.line` the raw write that ignores `--json`.
 
-Knowledge (D43): `docs list [--status]`, `docs search <query> [--limit] [--document]`, `docs
+Knowledge: `docs list [--status]`, `docs search <query> [--limit] [--document]`, `docs
 ingest <file> [--title] [--source]` (a TEXT file only — `.txt`, `.md`, `.csv`… up to
 `INGEST_TEXT_MAX_CHARS`, read locally and sent to `POST /api/ai/documents/ingest`, always
 tenant-wide; anything else is refused before a request, because only the web upload converts a PDF)
@@ -99,7 +100,7 @@ confirm|reject|prefer <factId>` settles a fact. A possible match is listed but s
 app, where both entities' facts are side by side. `feature_disabled` becomes "Knowledge facts are
 not turned on for this organisation".
 
-Groups (D29) are READ-only here: `groups list`, `groups members <id>` and `groups grants` (the
+Groups are READ-only here: `groups list`, `groups members <id>` and `groups grants` (the
 domain grants, `GET /api/domain-grants`). Creating or deleting a group, or granting one a role in a
 domain, is a decision about who sees what, and the confirmation the web UI gives before a delete
 narrows access has no honest one-line equivalent in a CLI.
@@ -139,7 +140,7 @@ them; pass wider ones to test a unit the app lacks) and a config store in a temp
 (`ROCKETFLARE_CONFIG_DIR`); call the command function; assert the thrown `CliError.exitCode` and the parsed
 `--json` output. Never touch the real `~/.rocketflare`.
 
-## Plugins (D31) — `apps/cli/src/plugins/<id>/index.ts`
+## Plugins — `apps/cli/src/plugins/<id>/index.ts`
 
 A plugin that ships commands exports a `CliPlugin` — `{ shared, register(program, action) }` — and
 one line in `apps/cli/src/plugins/index.ts` adds it to `CLI_PLUGINS`. `cli.ts` loops over

@@ -1,0 +1,107 @@
+#!/usr/bin/env node
+/**
+ * `node scripts/replant/parity.mjs` (kit-only): the replant's read-only database parity check
+ * (`./parity-lib.mjs` says what a snapshot holds). Run from a kit checkout, against a BRANCH of
+ * production data (a Neon branch, or a restored dump), never production itself:
+ *
+ *   DATABASE_URL=<before> node scripts/replant/parity.mjs snapshot before.json
+ *   (migrate the database: the replant's `pnpm db:migrate`)
+ *   DATABASE_URL=<after>  node scripts/replant/parity.mjs snapshot after.json
+ *   node scripts/replant/parity.mjs compare before.json after.json --role-map <snake>_app=rocketflare_app
+ *
+ * The connection follows `DATABASE_DRIVER` (`postgres`, or `neon` with `NEON_LOCAL_PROXY` locally),
+ * through kit-tools' own script driver. The URL is read from the environment, never an argument,
+ * so it does not reach the process list. A snapshot names tables and tenant ids: keep it out of
+ * the repository.
+ *
+ * Exit 0: snapshot written, or the two are equal · 1: they differ (each difference printed) ·
+ * 2: a usage error or an unreadable snapshot.
+ */
+import { readFileSync, writeFileSync } from 'node:fs'
+import path from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { isEntry } from './common.mjs'
+import { collectParity, diffParity, summarise } from './parity-lib.mjs'
+
+const ROOT = path.resolve(import.meta.dirname, '../..')
+const USAGE = [
+  'usage: DATABASE_URL=… node scripts/replant/parity.mjs snapshot <out.json>',
+  '       node scripts/replant/parity.mjs compare <before.json> <after.json> [--role-map old=new]',
+]
+
+/** `old=new` pairs from `--role-map` arguments, or a string saying what is wrong. */
+export function parseRoleMap(argv) {
+  const map = {}
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i] !== '--role-map') continue
+    const pair = argv[i + 1] ?? ''
+    const m = /^([a-z_][a-z0-9_$]*)=([a-z_][a-z0-9_$]*)$/.exec(pair)
+    if (!m) return `--role-map takes old=new (two role names), got '${pair}'`
+    map[/** @type {string} */ (m[1])] = /** @type {string} */ (m[2])
+  }
+  return map
+}
+
+/** Take a snapshot of `url` over kit-tools' script driver. */
+export async function snapshotDatabase(url, env = process.env) {
+  const { tsImport } = await import('tsx/esm/api')
+  const sqlModule = path.join(ROOT, 'packages/kit-tools/src/database/internal/sql.ts')
+  const { openScriptSql } = await tsImport(pathToFileURL(sqlModule).href, import.meta.url)
+  const sql = openScriptSql(url, env)
+  try {
+    return await collectParity(fn => sql.transaction(fn))
+  } finally {
+    await sql.end()
+  }
+}
+
+/** @param {string[]} argv @returns {Promise<{ code: number, lines: string[] }>} */
+export async function parity(argv, env = process.env) {
+  const [command, ...rest] = argv
+  if (command === 'snapshot' && rest.length === 1) {
+    const url = env.DATABASE_URL
+    if (!url)
+      return { code: 2, lines: ['✖ DATABASE_URL is not set: the database to snapshot', ...USAGE] }
+    const snapshot = await snapshotDatabase(url, env)
+    writeFileSync(/** @type {string} */ (rest[0]), `${JSON.stringify(snapshot, null, 2)}\n`)
+    return { code: 0, lines: [`✔ ${rest[0]}: ${summarise(snapshot)}`] }
+  }
+  if (command === 'compare') {
+    const files = rest.filter((a, i) => !a.startsWith('--') && rest[i - 1] !== '--role-map')
+    const roleMap = parseRoleMap(rest)
+    if (typeof roleMap === 'string') return { code: 2, lines: [`✖ ${roleMap}`] }
+    if (files.length !== 2) return { code: 2, lines: USAGE }
+    let before
+    let after
+    try {
+      before = JSON.parse(readFileSync(/** @type {string} */ (files[0]), 'utf8'))
+      after = JSON.parse(readFileSync(/** @type {string} */ (files[1]), 'utf8'))
+    } catch (error) {
+      return {
+        code: 2,
+        lines: [`✖ cannot read a snapshot: ${/** @type {Error} */ (error).message}`],
+      }
+    }
+    const lines = diffParity(before, after, { roleMap })
+    if (lines.length === 0) {
+      return { code: 0, lines: [`✔ equal: ${summarise(after)}`] }
+    }
+    return { code: 1, lines: [...lines.map(l => `✖ ${l}`), `${lines.length} difference(s)`] }
+  }
+  return { code: 2, lines: USAGE }
+}
+
+/** The entry point's form (`node scripts/replant.mjs parity …`): prints the lines, returns the exit code. */
+export async function main(argv) {
+  const { code, lines } = await parity(argv)
+  // Asked for the usage, it is an answer, not an error.
+  const asked = argv.includes('--help') || argv.includes('-h')
+  for (const line of lines) (code === 0 || asked ? console.log : console.error)(line)
+  return asked ? 0 : code
+}
+
+if (isEntry(import.meta.url)) {
+  const { code, lines } = await parity(process.argv.slice(2))
+  for (const line of lines) (code === 0 ? console.log : console.error)(line)
+  process.exit(code)
+}

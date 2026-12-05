@@ -33,5 +33,5 @@ The public-site kill switch, the driver's pooled URL and the plugin API's last C
 ## Verify
 
 - `pnpm typecheck` passes, `tests/config/bindings-registry.test.ts` included.
-- `pnpm test api apps/web/tests/api/public-sites.test.ts apps/web/tests/api/domain-access.test.ts apps/web/tests/api/home-spend.test.ts apps/web/tests/api/visibility-registry.test.ts` passes.
+- `pnpm test api packages/kit-sdk/tests/api/public-sites.test.ts packages/kit-core/tests/api/domain-access.test.ts packages/kit-ai/tests/api/home-spend.test.ts packages/kit-core/tests/api/visibility-registry.test.ts` passes.
 - Switching a domain with a cached public site off and on in Settings → Domains serves the site's pages freshly rendered after each switch.

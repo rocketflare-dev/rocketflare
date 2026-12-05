@@ -11,8 +11,7 @@
  * The suite derives every expectation from the matrix it is handed, so the same rules pass under
  * all four. That is what lets an app change its matrix and edit no kit test.
  */
-import { buildRoleContracts } from '@rocketflare/shared/kit/roles'
-import { describeRoles } from '@testkit/conformance/roles'
+import { buildRoleContracts } from '@rocketflare/kit-contracts/registry/roles'
 import {
   actorRef,
   kitRoles,
@@ -20,8 +19,9 @@ import {
   withAppRoles,
   withCells,
   withProperties,
-} from '@/permissions'
-import { testHost } from '../helpers/entry-points'
+} from '@rocketflare/kit-core/permissions/roles'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { describeRoles } from '@testkit/conformance/roles'
 import { rolesImplementation } from './roles-host'
 
 const me = actorRef('userId')

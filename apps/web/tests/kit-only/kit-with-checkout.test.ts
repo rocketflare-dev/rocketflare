@@ -1,15 +1,18 @@
 /**
- * The `with:` rule (`scripts/lib/kit-with.mjs`, proven on fixtures in
- * `tests/config/kit-with.test.ts`) over THIS checkout's kit package files, ranked by the package
+ * The `with:` rule (`packages/kit-tools/src/database/kit-with.mjs`, proven on fixtures in
+ * `packages/kit-tools/tests/config/kit-with.test.ts`) over THIS checkout's kit package files, ranked by the package
  * order in `scripts/lib/kit-packages.mjs`. Every relation a shell file declares (the app's
  * `relations.ts`, which spreads the packages' parts) is visible to no package.
  */
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
+import {
+  declaredRelations,
+  withViolations,
+} from '../../../../packages/kit-tools/src/database/kit-with.mjs'
 import { analyse } from '../../../../scripts/lib/kit-boundaries.mjs'
 import { KIT_PACKAGES } from '../../../../scripts/lib/kit-packages.mjs'
-import { declaredRelations, withViolations } from '../../../../scripts/lib/kit-with.mjs'
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..')
 const CODE = /\.tsx?$/

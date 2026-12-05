@@ -1,6 +1,6 @@
 ---
 name: rf-how-do-i
-description: Coach someone through adding a feature to this kit — where each layer goes, the decisions the kit forces, and the traps it will fail them on. Use when the user asks how to add or build a feature, resource or screen ("how do I add orders", "add expense approvals to my app", "I want approvals and a dashboard"), or wants a plan before writing code; also how to add a role or change what a role can do ("a member who may only chat", "add a reviewer role", "admins shouldn't read HR documents"). Produces a plan, never an implementation.
+description: Coach someone through adding a feature to this kit — where each layer goes, the decisions the kit forces, and the traps it will fail them on. Use when the user asks how to add or build a feature, resource or screen ("how do I add orders", "add expense approvals to my app", "I want approvals and a dashboard"), or wants a plan before writing code; also how to add a role or change what a role can do ("a member who may only chat", "add a reviewer role"), how to change what a sealed kit package does ("change how the chat stream formats tool calls"), and how to run or pin tests ("run kit-ai's tests", "a kit test fails after I removed knowledge", "pin my own nav"). Produces a plan, never an implementation.
 argument-hint: "[what you want to build]"
 ---
 
@@ -20,7 +20,7 @@ uses it before anything else.
 
 **Not a feature, a quality question?** "How do I test whether the assistant/agent gives good
 answers", "compare models", "is this prompt better", "turn thumbs-down into tests": that's the eval
-harness (D33). Hand over to the `rf-evals` skill rather than planning a slice. And when the feature
+harness. Hand over to the `rf-evals` skill rather than planning a slice. And when the feature
 you're planning adds an AI surface (a new agent, a new prompt), put "a suite in `apps/evals`" in the
 plan's test section so its quality is measured from day one.
 
@@ -38,6 +38,92 @@ a leave request) is a domain's subject with `grants`, not a cell. The plan (step
 `withCells` / `withProperties` / `APP_ROLES` lines and the checks to run afterwards: `pnpm web
 roles:table` (commit the table), the roles conformance suite, the gate, and the app's own route
 tests for what was taken away or given.
+
+**Not a feature, a change to kit behaviour?** "Change how the chat stream formats tool calls",
+"the kit's run badge should show X", "the kit does Y wrong". The code is in a sealed package
+(`packages/kit-*`): the same bytes in every app, checked by `pnpm kit:verify`, replaced by every
+upgrade. Find the module first (each package's `README.md` maps it), then walk the four levels in
+`docs/CONCEPTS.md` §13.3 with them, cheapest first, and recommend the first that works:
+
+1. **Use the public API or the scaffold.** Is there a slot, a config var, a public subpath, a
+   prop, or a route or page in the app (scaffold, the app's own) that already decides this? Then
+   change that, and no ownership is needed.
+2. **Copy one file out**, for one public module (often a UI component):
+   `pnpm kit:own <package>/<file> copy-out`. The app imports its copy; code inside the kit still
+   uses the original, so this does not change what other kit modules do with it, and nor does an
+   app file importing it through a package barrel (the plan names those).
+3. **Patch**, for a small change inside the package that kit code must see:
+   `pnpm kit:own <package> patch --reason "…" --kind fix|change`, edit, then
+   `pnpm kit:own <package> patch --save`. Every upgrade re-applies it where the release's own
+   edits moved its lines, and refuses if the release changed those lines. A `fix` is a kit bug:
+   suggest reporting it upstream.
+4. **Eject**, when the app reshapes the package: `pnpm kit:own <package> eject --reason "…"`.
+   The package is the app's: no more upgrades for it, and its tests join the app's gate.
+
+Each command prints a plan; `--apply` carries it out. `pnpm kit:own <piece> release` gives a piece
+back (`--discard` drops the edits it holds). The chat stream example: the page is
+scaffold (`apps/web/src/ui/pages/chat/ChatPage.tsx`, the app's: level 1); a bubble's rendering of a
+tool call is kit-ui's public `components/chat/ChatBubble.tsx` (level 2, a copy-out); the AG-UI
+events the server emits for a tool call are built in kit-ai's kit-internal `chat/internal/agui.ts`,
+which cannot be copied out, so changing them is a patch on kit-ai (level 3). The plan (step 5)
+names the level, the module and the reason. Write no code here.
+
+**Not a feature, a small shell or search seam?** Each is data on the unit (`defineDomainUi` /
+`UiPlugin`, `defineDomain` / `ServerPlugin`) or the app's own file, never a kit edit
+(`docs/CONCEPTS.md` §3, §9 and §16):
+
+- **A count on my nav item:** `navBadges: { '<id>:<name>': { queryKey: ['<id>:…'], path, guard } }`
+  and `badgeKey` (+ `badgeTone`) on the item; the unit's nudge refreshes it, no poll.
+- **A link in the user menu:** `userMenu: [{ to, label, icon, guard }]` on the unit, or
+  `createKitUi({ userMenu })` in `src/ui/kit.ts` for the app's own.
+- **A section heading / data rows in the side nav:** a group's `section`, `action` and `rows`
+  (`NavRowsSource`: path, queryKey, `select`, `max`, `empty`, `more`); `activeOn` / `notActiveOn`
+  on an item. Model: `apps/web/src/example-sales/ui/index.ts`.
+- **A response header / noindex:** `NO_INDEX = "true"` in a toml; another header is
+  `responseHeaders` on the unit or `APP_RESPONSE_HEADERS` in `src/api/index.ts` (the kit's
+  security headers are refused); static files and the SPA shell take a `_headers` file in `apps/web/src/ui/public/`.
+- **Search only these documents:** `knowledgeSearchTool(ctx, { name, description, filters })` in
+  the unit's `tools`, or `searchKnowledge(ctx, { query, filters })` in its own code
+  (`filters: { sources, sourcePrefixes, contentTypes, createdFrom, createdTo }`). Model:
+  `apps/web/src/example-hr/server/tools.ts`.
+
+**Not a feature, a test question?**
+
+- **Run a package's tests:** they live in `packages/<id>/tests/<project>/` and run through the
+  root runner: `pnpm test config packages/kit-mcp/tests/config`, `pnpm test api
+  packages/kit-ai/tests/api/<file>`, `pnpm test ui packages/kit-ui/tests/ui`. In an app only a
+  patched or ejected package's tests are collected; `TEST_SEALED_PACKAGES=<id> pnpm test …` adds a
+  sealed one for one run (`docs/CONCEPTS.md` §13.6, the package's `README.md` "Testing it").
+- **A kit package's test fails after the app removed a unit** (knowledge, chat): it can only
+  happen for a package the app patches or ejects, because only those tests run over this app (a
+  failing test under `apps/` is the app's own: fix it there). It is an accepted 1.0 limit, not a
+  bug in the app: say so, and offer the choices in `docs/CONCEPTS.md` §13.6. An ejected package's
+  tests are the app's: adapt or delete them. A patched package: give it back
+  (`pnpm kit:own <package> release`) if the change can live elsewhere, or keep the failing tests
+  until the planned `requires` skip.
+- **I changed a kit route's behaviour on purpose and its conformance case fails:** waive that
+  one case, never the suite. In `apps/web/tests/api/route-conformance.test.ts`, add the case's
+  key (the failing test's name starts with its id; the keys are in
+  `packages/kit-testkit/ROUTE-CASES.md`) to the host's `waive` with a reason a reviewer can check:
+  `waive: { 'route:documents D3': 'Uploads are versioned here, so the same text answers 201' }`.
+  The case is skipped with `waived: …` in the output and every other case keeps running; a waiver
+  that stops matching a case fails, so remove it when the case goes. A **permission** case (a
+  member's 403, a disabled feature's 404) also needs the app's own test of the new rule:
+  `{ reason, replacedBy: 'tests/api/<file>.test.ts' }`, the file naming the case key. An
+  **authentication** or **tenant-isolation** case (who is signed in, with which credential, in
+  which organisation; every `:sign-in` / `:session-only` case) is never waived: tell them the
+  route must keep that behaviour, and offer to keep it while making the change they wanted
+  another way.
+- **A test of the app names `member` or `admin` and fails after a role cell changed:** ask the
+  matrix for the role instead (`roleThatCan('manage', 'Document')`, `roleThatCannot`,
+  `roleWhere` from `@testkit/integration`) and skip the case when no role fits. The kit
+  packages' own tests run under the kit's default cells by rule, so they never need this
+  (`docs/ROLES.md`).
+- **Pin the app's own nav, Home or composition:** the kit's pins of its default nav are kit-only
+  and never reach an app, so an app that wants its nav held writes its own scaffold test under
+  `apps/web/tests/ui/` (model: `apps/web/tests/example-hr/ui/leave-nav.test.tsx`). An app test
+  asserts over what the app composes: `@testkit/fixtures/composition` (`composes`,
+  `composedUnits`), never a hard-coded list of the kit's units.
 
 ## 0. First question: does a plugin already do this?
 
@@ -77,7 +163,12 @@ by a core change to the kit's tenancy. An app-owned plugin they already have sta
 choose to move it (the adoption recipe in `docs/CONCEPTS.md` §20). Core is still right when the
 change is to the kit's
 OWN tables (`tenants`, `users`, `tenant_users`, `documents`…), to auth or tenancy, or to a
-cross-cutting middleware — the things a unit composes ON TOP of and must not redefine. A domain that needs another domain imports its
+cross-cutting middleware — the things a unit composes ON TOP of and must not redefine. That code
+lives in the sealed `packages/kit-*` packages: the app never edits them and an upgrade replaces
+them, so "core" means the app's scaffold files (`apps/web/src/kit.ts`, `api/index.ts`, the
+config) or, when no seam carries the change, `pnpm kit:own`: copy one module out, record a patch
+on the package with a reason (a kit bug is `--kind fix`, worth raising upstream), or eject the
+package; say so to the developer. A domain that needs another domain imports its
 `public.ts` and lists it in `dependsOn`, or handles its event; `example-hr/` and `example-sales/`
 show both. A domain that reads from a plugin (its published entries or its tables) lists the
 plugin in `dependsOn` too.
@@ -160,13 +251,17 @@ ones their slice touches, and say what enforces each, so the rule is a test and 
   (`docs/ROLES.md`). Owner-only actions are an explicit `role === 'owner'` check (`guardOwner`),
   never `manage Tenant`, which support and the global admin hold too. A check about one run,
   document or file passes the record (`tenantInstance`), never only the subject's name.
+- **One domain per feature; shared code has an owner.** Its jobs, events, mounts and query keys
+  start with its id; code two domains share goes in the owning domain's `public.ts` (or a third
+  domain), pure code may sit in `packages/shared/src/` — never an `apps/web/src/` folder of its
+  own, which the boundary check refuses (`docs/CONCEPTS.md` §20, "Code two domains share").
 - **Routes enqueue, never run.** Long work is `JOBS_QUEUE` or a Workflow; side effects go through
   `defer`. A new job type is a variant in `packages/shared/src/jobs.ts` plus a handler — and the
   `type` string is the version seam, so a breaking payload is a new type, never an edited schema.
 - **The realtime `entity` string IS the query-key family root.** `entity.changed { entity: 'order' }`
   invalidates `queryKeys.orders` only if that family is named `['order']`. Pick the string once and
-  use it in the service nudge and in `lib/query-keys.ts`.
-- **Analytics is an opt-in PLUGIN** (D31), so "and a dashboard" means the analytics plugin is
+  use it in the service nudge and in the family's query keys (a domain's `query-keys.ts`).
+- **Analytics is an opt-in PLUGIN**, so "and a dashboard" means the analytics plugin is
   installed (`/rf-plugin add analytics` if `pnpm plugin list` lacks it) —
   and where the cube goes depends on whose feature it is: inside the plugin's tree for an app that
   owns its copy, or through `analyticsExtensions({ cubes, cubeIsolationCases })` for a second
@@ -176,9 +271,9 @@ ones their slice touches, and say what enforces each, so the rule is a test and 
   enforcing tenant scoping in the cube layer.
 - **The gate** — `pnpm gate` (lint, typecheck, test, build) — passes before every commit, and a
   behaviour change updates `docs/CONCEPTS.md` in the same PR. Raw SQL goes through the driver
-  seam (`apps/web/src/db/CLAUDE.md`): `rows()`, `isUniqueViolation()`, session state only inside a
+  seam (`packages/kit-core/src/db/README.md`): `rows()`, `isUniqueViolation()`, session state only inside a
   transaction.
-- **An agent that classifies, routes, screens or picks uses `ctx.decide`, not a prompt** (D37).
+- **An agent that classifies, routes, screens or picks uses `ctx.decide`, not a prompt**.
   When their feature has a step like "is this relevant?", "which team?", "how severe?", "which of
   these records is the customer?", coach it as a typed question (`noul` / `choice` / `score`, or
   `ctx.decide.sift` / `.pick`) whose answer and `confidence` their CODE branches on — the threshold
@@ -187,7 +282,7 @@ ones their slice touches, and say what enforces each, so the rule is a test and 
   them on: the decision key must be stable across attempts (a reused key with different questions
   FAILS the run), and the items a decision is about must be frozen behind `ctx.once` first. Without
   a TypeSafe key the chat model answers, uncalibrated — tell them before they tune a threshold.
-- **Volume: when the agent runs per case, many times a day** (D39). Ask how many cases a day, and
+- **Volume: when the agent runs per case, many times a day**. Ask how many cases a day, and
   whether two of them may ever run at once for one organisation. The answers pick three things:
   - **`exclusive`** — `true` only when two runs would step on each other (one shared document, one
     mailbox). A per-case agent is `exclusive: false`, like `triage-research`; only a non-exclusive
@@ -209,7 +304,7 @@ ones their slice touches, and say what enforces each, so the rule is a test and 
     client they built. `GET /api/agents/runs/:id` shows what a run cost.
   Then point them at `/rf-agent-replay` to prove a threshold change against yesterday's cases before
   it runs on today's.
-- **"Start an agent when X happens"** (D42) — a form is submitted, a note is created, a sync
+- **"Start an agent when X happens"** — a form is submitted, a note is created, a sync
   finds a new record. Do not coach a job that calls `startAgentRun`, and never a route that starts
   the run inline: X is a declared plugin EVENT and the agent subscribes to it. Ask one question
   first — **does the event alone decide, or does a person choose the agent per subject?** (A
@@ -241,12 +336,12 @@ ones their slice touches, and say what enforces each, so the rule is a test and 
   `.claude/rules/kit/tools.md`, with `callMcpTool` tests. Run `/rf-mcp` for the steps, the local
   tunnel test and troubleshooting.
 
-- **"The knowledge base should know facts about my customers / orders / suppliers"** (D43) — do
+- **"The knowledge base should know facts about my customers / orders / suppliers"** — do
   not coach a new extraction job, a prompt or a column the model fills in. **Register an entity
   type** and the kit's `knowledge.extract` job does the rest: in the domain that owns the thing
   (or a plugin), its `knowledgeEntityTypes` slot, type `<id>.<name>` — a bare name is refused
-  (the header of `apps/web/src/api/services/knowledge/types.ts` is the template; a plugin's worked
-  example is `apps/web/src/plugins/example-feature/knowledge/entity-types.ts`). Settle with them:
+  (the header of `packages/kit-ai/src/knowledge/facts/types.ts` is the template; a plugin's worked
+  example is `packages/plugin-example-feature/src/knowledge/entity-types.ts`). Settle with them:
   - **The type and its table.** `table` + `labelColumn` (+ `aliasColumns`) when the rows already
     exist, so the default trigram resolver matches a mention to a row; no table when the thing
     lives only in documents (facts sit on staging entities until a person promotes one). A
@@ -262,9 +357,10 @@ ones their slice touches, and say what enforces each, so the rule is a test and 
   - **Turning it on.** The `knowledge-facts` flag (default off, Admin → Feature flags) per tenant,
     and `KNOWLEDGE_TENANT_DAILY_COST_USD` in both tomls first — extraction is one model call per
     section of every changed document (`SETUP.md` §2.5 "Knowledge facts").
-  - **The test that enforces it.** `tests/config/knowledge-entity-types.test.ts` composes the
+  - **The test that enforces it.** `packages/kit-ai/tests/config/knowledge-entity-types.test.ts` composes the
     registry and fails a bad type; a type with a table needs the tenant case (the resolver never
-    finds another tenant's row — `example-feature`'s `tests/api/knowledge-entity-type.test.ts`).
+    finds another tenant's row —
+    `packages/plugin-example-feature/tests/api/knowledge-entity-type.test.ts`).
     For quality, `pnpm eval facts` over a corpus of their own documents with a `facts.jsonl` (hand
     over to `rf-evals`).
 

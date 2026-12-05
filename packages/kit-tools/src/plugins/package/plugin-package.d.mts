@@ -1,0 +1,231 @@
+/** Types for `plugin-package.mjs`: a plugin that is a sealed package, added, upgraded, removed. */
+import type { ModuleImport } from '../internal/surface.mjs'
+
+export const PACKAGE_PLUGIN_MANIFEST: string
+export const PLUGIN_PACKAGE_EXPORTS: readonly string[]
+export const WORKSPACE_RANGE: string
+export const UNDO: string
+export const NOT_UNDONE: string
+export const UNSIGNED: string
+export const TRUST: string
+export const PLUGIN_MANIFEST_FORMAT: number
+export function packageNameProblem(name: unknown, id: string): string | null
+
+export function packageDirOf(id: string): string
+export function isPackageSource(has: (rel: string) => boolean): boolean
+export function isPackageSurface(surface: unknown): boolean
+export function packageState(surface: any, kitManifest: any): string | null
+export function pluginWorkDir(root: string, id: string, key: string): string
+
+export interface PackageSource {
+  kind: 'git' | 'local'
+  dir: string
+  files: string[]
+  modes: Record<string, string>
+  commit: string | null
+  ref: string | null
+  work: string
+}
+export function fetchPackageRelease(input: {
+  root: string
+  gitDir: string
+  ref: string
+  subdir?: string
+  id: string
+}): PackageSource | { problems: string[] }
+export function copyPackageRelease(input: {
+  root: string
+  from: string
+  id: string
+}): PackageSource | { problems: string[] }
+
+/** A release read and checked; one that could not be read carries only `id` and `problems`. */
+export interface PackageRelease {
+  id: string
+  dir?: string
+  source?: PackageSource
+  manifest?: any
+  text?: string | null
+  pluginJson?: any
+  packageJson?: any
+  notes?: { version: string; text: string }[]
+  problems: string[]
+  appOwned?: boolean
+  files?: string[]
+}
+export function readPackageRelease(
+  source: PackageSource,
+  options: { id: string; version?: string | null }
+): PackageRelease
+export function unsupportedManifestProblems(pluginJson: unknown, files?: string[] | null): string[]
+export function packageBarrelView(pluginJson: any, packageJson: any): any
+export function packageBarrelKinds(view: any): string[]
+export function scaffoldSources(packageFiles: readonly string[], pluginJson: any): Map<string, string>
+export type Formatter = (files: Map<string, string>, label: string) => Map<string, string>
+export function renderScaffold(
+  entries: Map<string, Buffer>,
+  options: { names: unknown; format: Formatter; label: string }
+): Map<string, Buffer>
+export function packageSurface(input: {
+  id: string
+  pluginJson: any
+  packageName?: string | null
+  appPaths: readonly string[]
+  kinds: readonly string[]
+  source: Record<string, unknown>
+  today: string
+  appOwned?: boolean
+}): Record<string, unknown>
+
+export interface Refusal {
+  code: string
+  reason: string
+  details: string[]
+  ways: string[]
+}
+export interface PackagePlan {
+  format: 1
+  command: 'add' | 'upgrade' | 'remove'
+  id: string
+  status: 'plan' | 'refused'
+  from: string | null
+  to: string | null
+  refusals: Refusal[]
+  warnings: string[]
+  notes: string[]
+  writes: { path: string; kind: string; bytes: Buffer | null; section: string }[]
+  diffs: { path: string; text?: string; bytes?: Buffer }[]
+  runsCode: any[]
+  package: any
+  scaffold: Record<string, any[]>
+  barrels: { path: string; lines: string[]; removed: string[] }[]
+  dependencies: { path: string; dependency: string; add: boolean }[]
+  records: { path: string; what: string }[]
+  copyOuts: any[]
+  tables: string[]
+  declarations: string[]
+  commands: { id: string; cmd: string; args: string[] }[]
+  surface?: Record<string, unknown>
+  lockRow?: Record<string, unknown>
+}
+export interface ApiVerdict {
+  refuse: string[]
+  warn: string[]
+  note: string[]
+}
+export function exitOf(plan: PackagePlan): number
+export function planPackageAdd(input: {
+  root: string
+  release: PackageRelease
+  names: unknown
+  format: Formatter
+  api?: ApiVerdict | null
+  source: { repo: string | null; subdir: string; version: string | null; commit: string | null }
+  today: string
+  recordsFile?: string
+  sidecar?: string | null
+  installedIds?: readonly string[]
+}): PackagePlan
+export function installedPackage(
+  root: string,
+  id: string
+): (PackageRelease & { row: any }) | { error: string }
+export function planPackageUpgrade(input: {
+  root: string
+  id: string
+  installed: any
+  target: PackageRelease
+  base?: PackageRelease | null
+  names: unknown
+  format: Formatter
+  api?: ApiVerdict | null
+  verify: any
+  kitManifest: any
+  today: string
+  source: { repo: string | null; commit: string | null }
+  recordsFile?: string
+  rehearsal?: string | null
+}): PackagePlan
+export function planPackageRemove(input: {
+  root: string
+  id: string
+  surface: any
+  format: Formatter
+  force?: boolean
+  kitManifest: any
+  recordsFile?: string
+  sidecar?: string | null
+}): PackagePlan
+export function renderPackagePlan(
+  plan: PackagePlan,
+  options?: { label?: string; source?: string | null }
+): string[]
+export function applyPackagePlan(input: {
+  root: string
+  plan: PackagePlan
+  run: (cmd: string, args: string[]) => { status: number | null }
+  log?: (line: string) => void
+  warn?: (line: string) => void
+  allowDirty?: boolean
+  work?: string | null
+  afterWrite?: (index: number, rel: string) => void
+}): { exitCode: number }
+export function writeDiffs(work: string, plan: PackagePlan): void
+export function packageUses(
+  dir: string,
+  moduleImports?: ((text: string, file: string) => ModuleImport[]) | null
+): Record<string, string[]>
+export function exportPackage(
+  dir: string,
+  options: {
+    uses: Record<string, string[]>
+    hashes?: Record<string, string> | null
+    hashesFrom?: string | null
+    write?: boolean
+    lister?: 'git' | 'walk'
+    /** false: the kit's own manifest seals the package; no release.json is built or written. */
+    release?: boolean
+  }
+): { pluginJson: Record<string, unknown>; release: any; changed: string[] }
+export interface PackageFinding {
+  severity: 'fail' | 'warn'
+  key: string
+  file: string
+  problem: string
+  fix: string
+}
+export function packageFindings(
+  root: string,
+  id: string,
+  options?: { appOwned?: boolean }
+): PackageFinding[]
+
+export function treeFolders(id: string): string[]
+export interface PackageHome {
+  kind: 'scaffold' | 'engine' | 'none'
+  path: string | null
+  guessed: boolean
+}
+export function packageHomeOf(id: string, rel: string, targetFiles: string[]): PackageHome
+export interface TreeToPackageReport {
+  files: {
+    path: string
+    change: 'changed' | 'added' | 'deleted'
+    home: PackageHome
+    diff: string
+  }[]
+  tables: { same: string[]; added: string[]; dropped: string[] }
+}
+export function treeToPackageReport(input: {
+  id: string
+  appFiles: string[]
+  appBytes: (rel: string) => Buffer
+  pinned: { files: string[]; bytes: (rel: string) => Buffer }
+  same: (rel: string, disk: Buffer, pinned: Buffer) => boolean
+  targetFiles: string[]
+  tables: { before?: string[]; after?: string[] }
+}): TreeToPackageReport
+export function renderTreeToPackage(
+  report: TreeToPackageReport,
+  options: { id: string; diffsAt: string }
+): string[]

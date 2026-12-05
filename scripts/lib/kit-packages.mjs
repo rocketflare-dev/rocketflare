@@ -21,13 +21,13 @@
  * of it belongs to another package or to the shell — is classified by where it sits today and
  * listed in `SPLIT` with the reason, so the report can show the work.
  *
- * **Contexts inside a package.** A package may list `contexts`: ordered sub-groups by path, with
- * the same glob rules, lowest first. Every file of the package must fall in exactly one, and a file
- * importing a LATER context of its own package is a `context` crossing, ratcheted in its own
- * baseline. Only `kit-ai` has them (plan §17, decision 24): the boundary is held without the cost
- * of another package.
+ * **Contexts inside a package.** A package may list `contexts`: ordered sub-groups, lowest first,
+ * each claiming folders (and root files) of the package's tree after the move (`folders`, paths
+ * under `src/`). Every file of the package must fall in exactly one, and a file importing a LATER
+ * context of its own package is a `context` crossing, ratcheted in its own baseline. Only `kit-ai`
+ * has them (plan §17): the boundary is held without the cost of another package.
  *
- * **Entries.** Where each package's files go (`PACKAGE_ROOTS`, a file's future subpath) and what
+ * **Entries.** Where each package's files go (`LAYOUT` and `PACKAGE_ROOTS`, a file's subpath) and what
  * each package offers outside itself: its public modules (`PACKAGE_ENTRIES`) and the ones only
  * other kit packages may import (`INTERNAL_ENTRIES`). `packageEntries(id)` reads them back with
  * each module's tier and file, for the ledger and the Phase B codemod.
@@ -37,38 +37,60 @@
 
 import fs from 'node:fs'
 import path from 'node:path'
-import { globToRegExp } from './gate-changed.mjs'
+import { globToRegExp } from '../../packages/kit-tools/src/gate/gate-changed.mjs'
+import { besideDestination, LAYOUT, layoutDestination, layoutSubpath } from './kit-layout.mjs'
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../..')
 
-/** The folders whose files must all classify. Anything else is out of scope. */
+/**
+ * The folders outside `packages/` whose files must all classify (each workspace package's folder is
+ * added per checkout, `checkoutScope`). Anything else is out of scope: the kit repository's own
+ * tooling under `scripts/` (`MAINTAINER`) and the 0.x upgrader's copies of its libraries beside
+ * it, which no package holds.
+ */
 export const SCOPE = Object.freeze([
   'apps/web/src/',
   'apps/cli/src/',
+  // The contracts the kit and the app share: not a kit package's folder, so listed.
   'packages/shared/src/',
-  'apps/evals/kit/',
   // The app's eval suites over the eval kit: in scope, so what they import of it is seen.
   'apps/evals/suites/',
-  // The test support that becomes `kit-testkit`: `@testkit/*`, helpers, mocks, setup files.
-  'apps/web/tests/kit/',
-  'apps/web/tests/helpers/',
-  'apps/web/tests/mocks/',
-  'apps/web/tests/setup.ts',
-  'apps/web/tests/api-setup.ts',
+  // The app's test setup beside the test kit's, and its hand-in to the test kit (shell): in
+  // scope, so an import of either from the kit is seen.
   'apps/web/tests/api-fixtures-setup.ts',
-  // The app's hand-in to the test kit (shell): in scope, so an import of it from the kit is seen.
   'apps/web/tests/test-app.ts',
-  'scripts/',
+  // The app's own script entries, which hand its database and units to kit-tools.
   'apps/web/scripts/',
 ])
 
-/** Never classified: guidance travels separately (plan §13), and build output is not source. */
+/**
+ * The kit repository's own tooling under `scripts/`, which no package holds: every `kitOnly`
+ * file there (the release, the codemod, the ledger, the boundary lint, the nudges…; the rename
+ * deletes them), and `scripts/upgrade.mjs`, the 0.x upgrader, whose path an older copy's upgrader
+ * runs (`tests/kit-only/upgrade-replant.test.ts`). Once kit-tools has moved, `scripts/` holds only
+ * these (and the upgrader's libraries beside it), and the scope drops the folder.
+ */
+export const MAINTAINER = Object.freeze([
+  ...JSON.parse(fs.readFileSync(path.join(REPO_ROOT, '.rocketflare.json'), 'utf8')).kitOnly.filter(
+    g => g.startsWith('scripts/')
+  ),
+  'scripts/upgrade.mjs',
+])
+
+/**
+ * Never classified: guidance travels separately (plan §13), build output is not source, and the
+ * kit repository's maintainer tooling is in no package (`MAINTAINER`).
+ */
 export const IGNORED = Object.freeze([
   '**/*.md',
   '**/node_modules/**',
   '**/dist/**',
   '**/.wrangler/**',
   '**/.DS_Store',
+  // A package's tests: compiled and run by the app that hosts them, never shipped in the package's
+  // build. What they may import is held by their own rule (tests/kit-only/test-imports.test.ts).
+  'packages/*/tests/**',
+  ...MAINTAINER,
 ])
 
 const W = 'apps/web/src'
@@ -326,132 +348,44 @@ export const KIT_PACKAGES = Object.freeze([
 
       ...routersOf('kit-ai'),
     ],
-    // The contexts inside kit-ai (plan §17, decision 24): named groups, lowest first, held by the
-    // lint instead of by more packages. A file may import its own context and earlier ones; an
-    // import of a later one is a `context` crossing. Every kit-ai file is in exactly one.
+    // The contexts inside kit-ai: named groups, lowest first, held by the lint instead of by more
+    // packages. A file may import its own context and earlier ones; an import of a later one is a
+    // `context` crossing. Each context claims folders and files of the package's NEW tree (paths
+    // under `src/`, a folder ending in `/`), which is the layout's top level: an unmoved file is
+    // judged by where `movedPathOf` puts it, so one claim holds before and after the move. Every
+    // kit-ai file is in exactly one.
     contexts: [
       {
-        // The neutral budget engine and the usage ledger it reads. Every context writes the
-        // ledger (`recordUsage`), so it sits below them all.
+        // The usage ledger, the budget engine and the token estimate: every context writes the
+        // ledger (`recordUsage`), so it sits below them all; and kit-ai's config slice, read by
+        // every context.
         id: 'spend',
-        files: [
-          `${SVC}/ai/budgets.ts`,
-          // kit-ai's config slice: its keys, read by every context, so it sits below them all.
-          `${SVC}/ai/config.ts`,
-          // Home's spend part reads the ledger alone; the unit's Home sections carry it.
-          `${SVC}/ai/home-spend.ts`,
-          `${SVC}/ai/tokens.ts`,
-          `${SVC}/ai/usage.ts`,
-          `${SCHEMA}/ai-usage.ts`,
-          // The context's database view: kit-core's tables and the ledger.
-          `${SCHEMA}/pkg/ai-spend-database.ts`,
-        ],
+        folders: ['spend/', 'config.ts'],
       },
       {
-        // Models and providers, the tool loop and its plumbing, AG-UI, tracing, the prompt engine
-        // (knowledge and chat both render prompts) and the decision engines.
+        // Models and providers, the prompt engine (knowledge and chat both render prompts), the
+        // decision engines and the tool loop with what it checks before each call.
         id: 'inference',
-        files: [
-          ...files(`${SVC}/ai`, [
-            'agent-loop',
-            'agent-models',
-            'agui',
-            'client',
-            'configs',
-            'connection-test',
-            'deterministic-embedding',
-            'egress-guard',
-            'errors',
-            'prompt-admin',
-            'providers',
-            'rerank',
-            'resolve',
-            'tracing',
-            'types',
-            'usage-tap',
-          ]),
-          `${SVC}/ai/decisions/**`,
-          ...files(`${SVC}/ai/tools`, [
-            'context',
-            'egress',
-            'egress-required',
-            'governance',
-            'requester-urls',
-            'surface-limits',
-            'surfaces',
-          ]),
-          ...files(SVC, ['prompts', 'prompt-visibility']),
-          ...files(SCHEMA, ['agent-models', 'ai-configs', 'autonomy-limits', 'prompt-overrides']),
-          `${SCHEMA}/pkg/ai-inference-database.ts`,
-        ],
+        folders: ['models/', 'prompts/', 'decisions/', 'tool-loop/'],
       },
       {
-        // Documents, chunks, files, ingest and retrieval, facts, and the knowledge tools. The
-        // built-in tool list (`tools/index.ts`) is those tools, so it is here.
+        // Documents, retrieval and facts, and the built-in knowledge tools.
         id: 'knowledge',
-        files: [
-          ...files(`${SVC}/ai`, [
-            'chunking',
-            'contextualize',
-            'convert',
-            'document-content',
-            'document-visibility',
-            'documents',
-            'files',
-            'fusion',
-            'home-knowledge',
-            'ingest',
-            'platform-documents',
-            'reindex',
-            'retrieval',
-            'upload-target',
-          ]),
-          ...files(`${SVC}/ai/tools`, [
-            'event-summary',
-            'get-document',
-            'index',
-            'list-documents',
-            'lookup-facts',
-            'search-knowledge',
-            'tool-units',
-          ]),
-          `${SVC}/knowledge/**`,
-          ...files(`${API}/queues/handlers`, [
-            'document-contextualize',
-            'document-convert',
-            'document-index',
-            'document-reembed',
-            'knowledge-extract',
-          ]),
-          ...files(SCHEMA, [
-            'chunks',
-            'document-groups',
-            'documents',
-            'knowledge-entities',
-            'knowledge-facts',
-            'knowledge-value-judgements',
-          ]),
-          `${SCHEMA}/pkg/ai-knowledge-database.ts`,
-        ],
+        folders: ['knowledge/'],
       },
       {
-        // Chat, and what assembles the whole package: its unit, its Home sections (chat and
-        // knowledge together) and its schema slice, which re-export every context. A lower file
-        // importing the slice crosses; importing the table's own file does not.
+        // Chat (with the AG-UI transport and endpoint), and what assembles the whole package: its
+        // unit, its schema slice and relations, and its database view, which reach every context,
+        // with the registrations its own typecheck compiles against (`registry.test-d.ts`).
+        // A lower file importing the slice crosses; importing the table's own file does not.
         id: 'conversation',
-        files: [
-          ...files(`${SVC}/ai`, [
-            'chat-history',
-            'chat-stats',
-            'chat-turn',
-            'conversations',
-            'home-sections',
-            'kit-unit',
-          ]),
-          `${API}/queues/handlers/chat-compact.ts`,
-          ...files(SCHEMA, ['conversations', 'messages']),
-          ...files(`${SCHEMA}/pkg`, ['ai', 'ai-database', 'ai-relations']),
-          ...routersOf('kit-ai'),
+        folders: [
+          'chat/',
+          'unit.ts',
+          'schema.ts',
+          'relations.ts',
+          'internal/',
+          'registry.test-d.ts',
         ],
       },
     ],
@@ -548,6 +482,7 @@ export const KIT_PACKAGES = Object.freeze([
   {
     id: 'kit-tools',
     files: [
+      // Every shipped file under `scripts/` (the maintainer's are ignored, `MAINTAINER`).
       'scripts/**',
       'apps/web/scripts/**',
       // The app's entries to three of its tools: each wires the app in and calls the library half
@@ -632,6 +567,9 @@ export const SHELL = Object.freeze({
     `${SVC}/agents/examples/**`,
     `${SCHEMA}/index.ts`,
     `${SCHEMA}/relations.ts`,
+    // The barrel's value under the type the kit's code compiles against (`env.ts`): what every
+    // database opener is handed.
+    `${W}/db/registered-schema.ts`,
     ...files(`${W}/plugins`, ['server', 'ui', 'schema', 'worker-exports']),
     // The plugin API's barrel, its peers entry and its UI entry, over the SDK (H5; see kit-sdk).
     `${W}/plugins/api/index.ts`,
@@ -677,137 +615,110 @@ export const SHELL = Object.freeze({
 
 /**
  * Files that must be split before the move: each is classified by where it sits today. `into`
- * names where the parts go; `plan` the section that asks for it.
+ * names where the parts go; `plan` the section that asks for it. Empty: no file in scope is part
+ * one package's and part another's or the shell's (the last, `services/prompts.ts`, lost the
+ * example agents' prompts to the app's agent registry). A new entry is `{ file, into, plan,
+ * reason }`, and the move waits for it.
  */
-export const SPLIT = Object.freeze([
-  // ---- registries that name feature packages from below them (plan §6, §8.3)
-  {
-    file: `${W}/permissions/abilities.ts`,
-    into: ['kit-core', 'kit-ai', 'kit-agents', 'kit-mcp'],
-    plan: '§6',
-    reason:
-      'the CASL builder hardcodes the ai, agents and mcp subjects; each unit carries its grants',
-  },
-  {
-    file: `${SVC}/prompts.ts`,
-    into: ['kit-ai', 'shell'],
-    plan: '§7',
-    reason: '`CORE_PROMPT_REGISTRY` holds the example agents’ three prompts, which are the app’s',
-  },
-  // ---- fat routes (plan §8.1): the logic moves down, the route stays an example
-  ...[['chat', 'kit-ai', 'list and count queries']].map(([route, pkg, what]) => ({
-    file: `${API}/routes/${route}.ts`,
-    into: ['shell', pkg],
-    plan: '§8.1',
-    reason: `fat route: ${what}`,
-  })),
-  {
-    file: `${API}/routes/agui.ts`,
-    into: ['kit-ai'],
-    plan: '§8.1',
-    reason: 'protocol router (package code) that also carries thread resolution to move down',
-  },
-  {
-    file: `${API}/routes/mcp.ts`,
-    into: ['kit-mcp'],
-    plan: '§8.1',
-    reason: 'protocol router; request handling and the deployment gate move into services',
-  },
-  {
-    file: `${API}/routes/oauth.ts`,
-    into: ['kit-mcp'],
-    plan: '§8.1',
-    reason: 'protocol router; authorize, token, discovery and error mapping move into services',
-  },
-  // ---- pages holding reusable components (plan §8.2)
-  ...[
-    ['chat/ChatPage.tsx', 'the chat thread'],
-    ['documents/FactsBrowser.tsx', 'the knowledge widgets'],
-  ].map(([page, what]) => ({
-    file: `${W}/ui/pages/${page}`,
-    into: ['shell', 'kit-ui'],
-    plan: '§8.2',
-    reason: `page holds a reusable component: ${what}`,
-  })),
-])
+export const SPLIT = Object.freeze([])
 
 // ---------------------------------------------------------------- where each file goes
 
 /**
- * Where each package's files go in Phase B: `[from, to]` pairs, a folder of today's checkout and
- * the folder under the package's `src/` it becomes (`''` is `src/` itself). A file's FUTURE
- * SUBPATH is `./` + `to` + its path under `from`, without the extension and without a trailing
- * `/index` (`apps/web/src/api/services/jobs.ts` in kit-core is `./services/jobs`); a module at
- * the package root (`index.ts` under a `''` root) is `.`. The longest matching `from` wins. This
- * is the one mapping: the entry lists below are written in it, the ledger keys its rows by it,
- * and the Phase B codemod moves each file to `packages/<id>/src/<subpath>` and writes `exports`
- * from it, which is the entry rule `./source-roots.mjs` resolves (`@rocketflare/kit-x/y` →
- * `src/y.ts` or `src/y/index.ts`). `kit-boundaries.test.ts` holds it to one subpath per file.
+ * Where each package's files go when it moves, and so each file's SUBPATH: its name inside the
+ * package (`./org/members`, `.` for the root module), the key of the package's `exports`, of the
+ * entry lists below and of the ledger's rows.
  *
- * The folders keep their layout (step 7 §5: `ui/components` → `src/components`), so a subpath
- * reads like today's alias with the package's own folder taken off: kit-core's
- * `@/api/middleware/auth` is `./middleware/auth`, kit-ui's `@/ui/hooks/useAuth` is `./hooks/useAuth`,
- * the test kit's `@testkit/unit` is `./unit`.
+ * - **`LAYOUT`** (`./kit-layout.mjs`) places every package file by file: an old path (a file, or
+ *   a folder ending in `/`) → a path under `packages/<id>/src/`, with `internal/` inserted by tier
+ *   (rule 3 of the layout: a kit-internal module sits in its area's `internal/`); kit-tools'
+ *   commands go beside `src/`, in `bin/` (`LAYOUT[id].beside`), and have no subpath.
+ * - **`PACKAGE_ROOTS`** is for fixtures: a fixture's package is placed by folder roots, `[from,
+ *   to]` pairs (a folder and the folder under the package's `src/` it becomes, `''` for `src/`
+ *   itself; the longest matching `from` wins). No real package uses it since all twelve moved.
+ *
+ * A subpath is the path under `src/` without the extension and without a trailing `/index`; a
+ * module at the package root (`index.ts` under `''`) is `.`. The Phase B codemod moves each file
+ * to `packages/<id>/src/<path>` and writes `exports` from the lists, which is the entry rule
+ * `./source-roots.mjs` resolves (`@rocketflare/kit-x/y` → `src/y.ts` or `src/y/index.ts`).
+ * `kit-boundaries.test.ts` holds it to one subpath per file.
+ *
+ * **A subpath is the module's public name after the move, not an import path today.** Nothing
+ * imports a kit package by name until it moves; today's source imports by today's paths (`@/…`,
+ * `@rocketflare/shared/…`), and the map, the ledger and `../lib/kit-files.mjs` name a module by
+ * the subpath it will have.
  */
-const SERVER_ROOTS = [
-  [`${API}/`, ''],
-  [`${W}/`, ''],
-]
-export const PACKAGE_ROOTS = Object.freeze({
-  'kit-contracts': [[`${SHARED}/`, '']],
-  // The neutral platform fakes are its testing entry (`./testing/storage`…).
-  'kit-core': [...SERVER_ROOTS, ['apps/web/tests/mocks/', 'testing/']],
-  'kit-ai': SERVER_ROOTS,
-  'kit-agents': SERVER_ROOTS,
-  'kit-mcp': SERVER_ROOTS,
-  // `platform/cloudflare/` is the package itself; the Workflow class keeps its folder; the binding
-  // fakes are its testing entry.
-  'kit-platform-cloudflare': [
-    [`${W}/platform/cloudflare/`, ''],
-    [`${API}/`, ''],
-    ['apps/web/tests/mocks/', 'testing/'],
-  ],
-  'kit-ui': [[`${W}/ui/`, '']],
-  // `@/plugins/api/x` is `./x`; `@/plugins/types` is `./plugins/types` (beside `./types`, the
-  // context types); `@/db/schema/kit` is `./db/schema/kit`.
-  'kit-sdk': [
-    [`${W}/plugins/api/`, ''],
-    [`${W}/plugins/`, 'plugins/'],
-    [`${W}/`, ''],
-  ],
-  'kit-cli': [[`${CLI}/`, '']],
-  // The web app's scripts keep a folder of their own (`./web/lib/seed`, `./web/migrate`).
-  'kit-tools': [
-    ['scripts/', ''],
-    ['apps/web/scripts/', 'web/'],
-  ],
-  // `@testkit/x` is `./x`; the helpers, mocks and setup files keep their folders.
-  'kit-testkit': [
-    ['apps/web/tests/kit/', ''],
-    ['apps/web/tests/', ''],
-  ],
-  'kit-evals': [['apps/evals/kit/', '']],
-})
+export const PACKAGE_ROOTS = Object.freeze({})
 
-const MODULE_EXTENSION = /\.(?:d\.ts|tsx?|mts|cts|mjs|cjs|jsx?)$/
+const MODULE_EXTENSION = /\.(?:d\.[cm]?ts|tsx?|mts|cts|mjs|cjs|jsx?)$/
+
+/** A path under a package's `src/` as a subpath: no extension, no trailing `/index`; `.` is the root. */
+function moduleSubpath(rel) {
+  const bare = rel.replace(MODULE_EXTENSION, '')
+  const module = (bare === 'index' ? '' : bare.replace(/\/index$/, '')).replace(/\/$/, '')
+  return module === '' ? '.' : `./${module}`
+}
 
 /**
- * A file's future subpath in package `id` (`./services/jobs`, `.`), or null when no root of the
- * package holds it. A file already moved into `packages/<id>/src/` is at its subpath there. It
- * does not check that the package claims the file; `classifyFile` does.
+ * Where `LAYOUT` puts a file of package `id`, under `src/`, or null when no rule places it. The
+ * tier inserts `internal/`, and the tier is read from the lists, which are written in subpaths:
+ * the module is kit-internal when the subpath it would have in `internal/` is on
+ * `INTERNAL_ENTRIES`, and placed where its rule names otherwise. So the tier never depends on the
+ * place it decides.
+ */
+function layoutPlace(id, oldPath, lists) {
+  const placed = layoutDestination(id, oldPath, null)
+  if (placed === null) return null
+  const inner = layoutDestination(id, oldPath, 'kit-internal')
+  return subpathTier(id, layoutSubpath(inner), lists) === 'kit-internal' ? inner : placed
+}
+
+/**
+ * Where a file of package `id` at an OLD path (today's checkout) goes when the package moves:
+ * `packages/<id>/src/<path>`, or null when the package cannot place it. A package with `roots`
+ * is placed by its folder roots; a package in `LAYOUT` by its rules.
+ *
+ * **This is the one seam.** `subpathOf`, `entryTier`, `packageEntries`, the boundary lint's stub
+ * check and contexts, and the codemod's `destinationOf` all go through it, so the layout is
+ * decided in one place. A context of a package is a claim on folders of its NEW tree (`contexts`
+ * above), so a moved and an unmoved file are judged by the same claim.
+ */
+export function movedPathOf(id, oldPath, roots = PACKAGE_ROOTS) {
+  const beside = besideDestination(id, oldPath)
+  if (beside !== null) return `${packageFolder(id)}${beside}`
+  if (roots[id]) {
+    const sorted = [...roots[id]].sort((a, b) => b[0].length - a[0].length)
+    const root = sorted.find(([from]) => oldPath.startsWith(from))
+    return root ? `${packageSrc(id)}${root[1]}${oldPath.slice(root[0].length)}` : null
+  }
+  if (!LAYOUT[id]) return null
+  const place = layoutPlace(id, oldPath, {})
+  return place === null ? null : `${packageSrc(id)}${place}`
+}
+
+/**
+ * A file's subpath in package `id` (`./org/members`, `.`), or null when the package cannot
+ * hold it. Two states, one answer: a file already moved is read from where it sits under
+ * `packages/<id>/src/`; a file not yet moved is read from where `movedPathOf` would put it. So a
+ * ledger row, an entry and a baseline keep the same key before and after the move. It does not
+ * check that the package claims the file; `classifyFile` does.
  */
 export function subpathOf(id, file, roots = PACKAGE_ROOTS) {
-  // A file already in its package folder is at its subpath (`packages/<id>/src/<subpath>`).
-  const moved = [`packages/${id}/src/`, '']
-  const sorted = [moved, ...(roots[id] ?? [])].sort((a, b) => b[0].length - a[0].length)
-  const root = sorted.find(([from]) => file.startsWith(from))
-  if (!root) return null
-  const rel = file.slice(root[0].length).replace(MODULE_EXTENSION, '')
-  const module = `${root[1]}${rel === 'index' ? '' : rel.replace(/\/index$/, '')}`.replace(
-    /\/$/,
-    ''
-  )
-  return module === '' ? '.' : `./${module}`
+  const src = packageSrc(id)
+  if (file.startsWith(src)) return moduleSubpath(file.slice(src.length))
+  const moved = movedPathOf(id, file, roots)
+  return moved?.startsWith(src) ? moduleSubpath(moved.slice(src.length)) : null
+}
+
+/**
+ * A file's path under its package's `src/` (`org/members.ts`), moved or not, or null. What a
+ * context's folder claim is matched against.
+ */
+export function placeInPackage(id, file, roots = PACKAGE_ROOTS) {
+  const src = packageSrc(id)
+  if (file.startsWith(src)) return file.slice(src.length)
+  const moved = movedPathOf(id, file, roots)
+  return moved?.startsWith(src) ? moved.slice(src.length) : null
 }
 
 /** Where kit-ui's files sit today; an entry below is a module path under it, without extension. */
@@ -831,56 +742,56 @@ export const KIT_UI_ROOT = `${W}/ui`
 export const KIT_UI_ENTRIES = Object.freeze([
   // nav: the assembly the app builds (`createKitUi`), the nav model, the guards, the slot types a
   // unit fills and the readers of the assembled lists.
-  'lib/kit-ui',
-  'lib/kit-nav',
+  'kit-ui',
+  'navigation/kit-nav',
   // Reached only by the SDK, but public: `ui-wiring` publishes its names to every plugin.
-  'lib/nav-config',
-  'lib/settings-path',
-  'lib/plugin-extensions',
-  'lib/feature-guards',
-  'components/plugin-slots',
-  'components/SideNav',
+  'navigation/nav-config',
+  'navigation/settings-path',
+  'components/plugins/plugin-extensions',
+  'navigation/feature-guards',
+  'components/plugins/plugin-slots',
+  'components/shell/SideNav',
   'hooks/useNavigationEntries',
   'hooks/useNavGuard',
 
   // frame: what `App.tsx` mounts: providers, route guards, the header's parts, the query client.
-  'components/BrandFavicon',
-  'components/ConnectionBanner',
-  'components/ErrorBoundary',
-  'components/Layout',
-  'components/LoadingIndicator',
-  'components/NotificationsBell',
-  'components/OrgSwitcher',
-  'components/PendingInvitationsBanner',
-  'components/PluginHeaderSlot',
-  'components/PluginHomeCards',
-  'components/ProtectedRoute',
-  'components/RequireGuard',
-  'components/ScrollToTop',
-  'components/UserMenu',
-  'components/WebSocketProvider',
-  'components/WebSocketStatus',
+  'components/shell/BrandFavicon',
+  'components/shell/ConnectionBanner',
+  'components/shell/ErrorBoundary',
+  'components/shell/Layout',
+  'components/shell/LoadingIndicator',
+  'components/shell/NotificationsBell',
+  'components/shell/OrgSwitcher',
+  'components/shell/PendingInvitationsBanner',
+  'components/plugins/PluginHeaderSlot',
+  'components/plugins/PluginHomeCards',
+  'components/guards/ProtectedRoute',
+  'components/guards/RequireGuard',
+  'components/shell/ScrollToTop',
+  'components/shell/UserMenu',
+  'components/shell/WebSocketProvider',
+  'components/shell/WebSocketStatus',
   'components/permissions/AbilityContext',
-  'lib/queryClient',
-  'lib/navigation',
+  'api/queryClient',
+  'navigation/navigation',
 
   // shared: the primitives every page is built from: the eager barrel and the small helpers.
   'components/shared',
-  'components/RoleBadge',
-  'components/icons/ProviderIcons',
-  'lib/api-client',
-  'lib/highlight',
-  'lib/stacked-table',
+  'components/permissions/RoleBadge',
+  'components/identity/ProviderIcons',
+  'api/api-client',
+  'components/documents/highlight',
+  'styles/stacked-table',
 
   // format: dates, numbers, sizes and durations as the kit writes them.
-  'lib/format',
+  'display/format',
 
   // auth: the card the sign-in pages share, the dev accounts (the seed reads them too) and the
   // session hooks.
-  'components/AuthCard',
-  'components/MagicLinkSentCard',
-  'lib/dev-accounts',
-  'lib/dev-account-label',
+  'components/identity/AuthCard',
+  'components/identity/MagicLinkSentCard',
+  'components/identity/dev-accounts',
+  'components/identity/dev-account-label',
   'hooks/useAuth',
   'hooks/useAuthMethods',
   'hooks/useSignIn',
@@ -914,10 +825,10 @@ export const KIT_UI_ENTRIES = Object.freeze([
   'hooks/useTenant',
   'hooks/useUnitHref',
   'hooks/useUnitInventory',
-  'lib/activity-words',
-  'lib/domain-flows',
-  'lib/group-in-use',
-  'lib/notificationLink',
+  'display/activity-words',
+  'display/domain-flows',
+  'display/group-in-use',
+  'navigation/notificationLink',
 
   // hooks/forms: the form and page plumbing a settings or admin page composes with.
   'hooks/useDebounce',
@@ -944,13 +855,13 @@ export const KIT_UI_ENTRIES = Object.freeze([
   'hooks/useAgents',
   'hooks/useLiveRun',
   'hooks/useMayAnswer',
-  'lib/home-runs',
+  'components/agents/home-runs',
 
   // ai: the answer's markdown, the inspectors' rows, feedback, model settings, usage, prompts.
-  'components/ai/ChatStatsPanel',
-  'components/ai/FeedbackThumbs',
-  'components/ai/Markdown',
-  'components/ai/StatRows',
+  'components/chat/ChatStatsPanel',
+  'components/chat/FeedbackThumbs',
+  'components/chat/Markdown',
+  'components/chat/StatRows',
   'hooks/useAiConfig',
   'hooks/useAiConfigForm',
   'hooks/useAiUsage',
@@ -958,11 +869,11 @@ export const KIT_UI_ENTRIES = Object.freeze([
   'hooks/usePrompts',
 
   // chat: the bubble, the conversation hooks, the stream, citations and the hand-over.
-  'components/ai/ChatBubble',
+  'components/chat/ChatBubble',
   'hooks/useChat',
   'hooks/useCitationSources',
   'hooks/useHandOver',
-  'lib/aguiStream',
+  'streams/aguiStream',
 
   // knowledge: facts and entities, their review, and search.
   'components/knowledge/EntityFactsCard',
@@ -970,7 +881,7 @@ export const KIT_UI_ENTRIES = Object.freeze([
   'components/knowledge/PossibleMatch',
   'components/knowledge/ReviewItem',
   'hooks/useKnowledge',
-  'lib/knowledge-search',
+  'components/documents/knowledge-search',
 
   // documents: the upload and ingest forms and the document hooks.
   'components/documents/IngestTextForm',
@@ -988,7 +899,7 @@ export const KIT_UI_STYLESHEET = 'styles/kit.css'
 // ---------------------------------------------------------------- what each package offers
 
 /*
- * Two lists per package, both written as future subpaths (`PACKAGE_ROOTS`, no `./`; `.` is the
+ * Two lists per package, both written as subpaths (`movedPathOf`, no `./`; `.` is the
  * package root). Taken from what was imported from outside each package when the lists were
  * written (step 8, L2): a module the app's shell, a domain, the vendored plugin, the eval suites
  * or a published plugin imported is public; a module only another kit package imported is
@@ -1015,18 +926,18 @@ export const KIT_UI_STYLESHEET = 'styles/kit.css'
 /** kit-contracts' public modules: the zod contracts a route validates and a client parses. */
 const CONTRACTS_ENTRIES = Object.freeze([
   // The organisation and identity: tenants, members, groups, access, invitations, settings.
-  'access-requests',
+  'identity/access-requests',
   'activity',
   'admin',
-  'api-keys',
-  'auth',
-  'domain-grants',
-  'groups',
+  'identity/api-keys',
+  'identity/auth',
+  'org/domain-grants',
+  'org/groups',
   'home',
   'notifications',
-  'tenant-settings',
-  'tenants',
-  'user-settings',
+  'org/tenant-settings',
+  'org/tenants',
+  'identity/user-settings',
   // Cross-cutting: the error envelope, pagination, branding, files and uploads, budgets.
   'branding',
   'budgets',
@@ -1054,17 +965,17 @@ const CONTRACTS_ENTRIES = Object.freeze([
   'ai/governance',
   'ai/interrupts',
   // The builders the app's composers call, and the registry its `units.ts` and `env.ts` augment.
-  'kit/agent-timeline',
-  'kit/agents',
-  'kit/contracts',
-  'kit/features',
-  'kit/jobs',
-  'kit/permissions',
-  'kit/realtime',
-  'kit/registry',
-  'kit/roles',
-  'kit/subjects',
-  'kit/units',
+  'registry/agent-timeline',
+  'registry/agents',
+  'registry/contracts',
+  'registry/features',
+  'registry/jobs',
+  'registry/permissions',
+  'registry/realtime',
+  'registry/registry',
+  'registry/roles',
+  'registry/subjects',
+  'registry/units',
   // The plugin contracts: a plugin's shared half (`@rocketflare/shared/plugins/api`, a declared
   // entry) and the unit types the app's lists are made of.
   'plugins/api',
@@ -1105,165 +1016,183 @@ const CONTRACTS_ENTRIES = Object.freeze([
 /** kit-core's public modules. */
 const CORE_ENTRIES = Object.freeze([
   // The host: the context types, the unit types and kit-core's own unit.
-  'types',
-  'units',
-  'kit-unit',
+  'http/types',
+  'units/units',
+  'unit',
   // The platform: the interface the app builds, its host and the job sender over the contracts.
   'platform/host',
   'platform/types',
-  'platform/validated-jobs',
+  'jobs/validated-jobs',
   // Config: the builder, kit-core's slice and the registry the app's `env.ts` augments.
-  'kit-config/build',
-  'kit-config/core',
-  'kit-config/registry',
+  'config/build',
+  'config',
+  'config/registry',
   // The database: the client (augmented by the app), kit-core's schema slice and relations, and
   // the two tables every other table references.
   'db/client',
-  'db/schema/pkg/core',
-  'db/schema/pkg/core-relations',
-  'db/schema/tenants',
-  'db/schema/users',
+  'schema',
+  'relations',
+  // The SQL supplements a unit declares beside its tables and the migrator applies.
+  'db/supplements',
+  'org/tables/tenants',
+  'identity/tables/users',
   // Middleware: each one the app's `api/index.ts` mounts.
-  'middleware/auth',
-  'middleware/body-limit',
-  'middleware/config',
-  'middleware/contracts',
-  'middleware/cors',
-  'middleware/csrf',
-  'middleware/database',
-  'middleware/error-handler',
-  'middleware/feature',
-  'middleware/host',
-  'middleware/platform',
-  'middleware/public-mounts',
-  'middleware/public-sites',
-  'middleware/rate-limit',
-  'middleware/request-logger',
-  'middleware/security-headers',
-  'middleware/tracing',
-  'middleware/units',
+  'http/middleware/auth',
+  'http/middleware/body-limit',
+  'http/middleware/config',
+  'http/middleware/contracts',
+  'http/middleware/cors',
+  'http/middleware/csrf',
+  'http/middleware/database',
+  'http/middleware/error-handler',
+  'http/middleware/feature',
+  'http/middleware/host',
+  'http/middleware/platform',
+  'http/middleware/public-mounts',
+  'http/middleware/public-sites',
+  'http/middleware/rate-limit',
+  'http/middleware/request-logger',
+  'http/middleware/response-headers',
+  'http/middleware/security-headers',
+  'http/middleware/tracing',
+  'http/middleware/units',
   // Routes: the helpers the app's routes are made of, and the protocol routers it mounts.
-  'utils/routes/api-prefixes',
-  'utils/routes/pagination',
-  'utils/routes/route-helpers',
-  'utils/routes/router',
-  'utils/routes/validate',
-  'routes/identity-events',
-  'routes/ws',
+  'http/api-prefixes',
+  'http/pagination',
+  'http/route-helpers',
+  'http/router',
+  'http/validate',
+  'identity/idp/identity-events-router',
+  'realtime/ws-router',
+  // Feature flags: the one check every gate makes (kit-sdk/auth re-exports it).
+  'features/flags',
   // Errors and logging: the typed errors a route throws, the logger, a record's live updates.
-  'utils/core/errors',
-  'utils/core/live-record',
-  'utils/core/logger',
+  'http/errors',
+  'units/live-record',
+  'observability/logger',
   // Auth: signing in, as the app's auth routes call it.
-  'auth/cli-login',
-  'auth/cookies',
-  'auth/dev-login',
-  'auth/login',
-  'auth/magic-link-sign-in',
-  'auth/oauth-providers',
-  'auth/oauth-sign-in',
-  'auth/providers',
-  'auth/session-actions',
-  'auth/sso-policy',
+  'identity/sign-in/cli-login',
+  'identity/sessions/cookies',
+  'identity/sign-in/dev-login',
+  'identity/sign-in/login',
+  'identity/sign-in/magic-link-sign-in',
+  'identity/providers/oauth-providers',
+  'identity/sign-in/oauth-sign-in',
+  'identity/providers',
+  'identity/sessions/session-actions',
+  'identity/sign-in/sso-policy',
   // Permissions: the role matrix the app composes, its table for `roles:table`, and unit grants.
   'permissions/roles',
   'permissions/roles-table',
   'permissions/unit-grants',
   // Services, the organisation: admin, people, groups, invitations, grants, tenants, keys, profile.
-  'services/admin-console',
-  'services/api-keys',
-  'services/auth',
-  'services/domain-grant-admin',
-  'services/group-admin',
-  'services/invitation-admin',
-  'services/invitations',
-  'services/members',
-  'services/profile',
-  'services/tenant-admin',
+  'admin/admin-console',
+  'identity/api-keys/api-key-admin',
+  'identity/admission',
+  'org/domain-grant-admin',
+  'org/group-admin',
+  'org/invitation-admin',
+  'org/invitations',
+  'org/members',
+  'identity/profile',
+  'org/tenant-admin',
+  // The tenancy mode as a check a service or a route makes (`requireMultiTenant`): its one home.
+  'org/tenancy',
   // Services, what people see: activity, notifications, Home and the event registry.
-  'services/activity',
-  'services/events/registry',
-  'services/home',
-  'services/notifications',
+  'activity/activity',
+  'events/registry',
+  'home/home',
+  'notifications/notifications',
   // Services, uploads: the upload service and its targets.
-  'services/uploads/service',
-  'services/uploads/targets',
+  'files/uploads',
+  'files/upload-targets',
+  'files/files',
 ])
 
 /** kit-ai's public modules. */
 const AI_ENTRIES = Object.freeze([
-  // The unit, its config slice, its schema slice and relations, and the usage table.
-  'services/ai/kit-unit',
-  'services/ai/config',
-  'db/schema/pkg/ai',
-  'db/schema/pkg/ai-relations',
-  'db/schema/ai-usage',
+  // The AI base unit, its config slice, the whole package's schema and relations, and the usage
+  // table.
+  'unit',
+  'config',
+  'schema',
+  'relations',
+  // Each unit's own schema slice and relation part (the AI base's in `models/`), and the chat and
+  // knowledge units: what the app lists one line per registered unit.
+  'models/schema',
+  'models/relations',
+  'chat/unit',
+  'chat/schema',
+  'chat/relations',
+  'knowledge/unit',
+  'knowledge/schema',
+  'knowledge/relations',
+  'spend/tables/ai-usage',
   // The AG-UI protocol router.
-  'routes/agui',
+  'chat/agui-router',
   // Chat: a turn, conversations, the model types and the tool loop.
-  'services/ai/chat-turn',
-  'services/ai/conversations',
-  'services/ai/types',
-  'services/ai/agent-loop',
+  'chat/chat-turn',
+  'chat/conversations',
+  'models/types',
+  'tool-loop/agent-loop',
   // Tools: the one list for chat, agent runs and MCP, and the knowledge search tool.
-  'services/ai/tools',
-  'services/ai/tools/search-knowledge',
+  'knowledge/tools',
+  'knowledge/tools/search-knowledge',
   // Documents and files: the knowledge base as a person acts on it, and ingest.
-  'services/ai/documents',
-  'services/ai/files',
-  'services/ai/ingest',
+  'knowledge/documents/documents',
+  'knowledge/documents/ingest',
   // Knowledge facts: review, entity types and their resolvers.
-  'services/knowledge/facts-admin',
-  'services/knowledge/resolve',
-  'services/knowledge/types',
+  'knowledge/facts/facts-admin',
+  'knowledge/facts/resolve',
+  'knowledge/facts/types',
   // Models and prompts: provider configs, per-prompt models, prompt overrides.
-  'services/ai/configs',
-  'services/ai/agent-models',
-  'services/ai/prompt-admin',
+  'models/configs',
+  'models/agent-models',
+  'prompts/prompt-admin',
   // Spend: usage rows, the usage summary and the budget reads.
-  'services/ai/usage',
+  'spend/usage',
 ])
 
 /** kit-agents' public modules. */
 const AGENTS_ENTRIES = Object.freeze([
   // The unit, its config slice, its schema slice and relations.
-  'services/agents/kit-unit',
-  'services/agents/config',
-  'db/schema/pkg/agents',
-  'db/schema/pkg/agents-relations',
+  'unit',
+  'config',
+  'schema',
+  'relations',
   // What an agent is, and what agents compose: fan-out, triggers, loop admission.
-  'services/agents/definition',
-  'services/agents/fanout',
-  'services/agents/triggers',
-  'services/agents/loop-admission',
+  'definition',
+  'runtime/fanout',
+  'runs/triggers',
+  'governance/loop-admission',
   // Runs: start, steer and cancel, read, stream, and their asks.
-  'services/agents/run-actions',
-  'services/agents/run-reads',
-  'services/agents/run-stream',
-  'services/agents/asks',
+  'runs/run-actions',
+  'runs/run-reads',
+  'runs/run-stream',
+  'interrupts/asks',
   // Governance: the audit record, autonomy limits, the inventory, budgets.
-  'services/agents/audit',
-  'services/agents/autonomy-limits',
-  'services/agents/inventory',
-  'services/budgets',
+  'governance/audit',
+  'governance/autonomy-limits',
+  'governance/inventory',
+  'budgets/budgets',
   // Quality: stats, feedback, eval cases, traces.
-  'services/agents/stats',
-  'services/feedback',
-  'services/evals',
-  'services/traces',
+  'runs/stats',
+  'evals/feedback',
+  'evals/evals',
+  'evals/traces',
 ])
 
 /** kit-mcp's public modules. */
 const MCP_ENTRIES = Object.freeze([
   // The two protocol routers: the MCP server and its OAuth authorization server.
-  'routes/mcp',
-  'routes/oauth',
+  'mcp-router',
+  'oauth-router',
   // The unit, its config slice and its schema slice.
-  'services/mcp/kit-unit',
-  'services/mcp/config',
-  'db/schema/pkg/mcp',
+  'unit',
+  'config',
+  'schema',
   // Connections and settings, as the Example settings routes administer them.
-  'services/mcp/admin',
+  'admin',
 ])
 
 /** kit-platform-cloudflare's public modules: what the app's `worker.ts` and `kit.ts` assemble. */
@@ -1279,7 +1208,7 @@ const PLATFORM_ENTRIES = Object.freeze([
   'notifications-hub',
   'queue',
   'scheduled',
-  'workflows/agent-run',
+  'agent-run',
 ])
 
 /** kit-sdk's public modules: the plugin facade. */
@@ -1287,8 +1216,11 @@ const SDK_ENTRIES = Object.freeze([
   // The declared plugin entries it holds (`LEDGER_ENTRIES` in `./surface.mjs`): the UI wiring, the
   // plugin types and the schema symbols a plugin's tables are built from.
   'ui-wiring',
-  'plugins/types',
-  'db/schema/kit',
+  'plugin-types',
+  'schema-symbols',
+  // What a plugin's scaffold assembly calls to put its engine together with its routes and pages
+  // (`withRoutes`, `withPages`; the UI one is also re-exported by `ui-wiring`).
+  'assembly',
   // What the app's plugin API barrels (`@/plugins/api`, its `ui`) re-export, and the upload
   // targets the app's server units read. A plugin imports the barrel, never these. `ai` is also
   // a deprecated deep path one published plugin's tests still take a type from (a recorded
@@ -1314,6 +1246,7 @@ const SDK_ENTRIES = Object.freeze([
   'secrets',
   'types',
   'ui-kit',
+  'units',
   'upload-targets',
   'uploads',
   'workflow',
@@ -1330,9 +1263,8 @@ const CLI_ENTRIES = Object.freeze([
   'config',
   'context',
   'errors',
-  'package-info',
-  'utils/logger',
-  'utils/output',
+  'logger',
+  'output',
   // The generic commands the app registers.
   'commands/activity',
   'commands/agents',
@@ -1354,13 +1286,33 @@ const CLI_ENTRIES = Object.freeze([
 ])
 
 /**
- * kit-tools' public modules: the libraries behind the app's three script entries. Its bins
- * (`scripts/*.mjs`, run by path from `package.json`) are not imported, so they are on no list;
- * Phase B names them in `bin`.
+ * kit-tools' public modules: the libraries the app's own files import by name. The app's three
+ * script entries call the seed, the agent replay and the tool egress report; the app's configs
+ * (`vite.config.ts`, `vitest.config.ts`, the eval configs) read the ports, the page identity, the
+ * plugins' dev wiring, the UI build report, the source roots, kit files, this checkout's test
+ * database and which packages' tests it collects; the eval kit's global setup migrates. Its commands (`bin/`, run by path from
+ * `package.json`) are not imported, so they are on no list.
  */
-const TOOLS_ENTRIES = Object.freeze(['web/lib/agent-replay', 'web/lib/seed', 'web/lib/tool-egress'])
+const TOOLS_ENTRIES = Object.freeze([
+  'database/db-roles',
+  'database/migrate',
+  'design/page-identity',
+  'design/ui-build-report',
+  'dev/agent-replay',
+  'dev/tool-egress',
+  'gate/test-db',
+  'gate/test-tiers',
+  'plugins/plugin-dev',
+  'repository/kit-files',
+  'repository/source-roots',
+  'seed/seed',
+  'setup/dev-ports',
+])
 
-/** kit-testkit's public modules. */
+/**
+ * kit-testkit's public modules: the two declared entries, the conformance suites, the fixtures
+ * the app's own tests build on, and the setup files the app's vitest config runs.
+ */
 const TESTKIT_ENTRIES = Object.freeze([
   // The declared entries (`@testkit/integration`, `@testkit/unit`): what a plugin's tests import.
   'integration',
@@ -1411,9 +1363,37 @@ const TESTKIT_ENTRIES = Object.freeze([
   'conformance/roles',
   // The units' hooks suite, which the app's hooks conformance test runs over its own units.
   'conformance/units-hooks',
-  // What the app's test setup files hand the app to, and the fixture agents they install.
-  'helpers/test-app',
-  'helpers/fixture-agents',
+  // What the app's own tests build on (docs/plans/hybrid-kit-1-0-phase-b2.md, Q15): the app
+  // under test as the setup files hand it in, the harness and every fixture they import.
+  'fixtures/agent-runs',
+  'fixtures/ai',
+  'fixtures/auth',
+  'fixtures/bindings',
+  'fixtures/cli',
+  'fixtures/composition',
+  'fixtures/db',
+  'fixtures/entry-points',
+  'fixtures/fixture-agents',
+  'fixtures/fixture-events',
+  'fixtures/kit-name',
+  'fixtures/knowledge-facts',
+  'fixtures/mcp',
+  'fixtures/platform',
+  'fixtures/plugins',
+  'fixtures/request',
+  'fixtures/roles',
+  'fixtures/server-plugins',
+  'fixtures/source-files',
+  'fixtures/sse',
+  'fixtures/test-app',
+  'fixtures/ui',
+  'fixtures/upload-routes',
+  // What the app's vitest config runs around the tests, and reads to split its projects.
+  'setup/api-setup',
+  'setup/isolation',
+  'setup/latency',
+  'setup/network-guard',
+  'setup/setup',
 ])
 
 /** kit-evals' public modules: what the app's eval suites import. */
@@ -1446,181 +1426,243 @@ export const INTERNAL_ENTRIES = Object.freeze({
   'kit-contracts': Object.freeze([
     // The IdP event contracts kit-core's identity webhook and the SDK's identity half read, and
     // the kit's name for the OTLP exporter.
-    'idp',
-    'kit/name',
+    'identity/internal/idp',
+    'registry/internal/name',
     // What only the sealed packages parse: a run's decisions (kit-agents, kit-ai, kit-ui, the eval
     // kit), the per-model request rules (kit-ai, kit-ui) and the trace contracts (kit-core,
     // kit-agents, kit-cli). The linked sign-in providers' schema is private: only
     // `routes/auth` reads it.
-    'ai/decisions',
-    'ai/models',
-    'ai/traces',
+    'ai/internal/decisions',
+    'ai/internal/models',
+    'ai/internal/traces',
+    // What the kit's own tests reach across packages, and the app's conformance and scaffold
+    // tests: kit-internal rather than private, never public (tests in their packages).
+    'internal/gate',
   ]),
   'kit-core': Object.freeze([
     // Sessions, keys, secrets and abilities for the packages that authenticate, seal or check.
-    'auth/api-key-session',
-    'auth/api-keys',
-    'auth/login-redirects',
-    'auth/oauth-encryption',
-    'auth/plugin-login-methods',
+    'identity/api-keys/internal/api-key-session',
+    'identity/api-keys/internal/api-keys',
+    'identity/sign-in/internal/login-redirects',
+    'identity/providers/internal/oauth-encryption',
+    'identity/sign-in/internal/plugin-login-methods',
     // The session resolver the database conformance suite reads through the driver.
-    'auth/sessions',
+    'identity/sessions/internal/sessions',
     // The suspension the units' hooks conformance suite drives (`setTenantSuspended`).
-    'services/admin',
-    'middleware/permissions',
-    'middleware/public-types',
-    'permissions',
-    'permissions/abilities',
-    'permissions/domains',
-    'permissions/features',
-    'permissions/subjects',
+    'admin/internal/admin',
+    'http/middleware/internal/permissions',
+    'http/middleware/internal/public-types',
+    'permissions/internal',
+    'permissions/internal/abilities',
+    'permissions/internal/domains',
+    'features/internal/resolve',
+    'permissions/internal/subjects',
     // Who a piece of work acts for: the actor type (an app and a plugin reach it through the SDK)
     // and the system actor, built only by the dispatchers (the agent run's among them).
-    'permissions/actor',
-    'permissions/system-actor',
-    'utils/core/ability',
+    'permissions/internal/actor',
+    'permissions/internal/system-actor',
+    'permissions/internal/assert-can',
     // The schema helpers, the row-level security builder and the tables other packages reference.
-    'db/schema/_helpers',
-    'db/schema/rls',
-    'db/schema/activity-events',
-    'db/schema/files',
-    'db/schema/groups',
-    'db/schema/plugin-events',
-    'db/schema/tenant-users',
-    'db/tenant-scope',
-    'utils/db/like',
-    'utils/db/tenant-helpers',
+    'db/internal/columns',
+    'db/internal/rls',
+    'activity/internal/tables/activity-events',
+    'files/internal/tables/files',
+    'org/internal/tables/groups',
+    'events/internal/tables/plugin-events',
+    'org/internal/tables/tenant-users',
+    'db/internal/tenant-scope',
+    'db/internal/like',
+    'org/internal/tenant-creation',
     // Dispatch: jobs, crons, events, email, realtime, storage, flags, the per-tenant task runner.
-    'email',
-    'email-address',
-    'queues/jobs',
-    'scheduled',
-    'services/events/emit',
-    'services/events/subscribers',
-    'services/events/types',
-    'services/features',
-    'services/job-actor',
-    'services/jobs',
-    'services/realtime',
-    'services/storage',
-    'services/tenant-tasks',
-    'platform/deferred',
+    'email/internal/inbound',
+    'email/internal/email-address',
+    'jobs/internal/consumer',
+    'jobs/internal/scheduled',
+    'events/internal/emit',
+    'events/internal/subscribers',
+    'events/internal/types',
+    'features/internal/features',
+    'jobs/internal/job-actor',
+    'jobs/internal/producer',
+    'realtime/internal/realtime',
+    'files/internal/storage',
+    'jobs/internal/tenant-tasks',
+    'platform/internal/deferred',
     // The organisation as other packages read it: access, grants, settings, groups, abilities.
-    'services/access',
-    'services/access-sql',
-    'services/activity-writer',
-    'services/domain-grants',
-    'services/domain-settings',
-    'services/domain-switch',
-    'services/groups',
-    'services/idp-tenancy',
-    'services/member-ability',
-    'services/rules-sql',
+    'permissions/internal/access',
+    'permissions/internal/access-sql',
+    'activity/internal/activity-writer',
+    'org/internal/domain-grants',
+    'org/internal/domain-settings',
+    'org/internal/domain-switch',
+    'org/internal/groups',
+    'identity/idp/internal/idp-tenancy',
+    'permissions/internal/member-ability',
+    'permissions/internal/rules-sql',
     // Observability: the tracer, its context, the span store and the attribute names.
-    'observability/context',
-    'observability/genai-attributes',
-    'observability/span-store',
-    'observability/trace-ids',
-    'observability/tracer',
-    'observability/tracing',
+    'observability/internal/context',
+    'observability/internal/genai-attributes',
+    'observability/internal/span-store',
+    'observability/internal/trace-ids',
+    'observability/internal/tracer',
+    'observability/internal/tracing',
     // Small utilities: hashing, ids, stable JSON, text, the kit's config vars.
-    'utils/core/hash',
-    'utils/core/ids',
-    'utils/core/stable-stringify',
-    'utils/core/text',
-    'kit-config/vars',
+    'crypto/internal/hash',
+    'crypto/internal/ids',
+    'crypto/internal/stable-stringify',
+    'db/internal/text',
+    'config/internal/vars',
     // The neutral platform fakes the test kit and the Cloudflare fakes build on.
-    'testing/email',
-    'testing/jobs-queue',
-    'testing/limits',
-    'testing/models',
-    'testing/realtime-hub',
-    'testing/runs',
-    'testing/storage',
+    'testing/internal/email',
+    'testing/internal/jobs-queue',
+    'testing/internal/limits',
+    'testing/internal/models',
+    'testing/internal/realtime-hub',
+    'testing/internal/runs',
+    'testing/internal/storage',
+    // What the kit's own tests reach across packages, and the app's conformance and scaffold
+    // tests: kit-internal rather than private, never public (tests in their packages).
+    'observability/internal/recorder',
+    'org/internal/public-site-switch',
+    'testing/internal/public-site-switches',
   ]),
   'kit-ai': Object.freeze([
     // The context database views kit-agents and the eval and test kits type against.
-    'db/schema/pkg/ai-database',
-    'db/schema/pkg/ai-inference-database',
-    'db/schema/pkg/ai-knowledge-database',
-    'db/schema/pkg/ai-spend-database',
+    'internal/database',
+    'models/internal/database',
+    'knowledge/internal/database',
+    'spend/internal/database',
     // Inference for the agent runtime, MCP and the SDK: models, AG-UI, tracing, prompts, errors,
     // the budget engine, the egress guard and the tool plumbing.
-    'services/ai/agui',
-    'services/ai/budgets',
-    'services/ai/client',
-    'services/ai/egress-guard',
-    'services/ai/errors',
-    'services/ai/rerank',
-    'services/ai/resolve',
-    'services/ai/tracing',
-    'services/prompts',
-    'services/ai/tools/context',
-    'services/ai/tools/egress',
-    'services/ai/tools/egress-required',
-    'services/ai/tools/event-summary',
-    'services/ai/tools/governance',
-    'services/ai/tools/requester-urls',
-    'services/ai/tools/surfaces',
-    'services/ai/tools/tool-units',
+    'chat/internal/agui',
+    'spend/internal/budgets',
+    'models/internal/client',
+    'tool-loop/internal/egress-guard',
+    'models/internal/errors',
+    'models/internal/rerank',
+    'models/internal/resolve',
+    'models/internal/tracing',
+    'prompts/internal/registry',
+    'tool-loop/internal/context',
+    'tool-loop/internal/egress',
+    'tool-loop/internal/egress-required',
+    'knowledge/tools/internal/event-summary',
+    'tool-loop/internal/governance',
+    'tool-loop/internal/requester-urls',
+    'tool-loop/internal/surfaces',
+    'knowledge/tools/internal/tool-units',
     // Knowledge for the SDK, the seed and the eval kit: retrieval, chunking, contextualising,
     // embeddings, extraction, the entity-type registry.
-    'services/ai/chunking',
-    'services/ai/contextualize',
-    'services/ai/deterministic-embedding',
-    'services/ai/fusion',
-    'services/ai/platform-documents',
-    'services/ai/retrieval',
-    'services/knowledge/extract',
-    'services/knowledge/registry',
+    'knowledge/documents/internal/chunking',
+    'knowledge/documents/internal/contextualize',
+    'models/internal/deterministic-embedding',
+    'knowledge/internal/fusion',
+    'knowledge/documents/internal/platform-documents',
+    'knowledge/internal/retrieval',
+    'knowledge/facts/internal/extract',
+    'knowledge/facts/internal/registry',
+    // What the kit's own tests reach across packages, and the app's conformance and scaffold
+    // tests: kit-internal rather than private, never public (tests in their packages).
+    'chat/internal/home-sections',
+    'decisions/internal/llm',
+    'knowledge/documents/internal/convert',
+    'knowledge/documents/internal/upload-target',
+    'knowledge/facts/internal/enqueue',
+    'knowledge/facts/internal/facts-read',
+    'knowledge/facts/internal/lookup',
+    'knowledge/facts/internal/notify',
+    'knowledge/facts/internal/review',
   ]),
   'kit-agents': Object.freeze([
     // The runtime the Workflow class, the SDK, the replay tool and the test and eval kits drive.
-    'db/schema/pkg/agents-database',
-    'services/agents/decisions',
-    'services/agents/replay',
-    'services/agents/run-spend',
-    'services/agents/runs',
-    'services/agents/runtime',
-    'services/agents/settled',
-    'workflows/agent-run-body',
+    'internal/database',
+    'runtime/internal/decisions',
+    'runtime/internal/replay',
+    'budgets/internal/run-spend',
+    'runs/internal/runs',
+    'runtime/internal/runtime',
+    'runs/internal/settled',
+    'runtime/internal/agent-run-body',
+    // What the kit's own tests reach across packages, and the app's conformance and scaffold
+    // tests: kit-internal rather than private, never public (tests in their packages).
+    'budgets/internal/meter',
+    'interrupts/internal/hitl',
+    'interrupts/internal/interrupts',
+    'runs/internal/artifacts',
+    'runs/internal/subject',
+    'runs/internal/visibility',
   ]),
   'kit-mcp': Object.freeze([
     // What the test kit's MCP and OAuth helpers seed.
-    'db/schema/pkg/mcp-database',
-    'services/mcp/settings',
-    'services/mcp/tokens',
+    'internal/database',
+    'internal/settings',
+    'internal/tokens',
+    // What the kit's own tests reach across packages, and the app's conformance and scaffold
+    // tests: kit-internal rather than private, never public (tests in their packages).
+    'internal/caller',
+    'internal/tools',
   ]),
   'kit-platform-cloudflare': Object.freeze([
     // The test kit's entry points and binding fakes.
-    'invocation',
-    'testing/bindings',
-    'testing/cloudflare-workers',
+    'internal/invocation',
+    'testing/internal/bindings',
+    'testing/internal/cloudflare-workers',
+    // What the kit's own tests reach across packages, and the app's conformance and scaffold
+    // tests: kit-internal rather than private, never public (tests in their packages).
+    'internal/hub-headers',
+    'internal/rate-limits',
+    'internal/sigv4',
   ]),
-  'kit-ui': Object.freeze([]),
+  'kit-ui': Object.freeze([
+    // What the kit's own tests reach across packages, and the app's conformance and scaffold
+    // tests: kit-internal rather than private, never public (tests in their packages).
+    'components/agents/fields/internal/schemaFields',
+    'components/shell/internal/ThemeToggle',
+    'streams/internal/websocketClient',
+    'streams/internal/websocketStore',
+    'styles/internal/tokens',
+  ]),
   'kit-sdk': Object.freeze([]),
   'kit-cli': Object.freeze([]),
   'kit-tools': Object.freeze([
-    // The database and source helpers the test kit runs; the plugin import rule its plugin test
-    // applies (one definition with `pnpm plugin check`).
-    'lib/plugin-lib',
-    'lib/source-roots',
-    'lib/surface',
-    'lib/test-db',
-    'web/db-roles',
-    'web/lib/sql',
-    'web/migrate',
+    // The SQL helpers and the plugin rules the test kit runs (one definition with
+    // `pnpm plugin check`).
+    'database/internal/sql',
+    'plugins/internal/plugin-lib',
+    'plugins/internal/surface',
+    // The API table and the hash comparison `kit:upgrade` makes against a release's table.
+    'plugins/internal/api-table',
+    // What the kit's own tests reach across packages, and the app's conformance and scaffold
+    // tests: kit-internal rather than private, never public (tests in their packages).
+    'design/internal/contrast',
+    'gate/internal/test-plan',
+    'guard/internal/kit-guard-rules',
+    'plugins/internal/examples-lib',
+    'plugins/internal/units',
+    'provision/internal/plugin-resources',
+    'repository/internal/manifest',
+    'repository/internal/toml-lite',
+    'setup/internal/rename-lib',
+    'upgrade/internal/upgrade-lib',
   ]),
   'kit-testkit': Object.freeze([
-    // The harness the eval kit runs its targets on.
-    'helpers/ai',
-    'helpers/auth',
-    'helpers/db',
-    'helpers/entry-points',
-    'helpers/platform',
-    'helpers/request',
+    // The helpers the kit's own tests use and an app's do not (docs/plans/hybrid-kit-1-0-phase-b2.md,
+    // Q15): kit-internal, so a package's tests may import them and an app's may not.
+    'internal/agent-directory',
+    'internal/agent-keys',
+    'internal/agent-runs',
+    'internal/db-safety',
+    'internal/events',
+    'internal/oauth',
+    'internal/pins',
+    'internal/sweeps',
+    'internal/uploads',
+    'internal/ws-pg-relay',
   ]),
-  'kit-evals': Object.freeze([]),
+  'kit-evals': Object.freeze([
+    // What the kit's own tests reach across packages, and the app's conformance and scaffold
+    // tests: kit-internal rather than private, never public (tests in their packages).
+  ]),
 })
 
 /**
@@ -1630,7 +1672,7 @@ export const INTERNAL_ENTRIES = Object.freeze({
  * `pnpm kit:boundaries` lists an installed plugin's crossings and marks those recorded. Defined in
  * `./surface.mjs`, which ships to copies with `pnpm plugin check`; this file is the kit's only.
  */
-export { PUBLISHED_PLUGIN_CROSSINGS } from './surface.mjs'
+export { PUBLISHED_PLUGIN_CROSSINGS } from '../../packages/kit-tools/src/plugins/internal/surface.mjs'
 
 /** An entry as a subpath: `'components/shared'` is `'./components/shared'`; `'.'` stays. */
 export const entrySubpath = entry => (entry === '.' ? '.' : `./${entry}`)
@@ -1645,10 +1687,7 @@ export function entryTier(
   { entries = PACKAGE_ENTRIES, internal = INTERNAL_ENTRIES, roots = PACKAGE_ROOTS } = {}
 ) {
   const sub = subpathOf(id, file, roots)
-  if (!sub) return null
-  if ((entries[id] ?? []).some(e => entrySubpath(e) === sub)) return 'public'
-  if ((internal[id] ?? []).some(e => entrySubpath(e) === sub)) return 'kit-internal'
-  return null
+  return sub ? subpathTier(id, sub, { entries, internal }) : null
 }
 
 /** Probed in order for an entry's file, as `./source-roots.mjs` resolves a package subpath. */
@@ -1663,29 +1702,112 @@ const ENTRY_PROBES = [
   '/index.mjs',
 ]
 
+// ---------------------------------------------------------------- a package that has moved
+
+/** Where a moved package lives: `packages/<id>/`, its files under `src/`. */
+export const packageFolder = id => `packages/${id}/`
+/** A moved package's source root: every subpath is read from under it. */
+export const packageSrc = id => `packages/${id}/src/`
+
+/**
+ * True when package `id` has moved in the checkout at `repoRoot`: its folder holds a
+ * `package.json`. A moved package is claimed by its folder alone (its globs are ignored and may be
+ * empty), and its entries are read from there. A folder without a `package.json` is a half-made
+ * package: its files are still its own (`classifyFile`), but its globs keep claiming the old paths.
+ */
+export function isMoved(id, repoRoot) {
+  if (typeof repoRoot !== 'string') throw new Error('isMoved: repoRoot is required')
+  return fs.existsSync(path.join(repoRoot, packageFolder(id), 'package.json'))
+}
+
+/** The ids of `packages` that have moved in the checkout at `repoRoot`. */
+export function movedPackages(repoRoot, packages = KIT_PACKAGES) {
+  return new Set(packages.map(p => p.id).filter(id => isMoved(id, repoRoot)))
+}
+
+/**
+ * The tier of subpath `sub` (`./x`, `.`) in package `id`: `public`, `kit-internal`, or null when
+ * it is on neither list. What a stub at an old path names is checked with it.
+ */
+export function subpathTier(
+  id,
+  sub,
+  { entries = PACKAGE_ENTRIES, internal = INTERNAL_ENTRIES } = {}
+) {
+  if ((entries[id] ?? []).some(e => entrySubpath(e) === sub)) return 'public'
+  if ((internal[id] ?? []).some(e => entrySubpath(e) === sub)) return 'kit-internal'
+  return null
+}
+
 /**
  * Package `id`'s listed modules for the ledger and the Phase B codemod: `{ subpath, tier, file }`
- * each, sorted by subpath. `subpath` is the future subpath (`./services/jobs`, `.`): the key of
- * the package's `exports` and of the ledger's rows. `tier` is `public` or `kit-internal`. `file` is
- * the module's file today, repo-relative. Throws when an entry names no file of the package, or
- * more than one, so a stale list stops its reader rather than dropping a row.
+ * each, sorted by subpath. `subpath` is the module's subpath (`./services/jobs`, `.`): the key of
+ * the package's `exports` and of the ledger's rows, the same before and after the move. `tier` is
+ * `public` or `kit-internal`. `file` is where the module is in the checkout at `repoRoot`,
+ * repo-relative: under `packages/<id>/src/` once the package has moved (`isMoved`), at its old
+ * path before. Throws when an entry names no file of the package, or more than one, so a stale list
+ * stops its reader rather than dropping a row. Every list is injectable, for fixtures.
+ *
+ * **The lists stay here after the move.** A moved package's `package.json` `exports` is written
+ * from them and held equal to them (`exportsDrift`), so there is one source of truth with a
+ * generated copy, not two: `exports` cannot say a module's tier, and these lists can.
  */
-export function packageEntries(id, { repoRoot = REPO_ROOT } = {}) {
-  const group = KIT_PACKAGES.find(p => p.id === id)
+export function packageEntries(
+  id,
+  {
+    repoRoot = REPO_ROOT,
+    packages = KIT_PACKAGES,
+    entries = PACKAGE_ENTRIES,
+    internal = INTERNAL_ENTRIES,
+    roots = PACKAGE_ROOTS,
+  } = {}
+) {
+  const group = packages.find(p => p.id === id)
   if (!group) throw new Error(`packageEntries: no package ${id}`)
+  const moved = isMoved(id, repoRoot)
+  const src = packageSrc(id)
   const include = group.files.filter(g => !g.startsWith('!')).map(globToRegExp)
   const exclude = group.files.filter(g => g.startsWith('!')).map(g => globToRegExp(g.slice(1)))
-  const claims = f => include.some(re => re.test(f)) && !exclude.some(re => re.test(f))
+  // A moved package's folder is its claim; before the move, its globs are.
+  const claims = moved
+    ? f => f.startsWith(src)
+    : f => include.some(re => re.test(f)) && !exclude.some(re => re.test(f))
+  // Folder pairs `[from, to]` an entry is looked for under: the package's own folder once moved,
+  // its roots, or the layout's rules read backwards (a file rule is a pair of its own).
+  const places = moved
+    ? [[src, '']]
+    : roots[id]
+      ? roots[id]
+      : (LAYOUT[id]?.rules ?? []).map(([from, to]) => [from, to])
   const fileOf = entry => {
     const found = new Set()
-    for (const [from, to] of PACKAGE_ROOTS[id]) {
-      const rel = entry === '.' ? '' : `${entry}/`.startsWith(to) ? entry.slice(to.length) : null
-      if (rel === null) continue
-      const base = `${from}${rel}`.replace(/\/$/, '')
-      for (const probe of rel === '' ? ENTRY_PROBES.filter(p => p.startsWith('/')) : ENTRY_PROBES) {
-        const f = `${base}${probe}`
-        if (!claims(f) || !fs.existsSync(path.join(repoRoot, f))) continue
-        if (subpathOf(id, f) === entrySubpath(entry)) found.add(f)
+    // The entry as written, and without the `internal/` its tier inserted: the rule names the area.
+    const segments = entry.split('/')
+    const bares = [
+      entry,
+      ...segments.flatMap((s, i) =>
+        s === 'internal' ? [segments.filter((_, j) => j !== i).join('/')] : []
+      ),
+    ]
+    for (const [from, to] of places) {
+      for (const bare of bares) {
+        let bases
+        if (!from.endsWith('/')) {
+          bases = layoutSubpath(to) === entrySubpath(bare) ? [from] : []
+        } else {
+          const rel = bare === '.' ? '' : `${bare}/`.startsWith(to) ? bare.slice(to.length) : null
+          if (rel === null) continue
+          const base = `${from}${rel}`.replace(/\/$/, '')
+          const probes = rel === '' ? ENTRY_PROBES.filter(p => p.startsWith('/')) : ENTRY_PROBES
+          bases = probes.map(probe => `${base}${probe}`)
+        }
+        for (const f of bases) {
+          // A module's hand-written types (`x.d.mts` beside `x.mjs`) share its subpath; the
+          // module is the entry, and TypeScript finds the types beside it.
+          if (/\.d\.mts$/.test(f)) continue
+          if (!claims(f) || !fs.existsSync(path.join(repoRoot, f))) continue
+          if (subpathOf(id, f, roots) === entrySubpath(entry)) found.add(f)
+        }
       }
     }
     if (found.size !== 1) {
@@ -1695,9 +1817,62 @@ export function packageEntries(id, { repoRoot = REPO_ROOT } = {}) {
     return [...found][0]
   }
   return [
-    ...(PACKAGE_ENTRIES[id] ?? []).map(entry => ({ entry, tier: 'public' })),
-    ...(INTERNAL_ENTRIES[id] ?? []).map(entry => ({ entry, tier: 'kit-internal' })),
+    ...(entries[id] ?? []).map(entry => ({ entry, tier: 'public' })),
+    ...(internal[id] ?? []).map(entry => ({ entry, tier: 'kit-internal' })),
   ]
     .map(({ entry, tier }) => ({ subpath: entrySubpath(entry), tier, file: fileOf(entry) }))
     .sort((a, b) => a.subpath.localeCompare(b.subpath))
+}
+
+/**
+ * Keys of a moved package's `exports` that are not modules: kit-ui's stylesheet, which the app's
+ * `index.css` imports by name. Written by the codemod beside the entries, and held with them.
+ */
+export const EXTRA_EXPORTS = Object.freeze({
+  'kit-ui': Object.freeze({ './styles.css': `./src/${KIT_UI_STYLESHEET}` }),
+})
+
+/**
+ * What moved package `id`'s `package.json` `exports` must be: one key per listed module, public
+ * and kit-internal, each `./src/<file>` relative to the package folder, plus `EXTRA_EXPORTS`.
+ * Read from the moved files, so it throws as `packageEntries` does when a list names no file.
+ */
+export function expectedExports(id, options = {}) {
+  const folder = packageFolder(id)
+  const out = {}
+  for (const e of packageEntries(id, options)) out[e.subpath] = `./${e.file.slice(folder.length)}`
+  return { ...out, ...(options.extra ?? EXTRA_EXPORTS)[id] }
+}
+
+/**
+ * How moved package `id`'s `exports` differs from its lists, one line each (`missing ./x`,
+ * `unlisted ./y`, `./z → ./src/a.ts, expected ./src/z.ts`); empty when they agree or the
+ * package has not moved. Key order is not compared. A string target and a conditional one
+ * (`{ types, default }`) are both read; a condition that differs from `default` is reported.
+ */
+export function exportsDrift(id, options = {}) {
+  const repoRoot = options.repoRoot
+  if (!isMoved(id, repoRoot)) return []
+  const manifest = JSON.parse(
+    fs.readFileSync(path.join(repoRoot, packageFolder(id), 'package.json'), 'utf8')
+  )
+  let want
+  try {
+    want = expectedExports(id, options)
+  } catch (e) {
+    return [e.message]
+  }
+  const have = manifest.exports ?? {}
+  const out = []
+  for (const [key, target] of Object.entries(want)) {
+    if (!(key in have)) out.push(`missing ${key}`)
+    else {
+      const got = have[key]
+      const targets = typeof got === 'string' ? [got] : Object.values(got ?? {})
+      const wrong = targets.find(t => t !== target) ?? (targets.length === 0 ? '(none)' : null)
+      if (wrong !== null) out.push(`${key} → ${wrong}, expected ${target}`)
+    }
+  }
+  for (const key of Object.keys(have)) if (!(key in want)) out.push(`unlisted ${key}`)
+  return out
 }

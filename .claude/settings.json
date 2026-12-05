@@ -32,7 +32,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/kit-guard.mjs\"",
+            "command": "node \"$CLAUDE_PROJECT_DIR/packages/kit-tools/bin/guard.mjs\"",
             "timeout": 10
           }
         ]
@@ -43,12 +43,12 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/kit-update-check.mjs\"",
+            "command": "node \"$CLAUDE_PROJECT_DIR/packages/kit-tools/bin/update-check.mjs\"",
             "timeout": 10
           },
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/kit-guard.mjs\"",
+            "command": "node \"$CLAUDE_PROJECT_DIR/packages/kit-tools/bin/guard.mjs\"",
             "timeout": 10
           }
         ]
@@ -60,7 +60,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/kit-guard.mjs\"",
+            "command": "node \"$CLAUDE_PROJECT_DIR/packages/kit-tools/bin/guard.mjs\"",
             "timeout": 10
           }
         ]
@@ -71,7 +71,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/kit-guard.mjs\"",
+            "command": "node \"$CLAUDE_PROJECT_DIR/packages/kit-tools/bin/guard.mjs\"",
             "timeout": 15
           }
         ]

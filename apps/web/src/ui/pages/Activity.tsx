@@ -1,15 +1,15 @@
 /** `/activity`: the tenant's audit log, admin-level, paginated. */
 import { ClockIcon } from '@heroicons/react/24/outline'
-import { useState } from 'react'
 import {
   EmptyState,
   PageHeader,
   PaginationControls,
   SectionPanel,
   SkeletonRows,
-} from '@/ui/components/shared'
-import { useActivity } from '@/ui/hooks/useActivity'
-import { formatDateTime } from '@/ui/lib/format'
+} from '@rocketflare/kit-ui/components/shared'
+import { formatDateTime } from '@rocketflare/kit-ui/display/format'
+import { useActivity } from '@rocketflare/kit-ui/hooks/useActivity'
+import { useState } from 'react'
 
 export default function Activity() {
   const [page, setPage] = useState(1)

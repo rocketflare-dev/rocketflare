@@ -9,15 +9,16 @@
  * returns a new `Component` per call, so the modal builds the form once, and a regression here is
  * an input that loses focus after every keystroke.
  */
+
+import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
+import { createFormFor, type FormFor } from '@rocketflare/kit-ui/components/agents/forms/registry'
+import type { AgentForm } from '@rocketflare/kit-ui/components/agents/forms/types'
+import { RunAgentModal } from '@rocketflare/kit-ui/components/agents/RunAgentModal'
+import { useToastStore } from '@rocketflare/kit-ui/components/shared'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { createFormFor, type FormFor } from '@/ui/components/agents/forms/registry'
-import type { AgentForm } from '@/ui/components/agents/forms/types'
-import { RunAgentModal } from '@/ui/components/agents/RunAgentModal'
-import { useToastStore } from '@/ui/components/shared/Toast'
 import { formFor } from '@/ui/pages/agents/forms'
-import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '../helpers/fixture-agents'
 import {
   errorResponse,
   IDS,
@@ -29,7 +30,9 @@ import {
 } from './helpers/renderWithProviders'
 
 vi.mock('@rocketflare/shared/plugins', async importOriginal =>
-  (await import('../helpers/fixture-agents')).withFixtureShared(await importOriginal())
+  (await import('@rocketflare/kit-testkit/fixtures/fixture-agents')).withFixtureShared(
+    await importOriginal()
+  )
 )
 
 /** A plugin's hand-written form for the second fixture agent: one text box, posted as `{ topic }`. */

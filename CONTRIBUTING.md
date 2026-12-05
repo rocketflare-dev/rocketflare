@@ -48,15 +48,15 @@ Node 26 (`.nvmrc`), pnpm 10 (`corepack enable` reads `packageManager`), Docker; 
 
 ```bash
 git clone https://github.com/rocketflare-dev/rocketflare.git && cd rocketflare
-bash scripts/bootstrap.sh        # toolchain → install → .dev.vars → Postgres → migrate → seed --demo → pnpm dev, signed in
+bash packages/kit-tools/bin/bootstrap.sh        # toolchain → install → .dev.vars → Postgres → migrate → seed --demo → pnpm dev, signed in
 pnpm test:db:up && pnpm test     # the full suite against a throwaway Postgres on :5433
 ```
 
 The bootstrap is [`SETUP.md`](SETUP.md) Part 1 as one re-runnable command — every step prints a
-`✔ n/9` verification line; the numbered steps there are what it runs, for doing it by hand or
+`✔ n/10` verification line; the numbered steps there are what it runs, for doing it by hand or
 debugging one step (`pnpm preflight` is the read-only check). No external credentials are needed:
 magic links are logged; chat, agents and embeddings run on Workers AI through a logged-in Cloudflare
-account, or answer 503 with `bash scripts/bootstrap.sh --offline` (`DEV_WORKERS_AI=off` in `.dev.vars`; no
+account, or answer 503 with `bash packages/kit-tools/bin/bootstrap.sh --offline` (`DEV_WORKERS_AI=off` in `.dev.vars`; no
 tracked file changes) until a key exists. If you are working somewhere Docker cannot run, `pnpm web test:config` and
 `pnpm --filter @rocketflare/cli test` need no database; the `api`, `api-isolated` and `ui` projects do.
 
@@ -64,20 +64,26 @@ tracked file changes) until a key exists. If you are working somewhere Docker ca
 
 A pnpm workspace; `CLAUDE.md` is the map and every significant directory has its own `CLAUDE.md`.
 
-- 📂 `apps/web/` — `@rocketflare/web`: the Cloudflare Worker (Hono API, queue and cron handlers, the
-  Durable Object and Workflow) and the React UI, plus `wrangler*.toml`, `migrations/`, `scripts/`, `tests/`
-- 📂 `apps/cli/` — `@rocketflare/cli`: the `rocketflare` command-line client
-- 📂 `packages/shared/` — `@rocketflare/shared`: the zod contracts the API validates with and the UI
-  and CLI parse with (private, consumed as TypeScript source)
-- 📂 `docs/` — `CONCEPTS.md` (how each subsystem works, the decision record, and its known gaps),
-  `ADAPTING.md`, `DEPLOY.md`, `RLS.md`, `upgrades/` (one porting note per release)
-- 📂 `scripts/` — first-run tooling: `bootstrap.sh` / `bootstrap.mjs`, `install.sh`, `rename.mjs`,
-  `lib/`; and the upgrade path: `upgrade.mjs`, `release.mjs`, `release-check.mjs`, and
-  `upgrade-drift.mjs` (kit-only: run from a kit checkout against a copy mid-hop to 0.44.1, it sorts
-  the old upgrader's rejects into rename drift, which `--take` resolves, and real edits)
-- 📂 `.claude/rules/` — layer conventions (api, database, ui, cli, testing, code-quality,
-  cloudflare), loaded by path when you or a coding agent touch that layer; `.claude/skills/` — the
-  `/rf-setup`, `/rf-preflight`, `/rf-adapt`, `/rf-provision` and `/rf-upgrade` slash commands
+- 📂 `packages/kit-*/` — the twelve sealed packages: the kit's code, the same bytes in every app.
+  Each `README.md` says what the package holds, how to test it and where a new thing goes. The
+  tooling a copy runs is `packages/kit-tools/` (`bin/`, one file per command)
+- 📂 `apps/web/` — `@rocketflare/web`: the app's scaffold for the Cloudflare Worker and the React UI
+  (routes, pages, the assembly files), plus `wrangler*.toml`, `migrations/`, `scripts/` (the app's
+  own scripts), `tests/`
+- 📂 `apps/cli/` — `@rocketflare/cli`: the `rocketflare` command-line client, assembled from kit-cli
+- 📂 `packages/shared/` — `@rocketflare/shared`: the app's zod contracts (the kit's are in
+  `packages/kit-contracts/`), private, consumed as TypeScript source
+- 📂 `docs/` — `CONCEPTS.md` (how each subsystem works and its known gaps), `ADAPTING.md`,
+  `DEPLOY.md`, `RLS.md`, `KIT-API.md`, `ledger/` (generated), `upgrades/` (one porting note per
+  release), `plans/` (the kit's design history)
+- 📂 `scripts/` — the kit repository's own tooling, all `kitOnly`: the release cutter
+  (`release.mjs`), the ledger, the release manifest, the boundary and thin-page checks, the
+  codemods, the nudges and `install.sh`; `replant.mjs` with `replant/`, the crossing of a 0.x copy
+  to 1.0 ([below](#replant)); and `upgrade.mjs` over `lib/replant.mjs`, the refuser a 0.x copy's
+  `kit:upgrade` reads from the kit's tag. A copy receives none of `scripts/`
+- 📂 `.claude/rules/kit/` — layer conventions, loaded by path when you or a coding agent touch that
+  layer; `.claude/rules/kit-maintainer.md` — the maintainer's rules, always loaded here and never
+  in a copy; `.claude/skills/` — the `rf-*` skills
 
 ### <a name="what-a-change-must-include"></a> What a change must include
 
@@ -96,12 +102,14 @@ The repo's **non-negotiables** are listed in `CLAUDE.md`; the ones contributors 
   force-push over a released tag orphans each one of them, permanently. Releases are cut with
   `pnpm kit:release <version>` and the tag gate refuses one without its porting note.
 - **Contracts first**: a new or changed API surface starts as a zod schema in
-  `packages/shared/src/`, then the route validates with it, then the UI/CLI parse with it.
+  `packages/kit-contracts/src/` (the kit's) or `packages/shared/src/` (the app's), then the route validates with it, then the UI/CLI parse with it.
 - **Tenant isolation**: every domain query filters by the tenant from the auth context; every tenant
   table calls `tenantIsolation()`; every analytics cube scopes its SQL and has a case in
   the analytics plugin's own `cube-isolation.test.ts`.
 - **Routes enqueue, never run** long work; concurrency is a database claim row, never a `Map`.
 - **Two tomls, one shape**: a binding, cron or `[vars]` key is added to both `wrangler*.toml` files.
+- **A package edit regenerates what records it**: the ledger, then the release manifest, then
+  the checks ([The release manifest](#release-manifest) has the order).
 - **Docs in sync**: a behaviour change updates `docs/CONCEPTS.md` (and its "Known gaps"), `SETUP.md`,
   `docs/DEPLOY.md` or the relevant `.claude/rules/kit/*.md` in the same PR. The table in
   `.claude/rules/kit/code-quality.md` says which.
@@ -111,14 +119,23 @@ The repo's **non-negotiables** are listed in `CLAUDE.md`; the ones contributors 
 ### <a name="running-tests"></a> Running tests
 
 Tests run under Node against the real Hono app and a **real Postgres** on port 5433
-(`pnpm test:db:up`; a database per checkout, so worktrees never share one), never a mock database. `apps/web/vitest.config.ts` defines four projects:
+(`pnpm test:db:up`; a database per checkout, so worktrees never share one), never a mock database. `apps/web/vitest.config.ts` defines the projects; the main ones:
 
 | Project | Needs a database | Covers |
 |---|---|---|
 | `api` | yes | routes, services, queue consumers, Workflow steps, cron tasks, the Durable Object's RPC |
 | `api-isolated` | yes | the same, for files marked `// @vitest-isolate` (they mock modules or globals) |
 | `ui` | no (jsdom) | components, hooks, providers, streaming and websocket clients |
-| `config` | no | wrangler parity, env schema, permissions matrix, dashboard templates, pure helpers |
+| `config` | no | wrangler parity, env schema, permissions matrix, pure helpers, the tooling |
+| `kit-only`, `kit-only-ui` | no | the kit repository's own tests (`apps/web/tests/kit-only/`), never in a copy |
+
+A kit package's tests live in it, `packages/<id>/tests/{api,ui,config}`, and run in these
+projects beside the app's (kit-cli's run in `apps/cli`, kit-evals' in `apps/evals`). A test
+reaches its own package by a relative path and another package only by its public or `internal/`
+entries; `tests/kit-only/test-imports.test.ts` holds that. Each package README's "Testing it"
+names its commands, e.g. `pnpm test api config packages/kit-mcp/tests`. Here every package's
+tests run; a copy collects only the packages it patched or ejected (`gate/test-tiers` in
+kit-tools, `docs/CONCEPTS.md` §13), so the "Gate on a renamed copy" jobs run the app's tests alone.
 
 ```bash
 pnpm test                       # every package
@@ -170,27 +187,36 @@ the approval. Enqueue email.send instead — the consumer retries with backoff.
 Maintainers only. `SETUP.md` 3.7 is the release dance every copy of the kit deploys with; the kit
 adds one step, because rocketflare.dev keeps its own copy of the release list.
 
-1. `pnpm kit:release X.Y.Z`, then `node scripts/release-check.mjs --tag X.Y.Z` and the gate. If it
+1. `pnpm kit:release X.Y.Z`, then `node packages/kit-tools/bin/release-check.mjs --tag X.Y.Z` and the gate. If it
    warns that the changes touch auth, tenancy/RLS, the identity or plugin seams or AI tool binding,
    run a diff-scoped `standard` audit first (`/rf-security standard <previous>..HEAD`,
    [`docs/SECURITY-AUDIT.md`](docs/SECURITY-AUDIT.md) "Cadence"); it is a warning, never a failure.
    It folds every fragment in `docs/upgrades/unreleased/` and any entries in `unreleased.md` into
    the one note, then deletes the fragments. When it says the summary paragraph has several
    sentences, tighten it in the note and in `CHANGELOG.md` before you commit.
-   It refuses a `breaking: true` fragment that names no `app_steps`, except in **1.0.0, the replant
-   release**: no 0.x copy ports it (each replants), so a fragment saying `replant: true` exempts
-   that release alone, and the note opens with the notice that says so, which is also its
+   **1.0.0 is the replant release**: no 0.x copy ports it (each replants), so a fragment saying
+   `replant: true` marks it, and the note opens with the notice that says so, which is also its
    `CHANGELOG.md` line and so the one line an old copy's update check shows. `replant: true` on any
-   other version is refused, and every release after 1.0.0 is held to the rule again. When the
-   replant skill ships, update `REPLANT_GUIDE` (`scripts/lib/upgrade-lib.mjs`), the one place
-   that points at it.
+   other version is refused. A `breaking: true` change needs no registered app-side step: the 1.x
+   upgrade report puts each note's "How to apply" in front of the person. The refusal's text is
+   `replantGuide()`, twice and identical (`packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs`
+   and `scripts/lib/replant.mjs`, held equal by `upgrade-replant.test.ts`): it names the first pin
+   the replant takes (`REPLANT_FIRST_PIN`) and the guide, `docs/REPLANT.md`.
    It also dispatches the plugin matrix (`plugin-matrix.yml`) against `main` before it writes
    anything, waits up to 10 minutes at the end, and prints `✔` or `⚠ <plugin> fails on main:
    <step>, <run>`. A warning, never a block: decide whether to fix the plugin or the kit first.
    It needs `gh` logged in; without it, it says the matrix was not checked.
-2. `git add docs/upgrades/X.Y.Z.md && git commit -am "Release X.Y.Z" && git tag -m "Release X.Y.Z" X.Y.Z && git push origin main X.Y.Z`.
-   The `git add` matters: `-a` stages only tracked files, and the porting note is a new one.
-   The tag has to be annotated because tags are signed. The kit's `deploy.yml` skips deployment,
+2. `git add docs/upgrades/X.Y.Z.md && git commit -am "Release X.Y.Z" && node packages/kit-tools/bin/upgrade.mjs --verify-release . && git tag -m "Release X.Y.Z" X.Y.Z && git push origin main X.Y.Z`
+   (the release prints this line). The `git add` matters: `-a` stages only tracked files, and the
+   porting note is a new one. `--verify-release` checks the committed tree against its own
+   `release.json`, the check every app's `kit:upgrade` makes of what it fetches. Before writing
+   anything the release refuses an untracked file under `packages/kit-*`, which the manifest
+   would list and the tag would not hold, and a file renamed by case only since the previous
+   release, which an app on a case-insensitive disk could not take (rename it to a new name
+   instead). Never move a tag once pushed: an app's `kit:upgrade` refuses a release whose tag moved.
+   The tag is annotated (`git tag -m`), so a maintainer whose git signs tags (`tag.gpgSign`)
+   signs it; no upgrader checks a signature yet (signing is planned with the long-term-support
+   versions). The kit's `deploy.yml` skips deployment,
    since its tomls hold placeholders, and the tag runs `plugin-matrix.yml` against itself: every
    published plugin's latest release, plus all of them together. A red run is the report; its
    summary names each plugin's failing step and warning count. Nothing opens an issue.
@@ -201,14 +227,14 @@ adds one step, because rocketflare.dev keeps its own copy of the release list.
    deployment for the same reason as the tag, so the kit never has a draft Release to publish
    instead (`SETUP.md` 3.7 covers a copy that deploys).
 4. **Update the site's changelog**, which never happens automatically. `rocketflare-www` stores
-   the release list as committed data (`src/data/releases.ts`) so it can build without the kit. In a
+   the release list as committed data (`rocketflare-www/src/data/releases.ts`) so it can build without the kit. In a
    checkout next to this one, on a branch (a push to its `main` deploys):
    `npm run sync:releases` adds the entry from the new porting note's frontmatter with a `TODO`
    summary. Replace that with one line in the site's voice, then run
    `npm run check:releases && npm run build` and open a PR. Merging deploys rocketflare.dev.
    In a Claude Code session you are reminded of this step: `scripts/release-site-nudge.mjs` fires
    on the release commit (any commit that changes the root `package.json` version). The plugins
-   monorepo carries the same hook, and there step 4 also means updating `src/data/plugins.ts`.
+   monorepo carries the same hook, and there step 4 also means updating `rocketflare-www/src/data/plugins.ts`.
 
 ### <a name="kit-boundaries"></a> Package boundaries (`pnpm kit:boundaries`)
 
@@ -218,15 +244,15 @@ This tool is kit-repository-only, so it is described here and not in `CLAUDE.md`
 
 **The kit holds itself to its future package boundaries** (kit repository only, every file
 `kitOnly`; the plan is `docs/plans/hybrid-kit-1-0.md` §6–§7): `pnpm kit:boundaries` places every
-file of `apps/web/src`, `apps/cli/src`, `packages/shared/src`, `apps/evals/kit` (and the app's eval
-suites, `apps/evals/suites`, as shell), the test support
-and the tooling in one of twelve future `packages/kit-*` packages (coarse on purpose: every
+file of `apps/web/src`, `apps/cli/src`, `packages/shared/src` and every `packages/kit-*` folder
+(and the app's eval suites, `apps/evals/suites`, its test setup and script entries, as shell)
+in one of the twelve `packages/kit-*` packages (coarse on purpose: every
 import across a package line becomes a public export to keep), the app's shell, a plugin's tree or a
 domain (the map, `scripts/lib/kit-packages.mjs`, with the files to split first), parses every
 import with `oxc-parser`, and fails a package importing the shell, a package listed after it, a
 plugin, or a Cloudflare module or global type outside `kit-platform-cloudflare` — directly, or
 by importing a type that carries one (`cloudflare-alias`). `kit-platform-cloudflare`
-is `src/platform/cloudflare/**` (carved out of kit-core's `platform/**`) and the Workflow class. Type-only
+is `packages/kit-platform-cloudflare/src/**` (carved out of kit-core's `platform/**`) and the Workflow class. Type-only
 imports count. Today's crossings are a ratchet, `scripts/kit-boundaries-baseline.txt`: a new one
 fails, and so does a recorded one that no longer occurs, so a fix runs `pnpm kit:boundaries
 --update` and commits the shorter file. Kit code types `env` as the registry's
@@ -241,22 +267,27 @@ binding, with its own section in `--report`. A binding is a non-string member of
 or a `.env` member, never `process.env` (the rule's misses are listed in
 `scripts/lib/kit-boundaries.mjs`). The shell and `kit-platform-cloudflare` may read bindings, and
 a plugin may read the ones its own `plugin.json` declares. **Contexts inside a package** are a
-third kind, `context`: a package may list `contexts`, ordered sub-groups by path, and a file
+third kind, `context`: a package may list `contexts`, ordered sub-groups that each claim folders
+(or single files) of the package's own tree after the move (`folders`, paths under its `src/`;
+a file in place is matched at the place the layout gives it), and a file
 importing a later context of its own package is a crossing, ratcheted in
 `scripts/kit-boundaries-contexts-baseline.txt` (every file of the package must fall in exactly
 one context, like a file in one package). Only `kit-ai` has them (plan §17, decision 24):
 `spend` (the budget engine and the usage ledger), `inference` (models, providers, the tool loop
-and its governance, AG-UI, tracing, prompts), `knowledge` (documents, files, ingest, retrieval,
-facts, the knowledge tools) and `conversation` (chat, and the files that assemble the whole
+and its governance, tracing, prompts, decisions), `knowledge` (documents, files, ingest, retrieval,
+facts, the knowledge tools) and `conversation` (chat and AG-UI, and the files that assemble the whole
 package: its unit, its Home sections, its schema slice). An import of a pure `export *` barrel
 (the schema slice) is followed to the file declaring each name and recorded as
 `<barrel>#<name>`, because the barrel re-exports every context. Context crossings are kept apart
 from the package-level counts, which do not change when a package gains contexts; `--report`
 and `--matrix` add a matrix between the contexts, and `--json` lists them as `contextLines`.
 **Entries.** Every package lists what it offers outside itself, in the map, as **future
-subpaths** (`PACKAGE_ROOTS`: a file's path in place maps to `packages/<id>/src/<subpath>`, so
-kit-core's `api/services/jobs.ts` is `./services/jobs`, kit-ui's `ui/hooks/useAuth.ts` is
-`./hooks/useAuth`, `@testkit/unit` is `./unit`; `subpathOf`). Two lists, grouped by what each
+subpaths**: where the signed-off layout (`LAYOUT`, `scripts/lib/kit-layout.mjs`) puts the file in
+`packages/<id>/src/`, a kit-internal module in its folder's `internal/`, so kit-core's
+`src/org/members.ts` is `./org/members`, its `src/jobs/internal/producer.ts` (kit-internal)
+`./jobs/internal/producer`, `packages/kit-ui/src/hooks/useAuth.tsx` is `./hooks/useAuth`; the three
+packages the layout does not place yet keep folder roots (`PACKAGE_ROOTS`: `@testkit/unit` is
+`./unit`). `movedPathOf` is the one lookup, and `subpathOf` reads it. Two lists, grouped by what each
 module is for: `PACKAGE_ENTRIES`, the **public** modules an app's shell, its domains and its
 plugins may import (kit-ui's is `KIT_UI_ENTRIES`), and `INTERNAL_ENTRIES`, the **kit-internal**
 ones only another kit package may import. A module on neither is **private**. The lists were
@@ -283,8 +314,10 @@ package, no module to two lists, every kit-internal module to an importer in ano
 the published plugin UI entries (`@/plugins/api/ui`, `ui-kit`, `ui-wiring`) to kit-ui's public
 modules, and the plugin entries to the plugin surface (`LEDGER_ENTRIES` in a package are public
 there, and `DECLARED_PACKAGE_ENTRIES` is `DECLARED_ENTRIES` under the subpath mapping). Tests
-outside the lint's scope (`tests/{api,ui,config,driver}/`, `apps/cli/tests`) may reach any
-module: they move with their package.
+are outside the lint's scope (`packages/*/tests/**` and the app's `tests/`):
+`tests/kit-only/test-imports.test.ts` holds them instead, to their own package by a relative path
+and another's public and kit-internal entries only, and a kit-internal module reached only by a
+package's tests counts as reached.
 The ratchet covers the kit's files and the plugins it
 vendors (a plugin surface whose source is the kit repository itself, the rule `pnpm plugin`
 uses: `example-feature`); a plugin installed on top, as CI's plugin gate installs the published
@@ -294,9 +327,8 @@ work inventory for the move; `--matrix` is every import between groups, legal an
 evidence for the order. The platform package sits above every platform-neutral server package
 (it implements kit-core's `Platform`; only the shell imports it). The gate runs it as
 `tests/kit-only/kit-boundaries.test.ts`, which reads the tree, so `pnpm gate --changed` selects it
-for any change in the map's scope (a test there pins that). Known gaps: the kit's own tests
-(`tests/{api,ui,config,driver}/`) are outside the lint, so they may still reach a private module;
-the app's shell is held to the lists here, but a copy runs none of this, so a copy's shell
+for any change in the map's scope (a test there pins that). Known gaps: the
+app's shell is held to the lists here, but a copy runs none of this, so a copy's shell
 imports go unchecked; a Cloudflare type reached through a value's inferred type or a namespace import is not
 followed; a dynamic import with a computed specifier is listed, not checked; a binding read off
 an object under another name (`const e = c.env; e.FILES`) is not seen.
@@ -321,18 +353,18 @@ every route through a contract (`CONTRACT_ONLY_CALLER_PACKAGES`): any path liter
 `tests/kit-only/kit-conformance.test.ts` has the fixtures.
 
 **Every guard already reads `packages/kit-*` and `packages/plugin-*`**, so moving a file into a
-package never takes it out of a check. Where source lives is one list, `scripts/lib/source-roots.mjs`
+package never takes it out of a check. Where source lives is one list, `packages/kit-tools/src/repository/source-roots.mjs`
 (`APP_SOURCE`, the package prefixes, `CONTRACT_PACKAGES`, `UI_PACKAGES`, `sourceRoots()`), and the
 guards read it rather than spelling paths: `pnpm kit:boundaries` (a package file belongs to its
 package by its directory, and an import that leaves its package — the app alias `@/`, `@testkit`,
 or a relative climb out — is an error of its own, never baselined), the source scans in
-`tests/config/` through `tests/helpers/source-files.ts` (the driver seam, the tenant-query scan, the
+`tests/config/` through `packages/kit-testkit/src/fixtures/source-files.ts` (the driver seam, the tenant-query scan, the
 `@testkit` scan; `shared-imports` holds `kit-contracts` to the contract allow-list), the plugin
 surface parser and `pnpm plugin check` (`surface.mjs`, `units.mjs`), `pnpm design:lint` and the edit
-guard (`packages/kit-*/**` is steered like core), and `.rocketflare.json` (`packages/kit-*/**` is
+guard (`packages/kit-*/**` is its sealed tier), and `.rocketflare.json` (`packages/kit-*/**` is
 core). The app alias is refused twice: `packageBoundaryPlugin` in `vite.config.ts` and
 `vitest.config.ts` fails a package file importing it, at build and in tests, and each package
-typechecks on its own in the gate (`pnpm -r typecheck`): `tests/config/package-typecheck.test.ts`
+typechecks on its own in the gate (`pnpm -r typecheck`): `packages/kit-tools/tests/config/package-typecheck.test.ts`
 requires a `typecheck` script of `tsc --noEmit` over a tsconfig with no `paths`, no `baseUrl` and
 an explicit `types`, so a package cannot borrow the app's alias or Node's types. Every widening is
 proven on a fixture tree in the OS temp directory; a checkout with no package scans what it did
@@ -369,8 +401,7 @@ tool.
 
 Kit-repository-only (plan `docs/plans/hybrid-kit-1-0-step-8.md` §1, "As built").
 `docs/ledger/<package>.json` holds one row per export of each kit package's entries: its key
-`<package>/<subpath>#<name>` (the subpath the name will be imported from once the packages exist,
-never today's file), its kind, its tier (`public` or `kit-internal`), a 12-hex hash of its shape,
+`<package>/<subpath>#<name>` (the subpath the name is imported from, never the file), its kind, its tier (`public` or `kit-internal`), a 12-hex hash of its shape,
 the kit types it names (`refs`), and `deprecated` where the declaration carries a `@deprecated`
 tag. Which modules are entries, and their tiers, is the boundary map's lists (`PACKAGE_ENTRIES`,
 `INTERNAL_ENTRIES` in `kit-packages.mjs`, read through its `packageEntries`): a module joins the
@@ -402,10 +433,51 @@ says what a hash sees and cannot see).
   `<entry>#<name>` as a plugin spells it. A name re-exported from a package hashes as its package
   row (the generator refuses when the two disagree); a name declared in a declared entry file
   (the barrel's wrappers) is hashed from its own signature, when that is the same under both
-  registries; a name declared in an app file (a composer) has `hash: null`. `pnpm plugin export`
-  records these hashes in a plugin's manifest; `pnpm plugin add|check` compare them. The vendored
-  `example-feature` manifest is pinned to this file: after `pnpm kit:ledger`, run
-  `pnpm plugin export example-feature --in-place`.
+  registries; a name declared in an app file (a composer) has `hash: null`.
+- `packages/kit-tools/api.json`, the **API table**, is written by the same run, from those rows and
+  the public rows of the declared kit packages: every member a plugin may import, its hash, the
+  members it names (resolved by declaration, never by name), and its state (deprecated with its
+  replacement and first release, removed `in` a release, carried forward from the previous
+  release's table at its tag). It ships in kit-tools, so every app has it: `pnpm plugin export`
+  records its hashes in a plugin's manifest (with `hashesFrom`), and `pnpm plugin
+  add|upgrade|check|list` compare them in an app as here (`docs/KIT-API.md`). It is a sealed
+  kit-tools file, so `pnpm kit:manifest` follows. `node scripts/plugin-api-range.mjs <plugin.json>`
+  prints the oldest and newest release a plugin fits, from the tables at the release tags. The vendored `example-feature` manifest is pinned
+  to the table: after `pnpm kit:ledger`, run `pnpm plugin export example-feature --in-place`.
+
+### <a name="release-manifest"></a> The release manifest (`pnpm kit:manifest`)
+
+Kit-repository-only. `packages/kit-tools/release.json` records the sha256 of every file of every
+sealed package, each package's digest and resolved third-party versions, and the kit version;
+a copy's `pnpm kit:verify` holds its packages to it (format and rules:
+`packages/kit-tools/README.md`). It is generated and committed: never edit it by hand, never
+hand-merge it.
+
+**After editing a kit package** (any file under `packages/kit-*/`, a README included), in this
+order, before the commit:
+
+1. `pnpm kit:ledger`, after any change to what a package exports (`pnpm kit:ledger --check` says
+   whether one is needed). A layout change comes first: the file in `LAYOUT`
+   (`scripts/lib/kit-layout.mjs`), then `node scripts/codemod/layout.mjs --write`. The same run
+   writes the API table, `packages/kit-tools/api.json`; when it changed, or the example plugin's
+   package changed, also run `pnpm plugin export example-feature --in-place`. The example's
+   scaffold is held twice in the kit, at its app paths and under the package's `scaffold/`, byte
+   for byte (`tests/kit-only/reference-plugin-manifest.test.ts`): edit one, copy it to the other.
+2. `pnpm kit:manifest`, after the ledger and the table (the table is a kit-tools file it hashes). The gate's first step, `pnpm kit:verify`, holds this
+   tree to the committed manifest, so a stale one fails the gate and names the files that moved.
+3. The checks: `pnpm gate`, `pnpm kit:ledger --check`, `pnpm kit:ledger --registries`,
+   `pnpm kit:boundaries`, `pnpm kit:thin-pages`,
+   `node packages/kit-tools/bin/plugin-api-doc.mjs --check`,
+   `node packages/kit-tools/bin/release-check.mjs --unreleased` and
+   `pnpm plugin check example-feature`.
+
+**When `release.json` conflicts in a merge**, do not resolve it by hand: take either side, finish
+the merge of the sources, and run `pnpm kit:manifest` (and `pnpm kit:ledger` for a conflicting
+ledger file). The result is what the merged tree says, which neither side had.
+
+- `pnpm kit:manifest --check` fails on a stale one; `kit.yml`'s Kit checks job runs it.
+- `pnpm kit:release` writes it after stamping the version, so the tag carries one that names it.
+- A dependency bump changes it too: the manifest records the versions `pnpm-lock.yaml` resolves.
 
 ### <a name="public-surface"></a> Changing the public surface
 
@@ -423,12 +495,12 @@ commit the regenerated `docs/ledger/*.json` with the change. Then:
   `@deprecated No replacement: <why>`) on the declaration, give it an export statement of its
   own, and release that. At least one minor release after the first release carrying the
   deprecation, remove it with `change: removed` (or `breaking`) and `breaking: true` on the
-  fragment, which then needs `app_steps`. A major release skips the wait, never the declaration.
+  fragment. A major release skips the wait, never the declaration.
 - **Moving a public module to kit-internal** is a removal of each of its rows.
 
 This was rehearsed in a scratch clone tagged `1.0.0` (so the rule has a baseline), adding an
 optional `hint` to `RouteError` in `packages/shared/src/routes/contract.ts`. Without a fragment,
-`node scripts/release-check.mjs --unreleased --base 1.0.0 --ledger-ref 1.0.0` failed:
+`node packages/kit-tools/bin/release-check.mjs --unreleased --base 1.0.0 --ledger-ref 1.0.0` failed:
 
 ```
 kit-contracts/./routes/contract#RouteError changed shape since 1.0.0, and no fragment declares it: add to the fragment's front matter `exports:` an entry `- row: kit-contracts/./routes/contract#RouteError` with `change: compatible` (or 'breaking')
@@ -451,8 +523,9 @@ what `pnpm kit:ledger --diff` prints (`<package>/<subpath>#<name>`, with the `./
 ships a ledger, `release-check` says there is no baseline and enforces nothing: 0.52.0 shipped
 none, so 1.0.0 is the first baseline.
 
-**Adding a module.** A file under a package's roots belongs to that package by its path
-(`PACKAGE_ROOTS`). If anything outside the package will import it, add it to the package's block
+**Adding a module.** A file belongs to a package by its path (`KIT_PACKAGES`), and takes the
+place the package's `LAYOUT` rules give it (a new folder needs a rule there, or `movedPathOf`
+places it nowhere and `pnpm kit:boundaries` says so). If anything outside the package will import it, add it to the package's block
 of `PACKAGE_ENTRIES` (callers in the app, its domains or its plugins) or `INTERNAL_ENTRIES` (other
 kit packages only), in its group, in the same commit as that first importer. What fails otherwise:
 
@@ -464,7 +537,7 @@ kit packages only), in its group, in the same commit as that first importer. Wha
 - `pnpm kit:ledger --check`: the new module's rows are not in the committed ledger.
 
 A plugin can still import only the declared plugin entries (`surface.mjs`); a new name a plugin
-needs goes through `@/plugins/api` or a sibling entry, then `node scripts/plugin-api-doc.mjs`.
+needs goes through `@/plugins/api` or a sibling entry, then `node packages/kit-tools/bin/plugin-api-doc.mjs`.
 
 **Generated files and the command that writes them.** Never edit one by hand, and never
 hand-merge one: resolve the source, run the command, commit what it writes.
@@ -472,8 +545,8 @@ hand-merge one: resolve the source, run the command, commit what it writes.
 | File | Command |
 |---|---|
 | `docs/ledger/<package>.json`, `docs/ledger/plugin-entries.json` | `pnpm kit:ledger` |
-| `apps/web/src/plugins/example-feature/plugin.json` (`uses`, `hashes`) | `pnpm plugin export example-feature --in-place`, after `pnpm kit:ledger` |
-| `docs/plugin-surface.json`, `docs/plugin-api.md` | `node scripts/plugin-api-doc.mjs` |
+| `packages/plugin-example-feature/plugin.json` (`uses`, `hashes`) | `pnpm plugin export example-feature --in-place`, after `pnpm kit:ledger` (then `pnpm kit:manifest`) |
+| `docs/plugin-surface.json`, `docs/plugin-api.md` | `node packages/kit-tools/bin/plugin-api-doc.mjs` |
 | `scripts/kit-boundaries-baseline.txt`, `-bindings-`, `-contexts-`, `-internal-baseline.txt`, `scripts/kit-conformance-baseline.txt`, `scripts/kit-actor-baseline.txt` | `pnpm kit:boundaries --update` (each only shrinks) |
 | `scripts/kit-thin-pages-baseline.txt` | `pnpm kit:thin-pages --update` |
 | `docs/roles-table.md` | `pnpm web roles:table` |
@@ -484,7 +557,7 @@ hand-merge one: resolve the source, run the command, commit what it writes.
 **Adding a contract and its suite.** Declare the contract in
 `scripts/lib/kit-conformance-contracts.mjs` (`CONFORMANCE_CONTRACTS`: its package, id, what it
 promises, the names or route module it `offers`, its caller packages and status). Write the suite
-in `apps/web/tests/kit/conformance/` as a function of the implementation, wrapped in
+in `packages/kit-testkit/src/conformance/` as a function of the implementation, wrapped in
 `conformance('<id>', title, body)` from `@testkit/conformance`; it reaches only the neutral
 interface it proves (`tests/config/platform-conformance-imports.test.ts` holds the platform
 suites to that). Add a run file that hands it each implementation: `tests/config/` for a platform
@@ -502,7 +575,7 @@ that touches a tenant's data with no actor fails; never add it to the baseline. 
 `ACTOR_EXEMPT` entry in `scripts/lib/kit-actor-rule.mjs` with a kind the checker confirms:
 `deprecated` (the function carries `@deprecated`), `read-only` (its body writes nothing) or
 `by-design` (a reason in words). Eight today: `recordActivity` (deprecated); `notify`,
-`notifyMany`, `recordUsage`, `ingestText` (by design); `requireUnitOn`, `chatModelAvailableWith`
+`notifyMany`, `recordUsage`, `ingestText` (by design); `requireUnitOn`, `chatModelAvailable`
 and the barrel's `chatModelAvailable` (read-only). An exemption that no longer exempts anything
 fails. `pnpm kit:ledger --actors` prints the whole measure, the tiers the rule does not judge
 included.
@@ -520,33 +593,230 @@ included.
 
 Before the ok line, an installed plugin's imports past the entries are listed and never fail
 (`recorded` when in `PUBLISHED_PLUGIN_CROSSINGS`, `NEW` otherwise). The three known violations
-are `services/mcp/authorization.ts` and `services/mcp/tools.ts` naming the global `Cloudflare`
+are `packages/kit-mcp/src/authorization.ts` and `packages/kit-mcp/src/internal/tools.ts` naming the global `Cloudflare`
 type, and `plugins/api/identity.ts` importing the shell's `units/sso.ts`; the one context crossing
-is `services/ai/configs.ts` → `services/ai/reindex.ts` (inference → knowledge).
+is `packages/kit-ai/src/models/configs.ts` → `packages/kit-ai/src/knowledge/documents/reindex.ts` (inference → knowledge).
+
+### <a name="replant"></a> The replant (`scripts/replant.mjs`)
+
+A 0.x copy reaches 1.0 by replanting: a fresh 1.0 tree on a new branch of the copy's own
+repository, with the app's own work carried across item by item. The design is
+`docs/plans/hybrid-kit-1-0-phase-b4.md`. The commands run from a kit checkout at the target
+release (the workbench) against the copy's path; nothing is installed into the copy, and they are
+`kitOnly`.
+
+```bash
+node scripts/replant.mjs check <copy>                     # phase 0: every precondition, writes nothing
+node scripts/replant.mjs plant <copy>                     # the plan; --apply plants
+node scripts/replant.mjs plant <copy> --apply --install   # plant, install and remove missing examples
+node scripts/replant.mjs status <worktree>                # phases and items; rebuilds a lost state
+node scripts/replant.mjs refresh <worktree> [--apply]     # main's commits since the plant, as items
+node scripts/replant.mjs carry <worktree> [--apply] [--only <seam>] [--json]  # phase 3: the mechanical carries
+node scripts/replant.mjs guidance <worktree> [--apply]    # the copy's own guidance text, to its 1.0 homes
+node scripts/replant.mjs tests <worktree> [--apply]       # the copy's tests, sorted by their 1.0 homes
+node scripts/replant.mjs rewrite <worktree> [--apply]     # the own code's imports onto 1.0's modules
+node scripts/replant.mjs plugins <worktree> [--apply] [--check] [--plugin-source <dir>]...  # the copy's plugins
+node scripts/replant.mjs next <worktree> [--json] [--kind k] [--id id]  # the item loop: one item, marked doing
+node scripts/replant.mjs done <worktree> <id> --note "…" [--rung r] [--also id]…  # close it (a commit)
+node scripts/replant.mjs done <worktree> <id> --deferred "…" | --owner "…"      # or set it aside
+node scripts/replant.mjs finish <worktree> [--apply] [--no-gate]  # acceptance, the report, the skill removed
+```
+
+The person's guide is `docs/REPLANT.md`; the agent's is `/rf-replant`
+(`.claude/skills/rf-replant/`, with `loop.md` for each kind and rung and `seams.md` for the 1.0
+seams), both `kitOnly`.
+
+- **What plant writes.** A branch `replant/<version>` from the copy's `main`, checked out in a
+  new worktree beside the copy (`<copy>-replant`, or `--worktree`), and commits on that branch:
+  `plant` (the release's tree, checked against its `release.json`, renamed by the release's own
+  rename with the names in the copy's provenance file, formatted, the lock as born, and
+  `.rocketflare.json` given the release commit and `replanted: { from, at, legacyRole }`), then
+  `install` and `examples`. The copy's HEAD, index, working tree and existing refs are never
+  written, nothing is pushed, and the only remote read is the kit's (`--kit <url>` mirrors it into
+  this checkout's ignored `.upgrade/replant/`; the default reads the tag from this checkout).
+- **Undo** is deleting the worktree and the branch; every run prints the command.
+- **Resume.** Run `plant` again. Only a commit makes a phase durable: a run stopped before the plant
+  commit starts that phase over from an empty worktree (the steps are deterministic), one stopped
+  later resets the worktree to the last commit. `REPLANT_KILL_AFTER=<step>` makes the command
+  SIGKILL itself after a step; the tests use it.
+- **State.** `<worktree>/.upgrade/replant-<version>/state.json`, ignored by git and written by a
+  rename over a temporary file. The commit trailers (`Replant-Release`, `Replant-Release-Commit`,
+  `Replant-From`, `Replant-Base`, `Replant-Main`, `Replant-Phase`, and `Replant-Item: <id>` on
+  each item's commit) are the durable record: `status` rebuilds the file from them.
+- **Hand-over** (the owner's, never the tool's): in the worktree `git merge -s ours --no-edit main`,
+  then `main` fast-forwards to the branch. `refresh` prints it.
+- **Carry** (phase 3, after the plant): where 1.0 has a seam for something the app did, a writer
+  moves the app's value into the right 1.0 file without judgement, one module per seam
+  (`scripts/replant/carry-<seam>.mjs`, each a pure function of the app's 0.x text, the kit's at the
+  pin in the app's names, and 1.0's): `migrations` (the folder, role references rewritten by
+  `carry-migrations.mjs`), `tomls` (the app's values and bindings on 1.0's shape, 1.0's new keys
+  kept, a key both changed listed), `dev-vars`, `config` (`package.json` additions; other config
+  whole or proposed), `brand` (`src/brand.ts`, `ui/brand/`, parsed with `oxc-parser`), `theme`
+  (tokens and stylesheets under the fixed `rocketflare-light/-dark`), `runtime-names` (the CLI's
+  `NAMES` and bin from the old `ENV_PREFIX`/`CONFIG_DIR_NAME`), `hooks` (`.claude/settings.json`),
+  `ci` (a workflow taken whole only when the kit's side is unchanged since the pin), `assembly`
+  (the app's registrations in `app.ts` and its twins: whole, added entries, or a `git merge-file`
+  proposal), `provenance` (names verified, `localEdits` → `ownership` by `convertLocalEdits`), `own`
+  (the app's own files at their paths, imports not rewritten). It reads the app only through git at
+  the branch point (`Replant-Base`), through the worktree, never the copy's checkout; computes and
+  checks every write before the first; commits each seam with `Replant-Phase: carry/<seam>` and
+  `Replant-Item: carry:<seam>` (plus the inventory ids it covered). What a seam could not do is an
+  item (`carry:<seam>:<key>`, kind `carry-leftover`) with a precise description, and a proposal
+  under the state folder where one helps; nothing is dropped silently. A done seam is skipped; a
+  run killed between a seam's writes and its commit is reset to the last commit and redone.
+  `pnpm db:generate` and the untracked `.dev.vars` are always items (the first needs a database,
+  the second is never read).
+- **Guidance and tests** (`guidance`, `tests`; both read the inventory's JSON, `--inventory`, by
+  default `.upgrade/replant/<slug>/inventory.json` here, taken at the commit the replant branched
+  from). `guidance` writes the copy's own text from each kit guidance file it edited, split from
+  the kit's with `separate()` against every release up to the pin: a `CLAUDE.md`'s below
+  `@KIT.md` in the same folder's `CLAUDE.md` (parked as `docs/app/guidance/<dir>/CLAUDE.parked.md`
+  when 1.0 moved that folder into a package), a rule's into `.claude/rules/app/<name>.md` with its
+  `paths:`, a kit document's into `docs/app/`, an edited `rf-*` skill file's into
+  `docs/app/kit-edits/`; text resembling a kit block goes in an HTML comment beside that block and
+  the releases that held it; own rules, skills and docs are carried whole. A 0.x path in own text
+  gets its 1.0 path where the kit's move gives one, else it is listed; a rule glob matching nothing
+  in 1.0 and a file over 40,000 characters (with its largest sections and a split by folder) are
+  items. `tests` drops the kit tests the copy left alone, sorts each one it changed by its
+  `test-homes.json` home (the app's file with an item to reconcile, dropped where 1.0 made the
+  makeup it pinned app data, linked to the copy's edit of the sealed file it imports, or its added
+  `describe`/`it` blocks extracted to `<name>.app.test.ts`), carries the copy's own tests and lists
+  their imports of helpers 1.0 does not offer an app's test. Both write in the worktree only,
+  commit once with a `Replant-Item` trailer per finished item, record every item in the state, and
+  write nothing on a second run. The rule tables are the headers of
+  `scripts/replant/guidance-lib.mjs` and `scripts/replant/tests-sort-lib.mjs`.
+- **Plugins** (`plugins`, after the carries, the rewrite and the guidance): every plugin the copy's
+  committed `.rocketflare.json` records, by origin (`pluginOrigin` in `classify.mjs`, the one rule
+  the inventory reads too: the kit's when the pin's manifest lists it or its repository is the
+  kit's; the app's own when its `source.repo` is one of the copy's own remotes, or absent, `local`
+  or `.`, since 0.x `plugin add` recorded an app's plugin like any other; else published). The
+  kit's reference plugin is 1.0's package, put there or removed by the plant; each copy edit to it
+  is an item naming its 1.0 home. A published plugin keeps its tree shape: a file the inventory
+  found unchanged is written as 1.0's `plugin add` writes the release (the release's text through
+  1.0's rename, read from the `--plugin-source` clone), so its next `plugin upgrade` sees no edit;
+  an edited file keeps the copy's bytes with the names 0.x's rename gave the app given back by
+  rule (the rewriter's `reverseNames`: `@<slug>/…`, `<slug>-light`/`-dark`, the other fixed names)
+  and is a deferred `plugin-edit` item, its diff under `.upgrade/replant-<v>/plugins/<id>/`. Without
+  a clone the plugin is one `plugin-not-compared` item. A later release of it that is a plugin
+  package is a deferred `plugin-package-major` item naming `pnpm plugin upgrade <id> --to <v>`,
+  run once the replant is merged: the surface record (`source.repo`, `subdir`, `commit`) and the
+  tree at its paths are what that command's refusal reads. The app's own plugin goes through the
+  import rewriter (`planRewrite({ plugins })`, which returns the texts and writes nothing) and is
+  recorded `appOwned: true`. Every plugin's barrel lines are written with the plugin command's
+  `addBarrelLine`, its surface record carried, and its dependencies and bindings checked (`carry`
+  brought them; a missing one is an item). A server test of the plugin that enters its own code
+  gains `import '@/plugins/api/peers'` first (a deferred `plugin-test-order` item): 1.0's test kit
+  loads the app only when a test asks, and a test entering the plugin first reads the server barrel
+  half-imported (`UnitListError`). One commit per plugin, `Replant-Phase: plugins/<id>` and
+  `Replant-Item` the inventory's plugin id (the last also finishing the barrel files the inventory
+  listed as edited). Then, once the worktree is installed with the plugins' dependencies (else it
+  says to run `pnpm install` and `--check`): `plugin check --json` (a failure is an item, warnings
+  are recorded per plugin) and a `db:generate` probe whose output is thrown away (a statement on a
+  carried plugin's table is an item; the kit's own are the database step's), both written to
+  `.upgrade/replant-<v>/plugins.json`. `carry`'s `own` seam never takes a plugin file (the
+  inventory never classes one `own`), `rewrite` skips them, `guidance` carries a plugin's guidance
+  whole (this step then gives its names back when the guidance step left it unchanged), and the
+  theme seam leaves plugin files to this step.
+- **The item loop** (`next`, `done`, `finish`; `scripts/replant/next-lib.mjs` heads with the order
+  and why). `next` takes in the inventory's edited files and the rewriter's findings
+  (`rewrite.json`) as items, keeping their ids, then prints one: a deterministic step not run yet
+  first, then carry leftovers, imports with the sealed edit they depend on, scaffold edits (with a
+  three-way proposal beside the state), sealed edits by the ladder (each rung's evidence and
+  `kit:own` commands), tests (the three texts), guidance, `main`'s later commits, and
+  `db:generate` last. An item `doing` with uncommitted changes is shown again with its diff; a
+  change that belongs to no item is refused. `done` commits the item (`Replant-Item`, and
+  `Replant-Rung`) after checking that something changed or `--nothing` says why, that a sealed
+  edit names its rung and its `kit:own` record exists, `kit:verify` and Biome on the changed files;
+  `--deferred`/`--owner` are empty commits (`Replant-Deferred`/`Replant-Owner`, the reason in the
+  body), so the loop rebuilds from the branch. `finish` refuses with any item open, runs install,
+  `kit:verify` and the gate, commits `docs/app/replant-<version>.md`, removes the skill and prints
+  the database step and the hand-over (never run). `plant` places the skill in the worktree,
+  ignored through `info/exclude` (`next-skill.mjs`).
+- **Tests**: `apps/web/tests/kit-only/replant-*.test.ts` on git fixtures
+  (`fixtures/replant-kit.ts`): a kit whose 1.0-like release runs the real rename, a 0.x copy,
+  kills at every step. The carry's (`fixtures/replant-carry.ts`) take the real texts of the files it
+  reads from git (0.51.4 and this branch's HEAD), never the working tree.
+
+### <a name="replant-inventory"></a> The replant inventory
+
+A 0.x copy reaches 1.0 by replanting: a fresh 1.0 tree on a new branch of its own repository,
+with the app's own work carried across (`docs/plans/hybrid-kit-1-0-phase-b4.md`). The first step is
+the inventory, run from a kit checkout against the copy's path:
+
+```bash
+node scripts/replant.mjs inventory <copy> [--json] [--pin <ref>] [--to <ref>] [--out <dir>] [--plugin-source <dir>]
+```
+
+It sorts every tracked file of the copy, and every kit file at its pin that the copy deleted, into
+one class: `identical` (dropped), `own` (carried), `edited` (a kit file the copy changed, with its
+1.0 home: scaffold, a sealed package's module, or gone, and how much the kit itself changed it),
+`test`, `guidance` (split against every kit release up to the pin), `regenerated`, `carry` (taken
+by a mechanical writer: migrations, tomls, provenance, brand, theme, runtime names, hooks),
+`plugin` and `deleted`. Each file has an id from its class and path, the same on every run. A kit
+file is compared with the copy's after the pin's own rename library (read from the kit's git at the
+pin) has put it into the copy's names, and both sides have been through this checkout's Biome, so
+an untouched file compares equal despite the rename.
+
+It is read-only on the copy: it reads through git (`ls-tree`, `cat-file`, `status` without
+optional locks) and checks nothing out. The pin is the copy's provenance file's `kit.commit`, else
+its `kit.version`; 1.0 is `--to`, by default this checkout's HEAD. The report (`inventory.md`,
+`inventory.json`, a `diffs/` folder) goes to `--out`, by default `.upgrade/replant/<slug>/` here,
+which git ignores; a path inside the copy, or a tracked one here, is refused. Its tests build a
+fixture kit and copy in a temporary directory: `apps/web/tests/kit-only/replant-inventory.test.ts`.
+
+The second step rewrites the imports of the copy's own code for the 1.0 tree, inside the replant
+worktree (a linked worktree of the copy's repository, never its main checkout and never this one):
+
+```bash
+node scripts/replant/rewrite.mjs <replant worktree> [--apply] [--json] [--from <ref>] [--pin <ref>] [--to <ref>] [--also <path>…]
+```
+
+It first builds two maps for the pair (pin, 1.0), cached under `.upgrade/replant/maps/` here
+(`scripts/replant/maps.mjs`). The path map gives each 0.x file its 1.0 homes, through the same
+`createHomes` the inventory uses: git's renames checked against the layout, with a pin path followed
+through git up to the layout's base first, so a file the kit moved before the layout was written
+(`agents/tools/*`) is placed where 1.0 has it. Deprecated `export *` stubs are followed to their
+target. The symbol map says what each name a 0.x module exported is in 1.0: a package entry (where
+several export it, the one the app-facing barrels in `apps/web/src/plugins/api/` re-export),
+kit-internal, private, renamed (a ledger deprecation with the same hash), or gone (with the
+replacement where one is known).
+
+Then, for each own code file (read from the copy at `--from`, by default the branch the replant
+cut from), it rewrites every import: a moved module to its entry, a split module to one import per
+entry, a renamed name at the import and every use (refused where a binding shadows it), relative
+imports into kit files, `export *`, namespace and type-only imports, dynamic `import()`, `vi.mock`
+and `require`. It gives back the kit's own names the rename turned into the app's (the package
+scope, the fixed names, the `rocketflare.` namespace), moves a file out of a folder 1.0 emptied to
+`apps/web/src/<slug>/`, and formats what it wrote with the app's Biome. What it cannot settle is an
+item with a stable id (`internal`, `private`, `gone`, `app-added-to-kit-module`, `ambiguous-split`,
+`mock-of-sealed` naming the test-kit helper to use, `unsafe-rename`, …), listed in the plan and in
+`.upgrade/replant-1.0.0/rewrite.json` in the worktree. It prints a plan; `--apply` writes. A second
+run changes nothing, and a carried file edited since the last run is reported `edited` and left
+alone. Its tests: `apps/web/tests/kit-only/replant-rewrite.test.ts`, on the git fixtures in
+`apps/web/tests/kit-only/fixtures/replant-fixture.ts` that the inventory's tests share.
 
 ### <a name="kit-only-text"></a> Kit-only text stays in kit-only files
 
-A copy receives `CLAUDE.md`, `docs/CONCEPTS.md` and every other doc that is not `kitOnly` or
-`neverPort`, and `kit:upgrade` ports each change to one as a hunk. Text about a tool whose files
-are all `kitOnly` (`pnpm kit:boundaries` above, the release scripts) rejects there, or lands
-describing something the copy does not have — 0.51.3's `kit:boundaries` text did both. Describe
-such a tool here. `tests/kit-only/kit-only-mentions.test.ts` fails a received markdown file that
+A copy receives `KIT.md`, `docs/CONCEPTS.md` and every other doc that is not `kitOnly` or
+`neverPort`, and `kit:upgrade` replaces each one the app has not changed. Text about a tool whose
+files are all `kitOnly` (`pnpm kit:boundaries` above, the release scripts) would describe
+something the copy does not have. Describe such a tool here. `tests/kit-only/kit-only-mentions.test.ts` fails a received markdown file that
 names a kit-only root script or `scripts/` path beyond the counts it allows, each with its reason
 (mostly the release flow, marked "kit repository only"); lower a count when a mention goes. It
 reads markdown only, not code comments or config, and released porting notes are exempt. The one
 kit-only file an agent loads by itself is `.claude/rules/kit-maintainer.md` (no `paths:` front
 matter, so always loaded in the kit, and never in a copy): it holds the short rules and points
-here for the rest. Of the maintainer tools, `CLAUDE.md` names only `pnpm kit:release`.
+here for the rest. Of the maintainer tools, `KIT.md` names only `pnpm kit:release`.
 
 ### <a name="architecture-guidelines"></a> Architecture guidelines
 
 - **One Worker, one target.** Everything ships as a single Cloudflare Worker; no Node-only APIs in
-  `apps/web/src/` (`pnpm build:api` catches what `tsc` cannot).
+  `apps/web/src/` or a server package (`pnpm web build:api` catches what `tsc` cannot).
 - **Postgres is the truth.** Realtime events are nudges that make the UI re-query; job and run state
   lives in rows; vectors live in pgvector under the tenant predicate.
 - **Drizzle only, parameters only.** SQL goes through Drizzle or the `sql` tag with bound parameters;
   never string concatenation. Two drivers (D35) — Neon serverless or postgres.js — behind
-  `openDatabase`; code outside `db/client.ts` never sees which, and reads raw results through
+  `openDatabase`; code outside `packages/kit-core/src/db/client.ts` never sees which, and reads raw results through
   `rows()` / `affected()`.
 - **Optional bindings degrade loudly or silently by design.** A missing binding either no-ops
   (rate limit, tracing, realtime) or throws/503s (queue, storage, workflows) — the service header says

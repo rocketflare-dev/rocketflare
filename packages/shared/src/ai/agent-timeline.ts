@@ -14,7 +14,7 @@ export {
   type AgentTimelineEntry,
   type AgentTimelineEntryKind,
   agentTimelineEntrySchema,
-} from '../kit/agent-timeline'
+} from '@rocketflare/kit-contracts/registry/agent-timeline'
 
 export { agentRunTimelineSchema }
 export type AgentRunTimeline = z.infer<typeof agentRunTimelineSchema>

@@ -11,9 +11,9 @@ manual: false
 
 Every activity and audit row the kit writes now names who acted in its three actor columns, and the activity feed, Home and the audit export answer them as optional fields.
 
-- `recordActivity(db, input)` → `recordActivityAs(db, input, actor)` (`apps/web/src/api/services/activity.ts`, and `@/plugins/api`). The actor is a required argument; `null` is written out only where none exists (a sign-in before an ability is built, an IdP identity event, the seed). `recordActivity` stays, deprecated: it records no actor, its row as before.
+- `recordActivity(db, input)` → `recordActivityAs(db, input, actor)` (`packages/kit-core/src/activity/activity.ts`, and `@/plugins/api`). The actor is a required argument; `null` is written out only where none exists (a sign-in before an ability is built, an IdP identity event, the seed). `recordActivity` stays, deprecated: it records no actor, its row as before.
 - `recordAudit(db, input)`: `AuditInput.actor` is required (`Actor | null | undefined`). `ToolAuditDeps.actor`, `GovernanceAuditEvent.actor` and `recordDecision`'s run `actor` are required too.
-- `recordRunSettled(db, run)` → `recordRunSettled(db, run, actor)`; `recordApprovals(db, rows)` → `recordApprovals(db, rows, settledBy)`. `run.settled` is written as the person who cancelled the run, else as the run's unit on its requester's behalf (`runActor`, now in `apps/web/src/api/services/agents/run-actor.ts`, still re-exported from `runtime.ts`); `approval.settled` as the person who answered, else the run's unit.
+- `recordRunSettled(db, run)` → `recordRunSettled(db, run, actor)`; `recordApprovals(db, rows)` → `recordApprovals(db, rows, settledBy)`. `run.settled` is written as the person who cancelled the run, else as the run's unit on its requester's behalf (`runActor`, now in `packages/kit-agents/src/runs/run-actor.ts`, still re-exported from `runtime.ts`); `approval.settled` as the person who answered, else the run's unit.
 - `requestCancel(db, tenantId, runId, realtime, runs)` → `requestCancel(db, tenantId, runId, realtime, runs, settledBy)` (`PersonActor | null`); `cancelRun` takes an optional `settledBy`. `ResolveInterruptInput.resolvedBy` (`PersonActor | null`) is required.
 - Required actor on the plain helpers under the admin console and the accept flow: `CreateTenantForUserInput.actor`, `acceptInvitation`'s `actor`, `decideAccessRequest`'s `actor`, `SetTenantSuspendedInput.actor`, `setGlobalAdmin`'s `actingAs`, `endSupportMemberships`'s `actor`; `setTenantExternalOrg(db, id, org, admin)` → `(db, id, org, admin, actor)`, `enterSupport(db, id, admin, sessionId)` → `(…, sessionId, actor)`, `leaveSupport(db, id, admin, sessionId, realtime?)` → `(…, sessionId, actor, realtime?)`. The MCP revokers take `actor` in their input.
 - `selectSessionTenant(db, { sessionId, userId }, tenantId)` → `selectSessionTenant(db, auth, tenantId)` (`auth`: `{ session: { id }, user: { id }, actor? }`, the route's `auth` as it is).
@@ -30,11 +30,11 @@ Every activity and audit row the kit writes now names who acted in its three act
 
 ## Conflicts to expect
 
-- `apps/web/src/plugins/api/events.ts` and `index.ts` → `recordActivityAs` is added beside `recordActivity` → keep the copy's own members, take the kit's lines.
-- `apps/web/src/api/services/agents/runtime.ts` → `runActor` moved out to `run-actor.ts` and is re-exported → take the kit's lines.
+- `packages/kit-sdk/src/events.ts` and `index.ts` → `recordActivityAs` is added beside `recordActivity` → keep the copy's own members, take the kit's lines.
+- `packages/kit-agents/src/runtime/internal/runtime.ts` → `runActor` moved out to `run-actor.ts` and is re-exported → take the kit's lines.
 
 ## Verify
 
-- `pnpm test api apps/web/tests/api/actor-record-pins.test.ts apps/web/tests/api/actor-record-mutations.test.ts` passes.
+- `pnpm test api packages/kit-core/tests/api/actor-record-pins.test.ts packages/kit-agents/tests/api/actor-record-mutations.test.ts` passes.
 - `GET /api/activity` answers `actorKind`, `actorUnit`, `actorVia` on a row written after the upgrade.
 - `pnpm gate` passes.

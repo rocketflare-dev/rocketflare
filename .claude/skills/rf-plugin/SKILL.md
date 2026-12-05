@@ -1,7 +1,7 @@
 ---
 name: rf-plugin
 description: Install, upgrade, remove and audit Rocketflare plugins — a plugin is a git repository copied into this app, not an npm package. Use when someone asks to add a plugin, pull in a plugin's later releases, uninstall one, check the installed set, or author a plugin of their own.
-argument-hint: "[add [<id|repo|path>] | upgrade <id> | remove <id> | list [--available] | check]"
+argument-hint: "[add [<id|repo|path>] | upgrade <id> | remove <id> | list [--available] | check | convert <id>]"
 ---
 
 # /rf-plugin — the capabilities this app installs
@@ -88,11 +88,17 @@ blocks and **"Nothing written. Read the plan, then re-run with --apply to instal
 - `Requirements` — four `✔` lines or one `✖` per unmet requirement: the kit is at or above the
   plugin's `minKit` floor (or `⚠` when it declares none, meaning no kit version is ever checked
   against it); **`surface`, the measured one** — every symbol the plugin `uses` is in this kit's
-  ledger (with the count of recorded `hashes`, when it has them); then `surfaces` and `plugins`. A
-  `⚠` line below them is a recorded hash that differs from this kit's row: report it, it does not
-  stop the install. **Any `✖` is exit 6 and nothing is written** — report it
-  and stop. A surface `✖` names the symbol and the import that replaces it, so it is actionable
-  without reading anything else.
+  API table (`packages/kit-tools/api.json`); then `surfaces` and `plugins`. An API `✖` is a
+  member the kit removed or does not have, or one whose own signature changed since the plugin's
+  export: it names the member, the plugin file that imports it, and the way on (`pnpm plugin
+  upgrade <id>`; a newer kit; for a changed signature only, re-run with the exact
+  `--accept-changed=<entry>#<name>[,…]` the refusal prints, once the person has read that the
+  release notes call each named member compatible: **never pass it on your own**, a bare
+  `--accept-changed` is refused, and no flag installs a removed member). A `⚠` line is a warning (a deprecated member and its
+  replacement, a changed type the member only reaches): report it, it does not stop the install.
+  The `·` lines say how the plugin was compared (by its recorded hashes, or by name only, with the
+  command its author runs to record them). **Any `✖` is exit 6 and nothing is written** — report it
+  and stop.
 - `Files (n)` — a count per root, plus `(not copied) migrations/` for any install fragment.
 - `Skills` — only when the plugin ships agent skills: each `.claude/skills/<dir>/` it installs.
   If one is named `<id>-setup`, run it straight after the install. For the rest, tell the person the skill exists and what it is for
@@ -171,11 +177,22 @@ Three other kinds of line, none of which changes the exit code:
 
 - `warn: …` — the same shape, for a finding that is not a fault in the plugin itself. **There is no
   longer a tier a plugin opts into**: every installed plugin is checked strictly, because nothing
-  left is a rule a released plugin cannot retroactively satisfy.
+  left is a rule a released plugin cannot retroactively satisfy. An `app-written` warning names a
+  member of `@/plugins/api` the app writes, which a sealed plugin package cannot import; its `fix`
+  is the `@rocketflare/kit-sdk/<subpath>` form to call instead (`reference.md`, "Members the app
+  writes").
 - `note: …` — a state that is legitimately fine, or a silence worth knowing about: a plugin
   declaring no `minKit` (so no kit version is ever checked against it), or a vendored plugin, whose
   floor describes the kit it shipped inside rather than a compatibility claim.
 - `✔ n plugin(s) check out` — nothing to do.
+
+`pnpm plugin check <id>` scopes the lines and the exit code to one plugin (collisions with the
+others stay in scope) and ends with a line counting the other plugins' findings: use it to judge
+the plugin you just touched, and plain `check` for the whole tree.
+
+A `--apply` refused with *"another command is writing this checkout: `…` (pid n, …)"* means a
+plugin, `kit:upgrade`, `kit:own` or rename run is still going: wait for it, never delete
+`.upgrade/tree.lock` while that pid is alive.
 
 Use `pnpm plugin check --json` when you are driving rather than reading: `{ ok, plugins, failures,
 warnings, notes }`, and every failure carries `file`, `line`, `problem`, `fix` and `assert` as
@@ -198,8 +215,8 @@ recorded acceptance (`egressAccepted: '<reason>'`); anything else gets `requires
 
 ## 5. `upgrade` and `remove`
 
-**Upgrade** ports the plugin's *own* later releases, by exactly the machinery `pnpm kit:upgrade`
-uses on the kit:
+**Upgrade** ports the plugin's *own* later releases. It has its own machinery (a file is replaced
+or patched, a hunk that does not apply is a reject), not `pnpm kit:upgrade`'s:
 
 ```
 pnpm plugin upgrade <id> [--to <ref>]        # the plan
@@ -211,14 +228,22 @@ means its own `<id>-vX.Y.Z` when that tag exists. A plugin installed at a lockst
 its own tag with no extra step.
 
 Files the release no longer ships (deleted or moved) are in the plan under **Removed** when they
-are unchanged since install — `--apply` deletes them — and under **Left in place** when the person
-changed them. Show the second list: each is now their own code, to keep or `git rm`; nothing there
-is deleted for them.
+are unchanged since install and nothing imports them — `--apply` deletes them — and under **Left in
+place** when the person changed them or their code still imports them (the importers are named).
+Show those lists: each file there is now their own code, to keep or `git rm`; nothing there is
+deleted for them.
 
 A file the release changes is **replaced** whole when the person has not changed it since install
-(the plan counts it as `replaced`), and **patched** only when they have: so an unedited install
-upgrades with no reject, whatever the release's formatting. The anchor `plugin.json` is never
-patched; it is written from the release's manifest, as `add` writes it.
+(the plan counts it as `replaced`), and **merged** three ways when they have (base: the installed
+release's file, theirs: the new one's): a clean merge is written, a real conflict keeps their file
+exactly as it is and puts the release's change in `<file>.rej` (so does a file the release adds
+where they already have one, and a binary file they changed). A file they deleted stays deleted
+(**Left deleted**). Plugin skills and the notes under
+`docs/plugins/<id>/upgrades/` (their `unreleased.md` records their own plugin edits) go through
+the same merge — never overwritten. The plan's file list counts every changed file once, by what
+happens to it. The anchor `plugin.json` is never patched; it is written from the release's
+manifest, as `add` writes it, keeping the keys they changed that the release did not (the plan
+names any key where the release's value replaced theirs).
 
 `--to <branch>` reads the branch where it is now (the mirror's heads follow every fetch). A name
 that is both a tag and a branch at different commits stops with exit 1: ask which one, then pass
@@ -242,9 +267,10 @@ not stamp the new version until the `*.rej` files are gone: resolve each by hand
 tomls, dependencies — and stamps; it never re-patches). An upgrade also formats every file it wrote,
 and warns when a core edit's lines were partly in the file already — check that block by eye. A
 core-edit line the release dropped but the kit (or another plugin) owns is `kept`, never deleted.
-A plugin whose `repo` cannot be reached stops at once with **exit 3, "no reachable source"**: if it
-is the app's own plugin it lives only in this tree — tell the person to edit it in place, there is
-nothing to upgrade from. A
+A plugin whose `repo` cannot be reached stops at once with **exit 3, "no reachable source"**. The
+app's own plugin (recorded `appOwned`, no `repo`, `.` or the app's own remote) is answered, exit 0:
+*"<id> is this app's own plugin … nothing to upgrade it from"* with its two ways on, edit it in
+place or `pnpm plugin convert <id>`; relay them, there is nothing to upgrade. A
 **vendored** plugin (its `source.repo`
 is this kit's own repository with no subdirectory — `example-feature` is one) answers *"upgrade it
 with `pnpm kit:upgrade`"* and does nothing: the kit release that moves it forward is the one that
@@ -275,6 +301,43 @@ its trees to `apps/web/src/<id>/` and the other domain roots FIRST, then
 the domain re-exports the same tables, so `pnpm db:generate` must print "No schema changes". Show
 the person that plan like any other. An app-owned plugin may also stay a plugin; it is already a
 unit.
+
+### A plugin package (`packages/plugin-<id>/`)
+
+A release with a `plugin.json` beside a `package.json` (and no `rocketflare-plugin.json`) is a
+**plugin package**. The same commands take it; the plan reads differently, and its sections are
+what to show the person:
+
+- **add**: `verified: every file hashes as its release.json lists` (say plugin releases are not
+  signed — the check proves the release is whole, not who made it); **Package** (sealed, byte for
+  byte); **Scaffold added** (the app's files from now on, in its names); **Barrel lines**;
+  **Workspace dependency**; **Records** (`.rocketflare.json` surface, `.rocketflare.lock`
+  `plugins.<id>`); **Files that run code** — read each with the person before `--apply`; the undo
+  line. After `--apply`: `pnpm install`, the test tiers, `plugin check`, then `pnpm db:generate
+  --name plugin-<id>` when it names tables (read the SQL first).
+- **Refusals write nothing** and name the way out: a release that does not match its
+  `release.json` (exit 1, report it to the plugin), an app file where the scaffold lands (exit 7:
+  move it, commit, re-run), the API table (exit 6), an ignored path.
+- **upgrade**: the package is replaced whole. An app edit to it must be a saved
+  `pnpm kit:own plugin-<id> patch` — the upgrade carries it across or refuses naming the hunk (the
+  three ways out are printed; never edit the patch to force it). An ejected package is refused,
+  its release diff written under `.upgrade/plugins/<id>/`. The scaffold: untouched files replaced,
+  changed ones left with the release's diff beside them (offer to apply it by hand), deleted ones
+  stay deleted. A copied-out file whose original changed is listed with its diff.
+- **remove**: deletes the package and the scaffold files still as born; leaves the tables (say
+  so) and the toml blocks. Refused, naming them, while the plugin's folders hold files the person
+  changed or added (offer to move them into a domain of their own first), and while the package
+  is patched or ejected. `--force-app-owned` deletes those too (git keeps them) — ask first.
+- **A plugin copied as files whose next release is a package** is refused with the manual steps
+  (remove, add the new major, `db:generate` expecting nothing). Walk them one commit at a time.
+- **The kit's example, `packages/plugin-example-feature/`**, is sealed by the kit's own release
+  manifest: `kit:verify` and `kit:own plugin-example-feature …` treat it as a kit package,
+  `kit:upgrade` moves it, and `plugin upgrade example-feature` says so and does nothing. `plugin
+  remove example-feature` (or `pnpm examples remove example-feature`) removes it as any package.
+- **The app's own plugin package**: `pnpm plugin add packages/plugin-<id>` wires it (nothing to
+  fetch or verify); `remove` deletes it only with `--force-app-owned`. `pnpm plugin export <dir> [--check]`
+  writes a package's `plugin.json` `uses`/`hashes` and its `release.json` (the plugin repository's
+  CI runs `--check`).
 
 ## 6. Authoring a plugin
 
@@ -315,9 +378,9 @@ compatibility, and only one of them is written by a person: a top-level **`minKi
 supports, a floor with no ceiling — and **`uses`**, the host symbols it imports. **Never hand-write
 `uses`**: `pnpm plugin export` derives it from the plugin's own imports, and a hand-written one is
 exactly the prediction this replaced. Re-export after any change to what the plugin imports, and
-paste the block it writes into the manifest — `uses`, and `hashes` beside it only where the
-manifest already had them or `--hashes` asks (the row hash of everything it uses, from the kit's
-ledger: never for a release meant for a kit that publishes no ledger; `--no-hashes` drops them).
+paste the block it writes into the manifest — `uses`, and `hashes` and `hashesFrom` beside it (the
+signature hash of everything it uses, from the kit's API table, `packages/kit-tools/api.json`, and
+the release that table belongs to; none on a kit that ships no table; `--no-hashes` drops them).
 Export writes the same manifest to the anchor `plugin.json` in the tree, as the same Biome-formatted
 bytes, so re-exporting an untouched plugin changes neither file. `plugin check` re-derives
 `uses` from the source: once a manifest carries `hashes`, an import it does not record fails, and
@@ -326,6 +389,34 @@ plugin authored in this checkout). Before a release of a sorted plugin, run `pnp
 --source`: it warns when `scaffold.hashes` no longer match the scaffold files (a test or a doc
 edited after the last export) — re-export, then release. Never pass `--source` in an app: there a
 changed scaffold file is the app's own edit.
+
+**Put a sorted plugin together from its scaffold.** The engine imports no route, page or nav:
+the scaffold's `apps/web/src/plugins/<id>/server.ts` calls `withRoutes(engine, { mounts,
+publicMounts })` (`@rocketflare/kit-sdk/assembly`) and its `ui.ts` calls `withPages(engineUi, {
+routes, nav, … })` (`@rocketflare/kit-sdk/ui-wiring`); the manifest names them in
+`scaffold.assembly { server, ui, cli }` and `plugin add` writes barrel lines that import them. A
+plugin still on `scaffold.mounts` (its engine imports `api/mount.ts` / `ui/routes.ts`) loads
+unchanged and `plugin check` warns `no-assembly`, naming the two files to create; to convert, move
+the mount tuples and page lists into them, rename the engine's UI half `ui/engine.ts`, swap
+`mounts` for `assembly` in the manifest, delete the old mount files, then `pnpm plugin export <id>
+--in-place`. Once converted, an engine file importing the scaffold fails `plugin check`. A
+protocol router (paths fixed by an outside specification) stays in the engine's own `mounts`.
+The kit's example's scaffold (`apps/web/src/plugins/example-feature/server.ts`, `ui.ts`) is the
+worked example.
+
+**Turn a tree plugin into a package: `pnpm plugin convert <id>`.** Run it bare first: it prints
+where every file goes (engine → `packages/plugin-<id>/src/`, its tests → `tests/`, scaffold files
+stay at their app paths with a copy under `scaffold/`), the import counts, the dependencies, the
+new barrel lines and surface record, and every import it could not rewrite, by kind, with file and
+line. Show the person the plan and the left items, then `--apply` on a clean tree (undo:
+`git checkout -- . && git clean -fd`), `pnpm install`, and the package's own `typecheck` script.
+Each left kind names its fix: `engine-imports-scaffold` is the assembly above, done first;
+`app-written` names the kit form that takes the context; `crossing` wants the engine module
+exported through `./public` or `./testing`. The plugin's tests do not run until those are settled.
+Then fill the README's `TODO(author)` lines and release it as the next major.
+`packages/plugin-example-feature/` is a converted plugin, its README completed: the model to copy
+(its version follows the kit's and it has no `release.json`, because the kit ships it; a plugin
+repository releases its own).
 
 **Test only your own contributions to anything shared.** A test over a registry other plugins also
 write to (providers, tools, nav, events) asserts that the plugin's OWN entries are there —

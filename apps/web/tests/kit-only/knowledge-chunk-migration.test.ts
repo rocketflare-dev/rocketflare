@@ -16,11 +16,11 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { testDatabaseUrl } from '@rocketflare/kit-testkit/fixtures/db'
+import { isEphemeralTestRun } from '@rocketflare/kit-testkit/internal/db-safety'
+import { runMigrations } from '@rocketflare/kit-tools/database/migrate'
 import postgres from 'postgres'
 import { afterAll, describe, expect, it } from 'vitest'
-import { runMigrations } from '../../scripts/migrate'
-import { testDatabaseUrl } from '../helpers/db'
-import { isEphemeralTestRun } from '../helpers/db-safety'
 
 /**
  * Skipped on a remote target (`pnpm test` on a Neon gate branch): it needs TCP to the server and
@@ -72,7 +72,8 @@ describe.skipIf(EPHEMERAL)(`migration 0027 on a 0.36.1 database${SKIPPED}`, () =
     await admin.unsafe(`CREATE DATABASE ${scratchName}`)
     created = true
     folder = folderUpTo(LAST_BEFORE)
-    await runMigrations(scratchUrl(), { migrationsFolder: folder, quiet: true, env })
+    // A history cut short: the supplements wait for the full run below.
+    await runMigrations(scratchUrl(), { migrationsFolder: folder, quiet: true, env, schema: false })
 
     const scratch = postgres(scratchUrl(), { max: 1, onnotice: () => {} })
     try {

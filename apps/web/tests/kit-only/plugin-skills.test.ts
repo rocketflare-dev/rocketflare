@@ -3,7 +3,7 @@
  * them in `"skills"`, and `pnpm plugin` installs them at `.claude/skills/<dir>/`.
  *
  * Two halves. The RULES are pure functions over strings and are driven with fixtures. The
- * LIFECYCLE — add, check, upgrade, remove — runs the real `scripts/plugin.mjs` against a throwaway
+ * LIFECYCLE — add, check, upgrade, remove — runs the real `packages/kit-tools/bin/plugin.mjs` against a throwaway
  * host: a temp git repository holding a copy of `scripts/` and the handful of files the script
  * reads, so an install can really be applied and undone without touching this checkout. The
  * same harness, with a fake `pnpm` on PATH, drives `upgrade`'s dependency half at the end. The
@@ -26,7 +26,6 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
 import {
   addPlanJson,
   applyCoreEdits,
@@ -45,7 +44,8 @@ import {
   skillTarget,
   surfaceDirectories,
   undeclaredSkillDirs,
-} from '../../../../scripts/lib/plugin-lib.mjs'
+} from '@rocketflare/kit-tools/plugins/internal/plugin-lib'
+import { afterEach, describe, expect, it } from 'vitest'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
 
@@ -241,6 +241,12 @@ function makeHost({
     recursive: true,
     filter: src => !src.includes(`${path.sep}.upgrade`),
   })
+  // The tooling a copy runs: kit-tools' commands and their sources (no node_modules: the host's
+  // own, at its root, resolve what they import).
+  cpSync(path.join(REPO_ROOT, 'packages/kit-tools'), path.join(root, 'packages/kit-tools'), {
+    recursive: true,
+    filter: src => !src.includes(`${path.sep}node_modules`),
+  })
   for (const rel of [
     'package.json',
     'docs/plugin-api.md',
@@ -349,7 +355,7 @@ const run = (host: string, args: string[], env?: NodeJS.ProcessEnv) => {
   try {
     return {
       status: 0,
-      out: execFileSync('node', [path.join(host, 'scripts/plugin.mjs'), ...args], {
+      out: execFileSync('node', [path.join(host, 'packages/kit-tools/bin/plugin.mjs'), ...args], {
         cwd: host,
         encoding: 'utf8',
         stdio: ['ignore', 'pipe', 'pipe'],
@@ -589,7 +595,7 @@ describe('pnpm plugin, with skills, end to end', () => {
     expect(run(host, ['upgrade', 'orders']).out).toMatch(/already at orders-v1\.1\.0/)
   })
 
-  it('upgrade patches the plugin’s files in the kit repository itself, which has no app names', () => {
+  it('upgrade merges the plugin’s edited files in the kit repository itself, which has no app names', () => {
     // There used to be a `deriveNames('rocketflare')` stand-in here, which throws ("the kit's own
     // name"): every patched file became a warning and the anchor stayed at the old version.
     // A file the kit edited after install is the one that is patched (an unedited one is replaced
@@ -617,7 +623,7 @@ describe('pnpm plugin, with skills, end to end', () => {
     const up = run(host, ['upgrade', 'orders', '--to', '1.1.0', '--apply', '--allow-dirty'])
     expect(up.status, up.out).toBe(0)
     expect(up.out).not.toContain("kit's own name")
-    expect(up.out).toContain('1 patched')
+    expect(up.out).toContain('1 merged')
     expect(readFileSync(path.join(host, `${P}/notes.ts`), 'utf8')).toBe(
       lines('// the kit’s own', '// two')
     )
@@ -1315,7 +1321,8 @@ describe('pnpm plugin upgrade, files the new release no longer ships', () => {
     const { host } = installedThenReleased()
     const plan = run(host, ['upgrade', 'orders', '--to', '1.1.0'])
     expect(plan.status, plan.out).toBe(0)
-    expect(plan.out).toContain('2 removed, 1 no longer shipped but edited here (left)')
+    expect(plan.out).toMatch(/^ +2 {2}removed$/m)
+    expect(plan.out).toMatch(/^ +1 {2}no longer shipped, but edited here \(left\)$/m)
     expect(plan.out).toMatch(
       /Removed \(this release no longer ships them.*\n {2}apps\/web\/src\/plugins\/orders\/api\/routes\.ts\n {2}apps\/web\/src\/plugins\/orders\/legacy\/old\.ts\n/
     )

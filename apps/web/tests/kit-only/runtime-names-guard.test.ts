@@ -9,7 +9,7 @@
  *
  * - the workspace package scope `@rocketflare/` (the packages' names, settled in Phase B);
  * - a name the rename keeps — `KIT.preserved`, its upstream and site patterns, `KIT.fixed` and
- *   `KIT.fixedPatterns` (`scripts/lib/rename-lib.mjs`) — each with its reason in `FIXED` below,
+ *   `KIT.fixedPatterns` (`packages/kit-tools/src/setup/internal/rename-lib.mjs`) — each with its reason in `FIXED` below,
  *   which a test holds to `KIT.fixed` and `KIT.fixedPatterns` in both directions;
  * - a STOPPED name: one the rename still translates, because a copy holds data under its own
  *   spelling and no migration path is in place yet (each with that reason);
@@ -22,12 +22,16 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
+  applyReplacements,
+  deriveNames,
+  KIT,
+} from '../../../../packages/kit-tools/src/setup/internal/rename-lib.mjs'
+import {
   checkoutScope,
   classifyFile,
   compileMap,
   scopeFiles,
 } from '../../../../scripts/lib/kit-boundaries.mjs'
-import { applyReplacements, deriveNames, KIT } from '../../../../scripts/lib/rename-lib.mjs'
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..')
 
@@ -57,31 +61,32 @@ const FIXED: Record<string, string> = {
   ROCKETFLARE_WINDOWS_ROOT: 'a kit tooling switch (the prerequisite checks’ test seam)',
   [KIT.fixedPatterns[0]?.source ?? '']:
     'the kit’s span-attribute and Symbol namespace: a wire format trace backends and the CLI read',
+  rocketflare_app:
+    'the RLS role: kit-core’s policies name it, and so do the app’s migrations and test environment, which must agree with the sealed package',
+  'rocketflare-security-sandbox':
+    'the security-audit sandbox image, built by the sealed sandbox command and named by the app’s compose file and audit tools',
+  'rocketflare-security': 'the security-audit sandbox’s compose project, beside its image',
+  [KIT.fixedPatterns[1]?.source ?? '']:
+    'the sealed packages’ scope and the contracts package they import: never renamed, so a copy imports them by the kit’s scope',
+  [KIT.fixedPatterns[2]?.source ?? '']:
+    'the security-audit runs folder: the sealed sandbox command and the app’s audit tools name one folder',
 }
 
-/** Names the rename still translates: a copy holds data under its own spelling. */
+/**
+ * Names a copy made before the packages were sealed holds data under in its own spelling (the
+ * rename translated them then); a sealed package is never translated, so a copy born now holds
+ * the kit's, and the 0.x copy's spelling is the upgrade's to carry.
+ */
 const STOPPED: readonly { file: string; text: string; reason: string }[] = [
   {
-    file: 'apps/web/src/db/schema/rls.ts',
-    text: 'rocketflare_app',
-    reason:
-      'the RLS role: a copy’s database (and its enforce-mode APP_DATABASE_URL) holds `<snake>_app`, ' +
-      'and `db:migrate` creates the fixed role before any rename supplement could run',
-  },
-  {
-    file: 'apps/web/scripts/db-roles.ts',
-    text: 'rocketflare_app',
-    reason: 'names the RLS role in its doc comment; stopped with it',
-  },
-  {
-    file: 'apps/web/scripts/lib/seed.ts',
+    file: 'packages/kit-tools/src/seed/seed.ts',
     text: 'rocketflare-demo:',
     reason:
       'the salt of the demo seed’s stable ids; a new spelling would seed every demo row again ' +
       'beside the ones a copy’s dev database already holds',
   },
   {
-    file: 'scripts/lib/test-db.mjs',
+    file: 'packages/kit-tools/src/gate/test-db.mjs',
     text: 'rocketflare-test-checkout:',
     reason:
       'the comment stamped on each checkout’s test database; a new spelling would orphan the ' +
@@ -89,59 +94,55 @@ const STOPPED: readonly { file: string; text: string; reason: string }[] = [
   },
 ]
 
-/** Files whose every mention of the kit is allowed, and why. */
+/**
+ * Files whose every mention of the kit is allowed, and why, by repo path. The kit repository's own
+ * tooling and the 0.x upgrader under `scripts/` sit in no package and are not scanned.
+ */
 const FILES: Record<string, string> = {
   // The kit tooling names the kit it manages, its repository, its manifest and its rename.
-  'scripts/rename.mjs': 'the rename: names the kit it renames from',
-  'scripts/lib/rename-lib.mjs': 'the rename’s tokens are the kit’s names',
-  'scripts/lib/rename-lib.d.mts': 'the rename’s tokens are the kit’s names',
-  'scripts/detach.sh': 'detaches a copy from the kit’s repository',
-  'scripts/install.sh': 'the kit’s installer',
-  'scripts/upgrade.mjs': 'ports kit releases: names the kit and its manifest',
-  'scripts/lib/upgrade-lib.mjs': 'ports kit releases: names the kit and its manifest',
-  'scripts/lib/upgrade-lib.d.mts': 'ports kit releases',
-  'scripts/upgrade-drift.mjs': 'compares a copy to the kit',
-  'scripts/release.mjs': 'the kit’s release',
-  'scripts/release-check.mjs': 'the kit’s release gates',
-  'scripts/release-site-nudge.mjs': 'the kit maintainers’ site nudge',
-  'scripts/changelog-nudge.mjs': 'the kit maintainers’ changelog nudge',
-  'scripts/lib/nudge-lib.mjs': 'the kit maintainers’ nudges',
-  'scripts/bootstrap.mjs': 'the kit’s bootstrap: names the kit in its output',
-  'scripts/bootstrap.sh': 'the kit’s bootstrap',
-  'scripts/lib/bootstrap-lib.mjs': 'the kit’s bootstrap',
-  'scripts/lib/bootstrap-lib.d.mts': 'the kit’s bootstrap',
-  'scripts/plugin.mjs': 'the plugin installer: the ecosystem’s manifest names the kit',
-  'scripts/lib/plugin-lib.mjs': 'the plugin installer',
-  'scripts/plugin-matrix.mjs': 'the kit’s plugin matrix',
-  'scripts/default-plugins.mjs': 'installs the kit’s default plugins',
-  'scripts/design-docs.mjs': 'the design docs name the kit they build on',
-  'scripts/lib/design-docs-lib.mjs': 'the design docs name the kit they build on',
-  'scripts/kit-guard.mjs': 'the kit-core guard',
-  'scripts/lib/kit-guard-lib.mjs': 'the kit-core guard',
-  'scripts/lib/kit-guard-lib.d.mts': 'the kit-core guard',
-  'scripts/lib/kit-guard-rules.mjs': 'the kit-core guard',
-  'scripts/kit-update-check.mjs': 'tells a copy about a newer kit release',
-  'scripts/lib/update-check-lib.mjs': 'tells a copy about a newer kit release',
-  'scripts/lib/manifest.mjs': 'reads the kit manifest (`.rocketflare.json`)',
-  'scripts/lib/manifest.d.mts': 'reads the kit manifest',
-  'scripts/security-sandbox.mjs': 'the kit’s security-audit sandbox',
-  'scripts/lib/kit-packages.mjs': 'the kit’s package map',
-  'scripts/lib/units.mjs': 'the unit boundary check names the kit’s own units',
-  'scripts/lib/source-roots.mjs': 'kit tooling',
-  'scripts/lib/git-lib.mjs': 'kit tooling',
-  'scripts/lib/json-format.mjs': 'kit tooling',
-  'scripts/lib/biome-run.mjs': 'kit tooling',
-  'scripts/lib/brand.mjs': 'the brand tooling names the kit’s palette',
-  'scripts/lib/contrast.mjs': 'kit tooling',
-  'scripts/lib/prereqs.sh': 'kit tooling',
-  'apps/web/scripts/dev-db.mjs': 'the dev database tooling names the kit’s containers',
-  'apps/web/scripts/provision/cloudflare-dns.ts': 'provisioning tooling',
-  'apps/web/scripts/provision/patch-toml.ts': 'provisioning tooling',
-  // Owned by concurrent slices: reworded when they land.
-  'apps/web/src/ui/components/ai/FeedbackThumbs.tsx': 'a doc comment; the UI is another slice’s',
-  'apps/web/src/ui/hooks/useFeedback.ts': 'a doc comment; the UI is another slice’s',
-  'apps/web/src/api/services/ai/chat-turn.ts': 'a doc comment; services/ai is another slice’s',
-  'apps/web/src/api/services/ai/tracing.ts': 'a doc comment; services/ai is another slice’s',
+  'packages/kit-tools/bin/rename.mjs': 'the rename: names the kit it renames from',
+  'packages/kit-tools/src/setup/internal/rename-lib.mjs': 'the rename’s tokens are the kit’s names',
+  'packages/kit-tools/src/setup/internal/rename-lib.d.mts':
+    'the rename’s tokens are the kit’s names',
+  'packages/kit-tools/bin/detach.sh': 'detaches a copy from the kit’s repository',
+  'packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs':
+    'ports kit releases: names the kit and its manifest',
+  'packages/kit-tools/src/upgrade/internal/upgrade-lib.d.mts': 'ports kit releases',
+  'packages/kit-tools/bin/release-check.mjs': 'the kit’s release gates',
+  'packages/kit-tools/bin/bootstrap.mjs': 'the kit’s bootstrap: names the kit in its output',
+  'packages/kit-tools/bin/bootstrap.sh': 'the kit’s bootstrap',
+  'packages/kit-tools/src/setup/bootstrap-lib.mjs': 'the kit’s bootstrap',
+  'packages/kit-tools/src/setup/bootstrap-lib.d.mts': 'the kit’s bootstrap',
+  'packages/kit-tools/bin/plugin.mjs':
+    'the plugin installer: the ecosystem’s manifest names the kit',
+  'packages/kit-tools/src/plugins/internal/plugin-lib.mjs': 'the plugin installer',
+  'packages/kit-tools/bin/design-docs.mjs': 'the design docs name the kit they build on',
+  'packages/kit-tools/src/design/design-docs-lib.mjs': 'the design docs name the kit they build on',
+  'packages/kit-tools/bin/guard.mjs': 'the kit-core guard',
+  'packages/kit-tools/src/upgrade/own-lib.mjs':
+    '`kit:own` rewrites imports to the kit packages’ public names',
+  'packages/kit-tools/src/guard/kit-guard-lib.mjs': 'the kit-core guard',
+  'packages/kit-tools/src/guard/kit-guard-lib.d.mts': 'the kit-core guard',
+  'packages/kit-tools/src/guard/internal/kit-guard-rules.mjs': 'the kit-core guard',
+  'packages/kit-tools/bin/update-check.mjs': 'tells a copy about a newer kit release',
+  'packages/kit-tools/src/upgrade/update-check-lib.mjs': 'tells a copy about a newer kit release',
+  'packages/kit-tools/src/repository/internal/manifest.mjs':
+    'reads the kit manifest (`.rocketflare.json`)',
+  'packages/kit-tools/src/repository/internal/manifest.d.mts': 'reads the kit manifest',
+  'packages/kit-tools/bin/security-sandbox.mjs': 'the kit’s security-audit sandbox',
+  'packages/kit-tools/src/plugins/internal/units.mjs':
+    'the unit boundary check names the kit’s own units',
+  'packages/kit-tools/src/repository/source-roots.mjs': 'kit tooling',
+  'packages/kit-tools/src/repository/git-lib.mjs': 'kit tooling',
+  'packages/kit-tools/src/repository/json-format.mjs': 'kit tooling',
+  'packages/kit-tools/src/gate/biome-run.mjs': 'kit tooling',
+  'packages/kit-tools/src/design/brand.mjs': 'the brand tooling names the kit’s palette',
+  'packages/kit-tools/src/design/internal/contrast.mjs': 'kit tooling',
+  'packages/kit-tools/src/setup/prereqs.sh': 'kit tooling',
+  'packages/kit-tools/bin/dev-db.mjs': 'the dev database tooling names the kit’s containers',
+  'packages/kit-tools/src/provision/cloudflare-dns.ts': 'provisioning tooling',
+  'packages/kit-tools/src/provision/patch-toml.ts': 'provisioning tooling',
+  'packages/kit-tools/release.json': 'the release manifest names the kit it describes',
 }
 
 interface Allow {
@@ -182,10 +183,12 @@ function offenders(files: readonly { file: string; text: string }[], allow: Allo
 
 /** The files of the kit packages, as the map classifies this checkout. */
 function kitPackageFiles(): { file: string; text: string }[] {
-  const map = compileMap()
+  // This checkout's map: a moved package's old paths hold stubs, which are the shell's.
+  const map = compileMap({ repoRoot: REPO_ROOT })
+  const read = (rel: string) => readFileSync(path.join(REPO_ROOT, rel), 'utf8')
   return scopeFiles(REPO_ROOT, checkoutScope(REPO_ROOT))
     .filter((file: string) => {
-      const placed = classifyFile(file, { map, domains: [] })
+      const placed = classifyFile(file, { map, domains: [], read })
       return 'kind' in placed && placed.kind === 'package'
     })
     .flatMap((file: string) => {
@@ -210,26 +213,27 @@ describe('the guard, on fixtures', () => {
       "const name = 'Rocketflare'",
       'const env = process.env.ROCKETFLARE_URL',
       "const role = 'rocketflare_app'",
+      "const salt = 'rocketflare-demo:'",
     ].join('\n')
     expect(offenders([{ file, text }], ALLOW)).toEqual([
       `${file}:4: const queue = 'rocketflare-jobs'`,
       `${file}:5: const name = 'Rocketflare'`,
       `${file}:6: const env = process.env.ROCKETFLARE_URL`,
-      `${file}:7: const role = 'rocketflare_app'`,
+      `${file}:8: const salt = 'rocketflare-demo:'`,
     ])
   })
 
   it('passes a stopped name only in its own file, and flags it once its entry is gone', () => {
-    const text = "export const APP_ROLE = 'rocketflare_app'"
-    const rls = 'apps/web/src/db/schema/rls.ts'
-    expect(offenders([{ file: rls, text }], ALLOW)).toEqual([])
+    const text = "const SALT = 'rocketflare-demo:'"
+    const seed = 'packages/kit-tools/src/seed/seed.ts'
+    expect(offenders([{ file: seed, text }], ALLOW)).toEqual([])
     expect(offenders([{ file, text }], ALLOW)).toHaveLength(1)
-    expect(offenders([{ file: rls, text }], { ...ALLOW, stopped: [] })).toHaveLength(1)
+    expect(offenders([{ file: seed, text }], { ...ALLOW, stopped: [] })).toHaveLength(1)
   })
 
   it('passes an allowlisted file, and flags it once its entry is gone', () => {
     const text = "const x = 'rocketflare-www'"
-    const tool = 'scripts/release.mjs'
+    const tool = 'packages/kit-tools/bin/release-check.mjs'
     expect(offenders([{ file: tool, text }], ALLOW)).toEqual([])
     const { [tool]: _gone, ...rest } = FILES
     expect(offenders([{ file: tool, text }], { ...ALLOW, files: rest })).toHaveLength(1)

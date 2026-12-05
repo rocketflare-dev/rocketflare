@@ -21,6 +21,10 @@
  * the real provider the dense half of the hybrid search is noise, so it is the lexical half
  * (`websearch_to_tsquery`) that finds a seeded passage from `/search` or `search_knowledge`.
  */
+
+import { getScriptDatabase } from '@rocketflare/kit-core/db/client'
+import { runSeed } from '@rocketflare/kit-tools/seed/seed'
+import { devAccounts } from '@rocketflare/kit-ui/components/identity/dev-accounts'
 import {
   researchTopicInputSchema,
   researchTopicOutputSchema,
@@ -29,20 +33,19 @@ import {
   summarizeTextOutputSchema,
 } from '@rocketflare/shared/ai/example-agents'
 import { BRAND } from '../src/brand'
-import { getScriptDatabase } from '../src/db/client'
-import * as schema from '../src/db/schema'
+import { registeredSchema } from '../src/db/registered-schema'
 import { kit } from '../src/kit'
-import { devAccounts } from '../src/ui/lib/dev-accounts'
 import { serverUnits } from '../src/units/server'
-import { runSeed } from './lib/seed'
 
-// The app's entry: its database over its whole schema (plugins' and domains' tables included) and
-// its installed plugins and domains, whose tenant and seed hooks run, its contracts (the flag
+// The app's entry: its database over its whole schema (plugins' and domains' tables included), its
+// installed plugins and domains, whose tenant and seed hooks run, every unit it composes (whether
+// the demo writes chat and knowledge rows follows them), its contracts (the flag
 // registry `--feature` writes to), its example agents' schemas, and its brand's name and dev
 // accounts (the domain the login page's quick-login buttons use too), handed to the seed library.
 void runSeed({
-  openDatabase: url => getScriptDatabase(url, process.env, schema),
+  openDatabase: url => getScriptDatabase(url, process.env, registeredSchema),
   units: serverUnits,
+  composedUnits: kit.units,
   contracts: kit.contracts,
   exampleAgents: {
     summarizeText: {

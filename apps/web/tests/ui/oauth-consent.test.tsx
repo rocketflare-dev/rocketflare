@@ -5,10 +5,11 @@
  * a failed decision says so and leaves both buttons. With no organisation there is nothing to
  * approve.
  */
+
+import * as navigation from '@rocketflare/kit-ui/navigation/navigation'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import * as navigation from '@/ui/lib/navigation'
 import OAuthConsent from '@/ui/pages/OAuthConsent'
 import {
   errorResponse,
@@ -33,7 +34,7 @@ const org = (id: string, name: string, tools: { name: string; title: string | nu
 
 const details = (overrides: Record<string, unknown> = {}) => ({
   requestId: REQUEST,
-  appName: 'Rocketflare',
+  appName: 'Front Desk',
   client: {
     claimedName: 'Desk Assistant',
     claimedLogoUri: null,
@@ -85,7 +86,7 @@ describe('OAuthConsent', () => {
   it('shows the claim, the verified host and the loopback warning, and the tools', async () => {
     mount({ [`/oauth/consent/${REQUEST}`]: details() })
     expect(
-      await screen.findByText('Desk Assistant wants to use Rocketflare as you')
+      await screen.findByText('Desk Assistant wants to use Front Desk as you')
     ).toBeInTheDocument()
     expect(screen.getByText('desk.example')).toBeInTheDocument()
     expect(screen.getByText(/runs on your computer/)).toBeInTheDocument()

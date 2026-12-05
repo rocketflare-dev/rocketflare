@@ -3,13 +3,18 @@
  * tagline and art and the mark, on the sign-in card (`AuthCard` through `Login`) and in the side
  * nav, for a deployment that says nothing, one that sets each `[vars]` branding value, and while
  * `GET /api/health` is slow or failing (the bundled fallback). The tab title is not runtime: the
- * build writes it from `APP_NAME` (`tests/config/page-identity.test.ts`). The dev quick-login
+ * build writes it from `APP_NAME` (`packages/kit-tools/tests/config/page-identity.test.ts`). The dev quick-login
  * buttons are the seeded accounts, shown only when the server offers dev login (development).
+ * The bundled brand is this app's own (`src/brand.ts`, `src/ui/brand/`), so the test reads it
+ * from there: the panel a deployment that says nothing gets is the app's choice, not the kit's.
  */
+
+import SideNav from '@rocketflare/kit-ui/components/shell/SideNav'
 import { screen, waitFor, within } from '@testing-library/react'
 import { Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import SideNav from '@/ui/components/SideNav'
+import { BRAND } from '@/brand'
+import { brand } from '@/ui/brand'
 import Login from '@/ui/pages/Login'
 import {
   type FetchLike,
@@ -18,10 +23,9 @@ import {
   stubFetch,
 } from './helpers/renderWithProviders'
 
-const KIT_TAGLINE = "Your team's work, its knowledge and its agents, in one place."
 const HEALTH = { status: 'ok', version: '1.2.3', env: 'production' }
 /** What a deployment that sets no branding var answers: the server's `APP_NAME` default only. */
-const DEFAULTS = { name: 'Rocketflare' }
+const DEFAULTS = { name: BRAND.name }
 const NO_DEV = { magicLink: true, providers: [], devLogin: false }
 
 type Health = Record<string, unknown> | Response | (() => Promise<Response>)
@@ -59,7 +63,7 @@ function renderNav(health: Health) {
 }
 
 /** The brand row of the sign-in card: the name and the mark beside it. */
-const cardBrand = (name = 'Rocketflare') => {
+const cardBrand = (name: string = BRAND.name) => {
   const row = screen.getAllByText(name)[0]?.parentElement
   if (!row) throw new Error(`no brand row naming ${name}`)
   return row
@@ -77,24 +81,35 @@ function panelOf() {
   const panel = screen.queryByTestId('login-panel')
   if (!panel) return 'none'
   const art = panel.getAttribute('data-art')
-  if (art === 'rocket') return panel.querySelector('svg.login-art') ? 'rocket drawing' : 'rocket'
+  // The app's drawing (`brand.LoginArt`), whatever it draws: a copy replaces the kit's.
+  if (art === 'rocket') return panel.querySelector('svg') ? 'rocket drawing' : 'rocket'
   return `${art}: ${panel.textContent}`
 }
+
+/** The drawing panel as this app renders it: empty when its brand has no drawing. */
+const ROCKET = brand.LoginArt ? 'rocket drawing' : 'rocket'
+/** The panel a deployment that says nothing gets: the app's own `loginPanelArt`. */
+const BUNDLED_PANEL = {
+  none: 'none',
+  type: `type: ${BRAND.name}${BRAND.tagline ?? ''}`,
+  rocket: ROCKET,
+}[brand.loginPanelArt ?? 'none']
 
 afterEach(() => vi.unstubAllGlobals())
 
 describe('the sign-in card', () => {
-  it('a deployment that sets nothing: the name, the bundled mark, the rocket drawing', async () => {
+  it("a deployment that sets nothing: the name, the bundled mark, the app's own panel", async () => {
     renderSignIn(DEFAULTS)
-    await screen.findByText('Rocketflare')
+    // The name is in the card's brand row, and on the panel too when the app's is the type one.
+    await screen.findAllByText(BRAND.name)
     expect(markOf(cardBrand())).toBe('svg')
-    expect(panelOf()).toBe('rocket drawing')
+    expect(panelOf()).toBe(BUNDLED_PANEL)
   })
 
   it('APP_NAME: the configured name', async () => {
     renderSignIn({ name: 'Front Desk' })
     await waitFor(() => expect(markOf(cardBrand('Front Desk'))).toBe('svg'))
-    expect(screen.queryByText('Rocketflare')).toBeNull()
+    expect(screen.queryByText(BRAND.name)).toBeNull()
   })
 
   it('APP_TAGLINE on the type panel: the configured line; without one, the bundled line', async () => {
@@ -102,7 +117,7 @@ describe('the sign-in card', () => {
     await waitFor(() => expect(panelOf()).toBe('type: Front DeskRooms.'))
     first.unmount()
     renderSignIn({ name: 'Front Desk', loginPanelArt: 'type' })
-    await waitFor(() => expect(panelOf()).toBe(`type: Front Desk${KIT_TAGLINE}`))
+    await waitFor(() => expect(panelOf()).toBe(`type: Front Desk${BRAND.tagline}`))
   })
 
   it('APP_LOGO_URL: the configured logo in place of the bundled mark', async () => {
@@ -112,18 +127,18 @@ describe('the sign-in card', () => {
 
   it('LOGIN_PANEL_ART: none drops the panel, type sets the name, rocket draws', async () => {
     const none = renderSignIn({ ...DEFAULTS, loginPanelArt: 'none' })
-    await screen.findByText('Rocketflare')
+    await screen.findAllByText(BRAND.name)
     await waitFor(() => expect(panelOf()).toBe('none'))
     none.unmount()
     const type = renderSignIn({ ...DEFAULTS, loginPanelArt: 'type' })
-    await waitFor(() => expect(panelOf()).toBe(`type: Rocketflare${KIT_TAGLINE}`))
+    await waitFor(() => expect(panelOf()).toBe(`type: ${BRAND.name}${BRAND.tagline}`))
     type.unmount()
     renderSignIn({ ...DEFAULTS, loginPanelArt: 'rocket' })
-    await screen.findByText('Rocketflare')
-    expect(panelOf()).toBe('rocket drawing')
+    await screen.findAllByText(BRAND.name)
+    await waitFor(() => expect(panelOf()).toBe(ROCKET))
   })
 
-  it('health failing: the bundled name, mark and drawing', async () => {
+  it("health failing: the bundled name, mark and the app's own panel", async () => {
     const fetch = stubHealth(new Response('{}', { status: 500 }))
     renderWithProviders(
       <Routes>
@@ -134,9 +149,9 @@ describe('the sign-in card', () => {
     await waitFor(() =>
       expect(fetch.mock.calls.some(([u]) => String(u).includes('/api/health'))).toBe(true)
     )
-    await screen.findByText('Rocketflare')
+    await screen.findAllByText(BRAND.name)
     expect(markOf(cardBrand())).toBe('svg')
-    expect(panelOf()).toBe('rocket drawing')
+    expect(panelOf()).toBe(BUNDLED_PANEL)
   })
 
   it('health slow: the bundled brand until it answers, then the configured one', async () => {
@@ -145,9 +160,9 @@ describe('the sign-in card', () => {
       answer = resolve
     })
     renderSignIn(() => pending)
-    await screen.findByText('Rocketflare')
+    await screen.findAllByText(BRAND.name)
     expect(markOf(cardBrand())).toBe('svg')
-    expect(panelOf()).toBe('rocket drawing')
+    expect(panelOf()).toBe(BUNDLED_PANEL)
     answer(
       new Response(
         JSON.stringify({ ...HEALTH, name: 'Front Desk', loginPanelArt: 'none', logoUrl: '/m.svg' }),
@@ -163,7 +178,7 @@ describe('the sign-in card', () => {
 describe('the side nav', () => {
   it('a deployment that sets nothing: the name and the bundled mark', async () => {
     renderNav(DEFAULTS)
-    const link = await screen.findByRole('link', { name: 'Rocketflare' })
+    const link = await screen.findByRole('link', { name: BRAND.name })
     expect(markOf(link)).toBe('svg')
   })
 
@@ -175,7 +190,7 @@ describe('the side nav', () => {
 
   it('health failing: the bundled name and mark', async () => {
     renderNav(new Response('{}', { status: 503 }))
-    const link = await screen.findByRole('link', { name: 'Rocketflare' })
+    const link = await screen.findByRole('link', { name: BRAND.name })
     expect(markOf(link)).toBe('svg')
   })
 })
@@ -192,7 +207,7 @@ describe('the dev quick-login buttons', () => {
       ['Owner', 'owner@example.test'],
       ['Admin', 'admin@example.test'],
       ['Member', 'member@example.test'],
-      ['Global admin', 'admin@rocketflare.local'],
+      ['Global admin', `admin@${BRAND.devAccountDomain}`],
     ])
   })
 

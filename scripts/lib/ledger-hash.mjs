@@ -33,6 +33,7 @@ import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
+import { kitFile } from '../../packages/kit-tools/src/repository/kit-files.mjs'
 
 const require = createRequire(import.meta.url)
 
@@ -59,8 +60,10 @@ export function hashShape(shape) {
 
 /**
  * The interfaces an app fills by module augmentation, and what the FIXTURE registry puts in each
- * key instead (`--registries`). `{abs}` is the repository root. A key the fixture does not know is
- * replaced by a one-member object, so any key an app adds is still swapped.
+ * key instead (`--registries`). `{abs}` is the repository root; `{kit:<key>}` is the module a kit
+ * key names (`kit-core/schema`), wherever its package sits, without its extension. A key the
+ * fixture does not know is replaced by a one-member object, so any key an app adds is still
+ * swapped.
  */
 export const REGISTRY_INTERFACES = Object.freeze([
   'KitRegistry',
@@ -69,15 +72,26 @@ export const REGISTRY_INTERFACES = Object.freeze([
 ])
 
 const FIXTURE_KEYS = Object.freeze({
-  units: "typeof import('{abs}/packages/shared/type-tests/kit-fixture/units').FIXTURE_UNITS",
+  units: "typeof import('{abs}/packages/kit-contracts/type-tests/kit-fixture/units').FIXTURE_UNITS",
   bindings: '{ readonly LEDGER_FIXTURE_BINDING: string }',
   emailMessage: '{ readonly ledgerFixtureMessage: true }',
   objectBucket: '{ readonly ledgerFixtureBucket: true }',
   roles: "'owner' | 'admin' | 'member' | 'support' | 'ledger-auditor'",
-  schema: "typeof import('{abs}/apps/web/src/db/schema/pkg/core')",
-  config:
-    "import('{abs}/apps/web/src/kit-config/core').CoreConfig & { readonly LEDGER_FIXTURE: string }",
+  schema: "typeof import('{kit:kit-core/schema}')",
+  config: "import('{kit:kit-core/config}').CoreConfig & { readonly LEDGER_FIXTURE: string }",
 })
+
+/** The module that declares the registry interfaces and their aliases (`RegisteredRole`). */
+const REGISTRY_KEY = 'kit-contracts/registry/registry'
+
+/** A fixture key's type text for the repository at `repoRoot`. */
+const fixtureKey = (text, repoRoot) =>
+  text
+    .replaceAll('{abs}', repoRoot)
+    .replace(
+      /\{kit:([^}]+)\}/g,
+      (_, key) => `${repoRoot}/${kitFile(key, { repoRoot }).replace(/\.[cm]?[jt]sx?$/, '')}`
+    )
 
 /**
  * `text` with every augmentation of a registry interface (`declare module '…' { interface
@@ -105,7 +119,7 @@ export function fixtureRegistrySource(ts, fileName, text, repoRoot) {
         .filter(Boolean)
         .map(
           k =>
-            `    ${k}: ${(FIXTURE_KEYS[k] ?? `{ readonly ledgerFixture_${k}: true }`).replaceAll('{abs}', repoRoot)}`
+            `    ${k}: ${fixtureKey(FIXTURE_KEYS[k] ?? `{ readonly ledgerFixture_${k}: true }`, repoRoot)}`
         )
         .join('\n')
       edits.push({ start: node.members.pos, end: node.members.end, text: `\n${body}\n  ` })
@@ -269,7 +283,7 @@ export function createLedgerHasher(ts, program, { repoRoot, isRepoFile } = {}) {
    * (a union under one registry, one literal under another). Two aliases of one type: the first
    * name in sort order. An alias that resolves to `never` (a registry with no agents) cannot be
    * given back: `never` is one type for every alias of it. A registry's own alias (declared in
-   * `kit/registry.ts`, `RegisteredRole`) wins over the rest: with nothing added it is the same
+   * the registry module, `kit-contracts/registry/registry`, `RegisteredRole`) wins over the rest: with nothing added it is the same
    * union as a fixed alias (`BuiltInRole`), under a fixture it is not, and only its name is the
    * same under both.
    */
@@ -285,8 +299,20 @@ export function createLedgerHasher(ts, program, { repoRoot, isRepoFile } = {}) {
           .sort((a, b) => a - b)
           .join(',')}`
       : `T:${idOf(t)}`
+  // The registry module wherever its package sits; none without a repository root.
+  let registryFile = null
+  const registryPath = () => {
+    if (registryFile === null) {
+      try {
+        registryFile = root ? path.join(root, kitFile(REGISTRY_KEY, { repoRoot: root })) : ''
+      } catch {
+        registryFile = ''
+      }
+    }
+    return registryFile
+  }
   const fromRegistry = s =>
-    (s.declarations ?? []).some(d => d.getSourceFile().fileName.endsWith('/kit/registry.ts'))
+    (s.declarations ?? []).some(d => path.resolve(d.getSourceFile().fileName) === registryPath())
   const rank = s => (fromRegistry(s) ? 0 : 1)
   function namedTypeOf(type) {
     if (!namedTypes) {
@@ -364,6 +390,9 @@ export function createLedgerHasher(ts, program, { repoRoot, isRepoFile } = {}) {
       if (p.flags & SF.ValueModule && p.valueDeclaration && ts.isSourceFile(p.valueDeclaration))
         break
       if (p.name.startsWith('"')) break
+      // A global is named alike wherever it is declared: `declare global` in a module parents it
+      // to `__global`, and which declaration the checker hands back depends on the program.
+      if (p.name === '__global') break
       if (!(p.flags & (SF.Namespace | SF.Enum | SF.NamespaceModule | SF.ValueModule))) break
       parts.unshift(p.name)
     }

@@ -25,37 +25,49 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { sourceFiles, WEB_ROOT } from '@rocketflare/kit-testkit/fixtures/source-files'
+import { kitFile } from '@rocketflare/kit-tools/repository/kit-files'
 import { getTableConfig, PgTable } from 'drizzle-orm/pg-core'
 import ts from 'typescript6'
 import { afterAll, describe, expect, it } from 'vitest'
 import * as schema from '@/db/schema'
 import { serverPlugins } from '@/plugins/server'
-import { sourceFiles, WEB_ROOT } from '../helpers/source-files'
+
+/** A repo-relative path as `sourceFiles` lists it: relative to `apps/web`. */
+const webRelative = (repoRelative: string) =>
+  path
+    .relative(WEB_ROOT, path.join(WEB_ROOT, '../..', repoRelative))
+    .split(path.sep)
+    .join('/')
 
 /**
  * Files with a query on a tenant table inside a function that never names a tenant, and why each
  * is correct. Adding an entry is a design decision — say so in the PR; it is not a refactor.
+ * Keyed by package and subpath (`packages/kit-tools/src/repository/kit-files.mjs`), so an entry names its file wherever
+ * the package is.
  */
 const CORE_UNSCOPED_ALLOWLIST: Record<string, string> = {
-  'src/api/auth/api-keys.ts':
+  'kit-core/identity/api-keys/internal/api-keys':
     'touchApiKeyUsage stamps last_used_at by primary key on a key that has already authenticated (and which carries its own tenantId)',
-  'src/api/services/auth.ts':
+  'kit-core/identity/admission':
     'the pre-tenant login path: hasPendingInvitation looks an invitation up by email before any membership exists, and membershipCount counts a user across every tenant — that is the "has no memberships" gate',
-  'src/api/services/storage.ts':
+  'kit-core/files/internal/storage':
     'deleteStoredFile removes a row by primary key that its caller already resolved under the tenant predicate',
-  'src/api/services/invitations.ts':
+  'kit-core/org/invitations':
     "pruneInvitations is the nightly cron: expired invitations are deleted across every tenant, which is the job; revokeEveryInvitationIssuedBy ends a blocked person's pending invitations in every tenant, because a block withdraws their authority everywhere",
-  'src/api/scheduled.ts':
+  'kit-core/jobs/internal/scheduled':
     'runPruneAiSpans is the nightly trace-store retention: spans past the cutoff are deleted across every tenant in ONE statement, which Postgres answers from the (tenant_id, started_at) index — one DELETE per tenant cost a round trip each under neon; runPruneEvents is the same for plugin_events past EVENTS_RETENTION_DAYS (D42), from its (tenant_id, created_at) index',
-  'src/api/services/agents/sweeps.ts':
-    'the kit:agents nightly retention, like the span prune: runPruneAgentTurns deletes the agent_run_turns journal of runs settled past AGENT_TRANSCRIPT_RETENTION_DAYS across every tenant in one statement, from its (tenant_id, updated_at) index; runPruneAuditEvents the same for audit_events past AGENT_AUDIT_RETENTION_DAYS, from its (tenant_id, at) index; the hourly sweeps pick due runs and asks across every tenant and then act on each row under its own tenantId',
-  'src/api/utils/db/tenant-helpers.ts':
+  'kit-agents/governance/audit-retention':
+    'the kit:agents nightly audit retention, like the span prune: runPruneAuditEvents deletes audit_events past AGENT_AUDIT_RETENTION_DAYS across every tenant in one statement, from its (tenant_id, at) index',
+  'kit-agents/runs/sweeps':
+    'the kit:agents nightly retention, like the span prune: runPruneAgentTurns deletes the agent_run_turns journal of runs settled past AGENT_TRANSCRIPT_RETENTION_DAYS across every tenant in one statement, from its (tenant_id, updated_at) index; the hourly sweeps pick due runs and asks across every tenant and then act on each row under its own tenantId',
+  'kit-core/org/internal/tenant-creation':
     'assertMayOwnAnother counts the organisations ONE person owns across every tenant — that is the MAX_OWNED_TENANTS_PER_USER ceiling, read under a lock on the user row',
-  'src/api/services/mcp/retention.ts':
+  'kit-mcp/retention':
     'runPruneMcp is the nightly MCP retention: calls past MCP_CALL_RETENTION_DAYS, tokens past their own expiry and spent refresh tokens past the retry grace and grants whose code was never redeemed are cleared across every tenant in one statement each, like the span prune; a stale client metadata cache row goes only when no grant in any tenant names its client',
-  'src/api/services/uploads/service.ts':
+  'kit-core/files/uploads':
     "receiveLocalUpload is the Worker's own stand-in for R2's presigned PUT, served whenever the R2 key pair is not set (development, and a deployed Worker up to 10 MB): it runs before any session, so the upload id names the row and the token hash stored on it is the credential, exactly as a signature is on R2; prunePendingUploads is the nightly cron deleting upload reservations past their confirm deadline across every tenant, from the (tenant_id, expires_at) index, and looking the confirmed ones' keys up in files by key alone (a key embeds its tenant's prefix and is unique)",
-  'src/api/observability/span-store.ts':
+  'kit-core/observability/internal/span-store':
     'insertSpans is an INSERT, never a read: every row carries the tenant_id of the trace that recorded it (a span without one is dropped by toSpanRow), and one flush may hold spans from more than one tenant',
 }
 
@@ -66,7 +78,9 @@ const CORE_UNSCOPED_ALLOWLIST: Record<string, string> = {
  * line to a kit test file, which is why the reason travels with the plugin instead.
  */
 const UNSCOPED_ALLOWLIST: Record<string, string> = {
-  ...CORE_UNSCOPED_ALLOWLIST,
+  ...Object.fromEntries(
+    Object.entries(CORE_UNSCOPED_ALLOWLIST).map(([key, why]) => [webRelative(kitFile(key)), why])
+  ),
   ...Object.assign({}, ...serverPlugins.map(p => p.unscopedAllowlist ?? {})),
 }
 
@@ -91,7 +105,17 @@ interface Finding {
 
 /** Every drizzle query on a tenant table whose enclosing statement never mentions the tenant. */
 function unscopedQueries(tables: Set<string>, root: string = WEB_ROOT): Finding[] {
-  const found: Finding[] = []
+  return tenantQueries(tables, root)
+    .filter(f => !f.scoped)
+    .map(({ file, table, line }) => ({ file, table, line }))
+}
+
+/** Every drizzle query on a tenant table, each with whether its enclosing function names a tenant. */
+function tenantQueries(
+  tables: Set<string>,
+  root: string = WEB_ROOT
+): Array<Finding & { scoped: boolean }> {
+  const found: Array<Finding & { scoped: boolean }> = []
   for (const rel of sourceFiles(root)) {
     const text = readFileSync(path.join(root, rel), 'utf8')
     const sf = ts.createSourceFile(rel, text, ts.ScriptTarget.Latest, true)
@@ -99,13 +123,12 @@ function unscopedQueries(tables: Set<string>, root: string = WEB_ROOT): Finding[
     const visit = (node: ts.Node): void => {
       const table = queriedTable(node, tables)
       if (table) {
-        if (!SCOPED.test(scopeOf(node).getText(sf))) {
-          found.push({
-            file: rel,
-            table,
-            line: sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1,
-          })
-        }
+        found.push({
+          file: rel,
+          table,
+          line: sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1,
+          scoped: SCOPED.test(scopeOf(node).getText(sf)),
+        })
       }
       ts.forEachChild(node, visit)
     }
@@ -168,6 +191,19 @@ describe('cross-tenant query allow-list', () => {
     expect(tables).toContain('files')
     // `users` is global — a person belongs to many tenants — so it must NOT be in here.
     expect(tables).not.toContain('users')
+  })
+
+  it('examines the tenant queries of the app and of every kit package', () => {
+    // A scan that lost a package after a move would pass with its queries out of sight. 529
+    // queries on a tenant table in 110 files, 97 of them in kit packages, when this floor was set.
+    const queries = tenantQueries(tables)
+    expect(queries.length).toBeGreaterThan(300)
+    for (const id of ['kit-core', 'kit-ai', 'kit-agents', 'kit-mcp']) {
+      expect(
+        queries.filter(q => q.file.startsWith(`../../packages/${id}/src/`)).length,
+        id
+      ).toBeGreaterThan(5)
+    }
   })
 
   it('reads real source: every allow-listed file exists and every path is relative to apps/web', () => {

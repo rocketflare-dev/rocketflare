@@ -1,4 +1,43 @@
 #!/usr/bin/env node
+import { type CliNames, envNames } from '@rocketflare/kit-cli/cli-names'
+import { runActivityList } from '@rocketflare/kit-cli/commands/activity'
+import {
+  runAgentRunsList,
+  runAgentsInspect,
+  runAgentsInventory,
+  runAgentsList,
+  runAgentsRun,
+} from '@rocketflare/kit-cli/commands/agents'
+import { runAuditExport, runAuditList } from '@rocketflare/kit-cli/commands/agents-audit'
+import { runConfigGet, runConfigPath, runConfigSet } from '@rocketflare/kit-cli/commands/config'
+import {
+  runDocsIngest,
+  runDocsList,
+  runDocsRetry,
+  runDocsSearch,
+} from '@rocketflare/kit-cli/commands/docs'
+import { runEvalsPromote } from '@rocketflare/kit-cli/commands/evals'
+import { runFactsReview, runFactsSettle } from '@rocketflare/kit-cli/commands/facts'
+import { runFeaturesList } from '@rocketflare/kit-cli/commands/features'
+import { runFeedbackList } from '@rocketflare/kit-cli/commands/feedback'
+import {
+  runGroupGrants,
+  runGroupMembers,
+  runGroupsList,
+} from '@rocketflare/kit-cli/commands/groups'
+import { runKeysList } from '@rocketflare/kit-cli/commands/keys'
+import { runLogin } from '@rocketflare/kit-cli/commands/login'
+import { runLogout } from '@rocketflare/kit-cli/commands/logout'
+import { runMembersList } from '@rocketflare/kit-cli/commands/members'
+import { runStatus } from '@rocketflare/kit-cli/commands/status'
+import { runTracesList, runTracesShow } from '@rocketflare/kit-cli/commands/traces'
+import { runWhoami } from '@rocketflare/kit-cli/commands/whoami'
+import { CONFIG_KEYS, DEFAULT_SERVER_URL } from '@rocketflare/kit-cli/config'
+import { type CommandContext, createContext } from '@rocketflare/kit-cli/context'
+import { CliError, exitCodeFor } from '@rocketflare/kit-cli/errors'
+import { createLogger } from '@rocketflare/kit-cli/logger'
+import { formatJson } from '@rocketflare/kit-cli/output'
+import type { AnyCliPlugin } from '@rocketflare/kit-cli/plugins/types'
 /**
  * CLI entry point. Wires commander to the thin command modules; the ONE place that maps
  * errors to exit codes (0 ok · 1 error · 2 not logged in · 3 forbidden) and prints them. Global
@@ -6,42 +45,12 @@
  * the app's names (its command, env prefix, config directory and API-key prefix) and its
  * contracts to every command's context.
  */
-import { AUDIT_EVENT_TYPES, type AuditEventType } from '@rocketflare/shared/ai/audit'
+import { AUDIT_EVENT_TYPES, type AuditEventType } from '@rocketflare/kit-contracts/ai/audit'
 import { contracts } from '@rocketflare/shared/contracts'
 import { Command, InvalidArgumentError } from 'commander'
+import pkg from '../package.json'
 import { APP_COMMANDS } from './app'
-import { type CliNames, envNames } from './cli-names'
-import { runActivityList } from './commands/activity'
-import {
-  runAgentRunsList,
-  runAgentsInspect,
-  runAgentsInventory,
-  runAgentsList,
-  runAgentsRun,
-} from './commands/agents'
-import { runAuditExport, runAuditList } from './commands/agents-audit'
-import { runConfigGet, runConfigPath, runConfigSet } from './commands/config'
-import { runDocsIngest, runDocsList, runDocsRetry, runDocsSearch } from './commands/docs'
-import { runEvalsPromote } from './commands/evals'
-import { runFactsReview, runFactsSettle } from './commands/facts'
-import { runFeaturesList } from './commands/features'
-import { runFeedbackList } from './commands/feedback'
-import { runGroupGrants, runGroupMembers, runGroupsList } from './commands/groups'
-import { runKeysList } from './commands/keys'
-import { runLogin } from './commands/login'
-import { runLogout } from './commands/logout'
-import { runMembersList } from './commands/members'
-import { runStatus } from './commands/status'
-import { runTracesList, runTracesShow } from './commands/traces'
-import { runWhoami } from './commands/whoami'
-import { CONFIG_KEYS, DEFAULT_SERVER_URL } from './config'
-import { type CommandContext, createContext } from './context'
-import { CliError, exitCodeFor } from './errors'
-import { VERSION } from './package-info'
 import { cliPlugins } from './plugins'
-import type { AnyCliPlugin } from './plugins/types'
-import { createLogger } from './utils/logger'
-import { formatJson } from './utils/output'
 
 // `pnpm cli …` runs this from apps/cli; a path the person typed (`--batch ./runs.jsonl`, a plugin's
 // bundle directory) means their own directory, which pnpm passes as INIT_CWD.
@@ -56,13 +65,15 @@ if (process.env.npm_lifecycle_event === 'cli' && process.env.INIT_CWD) {
 /**
  * The names this CLI runs under. `bin` is `package.json`'s `bin` key; `apiKeyPrefix` is the
  * server's (`apiKeyPrefix(APP_SLUG)`); the env prefix and the config directory are where a login
- * already lives, so changing either strands it.
+ * already lives, so changing either strands it. `version` is this package's, read here because the
+ * entry is the app's file: nothing below it reads a `package.json`.
  */
 const NAMES: CliNames = {
   bin: 'rocketflare',
   envPrefix: 'ROCKETFLARE',
   configDir: '.rocketflare',
   apiKeyPrefix: 'rocketflare_',
+  version: pkg.version,
 }
 const ENV = envNames(NAMES)
 
@@ -75,7 +86,7 @@ const program = new Command()
 program
   .name(NAMES.bin)
   .description(`Command-line interface for the ${NAMES.bin} server`)
-  .version(VERSION)
+  .version(NAMES.version)
   .option(
     '--server <url>',
     `server URL (default: $${ENV.url} or config, else ${DEFAULT_SERVER_URL})`
@@ -159,6 +170,8 @@ program
 
 // ---- tenant-scoped -------------------------------------------------------------------------
 
+// The kit's read-list commands, registered as an example (`members`, `keys`, `activity`: surface
+// `example-cli-commands`). Leaving one out of this file is how an app drops it.
 const members = program.command('members').description('members of the active tenant')
 members
   .command('list')

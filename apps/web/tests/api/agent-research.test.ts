@@ -18,43 +18,39 @@
  * `Tool.requiresApproval` — where the point of the second is that the gate raises before the
  * handler ever runs, so a parked run has written nothing.
  */
+
+import { ingestText } from '@rocketflare/kit-ai/knowledge/documents/ingest'
+import type { ChatClient } from '@rocketflare/kit-ai/models/types'
+import { documents } from '@rocketflare/kit-ai/schema'
+import { parseToolLoopCheckpoint } from '@rocketflare/kit-ai/tool-loop/agent-loop'
+import type { Logger } from '@rocketflare/kit-core/observability/logger'
+import {
+  answerRun,
+  continueRun,
+  readRun,
+  startRun,
+} from '@rocketflare/kit-testkit/fixtures/agent-runs'
+import {
+  AiError,
+  FakeChatClient,
+  type FakeScript,
+  scriptChatClient,
+} from '@rocketflare/kit-testkit/fixtures/ai'
+import { createTestTenantWithUser } from '@rocketflare/kit-testkit/fixtures/auth'
+import { createTestEnv, type TestEnv } from '@rocketflare/kit-testkit/fixtures/bindings'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { researchTopicOutputSchema } from '@rocketflare/shared/ai/agents'
 import { and, eq, isNotNull } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { listArtifacts } from '@/api/services/agents/artifacts'
-import { listInterrupts, resolveInterrupt } from '@/api/services/agents/interrupts'
 import { agentDirectory } from '@/api/services/agents/registry'
-import { enqueueRun, getRun, listEvents, resumeRun } from '@/api/services/agents/runs'
-import { claimStep, executeRun } from '@/api/services/agents/runtime'
-import { parseToolLoopCheckpoint } from '@/api/services/ai/agent-loop'
-import { AiError } from '@/api/services/ai/errors'
-import { ingestText } from '@/api/services/ai/ingest'
-import { overrideResolveChatForTests } from '@/api/services/ai/resolve'
-import type { ChatClient } from '@/api/services/ai/types'
-import type { Logger } from '@/api/utils/core/logger'
 import { loadConfig } from '@/config'
-import { agentRunEffects, agentRuns, aiUsage, documents } from '@/db/schema'
-import { kitRoles } from '@/permissions/roles'
-import { FakeChatClient, type FakeScript } from '../helpers/ai'
-import { createTestTenantWithUser } from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { testHost } from '../helpers/entry-points'
-import { testPlatform } from '../helpers/platform'
-import { createTestEnv, type TestEnv, testRuns } from '../mocks/bindings'
+import { agentRunEffects, agentRuns, aiUsage } from '@/db/schema'
 
 const state: { client: ChatClient | null } = { client: null }
 
-overrideResolveChatForTests(async () => {
-  if (!state.client) throw new AiError('auth', 'anthropic_compatible', 'no client scripted')
-  return {
-    client: state.client,
-    provider: 'anthropic_compatible' as const,
-    model: 'fake-model',
-    source: 'tenant' as const,
-    billedToPlatform: false,
-    maxOutputTokens: 2048,
-  }
-})
+scriptChatClient(() => state.client)
 
 const db = setupTestDatabase()
 
@@ -84,22 +80,16 @@ async function tenantWithDocument(env: TestEnv) {
 
 /** Enqueue and run the agent through claim → execute (the workflow steps' bodies). */
 async function runResearch(env: TestEnv, tenantId: string, userId: string, topic: string) {
-  const params = await enqueueRun(db, loadConfig(env), testRuns(env), {
-    units: testHost.units,
+  const logger = fakeLogger()
+  const { ref: params } = await startRun(env, db, {
     agents: agentDirectory,
     tenantId,
     agentKey: 'research-topic',
     input: { topic },
     userId,
-  }).then(r => ({ runId: r.run.id, tenantId }))
-  const logger = fakeLogger()
-  expect(await claimStep(db, testPlatform(env), logger, params, { roles: kitRoles })).toBe(true)
-  const outcome = await executeRun(db, loadConfig(env), env, logger, params, {
-    units: testHost.units,
-    contracts: testHost.contracts,
-    platform: testPlatform(env),
-    agents: agentDirectory,
+    logger,
   })
+  const outcome = await continueRun(env, db, params, { agents: agentDirectory, logger })
   return { outcome, runId: params.runId }
 }
 
@@ -118,32 +108,14 @@ async function answerAndReExecute(
   payload: unknown,
   status: 'resolved' | 'cancelled' = 'resolved'
 ) {
-  const [pending] = await listInterrupts(db, tenantId, runId, 'pending')
-  if (!pending) throw new Error('nothing pending to answer')
-  await resolveInterrupt(db, {
-    tenantId,
-    runId,
-    interruptId: pending.id,
-    status,
-    payload,
-    resolvedByUserId: userId,
-    resolvedBy: null,
-  })
-  await resumeRun(db, tenantId, runId)
+  const [pending] = await answerRun(db, { tenantId, runId, userId, payload, status })
   return {
     pending,
-    outcome: await executeRun(
-      db,
-      loadConfig(env),
+    outcome: await continueRun(
       env,
-      fakeLogger(),
+      db,
       { runId, tenantId },
-      {
-        units: testHost.units,
-        contracts: testHost.contracts,
-        platform: testPlatform(env),
-        agents: agentDirectory,
-      }
+      { agents: agentDirectory, logger: fakeLogger() }
     ),
   }
 }
@@ -183,7 +155,7 @@ describe('research-topic agent', () => {
     )
 
     expect(outcome.status).toBe('succeeded')
-    const row = await getRun(db, tenant.id, runId)
+    const row = (await readRun(db, tenant.id, runId)).run
     const output = researchTopicOutputSchema.parse(row?.output)
     expect(output.answer).toContain('two working days')
     // The title comes from the search hit, never from the model.
@@ -196,7 +168,7 @@ describe('research-topic agent', () => {
     const offered = client.calls[0]?.tools?.map(t => t.name) ?? []
     expect(offered.slice(0, 3)).toEqual(['search_knowledge', 'get_document', 'list_documents'])
     expect(offered.slice(-3)).toEqual(['ask_human', 'index_finding', 'submit_answer'])
-    const events = await listEvents(db, tenant.id, runId)
+    const events = (await readRun(db, tenant.id, runId)).events
     const toolRows = events.filter(e => e.type === 'tool.start' || e.type === 'tool.end')
     const toolNames = toolRows
       .filter(e => (e.data as { kind?: string }).kind !== 'model')
@@ -252,7 +224,9 @@ describe('research-topic agent', () => {
     const { outcome, runId } = await runResearch(env, tenant.id, user.id, 'Anything at all?')
 
     expect(outcome.status).toBe('succeeded')
-    const output = researchTopicOutputSchema.parse((await getRun(db, tenant.id, runId))?.output)
+    const output = researchTopicOutputSchema.parse(
+      (await readRun(db, tenant.id, runId)).run?.output
+    )
     expect(output.citations).toEqual([])
   })
 
@@ -290,11 +264,13 @@ describe('research-topic agent', () => {
     })
     expect(usage).toHaveLength(2)
     expect(usage.every(u => u.feature === 'agent:research-topic')).toBe(true)
-    const output = researchTopicOutputSchema.parse((await getRun(db, tenant.id, runId))?.output)
+    const output = researchTopicOutputSchema.parse(
+      (await readRun(db, tenant.id, runId)).run?.output
+    )
     expect(output.answer).toContain('two working days')
     expect(output.turns).toBe(2) // the loop's one turn plus the recovery call
 
-    const steps = (await listEvents(db, tenant.id, runId))
+    const steps = (await readRun(db, tenant.id, runId)).events
       .filter(e => e.type === 'step')
       .map(e => e.data as { key: string; status: string; detail?: string })
     expect(steps.some(s => s.key === 'answer' && s.detail?.includes('no_tool_call'))).toBe(true)
@@ -314,24 +290,17 @@ describe('research-topic agent', () => {
       },
       { error: new AiError('unavailable', 'anthropic_compatible', 'provider overloaded') },
     ])
-    const { run } = await enqueueRun(db, loadConfig(env), testRuns(env), {
-      units: testHost.units,
+    const { run, ref: params } = await startRun(env, db, {
       agents: agentDirectory,
       tenantId: tenant.id,
       agentKey: 'research-topic',
       input: { topic: 'Who reviews access requests?' },
       userId: user.id,
+      logger: logger,
     })
-    const params = { runId: run.id, tenantId: tenant.id }
-    expect(await claimStep(db, testPlatform(env), logger, params, { roles: kitRoles })).toBe(true)
-    await expect(
-      executeRun(db, loadConfig(env), env, logger, params, {
-        units: testHost.units,
-        contracts: testHost.contracts,
-        platform: testPlatform(env),
-        agents: agentDirectory,
-      })
-    ).rejects.toThrow(/overloaded/)
+    await expect(continueRun(env, db, params, { agents: agentDirectory, logger })).rejects.toThrow(
+      /overloaded/
+    )
     expect(first.calls).toHaveLength(2)
 
     // The row is still active and now carries the resume point for the one completed turn.
@@ -356,17 +325,14 @@ describe('research-topic agent', () => {
         usage: { inputTokens: 60, outputTokens: 20 },
       },
     ])
-    const outcome = await executeRun(db, loadConfig(env), env, logger, params, {
-      units: testHost.units,
-      contracts: testHost.contracts,
-      platform: testPlatform(env),
-      agents: agentDirectory,
-    })
+    const outcome = await continueRun(env, db, params, { agents: agentDirectory, logger })
     expect(outcome.status).toBe('succeeded')
 
     // It did NOT replay turn 1: the very first request already carries the stored transcript.
     expect(second.calls[0]?.messages.slice(0, 3)).toEqual(checkpoint?.messages)
-    const output = researchTopicOutputSchema.parse((await getRun(db, tenant.id, run.id))?.output)
+    const output = researchTopicOutputSchema.parse(
+      (await readRun(db, tenant.id, run.id)).run?.output
+    )
     // Turns carry forward, so `maxTurns` stays a budget for the RUN, not for each attempt.
     expect(output.turns).toBe(2)
     // The citation survives: `seen` was rebuilt from the resumed transcript's tool results, so a
@@ -411,28 +377,21 @@ describe('research-topic agent', () => {
         ],
       },
     ])
-    const { run } = await enqueueRun(db, loadConfig(env), testRuns(env), {
-      units: testHost.units,
+    const { run, ref: params } = await startRun(env, db, {
       agents: agentDirectory,
       tenantId: tenant.id,
       agentKey: 'research-topic',
       input: { topic: 'Anything?' },
       userId: user.id,
+      logger: logger,
     })
-    const params = { runId: run.id, tenantId: tenant.id }
-    expect(await claimStep(db, testPlatform(env), logger, params, { roles: kitRoles })).toBe(true)
     // A shape an older build might have written, or a corrupted value.
     await db
       .update(agentRuns)
       .set({ checkpoint: { nonsense: true } })
       .where(eq(agentRuns.id, run.id))
 
-    const outcome = await executeRun(db, loadConfig(env), env, logger, params, {
-      units: testHost.units,
-      contracts: testHost.contracts,
-      platform: testPlatform(env),
-      agents: agentDirectory,
-    })
+    const outcome = await continueRun(env, db, params, { agents: agentDirectory, logger })
     expect(outcome.status).toBe('succeeded')
     // Fresh start = the seed only, not a resumed transcript.
     expect(client.calls[0]?.messages.slice(0, 1)).toEqual([
@@ -440,7 +399,9 @@ describe('research-topic agent', () => {
     ])
     // A citation still needs a document the tools returned THIS attempt; none were called, so it
     // is dropped. The run is correct — just as expensive as before checkpoints existed.
-    const output = researchTopicOutputSchema.parse((await getRun(db, tenant.id, run.id))?.output)
+    const output = researchTopicOutputSchema.parse(
+      (await readRun(db, tenant.id, run.id)).run?.output
+    )
     expect(output.citations).toEqual([])
   })
 
@@ -471,7 +432,9 @@ describe('research-topic agent', () => {
 
     const { outcome, runId } = await runResearch(env, tenant.id, user.id, 'onboarding')
     expect(outcome.status).toBe('awaiting_input')
-    const [parked] = await listInterrupts(db, tenant.id, runId, 'pending')
+    const [parked] = (await readRun(db, tenant.id, runId)).interrupts.filter(
+      a => a.status === 'pending'
+    )
     expect(parked).toMatchObject({
       key: `ask-human:${question}`,
       kind: 'choice',
@@ -479,7 +442,7 @@ describe('research-topic agent', () => {
     })
     const spec = parked?.spec as { options: { value: string }[] } | undefined
     expect(spec?.options.map(o => o.value)).toEqual(['UK', 'US'])
-    expect(await getRun(db, tenant.id, runId)).toMatchObject({ status: 'awaiting_input' })
+    expect((await readRun(db, tenant.id, runId)).run).toMatchObject({ status: 'awaiting_input' })
 
     const { outcome: resumed } = await answerAndReExecute(env, tenant.id, runId, user.id, {
       value: 'US',
@@ -487,7 +450,7 @@ describe('research-topic agent', () => {
     expect(resumed.status).toBe('succeeded')
     // ONE row, not two: the second `ask_human` call landed on the same `(run_id, key)` and read the
     // answer instead of opening a second question (T2).
-    expect(await listInterrupts(db, tenant.id, runId)).toHaveLength(1)
+    expect((await readRun(db, tenant.id, runId)).interrupts).toHaveLength(1)
     // …and the model was told what the person said.
     const transcript = JSON.stringify(client.calls[2]?.messages ?? [])
     expect(transcript).toContain('The person answered: US.')
@@ -515,7 +478,9 @@ describe('research-topic agent', () => {
 
     const { outcome, runId } = await runResearch(env, tenant.id, user.id, 'access SLA')
     expect(outcome.status).toBe('awaiting_input')
-    const [gate] = await listInterrupts(db, tenant.id, runId, 'pending')
+    const [gate] = (await readRun(db, tenant.id, runId)).interrupts.filter(
+      a => a.status === 'pending'
+    )
     expect(gate).toMatchObject({ kind: 'approval', status: 'pending' })
     expect(gate?.key).toMatch(/^tool:/)
     expect(gate?.spec).toMatchObject({
@@ -544,7 +509,7 @@ describe('research-topic agent', () => {
       where: eq(agentRunEffects.runId, runId),
     })
     expect(effects.filter(e => e.key.startsWith('tool:'))).toHaveLength(1)
-    const artifacts = await listArtifacts(db, tenant.id, runId)
+    const artifacts = (await readRun(db, tenant.id, runId)).artifacts
     expect(artifacts.map(a => [a.key, a.kind])).toEqual([
       [`finding:${saved?.id}`, 'document'],
       ['answer', 'markdown'],

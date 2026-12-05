@@ -11,22 +11,22 @@ import {
   type DocumentFactGroup,
   entityPath,
   type Fact,
-} from '@rocketflare/shared/ai/knowledge-facts'
-import { Link } from 'react-router'
+} from '@rocketflare/kit-contracts/ai/knowledge-facts'
 import {
   FactDoubt,
   FactStateBadge,
   factKeyLabel,
   validityLabel,
-} from '@/ui/components/knowledge/FactParts'
+} from '@rocketflare/kit-ui/components/knowledge/FactParts'
 import {
   EmptyState,
   ProvenanceQuote,
   SectionPanel,
   SkeletonRows,
   sourceFromFact,
-} from '@/ui/components/shared'
-import { useDocumentFacts } from '@/ui/hooks/useKnowledge'
+} from '@rocketflare/kit-ui/components/shared'
+import { useDocumentFacts } from '@rocketflare/kit-ui/hooks/useKnowledge'
+import { Link } from 'react-router'
 
 export function DocumentFactsPanel({ documentId }: { documentId: string }) {
   const facts = useDocumentFacts(documentId)

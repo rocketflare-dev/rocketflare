@@ -5,9 +5,8 @@
  */
 
 import { ExclamationTriangleIcon } from '@heroicons/react/24/outline'
-import { updateTenantSettingsRequestSchema } from '@rocketflare/shared/tenant-settings'
-import { updateTenantRequestSchema } from '@rocketflare/shared/tenants'
-import { useState } from 'react'
+import { updateTenantSettingsRequestSchema } from '@rocketflare/kit-contracts/org/tenant-settings'
+import { updateTenantRequestSchema } from '@rocketflare/kit-contracts/org/tenants'
 import {
   FieldError,
   fieldErrorFor,
@@ -16,17 +15,18 @@ import {
   SectionPanelSkeleton,
   SettingInput,
   SettingToggle,
-} from '@/ui/components/shared'
-import { useAuth } from '@/ui/hooks/useAuth'
-import { useDraft } from '@/ui/hooks/useDraft'
-import { useMemberAccess } from '@/ui/hooks/useMemberAccess'
+} from '@rocketflare/kit-ui/components/shared'
+import { useAuth } from '@rocketflare/kit-ui/hooks/useAuth'
+import { useDraft } from '@rocketflare/kit-ui/hooks/useDraft'
+import { useMemberAccess } from '@rocketflare/kit-ui/hooks/useMemberAccess'
 import {
   useDeleteTenant,
   useTenant,
   useTenantSettings,
   useUpdateTenant,
   useUpdateTenantSettings,
-} from '@/ui/hooks/useTenant'
+} from '@rocketflare/kit-ui/hooks/useTenant'
+import { useState } from 'react'
 
 type Issues = { path: PropertyKey[]; message: string }[] | undefined
 

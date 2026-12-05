@@ -25,7 +25,7 @@ Docker is unavailable on macOS, `brew install colima docker && colima start`; on
 Engine and add your user to the `docker` group. Confirm the tool works, then carry on.
 
 **Windows (WSL2) — before you start.** Three things stop a fresh Windows PC before the bootstrap
-can run, and `bash scripts/bootstrap.sh` names each one (`scripts/lib/prereqs.sh`):
+can run, and `bash packages/kit-tools/bin/bootstrap.sh` names each one (`packages/kit-tools/src/setup/prereqs.sh`):
 1. **A normal Ubuntu user.** A distro with only `root` is refused (correctly). In it:
    `adduser <name> && usermod -aG sudo <name>`; then from Windows PowerShell
    `wsl -d <distro> -u <name>` (`wsl --manage <distro> --set-default-user <name>` makes it the
@@ -44,7 +44,7 @@ of them on a Windows drive and installs pnpm with the active Node's own `npm`.
 
 ## Part 1 — First run (local) `[ready]`
 
-> **The short way.** `bash scripts/bootstrap.sh` (or `/rf-setup` in Claude Code; `pnpm bootstrap` once
+> **The short way.** `bash packages/kit-tools/bin/bootstrap.sh` (or `/rf-setup` in Claude Code; `pnpm bootstrap` once
 > Node and pnpm exist) does 1.1–1.7 in one go — ten steps, one `✔ n/10 <name> <what it verified>`
 > line each, a `✖` line plus a `fix:` hint on the first failure — and ends with the browser open at
 > `http://localhost:3000/login?as=owner@example.test`. macOS or Linux (Windows: WSL2). Re-runnable on
@@ -64,7 +64,7 @@ of them on a Windows drive and installs pnpm with the active Node's own `npm`.
 > person's own machine.
 > Exit codes: `0` ok · `1` a step failed · `2` usage · `3` prerequisite missing · `4` port/container
 > held by another checkout · `5` Cloudflare login required
-> (`node scripts/bootstrap.mjs --help`).
+> (`node packages/kit-tools/bin/bootstrap.mjs --help`).
 > The numbered steps below are what it runs — for doing it by hand, or for debugging one step.
 
 ### 1.1 Toolchain
@@ -75,7 +75,7 @@ docker info >/dev/null && echo docker-ok
 ```
 Verify: three lines — `v26.*`, `10.*`, `docker-ok`. `pnpm preflight` is the same check as one
 read-only command (toolchain, `.dev.vars`, Postgres, Cloudflare login, `pnpm dev:status`; exit 3
-when anything is missing) — `bash scripts/bootstrap.sh` installs Node through an fnm/nvm that is
+when anything is missing) — `bash packages/kit-tools/bin/bootstrap.sh` installs Node through an fnm/nvm that is
 already present and pnpm through corepack, and never pipes a URL into a shell.
 
 ### 1.2 Dependencies
@@ -101,10 +101,10 @@ credentials into it, not even as comments.
 
 ### 1.4 Database
 ```bash
-pnpm dev:db:up        # pgvector/pgvector:pg17, first free port from :5432 (apps/web/scripts/dev-db.mjs)
+pnpm dev:db:up        # pgvector/pgvector:pg17, first free port from :5432 (packages/kit-tools/bin/dev-db.mjs)
 pnpm dev:db:up --port 5682  # or DEV_DB_PORT=5682: that port, or a clear refusal naming who holds it
 pnpm dev:db:status    # every dev database on this machine, and which one is this checkout's
-pnpm web db:check     # apps/web/scripts/test-db-connection.ts
+pnpm web db:check     # packages/kit-tools/bin/test-db-connection.ts
 pnpm db:migrate       # db-roles --phase=role → migrations → db-roles --phase=grants
 ```
 Verify: `db:up` prints the port it chose; `db:check` prints the server version; `db:migrate` ends
@@ -116,7 +116,7 @@ applies to an empty database; a `✖` names the statement Postgres refused, in t
 applied anywhere — fix it by hand (`.claude/rules/kit/database.md`), then `pnpm db:generate --check`.
 A non-local `DATABASE_URL` skips the check with a note.
 
-**The port is chosen, not fixed.** `dev:db:up` runs `apps/web/scripts/dev-db.mjs`, which gives this
+**The port is chosen, not fixed.** `dev:db:up` runs `packages/kit-tools/bin/dev-db.mjs`, which gives this
 checkout its own compose project, container and port: it keeps the port already in `DATABASE_URL`
 whenever that is still free or still this checkout's. A port somebody CHOSE — `--port <n>`,
 `DEV_DB_PORT=<n>`, or a `.dev.vars` port other than the example's `5432` — is never moved: when
@@ -137,7 +137,7 @@ writes `DATABASE_DRIVER=postgres` there — postgres.js over TCP to the compose 
 running. To run the deployed Neon driver against the same local database, `pnpm dev:db:up --neon`
 also starts a Neon proxy in front of it (per-checkout port from :4444) and writes
 `DATABASE_DRIVER=neon` + `NEON_LOCAL_PROXY`; `pnpm dev:db:up --postgres` switches back and stops the
-proxy. `pnpm bootstrap --driver neon|postgres` sets the same thing. Verify: `pnpm db:check` prints
+proxy. `pnpm bootstrap --driver neon|postgres` sets the same thing. Verify: `pnpm web db:check` prints
 `Connected to … (neon driver)` or `(postgres driver)`.
 
 Why three steps: a policy's `TO rocketflare_app` needs the role
@@ -147,7 +147,7 @@ created `NOLOGIN` and RLS stays inert ([`docs/RLS.md`](docs/RLS.md)).
 **No Docker: use an existing database.** Where Docker is not available (a coding sandbox with a
 Neon branch, a shared dev server), point the bootstrap at the database you already have:
 ```bash
-bash scripts/bootstrap.sh --no-dev --db-url "postgresql://user:pass@ep-x.neon.tech/neondb?sslmode=require"
+bash packages/kit-tools/bin/bootstrap.sh --no-dev --db-url "postgresql://user:pass@ep-x.neon.tech/neondb?sslmode=require"
 ```
 It still runs ten steps. `1/10 toolchain` skips the Docker checks, and `3/10 secrets` writes the URL
 to `DATABASE_URL` in `apps/web/.dev.vars` — and, for a `*.neon.tech` URL, `DATABASE_DRIVER=neon`,
@@ -207,7 +207,7 @@ pnpm seed --feature hotel=off@other-org   # off for the tenant with that slug (r
 ```
 `pnpm seed` creates the tenant `Acme` (`acme`), `owner@` / `admin@` / `member@example.test`, a
 pending invitation for `invited@example.test`, the global admin `admin@rocketflare.local` and one API
-key. The accounts are `devAccounts(domain)` in `apps/web/src/ui/lib/dev-accounts.ts`, over the
+key. The accounts are `devAccounts(domain)` in `packages/kit-ui/src/components/identity/dev-accounts.ts`, over the
 app's `devAccountDomain` in `apps/web/src/brand.ts` (the global admin is `admin@<that domain>`) —
 the same list the login page's **Dev quick login** buttons read, so an app edits its accounts there
 once. The API key
@@ -241,7 +241,7 @@ pnpm dev              # apps/web: wrangler dev :3001 + vite :3000 (strict ports;
 > and change `APP_URL` in `.dev.vars` to the new UI port, because the Worker builds its OAuth
 > redirects, magic links and CORS/CSRF allow-list from it. `DEV_ALLOWED_HOSTS=a.example,b.example`
 > lets Vite answer for extra hostnames (a sandbox preview URL). `pnpm dev`, Vite, the bootstrap and
-> the seed all read these through `scripts/lib/dev-ports.mjs`; `pnpm dev:api` on its own reads only
+> the seed all read these through `packages/kit-tools/src/setup/dev-ports.mjs`; `pnpm web dev:api` on its own reads only
 > the shell. Substitute your ports for 3000/3001 everywhere below; the CLI's default server stays
 > :3001, so pass `--server http://localhost:<DEV_API_PORT>`. `pnpm dev:tunnel` still targets :3000
 > (cfld reads `apps/web/package.json`'s `cfld.port`).
@@ -339,13 +339,16 @@ is the one to watch: two tenants, every cube, disjoint rows.
 `apps/web/tests/config/wrangler-parity.test.ts` passes with the
 placeholder ids still in the tomls — the placeholder check only runs with `REQUIRE_PROVISIONED=1`
 (Part 3). Single web projects: `pnpm web test:api`, `pnpm web test:ui`, `pnpm web test:config`.
+The kit packages' own tests (`packages/<id>/tests/`) run in the same projects: every package's in
+the kit, in an app only the packages it patched or ejected. `pnpm test` prints one line saying
+which; `TEST_SEALED_PACKAGES=<id>[,<id>…]|all` adds sealed ones for one run (`docs/CONCEPTS.md` §13).
 
 ### 1.9 The gate
 ```bash
 pnpm gate
 ```
-Verify: exits 0. This is the pre-commit gate for the whole workspace — lint, typecheck, test,
-build, stopping at the first failure (`--keep-going` runs them all, `pnpm gate --list` shows them)
+Verify: exits 0. This is the pre-commit gate for the whole workspace — `kit:verify` (the
+sealed packages are the release's bytes, `docs/CONCEPTS.md` §13), lint, typecheck, test, build, stopping at the first failure (`--keep-going` runs them all, `pnpm gate --list` shows them)
 — and the one job a copy's CI runs. `typecheck` regenerates
 `apps/web/worker-configuration.d.ts` (commit it if it changed) and `build` produces
 `apps/web/dist/{ui,api}` and `apps/cli/dist/cli.js`. The Worker bundle is large — drizzle-cube's
@@ -364,9 +367,9 @@ For OAuth callbacks, emailed magic links or webhooks against your laptop.
 
 ```bash
 pnpm web cfld setup   # once: picks a Cloudflare zone, stores apps/web/.cfld.json (git-ignored)
-pnpm dev:tunnel       # cfld → :3000; apps/web/scripts/tunnel-dev.mjs passes the URL to wrangler as APP_URL
+pnpm dev:tunnel       # cfld → :3000; packages/kit-tools/bin/tunnel-dev.mjs passes the URL to wrangler as APP_URL
 ```
-Both go through `apps/web/scripts/cfld.mjs`, which needs a `cloudflared` binary. It uses, in cfld's
+Both go through `packages/kit-tools/bin/cfld.mjs`, which needs a `cloudflared` binary. It uses, in cfld's
 own order, `CFLD_CLOUDFLARED` / `CLOUDFLARED_BIN`, then a `cloudflared` on PATH (`brew install
 cloudflared`), then the copy the `cloudflared` npm package manages. When none exists, the first run
 downloads that copy (~38 MB, cloudflared `2026.9.3`; `CLOUDFLARED_VERSION=<tag|latest>` picks
@@ -653,9 +656,10 @@ and doubtful facts sent to a person for review): off until two things are true.
 
 1. **An entity type is registered** — the kit registers none. Add one to a domain's
    `knowledgeEntityTypes` in `defineDomain` (type `<domain id>.<name>`; the header of
-   `apps/web/src/api/services/knowledge/types.ts` shows a type over one of your tables and one
-   with no table), or from a plugin through `ServerPlugin.knowledgeEntityTypes`. `pnpm web test:config` runs `knowledge-entity-types.test.ts`,
-   which refuses a bad registration.
+   `packages/kit-ai/src/knowledge/facts/types.ts` shows a type over one of your tables and one
+   with no table), or from a plugin through `ServerPlugin.knowledgeEntityTypes`. kit-ai's `knowledge-entity-types.test.ts` refuses a bad registration.
+   In an app it runs only once the app owns kit-ai; run it for one pass with
+   `TEST_SEALED_PACKAGES=kit-ai pnpm test config packages/kit-ai/tests/config/knowledge-entity-types.test.ts`.
 2. **The `knowledge-facts` flag is on for the tenant** — default off. As a global admin, open
    **Admin → Feature flags → Knowledge facts** and set it On (every tenant), to Rollout, or force it
    on for one organisation (§2.8).
@@ -801,15 +805,15 @@ membership. Verify (single mode): deactivate a test person in the directory → 
 answers 401 and a magic link lands on `/login?error=blocked`.
 
 Writing one of your own: `/rf-plugin`, or `apps/web/src/plugins/CLAUDE.md` and
-`apps/web/src/plugins/example-feature/` — the vendored reference plugin, which exists to be read
-and then deleted.
+`packages/plugin-example-feature/` (its scaffold in `apps/web/src/plugins/example-feature/`) — the
+vendored reference plugin, a plugin package, which exists to be read and then deleted.
 
 ### 2.8 Feature flags `[ready]` (D30)
 
 Nothing to configure — flags work out of the box. The kit core ships two: `knowledge-facts`
 (default off; §2.5 "Knowledge facts") and `mcp` (environment-gated; §2.10). The inert demo flag (`example-feature`, a nav item, a page
 and a notes API) belongs to the reference PLUGIN of the same name (D31,
-`apps/web/src/plugins/example-feature/`), which is installed by default and safe to delete. As a global admin, open **Admin → Feature flags**: set it to On and the nav item appears; to
+`packages/plugin-example-feature/`), which is installed by default and safe to delete. As a global admin, open **Admin → Feature flags**: set it to On and the nav item appears; to
 Rollout and the percentage decides deterministically; force it on or off for one organisation and
 that beats the percentage either way.
 
@@ -891,7 +895,7 @@ deployed; the CLI is built by CI but not published (publishing it is an app deci
    `email verify <env>` checks the `EMAIL` binding instead (§2.1).
 
 **Recommended: `/rf-provision`** in Claude Code, or `pnpm provision all` by hand
-(`apps/web/scripts/provision.ts`; `pnpm provision --help` lists every phase and flag). It is REST
+(`packages/kit-tools/bin/provision.ts`; `pnpm provision --help` lists every phase and flag). It is REST
 over `fetch` plus `wrangler` and `gh` — no vendor CLIs — idempotent (find-or-create), and every
 phase ends in one `Verify:` line. The four tokens go in `apps/web/.provision.env` (git-ignored,
 mode 0600): run **`pnpm provision tokens`** in your own terminal — it shows where to mint each one,
@@ -959,7 +963,7 @@ what each phase does.
 3. Neon: one project; branches `production` (main) and `staging` — create `staging` **before** the
    first migration, so each branch is migrated with its own password rather than inheriting a
    migrated main (the database's default owner role is kept on both). Record the **direct** and `-pooler` connection strings for each. Under `neon` the
-   Worker gets the pooled one (3.5); under `postgres` Hyperdrive gets the direct host; `apps/web/scripts/migrate.ts` strips `-pooler` itself. Never put these strings in
+   Worker gets the pooled one (3.5); under `postgres` Hyperdrive gets the direct host; `packages/kit-tools/src/database/migrate.ts` strips `-pooler` itself. Never put these strings in
    a file in this repo. Verify: `psql "<direct url>" -c 'select 1'` on both branches.
 
 ### 3.2 Provision Cloudflare resources
@@ -969,15 +973,15 @@ pnpm web provision:cloudflare production --apply
 # tomls already on postgres (Hyperdrive needs the direct host):
 NEON_DATABASE_URL='<staging direct url>' pnpm web provision:cloudflare staging --apply
 ```
-`pnpm web provision:cloudflare` runs `apps/web/scripts/cf-provision.sh` with `apps/web` as its
-working directory (the script also `cd`s there itself, so `bash apps/web/scripts/cf-provision.sh
+`pnpm web provision:cloudflare` runs `packages/kit-tools/bin/cf-provision.sh` with `apps/web` as its
+working directory (the script also `cd`s there itself, so `bash packages/kit-tools/bin/cf-provision.sh
 staging --apply` from the root works too). It creates (or finds, by name) the resources: the KV
 namespace `<APP>_RATE_LIMIT[_STAGING]`, the Queue `<app>-jobs[-staging]`, the R2 bucket
 `<app>-files[-staging]` (the last two are name-referenced — nothing to paste) and, under
 `postgres` only, the Hyperdrive config `<app>-<env>`. Switching the driver (the var and the
 `[[hyperdrive]]` block, in both tomls) is `pnpm provision cloudflare <env> --driver neon|postgres`.
 `--apply` writes the KV (and Hyperdrive) ids into the toml through
-`scripts/provision/patch-toml.ts` (byte-preserving; a DIFFERENT existing id is refused unless
+`packages/kit-tools/src/provision/patch-toml.ts` (byte-preserving; a DIFFERENT existing id is refused unless
 `--force`); without it the script prints the ids and a `sed` line to run yourself. The Workflow
 (`[[workflows]]` `AGENT_RUN_WORKFLOW`), the Workers AI binding (`[ai]`) and the DO need no create
 step — `wrangler deploy` registers them — but the Workflow `name` is account-scoped: staging MUST be

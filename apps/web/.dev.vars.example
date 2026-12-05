@@ -19,14 +19,14 @@ APP_URL=http://localhost:3000
 # APP_FAVICON_URL=/brand/favicon.svg
 # APP_SLUG is the app's `src/brand.ts` `slug`, never set here: the jobs queue the consumer takes
 # (`<slug>-jobs`, the tomls' queue names) and the prefix of new API keys (`<snake>_`) derive from it.
-# Dev ports (scripts/lib/dev-ports.mjs), for a machine where :3000/:3001 are taken (a Cloudflare
+# Dev ports (packages/kit-tools/src/setup/dev-ports.mjs), for a machine where :3000/:3001 are taken (a Cloudflare
 # Sandbox holds :3000). The shell wins over this file; unset means 3000 (Vite) / 3001 (wrangler).
 # `pnpm dev`, Vite, the bootstrap and the seed read them; `pnpm dev:api` alone reads only the shell.
 # DEV_UI_PORT=3000
 # DEV_API_PORT=3001
 # Extra hostnames Vite answers for, comma-separated (a sandbox preview URL's host).
 # DEV_ALLOWED_HOSTS=
-# Workers AI locally (scripts/lib/dev-ai.mjs): `wrangler dev` proxies the [ai] binding to Cloudflare,
+# Workers AI locally (packages/kit-tools/src/setup/dev-ai.mjs): `wrangler dev` proxies the [ai] binding to Cloudflare,
 # which needs `wrangler login`. `off` runs every local wrangler dev from a generated, git-ignored
 # copy of wrangler.toml without [ai] — the tracked tomls never change. The shell wins over this
 # file. `pnpm bootstrap --offline` writes it, `--online` sets it back to `on`.
@@ -38,7 +38,7 @@ APP_URL=http://localhost:3000
 DATABASE_DRIVER=postgres
 # Owner connection string for local Postgres (docker-compose.dev.yml). Deployed, the Worker reads
 # the DATABASE_URL secret (neon) or the HYPERDRIVE binding (postgres); this is the local one, and
-# what scripts/migrate.ts, db-roles.ts, seed.ts and drizzle-kit use.
+# what packages/kit-tools/src/database/migrate.ts, db-roles.ts, seed.ts and drizzle-kit use.
 DATABASE_URL=postgresql://rocketflare:rocketflare_pass@localhost:5432/rocketflare_dev
 # The local Neon proxy (only with DATABASE_DRIVER=neon; written by `pnpm dev:db:up --neon`).
 NEON_LOCAL_PROXY=
@@ -155,5 +155,5 @@ OTEL_EXPORTER_OTLP_HEADERS=
 OBSERVABILITY_TRACE_URL=
 
 # --- RLS (see docs/RLS.md) — leave as-is unless running the enforce spike ---------------
-# App-role credential for scripts/db-roles.ts; username must equal APP_ROLE in src/db/schema/rls.ts
+# App-role credential for packages/kit-tools/src/database/db-roles.ts; username must equal APP_ROLE in src/db/schema/rls.ts
 APP_DATABASE_URL=

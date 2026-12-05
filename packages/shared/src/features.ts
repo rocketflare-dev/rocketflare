@@ -29,7 +29,7 @@ export {
   setTenantOverrideRequestSchema,
   type UpdateFeatureFlagRequest,
   updateFeatureFlagRequestSchema,
-} from './kit/features'
+} from '@rocketflare/kit-contracts/registry/features'
 
 /**
  * Core flags plus every unit's (`FEATURE_FLAGS`), their keys, `isFeatureName`, and

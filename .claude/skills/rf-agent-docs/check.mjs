@@ -334,7 +334,7 @@ function checkReferences(skillDirs) {
 
 /**
  * In a copy (`app` set in `.rocketflare.json`), the package.json scripts the rename removed with
- * the kit-only files (`kitOnlyScripts`, recorded by `scripts/rename.mjs`): `pnpm kit:release` and
+ * the kit-only files (`kitOnlyScripts`, recorded by `packages/kit-tools/bin/rename.mjs`): `pnpm kit:release` and
  * `pnpm web test:kit-only` are named by kit text that stays true of the kit ("in the kit repository
  * only"), so a missing one is expected there, not a stale reference. In the kit, an empty set.
  */

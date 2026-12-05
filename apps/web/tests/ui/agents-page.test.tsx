@@ -2,19 +2,20 @@
  * `/agents`: the registry renders with the exclusive badge; a 202 `deduplicated` answer
  * toasts and opens the existing run; a 503 `agent_runs_not_configured` renders the explanatory
  * empty state instead of a toast; the runs table shows status, agent and filters. The agent is the
- * test fixture (`tests/helpers/fixture-agents.ts`) with a schema-generated form; the example
+ * test fixture (`packages/kit-testkit/src/fixtures/fixture-agents.ts`) with a schema-generated form; the example
  * agent's own hand-written form is tested in that example's own file.
  */
+
+import { FIXTURE_AGENT } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
+import { useToastStore } from '@rocketflare/kit-ui/components/shared'
+import { STACK_HIDE, STACK_ROW, STACK_TABLE } from '@rocketflare/kit-ui/styles/stacked-table'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { useToastStore } from '@/ui/components/shared/Toast'
-import { STACK_HIDE, STACK_ROW, STACK_TABLE } from '@/ui/lib/stacked-table'
 import AgentPage from '@/ui/pages/agents/AgentPage'
 import AgentsPage from '@/ui/pages/agents/AgentsPage'
 import AllRunsPage from '@/ui/pages/agents/AllRunsPage'
 import RunPage from '@/ui/pages/agents/RunPage'
-import { FIXTURE_AGENT } from '../helpers/fixture-agents'
 import {
   errorResponse,
   IDS,
@@ -27,7 +28,9 @@ import {
 } from './helpers/renderWithProviders'
 
 vi.mock('@rocketflare/shared/plugins', async importOriginal =>
-  (await import('../helpers/fixture-agents')).withFixtureShared(await importOriginal())
+  (await import('@rocketflare/kit-testkit/fixtures/fixture-agents')).withFixtureShared(
+    await importOriginal()
+  )
 )
 
 const now = '2025-06-01T00:00:00Z'

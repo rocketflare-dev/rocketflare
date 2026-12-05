@@ -7,24 +7,32 @@
  * The app's own file, not the test kit's: it builds the app (`createApp`) over another unit list,
  * which only the app can import.
  */
-import type { RolesImplementation } from '@testkit/conformance/roles'
-import type { Hono } from 'hono'
-import { createApp } from '@/api/index'
-import { createKitCoreUnit } from '@/api/kit-unit'
-import type { AppEnv } from '@/api/types'
-import { type CoreUnit, KIT_UNIT_IDS } from '@/api/units'
-import { type RoleMatrix, roleContractsOf, roleMatrixOf } from '@/permissions'
+
+import type { AppEnv } from '@rocketflare/kit-core/http/types'
+import { type RoleMatrix, roleContractsOf } from '@rocketflare/kit-core/permissions/roles'
+import { createKitCoreUnit } from '@rocketflare/kit-core/unit'
+import { type CoreUnit, KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import {
   createTestSession,
   createTestTenant,
   createTestUser,
   linkUserToTenant,
   sessionCookieHeader,
-} from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { testHost } from '../helpers/entry-points'
-import { request } from '../helpers/request'
-import { createTestEnv } from '../mocks/bindings'
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { createTestEnv } from '@rocketflare/kit-testkit/fixtures/bindings'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { request } from '@rocketflare/kit-testkit/fixtures/request'
+import type { RolesImplementation } from '@testkit/conformance/roles'
+import type { Hono } from 'hono'
+import { createApp } from '@/api/index'
+
+/** Kit-core's unit in `units`: the one that carries the role matrix. */
+const coreUnitOf = (units: readonly CoreUnit[]) => {
+  const core = units.find(u => u.kind === 'kit' && u.id === KIT_UNIT_IDS.core)
+  if (!core) throw new Error('the unit list has no kit-core unit')
+  return core
+}
 
 export function rolesImplementation(
   name: string,
@@ -46,7 +54,9 @@ export function rolesImplementation(
   return {
     name,
     units: () => host().units,
-    roles: () => (matrix ? roleContractsOf(roleMatrixOf(host().units)) : testHost.contracts.roles),
+    // The rebuilt core unit carries the matrix, checked as the app's composition checks its own.
+    roles: () =>
+      matrix ? roleContractsOf(coreUnitOf(host().units).roles) : testHost.contracts.roles,
     database: {
       db,
       organisation: async () => (await createTestTenant(db)).id,

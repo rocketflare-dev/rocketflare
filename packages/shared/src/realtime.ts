@@ -17,7 +17,7 @@ export {
   UNIT_ENTITY_MAX,
   UNIT_ENTITY_RE,
   unitEntityProblem,
-} from './kit/realtime'
+} from '@rocketflare/kit-contracts/registry/realtime'
 
 /**
  * Event type → query-key roots to invalidate (core's, with every unit's `realtimeRoots` added to

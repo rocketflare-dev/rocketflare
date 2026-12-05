@@ -21,7 +21,7 @@ looking things up mid-run.
 One line per thing a plugin actually does, and the single name that does it. Hand-written (no
 extraction can know that "restrict a row to groups" means `sharedWithMyGroups`) and checked: every
 `Use` must be a member of its `From` entry in `docs/plugin-surface.json`
-(`apps/web/tests/kit-only/plugin-surface.test.ts`), so a name here is a name you can import today.
+(`packages/kit-tools/tests/config/plugin-surface.test.ts`), so a name here is a name you can import today.
 A dotted name is a member of a context type (`RequestCtx.guard` is `ctx.guard(…)`). For a
 signature, read the entry file (`docs/plugin-api.md` lists them).
 
@@ -33,6 +33,8 @@ signature, read the entry file (`docs/plugin-api.md` lists them).
 | Check what a row-level reader may see | `RequestCtx.scope` | `@/plugins/api` |
 | Check whether this deployment ships a surface | `hasFeature` | `@/plugins/api` |
 | Gate a whole mount on a feature flag | `requireFeature` | `@/plugins/api` |
+| Attach the scaffold's routes to the engine | `withRoutes` | `@/plugins/api` |
+| Attach the scaffold's pages and nav to the engine's UI half | `withPages` | `@/plugins/api/ui-wiring` |
 | Read a `:id` parameter safely | `RequestCtx.uuid` | `@/plugins/api` |
 | Answer a paginated list | `RequestCtx.page` | `@/plugins/api` |
 | Fail with the shared error envelope | `RequestCtx.notFound` | `@/plugins/api` |
@@ -68,8 +70,8 @@ signature, read the entry file (`docs/plugin-api.md` lists them).
 | Read or write who may see a row | `RequestCtx.visibility` | `@/plugins/api` |
 | Read the reader’s groups and their types | `RequestCtx.groups` | `@/plugins/api` |
 | Escape a handler with a snapshot | `RequestCtx.detached` | `@/plugins/api` |
-| Read what other plugins contributed | `extensions` | `@/plugins/api/peers` |
-| Hand a library the whole schema | `allTables` | `@/plugins/api/peers` |
+| Read what other plugins contributed (deprecated: `extensions(ctx, key)` from `@rocketflare/kit-sdk/units`) | `extensions` | `@/plugins/api/peers` |
+| Hand a library the whole schema (deprecated: `allTables(ctx.db)` from `@rocketflare/kit-sdk/db`) | `allTables` | `@/plugins/api/peers` |
 | Declare a tenant-scoped table | `tenantRef` | `@/db/schema/kit` |
 | Give a table its RLS policy | `tenantIsolation` | `@/db/schema/kit` |
 | Add a nav item and a route | `UiPlugin` | `@/plugins/types` |
@@ -84,6 +86,19 @@ signature, read the entry file (`docs/plugin-api.md` lists them).
 | Build a fake request context | `makeRequestCtx` | `@testkit/unit` |
 | Assert only your own entries in a shared registry | `expectOwnContributions` | `@testkit/unit` |
 
+**Members the app writes have kit-sdk forms; call those.** A plugin is moving to a sealed package
+that imports no app file, so the members of `@/plugins/api` (and `peers`, `ui`) the APP defines
+are deprecated in favour of forms in `@rocketflare/kit-sdk/<subpath>` that take the context:
+`toolCtx`, `agentCtx`, `chatModelAvailable`, `listAgents(ctx)`, `listBindableAgents(ctx, event)`
+(`/ai`); `publicCtx`, `memberCan` (`/public`); `identityFor`, `provisionFor` (`/identity`); the
+knowledge writes and `searchKnowledge` (`/knowledge`); `extensions(ctx, key)`,
+`extensionSources(ctx, key)` (`/units`); `allTables(ctx.db)` (`/db`);
+`stepRealtime(ctx.platform.realtime)` (`/realtime-step`); `useUiExtensions`,
+`useUiExtensionSources`, `useNavigationEntries` (`/ui-kit`). `pnpm plugin check` warns
+`app-written` for each old one still imported, naming its form. The forms refuse a context a test
+assembled by hand without `platform`, `units` and `contracts`: build it with `@testkit/unit`.
+`workflowCtx` stays the app's (a Workflow class is built outside any context).
+
 ## Exit codes (`pnpm plugin --help` is authoritative)
 
 | Code | Meaning | What it usually is |
@@ -96,11 +111,12 @@ signature, read the entry file (`docs/plugin-api.md` lists them).
 | 5 | no `rocketflare-plugin.json` at the SOURCE | the path or repo is not a plugin. That is the filename at a plugin REPOSITORY's root; the copy inside a host is `plugin.json` |
 | 6 | a requirement is unmet | the `minKit` floor, `requires.surfaces`, `requires.plugins`, or a symbol its `uses` names that this kit's ledger does not carry. **Nothing is written** |
 | 7 | the target path exists | most often "plugin '<id>' is already installed — `pnpm plugin upgrade <id>` moves it forward" |
+| 8 | applied, but the plugin fails `plugin check <id>` (`add`, `upgrade`) | the files are written; fix what the check names. Another plugin's failures are counted in its scope line and never set this code |
 
 ## The catalogue — `plugin list --available`
 
 What can be installed, read live: `pnpm plugin list --available [--json]` mirrors each published
-repository (`PLUGIN_CATALOGUES` in `scripts/lib/plugin-lib.mjs` — the first-party
+repository (`PLUGIN_CATALOGUES` in `packages/kit-tools/src/plugins/internal/plugin-lib.mjs` — the first-party
 `rocketflare-dev/rocketflare-plugins`, then `rocketflare-dev/rocketflare-commercial-plugins`)
 through the same `.upgrade/plugins/` mirror `add` uses, ALWAYS fetching, and reads every plugin
 of its newest lockstep `X.Y.Z` tag, then each plugin whose own `<id>-vX.Y.Z` tag is at least as
@@ -127,8 +143,10 @@ looks for at the source, and what exit 5 is about. `plugin.json` is the name it 
 at `apps/web/src/plugins/<id>/plugin.json`, and that copy is the surface's **anchor**: presence is
 `existsSync` on it, so deleting the directory IS uninstalling and there is no bookkeeping to drift.
 **Every `pnpm plugin check` finding about a manifest names the in-tree `plugin.json`**, because that
-is the file to edit; `pnpm plugin export` writes the other name back out. The kit's own reference
-plugin is the worked example — `apps/web/src/plugins/example-feature/plugin.json`:
+is the file to edit; `pnpm plugin export` writes the other name back out. A tree plugin's
+manifest, as the kit's reference plugin had it before it became a package (a plugin package's
+`plugin.json` drops `subdir`, `anchor`, `paths`, `registries` and `entries`, and adds `package` and
+`scaffold`: `packages/plugin-example-feature/plugin.json` is the worked example):
 
 ```json
 {
@@ -191,17 +209,19 @@ Field notes, in the order they bite:
   difference — every symbol `uses` names that the ledger does not carry fails the install, naming
   the symbol and the import that replaces it. A hand-written `uses` is a claim rather than a
   measurement, which is the failure mode all of this replaced.
-- **`hashes`** sits beside `uses` and is derived with it: `{ "<entry>#<name>": "<hash>" }`, the kit's
-  row hash at export of every symbol in `uses` and of every type those reach (the kit's
-  `docs/ledger/plugin-entries.json`). `plugin add` and `plugin check` compare it with the installing
-  kit's rows: a used row that is gone is an error; a changed hash is a WARNING naming the symbol and
-  what changed under it (whether a change is compatible is the kit release's to declare). Written
-  only where that ledger exists (the kit and a plugin repository's kit checkout); a copy has none,
-  and there everything is checked by name. A manifest without `hashes` (every release exported
-  before it) is checked by name, as before. An older kit ignores the key.
+- **`hashes`** sits beside `uses` and is derived with it: `{ "<entry>#<name>": "<hash>" }`, the
+  signature hash at export of every symbol in `uses` and of every type those reach, from the kit's
+  API table (`packages/kit-tools/api.json`, shipped in every app); **`hashesFrom`** is the kit
+  release that table belongs to. `plugin add`, `upgrade`, `check` and `list` compare them with the
+  installing kit's table: a removed or missing member refuses `add`/`upgrade` (no flag overrides)
+  and fails `check`; a member whose own signature changed refuses `add`/`upgrade` unless named in
+  `--accept-changed=<entry>#<name>[,…]` (the refusal prints the exact flag; a bare flag is refused;
+  whether a change is compatible is the kit release's to declare) and warns at `check`; a changed type it only reaches, a deprecated member and an unrecorded hash warn. A
+  manifest without `hashes` (every release exported before them) is checked by name, with one line
+  telling its author to run `pnpm plugin export`. An older kit ignores both keys.
 - **`requires.kit` and `requires.pluginApi` are gone**, and a manifest still carrying either fails
   LOUDLY naming the replacement rather than being ignored. Both were predictions about kits that did
-  not exist yet, and both went stale (`docs/CONCEPTS.md` §16, decision 5c).
+  not exist yet, and both went stale (`docs/CONCEPTS.md` §16).
 - **`repo` is required** and `subdir` optional — a plugin you cannot fetch again cannot be upgraded.
   `repo` equal to the kit's own repository with an empty `subdir` means **vendored**: `upgrade`
   defers to `pnpm kit:upgrade` and `minKit` is not checked at all, because the same release cut
@@ -209,8 +229,9 @@ Field notes, in the order they bite:
 - **`anchor`** is the path the manifest is copied to inside a host, and that copy is written by
   `pnpm plugin add` from the source manifest. **Do not hand-edit it**: a plugin's version exists
   once, which is what stops an anchor left behind failing every install of a correct release.
-- **`registries`** are the six host barrels, listed so `pnpm kit:upgrade` can flag a kit change to
-  one of them as `touches-plugin-registry` — the kit CAN move ground under a plugin.
+- **`registries`** are the six host barrels the plugin writes a line into. A plugin release's
+  note names the ones it touches (`touches_registries`), and `pnpm plugin upgrade` says to re-check
+  those lines.
 - **`dependencies`** are installed into the HOST's packages (`pnpm --dir apps/web add …`). A plugin
   ships no `package.json` of its own into a host.
 - **`bindings[]`** is `{ type, binding, name?, consumer?, className?, storage? }`, and `type` is one
@@ -240,7 +261,7 @@ Field notes, in the order they bite:
   `dependencies` keys as plain paths inside the repository, nothing under
   `.git/` and nothing through a symlink. The add plan prints the anchor
 - **`dev`** is the plugin's dev wiring, read from the manifest by the kit at start-up
-  (`scripts/lib/plugin-dev.mjs`, `docs/CONCEPTS.md` §16) — nothing is written into a kit file:
+  (`packages/kit-tools/src/plugins/plugin-dev.mjs`, `docs/CONCEPTS.md` §16) — nothing is written into a kit file:
   `proxy` (Vite dev-proxy prefixes; `apiPrefixes` are proxied anyway), `aliases` (`{ name: path
   inside the plugin }`), `siteHosts` (the `*.localhost` catch-all, last), `processes`
   (`{ name, color?, dev?, build? }`, each `[bin, ...args]` run from `apps/web`, `<pluginDir>` for
@@ -311,6 +332,9 @@ A manifest may list `"appOwned"` paths inside `paths`: `upgrade` leaves them alo
 ## What `check` verifies
 
 One `✖` line per failure and exit 1 on any; silence plus `✔ n plugin(s) check out` otherwise.
+`check <id>` shows that plugin's lines and exits on them alone (`✔ <id> checks out`): every plugin
+is still read, so a collision is in scope for both sides, and a closing `(scoped to <id>; …)` line
+counts the failures and warnings of the other plugins. `--json` adds `scope: { plugin, otherFindings }`.
 **Every finding is `<file>:<line> <what is wrong> — <the exact change>`** — the line number only
 where the complaint is AT a place in a file, never fabricated. Per installed plugin:
 
@@ -460,7 +484,7 @@ refusals as `dependencyClashes`. Re-running at the same version writes nothing.
 ## Where an install is recorded
 
 A `kind: 'plugin'` **surface** carrying `source: { repo, subdir, version, commit }`, `installedAt`,
-`requires` and `history[]` — so §13's upgrade machinery covers it for free. Two files:
+`requires` and `history[]`, which `pnpm plugin upgrade` reads (`docs/CONCEPTS.md` §16). Two files:
 
 - **`.rocketflare.json`** — an app, committed, so the team and CI see it.
 - **`.rocketflare.local.json`** — the git-ignored **sidecar**, used with `--local` and always inside
@@ -469,12 +493,12 @@ A `kind: 'plugin'` **surface** carrying `source: { repo, subdir, version, commit
   into every copy made from that commit. `pnpm plugin list` marks a sidecar install `(local)`.
 
 Readers see the merged view and should not care which file a surface came from; only a writer
-chooses, and `readManifest()` (`scripts/lib/manifest.mjs`) is the one kit-vs-app predicate.
+chooses, and `readManifest()` (`packages/kit-tools/src/repository/internal/manifest.mjs`) is the one kit-vs-app predicate.
 
 ## `defaultPlugins`
 
 `.rocketflare.json` carries a top-level `defaultPlugins` array — the plugins a **fresh clone**
-installs before the app is first run. `scripts/bootstrap.mjs`'s `plugins` step reads it, skips every
+installs before the app is first run. `packages/kit-tools/bin/bootstrap.mjs`'s `plugins` step reads it, skips every
 id already installed, runs `pnpm plugin add <repo> --apply` for the rest, then `pnpm db:generate`
 and `pnpm db:migrate` once. `pnpm bootstrap --no-plugins` skips the step. The kit's own list is
 EMPTY — analytics is opt-in (`/rf-plugin add analytics`) — and an app lists the plugins its own
@@ -491,7 +515,7 @@ rename deletes the file.
 ## Public mounts — the host's guard
 
 `ServerPlugin.publicMounts` entries are `['/api/hooks/<id>/…', router, options?]`. The host
-(`apps/web/src/api/middleware/public-mounts.ts`) wraps each in a per-IP KV rate limit — a bucket
+(`packages/kit-core/src/http/middleware/public-mounts.ts`) wraps each in a per-IP KV rate limit — a bucket
 named after the prefix, default 120 requests / 60 s, a no-op without `RATE_LIMIT_KV` — and the 1 MB
 body cap. `options` changes either: `{ rateLimit: { max, windowSeconds } | false, bodyLimitBytes }`.
 `false` is for a sender with fixed IPs that batches, whose signature is the gate; `bodyLimitBytes`
@@ -502,13 +526,13 @@ public mount outside the plugin's own `/api/hooks/<id>` and any authed mount und
 ## Identity and SSO
 
 The contract is in `apps/web/src/plugins/CLAUDE.md` (never write a session; prove the tenant first;
-`linkByEmail` only for a proved domain). The semantics, from `apps/web/src/plugins/api/identity.ts`:
+`linkByEmail` only for a proved domain). The semantics, from `packages/kit-sdk/src/identity.ts`:
 
 - **`identityFor(c, '<id>').signIn({ subject, email, emailVerified, name, tenantId?, role? })`**,
   returned from a public handler that has PROVED a person (a verified SAML assertion, an
   id_token). The kit links the identity under provider `plugin:<id>` — the plugin namespaces
   `subject` itself, `<connection>|<nameId>` — admits, upserts an `idp` membership (`source =
-  'idp'`, through `upsertIdpMembership` in `services/idp-tenancy.ts`, shared with the OIDC
+  'idp'`, through `upsertIdpMembership` in `packages/kit-core/src/identity/idp/internal/idp-tenancy.ts`, shared with the OIDC
   reconcile), mints the session and answers the redirect, refusals included. A subject with no
   link needs `linkByEmail: true` (proved domain) to attach to an existing account or create a new
   one, else `account_exists` in both cases; a `BOOTSTRAP_ADMIN_EMAILS` address is refused always.
@@ -544,12 +568,12 @@ The contract is in `apps/web/src/plugins/CLAUDE.md` (never write a session; prov
   `ssoAllows(decision, 'core' | { pluginId, connectionId? })`; a refusal is a redirect to
   `ssoRequiredLoginPath(decision, { returnUrl })`, or 403 `sso_required` + `details.method` for a
   JSON route. Pass every address the sign-in involves (asserted and account). The kit's own flows
-  (`api/auth/*-sign-in.ts`) take this as an `SsoCheck` the route binds.
+  (`packages/kit-core/src/identity/sign-in/*-sign-in.ts`) take this as an `SsoCheck` the route binds.
 
 Worked examples: `apps/web/src/plugins/example-feature/api/sso.ts` (dev-only) and
-`services/sso-policy.ts`; `tests/api/identity.test.ts` under that plugin drives `provisionFor`.
+`packages/plugin-example-feature/src/services/sso-policy.ts`; that plugin's `packages/plugin-example-feature/tests/api/identity.test.ts` drives `provisionFor`.
 
-## Events and agent triggers — "start an agent when X happens" (D42)
+## Events and agent triggers — "start an agent when X happens"
 
 A plugin that wants others to react to something it does DECLARES an event and emits it; it never
 calls another plugin, and never starts an agent it does not own by key from a request.
@@ -565,10 +589,10 @@ calls another plugin, and never starts an agent it does not own by key from a re
   input })]` — no handler needed.
 - **A picker** ("On submit, start …"): the agent opts in with `bindable: [eventBinding(event,
   { input })]`; the editor lists choices from `GET /api/agents/bindable?event=` (or
-  `listBindableAgents`); the emitting plugin's own handler reads the STORED choice and calls
+  `listBindableAgents(ctx, event)` from `@rocketflare/kit-sdk/ai`); the emitting plugin's own handler reads the STORED choice and calls
   `eventCtx(ctx).startBoundAgent(key)`, which re-checks the opt-in (403 `agent_not_bindable`).
 - **Test** with `deliverEvents(env, db)` from `@testkit/integration` after the emitting request.
-  Worked example: `apps/web/src/plugins/example-feature/events/` and `agents/note-stats.ts`.
+  Worked example: `packages/plugin-example-feature/src/events/` and `src/agents/note-stats.ts`.
 
 ## Two things nothing else will catch
 

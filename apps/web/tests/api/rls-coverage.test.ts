@@ -1,18 +1,20 @@
 /**
  * RLS coverage, catalog-driven: every table with a `tenant_id` column carries a policy, the
  * set of policies in Postgres equals the set the schema declares, the unpolicied tables are exactly
- * `RLS_EXCLUDED_TABLES`, and the revoked tables grant NOTHING to the app role. Runs in `off` mode:
+ * `RLS_EXCLUDED_TABLES`, the platform-read tables are exactly those the composed units declare
+ * (`platformReadTables`), and the revoked tables grant NOTHING to the app role. Runs in `off` mode:
  * the policies exist and are inert (owner connection bypasses them); the role cannot bypass RLS.
  */
 
+import { rows as resultRows } from '@rocketflare/kit-core/db/client'
+import { APP_ROLE, RLS_EXCLUDED_TABLES, RLS_REVOKED_TABLES } from '@rocketflare/kit-core/schema'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { sql } from 'drizzle-orm'
 import { getTableConfig, PgTable } from 'drizzle-orm/pg-core'
 import { describe, expect, it } from 'vitest'
-import { rows as resultRows } from '@/db/client'
 import * as schema from '@/db/schema'
-import { APP_ROLE, RLS_EXCLUDED_TABLES, RLS_REVOKED_TABLES } from '@/db/schema/rls'
 import { serverPlugins } from '@/plugins/server'
-import { setupTestDatabase } from '../helpers/db'
 
 const db = setupTestDatabase()
 
@@ -54,7 +56,9 @@ describe('row-level security coverage', () => {
     const tenantTables = await rows<{ name: string }>(sql`
       SELECT table_name::text AS name FROM information_schema.columns
       WHERE table_schema = 'public' AND column_name = 'tenant_id'`)
-    expect(tenantTables.length).toBeGreaterThan(0)
+    // A floor, not a count: 47 kit and example tables carried a tenant_id when it was set, and a
+    // copy that removed the examples keeps well over 30. Fewer means the schema lost a slice.
+    expect(tenantTables.length).toBeGreaterThan(30)
     const policies = await rows<{ tablename: string; policyname: string }>(sql`
       SELECT tablename::text, policyname::text FROM pg_policies WHERE schemaname = 'public'`)
     const rls = await rows<{ relname: string; relrowsecurity: boolean }>(sql`
@@ -93,7 +97,7 @@ describe('row-level security coverage', () => {
     }
   })
 
-  it('platform read policies are SELECT-only on a null tenant, paired with tenant isolation, on exactly documents and chunks', async () => {
+  it('platform read policies are SELECT-only on a null tenant, paired with tenant isolation, on exactly the tables the composed units declare', async () => {
     const platform = await rows<{
       tablename: string
       policyname: string
@@ -103,8 +107,10 @@ describe('row-level security coverage', () => {
     }>(sql`
       SELECT tablename::text, policyname::text, cmd::text, qual::text, with_check::text
       FROM pg_policies WHERE schemaname = 'public' AND policyname LIKE '%\\_platform\\_read'`)
-    // A new platform-readable table is a design decision (readable by EVERY tenant), not a refactor.
-    expect(platform.map(p => p.tablename).sort()).toEqual(['chunks', 'documents'])
+    // A new platform-readable table is a design decision (readable by EVERY tenant), not a refactor:
+    // its unit declares it (`platformReadTables`), and the live policies are exactly those.
+    const declaredPlatform = testHost.units.flatMap(u => u.platformReadTables ?? [])
+    expect(platform.map(p => p.tablename).sort()).toEqual([...declaredPlatform].sort())
     const isolation = await rows<{ tablename: string; cmd: string }>(sql`
       SELECT tablename::text, cmd::text FROM pg_policies
       WHERE schemaname = 'public' AND policyname LIKE '%\\_tenant\\_isolation'`)

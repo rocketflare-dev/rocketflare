@@ -28,26 +28,26 @@ A run's settle is now the kit event `kit.agent-run.settled`, so a trigger starts
 ## How to apply
 
 - Take the kit's `packages/shared/src/kit/realtime.ts`, `packages/shared/src/realtime.ts`, `packages/shared/src/kit/agents.ts`, `packages/shared/src/ai/agents.ts` and `packages/shared/src/plugins/api.ts`.
-- Take the kit's `apps/web/src/db/schema/agent-runs.ts`, then run `pnpm db:generate` and `pnpm db:migrate` (a copy generates its own migration; never copy the kit's numbered file).
-- Take the kit's `apps/web/src/api/services/agents/subject.ts` (new) and its changes to `runs.ts`, `run-reads.ts`, `run-actions.ts`, `runtime.ts`, `children.ts`, `definition.ts`, `replay.ts` and `hitl.ts` (`runAdmins` is exported) in that folder, plus `apps/web/src/api/services/realtime.ts`, `apps/web/src/plugins/api/ai.ts` and `apps/web/src/plugins/api/agent-runs.ts`.
+- Take the kit's `packages/kit-agents/src/runs/tables/agent-runs.ts`, then run `pnpm db:generate` and `pnpm db:migrate` (a copy generates its own migration; never copy the kit's numbered file).
+- Take the kit's `packages/kit-agents/src/runs/internal/subject.ts` (new) and its changes to `runs.ts`, `run-reads.ts`, `run-actions.ts`, `runtime.ts`, `children.ts`, `definition.ts`, `replay.ts` and `hitl.ts` (`runAdmins` is exported) in that folder, plus `packages/kit-core/src/realtime/internal/realtime.ts`, `packages/kit-sdk/src/ai.ts` and `packages/kit-sdk/src/agent-runs.ts`.
 - A copy that rewrote `apps/web/src/api/routes/agents.ts` passes the request's `subject` on to `startRun`.
-- Take the kit's `apps/web/src/api/services/agents/settled.ts` (new), `triggers.ts`, and `apps/web/src/api/services/events/{registry,emit,subscribers,types}.ts`.
-- Take the kit's `apps/web/src/api/workflows/agent-run-body.ts` and `agent-run.ts`. A copy that calls `runAgentRun` itself passes `units` (its host's `units`, or `[]` to announce to nobody); one that calls `createAgentRunWorkflow` with its own host object adds `units` to it.
-- Take the kit's `apps/web/tests/helpers/plugins.ts` (`eventDeclarationIssues` accepts the kit's events).
+- Take the kit's `packages/kit-agents/src/runs/internal/settled.ts` (new), `triggers.ts`, and `apps/web/src/api/services/events/{registry,emit,subscribers,types}.ts`.
+- Take the kit's `packages/kit-agents/src/runtime/internal/agent-run-body.ts` and `agent-run.ts`. A copy that calls `runAgentRun` itself passes `units` (its host's `units`, or `[]` to announce to nobody); one that calls `createAgentRunWorkflow` with its own host object adds `units` to it.
+- Take the kit's `packages/kit-testkit/src/fixtures/plugins.ts` (`eventDeclarationIssues` accepts the kit's events).
 - A copy whose own code emitted a name starting `kit.` renames it into its unit's namespace: such an emit is now refused.
-- Take the kit's `apps/cli/src/commands/agents.ts` and the two `--subject` options in `apps/cli/src/cli.ts`.
+- Take the kit's `packages/kit-cli/src/commands/agents.ts` and the two `--subject` options in `apps/cli/src/cli.ts`.
 - A copy that kept the example sales domain takes `apps/web/src/example-sales/` (`server/qualify-agent.ts`, `server/lead-follow-up-agent.ts`, `index.ts`), `packages/shared/src/example-sales/index.ts` and `apps/web/tests/example-sales/`.
-- Take the kit's `apps/web/tests/helpers/agent-runs.ts` and `apps/web/tests/helpers/plugins.ts` (the query-key root check now reads `unitEntityProblem`).
+- Take the kit's `packages/kit-testkit/src/internal/agent-runs.ts` and `packages/kit-testkit/src/fixtures/plugins.ts` (the query-key root check now reads `unitEntityProblem`).
 
 ## Conflicts to expect
 
-- `apps/web/src/api/services/agents/runs.ts` → the `nudgeSubject` lines sit beside each `nudgeRun` → keep both the copy's edits and the kit's lines.
+- `packages/kit-agents/src/runs/internal/runs.ts` → the `nudgeSubject` lines sit beside each `nudgeRun` → keep both the copy's edits and the kit's lines.
 - A copy's own fixture that builds an `agent_runs` row by hand → it needs `subjectType: null, subjectId: null` → add them.
 - A copy's test that drives `runAgentRun` directly, or builds a host for `createAgentRunWorkflow` → `units` is required → pass `host.units`.
 - A copy's test pinning the subscriber list or the agent keys → the example sales follow-up adds `trigger:example-sales.lead-follow-up:0` and `example-sales.lead-follow-up` → add them.
 
 ## Verify
 
-- `pnpm test api apps/web/tests/api/agent-run-subject.test.ts apps/web/tests/api/agent-run-settled.test.ts` passes.
+- `pnpm test api packages/kit-agents/tests/api/agent-run-subject.test.ts packages/kit-agents/tests/api/agent-run-settled.test.ts` passes.
 - `pnpm test api apps/web/tests/example-sales/api/example-sales.test.ts` passes where the example is kept.
 - `pnpm gate` passes.

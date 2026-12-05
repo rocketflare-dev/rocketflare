@@ -1,0 +1,54 @@
+{
+  "name": "@rocketflare/kit-cli",
+  "version": "0.52.3",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./cli-names": "./src/cli-names.ts",
+    "./commands/activity": "./src/commands/activity.ts",
+    "./commands/agents": "./src/commands/agents.ts",
+    "./commands/agents-audit": "./src/commands/agents-audit.ts",
+    "./commands/config": "./src/commands/config.ts",
+    "./commands/docs": "./src/commands/docs.ts",
+    "./commands/evals": "./src/commands/evals.ts",
+    "./commands/facts": "./src/commands/facts.ts",
+    "./commands/features": "./src/commands/features.ts",
+    "./commands/feedback": "./src/commands/feedback.ts",
+    "./commands/groups": "./src/commands/groups.ts",
+    "./commands/keys": "./src/commands/keys.ts",
+    "./commands/login": "./src/commands/login.ts",
+    "./commands/logout": "./src/commands/logout.ts",
+    "./commands/members": "./src/commands/members.ts",
+    "./commands/status": "./src/commands/status.ts",
+    "./commands/traces": "./src/commands/traces.ts",
+    "./commands/whoami": "./src/commands/whoami.ts",
+    "./config": "./src/config.ts",
+    "./context": "./src/context.ts",
+    "./errors": "./src/errors.ts",
+    "./logger": "./src/logger.ts",
+    "./output": "./src/output.ts",
+    "./plugins/api": "./src/plugins/api.ts",
+    "./plugins/types": "./src/plugins/types.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@rocketflare/kit-contracts": "workspace:*",
+    "chalk": "^6.0.1",
+    "commander": "^15.0.0",
+    "open": "^11.0.4"
+  },
+  "peerDependencies": {
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@rocketflare/shared": "workspace:*",
+    "@types/node": "^26.6.6",
+    "typescript": "^7.0.2",
+    "vitest": "^5.0.5",
+    "zod": "^4.6.7"
+  }
+}

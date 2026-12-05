@@ -24,6 +24,13 @@
  * passages its recorded decision was about — a decision replayed over a different item list would
  * be quietly wrong. The decisions themselves replay by key; the answer call is behind `ctx.once`.
  */
+
+import type { AgentContext, AgentDefinition } from '@rocketflare/kit-agents/definition'
+import { withFanout } from '@rocketflare/kit-agents/runtime/fanout'
+import type { SearchKnowledgeResult } from '@rocketflare/kit-ai/knowledge/tools/search-knowledge'
+import { callStructuredTool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
+import { KNOWLEDGE_TOOLS } from '@rocketflare/kit-contracts/ai/embeddings'
+import type { PromptDefinition } from '@rocketflare/kit-contracts/ai/prompts'
 import {
   RESEARCH_TOPIC_MAX_CITATIONS,
   type TriageResearchInput,
@@ -31,13 +38,26 @@ import {
   triageResearchInputSchema,
   triageResearchOutputSchema,
 } from '@rocketflare/shared/ai/agents'
-import { KNOWLEDGE_TOOLS } from '@rocketflare/shared/ai/embeddings'
 import { z } from 'zod'
-import { callStructuredTool } from '../../ai/agent-loop'
-import type { SearchKnowledgeResult } from '../../ai/tools/search-knowledge'
-import type { AgentContext, AgentDefinition } from '../definition'
-import { withFanout } from '../fanout'
 import { researchTopicAgent } from './research-topic'
+
+/**
+ * The agent's system prompt (`meta.promptKey`), an entry of the app's prompt registry that an
+ * organisation may override in Settings → Prompts. `../registry.ts` registers it (`AGENT_PROMPTS`).
+ */
+const TRIAGE_RESEARCH_DEFAULT = `You answer a question for {{tenantName}} from passages of their own knowledge base that
+have already been screened for relevance. Use only those passages. Attribute each claim to the
+document it came from, and when the passages do not answer the question, say exactly that rather
+than guessing. Answer in Markdown, concisely.`
+
+export const triageResearchPrompt = {
+  key: 'triage-research',
+  title: 'Triage research (decisions example agent)',
+  description:
+    'System prompt for the answer step of the `triage-research` agent, which screens search hits with `ctx.decide` and opens only the relevant documents.',
+  variables: ['appName', 'tenantName'],
+  defaultText: TRIAGE_RESEARCH_DEFAULT,
+} as const satisfies PromptDefinition
 
 /** Passages fetched for screening. Screening is cheap; this is about the answer's context. */
 export const TRIAGE_SEARCH_LIMIT = 12

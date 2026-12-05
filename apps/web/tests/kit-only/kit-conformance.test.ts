@@ -5,6 +5,7 @@
  */
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
+import { kitFile } from '@rocketflare/kit-tools/repository/kit-files'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { analyse } from '../../../../scripts/lib/kit-boundaries.mjs'
 import {
@@ -46,7 +47,7 @@ describe('the conformance rule over this checkout', () => {
     const suites = run.markers.filter(m => m.id === 'database:driver')
     expect(suites).toHaveLength(3)
     for (const s of suites) {
-      expect(s.file).toBe('apps/web/tests/kit/conformance/database.ts')
+      expect(s.file).toBe('packages/kit-testkit/src/conformance/database.ts')
       expect(s.runBy.length).toBeGreaterThan(0)
       for (const f of s.runBy) expect(f).toMatch(/^apps\/web\/tests\/driver\/.+\.test\.ts$/)
     }
@@ -65,7 +66,7 @@ describe('the conformance rule over this checkout', () => {
   it('finds no path literal in the CLI: every command calls a route through its contract', () => {
     expect(run.routes.filter(r => r.package === 'kit-cli')).toEqual([])
     const viaContract = run.callerNames.get('route:members') ?? []
-    expect(viaContract.map(c => c.file)).toContain('apps/cli/src/commands/members.ts')
+    expect(viaContract.map(c => c.file)).toContain(kitFile('kit-cli/commands/members'))
   })
 })
 

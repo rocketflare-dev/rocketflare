@@ -28,14 +28,22 @@
  * `subject` is namespaced by the plugin: `demo|<email>`. A plugin with several connections makes it
  * `<connectionId>|<nameId>`, because two identity providers may both call somebody `jane`.
  */
+
+import { createRouter } from '@rocketflare/kit-sdk/http'
+import type { IdpAppRole } from '@rocketflare/kit-sdk/identity'
+import { identityFor } from '@rocketflare/kit-sdk/identity'
+import type { PublicCtx } from '@rocketflare/kit-sdk/public'
+import { publicCtx } from '@rocketflare/kit-sdk/public'
+import { signState, verifyState } from '@rocketflare/kit-sdk/secrets'
 import {
   EXAMPLE_FEATURE_FLAG,
   EXAMPLE_FEATURE_ID,
-} from '@rocketflare/shared/plugins/example-feature/index'
+} from '@rocketflare/plugin-example-feature/contracts'
+import {
+  EXAMPLE_SSO_PURPOSE,
+  EXAMPLE_SSO_TTL_SECONDS,
+} from '@rocketflare/plugin-example-feature/public'
 import { z } from 'zod'
-import type { IdpAppRole, PublicCtx } from '@/plugins/api'
-import { createRouter, identityFor, publicCtx, signState, verifyState } from '@/plugins/api'
-import { EXAMPLE_SSO_PURPOSE, EXAMPLE_SSO_TTL_SECONDS } from '../public'
 
 /**
  * The role the pretend IdP asserts, named by NO role here: which roles an issuer may map to is the

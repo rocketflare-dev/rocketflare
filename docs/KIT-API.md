@@ -44,13 +44,13 @@ of a public module, so a name two modules export counts twice):
 | AI (inference, knowledge, chat) | 342 | 228 |
 | agents | 199 | 139 |
 | MCP | 38 | 34 |
-| the Cloudflare platform (`apps/web/src/platform/cloudflare`) | 27 | 20 |
+| the Cloudflare platform (`packages/kit-platform-cloudflare/src`) | 27 | 20 |
 | UI (`apps/web/src/ui`) | 650 | 566 |
 | the plugin API (`@/plugins/api` and siblings) | 390 | 391 |
 | CLI (`apps/cli/src`) | 136 | 111 |
-| tools (`scripts/`, `apps/web/scripts/`) | 9 | 6 |
-| test kit (`@testkit/*`) | 220 | 218 |
-| eval kit (`apps/evals/kit`) | 95 | 95 |
+| tools (`packages/kit-tools`) | 9 | 6 |
+| test kit (`packages/kit-testkit`, `@testkit/*`) | 220 | 218 |
+| eval kit (`packages/kit-evals`) | 95 | 95 |
 
 If an import of yours stopped resolving after an upgrade, the release's porting notes list what
 changed. Apply the first answer that fits:
@@ -61,8 +61,8 @@ changed. Apply the first answer that fits:
    read the route contract's `response` or `body` type (`RouteResponse<typeof route>`), or type
    the value where you use it. Never `Parameters<typeof fn>`: it changes when the function does.
 4. **The name was a module's own helper.** Copy it into your own code. If you would rather keep
-   the kit's, put `export` back in the kit file and record it as a local edit (`localEdits` in
-   `.rocketflare.json`, `docs/CONCEPTS.md` §13).
+   the kit's, record a patch that puts `export` back in the kit file (`pnpm kit:own <package>
+   patch --reason "…"`, `docs/CONCEPTS.md` §13).
 
 ### How a public name is retired
 
@@ -103,19 +103,34 @@ The ledger starts with 1.0.0. Releases before it carry no table and promise noth
 
 ### What a plugin's `uses` and `hashes` mean
 
-`pnpm plugin export` writes two lists into a plugin's manifest. `uses` names every kit export the
-plugin imports, entry by entry, derived from its source. `hashes` records the signature hash of
-each one, and of every type it reaches, in the kit it was exported from. When you add or check
-the plugin against another kit:
+`pnpm plugin export` writes three things into a plugin's manifest. `uses` names every kit export
+the plugin imports, entry by entry, derived from its source. `hashes` records the signature hash
+of each one, and of every type it reaches, from the kit's **API table**. `hashesFrom` is the kit
+release that table belongs to.
 
-- a name in `uses` the kit no longer has fails, as `<entry> :: <name> is not in this kit's
-  public API`, followed by the import to use instead or `no replacement: it is gone`;
-- a hash that differs warns, `changed since the plugin was exported (…) — compatible only if this
-  kit's release notes say so`: read the notes' exports table;
-- a deprecated name warns, `<entry> :: <name> is deprecated — use X`.
+The API table is `packages/kit-tools/api.json`. Every app has it, because it ships in the sealed
+`kit-tools` package and an upgrade replaces it whole. It lists every member a plugin may import:
+the plugin entries (`@/plugins/api`, `@/db/schema/kit`, `@testkit/*`, the CLI's `../api`) and the
+public entries of `kit-sdk`, `kit-contracts`, `kit-testkit` and the CLI's plugin API. Each member
+has a signature hash, the members it names (`refs`), and a state. The state is current,
+deprecated (with what to use instead and the release that deprecated it), or removed (`"in X,
+use Y"`). `pnpm plugin check`, `add`, `upgrade` and `list` compare a plugin with it, in your app
+as in the kit:
 
-The hashes and the deprecation warning need the kit's ledger, which only the kit repository has.
-In your app every comparison is by name.
+| What the comparison finds | `plugin add` / `upgrade` | `plugin check` |
+|---|---|---|
+| A member the kit removed, or one it does not have | refused, naming the member, the plugin file that imports it, and the way on (a newer plugin, or a newer kit when the plugin was exported against one). No flag installs it | fails |
+| A member whose own signature hash differs | refused unless you re-run with the `--accept-changed=<entry>#<name>` the refusal prints, because the release notes call the change compatible | warns |
+| A member whose hash matches, while a type it reaches changed | warns, naming the type | warns |
+| A deprecated member | warns, with its replacement | warns |
+| A hash the plugin did not record, or a reached type the table no longer has | warns | warns |
+
+Where a used member's type changes in a way that breaks your code, `pnpm gate`'s typecheck fails
+too. That is why `plugin check` is not a gate step of its own.
+
+A plugin with no `hashes` is compared by name only, as before 1.0. Its plan and `plugin check`
+print one line telling its author to record them with `pnpm plugin export <id>`. `pnpm plugin
+list` shows each plugin's fit: `api fits`, `api: 1 removed, 2 changed`, or `api by name`.
 
 ## 2. The actor
 
@@ -213,10 +228,10 @@ A route the CLI or the UI calls is described once, in `@rocketflare/shared/route
 answers (`json`, `ndjson`, `sse` or a redirect), its status codes, the errors it declares (status,
 code and when), and the cookies it sets. The callers are built from the same object:
 
-- the CLI: `callRoute(client, route, call)` (`apps/cli/src/routes.ts`), which fills the path,
+- the CLI: `callRoute(client, route, call)` (`packages/kit-cli/src/routes.ts`), which fills the path,
   sends the body and parses the answer with the contract's response schema;
 - the UI: `routeUrl(route, call)` for a URL and `callRoute(route, call)` for a request
-  (`apps/web/src/ui/lib/route-call.ts`);
+  (`packages/kit-ui/src/api/route-call.ts`);
 - anywhere: `pathOf(route, …params)` for the path alone.
 
 The route suite for an area sends each contract's requests through your app's real middleware and
@@ -232,14 +247,22 @@ longer match it either.
 - **You cannot see a module's tier in your app.** The tier lists and the ledger live in the kit
   repository; a copy receives the plugin API page (`docs/plugin-api.md`) and each release's
   exports table, not the whole list.
-- **Only domains and plugins are checked.** An import from the rest of your app into a
-  kit-internal or private module is not refused until the kit moves into packages.
-- **The upgrader does not yet scan your app** for the changed or deprecated exports it calls; read
-  the release's exports table.
-- **A changed hash only warns.** A plugin does not record which release it was exported against,
-  so `plugin check` cannot read whether the release notes called the change compatible.
-- **Hashes are compared by name.** A type two entries export under one name resolves to the
-  nearer, and a type an app file composes (such as the agent list schemas) has no hash.
+- **Only domains and plugins are checked.** A private module does not resolve at all (it is not
+  in its package's `exports`), but an import from the rest of your app into a kit-internal
+  (`internal/`) entry resolves, and nothing in your app refuses it.
+- **The upgrader does not scan your app** for the changed or deprecated exports it calls. Its
+  report's "Export changes" lists what the release added, removed or changed per package; read it,
+  and the release's exports table, against your imports.
+- **A changed hash is not read against the release notes.** `plugin add` refuses a member whose
+  own signature changed and leaves the call to you (`--accept-changed=<entry>#<name>`, naming each
+  member you accept); it cannot read whether
+  the notes called the change compatible. A change only in a type the member reaches warns:
+  refusing those would refuse almost every plugin at every release.
+- **Some members are compared by name only.** A member the app composes in its own files (such as
+  the agent list schemas) has no hash in the table, nor do the 20 or so kit types a member reaches
+  that the ledger does not hash. A plugin exported before 1.0 records no hashes at all.
+- **The table starts with 1.0.0.** A release before it ships none, so a plugin cannot be compared
+  with one, and `removed` lists only what was taken away from 1.0.0 on.
 - **A compatible change is declared, not proved.** The kit does not check that the new signature
   accepts every old caller.
 - **`job.refused` is an activity row, not an audit row**, and a refused job that names no tenant

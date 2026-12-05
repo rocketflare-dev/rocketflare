@@ -13,8 +13,16 @@ import { z } from 'zod'
 /** Stable identifier for each example agent. Append LAST; delete a line with its example. */
 export const CORE_AGENT_KEYS = ['summarize-text', 'research-topic', 'triage-research'] as const
 
-/** The examples as a contract unit; `app` is the reserved id for the app's own lists. */
-export const exampleAgentsUnit = { id: 'app', agentKeys: CORE_AGENT_KEYS } as const
+/**
+ * The examples as a contract unit; `app` is the reserved id for the app's own lists. Each example
+ * agent runs with the prompt of its own key (`AGENT_PROMPTS` in the server's agent registry), so
+ * the prompt keys are the agent keys.
+ */
+export const exampleAgentsUnit = {
+  id: 'app',
+  agentKeys: CORE_AGENT_KEYS,
+  promptKeys: CORE_AGENT_KEYS,
+} as const
 
 // ---- The example agent --------------------------------------------------------------------------
 

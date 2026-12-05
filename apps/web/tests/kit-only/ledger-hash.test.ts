@@ -7,6 +7,7 @@
  * (`node scripts/kit-ledger.mjs --check` and `--registries`), not here.
  */
 import path from 'node:path'
+import { kitFile } from '@rocketflare/kit-tools/repository/kit-files'
 import { describe, expect, it } from 'vitest'
 import { packageEntries } from '../../../../scripts/lib/ledger-entries.mjs'
 import {
@@ -431,6 +432,27 @@ describe('more edits, each with its expected outcome', () => {
   })
 })
 
+describe('globals', () => {
+  // A dependency's global, as `@types/node` declares `FormData`: in a script, or through
+  // `declare global` in a module, which parents the symbol to `__global`.
+  const GLOBAL = 'node_modules/fixture-globals/index.d.ts'
+  const api = 'export interface Client { send(form: FixtureForm): Promise<Response> }'
+
+  it('a global is `ext:Name` however its dependency declares it — same', () => {
+    const script = row({ 'api.ts': api, [GLOBAL]: 'interface FixtureForm { a: string }' }, 'Client')
+    const inModule = row(
+      {
+        'api.ts': api,
+        [GLOBAL]: 'export {}\ndeclare global { interface FixtureForm { a: string } }',
+      },
+      'Client'
+    )
+    expect(inModule.shape).toContain('ext:FixtureForm')
+    expect(inModule.shape).toBe(script.shape)
+    expect(inModule.hash).toBe(script.hash)
+  })
+})
+
 describe('template literal types — walked, never printed', () => {
   it('a written template literal type and an inferred one: no fallback, and the text is in the hash', () => {
     const tpl = (prefix: string) => ({
@@ -516,11 +538,26 @@ describe('kit types that depend on the app’s registry', () => {
       '/repo'
     )
     expect(swapped).toContain(
-      "units: typeof import('/repo/packages/shared/type-tests/kit-fixture/units').FIXTURE_UNITS"
+      "units: typeof import('/repo/packages/kit-contracts/type-tests/kit-fixture/units').FIXTURE_UNITS"
     )
     expect(swapped).toContain('bindings: { readonly LEDGER_FIXTURE_BINDING: string }')
     expect(swapped).toContain("roles: 'owner' | 'admin' | 'member' | 'support' | 'ledger-auditor'")
     expect(swapped).not.toContain('AppBindings')
+  })
+
+  it('names the schema and config modules by kit key, wherever the package sits', () => {
+    const swapped = fixtureRegistrySource(
+      ts,
+      'env.ts',
+      "declare module './kit/registry' {\n  interface DatabaseRegistry {\n    schema: S\n  }\n  interface ConfigRegistry {\n    config: C\n  }\n}\n",
+      REPO_ROOT
+    )
+    expect(swapped).toContain(
+      `schema: typeof import('${REPO_ROOT}/${kitFile('kit-core/schema').replace(/\.ts$/, '')}')`
+    )
+    expect(swapped).toContain(
+      `config: import('${REPO_ROOT}/${kitFile('kit-core/config').replace(/\.ts$/, '')}').CoreConfig`
+    )
   })
 })
 

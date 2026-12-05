@@ -5,22 +5,39 @@
  * package does not export: refused), the package graph's cycles and order, and the files the move
  * writes. The run over this checkout is `node scripts/codemod/b1.mjs --graph`.
  */
+import { readdirSync, readFileSync } from 'node:fs'
+import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
+  aloneRegistrationsOf,
+  aloneRegistrySource,
   applyReplacements,
+  companionOf,
+  cssLiterals,
   dependencyOrder,
   destinationClashes,
   destinationOf,
   exportsMap,
   externalName,
   findCycles,
+  gatheredFolder,
+  isPluginTree,
+  leavesStub,
   packageGraph,
   packageJson,
+  packageSourceGlob,
+  programName,
   relativeSpecifier,
   requote,
   rewriteImport,
+  rewriteInclude,
+  rewriteStylesheet,
   stubSource,
+  typecheckScript,
+  withoutPrograms,
 } from '../../../../scripts/codemod/b1-lib.mjs'
+
+const REPO_ROOT = path.resolve(__dirname, '../../../..')
 
 const ROOTS = {
   'kit-core': [
@@ -56,9 +73,74 @@ describe('destinationOf', () => {
   })
 })
 
+describe('companions: files outside the map that move with a package', () => {
+  it('places kit-contracts’ type tests and programs beside its src/, layout kept', () => {
+    expect(companionOf('packages/shared/type-tests/kit-alone/alone.ts')).toEqual({
+      pkg: 'kit-contracts',
+      dest: 'packages/kit-contracts/type-tests/kit-alone/alone.ts',
+    })
+    expect(companionOf('packages/shared/tsconfig.kit-fixture.json')).toEqual({
+      pkg: 'kit-contracts',
+      dest: 'packages/kit-contracts/tsconfig.kit-fixture.json',
+    })
+    expect(companionOf('packages/shared/tsconfig.json')).toBeNull()
+    expect(companionOf('packages/shared/src/kit/agents.ts')).toBeNull()
+  })
+  it('keeps a type test’s import of its package relative, unchanged when the layout holds', () => {
+    const importer = {
+      file: 'packages/shared/type-tests/kit-alone/alone.ts',
+      dest: 'packages/kit-contracts/type-tests/kit-alone/alone.ts',
+      pkg: 'kit-contracts',
+    }
+    const target = {
+      file: 'packages/shared/src/kit/agents.ts',
+      dest: 'packages/kit-contracts/src/kit/agents.ts',
+      pkg: 'kit-contracts',
+    }
+    const tierOf = () => null
+    const subpathOf = () => './kit/agents'
+    expect(
+      rewriteImport({ importer, target, specifier: '../../src/kit/agents', tierOf, subpathOf })
+    ).toEqual({ specifier: '../../src/kit/agents', kind: 'unchanged' })
+    // A layout that renames the folder rewrites it between the new places, never by name.
+    const renamed = { ...target, dest: 'packages/kit-contracts/src/registry/agents.ts' }
+    expect(
+      rewriteImport({
+        importer,
+        target: renamed,
+        specifier: '../../src/kit/agents',
+        tierOf,
+        subpathOf,
+      })
+    ).toEqual({ specifier: '../../src/registry/agents', kind: 'relative' })
+  })
+  it('runs the programs that moved in, and the package they left stops running them', () => {
+    expect(programName('packages/kit-contracts/tsconfig.kit.json', 'packages/kit-contracts')).toBe(
+      'tsconfig.kit.json'
+    )
+    expect(
+      programName('packages/kit-contracts/type-tests/equal.ts', 'packages/kit-contracts')
+    ).toBeNull()
+    expect(typecheckScript(['tsconfig.kit.json', 'tsconfig.kit-fixture.json'])).toBe(
+      'tsc --noEmit && tsc --noEmit -p tsconfig.kit.json && tsc --noEmit -p tsconfig.kit-fixture.json'
+    )
+    expect(
+      withoutPrograms(
+        'tsc --noEmit && tsc --noEmit -p tsconfig.kit.json && tsc --noEmit -p tsconfig.kit-fixture.json',
+        ['tsconfig.kit.json', 'tsconfig.kit-fixture.json']
+      )
+    ).toBe('tsc --noEmit')
+  })
+})
+
 describe('relativeSpecifier', () => {
   it('writes the path the way the original was written', () => {
     expect(relativeSpecifier('p/src/a/b.ts', 'p/src/c/d.ts', '../c/d')).toBe('../c/d')
+    // A module beside a folder of its own name, from inside the folder: never the folder itself.
+    expect(relativeSpecifier('p/src/config/registry.ts', 'p/src/config.ts', './core')).toBe(
+      '../config'
+    )
+    expect(relativeSpecifier('p/src/a/b/c.ts', 'p/src/a.ts', './x')).toBe('../../a')
     expect(relativeSpecifier('p/src/a/b.ts', 'p/src/a/d.ts', './old/d')).toBe('./d')
     expect(relativeSpecifier('s/x.mjs', 's/lib/y.mjs', './lib/y.mjs')).toBe('./lib/y.mjs')
     expect(relativeSpecifier('p/a.ts', 'p/lib/index.ts', './lib')).toBe('./lib')
@@ -233,5 +315,197 @@ describe('what the move writes', () => {
     const text = stubSource('@rocketflare/kit-sdk/ui-wiring', { hasDefault: true, reason: 'r.' })
     expect(text).toContain(`export * from '@rocketflare/kit-sdk/ui-wiring'`)
     expect(text).toContain(`export { default } from '@rocketflare/kit-sdk/ui-wiring'`)
+  })
+})
+
+describe('the move leaves plugin trees alone', () => {
+  it('knows a plugin tree in each workspace, and nothing else, as one', () => {
+    for (const f of [
+      'apps/web/src/plugins/example-feature/services/notes.ts',
+      'apps/web/src/plugins/example-feature/tests/config/contracts.test.ts',
+      'apps/cli/src/plugins/example-feature/index.ts',
+      'packages/shared/src/plugins/example-feature/index.ts',
+    ]) {
+      expect(isPluginTree(f), f).toBe(true)
+    }
+    for (const f of [
+      'apps/web/src/plugins/server.ts',
+      'apps/web/src/plugins/api/ui-wiring.ts',
+      'apps/cli/src/plugins/api.ts',
+      'packages/shared/src/plugins/index.ts',
+      'apps/web/src/host/example-feature/x.ts',
+    ]) {
+      expect(isPluginTree(f), f).toBe(false)
+    }
+  })
+  it('stubs the public modules a plugin may import, and no kit-internal one', () => {
+    expect(leavesStub('kit-contracts', 'packages/shared/src/pagination.ts')).toBe(true)
+    expect(leavesStub('kit-sdk', 'apps/web/src/plugins/api/ui-wiring.ts')).toBe(true)
+    expect(leavesStub('kit-contracts', 'packages/shared/src/ai/decisions.ts')).toBe(false)
+    expect(leavesStub('kit-core', 'apps/web/src/db/client.ts')).toBe(false)
+  })
+  // The move kept the vendored plugin on the old import paths, which the stubs serve. Since then
+  // it became a plugin package (`packages/plugin-example-feature`, its scaffold in the app): its
+  // engine and scaffold name the kit only by its declared packages (kit-sdk, kit-contracts, the
+  // test kit, the CLI's plugin API), never another kit package and never an old path. Its
+  // registry file alone names the registry modules it augments (`PLUGIN_REGISTRY_MODULES`).
+  it('left the vendored plugin, now a package, naming only the declared kit packages', () => {
+    const roots = [
+      'packages/plugin-example-feature/src',
+      'packages/plugin-example-feature/tests',
+      'apps/web/src/plugins/example-feature',
+      'apps/cli/src/plugins/example-feature',
+    ]
+    const walk = (dir: string): string[] =>
+      readdirSync(path.join(REPO_ROOT, dir), { withFileTypes: true }).flatMap(e =>
+        e.isDirectory() ? walk(`${dir}/${e.name}`) : [`${dir}/${e.name}`]
+      )
+    const files = roots.flatMap(walk).filter(f => /\.tsx?$/.test(f))
+    expect(files.length).toBeGreaterThan(20)
+    const undeclared = files.filter(
+      f =>
+        f !== 'packages/plugin-example-feature/src/registry.test-d.ts' &&
+        /from '@rocketflare\/kit-(?!sdk\/|contracts\/|testkit\/|cli\/plugins\/)/.test(
+          readFileSync(path.join(REPO_ROOT, f), 'utf8')
+        )
+    )
+    expect(undeclared).toEqual([])
+    const oldPaths = files.filter(f =>
+      /from '(@\/|@rocketflare\/shared\/plugins\/)/.test(
+        readFileSync(path.join(REPO_ROOT, f), 'utf8')
+      )
+    )
+    expect(oldPaths).toEqual([])
+  })
+})
+
+describe('stylesheets', () => {
+  const css = [
+    '/* the kit */',
+    '@import "tailwindcss" source(none);',
+    '@import "./styles/kit.css";',
+    '@source "../components/**/*.{ts,tsx}";',
+    '@source "../hooks/**/*.{ts,tsx}";',
+    '@source inline("btn-{primary,error}");',
+    '',
+  ].join('\n')
+  it('reads the paths of @import and @source, never an inline safelist', () => {
+    expect(cssLiterals(css).map(l => l.value)).toEqual([
+      'tailwindcss',
+      './styles/kit.css',
+      '../components/**/*.{ts,tsx}',
+      '../hooks/**/*.{ts,tsx}',
+    ])
+  })
+  it('rewrites each path, and drops a rewritten @source that repeats one kept', () => {
+    const out = rewriteStylesheet(css, ({ value }) =>
+      value === './styles/kit.css'
+        ? '@rocketflare/kit-ui/styles.css'
+        : value.endsWith('{ts,tsx}')
+          ? '../**/*.{ts,tsx}'
+          : null
+    )
+    expect(out).toBe(
+      [
+        '/* the kit */',
+        '@import "tailwindcss" source(none);',
+        '@import "@rocketflare/kit-ui/styles.css";',
+        '@source "../**/*.{ts,tsx}";',
+        '@source inline("btn-{primary,error}");',
+        '',
+      ].join('\n')
+    )
+  })
+  it("scans a moved stylesheet's whole package with the glob's own file pattern", () => {
+    expect(
+      packageSourceGlob(
+        'packages/kit-ui/src/styles/kit.css',
+        'packages/kit-ui',
+        '../lib/**/*.{ts,tsx}'
+      )
+    ).toBe('../**/*.{ts,tsx}')
+    expect(packageSourceGlob('packages/kit-ui/src/kit.css', 'packages/kit-ui', './x/*.ts')).toBe(
+      './**/*.ts'
+    )
+  })
+})
+
+describe("a moved program's include", () => {
+  it('finds the one folder the moved files of a source folder share, internal/ included', () => {
+    const files = [
+      {
+        file: 'packages/shared/src/kit/jobs.ts',
+        dest: 'packages/kit-contracts/src/registry/jobs.ts',
+      },
+      {
+        file: 'packages/shared/src/kit/name.ts',
+        dest: 'packages/kit-contracts/src/registry/internal/name.ts',
+      },
+      { file: 'packages/shared/src/errors.ts', dest: 'packages/kit-contracts/src/errors.ts' },
+    ]
+    expect(gatheredFolder('packages/shared/src/kit', files)).toBe(
+      'packages/kit-contracts/src/registry'
+    )
+    // Another file landing in that folder would widen the program: no folder.
+    const wider = [
+      ...files,
+      { file: 'packages/shared/src/units.ts', dest: 'packages/kit-contracts/src/registry/x.ts' },
+    ]
+    expect(gatheredFolder('packages/shared/src/kit', wider)).toBeNull()
+    expect(gatheredFolder('packages/shared/src/none', files)).toBeNull()
+  })
+
+  it('names the folder the layout gathered a source folder into, and keeps the rest', () => {
+    const include = ['src/kit/**/*', 'type-tests/equal.ts', 'src/gone/**/*']
+    const folderOf = (f: string) => (f === 'src/kit' ? 'src/registry' : null)
+    expect(rewriteInclude(include, folderOf)).toEqual([
+      'src/registry/**/*',
+      'type-tests/equal.ts',
+      'src/gone/**/*',
+    ])
+  })
+})
+
+describe("a package's own typecheck", () => {
+  it('registers the highest server package its program reaches, and none below kit-ai', () => {
+    expect(aloneRegistrationsOf('kit-contracts', [])).toBeNull()
+    expect(aloneRegistrationsOf('kit-ui', ['kit-contracts'])).toBeNull()
+    expect(aloneRegistrationsOf('kit-ai', ['kit-core'])?.schema).toEqual([
+      ['kit-ai/internal/database', 'AiSchema'],
+    ])
+    expect(aloneRegistrationsOf('kit-sdk', ['kit-ai', 'kit-agents', 'kit-ui'])?.config).toEqual([
+      ['kit-agents/config', 'AgentsConfig'],
+    ])
+    expect(aloneRegistrationsOf('kit-mcp', ['kit-agents'])?.config).toEqual([
+      ['kit-mcp/config', 'McpConfig'],
+      ['kit-agents/config', 'AgentsConfig'],
+    ])
+  })
+  it('writes the two registrations, its own modules relative and others by name', () => {
+    const text = aloneRegistrySource('kit-mcp', aloneRegistrationsOf('kit-mcp', []))
+    expect(text).toContain("import type { AgentsConfig } from '@rocketflare/kit-agents/config'")
+    expect(text).toContain("import type { McpSchema } from './internal/database'")
+    expect(text).toContain("declare module '@rocketflare/kit-core/db/client'")
+    expect(text).toContain('schema: McpSchema')
+    expect(text).toContain("declare module '@rocketflare/kit-core/config/registry'")
+    expect(text).toContain('config: McpConfig & AgentsConfig')
+    expect(aloneRegistrySource('kit-ui', null)).toBeNull()
+  })
+  it("gives a package with JSX React's types for its own program", () => {
+    const pj = packageJson({
+      id: 'kit-sdk',
+      version: '1.0.0',
+      exports: {},
+      deps: [],
+      external: {},
+      peers: [],
+      sideEffects: false,
+      node: false,
+      reactTypes: { '@types/react': '^19.2.0', '@types/react-dom': '^19.2.0' },
+    })
+    expect(pj.devDependencies).toMatchObject({
+      '@types/react': '^19.2.0',
+      '@types/react-dom': '^19.2.0',
+    })
   })
 })

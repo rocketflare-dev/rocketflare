@@ -8,17 +8,17 @@
  */
 
 import { ChartBarIcon } from '@heroicons/react/24/outline'
-import { shortModelName } from '@rocketflare/shared/ai/config'
-import { PRICES_UPDATED } from '@rocketflare/shared/ai/pricing'
-import { useState } from 'react'
-import { EmptyState, SectionPanel, SkeletonRows } from '@/ui/components/shared'
+import { shortModelName } from '@rocketflare/kit-contracts/ai/config'
+import { PRICES_UPDATED } from '@rocketflare/kit-contracts/ai/pricing'
+import { EmptyState, SectionPanel, SkeletonRows } from '@rocketflare/kit-ui/components/shared'
+import { formatDate } from '@rocketflare/kit-ui/display/format'
 import {
   formatCost,
   USAGE_RANGE_PRESETS,
   type UsageRangeDays,
   useAiUsageSummary,
-} from '@/ui/hooks/useAiUsage'
-import { formatDate } from '@/ui/lib/format'
+} from '@rocketflare/kit-ui/hooks/useAiUsage'
+import { useState } from 'react'
 
 export default function UsageSettings() {
   const [days, setDays] = useState<UsageRangeDays>(30)

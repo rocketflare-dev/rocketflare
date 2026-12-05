@@ -6,7 +6,7 @@ What each role in an organisation may do is **app data**: the role matrix, which
 or a kit test.
 
 This guide is the one path through it. How the matrix is enforced is in `docs/CONCEPTS.md` §1
-("Roles") and `apps/web/src/permissions/CLAUDE.md`; what your matrix says today is
+("Roles") and `packages/kit-core/src/permissions/README.md`; what your matrix says today is
 `docs/roles-table.md`.
 
 ## The words
@@ -295,7 +295,7 @@ not be given, naming the roles it may.
 |---|---|
 | `pnpm web roles:table`, then commit `docs/roles-table.md` | The table is your matrix as a document, so a change to who may do what shows in review. `tests/config/roles-table.test.ts` fails while the committed file is stale; `pnpm web roles:table --check` exits 2 then |
 | `pnpm test api apps/web/tests/api/roles-conformance.test.ts` | The roles conformance suite (`@testkit/conformance/roles`), over your matrix. Every expectation comes from the matrix itself, so it never needs editing. A failure names the invariant broken: R1 to R13 over the compiled abilities (owner governs, no platform subject, support only narrowed, no inverted rule, a condition never widens its cell, nothing conditional without a person, an unknown role gets nothing, the global admin manages all, the browser answers as the server, another tenant refused first, field rules), D1 to D3 over the database (list SQL agrees with the instance check, only an owner makes an owner and the last owner stays, each role reads only its own roster). `checkMatrix` refuses most of these first, so a failure here means a matrix reached the app past the check, or a change to the kit's own code (an app edit to a kit file): treat it as a security bug |
-| `pnpm gate` | The rest. The kit's tests whose answers are the kit's default cells pin those cells themselves (`withKitDefaultRoles()`), so they pass whatever your matrix says. A failure is in a test that depends on a cell you changed and does not pin it: your own domain's or plugin's tests, which should follow your matrix |
+| `pnpm gate` | The rest. The kit packages' tests run under the kit's default cells by rule, so they pass whatever your matrix says. The scaffold's tests ask the matrix for the role that may or may not act (`roleThatCan`), so they follow yours. A failure is in a test that names a role whose cells you changed: your own domain's or plugin's tests, which should follow your matrix the same way |
 
 Then test what you changed through your own routes: a member refused what you took away, a role
 given what you added.
@@ -322,7 +322,7 @@ is logged at start (`[roles] unit "<id>" grants …`), not yet refused.
   by the name `owner`, or derive an audience from `isAdmin`; the vendored example plugin's SSO
   route accepts only `admin | member`. None fails with an added role.
 - **The built-in roles' labels and tones are fixed.** An app that says "Manager" for `admin`
-  declares no label for it; changing one is a recorded local edit of `BUILT_IN_ROLE_CONTRACTS`
+  declares no label for it; changing one is a local edit of `BUILT_IN_ROLE_CONTRACTS`
   (`@rocketflare/shared/kit/roles`), and the login page's dev-account buttons still read the
   deprecated `roleLabel`.
 - **Conditions** are limited to the three subjects in step 2, and to the person's id. "A member

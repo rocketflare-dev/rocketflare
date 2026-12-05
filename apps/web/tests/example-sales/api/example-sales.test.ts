@@ -32,7 +32,10 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { listAgents } from '@/plugins/api'
 import { allTables } from '@/plugins/api/peers'
 
-// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
+// Under the kit's default cells, on purpose: an example domain is written against the kit's
+// default matrix (who reads its documents, prompts and leads is the kit's member, admin and owner),
+// and it ships to be read, then deleted (`pnpm examples remove`) or adopted. An app that adopts it
+// as its own domain writes these expectations to its own matrix and drops this line.
 withKitDefaultRoles()
 
 const db = setupTestDatabase()

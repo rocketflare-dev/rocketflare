@@ -6,10 +6,11 @@
  * who is neither the reviewer nor a manager sees a sentence instead of buttons; the possible
  * match's Merge / Keep separate; Promote only where the type is promotable; a 404 empty state.
  */
+
+import { useToastStore } from '@rocketflare/kit-ui/components/shared'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { useToastStore } from '@/ui/components/shared/Toast'
 import EntityPage, { groupFactsByKey } from '@/ui/pages/knowledge/EntityPage'
 import {
   errorResponse,

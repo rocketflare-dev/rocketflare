@@ -1,7 +1,9 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
+import { kitFile } from '@rocketflare/kit-tools/repository/kit-files'
+import { listPackages } from '@rocketflare/kit-tools/repository/source-roots'
+import { THEMES } from '@rocketflare/kit-ui/components/shell/internal/ThemeToggle'
 import { describe, expect, it } from 'vitest'
-import { THEMES } from '@/ui/components/ThemeToggle'
 
 /**
  * The two theme names are fixed: `THEMES` (`ui/components/ThemeToggle.tsx`) is the one list, the
@@ -9,25 +11,34 @@ import { THEMES } from '@/ui/components/ThemeToggle'
  * name a theme, and none of them can import the list — a classic script, an HTML page and two
  * stylesheets — so this test holds each to it, and fails on a sixth file that starts naming one.
  */
-const WEB = path.resolve(__dirname, '../..')
-const SRC = path.join(WEB, 'src')
-const read = (rel: string) => readFileSync(path.join(SRC, rel), 'utf8')
+const REPO = path.resolve(__dirname, '../../../..')
+const SRC = path.join(REPO, 'apps/web/src')
+/** A repo-relative file's text. */
+const read = (rel: string) => readFileSync(path.join(REPO, rel), 'utf8')
 
 const [LIGHT, DARK] = THEMES
 
-/** The files allowed to name a theme, and what each must say. */
-const NAMING_FILES = [
-  'shared/theme-tokens.css',
-  'ui/components/ThemeToggle.tsx',
-  'ui/index.html',
-  'ui/public/assets/theme-init.js',
-  'ui/theme.css',
-] as const
+/** The files allowed to name a theme, repo-relative, and what each must say. */
+const THEME_TOKENS = 'apps/web/src/shared/theme-tokens.css'
+const THEME_TOGGLE = kitFile('kit-ui/components/shell/internal/ThemeToggle.tsx')
+const INDEX_HTML = 'apps/web/src/ui/index.html'
+const THEME_INIT = 'apps/web/src/ui/public/assets/theme-init.js'
+const THEME_CSS = 'apps/web/src/ui/theme.css'
+const NAMING_FILES = [THEME_TOKENS, THEME_TOGGLE, INDEX_HTML, THEME_INIT, THEME_CSS].sort()
 
 const unique = (xs: Iterable<string>) => [...new Set(xs)].sort()
 const all = (text: string, re: RegExp) => unique([...text.matchAll(re)].map(m => m[1] as string))
 
-/** `src/` minus installed plugins (whose own files are theirs to keep in step). */
+/**
+ * The kit packages that ship no UI and only read or rename theme files: the tooling (the rename's
+ * fixed names, the brand and contrast tools parse `[data-theme]` blocks), the test and eval kits.
+ */
+const NOT_SHIPPED = new Set(['kit-tools', 'kit-testkit', 'kit-evals'])
+
+/**
+ * `src/` minus installed plugins (whose own files are theirs to keep in step), and the source of
+ * every kit package that has its own folder, the tooling ones aside (`NOT_SHIPPED`): absolute paths.
+ */
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
     const abs = path.join(dir, entry.name)
@@ -35,6 +46,12 @@ function sourceFiles(dir: string): string[] {
     return /\.(css|html|js|mjs|ts|tsx)$/.test(entry.name) ? [abs] : []
   })
 }
+const allSources = () => [
+  ...sourceFiles(SRC),
+  ...listPackages(REPO, { kinds: ['kit'] })
+    .filter(p => !NOT_SHIPPED.has(p.name))
+    .flatMap(p => sourceFiles(path.join(REPO, p.dir, 'src'))),
+]
 
 describe('theme names', () => {
   it('are two, a light and a dark, in that order', () => {
@@ -45,7 +62,7 @@ describe('theme names', () => {
   })
 
   it('theme-tokens.css defines exactly THEMES as DaisyUI themes, light the default', () => {
-    const css = read('shared/theme-tokens.css')
+    const css = read(THEME_TOKENS)
     const blocks = [...css.matchAll(/@plugin\s+"daisyui\/theme"\s*\{([^}]*)\}/g)].map(m => m[1])
     const names = blocks.map(b => /\bname:\s*"([^"]+)"/.exec(b as string)?.[1])
     expect(names).toEqual([LIGHT, DARK])
@@ -54,7 +71,7 @@ describe('theme names', () => {
   })
 
   it('theme.css has one semantic-token block per name in THEMES', () => {
-    const css = read('ui/theme.css')
+    const css = read(THEME_CSS)
     expect([...css.matchAll(/\[data-theme="([^"]+)"\]\s*\{/g)].map(m => m[1])).toEqual([
       LIGHT,
       DARK,
@@ -62,30 +79,30 @@ describe('theme names', () => {
   })
 
   it('index.html starts on the light theme, before any script runs', () => {
-    expect(all(read('ui/index.html'), /data-theme="([^"]*)"/g)).toEqual([LIGHT])
+    expect(all(read(INDEX_HTML), /data-theme="([^"]*)"/g)).toEqual([LIGHT])
   })
 
   it('theme-init.js accepts exactly the names in THEMES', () => {
-    const js = read('ui/public/assets/theme-init.js')
+    const js = read(THEME_INIT)
     expect(all(js, /'([a-z][a-z0-9-]*-(?:light|dark))'/g)).toEqual(unique(THEMES))
   })
 
   it('ThemeToggle.tsx names no theme outside THEMES', () => {
-    const tsx = read('ui/components/ThemeToggle.tsx')
+    const tsx = read(THEME_TOGGLE)
     expect(all(tsx, /'([a-z][a-z0-9-]*-(?:light|dark))'/g)).toEqual(unique(THEMES))
   })
 
-  it('no other file in src/ names a theme', () => {
+  it('no other file in src/ or a kit package names a theme', () => {
     const name = new RegExp(`(?:${THEMES.join('|')})(?![\\w-])`)
-    const naming = sourceFiles(SRC)
+    const naming = allSources()
       .filter(abs => name.test(readFileSync(abs, 'utf8')))
-      .map(abs => path.relative(SRC, abs).split(path.sep).join('/'))
+      .map(abs => path.relative(REPO, abs).split(path.sep).join('/'))
       .sort()
-    expect(naming).toEqual([...NAMING_FILES])
+    expect(naming).toEqual(NAMING_FILES)
   })
 
-  it('no file in src/ selects or defines a theme THEMES does not name', () => {
-    const named = sourceFiles(SRC).flatMap(abs => {
+  it('no file in src/ or a kit package selects or defines a theme THEMES does not name', () => {
+    const named = allSources().flatMap(abs => {
       const text = readFileSync(abs, 'utf8')
       return [
         ...all(text, /data-theme=["']([^"'$]+)["']/g),

@@ -1,17 +1,20 @@
 /** `/notifications`: the full list, unread filter, mark one / mark all read, paginated. */
 import { BellSlashIcon } from '@heroicons/react/24/outline'
-import { useState } from 'react'
-import { Link } from 'react-router'
 import {
   EmptyState,
   PageHeader,
   PaginationControls,
   SectionPanel,
   SkeletonRows,
-} from '@/ui/components/shared'
-import { useMarkNotificationsRead, useNotifications } from '@/ui/hooks/useNotifications'
-import { formatDateTime } from '@/ui/lib/format'
-import { notificationLink } from '@/ui/lib/notificationLink'
+} from '@rocketflare/kit-ui/components/shared'
+import { formatDateTime } from '@rocketflare/kit-ui/display/format'
+import {
+  useMarkNotificationsRead,
+  useNotifications,
+} from '@rocketflare/kit-ui/hooks/useNotifications'
+import { notificationLink } from '@rocketflare/kit-ui/navigation/notificationLink'
+import { useState } from 'react'
+import { Link } from 'react-router'
 
 export default function Notifications() {
   const [unreadOnly, setUnreadOnly] = useState(false)

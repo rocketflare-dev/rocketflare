@@ -1,8 +1,10 @@
 /**
  * The domain's nav item through the app's real side nav: behind its flag, and behind the domain
  * gate the app's assembly adds — a reader whose session does not list `example-hr` never sees it,
- * a global admin included.
+ * a global admin included. Then the nav seams it shows: a section heading and a live count on its
+ * item (its account-menu link is the kit's `userMenu`, pinned in kit-ui's `nav-model` test).
  */
+
 import { EXAMPLE_HR_FLAG } from '@rocketflare/shared/example-hr/index'
 import { screen, within } from '@testing-library/react'
 import { makeSession, makeUser, renderWithProviders, stubFetch } from '@testkit/integration'
@@ -55,5 +57,22 @@ describe("example-hr's nav item", () => {
   it('shows to one whose session lists it', async () => {
     show({ features: [EXAMPLE_HR_FLAG], domains: ['example-hr'] })
     expect(await leave()).toBeInTheDocument()
+  })
+})
+
+describe("example-hr's nav seams", () => {
+  it('puts the Examples heading over the group and a live count of pending requests on Leave', async () => {
+    stubFetch({
+      '/api/example-hr/leave-requests': (_init: RequestInit | undefined, url: URL) => {
+        expect(url.searchParams.get('status')).toBe('pending')
+        return { items: [], pagination: { page: 1, pageSize: 1, total: 2, totalPages: 2 } }
+      },
+    })
+    renderWithProviders(<SideNav />, {
+      session: makeSession({ features: [EXAMPLE_HR_FLAG] }),
+    })
+    const nav = await screen.findByRole('navigation', { name: 'Main' })
+    expect(within(nav).getByRole('heading', { name: 'Examples' })).toBeInTheDocument()
+    expect(await within(nav).findByRole('link', { name: /^Leave.*2 items/ })).toBeInTheDocument()
   })
 })

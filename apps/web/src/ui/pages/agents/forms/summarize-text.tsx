@@ -4,13 +4,14 @@
  * summary as a searchable document. Validated with the SAME `summarizeTextInputSchema` the
  * route and the runtime apply, so a 400 is a backstop, not the UX.
  */
+
+import type { AgentForm, AgentFormProps } from '@rocketflare/kit-ui/components/agents/forms/types'
+import { FieldError, fieldErrorFor } from '@rocketflare/kit-ui/components/shared'
 import {
   SUMMARIZE_TEXT_MAX_CHARS,
   type SummarizeTextInput,
   summarizeTextInputSchema,
 } from '@rocketflare/shared/ai/agents'
-import type { AgentForm, AgentFormProps } from '@/ui/components/agents/forms/types'
-import { FieldError, fieldErrorFor } from '@/ui/components/shared'
 
 type Draft = { text: string; style: SummarizeTextInput['style']; index: boolean }
 

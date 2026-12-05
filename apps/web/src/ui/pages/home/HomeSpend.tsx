@@ -3,10 +3,10 @@
  * spend against the budget, with its last fortnight beside it. Absent when no budget is set: with
  * nothing to measure against, a cost figure tells nobody what to do.
  */
-import type { HomeSpendLine, HomeSpendScope } from '@rocketflare/shared/home'
+import type { HomeSpendLine, HomeSpendScope } from '@rocketflare/kit-contracts/home'
+import { SectionPanel, TrendLine } from '@rocketflare/kit-ui/components/shared'
+import { useHomeSummary } from '@rocketflare/kit-ui/hooks/useHome'
 import { Link } from 'react-router'
-import { SectionPanel, TrendLine } from '@/ui/components/shared'
-import { useHomeSummary } from '@/ui/hooks/useHome'
 import { settingsTabPath } from '../settings/tabs'
 
 const SCOPE_WORDS: Record<HomeSpendScope, string> = {

@@ -26,8 +26,11 @@ import {
   groupListQuerySchema,
   updateGroupRequestSchema,
   updateGroupTypeRequestSchema,
-} from '@rocketflare/shared/groups'
-import { unitsOf } from '../middleware/units'
+} from '@rocketflare/kit-contracts/org/groups'
+import { unitsOf } from '@rocketflare/kit-core/http/middleware/units'
+import { withAuthAndDb } from '@rocketflare/kit-core/http/route-helpers'
+import { createRouter } from '@rocketflare/kit-core/http/router'
+import { validate } from '@rocketflare/kit-core/http/validate'
 import {
   addGroupMembersAs,
   createGroupAs,
@@ -41,10 +44,7 @@ import {
   removeGroupMemberAs,
   updateGroupAs,
   updateGroupTypeAs,
-} from '../services/group-admin'
-import { withAuthAndDb } from '../utils/routes/route-helpers'
-import { createRouter } from '../utils/routes/router'
-import { validate } from '../utils/routes/validate'
+} from '@rocketflare/kit-core/org/group-admin'
 
 export const groupsRouter = createRouter()
 

@@ -4,13 +4,13 @@
  * (`since`/`until`), each agent's own line, and — with no runs — the onboarding that starts one.
  * The agent is the test fixture.
  */
-import type { HomeSummary } from '@rocketflare/shared/home'
+import type { HomeSummary } from '@rocketflare/kit-contracts/home'
+import { FIXTURE_AGENT } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
+import { chartDays, runHeadline, runMeta } from '@rocketflare/kit-ui/components/agents/home-runs'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { chartDays, runHeadline, runMeta } from '@/ui/lib/home-runs'
-import { queryKeys } from '@/ui/lib/query-keys'
+import { kitUi } from '@/ui/kit'
 import HomeRuns from '@/ui/pages/agents/HomeRuns'
-import { FIXTURE_AGENT } from '../helpers/fixture-agents'
 import {
   IDS,
   makeSession,
@@ -20,8 +20,13 @@ import {
   stubFetch,
 } from './helpers/renderWithProviders'
 
+// The kit's query families as the app's UI assembly merges them: the app's view of the keys.
+const { queryKeys } = kitUi
+
 vi.mock('@rocketflare/shared/plugins', async importOriginal =>
-  (await import('../helpers/fixture-agents')).withFixtureShared(await importOriginal())
+  (await import('@rocketflare/kit-testkit/fixtures/fixture-agents')).withFixtureShared(
+    await importOriginal()
+  )
 )
 
 const RUN_A = '99999999-9999-4999-8999-999999999991'

@@ -3,12 +3,12 @@
  * it; each part is decided by the reader's permissions in `services/home.ts`, and a part they may
  * not see is `null`.
  */
-import { homeSummarySchema } from '@rocketflare/shared/home'
-import { platformOf } from '../middleware/platform'
-import { unitsOf } from '../middleware/units'
-import { homeSummary } from '../services/home'
-import { withAuthAndDb } from '../utils/routes/route-helpers'
-import { createRouter } from '../utils/routes/router'
+import { homeSummarySchema } from '@rocketflare/kit-contracts/home'
+import { homeSummary } from '@rocketflare/kit-core/home/home'
+import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
+import { unitsOf } from '@rocketflare/kit-core/http/middleware/units'
+import { withAuthAndDb } from '@rocketflare/kit-core/http/route-helpers'
+import { createRouter } from '@rocketflare/kit-core/http/router'
 
 export const homeRouter = createRouter()
 

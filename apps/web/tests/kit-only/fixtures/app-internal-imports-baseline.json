@@ -1,0 +1,51 @@
+{
+  "$purpose": "App files (apps/**) that still import a kit-internal module of a kit package: each file, why it still does, and the modules. It only shrinks: delete a module when its import is fixed, and the file when it has none; never add one.",
+  "survivors": {
+    "apps/web/tests/api/agent-replay.test.ts": {
+      "reason": "replays the triage example agent's recorded run through the replay engine (replayRun, listReplayableRuns, liveReplayWarnings) and rewrites its ctx.decide (decideWithShapes); it is the example's own test, removed with it, so it cannot move to kit-agents, and the engine has no public entry: a public replay helper in the test kit is an owner decision",
+      "imports": [
+        "packages/kit-agents/src/runtime/internal/decisions.ts",
+        "packages/kit-agents/src/runtime/internal/replay.ts"
+      ]
+    },
+    "apps/web/tests/config/guidance-split.test.ts": {
+      "reason": "holds the app's guidance files to the guard's rule list (GUARD_RULES); the guard and its rules belong to the slice that owns the guard (kit/b2-own), which decides whether the list becomes a public entry or the test moves to kit-tools",
+      "imports": ["packages/kit-tools/src/guard/internal/kit-guard-rules.mjs"]
+    },
+    "apps/web/tests/config/kit-manifest.test.ts": {
+      "reason": "checks this checkout's .rocketflare.json against the rename, the upgrader, the example recipes and the test plan: the subject is the app's manifest, the rules are kit-tools' own; needs either a public manifest-check entry in kit-tools or a split, and the upgrader is being rebuilt (not started in this slice)",
+      "imports": [
+        "packages/kit-tools/src/gate/internal/test-plan.mjs",
+        "packages/kit-tools/src/plugins/internal/examples-lib.mjs",
+        "packages/kit-tools/src/repository/internal/manifest.mjs",
+        "packages/kit-tools/src/setup/internal/rename-lib.mjs",
+        "packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs"
+      ]
+    },
+    "apps/web/tests/config/theme-names.test.ts": {
+      "reason": "reads the fixed theme names (THEMES, private to kit-ui's ThemeToggle) to hold the app's five theme-naming files to them; a public theme-names entry in kit-ui would be a widening for one test",
+      "imports": ["packages/kit-ui/src/components/shell/internal/ThemeToggle.tsx"]
+    },
+    "apps/web/tests/config/units.test.ts": {
+      "reason": "runs the kit's source scanner for units (boundaries, public functions, crons, namespaces) over the app's own domains; needs a public unit-check entry in kit-tools (like toolProblems), an owner decision",
+      "imports": [
+        "packages/kit-core/src/jobs/internal/scheduled.ts",
+        "packages/kit-core/src/org/internal/domain-settings.ts",
+        "packages/kit-tools/src/plugins/internal/plugin-lib.mjs",
+        "packages/kit-tools/src/plugins/internal/units.mjs",
+        "packages/kit-tools/src/repository/internal/toml-lite.mjs"
+      ]
+    },
+    "apps/web/tests/ui/contrast.test.ts": {
+      "reason": "holds the app's theme to the contrast pairs and arithmetic of kit-tools' design check; needs a public contrast-check entry in kit-tools, an owner decision",
+      "imports": ["packages/kit-tools/src/design/internal/contrast.mjs"]
+    },
+    "apps/web/tests/ui/kit-tokens.test.ts": {
+      "reason": "holds the app's theme.css to kit-ui's token fallbacks (KIT_TOKENS) and the contrast check; the same public entry as contrast.test.ts would release it",
+      "imports": [
+        "packages/kit-tools/src/design/internal/contrast.mjs",
+        "packages/kit-ui/src/styles/internal/tokens.ts"
+      ]
+    }
+  }
+}

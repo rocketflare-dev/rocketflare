@@ -35,6 +35,7 @@ import {
   formatInternalBaseline,
   formatReport,
   parseBaseline,
+  pluginBindings,
   readDependencies,
   type Violation,
   vendoredPlugins,
@@ -122,7 +123,7 @@ describe('resolving a specifier', () => {
       [`${SRC}/low/dir/index.ts`]: '',
       [`${SRC}/high/b.tsx`]: '',
       [`${SRC}/plugins/api/peers.ts`]: '',
-      'apps/web/tests/kit/unit.ts': '',
+      'packages/kit-testkit/src/unit.ts': '',
       'scripts/lib/tool.mjs': '',
     })
 
@@ -132,7 +133,7 @@ describe('resolving a specifier', () => {
     expect(resolve(from, '@/low/a')).toEqual({ file: `${SRC}/low/a.ts` })
     expect(resolve(from, '@/low/dir')).toEqual({ file: `${SRC}/low/dir/index.ts` })
     expect(resolve(from, '@rf/peers')).toEqual({ file: `${SRC}/plugins/api/peers.ts` })
-    expect(resolve(from, '@testkit/unit')).toEqual({ file: 'apps/web/tests/kit/unit.ts' })
+    expect(resolve(from, '@testkit/unit')).toEqual({ file: 'packages/kit-testkit/src/unit.ts' })
     expect(resolve(from, '@rocketflare/shared')).toEqual({ file: 'packages/shared/src/index.ts' })
     expect(resolve(from, '@rocketflare/shared/jobs')).toEqual({
       file: 'packages/shared/src/jobs.ts',
@@ -622,6 +623,9 @@ describe('binding reads', () => {
     [`${SRC}/app.ts`]: 'export const app = (env: Env) => env.FILES',
     [`${SRC}/low/reads.ts`]: 'export const send = (env: Env) => env.JOBS_QUEUE.send(1)',
     [`${SRC}/low/passes.ts`]: 'export const pass = (c: Ctx) => run({ env: c.env })',
+    // Type tests assert what the registry gives a program; they read no binding at run time.
+    [`${SRC}/low/type-tests/alone.ts`]: "export type Q = Assert<Equal<Env['JOBS_QUEUE'], unknown>>",
+    [`${SRC}/low/registry.test-d.ts`]: "export type A = Pick<Env, 'AI'>",
     [`${SRC}/platform/cf.ts`]: 'export const ai = (env: Env) => env.AI',
     [`${SRC}/plugins/demo/index.ts`]: 'export const d = (ctx: Ctx) => ctx.env.JOBS_QUEUE',
     [`${SRC}/plugins/demo/plugin.json`]: JSON.stringify({ id: 'demo', bindings: [] }),
@@ -637,7 +641,7 @@ describe('binding reads', () => {
     analyse(repo(tree), options({ bindingNames: BINDINGS, pluginBindings: undefined }))
   const readLines = (rs: BindingRead[]) => rs.map(bindingReadLine)
 
-  it('counts package files and a plugin reading a kit binding, never the shell, the platform package or a plugin’s own', () => {
+  it('counts package files and a plugin reading a kit binding, never the shell, the platform package, a plugin’s own or a type test', () => {
     const result = run()
     expect(readLines(result.bindingReads)).toEqual([
       `${SRC}/low/reads.ts -> JOBS_QUEUE [binding-read: low]`,
@@ -691,20 +695,19 @@ describe('contexts inside a package', () => {
     {
       id: 'ai',
       files: [`${SRC}/ai/**`],
+      // Claims on the package's tree after the move: `${SRC}/ai/` becomes its `src/`.
       contexts: [
-        { id: 'spend', files: [`${SRC}/ai/spend/**`, `${SRC}/ai/schema/usage.ts`] },
-        { id: 'inference', files: [`${SRC}/ai/inference/**`] },
-        {
-          id: 'chat',
-          files: [`${SRC}/ai/chat/**`, `${SRC}/ai/schema/messages.ts`, `${SRC}/ai/schema/index.ts`],
-        },
+        { id: 'spend', folders: ['spend/', 'schema/usage.ts'] },
+        { id: 'inference', folders: ['inference/'] },
+        { id: 'chat', folders: ['chat/', 'schema/messages.ts', 'schema/index.ts'] },
       ],
     },
     { id: 'top', files: [`${SRC}/top/**`] },
   ]
+  const CTX_ROOTS = { ai: [[`${SRC}/ai/`, '']] as [string, string][] }
   const FLAT = CTX_PACKAGES.map(({ id, files }) => ({ id, files }))
   const NO_SHELL = { id: 'shell', files: [] }
-  const ctxMap = compileMap({ packages: CTX_PACKAGES, shell: NO_SHELL })
+  const ctxMap = compileMap({ packages: CTX_PACKAGES, shell: NO_SHELL, roots: CTX_ROOTS })
   const tree: Record<string, string> = {
     [`${SRC}/ai/schema/usage.ts`]: 'export const usage = 1',
     [`${SRC}/ai/schema/messages.ts`]: 'export const messages = 2\nexport type Message = {}',
@@ -782,12 +785,13 @@ describe('contexts inside a package', () => {
           id: 'ai',
           files: [`${SRC}/ai/**`],
           contexts: [
-            { id: 'a', files: [`${SRC}/ai/**`] },
-            { id: 'b', files: [`${SRC}/ai/x.ts`] },
+            { id: 'a', folders: [''] },
+            { id: 'b', folders: ['x.ts'] },
           ],
         },
       ],
       shell: NO_SHELL,
+      roots: CTX_ROOTS,
     })
     expect(classifyFile(`${SRC}/ai/x.ts`, { map: twice, domains: [] })).toMatchObject({
       error: 'in two ai contexts',
@@ -844,8 +848,8 @@ describe('a file that lives in packages/kit-* or packages/plugin-*', () => {
       id: 'kit-ai',
       files: [`${SRC}/ai/**`],
       contexts: [
-        { id: 'spend', files: ['packages/kit-ai/src/spend/**'] },
-        { id: 'chat', files: ['packages/kit-ai/src/chat/**'] },
+        { id: 'spend', folders: ['spend/'] },
+        { id: 'chat', folders: ['chat/'] },
       ],
     },
     { id: 'kit-platform-cloudflare', files: [`${SRC}/platform/**`] },
@@ -1149,7 +1153,7 @@ describe('internal imports: public, kit-internal and private modules of a server
     // Another kit package may import a kit-internal module.
     [`${SRC}/feature/uses.ts`]:
       "import { inner } from '@/core/services/inner'\nexport const uses = inner",
-    // A package's own test, already in its package folder, may import a private module of it.
+    // A package's own test, in its package folder, imports a private module of it.
     'packages/kit-core/src/moved.ts': 'export const moved = 1',
     'packages/kit-core/tests/own.test.ts':
       "import { moved } from '../src/moved'\nexport const own = moved",
@@ -1176,11 +1180,9 @@ describe('internal imports: public, kit-internal and private modules of a server
     expect(result.problems).toEqual([])
     expect(result.escapes).toEqual([])
     expect(lines(result)).toEqual([])
-    // The own test's edge is seen, and it is inside the package.
-    expect(result.edges.find(e => e.from === 'packages/kit-core/tests/own.test.ts')).toMatchObject({
-      fromGroup: 'kit-core',
-      toGroup: 'kit-core',
-    })
+    // A package's tests are not the package's code: the scan leaves them to their own rule
+    // (tests/kit-only/test-imports.test.ts), so the own test's private import is no edge here.
+    expect(result.edges.find(e => e.from === 'packages/kit-core/tests/own.test.ts')).toBeUndefined()
   })
 
   it('fails the app importing a private module, and a kit-internal one', () => {
@@ -1278,36 +1280,61 @@ describe('internal imports: public, kit-internal and private modules of a server
   })
 })
 
-describe('the future subpath of a file (`PACKAGE_ROOTS`)', () => {
-  it('takes the package folder off, the extension and a trailing index', () => {
+describe('the subpath of a file (`LAYOUT`, `PACKAGE_ROOTS`)', () => {
+  it('places every package by the layout, internal/ by tier, commands beside src/; no extension or index', () => {
     const cases: [string, string, string | null][] = [
-      ['kit-core', `${SRC}/api/services/jobs.ts`, './services/jobs'],
-      ['kit-core', `${SRC}/api/middleware/auth.ts`, './middleware/auth'],
+      // The layout: an area per capability, a kit-internal module in its area's internal/.
+      ['kit-core', `${SRC}/api/services/jobs.ts`, './jobs/internal/producer'],
+      ['kit-core', `${SRC}/api/services/members.ts`, './org/members'],
+      ['kit-core', `${SRC}/api/middleware/auth.ts`, './http/middleware/auth'],
       ['kit-core', `${SRC}/db/client.ts`, './db/client'],
-      ['kit-core', `${SRC}/permissions/index.ts`, './permissions'],
-      ['kit-core', 'apps/web/tests/mocks/storage.ts', './testing/storage'],
+      ['kit-core', `${SRC}/db/schema/groups.ts`, './org/internal/tables/groups'],
+      ['kit-core', `${SRC}/api/kit-unit.ts`, './unit'],
+      ['kit-core', `${SRC}/permissions/index.ts`, './permissions/internal'],
+      ['kit-core', 'apps/web/tests/mocks/storage.ts', './testing/internal/storage'],
+      ['kit-ai', `${SRC}/db/schema/pkg/ai-database.ts`, './internal/database'],
       ['kit-contracts', 'packages/shared/src/ai/chat.ts', './ai/chat'],
+      ['kit-contracts', 'packages/shared/src/kit/jobs.ts', './registry/jobs'],
+      ['kit-contracts', 'packages/shared/src/tenants.ts', './org/tenants'],
       ['kit-ui', `${SRC}/ui/components/shared/index.ts`, './components/shared'],
       ['kit-ui', `${SRC}/ui/hooks/useAuth.tsx`, './hooks/useAuth'],
-      // The longest root wins: the SDK's own folder, then `plugins/`, then the rest of `src/`.
+      ['kit-ui', `${SRC}/ui/lib/kit-ui.tsx`, './kit-ui'],
       ['kit-sdk', `${SRC}/plugins/api/ai.ts`, './ai'],
       ['kit-sdk', `${SRC}/plugins/api/types.ts`, './types'],
-      ['kit-sdk', `${SRC}/plugins/types.ts`, './plugins/types'],
-      ['kit-sdk', `${SRC}/db/schema/kit.ts`, './db/schema/kit'],
+      ['kit-sdk', `${SRC}/plugins/types.ts`, './plugin-types'],
+      ['kit-sdk', `${SRC}/db/schema/kit.ts`, './schema-symbols'],
       ['kit-platform-cloudflare', `${SRC}/platform/cloudflare/platform.ts`, './platform'],
-      ['kit-platform-cloudflare', `${SRC}/api/workflows/agent-run.ts`, './workflows/agent-run'],
-      ['kit-platform-cloudflare', 'apps/web/tests/mocks/bindings.ts', './testing/bindings'],
+      ['kit-platform-cloudflare', `${SRC}/api/workflows/agent-run.ts`, './agent-run'],
+      [
+        'kit-platform-cloudflare',
+        'apps/web/tests/mocks/bindings.ts',
+        './testing/internal/bindings',
+      ],
       ['kit-cli', 'apps/cli/src/commands/agents.ts', './commands/agents'],
-      ['kit-tools', 'scripts/lib/surface.mjs', './lib/surface'],
-      ['kit-tools', 'apps/web/scripts/migrate.ts', './web/migrate'],
-      ['kit-testkit', 'apps/web/tests/kit/unit.ts', './unit'],
-      ['kit-testkit', 'apps/web/tests/helpers/db.ts', './helpers/db'],
+      // kit-tools, kit-testkit and kit-evals: the layout too; a module's types share its subpath.
+      [
+        'kit-tools',
+        'packages/kit-tools/src/plugins/internal/surface.mjs',
+        './plugins/internal/surface',
+      ],
+      [
+        'kit-tools',
+        'packages/kit-tools/src/plugins/internal/surface.d.mts',
+        './plugins/internal/surface',
+      ],
+      ['kit-tools', 'packages/kit-tools/src/database/migrate.ts', './database/migrate'],
+      ['kit-testkit', 'packages/kit-testkit/src/unit.ts', './unit'],
+      ['kit-testkit', 'packages/kit-testkit/src/fixtures/db.ts', './fixtures/db'],
+      ['kit-testkit', 'packages/kit-testkit/src/internal/oauth.ts', './internal/oauth'],
+      // A command sits beside `src/` (`bin/`): run by path, it has no subpath.
+      ['kit-tools', 'packages/kit-tools/bin/guard.mjs', null],
+      ['kit-tools', 'packages/kit-tools/bin/dev-db.mjs', null],
       // The package root.
-      ['kit-evals', 'apps/evals/kit/index.ts', '.'],
+      ['kit-evals', 'packages/kit-evals/src/index.ts', '.'],
       // A file already moved is at its subpath in its package folder.
-      ['kit-core', 'packages/kit-core/src/services/jobs.ts', './services/jobs'],
+      ['kit-core', 'packages/kit-core/src/org/members.ts', './org/members'],
       ['kit-core', 'packages/kit-core/src/index.ts', '.'],
-      // No root of the package holds it.
+      // No rule or root of the package holds it.
       ['kit-cli', `${SRC}/api/services/jobs.ts`, null],
       ['kit-nope', `${SRC}/api/services/jobs.ts`, null],
     ]
@@ -1322,19 +1349,41 @@ describe('the future subpath of a file (`PACKAGE_ROOTS`)', () => {
   it('reads back each listed module with its tier and file, and stops on one that names no file', () => {
     const rows = packageEntries('kit-evals')
     expect(rows.map(r => [r.subpath, r.tier, r.file])).toEqual([
-      ['.', 'public', 'apps/evals/kit/index.ts'],
-      ['./conflict-chat', 'public', 'apps/evals/kit/conflict-chat.ts'],
-      ['./facts', 'public', 'apps/evals/kit/facts.ts'],
+      ['.', 'public', 'packages/kit-evals/src/index.ts'],
+      ['./conflict-chat', 'public', 'packages/kit-evals/src/conflict-chat.ts'],
+      ['./facts', 'public', 'packages/kit-evals/src/facts.ts'],
     ])
-    expect(packageEntries('kit-mcp').find(r => r.subpath === './services/mcp/tokens')).toEqual({
-      subpath: './services/mcp/tokens',
+    // A moved package's entries are read from its folder.
+    expect(packageEntries('kit-mcp').find(r => r.subpath === './internal/tokens')).toEqual({
+      subpath: './internal/tokens',
       tier: 'kit-internal',
-      file: `${SRC}/api/services/mcp/tokens.ts`,
+      file: 'packages/kit-mcp/src/internal/tokens.ts',
     })
     // In a repository without the files, every entry names none.
     expect(() => packageEntries('kit-evals', { repoRoot: repo({ 'x.ts': '' }) })).toThrow(
       /kit-evals entry \. names no file/
     )
     expect(() => packageEntries('kit-nope')).toThrow(/no package kit-nope/)
+  })
+})
+
+describe('pluginBindings', () => {
+  // Each installed plugin's own bindings, from its manifest wherever its shape keeps it: a tree
+  // plugin's server tree, a plugin package's root. A kit package is no plugin.
+  it('reads a tree plugin and a plugin package alike, and no kit package', () => {
+    const root = repo({
+      [`${SRC}/plugins/sites/plugin.json`]: JSON.stringify({
+        id: 'sites',
+        bindings: [{ type: 'r2', binding: 'SITES_MEDIA' }],
+      }),
+      'packages/plugin-media/plugin.json': JSON.stringify({
+        id: 'media',
+        bindings: [{ type: 'r2', binding: 'MEDIA_FILES' }],
+      }),
+      'packages/kit-core/plugin.json': JSON.stringify({ bindings: [{ binding: 'NOT_A_PLUGIN' }] }),
+    })
+    expect(
+      Object.fromEntries([...pluginBindings(root)].map(([id, names]) => [id, [...names]]))
+    ).toEqual({ sites: ['SITES_MEDIA'], media: ['MEDIA_FILES'] })
   })
 })

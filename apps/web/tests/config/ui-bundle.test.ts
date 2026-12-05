@@ -5,11 +5,12 @@
  * only in the lazy chat chunk.
  *
  * The bundle half reads the built output, so it runs after the build instead:
- * `scripts/check-ui-bundle.mjs`, which `build:ui` calls straight after `vite build`. This file keeps
+ * `packages/kit-tools/bin/check-ui-bundle.mjs`, which `build:ui` calls straight after `vite build`. This file keeps
  * the source-level half, which needs no build.
  */
 import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
+import { kitDir } from '@rocketflare/kit-tools/repository/kit-files'
 import { describe, expect, it } from 'vitest'
 
 /**
@@ -21,7 +22,7 @@ import { describe, expect, it } from 'vitest'
  */
 describe('components/shared', () => {
   it('imports no markdown renderer, directly or through components/ai', () => {
-    const dir = path.resolve(__dirname, '../../src/ui/components/shared')
+    const dir = path.resolve(__dirname, '../../../..', kitDir('kit-ui/components/shared'))
     const offenders = readdirSync(dir)
       .filter(f => f.endsWith('.ts') || f.endsWith('.tsx'))
       .filter(file => {

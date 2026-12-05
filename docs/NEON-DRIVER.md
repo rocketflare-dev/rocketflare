@@ -49,13 +49,13 @@ It is set in two layers:
 
 ## 3. What was built
 
-- **`apps/web/src/db/client.ts`** — `openDatabase(env)` replaces eight hand-built resolvers
+- **`packages/kit-core/src/db/client.ts`** — `openDatabase(env)` replaces eight hand-built resolvers
   (middleware, `streamDatabase`, the jobs consumer, `scheduled`, both workflow step helpers, the
   span store; scripts via `getScriptDatabase`). `Database` is `PgDatabase<PgQueryResultHKT, typeof
   schema>`, so a raw `execute()` is `unknown` and the old `tx as unknown as Database` casts are gone.
   The neon handle is neon-http with its `transaction` delegated to a lazily created `Pool` (max 1)
   that `close()` ends. `rows()` / `affected()` read either result shape; `@/plugins/api` exports
-  them to plugins. The file is the driver SEAM (`apps/web/src/db/CLAUDE.md`): it also parses raw
+  them to plugins. The file is the driver SEAM (`packages/kit-core/src/db/README.md`): it also parses raw
   arrays under postgres.js with Neon's own parsers (`ARRAY_PARSERS`) and reads a driver error's
   SQLSTATE through the cause chain (`pgErrorCode()`, `isUniqueViolation()`).
 - **`loadConfig`** — `DATABASE_DRIVER` (enum, default `postgres`), `NEON_LOCAL_PROXY` (URL);
@@ -69,7 +69,7 @@ It is set in two layers:
   `CREATE TEMP TABLE` are allowed only inside a callback to `.transaction(…)` / `transaction(…)` /
   `withTenantScope(…)`, because neon-http runs every other query on a fresh connection. `LISTEN` /
   `UNLISTEN` are refused everywhere (neon-http has no notifications).
-- **Scripts** — `apps/web/scripts/lib/sql.ts` (`openScriptSql`: text + `$n` params, `transaction`,
+- **Scripts** — `packages/kit-tools/src/database/internal/sql.ts` (`openScriptSql`: text + `$n` params, `transaction`,
   over postgres.js or a Neon `Pool`) under `migrate.ts` (the `neon-serverless` migrator under
   `neon`), `db-roles.ts`, `test-db-connection.ts` and `provision.ts`. Scripts read the driver from
   the **environment only** (the `db:*` scripts load `.dev.vars`); there is no fallback to the

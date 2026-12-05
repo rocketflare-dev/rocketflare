@@ -18,12 +18,12 @@
  *
  * Record (on the base only): `RECORD_CONFIG_GOLDEN=1 pnpm test kit-only config-golden`. Re-recorded
  * once since, on purpose, for a key `main` added: `EMAIL_SENDER` (0.52.0), the recording's diff
- * exactly that key's entries.
+ * exactly that key's entries; and for `NO_INDEX` (the response-headers seam), the same.
  */
 import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import TOML from '@iarna/toml'
-import type { SharedPlugin } from '@rocketflare/shared/plugins/types'
+import type { SharedPlugin } from '@rocketflare/kit-contracts/plugins/types'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 
@@ -138,6 +138,7 @@ const VALID: Record<string, string> = {
   DATABASE_URL: 'postgres://u:p@db.example.org/app',
   PREVIEW_DATABASE_URL: 'postgres://u:p@preview.example.org/app',
   NEON_LOCAL_PROXY: 'http://localhost:4444',
+  NO_INDEX: 'true',
   OAUTH_ENCRYPTION_KEY: 'k'.repeat(32),
   IDENTITY_WEBHOOK_SECRET: `whsec_${'A'.repeat(32)}==`,
   RESEND_API_KEY: 're_123',

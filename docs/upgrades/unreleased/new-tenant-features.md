@@ -18,15 +18,15 @@ A new organisation's `onTenantCreated` hooks now receive that organisation's own
 
 ## How to apply
 
-- Take `apps/web/src/api/utils/db/tenant-helpers.ts`, `apps/web/src/api/services/{features,auth,admin,tenant-admin,idp-tenancy}.ts`, `apps/web/src/api/auth/oauth-sign-in.ts`, `apps/web/scripts/seed.ts` and the new `apps/web/tests/api/security/tenant-creation-features.test.ts`.
+- Take `packages/kit-core/src/org/internal/tenant-creation.ts`, `apps/web/src/api/services/{features,auth,admin,tenant-admin,idp-tenancy}.ts`, `packages/kit-core/src/identity/sign-in/oauth-sign-in.ts`, `apps/web/scripts/seed.ts` and the new `packages/kit-core/tests/api/security/tenant-creation-features.test.ts`.
 - Each call of `createTenantForUser` in the copy's own code replaces `features: …` with `config: cfg` (the deployment's `AppConfig`), or `config: null` in a script that has none. A call of `reconcileIdpClaims` passes `cfg` where it passed the features.
 - A copy that worked around the empty list (a hook reading the features itself, or a lazy repair added only because creation seeded nothing) can drop the workaround; keep any lazy repair path the hook needs anyway.
 
 ## Conflicts to expect
 
-`apps/web/src/api/services/auth.ts` and `admin.ts` → `features: await platformFeatures(db, cfg)` becomes `config: cfg` and the `platformFeatures` import goes → keep the copy's other arguments.
+`packages/kit-core/src/identity/admission.ts` and `admin.ts` → `features: await platformFeatures(db, cfg)` becomes `config: cfg` and the `platformFeatures` import goes → keep the copy's other arguments.
 
 ## Verify
 
-- `pnpm test api apps/web/tests/api/security/tenant-creation-features.test.ts` passes.
+- `pnpm test api packages/kit-core/tests/api/security/tenant-creation-features.test.ts` passes.
 - `pnpm typecheck` passes: a call still passing `features` fails to compile.

@@ -4,12 +4,12 @@
  * danger zone — for an owner, an admin, a member, support, and a global admin whose own role in the
  * organisation is only `member`. All cosmetic (the server enforces); this pins what each role SEES.
  */
-import { BUILT_IN_ROLE_KEYS } from '@rocketflare/shared/kit/roles'
+import { BUILT_IN_ROLE_KEYS } from '@rocketflare/kit-contracts/registry/roles'
+import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
 import { fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import General from '@/ui/pages/settings/General'
 import People from '@/ui/pages/settings/People'
-import { withKitDefaultRoles } from '../helpers/roles'
 import {
   IDS,
   makeSession,
@@ -20,7 +20,11 @@ import {
   stubFetch,
 } from './helpers/renderWithProviders'
 
-// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
+// Under the kit's default cells, on purpose: this file pins the screen for each of the kit's
+// built-in roles, and what a role may do to whom (rank, and who manages members) has one answer
+// only for fixed cells. The session is the page's whole input here (the server is stubbed), so
+// this tests the page's code, not the app's matrix: the roles conformance suite holds the app's
+// matrix, and kit-ui's `member-access-rules.test.tsx` the rules per permission.
 withKitDefaultRoles()
 
 type Actor = 'owner' | 'admin' | 'member' | 'support' | 'globalAdmin'

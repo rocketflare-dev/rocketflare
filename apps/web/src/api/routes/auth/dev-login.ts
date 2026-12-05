@@ -3,17 +3,17 @@
  * `APP_ENV === 'development'`, `api/auth/dev-login.ts`); answers the session response + cookie.
  */
 
-import { devLoginRequestSchema } from '@rocketflare/shared/auth'
+import { devLoginRequestSchema } from '@rocketflare/kit-contracts/identity/auth'
+import { UnauthorizedError } from '@rocketflare/kit-core/http/errors'
+import { resolveCookieAuth } from '@rocketflare/kit-core/http/middleware/auth'
+import { hostOf } from '@rocketflare/kit-core/http/middleware/host'
+import { createRouter } from '@rocketflare/kit-core/http/router'
+import { validate } from '@rocketflare/kit-core/http/validate'
+import { buildSessionResponse } from '@rocketflare/kit-core/identity/admission'
+import { cookieJar } from '@rocketflare/kit-core/identity/sessions/cookies'
+import { devSignIn } from '@rocketflare/kit-core/identity/sign-in/dev-login'
+import { loginRequestMeta } from '@rocketflare/kit-core/identity/sign-in/login'
 import { ssoDecisionFor } from '../../../units/sso'
-import { cookieJar } from '../../auth/cookies'
-import { devSignIn } from '../../auth/dev-login'
-import { loginRequestMeta } from '../../auth/login'
-import { resolveCookieAuth } from '../../middleware/auth'
-import { hostOf } from '../../middleware/host'
-import { buildSessionResponse } from '../../services/auth'
-import { UnauthorizedError } from '../../utils/core/errors'
-import { createRouter } from '../../utils/routes/router'
-import { validate } from '../../utils/routes/validate'
 
 export const devLoginRouter = createRouter()
 

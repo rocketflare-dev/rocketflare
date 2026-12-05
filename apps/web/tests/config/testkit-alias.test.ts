@@ -23,23 +23,51 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { staticImports } from '@rocketflare/kit-testkit/fixtures/plugins'
+import { sourceFiles } from '@rocketflare/kit-testkit/fixtures/source-files'
 import { describe, expect, it } from 'vitest'
-import { staticImports } from '../helpers/plugins'
-import { sourceFiles } from '../helpers/source-files'
 
 const WEB_ROOT = path.resolve(__dirname, '../..')
 const read = (rel: string) => readFileSync(path.join(WEB_ROOT, rel), 'utf8')
 
 describe('the @testkit alias', () => {
-  it('is registered in tsconfig.json, so a test typechecks', () => {
+  it('is registered in tsconfig.json for the public entries only, so a test typechecks', () => {
     const tsconfig = JSON.parse(read('tsconfig.json')) as {
       compilerOptions: { paths: Record<string, string[]> }
     }
-    expect(tsconfig.compilerOptions.paths['@testkit/*']).toEqual(['./tests/kit/*'])
+    const src = '../../packages/kit-testkit/src'
+    expect(
+      Object.fromEntries(
+        Object.entries(tsconfig.compilerOptions.paths).filter(([k]) => k.startsWith('@testkit'))
+      )
+    ).toEqual({
+      '@testkit/integration': [`${src}/integration.ts`],
+      '@testkit/unit': [`${src}/unit.ts`],
+      '@testkit/conformance': [`${src}/conformance/index.ts`],
+      '@testkit/conformance/*': [`${src}/conformance/*`],
+      '@testkit/fixtures/*': [`${src}/fixtures/*`],
+      '@testkit/setup/*': [`${src}/setup/*`],
+    })
   })
 
-  it('is registered in vitest.config.ts, so a test resolves it', () => {
-    expect(read('vitest.config.ts')).toMatch(/'@testkit':\s*path\.resolve/)
+  it('is registered in vitest.config.ts for the public entries only, so a test resolves them', () => {
+    const config = read('vitest.config.ts')
+    const pattern = config.match(/find: (\/\^@testkit[^\n]*\/),\n/)?.[1]
+    expect(pattern, 'the @testkit alias is one anchored pattern').toBeTruthy()
+    const re = new RegExp(String(pattern).slice(1, -1))
+    for (const entry of [
+      'integration',
+      'unit',
+      'conformance',
+      'conformance/routes/me',
+      'conformance/platform/ai',
+      'fixtures/agent-runs',
+      'setup/latency',
+    ])
+      expect(re.test(`@testkit/${entry}`), entry).toBe(true)
+    // The test kit's own internals and its private modules are not entries.
+    for (const entry of ['internal/agent-runs', 'kit-ui', 'real-db', 'startup-error', ''])
+      expect(re.test(`@testkit/${entry}`), entry).toBe(false)
   })
 
   it('is NOT registered in vite.config.ts — the whole reason it is safe', () => {
@@ -47,7 +75,10 @@ describe('the @testkit alias', () => {
   })
 
   it('names two entries that exist', () => {
-    for (const entry of ['tests/kit/integration.ts', 'tests/kit/unit.ts']) {
+    for (const entry of [
+      '../../packages/kit-testkit/src/integration.ts',
+      '../../packages/kit-testkit/src/unit.ts',
+    ]) {
       expect(existsSync(path.join(WEB_ROOT, entry)), entry).toBe(true)
     }
   })

@@ -7,7 +7,8 @@
  * polls for cancellation before and after the model call. With `input.index: true` it also stores
  * the summary as a searchable document through `ingestText` — the reason retrieval is never dead
  * code — wrapped in `ctx.once` so a retried attempt replays the recorded document instead
- * of indexing a second copy. Copy this file to start a real agent.
+ * of indexing a second copy. Copy this file to start a real agent. Because it ingests, the example
+ * requires the knowledge base: removing `feature-knowledge` removes it too.
  *
  * It is also the simplest **human-in-the-loop** example, and deliberately uses
  * `ctx.interrupt` rather than a gated tool. This agent has no tool loop — it is one
@@ -22,17 +23,41 @@
  *
  * Both park the same way and resume the same way; only who decided to do the thing differs.
  */
+
+import type { AgentDefinition } from '@rocketflare/kit-agents/definition'
+import { ingestText } from '@rocketflare/kit-ai/knowledge/documents/ingest'
+import { callStructuredTool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
+import { approvalPayloadSchema } from '@rocketflare/kit-contracts/ai/interrupts'
+import type { PromptDefinition } from '@rocketflare/kit-contracts/ai/prompts'
 import {
   type SummarizeTextInput,
   type SummarizeTextOutput,
   summarizeTextInputSchema,
   summarizeTextOutputSchema,
 } from '@rocketflare/shared/ai/agents'
-import { approvalPayloadSchema } from '@rocketflare/shared/ai/interrupts'
 import { z } from 'zod'
-import { callStructuredTool } from '../../ai/agent-loop'
-import { ingestText } from '../../ai/ingest'
-import type { AgentDefinition } from '../definition'
+
+/**
+ * The agent's system prompt (`meta.promptKey`), an entry of the app's prompt registry that an
+ * organisation may override in Settings → Prompts. `../registry.ts` registers it (`AGENT_PROMPTS`).
+ */
+const SUMMARIZE_TEXT_DEFAULT = `You are a summarisation agent inside {{appName}}, working for {{tenantName}}.
+
+Read the text the user provides and call the \`submit_summary\` tool exactly once with:
+- \`summary\`: a faithful summary in the requested style ({{style}}) — no new facts, no opinions;
+- \`keyPoints\`: the 3–8 most important points as short, self-contained sentences.
+
+Keep the author's terminology. If the text is too short to summarise, return it verbatim as the
+summary with a single key point. Never call any other tool and never answer in prose.`
+
+export const summarizeTextPrompt = {
+  key: 'summarize-text',
+  title: 'Summarize text (example agent)',
+  description:
+    'System prompt for the `summarize-text` agent run (one forced `submit_summary` tool call).',
+  variables: ['appName', 'tenantName', 'style'],
+  defaultText: SUMMARIZE_TEXT_DEFAULT,
+} as const satisfies PromptDefinition
 
 export const SUBMIT_SUMMARY_TOOL = 'submit_summary'
 

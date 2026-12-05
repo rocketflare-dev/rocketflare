@@ -17,7 +17,7 @@ manual: false
 
 ## How to apply
 
-- Take `apps/web/src/ui/components/shared/SearchInput.tsx` and the new `apps/web/tests/ui/search-input.test.tsx`.
+- Take `packages/kit-ui/src/components/shared/SearchInput.tsx` and the new `packages/kit-ui/tests/ui/search-input.test.tsx`.
 - A page that trimmed the search itself, or mapped a blank search to `undefined` before the query, can keep or drop that code; a `key` remount used to defeat the stale debounce can be removed.
 
 ## Conflicts to expect
@@ -26,4 +26,4 @@ manual: false
 
 ## Verify
 
-- `pnpm test ui apps/web/tests/ui/search-input.test.tsx` passes.
+- `pnpm test ui packages/kit-ui/tests/ui/search-input.test.tsx` passes.

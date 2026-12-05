@@ -1,0 +1,167 @@
+/** Hand-written types for `upgrade-plan.mjs` (the workspace has no `allowJs`). */
+import type { comparePluginWithKit } from './plugin-compat.mjs'
+import type { RunsCodeEntry } from './runs-code.mjs'
+
+/** Bytes to write (`file`, `exec`, `symlink`: the link's text) or a path to delete. */
+export interface PlannedWrite {
+  path: string
+  kind: 'file' | 'exec' | 'symlink' | 'delete'
+  bytes: Buffer | null
+  section: string
+}
+
+export interface PlannedCommand {
+  id: string
+  cmd: string
+  args: string[]
+  why: string
+  regenerates?: string[]
+}
+
+export interface Refusal {
+  code: string
+  reason: string
+  details: string[]
+  ways: string[]
+}
+
+export interface PathEntry {
+  path: string
+  diff?: string
+  why?: string
+}
+
+/** The plan, and (less `writes`' bytes and `diffs`' text) the JSON report's shape, format 1. */
+export interface UpgradePlan {
+  format: number
+  status: 'plan' | 'refused' | 'writing' | 'applied' | 'failed'
+  from: string
+  to: string
+  commit: string
+  refusals: Refusal[]
+  /** Scaffold files the upgrade touches that run code the app does not import (`runs-code.mjs`). */
+  runsCode: (RunsCodeEntry & {
+    change: 'replaced' | 'added' | 'removed' | 'leftAlone'
+    scaffold: string
+    diff: string | null
+  })[]
+  writes: PlannedWrite[]
+  diffs: { path: string; text?: string; bytes?: Buffer }[]
+  packages: {
+    swapped: { id: string; changed: number; removed: number }[]
+    added: { id: string; files: number }[]
+    removed: { id: string }[]
+    patched: {
+      id: string
+      files: string[]
+      drift: { file: string; offsets: number[] }[]
+      resaved: boolean
+      unsaved?: boolean
+      changed: number
+    }[]
+    ejected: { id: string; changed: number; diff: string | null }[]
+  }
+  /** Each installed plugin package against the target: never written, its lock row carried as is. */
+  plugins: {
+    id: string
+    package: string
+    version: string | null
+    status: 'compatible' | 'incompatible' | 'cannot-compare' | 'ejected'
+    members: { member: string; change: 'removed' | 'breaking' | 'changed' }[]
+    reason: string | null
+  }[]
+  copyOuts: { key: string; to: string; change: 'changed' | 'removed'; diff: string }[]
+  scaffold: {
+    replaced: PathEntry[]
+    added: PathEntry[]
+    removed: PathEntry[]
+    changedByApp: PathEntry[]
+    ownSinceBirth: PathEntry[]
+    deletedByApp: PathEntry[]
+    skippedSurface: { path: string; surface: string }[]
+    appFileThere: { path: string; kit: string }[]
+    keptRemovedByKit: PathEntry[]
+  }
+  manifestKeys: { updated: string[]; kept: string[] }
+  regenerated: { path: string; by: string }[]
+  dependencies: {
+    packages: { package: string; name: string; from: string | null; to: string | null }[]
+    overrides: { name: string; version: string; release: string[]; caughtUp: boolean }[]
+    overridesCarried?: string[]
+    packageJson: { file: string; add?: string; spec?: string; remove?: string }[]
+  }
+  database: {
+    supplements: { path: string }[]
+    warnings: string[]
+    migrations: { version: string; migration: string }[]
+  }
+  exportChanges: { package: string; added: string[]; removed: string[]; changed: string[] }[]
+  notes: {
+    version: string
+    path: string
+    breaking: boolean
+    manual: boolean
+    migrations: string[]
+    howToApply: string
+    conflicts: string
+  }[]
+  commands: PlannedCommand[]
+}
+
+export interface ReleaseSide {
+  dir: string
+  files: string[]
+  modes?: Record<string, string>
+  version: string
+  commit: string
+}
+
+export type Formatter = (files: Map<string, string>, label: string) => Map<string, string>
+
+export const PLAN_FORMAT: number
+export function readEntry(
+  dir: string,
+  rel: string
+): { kind: 'file' | 'exec' | 'symlink' | 'directory'; bytes: Buffer } | null
+export function biomeFormatter(root: string, stageDir: string, options?: { bin?: string }): Formatter
+export const identityFormatter: Formatter
+export function appState(root: string): Record<string, unknown>
+export function planUpgrade(input: {
+  root: string
+  base: ReleaseSide
+  target: ReleaseSide
+  workDir: string
+  format?: Formatter
+  today?: string
+  comparePlugin?: typeof comparePluginWithKit
+}): UpgradePlan
+export function writeProblem(
+  root: string,
+  rel: string,
+  options?: { deleting?: Set<string> | null }
+): string | null
+export function onDiskPath(root: string, rel: string): string | null
+export function ignoredWrites(root: string, rels: string[]): string[]
+export function caseOnlyRenames(before: string[], after: string[]): [string, string][]
+export function overrideLines(text: string, names: string[]): string[]
+export function withoutOverrides(text: string, names: string[]): string
+export function withOverrides(text: string, entries: string[]): string
+export function upgradeCommands(plan: { to: string }): PlannedCommand[]
+export function notWritable(root: string, rel: string): string | null
+export function patchTarget(
+  plan: { from: string; refusals: { code: string; reason: string; details: string[]; ways: string[] }[] },
+  input: {
+    root: string
+    id: string
+    base: { dir: string; manifest: any; version: string }
+    target: { dir: string; manifest: any; version: string; modes?: Record<string, string> }
+  }
+): {
+  files: Map<string, { kind: string; bytes: Buffer }>
+  deletes: string[]
+  digest: string
+  patchText: string
+  previousText: string
+  parts: string[]
+  drift: { file: string; offsets: number[] }[]
+} | null

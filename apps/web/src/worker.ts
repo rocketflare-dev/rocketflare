@@ -19,14 +19,15 @@
  * `pnpm plugin add` and deleted by `pnpm plugin remove`. Nothing about installing a plugin edits
  * this file.
  */
+
+import { createAgentRunWorkflow } from '@rocketflare/kit-platform-cloudflare/agent-run'
+import { emailHandler } from '@rocketflare/kit-platform-cloudflare/email'
+import { createNotificationsHub } from '@rocketflare/kit-platform-cloudflare/notifications-hub'
+import { queueHandler } from '@rocketflare/kit-platform-cloudflare/queue'
+import { scheduledHandler } from '@rocketflare/kit-platform-cloudflare/scheduled'
 import { app } from './api/index'
-import { createAgentRunWorkflow } from './api/workflows/agent-run'
 import type { AppBindings } from './env'
 import { kit } from './kit'
-import { emailHandler } from './platform/cloudflare/email'
-import { createNotificationsHub } from './platform/cloudflare/notifications-hub'
-import { queueHandler } from './platform/cloudflare/queue'
-import { scheduledHandler } from './platform/cloudflare/scheduled'
 
 export class NotificationsHub extends createNotificationsHub<AppBindings>() {}
 export class AgentRunWorkflow extends createAgentRunWorkflow(kit) {}

@@ -18,7 +18,7 @@ manual: false
 
 ## How to apply
 
-Take `scripts/lib/plugin-sort.mjs` (`isTestSupport`, `testSupportClasses`, `sortProblems`).
+Take `packages/kit-tools/src/plugins/plugin-sort.mjs` (`isTestSupport`, `testSupportClasses`, `sortProblems`).
 
 ## Conflicts to expect
 

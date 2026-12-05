@@ -17,7 +17,7 @@ The plugin tooling calls the names the kit exports its public API, never its sur
 
 ## How to apply
 
-- Take the kit's `scripts/plugin.mjs` and `scripts/lib/plugin-lib.mjs`.
+- Take the kit's `packages/kit-tools/bin/plugin.mjs` and `packages/kit-tools/src/plugins/internal/plugin-lib.mjs`.
 - A script or CI step of the copy's own that matches the old text: match `is not in this kit's public API` instead.
 
 ## Conflicts to expect
@@ -26,5 +26,5 @@ None.
 
 ## Verify
 
-- `pnpm test kit-only apps/web/tests/kit-only/plugin-lib.test.ts` passes.
+- `pnpm test kit-only packages/kit-tools/tests/config/plugin-lib.test.ts` passes.
 - `pnpm gate` passes.

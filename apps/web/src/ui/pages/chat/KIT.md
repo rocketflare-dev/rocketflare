@@ -1,9 +1,9 @@
 # Chat UI (`/chat/:conversationId?`)
 
 `ChatPage` is `guard read Conversation` (every role; ownership is server-side) and lazy — its chunk
-carries the markdown renderer. The turn logic lives in `hooks/useChat.ts` and `lib/aguiStream.ts`;
+carries the markdown renderer. The turn logic lives in `hooks/useChat.ts` and kit-ui's `streams/aguiStream.ts`;
 the SSE transport rules are in `.claude/rules/kit/ui.md` → Streaming.
-The page lays out; the inspector is `components/ai/ChatStatsPanel.tsx` and Home's hand-over
+The page lays out; the inspector is kit-ui's `components/chat/ChatStatsPanel.tsx` and Home's hand-over
 (`chatHandOverState`, `useHandOverMessage`) is `hooks/useHandOver.ts`.
 
 ## A turn (`useSendMessage`)
@@ -22,7 +22,7 @@ The page lays out; the inspector is `components/ai/ChatStatsPanel.tsx` and Home'
 - Tool calls render as ONE row each (`ToolStep { id, label, done }`): `TOOL_CALL_START` opens it
   with a spinner and `TOOL_CALL_RESULT` completes it in place with a tick, matched by
   `toolCallId` — never a second "Done" line, never an index key. `toolLabel(name)` owns the wording.
-- **Entity cards** (D43): `CUSTOM kit.entity` (one per entity, first wins) collects into
+- **Entity cards**: `CUSTOM kit.entity` (one per entity, first wins) collects into
   `turn.entities` while streaming; a persisted message derives the same cards with
   `entityCardsFromToolCalls(message.toolCalls)`. `ChatBubble` renders them (`EntityFactsCard`)
   only when the page passes them — and it passes them only behind `KNOWLEDGE_FACTS_GUARD`, since
@@ -41,7 +41,8 @@ composer's place — a tenant whose provider was removed can still read its hist
 
 ## Tests
 
-`tests/ui/chat-page.test.tsx`, `chat-stats-panel.test.tsx`; `tests/ui/helpers/sse.ts` builds fake
+`apps/web/tests/ui/chat-page.test.tsx`, `packages/kit-ui/tests/ui/chat-stats-panel.test.tsx`; the test kit's
+`fixtures/sse` (`@testkit/fixtures/sse`) builds fake
 `text/event-stream` `Response`s (`sseResponse`, `streamResponse` for arbitrary chunking,
 `hangingSseResponse` for Stop). Bubbles remount when an optimistic id becomes the persisted one, so
 assert with `waitFor(() => getByText…)`, not `findBy`.

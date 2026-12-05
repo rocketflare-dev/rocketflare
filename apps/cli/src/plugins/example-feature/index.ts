@@ -16,16 +16,23 @@
  * The top-level command name is the plugin's id, which is what keeps two installed plugins from
  * claiming the same word.
  */
-import { paginatedResponse } from '@rocketflare/shared/pagination'
+
+// The CLI plugin API — one declared entry, rather than three reaches into the CLI's internals.
+import type { CliPlugin, CommandContext } from '@rocketflare/kit-cli/plugins/api'
+import {
+  formatDate,
+  formatPagination,
+  neutralise,
+  renderTable,
+  requireClient,
+} from '@rocketflare/kit-cli/plugins/api'
+import { paginatedResponse } from '@rocketflare/kit-contracts/pagination'
 import {
   EXAMPLE_FEATURE_ID,
   exampleFeatureShared,
   exampleNoteSchema,
   examplePingResponseSchema,
-} from '@rocketflare/shared/plugins/example-feature/index'
-// The CLI plugin API — one declared entry, rather than three reaches into the CLI's internals.
-import type { CliPlugin, CommandContext } from '../api'
-import { formatDate, formatPagination, neutralise, renderTable, requireClient } from '../api'
+} from '@rocketflare/plugin-example-feature/contracts'
 
 const notesListSchema = paginatedResponse(exampleNoteSchema)
 

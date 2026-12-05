@@ -15,9 +15,10 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
-  APP_STEPS,
-  appStepsOf,
-  breakingWithoutAppStep,
+  listFragments,
+  unreleasedVerdict,
+} from '../../../../packages/kit-tools/bin/release-check.mjs'
+import {
   fragmentProblems,
   fragmentRank,
   isFragmentPath,
@@ -26,9 +27,8 @@ import {
   REPLANT_RELEASE,
   recordsPortingNote,
   replantNotice,
-} from '../../../../scripts/lib/upgrade-lib.mjs'
+} from '../../../../packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs'
 import { listItems, mergeNotes } from '../../../../scripts/release.mjs'
-import { listFragments, unreleasedVerdict } from '../../../../scripts/release-check.mjs'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
 
@@ -147,29 +147,19 @@ describe('the fragment schema', () => {
   })
 })
 
-describe('app-side steps', () => {
-  const part = (front: string) => ({ name: 'p.md', text: fragment({ front }) })
+describe('front-matter fields', () => {
   const base =
     'migrations: []\nareas: [api]\ntouches_surfaces: []\nrequires_surfaces: []\nmanual: false'
 
-  it('a breaking part needs a known step; a part that is not breaking needs none', () => {
-    expect(breakingWithoutAppStep([part(`breaking: false\n${base}`)])).toEqual([])
-    expect(breakingWithoutAppStep([part(`breaking: true\n${base}`)])[0]).toMatch(
-      /names no app_steps/
-    )
-    expect(
-      breakingWithoutAppStep([part(`breaking: true\n${base}\napp_steps: [decision:tool-egress]`)])
-    ).toEqual([])
-    expect(Object.keys(APP_STEPS)).toContain('decision:tool-egress')
-  })
-
-  it('a fragment may name app_steps, and only known ones', () => {
-    const ok = fragment({ front: `breaking: true\n${base}\napp_steps: [decision:tool-egress]` })
-    expect(fragmentProblems(ok, { file: 'docs/upgrades/unreleased/x.md' })).toEqual([])
-    const bad = fragment({ front: `breaking: true\n${base}\napp_steps: [decision:nope]` })
-    expect(fragmentProblems(bad, { file: 'docs/upgrades/unreleased/x.md' }).join()).toMatch(
-      /app_steps names 'decision:nope'/
-    )
+  it('a fragment no longer takes app_steps; a released note that names it still reads', () => {
+    const file = 'docs/upgrades/unreleased/x.md'
+    const named = fragment({ front: `breaking: true\n${base}\napp_steps: [decision:tool-egress]` })
+    expect(fragmentProblems(named, { file }).join()).toMatch(/'app_steps' is not a fragment field/)
+    // 0.49.0 and 0.51.0 carry it, and released history is never rewritten.
+    const released = fragment({
+      front: `version: 0.49.0\nprevious: 0.48.0\ndate: 2026-11-29\nbreaking: true\n${base}\napp_steps: [decision:tool-egress]`,
+    })
+    expect(noteProblems(released, { file: 'n', version: '0.49.0' })).toEqual([])
   })
 
   it('a fragment may say replant: true and nothing else; a released note only as the replant release', () => {
@@ -192,19 +182,6 @@ describe('app-side steps', () => {
     expect(noteProblems(released('1.1.0'), { file: 'n', version: '1.1.0' }).join()).toMatch(
       /replant: true is 1\.0\.0's alone/
     )
-  })
-
-  it('appStepsOf reads every note in a jump, once each', () => {
-    const note = (steps: string) => ({
-      text: fragment({ front: `breaking: true\n${base}\napp_steps: ${steps}` }),
-    })
-    expect(
-      appStepsOf([
-        { text: fragment() },
-        note('[decision:tool-egress]'),
-        note('[decision:tool-egress]'),
-      ])
-    ).toEqual(['decision:tool-egress'])
   })
 })
 
@@ -422,8 +399,15 @@ describe('unreleasedVerdict — the check that requires a note', () => {
   })
 })
 
+/** A command's file: kit-tools' bin when it has one, else the kit's own `scripts/` (the release
+ * cutter, the 0.x upgrader). */
+const commandFile = (root: string, script: string) => {
+  const bin = path.join(root, 'packages/kit-tools/bin', script)
+  return existsSync(bin) ? bin : path.join(root, 'scripts', script)
+}
+
 const node = (script: string, args: string[], cwd: string) =>
-  spawnSync(process.execPath, [path.join(REPO_ROOT, 'scripts', script), ...args], {
+  spawnSync(process.execPath, [commandFile(REPO_ROOT, script), ...args], {
     cwd,
     encoding: 'utf8',
   })
@@ -558,47 +542,27 @@ describe('scripts/release.mjs, end to end', () => {
     )
   })
 
-  // Policy: a breaking change reaches app code only with a step the app can run.
-  const BREAKING = (appSteps: string | null) =>
+  // A breaking change needs no app-side step: the 1.x upgrade report carries each note's steps.
+  const BREAKING = () =>
     fragment({
-      front: `breaking: true\nmigrations: []\nareas: [api]\ntouches_surfaces: []\nrequires_surfaces: []\nmanual: true${appSteps === null ? '' : `\napp_steps: ${appSteps}`}`,
+      front:
+        'breaking: true\nmigrations: []\nareas: [api]\ntouches_surfaces: []\nrequires_surfaces: []\nmanual: true',
       changed: 'A field becomes required.',
       apply: '- Answer it.',
     })
 
-  it('refuses a breaking fragment that names no app-side step', () => {
-    const dir = kit({ fragments: { 'contract.md': BREAKING(null) } })
-    const r = release(dir)
-    expect(r.status).toBe(1)
-    expect(r.stderr).toMatch(/a breaking change has no app-side step/)
-    expect(r.stderr).toMatch(/unreleased\/contract\.md: breaking: true but names no app_steps/)
-    expect(existsSync(path.join(dir, 'docs/upgrades/0.2.0.md'))).toBe(false)
-  })
-
-  it('refuses a step kit:upgrade does not have, and releases one it does', () => {
-    const unknown = release(kit({ fragments: { 'contract.md': BREAKING('[codemod:nope]') } }))
-    expect(unknown.status).toBe(1)
-    expect(unknown.stderr).toMatch(/app_steps names 'codemod:nope'/)
-
-    const dir = kit({ fragments: { 'contract.md': BREAKING('[decision:tool-egress]') } })
+  it('cuts a release with a breaking fragment, and the note says breaking: true', () => {
+    const dir = kit({ fragments: { 'contract.md': BREAKING() } })
     const r = release(dir)
     expect(r.status, r.stderr).toBe(0)
     const note = readFileSync(path.join(dir, 'docs/upgrades/0.2.0.md'), 'utf8')
-    expect(note).toContain('breaking: true')
-    expect(note).toContain('app_steps: [decision:tool-egress]')
-    expect(appStepsOf([{ text: note }])).toEqual(['decision:tool-egress'])
+    expect(parseNote(note)?.data).toMatchObject({ breaking: true, manual: true })
+    expect(note).not.toContain('app_steps')
     const gate = node('release-check.mjs', ['--tag', '0.2.0', '--repo-root', dir], dir)
     expect(gate.status, gate.stderr).toBe(0)
   })
 
-  it('refuses a breaking legacy unreleased.md with no step too', () => {
-    const dir = kit({ legacy: LEGACY.replace('breaking: false', 'breaking: true') })
-    const r = release(dir)
-    expect(r.status).toBe(1)
-    expect(r.stderr).toMatch(/unreleased\.md: breaking: true but names no app_steps/)
-  })
-
-  // The replant release: copies replant onto it and never port it, so it alone is exempt.
+  // The replant release: copies replant onto it and never port it.
   const REPLANT = fragment({
     front:
       'order: first\nbreaking: false\nmigrations: []\nareas: [docs]\ntouches_surfaces: []\nrequires_surfaces: []\nmanual: false\nreplant: true',
@@ -609,8 +573,8 @@ describe('scripts/release.mjs, end to end', () => {
   const releaseAt = (dir: string, version: string) =>
     node('release.mjs', [version, '--date', '2026-12-03', '--repo-root', dir], dir)
 
-  it('cuts the replant release with breaking parts that name no step, and says why at its top', () => {
-    const dir = kit({ fragments: { 'contract.md': BREAKING(null), 'replant.md': REPLANT } })
+  it('cuts the replant release, and says why at its top', () => {
+    const dir = kit({ fragments: { 'contract.md': BREAKING(), 'replant.md': REPLANT } })
     const r = releaseAt(dir, REPLANT_RELEASE)
     expect(r.status, r.stderr).toBe(0)
     expect(r.stdout).toMatch(/is the replant release/)
@@ -624,12 +588,6 @@ describe('scripts/release.mjs, end to end', () => {
     )
     const gate = node('release-check.mjs', ['--tag', REPLANT_RELEASE, '--repo-root', dir], dir)
     expect(gate.status, gate.stderr).toBe(0)
-
-    // The release after it is held to the rule again.
-    put(dir, 'docs/upgrades/unreleased/later.md', BREAKING(null))
-    const later = releaseAt(dir, '1.1.0')
-    expect(later.status).toBe(1)
-    expect(later.stderr).toMatch(/unreleased\/later\.md: breaking: true but names no app_steps/)
   })
 
   it('refuses replant: true on any other release, and in the legacy file', () => {

@@ -35,6 +35,14 @@
  * Finally it records what it produced: a `markdown` artifact for the answer and a `table` artifact
  * for the sources, so the run page has something to open rather than only prose to read.
  */
+
+import type { AgentContext, AgentDefinition } from '@rocketflare/kit-agents/definition'
+import { ingestText } from '@rocketflare/kit-ai/knowledge/documents/ingest'
+import { summariseToolResult } from '@rocketflare/kit-ai/knowledge/tools'
+import type { ChatMessage } from '@rocketflare/kit-ai/models/types'
+import { runToolLoop, type Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
+import { choicePayloadSchema } from '@rocketflare/kit-contracts/ai/interrupts'
+import type { PromptDefinition } from '@rocketflare/kit-contracts/ai/prompts'
 import {
   RESEARCH_TOPIC_MAX_CITATIONS,
   type ResearchTopicInput,
@@ -42,13 +50,49 @@ import {
   researchTopicInputSchema,
   researchTopicOutputSchema,
 } from '@rocketflare/shared/ai/agents'
-import { choicePayloadSchema } from '@rocketflare/shared/ai/interrupts'
 import { z } from 'zod'
-import { runToolLoop, type Tool } from '../../ai/agent-loop'
-import { ingestText } from '../../ai/ingest'
-import { summariseToolResult } from '../../ai/tools'
-import type { ChatMessage } from '../../ai/types'
-import type { AgentContext, AgentDefinition } from '../definition'
+
+/**
+ * The agent's system prompt (`meta.promptKey`), an entry of the app's prompt registry that an
+ * organisation may override in Settings → Prompts. `../registry.ts` registers it (`AGENT_PROMPTS`).
+ */
+const RESEARCH_TOPIC_DEFAULT = `You are a research agent inside {{appName}}, working for {{tenantName}}.
+
+Answer the user's question from {{tenantName}}'s own knowledge base, and from nothing else.
+
+Work like this:
+1. Call \`search_knowledge\` with a focused question. What comes back are the CLOSEST passages, not
+   only relevant ones: read them and ignore any that do not bear on the question. Search again with
+   different wording (or with \`documentId\` to stay inside one document) whenever the passages are
+   thin, contradictory or off-target — two or three searches is normal.
+2. Call \`get_document\` when a passage is cut off or you need the context around it: pass the
+   passage's \`charOffset\` as \`offset\` to read from exactly that point, and follow \`nextOffset\`
+   while \`hasMore\` is true.
+3. Call \`list_documents\` when you do not know what material exists, or before saying a topic is
+   not covered.
+4. Call \`ask_human\` ONLY when the question is genuinely ambiguous and the knowledge base cannot
+   settle it — the run stops and waits for a person, so a question they cannot usefully answer
+   simply wastes their time. Ask once, offer the real alternatives, then carry on.
+5. Call \`index_finding\` only when you were asked to record or save something. A person has to
+   approve every such call before it is written, so do not use it to take notes for yourself.
+6. When you can answer — or when the knowledge base plainly does not hold the answer — call
+   \`submit_answer\` EXACTLY ONCE. That call is the answer; never reply in prose instead.
+
+In \`submit_answer\`:
+- \`answer\`: Markdown. Lead with the answer, then the supporting detail. Attribute each claim to
+  the document it came from by title, and say which passage when it helps (\`passage 3 of 12\`). If the knowledge base does not cover the question, say so
+  plainly and leave \`citations\` empty — do not answer from your own general knowledge.
+- \`citations\`: one entry per document you actually used, with the \`documentId\` and \`title\`
+  exactly as \`search_knowledge\` reported them. Never invent an id.`
+
+export const researchTopicPrompt = {
+  key: 'research-topic',
+  title: 'Research a topic (knowledge-base agent)',
+  description:
+    'System prompt for the `research-topic` agent: searches the knowledge base with `search_knowledge` / `get_document`, may stop to ask a person (`ask_human`) or to save a finding (`index_finding`, approved), and answers with one `submit_answer` call.',
+  variables: ['appName', 'tenantName'],
+  defaultText: RESEARCH_TOPIC_DEFAULT,
+} as const satisfies PromptDefinition
 
 export const SUBMIT_ANSWER_TOOL = 'submit_answer'
 /** Asks a person to settle an ambiguity — a `choice` interrupt raised from inside the handler. */

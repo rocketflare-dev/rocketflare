@@ -6,34 +6,37 @@
  * a live replay re-runs only `{ replay: 'rerun' }` effects and asks only what the record cannot answer.
  */
 
-import type { TriageResearchInput } from '@rocketflare/shared/ai/agents'
-import type { DecisionAnswers, DecisionRequest } from '@rocketflare/shared/ai/decisions'
-import { count, eq, sql } from 'drizzle-orm'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { decideWithShapes } from '@/api/services/agents/decisions'
-import type { AgentContext, AnyAgentDefinition } from '@/api/services/agents/definition'
-import { triageResearchAgent } from '@/api/services/agents/examples/triage-research'
-import { effectKey } from '@/api/services/agents/keys'
-import { agentDirectory } from '@/api/services/agents/registry'
+import type { AgentContext, AnyAgentDefinition } from '@rocketflare/kit-agents/definition'
+import { decideWithShapes } from '@rocketflare/kit-agents/runtime/internal/decisions'
 import {
-  diffJson,
   listReplayableRuns,
   liveReplayWarnings,
-  orderDriftOf,
   replayRun,
-  verdictOf,
-} from '@/api/services/agents/replay'
-import { enqueueRun, getRun } from '@/api/services/agents/runs'
-import { claimStep, executeRun } from '@/api/services/agents/runtime'
-import { AiError } from '@/api/services/ai/errors'
-import { ingestText } from '@/api/services/ai/ingest'
+} from '@rocketflare/kit-agents/runtime/internal/replay'
+import { ingestText } from '@rocketflare/kit-ai/knowledge/documents/ingest'
+import type { ChatClient } from '@rocketflare/kit-ai/models/types'
+import { recordUsage } from '@rocketflare/kit-ai/spend/usage'
+import type { Logger } from '@rocketflare/kit-core/observability/logger'
+import { continueRun, readRun, startRun } from '@rocketflare/kit-testkit/fixtures/agent-runs'
 import {
-  overrideResolveChatForTests,
-  overrideResolveDecisionsForTests,
-} from '@/api/services/ai/resolve'
-import type { ChatClient } from '@/api/services/ai/types'
-import { recordUsage } from '@/api/services/ai/usage'
-import type { Logger } from '@/api/utils/core/logger'
+  AiError,
+  type DecisionAnswers,
+  type DecisionRequest,
+  FakeChatClient,
+  type FakeScript,
+  scriptChatClient,
+  scriptDecisions,
+} from '@rocketflare/kit-testkit/fixtures/ai'
+import { createTestTenantWithUser } from '@rocketflare/kit-testkit/fixtures/auth'
+import { createTestEnv, type TestEnv } from '@rocketflare/kit-testkit/fixtures/bindings'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
+import type { TriageResearchInput } from '@rocketflare/shared/ai/agents'
+import { count, eq, sql } from 'drizzle-orm'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { triageResearchAgent } from '@/api/services/agents/examples/triage-research'
+import { agentDirectory } from '@/api/services/agents/registry'
 import { loadConfig } from '@/config'
 import {
   agentRunArtifacts,
@@ -42,13 +45,6 @@ import {
   agentRunEvents,
   aiUsage,
 } from '@/db/schema'
-import { kitRoles } from '@/permissions/roles'
-import { FakeChatClient, type FakeScript } from '../helpers/ai'
-import { createTestTenantWithUser } from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { testHost } from '../helpers/entry-points'
-import { testPlatform } from '../helpers/platform'
-import { createTestEnv, type TestEnv, testRuns } from '../mocks/bindings'
 
 type Decider = (request: DecisionRequest) => DecisionAnswers
 
@@ -58,37 +54,13 @@ const state: { client: ChatClient | null; decide: Decider | null; asks: number }
   asks: 0,
 }
 
-overrideResolveChatForTests(async () => {
-  if (!state.client) throw new AiError('auth', 'anthropic_compatible', 'no client scripted')
-  return {
-    client: state.client,
-    provider: 'anthropic_compatible' as const,
-    model: 'fake-model',
-    source: 'tenant' as const,
-    billedToPlatform: false,
-    maxOutputTokens: 2048,
-  }
-})
+scriptChatClient(() => state.client)
 
-overrideResolveDecisionsForTests(async () => ({
-  client: {
-    provider: 'typesafe' as const,
-    method: 'typesafe' as const,
-    ask: async (req: DecisionRequest) => {
-      state.asks += 1
-      if (!state.decide) throw new AiError('auth', 'typesafe', 'no decider scripted')
-      return {
-        answers: state.decide(req),
-        usage: { inputTokens: 40, outputTokens: 4 },
-        model: 'jev-1.13.0',
-      }
-    },
-  },
-  provider: 'typesafe' as const,
-  model: 'jev-latest',
-  method: 'typesafe' as const,
-  source: 'platform' as const,
-}))
+scriptDecisions(request => {
+  state.asks += 1
+  if (!state.decide) throw new AiError('auth', 'typesafe', 'no decider scripted')
+  return state.decide(request)
+})
 
 const db = setupTestDatabase()
 
@@ -141,26 +113,19 @@ async function recordedRun(env: TestEnv) {
       ],
     },
   ])
-  const { run } = await enqueueRun(db, loadConfig(env), testRuns(env), {
-    units: testHost.units,
+  const { ref: params } = await startRun(env, db, {
     agents: agentDirectory,
     tenantId: tenant.id,
     agentKey: 'triage-research',
     input: { question: QUESTION },
     userId: user.id,
   })
-  const params = { runId: run.id, tenantId: tenant.id }
-  expect(await claimStep(db, testPlatform(env), fakeLogger(), params, { roles: kitRoles })).toBe(
-    true
-  )
-  const outcome = await executeRun(db, loadConfig(env), env, fakeLogger(), params, {
-    units: testHost.units,
-    contracts: testHost.contracts,
-    platform: testPlatform(env),
+  const outcome = await continueRun(env, db, params, {
     agents: agentDirectory,
+    logger: fakeLogger(),
   })
   expect(outcome.status).toBe('succeeded')
-  const row = await getRun(db, tenant.id, run.id)
+  const row = (await readRun(db, tenant.id, params.runId)).run
   if (!row) throw new Error('run vanished')
   // From here on, any model or engine call is the replay's.
   state.asks = 0
@@ -430,52 +395,5 @@ describe('liveReplayWarnings', () => {
     expect((await warn(keyOnly, true))[0]).toContain('two models')
     // …but the key IS the Worker's tier when it has no [ai] block.
     expect(await warn(keyOnly, false)).toEqual([])
-  })
-})
-
-describe('diffJson', () => {
-  it('order drift: the keys both sides asked, in a different order', () => {
-    expect(orderDriftOf(['once:a', 'decide:b', 'once:c'], ['once:a', 'decide:b', 'once:c'])).toBe(
-      undefined
-    )
-    // A key only one side has is a miss or an unused decision, not a move.
-    expect(orderDriftOf(['once:a', 'once:gone', 'once:c'], ['once:a', 'once:c', 'once:new'])).toBe(
-      undefined
-    )
-    expect(
-      orderDriftOf(['once:a', 'decide:b', 'once:c'], ['decide:b', 'once:a', 'once:c'])
-    ).toEqual({
-      recorded: ['once:a', 'decide:b', 'once:c'],
-      replayed: ['decide:b', 'once:a', 'once:c'],
-    })
-    // A moved key makes an otherwise identical replay differ.
-    expect(
-      verdictOf('succeeded', 'succeeded', [], [], 0, {
-        turns: [],
-        orderDrift: { recorded: ['once:a', 'once:b'], replayed: ['once:b', 'once:a'] },
-      })
-    ).toBe('differs')
-  })
-
-  it('effectKey: the label alone, or label#hash over the inputs in a fixed key order', async () => {
-    expect(await effectKey('search')).toBe('search')
-    const one = await effectKey('search', { q: 'alpha', limit: 3 })
-    expect(one).toMatch(/^search#[0-9a-f]{12}$/)
-    expect(await effectKey('search', { limit: 3, q: 'alpha' })).toBe(one)
-    expect(await effectKey('search', { q: 'beta', limit: 3 })).not.toBe(one)
-  })
-
-  it('reports paths, compares dates as JSON and caps the list', () => {
-    expect(diffJson({ a: 1, b: [1, 2] }, { a: 1, b: [1, 3, 4] })).toEqual([
-      { path: '$.b[1]', recorded: 2, replayed: 3 },
-      { path: '$.b[2]', recorded: undefined, replayed: 4 },
-    ])
-    const at = new Date('2026-01-01T00:00:00Z')
-    expect(diffJson({ at }, { at: at.toISOString() })).toEqual([])
-    expect(diffJson({ x: null }, {})).toEqual([
-      { path: '$.x', recorded: null, replayed: undefined },
-    ])
-    const many = Array.from({ length: 80 }, (_, i) => i)
-    expect(diffJson(many, [], 50)).toHaveLength(50)
   })
 })

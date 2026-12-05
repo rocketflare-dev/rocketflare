@@ -6,7 +6,7 @@ argument-hint: "<slug> [\"Display Name\"] [--domain example.com] [--colour #hex|
 
 # Adapt — rename the kit to your app
 
-`docs/ADAPTING.md` §1 is a 20-row find/replace table. `scripts/rename.mjs` does the mechanical
+`docs/ADAPTING.md` §1 is a 20-row find/replace table. `packages/kit-tools/bin/rename.mjs` does the mechanical
 rows in one pass and reports the six that need a person; `checklist.md` beside this file walks
 those six, plus a seventh — (g) — when a plugin is installed. You drive both. Every step ends with
 what the user should see.
@@ -36,7 +36,7 @@ the compose file names a different container and this one can only be removed by
 ## 2. Dry run — show the table, ask before writing
 
 ```
-node scripts/rename.mjs --dry-run $ARGUMENTS
+node packages/kit-tools/bin/rename.mjs --dry-run $ARGUMENTS
 ```
 
 Expect exit 0, a table of `file → replacements per token class` ending in a `TOTAL` row, then the
@@ -56,14 +56,20 @@ a non-zero count: a plugin is written in the kit's vocabulary and this pass is w
 ## 3. Apply
 
 ```
-node scripts/rename.mjs $ARGUMENTS
+node packages/kit-tools/bin/rename.mjs $ARGUMENTS
 ```
 
 Use a 10-minute timeout: the script runs `pnpm install` (relinks `@<slug>/*`, rewrites the
-lockfile), `node scripts/plugin-api-doc.mjs` and `pnpm lint:fix` (the new name re-wraps some
-lines) at the end. Expect `wrote N files.`, the install and biome output, then the verify line. If
-`pnpm install` fails (offline), re-run with `--skip-install` and tell the user to run
-`pnpm install && node scripts/plugin-api-doc.mjs && pnpm lint:fix` later.
+lockfile), `node packages/kit-tools/bin/plugin-api-doc.mjs` and `pnpm lint:fix` (the new name re-wraps some
+lines) at the end, then writes `.rocketflare.lock.json` (the sealed packages as shipped, every
+other file as born). Expect `wrote N files.`, the install and biome output, then the verify line.
+If `pnpm install` fails (offline), re-run with `--skip-install` and tell the user to run
+`pnpm install && node packages/kit-tools/bin/plugin-api-doc.mjs && pnpm lint:fix && node
+packages/kit-tools/bin/rename.mjs --lock` later.
+
+The rename never touches `packages/kit-*`. Those are the sealed packages: every app holds the
+release's bytes under the kit's names (`@rocketflare/kit-*`, `@rocketflare/shared`), and
+`pnpm kit:verify` checks them. It is green right after the rename.
 
 ## 4. Walk the checklist
 
@@ -83,17 +89,22 @@ rename reached the installed plugins; (h) makes the app's `LICENSE` its owner's,
 pnpm gate
 ```
 
-`pnpm gate` runs lint, typecheck, test and build, and starts the test database itself (Docker must
-be running). Expect every step green, including
+`pnpm gate` runs `kit:verify`, lint, typecheck, test and build, and starts the test database itself
+(Docker must be running). Expect every step green, including
 `tests/config/wrangler-parity.test.ts` (staging suffixes) and `tests/ui/contrast.test.ts` (if the
-colour changed). A failing `typecheck` almost always means an `@<old-scope>/shared` import the
-pass could not see — `grep -rn "@rocketflare/" apps packages --include=*.ts --include=*.tsx`
+colour changed). The kit's names stay in the sealed packages and in imports of them
+(`@rocketflare/kit-*`, `@rocketflare/shared`); any other `@rocketflare/` left in `apps/` is a
+name the pass could not see:
+`grep -rn "@rocketflare/" apps --include=*.ts --include=*.tsx | grep -v "@rocketflare/kit-\|@rocketflare/shared"`
 should be empty.
+
+Never edit a file under `packages/kit-*` to finish the rename. To change kit behaviour, use one of
+the four levels in `docs/CONCEPTS.md` §13 (the public API, `pnpm kit:own` copy-out, patch, eject).
 
 Then `git diff --stat` and commit: `git commit -am "Rename to <slug>"`.
 
 **The app's own guidance.** The root `CLAUDE.md` is the app's (it opens with `@KIT.md`, the kit's
-text, which `kit:upgrade` replaces whole). Under its `## This app` heading, write two or three lines:
+text, which `kit:upgrade` replaces while the app has not changed it). Under its `## This app` heading, write two or three lines:
 what the app is (its name and purpose, from `docs/design/design.json` when there is one) and the
 domains it starts with. Commit them with the rename.
 

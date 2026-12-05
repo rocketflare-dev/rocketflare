@@ -13,12 +13,13 @@
  * shell costs the lazy wrapper and nothing else — `tests/config/plugins.test.ts` checks the source
  * of every plugin `ui.ts` for exactly that.
  */
+
+import type { AnyUiPlugin } from '@rocketflare/kit-sdk/plugin-types'
 import { exampleFeatureUi } from './example-feature/ui'
-import type { AnyUiPlugin } from './types'
 
 export const UI_PLUGINS = [exampleFeatureUi] as const satisfies readonly AnyUiPlugin[]
 
 /** The barrel as a plain list. Iterate this; `UI_PLUGINS` is for type derivation. */
 export const uiPlugins: readonly AnyUiPlugin[] = UI_PLUGINS
 
-export type { AnyUiPlugin, UiPlugin } from './types'
+export type { AnyUiPlugin, UiPlugin } from '@rocketflare/kit-sdk/plugin-types'

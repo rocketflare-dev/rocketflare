@@ -1,11 +1,6 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import react from '@vitejs/plugin-react'
-import { defaultClientConditions } from 'vite'
-import { defineConfig } from 'vitest/config'
-import { packageBoundaryPlugin } from '../../scripts/lib/source-roots.mjs'
-import { applyCheckoutDatabase } from '../../scripts/lib/test-db.mjs'
 import {
   isMarkedFixtureAgents,
   isMarkedIsolated,
@@ -13,11 +8,17 @@ import {
   testDirs,
   testFiles,
   uiNeedsIsolation,
-} from './tests/helpers/isolation.ts'
-import { latencyFactor } from './tests/helpers/latency.ts'
+} from '@rocketflare/kit-testkit/setup/isolation'
+import { latencyFactor } from '@rocketflare/kit-testkit/setup/latency'
+import { applyCheckoutDatabase } from '@rocketflare/kit-tools/gate/test-db'
+import { kitFile } from '@rocketflare/kit-tools/repository/kit-files'
+import { packageBoundaryPlugin } from '@rocketflare/kit-tools/repository/source-roots'
+import react from '@vitejs/plugin-react'
+import { defaultClientConditions } from 'vite'
+import { defineConfig } from 'vitest/config'
 
 /**
- * This checkout's own test database (`scripts/lib/test-db.mjs`, docs/CONCEPTS.md §4): `.env.test`
+ * This checkout's own test database (`packages/kit-tools/src/gate/test-db.mjs`, docs/CONCEPTS.md §4): `.env.test`
  * names `rocketflare_test`, and the suite runs on `rocketflare_test_<hash of this checkout's
  * path>` in the same Postgres, so two checkouts' runs never truncate each other's tables. Set here,
  * in the main process before any fork or global setup starts, so every way of starting vitest gets
@@ -25,27 +26,44 @@ import { latencyFactor } from './tests/helpers/latency.ts'
  */
 applyCheckoutDatabase(process.env)
 
-const alias = {
-  '@': path.resolve(import.meta.dirname, './src'),
+/** The test kit's source, where `@testkit/<entry>` resolves. */
+const TESTKIT_SRC = path.resolve(import.meta.dirname, '../../packages/kit-testkit/src')
+
+const alias = [
+  { find: '@', replacement: path.resolve(import.meta.dirname, './src') },
   /**
-   * The test kit (D31): `@testkit/integration` is the harness, `@testkit/unit` the context
-   * builders. It is registered HERE and in `tsconfig.json`, and deliberately NOT in
-   * `vite.config.ts` — so a `src/` file importing it fails the build instead of shipping the
-   * harness into the browser bundle. `tests/config/testkit-alias.test.ts` pins all three halves.
+   * The test kit: `@testkit/integration` is the harness, `@testkit/unit` the context builders,
+   * then the conformance suites, the fixtures and the setup files: its PUBLIC entries, and nothing
+   * else (`@testkit/internal/…` resolves to nothing). It is registered HERE and in
+   * `tsconfig.json`, and deliberately NOT in `vite.config.ts` — so a `src/` file importing it fails
+   * the build instead of shipping the harness into the browser bundle.
+   * `tests/config/testkit-alias.test.ts` pins all three halves. The name stays for plugins; it
+   * names the test kit package's source (`@rocketflare/kit-testkit`).
    */
-  '@testkit': path.resolve(import.meta.dirname, './tests/kit'),
+  {
+    find: /^@testkit\/(integration|unit|conformance(?:\/[\w/-]+)?|fixtures\/[\w-]+|setup\/[\w-]+)$/,
+    replacement: `${TESTKIT_SRC}/$1`,
+  },
   // Worker-only module: DurableObject / WorkflowEntrypoint base classes. Tests run under Node
-  // (real Postgres, `app.request(req, env)` with tests/mocks/bindings.ts), not workerd.
-  'cloudflare:workers': path.resolve(import.meta.dirname, './tests/mocks/cloudflare-workers.ts'),
-}
+  // (real Postgres, `app.request(req, env)` with the platform package's binding fakes), not
+  // workerd. The stand-in is one of those fakes, found by its kit key wherever the package sits.
+  {
+    find: 'cloudflare:workers',
+    replacement: path.resolve(
+      import.meta.dirname,
+      '../..',
+      kitFile('kit-platform-cloudflare/testing/internal/cloudflare-workers')
+    ),
+  },
+]
 
 /**
  * A remote target (`pnpm test` with `TEST_DATABASE_BRANCH` set, which sets
  * TEST_DATABASE_EPHEMERAL=1): the suite in a coding sandbox against a throwaway Neon gate branch
- * over the network (tests/helpers/db-safety.ts). Fewer forks, because the local sizing below
+ * over the network (packages/kit-testkit/src/internal/db-safety.ts). Fewer forks, because the local sizing below
  * assumes the compose Postgres's max_connections=300 and a small Neon compute allows ~100.
  * `TEST_MAX_WORKERS` tunes the fork count; `TEST_LATENCY_FACTOR` raises every time limit on a slow
- * machine (a coding sandbox running a test by hand — `tests/helpers/latency.ts`).
+ * machine (a coding sandbox running a test by hand — `packages/kit-testkit/src/setup/latency.ts`).
  */
 const EPHEMERAL = process.env.TEST_DATABASE_EPHEMERAL === '1'
 
@@ -61,7 +79,7 @@ const EPHEMERAL = process.env.TEST_DATABASE_EPHEMERAL === '1'
  * no database test takes over 2.5 s, so a test near 5 s is waiting on something — a cron tick over
  * every tenant the suite made (scope it: `runCron`'s `{ unit, tenants }`), a retry's sleep — and
  * that is the thing to fix, not the limit.
- * `TEST_LATENCY_FACTOR` raises it (never lowers it) for a slow machine; `tests/helpers/latency.ts`.
+ * `TEST_LATENCY_FACTOR` raises it (never lowers it) for a slow machine; `packages/kit-testkit/src/setup/latency.ts`.
  */
 const LATENCY_FACTOR = latencyFactor(process.env)
 
@@ -85,7 +103,7 @@ const MAX_WORKERS =
 
 /**
  * The kit's OWN tests (`docs/CONCEPTS.md` §13): release notes, the version chain, the release and
- * rename machinery — true of the kit repository and of nothing made from it. `scripts/rename.mjs`
+ * rename machinery — true of the kit repository and of nothing made from it. `packages/kit-tools/bin/rename.mjs`
  * deletes the directory when a copy is born, so the `kit-only` project exists only while it does,
  * and a copy's gate has nothing kit-only to run (a stray `--project kit-only` then matches nothing,
  * which vitest ignores).
@@ -93,10 +111,14 @@ const MAX_WORKERS =
 const KIT_ONLY_DIR = path.resolve(import.meta.dirname, './tests/kit-only')
 
 /**
- * A plugin (D31) keeps its tests inside its own directory — `src/plugins/<id>/tests/{api,ui,config}`
- * — so that installing or removing one moves its tests with it and never touches `tests/`.
- * `testDirs` lists the kit's directory and every plugin's, the same list the isolation contract
- * test walks, because the `// @vitest-isolate` marker decides which api project a file joins.
+ * A plugin keeps its tests inside its own directory — `src/plugins/<id>/tests/{api,ui,config}` —
+ * so that installing or removing one moves its tests with it and never touches `tests/`; a kit
+ * package keeps its own in `packages/<id>/tests/{api,ui,config}`, run here because the app is the
+ * host its tests drive. `testDirs` lists the app's directory, every plugin's, every domain's and
+ * each collected package's (every package in the kit; in an app, the ones it patched or ejected,
+ * or names in `TEST_SEALED_PACKAGES`: kit-tools' `gate/test-tiers`), the same list the isolation
+ * contract test walks, because the `// @vitest-isolate` marker decides which api project a file
+ * joins.
  */
 function apiTestFiles(project: 'api' | 'api-isolated' | 'api-fixtures'): string[] {
   const projectOf = (source: string) =>
@@ -127,17 +149,27 @@ function splitTestFiles(kind: 'ui' | 'config', isolated: boolean): string[] {
   )
 }
 
-const uiProject = (name: 'ui' | 'ui-isolated') => ({
+/**
+ * Last in every project's `setupFiles`: a kit package's test runs under the kit's default role
+ * matrix, an app's own under the app's (`packages/kit-testkit/src/setup/kit-roles.ts`).
+ */
+const KIT_ROLES_SETUP = '../../packages/kit-testkit/src/setup/kit-roles.ts'
+
+const uiProject = (name: 'ui' | 'ui-isolated' | 'kit-only-ui') => ({
   extends: true as const,
   // A file in a workspace package may not reach the app (`@/…`, `@testkit/…`, or a relative
-  // path out of its package): refused at resolution, as its own typecheck refuses it.
+  // path out of its package): refused at resolution, as its own typecheck refuses it. A package's
+  // tests may name the app (`@/…`), which is their host, and nothing else of it.
   plugins: [packageBoundaryPlugin(path.resolve(import.meta.dirname, '../..')), react()],
   test: {
     name,
     environment: 'jsdom' as const,
     isolate: name === 'ui-isolated',
-    setupFiles: ['./tests/test-app.ts', './tests/ui/setup.ts'],
-    include: splitTestFiles('ui', name === 'ui-isolated'),
+    setupFiles: ['./tests/test-app.ts', './tests/ui/setup.ts', KIT_ROLES_SETUP],
+    include:
+      name === 'kit-only-ui'
+        ? ['tests/kit-only/ui/**/*.{test,spec}.{ts,tsx}']
+        : splitTestFiles('ui', name === 'ui-isolated'),
   },
   // Without the browser's conditions `react-router` loads as CJS here and an ESM importer such
   // as `react-router-dom` gets a second copy, so the two halves share no router context.
@@ -155,7 +187,8 @@ const configProject = (name: 'config' | 'config-isolated') => ({
     setupFiles: [
       './tests/test-app.ts',
       './tests/config/setup.ts',
-      ...(name === 'config' ? ['./tests/config/shared-setup.ts'] : []),
+      ...(name === 'config' ? ['./tests/shared-setup.ts'] : []),
+      KIT_ROLES_SETUP,
     ],
     include: splitTestFiles('config', name === 'config-isolated'),
   },
@@ -192,8 +225,13 @@ export default defineConfig({
           name: 'api',
           isolate: false,
           environment: 'node',
-          globalSetup: ['./tests/test-app.ts', './tests/setup.ts'],
-          setupFiles: ['./tests/test-app.ts', './tests/api-setup.ts'],
+          globalSetup: ['./tests/test-app.ts', '../../packages/kit-testkit/src/setup/setup.ts'],
+          setupFiles: [
+            './tests/test-app.ts',
+            '../../packages/kit-testkit/src/setup/api-setup.ts',
+            './tests/shared-setup.ts',
+            KIT_ROLES_SETUP,
+          ],
           include: apiTestFiles('api'),
         },
         resolve: { alias },
@@ -204,8 +242,12 @@ export default defineConfig({
         test: {
           name: 'api-isolated',
           environment: 'node',
-          globalSetup: ['./tests/test-app.ts', './tests/setup.ts'],
-          setupFiles: ['./tests/test-app.ts', './tests/api-setup.ts'],
+          globalSetup: ['./tests/test-app.ts', '../../packages/kit-testkit/src/setup/setup.ts'],
+          setupFiles: [
+            './tests/test-app.ts',
+            '../../packages/kit-testkit/src/setup/api-setup.ts',
+            KIT_ROLES_SETUP,
+          ],
           include: apiTestFiles('api-isolated'),
         },
         resolve: { alias },
@@ -218,11 +260,13 @@ export default defineConfig({
           name: 'api-fixtures',
           isolate: false,
           environment: 'node',
-          globalSetup: ['./tests/test-app.ts', './tests/setup.ts'],
+          globalSetup: ['./tests/test-app.ts', '../../packages/kit-testkit/src/setup/setup.ts'],
           setupFiles: [
             './tests/api-fixtures-setup.ts',
             './tests/test-app.ts',
-            './tests/api-setup.ts',
+            '../../packages/kit-testkit/src/setup/api-setup.ts',
+            './tests/shared-setup.ts',
+            KIT_ROLES_SETUP,
           ],
           include: apiTestFiles('api-fixtures'),
         },
@@ -235,8 +279,8 @@ export default defineConfig({
         test: {
           name: 'driver',
           environment: 'node',
-          globalSetup: ['./tests/test-app.ts', './tests/setup.ts'],
-          setupFiles: ['./tests/test-app.ts', './tests/api-setup.ts'],
+          globalSetup: ['./tests/test-app.ts', '../../packages/kit-testkit/src/setup/setup.ts'],
+          setupFiles: ['./tests/test-app.ts', '../../packages/kit-testkit/src/setup/api-setup.ts'],
           include: ['tests/driver/**/*.{test,spec}.ts'],
         },
         resolve: { alias },
@@ -256,9 +300,12 @@ export default defineConfig({
                 environment: 'node',
                 setupFiles: ['./tests/test-app.ts', './tests/kit-only/setup.ts'],
                 include: ['tests/kit-only/**/*.{test,spec}.ts'],
+                // The kit's own jsdom tests: the `kit-only-ui` project below.
+                exclude: ['tests/kit-only/ui/**'],
               },
               resolve: { alias },
             },
+            uiProject('kit-only-ui'),
           ]
         : []),
       uiProject('ui'),

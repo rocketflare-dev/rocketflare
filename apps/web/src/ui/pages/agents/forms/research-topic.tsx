@@ -3,9 +3,10 @@
  * `RESEARCH_TOPIC_MAX_CHARS`. The agent decides how many searches it needs, so there is nothing
  * else to set; validated with the SAME `researchTopicInputSchema` the route and the runtime apply.
  */
+
+import type { AgentForm, AgentFormProps } from '@rocketflare/kit-ui/components/agents/forms/types'
+import { FieldError, fieldErrorFor } from '@rocketflare/kit-ui/components/shared'
 import { RESEARCH_TOPIC_MAX_CHARS, researchTopicInputSchema } from '@rocketflare/shared/ai/agents'
-import type { AgentForm, AgentFormProps } from '@/ui/components/agents/forms/types'
-import { FieldError, fieldErrorFor } from '@/ui/components/shared'
 
 type Draft = { topic: string }
 

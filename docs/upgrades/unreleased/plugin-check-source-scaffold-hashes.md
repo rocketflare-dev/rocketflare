@@ -18,7 +18,7 @@ manual: false
 
 ## How to apply
 
-Take `scripts/plugin.mjs` (`parseArgs`, `checkScaffoldHashes`, `cmdCheck`, `main`). Nothing for an app to run.
+Take `packages/kit-tools/bin/plugin.mjs` (`parseArgs`, `checkScaffoldHashes`, `cmdCheck`, `main`). Nothing for an app to run.
 
 ## Conflicts to expect
 

@@ -4,41 +4,56 @@
  * patterns, the same routes in the same order, the same tools per surface, the same prompts,
  * budgets, autonomy targets, inventory, egress report, requesters, placements and flags. The
  * fixture was written once, before the change, by the same reads over the old signatures; every
- * one here passes `kit.units`.
+ * one here passes `kit.units`. Updated since, on purpose, for the response-headers middleware (one
+ * more `ALL /*` after the security headers), `example-hr`'s policy search tool (its rows in
+ * the tool lists, the inventory and the egress report), and each mount's middleware registered on
+ * `prefix/*` alone (Hono's `/x/*` matches `/x` too, so the bare `ALL /x` twin ran it twice).
  */
 
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { contracts } from '@rocketflare/shared/contracts'
-import { FEATURE_KEYS } from '@rocketflare/shared/features'
-import { describe, expect, it } from 'vitest'
-import { createApp } from '@/api/index'
-import { visibilityResources } from '@/api/services/access'
-import { assertAutonomyTarget } from '@/api/services/agents/autonomy-limits'
-import { createAgentDirectory } from '@/api/services/agents/definition'
-import { buildInventory } from '@/api/services/agents/inventory'
-import { agentDirectory as appAgents } from '@/api/services/agents/registry'
+import {
+  assertBudgetTarget,
+  budgetOverview,
+  resolveBudgetChain,
+} from '@rocketflare/kit-agents/budgets/budgets'
+import { createAgentDirectory } from '@rocketflare/kit-agents/definition'
+import { assertAutonomyTarget } from '@rocketflare/kit-agents/governance/autonomy-limits'
+import { buildInventory } from '@rocketflare/kit-agents/governance/inventory'
+import { knowledgeEntityTypes } from '@rocketflare/kit-ai/knowledge/facts/internal/registry'
 import {
   buildAgentTools,
   openUnits,
   pluginKnowledgeSources,
   toolsFor,
   unitOfTool,
-} from '@/api/services/ai/tools'
-import { readToolEgress, stubToolContext } from '@/api/services/ai/tools/egress'
-import { offeredOn } from '@/api/services/ai/tools/surfaces'
-import { installedToolUnits } from '@/api/services/ai/tools/tool-units'
-import { assertBudgetTarget, budgetOverview, resolveBudgetChain } from '@/api/services/budgets'
-import { unitPlacement } from '@/api/services/domain-settings'
-import { tenantFeatures } from '@/api/services/features'
-import { knowledgeEntityTypes } from '@/api/services/knowledge/registry'
-import { authRequester, runRequester } from '@/api/services/member-ability'
-import { listPrompts, promptDomain, promptKeys, promptOwner } from '@/api/services/prompts'
-import { apiPrefixes, workerFirstPatternsOf } from '@/api/utils/routes/api-prefixes'
+} from '@rocketflare/kit-ai/knowledge/tools'
+import { installedToolUnits } from '@rocketflare/kit-ai/knowledge/tools/internal/tool-units'
+import {
+  listPrompts,
+  promptDomain,
+  promptKeys,
+  promptOwner,
+} from '@rocketflare/kit-ai/prompts/internal/registry'
+import { readToolEgress, stubToolContext } from '@rocketflare/kit-ai/tool-loop/internal/egress'
+import { offeredOn } from '@rocketflare/kit-ai/tool-loop/internal/surfaces'
+import { tenantFeatures } from '@rocketflare/kit-core/features/internal/features'
+import { apiPrefixes, workerFirstPatternsOf } from '@rocketflare/kit-core/http/api-prefixes'
+import { unitPlacement } from '@rocketflare/kit-core/org/internal/domain-settings'
+import { visibilityResources } from '@rocketflare/kit-core/permissions/internal/access'
+import {
+  authRequester,
+  runRequester,
+} from '@rocketflare/kit-core/permissions/internal/member-ability'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { contracts } from '@rocketflare/shared/contracts'
+import { FEATURE_KEYS } from '@rocketflare/shared/features'
+import { describe, expect, it } from 'vitest'
+import { createApp } from '@/api/index'
+import { agentDirectory as appAgents } from '@/api/services/agents/registry'
 import { loadConfig } from '@/config'
 import { kit } from '@/kit'
 import doors from '@/units/public-functions.json'
-import { createTestEnv } from '../mocks/bindings'
 import { ADDED_FEATURE_KEYS, ADDED_PLUGINS, shippedUnits } from './added-plugins'
 import { emptyDatabase } from './fixtures/empty-database'
 
@@ -56,6 +71,8 @@ const agentDirectory = createAgentDirectory(
   ),
   appAgents.unitOf
 )
+/** Kit units added after the fixture was written: probed apart from it. */
+const ADDED_KIT_UNITS = new Set(['kit:chat', 'kit:knowledge'])
 const SHIPPED_FEATURE_KEYS = FEATURE_KEYS.filter(key => !ADDED_FEATURE_KEYS.has(key))
 const shipped = (keys: readonly string[]) => keys.filter(key => !ADDED_FEATURE_KEYS.has(key))
 
@@ -64,7 +81,9 @@ async function compose() {
   const env = createTestEnv()
   const cfg = loadConfig(env)
   const db = emptyDatabase()
-  const ids = [...units.map(u => u.id), 'core', 'nope']
+  // Probed by id: the units the fixture knew. kit-ai's chat and knowledge units came later, as
+  // kit units no domain-scoped reader accepts; `kit units added later` below checks them alone.
+  const ids = [...units.map(u => u.id).filter(id => !ADDED_KIT_UNITS.has(id)), 'core', 'nope']
   const known = (fn: (id: string) => void) =>
     Object.fromEntries(
       ids.map(id => {
@@ -87,7 +106,7 @@ async function compose() {
     ])
     surfaces[`${surface}:offered`] = built.filter(t => offeredOn(t, surface)).map(t => t.name)
   }
-  const unitIds = units.map(u => u.id)
+  const unitIds = units.map(u => u.id).filter(id => !ADDED_KIT_UNITS.has(id))
   const requester = stub.requester
   if (!requester) throw new Error('the stub tool context carries a requester')
   const member = (domains: string[]) =>
@@ -181,5 +200,21 @@ describe("the units readers' composition", () => {
     const after = JSON.parse(JSON.stringify(await compose())) as Record<string, unknown>
     expect(Object.keys(after)).toEqual(Object.keys(BEFORE))
     for (const key of Object.keys(BEFORE)) expect(after[key], key).toEqual(BEFORE[key])
+  })
+
+  it('treats the kit units added later as every kit unit: never a domain target, placed nowhere', async () => {
+    const units = shippedUnits(kit.units)
+    const db = emptyDatabase()
+    for (const id of ADDED_KIT_UNITS) {
+      expect(
+        units.some(u => u.id === id),
+        id
+      ).toBe(true)
+      expect(() => assertBudgetTarget(agentDirectory, units, 'domain', id), id).toThrow()
+      expect(() => assertAutonomyTarget(agentDirectory, units, 'domain', id), id).toThrow()
+      expect(await unitPlacement(db, units, 't', id), id).toEqual(
+        await unitPlacement(db, units, 't', 'kit:ai')
+      )
+    }
   })
 })

@@ -5,6 +5,8 @@
  * and re-running the search; the facts block shows only with the flag; an empty knowledge base
  * shows an empty state pointing at `/documents`.
  */
+
+import { roleThatCan, roleThatCannot } from '@rocketflare/kit-testkit/fixtures/roles'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -115,6 +117,11 @@ const searchCalls = (fetchMock: ReturnType<typeof stubFetch>) =>
     ([input, init]) =>
       String(input).includes('/api/ai/documents/search') && init?.method?.toUpperCase() === 'POST'
   ).length
+
+// Under the app's matrix: the re-index and context notices are for whoever manages documents
+// (`manage Document`), whichever role the app's cells give that to.
+const NOBODY_MANAGES = 'no role of this app manages documents'
+const EVERYONE_MANAGES = 'every role of this app manages documents'
 
 describe('Search page', () => {
   afterEach(() => vi.unstubAllGlobals())
@@ -394,11 +401,15 @@ describe('Search page', () => {
     ).toBeInTheDocument()
   })
 
-  it('stale embeddings: a member is told, with no button', async () => {
+  it('stale embeddings: a reader who may not manage documents is told, with no button', async ({
+    skip,
+  }) => {
+    const role = roleThatCannot('manage', 'Document')
+    if (!role) return skip(EVERYONE_MANAGES)
     mount(
       { '/api/ai/documents/facets': { ...FACETS, staleEmbeddings: 3 } },
       '/search',
-      makeSession({ tenant: makeTenant({ role: 'member' }) })
+      makeSession({ tenant: makeTenant({ role }) })
     )
     expect(
       await screen.findByText(/3 documents were indexed with a different model/)
@@ -406,7 +417,11 @@ describe('Search page', () => {
     expect(screen.queryByRole('button', { name: /Re-index/ })).not.toBeInTheDocument()
   })
 
-  it('stale embeddings: an admin re-indexes, and the notice goes once nothing is stale', async () => {
+  it('stale embeddings: a document manager re-indexes, and the notice goes once nothing is stale', async ({
+    skip,
+  }) => {
+    const role = roleThatCan('manage', 'Document')
+    if (!role) return skip(NOBODY_MANAGES)
     let stale = 2
     const fetchMock = mount(
       {
@@ -425,7 +440,7 @@ describe('Search page', () => {
         },
       },
       '/search',
-      makeSession({ tenant: makeTenant({ role: 'admin' }) })
+      makeSession({ tenant: makeTenant({ role }) })
     )
     fireEvent.click(await screen.findByRole('button', { name: 'Re-index now' }))
     await waitFor(() =>
@@ -442,18 +457,26 @@ describe('Search page', () => {
     )
   })
 
-  it('missing context: a member is shown nothing — search still works for them', async () => {
+  it('missing context: a reader who may not manage documents is shown nothing — search still works for them', async ({
+    skip,
+  }) => {
+    const role = roleThatCannot('manage', 'Document')
+    if (!role) return skip(EVERYONE_MANAGES)
     mount(
       { '/api/ai/documents/facets': { ...FACETS, withoutContext: 3 } },
       '/search',
-      makeSession({ tenant: makeTenant({ role: 'member' }) })
+      makeSession({ tenant: makeTenant({ role }) })
     )
     await screen.findByRole('button', { name: 'Search' })
     await waitFor(() => expect(screen.queryByText(/no search context yet/)).not.toBeInTheDocument())
     expect(screen.queryByRole('button', { name: 'Add context' })).not.toBeInTheDocument()
   })
 
-  it('missing context: an admin adds it, calling again while documents remain, and the notice goes', async () => {
+  it('missing context: a document manager adds it, calling again while documents remain, and the notice goes', async ({
+    skip,
+  }) => {
+    const role = roleThatCan('manage', 'Document')
+    if (!role) return skip(NOBODY_MANAGES)
     let missing = 250
     let calls = 0
     const fetchMock = mount(
@@ -471,7 +494,7 @@ describe('Search page', () => {
         },
       },
       '/search',
-      makeSession({ tenant: makeTenant({ role: 'admin' }) })
+      makeSession({ tenant: makeTenant({ role }) })
     )
     expect(await screen.findByText(/250 documents have no search context yet/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Add context' }))

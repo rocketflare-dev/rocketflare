@@ -1,0 +1,25 @@
+/**
+ * Hand-written types for `parity-lib.mjs` (the workspace has no `allowJs`). Keep in step with the
+ * module; `apps/web/tests/kit-only/replant-database.test.ts` typechecks against this.
+ */
+
+export type Query = (text: string, params?: unknown[]) => Promise<any[]>
+
+export interface ParitySnapshot {
+  tables: Record<string, { rows: number; rls: boolean; force: boolean }>
+  tenants: Record<string, Record<string, number>>
+  policies: string[]
+  grants: string[]
+  defaults: string[]
+  roles: string[]
+}
+
+export function collectParity(
+  transaction: (fn: (query: Query) => Promise<void>) => Promise<void>
+): Promise<ParitySnapshot>
+export function diffParity(
+  before: ParitySnapshot,
+  after: ParitySnapshot,
+  options?: { roleMap?: Record<string, string> }
+): string[]
+export function summarise(snapshot: ParitySnapshot): string

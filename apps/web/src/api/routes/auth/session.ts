@@ -4,19 +4,27 @@
  * route to /select-tenant or /pending. Cookie only — Bearer keys are an `/api/*` credential. The
  * membership check, sign-out and the methods offered are `api/auth/session-actions.ts`.
  */
-import type { LogoutResponse } from '@rocketflare/shared/auth'
-import { selectTenantRequestSchema } from '@rocketflare/shared/auth'
+import type { LogoutResponse } from '@rocketflare/kit-contracts/identity/auth'
+import { selectTenantRequestSchema } from '@rocketflare/kit-contracts/identity/auth'
+import { UnauthorizedError } from '@rocketflare/kit-core/http/errors'
+import {
+  resolveCookieAuth,
+  resolveCookieAuthAllowingSuspended,
+} from '@rocketflare/kit-core/http/middleware/auth'
+import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
+import { makeDefer } from '@rocketflare/kit-core/http/route-helpers'
+import { createRouter } from '@rocketflare/kit-core/http/router'
+import type { AppContext } from '@rocketflare/kit-core/http/types'
+import { validate } from '@rocketflare/kit-core/http/validate'
+import { buildSessionResponse } from '@rocketflare/kit-core/identity/admission'
+import { cookieJar } from '@rocketflare/kit-core/identity/sessions/cookies'
+import {
+  authMethods,
+  selectSessionTenant,
+  signOut,
+} from '@rocketflare/kit-core/identity/sessions/session-actions'
+import { requireMultiTenant } from '@rocketflare/kit-core/org/tenancy'
 import { serverUnits } from '../../../units/server'
-import { cookieJar } from '../../auth/cookies'
-import { authMethods, selectSessionTenant, signOut } from '../../auth/session-actions'
-import { resolveCookieAuth, resolveCookieAuthAllowingSuspended } from '../../middleware/auth'
-import { platformOf } from '../../middleware/platform'
-import { buildSessionResponse } from '../../services/auth'
-import type { AppContext } from '../../types'
-import { UnauthorizedError } from '../../utils/core/errors'
-import { makeDefer, requireMultiTenant } from '../../utils/routes/route-helpers'
-import { createRouter } from '../../utils/routes/router'
-import { validate } from '../../utils/routes/validate'
 
 export const sessionRouter = createRouter()
 

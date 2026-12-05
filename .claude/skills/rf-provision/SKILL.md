@@ -11,7 +11,7 @@ argument-hint: "[--driver neon|postgres] [--deploy staging|both] [--skip-email] 
 it creates paid cloud resources and its `tokens` phase needs a TTY for hidden prompts. Asked
 to deploy, tell the user to run `/rf-provision` themselves rather than attempting it.
 
-You are driving `pnpm provision` (`apps/web/scripts/provision.ts`) for a person who may never have
+You are driving `pnpm provision` (`packages/kit-tools/bin/provision.ts`) for a person who may never have
 deployed anything. Explain each step in one plain sentence before you run it, show the `Verify:`
 line it ends with, and stop at the first failure. Reference material (API docs, token scopes,
 known risks, the manual path) is in `reference.md` next to this file.
@@ -76,7 +76,7 @@ run), re-run. Success reads
 `Verify: preflight ok — app=… account=… neon=… resend=… zone=<zone> (<id>)` (`zone=none` when both
 hosts are `workers.dev` and email is skipped); the zone id is cached for `email create` and `urls`.
 
-## Step 1 — the database driver (D35), then the four answers
+## Step 1 — the database driver, then the four answers
 
 **Ask which driver to deploy on, and coach the choice** — it is the one decision here that is
 awkward to change later (`docs/DEPLOY.md` § Database driver has the table):
@@ -136,7 +136,7 @@ re-running `all` afterwards is safe.
 | `preflight` | tokens, tools, accounts, answers; every custom host and the sending domain resolved to a zone on the account, DNS readable; each installed plugin's secret listed set/UNSET, an unset one appended blank to `apps/web/.provision.env` for the user to fill (e.g. the sites plugin's `SITES_TURNSTILE_SECRET` — its forms refuse posts in production without it) | missing token → step 0; `gh` not logged in → the user runs `gh auth login` themselves; "not on this Cloudflare account" → step 0 (1), or `workers.dev` + `--skip-email`; "cannot read DNS records" → the token lacks `Zone: DNS — Edit` on that zone |
 | `email create` | Resend domain + DNS records in your Cloudflare zone, `EMAIL_FROM` in both tomls | "no Cloudflare zone" → the apex domain must be in this Cloudflare account (or `--skip-email`) |
 | `neon` | project + `staging` branch, `SELECT 1` on both | region name wrong → `--region`; 412 password storage → it resets the password itself |
-| `cloudflare staging/production` | KV, Queue, R2 (+ Hyperdrive under `postgres`); ids patched into the toml; with `--driver`, `DATABASE_DRIVER` + the `[[hyperdrive]]` block rewritten in both tomls — **plus every installed plugin's declared bindings, crons, route prefixes and non-secret `[vars]`**, written into BOTH tomls (D31) | "Hyperdrive requires Workers Paid" → upgrade the plan at the printed URL; "already has id" → `--force` only if you know the old resource is gone; a plugin binding whose `type` is not `kv`/`queue`/`r2` is refused by name at install time, not here |
+| `cloudflare staging/production` | KV, Queue, R2 (+ Hyperdrive under `postgres`); ids patched into the toml; with `--driver`, `DATABASE_DRIVER` + the `[[hyperdrive]]` block rewritten in both tomls — **plus every installed plugin's declared bindings, crons, route prefixes and non-secret `[vars]`**, written into BOTH tomls | "Hyperdrive requires Workers Paid" → upgrade the plan at the printed URL; "already has id" → `--force` only if you know the old resource is gone; a plugin binding whose `type` is not `kv`/`queue`/`r2` is refused by name at install time, not here |
 | `migrate <env>` | migrations on that branch, count == journal | a schema error is a code problem — do not retry blindly |
 | `github <env>` | GitHub Environment + `DATABASE_URL`, `CLOUDFLARE_*` secrets | `gh` needs `repo` scope; the remote must be GitHub |
 | `urls` | `APP_URL` + `routes` (custom host) or `workers.dev` in both tomls; the site hosts var; with site hosts, every host as a zone route plus its proxied `AAAA 100::` record (never several custom domains: a browser reusing one host's connection for another gets a bare 403 — `docs/DEPLOY.md` § Zone, DNS and multiple hosts); parity test | "no workers.dev subdomain" → pick one in the Cloudflare dashboard once |

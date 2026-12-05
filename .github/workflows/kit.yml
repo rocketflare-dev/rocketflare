@@ -9,10 +9,12 @@ name: Kit
 #   renamed     the gate on the checkout renamed to a HYPHENATED slug, as every copy is born;
 #   examples-removed  the same renamed copy after `pnpm examples remove --all --apply` and the
 #               migration it names: green with no further edit;
+#   exit        the same renamed copy after `pnpm kit:own --all eject`: every package the app's
+#               own, every package's tests over its app, green with no further edit;
 #   plugins     the gate with every CI plugin installed — `defaultPlugins` (empty) plus the
 #               canaries in .github/ci-plugins.json (analytics and web-knowledge, opt-in for a clone). The
 #               driver seam is proven as in every gate: the `driver` conformance pass under both
-#               drivers (apps/web/src/db/CLAUDE.md).
+#               drivers (packages/kit-core/src/db/README.md).
 #
 # A required pull-request check through branch protection, never a deploy precondition: the kit
 # does not deploy (deploy.yml's guard says so and skips), and a deploy of a copy must not wait on a
@@ -57,7 +59,7 @@ jobs:
           # note in any one of them), a push to main against the commit before it. The script
           # skips rather than fails when a range will not resolve.
           BASE: ${{ github.event.pull_request.base.sha || github.event.before || 'HEAD~1' }}
-        run: node scripts/release-check.mjs --unreleased --base "$BASE"
+        run: node packages/kit-tools/bin/release-check.mjs --unreleased --base "$BASE"
 
       # `docs/plugin-surface.json` and the page `docs/plugin-api.md` are generated from the
       # source of the declared entries (D31), and they are the kit's PUBLISHED plugin API: the
@@ -66,22 +68,32 @@ jobs:
       # here — which is why it is the kit's check and not a copy's.
       - name: docs/plugin-surface.json and docs/plugin-api.md are up to date
         run: |
-          node scripts/plugin-api-doc.mjs
+          node packages/kit-tools/bin/plugin-api-doc.mjs
           git diff --exit-code -- docs/plugin-api.md docs/plugin-surface.json
 
       # The ledger (`docs/ledger/<package>.json`): one hash per export of every kit package's
       # entries. `--check` fails when a committed file differs from a fresh one (run
       # `pnpm kit:ledger` and commit what it writes); `--registries` fails when a row's hash moves
       # with the app's registry (a row naming the app's agent keys, job types, schema or config
-      # instead of the kit type). The kit's check, not a copy's: a copy publishes no ledger.
+      # instead of the kit type). The same run writes the plugin entries' rows and the API table
+      # (`packages/kit-tools/api.json`, what `pnpm plugin check|add|upgrade` compare a plugin's
+      # recorded hashes with), so `--check` holds those too. The kit's check, not a copy's: a copy
+      # publishes no ledger, and its sealed kit-tools carries the table as released.
       - name: docs/ledger is up to date and independent of the app's registry
         run: |
           node scripts/kit-ledger.mjs --check
           node scripts/kit-ledger.mjs --registries
 
+      # The release manifest (`packages/kit-tools/release.json`): every file of every sealed
+      # package with its sha256, and the versions each was tested with. A copy cut from any commit
+      # verifies against it (`pnpm kit:verify`), so it is committed with every package change;
+      # `--check` fails when it is out of date (run `pnpm kit:manifest` and commit what it writes).
+      - name: packages/kit-tools/release.json is up to date
+        run: node scripts/kit-manifest.mjs --check
+
       # The same audit `plugin add|upgrade --apply` ends with, over the vendored reference plugin.
       - name: pnpm plugin check
-        run: node scripts/plugin.mjs check
+        run: node packages/kit-tools/bin/plugin.mjs check
 
       # What does CI install? `defaultPlugins` (what a fresh clone gets — empty) plus the canaries
       # in .github/ci-plugins.json, each `{ id, repo, ref?, subdir? }`, read and validated by ONE
@@ -90,7 +102,7 @@ jobs:
         name: CI plugins
         run: node scripts/default-plugins.mjs --ci --github-output
 
-  # Every app starts as a copy renamed by `scripts/rename.mjs`, and a hyphenated slug is where the
+  # Every app starts as a copy renamed by `packages/kit-tools/bin/rename.mjs`, and a hyphenated slug is where the
   # rename bites: the bare kit name becomes `my-app` while its snake form becomes `my_app`, so a
   # value built from the wrong one only fails in a copy (0.15.1's API-key prefix did). It also
   # proves the copy carries none of the kit's OWN files (`kitOnly`: tests/kit-only/ and the kit's
@@ -114,11 +126,13 @@ jobs:
       - name: Rename the checkout to my-app
         run: | # jactionlint ignore=unlocked-install
           set -euo pipefail
-          node scripts/rename.mjs my-app --domain example.com --force --skip-install
+          node packages/kit-tools/bin/rename.mjs my-app --domain example.com --force --skip-install
           # The rename's own install is frozen on a runner and the workspace names just changed.
           pnpm install --no-frozen-lockfile
-          node scripts/plugin-api-doc.mjs
+          node packages/kit-tools/bin/plugin-api-doc.mjs
           pnpm lint:fix
+          # What the rename writes last when it runs the install itself: the copy as born.
+          node packages/kit-tools/bin/rename.mjs --lock
           # Every kitOnly path, read from the manifest rather than listed twice.
           for path in $(node -p 'require("./.rocketflare.json").kitOnly.map(g => g.replace(/\/\*\*$/, "")).join(" ")'); do
             if [ -e "$path" ]; then
@@ -182,10 +196,11 @@ jobs:
       - name: Rename the checkout to my-app, then remove every example
         run: | # jactionlint ignore=unlocked-install
           set -euo pipefail
-          node scripts/rename.mjs my-app --domain example.com --force --skip-install
+          node packages/kit-tools/bin/rename.mjs my-app --domain example.com --force --skip-install
           pnpm install --no-frozen-lockfile
-          node scripts/plugin-api-doc.mjs
+          node packages/kit-tools/bin/plugin-api-doc.mjs
           pnpm lint:fix
+          node packages/kit-tools/bin/rename.mjs --lock
           git add -A
           git -c user.name=ci -c user.email=ci@example.com -c commit.gpgsign=false \
             commit --quiet --no-verify -m "Rename to my-app"
@@ -207,6 +222,47 @@ jobs:
           git add -A
           git -c user.name=ci -c user.email=ci@example.com -c commit.gpgsign=false \
             commit --quiet --no-verify -m "Remove the examples"
+      - run: pnpm gate
+
+  exit:
+    # The exit: an app can leave the kit entirely and still work. Every package ejected with one
+    # command, the tooling's own package included, so nothing is sealed, `kit:verify` checks
+    # nothing and every package's tests run over the copy's app, as the app's own. The guard's
+    # steering and the update check stand down by themselves (packages/kit-tools/README.md). Green
+    # with NO further edit: a package test that only holds in the kit belongs in tests/kit-only.
+    name: Gate on a renamed copy, every package ejected
+    runs-on: ${{ vars.RF_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Rename the checkout to my-app, then eject every package
+        run: | # jactionlint ignore=unlocked-install
+          set -euo pipefail
+          node packages/kit-tools/bin/rename.mjs my-app --domain example.com --force --skip-install
+          pnpm install --no-frozen-lockfile
+          node packages/kit-tools/bin/plugin-api-doc.mjs
+          pnpm lint:fix
+          node packages/kit-tools/bin/rename.mjs --lock
+          git add -A
+          git -c user.name=ci -c user.email=ci@example.com -c commit.gpgsign=false \
+            commit --quiet --no-verify -m "Rename to my-app"
+          pnpm kit:own --all eject --reason "The exit proof: this app owns every package as its own code" --apply
+          # Nothing is left to check, and the verify says the app has left the kit.
+          pnpm -s kit:verify | tee verify.txt
+          grep -q 'this app has left the kit' verify.txt
+          rm verify.txt
+          git add -A
+          git -c user.name=ci -c user.email=ci@example.com -c commit.gpgsign=false \
+            commit --quiet --no-verify -m "Eject every package"
       - run: pnpm gate
 
   plugins:
@@ -250,7 +306,7 @@ jobs:
               pnpm plugin add "$spec" --apply --allow-dirty
             fi
             version=$(node --input-type=module -e "
-              import { readManifest } from './scripts/lib/manifest.mjs'
+              import { readManifest } from './packages/kit-tools/src/repository/internal/manifest.mjs'
               const { manifest } = readManifest()
               const s = (manifest?.surfaces ?? []).find(s => s.id === '$id')
               process.stdout.write(s?.source?.version ?? 'unpinned')

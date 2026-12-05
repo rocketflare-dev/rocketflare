@@ -6,7 +6,7 @@ argument-hint: "[--offline] [--no-demo] [--no-plugins] [--db-url <postgres-url>]
 
 # First run
 
-You are driving `scripts/bootstrap.sh` for someone who may never have run this kit. It does
+You are driving `packages/kit-tools/bin/bootstrap.sh` for someone who may never have run this kit. It does
 SETUP.md Part 1 end to end and is **idempotent** — re-running after a fix is always safe.
 
 ## Constraints on you (Claude)
@@ -60,12 +60,12 @@ signature is identical for both:
   → say no. Deleting the history of the kit's own checkout is the one truly unrecoverable thing in
   this skill.
 
-On yes, run the kit's detach script. It records the kit commit in `.rocketflare.json` (the only
-way `pnpm kit:upgrade` can diff against the kit later) and in the first commit's message, then
+On yes, run the kit's detach script. It records the kit commit in `.rocketflare.json` (where
+`pnpm kit:upgrade` starts from later) and in the first commit's message, then
 replaces the history:
 
 ```
-bash scripts/detach.sh
+bash packages/kit-tools/bin/detach.sh
 ```
 
 It refuses a dirty tree, and an `origin` that isn't the kit's repository (`--force` for a mirror the
@@ -79,7 +79,7 @@ setup works either way, and they can detach later by hand.
 ## 1. Run it
 
 ```
-bash scripts/bootstrap.sh --no-dev $ARGUMENTS
+bash packages/kit-tools/bin/bootstrap.sh --no-dev $ARGUMENTS
 ```
 
 `--no-dev` means the script does NOT start the servers (you will, in step 3). `--offline` skips
@@ -96,7 +96,7 @@ invent one, and never echo the URL back (it holds a password). A Neon URL (`*.ne
 selects the `neon` driver locally — HTTPS and WebSocket only, which a sandbox with no TCP out
 allows; any other URL gets `postgres`.
 
-`--driver neon|postgres` sets the LOCAL database driver (D35), written to `apps/web/.dev.vars` as
+`--driver neon|postgres` sets the LOCAL database driver, written to `apps/web/.dev.vars` as
 `DATABASE_DRIVER`. The default is `postgres` (TCP to the Docker database, nothing else running),
 whatever the tomls say — their `DATABASE_DRIVER` is the DEPLOYED driver, `neon` in a fresh copy.
 Don't pass `--driver` unless the user asks to run the deployed Neon driver locally: `neon` with the
@@ -111,7 +111,7 @@ keeps whatever `.dev.vars` already says. Switch later with `pnpm dev:db:up --neo
 | 1 | a step failed | show the tail of the output, fix the cause, re-run the same command (idempotent). A failing `6/10 plugins` is the one worth reading closely: re-run with `--no-plugins` to get a working app, then install the plugin with `/rf-plugin`, where the plan is shown before anything is written |
 | 2 | usage error | check `$ARGUMENTS` against the hint above and re-run |
 | 3 | a prerequisite is missing | install it, then re-run: Node 26 via `nvm install` (reads `.nvmrc`) or `fnm use`; pnpm via `corepack enable`; Docker via Docker Desktop, or `brew install colima docker && colima start` on macOS, or Docker Engine + the `docker` group on Linux. If Docker can't run here (a sandbox), ask the user for a Postgres URL (a Neon branch) and re-run with `--db-url` |
-| 4 | a dev port is held by another checkout | the DATABASE port is chosen automatically (`scripts/dev-db.mjs` takes the next free one), so this is :3000/:3001 (or `DEV_UI_PORT`/`DEV_API_PORT`): run `pnpm dev:status` and `pnpm dev:db:status`, show the user the other path/pid, and let THEM decide — stop it there, or move this checkout with `DEV_UI_PORT`/`DEV_API_PORT` in `apps/web/.dev.vars` plus `APP_URL` on the new UI port (SETUP.md 1.6) — never kill another checkout's processes |
+| 4 | a dev port is held by another checkout | the DATABASE port is chosen automatically (`packages/kit-tools/bin/dev-db.mjs` takes the next free one), so this is :3000/:3001 (or `DEV_UI_PORT`/`DEV_API_PORT`): run `pnpm dev:status` and `pnpm dev:db:status`, show the user the other path/pid, and let THEM decide — stop it there, or move this checkout with `DEV_UI_PORT`/`DEV_API_PORT` in `apps/web/.dev.vars` plus `APP_URL` on the new UI port (SETUP.md 1.6) — never kill another checkout's processes |
 | 5 | Cloudflare login required | see below |
 
 **Exit 5 — Cloudflare login.** Explain in one sentence: *the kit's zero-key chat and agents run on
@@ -173,14 +173,14 @@ something not on the list, just do that — the list is a starting point, not a 
 ## What each ✔ line means
 
 Lines read `✔ n/10 <name> <what it verified>` (a failure is `✖ n/10 <name> <message>` plus a
-`fix:` hint). `bash scripts/bootstrap.sh` first prints its own `✔ os / git / docker / node / pnpm`
-prerequisite lines, then hands over to `scripts/bootstrap.mjs` for the ten steps:
+`fix:` hint). `bash packages/kit-tools/bin/bootstrap.sh` first prints its own `✔ os / git / docker / node / pnpm`
+prerequisite lines, then hands over to `packages/kit-tools/bin/bootstrap.mjs` for the ten steps:
 
 | Step | Name | What it proved |
 |---|---|---|
 | 1 | `toolchain` | Node 26, pnpm 10, Docker daemon and `docker compose` reachable. With `--db-url` it reads `docker skipped (external database <host>/<db>)` |
 | 2 | `install` | `pnpm install` done; `wrangler` resolves in `apps/web` |
-| 3 | `secrets` | `apps/web/.dev.vars` exists with `DATABASE_URL`, `OAUTH_ENCRYPTION_KEY` (generated, git-ignored) and `DATABASE_DRIVER` (the LOCAL driver, D35: `postgres` unless `--driver`, a Neon `--db-url`, or a value already there says otherwise — a note names it when it changes). With `--db-url` it notes `DATABASE_URL set from --db-url` |
+| 3 | `secrets` | `apps/web/.dev.vars` exists with `DATABASE_URL`, `OAUTH_ENCRYPTION_KEY` (generated, git-ignored) and `DATABASE_DRIVER` (the LOCAL driver, `postgres` unless `--driver`, a Neon `--db-url`, or a value already there says otherwise — a note names it when it changes). With `--db-url` it notes `DATABASE_URL set from --db-url` |
 | 4 | `database` | this checkout's Postgres container is up and healthy on the port it chose (5432 unless taken; the step says so and writes it to `.dev.vars`); the `Connected to … (<driver> driver)` part names the local driver. Under `neon` the Neon proxy container is up too (`local driver neon: Neon proxy at http://localhost:<port>`). With `--db-url` there is no container: the line reads `external <host>/<db> · Connected to …` once `db:check` answers |
 | 5 | `migrate` | role → migrations → grants applied; the pgvector extension is installed |
 | 6 | `plugins` | every plugin in `.rocketflare.json`'s `defaultPlugins` is installed, its tables generated and migrated. The kit declares none, so in the kit the line reads `no defaultPlugins declared — nothing to install` and there is no **Analytics** nav item — dashboards, cubes and fact tables are the opt-in `analytics` plugin (`docs/CONCEPTS.md` §8, `/rf-plugin add analytics`). Skipped with `--no-plugins` |

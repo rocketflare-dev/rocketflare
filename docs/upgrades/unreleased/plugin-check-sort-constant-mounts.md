@@ -17,7 +17,7 @@ manual: false
 
 ## How to apply
 
-Take `scripts/lib/plugin-sort.mjs` (`constantResolver`, `mountTable`).
+Take `packages/kit-tools/src/plugins/plugin-sort.mjs` (`constantResolver`, `mountTable`).
 
 ## Conflicts to expect
 

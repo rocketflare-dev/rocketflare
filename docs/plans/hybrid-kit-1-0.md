@@ -1133,6 +1133,12 @@ Workflow slot for domains (see #306).
 
 ### Replant: how an existing copy crosses
 
+**Built since this was written.** The guide a person reads is `docs/REPLANT.md`; the tooling is
+`node scripts/replant.mjs` with the `rf-replant` skill (both kit-only); what was built, measured
+and corrected is in `hybrid-kit-1-0-phase-b4.md` (its As-built entries). Where this section and
+those entries differ, they are right: carried migrations have their role name rewritten, the role
+is renamed by the role phase, and ten file names below have moved.
+
 There is no in-place upgrader for the hop to 1.0. `kit:upgrade` refuses it (§22, "1.0.0 is exempt
 from upgrading"), and the refusal and the 1.0.0 note point here through `REPLANT_GUIDE` until
 `/rf-replant` ships.
@@ -1141,8 +1147,9 @@ from upgrading"), and the refusal and the 1.0.0 note point here through `REPLANT
    deploy setup stay.
 2. The copy's `migrations/` folder carries over whole. `db:generate` emits one migration for the
    difference from the 1.0 schema. No production data moves.
-3. A shipped `/rf-replant` skill inventories the old copy with the drift normaliser
-   (`scripts/upgrade-drift.mjs`):
+3. A shipped `/rf-replant` skill inventories the old copy with the drift normaliser (the logic of
+   `scripts/upgrade-drift.mjs`, which left the 1.0 tree with the 0.x upgrader and is read from
+   the `v0.52.3` tag when the replant is built):
    - identical to the kit: dropped;
    - the app's own: carried over, imports rewritten;
    - a kit file the app edited: listed with its diff, to re-apply against the new shell or turn
@@ -1446,37 +1453,96 @@ plugin out of an app for reuse is *export*.
 
 ## 22. Progress
 
-Updated 2026-12-02. This section is the handover: read it first when picking the work
-up. It is rewritten, not appended to, when it goes stale.
+Updated 2026-12-05. This section is the handover: read "Where the work is" and
+`hybrid-kit-1-0-finish.md` (what is left, in order) first when picking the work up. The dated
+entries further down are the record of how each slice was built; where an older paragraph and
+these disagree, these are right.
 
 ### Where the work is
 
-- **One local branch, `kit/1.0-phase-a`, in the worktree `~/work/rf-phase-a`. Nothing on it is
-  pushed.** Each slice is built by a sub-agent (Opus) in its own worktree, on a local branch cut
-  from the integration branch, gated with the full `pnpm gate`, and merged in `--no-ff` one at a
-  time. The gate is re-run on the integration branch after a merge unless the merged tree is the
-  one the agent gated. No per-slice pull requests.
-- **`main` is the 0.51 line.** Released from it today: 0.51.3 (two first-deploy fixes) and 0.51.4
-  (three upgrader fixes). Both are merged back into the integration branch.
-- **The branch holds `main` through 0.52.0** (`kit/merge-main-0-52`, 2 December): `EMAIL_SENDER`
-  is a key of kit-core's config slice (the config golden re-recorded for it alone), the Cloudflare
-  sender is a platform member, `platform.mailer` (`platform/cloudflare/mailer.ts` the one reader of
-  `EMAIL`; contract `platform:mailer`, arrived covered by `@testkit/conformance/platform/mailer`),
-  and one-line subjects are in `sendEmail` as `main` has them. 0.52.0's `EmailBinding` is not in
-  the 1.0 line: the porting fragment `platform-mailer.md` says what replaces it.
-- **Documents in this folder:** this plan; `hybrid-kit-1-0-step-5.md` (the platform and units
-  design, with an "as built" note per slice; its older notes say `host.ts` for what is now
-  `kit.ts`); `hybrid-kit-1-0-step-6.md` (step 6's design: contracts, config, database typing,
-  runtime names, and its slices); `hybrid-kit-1-0-step-7.md` (step 7's design: the UI assembly,
-  `RunAgentModal` as a block, the CSS split, theme names and brand, kit-ui's entries, and slices
-  U1 to U8); `hybrid-kit-1-0-step-8.md` (step 8's design: the ledger, the deprecation rule, the
-  actor rule, one carrier, narrowing, conformance, and its slices); `hybrid-kit-1-0-roles.md`
-  (step 12's design); the two reviews,
-  `hybrid-kit-1-0-review.md` and `hybrid-kit-1-0-review-ddd.md`.
-- **Kit-only guidance** an agent loads in this repository: `.claude/rules/kit-maintainer.md`.
-- **Throwaway branches kept as evidence, never merged:** `spike/shared-inversion`,
-  `spike/tooling`, `spike/members-vertical` (and `-diverge`, `-two-reacts`), each in its agent
-  worktree; `kit/roles-design` holds the roles prototype.
+- **Everything is built and green; nothing is in flight.** No agent is running, no worktree
+  other than the two integration ones exists, and no local branch is waiting to merge.
+- **Two integration branches, two draft pull requests, stacked:**
+  - `kit/1.0-phase-a` (worktree `~/work/rf-phase-a`), PR #310 into `main`: Phase A, the
+    preparation in place.
+  - `kit/1.0-phase-b` (worktree `~/work/rf-phase-b`), PR #323 into `kit/1.0-phase-a`: Phases
+    B1, B2, the kit side of B3, and the B4 replant tooling. Its tip on 2026-12-05 is
+    `bfe2852b`, 360 commits ahead of Phase A, green in CI on all six jobs (Gate; Kit checks;
+    Gate on a renamed copy; the same with every example removed; the same with every package
+    ejected; Gate with the CI plugins).
+  - Neither is merged without the owner.
+- **`main` is the 0.52 line**, at 0.52.3. Both branches hold it.
+- **What the tree is now:** thirteen sealed packages under `packages/` (the twelve `kit-*` and
+  `plugin-example-feature`) with `packages/shared` (the app's contracts), and a scaffold the
+  app owns under `apps/`. `docs/CONCEPTS.md` §13 is the description to read; each package has
+  a `README.md` of one fixed shape.
+- **How each slice was built** (unchanged, and the way to continue): a sub-agent (Opus) in its
+  own worktree `~/work/rf-<name>` on a local branch cut from `kit/1.0-phase-b`; it commits
+  locally and never pushes; the orchestrator merges `--no-ff`, resolves, regenerates, runs the
+  checks and the gate, pushes, waits for CI, records the slice in this section, and removes the
+  worktree and branch. A slice that can damage a user's tree gets an attacking review by a
+  fresh agent before it counts as done.
+- **The routine after a merge**, in order: `pnpm install --frozen-lockfile`; `pnpm kit:ledger`
+  (it writes the API table too); `node packages/kit-tools/bin/plugin-api-doc.mjs`;
+  `pnpm plugin export example-feature --in-place`; `pnpm kit:ledger` again if that changed
+  anything; `pnpm kit:manifest`; then `pnpm kit:verify`, `pnpm kit:ledger --check` and
+  `--registries`, `pnpm kit:boundaries`, `pnpm kit:thin-pages`, the plugin API doc with
+  `--check`, `node packages/kit-tools/bin/release-check.mjs --unreleased --base
+  kit/1.0-phase-a`, `node packages/kit-tools/bin/test-tiers.mjs`, `pnpm plugin check
+  example-feature`, `gitleaks git --no-banner`, and the full `pnpm gate` when no agent is
+  using the machine. `packages/kit-tools/release.json` conflicts on every parallel merge: take
+  either side and regenerate. Never run tests with `pnpm -s`.
+- **Documents in this folder:** this plan; `hybrid-kit-1-0-phase-b1.md` and `-b1-tree.md` (the
+  move and the layout, generated); `hybrid-kit-1-0-phase-b2.md` (tools, tests, ownership, the
+  upgrader); `hybrid-kit-1-0-phase-b3.md` (plugins as packages); `hybrid-kit-1-0-phase-b4.md`
+  (the replant). Each opens with the owner's settled decisions and ends with an "As built" entry
+  per slice: what was built, measured, not verified. The step documents (`-step-5` to
+  `-step-11`, `-roles`) and the two reviews are Phase A's.
+- **For a person or an agent using the result:** `docs/CONCEPTS.md` §13 and §16;
+  `docs/REPLANT.md`; the skills `rf-upgrade`, `rf-plugin`, `rf-how-do-i`, `rf-replant`
+  (kit-only); `CONTRIBUTING.md` for a kit contributor (the routine above, the replant
+  commands). Kit-only guidance an agent loads here: `.claude/rules/kit-maintainer.md`.
+
+### What is built
+
+| Phase | What | State |
+|---|---|---|
+| A | Seams, the ledger, guards, roles as app data, in place on 0.52 | Built (PR #310) |
+| B1 | Kit code in sealed packages; the layout as data; the AI unit split in three | Built |
+| B2 | Tools, test kit and eval kit as packages; tests in their packages; `kit:verify`, the lock and the release manifest; `kit:own`; the guard's sealed tier; gate tiers; the 1.x upgrader; the exit proof; docs. The ownership commands and the upgrader passed an attacking review | Built |
+| B3, kit side | kit-sdk forms of the app-written plugin API; assembly helpers; plugin packages sealed, verified and owned; the API hash table; `plugin convert`; `plugin add/upgrade/remove` for packages (attack-reviewed); the example as a package | Built |
+| B4, tooling | `node scripts/replant.mjs` (check, inventory, plant, carry, rewrite, guidance, tests, plugins, next, done, finish, status, refresh, and the database's carry-migrations, db-check, parity), the `rf-replant` skill, `docs/REPLANT.md`, the database runbook; rehearsed end to end on a scratch copy shaped like a middle-to-heavy real one | Built: ready for a supervised pilot |
+| Alongside | Five app seams (nav badges, user-menu links, the side nav model, response headers and `NO_INDEX`, the knowledge filter); slow tests fixed at the cause; mount middleware runs once; tree plugins' tests load in any order; package tests hold in any app; the tree lock; the route conformance waiver | Built |
+
+### What is left, and waiting on the owner
+
+Moved on 2026-12-05 to `hybrid-kit-1-0-finish.md`: the run-book from here to 1.0.0 and the
+plugin majors, a stage per step, each naming who starts it and when it is done. The owner
+decided that day: release 0.52.4 with the mount-middleware back-port; the pilot replant is a
+real app the owner runs (at 0.45.0, so it takes the 0.x upgrader to 0.52.4 first), in place
+of copies E and B; read-only inventories of A, D and C settle the missing seams before the
+freeze. The stray `apps/web/_introspect.mjs` is to be deleted.
+
+### Known gaps, none blocking
+
+- **The replant loop:** mid-loop tests run on a database built from the carried 0.x migrations;
+  a provisional replant migration needs a design decision (drizzle's journal and snapshot are
+  tracked files, so it cannot stay out of the items' commits), and `.claude/skills/rf-replant/loop.md`
+  has the workaround. Closed in Stage 3 (`hybrid-kit-1-0-phase-b4.md`, "As built: Stage 3"):
+  `done` runs the kit tests an item brings into the gate, a recorded edit is one item, a barrel
+  re-export of the app's own module is no item, `public-functions.json` is regenerated at every
+  close.
+- **Not exercised anywhere:** a real network fetch of a plugin or kit release (local
+  repositories only); Windows paths and CRLF beyond refusal; the commercial plugins against the
+  1.0 branch; a kit upgrade of a real copy across a release; the copy-out and eject rungs in a
+  replant; a 0.52.3 copy prints its own older refusal text, which points at §18 here.
+- **Accepted for 1.0:** a package's host tests of a unit the app removed fail once the app owns
+  that package (312 tests with chat and knowledge removed and everything ejected); whole-package
+  eject only; file modes are not in the manifest; two missing seams the copies showed (the
+  whole sign-in frame, app columns on kit tables) wait for the pilot; 17 kit-internal imports
+  in seven app test files, each with its reason.
+- **One intermittent CI failure, cause inferred, not reproduced:** a replant fixture's
+  repository copied while git repacked in the background; the fixtures now turn that off.
 
 ### The measures
 
@@ -1520,7 +1586,10 @@ Also done on the branch: the seven fixes from #290 (§16); the three temporary e
 decision 26 that needed no design (a run subject, `ctx.nudge`, the run-settled event with
 follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 
-### In flight
+### The record, slice by slice
+
+Nothing below is in flight: these are the dated entries for each slice as it was built, oldest
+first, kept as the record.
 
 | Slice | Local branch |
 |---|---|
@@ -1845,22 +1914,6 @@ Also left:
 - S15 and S16 each passed the published plugins alone; the two together have passed only the
   kit's gate. The guard-widening slice starts by running the plugins on the merged head.
 
-### Next, in order
-
-1. ~~Finish step 5.~~ Done.
-2. ~~**Widen every guard to `packages/kit-*`** and ban the app alias in packages.~~ Done; built on
-   `kit/guards-packages`. The schema slices and the composition tests that name files cannot be
-   widened before the files move; they are in the codemod's list (§18 B1).
-3. ~~Thin pages (§8.2)~~ built on `kit/thin-pages` (one page on a decision); then steps 6 and 7.
-4. **Step 12, roles as app data**, in its build order (§18).
-5. **Step 8**, the ledger and the actor rule (265 exported service functions fail it today; an
-   upper bound). Then steps 9, 1 and 11.
-6. **Before the branch merges:** cut a `0.51` maintenance branch from the last 0.51 tag (after
-   the merge, `main` can no longer cut a 0.51 release); run the CI-only jobs on the branch;
-   settle how the step 5 porting notes are marked.
-7. **Phase B** (§18): the codemod move, `kit:verify`, copy-out, patch and eject, the new
-   upgrader, plugins restructured into engine and screens, `/rf-replant`, release 1.0.
-
 ### Working rules learned
 
 - A pin over every role and principal is one test PER case, never one test over all of them:
@@ -1962,7 +2015,669 @@ Also left:
     Without it a 0.52.2 copy's plain `pnpm kit:upgrade` stops at the refusal, which names the
     `--to` to use.
 
-### Open
+### Phase B1: structure agreed on 2026-12-03
+
+The owner agreed the structure of `docs/plans/hybrid-kit-1-0-phase-b1.md` with every
+recommendation, on the condition that three folder layouts are tightened and the exact tree is
+shown, file by file, before the move (S2) runs.
+
+- **The twelve package boundaries stay; the insides change to one package shape** (§1.4 of the
+  design): standard root files, capability folders named for what the code is about, `internal/`
+  in the path for kit-internal modules, a `README.md` per package with a `CLAUDE.md` of
+  `@README.md`.
+- **To tighten before the tree is signed off:**
+  - `kit-core/org/` carries too much: activity and notifications get their own folders, and admin
+    and home are placed where a reader would look for them;
+  - `kit-agents` is not flat: its modules are grouped (runs, runtime, decisions, audit, or better
+    names the code suggests);
+  - `kit-ai/models/` is split or named more sharply (providers and resolution, prompts,
+    decisions, the stream format, reranking).
+- **Names:** `kit-core` and `kit-sdk` keep theirs. `kit-contracts/kit/` becomes `registry/`.
+- **Nine packages move in B1; `kit-tools`, `kit-testkit` and `kit-evals` move in B2** with the
+  new upgrader and the tests. `scripts/` then holds the kit-only maintainer tooling and the
+  permanent `scripts/upgrade.mjs` refuser.
+- **Plugins' 1.0 majors come after kit 1.0.0.** The old import paths ship in 1.0.0 as deprecated
+  stubs and go in the first minor after the last plugin major.
+- **The CLI's `members`, `keys` and `activity` commands are sealed kit commands**; the example is
+  their registration in `cli.ts`.
+- **Tests reach private modules by relative path until B2** moves them.
+- **The bundle trade is accepted:** start-up shrinks, Home's view grows past its ceiling, and the
+  ceiling is raised to the measured value with the reason. Both ceilings are re-set before 1.0.
+- **Branch:** Phase B is `kit/1.0-phase-b`, a draft pull request stacked on `kit/1.0-phase-a`.
+- **Built on 2026-12-03, on `kit/1.0-phase-b` (draft pull request #323):** the five preparations
+  for the move. Each has an "As built" entry at the end of the Phase B1 design.
+  - The two escapes are cut, kit-ui reads no Vite types (the app passes `dev` to the provider), and
+    kit-contracts' type tests move with it.
+  - `SPLIT` is empty and no surface names a sealed file (51 entries re-pointed). The example
+    prompts live with their agents.
+  - The map knows a moved package: the folder is the claim, stubs are recognised, and a moved
+    package's `exports` is a generated copy of the map's entry lists.
+  - Guards find kit files through `scripts/lib/kit-files.mjs`, keyed `<package>/<subpath>`.
+  - The exact layout is data (`scripts/codemod/layout.mjs`, 702 files) with a generated tree,
+    `docs/plans/hybrid-kit-1-0-phase-b1-tree.md`. **The owner signed it off on 2026-12-03**, with:
+    the three large flat folders kept (UI `hooks/`, contract `routes/`, `kit-sdk`); `kit-agents/evals/`
+    keeps its name; a file keeps its own name where it repeats its folder (no `index.ts`). Next:
+    S0h (re-key the ledgers), then S2 (the move).
+- **The re-key is merged (2026-12-03, `kit/b1-rekey`).** The layout lives beside the map
+  (`scripts/lib/kit-layout.mjs`); `movedPathOf` is the one lookup. 302 entry strings re-keyed by
+  script (185 public, 117 kit-internal). The ledgers regenerate with every hash unchanged: 8394
+  rows equal through the key map, 2647 re-keyed (`scripts/codemod/rekey-check.mjs`). kit-ai's
+  contexts are folder claims. A scratch move of all nine regenerated the twelve ledgers
+  byte-identical. Open for the move: 55 plugin-entry rows of eight kit-internal or private shared
+  modules have no stub (dropped only if no published plugin imports them); the path-keyed
+  boundary baselines are re-keyed through the map after the move.
+- **The move is merged (2026-12-03, `kit/b1-move`).** Nine packages live in `packages/kit-*` in
+  the signed-off layout: 702 files, 378 public and 117 kit-internal subpaths in the `exports`
+  maps, 207 private. One codemod run (712 files moved, 1,284 rewritten, 82 stubs at the old public
+  paths; plugin trees untouched). Package ledgers and CSS byte-identical; the Worker the same code
+  apart from paths; start-up JS 195.8 → 189.2 kB gzip, Home's lazy view 23.6 → 25.8 kB (ceiling
+  raised to it). The 55 stub-less plugin-entry rows are dropped: no published plugin imports
+  them. `kit:boundaries`: 0 known violations, 1 context crossing. The gate passed on the merged
+  tree, on a renamed copy and on a renamed copy with every example removed. Not verified: a
+  published plugin installed on the moved tree (CI's plugin job is the first). Next: S3 (a README
+  and `CLAUDE.md` per package, guidance and docs paths), S4 (guards that still name files).
+- **Guards after the move are merged (2026-12-03, `kit/b1-guards2`).** Every guard's scanned
+  files were measured before and after the move. Six had gone vacuous and are fixed, each proved
+  by a planted violation: `actor-constructions` (read no package), the thin-page api and query
+  rules, six platform guards (missed the platform package by name). Never enforced before, now
+  tests: `process.env` and Node-only APIs in source (`node-apis.test.ts`; the build never caught
+  it), kit-contracts' strict dependency list, which packages carry class names, and each
+  package's manifest against its imports. Floors on the non-negotiable scans. For B2: 234
+  relative imports into private kit modules from 154 test files. Open: `gate --changed` misses 7
+  of 73 repository-reading tests (the full gate runs them); secrets, routes-enqueue and the
+  network guard have no path-scoped guard.
+- **Package guidance and docs are merged (2026-12-03, `kit/b1-docs`).** Each of the nine
+  packages has a `README.md` in one shape (and a `CLAUDE.md` of `@README.md`), ten areas have
+  their own guide, and a kit-only test holds the shape, the folder rows, the import lines and
+  every named path and subpath to the tree. Eleven `KIT.md` files of emptied folders are folded
+  in and removed. Rule `paths:` globs follow the packages, with a test that fails on a glob
+  matching nothing. Stale paths in guidance: 269 → 64, none a moved file. `plugin check`'s
+  advice answers both the package paths and the paths an earlier plugin climbs to.
+- **Open after B1, for the owner before 1.0 freezes the paths** (design doc, "As built: package
+  guidance and docs", structure findings 1–12): the file service inside kit-ai's knowledge
+  folder; budgets in two packages; the `autonomy_limits` table in kit-ai but administered by
+  kit-agents; the audit prune in `runs/sweeps`; `requireMultiTenant` public twice; no public
+  `features` subpath; LIKE-pattern helpers not public; `FILE_SCOPES` defined twice; 85 source
+  comments naming old paths.
+- **Guard gaps, for the guard's own slice:** `packages/kit-*` is steered, not sealed (the plan
+  wants a sealed tier naming copy-out, patch and eject); a package's `CLAUDE.md` matches the
+  app-guidance glob and passes silently; six steer rules match only moved paths.
+- **The layout is not a tight freeze (owner, 2026-12-03):** "you can move all the files … it just
+  needs to be internally consistent over time." Small moves need no sign-off; the layout data,
+  `exports`, ledgers, stubs, READMEs and tree must agree afterwards. The tree and each package's
+  `exports` are now generated from the folders (`node scripts/codemod/layout.mjs --write`); the
+  recipe "How to move a module after the move" is in the design doc's "As built: structure fixes".
+- **Structure fixes, phase 1, merged (`kit/b1-structure`):** the audit prune in
+  `kit-agents/governance/`; one public home for `requireMultiTenant` (`org/tenancy`) and for
+  `hasFeature` (`features/flags`); the LIKE helpers public through `kit-sdk/db` and the plugin
+  API (882 → 885 members); `FILE_SCOPES` from kit-contracts only; comments outside kit-ai name
+  only what exists, held by a test; three guides split under their caps. `BudgetExceededError`
+  stays in kit-ai `spend/`. Phase 2 (after the unit split): the file service to kit-core
+  `files/`, `autonomy_limits` to kit-agents, kit-ai's comments.
+- **Structure fixes, phase 2, merged:** the file service is kit-core's (`files/files`); a unit's
+  upload target may carry an `owner` (who may read a file of that scope, why a delete is
+  refused), which is how the `documents` rules reach it without kit-core naming knowledge. A
+  file whose scope no installed unit claims reads as 404 and deletes by the ordinary rules.
+  `autonomy_limits` stays in kit-ai: the tool loop reads it. One `hasFeature(auth, …)`. Every
+  kit package's comments are held to zero stale paths and decision numbers. A module that
+  changes package is listed in `LAYOUT[id].crossed`.
+- **kit-ai is three units, merged (`kit/b1-ai-split`):** `kit:ai` (base), `kit:chat`,
+  `kit:knowledge`, each one line in `apps/web/src/kit.ts`. `pnpm examples remove feature-chat` or
+  `feature-knowledge` removes the whole feature; a full app generates no migration and loses no
+  ledger row; kit-ai has no context crossing left. A removed copy lints, typechecks and builds;
+  what fails there is the kit's own tests of the removed feature (B2). Removing knowledge also
+  takes the two example domains and two example agents. Open for 1.0: the closed contract sets
+  (job types, subjects, the two knowledge flags, the `documents` upload target id) stay whole
+  and inert after a removal. Measured, not built: what removing kit-agents would leave.
+- **Phase B2 is designed (`docs/plans/hybrid-kit-1-0-phase-b2.md`, 2026-12-03)**: fifteen
+  decisions for the owner (Part 0), ten slices (Part 8). Taken as recommended, being naming-level:
+  one command file per tool at `packages/kit-tools/bin/<name>`; the test kit's public API is the
+  15 helpers app tests import; the guard's present `sealed` tier becomes `generated`; package
+  tests join the existing vitest projects; the default nav and Home pins go kit-only. Waiting for
+  the owner: two ownership commands instead of four, whole-package eject only, the release
+  manifest and lock file, abort on a patch that no longer applies, the exit test redefined,
+  provisioning sealed, deleting the 0.x upgrader's suite, package tests in a copy.
+- **B2 S1 merged (2026-12-04, `kit/b2-move`):** kit-tools (146 files), kit-testkit (77) and
+  kit-evals (18) are packages; twelve in all. Every pnpm script keeps its name (33 re-pointed);
+  the Claude Code hooks run `packages/kit-tools/bin/guard.mjs` and `update-check.mjs`;
+  `scripts/` holds the kit-only maintainer files, `upgrade.mjs` and copies of the 38 library
+  files it needs (S2 removes them). A renamed copy and an examples-removed copy pass the gate;
+  two published plugins install and pass. `makeSession`, `renderWithProviders` and `rulesFor`
+  must be called inside a hook or a test. Open: `@testkit/*` reaches the test kit's `internal/`;
+  the published `install.sh` at release; the test kit's 12 imports of the platform package's
+  testing internals.
+- **B2 S7 merged (2026-12-04, `kit/b2-sql`):** the migrator applies the composed units' SQL
+  supplements after the migrations on every run, in one transaction, as the migration owner; it
+  reads them from the app's schema barrel. Before, the one supplement reached a database only
+  because its SQL was pasted into a migration. The catalogue of a full app's database is
+  unchanged.
+- **B2 S3 merged (2026-12-04, `kit/b2-tests`):** 449 test files live in the packages they test
+  (placement rules and table: `scripts/lib/test-homes.{mjs,json}`); the same 9,325 tests pass.
+  An app keeps 129 test files (25 s on a renamed copy without package tests). No file imports
+  another package's private modules, held by `test-imports.test.ts`; 47 modules became
+  kit-internal for it. For S5: `testDirs` still lists every package in a copy; in a copy without
+  knowledge, `roles-conformance` (2 files), `config/tool-egress` and `agent-run-workflow` fail
+  beside the three the design named; app tests may still import kit-internal modules of
+  packages other than the test kit.
+- **B2 S5, composition half, merged (2026-12-04, `kit/b2-compose`):** an app's tests follow the
+  units it composes: `@rocketflare/kit-testkit/fixtures/composition` (`composes`,
+  `composedUnits`), each conformance suite names its unit, units declare
+  `platformReadTables`, the demo seed writes only what the app has. A renamed copy without
+  chat, knowledge or both passes every test under `apps/` with 0 failures.
+  `example-agent-summarize-text` requires `feature-knowledge`. Left: 148 kit-internal imports in
+  41 app test files, held by a baseline that only shrinks; a copy's full `pnpm test` still runs
+  (and fails) the package tests of a removed unit until the gate tiers are built; the two CI
+  plugins' own tests were reported failing 9 cases locally where CI passes, to be reconciled.
+- **B2 decisions settled (2026-12-04):** the owner agreed every recommendation in the B2
+  design's Part 0 (Q1–Q15), "for now": two ownership commands (`kit:verify`, `kit:own`),
+  whole-package eject, the release manifest in kit-tools, `.rocketflare.lock.json`, an upgrade
+  aborts when a patch no longer applies, the exit test is every package ejected, provisioning
+  sealed, the 0.x upgrader's suite deleted with the cut, package tests in a copy run only for a
+  patched or ejected package. Started the same day: the 0.x upgrader cut (S2), the manifest,
+  lock and `kit:verify` (S4), the copy's gate tiers (rest of S5).
+- **B2 S2 merged (2026-12-04, `kit/b2-cut`):** `scripts/upgrade.mjs` is a 30-line refuser over a
+  self-contained `scripts/lib/replant.mjs`; whatever the flags it exits 1 and writes nothing.
+  Proved from scratch copies at 0.52.2 and 0.52.3. The 38 duplicated `scripts/lib` files, the
+  old upgrader and `upgrade-drift` are gone (`scripts/`: 99 tracked files to 61). Kept, because
+  they test live code: `release-notes.test.ts` (195 tests) and 41 `upgrade-lib` cases, now in
+  kit-tools. Gate: 9,240 tests. Left for the new upgrader (S8): retarget `kit:upgrade`, then
+  make the refuser's three files kitOnly (until then they ship to copies); re-cover the four
+  release-path containment cases; reuse or delete about a dozen dead 0.x exports in kit-tools'
+  `upgrade-lib.mjs`. Left for the replant (B4): the drift normaliser's logic comes back from
+  the `v0.52.3` tag. Not run: hand-over from copies older than 0.52.2.
+- **B2 S5, gate tiers, merged (2026-12-04, `kit/b2-tiers`):** a copy collects, typechecks and
+  lints a package's tests only once `ownership` records it patched or ejected
+  (`@rocketflare/kit-tools/gate/test-tiers`; override `TEST_SEALED_PACKAGES=<id>,…|all`). tsc and
+  Biome read a written form (tsconfig includes, `biome.json` skip list) that
+  `packages/kit-tools/bin/test-tiers.mjs [--write]` checks and rewrites. Renamed copies without
+  chat, knowledge or both pass the full gate with 0 failures; a plain renamed copy's gate went
+  190 s to 75 s under load. With kit-ai patched on the both-removed copy, 50 files fail, all
+  kit-ai host tests of the removed units: the accepted 1.0 limit. `gate --changed` now selects
+  tests that read the tree through a tooling module (22 more files, about 10 s). Left:
+  `kit:own` must call `writtenFormEdits`; a copy still typechecks sealed packages' source.
+- **B2 S4 merged (2026-12-04, `kit/b2-verify`):** `packages/kit-tools/release.json` (generated by
+  `pnpm kit:manifest`, committed, checked in Kit checks: full sha256 of every tracked package
+  file, 1,507 files), `.rocketflare.lock.json` (written by the rename; package digests and every
+  scaffold file as born), and `pnpm kit:verify` as the gate's first step (about 0.1 s; exit 0
+  clean, 1 differences, 2 cannot verify). The rename no longer touches `packages/kit-*`, so in a
+  copy the packages, `@rocketflare/shared`, the RLS role `rocketflare_app` and the security
+  sandbox's names keep the kit's names. **Working rule:** any edit under `packages/kit-*` needs
+  `pnpm kit:manifest` before the commit, after the ledger. Open on the frozen formats: the
+  dependency check includes devDependencies; how broad the lock's scaffold half is; the shape
+  of `overrides`. A 0.x copy's own role name, seed salt and test-database stamp must be carried
+  by the replant.
+- **Found in CI after the S4/S5 merges, fixed on the branch:** the rename now keeps
+  `@rocketflare/plugin-*` as it keeps every sealed package's scope; the CLI and eval unit test
+  steps pass when an app has no test files of its own (a copy with every example removed).
+  **Working rule:** `packages/kit-tools/release.json` conflicts on every parallel merge; take
+  either side and regenerate (`pnpm kit:ledger`, then `pnpm kit:manifest`).
+- **B2 S6 merged (2026-12-04, `kit/b2-own`):** `pnpm kit:own <piece> copy-out|patch|eject|release`
+  (a plan first, writes with `--apply`), one schema and reader for `ownership` and `overrides`
+  (`packages/kit-tools/src/upgrade/ownership.mjs`), the guard's tiers `generated`, `sealed`,
+  `open`, `steer` (sealed refuses every time over `packages/kit-*` and `packages/plugin-*`;
+  silent for a patched or ejected package), `localEdits` converted on the first run. Copy-out
+  lands in `apps/web/src/own/<pkg>/…` by default and refuses a module with identity (found by
+  a source scan). `release.json` splits runtime from dev dependencies; dev ones are checked
+  only for a patched package. Proved on a renamed copy: tamper, patch round trip, copy-out of
+  a UI component and a server module, eject and re-seal, `--all eject`. Left: the upgrader's
+  half of each promise (S8); after `--all eject`, kit-core's `env-schema` test expects the
+  kit's `APP_NAME` (S9); a converted `localEdits` entry is a patch record with no patch file
+  until the replant re-makes the edit (B4).
+- **B2 app-test imports merged (2026-12-04, `kit/b2-imports`):** kit-internal imports in app
+  files went from 148 in 41 files to 17 in 7, each survivor named with its reason in the
+  shrink-only baseline. 13 kit halves of app tests moved to their packages; new public test-kit
+  fixtures (`fixtures/agent-runs`, and additions to `ai`, `auth`, `knowledge-facts`, `plugins`,
+  `ui`, `bindings`). `@testkit/*` resolves only the test kit's public entries; published
+  plugins import only `@testkit/integration` and `@testkit/unit`, so none breaks. Nine modules
+  no other package reaches became private. Two public widenings: `actorRef`/`ActorRef`
+  (kit-core roles) and `toolProblems`/`ToolProblem` (kit-tools). Gate: 9,315 tests in 680 files.
+- **B2 S9, the exit proof, merged (2026-12-04, `kit/b2-exit`):** on a renamed copy,
+  `pnpm kit:own --all eject --apply` then the full gate is green in 94 s, running every
+  package's tests over the copy's app (7,955 tests). An app whose `ownership` ejects every
+  package has left the kit (`leftTheKit` in `ownership.mjs`): the guard stops steering, the
+  update check goes silent, `kit:verify` says so; generated files are still refused. New CI
+  job `exit`, "Gate on a renamed copy, every package ejected", on every push (about 5
+  runner-minutes). With chat and knowledge removed and everything ejected, 309 tests in 77
+  package files fail, every one on a removed unit: the accepted 1.0 limit. kit-ui alone and
+  kit-tools alone eject and gate green. Left for S8: the new upgrader's refusal when kit-tools
+  is ejected.
+- **Owner, 2026-12-04, on the exit proof's choices:** agreed. Generated files stay refused after
+  an app leaves the kit; ejecting kit-tools alone does not silence the update check; the
+  `exit` job runs on every push for now. **CI is slow and expensive: reduce it after 1.0
+  ships** (candidates: `exit` only on `main` or when `packages/**` changes; the same look at
+  the other renamed-copy jobs and the plugins job).
+- **B2 S8, the 1.x upgrader, merged (2026-12-04, `kit/b2-upgrader`):** `pnpm kit:upgrade [--to]
+  [--apply] [--no-gate] [--no-fetch]` runs `packages/kit-tools/bin/upgrade.mjs`: a plan by
+  default; every check (both release trees against their own `release.json`, every path,
+  every patch in memory, every scaffold decision) before the first write; undo is always
+  `git checkout -- . && git clean -fd`. It hands over to the target release's upgrader
+  (`KIT_UPGRADE_ROOT`), refuses an ejected kit-tools, re-applies patches with exact lines (a
+  hunk may move, never fuzz) and re-saves them, replaces untouched scaffold files in the app's
+  names, and leaves every changed one alone with the kit's diff. The 0.x refuser's three files
+  are now kit-only. The lock's scaffold half no longer holds generated files or
+  `CHANGELOG.md`, and hashes the root version as `0.0.0`. Proved across local releases 1.0.0
+  → 1.0.1 (patch moved and re-saved, migration generated, gate green) and a 1.0.2 whose patch
+  fails (exit 1, tree clean). Open: tags are unsigned; no pnpm catalog, so an install can
+  resolve versions the release never tested (`kit:verify` flags them after); a changed kit
+  guidance file is left alone with a diff; `kit.repo` must be the kit's GitHub URL or two app
+  tests fail; `.rocketflare.json` `format: 1` not added; renamed files, a removed package and
+  multi-release jumps tested on fixtures only or not at all. An independent review follows.
+- **B2 S10, docs, merged (2026-12-04, `kit/b2-docs`):** CONCEPTS §13 rewritten as "The kit and
+  the app"; `KIT.md`, the per-directory guidance, rules, the `rf-*` skills (`rf-upgrade` for
+  1.x, `rf-how-do-i` on the four levels and tests), the twelve READMEs, CONTRIBUTING (ledger,
+  then manifest, then checks) and 118 unreleased fragments brought to the packaged tree. New
+  guard `apps/web/tests/kit-only/doc-references.test.ts`: a missing path, a broken link or an
+  undefined pnpm script in tracked Markdown fails (58 hits before, 0 after). Open:
+  `kit:release`'s `app_steps` rule has one registered step the 1.x upgrader cannot run; some
+  Phase A fragments still read as 0.x ports; `KIT.md` is 286 lines against a 200-line target.
+- **B2 review of ownership and the upgrader, merged (2026-12-04, `kit/b2-review`):** an
+  independent agent attacked `kit:own`, `kit:verify`, the guard and `kit:upgrade`, then fixed
+  what it found, each with a test. Undo holds: SIGKILL at seven points of a ten-write plan,
+  `git checkout -- . && git clean -fd` restored identical bytes each time. Fixed: a patch hunk
+  with repeated context landing on the wrong copy (now mapped through an edit script); a
+  case-only rename losing a file on macOS (refused, in `kit:release` too); a write to a
+  git-ignored path (refused); a partial write under a read-only folder (refused first); guard
+  bypass by `..`, symlink or case; `kit:verify` missing ignored files in a package and
+  escaping patch parts; a moved tag hidden as a fetch failure (refused). Added:
+  `.rocketflare.json` `format: 1`; the pin command for each drifted dependency; a `kit.repo`
+  mirror no longer breaks tests; `kit:own release --discard`. **Working rule:** a slice that
+  can damage a user's tree gets an attacking review by a fresh agent before it counts as done.
+  Open for the owner: signed releases; a report section for replaced files that run code;
+  file modes in the manifest. 1.0.0 freezes for every later release: tags `X.Y.Z` that never
+  move; no case-only path twins, submodules or links out; a `release.json` the 1.0.0 verifier
+  accepts; `packages/kit-tools/bin/upgrade.mjs` with today's four flags, `node:` and relative
+  imports only, reading the format-1 manifest, lock and `.upgrade/<v>/tree`.
+- **Owner, 2026-12-04, on the review's open items:** signed releases "can come later with LTS
+  versions" (unsigned for 1.0, said so in the hand-over line and the known gaps); the upgrade
+  report lists replaced files that run code; file modes stay out of the manifest;
+  `kit:release`'s `app_steps` rule is dropped for 1.0. Docs' leftovers accepted as
+  recommended: older fragments stay until the replant guide is written (B4); `KIT.md` is
+  trimmed later. All built in the closing slice (`kit/b2-close`).
+- **B2 closed (2026-12-04, `kit/b2-close`):** the upgrade plan and report list every scaffold
+  file that runs code (`runsCode`, 12 rules in `packages/kit-tools/src/upgrade/runs-code.mjs`),
+  printed before `--apply` is offered; `kit:release`'s `app_steps` rule and its one step are
+  removed; the hand-over line and the report say releases are unsigned and that signing comes
+  with the long-term-support versions; the docs match the reviewed code, and `rf-upgrade`
+  lists all 40 refusals, derived from the code. **Phase B2 is complete:** S1 to S10, the
+  attacking review and this slice are on `kit/1.0-phase-b`. Left open, none blocking B3:
+  `runsCode` proved on fixtures only; 17 kit-internal imports in 7 app test files; the lock's
+  scaffold half and the report shape get a last look by the owner before 1.0.0 freezes them;
+  CI reduction after 1.0; `KIT.md` at 289 lines; a stray `apps/web/_introspect.mjs`.
+- **B3 and B4 designed (2026-12-04):** `hybrid-kit-1-0-phase-b3.md` (plugins become sealed
+  packages) and `hybrid-kit-1-0-phase-b4.md` (the replant), each with a decisions table for the
+  owner (Q1–Q18, R1–R15), not yet answered. **The order changes:** B3's kit-side slices P1 to
+  P7 must ship inside kit 1.0.0 (21 plugin-API members are written by the app, and plugin
+  engines import their own routes and pages: neither can hold in a sealed package); the plugin
+  majors follow 1.0.0. The "hash warning" for published plugins does not exist: an app cannot
+  compare hashes until it carries a generated API table. B4's inventory of nine copies
+  (letters only): 47% to 97% of files identical to the kit at the pin; edited sealed code from
+  2 to about 80 files per copy; twelve missing seams listed, for the owner to choose which
+  enter 1.0.0; the replant starts from 0.51.0 or later with no hop to 0.52; the pilot is the
+  lightest copy. Started: B3 P1 (kit-sdk forms of the app-written members), needed under
+  every option.
+- **B3 P1 merged (2026-12-04, `kit/b3-p1`):** 26 plugin-API members were defined in app files
+  (the design counted 21); 25 now have a kit-sdk form that takes the context (new subpath
+  `kit-sdk/units`; `allTables(db)`, `extensions(ctx, key)`, `listAgents(ctx)`,
+  `listBindableAgents`, the two UI extension hooks, `ToolCtx.platform`), and the app's old
+  names are deprecated adapters over them. `workflowCtx` stays the app's: a sealed plugin will
+  export a class factory (described, not built). `plugin check` warns
+  `<id>:app-written:<entry>:<symbol>` with the form to use (35 across the nine public
+  plugins; 0 failures before and after); a kit-only test fails on any new app-written member.
+  The example imports none. Surface: 892 members. Not run: the commercial plugins against
+  this branch; any published plugin on the new forms.
+- **B3 and B4 decisions settled (2026-12-04):** the owner: "all as recommended, we can ignore
+  rocketpod for now". B3 Q1 to Q17 stand as recommended; Q18 (the fork) is set aside. Read as
+  also covering B4's R1 to R15 and the missing seams to build for 1.0.0: nav badges from
+  units, user-menu items from units, response headers from config, a document filter on
+  knowledge search, and the richer side nav model; the sign-in frame and the rest wait for the
+  pilot. Started: B3 P2 (assembly helpers), P3 (plugin packages sealed and owned), P4 (the API
+  hash table), and the five seams.
+- **B3 P2 merged (2026-12-04, `kit/b3-p2`):** `@rocketflare/kit-sdk/assembly`: `withRoutes` and
+  `withPages` (with `PluginRoutes`, `PluginPages`) attach a scaffold's routers and pages to its
+  engine and return the same unit type; a wrong prefix or an empty assembly does not compile.
+  The manifest gains `scaffold.assembly { server, ui, cli }`, from which the barrel lines are
+  derived. An old-shape plugin loads unchanged with one `no-assembly` warning. Once a plugin
+  declares an assembly, an engine file importing its own scaffold fails `plugin check` and the
+  units test. The example is converted (`server.ts`, `ui.ts`; the engine's UI half is
+  `ui/engine.ts` until P7). Read against the other eleven plugins: the helpers fit all but the
+  commercial site builder, which needs its own design. Surface: 896 members. Not run: any
+  published plugin converted; `plugin upgrade` from the old shape to an assembled release.
+- **Five app seams merged (2026-12-04, `kit/b3-seams`):** on the existing unit slots, with an
+  app form in `createKitUi` and the app's composition. Nav badges (`navBadges`, a unit-keyed
+  source, tones `warning`/`accent`, no polling); user-menu links (`userMenu`); the side nav
+  model (`NavGroup.section`, `.action`, `.rows`; `NavItem.activeOn`/`notActiveOn`); response
+  headers (`responseHeaders` middleware after the security headers: adds only, refuses the
+  kit's security headers and cookies at start; `NO_INDEX` in config, `true` in the staging
+  toml); a knowledge filter (`KnowledgeFilter`, `searchKnowledge({ filters })`,
+  `knowledgeSearchTool` for a unit's narrowed tool: it can only narrow). Each used once in
+  the example domains. Against the nine copies' edits: knowledge 2 of 2 replaced, headers 2
+  of 3, badges 2 fully and 2 partly, side nav 2 and 3, user menu 0 and 2. Not run: the
+  filter under the neon driver; the nav in a browser.
+- **B3 P4 merged (2026-12-04, `kit/b3-p4`):** `packages/kit-tools/api.json`, the API table
+  (5,338 members with hashes and state; about 380 KB; written by `pnpm kit:ledger`, sealed,
+  swapped on upgrade). `compareWithApiTable` decides: a removed or missing member refuses
+  `plugin add|upgrade` (exit 6, nothing written) and fails `plugin check`; a member whose own
+  signature changed refuses unless `--accept-changed`; a change only in a reached type warns;
+  a plugin with no hashes is compared by name. `plugin export` records `hashes` and
+  `hashesFrom` in an app. `scripts/plugin-api-range.mjs` prints the kit range a plugin fits.
+  **Working rule, the order after a package edit:** `pnpm kit:ledger` (writes the table too),
+  the plugin API doc, `pnpm plugin export example-feature --in-place`, `pnpm kit:ledger`
+  again if the export changed, then `pnpm kit:manifest`. Open: `peers#allTables` hashes the
+  app's whole schema, so its hash moves in a host with plugins installed.
+- **B3 P3 merged (2026-12-04, `kit/b3-p3`):** one definition of a sealed package
+  (`sealedPackageOf` in `release-manifest.mjs`: `packages/kit-*` and an installed
+  `packages/plugin-<id>`, sealed when it has its own `release.json` or a lock row; with
+  neither it is the app's own plugin and nothing checks it). `buildPluginRelease` writes a
+  plugin's `release.json` (keyed `plugin`, with a `scaffold` map); the lock gains `plugins`
+  (still format 1); `kit:verify` checks each plugin against its own manifest; `kit:own
+  plugin-<id> …` works as for a kit package (`patches/plugin-<id>.patch`). `kit:upgrade`
+  never writes a plugin package or its lock row, and refuses `--apply` on
+  `plugin-incompatible` or `plugin-clash`. Joined to P4 on the branch:
+  `comparePluginWithKit` reads the target release's `api.json` (removed → refuse; own
+  signature changed → refuse; no table or no hashes → a warning). Chosen: `--all eject` and
+  `leftTheKit` count kit packages only; the vendored example is the kit's and gets no
+  `plugins` row. Proved on a fixture plugin only. Found: `agent-run-settled`'s depth-limit
+  test takes 3.2 s alone.
+- **Slow tests fixed at the cause, merged (2026-12-04, `kit/b3-slow`):** a production bug found
+  by measuring: each mount's middleware was registered on both `prefix` and `prefix/*`, and
+  in Hono `/x/*` also matches `/x`, so a request to a mount's own path ran auth, the unit
+  door, the feature gate and a public mount's rate limit twice (9 queries where 6 are needed;
+  a rate limit counted double). Now registered once, held by
+  `apps/web/tests/api/mount-middleware-once.test.ts`. Tests: matrices that sent 20 to 150
+  independent requests in series now send them together; three tests that waited on real
+  pauses take an injected one (`retryDelayMs`, `idleCapMs`); the depth-limit test went from
+  3.2 s to about 190 ms alone. Ten touched files: 141.9 s to 41.4 s summed at load 18 to 20.
+  One of four gates still failed, at load 39, with 28 timeouts in one minute, cause not
+  proved; the suspect is a new Postgres connection per request in the test stand-in for
+  Hyperdrive. Reported, not changed: an agent run makes about 65 queries.
+- **B3 P5 merged (2026-12-04, `kit/b3-p5`):** `pnpm plugin convert <id>`
+  (`packages/kit-tools/bin/plugin-convert.mjs`, library in `src/plugins/convert/`): a plan by
+  default; exit 3 when items are left for the author, each with its kind and fix. The example
+  converts with 0 items left and typechecks alone with 0 errors (a kit-only test does it in a
+  scratch copy; the conversion itself is not committed until P7). Four public plugins
+  converted in scratch clones: every file placed, 3 to 16 items left each (app-written
+  members, the missing assembly, engine/scaffold crossings); none runs its tests until its
+  author writes the assembly files. `allTables` is name-only in the API table. New public
+  names: `KitSchema`, `KitConfig` (kit-sdk types) and five knowledge-resolver exports. Chosen:
+  scaffold tests stay at `apps/web/src/plugins/<id>/tests/`; convert writes no `release.json`.
+  Left for P6/P7: `pluginRoots` and eight tests still know only tree plugins.
+- **B3 P6 merged (2026-12-04, `kit/b3-p6`):** `pnpm plugin add|upgrade|remove|export|list|check`
+  for a plugin that is a sealed package (`packages/kit-tools/src/plugins/package/`), on the
+  upgrader's own functions, parameterised (`extractTree`, `verifyReleaseTree`, `writeEntry`,
+  `patchTarget`). A source is a package when it has `plugin.json` beside `package.json`; tree
+  plugins keep the old path. Proved on a renamed copy with a fixture plugin at three releases:
+  add, verify, gate; a scaffold edit and a `kit:own` patch; upgrade (patch carried, edited
+  file left with the diff, new file added); a release that breaks the patch refused with a
+  clean tree; remove returning the tree to the renamed copy as born. Refused, with manual
+  steps: moving an installed tree plugin to its package major. Remove needs
+  `--force-app-owned` for a patched or ejected package or app-changed files. Fixed at the
+  merge: `plugin check` treats a package with neither a release manifest nor a lock row as
+  unsealed (the convert test and the new check disagreed). To reconcile in P7:
+  `docs/plugins/<id>/**` in the surface's `paths` (convert lists it, add does not). An
+  attacking review follows.
+- **B3 review of the plugin tooling, merged (2026-12-04, `kit/b3-review`):** a fresh agent
+  treated a plugin release as an adversary, then fixed what it found, with 42 attack tests.
+  Fixed: scaffold landing outside the plugin's own folders (`.github/workflows`,
+  `.claude/hooks`, `scripts/`, another unit): now three fixed folders only; a scaffold file
+  byte-identical to an app file claimed as the plugin's, then deleted by `remove`; a package
+  name shadowing `react` or a kit package, or breaking a barrel import with a quote: now
+  `@<scope>/plugin-<id>` only; unchecked assembly paths; control characters forging plan
+  lines; a plugin made to look app-owned by deleting its manifest and lock row (the surface
+  record now keeps it sealed); the API check trusting declared `uses` over actual imports; a
+  patch base not checked against the lock row. Added: `plugin.json` `format: 1`; the plan
+  prints a trust line, the release's install scripts and its dependencies. Undo holds under
+  SIGKILL at six points each of add, upgrade and remove. Tree plugins: 0 differing output
+  lines against the base across add, check, upgrade, remove. The tree-to-package upgrade
+  stays a refusal, now with a read-only report (the app's changed files, their diffs and new
+  homes, the table comparison). **Working rule confirmed:** a local gate never has other
+  plugins installed; a test that reads `plugin check` or the plugin lists must hold in a host
+  with others. Open for the owner: `--accept-changed` per member; one-step tree-to-package
+  upgrade (needs tree `remove` as a planner); a lock against two commands at once; the
+  three-folder rule excludes a plugin that ships a host file elsewhere.
+- **B3 P7 merged (2026-12-04, `kit/b3-p7`): the kit side of B3 is complete.** The example
+  plugin is `packages/plugin-example-feature/` (`@rocketflare/plugin-example-feature`, at the
+  kit's version), sealed by the kit's own `release.json`: no `release.json` of its own, no
+  `plugins` row; verified, owned and upgraded as a kit package; its scaffold at its app paths
+  and, byte for byte, under the package's `scaffold/`. `pluginRootsOf` and thirteen tree-only
+  assumptions widened to both shapes. Convert and add write one surface record
+  (`packageSurfacePaths`); one definition of `uses` (`usesOfSources({ packages: true })`) for
+  export, convert and the declared-against-actual check. Found by the copy proof and fixed:
+  removing the example in a copy; `kit:verify` and `kit:upgrade` over a removed example;
+  `kit:release` now stamps every package's version (it never had). Proved on a renamed copy:
+  as born, a patch round trip, every example removed, every package ejected. 13 packages.
+  Left: P8 (kit 1.0.0, the owner's call), P9 to P12 (plugin majors, after 1.0.0), P13 (remove
+  the deprecated stubs and tree-plugin support). Small follow-ups: `plugin check <id>`
+  scoped to the named plugin; `--accept-changed=<member,…>`; a lock against two plugin
+  commands at once; the one-step tree-to-package upgrade before the first plugin major.
+- **B4 R1 merged (2026-12-04, `kit/b4-r1`):** `node scripts/replant/inventory.mjs <copy>`
+  (kit-only; `scripts/replant/{inventory,classify,normalise,git-read}.mjs`): every file of a
+  0.x copy gets one class (identical, own, edited with its 1.0 home, test, guidance,
+  regenerated, carry, plugin, deleted) and a stable id. It reads the copy only through git
+  with `GIT_OPTIONAL_LOCKS=0` (a plain `git status` rewrites the index), translates with the
+  pin's own rename rules extracted from the kit's history, and formats both sides with one
+  Biome. A scratch copy from tag 0.51.4 with five hand edits: 1,614 files, the five classed as
+  expected, no false edit, about 3 s. The rename map: the layout wins where its path exists
+  in 1.0, otherwise git (102 disagreements; the layout data is stale for the 12
+  `agents/tools` files, which are in kit-ai). A pin below 0.51.0 is inventoried and told the
+  replant will refuse it. Not run: a real copy; a copy that reached 0.51 through several
+  upgrade hops.
+- **B4 R3 merged (2026-12-04, `kit/b4-r3`):** `node scripts/replant.mjs check|inventory|plant|
+  status|refresh` (kit-only; one file per command in `scripts/replant/`). `plant` makes a
+  branch `replant/<version>` in a new worktree beside the copy, in three commits (plant: the
+  release tree verified, renamed with the copy's names, the lock as born, `replanted`
+  stamped; install; examples), each with `Replant-*` trailers. The copy's HEAD, index,
+  working tree and refs are never written; nothing is pushed. State at
+  `<worktree>/.upgrade/replant-<version>/state.json`, rebuilt from the trailers when lost;
+  killed at any step, the next run resumes or restarts. A real run from tag 0.51.4: check
+  2.5 s, plant 6.8 s, `kit:verify` clean over 13 packages, typecheck and lint green; the
+  planted app's gate green only step by step (two timeouts at load 43). Not built yet:
+  `next`, `db`, `finish`, placing the skill.
+- **B4 R5 merged (2026-12-04, `kit/b4-r5`), the database step.** Proved on Postgres 17, tests
+  kept: grants, default privileges, memberships and policies follow `ALTER ROLE … RENAME`
+  (the OID is unchanged; the rename is server-wide); an MD5 password is cleared, SCRAM
+  survives; it needs CREATEROLE and ADMIN OPTION on the role. The role phase renames
+  `<snake>_app` to `rocketflare_app` when only the old one exists and `.rocketflare.json`
+  `replanted.legacyRole` names it; refuses while a session is connected as the old role,
+  when the old role can log in until `APP_DATABASE_URL` names the new one, and for a
+  privileged or owner role; "both exist" changes nothing and says what to check. **The
+  settled design was wrong on one point:** carried migrations cannot stay unrewritten, since
+  `CREATE POLICY … TO "<snake>_app"` fails on every fresh database; `carry-migrations`
+  rewrites the role name in the SQL and the snapshots' policy roles (the journal untouched),
+  after which `db:generate` emits no policy statements instead of 51 `ALTER POLICY`. Also
+  `db-check` (refuses destructive SQL without a recorded reason) and `parity`. Fixed in
+  kit-tools: `db:generate`'s scratch check left `rocketflare_app` behind. Ships in 1.0.0:
+  the role phase's change, the `replanted` key, that fix; the rest is kit-only. Proved end to
+  end under both drivers from a 0.51.4 database with demo data: renamed, parity equal,
+  isolation holds as the new role, the reverse rename restores 0.51.4. Not verifiable
+  locally: Neon's control plane (rename rights, branch inheritance). Open for the owner:
+  rewriting carried migrations; whether "both exist" gets an explicit move step; a database
+  rolled back to 0.x is frozen on its 0.x line.
+- **Found in CI after the B4 merges, fixed on the branch:** the replant database suites that
+  run drizzle-kit and a whole crossing against the kit's own schema skip in a host with other
+  plugins installed (third failure of this kind). **Working rule:** a test that reads the live
+  schema, surfaces, tomls or plugin folders holds in a host with other plugins or skips there
+  with a stated reason; agents say which of their tests read the live tree.
+- **B4 R2 merged (2026-12-04, `kit/b4-r2`):** `node scripts/replant.mjs rewrite <replant
+  worktree>` over `scripts/replant/maps.mjs` (a path map and a symbol map per pin and target,
+  built from the pin's sources and the ledger, cached outside the copy: for 0.51.4, 1,336
+  paths; per name 5,112 public entry, 1,006 kit-internal, 1,337 private, 318 gone, 2 renamed).
+  It rewrites imports, exports, dynamic imports and `vi.mock` paths, renames through the AST
+  with a shadowing check, gives kit names back, and raises the rest as items by kind
+  (`internal`, `private`, `gone`, `app-added-to-kit-module`, `ambiguous-split`,
+  `mock-of-sealed`, `unsafe-rename`, `deprecated`). Always rewritten from the copy's own
+  text, so a re-run is stable and a hand fix is never undone. Measured on the kit's own example
+  domains as written at 0.51.4: 125 import declarations, 124 as the maintainers wrote them for
+  1.0, the one difference a code change; 0 items; they typecheck in a 1.0 tree. The layout
+  lookup now follows a pin path through git renames to the layout's base (disagreements 20
+  to 7, all retired files). Stress run over 315 kit tests as if own code: 907 items, as
+  expected of code that reaches kit internals. Not run: a real copy.
+- **B4 R6 merged (2026-12-04, `kit/b4-r6`):** `node scripts/replant.mjs guidance|tests <replant
+  worktree>`. Guidance: the copy's own text goes below `@KIT.md` in the same folder's
+  `CLAUDE.md`, to `.claude/rules/app/<name>.md` with its `paths:`, to `docs/app/…`, or (an
+  edited `rf-*` skill) to `docs/app/kit-edits/`; a folder that is gone or sealed in 1.0 parks
+  its text where nothing loads it; a glob that matches nothing in 1.0, a stale 0.x path, text
+  resembling a kit line (kept in a comment beside it) and a file over 40,000 characters each
+  become an item. Tests: unchanged kit tests dropped; a changed one by its home (carried as
+  the app's with three texts to reconcile; dropped where 1.0 made the pin app data; linked to
+  the sealed edit it travels with; whole added blocks extracted to `<name>.app.test.<ext>`);
+  own tests carried, with each now-internal helper listed. A file changed since the plant is
+  a conflict, never overwritten. A real run from tag 0.51.4: 385 unchanged kit tests dropped,
+  the rest as designed, second runs commit nothing. Hand-kept lists to watch: `MAKEUP_PINS`,
+  `TESTKIT_REPLACEMENTS`.
+- **B4 R4 merged (2026-12-04, `kit/b4-r4`):** `node scripts/replant.mjs carry <replant
+  worktree> [--only <seam>]`: twelve seams, one module and one commit each (migrations with
+  the role rewrite, tomls, dev-vars, config, brand, theme, runtime-names, hooks, ci, assembly,
+  provenance, own). It reads the app only through git at the branch point, checks every write
+  before the first, and turns what a seam cannot do into a `carry-leftover` item, with a
+  proposal where one helps. A real run from tag 0.51.4 with an own domain: 12 commits, 21
+  writes, 5 items (`db:generate`, the Env types, the untracked `.dev.vars`, the brand's other
+  name sources, the scaffold tests that pin the bundled brand); `kit:verify` clean, lint
+  green, one typecheck error, the own domain's import, which `rewrite` takes. §18's replant
+  text differs from the 1.0 tree in ten places, listed in the As-built entry. Found: 1.0's
+  scaffold tests pin the bundled brand name and tagline (`brand-pins`, `brand-assembly`,
+  `runtime-names`, `health`, `oauth-consent`), so an app that sets its own must edit them.
+- **B4 R7 merged (2026-12-04, `kit/b4-r7`):** the item loop, `node scripts/replant.mjs next|done|
+  finish`. `next` prints one item with what it needs (the old diff, the 1.0 home, a three-way
+  proposal for a scaffold edit, three texts for a test, the ownership ladder with each rung's
+  evidence and command for a sealed edit) and marks it doing; `done <id> --note … [--rung r]`
+  refuses unless the item's paths changed, `kit:verify` is clean and the rung's record exists,
+  then commits with `Replant-Item`; `finish` refuses with open items, runs the install,
+  `kit:verify` and the gate, writes `docs/app/replant-<version>.md`, removes the skill and
+  prints the database and hand-over commands without running them. The skill
+  `.claude/skills/rf-replant/` is placed in the worktree by `plant`, never committed. The
+  refusal a 0.x copy prints now gives the exact clone, install and check commands with the
+  repository read from the copy's own provenance, tried as printed. Rehearsed by hand on a
+  scratch copy from 0.51.4 with one edit per rung and an own domain: 12 items closed
+  (obsolete, a seam, a move, a copy-out, a patch, a scaffold proposal), 223 s to the last
+  `done`, the planted app's gate green, `main` fast-forwarded by the printed hand-over. Found
+  and fixed: the entry point ran nothing through a symlinked path; the rewriter skipped own
+  files the carry had written. Open: own files moved out of an emptied folder must land in
+  the importing domain (the unit boundary failed the final gate once); the inventory's item
+  estimate undercounts; a 0.52.3 copy prints its own older refusal. Not run: a Claude session
+  following the skill; a real app.
+- **B4 R8 merged (2026-12-04, `kit/b4-r8`):** `node scripts/replant.mjs plugins <replant
+  worktree> [--check] [--plugin-source <dir>]`. The kit's reference plugin is 1.0's package;
+  a published plugin keeps its tree shape, each unedited file written as 1.0's `plugin add`
+  writes the release, each edited one kept with the 0.x names given back and a deferred
+  `plugin-edit` item; the app's own plugin goes through the import rewriter and is recorded
+  `appOwned`. One rule for "the app's own" (`pluginOrigin`): its `source.repo` is absent,
+  `local`, `.` or one of the copy's own remotes (0.51 recorded an app's plugin with its
+  repository like any other). The first 0.x app with real plugins on the 1.0 tree: a scratch
+  0.51.4 copy with analytics 3.18.0, web-knowledge 3.18.0 (one file edited) and an own
+  plugin replants to a tree where `kit:verify` is clean, `plugin check` has no failures,
+  `db:generate` emits nothing on a plugin's table, and the gate is green. **Found in 1.0's
+  test kit:** a tree plugin's server test whose first import enters the plugin reads the
+  server barrel half-loaded (`UnitListError`, 27 to 91 failures) until
+  `import '@/plugins/api/peers'` comes first; the step adds that line. Also found:
+  `plugin upgrade` on an `appOwned` tree surface says "no reachable source";
+  `plugin-list-agents.test.ts` fails when run alone.
+- **1.0 polish merged (2026-12-04, `kit/polish`):** seven kit-side fixes. (1) A tree plugin's
+  tests load in any order: `apps/web/src/plugins/api/peers.ts` imported the unit list, which
+  imports the server barrel, which imports the plugin still loading (`UnitListError`); it now
+  reads the assembled app from `units/app-units.ts`, the shared test projects load the app
+  first (`apps/web/tests/shared-setup.ts`), and isolated files get it through
+  `provideTestApp(loader, { wanted })`. CI had passed only because a fresh runner has no
+  vitest results cache, so the one test that enters a plugin first never ran first. (2) Three
+  files that passed in the suite and failed alone, same cause; 477 config and api files now
+  pass isolated. (3) The app's brand tests read `BRAND` from `@/brand`; the kit's own values
+  are pinned in kit-only `brand-values.test.ts`; a renamed copy with its own name and tagline
+  gates green. (4) `plugin upgrade` on the app's own tree plugin exits 0 and says so. (5)
+  `plugin check <id>` scopes findings and exit code to the named plugin. (6)
+  `--accept-changed=<entry>#<name>[,…]`; the bare flag is refused with the flag to copy. (7)
+  One lock for every command that writes a tree, `.upgrade/tree.lock`
+  (`packages/kit-tools/src/upgrade/tree-lock.mjs`): a second writer refuses, a dead holder is
+  taken over, plans take none. **Working rule:** `pnpm -s test` makes
+  `package-typecheck-gate.test.ts` fail falsely; run tests without `-s`.
+- **B4 R9 merged (2026-12-04, `kit/b4-r9`), the dress rehearsal.** A scratch copy shaped like
+  the measured middle-to-heavy copy (one real upgrade hop to 0.51.4, two own domains,
+  analytics and web-knowledge with one edit, an own plugin, 47 edited kit files, a seeded
+  two-tenant database in its own container) replanted by following the guide and the skill
+  literally: scripted phases about 6 minutes, the loop 79 items in about 21 minutes for one
+  agent, the database step 5 minutes. `kit:verify` clean, no own test lost, 157 plugin tests
+  green, parity equal, isolation holding as the renamed role, the app answering on 1.0, the
+  rollback working. Sealed edits: 3 obsolete, 10 by a seam, 2 moved, 3 patches; no copy-out,
+  no eject. **Verdict: ready for a supervised pilot, not an unattended one.** `finish` needed
+  five gate runs, each failure a kit test that a new patch, a role cell or a changed route
+  brought into the gate and the loop never ran. Fixed with tests: own files from an emptied
+  folder go into the importing domain; the item estimate (57 where the old formula said 24);
+  the symlinked-path entry guards; `next` offering the plugins phase; a kit test file dropped
+  whole with the copy's own block in it; parity reading a NULL ACL as no grants. The inserted
+  test-order line is removed (the polish slice fixed its cause); the replant's writers take
+  the tree lock. **Design correction:** one domain named after the app cannot hold its
+  registrations (ids must start with the domain's id; a domain imports only its own folder):
+  each feature becomes its own domain. **Kit items found:** a kit-core test pins `AppConfig`
+  to the kit's four slices; kit-core tests read the app's `@/kit` and pin default role cells;
+  a hue-only rebrand fails kit-ui's contrast floor (2.88:1); `ROLE_PINS_WRITE` rewrites
+  escapes; the conformance suite has no per-case waiver; no CLI test helpers. Not exercised:
+  enforced tenant scope, Neon, a staging deploy, the copy-out and eject rungs.
+- **Kit fixes from the rehearsal, merged (2026-12-04, `kit/kitfix`):** package tests hold in an
+  app that changes its brand, config, roles, domains and plugins. Proved on five renamed
+  copies with every package ejected (base; an app with its own name, hue, `appConfig` slice,
+  cells, role, domain and analytics; chat and knowledge removed; two heavy role matrices).
+  Fixed: `AppConfig` pinned to four slices (now "extends"; the exact pin is kit-only); a
+  rules test reading the app's cells (a fixture matrix); brand-tooling tests assuming hue 35;
+  72 package test files and 10 scaffold tests expecting the kit's default cells
+  (`withKitDefaultRoles()`). Left, correctly: 312 tests of removed units (the accepted limit)
+  and an app's own unregenerated files. The `--flare` fallback failed the 3:1 floor at 206
+  of 360 hues in the dark theme; it is now `color-mix(in srgb, warning 40%,
+  neutral-content)`, passing at every hue (a test sweeps all 360). One `isEntry`
+  (`packages/kit-tools/src/repository/repo-paths.mjs`) replaces a path comparison that made
+  19 scripts and bins do nothing when started through a symlinked path, among them release,
+  ledger, manifest, the deploy bundler and the security audit's guard hook. The role-pins
+  writer is byte-stable. A global type's ledger hash no longer depends on which files are in
+  the program. New: `@rocketflare/kit-testkit/fixtures/cli`; `FetchLike` in
+  `kit-cli/plugins/api`. Docs: one domain per feature; code two domains share goes under
+  `packages/shared/src/` (a shared folder under `apps/web/src/` is refused, with a
+  misleading message). Designed, not built: a per-case waiver in the route conformance suite
+  (`RouteHost.waive`). Open for the owner: the kit's default roles applied at test-kit setup
+  for every package test, not per file; the waiver in 1.0.0 or 1.1.
+- **CI failure after the kit fixes, fixed on the branch (2026-12-04):** one replant test failed
+  once with ENOENT while `cpSync` copied a fixture repository straight after a kit-sized
+  commit; inferred cause, not reproduced: git's detached `gc --auto` moving objects under the
+  copy. The two fixture builders that copy repositories now set `gc.auto=0` and
+  `maintenance.auto=false`. If it recurs, the diagnosis was wrong.
+- **Default roles by rule, and the conformance waiver, merged (2026-12-04, `kit/kitfix2`):**
+  (1) Every test under a `kit-*` or `plugin-*` package's `tests/` runs under the kit's default
+  role cells, set by `packages/kit-testkit/src/setup/kit-roles.ts` in every web project and
+  read from kit-core, never `@/kit`; the per-file line is gone from 117 files;
+  `withAppRoleMatrix()` is the named opt-out (two files). App-owned tests ask the matrix for
+  a role (`roleThatCan`, `roleThatCannot`, `roleWhere`, `roleCan`, `tenantRoleKeys`) and
+  skip with a reason when none fits; seven keep `withKitDefaultRoles()` with the reason in a
+  comment. A renamed copy with every package ejected and a heavily changed matrix: 0
+  failures. (2) `RouteHost.waive`: `'<contract> <case id>'` to a reason of at least 30
+  characters; the case is skipped with the reason shown; an unmatched waiver fails. 134 named
+  cases, classified in `conformance/routes/cases.ts`: 74 behaviour (waivable), 47 permission
+  (only as `{ reason, replacedBy }` naming an app test that holds the case key), 12
+  authentication and every generated sign-in case, and 1 tenant isolation (never). The case
+  keys are public (`packages/kit-testkit/ROUTE-CASES.md`, generated), renamed only through
+  `ROUTE_CASE_ALIASES`. Surface: 916 members.
+- **CI lesson:** `gitleaks` scans every commit, so a fixture that moves keeps its former path in
+  `.gitleaks.toml` beside the new one.
+- **Found by the preparations, to do:**
+  - S2 must rewrite CSS `@import` (the UI build breaks otherwise), write each `exports` from
+    `expectedExports`, add kit-ui's React and Vite dev types, and rewrite the path in
+    `scripts/lib/ledger-hash.mjs` that carries no extension.
+  - Removing chat or knowledge leaves their jobs and the `documents` upload target, because kit:ai
+    is one unit. The owner (2026-12-03): few will remove chat or knowledge, but a copy that does
+    should be clean; so split it, as its own slice after the move, not before.
+  - The kit tests that pin the default nav and Home fail in a copy that removed a feature; settle
+    where they live with the test move (B2).
+  - `agent-run-settled`'s depth-limit test drives nine runs in a row (1.8 s alone): seed the chain
+    near the limit.
+  - For `/rf-replant`: the list at the end of the S0b/S0c "As built" entry (old anchors, kit files
+    a 0.52 copy deleted that return sealed, prompts to move to `AGENT_PROMPTS`).
+- **0.52.3 is released** (2026-12-03): the replant refusal and the update-check change, backported
+  from this branch. `main` is merged into `kit/1.0-phase-a` and on into this branch.
+
+
+### Open, as it stood at the end of Phase A
+
+This list predates Phase B and is kept as its record. What is open today is in
+`hybrid-kit-1-0-finish.md` and "Known gaps" above. Of the items below: the draft pull
+requests exist and CI runs every job; the upgrader applies SQL supplements; the replant covers
+the domain move, the handler ids and the older-release guidance mode; the brand, the role-shaped
+choices and the security headers have their seams. The product gaps at the end are unchanged.
+
 
 - **Not yet agreed:** pushing the integration branch with one draft pull request so the
   "Gate on a renamed copy" and "CI plugins" jobs run. Nothing is pushed without the owner's say.

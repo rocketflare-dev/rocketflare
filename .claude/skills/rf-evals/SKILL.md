@@ -6,7 +6,7 @@ argument-hint: "[explain | author <what> | run [suite] | compare <a> <b> | harve
 
 # Evals — measure whether chat and agents got better or worse
 
-The kit ships a developer-run eval harness (D33, `docs/CONCEPTS.md` §9, how-to in `docs/EVALS.md`).
+The kit ships a developer-run eval harness (`docs/CONCEPTS.md` §9, how-to in `docs/EVALS.md`).
 It lives in `apps/evals` (vitest-evals on vitest 4), runs locally with `pnpm eval`, and is **never
 part of the gate**. Its targets run the product's real code in-process against the TEST database
 (:5433): the chat target calls the real chat route and the agent target runs the real agent runtime.
@@ -89,7 +89,8 @@ previous run first. Eval traces are in `ai_spans` tagged `rocketflare.eval=true`
 - Vendors: `--provider gemini` or `--provider fireworks [--model accounts/fireworks/models/…]`
   (keys in `.dev.vars`). Their cost shows as "—" (not in the price table), so compare on tokens and
   latency, and say so.
-- Prompts: prompts are code (`apps/web/src/api/services/prompts.ts`). Run, change the prompt, run
+- Prompts: prompts are code (the kit's in `packages/kit-ai/src/prompts/internal/registry.ts`, an example agent's
+  in its own file under `services/agents/examples/`). Run, change the prompt, run
   again. The run header's `promptHashes` proves which text each run used.
 - Present a table: mean score, pass count, tokens, cost, total ms per variant, plus the cases that
   moved and why (from the rationales). Recommend one, with the trade-off in a sentence.

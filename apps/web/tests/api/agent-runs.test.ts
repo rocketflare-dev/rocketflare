@@ -4,7 +4,20 @@
  * defaults applied (`style: 'bullets'`, `index: false`). The route behaviour every agent shares —
  * enqueue, dedupe, validation, visibility, cancel, reconcile — is `agent-run-routes.test.ts`, on
  * the fixture agent, so it outlives this example.
+ *
+ * The app's own check, under the app's matrix: it acts as a role that may start a run, whichever
+ * that is in this app's cells.
  */
+
+import {
+  createTestSession,
+  createTestTenantWithUser,
+  sessionCookieHeader,
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { createTestEnv } from '@rocketflare/kit-testkit/fixtures/bindings'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import { roleThatCan } from '@rocketflare/kit-testkit/fixtures/roles'
 import {
   agentListResponseSchema,
   createAgentRunResponseSchema,
@@ -14,20 +27,15 @@ import {
   SUMMARY_TITLE_MAX_CHARS,
   summaryDocumentTitle,
 } from '@/api/services/agents/examples/summarize-text'
-import { fieldsFromJsonSchema } from '@/ui/components/agents/fields/schemaFields'
-import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { json, request } from '../helpers/request'
-import { withKitDefaultRoles } from '../helpers/roles'
-import { createTestEnv } from '../mocks/bindings'
-
-// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
-withKitDefaultRoles()
 
 const db = setupTestDatabase()
+const NOBODY = 'no role of this app may start an agent run'
 
+/** Someone who may start a run (the app's matrix decides who), or null when no role may. */
 async function actor() {
-  const { user, tenant } = await createTestTenantWithUser(db, 'member')
+  const role = roleThatCan('create', 'AgentRun')
+  if (!role) return null
+  const { user, tenant } = await createTestTenantWithUser(db, role)
   return {
     user,
     tenant,
@@ -36,8 +44,11 @@ async function actor() {
 }
 
 describe('summarize-text through /api/agents', () => {
-  it('is listed with its prompt key, exclusive, and a schema the field renderer turns into a required text field', async () => {
+  it('is listed with its prompt key, exclusive, and a schema the field renderer turns into a required text field', async ({
+    skip,
+  }) => {
     const a = await actor()
+    if (!a) return skip(NOBODY)
     const body = agentListResponseSchema.parse(
       await json(await request('/api/agents', { headers: a.cookie }))
     )
@@ -50,13 +61,17 @@ describe('summarize-text through /api/agents', () => {
         title: expect.any(String),
       })
     )
-    expect(fieldsFromJsonSchema(summarize?.inputJsonSchema)).toEqual(
-      expect.arrayContaining([expect.objectContaining({ name: 'text', required: true })])
-    )
+    // The schema the run form is built from: `text` is a required string field.
+    expect(summarize?.inputJsonSchema).toMatchObject({
+      type: 'object',
+      properties: { text: { type: 'string' } },
+      required: expect.arrayContaining(['text']),
+    })
   })
 
-  it('stores the input with its defaults applied', async () => {
+  it('stores the input with its defaults applied', async ({ skip }) => {
     const a = await actor()
+    if (!a) return skip(NOBODY)
     const res = await request(
       '/api/agents/runs',
       { method: 'POST', headers: a.cookie },

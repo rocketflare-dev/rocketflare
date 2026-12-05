@@ -17,7 +17,7 @@ manual: false
 
 ## How to apply
 
-Take `scripts/plugin.mjs`. A plugin repository whose manifest gained `hashes` from an earlier export and is released for a kit without a plugin ledger: run `pnpm plugin export <id> <dir> --no-hashes`.
+Take `packages/kit-tools/bin/plugin.mjs`. A plugin repository whose manifest gained `hashes` from an earlier export and is released for a kit without a plugin ledger: run `pnpm plugin export <id> <dir> --no-hashes`.
 
 ## Conflicts to expect
 

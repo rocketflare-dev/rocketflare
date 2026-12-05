@@ -5,8 +5,8 @@
  * DaisyUI colour ≥ 4.5:1 against its `-content`, each semantic colour readable as text on the
  * panel and on its own tone surface, `--border-control` and `--focus-ring` ≥ 3:1.
  *
- * The pairs and the arithmetic live in `scripts/lib/contrast.mjs`, which
- * `node scripts/design-docs.mjs --contrast` also runs over a brand being tried in
+ * The pairs and the arithmetic live in `packages/kit-tools/src/design/internal/contrast.mjs`, which
+ * `node packages/kit-tools/bin/design-docs.mjs --contrast` also runs over a brand being tried in
  * `docs/design/brand.css`: one rule set, so a brand that passes there passes here.
  *
  * The shell's own pairs — the rail, the chart series, the selection, the flare — are part of
@@ -18,14 +18,15 @@
  */
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { describe, expect, it } from 'vitest'
 import {
   checkPair,
   contrastPairs,
   EQUAL_TOKENS,
   resolveToken,
   themeTokens,
-} from '../../../../scripts/lib/contrast.mjs'
+} from '@rocketflare/kit-tools/design/internal/contrast'
+import { readKitFile } from '@rocketflare/kit-tools/repository/kit-files'
+import { describe, expect, it } from 'vitest'
 
 const css = ['../../src/shared/theme-tokens.css', '../../src/ui/theme.css']
   .map(file => readFileSync(path.resolve(__dirname, file), 'utf8'))
@@ -125,10 +126,7 @@ describe('a token written as a var() alias', () => {
  * where the rule is written: outside every `@layer` block, where it wins.
  */
 describe('the text-ramp overrides of DaisyUI sit outside every layer', () => {
-  const source = readFileSync(
-    path.resolve(__dirname, '../../src/ui/styles/kit.css'),
-    'utf8'
-  ).replace(/\/\*[\s\S]*?\*\//g, '')
+  const source = readKitFile('kit-ui/styles/kit.css').replace(/\/\*[\s\S]*?\*\//g, '')
 
   /** Each top-level rule whose selector list is exactly `selector`, with its body. */
   function unlayeredRules(selector: string): string[] {

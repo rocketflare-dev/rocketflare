@@ -5,8 +5,8 @@
  * as a real unit does.
  */
 import { CubeIcon } from '@heroicons/react/24/outline'
+import type { NavGuard } from '@rocketflare/kit-ui/hooks/useNavGuard'
 import { lazy } from 'react'
-import type { NavGuard } from '@/ui/hooks/useNavGuard'
 
 const page = (id: string) =>
   lazy(async () => ({ default: () => <div data-testid={`page-${id}`}>{id} page</div> }))

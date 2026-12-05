@@ -2,9 +2,14 @@
  * HR's policies live in HR's own knowledge collection (`POST /api/example-hr/policies`): only an
  * HR admin writes one, and once an admin restricts HR to its groups a member outside them neither
  * lists, opens nor finds it, while a member of a group granted in HR does. Nothing crosses an
- * organisation. The kit's rule itself is pinned in `tests/api/knowledge-unit-collections.test.ts`.
+ * organisation. The kit's rule itself is pinned in `packages/kit-ai/tests/api/knowledge-unit-collections.test.ts`.
  */
-import { EXAMPLE_HR_FLAG, EXAMPLE_HR_ID } from '@rocketflare/shared/example-hr/index'
+
+import {
+  EXAMPLE_HR_FLAG,
+  EXAMPLE_HR_ID,
+  EXAMPLE_HR_POLICY_SEARCH_TOOL,
+} from '@rocketflare/shared/example-hr/index'
 import {
   createTestEnv,
   createTestSession,
@@ -16,9 +21,18 @@ import {
   sessionCookieHeader,
   setupTestDatabase,
   stubs,
+  withKitDefaultRoles,
 } from '@testkit/integration'
+import { makeAgentToolContext } from '@testkit/unit'
 import { describe, expect, it } from 'vitest'
+import { exampleHrTools } from '@/example-hr/server/tools'
 import { allTables } from '@/plugins/api/peers'
+
+// Under the kit's default cells, on purpose: an example domain is written against the kit's
+// default matrix (who reads its documents, prompts and leads is the kit's member, admin and owner),
+// and it ships to be read, then deleted (`pnpm examples remove`) or adopted. An app that adopts it
+// as its own domain writes these expectations to its own matrix and drops this line.
+withKitDefaultRoles()
 
 const db = setupTestDatabase()
 
@@ -126,5 +140,23 @@ describe('HR policies', () => {
     const b = await org()
     const { documentId } = await json<{ documentId: string }>(await addPolicy(a.owner))
     expect(await sees(b.owner, documentId)).toEqual({ listed: false, found: false, open: 404 })
+  })
+
+  it('has a policy search tool that finds HR policies and nothing else', async () => {
+    const o = await org()
+    const { documentId } = await json<{ documentId: string }>(await addPolicy(o.owner))
+    // An ordinary document of the organisation's, on the same subject.
+    const other = await request(
+      '/api/ai/documents/ingest',
+      { method: 'POST', headers: o.owner },
+      { env, json: { title: 'Leave notes', text: 'Annual leave notes from the team.' } }
+    )
+    expect(other.status).toBe(201)
+    const ctx = makeAgentToolContext({ db, env, tenantId: o.tenantId, role: 'owner' })
+    const tool = (await exampleHrTools(ctx)).find(t => t.name === EXAMPLE_HR_POLICY_SEARCH_TOOL)
+    const out = JSON.parse((await tool?.handler?.({ query: 'annual leave' })) ?? '{}') as {
+      documents: { documentId: string }[]
+    }
+    expect(out.documents.map(d => d.documentId)).toEqual([documentId])
   })
 })

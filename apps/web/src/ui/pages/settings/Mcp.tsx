@@ -9,20 +9,18 @@
  * (`exposed` on each tool), never re-derived here. Owners and admins only, and only where the
  * deployment ships `mcp` (the tab's guard).
  */
-import type { McpConnectPolicy, McpExposure, McpToolListing } from '@rocketflare/shared/mcp'
-import { sharedUnits } from '@rocketflare/shared/units'
-import { type ReactNode, useMemo, useState } from 'react'
-import { McpConnectionsTable } from '@/ui/components/mcp/McpConnectionsTable'
+import type { McpConnectPolicy, McpExposure, McpToolListing } from '@rocketflare/kit-contracts/mcp'
+import { McpConnectionsTable } from '@rocketflare/kit-ui/components/mcp/McpConnectionsTable'
 import {
   ConfirmModal,
   EmptyState,
   SectionPanel,
   SettingToggle,
   SkeletonRows,
-} from '@/ui/components/shared'
-import { useAuth } from '@/ui/hooks/useAuth'
-import { useFlash } from '@/ui/hooks/useFlash'
-import { useGroups } from '@/ui/hooks/useGroups'
+} from '@rocketflare/kit-ui/components/shared'
+import { useAuth } from '@rocketflare/kit-ui/hooks/useAuth'
+import { useFlash } from '@rocketflare/kit-ui/hooks/useFlash'
+import { useGroups } from '@rocketflare/kit-ui/hooks/useGroups'
 import {
   useMcpConnections,
   useMcpSettings,
@@ -30,7 +28,9 @@ import {
   useRevokeAllMcpConnections,
   useRevokeMcpConnection,
   useUpdateMcpSettings,
-} from '@/ui/hooks/useMcp'
+} from '@rocketflare/kit-ui/hooks/useMcp'
+import { sharedUnits } from '@rocketflare/shared/units'
+import { type ReactNode, useMemo, useState } from 'react'
 
 /** The name a CLI wants: lower-case, dashes, nothing else (`Acme Tools` → `acme-tools`). */
 export function cliServerName(name: string): string {

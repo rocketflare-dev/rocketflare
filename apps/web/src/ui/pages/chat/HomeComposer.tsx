@@ -6,15 +6,15 @@
  * card instead — never an input that cannot answer.
  */
 import { ArrowUpIcon, SparklesIcon } from '@heroicons/react/24/outline'
-import type { HomeDocument } from '@rocketflare/shared/home'
+import type { HomeDocument } from '@rocketflare/kit-contracts/home'
+import { SectionPanelSkeleton } from '@rocketflare/kit-ui/components/shared'
+import { useCreateConversation } from '@rocketflare/kit-ui/hooks/useChat'
+import { chatHandOverState } from '@rocketflare/kit-ui/hooks/useHandOver'
+import { useHomeSummary } from '@rocketflare/kit-ui/hooks/useHome'
+import { usePermissions } from '@rocketflare/kit-ui/hooks/usePermissions'
+import { isAiNotConfigured } from '@rocketflare/kit-ui/streams/aguiStream'
 import { type FormEvent, type KeyboardEvent, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { SectionPanelSkeleton } from '@/ui/components/shared'
-import { useCreateConversation } from '@/ui/hooks/useChat'
-import { chatHandOverState } from '@/ui/hooks/useHandOver'
-import { useHomeSummary } from '@/ui/hooks/useHome'
-import { usePermissions } from '@/ui/hooks/usePermissions'
-import { isAiNotConfigured } from '@/ui/lib/aguiStream'
 import { settingsTabPath } from '../settings/tabs'
 
 const TEMPLATES = [

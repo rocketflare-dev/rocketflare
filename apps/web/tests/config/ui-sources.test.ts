@@ -1,7 +1,12 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
+import { kitFile, kitFiles } from '@rocketflare/kit-tools/repository/kit-files'
+import {
+  listPackages,
+  PACKAGE_SCOPE,
+  UI_PACKAGES,
+} from '@rocketflare/kit-tools/repository/source-roots'
 import { describe, expect, it } from 'vitest'
-import { UI_PACKAGES } from '../../../../scripts/lib/source-roots.mjs'
 import { uiWatchIgnored } from '../../vite.config'
 
 /**
@@ -152,24 +157,14 @@ function unscannedFiles(
   return files.filter(f => !globs.some(g => path.posix.matchesGlob(f, g)))
 }
 
-/**
- * The kit's UI in place: every subfolder of `src/ui` the kit owns. Not the app's: its pages, public
- * assets, its brand (`brand/`, scanned by the app's `index.css`), nor the stylesheets themselves.
- */
-const APP_UI_FOLDERS = new Set(['brand', 'pages', 'public', 'styles'])
-
 describe("the kit's UI is scanned by the kit's own stylesheet", () => {
-  it('in place: every .ts/.tsx under src/ui outside the pages is under a kit.css glob', () => {
-    const folders = readdirSync(path.join(SRC, 'ui')).filter(
-      n => !APP_UI_FOLDERS.has(n) && isDir(path.join(SRC, 'ui', n))
-    )
-    expect(folders).toEqual(expect.arrayContaining(['components', 'hooks', 'lib']))
-    const files = folders
-      .flatMap(n => walk(path.join(SRC, 'ui', n)))
-      .filter(f => /\.tsx?$/.test(f))
-      .map(rel)
-    const kitCss = 'src/ui/styles/kit.css'
-    const text = readFileSync(path.join(WEB, kitCss), 'utf8')
+  it('every .ts/.tsx of kit-ui, outside the pages, is under a kit.css glob', () => {
+    const REPO = path.resolve(WEB, '../..')
+    // kit-ui's own files, in place or moved; never the app's pages, brand or stylesheets.
+    const files = kitFiles('kit-ui', { match: /\.tsx?$/ })
+    expect(files.length).toBeGreaterThan(150)
+    const kitCss = kitFile('kit-ui/styles/kit.css')
+    const text = readFileSync(path.join(REPO, kitCss), 'utf8')
     expect(unscannedFiles(files, [{ path: kitCss, text }])).toEqual([])
   })
 
@@ -190,6 +185,34 @@ describe("the kit's UI is scanned by the kit's own stylesheet", () => {
         ),
         name
       ).toEqual([])
+    }
+  })
+
+  it('lists every package that carries class names as a UI package, and the app imports each', () => {
+    // Tailwind generates a class only from a file some stylesheet scans. A package with JSX or a
+    // `className` that is not a UI package has no stylesheet of its own scanning it, and the app's
+    // globs never reach a package: its classes would be missing from the CSS with no error.
+    const REPO = path.resolve(WEB, '../..')
+    const present = listPackages(REPO, { kinds: ['kit'] })
+    expect(present.length).toBeGreaterThan(0)
+    const styled = present
+      // kit-tools ships no UI: its `className` is a Durable Object's class (a plugin's binding).
+      .filter(p => p.name !== 'kit-tools')
+      .filter(p => isDir(path.join(REPO, p.dir, 'src')))
+      .filter(p =>
+        walk(path.join(REPO, p.dir, 'src')).some(
+          f =>
+            f.endsWith('.tsx') || (/\.ts$/.test(f) && /\bclassName\b/.test(readFileSync(f, 'utf8')))
+        )
+      )
+      .map(p => p.name)
+    expect(styled.length).toBeGreaterThan(0)
+    expect(styled.filter(name => !UI_PACKAGES.includes(name))).toEqual([])
+    const css = readFileSync(path.join(SRC, 'ui/index.css'), 'utf8')
+    for (const name of styled) {
+      expect(css, `ui/index.css imports ${name}'s stylesheet`).toContain(
+        `@import "${PACKAGE_SCOPE}${name}/styles.css";`
+      )
     }
   })
 

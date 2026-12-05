@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Cut a release — the mechanical half, so `scripts/release-check.mjs` passes by construction.
+ * Cut a release — the mechanical half, so `packages/kit-tools/bin/release-check.mjs` passes by construction.
  *
  *   node scripts/release.mjs <X.Y.Z> [--date YYYY-MM-DD] [--dry-run] [--skip-plugin-check]
  *
@@ -16,8 +16,9 @@
  * Then: commit, `git tag -m "Release X.Y.Z" X.Y.Z && git push origin main X.Y.Z` (docs/DEPLOY.md,
  * "The release dance"); for the kit, also the site's changelog (CONTRIBUTING.md, "Cutting a release").
  *
- * **Two kinds of repository run this** (D31). The kit stamps the root `package.json` and
- * `.rocketflare.json`'s `kit.version`; a PLUGIN repository — a checkout with a
+ * **Two kinds of repository run this** (D31). The kit stamps the root `package.json`,
+ * `.rocketflare.json`'s `kit.version` and every sealed package's `package.json` (and the vendored
+ * example plugin's `plugin.json`); a PLUGIN repository — a checkout with a
  * `rocketflare-plugin.json` and no `.rocketflare.json` — stamps every plugin manifest in it and its
  * `package.json` if it has one. Everything else is identical, because a plugin's releases are read
  * by exactly the same machinery: `previous` chains, the four headings, and `pnpm plugin upgrade`
@@ -50,10 +51,10 @@
  * list and a table in "What changed". A previous release with no ledger (every release before
  * 1.0.0) is no baseline: nothing to hold, and this release's ledger becomes the first.
  *
- * In the KIT it refuses a `breaking: true` part that names no `app_steps` — except in the REPLANT
- * release (`REPLANT_RELEASE`, `scripts/lib/upgrade-lib.mjs`): a fragment saying `replant: true`
- * marks it, the note gains `replant: true` and opens with the notice that a copy below it replants
- * rather than ports, and the field is refused on any other version.
+ * In the KIT the REPLANT release (`REPLANT_RELEASE`,
+ * `packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs`) is marked by a fragment saying
+ * `replant: true`: the note gains `replant: true` and opens with the notice that a copy below it
+ * replants rather than ports, and the field is refused on any other version.
  *
  * In the KIT it also WARNS, never fails, when the changes since the previous tag touch the paths
  * a security audit should see first (`AUDIT_CADENCE_GLOBS`, `docs/SECURITY-AUDIT.md` "Cadence").
@@ -64,13 +65,32 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { ciPluginEntries, readCiPlugins } from './default-plugins.mjs'
-import { ensureMirror, mirrorDirFor, PLUGIN_MIRROR_ROOT } from './lib/git-lib.mjs'
-import { ledgerGate, noteExports, withExports } from './lib/ledger-diff.mjs'
-import { MANIFEST_FILE, readManifest } from './lib/manifest.mjs'
-import { PLUGIN_MANIFEST_FILE } from './lib/plugin-lib.mjs'
 import {
-  breakingWithoutAppStep,
+  findPluginManifests,
+  fragmentCheckOptions,
+  listFragments,
+  releaseNotes,
+  resolveRepoRoot,
+} from '../packages/kit-tools/bin/release-check.mjs'
+import { globToRegExp } from '../packages/kit-tools/src/gate/gate-changed.mjs'
+import { PLUGIN_MANIFEST_FILE } from '../packages/kit-tools/src/plugins/internal/plugin-lib.mjs'
+import {
+  ensureMirror,
+  mirrorDirFor,
+  PLUGIN_MIRROR_ROOT,
+} from '../packages/kit-tools/src/repository/git-lib.mjs'
+import {
+  MANIFEST_FILE,
+  readManifest,
+} from '../packages/kit-tools/src/repository/internal/manifest.mjs'
+import {
+  kitDir,
+  kitFile,
+  kitFiles,
+  kitKeyOf,
+} from '../packages/kit-tools/src/repository/kit-files.mjs'
+import { isEntry } from '../packages/kit-tools/src/repository/repo-paths.mjs'
+import {
   changelogSection,
   defaultPluginProblems,
   exportDeclarations,
@@ -89,15 +109,13 @@ import {
   replantNotice,
   sectionOf,
   VERSION_RE,
-} from './lib/upgrade-lib.mjs'
+} from '../packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs'
+import { kitPackageIds } from '../packages/kit-tools/src/upgrade/release-manifest.mjs'
+import { caseOnlyRenames } from '../packages/kit-tools/src/upgrade/upgrade-plan.mjs'
+import { ciPluginEntries, readCiPlugins } from './default-plugins.mjs'
+import { writeReleaseManifest } from './kit-manifest.mjs'
+import { ledgerGate, noteExports, withExports } from './lib/ledger-diff.mjs'
 import { jobVerdicts } from './plugin-matrix.mjs'
-import {
-  findPluginManifests,
-  fragmentCheckOptions,
-  listFragments,
-  releaseNotes,
-  resolveRepoRoot,
-} from './release-check.mjs'
 
 /** Where this SCRIPT lives — the last resort, and what the exported seams default to. */
 const SCRIPT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -147,6 +165,25 @@ export function releaseContext(root = SCRIPT_ROOT, { repoRoot = root } = {}) {
           pattern: /("kit":\s*\{[^}]*?"version":\s*)"[^"]+"/,
           label: 'kit.version',
         },
+        // Every package the kit's release manifest lists ships at the kit's version: the kit
+        // packages, and the vendored
+        // example plugin's package, its plugin manifest and its surface's recorded version, since
+        // it upgrades with the kit.
+        ...kitPackageIds(repoRoot).flatMap(id => [
+          { file: `packages/${id}/package.json`, pattern: TOP_LEVEL_VERSION, label: 'version' },
+          ...(id.startsWith('plugin-')
+            ? [{ file: `packages/${id}/plugin.json`, pattern: TOP_LEVEL_VERSION, label: 'version' }]
+            : []),
+        ]),
+        ...kitPackageIds(repoRoot)
+          .filter(id => id.startsWith('plugin-'))
+          .map(id => ({
+            file: MANIFEST_FILE,
+            pattern: new RegExp(
+              `("id":\\s*"${id.slice('plugin-'.length)}",[\\s\\S]*?"source":\\s*\\{[^}]*?"version":\\s*)"[^"]+"`
+            ),
+            label: `surfaces.${id.slice('plugin-'.length)}.source.version`,
+          })),
       ],
     }
   }
@@ -192,44 +229,73 @@ export function releaseContext(root = SCRIPT_ROOT, { repoRoot = root } = {}) {
  * "Cadence"): authentication, tenant scoping and row-level security, the identity and plugin
  * seams, and how the model is handed tools. A release touching one prints a WARNING, never a
  * failure, recommending a diff-scoped `standard` audit (`/rf-security standard <prev>..HEAD`).
+ *
+ * A kit package's files are named by package and subpath (`kit-core/identity/**`,
+ * `./lib/kit-files.mjs`), so the list follows the packages when they move; the app's own by path.
  */
 export const AUDIT_CADENCE_GLOBS = Object.freeze([
-  // Authentication: sessions, keys, magic links, OAuth/OIDC providers, the auth routes
-  'apps/web/src/api/auth/**',
+  // Authentication: sign-in, sessions, keys, magic links, OAuth/OIDC providers, IdP-managed
+  // tenancy and admission, the auth routes
+  'kit-core/identity/**',
   'apps/web/src/api/routes/auth/**',
   'apps/web/src/units/sso.ts',
-  'apps/web/src/api/middleware/auth.ts',
-  'apps/web/src/api/middleware/csrf.ts',
-  'apps/web/src/api/middleware/permissions.ts',
-  'apps/web/src/api/middleware/public-mounts.ts',
-  'apps/web/src/api/services/auth.ts',
-  // Tenancy, roles and row-level security
-  'apps/web/src/permissions/**',
+  'kit-core/http/middleware/auth',
+  'kit-core/http/middleware/csrf',
+  'kit-core/http/middleware/internal/permissions',
+  'kit-core/http/middleware/public-mounts',
+  // Tenancy, roles, row visibility and row-level security
+  'kit-core/permissions/**',
+  'kit-core/features/internal/resolve',
   'packages/shared/src/permissions.ts',
-  'apps/web/src/api/services/access.ts',
-  'apps/web/src/api/services/access-sql.ts',
-  'apps/web/src/api/services/member-ability.ts',
-  'apps/web/src/api/services/idp-tenancy.ts',
-  'apps/web/src/db/tenant-scope.ts',
-  'apps/web/src/db/schema/rls.ts',
+  'kit-core/db/internal/tenant-scope',
+  'kit-core/db/internal/rls',
   // The identity and plugin seams
-  'apps/web/src/plugins/api/identity*',
-  'apps/web/src/plugins/api/auth.ts',
-  'apps/web/src/plugins/api/access.ts',
-  'apps/web/src/plugins/api/secrets.ts',
-  'apps/web/src/plugins/api/types.ts',
-  'apps/web/src/plugins/types.ts',
-  'packages/shared/src/plugins/types.ts',
+  'kit-sdk/identity*',
+  'kit-sdk/auth',
+  'kit-sdk/access',
+  'kit-sdk/secrets',
+  'kit-sdk/types',
+  'kit-sdk/plugin-types',
+  'kit-contracts/plugins/types',
   // AI tool binding and the agent loop
-  'apps/web/src/api/services/ai/tools/**',
-  'apps/web/src/api/services/agents/runtime.ts',
-  'apps/web/src/api/services/ai/agent-loop.ts',
-  'apps/web/src/api/services/ai/chat-turn.ts',
+  'kit-ai/tool-loop/**',
+  'kit-ai/knowledge/tools/**',
+  'kit-agents/runtime/internal/runtime',
+  'kit-ai/chat/chat-turn',
 ])
 
+/**
+ * A cadence entry as repo-path globs: a kit key's file, or a glob over keys (the part before the
+ * first segment with a `*` is the key of a folder) as the folder where the package is now with the
+ * rest of the glob; or an app path as written. A folder the layout gathers from several today
+ * (`kit-core/identity`, before kit-core moves) is not one folder: its files whose keys match are
+ * listed instead.
+ */
+export function cadenceGlobs(entry, { repoRoot } = {}) {
+  if (!/^kit-[a-z-]+(?:\/|$)/.test(entry)) return [entry]
+  const segments = entry.split('/')
+  const wild = segments.findIndex(s => s.includes('*'))
+  if (wild === -1) return [kitFile(entry, { repoRoot })]
+  const head = segments.slice(0, wild).join('/')
+  try {
+    return [`${kitDir(head, { repoRoot })}/${segments.slice(wild).join('/')}`]
+  } catch {
+    const pattern = globToRegExp(entry)
+    return kitFiles(head, { repoRoot }).filter(f => pattern.test(kitKeyOf(f, { repoRoot }) ?? ''))
+  }
+}
+
+/** `AUDIT_CADENCE_GLOBS` as repo-path globs over the checkout at `repoRoot` (this one by default). */
+export function auditCadenceGlobs({ repoRoot } = {}) {
+  return AUDIT_CADENCE_GLOBS.flatMap(e => cadenceGlobs(e, { repoRoot }))
+}
+
 /** The changed paths a security audit should look at before the release, in input order. */
-export function auditCadencePaths(changed, globs = AUDIT_CADENCE_GLOBS) {
-  return (changed ?? []).filter(f => matchesAny(f, globs))
+export function auditCadencePaths(changed, globs) {
+  const list = changed ?? []
+  if (list.length === 0) return []
+  const patterns = globs ?? auditCadenceGlobs()
+  return list.filter(f => matchesAny(f, patterns))
 }
 
 /** The warning `pnpm kit:release` prints for those paths, or [] when there are none. */
@@ -395,7 +461,7 @@ function lsRemoteResolves(repo, ref, root = SCRIPT_ROOT) {
   }
 }
 
-/** The blobless bare mirror `scripts/plugin.mjs` would use for the same repository. */
+/** The blobless bare mirror `packages/kit-tools/bin/plugin.mjs` would use for the same repository. */
 function openPluginMirror(repo, root = SCRIPT_ROOT) {
   return ensureMirror(repo, mirrorDirFor(repo, abs(root, PLUGIN_MIRROR_ROOT)), {
     cwd: root,
@@ -601,7 +667,7 @@ const union = lists => [...new Set(lists.flat().filter(v => typeof v === 'string
  * fragments by filename.
  *
  * FRONTMATTER: `breaking` and `manual` are true if any part's is; the four lists are unioned in
- * that order and de-duplicated, and so is `app_steps` (written only when a part names one);
+ * that order and de-duplicated;
  * `replant: true` when any part says it, and then "What changed" opens with `replantNotice`, above
  * every summary; `version`, `previous` and `date` are the release's.
  *
@@ -671,8 +737,6 @@ export function mergeNotes(parts, { version, previous, date }) {
     `touches_surfaces: ${inlineList(list('touches_surfaces'))}`,
     `requires_surfaces: ${inlineList(list('requires_surfaces'))}`,
     `manual: ${data.some(d => d.manual === true)}`,
-    // Only when a part names one, so a release without any reads byte for byte as before.
-    ...(list('app_steps').length > 0 ? [`app_steps: ${inlineList(list('app_steps'))}`] : []),
     ...(replant ? ['replant: true'] : []),
     '---',
     '',
@@ -777,6 +841,48 @@ async function staleLedgerFiles(repoRoot) {
   return staleOutputs(render(generate()), file =>
     existsSync(abs(repoRoot, file)) ? read(repoRoot, file) : null
   ).map(([file]) => file)
+}
+
+/**
+ * Files git would track under a sealed package folder (`packages/kit-*`, and a vendored
+ * `packages/plugin-*`) that are not committed: none may be at a release.
+ */
+export function untrackedPackageFiles(repoRoot) {
+  // Not a git checkout (a test's scratch tree): nothing can be tagged, so nothing to hold back.
+  if (!existsSync(path.join(repoRoot, '.git'))) return []
+  const out = execFileSync(
+    'git',
+    [
+      'ls-files',
+      '--others',
+      '--exclude-standard',
+      '-z',
+      '--',
+      'packages/kit-*',
+      'packages/plugin-*',
+    ],
+    { cwd: repoRoot, encoding: 'utf8' }
+  )
+  return out.split('\0').filter(Boolean).sort()
+}
+
+/** `[from, to]` for each file renamed by case only between the tag `previous` and the index. */
+export function renamedByCaseSince(previous, repoRoot) {
+  const list = args =>
+    execFileSync('git', ['-c', 'core.quotePath=false', ...args], {
+      cwd: repoRoot,
+      encoding: 'utf8',
+    })
+      .split('\0')
+      .filter(Boolean)
+  try {
+    return caseOnlyRenames(
+      list(['ls-tree', '-r', '-z', '--name-only', previous]),
+      list(['ls-files', '-z'])
+    )
+  } catch {
+    return [] // no such tag here (a test's scratch tree): nothing to compare
+  }
 }
 
 async function main(argv) {
@@ -948,8 +1054,8 @@ async function main(argv) {
       return 1
     }
     const legacyHasEntries = unreleased !== null && !/_Nothing yet\./.test(unreleased)
-    // The replant release (`REPLANT_RELEASE`): a copy below it does not port it, it replants, so
-    // it is exempt from the app-step rule below. Recorded by a fragment's `replant: true`, and
+    // The replant release (`REPLANT_RELEASE`): a copy below it does not port it, it replants.
+    // Recorded by a fragment's `replant: true`, and
     // accepted only on that version, only in the kit, and only from a fragment (the fold writes the
     // notice that opens the note; the legacy file is released byte for byte).
     const replantParts = [
@@ -962,7 +1068,7 @@ async function main(argv) {
         target.kind !== 'kit'
           ? "replanting is the kit's: a plugin release is never one"
           : version !== REPLANT_RELEASE
-            ? `the replant release is ${REPLANT_RELEASE} (REPLANT_RELEASE in scripts/lib/upgrade-lib.mjs), not ${version}`
+            ? `the replant release is ${REPLANT_RELEASE} (REPLANT_RELEASE in packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs), not ${version}`
             : replantParts.some(p => p.name === unreleasedPath)
               ? `say it in a fragment, not ${unreleasedPath}`
               : null
@@ -974,28 +1080,8 @@ async function main(argv) {
       }
       out(
         `note: ${version} is the replant release — a ${preReplantLine()} copy replants onto it and never ports`,
-        '  its notes, so its breaking changes need no app_steps. Every release after it does again.'
+        '  its notes.'
       )
-    }
-    // Policy: a breaking change reaches app code only with a step the app can run — a
-    // `kit:upgrade` manual decision or codemod, named in the part's `app_steps`. Kit only: a
-    // plugin's notes are ported by `plugin upgrade`, which has no app-side steps.
-    if (target.kind === 'kit' && !replant) {
-      const unstepped = breakingWithoutAppStep([
-        ...(legacyHasEntries ? [{ name: unreleasedPath, text: unreleased }] : []),
-        ...fragments.map(f => ({ name: f.file, text: f.text })),
-      ])
-      if (unstepped.length > 0) {
-        warn(
-          `error: ${version} cannot be released — a breaking change has no app-side step:`,
-          ...unstepped.map(p => `  ${p}`),
-          '',
-          'App code is invisible to the plugin matrix, so a contract change ships a mechanical step',
-          'in `kit:upgrade` and the note names it (`app_steps: [decision:<id>]` or `[codemod:<id>]`,',
-          'APP_STEPS in scripts/lib/upgrade-lib.mjs) — or the change is not breaking.'
-        )
-        return 1
-      }
     }
     if (!legacyHasEntries && fragments.length === 0) {
       warn(
@@ -1104,7 +1190,7 @@ async function main(argv) {
   // Patch each version in place rather than re-serialising the JSON: `JSON.stringify` loses the
   // formatting Biome wants (short arrays on one line), so a re-serialised file fails the repo's own
   // `pnpm lint` and the release cannot produce a commit that passes the gate. Same byte-preserving
-  // discipline as `scripts/provision/patch-toml.ts`.
+  // discipline as `packages/kit-tools/src/provision/patch-toml.ts`.
   //
   // The list is deduplicated across targets because a monorepo's contexts each name EVERY manifest
   // in the repository — releasing two plugins must stamp each file once, not twice.
@@ -1112,24 +1198,53 @@ async function main(argv) {
   const seen = new Set()
   for (const { ctx: target } of targets) {
     for (const vf of target.versionFiles) {
-      if (seen.has(vf.file)) continue
-      seen.add(vf.file)
+      const key = `${vf.file}\0${vf.label}`
+      if (seen.has(key)) continue
+      seen.add(key)
       versionFiles.push(vf)
     }
   }
+  // One file may carry more than one version (`.rocketflare.json`: the kit's and the vendored
+  // plugin's), so each stamp applies to the text the one before left.
   const stamped = []
   for (const { file, pattern, label } of versionFiles) {
     if (!existsSync(abs(repoRoot, file))) continue
-    const text = read(repoRoot, file)
+    const prior = stamped.find(s => s.file === file)
+    const text = prior ? prior.text : read(repoRoot, file)
     const next = text.replace(pattern, `$1"${version}"`)
     if (next === text) {
       warn(`error: could not find the version to stamp in ${file}`)
       return 1
     }
-    stamped.push({ file, text: next, label })
+    if (prior) {
+      prior.text = next
+      prior.label = `${prior.label}, ${label}`
+    } else stamped.push({ file, text: next, label })
   }
   if (stamped.length === 0) {
     warn(`error: none of ${versionFiles.map(v => v.file).join(', ')} exists`)
+    return 1
+  }
+  // `release.json` lists every file git would track under a sealed package, untracked ones too;
+  // the tag holds only what is committed. An untracked file there would make the release fail its
+  // own manifest, and every upgrade to it refuse.
+  const untracked = ctx.kind === 'kit' ? untrackedPackageFiles(repoRoot) : []
+  // A file renamed by case only is no change to git on macOS or Windows, so an app there cannot
+  // take it: every upgrade to the release would refuse.
+  const renamedByCase =
+    ctx.kind === 'kit' && jobs[0]?.previous ? renamedByCaseSince(jobs[0].previous, repoRoot) : []
+  if (renamedByCase.length > 0) {
+    warn(
+      `error: files renamed by case only since ${jobs[0].previous}, which an upgrade on a case-insensitive disk refuses. Give each a new name:`,
+      ...renamedByCase.map(([from, to]) => `  ${from} → ${to}`)
+    )
+    return 1
+  }
+  if (untracked.length > 0) {
+    warn(
+      'error: untracked files under packages/kit-* or packages/plugin-*: release.json would list them and the tag would not hold them. Commit or delete them first:',
+      ...untracked.map(f => `  ${f}`)
+    )
     return 1
   }
 
@@ -1176,6 +1291,12 @@ async function main(argv) {
   }
   writeFileSync(abs(repoRoot, ctx.changelog), nextChangelog)
   for (const s of stamped) writeFileSync(abs(repoRoot, s.file), s.text)
+  // The release manifest names the kit version just stamped, so it is written after it: a copy
+  // cut from this tag verifies its packages against it.
+  let manifestWritten = false
+  if (ctx.kind === 'kit' && existsSync(abs(repoRoot, 'packages/kit-tools'))) {
+    manifestWritten = writeReleaseManifest(repoRoot).written
+  }
 
   out(
     ...jobs.flatMap(j => [
@@ -1185,13 +1306,16 @@ async function main(argv) {
     ]),
     `✔ ${pad(ctx.changelog)}'## ${version}' prepended`,
     ...stamped.map(s => `✔ ${pad(s.file)}${s.label} ${version}`),
+    ...(manifestWritten ? [`✔ ${pad('packages/kit-tools/release.json')}written`] : []),
     '',
     'Verify:',
-    `  node scripts/release-check.mjs --tag ${version}`,
+    `  node packages/kit-tools/bin/release-check.mjs --tag ${version}`,
     `  pnpm gate`,
     '',
     // `-a` stages tracked files only: without the `git add`, the new note was left out of the tag.
-    `Then: git add ${jobs.map(j => j.notePath).join(' ')} && git commit -am "Release ${version}" && git tag -m "Release ${version}" ${version} && git push origin main ${version}`,
+    // The committed tree is checked against its own release.json before it is tagged, as every
+    // upgrade to it will check what it fetched.
+    `Then: git add ${jobs.map(j => j.notePath).join(' ')} && git commit -am "Release ${version}"${ctx.kind === 'kit' ? ' && node packages/kit-tools/bin/upgrade.mjs --verify-release .' : ''} && git tag -m "Release ${version}" ${version} && git push origin main ${version}`,
     // The site mirrors the kit's notes as committed data and nothing triggers it (CONTRIBUTING.md).
     ...(ctx.kind === 'kit'
       ? [
@@ -1213,7 +1337,7 @@ async function main(argv) {
   return 0
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isEntry(import.meta.url)) {
   try {
     process.exitCode = await main(process.argv.slice(2))
   } catch (err) {

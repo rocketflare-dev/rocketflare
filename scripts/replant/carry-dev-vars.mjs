@@ -1,0 +1,138 @@
+/**
+ * The replant's local-settings carry: `apps/web/.dev.vars.example`, merged by key as the tomls are
+ * (`mergeKeyed`, dotenv): the keys and values the app added or changed, onto 1.0's file with its
+ * new keys (`EMAIL_SENDER` and the rest) and comments. The real `apps/web/.dev.vars` is untracked:
+ * the replant reads the copy only through git, so it is never read here, and copying it is an
+ * item with the exact steps (the one value that must change is `APP_DATABASE_URL`'s user, which
+ * is `rocketflare_app` since the replant). Kit repository only.
+ *
+ * The app's test ports come over too, like its names: a copy that moved its test Postgres and Neon
+ * proxy off the kit's :5433 / :4433 (so it never shares another checkout's) keeps them, in 1.0's
+ * `docker-compose.test.yml` and `.env.test`, every mention of the kit's port in those two files
+ * changed (`carryTestPorts`). The kit's own guidance in 1.0 names the kit's ports, so the app's
+ * are an item for its own `CLAUDE.md`. The dev database's port is chosen when `pnpm dev:db:up`
+ * runs and lives in the untracked `.dev.vars`, copied by hand.
+ */
+import { testPorts } from '../../packages/kit-tools/src/gate/internal/test-plan.mjs'
+import { leftover, mergeKeyed } from './carry-lib.mjs'
+
+export const EXAMPLE = 'apps/web/.dev.vars.example'
+export const DEV_VARS = 'apps/web/.dev.vars'
+export const COMPOSE_TEST = 'apps/web/docker-compose.test.yml'
+export const ENV_TEST = 'apps/web/.env.test'
+
+/** Every whole-number mention of a port in `text` changed by `map` (`{ 5433: 5633 }`). */
+function movePorts(text, map) {
+  let out = text
+  for (const [from, to] of Object.entries(map))
+    out = out.replace(new RegExp(`\\b${from}\\b`, 'g'), String(to))
+  return out
+}
+
+/**
+ * The app's test ports onto 1.0's two files, pure: `{ map, writes, onlyPorts }`. `map` is 1.0's
+ * port → the app's (empty when the app kept the kit's); `writes` the two texts changed;
+ * `onlyPorts[path]` true when moving the ports is all the app changed in that file (the pin's
+ * text, moved, is the app's), so the carry covers it.
+ */
+export function carryTestPorts({ old, pin, now }) {
+  if (!old[COMPOSE_TEST] || !now[COMPOSE_TEST]) return { map: {}, writes: [], onlyPorts: {} }
+  const ours = testPorts(old[COMPOSE_TEST])
+  const theirs = testPorts(now[COMPOSE_TEST])
+  const atPin = pin[COMPOSE_TEST] ? testPorts(pin[COMPOSE_TEST]) : theirs
+  const map = {}
+  const pinMap = {}
+  for (const k of ['postgres', 'proxy']) {
+    if (ours[k] !== theirs[k]) map[theirs[k]] = ours[k]
+    if (ours[k] !== atPin[k]) pinMap[atPin[k]] = ours[k]
+  }
+  if (!Object.keys(map).length) return { map, writes: [], onlyPorts: {} }
+  const writes = []
+  const onlyPorts = {}
+  for (const file of [COMPOSE_TEST, ENV_TEST]) {
+    if (now[file] == null) continue
+    const text = movePorts(now[file], map)
+    if (text !== now[file]) writes.push({ path: file, text, format: false })
+    onlyPorts[file] =
+      pin[file] != null && old[file] != null && movePorts(pin[file], pinMap) === old[file]
+  }
+  return { map, writes, onlyPorts }
+}
+
+/** The keys a dotenv text assigns (commented lines excluded). */
+export const envKeys = text =>
+  (text ?? '')
+    .split('\n')
+    .map(l => /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)=/.exec(l)?.[1])
+    .filter(Boolean)
+
+export const seam = {
+  id: 'dev-vars',
+  title: 'apps/web/.dev.vars.example, and the steps for the untracked .dev.vars',
+  run(ctx) {
+    const writes = []
+    const leftovers = []
+    const notes = []
+    const ours = ctx.old(EXAMPLE)
+    const theirs = ctx.now(EXAMPLE)
+    const covers = []
+    if (ours !== null && theirs !== null) {
+      const r = mergeKeyed({ base: ctx.pin(EXAMPLE), ours, theirs }, 'dotenv')
+      if (r.text !== theirs) writes.push({ path: EXAMPLE, text: r.text, format: false })
+      notes.push(
+        `${EXAMPLE}: ${
+          [
+            r.added.length && `added ${r.added.join(', ')}`,
+            r.changed.length && `set ${r.changed.join(', ')}`,
+            r.removed.length && `removed ${r.removed.join(', ')}`,
+            r.fresh.length && `new in 1.0: ${r.fresh.join(', ')}`,
+          ]
+            .filter(Boolean)
+            .join('; ') || 'nothing of the app’s to apply'
+        }`
+      )
+      for (const c of r.conflicts) {
+        leftovers.push(
+          leftover(
+            `conflict:${c.name}`,
+            EXAMPLE,
+            `${EXAMPLE} ${c.name}: the app and 1.0 both changed it; kept ${c.kept === 'ours' ? 'the app’s' : '1.0’s'}`,
+            `the kit at the pin: ${c.base ?? '(absent)'}\nthe app: ${c.ours ?? '(removed)'}\n1.0: ${c.theirs ?? '(absent)'}`
+          )
+        )
+      }
+      const id = ctx.inventoryId(EXAMPLE)
+      if (id && r.conflicts.length === 0) covers.push(id)
+    }
+    const read = f => ({ [COMPOSE_TEST]: f(COMPOSE_TEST), [ENV_TEST]: f(ENV_TEST) })
+    const ports = carryTestPorts({ old: read(ctx.old), pin: read(ctx.pin), now: read(ctx.now) })
+    if (Object.keys(ports.map).length) {
+      writes.push(...ports.writes)
+      const moved = Object.entries(ports.map)
+        .map(([a, b]) => `:${a} → :${b}`)
+        .join(', ')
+      notes.push(`the app's test ports kept (${moved}) in ${COMPOSE_TEST} and ${ENV_TEST}`)
+      for (const [file, only] of Object.entries(ports.onlyPorts)) {
+        const id = ctx.inventoryId(file)
+        if (only && id) covers.push(id)
+      }
+      leftovers.push(
+        leftover(
+          'test-ports',
+          'CLAUDE.md',
+          `the app's test database is not on the kit's ports (${moved}); 1.0's kit guidance (KIT.md, .claude/rules/kit/testing.md) names the kit's: say the app's ports in its own CLAUDE.md, where an agent reads them before the kit's`
+        )
+      )
+    }
+    const fresh = envKeys(theirs).filter(k => !envKeys(ctx.pin(EXAMPLE)).includes(k))
+    leftovers.push(
+      leftover(
+        'local-dev-vars',
+        DEV_VARS,
+        `copy the app's untracked ${DEV_VARS} into the worktree by hand (never committed): change APP_DATABASE_URL's user from ${ctx.legacyRole} to rocketflare_app${fresh.length ? `, and add the keys 1.0's example has that it lacks (${fresh.join(', ')})` : ''}`,
+        `cp <copy>/${DEV_VARS} <worktree>/${DEV_VARS}`
+      )
+    )
+    return { writes, leftovers, notes, covers }
+  },
+}

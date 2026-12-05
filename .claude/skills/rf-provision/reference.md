@@ -1,7 +1,7 @@
 # /rf-provision — reference
 
-Companion to `SKILL.md`. The implementation is `apps/web/scripts/provision.ts` with the vendor
-clients in `apps/web/scripts/provision/{neon,resend,cloudflare-dns,secrets,patch-toml,redact,config}.ts`;
+Companion to `SKILL.md`. The implementation is `packages/kit-tools/bin/provision.ts` with the vendor
+clients in `packages/kit-tools/src/provision/{neon,resend,cloudflare-dns,secrets,patch-toml,redact,config}.ts`;
 each client's header comment cites the API page every call was checked against (2026-09-02).
 
 ## Where the tokens live
@@ -44,14 +44,14 @@ pooled URI, resolved from the Neon API, never from the file — and a `postgres`
 | email create | Resend `GET/POST /domains`, `GET /domains/{id}`; Cloudflare `GET /zones?name=`, `GET/POST/PUT /zones/{zone}/dns_records`; `patch-toml` (`EMAIL_FROM`) |
 | email verify | Resend `POST /domains/{id}/verify`, `GET /domains/{id}` (poll ≤ 10 min), `POST /api-keys` (`sending_access`, `domain_id`); `wrangler secret put RESEND_API_KEY` (stdin) |
 | neon | `GET/POST /projects` (+ operations polling), `GET/POST /projects/{id}/branches`, `…/branches/{b}/{endpoints,databases,roles}`, `…/roles/{r}/reveal_password` or `reset_password`; `SELECT 1` with the `postgres` package |
-| cloudflare | with `--driver`: `patch-toml` on BOTH tomls (`DATABASE_DRIVER`, the `[[hyperdrive]]` block); then `scripts/cf-provision.sh <env> --apply` → `wrangler hyperdrive create` (under `postgres` only), `kv namespace create`, `queues create`, `r2 bucket create`; `patch-toml` (ids, and every installed plugin's declarations); `REQUIRE_PROVISIONED=1 pnpm web test:config` once both tomls are done |
+| cloudflare | with `--driver`: `patch-toml` on BOTH tomls (`DATABASE_DRIVER`, the `[[hyperdrive]]` block); then `packages/kit-tools/bin/cf-provision.sh <env> --apply` → `wrangler hyperdrive create` (under `postgres` only), `kv namespace create`, `queues create`, `r2 bucket create`; `patch-toml` (ids, and every installed plugin's declarations); `REQUIRE_PROVISIONED=1 pnpm web test:config` once both tomls are done |
 | migrate | `DATABASE_URL=… pnpm db:migrate:ci`; `SELECT count(*) FROM drizzle.__drizzle_migrations` vs `migrations/meta/_journal.json` |
 | github | `gh api -X PUT repos/{owner}/{repo}/environments/{env}`, `gh secret set NAME -e env` (value on stdin), `gh secret list -e env --json name` |
 | urls | Cloudflare `GET /accounts/{id}/workers/subdomain` (when `workers.dev`); `patch-toml` (`APP_URL`, `routes`); parity test |
 | deploy | `pnpm deploy[:staging]`; under `neon`, `wrangler secret put DATABASE_URL` (stdin) right after the first deploy (a secret needs the Worker to exist); `wrangler deployments list --json`, `GET /api/health`, `GET /api/ready` |
 | secrets | `wrangler secret list --format json`, `wrangler secret put NAME` (stdin) — `DATABASE_URL` too under `neon` |
 
-Plugin resources (D31, Decision 12): `cloudflare <env>` also creates whatever each installed
+Plugin resources: `cloudflare <env>` also creates whatever each installed
 plugin's `plugin.json` declares in `bindings[]`, named **`<app>-<id>-<name>[-staging]`** — and
 **`<APP>_<ID>_<NAME>[_STAGING]`** for a KV namespace, mirroring the kit's own
 `<APP>_RATE_LIMIT[_STAGING]`. `binding` is identical in both tomls; only the resource name carries
@@ -79,7 +79,7 @@ API references: Neon https://api-docs.neon.tech/reference/ · Resend https://res
 · Cloudflare https://developers.cloudflare.com/api/ · wrangler https://developers.cloudflare.com/workers/wrangler/commands/
 · gh https://cli.github.com/manual/ · GitHub Environments https://docs.github.com/en/rest/deployments/environments
 
-## Choosing and switching drivers (D35)
+## Choosing and switching drivers
 
 The driver is `[vars] DATABASE_DRIVER` in each toml — `neon` in the kit's, missing (= `postgres`)
 in a copy from before 0.15.0. `--driver neon|postgres` on any phase overrides the toml for that
@@ -123,7 +123,7 @@ through them:
 ## Manual path
 
 `SETUP.md` Part 3 is the same sequence by hand (`pnpm web provision:cloudflare <env>` is the shell half:
-`NEON_DATABASE_URL=… bash apps/web/scripts/cf-provision.sh <env> [--apply]`), and `docs/DEPLOY.md`
+`NEON_DATABASE_URL=… bash packages/kit-tools/bin/cf-provision.sh <env> [--apply]`), and `docs/DEPLOY.md`
 is the topology reference (two tomls, account-scoped names, the release dance, rollback).
 
 ## Known risks and limits

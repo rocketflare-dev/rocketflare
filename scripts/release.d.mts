@@ -4,14 +4,14 @@
  * typechecks against this.
  *
  * Only the two testable seams are declared. `main` is deliberately absent: it is the CLI, guarded
- * by `import.meta.url === process.argv[1]`, and nothing should be importing it.
+ * by `isEntry(import.meta.url)`, and nothing should be importing it.
  */
-import type { Mirror } from './lib/git-lib.d.mts'
+import type { Mirror } from '../packages/kit-tools/src/repository/git-lib.d.mts'
 import type {
   DefaultPluginEntry,
   Manifest,
   ResolvedDefaultPlugin,
-} from './lib/upgrade-lib.d.mts'
+} from '../packages/kit-tools/src/upgrade/internal/upgrade-lib.d.mts'
 
 export const USAGE: string
 
@@ -59,8 +59,13 @@ export function resolveDefaultPlugin(
 ): ResolvedDefaultPlugin
 
 /** The paths where a change deserves a security audit before a kit release. */
+/** The cadence list: kit keys (`kit-core/identity/**`) and app paths. */
 export const AUDIT_CADENCE_GLOBS: readonly string[]
-/** The changed paths `AUDIT_CADENCE_GLOBS` (or `globs`) match, in input order. */
+/** One cadence entry as repo-path globs (or files) over the checkout at `repoRoot`. */
+export function cadenceGlobs(entry: string, options?: { repoRoot?: string }): string[]
+/** `AUDIT_CADENCE_GLOBS` as repo-path globs over the checkout at `repoRoot`. */
+export function auditCadenceGlobs(options?: { repoRoot?: string }): string[]
+/** The changed paths `auditCadenceGlobs()` (or `globs`) match, in input order. */
 export function auditCadencePaths(changed: readonly string[] | null | undefined, globs?: readonly string[]): string[]
 /** The warning lines `pnpm kit:release` prints for those paths; [] when there are none. */
 export function auditCadenceWarning(paths: readonly string[], previous: string): string[]
@@ -144,3 +149,7 @@ export function releaseLedger(options: {
   lines: string[]
   exports: ReturnType<typeof import('./lib/ledger-diff.mjs').noteExports>
 }>
+
+/** Files git would track under `packages/kit-*` that are not committed: none may be at a release. */
+export function untrackedPackageFiles(repoRoot: string): string[]
+export function renamedByCaseSince(previous: string, repoRoot: string): [string, string][]

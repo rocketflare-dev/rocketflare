@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
+  actorLineKey,
   checkActorRule,
   DEPRECATED_REASON,
   judgeFunctions,
@@ -219,6 +220,22 @@ describe('the baseline only shrinks', () => {
   it('--update removes the fixed line and never adds the new one', () => {
     const check = checkActorRule(measure, ['a.ts#still', 'a.ts#fixed'])
     expect(updatedActorBaseline(check, ['a.ts#still', 'a.ts#fixed'])).toEqual(['a.ts#still'])
+  })
+
+  it('keys a baseline line by package and subpath, so a moved file keeps its line', () => {
+    const before = 'apps/web/src/api/services/agents/audit.ts#exportAudit'
+    const after = 'packages/kit-agents/src/governance/audit.ts#exportAudit'
+    expect(actorLineKey(before)).toBe('kit-agents/governance/audit#exportAudit')
+    expect(actorLineKey(after)).toBe(actorLineKey(before))
+    const measure = {
+      functions: [{ file: after.split('#')[0], name: 'exportAudit', judged: true, fails: true }],
+      stale: [],
+      problems: [],
+    } as unknown as Parameters<typeof checkActorRule>[0]
+    const check = checkActorRule(measure, [before])
+    expect(check.failures).toEqual([])
+    expect(check.fixed).toEqual([])
+    expect(updatedActorBaseline(check, [before])).toEqual([after])
   })
 })
 

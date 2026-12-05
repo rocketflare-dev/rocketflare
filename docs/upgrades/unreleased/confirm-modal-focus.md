@@ -16,7 +16,7 @@ manual: false
 
 ## How to apply
 
-- Take `apps/web/src/ui/components/shared/ConfirmModal.tsx` and the new `apps/web/tests/ui/confirm-modal-focus.test.tsx`.
+- Take `packages/kit-ui/src/components/shared/ConfirmModal.tsx` and the new `packages/kit-ui/tests/ui/confirm-modal-focus.test.tsx`.
 - A copy that focused Cancel itself (a ref and an effect in `ConfirmModal`) can remove that code.
 
 ## Conflicts to expect
@@ -25,4 +25,4 @@ manual: false
 
 ## Verify
 
-- `pnpm test ui apps/web/tests/ui/confirm-modal-focus.test.tsx` passes.
+- `pnpm test ui packages/kit-ui/tests/ui/confirm-modal-focus.test.tsx` passes.

@@ -6,18 +6,17 @@
  */
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { buildRoleContracts } from '@rocketflare/shared/kit/roles'
-import { describe, expect, it } from 'vitest'
-import { kit } from '@/kit'
+import { buildRoleContracts } from '@rocketflare/kit-contracts/registry/roles'
 import {
   actorRef,
   kitRoles,
-  ROLES_TABLE_FILE,
-  rolesTable,
   withAppRoles,
   withCells,
   withProperties,
-} from '@/permissions'
+} from '@rocketflare/kit-core/permissions/roles'
+import { ROLES_TABLE_FILE, rolesTable } from '@rocketflare/kit-core/permissions/roles-table'
+import { describe, expect, it } from 'vitest'
+import { kit } from '@/kit'
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..')
 

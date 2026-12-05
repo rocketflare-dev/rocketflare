@@ -1,0 +1,112 @@
+/** Hand-written types for `maps.mjs` (the workspace has no `allowJs`). */
+import type { LayoutHome } from './inventory.mjs'
+
+export const MAPS_FORMAT: 1
+export const CODE_FILE: RegExp
+/** A retired 0.x module and what replaces it in 1.0. */
+export const GONE_MODULES: Readonly<Record<string, string>>
+
+/** Where a 0.x file went: its 1.0 homes, and the specifier an app writes for it. */
+export interface PathRecord {
+  homes: string[]
+  kind: 'sealed' | 'scaffold' | 'gone' | 'kit-only' | string
+  source: 'git' | 'layout' | null
+  split?: string[]
+  tier: 'public' | 'kit-internal' | 'private' | 'scaffold' | null
+  spec: string | null
+  /** A deprecated `export *` stub at the old path, followed to its target. */
+  stub?: string
+  file: string | null
+  replacement?: string
+  /** The one specifier that stands for the whole module (an `export *` stub, a testkit alias). */
+  whole?: { spec: string }
+  /** A module 1.0 cut in two or more: every entry that holds a part. */
+  parts?: string[]
+}
+/** What one name a 0.x module exported is in 1.0. */
+export interface SymbolRecord {
+  to: 'entry' | 'internal' | 'private' | 'renamed' | 'gone' | 'ambiguous' | 'external'
+  /** The specifier that reaches it (an entry, or the kit-internal one for `internal`). */
+  spec?: string
+  /** Its name in 1.0 (differs from `from` when renamed). */
+  name: string
+  from?: string
+  tier?: string
+  file?: string
+  /** How the entry was found: its own home, a re-export of its declaration, or by name. */
+  via?: 'home' | 'declaration' | 'name'
+  /** Other entries that also export it, when the choice was made among several. */
+  others?: string[]
+  deprecated?: { use: string }
+  unexported?: boolean
+  replacement?: string | null
+  candidates?: string[]
+}
+export interface Maps {
+  format: 1
+  pin: string
+  target: string
+  paths: Record<string, PathRecord>
+  /** Old file → name → its record. */
+  symbols: Record<string, Record<string, SymbolRecord>>
+  /** Tokens 1.0's packages write as `rocketflare.<token>`. */
+  namespace: string[]
+  problems: { file: string; error: string }[]
+  built: string
+  cached?: string | null
+}
+
+export function extractTree(
+  repo: string,
+  ref: string,
+  paths: string[]
+): { dir: string; cleanup: () => void }
+export function webAliases(readText: (p: string) => string | null): [string, string][]
+export function throughAliases(aliases: [string, string][], specifier: string): string | null
+export function workspacePackages(
+  files: Iterable<string>,
+  readText: (p: string) => string | null
+): Map<string, { dir: string; exports: unknown }>
+export function throughPackage(
+  packages: Map<string, { dir: string; exports: unknown }>,
+  specifier: string
+): string | null
+export function createTreeResolver(options: {
+  aliases: [string, string][]
+  packages: Map<string, { dir: string; exports: unknown }>
+}): (fromFile: string, specifier: string, has: (p: string) => boolean) => any
+export function probeFile(has: (p: string) => boolean, modulePath: string): string | null
+export function createTargetSpecs(options: {
+  packages: Map<string, { dir: string; exports: unknown }>
+  aliases: [string, string][]
+}): Map<string, { spec: string; tier: string; package: string; all: string[] }>
+export function stubSource(file: string, text: string): string | null
+export function mapsCachePath(kitDir: string, pin: string, target: string): string
+export function loadMaps(options: {
+  kitDir?: string
+  pin: string
+  target?: string
+  layout?: LayoutHome
+  cache?: boolean
+}): Promise<Maps>
+export function buildMaps(options: {
+  kitDir?: string
+  pin: string
+  target: string
+  layout?: LayoutHome
+}): Maps
+export function placeOwn(
+  p: string,
+  options: { slug: string; pinDirs: Set<string>; targetDirs: Set<string>; domain?: string | null }
+): string
+export function inDomain(p: string, domain: string): string
+export function domainOf(p: string | undefined, domains: Set<string>): string | null
+export function copyDomains(
+  files: Iterable<string>,
+  options: { pinDirs: Set<string>; slug: string }
+): Set<string>
+export function homeDomains(
+  importers: Map<string, Set<string>>,
+  domainOfFile: (file: string) => string | null
+): Map<string, string>
+export function foldersOf(files: Iterable<string>): Set<string>

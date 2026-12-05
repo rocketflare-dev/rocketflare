@@ -1,0 +1,5 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": { "types": [] },
+  "include": ["src/registry/**/*", "type-tests/equal.ts", "type-tests/kit-fixture/**/*"]
+}

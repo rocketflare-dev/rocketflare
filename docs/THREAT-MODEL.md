@@ -5,15 +5,15 @@ What a security review of this codebase should try to break. Read by the `/rf-se
 The mechanisms are in `docs/CONCEPTS.md`, and the state of row-level security is in `docs/RLS.md`.
 
 In an app built from the kit this file is the app's own: rewrite it for your product, your users
-and your deployment. A kit upgrade shows the kit's changes to it as a diff and never applies them,
-and never brings it back once deleted (the `threat-model` surface in `.rocketflare.json`). The
-audit will not start without one.
+and your deployment. A kit upgrade replaces it only while you have not changed it; once you have,
+the upgrade shows the kit's changes as a diff and never applies them, and it never brings the file
+back once deleted (`docs/CONCEPTS.md` §13). The audit will not start without one.
 
 ## Scope
 
-A multi-tenant Hono API and React UI in one Cloudflare Worker (`apps/web`), a CLI (`apps/cli`), shared
-contracts (`packages/shared`), installed plugins, and the scripts that install, upgrade and deploy
-them (`scripts/`). A finding in a deployed build matters more than one reachable only in local
+A multi-tenant Hono API and React UI in one Cloudflare Worker (`apps/web`), a CLI (`apps/cli`), the
+kit packages (`packages/kit-*`), the app's contracts (`packages/shared`), installed plugins, and the
+tooling that installs, upgrades and deploys them (`packages/kit-tools/`). A finding in a deployed build matters more than one reachable only in local
 development; a default that makes a deployment unsafe counts as deployed.
 
 ## Assets
@@ -51,7 +51,8 @@ development; a default that makes a deployment unsafe counts as deployed.
 | Plugin | Use the declared entries and injected context | Reach core outside them. Plugins run in-process with no sandbox, so an installed plugin is trusted like a dependency |
 | Operator, developer | Control tomls, secrets, deploys | Out of scope as attackers |
 
-Every role boundary in `apps/web/src/permissions/` is a security boundary. `TENANCY_MODE`,
+Every role boundary is a security boundary: the app's matrix (`kit.roles` in `apps/web/src/kit.ts`,
+`docs/ROLES.md`) and the rules that read it (`packages/kit-core/src/permissions/`). `TENANCY_MODE`,
 `SIGNUP_MODE`, `OIDC_MANAGED_TENANCY` and `AUTH_OIDC_ONLY` each change who may be admitted, and each
 is a promise to check in every path that admits someone.
 

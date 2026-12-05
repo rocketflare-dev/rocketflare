@@ -22,8 +22,12 @@
 import { appendFileSync, existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { readManifest } from './lib/manifest.mjs'
-import { defaultPluginEntries, defaultPluginEntryProblems } from './lib/upgrade-lib.mjs'
+import { readManifest } from '../packages/kit-tools/src/repository/internal/manifest.mjs'
+import { isEntry } from '../packages/kit-tools/src/repository/repo-paths.mjs'
+import {
+  defaultPluginEntries,
+  defaultPluginEntryProblems,
+} from '../packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs'
 
 export const USAGE = 'usage: node scripts/default-plugins.mjs [--ci] [--tsv | --github-output]'
 
@@ -96,7 +100,7 @@ function main(argv) {
   return 0
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isEntry(import.meta.url)) {
   try {
     process.exitCode = main(process.argv.slice(2))
   } catch (err) {

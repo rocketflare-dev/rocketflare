@@ -1,6 +1,6 @@
 # @rocketflare/cli
 
-Command-line interface for the Rocketflare kit server. Signs in through the browser (D26 handoff), stores
+Command-line interface for the Rocketflare kit server. Signs in through the browser (a loopback handoff), stores
 an API key under `~/.rocketflare/`, and exposes a few tenant-scoped commands as the pattern to copy.
 
 ```bash
@@ -47,8 +47,9 @@ full. `logout` removes `apiKey`, `tenantId`, `tenantName`, `user` and keeps `ser
 | `ROCKETFLARE_DEBUG`      | Print debug lines and stack traces to stderr                           |
 
 Precedence: `--server` flag > `ROCKETFLARE_URL` > config `serverUrl` > `DEFAULT_SERVER_URL`
-(`http://localhost:3001`, the kit's `wrangler dev` port — a real app sets its production URL in
-`src/config.ts`). Key: `ROCKETFLARE_API_KEY` > config `apiKey`.
+(`http://localhost:3001`, the kit's `wrangler dev` port, defined in kit-cli's `config.ts`; the
+default is not one of the app's `NAMES`, so a real app points people at its production URL with
+`--server`, `ROCKETFLARE_URL` or `config set serverUrl`). Key: `ROCKETFLARE_API_KEY` > config `apiKey`.
 
 **ADAPTING** renames the bin (`package.json` → `bin`) and the `NAMES` literal in `src/cli.ts` (the
 command, the env prefix, the config directory, the API-key prefix). The prompt prefix and
@@ -76,27 +77,39 @@ tenant name.
 
 ## Adding a command
 
-1. Create `src/commands/<thing>.ts` exporting `run<Thing>(ctx: CommandContext, options)`. Get a client
-   with `requireClient(ctx)` (throws `NotLoggedInError` → exit 2) or `publicClient(ctx)`.
+The kit's own commands are the sealed package `@rocketflare/kit-cli` (`packages/kit-cli/README.md`).
+An app's own command belongs to the domain it serves: a `CliPlugin` in the `index.ts` of the
+domain's folder under `src/`, listed in `src/app.ts` (`src/example-sales/` is the example).
+
+1. Write `run<Thing>(ctx: CommandContext, options)` in the domain's folder, importing the context,
+   client and output helpers from `@rocketflare/kit-cli/plugins/api`. Get a client with
+   `requireClient(ctx)` (throws `NotLoggedInError` → exit 2) or `publicClient(ctx)`.
 2. Call `client.request('GET', '/api/<thing>', { schema, query })` with the zod contract imported from
-   `@rocketflare/shared/<module>` — always the subpath, never the barrel. `request` returns `{ raw, data }`.
+   the domain's own `@rocketflare/shared/<domain>` entry or `@rocketflare/kit-contracts/<module>` —
+   always the subpath, never a barrel. `request` returns `{ raw, data }`.
 3. Print with `ctx.out.data(raw, () => renderTable(data.items, columns))`; footers/status via
    `ctx.out.text()` / `ctx.log.*` (stderr).
-4. Register it in `src/cli.ts` with `action(...)` — that wrapper builds the context from the global
-   options, and maps thrown errors to exit codes. Commands never call `process.exit`.
-5. Test it in `tests/commands.test.ts` with `mockFetch` + `testContext` (see `helpers.ts`).
+4. Register it in the domain's `register(program, action)` — `action(...)` builds the context from
+   the global options, and `src/cli.ts` maps thrown errors to exit codes. Commands never call
+   `process.exit`.
+5. Test it under `tests/`. kit-cli's own tests show the pattern (a mocked `fetch` and a test
+   context, `packages/kit-cli/tests/cli/helpers.ts`), but an app's test may not import a package's
+   test files: write the few lines it needs beside it.
 
 ## Build
 
 `pnpm --filter @rocketflare/cli build` bundles `src/cli.ts` into `dist/cli.js` with **esbuild** (shebang
-kept; `chalk`, `commander`, `open`, `zod` stay external). Why not plain `tsc`: `@rocketflare/shared` is
-consumed as TypeScript source (`exports` → `./src/*.ts`, extensionless relative imports), which Node
-cannot load from `tsc` output at runtime — bundling inlines the contracts. `tsx src/cli.ts` (`pnpm
+kept; `chalk`, `commander`, `open`, `zod` stay external). Why not plain `tsc`: the workspace
+packages it imports (`@rocketflare/kit-cli`, `@rocketflare/kit-contracts`, `@rocketflare/shared`)
+are consumed as TypeScript source (`exports` → `./src/*.ts`, extensionless relative imports), which
+Node cannot load from `tsc` output at runtime — bundling inlines them. `tsx src/cli.ts` (`pnpm
 cli …`) needs no build. Run `node apps/cli/dist/cli.js --help` to check the bundle.
 
 ## Tests
 
-`pnpm --filter @rocketflare/cli test` — vitest, Node environment, no server needed: `config.test.ts`
-(temp dir, permissions, precedence), `api.test.ts` (mocked `fetch`: envelope → `CliApiError`, schema
-validation), `login.test.ts` (real loopback server + simulated browser redirect, key redaction),
-`commands.test.ts` (tables and `--json`).
+`pnpm --filter @rocketflare/cli test` — vitest, Node environment, no server needed. The app's own
+tests are in `tests/` (the example commands' `example-commands.test.ts`, which `pnpm examples remove
+example-cli-commands` deletes with them). kit-cli's tests (config, the API client, the login
+handoff, the commands' tables and `--json`) live in its package, `packages/kit-cli/tests/cli/`, and
+run here: always in the kit, in an app only when it patches or ejects kit-cli (`docs/CONCEPTS.md`
+§13).

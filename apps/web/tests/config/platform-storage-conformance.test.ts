@@ -5,12 +5,13 @@
  * test kit hands tests (`MemoryStorage`), which has no `bucket()` of its own. Another runtime runs
  * the same suite with its own implementation.
  */
+
+import type { StorageService } from '@rocketflare/kit-core/platform/types'
+import { cloudflarePlatform } from '@rocketflare/kit-platform-cloudflare/platform'
+import { createTestEnv, MemoryR2Bucket } from '@rocketflare/kit-testkit/fixtures/bindings'
+import { MemoryStorage } from '@rocketflare/kit-testkit/unit'
 import { describeStorage, type StorageImplementation } from '@testkit/conformance/platform/storage'
 import { loadConfig } from '@/config'
-import { cloudflarePlatform } from '@/platform/cloudflare/platform'
-import type { StorageService } from '@/platform/types'
-import { createTestEnv, MemoryR2Bucket } from '../mocks/bindings'
-import { MemoryStorage } from '../mocks/storage'
 
 /** The R2 key pair and the files bucket's S3 name: what makes `FILES` presign. */
 const SIGNING = {

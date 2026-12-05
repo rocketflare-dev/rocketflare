@@ -1,14 +1,14 @@
 import { readFileSync } from 'node:fs'
 import type http from 'node:http'
 import path from 'node:path'
+import { applyPageIdentity, pageIdentity } from '@rocketflare/kit-tools/design/page-identity'
+import { uiBuildReport } from '@rocketflare/kit-tools/design/ui-build-report'
+import { devAliases, readPluginDevs, viteDevProxy } from '@rocketflare/kit-tools/plugins/plugin-dev'
+import { packageBoundaryPlugin } from '@rocketflare/kit-tools/repository/source-roots'
+import { devAllowedHosts, devPorts } from '@rocketflare/kit-tools/setup/dev-ports'
 import react from '@vitejs/plugin-react'
 import type { HttpProxy, Plugin } from 'vite'
 import { defineConfig } from 'vite'
-import { devAllowedHosts, devPorts } from '../../scripts/lib/dev-ports.mjs'
-import { applyPageIdentity, pageIdentity } from '../../scripts/lib/page-identity.mjs'
-import { devAliases, readPluginDevs, viteDevProxy } from '../../scripts/lib/plugin-dev.mjs'
-import { packageBoundaryPlugin } from '../../scripts/lib/source-roots.mjs'
-import { uiBuildReport } from '../../scripts/lib/ui-build-report.mjs'
 
 /** Fills `index.html`'s `<title>` and description from `[vars]` in `wrangler.toml` (CONCEPTS §7). */
 function pageIdentityPlugin(): Plugin {
@@ -65,7 +65,7 @@ const tunnelHost = process.env.PUBLIC_URL ? new URL(process.env.PUBLIC_URL).host
 
 // The dev ports (default :3000 UI / :3001 API) and any extra hosts Vite must answer for (a
 // sandbox preview hostname) — DEV_UI_PORT / DEV_API_PORT / DEV_ALLOWED_HOSTS, from the shell or
-// apps/web/.dev.vars (scripts/lib/dev-ports.mjs).
+// apps/web/.dev.vars (packages/kit-tools/src/setup/dev-ports.mjs).
 const ports = devPorts()
 const allowedHosts = [...new Set([...devAllowedHosts(), ...(tunnelHost ? [tunnelHost] : [])])]
 
@@ -78,7 +78,7 @@ const proxyTo = (target = API, extra: Record<string, unknown> = {}) => ({
   ...extra,
 })
 
-// What each installed plugin's manifest declares in its `dev` block (scripts/lib/plugin-dev.mjs):
+// What each installed plugin's manifest declares in its `dev` block (packages/kit-tools/src/plugins/plugin-dev.mjs):
 // a plugin never edits this file.
 const plugins = readPluginDevs({ webDir: import.meta.dirname })
 
@@ -89,7 +89,7 @@ export default defineConfig({
     packageBoundaryPlugin(path.resolve(import.meta.dirname, '../..')),
     react(),
     pageIdentityPlugin(),
-    // The build's report for `scripts/check-ui-bundle.mjs`, with this app's start-up budget: what a
+    // The build's report for `packages/kit-tools/bin/check-ui-bundle.mjs`, with this app's start-up budget: what a
     // first visit (the sign-in page, or Home) may load before anything lazy, in files and in gzip
     // bytes of the app's and the kit's JavaScript (an installed plugin's share and its own chunk
     // are left out, and so is the stylesheet, which every plugin's classes grow), and what Home's
@@ -99,7 +99,11 @@ export default defineConfig({
       webDir: import.meta.dirname,
       // Raised from 196 000 (seven plugins measured 196 825): the ceiling is to be revisited before 1.0.
       startUp: { files: 5, jsGzipBytes: 197_500 },
-      views: { home: { modules: ['src/ui/pages/home-sections.ts'], jsGzipBytes: 24_000 } },
+      // Raised from 24 000 to the measured 25 774: kit-ui is a package declaring `sideEffects`, so
+      // the bundler moves the parts of its shared barrel only lazy pages use out of the start-up
+      // set (189.2 kB, from 195.8) and into the views that use them, Home's among them. Both
+      // ceilings are to be re-set before 1.0.
+      views: { home: { modules: ['src/ui/pages/home-sections.ts'], jsGzipBytes: 25_800 } },
     }),
   ],
   root: 'src/ui',
@@ -141,7 +145,7 @@ export default defineConfig({
     port: ports.ui,
     // Never silently move to another port: the next one is `wrangler dev`, and a Vite that lands there
     // serves the UI from the API's port while the proxy talks to itself. Fail loudly instead —
-    // `pnpm dev` runs scripts/dev-server.mjs --preflight to clear or name the squatter first.
+    // `pnpm dev` runs packages/kit-tools/bin/dev-server.mjs --preflight to clear or name the squatter first.
     strictPort: true,
     host: true,
     ...(allowedHosts.length > 0 ? { allowedHosts } : {}),

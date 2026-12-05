@@ -1,0 +1,69 @@
+{
+  "name": "@rocketflare/kit-tools",
+  "version": "0.52.3",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./database/db-roles": "./src/database/db-roles.ts",
+    "./database/internal/sql": "./src/database/internal/sql.ts",
+    "./database/migrate": "./src/database/migrate.ts",
+    "./design/internal/contrast": "./src/design/internal/contrast.mjs",
+    "./design/page-identity": "./src/design/page-identity.mjs",
+    "./design/ui-build-report": "./src/design/ui-build-report.mjs",
+    "./dev/agent-replay": "./src/dev/agent-replay.ts",
+    "./dev/tool-egress": "./src/dev/tool-egress.ts",
+    "./gate/internal/test-plan": "./src/gate/internal/test-plan.mjs",
+    "./gate/test-db": "./src/gate/test-db.mjs",
+    "./gate/test-tiers": "./src/gate/test-tiers.mjs",
+    "./guard/internal/kit-guard-rules": "./src/guard/internal/kit-guard-rules.mjs",
+    "./plugins/internal/api-table": "./src/plugins/internal/api-table.mjs",
+    "./plugins/internal/examples-lib": "./src/plugins/internal/examples-lib.mjs",
+    "./plugins/internal/plugin-lib": "./src/plugins/internal/plugin-lib.mjs",
+    "./plugins/internal/surface": "./src/plugins/internal/surface.mjs",
+    "./plugins/internal/units": "./src/plugins/internal/units.mjs",
+    "./plugins/plugin-dev": "./src/plugins/plugin-dev.mjs",
+    "./provision/internal/plugin-resources": "./src/provision/internal/plugin-resources.ts",
+    "./repository/internal/manifest": "./src/repository/internal/manifest.mjs",
+    "./repository/internal/toml-lite": "./src/repository/internal/toml-lite.mjs",
+    "./repository/kit-files": "./src/repository/kit-files.mjs",
+    "./repository/source-roots": "./src/repository/source-roots.mjs",
+    "./seed/seed": "./src/seed/seed.ts",
+    "./setup/dev-ports": "./src/setup/dev-ports.mjs",
+    "./setup/internal/rename-lib": "./src/setup/internal/rename-lib.mjs",
+    "./upgrade/internal/upgrade-lib": "./src/upgrade/internal/upgrade-lib.mjs"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@rocketflare/kit-agents": "workspace:*",
+    "@rocketflare/kit-ai": "workspace:*",
+    "@rocketflare/kit-contracts": "workspace:*",
+    "@rocketflare/kit-core": "workspace:*",
+    "@rocketflare/kit-sdk": "workspace:*",
+    "oxc-parser": "0.160.0",
+    "postgres": "^4.0.0",
+    "typescript6": "npm:typescript@6.0.3",
+    "vite": "^8.3.5",
+    "wrangler": "^4.156.0"
+  },
+  "peerDependencies": {
+    "drizzle-orm": "^0.45.4"
+  },
+  "devDependencies": {
+    "@iarna/toml": "^2.2.5",
+    "@rocketflare/kit-platform-cloudflare": "workspace:*",
+    "@rocketflare/kit-testkit": "workspace:*",
+    "@rocketflare/kit-ui": "workspace:*",
+    "@rocketflare/shared": "workspace:*",
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "drizzle-orm": "^0.45.4",
+    "typescript": "^7.0.2",
+    "vitest": "^5.0.5",
+    "zod": "^4.6.7"
+  }
+}

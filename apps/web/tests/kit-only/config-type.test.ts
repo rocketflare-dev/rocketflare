@@ -4,8 +4,8 @@
  * widened a member (to `string`, `unknown` or `any`), dropped one, or let an index signature in
  * fails `pnpm typecheck` here. Kit-only: it pins the kit's own keys, and a copy's `appConfig` adds
  * its own. Two members were added since, on purpose: `APP_SLUG` (the app's machine name, which the
- * jobs queue and the API-key prefix derive from) and `EMAIL_SENDER` (0.52.0: the deployment's
- * email sender).
+ * jobs queue and the API-key prefix derive from) `EMAIL_SENDER` (0.52.0: the deployment's
+ * email sender) and `NO_INDEX` (1.0: ask search engines not to index the app).
  *
  * `OIDC_ROLE_MAP`'s value is the app's roles an issuer may map to (`IdpAppRole`), so an app role
  * added the documented way (`APP_ROLES`, docs/ROLES.md §5) widens it. The member is pinned to that
@@ -13,8 +13,12 @@
  * separately to `'admin' | 'member'`: adding a role compiles, and changing the kit's defaults or
  * the map's value type fails here.
  */
-import type { IdpAppRole } from '@rocketflare/shared/idp'
-import type { BuiltInRole } from '@rocketflare/shared/kit/roles'
+import type { AgentsSliceConfig } from '@rocketflare/kit-agents/config'
+import type { AiSliceConfig } from '@rocketflare/kit-ai/config'
+import type { IdpAppRole } from '@rocketflare/kit-contracts/identity/internal/idp'
+import type { BuiltInRole } from '@rocketflare/kit-contracts/registry/roles'
+import type { CoreConfig } from '@rocketflare/kit-core/config'
+import type { McpSliceConfig } from '@rocketflare/kit-mcp/config'
 import { describe, expectTypeOf, it } from 'vitest'
 import type { AppConfig } from '@/config'
 
@@ -75,6 +79,7 @@ interface AppConfigBefore {
   MICROSOFT_CLIENT_ID?: string | undefined
   MICROSOFT_CLIENT_SECRET?: string | undefined
   NEON_LOCAL_PROXY?: string | undefined
+  NO_INDEX: boolean
   OAUTH_ENCRYPTION_KEY?: string | undefined
   OBSERVABILITY_CAPTURE_CONTENT: boolean
   OBSERVABILITY_PRESET?: 'langfuse' | 'phoenix' | 'generic' | undefined
@@ -115,6 +120,11 @@ describe('AppConfig', () => {
     expectTypeOf<keyof AppConfig>().toEqualTypeOf<keyof AppConfigBefore>()
     // No index signature: an arbitrary string is not a key.
     expectTypeOf<string>().not.toExtend<keyof AppConfig>()
+  })
+
+  it('is exactly the four package slices intersected: the kit’s appConfig is empty', () => {
+    type Intersected = CoreConfig & AiSliceConfig & AgentsSliceConfig & McpSliceConfig
+    expectTypeOf<AppConfig>().toEqualTypeOf<{ [K in keyof Intersected]: Intersected[K] }>()
   })
 
   it('maps an issuer role to the kit’s default roles, and to any the app adds', () => {

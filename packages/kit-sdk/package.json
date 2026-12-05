@@ -1,0 +1,70 @@
+{
+  "name": "@rocketflare/kit-sdk",
+  "version": "0.52.3",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./access": "./src/access.ts",
+    "./agent-runs": "./src/agent-runs.ts",
+    "./ai": "./src/ai.ts",
+    "./assembly": "./src/assembly.ts",
+    "./auth": "./src/auth.ts",
+    "./chat": "./src/chat.ts",
+    "./db": "./src/db.ts",
+    "./domain": "./src/domain.ts",
+    "./email": "./src/email.ts",
+    "./emit": "./src/emit.ts",
+    "./errors": "./src/errors.ts",
+    "./events": "./src/events.ts",
+    "./http": "./src/http.ts",
+    "./identity": "./src/identity.ts",
+    "./jobs": "./src/jobs.ts",
+    "./knowledge": "./src/knowledge.ts",
+    "./observability": "./src/observability.ts",
+    "./plugin-types": "./src/plugin-types.ts",
+    "./public": "./src/public.ts",
+    "./realtime-step": "./src/realtime-step.ts",
+    "./schema-symbols": "./src/schema-symbols.ts",
+    "./secrets": "./src/secrets.ts",
+    "./types": "./src/types.ts",
+    "./ui-kit": "./src/ui-kit.ts",
+    "./ui-wiring": "./src/ui-wiring.ts",
+    "./units": "./src/units.ts",
+    "./upload-targets": "./src/upload-targets.ts",
+    "./uploads": "./src/uploads.ts",
+    "./workflow": "./src/workflow.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@rocketflare/kit-agents": "workspace:*",
+    "@rocketflare/kit-ai": "workspace:*",
+    "@rocketflare/kit-contracts": "workspace:*",
+    "@rocketflare/kit-core": "workspace:*",
+    "@rocketflare/kit-ui": "workspace:*"
+  },
+  "peerDependencies": {
+    "drizzle-orm": "^0.45.4",
+    "hono": "^4.13.16",
+    "react": "^19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@rocketflare/kit-platform-cloudflare": "workspace:*",
+    "@rocketflare/kit-testkit": "workspace:*",
+    "@rocketflare/kit-tools": "workspace:*",
+    "@rocketflare/shared": "workspace:*",
+    "@testing-library/react": "^16.3.3",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "drizzle-orm": "^0.45.4",
+    "hono": "^4.13.16",
+    "react": "^19.3.1",
+    "typescript": "^7.0.2",
+    "vitest": "^5.0.5",
+    "zod": "^4.6.7"
+  }
+}

@@ -1,6 +1,7 @@
 /**
- * The KIT's removal recipes (`remove` on each example surface in `.rocketflare.json`, read by
- * `pnpm examples`) match the kit's own files: each example, removed with whatever needs it, is
+ * The KIT's removal recipes (`remove` on each example surface in `.rocketflare.json`, and on the
+ * optional features that carry one, read by `pnpm examples`) match the kit's own files: each
+ * example or feature, removed with whatever needs it, is
  * planned with nothing refused and every edit finding its target — so a kit change that moves a
  * registry line without its recipe fails here, not in a copy. That the plan's RESULT passes the
  * gate is proved end to end on a renamed copy (`.github/workflows/kit.yml`, `examples-removed`).
@@ -9,26 +10,29 @@
  * Kit-only because it judges this checkout's manifest against this checkout's files.
  */
 import path from 'node:path'
+import { getTableName, isTable } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import {
   exampleSurfaces,
   planRemoval,
   recipeProblems,
+  removableSurfaces,
   requiredBy,
-} from '../../../../scripts/lib/examples-lib.mjs'
-import { readManifest } from '../../../../scripts/lib/manifest.mjs'
+} from '../../../../packages/kit-tools/src/plugins/internal/examples-lib.mjs'
+import { readManifest } from '../../../../packages/kit-tools/src/repository/internal/manifest.mjs'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
 const { manifest } = readManifest(REPO_ROOT)
 const examples = exampleSurfaces(manifest)
-const removable = examples.filter(s => !s.remove?.keep && s.kind !== 'plugin')
+const surfaces = removableSurfaces(manifest)
+const removable = surfaces.filter(s => !s.remove?.keep && s.kind !== 'plugin')
 
 /** `id` and every example that needs it, directly or not. */
 function withDependents(id: string): string[] {
   const out = new Set([id])
   for (let grew = true; grew; ) {
     grew = false
-    for (const s of examples) {
+    for (const s of surfaces) {
       if (!out.has(s.id) && requiredBy(s).some(r => out.has(r))) {
         out.add(s.id)
         grew = true
@@ -66,10 +70,25 @@ describe('the kit’s example recipes', () => {
     expect(plan.writes.filter(w => w.gone).map(w => w.file)).toEqual([])
   })
 
+  it('make chat and knowledge removable by name, each listing its unit slice’s tables', async () => {
+    const slices = {
+      'feature-chat': await import('@rocketflare/kit-ai/chat/schema'),
+      'feature-knowledge': await import('@rocketflare/kit-ai/knowledge/schema'),
+    }
+    expect(surfaces.filter(s => s.kind === 'optional-feature').map(s => s.id)).toEqual(
+      Object.keys(slices)
+    )
+    for (const [id, slice] of Object.entries(slices)) {
+      const tables = Object.values(slice).filter(isTable).map(getTableName).sort()
+      expect(surfaces.find(s => s.id === id)?.remove?.tables, id).toEqual(tables)
+    }
+  })
+
   it('--all plans every example but the kept ones, the reference plugin included', () => {
     const plan = planRemoval(REPO_ROOT, manifest, { all: true })
     expect(plan.refused).toEqual([])
     expect(plan.plugins).toEqual(['example-feature'])
+    expect(plan.features).toEqual([])
     expect(plan.kept.map(k => k.id).sort()).toEqual(['demo-seed', 'threat-model'])
     expect(plan.tables).toEqual(['example_leads', 'example_leave_requests', 'example_notes'])
   })

@@ -34,7 +34,7 @@
     "tools": ["search_knowledge"],        // the trajectory (Trajectory judge)
     "toolsMatch": "strict",               // strict | unordered | subset | superset — overrides the suite's mode
     "contains": ["30 days"],              // substrings, case-insensitive (Contains judge)
-    "decisions": { "answerable": { "answerable": "yes" } } // ctx.decide key → question → label (Decisions judge, D37)
+    "decisions": { "answerable": { "answerable": "yes" } } // ctx.decide key → question → label (Decisions judge)
   },
   "tags": ["rag", "holdout"],
   "source": { "kind": "hand" },           // or { kind: 'message'|'agent_run', id, promotedAt, feedback }
@@ -44,7 +44,7 @@
 
 `"tools": [], "toolsMatch": "strict"` means "call no tool at all" (the greeting case).
 
-## Judges (`apps/evals/kit/judges.ts`)
+## Judges (`packages/kit-evals/src/judges.ts`)
 
 A judge is attached to a case only when the case declares something for it (`appliesTo`), because
 vitest-evals averages a `null` score as 0. A case passes when the mean of its judges reaches the
@@ -69,16 +69,16 @@ suite threshold (0.7 by default).
 The fact scorers for corpus answer keys — `factExtractionScore` (precision and recall against
 `facts.jsonl`, matched on document, entity through its aliases, key and normalised value) and
 `conflictDetectionScore` (planted conflicts caught, flags that are false alarms) — are plain
-functions in `kit/scoring.ts`.
+functions in `packages/kit-evals/src/scoring.ts`.
 
 LLM judges run through `judgeHarness`, which calls the kit's resolver on the `evals-judge` prompt
 key (so Settings → agent models, or `--judge-model`, picks the model). Every call is an `ai_usage`
 row under feature `evals.judge` and a trace `invoke_agent evals-judge` with `rocketflare.eval=true`.
-The scorers are plain functions in `kit/scoring.ts`. An app's own judge is
+The scorers are plain functions in `packages/kit-evals/src/scoring.ts`. An app's own judge is
 `{ name, assess(ctx), appliesTo? }`, where `ctx.input` is the case, `ctx.output` the answer,
 `ctx.toolCalls` the calls and `ctx.run` the whole transcript.
 
-## Targets (`apps/evals/kit/`)
+## Targets (`packages/kit-evals/src/`)
 
 | | How it runs | Transcript |
 |---|---|---|

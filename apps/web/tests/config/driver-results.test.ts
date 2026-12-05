@@ -36,13 +36,27 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import {
+  sourceFiles,
+  unscannedRoots,
+  WEB_ROOT,
+} from '@rocketflare/kit-testkit/fixtures/source-files'
+import { kitFile } from '@rocketflare/kit-tools/repository/kit-files'
 import ts from 'typescript6'
 import { afterAll, describe, expect, it } from 'vitest'
-import { sourceFiles, WEB_ROOT } from '../helpers/source-files'
 
 const SRC = path.resolve(__dirname, '../../src')
-/** The one file the drivers may differ in, relative to `apps/web` as `sourceFiles` lists it. */
-const EXEMPT = new Set(['src/db/client.ts'])
+/**
+ * The one file the drivers may differ in (kit-core's `db/client`, wherever kit-core is), relative
+ * to `root` (`apps/web`) as `sourceFiles` lists it.
+ */
+function exempt(root: string): string {
+  const repoRoot = path.resolve(root, '../..')
+  return path
+    .relative(root, path.join(repoRoot, kitFile('kit-core/db/client', { repoRoot })))
+    .split(path.sep)
+    .join('/')
+}
 const DRIVER_MODULES = [
   /^postgres$/,
   /^@neondatabase\/serverless$/,
@@ -67,12 +81,41 @@ const TRANSACTION_CALLEES = new Set(['transaction', 'withTenantScope'])
  * workspace package's `src/**`, so code moved into `packages/kit-*` is held to the seam too.
  */
 function seamViolations(root: string = WEB_ROOT): string[] {
-  return sourceFiles(root)
-    .filter(rel => !rel.endsWith('.d.ts') && !EXEMPT.has(rel))
-    .flatMap(rel => {
-      const file = path.join(root, rel)
-      return findViolations(file, readFileSync(file, 'utf8'))
-    })
+  return scannedFiles(root).flatMap(rel => {
+    const file = path.join(root, rel)
+    return findViolations(file, readFileSync(file, 'utf8'))
+  })
+}
+
+/**
+ * kit-tools, by name: the database tooling (the migrator, the role and grant phases, the migration
+ * check, their SQL helpers) runs in Node before any app code, opens the connection the driver
+ * names itself and reads each driver's errors as it must. It is the migrator, not the app's seam.
+ */
+const TOOLING = /(^|\/)packages\/kit-tools\//
+
+/**
+ * The files the seam is checked over, as `sourceFiles` lists them: all but the client itself and
+ * the tooling (`TOOLING`).
+ */
+function scannedFiles(root: string = WEB_ROOT): string[] {
+  const client = exempt(root)
+  return sourceFiles(root).filter(
+    rel => !rel.endsWith('.d.ts') && rel !== client && !TOOLING.test(rel)
+  )
+}
+
+/** `rel`, once per `.execute(…)` call it makes. */
+function executeCalls(rel: string, root: string = WEB_ROOT): string[] {
+  const text = readFileSync(path.join(root, rel), 'utf8')
+  if (!text.includes('.execute(')) return []
+  const out: string[] = []
+  const visit = (node: ts.Node): void => {
+    if (isExecuteCall(node)) out.push(rel)
+    ts.forEachChild(node, visit)
+  }
+  visit(ts.createSourceFile(rel, text, ts.ScriptTarget.Latest, true))
+  return out
 }
 
 /** Climb through `await` and parentheses to the expression that consumes the call's value. */
@@ -223,6 +266,17 @@ describe('driver-specific code (the driver seam)', () => {
     expect(seamViolations()).toEqual([])
   })
 
+  it('reads every source root, the kit packages with it, and the raw results they take', () => {
+    // A scan that lost a package after a move would pass with its queries out of sight.
+    const scanned = scannedFiles()
+    expect(unscannedRoots([...scanned, '../../packages/kit-tools/src/'])).toEqual([])
+    expect(scanned.length).toBeGreaterThan(600)
+    // Raw `execute()` results outside the client: 11 calls in 7 files when this floor was set.
+    const sites = scanned.flatMap(rel => executeCalls(rel))
+    expect(sites.length).toBeGreaterThan(5)
+    expect(sites.some(f => f.startsWith('../../packages/kit-'))).toBe(true)
+  })
+
   it('catches the shapes it exists for', () => {
     const sample = `
       import postgres from 'postgres'
@@ -303,7 +357,11 @@ describe('the seam reaches code that moved into a workspace package', () => {
 
   it('fails a driver import in packages/kit-*/src and passes a driver-agnostic file', () => {
     execFileSync('git', ['init', '-q'], { cwd: root })
-    write('apps/web/src/db/client.ts', "import postgres from 'postgres'\nexport { postgres }\n")
+    write('packages/kit-core/package.json', '{ "name": "@rocketflare/kit-core" }\n')
+    write(
+      'packages/kit-core/src/db/client.ts',
+      "import postgres from 'postgres'\nexport { postgres }\n"
+    )
     write('apps/web/src/ok.ts', 'export const ok = (r: unknown) => rows(r)\n')
     write(
       'packages/kit-core/src/members.ts',
@@ -313,5 +371,26 @@ describe('the seam reaches code that moved into a workspace package', () => {
     const found = seamViolations(path.join(root, 'apps/web'))
     expect(found).toHaveLength(1)
     expect(found[0]).toMatch(/packages\/kit-core\/src\/members\.ts.*imports the driver 'postgres'/)
+  })
+
+  it('exempts db/client where kit-core is: in its package once moved, and nowhere else', () => {
+    const moved = mkdtempSync(path.join(tmpdir(), 'driver-results-moved-'))
+    try {
+      const put = (rel: string, text: string) => {
+        mkdirSync(path.dirname(path.join(moved, rel)), { recursive: true })
+        writeFileSync(path.join(moved, rel), text)
+      }
+      execFileSync('git', ['init', '-q'], { cwd: moved })
+      const driver = "import postgres from 'postgres'\nexport { postgres }\n"
+      put('packages/kit-core/package.json', '{ "name": "@rocketflare/kit-core" }\n')
+      put('packages/kit-core/src/db/client.ts', driver)
+      // The old path is no longer the client: a driver import there is an offence.
+      put('apps/web/src/db/client.ts', driver)
+      const found = seamViolations(path.join(moved, 'apps/web'))
+      expect(found).toHaveLength(1)
+      expect(found[0]).toMatch(/^\S*apps\/web\/src\/db\/client\.ts.*imports the driver 'postgres'/)
+    } finally {
+      rmSync(moved, { recursive: true, force: true })
+    }
   })
 })

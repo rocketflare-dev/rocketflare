@@ -5,13 +5,13 @@ description: Exercise the example-feature reference plugin end to end — turn i
 
 # example-feature — exercising the reference plugin
 
-`example-feature` is the plugin the kit ships to be READ and then DELETED (D31, decision 3). It is
+`example-feature` is the plugin the kit ships to be READ and then DELETED. It is
 a notes list that touches every slot a plugin can fill. This skill is also the reference for the
 plugin skills slot itself: it lives at `.claude/skills/example-feature/` because the plugin's
 manifest declares `"skills": ["example-feature"]`, and `pnpm plugin remove example-feature` deletes
 it with the rest of the plugin.
 
-The map of what demonstrates what is `apps/web/src/plugins/example-feature/CLAUDE.md` — read it
+The map of what demonstrates what is `packages/plugin-example-feature/README.md` — read it
 first, and answer "what does X show?" from it rather than from memory.
 
 ## Before anything: the dev server and a session
@@ -39,7 +39,7 @@ To turn it on, a global admin opens <http://localhost:3000/admin/feature-flags> 
 A new organisation gets one welcome note from the `onTenantCreated` hook. Members may read and
 create; editing and deleting other people's notes is admin-level (`ExampleNote` grants).
 
-Creating a note also EMITS `example-feature.note.created` (D42). Two subscribers get their own
+Creating a note also EMITS `example-feature.note.created`. Two subscribers get their own
 queued delivery: the handler writes an `example_note.created` row to the activity feed, and the
 `example-feature.note-stats` agent is triggered (not for a title starting "draft") — it shows on
 <http://localhost:3000/agents> with the event as who started it. `GET /api/agents/bindable?event=
@@ -52,7 +52,7 @@ example-feature.note.created` lists it as bindable too.
 line `example-feature.ping: pong` with the tenant id. No line → the queue consumer is not running;
 check `pnpm dev` started wrangler cleanly.
 
-## 4. The public mount — a signed link with no session (D34)
+## 4. The public mount — a signed link with no session
 
 `POST /api/example-feature/ping-link` (signed in) mints a URL under
 `/api/hooks/example-feature/ping?state=…`, valid for a few minutes. Opening it needs NO session: the
@@ -82,11 +82,13 @@ Most plugins start as a copy of this one, so two shapes are worth copying exactl
   A route never guards, queries or decides by role itself; `pnpm plugin check` warns
   (`shape:fat-route`) when one does.
 - **The engine / scaffold sort** in `plugin.json`. `scaffold` lists what an app will be handed as
-  an example later: routes (`api/**`), the page (`ui/pages/**`), the route table and nav
-  (`ui/routes.ts`), the CLI commands, and the tests that drive them (`tests/{api,ui}/routes/**`).
-  Everything else is engine. The engine reaches the scaffold only through `mounts`
-  (`api/mount.ts`, `ui/routes.ts`); the scaffold reaches the engine only through `entries`
-  (`public.ts`, `ui/public.ts`, the shared contracts). After moving files, run
+  an example later: routes (`api/**`), the page (`ui/pages/**`), the CLI commands, the tests that
+  drive them (`tests/{api,ui}/routes/**`), and the two assembly files (`scaffold.assembly`):
+  `server.ts` attaches the routers to the engine with `withRoutes`, `ui.ts` the page and nav with
+  `withPages`, and the barrel lines import those. Everything else is engine, and the engine
+  imports no scaffold file (`pnpm plugin check` fails one that does); the scaffold reaches the
+  engine through `entries` (`public.ts`, `ui/public.ts`, the shared contracts), and only the
+  assembly imports the engine's units. After moving files, run
   `pnpm plugin export <id> --in-place` (it records `scaffold.hashes`), then `pnpm plugin check`:
   every `shape:` warning names the file and the fix. A plugin with no sort gets one `unsorted`
   warning; none of them changes the exit code.

@@ -52,35 +52,35 @@ export const WIDE_TYPES = Object.freeze(['Database', 'AppConfig'])
 export const CARRIERS = Object.freeze([
   Object.freeze({
     type: 'Database',
-    file: 'apps/web/scripts/lib/seed-features.ts',
+    file: 'packages/kit-tools/src/seed/seed-features.ts',
     name: 'runPluginSeedHooks',
     reason:
       "hands the app's database to every unit's `hooks.seed` / `hooks.seedDemo` (`SeedUnit`), which a plugin or domain writes against its own tables",
   }),
   Object.freeze({
     type: 'Database',
-    file: 'apps/web/scripts/lib/seed.ts',
+    file: 'packages/kit-tools/src/seed/seed.ts',
     name: 'seedDemo',
     reason:
       "writes kit-core, kit-ai and kit-agents rows, then hands the same handle to every unit's `hooks.seedDemo` through `runPluginSeedHooks`",
   }),
   Object.freeze({
     type: 'Database',
-    file: 'apps/web/tests/helpers/events.ts',
+    file: 'packages/kit-testkit/src/internal/events.ts',
     name: 'deliverEvents',
     reason:
       "`@testkit/integration`: hands the test's handle to the real jobs consumer as `createDb`, so every subscriber's handler (a plugin's, an app's) receives it as `JobContext.db`",
   }),
   Object.freeze({
     type: 'AppConfig',
-    file: 'apps/web/scripts/lib/agent-replay.ts',
+    file: 'packages/kit-tools/src/dev/agent-replay.ts',
     name: 'borrowModels',
     reason:
       "hands the app's config to the app's own platform builder (`ReplayApp.platform`, the entry's `kit.platform`), which may read any of it",
   }),
   Object.freeze({
     type: 'AppConfig',
-    file: 'apps/web/tests/helpers/plugins.ts',
+    file: 'packages/kit-testkit/src/fixtures/plugins.ts',
     name: 'publicSiteClaims',
     reason:
       "hands the app's config to each plugin's `publicSites.hosts(config)` and `csp(host, config, path)`, declared on the plugin type against `AppConfig`",

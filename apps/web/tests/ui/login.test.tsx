@@ -1,8 +1,9 @@
+import { useToastStore } from '@rocketflare/kit-ui/components/shared'
+import { overrideHardNavigateForTests } from '@rocketflare/kit-ui/navigation/navigation'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { Route, Routes, useLocation } from 'react-router'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { useToastStore } from '@/ui/components/shared/Toast'
-import { overrideHardNavigateForTests } from '@/ui/lib/navigation'
+import { BRAND } from '@/brand'
 import Login, { LOGIN_ERROR_COPY } from '@/ui/pages/Login'
 import {
   makeSession,
@@ -177,7 +178,7 @@ describe('Login', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Global admin' }))
     await waitFor(() => expect(hardNavigate).toHaveBeenCalledWith('/admin'))
     expect(requestBody(fetchMock, 'POST /auth/dev-login')).toEqual({
-      email: 'admin@rocketflare.local',
+      email: `admin@${BRAND.devAccountDomain}`,
       redirectTo: '/admin',
     })
   })

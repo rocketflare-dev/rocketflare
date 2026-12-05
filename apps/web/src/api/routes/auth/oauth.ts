@@ -6,14 +6,17 @@
  * required, IdP-managed tenancy, the session — is `api/auth/oauth-sign-in.ts`.
  */
 
+import { resolveCookieAuth } from '@rocketflare/kit-core/http/middleware/auth'
+import { hostOf } from '@rocketflare/kit-core/http/middleware/host'
+import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
+import { makeDefer } from '@rocketflare/kit-core/http/route-helpers'
+import { createRouter } from '@rocketflare/kit-core/http/router'
+import { cookieJar } from '@rocketflare/kit-core/identity/sessions/cookies'
+import {
+  finishOAuthSignIn,
+  startOAuthSignIn,
+} from '@rocketflare/kit-core/identity/sign-in/oauth-sign-in'
 import { ssoDecisionFor } from '../../../units/sso'
-import { cookieJar } from '../../auth/cookies'
-import { finishOAuthSignIn, startOAuthSignIn } from '../../auth/oauth-sign-in'
-import { resolveCookieAuth } from '../../middleware/auth'
-import { hostOf } from '../../middleware/host'
-import { platformOf } from '../../middleware/platform'
-import { makeDefer } from '../../utils/routes/route-helpers'
-import { createRouter } from '../../utils/routes/router'
 
 export const oauthRouter = createRouter()
 

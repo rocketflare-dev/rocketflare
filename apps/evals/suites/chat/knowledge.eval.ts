@@ -19,7 +19,7 @@ import {
   loadDataset,
   RubricJudge,
   TrajectoryJudge,
-} from '../../kit'
+} from '@rocketflare/kit-evals'
 
 const judges = [TrajectoryJudge('superset'), ContainsJudge(), FaithfulnessJudge(), RubricJudge()]
 

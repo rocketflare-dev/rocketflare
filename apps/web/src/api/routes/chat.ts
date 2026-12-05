@@ -16,14 +16,7 @@
  * `event:` line, or protobuf when the client negotiates it.
  */
 
-import {
-  conversationListQuerySchema,
-  createConversationRequestSchema,
-  sendMessageRequestSchema,
-} from '@rocketflare/shared/ai/chat'
-import { hostOf } from '../middleware/host'
-import { platformOf } from '../middleware/platform'
-import { prepareChatTurn, streamChatTurn } from '../services/ai/chat-turn'
+import { prepareChatTurn, streamChatTurn } from '@rocketflare/kit-ai/chat/chat-turn'
 import {
   compactConversationAs,
   conversationForTurnAs,
@@ -32,11 +25,18 @@ import {
   deleteConversationAs,
   getConversationAs,
   listConversationsAs,
-} from '../services/ai/conversations'
-import { paginated } from '../utils/routes/pagination'
-import { withAuthAndDb } from '../utils/routes/route-helpers'
-import { createRouter } from '../utils/routes/router'
-import { validate } from '../utils/routes/validate'
+} from '@rocketflare/kit-ai/chat/conversations'
+import {
+  conversationListQuerySchema,
+  createConversationRequestSchema,
+  sendMessageRequestSchema,
+} from '@rocketflare/kit-contracts/ai/chat'
+import { hostOf } from '@rocketflare/kit-core/http/middleware/host'
+import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
+import { paginated } from '@rocketflare/kit-core/http/pagination'
+import { withAuthAndDb } from '@rocketflare/kit-core/http/route-helpers'
+import { createRouter } from '@rocketflare/kit-core/http/router'
+import { validate } from '@rocketflare/kit-core/http/validate'
 
 export const chatRouter = createRouter()
 

@@ -7,8 +7,7 @@
  * A measurement suite: `judgeThreshold: null`, so a query that misses is a low score in the
  * report and the baseline, never a failed run. Skips without a real embedder (`evalEmbeddings`).
  */
-import { describe, it } from 'vitest'
-import { describeEval } from 'vitest-evals'
+
 import {
   ContextPrecision,
   evalEmbeddings,
@@ -19,7 +18,9 @@ import {
   RecallAtK,
   retrievalHarness,
   skipEvals,
-} from '../../kit'
+} from '@rocketflare/kit-evals'
+import { describe, it } from 'vitest'
+import { describeEval } from 'vitest-evals'
 
 const corpora = listCorpora()
   .map(name => loadCorpus(name))

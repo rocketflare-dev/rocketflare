@@ -1,0 +1,430 @@
+/**
+ * `RequestCtx` — everything a plugin's route handler needs, as one injected object.
+ *
+ * A plugin route is a core route in every respect: `createRouter()`, `validate()` with a contract
+ * from the plugin's own shared entry, an authorisation check, a tenant predicate on every query,
+ * typed errors. What differs is only where it is REGISTERED (`ServerPlugin.mounts`) and how it
+ * reaches the host — through this context rather than through nine imports.
+ *
+ * **The adapter is the seam.** `requestCtx(c)` reads the core `RouteContext` and nothing else
+ * reads it, which is why `cfg` can stay `cfg` inside core while every plugin says `config`.
+ *
+ * The error helpers return `never` and THROW rather than returning an error to throw, so that
+ * `if (!row) ctx.notFound('Note not found')` leaves `row` non-null on the next line —
+ * `throw ctx.notFound(...)` narrows too but reads worse, and `return ctx.notFound(...)` does not
+ * narrow at all.
+ *
+ * **That narrowing needs `ctx` to be EXPLICITLY annotated**, which is the one trap in this file:
+ *
+ *     const ctx: RequestCtx = requestCtx(c)   // narrows
+ *     const ctx = requestCtx(c)               // does NOT narrow
+ *
+ * TypeScript applies never-return narrowing only when every name in the call target is explicitly
+ * typed, and an inferred `const` is not. The inferred spelling still throws at runtime, so nothing
+ * misbehaves — the compiler simply goes on believing the row may be undefined, and the resulting
+ * error surfaces in whatever file next touches it rather than here.
+ */
+
+import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
+import { isEmbeddableImageMimeType, isEmbeddableMimeType } from '@rocketflare/kit-contracts/files'
+import type { GroupRef, ResourceVisibility } from '@rocketflare/kit-contracts/org/groups'
+import type { PaginationMeta, PaginationQuery } from '@rocketflare/kit-contracts/pagination'
+import type { JobEnvelope, JobInput } from '@rocketflare/kit-contracts/registry/jobs'
+import type { Actions, Subjects } from '@rocketflare/kit-contracts/registry/permissions'
+import type { TenantEmit } from '@rocketflare/kit-core/events/internal/types'
+import type { StorageService } from '@rocketflare/kit-core/files/internal/storage'
+import {
+  BadRequestError,
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+  ServiceUnavailableError,
+  UnauthorizedError,
+} from '@rocketflare/kit-core/http/errors'
+import { hostOf } from '@rocketflare/kit-core/http/middleware/host'
+import {
+  can as canDo,
+  guardPermission,
+} from '@rocketflare/kit-core/http/middleware/internal/permissions'
+import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
+import { pageWindow, paginated } from '@rocketflare/kit-core/http/pagination'
+import { uuidParam, withAuthAndDb } from '@rocketflare/kit-core/http/route-helpers'
+import { createRouter } from '@rocketflare/kit-core/http/router'
+import type { AppContext } from '@rocketflare/kit-core/http/types'
+import { validate } from '@rocketflare/kit-core/http/validate'
+import { apiKeyIdOf } from '@rocketflare/kit-core/identity/api-keys/internal/api-key-session'
+import { enqueueJob, enqueueJobs } from '@rocketflare/kit-core/jobs/internal/producer'
+import type { SetResourceGroupsInput } from '@rocketflare/kit-core/permissions/internal/access'
+import type { AccessScope } from '@rocketflare/kit-core/permissions/internal/access-sql'
+import { accessScopeOf } from '@rocketflare/kit-core/permissions/internal/access-sql'
+import { unitRoleOf } from '@rocketflare/kit-core/permissions/internal/domains'
+import type { Realtime } from '@rocketflare/kit-core/realtime/internal/realtime'
+import { isGlobalAdmin, isOwnerLevel, type PluginAuth, seesAllRows } from './auth'
+import { tenantEmitter } from './emit'
+import { type DurableObjectNamespaceLike, durableObject, nudgeEntity } from './events'
+import { filesStorage } from './storage'
+import type { PluginContext } from './types'
+
+export type { AppRouter } from '@rocketflare/kit-core/http/router'
+export type {
+  PluginMount,
+  PluginPublicMount,
+  PluginPublicMountOptions,
+  PublicSiteCsp,
+  PublicSiteFormPath,
+  PublicSitesDeclaration,
+} from './plugin-types'
+/**
+ * The three things a plugin builds a router out of. They are functions rather than context methods
+ * because they run at MODULE scope, when the router is defined and no request exists yet.
+ */
+/** `{ limit, offset }` from a validated `?page=&pageSize=`, for a plugin's own query module. */
+export { createRouter, pageWindow, validate }
+
+/**
+ * Reading and writing who may see one of a plugin's own rows.
+ *
+ * A plugin DECLARES a restrictable resource through `ServerPlugin.visibilityResources`, and the
+ * host reads that declaration for the predicate and for the 409 `group_in_use` count. These three
+ * are the other half — what the core routes do around that declaration, and what a plugin
+ * had to reimplement without them. They dispatch through the registry, so they work for the
+ * plugin's own `key` exactly as they do for `document`.
+ *
+ * **They are methods rather than importable functions because the module that implements them
+ * composes the registry, and composing it means reading the plugin barrel.** A plugin importing
+ * that module closes the cycle `plugins/api → access → plugins/server → <plugin>/index →
+ * plugins/api`, which with a SECOND plugin installed throws `createRouter is not a function` at
+ * import (`@rocketflare/kit-core/permissions/internal/access-sql` carries the measurement).
+ * `accessScopeOf` escaped by moving to a leaf; these cannot, because composition is their entire
+ * purpose. So they are injected, which is the core rule for exactly this case.
+ *
+ * Two behaviours they carry that are easy to lose in a reimplementation, and both are security
+ * properties rather than conveniences:
+ *
+ * - **Every group id is checked against the tenant before it is stored**, so a grant can never
+ *   name another organisation's group.
+ * - **A member may share only with groups they are in** — 403 `group_not_yours`. Otherwise
+ *   "restrict to Finance" is a way to hide a row from yourself, and to discover which groups
+ *   exist. An admin-level caller (`scope.bypass`) may use any group in the tenant.
+ */
+export interface RequestVisibility {
+  /**
+   * Validate what a CLIENT asked for, against the caller's own groups. Absent input keeps the
+   * default, which is tenant-wide; `'tenant'` always clears the grants, because leaving stale
+   * rows behind silently re-restricts the row the next time somebody flips it back.
+   */
+  resolve(
+    input: { visibility?: ResourceVisibility; groupIds?: readonly string[] } | undefined
+  ): Promise<SetResourceGroupsInput>
+  /**
+   * Write the row's `visibility` and replace its grants, in ONE transaction, through the registry
+   * entry this `kind` names. Answers the group ids that were actually stored.
+   */
+  set(kind: string, resourceId: string, input: SetResourceGroupsInput): Promise<string[]>
+  /**
+   * Which groups each of these rows is shared with, in ONE query — so a badge strip on a list
+   * costs one extra round trip rather than one per row.
+   */
+  grantsFor(kind: string, resourceIds: readonly string[]): Promise<Map<string, GroupRef[]>>
+}
+
+/**
+ * What a route handler is handed.
+ *
+ * Everything on it is already bound to THIS request and THIS tenant, which is the property that
+ * matters: there is no method here that can be pointed at another organisation by accident, and a
+ * `tenantId` parameter arriving from a client is therefore always a bug rather than sometimes one.
+ */
+export interface RequestCtx extends PluginContext, PluginAuth {
+  /** Tenant-wide visibility scope — hand it to a predicate, never to a query as a tenant id. */
+  readonly scope: AccessScope
+  /**
+   * The reader's groups in this organisation, each with the name of the TYPE it belongs to.
+   *
+   * `scope` carries group IDS, which is all a visibility predicate needs; anything that narrows or
+   * labels by group TYPE ("this reader's Departments") needs the names, and they are already on the
+   * session — resolved in the same LATERAL query as the membership. Reading them here costs nothing,
+   * where re-resolving them is a query per request for rows the caller has already been handed.
+   */
+  readonly groups: readonly GroupRef[]
+  /** Read and write who may see one of this plugin's own rows — see `RequestVisibility`. */
+  readonly visibility: RequestVisibility
+
+  // ---- authorisation --------------------------------------------------------------------------
+
+  /** 403 unless this role may `action` the `subject`. The KIND of thing, never the row. */
+  guard(action: Actions, subject: Subjects): void
+  /** The same question without throwing — for branching, e.g. "may they also see the archived ones". */
+  can(action: Actions, subject: Subjects): boolean
+  /** `true` when this deployment ships the feature AND this organisation has it. */
+  hasFeature(name: string): boolean
+
+  // ---- reading the request ---------------------------------------------------------------------
+
+  /**
+   * A `:id`-style parameter that must be a UUID. Anything else is a 404, never a database error —
+   * which also stops the route being a probe for which id shapes exist.
+   */
+  uuid(name: string): string
+  /** The value `validate('json' | 'query' | 'param', schema)` already parsed. */
+  valid<T>(target: 'json' | 'query' | 'param' | 'form' | 'header' | 'cookie'): T
+
+  // ---- answering ---------------------------------------------------------------------------
+
+  /** `{ items, pagination }` — the one list shape every consumer parses. */
+  page<T>(
+    items: T[],
+    total: number,
+    query: PaginationQuery
+  ): { items: T[]; pagination: PaginationMeta }
+  /**
+   * Let a same-origin page FRAME this one response (`X-Frame-Options: SAMEORIGIN` + CSP
+   * `frame-ancestors 'self'` instead of `DENY` + `'none'`) — the opt-in `/api/files/:id` uses for
+   * the document viewer's PDF embed. Pass the content type of the body you are about to return,
+   * read from YOUR row, never from the request: only an `EMBEDDABLE_MIME_TYPES` type
+   * (`@rocketflare/kit-contracts/files`, `application/pdf`) or an `EMBEDDABLE_IMAGE_MIME_TYPES`
+   * raster image (PNG, JPEG, GIF, WebP; never SVG) is let through, and the answer says
+   * whether it was. Call it before any early return (an `If-None-Match` 304 included), or a
+   * revalidation from inside the frame loses the header and the embed goes blank.
+   */
+  embeddable(contentType: string): boolean
+
+  // ---- side effects ---------------------------------------------------------------------------
+
+  /**
+   * Run something that may outlive the response (an email, an audit write, a nudge). It goes
+   * through `waitUntil`, is never awaited on the response path, and LOGS rather than throws — so a
+   * failed side effect cannot fail a request that already succeeded.
+   */
+  defer(fn: () => Promise<unknown>): void
+  /**
+   * Hand work to `JOBS_QUEUE`. **A route never runs long work.** A missing binding throws rather
+   * than running inline, because silently doing the work in the request is how a 30-second route
+   * gets shipped.
+   */
+  enqueue(input: JobInput, options?: { delaySeconds?: number }): Promise<JobEnvelope>
+  enqueueMany(inputs: readonly JobInput[], options?: { delaySeconds?: number }): Promise<void>
+  /**
+   * Tell this organisation's open tabs that a family of rows moved. `entity` IS the query-key
+   * family root, so declaring it once covers the socket wiring.
+   */
+  nudge(entity: string, id?: string): void
+  /** R2, or a 503 `storage_not_configured` — loud, because a silently absent bucket loses bytes. */
+  storage(): StorageService
+  /**
+   * Emit a declared plugin event in THIS organisation: validated (400), recorded, one
+   * delivery queued per subscriber — awaited, because the row is the durable half and a 400 must
+   * reach the caller. The handlers run in jobs, never in the request.
+   */
+  emit: TenantEmit
+  /** A per-tenant Durable Object stub. The plugin never spells the name; the prefix is structural. */
+  durableObject<Id, Stub>(namespace: DurableObjectNamespaceLike<Id, Stub>, key?: string): Stub
+
+  // ---- failing -----------------------------------------------------------------------------
+
+  notFound(message?: string, code?: string): never
+  badRequest(message?: string, code?: string, details?: unknown): never
+  forbidden(message?: string, code?: string): never
+  unauthorized(message?: string): never
+  conflict(message?: string, code?: string, details?: unknown): never
+  unavailable(message?: string, code?: string): never
+
+  // ---- escaping ------------------------------------------------------------------------------
+
+  /**
+   * A snapshot of this context that outlives the handler.
+   *
+   * There is exactly one situation this is for: a plugin hands a CALLBACK to a library, and the
+   * library calls it somewhere no Hono context exists. The analytics plugin's cube security
+   * function is the worked example — drizzle-cube invokes it per query, and reaching for
+   * `c.get('auth')` in there is reaching for a request that has gone.
+   *
+   * Build it IN the handler and pass it down. `RequestCtx` itself is deliberately NOT widened to
+   * work outside a handler: half its methods are about a request (`valid`, `uuid`, `defer`), and a
+   * context that silently half-works is worse than one that is a different type.
+   */
+  detached(): DetachedCtx
+  /** The realtime handle, for a plugin service that takes `realtime?` the way core services do. */
+  readonly realtime: Realtime
+}
+
+/**
+ * What survives the handler: data and a database, no request.
+ *
+ * It carries no `defer` (nothing left to attach the work to), no `valid`/`uuid` (no request to read)
+ * and no `guard` (the ability is a request-scoped object). Everything it DOES carry is either a
+ * value or a handle the caller is already responsible for.
+ */
+export interface DetachedCtx extends PluginContext {
+  tenantId: string
+  userId: string
+  role: PluginAuth['role']
+  isAdmin: boolean
+  /** As on `RequestCtx`: the role inside the unit that built this snapshot. */
+  unitRole: PluginAuth['unitRole']
+  isUnitAdmin: boolean
+  features: readonly string[]
+  scope: AccessScope
+  /** As on `RequestCtx` — a value, so it survives the request that resolved it. */
+  groups: readonly GroupRef[]
+}
+
+/**
+ * Build a plugin's request context from the core one.
+ *
+ * This is the ONLY function in the plugin surface that names `withAuthAndDb`, `c.get(...)` or
+ * `cfg` — which is what makes "a plugin receives everything as injected context" a rule a source
+ * scan can enforce rather than a habit.
+ */
+export function requestCtx(c: AppContext): RequestCtx {
+  const route = withAuthAndDb(c)
+  const { auth } = route
+  let scope: AccessScope | undefined
+  // The unit whose mount is answering (stamped in `api/index.ts`); absent on a core route.
+  const unitId = c.get('unitId')
+  const role = auth.tenantUser?.role ?? null
+  const unitRole = unitRoleOf(role, auth.domainRoles, unitId)
+  const isUnitAdmin = seesAllRows(auth, unitId)
+  const platform = platformOf(c)
+  const { units, contracts } = hostOf(c)
+
+  const ctx: RequestCtx = {
+    db: route.db,
+    config: route.cfg,
+    logger: route.logger,
+    env: c.env,
+    platform,
+    units,
+    contracts,
+    ...(auth.actor && { actor: auth.actor }),
+
+    user: route.user,
+    userId: route.user.id,
+    apiKeyId: apiKeyIdOf(auth),
+    tenantId: route.tenantId,
+    role,
+    isAdmin: seesAllRows(auth),
+    unitRole,
+    isUnitAdmin,
+    isOwner: isOwnerLevel(auth),
+    isGlobalAdmin: isGlobalAdmin(auth),
+    features: auth.features,
+
+    // Lazy: most routes never ask, and building it walks the session's groups.
+    get scope() {
+      scope ??= accessScopeOf(auth)
+      return scope
+    },
+    groups: auth.groups,
+
+    /**
+     * Every method here reaches `@rocketflare/kit-core/permissions/internal/access` through a
+     * FUNCTION-SCOPE `await import(...)`, and that is the whole reason these can be published at
+     * all.
+     *
+     * That module composes `visibilityResources()` by reading the plugin barrel, so naming it in an
+     * import statement at the top of this file closes the cycle `plugins/api → http → access →
+     * plugins/server → <plugin>/index → plugins/api`. With a SECOND plugin installed the plugin's
+     * routes then evaluate while this module is still executing, and `createRouter` is `undefined`
+     * (fixed once already in `037d082`; one plugin never shows it, because the barrel re-enters a
+     * module already in progress and is never re-executed). Deferring the import to call time
+     * breaks the cycle without changing a core module's shape, and costs nothing: all three are
+     * async anyway, and the module is loaded long before any request reaches a route.
+     *
+     * The laziness is confined to this adapter deliberately. Making
+     * `@rocketflare/kit-core/permissions/internal/access` read the barrel lazily would be
+     * structurally cleaner and is the fix if this ever recurs — but it changes a core service for
+     * one consumer, and `visibilityResources()` is already a function for a related reason.
+     */
+    visibility: {
+      resolve: async input => {
+        const { resolveRequestedVisibility } = await import(
+          '@rocketflare/kit-core/permissions/internal/access'
+        )
+        return resolveRequestedVisibility(route.db, ctx.scope, input)
+      },
+      set: async (kind, resourceId, input) => {
+        const { setResourceGroups } = await import(
+          '@rocketflare/kit-core/permissions/internal/access'
+        )
+        return setResourceGroups(route.db, units, ctx.scope, kind, resourceId, input)
+      },
+      grantsFor: async (kind, resourceIds) => {
+        const { grantsForResources } = await import(
+          '@rocketflare/kit-core/permissions/internal/access'
+        )
+        return grantsForResources(route.db, units, route.tenantId, kind, [...resourceIds])
+      },
+    },
+
+    realtime: route.realtime,
+
+    guard: (action, subject) => {
+      guardPermission(c, action, subject)
+    },
+    can: (action, subject) => canDo(c, action, subject),
+    hasFeature: name => auth.features.includes(name),
+
+    uuid: name => uuidParam(c, name),
+    valid: <T>(target: 'json' | 'query' | 'param' | 'form' | 'header' | 'cookie') =>
+      (c.req as unknown as { valid(t: string): T }).valid(target),
+
+    page: (items, total, query) => paginated(items, total, query),
+    embeddable: contentType => {
+      const type = contentType.split(';')[0]?.trim().toLowerCase() ?? ''
+      if (!isEmbeddableMimeType(type) && !isEmbeddableImageMimeType(type)) return false
+      c.set('embeddable', true)
+      return true
+    },
+
+    defer: route.defer,
+    enqueue: (input, options) => enqueueJob(platform.jobs, input, options),
+    enqueueMany: async (inputs, options) => {
+      await enqueueJobs(platform.jobs, inputs, options)
+    },
+    nudge: (entity, id) => nudgeEntity(route.realtime, route.tenantId, entity, id),
+    storage: () => filesStorage(platform.storage),
+    emit: tenantEmitter({ db: route.db, logger: route.logger, platform, units }, route.tenantId),
+    durableObject: (namespace, key) => durableObject(namespace, route.tenantId, key),
+
+    notFound: (message = 'Not found', code = ERROR_CODES.notFound) => {
+      throw new NotFoundError(message, code)
+    },
+    badRequest: (message = 'Bad request', code, details) => {
+      throw new BadRequestError(message, code, details)
+    },
+    forbidden: (message = 'Forbidden', code = ERROR_CODES.forbidden) => {
+      throw new ForbiddenError(message, code)
+    },
+    unauthorized: (message = 'Unauthorized') => {
+      throw new UnauthorizedError(message)
+    },
+    conflict: (message = 'Conflict', code = ERROR_CODES.conflict, details) => {
+      throw new ConflictError(message, code, details)
+    },
+    unavailable: (message = 'Service unavailable', code) => {
+      throw new ServiceUnavailableError(message, code)
+    },
+
+    detached: () => ({
+      db: route.db,
+      config: route.cfg,
+      logger: route.logger,
+      env: c.env,
+      platform,
+      units,
+      contracts,
+      ...(auth.actor && { actor: auth.actor }),
+      tenantId: route.tenantId,
+      userId: route.user.id,
+      role,
+      isAdmin: seesAllRows(auth),
+      unitRole,
+      isUnitAdmin,
+      features: auth.features,
+      scope: ctx.scope,
+      groups: auth.groups,
+    }),
+  }
+  return ctx
+}

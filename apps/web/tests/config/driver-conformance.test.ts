@@ -7,7 +7,10 @@
  * fails under one driver is to skip it there, or to branch its expectation on the driver — both of
  * which turn a seam bug into a green gate. So, over every file in the directory and the suites:
  *
- * 1. no `.skip`, `.skipIf`, `.runIf`, `.todo` or `.only` on `describe` / `it` / `test`;
+ * 1. no `.skip`, `.skipIf`, `.runIf`, `.todo` or `.only` on `describe` / `it` / `test` — except the
+ *    one skipped test `notComposed` registers in the conformance marker (`conformance/index.ts`) in
+ *    place of a case whose unit the app does not compose: it depends on the app's units, never on
+ *    the driver, so both passes see the same;
  * 2. no conditional on the driver (`if`, `?:`, `&&`, `||`, `??`, `switch` naming `driver`,
  *    `DATABASE_DRIVER` or `databaseDriver(…)`) INSIDE a test. Setup may still pick what to dial
  *    per driver (`implementation.ts` points the proxy at the dead port), because that is setup,
@@ -26,8 +29,8 @@ import { databaseImplementation } from '../driver/implementation'
 const DRIVER_DIR = path.resolve(__dirname, '../driver')
 /** The suites the directory runs, kept in the test kit. */
 const SUITES = [
-  path.resolve(__dirname, '../kit/conformance/index.ts'),
-  path.resolve(__dirname, '../kit/conformance/database.ts'),
+  path.resolve(__dirname, '../../../../packages/kit-testkit/src/conformance/index.ts'),
+  path.resolve(__dirname, '../../../../packages/kit-testkit/src/conformance/database.ts'),
 ]
 const REPO = path.resolve(__dirname, '../../../..')
 const RUNNERS = new Set(['describe', 'it', 'test'])
@@ -75,7 +78,19 @@ function conditionOf(node: ts.Node): ts.Node | null {
   return null
 }
 
+/** The marker's unit gate: the one place a skip is allowed (point 1 above). */
+const UNIT_GATE = { file: 'index.ts', fn: 'notComposed' }
+
+/** Is this node inside the body of `function <name>(…)`? */
+function insideFunctionNamed(node: ts.Node, name: string): boolean {
+  for (let current = node.parent; current; current = current.parent) {
+    if (ts.isFunctionDeclaration(current) && current.name?.text === name) return true
+  }
+  return false
+}
+
 function findConformanceViolations(file: string, text: string): string[] {
+  const gate = path.basename(file) === UNIT_GATE.file && file.includes('/conformance/')
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)
   const found: string[] = []
   const at = (node: ts.Node, message: string) => {
@@ -87,7 +102,8 @@ function findConformanceViolations(file: string, text: string): string[] {
       ts.isPropertyAccessExpression(node) &&
       ts.isIdentifier(node.expression) &&
       RUNNERS.has(node.expression.text) &&
-      MODIFIERS.has(node.name.text)
+      MODIFIERS.has(node.name.text) &&
+      !(gate && node.name.text === 'skip' && insideFunctionNamed(node, UNIT_GATE.fn))
     ) {
       at(node, `${node.expression.text}.${node.name.text} — the conformance suite runs every test`)
     }
@@ -145,6 +161,14 @@ describe('the driver conformance suite (tests/driver/)', () => {
       expect.stringMatching(/branches on the driver/),
       expect.stringMatching(/branches on the driver/),
     ])
+  })
+
+  it('allows the unit gate’s skip in the conformance marker, and nowhere else', () => {
+    const gate = `function notComposed(unit) { it.skip('not run', () => {}) }
+      function other() { it.skip('x', () => {}) }`
+    const inMarker = findConformanceViolations('/kit/src/conformance/index.ts', gate)
+    expect(inMarker).toEqual([expect.stringMatching(/it\.skip/)])
+    expect(findConformanceViolations('/kit/src/conformance/database.ts', gate)).toHaveLength(2)
   })
 
   it('runs over the driver the environment selects, whichever it is', () => {

@@ -42,6 +42,7 @@ import {
   writeJsonNew,
   writeNew,
 } from './lib.mjs'
+import { isEntry } from '../../../../packages/kit-tools/src/repository/repo-paths.mjs'
 
 // ---------------------------------------------------------------------------------------------
 // Profiles and budgets
@@ -323,7 +324,7 @@ function cmdHost(args) {
     git(host, 'config', 'user.name', 'audit')
     git(host, 'config', 'user.email', 'audit@localhost')
     const tooling = [
-      'scripts/security-sandbox.mjs',
+      'packages/kit-tools/bin/security-sandbox.mjs',
       'apps/web/docker-compose.security.yml',
       'apps/web/docker/Dockerfile.security-sandbox',
       'docs/THREAT-MODEL.md',
@@ -340,7 +341,7 @@ function cmdHost(args) {
       git(host, 'commit', '--quiet', '-m', 'audit tooling')
     }
   }
-  const sandbox = path.join(host, 'scripts/security-sandbox.mjs')
+  const sandbox = path.join(host, 'packages/kit-tools/bin/security-sandbox.mjs')
   const plugins = list(args.plugin) // <repo-dir>:<subdir>, e.g. ../my-plugins:plugins/inbox
   if (plugins.length && git(host, 'branch', '--show-current') !== 'audit-plugins') {
     if (spawnSync('node', [sandbox, 'build', '--ref', 'audit-host'], { stdio: 'inherit' }).status !== 0) {
@@ -450,7 +451,7 @@ Read-only on the target. Never read .dev.vars, .provision.env or ~/.rocketflare/
 Do not run pnpm, npm, npx, docker or any repository script on the host.
 You may write only to ${dir}/scratch/ and ${dir}/poc/. The only way to execute target code is this exact command, the approved OS-enforced sandbox (no external network, allowlisted environment, read-only source, resource limits, its own throwaway Postgres):
 
-  node ${meta.target}/scripts/security-sandbox.mjs test --run ${dir} --name ${id} > ${dir}/scratch/<name>.log 2>&1
+  node ${meta.target}/packages/kit-tools/bin/security-sandbox.mjs test --run ${dir} --name ${id} > ${dir}/scratch/<name>.log 2>&1
 
 Add --isolated if the proof starts with \`// @vitest-isolate\`. Proofs appear in the sandbox at apps/web/tests/api/_poc/, so helpers import from ../../helpers/* and ../../mocks/*. A proof states the SECURE behaviour, so it FAILS while the bug exists; quote the failing assertion. A claim about deployed behaviour uses createTestEnv({ APP_ENV: 'production', APP_URL: 'https://app.example' }). Dummy tenants only. Keep runs few; each takes 30 to 60 seconds.
 The parent promotes ${id}/poc/*.test.ts and ${id}/scratch/*.log (each under 1 MiB) to agents/${id}/artifacts/<file>; cite that path in a local check.
@@ -2366,7 +2367,7 @@ export function main(argv) {
   COMMANDS[command][0](parseArgs(rest))
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isEntry(import.meta.url)) {
   try {
     main(process.argv.slice(2))
   } catch (e) {

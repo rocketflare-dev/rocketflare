@@ -6,14 +6,14 @@
  * Workflows hands `run()` — and the in-memory engine the test kit hands tests (`RecordingRunEngine`
  * with the neutral step). Another runtime runs the same suite with its own implementation.
  */
+
+import type { RunEngine } from '@rocketflare/kit-core/platform/types'
+import { cloudflarePlatform } from '@rocketflare/kit-platform-cloudflare/platform'
+import { cloudflareStep } from '@rocketflare/kit-platform-cloudflare/step'
+import { createTestEnv, stubs, workflowStepOf } from '@rocketflare/kit-testkit/fixtures/bindings'
+import { RecordingRunEngine } from '@rocketflare/kit-testkit/unit'
 import { describeRuns, type RunsImplementation } from '@testkit/conformance/platform/runs'
 import { loadConfig } from '@/config'
-import { cloudflarePlatform } from '@/platform/cloudflare/platform'
-import { cloudflareStep } from '@/platform/cloudflare/step'
-import type { RunEngine } from '@/platform/types'
-import { createTestEnv, stubs } from '../mocks/bindings'
-import { workflowStepOf } from '../mocks/cloudflare-workers'
-import { RecordingRunEngine } from '../mocks/runs'
 
 const cloudflare: RunsImplementation = {
   name: 'Cloudflare Workflows',

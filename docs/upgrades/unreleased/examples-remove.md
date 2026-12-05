@@ -16,8 +16,8 @@ exports:
 
 `pnpm examples` lists the kit's examples and what needs what, and `pnpm examples remove <id…>|--all [--apply]` removes them in one step: the plan first, then the files, registry lines and commands each surface's recipe in `.rocketflare.json` names.
 
-- `scripts/examples.mjs` and `scripts/lib/examples-lib.mjs` (new): the command. It refuses an example a remaining one needs (`example-hr` while `example-sales` stays), hands `example-feature` to `pnpm plugin remove`, never removes `demo-seed` or `threat-model`, and prints `pnpm db:generate --name remove-examples` with the tables it drops.
-- `.rocketflare.json`: every `kind: "example"` surface carries a `remove` recipe (`keep`, `edits`, `run`, `steps`); `pnpm kit:upgrade` now refreshes a copy's recipes from the target release when it stamps the upgrade.
+- `packages/kit-tools/bin/examples.mjs` and `packages/kit-tools/src/plugins/internal/examples-lib.mjs` (new): the command. It refuses an example a remaining one needs (`example-hr` while `example-sales` stays), hands `example-feature` to `pnpm plugin remove`, never removes `demo-seed` or `threat-model`, and prints `pnpm db:generate --name remove-examples` with the tables it drops.
+- `.rocketflare.json`: every `kind: "example"` surface carries a `remove` recipe (`keep`, `edits`, `run`, `steps`); `pnpm kit:upgrade` takes each kit surface entry, its `remove` recipe included, from the target release.
 - `AgentKeyFrom` (`@rocketflare/shared/kit/agents`) is `string` for units that declare no agent at all, so an app with every example agent removed compiles; `DeclaredAgentKeyFrom` is the raw union. The kit compiled alone keeps `never`.
 - `AppUiUnit` (`apps/web/src/units/ui.ts`) falls back to `UiUnit` when no plugin or domain is installed.
 - `runSeed`'s `exampleAgents.summarizeText` and `researchTopic` are optional: the demo seed records only the runs of the example agents still present.
@@ -26,11 +26,11 @@ exports:
 
 ## How to apply
 
-- Take the kit's `scripts/examples.mjs`, `scripts/lib/examples-lib.mjs` and `scripts/lib/examples-lib.d.mts`, and add `"examples": "node scripts/examples.mjs"` to the root `package.json` scripts.
-- Take the kit's `packages/shared/src/kit/agents.ts`, `apps/web/src/units/ui.ts`, `apps/web/scripts/lib/seed.ts` and `apps/web/tests/config/agent-keys.ts`, and the kit's versions of the tests the diff touches.
-- Let `pnpm kit:upgrade --apply` finish: it writes each example surface's `remove` recipe into `.rocketflare.json`. Nothing else in the manifest changes.
+- Take the kit's `packages/kit-tools/bin/examples.mjs`, `packages/kit-tools/src/plugins/internal/examples-lib.mjs` and `packages/kit-tools/src/plugins/internal/examples-lib.d.mts`, and add `"examples": "node packages/kit-tools/bin/examples.mjs"` to the root `package.json` scripts.
+- Take the kit's `packages/shared/src/kit/agents.ts`, `apps/web/src/units/ui.ts`, `packages/kit-tools/src/seed/seed.ts` and `packages/kit-testkit/src/internal/agent-keys.ts`, and the kit's versions of the tests the diff touches.
+- A replanted app receives the recipes with 1.0's `.rocketflare.json`; from then on `pnpm kit:upgrade --apply` takes each kit surface entry, its recipe included, from the target release.
 - An example the copy already deleted needs nothing: its absent anchor marks it removed, and `pnpm examples` lists it so.
-- A copy's own type test asserting that an agent key is never `string`: in a copy that removed every example agent and declares none of its own, `AgentKey` is now `string`; assert it of `ClosedAgentKey` (`apps/web/tests/config/agent-keys.ts`) instead.
+- A copy's own type test asserting that an agent key is never `string`: in a copy that removed every example agent and declares none of its own, `AgentKey` is now `string`; assert it of `ClosedAgentKey` (`packages/kit-testkit/src/internal/agent-keys.ts`) instead.
 
 ## Conflicts to expect
 

@@ -483,7 +483,7 @@ export class Support extends WorkflowEntrypoint<Env, Params> {
 - **Typed judgements** (`ctx.decide`) replace prompt-and-parse with recorded distributions; nothing
   else reviewed has this.
 - **Test doubles**: `FakeChatClient` scripts model turns; `createFakeWorkflowStep` drives waits and
-  expiry (`apps/web/tests/helpers/ai.ts`, `tests/mocks/cloudflare-workers.ts`).
+  expiry (`packages/kit-testkit/src/fixtures/ai.ts`, `tests/mocks/cloudflare-workers.ts`).
 - **Agent-facing docs**: per-directory `CLAUDE.md` files and the `rf-*` skills (`rf-traces`,
   `rf-evals`, `rf-agent-replay`) coach a coding agent through the work.
 
@@ -494,7 +494,7 @@ export class Support extends WorkflowEntrypoint<Env, Params> {
 - **Wiring**: our `runToolLoop` call passes checkpoint load and save, `runApproved` and policy by
   hand. Vercel and Mastra hide this.
 - **Testing needs Postgres**: every testkit builder needs a real database handle
-  (`apps/web/tests/kit/unit.ts:1-23`). Vercel tests steps as plain functions and runs whole
+  (`packages/kit-testkit/src/unit.ts:1-23`). Vercel tests steps as plain functions and runs whole
   workflows in-process with `waitForHook` and `wakeUp`.
 - **No inspector**: a run is debugged through `rocketflare traces show`, the run's event view and
   the local replay script. Vercel has `workflow inspect runs|steps|events|hooks --json --web`;

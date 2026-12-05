@@ -5,7 +5,8 @@
  * modal's picker; and a row holding a role the app no longer declares stays editable, so an owner
  * can repair it. Under the kit's own contracts (`testKitUi()`), none of it is offered.
  */
-import { buildKitContracts } from '@rocketflare/shared/kit/contracts'
+import { buildKitContracts } from '@rocketflare/kit-contracts/registry/contracts'
+import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
 import { screen, within } from '@testing-library/react'
 import { testKitUi } from '@testkit/integration'
 import { describe, expect, it } from 'vitest'
@@ -20,6 +21,13 @@ import {
   renderWithProviders,
   stubFetch,
 } from './helpers/renderWithProviders'
+
+// Under the kit's default cells, on purpose: this file pins the screen for each of the kit's
+// built-in roles, and what a role may do to whom (rank, and who manages members) has one answer
+// only for fixed cells. The session is the page's whole input here (the server is stubbed), so
+// this tests the page's code, not the app's matrix: the roles conformance suite holds the app's
+// matrix, and kit-ui's `member-access-rules.test.tsx` the rules per permission.
+withKitDefaultRoles()
 
 const withReviewer = () =>
   testKitUi({

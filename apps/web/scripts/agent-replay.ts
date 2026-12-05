@@ -23,11 +23,11 @@
  * run matches, 1 when any differs or could not be replayed, 2 on a usage error.
  */
 
+import { getScriptDatabase } from '@rocketflare/kit-core/db/client'
+import { runAgentReplay } from '@rocketflare/kit-tools/dev/agent-replay'
 import { agentDirectory } from '../src/api/services/agents/registry'
-import { getScriptDatabase } from '../src/db/client'
-import * as schema from '../src/db/schema'
+import { registeredSchema } from '../src/db/registered-schema'
 import { kit } from '../src/kit'
-import { runAgentReplay } from './lib/agent-replay'
 
 // The app's entry: its agents, units, contracts, config, database (over its whole schema, plugins' tables included)
 // and platform, handed to the replay, which imports none of them.
@@ -36,7 +36,7 @@ runAgentReplay(
     agents: agentDirectory,
     units: kit.units,
     contracts: kit.contracts,
-    openDatabase: url => getScriptDatabase(url, process.env, schema),
+    openDatabase: url => getScriptDatabase(url, process.env, registeredSchema),
     config: env => kit.config(env),
     platform: (env, config) => kit.platform(env, config),
   },

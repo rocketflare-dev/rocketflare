@@ -2,7 +2,7 @@
 
 All three are `guard read Document` and lazy. Hooks are `hooks/useDocuments.ts`, all under the
 `['documents']` root so one invalidation covers the family. Only `DocumentViewPage` may import
-`components/ai/Markdown` — `DocumentsPage` and `SearchPage` must NOT (`.claude/rules/kit/ui.md`).
+kit-ui's `components/chat/Markdown` — `DocumentsPage` and `SearchPage` must NOT (`.claude/rules/kit/ui.md`).
 
 ## Knowledge list (`DocumentsPage.tsx`, nav "Knowledge")
 
@@ -16,7 +16,7 @@ All three are `guard read Document` and lazy. Hooks are `hooks/useDocuments.ts`,
   `role="status"` line beside the button (no success toast; a `failed` upload toasts an error) and
   invalidate `documents`; the list polls
   `DOCUMENT_POLL_MS` while a row is `pending` (there is no document nudge yet).
-- Below `sm` the table stacks (title, then status, when and the actions; `lib/stacked-table.ts`).
+- Below `sm` the table stacks (title, then status, when and the actions; kit-ui's `styles/stacked-table.ts`).
   Source reads in words ("Pasted", "Uploaded file", "Summarize text agent" via
   `documentSourceLabel`); the count column is "Passages".
 - Rows show `documentTypeLabel(contentType)` under the title and a download link
@@ -33,9 +33,9 @@ All three are `guard read Document` and lazy. Hooks are `hooks/useDocuments.ts`,
   fed (every group for `manage Group`, `useMyGroups()` otherwise).
 - The page lays out; the two add forms are blocks, `components/documents/IngestTextForm.tsx` and
   `UploadDocumentForm.tsx`, and Search's pure parts (URL state, request, filter options, hit
-  groups) are `lib/knowledge-search.ts`.
+  groups) are kit-ui's `components/documents/knowledge-search.ts`.
 
-## To review (`ReviewList.tsx`, `?view=review`, D43)
+## To review (`ReviewList.tsx`, `?view=review`)
 
 - With `KNOWLEDGE_FACTS_GUARD` (the `knowledge-facts` flag AND `read KnowledgeFact`) the page
   carries a Documents | To review switch (`role="tablist"`, `?view=` with `replace`); without it
@@ -49,7 +49,7 @@ All three are `guard read Document` and lazy. Hooks are `hooks/useDocuments.ts`,
   so a disagreement appears once (the tab's count still counts facts). Settled items update in place on the
   `['knowledge']` refetch — no success toast.
 
-## Facts (`FactsBrowser.tsx`, `?view=facts`, D43)
+## Facts (`FactsBrowser.tsx`, `?view=facts`)
 
 - A third tab of the same switch (behind `KNOWLEDGE_FACTS_GUARD`), a BROWSE view, not a queue: no
   bulk action, and the To review badge is untouched. `useKnowledgeEntities` → `GET
@@ -69,12 +69,12 @@ All three are `guard read Document` and lazy. Hooks are `hooks/useDocuments.ts`,
   are registered. Dispatches on `fileId`, upload kind and status: a PDF embeds its
   original with `<object>` — **never try to detect failure, the CHILDREN are the fallback** — and
   the header always carries Download original and a Converted text toggle; everything else renders
-  its text (markdown through `components/ai/Markdown` with `spacing="reading"` — `text/markdown`,
+  its text (markdown through kit-ui's `components/chat/Markdown` with `spacing="reading"` — `text/markdown`,
   converted uploads, and `text/plain` that `looksLikeMarkdown` — plain types in a `<pre>`). The
   panel has no title unless it is a file's Original / Converted text view.
 - Deep links: `?offset=` is snapped by `windowStart()` so a link and the reader's paging share one
   cache entry; `?chunk=` is the fallback when `charOffset` is null; `?q=` highlights through
-  `lib/highlight.ts` as `<mark>` NODES (never `dangerouslySetInnerHTML` over uploaded text).
+  kit-ui's `components/documents/highlight.ts` as `<mark>` NODES (never `dangerouslySetInnerHTML` over uploaded text).
   Markdown still renders AS markdown; the Plain toggle is where highlighting and the passage anchor
   live (`<mark>` cannot be threaded through react-markdown's AST).
 - Hooks: `useDocumentContent(id, offset)`, `useDocumentPassages(id, filters)`,
@@ -121,7 +121,7 @@ All three are `guard read Document` and lazy. Hooks are `hooks/useDocuments.ts`,
   hit), with source, date added and an "Only this document" button in its footer. Each hit:
   `Passage n of m` (a `<Link>` to `documentPath(documentId, { offset, chunk, q })`), heading path,
   and the passage as text (`stripMarkdown`) with the query's whole words, minus stop-words, as
-  `<mark>` nodes (`highlightTerms` in `lib/highlight.ts`), clamped to four lines past 360
+  `<mark>` nodes (`highlightTerms` in kit-ui's `components/documents/highlight.ts`), clamped to four lines past 360
   characters with Show more. Hits sit under `--border-subtle` dividers, no box each; no rank
   number and no ranking diagnostics (grouped by document, the fused rank would read out of order).
 - With `KNOWLEDGE_FACTS_GUARD`, `useMentionedFacts(query)` (`GET /api/knowledge/mentioned`) puts
@@ -149,4 +149,4 @@ All three are `guard read Document` and lazy. Hooks are `hooks/useDocuments.ts`,
 `tests/ui/`: `documents-page`, `search-page`, `document-view`, `document-card`, `provenance`,
 `knowledge-review` (the view switch, the list, the badge, the flag off), `knowledge-entity-page`,
 `knowledge-browse` (the viewer's Facts tab, the span link, the Facts view and its URL); the pure helpers in
-`tests/config/document-helpers.test.ts`.
+`packages/kit-ui/tests/config/document-helpers.test.ts`.

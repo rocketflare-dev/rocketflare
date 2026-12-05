@@ -3,15 +3,15 @@
 The pages here compose; the parts a rewritten page would still want are blocks: the run timeline,
 the action panel and its interrupts, the schema form builders, the runs table, the status badge,
 the input summary and the run modal (`RunAgentModal`, given `formFor` by each page) in
-`ui/components/agents/`, and `hooks/useLiveRun.ts` (the stream as a re-read
+kit-ui's `components/agents/`, and `hooks/useLiveRun.ts` (the stream as a re-read
 cadence), `hooks/useMayAnswer.ts` (the approver policy), `hooks/useCitationSources.ts`,
-`lib/home-runs.ts` (Home's figures). The registries (`forms/index.ts`, `outputs/index.ts`), the
+kit-ui's `components/agents/home-runs.ts` (Home's figures). The registries (`forms/index.ts`, `outputs/index.ts`), the
 example agents' forms and outputs, and the run page's own parts (`run/`) stay here.
 
 Four pages, each its own lazy chunk, all `read AgentRun`, all full width:
 - `AgentsPage` (`/agents`): ONE row per agent — title (→ its page), one-line description, badges,
   last run (status + time ago → the run), 30-day runs / tokens / avg time / cost, Run. Below `sm`
-  it stacks (`lib/stacked-table.ts`): the agent, then last run and Run; the figures drop out. Every metric
+  it stacks (kit-ui's `styles/stacked-table.ts`): the agent, then last run and Run; the figures drop out. Every metric
   comes from ONE `GET /api/agents/stats` (`useAgentStats`), never a request per agent; no runs
   table here — it must stay readable at fifty agents. "N waiting on you" → `/agents/runs?awaiting=1`.
 - `AgentPage` (`/agents/:agentKey`): description, Run, four metric cards, and `RunsTable` fixed to
@@ -22,7 +22,7 @@ Four pages, each its own lazy chunk, all `read AgentRun`, all full width:
 Metric formatting is `components/agents/agentMetrics.tsx` (compact tokens; costs under $1 keep four decimals).
  Also
 covers `hooks/useAgents.ts`, `hooks/useRunStream.ts`, `hooks/useNavBadges.ts`,
-`lib/runAguiStream.ts`, `lib/notificationLink.ts`. Polling and the `['agent-run-agui']` cache rule
+kit-ui's `streams/runAguiStream.ts`, kit-ui's `navigation/notificationLink.ts`. Polling and the `['agent-run-agui']` cache rule
 are in `.claude/rules/kit/ui.md`.
 
 ## Runs are durable rows, never client state
@@ -86,9 +86,9 @@ are in `.claude/rules/kit/ui.md`.
   `TOOL_RESULT_MAX_CHARS` — a 200 KB result in the DOM is a real hang.
 - An agent should not emit tool frames for its TERMINAL tool: that call is the answer, which the
   Output tab already renders.
-- `text` renders via `components/ai/Markdown`, which is why `pages/agents/**` is lazy (one shared
-  `Markdown-*.js`; `RunPage-*.js` its own chunk). `components/ai/StatRows.tsx` (`Row`, `Section`,
-  `formatCost`, shared with the chat inspector) lives in `components/ai/` for the same reason.
+- `text` renders via kit-ui's `components/chat/Markdown`, which is why `pages/agents/**` is lazy (one shared
+  `Markdown-*.js`; `RunPage-*.js` its own chunk). kit-ui's `components/chat/StatRows.tsx` (`Row`, `Section`,
+  `formatCost`, shared with the chat inspector) lives in kit-ui's `components/chat/` for the same reason.
 
 ## Action panel (`components/agents/interrupts/*`)
 
@@ -119,7 +119,7 @@ are in `.claude/rules/kit/ui.md`.
   ordered by their event rows, `outputFor().artifacts?.()` the fallback for an agent that declares
   none. Usage shows the run's timestamps (requested, by whom, started, finished) — only DURATION
   in the header — and **says in words** that model cost is not attributed per run, never `$0.00`.
-- **One field renderer, two callers.** `components/agents/fields/schemaFields.ts` is pure: `fieldsFromJsonSchema`
+- **One field renderer, two callers.** kit-ui's `components/agents/fields/internal/schemaFields.ts` is pure: `fieldsFromJsonSchema`
   supports a flat object of string / number / boolean / enum and **returns `null` for `$ref`,
   `allOf`/`anyOf`/`oneOf`, nested objects and arrays — the caller then falls back to the JSON
   textarea WHOLE, never per field** (a silently dropped required field is invisible until the run
@@ -136,7 +136,7 @@ are in `.claude/rules/kit/ui.md`.
 
 ## Live progress is ADDITIVE
 
-- `lib/runAguiStream.ts` (`streamRunAgui`, GET `/api/agents/runs/:id/agui/stream` →
+- kit-ui's `streams/runAguiStream.ts` (`streamRunAgui`, GET `/api/agents/runs/:id/agui/stream` →
   `{ lastSeq, received, terminal, aborted }`; **reconnect lives in the hook, not the transport**)
   and `useRunStream(runId, { enabled })` → `{ events, isLoading, connected, fallback, lastSeq,
   terminal }`; `streamEnabled(status)` is false for `awaiting_input`. Deleting the hook must leave
@@ -156,7 +156,7 @@ are in `.claude/rules/kit/ui.md`.
   while active; the note is an event row. Requested-by is a NAME: `requestedBy { id, name }` rides
   on the list items and on `GET /runs/:id` (`agentRunListItemSchema`), shown with initials; "You"
   for the reader, the event in words (`eventLabel`) for an event-started run — never a user id.
-- `RunsTable` (`components/agents/`) stacks below `sm` (agent, then status and when; `lib/stacked-table.ts`, one set of
+- `RunsTable` (`components/agents/`) stacks below `sm` (agent, then status and when; kit-ui's `styles/stacked-table.ts`, one set of
   DOM nodes) and takes no `title` where the page heading names the list — the filters are then its
   first line. Times are `timeAgoShort` with the absolute date as the title.
 - `RunsTable`'s filters live in `useSearchParams` (`/agents/runs?awaiting=1` has a chip), and every
@@ -166,7 +166,7 @@ are in `.claude/rules/kit/ui.md`.
   ADDRESSED to the reader (assignee, else requester or owner/admin per `approvers`), so an admin or a
   support visitor who may answer someone else's ask is not told it is waiting on them; the same
   count is AgentsPage's "N waiting on you".
-- `lib/notificationLink.ts` maps a notification's `type` + `data` to a path (unknown → `null`), for
+- kit-ui's `navigation/notificationLink.ts` maps a notification's `type` + `data` to a path (unknown → `null`), for
   BOTH `NotificationsBell` and `/notifications`, so a parked run's bell entry opens the run.
 
 ## Tests

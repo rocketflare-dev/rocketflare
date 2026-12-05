@@ -10,8 +10,9 @@
  * closed agent, flag and realtime sets, read through `useContracts()`). Eager, in the main bundle:
  * it must import no page — the two `pages/` modules here are data.
  */
+
+import { createKitUi } from '@rocketflare/kit-ui/kit-ui'
 import { contracts } from '@rocketflare/shared/contracts'
-import { createKitUi } from '@/ui/lib/kit-ui'
 import { uiUnits } from '@/units/ui'
 import { brand } from './brand'
 import { NAV } from './nav'

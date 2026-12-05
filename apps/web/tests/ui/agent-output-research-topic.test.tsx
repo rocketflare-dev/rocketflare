@@ -4,7 +4,7 @@
  * the answer cited), stays a plain link when the document is gone, and the work line says how the
  * answer was made. Part of the research-topic example surface.
  */
-import type { DocumentCard as DocumentCardData } from '@rocketflare/shared/ai/embeddings'
+import type { DocumentCard as DocumentCardData } from '@rocketflare/kit-contracts/ai/embeddings'
 import { screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { researchTopicOutput } from '@/ui/pages/agents/outputs/research-topic'

@@ -23,7 +23,7 @@ import {
   kitOnlyGlobs,
   matchesAny,
   stripKitOnlyWiring,
-} from '../../../../scripts/lib/upgrade-lib.mjs'
+} from '../../../../packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs'
 import { ADDED_PLUGINS } from './added-plugins'
 
 const REPO = path.resolve(__dirname, '../../../..')
@@ -42,24 +42,26 @@ const RELEASED_NOTE = /^docs\/upgrades\/(\d+\.\d+\.\d+\.md|rollups\/)/
  * is described, or the installer a copy was made by.
  */
 const ALLOWED: Record<string, Record<string, number>> = {
-  // The "in the kit repository only" porting-note paragraph and the commands block's pointer to it.
-  'KIT.md': { 'kit:release': 2 },
+  // The "in the kit repository only" porting-note paragraph.
+  'KIT.md': { 'kit:release': 1 },
+  // Where each kit test's home is recorded, marked "kit repository only" where it is named.
+  '.claude/rules/kit/testing.md': { 'scripts/lib/test-homes.json': 1 },
   // Why `/rf-agent-docs` expects the scripts the rename removed (`kitOnlyScripts`) to be missing.
   '.claude/skills/rf-agent-docs/SKILL.md': { 'kit:release': 1, 'test:kit-only': 1 },
   // A plugin repository releases with the same script; the kit's check of `defaultPlugins`.
   '.claude/skills/rf-plugin/SKILL.md': { 'scripts/release.mjs': 1 },
   '.claude/skills/rf-plugin/reference.md': { 'kit:release': 2 },
-  // The kit's installer: a list of what a copy never takes from it.
-  '.claude/skills/rf-upgrade/porting.md': { 'scripts/install.sh': 1 },
   // The installer a new copy is made with, read before running it.
   'README.md': { 'scripts/install.sh': 1 },
   // "Kit repository only: `pnpm kit:release` does this step instead" in the release steps.
   'SETUP.md': { 'kit:release': 1 },
-  // §13 (releases, notes, the rename), §16 (plugin CI), the decision table and §18's release audit.
+  // §13 (releases and porting notes), §16 (plugin CI), the decision table and §18's release audit.
+  // §13.8 names the 0.x refuser the kit keeps for 0.x copies, which they run from the kit's tag.
   'docs/CONCEPTS.md': {
-    'kit:release': 8,
+    'kit:release': 6,
     'scripts/plugin-matrix.mjs': 1,
     'scripts/release.mjs': 1,
+    'scripts/upgrade.mjs': 1,
   },
   // The release section: version-only releases, defaultPlugins' CI reader, the site nudge.
   'docs/DEPLOY.md': {
@@ -71,6 +73,7 @@ const ALLOWED: Record<string, Record<string, number>> = {
   'docs/SECURITY-AUDIT.md': { 'kit:release': 1 },
   // How a porting note is written and folded into a release: the kit's process, read by copies
   // only to understand the notes they receive.
+  // And what a release must hold at its tag for the 1.x upgrader to take it.
   'docs/upgrades/README.md': { 'kit:release': 5, 'scripts/release.mjs': 2 },
 }
 

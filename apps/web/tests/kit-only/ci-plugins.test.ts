@@ -7,12 +7,12 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { defaultPluginEntryProblems } from '../../../../packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs'
 import {
   CI_PLUGINS_FILE,
   ciPluginEntries,
   readCiPlugins,
 } from '../../../../scripts/default-plugins.mjs'
-import { defaultPluginEntryProblems } from '../../../../scripts/lib/upgrade-lib.mjs'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
 const manifest = JSON.parse(readFileSync(path.join(REPO_ROOT, '.rocketflare.json'), 'utf8'))

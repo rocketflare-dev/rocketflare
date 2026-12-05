@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { formatJson } from '../../../../scripts/lib/json-format.mjs'
+import { formatJson } from '../../../../packages/kit-tools/src/repository/json-format.mjs'
 
 describe("the kit's manifest", () => {
   it('round-trips through formatJson unchanged', () => {

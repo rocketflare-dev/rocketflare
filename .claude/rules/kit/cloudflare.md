@@ -2,12 +2,14 @@
 paths:
   - apps/web/wrangler*.toml
   - apps/web/src/worker.ts
-  - apps/web/src/api/scheduled.ts
   - apps/web/src/kit.ts
-  - apps/web/src/api/workflows/**
-  - apps/web/src/platform/cloudflare/**
-  - apps/web/scripts/cf-provision.sh
+  - packages/kit-tools/bin/cf-provision.sh
+  - packages/kit-tools/src/provision/**
   - apps/web/.dev.vars.example
+  - packages/kit-platform-cloudflare/**
+  - packages/kit-core/src/platform/**
+  - packages/kit-core/src/jobs/internal/scheduled.ts
+  - packages/kit-agents/src/runtime/internal/agent-run-body.ts
 ---
 
 # Cloudflare Workers
@@ -21,32 +23,32 @@ workspace root) or through the root scripts (`pnpm deploy[:staging]`, `pnpm prov
 
 - Typed by `pnpm types` → `apps/web/worker-configuration.d.ts` (`Cloudflare.Env`), committed. After editing a
   toml, run `pnpm types` and commit the result
-- Baseline: `ASSETS`, `RATE_LIMIT_KV`, and `HYPERDRIVE` **only under `DATABASE_DRIVER = "postgres"`**
-  (D35): the kit's tomls say `neon` and carry no `[[hyperdrive]]` block, so `wrangler types` omits
+- Baseline: `ASSETS`, `RATE_LIMIT_KV`, and `HYPERDRIVE` **only under `DATABASE_DRIVER = "postgres"`**:
+  the kit's tomls say `neon` and carry no `[[hyperdrive]]` block, so `wrangler types` omits
   it and `AppBindings` (`src/env.ts`, the app's one binding type, registered in the kit's type
   registry as `RegisteredBindings`) adds it back as optional — `Cloudflare.Env & { HYPERDRIVE?:
   Hyperdrive }`. The parity test wants the block in both tomls or neither, and none in a `neon` file.
   Phase 2: `JOBS_QUEUE`, `NOTIFICATIONS_HUB`,
   `FILES`. Phase 3 (built): `AGENT_RUN_WORKFLOW` (`[[workflows]]`, class `AgentRunWorkflow`) and `AI`
-  (`[ai] binding = "AI"`, Workers AI embeddings). The analytics PLUGIN (D19, D31) adds **no binding**:
+  (`[ai] binding = "AI"`, Workers AI embeddings). The analytics PLUGIN adds **no binding**:
   its cubes read through the request's database handle, its fact tables rebuild on a cron, and the optional `ANALYTICS_ENGINE`
   dataset is deliberately NOT wired (the toml comment is the only trace). Optional: `ANALYTICS_ENGINE`,
   `HYPERDRIVE_APP`
 - Optional bindings are optional in code too: the rate limiter no-ops without `RATE_LIMIT_KV`
   (`platform.rateLimiter` / `platform.locks` are `null`; the KV is read only in
-  `src/platform/cloudflare/rate-limits.ts`),
-  OTLP export without a configured backend (the local `ai_spans` store still records, D32), email without its sender configured (`RESEND_API_KEY`, or the `EMAIL` `[[send_email]]` binding under `EMAIL_SENDER=cloudflare` — in neither shipped toml, optional on `AppBindings` like `HYPERDRIVE`, both tomls or neither; `platform.mailer` is `null` without it, the binding read only in `src/platform/cloudflare/mailer.ts`), realtime nudges without
+  `packages/kit-platform-cloudflare/src/internal/rate-limits.ts`),
+  OTLP export without a configured backend (the local `ai_spans` store still records), email without its sender configured (`RESEND_API_KEY`, or the `EMAIL` `[[send_email]]` binding under `EMAIL_SENDER=cloudflare` — in neither shipped toml, optional on `AppBindings` like `HYPERDRIVE`, both tomls or neither; `platform.mailer` is `null` without it, the binding read only in `packages/kit-platform-cloudflare/src/mailer.ts`), realtime nudges without
   `NOTIFICATIONS_HUB`. Check presence, don't crash — **except where silence would lose data**: a
   missing `JOBS_QUEUE` throws `JobsQueueNotConfiguredError` (no inline fallback) and a missing
   `FILES` is a 503 `storage_not_configured` (`platform.storage` / `platform.bucket(binding)` are
-  `null`; a bucket is read, and an upload presigned, only in `src/platform/cloudflare/storage.ts`), a missing `AGENT_RUN_WORKFLOW` is a 503
+  `null`; a bucket is read, and an upload presigned, only in `packages/kit-platform-cloudflare/src/storage.ts`), a missing `AGENT_RUN_WORKFLOW` is a 503
   `agent_runs_not_configured` (before any row is written; `platform.runs` is `null`, the binding read
-  only in `src/platform/cloudflare/runs.ts`), and a missing `AI` binding is merely the next
-  step in both AI chains (`services/ai/resolve.ts`: chat → 503 `ai_not_configured` unless a key or tenant
+  only in `packages/kit-platform-cloudflare/src/runs.ts`), and a missing `AI` binding is merely the next
+  step in both AI chains (`packages/kit-ai/src/models/internal/resolve.ts`: chat → 503 `ai_not_configured` unless a key or tenant
   row exists; embeddings → `EMBEDDINGS_API_KEY` → 503). With the binding present, Workers AI is the
   zero-key floor for BOTH — and every call bills the account, so removing `[ai]` from both tomls is the
   deliberate zero-spend switch. The same binding also converts knowledge uploads
-  (`platform.converter`, `services/ai/convert.ts`): without it a PDF/Office/HTML upload is a 503
+  (`platform.converter`, `packages/kit-ai/src/knowledge/documents/internal/convert.ts`): without it a PDF/Office/HTML upload is a 503
   `conversion_not_configured` at the route (nothing stored), text-type uploads keep working; document
   conversion is free on Workers AI (image conversion bills, which is why images are not accepted)
   Decide which of the three a new binding is and say so in its service header
@@ -54,19 +56,19 @@ workspace root) or through the root scripts (`pnpm deploy[:staging]`, `pnpm prov
   `wrangler secret put` deployed. Never a secret in a toml. AI vars in both tomls:
   `AGENT_MAX_OUTPUT_TOKENS = "16384"`, `AGENT_MAX_TURNS = "30"`, `CHAT_KNOWLEDGE_TOOLS = "true"`, `CHAT_HISTORY_MAX_CHARS = "24000"`,
   `AGENT_INTERRUPT_TIMEOUT = "168 hours"` (passed verbatim to `step.waitForEvent`),
-  `FEATURES_ENABLED = ""` (D30: keys this deployment ships at all; blank is fail-closed, and the key
+  `FEATURES_ENABLED = ""` (keys this deployment ships at all; blank is fail-closed, and the key
   must ALSO be in `.dev.vars.example` — `wrangler dev` reads `[vars]` from `wrangler.toml`, so a
   feature shipped dark in production would otherwise be dark on every laptop),
-  `OBSERVABILITY_CAPTURE_CONTENT = "false"`, `OBSERVABILITY_SPAN_RETENTION_DAYS = "14"` (D32);
+  `OBSERVABILITY_CAPTURE_CONTENT = "false"`, `OBSERVABILITY_SPAN_RETENTION_DAYS = "14"`;
   `OBSERVABILITY_PRESET`, `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_PROTOCOL`,
   `OBSERVABILITY_TRACE_URL`, `LANGFUSE_BASE_URL` and `LANGFUSE_TRACING_ENVIRONMENT` default in
-  kit-core's config slice (`kit-config/core.ts`) and are added to BOTH files only when used (the parity test compares `[vars]` keys;
+  kit-core's config slice (`packages/kit-core/src/config.ts`) and are added to BOTH files only when used (the parity test compares `[vars]` keys;
   the tomls carry them as a comment). AI secrets: `ANTHROPIC_API_KEY`, `EMBEDDINGS_API_KEY`,
-  `TYPESAFE_API_KEY` (D37, decisions), `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `OTEL_EXPORTER_OTLP_HEADERS` (`k=v,k=v`) — all optional. Upload secrets: `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY`
+  `TYPESAFE_API_KEY` (decisions), `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `OTEL_EXPORTER_OTLP_HEADERS` (`k=v,k=v`) — all optional. Upload secrets: `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY`
   (an R2 API token's key pair, with the `R2_ACCOUNT_ID` / `FILES_BUCKET_NAME` vars both tomls carry)
   — optional: without them uploads go through the Worker, ≤ 10 MB (`docs/DEPLOY.md` § Direct uploads)
 
-## Two tomls, one shape (D6)
+## Two tomls, one shape
 
 `apps/web/wrangler.toml` (production) and `apps/web/wrangler.staging.toml` are standalone copies. `[env.*]` does not
 inherit bindings, so two files are more honest than one with a hidden gap. They may differ in:
@@ -80,7 +82,7 @@ and `not_found_handling = "single-page-application"` answers anything it treats 
 an `<object>`/`<iframe>` embed and an `<a download>` click are navigations too — so a server prefix
 missing from `run_worker_first` is silently served the app shell for exactly those requests. No test
 of the Hono app can see this (they never reach the asset router), so the list is derived from
-`apiPrefixes(units)` (`api/utils/routes/api-prefixes.ts`) and `wrangler-parity.test.ts` asserts both tomls
+`apiPrefixes(units)` (`packages/kit-core/src/http/api-prefixes.ts`) and `wrangler-parity.test.ts` asserts both tomls
 equal it. Add a top-level route prefix → add it there. While a plugin declares `publicSites` the
 value is `["/*", "!/assets/*", "!/site-assets/*"]` and `not_found_handling` is `"none"` instead (a
 miss under either prefix is a 404, never the shell): the catch-all in `api/index.ts` fetches the
@@ -100,8 +102,8 @@ The kit's Workflow is `rocketflare-agent-run` (production) / `rocketflare-agent-
 Nothing is created by hand — `wrangler deploy` registers the Workflow, `[ai]` needs no resource.
 
 The one place a name leaks into code is the queue consumer: `batch.queue` is the NAME
-(`rocketflare-jobs` / `rocketflare-jobs-staging`), so `apps/web/src/platform/cloudflare/queue.ts` matches it by
-**prefix** — `isJobsQueue(name, cfg)` in `apps/web/src/api/services/jobs.ts`, `<APP_SLUG>-jobs` —
+(`rocketflare-jobs` / `rocketflare-jobs-staging`), so `packages/kit-platform-cloudflare/src/queue.ts` matches it by
+**prefix** — `isJobsQueue(name, cfg)` in `packages/kit-core/src/jobs/internal/producer.ts`, `<APP_SLUG>-jobs` —
 and `ackAll()`s any queue it does not know. `APP_SLUG` is the app's `src/brand.ts` `slug` (the
 key prefix `<snake>_` derives from it too), so renaming the queue = both tomls
 (`[[queues.producers]]` + `[[queues.consumers]]`) + the slug (`tests/config/runtime-names.test.ts`
@@ -129,20 +131,20 @@ turn was investigated and rejected (`docs/CONCEPTS.md` §9 Known gaps): steps do
 
 ## Handler shapes
 
-- `queue: queueHandler(kit)` (`apps/web/src/platform/cloudflare/queue.ts`, the app's `kit`):
+- `queue: queueHandler(kit)` (`packages/kit-platform-cloudflare/src/queue.ts`, the app's `kit`):
   `kit.config(env)` like `fetch`, prefix-match `batch.queue`, wrap the `MessageBatch` as the
   neutral `JobBatch` (`jobBatchOf`: the same id, body, attempts, `ack`, `retry`) →
   `processJobsBatch(jobBatch, { env, config, logger, platform: kit.platform(env, config) })` in
-  kit-core (`api/queues/jobs.ts`), the platform built ONCE per batch and handed to every job as the
+  kit-core (`packages/kit-core/src/jobs/internal/consumer.ts`), the platform built ONCE per batch and handed to every job as the
   REQUIRED `JobContext.platform`; a handler enqueues through `ctx.platform.jobs`, never
   `ctx.env.JOBS_QUEUE`. Per message: invalid envelope → `ack()` (poison), handler ok → `ack()`, handler threw → `retry({
   delaySeconds })` (30 s doubling, 15 min cap; toml `max_retries = 3`, `retry_delay = 60` only for a
   retry without an explicit delay); own DB client per message, closed in `finally`; **no `waitUntil`
   in a consumer**. Plain function so tests call it (`.claude/rules/kit/testing.md`)
-- `scheduledHandler(kit)` (`src/platform/cloudflare/scheduled.ts`): `invocationOf(host, env, ctx)`
+- `scheduledHandler(kit)` (`packages/kit-platform-cloudflare/src/scheduled.ts`): `invocationOf(host, env, ctx)`
   (config, platform, `kit.database`, a recorded `waitUntil`) → kit-core
   `dispatchScheduled(host, inv, controller.cron)`, the tasks of `kit.units` keyed on the cron (`'0 4 * * *'` →
-  `pruneExpired` + `pruneAiSpans` (D32 — `ai_spans` past `OBSERVABILITY_SPAN_RETENTION_DAYS`, ONE
+  `pruneExpired` + `pruneAiSpans` (`ai_spans` past `OBSERVABILITY_SPAN_RETENTION_DAYS`, ONE
   DELETE for every tenant, answered from the `(tenant_id, started_at)` index — never a round trip per tenant); plus every installed plugin's `scheduledTasks` (the analytics plugin's
   `'15 * * * *'` — every registered fact table, per tenant,
   DELETE+INSERT, per-tenant failures collected and logged as a warning); one DB client per run, closed
@@ -158,8 +160,8 @@ turn was investigated and rejected (`docs/CONCEPTS.md` §9 Known gaps): steps do
   suspends. Pick a fixed minute (`17 * * * *`). `pnpm plugin check` warns on a plugin's; a domain's
   fails `tests/config/units.test.ts`. `plugin upgrade` / `remove` take a cron the plugin stops
   declaring out of both tomls, unless another plugin, an app domain or the kit still declares it
-- `emailHandler(kit)` (`src/platform/cloudflare/email.ts`) → `dispatchEmail(host, inv, message)`
-  (`apps/web/src/api/email.ts`, over the neutral `InboundEmail`; the message is passed as it arrived,
+- `emailHandler(kit)` (`packages/kit-platform-cloudflare/src/email.ts`) → `dispatchEmail(host, inv, message)`
+  (`packages/kit-core/src/email/internal/inbound.ts`, over the neutral `InboundEmail`; the message is passed as it arrived,
   so a plugin handler typed `ForwardableEmailMessage` keeps `reply`): Cloudflare Email Routing's "Send to a
   Worker" action. Config from the host, then `resolveEmailHandler(message.to, emailHandlersOf(kit.units))` — every
   installed plugin's `emailHandlers`, matched on the recipient's lower-cased local part without its
@@ -170,25 +172,25 @@ turn was investigated and rejected (`docs/CONCEPTS.md` §9 Known gaps): steps do
   `curl -X POST 'http://localhost:3001/cdn-cgi/handler/email?from=a@x.test&to=b@y.test' --data-binary @m.eml`
 - `AgentRunWorkflow` (`worker.ts`: `export class AgentRunWorkflow extends createAgentRunWorkflow(kit) {}`
   — a CLASS, never `export const`, or the generated binding is `any`; the factory is
-  `apps/web/src/api/workflows/agent-run.ts`, building `kit.config` + `kit.platform` once per
+  `packages/kit-platform-cloudflare/src/agent-run.ts`, building `kit.config` + `kit.platform` once per
   `run()`): `run(event, step)` → `step.do('claim')` →
   `step.do('execute#N', { retries, timeout })` → `step.do('finish')`, with a round loop in between
   (below); each step wraps its body in
   `withStepDatabase(openDatabase, db => …)` (the app's `kit.database`) — ONE DB client per step, `close()` awaited in `finally`
-  (Hyperdrive or Neon is the pool). Bodies are plain functions in `services/agents/runtime.ts`; step return
+  (Hyperdrive or Neon is the pool). Bodies are plain functions in `packages/kit-agents/src/runtime/internal/runtime.ts`; step return
   values are small serialisable objects (`{ runId, status }`), never rows. Steps are idempotent because
   the `agent_runs` row is the claim (`UPDATE … WHERE status IN (queued,running) RETURNING`; a retry
   re-claims). Cancellation is cooperative, escalating to `instance.terminate()` on a second request.
   No `waitUntil` in a step — nudges go to the run's `platform.realtime` (built once per `run()`) and
   are collected and awaited by `createStepRealtime(hub, logger).settle()`, the
   tracer (`tracerFor(cfg, { store: databaseSpanStore(db) })`) is flushed at the end of `executeRun`
-  while the step's client is still open, and the `finish` step records the run's root span (D32)
+  while the step's client is still open, and the `finish` step records the run's root span
 - **Parking on a human is `step.waitForEvent` + `instance.sendEvent`** (issue #17), which is
   Cloudflare's documented pattern for it — "wait for human approval" is a named use case. Five rules,
   every one of which has a failure mode nothing else catches:
   - **An event TYPE may contain only `[A-Za-z0-9_-]`.** A `.` is rejected with
     `workflow.invalid_event_type`, and no fake validates the name — so `AGENT_RESUME_EVENT` would
-    first fail on a real approval, in production. `tests/config/agent-interrupts.test.ts` pins the
+    first fail on a real approval, in production. `packages/kit-contracts/tests/config/agent-interrupts.test.ts` pins the
     regex; keep that test.
   - **Every step name in the loop carries its round** (`execute#0`, `resume#0`, `expire#0`,
     `execute#1`…). The platform treats a step name as that step's identity and replays a repeated
@@ -204,7 +206,7 @@ turn was investigated and rejected (`docs/CONCEPTS.md` §9 Known gaps): steps do
     it. Those two are load-bearing, not defensive.
   - **`wrangler dev` loses every instance on restart**, which is the same case, so the restart path
     is exercised locally by stopping and starting the dev server with a run parked (`SETUP.md` §2.5).
-- `NotificationsHub` DO (`createNotificationsHub()` in `apps/web/src/platform/cloudflare/notifications-hub.ts`;
+- `NotificationsHub` DO (`createNotificationsHub()` in `packages/kit-platform-cloudflare/src/notifications-hub.ts`;
   `worker.ts` exports `class NotificationsHub extends createNotificationsHub<AppBindings>() {}` — a
   CLASS, never `export const`, which types the generated binding `any`): one per tenant
   (`idFromName(tenantId)`), **stateless** (no `ctx.storage`; its `[[migrations]]` is `new_sqlite_classes`, as Cloudflare
@@ -213,7 +215,7 @@ turn was investigated and rejected (`docs/CONCEPTS.md` §9 Known gaps): steps do
   `setInterval`. Publish via RPC — `broadcast(event)`, `broadcastToUser(userId, event)`,
   `broadcastToUsers(userIds, event)` → `{ delivered }`, `connectionCount()` → `{ count }` — never
   `fetch` dispatch; `fetch()` accepts ONLY the upgrade `accept(request, member)` forwards
-  (`platform/cloudflare/realtime.ts`, called by `routes/ws.ts`): a fresh request with the folder-private
+  (`packages/kit-platform-cloudflare/src/realtime.ts`, called by kit-core's `realtime/ws-router.ts`): a fresh request with the folder-private
   `HUB_HEADERS` identity, safe because the object is reachable solely via the binding. Kit code
   reaches it only as `platform.realtime` (`RealtimeHub`: sends, `closeSockets`, `accept`), which
   `cloudflarePlatform` builds per invocation. The class is exported from `src/worker.ts`, never
@@ -248,7 +250,7 @@ MCP path in the adapter) or a thin adapter of our own over `drizzle-cube/server`
 dependency to `src/api`, compare `gzip -c dist/api/worker.js | wc -c` before and after — **the delta
 is the thing to look at, not the absolute.**
 
-## Plugins and the tomls (D31)
+## Plugins and the tomls
 
 **A plugin never edits a wrangler toml; `pnpm provision cloudflare <env>` does it for you, from the
 plugin's own `plugin.json`** (the one thing `pnpm plugin add` writes itself is the `publicSites`
@@ -274,17 +276,17 @@ instances against the other environment's database, with nothing erroring — so
 `-staging` exactly as `<app>-agent-run-staging` does. A Durable Object binding has no
 account-scoped name at all and is byte-identical in both files. `binding` and `class_name` stay
 identical everywhere, because no application code — a plugin's included — is environment-aware. The
-naming rule lives in ONE place, `scripts/provision/plugin-resources.ts`, and it is a wire format:
+naming rule lives in ONE place, `packages/kit-tools/src/provision/internal/plugin-resources.ts`, and it is a wire format:
 rename a resource and the next provision run creates a second one beside the live one and points
 the toml at it.
 
-**A class binding is only writable because of the sixth barrel** (D31). `class_name` resolves
+**A class binding is only writable because of the sixth barrel**. `class_name` resolves
 against the named exports of `src/worker.ts` and nowhere else, so before
 `apps/web/src/plugins/worker-exports.ts` existed, writing either block would have produced a toml
 pointing at a class nothing exported — and `wrangler deploy` refuses the whole script for that.
 `d1`, `vectorize` and `analytics_engine` have no equivalent mechanism and stay refused BY NAME.
 `hyperdrive` is refused for a different reason — the host owns the one database (and may not use
-Hyperdrive at all, D35), and asking for a second is a design conversation rather than a flag.
+Hyperdrive at all), and asking for a second is a design conversation rather than a flag.
 
 **A `[[migrations]]` tag is append-only and host-owned**, which is the same rule the SQL migrations
 follow and for the same reason: it is the record of what this Worker has already told Cloudflare.
@@ -311,9 +313,9 @@ the check `tsc` cannot do — run it before pushing a new dependency.
 the database from `.dev.vars` (`DATABASE_DRIVER=postgres` + `DATABASE_URL`, or `neon` +
 `NEON_LOCAL_PROXY` after `pnpm dev:db:up --neon`; a copy with a `[[hyperdrive]]` block also gets its
 `localConnectionString`). **Start and stop the stack through the scripts, never by
-killing a pid**: `pnpm dev` runs `scripts/dev-server.mjs --preflight` first (clears this repo's
+killing a pid**: `pnpm dev` runs `packages/kit-tools/bin/dev-server.mjs --preflight` first (clears this repo's
 leftovers, then refuses to start — exit 1, naming the pid — if anything else holds :3000/:3001,
-or `DEV_UI_PORT`/`DEV_API_PORT` when set in the shell or `.dev.vars` — `scripts/lib/dev-ports.mjs`
+or `DEV_UI_PORT`/`DEV_API_PORT` when set in the shell or `.dev.vars` — `packages/kit-tools/src/setup/dev-ports.mjs`
 is the one reader, and `APP_URL` must follow the UI port by hand because the Worker cannot read the
 shell; outside production CORS/CSRF also allow the loopback twin of `APP_URL` and of the request's
 own loopback origin, so nothing else changes),
@@ -345,10 +347,10 @@ curl "http://localhost:3001/cdn-cgi/local/scheduled?cron=15+*+*+*+*"    # the an
 # call from the running worker is delivered locally: invite someone (POST /api/invitations from the
 # People page) and watch the same terminal print `queue: processing jobs batch` → `[email:dev] …
 # Link: <accept url>` → `jobs: done`. For deterministic runs call `processJobsBatch` from a test with
-# a hand-built batch, `platform: testPlatform(env)` and `contracts` (tests/api/jobs-consumer.test.ts).
+# a hand-built batch, `platform: testPlatform(env)` and `contracts` (packages/kit-core/tests/api/jobs-consumer.test.ts).
 # Durable Object: the /ws upgrade (101) only works under wrangler dev / deployed — Node's fetch
-# rejects status 101, so tests/api/notifications-hub.test.ts covers the RPC methods and the 400
-# guards with a fake DurableObjectState, and tests/api/ws.test.ts stops at the forwarded request
+# rejects status 101, so packages/kit-platform-cloudflare/tests/api/notifications-hub.test.ts covers the RPC methods and the 400
+# guards with a fake DurableObjectState, and packages/kit-core/tests/api/ws.test.ts stops at the forwarded request
 # (the bindings stub answers 501). Open the UI against :3001 and look for the green header dot.
 # R2: `wrangler dev` emulates the FILES bucket locally (state under .wrangler/); nothing to create.
 # Workflows: `wrangler dev` runs AgentRunWorkflow instances locally — POST /api/agents/runs from the
@@ -359,21 +361,21 @@ pnpm --filter @rocketflare/web exec wrangler workflows instances describe rocket
 # real). Tests never touch it — `RecordingAi` answers deterministic vectors (.claude/rules/kit/testing.md).
 # Offline switch: `DEV_WORKERS_AI=off` in .dev.vars (`pnpm bootstrap --offline`; `--online` sets `on`).
 # Every local wrangler dev launch then runs from apps/web/.wrangler.offline.toml, a git-ignored copy of
-# wrangler.toml without [ai] (scripts/lib/dev-ai.mjs). The tracked tomls and worker-configuration.d.ts
+# wrangler.toml without [ai] (packages/kit-tools/src/setup/dev-ai.mjs). The tracked tomls and worker-configuration.d.ts
 # never change for it — never comment the [ai] block out to go offline.
 ```
 
 `pnpm --filter @rocketflare/web exec wrangler tail [-c wrangler.staging.toml]` streams deployed logs; `[observability.logs]` is on.
 
-## Provisioning (`apps/web/scripts/provision.ts`, `scripts/cf-provision.sh`)
+## Provisioning (`packages/kit-tools/bin/provision.ts`, `packages/kit-tools/bin/cf-provision.sh`)
 
 The tomls are patched at the **string level only**: `wrangler --update-config` refuses the
 commented TOML the kit ships and re-serialising through a TOML library drops every comment, so
-`scripts/provision/patch-toml.ts` (anchored regexes, every other byte preserved, idempotent, a
+`packages/kit-tools/src/provision/patch-toml.ts` (anchored regexes, every other byte preserved, idempotent, a
 different existing id refused unless `--force`) is the one writer of ids, `APP_URL`, `EMAIL_FROM`,
 the `routes` line and the database driver (`DATABASE_DRIVER` plus the `[[hyperdrive]]` block, added
 under `postgres` and removed under `neon`, in BOTH tomls — `pnpm provision cloudflare <env> --driver
-neon|postgres`, D35) — `cf-provision.sh --apply` calls it; nobody hand-types an id. (The only other
+neon|postgres`) — `cf-provision.sh --apply` calls it; nobody hand-types an id. (The only other
 programmatic toml writer is `toggleAiBlock`, same byte-preserving rule: the bootstrap uses it only to
 restore an `[ai]` block an older release commented out, and `dev-ai.mjs` to write the git-ignored
 offline copy.) Worker secrets go in
@@ -382,5 +384,5 @@ over stdin (`wrangler secret put NAME` reads stdin when it is not a TTY — neve
 and `deploy`; `--rotate` re-puts it where `postgres` updates the Hyperdrive config); the vendor tokens are read from the environment first, then `apps/web/.provision.env`
 (git-ignored, 0600, written by `pnpm provision tokens` — TTY only, hidden input, verified per vendor —
 never `.dev.vars`, which `wrangler dev` loads into the Worker); every printed line passes the
-ONE `redact()` in `scripts/provision/redact.ts` (connection strings, `re_*`, `napi_*`, bearer tokens,
+ONE `redact()` in `packages/kit-tools/src/provision/redact.ts` (connection strings, `re_*`, `napi_*`, bearer tokens,
 40+ hex — the 32-hex resource ids stay readable on purpose).

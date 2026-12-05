@@ -157,7 +157,8 @@ Ask anyway. If the answer is **off**, write `"ai": "off"`, and add a Stage 1 "Do
 demonstration screens (Chat, Agents, Knowledge, Search) are hidden" (from everyone, unless they
 want them kept for some roles). The kit doesn't yet have one switch for
 this. Hiding them takes a small guard over the nav and routes, and the design should say so.
-Deleting the AI layer isn't recommended: every later kit upgrade would then diverge.
+Chat and the knowledge base can also leave the app whole, with `pnpm examples remove feature-chat`
+and `feature-knowledge` (`docs/ADAPTING.md` §2); the design says which, and in which stage.
 
 If **on**, ask what the AI does for them, and in which stage. A vague "AI everywhere" becomes fog.
 

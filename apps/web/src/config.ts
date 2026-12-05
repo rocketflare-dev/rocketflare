@@ -9,13 +9,14 @@
  * Only vars and secrets live here; bindings (HYPERDRIVE, RATE_LIMIT_KV, ASSETS, ...) stay on
  * `c.env`. The type this composition parses to is registered for kit code in `src/env.ts`.
  */
+
+import { agentsConfig } from '@rocketflare/kit-agents/config'
+import { aiConfig } from '@rocketflare/kit-ai/config'
+import { coreConfig } from '@rocketflare/kit-core/config'
+import { buildConfig, type ConfigOf, configSlice } from '@rocketflare/kit-core/config/build'
+import { mcpConfig } from '@rocketflare/kit-mcp/config'
 import { contracts, sharedUnits } from '@rocketflare/shared/units'
-import { agentsConfig } from './api/services/agents/config'
-import { aiConfig } from './api/services/ai/config'
-import { mcpConfig } from './api/services/mcp/config'
 import { BRAND } from './brand'
-import { buildConfig, type ConfigOf, configSlice } from './kit-config/build'
-import { coreConfig } from './kit-config/core'
 
 /** This app's own vars, typed: add a key with its schema, and a `refine` for checks across keys. */
 const appConfig = configSlice({})
@@ -45,7 +46,6 @@ export const { schema: configSchema, loadConfig } = buildConfig({
 /** The config this composition parses to (registered as kit code's `AppConfig` in `src/env.ts`). */
 export type ComposedConfig = ConfigOf<typeof slices>
 
-export { ConfigError } from './kit-config/build'
 export {
   type AppEnvName,
   configuredOAuthProviders,
@@ -59,5 +59,6 @@ export {
   type OAuthProviderName,
   oauthRedirectUri,
   r2SigningCredentials,
-} from './kit-config/core'
-export type { AppConfig } from './kit-config/registry'
+} from '@rocketflare/kit-core/config'
+export { ConfigError } from '@rocketflare/kit-core/config/build'
+export type { AppConfig } from '@rocketflare/kit-core/config/registry'

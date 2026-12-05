@@ -1,23 +1,23 @@
-import { brandingSchema } from '@rocketflare/shared/branding'
-import { ERROR_CODES } from '@rocketflare/shared/errors'
+import { brandingSchema } from '@rocketflare/kit-contracts/branding'
+import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
+import { apiPrefixes } from '@rocketflare/kit-core/http/api-prefixes'
+import { allowedOrigins, DEV_ORIGINS } from '@rocketflare/kit-core/http/middleware/cors'
+import { SESSION_COOKIE_NAME } from '@rocketflare/kit-core/identity/sessions/cookies'
+import { createTestEnv } from '@rocketflare/kit-testkit/fixtures/bindings'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { describe, expect, it } from 'vitest'
-import { SESSION_COOKIE_NAME } from '@/api/auth/cookies'
-import { allowedOrigins, DEV_ORIGINS } from '@/api/middleware/cors'
-import { apiPrefixes } from '@/api/utils/routes/api-prefixes'
 import type { AppConfig } from '@/config'
-import { testHost } from '../helpers/entry-points'
-import { json, request } from '../helpers/request'
-import { createTestEnv } from '../mocks/bindings'
 
 describe('GET /api/health', () => {
-  it('returns ok with version and env', async () => {
+  it("returns ok with version and env, and the app's name as its env sets it", async () => {
     const res = await request('/api/health')
     expect(res.status).toBe(200)
     expect(await json(res)).toEqual({
       status: 'ok',
       version: 'test',
       env: 'development',
-      name: 'Rocketflare Test',
+      name: createTestEnv().APP_NAME,
     })
     expect(res.headers.get('X-Content-Type-Options')).toBe('nosniff')
     expect(res.headers.get('X-Request-Id')).toBeTruthy()
@@ -170,7 +170,7 @@ describe('CORS', () => {
     expect(res.headers.get('Access-Control-Allow-Origin')).toBeNull()
   })
 
-  // DEV_UI_PORT / DEV_API_PORT (scripts/lib/dev-ports.mjs): only APP_URL follows the UI port, the
+  // DEV_UI_PORT / DEV_API_PORT (packages/kit-tools/src/setup/dev-ports.mjs): only APP_URL follows the UI port, the
   // Worker never sees the shell — so the allow-list is derived from APP_URL and the request.
   it('allows a custom dev UI port from APP_URL, and its 127.0.0.1 twin', async () => {
     const env = createTestEnv({ APP_URL: 'http://localhost:5199' })

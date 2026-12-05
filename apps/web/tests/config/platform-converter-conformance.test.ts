@@ -5,15 +5,16 @@
  * (`RecordingConverter`). Both fakes read any bytes as text, so a document is its text typed as
  * the content type.
  */
+
+import type { DocumentConverter } from '@rocketflare/kit-core/platform/types'
+import { cloudflarePlatform } from '@rocketflare/kit-platform-cloudflare/platform'
+import { createTestEnv, RecordingAi, stubs } from '@rocketflare/kit-testkit/fixtures/bindings'
+import { RecordingConverter } from '@rocketflare/kit-testkit/unit'
 import {
   type ConverterImplementation,
   describeConverter,
 } from '@testkit/conformance/platform/converter'
 import { loadConfig } from '@/config'
-import { cloudflarePlatform } from '@/platform/cloudflare/platform'
-import type { DocumentConverter } from '@/platform/types'
-import { createTestEnv, RecordingAi, stubs } from '../mocks/bindings'
-import { RecordingConverter } from '../mocks/models'
 
 const document = (contentType: string, text: string) => new Blob([text], { type: contentType })
 

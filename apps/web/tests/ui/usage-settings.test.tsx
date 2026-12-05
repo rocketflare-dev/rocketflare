@@ -4,9 +4,10 @@
  * per-(provider, model, feature) rows; switching the preset re-queries a shorter window; an empty
  * period shows the empty state.
  */
+
+import { usageWindow } from '@rocketflare/kit-ui/hooks/useAiUsage'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { usageWindow } from '@/ui/hooks/useAiUsage'
 import UsageSettings from '@/ui/pages/settings/Usage'
 import { makeSession, renderWithProviders, stubFetch } from './helpers/renderWithProviders'
 

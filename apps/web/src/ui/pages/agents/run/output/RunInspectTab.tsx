@@ -7,11 +7,11 @@
  */
 
 import { ExclamationTriangleIcon } from '@heroicons/react/24/outline'
+import { Row, Section } from '@rocketflare/kit-ui/components/chat/StatRows'
+import { EmptyState, SkeletonRows } from '@rocketflare/kit-ui/components/shared'
+import { useAgentRunTimeline } from '@rocketflare/kit-ui/hooks/useAgents'
 import type { AgentTimelineEntry } from '@rocketflare/shared/ai/agent-timeline'
 import { Link } from 'react-router'
-import { Row, Section } from '@/ui/components/ai/StatRows'
-import { EmptyState, SkeletonRows } from '@/ui/components/shared'
-import { useAgentRunTimeline } from '@/ui/hooks/useAgents'
 
 const usd = (n: number) => `$${n.toFixed(n < 1 ? 4 : 2)}`
 

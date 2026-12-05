@@ -1,73 +1,51 @@
 ---
 name: rf-upgrade
-description: Port later Rocketflare kit releases into this app — fetches the kit, translates its diff into your names, skips everything belonging to parts you deleted, and walks the manual decisions. Use when someone asks to upgrade Rocketflare, pull in kit improvements, or check what is new in the kit.
+description: Take a later Rocketflare kit release into this app — plans it with `pnpm kit:upgrade` (sealed packages replaced, patches re-applied, untouched scaffold replaced, everything the app changed left alone with the kit's diff), walks the report and its refusals with the person, applies it, and carries the diffs over by hand. Use when someone asks to upgrade Rocketflare, pull in kit improvements, check what is new in the kit, or acts on the update check's message.
 argument-hint: "[--to <version>]"
 ---
 
-# /rf-upgrade — bring the kit's later work into this app
+# /rf-upgrade — take a later kit release
 
-This app was copied from the kit and detached, so there is no upstream to merge. What there is:
-`.rocketflare.json` (where the copy came from, and which replaceable surfaces it still has) and
-the kit's release notes (what each release did and how to port it). `pnpm kit:upgrade` turns those
-into a translated, filtered patch. You apply it, resolve the rejects, and make the calls it
-deliberately refuses to make.
+The app has two kinds of kit code (`docs/CONCEPTS.md` §13). **Sealed packages**
+(`packages/kit-*`) are the kit's: an upgrade replaces them whole. The **scaffold** is the app's: an
+upgrade replaces a scaffold file only while the app has not changed it, and otherwise leaves it
+alone and writes the kit's diff beside a report. **Nothing is ever merged.** Your job: plan, read
+the report with the person, apply, and carry the diffs over by hand where they want them.
 
-**Where the notes are:** `.upgrade/work/<version>/notes/X.Y.Z.md` (and embedded in that dir's
-`plan.md`) — the path the report's `Release notes` lines print. **Not** this app's
-`docs/upgrades/`: a note newer than the copy is not there until `--apply` writes it, so reading it
-from there before the apply fails with "file does not exist".
-
-**The rule that matters most:** a surface this app deleted is never recreated. The script drops
-those files before you see them. If you find yourself typing out a file the plan called
-`skipped-surface-absent`, stop — you are about to break someone's app.
-
-**Often you arrive here from the update check.** In a copy, a `SessionStart` hook
-(`scripts/kit-update-check.mjs`) tells Claude once per session when `kit.repo` has a newer release
-than `kit.version`, with each release's one-line summary. That message is a pointer, not a plan: start at
-step 1 as usual. Silence it with `ROCKETFLARE_UPDATE_CHECK=0`; force a re-check by deleting
-`.claude/kit-update-check.json` (it caches the answer for a day).
+**Often you arrive here from the update check.** A `SessionStart` hook
+(`packages/kit-tools/bin/update-check.mjs`) tells Claude once per session that `kit.repo` has a
+newer release, with each release's one-line summary. It is a pointer, not a plan: start at step 1.
+`ROCKETFLARE_UPDATE_CHECK=0` silences it; deleting `.claude/kit-update-check.json` forces a
+re-check (it caches a day).
 
 ## 1. Check the ground
 
 ```
-git status --short && node -e "const m=require('./.rocketflare.json');console.log(m.kit.name,m.kit.version,m.kit.commit??'(no commit)')"
+git status --short
+node -e "const m=require('./.rocketflare.json');console.log(m.kit.version, m.kit.commit, Object.keys(m.ownership??{}).join(' ')||'(owns nothing)')"
+pnpm kit:verify
 pnpm plugin list
 ```
 
-Expect a clean tree, a kit name, version and commit, and either `No plugins installed.` or one line
-per installed plugin. **Say which plugins are installed before you plan** — a plugin has its own
-repository and its own release chain, the kit diff never touches a byte one owns, and each is a
-separate `pnpm plugin upgrade` AFTER this (step 6) — except a **vendored** one (`example-feature`,
-`source.repo` the kit's own with no subdirectory), whose files this upgrade ports like core. A dirty
-tree is fine for the plan (step 2); before `--apply` ask them to commit or stash — the upgrade
-should be one reviewable diff, and `--apply` refuses a dirty tree. **No `.rocketflare.json`:** this copy predates the
-upgrade path. Find the commit it started from and stamp it, then continue:
+Expect a clean tree, the kit version, what the app owns, `kit:verify: clean`, and the installed
+plugins. Tell the person all four before planning.
 
-```
-git log --format=%B -1 $(git rev-list --max-parents=0 HEAD)   # look for a `Kit commit:` trailer
-pnpm kit:upgrade --adopt <commit-or-tag>
-```
-
-No trailer either? Ask which kit version they copied and use that tag. Do not guess.
-
-**A copy below 0.44.0 goes to 0.44.1 first.** Before 0.44.0 the copy's own upgrader plans every
-jump, with no 3-way merge, an older name map and the vendored plugin skipped, and nothing from the
-target release can change that. If `kit.version` is older than 0.44.0 (or
-`grep -c UPGRADE_ROOT_ENV scripts/upgrade.mjs` prints 0), run
-`pnpm kit:upgrade --to 0.44.1 --apply`, finish and commit that release as usual, and only then
-plan the later ones. From 0.44.1 on, the target's upgrader takes over, and the next jump repairs
-what the old one left (the vendored plugin, the kit's website links). Check this BEFORE the first
-plan: an old upgrader plans the far jump without complaint, and the stop is otherwise only in a
-later release's note. In the 0.44.1 hop, look for the kit's own URLs rewritten into the app's
-domain in live code as well as docs — `PLUGIN_CATALOGUE_URL` in `scripts/lib/plugin-lib.mjs` is
-the usual one — and put them back (`rocketflare.dev/...`); the next hop repairs any you miss. A
-current upgrader refuses a jump across the stop with `error: a copy on X goes to 0.44.1 first`.
-
-**A copy on 0.x never upgrades to 1.0.0 or later: it replants** (`/rf-replant`; until that skill
-ships, §18 "Replant: how an existing copy crosses" of the kit's `docs/plans/hybrid-kit-1-0.md`).
-`kit:upgrade` refuses the crossing (`error: X is reached by replanting`), `--force` included,
-and with no `--to` it plans the newest 0.x release instead. Do not try to port 1.0 note by note;
-take the 0.x fixes, and tell the person a replant is a separate piece of work they start.
+- **Below 1.0.0** (`kit.version` 0.x): stop. A 0.x app does not upgrade to 1.0: it **replants**
+  (a new 1.0 app, the old app's own code carried in). The app's own `pnpm kit:upgrade --to 1.0.0`
+  refuses the crossing whatever the flags and prints the replant's commands with this app's paths
+  filled in: show the person those lines as printed (a checkout of the kit at 1.0.0, then its
+  `/rf-replant`), and do not try to port 1.0 by hand. With no `--to` it offers the newest 0.x
+  release, which the app may still take.
+- **No `.rocketflare.lock.json`**: the app was not born from a 1.x release, and `kit:upgrade`
+  refuses. Same answer as 0.x.
+- **A dirty tree**: ask them to commit or stash first. The undo of an upgrade is git, so
+  `kit:upgrade` refuses a dirty tree, even to plan.
+- **`kit:verify` exits 1**: a sealed file differs and the app has not recorded why. Read its report
+  with the person: undo the edit, or record it with `pnpm kit:own` (`docs/CONCEPTS.md` §13.3).
+  `kit:upgrade` refuses until it is clean.
+- **Plugins** have their own repositories and releases: each is a separate
+  `pnpm plugin upgrade <id>` after this (step 6). The vendored reference plugin `example-feature`
+  is scaffold and moves with the kit.
 
 ## 2. Plan
 
@@ -75,261 +53,204 @@ take the 0.x fixes, and tell the person a replant is a separate piece of work th
 pnpm kit:upgrade $ARGUMENTS
 ```
 
-Expect six `✔ n/6` lines and a report. A line `upgrader <version>'s, not this copy's` after
-`1/6` is normal: the target release's own upgrader (extracted into `.upgrade/tool/`) is planning
-the jump, so every upgrader fix up to that release applies, and it carries on from `2/6`.
-`note: …predates the hand-over` means the target's upgrader is older than the hand-over (before
-0.44.0): this copy's plans it, and an upgrader bug fixed in between can still show in the plan.
-Read `.upgrade/work/<version>/plan.md` — it embeds every
-release note in range, and each is also at the `.upgrade/work/<version>/notes/X.Y.Z.md` path the
-report prints. Then tell them, in
-three or four lines: which versions they are crossing, what each release note says it did, how many
-files apply cleanly, and what has been skipped **and why**. A large `skipped-locally-deleted` or
-`skipped-surface-absent` count is the normal, healthy case for an app that followed
-`docs/ADAPTING.md` §2 — say so rather than reporting it as a problem.
+With no `--to` it plans the newest release. It writes only under `.upgrade/` (git-ignored): the
+kit's mirror, both releases' trees, the diffs, and the report, `.upgrade/<version>/report.md` (and
+`report.json`, the same in a fixed shape). Exit 0 is a plan, 1 a refusal, 2 a usage error.
 
-Two plugin things can appear here — one a class, one an annotation — and neither is a problem to
-route around:
+**The hand-over.** The app's `kit:upgrade` checks the ground, fetches the target and checks it
+whole, then prints `Handing over to release <version>'s own upgrader, commit <sha> of <kit.repo>`:
+from there the **target release's code** runs on this machine and makes the plan (and, with
+`--apply`, the writes). Releases are not signed (signing is planned with the long-term-support
+versions): the check proves the download whole against its own `release.json`, not who published
+it. Tell the person the commit, and that the plan they are about to read was made by that code.
 
-- **`skipped-plugin-owned`** (a class) — files an installed plugin owns. The script drops them because the
-  plugin's own repository is what moves them, so the count is health, exactly like the other skips.
-  The report names the plugins and says to run `pnpm plugin upgrade <id>` after this. A vendored
-  plugin is never in this class: its files are `modified` / `added` like core.
-- **`touches-plugin-registry`** (an annotation on an otherwise ordinary `modified` file, listed as
-  `<path> — <plugin ids>`) — the kit changed a file an installed plugin also writes a line into. The six barrels are shared, so the kit CAN move ground under a plugin. **Apply the kit
-  change, then check the plugin's line survived it** (`pnpm plugin check` is the fastest proof).
-- **`local-edit`** (an annotation, listed as `<path> — <kind>: <reason>`) — the kit changed a file
-  this copy recorded a reason for in `.rocketflare.json` `localEdits` (the guard asks for one when
-  a session changes kit core). **Show the user that reason beside the hunk** before deciding it:
-  it is why their line differs, and usually decides whether theirs or the kit's wins. For a
-  `kind: "fix"` entry, check whether this release carries the same fix (the note, the kit's
-  hunk): if it does, take the kit side and **delete the entry**; if it does not, keep both.
+**A refusal** prints `kit:upgrade: refused: <reason>`, the ways out, and `Nothing was written.`
+Exit 1. These are every refusal the code can print, in the order it checks, each with its way out.
+Never work around one by editing a record, the lock, `release.json` or a `.patch` file by hand.
 
-Agent guidance has one owner per file (`docs/CONCEPTS.md` §13), and two classes say so:
+*Before the fetch* (the app's own upgrader, `upgrade-run.mjs`):
 
-- **`replaced`** — a kit-owned guidance file (`KIT.md`, `.claude/rules/kit/`, an `rf-*` skill, a
-  kit document such as `docs/CONCEPTS.md`): written whole from the target release, never patched,
-  so it never rejects. Any text this copy had written into it is moved first — to the `CLAUDE.md`
-  beside a `KIT.md`, `.claude/rules/app/<name>.md`, or `docs/app/<name>` — and the report says so
-  (`moved N block(s) … from X to Y`). Text that resembles a kit line but differs lands there inside
-  an HTML comment: read it with the user, keep what is still true as the app's own sentence above
-  it, and delete the comment.
-- **`guidance-split`** — the release that splits guidance: a `CLAUDE.md` becomes the app's file
-  (`@KIT.md` plus this copy's own text), and a rule at its old path moves to `.claude/rules/kit/`,
-  its own text to `.claude/rules/app/`. Everything written is under `.upgrade/work/<version>/guidance/`
-  and the copy's files as they were under `guidance-was/`, to compare before committing.
+| Refusal | What to do |
+| --- | --- |
+| `.rocketflare.json is missing or unreadable` | restore it from git (`git checkout -- .rocketflare.json`) |
+| `.rocketflare.json is format N, newer than this kit-tools reads`, or `` `format` must be a whole number `` | the record was written by a later kit-tools than the app has: a half-undone upgrade. Restore `.rocketflare.json`, the lock and `packages/` from one commit (`git checkout <commit> -- …`); never edit the number |
+| `this is the kit repository (… app is null)` | nothing to upgrade: run it in an app |
+| `` `kit.version` is not a release `` | restore `.rocketflare.json` from git: the upgrade writes `kit` |
+| `this app is on 0.x; an app below 1.0.0 replants` | step 1: a 0.x app replants |
+| `.rocketflare.lock.json is missing` | the app was not born from 1.x: step 1. A copy renamed with `--skip-install` writes it once with `node packages/kit-tools/bin/rename.mjs --lock` |
+| `.rocketflare.lock.json` cannot be read, has no format, is a newer format, or names a hash other than sha256 | restore it from git; a newer format means a half-undone upgrade (as above) |
+| `<root> is not a git checkout` | upgrade inside the app's git checkout: git is the undo |
+| `the git tree is not clean` | commit or stash (`git stash -u`), run again |
+| `.upgrade/ is not ignored by git` | add `.upgrade/` to `.gitignore`, commit, run again |
+| `` `ownership` or `overrides` is malformed `` | fix the record it names (`docs/CONCEPTS.md` §13.3); never guess |
+| `kit-tools is ejected` | the app owns its upgrader. `pnpm kit:own kit-tools release --apply` gives it back if it is still the release's; otherwise upgrade by hand from the porting notes |
+| `` `pnpm kit:verify` cannot verify this tree `` | verify's report above it says why: line endings git rewrote (run the command it prints), no `release.json`, a newer format, or a malformed record |
+| `a sealed package differs from its release and the app does not own the difference` | verify's report above it names each file: undo it, or record it with `pnpm kit:own`. It counts an ignored file inside a package, an edited `release.json` (the kit's, or an installed plugin's: `manifest-changed`, `unknown-plugin`), and a patch with a part outside its package or a rename (re-save it: `pnpm kit:own <package> patch --save`) |
+| `` `kit.repo` is not set `` | set it to the kit's repository, or a mirror of it that carries the release tags |
+| `cannot read the kit's repository …: cannot clone` / `cannot reach` | the network or credentials (`git ls-remote <kit.repo>` shows which); a cached mirror is used when a fetch fails |
+| `… .upgrade/kit.git points at <url>, not <kit.repo> — delete it and re-run` | `kit.repo` changed: `rm -rf .upgrade/kit.git`, run again |
+| `no cached mirror … and --no-fetch was given` | run without `--no-fetch` once |
+| `<repo> has no release tags` / `has no release X.Y.Z (newest: …)` | pick a release it names; check `kit.repo` (a mirror must carry the tags) |
+| `X.Y.Z is older than this app's …` | pick a later release |
+| `release X.Y.Z's tag moved` | a release tag never moves: ask the kit's maintainers which commit is the release. Only if the move is theirs and meant: `rm -rf .upgrade/kit.git`, run again |
+| `<repo> has neither the commit this app records nor the tag …` | `kit.repo` does not hold this app's own release (a mirror missing it): fix `kit.repo` or the mirror |
+| `release X.Y.Z's tree has paths that may not be written` (`..`, `.git`, absolute, a backslash or NUL, a submodule, an unknown git mode) | stop and tell the person: no kit release holds these; report it to the kit |
+| `release X.Y.Z does not match its own release.json` (a file missing, changed or extra, a digest, another version's manifest, two paths that differ only by case) | stop: the download is not what the release says it is |
+| `release X.Y.Z as fetched is not the release this app's lock records` | compare `git log` of `packages/kit-tools/release.json` and the lock; if the tag moved upstream, ask the kit's maintainers |
 
-An app-owned guidance file (`CLAUDE.md`, `.claude/rules/app/`, `docs/app/`) is
-`skipped-app-owned`: the kit never changes it, even when its stub changed.
+*At the hand-over:*
 
-Four more things can appear, and each is the upgrader doing its job:
+| Refusal | What to do |
+| --- | --- |
+| `the app's patch to kit-tools does not apply to the release's kit-tools` (a hunk, or a part outside `packages/kit-tools/`) | `pnpm kit:own kit-tools release --apply`, upgrade, then make the edit again and save the patch |
+| `release X.Y.Z has no packages/kit-tools/bin/upgrade.mjs` | not a 1.x release: stop |
+| `release X.Y.Z's upgrader did not run: …` | the reason follows (usually Node itself); fix it and run again |
+| `this upgrader is release A's, and was handed release B` | only when `KIT_UPGRADE_ROOT` is set by hand: unset it |
 
-- **a vendored-plugin file with `base: <version>`** in `plan.json` (reason "still the kit's
-  <version>") — an older upgrader skipped it, so it is ported from the release it really is to the
-  target, and a plugin file the kit added or deleted since is planned the same way;
-- **`repaired <path> — <domain>/<page> → rocketflare.dev/<page>`** after `--apply` — a link to the
-  kit's website (plugin catalogue, installer, security page) that an older name map rewrote into
-  this app's domain, put back;
-- **`formatted`** after `--apply` — the copy's Biome over what the run wrote, because the app's
-  names change line lengths and import order;
-- **a look file as `manual`** (`theme-tokens.css`, `theme.css`, `index.html`, `main.tsx`, and
-  `index.css` on the release that split the stylesheet, reason
-  "this app has its own look") — the copy's look differs from the kit's, so nothing restyles it hunk
-  by hunk. Its `merged/` copy already keeps the tokens, `[data-theme]` blocks, `theme-color` and
-  font imports as the app has them and takes only the non-look hunks; the `own-look` lines in the
-  report name the tokens the release added, derived from the app's palette into the merged
-  copies (or, failing contrast, left out — then `pnpm design:docs --add-missing-tokens` after
-  fixing the app's own pair). Check the merged copy still has the app's palette before taking it;
-  the kit's look is adopted only by `pnpm design:docs --adopt-default-look`, and only if the user asks.
+*The plan* (the target's upgrader; also written to `.upgrade/<version>/report.md` with a code):
 
-A `WARNING: this copy's scripts/upgrade.mjs still predates the hand-over` after `--apply` means
-its patch did not land: take the kit's file as the warning says before committing, or every later
-upgrade plans without the hand-over.
+| Refusal | What to do |
+| --- | --- |
+| `app`: the record or the lock again (as above), or `` `app` cannot be read `` | as above; `app` holds the names the rename used |
+| `release`: `a release manifest cannot be read` | stop: tell the person |
+| `ownership`: malformed | as above |
+| `plugin-clash`: `release X.Y.Z ships packages/plugin-<id>, the folder of the installed plugin <id>` | the release took over a plugin's folder name: stop, tell the person and the kit; `pnpm plugin remove <id>` first only if the person chooses to drop the plugin |
+| **`plugin-incompatible`**: `plugin <id> <version> uses kit members release X.Y.Z removed or changed incompatibly` | each line under it names a member and how it changed. Ask the person which: (1) `pnpm plugin upgrade <id>` to a plugin release that fits, then run again; (2) `pnpm kit:own plugin-<id> eject --reason "…" --apply` (the app keeps it fitting); (3) `pnpm plugin remove <id>`; (4) stay on this release. A `warning: <id>: … carries no API table` line is not a refusal: the release could not be compared; say so to the person and go on |
+| `case-rename`: `release X.Y.Z renames files by case only` | stay on this release and tell the kit: git on macOS or Windows records such a rename as no change |
+| `owned-package-removed`: `release X.Y.Z no longer ships <package>, and the app owns …` | `pnpm kit:own <piece> release --apply` for each piece it names (a copy-out keeps the app's copy), then upgrade |
+| **`patch-does-not-apply`**: `the patch patches/<package>.patch does not apply` | each line under it says why: a hunk whose lines the release changed or removed (`hunk n of m: the release changed or removed the lines it needs`, with its header and line), a part outside the package or a rename, a file the patch adds that the release now ships, a file it patches that the release no longer ships, or a patch that cannot be read. Three ways out; ask the person which: (1) `pnpm kit:own <package> release --apply` (the package is the release's again; with edits never saved, `--discard` drops them), upgrade, then make the edit again and `pnpm kit:own <package> patch --save --apply`; (2) `pnpm kit:own <package> eject --reason "…" --apply` (the package becomes the app's and the upgrade leaves it alone); (3) stay on this release |
+| `path`: `<path> passes through the symlink <dir>`, `needs <dir> to be a folder, and the app has a file there`, `is a folder in the app`, or a path rule (`..`, `.git`, absolute) | the app has a link, a file or a folder where the release writes: move or remove it in a commit of its own, then run again |
+| `path`: `<path> cannot be written: the folder <dir> is read-only` | make it writable (`chmod u+w <dir>`), run again |
+| `ignored-path`: `the release writes files this app's .gitignore ignores` | git would neither show nor undo them: add a `!<path>` line for each to `.gitignore`, commit, run again |
+| `the formatter is not installed (node_modules/.bin/biome)` (printed as `kit:upgrade: Error: …`) | `pnpm install`, run again |
 
-And one hard stop: **exit 6 — an installed plugin does not support the target kit version.** Its
-`requires.kit` range excludes it, and nothing is written. (A **vendored** plugin — `source.repo` is
-this kit's own repository — is exempt: the same release cut both, so its range describes the kit it
-shipped inside rather than a compatibility claim.) Do not reach for `--force` first. Put the
-three honest answers to the user and let them choose:
+*With `--apply`, before the first write:* `the git tree changed while the upgrade was planning`:
+something wrote into the tree during the run. Read `git status`, settle it, run again.
 
-1. **stay** on this kit version until the plugin ships a release that supports the next one;
-2. **`pnpm plugin remove <id>`** first — it takes that plugin's tables with it, so `--archive` is
-   the conversation to have before, not after;
-3. **`pnpm kit:upgrade --force`** with eyes open — the plugin is then running against a kit its
-   author never tested it on, and whatever breaks is yours to fix.
+A usage error (an unknown flag, `--to` that is not `X.Y.Z`) exits 2. A failure *after* the first
+write is not a refusal: the run stops, the report's "Where it got to" says how far it got, and the
+undo is git (step 3).
 
-If more than one release is in range, ask whether to go all the way or stop at one. Going one
-release at a time, committing each, is easier to review and easier to abandon.
+**Read the plan's report with the person.** Say in a few lines: which release, how many files it
+writes, and what is left for them. The sections that matter most:
 
-## 3. Apply, one release at a time
+- **Files that run code: read this section before you apply.** It comes first in the plan's
+  output and the report (and is `runsCode` in `report.json`); it is absent when the list is
+  empty. Each file there runs without the app importing it: `.claude/settings.json` hooks and the
+  scripts a hook or skill runs, `.mcp.json`, `.github/workflows/`, git hooks, the `scripts` of a
+  `package.json` (each changed command, old and new), pnpm's settings, tool configs, `scripts/`,
+  shell scripts, Dockerfiles and compose files, a wrangler toml's `[build]`. A file *replaced* or
+  *added* runs the release's content on its own trigger (an agent hook at the next session, a
+  workflow at the next push): open each with the person in `.upgrade/<version>/tree/` and say what
+  it will run. One *left alone* keeps the app's; its diff is the kit's change.
+
+- **Sealed packages replaced** and **Patches re-applied**. A hunk is never searched for: it
+  follows the release's own edits to the file, so lines the release added or removed above it move
+  it (the report gives the distance) and the patch is saved again against the new release. A hunk
+  whose lines the release itself changed or removed does not apply, and the upgrade refuses.
+- **Scaffold files replaced / added / removed**: files the app never changed. Nothing to do.
+- **Scaffold files the app changed (left alone)**, **the app's own since birth**, **the app
+  deleted**, **Ejected packages** and **Copied-out files whose original changed**: each names a
+  diff under `.upgrade/<version>/diffs/`. These are the person's decisions (step 4).
+- **New files skipped**: they belong to an example or a feature the app removed, or to an example
+  new in the release. Examples reach a fresh app only: never add one by hand unless asked.
+- **Dependencies**, **Database**, **Export changes** (public names the release added, removed or
+  changed: look for the removed and changed ones in the app's code), and **What a person must
+  do**: each release's porting-note steps, in order.
+
+If several releases are in range, ask whether to go all the way or one at a time. One at a time,
+each committed, is easier to review.
+
+## 3. Apply
 
 ```
 pnpm kit:upgrade --to <version> --apply
 ```
 
-Exit 0 means everything landed, **staged**: `--apply` `git add`s every file it wrote, so `git diff --cached` is the upgrade and the gate's `git ls-files` scanners
-see the new files. Add `--apply-deletes` only when the user agrees to drop the files the kit
-deleted (listed in the plan) — it `git rm`s them; without it they stay and the report says so.
-A file whose patch no longer applies is merged 3-way first (the old and new kit versions into
-the copy's file); a clean merge is applied and staged, and the report lists it as `merged`. Most
-rejects were only import order a formatter moved, and never reach you now.
-`--apply` never records the new version in `.rocketflare.json`, exit 0 or not: the manual files
-and the notes' steps below come first, and **`pnpm kit:upgrade --to <version> --continue`** is
-always the last step of a release.
-**Exit 4 means some hunks rejected or conflicted** — that is work remaining, not
-a failure. For each
-`*.rej` beside a file: read the reject, read the file, apply the intent by hand, delete the `.rej`.
-With `--3way` a conflicting file gets `<<<<<<<` / `>>>>>>>` blocks in place instead of a `.rej`:
-resolve each block. For a `manual` file (`package.json`, the tomls, `.dev.vars.example`) the
-plan's `merged/<path>` is a 3-way merge to start from — read it, never copy it over blind.
-A reject means the adopter's copy has diverged there; their version usually wins on anything they
-changed on purpose. When the last one is gone and the manual rows and decisions are done,
-**`pnpm kit:upgrade --to <version> --continue`** records the version, commit and history (it
-refuses while a `*.rej` or a conflict marker remains, and refuses a plan that no longer starts
-from what `.rocketflare.json` records — except a stamp an older upgrader's apply already wrote for
-this same plan, which it finishes instead). A file with
-rejects is left unstaged: `git add` each one you resolve. Never re-run
-`--apply` to finish: the tree is dirty, and the patch no longer applies to files it already patched.
+It checks the tree is still clean, writes every file, then runs `pnpm install`, the generators,
+`drizzle-kit generate` (a migration file when a table changed; it never connects to a database),
+`kit:verify --save`, the test tiers and `pnpm gate`, stopping at the first failure. `--no-gate`
+stops before the gate. It never commits.
 
-**Work each release note's `## How to apply`** (read it from `.upgrade/work/<version>/notes/`)
-**as a numbered list of self-contained steps**, top
-to bottom — a step never depends on a sentence elsewhere in the note, so do exactly what it says
-and do not go hunting for a referent. `## Conflicts to expect` is `path → what changed → what to
-do`, and `## Verify` is what you run at the end.
+**When a command fails**, the report's "Where it got to" names it, with a "To finish" line. Fix
+the cause (usually the app's own code against a changed public name), then run what it says.
+**To abandon the upgrade:** `git checkout -- . && git clean -fd && pnpm install`. Nothing outside
+the tree but the ignored `.upgrade/` was written, with one exception the undo line names once the
+gate ran: the gate's tests migrated this checkout's test database to the release's schema, and git
+does not undo that. Drop that database (`pnpm test` names it on its first lines) before the next
+upgrade or test run.
 
-**Crossing 0.45.0 with a look of their own** (its note's step 25: keep your token values, add the
-new token names). Do not write the ~17 tokens per theme by hand. Once the release that carries
-`--add-missing-tokens` is applied, run `pnpm design:docs --add-missing-tokens --kit-ref <version>`
-(the release just applied: before `--continue`, `.rocketflare.json` still records the old one): it writes every
-token of the look their blocks lack, derived from their palette and held to the contrast floors,
-changes none they have, and prints an `added …` line per token — show them those lines. Before
-that release is applied, their own `scripts/design-docs.mjs` is the older one; run the kit's
-script on the copy instead, from a checkout of the kit at that release (the upgrade's mirror gives
-one: `git clone -q --branch <version> .upgrade/kit.git <tmp>/kit`), then
-`node <tmp>/kit/scripts/design-docs.mjs --root . --from <tmp>/kit --add-missing-tokens`. Never
-run it without `--root`: it would work on the kit checkout, and refuses to. Exit 1 means a
-pair failing against a token of theirs already (`pnpm design:docs --contrast` lists them): ask
-before you change one. If they took the default look instead (`--adopt-default-look`), act on
-each `warning: … does not load` line it prints: add the `main.tsx` import and run the
-`pnpm --filter ./apps/web add …` it names, or the app renders in the fallback face.
+## 4. Carry over what the app wants
 
-Then the manual rows the report lists. `porting.md` beside this file has the per-area detail:
-migrations, the wrangler tomls, `.dev.vars.example`, `package.json`, registries. **Read it before
-touching any of them** — each has a way to get it wrong that is silent.
+Open each diff the report names with the person. `porting.md` beside this file has the detail for
+migrations, the wrangler tomls, `.dev.vars.example`, `package.json` and the unit lists: read it
+before touching any of them.
 
-**A `Manual decision — <id>` block** is a release's app-side step: the copy's own code must answer
-something the kit now requires. Walk it after the apply, before the gate:
+- **A scaffold file the app changed**: the kit's change between the two releases, in the app's
+  names. Carry over what applies, by hand. Never copy the kit's whole file over the app's.
+- **A copied-out file whose original changed**: the same, into the app's copy.
+- **An ejected package**: the kit's diff of the package. Port what the app wants; the package is
+  the app's.
+- **A file the app deleted**: usually nothing; say what the kit changed in case it matters.
+- **A kit guidance file the app changed** (a `KIT.md`, a kit rule or skill, a kit document): left
+  alone like any changed scaffold file. Better: move the app's own text into the app's file beside
+  it (`CLAUDE.md`, `.claude/rules/app/`, `docs/app/`) and restore the kit's file from the release
+  tree, `.upgrade/<version>/tree/`, so the next upgrade replaces it.
+- **`package.json`, the wrangler tomls, `.dev.vars.example`**: scaffold too. A new binding goes in
+  both tomls with its `<PLACEHOLDER>`, never a resource id (`pnpm provision cloudflare <env>`
+  fills it). A dependency the report lists goes into the `package.json` it names.
+- **The unit lists** (`src/kit.ts`, `src/app.ts` and its twins, the plugin barrels): never written
+  by the upgrade. If a porting note adds a kit unit, add the line by hand.
+
+Then the porting notes' steps ("What a person must do"), top to bottom: each step is
+self-contained.
+
+**Database.** Read the generated `apps/web/migrations/*_kit-<version>.sql` with the person, then:
 
 ```
-pnpm kit:upgrade --decide tool-egress        # writes .upgrade/decisions/tool-egress.json
+pnpm db:generate --check     # a scratch database: the journal applies cleanly
+pnpm db:migrate              # role, migrations, the kit's SQL supplements, grants
 ```
 
-For `tool-egress`, ask the person ONE plain question per tool, with the proposal and the line it
-rests on beside it: *"Can this tool send your data outside your organisation (to another
-service, email, webhook, or the internet)?"* A proposal is a reading of the handler, not an
-answer: "no proposal" means the read could not tell (a queue, a package it cannot see into), so
-ask without suggesting one, and never fill in `false` to get past it. Set each `answer` in the
-JSON to what they said, show them the whole list once, and on their one confirmation run
-`pnpm kit:upgrade --decide tool-egress --apply` — it writes `egress:` into every tool and formats
-the files. (On a terminal, the person can run `--decide tool-egress` themselves: it asks the same
-questions and confirms once.)
+Never edit a migration the upgrade did not write, and never touch `apps/web/migrations/meta/`.
 
-The decision asks only about app-owned code. A plugin with a repository of its own is listed
-apart ("Also without an `egress` answer, in plugins with a repository of their own"), because the
-gate fails on its tools too: upgrade it (`pnpm plugin upgrade <id>`) to a release that answers
-them. If the plugin is the person's own and no release answers them yet, ask whether to answer
-here, then run `--decide tool-egress --plugin <id>` and remind them to carry the answers into the
-plugin's repository. A plan (no `--apply`) leaves out tools in files the patch changes; only the
-read after `--apply` is the list to answer.
+## 5. The gate and the commit
 
-The decision reads handler tools only. Since `egress` became a required field of the `Tool` type
-itself, a TERMINAL tool (no handler) written as a plain `Tool` object, and any `Tool` literal in
-the copy's tests, fails `pnpm typecheck` instead: add `egress: false` to a terminal tool (nothing
-runs, so nothing can leave), and answer a test fixture from what its fake handler pretends to do.
+If `--no-gate` was used, or anything changed in step 4: `pnpm gate`. A failing
+`roles-table.test.ts` means the release changed a default cell the app's matrix inherits: run
+`pnpm web roles:table`, read the diff of `docs/roles-table.md` with the person (`docs/ROLES.md`),
+and commit it with the upgrade.
 
-## 4. Migrations, if the report named any
+Commit once per release: `Upgrade Rocketflare to <version>`. The upgrade already wrote
+`.rocketflare.json` (`kit`, `history`) and `.rocketflare.lock.json`: commit them with the rest.
 
-Never copy the kit's SQL. The schema change is already in the patch:
+## 6. Then each plugin, separately
+
+A plugin is not part of this upgrade. Once the kit's release is committed and green, hand off to
+`/rf-plugin`, once per installed plugin:
 
 ```
-pnpm db:generate          # writes YOUR migration, at YOUR index
-pnpm db:migrate
-```
-
-Then diff your generated file against `.upgrade/work/<version>/reference/apps/web/migrations/` and
-hand-port anything drizzle cannot derive from schema: data backfills, `CREATE EXTENSION`, triggers,
-`ALTER … USING`. The reason is in `porting.md` and it is the sharpest trap here.
-
-## 5. The gate
-
-```
-pnpm install && pnpm gate
-```
-
-Expect exit 0. A failing `tests/config/roles-table.test.ts` means the release changed a default
-cell your matrix inherits: run `pnpm web roles:table`, read the diff of `docs/roles-table.md` (a
-subject the kit added reaches every role, a narrowed or added one too: replace the cell in
-`apps/web/src/kit.ts` if it should not, `docs/ROLES.md`), and commit it with the upgrade. Then
-commit — one commit per kit release, message `Upgrade to kit <version>`, so the
-next upgrade can be read against it.
-
-## 6. Then upgrade each plugin — separately, and after the kit
-
-A plugin is not part of this diff and never was. Once the kit's release is committed and green,
-hand off to **`/rf-plugin`** (or do it directly) once per installed plugin:
-
-```
-pnpm plugin upgrade <id>            # the plan — read it, as with the kit
+pnpm plugin upgrade <id>             # the plan
 pnpm plugin upgrade <id> --apply
 ```
 
-Three things carry over from this skill unchanged: **exit 4 means rejects remain**, and the script
-deliberately withholds the new version stamp until they are resolved — then
-`pnpm plugin upgrade <id> --to <version> --continue` finishes it; **a migration is never
-copied** — `pnpm db:generate --name plugin-<id>-<version>` writes yours; and **a vendored plugin**
-(one whose `source.repo` is the kit's own repository) answers *"upgrade it with `pnpm kit:upgrade`"*
-and does nothing, because the kit release you just applied is what moved it. Two things that are
-new: the plugin's `requires` is **refreshed** from the manifest at the version being installed
-rather than frozen at first install (and checked BEFORE the patch applies), and the `coreEdits`
-lines an older release wrote into kit files are **reverted** (a release declaring any is refused:
-its dev wiring is the manifest's `dev` block, which the kit reads).
-
-Finish with `pnpm plugin check`, and **read its `warn:` lines rather than only its exit code**. A
-plugin that declares no `requires.pluginApi` — which is every plugin released before that field
-existed — is warned rather than failed on the newer rules, so a clean exit on one of those says
-less than it looks. `requires.pluginApi` is the version of the plugin CONTRACT
-(`docs/plugin-api.md`), a whole number, and is a different question from `requires.kit`: a kit
-release may move the kit without moving the surface a plugin compiles against, which is exactly why
-the two are not one field. If a kit upgrade raised `PLUGIN_API.current`, the plugins that declare
-the old number still install — only a rise in `minSupported` stops them, and the release note says
-so when that happens.
+The vendored `example-feature` answers "upgrade it with `pnpm kit:upgrade`" and does nothing.
+Finish with `pnpm plugin check`, and read its `warn:` lines, not only its exit code.
 
 ## 7. Hand back
 
-End the turn with `AskUserQuestion`, not a paragraph — the same as `/rf-adapt` does. The choices
-after an upgrade are: **run it** (`pnpm dev`), **upgrade the plugins** (step 6, via `/rf-plugin`),
-**do the next release** if more are in range, **review the diff** together, or **stop**.
+End the turn with `AskUserQuestion`: **run it** (`pnpm dev`), **upgrade the plugins** (step 6),
+**the next release** if more are in range, **review the diff** together, or **stop**.
 
 ## Rules
 
-- **Never recreate a file under an absent surface.** Not by hand, not "for completeness", not
-  because a test references it.
-- **Never copy a kit migration**, and never touch `apps/web/migrations/meta/`.
-- **Never write a resource id into a wrangler toml.** A new binding goes in with its
-  `<PLACEHOLDER>`; `pnpm provision cloudflare <env>` fills it.
-- **Never apply the kit's deletions** without asking — the adopter may have built on that file.
-- **Never hand-write a file a plugin owns**, and never resolve a `touches-plugin-registry` row by
-  deleting the plugin's barrel line. `pnpm plugin` owns those six files.
-- **Never `--force` past exit 6 without the user saying so**, in those words. It runs a plugin
-  against a kit version its author never tested it on.
-- **Never squash the releases into one commit.** The per-release commit is what makes the next
-  upgrade legible.
-- **Never edit `kit` or `history` in `.rocketflare.json` by hand.** The script writes them, last —
-  on `--continue`, once the rejects are resolved — and they are what the next
-  upgrade starts from (a version is changed by hand only through `--adopt`). The rest of the file
-  is this app's own configuration, which `kit:upgrade` never ports, so edit it by hand exactly when
-  a porting note's step says to: `surfaces` (a new surface, or new paths on one), `manual`,
-  `neverPort`, `kitOnlyScripts`, `guard`, `defaultPlugins`. And `localEdits`: drop a `fix` entry the
-  release made redundant, and update the reason of any entry whose hunk you re-decided. Keep it
-  valid JSON (`pnpm lint:fix` formats it) and stage it with the upgrade.
-- `rm -rf .upgrade` is always safe — it is a cache.
+- **Never carry a diff over without the person.** A changed scaffold file is theirs; the diff is a
+  suggestion.
+- **Never edit a sealed package, `release.json`, the lock or a `.patch` file by hand.** Use
+  `pnpm kit:own`; the guard refuses the rest.
+- **Never edit `kit` or `history` in `.rocketflare.json`.** The upgrade writes them.
+- **Never copy a kit migration.** `drizzle-kit generate` wrote the app's.
+- **Never write a resource id into a wrangler toml.**
+- **Never add an example's files the report skipped**, unless the person asks for that example.
+- **Never squash several releases into one commit.**
+- `rm -rf .upgrade` is always safe: it is a cache.

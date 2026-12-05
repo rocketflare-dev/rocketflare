@@ -3,14 +3,15 @@ paths:
   - apps/web/src/ui/**
   - apps/web/vite.config.ts
   - apps/web/postcss.config.js
+  - packages/kit-ui/src/**
 ---
 
 # UI Patterns
 
 React 19 + Vite, DaisyUI 5 on Tailwind v4, React Router 7, TanStack Query 5; served as Workers
 Static Assets (SPA fallback). Dev: Vite :3000 proxies `/api`, `/auth`, `/ws` (+ each installed
-plugin's prefixes and aliases, read from its manifest's `dev` block by `scripts/lib/plugin-dev.mjs`) to `wrangler dev` :3001;
-`DEV_UI_PORT` / `DEV_API_PORT` / `DEV_ALLOWED_HOSTS` (`scripts/lib/dev-ports.mjs`). Map,
+plugin's prefixes and aliases, read from its manifest's `dev` block by `packages/kit-tools/src/plugins/plugin-dev.mjs`) to `wrangler dev` :3001;
+`DEV_UI_PORT` / `DEV_API_PORT` / `DEV_ALLOWED_HOSTS` (`packages/kit-tools/src/setup/dev-ports.mjs`). Map,
 providers, identity flow: `apps/web/src/ui/CLAUDE.md`.
 
 ## Design tokens, not raw colours
@@ -28,10 +29,10 @@ providers, identity flow: `apps/web/src/ui/CLAUDE.md`.
   reads too) and `ui/brand/` (the mark, the sign-in drawing), handed in as `createKitUi({ brand })`.
   Kit components read it through `useBrand()` and never name a brand value
 - The stylesheet: `ui/index.css` is the app's entry — it imports `theme-tokens.css`, `theme.css`,
-  then the kit's `ui/styles/kit.css`, in that order (the tokens before the kit's rules; an
+  then the kit's `packages/kit-ui/src/styles/kit.css`, in that order (the tokens before the kit's rules; an
   `@import` after a rule is refused) — and an app's own rule goes at its end. `kit.css` holds the
   structure and primitives and no colour: never edit it to rebrand. A token the kit reads is in
-  `KIT_TOKENS` (`ui/lib/tokens.ts`), the `:where(:root)` fallbacks at the top of `kit.css` and both
+  `KIT_TOKENS` (`packages/kit-ui/src/styles/internal/tokens.ts`), the `:where(:root)` fallbacks at the top of `kit.css` and both
   blocks of `theme.css`; `tests/ui/kit-tokens.test.ts` fails when the three drift
 - Theme state is `data-theme` on `<html>` (`ThemeToggle`), mirrored to `localStorage['theme']`.
   The two names are fixed in every app (the rename keeps them); `THEMES` is the list, and a new
@@ -42,7 +43,7 @@ providers, identity flow: `apps/web/src/ui/CLAUDE.md`.
   `kit.css`, and `tests/config/ui-sources.test.ts` holds both); unscoped, v4 scans the whole
   repo and DaisyUI emits a component per stray class-like word. Never `@source` node_modules without
   measuring. Safelist (`@source inline(...)`, in `kit.css`) only prop-built classes, never data or a dependency
-- Heroicons only (`components/icons` marks use `currentColor`); `<details>/<summary>` dropdowns;
+- Heroicons only (kit-ui's `components/identity/ProviderIcons.tsx` marks use `currentColor`); `<details>/<summary>` dropdowns;
   `<dialog>` `Modal` capped at `max-h-[85vh]` — the BODY scrolls, title and actions stay; a child's
   `autoFocus` gets focus when it opens (React sets no attribute, so `showModal()` alone would not). No new
   UI library without a stated reason in the PR
@@ -50,7 +51,7 @@ providers, identity flow: `apps/web/src/ui/CLAUDE.md`.
 ## Visual quality
 
 **Before UI work, read `docs/design/DESIGN.md` if it exists** — the app's own visual system wins
-over the defaults below. `pnpm design:lint` checks what a heuristic can see (`scripts/lib/ui-lint.mjs`),
+over the defaults below. `pnpm design:lint` checks what a heuristic can see (`packages/kit-tools/src/design/ui-lint.mjs`),
 and the guard reports it after every edit under `ui/**` or `plugins/*/ui/**`. An earned exception
 is `// ui-allow <rule>: <reason>` on the line above; an allow with no reason is itself a finding.
 
@@ -84,7 +85,7 @@ is `// ui-allow <rule>: <reason>` on the line above; an allow with no reason is 
   and the brand step. Tokens (`--surface-*`, `--text-*`, `--border-*`, `--tone-*`) or DaisyUI
   semantic classes; raw values live only in custom-property definitions and `theme-tokens.css`
 - `tiny-type` — under 12px is unreadable for many people. `text-xs` (12px) is the floor; quieten
-  with `.text-muted`, not size. DaisyUI's `-xs` controls are lifted to it in `ui/styles/kit.css`
+  with `.text-muted`, not size. DaisyUI's `-xs` controls are lifted to it in `packages/kit-ui/src/styles/kit.css`
 - `hard-shadow` — an offset shadow with no blur is a print costume, not depth
 - `nested-card` — a card inside a card doubles every edge and wastes the padding. Inside a
   `SectionPanel`, group with space, a `--border-subtle` divider or `.surface-inset`
@@ -107,17 +108,19 @@ is `// ui-allow <rule>: <reason>` on the line above; an allow with no reason is 
 
 ## Data layer
 
-- Imports: `@/ui/...` and `@rocketflare/shared/...` (never a relative path into `packages/`); never
+- Imports: `@/ui/...`, `@rocketflare/kit-ui/...` and `@rocketflare/shared/...` (never a relative
+  path into `packages/`); never
   import from `src/api`, `src/db` or `src/permissions` — the ability MATRIX is server code, the UI
   only unpacks rules
-- From the kit's UI (`components/`, `hooks/`, `lib/`, `stores/`) a page, the app's shell files, a
-  domain or a plugin imports the module a block or area OFFERS — the `components/shared` barrel, a
-  hook, a component, a `lib/` module written for callers — never a block's own parts
-  (`components/shared/Modal`, a timeline row, a private helper). These modules become the kit UI
-  package's subpaths in 1.0, one each, and a part is not one, so an import of it will not resolve
-- All HTTP via `lib/api-client.ts` (`api.get/post/put/patch/delete/upload`): cookie credentials,
+- From the kit's UI (`@rocketflare/kit-ui`: `components/`, `hooks/`, `api/`, `streams/`,
+  `navigation/`, `display/`; `packages/kit-ui/README.md`) a page, the app's shell files, a domain or
+  a plugin imports the module a block or area OFFERS — the `components/shared` barrel, a hook, a
+  component, a module written for callers — never a block's own parts (`components/shared/Modal`,
+  a timeline row, a private helper). Those are the package's public subpaths, one each; a part is
+  not one, so an import of it does not resolve
+- All HTTP via kit-ui's `api/api-client.ts` (`api.get/post/put/patch/delete/upload`): cookie credentials,
   typed `ApiError` from the shared envelope, a `schema` option that zod-parses the response with
-  the same `@rocketflare/shared/<module>` schema the server uses. No `hono/client` RPC (D13)
+  the same `@rocketflare/shared/<module>` schema the server uses. No `hono/client` RPC
 - **A schema embedding an agent or flag key** (the agent list, a run, the flag admin contracts) is
   the app's: kit hooks and components read it from `useContracts()` (`KitContractsSlice<'agents'>`
   for a `…QueryOptions(contracts, …)` factory), never from the `@rocketflare/shared/ai/agents` or
@@ -125,9 +128,9 @@ is `// ui-allow <rule>: <reason>` on the line above; an allow with no reason is 
   may import the composer
 - Server data lives ONLY in the query cache. One hook file per resource, `hooks/use<Resource>.ts`,
   exporting `xQueryOptions()` factories + `useX()` + mutation hooks; keys from the `queryKeys`
-  factory in `lib/query-keys.ts` (the kit's families) or a unit's own `query-keys.ts` — never
+  factory in kit-ui's `api/query-keys.ts` (the kit's families) or a unit's own `query-keys.ts` — never
   inline key arrays. An app's own families outside a domain go to `createKitUi({ queryKeys })` in
-  `ui/kit.ts`; `kitUi.queryKeys` merges them all and refuses a root declared twice. `lib/queryClient.ts` is the
+  `ui/kit.ts`; `kitUi.queryKeys` merges them all and refuses a root declared twice. kit-ui's `api/queryClient.ts` is the
   module-level client
 - Mutations live in the resource hook and invalidate via `queryKeys`. Write methods toast errors by
   default (`showErrorToast`). **Toasts are for errors only**: success shows in the UI itself (the
@@ -142,7 +145,7 @@ is `// ui-allow <rule>: <reason>` on the line above; an allow with no reason is 
 - Pagination meta is `{ page, pageSize, total, totalPages }`; every list renders
   `PaginationControls` (hides itself at one page). Forms: controlled inputs validated with the
   server's `@rocketflare/shared` schema, `FieldError` per field
-- Files (D23): `api.upload(target, file, { fields, schema })` is the direct upload — presign
+- Files: `api.upload(target, file, { fields, schema })` is the direct upload — presign
   (`POST /api/uploads`), `PUT` the file straight to storage with exactly the answered headers and
   no cookie, then confirm, whose answer `schema` parses. Never post a file to the Worker. Check
   type/size with `@rocketflare/shared/files` first (`validateAvatarFile`) so 413/415 are a
@@ -156,25 +159,25 @@ is `// ui-allow <rule>: <reason>` on the line above; an allow with no reason is 
 ## State
 
 TanStack Query owns server state — never add a store for it. zustand owns only
-`stores/websocketStore.ts` (written by `lib/websocketClient.ts`); theme/density are DOM attributes.
+kit-ui's `streams/internal/websocketStore.ts` (written by `streams/internal/websocketClient.ts`); theme/density are DOM attributes.
 
-## Realtime (D8) — DB is the truth, the WebSocket is a nudge
+## Realtime — DB is the truth, the WebSocket is a nudge
 
 - Realtime events never become state: `WebSocketProvider` invalidates query roots and the hooks
   re-fetch. The event → root map is **`REALTIME_INVALIDATIONS` / `invalidationsFor()` in
   `@rocketflare/shared/realtime`** (the provider reads the app's from `useContracts().realtime`,
   with every unit's `access.changed` roots); a new event type adds its roots there
-  (`tests/ui/websocket-provider.test.tsx` asserts each is a real family of `kitUi.queryKeys`)
+  (`packages/kit-ui/tests/ui/websocket-provider.test.tsx` asserts each is a real family of `kitUi.queryKeys`)
 - **Convention: the `entity` string of an `entity.changed { entity, id }` nudge IS the query-key
   family root** (`entity: 'agent-run'` → `queryKeys.agentRuns.all` = `['agent-run']`). Adding a
   resource: pick the root first, use the same string in the service's nudge and `query-keys.ts`,
   and never subscribe to the socket from a hook. Components read query state, never the socket
 
-## Streaming (AG-UI over SSE, D17)
+## Streaming (AG-UI over SSE)
 
 - SSE is consumed with **`fetch`, never `EventSource`** (GET-only, cannot carry the CSRF header),
-  through `lib/sse.ts`, never `api-client`'s `request()`. Transports, socket client, frame order:
-  `lib/CLAUDE.md`
+  through kit-ui's `streams/sse.ts`, never `api-client`'s `request()`. Transports, socket client,
+  frame order: `packages/kit-ui/README.md`
 - **Spec AG-UI frames carry no `event:` line**; the type is inside the JSON, so nothing may key on
   the SSE event field. A new event is an AG-UI type added to `kitAguiEventSchema`, or a CUSTOM
   member, in `@rocketflare/shared/ai/agui` first — an APP's CUSTOM events use its own prefix,
@@ -194,11 +197,12 @@ TanStack Query owns server state — never add a store for it. zustand owns only
   (`{ action, subject }`, `<IfCan>` / `<IfCannot>`). Owner-ONLY actions (delete org, assign/strip
   owner) check `tenant.role === 'owner'` — `manage Tenant` is also held by support and global
   admins. A `SideNav` item uses the SAME guard as its page. All cosmetic; the server enforces
-- **Feature flags (D30)**: gate with `{ feature: 'x' }` as a `NavGuard` or `useFeature('x')`, both
+- **Feature flags**: gate with `{ feature: 'x' }` as a `NavGuard` or `useFeature('x')`, both
   reading `session.features`. **Never `{ action: 'access', subject: 'Feature:x' }`**: a global
   admin's `manage all` satisfies it, so they would see a nav item whose routes the server 404s. A
   `NavGuard` LIST means AND — `featureGuard(MY_FEATURE, { action: 'read', subject: 'Thing' })`.
-  One const per feature, in `lib/feature-guards.ts` for an app's own flag (core ships none), beside
+  One const per feature: in the app's own UI for an app's own flag (core ships none; the helper is
+  `featureGuard`, `@rocketflare/kit-ui/navigation/feature-guards`), beside
   the route for a plugin's. Tests drive the REAL `useNavGuard`, for a global admin and an owner
 
 ## Conventions
@@ -206,9 +210,9 @@ TanStack Query owns server state — never add a store for it. zustand owns only
 - **A page is layout and choices.** Route params, layout, copy, and which blocks and hooks it
   uses. A server call or its loading/error state goes in a resource hook (`hooks/use<Resource>.ts`),
   never `api` or `useQuery` in the page; a role or permission rule beyond one `can()` goes in a
-  hook over a pure `lib/` function (`useMemberAccess` over `lib/member-access.ts`), so it can be
+  hook over a pure function (`useMemberAccess` over kit-ui's `components/permissions/member-access.ts`), so it can be
   tested without a screen; a form's rules and state go in a hook beside it; a pure model or
-  formatter longer than a few lines goes in `lib/`; a part another page reuses goes in
+  formatter longer than a few lines goes in its own module beside it; a part another page reuses goes in
   `components/<area>/`. A component never imports a page: it takes what is the app's to choose
   (a registry, a callback) as a prop
 - Check `components/shared/` before writing a modal, empty state, toast, pagination control or
@@ -223,13 +227,15 @@ TanStack Query owns server state — never add a store for it. zustand owns only
 - **A live count in the nav is `NavItem.badgeKey` resolved in `SideNav`**, never a hook inside
   the nav (`KIT_NAV` items in `ui/nav.ts`, plain data for the pure, tested `filterNavConfig`); fed from a root the
   server already nudges — **never a poll** — with **a dot on the icon when the nav is
-  collapsed**
-- **A notification's `data` is its deep link** (`lib/notificationLink.ts`, unknown → `null`),
+  collapsed**. A unit's or the app's own count is a `navBadges` source (`{ queryKey, path,
+  count?, guard? }`, key `<id>:<name>`); data rows in a group are `rows` (`NavRowsSource`), the
+  same: data the kit fetches, refreshed by the nudge
+- **A notification's `data` is its deep link** (kit-ui's `navigation/notificationLink.ts`, unknown → `null`),
   shared by the bell AND the list
-- `components/ai/` (`Markdown`, `ChatBubble`, `StatRows`) is NOT in the eager `components/shared`
+- kit-ui's `components/chat/` (`Markdown`, `ChatBubble`, `StatRows`) is NOT in the eager `components/shared`
   barrel. Import it by path ONLY from `pages/chat/**`, `pages/agents/**`, `components/agents/**` (reached
   only from those lazy pages) and `pages/documents/DocumentViewPage.tsx`; nothing under `components/shared` may import a markdown
-  renderer (`tests/config/ui-bundle.test.ts` checks the source, and `scripts/check-ui-bundle.mjs`
+  renderer (`tests/config/ui-bundle.test.ts` checks the source, and `packages/kit-tools/bin/check-ui-bundle.mjs`
   checks the built chunks after every `build:ui`). `Markdown` shows images as links
   (`MarkdownImageLink`, also for a plugin's own renderer): text from a model or document must not make the
   browser fetch anything by itself. Model output renders through `Markdown`
@@ -241,16 +247,16 @@ TanStack Query owns server state — never add a store for it. zustand owns only
   `vite.config.ts` groups what the entry imports statically (`$initial`) into the entry, a
   `vendor` chunk and a `plugins` chunk (each plugin's eager `ui/index.ts` and the contracts it
   reads), so no lazy page joins them, the entry stays the app's, and the count does not move with
-  the import graph. `scripts/check-ui-bundle.mjs` fails above the app's ceilings
+  the import graph. `packages/kit-tools/bin/check-ui-bundle.mjs` fails above the app's ceilings
   (`uiBuildReport({ startUp, views })` in `vite.config.ts`: files and gzip bytes of JavaScript for
   a first visit, and for Home's lazy sections beyond it; a plugin's share and its chunk are not
   counted, nor the stylesheet), on a start-up module only a lazy import reaches, on a plugin's
   module in the entry chunk, and on a second copy of a shared library among the bundle's modules.
   Raise a ceiling only with the reason in the commit. One copy is held at resolution too: a
-  library the app and a UI package share (`UI_SHARED_LIBRARIES`, `scripts/lib/source-roots.mjs`)
+  library the app and a UI package share (`UI_SHARED_LIBRARIES`, `packages/kit-tools/src/repository/source-roots.mjs`)
   is the package's `peerDependency`, and `tests/config/ui-single-copy.test.ts` fails a package
   that resolves its own copy
-- **Visibility (D29)**: `AccessPicker` / `AccessBadge` / `VisibilityModal` are the ONE wording of
+- **Visibility**: `AccessPicker` / `AccessBadge` / `VisibilityModal` are the ONE wording of
   "who can see this". Render them only where the save would succeed; offer an admin every group, a
   member only `useMyGroups()` (what `resolveRequestedVisibility` accepts). An EMPTY selection is
   WARNED about, never blocked
@@ -262,9 +268,9 @@ TanStack Query owns server state — never add a store for it. zustand owns only
 (`ui/kit.ts`; `{ kitUi: testKitUi(...) }` for a block on its own); `makeSession()` builds a
 post-parse session whose `permissions` come from the real matrix via `packRules(buildAbility(...))`.
 
-## Plugins (D31)
+## Plugins
 
-A plugin's UI (`UiPlugin`, `src/plugins/<id>/ui/`; there is no `pages/ExampleFeature.tsx`) and
+A plugin's UI (`UiPlugin`, `src/plugins/<id>/ui/`) and
 its eager-entry import allowlist: `apps/web/src/plugins/CLAUDE.md`.
 
 A plugin's top-bar control is a `UiPlugin.header` item rendered by `PluginHeaderSlot`, never an

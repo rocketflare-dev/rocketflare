@@ -2,7 +2,7 @@
  * The boundary check over this app's units — its installed plugins and its own domains
  * (docs/CONCEPTS.md §20). Two halves:
  *
- * - **from source** (`scripts/lib/units.mjs`, the same findings `pnpm plugin check` prints): ids,
+ * - **from source** (`packages/kit-tools/src/plugins/internal/units.mjs`, the same findings `pnpm plugin check` prints): ids,
  *   `dependsOn` edges and cycles, table namespaces and collisions, and the import walk. A `fail`
  *   fails here; a `warn` (another unit's table used directly, a plugin import `dependsOn` does not
  *   list) is printed and passes.
@@ -14,23 +14,23 @@
  */
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { eventNameProblem } from '@rocketflare/shared/plugins'
-import { sharedUnits } from '@rocketflare/shared/units'
-import { describe, expect, it } from 'vitest'
-import { declaresTenancy } from '@/api/scheduled'
-import { publicUnitOf } from '@/api/services/domain-settings'
-import { APP_DOMAINS } from '@/app'
-import { APP_DOMAIN_UIS } from '@/app-ui'
-import { serverUnits } from '@/units/server'
-import { uiUnits } from '@/units/ui'
-import { subHourlyCronProblem } from '../../../../scripts/lib/plugin-lib.mjs'
-import { parseToml } from '../../../../scripts/lib/toml-lite.mjs'
+import { declaresTenancy } from '@rocketflare/kit-core/jobs/internal/scheduled'
+import { publicUnitOf } from '@rocketflare/kit-core/org/internal/domain-settings'
+import { subHourlyCronProblem } from '@rocketflare/kit-tools/plugins/internal/plugin-lib'
 import {
   publicFunctionsJson,
   readUnits,
   UNIT_DOORS_FILE,
   unitFindings,
-} from '../../../../scripts/lib/units.mjs'
+} from '@rocketflare/kit-tools/plugins/internal/units'
+import { parseToml } from '@rocketflare/kit-tools/repository/internal/toml-lite'
+import { eventNameProblem } from '@rocketflare/shared/plugins'
+import { sharedUnits } from '@rocketflare/shared/units'
+import { describe, expect, it } from 'vitest'
+import { APP_DOMAINS } from '@/app'
+import { APP_DOMAIN_UIS } from '@/app-ui'
+import { serverUnits } from '@/units/server'
+import { uiUnits } from '@/units/ui'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
 const manifest = JSON.parse(readFileSync(path.join(REPO_ROOT, '.rocketflare.json'), 'utf8'))
@@ -62,7 +62,7 @@ describe('the public functions the inventory lists', () => {
     const written = readFileSync(path.join(REPO_ROOT, UNIT_DOORS_FILE), 'utf8')
     expect(
       written === publicFunctionsJson(REPO_ROOT, { manifest, units }),
-      `${UNIT_DOORS_FILE} is out of date — run: node scripts/unit-doors.mjs, and commit it`
+      `${UNIT_DOORS_FILE} is out of date — run: node packages/kit-tools/bin/unit-doors.mjs, and commit it`
     ).toBe(true)
   })
 })
@@ -142,16 +142,20 @@ describe('the app’s domains', () => {
   it('run their cron tasks per organisation, or say they span every one', () => {
     // A per-tenant task never runs where its unit is off; an `allTenants` one skips by hand. The
     // type requires the choice, so only an untyped or cast task can fail here — and the scheduler
-    // refuses such a task wherever its unit is off (`dispatchScheduled`).
+    // refuses such a task wherever its unit is off (`dispatchScheduled`). Every unit with cron
+    // tasks is held to it: an app domain, a published plugin, and a plugin the app wrote itself
+    // (an older one, written before the rule, is the usual case).
     const plain: string[] = []
     for (const unit of serverUnits) {
       for (const tasks of Object.values(unit.scheduledTasks ?? {})) {
         for (const task of tasks) {
           if (declaresTenancy(task)) continue
           plain.push(
-            `${unit.id}: cron task '${task.name}' is neither perTenantTask(...) nor allTenants: true\n` +
+            `${unit.id} (${unit.kind}): cron task '${task.name}' is neither perTenantTask(...) nor allTenants: true\n` +
               "  fix: perTenantTask(name, fn) from '@/plugins/api', or mark a task that must span " +
-              'every organisation allTenants: true and skip ctx.tenantsOff in it'
+              'every organisation allTenants: true and skip ctx.tenantsOff in it. This holds for ' +
+              "every unit — a plugin this app wrote itself too (edit it in place); a published plugin's " +
+              'is fixed by its next release (`pnpm plugin upgrade <id>`)'
           )
         }
       }

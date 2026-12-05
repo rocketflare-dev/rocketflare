@@ -158,6 +158,6 @@ policy (conditional); the ABP contract names only "the Facilities Manager for th
 
 ## Checking it
 
-`apps/evals/kit/corpus.ts` (`checkCorpus`) checks the keys against the documents in the gate:
+`packages/kit-evals/src/corpus.ts` (`checkCorpus`) checks the keys against the documents in the gate:
 every quote and passage verbatim, every conflict side present with the same entity and key and a
 different value, every fact's entity in `entities.jsonl`.

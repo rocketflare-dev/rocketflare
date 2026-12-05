@@ -5,7 +5,8 @@
  * routes as they were before their checks moved into the plugin's services, and kept so a later
  * route rewrite cannot reorder them: a 404 that becomes a 403 tells a caller the row exists.
  */
-import { EXAMPLE_FEATURE_FLAG } from '@rocketflare/shared/plugins/example-feature/index'
+
+import { allTables } from '@rocketflare/kit-sdk/db'
 import {
   createTestEnv,
   createTestSession,
@@ -16,10 +17,10 @@ import {
   request,
   sessionCookieHeader,
   setupTestDatabase,
-} from '@testkit/integration'
+} from '@rocketflare/kit-testkit/integration'
+import { EXAMPLE_FEATURE_FLAG } from '@rocketflare/plugin-example-feature/contracts'
 import { and, eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { allTables } from '@/plugins/api/peers'
 
 const db = setupTestDatabase()
 const BASE = '/api/example-feature'
@@ -30,7 +31,7 @@ let ownerCookie: Record<string, string>
 let memberCookie: Record<string, string>
 
 async function setFlagFor(tenant: string, enabled: boolean) {
-  const { featureFlags, tenantFeatureOverrides } = allTables()
+  const { featureFlags, tenantFeatureOverrides } = allTables(db)
   await db
     .insert(featureFlags)
     .values({ key: EXAMPLE_FEATURE_FLAG, state: 'off' })
@@ -62,7 +63,7 @@ beforeAll(async () => {
 })
 
 afterAll(async () => {
-  const { tenantFeatureOverrides } = allTables()
+  const { tenantFeatureOverrides } = allTables(db)
   await db
     .delete(tenantFeatureOverrides)
     .where(
@@ -157,7 +158,7 @@ describe('the own-row rule', () => {
   })
 
   it('treats an unowned note as nobody’s: a member may not edit it, an admin may', async () => {
-    const { exampleNotes } = allTables()
+    const { exampleNotes } = allTables(db)
     const [row] = await db
       .insert(exampleNotes)
       .values({ tenantId, ownerUserId: null, title: 'Unowned' })

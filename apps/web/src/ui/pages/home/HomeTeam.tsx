@@ -5,16 +5,21 @@
  * here.
  */
 import { UserPlusIcon } from '@heroicons/react/24/outline'
-import type { HomeTeam as Team } from '@rocketflare/shared/home'
-import { inviteMemberRequestSchema, roleLabel } from '@rocketflare/shared/tenants'
+import type { HomeTeam as Team } from '@rocketflare/kit-contracts/home'
+import { inviteMemberRequestSchema, roleLabel } from '@rocketflare/kit-contracts/org/tenants'
+import {
+  AvatarStack,
+  FieldError,
+  SectionPanel,
+  SectionPanelSkeleton,
+} from '@rocketflare/kit-ui/components/shared'
+import { timeAgo } from '@rocketflare/kit-ui/display/format'
+import { useHomeSummary, useRefreshHome } from '@rocketflare/kit-ui/hooks/useHome'
+import { useInviteMember } from '@rocketflare/kit-ui/hooks/usePendingInvitations'
+import { usePermissions } from '@rocketflare/kit-ui/hooks/usePermissions'
+import { useRoleLabel } from '@rocketflare/kit-ui/hooks/useRoleLabel'
 import { type FormEvent, useState } from 'react'
 import { Link } from 'react-router'
-import { AvatarStack, FieldError, SectionPanel, SectionPanelSkeleton } from '@/ui/components/shared'
-import { useHomeSummary, useRefreshHome } from '@/ui/hooks/useHome'
-import { useInviteMember } from '@/ui/hooks/usePendingInvitations'
-import { usePermissions } from '@/ui/hooks/usePermissions'
-import { useRoleLabel } from '@/ui/hooks/useRoleLabel'
-import { timeAgo } from '@/ui/lib/format'
 import { settingsTabPath } from '../settings/tabs'
 
 /**

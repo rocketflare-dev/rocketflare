@@ -6,6 +6,7 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { createResolver } from '../../../../scripts/lib/kit-boundaries.mjs'
 import {
   AWAITING_DECISION,
   analysePages,
@@ -21,8 +22,13 @@ import {
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..')
 const FILE = `${PAGES_ROOT}X.tsx`
-const resolve = (_from: string, spec: string) =>
-  spec.startsWith('@/') ? { file: `apps/web/src/${spec.slice(2)}.ts` } : null
+/** The app alias as a fixture path; a kit package by the boundary check's own resolver. */
+const realResolve = createResolver(REPO_ROOT)
+const resolve = (from: string, spec: string) => {
+  if (spec.startsWith('@/')) return { file: `apps/web/src/${spec.slice(2)}.ts` }
+  const target = realResolve(from, spec)
+  return 'file' in target ? { file: target.file } : null
+}
 const reasonsOf = (text: string, importers: Importer[] = []) =>
   pageReasons({ file: FILE, text, resolve, importers }).map(r => r.reason)
 
@@ -42,8 +48,8 @@ describe('the rules', () => {
   })
 
   it('flags the API client, fetch and the stream transports as api', () => {
-    expect(reasonsOf(`import { api } from '@/ui/lib/api-client'`)).toEqual(['api'])
-    expect(reasonsOf(`import { x } from '@/ui/lib/aguiStream'`)).toEqual(['api'])
+    expect(reasonsOf(`import { api } from '@rocketflare/kit-ui/api/api-client'`)).toEqual(['api'])
+    expect(reasonsOf(`import { x } from '@rocketflare/kit-ui/streams/aguiStream'`)).toEqual(['api'])
     expect(reasonsOf(`export default function P() { fetch('/api/x'); return null }`)).toEqual([
       'api',
     ])
@@ -51,16 +57,28 @@ describe('the rules', () => {
   })
 
   it("does not count reading the API client's error type or raising a toast as api", () => {
-    expect(reasonsOf(`import { ApiError, showToast } from '@/ui/lib/api-client'`)).toEqual([])
-    expect(reasonsOf(`import { ApiError, api } from '@/ui/lib/api-client'`)).toEqual(['api'])
-    expect(reasonsOf(`import * as client from '@/ui/lib/api-client'`)).toEqual(['api'])
-    expect(reasonsOf(`import { isAiNotConfigured } from '@/ui/lib/aguiStream'`)).toEqual([])
-    expect(reasonsOf(`import { runChatTurn } from '@/ui/lib/aguiStream'`)).toEqual(['api'])
+    expect(
+      reasonsOf(`import { ApiError, showToast } from '@rocketflare/kit-ui/api/api-client'`)
+    ).toEqual([])
+    expect(reasonsOf(`import { ApiError, api } from '@rocketflare/kit-ui/api/api-client'`)).toEqual(
+      ['api']
+    )
+    expect(reasonsOf(`import * as client from '@rocketflare/kit-ui/api/api-client'`)).toEqual([
+      'api',
+    ])
+    expect(
+      reasonsOf(`import { isAiNotConfigured } from '@rocketflare/kit-ui/streams/aguiStream'`)
+    ).toEqual([])
+    expect(
+      reasonsOf(`import { runChatTurn } from '@rocketflare/kit-ui/streams/aguiStream'`)
+    ).toEqual(['api'])
   })
 
   it('flags a value import of the query library, keys or client as query; a type import is not', () => {
     expect(reasonsOf(`import { useQuery } from '@tanstack/react-query'`)).toEqual(['query'])
-    expect(reasonsOf(`import { queryKeys } from '@/ui/lib/query-keys'`)).toEqual(['query'])
+    expect(reasonsOf(`import { queryKeys } from '@rocketflare/kit-ui/api/query-keys'`)).toEqual([
+      'query',
+    ])
     expect(reasonsOf(`import type { UseQueryResult } from '@tanstack/react-query'`)).toEqual([])
     expect(reasonsOf(`import { type UseQueryResult } from '@tanstack/react-query'`)).toEqual([])
   })

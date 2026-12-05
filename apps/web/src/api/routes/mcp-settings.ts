@@ -13,18 +13,21 @@
  * `services/mcp/admin.ts`'s.
  */
 
-import { mcpToolCallListQuerySchema, updateMcpSettingsRequestSchema } from '@rocketflare/shared/mcp'
-import { hostOf } from '../middleware/host'
-import { platformOf } from '../middleware/platform'
+import {
+  mcpToolCallListQuerySchema,
+  updateMcpSettingsRequestSchema,
+} from '@rocketflare/kit-contracts/mcp'
+import { hostOf } from '@rocketflare/kit-core/http/middleware/host'
+import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
+import { withAuthAndDb } from '@rocketflare/kit-core/http/route-helpers'
+import { createRouter } from '@rocketflare/kit-core/http/router'
+import { validate } from '@rocketflare/kit-core/http/validate'
 import {
   getMcpSettingsAs,
   listMcpToolCallsAs,
   listMcpToolsAs,
   updateMcpSettingsAs,
-} from '../services/mcp/admin'
-import { withAuthAndDb } from '../utils/routes/route-helpers'
-import { createRouter } from '../utils/routes/router'
-import { validate } from '../utils/routes/validate'
+} from '@rocketflare/kit-mcp/admin'
 import { mcpTenantConnectionsRouter } from './mcp-connections'
 
 export const mcpSettingsRouter = createRouter()

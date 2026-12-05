@@ -1,22 +1,30 @@
 /**
  * Every tool the kit ships answers `egress` and `readsContent` (read as values, through the same
- * check a copy runs), and `pnpm plugin check`'s egress warnings (`scripts/lib/plugin-lib.mjs`):
+ * check a copy runs), and `pnpm plugin check`'s egress warnings (`packages/kit-tools/src/plugins/internal/plugin-lib.mjs`):
  * from the values when the builder could be called, statically when it could not. Kit-only: it
  * pins the kit's own tool list, which a copy extends.
  */
 
-import { describe, expect, it } from 'vitest'
-import type { Tool } from '@/api/services/ai/agent-loop'
-import { readToolEgress, stubToolContext, type ToolUnit } from '@/api/services/ai/tools/egress'
-import { coreToolUnit, pluginToolUnits } from '@/api/services/ai/tools/tool-units'
-import { loadConfig } from '@/config'
+import {
+  coreToolUnit,
+  pluginToolUnits,
+} from '@rocketflare/kit-ai/knowledge/tools/internal/tool-units'
+import type { Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
+import {
+  readToolEgress,
+  stubToolContext,
+  type ToolUnit,
+} from '@rocketflare/kit-ai/tool-loop/internal/egress'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import {
   declaredToolEgress,
   declaresToolBuilder,
   egressProblems,
   stringConstants,
-} from '../../../../scripts/lib/plugin-lib.mjs'
-import { testHost } from '../helpers/entry-points'
+} from '@rocketflare/kit-tools/plugins/internal/plugin-lib'
+import { kitFile } from '@rocketflare/kit-tools/repository/kit-files'
+import { describe, expect, it } from 'vitest'
+import { loadConfig } from '@/config'
 
 /**
  * The plugins and example domains the kit itself ships. CI also installs published plugins, which
@@ -98,11 +106,15 @@ describe('plugin check — egress', () => {
     const problems = egressProblems(report, declarations)
     expect(problems.map(p => `${p.severity}:${p.unit}:${p.tool}:${p.file}`)).toEqual([
       'fail:gamma:gamma_list:g.ts',
-      'fail:core:app_tool:apps/web/src/api/services/ai/tools/index.ts',
+      `fail:core:app_tool:${kitFile('kit-ai/knowledge/tools')}`,
       'fail:delta:delta_send:d.ts',
     ])
     expect(problems[0]?.fix).toMatch(/send your data outside your organisation/)
     expect(problems[0]?.fix).toMatch(/Never default it to false/)
+    // The 0.x upgrader's `--decide tool-egress` is retired: the fix names no command a copy lacks,
+    // and says to follow the handler's calls into other units.
+    expect(problems[0]?.fix).not.toMatch(/--decide/)
+    expect(problems[0]?.fix).toMatch(/into another unit too/)
   })
 
   it('reads every plugin statically when the value check could not run', () => {

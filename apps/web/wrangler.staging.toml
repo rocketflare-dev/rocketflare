@@ -1,7 +1,7 @@
 # STAGING Worker config — standalone copy of wrangler.toml (the production file) — keep the
 # two files in sync: same bindings/classes/limits, differing ONLY in name, routes, [vars]
 # URLs/APP_ENV, and resource ids. tests/config/wrangler-parity.test.ts enforces this and
-# fails while any <PLACEHOLDER> remains. See docs/DEPLOY.md and scripts/cf-provision.sh.
+# fails while any <PLACEHOLDER> remains. See docs/DEPLOY.md and packages/kit-tools/bin/cf-provision.sh.
 #
 # ADAPTING: rename `rocketflare` → your app (worker name, queue/workflow names, buckets).
 
@@ -26,6 +26,7 @@ APP_TAGLINE = "Your team's work, its knowledge and its agents, in one place."   
 LOGIN_PANEL_ART = "rocket"             # rocket | type | none   (the drawing, the name and tagline set large, or no panel)
 #   APP_LOGO_URL = "/brand/logo.svg"        # https:// URL or a path under src/ui/public/; unset = the bundled mark
 #   APP_FAVICON_URL = "/brand/favicon.svg"  # same rule; unset = the bundled favicon.svg
+NO_INDEX = "true"                     # true = X-Robots-Tag: noindex, nofollow on every response the Worker answers
 # Overridden at deploy time by CI: `wrangler deploy --var RELEASE_VERSION:<tag>`
 RELEASE_VERSION = "dev"
 LOG_LEVEL = "info"

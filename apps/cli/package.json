@@ -19,6 +19,9 @@
     "clean": "rm -rf dist *.tsbuildinfo"
   },
   "dependencies": {
+    "@rocketflare/kit-cli": "workspace:*",
+    "@rocketflare/kit-contracts": "workspace:*",
+    "@rocketflare/plugin-example-feature": "workspace:*",
     "@rocketflare/shared": "workspace:*",
     "chalk": "^6.0.1",
     "commander": "^15.0.0",
@@ -26,6 +29,8 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@rocketflare/kit-testkit": "workspace:*",
+    "@rocketflare/kit-tools": "workspace:*",
     "@types/node": "^26.6.6",
     "esbuild": "^0.28.2",
     "tsx": "^4.23.15",

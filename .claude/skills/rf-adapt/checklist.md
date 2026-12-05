@@ -1,6 +1,6 @@
 # Adapt — the rows that need a person
 
-`scripts/rename.mjs` prints these as "Careful rows (a)–(f)" and fixes what is mechanical. Walk
+`packages/kit-tools/bin/rename.mjs` prints these as "Careful rows (a)–(f)" and fixes what is mechanical. Walk
 them in order after the rename has run, then (g) — which the script does not print — when this app
 has a plugin installed. Paths are repository-relative; `<slug>` / `<snake>` /
 `<UPPER>` are the names the script printed on its first line (`my-app` / `my_app` / `MY_APP`).
@@ -29,10 +29,10 @@ its prefix.
 
 ## (b) The RLS role and the database — a decision, not a find/replace
 
-**What to check.** `apps/web/migrations/*.sql` and `migrations/meta/*.json` now name the role
-`<snake>_app` in every policy (`apps/web/src/db/schema/rls.ts` `APP_ROLE` matches). A database
-that already ran the migrations under the OLD name keeps the old role and policies; the new
-migration files will not re-apply to it. `EMBEDDING_DIM` (`packages/shared/src/ai/config.ts`,
+**What to check.** The RLS role keeps the kit's name in every app: `rocketflare_app`, in every
+policy of `apps/web/migrations/*.sql` and in `APP_ROLE` (`packages/kit-core/src/db/internal/rls.ts`,
+a sealed package the rename never touches). The dev database's container and volume move to the
+app's name. `EMBEDDING_DIM` (`packages/shared/src/ai/config.ts`,
 1024) is a column type in the same migrations — a different embedding model with another width
 must be chosen now, not after data exists (`docs/ADAPTING.md` §3).
 
@@ -40,11 +40,12 @@ must be chosen now, not after data exists (`docs/ADAPTING.md` §3).
 ```
 docker ps --format '{{.Names}}' | grep -- -postgres
 docker volume ls --format '{{.Name}}' | grep -- -dev-data
-grep -n "APP_ROLE" apps/web/src/db/schema/rls.ts
-grep -c "<snake>_app" apps/web/migrations/0000_*.sql
+grep -n "APP_ROLE" packages/kit-core/src/db/internal/rls.ts
+grep -c "rocketflare_app" apps/web/migrations/0000_*.sql
 ```
 Expect: no container or volume with the OLD kit name (only `<slug>-dev-postgres` /
-`<slug>-dev-data` once you have run `pnpm dev:db:up`); `APP_ROLE = '<snake>_app'`; a non-zero count.
+`<slug>-dev-data` once you have run `pnpm dev:db:up`); `APP_ROLE = 'rocketflare_app'`; a non-zero
+count.
 
 **What to change.** If the old container/volume exists, remove them — the renamed compose file
 cannot: `docker rm -f <old>-dev-postgres && docker volume rm <old>-dev-data` (same for
@@ -167,12 +168,13 @@ names go in `apps/web/.dev.vars`.
 ## (g) Installed plugins — translated on the way in, and again on the way forward
 
 **What to check.** A plugin is a git repository copied into this app, and it is written in the
-**kit's** vocabulary — `@rocketflare/shared`, `rocketflare_app`, the kit's own name in strings and
-comments. `scripts/rename.mjs` walks every tracked file, so a plugin's three directories are
+**kit's** vocabulary — the kit's own name in package names, strings and comments. The sealed
+packages' scope (`@rocketflare/kit-*`), the contracts package they import (`@rocketflare/shared`)
+and the RLS role (`rocketflare_app`) are the kit's names in every app and stay as they are. `packages/kit-tools/bin/rename.mjs` walks every tracked file, so a plugin's three directories are
 renamed exactly like core code; the dry-run table shows them as ordinary file rows under
 `apps/web/src/plugins/<id>/`, not as a group of their own. What matters here is that it actually
 reached them, because a missed import is a `typecheck` failure with a confusing message
-(`Cannot find module '@rocketflare/shared/...'`) rather than an obvious rename bug.
+(`Cannot find module '@rocketflare/web/...'`) rather than an obvious rename bug.
 
 The same is true **later**: `pnpm plugin add` and `pnpm plugin upgrade` run the identical
 `applyReplacements()` translation on every file they copy in, reading the token map back out of
@@ -182,11 +184,11 @@ app's names, and you never translate one by hand.
 **How to check.**
 ```
 pnpm plugin list
-grep -rn "@rocketflare/\|rocketflare_" apps/web/src/plugins packages/shared/src/plugins apps/cli/src/plugins 2>/dev/null | head
+grep -rn "@rocketflare/\|rocketflare_" apps/web/src/plugins packages/shared/src/plugins apps/cli/src/plugins 2>/dev/null | grep -v "@rocketflare/kit-\|@rocketflare/shared\|rocketflare_app" | head
 pnpm plugin check
 ```
 Expect: `No plugins installed.` (then there is nothing to do here), or one line per plugin and an
-**empty** grep — every kit token translated — and `✔ n plugin(s) check out`.
+**empty** grep — every app token translated — and `✔ n plugin(s) check out`.
 
 **What to change.** Nothing, normally. A surviving `@rocketflare/…` import means the rename could
 not see that file: fix it by hand, then `pnpm typecheck`. Never edit the six barrels
@@ -205,7 +207,7 @@ app to keep.
 
 **How to check.**
 ```
-head -3 LICENSE; grep -n '"license"' package.json apps/*/package.json packages/*/package.json
+head -3 LICENSE; grep -n '"license"' package.json apps/*/package.json packages/shared/package.json
 cat docs/design/design.json 2>/dev/null | grep -A2 '"owner"'
 ```
 
@@ -214,13 +216,14 @@ app, by legal name, and may anyone else use its code?" Recommend all rights rese
 - **All rights reserved:** write `LICENSE` as
   `Copyright (c) <year> <legal name>. All rights reserved.`, then a blank line, then
   `This app includes the Rocketflare starter kit, used under the MIT licence. Its notice is in
-  LICENSES/kit-MIT.txt.`. Set every `package.json` `"license"` to `"UNLICENSED"` (npm's word for
-  "not licensed to others").
+  LICENSES/kit-MIT.txt.`. Set `"license"` to `"UNLICENSED"` (npm's word for "not licensed to
+  others") in the root, `apps/*` and `packages/shared` `package.json` files. Leave the sealed
+  `packages/kit-*` ones as they are: they are the kit's, and `pnpm kit:verify` fails on an edit.
 - **An open licence:** write that licence's text with their name, add the same sentence about the
   kit, and set `"license"` to its SPDX id.
 
-Never edit or delete `LICENSES/kit-MIT.txt`. `LICENSE` and `LICENSES/**` are on `neverPort`, so a
-later `kit:upgrade` leaves both alone.
+Never edit or delete `LICENSES/kit-MIT.txt`. `kit:upgrade` never replaces a file the app changed
+or added, so both stay as written.
 
 ---
 

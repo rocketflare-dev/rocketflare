@@ -10,28 +10,33 @@
  * - `GET /` — every vote in the tenant (`read Feedback`, admin+): the promotion queue behind
  *   `rocketflare feedback list`.
  */
+
+import {
+  listFeedbackAs,
+  myFeedbackAs,
+  recordFeedbackAs,
+  withdrawFeedbackAs,
+} from '@rocketflare/kit-agents/evals/feedback'
 import {
   createFeedbackRequestSchema,
   feedbackListQuerySchema,
   feedbackMineQuerySchema,
   feedbackMineResponseSchema,
   feedbackTargetParamSchema,
-} from '@rocketflare/shared/ai/evals'
-import {
-  listFeedbackAs,
-  myFeedbackAs,
-  recordFeedbackAs,
-  withdrawFeedbackAs,
-} from '../services/feedback'
-import { withAuthAndDb } from '../utils/routes/route-helpers'
-import { createRouter } from '../utils/routes/router'
-import { validate } from '../utils/routes/validate'
+} from '@rocketflare/kit-contracts/ai/evals'
+import { unitsOf } from '@rocketflare/kit-core/http/middleware/units'
+import { withAuthAndDb } from '@rocketflare/kit-core/http/route-helpers'
+import { createRouter } from '@rocketflare/kit-core/http/router'
+import { validate } from '@rocketflare/kit-core/http/validate'
 
 export const feedbackRouter = createRouter()
 
 feedbackRouter.post('/', validate('json', createFeedbackRequestSchema), async c => {
   const { db, tenantId, auth, tracer } = withAuthAndDb(c)
-  return c.json(await recordFeedbackAs({ db, tenantId, auth, tracer }, c.req.valid('json')), 201)
+  return c.json(
+    await recordFeedbackAs({ db, tenantId, auth, tracer, units: unitsOf(c) }, c.req.valid('json')),
+    201
+  )
 })
 
 feedbackRouter.delete(

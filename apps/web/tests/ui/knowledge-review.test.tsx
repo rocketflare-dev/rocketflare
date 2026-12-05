@@ -5,9 +5,10 @@
  * matches), and that NONE of it shows — or fetches — without the `knowledge-facts` feature.
  * Drives the REAL `useNavGuard`, for an owner and a member.
  */
+
+import SideNav from '@rocketflare/kit-ui/components/shell/SideNav'
 import { screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import SideNav from '@/ui/components/SideNav'
 import DocumentsPage from '@/ui/pages/documents/DocumentsPage'
 import { withoutRepeatedConflicts } from '@/ui/pages/documents/ReviewList'
 import {

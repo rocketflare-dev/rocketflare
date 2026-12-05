@@ -20,7 +20,7 @@ declare global {
      * `worker-configuration.d.ts` with no `AI`, and every `c.env` handed to `cloudflareAi` would
      * then fail TypeScript's weak-type check (TS2559). With `[ai]` present the two declarations are
      * identical and merge. The runtime value is absent there, and locally under
-     * `DEV_WORKERS_AI=off` (`scripts/lib/dev-ai.mjs`) — read it only in `platform/cloudflare/ai.ts`
+     * `DEV_WORKERS_AI=off` (`packages/kit-tools/src/setup/dev-ai.mjs`) — read it only in `platform/cloudflare/ai.ts`
      * (`AI?`); kit code holds `platform.ai` / `platform.converter`, null without it.
      */
     interface Env {
@@ -40,7 +40,7 @@ export type AppBindings = Cloudflare.Env & { HYPERDRIVE?: Hyperdrive; EMAIL?: Se
 // Augment the module that DECLARES `KitRegistry`: augmenting one that re-exports it is TS2664.
 // `emailMessage` is what a plugin's email handler receives: the runtime's message as it arrived;
 // `objectBucket` the raw bucket a plugin upload target's deprecated `bucket` still hands over.
-declare module '@rocketflare/shared/kit/registry' {
+declare module '@rocketflare/kit-contracts/registry/registry' {
   interface KitRegistry {
     bindings: AppBindings
     emailMessage: ForwardableEmailMessage
@@ -49,16 +49,20 @@ declare module '@rocketflare/shared/kit/registry' {
 }
 
 // The app's whole schema, for `Database` (`db/client.ts`): the kit's tables, the app's domains' and
-// the installed plugins'. The value itself is handed to the openers (`kit.database`).
-declare module './db/client' {
+// the installed plugins'. The value itself is handed to the openers (`kit.database`). kit-ai's
+// tables are added whole: its code stays in the app whichever of its units `src/kit.ts` registers,
+// and compiles against its own tables. A copy that leaves out chat or knowledge drops that unit's
+// slice from `db/schema/index.ts`, so its tables leave the value and the DDL; nothing runs the
+// left-out unit's code, and no other code may read its tables.
+declare module '@rocketflare/kit-core/db/client' {
   interface DatabaseRegistry {
-    schema: typeof import('./db/schema')
+    schema: typeof import('./db/schema') & typeof import('@rocketflare/kit-ai/schema')
   }
 }
 
 // The app's config type, for `AppConfig` (`kit-config/registry.ts`): what `src/config.ts`'s
 // composition of the packages' slices and the app's own parses to. The loader is `kit.config`.
-declare module './kit-config/registry' {
+declare module '@rocketflare/kit-core/config/registry' {
   interface ConfigRegistry {
     config: import('./config').ComposedConfig
   }

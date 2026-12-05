@@ -1,7 +1,7 @@
 # The plugin seam
 
-A plugin is a **git repository copied into an app**, never an npm package; this is the contract for
-writing one. Design: `docs/CONCEPTS.md` §16 · importable symbols: `docs/plugin-surface.json`, by
+A plugin is a **git repository copied into an app** (as files, or as a sealed workspace package),
+never from a registry; this is the contract for writing one. Design: `docs/CONCEPTS.md` §16 · importable symbols: `docs/plugin-surface.json`, by
 job in the `/rf-plugin` reference ("What you want to do") · example: `example-feature/` ·
 **`/rf-plugin`** for anything procedural (add, upgrade, remove, `check`).
 
@@ -11,7 +11,7 @@ host ever names a plugin.
 | Barrel | Exports | Read by |
 |---|---|---|
 | `packages/shared/src/plugins/index.ts` | `SHARED_PLUGINS` / `sharedPlugins` | `packages/shared/src/units.ts` (`SHARED_UNITS`: plugins, then the app's domains; `CONTRACT_UNITS`: the example agents' unit, then those), which the five composers hand to the kit's builders and `config.ts` and `prompts.ts` read |
-| `server.ts` | `SERVER_PLUGINS` / `serverPlugins` | `src/units/server.ts` (`serverUnits`), composed into `kit.units` (`src/kit.ts`), which every reader is handed — never `db/schema/rls.ts` (a cycle) |
+| `server.ts` | `SERVER_PLUGINS` / `serverPlugins` | `src/units/server.ts` (`serverUnits`), composed into `kit.units` (`src/kit.ts`), which every reader is handed — never kit-core's `db/internal/rls.ts` (a cycle) |
 | `ui.ts` | `UI_PLUGINS` / `uiPlugins` | `src/units/ui.ts` (`uiUnits`), assembled by `src/ui/kit.ts` (`kitUi`, gated by domain) and read through it — `useKitUi()` in `SideNav`, `SettingsLayout`, `Home`; `kitUi.units` in `App.tsx`, `agents/forms/index.ts`; its query families merged into `kitUi.queryKeys` |
 | `schema.ts` | one `export *` per plugin | `db/schema/index.ts` (a duplicated name is TS2308) |
 | `worker-exports.ts` | one `export *` per plugin | `src/worker.ts`, the only place Cloudflare resolves a `class_name` from |
@@ -24,6 +24,44 @@ host ever names a plugin.
 - `ServerPlugin<S>` / `UiPlugin<S>` are generic over the plugin's `SharedPlugin`: `jobHandlers`,
   `agents`, `prompts`, `agentForms` must cover exactly the keys it declared. Only the merge is cast.
 
+## Engine, scaffold and the assembly
+
+A plugin is an **engine** (what every app shares; sealed once the plugin is a package) and a
+**scaffold** (routes, pages, page routes, nav, Home links, settings tabs, CLI commands and their
+tests: copied into the app, then the app's). **The engine imports no scaffold file.** Composition
+runs the other way, through two scaffold files the manifest names in `scaffold.assembly`:
+
+```ts
+// server.ts — the server barrel line imports this
+export const ordersServer = withRoutes(ordersEngine, {   // @rocketflare/kit-sdk/assembly
+  mounts: [['/api/orders', ordersRouter, requireFeature(ORDERS_FLAG)]],
+  publicMounts: [['/api/hooks/orders', ordersHooksRouter]],
+})
+// ui.ts — the UI barrel line imports this; main bundle, pages lazy
+export const ordersUi = withPages(ordersUiEngine, { routes, nav })   // @rocketflare/kit-sdk/ui-wiring
+```
+
+Each returns the `ServerPlugin` / `UiPlugin` every registry reads. A mount outside `/api/<id>`
+(public: `/api/hooks/<id>`) or an empty assembly does not compile. A protocol router (paths fixed by
+an outside specification, e.g. analytics' Cube API) stays in the engine's own `mounts`. A tree
+plugin's engine UI half is `ui/engine.ts` (`./ui` names the assembly). With an assembly,
+an engine file importing the scaffold FAILS `plugin check`; a plugin still on `scaffold.mounts`
+loads as before with one `no-assembly` warning. `packages/plugin-example-feature/` is the pattern.
+
+**Into a package: `pnpm plugin convert <id>`** (plan; `--apply` writes it on a clean tree, undo is
+git's). The engine moves to `packages/plugin-<id>/src/` and its tests to `tests/<project>/`;
+scaffold files stay at their app paths, with a copy under `scaffold/`. Imports become kit package
+names, the package's own subpaths or relative paths; what cannot is listed by file, line and kind
+with its fix (most often `engine-imports-scaffold`: write the assembly above; `app-written`: use
+the kit form named). `plugin.json` moves to the package root, without `paths`, `anchor`,
+`subdir`, `registries` and `entries`, gaining `package`. `/rf-plugin` walks it.
+
+**A plugin package** (`packages/plugin-<id>/`: `plugin.json` beside `package.json`): `plugin add`
+checks the release against its own `release.json`, installs the package byte for byte and its
+`scaffold/` in the app's names, and wires each barrel to the assembly file or the package subpath
+(`@rocketflare/plugin-<id>/server`). `kit:verify` holds it to its lock row: change it only through
+`kit:own plugin-<id> patch|eject`. Upgrade replaces it and treats the scaffold as `kit:upgrade` does.
+
 ## Plugin or app domain?
 
 A **plugin** is a reusable capability that works across domains and across apps; this app's own
@@ -31,13 +69,13 @@ concepts and logic go in an **app domain** instead (`apps/web/src/<id>/`, `defin
 hand-written line in `src/app.ts` and its twins — `docs/CONCEPTS.md` §20). An app-owned plugin
 stays a plugin unless its owner moves it with the recipe in `docs/CONCEPTS.md` §20 (copy the trees,
 `pnpm plugin remove --apply --allow-dirty`, `defineDomain`). Both are units: same slots, same namespaces, and one boundary check
-(`scripts/lib/units.mjs`) — a plugin never imports a domain, never shares a domain's id, and never
+(`packages/kit-tools/src/plugins/internal/units.mjs`) — a plugin never imports a domain, never shares a domain's id, and never
 defines a table in a domain's namespace. A reader takes the server list as a required
 argument (`unitsOf(c)` on a request, `ctx.units` elsewhere — a plugin context carries it as
 `PluginContext.units`), the UI reads the assembly's units (`useKitUi().units`, `kitUi.units`); a new registry does the same, never the plugin barrel.
 The closed sets (job variants, agent keys, flags) come the same way, as `PluginContext.contracts`
-(`contractsOf(c)` on a request); a context a plugin builds by hand without it gets the app's from
-the `@/plugins/api` wrappers, as it gets `platform` and `units`.
+(`contractsOf(c)` on a request); a context a plugin builds by hand without them is refused by the
+kit-sdk forms (the deprecated `@/plugins/api` wrappers still fill in the app's).
 
 ## Boundaries — what a plugin imports, and what it may never do
 
@@ -51,18 +89,33 @@ the `@/plugins/api` wrappers, as it gets `platform` and `units`.
   injected and are entries instead: `@/db/schema/kit` for a table file (imported by RELATIVE path —
   drizzle-kit bundles it and resolves no tsconfig alias) and the split UI kit.
   `@testkit/{integration,unit}` is for its tests; `@/host/<id>/…` (its OWN id) for the host files it
-  seeded. `tests/helpers/plugins.ts` enforces it. **Annotate
+  seeded. `packages/kit-testkit/src/fixtures/plugins.ts` enforces it. **Annotate
   the context explicitly**: `ctx.notFound()` narrows (`never`) only on an explicitly typed target,
   so `const ctx = requestCtx(c)` leaves the row possibly undefined. **Every context carries
   `ctx.platform`** (the neutral `Platform`): its queue, store, hub, models and run engine are what
   `enqueue`, `storage()`, `nudge` and the helpers use, never `env` — `ctx.env` is for the plugin's
-  own bindings. The files here are the plugin SDK and import nothing from `platform/cloudflare/`;
-  `api/index.ts` and `api/peers.ts` are the app's, over them (the env-taking `createStepRealtimeFor`
-  and `workflowCtx`, `listAgents`, and the platform for a context assembled by hand). A context a
-  plugin's test assembles by hand still works there: `toolCtx` supplies the platform a tool context
-  left out (`AgentToolContext.platform` is optional in the published type only, deprecated, required
-  at 1.0), and `agentCtx` judges the tool loop of an agent context with no admission exactly as the
-  runtime judges a run's (trifecta, autonomy limit, audit), never runs it open. `ctx.apiKeyId` names the API
+  own bindings. The plugin SDK is the sealed package `@rocketflare/kit-sdk`
+  (`packages/kit-sdk/README.md`), which imports nothing from `@rocketflare/kit-platform-cloudflare`;
+  `api/index.ts`, `api/peers.ts` and `api/ui.ts` here are the app's, over it.
+- **Members the APP writes are deprecated: call their kit-sdk forms**, imported from the package
+  (`@rocketflare/kit-sdk/<subpath>`, a declared entry). A plugin becomes a sealed package that can
+  import no app file, so each form takes what it needs from the context instead of the app:
+  `toolCtx`, `agentCtx` (`/ai`), `publicCtx`, `memberCan` (`/public`), `identityFor`,
+  `provisionFor` (`/identity`), `ingestDocument`, `ingestDocumentFile`, `deleteIngestedDocument`,
+  `ingestPlatformDocument`, `prunePlatformDocuments`, `searchKnowledge` (`/knowledge`) and
+  `chatModelAvailable` (`/ai`) under the same names; `listAgents(ctx)`, `listBindableAgents(ctx,
+  event)` (`/ai`), `extensions(ctx, key)`, `extensionSources(ctx, key)` (`/units`), `allTables(ctx.db)`
+  (`/db`), `stepRealtime(ctx.platform.realtime)` for `createStepRealtimeFor(env)`, and on a page the
+  hooks `useUiExtensions(key)`, `useUiExtensionSources(key)`, `useNavigationEntries()`
+  (`/ui-kit`). `pnpm plugin check` warns `app-written` for each old one a plugin imports, naming
+  its form; `APP_WRITTEN_MEMBERS` (`@rocketflare/kit-tools/plugins/internal/surface`) is the list.
+  The old forms differ in one way: a context a test assembled by hand (`{ db, cfg, env, scope }`)
+  gets the app's platform, units and contracts there, and the forms refuse it (build it with
+  `makeAgentToolContext` / `makeJobCtx`). `agentCtx` judges the loop of a context the runtime did
+  not build as the runtime judges a run's (trifecta, autonomy limit, audit), never runs it open.
+  `workflowCtx(step, env, config, logger)` stays the app's: a Workflow class is built outside any
+  context, so a plugin package exports a class factory the app's worker barrel calls with `kit`.
+- `ctx.apiKeyId` names the API
   key a Bearer request came in on (`null` for a browser session; never the secret) — key a
   per-client limit or audit line on it, because `ctx.userId` is the key's CREATOR and every key
   one person made shares it.
@@ -71,17 +124,17 @@ the `@/plugins/api` wrappers, as it gets `platform` and `units`.
   Read it and pass it on (`recordActivityAs(db, input, ctx.actor ?? null)`); never build one. It is
   optional on the published types only so a hand-built test context compiles; required at 1.0.
   `recordActivity` is deprecated (no actor recorded) and `plugin check` warns where it is used.
-- **Module-evaluation order is the one trap the type system cannot see.** `queues/jobs.ts`,
-  `agents/registry.ts`, `prompts.ts`, `scheduled.ts`, `api-prefixes.ts` and `access.ts` read the
-  barrels at MODULE SCOPE; a plugin module reading one of their values at its own module scope
+- **Module-evaluation order is the one trap the type system cannot see.** The app's unit
+  lists (`src/units/server.ts`, `src/units/ui.ts`), `src/kit.ts`, `api/index.ts` and
+  `api/services/agents/registry.ts` read the barrels at MODULE SCOPE; a plugin module reading one of their values at its own module scope
   closes a cycle and one side holds `undefined` — a crash at import. Avoid it with **`import type`**
   for anything only a type (`AgentToolContext`, `Tool`) and by **naming the file directly** rather
-  than a barrel that re-exports the plugin (`db/schema/feature-flags`, not `db/schema`).
+  than a barrel that re-exports the plugin (the module that defines the value, not `db/schema`).
 - **Its shared module imports no composer at runtime** (the five above): two zod modules in a cycle
   crash at module evaluation. Whole-declaration `import type` is fine; `import { type X } from` is
   not (`tests/config/shared-imports.test.ts`). Host side, for the same reason: **a registry a plugin
   composes into is a FUNCTION over the list, not a const** (`visibilityResources(units)`); a VALUE a plugin needs moves
-  to a leaf (`services/access-sql.ts`).
+  to a leaf (kit-core's `permissions/internal/access-sql.ts`).
 - **A plugin declares `relations()` for its OWN tables only** — a second `relations()` on a core
   table silently strips `with:` from that table's queries app-wide (`schema.ts` header).
 - **It ships no migration** — the HOST generates it. Its `migrations/` holds plain-SQL DATA
@@ -99,13 +152,16 @@ the `@/plugins/api` wrappers, as it gets `platform` and `units`.
 - **It composes, never redefines** — core tables, auth, tenancy, cross-cutting middleware are CORE
   changes. A tenant credential goes through `sealSecret` / `openSecret`, never its own crypto.
 - **Compatibility is OBSERVED, not versioned**: a top-level `minKit` floor (bare `X.Y.Z`) and
-  `uses` + `hashes` (written by `pnpm plugin export`, **never by hand**), checked as
-  `uses \ ledger` and each hash against this kit's row. `plugin check` re-derives `uses` from your
-  source: an import past the declared entries fails (`@/plugins/api/ai` is the SDK file behind the
-  barrel — import from `@/plugins/api`), and once your manifest carries `hashes`, an import it does
+  `uses` + `hashes` + `hashesFrom` (written by `pnpm plugin export`, **never by hand**), compared
+  with this kit's API table (`packages/kit-tools/api.json`, each importable member's signature
+  hash): a removed member refuses `add`/`upgrade` and fails `check`; one whose own signature
+  changed refuses them unless named, `--accept-changed=<entry>#<name>`; a deprecated one, or a
+  changed type it reaches, warns. With no `hashes`, by name. `plugin check` re-derives `uses` from your
+  source: an import past the declared entries fails (`@rocketflare/kit-sdk/ai` is the SDK file behind
+  the barrel — import from `@/plugins/api`), and once your manifest carries `hashes`, an import it does
   not record fails too: re-export.
 - **Changed a member of a declared entry** (`plugins/api/**`, `@/plugins/types`, `@/db/schema/kit`,
-  shared/CLI plugin APIs, `@testkit/*`)? Run `node scripts/plugin-api-doc.mjs`, commit its output.
+  shared/CLI plugin APIs, `@testkit/*`)? Run `node packages/kit-tools/bin/plugin-api-doc.mjs`, commit its output.
 
 ## Namespacing
 
@@ -125,11 +181,12 @@ the CLI command `<id>`; skills `<id>` / `<id>-<what>`; AG-UI CUSTOM events `<id>
   service guards its own subject, checks the id's shape after the role, finds the row, applies any
   own-row rule, in that order, and throws typed errors (`ctx.notFound()`…; `NotFoundError`… from
   `@/plugins/api` in a tool or job). A rewritten route cannot drop a check (`plugin check`:
-  `fat-route`). Only REGISTRATION differs: `mounts` (`['/api/<id>', router, middleware?]`), spread
-  LAST. `example-feature/api/routes.ts` + `services/notes.ts` are the pattern.
-- **Sort its files** (manifest `scaffold` / `entries`, `docs/CONCEPTS.md` §16): routes, pages, nav,
-  CLI commands and the tests driving them are scaffold, reached through two `mounts`; the rest is
-  engine, reached from the scaffold only through `entries`. `example-feature/plugin.json`.
+  `fat-route`). Only REGISTRATION differs: `mounts` (`['/api/<id>', router, middleware?]`),
+  attached in the scaffold's `server.ts` (above). `example-feature/api/routes.ts` +
+  `services/notes.ts` are the pattern.
+- **Sort its files** (manifest `scaffold` / `entries`, `docs/CONCEPTS.md` §16): the scaffold
+  (above, plus `scaffold.assembly`) reaches the engine only through `entries`; the rest is engine.
+  `example-feature/plugin.json`.
 - **A feature flag gates the MOUNT, not each route** — `requireFeature('<id>')` as the third element
   (404 `feature_disabled`); never `access Feature:<id>` (global admins' `manage all` passes it).
 - **A prefix outside `/api`** goes in `apiPrefixes` (else the SPA catch-all answers `index.html`)
@@ -171,9 +228,11 @@ the CLI command `<id>`; skills `<id>` / `<id>-<what>`; AG-UI CUSTOM events `<id>
   `tenantId` on the answer too: while the plugin is off for that organisation the kit drops the
   claim (and `signIn({ tenantId })` refuses with `domain_unavailable`), so its admins sign in the
   kit's way and turn it back on. Host side: **every sign-in path asks the policy before it admits** — a new
-  path that skips it is a hole in every customer's SSO requirement. Never import `units/sso`
-  statically from `plugins/api/**` (it reads the barrel; use `await import`). Worked examples:
-  `example-feature/api/sso.ts`, `services/sso-policy.ts`.
+  path that skips it is a hole in every customer's SSO requirement. kit-sdk's `identity.ts` takes
+  the check as a value (`SsoCheck`); the barrel `plugins/api/index.ts` binds it from `units/sso`
+  with `await import` (a static import reads the plugin barrel, a cycle). Worked examples:
+  `example-feature/api/sso.ts`, `example-feature/services/sso-policy.ts`, and the kit's own in
+  kit-core's `identity/sign-in/sso-policy.ts`.
 - **`emailHandlers` claim a recipient LOCAL PART** (`receipts` takes `receipts+tag@…`, `*` is the
   catch-all; two plugins on one part fail `plugins.test.ts`). The host rejects unclaimed mail and
   turns a throw into a sender retry, never a bounce; the handler (`emailCtx`, no tenant — an
@@ -181,7 +240,7 @@ the CLI command `<id>`; skills `<id>` / `<id>-<what>`; AG-UI CUSTOM events `<id>
   enqueues. Its `message` is Cloudflare's `ForwardableEmailMessage` itself (the plugin API's
   `EmailHandler`); kit-core dispatches only the neutral `InboundEmail` part. Routing the address to
   the Worker is a per-zone Cloudflare step, in no toml.
-- **Events (D42) are declared, then emitted after the write.** Declare `events: { '<id>.x.y':
+- **Events are declared, then emitted after the write.** Declare `events: { '<id>.x.y':
   schema }` in the shared entry AND list the names in `plugin.json` `"events"`; `await ctx.emit(name,
   { payload, idempotencyKey: '<thing>:<id>' })` once the row is stored (a request/run context is
   tenant-bound; a background one takes `tenantId`). Keep the payload to ids and what subscribers
@@ -258,7 +317,15 @@ the CLI command `<id>`; skills `<id>` / `<id>-<what>`; AG-UI CUSTOM events `<id>
   `unchanged` for the same text, so a cron can resync everything cheaply. Find it with
   `searchKnowledge(ctx, { platformSources })`, or declare `knowledgeSources(scope)` so the kit's
   `search_knowledge` tool covers it. **Never tenant data**: every organisation reads it.
-- **`knowledgeEntityTypes`** (D43) — a FIELD, not a barrel (still six): `EntityTypeRegistration`s
+- **Search only your documents**: `searchKnowledge(ctx, { query, filters })` with a
+  `KnowledgeFilter` (`sources`, `sourcePrefixes: ['<id>:']`, `contentTypes`, dates), or give an
+  agent `knowledgeSearchTool(ctx, { name: '<id>_search_…', description, filters })` from your
+  `tools`: a narrowed `search_knowledge` the model cannot widen. Filters only narrow; tenant and
+  visibility still apply. `example-hr/server/tools.ts` is the example.
+- **Response headers**: `responseHeaders: { 'X-<Thing>': '…' }` on the plugin or domain, added to
+  Worker responses that lack the name. The kit's security headers, cookies, caching and CORS
+  names are refused at start; noindex is the app's `NO_INDEX`, not a plugin's job.
+- **`knowledgeEntityTypes`** — a FIELD, not a barrel (still six): `EntityTypeRegistration`s
   from `@/plugins/api`, `type` `<id>.<name>`, snake_case fact keys whose value schemas render as
   JSON schema (`z.iso.date()`, never `z.date()`), and optionally one of YOUR tables with
   `labelColumn` (the default trigram resolver) or your own `resolve` filtering by
@@ -267,7 +334,7 @@ the CLI command `<id>`; skills `<id>` / `<id>-<what>`; AG-UI CUSTOM events `<id>
 - **`jobHandlers`** keep the kit's handler contract (own DB client, await everything, throw to
   retry). A job whose payload carries a `tenantId` is acked unrun while that tenant is not
   `active` (suspended or deleted), so work that must happen on suspension belongs in
-  `onTenantStatusChanged`, not in a job (`src/api/queues/CLAUDE.md`).
+  `onTenantStatusChanged`, not in a job (kit-core's `packages/kit-core/src/jobs/README.md`).
 - **`tools(ctx)`** (the old name `agentTools` still works and draws a `plugin check` warning) is
   bound to the caller's `AgentToolContext` (its `AccessScope`: read what the
   REQUESTER may read, never a `tenantId` it chose). A tool that writes is offered on
@@ -309,9 +376,10 @@ the CLI command `<id>`; skills `<id>` / `<id>-<what>`; AG-UI CUSTOM events `<id>
   offer a role or narrow a built-in one.
 - **A function another unit calls is `definePublic(MY_ID, async (caller, …) => …)`** (every
   function a domain's `public.ts` or a plugin's server entry exports — the boundary check fails
-  one that is not, in both). The
+  one that is not, in both), except a sync function whose written return type is Drizzle's
+  `SQL` (a pure SQL builder). The
   inventory lists each one with its callers from `units/public-functions.json`: run
-  `node scripts/unit-doors.mjs` after adding, removing or importing one. Such a
+  `node packages/kit-tools/bin/unit-doors.mjs` after adding, removing or importing one. Such a
   call is not gated by your grants or access mode (the caller's door decided), but an admin may
   turn your unit OFF for an organisation, and then your code must not run: the wrapper throws
   `DomainUnavailableError` (404 `domain_unavailable`, from `@/plugins/api`), which a caller that
@@ -322,7 +390,8 @@ the CLI command `<id>`; skills `<id>` / `<id>-<what>`; AG-UI CUSTOM events `<id>
   `{ name, run, allTenants: true }` and skips what it does for each organisation in
   `ctx.tenantsOff` itself — the only opt-out. A task that is neither does not compile
   (`ScheduledTask` requires the choice); one cast past the type is refused whenever you are off
-  for any organisation (`UnitTaskUndeclaredError`). **A public mount** has no
+  for any organisation (`UnitTaskUndeclaredError`); `units.test.ts` fails it, app-owned plugins
+  included. **A public mount** has no
   organisation at its door, so once the handler has proved one it calls
   `await ctx.requireOn(tenantId)`; `memberCan` and `provisionFor(…)`'s tenant methods already do
   (`docs/CONCEPTS.md` §1, "Domain access and the kill switch").
@@ -351,64 +420,10 @@ the CLI command `<id>`; skills `<id>` / `<id>-<what>`; AG-UI CUSTOM events `<id>
 - Cross-plugin registries go through `extensions` (`Record<string, readonly unknown[]>`); the owning
   plugin narrows with zod and fails loudly.
 
-## UI (`UiPlugin`, entry `src/plugins/<id>/ui/index.ts`)
+## UI (`UiPlugin`: the assembly `src/plugins/<id>/ui.ts`, else `ui/index.ts`)
 
-- **Nothing in the shell names a plugin** — `App.tsx` (routes and `PluginHeaderSlot`), `SideNav`,
-  `SettingsLayout`, `Home.tsx` and `agents/forms` (`CORE_AGENT_FORMS` + each plugin's
-  `agentForms`) read the app's UI assembly (`ui/kit.ts`, `useKitUi()`), which also merges the query families.
-- **The UI entry ships in the MAIN bundle**, so it wires and nothing else. `routes` are per tier
-  (`shell`, `noTenant`, `public`, and `workspace`: inside `Layout`, tenant and `guard` still
-  enforced, icon-rail nav, no padding, the page fills the viewport under the header with `h-full`)
-  and every `Component` is `lazy(() => import('./pages/X'))` — every
-  dynamic `import()` inside `lazy`. Runtime imports are limited to `react`,
-  `@heroicons/react/24/outline`, `@rocketflare/shared/*`, `@/plugins/types`,
-  `@/plugins/api/ui-wiring`, `@/ui/components/SideNav`, `@/ui/hooks/useNavGuard`,
-  `@/ui/lib/feature-guards` (type-only are free); `tests/config/plugins.test.ts` enforces both.
-- **The UI kit is two modules.** `@/plugins/api/ui-wiring` (`NavItem`, `NavGroup`, `NavGuard`,
-  `TabConfig`, `QuickLink`, `useNavGuard`, `featureGuard`) is the entry's kit module;
-  `@/plugins/api/ui` (`components/shared`, `showToast`, `SideNav` for a REAL-nav test…) is for a
-  lazy PAGE.
-- **`nav` is a list of GROUPS** spliced by `composeNav` into the app's nav (`ui/nav.ts`, built from `KIT_NAV`): `before: '<label>'`
-  inserts before that core group, no `before` lands above "Organisation", an unknown label appends;
-  `filterNavConfig` applies the same guards. Entries may nest (`/<id>`, `/<id>/stock`): one item
-  is active at a time, the visible one with the longest matching path (`activeNavTarget`), so a
-  parent lights only on pages no deeper entry covers. `settingsTabs(ctx)` append after the kit's; a tab
-  (`PluginSettingsTab`) may carry a `guard` — the same `NavGuard`, checked by the host — so
-  `{ feature: '<id>' }` hides it in an organisation without the feature, which `can` cannot
-  (a plugin's grants hold in every organisation).
-- **`header` items** (`{ id, Component: lazy(...), guard?, order?, placement?: 'center' | 'end' }`)
-  go in the top bar via `PluginHeaderSlot` — `center` for a search box, `end` (default) before the
-  kit's widgets; sorted by `order`, plugin id, item id; each in its own `Suspense` + error
-  boundary, so a throw renders nothing. Keep one compact at every width (an icon button below
-  `sm`); a palette or drawer it opens is its own lazy chunk. Guard it with the same const as the
-  route it serves.
-- **`homeCards`** (`{ id, Component: lazy(...), guard?, order? }`) are Home's "what needs doing"
-  section, above the quick links, via `PluginHomeCards` — same ordering and isolation as `header`.
-  A card with nothing to ask renders `null`. The core quick links are data in
-  `pages/home-links.ts`: the plugin UI kit must never import the Home PAGE
-  (`tests/config/plugin-ui-kit-graph.test.ts`), or `apps/evals` compiles Home's whole graph.
-- **`useNavigationEntries()`** (`@/plugins/api/ui`, so from a lazy page or palette) lists every
-  destination the reader may open: composed nav, settings tabs (`pages/settings/tabs.ts` + plugins'
-  `settingsTabs`) and Home links, each through `useNavGuard`, first entry per path wins.
-- **`extensions`** on `UiPlugin` is the browser's cross-plugin registry (plain data — it ships in the
-  main bundle); the key's owner reads `uiExtensions(key)` from `@/plugins/api/ui` and narrows it.
-- **`listAgents()`** (`@/plugins/api`) is the agent catalogue (`{ key, title, description }`) for a
-  plugin that searches agents; guard it with `read AgentRun` yourself.
-- A route's guard, its nav item's and its `homeLinks` entry's are ONE const declared beside them
-  (`EXAMPLE_FEATURE_GUARD`), so no link points at a page its reader cannot open. `homeLinks` go
-  AHEAD of the core Home links, un-deduplicated.
-- **`queryKeys` roots start with `<id>:`** (checked), and **the root IS the `entity` string of the
-  server's `entity.changed` nudge**, declared once (`EXAMPLE_NOTES_ENTITY` in `shared.ts`), so
-  `invalidationsFor()` covers it with no socket code. Its own hooks read its `query-keys.ts`, never
-  the app's merged `kitUi.queryKeys` (it must work installed alone or fifth); a root another unit,
-  the kit or the app already declares stops the app at start (`QueryKeyRootCollisionError`).
-- **Heavy dependencies stay in its lazy chunk** — never reached from the entry, `components/shared`,
-  `App.tsx`, `SideNav` or an eager hook. Compare `pnpm web build:ui` output before and after
-  touching an import. A registry the browser reads is a separate file from the one composing other
-  plugins' contributions (that one reads the server barrel and drags `postgres` into the UI bundle).
-- **CSS:** its pages are scanned by `index.css`'s `@source "../plugins/**/ui/**/*.{ts,tsx}"`; a
-  library's precompiled CSS needs no scan line and is imported beside the library in its lazy
-  component, never added to `index.css`.
+The browser half — the entry, nav groups, header items, Home cards, query keys, lazy chunks, CSS —
+is `.claude/rules/kit/plugin-ui.md`, which loads with any file under a plugin's `ui/`.
 
 ## Skills and tests a plugin owns
 

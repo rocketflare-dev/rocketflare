@@ -17,7 +17,7 @@ A plugin manifest's `entries.server`, `entries.ui`, `entries.contracts` and `ent
 
 ## How to apply
 
-Take `scripts/lib/plugin-sort.mjs`.
+Take `packages/kit-tools/src/plugins/plugin-sort.mjs`.
 
 ## Conflicts to expect
 

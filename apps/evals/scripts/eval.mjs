@@ -18,8 +18,8 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { applyCheckoutDatabase } from '@rocketflare/kit-tools/gate/test-db'
 import { parse as parseEnv } from 'dotenv'
-import { applyCheckoutDatabase } from '../../../scripts/lib/test-db.mjs'
 import {
   baselinesFrom,
   compareScores,
@@ -31,7 +31,7 @@ import {
   scoreIndex,
 } from './lib.mjs'
 
-// The report's run-header key. A string, not `report.<name>`: scripts/rename.mjs turns it into the
+// The report's run-header key. A string, not `report.<name>`: packages/kit-tools/bin/rename.mjs turns it into the
 // app's slug, and a hyphenated slug (`my-app`) is not a valid property name after a dot.
 const HEADER_KEY = 'rocketflare'
 
@@ -95,7 +95,7 @@ function run(opts) {
   }
   // A real environment variable (CI's secret) wins over both files.
   for (const [k, v] of Object.entries(process.env)) if (v) env[k] = v
-  // This checkout's own test database, the one `pnpm test` uses (scripts/lib/test-db.mjs).
+  // This checkout's own test database, the one `pnpm test` uses (packages/kit-tools/src/gate/test-db.mjs).
   applyCheckoutDatabase(env)
   env.NODE_ENV = 'test'
   if (opts.model) env.EVAL_MODEL = opts.model

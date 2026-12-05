@@ -3,10 +3,11 @@
  * the route (server: global-admin middleware). Sub-navigation as tabs with a pending-requests
  * count; in single mode "Organisations" collapses to the one tenant (see TenantList).
  */
+
+import { PageHeader } from '@rocketflare/kit-ui/components/shared'
+import { useAdminAccessRequests } from '@rocketflare/kit-ui/hooks/useAdminAccessRequests'
+import { useAuth } from '@rocketflare/kit-ui/hooks/useAuth'
 import { NavLink, Outlet } from 'react-router'
-import { PageHeader } from '@/ui/components/shared'
-import { useAdminAccessRequests } from '@/ui/hooks/useAdminAccessRequests'
-import { useAuth } from '@/ui/hooks/useAuth'
 
 export default function AdminLayout() {
   const { tenancyMode } = useAuth()

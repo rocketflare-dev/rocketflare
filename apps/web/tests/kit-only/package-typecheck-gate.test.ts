@@ -2,17 +2,22 @@
  * The gate's `typecheck` step typechecks every workspace package on its own: run as the gate runs
  * it (`GATE_STEPS`, the root `typecheck` script) in a fixture workspace, an import of `@/db/client`
  * from `packages/kit-x` passes the app's typecheck, whose `paths` resolve it, and fails the gate;
- * so does `process.env` or `node:fs` in a package declaring `types: []`.
- * The rule that keeps each package reachable by that step is `tests/config/package-typecheck.test.ts`.
+ * so does `process.env` or `node:fs` in a package declaring `types: []` whose dependencies bring no
+ * `@types/node` (a real kit package's often do, through pino or undici: the source scan
+ * `tests/config/node-apis.test.ts` is what holds those).
+ * The rule that keeps each package reachable by that step is `packages/kit-tools/tests/config/package-typecheck.test.ts`.
  * Kit-only: it pins this checkout's root script, which an app may change.
  */
 import { execFileSync, spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import {
+  packageOfPath,
+  packageTypecheckProblems,
+} from '@rocketflare/kit-tools/repository/source-roots'
 import { afterAll, describe, expect, it } from 'vitest'
-import { GATE_STEPS } from '../../../../scripts/lib/gate-lib.mjs'
-import { packageOfPath, packageTypecheckProblems } from '../../../../scripts/lib/source-roots.mjs'
+import { GATE_STEPS } from '../../../../packages/kit-tools/src/gate/gate-lib.mjs'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
 const roots: string[] = []

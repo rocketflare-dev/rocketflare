@@ -15,6 +15,7 @@
  */
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
+import { kitFile } from '@rocketflare/kit-tools/repository/kit-files'
 import { parseSync } from 'oxc-parser'
 import { describe, expect, it } from 'vitest'
 import { analyse } from '../../../../scripts/lib/kit-boundaries.mjs'
@@ -22,11 +23,16 @@ import { KIT_PACKAGES } from '../../../../scripts/lib/kit-packages.mjs'
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..')
 const WIDE = new Set(['Database', 'AppConfig'])
-/** The two widenings and the egress stub, by file: the assertion inside each is the only one allowed. */
+/**
+ * The two widenings and the egress stub, by file (package and subpath, `packages/kit-tools/src/repository/kit-files.mjs`):
+ * the assertion inside each is the only one allowed.
+ */
+const CLIENT = kitFile('kit-core/db/client')
+const EGRESS = kitFile('kit-ai/tool-loop/internal/egress')
 const ALLOWED = new Map([
-  ['apps/web/src/db/client.ts', 'asAppDatabase'],
-  ['apps/web/src/kit-config/registry.ts', 'asAppConfig'],
-  ['apps/web/src/api/services/ai/tools/egress.ts', 'noDatabase'],
+  [CLIENT, 'asAppDatabase'],
+  [kitFile('kit-core/config/registry'), 'asAppConfig'],
+  [EGRESS, 'noDatabase'],
 ])
 /** Every kit package: each takes its own views. */
 const SCANNED = new Set(KIT_PACKAGES.map(p => p.id))
@@ -98,7 +104,7 @@ describe('widenings in the retyped kit packages', () => {
       const g = (cfg: CoreConfig) => run(cfg as AppConfig)
       export function narrow(db: Database) { return db as KitDatabase }
     `
-    const found = widenings('apps/web/src/db/client.ts', text)
+    const found = widenings(CLIENT, text)
     expect(found.map(w => `${w.type}@${w.inside}`)).toEqual([
       'Database@asAppDatabase',
       'Database@f',
@@ -114,7 +120,7 @@ describe('widenings in the retyped kit packages', () => {
       export function stubContext() { return { db: {} as Database } }
       export async function search(db: AiKnowledgeDatabase) { return resolver({ db: db as unknown as Database }) }
     `
-    const egress = widenings('apps/web/src/api/services/ai/tools/egress.ts', text)
+    const egress = widenings(EGRESS, text)
     expect(egress.filter(forbidden).map(w => `${w.line}@${w.inside}`)).toEqual([
       '3@stubContext',
       '4@search',
@@ -148,9 +154,9 @@ describe('widenings in the retyped kit packages', () => {
       export function platform(cfg: CoreConfig) { return app.platform(env, cfg as AppConfig) }
     `
     for (const file of [
-      'apps/web/tests/helpers/db.ts',
-      'apps/web/scripts/lib/seed.ts',
-      'apps/evals/kit/providers.ts',
+      'packages/kit-testkit/src/fixtures/db.ts',
+      'packages/kit-tools/src/seed/seed.ts',
+      'packages/kit-evals/src/providers.ts',
       'apps/web/src/platform/cloudflare/platform.ts',
       'apps/web/src/plugins/api/secrets.ts',
     ]) {
@@ -176,10 +182,8 @@ describe('widenings in the retyped kit packages', () => {
       widenings(f.file, readFileSync(path.join(REPO_ROOT, f.file), 'utf8'))
     )
     expect(all.filter(forbidden)).toEqual([])
-    expect(all.map(w => `${w.file}#${w.inside}`).sort()).toEqual([
-      'apps/web/src/api/services/ai/tools/egress.ts#noDatabase',
-      'apps/web/src/db/client.ts#asAppDatabase',
-      'apps/web/src/kit-config/registry.ts#asAppConfig',
-    ])
+    expect(all.map(w => `${w.file}#${w.inside}`).sort()).toEqual(
+      [...ALLOWED].map(([file, inside]) => `${file}#${inside}`).sort()
+    )
   })
 })

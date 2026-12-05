@@ -11,12 +11,18 @@
  * Research a topic", started from here.
  */
 import { CheckIcon, CpuChipIcon, PlayIcon, XMarkIcon } from '@heroicons/react/24/outline'
-import type { AgentInfo } from '@rocketflare/shared/ai/agents'
-import type { HomeAgentLine, HomeRun } from '@rocketflare/shared/home'
-import { useState } from 'react'
-import { Link, useNavigate } from 'react-router'
-import { RunAgentModal } from '@/ui/components/agents/RunAgentModal'
-import { RunStatusBadge } from '@/ui/components/agents/RunStatusBadge'
+import type { HomeAgentLine, HomeRun } from '@rocketflare/kit-contracts/home'
+import {
+  chartDays,
+  dayBounds,
+  plural,
+  runHeadline,
+  runMeta,
+  runSummary,
+  statusOf,
+} from '@rocketflare/kit-ui/components/agents/home-runs'
+import { RunAgentModal } from '@rocketflare/kit-ui/components/agents/RunAgentModal'
+import { RunStatusBadge } from '@rocketflare/kit-ui/components/agents/RunStatusBadge'
 import {
   Avatar,
   ChartLegend,
@@ -28,20 +34,14 @@ import {
   SectionPanelSkeleton,
   SkeletonRows,
   TrendLine,
-} from '@/ui/components/shared'
-import { useAgentList, useAgentRuns } from '@/ui/hooks/useAgents'
-import { useHomeSummary } from '@/ui/hooks/useHome'
-import { usePermissions } from '@/ui/hooks/usePermissions'
-import { timeAgoShort } from '@/ui/lib/format'
-import {
-  chartDays,
-  dayBounds,
-  plural,
-  runHeadline,
-  runMeta,
-  runSummary,
-  statusOf,
-} from '@/ui/lib/home-runs'
+} from '@rocketflare/kit-ui/components/shared'
+import { timeAgoShort } from '@rocketflare/kit-ui/display/format'
+import { useAgentList, useAgentRuns } from '@rocketflare/kit-ui/hooks/useAgents'
+import { useHomeSummary } from '@rocketflare/kit-ui/hooks/useHome'
+import { usePermissions } from '@rocketflare/kit-ui/hooks/usePermissions'
+import type { AgentInfo } from '@rocketflare/shared/ai/agents'
+import { useState } from 'react'
+import { Link, useNavigate } from 'react-router'
 import { formFor } from './forms'
 
 /**
@@ -57,8 +57,11 @@ export const RUN_SERIES: readonly ChartSeries[] = [
   { key: 'failed', label: 'failed', color: '--color-error' },
 ]
 
-/** The agent an empty workspace is offered first. */
-export const STARTER_AGENT = 'research-topic'
+/**
+ * The agent an empty workspace is offered first, or the first one listed when the app has no such
+ * agent: a `string`, so removing the research example leaves this compiling.
+ */
+export const STARTER_AGENT: string = 'research-topic'
 
 export default function HomeRuns() {
   const { data, isLoading } = useHomeSummary()

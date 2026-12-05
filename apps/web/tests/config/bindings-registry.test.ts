@@ -9,13 +9,13 @@
  */
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import type { RegisteredBindings } from '@rocketflare/shared/kit/registry'
+import type { RegisteredBindings } from '@rocketflare/kit-contracts/registry/registry'
+import type { AppContext, AppEnv, AppVariables } from '@rocketflare/kit-core/http/types'
+import type { DurableObjectBindings } from '@rocketflare/kit-sdk/events'
+import type { AnyServerPlugin } from '@rocketflare/kit-sdk/plugin-types'
+import type { PluginConfirmedUpload } from '@rocketflare/kit-sdk/uploads'
 import type { Context } from 'hono'
 import { describe, expect, expectTypeOf, it } from 'vitest'
-import type { EmailContext } from '@/api/email'
-import type { JobContext } from '@/api/queues/jobs'
-import type { TaskContext } from '@/api/scheduled'
-import type { AppContext, AppEnv, AppVariables } from '@/api/types'
 import type { AppBindings } from '@/env'
 import type {
   AgentCtx,
@@ -34,9 +34,6 @@ import type {
   ToolCtx,
   WorkflowCtx,
 } from '@/plugins/api'
-import type { DurableObjectBindings } from '@/plugins/api/events'
-import type { PluginConfirmedUpload } from '@/plugins/api/uploads'
-import type { AnyServerPlugin } from '@/plugins/types'
 
 /**
  * What `AppBindings` was before it moved to `src/env.ts`, spelled out again here, with the `EMAIL`
@@ -66,10 +63,8 @@ describe('the registered bindings', () => {
       Context<{ Bindings: Before; Variables: AppVariables }>
     >()
     expectTypeOf<AppContext['env']>().toEqualTypeOf<Before>()
-    // The kit's own dispatch contexts.
-    expectTypeOf<JobContext['env']>().toEqualTypeOf<Before>()
-    expectTypeOf<TaskContext['env']>().toEqualTypeOf<Before>()
-    expectTypeOf<EmailContext['env']>().toEqualTypeOf<Before>()
+    // The kit's own dispatch contexts (a job's, a cron task's, an email's) hand on the registered
+    // bindings too: kit-core's own test (`packages/kit-core/tests/config/dispatch-bindings.test.ts`).
     // The plugin-facing contexts: plugins in other repositories compile against these.
     expectTypeOf<PluginContext['env']>().toEqualTypeOf<Before>()
     expectTypeOf<RequestCtx['env']>().toEqualTypeOf<Before>()

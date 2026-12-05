@@ -11,8 +11,8 @@ manual: true
 
 Kit functions that read both the app's units and its contracts take them as one `host` parameter, and routes hand it on with `hostOf(c)`.
 
-- `HostSlice<K>` (`apps/web/src/platform/host.ts`): `{ units, contracts }`, the contracts narrowed to the parts `K` names and always their `units`. It holds nothing per invocation. `kit`, `hostOf(c)`, `JobContext`, `TaskContext`, `PluginContext`, `MagicLinkDeps`, `CreateTenantForUserInput`, `AgentRunDeps` and every other object carrying `units` and `contracts` fit it as they stand.
-- `hostOf(c)` (`apps/web/src/api/middleware/host.ts`, new): the request's `unitsOf(c)` and `contractsOf(c)` as one value; it throws as either does on a router mounted without its middleware. `unitsOf(c)` and `contractsOf(c)` stay for a function reading one of the two.
+- `HostSlice<K>` (`packages/kit-core/src/platform/host.ts`): `{ units, contracts }`, the contracts narrowed to the parts `K` names and always their `units`. It holds nothing per invocation. `kit`, `hostOf(c)`, `JobContext`, `TaskContext`, `PluginContext`, `MagicLinkDeps`, `CreateTenantForUserInput`, `AgentRunDeps` and every other object carrying `units` and `contracts` fit it as they stand.
+- `hostOf(c)` (`packages/kit-core/src/http/middleware/host.ts`, new): the request's `unitsOf(c)` and `contractsOf(c)` as one value; it throws as either does on a router mounted without its middleware. `unitsOf(c)` and `contractsOf(c)` stay for a function reading one of the two.
 - The changed calls, old → new:
   - `resolveFeatures(cfg, units, contracts, rows, subject)` → `resolveFeatures(cfg, host, rows, subject)`
   - `tenantFeatures(db, cfg, units, contracts, tenantId)` → `tenantFeatures(db, cfg, host, tenantId)`

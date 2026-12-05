@@ -10,18 +10,21 @@
  * rows and the nudges are the service's (`services/members.ts`, `services/group-admin.ts`).
  */
 
-import { setMemberGroupsRequestSchema } from '@rocketflare/shared/groups'
-import type { RouteResponse } from '@rocketflare/shared/routes/contract'
-import { listMembersRoute } from '@rocketflare/shared/routes/members'
-import { type TenantRole, updateMemberRoleRequestSchemaFor } from '@rocketflare/shared/tenants'
+import { setMemberGroupsRequestSchema } from '@rocketflare/kit-contracts/org/groups'
+import {
+  type TenantRole,
+  updateMemberRoleRequestSchemaFor,
+} from '@rocketflare/kit-contracts/org/tenants'
+import type { RouteResponse } from '@rocketflare/kit-contracts/routes/contract'
+import { listMembersRoute } from '@rocketflare/kit-contracts/routes/members'
+import { requestRoleContracts, unitsOf } from '@rocketflare/kit-core/http/middleware/units'
+import { paginated } from '@rocketflare/kit-core/http/pagination'
+import { withAuthAndDb } from '@rocketflare/kit-core/http/route-helpers'
+import { createRouter } from '@rocketflare/kit-core/http/router'
+import { validate, validateFor } from '@rocketflare/kit-core/http/validate'
+import { setMemberGroupsAs } from '@rocketflare/kit-core/org/group-admin'
+import { changeMemberRole, listMembers, removeMember } from '@rocketflare/kit-core/org/members'
 import type { z } from 'zod'
-import { requestRoleContracts, unitsOf } from '../middleware/units'
-import { setMemberGroupsAs } from '../services/group-admin'
-import { changeMemberRole, listMembers, removeMember } from '../services/members'
-import { paginated } from '../utils/routes/pagination'
-import { withAuthAndDb } from '../utils/routes/route-helpers'
-import { createRouter } from '../utils/routes/router'
-import { validate, validateFor } from '../utils/routes/validate'
 
 export const membersRouter = createRouter()
 

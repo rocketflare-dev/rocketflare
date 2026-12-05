@@ -6,6 +6,10 @@
  * given (its `from` read back as the `Name <address>` it is written in). Then what is Cloudflare's
  * alone.
  */
+
+import { cloudflarePlatform } from '@rocketflare/kit-platform-cloudflare/platform'
+import { createTestEnv, RecordingSendEmail } from '@rocketflare/kit-testkit/fixtures/bindings'
+import { RecordingMailer } from '@rocketflare/kit-testkit/unit'
 import {
   describeMailer,
   type MailerImplementation,
@@ -13,9 +17,6 @@ import {
 } from '@testkit/conformance/platform/mailer'
 import { describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
-import { cloudflarePlatform } from '@/platform/cloudflare/platform'
-import { createTestEnv, RecordingSendEmail } from '../mocks/bindings'
-import { RecordingMailer } from '../mocks/email'
 
 function cloudflareMailerOver(binding: RecordingSendEmail | undefined) {
   const env = createTestEnv({ EMAIL_SENDER: 'cloudflare', EMAIL: binding })

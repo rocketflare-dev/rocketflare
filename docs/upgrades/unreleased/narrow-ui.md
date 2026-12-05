@@ -21,7 +21,7 @@ Kit-ui stops exporting 84 names nothing outside it imported, before the 1.0 ledg
 
 ## How to apply
 
-- Take the kit's versions of the files this release touches under `apps/web/src/ui/` (not `pages/`), `apps/web/src/plugins/api/{index,ai,email}.ts`, `apps/web/src/api/services/ai/{agent-loop,usage}.ts`, `apps/web/src/api/services/agents/definition.ts`, the tests `tests/ui/{sidenav,route-pins-areas}.test.tsx`, and regenerate `docs/plugin-surface.json` with `node scripts/plugin-api-doc.mjs`.
+- Take the kit's versions of the files this release touches under `apps/web/src/ui/` (not `pages/`), `apps/web/src/plugins/api/{index,ai,email}.ts`, `apps/web/src/api/services/ai/{agent-loop,usage}.ts`, `packages/kit-agents/src/definition.ts`, the tests `tests/ui/{sidenav,route-pins-areas}.test.tsx`, and regenerate `docs/plugin-surface.json` with `node packages/kit-tools/bin/plugin-api-doc.mjs`.
 - Run `pnpm --filter @rocketflare/web typecheck`. A copy's own page or component that imported one of these names fails there with "has no exported member" or "declares … locally, but it is not exported" (TS2305 / TS2459 / TS2614), naming it. Replace it:
   - a default import of a frame component → the named import (`import { UserMenu } from '@/ui/components/UserMenu'`);
   - `showToast` from `@/ui/lib/api-client` → `@/ui/components/shared` (or `@/ui/components/shared/Toast`);
@@ -31,16 +31,16 @@ Kit-ui stops exporting 84 names nothing outside it imported, before the 1.0 ledg
   - `PluginSettingsTab` from `useNavigationEntries` → `@/ui/components/plugin-slots`;
   - a contract re-exported by a hook (`PendingInvitation`, `pendingInvitationSchema`, `LinkedProviders`, `linkedProvidersSchema`, `AiProvidersResponse`, `aiProvidersResponseSchema`, `aiProviderInfoSchema`, `ResourceVisibility`, `AppAbility`) → its contract module (`@rocketflare/shared/tenants`, `…/ai/config`, `…/groups`, `…/kit/permissions`);
   - a hook's `…ResponseSchema` → the route contract's `.response` (`listMembersRoute.response`);
-  - any other name, the first answer that fits: a re-export → import it from the module that declares it; a type alias of a zod schema or a route contract → `z.infer<typeof schema>`, or the contract's `RouteResponse<typeof route>` / `RouteBody<typeof route>`; any other type → type the value where it is used (never `Parameters<typeof fn>`, which moves when the function does); a module's own helper → copy it into the copy's own code, or keep `export` on it in the kit file as a recorded local edit (`localEdits`).
+  - any other name, the first answer that fits: a re-export → import it from the module that declares it; a type alias of a zod schema or a route contract → `z.infer<typeof schema>`, or the contract's `RouteResponse<typeof route>` / `RouteBody<typeof route>`; any other type → type the value where it is used (never `Parameters<typeof fn>`, which moves when the function does); a module's own helper → copy it into the copy's own code, or keep `export` on it in the kit file as a recorded patch (`pnpm kit:own <package> patch`; `localEdits` on 0.x).
 
 ## Conflicts to expect
 
-- A copy that edited one of these kit-ui files (a `localEdits` entry) → conflicts on `export` keywords and import lines → keep the copy's edit and take the dropped `export` unless the copy's own code imports that name; then keep it exported and say so in the entry.
+- A copy that edited one of these kit-ui files (recorded in its 0.x `localEdits`; a 1.0 app records such an edit as a patch, `pnpm kit:own <package> patch`) → conflicts on `export` keywords and import lines → keep the copy's edit and take the dropped `export` unless the copy's own code imports that name; then keep it exported and say so in the entry.
 - A copy whose page imported a removed name → no patch conflict, a typecheck error → the replacements above.
 
 ## Verify
 
 - `pnpm --filter @rocketflare/web typecheck` passes.
-- `pnpm test ui apps/web/tests/ui/sidenav.test.tsx` passes.
-- `node scripts/plugin-api-doc.mjs` reports the surface up to date.
+- `pnpm test ui packages/kit-ui/tests/ui/sidenav.test.tsx` passes.
+- `node packages/kit-tools/bin/plugin-api-doc.mjs` reports the surface up to date.
 - `pnpm gate` passes.

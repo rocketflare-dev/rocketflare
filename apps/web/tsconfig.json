@@ -3,8 +3,28 @@
   "compilerOptions": {
     "jsx": "react-jsx",
     "types": ["vite/client", "node"],
-    "paths": { "@/*": ["./src/*"], "@testkit/*": ["./tests/kit/*"] }
+    "paths": {
+      "@/*": ["./src/*"],
+      "@testkit/integration": ["../../packages/kit-testkit/src/integration.ts"],
+      "@testkit/unit": ["../../packages/kit-testkit/src/unit.ts"],
+      "@testkit/conformance": ["../../packages/kit-testkit/src/conformance/index.ts"],
+      "@testkit/conformance/*": ["../../packages/kit-testkit/src/conformance/*"],
+      "@testkit/fixtures/*": ["../../packages/kit-testkit/src/fixtures/*"],
+      "@testkit/setup/*": ["../../packages/kit-testkit/src/setup/*"]
+    }
   },
-  "include": ["src/**/*", "tests/**/*", "scripts/**/*", "*.ts", "worker-configuration.d.ts"],
+  "include": [
+    "src/**/*",
+    "tests/**/*",
+    "scripts/**/*",
+    "*.ts",
+    "worker-configuration.d.ts",
+    "../../packages/kit-*/tests/api/**/*",
+    "../../packages/kit-*/tests/ui/**/*",
+    "../../packages/kit-*/tests/config/**/*",
+    "../../packages/plugin-*/tests/api/**/*",
+    "../../packages/plugin-*/tests/ui/**/*",
+    "../../packages/plugin-*/tests/config/**/*"
+  ],
   "exclude": ["dist", "node_modules", ".wrangler"]
 }

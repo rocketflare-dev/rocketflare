@@ -5,12 +5,14 @@
  * `scriptPlatformChat` as tests script it — and the in-memory model runtime the test kit hands
  * tests (`RecordingModelRuntime`, scripted with its own `script`).
  */
+
+import type { ModelRuntime } from '@rocketflare/kit-core/platform/types'
+import { cloudflarePlatform } from '@rocketflare/kit-platform-cloudflare/platform'
+import { scriptPlatformChat } from '@rocketflare/kit-testkit/fixtures/ai'
+import { createTestEnv, RecordingAi, stubs } from '@rocketflare/kit-testkit/fixtures/bindings'
+import { RecordingModelRuntime } from '@rocketflare/kit-testkit/unit'
 import { type AiImplementation, describeAi } from '@testkit/conformance/platform/ai'
 import { loadConfig } from '@/config'
-import { cloudflarePlatform } from '@/platform/cloudflare/platform'
-import type { ModelRuntime } from '@/platform/types'
-import { createTestEnv, RecordingAi, scriptPlatformChat, stubs } from '../mocks/bindings'
-import { RecordingModelRuntime } from '../mocks/models'
 
 const cloudflare: AiImplementation = {
   name: 'Cloudflare Workers AI binding',

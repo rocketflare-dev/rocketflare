@@ -2,9 +2,10 @@
  * The SPA catch-all under `not_found_handling = "none"`: ASSETS answers a client route with a 404,
  * and the catch-all fetches the shell for a navigation and for nothing else.
  */
+
+import { createTestEnv } from '@rocketflare/kit-testkit/fixtures/bindings'
+import { request } from '@rocketflare/kit-testkit/fixtures/request'
 import { describe, expect, it, vi } from 'vitest'
-import { request } from '../helpers/request'
-import { createTestEnv } from '../mocks/bindings'
 
 const SHELL = '<!doctype html>'
 const NAVIGATE = { 'Sec-Fetch-Mode': 'navigate', Accept: 'text/html' }

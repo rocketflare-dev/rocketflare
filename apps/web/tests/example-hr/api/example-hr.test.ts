@@ -156,3 +156,9 @@ describe('whoIsOnLeave, the public door', () => {
     await expect(whoIsOnLeave(stranger, [a.memberId])).rejects.toBeInstanceOf(ForbiddenError)
   })
 })
+
+describe("example-hr's response header", () => {
+  it('rides on every Worker response, its own routes or not', async () => {
+    expect((await request('/api/health')).headers.get('X-Example-Hr')).toBe('enabled')
+  })
+})

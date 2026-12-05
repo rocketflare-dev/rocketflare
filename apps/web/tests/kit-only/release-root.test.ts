@@ -1,5 +1,5 @@
 /**
- * WHICH repository a release is cut in — the decision `scripts/release-check.mjs` and
+ * WHICH repository a release is cut in — the decision `packages/kit-tools/bin/release-check.mjs` and
  * `scripts/release.mjs` both open with.
  *
  * It used to be a constant, `path.resolve(dirname(import.meta.url), '..')`, so the root was
@@ -14,7 +14,7 @@
  * The `config` project: no database.
  */
 import { describe, expect, it } from 'vitest'
-import { resolveRepoRoot } from '../../../../scripts/release-check.mjs'
+import { resolveRepoRoot } from '../../../../packages/kit-tools/bin/release-check.mjs'
 
 const SCRIPT_ROOT = '/opt/kit'
 const CWD = '/work/rocketflare-plugins'

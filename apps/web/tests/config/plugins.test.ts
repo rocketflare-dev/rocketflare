@@ -22,50 +22,26 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
-import type { AgentKey, CORE_AGENT_KEYS } from '@rocketflare/shared/ai/agents'
-import type { CoreJobType, JobOf, JobType } from '@rocketflare/shared/jobs'
-import { KIT_NAME } from '@rocketflare/shared/kit/name'
-import type { Subjects } from '@rocketflare/shared/permissions'
+import type { Database } from '@rocketflare/kit-core/db/client'
 import {
-  type AgentKeyOf,
-  type EventNameOf,
-  type EventPayloadOf,
-  type FeatureKeyOf,
-  isPluginId,
-  type JobTypeOf,
-  type SharedPlugin,
-} from '@rocketflare/shared/plugins'
-import { describe, expect, expectTypeOf, it } from 'vitest'
-import { z } from 'zod'
-import {
-  loginMethodIssue,
-  type PluginLoginMethodDeclaration,
-  pluginLoginMethods,
-} from '@/api/auth/plugin-login-methods'
+  MAX_PLUGIN_UPLOAD_LIMIT_BYTES,
+  MAX_PUBLIC_MOUNT_BODY_BYTES,
+} from '@rocketflare/kit-core/http/middleware/body-limit'
 import {
   evaluateSsoPolicy,
   evaluateSsoPolicyForAll,
   ssoAllows,
   ssoRequiredLoginPath,
-} from '@/api/auth/sso-policy'
-import {
-  MAX_PLUGIN_UPLOAD_LIMIT_BYTES,
-  MAX_PUBLIC_MOUNT_BODY_BYTES,
-} from '@/api/middleware/body-limit'
-import { AGENTS } from '@/api/services/agents/registry'
-import { loadConfig } from '@/config'
-import type { Database } from '@/db/client'
-import { SERVER_PLUGINS, serverPlugins } from '@/plugins/server'
-import { UI_PLUGINS, uiPlugins } from '@/plugins/ui'
-import { queryKeys } from '@/ui/lib/query-keys'
-import { serverUnits } from '@/units/server'
-import { pluginSurfaces, readManifest } from '../../../../scripts/lib/manifest.mjs'
+} from '@rocketflare/kit-core/identity/sign-in/sso-policy'
+import { createTestEnv } from '@rocketflare/kit-testkit/fixtures/bindings'
 import {
   DECLARED_ENTRIES,
   deepImportIssue,
   emailHandlerIssues,
   eventDeclarationIssues,
   headerItemIssues,
+  installedPluginAnchors,
+  installedPluginVersions,
   isPluginEntry,
   isPluginFile,
   MAX_UPLOAD_TARGET_BYTES,
@@ -84,8 +60,31 @@ import {
   uploadLimitIssues,
   uploadPathIssues,
   uploadTargetIssues,
-} from '../helpers/plugins'
-import { createTestEnv } from '../mocks/bindings'
+} from '@rocketflare/kit-testkit/fixtures/plugins'
+import { importTarget, kitFile } from '@rocketflare/kit-tools/repository/kit-files'
+import type { AgentKey, CORE_AGENT_KEYS } from '@rocketflare/shared/ai/agents'
+import type { CoreJobType, JobOf, JobType } from '@rocketflare/shared/jobs'
+import type { Subjects } from '@rocketflare/shared/permissions'
+import {
+  type AgentKeyOf,
+  type EventNameOf,
+  type EventPayloadOf,
+  type FeatureKeyOf,
+  isPluginId,
+  type JobTypeOf,
+  type SharedPlugin,
+} from '@rocketflare/shared/plugins'
+import { describe, expect, expectTypeOf, it } from 'vitest'
+import { z } from 'zod'
+import { AGENTS } from '@/api/services/agents/registry'
+import { loadConfig } from '@/config'
+import { SERVER_PLUGINS, serverPlugins } from '@/plugins/server'
+import { UI_PLUGINS, uiPlugins } from '@/plugins/ui'
+import { kitUi } from '@/ui/kit'
+import { serverUnits } from '@/units/server'
+
+// The kit's query families as the app's UI assembly merges them: the app's view of the keys.
+const { queryKeys } = kitUi
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
 
@@ -98,8 +97,7 @@ describe('plugin ids', () => {
     expect(isPluginId('Analytics')).toBe(false)
     expect(isPluginId('2fa')).toBe(false)
     expect(isPluginId('my_plugin')).toBe(false)
-    // The kit's name (`KIT_NAME`) is reserved in every app: a renamed copy's too.
-    expect(isPluginId(`${KIT_NAME}-extras`)).toBe(false)
+    // The kit's own name is reserved too: kit-core's runtime-names test pins it.
   })
 })
 
@@ -322,85 +320,6 @@ describe('plugin events (D42)', () => {
   })
 })
 
-describe('login methods', () => {
-  const method = (startPath: string, id = 'sso') => ({ id, label: 'SSO', startPath })
-
-  it('start under the plugin’s own /api/hooks/<id>/ and nowhere else', () => {
-    expect(loginMethodIssue('orders', method('/api/hooks/orders/sso/start'))).toBeNull()
-    for (const bad of [
-      '/auth/oidc',
-      '/api/orders/sso',
-      '/api/hooks/billing/sso',
-      '/api/hooks/orders-x/sso',
-      '/api/hooks/orders/',
-      '/api/hooks/orders',
-      '/api/hooks/orders/../billing/x',
-      '/api/hooks/orders/sso?next=/x',
-      'https://evil.example/api/hooks/orders/sso',
-    ]) {
-      expect(loginMethodIssue('orders', method(bad)), bad).not.toBeNull()
-    }
-    expect(loginMethodIssue('orders', method('/api/hooks/orders/sso', 'Bad Id'))).not.toBeNull()
-  })
-
-  it('declare error copy only for their own <id>.<name> codes', () => {
-    const at = '/api/hooks/orders/sso'
-    const withErrors = (errors: Record<string, string>) => ({ ...method(at), errors })
-    expect(loginMethodIssue('orders', withErrors({ 'orders.not_ready': 'Not yet.' }))).toBeNull()
-    for (const code of [
-      'not_ready',
-      'sso_required',
-      'billing.not_ready',
-      'orders-x.not_ready',
-      'orders.',
-      'orders.Not-Ready',
-      'orders.a.b',
-    ]) {
-      expect(loginMethodIssue('orders', withErrors({ [code]: 'x' })), code).not.toBeNull()
-    }
-    expect(loginMethodIssue('orders', withErrors({ 'orders.x': '' }))).not.toBeNull()
-    expect(loginMethodIssue('orders', withErrors({ 'orders.x': 'y'.repeat(301) }))).not.toBeNull()
-  })
-
-  it('are dropped at runtime when stray, and namespaced on the wire', () => {
-    const cfg = loadConfig(createTestEnv())
-    const fixture = [
-      {
-        shared: { id: 'orders' },
-        loginMethods: (): PluginLoginMethodDeclaration[] => [
-          { ...method('/api/hooks/orders/sso'), errors: { 'orders.not_ready': 'Not yet.' } },
-          method('/auth/oidc', 'stray'),
-          { ...method('/api/hooks/orders/x', 'kit-copy'), errors: { sso_required: 'Reworded.' } },
-        ],
-      },
-      {
-        shared: { id: 'broken' },
-        loginMethods: () => {
-          throw new Error('boom')
-        },
-      },
-    ]
-    expect(pluginLoginMethods(fixture, cfg)).toEqual([
-      {
-        id: 'orders:sso',
-        label: 'SSO',
-        startPath: '/api/hooks/orders/sso',
-        errors: { 'orders.not_ready': 'Not yet.' },
-      },
-    ])
-  })
-
-  it('every installed plugin’s, in every APP_ENV, start under its own hooks prefix', () => {
-    const issues = (['development', 'staging', 'production'] as const).flatMap(APP_ENV => {
-      const cfg = loadConfig(createTestEnv({ APP_ENV }))
-      return serverPlugins.flatMap(p =>
-        (p.loginMethods?.(cfg) ?? []).map(m => loginMethodIssue(p.shared.id, m)).filter(Boolean)
-      )
-    })
-    expect(issues).toEqual([])
-  })
-})
-
 describe('sso policy', () => {
   // The policy receives the db opaquely; these fixtures never touch it.
   const db = {} as Database
@@ -608,9 +527,28 @@ describe('a plugin or kit code built as a workspace package (packages/plugin-*, 
 
   it('is the same plugin, reached only through its entries', () => {
     expect(isPluginFile(PKG_ROUTE)).toBe(true)
-    expect(isPluginEntry('packages/plugin-orders/src/index.ts')).toBe(true)
-    expect(isPluginEntry('packages/plugin-orders/src/ui/index.ts')).toBe(true)
+    // A package's entries are its public subpaths, whichever it has: the fixed shape, not two files.
+    for (const entry of [
+      'server.ts',
+      'public.ts',
+      'ui/index.ts',
+      'ui/public.ts',
+      'contracts/index.ts',
+      'schema/index.ts',
+      'cli/index.ts',
+      'worker.ts',
+      'testing.ts',
+    ]) {
+      expect(isPluginEntry(`packages/plugin-orders/src/${entry}`), entry).toBe(true)
+    }
     expect(isPluginEntry('packages/plugin-orders/src/api/routes.ts')).toBe(false)
+    expect(isPluginEntry('packages/plugin-orders/src/services/orders.ts')).toBe(false)
+    expect(
+      deepImportIssue('apps/web/src/plugins/server.ts', '@rocketflare/plugin-orders/contracts')
+    ).toBeNull()
+    expect(
+      deepImportIssue('apps/web/tests/api/orders.test.ts', '@rocketflare/plugin-orders/contracts')
+    ).toBeNull()
     expect(
       deepImportIssue('apps/web/src/ui/pages/Home.tsx', '@rocketflare/plugin-orders/api/routes')
     ).toMatch(/reach a plugin only through its entry/)
@@ -629,6 +567,17 @@ describe('a plugin or kit code built as a workspace package (packages/plugin-*, 
     expect(pluginImportIssue(PKG_ROUTE, '@rocketflare/kit-contracts/pagination')).toBeNull()
     expect(pluginImportIssue(PKG_ROUTE, '@rocketflare/kit-testkit/integration')).toBeNull()
     expect(pluginImportIssue(PKG_ROUTE, 'drizzle-orm')).toBeNull()
+  })
+
+  it('lets only its registry file name the registry modules it augments', () => {
+    const REGISTRY = 'packages/plugin-orders/src/registry.test-d.ts'
+    expect(pluginImportIssue(REGISTRY, '@rocketflare/kit-core/db/client')).toBeNull()
+    expect(pluginImportIssue(REGISTRY, '@rocketflare/kit-core/config/registry')).toBeNull()
+    expect(pluginImportIssue(REGISTRY, '@rocketflare/kit-contracts/registry/registry')).toBeNull()
+    expect(pluginImportIssue(REGISTRY, '@rocketflare/kit-core/members/list')).toMatch(
+      /replace with/
+    )
+    expect(pluginImportIssue(PKG_ROUTE, '@rocketflare/kit-core/db/client')).toMatch(/replace with/)
   })
 })
 
@@ -658,6 +607,25 @@ describe('a plugin UI entry', () => {
   it('catches a dynamic import that is not a lazy component', () => {
     const bad = `${good}\nconst mod = await import('./pages/Other')`
     expect(uiEntryIssues('ui.ts', bad).join()).toMatch(/lazy\(\(\) => import/)
+  })
+
+  it("lets an assembly import its own package's engine UI half and contracts, and nothing else of it", () => {
+    const assembly = `
+      import { lazy } from 'react'
+      import { ORDERS_FLAG } from '@rocketflare/plugin-orders/contracts'
+      import { ordersUiEngine } from '@rocketflare/plugin-orders/ui'
+      const OrdersPage = lazy(() => import('./ui/pages/OrdersPage'))
+    `
+    expect(uiEntryIssues('ui.ts', assembly)).toEqual([])
+    expect(
+      uiEntryIssues('ui.ts', `import { x } from '@rocketflare/plugin-orders/server'\n${assembly}`)
+    ).toHaveLength(1)
+    expect(
+      uiEntryIssues(
+        'ui.ts',
+        `import { x } from '@rocketflare/plugin-orders/ui/public'\n${assembly}`
+      )
+    ).toHaveLength(1)
   })
 
   it('catches a heavy dependency, and lets a type-only import of one through', () => {
@@ -957,9 +925,12 @@ describe('installed plugins', () => {
   })
 
   it('lists in plugin.json "events" exactly the events its shared entry declares', () => {
+    const anchors = installedPluginAnchors(REPO_ROOT)
     for (const plugin of serverPlugins) {
-      const anchor = path.join(REPO_ROOT, `apps/web/src/plugins/${plugin.shared.id}/plugin.json`)
-      if (!existsSync(anchor)) continue
+      const recorded = anchors.get(plugin.shared.id)
+      // A plugin the barrels wire is installed, so its surface names its manifest: tree or package.
+      expect(recorded, plugin.shared.id).toBeDefined()
+      const anchor = path.join(REPO_ROOT, recorded as string)
       const manifest = JSON.parse(readFileSync(anchor, 'utf8')) as { events?: string[] }
       expect([...(manifest.events ?? [])].sort(), plugin.shared.id).toEqual(
         Object.keys(plugin.shared.events ?? {}).sort()
@@ -987,11 +958,11 @@ describe('installed plugins', () => {
   })
 
   it('keeps the feature resolver off the barrel, which reads plugins before createRouter exists', () => {
-    const file = 'apps/web/src/permissions/features.ts'
-    const specifiers = staticImports(readFileSync(path.join(REPO_ROOT, file), 'utf8')).map(
-      i => i.specifier
+    const file = kitFile('kit-core/features/internal/resolve')
+    const targets = staticImports(readFileSync(path.join(REPO_ROOT, file), 'utf8')).map(i =>
+      importTarget(file, i.specifier)
     )
-    expect(specifiers).not.toContain('../plugins/server')
+    expect(targets).not.toContain('apps/web/src/plugins/server.ts')
   })
 
   it('keeps every UI entry free of pages and heavy dependencies', () => {
@@ -999,14 +970,29 @@ describe('installed plugins', () => {
       f => pluginIdOfPath(f) !== null && /\/(ui\.ts|ui\/index\.ts)$/.test(f)
     )
     // A plugin that sorts its files declares its UI MOUNT (`scaffold.mounts.ui`): the route table
-    // its entry imports statically, so it ships in the main bundle under the same rule.
-    const manifests = [
-      ...new Set(indexes.map(f => `apps/web/src/plugins/${pluginIdOfPath(f)}/plugin.json`)),
-    ].filter(f => existsSync(path.join(REPO_ROOT, f)))
-    const mounts = manifests
-      .map(f => JSON.parse(readFileSync(path.join(REPO_ROOT, f), 'utf8'))?.scaffold?.mounts?.ui)
+    // its entry imports statically, so it ships in the main bundle under the same rule. A plugin
+    // with a UI ASSEMBLY (`scaffold.assembly.ui`, its `ui.ts`) ships the assembly and the engine
+    // files it imports statically (a tree plugin's `ui/engine.ts`) in the main bundle: the same rule for each.
+    const anchors = installedPluginAnchors(REPO_ROOT)
+    const manifests = [...new Set(indexes.map(f => anchors.get(pluginIdOfPath(f) as string)))]
+      .filter((f): f is string => typeof f === 'string')
+      .filter(f => existsSync(path.join(REPO_ROOT, f)))
+    const scaffolds = manifests.map(
+      f => JSON.parse(readFileSync(path.join(REPO_ROOT, f), 'utf8'))?.scaffold
+    )
+    const mounts = scaffolds
+      .map(s => s?.mounts?.ui)
       .filter((f): f is string => typeof f === 'string' && tracked.includes(f))
-    const entries = [...indexes, ...mounts]
+    const assembled = scaffolds
+      .map(s => s?.assembly?.ui)
+      .filter((f): f is string => typeof f === 'string' && tracked.includes(f))
+      .flatMap(f =>
+        staticImports(readFileSync(path.join(REPO_ROOT, f), 'utf8'))
+          .filter(i => !i.typeOnly && i.specifier.startsWith('.'))
+          .map(i => importTarget(f, i.specifier))
+          .filter((t): t is string => typeof t === 'string' && tracked.includes(t))
+      )
+    const entries = [...new Set([...indexes, ...mounts, ...assembled])]
     const issues = entries.flatMap(f =>
       uiEntryIssues(f, readFileSync(path.join(REPO_ROOT, f), 'utf8'))
     )
@@ -1023,9 +1009,7 @@ describe('installed plugins', () => {
      */
     // Each installed plugin's release, for its recorded crossings (`PUBLISHED_PLUGIN_CROSSINGS`):
     // reported for the release they were recorded at, failed for a later one.
-    const versions = new Map(
-      pluginSurfaces(readManifest(REPO_ROOT).manifest).map(s => [s.id, s.source?.version ?? null])
-    )
+    const versions = installedPluginVersions(REPO_ROOT)
     const issues: string[] = []
     const files = tracked.filter(isPluginFile)
     const read = (file: string) => readFileSync(path.join(REPO_ROOT, file), 'utf8')

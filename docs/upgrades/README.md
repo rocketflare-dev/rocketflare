@@ -3,11 +3,43 @@
 One file per kit release, `X.Y.Z.md`, plus — in the kit repository only — the pending changes: one
 fragment per pull request under `unreleased/`, and the older single `unreleased.md`, which still
 works (both are `kitOnly`: an app never has them, and writes no porting note). `CHANGELOG.md` at the repository root is the human index; these are the porting
-instructions, and `scripts/upgrade.mjs` reads their frontmatter.
+instructions, and the upgrader reads their frontmatter.
 
 They exist because a copy of the kit is detached and renamed, so it can never merge from upstream.
-`pnpm kit:upgrade` replays a translated, filtered kit diff into a copy — and these notes are what
-tell it, and the agent driving it, what a release actually did and what it must not do.
+In the 0.x line `pnpm kit:upgrade` replays a translated, filtered kit diff into a copy, and these
+notes tell it, and the agent driving it, what a release did and what it must not do. From 1.0 the
+upgrader replaces sealed packages and untouched scaffold files whole, and the notes carry what a
+person must still do (below).
+
+## What the 1.x upgrader reads
+
+`pnpm kit:upgrade` (`packages/kit-tools/bin/upgrade.mjs`) reads every note after the app's release
+up to the target, from the release tree it fetched (`.upgrade/<version>/tree/docs/upgrades/`),
+never from the app's own `docs/upgrades/`:
+
+- **`## How to apply`** and **`## Conflicts to expect`** go into the report as they are, under
+  "What a person must do", one note at a time. Write the steps a person or agent takes that the
+  upgrader does not: it already replaces the packages, re-applies patches, adds and replaces
+  untouched scaffold files, regenerates the generated files and writes the migration.
+- **`migrations`** is listed under "Database": the upgrader runs `drizzle-kit generate --name
+  kit-<version>` and connects to no database, so a step says what the generated SQL should hold
+  and what to run.
+- **`breaking`** marks the note in the report, and **`manual`** is carried with it.
+
+It reads no other field: `touches_surfaces` and `requires_surfaces` were read by the 0.x upgrader,
+and are still written and checked (below) for the notes 0.x copies read. `app_steps`, which named
+a 0.x upgrader step for a breaking change, is no longer written or required from 1.0.0: 0.49.0 and
+0.51.0 carry it and still read, and a fragment that names it is refused.
+
+A release must therefore have, at its tag (`pnpm kit:release` writes or checks each):
+
+- `packages/kit-tools/release.json` matching the committed tree, every file it lists committed:
+  the release refuses an uncommitted file under `packages/kit-*`, and its last step runs
+  `node packages/kit-tools/bin/upgrade.mjs --verify-release .` before the tag, the check every
+  upgrade makes of what it fetched;
+- `docs/upgrades/<version>.md`, this shape, `previous` chaining to the last release;
+- `docs/ledger/<package>.json`, current at the tag: the report's "Export changes" compares the
+  two releases' public rows.
 
 ## The shape
 
@@ -33,16 +65,14 @@ manual: false
 | Field | Meaning |
 |---|---|
 | `version` | must equal the filename stem and the root `package.json` version at the tag |
-| `previous` | the note this one follows; `null` only on the baseline. The chain must be unbroken — it is what `/rf-upgrade` walks |
+| `previous` | the note this one follows; `null` only on the baseline. The chain must be unbroken: the release refuses a broken one |
 | `breaking` | an adopter has to change their own code, not just accept ours |
-| `migrations` | human descriptions of the schema change, **never file names**. An adopter never copies a kit migration; they port the schema and run `pnpm db:generate`. Several read better as a block sequence (`migrations:` then one `  - "…"` per line) than crammed into one inline list |
+| `migrations` | human descriptions of the schema change, **never file names**. An app never copies a kit migration: from 1.0 the upgrader replaces the packages' table definitions and runs `drizzle-kit generate` into the app's own journal. Several read better as a block sequence (`migrations:` then one `  - "…"` per line) than crammed into one inline list |
 | `areas` | `api` · `ui` · `shared` · `db` · `cli` · `config` · `docs` — what to read first |
-| `touches_surfaces` | surface ids from `.rocketflare.json`. Files under an absent surface are dropped |
-| `requires_surfaces` | gates the WHOLE note: absent locally, the release does not apply to this app |
+| `touches_surfaces` | surface ids from `.rocketflare.json` the change touches. The 0.x upgrader dropped files under an absent surface; the 1.x upgrader does not read it (it skips the files of an example the app removed by itself) |
+| `requires_surfaces` | surface ids the whole change needs. The 0.x upgrader skipped a note whose surface the copy lacked; the 1.x upgrader does not read it |
 | `manual` | true when the change cannot be applied mechanically and the body is the only instruction |
-| `app_steps` | optional: the `kit:upgrade` steps a change ships for app code — `decision:<id>` (a manual decision, `kit:upgrade --decide <id>`) or `codemod:<id>`, each registered in `APP_STEPS` (`scripts/lib/upgrade-lib.mjs`). A `breaking: true` change must name one: app code is invisible to the plugin matrix, so a contract change ships a mechanical step, and `pnpm kit:release` refuses a breaking part without one — except in the replant release |
-| `replant` | optional, `true` only, and only on 1.0.0 (`REPLANT_RELEASE` in `scripts/lib/upgrade-lib.mjs`): the release a 0.x copy replants onto and never ports. `kit:upgrade` refuses to cross it; the release is exempt from the `app_steps` rule, and its note opens with a notice saying so. A fragment carries it; the release writes it into the note |
-
+| `replant` | optional, `true` only, and only on 1.0.0 (`REPLANT_RELEASE` in `packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs`): the release a 0.x copy replants onto and never ports. `kit:upgrade` refuses to cross it, and its note opens with a notice saying so. A fragment carries it; the release writes it into the note |
 | `exports` | optional: the kit's public exports the release changed, one map per row — `row` (`<package>/<subpath>#<name>`), `change` (`added`, `compatible`, `breaking`, `removed`, `deprecated`), and `member` / `use` where they apply (a deprecated member; the replacement). Absent on every note before the first release that ships the ledger. The same rows are a table at the end of "What changed" |
 
 Any list may be written inline (`areas: [api, ui]`) or as a block sequence, one `  - item` per
@@ -50,7 +80,7 @@ line. `exports` is the one list of maps: each `  - row: …` item continues with
 `    change: …` lines. Quote an item that contains a comma — `parseNote` is quote-aware, so the comma stays inside
 the string instead of splitting it in two.
 
-The four headings are fixed and must appear in that order; `apps/web/tests/kit-only/upgrade-notes.test.ts`
+The four headings are fixed and must appear in that order; `apps/web/tests/kit-only/release-notes.test.ts`
 enforces every rule above.
 
 ## Roll-ups
@@ -58,10 +88,10 @@ enforces every rule above.
 A copy that upgrades less often than the kit releases faces a stack of notes, each written for
 the release before it. A roll-up, `rollups/<first>-<last>.md` (minor versions, e.g.
 [`rollups/0.47-0.49.md`](rollups/0.47-0.49.md)), orders one series of notes for a copy on the
-release before it: what changes, the breaking steps and their `app_steps`, the decisions
+release before it: what changes, the breaking steps, the decisions
 `kit:upgrade` asks, what waits for configuration, then one numbered order that points into the
 notes. The notes stay the authority for file lists; a roll-up never restates them. It has no
-frontmatter and no fixed headings, and `scripts/upgrade.mjs` does not read it.
+frontmatter and no fixed headings, and the upgrader does not read it.
 
 In the kit repository, a roll-up written before its last release names that release's note
 without a link, because the note is folded at release time. When `pnpm kit:release` cuts it, link
@@ -79,7 +109,7 @@ is still accepted and folded in too, but a new change writes a fragment.
 A fragment is a note cut down to one change (`unreleased/README.md` has an example):
 
 - **Frontmatter**: only `breaking`, `migrations`, `areas`, `touches_surfaces`, `requires_surfaces`,
-  `manual`, `app_steps`, `replant` and `exports`, with the same rules as a note's. A fragment's `exports`
+  `manual`, `replant` and `exports`, with the same rules as a note's. A fragment's `exports`
   names each public export the change altered on purpose, with `change` one of `compatible`,
   `breaking` or `removed` (`unreleased/README.md` has the rule CI holds them to). No `version`, `previous` or `date`: the release
   fills them. Optionally `order: first` (or `last`, or an integer, lower first) to put its steps
@@ -88,14 +118,14 @@ A fragment is a note cut down to one change (`unreleased/README.md` has an examp
   "Verify" are written **unnumbered** (`- `), because the release numbers them; a number a step
   does carry is ignored.
 - `release-check --unreleased` (CI) checks every fragment a pull request adds or edits, and refuses
-  a malformed one by name (`fragmentProblems` in `scripts/lib/upgrade-lib.mjs`).
+  a malformed one by name (`fragmentProblems` in `packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs`).
 
 How the release folds them (`mergeNotes` in `scripts/release.mjs`):
 
 - **Order**, the same in every section: `order: first`, then integers low to high, then parts with
   no `order` (the legacy `unreleased.md` ahead of fragments), then `order: last`; fragments of the
   same rank by filename.
-- **Frontmatter**: `breaking` and `manual` are true if any part's is; the lists (and `app_steps`)
+- **Frontmatter**: `breaking` and `manual` are true if any part's is; the lists
   are unioned and de-duplicated. `replant: true` when any part says it (1.0.0 only), and then
   "What changed" opens with the replant notice, above every summary.
 - **What changed**: every part's summary sentence becomes paragraph 1, then every part's bullets.

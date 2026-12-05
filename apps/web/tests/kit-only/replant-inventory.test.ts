@@ -1,0 +1,528 @@
+/**
+ * The replant's inventory (`scripts/replant/inventory.mjs`, docs/plans/hybrid-kit-1-0-phase-b4.md
+ * Part 1) on a git fixture: a small kit with three tags (an older release, a 0.51-like pin and a
+ * 1.0-like target whose files moved into `packages/`, one split, one deleted), a plugin repository,
+ * and a copy cut from the pin, renamed, with one file of each class. Every class and count is
+ * asserted, the ids are the same on a second run and after an unrelated commit, and the copy is
+ * byte-for-byte untouched (HEAD, status, index) by every run.
+ *
+ * The fixture kit carries its own small rename library at the pin, so the test also proves the
+ * inventory translates with the PIN's library read from git, not with today's. Biome is the
+ * workbench's own. Built once per file; each inventory run takes about a second.
+ *
+ * Kit-only: the replant is kit tooling.
+ */
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { itemId, resolveHome } from '../../../../scripts/replant/classify.mjs'
+import {
+  type Inventory,
+  type InventoryFile,
+  kitLayoutHome,
+  replantGate,
+  reportDir,
+  resolvePin,
+  type TestHomeRow,
+  takeInventory,
+} from '../../../../scripts/replant/inventory.mjs'
+import {
+  checkoutState,
+  commitTree,
+  git,
+  RENAME_LIB,
+  type Tree,
+  UPGRADE_LIB,
+} from './fixtures/replant-fixture'
+
+const ROOT = mkdtempSync(path.join(tmpdir(), 'replant-inventory-'))
+const KIT = path.join(ROOT, 'kit')
+const PLUGINS = path.join(ROOT, 'plugins')
+const COPY = path.join(ROOT, 'copy')
+const OUT = path.join(ROOT, 'out')
+
+// ---- the texts ----------------------------------------------------------------------------------
+
+const lines = (n: number, word: string) =>
+  Array.from({ length: n }, (_, i) => `export const ${word}${i} = ${i}`).join('\n')
+
+/**
+ * An import Biome wraps under the kit's name and keeps on one line under the copy's shorter one:
+ * one line is 104 columns with `@rocketflare/` and 96 with `@ivy/`.
+ */
+const WRAP_NAMES = ['alphaAlphaAlpha', 'betaBetaBeta', 'gammaGamma']
+const wrapModule = (scope: string) => `@${scope}/shared/some-module-${'x'.repeat(12)}`
+const WRAPPED_KIT = `import {\n${WRAP_NAMES.map(n => `  ${n},\n`).join('')}} from '${wrapModule('rocketflare')}'\n\nexport const all = [${WRAP_NAMES.join(', ')}]\n`
+const WRAPPED_COPY = `import { ${WRAP_NAMES.join(', ')} } from '${wrapModule('ivy')}'\n\nexport const all = [${WRAP_NAMES.join(', ')}]\n`
+
+const RULE_0_50 = '# API rules\n\nRoutes are thin.\n\nAn old paragraph the next release dropped.\n'
+const RULE_0_51 = '# API rules\n\nRoutes are thin.\n\nRocketflare routes validate with zod.\n'
+const RULE_COPY = `# API rules\n\nRoutes are thin.\n\nAn old paragraph the next release dropped.\n\nIvy routes validate with zod.\n\n## Billing\n\nEvery billing route reads invoices through one service, so rounding lives in one place.\n`
+
+const LOOP = `${lines(40, 'loop')}\n`
+const LOOP_1_0 = `${lines(28, 'loop')}\n${lines(14, 'step')}\n`
+const SPLIT_A = lines(12, 'alpha')
+const SPLIT_B = lines(30, 'beta')
+
+const PIN_MANIFEST = {
+  kit: {
+    id: 'rocketflare',
+    repo: 'https://example.test/kit.git',
+    version: '0.51.0',
+    commit: null as string | null,
+  },
+  app: null as unknown,
+  surfaces: [
+    {
+      id: 'example-notes',
+      kind: 'example',
+      anchor: 'apps/web/src/examples/notes.ts',
+      paths: ['apps/web/src/examples/**'],
+    },
+    {
+      id: 'example-feature',
+      kind: 'plugin',
+      anchor: 'apps/web/src/plugins/example-feature/index.ts',
+      paths: ['apps/web/src/plugins/example-feature/**'],
+      source: { repo: 'https://example.test/kit.git', subdir: '', commit: null },
+    },
+  ],
+  kitOnly: ['scripts/kit-only.mjs'],
+}
+
+const PIN_TREE: Tree = {
+  'scripts/lib/rename-lib.mjs': RENAME_LIB,
+  'scripts/lib/upgrade-lib.mjs': UPGRADE_LIB,
+  'scripts/kit-only.mjs': 'export const maintainer = true\n',
+  'CHANGELOG.md': '# Changelog\n\n## 0.51.0\n',
+  'pnpm-lock.yaml': 'lockfileVersion: 9\n',
+  'apps/web/wrangler.toml': 'name = "rocketflare"\n',
+  'apps/web/migrations/0000_init.sql': 'CREATE TABLE notes (id int);\n',
+  'apps/web/src/identical.ts': "import { x } from '@rocketflare/shared/x'\n\nexport const y = x\n",
+  'apps/web/src/wrapped.ts': WRAPPED_KIT,
+  'apps/web/src/ui/pages/Home.tsx': 'export function Home() {\n  return null\n}\n',
+  'apps/web/src/api/services/mailbox.ts': `${lines(6, 'mail')}\n`,
+  'apps/web/src/api/services/loop.ts': LOOP,
+  'apps/web/src/api/services/legacy.ts': 'export const legacy = 1\n',
+  'apps/web/src/api/services/split.ts': `${SPLIT_A}\n${SPLIT_B}\n`,
+  'apps/web/src/examples/notes.ts': 'export const notes = []\n',
+  'apps/web/src/plugins/example-feature/index.ts': "export const id = 'example-feature'\n",
+  'apps/web/src/ui/public/logo.png': Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 1, 2, 3]),
+  'apps/web/tests/api/health.test.ts': "import { it } from 'vitest'\n\nit('is ok', () => {})\n",
+  'apps/web/tests/api/unchanged.test.ts': "import { it } from 'vitest'\n\nit('runs', () => {})\n",
+  '.claude/rules/api.md': RULE_0_51,
+}
+
+const TARGET_TREE: Tree = {
+  'CHANGELOG.md': '# Changelog\n\n## 1.0.0\n',
+  'pnpm-lock.yaml': 'lockfileVersion: 9\n',
+  'apps/web/wrangler.toml': 'name = "rocketflare"\n',
+  'apps/web/src/identical.ts':
+    "import { x } from '@rocketflare/kit-contracts/x'\n\nexport const y = x\n",
+  'apps/web/src/wrapped.ts': WRAPPED_KIT,
+  'apps/web/src/ui/pages/Home.tsx': 'export function Home() {\n  return null\n}\n',
+  'packages/kit-core/package.json': JSON.stringify({
+    name: '@rocketflare/kit-core',
+    exports: { './email/mailbox': './src/email/mailbox.ts' },
+  }),
+  'packages/kit-core/src/email/mailbox.ts': `${lines(6, 'mail')}\n`,
+  'packages/kit-agents/package.json': JSON.stringify({
+    name: '@rocketflare/kit-agents',
+    exports: {},
+  }),
+  'packages/kit-agents/src/loop.ts': LOOP_1_0,
+  'packages/kit-core/src/split-a.ts': `${SPLIT_A}\n`,
+  'apps/web/src/split-b.ts': `${SPLIT_B}\nexport const more = 1\n`,
+  'apps/web/src/examples/notes.ts': 'export const notes = []\n',
+  'packages/plugin-example-feature/src/index.ts': "export const id = 'example-feature'\n",
+  'apps/web/tests/api/health.test.ts': "import { it } from 'vitest'\n\nit('is ok', () => {})\n",
+  'packages/kit-core/tests/api/unchanged.test.ts':
+    "import { it } from 'vitest'\n\nit('runs', () => {})\n",
+  '.claude/rules/kit/api.md': RULE_0_51,
+}
+
+/** The layout's prediction for the fixture: the split file's real home is the package half. */
+const LAYOUT: Record<string, string> = {
+  'apps/web/src/api/services/split.ts': 'packages/kit-core/src/split-a.ts',
+  'apps/web/src/api/services/mailbox.ts': 'packages/kit-core/src/email/mailbox.ts',
+}
+const TEST_HOMES = new Map<string, TestHomeRow[]>([
+  [
+    'apps/web/tests/api/health.test.ts',
+    [
+      {
+        from: 'apps/web/tests/api/health.test.ts',
+        to: 'apps/web/tests/api/health.test.ts',
+        home: 'app',
+        kind: 'scaffold',
+        rule: 'named',
+      },
+    ],
+  ],
+])
+
+const PLUGIN_FILES: Tree = {
+  'plugins/reports/apps/web/src/plugins/reports/index.ts': "export const id = 'reports'\n",
+  'plugins/reports/apps/web/src/plugins/reports/view.ts': 'export const view = 1\n',
+}
+
+/** The copy: the pin's tree in the copy's names, then the app's own work. */
+function copyTree(pluginCommit: string): Tree {
+  const tr = (s: string) =>
+    s
+      .replaceAll('@rocketflare/', '@ivy/')
+      .replaceAll('Rocketflare', 'Ivy')
+      .replaceAll('rocketflare', 'ivy')
+  const tree: Tree = {}
+  for (const [rel, body] of Object.entries(PIN_TREE)) {
+    if (rel === 'scripts/kit-only.mjs') continue
+    tree[rel] = typeof body === 'string' && rel !== 'CHANGELOG.md' ? tr(body) : body
+  }
+  // The rename's own Biome run re-wrapped the import under the shorter name.
+  tree['apps/web/src/wrapped.ts'] = WRAPPED_COPY
+  // Edits.
+  tree['CHANGELOG.md'] = '# Changelog\n\n## 0.2.0\n\nIvy release.\n'
+  tree['apps/web/src/ui/pages/Home.tsx'] =
+    "export function Home() {\n  // Ivy's onboarding first.\n  return null\n}\n"
+  tree['apps/web/src/api/services/mailbox.ts'] = `${lines(6, 'mail')}\nexport const ivyMail = 1\n`
+  tree['apps/web/src/api/services/loop.ts'] = `${LOOP}export const ivyLoop = 1\n`
+  tree['apps/web/src/api/services/legacy.ts'] = 'export const legacy = 2\n'
+  tree['apps/web/tests/api/health.test.ts'] =
+    "import { it } from 'vitest'\n\nit('is ok', () => {})\n\nit('answers HEAD', () => {})\n"
+  tree['.claude/rules/api.md'] = RULE_COPY
+  tree['apps/web/migrations/0001_ivy.sql'] = 'CREATE TABLE invoices (id int);\n'
+  // Own work, a removed example, and a plugin.
+  tree['apps/web/src/api/services/billing.ts'] = 'export const round = (n: number) => n\n'
+  tree['apps/web/tests/api/billing.test.ts'] =
+    "import { it } from 'vitest'\n\nit('rounds', () => {})\n"
+  delete tree['apps/web/src/examples/notes.ts']
+  tree['apps/web/src/plugins/reports/index.ts'] = "export const id = 'reports'\n"
+  tree['apps/web/src/plugins/reports/view.ts'] = 'export const view = 2\n'
+  // The provenance file, renamed with the app (an old copy's rename did that): found by shape.
+  tree['.ivy.json'] = `${JSON.stringify(
+    {
+      kit: { ...PIN_MANIFEST.kit, commit: KIT_PIN },
+      app: { slug: 'ivy', display: 'Ivy' },
+      surfaces: [
+        PIN_MANIFEST.surfaces[1],
+        {
+          id: 'reports',
+          kind: 'plugin',
+          paths: ['apps/web/src/plugins/reports/**'],
+          source: {
+            repo: 'https://example.test/plugins.git',
+            subdir: 'plugins/reports',
+            commit: pluginCommit,
+          },
+        },
+      ],
+    },
+    null,
+    2
+  )}\n`
+  return tree
+}
+
+let KIT_PIN = ''
+let first: Inventory
+const byPath = (inv: Inventory, p: string) => {
+  const f = inv.files.find(x => x.path === p)
+  if (!f) throw new Error(`no record for ${p}`)
+  return f
+}
+const run = () =>
+  takeInventory({
+    copy: COPY,
+    kitDir: KIT,
+    layout: p => LAYOUT[p] ?? null,
+    testHomes: TEST_HOMES,
+    pluginSources: [PLUGINS],
+  })
+
+/** What a run must not change: HEAD, the status, the index's bytes and time, the file list. */
+const copyState = () => checkoutState(COPY)
+
+beforeAll(async () => {
+  for (const d of [KIT, PLUGINS, COPY]) {
+    mkdirSync(d)
+    git(d, 'init', '-q', '-b', 'main')
+  }
+  const older: Tree = {
+    ...PIN_TREE,
+    '.claude/rules/api.md': RULE_0_50,
+    '.rocketflare.json': JSON.stringify({
+      ...PIN_MANIFEST,
+      kit: { ...PIN_MANIFEST.kit, version: '0.50.0' },
+    }),
+  }
+  commitTree(KIT, older, 'Release 0.50.0', '0.50.0')
+  KIT_PIN = commitTree(
+    KIT,
+    { ...PIN_TREE, '.rocketflare.json': JSON.stringify(PIN_MANIFEST) },
+    'Release 0.51.0',
+    '0.51.0'
+  )
+  commitTree(KIT, TARGET_TREE, 'The 1.0 layout', '1.0.0')
+  git(PLUGINS, 'remote', 'add', 'origin', 'https://example.test/plugins.git')
+  const pluginCommit = commitTree(PLUGINS, PLUGIN_FILES, 'reports 1.0.0')
+  commitTree(COPY, copyTree(pluginCommit), 'Ivy at 0.51.0')
+  const before = copyState()
+  first = await run()
+  expect(copyState()).toEqual(before)
+})
+
+afterAll(() => {
+  rmSync(ROOT, { recursive: true, force: true })
+})
+
+const cls = (p: string) => byPath(first, p).class
+
+describe('the classes', () => {
+  it('drops a file identical by translation alone, and one identical only after formatting', () => {
+    expect(byPath(first, 'apps/web/src/identical.ts').evidence.via).toBe('translated')
+    expect(byPath(first, 'apps/web/src/wrapped.ts').evidence.via).toBe('formatted')
+    expect(byPath(first, 'apps/web/src/ui/public/logo.png').evidence.via).toBe('bytes')
+    expect(cls('apps/web/src/api/services/split.ts')).toBe('identical')
+  })
+
+  it('homes an edited scaffold file, a sealed one unchanged on the kit side, a changed one, and a gone one', () => {
+    const home = byPath(first, 'apps/web/src/ui/pages/Home.tsx')
+    expect(home).toMatchObject({ class: 'edited', area: 'code', home: { kind: 'scaffold' } })
+    expect(home.edit).toEqual({ added: 1, removed: 0 })
+
+    const mail = byPath(first, 'apps/web/src/api/services/mailbox.ts')
+    expect(mail.home).toMatchObject({
+      kind: 'sealed',
+      package: 'kit-core',
+      module: './email/mailbox',
+      tier: 'public',
+      kitChange: { added: 0, removed: 0 },
+    })
+    expect(mail.reappliesWithoutJudgement).toBe(true)
+
+    const loop = byPath(first, 'apps/web/src/api/services/loop.ts')
+    expect(loop.home).toMatchObject({
+      kind: 'sealed',
+      package: 'kit-agents',
+      module: './loop',
+      tier: 'private',
+    })
+    expect(
+      (loop.home?.kitChange?.added ?? 0) + (loop.home?.kitChange?.removed ?? 0)
+    ).toBeGreaterThan(10)
+    expect(loop.reappliesWithoutJudgement).toBe(false)
+
+    expect(byPath(first, 'apps/web/src/api/services/legacy.ts').home).toMatchObject({
+      kind: 'gone',
+      path: null,
+    })
+  })
+
+  it('classes an edit the copy never recorded in localEdits as edited: the pin is the reference', () => {
+    // A real copy had nine kit files edited with no localEdits entry; the inventory diffs against
+    // the pin, so the record is not what finds them.
+    const copyProvenance = JSON.parse(git(COPY, 'show', 'HEAD:.ivy.json'))
+    expect(copyProvenance.localEdits ?? []).toEqual([])
+    for (const p of [
+      'apps/web/src/ui/pages/Home.tsx',
+      'apps/web/src/api/services/mailbox.ts',
+      'apps/web/src/api/services/loop.ts',
+    ]) {
+      expect(cls(p), p).toBe('edited')
+    }
+  })
+
+  it("carries the copy's own files by kind, and its migrations, tomls and provenance by seam", () => {
+    expect(byPath(first, 'apps/web/src/api/services/billing.ts')).toMatchObject({
+      class: 'own',
+      kind: 'code',
+    })
+    expect(byPath(first, 'apps/web/tests/api/billing.test.ts')).toMatchObject({
+      class: 'own',
+      kind: 'test',
+    })
+    expect(byPath(first, 'apps/web/migrations/0000_init.sql')).toMatchObject({
+      class: 'carry',
+      seam: 'migrations',
+    })
+    expect(byPath(first, 'apps/web/migrations/0001_ivy.sql')).toMatchObject({
+      class: 'carry',
+      seam: 'migrations',
+    })
+    expect(byPath(first, 'apps/web/wrangler.toml')).toMatchObject({ class: 'carry', seam: 'tomls' })
+    expect(byPath(first, '.ivy.json')).toMatchObject({ class: 'carry', seam: 'provenance' })
+    expect(first.copy.provenance).toBe('.ivy.json')
+  })
+
+  it('reports the deleted example as a surface to leave out, and never a kit-only file', () => {
+    expect(byPath(first, 'apps/web/src/examples/notes.ts')).toMatchObject({
+      class: 'deleted',
+      surface: { id: 'example-notes', kind: 'example' },
+    })
+    expect(first.surfacesRemoved).toEqual([
+      { id: 'example-notes', kind: 'example', anchor: 'apps/web/src/examples/notes.ts' },
+    ])
+    expect(first.files.some(f => f.path === 'scripts/kit-only.mjs')).toBe(false)
+    expect(first.files.some(f => f.path === '.rocketflare.json')).toBe(false)
+  })
+
+  it("compares an installed plugin with its upstream, and the kit's own with the kit", () => {
+    expect(byPath(first, 'apps/web/src/plugins/reports/index.ts').plugin).toMatchObject({
+      origin: 'external',
+      status: 'identical',
+    })
+    expect(byPath(first, 'apps/web/src/plugins/reports/view.ts').plugin).toMatchObject({
+      status: 'edited',
+    })
+    expect(byPath(first, 'apps/web/src/plugins/example-feature/index.ts').plugin).toMatchObject({
+      origin: 'kit',
+      status: 'identical',
+    })
+  })
+
+  it("splits an edited guidance file against every release up to the pin: the copy's own text only", () => {
+    const rule = byPath(first, '.claude/rules/api.md')
+    expect(rule).toMatchObject({ class: 'guidance', appFile: '.claude/rules/app/api.md' })
+    // The 0.50.0 paragraph is the kit's, so is the translated 0.51.0 one; the heading and the
+    // paragraph under it are the app's.
+    expect(rule.guidance).toMatchObject({ releases: 2, appBlocks: 2, editedBlocks: 0 })
+  })
+
+  it('homes a changed kit test by test-homes, drops an unchanged one, and regenerates machinery', () => {
+    expect(byPath(first, 'apps/web/tests/api/health.test.ts')).toMatchObject({
+      class: 'test',
+      disposition: 'kept-as-the-apps',
+    })
+    expect(cls('apps/web/tests/api/unchanged.test.ts')).toBe('identical')
+    expect(byPath(first, 'CHANGELOG.md')).toMatchObject({ class: 'regenerated', kind: 'machinery' })
+    expect(cls('pnpm-lock.yaml')).toBe('identical')
+  })
+
+  it('counts every class', () => {
+    expect(first.summary.classes).toEqual({
+      identical: 8,
+      own: 2,
+      edited: 4,
+      test: 1,
+      guidance: 1,
+      regenerated: 1,
+      carry: 4,
+      plugin: 3,
+      deleted: 1,
+    })
+    expect(first.summary.edited).toMatchObject({ scaffold: 1, sealed: 2, gone: 1, kitSideSmall: 2 })
+    // What the loop takes in: each edited file is an item (two of them quick: their kit side did
+    // not change), the changed test, the plugin edit; the guidance file carries only the app's own
+    // text, which the guidance step settles without an item.
+    expect(first.summary.agentItems).toEqual({
+      all: 6,
+      edited: 4,
+      quick: 2,
+      tests: 1,
+      guidance: 0,
+      plugins: 1,
+    })
+    expect(first.copy.tracked).toBe(first.files.filter(f => f.class !== 'deleted').length)
+  })
+})
+
+describe('the 1.0 home', () => {
+  it('trusts the layout over git where a split file was paired with the wrong half', () => {
+    expect(first.disagreements).toContainEqual({
+      path: 'apps/web/src/api/services/split.ts',
+      git: 'apps/web/src/split-b.ts',
+      layout: 'packages/kit-core/src/split-a.ts',
+      trusted: 'layout',
+    })
+  })
+
+  it('keeps git where the layout names a path 1.0 does not have, and agrees silently', () => {
+    const exists = (p: string) => p === 'b.ts'
+    expect(
+      resolveHome({ status: 'renamed', to: 'b.ts', score: 90 }, 'nowhere.ts', exists)
+    ).toMatchObject({
+      path: 'b.ts',
+      source: 'git',
+      disagreement: { trusted: 'git' },
+    })
+    expect(
+      resolveHome({ status: 'renamed', to: 'b.ts', score: 90 }, ['a.ts', 'b.ts'], exists)
+    ).toEqual({
+      path: 'b.ts',
+      source: 'git',
+      score: 90,
+      split: ['a.ts', 'b.ts'],
+    })
+  })
+})
+
+describe("the kit's own layout", () => {
+  it('places an old kit path where the layout and test-homes put it, a split test in both halves', async () => {
+    const { layout } = await kitLayoutHome()
+    expect(layout('apps/web/src/api/utils/core/mailbox.ts')).toBe(
+      'packages/kit-core/src/email/mailbox.ts'
+    )
+    expect(layout('apps/web/tests/api/agent-recordings.test.ts')).toEqual([
+      'apps/web/tests/api/agent-recordings.test.ts',
+      'packages/kit-agents/tests/config/version-bump.test.ts',
+    ])
+    expect(layout('apps/web/src/app.ts')).toBeNull()
+  })
+})
+
+describe('ids, the pin and safety', () => {
+  it('gives every file an id from its class and path, the same on a second run and after an unrelated commit', async () => {
+    const ids = (inv: Inventory) =>
+      Object.fromEntries(inv.files.map((f: InventoryFile) => [f.path, f.id]))
+    expect(byPath(first, 'apps/web/src/ui/pages/Home.tsx').id).toBe(
+      itemId('edited', 'apps/web/src/ui/pages/Home.tsx')
+    )
+    const second = await run()
+    expect(ids(second)).toEqual(ids(first))
+
+    writeFileSync(path.join(COPY, 'notes.md'), '# Notes\n')
+    git(COPY, 'add', 'notes.md')
+    git(COPY, 'commit', '-q', '-m', 'An unrelated note')
+    const before = copyState()
+    const third = await run()
+    expect(copyState()).toEqual(before)
+    const { 'notes.md': added, ...rest } = ids(third)
+    expect(added).toBe(itemId('own', 'notes.md'))
+    expect(rest).toEqual(ids(first))
+  })
+
+  it('reads HEAD of a dirty copy and says what is uncommitted', async () => {
+    writeFileSync(path.join(COPY, 'apps/web/src/identical.ts'), 'changed on disk\n')
+    writeFileSync(path.join(COPY, 'apps/web/src/half.ts.rej'), 'a reject\n')
+    try {
+      const inv = await run()
+      expect(byPath(inv, 'apps/web/src/identical.ts').class).toBe('identical')
+      expect(inv.copy.uncommitted.changed).toEqual(['apps/web/src/identical.ts'])
+      expect(inv.copy.midUpgrade).toMatchObject({
+        active: true,
+        rejects: ['apps/web/src/half.ts.rej'],
+      })
+    } finally {
+      git(COPY, 'checkout', '--', 'apps/web/src/identical.ts')
+      rmSync(path.join(COPY, 'apps/web/src/half.ts.rej'))
+    }
+  })
+
+  it("falls back to the version's tag when the recorded commit is not in the kit, and refuses below 0.51.0", () => {
+    const pin = resolvePin(KIT, { version: '0.51.0', commit: 'f'.repeat(40) })
+    expect(pin).toMatchObject({ ref: '0.51.0', commit: KIT_PIN, source: 'kit.version' })
+    expect('notes' in pin && pin.notes[0]).toMatch(/not in this kit's history/)
+    expect(resolvePin(KIT, { version: '0.9.9', commit: null })).toHaveProperty('error')
+    expect(replantGate('0.50.0')).toMatchObject({ allowed: false })
+    expect(replantGate('0.51.0')).toEqual({ allowed: true, reason: null })
+    expect(first.replant.allowed).toBe(true)
+  })
+
+  it('writes the report outside the copy only', () => {
+    expect(
+      reportDir({ out: path.join(COPY, 'report'), kitDir: KIT, copy: COPY, slug: 'ivy' })
+    ).toHaveProperty('error')
+    expect(reportDir({ out: OUT, kitDir: KIT, copy: COPY, slug: 'ivy' })).toEqual({ dir: OUT })
+  })
+})

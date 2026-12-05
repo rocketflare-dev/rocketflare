@@ -12,23 +12,33 @@
  * The `config` project: no database.
  */
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { kitFile } from '@rocketflare/kit-tools/repository/kit-files'
 import { afterAll, describe, expect, it } from 'vitest'
-import { pluginReleaseTag, releaseCandidates } from '../../../../scripts/lib/git-lib.mjs'
-import { MANIFEST_FILE, readManifest } from '../../../../scripts/lib/manifest.mjs'
-import type { DefaultPluginEntry, Manifest } from '../../../../scripts/lib/upgrade-lib.d.mts'
+import {
+  pluginReleaseTag,
+  releaseCandidates,
+} from '../../../../packages/kit-tools/src/repository/git-lib.mjs'
+import {
+  MANIFEST_FILE,
+  readManifest,
+} from '../../../../packages/kit-tools/src/repository/internal/manifest.mjs'
+import type {
+  DefaultPluginEntry,
+  Manifest,
+} from '../../../../packages/kit-tools/src/upgrade/internal/upgrade-lib.d.mts'
 import {
   behaviourFiles,
   changelogSection,
   defaultPluginEntries,
   defaultPluginProblems,
   prependChangelogSection,
-} from '../../../../scripts/lib/upgrade-lib.mjs'
+} from '../../../../packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs'
 import type { MirrorReader } from '../../../../scripts/release.d.mts'
 import {
-  AUDIT_CADENCE_GLOBS,
+  auditCadenceGlobs,
   auditCadencePaths,
   auditCadenceWarning,
   releaseContext,
@@ -277,6 +287,43 @@ describe('releaseContext across repository shapes', () => {
     expect(ctx.versionFiles?.map(v => v.label)).toEqual(['version', 'kit.version'])
   })
 
+  it('the KIT also stamps each package its release manifest lists, and the vendored plugin’s version', () => {
+    const root = repo({
+      'package.json': pkg('0.6.1'),
+      [MANIFEST_FILE]: `{\n  "kit": {\n    "version": "0.6.1"\n  },\n  "app": null,\n  "surfaces": [\n    {\n      "id": "demo",\n      "source": {\n        "repo": "x",\n        "version": "0.6.1"\n      }\n    }\n  ]\n}\n`,
+      'packages/kit-tools/release.json': JSON.stringify({
+        format: 1,
+        hash: 'sha256',
+        packages: {
+          'kit-core': { files: { 'package.json': 'a'.repeat(64) } },
+          'plugin-demo': { files: { 'package.json': 'b'.repeat(64) } },
+        },
+      }),
+      'packages/kit-core/package.json': pkg('0.6.1'),
+      'packages/plugin-demo/package.json': pkg('0.6.1'),
+      'packages/plugin-demo/plugin.json': pluginManifest('demo', '0.6.1'),
+      // Not the kit's: an app's own package is never stamped.
+      'packages/plugin-other/package.json': pkg('3.0.0'),
+    })
+    const ctx = releaseContext(root)
+    expect(ctx.versionFiles?.map(v => `${v.file} ${v.label}`)).toEqual([
+      'package.json version',
+      `${MANIFEST_FILE} kit.version`,
+      'packages/kit-core/package.json version',
+      'packages/plugin-demo/package.json version',
+      'packages/plugin-demo/plugin.json version',
+      `${MANIFEST_FILE} surfaces.demo.source.version`,
+    ])
+    let text = readFileSync(join(root, MANIFEST_FILE), 'utf8')
+    for (const v of ctx.versionFiles ?? []) {
+      if (v.file === MANIFEST_FILE) text = text.replace(v.pattern, '$1"0.7.0"')
+    }
+    expect(JSON.parse(text)).toMatchObject({
+      kit: { version: '0.7.0' },
+      surfaces: [{ id: 'demo', source: { version: '0.7.0' } }],
+    })
+  })
+
   it('an APP is refused, whatever else is in it', () => {
     const root = repo({
       'package.json': pkg(),
@@ -399,24 +446,25 @@ describe('behaviourFiles scoped to a subdirectory', () => {
 
 describe('the security audit cadence warning', () => {
   it('picks out auth, tenancy, the identity and plugin seams and AI tool binding', () => {
+    // Kit files by package and subpath: the list follows the packages when they move.
     const sensitive = [
-      'apps/web/src/api/auth/sessions.ts',
-      'apps/web/src/api/auth/providers/oidc.ts',
+      kitFile('kit-core/identity/sessions/internal/sessions'),
+      kitFile('kit-core/identity/providers/oidc'),
       'apps/web/src/api/routes/auth/magic-link.ts',
-      'apps/web/src/api/middleware/auth.ts',
-      'apps/web/src/permissions/abilities.ts',
-      'apps/web/src/db/tenant-scope.ts',
-      'apps/web/src/db/schema/rls.ts',
-      'apps/web/src/plugins/api/identity.ts',
-      'apps/web/src/plugins/types.ts',
-      'apps/web/src/api/services/ai/tools/search-knowledge.ts',
-      'apps/web/src/api/services/ai/agent-loop.ts',
+      kitFile('kit-core/http/middleware/auth'),
+      kitFile('kit-core/permissions/internal/abilities'),
+      kitFile('kit-core/db/internal/tenant-scope'),
+      kitFile('kit-core/db/internal/rls'),
+      kitFile('kit-sdk/identity'),
+      kitFile('kit-sdk/plugin-types'),
+      kitFile('kit-ai/knowledge/tools/search-knowledge'),
+      kitFile('kit-ai/tool-loop/agent-loop'),
     ]
     const ordinary = [
       'apps/web/src/ui/pages/chat/ChatPage.tsx',
       'apps/web/src/api/routes/files.ts',
       'apps/web/src/plugins/example-feature/server.ts',
-      'apps/web/src/plugins/api/email.ts',
+      kitFile('kit-sdk/email'),
       'docs/CONCEPTS.md',
       'apps/web/tests/api/auth.test.ts',
     ]
@@ -432,7 +480,7 @@ describe('the security audit cadence warning', () => {
     })
       .trim()
       .split('\n')
-    for (const glob of AUDIT_CADENCE_GLOBS) {
+    for (const glob of auditCadenceGlobs()) {
       expect(auditCadencePaths(tracked, [glob]).length, glob).toBeGreaterThan(0)
     }
   })

@@ -5,15 +5,19 @@
  * Knowledge page uses, so the first document goes in from Home.
  */
 import { ArrowUpTrayIcon } from '@heroicons/react/24/outline'
-import { DOCUMENT_UPLOAD_ACCEPT, documentPath } from '@rocketflare/shared/ai/embeddings'
-import type { HomeDocument } from '@rocketflare/shared/home'
+import { DOCUMENT_UPLOAD_ACCEPT, documentPath } from '@rocketflare/kit-contracts/ai/embeddings'
+import type { HomeDocument } from '@rocketflare/kit-contracts/home'
+import {
+  FieldError,
+  SectionPanel,
+  SectionPanelSkeleton,
+} from '@rocketflare/kit-ui/components/shared'
+import { timeAgoShort } from '@rocketflare/kit-ui/display/format'
+import { useUploadDocument, validateDocumentUpload } from '@rocketflare/kit-ui/hooks/useDocuments'
+import { useHomeSummary, useRefreshHome } from '@rocketflare/kit-ui/hooks/useHome'
+import { usePermissions } from '@rocketflare/kit-ui/hooks/usePermissions'
 import { type DragEvent, useId, useRef, useState } from 'react'
 import { Link } from 'react-router'
-import { FieldError, SectionPanel, SectionPanelSkeleton } from '@/ui/components/shared'
-import { useUploadDocument, validateDocumentUpload } from '@/ui/hooks/useDocuments'
-import { useHomeSummary, useRefreshHome } from '@/ui/hooks/useHome'
-import { usePermissions } from '@/ui/hooks/usePermissions'
-import { timeAgoShort } from '@/ui/lib/format'
 
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 

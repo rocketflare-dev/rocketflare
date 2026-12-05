@@ -19,30 +19,30 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { createMongoAbility } from '@casl/ability'
+import type { PackedRules } from '@rocketflare/kit-contracts/registry/permissions'
+import { deploymentFeatures } from '@rocketflare/kit-core/features/internal/resolve'
+import { uploadTargets } from '@rocketflare/kit-core/files/upload-targets'
+import { homeSummary } from '@rocketflare/kit-core/home/home'
+import { grantableUnits } from '@rocketflare/kit-core/org/internal/domain-grants'
+import { unitAccessDefaults } from '@rocketflare/kit-core/org/internal/domain-settings'
+import { buildAbility, packRules } from '@rocketflare/kit-core/permissions/internal'
+import { isGovernedUnit } from '@rocketflare/kit-core/units/units'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { FEATURE_FLAGS, FEATURE_KEYS } from '@rocketflare/shared/features'
-import type { PackedRules } from '@rocketflare/shared/kit/permissions'
 import { describe, expect, it, vi } from 'vitest'
-import { grantableUnits } from '@/api/services/domain-grants'
-import { unitAccessDefaults } from '@/api/services/domain-settings'
-import { homeSummary } from '@/api/services/home'
-import { uploadTargets } from '@/api/services/uploads/targets'
-import { isGovernedUnit } from '@/api/units'
 import { loadConfig } from '@/config'
 import { kit } from '@/kit'
-import { buildAbility, packRules } from '@/permissions'
-import { deploymentFeatures } from '@/permissions/features'
-import { createTestEnv } from '../mocks/bindings'
 import { ADDED_FEATURE_KEYS, shippedUnits } from './added-plugins'
 
 // The Home loaders answer a sentinel naming their part, so the test sees which loader the unit
 // list wired to which part without a database.
-vi.mock('@/api/services/agents/home', () => ({
+vi.mock('../../../../packages/kit-agents/src/runs/home', () => ({
   homeAgents: async () => ({ part: 'agents' }),
 }))
-vi.mock('@/api/services/ai/home-knowledge', () => ({
+vi.mock('../../../../packages/kit-ai/src/knowledge/home-knowledge', () => ({
   homeKnowledge: async () => ({ part: 'knowledge' }),
 }))
-vi.mock('@/api/services/ai/resolve', async orig => ({
+vi.mock('@rocketflare/kit-ai/models/internal/resolve', async orig => ({
   ...(await orig<object>()),
   readiness: async () => ({ chat: { ready: 'chat-ready' } }),
 }))

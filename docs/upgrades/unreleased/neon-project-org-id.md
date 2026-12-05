@@ -17,12 +17,12 @@ manual: false
 
 ## How to apply
 
-- Take `apps/web/scripts/provision/neon.ts`, `apps/web/scripts/provision.ts` (the two `new NeonClient(…)` lines) and `apps/web/.provision.env.example`.
+- Take `packages/kit-tools/src/provision/neon.ts`, `packages/kit-tools/bin/provision.ts` (the two `new NeonClient(…)` lines) and `apps/web/.provision.env.example`.
 - If the key belongs to more than one Neon organisation, add `NEON_ORG_ID=org-…` to `apps/web/.provision.env`. A copy that passed `org_id` itself (its own `orgId` helper or a hard-coded id) can drop that code and set `NEON_ORG_ID` instead.
 
 ## Conflicts to expect
 
-`apps/web/scripts/provision/neon.ts` → `findProject` and `createProject` gain the `org_id` → take the kit's versions and its `orgId()`.
+`packages/kit-tools/src/provision/neon.ts` → `findProject` and `createProject` gain the `org_id` → take the kit's versions and its `orgId()`.
 
 ## Verify
 

@@ -7,11 +7,21 @@ export const MODULE_EXT: RegExp
 export function destinationOf(
   id: string,
   file: string,
-  roots: Record<string, readonly (readonly [string, string])[]>
+  roots?: Record<string, readonly (readonly [string, string])[]>
 ): string | null
+export const COMPANIONS: readonly (readonly [string, string, string])[]
+export function companionOf(
+  file: string,
+  companions?: readonly (readonly [string, string, string])[]
+): { pkg: string; dest: string } | null
+export function programName(dest: string, pkgDir: string): string | null
+export function typecheckScript(programs?: readonly string[]): string
+export function withoutPrograms(script: string, programs: readonly string[]): string
 export function destinationClashes(
   moves: readonly { file: string; dest: string }[]
 ): [string, string[]][]
+export function isPluginTree(file: string): boolean
+export function leavesStub(pkg: string, file: string): boolean
 export function isRelative(specifier: string): boolean
 export function relativeSpecifier(fromFile: string, toFile: string, original: string): string
 export function packageSpecifier(id: string, subpath: string, scope?: string): string
@@ -57,6 +67,8 @@ export function packageJson(args: {
   peers: readonly string[]
   sideEffects: boolean | string[]
   node: boolean
+  programs?: readonly string[]
+  reactTypes?: Record<string, string>
 }): Record<string, unknown>
 export function tsconfigFor(args: {
   types: string[]
@@ -67,3 +79,38 @@ export function stubSource(
   specifier: string,
   options: { hasDefault?: boolean; reason: string }
 ): string
+
+export function cssLiterals(text: string): { value: string; how: string }[]
+export function isCssGlob(value: string): boolean
+export function rewriteStylesheet(
+  text: string,
+  rewrite: (literal: { value: string; how: string }) => string | null
+): string
+export function packageSourceGlob(dest: string, pkgDir: string, original: string): string
+export function rewriteInclude(
+  include: readonly string[],
+  folderOf: (folder: string) => string | null
+): string[]
+/** The one folder a recursive glob over `oldFolder` names after the move, or null. */
+export function gatheredFolder(
+  oldFolder: string,
+  files: readonly { file: string; dest: string }[]
+): string | null
+
+export interface AloneRegistrations {
+  schema: readonly (readonly [string, string])[]
+  config: readonly (readonly [string, string])[]
+}
+export const ALONE_REGISTRATIONS: Readonly<Record<string, AloneRegistrations>>
+export function aloneRegistrationsOf(
+  id: string,
+  deps: Iterable<string>
+): AloneRegistrations | null
+export const ALONE_REGISTRY_FILE: string
+/** Per package: the `[key, type]` bindings it registers when compiled alone. */
+export const ALONE_BINDINGS: Readonly<Record<string, readonly (readonly [string, string])[]>>
+export function aloneRegistrySource(
+  id: string,
+  reg: AloneRegistrations | null,
+  bindings?: readonly (readonly [string, string])[]
+): string | null

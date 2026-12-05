@@ -11,25 +11,31 @@
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
+import { CONDITIONAL_ACTIONS } from '@rocketflare/kit-core/permissions/roles'
+import { fileOf } from '@rocketflare/kit-tools/repository/kit-files'
+import { listPackages } from '@rocketflare/kit-tools/repository/source-roots'
 import { describe, expect, it } from 'vitest'
-import { CONDITIONAL_ACTIONS } from '@/permissions'
 
-const SRC = path.join(import.meta.dirname, '../../src')
+const REPO = path.join(import.meta.dirname, '../../../..')
+const SRC = path.join(REPO, 'apps/web/src')
 
-/** `file: action Subject` → the check behind the gate. */
+/**
+ * `file: action Subject` → the check behind the gate. A kit file is named by package and subpath,
+ * an app file by its path (`packages/kit-tools/src/repository/kit-files.mjs`), so an entry holds wherever the file is.
+ */
 const GATES: Record<string, string> = {
-  'api/services/agents/run-reads.ts: read AgentRun':
+  'kit-agents/runs/run-reads: read AgentRun':
     'requireRun → canSeeRun (instance); listRuns → visibleRunsSql (rulesToSql)',
-  'api/services/agents/run-stream.ts: read AgentRun': 'the run handed in was loaded by loadRun',
-  'api/services/agents/asks.ts: update AgentRun': 'answerInterrupt → canSeeRun / canAnswerRun',
-  'api/services/agents/asks.ts: read AgentRun': 'listInterruptInbox → visibleRunsSql',
-  'api/services/agents/triggers.ts: create AgentRun': 'the instance check beside it (runToStart)',
-  'api/services/agents/run-actions.ts: read AgentRun': 'agentsOpenTo → create on runToStart',
-  'api/services/agents/run-actions.ts: create AgentRun': 'startRun/startRunBatch → runToStart',
-  'api/services/agents/run-actions.ts: update AgentRun': 'cancelRunAs/steerRun → canActOnRun',
-  'api/services/agents/stats.ts: read AgentRun': 'visibleRunsSql',
-  'api/services/agents/home.ts: read AgentRun': 'visibleRunsSql',
-  'ui/pages/agents/HomeRuns.tsx: create AgentRun':
+  'kit-agents/runs/run-stream: read AgentRun': 'the run handed in was loaded by loadRun',
+  'kit-agents/interrupts/asks: update AgentRun': 'answerInterrupt → canSeeRun / canAnswerRun',
+  'kit-agents/interrupts/asks: read AgentRun': 'listInterruptInbox → visibleRunsSql',
+  'kit-agents/runs/triggers: create AgentRun': 'the instance check beside it (runToStart)',
+  'kit-agents/runs/run-actions: read AgentRun': 'agentsOpenTo → create on runToStart',
+  'kit-agents/runs/run-actions: create AgentRun': 'startRun/startRunBatch → runToStart',
+  'kit-agents/runs/run-actions: update AgentRun': 'cancelRunAs/steerRun → canActOnRun',
+  'kit-agents/runs/stats: read AgentRun': 'visibleRunsSql',
+  'kit-agents/runs/home: read AgentRun': 'visibleRunsSql',
+  'apps/web/src/ui/pages/agents/HomeRuns.tsx: create AgentRun':
     'the agent offered comes from GET /api/agents, already narrowed by create on the instance',
 }
 
@@ -47,10 +53,23 @@ function walk(dir: string): string[] {
 /** Comments out, so a check named in prose is not counted. */
 const code = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')
 
+/** `GATES` with each file as a repo-relative path. */
+const gates = () =>
+  Object.keys(GATES).map(entry => {
+    const at = entry.lastIndexOf(': ')
+    return `${fileOf(entry.slice(0, at))}${entry.slice(at)}`
+  })
+
+/** `src/` and every kit package that has its own folder. */
+const roots = () => [
+  SRC,
+  ...listPackages(REPO, { kinds: ['kit'] }).map(p => path.join(REPO, p.dir, 'src')),
+]
+
 function nameOnlyChecks(): string[] {
   const found = new Set<string>()
-  for (const file of walk(SRC)) {
-    const rel = path.relative(SRC, file).split(path.sep).join('/')
+  for (const file of roots().flatMap(walk)) {
+    const rel = path.relative(REPO, file).split(path.sep).join('/')
     for (const m of code(readFileSync(file, 'utf8')).matchAll(CHECK)) {
       const [, , action, subject] = m as unknown as [string, string, string, string]
       const conditional = (CONDITIONAL_ACTIONS as Record<string, readonly string[]>)[subject]
@@ -62,7 +81,7 @@ function nameOnlyChecks(): string[] {
 
 describe('a name-only check on a conditional pair is a gate', () => {
   it('lists every one, each with the instance or SQL check behind it', () => {
-    expect(nameOnlyChecks()).toEqual(Object.keys(GATES).sort())
+    expect(nameOnlyChecks()).toEqual(gates().sort())
   })
 
   it('finds the trap it guards against', () => {

@@ -31,7 +31,7 @@ judgement calls it asks for and it does the rest the same way every run.
    (an unterminated quote, `case`, an unresolvable target) is refused: split it up. Around every
    wave run `audit.mjs guard snapshot` and `guard check`: a failed check stops the run until you
    know why.
-3. **Target code runs only in the sandbox:** `node <host>/scripts/security-sandbox.mjs test --run
+3. **Target code runs only in the sandbox:** `node <host>/packages/kit-tools/bin/security-sandbox.mjs test --run
    <agent-dir>`. `audit.mjs host` builds and verifies it; if `verify` fails, no target code runs and
    execution-dependent leads stay `needs_validation`.
 4. Agents read source and write proofs; they do not run pnpm, npm, npx, docker or any repo script
@@ -114,7 +114,7 @@ node $A host --plugin ../my-plugins:plugins/inbox …   # target clone + sandbox
    counts. Check `prices.json` against its source URL when a model or price changes.
 
 **Confirmed means proven.** A `confirmed` finding has a vitest proof that fails on untouched code,
-using `request` from `tests/helpers/request.ts` and the factories in `tests/helpers/auth.ts`.
+using `request` from `packages/kit-testkit/src/fixtures/request.ts` and the factories in `packages/kit-testkit/src/fixtures/auth.ts`.
 Tests run under Node, not workerd: a runtime-specific claim needs the parent check in rule 4, and a
 real-model question belongs in a prompt-injection eval, not in `needs_validation`.
 
@@ -157,5 +157,7 @@ missing, a count is negative or not a whole number, a count has no fixing releas
 
 Report the counts, then each confirmed finding with its severity, and everything
 `needs_validation` with its blocking fact. The audit does not change source. When a finding is
-fixed, its proof moves to `apps/web/tests/api/security/` as a permanent regression test. State the
+fixed, its proof moves to a permanent regression test: in the kit, the `tests/api/security/`
+folder of the package it fixes (`packages/kit-core/tests/api/security/`, …); in an app, under
+`apps/web/tests/api/`. State the
 coverage honestly: a clean run is not proof of no bugs, and a quick or scoped run is partial.
