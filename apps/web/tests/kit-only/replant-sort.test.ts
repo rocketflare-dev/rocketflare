@@ -18,6 +18,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { itemId } from '../../../../scripts/replant/classify.mjs'
+import { pluginGuidanceNote } from '../../../../scripts/replant/guidance.mjs'
 import {
   pathLookup,
   rewritePaths,
@@ -511,6 +512,19 @@ describe('the rules, alone', () => {
     expect(s.kit).toBe(2)
     expect(s.edited).toEqual([])
     expect(s.app.map(b => b.text)).toEqual(['Acme bills in GBP.'])
+  })
+
+  it("says that installed plugins' guidance is written before the plugins step", () => {
+    expect(pluginGuidanceNote([{ kind: 'rule' }])).toBeNull()
+    expect(
+      pluginGuidanceNote([
+        { kind: 'plugin', plugin: 'inbox' },
+        { kind: 'plugin', plugin: 'analytics' },
+        { kind: 'plugin', plugin: 'inbox' },
+      ])
+    ).toContain(
+      '3 file(s) of analytics, inbox written here as the copy had them, BEFORE the plugins step'
+    )
   })
 
   it("proposes a section's home only where its CLAUDE.md loads: a subfolder, never docs/", () => {
