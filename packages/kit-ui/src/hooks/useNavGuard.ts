@@ -10,7 +10,8 @@ import { useAuth } from './useAuth'
 
 /**
  * Coarse role flags for routing (`AdminRoute` / `GlobalAdminRoute` semantics), a CASL
- * `{ action, subject }` pair for per-page checks, a feature flag, or a list meaning AND. Strings,
+ * `{ action, subject }` pair for per-page checks, a feature flag, a list meaning AND, or `{ any }`
+ * meaning OR. Strings,
  * not the typed unions, so apps can add subjects without touching the shell; the pair is cast when
  * it reaches the ability.
  */
@@ -35,6 +36,12 @@ export type NavGuard =
    */
   | { domain: string }
   /**
+   * At least one guard must pass (OR): `{ any: [{ feature: 'billing' }, 'admin'] }`. Guards
+   * otherwise AND together (a list); `any` is the one way to say "either of these". An empty
+   * `any` passes nothing.
+   */
+  | { any: readonly NavGuard[] }
+  /**
    * Every guard must pass (AND). This is how a surface behind a feature flag is expressed —
    * `[{ feature: 'reports' }, { action: 'read', subject: 'Report' }]` — so the flag and the
    * permission stay two separate, readable facts instead of one conflated subject. An empty list is
@@ -57,6 +64,7 @@ export function useNavGuard(): (guard: NavGuard | undefined) => boolean {
     function check(guard: NavGuard | undefined): boolean {
       if (guard === undefined) return true
       if (isGuardList(guard)) return guard.every(check)
+      if (typeof guard === 'object' && 'any' in guard) return guard.any.some(check)
       // Before the tenant check: a feature that is off is off for everyone, membership or not.
       if (typeof guard === 'object' && 'feature' in guard) return features.includes(guard.feature)
       if (typeof guard === 'object' && 'domain' in guard) {

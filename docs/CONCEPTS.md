@@ -1470,7 +1470,9 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   pages carrying the generator's meta tag. The script is not kit-only, so it ships in every copy.
 - **Providers**: ErrorBoundary → QueryClient → Auth → Ability → WebSocket → Router. A global 401
   clears the cache and redirects to `/login?returnUrl=`.
-- **Guards**: one `RequireGuard` primitive; nav items use the same guard as their page.
+- **Guards**: one `RequireGuard` primitive; nav items use the same guard as their page. A guard
+  list is AND, `{ any: [...] }` is OR; `RequireGuard`'s `fallback` replaces the redirect for a
+  reader who fails it.
   `/login?as=` dev sign-in only works when the server reports `devLogin` and the email is a seeded
   account — one of `devAccounts(domain)` (`packages/kit-ui/src/components/identity/dev-accounts.ts`) over the app's
   `devAccountDomain` (`src/brand.ts`): the assembly builds the list for the quick-login buttons
