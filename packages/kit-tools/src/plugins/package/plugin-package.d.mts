@@ -1,4 +1,5 @@
 /** Types for `plugin-package.mjs`: a plugin that is a sealed package, added, upgraded, removed. */
+import type { HeldBaseReader, HeldBaseResult } from '../../upgrade/package-merge.mjs'
 import type { ModuleImport } from '../internal/surface.mjs'
 
 export const PACKAGE_PLUGIN_MANIFEST: string
@@ -107,6 +108,8 @@ export interface PackagePlan {
   commands: { id: string; cmd: string; args: string[] }[]
   surface?: Record<string, unknown>
   lockRow?: Record<string, unknown>
+  /** An upgrade's held files for this package as the lock will record them. */
+  held?: Record<string, { base: string; reason: string }> | null
 }
 export interface ApiVerdict {
   refuse: string[]
@@ -139,13 +142,23 @@ export function planPackageUpgrade(input: {
   names: unknown
   format: Formatter
   api?: ApiVerdict | null
-  verify: any
+  /** No longer read: an app's edits to the package are merged, never refused. */
+  verify?: any
   kitManifest: any
   today: string
   source: { repo: string | null; commit: string | null }
   recordsFile?: string
   rehearsal?: string | null
+  /** Scratch space for the three-way merges (a temporary folder by default). */
+  scratch?: string
+  heldBase?: HeldBaseReader
 }): PackagePlan
+export function heldReleaseEntry(
+  release: PackageRelease | null | undefined,
+  id: string,
+  version: string,
+  rel: string
+): HeldBaseResult
 export function planPackageRemove(input: {
   root: string
   id: string

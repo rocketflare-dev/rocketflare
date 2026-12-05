@@ -3,8 +3,10 @@
  * release's own upgrader, the plan, and (with `--apply`) the writes and the commands after them.
  *
  * **Atomicity.** The upgrade needs a clean git tree, and every check comes before the first write:
- * both releases fetched and verified, every patch applied to the target in memory, every scaffold
- * file decided, every path checked. Then it writes the planned files, and only then runs commands.
+ * both releases fetched and verified, every package file merged in memory, every scaffold file
+ * decided, every path checked. Then it writes the planned files (each one whole: written beside
+ * itself and renamed into place, so a file is never half written), the lock last of all, and only
+ * then runs commands.
  * It writes nothing outside the work tree except under the git-ignored `.upgrade/`, and commits
  * nothing, so `git checkout -- . && git clean -fd` is always a complete undo of the files, at any
  * point, a crash between two writes included. A command that fails stops the run; the report says
@@ -20,7 +22,8 @@
  * same arguments plus `--no-fetch`, with `KIT_UPGRADE_ROOT` set to the app's root, and exits with
  * its code. When the app patched kit-tools, the target's kit-tools is first copied to
  * `.upgrade/<version>/handover/packages/kit-tools` and patched there (a patch that does not apply
- * refuses); when the app ejected it, the upgrade refuses. A run that was handed over never hands
+ * is said, and the release's upgrader runs as released); when the app ejected it, the upgrade
+ * refuses. An app's direct edits to kit-tools never run: the release's upgrader is the mirror's. A run that was handed over never hands
  * over again, and refuses unless its own release is the target. The upgrader imports nothing but
  * `node:` modules and its own relative files, so it runs from the mirror with no `node_modules`.
  */
@@ -33,6 +36,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmdirSync,
   rmSync,
   symlinkSync,
@@ -44,6 +48,7 @@ import { compareVersions, UPGRADE_ROOT_ENV, VERSION_RE } from './internal/upgrad
 import { readOwnership } from './ownership.mjs'
 import {
   byteOrder,
+  hashBytes,
   KIT_MANIFEST,
   kitManifestProblem,
   PATCHES_DIR,
@@ -51,6 +56,7 @@ import {
   readKitManifest,
   readLock,
   readReleaseManifest,
+  sealedPackageOf,
 } from './release-manifest.mjs'
 import {
   extractTree,
@@ -76,10 +82,8 @@ import {
   RUNS_CODE_INTRO,
   runsCodeLines,
   UNDO,
-  UNDO_TEST_DATABASE,
   writeReport,
 } from './upgrade-report.mjs'
-import { renderReport, EXIT as VERIFY_EXIT, verifyTree } from './verify-lib.mjs'
 
 export { UPGRADE_ROOT_ENV }
 
@@ -94,14 +98,15 @@ export const USAGE = `usage: pnpm kit:upgrade [--to X.Y.Z] [--apply] [--repo <pa
 
   pnpm kit:upgrade                 the plan for the newest release: what would change, and why
   pnpm kit:upgrade --to 1.2.0      the plan for that release
-  pnpm kit:upgrade --apply         write it, then install, regenerate, verify and gate
+  pnpm kit:upgrade --apply         write it, then install and regenerate (the gate is yours to run)
   --repo <path|url>                take the release from this repository, for this run only (a
                                    local release, a mirror): .rocketflare.json kit.repo is not
                                    changed, and the report names the source
-  --no-gate                        stop after kit:verify (run \`pnpm gate\` yourself)
+  --no-gate                        accepted for older callers; the upgrade never runs the gate
   --no-fetch                       use the mirror in .upgrade/kit.git as it is
 
-The plan and the report: .upgrade/<version>/report.md (and report.json).
+The plan and the report: .upgrade/<version>/report.md (and report.json, whose \`items\` list what
+is left: held package files first, then plugins, then scaffold diffs).
 Undo an applied upgrade: ${UNDO}
 
 exit: 0 planned, applied or already there · 1 refused or failed · 2 usage`
@@ -255,16 +260,6 @@ export function runUpgrade(options) {
       ]
     )
   }
-  const verified = verifyTree(root)
-  if (verified.exitCode !== VERIFY_EXIT.clean) {
-    warn(renderReport(verified))
-    return refuse(
-      verified.exitCode === VERIFY_EXIT.cannotVerify
-        ? '`pnpm kit:verify` cannot verify this tree'
-        : 'a sealed package differs from its release and the app does not own the difference (above)'
-    )
-  }
-
   // 2. Fetch, and verify both releases. `--repo` names the source for this run only: it is
   // never written to `.rocketflare.json`, and has a mirror of its own.
   const recordedRepo = kitManifest.kit?.repo
@@ -414,6 +409,7 @@ export function runUpgrade(options) {
     format: options.format,
     today: options.today,
     comparePlugin: options.comparePlugin,
+    heldBase: heldBaseReader(mirror.dir),
   })
   const rootRel = `${UPGRADE_DIR}/${target}`
   if (plan.status === 'refused') {
@@ -427,17 +423,18 @@ export function runUpgrade(options) {
     warn(`Nothing in the app was written. The report: ${path.relative(root, report.md)}`)
     return { exitCode: EXIT.refused, plan, report }
   }
-  if (!args.gate) plan.commands = plan.commands.filter(c => c.id !== 'gate')
   if (!args.apply) {
     const report = writeReport(workDir, plan, { rootRel })
     log(summaryLines(plan).join('\n'))
     for (const line of runsCodeOutput(plan, rootRel)) log(line)
+    for (const line of heldOutput(plan, rootRel)) log(line)
     log(
       `\nThe plan: ${path.relative(root, report.md)}. Nothing was written; \`--apply\` writes it.`
     )
+    log(itemsLine(plan, { applied: false }))
     return { exitCode: EXIT.ok, plan, report }
   }
-  // An installed plugin this release could not be compared with: said before any write.
+  // An installed plugin this release could not be compared with, or does not fit: said first.
   for (const line of pluginWarnings(plan)) warn(line)
   return applyPlan({
     root,
@@ -461,11 +458,44 @@ export function runsCodeOutput(plan, rootRel) {
   return ['', `${RUNS_CODE_HEADING} (${plan.runsCode.length}):`, RUNS_CODE_INTRO, ...lines]
 }
 
-/** One `warning:` line per installed plugin the target could not be compared with. */
+/**
+ * The tool's last line: how many items the report leaves, and that the gate has not run (an
+ * upgrade is done when its items are settled and the gate passes: `/rf-upgrade` says how).
+ */
+export function itemsLine(plan, { applied }) {
+  const n = (plan.items ?? []).length
+  const held = (plan.packages?.held ?? []).length
+  return `${n} item${n === 1 ? '' : 's'} left${held ? ` (${held} held package file${held === 1 ? '' : 's'} first)` : ''} in report.json \`items\`${applied ? '' : ' once applied'}; the gate has not run.`
+}
+
+/** The package files the plan holds against a conflict, as the plan prints them. */
+export function heldOutput(plan, rootRel) {
+  const held = plan.packages?.held ?? []
+  if (held.length === 0) return []
+  return [
+    '',
+    `Held package files (${held.length}): both the app and the release changed the same lines, so the app's file is kept as it is and recorded in .rocketflare.lock.json \`held\`:`,
+    ...held.map(
+      h =>
+        `  - ${h.path} (merged from ${h.base}): ${h.conflict ? `the merge is ${rootRel}/${h.conflict}, ` : ''}the kit's diff ${rootRel}/${h.diff}`
+    ),
+  ]
+}
+
+/**
+ * One `warning:` line per installed plugin the target could not be compared with, and one line per
+ * plugin that does not fit it (an item in the report: the upgrade goes ahead).
+ */
 function pluginWarnings(plan) {
-  return (plan.plugins ?? [])
-    .filter(x => x.status === 'cannot-compare')
-    .map(x => `  warning: ${x.id}: ${x.reason}`)
+  return (plan.plugins ?? []).flatMap(x =>
+    x.status === 'cannot-compare'
+      ? [`  warning: ${x.id}: ${x.reason}`]
+      : x.status === 'incompatible'
+        ? [
+            `  plugin ${x.id} does not fit ${plan.to}: ${(x.members ?? []).map(m => `${m.member} (${m.change})`).join(', ') || x.reason || 'see the report'}`,
+          ]
+        : []
+  )
 }
 
 /** A few lines a person reads first. */
@@ -478,7 +508,7 @@ export function summaryLines(plan) {
       ? `Upgrade ${plan.from} (commit ${plan.fromCommit.slice(0, 12)}) → ${plan.to} cut again (commit ${plan.commit.slice(0, 12)})`
       : `Upgrade ${plan.from} → ${plan.to} (commit ${plan.commit.slice(0, 12)})`,
     ...(plan.source?.override ? [`  source: ${plan.source.repo} (--repo, this run only)`] : []),
-    `  packages: ${n(p.swapped, 'replaced')}, ${n(p.added, 'added')}, ${n(p.removed, 'removed')}, ${n(p.patched, 'patched')} (re-applied), ${n(p.ejected, 'ejected')} (left alone)`,
+    `  packages: ${n(p.swapped, 'changed')}, ${n(p.added, 'added')}, ${n(p.removed, 'removed')}, ${n(p.patched, 'patched')} (re-applied), ${n(p.ejected, 'ejected')} (left alone); files: ${n(p.merged ?? [], 'merged with the app’s edits')}, ${n(p.held ?? [], 'held (conflict)')}`,
     `  copied-out originals changed: ${plan.copyOuts.length}`,
     `  scaffold: ${n(s.replaced, 'replaced')}, ${n(s.added, 'added')}, ${n(s.removed, 'removed')}; left alone: ${n(s.changedByApp, 'changed by the app')}, ${n(s.ownSinceBirth, "the app's own since birth")}, ${n(s.deletedByApp, 'deleted by the app')}, ${n(s.appFileThere, 'new where the app has a file')}, ${n(s.skippedSurface, 'of removed parts')}`,
     `  porting notes: ${plan.notes.length}${plan.notes.some(x => x.manual) ? ' (steps for a person)' : ''}; files to write: ${plan.writes.length}`,
@@ -560,15 +590,13 @@ function handOver({ root, argv, repo, base, target, ownership, log, warn, refuse
     cpSync(toolsDir, dest, { recursive: true, verbatimSymlinks: true })
     const patched = applyToolsPatch(root, dest, path.join(base.dir, 'packages', 'kit-tools'))
     if (patched.problems.length) {
-      return refuse(
-        'the app’s patch to kit-tools does not apply to the release’s kit-tools, so its upgrader cannot run',
-        [
-          ...patched.problems,
-          'pnpm kit:own kit-tools release --apply   (give the patch back, upgrade, then make the edit again)',
-        ]
+      // The release's own upgrader runs as released; the app's kit-tools files are merged like
+      // any other package's.
+      warn(
+        'kit:upgrade: the app’s patch to kit-tools does not apply to the release’s kit-tools, so the release’s upgrader runs as released:'
       )
-    }
-    toolsDir = dest
+      for (const p of patched.problems) warn(`  ${p}`)
+    } else toolsDir = dest
   }
   const bin = path.join(toolsDir, 'bin', 'upgrade.mjs')
   if (!existsSync(bin))
@@ -640,6 +668,46 @@ function applyToolsPatch(root, dest, baseTools) {
   return { problems: [] }
 }
 
+// ------------------------------------------------------------------ held files
+
+/**
+ * A reader of a held package file at the release it was held at, from the kit's mirror (`gitDir`):
+ * `(version, rel) => { entry }` (null when that release did not ship the file) or `{ error }`. The
+ * file must hash as that release's own `release.json` lists it.
+ */
+export function heldBaseReader(gitDir) {
+  const git = args =>
+    spawnSync('git', args, { cwd: gitDir, maxBuffer: 256 * 1024 * 1024, encoding: 'buffer' })
+  const manifests = new Map()
+  return (version, rel) => {
+    if (!VERSION_RE.test(version)) return { error: `${JSON.stringify(version)} is not a release` }
+    const ref = `refs/tags/${version}`
+    if (!manifests.has(version)) {
+      const r = git(['cat-file', 'blob', `${ref}:${RELEASE_MANIFEST}`])
+      let m = null
+      try {
+        m = r.status === 0 ? JSON.parse(r.stdout.toString('utf8')) : null
+      } catch {}
+      manifests.set(version, m)
+    }
+    const manifest = manifests.get(version)
+    if (!manifest?.packages) return { error: `the kit's mirror has no release ${version}` }
+    const placed = sealedPackageOf(rel)
+    const listed = placed ? (manifest.packages[placed.id]?.files?.[placed.file] ?? null) : null
+    if (listed === null) return { entry: null }
+    const tree = git(['ls-tree', ref, '--', rel])
+    const mode = tree.status === 0 ? tree.stdout.toString('utf8').split(' ')[0] : ''
+    const blob = git(['cat-file', 'blob', `${ref}:${rel}`])
+    if (blob.status !== 0) return { error: `release ${version} has no ${rel}` }
+    const bytes =
+      mode === '120000' ? Buffer.from(blob.stdout.toString('utf8'), 'utf8') : blob.stdout
+    if (hashBytes(bytes) !== listed)
+      return { error: `release ${version}'s ${rel} does not hash as its release.json lists` }
+    const kind = mode === '100755' ? 'exec' : mode === '120000' ? 'symlink' : 'file'
+    return { entry: { kind, bytes } }
+  }
+}
+
 // ------------------------------------------------------------------ applying
 
 function writeState(workDir, state) {
@@ -705,11 +773,16 @@ export function writeEntry(root, w) {
     return
   }
   mkdirSync(path.dirname(abs), { recursive: true })
-  if (w.kind === 'symlink') symlinkSync(w.bytes.toString('utf8'), abs)
+  // Written beside itself and renamed into place: a run killed mid-write leaves the old file or
+  // the new one, never part of one (and a stray `.rf-upgrade-<pid>` that `git clean` removes).
+  const temp = `${abs}.rf-upgrade-${process.pid}`
+  rmSync(temp, { force: true })
+  if (w.kind === 'symlink') symlinkSync(w.bytes.toString('utf8'), temp)
   else {
-    writeFileSync(abs, w.bytes)
-    if (w.kind === 'exec') chmodSync(abs, 0o755)
+    writeFileSync(temp, w.bytes)
+    if (w.kind === 'exec') chmodSync(temp, 0o755)
   }
+  renameSync(temp, abs)
 }
 
 function applyPlan({ root, plan, workDir, rootRel, run, log, warn, afterWrite }) {
@@ -781,7 +854,6 @@ function applyPlan({ root, plan, workDir, rootRel, run, log, warn, afterWrite })
     commands[i].status = 'done'
     writeState(workDir, state)
   }
-  const gateRan = commands.some(c => c.id === 'gate' && c.status !== 'not run')
   const rest = failed === null ? [] : commands.slice(failed)
   const resume = rest.length ? rest.map(c => c.command).join(' && ') : null
   state.phase = failed === null ? 'done' : 'failed'
@@ -790,18 +862,18 @@ function applyPlan({ root, plan, workDir, rootRel, run, log, warn, afterWrite })
   const runInfo = {
     summary:
       failed === null
-        ? `Applied: ${plan.writes.length} files written, every command passed. Nothing was committed: review with \`git status\` and \`git diff\`, then commit.`
+        ? `Applied: ${plan.writes.length} files written, every command passed. Nothing was committed and the gate has not run: settle the report's items, run \`pnpm gate\`, then commit.`
         : `Stopped: ${commands[failed].command} ${commands[failed].status}. Every planned file was written; the commands after it did not run.`,
     resume,
     commands,
     installed,
-    ...(gateRan ? { testDatabase: UNDO_TEST_DATABASE } : {}),
   }
   const report = writeReport(workDir, plan, { rootRel, run: runInfo })
   log(`\n${runInfo.summary}`)
   if (resume) log(`To finish, fix what failed, then:\n  ${resume}`)
   log(`To undo: ${UNDO}${installed ? ' && pnpm install' : ''}`)
-  if (gateRan) log(UNDO_TEST_DATABASE)
+  for (const line of heldOutput(plan, rootRel)) log(line)
   log(`The report: ${path.relative(root, report.md)}`)
+  log(itemsLine(plan, { applied: true }))
   return { exitCode: failed === null ? EXIT.ok : EXIT.refused, plan, report }
 }

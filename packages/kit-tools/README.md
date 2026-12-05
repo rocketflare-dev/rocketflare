@@ -291,22 +291,22 @@ manifest hash, so it cannot leave the lock pointing at a manifest the app does n
 
 ### `kit:upgrade`
 
-`pnpm kit:upgrade [--to X.Y.Z] [--apply] [--no-gate] [--no-fetch]` (`bin/upgrade.mjs` over
+`pnpm kit:upgrade [--to X.Y.Z] [--apply] [--no-fetch]` (`bin/upgrade.mjs` over
 `src/upgrade/upgrade-run.mjs`) takes the app from the release it is on to a later one: a plan by
 default, written with `--apply`. Exit 0 planned, applied or already there; 1 refused or failed; 2
 usage.
 
-1. **Preconditions**, in this order; each refuses with its reason and writes nothing:
-   `.rocketflare.json` readable and not of a newer format; an app (`app` set) on 1.0.0 or later (a
-   0.x app replants, `docs/upgrades/README.md`); the lock present and readable; a git checkout
-   with a clean tree (untracked files count); `.upgrade/` ignored by git; `ownership` and
-   `overrides` well formed; kit-tools not ejected (the app owns its upgrader: `pnpm kit:own
-   kit-tools release --apply` gives it back); `kit:verify` clean (a difference in a sealed package
-   the app does not own refuses, with the verify report); `kit.repo` set and readable; the target
-   a release tag not older than the app's (the same one prints `Already on …` and exits 0). The
-   plan (step 4) adds two for installed plugins: the target ships a package in a plugin's folder
-   (`plugin-clash`), or a plugin does not fit the target (`plugin-incompatible`). Every
-   refusal the code can print, with its way out, is tabled in `/rf-upgrade` step 2.
+1. **Preconditions**, in this order; each refuses with its reason and writes nothing. The upgrade
+   refuses only when it cannot act safely: `.rocketflare.json` readable and not of a newer
+   format; an app (`app` set) on 1.0.0 or later (a 0.x app replants, `docs/upgrades/README.md`);
+   the lock present and readable; a git checkout with a clean tree (untracked files count);
+   `.upgrade/` ignored by git; `ownership` and `overrides` well formed; kit-tools not ejected (the
+   app owns its upgrader: `pnpm kit:own kit-tools release --apply` gives it back); `kit.repo` set
+   and readable; the target a release tag not older than the app's (the same one prints `Already
+   on …` and exits 0). An edited kit package is not a refusal: its files are merged (step 4). The
+   plan adds one for installed plugins: the target ships a package in a plugin's folder
+   (`plugin-clash`). Every refusal the code can print, with its way out, is tabled in
+   `/rf-upgrade` step 2.
 2. **Fetch** `kit.repo` (the kit's repository, or a mirror carrying its release tags) into
    `.upgrade/kit.git` (a blobless bare mirror). A tag `kit.repo` now names at another commit than
    the mirror holds is refused, naming both (`ls-remote` against the mirror): a release tag never
@@ -321,22 +321,27 @@ usage.
 3. **Hand over.** The target's own `bin/upgrade.mjs` runs from the tree, with
    `KIT_UPGRADE_ROOT=<app root>` and `--no-fetch`; a patched kit-tools runs from a patched copy
    in `.upgrade/<version>/handover/` (a patch that does not apply, or a part outside
-   `packages/kit-tools/`, refuses). Only the target's upgrader plans and writes, and the hand-over
+   `packages/kit-tools/`, is said, and the release's upgrader runs as released). Only the target's upgrader plans and writes, and the hand-over
    line says so, with the commit and that releases are not signed (`UNSIGNED` in
    `upgrade-run.mjs`). It imports only `node:` modules and relative files, so it runs with no
    `node_modules`.
-4. **Plan** (`src/upgrade/upgrade-plan.mjs`), every decision before any write. Sealed packages:
-   replaced by the target's files; patched: replaced, then the patch carried across and saved
-   again. Each hunk follows the release's own edit of the file (`applyFilePatchAcross`: a Myers
-   edit script from the base file to the target's): every line the hunk reads must be one the
-   release kept, in one run, and the hunk lands on those lines; lines added or removed above it
-   move it, and the report gives the distance. A hunk is never searched for, so a block that
-   appears twice cannot pull it to the wrong copy. One part that does not apply (a hunk whose lines
-   the release changed, a part outside the package or a rename, a file added that the release now
-   ships, a file patched that it no longer ships) refuses the whole upgrade, naming the patch and
-   its hunks. Ejected: untouched, the kit's diff written.
-   Copied out: the original's change written as a diff. A package the release removes while the
-   app owns a piece of it refuses. Scaffold: a file whose bytes hash as the lock says (the tiers
+4. **Plan** (`src/upgrade/upgrade-plan.mjs`), every decision before any write. Kit packages are
+   merged per file (`src/upgrade/package-merge.mjs`; `plugin upgrade` uses the same rule): a file
+   that hashes as the base release lists it is replaced by the target's; a file the app changed is
+   merged three ways (`git merge-file`: the base release's, the app's, the target's) and the clean
+   result written; a conflict keeps the app's file as it is, records it in the lock's `held`
+   (`{ "<path>": { "base": "<release>", "reason": "" } }`) and writes the merge with its markers
+   and the kit's diff to `.upgrade/<version>/diffs/<path>.conflict|.diff`. A held file merges from
+   its recorded base (that release's file, read from the mirror and checked against that
+   release's `release.json`) at every later upgrade, so each change it missed is offered again;
+   its record goes when it takes a release cleanly, and its `reason` is the agent's to fill. A file
+   new in the release where the app has its own is kept (the release's beside the report); a file
+   the release removes is deleted only when the app left it untouched. Patched packages: the patch
+   carried across and saved again when it applies (each hunk follows the release's own edit of
+   the file, `applyFilePatchAcross`, never searched for); when it does not, the files are merged
+   as above and the patch file is left as it was. Ejected: untouched, the kit's diff written.
+   Copied out: the original's change written as a diff. A package the release removes goes file
+   by file, keeping what the app changed. Scaffold: a file whose bytes hash as the lock says (the tiers
    entries and the recorded `overrides` read out) and that the base release, rendered into the
    app (`rename-lib`'s translation, the kit-only stripping, the root version, the tiers, then the
    app's Biome), gives byte for byte is the kit's: the target rendered the same way replaces it.
@@ -344,10 +349,8 @@ usage.
    birth (the rename wrote it, a unit list, the app's guidance), deleted by the app. A file new
    in the release is added unless the app has one there or it belongs to an example (one the app
    removed, or one new in the release). A file the release deletes is deleted only when the app
-   left it untouched. No three-way merge. The plan also refuses (each a `code` in the report): a
-   release renaming a file by case only (`case-rename`); a package removed while the app owns a
-   piece (`owned-package-removed`); a patch that does not apply (`patch-does-not-apply`); a path
-   it cannot write as the disk will be once its deletions (which go first) are done: through a
+   left it untouched. Scaffold is never merged. The plan also refuses (each a `code` in the
+   report): a release renaming a file by case only (`case-rename`); a path it cannot write as the disk will be once its deletions (which go first) are done: through a
    symlink, a file where a folder must be, a folder in the app, a read-only folder (`path`); and a
    write the app's `.gitignore` hides, which git would neither show nor undo (`ignored-path`).
    **Installed plugins**, first of all: the upgrade never writes a plugin package or its lock row.
@@ -355,19 +358,27 @@ usage.
    (`src/upgrade/plugin-compat.mjs`; injected as `planUpgrade`'s `comparePlugin`, or
    `runUpgrade`'s option of the same name): the plugin's id, package, version and, from its
    `plugin.json`, the kit members it `uses`, their `hashes` and `hashesFrom`, against the target
-   release's tree. `incompatible`, or a member `removed` or `breaking`, refuses `--apply`
-   (`plugin-incompatible`, the members named, the ways out: `pnpm plugin upgrade`, `kit:own
-   plugin-<id> eject`, `pnpm plugin remove`). The comparison is the target release's API table
+   release's tree. `incompatible`, or a member `removed` or `breaking`, is an item in the report
+   (`kind: 'plugin'`, the members named, the ways: `pnpm plugin upgrade`, `kit:own plugin-<id>
+   eject`, `pnpm plugin remove`); the upgrade goes ahead. The comparison is the target release's API table
    (`packages/kit-tools/api.json` in its tree) against those hashes. Where it cannot be made (a
    release with no table, a plugin that records no hashes and names nothing the release lacks)
    the comparer answers `cannot-compare`, printed as a `warning:` line by the plan and before an
    apply, never a refusal.
 5. **Write**, then run: `pnpm install`, `plugin-api-doc`, `unit-doors`, `pnpm types`,
    `drizzle-kit generate --name kit-<version, dots as dashes>` (a migration file; no database is
-   touched: run `pnpm db:migrate` yourself after),
-   `verify.mjs --save`, `test-tiers.mjs --write`, `pnpm gate`. The first failure stops the run.
-6. **Report**: `.upgrade/<version>/report.md` and `report.json` (`format: 1`), one section per
-   class, the diffs under `.upgrade/<version>/diffs/`, the porting notes' steps for a person, the
+   touched: run `pnpm db:migrate` yourself after), `test-tiers.mjs --write`. The first failure
+   stops the run. Every file is written beside itself and renamed into place, the lock last, so a
+   run killed part way leaves no half-written file and the old lock, and git undoes the rest. The
+   upgrade never runs the gate: its last line says how many items are left and that the gate has
+   not run (`/rf-upgrade` defines done: every item settled, every held file with a reason, the
+   gate green). `--no-gate` is accepted and does nothing.
+6. **Report**: `.upgrade/<version>/report.md` and `report.json` (`format: 1`). The JSON's
+   `items` is the contract with the agent: what is left, each with a `kind`, its `files` and the
+   diff or conflict to read, held package files first, then plugins, then the other package
+   files kept, then scaffold diffs, then copied-out originals, ejected packages, porting-note
+   steps and dependencies (`planItems`). The Markdown opens with the count and the held files. One
+   section per class, the diffs under `.upgrade/<version>/diffs/`, the porting notes' steps for a person, the
    export changes from the releases' ledgers, the commands with their state, and the undo. First
    of the classes, and printed by the plan before `--apply` is asked for: **Files that run code**
    (`runsCode`), every scaffold file the upgrade replaces, adds, removes or leaves alone with a

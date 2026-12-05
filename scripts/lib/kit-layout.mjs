@@ -1186,6 +1186,9 @@ export const LAYOUT = Object.freeze({
       'upgrade/upgrade-run.d.mts': 'with its module',
       'upgrade/upgrade-report.mjs': '`kit:upgrade`’s report, `report.md` and its JSON twin',
       'upgrade/upgrade-report.d.mts': 'with its module',
+      'upgrade/package-merge.mjs':
+        'the one rule for a release’s package files in an app that edited them, `kit:upgrade`’s and `plugin upgrade`’s: untouched replaced, edited merged three ways, a conflict held in the lock',
+      'upgrade/package-merge.d.mts': 'with its module',
       'provision/app-secrets.mjs':
         'the Worker secrets the app and its domains declare in `.rocketflare.json` `secrets`: read, validated and checked by `provision secrets`, preflight, the bootstrap and `plugin add`; private to kit-tools',
       'provision/app-secrets.d.mts': 'with its module',

@@ -42,7 +42,7 @@ import {
 } from './fixtures/plugin-package'
 import { type SealedTree, sealedTree } from './fixtures/sealed-tree'
 import { type Copy, cloneCopy, type Kit, kitRepo, renamedCopy } from './fixtures/upgrade-kit'
-import { gitStatus, snapshot, upgrade } from './fixtures/upgrade-run'
+import { snapshot, upgrade } from './fixtures/upgrade-run'
 
 const SERVER = `${PLUGIN_DIR}/src/server.ts`
 const REASON = 'Changes the orders total the billing export reads'
@@ -435,9 +435,9 @@ describe('kit:upgrade with an installed plugin', () => {
     expect(readFileSync(r.report?.md ?? '', 'utf8')).toContain('## Installed plugins')
   })
 
-  it('refuses --apply for a plugin the release breaks, naming the members, and writes nothing', () => {
+  it('a plugin the release breaks is an item, not a refusal: the members named, the plugin not written', () => {
     const copy = scene()
-    const before = snapshot(copy.root)
+    const pluginBefore = snapshot(path.join(copy.root, 'packages', PLUGIN_PACKAGE))
     const asked: InstalledPlugin[] = []
     const r = upgrade(copy, ['--to', '1.0.1', '--apply', '--no-fetch', '--no-gate'], {
       comparePlugin: (plugin, target) => {
@@ -449,21 +449,24 @@ describe('kit:upgrade with an installed plugin', () => {
         }
       },
     })
-    expect(r.exitCode).toBe(1)
+    expect(r.exitCode, r.out).toBe(0)
     expect(asked[0]).toMatchObject({
       id: PLUGIN_ID,
       package: PLUGIN_PACKAGE,
       version: PLUGIN_VERSION,
       hashesFrom: '1.0.0',
     })
-    expect(r.plan.refusals.map((x: any) => x.code)).toEqual(['plugin-incompatible'])
-    expect(r.out).toContain(
-      'plugin orders 1.2.0 uses kit members release 1.0.1 removed or changed incompatibly'
-    )
+    expect(r.plan.refusals).toEqual([])
+    expect(r.out).toContain('plugin orders does not fit 1.0.1')
     expect(r.out).toContain('@rocketflare/kit-alpha/alpha#alpha1 (removed)')
-    expect(r.out).toContain('pnpm kit:own plugin-orders eject')
-    expect(snapshot(copy.root)).toEqual(before)
-    expect(gitStatus(copy.root)).toBe('')
+    const item = r.plan.items.find((i: any) => i.kind === 'plugin')
+    expect(item).toMatchObject({
+      plugin: PLUGIN_ID,
+      status: 'incompatible',
+      files: [`packages/${PLUGIN_PACKAGE}`],
+    })
+    expect(item.ways.join('\n')).toContain(`pnpm plugin upgrade ${PLUGIN_ID}`)
+    expect(snapshot(path.join(copy.root, 'packages', PLUGIN_PACKAGE))).toEqual(pluginBefore)
     expect(readFileSync(r.report?.md ?? '', 'utf8')).toContain('does not fit 1.0.1')
   })
 

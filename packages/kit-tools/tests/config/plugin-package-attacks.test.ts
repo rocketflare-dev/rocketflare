@@ -519,10 +519,10 @@ describe('a patch carried across a plugin release', () => {
     [
       'the release deleted the patched file',
       { 'src/server.ts': null, 'src/other.ts': SERVER },
-      'no longer ships this file',
+      'does not apply',
     ],
   ] as const) {
-    it(`refuses, writing nothing: ${label}`, () => {
+    it(`not refused, the app's file kept: ${label}`, () => {
       const repo = forgeRepo()
       repo.publish('1.0.0', V100)
       const t = patched(repo, text => text.replace('total = 1', 'total = 2'))
@@ -546,7 +546,12 @@ describe('a patch carried across a plugin release', () => {
         today: '2026-12-04',
         source: { repo: repo.root, commit: null },
       })
-      refused(t, plan, needle)
+      expect(plan.status, renderPackagePlan(plan).join('\n')).toBe('plan')
+      expect(plan.warnings.join('\n')).toContain(needle)
+      // The app changed the file the release deletes: kept, and named.
+      expect(plan.writes.map((w: any) => w.path)).not.toContain(`${PKG}/src/server.ts`)
+      expect(plan.package.kept).toEqual([expect.objectContaining({ path: `${PKG}/src/server.ts` })])
+      expect(plan.writes.map((w: any) => w.path)).toContain(`${PKG}/src/other.ts`)
       expect(snapshot(t.root)).toEqual(before)
     })
   }
@@ -615,7 +620,7 @@ describe('formats and the release a patch was made on', () => {
     refused(t, planAdd(t, repo), 'plugin.json format 2')
   })
 
-  it('refuses to carry a patch across from a base that is not the installed release', () => {
+  it('never carries a patch or merges from a base that is not the installed release', () => {
     const repo = forgeRepo()
     repo.publish('1.0.0', V100)
     const t = patched(repo, text => text.replace('total = 1', 'total = 2'))
@@ -640,7 +645,12 @@ describe('formats and the release a patch was made on', () => {
       today: '2026-12-04',
       source: { repo: repo.root, commit: null },
     })
-    refused(t, plan, 'is not the one installed here')
+    expect(plan.status).toBe('plan')
+    expect(plan.warnings.join('\n')).toContain('could not be read again')
+    // The other repository's bytes reach nothing: the app's edit stands, its README is not used.
+    const paths = plan.writes.map((w: any) => w.path)
+    expect(paths).not.toContain(`${PKG}/src/server.ts`)
+    expect(paths).not.toContain(`${PKG}/README.md`)
   })
 })
 

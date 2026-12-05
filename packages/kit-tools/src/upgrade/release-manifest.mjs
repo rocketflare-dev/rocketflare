@@ -931,11 +931,31 @@ export function hashScaffold(root, files = scaffoldFiles(root)) {
 
 /**
  * A lock: the release it verifies against (`manifestText`, the manifest's bytes), the package half
- * (`packages`: `{ [id]: { shipped, patched? } }`) and the scaffold half (`scaffold`). Keys a later
- * kit-tools wrote and this one does not know survive in `extra`.
+ * (`packages`: `{ [id]: { shipped, patched? } }`), the scaffold half (`scaffold`) and the package
+ * files the app holds against a release (`held`: `{ [path]: { base, reason } }`, written by an
+ * upgrade whose merge of the file conflicted; absent when none is held). Keys a later kit-tools
+ * wrote and this one does not know survive in `extra`.
  */
-export function buildLock({ manifest, manifestText, packages, plugins, scaffold, extra = {} }) {
-  const known = ['$purpose', 'format', 'hash', 'kit', 'manifest', 'packages', 'plugins', 'scaffold']
+export function buildLock({
+  manifest,
+  manifestText,
+  packages,
+  plugins,
+  scaffold,
+  held = undefined,
+  extra = {},
+}) {
+  const known = [
+    '$purpose',
+    'format',
+    'hash',
+    'kit',
+    'manifest',
+    'packages',
+    'plugins',
+    'scaffold',
+    'held',
+  ]
   const kept = Object.fromEntries(Object.entries(extra).filter(([key]) => !known.includes(key)))
   const ordered = {}
   for (const id of Object.keys(packages).sort(byteOrder)) {
@@ -945,6 +965,7 @@ export function buildLock({ manifest, manifestText, packages, plugins, scaffold,
   // The plugins half is carried as it is: only `plugin add|upgrade|remove` and `kit:own` on a
   // plugin package write it (`setLockPlugin`, `setLockPackages`), never a kit upgrade or `--save`.
   const pluginsHalf = plugins !== undefined ? plugins : extra.plugins
+  const heldHalf = held !== undefined ? held : extra.held
   return {
     $purpose: LOCK_PURPOSE,
     format: FORMAT,
@@ -954,8 +975,19 @@ export function buildLock({ manifest, manifestText, packages, plugins, scaffold,
     packages: ordered,
     ...(pluginsHalf !== undefined && pluginsHalf !== null ? { plugins: pluginsHalf } : {}),
     scaffold: sortedHashes(scaffold),
+    ...(heldHalf && Object.keys(heldHalf).length > 0 ? { held: sortedHeld(heldHalf) } : {}),
     ...kept,
   }
+}
+
+/** The `held` records in byte order, each `{ base, reason }` in that order. */
+export function sortedHeld(held) {
+  const out = {}
+  for (const rel of Object.keys(held).sort(byteOrder)) {
+    const { base, reason, ...rest } = held[rel]
+    out[rel] = { base, reason: typeof reason === 'string' ? reason : '', ...rest }
+  }
+  return out
 }
 
 /** The package half of a lock straight from the manifest: every package as shipped. */

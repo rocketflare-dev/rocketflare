@@ -189,6 +189,7 @@ import {
   exitOf,
   exportPackage,
   fetchPackageRelease,
+  heldReleaseEntry,
   installedPackage,
   isPackageSource,
   isPackageSurface,
@@ -254,7 +255,6 @@ import { kitPackageIds } from '../src/upgrade/release-manifest.mjs'
 import { TreeLockBusy, takeTreeLock } from '../src/upgrade/tree-lock.mjs'
 import { createFilePatch } from '../src/upgrade/unified-diff.mjs'
 import { biomeFormatter } from '../src/upgrade/upgrade-plan.mjs'
-import { verifyTree } from '../src/upgrade/verify-lib.mjs'
 
 /** A bare `X.Y.Z`. There is no range language left anywhere in the plugin lifecycle. */
 const BARE_VERSION = /^\d+\.\d+\.\d+$/
@@ -5094,12 +5094,29 @@ function cmdUpgradePackage(args, host, surface) {
   }
   const kitManifest = rawKitManifest(host)
   const pkgId = `plugin-${id}`
-  // A patch maps across from the release it was made on: fetch that one too.
-  const patched = kitManifest.ownership?.[pkgId]?.mode === 'patch'
+  // The release installed here, fetched again: the base an edited file is merged from (and the
+  // one a patch maps across from).
   const base =
-    patched && surface.source?.commit && !local
+    surface.source?.commit && !local
       ? packageReleaseAt({ repo, subdir, ref: surface.source.commit, id, args }).release
       : null
+  // A file held at an earlier release is merged from that release, read from the mirror.
+  const heldReleases = new Map()
+  const heldBase = (version, rel) => {
+    if (local) return { error: `${id} comes from a local folder, which holds no earlier release` }
+    if (!heldReleases.has(version)) {
+      const m = ensureMirror(repo, pluginMirrorDir(repo), { fetch: false, cwd: REPO_ROOT, warn })
+      const at = m.releaseRef(id, version)
+      heldReleases.set(
+        version,
+        m.resolves(at)
+          ? packageReleaseAt({ repo, subdir, ref: version, id, args: { ...args, fetch: false } })
+              .release
+          : null
+      )
+    }
+    return heldReleaseEntry(heldReleases.get(version), id, version, rel)
+  }
   const actual = target.release.manifest
     ? withActualUses(
         target.release.pluginJson ?? {},
@@ -5126,10 +5143,11 @@ function cmdUpgradePackage(args, host, surface) {
     installed,
     target: target.release,
     base,
+    heldBase,
+    scratch: path.join(work, 'merge'),
     names: host.names,
     format: packageFormatter(work),
     api,
-    verify: verifyTree(REPO_ROOT),
     kitManifest,
     today: today(),
     source: { repo, commit: target.commit },

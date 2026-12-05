@@ -16,8 +16,16 @@
     "added": [],
     "removed": [],
     "patched": [],
-    "ejected": []
+    "ejected": [],
+    "merged": [],
+    "held": [],
+    "deletedByApp": [],
+    "keptRemovedByKit": [],
+    "appFileThere": [],
+    "warnings": []
   },
+  "held": {},
+  "items": [],
   "plugins": [],
   "copyOuts": [],
   "scaffold": {
@@ -87,22 +95,10 @@
       "why": "a migration when the release changed a table (no database is touched)"
     },
     {
-      "id": "verify",
-      "cmd": "node",
-      "args": ["packages/kit-tools/bin/verify.mjs", "--save"],
-      "why": "every sealed package is the release's and every patched one the release plus its patch; the lock records them"
-    },
-    {
       "id": "test-tiers",
       "cmd": "node",
       "args": ["packages/kit-tools/bin/test-tiers.mjs", "--write"],
       "why": "the tsconfig and Biome entries for the packages the app owns"
-    },
-    {
-      "id": "gate",
-      "cmd": "pnpm",
-      "args": ["gate"],
-      "why": "lint, typecheck, test and build over the upgraded app"
     }
   ],
   "writes": [

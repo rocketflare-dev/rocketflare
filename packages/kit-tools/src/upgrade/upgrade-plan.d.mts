@@ -1,5 +1,7 @@
 /** Hand-written types for `upgrade-plan.mjs` (the workspace has no `allowJs`). */
+import type { HeldConflict, HeldBaseReader } from './package-merge.mjs'
 import type { comparePluginWithKit } from './plugin-compat.mjs'
+import type { HeldRecord } from './release-manifest.mjs'
 import type { RunsCodeEntry } from './runs-code.mjs'
 
 /** Bytes to write (`file`, `exec`, `symlink`: the link's text) or a path to delete. */
@@ -65,9 +67,9 @@ export interface UpgradePlan {
   writes: PlannedWrite[]
   diffs: { path: string; text?: string; bytes?: Buffer }[]
   packages: {
-    swapped: { id: string; changed: number; removed: number }[]
+    swapped: { id: string; changed: number; removed: number; merged?: number; held?: number }[]
     added: { id: string; files: number }[]
-    removed: { id: string }[]
+    removed: { id: string; kept?: number }[]
     patched: {
       id: string
       files: string[]
@@ -76,8 +78,20 @@ export interface UpgradePlan {
       unsaved?: boolean
       changed: number
     }[]
-    ejected: { id: string; changed: number; diff: string | null }[]
+    ejected: { id: string; changed: number; diff: string | null; removedByRelease?: boolean }[]
+    /** Package files the app changed, merged with the release's change. */
+    merged: { id: string; path: string; base: string }[]
+    /** Package files kept as the app's against a conflict: recorded in the lock's `held`. */
+    held: (HeldConflict & { id: string })[]
+    deletedByApp: { id: string; path: string; diff: string }[]
+    keptRemovedByKit: { id: string; path: string; diff: string }[]
+    appFileThere: { id: string; path: string; kit: string }[]
+    warnings: { id: string; warning: string; details: string[] }[]
   }
+  /** The lock's `held` as the upgrade leaves it. */
+  held: Record<string, HeldRecord>
+  /** What is left for a person or an agent, in order: the report JSON's contract (`planItems`). */
+  items: UpgradeItem[]
   /** Each installed plugin package against the target: never written, its lock row carried as is. */
   plugins: {
     id: string
@@ -86,6 +100,8 @@ export interface UpgradePlan {
     status: 'compatible' | 'incompatible' | 'cannot-compare' | 'ejected'
     members: { member: string; change: 'removed' | 'breaking' | 'changed' }[]
     reason: string | null
+    /** For one that does not fit: what to do. */
+    ways?: string[]
   }[]
   copyOuts: { key: string; to: string; change: 'changed' | 'removed'; diff: string }[]
   scaffold: {
@@ -126,6 +142,17 @@ export interface UpgradePlan {
   commands: PlannedCommand[]
 }
 
+/** One thing left after an upgrade: its kind, its files, and the diff or conflict to read. */
+export interface UpgradeItem {
+  kind: string
+  files: string[]
+  diff?: string
+  conflict?: string | null
+  [key: string]: unknown
+}
+
+export function planItems(plan: UpgradePlan): UpgradeItem[]
+
 export interface ReleaseSide {
   dir: string
   files: string[]
@@ -153,6 +180,7 @@ export function planUpgrade(input: {
   format?: Formatter
   today?: string
   comparePlugin?: typeof comparePluginWithKit
+  heldBase?: HeldBaseReader
 }): UpgradePlan
 export function writeProblem(
   root: string,

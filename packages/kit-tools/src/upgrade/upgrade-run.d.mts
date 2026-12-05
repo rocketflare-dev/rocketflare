@@ -1,4 +1,5 @@
 /** Hand-written types for `upgrade-run.mjs` (the workspace has no `allowJs`). */
+import type { HeldBaseReader } from './package-merge.mjs'
 import type { comparePluginWithKit } from './plugin-compat.mjs'
 import type { Formatter, UpgradePlan } from './upgrade-plan.mjs'
 
@@ -43,3 +44,6 @@ export function runUpgrade(options: {
 export function summaryLines(plan: UpgradePlan): string[]
 export const UNSIGNED: string
 export function runsCodeOutput(plan: UpgradePlan, rootRel: string): string[]
+export function heldOutput(plan: UpgradePlan, rootRel: string): string[]
+export function itemsLine(plan: UpgradePlan, options: { applied: boolean }): string
+export function heldBaseReader(gitDir: string): HeldBaseReader

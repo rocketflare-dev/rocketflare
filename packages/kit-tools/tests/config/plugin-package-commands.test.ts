@@ -13,6 +13,7 @@ import {
   exitOf,
   exportPackage,
   fetchPackageRelease,
+  heldReleaseEntry,
   installedPackage,
   isPackageSource,
   packageFindings,
@@ -97,23 +98,23 @@ function planAdd(t: SealedTree, version = '1.0.0', extra: Record<string, unknown
   })
 }
 
-function planUp(t: SealedTree, version: string) {
+/** The plan `plugin upgrade` makes: the installed release fetched again as the merge's base. */
+function planUp(t: SealedTree, version: string, from: PluginRepo = repo) {
   const installed = installedPackage(t.root, ID)
   if ('error' in installed) throw new Error(installed.error)
   const kitManifest = JSON.parse(read(t, '.rocketflare.json'))
-  const patched = kitManifest.ownership?.['plugin-orders']?.mode === 'patch'
   return planPackageUpgrade({
     root: t.root,
     id: ID,
     installed,
-    target: fetch(t, version),
-    base: patched ? fetch(t, installed.manifest.plugin.version) : undefined,
+    target: fetch(t, version, from),
+    base: fetch(t, installed.manifest.plugin.version, from),
+    heldBase: (v: string, rel: string) => heldReleaseEntry(fetch(t, v, from), ID, v, rel),
     names,
     format: identityFormatter,
-    verify: verifyTree(t.root),
     kitManifest,
     today: TODAY,
-    source: { repo: repo.root, commit: repo.git('rev-parse', `orders-v${version}`).trim() },
+    source: { repo: from.root, commit: from.git('rev-parse', `orders-v${version}`).trim() },
   })
 }
 
@@ -420,11 +421,13 @@ describe('plugin upgrade (a package)', () => {
     expect(surface.history).toHaveLength(1)
     commit(t, 'upgrade')
 
-    // A 1.0.2 that rewrites the patched line: refused, naming the hunk, nothing written.
+    // A 1.0.2 that rewrites the patched line: not refused. The patch cannot be carried, so the
+    // file is merged; both changed the line, so the app's file is held (planned, not applied).
     const broken = unchanged(t, () => planUp(t, '1.0.2'))
-    expect(broken.status).toBe('refused')
-    expect(broken.refusals[0].code).toBe('patch-does-not-apply')
-    expect(broken.refusals[0].details.join('\n')).toContain('hunk 1')
+    expect(broken.status).toBe('plan')
+    expect(broken.warnings.join('\n')).toContain('does not apply')
+    expect(broken.package.held.map((h: any) => h.path)).toEqual([`${PKG}/src/server.ts`])
+    expect(broken.held).toEqual({ [`${PKG}/src/server.ts`]: { base: '1.0.1', reason: '' } })
 
     // Remove: refused while patched, unless acknowledged.
     const refused = unchanged(t, () => planRemove(t))
@@ -500,12 +503,131 @@ describe('plugin upgrade (a package)', () => {
     expect(unchanged(t, () => planRemove(t)).refusals[0].code).toBe('owned')
   })
 
-  it('refuses an installed package that is not its release', () => {
+  it('an installed package the app edited is not refused: the edit is merged, or held', () => {
     const t = installed()
     t.write(`${PKG}/src/server.ts`, 'export const edited = 1\n')
     commit(t, 'edit')
     const plan = unchanged(t, () => planUp(t, '1.0.1'))
-    expect(plan.refusals[0].code).toBe('verify')
+    expect(plan.refusals).toEqual([])
+    expect(plan.package.held.map((h: any) => h.path)).toEqual([`${PKG}/src/server.ts`])
+    expect(plan.writes.map((w: any) => w.path)).not.toContain(`${PKG}/src/server.ts`)
+    expect(renderPackagePlan(plan).join('\n')).toContain('Held (conflict')
+  })
+})
+
+describe('plugin upgrade (a package) merges what the app edited', () => {
+  const SERVER_FILE = `${PKG}/src/server.ts`
+  const at = (version: string, edits: [string, string][]) => {
+    let text = V100['src/server.ts'] as string
+    for (const [from, to] of edits) text = text.replace(from, to)
+    return release(version, { 'src/server.ts': text })
+  }
+
+  it("the app's edit in one place and the release's in another: both, after apply", () => {
+    const t = installed()
+    t.write(SERVER_FILE, read(t, SERVER_FILE).replace('f2 = 2', 'f2 = 20'))
+    commit(t, 'edit f2')
+    const plan = unchanged(t, () => planUp(t, '1.0.1'))
+    expect(plan.refusals).toEqual([])
+    expect(plan.package.merged).toEqual([{ path: SERVER_FILE, base: '1.0.0' }])
+    expect(apply(t, plan).exitCode).toBe(0)
+    const text = read(t, SERVER_FILE)
+    expect(text).toContain('f2 = 20\n')
+    expect(text).toContain('tax = 0.2\n')
+    expect(JSON.parse(read(t, LOCK_FILE)).held).toBeUndefined()
+  })
+
+  it('a held file is offered every change it missed, and its record goes once it takes cleanly', () => {
+    const own = pluginRepo()
+    made.push(own.root)
+    own.publish('1.0.0', V100)
+    own.publish(
+      '1.0.1',
+      at('1.0.1', [
+        ['total = 1', 'total = 10'],
+        ['f6 = 6', 'f6 = 60'],
+      ])
+    )
+    own.publish(
+      '1.0.2',
+      at('1.0.2', [
+        ['total = 1', 'total = 10'],
+        ['f6 = 6', 'f6 = 60'],
+        ['f8 = 8', 'f8 = 80'],
+      ])
+    )
+    own.publish(
+      '1.0.3',
+      at('1.0.3', [
+        ['total = 1', 'total = 10'],
+        ['f6 = 6', 'f6 = 60'],
+        ['f8 = 8', 'f8 = 80'],
+        ['f4 = 4', 'f4 = 40'],
+      ])
+    )
+    const t = app()
+    const added = planPackageAdd({
+      root: t.root,
+      release: fetch(t, '1.0.0', own),
+      names,
+      format: identityFormatter,
+      source: { repo: own.root, subdir: SUBDIR, version: '1.0.0', commit: null },
+      today: TODAY,
+    })
+    expect(apply(t, added).exitCode).toBe(0)
+    commit(t, 'add orders')
+    t.write(SERVER_FILE, read(t, SERVER_FILE).replace('total = 1', 'total = 3'))
+    commit(t, 'edit total')
+
+    // 1.0.1: both change total. Held from 1.0.0; f6 = 60 is missed with it.
+    const first = unchanged(t, () => planUp(t, '1.0.1', own))
+    expect(first.package.held.map((h: any) => h.path)).toEqual([SERVER_FILE])
+    expect(apply(t, first).exitCode).toBe(0)
+    expect(JSON.parse(read(t, LOCK_FILE)).held).toEqual({
+      [SERVER_FILE]: { base: '1.0.0', reason: '' },
+    })
+    expect(read(t, SERVER_FILE)).toContain('f6 = 6\n')
+    commit(t, 'upgrade to 1.0.1')
+
+    // 1.0.2: merged from the recorded 1.0.0, still a conflict, and f6 = 60 offered again.
+    const second = unchanged(t, () => planUp(t, '1.0.2', own))
+    expect(second.package.held[0]).toMatchObject({ path: SERVER_FILE, base: '1.0.0' })
+    const conflict = second.diffs.find((d: any) => d.path === second.package.held[0].conflict)
+    expect(conflict.bytes.toString('utf8')).toContain('f6 = 60\n')
+    expect(apply(t, second).exitCode).toBe(0)
+    commit(t, 'upgrade to 1.0.2')
+
+    // The app takes the release's total; 1.0.3 then merges cleanly from 1.0.0, every missed
+    // change with it, and the record goes.
+    t.write(SERVER_FILE, read(t, SERVER_FILE).replace('total = 3', 'total = 10'))
+    commit(t, 'take total')
+    const third = unchanged(t, () => planUp(t, '1.0.3', own))
+    expect(third.package.held).toEqual([])
+    expect(apply(t, third).exitCode).toBe(0)
+    const text = read(t, SERVER_FILE)
+    for (const line of ['total = 10\n', 'f4 = 40\n', 'f6 = 60\n', 'f8 = 80\n'])
+      expect(text).toContain(line)
+    expect(JSON.parse(read(t, LOCK_FILE)).held).toBeUndefined()
+  })
+
+  it('a run killed between two writes: the lock untouched, git undoes it', () => {
+    const t = installed()
+    t.write(SERVER_FILE, read(t, SERVER_FILE).replace('f2 = 2', 'f2 = 20'))
+    commit(t, 'edit f2')
+    const plan = unchanged(t, () => planUp(t, '1.0.1'))
+    const before = snapshot(t.root)
+    const lockBefore = read(t, LOCK_FILE)
+    expect(() =>
+      apply(t, plan, {
+        afterWrite: i => {
+          if (i === 1) throw new Error('killed')
+        },
+      })
+    ).toThrow('killed')
+    expect(read(t, LOCK_FILE)).toBe(lockBefore)
+    t.git('checkout', '--', '.')
+    t.git('clean', '-fd')
+    expect(snapshot(t.root)).toEqual(before)
   })
 })
 

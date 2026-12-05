@@ -1,8 +1,8 @@
 /**
  * The hand-over and the formatter. Only the target release's upgrader plans and writes: the first
  * one runs it from `.upgrade/<version>/tree/` with `KIT_UPGRADE_ROOT`, or from a patched copy when
- * the app patched kit-tools, and a handed-over run refuses a release that is not its own. The
- * upgrader must run with no `node_modules` (its imports are `node:` and relative only). And a
+ * the app patched kit-tools (as released when that patch does not apply), and a handed-over run
+ * refuses a release that is not its own. The upgrader must run with no `node_modules` (its imports are `node:` and relative only). And a
  * scaffold file the app's formatter reflowed at birth is still recognised as the kit's: a short and
  * a long app name, through Biome itself.
  */
@@ -111,12 +111,12 @@ describe('the hand-over', () => {
     expect(ran).toContain('// 1.0.1')
   })
 
-  it("refuses when kit-tools' patch does not apply to the target's", () => {
+  it("when kit-tools' patch does not apply to the target's, the release's upgrader runs as released", () => {
     const copy = fresh(patched)
     const r = handOver(copy, ['--to', '1.0.2'])
-    expect(r.exitCode).toBe(1)
+    expect(r.exitCode, r.out).toBe(0)
     expect(r.out).toContain('the app’s patch to kit-tools does not apply')
-    expect(r.handed).toBeNull()
+    expect(r.handed.from).toContain('/.upgrade/1.0.2/tree/packages/kit-tools/bin/upgrade.mjs')
   })
 
   it('a handed-over run refuses a release that is not its own', () => {
