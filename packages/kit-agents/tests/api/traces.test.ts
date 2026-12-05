@@ -63,6 +63,9 @@ async function recordChat(tenantId: string, userId: string, fail = false): Promi
     })
   }).catch(() => undefined)
   await tracer.flush()
+  // The next trace starts in a later millisecond, so "newest first" is an order and not a tie.
+  const last = Date.now()
+  while (Date.now() === last) await new Promise(resolve => setTimeout(resolve, 1))
   return traceId
 }
 

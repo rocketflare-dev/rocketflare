@@ -118,7 +118,9 @@ function aggregateQuery(
     )
     SELECT traces.*, count(*) OVER () AS total
     FROM traces
-    ORDER BY started_at DESC
+    -- trace_id breaks a tie: two traces can start in the same millisecond, and without it the
+    -- order (and so what an OFFSET page holds) is Postgres's choice, not stable across requests.
+    ORDER BY started_at DESC, trace_id DESC
     LIMIT ${limit} OFFSET ${offset}
   `
 }

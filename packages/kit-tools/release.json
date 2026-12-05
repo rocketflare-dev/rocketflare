@@ -10,7 +10,7 @@
     "kit-agents": {
       "name": "@rocketflare/kit-agents",
       "version": "0.52.3",
-      "digest": "e360a825153327a78e9eca64194c38ea9a8f9c99b1075987d7b59899e40f793a",
+      "digest": "729df115c24c4c8b2a8f641d4187df049345afbf08a0be899011d4ab1d7e7311",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "hono": "4.13.16",
@@ -33,7 +33,7 @@
         "src/evals/evals.ts": "0670f5878ec058823a02e20d778dedef919c83bb6044c415d2190d637d0e472f",
         "src/evals/feedback.ts": "f7f8202a7074f1cfd1c3fe8b07c69f2b220263bf5bcb65d6d5a09f9b3af96ed7",
         "src/evals/tables/ai-feedback.ts": "5dd9e71aa28140193f3348badd1026a74ef896cfc02d86904233c631732169bc",
-        "src/evals/traces.ts": "16e507642419b4d8d0fdf0c91c927cfbc9c7793decfa0954b9312349332c6cae",
+        "src/evals/traces.ts": "017dae08e0d78aad7b8ad8e89046d7a16925f337fbb069557569efd3d405f4f9",
         "src/governance/audit-retention.ts": "57296a8137ee8b2e02b0a3bb121d425f49c390c7801529908ffc62ed0ec5b8ef",
         "src/governance/audit.ts": "9ce50d799e16db5a113b620d123802269d9ca5aac4097ca65b5626b4aded10c7",
         "src/governance/autonomy-limits.ts": "c7f78c8c0721b8aaab87abf225b7e081877ee926054adccd299247e63d7dc6a4",
@@ -129,7 +129,7 @@
         "tests/api/security/agent-run-tenant-suspension.test.ts": "516d7e8b673a495e5720a517105e678df0fb17755ae745b15f8b7e5c8f49f1f6",
         "tests/api/security/agent-run-tree-spend.test.ts": "706b3c1afbefa0421c81a3afdd5d169302e88666dde2a487cd073c3ffb87f3ff",
         "tests/api/security/tool-approval-binding.test.ts": "0d6d05355847454618bf5c04b23693269c3b2911477e0470b0c256b51d4878f8",
-        "tests/api/traces.test.ts": "f1548871a8c40926af9cdee4a75a919fab6d2451a6d6f69300c284e4c7d373fb",
+        "tests/api/traces.test.ts": "fd143a80cd83b9e0da0cc8a7ea174ecc137aed5d85a6e1a609049590ca80fa01",
         "tests/config/agent-directory.test.ts": "7f7dd2c64b923e12d52374fa1fc83af8f8aee5a7f2280e0f93a2def9e1299fca",
         "tests/config/agent-key-typing.test.ts": "762e6183bcbf19039264add51065d1f2f73b504ec2974b8e500ef01d25081b28",
         "tests/config/agent-loop-journal.test.ts": "6cfde14501b5b7e88a278b30ac3fbce5cbbbecf90e3a590e98dd490aac0a0d7a",
