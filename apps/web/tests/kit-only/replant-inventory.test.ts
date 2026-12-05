@@ -509,6 +509,16 @@ describe('ids, the pin and safety', () => {
     }
   })
 
+  it('reads an empty .upgrade/decisions/ as no upgrade in flight, as check does', async () => {
+    mkdirSync(path.join(COPY, '.upgrade', 'decisions'), { recursive: true })
+    try {
+      const inv = await run()
+      expect(inv.copy.midUpgrade).toMatchObject({ active: false, lines: [], upgradeFolder: true })
+    } finally {
+      rmSync(path.join(COPY, '.upgrade'), { recursive: true, force: true })
+    }
+  })
+
   it("falls back to the version's tag when the recorded commit is not in the kit, and refuses below 0.51.0", () => {
     const pin = resolvePin(KIT, { version: '0.51.0', commit: 'f'.repeat(40) })
     expect(pin).toMatchObject({ ref: '0.51.0', commit: KIT_PIN, source: 'kit.version' })

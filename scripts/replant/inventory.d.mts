@@ -217,8 +217,9 @@ export interface Inventory {
     uncommitted: { changed: string[]; untracked: string[]; unmerged: string[] }
     midUpgrade: {
       active: boolean
+      /** `check`'s own lines for an upgrade in flight (`upgradeInFlight`). */
+      lines: string[]
       rejects: string[]
-      decisions: boolean
       unmerged: string[]
       upgradeFolder: boolean
     }

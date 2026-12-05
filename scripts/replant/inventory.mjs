@@ -51,7 +51,7 @@ import {
   textHash,
   tierOf,
 } from './classify.mjs'
-import { isEntry } from './common.mjs'
+import { isEntry, upgradeInFlight } from './common.mjs'
 import {
   blobDiffCounts,
   commitOf,
@@ -710,8 +710,8 @@ export async function takeInventory(options) {
           unmerged: status.unmerged,
         },
         midUpgrade: atRef
-          ? { active: false, rejects: [], decisions: false, unmerged: [], upgradeFolder: false }
-          : midUpgrade(copy, status),
+          ? { active: false, lines: [], rejects: [], unmerged: [], upgradeFolder: false }
+          : midUpgrade(copy, status, prov.manifest.kit?.version ?? null),
       },
       kit: {
         dir: kitDir,
@@ -925,14 +925,18 @@ function surfacesRemoved(surfaces, copyTree, isKitOnly) {
   return out
 }
 
-/** Signs the copy is in the middle of a 0.x upgrade. */
-function midUpgrade(copy, status) {
+/**
+ * Signs the copy is in the middle of a 0.x upgrade: `check`'s own predicate (`upgradeInFlight`),
+ * so the two never disagree, plus unmerged paths. A leftover `.upgrade/` folder, an empty
+ * `.upgrade/decisions/` among it, is no upgrade.
+ */
+function midUpgrade(copy, status, version) {
+  const lines = upgradeInFlight(copy, version)
   const rejects = status.untracked.filter(p => p.endsWith('.rej'))
-  const decisions = existsSync(path.join(copy, '.upgrade', 'decisions'))
   return {
-    active: rejects.length > 0 || decisions || status.unmerged.length > 0,
+    active: lines.length > 0 || status.unmerged.length > 0,
+    lines,
     rejects,
-    decisions,
     unmerged: status.unmerged,
     upgradeFolder: existsSync(path.join(copy, '.upgrade')),
   }
@@ -1111,8 +1115,8 @@ export function renderReport(report) {
   if (report.copy.midUpgrade.active) {
     const m = report.copy.midUpgrade
     lines.push(
-      `MID-UPGRADE: ${m.rejects.length} *.rej file(s)${m.decisions ? ', .upgrade/decisions/' : ''}` +
-        `${m.unmerged.length ? `, ${m.unmerged.length} unmerged path(s)` : ''}: finish or abandon that upgrade first`
+      `MID-UPGRADE: ${[...m.lines, ...(m.unmerged.length ? [`${m.unmerged.length} unmerged path(s)`] : [])].join('; ')}: ` +
+        'finish or abandon that upgrade first'
     )
   }
   lines.push(
