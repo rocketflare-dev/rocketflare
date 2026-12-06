@@ -129,7 +129,8 @@ or stay offline?
 
 ## 3. After success — start the app and sign in
 
-1. Start the dev stack in the background (`run_in_background: true`):
+1. Start the app in the background (`run_in_background: true`). It is one process: Vite, with
+   the Worker running inside it, on one port (3000, or `DEV_PORT`):
    ```
    pnpm dev
    ```
