@@ -12,3 +12,21 @@ export function autoClosedLines(autoClosed: {
   closed?: readonly { id: string; rule: string; reason: string }[]
   commit?: string | null
 }): string[]
+/** A diff longer than this is named with its hunks' headers, not printed (`--full` prints it). */
+export const INLINE_MAX: number
+/** A diff file's lines for the print: whole when short or `full`; else its size and hunks. */
+export function diffBlock(file: string, options?: { full?: boolean; wt?: string | null }): string[]
+/** One item as a row of `next --all`. */
+export function rowOf(
+  state: import('./state.mjs').ReplantState,
+  wt: string,
+  item: import('./state.mjs').Item
+): {
+  id: string
+  kind: string
+  state: string
+  paths: string[]
+  summary: string
+  proposal: string
+  texts: string[]
+}

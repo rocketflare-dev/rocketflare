@@ -1535,3 +1535,53 @@ describe('replant next: items closed by rule', () => {
     expect(w.stateOf().items.find((i: Item) => i.id === item.id).state).toBe('done')
   })
 })
+
+describe('replant next --all: a kind of item at a glance', () => {
+  it('lists the open items of a kind or group as one row each, marks nothing doing and refuses nothing', async () => {
+    const w = world()
+    const r = await run(next, [w.wt, '--all', '--kind', 'import'])
+    expect(r.code, r.out).toBe(0)
+    expect(r.out).toContain('## import-app-added-to-kit-module (1)')
+    expect(r.out).toContain('| id | path(s) | what | proposed | texts |')
+    expect(r.out).toMatch(
+      /\| app-added-to-kit-module-1 \| apps\/web\/src\/orders\/routes\.ts, .* \| apps\/web\/src\/orders\/routes\.ts:1 '\.\.\/api\/utils\/text' \{ orderNo \}: .* \| move to apps\/web\/src\/acme\/api\/utils\/text\.ts/
+    )
+    expect(r.out).not.toContain('edited-ui')
+    expect(r.out).toContain("--batch '<decisions.json>'")
+    expect(w.stateOf().items.filter((i: Item) => i.state === 'doing')).toEqual([])
+
+    // Every kind, grouped, as JSON, with the texts on disk; a dirty tree is no refusal here.
+    write(w.wt, 'apps/web/src/orders/routes.ts', "import { orderNo } from '../acme/x'\n")
+    const all = await run(next, [w.wt, '--all', '--json'])
+    expect(all.code, all.out).toBe(0)
+    const rows = JSON.parse(all.out).rows as { id: string; texts: string[]; proposal: string }[]
+    expect(rows.map(x => x.id)).toEqual(EXPECTED_ORDER)
+    expect(rows.find(x => x.id === 'test-reconcile-1')?.texts).toEqual([
+      `.upgrade/replant-${V}/tests/test-reconcile-1/`,
+    ])
+    expect(rows.find(x => x.id === 'edited-core')?.texts[0]).toMatch(/diffs\/edited-core\.diff$/)
+    expect(w.stateOf().items.filter((i: Item) => i.state === 'doing')).toEqual([])
+  })
+
+  it('names a long diff by its hunks instead of inlining it, and --full prints it whole', async () => {
+    const w = world()
+    const file = path.join(w.wb, '.upgrade/replant', SLUG, 'diffs/edited-ui.diff')
+    const body = Array.from({ length: 90 }, (_, n) => `+line ${n}`).join('\n')
+    writeFileSync(
+      file,
+      `diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1,1 +1,90 @@ first\n${body}\n@@ -50 +140 @@ second\n+tail\n`
+    )
+    const short = await run(next, [w.wt, '--id', 'edited-ui'])
+    expect(short.code, short.out).toBe(0)
+    expect(short.out).toMatch(/96 lines, not inlined \(read the file, or `next --full`\)/)
+    expect(short.out).toContain('@@ -50 +140 @@ second')
+    expect(short.out).not.toContain('+line 70')
+    // The ladder a judgement item needs is still printed in full.
+    expect(short.out).toContain(
+      '4 edit      re-make the edit on packages/kit-ui/src/components/Empty.tsx'
+    )
+    const full = await run(next, [w.wt, '--id', 'edited-ui', '--full'])
+    expect(full.out).toContain('+line 70')
+    expect(full.out).not.toContain('not inlined')
+  })
+})

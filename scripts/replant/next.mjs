@@ -42,18 +42,51 @@ import { placeSkill } from './next-skill.mjs'
 import { publicFormsOf } from './public-forms.mjs'
 import { writeState } from './state.mjs'
 
-export const USAGE = `usage: node scripts/replant.mjs next <worktree> [--json] [--kind <kind|group>] [--id <id> [--reopen]]
+/** A diff longer than this is named with its hunks' headers, not printed (`--full` prints it). */
+export const INLINE_MAX = 60
+
+export const USAGE = `usage: node scripts/replant.mjs next <worktree> [--json] [--full] [--kind <kind|group>] [--id <id> [--reopen]]
+       node scripts/replant.mjs next <worktree> --all [--kind <kind|group>] [--json]
 
 The item loop's next step: one item, with what it needs, marked doing. A deterministic step not run
-yet comes first. An item already doing is shown again with its uncommitted diff.
+yet comes first. An item already doing is shown again with its uncommitted diff. Before it, the
+items the rules decide are closed in one commit and printed (\`auto-close.mjs\`).
 
   --kind <k>   the first open item of this kind or group (${['phase', 'carry', 'scaffold', 'sealed', 'import', 'test', 'guidance', 'main', 'other', 'database'].join(', ')})
   --id <id>    this item (also one deferred or waiting on the owner: it is taken back)
   --reopen     with --id, a done item taken back for a follow-up fix (uncommitted changes
                included): \`done\` closes it again in a commit of its own, with its trailer
-  --json       the item as JSON
+  --all        every open item (of --kind, else grouped by kind) as one line each: its path, what
+               it is, the proposed close and where its texts are on disk. Marks nothing doing and
+               refuses nothing; decide them, then \`done --batch\`
+  --full       inline every diff whole (by default one over ${INLINE_MAX} lines is named, not printed)
+  --json       the item (or, with --all, the rows) as JSON
 
 Close it with \`done\`; \`status\` lists every item.`
+
+/**
+ * A diff file's lines for the print: whole when short or `full`; else its size, its hunks'
+ * headers and where it is, so a judgement item reads it only when needed.
+ */
+export function diffBlock(file, { full = false, wt = null } = {}) {
+  const diff = readDiff(file, full ? 2000 : INLINE_MAX)
+  if (!diff.total) return []
+  if (full || diff.total <= INLINE_MAX) {
+    const out = diff.lines.map(l => `  ${l}`)
+    if (diff.total > diff.lines.length)
+      out.push(`  … ${diff.total - diff.lines.length} more line(s) in the file`)
+    return out
+  }
+  const hunks = readFileSync(file, 'utf8')
+    .split('\n')
+    .filter(l => l.startsWith('@@'))
+  const shown = hunks.slice(0, 12)
+  return [
+    `  ${diff.total} lines, not inlined (read the file, or \`next --full\`): ${wt ? path.relative(wt, file) : file}`,
+    ...shown.map(h => `  ${h}`),
+    ...(hunks.length > shown.length ? [`  … ${hunks.length - shown.length} more hunk(s)`] : []),
+  ]
+}
 
 /** Run a step's plan in-process and say whether it would write anything. */
 async function planHasWrites(step, wt, workbench) {
@@ -208,14 +241,11 @@ async function render(state, wt, item, ctx) {
         `  recorded in the copy's localEdits (${s.recorded.kind ?? 'no kind'}): ${s.recorded.reason ?? 'no reason recorded'}`
       )
     }
-    const diff = readDiff(s.diff)
     L.push(
       '',
-      `The copy's change against the kit at the pin (both sides in the copy's names and formatted; ${s.diff ?? 'no diff'}):`
+      `The copy's change against the kit at the pin (both sides in the copy's names and formatted; ${s.diff ?? 'no diff'}):`,
+      ...diffBlock(s.diff, { full: ctx.full })
     )
-    for (const l of diff.lines) L.push(`  ${l}`)
-    if (diff.total > diff.lines.length)
-      L.push(`  … ${diff.total - diff.lines.length} more line(s) in the file`)
   }
 
   if (item.kind === 'edit-scaffold') {
@@ -303,13 +333,9 @@ async function render(state, wt, item, ctx) {
 
   const pluginHow = PLUGIN_ITEM_HOW[item.kind]
   if (pluginHow) {
-    const diff = s.diff ? readDiff(path.isAbsolute(s.diff) ? s.diff : path.join(wt, s.diff)) : null
-    if (diff?.total) {
-      L.push('', `The copy's change (${s.diff}):`)
-      for (const l of diff.lines) L.push(`  ${l}`)
-      if (diff.total > diff.lines.length)
-        L.push(`  … ${diff.total - diff.lines.length} more line(s) in the file`)
-    }
+    const file = s.diff ? (path.isAbsolute(s.diff) ? s.diff : path.join(wt, s.diff)) : null
+    const block = file ? diffBlock(file, { full: ctx.full, wt }) : []
+    if (block.length) L.push('', `The copy's change (${s.diff}):`, ...block)
 
     L.push('', pluginHow)
     L.push(`Close: ${done('--note "<what was done>"')}`)
@@ -458,7 +484,10 @@ async function render(state, wt, item, ctx) {
 }
 
 export async function main(argv, io = consoleIo()) {
-  const parsed = parseArgs(argv, { values: ['kind', 'id'], flags: ['json', 'reopen'] })
+  const parsed = parseArgs(argv, {
+    values: ['kind', 'id'],
+    flags: ['json', 'reopen', 'all', 'full'],
+  })
   if (parsed.error) {
     io.warn(`replant next: ${parsed.error}\n\n${USAGE}`)
     return EXIT.usage
@@ -514,6 +543,14 @@ export async function main(argv, io = consoleIo()) {
         }
       )
     }
+  }
+
+  if (parsed.flags.all) {
+    if (parsed.values.id) {
+      io.warn(`replant next: --all lists items; --id takes one\n\n${USAGE}`)
+      return EXIT.usage
+    }
+    return listAll(io, parsed, state, wt)
   }
 
   const dirty = changedPaths(wt)
@@ -587,7 +624,139 @@ export async function main(argv, io = consoleIo()) {
     resumed,
     dirty,
     autoClosed,
+    full: Boolean(parsed.flags.full),
   })
+}
+
+/** One line of text, at most `max` characters. */
+const clip = (text, max = 110) => {
+  const t = String(text ?? '')
+    .replace(/\s+/g, ' ')
+    .trim()
+  return t.length > max ? `${t.slice(0, max - 1)}…` : t
+}
+
+/** The proposed close of an item, from what the tool already knows (the agent decides). */
+function proposalOf(wt, item) {
+  const s = item.source ?? {}
+  if (item.kind === 'edit-sealed' || item.kind === 'edit-gone') {
+    const ten = s.home?.path ? path.join(wt, s.home.path) : null
+    const ev = obsoleteEvidence(s.diff, ten)
+    const diffText = s.diff && existsSync(s.diff) ? readFileSync(s.diff, 'utf8') : null
+    const known = knownObsolete(item.paths?.[0], diffText)[0]
+    if (known) return `obsolete? use ${known.use}`
+    if (ev?.likely) return 'obsolete? (its lines are all in the 1.0 file)'
+    const seams = seamHints(item)
+    if (seams.length) return `seam? ${seams[0].seam}`
+    return s.home?.package ? 'the ladder (judgement: next --id)' : 'gone: find where its job went'
+  }
+  if (item.kind === 'edit-scaffold') return 'scaffold: the three-way proposal (next --id writes it)'
+  if (item.kind.startsWith('import-')) {
+    const form = publicFormsOf(s.names)[0]
+    if (form) return `public form: ${form.use}`
+    if (s.moveTo) return `move to ${s.moveTo} (with the edit that added it)`
+    if (s.helper) return `test-kit helper: ${s.helper}`
+    if (s.candidates?.length) return `choose among ${s.candidates.length} candidate(s)`
+    return 're-point the import'
+  }
+  if (item.kind === 'carry-leftover') {
+    if (s.proposal) return `take the proposal${s.conflicts ? ` (${s.conflicts} conflict(s))` : ''}`
+    if (item.id === DATABASE_ITEM) return 'pnpm db:generate, then db-check'
+    return 'read the description'
+  }
+  if (item.kind === 'test-reconcile' || item.kind === 'test-with-edit')
+    return "1.0's test plus the app's intent (judgement)"
+  if (item.kind.startsWith('test-')) return "the app's intent in an app test"
+  if (item.kind.startsWith('guidance-')) return 'settle the text; the agent-docs check'
+  if (item.kind.startsWith('main-')) return 'carry the commit where the file is now'
+  if (item.kind === 'plugin-convert-left') return 'a declared plugin entry (judgement)'
+  if (item.kind.startsWith('plugin-')) return 're-make on the package, or drop'
+  return 'read its fields: next --id'
+}
+
+/** Where an item's long texts are on disk (diff, proposal, three texts), worktree-relative. */
+function textsOf(state, wt, item) {
+  const s = item.source ?? {}
+  const out = []
+  if (s.diff) {
+    const file = path.isAbsolute(s.diff) ? s.diff : path.join(wt, s.diff)
+    if (existsSync(file)) out.push(path.relative(wt, file))
+  }
+  if (s.proposal) out.push(s.proposal)
+  if (item.kind.startsWith('test-')) {
+    const dir = path.join(wt, '.upgrade', `replant-${state.release.version}`, 'tests', item.id)
+    if (existsSync(dir)) out.push(`${path.relative(wt, dir)}/`)
+  }
+  return out
+}
+
+/** One item as a row: what `--all` prints. */
+export function rowOf(state, wt, item) {
+  const s = item.source ?? {}
+  const summary = item.kind.startsWith('import-')
+    ? `${s.file}:${s.line} '${s.specifier}'${s.names?.length ? ` { ${s.names.join(', ')} }` : ''}: ${s.detail ?? ''}`
+    : item.kind.startsWith('main-')
+      ? `${String(s.commit ?? '').slice(0, 12)} ${s.subject ?? ''}`
+      : item.kind.startsWith('edit-')
+        ? `${s.home?.path ?? '(retired)'}${s.edit ? ` +${s.edit.added ?? 0}/-${s.edit.removed ?? 0}` : ''}${s.recorded ? `; recorded: ${s.recorded.reason ?? ''}` : ''}`
+        : (s.description ?? item.reason ?? detailText(s.detail))
+  return {
+    id: item.id,
+    kind: item.kind,
+    state: item.state,
+    paths: [...new Set(item.paths ?? [])],
+    summary: clip(summary),
+    proposal: proposalOf(wt, item),
+    texts: textsOf(state, wt, item),
+  }
+}
+
+/**
+ * `next --all [--kind <k>]`: every open item (of the kind or group) as one row, grouped by kind,
+ * in the loop's order. Reads only: nothing is marked doing and nothing is refused; the rules close
+ * what they decide first, when no item is doing and nothing is uncommitted.
+ */
+async function listAll(io, parsed, state, wt) {
+  const dirty = changedPaths(wt)
+  const doing = state.items.find(i => i.state === 'doing')
+  const autoClosed = !doing && dirty.length === 0 ? autoClose(state, wt) : { closed: [] }
+  const want = parsed.values.kind
+  const open = orderedOpen(state.items).filter(i => !want || i.kind === want || groupOf(i) === want)
+  const rows = open.map(i => rowOf(state, wt, i))
+  if (parsed.flags.json) {
+    io.log(JSON.stringify({ kind: want ?? null, autoClosed: autoClosed.closed, rows }, null, 2))
+    return EXIT.ok
+  }
+  const L = [...autoClosedLines(autoClosed)]
+  if (rows.length === 0) {
+    L.push(want ? `No open item of ${want}.` : 'No open item left.')
+    io.log(...L)
+    return EXIT.ok
+  }
+  const kinds = [...new Set(rows.map(r => r.kind))]
+  L.push(
+    `${rows.length} open item(s)${want ? ` of ${want}` : ''}, in the loop's order (nothing marked doing):`
+  )
+  for (const kind of kinds) {
+    const of = rows.filter(r => r.kind === kind)
+    L.push('', `## ${kind} (${of.length})`, '', '| id | path(s) | what | proposed | texts |')
+    L.push('| --- | --- | --- | --- | --- |')
+    for (const r of of) {
+      const cell = v => String(v).replaceAll('|', '\\|')
+      L.push(
+        `| ${cell(`${r.id}${r.state === 'doing' ? ' (doing)' : ''}`)} | ${cell(clip(r.paths.join(', '), 80))} | ${cell(r.summary)} | ${cell(r.proposal)} | ${cell(r.texts.join(', ') || '-')} |`
+      )
+    }
+  }
+  L.push(
+    '',
+    `One item in full: ${cmd(state, 'next', wt, '--id', '<id>')} (add --full for every diff whole).`,
+    `Close a batch: write [{ "id", "note", "rung"?, "nothing"?, "tests-failing"?, "also"?, "files"? }, …] to a file, then`,
+    `  ${cmd(state, 'done', wt, '--batch', '<decisions.json>')}`,
+    'Judgement items (an edit to kit code, a test reconcile, a plugin-convert-left) one at a time or in a small batch, each with its note.'
+  )
+  io.log(...L)
+  return EXIT.ok
 }
 
 /** The lines that say what the rules closed in this run (none: no line). */
@@ -603,11 +772,14 @@ export function autoClosedLines(autoClosed) {
 
 async function show(io, parsed, state, wt, item, ctx) {
   const lines = await render(state, wt, item, ctx)
+  const whole = ctx.resumed && ctx.dirty?.length ? git(wt, ['diff', 'HEAD']).out.split('\n') : []
   const diff =
     ctx.resumed && ctx.dirty?.length
       ? git(wt, ['diff', 'HEAD', '--stat']).out.trim() +
         '\n' +
-        git(wt, ['diff', 'HEAD']).out.split('\n').slice(0, 300).join('\n')
+        (ctx.full || whole.length <= INLINE_MAX
+          ? whole.slice(0, ctx.full ? 2000 : 300).join('\n')
+          : `(${whole.length} lines of diff, not inlined: \`git diff HEAD\`, or \`next --full\`)`)
       : null
   const untracked = ctx.resumed
     ? git(wt, ['ls-files', '--others', '--exclude-standard']).out.trim()
