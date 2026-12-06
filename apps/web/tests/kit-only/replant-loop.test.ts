@@ -39,7 +39,9 @@ import { knownObsolete } from '../../../../scripts/replant/known-obsolete.mjs'
 import { detailText, USAGE as NEXT_USAGE, main as next } from '../../../../scripts/replant/next.mjs'
 import {
   alsoProblem,
+  assignFiles,
   closeProblem,
+  coverFailures,
   USAGE as DONE_USAGE,
   main as done,
 } from '../../../../scripts/replant/next-done.mjs'
@@ -50,7 +52,17 @@ import {
   removeSkill,
   SKILL_DIR,
 } from '../../../../scripts/replant/next-skill.mjs'
-import { PUBLIC_FORMS, publicFormsOf } from '../../../../scripts/replant/public-forms.mjs'
+import {
+  convertLeftHelp,
+  splitTypecheck,
+  typecheckErrorsByFile,
+} from '../../../../scripts/replant/plugins-lib.mjs'
+import {
+  PUBLIC_FORMS,
+  publicFormsOf,
+  publicFormsOfModule,
+} from '../../../../scripts/replant/public-forms.mjs'
+import { goneDetail } from '../../../../scripts/replant/rewrite-lib.mjs'
 import type { Item } from '../../../../scripts/replant/state.mjs'
 import { ENV, fakePnpm, git, replantWorld } from './fixtures/replant-kit'
 
@@ -492,6 +504,36 @@ describe('replant next: one item at a time, in a fixed order', () => {
       detailText({ home: { kind: 'engine', path: 'p.ts', guessed: false }, inventory: 'x' })
     ).toBe('home: { kind: engine; path: p.ts; guessed: false }; inventory: x')
     expect(detailText('as it is')).toBe('as it is')
+
+    // An import of the 0.x barrel 1.0 no longer has: its names' public forms are the candidates.
+    const s2 = w2.stateOf()
+    s2.items.push({
+      id: 'plugin-convert-left-peers',
+      kind: 'plugin-convert-left',
+      paths: ['packages/plugin-notes/src/peers.ts'],
+      state: 'todo',
+      source: {
+        plugin: 'notes',
+        description: 'packages/plugin-notes/src/peers.ts:1: `plugin convert` left outside',
+        detail: {
+          left: {
+            file: 'apps/web/src/plugins/notes/peers.ts',
+            to: 'packages/plugin-notes/src/peers.ts',
+            kind: 'outside',
+            line: 1,
+            specifier: '@/plugins/api/peers',
+            detail: 'apps/web/src/plugins/api/peers does not resolve',
+          },
+        },
+      },
+    })
+    writeFileSync(statePath, JSON.stringify(s2))
+    const p = await run(next, [w2.wt, '--id', 'plugin-convert-left-peers'])
+    expect(p.code, p.out).toBe(0)
+    expect(p.out).toContain(
+      'candidates: @rocketflare/kit-sdk/db#allTables, @rocketflare/kit-sdk/units#extensions'
+    )
+    expect(p.out).toContain('makeJobCtx({ db, unit })')
   })
 
   it('prints what each kind needs, marks it doing, and moves on once it is set aside', async () => {
@@ -717,6 +759,55 @@ describe('replant next: the public form of a kit-internal name', () => {
     expect(publicFormsOf(['somethingElse'])).toEqual([])
   })
 
+  it('names the 1.0 forms of what @/plugins/api/peers gave: allTables, extensions, the test kit', () => {
+    expect(publicFormsOf(['allTables'])[0]).toMatchObject({
+      id: 'all-tables',
+      candidates: ['@rocketflare/kit-sdk/db#allTables'],
+    })
+    expect(publicFormsOf(['extensions'])[0].use).toContain('ctx.units')
+    expect(publicFormsOf(['extensions'])[0].use).toContain('makeJobCtx({ db, unit })')
+    const peers = publicFormsOfModule('@/plugins/api/peers').flatMap(f => f.candidates)
+    expect(peers).toEqual(
+      expect.arrayContaining([
+        '@rocketflare/kit-sdk/db#allTables',
+        '@rocketflare/kit-sdk/units#extensions',
+        '@rocketflare/kit-testkit/unit#makeJobCtx',
+      ])
+    )
+    expect(publicFormsOfModule('apps/web/src/plugins/api/peers.ts')).toHaveLength(2)
+    expect(publicFormsOfModule('@/plugins/api/other')).toEqual([])
+  })
+
+  it('never says "not exported anywhere" of a name 1.0 exports', () => {
+    expect(goneDetail('allTables', { replacement: null })).not.toContain('not exported anywhere')
+    expect(goneDetail('allTables', { replacement: null })).toContain('@rocketflare/kit-sdk/db')
+    expect(goneDetail('extensions', {})).toContain('@rocketflare/kit-sdk/units')
+    expect(goneDetail('thing', { candidates: ['@rocketflare/kit-core/x#thing'] })).toContain(
+      '1.0 exports a `thing` from @rocketflare/kit-core/x#thing'
+    )
+    expect(goneDetail('thing', {})).toBe('`thing` is not exported anywhere in 1.0')
+    expect(goneDetail('thing', { replacement: 'a slot' })).toBe('`thing` is gone in 1.0: a slot')
+  })
+
+  it('gives a convert-left item its candidates, and a self-path the target the old path named', () => {
+    expect(
+      convertLeftHelp({ kind: 'outside', specifier: '@/plugins/api/peers' }, null).candidates
+    ).toContain('@rocketflare/kit-sdk/db#allTables')
+    const help = convertLeftHelp(
+      {
+        kind: 'self-path',
+        file: 'apps/web/src/plugins/notes/server/seed.ts',
+        to: 'packages/plugin-notes/src/server/seed.ts',
+        specifier: 'import.meta.dirname',
+      },
+      "const sql = path.join(import.meta.dirname, '../../../../migrations', 'seed.sql')\n"
+    )
+    expect(help.hint).toContain("re-count `../` for the package's depth")
+    expect(help.hint).toContain(
+      "'../../../../migrations/seed.sql' named apps/web/migrations/seed.sql from apps/web/src/plugins/notes/server; from packages/plugin-notes/src/server it is '../../../../apps/web/migrations/seed.sql'"
+    )
+  })
+
   it('points every entry at rows the 1.0 ledger has as public', () => {
     const root = path.resolve(import.meta.dirname, '../../../..')
     const rows: Record<string, { tier: string }> = {}
@@ -724,6 +815,93 @@ describe('replant next: the public form of a kit-internal name', () => {
       Object.assign(rows, JSON.parse(readFileSync(path.join(root, 'docs/ledger', f), 'utf8')).rows)
     for (const e of PUBLIC_FORMS)
       for (const key of e.ledger) expect(rows[key]?.tier, `${e.id}: ${key}`).toBe('public')
+  })
+})
+
+describe('a plugin check that fails on the typecheck', () => {
+  const out = [
+    'src/server/routes.ts(4,10): error TS2305: Module has no exported member x.',
+    'src/server/routes.ts(9,1): error TS2304: Cannot find name y.',
+    'src/ui/page.tsx(2,3): error TS2307: Cannot find module z.',
+    'src/peers.ts(1,10): error TS2307: Cannot find module @/plugins/api/peers.',
+    'Found 4 errors.',
+  ].join('\n')
+  const PKG = 'packages/plugin-notes'
+
+  it('names the files from the errors, and leaves those another item holds to it', () => {
+    const byFile = typecheckErrorsByFile(out, PKG)
+    expect([...byFile.keys()]).toEqual([
+      `${PKG}/src/server/routes.ts`,
+      `${PKG}/src/ui/page.tsx`,
+      `${PKG}/src/peers.ts`,
+    ])
+    expect(byFile.get(`${PKG}/src/server/routes.ts`)).toEqual([
+      '4:10 TS2305 Module has no exported member x.',
+      '9:1 TS2304 Cannot find name y.',
+    ])
+    const split = splitTypecheck(byFile, [
+      { id: 'left-peers', state: 'todo', paths: [`${PKG}/src/peers.ts`] },
+      { id: 'lint', state: 'todo', paths: [`${PKG}/`] },
+      { id: 'closed', state: 'done', paths: [`${PKG}/src/ui/page.tsx`] },
+    ])
+    expect(split.paths).toEqual([`${PKG}/src/server/routes.ts`, `${PKG}/src/ui/page.tsx`])
+    expect(Object.keys(split.errors)).toEqual(split.paths)
+    expect([...split.attached]).toEqual([
+      [
+        'left-peers',
+        new Map([[`${PKG}/src/peers.ts`, ['1:10 TS2307 Cannot find module @/plugins/api/peers.']]]),
+      ],
+    ])
+  })
+
+  it('lets a batch decision close it alone: its folder, and "files" on any decision', () => {
+    const items = [
+      { id: 'check', kind: 'plugin-check', paths: [`${PKG}/`], state: 'todo' },
+      { id: 'edit', kind: 'plugin-edit', paths: [`${PKG}/src/a.ts`], state: 'todo' },
+    ] as Item[]
+    const d = (id: string, files: string[] = []) => ({
+      id,
+      note: 'a note of some words',
+      nothing: false,
+      also: [],
+      files,
+    })
+    const a = assignFiles([d('check'), d('edit')], items, [
+      `${PKG}/src/server/routes.ts`,
+      `${PKG}/src/a.ts`,
+    ])
+    expect(a.problems).toEqual([])
+    expect(a.byDecision.get('check')).toEqual([`${PKG}/src/server/routes.ts`])
+    expect(a.byDecision.get('edit')).toEqual([`${PKG}/src/a.ts`])
+    // A plugin check's fix in a file outside its package: named in its "files", no rung needed.
+    const b = assignFiles([d('check', ['apps/web/src/kit.ts'])], items, ['apps/web/src/kit.ts'])
+    expect(b.problems).toEqual([])
+  })
+
+  it('prints the errors on the item that holds the file, and says "files" in the text', async () => {
+    const w = world()
+    const statePath = path.join(w.wt, `.upgrade/replant-${V}/state.json`)
+    const s = w.stateOf()
+    s.items.push({
+      id: 'plugin-check-notes',
+      kind: 'plugin-check',
+      paths: [`${PKG}/src/server/routes.ts`],
+      state: 'todo',
+      source: {
+        plugin: 'notes',
+        description: 'plugin check fails: packages/plugin-notes does not typecheck',
+        typecheck: {
+          [`${PKG}/src/server/routes.ts`]: ['4:10 TS2305 Module has no exported member x.'],
+        },
+      },
+    })
+    writeFileSync(statePath, JSON.stringify(s))
+    const r = await run(next, [w.wt, '--id', 'plugin-check-notes'])
+    expect(r.code, r.out).toBe(0)
+    expect(r.out).toContain(
+      `    ${PKG}/src/server/routes.ts:4:10 TS2305 Module has no exported member x.`
+    )
+    expect(r.out).toContain('"files"')
   })
 })
 
@@ -1780,6 +1958,70 @@ describe('replant done --batch', () => {
     expect(git(w.wt, 'log', '-1', '--format=%(trailers:key=Replant-Item,valueonly)')).toBe(
       'carry:tomls:conflict:X\ncarry:tomls:other'
     )
+  })
+
+  it('closes the import items of a file a former-kit decision deletes, and lets --nothing on one pass', async () => {
+    const w = await world2()
+    const own = (rel: string) => write(w.wt, rel, "import { x } from '@/gone/x'\nexport {}\n")
+    own('apps/web/src/old/a.ts')
+    own('apps/web/src/old/b.ts')
+    git(w.wt, 'add', '-A')
+    git(w.wt, 'commit', '-q', '-m', 'carried as the app’s')
+    const imp = (id: string, file: string) =>
+      ({
+        id,
+        kind: 'import-private',
+        paths: [file],
+        state: 'todo',
+        source: { file, line: 1, specifier: '@/gone/x', names: ['x'], detail: 'private in 1.0' },
+      }) as Item
+    const s = w.stateOf()
+    s.items.push(
+      {
+        id: 'former-kit',
+        kind: 'former-kit',
+        paths: ['apps/web/src/old/a.ts', 'apps/web/src/old/b.ts'],
+        state: 'todo',
+        source: { description: 'files at a former kit path' },
+      } as Item,
+      imp('private-a', 'apps/web/src/old/a.ts'),
+      imp('private-b', 'apps/web/src/old/b.ts')
+    )
+    s.head = head(w.wt)
+    writeFileSync(path.join(w.wt, `.upgrade/replant-${V}/state.json`), JSON.stringify(s))
+    git(w.wt, 'rm', '-q', 'apps/web/src/old/a.ts', 'apps/web/src/old/b.ts')
+    const r = await batch(w, [
+      { id: 'former-kit', note: 'the kit leftovers dropped' },
+      // Given by hand: a --nothing on the deleted file's import passes, the file is the other's.
+      { id: 'private-a', nothing: true, note: 'its file was dropped by former-kit' },
+    ])
+    expect(r.code, r.out).toBe(0)
+    const items = w.stateOf().items
+    for (const id of ['former-kit', 'private-a', 'private-b'])
+      expect(items.find((i: Item) => i.id === id).state, id).toBe('done')
+    // private-b was not in the batch: it closed with the file, in the former-kit commit.
+    expect(
+      git(w.wt, 'log', '-1', '--skip=1', '--format=%(trailers:key=Replant-Item,valueonly)')
+    ).toBe('former-kit\nprivate-b')
+    expect(git(w.wt, 'status', '--porcelain')).toBe('')
+  })
+
+  it('lets one tests-failing cover every decision a failing package test is attributed to', () => {
+    const a = { id: 'a', testsFailing: 'waits on carry:config, the app slice' }
+    const b = { id: 'b' }
+    const c = { id: 'c' }
+    const run1 = { label: 'TEST_KIT_PACKAGES=kit-core pnpm test x', out: 'x' }
+    const run2 = { label: 'pnpm test y', out: 'y' }
+    const one = coverFailures([a, b, c], [run1], () => [a, b])
+    expect(one.refused).toEqual([])
+    expect([...one.failingOf]).toEqual([
+      ['a', { labels: [run1.label], reason: a.testsFailing }],
+      ['b', { labels: [run1.label], reason: a.testsFailing }],
+    ])
+    // A run no decision with a reason is attributed to still refuses its decisions.
+    const two = coverFailures([a, b, c], [run1, run2], r => (r === run1 ? [a, b] : [c]))
+    expect(two.refused).toEqual([c])
+    expect(coverFailures([a, b], [run1], () => []).refused).toEqual([a, b])
   })
 
   it('names the items whose files Biome or the kit tests fail, commits nothing, and records tests-failing', async () => {

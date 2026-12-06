@@ -39,6 +39,7 @@ export function closeMessage(args: {
   version: string
   item: Item
   also?: readonly string[]
+  dropped?: readonly string[]
   note: string
   rung?: string
   nothing?: boolean
@@ -64,3 +65,15 @@ export function assignFiles(
 ): { byDecision: Map<string, string[]>; problems: string[] }
 /** `done --batch <file>`: many closes, one check of each kind, one commit per decision. */
 export function doneBatch(wt: string, file: string, io: Io): Promise<number>
+/** The open import items whose importing file is among `deleted`: closed with the change. */
+export function droppedImportItems(
+  items: readonly Item[],
+  deleted: readonly string[],
+  exclude?: ReadonlySet<string>
+): Item[]
+/** Which decisions the failing kit tests are attributed to; one tests-failing covers a run's others. */
+export function coverFailures<D extends { id: string; testsFailing?: string }>(
+  decisions: readonly D[],
+  failed: readonly { label: string; out: string }[],
+  blameOf: (run: { label: string; out: string }) => readonly D[]
+): { failingOf: Map<string, { labels: string[]; reason: string }>; refused: D[] }

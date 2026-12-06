@@ -89,8 +89,9 @@ have been worked is taken back with `next --id <id> --reopen`. `finish`'s report
 paths in its row, or `next --id <id>`) only when its row does not settle it. Write the decisions
 to a file outside the worktree and run `done --batch`: each decision is checked as one `done`
 checks it, every changed file must belong to exactly one decision (its item's paths, or the
-paths it names in `"files"` for a seam or move rung; two items sharing a file are one decision
-with `"also"`), Biome and the kit tests run once, and any failure commits nothing and names the
+paths it names in `"files"`: any decision whose change reaches past its item's paths, a seam, a
+move or a fix a `plugin-check` needs elsewhere; two items sharing a file are one decision with
+`"also"`), Biome and the kit tests run once, and any failure commits nothing and names the
 items. Each decision is a commit of its own, as `done` makes it. Mechanical kinds (carry
 leftovers, imports, plugin edits to docs) go in large batches; judgement items one at a time or a
 few together, each with its own note.
@@ -103,7 +104,9 @@ kit code names its rung, Biome passes on the changed files, and the kit tests th
 pass (a package's own tests when the item edits it, the roles suites for a role cell, the route conformance suite for a scaffold route;
 the test database must be up). It regenerates the units' `public-functions.json`, then commits with
 `Replant-Item: <id>`. A kit test that fails because of another open item's change: close with
-`--tests-failing "<that item, and why>"`, which the report lists. Per-kind steps and the evidence each rung
+`--tests-failing "<that item, and why>"`, which the report lists (in a batch, on one decision: it
+covers every decision that test is attributed to). A change that deletes a file closes the open
+import items of that file with it. Per-kind steps and the evidence each rung
 needs: [loop.md](loop.md). The 1.0 seams an edit may move to: [seams.md](seams.md).
 
 **The ladder**, for an edit to kit code that is a package in 1.0. Take the first rung that holds:

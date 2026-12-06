@@ -26,6 +26,10 @@ Every item ends with `done` (one) or `done --batch` (many, a commit each), or is
    ]
    ```
 
+   `"files"` names a changed file outside the item's own paths, and any decision may give it: a
+   seam or a move, an edit whose test is elsewhere, a `plugin-check` fix in a file it does not
+   list. Without it, a file no decision's item names refuses the batch.
+
 4. `done <wt> --batch <file>`. A refusal commits nothing and names the items: fix those, or take
    them out of the batch and work them alone.
 
@@ -83,7 +87,8 @@ Before `done`, run the acceptance `next` printed, narrowest first:
     roles:table`);
   - a failure that waits on another open item's change (a package test that needs the app slice
     a later item adds): close with `--tests-failing "<that item, and why>"`. The commit and the
-    report say so, and `finish`'s gate runs it again.
+    report say so, and `finish`'s gate runs it again. In a batch, give it on one decision: it
+    covers every decision the same failing test is attributed to.
 - A nav item or badge: a UI test that renders the shell (a key the shell refuses fails only
   there).
 - A carried theme can fail 1.0's contrast floors (`tests/ui/kit-tokens.test.ts`): the theme carry
@@ -106,8 +111,9 @@ Do not fix what the rewriter reported in this item; each finding is an item of i
 removed before the pin (old tests, provisioning helpers an old upgrade never deleted). They were
 carried as the app's, so nothing is lost yet. `git rm` the ones that are the kit's leftovers (the
 item's source says, per file, the last release that had it and whether the text is one a release
-had); keep any the app made its own and say so in `--note`. Close a dropped file's import items with
-`--nothing`.
+had); keep any the app made its own and say so in `--note`. A dropped file's import items close with
+it: `done` closes every open import item whose file its change deletes, in the same commit, and
+names them. One given in the same batch with `"nothing": true` passes too.
 
 **`carry-leftover`**: what a mechanical carry could not decide. Read its description and detail;
 the proposal file, when there is one, is beside the state. `.dev.vars` is git-ignored: copying it
@@ -128,8 +134,9 @@ since the kit's guidance says :5433.
   exports the same thing (`docs/KIT-API.md`), or the seam that replaced it; never import a
   package's internals. For a known helper the item names its "public form" (`claimStep` →
   `runAgent` from `@testkit/integration`, `enqueueJob` → `ctx.enqueue`, `searchChunks` →
-  `searchKnowledge`, `fullAccessScope` → `ctx.scope`; `scripts/replant/public-forms.mjs` in the
-  kit).
+  `searchKnowledge`, `fullAccessScope` → `ctx.scope`, `allTables` → `allTables(ctx.db)` from
+  `@rocketflare/kit-sdk/db`, `extensions` → `extensions(ctx, key)` from
+  `@rocketflare/kit-sdk/units`; `scripts/replant/public-forms.mjs` in the kit).
 - `moved`: the kit file moved whole to a place no package entry exports (a script into a
   package's `bin/`); the item names the new path. Import it from there by path, as 1.0's own tests
   do.
@@ -175,10 +182,19 @@ sections) still names its 0.x place. Re-point each at where the code is now (a d
 only a rule's globs fail the check, a path in prose does not.
 
 **`plugin-*`**: what the plugins step left. `plugin-edit`: the app's change to a published
-plugin, to re-make on the package file the item names (a direct edit: `pnpm plugin upgrade`
-merges it from then on) or in its scaffold (the app's); a file the app added goes to its own code
-or is dropped. `plugin-convert`, `plugin-convert-left`, `plugin-add`: run or finish 1.0's plugin
-command as the item says, then `pnpm plugin check <id>`. `plugin-unresolved`: give the clone or
+plugin, to re-make on the package file the item names (its second path, after the 0.x one, so a
+batch decision on it owns that file; a direct edit: `pnpm plugin upgrade` merges it from then on) or in its scaffold (the app's); a file the app added goes to its own code
+or is dropped. `plugin-check`: what `pnpm plugin check <id>` failed on. A typecheck failure is split
+by file: the item's paths are the files with errors that no other open item holds, and the errors
+in another item's files are printed on that item (`next --id`), settled with its change. Close it
+when `plugin check` no longer reports its files; a fix elsewhere goes in `"files"`.
+`plugin-convert`, `plugin-convert-left`, `plugin-add`: run or finish 1.0's plugin
+command as the item says, then `pnpm plugin check <id>`. A `plugin-convert-left` of a 0.x module
+1.0 has no more (`@/plugins/api/peers`) lists the public forms of its names as candidates
+(`allTables(ctx.db)`, `extensions(ctx, key)` over `ctx.units`; in a test, `makeJobCtx({ db, unit
+}).units` from `@rocketflare/kit-testkit/unit`). A `self-path` one (`import.meta.dirname`): the
+file is shallower in the package than it was in the tree, so re-count each `../` from its new
+place; `next --id` names the target each relative path resolved to before. `plugin-unresolved`: give the clone or
 `--own <id>`, and run `plugins --apply` again.
 
 **`main-*`**: a commit on the app's main since the branch point (`refresh <worktree> --apply`

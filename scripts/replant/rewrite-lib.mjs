@@ -38,6 +38,21 @@ import {
 } from '../../packages/kit-tools/src/repository/specifiers.mjs'
 import { KIT } from '../../packages/kit-tools/src/setup/internal/rename-lib.mjs'
 import { itemId } from './classify.mjs'
+import { publicFormsOf } from './public-forms.mjs'
+
+/**
+ * What an import item says of a name the symbol map found at no 1.0 home of its 0.x module
+ * (`gone`). "Not exported anywhere" only when it is: a name with a known public form says that
+ * form, and one a 1.0 entry exports elsewhere names those entries.
+ */
+export function goneDetail(name, answer) {
+  if (answer?.replacement) return `\`${name}\` is gone in 1.0: ${answer.replacement}`
+  const form = publicFormsOf([name])[0]
+  if (form) return `\`${name}\` left its 0.x module in 1.0: ${form.use}`
+  if (answer?.candidates?.length)
+    return `\`${name}\` is not at its 0.x module's 1.0 home; 1.0 exports a \`${name}\` from ${answer.candidates.join(', ')}: check it is the same thing`
+  return `\`${name}\` is not exported anywhere in 1.0`
+}
 
 /**
  * The kinds of item the rewriter leaves, with the one sentence that says what to do (the plugin
@@ -703,12 +718,12 @@ export function rewriteSource({ file, oldFile, text: original, ctx }) {
             ? `\`${name}\` is ${a.unexported ? 'declared but not exported' : 'in a module no entry exports'} in 1.0 (${a.file})`
             : a.to === 'ambiguous'
               ? `\`${name}\` has several 1.0 homes`
-              : a.replacement
-                ? `\`${name}\` is gone in 1.0: ${a.replacement}`
-                : `\`${name}\` is not exported anywhere in 1.0`
+              : goneDetail(name, a)
       const kind = a.to === 'ambiguous' ? 'ambiguous-split' : a.to
+      const formCandidates = a.to === 'gone' ? publicFormsOf([name]).flatMap(f => f.candidates) : []
+      const candidates = [...(a.candidates ?? []), ...formCandidates]
       lineItem(kind, name, detail, {
-        ...(a.candidates?.length ? { candidates: a.candidates } : {}),
+        ...(candidates.length ? { candidates } : {}),
         ...(a.to === 'internal' ? { candidates: [`${a.spec}#${name}`] } : {}),
         ...(a.to === 'private' ? { candidates: [`${a.file}#${name}`] } : {}),
       })

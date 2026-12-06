@@ -27,6 +27,7 @@ import {
 } from '../../packages/kit-tools/src/plugins/internal/plugin-lib.mjs'
 import { itemId, repoKey } from './classify.mjs'
 import { classifyStatement } from './destructive-sql.mjs'
+import { publicFormsOfModule } from './public-forms.mjs'
 import { reverseNames } from './rewrite-lib.mjs'
 import { splitStatements } from './sql-lexer.mjs'
 
@@ -297,4 +298,100 @@ export function packageInstallGaps(wt, ids) {
     }
   }
   return missing
+}
+
+/** A token that builds a path from the file's own place. */
+const SELF_PATH = /\b(?:__dirname|__filename|import\.meta\.(?:dirname|filename|url))\b/
+
+/**
+ * What a `plugin-convert-left` item can be pointed at, beyond what `plugin convert` said:
+ * `{ candidates: string[], forms: string[], hint: string | null }`.
+ *
+ * - An import of a 0.x module 1.0 no longer has (`@/plugins/api/peers`): the public forms of the
+ *   names it gave (`public-forms.mjs`), as candidates.
+ * - A path built from the file's own place (`self-path`): the file was at `left.file` and is at
+ *   `left.to`, so every `../` counts from the wrong folder. For each line of `text` (the file as it
+ *   is now) that builds one from relative pieces, the target the old path resolved to and the
+ *   relative path that names it from the new place.
+ * @param {{ kind?: string, file?: string, to?: string | null, specifier?: string }} left
+ * @param {string | null} text
+ */
+export function convertLeftHelp(left, text) {
+  const forms = left?.specifier ? publicFormsOfModule(left.specifier) : []
+  const candidates = [...new Set(forms.flatMap(f => f.candidates))]
+  let hint = null
+  if (left?.kind === 'self-path' && left.file && left.to && left.file !== left.to) {
+    const oldDir = path.posix.dirname(left.file)
+    const newDir = path.posix.dirname(left.to)
+    const depth = d => d.split('/').length
+    const found = []
+    for (const line of String(text ?? '').split('\n')) {
+      if (!SELF_PATH.test(line)) continue
+      const pieces = [...line.matchAll(/(['"`])((?:(?!\1)[^\\$])*)\1/g)].map(m => m[2])
+      if (!pieces.length || !/^\.\.?(?:\/|$)/.test(pieces[0])) continue
+      const rel = pieces.join('/')
+      const target = path.posix.normalize(path.posix.join(oldDir, rel))
+      if (target.startsWith('..')) continue
+      let now = path.posix.relative(newDir, target)
+      if (!now.startsWith('.')) now = `./${now}`
+      found.push(`'${rel}' named ${target} from ${oldDir}; from ${newDir} it is '${now}'`)
+    }
+    hint = [
+      `the file moved from ${oldDir} (${depth(oldDir)} folder(s) deep) to ${newDir} (${depth(newDir)} deep): re-count \`../\` for the package's depth, so the path names the target the old path resolved to`,
+      ...found,
+    ].join('; ')
+  }
+  return { candidates, forms: forms.map(f => f.use), hint }
+}
+
+/**
+ * A package's typecheck output (`tsc --noEmit` in `packageDir`) as its errors by file:
+ * `Map<repoPath, string[]>`, each line `<line>:<col> TSnnnn <message>`. A path tsc printed relative
+ * to the package is made the worktree's; one outside the package keeps its place.
+ * @param {string} output
+ * @param {string} packageDir
+ */
+export function typecheckErrorsByFile(output, packageDir) {
+  const out = new Map()
+  const re = /^(.+?)\((\d+),(\d+)\): error (TS\d+): (.*)$/
+  for (const raw of String(output ?? '').split('\n')) {
+    const m = re.exec(raw.trim())
+    if (!m) continue
+    const [, file, line, col, code, message] = m
+    const rel = path.posix.normalize(path.posix.join(packageDir, file.replaceAll('\\', '/')))
+    if (!out.has(rel)) out.set(rel, [])
+    out.get(rel).push(`${line}:${col} ${code} ${message}`)
+  }
+  return out
+}
+
+/**
+ * A plugin package's typecheck failure, split by the items that own its files:
+ * `{ paths, errors, attached }`. A file an open item already names in its `paths` (not a folder)
+ * is that item's: its errors go to `attached` (`Map<itemId, Map<file, errors>>`), so the plugin-check
+ * item never holds what another item's change settles. The rest are this item's `paths`, each
+ * with its `errors`. An output with no error lines leaves `paths` empty and nothing attached.
+ * @param {Map<string, string[]>} byFile
+ * @param {readonly { id: string, state?: string, paths?: string[] }[]} openItems
+ */
+export function splitTypecheck(byFile, openItems) {
+  const owner = new Map()
+  for (const i of openItems) {
+    if (i.state && i.state !== 'todo' && i.state !== 'doing') continue
+    for (const p of i.paths ?? []) if (!p.endsWith('/') && !owner.has(p)) owner.set(p, i.id)
+  }
+  const paths = []
+  const errors = {}
+  const attached = new Map()
+  for (const [file, lines] of byFile) {
+    const id = owner.get(file)
+    if (id) {
+      if (!attached.has(id)) attached.set(id, new Map())
+      attached.get(id).set(file, lines)
+    } else {
+      paths.push(file)
+      errors[file] = lines
+    }
+  }
+  return { paths: paths.sort(), errors, attached }
 }
