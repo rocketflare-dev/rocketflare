@@ -2,6 +2,7 @@
 paths:
   - apps/web/src/plugins/*/ui/**
   - apps/web/src/plugins/*/ui.ts
+  - packages/plugin-*/src/ui/**
 ---
 
 # A plugin's UI (`UiPlugin`: the assembly `apps/web/src/plugins/<id>/ui.ts`, else `ui/index.ts`)

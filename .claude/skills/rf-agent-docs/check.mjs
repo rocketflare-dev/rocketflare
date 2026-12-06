@@ -171,9 +171,12 @@ function checkRules() {
     }
     if (typeof globs === 'string')
       globs = globs.replace(/^\[|\]$/g, '').split(',').map(unquote).filter(Boolean)
+    // In a copy, a kit rule's glob may name a layout the app does not have (a plugin as a tree
+    // under apps/web/src/plugins/ when all of its plugins are packages, or none at all): the app
+    // cannot edit kit text, so that is a warning there, as a kit reference is (`refFail`).
     for (const g of globs)
       if (!files.some((x) => globToRegExp(g).test(x)))
-        fail(f, 1, `paths glob \`${g}\` matches no file — the rule never loads for it`)
+        refFail(f)(f, 1, `paths glob \`${g}\` matches no file — the rule never loads for it`)
   }
 }
 

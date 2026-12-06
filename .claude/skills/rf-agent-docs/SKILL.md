@@ -30,7 +30,9 @@ files (`kitOnlyScripts` in `.rocketflare.json` — `kit:release`, `test:kit-only
 missing: kit text names it for the kit, so leave that sentence alone. It also checks the guidance
 split: a `CLAUDE.md` beside a `KIT.md` imports it on line 1, and every `@path` import resolves. In a
 copy, a stale reference in a KIT-owned file (`guidance.kit` in `.rocketflare.json`: `KIT.md`,
-`.claude/rules/kit/`, the `rf-*` skills, the kit's documents) is `!`, not `✖`: the kit's text
+`.claude/rules/kit/`, the `rf-*` skills, the kit's documents) is `!`, not `✖`, and so is a kit
+rule's `paths:` glob that matches nothing (a plugin tree glob in an app whose plugins are all
+packages): the kit's text
 describes the kit as shipped, and `kit:upgrade` replaces it whole while the app has not changed it,
 so the fix is a line in the app's own file saying what this app removed. Mark a file of hypothetical paths with
 `<!-- agent-docs-check: hypothetical -->` (comments are stripped before injection, so it is free).

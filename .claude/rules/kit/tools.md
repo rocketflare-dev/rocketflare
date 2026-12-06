@@ -4,6 +4,7 @@ paths:
   - packages/kit-ai/src/knowledge/tools/**
   - packages/plugin-*/src/tools/**
   - apps/web/src/plugins/*/server.ts
+  - packages/plugin-*/src/server.ts
   - packages/kit-mcp/src/**
   - packages/kit-tools/src/dev/**
 ---
