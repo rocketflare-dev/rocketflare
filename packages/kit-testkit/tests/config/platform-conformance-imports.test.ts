@@ -13,7 +13,7 @@ import ts from 'typescript6'
 import { describe, expect, it } from 'vitest'
 
 const REPO = path.resolve(__dirname, '../../../..')
-const DIR = path.resolve(__dirname, '../../../../packages/kit-testkit/src/conformance/platform')
+const DIR = path.resolve(__dirname, '../../src/conformance/platform')
 const DIR_REL = path.relative(REPO, DIR).split(path.sep).join('/')
 
 /** The libraries a platform suite may import, by name. */

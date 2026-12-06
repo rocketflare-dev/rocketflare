@@ -86,7 +86,8 @@ It is set in two layers:
 - **Tests** — the suite runs `postgres`. The `driver` vitest project (`tests/driver/`) is the
   CONFORMANCE suite for the seam: each test states one equivalence through `openDatabase`, over
   HTTP and inside a transaction, and passes unchanged under both drivers
-  (`tests/config/driver-conformance.test.ts` fails a skip or a per-driver expectation). `pnpm test`
+  (`tests/config/driver-conformance.test.ts` fails a skip or a per-driver expectation, and
+  kit-testkit's `conformance-suites-skip-nothing.test.ts` the same in the suites). `pnpm test`
   runs it under `postgres` with the suite, then again under `neon` through the proxy — in every
   gate, a copy's CI included; on a remote Neon gate branch the whole suite runs under `neon`
   instead. No CI job runs the whole suite under `neon`; `GATE_SUITE_DRIVER=neon` does it

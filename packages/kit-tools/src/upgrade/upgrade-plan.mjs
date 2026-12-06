@@ -1035,7 +1035,9 @@ function planScaffold(
       plan.scaffold.ownSinceBirth.push({
         path: rel,
         diff: kitDiff(),
-        why: APP_OWNED_PATHS.includes(rel) ? "the app's own unit list" : "the app's agent guidance",
+        why: APP_OWNED_PATHS.includes(rel)
+          ? "the app's own assembly or unit list"
+          : "the app's agent guidance",
       })
       continue
     }

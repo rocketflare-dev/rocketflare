@@ -1457,11 +1457,11 @@
   },
   {
     "from": "apps/web/tests/api/roles-conformance-matrices.test.ts",
-    "to": "apps/web/tests/api/roles-conformance-matrices.test.ts",
-    "home": "app",
-    "kind": "conformance",
-    "rule": "named",
-    "reason": "runs the roles suite over matrices an app may compose"
+    "to": "packages/kit-testkit/tests/api/roles-conformance-matrices.test.ts",
+    "home": "kit-testkit",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "the roles suite's own proof over four matrices"
   },
   {
     "from": "apps/web/tests/api/roles-conformance.test.ts",
@@ -2320,6 +2320,14 @@
     "reason": "the driver suite stays a conformance suite"
   },
   {
+    "from": "apps/web/tests/config/driver-conformance.test.ts",
+    "to": "packages/kit-testkit/tests/config/conformance-suites-skip-nothing.test.ts",
+    "home": "kit-testkit",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "the database conformance suites skip nothing"
+  },
+  {
     "from": "apps/web/tests/config/driver-results.test.ts",
     "to": "apps/web/tests/config/driver-results.test.ts",
     "home": "app",
@@ -2384,6 +2392,14 @@
     "reason": "the app's guidance files are split as the guard expects"
   },
   {
+    "from": "apps/web/tests/config/guidance-split.test.ts",
+    "to": "packages/kit-tools/tests/config/guard-guidance-paths.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "the guard's guidance rules match the manifest's guidance record"
+  },
+  {
     "from": "apps/web/tests/config/host-slice.test.ts",
     "to": "packages/kit-core/tests/config/host-slice.test.ts",
     "home": "kit-core",
@@ -2433,11 +2449,11 @@
   },
   {
     "from": "apps/web/tests/config/kit-manifest.test.ts",
-    "to": "apps/web/tests/config/kit-manifest.test.ts",
-    "home": "app",
-    "kind": "conformance",
-    "rule": "named",
-    "reason": "the app's `.rocketflare.json` is well formed"
+    "to": "packages/kit-tools/tests/config/checkout-manifest.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "the checkout's `.rocketflare.json` against kit-tools' rules"
   },
   {
     "from": "apps/web/tests/config/kit-with.test.ts",
@@ -2625,10 +2641,10 @@
   },
   {
     "from": "apps/web/tests/config/platform-conformance-imports.test.ts",
-    "to": "apps/web/tests/config/platform-conformance-imports.test.ts",
-    "home": "app",
-    "kind": "conformance",
-    "rule": "named",
+    "to": "packages/kit-testkit/tests/config/platform-conformance-imports.test.ts",
+    "home": "kit-testkit",
+    "kind": "unit",
+    "rule": "subject",
     "reason": "the platform suites import no runtime"
   },
   {

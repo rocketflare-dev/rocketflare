@@ -67,3 +67,18 @@ export function planSelectedTests(
   env: Env,
   selection: { projects: Record<string, string[]>; packages: string[]; proxy?: string }
 ): TestPlan | { error: string }
+
+/** `TEST_FILES_FROM`: the variable naming a file of test paths and globs that narrows a full run. */
+export const TEST_FILES_ENV: string
+/** The patterns of a `TEST_FILES_FROM` file: one path or glob a line, comments and blanks dropped. */
+export function parseTestList(text: string): string[]
+/** A full run narrowed to the listed web test files, with the other packages first. */
+export function planListedTests(
+  env: Env,
+  input: {
+    all: { file: string; project: string }[]
+    patterns: string[]
+    root: string
+    proxy?: string
+  }
+): TestPlan | { error: string }

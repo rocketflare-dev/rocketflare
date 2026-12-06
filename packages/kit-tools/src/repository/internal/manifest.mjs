@@ -71,7 +71,7 @@ export const REPO_ROOT = path.resolve(
 
 /**
  * Fold the sidecar into the manifest. Only `surfaces` merges: everything else in the manifest
- * (kit provenance, the app's names, the never-port / manual / core lists) describes the checkout
+ * (kit provenance, the app's names, the core and kit-only lists) describes the checkout
  * and is not something a local install may restate.
  *
  * A sidecar surface with an id the manifest already has REPLACES it, because the local file is the

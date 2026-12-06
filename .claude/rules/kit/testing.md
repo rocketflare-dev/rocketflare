@@ -117,7 +117,8 @@ own, in `packages/kit-tools/tests/`. `packages/kit-tools/bin/rename.mjs` deletes
 `kitOnly` path: the maintainer scripts, their package.json scripts and `.claude/settings.json`
 hooks — when a copy is born and unwires `--project kit-only`; both kit-only projects are
 registered only while the directory exists;
-`kit:upgrade` never adds one; `tests/config/kit-manifest.test.ts` fails a copy that carries one.
+`kit:upgrade` never adds one; kit-tools' `tests/config/checkout-manifest.test.ts` fails a copy that
+carries one.
 A test of anything the APP ships (its config, its composition: plugins well-formed, the MCP
 seam, wrangler parity; its code's pure halves) stays in `config`; the copy's gate is where it earns its keep. Such a test never judges the checkout's own state (tomls, version, provisioning): a
 copy's differ by design. Build a fixture
@@ -330,6 +331,11 @@ any file (a crash) or that the run never reached runs whole; nothing failed, it 
 It records in turn, so repeat it until it passes, then run the full gate before a push.
 `pnpm gate --failed` is the gate with its test step as `pnpm test --failed`. The inner loop and
 `--changed` leave the record alone. The record's logic: `packages/kit-tools/src/gate/test-record.mjs`.
+
+**A full run over a list.** `TEST_FILES_FROM=<file> pnpm test` (or `… pnpm gate`) runs the other
+packages, then only the web test files the file names, one repo-relative path or glob a line
+(`#` comments allowed), each in its own project, the database started only when one needs it. A
+line that matches no collected test fails the run.
 
 **One heavy run at a time.** Every checkout on a machine shares the test Postgres and Neon proxy
 on the same ports, and two full runs at once push each other into hook and test time limits.

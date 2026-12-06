@@ -98,7 +98,7 @@ export function carryThemeToggle({ old, pin, slug, prefix = slug, inventory = nu
   return leftover(
     THEME_TOGGLE,
     THEME_TOGGLE,
-    `${THEME_TOGGLE}: the app changed the theme toggle beyond its theme names; 1.0's is kit-ui's (packages/kit-ui/src/components/shell/internal/ThemeToggle.tsx): re-make the change through a seam, or patch kit-ui`,
+    `${THEME_TOGGLE}: the app changed the theme toggle beyond its theme names; 1.0's is kit-ui's (packages/kit-ui/src/components/shell/ThemeToggle.tsx): re-make the change through a seam, or patch kit-ui`,
     unifiedDiff(base, ours, { from: 'the kit at the pin', to: 'the app' }),
     inventory ? { inventory } : {}
   )

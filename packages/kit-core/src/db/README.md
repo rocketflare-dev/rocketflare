@@ -79,7 +79,8 @@ everywhere else, and three things hold it:
 
 **A test that fails under one driver is a seam bug. Fix `client.ts` or the guard, never the
 test.** Never skip it, `skipIf` it, or branch its expectation on the driver.
-`apps/web/tests/config/driver-conformance.test.ts` fails all three.
+`apps/web/tests/config/driver-conformance.test.ts` fails all three in an app's driver tests,
+`packages/kit-testkit/tests/config/conformance-suites-skip-nothing.test.ts` in the suites.
 
 When you find a new divergence:
 

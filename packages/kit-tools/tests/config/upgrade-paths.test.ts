@@ -62,6 +62,16 @@ describe('paths and shapes', () => {
     expect(r.out).toContain('README.md → Readme.md')
   })
 
+  it('the app’s assembly, src/kit.ts, is never written, even untouched: its diff is reported', () => {
+    const { kit, copy } = scene({ 'apps/web/src/kit.ts': 'export const units = []\n' })
+    kit.release('1.0.1', { 'apps/web/src/kit.ts': "export const units = ['kit-new']\n" })
+    const r = upgrade(copy, ['--to', '1.0.1', '--apply'])
+    expect(r.exitCode, r.out).toBe(0)
+    expect(r.plan.scaffold.ownSinceBirth.map((x: any) => x.path)).toEqual(['apps/web/src/kit.ts'])
+    expect(r.plan.scaffold.replaced).toEqual([])
+    expect(copy.read('apps/web/src/kit.ts')).toBe('export const units = []\n')
+  })
+
   it('a release writing where the app’s .gitignore hides it is refused: git could not undo it', () => {
     const { kit, copy } = scene()
     copy.write('.gitignore', 'node_modules/\n.upgrade/\n*.local.md\n')

@@ -163,10 +163,10 @@ runs them all here:
 
 ```bash
 pnpm ci:local --list            # the jobs, their steps, and what each step runs locally
-pnpm ci:local                   # every job, 2 at a time; a summary table, exit 1 if one fails
+pnpm ci:local                   # every job, 3 at a time; a summary table, exit 1 if one fails
 pnpm ci:local plugins renamed   # some of them, by id (a job named here always runs)
 pnpm ci:local --plugins         # every job, the plugins job even when no plugin path changed
-pnpm ci:local --jobs 3 --keep   # more at once; keep the worktrees (`--clean` removes them)
+pnpm ci:local --jobs 2 --keep   # fewer at once; keep the worktrees (`--clean` removes them)
 pnpm ci:local --failed          # only the jobs that failed last time, and in each only what failed
 ```
 
@@ -193,13 +193,26 @@ recipes) or `.github/workflows/`, and after a change that made one job fail.
   No base to diff against means it runs. A path filter on the workflow would leave the required
   check pending; a job skipped by `if:` counts as passed. A new kind of file the job depends on
   joins that list; `pnpm kit:release` runs the job before every tag whatever changed.
+- **The full suite runs once**, in ci.yml's `gate`. A copy job runs what can come out differently
+  on its tree: `renamed` and `examples-removed` run the copy's whole gate, which already collects
+  only the copy's own tests (no kit package's, no kit-only); `exit` and `plugins` run a list,
+  declared in `scripts/lib/copy-tests.mjs` with why each line is there, written by
+  `node scripts/copy-tests.mjs <job>` before the job changes the tree and read by the gate through
+  `TEST_FILES_FROM`. `exit`: the copy's own tests, the edited package's (kit-core), and every
+  package test that reads a fact the job moves (test ports, `.env.test`, the replant record, the
+  source roots), and the copy guards that moved from the app into the packages. `plugins`: the plugins' own tests, the app's, and the tree guards that scan this
+  checkout (config and kit-only tests that build no throwaway world). `CAUGHT` there records every
+  test a copy job caught while the gate passed; `tests/kit-only/copy-tests.test.ts` keeps each
+  selected, every glob matching, every copy job in `kit.yml` declared, and a list from growing
+  back into the whole suite. A copy job that catches a new one: add it to `CAUGHT`, and to the
+  list (a glob, the rule, or an extra with why).
 - **What tree**: HEAD plus the working tree, untracked files included (ignored ones not),
   committed to a throwaway snapshot so the `git ls-files` scanners see it. CI tests the merge of
   the pull request into `main`; rebase first when `main` has moved.
 - **Each job** gets its own scratch worktree (`rf-ci-local/<run>/<job>` beside the checkout), its
   own `pnpm install --frozen-lockfile` and its own test database on the shared test server
   (started when nothing holds :5433/:4433). A CI job has a runner to itself; here the jobs share
-  one machine, so each gate's vitest gets its share of the forks (`TEST_MAX_WORKERS`, at least 3). The `exit` job's copy moves its test ports to
+  one machine, so each gate's vitest gets its share of the forks (`TEST_MAX_WORKERS`, at least 3): the full suite, ci.yml's `gate` and the run's longest job, half the machine, the copy jobs the other half between them. The `exit` job's copy moves its test ports to
   :5743/:4743 and starts its own containers there. Logs go to `$TMPDIR/rf-ci-local-<run>/`.
 - **Cleanup**: each job's worktree, the containers whose compose directory is inside it and the
   databases labelled with its path are removed when it ends, unless `--keep`. It never stops or
@@ -627,8 +640,8 @@ hand-merge one: resolve the source, run the command, commit what it writes.
 promises, the names or route module it `offers`, its caller packages and status). Write the suite
 in `packages/kit-testkit/src/conformance/` as a function of the implementation, wrapped in
 `conformance('<id>', title, body)` from `@testkit/conformance`; it reaches only the neutral
-interface it proves (`tests/config/platform-conformance-imports.test.ts` holds the platform
-suites to that). Add a run file that hands it each implementation: `tests/config/` for a platform
+interface it proves (`packages/kit-testkit/tests/config/platform-conformance-imports.test.ts`
+holds the platform suites to that). Add a run file that hands it each implementation: `tests/config/` for a platform
 capability (the Cloudflare one and the in-memory fake), `tests/api/` for one that needs the app
 and the database. `pnpm kit:boundaries` then reports it covered. A contract with callers and no
 suite fails, and the baseline never takes a new line; a route contract counts as covered only once
@@ -858,8 +871,7 @@ alone. Its tests: `apps/web/tests/kit-only/replant-rewrite.test.ts`, on the git 
 
 ### <a name="kit-only-text"></a> Kit-only text stays in kit-only files
 
-A copy receives `KIT.md`, `docs/CONCEPTS.md` and every other doc that is not `kitOnly` or
-`neverPort`, and `kit:upgrade` replaces each one the app has not changed. Text about a tool whose
+A copy receives `KIT.md`, `docs/CONCEPTS.md` and every other doc that is not `kitOnly`, and `kit:upgrade` replaces each one the app has not changed. Text about a tool whose
 files are all `kitOnly` (`pnpm kit:boundaries` above, the release scripts) would describe
 something the copy does not have. Describe such a tool here. `tests/kit-only/kit-only-mentions.test.ts` fails a received markdown file that
 names a kit-only root script or `scripts/` path beyond the counts it allows, each with its reason

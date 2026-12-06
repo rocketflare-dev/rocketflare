@@ -170,9 +170,10 @@ describe('what a test may import of the kit packages', () => {
     for (const [file, { reason }] of Object.entries(SURVIVORS))
       expect(reason.length, `${file}: a reason`).toBeGreaterThan(40)
     // 148 imports in 41 files when it was written, 17 in 7 when the app's tests were moved to
-    // their packages or given public fixtures; it may only be lower.
-    expect(BASELINE.size).toBeLessThanOrEqual(17)
-    expect(Object.keys(SURVIVORS).length).toBeLessThanOrEqual(7)
+    // their packages or given public fixtures, 10 in 4 once the manifest and guard checks moved to
+    // kit-tools and the theme names were read from source; it may only be lower.
+    expect(BASELINE.size).toBeLessThanOrEqual(10)
+    expect(Object.keys(SURVIVORS).length).toBeLessThanOrEqual(4)
   })
 
   it('finds each planted violation, and only those', () => {

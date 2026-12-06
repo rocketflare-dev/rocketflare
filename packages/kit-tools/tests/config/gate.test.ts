@@ -15,6 +15,8 @@ import {
   envTestDatabasePort,
   explainProxyLog,
   PROXY_URL,
+  parseTestList,
+  planListedTests,
   planSuites,
   planTests,
   resolveTarget,
@@ -262,6 +264,49 @@ describe('pnpm test <suite…>: the inner loop', () => {
       'error'
     )
     expect(planSuites({}, { suites: ['nope'], files: [], kitOnly: true })).toHaveProperty('error')
+  })
+})
+
+describe('TEST_FILES_FROM: a full run over a list of test files', () => {
+  const all = [
+    { file: 'apps/web/tests/api/a.test.ts', project: 'api' },
+    { file: 'apps/web/tests/config/b.test.ts', project: 'config' },
+    { file: 'packages/kit-core/tests/api/c.test.ts', project: 'api-isolated' },
+    { file: 'packages/kit-core/tests/config/d.test.ts', project: 'config' },
+  ]
+  const listed = (patterns: string[]) => {
+    const p = planListedTests({}, { all, patterns, root: '/w' })
+    if ('error' in p) throw new Error(p.error)
+    return p
+  }
+
+  it('reads one path or glob a line, dropping blanks and comments', () => {
+    expect(parseTestList('# why\napps/web/**\n\n  packages/x/a.test.ts  # one\n')).toEqual([
+      'apps/web/**',
+      'packages/x/a.test.ts',
+    ])
+  })
+
+  it('runs the other packages, then each listed file in the project that collects it', () => {
+    const p = listed(['apps/web/**', 'packages/kit-core/tests/config/d.test.ts'])
+    expect(p.steps[0]?.label).toBe('the other packages')
+    expect(p.steps.flatMap(s => s.command).filter(a => a.startsWith('/w/'))).toEqual([
+      '/w/apps/web/tests/api/a.test.ts',
+      '/w/apps/web/tests/config/b.test.ts',
+      '/w/packages/kit-core/tests/config/d.test.ts',
+    ])
+    expect(p.compose).toBe(true)
+  })
+
+  it('starts no database when no listed file needs one', () => {
+    expect(listed(['**/config/*.test.ts']).compose).toBe(false)
+  })
+
+  it('fails on a line that matches no collected file, naming it', () => {
+    const p = planListedTests({}, { all, patterns: ['apps/web/**', 'gone/**'], root: '/w' })
+    expect(p).toHaveProperty('error')
+    expect((p as { error: string }).error).toContain('gone/**')
+    expect(planListedTests({}, { all, patterns: [], root: '/w' })).toHaveProperty('error')
   })
 })
 

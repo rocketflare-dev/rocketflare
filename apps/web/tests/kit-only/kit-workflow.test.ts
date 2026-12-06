@@ -78,7 +78,10 @@ describe('kit.yml', () => {
     expect(exit).toContain(
       'TEST_KIT_PACKAGES=kit-tools pnpm test config packages/kit-tools/tests/config/verify.test.ts'
     )
-    expect(exit).toMatch(/- run: TEST_KIT_PACKAGES=all pnpm gate\s*$/)
+    // Its tests are a declared list (scripts/lib/copy-tests.mjs; tests/kit-only/copy-tests.test.ts).
+    expect(exit).toMatch(
+      /- run: TEST_KIT_PACKAGES=all TEST_FILES_FROM="\$RUNNER_TEMP\/copy-tests.txt" pnpm gate\s*$/
+    )
   })
 
   it('plugins: installs the CI plugins (defaults + .github/ci-plugins.json), then the same gate', () => {
@@ -88,7 +91,7 @@ describe('kit.yml', () => {
     expect(plugins).toContain("needs.kit-checks.outputs.plugins != 'false'")
     expect(KIT).not.toMatch(/^ {4}paths(-ignore)?:/m)
     expect(plugins).toContain('node scripts/default-plugins.mjs --ci --tsv')
-    expect(plugins).toMatch(/- run: pnpm gate\s*$/)
+    expect(plugins).toMatch(/- run: TEST_FILES_FROM="\$RUNNER_TEMP\/copy-tests.txt" pnpm gate\s*$/)
     // The driver seam is proven by the `driver` suite under both drivers in every gate; the whole
     // suite through the local proxy tested the proxy more than the seam, so no job runs it.
     expect(plugins).not.toContain('GATE_SUITE_DRIVER')

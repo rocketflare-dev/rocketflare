@@ -32,6 +32,12 @@ before every tag. After a failure, fix it and run `pnpm ci:local --failed` (only
 jobs, and in each only its failed test files; a job the path rule skipped is not a failure),
 then the whole run once before the push.
 
+The full suite runs once, in ci.yml's `gate`. The copy jobs run only what can differ on their
+tree: `renamed` and `examples-removed` the copy's own tests (its whole gate), `exit` and `plugins`
+a list declared in `scripts/lib/copy-tests.mjs` and read through `TEST_FILES_FROM`. When a copy
+job catches a test the gate passed, add it to `CAUGHT` there and keep it selected;
+`tests/kit-only/copy-tests.test.ts` holds the lists to the tree and to `kit.yml`.
+
 ## Thin pages
 
 `pnpm kit:thin-pages` gives every file under `ui/pages/` a thin/fat verdict (`CONTRIBUTING.md`,
