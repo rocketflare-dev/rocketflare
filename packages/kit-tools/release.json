@@ -1297,7 +1297,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "0.52.3",
-      "digest": "18794443b21782d7a4a08f4b1128d0befd0062b5574ccdf0bea465305313f8c7",
+      "digest": "99a71eed98c0d43ef889d8774dd69e63c80438f931b4e4f4267e5635f4ba92fb",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1627,7 +1627,7 @@
         "tests/config/upgrade-report-steps.test.ts": "ab294bbc633c4f537d80fa4df7f8acb7c48f365e0bac543f224a03532a6d15ac",
         "tests/config/upgrade-runs-code.test.ts": "d264723de09fb78e7310bb200b9b18b432eb3d888957f0404d39986a6cc65325",
         "tests/config/upgrade-source-recut.test.ts": "bfb5f6bcf3c11c3b506b1c8edfbd6bfb6cf13710569706075ec39a1130f59234",
-        "tests/config/verify.test.ts": "c9530945a62f6481470cacb36e6737ab07df7842795b10458106651100477c5c",
+        "tests/config/verify.test.ts": "8780af193ec91f5d3537985d251dbf7455fbc4c73858d3cc0a4a56d757f11539",
         "tsconfig.json": "bf98871be9cab6e2b927696bfc55c137ca15a69c4cbade9d659805f458a031b8"
       }
     },
