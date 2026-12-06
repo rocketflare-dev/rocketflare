@@ -1,5 +1,5 @@
 /**
- * The plugin UI kit (`@/plugins/api/ui`, `@/plugins/api/ui-wiring`) must not reach the Home PAGE
+ * The plugin UI kit (`@rocketflare/kit-sdk/ui-kit`, `@rocketflare/kit-sdk/ui-wiring`) must not reach the Home PAGE
  * through any import, type-only included. Anything that typechecks a plugin page compiles this
  * graph — `apps/evals` does, through an analytics page — and Home is the page an app grows first:
  * as soon as it imported a component reading `import.meta.env`, `apps/evals` (no Vite client
@@ -16,10 +16,10 @@ import { importTarget, kitFile } from '@rocketflare/kit-tools/repository/kit-fil
 import { describe, expect, it } from 'vitest'
 
 const REPO = path.resolve(__dirname, '../../../..')
-/** Repo-relative: the shell's UI barrel, and kit-sdk's wiring wherever kit-sdk is. */
-const UI_BARREL = 'apps/web/src/plugins/api/ui.ts'
+/** Repo-relative: kit-sdk's UI kit and wiring, wherever kit-sdk is. */
+const UI_KIT = kitFile('kit-sdk/ui-kit')
 const UI_WIRING = kitFile('kit-sdk/ui-wiring')
-const ENTRIES = [UI_BARREL, UI_WIRING]
+const ENTRIES = [UI_KIT, UI_WIRING]
 const BANNED = ['apps/web/src/ui/pages/Home.tsx']
 
 const SPECIFIER_RE = /(?:^|\s)(?:import|export)\s[^'"]*?from\s+['"]([^'"]+)['"]/g

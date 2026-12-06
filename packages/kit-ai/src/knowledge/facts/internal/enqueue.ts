@@ -9,7 +9,7 @@
  * happen, and the warning says why.
  *
  * Ingest loads this module lazily (`await import`), so `knowledge/documents/ingest.ts` — which
- * `@/plugins/api` reaches — gains no static path to the plugin barrel the registry reads.
+ * kit-sdk reaches — gains no static path to the plugin barrel the registry reads.
  */
 
 import { tenantFeatures } from '@rocketflare/kit-core/features/internal/features'

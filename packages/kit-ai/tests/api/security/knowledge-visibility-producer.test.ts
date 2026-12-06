@@ -10,6 +10,7 @@
 
 import { entityCardSchema } from '@rocketflare/kit-contracts/ai/knowledge-facts'
 import { setTenantOverride } from '@rocketflare/kit-core/features/internal/features'
+import { PUBLIC_ACTOR } from '@rocketflare/kit-core/permissions/internal/actor'
 import {
   createTestEnv,
   type TestEnv,
@@ -281,6 +282,7 @@ describe('the extraction prompt is built from documents every reader of the new 
     })
     await extract(w, note)
     const tools = await buildAgentTools({
+      actor: PUBLIC_ACTOR,
       units: testHost.units,
       contracts: testHost.contracts,
       db,

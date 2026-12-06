@@ -19,10 +19,17 @@
 import { affected, rows } from '@rocketflare/kit-core/db/client'
 import { APP_ROLE } from '@rocketflare/kit-core/db/internal/rls'
 import { fullAccessScope } from '@rocketflare/kit-core/permissions/internal/access'
+import { PUBLIC_ACTOR } from '@rocketflare/kit-core/permissions/internal/actor'
 import {
   createTestEnv,
   stubs,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import {
+  ingestPlatformDocument,
+  PlatformEmbeddingsError,
+  prunePlatformDocuments,
+  searchKnowledge,
+} from '@rocketflare/kit-sdk/knowledge'
 import {
   createTestSession,
   createTestTenantWithUser,
@@ -41,12 +48,6 @@ import {
 import { and, eq, isNull, sql } from 'drizzle-orm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { loadConfig } from '@/config'
-import {
-  ingestPlatformDocument,
-  PlatformEmbeddingsError,
-  prunePlatformDocuments,
-  searchKnowledge,
-} from '@/plugins/api'
 import { ingestText } from '../../src/knowledge/documents/ingest'
 import { searchChunks } from '../../src/knowledge/internal/retrieval'
 import { getDocumentTool } from '../../src/knowledge/tools/get-document'
@@ -507,6 +508,7 @@ describe('tenant document views never show a platform document', () => {
       units: testHost.units,
       contracts: testHost.contracts,
       scope: fullAccessScope(tenant.id),
+      actor: PUBLIC_ACTOR,
     }
     const listed = JSON.parse((await listDocumentsTool(tool).handler?.({})) ?? '{}') as {
       documents: { documentId: string }[]

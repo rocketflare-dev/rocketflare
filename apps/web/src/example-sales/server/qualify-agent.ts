@@ -13,6 +13,9 @@
  * it; the score it writes is this agent's own change, so it nudges that itself (`ctx.nudge`,
  * held to this domain's `example-sales:` names).
  */
+
+import type { AgentCtx, PluginAgent } from '@rocketflare/kit-sdk/ai'
+import { agentCtx } from '@rocketflare/kit-sdk/ai'
 import { EXAMPLE_HR_AVAILABILITY_TOOL } from '@rocketflare/shared/example-hr/index'
 import {
   EXAMPLE_LEAD_QUALIFIED_EVENT,
@@ -26,8 +29,6 @@ import {
   qualifyLeadOutputSchema,
 } from '@rocketflare/shared/example-sales/index'
 import type { z } from 'zod'
-import type { AgentCtx, PluginAgent } from '@/plugins/api'
-import { agentCtx } from '@/plugins/api'
 import { scoreLead } from './leads'
 
 type Input = z.infer<typeof qualifyLeadInputSchema>

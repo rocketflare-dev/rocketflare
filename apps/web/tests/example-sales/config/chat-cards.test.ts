@@ -3,10 +3,10 @@
  * domain's namespace, and none of a list or a miss; and every name it makes is one chat accepts.
  */
 import { unitChatCardProblem } from '@rocketflare/kit-contracts/ai/chat'
+import type { ToolCtx } from '@rocketflare/kit-sdk/ai'
 import { EXAMPLE_SALES_ID } from '@rocketflare/shared/example-sales/index'
 import { describe, expect, it } from 'vitest'
 import { leadsTool } from '@/example-sales/server/tools'
-import type { ToolCtx } from '@/plugins/api'
 
 const tool = leadsTool({} as ToolCtx)
 const lead = {

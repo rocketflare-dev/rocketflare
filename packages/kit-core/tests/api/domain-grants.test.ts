@@ -13,7 +13,10 @@
  */
 
 import { pluginTools } from '@rocketflare/kit-ai/knowledge/tools'
+import { PUBLIC_ACTOR } from '@rocketflare/kit-core/permissions/internal/actor'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { toolCtx } from '@rocketflare/kit-sdk/ai'
+import { type RequestCtx, requestCtx } from '@rocketflare/kit-sdk/http'
 import {
   bearerHeader,
   createTestApiKey,
@@ -30,6 +33,7 @@ import {
   testHost,
   testUnitsMiddleware,
 } from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { withServerPlugins } from '@rocketflare/kit-testkit/fixtures/server-plugins'
 import { Hono } from 'hono'
@@ -37,11 +41,10 @@ import { describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
 import { domainGrants, groupMembers, groups, groupTypes } from '@/db/schema'
 import { kit } from '@/kit'
-import { type RequestCtx, requestCtx, toolCtx } from '@/plugins/api'
 import type { AnyServerPlugin } from '@/plugins/server'
 import { authMiddleware, unitMiddleware } from '../../src/http/middleware/auth'
 import { configMiddleware } from '../../src/http/middleware/config'
-import { isAdminLevel } from '../../src/http/middleware/internal/permissions'
+import { seesAllRows } from '../../src/http/middleware/internal/permissions'
 import { requestIdMiddleware, requestLogger } from '../../src/http/middleware/request-logger'
 import type { AppEnv } from '../../src/http/types'
 import { abilityFromPackedRules, buildAbility, packRules } from '../../src/permissions/internal'
@@ -280,7 +283,18 @@ describe('a grant', () => {
     expect(run.can('manage', B_SUBJECT as never)).toBe(false)
     expect(run.requester?.isAdmin).toBe(false)
 
-    const base = { db, cfg, env, scope: run.scope, can: run.can, requester: run.requester }
+    const base = {
+      db,
+      cfg,
+      env,
+      platform: testPlatform(env),
+      units: testHost.units,
+      contracts: testHost.contracts,
+      actor: PUBLIC_ACTOR,
+      scope: run.scope,
+      can: run.can,
+      requester: run.requester,
+    }
     for (const unit of [A, B]) {
       await pluginTools({ id: unit, tools: fixtureTools(unit) } as never, base as never)
     }
@@ -313,17 +327,17 @@ describe('a call from one unit into another', () => {
   })
 })
 
-describe('isAdminLevel', () => {
+describe('seesAllRows', () => {
   it('keeps the tenant answer without a unit, and reads the grant with one', () => {
     const member = {
       isGlobalAdmin: false,
       tenantUser: { role: 'member' as const },
       domainRoles: { [A]: 'admin' as const },
     }
-    expect(isAdminLevel(member)).toBe(false)
-    expect(isAdminLevel(member, A)).toBe(true)
-    expect(isAdminLevel(member, B)).toBe(false)
-    expect(isAdminLevel(member, 'core')).toBe(false)
+    expect(seesAllRows(member)).toBe(false)
+    expect(seesAllRows(member, A)).toBe(true)
+    expect(seesAllRows(member, B)).toBe(false)
+    expect(seesAllRows(member, 'core')).toBe(false)
   })
 
   it('carries the roles on the chat and MCP requester', async () => {

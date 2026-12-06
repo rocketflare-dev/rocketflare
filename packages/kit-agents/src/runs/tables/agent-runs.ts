@@ -78,7 +78,7 @@ export const agentRuns = pgTable(
      * Resume point for a retried `execute` step: the tool loop's transcript, turns spent and tokens
      * billed so far (`ToolLoopCheckpoint`). Scratch space, not a record — every terminal settle
      * clears it, and a row that fails to parse on read starts the run fresh rather than failing it.
-     * Untyped on purpose: it is internal runtime state with no `@rocketflare/shared` contract, and
+     * Untyped on purpose: it is internal runtime state with no kit-contracts contract, and
      * `db/schema` must not import from `api/services`. Validated in `runs/internal/runs.ts`.
      */
     checkpoint: jsonb('checkpoint'),

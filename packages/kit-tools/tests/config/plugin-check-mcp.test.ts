@@ -8,8 +8,6 @@
 import { describe, expect, it } from 'vitest'
 import {
   declaredTools,
-  pluginManifestProblems,
-  reservedMountPaths,
   stringConstants,
   toolProblems,
 } from '../../src/plugins/internal/plugin-lib.mjs'
@@ -95,31 +93,5 @@ describe('plugin check — tools', () => {
     expect(problems.find(p => p.kind === 'clash' && p.pluginId === 'delta')?.problem).toMatch(
       /'gamma' also declares/
     )
-  })
-})
-
-describe('plugin check — reserved paths', () => {
-  it('names a mount tuple on a reserved path, and never one in a comment or elsewhere', () => {
-    expect(
-      reservedMountPaths(`
-        mounts: [['/mcp', router], ['/api/gamma', api]],
-        publicMounts: [["/.well-known/oauth-authorization-server", doc]],
-        // mounts: [['/oauth/token', x]]
-        const label = '/mcp'
-      `)
-    ).toEqual(['/mcp', '/.well-known/oauth-authorization-server'])
-  })
-
-  it('fails a manifest apiPrefix on one', () => {
-    const base = { id: 'gamma', version: '0.1.0', minKit: '0.8.0', repo: 'x' }
-    const fields = (apiPrefixes: string[]) =>
-      pluginManifestProblems({ ...base, apiPrefixes })
-        .filter(p => p.field === 'apiPrefixes')
-        .map(p => p.problem)
-    expect(fields(['/cubejs-api'])).toEqual([])
-    expect(fields(['/mcp', '/oauth/x'])).toEqual([
-      expect.stringMatching(/\/mcp, which core reserves/),
-      expect.stringMatching(/\/oauth\/x, which core reserves/),
-    ])
   })
 })

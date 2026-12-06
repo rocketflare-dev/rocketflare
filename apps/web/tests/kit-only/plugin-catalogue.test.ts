@@ -466,36 +466,3 @@ describe('plugin add <bare id>', () => {
     expect(none.err).toMatch(/'nowhere' is not a published plugin/)
   })
 })
-
-describe('plugin add <local path>@<ref>', () => {
-  let shared: string | null = null
-  // The plan checks the plugin against the kit's published API ledger, so this host carries it.
-  const makeHost = () => {
-    if (!shared) {
-      shared = makeHostOnce()
-      const ledger = 'docs/plugin-surface.json'
-      write(shared, ledger, readFileSync(path.join(REPO_ROOT, ledger), 'utf8'))
-    }
-    return shared
-  }
-  afterAll(() => {
-    if (shared) rmSync(shared, { recursive: true, force: true })
-  })
-
-  // The working tree holds a later, unreleased manifest: a ref read from it would install that
-  // under the release's name.
-  it('reads the ref, not whatever the working tree has checked out', () => {
-    const host = makeHost()
-    const repo = mixedRepo()
-    const unreleased = manifest('orders', { version: '9.9.9', repo: 'https://example.test/p' })
-    write(repo, `plugins/orders/${PLUGIN_MANIFEST_FILE}`, unreleased)
-    const add = (spec: string) => {
-      const r = run(host, ['add', spec, '--subdir', 'plugins/orders'], [])
-      return `${r.out}${r.err}`
-    }
-    expect(add(`${repo}@orders-v3.2.0`)).toMatch(/Plugin\s+orders@3\.2\.0/)
-    expect(add(`${repo}@3.1.0`)).toMatch(/Plugin\s+orders@3\.1\.0/)
-    // No ref: the working tree, as the authoring loop needs.
-    expect(add(repo)).toMatch(/Plugin\s+orders@9\.9\.9/)
-  })
-})

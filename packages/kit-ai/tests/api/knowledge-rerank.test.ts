@@ -26,6 +26,7 @@ import {
   stubs,
   type TestEnv,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { searchKnowledge } from '@rocketflare/kit-sdk/knowledge'
 import { createTestTenantWithUser } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
@@ -35,7 +36,6 @@ import { and, eq } from 'drizzle-orm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { loadConfig } from '@/config'
 import { aiConfigs, aiUsage } from '@/db/schema'
-import { searchKnowledge } from '@/plugins/api'
 import { ingestText } from '../../src/knowledge/documents/ingest'
 import { searchKnowledgeChunks } from '../../src/knowledge/internal/retrieval'
 import { testConfig } from '../../src/models/connection-test'

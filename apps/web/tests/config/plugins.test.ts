@@ -23,10 +23,7 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import type { Database } from '@rocketflare/kit-core/db/client'
-import {
-  MAX_PLUGIN_UPLOAD_LIMIT_BYTES,
-  MAX_PUBLIC_MOUNT_BODY_BYTES,
-} from '@rocketflare/kit-core/http/middleware/body-limit'
+import { MAX_PUBLIC_MOUNT_BODY_BYTES } from '@rocketflare/kit-core/http/middleware/body-limit'
 import {
   evaluateSsoPolicy,
   evaluateSsoPolicyForAll,
@@ -41,7 +38,6 @@ import {
   eventDeclarationIssues,
   headerItemIssues,
   installedPluginAnchors,
-  installedPluginVersions,
   isPluginEntry,
   isPluginFile,
   MAX_UPLOAD_TARGET_BYTES,
@@ -586,7 +582,7 @@ describe('a plugin UI entry', () => {
     import { lazy } from 'react'
     import { CubeIcon } from '@heroicons/react/24/outline'
     import { ordersShared } from '@rocketflare/shared/plugins/orders/index'
-    import type { UiPlugin } from '@/plugins/types'
+    import type { UiPlugin } from '@rocketflare/kit-sdk/plugin-types'
     const OrdersPage = lazy(() => import('./pages/OrdersPage'))
     export const ordersUi: UiPlugin = { shared: ordersShared, routes: [{ path: '/orders', Component: OrdersPage }] }
   `
@@ -650,17 +646,22 @@ describe('the plugin import rule', () => {
   })
 
   it('passes a declared entry, in every spelling', () => {
-    expect(pluginImportIssue(ROUTE, '@/plugins/api')).toBeNull()
-    expect(pluginImportIssue(ROUTE, '@/plugins/types')).toBeNull()
-    // The schema kit is reached relatively from a table file, which is how a plugin's own tree
-    // spells it — four levels out of `plugins/<id>/db/schema`.
-    expect(pluginImportIssue(TABLE, '../../../../db/schema/kit')).toBeNull()
-    expect(pluginImportIssue(ROUTE, '@rocketflare/shared/plugins/orders/index')).toBeNull()
+    expect(pluginImportIssue(ROUTE, '@rocketflare/kit-sdk')).toBeNull()
+    expect(pluginImportIssue(ROUTE, '@rocketflare/kit-sdk/http')).toBeNull()
+    expect(pluginImportIssue(TABLE, '@rocketflare/kit-sdk/schema-symbols')).toBeNull()
+    expect(pluginImportIssue(ROUTE, '@rocketflare/kit-contracts/plugins/api')).toBeNull()
     expect(pluginImportIssue(ROUTE, '@rocketflare/shared/pagination')).toBeNull()
     expect(
-      pluginImportIssue('apps/web/src/plugins/orders/ui/index.ts', '@/plugins/api/ui-wiring')
+      pluginImportIssue('apps/web/src/plugins/orders/ui/index.ts', '@rocketflare/kit-sdk/ui-wiring')
     ).toBeNull()
-    expect(pluginImportIssue('apps/cli/src/plugins/orders/index.ts', '../api')).toBeNull()
+    expect(
+      pluginImportIssue('apps/cli/src/plugins/orders/index.ts', '@rocketflare/kit-cli/plugins/api')
+    ).toBeNull()
+  })
+
+  it('refuses the app paths a plugin imported before 1.0', () => {
+    expect(pluginImportIssue(ROUTE, '@/plugins/api')).not.toBeNull()
+    expect(pluginImportIssue(TABLE, '../../../../db/schema/kit')).not.toBeNull()
   })
 
   it('leaves third-party packages and the plugin’s own files alone', () => {
@@ -696,7 +697,7 @@ describe('the plugin import rule', () => {
     // is wrong gives one nothing to do.
     expect(pluginImportIssue(TABLE, '../../../../db/schema/rls', 4)).toBe(
       "orders.ts:4 imports '../../../../db/schema/rls' — replace with: " +
-        "import { tenantIsolation } from '@/db/schema/kit'"
+        "import { tenantIsolation } from '@rocketflare/kit-sdk/schema-symbols'"
     )
     expect(pluginImportIssue(ROUTE, '@/api/services/jobs', 9)).toMatch(/ctx\.enqueue\(input\)/)
     expect(pluginImportIssue(ROUTE, '@/api/utils/routes/route-helpers')).toMatch(/requestCtx\(c\)/)
@@ -704,11 +705,11 @@ describe('the plugin import rule', () => {
     expect(pluginImportIssue(ROUTE, '@/api/utils/core/errors')).toMatch(/ctx\.notFound/)
     expect(
       pluginImportIssue('apps/web/src/plugins/orders/ui/pages/List.tsx', '@/ui/components/shared')
-    ).toMatch(/@\/plugins\/api\/ui/)
+    ).toMatch(/@rocketflare\/kit-sdk\/ui-kit/)
   })
 
   it('falls back to naming the entry when it has no better suggestion', () => {
-    expect(pluginImportIssue(ROUTE, '@/api/routes/members')).toMatch(/'@\/plugins\/api'/)
+    expect(pluginImportIssue(ROUTE, '@/api/routes/members')).toMatch(/'@rocketflare\/kit-sdk'/)
   })
 
   it('covers a plugin’s tests as well as its source', () => {
@@ -738,19 +739,14 @@ describe('the plugin import rule', () => {
     expect(pluginImportIssue(TEST, '../../../../../scripts/migrate')).toMatch(/replace with/)
     const read = () =>
       "import type { AgentContext } from '@/plugins/api/ai'\ntype Db = typeof import('@/db/client')\n"
-    const at = (version: string) =>
-      pluginImportFindings(['apps/web/src/plugins/sites/tests/api/x.test.ts'], read, {
-        pluginId: 'sites',
-        version,
-      }).map(f => [f.specifier, f.line, f.recorded !== null])
-    // Recorded for the published release, reported; the next release is held to the rule.
-    expect(at('0.13.1')).toEqual([
-      ['@/plugins/api/ai', 1, true],
-      ['@/db/client', 2, true],
-    ])
-    expect(at('0.14.0')).toEqual([
-      ['@/plugins/api/ai', 1, false],
-      ['@/db/client', 2, false],
+    expect(
+      pluginImportFindings(['apps/web/src/plugins/sites/tests/api/x.test.ts'], read).map(f => [
+        f.specifier,
+        f.line,
+      ])
+    ).toEqual([
+      ['@/plugins/api/ai', 1],
+      ['@/db/client', 2],
     ])
   })
 })
@@ -832,7 +828,7 @@ describe('installed plugins', () => {
     expect(uploadLimitIssues('orders', { '/api/orders/upload': 0 })).toHaveLength(1)
     expect(uploadLimitIssues('orders', { '/api/orders/upload': 1.5 })).toHaveLength(1)
     expect(
-      uploadLimitIssues('orders', { '/api/orders/upload': MAX_PLUGIN_UPLOAD_LIMIT_BYTES + 1 })
+      uploadLimitIssues('orders', { '/api/orders/upload': 50 * 1024 * 1024 + 1 })
     ).toHaveLength(1)
     expect(serverPlugins.flatMap(p => uploadLimitIssues(p.shared.id, p.uploadLimits))).toEqual([])
   })
@@ -1007,21 +1003,15 @@ describe('installed plugins', () => {
      * measured from a plugin's `uses` against the kit's ledger — and with it the tier, so there is
      * nothing here a released plugin cannot satisfy by being re-exported.
      */
-    // Each installed plugin's release, for its recorded crossings (`PUBLISHED_PLUGIN_CROSSINGS`):
-    // reported for the release they were recorded at, failed for a later one.
-    const versions = installedPluginVersions(REPO_ROOT)
     const issues: string[] = []
     const files = tracked.filter(isPluginFile)
     const read = (file: string) => readFileSync(path.join(REPO_ROOT, file), 'utf8')
     for (const id of new Set(files.map(f => pluginIdOfPath(f) as string))) {
       for (const f of pluginImportFindings(
         files.filter(file => pluginIdOfPath(file) === id),
-        read,
-        { pluginId: id, version: versions.get(id) ?? null }
-      )) {
-        if (f.recorded) console.warn(`recorded crossing (${f.recorded.reason}): ${f.message}`)
-        else issues.push(f.message)
-      }
+        read
+      ))
+        issues.push(f.message)
     }
 
     if (PLUGIN_IMPORT_ENFORCEMENT !== 'fail') {

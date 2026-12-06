@@ -7,7 +7,6 @@ import type {
   EntryTier,
   MapGroup,
   PackageRoots,
-  PluginCrossingRecord,
   SplitEntry,
 } from './kit-packages.mjs'
 
@@ -106,6 +105,13 @@ export interface InternalViolation extends Edge {
   tier: EntryTier | 'private'
 }
 
+/** A recorded published-plugin crossing (none since 1.0; kept for a caller's own list). */
+export interface PluginCrossingRecord {
+  plugin: string
+  target: string
+  through: string
+  reason: string
+}
 /** An installed plugin's crossings into one module, compared with `PUBLISHED_PLUGIN_CROSSINGS`. */
 export interface PluginCrossing {
   plugin: string

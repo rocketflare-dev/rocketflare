@@ -134,7 +134,7 @@ export default function UsageSettings() {
               Estimated from the built-in price list (checked {PRICES_UPDATED}) — not a bill.
               {data.totals.unpricedCalls > 0 &&
                 ` ${data.totals.unpricedCalls.toLocaleString()} call(s) use a model with no price and are not included.`}{' '}
-              Prices live in <code>packages/shared/src/ai/pricing.ts</code>.
+              Prices live in <code>packages/kit-contracts/src/ai/pricing.ts</code>.
             </p>
           )}
         </div>

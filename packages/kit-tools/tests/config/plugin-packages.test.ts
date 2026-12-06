@@ -331,10 +331,10 @@ describe('kit:upgrade with an installed plugin', () => {
         version: PLUGIN_VERSION,
         status: 'cannot-compare',
         members: [],
-        reason: expect.stringContaining('ships no API table'),
+        reason: expect.stringContaining('ships no ledger'),
       },
     ])
-    expect(r.out).toContain('warning: orders: release 1.0.1: this kit ships no API table')
+    expect(r.out).toContain('warning: orders: release 1.0.1 ships no ledger')
     expect(r.plan.writes.some((w: any) => w.path.startsWith(`${PLUGIN_DIR}/`))).toBe(false)
     expect(plugin(snapshot(copy.root))).toEqual(plugin(before))
     const lockAfter = copy.read(LOCK_FILE)
@@ -367,7 +367,7 @@ describe('kit:upgrade with an installed plugin', () => {
       id: PLUGIN_ID,
       package: PLUGIN_PACKAGE,
       version: PLUGIN_VERSION,
-      hashesFrom: '1.0.0',
+      kit: '>=1.0.0 <2',
     })
     expect(r.plan.refusals).toEqual([])
     expect(r.out).toContain('plugin orders does not fit 1.0.1')

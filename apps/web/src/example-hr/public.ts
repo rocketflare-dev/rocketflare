@@ -14,9 +14,12 @@
  * Events are the preferred coupling for "something happened" (`example-hr.leave.approved`); this
  * file is for synchronous reads and commands.
  */
+
+import type { AbilityCheck } from '@rocketflare/kit-sdk/auth'
+import { definePublic } from '@rocketflare/kit-sdk/auth'
+import { ForbiddenError } from '@rocketflare/kit-sdk/errors'
+import type { Database } from '@rocketflare/kit-sdk/types'
 import { EXAMPLE_HR_ID, EXAMPLE_LEAVE_SUBJECT } from '@rocketflare/shared/example-hr/index'
-import type { AbilityCheck, Database } from '@/plugins/api'
-import { definePublic, ForbiddenError } from '@/plugins/api'
 import { today, usersOnLeave } from './server/leave'
 
 export type { LeaveApprovedPayload, LeaveRequest } from '@rocketflare/shared/example-hr/index'

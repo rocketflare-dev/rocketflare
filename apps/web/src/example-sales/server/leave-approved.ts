@@ -4,10 +4,11 @@
  * the coupling is a name and a payload schema, not an import. Idempotent on the event — releasing
  * already-released leads changes nothing.
  */
+
+import type { EventHandler } from '@rocketflare/kit-sdk/emit'
+import { eventCtx } from '@rocketflare/kit-sdk/emit'
 import { EXAMPLE_LEAVE_APPROVED_EVENT } from '@rocketflare/shared/example-hr/index'
 import { EXAMPLE_SALES_LEADS_ENTITY } from '@rocketflare/shared/example-sales/index'
-import type { EventHandler } from '@/plugins/api'
-import { eventCtx } from '@/plugins/api'
 import { releaseLeadsOf } from './leads'
 
 export const releaseLeadsOnLeave: EventHandler<typeof EXAMPLE_LEAVE_APPROVED_EVENT> = {

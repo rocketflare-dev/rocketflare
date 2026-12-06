@@ -10,10 +10,10 @@ import {
   createTestEnv,
   waitOnExecutionContext,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import type { EmailHandler as PluginEmailHandler } from '@rocketflare/kit-sdk/email'
 import { receiveEmail } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { describe, expect, it, vi } from 'vitest'
 import { kit } from '@/kit'
-import type { EmailHandler as PluginEmailHandler } from '@/plugins/api'
 import {
   EMAIL_CATCH_ALL,
   type EmailHandler,

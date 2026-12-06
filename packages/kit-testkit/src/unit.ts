@@ -712,7 +712,7 @@ export function makeWorkflowCtx(options: WorkflowCtxOptions): FakeWorkflowCtx {
   })
   // The fake covers `do` and `waitForEvent`, which is the whole neutral `Step` (it never throws to
   // steer a run, so `isControlFlow` is absent, as on Cloudflare). The kit's own adapter over a
-  // real `WorkflowStep` (`cloudflareStep`) is the app's, and the shell's `workflowCtx` applies it.
+  // real `WorkflowStep` (`cloudflareStep`) is kit-platform-cloudflare's.
   const step = recorded.step as unknown as Step
   const ctx = workflowCtxOn(step, {
     env,

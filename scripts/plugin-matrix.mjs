@@ -39,7 +39,8 @@ import { isEntry } from '../packages/kit-tools/src/repository/repo-paths.mjs'
 
 export const PLUGINS_REPO = 'https://github.com/rocketflare-dev/rocketflare-plugins.git'
 export const FULL_HOUSE = 'full-house'
-export const MANIFEST = 'rocketflare-plugin.json'
+/** A plugin is a package: this manifest beside its `package.json`. */
+export const MANIFEST = 'plugin.json'
 
 /**
  * The workflow's step names, by step id, in the order they run. The FIRST failed one is the
@@ -139,14 +140,17 @@ export function matrixEntries(plugins, { only = [], fullHouse = true } = {}) {
 }
 
 /**
- * Every `rocketflare-plugin.json` in a tree of repository-relative `files` (below the root, not in
- * node_modules or a dot directory), read through `read(rel)`. The same answer for a checkout
- * (`readPlugins`) and for a tag in a bare clone (`readPluginsAt`).
+ * Every plugin package in a tree of repository-relative `files` — a `plugin.json` beside a
+ * `package.json`, below the root, not in node_modules or a dot directory — read through
+ * `read(rel)`. The same answer for a checkout (`readPlugins`) and for a tag in a bare clone
+ * (`readPluginsAt`).
  */
 export function pluginsFromTree(files, read) {
   const plugins = []
+  const present = new Set(files)
   const manifests = files
     .filter(f => f.endsWith(`/${MANIFEST}`))
+    .filter(f => present.has(`${f.slice(0, -MANIFEST.length)}package.json`))
     .filter(f => !f.split('/').some(part => part === 'node_modules' || part.startsWith('.')))
     .sort()
   for (const file of manifests) {
@@ -161,6 +165,7 @@ export function pluginsFromTree(files, read) {
     plugins.push({
       id: m.id,
       version: m.version ?? null,
+      kit: typeof m.kit === 'string' ? m.kit : null,
       subdir: file.slice(0, -MANIFEST.length - 1),
       requires: (m.requires?.plugins ?? []).map(r =>
         typeof r === 'object' && r ? r.id : String(r)
@@ -170,7 +175,7 @@ export function pluginsFromTree(files, read) {
   return plugins.sort((a, b) => a.id.localeCompare(b.id))
 }
 
-/** Every `rocketflare-plugin.json` under `root` (node_modules and dot directories skipped). */
+/** Every plugin package under `root` (node_modules and dot directories skipped). */
 export function readPlugins(root) {
   const files = []
   const walk = (dir, rel) => {
@@ -178,7 +183,9 @@ export function readPlugins(root) {
       if (!entry.isDirectory() || entry.name === 'node_modules' || entry.name.startsWith('.'))
         continue
       const sub = rel === '' ? entry.name : `${rel}/${entry.name}`
-      if (existsSync(path.join(dir, entry.name, MANIFEST))) files.push(`${sub}/${MANIFEST}`)
+      for (const name of [MANIFEST, 'package.json']) {
+        if (existsSync(path.join(dir, entry.name, name))) files.push(`${sub}/${name}`)
+      }
       walk(path.join(dir, entry.name), sub)
     }
   }

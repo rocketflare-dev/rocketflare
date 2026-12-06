@@ -6,13 +6,7 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { pluginManifestProblems } from '../../src/plugins/internal/plugin-lib.mjs'
-import {
-  SHAPE_RULES,
-  shapeExceptionProblems,
-  shapeExceptionsOf,
-  shapeProblems,
-} from '../../src/plugins/plugin-shape.mjs'
+import { SHAPE_RULES, shapeProblems } from '../../src/plugins/plugin-shape.mjs'
 
 const P = 'apps/web/src/plugins/gamma'
 const rulesOf = (problems: { rule: string }[]) => problems.map(p => p.rule)
@@ -336,31 +330,5 @@ describe('plugin check — role-name counts the words only where they are roles'
 
   it.each(Object.entries(notRoles))('leaves alone %s', (_, text) => {
     expect(roleNames(text)).toEqual([])
-  })
-
-  it('records an exception as a file and a one-line reason, and fails a malformed one', () => {
-    const ok = {
-      shapeExceptions: [
-        { rule: 'role-name', file: `${P}/contracts.ts`, reason: 'audience labels, not roles' },
-      ],
-    }
-    expect(shapeExceptionProblems(ok)).toEqual([])
-    expect(shapeExceptionsOf(ok)).toEqual(ok.shapeExceptions)
-    expect(shapeExceptionProblems({})).toEqual([])
-    for (const bad of [
-      { shapeExceptions: {} },
-      { shapeExceptions: [{ rule: 'fat-route', file: 'x', reason: 'y' }] },
-      { shapeExceptions: [{ rule: 'role-name', file: 'x' }] },
-      { shapeExceptions: [{ rule: 'role-name', file: 'x', reason: 'two\nlines' }] },
-    ]) {
-      expect(shapeExceptionProblems(bad).map(p => p.field)).toEqual(['shapeExceptions'])
-      expect(shapeExceptionsOf(bad)).toEqual([])
-    }
-    // The same problems reach the list `plugin add` and `plugin check` fail on.
-    expect(
-      pluginManifestProblems({ id: 'gamma', shapeExceptions: 'all' }).map(
-        (p: { field: string }) => p.field
-      )
-    ).toContain('shapeExceptions')
   })
 })

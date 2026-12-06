@@ -6,21 +6,9 @@
   "description": "Private shared contracts: zod schemas, error envelope, pagination, permission types. Consumed as TypeScript source by apps/web (API + UI) and apps/cli via the workspace link — no build step.",
   "type": "module",
   "exports": {
-    ".": {
-      "types": "./src/index.ts",
-      "default": "./src/index.ts"
-    },
-    "./ai": {
-      "types": "./src/ai/index.ts",
-      "default": "./src/ai/index.ts"
-    },
     "./plugins": {
       "types": "./src/plugins/index.ts",
       "default": "./src/plugins/index.ts"
-    },
-    "./plugin-api": {
-      "types": "./src/plugins/api.ts",
-      "default": "./src/plugins/api.ts"
     },
     "./*": {
       "types": "./src/*.ts",

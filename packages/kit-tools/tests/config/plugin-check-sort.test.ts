@@ -6,7 +6,6 @@
  */
 import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
-import { pluginManifestProblems } from '../../src/plugins/internal/plugin-lib.mjs'
 import {
   classify,
   isTestSupport,
@@ -110,33 +109,6 @@ describe('plugin check — the engine / scaffold sort', () => {
     expect(sort.get(`${P}/ui/routes.ts`)).toBe('scaffold')
     expect(sort.get(`${P}/tests/api/routes/notes.test.ts`)).toBe('scaffold')
     expect(sort.get(`${P}/tests/api/notes.test.ts`)).toBe('engine')
-  })
-
-  it('accepts a manifest without the keys, and fails one whose keys are the wrong type', () => {
-    expect(sortManifestProblems({ id: 'gamma' })).toEqual([])
-    expect(sortManifestProblems(sorted())).toEqual([])
-    const fields = sortManifestProblems({
-      scaffold: {
-        files: 'api/**',
-        tests: [1],
-        assembly: { server: 3 },
-        mounts: { server: 2 },
-        hashes: { a: 'xyz' },
-      },
-      entries: ['public.ts'],
-    }).map(p => p.field)
-    expect(fields).toEqual([
-      'scaffold.files',
-      'scaffold.tests',
-      'scaffold.assembly',
-      'scaffold.mounts',
-      'scaffold.hashes',
-      'entries',
-    ])
-    // The same problems reach the one list `plugin add` and `plugin check` fail on.
-    expect(
-      pluginManifestProblems({ ...sorted(), scaffold: [] }).map((p: { field: string }) => p.field)
-    ).toContain('scaffold')
   })
 
   it('warns on a key inside scaffold, mounts or entries it does not read', () => {

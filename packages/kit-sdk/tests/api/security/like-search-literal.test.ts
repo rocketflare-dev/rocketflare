@@ -15,7 +15,6 @@ import { createTestTenant, createTestUser, uniqueId } from '@rocketflare/kit-tes
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { describe, expect, it } from 'vitest'
 import { accessRequests } from '@/db/schema'
-import * as pluginApi from '@/plugins/api'
 import * as sdkDb from '../../../src/db'
 
 const db = setupTestDatabase()
@@ -30,8 +29,8 @@ describe('the LIKE pattern helpers', () => {
     expect(escapeLike('50%_')).toBe('50\\%\\_')
   })
 
-  it('are the same functions an app (kit-sdk/db) and a plugin (@/plugins/api) import', () => {
-    for (const api of [sdkDb, pluginApi]) {
+  it('are the same functions kit-sdk/db exports', () => {
+    for (const api of [sdkDb]) {
       expect(api.containsPattern).toBe(containsPattern)
       expect(api.prefixPattern).toBe(prefixPattern)
       expect(api.escapeLike).toBe(escapeLike)

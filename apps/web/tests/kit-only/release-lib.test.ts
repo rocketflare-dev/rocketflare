@@ -7,7 +7,7 @@
  * kit does not install its own default plugins. Every `pnpm kit:release` was therefore refused with
  * "cannot read" it, which made `--skip-plugin-check` mandatory rather than the loud escape hatch it
  * was written as. Reading the manifest out of the mirror is the fix, and the mirror is injected
- * here so every branch runs with no network at all. What it reads is the top-level `minKit` floor.
+ * here so every branch runs with no network at all. What it reads is the top-level `kit` range.
  *
  * The `config` project: no database.
  */
@@ -15,6 +15,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { kitRangeAdmits } from '@rocketflare/kit-tools/plugins/internal/plugin-lib'
 import { kitFile } from '@rocketflare/kit-tools/repository/kit-files'
 import { afterAll, describe, expect, it } from 'vitest'
 import {
@@ -46,6 +47,8 @@ import {
 } from '../../../../scripts/release.mjs'
 
 const PLUGIN_MANIFEST = 'rocketflare-plugin.json'
+/** A plugin package's manifest, what `resolveDefaultPlugin` reads first. */
+const PACKAGE_MANIFEST = 'plugin.json'
 const REPO = 'https://example.test/rocketflare-plugin-orders.git'
 
 const entry = (over: Partial<DefaultPluginEntry> = {}): DefaultPluginEntry => ({
@@ -76,20 +79,18 @@ const fakeMirror = (
   },
 })
 
-const declaring = (minKit: string, version = '1.0.2', at = PLUGIN_MANIFEST) =>
-  fakeMirror({ [at]: JSON.stringify({ id: 'orders', version, minKit }) })
+const declaring = (kit: string, version = '1.0.2', at = PACKAGE_MANIFEST) =>
+  fakeMirror({ [at]: JSON.stringify({ id: 'orders', version, kit }) })
 
-/** A plugin still on the OLD shape: a `requires.kit` RANGE and no floor. */
-const legacyDeclaring = (requiresKit: string, version = '1.0.2') =>
-  fakeMirror({
-    [PLUGIN_MANIFEST]: JSON.stringify({ id: 'orders', version, requires: { kit: requiresKit } }),
-  })
+/** A plugin built for a kit before 1.0: a `minKit` floor, in `rocketflare-plugin.json`. */
+const floorDeclaring = (minKit: string, version = '1.0.2') =>
+  fakeMirror({ [PLUGIN_MANIFEST]: JSON.stringify({ id: 'orders', version, minKit }) })
 
 /** A manifest recording `orders` as installed at an OLDER version than the pin. */
-const withInstalled = (minKit: string | null, version = '0.9.0') =>
+const withInstalled = (kit: string | null, version = '0.9.0') =>
   ({
     surfaces: [
-      { id: 'orders', kind: 'plugin', source: { repo: REPO, version }, minKit, requires: {} },
+      { id: 'orders', kind: 'plugin', source: { repo: REPO, version }, kit, requires: {} },
     ],
   }) as unknown as Manifest
 
@@ -98,55 +99,48 @@ const never = () => {
 }
 
 describe('resolveDefaultPlugin', () => {
-  it('reads minKit out of the mirror for a plugin that is NOT installed', () => {
-    // The whole bug: nothing is installed here, and the answer is still the plugin's own.
+  it('reads the kit range out of the mirror for a plugin that is NOT installed', () => {
+    // Nothing is installed here, and the answer is still the plugin's own.
     const resolved = resolveDefaultPlugin(entry(), {
       manifest: null,
-      openMirror: () => declaring('0.7.0'),
+      openMirror: () => declaring('>=1.0.0 <2'),
       lsRemote: never,
     })
-    expect(resolved).toEqual({ ok: true, minKit: '0.7.0', legacyRange: null, version: '1.0.2' })
+    expect(resolved).toEqual({ ok: true, kit: '>=1.0.0 <2', minKit: null, version: '1.0.2' })
   })
 
-  it('carries a requires.kit RANGE out as legacyRange, and never as a floor', () => {
-    // The old shape is not "no floor": the caller names the field and its replacement, which it
-    // can only do if the range reaches it. Nothing here reads it as a version bound.
+  it('carries a pre-1.0 minKit floor out, so the caller names the field to change', () => {
     const resolved = resolveDefaultPlugin(entry(), {
       manifest: null,
-      openMirror: () => legacyDeclaring('>=0.6.0 <1.0.0'),
+      openMirror: () => floorDeclaring('0.8.0'),
       lsRemote: never,
     })
-    expect(resolved).toEqual({
-      ok: true,
-      minKit: null,
-      legacyRange: '>=0.6.0 <1.0.0',
-      version: '1.0.2',
-    })
+    expect(resolved).toEqual({ ok: true, kit: null, minKit: '0.8.0', version: '1.0.2' })
     const entries = defaultPluginEntries({
       defaultPlugins: [{ id: 'orders', repo: REPO, ref: '1.0.2' }],
     } as unknown as Manifest)
-    expect(defaultPluginProblems(entries, '0.7.0', () => resolved)[0]).toMatch(
-      /declares requires\.kit.*"minKit"/
-    )
+    expect(
+      defaultPluginProblems(entries, '1.0.0', () => resolved, { admits: kitRangeAdmits })[0]
+    ).toMatch(/declares minKit '0\.8\.0'.*"kit" range/)
   })
 
   it('so `kit:release` passes its own gate without --skip-plugin-check', () => {
-    // End to end over the pure half: entries → resolver → problems. This is what was impossible.
+    // End to end over the pure half: entries → resolver → problems.
     const entries = defaultPluginEntries({
       defaultPlugins: [{ id: 'orders', repo: REPO, ref: '1.0.2' }],
     } as unknown as Manifest)
     const resolve = (e: DefaultPluginEntry) =>
-      resolveDefaultPlugin(e, { openMirror: () => declaring('0.7.0'), lsRemote: never })
-    expect(defaultPluginProblems(entries, '0.7.0', resolve)).toEqual([])
-    // …and still refuses a version below the plugin's floor, which is the point of checking.
-    expect(defaultPluginProblems(entries, '0.6.0', resolve)[0]).toMatch(
-      /needs kit 0\.7\.0 or newer/
+      resolveDefaultPlugin(e, { openMirror: () => declaring('>=1.0.0 <2'), lsRemote: never })
+    expect(defaultPluginProblems(entries, '1.0.0', resolve, { admits: kitRangeAdmits })).toEqual([])
+    // …and still refuses a version outside the plugin's range, which is the point of checking.
+    expect(defaultPluginProblems(entries, '2.0.0', resolve, { admits: kitRangeAdmits })[0]).toMatch(
+      /does not admit this release, 2\.0\.0/
     )
   })
 
   it('reads the manifest from inside a subdirectory when the entry names one', () => {
     const resolved = resolveDefaultPlugin(entry({ subdir: 'packages/orders/' }), {
-      openMirror: () => declaring('0.7.0', '2.0.0', `packages/orders/${PLUGIN_MANIFEST}`),
+      openMirror: () => declaring('>=1.0.0', '2.0.0', `packages/orders/${PACKAGE_MANIFEST}`),
       lsRemote: never,
     })
     expect(resolved).toMatchObject({ ok: true, version: '2.0.0' })
@@ -154,24 +148,24 @@ describe('resolveDefaultPlugin', () => {
 
   it('falls back to the newest tag when the entry pins no ref', () => {
     const resolved = resolveDefaultPlugin(entry({ ref: null }), {
-      openMirror: () => declaring('0.6.0'),
+      openMirror: () => declaring('>=1.0.0'),
       lsRemote: never,
     })
-    expect(resolved).toMatchObject({ ok: true, minKit: '0.6.0' })
+    expect(resolved).toMatchObject({ ok: true, kit: '>=1.0.0' })
   })
 
   it('resolves per-plugin tags (#181) beside lockstep ones, either way it is pinned', () => {
-    const at = (ref: string, version: string, minKit: string) => ({
-      [`${ref}:${PLUGIN_MANIFEST}`]: JSON.stringify({ id: 'orders', version, minKit }),
+    const at = (ref: string, version: string, kit: string) => ({
+      [`${ref}:${PACKAGE_MANIFEST}`]: JSON.stringify({ id: 'orders', version, kit }),
     })
     const mirror = fakeMirror(
-      { ...at('1.0.2', '1.0.2', '0.5.0'), ...at('orders-v1.1.0', '1.1.0', '0.6.0') },
+      { ...at('1.0.2', '1.0.2', '>=1.0.0'), ...at('orders-v1.1.0', '1.1.0', '>=1.1.0') },
       { refs: ['1.0.2', 'orders-v1.1.0', 'other-v9.0.0'] }
     )
     const resolve = (over: Partial<DefaultPluginEntry>) =>
       resolveDefaultPlugin(entry(over), { openMirror: () => mirror, lsRemote: never })
     // No pin: the newest release of EITHER form, and never another plugin's tag.
-    expect(resolve({ ref: null })).toMatchObject({ ok: true, version: '1.1.0', minKit: '0.6.0' })
+    expect(resolve({ ref: null })).toMatchObject({ ok: true, version: '1.1.0', kit: '>=1.1.0' })
     // The per-plugin tag pinned as itself, or as its bare version.
     expect(resolve({ ref: 'orders-v1.1.0' })).toMatchObject({ version: '1.1.0' })
     expect(resolve({ ref: '1.1.0' })).toMatchObject({ version: '1.1.0' })
@@ -191,16 +185,16 @@ describe('resolveDefaultPlugin', () => {
   it('falls back to the installed surface when the ref carries no manifest', () => {
     // An older plugin release may predate the file; that is a missing answer, not a broken plugin.
     const resolved = resolveDefaultPlugin(entry(), {
-      manifest: withInstalled('0.5.0'),
+      manifest: withInstalled('>=1.0.0'),
       openMirror: () => fakeMirror({}),
       lsRemote: never,
     })
-    expect(resolved).toEqual({ ok: true, minKit: '0.5.0', legacyRange: null, version: '0.9.0' })
+    expect(resolved).toEqual({ ok: true, kit: '>=1.0.0', minKit: null, version: '0.9.0' })
   })
 
   it('refuses a manifest that is not JSON — that IS a broken plugin', () => {
     const resolved = resolveDefaultPlugin(entry(), {
-      openMirror: () => fakeMirror({ [PLUGIN_MANIFEST]: '{ not json' }),
+      openMirror: () => fakeMirror({ [PACKAGE_MANIFEST]: '{ not json' }),
       lsRemote: never,
     })
     expect(resolved.ok).toBe(false)
@@ -214,11 +208,11 @@ describe('resolveDefaultPlugin', () => {
     }
     expect(
       resolveDefaultPlugin(entry(), {
-        manifest: withInstalled('0.5.0'),
+        manifest: withInstalled('>=1.0.0'),
         openMirror: unreachable,
         lsRemote: () => true,
       })
-    ).toEqual({ ok: true, minKit: '0.5.0', legacyRange: null, version: '0.9.0' })
+    ).toEqual({ ok: true, kit: '>=1.0.0', minKit: null, version: '0.9.0' })
     // With nothing installed either, the floor is honestly unknown — and the CALLER reports that.
     expect(
       resolveDefaultPlugin(entry(), {
@@ -226,7 +220,7 @@ describe('resolveDefaultPlugin', () => {
         openMirror: unreachable,
         lsRemote: () => true,
       })
-    ).toEqual({ ok: true, minKit: null, legacyRange: null, version: null })
+    ).toEqual({ ok: true, kit: null, minKit: null, version: null })
     expect(
       resolveDefaultPlugin(entry(), { openMirror: unreachable, lsRemote: () => false }).ok
     ).toBe(false)
@@ -377,6 +371,26 @@ describe('releaseContext across repository shapes', () => {
       expect(ctx.versionFiles?.map(v => v.file)).toEqual([
         `plugins/analytics/${PLUGIN_MANIFEST}`,
         `plugins/billing/${PLUGIN_MANIFEST}`,
+        'package.json',
+      ])
+    })
+
+    it('stamps a plugin PACKAGE: its plugin.json and the package.json beside it', () => {
+      const root = repo({
+        'package.json': pkg(),
+        'CHANGELOG.md': '# Changelog\n',
+        [`plugins/analytics/${PACKAGE_MANIFEST}`]: pluginManifest('analytics', '1.0.2'),
+        'plugins/analytics/package.json': pkg(),
+        [`plugins/billing/${PACKAGE_MANIFEST}`]: pluginManifest('billing', '1.0.2'),
+        'plugins/billing/package.json': pkg(),
+      })
+      const ctx = releaseContext(join(root, 'plugins/analytics'), { repoRoot: root })
+      expect(ctx).toMatchObject({ kind: 'plugin', id: 'analytics' })
+      expect(ctx.versionFiles?.map(v => v.file)).toEqual([
+        `plugins/analytics/${PACKAGE_MANIFEST}`,
+        'plugins/analytics/package.json',
+        `plugins/billing/${PACKAGE_MANIFEST}`,
+        'plugins/billing/package.json',
         'package.json',
       ])
     })

@@ -2,6 +2,9 @@
  * `example_sales_leads` — the sales domain's tool on every surface: one lead, or the newest few.
  * Read-only. The qualify agent calls it in the same run as `example-hr`'s availability tool.
  */
+
+import type { Tool, ToolCtx } from '@rocketflare/kit-sdk/ai'
+import { defineTool } from '@rocketflare/kit-sdk/ai'
 import {
   EXAMPLE_LEAD_SUBJECT,
   EXAMPLE_SALES_FLAG,
@@ -10,8 +13,6 @@ import {
   leadCardSchema,
 } from '@rocketflare/shared/example-sales/index'
 import { z } from 'zod'
-import type { Tool, ToolCtx } from '@/plugins/api'
-import { defineTool } from '@/plugins/api'
 import { getLead, listLeads } from './leads'
 
 export const leadsInputSchema = z.object({

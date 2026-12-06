@@ -204,7 +204,7 @@ export interface ServerPlugin<S extends SharedPlugin = SharedPlugin> {
   prompts?: { [K in PromptKeyOf<S> & string]: PromptDefinition }
   /**
    * Tools added beside the built-in knowledge tools, on every surface each tool names
-   * (`surfaces`: chat, agents, the MCP server; absent = all — `defineTool` in `@/plugins/api`).
+   * (`surfaces`: chat, agents, the MCP server; absent = all — `defineTool` in `@rocketflare/kit-sdk/ai`).
    * Bound to the caller's access scope, so a plugin tool reads what its REQUESTER may read and
    * nothing more. May be async, and may return `[]` — that is how a tool is offered only to the
    * tenants that turned it on (read the plugin's own settings row for `ctx.scope.tenantId`). A
@@ -283,7 +283,7 @@ export interface ServerPlugin<S extends SharedPlugin = SharedPlugin> {
    * other, a duplicate, and a `maxBytes` that is not a positive integer): the host checks its
    * required `permission`, presigns the `PUT`, enforces `maxBytes` / `contentTypes` and the key
    * rule (under `tenants/<tenantId>/<id>/`, naming the upload id), and calls `prepare` before and
-   * `confirm` after the bytes arrive (`@/plugins/api` `PluginUploadTarget`). Its own bucket needs
+   * `confirm` after the bytes arrive (`@rocketflare/kit-sdk/uploads` `PluginUploadTarget`). Its own bucket needs
    * its binding in BOTH tomls and in the R2 API token's scope; omitted, it is `FILES`.
    */
   uploadTargets?: readonly PluginUploadTarget[]
@@ -507,7 +507,7 @@ export interface UiPlugin<S extends SharedPlugin = SharedPlugin> {
   /**
    * Cross-plugin registries for the browser, the UI twin of `ServerPlugin.extensions`: another
    * plugin reads every installed plugin's entries under a key with `uiExtensions(key)` (from
-   * `@/plugins/api/ui`) and narrows them with its own schema. Keys are the OWNING plugin's
+   * `@rocketflare/kit-sdk/ui-kit`) and narrows them with its own schema. Keys are the OWNING plugin's
    * (`global-search.commands`), so a contributor names it without importing that plugin. This
    * object ships in the main bundle: plain data only, never a component.
    */

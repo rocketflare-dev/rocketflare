@@ -158,35 +158,10 @@ export type {
 export type { EgressGuard } from '@rocketflare/kit-ai/tool-loop/internal/egress-guard'
 /**
  * What a unit's `tools(ctx)` builder is handed: the runtime's tool context, as the plugin surface
- * publishes it. Every context the kit builds carries `platform`; a plugin that assembles one by
- * hand (a test calling its own builder) may leave it out, and `toolCtx` from `@/plugins/api` then
- * supplies the app's.
+ * publishes it. Every context the kit builds carries `platform`, `units` and `contracts`; a test
+ * builds one with `makeAgentToolContext` (`@testkit/unit`).
  */
-export type AgentToolContext = Omit<CoreAgentToolContext, 'platform' | 'units' | 'contracts'> & {
-  /**
-   * What the kit's tools run on. Always present on a context the kit built.
-   *
-   * @deprecated No replacement: optional only so a hand-built context without it still compiles;
-   * pass it (the testkit's `makeToolCtx` does). It becomes required with the plugin majors.
-   */
-  platform?: CoreAgentToolContext['platform']
-  /**
-   * The app's units. Always present on a context the kit built.
-   *
-   * @deprecated No replacement: optional only so a hand-built context without it still compiles;
-   * `toolCtx` from `@/plugins/api` then supplies the app's. It becomes required with the plugin
-   * majors.
-   */
-  units?: CoreAgentToolContext['units']
-  /**
-   * The app's contracts. Always present on a context the kit built.
-   *
-   * @deprecated No replacement: optional only so a hand-built context without it still compiles;
-   * `toolCtx` from `@/plugins/api` then supplies the app's. It becomes required with the plugin
-   * majors.
-   */
-  contracts?: CoreAgentToolContext['contracts']
-}
+export type AgentToolContext = CoreAgentToolContext
 export type { ToolRequester } from '@rocketflare/kit-core/permissions/internal/member-ability'
 /** One agent an event can start, as an agent picker lists it (`listBindableAgents`). */
 export type { BindableAgent }
@@ -272,12 +247,8 @@ export interface ToolCtx {
    * requester while they still hold access, else its unit's system actor). Pass it on to what
    * records (`recordActivityAs`) or reads as the caller (`searchKnowledgeAs`). Read it; never build
    * one.
-   *
-   * @deprecated No replacement: optional only so a context a plugin assembles by hand (a test's)
-   * still compiles; every context the kit builds carries it (the public actor stands in for a
-   * hand-built one that names nobody). It becomes required with the plugin majors.
    */
-  actor?: Actor
+  actor: Actor
 }
 
 /** One lazy read, shared by every call of the returned function. */
@@ -289,28 +260,8 @@ function once<T>(read: () => Promise<T>): () => Promise<T> {
   }
 }
 
-/**
- * The context with its host parts, or a throw naming the fix: a context the kit builds always
- * carries them, and a test builds one with `makeAgentToolContext` (`@testkit/unit`).
- */
-function hosted(ctx: AgentToolContext): CoreAgentToolContext {
-  const { platform, units, contracts } = ctx
-  if (!platform || !units || !contracts) {
-    throw new Error(
-      'toolCtx: this tool context carries no platform, units or contracts. The kit builds every ' +
-        'tool context with them; a test builds one with makeAgentToolContext (@testkit/unit).'
-    )
-  }
-  return { ...ctx, platform, units, contracts }
-}
-
-/**
- * Adapt the runtime's tool context. The only place a plugin's tools name a core internal. The
- * context must carry its `platform`, `units` and `contracts`, as every context the kit builds
- * does (and the testkit's `makeAgentToolContext`); one without them is refused.
- */
-export function toolCtx(raw: AgentToolContext): ToolCtx {
-  const ctx = hosted(raw)
+/** Adapt the runtime's tool context. The only place a plugin's tools name a core internal. */
+export function toolCtx(ctx: AgentToolContext): ToolCtx {
   return {
     db: ctx.db,
     config: ctx.cfg,
@@ -408,12 +359,8 @@ export interface AgentCtx<Input = unknown> {
   /**
    * Who the run acts as: the person who asked while they still hold access, else its unit's
    * system actor. Read it; never build one.
-   *
-   * @deprecated No replacement: optional only so a context a plugin assembles by hand (a test's)
-   * still compiles; every context the kit builds carries it (the public actor stands in for a
-   * hand-built one that names nobody). It becomes required with the plugin majors.
    */
-  actor?: Actor
+  actor: Actor
   /**
    * The record the run is about (`{ type, id }`), named when it was started; null for none. The
    * kit nudges it on each state change of the run, to the people who may see the run.
@@ -540,7 +487,7 @@ interface AgentCtxOptions {
 /**
  * The kit's judgement of a tool loop run outside the agent runtime (a test calling an agent's
  * `run` itself): the same rules a run's admission applies, over the agents in the context's units.
- * Loaded at call time, as `@/plugins/api` always loaded it: the governance module reads the agent
+ * Loaded at call time, as the SDK always loaded it: the governance module reads the agent
  * registry, which must stay off this module's load path.
  */
 async function admitOutsideRuntime<Input>(ctx: AgentContext<Input>): Promise<ToolLoopAdmission> {
@@ -643,7 +590,7 @@ export async function chatModelAvailable(
 }
 
 /**
- * What the app's deprecated `chatModelAvailable` (`@/plugins/api`) reads of its context: its own
+ * What `chatModelAvailable` reads of its context: its own
  * `platform` when the kit built it, the app's in its place when a plugin assembled it by hand. The
  * form here takes a context that carries `platform`.
  */

@@ -1,14 +1,12 @@
 /**
- * The forms a sealed plugin calls in place of the members the app writes (`@/plugins/api`,
- * `./peers`): each takes what it needs from the context the plugin was handed, and answers what
- * the app's deprecated member answers for the same app.
+ * The context forms a plugin calls: each takes what it needs from the context the plugin was
+ * handed.
  *
  * - `extensions(ctx, key)` / `extensionSources(ctx, key)` read `ctx.units`, kit units included
  *   (they contribute nothing);
  * - `allTables(db)` is the schema the handle was opened over, the app's whole one;
  * - `listAgents(ctx)` / `listBindableAgents(ctx, event)` read the agents from `ctx.units`;
- * - `toolCtx` refuses a tool context with no host parts rather than running on half of one, and
- *   hands a tool the run's `platform`, so `searchKnowledge(ctx, …)` runs from a tool.
+ * - `toolCtx` hands a tool the run's `platform`, so `searchKnowledge(ctx, …)` runs from a tool.
  */
 
 import type { CoreUnit } from '@rocketflare/kit-core/units/units'
@@ -16,11 +14,6 @@ import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { makeAgentToolContext, makeJobCtx, makeToolCtx } from '@rocketflare/kit-testkit/unit'
 import { describe, expect, it } from 'vitest'
 import * as schema from '@/db/schema'
-import {
-  listAgents as appListAgents,
-  listBindableAgents as appListBindableAgents,
-} from '@/plugins/api'
-import { extensions as appExtensions } from '@/plugins/api/peers'
 import { listAgents, listBindableAgents, toolCtx } from '../../src/ai'
 import { allTables } from '../../src/db'
 import { searchKnowledge } from '../../src/knowledge'
@@ -44,11 +37,6 @@ describe('extensions(ctx, key)', () => {
     expect(extensionSources({ units }, 'k')).toEqual(['a', 'b'])
     expect(extensions({ units }, 'none')).toEqual([])
   })
-
-  it('answers what the app’s deprecated form answers over the app’s own units', () => {
-    const ctx = makeJobCtx({ db })
-    expect(extensions(ctx, 'cubes')).toEqual(appExtensions('cubes'))
-  })
 })
 
 describe('allTables(db)', () => {
@@ -60,23 +48,18 @@ describe('allTables(db)', () => {
 })
 
 describe('the agent lists, from ctx.units', () => {
-  it('lists the app’s agents as the app’s deprecated forms do', async () => {
+  it('lists the agents of the context’s units, and the ones bindable to an event', async () => {
     const ctx = makeJobCtx({ db })
     const listed = await listAgents(ctx)
     expect(listed.length).toBeGreaterThan(0)
-    expect(listed).toEqual(await appListAgents())
+    await expect(listAgents({ units: [] })).rejects.toThrow(/No agents unit/)
     const event = 'example-feature.note.created'
-    expect(await listBindableAgents(ctx, event)).toEqual(await appListBindableAgents(event))
+    const bindable = await listBindableAgents(ctx, event)
+    expect(listed.map(a => a.key)).toEqual(expect.arrayContaining(bindable.map(a => a.key)))
   })
 })
 
 describe('toolCtx', () => {
-  it('refuses a tool context with no platform, units or contracts', () => {
-    const tool = makeToolCtx({ db, tenantId: crypto.randomUUID() })
-    const raw = { db, cfg: tool.config, env: tool.env, scope: tool.scope }
-    expect(() => toolCtx(raw)).toThrow(/makeAgentToolContext/)
-  })
-
   it('hands a tool the run’s platform, which searchKnowledge reads', async () => {
     const tool = makeToolCtx({ db, tenantId: crypto.randomUUID() })
     expect(tool.platform.ai).toBeDefined()

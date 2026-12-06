@@ -1201,8 +1201,8 @@
   },
   {
     "from": "apps/web/tests/api/mcp-plugin-tools.test.ts",
-    "to": "packages/kit-mcp/tests/api/mcp-plugin-tools.test.ts",
-    "home": "kit-mcp",
+    "to": "packages/kit-sdk/tests/api/mcp-plugin-tools.test.ts",
+    "home": "kit-sdk",
     "kind": "host",
     "rule": "named",
     "reason": "a plugin's tools over MCP"

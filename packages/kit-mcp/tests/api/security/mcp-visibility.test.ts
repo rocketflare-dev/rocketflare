@@ -12,6 +12,7 @@ import { CORE_TOOL_NAMES, toolsFor } from '@rocketflare/kit-ai/knowledge/tools'
 import { documents } from '@rocketflare/kit-ai/schema'
 import { setTenantOverride } from '@rocketflare/kit-core/features/internal/features'
 import { accessScopeForUser } from '@rocketflare/kit-core/permissions/internal/access'
+import { PUBLIC_ACTOR } from '@rocketflare/kit-core/permissions/internal/actor'
 import { stubs } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
   createTestSession,
@@ -108,6 +109,7 @@ async function ingest(
 /** The same tool, as the same person, the way chat builds it. */
 async function inChat(who: Reader, name: string, args: unknown): Promise<unknown> {
   const tools = await toolsFor('chat', {
+    actor: PUBLIC_ACTOR,
     units: testHost.units,
     contracts: testHost.contracts,
     db,

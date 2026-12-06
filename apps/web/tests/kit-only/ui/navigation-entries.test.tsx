@@ -7,14 +7,24 @@ import { BeakerIcon } from '@heroicons/react/24/outline'
 import type { AnyUiPlugin } from '@rocketflare/kit-sdk/plugin-types'
 import type { NavGuard } from '@rocketflare/kit-ui/hooks/useNavGuard'
 import {
+  type NavigationChecks,
   type NavigationEntry,
+  type NavigationUnit,
+  navigationEntries as navigationEntriesOf,
   useNavigationEntries,
 } from '@rocketflare/kit-ui/hooks/useNavigationEntries'
 import { screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-// The published pure list: the kit's entries from the app's assembly, as a plugin calls it.
-import { navigationEntries } from '@/plugins/api/ui'
+import { kitUi } from '@/ui/kit'
 import { makeSession, makeTenant, renderWithProviders } from '../../ui/helpers/renderWithProviders'
+
+/** The pure list over the app's assembly (its nav, quick links and settings). */
+const navigationEntries = (units: readonly NavigationUnit[], checks: NavigationChecks) =>
+  navigationEntriesOf(units, checks, {
+    nav: kitUi.appNav,
+    quickLinks: kitUi.quickLinks,
+    settings: kitUi.settings,
+  })
 
 const LAB_GUARD: NavGuard = { action: 'read', subject: 'Lab' }
 

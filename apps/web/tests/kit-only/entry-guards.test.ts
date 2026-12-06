@@ -57,7 +57,6 @@ describe('the entry guard', () => {
 describe('each kit script started through a symlinked path does its work', () => {
   it.each([
     ['scripts/default-plugins.mjs', ['--help'], 0, /usage: node scripts\/default-plugins\.mjs/],
-    ['scripts/plugin-api-range.mjs', ['--help'], 2, /usage: node scripts\/plugin-api-range\.mjs/],
     ['scripts/plugin-matrix.mjs', ['--help'], 2, /usage: node scripts\/plugin-matrix\.mjs/],
     ['scripts/release.mjs', ['--help'], 0, /usage: node scripts\/release\.mjs/],
     ['scripts/replant.mjs', ['--help'], 0, /usage: node scripts\/replant\.mjs/],

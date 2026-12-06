@@ -1,7 +1,8 @@
 /** The domain's queries — private; another domain would reach leads through a `public.ts`. */
+
+import type { Database } from '@rocketflare/kit-sdk/types'
 import type { CreateLead, LeadListQuery, LeadStatus } from '@rocketflare/shared/example-sales/index'
 import { and, desc, eq, ne } from 'drizzle-orm'
-import type { Database } from '@/plugins/api'
 import { exampleLeads, type LeadRow } from '../db/schema'
 
 export async function listLeads(

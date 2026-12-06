@@ -10,18 +10,16 @@ name: Plugin CI
 #     ci:
 #       uses: rocketflare-dev/rocketflare/.github/workflows/plugin-ci.yml@main
 #
-# and it: reads the plugin's declared `minKit`, pairs it with the newest kit release, and for each
-# of those two clones that kit, installs the plugin into it from this checkout — after the plugins
-# its `requires.plugins` names, resolved by id from the same checkout — generates and applies the
-# migrations the host owns, and runs the full gate. The floor is the HIGHEST `minKit` across the
-# plugin and those requirements.
+# and it: reads the plugin's declared `kit` range (`plugin.json`), finds the oldest and the newest
+# kit release inside it, and for each of those two clones that kit, installs the plugin into it
+# from this checkout — after the plugins its `requires.plugins` names, resolved by id from the same
+# checkout — generates and applies the migrations the host owns, and runs the full gate. The
+# releases considered are the ones inside EVERY range: the plugin's and its requirements'.
 #
-# **Two ends, not a midpoint, and they are no longer a range.** A plugin declares `minKit` — one
-# bare `X.Y.Z`, a floor with no ceiling — so the floor is that version and the ceiling is whatever
-# the kit has most recently released. Those are the two that matter: the oldest kit an adopter may
-# still be on, and the newest the kit has moved to. A plugin that passes at both and fails in
-# between is a possibility nobody has ever reported, and a matrix of every release is a cost paid
-# on every push.
+# **Two ends, not a midpoint.** The oldest release in the range is the oldest kit an adopter may
+# still be on, and the newest is where the kit has moved to. A plugin that passes at both and fails
+# in between is a possibility nobody has ever reported, and a matrix of every release is a cost
+# paid on every push.
 #
 # It never publishes, never deploys and never pushes: it clones the kit into a scratch directory
 # and throws it away.
@@ -36,10 +34,10 @@ on:
       kit_ref:
         description: >-
           A kit BRANCH or tag to prove against, instead of deriving the floor and the ceiling from
-          the plugin's `minKit`. This is what makes a coordinated change verifiable rather than
-          hopeful: a plugin cannot declare `minKit: 0.8.0` before 0.8.0 exists, so without this the
-          two repos can only be cross-tested after one of them has already released. A ref given
-          here is used verbatim and `minKit` is NOT consulted — a branch has no version to compare.
+          the plugin's `kit` range. This is what makes a coordinated change verifiable rather than
+          hopeful: a range naming a release that does not exist yet admits nothing, so without this
+          the two repos can only be cross-tested after one of them has already released. A ref given
+          here is used verbatim and the range is NOT consulted — a branch has no version to compare.
         type: string
         default: ""
       plugin_subdir:
@@ -50,7 +48,7 @@ on:
         description: >-
           A JSON array of plugin directories, for a repository holding several
           (`'["plugins/analytics","plugins/approvals"]'`). One CI run then proves every plugin
-          against the kit versions ITS OWN `minKit` names, instead of N repositories each running
+          against the kit versions ITS OWN `kit` range admits, instead of N repositories each running
           their own. Overrides `plugin_subdir` when set.
         type: string
         default: ""
@@ -77,10 +75,11 @@ jobs:
       # `scripts/lib/upgrade-lib.mjs` — which meant this file, called as `@main`, depended on the
       # shape of a RELEASED tag's tooling. That asymmetry is what forced every workaround below it.
       #
-      # **And it compares no versions.** With ranges gone, the only ordering question left is
-      # "which tag is newest", which `sort -V` answers in the shell below. This repository already
-      # carries several private semver comparators, and a fifth one copied into a workflow is the
-      # exact defect this change exists to remove. What is left in JS is exact string work.
+      # **And it carries no version comparator of its own.** "Which tag is newest" is `sort -V` in
+      # the shell below; "which tags does this range admit" is the `semver` package's own CLI,
+      # pinned (`SEMVER_CMD` overrides it, for the kit's offline test). The kit reads a subset of
+      # semver's range grammar, so the two agree on every range `pnpm plugin check` accepts. A
+      # comparator copied into a workflow is the defect this avoids.
       #
       # The script goes to a FILE beside the checkout rather than `node -e "..."`. Two reasons, and
       # the second is a trap: inside a double-quoted shell string every backtick and `${` in the JS
@@ -110,13 +109,12 @@ jobs:
           export KIT_CEILING
           echo "newest kit release: ${KIT_CEILING:-<none>}"
           cat > resolve.mjs <<'RESOLVE'
+          import { execFileSync } from 'node:child_process'
           import { appendFileSync, existsSync, readdirSync, readFileSync } from 'node:fs'
 
-          // **No version comparison happens in this file.** The ORDER was decided by `sort -V` in
-          // the step above, so the newest tag arrives ready-made as KIT_CEILING and everything here
-          // is exact string work: `releasedTags.includes(...)` is the `grep -Fx` of the shell
-          // version, the dedup is `===`, and the HIGHEST of several floors is the one latest in that
-          // already-sorted list — an index, not a parse. Nothing here parses a version number.
+          // **No version is parsed in this file.** The ORDER was decided by `sort -V` in the step
+          // above; which released tags a range admits is the `semver` CLI's answer (`-r <range>
+          // <versions…>` prints the ones inside, exit 1 for none). Everything else is string work.
           const fail = message => {
             process.stderr.write(`::error::${message}\n`)
             process.exit(1)
@@ -134,6 +132,22 @@ jobs:
             .map(line => line.trim())
             .filter(Boolean)
           const ceiling = process.env.KIT_CEILING ?? ''
+          const SEMVER = process.env.SEMVER_CMD
+            ? JSON.parse(process.env.SEMVER_CMD)
+            : ['npx', '--yes', 'semver@7.7.2']
+          // The released tags inside `range`, oldest first; none for a range that admits none.
+          const admitted = range => {
+            try {
+              const out = execFileSync(SEMVER[0], [...SEMVER.slice(1), '-r', range, ...releasedTags], {
+                encoding: 'utf8',
+                stdio: ['ignore', 'pipe', 'ignore'],
+              })
+              const inside = new Set(out.split('\n').map(line => line.trim()))
+              return releasedTags.filter(tag => inside.has(tag))
+            } catch {
+              return []
+            }
+          }
 
           // Parsed inside a try: a manifest with a trailing comma used to throw a raw stack whose
           // top frame is this workflow, naming neither the file nor the plugin.
@@ -145,12 +159,9 @@ jobs:
             }
           }
 
-          // A plugin PACKAGE keeps its manifest in `plugin.json` beside its `package.json`; a tree
-          // plugin in `rocketflare-plugin.json`. One lookup, so both shapes resolve alike.
-          const manifestIn = dir =>
-            existsSync(`${dir}/plugin.json`) && existsSync(`${dir}/package.json`)
-              ? `${dir}/plugin.json`
-              : `${dir}/rocketflare-plugin.json`
+          // A plugin is a PACKAGE: its manifest is `plugin.json` beside its `package.json`.
+          const manifestIn = dir => `${dir}/plugin.json`
+          const isPlugin = dir => existsSync(`${dir}/plugin.json`) && existsSync(`${dir}/package.json`)
 
           // **Every plugin in this checkout, by id** — the pool a `requires.plugins` entry resolves
           // against. A required plugin is proved from the SAME commit as the plugin that needs it,
@@ -161,7 +172,7 @@ jobs:
             for (const entry of readdirSync(dir, { withFileTypes: true })) {
               if (!entry.isDirectory() || entry.name === 'node_modules' || entry.name.startsWith('.')) continue
               const sub = `${dir}/${entry.name}`
-              if (existsSync(manifestIn(sub))) {
+              if (isPlugin(sub)) {
                 const manifest = readManifest(manifestIn(sub))
                 const subdir = sub.slice('plugin/'.length)
                 if (manifest.id && byId.has(manifest.id)) {
@@ -202,9 +213,15 @@ jobs:
           const ref = process.env.KIT_REF
           const pairs = []
           for (const subdir of subdirs) {
-            const manifestPath = manifestIn(['plugin', subdir].filter(Boolean).join('/'))
-            if (!existsSync(manifestPath)) {
-              fail(`no plugin.json or rocketflare-plugin.json at '${manifestPath}' — check plugin_subdir(s)`)
+            const dir = ['plugin', subdir].filter(Boolean).join('/')
+            const manifestPath = manifestIn(dir)
+            if (!isPlugin(dir)) {
+              const tree = existsSync(`${dir}/rocketflare-plugin.json`)
+              fail(
+                tree
+                  ? `'${dir}' is a tree plugin (rocketflare-plugin.json): kit 1.0 installs packages only — run \`pnpm plugin convert\` in a kit checkout`
+                  : `no plugin.json beside a package.json at '${dir}' — check plugin_subdir(s)`
+              )
             }
             const manifest = readManifest(manifestPath)
             const label = manifest.id ?? subdir ?? 'plugin'
@@ -220,38 +237,39 @@ jobs:
             // An explicit ref wins and is used verbatim: it is usually a branch, which has no
             // version, so there is nothing to match a floor against.
             if (ref) {
-              console.log(`${label}: kit_ref '${ref}' (minKit not consulted)`)
+              console.log(`${label}: kit_ref '${ref}' (the kit range not consulted)`)
               pairs.push({ kit: ref, plugin: subdir ?? '', deps: depSubdirs, label })
               continue
             }
 
-            // `minKit` is a TOP-LEVEL manifest key, sibling to id/version/repo, and it is read in
-            // exactly ONE spelling: one written in the wrong place must fail loudly here rather
-            // than be quietly accepted, which is what a fallback would do.
             if (!ceiling) {
               fail(`${label}: the kit repository has no X.Y.Z release tags, so there is no version to prove against`)
             }
-            // The floor is the HIGHEST `minKit` across the plugin and everything it installs: a kit
-            // too old for a dependency cannot host the plugin either, whatever the plugin says.
-            let floor = null
+            // The releases inside EVERY range: the plugin's and those of everything it installs. A
+            // kit a dependency does not admit cannot host the plugin either, whatever the plugin says.
+            let inside = releasedTags
             for (const { id, manifest: m } of [{ id: label, manifest }, ...deps]) {
-              const own = m.minKit
-              if (!own) {
-                fail(`${id}: declares no minKit — add a top-level "minKit": "0.7.0" naming the oldest kit release this plugin supports`)
+              if (typeof m.kit !== 'string' || m.kit.trim() === '') {
+                fail(
+                  m.minKit
+                    ? `${id}: declares minKit '${m.minKit}' — kit 1.0 reads a top-level "kit" range instead (\`pnpm plugin export\` carries it over)`
+                    : `${id}: declares no kit range — add a top-level "kit": ">=1.0.0 <2" naming the kit releases this plugin supports`
+                )
               }
-              // Exact membership, never a comparison — which is why ONE message covers both ways of
-              // arriving here: a floor naming a version that was never released, and a floor still
-              // written as a range. Checked here rather than left to `git clone --branch`, which
-              // fails naming neither the plugin nor the field that was wrong.
-              if (!releasedTags.includes(own)) {
-                fail(`${id}: minKit '${own}' is not a released kit version (newest is ${ceiling}) — minKit is ONE bare X.Y.Z floor, not a range`)
+              const own = admitted(m.kit)
+              if (own.length === 0) {
+                fail(`${id}: kit range '${m.kit}' admits no released kit version (newest is ${ceiling})`)
               }
-              if (floor === null || releasedTags.indexOf(own) > releasedTags.indexOf(floor)) floor = own
+              inside = inside.filter(tag => own.includes(tag))
             }
-            // The floor and the ceiling: the oldest kit an adopter may still be on, and the newest
-            // the kit has reached. ONE entry when a plugin's floor is already the newest kit.
-            const kits = floor === ceiling ? [floor] : [floor, ceiling]
-            console.log(`${label}: minKit ${floor}, newest kit ${ceiling} -> ${kits.join(', ')}`)
+            if (inside.length === 0) {
+              fail(`${label}: no released kit is inside the range of the plugin and of every plugin it requires`)
+            }
+            // The oldest and the newest release inside: ONE entry when they are the same.
+            const floor = inside[0]
+            const top = inside.at(-1)
+            const kits = floor === top ? [floor] : [floor, top]
+            console.log(`${label}: kit releases ${floor} to ${top} -> ${kits.join(', ')}`)
             for (const kit of kits) pairs.push({ kit, plugin: subdir ?? '', deps: depSubdirs, label })
           }
           appendFileSync(process.env.GITHUB_OUTPUT, `pairs=${JSON.stringify(pairs)}\n`)
@@ -299,7 +317,7 @@ jobs:
           elif [ -f kit/scripts/plugin.mjs ]; then
             echo "KIT_PLUGIN=scripts/plugin.mjs" >> "$GITHUB_ENV"
           else
-            echo "::error::kit ${{ matrix.kit }} has no plugin tool — it predates plugins. Raise minKit."
+            echo "::error::kit ${{ matrix.kit }} has no plugin tool — it predates plugins. Raise the kit range."
             exit 1
           fi
       # The pnpm version comes from the KIT's `packageManager`, not from this repository — a plugin
@@ -337,23 +355,10 @@ jobs:
           # db:generate runs `dotenv -e .dev.vars`, so the file has to exist here as it does on a
           # laptop. Git-ignored, and it holds nothing secret: a throwaway local database URL.
           printf 'DATABASE_URL=postgresql://test:test@localhost:5433/rocketflare_test\n' > apps/web/.dev.vars
-          # A plugin package's manifest is `plugin.json` beside its `package.json`; a tree plugin's
-          # is `rocketflare-plugin.json`.
+          # A plugin package's manifest is `plugin.json` beside its `package.json` (the resolve job
+          # refused anything else).
           manifest_of() {
-            if [ -f "${1%/}/plugin.json" ] && [ -f "${1%/}/package.json" ]; then
-              echo "${1%/}/plugin.json"
-            else
-              echo "${1%/}/rocketflare-plugin.json"
-            fi
-          }
-          # `--local` records a TREE plugin in the git-ignored sidecar; a plugin package refuses it,
-          # since its record is `.rocketflare.json` and its lock row (written here, then staged).
-          local_flag() {
-            if [ -f "$GITHUB_WORKSPACE/plugin/${1%/}/plugin.json" ] && [ -f "$GITHUB_WORKSPACE/plugin/${1%/}/package.json" ]; then
-              :
-            else
-              echo --local
-            fi
+            echo "${1%/}/plugin.json"
           }
           id=$(node -p "require('$(manifest_of "$GITHUB_WORKSPACE/plugin/$PLUGIN_SUBDIR")').id")
           # Nothing edits the cloned kit before the FIRST install, so `pnpm plugin add`'s refusal of
@@ -375,12 +380,12 @@ jobs:
           dirty=()
           for dep in $PLUGIN_DEPS; do
             echo "installing required plugin $dep"
-            pnpm plugin add "$GITHUB_WORKSPACE/plugin" --apply $(local_flag "$dep") --subdir "$dep" "${dirty[@]}"
+            pnpm plugin add "$GITHUB_WORKSPACE/plugin" --apply --subdir "$dep" "${dirty[@]}"
             dirty=(--allow-dirty)
             dep_id=$(node -p "require('$(manifest_of "$GITHUB_WORKSPACE/plugin/$dep")').id")
             pnpm db:generate --name "plugin-$dep_id-ci"
           done
-          args=(add "$GITHUB_WORKSPACE/plugin" --apply $(local_flag "$PLUGIN_SUBDIR"))
+          args=(add "$GITHUB_WORKSPACE/plugin" --apply)
           if [ -n "$PLUGIN_SUBDIR" ]; then args+=(--subdir "$PLUGIN_SUBDIR"); fi
           pnpm plugin "${args[@]}" "${dirty[@]}"
           pnpm db:generate --name "plugin-$id-ci"
@@ -388,8 +393,7 @@ jobs:
           # folder is the kit's and `release.json` must describe the tree: `kit:verify --strict`, the
           # gate's first step, and kit-tools' own verify test fail on a plugin package it does not
           # list. In an app the lock row checks the package against its own manifest instead. Only a
-          # 1.0 kit installs a package, and only a 1.0 kit has the script: a released 0.x floor
-          # proving a tree plugin skips it.
+          # 1.0 kit installs a package, and only a 1.0 kit has the script.
           if node -e "process.exit(require('./package.json').scripts?.['kit:manifest'] ? 0 : 1)"; then
             pnpm kit:manifest
           fi
@@ -407,10 +411,10 @@ jobs:
       # The kit's own gate — including the plugin's tests, which vitest discovers under
       # `src/plugins/*/tests/{api,ui,config}` once the plugin is installed.
       #
-      # **A capability probe, per kit.** The ceiling is the newest kit, which has `pnpm gate`; the
-      # floor is whatever `minKit` names, which may predate it. So: a root `gate` script means the
+      # **A capability probe, per kit.** The ceiling is the newest kit in range, which has `pnpm
+      # gate`; the floor is the oldest, which may predate it. So: a root `gate` script means the
       # gate; otherwise the four commands the kit's gate was before it. Delete the fallback once no
-      # supported plugin declares a `minKit` below the kit release that shipped `pnpm gate`;
+      # supported plugin's kit range admits a release before the one that shipped `pnpm gate`;
       # `tests/kit-only/plugin-ci.test.ts` pins both branches until then.
       - name: The kit's gate
         working-directory: kit

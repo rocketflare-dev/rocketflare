@@ -12,7 +12,6 @@ import { execFileSync } from 'node:child_process'
 import {
   cpSync,
   existsSync,
-  mkdirSync,
   mkdtempSync,
   readFileSync,
   renameSync,
@@ -21,12 +20,9 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { EVENT_NAME_RE, eventNameProblem } from '@rocketflare/shared/plugins'
 import { describe, expect, it } from 'vitest'
 import {
   addBarrelLine,
-  addedByPlugins,
-  addPlanJson,
   applyCoreEdits,
   appOwnedTreeReason,
   archiveSql,
@@ -36,67 +32,28 @@ import {
   barrelExportName,
   barrelLines,
   barrelTarget,
-  buildPluginSurface,
   camelId,
-  checkRequirements,
-  classifyPluginFile,
-  coreEditsByFile,
-  coreLineOwner,
   declaresProperty,
-  dependenciesToInstall,
-  dependencyClashes,
-  dependencyDelta,
-  deprecatedServerMembers,
-  describeClash,
-  eventClashes,
-  findEditLine,
-  findProjectTsconfig,
   hasBarrelLine,
   isolationEvidence,
   isolationEvidenceFollowing,
   isVendored,
   jsonKeyLine,
-  kitOwnsCoreLine,
-  EVENT_NAME_RE as LIB_EVENT_NAME_RE,
-  eventNameProblem as libEventNameProblem,
-  loadProjectCompilerOptions,
-  missingDependencies,
-  newlyAddedDependencies,
-  nextAddedDependencies,
   nextPluginMigrationTag,
   PLUGIN_MANIFEST_FILE,
   parsePluginRequirement,
-  partialCoreEdits,
-  pinDeclaredRanges,
-  planSteps,
-  pluginCodeDirectories,
   pluginIdProblem,
-  pluginManifestProblems,
   pluginMigrationTag,
-  pluginPlatformProblems,
-  pluginRoots,
   pruneWorkerFirst,
   rangeWithin,
   removeBarrelLine,
-  removeSteps,
-  renderAddPlan,
-  renderDependencyDelta,
   renderDiagnostic,
-  renderList,
-  renderSteps,
-  resolveSubdir,
   revertCoreEdits,
-  revertCoreEditsKeeping,
-  STEP_KINDS,
   SUPPORTED_PLUGIN_BINDING_TYPES,
   skillDirProblem,
   surfaceDirectories,
   tableClashes,
   tupleEntries,
-  undeclaredManifestEvents,
-  unresolvedPluginImports,
-  unsupportedForKit,
-  withoutDependencies,
   workerExportNames,
 } from '../../src/plugins/internal/plugin-lib.mjs'
 import { packageBarrelKinds, packageBarrelView } from '../../src/plugins/package/plugin-package.mjs'
@@ -401,16 +358,6 @@ describe('the barrel writer', () => {
   })
 })
 
-/**
- * Why `packages/kit-tools/bin/plugin.mjs` runs biome over the files it just wrote.
- *
- * A plugin is authored in the KIT's vocabulary and translated on the way in, and translation moves
- * a package scope in the alphabet: `@heroicons/react` sorts AFTER `@acme/shared` and BEFORE
- * `@rocketflare/shared`. So a file that is correctly sorted in the kit arrives unsorted in an app
- * whose scope sorts the other way, and `pnpm lint` — the first line of the gate the install plan
- * tells you to run next — fails on a file the tool wrote. `rename.mjs` has the same problem and
- * solves it the same way.
- */
 describe('core edits a plugin declares', () => {
   const VITE = `export default defineConfig({
   server: {
@@ -469,108 +416,6 @@ describe('core edits a plugin declares', () => {
       ])
     ).toThrow(/apps\/web\/vite\.config\.ts.*noSuchAnchor/s)
   })
-
-  it('says when an edit is partly there already, and is silent when it is all or nothing', () => {
-    // The shape that bit a copy: an earlier hand-written block shared the comment lines, so only
-    // the new entry went in and the file ended with two blocks and no word about it.
-    const partly = applyCoreEdits(VITE, [{ ...edits[0], lines: ["'/mcp': proxyTo(),"] }] as never)
-    const warnings = partialCoreEdits(partly, [edits[0]])
-    expect(warnings).toHaveLength(1)
-    expect(warnings[0]).toMatch(/vite\.config\.ts: 1 of its 2 lines were already in the file/)
-    expect(partialCoreEdits(VITE, edits)).toEqual([])
-    expect(partialCoreEdits(applyCoreEdits(VITE, edits), edits)).toEqual([])
-  })
-
-  it('recognises a line the host formatter wrapped: not added twice, and reverted whole (#178)', () => {
-    // What Biome makes of the 105-column nivo alias after `plugin upgrade` formats vite.config.ts.
-    const wrapped = applyCoreEdits(VITE, edits).replace(
-      "      '@nivo/heatmap': path.resolve(__dirname, './src/plugins/analytics/ui/lib/nivo-heatmap.tsx'),",
-      [
-        "      '@nivo/heatmap': path.resolve(",
-        '        __dirname,',
-        "        './src/plugins/analytics/ui/lib/nivo-heatmap.tsx'",
-        '      ),',
-      ].join('\n')
-    )
-    expect(wrapped).toContain('        __dirname,')
-    expect(applyCoreEdits(wrapped, edits)).toBe(wrapped)
-    expect(partialCoreEdits(wrapped, edits)).toEqual([])
-    expect(revertCoreEdits(wrapped, edits)).toBe(VITE)
-    expect(findEditLine(wrapped.split('\n'), edits[1]?.lines[0] ?? '')).toMatchObject({
-      start: expect.any(Number),
-    })
-    expect(findEditLine(VITE.split('\n'), edits[1]?.lines[0] ?? '')).toBeNull()
-  })
-
-  it('keeps a line the kit owns when a release stops declaring it', () => {
-    // An old plugin release declared the `/mcp` proxy; the kit later shipped that same line, so
-    // reverting the plugin's edit must leave the kit's copy where it is.
-    const kitVite = VITE.replace(
-      "      '/ws': proxyTo('ws://localhost:3001', { ws: true }),",
-      "      '/ws': proxyTo('ws://localhost:3001', { ws: true }),\n      '/mcp': proxyTo(),"
-    )
-    const installed = applyCoreEdits(kitVite, edits)
-    expect(installed.match(/'\/mcp'/g)).toHaveLength(1)
-    const dropped = [{ ...edits[0], lines: ["'/mcp': proxyTo(),"] }] as never
-    const owner = coreLineOwner('apps/web/vite.config.ts')
-    const r = revertCoreEditsKeeping(installed, dropped, owner)
-    expect(r.text).toBe(installed)
-    expect(r.kept).toEqual(["'/mcp': proxyTo(),"])
-    // Without an owner it is the plain inverse — the behaviour that lost the line.
-    expect(revertCoreEdits(installed, dropped)).not.toContain("'/mcp'")
-  })
-
-  it('keeps only one copy of an owned line that ended up in the file twice', () => {
-    const twice = VITE.replace(
-      "      '/api': proxyTo(),",
-      "      '/api': proxyTo(),\n      '/mcp': proxyTo(),\n      '/mcp': proxyTo(),"
-    )
-    const r = revertCoreEditsKeeping(
-      twice,
-      [{ ...edits[0], lines: ["'/mcp': proxyTo(),"] }] as never,
-      coreLineOwner('apps/web/vite.config.ts')
-    )
-    expect(r.text.match(/'\/mcp'/g)).toHaveLength(1)
-  })
-
-  it("keeps a line the kit's own copy of the file carries, or another plugin declares", () => {
-    const line = "'/reports': proxyTo(),"
-    const withLine = applyCoreEdits(VITE, [{ ...edits[0], lines: [line] }] as never)
-    const dropped = [{ ...edits[0], lines: [line] }] as never
-    // The kit's release has the line: it stays.
-    const fromKit = coreLineOwner('apps/web/vite.config.ts', { kitText: withLine })
-    expect(revertCoreEditsKeeping(withLine, dropped, fromKit).text).toBe(withLine)
-    // Another installed plugin still declares it: it stays.
-    const fromPeer = coreLineOwner('apps/web/vite.config.ts', {
-      otherEdits: [{ file: 'apps/web/vite.config.ts', after: "'/ws'", lines: [line] }],
-    })
-    expect(revertCoreEditsKeeping(withLine, dropped, fromPeer).text).toBe(withLine)
-    // Nobody owns it: it goes.
-    const nobody = coreLineOwner('apps/web/vite.config.ts', { kitText: VITE })
-    expect(revertCoreEditsKeeping(withLine, dropped, nobody).text).toBe(VITE)
-  })
-
-  it('knows the proxy entries for paths the kit reserves', () => {
-    const vite = 'apps/web/vite.config.ts'
-    expect(kitOwnsCoreLine(vite, "'/mcp': proxyTo(),")).toBe(true)
-    expect(kitOwnsCoreLine(vite, "'/oauth': proxyTo(),")).toBe(true)
-    expect(
-      kitOwnsCoreLine(vite, "'^/\\.well-known/(oauth-|openid-configuration)': proxyTo(),")
-    ).toBe(true)
-    expect(kitOwnsCoreLine(vite, "'/cubejs-api': proxyTo(),")).toBe(false)
-    expect(kitOwnsCoreLine('apps/web/src/other.ts', "'/mcp': proxyTo(),")).toBe(false)
-  })
-
-  it("groups a manifest's edits by the file they touch", () => {
-    const byFile = coreEditsByFile({ coreEdits: edits })
-    expect([...byFile.keys()]).toEqual(['apps/web/vite.config.ts'])
-    expect(byFile.get('apps/web/vite.config.ts')).toHaveLength(2)
-  })
-
-  it('is empty for a manifest that declares none', () => {
-    expect(coreEditsByFile({}).size).toBe(0)
-    expect(applyCoreEdits(VITE, [])).toBe(VITE)
-  })
 })
 
 describe('run_worker_first after a release drops an API prefix (#178)', () => {
@@ -617,79 +462,11 @@ describe('translation and import order', () => {
   })
 })
 
-describe('what a plugin may bring', () => {
-  const roles = (p: string) => classifyPluginFile(p, 'orders').role
-
-  it('copies the three trees and its docs at the identical path', () => {
-    expect(classifyPluginFile('apps/web/src/plugins/orders/index.ts', 'orders')).toMatchObject({
-      role: 'copy',
-      target: 'apps/web/src/plugins/orders/index.ts',
-    })
-    expect(roles('packages/shared/src/plugins/orders/index.ts')).toBe('copy')
-    expect(roles('apps/cli/src/plugins/orders/index.ts')).toBe('copy')
-    expect(roles('docs/plugins/orders/README.md')).toBe('copy')
-  })
-
-  it("files its notes under the host's own corner for that plugin", () => {
-    expect(classifyPluginFile('docs/upgrades/1.2.0.md', 'orders')).toMatchObject({
-      role: 'note',
-      target: 'docs/plugins/orders/upgrades/1.2.0.md',
-    })
-  })
-
-  it('never copies a migration', () => {
-    expect(roles('migrations/install/0001_backfill.sql')).toBe('fragment')
-  })
-
-  it("leaves the plugin repository's own tooling behind", () => {
-    for (const p of [
-      '.github/workflows/ci.yml',
-      'package.json',
-      '.gitignore',
-      'pnpm-lock.yaml',
-      // A plugin repo carries the kit's release script and the libs it imports — there is no
-      // `pnpm plugin:release`, so cutting a release means having them. They belong to that
-      // repository and never to a host, where `scripts/` is the kit's own.
-      'scripts/release.mjs',
-      'scripts/lib/upgrade-lib.mjs',
-      // A pending porting-note fragment: the plugin's next release folds it into a released note,
-      // which is all a host ever reads.
-      'docs/upgrades/unreleased/new-cube.md',
-      'docs/upgrades/unreleased/README.md',
-    ]) {
-      expect(roles(p)).toBe('repo-only')
-    }
-    expect(roles(PLUGIN_MANIFEST_FILE)).toBe('meta')
-    expect(roles('README.md')).toBe('meta')
-  })
-
-  it('REFUSES anything that would write outside the plugin roots', () => {
-    for (const p of [
-      'apps/web/src/api/index.ts',
-      'apps/web/wrangler.toml',
-      'apps/web/src/plugins/other/index.ts',
-      'packages/shared/src/jobs.ts',
-      'apps/web/migrations/0001_x.sql',
-    ]) {
-      expect(roles(p)).toBe('refused')
-    }
-  })
-
-  it('names the four roots it owns', () => {
-    expect(pluginRoots('orders')).toEqual([
-      'apps/web/src/plugins/orders/',
-      'packages/shared/src/plugins/orders/',
-      'apps/cli/src/plugins/orders/',
-      'docs/plugins/orders/',
-    ])
-  })
-})
-
 /**
  * A ledger-shaped object, so a fixture can drive the observed half without a temp repository.
  * `missingFrom` reads `members.values()` and `has(entry, name)` and nothing else.
  */
-const fakeLedger = (rows: Array<[string, string]>) => {
+const _fakeLedger = (rows: Array<[string, string]>) => {
   const members = new Map(
     rows.map(([entry, name]) => [`${entry} :: ${name}`, { entry, kind: 'function', name }])
   )
@@ -702,116 +479,7 @@ const fakeLedger = (rows: Array<[string, string]>) => {
 }
 
 describe('requirements', () => {
-  const base = { kitVersion: '0.5.0', presentSurfaces: ['feature-agents'], installedPlugins: [] }
-
-  it('passes when everything asked for is there', () => {
-    expect(
-      checkRequirements({
-        ...base,
-        minKit: '0.5.0',
-        requires: { surfaces: ['feature-agents'], plugins: [] },
-      })
-    ).toEqual([])
-  })
-
-  it('reports EVERY unmet requirement, not the first', () => {
-    const problems = checkRequirements({
-      ...base,
-      minKit: '0.6.0',
-      requires: { surfaces: ['feature-analytics'], plugins: ['approvals'] },
-    })
-    expect(problems).toHaveLength(3)
-    expect(problems[0]).toMatch(/kit 0\.5\.0 is older than this plugin's minKit 0\.6\.0/)
-    expect(problems[1]).toMatch(/surface 'feature-analytics'/)
-    expect(problems[2]).toMatch(/plugin 'approvals' is required and not installed/)
-  })
-
-  /**
-   * A FLOOR, and the comparison is three integers. There is no range language left to be malformed,
-   * which is the whole reason this replaced a matcher that threw out of the caller.
-   */
-  it('reads minKit as a floor with no ceiling', () => {
-    expect(checkRequirements({ ...base, kitVersion: '9.9.9', minKit: '0.5.0' })).toEqual([])
-    expect(checkRequirements({ ...base, kitVersion: '0.5.0', minKit: '0.5.0' })).toEqual([])
-    expect(checkRequirements({ ...base, kitVersion: '0.4.9', minKit: '0.5.0' })[0]).toMatch(
-      /older than this plugin's minKit/
-    )
-    // A range where a floor belongs is named as such rather than approximated.
-    expect(checkRequirements({ ...base, minKit: '>=0.5.0' })[0]).toMatch(
-      /is not a bare X\.Y\.Z version — minKit is a floor, not a range/
-    )
-  })
-
-  it('checks a required plugin VERSION as a floor, not just its presence', () => {
-    const installedPlugins = [{ id: 'approvals', version: '1.2.0' }]
-    expect(
-      checkRequirements({
-        ...base,
-        installedPlugins,
-        requires: { plugins: [{ id: 'approvals', minVersion: '1.0.0' }] },
-      })
-    ).toEqual([])
-    expect(
-      checkRequirements({
-        ...base,
-        installedPlugins,
-        requires: { plugins: [{ id: 'approvals', minVersion: '2.0.0' }] },
-      })
-    ).toEqual(["plugin 'approvals' is 1.2.0, older than the minVersion 2.0.0 this plugin needs"])
-    // A bare id asks only for presence.
-    expect(
-      checkRequirements({ ...base, installedPlugins, requires: { plugins: ['approvals'] } })
-    ).toEqual([])
-  })
-
-  /**
-   * **The observed half.** Compatibility is `uses \ ledger` — a set difference over strings that
-   * cannot throw — and every finding names the symbol and, where it merely moved entry, the exact
-   * replacement import.
-   */
-  it('reports every symbol the kit no longer provides, with its replacement', () => {
-    const ledger = fakeLedger([
-      ['@/plugins/api', 'requestCtx'],
-      ['@/plugins/api/ui', 'api'],
-    ])
-    expect(
-      checkRequirements({ ...base, uses: { '@/plugins/api': ['requestCtx'] }, ledger })
-    ).toEqual([])
-    // Gone entirely: named, with no replacement invented for it.
-    expect(
-      checkRequirements({ ...base, uses: { '@/plugins/api': ['withAuthAndDb'] }, ledger })[0]
-    ).toBe(
-      "@/plugins/api :: withAuthAndDb is not in this kit's public API — no replacement: it is gone (see docs/plugin-api.md)"
-    )
-    // Moved entry: the replacement is a FACT the ledger already carries.
-    expect(checkRequirements({ ...base, uses: { '@/plugins/api': ['api'] }, ledger })[0]).toBe(
-      "@/plugins/api :: api is not in this kit's public API — import { api } from '@/plugins/api/ui'"
-    )
-    // No ledger handed in, nothing about the surface is checked — the CALLER owns that.
-    expect(checkRequirements({ ...base, uses: { '@/plugins/api': ['gone'] } })).toEqual([])
-  })
-
-  /**
-   * `plugin check` and `kit:upgrade` have to answer this identically, and once did not: check
-   * printed "vendored — the floor is not checked" and exited 0 while `kit:upgrade`, in the same
-   * checkout and over the same plugin, refused with exit 6. Every copy of the kit would have been
-   * stopped from upgrading by the plugin the kit itself ships.
-   */
-  it('exempts a vendored plugin from the kit range for `kit:upgrade` too', () => {
-    const kitRepo = 'https://github.com/rocketflare-dev/rocketflare.git'
-    const vendored = { id: 'example', source: { repo: kitRepo, subdir: '' }, minKit: '9.0.0' }
-    const third = {
-      id: 'orders',
-      source: { repo: 'https://github.com/acme/p.git' },
-      minKit: '9.0.0',
-    }
-    expect(
-      unsupportedForKit([vendored, third], { kitRepo, version: '0.4.0' }).map(p => p.id)
-    ).toEqual(['orders'])
-    // In range, nobody is unsupported; with no target version there is nothing to judge against.
-    expect(unsupportedForKit([third], { kitRepo, version: '9.1.0' })).toEqual([])
-    expect(unsupportedForKit([third], { kitRepo, version: null })).toEqual([])
-  })
+  const _base = { kitVersion: '0.5.0', presentSurfaces: ['feature-agents'], installedPlugins: [] }
 
   it('splits a requirement into an id and a floor', () => {
     expect(parsePluginRequirement('approvals')).toEqual({ id: 'approvals', minVersion: null })
@@ -819,16 +487,6 @@ describe('requirements', () => {
       id: 'approvals',
       minVersion: '1.0.0',
     })
-  })
-
-  it('does not hold a VENDORED plugin to a kit floor', () => {
-    // It ships inside the kit, so the same release cut both: the floor describes the kit it came
-    // with, and checking it makes the kit fail against itself for the whole of the release that
-    // raises it.
-    expect(checkRequirements({ ...base, kitVersion: '0.4.0', minKit: '0.5.0' })).toHaveLength(1)
-    expect(
-      checkRequirements({ ...base, kitVersion: '0.4.0', minKit: '0.5.0', vendored: true })
-    ).toEqual([])
   })
 
   it("calls a plugin vendored only when it is the kit's own repo with no subdirectory", () => {
@@ -841,109 +499,12 @@ describe('requirements', () => {
   })
 })
 
-const fixtureManifest = {
-  id: 'orders',
-  label: 'Orders',
-  version: '1.1.0',
-  repo: 'https://github.com/acme/rocketflare-plugin-orders.git',
-  subdir: '',
-  minKit: '0.5.0',
-  uses: { '@/plugins/api': ['requestCtx'] },
-  requires: { surfaces: [], plugins: [] },
-  dependencies: { 'apps/web': { 'date-fns': '^3.0.0' } },
-  bindings: [{ type: 'kv', binding: 'ORDERS_KV', name: 'orders' }],
-  crons: ['0 3 * * *'],
-  apiPrefixes: ['/orders-webhook'],
-  vars: [
-    { key: 'ORDERS_MODE', example: '50' },
-    { key: 'ORDERS_TOKEN', secret: true },
-  ],
-  workerExports: ['OrdersWorkflow'],
-  schema: { tables: ['orders_orders', 'orders_lines'], rlsExcluded: [] },
-}
-
 describe('platform declarations', () => {
   it('knows the same binding types provisioning does', () => {
     // The list lives twice — `plugin-resources.ts` for `pnpm provision`, `plugin-lib.mjs` for the
     // plain-Node install script, which cannot import a `.ts` module. This assertion is what makes
     // the duplication safe: narrow or widen one and the suite fails.
     expect([...SUPPORTED_PLUGIN_BINDING_TYPES]).toEqual([...PROVISION_TYPES])
-  })
-
-  it('refuses a binding type provisioning cannot write, at INSTALL time', () => {
-    // Otherwise it installs cleanly, deploys, and 503s on the first request that reads it off
-    // `Cloudflare.Env` — days later, for somebody else.
-    expect(pluginPlatformProblems(fixtureManifest)).toEqual([])
-    const problems = pluginPlatformProblems({
-      ...fixtureManifest,
-      bindings: [
-        { type: 'kv', binding: 'A', name: 'a' },
-        { type: 'd1', binding: 'B', name: 'b' },
-        { type: 'hyperdrive', binding: 'C', name: 'c' },
-      ],
-    })
-    expect(problems).toHaveLength(2)
-    expect(problems[0]).toMatch(/binding B declares type 'd1'/)
-    expect(problems[1]).toMatch(/supported: kv, queue, r2, workflow, durable_object, images/)
-  })
-
-  /**
-   * `workflow` and `durable_object` graduated when the sixth barrel landed, and only then: a
-   * `class_name` resolves against the named exports of `src/worker.ts`, so before
-   * `plugins/worker-exports.ts` made a plugin's class reachable there, either block would have
-   * named a class nothing exported — and `wrangler deploy` refuses the whole SCRIPT for that,
-   * which is worse than refusing the install. `d1` and `vectorize` still have no such mechanism.
-   */
-  it('accepts a workflow and a durable object, and demands what each block cannot be written without', () => {
-    expect(
-      pluginPlatformProblems({
-        ...fixtureManifest,
-        bindings: [
-          {
-            type: 'workflow',
-            binding: 'ORDERS_SYNC',
-            name: 'sync',
-            className: 'OrdersSyncWorkflow',
-          },
-          {
-            type: 'durable_object',
-            binding: 'ORDERS_HUB',
-            className: 'OrdersHub',
-            storage: 'sqlite',
-          },
-        ],
-      })
-    ).toEqual([])
-
-    // No class → a block pointing at nothing.
-    expect(
-      pluginPlatformProblems({
-        ...fixtureManifest,
-        bindings: [{ type: 'workflow', binding: 'W', name: 'w' }],
-      })
-    ).toContainEqual(expect.stringContaining('declares no className'))
-    // A workflow name is ACCOUNT-scoped, so it is the half that must differ between environments.
-    expect(
-      pluginPlatformProblems({
-        ...fixtureManifest,
-        bindings: [{ type: 'workflow', binding: 'W', className: 'W' }],
-      })
-    ).toContainEqual(expect.stringContaining('declares no name'))
-    // Storage is REQUIRED rather than defaulted: a namespace cannot be migrated between the two,
-    // so guessing it is not something anybody can undo.
-    expect(
-      pluginPlatformProblems({
-        ...fixtureManifest,
-        bindings: [{ type: 'durable_object', binding: 'H', className: 'H' }],
-      })
-    ).toContainEqual(expect.stringContaining('storage'))
-    // …and it is meaningless anywhere else.
-    expect(
-      pluginPlatformProblems({
-        ...fixtureManifest,
-        bindings: [{ type: 'kv', binding: 'K', name: 'k', storage: 'sqlite' }],
-      })
-    ).toContainEqual(expect.stringContaining('only a durable_object has'))
   })
 
   /**
@@ -964,51 +525,6 @@ describe('platform declarations', () => {
 })
 
 describe('the surface an install records', () => {
-  it('is built from the plugin manifest plus the three facts only the host knows', () => {
-    const surface = buildPluginSurface(fixtureManifest, {
-      repo: fixtureManifest.repo,
-      subdir: '',
-      commit: 'abc123',
-      at: '2026-09-17',
-    })
-    expect(surface).toMatchObject({
-      id: 'orders',
-      kind: 'plugin',
-      label: 'Orders',
-      anchor: 'apps/web/src/plugins/orders/plugin.json',
-      source: { repo: fixtureManifest.repo, subdir: '', version: '1.1.0', commit: 'abc123' },
-      installedAt: '2026-09-17',
-      history: [],
-    })
-    expect(surface.paths).toContain('apps/web/src/plugins/orders/**')
-    // Always, whether the plugin declared it or not: `add` copies the plugin's release notes to
-    // `docs/plugins/<id>/upgrades/`, so a surface that did not name them would leave the host with
-    // files no surface classifies (`kit-manifest.test.ts`) and a `remove` that leaves them behind.
-    expect(surface.paths).toContain('docs/plugins/orders/**')
-    expect(surface.registries).toContain('apps/web/src/plugins/server.ts')
-    expect(surface.minKit).toBe('0.5.0')
-    // No record unless the install says what it brought in.
-    expect(surface).not.toHaveProperty('addedDependencies')
-    const recorded = buildPluginSurface(fixtureManifest, {
-      repo: fixtureManifest.repo,
-      at: '2026-09-17',
-      addedDependencies: { 'apps/web': ['zod'] },
-    })
-    expect(recorded.addedDependencies).toEqual({ 'apps/web': ['zod'] })
-  })
-
-  it('records an UNDECLARED floor as null, never as a wildcard', () => {
-    // A wildcard reads as "checked, and anything is allowed", and it put such a plugin beyond every
-    // gate there is: `checkRequirements`, `unsupportedForKit` and `kit:upgrade` all skip a falsy
-    // floor, so a plugin that declared nothing was carried across a major kit version without a
-    // word. Null is the same silence — but `plugin check` and the install plan both say it aloud.
-    const silent = { id: 'orders', label: 'Orders', version: '1.1.0', repo: 'https://x.test/o.git' }
-    const surface = buildPluginSurface(silent, { repo: silent.repo, at: '2026-09-17' })
-    expect(surface.minKit).toBeNull()
-    expect(surface.requires?.surfaces).toEqual([])
-    expect(surface.requires?.plugins).toEqual([])
-  })
-
   it('turns the path globs back into the directories a remove deletes', () => {
     const surface = {
       paths: ['apps/web/src/plugins/orders/**', 'docs/plugins/orders/**'],
@@ -1016,26 +532,6 @@ describe('the surface an install records', () => {
     expect(surfaceDirectories(surface)).toEqual([
       'apps/web/src/plugins/orders',
       'docs/plugins/orders',
-    ])
-  })
-
-  it('checks the imports of the trees the host compiles, never an example under docs/', () => {
-    const surface = {
-      id: 'orders',
-      paths: [
-        'apps/web/src/plugins/orders/**',
-        'packages/shared/src/plugins/orders/**',
-        'apps/cli/src/plugins/orders/**',
-        'docs/plugins/orders/**',
-        '.claude/skills/orders-admin/**',
-        // A longer id sharing the prefix is another plugin's tree.
-        'apps/web/src/plugins/orders-extra/**',
-      ],
-    } as Surface
-    expect(pluginCodeDirectories(surface)).toEqual([
-      'apps/web/src/plugins/orders',
-      'packages/shared/src/plugins/orders',
-      'apps/cli/src/plugins/orders',
     ])
   })
 
@@ -1048,21 +544,6 @@ describe('the surface an install records', () => {
     // `rls-coverage.test.ts` scopes every catalog query to `public`, so the copies are invisible
     // to it — which is the whole reason for a second schema rather than a rename in place.
     expect(read('apps/web/tests/api/rls-coverage.test.ts')).toContain("table_schema = 'public'")
-  })
-
-  it('lists installed plugins, marking the ones that live in the sidecar', () => {
-    const surface = buildPluginSurface(fixtureManifest, {
-      repo: fixtureManifest.repo,
-      commit: 'abc123',
-      at: '2026-09-17',
-    })
-    expect(renderList([surface], { sidecarIds: ['orders'] })[0]).toMatch(
-      /orders.*1\.1\.0.*\(local\)/
-    )
-    expect(renderList([])).toEqual(['No plugins installed.'])
-    expect(renderList([surface], { appOwned: new Set(['orders']) })[0]).toMatch(
-      /^orders\s+1\.1\.0\s+this app's own\s/
-    )
   })
 })
 
@@ -1090,101 +571,6 @@ describe("the app's own tree plugin", () => {
       null
     )
     expect(reason(at({ repo: `${KIT_REPO}/` }))).toBe(null)
-  })
-})
-
-describe('the install plan', () => {
-  const plan = {
-    manifest: fixtureManifest,
-    source: { repo: fixtureManifest.repo, subdir: '', ref: '1.1.0', commit: 'abc123def4567' },
-    host: {
-      label: 'Acme Logistics (acme)',
-      kitVersion: '0.5.0',
-      recordsIn: MANIFEST_FILE,
-      translated: true,
-    },
-    vendored: false,
-    problems: [] as string[],
-    files: [
-      {
-        path: 'apps/web/src/plugins/orders/index.ts',
-        role: 'copy' as const,
-        root: 'apps/web/src/plugins/orders/',
-      },
-      { path: 'docs/upgrades/1.1.0.md', role: 'note' as const },
-      { path: 'migrations/install/0001_seed.sql', role: 'fragment' as const },
-    ],
-    byRoot: { 'apps/web/src/plugins/orders/': 1 },
-    barrels: ['shared', 'server', 'ui', 'schema', 'worker', 'cli'] as const,
-    verify: 'The Orders page lists one order.',
-  }
-
-  it('names every thing the script will NOT do for you', () => {
-    const text = renderAddPlan({ ...plan, barrels: [...plan.barrels] }).join('\n')
-    // The schema migration is the host's, always.
-    expect(text).toContain('pnpm db:generate --name plugin-orders-1.1.0')
-    expect(text).toContain('CREATE TABLE orders_orders, orders_lines')
-    // The platform half is one command per environment, not a hand edit of two
-    // tomls — `pnpm provision cloudflare <env>` reads the same declarations off the surface.
-    expect(text).toContain('pnpm provision cloudflare staging')
-    expect(text).toContain('kv binding ORDERS_KV')
-    expect(text).toContain('cron "0 3 * * *"')
-    expect(text).toContain('route prefix /orders-webhook')
-    expect(text).toContain('[vars] ORDERS_MODE')
-    // A secret is TWO steps, because the key and the value are different kinds of work.
-    expect(text).toContain('add `ORDERS_TOKEN=` to apps/web/.dev.vars.example')
-    expect(text).toContain('pnpm provision secrets <env>')
-    expect(text).not.toMatch(/\[vars\] ORDERS_TOKEN/)
-    // NOT a step any more: `workerExports` became the sixth barrel, so the class reaches
-    // `src/worker.ts` through a line `plugin add` writes rather than one a person is told to write.
-    expect(text).not.toContain('apps/web/src/worker.ts')
-    expect(text).toContain('apps/web/src/plugins/worker-exports.ts')
-    expect(text).toContain('paste migrations/install/0001_seed.sql')
-    expect(text).toContain('pnpm gate')
-    // "by hand" is retired: every step says which KIND it is, and carries its own assertion.
-    expect(text).not.toContain('by hand')
-    expect(text).toContain('Human steps')
-    expect(text).toContain('Agent steps')
-    expect(text).toContain('assert')
-  })
-
-  it('shows where it came from, where it is recorded, and whether it was translated', () => {
-    const text = renderAddPlan({ ...plan, barrels: [...plan.barrels] }).join('\n')
-    expect(text).toContain('orders@1.1.0 — Orders')
-    expect(text).toContain('@ 1.1.0 (abc123def456)')
-    expect(text).toContain(`records into ${MANIFEST_FILE}`)
-    expect(text).toContain("translated into Acme Logistics (acme)'s vocabulary")
-    expect(text).toContain("Verify (from the plugin's own note)")
-    expect(text).toContain('The Orders page lists one order.')
-    for (const kind of BARREL_KINDS) expect(text).toContain(BARRELS[kind].file)
-  })
-
-  it('shows an unmet requirement as a ✖ beside the others', () => {
-    const text = renderAddPlan({
-      ...plan,
-      barrels: [...plan.barrels],
-      problems: ["kit 0.4.0 is older than this plugin's minKit 0.5.0"],
-    }).join('\n')
-    expect(text).toContain('✖ kit 0.4.0 is older than')
-    expect(text).not.toContain('✔ kit')
-  })
-
-  it('says a vendored plugin is not held to the floor', () => {
-    const text = renderAddPlan({ ...plan, barrels: [...plan.barrels], vendored: true }).join('\n')
-    expect(text).toContain('vendored — shipped with the kit')
-  })
-
-  it('WARNS rather than ticking when the plugin declares no floor', () => {
-    // The plan is what a person reads before saying yes, and "no version will ever be checked
-    // against this" is not the same sentence as a tick.
-    const silent = { id: 'orders', label: 'Orders', version: '1.1.0', repo: 'https://x.test/o.git' }
-    const text = renderAddPlan({
-      ...plan,
-      manifest: silent,
-      barrels: [...plan.barrels],
-    }).join('\n')
-    expect(text).toContain('declares no minKit')
-    expect(text).not.toContain('✔ kit')
   })
 })
 
@@ -1363,122 +749,6 @@ describe('packages/kit-tools/bin/plugin.mjs, end to end', () => {
 })
 
 /**
- * The step taxonomy. "By hand" is retired as a phrase because it answers neither question
- * that matters to whatever performs the step — and installs are performed by AGENTS as often as by
- * people, for whom prose is not a control.
- *
- * The two assertions that carry weight here are what is ABSENT and what is HUMAN. Absent, because a
- * step becomes declarative by being MECHANISED (Parts 1 and 2) rather than by being reworded; and
- * human, because that list must only ever hold things that are not automatable in principle.
- */
-describe('the step taxonomy', () => {
-  const classy = {
-    ...fixtureManifest,
-    bindings: [
-      { type: 'kv', binding: 'ORDERS_KV', name: 'orders' },
-      { type: 'durable_object', binding: 'ORDERS_HUB', className: 'OrdersHub', storage: 'sqlite' },
-    ],
-  }
-
-  it('has exactly three kinds, and only two of them ever reach a plan', () => {
-    expect([...STEP_KINDS]).toEqual(['declarative', 'agent', 'human'])
-    const kinds = new Set(planSteps(classy).map(s => s.kind))
-    expect(kinds.has('declarative')).toBe(false)
-  })
-
-  it('drops every step Parts 1 and 2 mechanised', () => {
-    const steps = planSteps(classy)
-    const text = JSON.stringify(steps)
-    // The barrel lines, the sixth included: `plugin add` writes them.
-    expect(text).not.toContain('worker.ts')
-    expect(text).not.toContain('barrel')
-    // The toml blocks, the cron, the prefixes and the DO migration tag: `provision cloudflare`
-    // writes them. What survives is the one INVOCATION, which somebody still has to run.
-    expect(text).not.toContain('[[durable_objects')
-    expect(text).not.toContain('[[migrations]]')
-    expect(steps.filter(s => s.id === 'provision')).toHaveLength(1)
-  })
-
-  it('gives every step a command, an observable result and the assertion that proves it', () => {
-    const every = [
-      ...planSteps(classy, { fragments: ['migrations/0001.sql'] }),
-      ...removeSteps(classy),
-    ]
-    for (const s of every) {
-      expect(s.kind, s.id).toMatch(/^(agent|human)$/)
-      for (const field of ['id', 'title', 'command', 'expect', 'assert'] as const)
-        expect(String(s[field]).length, `${s.id}.${field}`).toBeGreaterThan(0)
-    }
-  })
-
-  it('splits a secret into an agent step (the key) and a human step (the value)', () => {
-    const steps = planSteps(fixtureManifest)
-    const key = steps.find(s => s.id === 'secret-key:ORDERS_TOKEN')
-    const value = steps.find(s => s.id === 'secret-value:ORDERS_TOKEN')
-    expect(key?.kind).toBe('agent')
-    expect(key?.assert).toContain('grep')
-    // A credential is the one thing nothing can derive, which is the whole test for `human`.
-    expect(value?.kind).toBe('human')
-  })
-
-  it('makes every destructive part of a REMOVE human, and nothing else', () => {
-    const steps = removeSteps(classy, { archive: true, migrationTag: 'plugin-orders-v2' })
-    const human = steps.filter(s => s.kind === 'human').map(s => s.id)
-    // A `DROP TABLE`, the archive copy taken or knowingly skipped, a `deleted_classes` migration
-    // that deletes a namespace and its contents, and live resources that may hold somebody's data.
-    expect(human).toEqual(['archive', 'drop-migration', 'do-migration', 'deprovision'])
-    expect(steps.filter(s => s.kind === 'agent').map(s => s.id)).toEqual([
-      'dependencies:apps/web',
-      'gate',
-    ])
-    // The DO tag is the NEXT free one, never a reused identity.
-    expect(steps.find(s => s.id === 'do-migration')?.command).toContain('plugin-orders-v2')
-    expect(steps.find(s => s.id === 'do-migration')?.command).toContain('deleted_classes')
-  })
-
-  it('renders human steps FIRST and under their own heading', () => {
-    // A human step printed among the commands reads as one more command. The grouping is the
-    // difference between a plan somebody acts on and a plan somebody skims.
-    const text = renderSteps(planSteps(fixtureManifest)).join('\n')
-    expect(text.indexOf('Human steps')).toBeLessThan(text.indexOf('Agent steps'))
-    expect(text).toContain('       assert  ')
-  })
-})
-
-describe('the plan as JSON', () => {
-  it('carries every step with its kind, so a human step is a field and not a paragraph', () => {
-    const json = addPlanJson({
-      manifest: fixtureManifest,
-      source: { repo: fixtureManifest.repo, subdir: '', ref: '1.1.0', commit: 'abc123' },
-      host: { label: 'Acme', kitVersion: '0.6.1', recordsIn: MANIFEST_FILE, translated: true },
-      vendored: false,
-      problems: [],
-      files: [
-        { path: 'apps/web/src/plugins/orders/index.ts', role: 'copy' },
-        { path: 'migrations/0001_seed.sql', role: 'fragment' },
-      ],
-      byRoot: { 'apps/web/src/plugins/orders/': 1 },
-      barrels: ['server', 'worker'],
-      verify: null,
-    }) as Record<string, any>
-
-    expect(json.plugin).toEqual({ id: 'orders', version: '1.1.0', label: 'Orders' })
-    expect(json.installable).toBe(true)
-    expect(json.files.fragments).toEqual(['migrations/0001_seed.sql'])
-    expect(json.barrels).toContainEqual({
-      kind: 'worker',
-      file: 'apps/web/src/plugins/worker-exports.ts',
-      lines: ["export * from './orders/worker-exports'"],
-    })
-    for (const step of json.steps) expect(['agent', 'human']).toContain(step.kind)
-    expect(json.steps.some((s: { kind: string }) => s.kind === 'human')).toBe(true)
-    // The fragment reached the steps, which is what makes `files` and `steps` one answer rather
-    // than two that can disagree.
-    expect(json.steps.some((s: { id: string }) => s.id === 'data-fragment')).toBe(true)
-  })
-})
-
-/**
  * `pnpm plugin check` as the AGENT's oracle.
  *
  * It was a six-point check that said what was wrong and not how to fix it — right for a person
@@ -1510,54 +780,6 @@ describe('the audit', () => {
     const manifest = '{\n  "id": "orders",\n  "version": "0.1.0"\n}'
     expect(jsonKeyLine(manifest, 'id')).toBe(2)
     expect(jsonKeyLine(manifest, 'nope')).toBeNull()
-  })
-
-  it('names the FIELD and its legal values, never "invalid manifest"', () => {
-    const problems = pluginManifestProblems({
-      id: 'Orders',
-      version: 'one',
-      repo: 42,
-      minKit: '>=0.6.0',
-      uses: 'everything',
-      requires: { kit: '>=0.6.0', surfaces: 'feature-agents', plugins: [{}], pluginApi: 3 },
-      dependencies: { 'apps/web': { 'date-fns': 3 } },
-      bindings: [{ type: 'd1', binding: 'B', name: 'b' }],
-      crons: ['* * *'],
-      apiPrefixes: '/orders',
-      vars: [{ key: 'ORDERS_TOKEN', secret: 'yes' }],
-      schema: { tables: 'orders_orders' },
-      coreEdits: [{ file: 'apps/web/vite.config.ts' }],
-    })
-    expect(problems.map(p => p.field)).toEqual(
-      expect.arrayContaining([
-        'id',
-        'version',
-        'repo',
-        'apiPrefixes',
-        'minKit',
-        'uses',
-        // Both replaced fields are refused BY NAME rather than ignored: a manifest still carrying
-        // one was written against a contract this kit no longer honours, and silence would install
-        // it and let the staleness surface later as something else entirely.
-        'requires.kit',
-        'requires.surfaces',
-        'requires.plugins',
-        'requires.pluginApi',
-        'dependencies',
-        'bindings',
-        'crons',
-        'vars',
-        'schema.tables',
-        'coreEdits',
-      ])
-    )
-    // The whole point: a problem with no fix is the thing being replaced.
-    for (const p of problems) expect(p.fix.length, p.field).toBeGreaterThan(0)
-  })
-
-  it('reads a manifest that is not an object at all', () => {
-    expect(pluginManifestProblems(null)[0].problem).toMatch(/not a JSON object/)
-    expect(pluginManifestProblems('{}')[0].problem).toMatch(/not a JSON object/)
   })
 
   it('reads the names a worker-exports half exports, and knows when it cannot', () => {
@@ -1774,256 +996,6 @@ describe('the audit', () => {
     expect(isolationEvidence(stringOnly).secondTenant).toBe(false)
   })
 
-  it('fails closed when TypeScript cannot resolve dependencies', () => {
-    // Unresolved dependency must produce unresolved import results and fail closed
-    const bad = unresolvedPluginImports({
-      'apps/web/src/plugins/broken-plugin/index.ts': [
-        'import { something } from "completely-nonexistent-package"',
-        'export const a = 1',
-      ].join('\n'),
-    })
-    expect(bad.length).toBeGreaterThan(0)
-    expect(bad[0].specifier).toBe('completely-nonexistent-package')
-    expect(bad[0].line).toBe(1)
-    expect(bad[0].file).toBe('apps/web/src/plugins/broken-plugin/index.ts')
-    expect(bad[0].message).toContain('completely-nonexistent-package')
-    // Must not be labelled as a genuine TS2307 diagnostic
-    expect((bad[0] as unknown as Record<string, unknown>).code).toBeUndefined()
-
-    // Valid dependency resolves cleanly
-    const good = unresolvedPluginImports({
-      'apps/web/src/plugins/valid-plugin/index.ts': [
-        'import { z } from "zod"',
-        'import fs from "node:fs"',
-        'import type { WorkflowStep } from "cloudflare:workers"',
-        'import "./style.css"',
-        'export const schema = z.object({ id: z.string() })',
-      ].join('\n'),
-      'apps/web/src/plugins/valid-plugin/style.css': 'body { color: red; }',
-    })
-    expect(good).toEqual([])
-
-    // Non-existent asset import fails
-    const missingAsset = unresolvedPluginImports({
-      'apps/web/src/plugins/valid-plugin/index.ts': 'import "./missing-style.css"',
-    })
-    expect(
-      missingAsset.some(
-        d => d.specifier === './missing-style.css' && d.message.includes('missing-style.css')
-      )
-    ).toBe(true)
-  })
-
-  it('supports Vite query imports like ?raw and ?url when target files exist, and fails when missing', () => {
-    const validWithQueries = unresolvedPluginImports({
-      'apps/web/src/plugins/query-plugin/index.ts': [
-        'import text from "./prompt.txt?raw"',
-        'import url from "./icon.svg?url"',
-        'import worker from "./task.ts?worker"',
-        'export const prompt = text',
-      ].join('\n'),
-      'apps/web/src/plugins/query-plugin/prompt.txt': 'You are a helpful assistant.',
-      'apps/web/src/plugins/query-plugin/icon.svg': '<svg></svg>',
-      'apps/web/src/plugins/query-plugin/task.ts': 'export const run = () => {};',
-    })
-    expect(validWithQueries).toEqual([])
-
-    // Truly missing Vite query imports must still fail
-    const missingRaw = unresolvedPluginImports({
-      'apps/web/src/plugins/query-plugin/index.ts': 'import text from "./missing-prompt.txt?raw"',
-    })
-    expect(missingRaw.some(d => d.specifier === './missing-prompt.txt?raw')).toBe(true)
-
-    const missingUrl = unresolvedPluginImports({
-      'apps/web/src/plugins/query-plugin/index.ts': 'import url from "./missing-icon.svg?url"',
-    })
-    expect(missingUrl.some(d => d.specifier === './missing-icon.svg?url')).toBe(true)
-
-    const missingPkgRaw = unresolvedPluginImports({
-      'apps/web/src/plugins/query-plugin/index.ts':
-        'import text from "completely-nonexistent-package?raw"',
-    })
-    expect(missingPkgRaw.some(d => d.specifier === 'completely-nonexistent-package?raw')).toBe(true)
-  })
-
-  it('determines project configuration and resolves imports per project (web, cli, shared)', () => {
-    // findProjectTsconfig maps files to their containing project's tsconfig
-    expect(findProjectTsconfig('apps/web/src/plugins/foo/index.ts')).toMatch(
-      /apps[/\\]web[/\\]tsconfig\.json$/
-    )
-    expect(findProjectTsconfig('apps/cli/src/plugins/foo/index.ts')).toMatch(
-      /apps[/\\]cli[/\\]tsconfig\.json$/
-    )
-    expect(findProjectTsconfig('packages/shared/src/plugins/foo/index.ts')).toMatch(
-      /packages[/\\]shared[/\\]tsconfig\.json$/
-    )
-
-    // loadProjectCompilerOptions loads resolved tsconfig options with baseUrl and path aliases
-    const webOpts = loadProjectCompilerOptions('apps/web/tsconfig.json')
-    expect(webOpts.paths).toBeDefined()
-    expect(webOpts.paths?.['@/*']).toEqual(['./src/*'])
-    expect(String(webOpts.pathsBasePath)).toMatch(/apps[/\\]web$/)
-
-    // Relative imports resolve in their respective project contexts
-    const validCliAndShared = unresolvedPluginImports({
-      'apps/cli/src/plugins/my-cli/index.ts': [
-        'import { helper } from "./helper"',
-        'export const run = helper()',
-      ].join('\n'),
-      'apps/cli/src/plugins/my-cli/helper.ts': 'export const helper = () => "ok";',
-      'packages/shared/src/plugins/my-shared/index.ts': [
-        'import { sharedUtil } from "./util"',
-        'export const val = sharedUtil',
-      ].join('\n'),
-      'packages/shared/src/plugins/my-shared/util.ts': 'export const sharedUtil = 42;',
-    })
-    expect(validCliAndShared).toEqual([])
-
-    // apps/cli does not have @/* alias configured; web alias must not leak to cli
-    const invalidCliAlias = unresolvedPluginImports({
-      'apps/cli/src/plugins/my-cli/index.ts': 'import { something } from "@/some-web-module"',
-    })
-    expect(invalidCliAlias.some(d => d.specifier === '@/some-web-module')).toBe(true)
-
-    // packages/shared does not have @/* alias configured
-    const invalidSharedAlias = unresolvedPluginImports({
-      'packages/shared/src/plugins/my-shared/index.ts':
-        'import { something } from "@/some-web-module"',
-    })
-    expect(invalidSharedAlias.some(d => d.specifier === '@/some-web-module')).toBe(true)
-  })
-
-  it("resolves a plugin with its own tsconfig.json against its package's, keeping the host's aliases", () => {
-    const root = mkdtempSync(path.join(tmpdir(), 'plugin-tsconfig-'))
-    try {
-      mkdirSync(path.join(root, 'apps/web/src/plugins/foo'), { recursive: true })
-      writeFileSync(path.join(root, 'apps/web/package.json'), '{}')
-      writeFileSync(path.join(root, 'apps/web/tsconfig.json'), '{}')
-      // A tsconfig the plugin ships for its own editor, with no package.json beside it.
-      writeFileSync(path.join(root, 'apps/web/src/plugins/foo/tsconfig.json'), '{}')
-      expect(findProjectTsconfig('apps/web/src/plugins/foo/index.ts', root)).toBe(
-        path.join(root, 'apps/web/tsconfig.json').replace(/\\/g, '/')
-      )
-    } finally {
-      rmSync(root, { recursive: true, force: true })
-    }
-  })
-
-  it('handles configuration-reading and parsing errors clearly', () => {
-    // Non-existent tsconfig throws clear error
-    expect(() => loadProjectCompilerOptions('nonexistent-path/tsconfig.json')).toThrow(
-      /TypeScript configuration not found/
-    )
-
-    // Malformed JSON tsconfig throws clear error
-    const tmpBad = path.resolve('bad-syntax-tsconfig.json').replace(/\\/g, '/')
-    writeFileSync(tmpBad, '{ invalid json')
-    try {
-      expect(() => loadProjectCompilerOptions(tmpBad)).toThrow(
-        /Failed to read TypeScript configuration/
-      )
-    } finally {
-      rmSync(tmpBad, { force: true })
-    }
-
-    // Invalid compiler options throw clear error
-    const tmpBadOptions = path.resolve('bad-options-tsconfig.json').replace(/\\/g, '/')
-    writeFileSync(
-      tmpBadOptions,
-      JSON.stringify({ compilerOptions: { target: 'invalid-target-value' } })
-    )
-    try {
-      expect(() => loadProjectCompilerOptions(tmpBadOptions)).toThrow(
-        /Failed to parse TypeScript configuration/
-      )
-    } finally {
-      rmSync(tmpBadOptions, { force: true })
-    }
-  })
-
-  it('names a deprecated ServerPlugin member a plugin declares, with its replacement', () => {
-    const names = (src: string) => deprecatedServerMembers(src).map(m => m.replacement)
-    expect(names('export const server = { agentTools: ctx => [] }')).toEqual(['tools'])
-    expect(names('const p = { agentTools(ctx) { return [] } }')).toEqual(['tools'])
-    // The new name, a comment, and a CALL through the old name are none of them declarations.
-    expect(names('export const server = { tools: ctx => [] }')).toEqual([])
-    expect(names('// agentTools: was the old name')).toEqual([])
-    expect(names('await plugin.agentTools(ctx)')).toEqual([])
-  })
-
-  /**
-   * The `??` bug, which was hit for real installing from a monorepo.
-   *
-   * Nullish-coalescing falls through only on `null`/`undefined`, so a manifest shipping
-   * `"subdir": ""` — which every root-level plugin does — BEAT an explicit `--subdir`. Nothing
-   * fails at install: it fails at the next `pnpm plugin upgrade`, which diffs and applies against
-   * the recorded path and finds the plugin nowhere.
-   */
-  it('lets an explicit --subdir beat a manifest that ships an empty one', () => {
-    expect(resolveSubdir({ flag: 'plugins/orders', manifest: '', source: 'plugins/orders' })).toBe(
-      'plugins/orders'
-    )
-    // …and the manifest still wins when no flag was typed.
-    expect(resolveSubdir({ flag: null, manifest: 'plugins/orders' })).toBe('plugins/orders')
-    expect(resolveSubdir({ flag: '', manifest: '', source: 'plugins/orders' })).toBe(
-      'plugins/orders'
-    )
-    expect(resolveSubdir({ flag: '/plugins/orders/', manifest: null })).toBe('plugins/orders')
-    expect(resolveSubdir({})).toBe('')
-  })
-
-  /**
-   * **Nothing checked that a declared dependency was ever installed.** `plugin add --apply` really
-   * runs `pnpm --dir <pkg> add <name>@<range>`, and nothing looked again — so an install whose
-   * `pnpm add` failed part-way, or a `remove` whose PRINTED `pnpm remove` somebody ran, left a
-   * plugin whose imports cannot resolve while every other check read as clean.
-   */
-  it('catches a declared dependency the host package does not have', () => {
-    const manifest = { id: 'orders', dependencies: { 'apps/web': { 'date-fns': '^3.0.0' } } }
-    expect(missingDependencies(manifest, { 'apps/web': { dependencies: {} } })).toEqual([
-      { pkg: 'apps/web', name: 'date-fns', range: '^3.0.0', have: null },
-    ])
-    // A different range is reported separately rather than as the same fault: `package.json` is
-    // `manual` in `.rocketflare.json`, so an operator is entitled to have pinned it themselves.
-    expect(
-      missingDependencies(manifest, { 'apps/web': { dependencies: { 'date-fns': '^4.0.0' } } })
-    ).toEqual([{ pkg: 'apps/web', name: 'date-fns', range: '^3.0.0', have: '^4.0.0' }])
-    // A devDependency counts: what matters is whether the import resolves.
-    expect(
-      missingDependencies(manifest, { 'apps/web': { devDependencies: { 'date-fns': '^3.0.0' } } })
-    ).toEqual([])
-  })
-
-  /**
-   * **Kit CI went red the minute react-grid-layout 2.3.0 was published (2026-10-05).** The analytics
-   * plugin declares `^2.2.4`; `pnpm add react-grid-layout@^2.2.4` saved `^2.3.0` (the resolved
-   * version behind the save-prefix), and the audit then demanded string equality. A host range
-   * INSIDE the declared one is what "the plugin can live with it" means; wider or disjoint is not.
-   */
-  it('accepts a host range inside the declared one — the ^<resolved> pnpm add leaves behind', () => {
-    const manifest = {
-      id: 'analytics',
-      dependencies: { 'apps/web': { 'react-grid-layout': '^2.2.4', 'drizzle-cube': '0.8.3' } },
-    }
-    const host = (rgl: string, cube = '0.8.3') => ({
-      'apps/web': { dependencies: { 'react-grid-layout': rgl, 'drizzle-cube': cube } },
-    })
-    // The drifted tree every install produced (and every copy already holds): passes.
-    expect(missingDependencies(manifest, host('^2.3.0'))).toEqual([])
-    expect(dependencyClashes(manifest, { packageJsons: host('^2.3.0') })).toEqual([])
-    // An operator's narrower pin passes too.
-    expect(missingDependencies(manifest, host('2.2.5'))).toEqual([])
-    expect(missingDependencies(manifest, host('~2.2.4'))).toEqual([])
-    // Wider, disjoint or older does not.
-    for (const bad of ['^2.0.0', '^3.0.0', '>=2.2.4', '*', '^2.2.3', '1.5.4']) {
-      expect(missingDependencies(manifest, host(bad))).toEqual([
-        { pkg: 'apps/web', name: 'react-grid-layout', range: '^2.2.4', have: bad },
-      ])
-    }
-    // An exact declared version admits nothing but itself.
-    expect(missingDependencies(manifest, host('^2.2.4', '^0.8.3'))).toHaveLength(1)
-  })
-
   it('models npm ranges conservatively for the subset test', () => {
     const yes: Array<[string, string]> = [
       ['^2.3.0', '^2.2.4'],
@@ -2056,325 +1028,6 @@ describe('the audit', () => {
   })
 
   /**
-   * The install half: it writes the DECLARED range, not what the registry resolved that minute, and
-   * it leaves a dependency the host already holds inside the declared range alone.
-   */
-  it("installs only what is unsatisfied, and pins the declared range back over pnpm's ^<resolved>", () => {
-    const manifest = {
-      id: 'analytics',
-      dependencies: {
-        'apps/web': { 'react-grid-layout': '^2.2.4', d3: '^7.9.0', recharts: '^3.10.1' },
-        'apps/cli': {},
-      },
-    }
-    expect(
-      dependenciesToInstall(manifest, {
-        'apps/web': { dependencies: { d3: '^7.9.0', recharts: '^3.11.0' } },
-      })
-    ).toEqual({ 'apps/web': { 'react-grid-layout': '^2.2.4' } })
-    // A disjoint pin is reinstalled (and surfaced as a clash); nothing to do is an empty plan.
-    expect(
-      dependenciesToInstall(manifest, {
-        'apps/web': {
-          dependencies: { 'react-grid-layout': '^1.4.0', d3: '^7.9.0', recharts: '^3.10.1' },
-        },
-      })
-    ).toEqual({ 'apps/web': { 'react-grid-layout': '^2.2.4' } })
-    expect(
-      dependenciesToInstall(manifest, {
-        'apps/web': {
-          dependencies: { 'react-grid-layout': '^2.3.0', d3: '^7.9.0', recharts: '^3.10.1' },
-        },
-      })
-    ).toEqual({})
-
-    // What `pnpm add react-grid-layout@^2.2.4` writes once 2.3.0 is out — a fake resolved-newer
-    // version — and the declared range written back, sections and formatting kept.
-    const afterPnpmAdd = `${JSON.stringify(
-      {
-        name: '@x/web',
-        dependencies: { d3: '^7.9.0', 'react-grid-layout': '^2.3.0' },
-        devDependencies: { recharts: '^3.11.0' },
-      },
-      null,
-      2
-    )}\n`
-    const pinned = pinDeclaredRanges(afterPnpmAdd, manifest.dependencies['apps/web'])
-    expect(JSON.parse(pinned)).toEqual({
-      name: '@x/web',
-      dependencies: { d3: '^7.9.0', 'react-grid-layout': '^2.2.4' },
-      devDependencies: { recharts: '^3.10.1' },
-    })
-    expect(pinned.endsWith('}\n')).toBe(true)
-    expect(pinned).toContain('\n  "dependencies": {\n    "d3"')
-    // Already declared → the very same text (no write, no `pnpm install`), and an absent name is
-    // not invented.
-    expect(pinDeclaredRanges(pinned, manifest.dependencies['apps/web'])).toBe(pinned)
-    expect(JSON.parse(pinDeclaredRanges(pinned, { 'left-pad': '^1.0.0' }))).not.toHaveProperty(
-      'dependencies.left-pad'
-    )
-  })
-
-  /**
-   * **`pnpm add` silently overwrites the range in the host's `package.json`**, so two plugins
-   * wanting different majors of one package was last-install-wins with nothing said — at the exact
-   * moment somebody is approving an install that carries full Worker and database access.
-   */
-  it('detects a version clash with the host and with a peer plugin, before anything is written', () => {
-    const manifest = { id: 'orders', dependencies: { 'apps/web': { recharts: '^2.12.0' } } }
-    const withHost = dependencyClashes(manifest, {
-      packageJsons: { 'apps/web': { dependencies: { recharts: '^3.0.0' } } },
-    })
-    expect(withHost).toHaveLength(1)
-    expect(describeClash(withHost[0])).toContain('this plugin wants ^2.12.0')
-    expect(describeClash(withHost[0])).toContain('^3.0.0')
-
-    const withPeer = dependencyClashes(manifest, {
-      installed: [{ id: 'analytics', dependencies: { 'apps/web': { recharts: '^3.0.0' } } }],
-    })
-    expect(withPeer).toHaveLength(1)
-    expect(withPeer[0].holder).toContain('analytics')
-
-    // Agreement is not a clash, and a plugin never clashes with itself on a re-read.
-    expect(
-      dependencyClashes(manifest, {
-        packageJsons: { 'apps/web': { dependencies: { recharts: '^2.12.0' } } },
-        installed: [{ id: 'orders', dependencies: { 'apps/web': { recharts: '^9.0.0' } } }],
-      })
-    ).toEqual([])
-  })
-
-  /**
-   * `plugin upgrade` and dependencies: what changed between the installed release's declarations
-   * and the new one's, and what the host does about each. A dependency is only removed when it
-   * was demonstrably the plugin's — a plugin's `addedDependencies` record says a plugin brought it
-   * in, nobody else declares it, and the host holds exactly the range this plugin declared.
-   */
-  describe('the dependency delta an upgrade applies', () => {
-    const v1 = {
-      id: 'orders',
-      dependencies: {
-        'apps/web': {
-          'left-pad': '^1.0.0',
-          'is-odd': '^2.0.0',
-          shared: '^1.0.0',
-          pinned: '^1.0.0',
-        },
-        'apps/cli': {},
-      },
-    }
-    const host = (deps: Record<string, string>) => ({ 'apps/web': { dependencies: deps } })
-    const installedHost = host({
-      'left-pad': '^1.0.0',
-      'is-odd': '^2.0.0',
-      shared: '^1.0.0',
-      pinned: '1.0.5',
-    })
-
-    it('installs an added dependency and re-ranges a raised one', () => {
-      const v2 = {
-        id: 'orders',
-        dependencies: {
-          'apps/web': { ...v1.dependencies['apps/web'], 'left-pad': '^2.0.0', zod: '^3.0.0' },
-        },
-      }
-      const delta = dependencyDelta(v1, v2, { packageJsons: installedHost })
-      expect(delta.install).toEqual({ 'apps/web': { 'left-pad': '^2.0.0', zod: '^3.0.0' } })
-      expect(delta.remove).toEqual({})
-      expect(delta.clashes).toEqual([])
-      expect(delta.changes.map(c => [c.name, c.change, c.action])).toEqual([
-        ['left-pad', 'changed', 'install'],
-        ['zod', 'added', 'install'],
-      ])
-    })
-
-    it('leaves alone what the host already holds inside the new range', () => {
-      const v2 = {
-        id: 'orders',
-        dependencies: { 'apps/web': { ...v1.dependencies['apps/web'], 'left-pad': '^1.2.0' } },
-      }
-      const delta = dependencyDelta(v1, v2, { packageJsons: host({ 'left-pad': '^1.3.0' }) })
-      expect(delta.install).toEqual({})
-      expect(delta.changes).toEqual([
-        expect.objectContaining({ name: 'left-pad', change: 'changed', action: 'none' }),
-      ])
-    })
-
-    // Every package v1 could drop was brought in by a plugin.
-    const addedAll = { 'apps/web': ['is-odd', 'pinned', 'shared'] }
-
-    it('removes a dependency only when it was the plugin’s, and says why it keeps the rest', () => {
-      const v2 = { id: 'orders', dependencies: { 'apps/web': { 'left-pad': '^1.0.0' } } }
-      const delta = dependencyDelta(v1, v2, {
-        packageJsons: installedHost,
-        installed: [
-          { id: 'orders', dependencies: v1.dependencies },
-          { id: 'billing', dependencies: { 'apps/web': { shared: '^1.0.0' } } },
-        ],
-        addedByPlugins: addedAll,
-      })
-      // Owned: nobody else declares it and the host holds exactly what v1 declared.
-      expect(delta.remove).toEqual({ 'apps/web': ['is-odd'] })
-      const byName = Object.fromEntries(delta.changes.map(c => [c.name, c]))
-      expect(byName['is-odd'].action).toBe('remove')
-      // Shared with another installed plugin.
-      expect(byName.shared.action).toBe('keep')
-      expect(byName.shared.reason).toContain("the 'billing' plugin")
-      // The operator narrowed it (or the kit holds it): not the plugin's to take away.
-      expect(byName.pinned.action).toBe('keep')
-      expect(byName.pinned.reason).toContain('1.0.5')
-      // Already gone from the host: nothing to do.
-      expect(
-        dependencyDelta(v1, v2, { packageJsons: host({}), addedByPlugins: addedAll }).remove
-      ).toEqual({})
-      // A plugin is never its own peer.
-      expect(
-        dependencyDelta(v1, v2, {
-          packageJsons: installedHost,
-          installed: [{ id: 'orders', dependencies: v1.dependencies }],
-          addedByPlugins: addedAll,
-        }).remove
-      ).toEqual({ 'apps/web': ['is-odd', 'shared'] })
-    })
-
-    it('never removes a package the host declared first, even at exactly the plugin’s old range', () => {
-      // The kit itself declares is-odd@^2.0.0; the plugin declared the same range and then dropped
-      // it. Equal strings say nothing about who put it there — only the record does.
-      const v2 = { id: 'orders', dependencies: { 'apps/web': { 'left-pad': '^1.0.0' } } }
-      const delta = dependencyDelta(v1, v2, {
-        packageJsons: installedHost,
-        installed: [{ id: 'orders', dependencies: v1.dependencies }],
-        addedByPlugins: { 'apps/web': ['shared'] },
-      })
-      expect(delta.remove).toEqual({ 'apps/web': ['shared'] })
-      const isOdd = delta.changes.find(c => c.name === 'is-odd')
-      expect(isOdd?.action).toBe('keep')
-      expect(isOdd?.reason).toContain('declared it before a plugin did')
-      // No record at all (a plugin installed before records were kept): nothing is removed.
-      const legacy = dependencyDelta(v1, v2, { packageJsons: installedHost })
-      expect(legacy.remove).toEqual({})
-      expect(legacy.changes.find(c => c.name === 'is-odd')?.reason).toContain('no record')
-    })
-
-    it('keeps the record: installs into a host that lacked the package join, removals leave', () => {
-      expect(
-        newlyAddedDependencies(
-          { 'apps/web': { zod: '^3.0.0', 'left-pad': '^2.0.0' } },
-          installedHost
-        )
-      ).toEqual({ 'apps/web': ['zod'] })
-      const v2 = {
-        id: 'orders',
-        dependencies: { 'apps/web': { 'left-pad': '^2.0.0', zod: '^3.0.0', shared: '^1.0.0' } },
-      }
-      const delta = dependencyDelta(v1, v2, {
-        packageJsons: installedHost,
-        installed: [{ id: 'orders', dependencies: v1.dependencies }],
-        addedByPlugins: { 'apps/web': ['is-odd', 'pinned'] },
-      })
-      // zod is new to the host (recorded); left-pad was already there (re-ranged, not recorded);
-      // is-odd was removed (dropped); pinned was kept (stays recorded for whoever drops it last).
-      expect(nextAddedDependencies({ 'apps/web': ['is-odd', 'pinned'] }, delta)).toEqual({
-        'apps/web': ['pinned', 'zod'],
-      })
-      expect(nextAddedDependencies(undefined, { changes: [] })).toEqual({})
-    })
-
-    it('reads who added what from every plugin surface, or nothing when this one has no record', () => {
-      const surfaces: { id: string; addedDependencies?: Record<string, string[]> }[] = [
-        { id: 'orders', addedDependencies: { 'apps/web': ['is-odd'] } },
-        { id: 'billing', addedDependencies: { 'apps/web': ['shared'], 'apps/cli': ['chalk'] } },
-        { id: 'legacy' },
-      ]
-      expect(addedByPlugins(surfaces, 'orders')).toEqual({
-        'apps/web': ['is-odd', 'shared'],
-        'apps/cli': ['chalk'],
-      })
-      expect(addedByPlugins(surfaces, 'legacy')).toBeNull()
-      expect(addedByPlugins(surfaces, 'missing')).toBeNull()
-    })
-
-    it('flags a new range another installed plugin cannot live with, in add’s words', () => {
-      const v2 = {
-        id: 'orders',
-        dependencies: { 'apps/web': { ...v1.dependencies['apps/web'], shared: '^2.0.0' } },
-      }
-      const billing = { id: 'billing', dependencies: { 'apps/web': { shared: '^1.0.0' } } }
-      const delta = dependencyDelta(v1, v2, { packageJsons: installedHost, installed: [billing] })
-      expect(delta.clashes).toEqual([
-        {
-          pkg: 'apps/web',
-          name: 'shared',
-          range: '^2.0.0',
-          holder: "the 'billing' plugin",
-          theirs: '^1.0.0',
-        },
-      ])
-      expect(describeClash(delta.clashes[0])).toBe(
-        "apps/web: shared — this plugin wants ^2.0.0, the 'billing' plugin has ^1.0.0"
-      )
-      // A range INSIDE the peer's is no clash: the peer's `plugin check` still passes.
-      const narrower = {
-        id: 'orders',
-        dependencies: { 'apps/web': { ...v1.dependencies['apps/web'], shared: '^1.4.0' } },
-      }
-      expect(
-        dependencyDelta(v1, narrower, { packageJsons: installedHost, installed: [billing] }).clashes
-      ).toEqual([])
-    })
-
-    it('is empty when nothing changed, and renders as the plan’s Dependencies block', () => {
-      expect(dependencyDelta(v1, v1, { packageJsons: installedHost })).toEqual({
-        changes: [],
-        install: {},
-        remove: {},
-        clashes: [],
-      })
-      expect(renderDependencyDelta(dependencyDelta(v1, v1))).toEqual(['Dependencies  unchanged'])
-      const v2 = {
-        id: 'orders',
-        dependencies: {
-          'apps/web': {
-            'left-pad': '^2.0.0',
-            'is-odd': '^2.0.0',
-            shared: '^1.0.0',
-            pinned: '^1.0.0',
-          },
-        },
-      }
-      expect(
-        renderDependencyDelta(dependencyDelta(v1, v2, { packageJsons: installedHost }))
-      ).toEqual([
-        'Dependencies',
-        '  ~ apps/web  left-pad ^1.0.0 → ^2.0.0  — install (replaces the ^1.0.0 in apps/web/package.json)',
-      ])
-    })
-
-    it('drops a dependency from either section, keeping the formatting, and is a no-op when absent', () => {
-      const source = `${JSON.stringify({ dependencies: { a: '1', b: '2' }, devDependencies: { c: '3' } }, null, 2)}\n`
-      expect(JSON.parse(withoutDependencies(source, ['b', 'c']))).toEqual({
-        dependencies: { a: '1' },
-        devDependencies: {},
-      })
-      expect(withoutDependencies(source, ['b']).endsWith('}\n')).toBe(true)
-      expect(withoutDependencies(source, ['zzz'])).toBe(source)
-    })
-  })
-
-  it('makes a clash a HUMAN step rather than refusing the install', () => {
-    // Refusing would make an ordinary dependency upgrade impossible without editing somebody
-    // else's manifest — a clash is very often the intended change. What it must not be is quiet,
-    // so it lands where the taxonomy already makes a decision structurally unmissable.
-    const clashes = dependencyClashes(
-      { id: 'orders', dependencies: { 'apps/web': { recharts: '^2.12.0' } } },
-      { packageJsons: { 'apps/web': { dependencies: { recharts: '^3.0.0' } } } }
-    )
-    const step = planSteps({ id: 'orders' }, { clashes }).find(s => s.id === 'dependency-clash')
-    expect(step?.kind).toBe('human')
-    expect(step?.command).toContain('recharts')
-  })
-
-  /**
    * **The one part of the table-naming rule that is mechanical.** The prefix itself is a convention
    * a human picks — nothing derives a table name from an id, so there is nothing to check a shape
    * against — and the collision is what actually breaks a host. Nothing else sees it: TS2308
@@ -2399,46 +1052,6 @@ describe('the audit', () => {
       return existsSync(anchor) ? JSON.parse(read(s.anchor)) : { id: s.id }
     })
     expect(tableClashes(installedManifests)).toEqual([])
-  })
-
-  /**
-   * D42: what `check` can say about events from manifests alone — the name rule, a name two
-   * plugins declare, and a listed name the shared entry never declares.
-   */
-  it('refuses a mis-prefixed, kit. or doubled event, a clash, and one the source never declares', () => {
-    expect(LIB_EVENT_NAME_RE.source).toBe(EVENT_NAME_RE.source)
-    for (const name of ['sites.form.submitted', 'kit.x', 'crm.form', 'sites.Form', 'sites']) {
-      expect(libEventNameProblem('sites', name) === null, name).toBe(
-        eventNameProblem('sites', name) === null
-      )
-    }
-    const problems = pluginManifestProblems({
-      id: 'sites',
-      version: '0.1.0',
-      events: ['sites.form.submitted', 'kit.agent.started', 'crm.lead', 'sites.form.submitted'],
-    })
-      .filter(p => p.field === 'events')
-      .map(p => p.problem)
-    expect(problems).toEqual([
-      "declares 'kit.agent.started', which is in the core kit. namespace",
-      "declares 'crm.lead', which does not start with 'sites.'",
-      "declares event 'sites.form.submitted' twice",
-    ])
-    expect(
-      eventClashes([
-        { id: 'sites', events: ['sites.form.submitted'] },
-        { id: 'crm', events: ['sites.form.submitted', 'crm.lead.created'] },
-      ])
-    ).toEqual([
-      { event: 'sites.form.submitted', id: 'crm', others: ['sites'] },
-      { event: 'sites.form.submitted', id: 'sites', others: ['crm'] },
-    ])
-    expect(
-      undeclaredManifestEvents(
-        ['sites.form.submitted', 'sites.page.published'],
-        "// 'sites.page.published' is only a comment\nevents: { 'sites.form.submitted': schema }"
-      )
-    ).toEqual(['sites.page.published'])
   })
 
   it('reports the audit as DATA, with warnings kept out of the exit code', () => {

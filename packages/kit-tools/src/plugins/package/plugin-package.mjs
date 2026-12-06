@@ -108,6 +108,8 @@ import {
   hasBarrelLine,
   hostFileProblems,
   hostFileTarget,
+  kitRangeOf,
+  kitRangeProblem,
   PACKAGE_BARREL_SUBPATHS,
   PLUGIN_MANIFEST_FILE,
   parseClaudeHookCommand,
@@ -409,6 +411,16 @@ export function unsupportedManifestProblems(pluginJson, files = null) {
     out.push(
       `holds a control character (a newline, a tab…) in ${controlled.slice(0, 5).join(', ')}: no manifest string may`
     )
+  // The kit releases it builds on: one npm range, `kit` (">=1.0.0 <2"). A `minKit` floor is the
+  // field a kit before 1.0 read; `plugin export` carries it over.
+  if (m.kit !== undefined && kitRangeProblem(m.kit) !== null)
+    out.push(`declares "kit" ${kitRangeProblem(m.kit)}`)
+  if (m.minKit !== undefined)
+    out.push(
+      'declares "minKit", the floor a kit before 1.0 read: declare the range "kit" (">=1.0.0 <2") instead; `pnpm plugin export` carries it over'
+    )
+  if (m.hashes !== undefined || m.hashesFrom !== undefined)
+    out.push('records "hashes", which no kit since 1.0 reads: `pnpm plugin export` drops them')
   const assembly = m.scaffold?.assembly
   if (assembly != null && (typeof assembly !== 'object' || Array.isArray(assembly)))
     out.push('declares "scaffold.assembly" that is not an object of files')
@@ -560,7 +572,7 @@ export function packageSurface({
     registries: kinds.map(k => BARRELS[k].file),
     source,
     installedAt: today,
-    minKit: typeof pluginJson.minKit === 'string' ? pluginJson.minKit : null,
+    kit: kitRangeOf(pluginJson),
     requires: {
       surfaces: pluginJson.requires?.surfaces ?? [],
       plugins: pluginJson.requires?.plugins ?? [],
@@ -680,7 +692,6 @@ function refuse(plan, code, reason, details = [], ways = []) {
 export function exitOf(plan) {
   if (plan.status !== 'refused') return 0
   const codes = plan.refusals.map(r => r.code)
-  if (codes.includes('api')) return 6
   if (codes.some(c => ['installed', 'package-there', 'path-taken'].includes(c))) return 7
   return 1
 }
@@ -987,7 +998,7 @@ const declaresToml = m => ['bindings', 'crons', 'vars'].some(k => (m?.[k] ?? [])
  * The plan for installing a package plugin. `release` is `readPackageRelease`'s (checked), or, for
  * an app-owned plugin, `{ appOwned: true, id, dir: root, pluginJson, packageJson, files }`.
  *
- * @param {{ root: string, release: any, names: any, format: Function, api?: { refuse: string[],
+ * @param {{ root: string, release: any, names: any, format: Function, api?: {
  *   warn: string[], note: string[] }, source: { repo: string|null, subdir: string, version: string|null,
  *   commit: string|null }, today: string, recordsFile?: string, sidecar?: string|null,
  *   installedIds?: string[] }} input
@@ -1032,13 +1043,6 @@ export function planPackageAdd(input) {
       `plugin '${id}' is already installed`,
       [],
       [`pnpm plugin upgrade ${id}   (moves it forward)`]
-    )
-  if (input.api?.refuse?.length > 0)
-    return refuse(
-      plan,
-      'api',
-      `${id} ${plan.to ?? ''} does not fit this kit's API`,
-      input.api.refuse
     )
   for (const w of input.api?.warn ?? []) plan.warnings.push(w)
   for (const n of input.api?.note ?? []) plan.notes.push(n)
@@ -1271,7 +1275,7 @@ function withHeld(lock, prefix, held) {
  * The plan for taking an installed package plugin to `target` (`readPackageRelease`'s).
  *
  * @param {{ root: string, id: string, installed: any, target: any, base?: any, names: any,
- *   format: Function, api?: { refuse: string[], warn: string[], note: string[] }, verify: any,
+ *   format: Function, api?: { warn: string[], note: string[] }, verify: any,
  *   kitManifest: any, today: string, source: { repo: string|null, commit: string|null },
  *   recordsFile?: string, rehearsal?: string|null, scratch?: string,
  *   heldBase?: (version: string, rel: string) => { entry: any } | { error: string } }} input
@@ -1328,8 +1332,6 @@ export function planPackageUpgrade(input) {
   const targetFiles = target.manifest.packages[pkgId].files
   const changed = Object.keys(targetFiles).filter(f => baseFiles[f] !== targetFiles[f])
   const gone = Object.keys(baseFiles).filter(f => !(f in targetFiles))
-  if (input.api?.refuse?.length > 0)
-    return refuse(plan, 'api', `${id} ${plan.to} does not fit this kit's API`, input.api.refuse)
   for (const w of input.api?.warn ?? []) plan.warnings.push(w)
   for (const n of input.api?.note ?? []) plan.notes.push(n)
 
@@ -1584,7 +1586,7 @@ export function planPackageUpgrade(input) {
       version: plan.to,
       commit: input.source.commit ?? surface.source?.commit ?? null,
     },
-    minKit: typeof target.pluginJson.minKit === 'string' ? target.pluginJson.minKit : null,
+    kit: kitRangeOf(target.pluginJson),
     requires: {
       surfaces: target.pluginJson.requires?.surfaces ?? [],
       plugins: target.pluginJson.requires?.plugins ?? [],
@@ -2124,30 +2126,28 @@ export function packageUses(dir, _moduleImports = null) {
 
 /**
  * `plugin export` for a package folder (`plugins/<id>/` in a plugin repository): `plugin.json`
- * with `uses`, `hashes` and `hashesFrom` rewritten (every other field where it stands), then the
+ * with `uses` rewritten (every other field where it stands; a `hashes` or `hashesFrom` left by a
+ * kit before 1.0 dropped, and a `minKit` carried over as the range `kit: ">=<minKit>"`), then the
  * release manifest through `buildPluginRelease`, over the files as they will be committed
  * (`release: false`, for a package the kit's own manifest seals: no `release.json`, and `release`
  * is null). `{ pluginJson, release, changed: [file] }`; writes only when `write`.
  */
 export function exportPackage(
   dir,
-  { uses, hashes = null, hashesFrom = null, write = false, lister = 'git', release: sealed = true }
+  { uses, write = false, lister = 'git', release: sealed = true }
 ) {
   const file = path.join(dir, PACKAGE_PLUGIN_MANIFEST)
   const before = readFileSync(file, 'utf8')
   const current = JSON.parse(before)
   const next = {}
-  const putUses = () => {
-    next.uses = uses
-    if (hashes) next.hashes = hashes
-    if (hashes && hashesFrom) next.hashesFrom = hashesFrom
-  }
   for (const [key, value] of Object.entries(current)) {
     if (key === 'hashes' || key === 'hashesFrom') continue
-    if (key === 'uses') putUses()
-    else next[key] = value
+    if (key === 'uses') next.uses = uses
+    else if (key === 'minKit') {
+      if (current.kit === undefined && typeof value === 'string') next.kit = `>=${value}`
+    } else next[key] = value
   }
-  if (!('uses' in next)) putUses()
+  if (!('uses' in next)) next.uses = uses
   const pluginText = formatJson(next)
   const changed = []
   if (pluginText !== before) changed.push(PACKAGE_PLUGIN_MANIFEST)

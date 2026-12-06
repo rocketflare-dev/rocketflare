@@ -39,9 +39,8 @@ export const PLUGIN_FILES: Record<string, string> = {
       id: PLUGIN_ID,
       label: 'Orders',
       version: PLUGIN_VERSION,
+      kit: '>=1.0.0 <2',
       uses: { '@rocketflare/kit-alpha/alpha': ['alpha1'] },
-      hashes: { '@rocketflare/kit-alpha/alpha#alpha1': 'h1' },
-      hashesFrom: '1.0.0',
     },
     null,
     2

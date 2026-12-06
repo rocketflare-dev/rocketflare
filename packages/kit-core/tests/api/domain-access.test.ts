@@ -21,12 +21,19 @@
 
 import { recipientsFor } from '@rocketflare/kit-agents/interrupts/internal/hitl'
 import { buildAgentTools } from '@rocketflare/kit-ai/knowledge/tools'
+import { PUBLIC_ACTOR } from '@rocketflare/kit-core/permissions/internal/actor'
 import {
   createExecutionContext,
   createTestEnv,
   stubs,
   waitOnExecutionContext,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { defineTool } from '@rocketflare/kit-sdk/ai'
+import { DomainUnavailableError, definePublic } from '@rocketflare/kit-sdk/auth'
+import { createRouter, type RequestCtx, requestCtx } from '@rocketflare/kit-sdk/http'
+import { provisionFor } from '@rocketflare/kit-sdk/identity'
+import { perTenantTask } from '@rocketflare/kit-sdk/jobs'
+import { memberCan, publicCtx } from '@rocketflare/kit-sdk/public'
 import {
   bearerHeader,
   createTestApiKey,
@@ -54,18 +61,6 @@ import { z } from 'zod'
 import { loadConfig } from '@/config'
 import { domainGrants, domainSettings, groupMembers, groups, groupTypes } from '@/db/schema'
 import { kit } from '@/kit'
-import {
-  createRouter,
-  DomainUnavailableError,
-  definePublic,
-  defineTool,
-  memberCan,
-  perTenantTask,
-  provisionFor,
-  publicCtx,
-  type RequestCtx,
-  requestCtx,
-} from '@/plugins/api'
 import type { AnyServerPlugin } from '@/plugins/server'
 import type { ServerUnit } from '@/units/server'
 import { authMiddleware, unitDoorMiddleware, unitMiddleware } from '../../src/http/middleware/auth'
@@ -261,6 +256,7 @@ async function org() {
 const toolNames = async (tenantId: string, userId: string) => {
   const run = await runRequester(db, cfg, testHost, tenantId, userId)
   const tools = await buildAgentTools({
+    actor: PUBLIC_ACTOR,
     units: testHost.units,
     contracts: testHost.contracts,
     db,
@@ -380,6 +376,7 @@ describe('the kill switch', () => {
     expect(await toolNames(o.tenantId, owner.userId)).toEqual([B_TOOL])
     // A system run's tools leave it out when the caller says it is off.
     const system = await buildAgentTools({
+      actor: PUBLIC_ACTOR,
       units: testHost.units,
       contracts: testHost.contracts,
       db,

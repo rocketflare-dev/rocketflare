@@ -15,7 +15,7 @@
  * plugin — there is nothing to distinguish it from.
  *
  * **It imports the host only through the plugin contract entry** (`../api`, published as
- * `@rocketflare/shared/plugins/api`), never one of the app's composers (`permissions.ts`,
+ * `@rocketflare/kit-contracts/plugins/api`), never one of the app's composers (`permissions.ts`,
  * `features.ts`, `jobs.ts`, `ai/agents.ts`, `realtime.ts`): those five read the plugin barrel, so
  * importing one back at runtime closes a cycle that crashes at module evaluation rather than
  * failing to compile. `features` is typed against the ONE `FeatureDefinition` that entry re-exports

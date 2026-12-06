@@ -24,7 +24,7 @@
 // The schema kit: the build-time symbols a table file needs at MODULE scope, which is why
 // they are importable at all rather than injected — a `pgTable(...)` runs when the module is
 // evaluated, long before any request exists, and drizzle-kit reads the result statically. Named
-// relatively rather than as `@/db/schema/kit` because drizzle-kit bundles this file itself and
+// relatively rather than as `@rocketflare/kit-sdk/schema-symbols` because drizzle-kit bundles this file itself and
 // resolves no tsconfig path.
 import {
   tenantIsolation,

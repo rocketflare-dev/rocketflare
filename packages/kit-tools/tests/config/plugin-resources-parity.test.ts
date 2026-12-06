@@ -16,7 +16,6 @@ import {
 } from '@rocketflare/kit-core/http/api-prefixes'
 import { describe, expect, it } from 'vitest'
 import {
-  imagesBindingProblems,
   publicSitesProblems,
   PUBLIC_SITES_WORKER_FIRST as WRITTEN_WORKER_FIRST,
 } from '../../src/plugins/internal/plugin-lib.mjs'
@@ -414,20 +413,6 @@ describe('wrangler parity: images binding', () => {
         'a'
       )
     ).toThrow(/has no account-scoped name/)
-  })
-
-  it('refuses two plugins, under any names: the table is single', () => {
-    expect(() => pluginResourceList(app, [a, plugin('imgs-b', 'OTHER')], 'production')).toThrow(
-      /both declare an images binding/
-    )
-    expect(
-      imagesBindingProblems({ bindings: [{ type: 'images' }] }, [
-        { id: 'imgs-a', bindings: [{ type: 'images' }] },
-      ])
-    ).toEqual([expect.stringContaining("'imgs-a' already has one")])
-    expect(
-      imagesBindingProblems({ bindings: [] }, [{ id: 'a', bindings: [{ type: 'images' }] }])
-    ).toEqual([])
   })
 
   it('refuses two images bindings in one manifest', () => {

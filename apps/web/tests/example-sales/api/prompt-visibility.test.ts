@@ -11,6 +11,7 @@ import {
   promptListResponseSchema,
   promptWithResolvedSchema,
 } from '@rocketflare/kit-contracts/ai/prompts'
+import { allTables } from '@rocketflare/kit-sdk/db'
 import { EXAMPLE_QUALIFY_LEAD_PROMPT } from '@rocketflare/shared/example-sales/index'
 import {
   createTestSession,
@@ -25,7 +26,6 @@ import {
 } from '@testkit/integration'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { allTables } from '@/plugins/api/peers'
 
 // Under the kit's default cells, on purpose: an example domain is written against the kit's
 // default matrix (who reads its documents, prompts and leads is the kit's member, admin and owner),
@@ -39,7 +39,7 @@ const PATH = `/api/ai/prompts/${EXAMPLE_QUALIFY_LEAD_PROMPT}`
 
 async function org() {
   const tenantId = (await createTestTenant(db)).id
-  const { domainGrants, groupMembers, groups, groupTypes } = allTables()
+  const { domainGrants, groupMembers, groups, groupTypes } = allTables(db)
   const [type] = await db.insert(groupTypes).values({ tenantId, name: 'Team' }).returning()
   const person = async (
     role: 'owner' | 'member',
@@ -122,7 +122,7 @@ describe('prompt visibility', () => {
 
   it('a unit restricted to its groups hides its prompts from everyone it does not admit', async () => {
     const o = await org()
-    const { domainSettings } = allTables()
+    const { domainSettings } = allTables(db)
     await db
       .insert(domainSettings)
       .values({ tenantId: o.tenantId, domain: SALES, access: 'groups' })

@@ -21,11 +21,17 @@ import { chainRunBudget, resolveBudgetChain } from '@rocketflare/kit-agents/budg
 import { budgetFor } from '@rocketflare/kit-agents/budgets/internal/meter'
 import { buildAgentTools } from '@rocketflare/kit-ai/knowledge/tools'
 import { paginatedResponse } from '@rocketflare/kit-contracts/pagination'
+import { PUBLIC_ACTOR } from '@rocketflare/kit-core/permissions/internal/actor'
 import {
   createExecutionContext,
   createTestEnv,
   waitOnExecutionContext,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { defineTool } from '@rocketflare/kit-sdk/ai'
+import { definePublic } from '@rocketflare/kit-sdk/auth'
+import { createRouter, type RequestCtx, requestCtx } from '@rocketflare/kit-sdk/http'
+import { perTenantTask } from '@rocketflare/kit-sdk/jobs'
+import { memberCan, publicCtx } from '@rocketflare/kit-sdk/public'
 import {
   bearerHeader,
   createTestApiKey,
@@ -56,16 +62,6 @@ import { agentDirectory } from '@/api/services/agents/registry'
 import { loadConfig } from '@/config'
 import { agentRuns, budgetOverrides, domainGrants, domainSettings } from '@/db/schema'
 import { kit } from '@/kit'
-import {
-  createRouter,
-  definePublic,
-  defineTool,
-  memberCan,
-  perTenantTask,
-  publicCtx,
-  type RequestCtx,
-  requestCtx,
-} from '@/plugins/api'
 import type { AnyServerPlugin } from '@/plugins/server'
 import { serverUnits } from '@/units/server'
 import { authMiddleware, unitDoorMiddleware, unitMiddleware } from '../../src/http/middleware/auth'
@@ -230,6 +226,7 @@ describe('with every domain table empty', () => {
     const requester = await runRequester(db, cfg, testHost, tenantId, member.userId)
     expect(requester.requester).not.toHaveProperty('domains')
     const tools = await buildAgentTools({
+      actor: PUBLIC_ACTOR,
       units: testHost.units,
       contracts: testHost.contracts,
       db,

@@ -750,16 +750,14 @@ function planPlugins(plan, { root, target, pluginIds, lock, compare }) {
         package: id,
         version,
         uses: pluginJson.uses && typeof pluginJson.uses === 'object' ? pluginJson.uses : null,
-        hashes:
-          pluginJson.hashes && typeof pluginJson.hashes === 'object' ? pluginJson.hashes : null,
-        hashesFrom: typeof pluginJson.hashesFrom === 'string' ? pluginJson.hashesFrom : null,
+        kit: typeof pluginJson.kit === 'string' ? pluginJson.kit : null,
       },
       { version: target.version, dir: target.dir }
     )
     entry.status = fit.status
     entry.members = fit.members ?? []
     entry.reason = fit.reason ?? null
-    const broken = entry.members.filter(m => m.change === 'removed' || m.change === 'breaking')
+    const broken = entry.members.filter(m => m.change === 'removed' || m.change === 'outside-range')
     if (fit.status === 'incompatible' || broken.length > 0) {
       entry.status = 'incompatible'
       entry.ways = [

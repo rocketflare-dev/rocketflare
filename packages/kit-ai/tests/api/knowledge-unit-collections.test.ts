@@ -9,12 +9,14 @@
  * member in a group granted `member` of it, and a member of a group granted in ANOTHER unit only.
  */
 
+import { PUBLIC_ACTOR } from '@rocketflare/kit-core/permissions/internal/actor'
 import { runRequester } from '@rocketflare/kit-core/permissions/internal/member-ability'
 import {
   createTestEnv,
   stubs,
   type TestEnv,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { ingestDocument } from '@rocketflare/kit-sdk/knowledge'
 import { aguiFrames, FakeChatClient } from '@rocketflare/kit-testkit/fixtures/ai'
 import {
   createTestSession,
@@ -32,7 +34,6 @@ import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
 import { domainGrants, domainSettings, groupMembers, groups, groupTypes } from '@/db/schema'
-import { ingestDocument } from '@/plugins/api'
 import { ingestText } from '../../src/knowledge/documents/ingest'
 import { toolsFor } from '../../src/knowledge/tools'
 import { AiNotConfiguredError } from '../../src/models/internal/errors'
@@ -83,7 +84,19 @@ function embeddingEnv(): TestEnv {
 
 const env = embeddingEnv()
 const cfg = loadConfig(env)
-const pluginCtx = { db, config: cfg, env, logger: console } as never
+const pluginCtx = {
+  db,
+  config: cfg,
+  env,
+  logger: console,
+  platform: testPlatform(env),
+  contracts: testHost.contracts,
+  actor: PUBLIC_ACTOR,
+  // Read at call time: a test's fixture plugins are spliced into the app's list.
+  get units() {
+    return testHost.units
+  },
+} as never
 
 async function org() {
   const tenantId = (await createTestTenant(db)).id
@@ -158,6 +171,7 @@ async function searched(who: Who): Promise<string> {
 async function agentTools(o: Org, who: Who) {
   const requester = await runRequester(db, cfg, testHost, o.tenantId, who.userId)
   const tools = await toolsFor('agents', {
+    actor: PUBLIC_ACTOR,
     units: testHost.units,
     contracts: testHost.contracts,
     db,

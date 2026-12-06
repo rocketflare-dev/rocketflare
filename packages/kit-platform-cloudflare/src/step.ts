@@ -1,7 +1,7 @@
 /**
  * The Cloudflare side of the neutral `Step` (`src/platform/types.ts`): a Workflows `WorkflowStep`
  * adapted, for the agent run's Workflow class (`agent-run.ts`) and for a plugin's
- * own Workflow (`workflowCtx`, the shell barrel `plugins/api/index.ts`). Here rather than beside
+ * own Workflow (`workflowCtxOn` in `@rocketflare/kit-sdk/workflow`). Here rather than beside
  * the agent run's class so a plugin's workflow keeps it when an app deletes the agents feature.
  */
 import type { WorkflowSleepDuration, WorkflowStep, WorkflowStepConfig } from 'cloudflare:workers'

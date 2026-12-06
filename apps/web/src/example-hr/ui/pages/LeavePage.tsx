@@ -3,6 +3,14 @@
  * whoever may manage them. Approving emits `example-hr.leave.approved`, which hands the person's
  * open leads in `example-sales` back to the pool.
  */
+
+import {
+  api,
+  EmptyState,
+  SectionPanel,
+  UnitSections,
+  usePermissions,
+} from '@rocketflare/kit-sdk/ui-kit'
 import {
   type CreateLeaveRequest,
   EXAMPLE_LEAVE_SUBJECT,
@@ -11,7 +19,6 @@ import {
 } from '@rocketflare/shared/example-hr/index'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { api, EmptyState, SectionPanel, UnitSections, usePermissions } from '@/plugins/api/ui'
 import { leaveKeys } from '../query-keys'
 
 function useLeaveRequests() {

@@ -1,5 +1,5 @@
 /**
- * Calling a route through its contract (`@rocketflare/shared/routes/<area>`): the method and the
+ * Calling a route through its contract (kit-contracts' `routes/<area>`): the method and the
  * path come from the contract, the holes are filled and encoded by `pathOf`, the query is written
  * the way every kit hook writes one (`toSearchParams`: empty values left out, the caller's key
  * order), and a JSON answer is parsed with the contract's response schema, resolved against the

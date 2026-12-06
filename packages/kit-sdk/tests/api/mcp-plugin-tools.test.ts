@@ -13,6 +13,8 @@
  * - the settings page lists every tool with its provider and why one is unavailable.
  */
 
+import { defineTool, toolCtx } from '@rocketflare/kit-sdk/ai'
+import type { AnyServerPlugin } from '@rocketflare/kit-sdk/plugin-types'
 import {
   createTestSession,
   createTestTenant,
@@ -34,8 +36,6 @@ import { withServerPlugins } from '@rocketflare/kit-testkit/fixtures/server-plug
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { groupMembers, groups, groupTypes } from '@/db/schema'
-import { defineTool, toolCtx } from '@/plugins/api'
-import type { AnyServerPlugin } from '@/plugins/server'
 
 const tool = (name: string, extra: object = {}) =>
   defineTool({

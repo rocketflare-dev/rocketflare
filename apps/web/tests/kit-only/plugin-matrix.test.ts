@@ -44,6 +44,7 @@ const WORKFLOW = readFileSync(path.join(REPO_ROOT, '.github/workflows/plugin-mat
 const plugin = (id: string, requires: string[] = []): PublishedPlugin => ({
   id,
   version: '3.14.0',
+  kit: null,
   subdir: `plugins/${id}`,
   requires,
 })
@@ -94,18 +95,26 @@ describe('readPlugins / newestTag', () => {
     if (dir) rmSync(dir, { recursive: true, force: true })
   })
 
-  it('reads every manifest in the checkout, with its requirements by id', () => {
+  it('reads every plugin package in the checkout, with its kit range and requirements by id', () => {
     dir = mkdtempSync(path.join(tmpdir(), 'matrix-'))
-    const write = (sub: string, manifest: object) => {
+    const write = (sub: string, manifest: object, file = 'plugin.json') => {
       mkdirSync(path.join(dir, sub), { recursive: true })
-      writeFileSync(path.join(dir, sub, 'rocketflare-plugin.json'), JSON.stringify(manifest))
+      writeFileSync(path.join(dir, sub, file), JSON.stringify(manifest))
+      if (file === 'plugin.json') writeFileSync(path.join(dir, sub, 'package.json'), '{}')
     }
-    write('plugins/b', { id: 'b', version: '1.0.0', requires: { plugins: [{ id: 'a' }] } })
+    write('plugins/b', {
+      id: 'b',
+      version: '1.0.0',
+      kit: '>=1.0.0 <2',
+      requires: { plugins: [{ id: 'a' }] },
+    })
     write('plugins/a', { id: 'a', version: '1.0.0' })
     write('plugins/a/node_modules/x', { id: 'x' })
+    // A tree plugin is not a plugin to 1.0.
+    write('plugins/old', { id: 'old', version: '1.0.0' }, 'rocketflare-plugin.json')
     expect(readPlugins(dir)).toEqual([
-      { id: 'a', version: '1.0.0', subdir: 'plugins/a', requires: [] },
-      { id: 'b', version: '1.0.0', subdir: 'plugins/b', requires: ['a'] },
+      { id: 'a', version: '1.0.0', kit: null, subdir: 'plugins/a', requires: [] },
+      { id: 'b', version: '1.0.0', kit: '>=1.0.0 <2', subdir: 'plugins/b', requires: ['a'] },
     ])
   })
 
@@ -178,12 +187,17 @@ describe('per-plugin tags (#181)', () => {
 
   it('reads a tree from a file list as readPlugins reads a checkout', () => {
     const tree: Record<string, string> = {
-      'plugins/a/rocketflare-plugin.json': JSON.stringify({ id: 'a', version: '1.0.0' }),
-      'plugins/a/node_modules/x/rocketflare-plugin.json': JSON.stringify({ id: 'x' }),
-      '.github/rocketflare-plugin.json': JSON.stringify({ id: 'hidden' }),
+      'plugins/a/plugin.json': JSON.stringify({ id: 'a', version: '1.0.0' }),
+      'plugins/a/package.json': '{}',
+      'plugins/a/node_modules/x/plugin.json': JSON.stringify({ id: 'x' }),
+      'plugins/a/node_modules/x/package.json': '{}',
+      '.github/plugin.json': JSON.stringify({ id: 'hidden' }),
+      '.github/package.json': '{}',
+      // A plugin.json with no package.json beside it is not a plugin.
+      'plugins/c/plugin.json': JSON.stringify({ id: 'c' }),
     }
     expect(pluginsFromTree(Object.keys(tree), f => tree[f])).toEqual([
-      { id: 'a', version: '1.0.0', subdir: 'plugins/a', requires: [] },
+      { id: 'a', version: '1.0.0', kit: null, subdir: 'plugins/a', requires: [] },
     ])
   })
 

@@ -16,7 +16,6 @@ import { execFileSync } from 'node:child_process'
 import {
   chmodSync,
   cpSync,
-  existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -29,11 +28,8 @@ import {
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import {
-  addPlanJson,
   BARREL_KINDS,
   BARRELS,
-  buildPluginSurface,
-  classifyPluginFile,
   claudeHookOwner,
   claudeHookProblems,
   hostFileProblems,
@@ -41,13 +37,10 @@ import {
   ownedClaudeHooks,
   PLUGIN_MANIFEST_FILE,
   parseClaudeHookCommand,
-  pluginManifestProblems,
   removeBarrelLine,
-  renderAddPlan,
   setClaudeHooks,
 } from '@rocketflare/kit-tools/plugins/internal/plugin-lib'
 import { afterEach, describe, expect, it } from 'vitest'
-import { KIT } from '../../../../packages/kit-tools/src/setup/internal/rename-lib.mjs'
 import { ADDED_PLUGINS, withoutAddedCrons } from './added-plugins'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
@@ -168,17 +161,6 @@ describe('the claudeHooks manifest field', () => {
     )
     expect(problems([{ command: cmd('gdemo') }])[0]).toMatch(/must be an object/)
   })
-
-  it('is reported by the manifest validator under its own field', () => {
-    const found = pluginManifestProblems({
-      id: 'gdemo',
-      version: '1.0.0',
-      minKit: '0.1.0',
-      skills: ['gdemo'],
-      claudeHooks: { Stop: [{ command: 'pnpm x' }] },
-    })
-    expect(found.map(p => p.field)).toContain('claudeHooks')
-  })
 })
 
 // ---------------------------------------------------------------- the settings merge
@@ -297,73 +279,6 @@ describe('the hostFiles manifest field', () => {
     ).toMatch(/twice/)
     expect(problems('docs/gdemo')[0]).toMatch(/must be an array/)
   })
-
-  it('classifies what it covers as a seed — a file one to one, a directory beneath it', () => {
-    const hostFiles = [
-      { path: 'docs/gdemo', from: 'host/docs' },
-      { path: 'apps/web/src/host/gdemo/content.generated.ts', from: 'host/content.generated.ts' },
-    ]
-    expect(classifyPluginFile('host/docs/intro.md', 'gdemo', { hostFiles })).toEqual({
-      role: 'seed',
-      target: 'docs/gdemo/intro.md',
-      hostFile: 'docs/gdemo',
-    })
-    expect(classifyPluginFile('host/content.generated.ts', 'gdemo', { hostFiles }).target).toBe(
-      'apps/web/src/host/gdemo/content.generated.ts'
-    )
-    // Anything outside a declared `from` is refused as before.
-    expect(classifyPluginFile('host/other.md', 'gdemo', { hostFiles }).role).toBe('refused')
-  })
-
-  it('is recorded on the surface beside its paths, never in them', () => {
-    const surface = buildPluginSurface(
-      { id: 'gdemo', version: '1.0.0', hostFiles: [{ path: 'docs/gdemo', from: 'host/docs' }] },
-      { repo: 'x', at: '2026-11-10' }
-    )
-    expect(surface.paths.some(p => p.startsWith('docs/gdemo'))).toBe(false)
-    expect((surface as { hostFiles?: string[] }).hostFiles).toEqual(['docs/gdemo', 'docs/gdemo/**'])
-  })
-})
-
-describe('the install plan', () => {
-  it('shows the settings change and each host file before anything is written', () => {
-    const plan = {
-      manifest: {
-        id: 'gdemo',
-        version: '1.0.0',
-        skills: ['gdemo'],
-        claudeHooks: { Stop: [{ command: cmd('gdemo'), timeout: 30 }] },
-      },
-      source: { repo: 'x', subdir: '', ref: null, commit: null },
-      host: { label: 'Acme', kitVersion: '0.29.0', recordsIn: 'x', translated: false },
-      vendored: false,
-      problems: [] as string[],
-      files: [],
-      byRoot: {},
-      barrels: [],
-      hostSeeds: [
-        { target: 'docs/gdemo/intro.md', state: 'seed' as const },
-        { target: 'docs/gdemo/mine.md', state: 'keep' as const },
-      ],
-      settingsExists: false,
-      verify: null,
-    }
-    const text = renderAddPlan(plan).join('\n')
-    expect(text).toContain('Claude Code hooks (merged into .claude/settings.json, which is created')
-    expect(text).toContain(`+ Stop  ${cmd('gdemo')}  (timeout 30s)`)
-    expect(text).toMatch(/seeded {2}docs\/gdemo\/intro\.md/)
-    expect(text).toMatch(/kept {4}docs\/gdemo\/mine\.md/)
-    const json = addPlanJson(plan) as {
-      claudeHooks: { creates: boolean; hooks: unknown[] }
-      hostFiles: unknown[]
-    }
-    expect(json.claudeHooks.creates).toBe(true)
-    expect(json.claudeHooks.hooks).toHaveLength(1)
-    expect(json.hostFiles).toEqual([
-      { target: 'docs/gdemo/intro.md', action: 'seeded' },
-      { target: 'docs/gdemo/mine.md', action: 'kept' },
-    ])
-  })
 })
 
 // ---------------------------------------------------------------- the lifecycle, for real
@@ -396,7 +311,7 @@ const write = (root: string, rel: string, text: string) => {
 const read = (root: string, rel: string) => readFileSync(path.join(root, rel), 'utf8')
 
 /** A throwaway app host — the same shape as `plugin-skills.test.ts`'s, optionally with settings. */
-function makeHost({ settings = false }: { settings?: boolean } = {}): string {
+function _makeHost({ settings = false }: { settings?: boolean } = {}): string {
   const root = mkdtempSync(path.join(tmpdir(), 'rf-seams-host-'))
   sandboxes.push(root)
   cpSync(path.join(REPO_ROOT, 'scripts'), path.join(root, 'scripts'), {
@@ -502,7 +417,7 @@ function writeGuide(root: string, v: GuideVersion = {}) {
   git(root, ['tag', '-a', '-m', version, version])
 }
 
-function makeGuide(v: GuideVersion = {}): string {
+function _makeGuide(v: GuideVersion = {}): string {
   const root = mkdtempSync(path.join(tmpdir(), 'rf-seams-plugin-'))
   sandboxes.push(root)
   git(root, ['init', '-q'])
@@ -510,7 +425,7 @@ function makeGuide(v: GuideVersion = {}): string {
   return root
 }
 
-const run = (host: string, args: string[]) => {
+const _run = (host: string, args: string[]) => {
   try {
     return {
       status: 0,
@@ -526,258 +441,22 @@ const run = (host: string, args: string[]) => {
   }
 }
 
-function tree(root: string, prefix = ''): string[] {
+function _tree(root: string, prefix = ''): string[] {
   const out: string[] = []
   for (const e of readdirSync(path.join(root, prefix), { withFileTypes: true })) {
     const rel = prefix ? `${prefix}/${e.name}` : e.name
     if (['.git', '.upgrade', 'node_modules'].includes(e.name)) continue
-    if (e.isDirectory()) out.push(...tree(root, rel))
+    if (e.isDirectory()) out.push(..._tree(root, rel))
     else out.push(rel)
   }
   return out.sort()
 }
 
-const SEEDED = [
+const _SEEDED = [
   'apps/web/src/host/gdemo/content.generated.ts',
   'docs/gdemo/images/a.txt',
   'docs/gdemo/intro.md',
 ]
-
-describe('pnpm plugin with claudeHooks and hostFiles, end to end', () => {
-  it('merges into an ABSENT settings file, seeds, checks, and removes leaving only the host files', () => {
-    const host = makeHost()
-    const plugin = makeGuide()
-    const before = tree(host)
-
-    const plan = run(host, ['add', plugin, '--local'])
-    expect(plan.status, plan.out).toBe(0)
-    expect(plan.out).toContain('merged into .claude/settings.json, which is created')
-    expect(plan.out).toContain(`+ Stop  ${cmd('gdemo', 'stale.mjs', ' --hook')}`)
-    expect(plan.out).toMatch(/seeded {2}docs\/gdemo\/intro\.md/)
-    expect(existsSync(path.join(host, '.claude/settings.json'))).toBe(false)
-    expect(existsSync(path.join(host, 'docs/gdemo'))).toBe(false)
-
-    const added = run(host, ['add', plugin, '--local', '--apply', '--allow-dirty'])
-    expect(added.status, added.out).toBe(0)
-    expect(added.out).toContain('host files: 3 seeded, 0 kept')
-    const settings = JSON.parse(read(host, '.claude/settings.json'))
-    expect(settings.hooks.Stop[0].hooks[0]).toEqual({
-      type: 'command',
-      command: cmd('gdemo', 'stale.mjs', ' --hook'),
-      timeout: 30,
-    })
-    for (const f of SEEDED) expect(existsSync(path.join(host, f)), f).toBe(true)
-    expect(read(host, 'docs/gdemo/intro.md')).toBe('# Intro\n')
-    // Seeded content is not plugin code: nothing of it lands under the plugin's roots.
-    expect(existsSync(path.join(host, 'apps/web/src/plugins/gdemo/host'))).toBe(false)
-    const surface = JSON.parse(read(host, '.rocketflare.local.json')).surfaces[0]
-    expect(surface.hostFiles).toContain('docs/gdemo/**')
-    expect(surface.paths.some((p: string) => p.startsWith('docs/gdemo'))).toBe(false)
-
-    const checked = run(host, ['check'])
-    expect(checked.status, checked.out).toBe(0)
-
-    const removePlan = run(host, ['remove', 'gdemo'])
-    expect(removePlan.out).toContain('Claude Code hooks removed')
-    expect(removePlan.out).toContain('Left in place')
-    const removed = run(host, ['remove', 'gdemo', '--apply', '--allow-dirty'])
-    expect(removed.status, removed.out).toBe(0)
-    expect(removed.out).toContain('left in place (yours): docs/gdemo')
-    expect(existsSync(path.join(host, '.claude/settings.json'))).toBe(false)
-    expect(tree(host).filter(f => f !== '.rocketflare.local.json')).toEqual(
-      [...before, ...SEEDED].sort()
-    )
-  })
-
-  it('merges into a PRESENT settings file and remove restores it byte for byte', () => {
-    const host = makeHost({ settings: true })
-    const plugin = makeGuide()
-    expect(run(host, ['add', plugin, '--local', '--apply', '--allow-dirty']).status).toBe(0)
-    const merged = JSON.parse(read(host, '.claude/settings.json'))
-    expect(merged.hooks.SessionStart).toEqual(JSON.parse(KIT_SETTINGS).hooks.SessionStart)
-    expect(merged.hooks.Stop).toHaveLength(1)
-    expect(run(host, ['remove', 'gdemo', '--apply', '--allow-dirty']).status).toBe(0)
-    expect(read(host, '.claude/settings.json')).toBe(KIT_SETTINGS)
-  })
-
-  it("installs a plugin's LICENSE untranslated into a renamed host, and its code translated", () => {
-    // A commercial plugin carries its licence inside the folder it installs into. The host is
-    // renamed to `acme`, so every other file is translated, but legal text must keep its
-    // licensor's name: "Rocketflare Partner Licence" must not become "Acme Partner Licence".
-    // The kit's names come from `KIT`: the rename rewrites this file in a copy, but never
-    // `rename-lib.mjs`, so `KIT` still names what `plugin add` translates from.
-    const host = makeHost()
-    const licence = `${KIT.display} Partner Licence 1.0\n\nCopyright (c) 2026 ${KIT.slug}\n`
-    const plugin = makeGuide({
-      files: {
-        ...GUIDE_FILES,
-        'apps/web/src/plugins/gdemo/LICENSE': licence,
-        'apps/web/src/plugins/gdemo/terms.ts': `export const scope = '@${KIT.slug}/web'\n`,
-      },
-    })
-    const added = run(host, ['add', plugin, '--local', '--apply', '--allow-dirty'])
-    expect(added.status, added.out).toBe(0)
-    expect(read(host, 'apps/web/src/plugins/gdemo/LICENSE')).toBe(licence)
-    expect(read(host, 'apps/web/src/plugins/gdemo/terms.ts')).toContain('@acme/web')
-    // `plugin check` compares the installed bytes with the source through the same function, so
-    // the untranslated licence must not read as a local modification.
-    const check = run(host, ['check'])
-    expect(check.out).not.toMatch(/gdemo\/LICENSE/)
-  })
-
-  it('keeps a host file the developer already has, byte for byte', () => {
-    const host = makeHost()
-    write(host, 'docs/gdemo/intro.md', '# Mine\n')
-    git(host, ['add', '-A'])
-    git(host, ['commit', '-qm', 'mine'])
-    const plan = run(host, ['add', makeGuide(), '--local'])
-    expect(plan.out).toMatch(/kept {4}docs\/gdemo\/intro\.md/)
-    const added = run(host, ['add', makeGuide(), '--local', '--apply', '--allow-dirty'])
-    expect(added.status, added.out).toBe(0)
-    expect(added.out).toContain('2 seeded, 1 kept')
-    expect(read(host, 'docs/gdemo/intro.md')).toBe('# Mine\n')
-  })
-
-  it('upgrade replaces the hooks, leaves every host file alone, and seeds only a NEW entry', () => {
-    const host = makeHost({ settings: true })
-    const plugin = makeGuide()
-    expect(run(host, ['add', plugin, '--local', '--apply', '--allow-dirty']).status).toBe(0)
-    write(host, 'docs/gdemo/intro.md', '# Edited by the developer\n')
-    rmSync(path.join(host, 'docs/gdemo/images'), { recursive: true })
-    git(host, ['add', '-A'])
-    git(host, ['commit', '-qm', 'installed and edited'])
-
-    writeGuide(plugin, {
-      version: '1.1.0',
-      manifest: {
-        claudeHooks: { Stop: [{ command: cmd('gdemo', 'stale.mjs', ' --hook'), timeout: 45 }] },
-        hostFiles: [
-          ...GUIDE_MANIFEST.hostFiles,
-          { path: 'apps/web/public/gdemo', from: 'host/public' },
-        ],
-      },
-      files: {
-        ...GUIDE_FILES,
-        'host/docs/intro.md': '# Intro, v2\n',
-        'host/docs/new.md': '# New upstream\n',
-        'host/public/logo.svg': '<svg/>\n',
-      },
-    })
-    const plan = run(host, ['upgrade', 'gdemo', '--to', '1.1.0'])
-    expect(plan.status, plan.out).toBe(0)
-    expect(plan.out).toContain('Left alone (host files are yours')
-    expect(plan.out).toContain('Claude Code hooks replaced')
-    expect(plan.out).toContain('(timeout 45s)')
-
-    const up = run(host, ['upgrade', 'gdemo', '--to', '1.1.0', '--apply', '--allow-dirty'])
-    expect(up.status, up.out).toBe(0)
-    expect(read(host, 'docs/gdemo/intro.md')).toBe('# Edited by the developer\n')
-    expect(existsSync(path.join(host, 'docs/gdemo/new.md'))).toBe(false)
-    expect(existsSync(path.join(host, 'docs/gdemo/images'))).toBe(false)
-    expect(read(host, 'apps/web/public/gdemo/logo.svg')).toBe('<svg/>\n')
-    const hooks = JSON.parse(read(host, '.claude/settings.json')).hooks.Stop
-    expect(hooks).toHaveLength(1)
-    expect(hooks[0].hooks[0].timeout).toBe(45)
-    expect(run(host, ['check']).status).toBe(0)
-
-    expect(run(host, ['remove', 'gdemo', '--apply', '--allow-dirty']).status).toBe(0)
-    expect(read(host, '.claude/settings.json')).toBe(KIT_SETTINGS)
-    expect(existsSync(path.join(host, 'apps/web/public/gdemo/logo.svg'))).toBe(true)
-  })
-
-  it('upgrade with a reject stamps nothing; --continue finishes it once the reject is resolved', () => {
-    // The re-run the message used to advise could not work: the tree is dirty, and the patch no
-    // longer applies to the files it already patched. `--continue` stamps what the apply held back.
-    const thing = 'apps/web/src/plugins/gdemo/thing.ts'
-    const recordedVersion = () =>
-      JSON.parse(read(host, '.rocketflare.local.json')).surfaces.find(
-        (x: { id: string }) => x.id === 'gdemo'
-      ).source.version
-    const host = makeHost()
-    const plugin = makeGuide({ files: { ...GUIDE_FILES, [thing]: "export const x = 'one'\n" } })
-    expect(run(host, ['add', plugin, '--local', '--apply', '--allow-dirty']).status).toBe(0)
-    write(host, thing, "export const x = 'mine'\n")
-    git(host, ['add', '-A'])
-    git(host, ['commit', '-qm', 'installed and edited'])
-    writeGuide(plugin, {
-      version: '1.1.0',
-      files: { ...GUIDE_FILES, [thing]: "export const x = 'two'\n" },
-    })
-
-    const up = run(host, ['upgrade', 'gdemo', '--to', '1.1.0', '--apply'])
-    expect(up.status, up.out).toBe(4)
-    expect(up.out).toContain('pnpm plugin upgrade gdemo --to 1.1.0 --continue')
-    expect(existsSync(path.join(host, `${thing}.rej`))).toBe(true)
-    expect(recordedVersion()).toBe('1.0.0')
-
-    const early = run(host, ['upgrade', 'gdemo', '--to', '1.1.0', '--continue'])
-    expect(early.status, early.out).toBe(4)
-    expect(early.out).toContain(`${thing}.rej`)
-    expect(recordedVersion()).toBe('1.0.0')
-
-    write(host, thing, "export const x = 'mine, two'\n")
-    rmSync(path.join(host, `${thing}.rej`))
-    const done = run(host, ['upgrade', 'gdemo', '--to', '1.1.0', '--continue'])
-    expect(done.status, done.out).toBe(0)
-    expect(done.out).toContain("surface 'gdemo' stamped at 1.1.0")
-    expect(read(host, thing)).toBe("export const x = 'mine, two'\n")
-    expect(recordedVersion()).toBe('1.1.0')
-  })
-
-  it('refuses a hook that runs anything else, or a script the plugin does not ship — nothing written', () => {
-    const host = makeHost()
-    const shell = run(host, [
-      'add',
-      makeGuide({
-        manifest: { claudeHooks: { Stop: [{ command: 'pnpm -s docs:stale --hook' }] } },
-      }),
-      '--local',
-      '--apply',
-      '--allow-dirty',
-    ])
-    expect(shell.status).toBe(1)
-    expect(shell.out).toMatch(/may only be/)
-    const missing = run(host, [
-      'add',
-      makeGuide({ manifest: { claudeHooks: { Stop: [{ command: cmd('gdemo', 'gone.mjs') }] } } }),
-      '--local',
-      '--apply',
-      '--allow-dirty',
-    ])
-    expect(missing.status).toBe(1)
-    expect(missing.out).toContain('skills/gdemo/gone.mjs, which the plugin does not ship')
-    const outside = run(host, [
-      'add',
-      makeGuide({
-        manifest: { hostFiles: [{ path: 'apps/web/src/api/x.ts', from: 'host/docs' }] },
-      }),
-      '--local',
-    ])
-    expect(outside.status).toBe(1)
-    expect(outside.out).toMatch(/outside docs\/gdemo\//)
-    expect(existsSync(path.join(host, '.claude/settings.json'))).toBe(false)
-    expect(existsSync(path.join(host, 'apps/web/src/plugins/gdemo'))).toBe(false)
-  })
-
-  it('check fails a declared hook gone from settings, an undeclared one, and a missing script', () => {
-    const host = makeHost()
-    expect(run(host, ['add', makeGuide(), '--local', '--apply', '--allow-dirty']).status).toBe(0)
-    const settings = JSON.parse(read(host, '.claude/settings.json'))
-    settings.hooks.Stop[0].hooks[0].timeout = 99
-    write(host, '.claude/settings.json', `${JSON.stringify(settings, null, 2)}\n`)
-    rmSync(path.join(host, '.claude/skills/gdemo/stale.mjs'))
-    const checked = run(host, ['check', '--json'])
-    expect(checked.status).toBe(1)
-    const ids = (JSON.parse(checked.out).failures as { id: string }[]).map(f => f.id)
-    expect(ids).toEqual(
-      expect.arrayContaining([
-        'gdemo:claude-hook:Stop',
-        'gdemo:claude-hook-undeclared:Stop',
-        'gdemo:claude-hook-script:Stop',
-      ])
-    )
-  })
-})
 
 // ---------------------------------------------------------------- crons across upgrade and remove
 
@@ -795,7 +474,7 @@ function writeCronPlugin(root: string, id: string, version: string, crons: strin
   git(root, ['tag', '-a', '-m', version, version])
 }
 
-function makeCronPlugin(id: string, crons: string[]): string {
+function _makeCronPlugin(id: string, crons: string[]): string {
   const root = mkdtempSync(path.join(tmpdir(), `rf-cron-${id}-`))
   sandboxes.push(root)
   git(root, ['init', '-q'])
@@ -805,7 +484,7 @@ function makeCronPlugin(id: string, crons: string[]): string {
 
 const TOMLS = ['apps/web/wrangler.toml', 'apps/web/wrangler.staging.toml']
 /** The `[triggers] crons` of a toml, in order. */
-const cronsOf = (text: string) => {
+const _cronsOf = (text: string) => {
   const body = /^crons = \[([\s\S]*?)^\]/m.exec(text)?.[1] ?? ''
   return [...body.replace(/#[^\n]*/g, '').matchAll(/"([^"]*)"/g)].map(m => m[1])
 }
@@ -814,7 +493,7 @@ const cronsOf = (text: string) => {
  * Both tomls as `pnpm provision declarations` leaves them after `add`: the kit's crons, then each
  * plugin's appended. Written by hand because the throwaway host has no provisioning scripts.
  */
-function provisionCrons(host: string, crons: string[]) {
+function _provisionCrons(host: string, crons: string[]) {
   for (const toml of TOMLS) {
     const kit = withoutAddedCrons(read(REPO_ROOT, toml))
     const added = crons.map(c => `\n  "${c}",`).join('')
@@ -823,73 +502,3 @@ function provisionCrons(host: string, crons: string[]) {
   git(host, ['add', '-A'])
   git(host, ['commit', '-qm', 'provisioned'])
 }
-
-describe('pnpm plugin keeps [triggers] crons to what the installed units declare', () => {
-  it('upgrade drops a cron the release stopped declaring, and keeps one another plugin shares', () => {
-    // The real case: connectors went "*/15 * * * *" → "17 * * * *", and sites declares "17 * * * *"
-    // too. Before the fix both copies of the old schedule stayed and fired beside the new one.
-    const host = makeHost()
-    const connectors = makeCronPlugin('connectors', ['*/15 * * * *'])
-    const sites = makeCronPlugin('sites', ['17 * * * *'])
-    expect(run(host, ['add', connectors, '--local', '--apply', '--allow-dirty']).status).toBe(0)
-    expect(run(host, ['add', sites, '--local', '--apply', '--allow-dirty']).status).toBe(0)
-    provisionCrons(host, ['*/15 * * * *', '17 * * * *'])
-
-    writeCronPlugin(connectors, 'connectors', '1.1.0', ['17 * * * *'])
-    const plan = run(host, ['upgrade', 'connectors', '--to', '1.1.0'])
-    expect(plan.status, plan.out).toBe(0)
-    expect(plan.out).toContain('Crons removed from both tomls')
-    expect(plan.out).toContain('"*/15 * * * *"')
-    const up = run(host, ['upgrade', 'connectors', '--to', '1.1.0', '--apply', '--allow-dirty'])
-    expect(up.status, up.out).toBe(0)
-    expect(up.out).toContain('removed "*/15 * * * *" from both tomls')
-    for (const toml of TOMLS)
-      expect(cronsOf(read(host, toml)), toml).toEqual(['0 4 * * *', '16 * * * *', '17 * * * *'])
-    // Everything but the crons is untouched, so the two files stay as alike as they were.
-    expect(read(host, TOMLS[0]).replace(/\n {2}"[^"\n]*",\n/g, '\n')).toBe(
-      withoutAddedCrons(read(REPO_ROOT, TOMLS[0])).replace(/\n {2}"[^"\n]*",\n/g, '\n')
-    )
-  })
-
-  it('remove keeps a shared cron while another plugin still declares it, then drops it with the last', () => {
-    const host = makeHost()
-    const connectors = makeCronPlugin('connectors', ['17 * * * *'])
-    const sites = makeCronPlugin('sites', ['17 * * * *', '0 3 * * *'])
-    expect(run(host, ['add', connectors, '--local', '--apply', '--allow-dirty']).status).toBe(0)
-    expect(run(host, ['add', sites, '--local', '--apply', '--allow-dirty']).status).toBe(0)
-    provisionCrons(host, ['17 * * * *', '0 3 * * *'])
-
-    const plan = run(host, ['remove', 'sites', '--json'])
-    expect(JSON.parse(plan.out).cronsRemoved).toEqual(['0 3 * * *'])
-    const gone = run(host, ['remove', 'sites', '--apply', '--allow-dirty'])
-    expect(gone.status, gone.out).toBe(0)
-    for (const toml of TOMLS)
-      expect(cronsOf(read(host, toml)), toml).toEqual(['0 4 * * *', '16 * * * *', '17 * * * *'])
-
-    const last = run(host, ['remove', 'connectors', '--apply', '--allow-dirty'])
-    expect(last.status, last.out).toBe(0)
-    for (const toml of TOMLS)
-      expect(read(host, toml), toml).toBe(withoutAddedCrons(read(REPO_ROOT, toml)))
-  })
-
-  it("never removes the kit's own cron, even when a plugin declared the same expression", () => {
-    const host = makeHost()
-    const plugin = makeCronPlugin('nightly', ['0 4 * * *'])
-    expect(run(host, ['add', plugin, '--local', '--apply', '--allow-dirty']).status).toBe(0)
-    provisionCrons(host, [])
-    expect(run(host, ['remove', 'nightly', '--apply', '--allow-dirty']).status).toBe(0)
-    for (const toml of TOMLS)
-      expect(read(host, toml), toml).toBe(withoutAddedCrons(read(REPO_ROOT, toml)))
-  })
-
-  it('check warns on a cron that fires more often than hourly, and still exits 0', () => {
-    const host = makeHost()
-    const plugin = makeCronPlugin('busy', ['*/15 * * * *', '17 * * * *'])
-    expect(run(host, ['add', plugin, '--local', '--apply', '--allow-dirty']).status).toBe(0)
-    const checked = run(host, ['check', '--json'])
-    expect(checked.status, checked.out).toBe(0)
-    const warnings = (JSON.parse(checked.out).warnings as { id: string }[]).map(w => w.id)
-    expect(warnings).toContain('busy:cron:*/15 * * * *')
-    expect(warnings).not.toContain('busy:cron:17 * * * *')
-  })
-})

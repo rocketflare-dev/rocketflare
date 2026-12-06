@@ -3,8 +3,9 @@
  * leave requests — one approved and covering today, so `example-sales` has someone on leave to
  * route around. Fixed ids and `onConflictDoNothing`, because the seed is re-run freely.
  */
+
+import type { SeedCtx } from '@rocketflare/kit-sdk/db'
 import { EXAMPLE_HR_FLAG } from '@rocketflare/shared/example-hr/index'
-import type { SeedCtx } from '@/plugins/api'
 import { exampleLeaveRequests } from '../db/schema'
 
 const DAY = 86_400_000

@@ -3,6 +3,9 @@
  * manager decides, a decision is made once, its one public function applies HR's own read rule to
  * the caller, and nothing crosses an organisation.
  */
+
+import { allTables } from '@rocketflare/kit-sdk/db'
+import { ForbiddenError } from '@rocketflare/kit-sdk/errors'
 import { EXAMPLE_HR_FLAG, EXAMPLE_LEAVE_SUBJECT } from '@rocketflare/shared/example-hr/index'
 import {
   createTestSession,
@@ -15,8 +18,6 @@ import {
   setupTestDatabase,
 } from '@testkit/integration'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { ForbiddenError } from '@/plugins/api'
-import { allTables } from '@/plugins/api/peers'
 import { whoIsOnLeave } from '../../../src/example-hr/public'
 
 const db = setupTestDatabase()
@@ -28,7 +29,7 @@ async function org(flag: boolean) {
   await linkUserToTenant(db, owner.id, tenantId, 'owner')
   const member = await createTestUser(db)
   await linkUserToTenant(db, member.id, tenantId, 'member')
-  const { featureFlags, tenantFeatureOverrides } = allTables()
+  const { featureFlags, tenantFeatureOverrides } = allTables(db)
   await db.insert(featureFlags).values({ key: EXAMPLE_HR_FLAG, state: 'off' }).onConflictDoNothing()
   await db
     .insert(tenantFeatureOverrides)
@@ -100,7 +101,7 @@ describe('leave requests', () => {
 describe('domain grants', () => {
   it('lets a member of a group granted admin of example-hr decide, and only there', async () => {
     const o = await org(true)
-    const { groupTypes, groups, groupMembers } = allTables()
+    const { groupTypes, groups, groupMembers } = allTables(db)
     const [type] = await db
       .insert(groupTypes)
       .values({ tenantId: o.tenantId, name: 'Department' })

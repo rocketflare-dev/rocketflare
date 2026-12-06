@@ -12,10 +12,8 @@
  * never runs an agent should not have to load.
  *
  * It takes the hub itself — `ctx.platform.realtime` of the context that is nudging, built once by
- * the invocation — never bindings: this file names no runtime. `createStepRealtimeFor(env)`, the
- * published spelling that takes a plugin's `env`, is the shell barrel's
- * (`apps/web/src/plugins/api/index.ts`): building a hub from bindings is the app's choice of
- * platform, not the SDK's.
+ * the invocation — never bindings: this file names no runtime. Building a hub from bindings is the
+ * platform's choice (`@rocketflare/kit-platform-cloudflare/realtime`), not the SDK's.
  */
 
 import type { RealtimeEvent } from '@rocketflare/kit-contracts/registry/realtime'

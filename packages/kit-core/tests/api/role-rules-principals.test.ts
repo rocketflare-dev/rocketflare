@@ -18,9 +18,12 @@ import { recipientsFor } from '@rocketflare/kit-agents/interrupts/internal/hitl'
 import { requestInterrupt } from '@rocketflare/kit-agents/interrupts/internal/interrupts'
 import { parkRun } from '@rocketflare/kit-agents/runs/internal/runs'
 import type { AgentInterruptSpec } from '@rocketflare/kit-contracts/ai/interrupts'
+import { PUBLIC_ACTOR } from '@rocketflare/kit-core/permissions/internal/actor'
 import { resolveMcpMember } from '@rocketflare/kit-mcp/internal/caller'
 import { updateMcpSettings } from '@rocketflare/kit-mcp/internal/settings'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { toolCtx } from '@rocketflare/kit-sdk/ai'
+import { requestCtx } from '@rocketflare/kit-sdk/http'
 import {
   createTestSession,
   createTestTenant,
@@ -41,6 +44,7 @@ import {
   seedEntity,
   seedFact,
 } from '@rocketflare/kit-testkit/fixtures/knowledge-facts'
+import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { request } from '@rocketflare/kit-testkit/fixtures/request'
 import { pinFile } from '@rocketflare/kit-testkit/internal/pins'
 import { contracts } from '@rocketflare/shared/contracts'
@@ -49,7 +53,6 @@ import { afterAll, beforeAll, describe, it } from 'vitest'
 import { loadConfig } from '@/config'
 import { agentRuns, domainGrants, groupMembers, groups, groupTypes } from '@/db/schema'
 import { kit } from '@/kit'
-import { requestCtx, toolCtx } from '@/plugins/api'
 import { setTenantOverride } from '../../src/features/internal/features'
 import { authMiddleware } from '../../src/http/middleware/auth'
 import { configMiddleware } from '../../src/http/middleware/config'
@@ -140,6 +143,10 @@ each('toolCtx in the fixture unit', async who => {
     db,
     cfg,
     env,
+    platform: testPlatform(env),
+    units: testHost.units,
+    contracts: testHost.contracts,
+    actor: PUBLIC_ACTOR,
     scope: r.scope,
     can: r.can,
     requester: r.requester,

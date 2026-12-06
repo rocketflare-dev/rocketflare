@@ -2,7 +2,7 @@
  * A unit's cron task, run once per organisation by the kit: `perTenantTask` lists the tenants,
  * leaves out every one where the task's unit is turned off (Settings → Domains), and hands the
  * task each remaining `tenantId` in turn. A LEAF — the schema and types only — because
- * `@/plugins/api` re-exports it and is evaluated before the unit list is.
+ * `@rocketflare/kit-sdk/jobs` re-exports it and is evaluated before the unit list is.
  *
  * A unit's task that must see EVERY organisation (a cleanup that also clears an organisation
  * where it is off, a sweep whose one statement spans tenants) is a plain `{ name, run }` marked

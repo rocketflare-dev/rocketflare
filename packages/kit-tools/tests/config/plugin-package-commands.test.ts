@@ -262,7 +262,7 @@ describe('plugin add (a package)', () => {
     })
   })
 
-  it('refuses, writing nothing: a tampered release, an escaping path, a case twin, a foreign file, the API, installed twice', () => {
+  it('refuses, writing nothing: a tampered release, an escaping path, a case twin, a foreign file, installed twice', () => {
     // A file that does not hash as release.json lists.
     const bad = pluginRepo()
     made.push(bad.root)
@@ -346,13 +346,12 @@ describe('plugin add (a package)', () => {
     t.git('rm', '-q', UI)
     commit(t, 'not mine')
 
-    // The API table says no.
-    plan = unchanged(t, () =>
-      planAdd(t, '1.0.0', {
-        api: { refuse: ['@rocketflare/kit-sdk/ai :: chat was removed'], warn: [], note: [] },
-      })
-    )
-    expect(exitOf(plan)).toBe(6)
+    // A name the kit lacks is a warning in the plan, never a refusal.
+    const warned = planAdd(t, '1.0.0', {
+      api: { warn: ['api: orders imports chat, which this kit does not have'], note: [] },
+    })
+    expect(warned.status).not.toBe('refused')
+    expect(warned.warnings).toContain('api: orders imports chat, which this kit does not have')
 
     // Installed twice.
     plan = unchanged(t, () => planAdd(t, '1.0.0', { installedIds: [ID] }))

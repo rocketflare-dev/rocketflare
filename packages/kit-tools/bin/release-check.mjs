@@ -38,6 +38,7 @@ import { appendFileSync, existsSync, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { PLUGIN_MANIFEST_FILE } from '../src/plugins/internal/plugin-lib.mjs'
+import { PACKAGE_PLUGIN_MANIFEST } from '../src/plugins/package/plugin-package.mjs'
 import { MANIFEST_FILE } from '../src/repository/internal/manifest.mjs'
 import { isEntry } from '../src/repository/repo-paths.mjs'
 import { aiBindingWarnings } from '../src/setup/bootstrap-lib.mjs'
@@ -214,12 +215,24 @@ const SKIP_DIRS = new Set(['node_modules', 'dist', 'build', 'coverage'])
  * and never descends INTO a plugin it has found — a plugin's tree mirrors a host app, and there is
  * nothing below it this needs. A single-plugin repository answers `[PLUGIN_MANIFEST_FILE]`, which
  * is exactly the list that was written out by hand before.
+ *
+ * A plugin PACKAGE (1.0) is found by its `plugin.json` beside a `package.json`; the release
+ * stamps that `package.json` too.
  */
 export function findPluginManifests(root = SCRIPT_ROOT, { maxDepth = 3 } = {}) {
   const found = []
   const walk = (dir, rel, depth) => {
+    const at = file => (rel === '' ? file : `${rel}/${file}`)
     if (existsSync(path.join(dir, PLUGIN_MANIFEST_FILE))) {
-      found.push(rel === '' ? PLUGIN_MANIFEST_FILE : `${rel}/${PLUGIN_MANIFEST_FILE}`)
+      found.push(at(PLUGIN_MANIFEST_FILE))
+      return
+    }
+    if (
+      rel !== '' &&
+      existsSync(path.join(dir, PACKAGE_PLUGIN_MANIFEST)) &&
+      existsSync(path.join(dir, 'package.json'))
+    ) {
+      found.push(at(PACKAGE_PLUGIN_MANIFEST))
       return
     }
     if (depth >= maxDepth) return

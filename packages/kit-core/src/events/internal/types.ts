@@ -55,7 +55,7 @@ export type TenantEmit = <E extends PluginEventName>(
 
 /**
  * What an event handler is given: the job's context — its own DB client, config, logger, env —
- * plus the event it is delivering. A plugin adapts it with `eventCtx(ctx)` from `@/plugins/api`,
+ * plus the event it is delivering. A plugin adapts it with `eventCtx(ctx)` from `@rocketflare/kit-sdk/emit`,
  * exactly as an email handler adapts with `emailCtx`; that adapter is TENANT-BOUND to the event.
  */
 export interface EventContext extends JobContext {

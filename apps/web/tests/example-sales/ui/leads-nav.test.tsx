@@ -2,12 +2,13 @@
  * `example-sales`' nav group through the app's real side nav: the `New lead` action and the
  * latest leads as rows from data (cut at five, with the `All leads` link), behind the domain's flag.
  */
+
+import { SideNav } from '@rocketflare/kit-sdk/ui-kit'
 import { EXAMPLE_HR_FLAG } from '@rocketflare/shared/example-hr/index'
 import { EXAMPLE_SALES_FLAG } from '@rocketflare/shared/example-sales/index'
 import { screen, within } from '@testing-library/react'
 import { makeSession, renderWithProviders, stubFetch } from '@testkit/integration'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { SideNav } from '@/plugins/api/ui'
 
 const lead = (n: number) => ({
   id: `00000000-0000-4000-8000-00000000000${n}`,

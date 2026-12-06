@@ -10,6 +10,8 @@ export const STEP_NAMES: Readonly<Record<'deps' | 'db' | 'install' | 'migrate' |
 export interface PublishedPlugin {
   id: string
   version: string | null
+  /** The kit releases it declares it supports (`plugin.json` `kit`), or null. */
+  kit: string | null
   subdir: string
   requires: string[]
   /** The release tag it is installed from (#181): its own `<id>-vX.Y.Z` or the lockstep `X.Y.Z`. */

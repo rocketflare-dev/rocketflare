@@ -15,10 +15,8 @@ import { KIT_EVENTS } from '@rocketflare/kit-contracts/registry/agents'
 import { unitEntityProblem } from '@rocketflare/kit-contracts/registry/realtime'
 import { UPLOAD_TARGET_PATTERN } from '@rocketflare/kit-contracts/uploads'
 import type { AppConfig } from '@rocketflare/kit-core/config/registry'
-import {
-  MAX_PLUGIN_UPLOAD_LIMIT_BYTES,
-  MAX_PUBLIC_MOUNT_BODY_BYTES,
-} from '@rocketflare/kit-core/http/middleware/body-limit'
+import { MAX_PUBLIC_MOUNT_BODY_BYTES } from '@rocketflare/kit-core/http/middleware/body-limit'
+import { MAX_PLUGIN_UPLOAD_LIMIT_BYTES } from '@rocketflare/kit-core/http/middleware/internal/upload-ceiling'
 import { PUBLIC_SITE_HOST } from '@rocketflare/kit-core/http/middleware/public-sites'
 import {
   isForbiddenCspSource,
@@ -98,12 +96,11 @@ const UI_ENTRY_ALLOWED = [
   'react',
   '@heroicons/react/24/outline',
   '@rocketflare/shared/',
-  '@/plugins/types',
+  '@rocketflare/kit-sdk/plugin-types',
   // The WIRING half of the UI kit: the nav/route/guard vocabulary, `withPages`, and nothing that
-  // renders. Its components half (`@/plugins/api/ui`) is deliberately absent — that is for a lazy
-  // PAGE. `@/plugins/api/ui-wiring` is the old path of the same module.
+  // renders. Its components half (`@rocketflare/kit-sdk/ui-kit`) is deliberately absent — that is
+  // for a lazy PAGE.
   '@rocketflare/kit-sdk/ui-wiring',
-  '@/plugins/api/ui-wiring',
 ]
 
 // ---- pure helpers ------------------------------------------------------------------------------
@@ -492,8 +489,8 @@ export function publicSiteIssues(claims: readonly PublicSiteClaim[], appHost?: s
  * exceptions list. The measurement this came from found 128 distinct (module, symbol) pairs across
  * 55 core modules, and the answer to that is not a longer table — a table of 128 exceptions is the
  * sprawl written down rather than fixed. Nearly every one of those symbols already took an
- * execution context as its first argument, so nearly every one became a method on
- * `apps/web/src/plugins/api`.
+ * execution context as its first argument, so nearly every one became a method on a context
+ * (kit-sdk).
  *
  * `deepImportIssue` above guards core→plugin and plugin→plugin. This guards the third direction —
  * **plugin→core** — which is the one that actually breaks: it is what makes a plugin's semver
@@ -502,11 +499,8 @@ export function publicSiteIssues(claims: readonly PublicSiteClaim[], appHost?: s
 
 /**
  * The rule itself lives in `packages/kit-tools/src/plugins/internal/plugin-lib.mjs`, so `pnpm plugin check` and this suite
- * apply ONE definition: the predicate is `isDeclaredForPlugins` (under `@/plugins/api/` only the
- * entries, never the SDK file behind them), the places a plugin could reach include the app's
- * scripts, and every module specifier counts — a `typeof import('…')` included. A published
- * plugin's recorded crossing (`PUBLISHED_PLUGIN_CROSSINGS`) is reported for the release it was
- * recorded at and fails for a later one.
+ * apply ONE definition: the predicate is `isDeclaredForPlugins`, the places a plugin could reach
+ * include the app's scripts, and every module specifier counts — a `typeof import('…')` included.
  */
 export {
   HOST_FILES_DIR,

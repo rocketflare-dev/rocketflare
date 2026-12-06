@@ -29,7 +29,7 @@
  *     })
  *
  * **A leaf, types only.** `plugins/types.ts` imports this for the `ServerPlugin` field and
- * `@/plugins/api` re-exports it, so it must reach no barrel: drizzle and shared TYPES, and the
+ * kit-sdk re-exports it, so it must reach no barrel: drizzle and shared TYPES, and the
  * `Database` / `AccessScope` types, nothing evaluated. The composer that reads the plugin barrel is
  * `./internal/registry.ts`; the default resolver is `./resolve.ts`.
  */

@@ -1308,19 +1308,21 @@ export function isVendored(source, kitRepo) {
  * Why this version must NOT be released — one sentence per problem, empty when it may be.
  *
  * Pure: `resolve(entry)` is injected and does the I/O (reach the repository, read its
- * `rocketflare-plugin.json`). It returns `{ ok, reason?, minKit?, legacyRange?, version? }`.
+ * `plugin.json`). It returns `{ ok, reason?, kit?, minKit?, version? }`. `admits(range, version)`
+ * is the kit range check (`kitRangeAdmits` in `plugin-lib.mjs`, injected: that module imports this
+ * one).
  *
  * What this proves and what it does not, stated plainly because the difference matters: it proves
  * every default plugin is still FETCHABLE at the ref the kit pins, and that the version being cut
- * is at or above the `minKit` floor it declares — one integer comparison, no range language. It
+ * is inside the `kit` range it declares. It
  * does not prove that plugin's tests pass against it, and nothing a release script can do proves
  * that. The kit's own CI installs every CI plugin and runs the full gate on the release
  * commit (`.github/workflows/kit.yml`), and each plugin repository runs the mirrored check against
  * the kit (`.github/workflows/plugin-ci.yml`). Those two are the compatibility proof; this is the
  * stop that catches a pin nobody updated.
  *
- * A VENDORED entry (the kit's own repository, no subdirectory) is exempt from the floor check for
- * the reason §16 gives: the same release cut both, so the floor describes the kit it shipped inside
+ * A VENDORED entry (the kit's own repository, no subdirectory) is exempt from the range check for
+ * the reason §16 gives: the same release cut both, so the range describes the kit it shipped inside
  * rather than a compatibility claim.
  */
 /**
@@ -1352,7 +1354,12 @@ export function defaultPluginEntryProblems(entries) {
   return problems
 }
 
-export function defaultPluginProblems(entries, version, resolve, { kitRepo = null } = {}) {
+export function defaultPluginProblems(
+  entries,
+  version,
+  resolve,
+  { kitRepo = null, admits = () => true } = {}
+) {
   // Shape first, and every shape problem at once: somebody fixing a hand-edited list wants the
   // whole of it, not one sentence per run.
   const problems = defaultPluginEntryProblems(entries)
@@ -1368,29 +1375,20 @@ export function defaultPluginProblems(entries, version, resolve, { kitRepo = nul
     }
     if (isVendored(entry, kitRepo)) continue
     const at = resolved.version ? ` ${resolved.version}` : ''
-    const floor = resolved.minKit
-    // Three answers, three fixes, and conflating any two of them is how this gate stops meaning
-    // anything: a plugin still on the OLD shape, a plugin whose declaration could not be read at
-    // all, and a plugin that read fine and does not admit the version being cut.
-    if (floor == null) {
+    const range = resolved.kit ?? null
+    // Three answers, three fixes: a plugin still on the floor a kit before 1.0 read, a plugin whose
+    // declaration could not be read at all, and a plugin whose range does not admit this version.
+    if (range == null) {
       problems.push(
-        resolved.legacyRange
-          ? `defaultPlugins '${id}'${at} declares requires.kit '${resolved.legacyRange}', a semver RANGE this kit no longer reads — release the plugin with a top-level "minKit": "X.Y.Z" instead (one floor, no ceiling), then repin it here`
-          : `defaultPlugins '${id}': cannot read its minKit floor — install it (\`pnpm plugin add\`) or keep a mirror, so the pin can be checked`
+        resolved.minKit
+          ? `defaultPlugins '${id}'${at} declares minKit '${resolved.minKit}', the floor a kit before 1.0 read — release the plugin with a top-level "kit" range (">=1.0.0 <2"; \`pnpm plugin export\` writes it), then repin it here`
+          : `defaultPlugins '${id}': cannot read its "kit" range — install it (\`pnpm plugin add\`) or keep a mirror, so the pin can be checked`
       )
       continue
     }
-    // A floor that is not one bare version is the old shape wearing the new field's name, and it
-    // is reported rather than approximated: there is no range machinery left here to fall back on.
-    if (!VERSION_RE.test(floor)) {
+    if (!admits(range, version)) {
       problems.push(
-        `defaultPlugins '${id}'${at} declares minKit '${floor}', which is not a bare X.Y.Z version — minKit is a FLOOR, not a range`
-      )
-      continue
-    }
-    if (compareVersions(version, floor) < 0) {
-      problems.push(
-        `defaultPlugins '${id}'${at} needs kit ${floor} or newer, and this release is ${version} — raise the version, or repin to a plugin release that supports it`
+        `defaultPlugins '${id}'${at} declares "kit": "${range}", which does not admit this release, ${version} — repin to a plugin release whose range does`
       )
     }
   }

@@ -7,7 +7,7 @@
  * This folder (`src/kit/`) is the kit's generic contract code: it imports zod, its own files and
  * leaf siblings, and never the app's unit lists (`units.ts`, `app.ts`, the plugin barrel, a plugin's
  * or a domain's tree). `apps/web/tests/config/shared-imports.test.ts` checks it, and
- * `pnpm --filter @rocketflare/shared typecheck` compiles it alone.
+ * `pnpm --filter ./packages/kit-contracts typecheck` compiles it alone.
  */
 import type { ZodObject, ZodRawShape, ZodTypeAny } from 'zod'
 import type { FeatureDefinition } from './features'

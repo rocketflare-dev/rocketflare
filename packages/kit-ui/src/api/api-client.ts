@@ -25,7 +25,7 @@ export class ApiError extends Error {
   readonly code?: string
   /**
    * Structured detail from the envelope (zod issues, counts, offending ids…). `unknown` on
-   * purpose: parse it with the matching `@rocketflare/shared` schema rather than reading fields blind.
+   * purpose: parse it with the matching kit-contracts schema rather than reading fields blind.
    */
   readonly details?: unknown
   readonly body: ApiErrorBody

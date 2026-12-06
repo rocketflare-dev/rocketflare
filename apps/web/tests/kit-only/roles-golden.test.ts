@@ -61,11 +61,11 @@ import {
 import type { CoreUnit } from '@rocketflare/kit-core/units/units'
 import { isGovernedUnit } from '@rocketflare/kit-core/units/units'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { memberCan } from '@rocketflare/kit-sdk/public'
 import { abilityFromPackedRules as uiAbilityFromPackedRules } from '@rocketflare/kit-ui/components/permissions/AbilityContext'
 import { describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
 import { kit } from '@/kit'
-import { memberCan } from '@/plugins/api'
 import { ADDED_FEATURE_KEYS, ADDED_PLUGINS, shippedUnits } from './added-plugins'
 import { scriptedDatabase } from './fixtures/scripted-database'
 

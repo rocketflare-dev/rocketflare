@@ -21,7 +21,7 @@
  *                entry (`isDeclaredForPlugins`). Phase B exports only the listed modules, so such
  *                an import would not resolve after the move. Its own baseline, like `context`, so
  *                the package-level counts never move with it. An installed plugin's crossings are
- *                listed, never ratcheted, and compared with `PUBLISHED_PLUGIN_CROSSINGS`.
+ *                listed, never ratcheted (no published plugin's crossing is recorded since 1.0).
  *
  * **Type-only imports count.** A type import is still a dependency between packages: the move
  * gives each package its own `tsc --noEmit`, and a type from a later package or the shell will not
@@ -122,8 +122,6 @@ import {
   movedPackages,
   PACKAGE_ENTRIES,
   PACKAGE_ROOTS,
-  PLUGIN_SHELL_ENTRIES,
-  PUBLISHED_PLUGIN_CROSSINGS,
   placeInPackage,
   SCOPE,
   SHELL,
@@ -1008,7 +1006,7 @@ export function analyse(repoRoot, options = {}) {
     roots: options.roots ?? PACKAGE_ROOTS,
   }
   const pluginMayImport = options.pluginMayImport ?? isDeclaredForPlugins
-  const knownPluginCrossings = options.pluginCrossings ?? PUBLISHED_PLUGIN_CROSSINGS
+  const knownPluginCrossings = options.pluginCrossings ?? []
   const resolve = createResolver(repoRoot)
 
   const classified = new Map()
@@ -1128,13 +1126,11 @@ export function analyse(repoRoot, options = {}) {
       if (!target.file || target.file === file) continue
       const other = where(target.file)
       if (other.outside || other.error) continue
-      // A plugin reaches the app through the declared entries; three of them are shell files, and
-      // so is the directory it seeded for itself (`@/host/<id>/…`). A stub at a declared entry's
-      // old path is that entry, as before the move.
+      // A plugin reaches the app only through the directory it seeded for itself
+      // (`@/host/<id>/…`). A stub at a declared entry's old path is that entry.
       const declared =
         self.kind === 'plugin' &&
-        (PLUGIN_SHELL_ENTRIES.includes(target.file) ||
-          isOwnHostFile(self.group.slice('plugin:'.length), target.file) ||
+        (isOwnHostFile(self.group.slice('plugin:'.length), target.file) ||
           (other.stub !== undefined && pluginMayImport(target.file)))
       add(
         file,
@@ -1218,7 +1214,7 @@ export function analyse(repoRoot, options = {}) {
   }
   internalEdges.sort((a, b) => a.from.localeCompare(b.from) || a.to.localeCompare(b.to))
   // An installed plugin's crossings, by plugin and module: never ratcheted, compared with the
-  // recorded ones (`PUBLISHED_PLUGIN_CROSSINGS`) so the report can say which are new.
+  // recorded ones (`options.pluginCrossings`, none since 1.0) so the report can say which are new.
   const installed = new Set(
     files.filter(f => f.kind === 'plugin').map(f => f.group.slice('plugin:'.length))
   )

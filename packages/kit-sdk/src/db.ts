@@ -9,7 +9,7 @@
  * The SCHEMA half of database access is deliberately not here: build-time symbols like
  * `tenantRef`, `timestamps` and `tenantIsolation` are needed at module scope by a table file, so
  * they cannot come from an injected context and cannot come from a module that reads the plugin
- * barrel. They live at `apps/web/src/db/schema/kit.ts` — beside `rls.ts`, below the barrel.
+ * barrel. They live in `./schema-symbols`.
  */
 
 import type { RegisteredSchema } from '@rocketflare/kit-core/db/client'

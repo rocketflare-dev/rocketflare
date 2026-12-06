@@ -16,7 +16,7 @@ import { globToRegExp } from '../../packages/kit-tools/src/gate/gate-changed.mjs
 /** Repo-relative globs (`**` crosses folders): a change to any of them runs the plugins job. */
 export const PLUGINS_JOB_PATHS = Object.freeze([
   // What a plugin imports: the SDK, the contracts, the test kit, the CLI's plugin entries, the
-  // host's plugin seam and barrels, and the build-time schema symbols (`@/db/schema/kit`).
+  // host's plugin barrels.
   'packages/kit-sdk/**',
   'packages/kit-contracts/**',
   'packages/kit-testkit/**',
@@ -24,7 +24,6 @@ export const PLUGINS_JOB_PATHS = Object.freeze([
   'apps/web/src/plugins/**',
   'apps/cli/src/plugins/**',
   'packages/shared/src/plugins/**',
-  'apps/web/src/db/schema/kit.ts',
   // The published plugin API, generated from those entries.
   'docs/ledger/**',
   'docs/plugin-api.md',

@@ -4,6 +4,10 @@
  * (an event, no import), the qualify agent reads both domains' tools in one run, and nothing
  * crosses an organisation. Flags are per-tenant overrides, so no other file sees them.
  */
+
+import { listAgents } from '@rocketflare/kit-sdk/ai'
+import { allTables } from '@rocketflare/kit-sdk/db'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { EXAMPLE_HR_FLAG, EXAMPLE_LEAVE_APPROVED_EVENT } from '@rocketflare/shared/example-hr/index'
 import {
   EXAMPLE_LEAD_FOLLOW_UP_AGENT,
@@ -29,8 +33,6 @@ import {
 import { makeJobCtx } from '@testkit/unit'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { listAgents } from '@/plugins/api'
-import { allTables } from '@/plugins/api/peers'
 
 // Under the kit's default cells, on purpose: an example domain is written against the kit's
 // default matrix (who reads its documents, prompts and leads is the kit's member, admin and owner),
@@ -50,7 +52,7 @@ interface Org {
 }
 
 async function flagsOn(tenantId: string) {
-  const { featureFlags, tenantFeatureOverrides } = allTables()
+  const { featureFlags, tenantFeatureOverrides } = allTables(db)
   for (const key of [EXAMPLE_HR_FLAG, EXAMPLE_SALES_FLAG]) {
     await db.insert(featureFlags).values({ key, state: 'off' }).onConflictDoNothing()
     await db
@@ -145,7 +147,7 @@ describe('HR’s approval event', () => {
       'handler:example-sales:release-leads',
       'ack',
     ])
-    const { pluginEvents } = allTables()
+    const { pluginEvents } = allTables(db)
     const events = await db
       .select()
       .from(pluginEvents)
@@ -254,7 +256,7 @@ describe('the qualify agent', () => {
       `trigger:${EXAMPLE_LEAD_FOLLOW_UP_AGENT}:0`,
       'ack',
     ])
-    const { agentRuns } = allTables()
+    const { agentRuns } = allTables(db)
     const followUps = await db
       .select()
       .from(agentRuns)
@@ -289,7 +291,7 @@ describe('the qualify agent', () => {
   it('is found by the catalogue and by a job’s startAgentRun, as this domain’s', async () => {
     // The paths that resolve a domain's agent from the app's agents with no directory passed in
     // (the test kit's runAgent and the follow-up trigger are the tests above).
-    expect((await listAgents()).map(agent => agent.key)).toEqual(
+    expect((await listAgents(testHost)).map(agent => agent.key)).toEqual(
       expect.arrayContaining([EXAMPLE_QUALIFY_LEAD_AGENT, EXAMPLE_LEAD_FOLLOW_UP_AGENT])
     )
     const o = await org()
@@ -301,7 +303,7 @@ describe('the qualify agent', () => {
       input: { leadId: lead.id },
       triggeredBy: o.memberId,
     })
-    const { agentRuns } = allTables()
+    const { agentRuns } = allTables(db)
     const [run] = await db.select().from(agentRuns).where(eq(agentRuns.id, runId))
     expect(run).toMatchObject({
       domain: 'example-sales',
@@ -354,7 +356,7 @@ describe('tenant isolation', () => {
  */
 describe('HR’s access and kill switch', () => {
   async function hrSetting(tenantId: string, values: { access?: 'groups'; enabled?: boolean }) {
-    const { domainSettings } = allTables()
+    const { domainSettings } = allTables(db)
     await db
       .insert(domainSettings)
       .values({ tenantId, domain: 'example-hr', ...values })

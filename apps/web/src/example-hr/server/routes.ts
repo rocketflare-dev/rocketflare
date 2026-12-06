@@ -3,6 +3,10 @@
  * (`index.ts`). Approving emits `example-hr.leave.approved`, which `example-sales` handles.
  * `POST /policies` puts a policy into HR's knowledge collection (`domain: 'example-hr'`).
  */
+
+import type { RequestCtx } from '@rocketflare/kit-sdk/http'
+import { createRouter, requestCtx, validate } from '@rocketflare/kit-sdk/http'
+import { ingestDocument } from '@rocketflare/kit-sdk/knowledge'
 import {
   type CreateHrPolicy,
   type CreateLeaveRequest,
@@ -18,8 +22,6 @@ import {
   type LeaveRequestListQuery,
   leaveRequestListQuerySchema,
 } from '@rocketflare/shared/example-hr/index'
-import type { RequestCtx } from '@/plugins/api'
-import { createRouter, ingestDocument, requestCtx, validate } from '@/plugins/api'
 import { createLeaveRequest, decideLeaveRequest, getLeaveRequest, listLeaveRequests } from './leave'
 
 export const exampleHrRouter = createRouter()

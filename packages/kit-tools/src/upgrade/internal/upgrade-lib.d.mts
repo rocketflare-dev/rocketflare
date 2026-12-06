@@ -342,13 +342,10 @@ export function defaultPluginEntryProblems(
 export interface ResolvedDefaultPlugin {
   ok: boolean
   reason?: string
-  /** The plugin's declared floor — one bare `X.Y.Z`, read from the TOP level only. */
+  /** The kit releases the plugin declares it builds on: its top-level `kit` range. */
+  kit?: string | null
+  /** The floor a plugin built for a kit before 1.0 declares instead, so the caller can name it. */
   minKit?: string | null
-  /**
-   * A `requires.kit` range the source still declares, carried out so the caller can name the
-   * field and its replacement. Never used as a floor: there is no range machinery left to read it.
-   */
-  legacyRange?: string | null
   version?: string | null
 }
 
@@ -360,7 +357,10 @@ export function defaultPluginProblems(
   entries: readonly DefaultPluginEntry[],
   version: string,
   resolve: (entry: DefaultPluginEntry) => ResolvedDefaultPlugin | null,
-  options?: { kitRepo?: string | null }
+  options?: {
+    kitRepo?: string | null
+    admits?: (range: string, version: string) => boolean
+  }
 ): string[]
 
 /** The first release whose upgrader hands a run over; a copy below it is told to stop at `HANDOVER_STOP`. */
