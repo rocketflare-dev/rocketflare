@@ -962,7 +962,7 @@ async function bootstrap(opts) {
       10,
       'run',
       new StepError(`${DEV_URL}/api/health did not answer within ${HEALTH_TIMEOUT_MS / 1000} s`, {
-        hint: 'read the [api] lines above; pnpm dev:status shows what is running',
+        hint: 'read the [web] lines above; pnpm dev:status shows what is running',
       })
     )
     child.kill('SIGTERM')

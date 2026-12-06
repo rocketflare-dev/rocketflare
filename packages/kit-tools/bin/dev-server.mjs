@@ -110,13 +110,13 @@ function ownDevProcesses(table, holders) {
   const owned = new Map()
   for (const p of table) {
     if (safe.has(p.pid) || !DEV_COMMAND.test(p.command)) continue
-    if (p.command.includes(REPO_ROOT) || inRepo(cwdOf(p.pid))) owned.set(p.pid, p)
+    if (p.command.includes(`${REPO_ROOT}/`) || inRepo(cwdOf(p.pid))) owned.set(p.pid, p)
   }
   // A port holder inside the repo counts even if its command line looks unfamiliar.
   for (const { pid } of holders) {
     if (owned.has(pid) || safe.has(pid)) continue
     const proc = table.find(p => p.pid === pid)
-    if (proc && (proc.command.includes(REPO_ROOT) || inRepo(cwdOf(pid)))) owned.set(pid, proc)
+    if (proc && (proc.command.includes(`${REPO_ROOT}/`) || inRepo(cwdOf(pid)))) owned.set(pid, proc)
   }
   // Descendants, breadth-first — children of an owned process are ours too.
   for (let added = true; added; ) {
