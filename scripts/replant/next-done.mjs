@@ -154,7 +154,13 @@ const LINTABLE = /\.(m?[jt]sx?|json|jsonc|css)$/
 /** The paths an item's change may be expected to touch. */
 function ownPaths(item) {
   const s = item.source ?? {}
-  return new Set([...(item.paths ?? []), s.home?.path, s.moveTo, s.file, s.target].filter(Boolean))
+  // A plugin edit's package file (`detail.home`) is where it is re-made: an older state's item
+  // names only the 0.x path.
+  return new Set(
+    [...(item.paths ?? []), s.home?.path, s.detail?.home?.path, s.moveTo, s.file, s.target].filter(
+      Boolean
+    )
+  )
 }
 
 /**

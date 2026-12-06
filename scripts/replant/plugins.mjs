@@ -323,7 +323,7 @@ export async function planPlugins(state, wt, { sources = [], own = [] } = {}) {
         entry.items.push({
           id: itemId('plugin-example-edit', f.path),
           kind: 'plugin-example-edit',
-          paths: [f.path],
+          paths: [f.path, ...(f.home?.path && f.home.path !== f.path ? [f.home.path] : [])],
           title: `${f.path}: the copy edited ${s.id}'s file; its 1.0 home is ${f.home?.path ?? 'not known'} (${f.home?.kind ?? '?'}): re-make the edit there`,
           detail: { home: f.home ?? null, inventory: f.id },
           patch: f.patch ?? null,
@@ -584,7 +584,9 @@ function planPublished(entry, s, files, { sourceDirs, state, wt }) {
     entry.items.push({
       id: itemId('plugin-edit', f.path),
       kind: 'plugin-edit',
-      paths: [f.path],
+      // The 0.x path names the copy's text; the package file is where the edit is re-made, so a
+      // batch decision on the item owns that file.
+      paths: [f.path, ...(home.path && home.path !== f.path ? [home.path] : [])],
       title:
         status === 'edited'
           ? `${f.path}: the copy's edit to ${id} ${s.source?.version ?? ''}, to re-make ${where}${guessed}`

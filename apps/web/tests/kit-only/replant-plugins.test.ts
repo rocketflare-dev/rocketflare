@@ -38,6 +38,7 @@ import {
   repoKey,
 } from '../../../../scripts/replant/classify.mjs'
 import { gateBiomeArgs, gateBiomeFlags } from '../../../../scripts/replant/common.mjs'
+import { assignFiles } from '../../../../scripts/replant/next-done.mjs'
 import {
   carriedScaffoldPaths,
   checkByPlugin,
@@ -619,7 +620,8 @@ describe('replant plugins', () => {
         'plugin-convert-left todo packages/plugin-notes/src/index.ts',
         'plugin-convert-left todo packages/plugin-wiki/src/index.ts',
         'plugin-edit todo apps/web/src/plugins/tasks/extra.ts',
-        'plugin-edit todo apps/web/src/plugins/tasks/index.ts',
+        // The 0.x path, and the package file the edit is re-made on.
+        'plugin-edit todo apps/web/src/plugins/tasks/index.ts,packages/plugin-tasks/src/index.ts',
         'plugin-unresolved done ',
       ].sort()
     )
@@ -641,6 +643,14 @@ describe('replant plugins', () => {
         i.kind === 'plugin-edit' && i.paths[0] === 'apps/web/src/plugins/tasks/extra.ts'
     )
     expect(added.source.detail).toMatchObject({ change: 'added', home: { kind: 'none' } })
+    // A batch decision on the edit owns the package file it re-makes the edit on.
+    const owned = assignFiles(
+      [{ id: edit.id, note: 'the limit re-made', nothing: false, also: [], files: [] }],
+      s.items,
+      ['packages/plugin-tasks/src/index.ts']
+    )
+    expect(owned.problems).toEqual([])
+    expect(owned.byDecision.get(edit.id)).toEqual(['packages/plugin-tasks/src/index.ts'])
   })
 
   it('run again, writes and commits nothing', () => {
