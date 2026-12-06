@@ -174,8 +174,9 @@ kept, then scaffold diffs, then the rest. The sections that matter most:
 - **New files skipped**: they belong to an example or a feature the app removed, or to an example
   new in the release. Examples reach a fresh app only: never add one by hand unless asked.
 - **Dependencies**, **Database**, **Export changes** (public names the release added, removed or
-  changed: look for the removed and changed ones in the app's code), and **What a person must
-  do**: each release's porting-note steps, in order.
+  changed: look for the removed and changed ones in the app's code, and import their replacement
+  from a public subpath, `docs/KIT-API.md` §1, never an `internal/` or unlisted module), and
+  **What a person must do**: each release's porting-note steps, in order.
 
 If several releases are in range, ask whether to go all the way or one at a time. One at a time,
 each committed, is easier to review.
@@ -251,7 +252,9 @@ Never edit a migration the upgrade did not write, and never touch `apps/web/migr
 
 The upgrade is **done** when every item in `report.json` `items` is settled, every held file has a
 `reason`, and `pnpm gate` passes. The tool never runs the gate: run it now. A failing typecheck in
-a plugin the report listed as not fitting is that item: settle it as the person chose. A failing
+a plugin the report listed as not fitting is that item: settle it as the person chose. After a
+fix to an app-owned plugin package, run the command `pnpm plugin check` names, `pnpm plugin export
+packages/plugin-<id>`, and commit its `plugin.json` and `release.json` with the upgrade. A failing
 `roles-table.test.ts` means the release changed a default cell the app's matrix inherits: run
 `pnpm web roles:table`, read the diff of `docs/roles-table.md` with the person (`docs/ROLES.md`),
 and commit it with the upgrade.
@@ -270,11 +273,14 @@ pnpm plugin upgrade <id> --apply
 ```
 
 The vendored `example-feature` answers "upgrade it with `pnpm kit:upgrade`" and does nothing.
-Finish with `pnpm plugin check`, and read its `warn:` lines, not only its exit code.
+Finish with `pnpm plugin check`, and read its `warn:` lines, not only its exit code: each names
+its fix (`<id>:uses-undeclared` on an app-owned package is `pnpm plugin export
+packages/plugin-<id>`, then a commit).
 
 ## 7. Hand back
 
-End the turn with `AskUserQuestion`: **run it** (`pnpm dev`), **upgrade the plugins** (step 6),
+End the turn with `AskUserQuestion`: **run it** (`pnpm dev`: one process, the Worker inside Vite
+on `DEV_PORT`, default 3000), **upgrade the plugins** (step 6),
 **the next release** if more are in range, **review the diff** together, or **stop**.
 
 ## Rules

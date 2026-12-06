@@ -20,6 +20,7 @@ move or an edit to the package file (the last section lists the known gaps).
 | --- | --- | --- | --- |
 | Brand data | `BRAND` in `apps/web/src/brand.ts` | app info and dev accounts in kit files | `docs/CONCEPTS.md` §7 |
 | Brand drawings | `apps/web/src/ui/brand/` (`BrandMark.tsx`, `LoginArt.tsx`, `loginPanelArt`) | the logo and sign-in panel in kit-ui | `docs/ADAPTING.md` §1 |
+| Sign-in frame | `AuthFrame` (a `ComponentType<AuthCardProps>`, may draw `KitAuthFrame` inside) or `authHeaderTagline` on `brand` in `apps/web/src/ui/brand/index.ts`; a header there may use the public `@rocketflare/kit-ui/components/shell/ThemeToggle` and `@rocketflare/kit-ui/hooks/useAppInfo` | editing `AuthCard` or the public pages (`Login.tsx`, `InviteAccept.tsx`…) | `apps/web/src/ui/brand/index.ts` |
 | Theme tokens | `apps/web/src/shared/theme-tokens.css`, `[data-theme]` blocks in `apps/web/src/ui/theme.css`; own rules at the end of `apps/web/src/ui/index.css` | restyling kit components or the kit stylesheet | `docs/CONCEPTS.md` §7 |
 | Side nav | `NAV` in `apps/web/src/ui/nav.ts` (`section`, `action`, `rows`, `activeOn`, `notActiveOn`, `badgeKey`, `badgeTone`), or a unit's `nav` | editing `SideNav.tsx` | `docs/CONCEPTS.md` §16 |
 | Nav badges | a unit's `navBadges`, or `createKitUi({ navBadges })` in `apps/web/src/ui/kit.ts` | a key added in `useNavBadges.ts` | `docs/CONCEPTS.md` §16 |
@@ -78,7 +79,7 @@ table is the domain's `db/schema.ts`. The kit-sdk subpaths a domain imports are 
 - A kit component restyled beyond the tokens: edit.
 - A column on a kit table: edit, or the app's own table beside it.
 - Kit behaviour changed (a default, a limit with no config var, a provider option): edit.
-- The sign-in frame beyond `LoginArt`, hiding kit menu links, a realtime subscription hook, a
-  public agent-run step API, constraint-aware unique violations, per-provider model options:
-  edit, and say in the item's note that 1.0 has no seam for it.
+- Hiding kit menu links, a realtime subscription hook, a public agent-run step API,
+  constraint-aware unique violations, per-provider model options: edit, and say in the item's
+  note that 1.0 has no seam for it.
 - Email templates are neutral and have no slot: edit.
