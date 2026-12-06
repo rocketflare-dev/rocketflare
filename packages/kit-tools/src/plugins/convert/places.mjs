@@ -138,10 +138,10 @@ export function pathMoves(placed, trees) {
  */
 export function repointPaths(text, moves) {
   if (typeof text !== 'string' || !moves.length) return text
-  const escape = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const escapeRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   const to = new Map(moves)
   const re = new RegExp(
-    `(?<![\\w./@-])(${moves.map(([f]) => escape(f)).join('|')})(?![\\w.-])`,
+    `(?<![\\w./@-])(${moves.map(([f]) => escapeRe(f)).join('|')})(?![\\w.-])`,
     'g'
   )
   return text.replace(re, m => to.get(m) ?? m)
