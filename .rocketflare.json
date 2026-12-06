@@ -642,7 +642,8 @@
         ],
         "tables": ["conversations", "messages"],
         "steps": [
-          "Remove CHAT_KNOWLEDGE_TOOLS, CHAT_HISTORY_MAX_CHARS, CHAT_TENANT_DAILY_COST_USD and CHAT_USER_DAILY_COST_USD from both tomls and .dev.vars if you set them: nothing reads them now"
+          "Remove CHAT_KNOWLEDGE_TOOLS, CHAT_HISTORY_MAX_CHARS, CHAT_TENANT_DAILY_COST_USD and CHAT_USER_DAILY_COST_USD from both tomls and .dev.vars if you set them: nothing reads them now",
+          "apps/web/src/env.ts keeps typing the database with every kit-ai table, because the kit's own code reads them: search your own code for db.query.conversations and db.query.messages, which still compile and now fail when run (a table imported from @/db/schema fails to compile)"
         ]
       }
     },
@@ -779,7 +780,8 @@
           "knowledge_value_judgements"
         ],
         "steps": [
-          "Remove KNOWLEDGE_TENANT_DAILY_COST_USD, RERANK_MIN_SCORE and RERANK_CANDIDATES from both tomls and .dev.vars if you set them: nothing reads them now"
+          "Remove KNOWLEDGE_TENANT_DAILY_COST_USD, RERANK_MIN_SCORE and RERANK_CANDIDATES from both tomls and .dev.vars if you set them: nothing reads them now",
+          "apps/web/src/env.ts keeps typing the database with every kit-ai table, because the kit's own code reads them: search your own code for db.query on a knowledge table (documents, chunks, knowledgeFacts and the rest), which still compiles and now fails when run (a table imported from @/db/schema fails to compile)"
         ]
       }
     },

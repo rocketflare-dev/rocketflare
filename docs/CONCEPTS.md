@@ -1571,7 +1571,10 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   kit compiles whichever units are listed. The `--demo` seed writes conversations and documents
   only when their units are composed, and the app's own tests read the composed units
   (`@rocketflare/kit-testkit/fixtures/composition`), so a copy without either passes them.
-  **Known gaps:** the closed contract sets stay whole
+  **Known gaps:** the database type keeps every kit-ai table after a removal (`env.ts`: the
+  kit's own code reads them), so app code's `db.query.<table>` on a removed table compiles and fails
+  when run (a table imported from `@/db/schema` fails to compile; the recipe's steps say so); the
+  `AI` binding stays typed with `[ai]` removed (`platform.ai` is then null); the closed contract sets stay whole
   (the job types, the `Conversation`/`Document` subjects, the `knowledge-facts`/`knowledge-context`
   flags, the `documents` upload target id); `files` rows of scope `documents` outlive their table;
   `kit-agents` is not removable
