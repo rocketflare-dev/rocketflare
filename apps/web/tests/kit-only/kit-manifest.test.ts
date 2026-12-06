@@ -3,7 +3,7 @@
  * `packages/kit-tools/bin/rename.mjs` deletes this directory when a copy is born, because every claim here is
  * false in a copy on purpose. A copy deletes surfaces (that IS the design — `absentSurfaces`, the
  * `existsSync` anchor rule), and its root `package.json` version is its own release, not the kit
- * release it came from. What is true of ANY manifest is in `tests/config/kit-manifest.test.ts`,
+ * release it came from. What is true of ANY manifest is in kit-tools' `checkout-manifest.test.ts`,
  * which travels.
  *
  * The `kit-only` project: no database; it reads only the kit's own tracked files.

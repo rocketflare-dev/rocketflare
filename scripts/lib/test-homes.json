@@ -2392,6 +2392,14 @@
     "reason": "the app's guidance files are split as the guard expects"
   },
   {
+    "from": "apps/web/tests/config/guidance-split.test.ts",
+    "to": "packages/kit-tools/tests/config/guard-guidance-paths.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "the guard's guidance rules match the manifest's guidance record"
+  },
+  {
     "from": "apps/web/tests/config/host-slice.test.ts",
     "to": "packages/kit-core/tests/config/host-slice.test.ts",
     "home": "kit-core",
@@ -2441,11 +2449,11 @@
   },
   {
     "from": "apps/web/tests/config/kit-manifest.test.ts",
-    "to": "apps/web/tests/config/kit-manifest.test.ts",
-    "home": "app",
-    "kind": "conformance",
-    "rule": "named",
-    "reason": "the app's `.rocketflare.json` is well formed"
+    "to": "packages/kit-tools/tests/config/checkout-manifest.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "the checkout's `.rocketflare.json` against kit-tools' rules"
   },
   {
     "from": "apps/web/tests/config/kit-with.test.ts",

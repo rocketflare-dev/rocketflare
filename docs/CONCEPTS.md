@@ -3305,7 +3305,8 @@ of the kit at 1.0.0, never in an app. What an app sees of it:
   maintainer scripts (`scripts/`), `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md` and the pending porting
   notes. The rename deletes them, with every `package.json` script and `.claude/settings.json` hook
   that names one, and records the removed scripts as `kitOnlyScripts` (which `/rf-agent-docs`
-  reads). `apps/web/tests/config/kit-manifest.test.ts` fails an app that still carries one. The
+  reads). `packages/kit-tools/tests/config/checkout-manifest.test.ts` fails an app that still carries
+  one (`TEST_KIT_PACKAGES=kit-tools`). The
   tooling an app runs is kit-tools', tested in `packages/kit-tools/tests/`.
 - **Guidance has one owner per file** (`guidance` in `.rocketflare.json`). The kit's: the root and
   every per-directory `KIT.md`, `.claude/rules/kit/`, the `rf-*` skills, and the kit's documents

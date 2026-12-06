@@ -98,7 +98,6 @@ export const CONFORMANCE = Object.freeze({
   [`${T}/config/plugin-ui-kit-graph.test.ts`]: "the plugin UI kit's import graph",
   [`${T}/config/plugins.test.ts`]: 'every installed plugin is well formed',
   [`${T}/config/guidance-split.test.ts`]: "the app's guidance files are split as the guard expects",
-  [`${T}/config/kit-manifest.test.ts`]: "the app's `.rocketflare.json` is well formed",
   [`${T}/config/tool-egress.test.ts`]: "every composed unit's tools answer `egress`",
   [`${T}/config/tool-governance.test.ts`]:
     "every composed unit's tool set passes the trifecta rule",
@@ -166,6 +165,10 @@ export const KIT_ONLY = Object.freeze({
  * the routes), or one whose highest import is not what it tests.
  */
 export const SUBJECT = Object.freeze({
+  [`${T}/config/kit-manifest.test.ts`]: [
+    'kit-tools',
+    "the checkout's `.rocketflare.json` against kit-tools' rules",
+  ],
   // The test kit's own suites, proved (C8: moved out of what every app receives).
   [`${T}/api/roles-conformance-matrices.test.ts`]: [
     'kit-testkit',
