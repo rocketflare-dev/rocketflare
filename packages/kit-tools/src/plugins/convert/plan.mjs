@@ -340,6 +340,45 @@ function convertedPeerEntry(root, modulePath, selfId) {
   return { packageName: json.name, spec: `${json.name}/${sub}` }
 }
 
+/**
+ * The tables of every plugin already converted to a package (other than `selfId`) that exports
+ * `./schema`: `{ id, packageName, tables }`, `tables` the names its `src/schema/` exports as
+ * `pgTable(…)` — what a plugin reading that plugin's rows names.
+ */
+function convertedPeerTables(root, selfId) {
+  const dir = path.join(root, 'packages')
+  if (!fs.existsSync(dir)) return []
+  const out = []
+  for (const name of fs.readdirSync(dir).sort()) {
+    const peer = /^plugin-([a-z][a-z0-9-]*)$/.exec(name)?.[1]
+    if (!peer || peer === selfId) continue
+    const json = readJsonAt(root, `packages/${name}/package.json`)
+    if (typeof json?.name !== 'string' || !json.exports?.['./schema']) continue
+    const tables = new Set()
+    for (const file of walk(root, `packages/${name}/src/schema/`)) {
+      if (!CODE.test(file)) continue
+      const text = fs.readFileSync(path.join(root, file), 'utf8')
+      for (const m of text.matchAll(/export\s+const\s+([A-Za-z_$][\w$]*)\s*=\s*pgTable\b/g))
+        tables.add(m[1])
+    }
+    if (tables.size > 0) out.push({ id: peer, packageName: json.name, tables: [...tables].sort() })
+  }
+  return out
+}
+
+/**
+ * Where `text` reads one of `tables` through the schema it is handed (`allTables(…)`, typed to the
+ * package's registry, or the app's schema barrel): the first such name and its offset, or null.
+ */
+function peerTableRead(text, tables) {
+  if (!/\ballTables\s*\(|['"]@\/db\/schema['"]/.test(text)) return null
+  for (const table of tables) {
+    const at = text.search(new RegExp(`\\b${table}\\b`))
+    if (at !== -1) return { table, at }
+  }
+  return null
+}
+
 // ---------------------------------------------------------------- rewriting one file
 
 /**
@@ -642,6 +681,33 @@ export function planConvert(root, id, { scope = DEFAULT_SCOPE, version = null } 
       uses[side].get(lib).add(p.from)
     }
     if (side !== 'scaffold') for (const k of r.kitPackages) kit[side].add(k)
+  }
+
+  // 2a. Another plugin's tables, read through `allTables` or the schema barrel with no import of
+  // that plugin's own: a plugin it requires is a dependency like any imported peer (its tables
+  // join the registry, so the reads type); one it does not require is an optional read, left.
+  const required = new Set(
+    (manifest.requires?.plugins ?? []).map(r => String(r).trim().split(/\s+/)[0])
+  )
+  const peerTables = convertedPeerTables(root, id)
+  for (const p of placed) {
+    const side = p.role === 'engine' ? 'engine' : p.role === 'engine-test' ? 'tests' : null
+    const text = texts.get(p.from)
+    if (!side || typeof text !== 'string') continue
+    for (const peer of peerTables) {
+      const read = peerTableRead(text, peer.tables)
+      if (!read) continue
+      if (required.has(peer.id)) kit[side].add(peer.packageName)
+      else
+        left.push({
+          file: p.from,
+          to: p.to,
+          kind: 'optional-peer-table',
+          line: lineOf(text, read.at),
+          specifier: `${peer.packageName}/schema`,
+          detail: `${read.table} is ${peer.id}'s, which requires.plugins does not name`,
+        })
+    }
   }
 
   // 2b. The assembly: an engine that reaches its scaffold through `scaffold.mounts` is turned

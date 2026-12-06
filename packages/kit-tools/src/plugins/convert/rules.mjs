@@ -258,6 +258,8 @@ export const LEFT_KINDS = Object.freeze({
     'a Node script under `scripts/` (now the package’s `scripts/`, outside `src/`) imports something the move could not re-point (its first reason on the item): point it at a module of the package, or keep the script in the app’s own `scripts/`',
   'dev-path':
     'the manifest’s `dev` block names a file convert did not move into the package (it is scaffold, which stays in the app, or no file it placed): point it at a file inside the package, relative to the package’s directory',
+  'optional-peer-table':
+    "the file reads another plugin’s table (named on the item) that `requires.plugins` does not name: add that plugin to `requires.plugins` (convert then makes it a dependency and registers its tables), or read it as optional — `import type { t } from '<scope>/plugin-<other>/schema'` (the package a devDependency) and `allTables(db) as { t?: typeof t }`, checking it is there before use",
   'host-crossing':
     'an app file outside the plugin imports one of its modules the package does not export: export it through `./public` (`src/public.ts`) or `./testing` (`src/testing.ts`, never outside `src/`), or move the importing code into the plugin',
 })
