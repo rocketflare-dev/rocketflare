@@ -19,8 +19,9 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { autoClose, observeImports } from './auto-close.mjs'
+import { scanBehaviour } from './behaviour.mjs'
 import { consoleIo, EXIT, git, parseArgs, quote, realish } from './common.mjs'
-import { knownObsolete } from './known-obsolete.mjs'
+import { addedLines, knownChanges, knownObsolete } from './known-obsolete.mjs'
 import {
   breaksModuleLoad,
   changedPaths,
@@ -42,7 +43,7 @@ import {
 import { placeSkill } from './next-skill.mjs'
 import { convertLeftHelp } from './plugins-lib.mjs'
 import { publicFormsOf } from './public-forms.mjs'
-import { writeState } from './state.mjs'
+import { mergeItems, writeState } from './state.mjs'
 
 /** A diff longer than this is named with its hunks' headers, not printed (`--full` prints it). */
 export const INLINE_MAX = 60
@@ -165,6 +166,26 @@ export function detailText(detail) {
 /** A file's text, or null when it is not there. */
 const readIfThere = file => (existsSync(file) ? readFileSync(file, 'utf8') : null)
 
+/**
+ * The copy's text an item is about, for the known 1.0 changes (`knownChanges`): the lines an edit
+ * added, a test item's copy of the test, else its files as they stand in the worktree.
+ */
+function copyTextOf(state, wt, item) {
+  const s = item.source ?? {}
+  if (item.kind?.startsWith('edit-'))
+    return s.diff && existsSync(s.diff) ? addedLines(readFileSync(s.diff, 'utf8')).join('\n') : null
+  if (item.kind?.startsWith('test-')) {
+    const dir = path.join(wt, '.upgrade', `replant-${state.release.version}`, 'tests', item.id)
+    const copy = existsSync(dir) ? readdirSync(dir).find(f => f.startsWith('copy.')) : null
+    if (copy) return readIfThere(path.join(dir, copy))
+  }
+  if (item.kind === 'phase' || item.kind?.startsWith('guidance-')) return null
+  return (item.paths ?? [])
+    .map(p => (/\.(?:m?[jt]sx?)$/.test(p) ? readIfThere(path.join(wt, p)) : null))
+    .filter(Boolean)
+    .join('\n')
+}
+
 /** What the agent does with each kind of item the plugins step leaves. */
 const PLUGIN_ITEM_HOW = {
   'plugin-edit':
@@ -183,6 +204,16 @@ const PLUGIN_ITEM_HOW = {
     'Run the command named above in the worktree, then `pnpm install`; prove it with `pnpm plugin check <id>`.',
   'plugin-unresolved':
     'Settle it as the item says (the clone, or `--own <id>` when the app has diverged), then run `plugins --apply` again: its commit closes this item.',
+}
+
+/** What the agent does with each kind of item the behaviour scan (`behaviour.mjs`) leaves. */
+const BEHAVIOUR_ITEM_HOW = {
+  'behaviour-nav-badge':
+    "Read the route the badge names and its response contract. A route answering `{ count }`: add `count: body => <its schema>.parse(body).count` to the source, importing the schema from the unit's own contracts. A route answering the kit's paginated envelope: nothing to change (close with --nothing). Prove it: the unit's nav test, or the page in `pnpm dev` shows the count.",
+  'behaviour-nav-root':
+    "Move the source's query key under the unit's own root (`<id>:<name>`, an entity its server nudges with `ctx.nudge`), or give the unit's agent runs a `subject` of that type, which the kit nudges at each state change. Prove it: the unit's nav test, and any api test, loads (`createKitUi` no longer throws `NavSourceError`).",
+  'behaviour-side-nav':
+    "Tell the person what changes on screen (the description), and that the owner chose 1.0's look. A heading repeated over a run of groups: name the `section` on the first group of the run only. A test asserting the 0.x order or class reads 1.0's markup.",
 }
 
 /** The lines for one item. */
@@ -234,6 +265,7 @@ async function render(state, wt, item, ctx) {
   if (s.description) L.push(`  ${s.description}`)
   if (s.detail) L.push(`  detail: ${detailText(s.detail)}`)
   if (item.reason) L.push(`  ${item.reason}`)
+  for (const c of knownChanges(copyTextOf(state, wt, item))) L.push(`  1.0 changed: ${c.note}`)
   if (s.typecheck && typeof s.typecheck === 'object') {
     L.push("  the package's typecheck errors in this item's files (`pnpm plugin check <id>`):")
     for (const [file, errors] of Object.entries(s.typecheck))
@@ -340,6 +372,16 @@ async function render(state, wt, item, ctx) {
       `Close: ${done(`--rung <${RUNGS.join('|')}> --note "<the intent, in one line>"${ctx.linked.length ? ' [--also <id>]…' : ''}`)}`,
       '       (obsolete: add --nothing; a rung that needs the owner: --owner "<question>" instead)'
     )
+    return L
+  }
+
+  const behaviourHow = BEHAVIOUR_ITEM_HOW[item.kind]
+  if (behaviourHow) {
+    L.push('', behaviourHow, `Close: ${done('--note "<what was done>"')}`)
+    if (item.kind === 'behaviour-side-nav')
+      L.push(
+        '       (nothing to change once the person knows: add --nothing; to ask the owner: --owner "<question>")'
+      )
     return L
   }
 
@@ -540,6 +582,11 @@ export async function main(argv, io = consoleIo()) {
     } catch (err) {
       io.warn(`replant next: ${err.message}`)
       return EXIT.refused
+    }
+    // Once every step has run: the app's code 1.0 reads the same but draws or counts differently.
+    if (!phases.length && state.loop.phases.behaviour !== 'done') {
+      mergeItems(state, scanBehaviour(wt, state.items))
+      state.loop.phases.behaviour = 'done'
     }
     writeState(state)
     if (phases.length) {

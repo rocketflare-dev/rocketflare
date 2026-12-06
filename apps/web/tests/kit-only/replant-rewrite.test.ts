@@ -35,7 +35,9 @@ import {
 import {
   checkWorktree,
   planRewrite,
+  pluginPackageOf,
   type RewritePlan,
+  suggestHome,
 } from '../../../../scripts/replant/rewrite.mjs'
 import {
   declarationSignature,
@@ -507,6 +509,37 @@ describe("the copy's own domain", () => {
       file: 'apps/web/src/ledger/server/routes.ts',
       moveTo: 'packages/shared/src/ledger/pagination.ts',
     })
+  })
+})
+
+describe('where a name the copy added to a kit module goes', () => {
+  it('into the importing plugin package, never an app file the package cannot import', () => {
+    expect(pluginPackageOf('apps/web/src/plugins/crm/api/chat-tools.ts')).toBe(
+      'packages/plugin-crm'
+    )
+    expect(pluginPackageOf('packages/plugin-crm/src/api/chat-tools.ts')).toBe('packages/plugin-crm')
+    expect(pluginPackageOf('apps/web/src/plugins/api/index.ts')).toBeNull()
+    expect(pluginPackageOf('apps/web/src/ivy/api/x.ts')).toBeNull()
+    expect(
+      suggestHome(
+        'apps/web/src/plugins/api/index.ts',
+        'ivy',
+        null,
+        'apps/web/src/plugins/crm/api/chat-tools.ts'
+      )
+    ).toBe('packages/plugin-crm/src/public.ts')
+    expect(
+      suggestHome(
+        'apps/web/tests/kit/integration.ts',
+        'ivy',
+        null,
+        'packages/plugin-crm/tests/api/a.test.ts'
+      )
+    ).toBe('packages/plugin-crm/tests/integration.ts')
+    // An app importer keeps the app's own place.
+    expect(
+      suggestHome('apps/web/src/plugins/api/index.ts', 'ivy', null, 'apps/web/src/ivy/x.ts')
+    ).toBe('apps/web/src/ivy/plugins/api/index.ts')
   })
 })
 

@@ -14,6 +14,8 @@ export function carryProvenance(args: {
   editedId?: (path: string) => string | null
   /** Whether the app's 0.x tree has the file: a surface whose anchor it has was not removed. */
   appHas?: (path: string) => boolean
+  /** Whether the 1.0 tree has the file now; null when not known. */
+  treeHas?: (path: string) => boolean | null
 }): { data: any; leftovers: Leftover[]; notes: string[] }
 /** The tsconfig includes and Biome skip list the carried tree needs, as the test tiers write them. */
 export function tierWrites(args: {

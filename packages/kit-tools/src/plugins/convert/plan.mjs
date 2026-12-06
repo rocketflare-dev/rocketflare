@@ -41,6 +41,7 @@ import {
   usesOfSources,
 } from '../internal/surface.mjs'
 import { planAssembly } from './assembly.mjs'
+import { pathMoves, repointPaths } from './places.mjs'
 import {
   DEFAULT_SCOPE,
   deriveDependencies,
@@ -547,10 +548,79 @@ function rewriteFile(placed, text, ctx) {
   const selfPath = /\b(?:__dirname|__filename|import\.meta\.(?:dirname|filename|url))\b/g
   for (const m of text.matchAll(selfPath)) {
     if (placed.role.startsWith('scaffold')) break
+    // A path that names the same place from the new one (a snapshot beside the test, a module the
+    // move kept at the same distance) needs nothing.
+    if (selfPathHolds(text, m.index, placed, ctx)) continue
     left.push({ kind: 'self-path', line: lineOf(text, m.index), specifier: m[0], detail: null })
     break
   }
   return { text: applyReplacements(text, replacements), counts, left, libraries, kitPackages }
+}
+
+/**
+ * The string literals of the call around offset `at`: `path.resolve(__dirname, '../x')`,
+ * `new URL('./x', import.meta.url)`, or out through a call that keeps the place
+ * (`path.join(path.dirname(__filename), '../x')`, up to three calls). Null when there is none, or a
+ * literal is built (`${…}`).
+ */
+function selfPathLiterals(text, at) {
+  let open = at
+  for (let level = 0; level < 3; level++) {
+    let depth = 0
+    let i = open - 1
+    for (; i >= 0; i--) {
+      const c = text[i]
+      if (c === ')') depth += 1
+      else if (c === '(') {
+        if (depth === 0) break
+        depth -= 1
+      } else if (c === ';' || at - i > 400) return null
+    }
+    if (i < 0) return null
+    let close = i + 1
+    for (let d = 0; close < text.length; close++) {
+      const c = text[close]
+      if (c === '(') d += 1
+      else if (c === ')') {
+        if (d === 0) break
+        d -= 1
+      }
+    }
+    const args = text.slice(i + 1, close)
+    const lits = [...args.matchAll(/(['"`])((?:(?!\1)[^\\\n])*)\1/g)]
+    if (lits.some(l => l[2].includes('${'))) return null
+    if (lits.length) return lits.map(l => l[2])
+    // Out only through a call that keeps the place (`dirname(__filename)`, `fileURLToPath(…)`).
+    if (!/(?:dirname|fileURLToPath|URL)\s*$/.test(text.slice(Math.max(0, i - 40), i))) return null
+    open = i
+  }
+  return null
+}
+
+/**
+ * Whether a self-path at `at` names, from the file's new place, what it named from its old one:
+ * its literals joined to the file's folder lead to the place the move gave the old target (a file
+ * or folder of the plugin), or to the same place when the target is outside the plugin. False
+ * when that cannot be read (no literal, a built one), so the item stays.
+ */
+function selfPathHolds(text, at, placed, ctx) {
+  if (!placed.to) return false
+  const lits = selfPathLiterals(text, at)
+  if (!lits) return false
+  if (lits.some(l => l.startsWith('/') || /^[a-z]+:/i.test(l))) return true
+  const join = from => path.posix.normalize(path.posix.join(path.posix.dirname(from), ...lits))
+  const oldTarget = join(placed.from).replace(/\/$/, '')
+  const newTarget = join(placed.to).replace(/\/$/, '')
+  const trees = Object.values(pluginTrees(ctx.id ?? ''))
+  if (!trees.some(t => `${oldTarget}/`.startsWith(t))) return newTarget === oldTarget
+  const file = ctx.byFrom.get(oldTarget)
+  if (file) return file.to === newTarget
+  for (const p of ctx.byFrom.values()) {
+    if (!p.from.startsWith(`${oldTarget}/`) || !p.to) continue
+    const rest = p.from.slice(oldTarget.length)
+    return p.to.endsWith(rest) && p.to.slice(0, -rest.length) === newTarget
+  }
+  return false
 }
 
 // ---------------------------------------------------------------- the plan
@@ -642,6 +712,8 @@ export function planConvert(root, id, { scope = DEFAULT_SCOPE, version = null } 
   const { placed, outside, clashes } = sortFiles(files, { id, manifest })
   for (const [to, from] of clashes) problems.push(`${from.join(' and ')} would both land at ${to}`)
   const byFrom = new Map(placed.map(p => [p.from, p]))
+  // Text naming a moved path (a comment on a moved script, the guidance's file map) follows it.
+  const moves = pathMoves(placed, Object.values(trees))
   const packageFiles = placed
     .filter(p => p.to?.startsWith(`${pkgDir}/`))
     .map(p => p.to.slice(pkgDir.length + 1))
@@ -664,7 +736,7 @@ export function planConvert(root, id, { scope = DEFAULT_SCOPE, version = null } 
       continue
     }
     const r = rewriteFile(p, buf.toString('utf8'), ctx)
-    texts.set(p.from, r.text)
+    texts.set(p.from, repointPaths(r.text, moves))
     for (const k of Object.keys(totals)) totals[k] += r.counts[k]
     for (const l of r.left) {
       // A script's item names the script: the reason the import was left goes in its detail.
@@ -847,7 +919,10 @@ export function planConvert(root, id, { scope = DEFAULT_SCOPE, version = null } 
   })
   const guidance = placed
     .filter(p => p.role === 'guidance')
-    .map(p => ({ file: p.from, text: fs.readFileSync(path.join(root, p.from), 'utf8') }))
+    .map(p => ({
+      file: p.from,
+      text: repointPaths(fs.readFileSync(path.join(root, p.from), 'utf8'), moves),
+    }))
   const scaffoldFiles = placed.filter(p => p.role.startsWith('scaffold')).map(p => p.from)
   const folders = [
     ...new Set(
@@ -978,7 +1053,13 @@ export function planConvert(root, id, { scope = DEFAULT_SCOPE, version = null } 
   }
 
   // 7. The host's own files that import the plugin's moved modules.
-  const hostImporters = hostImportersOf(root, id, { byFrom, packageName, subpaths, writes })
+  const hostImporters = hostImportersOf(root, id, {
+    byFrom,
+    packageName,
+    subpaths,
+    writes,
+    moves,
+  })
   for (const h of hostImporters.left) left.push(h)
   // An app file that imported a unit the assembly now holds imports the assembly.
   for (const h of asm.halves) {
@@ -1074,7 +1155,7 @@ export function nextMajor(version) {
  * (`host-crossing`) when none does. Text-filtered first, so only files naming the plugin's trees
  * are parsed.
  */
-function hostImportersOf(root, id, { byFrom, packageName, subpaths, writes }) {
+function hostImportersOf(root, id, { byFrom, packageName, subpaths, writes, moves = [] }) {
   const trees = pluginTrees(id)
   const needle = [`plugins/${id}/`, `plugins/${id}'`, `plugins/${id}"`]
   const roots = [
@@ -1123,14 +1204,63 @@ function hostImportersOf(root, id, { byFrom, packageName, subpaths, writes }) {
             kind: 'host-crossing',
             line: lineOf(text, lit.start),
             specifier: lit.value,
-            detail: `${target} moves to ${own.to ?? '(nowhere)'}, which the package does not export`,
+            detail: hostCrossingDetail({
+              file,
+              target,
+              to: own.to,
+              names: importedNames(file, text, lit.start),
+              pkgDir: pluginPackageDir(id),
+              packageName,
+              subpaths,
+            }),
           })
         }
       }
-      if (reps.length > 0) writes.set(file, applyReplacements(text, reps))
+      // A comment or string naming a moved path (a script the plugin moved) follows it too.
+      const next = repointPaths(reps.length > 0 ? applyReplacements(text, reps) : text, moves)
+      if (next !== text) writes.set(file, next)
     }
   }
   return { left, rewritten }
+}
+
+/** The names the import or re-export declaration of the specifier at `at` takes; [] when none. */
+function importedNames(file, text, at) {
+  let decl
+  try {
+    decl = declarationsBySource(file, text).get(at)
+  } catch {
+    return []
+  }
+  return (decl?.specifiers ?? [])
+    .map(s =>
+      s.type === 'ImportDefaultSpecifier'
+        ? 'default'
+        : s.type === 'ImportNamespaceSpecifier'
+          ? null
+          : (s.imported?.name ?? s.imported?.value ?? s.local?.name ?? null)
+    )
+    .filter(Boolean)
+}
+
+/**
+ * What a `host-crossing` item tells the author: the module's new place, the re-export to add to the
+ * package's `./public` entry (`./testing` for a helper only tests and evals use), and the specifier
+ * the app file then imports.
+ */
+function hostCrossingDetail({ file, target, to, names, pkgDir, packageName, subpaths }) {
+  if (!to) return `${target} moves nowhere the package holds: keep the importing code in the plugin`
+  const testOnly = /^apps\/evals\/|(^|\/)tests?\/|\.test\.[cm]?[jt]sx?$/.test(file)
+  const entry = testOnly ? 'testing' : 'public'
+  const fromEntry = path.posix
+    .relative(`${pkgDir}/src`, to)
+    .replace(/\.[cm]?[jt]sx?$/, '')
+    .replace(/^(?!\.)/, './')
+  const what = names.length
+    ? `export { ${names.join(', ')} } from '${fromEntry}'`
+    : `export * from '${fromEntry}'`
+  const has = subpaths?.has?.(entry)
+  return `${target} moves to ${to}, which the package does not export: add \`${what}\` to ${pkgDir}/src/${entry}.ts${has ? '' : ` (a new file: add \`"./${entry}": "./src/${entry}.ts"\` to the package's \`exports\`)`} and import '${packageName}/${entry}' here${testOnly ? ` (or './public' when the app's own code uses it too)` : ''}`
 }
 
 /** Stylesheets and images the engine carries, declared so the package compiles alone (the app's

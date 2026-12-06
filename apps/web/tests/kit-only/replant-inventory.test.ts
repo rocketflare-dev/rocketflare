@@ -19,6 +19,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { carryOf, itemId, resolveHome } from '../../../../scripts/replant/classify.mjs'
 import {
   commentOnlyPatch,
+  comparePairs,
   type Inventory,
   type InventoryFile,
   kitLayoutHome,
@@ -491,6 +492,35 @@ describe('comment-only edits', () => {
     expect(commentOnlyPatch('a.ts', patch('f() // kit', 'f() // app'))).toBe(false)
     expect(commentOnlyPatch('a.ts', patch("u = 'https://a'", "u = 'https://b'"))).toBe(false)
     expect(commentOnlyPatch('a.md', patch('# kit', '# app'))).toBe(false)
+  })
+})
+
+describe('the rename’s domain swap', () => {
+  it('reads a kit file differing only by the domain the rename put in as identical, nothing else', () => {
+    const kit = "Release: then update rocketflare.dev's changelog.\n"
+    const pair = (copy: string) => ({
+      key: 'k',
+      rel: 'docs/DEPLOY.md',
+      kit: Buffer.from(kit),
+      copy: Buffer.from(copy),
+    })
+    const context = {
+      translate: (_rel: string, t: string) => t,
+      isBinary: () => false,
+      formatter: {
+        formatAll: (list: { key: string; text: string }[]) =>
+          new Map(list.map(x => [x.key, x.text])),
+      },
+    }
+    const domains = ['acme.example', 'rocketflare.dev', 'rocketflare.local']
+    const swapped = pair("Release: then update acme.example's changelog.\n")
+    expect(comparePairs([swapped], context as never).get('k')?.identical).toBe(false)
+    expect(comparePairs([swapped], { ...context, domains } as never).get('k')).toMatchObject({
+      identical: true,
+      via: 'domain',
+    })
+    const edited = pair("Release: then update acme.example's changelog and tell Sam.\n")
+    expect(comparePairs([edited], { ...context, domains } as never).get('k')?.identical).toBe(false)
   })
 })
 

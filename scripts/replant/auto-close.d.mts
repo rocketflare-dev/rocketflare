@@ -10,6 +10,8 @@ export function sameMajor(a: string | null | undefined, b: string | null | undef
 export function dependencyOf(item: Item): Dependency | null
 export function rangeKeptReason(item: Item): string | null
 export function importRef(item: Item): { file: string; specifier: string } | null
+/** Every import an item is about: one per site of a grouped `plugin-convert-left`. */
+export function importRefs(item: Item): { file: string; specifier: string }[]
 export function holdsSpecifier(text: string, specifier: string): boolean
 export function observeImports(state: ReplantState, wt: string): boolean
 export function importGoneReason(item: Item, state: ReplantState, wt: string): string | null

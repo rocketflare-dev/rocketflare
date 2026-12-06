@@ -31,8 +31,11 @@ import {
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { importGoneReason, observeImports } from '../../../../scripts/replant/auto-close.mjs'
 import {
+  copyRepoKeys,
   itemId,
+  localRemoteDir,
   pluginOrigin,
   remoteKeysOf,
   repoKey,
@@ -43,6 +46,7 @@ import {
   carriedScaffoldPaths,
   checkByPlugin,
   divergence,
+  groupConvertLeft,
   packageRelease,
   probeStatements,
   settleRewriteItems,
@@ -763,6 +767,36 @@ describe('the plugin step’s rules', () => {
     expect(pluginOrigin({ id: 'a', source: { repo: PLUGINS_URL } }, opts)).toBe('external')
   })
 
+  it('reads the app’s own plugins through a scratch clone whose origin is a local path', () => {
+    // The scratch clone's origin is the copy's checkout; that checkout's origin is the copy's
+    // repository, which the app's own plugins record.
+    const remotes: Record<string, string> = {
+      '/work/scratch': 'origin\t/work/copy (fetch)\norigin\t/work/copy (push)\n',
+      '/work/copy': 'origin\tgit@github.com:acme/desk.git (fetch)\n',
+    }
+    const keys = copyRepoKeys('/work/scratch', d => remotes[d] ?? null)
+    expect(keys).toContain(repoKey('https://github.com/acme/desk'))
+    const opts = { kitRepo: null, pinPluginIds: new Set<string>(), copyRepos: keys }
+    expect(
+      pluginOrigin({ id: 'crm', source: { repo: 'https://github.com/acme/desk.git' } }, opts)
+    ).toBe('app')
+    // Before: only the local path, and every own plugin read as published.
+    expect(
+      pluginOrigin(
+        { id: 'crm', source: { repo: 'https://github.com/acme/desk.git' } },
+        { ...opts, copyRepos: remoteKeysOf(remotes['/work/scratch']) }
+      )
+    ).toBe('external')
+    expect(localRemoteDir('file:///work/copy', '/x')).toBe('/work/copy')
+    expect(localRemoteDir('../copy', '/work/scratch')).toBe('/work/scratch/../copy')
+    expect(localRemoteDir('https://github.com/acme/desk.git', '/x')).toBeNull()
+    expect(localRemoteDir('git@github.com:acme/desk.git', '/x')).toBeNull()
+    // A cycle of local remotes ends.
+    expect(
+      copyRepoKeys('/a', d => (d === '/a' ? 'o\t/b (fetch)\n' : 'o\t/a (fetch)\n')).sort()
+    ).toEqual(['/a', '/b'])
+  })
+
   it('takes the newest package release whose kit range admits the release', () => {
     const shapes: Record<string, { package: boolean; tree: boolean; range: string | null }> = {
       'a-v1.0.0': { package: false, tree: true, range: null },
@@ -910,5 +944,108 @@ describe('the import-rewrite items of a converted plugin', () => {
       ],
       ['plugin-edit', `${TREE}/index.ts`, null],
     ])
+  })
+
+  it('folds a rewrite item into convert’s for the same file and specifier, at a shifted line', () => {
+    // The rewrite's line is the 0.x text's; convert reads the rewritten text, four lines lower.
+    const left = {
+      file: `${TREE}/api/tools.ts`,
+      to: `${PKG}/api/tools.ts`,
+      kind: 'outside',
+      line: 33,
+      specifier: '@/plugins/api',
+      detail: 'apps/web/src/plugins/api does not resolve',
+    }
+    const { items, dropped } = settleRewriteItems(
+      [
+        {
+          id: 'r-29',
+          kind: 'plugin-rewrite',
+          paths: [`${TREE}/api/tools.ts`],
+          title: `${TREE}/api/tools.ts:29: \`offerTools\` is the copy's own`,
+          detail: { line: 29, specifier: '@/plugins/api' },
+        },
+        {
+          id: 'cl-33',
+          kind: 'plugin-convert-left',
+          paths: [`${PKG}/api/tools.ts`],
+          title: `${PKG}/api/tools.ts:33: \`plugin convert\` left outside ('@/plugins/api')`,
+          detail: { left },
+        },
+      ],
+      [{ from: `${TREE}/api/tools.ts`, to: `${PKG}/api/tools.ts` }],
+      [left]
+    )
+    expect(dropped).toEqual(['r-29'])
+    expect(items.map(i => i.id)).toEqual(['cl-33'])
+    expect(items[0].title).toContain("the import rewrite: `offerTools` is the copy's own")
+  })
+})
+
+describe('the items plugin convert leaves', () => {
+  const PKG = 'packages/plugin-notes/src'
+  const left = (
+    file: string,
+    line: number,
+    kind = 'outside',
+    specifier = '@/plugins/api/peers'
+  ) => ({
+    id: `cl-${file}-${line}`,
+    kind: 'plugin-convert-left',
+    paths: [`${PKG}/${file}`],
+    title: `${PKG}/${file}:${line}: left`,
+    detail: {
+      left: {
+        file: `apps/web/src/plugins/notes/${file}`,
+        to: `${PKG}/${file}`,
+        kind,
+        line,
+        specifier,
+        detail: 'apps/web/src/plugins/api/peers does not resolve',
+      },
+    },
+  })
+
+  it('groups one import left the same way in many files into one item listing its sites', () => {
+    const items = groupConvertLeft(
+      [
+        left('a.ts', 3),
+        left('b.ts', 5),
+        left('b.ts', 9),
+        left('c.ts', 2, 'self-path', '__dirname'),
+        left('d.ts', 2, 'self-path', '__dirname'),
+        left('e.ts', 1, 'outside', '@/plugins/api'),
+      ],
+      'notes'
+    )
+    expect(items.map(i => [i.kind, i.paths])).toEqual([
+      ['plugin-convert-left', [`${PKG}/a.ts`, `${PKG}/b.ts`]],
+      ['plugin-convert-left', [`${PKG}/c.ts`]],
+      ['plugin-convert-left', [`${PKG}/d.ts`]],
+      ['plugin-convert-left', [`${PKG}/e.ts`]],
+    ])
+    expect(items[0].title).toContain(`at 3 sites, one fix: ${PKG}/a.ts:3; ${PKG}/b.ts:5,9`)
+    expect(items[0].id).toBe(groupConvertLeft([left('x.ts', 1), left('y.ts', 1)], 'notes')[0].id)
+
+    // `import-gone` closes the group once none of its files imports the specifier.
+    const wt = mkdtempSync(path.join(tmpdir(), 'rf-group-'))
+    mkdirSync(path.join(wt, PKG), { recursive: true })
+    writeFileSync(path.join(wt, PKG, 'a.ts'), "import { allTables } from '@/plugins/api/peers'\n")
+    writeFileSync(path.join(wt, PKG, 'b.ts'), "import { allTables } from '@/plugins/api/peers'\n")
+    const group = { ...items[0], state: 'todo', source: { detail: items[0].detail } }
+    const state = { items: [group], copy: {} }
+    observeImports(state as never, wt)
+    expect(importGoneReason(group as never, state as never, wt)).toBeNull()
+    writeFileSync(
+      path.join(wt, PKG, 'a.ts'),
+      "import { allTables } from '@rocketflare/kit-sdk/db'\n"
+    )
+    expect(importGoneReason(group as never, state as never, wt)).toBeNull()
+    writeFileSync(
+      path.join(wt, PKG, 'b.ts'),
+      "import { allTables } from '@rocketflare/kit-sdk/db'\n"
+    )
+    expect(importGoneReason(group as never, state as never, wt)).toContain('none of its 2 files')
+    rmSync(wt, { recursive: true, force: true })
   })
 })

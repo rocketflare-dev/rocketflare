@@ -404,6 +404,49 @@ export function pluginOrigin(
   return 'external'
 }
 
+/**
+ * The local directory a git remote URL names (an absolute or relative path, `file://`), resolved
+ * from `dir`; null for a network URL (`https://`, `ssh://`, `git@host:`).
+ */
+export function localRemoteDir(url, dir) {
+  const u = String(url ?? '').trim()
+  if (!u) return null
+  if (u.startsWith('file://')) return decodeURIComponent(u.slice('file://'.length))
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(u) || /^[^/\s]+@[^/\s]+:/.test(u)) return null
+  if (u.startsWith('/')) return u
+  if (u.startsWith('.') || u.startsWith('~')) {
+    if (u.startsWith('~')) return null
+    return `${dir.replace(/\/$/, '')}/${u}`
+  }
+  return null
+}
+
+/**
+ * The repositories the copy at `dir` stands for: the `repoKey` of each of its git remotes and, for
+ * a remote that is a local path (a scratch clone of a clone), that repository's remotes in turn
+ * (`depth` levels). An app-owned plugin records the copy's OWN repository (`pluginOrigin`), which a
+ * clone whose origin is a local path does not name. `remotesOf(dir)` gives `git remote -v`'s output
+ * there (null when it is no repository).
+ */
+export function copyRepoKeys(dir, remotesOf, depth = 3) {
+  const keys = new Set()
+  const seen = new Set()
+  const walk = (at, left) => {
+    if (seen.has(at)) return
+    seen.add(at)
+    const out = remotesOf(at)
+    if (out == null) return
+    for (const k of remoteKeysOf(out)) keys.add(k)
+    if (left <= 0) return
+    for (const line of String(out).split('\n')) {
+      const local = localRemoteDir(line.split(/\s+/)[1], at)
+      if (local) walk(local, left - 1)
+    }
+  }
+  walk(dir, depth)
+  return [...keys]
+}
+
 /** The `repoKey` of each git remote of the repository at `dir` (none: an empty list). */
 export function remoteKeysOf(gitOut) {
   return [

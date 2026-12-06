@@ -27,7 +27,8 @@ import {
   rangeKeptReason,
   sameMajor,
 } from '../../../../scripts/replant/auto-close.mjs'
-import { carryPackageJson } from '../../../../scripts/replant/carry-config.mjs'
+import { behaviourItems, navFindings } from '../../../../scripts/replant/behaviour.mjs'
+import { carryPackageJson, lockedVersions } from '../../../../scripts/replant/carry-config.mjs'
 import { USAGE as CHECK_USAGE } from '../../../../scripts/replant/check.mjs'
 import { main as finish } from '../../../../scripts/replant/finish.mjs'
 import { itemCommits, renderReport } from '../../../../scripts/replant/finish-lib.mjs'
@@ -37,7 +38,7 @@ import {
   roleLinesChanged,
   selectItemTests,
 } from '../../../../scripts/replant/item-tests.mjs'
-import { knownObsolete } from '../../../../scripts/replant/known-obsolete.mjs'
+import { knownChanges, knownObsolete } from '../../../../scripts/replant/known-obsolete.mjs'
 import { detailText, USAGE as NEXT_USAGE, main as next } from '../../../../scripts/replant/next.mjs'
 import {
   alsoProblem,
@@ -47,9 +48,16 @@ import {
   USAGE as DONE_USAGE,
   main as done,
   failingTestFiles,
+  lintPaths,
+  lintsWholeTree,
   unloadableFiles,
 } from '../../../../scripts/replant/next-done.mjs'
-import { currentHome, orderedOpen, pendingPhases } from '../../../../scripts/replant/next-lib.mjs'
+import {
+  currentHome,
+  orderedOpen,
+  pendingPhases,
+  seamHints,
+} from '../../../../scripts/replant/next-lib.mjs'
 import {
   EXCLUDE_LINE,
   excludeFileOf,
@@ -1772,6 +1780,63 @@ describe('replant next: items closed by rule', () => {
     expect(down.items[0].title).not.toContain('floor')
   })
 
+  it('pins a lint tool raised to the app’s floor to the version the app locked, and lints the whole tree on its close', () => {
+    // A caret raised to the app's floor takes the newest patch on install (^2.6.6 → 2.6.10), whose
+    // lint can find an app suppression unused in a file no item holds.
+    const lock = [
+      "lockfileVersion: '9.0'",
+      '',
+      'importers:',
+      '',
+      '  .:',
+      '    devDependencies:',
+      "      '@biomejs/biome':",
+      '        specifier: ^2.6.6',
+      '        version: 2.6.6',
+      '      typescript:',
+      '        specifier: ^6.0.3',
+      '        version: 6.0.3(peer@1.0.0)',
+      '',
+      '  apps/web:',
+      '    dependencies:',
+      '      zod:',
+      '        specifier: ^4.1.0',
+      '        version: 4.1.5',
+      '',
+    ].join('\n')
+    expect(lockedVersions(lock)).toEqual({ '@biomejs/biome': '2.6.6', typescript: '6.0.3' })
+    expect(lockedVersions(lock, 'apps/web')).toEqual({ zod: '4.1.5' })
+    expect(lockedVersions(null)).toEqual({})
+    const r = carryPackageJson({
+      base: JSON.stringify({ devDependencies: { '@biomejs/biome': '^2.6.0' } }),
+      ours: JSON.stringify({ devDependencies: { '@biomejs/biome': '^2.6.5' } }),
+      theirs: JSON.stringify({ devDependencies: { '@biomejs/biome': '^2.6.4' } }),
+      locked: { '@biomejs/biome': '2.6.6' },
+    })
+    expect(r.items[0].title).toContain('`~2.6.6` (or exactly `2.6.6`), not a caret')
+    expect(r.items[0].title).not.toContain('Raise it to ^2.6.5')
+    // No lockfile: the app's floor is the pin.
+    const bare = carryPackageJson({
+      base: JSON.stringify({ devDependencies: { '@biomejs/biome': '^2.6.0' } }),
+      ours: JSON.stringify({ devDependencies: { '@biomejs/biome': '^2.6.6' } }),
+      theirs: JSON.stringify({ devDependencies: { '@biomejs/biome': '^2.6.4' } }),
+    })
+    expect(bare.items[0].title).toContain('`~2.6.6`')
+    const biome = dep('devDependencies.@biomejs/biome', '^2.6.0', '^2.6.6', '^2.6.4')
+    const zod = dep('dependencies.zod', '^4.0.0', '^4.1.0', '^4.0.2')
+    expect(lintsWholeTree(biome)).toBe(true)
+    expect(lintsWholeTree(zod)).toBe(false)
+    const wt = mkdtempSync(path.join(os.tmpdir(), 'rf-lint-'))
+    writeFileSync(path.join(wt, 'package.json'), '{}\n')
+    writeFileSync(path.join(wt, 'a.ts'), 'x\n')
+    expect(lintPaths(wt, [zod], ['package.json', 'a.ts', 'gone.ts', 'README.md'])).toEqual([
+      'package.json',
+      'a.ts',
+    ])
+    expect(lintPaths(wt, [zod, biome], ['package.json'])).toEqual(['.'])
+    rmSync(wt, { recursive: true, force: true })
+  })
+
   it('records the dependency facts on the config carry’s version items', () => {
     const r = carryPackageJson({
       base: JSON.stringify({ dependencies: { zod: '^4.0.0' } }),
@@ -2450,5 +2515,102 @@ describe("the skill's loop and the commands it drives", () => {
     expect(flat).toContain('without running a script that writes outside its package')
     expect(flat).toContain('`<name>.app.test.ts`')
     expect(flat).toContain('An app-owned plugin package may depend on `@rocketflare/shared`')
+  })
+})
+
+describe('replant next: what 1.0 reads the same but does differently', () => {
+  const UI = `import { defineDomainUi } from '@rocketflare/kit-sdk/ui-wiring'
+export const crmUi = {
+  nav: [
+    {
+      section: 'Sales',
+      action: { label: 'New lead', to: '/leads?new=1' },
+      items: [{ to: '/leads', label: 'Leads', badgeKey: 'crm:leads' }],
+      rows: { queryKey: ['agent-run', 'crm'], path: '/api/crm/runs' },
+    },
+    { label: 'Team', items: [], guard: { action: 'read', subject: 'Team' } },
+  ],
+  navBadges: {
+    'crm:leads': { queryKey: ['crm:leads', 'count'], path: '/api/crm/leads/count' },
+    'crm:deals': {
+      queryKey: ['crm:deals', 'count'],
+      path: '/api/crm/deals/count',
+      count: (b: unknown) => dealCount.parse(b).count,
+    },
+    'crm:open': { queryKey: ['crm:deals', 'open'], path: '/api/crm/deals?status=open&pageSize=1' },
+    'crm:runs': { queryKey: ['agent-run', 'crm', 'running'], path: '/api/crm/runs?pageSize=1' },
+  } as const,
+}
+`
+
+  it('finds a badge with no count reader, a source under a kit root, and the groups with an action or a section', () => {
+    const f = navFindings('packages/plugin-crm/src/ui/index.ts', UI)
+    expect(f.badges.map(b => [b.key, b.path])).toEqual([['crm:leads', '/api/crm/leads/count']])
+    expect(f.roots.map(r => [r.what, r.root])).toEqual([
+      ['nav rows', 'agent-run'],
+      ['nav badge crm:runs', 'agent-run'],
+    ])
+    expect(f.groups).toEqual([{ line: 4, action: true, section: true }])
+    // Outside a package the unit is not known: only a root with no unit at all is judged.
+    const app = navFindings(
+      'apps/web/src/acme/ui/index.ts',
+      UI.replace("'crm:deals', 'open'", "'other:deals'")
+    )
+    expect(app.roots.map(r => r.root)).toEqual(['agent-run', 'agent-run'])
+
+    const items = behaviourItems(['packages/plugin-crm/src/ui/index.ts'], () => UI)
+    expect(items.map(i => i.kind)).toEqual([
+      'behaviour-nav-badge',
+      'behaviour-nav-root',
+      'behaviour-nav-root',
+      'behaviour-side-nav',
+    ])
+    expect(items[0].source.description).toContain('`count: body => <the route')
+    expect(items[1].source.description).toContain("not the unit's own root ('crm:…')")
+    expect(items[3].source.description).toContain('btn-primary')
+    expect(items[3].source.description).toContain('side-nav-group-action-and-section')
+  })
+
+  it('scans the replanted tree once every step has run, and shows the item with its how', async () => {
+    const w = world()
+    write(w.wt, 'apps/web/src/acme/ui/index.ts', UI)
+    git(w.wt, 'add', '-A')
+    git(w.wt, 'commit', '-q', '-m', 'own ui')
+    const r = await run(next, [w.wt, '--json'])
+    expect(r.code, r.out).toBe(0)
+    const state = w.stateOf()
+    expect(state.loop.phases.behaviour).toBe('done')
+    const kinds = state.items.map((i: Item) => i.kind)
+    expect(kinds).toContain('behaviour-nav-badge')
+    expect(kinds).toContain('behaviour-side-nav')
+    const badge = state.items.find((i: Item) => i.kind === 'behaviour-nav-badge')
+    const shown = await run(next, [w.wt, '--id', badge.id])
+    expect(shown.out).toContain('Read the route the badge names and its response contract')
+  })
+
+  it('notes 1.0’s email-domain fence where the copy refuses `domain_not_allowed` or reads `hd`', () => {
+    expect(knownChanges("  | { kind: 'domain_not_allowed' }").map(c => c.id)).toEqual([
+      'email-domain-admission',
+    ])
+    expect(knownChanges('const extra = { hd: domains[0] }')[0].note).toContain(
+      'email_domain_not_allowed'
+    )
+    expect(knownChanges('const x = 1')).toEqual([])
+  })
+})
+
+describe('replant next: the seam rung', () => {
+  it('names brand.AuthFrame, built from public entries, for an edit to the sign-in card', () => {
+    const [hint] = seamHints({
+      id: 'edited-authcard',
+      kind: 'edit-sealed',
+      paths: ['apps/web/src/ui/components/AuthCard.tsx'],
+      state: 'todo',
+      source: {},
+    } as Item)
+    expect(hint.seam).toBe('brand')
+    expect(hint.where).toContain('`brand.AuthFrame`')
+    expect(hint.where).toContain('`KitAuthFrame`')
+    expect(hint.where).toContain('@rocketflare/kit-ui/hooks/useAppInfo')
   })
 })

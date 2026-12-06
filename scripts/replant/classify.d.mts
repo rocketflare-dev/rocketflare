@@ -82,3 +82,9 @@ export function pluginOrigin(
 ): 'kit' | 'app' | 'external'
 /** The `repoKey` of each remote in `git remote -v` output. */
 export function remoteKeysOf(gitOut: string | null | undefined): string[]
+export function localRemoteDir(url: string | null | undefined, dir: string): string | null
+export function copyRepoKeys(
+  dir: string,
+  remotesOf: (dir: string) => string | null,
+  depth?: number
+): string[]

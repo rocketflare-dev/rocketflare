@@ -53,6 +53,13 @@ export function baseFor(
   home: GuidanceHome,
   context: { kitBeside: boolean; frontmatter: string }
 ): string
+export function foldDomains(text: string, domains: readonly string[]): string
+export function compareDomains(appDomain: string | null | undefined): string[]
+/** Blocks of `text` with each table header row marked by the separator row under it. */
+export function withTableSeparators<B extends Block>(
+  blocks: readonly B[],
+  text: string
+): (B & { separator?: string })[]
 export function renderAppFile(
   base: string,
   blocks: { own: readonly Block[]; resembled: readonly Resemblance[] },

@@ -68,7 +68,10 @@ deprecated in a released ledger before it is removed) are the promise.
 `Subjects`…) are `@rocketflare/kit-contracts/registry/<module>`. A merged value (the app's job
 types, flags or agents) is read from the context, `ctx.contracts`, and in a test from
 `testContracts()` (`@rocketflare/kit-testkit/unit`). The app's own `@rocketflare/shared` is the
-app's, never a plugin's: a plugin's contracts are its own `contracts` entry.
+app's. A published plugin never imports it (another app has none like it): its contracts are its
+own `contracts` entry. An app-owned plugin package may (`"@rocketflare/shared": "workspace:*"` in
+its `package.json`): the package-boundary lint allows it, so such a package is the app's and is
+not published as it stands.
 
 ## Your own host files, and what the manifest writes outside your roots
 

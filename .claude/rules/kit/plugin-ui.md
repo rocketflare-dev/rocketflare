@@ -24,7 +24,8 @@ kit's own UI conventions (`.claude/rules/kit/ui.md`) apply to a plugin's pages a
   enforced, icon-rail nav, no padding, the page fills the viewport under the header with `h-full`)
   and every `Component` is `lazy(() => import('./pages/X'))` — every
   dynamic `import()` inside `lazy`. Runtime imports are limited to `react`,
-  `@heroicons/react/24/outline`, `@rocketflare/shared/*`, the plugin package's own `./ui` and
+  `@heroicons/react/24/outline`, `@rocketflare/shared/*` (an app-owned package only: a published
+  plugin never imports the app's contracts), the plugin package's own `./ui` and
   `./contracts`, and `@rocketflare/kit-sdk/ui-wiring` (type-only are free; `useNavGuard` and
   `featureGuard` come through it); `tests/config/plugins.test.ts` enforces both.
 - **The UI kit is two modules.** `@rocketflare/kit-sdk/ui-wiring` (`NavItem`, `NavGroup`, `NavGuard`,

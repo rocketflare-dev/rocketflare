@@ -78,7 +78,7 @@ export function createHomes(options: {
 
 export interface Comparison {
   identical: boolean
-  via: 'bytes' | 'translated' | 'formatted' | 'whitespace' | 'comments' | null
+  via: 'bytes' | 'translated' | 'formatted' | 'whitespace' | 'domain' | 'comments' | null
   binary?: boolean
   kitNormal?: string
   copyNormal?: string
@@ -98,6 +98,8 @@ export function comparePairs(
     translate: (rel: string, text: string) => string
     isBinary: (buf: Buffer) => boolean
     formatter: Formatter
+    /** Domains made one before comparing (`compareDomains`): the rename's swap is no edit. */
+    domains?: readonly string[]
   }
 ): Map<string, Comparison>
 

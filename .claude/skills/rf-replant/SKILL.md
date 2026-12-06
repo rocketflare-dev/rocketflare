@@ -57,7 +57,11 @@ Run each without `--apply`, show the person the plan (the table, the counts), ap
 2. `inventory <app> --plugin-source <clone>`: give one clone per plugin repository the app
    installed from (`pnpm plugin list` names them; a clone's `origin` must be the repository's
    URL). Without it the plugins' files are "not compared" and an edit the app made to a plugin is
-   missed. Show the summary table and its "Agent items (estimate)" row: what the loop takes in
+   missed. The app's own plugins record the app's repository: the inventory knows them by the
+   app checkout's remotes, following a remote that is a local path (a clone of a clone) to that
+   repository's remotes. When none of them names the app's repository, every own plugin reads
+   as published and "not compared": add its URL as a fetch-only remote, or carry each with
+   `plugins --own <id>`. Show the summary table and its "Agent items (estimate)" row: what the loop takes in
    from the inventory, one item per edited kit file, changed test, guidance file to review and
    edit to a kit example plugin or file edited or added in a published plugin, plus one item for
    the own files at a former kit path, if any. The rewriter adds about one item per own import of

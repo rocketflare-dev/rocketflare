@@ -483,6 +483,49 @@ export function BrandMark({ size = 24 }: { size?: number }): ReactNode {
       })
     })
 
+    it('places a carried constant, with its own comment, below the imports of a 1.0 file that has none', () => {
+      // 1.0's BrandMark.tsx starts with the mark's doc comment and imports nothing.
+      const now10 = `/**\n * The app's mark: the Rocketflare rocket.\n */\nexport function BrandMark({ size = 24 }: { size?: number }) {\n  return <svg width={size}><circle r={4} /></svg>\n}\n`
+      const app = `import { useId } from 'react'
+
+/** The feather's outline, one stroke. */
+const FEATHER = 'M0 0L10 10'
+
+// The id prefix of its gradient.
+const FEATHER_ID = 'feather'
+
+export function LogoMark() {
+  return <BundledMark />
+}
+
+function BundledMark({ size = 24 }: { size?: number }) {
+  const id = useId()
+  return <svg width={size}><path id={id + FEATHER_ID} d={FEATHER} /></svg>
+}
+`
+      const r = carryBrand({
+        old: { ...pin, logoMark: app },
+        pin: { ...pin, logoMark: PIN_MARK },
+        now: { ...now, brandMark: now10 },
+        slug: 'acme-desk',
+      })
+      const text = r.files[NEW.brandMark]
+      expect(text).toBe(`import { useId } from 'react'
+
+/** The feather's outline, one stroke. */
+const FEATHER = 'M0 0L10 10'
+
+// The id prefix of its gradient.
+const FEATHER_ID = 'feather'
+
+${NEUTRAL_MARK_COMMENT}
+export function BrandMark({ size = 24 }: { size?: number }) {
+  const id = useId()
+  return <svg width={size}><path id={id + FEATHER_ID} d={FEATHER} /></svg>
+}
+`)
+    })
+
     it('carries nothing, and leaves an item, when a name it reads comes by a relative path', () => {
       const r = carryBrand({
         old: { ...pin, logoMark: APP_MARK },
@@ -795,6 +838,28 @@ describe('provenance', () => {
     })
     expect(r.leftovers.map(l => l.key)).toEqual(['surface:example-notes'])
     expect(r.notes.join('\n')).toContain('the app has docs/THREAT-MODEL.md: kept (not removed)')
+  })
+
+  it('raises no item for a removed example the plant already took out of the 1.0 tree', () => {
+    const pinManifest = {
+      surfaces: [{ id: 'example-hr', kind: 'example', anchor: 'apps/web/src/example-hr/index.ts' }],
+    }
+    const args = {
+      ours: { app: expected.app, surfaces: [] },
+      theirs: { ...theirs, surfaces: pinManifest.surfaces },
+      pinManifest,
+      expected,
+      version: '1.0.0',
+      movedTo: (p: string) => p,
+    }
+    expect(carryProvenance({ ...args, treeHas: () => false }).leftovers).toEqual([])
+    expect(carryProvenance({ ...args, treeHas: () => false }).notes.join('\n')).toContain(
+      'the plant removed it'
+    )
+    // Still in the 1.0 tree: the item stands.
+    expect(carryProvenance({ ...args, treeHas: () => true }).leftovers.map(l => l.key)).toEqual([
+      'surface:example-hr',
+    ])
   })
 
   it('writes no tsconfig include or Biome skip for an old ownership record: package tests are opt-in', () => {

@@ -51,14 +51,24 @@ export function unrecordedPluginDirs(
 ): string[]
 /** The copy's files of a plugin a dry `plugin add --json` names as taken; [] when any other is. */
 export function carriedScaffoldPaths(json: string, copyPaths: ReadonlySet<string>): string[]
-/** A plugin's import-rewrite items after `plugin convert`: a pair convert repeats dropped, the rest at the package path. */
+/** A plugin's import-rewrite items after `plugin convert`: a pair convert repeats folded into convert's, the rest at the package path. */
 export function settleRewriteItems<
-  T extends { id: string; kind: string; paths: string[]; title?: string; detail?: { line?: number } },
+  T extends {
+    id: string
+    kind: string
+    paths: string[]
+    title?: string
+    detail?: { line?: number; specifier?: string; left?: unknown; rewrite?: string[] }
+  },
 >(
   items: readonly T[],
   placed: readonly { from: string; to?: string | null }[],
-  left: readonly { file?: string; line?: number }[]
+  left: readonly { file?: string; line?: number; specifier?: string }[]
 ): { items: T[]; dropped: string[] }
+/** A plugin's `plugin-convert-left` items leaving one import the same way, as one item listing its sites. */
+export function groupConvertLeft<
+  T extends { id: string; kind: string; paths: string[]; title?: string; detail?: object },
+>(items: readonly T[], id: string): T[]
 /** The plugin packages' dependencies the worktree has not linked (`<dep> (packages/plugin-<id>)`). */
 export function packageInstallGaps(wt: string, ids: readonly string[]): string[]
 /** What a `plugin-convert-left` item can be pointed at: public-form candidates, a self-path hint. */

@@ -52,3 +52,24 @@ export function knownObsolete(oldPath, diffText, table = KNOWN_OBSOLETE) {
     .filter(e => e.path.test(oldPath) && e.added.test(added))
     .map(({ id, use, from }) => ({ id, use, from }))
 }
+
+/**
+ * Known 0.x code that 1.0 carries on but names or checks differently: a note the item shows ("1.0
+ * changed: …") wherever the copy's text holds the sign. Each entry names a sign in the copy's
+ * text (the lines an edit added, or the whole text of a test or own file), what 1.0 does instead,
+ * and the porting note that says how to apply it.
+ */
+export const KNOWN_CHANGES = Object.freeze([
+  {
+    id: 'email-domain-admission',
+    sign: /\bdomain_not_allowed\b|\bhd\b\s*[:=]|['"]hd['"]|hostedDomain|ALLOWED_EMAIL_DOMAINS|allowedEmailDomains/,
+    note: "1.0 has the email-domain fence itself (`ALLOWED_EMAIL_DOMAINS`): its refusal reason is `email_domain_not_allowed` (the copy's `domain_not_allowed`: rename it in the app's code, its sign-in page's messages and its tests), and a Google sign-in is refused unless the id_token's `hd` claim is a listed domain, beyond the email's (a test fake of Google's profile adds `hd`, `hostedDomain`, for an admitted person). The 1.0 porting note: docs/upgrades/1.0.0.md, \"email-domain-admission\"",
+    from: 'a rehearsal on a copy with app-owned plugins: its own domain fence and refusal reason',
+  },
+])
+
+/** The known 1.0 changes `text` (an edit's added lines, or a file's text) runs into: `[{ id, note }]`. */
+export function knownChanges(text, table = KNOWN_CHANGES) {
+  if (!text) return []
+  return table.filter(e => e.sign.test(text)).map(({ id, note }) => ({ id, note }))
+}

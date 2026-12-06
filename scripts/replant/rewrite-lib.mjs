@@ -700,10 +700,14 @@ export function rewriteSource({ file, oldFile, text: original, ctx }) {
           )
         } else if (added?.has(name)) {
           const home = ctx.suggestHome(kitPath, oldFile ?? file)
+          // A plugin package imports no app file: the name goes into the package itself.
+          const inPackage = /^packages\/plugin-[^/]+\/src\/public\.ts$/.test(home)
           lineItem(
             'app-added-to-kit-module',
             name,
-            `\`${name}\` is the copy's own, added to ${kitPath}: move it to ${home}`,
+            inPackage
+              ? `\`${name}\` is the copy's own, added to ${kitPath}; the importer is the plugin package ${home.split('/src/')[0]}, which cannot import an app file: move it into the package (a module of its own, exported from ${home}, its \`./public\` entry in package.json \`exports\`). When several of the app's plugins import it, put it in the one the others already depend on and import it from that package's \`./public\``
+              : `\`${name}\` is the copy's own, added to ${kitPath}: move it to ${home}${home.startsWith('packages/plugin-') ? ` (the importer is that plugin package, which cannot import an app file)` : ''}`,
             {
               definedIn: kitPath,
               moveTo: home,

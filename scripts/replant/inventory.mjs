@@ -31,6 +31,7 @@ import { createFilePatch } from '../../packages/kit-tools/src/upgrade/unified-di
 import {
   CLASSES,
   carryOf,
+  copyRepoKeys,
   editedArea,
   homeKindOf,
   isGuidancePath,
@@ -43,7 +44,6 @@ import {
   pluginUpstreamPath,
   REPLANT_FROM,
   regeneratedKind,
-  remoteKeysOf,
   repoKey,
   resolveHome,
   seamTagsOf,
@@ -64,7 +64,7 @@ import {
   tryGit,
   workingStatus,
 } from './git-read.mjs'
-import { separateNormalised } from './guidance-lib.mjs'
+import { compareDomains, foldDomains, separateNormalised } from './guidance-lib.mjs'
 import {
   createFormatter,
   loadPinRename,
@@ -426,12 +426,16 @@ export function commentOnlyPatch(rel, patch) {
 /**
  * Compare many kit/copy pairs: `pairs` of `{ key, rel, kit, copy, kitOid, copyOid }` where `kit`
  * and `copy` are Buffers (or undefined). Answers key → `{ identical, via, kitText, copyText,
- * kitNormal, copyNormal, patch }`: `via` is `bytes`, `translated`, `formatted`, `whitespace` or
- * `comments` for an identical pair, and `patch` the formatted diff of an edited one. `comments`:
+ * kitNormal, copyNormal, patch }`: `via` is `bytes`, `translated`, `formatted`, `whitespace`,
+ * `domain` (only the rename's domain swap differs, with `domains`: `compareDomains`) or `comments`
+ * for an identical pair, and `patch` the formatted diff of an edited one. `comments`:
  * the copy changed comment lines only (\`commentOnlyPatch\`); the pair keeps its \`patch\`, so the
  * report shows what 1.0's file drops.
  */
-export function comparePairs(pairs, { translate, isBinary, formatter }) {
+export function comparePairs(pairs, { translate, isBinary, formatter, domains = [] }) {
+  // The rename's domain swap in the kit's own text (the app's domain where the kit named its
+  // own) is no edit of the app's: compared with every domain made one.
+  const fold = t => whitespaceFold(foldDomains(t, domains))
   const results = new Map()
   const toFormat = []
   for (const p of pairs) {
@@ -472,6 +476,8 @@ export function comparePairs(pairs, { translate, isBinary, formatter }) {
       results.set(p.key, { identical: true, via: 'formatted', ...hashes })
     } else if (whitespaceFold(kitNormal) === whitespaceFold(copyNormal)) {
       results.set(p.key, { identical: true, via: 'whitespace', ...hashes })
+    } else if (domains.length && fold(kitNormal) === fold(copyNormal)) {
+      results.set(p.key, { identical: true, via: 'domain', ...hashes })
     } else {
       const patch = createFilePatch(p.rel, kitNormal, copyNormal)
       if (commentOnlyPatch(p.rel, patch)) {
@@ -590,8 +596,11 @@ export async function takeInventory(options) {
     const pinPluginIds = new Set(
       (pinManifest.surfaces ?? []).filter(s => s.kind === 'plugin').map(s => s.id)
     )
-    const remotes = tryGit(copy, ['remote', '-v'])
-    const copyRepos = remoteKeysOf(remotes.ok ? remotes.out : '')
+    // The copy's remotes, and a local-path remote's own (a scratch clone of the copy).
+    const copyRepos = copyRepoKeys(copy, dir => {
+      const r = tryGit(dir, ['remote', '-v'])
+      return r.ok ? r.out : null
+    })
     const plugins = (prov.manifest.surfaces ?? [])
       .filter(s => s.kind === 'plugin')
       .map(s => ({ ...s, origin: pluginOrigin(s, { kitRepo, pinPluginIds, copyRepos }) }))
@@ -669,7 +678,12 @@ export async function takeInventory(options) {
           copyOid: x.entry.oid,
         })),
     ]
-    const compared = comparePairs(pairs, { translate, isBinary, formatter })
+    const compared = comparePairs(pairs, {
+      translate,
+      isBinary,
+      formatter,
+      domains: compareDomains(names.domain),
+    })
 
     // ---- the verdicts
     const guidanceFiles = []
@@ -747,7 +761,7 @@ export async function takeInventory(options) {
       kitDir,
       pin,
       translate,
-      domains: [names.domain].filter(Boolean),
+      domains: compareDomains(names.domain),
     })
 
     // ---- kit files the copy does not have
@@ -1247,7 +1261,7 @@ const kv = obj =>
  * unreachable repository, an install that recorded no commit), carry it as the app's own.
  */
 export function notComparedAdvice(id, reason) {
-  return `not compared${reason ? ` (${reason})` : ''}: give --plugin-source <a clone holding the installed commit>, or, when none can be had (an unreachable repository, no recorded commit), carry it as the app's own: \`plugins --own ${id}\``
+  return `not compared${reason ? ` (${reason})` : ''}: give --plugin-source <a clone holding the installed commit>, or, when none can be had (an unreachable repository, no recorded commit), carry it as the app's own: \`plugins --own ${id}\`. A plugin whose recorded repository is the app's own is the app's: the inventory reads it from the copy's remotes (and a local-path remote's own), so a clone with no remote naming that repository reads it as published: add the repository's URL as a fetch-only remote, or carry it with \`plugins --own ${id}\``
 }
 
 export function renderReport(report) {
