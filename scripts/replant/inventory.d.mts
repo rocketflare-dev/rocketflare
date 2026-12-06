@@ -257,6 +257,8 @@ export function takeInventory(options: InventoryOptions): Promise<Inventory>
 export class InventoryError extends Error {}
 export function testDisposition(rows: TestHomeRow | readonly TestHomeRow[] | null | undefined): string
 export function summarise(files: readonly InventoryFile[], tracked: number): Summary
+/** What to do about a published plugin whose files could not be compared with its release. */
+export function notComparedAdvice(id: string, reason: string | null): string
 export function renderReport(report: Inventory): string
 export function reportJson(report: Inventory): Inventory
 export function reportDir(options: {

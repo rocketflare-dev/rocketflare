@@ -594,7 +594,7 @@ function planPublished(entry, s, files, { sourceDirs, state, wt }) {
       id: itemId('plugin-not-compared', id),
       kind: 'plugin-not-compared',
       paths: [],
-      title: `${id}: ${notCompared.length} of its file(s) were not compared with the release the copy installed (${notCompared[0].plugin.reason}): read them against ${s.source?.version ?? 'that release'} for an edit to re-make on the package`,
+      title: `${id}: ${notCompared.length} of its file(s) were not compared with the release the copy installed (${notCompared[0].plugin.reason}): read them against ${s.source?.version ?? 'that release'} for an edit to re-make on the package, or carry it as the app's own (--own ${id}) when that release cannot be had`,
     })
   }
   bindingItems(entry, id, entry.manifest, p => nowBytes(wt, p)?.toString('utf8') ?? null)

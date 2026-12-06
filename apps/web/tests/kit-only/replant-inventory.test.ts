@@ -23,6 +23,7 @@ import {
   type InventoryFile,
   kitLayoutHome,
   pluginPackageHome,
+  renderReport,
   replantGate,
   reportDir,
   resolvePin,
@@ -621,5 +622,32 @@ describe('ids, the pin and safety', () => {
       reportDir({ out: path.join(COPY, 'report'), kitDir: KIT, copy: COPY, slug: 'ivy' })
     ).toHaveProperty('error')
     expect(reportDir({ out: OUT, kitDir: KIT, copy: COPY, slug: 'ivy' })).toEqual({ dir: OUT })
+  })
+})
+
+describe('the printed report', () => {
+  it("speaks 1.0's words: a kit package, never sealed", () => {
+    const text = renderReport(first)
+    expect(text).toContain('-> kit package kit-core ./email/mailbox (public)')
+    expect(text).not.toMatch(/\bsealed\b/)
+  })
+
+  it('suggests --own for a published plugin whose release could not be read', () => {
+    const plugin = {
+      id: 'reports',
+      origin: 'external',
+      files: 3,
+      identical: 0,
+      edited: 0,
+      manifest: 0,
+      notUpstream: 0,
+      notCompared: 3,
+      own: 0,
+      reason: 'the install recorded no commit',
+    }
+    const text = renderReport({ ...first, plugins: [plugin] } as Inventory)
+    expect(text).toContain(
+      "    not compared (the install recorded no commit): give --plugin-source <a clone holding the installed commit>, or, when none can be had (an unreachable repository, no recorded commit), carry it as the app's own: `plugins --own reports`"
+    )
   })
 })

@@ -1241,6 +1241,15 @@ const kv = obj =>
     .join(', ') || 'none'
 
 /** The report for a person: Part 1's table for one copy, then what needs a look. */
+/**
+ * What to do about a published plugin whose files could not be compared with the release the
+ * copy installed: give a clone holding that commit, or, when there is none to give (an
+ * unreachable repository, an install that recorded no commit), carry it as the app's own.
+ */
+export function notComparedAdvice(id, reason) {
+  return `not compared${reason ? ` (${reason})` : ''}: give --plugin-source <a clone holding the installed commit>, or, when none can be had (an unreachable repository, no recorded commit), carry it as the app's own: \`plugins --own ${id}\``
+}
+
 export function renderReport(report) {
   const s = report.summary
   const lines = []
@@ -1277,10 +1286,10 @@ export function renderReport(report) {
     `| (b) own, carried | ${Object.values(s.own).reduce((a, b) => a + b, 0)} (${kv(s.own)}) |`,
     `|  at a former kit path (offered for dropping) | ${s.formerKit.all} (${s.formerKit.same} as an earlier release had it) |`,
     `| (c) edited kit code and config | ${s.edited.all} (code ${s.edited.code}, config ${s.edited.config}) |`,
-    `|  code by 1.0 home | scaffold ${s.edited.scaffold}, sealed ${s.edited.sealed}, gone ${s.edited.gone}${s.edited.pluginPackage ? `, plugin package ${s.edited.pluginPackage}` : ''} |`,
+    `|  code by 1.0 home | scaffold ${s.edited.scaffold}, kit package ${s.edited.sealed}, gone ${s.edited.gone}${s.edited.pluginPackage ? `, plugin package ${s.edited.pluginPackage}` : ''} |`,
     `|  code seam-tagged / kit side <= 10 lines | ${s.edited.seamTagged} / ${s.edited.kitSideSmall} |`,
     `|  code changed lines (formatted) | ${s.edited.changedLines} |`,
-    `|  sealed, by package | ${kv(s.edited.sealedByPackage)} |`,
+    `|  in a kit package, by package | ${kv(s.edited.sealedByPackage)} |`,
     `| Changed kit tests: package-homed / app-homed / other | ${s.tests.packageHomed} / ${s.tests.appHomed} / ${s.tests.other} |`,
     `| Kit tests unchanged (dropped) / own tests | ${s.identical.tests} / ${s.tests.own} |`,
     `| Edited guidance (with the app's text) | ${s.guidance.edited} (${s.guidance.withAppText}; ${s.guidance.appChars} chars own, ${s.guidance.editedChars} chars edited kit text) |`,
@@ -1300,6 +1309,9 @@ export function renderReport(report) {
           `manifest ${p.manifest}, not upstream ${p.notUpstream}, own ${p.own}, not compared ${p.notCompared}` +
           `${p.reason ? ` (${p.reason})` : ''}`
       )
+      // Its release could not be read (no clone given, an unreachable repository, an install that
+      // recorded no commit): what it diverged by is unknown, and it may never be comparable.
+      if (p.notCompared > 0) lines.push(`    ${notComparedAdvice(p.id, p.reason)}`)
     }
     lines.push('')
   }
@@ -1323,7 +1335,7 @@ export function renderReport(report) {
         : !h
           ? ''
           : h.kind === 'sealed'
-            ? ` -> sealed ${h.package} ${h.module ?? h.path} (${h.tier ?? '?'})`
+            ? ` -> kit package ${h.package} ${h.module ?? h.path} (${h.tier ?? '?'})`
             : h.kind === 'gone'
               ? ' -> gone'
               : ` -> ${h.kind} ${h.path}`
