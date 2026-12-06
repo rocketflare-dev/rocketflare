@@ -705,11 +705,11 @@ describe('the plugin import rule', () => {
     expect(pluginImportIssue(ROUTE, '@/api/utils/core/errors')).toMatch(/ctx\.notFound/)
     expect(
       pluginImportIssue('apps/web/src/plugins/orders/ui/pages/List.tsx', '@/ui/components/shared')
-    ).toMatch(/@rocketflare\/kit-sdk\/ui-kit/)
+    ).toContain('@rocketflare/kit-sdk/ui-kit')
   })
 
   it('falls back to naming the entry when it has no better suggestion', () => {
-    expect(pluginImportIssue(ROUTE, '@/api/routes/members')).toMatch(/'@rocketflare\/kit-sdk'/)
+    expect(pluginImportIssue(ROUTE, '@/api/routes/members')).toContain("'@rocketflare/kit-sdk'")
   })
 
   it('covers a plugin’s tests as well as its source', () => {

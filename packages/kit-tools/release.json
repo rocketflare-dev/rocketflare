@@ -1294,7 +1294,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "0.52.3",
-      "digest": "ebe03e658777038a68056727237cf5a300fdd70ac2deea63e3ff7d7c24436c55",
+      "digest": "27767b7990d74fc31cc7bfa294b771f32cec1059e276136a9d57b48555b766b6",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1571,7 +1571,7 @@
         "tests/config/plugin-check-shape.test.ts": "dedc070b50b0b57941ed70c89658c7af8e2b869acdc4dcc4bb0629b502fcc772",
         "tests/config/plugin-check-sort.test.ts": "35c4e397a22055df2f8d35373ecfb0581b298f54eb09f94cdbd2de58b2f64569",
         "tests/config/plugin-check-uploads.test.ts": "9c249b4eb4d131762538316f901fa6d72bbdb0fc6e93641f46ccf2630534b8dd",
-        "tests/config/plugin-compat.test.ts": "fa97a59fe0c782e27d2d5a15fe666710054a187e51c88c9ef4b997cb51e0b60c",
+        "tests/config/plugin-compat.test.ts": "8d920c85a24112bb5bd54a1553391d51c987b1498a99661bec16e805e1fa1a72",
         "tests/config/plugin-convert.test.ts": "0a12ba6679765ea1ee9dc5428b6839f870292b15adab60264669a405a61d4b00",
         "tests/config/plugin-dev.test.ts": "b718e23c6c034823830eb955c6e81d1cda37dfba90f47308c428d14e8b9d4645",
         "tests/config/plugin-lib.test.ts": "65f9b0296f90f9a5938d8a30db8a2fc559585ac1f737037d80ae2d353194d7e4",

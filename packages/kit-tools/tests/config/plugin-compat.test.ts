@@ -2,23 +2,29 @@
  * `comparePluginWithKit`: what `kit:upgrade` asks of each installed plugin against the release it
  * is about to take. It reads that release's ledger (`docs/ledger/` in the release's tree) and
  * compares the plugin's recorded uses with it by name, and the release with the plugin's `kit`
- * range. Run here against this checkout's own ledger, so the two halves (the upgrade's question,
- * the ledger's answer) are held together by one test.
+ * range. Run against a release tree holding a one-row ledger, written here: a copy may carry
+ * any ledger, and this asks only how the two halves meet.
  */
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { readKitNames } from '../../src/plugins/internal/kit-names.mjs'
 import { comparePluginWithKit } from '../../src/upgrade/plugin-compat.mjs'
 
-const REPO = path.resolve(__dirname, '../../../..')
-const names = readKitNames(REPO)
-if (!names) throw new Error('this checkout has no ledger')
-
-/** A public name to use: the first the ledger lists. */
-const [entry, set] = [...names.names].find(([, s]) => s.size > 0) ?? []
-if (!entry || !set) throw new Error('the ledger lists no public name')
+/** A release tree whose ledger lists one public name, `kit-alpha/./alpha#alpha1`. */
+const release = mkdtempSync(path.join(tmpdir(), 'rf-plugin-compat-kit-'))
+mkdirSync(path.join(release, 'docs/ledger'), { recursive: true })
+writeFileSync(
+  path.join(release, 'docs/ledger/kit-alpha.json'),
+  JSON.stringify({
+    package: 'kit-alpha',
+    rows: { 'kit-alpha/./alpha#alpha1': { kind: 'const', tier: 'public', hash: 'h1', refs: [] } },
+  })
+)
+const names = readKitNames(release)
+const [entry, set] = [...(names?.names ?? [])][0] ?? []
+if (!entry || !set) throw new Error('the fixture ledger lists no public name')
 const symbol = [...set][0] as string
 
 const plugin = (uses: Record<string, string[]>, kit: string | null = '>=1.0.0 <2') => ({
@@ -28,10 +34,13 @@ const plugin = (uses: Record<string, string[]>, kit: string | null = '>=1.0.0 <2
   uses,
   kit,
 })
-const kit = { version: '1.0.1', dir: REPO }
+const kit = { version: '1.0.1', dir: release }
 
 const empty = mkdtempSync(path.join(tmpdir(), 'rf-plugin-compat-'))
-afterAll(() => rmSync(empty, { recursive: true, force: true }))
+afterAll(() => {
+  rmSync(empty, { recursive: true, force: true })
+  rmSync(release, { recursive: true, force: true })
+})
 
 describe('comparePluginWithKit', () => {
   it('fits when every used name is public and the release is in its range', () => {

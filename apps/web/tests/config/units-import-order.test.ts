@@ -42,6 +42,8 @@ describe('an undefined unit', () => {
     state.plugins = []
     const { serverUnits } = await import('@/units/server')
     const { APP_DOMAINS } = await import('@/app')
-    expect(serverUnits.map(u => u.id)).toEqual(APP_DOMAINS.map(d => d.id))
+    // Typed as its entries: an app with no domains of its own types the list `never[]`.
+    const domains: readonly { id: string }[] = APP_DOMAINS
+    expect(serverUnits.map(u => u.id)).toEqual(domains.map(d => d.id))
   })
 })

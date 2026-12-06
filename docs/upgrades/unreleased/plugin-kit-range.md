@@ -13,6 +13,7 @@ A plugin names the kit releases it supports with a `kit` semver range in `plugin
 
 - A plugin outside its range is a warning in `pnpm plugin check`, `add` and `upgrade`, and an item in `pnpm kit:upgrade`'s report; it is never refused. A vendored plugin's range is not checked.
 - `plugin check` compares every name a plugin imports with the kit's public ledger (`docs/ledger/`), then runs the plugin package's typecheck.
+- `docs/ledger/` now ships in every app (it left `kitOnly`), so the by-name check runs in an app as it does in the kit. `kit:upgrade` replaces it as untouched scaffold; never edit it.
 - Gone: `packages/kit-tools/api.json`, `hashes` and `hashesFrom` in `plugin.json`, `--accept-changed`, `--hashes` and `--no-hashes`, and `docs/ledger/plugin-entries.json`. A manifest that still carries `minKit` or `hashes` is reported, and `pnpm plugin export <id>` rewrites it (`minKit: "X.Y.Z"` becomes `kit: ">=X.Y.Z"`).
 - `pnpm kit:upgrade` reports an installed plugin the target release breaks by name (`removed`) or by range (`outside-range`), and `cannot-compare` when the target ships no ledger or the plugin declares no range.
 - `.rocketflare.json` `defaultPlugins`: a plugin whose range does not admit the release is a release-check problem; a `minKit` floor is reported with its fix.
