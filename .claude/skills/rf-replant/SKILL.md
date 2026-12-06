@@ -32,9 +32,9 @@ the release: `status` prints it, and every command `next` prints names it in ful
 3. **Never weaken or delete a test** to make it pass. A failing test is evidence: find whose item
    it is, and carry its intent.
 4. **Never push.** Never open a PR, never deploy.
-5. **The gate is the judge.** Run every check the way `pnpm gate` runs it (its Biome flags, the
-   package's own `typecheck` script, the whole suite under its project): a check that passes
-   another way proves nothing at `finish`.
+5. **The gate is the judge.** Run every check the way `pnpm gate` runs it (its Biome flags,
+   `pnpm typecheck` (every package's script), the whole suite under its project): a check that
+   passes another way proves nothing at `finish`.
 6. **Never touch the app's own checkout** (its files, branches, `.dev.vars`) or any database but
    the worktree's own local or test one. The live database is the person's (`finish` prints how).
 7. **Record what you improvised.** Every step this skill or an item did not cover (a command you

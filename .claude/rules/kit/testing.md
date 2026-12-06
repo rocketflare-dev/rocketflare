@@ -13,7 +13,6 @@ paths:
   - packages/kit-*/src/registry.test-d.ts
   - packages/kit-testkit/src/**
   - packages/kit-evals/src/**
-  - packages/*/tests/**
   - apps/evals/tests/**
   - apps/evals/vitest.unit.config.ts
 ---
@@ -62,7 +61,7 @@ packages/kit-tools/tests/config`, `pnpm test api packages/kit-mcp/tests/api` (th
 must be up), `pnpm test ui packages/kit-ui/tests/ui`; kit-cli's run with the CLI's tests (`pnpm
 --filter @rocketflare/cli test`), kit-evals' with `pnpm --filter @rocketflare/evals test`. Each
 package README's "Testing it" names its own. In an app, a package's tests are not collected,
-so add `TEST_KIT_PACKAGES=<id>` to the same command (below).
+so add `TEST_KIT_PACKAGES=<folder>` (`kit-mcp`, `plugin-<id>`) to the same command (below).
 
 **Which packages' tests run.** In the kit repository, every package's. In an app, none unless
 asked, whatever the app edited: a package's tests ran when the kit
@@ -269,15 +268,15 @@ mutates: a registry entry added (`FEATURE_FLAGS`, `AGENTS`), a fake factory left
 **`ui` is split the same way, but by the heuristic itself.** `ui` shares a registry
 (`isolate: false` in its project config); a ui file goes to `ui-isolated` when it carries the
 marker OR the heuristic matches it (`uiNeedsIsolation`). No marker is needed, because a plugin's ui
-tests live in the plugin's repository and a host must not break the day a plugin ships an unmarked
-one. Under the shared registry the app's module-level state outlives a file, so
+tests live in its package (`packages/plugin-<id>/tests/ui`), which the plugin's author writes, and a
+host must not break the day a plugin ships an unmarked one. Under the shared registry the app's module-level state outlives a file, so
 `tests/ui/setup.ts` resets the singletons after each test (`queryClient`, the toast and websocket
 stores) and unstubs globals after each file. A new module-level store gets a reset line there.
 `config` and `config-isolated` split the same way. A file may import a plugin's own module first:
 a plugin imports kit packages only, never the app's barrels.
 The shared projects (`api`, `api-fixtures`, `config`) load the app in a setup file before each
 file's imports (`tests/shared-setup.ts`; none of their files mocks a module); in an isolated
-project a file that imported the plugin API has the app loaded after its imports
+project a file that imports a plugin's module has the app loaded after its imports
 (`tests/test-app.ts`).
 
 ## Background work, API tests and plugin tests

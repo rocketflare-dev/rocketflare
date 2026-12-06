@@ -315,9 +315,9 @@ generated with the kit's (`pnpm db:generate`, read the SQL, `pnpm db:migrate`). 
 fill the identity slots (`loginMethods`, `ssoPolicy`), `publicSites` or `apiPrefixes`: those are a
 plugin's.
 
-Written as a plugin, the same six steps land in the four published files instead — the shared
-entry (1, and every key the plugin owns), the server entry (2, 3), the UI entry (4, 5) and the CLI
-entry (6) — and the host merges each contribution into the registry it could not otherwise be
+Written as a plugin, the same six steps land in its package's `exports` and its scaffold instead —
+the `./contracts` entry (1, and every key the plugin owns), the server entry (2, 3), the UI entry
+(4, 5) and the CLI scaffold (6) — and the host merges each contribution into the registry it could not otherwise be
 edited into. Everything the plugin keys carries its id: tables prefixed from it
 (`example-feature` → `example_*`), job types `<id>.verb`,
 the API prefix `/api/<id>`, query-key roots `<id>:…`, the CLI command `<id>`, AG-UI CUSTOM events

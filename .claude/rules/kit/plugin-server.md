@@ -20,7 +20,7 @@ Paths below are under `apps/web/src/`; the reference plugin's engine is
   `@rocketflare/kit-sdk/errors` in a tool or job). A rewritten route cannot drop a check (`plugin check`:
   `fat-route`). Only REGISTRATION differs: `mounts` (`['/api/<id>', router, middleware?]`),
   attached in the scaffold's `server.ts` (`apps/web/src/plugins/KIT.md`).
-  `example-feature/api/routes.ts` + the package's `src/services/notes.ts` are the pattern.
+  `plugins/example-feature/api/routes.ts` + the package's `src/services/notes.ts` are the pattern.
 - **Sort its files** (manifest `scaffold` / `entries`, `docs/CONCEPTS.md` §16): the scaffold
   (`apps/web/src/plugins/KIT.md`, plus `scaffold.assembly`) reaches the engine only through
   `entries`; the rest is engine.
@@ -68,7 +68,7 @@ Paths below are under `apps/web/src/`; the reference plugin's engine is
   kit's way and turn it back on. Host side: **every sign-in path asks the policy before it admits** — a new
   path that skips it is a hole in every customer's SSO requirement. kit-sdk's `identityFor` takes
   the check as a value (`SsoCheck`), by default the policy over the request's units. Worked
-  examples: `example-feature/api/sso.ts`, the package's `src/services/sso-policy.ts`, and the
+  examples: `plugins/example-feature/api/sso.ts`, the package's `src/services/sso-policy.ts`, and the
   kit's own in kit-core's `identity/sign-in/sso-policy.ts`.
 - **`emailHandlers` claim a recipient LOCAL PART** (`receipts` takes `receipts+tag@…`, `*` is the
   catch-all; two plugins on one part fail `plugins.test.ts`). The host rejects unclaimed mail and

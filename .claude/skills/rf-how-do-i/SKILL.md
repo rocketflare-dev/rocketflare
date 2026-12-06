@@ -210,9 +210,9 @@ the domain's trees each slot lands in.** The slots, in the table's own words, ar
 `visibilityResources` / `hooks` / `knowledgeEntityTypes`, `UiPlugin.routes` / `nav` / `settingsTabs` / `queryKeys` /
 `agentForms`, and `CliPlugin.register` — a domain fills them in `defineDomain` / `defineDomainUi`
 (`apps/web/src/<id>/index.ts`, `.../ui/index.ts`) beside `packages/shared/src/<id>/index.ts` and
-`apps/cli/src/<id>/index.ts`; a plugin through its four published entry files
-(`apps/web/src/plugins/<id>/index.ts`, `.../ui/index.ts`,
-`packages/shared/src/plugins/<id>/index.ts`, `apps/cli/src/plugins/<id>/index.ts`) and nothing else.
+`apps/cli/src/<id>/index.ts`; a plugin through its package's entries
+(`packages/plugin-<id>/package.json` `exports`) and its scaffold's `server.ts` / `ui.ts`
+(`apps/web/src/plugins/<id>/`) and `apps/cli/src/plugins/<id>/index.ts`, and nothing else.
 
 Your job is the **order and the reason**:
 
@@ -373,8 +373,8 @@ Four more when the answer to step 0 was "plugin", and every one of them is a tes
 advice:
 
 - **`tests/config/plugins.test.ts`** is the structural gate: the id is a namespace and never the
-  kit's, query-key roots carry the id, nothing reaches into a plugin except through its four
-  published entry files, and the plugin's `ui.ts` imports only from a small allowlist with every
+  kit's, query-key roots carry the id, nothing reaches into a plugin except through its
+  package's `exports`, and the plugin's `ui.ts` imports only from a small allowlist with every
   page reached as `lazy(() => import(...))` — that file ships in the MAIN bundle, for every reader,
   including the ones who never open the plugin.
 - **`tests/config/shared-imports.test.ts`** pins the leaf rule: nothing under

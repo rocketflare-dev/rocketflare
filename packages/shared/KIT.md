@@ -20,7 +20,7 @@ APP's side, and the stubs.
 - **One contracts object.** `units.ts` builds it once as `contracts`
   (`buildKitContracts(CONTRACT_UNITS, APP_ROLES)`, beside the tuple: `contracts.ts` importing `units.ts` while
   `units.ts` imported it would be a cycle); `contracts.ts` publishes it as
-  `@rocketflare/shared/contracts`, not in the `index.ts` barrel. The server hands it to kit code as
+  `@rocketflare/shared/contracts`. The server hands it to kit code as
   `kit.contracts`, and the UI through `createKitUi({ contracts })` in `apps/web/src/ui/kit.ts`.
 - **The five composers**: `ai/agents.ts`, `jobs.ts`, `permissions.ts`, `features.ts`,
   `realtime.ts`. Each destructures its set from `contracts` and exports the names it always did
@@ -30,21 +30,15 @@ APP's side, and the stubs.
   `@rocketflare/kit-contracts/registry/jobs` are one type. They hold no logic: every builder,
   generic schema and registered type is in kit-contracts' `registry/`.
 - **Plugins' and domains' contracts.** `plugins/index.ts` is the `SHARED_PLUGINS` barrel (one line
-  per installed plugin, written by `pnpm plugin add`); `plugins/<id>/index.ts` is a plugin's ONE
-  published shared surface (nothing outside the plugin imports a deeper path;
-  `apps/web/tests/config/plugins.test.ts` is the check). A domain's contracts are `<domain>/` here
-  (`example-hr/`, `example-sales/`), listed in `app.ts`.
-- **Stubs.** Every other file under `src/` is one line, `export * from
-  '@rocketflare/kit-contracts/<module>'`, at the path the module had before it moved into the kit
-  package. They exist for published plugins built against an older kit, which import
-  `@rocketflare/shared/<module>`; they go once each plugin has its next major. New code, the app's
-  included, imports `@rocketflare/kit-contracts/<module>` by name.
+  per installed plugin, written by `pnpm plugin add`). A plugin's contracts are its package's
+  `./contracts` entry (`packages/plugin-<id>/src/contracts/`), which that line imports. A domain's
+  contracts are `<domain>/` here (`example-hr/`, `example-sales/`), listed in `app.ts`.
 
 ## Adding
 
 - **A job type, an agent, a flag or a subject of the app's own:** each is a unit slot, never an
   edit of a kit literal. A plugin declares `SharedPlugin.jobs` / `agentKeys` / `features` /
-  `subjects` in `plugins/<id>/index.ts`; a domain in `<domain>/index.ts`. The composer merges it
+  `subjects` in its package's `./contracts` entry; a domain in `<domain>/index.ts`. The composer merges it
   in. A job also needs its handler (`ServerPlugin.jobHandlers`, or the domain's), an agent its
   prompt, definition and server entry (`docs/ADAPTING.md` §3).
 - **An example agent:** its key in `CORE_AGENT_KEYS` and its input and output schemas, both in

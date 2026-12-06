@@ -80,7 +80,7 @@ kit-sdk forms.
 ## Boundaries — what a plugin imports, and what it may never do
 
 - **Published entries are the package's `exports`** — `@rocketflare/plugin-<id>/server`, `./ui`,
-  `./contracts`, `./schema`, `./public` (`packages/plugin-example-feature/package.json`), wired
+  `./contracts`, `./schema`, `./public`… (`packages/plugin-example-feature/package.json`), wired
   by the scaffold under `src/plugins/<id>/` and the barrel lines. **No deep import across a plugin
   boundary**, in either direction, except the six barrel lines.
 - **A plugin imports the kit only from a DECLARED entry, and receives everything else as injected
