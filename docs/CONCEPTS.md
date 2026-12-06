@@ -4274,7 +4274,9 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
   sign-up, "create organisation", an admin's approval and IdP-managed tenancy; its last argument,
   `{ units }`, and the seed hooks' `ctx.units` are the app's units, so a hook that seeds from a
   registry other units fill reads it with `extensions(ctx, key)`. `seed` runs on EVERY `pnpm seed` (demo or not)
-  for reference data a plugin needs to be usable, `seedDemo` only with `--demo`; both get
+  for reference data a plugin needs to be usable, `seedDemo` only with `--demo`; each runs across
+  the units in dependency order (`seedOrder`: a unit after the installed units its
+  `requires.plugins` or `dependsOn` names, so it can link to their rows; barrel order otherwise); both get
   `ctx.setFeature(key, enabled?, tenantId?)`, a per-organisation override (unknown key throws), and
   `pnpm seed --feature <key>[=on|off][@<slug>]` writes the same row afterwards
   (`packages/kit-tools/src/seed/seed-features.ts`). DO state is purgeable only through instance

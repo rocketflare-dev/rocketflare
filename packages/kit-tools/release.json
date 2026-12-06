@@ -1299,7 +1299,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "0.52.3",
-      "digest": "3839eab19b4bde98488b23fcb6da62b59f7a3818afd6df2eb11bba166e99824c",
+      "digest": "ceae75f33bed0f189110a07f1b915e5f9b771830b1e4b2b2e9a81da749a31b8c",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1475,7 +1475,7 @@
         "src/repository/specifiers.mjs": "d12f4bc0097f57885036f631f1aeb45376ad5077cceb29fe2be96fc64aea03e6",
         "src/repository/yaml-lite.d.mts": "f6b1f8a9f58bd8a2f38b28bc09d35fe30a164b23e33cf1886b77da7977704207",
         "src/repository/yaml-lite.mjs": "08be004ca3c5634dfd958c20c14c645d9f16773653d790cc0c09659f29aa35e5",
-        "src/seed/seed-features.ts": "911bc56fd9643bace8dc3bcc84f8b93e7e18e2b2f4763dbe8a3aaa2e6cc726ea",
+        "src/seed/seed-features.ts": "acec68a338c5abb38234ed90e18db5cd902105727401f8521d5a5ffc05287d1c",
         "src/seed/seed-run-events.ts": "c4e98860c6d8737d7f0d304e2130f59263fcdfc9d800f4d31850544e49504bd5",
         "src/seed/seed.ts": "87a4f99f42d0cc00510a78f77f5826aa9257a88294888bb57c92cc714915c0b5",
         "src/setup/bootstrap-lib.d.mts": "b5ecdd5df22cac830605e9de12c8a23c9ca7efb2e7a69a86a599a97150eeb3ea",
@@ -1608,7 +1608,7 @@
         "tests/config/release-version-only.test.ts": "7735654beb387b1a3e74c5570ef5bcaf519dea7baf4c0a37efb806801d776eb4",
         "tests/config/replanted.test.ts": "d216929edab74de8b2adedfe6c608b87c9173db07a1f5af7fa22b53a1aae2d3e",
         "tests/config/repo-paths.test.ts": "572556c9c1b9088098ed923c74767dec7009953fb6cae825307227341b26f051",
-        "tests/config/seed-features.test.ts": "a924793e2e4e35b79178e5d06f9d826eca9f2b9fa3a1c01fa1a9ddfa92ffcca8",
+        "tests/config/seed-features.test.ts": "46be3f8b42d8d5219cf44c581a77e746d665387816802246d976d17f09a79103",
         "tests/config/seed-run-events.test.ts": "5ad27ca28bf1ba2da00aa531fac425d9a92071d19bcf2d464c782fb4220045e7",
         "tests/config/suggested-entry.test.ts": "31002abcaae1bac6c5cadffcd8fdfde20f4a112d9b450bd46db6f5d127aa1570",
         "tests/config/surface.test.ts": "48c864cfffbb506cdbd366442fbb9d52fc95e7482fc8ea5359e9184654fec3f0",
