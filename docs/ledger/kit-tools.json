@@ -545,6 +545,7 @@
     "kit-tools/./repository/source-roots#PACKAGE_GLOBS": { "kind": "const", "tier": "public", "hash": "f074fb711bac", "refs": [] },
     "kit-tools/./repository/source-roots#PACKAGE_KINDS": { "kind": "const", "tier": "public", "hash": "46b1bde2eb8e", "refs": [] },
     "kit-tools/./repository/source-roots#PACKAGE_SCOPE": { "kind": "const", "tier": "public", "hash": "f174e44e1ec3", "refs": [] },
+    "kit-tools/./repository/source-roots#PLUGIN_NODE_SUBPATHS": { "kind": "const", "tier": "public", "hash": "f074fb711bac", "refs": [] },
     "kit-tools/./repository/source-roots#UI_PACKAGES": { "kind": "const", "tier": "public", "hash": "f074fb711bac", "refs": [] },
     "kit-tools/./repository/source-roots#UI_SHARED_LIBRARIES": { "kind": "const", "tier": "public", "hash": "f074fb711bac", "refs": [] },
     "kit-tools/./repository/source-roots#WorkspacePackage": { "kind": "interface", "tier": "public", "hash": "277a5901e4dd", "refs": [] },

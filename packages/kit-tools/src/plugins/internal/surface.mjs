@@ -155,7 +155,8 @@ export const PLUGIN_SUBPATHS = Object.freeze([
   ['worker', 'src/worker.ts'],
   ['testing', 'src/testing.ts'],
   // Node-only build tooling (a Vite config factory, a build-time check), imported by a scaffold
-  // config file (`vite.*.config.ts`) and never by the Worker or the UI bundle.
+  // config file (`vite.*.config.ts`) and never by the Worker or the UI bundle. The Node subpaths
+  // are `PLUGIN_NODE_SUBPATHS` (`../../repository/source-roots.mjs`).
   ['build', 'src/build.ts'],
 ])
 

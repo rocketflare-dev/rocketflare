@@ -13,9 +13,13 @@
  * Not scanned, by name: the packages that are Node programs (the CLI, kit-tools, the test and eval
  * kits; `NODE_PACKAGES`); and a package's `testing/` folder (the fakes and
  * binding stand-ins the tests run under Node), and test files under `src/` (a plugin's tests).
+ * Not scanned, by reach: in a plugin package (`packages/plugin-*`), the modules only its Node
+ * entries reach (`PLUGIN_NODE_SUBPATHS`: `./build`, `./cli`), following imports from each
+ * entry its `exports` names; a module any other entry also reaches is scanned
+ * (`nodeOnlyPluginFiles`).
  */
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { builtinModules } from 'node:module'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -24,6 +28,7 @@ import {
   unscannedRoots,
   WEB_ROOT,
 } from '@rocketflare/kit-testkit/fixtures/source-files'
+import { PLUGIN_NODE_SUBPATHS } from '@rocketflare/kit-tools/repository/source-roots'
 import ts from 'typescript6'
 import { describe, expect, it } from 'vitest'
 
@@ -58,7 +63,112 @@ const NOT_RUNTIME = [
 
 /** The files scanned, as `sourceFiles` lists them (relative to `apps/web`). */
 function scannedFiles(root: string = WEB_ROOT): string[] {
-  return sourceFiles(root).filter(f => !f.endsWith('.d.ts') && !NOT_RUNTIME.some(re => re.test(f)))
+  const all = sourceFiles(root)
+  const nodeOnly = nodeOnlyPluginFiles(all, root)
+  return all.filter(
+    f => !f.endsWith('.d.ts') && !NOT_RUNTIME.some(re => re.test(f)) && !nodeOnly.has(f)
+  )
+}
+
+/** A plugin package's directory of a listed file (`../../packages/plugin-x`), or null. */
+const pluginPackageOf = (file: string) =>
+  /^(.*?packages\/plugin-[^/]+)\/src\//.exec(file)?.[1] ?? null
+
+/** The module specifiers a file loads at run time (type-only imports and exports load nothing). */
+function runtimeSpecifiers(file: string, text: string): string[] {
+  const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)
+  const out: string[] = []
+  const visit = (node: ts.Node): void => {
+    if (
+      ts.isImportDeclaration(node) &&
+      !node.importClause?.isTypeOnly &&
+      ts.isStringLiteralLike(node.moduleSpecifier)
+    ) {
+      out.push(node.moduleSpecifier.text)
+    } else if (
+      ts.isExportDeclaration(node) &&
+      !node.isTypeOnly &&
+      node.moduleSpecifier &&
+      ts.isStringLiteralLike(node.moduleSpecifier)
+    ) {
+      out.push(node.moduleSpecifier.text)
+    } else if (
+      ts.isCallExpression(node) &&
+      node.expression.kind === ts.SyntaxKind.ImportKeyword &&
+      node.arguments[0] &&
+      ts.isStringLiteralLike(node.arguments[0])
+    ) {
+      out.push(node.arguments[0].text)
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(sf)
+  return out
+}
+
+/**
+ * The files of each plugin package that only its Node entries reach (`PLUGIN_NODE_SUBPATHS`, as
+ * its `package.json` `exports` names them), following its own imports: relative ones, and the
+ * package's own name by subpath. A file any other entry also reaches stays scanned.
+ */
+function nodeOnlyPluginFiles(files: string[], root: string): Set<string> {
+  const out = new Set<string>()
+  const byPackage = new Map<string, Set<string>>()
+  for (const f of files) {
+    const pkg = pluginPackageOf(f)
+    if (pkg) byPackage.set(pkg, (byPackage.get(pkg) ?? new Set()).add(f))
+  }
+  for (const [pkg, own] of byPackage) {
+    const manifestFile = path.join(root, pkg, 'package.json')
+    if (!existsSync(manifestFile)) continue
+    const manifest = JSON.parse(readFileSync(manifestFile, 'utf8'))
+    const name: string = manifest.name ?? ''
+    const entryOf = new Map<string, string>()
+    for (const [key, target] of Object.entries(manifest.exports ?? {})) {
+      if (key.startsWith('./') && typeof target === 'string') {
+        entryOf.set(key.slice(2), path.posix.normalize(`${pkg}/${target}`))
+      }
+    }
+    const resolve = (from: string, spec: string): string | null => {
+      let base: string
+      if (spec.startsWith('.'))
+        base = path.posix.normalize(path.posix.join(path.posix.dirname(from), spec))
+      else if (name && spec.startsWith(`${name}/`))
+        return entryOf.get(spec.slice(name.length + 1)) ?? null
+      else return null
+      const stem = base.replace(/\.(m?js|jsx?|tsx?)$/, '')
+      for (const c of [
+        base,
+        `${stem}.ts`,
+        `${stem}.tsx`,
+        `${stem}/index.ts`,
+        `${stem}/index.tsx`,
+      ]) {
+        if (own.has(c)) return c
+      }
+      return null
+    }
+    const reach = (entries: string[]): Set<string> => {
+      const seen = new Set<string>()
+      const queue = entries.filter(e => own.has(e))
+      while (queue.length > 0) {
+        const file = queue.pop() as string
+        if (seen.has(file)) continue
+        seen.add(file)
+        for (const spec of runtimeSpecifiers(file, readFileSync(path.join(root, file), 'utf8'))) {
+          const next = resolve(file, spec)
+          if (next && !seen.has(next)) queue.push(next)
+        }
+      }
+      return seen
+    }
+    const entries = (subs: (sub: string) => boolean) =>
+      [...entryOf].filter(([sub]) => subs(sub)).map(([, file]) => file)
+    const node = reach(entries(sub => PLUGIN_NODE_SUBPATHS.includes(sub)))
+    const runtime = reach(entries(sub => !PLUGIN_NODE_SUBPATHS.includes(sub)))
+    for (const f of node) if (!runtime.has(f)) out.add(f)
+  }
+  return out
 }
 
 /** What a module specifier refuses, or null. */
@@ -179,6 +289,58 @@ describe('no process.env and no Node-only API in Worker or browser code', () => 
       execFileSync('git', ['init', '-q'], { cwd: root })
       const found = nodeApis(path.join(root, 'apps/web'))
       expect(found).toEqual(['../../packages/kit-core/src/db/client.ts:1 reads process.env'])
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  it('leaves what only a plugin package’s build and CLI entries reach, and reads the rest', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'node-apis-'))
+    try {
+      const write = (rel: string, text: string) => {
+        mkdirSync(path.dirname(path.join(root, rel)), { recursive: true })
+        writeFileSync(path.join(root, rel), text)
+      }
+      const fs = "import { readFileSync } from 'node:fs'\nexport const r = readFileSync\n"
+      const pkg = 'packages/plugin-pages'
+      write('apps/web/src/ok.ts', 'export const ok = 1\n')
+      const exports = { './server': './src/server.ts', './ui': './src/ui/index.ts' }
+      write(
+        `${pkg}/package.json`,
+        JSON.stringify({
+          name: '@x/plugin-pages',
+          exports: { ...exports, './cli': './src/cli/index.ts', './build': './src/build.ts' },
+        })
+      )
+      // Node-only: the entries, and a module only `build` reaches (by an explicit `.ts`).
+      write(
+        `${pkg}/src/build.ts`,
+        `${fs}import { c } from './forms/compile.ts'\nimport { s } from './shared'\n`
+      )
+      write(`${pkg}/src/forms/compile.ts`, `${fs}export const c = 1\n`)
+      write(`${pkg}/src/cli/index.ts`, `${fs}export * from './commands'\n`)
+      write(`${pkg}/src/cli/commands.ts`, `${fs}import { t } from '../shared'\n`)
+      // Reached by `build` and by `server`: read. A type-only import reaches nothing.
+      write(`${pkg}/src/shared.ts`, `${fs}export const s = 1\nexport type T = 1\n`)
+      write(
+        `${pkg}/src/server.ts`,
+        `${fs}import { s } from './shared'\nimport type { c } from './forms/compile'\n`
+      )
+      // The UI entry reaching a module through the package's own name: read.
+      write(`${pkg}/src/ui/index.ts`, "import { x } from '@x/plugin-pages/cli'\n")
+      execFileSync('git', ['init', '-q'], { cwd: root })
+      const found = nodeApis(path.join(root, 'apps/web')).map(f => f.replace(/:\d+ .*/, ''))
+      expect([...new Set(found)]).toEqual([
+        `../../${pkg}/src/cli/commands.ts`,
+        `../../${pkg}/src/cli/index.ts`,
+        `../../${pkg}/src/server.ts`,
+        `../../${pkg}/src/shared.ts`,
+      ])
+      // Without the UI's import of the CLI entry, only what `server` reaches is read.
+      write(`${pkg}/src/ui/index.ts`, 'export const ui = 1\n')
+      expect([
+        ...new Set(nodeApis(path.join(root, 'apps/web')).map(f => f.replace(/:\d+ .*/, ''))),
+      ]).toEqual([`../../${pkg}/src/server.ts`, `../../${pkg}/src/shared.ts`])
     } finally {
       rmSync(root, { recursive: true, force: true })
     }

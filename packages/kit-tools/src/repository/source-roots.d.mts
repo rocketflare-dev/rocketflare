@@ -8,6 +8,8 @@ export interface WorkspacePackage {
 export const APP_SOURCE: string
 export const PACKAGES_DIR: string
 export const PACKAGE_KINDS: Readonly<{ kit: string; plugin: string }>
+/** The plugin package subpaths that are Node programs (`build`, `cli`). */
+export const PLUGIN_NODE_SUBPATHS: readonly string[]
 export const PACKAGE_SCOPE: string
 export const PACKAGE_GLOBS: readonly string[]
 export const CONTRACT_PACKAGES: readonly string[]

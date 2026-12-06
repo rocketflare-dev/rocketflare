@@ -256,6 +256,22 @@ describe('page slots (UiPlugin.sections)', () => {
     expect(fails(unitFindings(repo(files)))).toEqual([])
   })
 
+  it('reads no file under a plugin package’s skills/: a skill’s script is not unit source', () => {
+    const files = twoDomains('', '')
+    files['packages/plugin-orders/package.json'] = '{ "name": "@x/plugin-orders" }\n'
+    files['packages/plugin-orders/src/server.ts'] = 'export const s = 1\n'
+    // A UI-looking object with a `sections` the check cannot read: a failure in unit source.
+    const script = 'const sections = []\nexport const page = { nav: [], sections }\n'
+    files['packages/plugin-orders/skills/orders-migrate/extract.js'] = script
+    const root = repo(files)
+    const orders = readUnits(root).find(u => u.id === 'orders')
+    expect(orders?.files).toEqual(['packages/plugin-orders/src/server.ts'])
+    expect(fails(unitFindings(root))).toEqual([])
+    // The same script under src/ is read, and fails.
+    files['packages/plugin-orders/src/extract.js'] = script
+    expect(fails(unitFindings(repo(files)))).toEqual(['slot'])
+  })
+
   it('fails UnitSections rendered under an alias or a namespace on a slot not its own', () => {
     const page = (imp: string, tag: string) =>
       `${imp}\nexport const P = () => <${tag} slot="hr.leave-request" recordType="x" recordId="1" />\n`
