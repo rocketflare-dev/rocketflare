@@ -200,14 +200,20 @@ export function tiersLine(tiers) {
     return `package tests: every package's (${tiers.packages.length}), the kit repository`
   }
   const how = `${KIT_TESTS_ENV}=<id>[,<id>…]|all runs a package's`
-  const own = tiers.own?.length ? `; the app's own: ${tiers.own.join(', ')}` : ''
+  // The app's own plugin packages are collected by every run: said first, as collected, so the
+  // line never reads as if they were among the packages left out.
+  const own = tiers.own?.length ? tiers.own.join(', ') : null
   if (tiers.forced.length === 0) {
-    return `package tests: not collected — the ${tiers.skipped.length} kit packages' tests ran in the kit's release; ${how}${own}`
+    const kit = `the ${tiers.skipped.length} kit packages' tests ran in the kit's release; ${how}`
+    return own
+      ? `package tests: the app's own collected (${own}); not collected — ${kit}`
+      : `package tests: not collected — ${kit}`
   }
   const rest = tiers.skipped.length
     ? `; the ${tiers.skipped.length} other packages' are not (${how})`
     : ''
-  return `package tests: ${tiers.forced.join(', ')} collected (${KIT_TESTS_ENV}), over this app${rest}${own}`
+  const also = own ? `, and the app's own (${own})` : ''
+  return `package tests: ${tiers.forced.join(', ')} collected (${KIT_TESTS_ENV})${also}, over this app${rest}`
 }
 
 /**

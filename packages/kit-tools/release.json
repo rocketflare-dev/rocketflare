@@ -1299,7 +1299,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "0.52.3",
-      "digest": "d99d5f40b5fae3c65f362c2b6b1ebb6b94d83d12d782e7610a3c8cd0b802dcd9",
+      "digest": "14ee008b5d74406ef7c1022e1341ba63486a0fd6a738427cf2979f50b5cf2c2e",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1406,7 +1406,7 @@
         "src/gate/test-record.d.mts": "23d7e6d27e3fdcf2acf1fbf507edb74e2e6451ffce456065b59e6104bff92365",
         "src/gate/test-record.mjs": "537a9f99f0b7a9bfa311f33bd73dedee0250f688bd3d7efe9e02eebd2fcf8a9b",
         "src/gate/test-tiers.d.mts": "22207d117011d7a4323b9166f1e008dc1208f142486f19fda4438c3c60ef85a7",
-        "src/gate/test-tiers.mjs": "11e052ad0f44850cd1c627470a743deb3a4c0c6730ab96a96a6454cd25903d34",
+        "src/gate/test-tiers.mjs": "224b42892bcbdcaaff371c98f6741567cc10418d2d026bb37b3a797105057233",
         "src/guard/internal/kit-guard-rules.d.mts": "b7bb64847f474b52999f0e8027ecd8fb443be898d39005626e049013062580ac",
         "src/guard/internal/kit-guard-rules.mjs": "1ccffed4586c75e03a366b4cde858ae77f29d3950df648ac035fbed026001a84",
         "src/guard/kit-guard-lib.d.mts": "81e2a2a751be9743a7149c3e5711f5aac6d103a011d6a37e7ec18845053451f5",
@@ -1609,7 +1609,7 @@
         "tests/config/test-db.test.ts": "8593820ca7faf020510927a9d22113cdb184416e2d2bb97dfbe2dbb5a0aa75ca",
         "tests/config/test-lock.test.ts": "9c0e437a8ae8d6cd7329e6f190237871569df1cd399db38a45afae1514b62f4d",
         "tests/config/test-record.test.ts": "ed560434a2ad5c896a261dbd6804fbf35409d2b2dfc4d9ae8a48cae008563362",
-        "tests/config/test-tiers.test.ts": "fe3e8ef7aca1f08ac7b92a37d18e6213b583ca1a66e7ecbf027ffdbff6fb5d18",
+        "tests/config/test-tiers.test.ts": "0c00fca2c78f978d818541af285262f86d88c9281ca909b90fdc2beeb29896ae",
         "tests/config/tree-lock.test.ts": "fcd616433f0b936be6a350d8e9dd7b41b11e628422f0733adf88f15bf8348b82",
         "tests/config/tunnel-dev.test.ts": "29e7df9329ead1891120330b1b73523c86ff9a03d975bda3038b29993bd7526f",
         "tests/config/ui-bundle-check.test.ts": "a07c6830db11de80a54c9840ae50fdca055d4175645cdbbfba83c9e4951c3ffc",

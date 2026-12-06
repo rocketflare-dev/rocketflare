@@ -151,7 +151,15 @@ describe('which packages', () => {
     expect(tiers.own).toEqual(['plugin-mine'])
     expect(tiers.collected).toEqual(['plugin-mine'])
     expect(biomeSkips(tiers)).not.toContain('!packages/plugin-mine')
-    expect(tiersLine(tiers)).toMatch(/; the app's own: plugin-mine$/)
+    // Said as collected, first, never after the packages that are not.
+    expect(tiersLine(tiers)).toBe(
+      "package tests: the app's own collected (plugin-mine); not collected — the 4 kit packages' " +
+        "tests ran in the kit's release; TEST_KIT_PACKAGES=<id>[,<id>…]|all runs a package's"
+    )
+    expect(tiersLine({ ...tiers, forced: ['kit-core'], skipped: ['kit-ai'] })).toBe(
+      "package tests: kit-core collected (TEST_KIT_PACKAGES), and the app's own (plugin-mine), " +
+        "over this app; the 1 other packages' are not (TEST_KIT_PACKAGES=<id>[,<id>…]|all runs a package's)"
+    )
     // Its tests are typechecked with the app's: the web program includes them.
     const web = { config: 'apps/web/tsconfig.json', kinds: ['api', 'ui', 'config'] }
     expect(typecheckIncludes(root, web, tiers)).toEqual([
