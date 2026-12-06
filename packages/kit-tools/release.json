@@ -1298,7 +1298,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "0.52.3",
-      "digest": "ccc01c0705bc61a8b28782173be9db5d521ea8bc4014f745a10a4132ff047079",
+      "digest": "f53a95574d67a246a4fa00241435a5bd88183a124b0e8e022c97e87e48f25ded",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1498,7 +1498,7 @@
         "src/upgrade/plugin-compat.d.mts": "01e81f57300bbdadcc9f47f40f0098496afd32ef6e717ac1a405fe9376ab24ad",
         "src/upgrade/plugin-compat.mjs": "5b0c68bf59b83262ec288c6cbdc147e8f759ceea387db35b0b19da9da8e42d2b",
         "src/upgrade/release-manifest.d.mts": "da3df9b13888646ab09832ad794df0ed284fc1c38e2eba089399fcf220f5c590",
-        "src/upgrade/release-manifest.mjs": "bf177743b4528adfedaae468216b9818c3221d64c77e54e9799d0fee982c268e",
+        "src/upgrade/release-manifest.mjs": "c41299ec3fce0ab4fbff106926f1f6aa2377dcbf3b4d8a77ddec45ad928435e8",
         "src/upgrade/release-tree.d.mts": "e2ef7c21abb0d45ed45c3b930df8854536e4bc8e9c0c86e22c5a87d8b85c6648",
         "src/upgrade/release-tree.mjs": "9cff58ddbcac6c99908b3bf7f751f06f4d1e28977e38f46ecb0bf72c7fe63992",
         "src/upgrade/runs-code.d.mts": "f475c58e722173e580aaaf9fc6d2f454ae29b82b951ffd855a63a51e36a7132d",
@@ -1596,7 +1596,7 @@
         "tests/config/provision-tokens.test.ts": "221d31b3f7d7f3fa21fc99014f389b8036f7fe8cf1b6c69db7947fccfde8f2b3",
         "tests/config/provision-zone.test.ts": "b7047f48ef5853ed562884a2757baed711f212665762a5d99dbfbd6d823a6c17",
         "tests/config/release-ai-binding.test.ts": "d1ac2b507dbbb0503bb96de89405738d2ad2d7925241c6ac30fbcba790c6b79a",
-        "tests/config/release-manifest.test.ts": "95fb858bc0a2299f13971710fc6ac5f52b11048fba67ddd598110ec08d3ef359",
+        "tests/config/release-manifest.test.ts": "da6afc8597ff3c4bf76c8c9359e36f9d5ccc6a330bc6b8ab287df5aeadb43e18",
         "tests/config/release-version-only.test.ts": "7735654beb387b1a3e74c5570ef5bcaf519dea7baf4c0a37efb806801d776eb4",
         "tests/config/replanted.test.ts": "d216929edab74de8b2adedfe6c608b87c9173db07a1f5af7fa22b53a1aae2d3e",
         "tests/config/repo-paths.test.ts": "572556c9c1b9088098ed923c74767dec7009953fb6cae825307227341b26f051",

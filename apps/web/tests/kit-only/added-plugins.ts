@@ -32,14 +32,19 @@ export function shippedUnits<T extends { id: string }>(units: readonly T[]): T[]
   return units.filter(u => !ADDED_PLUGINS.has(u.id))
 }
 
+/** An added plugin's package folder, repository-relative. */
+const packageOf = (id: string) => `packages/plugin-${id}`
+
 /**
- * The repository-relative schema entry of each added plugin that has one, as its barrel line
- * (`export * from './<id>/db/schema'`) resolves it.
+ * The repository-relative schema entry of each added plugin that has one: its package's `./schema`
+ * export, which the schema barrel's line for it imports.
  */
 export function addedPluginSchemaFiles(): string[] {
   return [...ADDED_PLUGINS].flatMap(id => {
-    const base = `apps/web/src/plugins/${id}/db/schema`
-    return [`${base}.ts`, `${base}/index.ts`].filter(f => existsSync(path.join(REPO_ROOT, f)))
+    const pkg = path.join(REPO_ROOT, packageOf(id), 'package.json')
+    if (!existsSync(pkg)) return []
+    const entry = JSON.parse(readFileSync(pkg, 'utf8')).exports?.['./schema']
+    return typeof entry === 'string' ? [path.posix.join(packageOf(id), entry)] : []
   })
 }
 
@@ -48,10 +53,10 @@ export const ADDED_FEATURE_KEYS: ReadonlySet<string> = new Set(
   sharedUnits.filter(u => ADDED_PLUGINS.has(u.id)).flatMap(u => Object.keys(u.features ?? {}))
 )
 
-/** The crons the added plugins declare (their anchor `plugin.json`) that the kit does not run itself. */
+/** The crons the added plugins declare (their package's `plugin.json`) that the kit does not run itself. */
 export const ADDED_CRONS: ReadonlySet<string> = new Set(
   [...ADDED_PLUGINS]
-    .map(id => path.join(REPO_ROOT, `apps/web/src/plugins/${id}/plugin.json`))
+    .map(id => path.join(REPO_ROOT, packageOf(id), 'plugin.json'))
     .filter(f => existsSync(f))
     .flatMap(f => manifestCrons(JSON.parse(readFileSync(f, 'utf8'))) as string[])
     .filter(c => !KIT_CRONS.includes(c))

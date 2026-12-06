@@ -34,6 +34,7 @@ import {
   sealedPackageOf,
   shippedPackages,
 } from '../../src/upgrade/release-manifest.mjs'
+import { installPlugin } from './fixtures/plugin-package'
 import { sealedTree } from './fixtures/sealed-tree'
 
 describe('the hash rule', () => {
@@ -118,6 +119,21 @@ describe('which files count', () => {
   it('walks a tree that is not a git checkout', () => {
     const t = sealedTree({ git: false })
     expect(listSealedFiles(t.root).lister).toBe('walk')
+  })
+})
+
+describe('which packages count', () => {
+  it('leaves out a plugin release installed here: it carries its own manifest', () => {
+    const t = sealedTree({ git: false })
+    const before = Object.keys(buildReleaseManifest(t.root).packages)
+    installPlugin(t.root, { lock: false })
+    expect(Object.keys(buildReleaseManifest(t.root).packages)).toEqual(before)
+    // The kit's own plugin package, with no release manifest of its own, is the kit's.
+    t.write(
+      'packages/plugin-demo/package.json',
+      '{ "name": "@rocketflare/plugin-demo", "version": "0.1.0" }\n'
+    )
+    expect(Object.keys(buildReleaseManifest(t.root).packages)).toContain('plugin-demo')
   })
 })
 
