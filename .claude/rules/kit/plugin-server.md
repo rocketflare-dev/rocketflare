@@ -126,12 +126,10 @@ Paths below are under `apps/web/src/`.
   URL is signed; a key it answers must sit under `tenants/<tenantId>/<id>/` and contain the
   `uploadId` (else 500 `upload_key_invalid`) — omit `key` for the default; `confirm` gets the stored
   object's key, size and type (already checked against the declaration) and `read()`, and answers
-  the response. The client is `api.upload('<id>.<name>', file, { fields })`. CONCEPTS §16.
-  `uploadPaths` / `uploadLimits` (a multipart route taking the bytes) still work but are
-  DEPRECATED: never add one; move an existing one to `uploadTargets`. **A multipart route with
-  neither keeps the 1 MB body cap** — a larger file is a 413 before the route's own `bodyLimit`
-  runs (`pnpm plugin check` warns: `upload-body-cap`). Until it moves, its client is the
-  deprecated `api.postForm(url, formData, { schema })` (UI) / `postForm(path, form)` (CLI).
+  the response. The client is `api.upload('<id>.<name>', file, { fields })` (UI) /
+  `upload('<id>.<name>', file, { fields })` (CLI). CONCEPTS §16. **A multipart route keeps the
+  1 MB body cap** — a larger file is a 413 before the route's own `bodyLimit` runs (`pnpm plugin
+  check` warns: `upload-body-cap`); move it to `uploadTargets`.
 - **Storage is `ctx.storage()`** (keyed `tenants/<tenantId>/<id>/…`, so `tenant.purge` removes it),
   never `env.FILES` with a hand-built prefix.
 - **Knowledge goes through `ingestDocument` / `ingestDocumentFile`**, never a `documents` insert:

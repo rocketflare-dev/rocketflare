@@ -4,9 +4,9 @@
  * shaped like a copy (`fixtures/sealed-tree.ts`): a hand edit, a new file, a deleted file, a
  * package folder removed, CRLF line endings, a dependency version moved, the manifest missing or
  * edited; then the retired ownership keys (ignored), the kit repository's own mode, the command
- * itself, and the time over this checkout. The `config` project: no database, no network.
+ * itself, and every file of this checkout. The `config` project: no database, no network.
  */
-import { spawnSync } from 'node:child_process'
+import { spawn } from 'node:child_process'
 import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -319,30 +319,44 @@ describe('in the kit repository', () => {
 })
 
 describe('the command', () => {
+  // Asynchronous, with no kill timer of its own: the project's limit (scaled by the latency
+  // factor) bounds a hung command, where a synchronous spawn would block the worker past it.
   const run = (...args: string[]) =>
-    spawnSync(process.execPath, [BIN, ...args], { encoding: 'utf8', timeout: 4000 })
+    new Promise<{ status: number | null; stdout: string }>((resolve, reject) => {
+      const child = spawn(process.execPath, [BIN, ...args], { stdio: ['ignore', 'pipe', 'pipe'] })
+      let stdout = ''
+      child.stdout.setEncoding('utf8').on('data', chunk => {
+        stdout += chunk
+      })
+      child.stderr.resume()
+      child.on('error', reject)
+      child.on('close', status => resolve({ status, stdout }))
+    })
 
-  it('exits 0 on differences, 1 under --strict and 2 when it cannot verify; --json', () => {
+  it('exits 0 on differences, 1 under --strict and 2 when it cannot verify; --json', async () => {
     const t = sealedTree()
-    expect(run('--root', t.root).status).toBe(0)
+    expect((await run('--root', t.root)).status).toBe(0)
     t.write(ALPHA, 'edited\n')
-    const json = run('--root', t.root, '--json')
+    const json = await run('--root', t.root, '--json')
     expect(json.status).toBe(0)
     const report = JSON.parse(json.stdout)
     expect(report).toMatchObject({ format: 2, status: 'differences', exitCode: 0 })
     expect(report.packages[0].differences).toEqual([{ path: ALPHA, kind: 'edited' }])
-    const text = run('--root', t.root)
+    const text = await run('--root', t.root)
     expect(text.status).toBe(0)
     expect(text.stdout).toContain(`edited    ${ALPHA}`)
-    expect(run('--root', t.root, '--strict').status).toBe(1)
+    expect((await run('--root', t.root, '--strict')).status).toBe(1)
     rmSync(path.join(t.root, RELEASE_MANIFEST))
-    expect(run('--root', t.root).status).toBe(2)
-    expect(run('--nope').status).toBe(2)
+    expect((await run('--root', t.root)).status).toBe(2)
+    expect((await run('--nope')).status).toBe(2)
   })
 })
 
 describe('over this checkout', () => {
-  it('checks every sealed file in well under a second', () => {
+  // No wall-clock bound: the check is one listing and one read of each file, in process (no
+  // per-file git call), and its time is the machine's load, not the code's (testing.md, "Time
+  // limits scale with the target, never per test"). The report still carries `ms` for the reader.
+  it('checks every sealed file of every kit package', () => {
     const report = verifyTree(REPO_ROOT)
     // A floor, so a listing that lost the packages cannot pass by checking nothing: every file of
     // each kit package, as the release lists it plus the files the app added less those it removed.
@@ -360,7 +374,6 @@ describe('over this checkout', () => {
       kitFiles += expected
     }
     expect(kitFiles).toBeGreaterThan(1000)
-    // Measured at about 0.12 s for 1,500 files on a loaded laptop; the bound is generous on purpose.
-    expect(report.ms).toBeLessThan(2000)
+    expect(report.ms).toEqual(expect.any(Number))
   })
 })

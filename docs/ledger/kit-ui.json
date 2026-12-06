@@ -7,7 +7,7 @@
     "kit-ui/./api/api-client#ApiError": { "kind": "class", "tier": "public", "hash": "c593d11edec6", "refs": ["ApiErrorBody"] },
     "kit-ui/./api/api-client#ApiRequestOptions": { "kind": "interface", "tier": "public", "hash": "51eff4731e89", "refs": [], "deprecatedMembers": [{"member":"showSuccessToast","use":null},{"member":"successMessage","use":null}] },
     "kit-ui/./api/api-client#UnauthorizedHandler": { "kind": "type", "tier": "public", "hash": "a13c1b8ac05c", "refs": ["ApiError"] },
-    "kit-ui/./api/api-client#api": { "kind": "const", "tier": "public", "hash": "a4e53756a5f6", "refs": ["ApiRequestOptions"], "deprecatedMembers": [{"member":"postForm","use":"api.upload"},{"member":"upload","use":"api.upload","overload":true}] },
+    "kit-ui/./api/api-client#api": { "kind": "const", "tier": "public", "hash": "e4af7ef72203", "refs": ["ApiRequestOptions"] },
     "kit-ui/./api/api-client#notifyUnauthorized": { "kind": "function", "tier": "public", "hash": "2b8812fe91bf", "refs": ["ApiError"] },
     "kit-ui/./api/api-client#parseErrorBody": { "kind": "function", "tier": "public", "hash": "63927cf224e4", "refs": ["ApiErrorBody"] },
     "kit-ui/./api/api-client#setUnauthorizedHandler": { "kind": "function", "tier": "public", "hash": "0089b035afb7", "refs": ["UnauthorizedHandler"] },

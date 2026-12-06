@@ -230,23 +230,10 @@ export const useCreate = () =>
     mutationFn: x => api.post('/api/gamma/notes', x, { showSuccessToast: true, successMessage: 'Saved' }),
   })
 `
-    const server = `
-export const server = { id: 'gamma', uploadPaths: ['/api/gamma/files'], uploadLimits: {} }
-`
-    const cli = `
-export async function push(client, form) { return client.postForm('/api/gamma/files', form) }
-`
-    const problems = shapeProblems('gamma', [
-      { file: `${P}/ui/hooks/useCreate.ts`, text: hook },
-      { file: `${P}/index.ts`, text: server },
-      { file: 'apps/cli/src/plugins/gamma/index.ts', text: cli },
-    ])
+    const problems = shapeProblems('gamma', [{ file: `${P}/ui/hooks/useCreate.ts`, text: hook }])
     expect(problems.map(p => p.problem)).toEqual([
       'uses showSuccessToast (1×), which is deprecated',
       'uses successMessage (1×), which is deprecated',
-      'uses uploadPaths (1×), which is deprecated',
-      'uses uploadLimits (1×), which is deprecated',
-      'uses postForm (1×), which is deprecated',
     ])
     expect(new Set(rulesOf(problems))).toEqual(new Set(['deprecated-member']))
   })

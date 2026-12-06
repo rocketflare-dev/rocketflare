@@ -287,23 +287,6 @@ export interface ServerPlugin<S extends SharedPlugin = SharedPlugin> {
    * its binding in BOTH tomls and in the R2 API token's scope; omitted, it is `FILES`.
    */
   uploadTargets?: readonly PluginUploadTarget[]
-  /**
-   * @deprecated Use `uploadTargets`: declare an entry there instead; kept so a plugin's multipart upload
-   * route keeps working until it moves. Prefixes where a NON-JSON body (a multipart file) gets
-   * `MAX_UPLOAD_PATH_BODY_BYTES` (10 MB + 64 KB) instead of the global 1 MB; a JSON body beneath
-   * one keeps the 1 MB cap. Each must be under `/api/<id>/` (`tests/config/plugins.test.ts`), and
-   * its route mounts its own `bodyLimit` at the file size it takes.
-   */
-  uploadPaths?: readonly string[]
-  /**
-   * @deprecated Use `uploadTargets`: declare an entry there instead. EXACT paths whose non-JSON body may
-   * exceed the `uploadPaths` cap: `{ '/api/<id>/upload': bytes }`, each at most
-   * `MAX_PLUGIN_UPLOAD_LIMIT_BYTES` (50 MiB; the host clamps and `tests/config/plugins.test.ts`
-   * refuses more), under `/api/<id>/`. Checked first, for that path alone; a JSON body there keeps
-   * 1 MB. The route still mounts its own `bodyLimit` and checks each file; the Worker holds the
-   * body in memory.
-   */
-  uploadLimits?: Readonly<Record<string, number>>
   /** Plugin tables with no `tenant_id`, unioned into `RLS_EXCLUDED_TABLES` with a reason each. */
   rlsExcludedTables?: readonly string[]
   /**
@@ -529,8 +512,8 @@ export type { UnitKind } from '@rocketflare/kit-contracts/plugins/types'
  * Left out on purpose: `requires` (a domain is not installed into anything); the identity slots
  * (`loginMethods`, `ssoPolicy`), which are capabilities another app would want, so a plugin's;
  * `apiPrefixes` and `publicSites`, which need a toml edit that `pnpm provision` makes from a plugin
- * manifest a domain does not have; and the deprecated `agentTools`, `uploadPaths` and
- * `uploadLimits`, which are not offered to new code.
+ * manifest a domain does not have; and the deprecated `agentTools`, which is not offered to new
+ * code.
  */
 export type DomainServerSlots<S extends SharedPlugin = SharedPlugin> = Omit<
   ServerPlugin<S>,
@@ -541,8 +524,6 @@ export type DomainServerSlots<S extends SharedPlugin = SharedPlugin> = Omit<
   | 'publicSites'
   | 'apiPrefixes'
   | 'agentTools'
-  | 'uploadPaths'
-  | 'uploadLimits'
 >
 
 /** What `defineDomain` takes: the domain's id and contracts, its edges, and its slots. */

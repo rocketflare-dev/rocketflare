@@ -17,7 +17,7 @@ manual: false
   - `platform`: a binding the kit declares read off env (the plugin's own `plugin.json` bindings are its to read), a `cloudflare:*` import, or the cache API;
   - `role-name`: a role compared or listed by name;
   - `actorless`: a call with an `…As` form taking the actor (`recordActivity`), where the ledger does not already report it as deprecated. This is the form it takes in a copy;
-  - `deprecated-member`: `showSuccessToast`, `successMessage`, `uploadPaths`, `uploadLimits`, `api.postForm` and the CLI client's `postForm`.
+  - `deprecated-member`: `showSuccessToast` and `successMessage` (`uploadPaths`, `uploadLimits` and both `postForm`s are removed: `upload-legacy-removed`).
 - The rules live in three new shipped libraries: `packages/kit-tools/src/plugins/thin-rules.mjs` (the thin-route and thin-page rules), `packages/kit-tools/src/plugins/binding-reads.mjs` (the binding-read rule) and `packages/kit-tools/src/plugins/plugin-shape.mjs`. `kit-thin-pages.mjs` and `kit-boundaries.mjs` re-export what moved and report the same.
 - Test files are never judged. A copy's own plugin gets the same warnings.
 

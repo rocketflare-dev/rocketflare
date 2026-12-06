@@ -92,10 +92,8 @@ sign-in page's). kit-ui reads no `import.meta.env`: the app passes `dev={import.
 
 - `api-client.ts`: `ApiError`, `parseErrorBody` (reuse it for any non-JSON transport),
   `setUnauthorizedHandler` / `notifyUnauthorized` (the global 401 path, coalesced), `api.upload`
-  for a direct upload (presign → `PUT` to storage with `credentials: 'omit'` → confirm), and the
-  deprecated `api.postForm(url, formData)` (also `api.upload(url, formData)`, an overload) for a
-  plugin's own `uploadPaths` route: `request()` drops the JSON `Content-Type` for a `FormData`
-  body. `queryClient.ts` routes `QueryCache` and `MutationCache` 401s into it.
+  for a direct upload (presign → `PUT` to storage with `credentials: 'omit'` → confirm).
+  `queryClient.ts` routes `QueryCache` and `MutationCache` 401s into it.
 - `route-call.ts`: `callRoute(route, { params, query, body, contracts }, options)` and
   `routeUrl(route, call)`: a request built from a route contract (`@rocketflare/kit-contracts`'s
   `routes/`), through `api`; a hook never writes a path. A full-page navigation (`/auth/:provider`)

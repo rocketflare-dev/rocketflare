@@ -16,7 +16,6 @@ import { unitEntityProblem } from '@rocketflare/kit-contracts/registry/realtime'
 import { UPLOAD_TARGET_PATTERN } from '@rocketflare/kit-contracts/uploads'
 import type { AppConfig } from '@rocketflare/kit-core/config/registry'
 import { MAX_PUBLIC_MOUNT_BODY_BYTES } from '@rocketflare/kit-core/http/middleware/body-limit'
-import { MAX_PLUGIN_UPLOAD_LIMIT_BYTES } from '@rocketflare/kit-core/http/middleware/internal/upload-ceiling'
 import { PUBLIC_SITE_HOST } from '@rocketflare/kit-core/http/middleware/public-sites'
 import {
   isForbiddenCspSource,
@@ -220,43 +219,6 @@ export function publicMountIssues(
 
 /** The largest single `PUT` R2 (and S3) accepts; a target above it could never be uploaded. */
 export const MAX_UPLOAD_TARGET_BYTES = 5 * 1024 ** 3
-
-/**
- * Deprecated `uploadPaths`: a prefix that skips the 1 MB cap — only a plugin's own routes, and never
- * its whole mount.
- */
-export function uploadPathIssues(id: string, paths: readonly string[]): string[] {
-  const root = `/api/${id}/`
-  return paths
-    .filter(p => !p.startsWith(root) || p.length === root.length)
-    .map(p => `${id}: upload path '${p}' is outside ${root}`)
-}
-
-/**
- * A plugin's `uploadLimits`: each an exact path under `/api/<id>/` with a positive integer cap no
- * larger than `MAX_PLUGIN_UPLOAD_LIMIT_BYTES` — the host clamps a larger one, and saying so here
- * is what stops a plugin believing it asked for 200 MB and got it.
- */
-export function uploadLimitIssues(
-  id: string,
-  limits: Readonly<Record<string, number>> | undefined
-): string[] {
-  const root = `/api/${id}/`
-  return Object.entries(limits ?? {}).flatMap(([path, bytes]) => {
-    const issues: string[] = []
-    if (!path.startsWith(root) || path.length === root.length) {
-      issues.push(`${id}: upload limit path '${path}' is outside ${root}`)
-    }
-    if (!Number.isInteger(bytes) || bytes <= 0) {
-      issues.push(`${id}: upload limit for '${path}' must be a positive integer of bytes`)
-    } else if (bytes > MAX_PLUGIN_UPLOAD_LIMIT_BYTES) {
-      issues.push(
-        `${id}: upload limit for '${path}' (${bytes}) exceeds the ${MAX_PLUGIN_UPLOAD_LIMIT_BYTES}-byte ceiling`
-      )
-    }
-    return issues
-  })
-}
 
 /**
  * A plugin's `uploadTargets`: each id `<plugin id>.<name>` (so none can claim a core target or
