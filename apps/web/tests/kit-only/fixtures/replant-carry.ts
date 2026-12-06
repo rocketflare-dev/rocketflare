@@ -23,7 +23,7 @@ import {
   type Kit,
 } from '../../../../../packages/kit-tools/tests/config/fixtures/upgrade-kit'
 import { loadPinRename, pinTranslator } from '../../../../../scripts/replant/normalise.mjs'
-import { replant, replantKit } from './replant-kit'
+import { replantAsync, replantKit } from './replant-kit'
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../../..')
 /**
@@ -33,8 +33,28 @@ const REPO_ROOT = path.resolve(import.meta.dirname, '../../../../..')
 export const HAS_OLD_RELEASE =
   spawnSync('git', ['rev-parse', '--verify', '--quiet', '0.51.4^{commit}'], { cwd: REPO_ROOT })
     .status === 0
-const show = (ref: string, rel: string) =>
-  execFileSync('git', ['show', `${ref}:${rel}`], { cwd: REPO_ROOT, maxBuffer: 1 << 26 })
+/**
+ * Each `<ref>:<path>`'s bytes, read by ONE `git cat-file --batch`: a `git show` per file costs a
+ * process start over this repository's packs, and the fixture reads some fifty of them.
+ */
+function showAll(specs: readonly string[]): Map<string, Buffer> {
+  const out = execFileSync('git', ['cat-file', '--batch'], {
+    cwd: REPO_ROOT,
+    input: `${specs.join('\n')}\n`,
+    maxBuffer: 1 << 28,
+  })
+  const blobs = new Map<string, Buffer>()
+  let at = 0
+  for (const spec of specs) {
+    const eol = out.indexOf(0x0a, at)
+    const header = out.subarray(at, eol).toString('utf8')
+    const size = /^[0-9a-f]+ blob (\d+)$/.exec(header)?.[1]
+    if (size === undefined) throw new Error(`fixture: git cat-file ${spec}: ${header}`)
+    blobs.set(spec, out.subarray(eol + 1, eol + 1 + Number(size)))
+    at = eol + 1 + Number(size) + 1
+  }
+  return blobs
+}
 
 /** The 0.51.4 files the carries read, and their pin-shaped neighbours. */
 const OLD_PATHS = [
@@ -105,19 +125,23 @@ const KIT_ONLY = ['scripts/changelog-nudge.mjs', 'scripts/release-site-nudge.mjs
 
 /** The kit with 0.51.0 and 1.0.0 carrying the real files above. */
 export function carryKit(): Kit {
+  const MAILBOX = '0.51.4:apps/web/src/api/utils/core/mailbox.ts'
+  const blobs = showAll([
+    ...OLD_PATHS.map(rel => `0.51.4:${rel}`),
+    ...NEXT_PATHS.map(rel => `HEAD:${rel}`),
+    MAILBOX,
+  ])
+  const show = (spec: string) => blobs.get(spec) as Buffer
   const old: Record<string, string | Buffer | null> = {}
-  for (const rel of OLD_PATHS) old[rel] = show('0.51.4', rel)
+  for (const rel of OLD_PATHS) old[rel] = show(`0.51.4:${rel}`)
   old['apps/web/migrations/meta/_journal.json'] =
     `${JSON.stringify({ version: '7', dialect: 'postgresql', entries: [{ idx: 0, version: '7', when: 1, tag: '0000_init', breakpoints: true }] }, null, 2)}\n`
   const next: Record<string, string | Buffer | null> = {}
   for (const rel of GONE) next[rel] = null
-  for (const rel of NEXT_PATHS) next[rel] = show('HEAD', rel)
+  for (const rel of NEXT_PATHS) next[rel] = show(`HEAD:${rel}`)
   next['packages/kit-core/package.json'] =
     '{ "name": "@rocketflare/kit-core", "version": "1.0.0" }\n'
-  next['packages/kit-core/src/email/mailbox.ts'] = show(
-    '0.51.4',
-    'apps/web/src/api/utils/core/mailbox.ts'
-  )
+  next['packages/kit-core/src/email/mailbox.ts'] = show(MAILBOX)
   return replantKit({ old, next, kitOnly: KIT_ONLY })
 }
 
@@ -345,9 +369,9 @@ export async function carryWorld() {
       made.push(copy.root, wt)
       return { copy, wt }
     },
-    /** `plant <copy> --apply --install` into `wt` (a fake pnpm on PATH). */
+    /** `plant <copy> --apply --install` into `wt` (a fake pnpm on PATH); two may run at once. */
     planted(copy: Copy, wt: string, pnpmBin: string) {
-      return replant(
+      return replantAsync(
         ['plant', copy.root, '--kit', kit.dir, '--worktree', wt, '--apply', '--install'],
         {
           PATH: `${pnpmBin}${path.delimiter}${process.env.PATH}`,

@@ -8,7 +8,7 @@
  * test file's kit and copy template; `replant()` runs the command as a person does, with a
  * hermetic git (`ENV`).
  */
-import { execFileSync, spawnSync } from 'node:child_process'
+import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -340,6 +340,28 @@ export function replant(args: string[], env: Record<string, string> = {}) {
     env: { ...ENV, ...env },
   })
   return { code: r.status, signal: r.signal, out: `${r.stdout}${r.stderr}` }
+}
+
+/**
+ * `replant()` without blocking the event loop, so a fixture runs two independent plants at once:
+ * each is seconds of child processes, and run in turn they took a `beforeAll` past its limit.
+ */
+export function replantAsync(
+  args: string[],
+  env: Record<string, string> = {}
+): Promise<{ code: number | null; signal: NodeJS.Signals | null; out: string }> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [SCRIPT, ...args], { env: { ...ENV, ...env } })
+    let out = ''
+    child.stdout.setEncoding('utf8').on('data', chunk => {
+      out += chunk
+    })
+    child.stderr.setEncoding('utf8').on('data', chunk => {
+      out += chunk
+    })
+    child.on('error', reject)
+    child.on('close', (code, signal) => resolve({ code, signal, out }))
+  })
 }
 
 /** git's output in `cwd`, trimmed; throws on failure. */
