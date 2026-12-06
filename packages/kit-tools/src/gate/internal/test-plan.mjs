@@ -20,6 +20,7 @@
  */
 
 import { parseYaml } from '../../repository/yaml-lite.mjs'
+import { globToRegExp } from '../gate-changed.mjs'
 
 /** The host ports the kit's `docker-compose.test.yml` publishes; a copy may move both. */
 export const DEFAULT_TEST_PORTS = Object.freeze({ postgres: 5433, proxy: 4433 })
@@ -380,5 +381,65 @@ export function planSelectedTests(env, selection) {
     banner: `test target: ${target}, --changed: ${total} web test file(s) and ${selection.packages.length} other package(s)`,
     steps,
     notes,
+  }
+}
+
+/** The variable naming a file of test paths and globs that narrows one full run (`planListedTests`). */
+export const TEST_FILES_ENV = 'TEST_FILES_FROM'
+
+/**
+ * The patterns a `TEST_FILES_FROM` file holds: one repo-relative path or glob a line (`**` any
+ * depth, `*` within one segment), blank lines and `#` comments ignored.
+ * @param {string} text
+ */
+export function parseTestList(text) {
+  return String(text)
+    .split('\n')
+    .map(l => l.replace(/#.*$/, '').trim())
+    .filter(Boolean)
+}
+
+/**
+ * `TEST_FILES_FROM=<file> pnpm test` (and so `… pnpm gate`): the full run's shape over the test
+ * files the list names: the other packages, then the web files it matches, each in the project
+ * that collects it, the database started only when one needs it. A line that matches no
+ * collected file is an error naming it, so a list that went stale fails instead of shrinking.
+ * @param {Record<string, string | undefined>} env
+ * @param {{ all: { file: string, project: string }[], patterns: string[], root: string, proxy?: string }} input
+ *   `all`: every file the web projects collect, repo-relative (`vitest list`)
+ */
+export function planListedTests(env, { all, patterns, root, proxy }) {
+  if (patterns.length === 0) return { error: `${TEST_FILES_ENV} names no test file` }
+  const compiled = patterns.map(p => [p, globToRegExp(p)])
+  const used = new Set()
+  /** @type {Record<string, string[]>} */
+  const projects = {}
+  for (const t of all) {
+    const hit = compiled.filter(([, re]) => re.test(t.file))
+    if (!hit.length) continue
+    for (const [p] of hit) used.add(p)
+    projects[t.project] = [...(projects[t.project] ?? []), `${root}/${t.file}`]
+  }
+  const unmatched = patterns.filter(p => !used.has(p))
+  if (unmatched.length) {
+    return {
+      error: `${TEST_FILES_ENV}: no collected test file matches ${unmatched.join(', ')} (a stale line, or a package TEST_KIT_PACKAGES does not collect)`,
+    }
+  }
+  const selected = planSelectedTests(env, { projects, packages: [], proxy })
+  if ('error' in selected) return selected
+  const total = Object.values(projects).reduce((n, f) => n + f.length, 0)
+  return {
+    ...selected,
+    banner: `${selected.banner.replace(/, --changed: .*$/, '')}, ${TEST_FILES_ENV}: ${total} web test file(s) from ${patterns.length} line(s), and the other packages`,
+    steps: [
+      {
+        label: 'the other packages',
+        cwd: '.',
+        command: ['pnpm', '-r', '--filter', `!./${WEB_DIR}`, 'test'],
+        env: {},
+      },
+      ...selected.steps,
+    ],
   }
 }

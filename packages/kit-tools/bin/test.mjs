@@ -20,6 +20,10 @@
  * A full run and a `--failed` run replace the record (`.test-results/last-failed.json`); the inner
  * loop and `--changed` leave it alone.
  *
+ * `TEST_FILES_FROM=<file>` narrows a full run to the test files the file lists, one path or glob a
+ * line (`planListedTests`): the other packages, then each listed web file in its own project. A
+ * line that matches nothing fails the run.
+ *
  * A run that uses the shared test servers takes the machine-wide lock first
  * (`src/gate/test-lock.mjs`): a second checkout's run waits, naming the holder.
  * `--no-wait` fails instead; `RF_TEST_LOCK=off` skips the lock.
@@ -35,12 +39,15 @@ import {
   COMPOSE_FILE,
   envTestDatabasePort,
   explainProxyLog,
+  parseTestList,
+  planListedTests,
   planSelectedTests,
   planSuites,
   planTests,
   proxyUrl,
   SUITES,
   TARGET_HINT,
+  TEST_FILES_ENV,
   testPorts,
   WEB_DIR,
 } from '../src/gate/internal/test-plan.mjs'
@@ -221,6 +228,24 @@ function failedPlan() {
   return p
 }
 
+/**
+ * `TEST_FILES_FROM=<file>`: the full run over the test files the file lists (one path or glob a
+ * line). Only a whole run reads it: `--failed`, `--changed` and the inner loop name their own files.
+ */
+async function listedPlan(file) {
+  const listPath = path.resolve(callerDir, file)
+  if (!existsSync(listPath)) fail(`${TEST_FILES_ENV}=${file}: no such file`)
+  const patterns = parseTestList(readFileSync(listPath, 'utf8'))
+  return planListedTests(process.env, {
+    all: await vitestList([]),
+    patterns,
+    root: ROOT,
+    proxy: PROXY,
+  })
+}
+const listFile =
+  !failedMode && !changedArg && positional.length === 0 ? process.env[TEST_FILES_ENV] || null : null
+
 const suites = positional.filter(a => a in SUITES)
 const files = positional
   .filter(a => !(a in SUITES) && a !== 'web')
@@ -228,13 +253,14 @@ const files = positional
 const plan =
   (failedMode && failedPlan()) ||
   (changedArg && (await changedPlan(changedArg.slice('--changed='.length)))) ||
+  (listFile && (await listedPlan(listFile))) ||
   (positional.length === 1 && positional[0] === 'web'
     ? planTests(process.env, { kitOnly, webOnly: true, proxy: PROXY })
     : positional.length
       ? planSuites(process.env, { suites, files, kitOnly, proxy: PROXY })
       : planTests(process.env, { kitOnly, proxy: PROXY }))
 if ('error' in plan) fail(plan.error)
-/** A full run and a `--failed` run replace the record; the inner loop and `--changed` do not. */
+/** A full run (a listed one too) and a `--failed` run replace the record; the inner loop and `--changed` do not. */
 const recording =
   failedMode ||
   (!changedArg && (positional.length === 0 || (positional.length === 1 && positional[0] === 'web')))

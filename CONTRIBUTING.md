@@ -193,6 +193,19 @@ recipes) or `.github/workflows/`, and after a change that made one job fail.
   No base to diff against means it runs. A path filter on the workflow would leave the required
   check pending; a job skipped by `if:` counts as passed. A new kind of file the job depends on
   joins that list; `pnpm kit:release` runs the job before every tag whatever changed.
+- **The full suite runs once**, in ci.yml's `gate`. A copy job runs what can come out differently
+  on its tree: `renamed` and `examples-removed` run the copy's whole gate, which already collects
+  only the copy's own tests (no kit package's, no kit-only); `exit` and `plugins` run a list,
+  declared in `scripts/lib/copy-tests.mjs` with why each line is there, written by
+  `node scripts/copy-tests.mjs <job>` before the job changes the tree and read by the gate through
+  `TEST_FILES_FROM`. `exit`: the copy's own tests, the edited package's (kit-core), and every
+  package test that reads a fact the job moves (test ports, `.env.test`, the replant record, the
+  source roots). `plugins`: the plugins' own tests, the app's, and the tree guards that scan this
+  checkout (config and kit-only tests that build no throwaway world). `CAUGHT` there records every
+  test a copy job caught while the gate passed; `tests/kit-only/copy-tests.test.ts` keeps each
+  selected, every glob matching, every copy job in `kit.yml` declared, and a list from growing
+  back into the whole suite. A copy job that catches a new one: add it to `CAUGHT`, and to the
+  list (a glob, the rule, or an extra with why).
 - **What tree**: HEAD plus the working tree, untracked files included (ignored ones not),
   committed to a throwaway snapshot so the `git ls-files` scanners see it. CI tests the merge of
   the pull request into `main`; rebase first when `main` has moved.

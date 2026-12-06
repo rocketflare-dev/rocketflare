@@ -331,6 +331,11 @@ It records in turn, so repeat it until it passes, then run the full gate before 
 `pnpm gate --failed` is the gate with its test step as `pnpm test --failed`. The inner loop and
 `--changed` leave the record alone. The record's logic: `packages/kit-tools/src/gate/test-record.mjs`.
 
+**A full run over a list.** `TEST_FILES_FROM=<file> pnpm test` (or `… pnpm gate`) runs the other
+packages, then only the web test files the file names, one repo-relative path or glob a line
+(`#` comments allowed), each in its own project, the database started only when one needs it. A
+line that matches no collected test fails the run.
+
 **One heavy run at a time.** Every checkout on a machine shares the test Postgres and Neon proxy
 on the same ports, and two full runs at once push each other into hook and test time limits.
 `pnpm test` takes a lock (a file in the OS temp folder, keyed by the test Postgres port, holding
