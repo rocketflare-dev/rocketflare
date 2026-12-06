@@ -28,7 +28,8 @@ Every item ends with `done` (one) or `done --batch` (many, a commit each), or is
 
    `"files"` names a changed file outside the item's own paths, and any decision may give it: a
    seam or a move, an edit whose test is elsewhere, a `plugin-check` fix in a file it does not
-   list. A path ending in `/` covers the files under it. Without it, a file no decision's item
+   list, a scaffold edit whose change landed in a kit package. A declared file counts as the
+   item's own, so a decision whose change is only there closes. A path ending in `/` covers the files under it. Without it, a file no decision's item
    names refuses the batch. A `"nothing": true` decision never claims a file another decision
    changed. Keep a batch to one kind of item: each decision is its own commit either way.
 
@@ -240,7 +241,8 @@ Take the first rung the evidence supports; write that evidence in your summary a
    that is a hint, not proof. It also names a 1.0 API that does what a known 0.x edit did
    ("obsolete: use …", `scripts/replant/known-obsolete.mjs` in the kit) where the lines differ;
    check it covers this edit's purpose. Show the 1.0 lines that do it. Behaviour, not text: a fix made
-   differently in 1.0 is obsolete too. Close with `--rung obsolete --nothing`.
+   differently in 1.0 is obsolete too. Close with `--rung obsolete --nothing`; the one change
+   obsolete may make is deleting the app's own copies of kit tests that 1.0's tests cover.
 2. **seam**: a row of [seams.md](seams.md) does what the edit did, without touching the package.
    Check the seam's scope: `NO_INDEX` skips public sites where a hand-added header did not, for
    instance; say so in the note when it differs.

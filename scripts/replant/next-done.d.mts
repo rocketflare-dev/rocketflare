@@ -18,8 +18,14 @@ export function closeProblem(
     changed: readonly string[]
     nothing: boolean
     rung?: string
+    /** The decision's declared "files": a change landing there counts as the item's own. */
+    files?: readonly string[]
+    /** The changed paths the change deletes. */
+    deleted?: readonly string[]
   }
 ): string | null
+/** The test files a failing run's `FAIL` lines name, sorted. */
+export function failingTestFiles(out: string): string[]
 /** The units' public functions file and the command that writes it, worktree-relative. */
 export const UNIT_DOORS: Readonly<{ file: string; bin: string }>
 /** Write the units' public functions file again from the source, when the worktree has the command. */

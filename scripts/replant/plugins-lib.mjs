@@ -272,6 +272,35 @@ export function settleRewriteItems(items, placed, left) {
 }
 
 /**
+ * Re-point the open items whose paths `plugin convert` moved (`placed`: `{ from, to }`), the plugin
+ * tree's own `CLAUDE.md` / `README.md` among them, which convert folds into the package's
+ * `README.md`: a guidance item (an oversized file, stale paths) then names the file that is
+ * there, and its decision changes it. The rewrite's items are `settleRewriteItems`'. Mutates the
+ * items; returns the ids it re-pointed.
+ * @param {{ id: string, kind?: string, state?: string, paths?: string[], source?: object }[]} items
+ * @param {string} id the plugin's id
+ * @param {readonly { from: string, to?: string | null }[]} placed
+ */
+export function repointConverted(items, id, placed) {
+  const moved = new Map(placed.filter(p => p.to && p.to !== p.from).map(p => [p.from, p.to]))
+  const tree = `apps/web/src/plugins/${id}/`
+  for (const name of ['CLAUDE.md', 'README.md']) {
+    if (!moved.has(`${tree}${name}`)) moved.set(`${tree}${name}`, `packages/plugin-${id}/README.md`)
+  }
+  const out = []
+  for (const i of items) {
+    if (i.state && i.state !== 'todo' && i.state !== 'doing') continue
+    if (i.kind === 'plugin-rewrite' || !i.paths?.length) continue
+    const paths = [...new Set(i.paths.map(p => moved.get(p) ?? p))]
+    if (paths.length === i.paths.length && paths.every((p, k) => p === i.paths[k])) continue
+    i.source = { ...(i.source ?? {}), convertedFrom: i.paths }
+    i.paths = paths
+    out.push(i.id)
+  }
+  return out
+}
+
+/**
  * The dependencies of the plugin packages `ids` (`packages/plugin-<id>/package.json`,
  * `dependencies` and `devDependencies`) that the worktree has not linked into the package's
  * `node_modules`, as `<dep> (packages/plugin-<id>)`. A package `plugin add` or `plugin convert`

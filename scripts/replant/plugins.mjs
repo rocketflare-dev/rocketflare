@@ -84,6 +84,7 @@ import {
   pluginItemId,
   pluginSourceMap,
   probeStatements,
+  repointConverted,
   routeTypecheck,
   settleRewriteItems,
   splitTypecheck,
@@ -781,6 +782,7 @@ function convertTree(wt, p) {
   const settled = settleRewriteItems(p.items, plan?.placed ?? [], plan?.left ?? [])
   p.items = settled.items
   p.dropped = settled.dropped
+  p.placed = plan?.placed ?? []
   p.converted = plan?.dir ?? `packages/plugin-${p.id}`
   p.ran = `${command}: ${p.converted}${plan?.left?.length ? `, ${plan.left.length} item(s) left` : ''}`
 }
@@ -835,6 +837,9 @@ function applyPlugin(state, wt, p, covers) {
       })
     }
     convertTree(wt, p)
+    // The open items naming a file convert moved (the tree's CLAUDE.md, folded into the package's
+    // README.md) name it where it is now.
+    repointConverted(state.items, p.id, p.placed ?? [])
     // The rewrite items convert repeated were merged before it ran: they go.
     if (p.dropped?.length) {
       const gone = new Set(p.dropped)

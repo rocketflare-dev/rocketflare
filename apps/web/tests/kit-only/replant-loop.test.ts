@@ -44,6 +44,7 @@ import {
   coverFailures,
   USAGE as DONE_USAGE,
   main as done,
+  failingTestFiles,
   unloadableFiles,
 } from '../../../../scripts/replant/next-done.mjs'
 import { currentHome, orderedOpen, pendingPhases } from '../../../../scripts/replant/next-lib.mjs'
@@ -60,6 +61,7 @@ import {
 } from '../../../../scripts/replant/plugins.mjs'
 import {
   convertLeftHelp,
+  repointConverted,
   routeTypecheck,
   splitTypecheck,
   typecheckErrorsByFile,
@@ -1456,6 +1458,9 @@ describe('replant done: the kit tests an item touches', () => {
       expect(refused.out).toContain('kit-core edited')
       expect(refused.out).toContain('kit tests this change brings into the gate fail')
       expect(refused.out).toContain('config-builder.test.ts')
+      expect(refused.out).toContain(
+        'failing test files (1):\n  packages/kit-core/tests/api/config-builder.test.ts'
+      )
       const real = realpathSync(w.wt)
       expect(pnpm.calls()).toContain(
         `test ${path.join(real, 'packages/kit-core/tests/api')} ${path.join(real, 'packages/kit-core/tests/config')}`
@@ -2007,6 +2012,104 @@ describe('replant next --all: a kind of item at a glance', () => {
     const full = await run(next, [w.wt, '--id', 'edited-ui', '--full'])
     expect(full.out).toContain('+line 70')
     expect(full.out).not.toContain('not inlined')
+  })
+})
+
+describe('replant done: where a change lands, and what a refusal prints', () => {
+  const scaffold = {
+    id: 'edited-seed',
+    kind: 'edit-scaffold',
+    paths: ['apps/web/scripts/seed.ts'],
+    state: 'todo',
+  } as Item
+  const kitFile = 'packages/kit-tools/src/seed/plugin-seeds.mjs'
+
+  it('lets a scaffold edit whose change landed in a kit package close on the file it declares', () => {
+    const facts = { changed: [kitFile], nothing: false, rung: 'scaffold' }
+    expect(closeProblem(scaffold, facts)).toContain("none of this item's paths changed")
+    expect(closeProblem(scaffold, { ...facts, files: [kitFile] })).toBeNull()
+    expect(closeProblem(scaffold, { ...facts, files: ['packages/kit-tools/'] })).toBeNull()
+    expect(closeProblem(scaffold, { ...facts, files: ['packages/kit-core/'] })).toContain(
+      "none of this item's paths changed"
+    )
+  })
+
+  it("closes obsolete when the decision only deletes the app's copies of kit tests", () => {
+    const item = {
+      id: 'test-decide-1',
+      kind: 'test-decide',
+      paths: ['apps/web/tests/config/provision-neon.test.ts'],
+      state: 'todo',
+    } as Item
+    const tests = ['apps/web/tests/config/provision-neon.test.ts', 'apps/web/tests/ui/x.test.tsx']
+    expect(
+      closeProblem(item, { changed: tests, deleted: tests, nothing: false, rung: 'obsolete' })
+    ).toBeNull()
+    // Anything else changed, or a file kept, is not obsolete.
+    expect(
+      closeProblem(item, {
+        changed: [...tests, 'apps/web/src/x.ts'],
+        deleted: [...tests, 'apps/web/src/x.ts'],
+        nothing: false,
+        rung: 'obsolete',
+      })
+    ).toContain('obsolete means 1.0 already does it')
+    expect(
+      closeProblem(item, { changed: tests, deleted: [], nothing: false, rung: 'obsolete' })
+    ).toContain('obsolete means 1.0 already does it')
+  })
+
+  it("points an item at the README plugin convert folded the tree's CLAUDE.md into", () => {
+    const items = [
+      {
+        id: 'size',
+        kind: 'guidance-size',
+        state: 'todo',
+        paths: ['apps/web/src/plugins/res/CLAUDE.md'],
+      },
+      {
+        id: 'moved',
+        kind: 'guidance-stale-paths',
+        state: 'todo',
+        paths: ['apps/web/src/plugins/res/server/notes.md'],
+      },
+      {
+        id: 'closed',
+        kind: 'guidance-size',
+        state: 'done',
+        paths: ['apps/web/src/plugins/res/README.md'],
+      },
+      {
+        id: 'other',
+        kind: 'guidance-size',
+        state: 'todo',
+        paths: ['apps/web/src/plugins/crm/CLAUDE.md'],
+      },
+    ]
+    const ids = repointConverted(items, 'res', [
+      {
+        from: 'apps/web/src/plugins/res/server/notes.md',
+        to: 'packages/plugin-res/src/server/notes.md',
+      },
+    ])
+    expect(ids).toEqual(['size', 'moved'])
+    expect(items[0].paths).toEqual(['packages/plugin-res/README.md'])
+    expect(items[1].paths).toEqual(['packages/plugin-res/src/server/notes.md'])
+    expect(items[2].paths).toEqual(['apps/web/src/plugins/res/README.md'])
+    expect(items[3].paths).toEqual(['apps/web/src/plugins/crm/CLAUDE.md'])
+  })
+
+  it("names every failing test file, which the output's tail loses", () => {
+    const out = [
+      ' FAIL  |ui| tests/ui/contrast.test.ts > the dark theme > a floor',
+      ' FAIL  |api| packages/plugin-crm/tests/api/deals.test.ts > deals',
+      ' FAIL  |ui| tests/ui/contrast.test.ts > another floor',
+      ...Array.from({ length: 60 }, (_, i) => `noise ${i}`),
+    ].join('\n')
+    expect(failingTestFiles(out)).toEqual([
+      'packages/plugin-crm/tests/api/deals.test.ts',
+      'tests/ui/contrast.test.ts',
+    ])
   })
 })
 

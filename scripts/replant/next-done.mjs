@@ -361,7 +361,10 @@ export function closeMessage({
 }
 
 /** Why the close is refused, or null. */
-export function closeProblem(item, { changed, nothing, rung }) {
+/** A test file: under a `tests/` folder, or named `*.test.*` / `*.spec.*`. */
+const TEST_PATH = /(?:^|\/)tests?\/|\.(?:test|spec)\.[cm]?[jt]sx?$/
+
+export function closeProblem(item, { changed, nothing, rung, files = [], deleted = [] }) {
   if (nothing && changed.length) {
     return `--nothing, but the worktree has changes: ${changed.slice(0, 5).join(', ')}`
   }
@@ -370,8 +373,12 @@ export function closeProblem(item, { changed, nothing, rung }) {
   }
   const sealed = item.kind === 'edit-sealed' || item.kind === 'edit-gone'
   if (sealed && !rung) return `an edit to sealed code names its rung: --rung <${RUNGS.join('|')}>`
-  if (rung === 'obsolete' && !nothing) {
-    return 'obsolete means 1.0 already does it: nothing to change (--nothing), or it is another rung'
+  // Obsolete changes nothing, with one exception: the app's own copies of kit tests that 1.0's
+  // tests already cover are deleted with it (keeping them would run the 0.x behaviour's tests).
+  const gone = new Set(deleted)
+  const dropsTestCopies = changed.length > 0 && changed.every(p => gone.has(p) && TEST_PATH.test(p))
+  if (rung === 'obsolete' && !nothing && !dropsTestCopies) {
+    return "obsolete means 1.0 already does it: nothing to change (--nothing; or deleting only the app's copies of kit tests 1.0 covers), or it is another rung"
   }
   // A seam or a move puts the change in another file by definition (the app's nav, a domain's
   // slot, the file the code moved to): only the other rungs must touch the item's own paths.
@@ -380,15 +387,42 @@ export function closeProblem(item, { changed, nothing, rung }) {
     !sealed &&
     rung !== 'seam' &&
     rung !== 'move' &&
+    rung !== 'obsolete' &&
     ['scaffold', 'test', 'guidance', 'import'].includes(groupOf(item)) &&
     item.paths?.length
   if (mustTouch) {
     const own = new Set([...ownPaths(item), ...importTargets(item)])
-    if (!changed.some(p => own.has(p))) {
-      return `none of this item's paths changed (${[...own].join(', ')}): its change is elsewhere, so it is another item's`
+    // A path the decision declares in "files" is where its change landed (a scaffold edit whose
+    // change is a kit package's, a guidance file convert moved): it counts as the item's own.
+    const declared = p => files.some(f => f === p || (f.endsWith('/') && p.startsWith(f)))
+    if (!changed.some(p => own.has(p) || declared(p))) {
+      return `none of this item's paths changed (${[...own].join(', ')}): its change is elsewhere, so it is another item's (when it is this item's change, landed in another file, name that file in the decision's "files")`
     }
   }
   return null
+}
+
+/**
+ * The test files a failing run names (vitest's `FAIL` lines), sorted and once each: the tail of
+ * the output alone loses them when many fail.
+ */
+export function failingTestFiles(out) {
+  const files = new Set()
+  for (const line of String(out ?? '').split('\n')) {
+    if (!/\bFAIL\b/.test(line)) continue
+    for (const m of line.matchAll(/([\w@./-]+\.(?:test|spec)\.[cm]?[jt]sx?)/g)) files.add(m[1])
+  }
+  return [...files].sort()
+}
+
+/** A failed run for the message: every failing test file, then the output's tail. */
+const failedRunText = r => {
+  const files = failingTestFiles(r.out)
+  return [
+    `${r.label}:`,
+    ...(files.length ? [`failing test files (${files.length}):`, ...files.map(f => `  ${f}`)] : []),
+    r.out.split('\n').slice(-40).join('\n'),
+  ].join('\n')
 }
 
 export async function main(argv, io = consoleIo()) {
@@ -527,6 +561,7 @@ export async function main(argv, io = consoleIo()) {
     changed: changed.length || parsed.flags.nothing ? changed : ignoredPlaced,
     nothing: Boolean(parsed.flags.nothing),
     rung,
+    deleted: deletedOf(wt, changed),
   })
   if (problem) {
     io.warn(`replant done: ${id}: ${problem}`)
@@ -576,7 +611,7 @@ export async function main(argv, io = consoleIo()) {
   if (tests.failed.length && testsFailing === undefined) {
     io.warn(
       `replant done: ${id}: kit tests this change brings into the gate fail. Carry each failure's intent (into this package's edit, a waiver the suite allows, the regenerated roles table), or, when a failure waits on another open item's change, close with --tests-failing "<that item and why>". The api suites need the test database up (\`pnpm test:db:up\`).`,
-      ...tests.failed.map(r => `${r.label}:\n${r.out.split('\n').slice(-40).join('\n')}`)
+      ...tests.failed.map(failedRunText)
     )
     return EXIT.refused
   }
@@ -822,6 +857,8 @@ export async function doneBatch(wtArg, file, io) {
       changed: mine.length || d.nothing ? mine : ignoredPlaced,
       nothing: d.nothing,
       rung: d.rung,
+      files: d.files,
+      deleted: deletedOf(wt, mine),
     })
     if (p) problems.push(`${d.id}: ${p}`)
   }
@@ -896,7 +933,7 @@ export async function doneBatch(wtArg, file, io) {
     if (covered.refused.length) {
       io.warn(
         `replant done: the batch is refused, nothing committed: kit tests it brings into the gate fail, from the changes of ${covered.refused.map(d => d.id).join(', ')}. Carry each failure's intent, or, when it waits on another open item's change, give one decision of those it is attributed to "tests-failing": "<that item and why>" (it covers the others).`,
-        ...tests.failed.map(r => `${r.label}:\n${r.out.split('\n').slice(-40).join('\n')}`)
+        ...tests.failed.map(failedRunText)
       )
       return EXIT.refused
     }

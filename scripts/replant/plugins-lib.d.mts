@@ -82,3 +82,9 @@ export function routeTypecheck(
   byFile: ReadonlyMap<string, string[]>,
   id: string
 ): { own: Map<string, string[]>; others: Map<string, Map<string, string[]>> }
+/** Re-point the open items whose paths `plugin convert` moved; the ids re-pointed. */
+export function repointConverted(
+  items: { id: string; kind?: string; state?: string; paths?: string[]; source?: object }[],
+  id: string,
+  placed: readonly { from: string; to?: string | null }[]
+): string[]
