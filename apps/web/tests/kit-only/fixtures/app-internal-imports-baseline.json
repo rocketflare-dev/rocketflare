@@ -1,33 +1,4 @@
 {
   "$purpose": "App files (apps/**) that still import a kit-internal module of a kit package: each file, why it still does, and the modules. It only shrinks: delete a module when its import is fixed, and the file when it has none; never add one.",
-  "survivors": {
-    "apps/web/tests/api/agent-replay.test.ts": {
-      "reason": "replays the triage example agent's recorded run through the replay engine (replayRun, listReplayableRuns, liveReplayWarnings) and rewrites its ctx.decide (decideWithShapes); it is the example's own test, removed with it, so it cannot move to kit-agents, and the engine has no public entry: a public replay helper in the test kit is an owner decision",
-      "imports": [
-        "packages/kit-agents/src/runtime/internal/decisions.ts",
-        "packages/kit-agents/src/runtime/internal/replay.ts"
-      ]
-    },
-    "apps/web/tests/config/units.test.ts": {
-      "reason": "runs the kit's source scanner for units (boundaries, public functions, crons, namespaces) over the app's own domains; needs a public unit-check entry in kit-tools (like toolProblems), an owner decision",
-      "imports": [
-        "packages/kit-core/src/jobs/internal/scheduled.ts",
-        "packages/kit-core/src/org/internal/domain-settings.ts",
-        "packages/kit-tools/src/plugins/internal/plugin-lib.mjs",
-        "packages/kit-tools/src/plugins/internal/units.mjs",
-        "packages/kit-tools/src/repository/internal/toml-lite.mjs"
-      ]
-    },
-    "apps/web/tests/ui/contrast.test.ts": {
-      "reason": "holds the app's theme to the contrast pairs and arithmetic of kit-tools' design check; needs a public contrast-check entry in kit-tools, an owner decision",
-      "imports": ["packages/kit-tools/src/design/internal/contrast.mjs"]
-    },
-    "apps/web/tests/ui/kit-tokens.test.ts": {
-      "reason": "holds the app's theme.css to kit-ui's token fallbacks (KIT_TOKENS) and the contrast check; the same public entry as contrast.test.ts would release it",
-      "imports": [
-        "packages/kit-tools/src/design/internal/contrast.mjs",
-        "packages/kit-ui/src/styles/internal/tokens.ts"
-      ]
-    }
-  }
+  "survivors": {}
 }

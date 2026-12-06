@@ -1,7 +1,7 @@
 /**
  * Reading a feature flag: the one check every gate makes, on the server and in an app or a plugin
  * (`@rocketflare/kit-sdk/auth` and the plugin API re-export this same function). Where a flag
- * comes from is `./internal/resolve.ts`; the stored half is `./internal/features.ts`.
+ * comes from is `./resolve.ts`; the stored half is `./features.ts`.
  */
 
 /**

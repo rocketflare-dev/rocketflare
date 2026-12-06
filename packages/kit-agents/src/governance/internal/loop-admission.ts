@@ -20,12 +20,12 @@ import { lowerAutonomy } from '@rocketflare/kit-contracts/ai/governance'
 import type { Logger } from '@rocketflare/kit-core/observability/logger'
 import type { Actor } from '@rocketflare/kit-core/permissions/internal/actor'
 import { and, eq } from 'drizzle-orm'
-import type { AgentsConfig } from '../config'
-import type { AgentDirectory } from '../definition'
-import type { AgentsDatabase } from '../internal/database'
-import { agentRuns } from '../schema'
-import { auditedTools, type ToolAuditDeps } from './audit'
-import { tenantAutonomyFor } from './autonomy-limits'
+import type { AgentsConfig } from '../../config'
+import type { AgentDirectory } from '../../definition'
+import type { AgentsDatabase } from '../../internal/database'
+import { agentRuns } from '../../schema'
+import { auditedTools, type ToolAuditDeps } from '../audit'
+import { tenantAutonomyFor } from '../autonomy-limits'
 
 /**
  * A run's admission: before the first turn the loop's tools are refused above the lower of the

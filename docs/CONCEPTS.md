@@ -4920,9 +4920,15 @@ conformance suite per contract proves the kit's parts keep their rules.** The gu
 - **Three tiers.** Every module the kit exports from is `public` (an app, its domains and its
   plugins may import it), `kit-internal` (only another part of the kit may) or `private`. A domain
   or a plugin is held to the declared plugin entries (`docs/plugin-api.md`): the boundary check
-  (§20) and `pnpm plugin check` (§16) fail anything else, naming the entry to import instead. The
-  rest of an app's code is not checked; a kit-internal or private name it imports carries no
-  promise.
+  (§20) and `pnpm plugin check` (§16) fail anything else, naming the entry to import instead. An
+  import of a kit-internal module (a path with `internal/`) from any of the app's own code, a
+  domain or a plugin is a warning from both: it carries no promise. A private module is not
+  exported at all.
+- **What is public.** The measured used set (what the scaffold, the example domains, the
+  reference plugin and the published plugins import) plus a short deliberate list, each with a
+  reason (the route contracts, the app's telemetry seam, a domain's SQL supplements, the kit-ui
+  modules the SDK's UI entries re-export); everything
+  else is kit-internal. Promoting a module later is free; taking one back is a removal.
 - **The promise, from 1.0.0.** A public name stays for the major. The kit keeps a ledger of its
   public exports (name, kind, signature hash) in its own repository, and every release is checked
   against the last one: a changed shape is declared `compatible` or `breaking` in the release
@@ -4958,7 +4964,9 @@ conformance suite per contract proves the kit's parts keep their rules.** The gu
   roles and unit-hooks suites prove what the kit's own code relies on.
 
 **Known gaps:** an app cannot read a module's tier (the lists and the ledger are the kit
-repository's); only domains and plugins are checked for what they import; the upgrader does not
+repository's, though a path with `internal/` names a kit-internal one); only domains and plugins
+are held to the declared entries, the rest of an app's code is warned only for a kit-internal
+import; the upgrader does not
 scan an app for the changed or deprecated exports it calls; a compatible change is declared, not
 proved; a changed plugin hash only warns; the platform suites run on binding fakes, not real
 Cloudflare services; the route suites use the kit's default member cells and have no contract for

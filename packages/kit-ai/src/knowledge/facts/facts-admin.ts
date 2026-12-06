@@ -31,7 +31,7 @@ import type {
 } from '@rocketflare/kit-contracts/ai/knowledge-facts'
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import { recordActivityAs } from '@rocketflare/kit-core/activity/activity'
-import { hasFeature } from '@rocketflare/kit-core/features/flags'
+import { hasFeature } from '@rocketflare/kit-core/features/internal/flags'
 import { NotFoundError } from '@rocketflare/kit-core/http/errors'
 import { pageWindow } from '@rocketflare/kit-core/http/pagination'
 import type { Defer } from '@rocketflare/kit-core/http/route-helpers'

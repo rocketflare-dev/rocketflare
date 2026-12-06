@@ -606,3 +606,47 @@ describe('ids', () => {
     expect(unitIdProblem('Sales')).not.toBeNull()
   })
 })
+
+describe('kit-internal imports', () => {
+  const internalWarns = (f: UnitFinding[]) =>
+    f.filter(x => x.kind === 'kit-internal-import').map(x => `${x.severity} ${x.unit} ${x.file}`)
+
+  it('warns the app’s own code, a test included, and never fails it', () => {
+    const files = twoDomains("import { onLeave } from '@/hr/public'")
+    files['apps/web/src/api/routes/x.ts'] =
+      "import { flags } from '@rocketflare/kit-core/features/internal/flags'\nexport {}\n"
+    files['apps/web/tests/api/x.test.ts'] =
+      "import { a } from '@rocketflare/kit-agents/runtime/internal/replay'\nexport {}\n"
+    files['apps/web/src/api/routes/y.ts'] =
+      "import { members } from '@rocketflare/kit-core/org/members'\nexport {}\n"
+    const found = unitFindings(repo(files))
+    expect(fails(found)).toEqual([])
+    expect(internalWarns(found)).toEqual([
+      'warn app apps/web/src/api/routes/x.ts',
+      'warn app apps/web/tests/api/x.test.ts',
+    ])
+  })
+
+  it('warns a plugin, and a domain through a declared entry; the domain rule still fails the rest', () => {
+    const files = twoDomains(
+      "import { onLeave } from '@/hr/public'\n" +
+        "import { x } from '@rocketflare/kit-contracts/ai/internal/decisions'\n" +
+        "import { y } from '@rocketflare/kit-core/features/internal/flags'"
+    )
+    files['apps/web/src/plugins/orders/index.ts'] =
+      "import { z } from '@rocketflare/kit-ui/navigation/internal/nav-config'\nexport const ordersServer = {}\n"
+    const found = unitFindings(repo(files))
+    expect(internalWarns(found)).toEqual([
+      'warn orders apps/web/src/plugins/orders/index.ts',
+      'warn sales apps/web/src/sales/server/routes.ts',
+    ])
+    expect(fails(found)).toEqual(['kit-import'])
+  })
+
+  it('skips the kit repository’s own white-box tests', () => {
+    const files = twoDomains("import { onLeave } from '@/hr/public'")
+    files['apps/web/tests/kit-only/x.test.ts'] =
+      "import { a } from '@rocketflare/kit-agents/runtime/internal/replay'\nexport {}\n"
+    expect(internalWarns(unitFindings(repo(files)))).toEqual([])
+  })
+})

@@ -72,7 +72,7 @@ move the work into kit-ui (`packages/kit-ui/src/hooks/`, `components/` or `displ
   `--update`, and check the result holds no line that neither parent had.
 - The conformance rule runs with it: a contract a sealed caller depends on
   (`scripts/lib/kit-conformance-contracts.mjs`) has a suite marked `conformance('<id>', …)`
-  (`@testkit/conformance`), or a line in `scripts/kit-conformance-baseline.txt`, which only
+  (the test kit's private `conformance/index.ts`), or a line in `scripts/kit-conformance-baseline.txt`, which only
   shrinks. A new contract arrives with its suite; correct a declaration's callers or status from
   what the rule prints, never to silence it (`CONTRIBUTING.md`, "Conformance"). A route contract
   (`route:<area>`, `offers: ./routes/<area>`) is covered only when its suite imports every route

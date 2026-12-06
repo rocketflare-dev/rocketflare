@@ -27,7 +27,7 @@ import {
   entityTypeIssues,
   knowledgeEntityTypes,
 } from '../../src/knowledge/facts/internal/registry'
-import { registrationTableIssues, resolverFor } from '../../src/knowledge/facts/resolve'
+import { registrationTableIssues, resolverFor } from '../../src/knowledge/facts/internal/resolve'
 import type { EntityTypeRegistration } from '../../src/knowledge/facts/types'
 import { valueRefOf } from '../../src/knowledge/facts/values'
 

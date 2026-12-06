@@ -92,7 +92,7 @@ describe('the hooks and event-subscriber path', () => {
         import('../../src/identity/idp/internal/idp-tenancy'),
         import('../../src/identity/admission'),
         import('../../src/org/tenant-admin'),
-        import('@rocketflare/kit-agents/runs/triggers'),
+        import('@rocketflare/kit-agents/runs/internal/triggers'),
         import('../../src/identity/sign-in/oauth-sign-in'),
         import('../../src/identity/sign-in/magic-link-sign-in'),
         import('../../src/identity/sign-in/dev-login'),

@@ -63,7 +63,6 @@ import type { AiKnowledgeDatabase } from '../../internal/database'
 import { normaliseName } from '../entities'
 import { restoredStateSql } from '../facts-sql'
 import { loadJudged, moveJudgements } from '../judgements'
-import { resolverFor, rowSearchFor } from '../resolve'
 import { decideFactState, type HeldFact } from '../state'
 import { factCompareKey } from '../values'
 import {
@@ -78,6 +77,7 @@ import {
 } from './facts-read'
 import { nudgeKnowledgeChange, reviewersOfEntity, reviewersOfFacts } from './notify'
 import { type EntityTypeUnit, knowledgeEntityType } from './registry'
+import { resolverFor, rowSearchFor } from './resolve'
 
 const ANSWERABLE: readonly FactState[] = ['accepted', 'unconfirmed', 'conflicting']
 

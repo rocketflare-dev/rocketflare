@@ -17,7 +17,7 @@ import {
   isEventName,
   KIT_EVENT_SOURCE_ID,
   type PluginEventName,
-} from '../../src/events/registry'
+} from '../../src/events/internal/registry'
 
 type KitSource = { id: 'kit'; label: string; events: typeof KIT_EVENTS }
 type Before = EventNameOf<(typeof SHARED_UNITS)[number] | KitSource>

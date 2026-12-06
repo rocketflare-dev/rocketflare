@@ -15,13 +15,13 @@
  *
  * It reads `AuthContext.features` — the same array `cubesFor` and `listTemplates` read — so there is
  * exactly one answer to "is this feature on for this request", and never the CASL ability, whose
- * `manage all` would hand the dark surface to every global admin. See `features/flags.ts`.
+ * `manage all` would hand the dark surface to every global admin. See `features/internal/flags.ts`.
  */
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import type { FeatureName } from '@rocketflare/kit-contracts/registry/features'
 import { createMiddleware } from 'hono/factory'
-import { hasFeature } from '../../features/flags'
 import { availableInEnvironment } from '../../features/internal/features'
+import { hasFeature } from '../../features/internal/flags'
 import { deploymentFeatures } from '../../features/internal/resolve'
 import { NotFoundError } from '../errors'
 import type { AppContext, AppEnv } from '../types'
@@ -31,7 +31,7 @@ import { noTenantError } from './internal/permissions'
 export function requireFeature(feature: FeatureName) {
   return createMiddleware<AppEnv>(async (c, next) => {
     // The features ARRAY, never the ability: `manage all` satisfies a `Feature:` subject and would
-    // hand every global admin the dark surface. See `features/flags.ts`.
+    // hand every global admin the dark surface. See `features/internal/flags.ts`.
     const auth = c.get('auth')
     if (auth && !auth.tenantId && shippedHere(c, feature)) throw noTenantError(auth)
     if (!hasFeature({ features: auth?.features ?? [] }, feature)) {
