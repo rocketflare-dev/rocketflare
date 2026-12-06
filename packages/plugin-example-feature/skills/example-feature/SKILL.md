@@ -89,7 +89,7 @@ Most plugins start as a copy of this one, so two shapes are worth copying exactl
   imports no scaffold file (`pnpm plugin check` fails one that does); the scaffold reaches the
   engine through `entries` (`public.ts`, `ui/public.ts`, the shared contracts), and only the
   assembly imports the engine's units. After moving files, run
-  `pnpm plugin export <id> --in-place` (it records `scaffold.hashes`), then `pnpm plugin check`:
+  `pnpm plugin export <id> --in-place`, then `pnpm plugin check`:
   every `shape:` warning names the file and the fix. A plugin with no sort gets one `unsorted`
   warning; none of them changes the exit code.
 

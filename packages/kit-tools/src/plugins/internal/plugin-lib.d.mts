@@ -287,6 +287,9 @@ export function checkRequirements(input: {
   installedPlugins?: ReadonlyArray<{ id: string; version?: string | null }>
 }): string[]
 /** The `kit` range a manifest or surface declares (`">=1.0.0 <2"`), or null. */
+/** `<repo|path>[@ref]` → `{ target, ref }`; a branch with a `/` is a ref. */
+export function splitRef(spec: string): { target: string; ref: string | null }
+
 export function kitRangeOf(m: { kit?: unknown } | null | undefined): string | null
 /** Why `range` is not a kit range this kit reads, or null. */
 export function kitRangeProblem(range: unknown): string | null

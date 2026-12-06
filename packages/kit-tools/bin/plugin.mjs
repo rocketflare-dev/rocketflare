@@ -79,6 +79,7 @@ import {
   renderDiagnostic,
   renderList,
   repoDisplayName,
+  splitRef,
   stringConstants,
   tableClashes,
   toolProblems,
@@ -240,9 +241,6 @@ export const USAGE = `usage: node packages/kit-tools/bin/plugin.mjs <command> [o
                           collisions with others and the host's own; every plugin is still read,
                           and the last line counts the other plugins with findings.
                           add --apply and upgrade --apply run it last, over the whole tree
-    --source              also as the plugin's SOURCE (its repository's host, or authored here):
-                          warn when scaffold.hashes no longer match the scaffold files (re-export
-                          before a release). Never in an app, where a differing file is its edit
     --no-typecheck        skip each plugin package's own typecheck (its package.json \`typecheck\`
                           script), which check otherwise runs after comparing its imports by name
 
@@ -318,7 +316,6 @@ export function parseArgs(argv) {
     else if (a === '--available') args.available = true
     else if (a === '--in-place') args.inPlace = true
     else if (a === '--check') args.check = true
-    else if (a === '--source') args.source = true
     else if (a === '--no-typecheck') args.typecheck = false
     else if (a.startsWith('-')) return { error: `unknown option '${a}'` }
     else if (!args.command) args.command = a
@@ -446,17 +443,6 @@ const findSurface = (host, id) => {
 // ---------------------------------------------------------------- the source
 
 const pluginMirrorDir = repo => mirrorDirFor(repo, abs(WORK_DIR))
-
-/** `<repo|path>[@ref]`, without mistaking the `@` of `git@github.com:…` for a ref. */
-export function splitRef(spec) {
-  if (existsSync(spec)) return { target: spec, ref: null }
-  const at = spec.lastIndexOf('@')
-  const tail = spec.slice(at + 1)
-  if (at > 0 && !tail.includes('/') && !tail.includes(':')) {
-    return { target: spec.slice(0, at), ref: tail }
-  }
-  return { target: spec, ref: null }
-}
 
 const IGNORED_DIRS = new Set(['.git', 'node_modules', 'dist', '.wrangler', '.upgrade'])
 
@@ -1864,10 +1850,6 @@ function main(argv) {
   }
   if (args.rehearse && args.command !== 'upgrade') {
     warn('error: --rehearse is an option of upgrade only (a rehearsal)', '', USAGE)
-    return 2
-  }
-  if (args.source && args.command !== 'check') {
-    warn('error: --source is an option of check only', '', USAGE)
     return 2
   }
   // Two commands writing one checkout at once are refused; a plan writes nothing and takes none.

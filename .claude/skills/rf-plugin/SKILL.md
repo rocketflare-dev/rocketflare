@@ -315,10 +315,7 @@ Re-export after any change to what the plugin imports; export also turns an old 
 a range and drops the `hashes` older releases recorded. `plugin check` re-derives `uses` from the
 source and compares each name with this kit's ledger: a name the kit lacks fails, an import
 outside the kit's plugin entries warns, and a kit outside the range warns. Then it runs the
-package's own `typecheck` script, the proof that it builds (`--no-typecheck` skips it). Before a release of a sorted plugin, run `pnpm plugin check
---source`: it warns when `scaffold.hashes` no longer match the scaffold files (a test or a doc
-edited after the last export) — re-export, then release. Never pass `--source` in an app: there a
-changed scaffold file is the app's own edit.
+package's own `typecheck` script, the proof that it builds (`--no-typecheck` skips it).
 
 **Put a sorted plugin together from its scaffold.** The engine imports no route, page or nav:
 the scaffold's `apps/web/src/plugins/<id>/server.ts` calls `withRoutes(engine, { mounts,

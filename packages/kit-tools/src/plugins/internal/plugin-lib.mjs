@@ -1486,6 +1486,24 @@ export function checkRequirements({ requires = {}, presentSurfaces = [], install
 }
 
 /**
+ * `<repo|path>[@ref]` → `{ target, ref }`. The ref is what follows the last `@`, a branch with a
+ * `/` in it included (`…/plugins.git@kit/c1-followups`), unless that `@` is not a ref's: the
+ * `git@` of `git@github.com:org/repo.git` (what follows holds a `:`, which no ref may), or the
+ * userinfo of `https://token@github.com/…` (what precedes it is a scheme and a user, no path).
+ * An existing local path is never split.
+ */
+export function splitRef(spec) {
+  if (fs.existsSync(spec)) return { target: spec, ref: null }
+  const at = spec.lastIndexOf('@')
+  if (at <= 0) return { target: spec, ref: null }
+  const head = spec.slice(0, at)
+  const tail = spec.slice(at + 1)
+  const userinfo = /^[a-z][a-z0-9+.-]*:\/\/[^/]*$/i.test(head)
+  if (tail === '' || tail.includes(':') || userinfo) return { target: spec, ref: null }
+  return { target: head, ref: tail }
+}
+
+/**
  * The kit releases a plugin says it builds on: the top-level `kit` of its `plugin.json`, an npm
  * range (`">=1.0.0 <2"`), from a manifest or from a surface record. Null when it declares none.
  */

@@ -51,6 +51,7 @@ import {
   revertCoreEdits,
   SUPPORTED_PLUGIN_BINDING_TYPES,
   skillDirProblem,
+  splitRef,
   surfaceDirectories,
   tableClashes,
   tupleEntries,
@@ -1069,5 +1070,24 @@ describe('the audit', () => {
     // meaning "this exits 0".
     expect(Array.isArray(json.warnings)).toBe(true)
     if (subject) expect(json.plugins.map(p => p.id)).toContain(subject)
+  })
+})
+
+describe('splitRef', () => {
+  const repo = 'https://github.com/org/plugins.git'
+  it('reads a tag, a sha and a branch with a slash as the ref', () => {
+    expect(splitRef(`${repo}@analytics-v4.0.0`)).toEqual({ target: repo, ref: 'analytics-v4.0.0' })
+    expect(splitRef(`${repo}@34dadbf9a3d2`)).toEqual({ target: repo, ref: '34dadbf9a3d2' })
+    expect(splitRef(`${repo}@kit/c1-followups`)).toEqual({ target: repo, ref: 'kit/c1-followups' })
+  })
+  it('never takes the git@ of an scp address or the userinfo of a URL for a ref', () => {
+    const scp = 'git@github.com:org/plugins.git'
+    expect(splitRef(scp)).toEqual({ target: scp, ref: null })
+    expect(splitRef(`${scp}@kit/x`)).toEqual({ target: scp, ref: 'kit/x' })
+    const token = 'https://token@github.com/org/plugins.git'
+    expect(splitRef(token)).toEqual({ target: token, ref: null })
+    expect(splitRef(`${token}@main`)).toEqual({ target: token, ref: 'main' })
+    expect(splitRef(repo)).toEqual({ target: repo, ref: null })
+    expect(splitRef(`${repo}@`)).toEqual({ target: `${repo}@`, ref: null })
   })
 })

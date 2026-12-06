@@ -7,7 +7,7 @@
  *
  *   "scaffold": { "files": [glob…], "tests": [glob…],
  *                 "assembly": { "server": file, "ui": file, "cli": file },
- *                 "mounts": { "server": file, "ui": file }, "hashes": { file: sha256 } },
+ *                 "mounts": { "server": file, "ui": file } },
  *   "entries":  { "server": file, "ui": file, "contracts": file, "cli": file }
  *
  * Each entry is one file or a list of files (`"ui": ["…/ui/public.ts", "…/ui/charts.ts"]`): a
@@ -27,8 +27,6 @@
  *   index its lazy pages and nav from `mounts.ui`. Both are scaffold files. A plugin of this shape
  *   loads as before, with one `no-assembly` warning naming the assembly files to create.
  * - `entries` are what a scaffold file may import from the engine.
- * - `scaffold.hashes` is DERIVED (`pnpm plugin export`): the SHA-256 of each scaffold file as
- *   released, so moving the scaffold into an app later can tell an app's edit from the release.
  *
  * `pluginManifestProblems` fails a key of the wrong TYPE, like any other field; everything else
  * here is a WARNING under `<id>:shape:<kind>:<file>`, since a released plugin cannot satisfy a
@@ -62,7 +60,6 @@
  * Pure apart from the parser, which `./surface.mjs` loads on first use.
  */
 
-import { createHash } from 'node:crypto'
 import { globToRegExp } from '../upgrade/internal/upgrade-lib.mjs'
 import {
   importSpecifiers,
@@ -85,7 +82,7 @@ export const SORT_KINDS = Object.freeze([
   'entry',
 ])
 
-export const SCAFFOLD_KEYS = Object.freeze(['files', 'tests', 'assembly', 'mounts', 'hashes'])
+export const SCAFFOLD_KEYS = Object.freeze(['files', 'tests', 'assembly', 'mounts'])
 export const MOUNT_KEYS = Object.freeze(['server', 'ui'])
 /** The halves an assembly file may put together, each the file one barrel line imports. */
 export const ASSEMBLY_KEYS = Object.freeze(['server', 'ui', 'cli'])
@@ -156,18 +153,6 @@ export function sortManifestProblems(m) {
             'scaffold.mounts',
             'declares scaffold.mounts as other than { "server"?: "<file>", "ui"?: "<file>" }',
             'name the one file the ServerPlugin index imports its routers from, and the one the UiPlugin index imports its pages and nav from'
-          )
-        }
-      }
-      if (s.hashes !== undefined) {
-        const valid =
-          isObj(s.hashes) &&
-          Object.values(s.hashes).every(h => typeof h === 'string' && /^[0-9a-f]{64}$/.test(h))
-        if (!valid) {
-          bad(
-            'scaffold.hashes',
-            'declares scaffold.hashes as other than { "<file>": "<sha256 hex>" }',
-            'delete it and re-run `pnpm plugin export` — derived, never hand-written'
           )
         }
       }
@@ -1161,28 +1146,3 @@ export function requestedPaths(text, file = 'x.test.ts') {
 /** Whether `path` is under the mount `prefix`: the prefix itself, or below it. */
 export const underMount = (path, prefix) =>
   path === prefix || path.startsWith(`${prefix}/`) || path.startsWith(`${prefix}?`)
-
-/**
- * `scaffold.hashes`: every scaffold file of the plugin → the SHA-256 of its content, sorted by
- * path. `read(file)` returns a Buffer or string. Null for a manifest with no `scaffold`.
- */
-export function scaffoldHashes(manifest, files, read) {
-  if (!isObj(manifest?.scaffold)) return null
-  const sortClass = classify(manifest, files)
-  const out = {}
-  for (const file of [...files].sort()) {
-    if (sortClass.get(file) !== 'scaffold') continue
-    out[file] = createHash('sha256').update(read(file)).digest('hex')
-  }
-  return out
-}
-
-/**
- * The manifest with `scaffold.hashes` replaced by `hashes` (kept last inside `scaffold`), every
- * other key and its order untouched. Returns the manifest itself when it declares no scaffold.
- */
-export function withScaffoldHashes(manifest, hashes) {
-  if (!isObj(manifest?.scaffold) || hashes === null) return manifest
-  const { hashes: _stale, ...rest } = manifest.scaffold
-  return { ...manifest, scaffold: { ...rest, hashes } }
-}
