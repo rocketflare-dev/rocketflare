@@ -156,7 +156,10 @@ describe('the driver conformance suite (tests/driver/)', () => {
     const manifestPath = path.join(REPO, '.rocketflare.json')
     if (!existsSync(manifestPath)) return
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as { kitOnly?: string[] }
-    const shipped = ['apps/web/tests/driver/driver.test.ts', 'apps/web/tests/driver/implementation.ts']
+    const shipped = [
+      'apps/web/tests/driver/driver.test.ts',
+      'apps/web/tests/driver/implementation.ts',
+    ]
     for (const glob of manifest.kitOnly ?? []) {
       const prefix = glob.replace(/\*.*$/, '')
       for (const file of shipped) expect(file.startsWith(prefix), `${glob}: ${file}`).toBe(false)

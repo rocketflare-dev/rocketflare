@@ -493,7 +493,8 @@ export function classifyPath(relPath, ctx) {
     return {
       class: 'skipped-app-owned',
       translate: false,
-      reason: "app-owned — the app's assembly or its list of its own domains; the kit never writes it",
+      reason:
+        "app-owned — the app's assembly or its list of its own domains; the kit never writes it",
     }
   }
   const surface = manifest.surfaces.find(s => matchesAny(relPath, s.paths))

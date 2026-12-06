@@ -37,10 +37,12 @@ function rulesOverKitOnly(
   kitOnly: readonly string[]
 ): string[] {
   return rules.flatMap(rule =>
-    rule.paths.filter(glob => {
-      const matched = files.filter(f => matchesAny(f, [glob]))
-      return matched.length > 0 && matched.every(f => matchesAny(f, kitOnly as string[]))
-    }).map(glob => `${rule.id}: ${glob}`)
+    rule.paths
+      .filter(glob => {
+        const matched = files.filter(f => matchesAny(f, [glob]))
+        return matched.length > 0 && matched.every(f => matchesAny(f, kitOnly as string[]))
+      })
+      .map(glob => `${rule.id}: ${glob}`)
   )
 }
 

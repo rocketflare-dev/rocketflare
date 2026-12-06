@@ -28,7 +28,8 @@ import {
 import { createKitCoreUnit } from '@rocketflare/kit-core/unit'
 import { type CoreUnit, KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import type { Hono } from 'hono'
-import { type RolesImplementation, describeRoles } from '../../src/conformance/roles'
+import { createApp } from '@/api/index'
+import { describeRoles, type RolesImplementation } from '../../src/conformance/roles'
 import {
   createTestSession,
   createTestTenant,
@@ -40,7 +41,6 @@ import { createTestEnv } from '../../src/fixtures/bindings'
 import { setupTestDatabase } from '../../src/fixtures/db'
 import { testHost } from '../../src/fixtures/entry-points'
 import { request } from '../../src/fixtures/request'
-import { createApp } from '@/api/index'
 
 /**
  * The checkout's units with kit-core's rebuilt from `matrix`, as an app's `src/kit.ts` would

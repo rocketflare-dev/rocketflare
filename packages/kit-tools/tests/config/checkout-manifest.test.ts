@@ -20,6 +20,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync }
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { RESERVED_PLUGIN_IDS } from '@rocketflare/kit-testkit/fixtures/plugins'
+import { describe, expect, it } from 'vitest'
 import { planTests } from '../../src/gate/internal/test-plan.mjs'
 import { recipeProblems } from '../../src/plugins/internal/examples-lib.mjs'
 import { readManifest } from '../../src/repository/internal/manifest.mjs'
@@ -34,7 +35,6 @@ import {
   kitOnlyGlobs,
   matchesAny,
 } from '../../src/upgrade/internal/upgrade-lib.mjs'
-import { describe, expect, it } from 'vitest'
 
 /** The checkout's committed manifest; its shape is the lib's contract. */
 const committed = JSON.parse(

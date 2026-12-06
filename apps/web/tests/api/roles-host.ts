@@ -35,7 +35,11 @@ export function rolesImplementation(name: string): RolesImplementation {
         return { userId: user.id, role, headers }
       },
       send: ({ method, path, headers, json }) =>
-        request(path, { method, ...(headers && { headers }) }, { env, ...(json !== undefined && { json }) }),
+        request(
+          path,
+          { method, ...(headers && { headers }) },
+          { env, ...(json !== undefined && { json }) }
+        ),
     },
   }
 }
