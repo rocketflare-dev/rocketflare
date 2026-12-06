@@ -41,13 +41,15 @@ import { placeSkill } from './next-skill.mjs'
 import { publicFormsOf } from './public-forms.mjs'
 import { writeState } from './state.mjs'
 
-export const USAGE = `usage: node scripts/replant.mjs next <worktree> [--json] [--kind <kind|group>] [--id <id>]
+export const USAGE = `usage: node scripts/replant.mjs next <worktree> [--json] [--kind <kind|group>] [--id <id> [--reopen]]
 
 The item loop's next step: one item, with what it needs, marked doing. A deterministic step not run
 yet comes first. An item already doing is shown again with its uncommitted diff.
 
   --kind <k>   the first open item of this kind or group (${['phase', 'carry', 'scaffold', 'sealed', 'import', 'test', 'guidance', 'main', 'other', 'database'].join(', ')})
   --id <id>    this item (also one deferred or waiting on the owner: it is taken back)
+  --reopen     with --id, a done item taken back for a follow-up fix (uncommitted changes
+               included): \`done\` closes it again in a commit of its own, with its trailer
   --json       the item as JSON
 
 Close it with \`done\`; \`status\` lists every item.`
@@ -453,7 +455,7 @@ async function render(state, wt, item, ctx) {
 }
 
 export async function main(argv, io = consoleIo()) {
-  const parsed = parseArgs(argv, { values: ['kind', 'id'], flags: ['json'] })
+  const parsed = parseArgs(argv, { values: ['kind', 'id'], flags: ['json', 'reopen'] })
   if (parsed.error) {
     io.warn(`replant next: ${parsed.error}\n\n${USAGE}`)
     return EXIT.usage
@@ -517,8 +519,17 @@ export async function main(argv, io = consoleIo()) {
       return EXIT.refused
     }
     if (item.state === 'done') {
-      io.warn(`replant next: ${item.id} is done in ${item.commit?.slice(0, 12)}`)
-      return EXIT.refused
+      if (!parsed.flags.reopen) {
+        io.warn(
+          `replant next: ${item.id} is done in ${item.commit?.slice(0, 12)}; a follow-up fix to it: \`next --id ${item.id} --reopen\``
+        )
+        return EXIT.refused
+      }
+      // A follow-up fix: the item is taken back, its earlier commit kept in its history, and
+      // `done` closes it again in a commit of its own.
+      item.reopened = [...(item.reopened ?? []), item.commit].filter(Boolean)
+      item.state = 'todo'
+      delete item.commit
     }
     if (doing && doing.id !== item.id) {
       if (dirty.length) {

@@ -631,6 +631,35 @@ describe('replant next: resume', () => {
   })
 })
 
+describe('replant next --id --reopen', () => {
+  it('takes a done item back for a follow-up fix, and done closes it again in a commit of its own', async () => {
+    const w = world()
+    await run(next, [w.wt, '--json'])
+    write(w.wt, 'apps/web/wrangler.toml', 'X = "app"\n')
+    const closed = await run(done, [w.wt, 'carry:tomls:conflict:X', '--note', "kept the app's X"])
+    expect(closed.code, closed.out).toBe(0)
+    const first = w.stateOf().items.find((i: Item) => i.id === 'carry:tomls:conflict:X').commit
+    // The follow-up, made before taking the item back: a change that belongs to no open item.
+    write(w.wt, 'apps/web/wrangler.toml', 'X = "app" # the app\'s, kept\n')
+    const plain = await run(next, [w.wt, '--id', 'carry:tomls:conflict:X'])
+    expect(plain.code).toBe(1)
+    expect(plain.out).toContain('--id carry:tomls:conflict:X --reopen')
+    const reopened = await run(next, [w.wt, '--id', 'carry:tomls:conflict:X', '--reopen'])
+    expect(reopened.code, reopened.out).toBe(0)
+    const item = w.stateOf().items.find((i: Item) => i.id === 'carry:tomls:conflict:X')
+    expect(item.state).toBe('doing')
+    expect(item.reopened).toEqual([first])
+    const again = await run(done, [w.wt, 'carry:tomls:conflict:X', '--note', 'the comment kept'])
+    expect(again.code, again.out).toBe(0)
+    const after = w.stateOf().items.find((i: Item) => i.id === 'carry:tomls:conflict:X')
+    expect(after.state).toBe('done')
+    expect(after.commit).not.toBe(first)
+    expect(git(w.wt, 'log', '-1', '--format=%(trailers:key=Replant-Item,valueonly)').trim()).toBe(
+      'carry:tomls:conflict:X'
+    )
+  })
+})
+
 describe('replant next --id', () => {
   it('takes another item while the doing one has nothing uncommitted, and refuses once it has', async () => {
     const w = world()

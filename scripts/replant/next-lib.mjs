@@ -315,6 +315,8 @@ export function loadLoop(wtPath, { intake: doIntake = true } = {}) {
   for (const [id, h] of Object.entries(loopHistory(wt, head ?? 'HEAD'))) {
     const item = state.items.find(i => i.id === id)
     if (!item) continue
+    // A done item taken back (`next --reopen`): its earlier commit no longer closes it.
+    if (item.reopened?.includes(h.commit)) continue
     if (item.state !== h.state || item.commit !== h.commit) {
       Object.assign(item, h)
       changed = true
