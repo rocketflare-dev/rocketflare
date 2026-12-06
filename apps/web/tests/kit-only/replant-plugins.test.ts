@@ -647,6 +647,32 @@ describe('replant plugins', () => {
     expect(snapshot(copyRoot)).toBe(before)
     expect(existsSync(path.join(copyRoot, '.upgrade'))).toBe(false)
   })
+  it('runs plugin check only once every carried package is installed', () => {
+    // The worktree installed before the plugins: a converted package's dependencies are not
+    // linked yet, and plugin check would report every import of it as TS2307.
+    mkdirSync(path.join(wt, 'node_modules'), { recursive: true })
+    const pkg = 'packages/plugin-notes/package.json'
+    write(
+      wt,
+      pkg,
+      '{ "name": "@rocketflare/plugin-notes", "dependencies": { "@rocketflare/kit-sdk": "workspace:*" } }\n'
+    )
+    try {
+      const before = replant(['plugins', wt, '--check', '--plugin-source', plugins.dir])
+      expect(before.code, before.out).toBe(0)
+      expect(before.out).toContain('The checks did not run')
+      expect(before.out).toContain('@rocketflare/kit-sdk (packages/plugin-notes)')
+      expect(before.out).not.toContain('plugin check: passes')
+      write(wt, 'packages/plugin-notes/node_modules/@rocketflare/kit-sdk/package.json', '{}\n')
+      const after = replant(['plugins', wt, '--check', '--plugin-source', plugins.dir])
+      expect(after.out).toContain('plugin check: passes')
+    } finally {
+      rmSync(path.join(wt, 'node_modules'), { recursive: true, force: true })
+      rmSync(path.join(wt, 'packages/plugin-notes/node_modules'), { recursive: true, force: true })
+      git(wt, 'checkout', '--', '.')
+      git(wt, 'clean', '-fdq', '--', 'packages')
+    }
+  })
 })
 
 describe('the plugin step’s rules', () => {

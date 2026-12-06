@@ -18,6 +18,8 @@
  *
  * Kit repository only (`kitOnly`).
  */
+import { existsSync, readFileSync } from 'node:fs'
+import path from 'node:path'
 import {
   BARREL_KINDS,
   BARRELS,
@@ -266,4 +268,33 @@ export function settleRewriteItems(items, placed, left) {
     })
   }
   return { items: out, dropped }
+}
+
+/**
+ * The dependencies of the plugin packages `ids` (`packages/plugin-<id>/package.json`,
+ * `dependencies` and `devDependencies`) that the worktree has not linked into the package's
+ * `node_modules`, as `<dep> (packages/plugin-<id>)`. A package `plugin add` or `plugin convert`
+ * just wrote has none linked until `pnpm install` runs.
+ * @param {string} wt
+ * @param {readonly string[]} ids
+ */
+export function packageInstallGaps(wt, ids) {
+  const missing = []
+  for (const id of ids) {
+    const dir = `packages/plugin-${id}`
+    const file = path.join(wt, dir, 'package.json')
+    if (!existsSync(file)) continue
+    let json
+    try {
+      json = JSON.parse(readFileSync(file, 'utf8'))
+    } catch {
+      continue
+    }
+    for (const dep of Object.keys({ ...json.dependencies, ...json.devDependencies })) {
+      if (!existsSync(path.join(wt, dir, 'node_modules', dep, 'package.json'))) {
+        missing.push(`${dep} (${dir})`)
+      }
+    }
+  }
+  return missing
 }

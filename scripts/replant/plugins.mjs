@@ -67,6 +67,7 @@ import {
   checkByPlugin,
   divergence,
   FORMATTED_FILE,
+  packageInstallGaps,
   packageRelease,
   pluginFileBytes,
   pluginItemId,
@@ -1067,12 +1068,19 @@ function jsonPlan(plan) {
 
 /**
  * Whether the worktree is installed with every dependency the carried plugins declare: `{ ok,
- * missing }`. The checks need it (the egress check and the generator import the plugins' code).
+ * missing }`, each carried plugin package's own included. The checks need it (the egress check,
+ * the typecheck and the generator import the plugins' code).
  */
 function installState(wt, plan) {
   if (!existsSync(path.join(wt, 'node_modules')))
     return { ok: false, missing: ['the worktree has no node_modules'] }
-  const missing = []
+  // A plugin package just added or converted is a new workspace package: until `pnpm install`
+  // links its dependencies (the kit's packages among them), `plugin check`'s typecheck reports
+  // every import of it as TS2307.
+  const missing = packageInstallGaps(
+    wt,
+    plan.plugins.filter(p => p.mode !== 'kit' && !p.unresolved).map(p => p.id)
+  )
   for (const p of plan.plugins) {
     if (p.mode !== 'convert') continue
     for (const [dir, deps] of Object.entries(p.manifest?.dependencies ?? {})) {

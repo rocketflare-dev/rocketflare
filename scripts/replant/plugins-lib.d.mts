@@ -59,3 +59,5 @@ export function settleRewriteItems<
   placed: readonly { from: string; to?: string | null }[],
   left: readonly { file?: string; line?: number }[]
 ): { items: T[]; dropped: string[] }
+/** The plugin packages' dependencies the worktree has not linked (`<dep> (packages/plugin-<id>)`). */
+export function packageInstallGaps(wt: string, ids: readonly string[]): string[]
