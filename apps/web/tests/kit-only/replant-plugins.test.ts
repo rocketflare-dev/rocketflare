@@ -33,7 +33,9 @@ import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { importGoneReason, observeImports } from '../../../../scripts/replant/auto-close.mjs'
 import {
+  copyRepoKeys,
   itemId,
+  localRemoteDir,
   pluginOrigin,
   remoteKeysOf,
   repoKey,
@@ -763,6 +765,36 @@ describe('the plugin step’s rules', () => {
     expect(pluginOrigin({ id: 'notes', source: { repo: '.' } }, opts)).toBe('app')
     expect(pluginOrigin({ id: 'notes' }, opts)).toBe('app')
     expect(pluginOrigin({ id: 'a', source: { repo: PLUGINS_URL } }, opts)).toBe('external')
+  })
+
+  it('reads the app’s own plugins through a scratch clone whose origin is a local path', () => {
+    // The scratch clone's origin is the copy's checkout; that checkout's origin is the copy's
+    // repository, which the app's own plugins record.
+    const remotes: Record<string, string> = {
+      '/work/scratch': 'origin\t/work/copy (fetch)\norigin\t/work/copy (push)\n',
+      '/work/copy': 'origin\tgit@github.com:acme/desk.git (fetch)\n',
+    }
+    const keys = copyRepoKeys('/work/scratch', d => remotes[d] ?? null)
+    expect(keys).toContain(repoKey('https://github.com/acme/desk'))
+    const opts = { kitRepo: null, pinPluginIds: new Set<string>(), copyRepos: keys }
+    expect(
+      pluginOrigin({ id: 'crm', source: { repo: 'https://github.com/acme/desk.git' } }, opts)
+    ).toBe('app')
+    // Before: only the local path, and every own plugin read as published.
+    expect(
+      pluginOrigin(
+        { id: 'crm', source: { repo: 'https://github.com/acme/desk.git' } },
+        { ...opts, copyRepos: remoteKeysOf(remotes['/work/scratch']) }
+      )
+    ).toBe('external')
+    expect(localRemoteDir('file:///work/copy', '/x')).toBe('/work/copy')
+    expect(localRemoteDir('../copy', '/work/scratch')).toBe('/work/scratch/../copy')
+    expect(localRemoteDir('https://github.com/acme/desk.git', '/x')).toBeNull()
+    expect(localRemoteDir('git@github.com:acme/desk.git', '/x')).toBeNull()
+    // A cycle of local remotes ends.
+    expect(
+      copyRepoKeys('/a', d => (d === '/a' ? 'o\t/b (fetch)\n' : 'o\t/a (fetch)\n')).sort()
+    ).toEqual(['/a', '/b'])
   })
 
   it('takes the newest package release whose kit range admits the release', () => {

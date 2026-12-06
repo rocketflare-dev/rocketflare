@@ -31,6 +31,7 @@ import { createFilePatch } from '../../packages/kit-tools/src/upgrade/unified-di
 import {
   CLASSES,
   carryOf,
+  copyRepoKeys,
   editedArea,
   homeKindOf,
   isGuidancePath,
@@ -43,7 +44,6 @@ import {
   pluginUpstreamPath,
   REPLANT_FROM,
   regeneratedKind,
-  remoteKeysOf,
   repoKey,
   resolveHome,
   seamTagsOf,
@@ -590,8 +590,11 @@ export async function takeInventory(options) {
     const pinPluginIds = new Set(
       (pinManifest.surfaces ?? []).filter(s => s.kind === 'plugin').map(s => s.id)
     )
-    const remotes = tryGit(copy, ['remote', '-v'])
-    const copyRepos = remoteKeysOf(remotes.ok ? remotes.out : '')
+    // The copy's remotes, and a local-path remote's own (a scratch clone of the copy).
+    const copyRepos = copyRepoKeys(copy, dir => {
+      const r = tryGit(dir, ['remote', '-v'])
+      return r.ok ? r.out : null
+    })
     const plugins = (prov.manifest.surfaces ?? [])
       .filter(s => s.kind === 'plugin')
       .map(s => ({ ...s, origin: pluginOrigin(s, { kitRepo, pinPluginIds, copyRepos }) }))
@@ -1247,7 +1250,7 @@ const kv = obj =>
  * unreachable repository, an install that recorded no commit), carry it as the app's own.
  */
 export function notComparedAdvice(id, reason) {
-  return `not compared${reason ? ` (${reason})` : ''}: give --plugin-source <a clone holding the installed commit>, or, when none can be had (an unreachable repository, no recorded commit), carry it as the app's own: \`plugins --own ${id}\``
+  return `not compared${reason ? ` (${reason})` : ''}: give --plugin-source <a clone holding the installed commit>, or, when none can be had (an unreachable repository, no recorded commit), carry it as the app's own: \`plugins --own ${id}\`. A plugin whose recorded repository is the app's own is the app's: the inventory reads it from the copy's remotes (and a local-path remote's own), so a clone with no remote naming that repository reads it as published: add the repository's URL as a fetch-only remote, or carry it with \`plugins --own ${id}\``
 }
 
 export function renderReport(report) {
