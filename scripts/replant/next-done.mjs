@@ -50,6 +50,7 @@ import { writeState } from './state.mjs'
 export const USAGE = `usage: node scripts/replant.mjs done <worktree> <id> --note "<one line>" [--rung <rung>] [--also <id>]… [--nothing] [--tests-failing "<reason>"]
        node scripts/replant.mjs done <worktree> <id> --deferred "<reason>"
        node scripts/replant.mjs done <worktree> <id> --owner "<question>"
+       node scripts/replant.mjs done <worktree> --batch <decisions.json>
 
 Close one item: commit the worktree's changes as that item, after Biome on what changed and
 the kit tests the change touches. Never pushes.
@@ -63,7 +64,14 @@ the kit tests the change touches. Never pushes.
   --tests-failing "<…>"  close it although the kit tests it brings into the gate fail: why
                     (the open item whose change they wait on); the commit and the report say so
   --deferred "<…>"  set the item aside, with the reason
-  --owner "<…>"     the item waits on the app's owner, with the question to ask`
+  --owner "<…>"     the item waits on the app's owner, with the question to ask
+  --batch <file>    close many items at once: a JSON array of { "id", "note", "rung"?,
+                    "nothing"?, "tests-failing"?, "also"?: [ids], "files"?: [paths] }, each
+                    checked as one close is. Every changed file belongs to exactly one decision:
+                    its item's own paths, or the paths it names in "files" (a seam or move
+                    rung's change elsewhere); a file two items share goes in one decision with
+                    "also". Biome and the kit tests run once over the union; any failure commits
+                    nothing and names the items. Then one commit per decision, as \`done\` makes it`
 
 const RUNG_VALUES = [...RUNGS, 'scaffold']
 
@@ -174,6 +182,30 @@ export function alsoProblem(item, other, { linked = [], changed = [] } = {}) {
   return `is not settled by this change: not linked to ${item.id}, no file in common, and the change touches none of its files`
 }
 
+/**
+ * One close's commit message: the note as the subject, what it closed, and the trailers
+ * (`Replant-Item` per id, `Replant-Rung`, `Replant-Tests-Failing`). `failing`: `{ labels, reason }`
+ * when it closes with kit tests failing.
+ */
+export function closeMessage({ version, item, also = [], note, rung, nothing, doors, failing }) {
+  const failingNote = failing
+    ? [`Kit tests left failing (${failing.labels.join('; ')}): ${failing.reason.trim()}`, '']
+    : []
+  return [
+    `Replant ${version}: ${note.trim()}`,
+    '',
+    `${item.kind} ${item.id}${rung ? `, rung ${rung}` : ''}${nothing ? ', nothing needed' : ''}.`,
+    ...(also.length ? [`Settled with it: ${also.join(', ')}.`] : []),
+    ...(doors ? [`${UNIT_DOORS.file} regenerated.`] : []),
+    '',
+    ...failingNote,
+    ...[item.id, ...also].map(i => `${TRAILER.item}: ${i}`),
+    ...(rung ? [`${LOOP_TRAILER.rung}: ${rung}`] : []),
+    ...(failing ? [`${LOOP_TRAILER.testsFailing}: ${failing.reason.trim()}`] : []),
+    '',
+  ].join('\n')
+}
+
 /** Why the close is refused, or null. */
 export function closeProblem(item, { changed, nothing, rung }) {
   if (nothing && changed.length) {
@@ -207,7 +239,7 @@ export function closeProblem(item, { changed, nothing, rung }) {
 
 export async function main(argv, io = consoleIo()) {
   const parsed = parseArgs(argv, {
-    values: ['note', 'rung', 'deferred', 'owner', 'also', 'tests-failing'],
+    values: ['note', 'rung', 'deferred', 'owner', 'also', 'tests-failing', 'batch'],
     flags: ['nothing'],
   })
   // `--also` repeats: parseArgs keeps the last, so collect them here.
@@ -223,6 +255,18 @@ export async function main(argv, io = consoleIo()) {
   if (parsed.flags.help) {
     io.log(USAGE)
     return EXIT.ok
+  }
+  if (parsed.values.batch !== undefined) {
+    const others = ['note', 'rung', 'deferred', 'owner', 'tests-failing'].filter(
+      k => parsed.values[k] !== undefined
+    )
+    if (parsed.positional.length !== 1 || others.length || also.length || parsed.flags.nothing) {
+      io.warn(
+        `replant done: --batch takes the worktree and the decisions file only (each decision holds its own note, rung, nothing, tests-failing, also, files)\n\n${USAGE}`
+      )
+      return EXIT.usage
+    }
+    return doneBatch(realish(parsed.positional[0]), parsed.values.batch, io)
   }
   const [wtArg, id] = parsed.positional
   if (!wtArg || !id || parsed.positional.length !== 2) {
@@ -386,19 +430,18 @@ export async function main(argv, io = consoleIo()) {
         ]
       : []
   const ids = [id, ...also]
-  const message = [
-    `Replant ${state.release.version}: ${note.trim()}`,
-    '',
-    `${item.kind} ${id}${rung ? `, rung ${rung}` : ''}${parsed.flags.nothing ? ', nothing needed' : ''}.`,
-    ...(also.length ? [`Settled with it: ${also.join(', ')}.`] : []),
-    ...(doors.changed ? [`${UNIT_DOORS.file} regenerated.`] : []),
-    '',
-    ...failingNote,
-    ...ids.map(i => `${TRAILER.item}: ${i}`),
-    ...(rung ? [`${LOOP_TRAILER.rung}: ${rung}`] : []),
-    ...(failingNote.length ? [`${LOOP_TRAILER.testsFailing}: ${testsFailing.trim()}`] : []),
-    '',
-  ].join('\n')
+  const message = closeMessage({
+    version: state.release.version,
+    item,
+    also,
+    note,
+    rung,
+    nothing: Boolean(parsed.flags.nothing),
+    doors: doors.changed,
+    failing: failingNote.length
+      ? { labels: tests.failed.map(r => r.label), reason: testsFailing }
+      : null,
+  })
   if (changed.length) gitOut(wt, ['add', '-A'])
   gitOut(
     wt,
@@ -419,6 +462,299 @@ export async function main(argv, io = consoleIo()) {
   writeState(state)
   io.log(
     `${ids.join(', ')}: done in ${sha.slice(0, 12)}${changed.length ? ` (${changed.length} file(s))` : ignoredPlaced.length ? ` (${ignoredPlaced.join(', ')}: ignored by git, never committed)` : ' (nothing changed)'}. ${orderedOpen(state.items).length} open item(s) left: \`next\`.`
+  )
+  return EXIT.ok
+}
+
+/** A decision's fields, as the batch file may spell them. */
+const DECISION_KEYS = new Set([
+  'id',
+  'note',
+  'rung',
+  'nothing',
+  'tests-failing',
+  'testsFailing',
+  'also',
+  'files',
+])
+
+/**
+ * The decisions of a batch file, checked for shape: `{ decisions }` or `{ problem }`. Each is
+ * `{ id, note, rung?, nothing, testsFailing?, also: [], files: [] }`.
+ */
+export function readDecisions(text) {
+  let raw
+  try {
+    raw = JSON.parse(text)
+  } catch (err) {
+    return { problem: `the batch file is not JSON: ${err.message}` }
+  }
+  if (!Array.isArray(raw) || raw.length === 0)
+    return { problem: 'the batch file holds a non-empty JSON array of decisions' }
+  const decisions = []
+  const line = v => typeof v === 'string' && v.trim().length >= 8 && !/[\r\n]/.test(v)
+  for (const [n, d] of raw.entries()) {
+    const at = `decision ${n + 1}${d?.id ? ` (${d.id})` : ''}`
+    if (!d || typeof d !== 'object' || typeof d.id !== 'string')
+      return { problem: `${at}: an object with an "id"` }
+    const unknown = Object.keys(d).filter(k => !DECISION_KEYS.has(k))
+    if (unknown.length)
+      return {
+        problem: `${at}: unknown field(s) ${unknown.join(', ')} (deferred and owner are one \`done\` each)`,
+      }
+    if (!line(d.note)) return { problem: `${at}: "note" is one line of at least a few words` }
+    if (d.rung !== undefined && !RUNG_VALUES.includes(d.rung))
+      return { problem: `${at}: "rung" is one of ${RUNG_VALUES.join(', ')}` }
+    if (d.nothing !== undefined && typeof d.nothing !== 'boolean')
+      return { problem: `${at}: "nothing" is true or false` }
+    const failing = d['tests-failing'] ?? d.testsFailing
+    if (failing !== undefined && !line(failing))
+      return { problem: `${at}: "tests-failing" is one line of at least a few words` }
+    for (const k of ['also', 'files']) {
+      if (d[k] !== undefined && !(Array.isArray(d[k]) && d[k].every(x => typeof x === 'string')))
+        return { problem: `${at}: "${k}" is an array of strings` }
+    }
+    decisions.push({
+      id: d.id,
+      note: d.note.trim(),
+      rung: d.rung,
+      nothing: Boolean(d.nothing),
+      testsFailing: failing?.trim(),
+      also: d.also ?? [],
+      files: (d.files ?? []).map(f => f.replace(/^\.\//, '')),
+    })
+  }
+  return { decisions }
+}
+
+/**
+ * Which decision each changed file belongs to: `{ byDecision: Map<id, files>, problems }`. A file
+ * a decision names in `files` is that one's; otherwise the one decision whose item (or `also`
+ * item) has it among its own paths or its import's targets. None, or two, is a problem: every
+ * change belongs to exactly one item, as one `done` requires.
+ */
+export function assignFiles(decisions, items, changed) {
+  const byId = new Map(items.map(i => [i.id, i]))
+  const claims = decisions.map(d => {
+    const own = new Set(d.files)
+    for (const id of [d.id, ...d.also]) {
+      const item = byId.get(id)
+      if (!item) continue
+      for (const p of [...ownPaths(item), ...importTargets(item)]) own.add(p)
+    }
+    return { d, named: new Set(d.files), own }
+  })
+  const byDecision = new Map(decisions.map(d => [d.id, []]))
+  const problems = []
+  for (const file of changed) {
+    const named = claims.filter(c => c.named.has(file))
+    const owners = named.length ? named : claims.filter(c => c.own.has(file))
+    if (owners.length === 1) byDecision.get(owners[0].d.id).push(file)
+    else if (owners.length === 0)
+      problems.push(
+        `${file} belongs to no decision: name it in the "files" of the one whose change it is (a seam or a move), or undo it`
+      )
+    else
+      problems.push(
+        `${file} belongs to ${owners.map(c => c.d.id).join(' and ')}: close them as one decision ("also"), or name it in the "files" of the one whose change it is`
+      )
+  }
+  return { byDecision, problems }
+}
+
+/** The decisions a failing check's output points at: those whose files or tests it names. */
+function blame(decisions, out, of) {
+  const named = decisions.filter(d => of(d).some(f => out.includes(f)))
+  return named.length ? named : decisions.filter(d => of(d).length)
+}
+
+/** `done --batch <file>`: many closes, one check of each kind, one commit per decision. */
+export async function doneBatch(wtArg, file, io) {
+  if (!existsSync(file)) {
+    io.warn(`replant done: no batch file ${file}`)
+    return EXIT.usage
+  }
+  const read = readDecisions(readFileSync(file, 'utf8'))
+  if (read.problem) {
+    io.warn(`replant done: ${read.problem}`)
+    return EXIT.usage
+  }
+  const { decisions } = read
+  const loaded = loadLoop(wtArg, { intake: false })
+  if (loaded.problem) {
+    io.warn(`replant done: ${loaded.problem}`)
+    return EXIT.refused
+  }
+  const { state, wt } = loaded
+  const problems = []
+  const seen = new Set()
+  for (const d of decisions) {
+    for (const id of [d.id, ...d.also]) {
+      if (seen.has(id)) problems.push(`${id} is in the batch twice`)
+      seen.add(id)
+    }
+    const item = state.items.find(i => i.id === d.id)
+    if (!item) problems.push(`${d.id}: no such item (\`status\` lists them)`)
+    else if (item.state !== 'todo' && item.state !== 'doing')
+      problems.push(`${d.id}: is not open (${item.state})`)
+  }
+  if (problems.length) {
+    io.warn(
+      'replant done: the batch is refused, nothing committed:',
+      ...problems.map(p => `  ${p}`)
+    )
+    return EXIT.refused
+  }
+  const itemOf = id => state.items.find(i => i.id === id)
+
+  // Every changed file to exactly one decision; then each decision checked as one `done` is.
+  // The units' public functions are the tool's to write (below), never a decision's.
+  let changed = changedPaths(wt).filter(p => p !== UNIT_DOORS.file)
+  const assigned = assignFiles(decisions, state.items, changed)
+  problems.push(...assigned.problems)
+  const filesOf = d => assigned.byDecision.get(d.id) ?? []
+  for (const d of decisions) {
+    const item = itemOf(d.id)
+    const mine = filesOf(d)
+    const ignoredPlaced = (item.paths ?? []).filter(
+      p => existsSync(path.join(wt, p)) && git(wt, ['check-ignore', '-q', '--', p]).ok
+    )
+    const linked = linkedItems(state, item).map(i => i.id)
+    for (const a of d.also) {
+      const p = alsoProblem(item, itemOf(a) ?? null, { linked, changed: mine })
+      if (p) problems.push(`${d.id}: also ${a} ${p}`)
+    }
+    const p = closeProblem(item, {
+      changed: mine.length || d.nothing ? mine : ignoredPlaced,
+      nothing: d.nothing,
+      rung: d.rung,
+    })
+    if (p) problems.push(`${d.id}: ${p}`)
+  }
+  if (problems.length) {
+    io.warn(
+      'replant done: the batch is refused, nothing committed:',
+      ...problems.map(p => `  ${p}`)
+    )
+    return EXIT.refused
+  }
+
+  // The units' public functions follow the union of the changes: they go with the last decision
+  // that changes something (each commit before it may hold an older list; the batch is one step).
+  const doors = regenerateUnitDoors(wt)
+  if (doors.problem) {
+    io.warn(
+      `replant done: ${UNIT_DOORS.file} not regenerated (the source does not read yet: ${doors.problem}); a later close writes it`
+    )
+  }
+  const carrier = [...decisions].reverse().find(d => !d.nothing)
+  doors.changed = changedPaths(wt).includes(UNIT_DOORS.file)
+  if (doors.changed) {
+    if (carrier) {
+      if (!filesOf(carrier).includes(UNIT_DOORS.file)) filesOf(carrier).push(UNIT_DOORS.file)
+    } else gitOut(wt, ['checkout', '--', UNIT_DOORS.file])
+  }
+  changed = changedPaths(wt)
+
+  // One Biome run over the union, one run of the kit tests the union touches.
+  const lintable = changed.filter(p => LINTABLE.test(p) && existsSync(path.join(wt, p)))
+  if (lintable.length) {
+    const biome = path.join(wt, 'node_modules', '.bin', 'biome')
+    const lint = existsSync(biome)
+      ? run(wt, biome, [
+          'check',
+          '--no-errors-on-unmatched',
+          '--files-ignore-unknown=true',
+          ...lintable,
+        ])
+      : { ok: false, out: 'no Biome in the worktree: run `pnpm install` there' }
+    if (!lint.ok) {
+      const whose = blame(decisions, lint.out, d =>
+        filesOf(d).filter(p => LINTABLE.test(p) && existsSync(path.join(wt, p)))
+      )
+      io.warn(
+        `replant done: the batch is refused, nothing committed: Biome finds problems in the changed files of ${whose.map(d => d.id).join(', ')} (\`pnpm exec biome check --write ${lintable.join(' ')}\` fixes the formatting):`,
+        lint.out.split('\n').slice(-30).join('\n')
+      )
+      return EXIT.refused
+    }
+  }
+  const tests = runItemTests(wt, changed)
+  if (tests.ran.length) {
+    io.log(
+      'The kit tests this batch brings into the gate:',
+      ...tests.reasons.map(r => `  ${r}`),
+      ...tests.ran.map(r => `  ${r.ok ? 'passed' : 'FAILED'}: ${r.label}`)
+    )
+  }
+  const failingOf = new Map()
+  if (tests.failed.length) {
+    const selection = new Map(
+      decisions.map(d => {
+        const t = itemTests(wt, filesOf(d))
+        return [d.id, [...t.web, ...t.apps]]
+      })
+    )
+    const whose = new Set()
+    for (const r of tests.failed)
+      for (const d of blame(decisions, r.out, x => selection.get(x.id))) whose.add(d)
+    const unexplained = [...whose].filter(d => !d.testsFailing)
+    if (unexplained.length || whose.size === 0) {
+      io.warn(
+        `replant done: the batch is refused, nothing committed: kit tests it brings into the gate fail, from the changes of ${[...whose].map(d => d.id).join(', ') || 'the batch'}. Carry each failure's intent, or, when it waits on another open item's change, give that decision "tests-failing": "<that item and why>".`,
+        ...tests.failed.map(r => `${r.label}:\n${r.out.split('\n').slice(-40).join('\n')}`)
+      )
+      return EXIT.refused
+    }
+    for (const d of whose)
+      failingOf.set(d.id, { labels: tests.failed.map(r => r.label), reason: d.testsFailing })
+  }
+
+  // One commit per decision, the index rebuilt for each from its own files.
+  gitOut(wt, ['reset', '-q'])
+  const lines = []
+  for (const d of decisions) {
+    const item = itemOf(d.id)
+    const mine = filesOf(d)
+    if (mine.length) gitOut(wt, ['add', '-A', '--', ...mine])
+    const message = closeMessage({
+      version: state.release.version,
+      item,
+      also: d.also,
+      note: d.note,
+      rung: d.rung,
+      nothing: d.nothing,
+      doors: doors.changed && d === carrier,
+      failing: failingOf.get(d.id) ?? null,
+    })
+    gitOut(
+      wt,
+      ['commit', '--no-verify', '-q', ...(mine.length ? [] : ['--allow-empty']), '-F', '-'],
+      { input: message }
+    )
+    const sha = gitOut(wt, ['rev-parse', 'HEAD']).trim()
+    for (const i of [d.id, ...d.also]) {
+      const it = itemOf(i)
+      Object.assign(it, {
+        state: 'done',
+        commit: sha,
+        note: d.note,
+        ...(d.rung ? { rung: d.rung } : {}),
+      })
+      if (failingOf.has(d.id)) it.testsFailing = d.testsFailing
+      else delete it.testsFailing
+      delete it.reason
+    }
+    state.head = sha
+    lines.push(
+      `  ${[d.id, ...d.also].join(', ')}: ${sha.slice(0, 12)} (${mine.length ? `${mine.length} file(s)` : 'nothing changed'})`
+    )
+  }
+  writeState(state)
+  io.log(
+    `${decisions.length} decision(s) closed, a commit each:`,
+    ...lines,
+    `${orderedOpen(state.items).length} open item(s) left: \`next\`.`
   )
   return EXIT.ok
 }

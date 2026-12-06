@@ -1585,3 +1585,216 @@ describe('replant next --all: a kind of item at a glance', () => {
     expect(full.out).not.toContain('not inlined')
   })
 })
+
+describe('replant done --batch', () => {
+  // The flow: `next --all` (which takes the inventory's items in), the changes, then the batch.
+  const world2 = async () => {
+    const w = world()
+    await run(next, [w.wt, '--all'])
+    return w
+  }
+  const batch = (w: { wt: string }, decisions: unknown) => {
+    const file = path.join(tmp('rf-loop-batch-'), 'decisions.json')
+    writeFileSync(file, JSON.stringify(decisions))
+    return run(done, [w.wt, '--batch', file])
+  }
+  const head = (wt: string) => git(wt, 'rev-parse', 'HEAD')
+
+  it('closes many items, one commit each with its trailers, after one check of each kind', async () => {
+    const w = await world2()
+    // The edit's move and the import it settles, a carry leftover and a guidance text, all at
+    // once; and a test item with nothing needed.
+    write(w.wt, 'apps/web/src/acme/api/utils/text.ts', 'export const orderNo = 1\n')
+    write(
+      w.wt,
+      'apps/web/src/orders/routes.ts',
+      "import { orderNo } from '../acme/api/utils/text'\n"
+    )
+    write(w.wt, 'apps/web/wrangler.toml', 'X = "app"\n')
+    write(w.wt, 'CLAUDE.md', '# App\n\nOwn text.\n')
+    const before = head(w.wt)
+    const r = await batch(w, [
+      {
+        id: 'edited-core',
+        rung: 'move',
+        also: ['app-added-to-kit-module-1'],
+        note: 'orderNo moved to the app',
+      },
+      { id: 'carry:tomls:conflict:X', note: "kept the app's X value" },
+      { id: 'guidance-1', note: 'own text kept in CLAUDE.md' },
+      { id: 'test-reconcile-1', nothing: true, note: "1.0's test already holds the app's case" },
+    ])
+    expect(r.code, r.out).toBe(0)
+    expect(r.out).toContain('4 decision(s) closed, a commit each:')
+    const log = git(
+      w.wt,
+      'log',
+      '--format=%s%x1f%(trailers:key=Replant-Item,valueonly,separator=%x2C)%x1f%(trailers:key=Replant-Rung,valueonly,separator=%x2C)',
+      `${before}..HEAD`,
+      '--reverse'
+    )
+      .split('\n')
+      .map(l => l.split('\x1f'))
+    expect(log).toEqual([
+      [`Replant ${V}: orderNo moved to the app`, 'edited-core,app-added-to-kit-module-1', 'move'],
+      [`Replant ${V}: kept the app's X value`, 'carry:tomls:conflict:X', ''],
+      [`Replant ${V}: own text kept in CLAUDE.md`, 'guidance-1', ''],
+      [`Replant ${V}: 1.0's test already holds the app's case`, 'test-reconcile-1', ''],
+    ])
+    // Each commit holds its own decision's files, and only those.
+    const filesOf = (n: number) =>
+      git(w.wt, 'show', '--name-only', '--format=', `HEAD~${n}`).split('\n').filter(Boolean).sort()
+    expect(filesOf(3)).toEqual([
+      'apps/web/src/acme/api/utils/text.ts',
+      'apps/web/src/orders/routes.ts',
+    ])
+    expect(filesOf(2)).toEqual(['apps/web/wrangler.toml'])
+    expect(filesOf(1)).toEqual(['CLAUDE.md'])
+    expect(filesOf(0)).toEqual([])
+    expect(git(w.wt, 'status', '--porcelain')).toBe('')
+    const items = w.stateOf().items
+    for (const id of [
+      'edited-core',
+      'app-added-to-kit-module-1',
+      'carry:tomls:conflict:X',
+      'guidance-1',
+      'test-reconcile-1',
+    ])
+      expect(items.find((i: Item) => i.id === id).state, id).toBe('done')
+    expect(items.find((i: Item) => i.id === 'edited-core').rung).toBe('move')
+  })
+
+  it('refuses, committing nothing, a file no decision or two decisions own, and each close a single done refuses', async () => {
+    const w = await world2()
+    const before = head(w.wt)
+    write(w.wt, 'apps/web/wrangler.toml', 'X = "app"\n')
+    write(w.wt, 'apps/web/src/stray.ts', 'export {}\n')
+    const stray = await batch(w, [{ id: 'carry:tomls:conflict:X', note: "kept the app's X value" }])
+    expect(stray.code).toBe(1)
+    expect(stray.out).toContain('nothing committed')
+    expect(stray.out).toContain('apps/web/src/stray.ts belongs to no decision')
+    // Named in "files" (a seam's change elsewhere), it is that decision's.
+    write(w.wt, 'packages/kit-ui/src/components/Empty.tsx', 'export const Empty = () => 1\n')
+    const named = await batch(w, [
+      {
+        id: 'carry:tomls:conflict:X',
+        note: "kept the app's X value",
+        files: ['apps/web/src/stray.ts'],
+      },
+      { id: 'edited-ui', note: 'the empty state restyled' },
+      { id: 'guidance-1', nothing: true, note: 'nothing of the app’s text left' },
+    ])
+    expect(named.code).toBe(1)
+    expect(named.out).toContain('edited-ui: an edit to sealed code names its rung')
+    expect(named.out).not.toContain('stray.ts belongs')
+    // Two items whose own paths hold the one file: one decision with also, or files.
+    const s = w.stateOf()
+    s.items.push({
+      id: 'carry:tomls:other',
+      kind: 'carry-leftover',
+      paths: ['apps/web/wrangler.toml'],
+      state: 'todo',
+      source: { description: 'another key of the toml' },
+    })
+    writeFileSync(path.join(w.wt, `.upgrade/replant-${V}/state.json`), JSON.stringify(s))
+    rmSync(path.join(w.wt, 'apps/web/src/stray.ts'))
+    git(w.wt, 'checkout', '--', 'packages/kit-ui/src/components/Empty.tsx')
+    const shared = await batch(w, [
+      { id: 'carry:tomls:conflict:X', note: "kept the app's X value" },
+      { id: 'carry:tomls:other', note: "kept the app's other value" },
+    ])
+    expect(shared.code).toBe(1)
+    expect(shared.out).toContain(
+      'apps/web/wrangler.toml belongs to carry:tomls:conflict:X and carry:tomls:other'
+    )
+    const nothing = await batch(w, [
+      { id: 'carry:tomls:conflict:X', nothing: true, note: "kept the app's X value" },
+    ])
+    expect(nothing.out).toContain('--nothing, but the worktree has changes')
+    const bad = await batch(w, [{ id: 'guidance-1', note: 'short' }])
+    expect(bad.code).toBe(2)
+    expect(head(w.wt)).toBe(before)
+    // Together they are one decision, one commit.
+    const one = await batch(w, [
+      {
+        id: 'carry:tomls:conflict:X',
+        also: ['carry:tomls:other'],
+        note: "kept the app's toml values",
+      },
+    ])
+    expect(one.code, one.out).toBe(0)
+    expect(git(w.wt, 'log', '-1', '--format=%(trailers:key=Replant-Item,valueonly)')).toBe(
+      'carry:tomls:conflict:X\ncarry:tomls:other'
+    )
+  })
+
+  it('names the items whose files Biome or the kit tests fail, commits nothing, and records tests-failing', async () => {
+    const w = await world2()
+    withKitTests(w.wt)
+    const pnpm = testPnpm()
+    const PATH = process.env.PATH
+    process.env.PATH = `${pnpm.bin}${path.delimiter}${PATH}`
+    try {
+      const before = head(w.wt)
+      write(w.wt, 'CLAUDE.md', '# App\n\nOwn text.\n')
+      write(w.wt, 'apps/web/src/lint-fails.ts', 'x\n')
+      const lint = await batch(w, [
+        { id: 'guidance-1', note: 'own text kept in CLAUDE.md' },
+        {
+          id: 'edited-scaffold',
+          rung: 'seam',
+          note: 'the region is a domain slot now',
+          files: ['apps/web/src/lint-fails.ts'],
+        },
+      ])
+      expect(lint.code).toBe(1)
+      expect(lint.out).toContain('Biome finds problems in the changed files of edited-scaffold')
+      rmSync(path.join(w.wt, 'apps/web/src/lint-fails.ts'))
+
+      write(w.wt, 'packages/kit-core/src/text/slug.ts', 'export const slug = (s: string) => s\n')
+      const decisions = [
+        { id: 'guidance-1', note: 'own text kept in CLAUDE.md' },
+        { id: 'edited-core', rung: 'edit', note: 'slugs keep their case' },
+      ]
+      process.env.FAKE_TEST_FAIL = '1'
+      let failed: { code: number; out: string }
+      let closed: { code: number; out: string }
+      try {
+        failed = await batch(w, decisions)
+        expect(head(w.wt)).toBe(before)
+        closed = await batch(w, [
+          decisions[0],
+          {
+            ...decisions[1],
+            'tests-failing': 'config-builder waits on carry:config, the app slice',
+          },
+        ])
+      } finally {
+        delete process.env.FAKE_TEST_FAIL
+      }
+      expect(failed.code).toBe(1)
+      expect(failed.out).toContain(
+        'kit tests it brings into the gate fail, from the changes of edited-core'
+      )
+      expect(failed.out).not.toContain('changes of guidance-1')
+      expect(closed.code, closed.out).toBe(0)
+      expect(
+        git(w.wt, 'log', '-1', '--format=%(trailers:key=Replant-Tests-Failing,valueonly)')
+      ).toBe('config-builder waits on carry:config, the app slice')
+      expect(
+        git(
+          w.wt,
+          'log',
+          '-1',
+          '--skip=1',
+          '--format=%(trailers:key=Replant-Tests-Failing,valueonly)'
+        )
+      ).toBe('')
+      expect(w.stateOf().items.find((i: Item) => i.id === 'edited-core').testsFailing).toBe(
+        'config-builder waits on carry:config, the app slice'
+      )
+    } finally {
+      process.env.PATH = PATH
+    }
+  })
+})

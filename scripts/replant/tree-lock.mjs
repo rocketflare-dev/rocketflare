@@ -31,6 +31,8 @@ const WRITES = Object.freeze({
   'carry-migrations': 'apply',
   finish: 'apply',
   done: 'always',
+  // It commits the items the rules close (`auto-close.mjs`).
+  next: 'always',
 })
 
 /** The worktree a writing command names (its first positional argument), or null. */
@@ -45,6 +47,10 @@ export function lockedWorktree(command, argv) {
     '--deferred',
     '--owner',
     '--also',
+    '--tests-failing',
+    '--batch',
+    '--kind',
+    '--id',
     '--from',
     '--pin',
     '--to',

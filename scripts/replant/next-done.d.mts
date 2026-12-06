@@ -34,3 +34,33 @@ export function runItemTests(
   reasons: string[]
 }
 export function main(argv: readonly string[], io?: Io): Promise<number>
+/** One close's commit message: the note as the subject, what it closed, the trailers. */
+export function closeMessage(args: {
+  version: string
+  item: Item
+  also?: readonly string[]
+  note: string
+  rung?: string
+  nothing?: boolean
+  doors?: boolean
+  failing?: { labels: readonly string[]; reason: string } | null
+}): string
+export interface Decision {
+  id: string
+  note: string
+  rung?: string
+  nothing: boolean
+  testsFailing?: string
+  also: string[]
+  files: string[]
+}
+/** A batch file's decisions, checked for shape. */
+export function readDecisions(text: string): { decisions: Decision[]; problem?: undefined } | { problem: string; decisions?: undefined }
+/** Which decision each changed file belongs to; none or two is a problem. */
+export function assignFiles(
+  decisions: readonly Decision[],
+  items: readonly Item[],
+  changed: readonly string[]
+): { byDecision: Map<string, string[]>; problems: string[] }
+/** `done --batch <file>`: many closes, one check of each kind, one commit per decision. */
+export function doneBatch(wt: string, file: string, io: Io): Promise<number>
