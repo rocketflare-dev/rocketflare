@@ -1298,7 +1298,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "0.52.3",
-      "digest": "e98c6e8f127fb188b899ff2d9b0d423b92a2c631a57b3560fd2e5a1900816fe3",
+      "digest": "ccc01c0705bc61a8b28782173be9db5d521ea8bc4014f745a10a4132ff047079",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1518,7 +1518,7 @@
         "src/upgrade/upgrade-run.d.mts": "db257fe904af7f884bea388ad09f4b5bdfa59c1b551a8e990d72f2565af466b2",
         "src/upgrade/upgrade-run.mjs": "1cc6b838ecc43239367c3146065856856e218b07226ef7f911cf72cd27a1fa24",
         "src/upgrade/verify-lib.d.mts": "10eafe472e6044bea60f9490fd2b243b01b38fa3516667918932f76dc88be9c2",
-        "src/upgrade/verify-lib.mjs": "2d8c24b19a5cd91ff920c6f4130581b7969e50b798238643403cf3815f51d9e7",
+        "src/upgrade/verify-lib.mjs": "f045af5572d22e7eab7043ef6fac78a8489c2a39f79819910b9e230781da218f",
         "tests/api/db-roles-concurrency.test.ts": "cfb40ca2c7799ac73bcff92cb5282919858dd7b966e8c9affe1bdad8aab138c3",
         "tests/api/db-roles-legacy.test.ts": "357fb8ab620d962ade3303891a33266dcd00fa4675bb781f8ee0650f6c0615cf",
         "tests/api/db-roles.test.ts": "343b37da048f9e1f6a0364f8dbc5b154ec5c6d7567e463f4e995b6f2bc12e1ab",
@@ -1628,7 +1628,7 @@
         "tests/config/upgrade-report-steps.test.ts": "ab294bbc633c4f537d80fa4df7f8acb7c48f365e0bac543f224a03532a6d15ac",
         "tests/config/upgrade-runs-code.test.ts": "d264723de09fb78e7310bb200b9b18b432eb3d888957f0404d39986a6cc65325",
         "tests/config/upgrade-source-recut.test.ts": "bfb5f6bcf3c11c3b506b1c8edfbd6bfb6cf13710569706075ec39a1130f59234",
-        "tests/config/verify.test.ts": "e64390d4363687d3d79fb28f5020056f77099ba26e77f8acbcf060d78c041798",
+        "tests/config/verify.test.ts": "c9530945a62f6481470cacb36e6737ab07df7842795b10458106651100477c5c",
         "tsconfig.json": "bf98871be9cab6e2b927696bfc55c137ca15a69c4cbade9d659805f458a031b8"
       }
     },

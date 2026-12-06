@@ -167,7 +167,11 @@ export function verifyTree(root, options = {}) {
   }
   const lock = lockRead && !('error' in lockRead) ? lockRead.lock : null
   const kitIds = Object.keys(manifest.packages)
-  const plugins = mode === 'app' ? classifyPluginFolders(root, { kitIds, lock }) : null
+  // In the kit repository, a plugin folder holding its own release manifest is an installed plugin
+  // release (kit.yml's plugins job installs some): checked against that manifest, with no lock.
+  // Any other folder there is still reported, since every other package is the kit's.
+  const classified = classifyPluginFolders(root, { kitIds, lock })
+  const plugins = mode === 'app' ? classified : { ...classified, appOwned: [] }
   // Installed plugins: a folder sealed by a row or a manifest, and a row whose folder is gone.
   const pluginIds = [
     ...new Set([
