@@ -905,6 +905,37 @@ describe('the assembly convert writes for a plugin of the mounts shape', () => {
     })
   })
 
+  it('puts the tree’s Node scripts at the package’s scripts/, outside src/, re-pointed', () => {
+    const root = fixture()
+    write(
+      `${D}/scripts/eval.ts`,
+      [
+        "import { readFileSync } from 'node:fs'",
+        "import { protocolRouter } from '../protocol'",
+        "import { deltaRouter } from '../api/routes'",
+        'export const run = () => [readFileSync, protocolRouter, deltaRouter]',
+        '',
+      ].join('\n')
+    )
+    const plan = planConvert(root, 'delta')
+    expect(plan.placed.find(p => p.from === `${D}/scripts/eval.ts`)?.to).toBe(
+      `${DP}/scripts/eval.ts`
+    )
+    expect([...plan.writes.keys()].filter(f => f.startsWith(`${DP}/src/scripts/`))).toEqual([])
+    // An engine module is re-pointed from the new place.
+    expect(text(plan, `${DP}/scripts/eval.ts`)).toContain("from '../src/protocol'")
+    // A scaffold file the script reaches cannot follow it: an item naming the script.
+    expect(plan.left.filter(l => l.file === `${D}/scripts/eval.ts`)).toEqual([
+      expect.objectContaining({
+        kind: 'script',
+        line: 3,
+        specifier: '../api/routes',
+        detail: 'engine-imports-scaffold',
+      }),
+    ])
+    expect(LEFT_KINDS.script).toBeTruthy()
+  })
+
   it('moves an unscopedAllowlist key with its file into the package', () => {
     const plan = planConvert(
       fixture("\n  unscopedAllowlist: { 'src/plugins/delta/protocol.ts': 'why' },"),

@@ -1380,7 +1380,9 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   each render through kit-ui's `AuthCard`, which draws `brand.AuthFrame` when the brand has one
   (`ComponentType<AuthCardProps>`: the page's content, `width`, `footer`, and `split` on the
   sign-in page), else the kit's `KitAuthFrame`. A replacement may draw `KitAuthFrame` inside its
-  own. The pages stay the kit's; the frame is set once in `ui/brand/index.ts`.
+  own, or rebuild its header from the public `@rocketflare/kit-ui/hooks/useAppInfo` (the
+  deployment's name, tagline and panel art) and `@rocketflare/kit-ui/components/shell/ThemeToggle`.
+  The pages stay the kit's; the frame is set once in `ui/brand/index.ts`.
   `brand.authHeaderTagline: true` puts the tagline beside the name in the kit frame's header.
 - **Branding is deployment configuration** (`@rocketflare/kit-contracts/branding`): the name, the sign-in
   tagline, the panel art and the mark are `[vars]` — `APP_NAME`, `APP_TAGLINE`, `LOGIN_PANEL_ART`
@@ -3548,6 +3550,9 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
   a private engine module) is listed by file, line and kind for the author. The manifest's `dev`
   paths follow their files into the package (one naming the scaffold is listed), and a library the
   manifest declares that no file imports (a peer of one it does) stays the package's and the app's.
+  The tree's Node scripts (`scripts/`: an eval, a seed) go to the package's own `scripts/`, outside
+  `src/`, which the Worker-code checks read; an import a script's move cannot re-point is a
+  `script` item.
 - **A plugin never edits a kit file; its dev wiring is the `dev` block.** What a plugin needs from
   the dev server and the build is declared in `plugin.json` and read at start-up from every
   installed plugin's manifest by one reader, `packages/kit-tools/src/plugins/plugin-dev.mjs` (`node:fs` and

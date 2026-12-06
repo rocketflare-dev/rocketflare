@@ -32,7 +32,8 @@ streaming, guards, bundle rules, tests) are `.claude/rules/kit/ui.md`, loaded wi
   coloured by the `.login-art` rules at the end of `index.css`). A rebrand edits these and
   `src/brand.ts`, never a kit component; the kit reads them only through `useBrand()`. A
   different frame for every page outside the shell is `AuthFrame` on `brand` (a component taking
-  `AuthCardProps`; it may draw `KitAuthFrame` inside), never an edit to those nine pages;
+  `AuthCardProps`; it may draw `KitAuthFrame` inside, or rebuild the header from the public
+  `hooks/useAppInfo` and `components/shell/ThemeToggle`), never an edit to those nine pages;
   `authHeaderTagline: true` shows the tagline beside the name in the kit frame's header.
 - `App.tsx` — providers `KitUiProvider` (with `dev={import.meta.env.DEV}`) → `ErrorBoundary` →
   `QueryClientProvider` → `AuthProvider` → `AbilityProvider` → `WebSocketProvider` →

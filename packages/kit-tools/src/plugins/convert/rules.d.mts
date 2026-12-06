@@ -31,6 +31,8 @@ export interface Placement {
   /** The path it is written at (a scaffold file also stays at its app path); null for guidance. */
   to: string | null
   copy?: boolean
+  /** A Node script from the web tree's `scripts/`, placed at the package's `scripts/`. */
+  script?: boolean
 }
 export function placeFile(
   file: string,

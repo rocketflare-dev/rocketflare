@@ -749,6 +749,7 @@ export const KIT_UI_ENTRIES = Object.freeze([
   'components/guards/ProtectedRoute',
   'components/guards/RequireGuard',
   'components/shell/ScrollToTop',
+  'components/shell/ThemeToggle',
   'components/shell/UserMenu',
   'components/shell/WebSocketProvider',
   'components/shell/WebSocketStatus',
@@ -767,12 +768,14 @@ export const KIT_UI_ENTRIES = Object.freeze([
   // format: dates, numbers, sizes and durations as the kit writes them.
   'display/format',
 
-  // auth: the card the sign-in pages share, the dev accounts (the seed reads them too) and the
-  // session hooks.
+  // auth: the card the sign-in pages share, the dev accounts (the seed reads them too), the
+  // deployment's name and branding (an app's own `brand.AuthFrame` draws its header from it) and
+  // the session hooks.
   'components/identity/AuthCard',
   'components/identity/MagicLinkSentCard',
   'components/identity/dev-accounts',
   'components/identity/dev-account-label',
+  'hooks/useAppInfo',
   'hooks/useAuth',
   'hooks/useAuthMethods',
   'hooks/useSignIn',
@@ -1421,6 +1424,10 @@ export const DELIBERATE_PUBLIC = Object.freeze({
       "kit-sdk's `ui-kit` re-exports it to every domain's and plugin's UI, and a published UI entry re-exports only public kit-ui modules",
     'hooks/useNavigationEntries':
       "kit-sdk's `ui-kit` re-exports it to every plugin's UI, and a published UI entry re-exports only public kit-ui modules",
+    'components/shell/ThemeToggle':
+      "an app's own `brand.AuthFrame` rebuilds the sign-in header (the kit frame's theme switch) through public entries, never an edit to `AuthCard`",
+    'hooks/useAppInfo':
+      "an app's own `brand.AuthFrame` reads the deployment's name, tagline and panel art as the kit frame does, never an edit to `AuthCard`",
   }),
   'kit-core': Object.freeze({
     'observability/telemetry':

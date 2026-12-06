@@ -600,6 +600,18 @@ export interface ToolEgressReport {
   /** Each unit as the check called it (absent from a report by an older kit). */
   units?: { kind: string; unit: string; builder: boolean; returned: number | null }[]
 }
+/**
+ * The egress value check's report from its run (`null`: no script), or why it could not run.
+ */
+export function toolEgressOutcome(
+  run: {
+    error?: Error
+    status: number | null
+    signal?: string | null
+    stdout?: string | null
+    stderr?: string | null
+  } | null
+): { report: ToolEgressReport; reason: null } | { report: null; reason: string }
 /** A plugin server entry declares `tools` or `agentTools`. */
 export function declaresToolBuilder(source: string): boolean
 export interface EgressProblem {

@@ -627,7 +627,13 @@ export function planConvert(root, id, { scope = DEFAULT_SCOPE, version = null } 
     const r = rewriteFile(p, buf.toString('utf8'), ctx)
     texts.set(p.from, r.text)
     for (const k of Object.keys(totals)) totals[k] += r.counts[k]
-    for (const l of r.left) left.push({ file: p.from, to: p.to, ...l })
+    for (const l of r.left) {
+      // A script's item names the script: the reason the import was left goes in its detail.
+      const item = p.script
+        ? { ...l, kind: 'script', detail: `${l.kind}${l.detail ? `: ${l.detail}` : ''}` }
+        : l
+      left.push({ file: p.from, to: p.to, ...item })
+    }
     const side = p.role === 'engine' ? 'engine' : p.role === 'engine-test' ? 'tests' : 'scaffold'
     // A `.tsx` file compiles against `react/jsx-runtime` without importing `react` by name.
     const libraries = /\.tsx$/.test(p.from) ? [...r.libraries, 'react'] : r.libraries
