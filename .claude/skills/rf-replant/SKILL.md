@@ -104,7 +104,9 @@ kit code names its rung, Biome passes on the changed files, and the kit tests th
 pass (a package's own tests when the item edits it, the roles suites for a role cell, the route conformance suite for a scaffold route;
 the test database must be up). It regenerates the units' `public-functions.json`, then commits with
 `Replant-Item: <id>`. A kit test that fails because of another open item's change: close with
-`--tests-failing "<that item, and why>"`, which the report lists. Per-kind steps and the evidence each rung
+`--tests-failing "<that item, and why>"`, which the report lists (in a batch, on one decision: it
+covers every decision that test is attributed to). A change that deletes a file closes the open
+import items of that file with it. Per-kind steps and the evidence each rung
 needs: [loop.md](loop.md). The 1.0 seams an edit may move to: [seams.md](seams.md).
 
 **The ladder**, for an edit to kit code that is a package in 1.0. Take the first rung that holds:

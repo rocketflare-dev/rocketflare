@@ -87,7 +87,8 @@ Before `done`, run the acceptance `next` printed, narrowest first:
     roles:table`);
   - a failure that waits on another open item's change (a package test that needs the app slice
     a later item adds): close with `--tests-failing "<that item, and why>"`. The commit and the
-    report say so, and `finish`'s gate runs it again.
+    report say so, and `finish`'s gate runs it again. In a batch, give it on one decision: it
+    covers every decision the same failing test is attributed to.
 - A nav item or badge: a UI test that renders the shell (a key the shell refuses fails only
   there).
 - A carried theme can fail 1.0's contrast floors (`tests/ui/kit-tokens.test.ts`): the theme carry
@@ -110,8 +111,9 @@ Do not fix what the rewriter reported in this item; each finding is an item of i
 removed before the pin (old tests, provisioning helpers an old upgrade never deleted). They were
 carried as the app's, so nothing is lost yet. `git rm` the ones that are the kit's leftovers (the
 item's source says, per file, the last release that had it and whether the text is one a release
-had); keep any the app made its own and say so in `--note`. Close a dropped file's import items with
-`--nothing`.
+had); keep any the app made its own and say so in `--note`. A dropped file's import items close with
+it: `done` closes every open import item whose file its change deletes, in the same commit, and
+names them. One given in the same batch with `"nothing": true` passes too.
 
 **`carry-leftover`**: what a mechanical carry could not decide. Read its description and detail;
 the proposal file, when there is one, is beside the state. `.dev.vars` is git-ignored: copying it

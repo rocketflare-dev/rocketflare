@@ -41,6 +41,7 @@ import {
   alsoProblem,
   assignFiles,
   closeProblem,
+  coverFailures,
   USAGE as DONE_USAGE,
   main as done,
 } from '../../../../scripts/replant/next-done.mjs'
@@ -1957,6 +1958,70 @@ describe('replant done --batch', () => {
     expect(git(w.wt, 'log', '-1', '--format=%(trailers:key=Replant-Item,valueonly)')).toBe(
       'carry:tomls:conflict:X\ncarry:tomls:other'
     )
+  })
+
+  it('closes the import items of a file a former-kit decision deletes, and lets --nothing on one pass', async () => {
+    const w = await world2()
+    const own = (rel: string) => write(w.wt, rel, "import { x } from '@/gone/x'\nexport {}\n")
+    own('apps/web/src/old/a.ts')
+    own('apps/web/src/old/b.ts')
+    git(w.wt, 'add', '-A')
+    git(w.wt, 'commit', '-q', '-m', 'carried as the app’s')
+    const imp = (id: string, file: string) =>
+      ({
+        id,
+        kind: 'import-private',
+        paths: [file],
+        state: 'todo',
+        source: { file, line: 1, specifier: '@/gone/x', names: ['x'], detail: 'private in 1.0' },
+      }) as Item
+    const s = w.stateOf()
+    s.items.push(
+      {
+        id: 'former-kit',
+        kind: 'former-kit',
+        paths: ['apps/web/src/old/a.ts', 'apps/web/src/old/b.ts'],
+        state: 'todo',
+        source: { description: 'files at a former kit path' },
+      } as Item,
+      imp('private-a', 'apps/web/src/old/a.ts'),
+      imp('private-b', 'apps/web/src/old/b.ts')
+    )
+    s.head = head(w.wt)
+    writeFileSync(path.join(w.wt, `.upgrade/replant-${V}/state.json`), JSON.stringify(s))
+    git(w.wt, 'rm', '-q', 'apps/web/src/old/a.ts', 'apps/web/src/old/b.ts')
+    const r = await batch(w, [
+      { id: 'former-kit', note: 'the kit leftovers dropped' },
+      // Given by hand: a --nothing on the deleted file's import passes, the file is the other's.
+      { id: 'private-a', nothing: true, note: 'its file was dropped by former-kit' },
+    ])
+    expect(r.code, r.out).toBe(0)
+    const items = w.stateOf().items
+    for (const id of ['former-kit', 'private-a', 'private-b'])
+      expect(items.find((i: Item) => i.id === id).state, id).toBe('done')
+    // private-b was not in the batch: it closed with the file, in the former-kit commit.
+    expect(
+      git(w.wt, 'log', '-1', '--skip=1', '--format=%(trailers:key=Replant-Item,valueonly)')
+    ).toBe('former-kit\nprivate-b')
+    expect(git(w.wt, 'status', '--porcelain')).toBe('')
+  })
+
+  it('lets one tests-failing cover every decision a failing package test is attributed to', () => {
+    const a = { id: 'a', testsFailing: 'waits on carry:config, the app slice' }
+    const b = { id: 'b' }
+    const c = { id: 'c' }
+    const run1 = { label: 'TEST_KIT_PACKAGES=kit-core pnpm test x', out: 'x' }
+    const run2 = { label: 'pnpm test y', out: 'y' }
+    const one = coverFailures([a, b, c], [run1], () => [a, b])
+    expect(one.refused).toEqual([])
+    expect([...one.failingOf]).toEqual([
+      ['a', { labels: [run1.label], reason: a.testsFailing }],
+      ['b', { labels: [run1.label], reason: a.testsFailing }],
+    ])
+    // A run no decision with a reason is attributed to still refuses its decisions.
+    const two = coverFailures([a, b, c], [run1, run2], r => (r === run1 ? [a, b] : [c]))
+    expect(two.refused).toEqual([c])
+    expect(coverFailures([a, b], [run1], () => []).refused).toEqual([a, b])
   })
 
   it('names the items whose files Biome or the kit tests fail, commits nothing, and records tests-failing', async () => {
