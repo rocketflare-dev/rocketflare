@@ -41,7 +41,7 @@ const alias = [
    * names the test kit package's source (`@rocketflare/kit-testkit`).
    */
   {
-    find: /^@testkit\/(integration|unit|conformance(?:\/[\w/-]+)?|fixtures\/[\w-]+|setup\/[\w-]+)$/,
+    find: /^@testkit\/(integration|unit|conformance\/[\w/-]+|fixtures\/[\w-]+|setup\/[\w-]+)$/,
     replacement: `${TESTKIT_SRC}/$1`,
   },
   // Worker-only module: DurableObject / WorkflowEntrypoint base classes. Tests run under Node

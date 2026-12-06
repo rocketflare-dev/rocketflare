@@ -432,8 +432,8 @@ export const LAYOUT = Object.freeze({
       home: 'Home is a page every package adds a section to; this is the summary that gathers them, where a reader looks for "home"',
     },
     added: {
-      'features/flags.ts':
-        'the one definition of `hasFeature`, public: kit-sdk re-exports it, where it had its own copy',
+      'features/internal/flags.ts':
+        'the one definition of `hasFeature`, kit-internal: kit-sdk re-exports it, where it had its own copy',
       'db/supplements.ts':
         'the SQL supplement declaration, public: every unit declares its own with it and the migrator reads them from the composed schema',
       'http/middleware/response-headers.ts':
@@ -1262,7 +1262,6 @@ export const LAYOUT = Object.freeze({
         'knowledge-facts',
         'kit-name',
         'fixture-agents',
-        'fixture-events',
         'ui',
       ].map(f => [`${TH}/${f}.ts`, `fixtures/${f}.ts`]),
       [
@@ -1300,6 +1299,10 @@ export const LAYOUT = Object.freeze({
         'the fake event-stream answers the chat tests read, the app’s and kit-ui’s alike: a fixture, where it was an app test helper',
       'fixtures/upload-routes.ts':
         'the direct-upload route table the upload screens’ tests stub, the app’s and kit-ui’s alike: a fixture, where it was an app test helper',
+      'fixtures/theme.ts':
+        'the kit’s contrast rules and token fallbacks, re-exported from their kit-internal modules: the public door an app’s theme tests use',
+      'fixtures/units.ts':
+        'the unit checks (boundaries, public functions, cron and door rules), re-exported from their kit-internal modules: the public door the app’s units test uses',
       'internal/agent-keys.ts':
         'the closed agent-key type the kit’s own type tests assert against, in three packages: kit-internal, where it was an app test helper',
       'file-roles.ts':

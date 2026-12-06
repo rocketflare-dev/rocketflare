@@ -111,7 +111,7 @@ const NEUTRAL_FILES = [
   'kit-agents/interrupts/asks',
   'kit-agents/runs/run-reads',
   'kit-agents/runs/run-actions',
-  'kit-agents/runs/triggers',
+  'kit-agents/runs/internal/triggers',
   'kit-core/admin/internal/admin',
   'kit-core/admin/admin-console',
   'apps/web/src/api/routes/agents.ts',

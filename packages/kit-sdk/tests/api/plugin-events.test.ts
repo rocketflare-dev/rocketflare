@@ -1,5 +1,5 @@
 // @vitest-isolate
-// Mocks the plugin barrels to install the fixture events plugin (packages/kit-testkit/src/fixtures/fixture-events.ts),
+// Mocks the plugin barrels to install the fixture events plugin (packages/kit-testkit/src/internal/fixture-events.ts),
 // so this file needs its own module registry.
 /**
  * Plugin events and agent triggers (D42), end to end through the real queue consumer:
@@ -20,7 +20,7 @@
  *     a deleted tenant takes its events with it.
  */
 
-import { bindableAgents } from '@rocketflare/kit-agents/runs/triggers'
+import { bindableAgents } from '@rocketflare/kit-agents/runs/internal/triggers'
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import { emitEvent } from '@rocketflare/kit-core/events/internal/emit'
 import { processJobsBatch } from '@rocketflare/kit-core/jobs/internal/consumer'
@@ -39,6 +39,8 @@ import {
   sessionCookieHeader,
 } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
+import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import {
   BINDABLE_AGENT,
   FIXTURE_EVENTS_ID,
@@ -48,9 +50,7 @@ import {
   PLAIN_AGENT,
   THING_HAPPENED,
   TRIGGERED_AGENT,
-} from '@rocketflare/kit-testkit/fixtures/fixture-events'
-import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
-import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+} from '@rocketflare/kit-testkit/internal/fixture-events'
 import { makeJobCtx } from '@rocketflare/kit-testkit/unit'
 import { and, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -61,12 +61,12 @@ import { kit } from '@/kit'
 import { eventCtx } from '../../src/emit'
 
 vi.mock('@rocketflare/shared/plugins', async importOriginal =>
-  (await import('@rocketflare/kit-testkit/fixtures/fixture-events')).withFixtureEventsShared(
+  (await import('@rocketflare/kit-testkit/internal/fixture-events')).withFixtureEventsShared(
     await importOriginal()
   )
 )
 vi.mock('@/plugins/server', async importOriginal =>
-  (await import('@rocketflare/kit-testkit/fixtures/fixture-events')).withFixtureEventsServer(
+  (await import('@rocketflare/kit-testkit/internal/fixture-events')).withFixtureEventsServer(
     await importOriginal()
   )
 )

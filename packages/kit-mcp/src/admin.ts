@@ -33,7 +33,7 @@ import type { KitContracts } from '@rocketflare/kit-contracts/registry/contracts
 import { recordActivityAs } from '@rocketflare/kit-core/activity/activity'
 import { asAppConfig } from '@rocketflare/kit-core/config/registry'
 import { asAppDatabase } from '@rocketflare/kit-core/db/client'
-import { hasFeature } from '@rocketflare/kit-core/features/flags'
+import { hasFeature } from '@rocketflare/kit-core/features/internal/flags'
 import { deploymentFeatures } from '@rocketflare/kit-core/features/internal/resolve'
 import { NotFoundError } from '@rocketflare/kit-core/http/errors'
 import type { Defer } from '@rocketflare/kit-core/http/route-helpers'

@@ -115,7 +115,7 @@ import type {
 } from '../../definition'
 import { auditedTools, type ToolAuditDeps } from '../../governance/audit'
 import { tenantAutonomyFor } from '../../governance/autonomy-limits'
-import { runLoopAdmission } from '../../governance/loop-admission'
+import { runLoopAdmission } from '../../governance/internal/loop-admission'
 import type { AgentsDatabase } from '../../internal/database'
 import { askTiming, notifyApprovers } from '../../interrupts/internal/hitl'
 import {

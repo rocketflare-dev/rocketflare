@@ -723,7 +723,8 @@ export const KIT_UI_ENTRIES = Object.freeze([
   // unit fills and the readers of the assembled lists.
   'kit-ui',
   'navigation/kit-nav',
-  // Reached only by the SDK, but public: `ui-wiring` publishes its names to every plugin.
+  // Reached only by the SDK, but public: `ui-wiring` and `ui-kit` publish their names to every
+  // plugin, and a published UI entry re-exports only public kit-ui modules.
   'navigation/nav-config',
   'navigation/settings-path',
   'components/plugins/plugin-extensions',
@@ -1044,8 +1045,6 @@ const CORE_ENTRIES = Object.freeze([
   'http/validate',
   'identity/idp/identity-events-router',
   'realtime/ws-router',
-  // Feature flags: the one check every gate makes (kit-sdk/auth re-exports it).
-  'features/flags',
   // Errors and logging: the typed errors a route throws, the logger, a record's live updates.
   'http/errors',
   'units/live-record',
@@ -1080,9 +1079,8 @@ const CORE_ENTRIES = Object.freeze([
   'org/tenant-admin',
   // The tenancy mode as a check a service or a route makes (`requireMultiTenant`): its one home.
   'org/tenancy',
-  // Services, what people see: activity, notifications, Home and the event registry.
+  // Services, what people see: activity, notifications, Home.
   'activity/activity',
-  'events/registry',
   'home/home',
   'notifications/notifications',
   // Services, uploads: the upload service and its targets.
@@ -1123,9 +1121,8 @@ const AI_ENTRIES = Object.freeze([
   // Documents and files: the knowledge base as a person acts on it, and ingest.
   'knowledge/documents/documents',
   'knowledge/documents/ingest',
-  // Knowledge facts: review, entity types and their resolvers.
+  // Knowledge facts: review and entity types.
   'knowledge/facts/facts-admin',
-  'knowledge/facts/resolve',
   'knowledge/facts/types',
   // Models and prompts: provider configs, per-prompt models, prompt overrides.
   'models/configs',
@@ -1142,11 +1139,9 @@ const AGENTS_ENTRIES = Object.freeze([
   'config',
   'schema',
   'relations',
-  // What an agent is, and what agents compose: fan-out, triggers, loop admission.
+  // What an agent is, and fan-out.
   'definition',
   'runtime/fanout',
-  'runs/triggers',
-  'governance/loop-admission',
   // Runs: start, steer and cancel, read, stream, and their asks.
   'runs/run-actions',
   'runs/run-reads',
@@ -1179,10 +1174,9 @@ const MCP_ENTRIES = Object.freeze([
 
 /** kit-platform-cloudflare's public modules: what the app's `worker.ts` and `kit.ts` assemble. */
 const PLATFORM_ENTRIES = Object.freeze([
-  // The platform and database the app's `kit.ts` builds, and what the plugin API barrel adds.
+  // The platform and database the app's `kit.ts` builds, and its step and storage adapters.
   'database',
   'platform',
-  'realtime',
   'step',
   'storage',
   // The Worker's exports: the queue and cron handlers, inbound email, the hub, the Workflow class.
@@ -1300,8 +1294,7 @@ const TESTKIT_ENTRIES = Object.freeze([
   // The declared entries (`@testkit/integration`, `@testkit/unit`): what a plugin's tests import.
   'integration',
   'unit',
-  // The conformance marker and the database driver's suites, which the app's `tests/driver/` runs.
-  'conformance',
+  // The database driver's suites, which the app's `tests/driver/` runs.
   'conformance/database',
   // The platform capabilities' suites, which the app's platform conformance tests run.
   'conformance/platform/ai',
@@ -1357,7 +1350,6 @@ const TESTKIT_ENTRIES = Object.freeze([
   'fixtures/db',
   'fixtures/entry-points',
   'fixtures/fixture-agents',
-  'fixtures/fixture-events',
   'fixtures/kit-name',
   'fixtures/knowledge-facts',
   'fixtures/mcp',
@@ -1369,7 +1361,9 @@ const TESTKIT_ENTRIES = Object.freeze([
   'fixtures/source-files',
   'fixtures/sse',
   'fixtures/test-app',
+  'fixtures/theme',
   'fixtures/ui',
+  'fixtures/units',
   'fixtures/upload-routes',
   // What the app's vitest config runs around the tests, and reads to split its projects.
   'setup/api-setup',
@@ -1400,6 +1394,48 @@ export const PACKAGE_ENTRIES = Object.freeze({
   'kit-testkit': TESTKIT_ENTRIES,
   'kit-evals': EVALS_ENTRIES,
 })
+
+/**
+ * The public modules no measured consumer imports, kept public on purpose (decision 9 of the 1.0
+ * plan: the public API is the measured USED SET plus this list). The used set is what the
+ * scaffold (`apps/*`, `packages/shared`), the example domains, the reference plugin and the
+ * published plugins import from `@rocketflare/kit-*` and `@testkit/*`, measured by
+ * `node scripts/kit-used-set.mjs --plugins <dir>…`, which fails a public module that is neither
+ * used nor listed here. Keys are entries as `PACKAGE_ENTRIES` writes them; a key ending `/*`
+ * covers every entry under it. One line of reason each.
+ *
+ * Promoting a module later is free; taking one back is a removal of its ledger rows, so a module
+ * real app code plainly needs stays public even before something imports it.
+ */
+export const DELIBERATE_PUBLIC = Object.freeze({
+  'kit-contracts': Object.freeze({
+    'routes/*':
+      "the kit's HTTP API: an app's own page, CLI command or script that calls a kit route parses with its contract, and each route conformance suite is keyed by one",
+  }),
+  'kit-ui': Object.freeze({
+    'navigation/nav-config':
+      "kit-sdk's `ui-wiring` and `plugin-types` re-export it to every plugin's UI, and a published UI entry re-exports only public kit-ui modules",
+    'components/plugins/plugin-extensions':
+      "kit-sdk's `ui-kit` re-exports it to every plugin's UI, and a published UI entry re-exports only public kit-ui modules",
+    'components/plugins/UnitSections':
+      "kit-sdk's `ui-kit` re-exports it to every domain's and plugin's UI, and a published UI entry re-exports only public kit-ui modules",
+    'hooks/useNavigationEntries':
+      "kit-sdk's `ui-kit` re-exports it to every plugin's UI, and a published UI entry re-exports only public kit-ui modules",
+  }),
+  'kit-core': Object.freeze({
+    'observability/telemetry':
+      "the documented seam for the app's own telemetry vendor (`platform.telemetry` in `src/kit.ts`, CONCEPTS §9): typed by the app, with nothing to import until it adds one",
+    'db/supplements':
+      "a domain's SQL supplements (`sqlSupplements`: a view, a trigger, a function) beside its tables: no SDK door carries them",
+  }),
+})
+
+/** True when `entry` of package `id` is on `DELIBERATE_PUBLIC`, by name or by a `/*` key. */
+export function isDeliberatePublic(id, entry, deliberate = DELIBERATE_PUBLIC) {
+  return Object.keys(deliberate[id] ?? {}).some(key =>
+    key.endsWith('/*') ? entry.startsWith(key.slice(0, -1)) : entry === key
+  )
+}
 
 /**
  * Each package's kit-internal modules, as future subpaths: only another kit package may import
@@ -1445,6 +1481,9 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'permissions/internal/actor',
     'permissions/internal/system-actor',
     'permissions/internal/assert-can',
+    // Reached from outside only through kit-sdk's re-exports (the used set, C2): kit-internal.
+    'features/internal/flags',
+    'events/internal/registry',
     // The schema helpers, the row-level security builder and the tables other packages reference.
     'db/internal/columns',
     'db/internal/rls',
@@ -1546,6 +1585,8 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'knowledge/internal/retrieval',
     'knowledge/facts/internal/extract',
     'knowledge/facts/internal/registry',
+    // Reached from outside only through kit-sdk's re-exports (the used set, C2): kit-internal.
+    'knowledge/facts/internal/resolve',
     // What the kit's own tests reach across packages, and the app's conformance and scaffold
     // tests: kit-internal rather than private, never public (tests in their packages).
     'chat/internal/home-sections',
@@ -1568,6 +1609,9 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'runtime/internal/runtime',
     'runs/internal/settled',
     'runtime/internal/agent-run-body',
+    // Reached from outside only through kit-sdk's re-exports (the used set, C2): kit-internal.
+    'runs/internal/triggers',
+    'governance/internal/loop-admission',
     // What the kit's own tests reach across packages, and the app's conformance and scaffold
     // tests: kit-internal rather than private, never public (tests in their packages).
     'budgets/internal/meter',
@@ -1637,6 +1681,8 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'internal/agent-runs',
     'internal/db-safety',
     'internal/events',
+    // The fixture plugin the kit's own event-seam tests install (kit-sdk's): no app test uses it.
+    'internal/fixture-events',
     'internal/oauth',
     'internal/pins',
     'internal/sweeps',

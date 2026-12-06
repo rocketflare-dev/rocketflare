@@ -431,7 +431,7 @@ sealed caller depends on: the database driver, the platform's capabilities, the 
 route areas kit-ui's hooks and kit-cli's commands call. Its callers are derived (imports of the
 names an `offers` entry lists; route literals under a `routes` prefix in kit-ui and kit-cli), and
 the declared caller packages and status must match. A suite marks its contract with
-`conformance('<id>', title, body)` from `@testkit/conformance` (parsed, so a comment never counts;
+`conformance('<id>', title, body)` from the test kit's `conformance/index.ts` (parsed, so a comment never counts;
 the literal id is read without running it), and counts once a test file imports the name it is
 bound to. A contract with callers and no such suite fails unless it is a line of
 `scripts/kit-conformance-baseline.txt`, which only shrinks: `--update` drops a covered or
@@ -639,7 +639,7 @@ hand-merge one: resolve the source, run the command, commit what it writes.
 `scripts/lib/kit-conformance-contracts.mjs` (`CONFORMANCE_CONTRACTS`: its package, id, what it
 promises, the names or route module it `offers`, its caller packages and status). Write the suite
 in `packages/kit-testkit/src/conformance/` as a function of the implementation, wrapped in
-`conformance('<id>', title, body)` from `@testkit/conformance`; it reaches only the neutral
+`conformance('<id>', title, body)` from the test kit's `conformance/index.ts`; it reaches only the neutral
 interface it proves (`packages/kit-testkit/tests/config/platform-conformance-imports.test.ts`
 holds the platform suites to that). Add a run file that hands it each implementation: `tests/config/` for a platform
 capability (the Cloudflare one and the in-memory fake), `tests/api/` for one that needs the app

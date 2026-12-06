@@ -11,8 +11,8 @@
 import type { EntityCandidate } from '@rocketflare/kit-contracts/ai/knowledge-facts'
 import { and, desc, eq, getTableColumns, getTableName, type SQL, sql } from 'drizzle-orm'
 import type { AnyPgColumn, PgTable } from 'drizzle-orm/pg-core'
-import { knowledgeFacts } from '../../schema'
-import type { EntityResolver, EntityTypeRegistration } from './types'
+import { knowledgeFacts } from '../../../schema'
+import type { EntityResolver, EntityTypeRegistration } from '../types'
 
 /** `pg_trgm`'s own default `similarity_threshold`: below it, two names share too little. */
 export const DEFAULT_RESOLVE_MIN_SCORE = 0.3

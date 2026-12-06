@@ -44,7 +44,6 @@ describe('the @testkit alias', () => {
     ).toEqual({
       '@testkit/integration': [`${src}/integration.ts`],
       '@testkit/unit': [`${src}/unit.ts`],
-      '@testkit/conformance': [`${src}/conformance/index.ts`],
       '@testkit/conformance/*': [`${src}/conformance/*`],
       '@testkit/fixtures/*': [`${src}/fixtures/*`],
       '@testkit/setup/*': [`${src}/setup/*`],
@@ -59,7 +58,6 @@ describe('the @testkit alias', () => {
     for (const entry of [
       'integration',
       'unit',
-      'conformance',
       'conformance/routes/me',
       'conformance/platform/ai',
       'fixtures/agent-runs',
@@ -67,7 +65,15 @@ describe('the @testkit alias', () => {
     ])
       expect(re.test(`@testkit/${entry}`), entry).toBe(true)
     // The test kit's own internals and its private modules are not entries.
-    for (const entry of ['internal/agent-runs', 'kit-ui', 'real-db', 'startup-error', ''])
+    // The conformance marker (`conformance/index.ts`) is private: the kit's suites hold it.
+    for (const entry of [
+      'internal/agent-runs',
+      'conformance',
+      'kit-ui',
+      'real-db',
+      'startup-error',
+      '',
+    ])
       expect(re.test(`@testkit/${entry}`), entry).toBe(false)
   })
 

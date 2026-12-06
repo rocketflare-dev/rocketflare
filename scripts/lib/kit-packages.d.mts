@@ -68,6 +68,14 @@ export function subpathOf(id: string, file: string, roots?: PackageRoots): strin
 export function placeInPackage(id: string, file: string, roots?: PackageRoots): string | null
 /** Each package's public modules: the shell, its domains and its plugins may import these. */
 export const PACKAGE_ENTRIES: EntryLists
+/** The public modules no measured consumer imports, kept on purpose: entry (or `x/*`) → reason. */
+export const DELIBERATE_PUBLIC: Readonly<Record<string, Readonly<Record<string, string>>>>
+/** True when `entry` of package `id` is on `DELIBERATE_PUBLIC`, by name or by a `/*` key. */
+export function isDeliberatePublic(
+  id: string,
+  entry: string,
+  deliberate?: Readonly<Record<string, Readonly<Record<string, string>>>>
+): boolean
 /** Each package's kit-internal modules: only another kit package may import these. */
 export const INTERNAL_ENTRIES: EntryLists
 /** An entry as a subpath: `'hooks/useAuth'` → `'./hooks/useAuth'`; `'.'` stays. */

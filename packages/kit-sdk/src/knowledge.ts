@@ -76,7 +76,7 @@ import type { PluginContext, PluginPlatform, PluginUnits } from './types'
 export {
   DEFAULT_RESOLVE_MIN_SCORE,
   defaultEntityResolver,
-} from '@rocketflare/kit-ai/knowledge/facts/resolve'
+} from '@rocketflare/kit-ai/knowledge/facts/internal/resolve'
 export type {
   EntityResolver,
   EntityResolveScope,

@@ -113,6 +113,12 @@ export function publicFunctionsJson(
 ): string
 export function publicDoorFindings(repoRoot: string, units: readonly Unit[]): UnitFinding[]
 export function coreSourceFiles(repoRoot: string, units: readonly Unit[]): string[]
+/** A resolved module path inside a kit package's `internal/`. */
+export function isKitInternalPath(target: string): boolean
+/** The app's own folders read for kit-internal imports beside the units' files. */
+export const APP_CODE_DIRS: readonly string[]
+/** One `warn` per import of a kit-internal module from the app's code, a domain or a plugin. */
+export function kitInternalFindings(repoRoot: string, units: readonly Unit[]): UnitFinding[]
 export function unitFindings(
   repoRoot: string,
   options?: { manifest?: unknown; units?: readonly Unit[] | null }
