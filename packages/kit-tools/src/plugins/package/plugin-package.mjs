@@ -124,6 +124,7 @@ import {
   skillTarget,
 } from '../internal/plugin-lib.mjs'
 import { usesOfSources } from '../internal/surface.mjs'
+import { pluginDevWarnings, RETIRED_DEV_FIELDS } from '../plugin-dev.mjs'
 import { assemblyOf } from '../plugin-sort.mjs'
 
 /** A plugin package's own manifest, at the package root. */
@@ -1046,6 +1047,7 @@ export function planPackageAdd(input) {
     )
   for (const w of input.api?.warn ?? []) plan.warnings.push(w)
   for (const n of input.api?.note ?? []) plan.notes.push(n)
+  for (const w of pluginDevWarnings(pluginJson.dev)) plan.warnings.push(`${w.field}: ${w.problem}`)
 
   if (!appOwned) {
     if (existsSync(path.join(root, into)))
@@ -1334,6 +1336,9 @@ export function planPackageUpgrade(input) {
   const gone = Object.keys(baseFiles).filter(f => !(f in targetFiles))
   for (const w of input.api?.warn ?? []) plan.warnings.push(w)
   for (const n of input.api?.note ?? []) plan.notes.push(n)
+  for (const w of pluginDevWarnings(target.pluginJson?.dev)) {
+    plan.warnings.push(`${w.field}: ${w.problem}`)
+  }
 
   // The package: merged file by file (a held file, or an app's edit, is never written over).
   const targetEntry = file => ({
@@ -2127,7 +2132,8 @@ export function packageUses(dir, _moduleImports = null) {
 /**
  * `plugin export` for a package folder (`plugins/<id>/` in a plugin repository): `plugin.json`
  * with `uses` rewritten (every other field where it stands; a `hashes` or `hashesFrom` left by a
- * kit before 1.0 dropped, and a `minKit` carried over as the range `kit: ">=<minKit>"`), then the
+ * kit before 1.0 dropped, as are the retired `dev.proxy` and `dev.siteHosts`, and a `minKit`
+ * carried over as the range `kit: ">=<minKit>"`), then the
  * release manifest through `buildPluginRelease`, over the files as they will be committed
  * (`release: false`, for a package the kit's own manifest seals: no `release.json`, and `release`
  * is null). `{ pluginJson, release, changed: [file] }`; writes only when `write`.
@@ -2143,7 +2149,12 @@ export function exportPackage(
   for (const [key, value] of Object.entries(current)) {
     if (key === 'hashes' || key === 'hashesFrom') continue
     if (key === 'uses') next.uses = uses
-    else if (key === 'minKit') {
+    else if (key === 'dev' && value && typeof value === 'object' && !Array.isArray(value)) {
+      const dev = Object.fromEntries(
+        Object.entries(value).filter(([k]) => !RETIRED_DEV_FIELDS.includes(k))
+      )
+      if (Object.keys(dev).length > 0) next.dev = dev
+    } else if (key === 'minKit') {
       if (current.kit === undefined && typeof value === 'string') next.kit = `>=${value}`
     } else next[key] = value
   }

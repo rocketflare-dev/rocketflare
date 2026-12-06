@@ -26,10 +26,31 @@ and `@testkit/*`), listed in `docs/plugin-api.md`.
   fails with `imports '…', a kit module that is not a declared entry` and a `replace with:` line
   naming the declared entry to use.
 - **From a plugin**: `pnpm plugin check` fails the import, naming the declared entry to use.
-- **From any other file of your app** (a route or page you edited, `src/kit.ts`): nothing refuses
-  it today. Nothing promises it either. A later release may rename or remove the name without a
-  deprecation, and the porting note for that release is your only warning. When the kit moves
-  into packages, an import of a module that is not public stops resolving.
+- **From any other file of your app** (a route or page you edited, `src/kit.ts`, a test): a
+  private module is not in its package's `exports`, so the import does not resolve. A
+  kit-internal one (its path has `internal/`) resolves, and the boundary check prints a warning
+  (`[units] … imports '…', a kit-internal module`; `pnpm plugin check` prints the same for a
+  plugin) without failing the gate. Nothing promises it: a later release may rename or remove it
+  without a deprecation, and the porting note for that release is your only warning. Use a public
+  entry, copy the helper, or ask for the module to be made public.
+
+**How the public set was chosen.** For 1.0.0 the public modules are the ones the kit's consumers
+import (the app scaffold, its tests, the example domains, the reference plugin and every published
+plugin) plus a short list kept public on purpose, each with its reason. Everything else is
+kit-internal. Promoting a module later is free; taking one back is a removal, so the list below
+holds modules real app code plainly needs before anything imports them.
+
+| Kept public on purpose | Why |
+|---|---|
+| `@rocketflare/kit-contracts/routes/*` | the kit's HTTP API: an app's own page, CLI command or script that calls a kit route parses with its contract, and each route conformance suite is keyed by one |
+| `@rocketflare/kit-core/observability/telemetry` | the seam for the app's own telemetry vendor (`platform.telemetry` in `src/kit.ts`, CONCEPTS §9) |
+| `@rocketflare/kit-core/db/supplements` | a domain's SQL supplements (`sqlSupplements`: a view, a trigger, a function) beside its tables |
+| `@rocketflare/kit-ui/navigation/nav-config`, `components/plugins/plugin-extensions`, `components/plugins/UnitSections`, `hooks/useNavigationEntries` | kit-sdk's UI entries (`ui-kit`, `ui-wiring`) re-export them to every plugin, and a published entry re-exports only public modules |
+
+An app test that checks the app's own files against a kit rule reaches the rule through a public
+test kit fixture, which re-exports only the names the test needs: `@testkit/fixtures/theme` (the
+contrast pairs and the token fallbacks), `@testkit/fixtures/units` (the boundary check and the
+unit rules) and `@testkit/fixtures/agent-runs` (the replay engine, beside the run steps).
 
 **The names narrowed before 1.0.** Before 1.0.0 fixes the promise, the kit stopped exporting most
 of the names nothing outside its own part imported (a name the kit's own files or tests import, or

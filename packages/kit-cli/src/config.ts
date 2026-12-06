@@ -11,8 +11,8 @@ import { z } from 'zod'
 import { type CliNames, envNames } from './cli-names'
 
 const CONFIG_FILE_NAME = 'config.json'
-/** The local `wrangler dev` port; a real app sets its production URL here. */
-export const DEFAULT_SERVER_URL = 'http://localhost:3001'
+/** The local dev server (`pnpm dev`, one port); a real app sets its production URL here. */
+export const DEFAULT_SERVER_URL = 'http://localhost:3000'
 
 const cliConfigSchema = z.object({
   serverUrl: z.string().url().optional(),

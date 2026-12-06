@@ -16,7 +16,6 @@
     "./notifications-hub": "./src/notifications-hub.ts",
     "./platform": "./src/platform.ts",
     "./queue": "./src/queue.ts",
-    "./realtime": "./src/realtime.ts",
     "./scheduled": "./src/scheduled.ts",
     "./step": "./src/step.ts",
     "./storage": "./src/storage.ts",

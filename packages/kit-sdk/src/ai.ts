@@ -70,8 +70,8 @@ import type {
   BindableAgent,
   RunSubject,
 } from '@rocketflare/kit-contracts/registry/agents'
+import type { EventName } from '@rocketflare/kit-core/events/internal/registry'
 import type { TenantEmit } from '@rocketflare/kit-core/events/internal/types'
-import type { EventName } from '@rocketflare/kit-core/events/registry'
 import { tenantFeatures } from '@rocketflare/kit-core/features/internal/features'
 import type { StorageService } from '@rocketflare/kit-core/files/internal/storage'
 import { ForbiddenError, ValidationError } from '@rocketflare/kit-core/http/errors'
@@ -492,7 +492,7 @@ interface AgentCtxOptions {
  */
 async function admitOutsideRuntime<Input>(ctx: AgentContext<Input>): Promise<ToolLoopAdmission> {
   const [{ admissionOutsideRuntime }, { agentDirectoryOf }] = await Promise.all([
-    import('@rocketflare/kit-agents/governance/loop-admission'),
+    import('@rocketflare/kit-agents/governance/internal/loop-admission'),
     import('@rocketflare/kit-agents/unit'),
   ])
   return admissionOutsideRuntime(ctx, agentDirectoryOf(ctx.units))
@@ -633,7 +633,7 @@ export async function listBindableAgents(
   event: EventName | string
 ): Promise<BindableAgent[]> {
   const [{ bindableAgents }, { agentDirectoryOf }] = await Promise.all([
-    import('@rocketflare/kit-agents/runs/triggers'),
+    import('@rocketflare/kit-agents/runs/internal/triggers'),
     import('@rocketflare/kit-agents/unit'),
   ])
   return bindableAgents(event, agentDirectoryOf(ctx.units))

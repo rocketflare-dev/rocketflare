@@ -111,7 +111,7 @@ sign-in page's). kit-ui reads no `import.meta.env`: the app passes `dev={import.
 **Live data (`streams/`).**
 
 - `internal/websocketClient.ts`: a singleton outside React. It opens `/ws?tenantId=` on the same origin
-  (Vite proxies it in development), backs off `min(1 s · 2^attempt, 30 s)` jittered in
+  (in development the Worker runs inside Vite, on the same port), backs off `min(1 s · 2^attempt, 30 s)` jittered in
   `[base/2, base]`; a close 1001/1012, or a reason "upgraded" / "new version" (the Worker was
   redeployed), reconnects in 100 ms without counting as a failure. It sends `{"type":"ping"}`
   every 30 s and parses events with `realtimeEventSchema`. It is the only writer of

@@ -18,8 +18,8 @@ import type { AgentDirectory, AnyAgentDefinition } from './definition'
 import { runPruneAuditEvents } from './governance/audit-retention'
 import { homeAgents } from './runs/home'
 import { cancelIdleRuns } from './runs/internal/runs'
+import { agentTriggerSubscribers } from './runs/internal/triggers'
 import { runPruneAgentTurns, runSendReminders, runSweepLostRuns } from './runs/sweeps'
-import { agentTriggerSubscribers } from './runs/triggers'
 
 /** Nightly retention for the tool-loop journal. */
 const pruneAgentTurns: ScheduledTask = {

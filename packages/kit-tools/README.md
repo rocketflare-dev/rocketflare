@@ -41,7 +41,7 @@ rules (Node APIs, the driver seam, theme and class names) leave it out by name.
 | `provision/` | creating what a deployment needs: Cloudflare resources and DNS, Neon, Resend, R2 uploads, tokens and secrets, the toml patches |
 | `repository/` | reading and writing the checkout: the manifest, where kit files and sources are, what a module exports, the module specifiers in a source and their rewriting, git, a path that came from elsewhere, the small JSON, TOML and YAML readers |
 | `seed/` | the seed library the app’s `apps/web/scripts/seed.ts` hands its database and units to: demo data, features, run events |
-| `setup/` | a new checkout: the bootstrap’s steps, its prerequisites, the rename, the local dev ports and the Workers AI switch |
+| `setup/` | a new checkout: the bootstrap’s steps, its prerequisites, the rename, the local dev port, the Workers AI switch and the Vite plugin options the Worker runs under |
 | `upgrade/` | the update check, the release manifest, the lock file and `kit:verify`, the unified diffs the reports write, `kit:upgrade` (a release fetched and checked, the plan, the run, the report and the rules for the files that run code), the upgrade library the other commands share (release notes, globs, the rename’s kit-only stripping) and the guidance split |
 
 The commands sit beside `src/`, in `bin/`: one file per command, run by its path, never imported
@@ -54,21 +54,21 @@ by name. Every command, and the scripts that run it:
 | `bin/bundle.mjs` | the deploy workflow: pack, attach, fetch and prune the deploy bundle |
 | `bin/cf-provision.sh` | `pnpm web provision:cloudflare`, and `pnpm provision cloudflare <env>` |
 | `bin/cfld.mjs` | `pnpm dev:tunnel`, `pnpm web cfld` |
-| `bin/check-ui-bundle.mjs` | `build:ui`, after `vite build` |
+| `bin/check-ui-bundle.mjs` | `pnpm build`, after `vite build` |
 | `bin/db-generate.ts` | `pnpm db:generate` |
 | `bin/db-roles.ts` | `pnpm web db:roles`, and the role and grant phases of `db:migrate` and `db:migrate:ci` |
 | `bin/deployer.mjs` | the deploy workflow's external-deployer path |
 | `bin/design-docs.mjs` | `pnpm design:docs` |
 | `bin/design-lint.mjs` | `pnpm design:lint` |
 | `bin/detach.sh` | `install.sh`, `/rf-start` and `/rf-setup`: a fresh clone detached from the kit's history |
-| `bin/dev-db.mjs` | `pnpm dev:db:up`, `dev:db:down`, `dev:db:status`, and the environment of `pnpm web dev:api` |
-| `bin/dev-server.mjs` | `pnpm dev`, `dev:stop`, `dev:status` |
+| `bin/dev-db.mjs` | `pnpm dev:db:up`, `dev:db:down`, `dev:db:status` |
+| `bin/dev-server.mjs` | `pnpm dev` (one Vite server with the Worker inside, plus each plugin's `dev.processes`), `dev:stop`, `dev:status` |
 | `bin/examples.mjs` | `pnpm examples` |
 | `bin/gate.mjs` | `pnpm gate` |
 | `bin/guard.mjs` | the Claude Code hooks in `.claude/settings.json` |
 | `bin/migrate.ts` | the migration step of `db:migrate` and `db:migrate:ci`: the app's migrations, then the SQL supplements its schema barrel exports, on every run |
 | `bin/plugin-api-doc.mjs` | after a change to the plugin surface; CI runs it with a diff check |
-| `bin/plugin-builds.mjs` | `build:ui`, after the UI bundle check |
+| `bin/plugin-builds.mjs` | `pnpm build`, after the UI bundle check |
 | `bin/plugin.mjs` | `pnpm plugin` |
 | `bin/plugin-convert.mjs` | `pnpm plugin convert <id>`, through `bin/plugin.mjs`: a tree plugin into a plugin package (packages/plugin-<id>) and its scaffold, planned first and written with `--apply` |
 | `bin/provision.ts` | `pnpm provision` |
@@ -79,12 +79,11 @@ by name. Every command, and the scripts that run it:
 | `bin/test-db-prune.ts` | `pnpm test:db:prune` |
 | `bin/test.mjs` | `pnpm test`, and every `test:*` script of the web app |
 | `bin/test-tiers.mjs` | which packages' tests run; `--write` rewrites the tsconfig includes and Biome's skip list from the repository and its packages |
-| `bin/tunnel-dev.mjs` | `pnpm dev:tunnel`, as cfld's child |
+| `bin/tunnel-dev.mjs` | `pnpm dev:tunnel`, as cfld's child: writes `.dev.vars.tunnel` and runs `dev-server.mjs` under `CLOUDFLARE_ENV=tunnel` |
 | `bin/unit-doors.mjs` | after a unit's published functions change; a removal recipe runs it |
 | `bin/update-check.mjs` | the `SessionStart` hook: a newer kit release, once per session |
 | `bin/upgrade.mjs` | `pnpm kit:upgrade`: the plan for a later release, written with `--apply`; `--verify-release <dir>` checks a release commit before its tag |
 | `bin/verify.mjs` | `pnpm kit:verify`, the gate's first step: the package files that differ from `release.json` (edited, held), reported; `--strict` in the kit repository |
-| `bin/wrangler-dev.mjs` | `pnpm web dev:api` |
 
 ## Public, kit-internal and private
 

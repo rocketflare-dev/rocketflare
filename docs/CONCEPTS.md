@@ -774,23 +774,31 @@ signed-in account is not checked, and the host trusts the plugin's word that it 
   There is no `hono/client` RPC. Errors are `{ error, statusCode, code?, details? }` everywhere,
   and success bodies are bare.
 - **Routes are thin** and never run long work (§5).
-- **Local dev ports**: Vite :3000 proxies to `wrangler dev` :3001, both `strictPort`, unless
-  `DEV_UI_PORT` / `DEV_API_PORT` are set (shell, then `.dev.vars`; `packages/kit-tools/src/setup/dev-ports.mjs` is the
-  one reader). `APP_URL` follows the UI port by hand — the Worker cannot read the shell — and
+- **Local dev**: one process. `@cloudflare/vite-plugin` runs the Worker in workerd inside Vite
+  (`packages/kit-tools/src/setup/dev-worker.mjs`), so the UI with HMR, the API, `/ws`, Queues,
+  Workflows and cron (`/cdn-cgi/handler/scheduled`) share one `strictPort`: :3000 unless
+  `DEV_PORT` is set (shell, then `.dev.vars`; `DEV_UI_PORT` is read as an alias for one release,
+  `DEV_API_PORT` is retired; `packages/kit-tools/src/setup/dev-ports.mjs` is the
+  one reader). Vite's own CORS is off, so the Worker answers every preflight; in development the
+  app's HTML adds `'unsafe-inline'` to `script-src` for Vite's React Refresh preamble
+  (`DEVELOPMENT_HTML_CONTENT_SECURITY_POLICY`). `vite build` writes the client to `dist/ui` and
+  the Worker with its deployable config to `dist/api/wrangler.json`, which every deploy names.
+  `APP_URL` follows the port by hand — the Worker cannot read the shell — and
   outside production CORS/CSRF also allow the loopback twin of `APP_URL` and of the request's own
   loopback origin. `SETUP.md` 1.6.
 - **Local Workers AI switch**: `DEV_WORKERS_AI=off` (shell, then `.dev.vars`; `pnpm bootstrap
-  --offline` writes it, `--online` sets it `on`) makes every local `wrangler dev` launch —
-  `pnpm dev`, `pnpm web dev:api`, `pnpm dev:tunnel` — run from `apps/web/.wrangler.offline.toml`, a
-  git-ignored copy of `wrangler.toml` with `[ai]` commented out, regenerated at each launch
-  (`packages/kit-tools/src/setup/dev-ai.mjs`). The Worker then has no `AI` at all, so the resolver falls through
+  --offline` writes it, `--online` sets it `on`) starts the dev Worker — `pnpm dev`,
+  `pnpm dev:tunnel` — without `[ai]` and without a remote-bindings session, through the Vite
+  plugin's config customizer (`packages/kit-tools/src/setup/dev-ai.mjs`). The Worker then has no `AI` at all, so the resolver falls through
   exactly as on a Worker deployed without the binding. The tracked tomls and
   `worker-configuration.d.ts` are identical online or offline, so an offline copy stays clean for
-  commits and `kit:upgrade`. Not `wrangler dev --local`: that keeps an `env.AI` stub that throws
-  when called. Any bootstrap run restores an `[ai]` block an older release commented out of the
+  commits and `kit:upgrade`. Any bootstrap run restores an `[ai]` block an older release commented out of the
   tomls, carrying the offline choice into `.dev.vars`. `SETUP.md` 1.6.
 
-- **Tunnel**: `pnpm dev:tunnel` runs cfld through `packages/kit-tools/bin/cfld.mjs`. That script
+- **Tunnel**: `pnpm dev:tunnel` runs cfld through `packages/kit-tools/bin/cfld.mjs`, whose child
+  (`packages/kit-tools/bin/tunnel-dev.mjs`) writes `apps/web/.dev.vars.tunnel` (`.dev.vars` with
+  `APP_URL` = the tunnel origin; git-ignored, removed on exit) and runs the same one-process
+  supervisor with `CLOUDFLARE_ENV=tunnel`, which makes the Worker read that file. cfld.mjs
   downloads cloudflared (pinned in `packages/kit-tools/src/dev/cloudflared.mjs`) the first time there is no
   override, no PATH binary and no managed copy. `pnpm install` never builds the package.
   `SETUP.md` 1.10.
@@ -798,8 +806,7 @@ signed-in account is not checked, and the host trusts the plugin's word that it 
 **Known gaps:** while `pnpm dev:tunnel` runs, the development instance is public, and its
 password-less dev sign-in (`POST /auth/dev-login`, any email in development) with it: anyone who
 learns the hostname can sign in as any user (`SETUP.md` 1.10 — dummy data, stop it when done);
-`pnpm dev:tunnel` always targets :3000 (cfld reads `package.json`); `pnpm web dev:api`
-alone reads `DEV_API_PORT` from the shell only, not `.dev.vars`; no `/api/ready` smoke step against a preview; no OpenAPI (`@hono/zod-openapi` is the
+`pnpm dev:tunnel` always targets :3000 (cfld reads `package.json`), whatever `DEV_PORT` says; no `/api/ready` smoke step against a preview; no OpenAPI (`@hono/zod-openapi` is the
 path); no per-PR previews.
 
 ## 4. Database
@@ -1200,7 +1207,7 @@ inbound email handler is still typed against Cloudflare's `ForwardableEmailMessa
   each run of control characters or line separators into a space, whoever built the message, and
   an organisation name (`tenantNameSchema`) refuses them. `docs/DEPLOY.md` § Email sender. Known gaps:
   `pnpm provision` does not onboard a Cloudflare sending domain (by hand; `email verify` only checks
-  the binding), and `wrangler dev` simulates the binding, so under `cloudflare` the link is not
+  the binding), and the local dev Worker simulates the binding, so under `cloudflare` the link is not
   logged locally.
 - **A unit's own email** uses the kit's layout: `emailShell(ctx.config, subject, bodyHtml)` (the
   app's name above, "Sent by …" below), `emailButton(url, label)` and `escapeHtml` from
@@ -1329,8 +1336,9 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   comfortable; `data-density="compact"` on the root tightens it. Tailwind scanning is
   `source(none)` + explicit `@source` lines. A plugin's pages get the `../plugins/**/ui/**` line,
   every app domain's the `../*/ui/**` line (so a new domain needs no edit), and precompiled
-  dependency CSS gets none; the dev server watches the same UI folders
-  (`uiWatchIgnored` in `vite.config.ts`), and `tests/config/ui-sources.test.ts` holds both. The floors and pairs live in
+  dependency CSS gets none; the dev server, which also reloads the Worker, skips only what neither
+  half reads (`devWatchIgnored`, `packages/kit-tools/src/setup/dev-worker.mjs`), and
+  `tests/config/ui-sources.test.ts` holds both. The floors and pairs live in
   `packages/kit-tools/src/design/internal/contrast.mjs` — text on every surface, the semantic fills, and the shell's
   `SHELL_PAIRS` (rail text on the rail and its hover and active fills, the rail focus ring, each
   series ≥3:1 on a panel, ink on the selection and the active row, the flare on the rail) —
@@ -1540,7 +1548,7 @@ mandatory. The kit core knows nothing about drizzle-cube, and other plugins exte
 `analyticsExtensions({...})`. The kit's CI installs it as a canary (`.github/ci-plugins.json`), so a
 kit change that breaks it fails on the kit's pull request.
 
-The kit still owns `activity_events`, the catch-all/`run_worker_first`/Vite-proxy files its
+The kit still owns `activity_events`, the catch-all and `run_worker_first` files its
 prefixes must be added to, and the visibility registry it registers into.
 
 **Known gaps (kit side):** `activity_events` has no retention; nothing proves a plugin's cron reached
@@ -3537,28 +3545,29 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
 - **A plugin never edits a kit file; its dev wiring is the `dev` block.** What a plugin needs from
   the dev server and the build is declared in `plugin.json` and read at start-up from every
   installed plugin's manifest by one reader, `packages/kit-tools/src/plugins/plugin-dev.mjs` (`node:fs` and
-  `node:path` only), which `vite.config.ts`, `packages/kit-tools/bin/dev-server.mjs`, `packages/kit-tools/src/dev/tunnel-dev.mjs`
+  `node:path` only), which `vite.config.ts`, `packages/kit-tools/bin/dev-server.mjs`
   and `packages/kit-tools/bin/plugin-builds.mjs` all use. Paths are relative to the plugin's directory
   (a package's is `packages/plugin-<id>/`, so its files are under `src/`):
   ```json
   "dev": {
-    "proxy": ["/site-assets"],
     "aliases": { "@nivo/heatmap": "ui/lib/nivo-heatmap.tsx" },
-    "siteHosts": true,
     "processes": [{ "name": "site", "color": "magenta",
       "dev": ["vite", "build", "--watch", "-c", "<pluginDir>/vite.site.config.ts"],
       "build": ["vite", "build", "-c", "<pluginDir>/vite.site.config.ts"] }]
   }
   ```
-  `proxy` adds Vite dev-proxy prefixes after the kit's own — never one overlapping `/api`, `/auth`,
-  `/ws`, `/mcp`, `/oauth` or `/.well-known` — and every `apiPrefixes` entry is proxied too, so
-  neither is said twice. `aliases` are resolve aliases onto a file inside the plugin. `siteHosts`
-  adds the catch-all `'^/'` LAST: a `*.localhost` host on the UI port goes to `wrangler dev` with
-  its Host kept, anything else falls through to Vite. `processes` are `[bin, ...args]` run from
-  `apps/web` (`<pluginDir>` is `src/plugins/<id>`, `bin` from `node_modules/.bin`): `dev` beside
-  `wrangler dev` and Vite under `pnpm dev` and `pnpm dev:tunnel`, `build` at the end of `build:ui`
-  — so `pnpm build`, the gate's build step and `pnpm run deploy` all run it, and a failure fails
-  the build. Troubleshooting rows a plugin adds to `/rf-preflight` go in its own
+  `aliases` are resolve aliases onto a file inside the plugin. `processes` are `[bin, ...args]` run
+  from `apps/web` (`<pluginDir>` is the plugin's directory relative to `apps/web`, tree or package;
+  `bin` from `node_modules/.bin`; the names `web`, `api` and `ui` are reserved): `dev` beside the
+  one dev server under `pnpm dev` and `pnpm dev:tunnel`, `build` at the end of `pnpm build` — so
+  the gate's build step and `pnpm run deploy` run it too, and a failure fails the build. In
+  development, what a `dev` process writes under `apps/web/dist/ui/<dir>/` (any directory but
+  `assets`) is served by Vite (`servePluginBuilds`, `packages/kit-tools/src/setup/dev-worker.mjs`).
+  There is nothing to proxy: the Worker runs inside Vite, a plugin's routes are its `apiPrefixes`
+  (the tomls' `run_worker_first`), and Vite answers a `*.localhost` site host itself. `proxy` and
+  `siteHosts`, from before 1.0, are retired: a manifest that still has them is read without them,
+  `plugin check` and the add/upgrade plans warn (never fail), and `plugin export` and `convert`
+  drop them. Troubleshooting rows a plugin adds to `/rf-preflight` go in its own
   `src/plugins/<id>/preflight.md` (rows of the skill's table), which the skill reads.
   `plugin check` validates the block, and refuses a non-empty `coreEdits` (anchored lines the
   host used to write into core files, through 0.49) by name — `plugin add` and `upgrade` refuse it
@@ -3873,7 +3882,7 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
   path declared in `forms`; anything else is 405. The order is cache lookup, router, cache put. Page
   requests are never rate limited (a form POST is). The cache key is `<host>/<deployment>/<generation>/<path>`, without the query string:
   the deployment is `DEPLOYMENT_ID` (set uniquely by the deploy scripts and CI with `--var`,
-  else `RELEASE_VERSION`; under `wrangler dev`, one id per boot), so new rendering code is never hidden behind a page an older
+  else `RELEASE_VERSION`; under `pnpm dev`, one id per boot), so new rendering code is never hidden behind a page an older
   deploy stored. `cache` is optional, and its `generation` must not touch Postgres, so a hit costs
   no query; it returns null to skip caching a request. `generationMaxAgeSeconds` (default 0, a
   number or a function of the config) lets one isolate reuse the last generation for that long and
@@ -4647,7 +4656,7 @@ fetch guard; a call's own model spend is not attributed to it (`mcp_tool_calls.c
 is always null, and its `ai_usage` rows carry no MCP tag; embeddings for search are unmetered as
 everywhere else); a renamed organisation slug breaks grants
 made on its `/mcp/t/<slug>` (the client reconnects); calls the SDK refuses before the handler (bad
-arguments, an unknown tool) are not in the call log; ChatGPT cannot connect to local `wrangler dev`
+arguments, an unknown tool) are not in the call log; ChatGPT cannot connect to the local dev Worker
 (chatgpt.com answers workerd's metadata fetch with 403; deployed Workers are not refused); no
 resources, prompts, approval tools or agents.
 
@@ -4920,9 +4929,15 @@ conformance suite per contract proves the kit's parts keep their rules.** The gu
 - **Three tiers.** Every module the kit exports from is `public` (an app, its domains and its
   plugins may import it), `kit-internal` (only another part of the kit may) or `private`. A domain
   or a plugin is held to the declared plugin entries (`docs/plugin-api.md`): the boundary check
-  (§20) and `pnpm plugin check` (§16) fail anything else, naming the entry to import instead. The
-  rest of an app's code is not checked; a kit-internal or private name it imports carries no
-  promise.
+  (§20) and `pnpm plugin check` (§16) fail anything else, naming the entry to import instead. An
+  import of a kit-internal module (a path with `internal/`) from any of the app's own code, a
+  domain or a plugin is a warning from both: it carries no promise. A private module is not
+  exported at all.
+- **What is public.** The measured used set (what the scaffold, the example domains, the
+  reference plugin and the published plugins import) plus a short deliberate list, each with a
+  reason (the route contracts, the app's telemetry seam, a domain's SQL supplements, the kit-ui
+  modules the SDK's UI entries re-export); everything
+  else is kit-internal. Promoting a module later is free; taking one back is a removal.
 - **The promise, from 1.0.0.** A public name stays for the major. The kit keeps a ledger of its
   public exports (name, kind, signature hash) in its own repository, and every release is checked
   against the last one: a changed shape is declared `compatible` or `breaking` in the release
@@ -4958,7 +4973,9 @@ conformance suite per contract proves the kit's parts keep their rules.** The gu
   roles and unit-hooks suites prove what the kit's own code relies on.
 
 **Known gaps:** an app cannot read a module's tier (the lists and the ledger are the kit
-repository's); only domains and plugins are checked for what they import; the upgrader does not
+repository's, though a path with `internal/` names a kit-internal one); only domains and plugins
+are held to the declared entries, the rest of an app's code is warned only for a kit-internal
+import; the upgrader does not
 scan an app for the changed or deprecated exports it calls; a compatible change is declared, not
 proved; a changed plugin hash only warns; the platform suites run on binding fakes, not real
 Cloudflare services; the route suites use the kit's default member cells and have no contract for

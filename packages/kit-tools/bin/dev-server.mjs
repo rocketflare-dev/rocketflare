@@ -1,17 +1,18 @@
 #!/usr/bin/env node
 /**
- * The local dev stack: `wrangler dev` (:3001) + Vite (:3000), supervised here instead of by
- * `concurrently` — two children of ONE node process is a tree that can actually be killed, and it
- * lets us own the output. The ports are `DEV_API_PORT` / `DEV_UI_PORT` when set, in the shell or in
+ * The local dev stack: ONE server, Vite on `DEV_PORT` (:3000) with the Worker running in workerd
+ * inside it (`@cloudflare/vite-plugin`, `apps/web/vite.config.ts`), plus each installed plugin's
+ * `dev.processes`, supervised here — children of ONE node process are a tree that can actually be
+ * killed, and it lets us own the output. The port is `DEV_PORT` when set, in the shell or in
  * `.dev.vars` (`packages/kit-tools/src/setup/dev-ports.mjs`). Modes:
  *
- *   --start       (`pnpm dev`) preflight, then run both servers: a spinner while they boot, then
- *                 one ready line with the Vite URL, then only what matters (app logs, warnings,
+ *   --start       (`pnpm dev`) preflight, then run the server: a spinner while it boots, then
+ *                 one ready line with the URL, then only what matters (app logs, warnings,
  *                 errors). `DEV_VERBOSE=1` or `--verbose` prints every raw line instead; the
- *                 unfiltered servers are still one command away (`pnpm dev:api` / `pnpm dev:ui`).
+ *                 unfiltered server is still one command away (`pnpm web dev:vite`).
  *   --preflight   clear THIS repo's leftover dev processes, then refuse to start if something
- *                 else still holds a dev port — a loud failure beats two servers fighting over
- *                 a port (Vite is `strictPort`, so it cannot quietly land on the API's).
+ *                 else still holds the dev port — a loud failure beats two servers fighting over
+ *                 it (Vite is `strictPort`).
  *   --stop        (`pnpm dev:stop`) kill the whole tree, supervisor FIRST, looping until quiet:
  *                 a supervisor that restarts children can respawn one between passes, and
  *                 `workerd` ignores SIGTERM often enough to need SIGKILL.
@@ -23,21 +24,23 @@
  * `ps`/`lsof` only — no pidfile to go stale, no dependency to install.
  */
 import { execFileSync, spawn } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { devProcesses, readPluginDevs } from '../src/plugins/plugin-dev.mjs'
 import { readDevVars } from '../src/setup/bootstrap-lib.mjs'
-import { wranglerDevConfigArgs } from '../src/setup/dev-ai.mjs'
-import { devPorts } from '../src/setup/dev-ports.mjs'
+import { devAiNote, devWorkersAiMode } from '../src/setup/dev-ai.mjs'
+import { devPort } from '../src/setup/dev-ports.mjs'
+import { wranglerConfigPath } from '../src/setup/dev-worker.mjs'
 
 const WEB_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../apps/web')
 const REPO_ROOT = path.resolve(WEB_DIR, '../..')
-const DEV_PORTS = devPorts()
-const PORTS = [DEV_PORTS.ui, DEV_PORTS.api]
+const DEV_PORT = devPort()
+const PORTS = [DEV_PORT.port]
 /**
  * The dev stack's process names; anything else in the repo is left alone. Only `--start` matches:
- * a `--stop` / `--status` run must never be a target of another instance's sweep.
+ * a `--stop` / `--status` run must never be a target of another instance's sweep. `wrangler` and
+ * `concurrently` stay on the list so a stack from the two-process days is still stopped.
  */
 const DEV_COMMAND =
   /(dev-server\.mjs --start|concurrently|vite\/bin\/vite|wrangler\/bin\/wrangler|wrangler dev|workerd)/
@@ -48,8 +51,10 @@ const MAX_STOP_PASSES = 6
 const run = (cmd, args) => {
   try {
     return execFileSync(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
-  } catch {
-    return '' // lsof exits 1 with no matches; ps never should, but silence is the right answer
+  } catch (error) {
+    // lsof exits 1 with no matches, or when one of several pids is gone (what it found is still
+    // on stdout); ps never should, but silence is the right answer
+    return typeof error?.stdout === 'string' ? error.stdout : ''
   }
 }
 
@@ -62,12 +67,20 @@ function processTable() {
     .map(m => ({ pid: Number(m[1]), ppid: Number(m[2]), command: m[3] }))
 }
 
-/** A process's working directory, or '' when it cannot be read (another user, gone already). */
-function cwdOf(pid) {
-  const line = run('lsof', ['-a', '-p', String(pid), '-d', 'cwd', '-Fn'])
-    .split('\n')
-    .find(l => l.startsWith('n'))
-  return line ? line.slice(1) : ''
+/**
+ * Working directories of several processes in ONE lsof call (a machine running other checkouts'
+ * stacks has dozens of dev-looking processes; one lsof each cost seconds per `pnpm dev`). A pid
+ * whose cwd cannot be read (another user, gone already) is absent.
+ */
+function cwdsOf(pids) {
+  const cwds = new Map()
+  if (pids.length === 0) return cwds
+  let pid = 0
+  for (const line of run('lsof', ['-a', '-d', 'cwd', '-Fpn', '-p', pids.join(',')]).split('\n')) {
+    if (line.startsWith('p')) pid = Number(line.slice(1))
+    else if (line.startsWith('n') && pid) cwds.set(pid, line.slice(1))
+  }
+  return cwds
 }
 
 const inRepo = p => p.startsWith(`${REPO_ROOT}/`) || p === REPO_ROOT
@@ -104,17 +117,17 @@ function selfAncestry(table) {
  */
 function ownDevProcesses(table, holders) {
   const safe = selfAncestry(table)
+  const byPid = new Map(table.map(p => [p.pid, p]))
+  const named = p => p.command.includes(`${REPO_ROOT}/`)
+  // Dev commands, and port holders (inside the repo they count even if their command line looks
+  // unfamiliar); the ones whose command names no repo path are judged by their cwd.
+  const candidates = [
+    ...table.filter(p => !safe.has(p.pid) && DEV_COMMAND.test(p.command)),
+    ...holders.map(h => byPid.get(h.pid)).filter(p => p && !safe.has(p.pid)),
+  ]
+  const cwds = cwdsOf([...new Set(candidates.filter(p => !named(p)).map(p => p.pid))])
   const owned = new Map()
-  for (const p of table) {
-    if (safe.has(p.pid) || !DEV_COMMAND.test(p.command)) continue
-    if (p.command.includes(REPO_ROOT) || inRepo(cwdOf(p.pid))) owned.set(p.pid, p)
-  }
-  // A port holder inside the repo counts even if its command line looks unfamiliar.
-  for (const { pid } of holders) {
-    if (owned.has(pid) || safe.has(pid)) continue
-    const proc = table.find(p => p.pid === pid)
-    if (proc && (proc.command.includes(REPO_ROOT) || inRepo(cwdOf(pid)))) owned.set(pid, proc)
-  }
+  for (const p of candidates) if (named(p) || inRepo(cwds.get(p.pid) ?? '')) owned.set(p.pid, p)
   // Descendants, breadth-first — children of an owned process are ours too.
   for (let added = true; added; ) {
     added = false
@@ -177,7 +190,8 @@ async function stop({ quiet = false } = {}) {
     const deadline = Date.now() + (pass === 0 ? GRACE_MS : 500)
     while (Date.now() < deadline && procs.some(p => alive(p.pid))) await sleep(150)
   }
-  const left = ownDevProcesses(processTable(), portHolders())
+  // Nothing was signalled: the pass that found nothing already is the answer.
+  const left = killed === 0 ? [] : ownDevProcesses(processTable(), portHolders())
   if (left.length > 0) {
     console.error(`dev: ${left.length} process(es) would not die:`)
     for (const p of left) console.error(`  ${p.pid}  ${short(p.command)}`)
@@ -225,8 +239,7 @@ async function preflight() {
 // ---- Run ---------------------------------------------------------------------------------------
 
 const COLOR = {
-  api: '\u001b[34m',
-  ui: '\u001b[32m',
+  web: '\u001b[32m',
   dim: '\u001b[2m',
   red: '\u001b[31m',
   reset: '\u001b[0m',
@@ -262,10 +275,19 @@ const NOISE = [
   /^Useful routes:/,
   /^If the routes above don't cover/,
   /^(GET|POST|curl) .*\/cdn-cgi\/local\/explorer/,
+  /^\s*➜ {2}(press h|Debug:)/,
+  /^Default inspector port .* not available/,
+  // `pnpm dev:tunnel` selects `.dev.vars.tunnel` through CLOUDFLARE_ENV=tunnel, an environment the
+  // tomls do not declare on purpose (packages/kit-tools/src/dev/tunnel-dev.mjs): wrangler says so.
+  ...(process.env.CLOUDFLARE_ENV === 'tunnel'
+    ? [
+        /WARNING.*Processing wrangler[\w.]*\.toml configuration:/,
+        /No environment found in configuration with name "tunnel"/,
+      ]
+    : []),
 ]
 
-const READY_UI = /Local:\s+(http:\/\/\S*?)\/?\s*$/
-const READY_API = /Ready on (http:\/\/\S+)/
+const READY = /Local:\s+(http:\/\/\S*?)\/?\s*$/
 
 function createSpinner(enabled) {
   let frame = 0
@@ -298,35 +320,33 @@ function createSpinner(enabled) {
  * is only the single-checkout default; without this a second checkout's Worker would talk to
  * the first checkout's database.
  */
-function databaseEnv() {
+function devVarsValues() {
   const file = path.join(WEB_DIR, '.dev.vars')
-  if (!existsSync(file)) return {}
-  const url = readDevVars(readFileSync(file, 'utf8')).DATABASE_URL
+  return existsSync(file) ? readDevVars(readFileSync(file, 'utf8')) : {}
+}
+function databaseEnv() {
+  const url = devVarsValues().DATABASE_URL
   return url ? { CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: url } : {}
 }
 
 async function start({ verbose }) {
   await preflight()
-  mkdirSync(path.join(WEB_DIR, 'dist/ui'), { recursive: true })
 
   const startedAt = Date.now()
   const tty = process.stdout.isTTY === true && !verbose
   const spinner = createSpinner(tty)
-  const state = { api: false, ui: false, url: '', done: false }
+  const state = { url: '', done: false }
   const children = new Map()
   let shuttingDown = false
 
-  const phase = () => {
-    const waiting = [!state.api && 'API', !state.ui && 'UI'].filter(Boolean).join(' + ')
-    spinner.set(`starting ${waiting}…`)
-  }
+  const phase = () => spinner.set('starting the app and its Worker…')
   const write = text => {
     spinner.clear()
     process.stdout.write(`${text}\n`)
     if (!state.done) phase()
   }
   /** Per-server: did we drop the previous line? Then its indented continuation goes too. */
-  const dropping = { api: false, ui: false }
+  const dropping = {}
   const emit = (name, line) => {
     const raw = stripAnsi(line)
     const clean = raw.trim()
@@ -343,13 +363,13 @@ async function start({ verbose }) {
   }
 
   const ready = () => {
-    if (state.done || !state.api || !state.ui) return
+    if (state.done) return
     state.done = true
     spinner.clear()
     const secs = ((Date.now() - startedAt) / 1000).toFixed(1)
     process.stdout.write(
-      `${COLOR.ui}✔${COLOR.reset} dev ready in ${secs}s  ${COLOR.ui}${state.url || `http://localhost:${DEV_PORTS.ui}`}${COLOR.reset}\n` +
-        `${COLOR.dim}  api http://localhost:${DEV_PORTS.api} · stop with pnpm dev:stop${COLOR.reset}\n`
+      `${COLOR.web}✔${COLOR.reset} dev ready in ${secs}s  ${COLOR.web}${state.url || `http://localhost:${DEV_PORT.port}`}${COLOR.reset}\n` +
+        `${COLOR.dim}  the UI, the API and /ws on one port · stop with pnpm dev:stop${COLOR.reset}\n`
     )
   }
 
@@ -372,13 +392,9 @@ async function start({ verbose }) {
         for (const line of lines) {
           const clean = stripAnsi(line).trim()
           if (!state.done) buffered.push(line)
-          const uiMatch = name === 'ui' && READY_UI.exec(clean)
-          if (uiMatch) {
-            state.ui = true
-            state.url = uiMatch[1]
-            ready()
-          } else if (name === 'api' && READY_API.test(clean)) {
-            state.api = true
+          const match = name === 'web' && READY.exec(clean)
+          if (match) {
+            state.url = match[1]
             ready()
           }
           emit(name, line)
@@ -410,7 +426,7 @@ async function start({ verbose }) {
 
   /**
    * Ctrl-C (SIGINT), `pnpm dev:stop` (SIGTERM) and a child that died during boot all land here:
-   * signal the children, then sweep the repo so nothing `wrangler` spawned (workerd, esbuild) is
+   * signal the children, then sweep the repo so nothing Vite spawned (workerd, esbuild) is
    * left holding a port. The sweep cannot touch another terminal's `--stop`, and re-entry is
    * ignored so a second Ctrl-C does not race the first.
    */
@@ -427,20 +443,16 @@ async function start({ verbose }) {
   process.on('SIGINT', () => void shutdown(0))
   process.on('SIGTERM', () => void shutdown(0))
 
-  // DEV_WORKERS_AI=off runs wrangler from the generated, git-ignored offline config
-  // (packages/kit-tools/src/setup/dev-ai.mjs); the tracked tomls are never edited for it.
-  const aiConfig = wranglerDevConfigArgs({ webDir: WEB_DIR })
-  if (aiConfig.note) write(`${COLOR.dim}${aiConfig.note}${COLOR.reset}`)
+  for (const note of DEV_PORT.notes) write(`${COLOR.dim}${note}${COLOR.reset}`)
+  // DEV_WORKERS_AI=off: the dev Worker starts without `[ai]` (packages/kit-tools/src/setup/dev-ai.mjs,
+  // applied in vite.config.ts through dev-worker.mjs); the tracked tomls are never edited for it.
+  const aiNote = devAiNote(
+    devWorkersAiMode(process.env, devVarsValues()),
+    readFileSync(wranglerConfigPath({ webDir: WEB_DIR }), 'utf8')
+  )
+  if (aiNote) write(`${COLOR.dim}${aiNote}${COLOR.reset}`)
   phase()
-  // Without the flag, a toml with `routes` makes every local request look like its first route.
-  launch('api', 'wrangler', [
-    'dev',
-    ...aiConfig.args,
-    '--port',
-    String(DEV_PORTS.api),
-    '--infer-origin-from-routes=false',
-  ])
-  launch('ui', 'vite', [])
+  launch('web', 'vite', [])
   // Each installed plugin's `dev.processes` (a watcher building its own bundle, say), read from its
   // manifest — a plugin never edits this file (packages/kit-tools/src/plugins/plugin-dev.mjs).
   for (const proc of devProcesses(readPluginDevs({ webDir: WEB_DIR }), 'dev')) {

@@ -65,9 +65,9 @@ import {
   supersededOutOfViewSql,
   visibleConflictsSql,
 } from '../facts-sql'
-import { resolverFor } from '../resolve'
 import { ACCEPT_CONFIDENCE } from '../state'
 import { type EntityTypeUnit, knowledgeEntityType, knowledgeEntityTypes } from './registry'
+import { resolverFor } from './resolve'
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 

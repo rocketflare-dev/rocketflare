@@ -12,18 +12,18 @@ import path from 'node:path'
 import {
   checkTheme,
   declarations,
+  KIT_TOKENS,
   parseColour,
   resolveToken,
   stripComments,
   themeTokens,
-} from '@rocketflare/kit-tools/design/internal/contrast'
+} from '@rocketflare/kit-testkit/fixtures/theme'
 import {
   importTarget,
   kitFile,
   kitFiles,
   readKitFile,
 } from '@rocketflare/kit-tools/repository/kit-files'
-import { KIT_TOKENS } from '@rocketflare/kit-ui/styles/internal/tokens'
 import { describe, expect, it } from 'vitest'
 
 const REPO = path.resolve(__dirname, '../../../..')

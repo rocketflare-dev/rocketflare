@@ -71,7 +71,7 @@ zod contracts (`packages/shared`). `AGENTS.md` symlinks to `CLAUDE.md`, which im
 - **Analytics**: not core — the opt-in `analytics` PLUGIN (`/rf-plugin add analytics`; the
   bootstrap skips it): drizzle-cube at `/cubejs-api`, its cube tools through `tools` (so MCP too),
   `:15`-cron fact tables, dashboards
-- **UI**: React 19 + Vite, DaisyUI 5 / Tailwind v4, React Router 7, TanStack Query 5; served as `ASSETS`
+- **UI**: React 19 + Vite (`@cloudflare/vite-plugin`: the Worker runs inside it, dev and build), DaisyUI 5 / Tailwind v4, React Router 7, TanStack Query 5; served as `ASSETS`
 - **CLI**: commander + chalk + open; `tsx` in dev, esbuild → `dist/cli.js` (bin `rocketflare`)
 - **Tests**: vitest projects `api` · `api-isolated` · `api-fixtures` · `driver` · `ui` · `ui-isolated` ·
   `config` · `config-isolated` (Postgres :5433, a database per checkout; the suite under
@@ -88,9 +88,9 @@ zod contracts (`packages/shared`). `AGENTS.md` symlinks to `CLAUDE.md`, which im
 ```bash
 pnpm bootstrap · pnpm preflight  # first run in one go (--offline/--online: DEV_WORKERS_AI in .dev.vars) / read-only check
 pnpm dev:db:up && pnpm db:migrate  # Postgres on the first free port from :5432 → DATABASE_URL; role → migrations → grants
-pnpm seed [--demo] && pnpm dev  # tenant/users/key (+ populated workspace); wrangler :3001 + vite :3000 (strict ports)
+pnpm seed [--demo] && pnpm dev  # tenant/users/key (+ populated workspace); vite :3000 with the Worker inside (strict port)
 pnpm dev:stop · pnpm dev:status · pnpm dev:db:status  # kill this repo's dev tree / port holders / every dev database
-pnpm cli login --server http://localhost:3001  # browser → ~/.rocketflare/config.json, then whoami
+pnpm cli login --server http://localhost:3000  # browser → ~/.rocketflare/config.json, then whoami
 pnpm gate [step…] · pnpm gate --list [--json]  # THE gate: verify → lint → typecheck → test → build (CI's one job)
 pnpm gate --changed[=<ref>]  # local commits: each step over what the branch changed; full gate before a push
 pnpm test  # every package; starts the test DB + Neon proxy; suite under postgres, then driver under neon

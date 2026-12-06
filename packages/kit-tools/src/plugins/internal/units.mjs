@@ -28,6 +28,9 @@
  *   objects are not read: its `ServerPlugin` object is one);
  * - page slots (`UiPlugin.sections`, `<UnitSections slot>`): a unit renders only its own slots and
  *   fills its own or one of a unit it `dependsOn`; a plugin never fills a domain's;
+ * - a kit-internal module (a path with `internal/` in a `packages/kit-*` package) imported by the
+ *   app's own code, a domain or a plugin: a `warn`, since an upgrade may change or remove it
+ *   without notice (`docs/KIT-API.md` §1); the kit's own white-box tests are not read;
  * - inside a plugin that declares a scaffold assembly (`scaffold.assembly` in its manifest): an
  *   engine file importing a scaffold file of the same plugin — a `fail`. The assembly files are
  *   the one place allowed to import both halves; the scaffold's other files reach the engine
@@ -959,6 +962,70 @@ export function importFindings(repoRoot, units, { coreFiles = null } = {}) {
   return out
 }
 
+// ---------------------------------------------------------------- kit-internal imports
+
+/** A resolved module path inside a kit package's `internal/` (kit-internal by its path). */
+export const isKitInternalPath = target =>
+  /^packages\/kit-[a-z0-9-]+\/src\/(?:.+\/)?internal(?:\/|$)/.test(normaliseModulePath(target))
+
+/**
+ * The app's own folders whose files are read for kit-internal imports beside the units' files:
+ * its source, scripts and tests, its CLI and its shared contracts. The kit repository's own
+ * white-box tests (`apps/web/tests/kit-only/`) are skipped: a copy never has them.
+ */
+export const APP_CODE_DIRS = Object.freeze([
+  'apps/web/src',
+  'apps/web/scripts',
+  'apps/web/tests',
+  'apps/cli/src',
+  'apps/cli/tests',
+  'apps/evals',
+  'packages/shared/src',
+])
+const KIT_ONLY_TESTS = 'apps/web/tests/kit-only/'
+
+/**
+ * One `warn` per import of a kit-internal module from the app's own code, a domain or a plugin
+ * (decision 9 of the 1.0 plan). Kit-internal modules carry no promise: every package ships
+ * together, so an upgrade changes them freely, and the import may stop compiling. A domain's
+ * import of a kit module outside the declared entries is already `importFindings`' failure, so it
+ * is not warned twice.
+ */
+export function kitInternalFindings(repoRoot, units) {
+  const owners = new Map()
+  for (const u of units) for (const f of u.files) owners.set(f, u)
+  const files = new Set(owners.keys())
+  for (const dir of APP_CODE_DIRS)
+    for (const f of sourceFilesUnder(repoRoot, dir)) if (!f.startsWith(KIT_ONLY_TESTS)) files.add(f)
+  const out = []
+  for (const file of [...files].sort()) {
+    const unit = owners.get(file) ?? null
+    let imports
+    try {
+      imports = moduleImports(read(repoRoot, file), file)
+    } catch {
+      continue
+    }
+    for (const imported of imports) {
+      const target = resolveSpecifier(file, imported.specifier)
+      if (!target || !isKitInternalPath(target)) continue
+      if (unit?.kind === 'domain' && !isDeclared(normaliseModulePath(target))) continue
+      out.push(
+        finding('warn', unit?.id ?? 'app', 'kit-internal-import', {
+          file,
+          line: imported.line,
+          problem: `imports '${imported.specifier}', a kit-internal module: an upgrade may change or remove it without notice`,
+          fix:
+            'import a public entry instead (docs/KIT-API.md, docs/plugin-api.md for a plugin); ' +
+            'if none carries what you need, copy the helper into your own code, or ask for the ' +
+            'module to be made public',
+        })
+      )
+    }
+  }
+  return out
+}
+
 // ---------------------------------------------------------------- public functions
 
 /**
@@ -1527,6 +1594,7 @@ export function unitFindings(repoRoot, { manifest = null, units = null } = {}) {
     ...identityFindings(repoRoot, all),
     ...tableFindings(all),
     ...importFindings(repoRoot, all),
+    ...kitInternalFindings(repoRoot, all),
     ...publicDoorFindings(repoRoot, all),
     ...sectionFindings(repoRoot, all),
   ]

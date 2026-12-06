@@ -5,7 +5,7 @@
  * - **from source** (`packages/kit-tools/src/plugins/internal/units.mjs`, the same findings `pnpm plugin check` prints): ids,
  *   `dependsOn` edges and cycles, table namespaces and collisions, and the import walk. A `fail`
  *   fails here; a `warn` (another unit's table used directly, a plugin import `dependsOn` does not
- *   list) is printed and passes.
+ *   list, an import of a kit-internal module from any of the app's code) is printed and passes.
  * - **from the evaluated lists** (`units/server.ts`, `units/ui.ts`, `@rocketflare/shared/units`):
  *   the namespaces only a module can answer — job types, events, routes, query keys, agent and
  *   prompt keys — strict for every unit and never shared between two, plugins and domains alike.
@@ -14,16 +14,16 @@
  */
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { declaresTenancy } from '@rocketflare/kit-core/jobs/internal/scheduled'
-import { publicUnitOf } from '@rocketflare/kit-core/org/internal/domain-settings'
-import { subHourlyCronProblem } from '@rocketflare/kit-tools/plugins/internal/plugin-lib'
 import {
+  declaresTenancy,
+  parseToml,
   publicFunctionsJson,
+  publicUnitOf,
   readUnits,
+  subHourlyCronProblem,
   UNIT_DOORS_FILE,
   unitFindings,
-} from '@rocketflare/kit-tools/plugins/internal/units'
-import { parseToml } from '@rocketflare/kit-tools/repository/internal/toml-lite'
+} from '@rocketflare/kit-testkit/fixtures/units'
 import { eventNameProblem } from '@rocketflare/shared/plugins'
 import { sharedUnits } from '@rocketflare/shared/units'
 import { describe, expect, it } from 'vitest'
@@ -49,11 +49,15 @@ describe('the boundary check, from source', () => {
     ).toEqual([])
   })
 
-  it('reports direct use of another unit’s tables, without failing', () => {
+  it('reports direct use of another unit’s tables and kit-internal imports, without failing', () => {
     for (const w of findings.filter(f => f.severity === 'warn')) {
       warn(`[units] ${w.file}${w.line ? `:${w.line}` : ''} — ${w.problem}\n  ${w.fix}`)
     }
-    expect(findings.every(f => f.severity === 'fail' || f.kind === 'table-use')).toBe(true)
+    expect(
+      findings.every(
+        f => f.severity === 'fail' || f.kind === 'table-use' || f.kind === 'kit-internal-import'
+      )
+    ).toBe(true)
   })
 })
 

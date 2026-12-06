@@ -20,8 +20,8 @@
  */
 import { entityTypeSchema } from '@rocketflare/kit-contracts/ai/knowledge-facts'
 import { type CoreUnit, isGovernedUnit } from '@rocketflare/kit-core/units/units'
-import { registrationTableIssues } from '../resolve'
 import type { EntityTypeRegistration } from '../types'
+import { registrationTableIssues } from './resolve'
 
 /** Who contributed a list: the domain or plugin with this id. */
 export interface EntityTypeSource {

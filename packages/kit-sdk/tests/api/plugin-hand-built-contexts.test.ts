@@ -12,7 +12,7 @@
  */
 
 import type { AgentContext, AnyAgentDefinition } from '@rocketflare/kit-agents/definition'
-import { OUTSIDE_RUN_AGENT_KEY } from '@rocketflare/kit-agents/governance/loop-admission'
+import { OUTSIDE_RUN_AGENT_KEY } from '@rocketflare/kit-agents/governance/internal/loop-admission'
 import { enqueueRun } from '@rocketflare/kit-agents/runs/internal/runs'
 import type { Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import type { Logger } from '@rocketflare/kit-core/observability/logger'

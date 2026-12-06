@@ -148,7 +148,7 @@ than the attack.
   a `RecordingWorkflow` as `AGENT_RUN_WORKFLOW` (records `create({ id, params })` and `sendEvent`,
   `setStatus(id, …)` drives `instance.status()`, `terminated[]` records a forced cancel, `get()` of
   an unknown id throws `instance.not_found`, and `failSendEvent` simulates the instance a park
-  outlived — retention expired, or `wrangler dev` restarted), and the database for the driver
+  outlived — retention expired, or `pnpm dev` restarted), and the database for the driver
   `.env.test` selects — under `postgres` (the default) a `HYPERDRIVE` stub whose `connectionString`
   is the test URL, under `neon` NO `HYPERDRIVE` (a deployed `neon` Worker has none) plus
   `DATABASE_DRIVER` / `NEON_LOCAL_PROXY`; `ctx = createExecutionContext()` collects `waitUntil`

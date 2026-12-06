@@ -72,7 +72,7 @@ move the work into kit-ui (`packages/kit-ui/src/hooks/`, `components/` or `displ
   `--update`, and check the result holds no line that neither parent had.
 - The conformance rule runs with it: a contract a sealed caller depends on
   (`scripts/lib/kit-conformance-contracts.mjs`) has a suite marked `conformance('<id>', …)`
-  (`@testkit/conformance`), or a line in `scripts/kit-conformance-baseline.txt`, which only
+  (the test kit's private `conformance/index.ts`), or a line in `scripts/kit-conformance-baseline.txt`, which only
   shrinks. A new contract arrives with its suite; correct a declaration's callers or status from
   what the rule prints, never to silence it (`CONTRIBUTING.md`, "Conformance"). A route contract
   (`route:<area>`, `offers: ./routes/<area>`) is covered only when its suite imports every route
@@ -122,7 +122,7 @@ module, the generated files and their commands, and each `kit:boundaries` line:
 - `docs/plans/hybrid-kit-1-0-step-5.md` holds the platform and units design with an "as built"
   note per slice.
 - A slice that touches the platform seam is verified on the real artefact as well as by tests:
-  `pnpm seed` under plain Node, and `node packages/kit-tools/bin/wrangler-dev.mjs` on a free port. The test
+  `pnpm seed` under plain Node, and `pnpm dev` (the Worker in workerd inside Vite) on a free `DEV_PORT`. The test
   runner aliases `cloudflare:workers`, so an import mistake passes every test.
 - A change to access-control code proves its tests with mutations and reports the table.
 

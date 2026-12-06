@@ -55,7 +55,7 @@ import {
 import { type CoreUnit, KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { and, count, eq, gt, isNull, sql } from 'drizzle-orm'
 import { databaseUrlTarget } from '../setup/bootstrap-lib.mjs'
-import { devPorts } from '../setup/dev-ports.mjs'
+import { devPort } from '../setup/dev-ports.mjs'
 import {
   applySeedFeatures,
   parseSeedFeatureArgs,
@@ -67,14 +67,8 @@ import { modelCall, pastRunEvents } from './seed-run-events'
 
 const DATABASE_URL = process.env.DATABASE_URL
 const TENANCY_MODE = process.env.TENANCY_MODE === 'single' ? 'single' : 'multi'
-const DEV_PORTS = devPorts()
-const APP_URL = process.env.APP_URL || `http://localhost:${DEV_PORTS.ui}`
-/** `wrangler dev`'s origin: APP_URL with the UI port swapped for the API's (a tunnel URL stays). */
-function apiUrl(appUrl: string): string {
-  const url = new URL(appUrl)
-  if (url.port === String(DEV_PORTS.ui)) url.port = String(DEV_PORTS.api)
-  return url.origin
-}
+/** The one dev origin: the UI, the API and `/ws` share it (a tunnel URL stays as it is). */
+const APP_URL = process.env.APP_URL || `http://localhost:${devPort().port}`
 const DEMO = process.argv.includes('--demo') || process.env.SEED_DEMO === '1'
 // Parsed up front so a malformed `--feature` fails before anything is written.
 const FEATURE_REQUESTS = parseSeedFeatureArgs(process.argv.slice(2))
@@ -327,12 +321,12 @@ async function main(app: SeedApp) {
 
   log('')
   log('Sign in locally (APP_ENV=development) without email:')
-  log(`  curl -sS -X POST ${apiUrl(APP_URL)}/auth/dev-login \\`)
+  log(`  curl -sS -X POST ${new URL(APP_URL).origin}/auth/dev-login \\`)
   log(`    -H 'Content-Type: application/json' -d '{"email":"${SEED_OWNER.email}"}' -c cookies.txt`)
   log(
     `  or open ${APP_URL}/login and use the dev-login form with any *@example.test address above.`
   )
-  log(`  Magic links are logged by wrangler dev when no email sender is configured.`)
+  log('  Magic links are logged by `pnpm dev` when no email sender is configured.')
 
   // Installed plugins' `hooks.seed` (every run, demo or not), then the demo, then the command
   // line's `--feature` overrides — last, so `--feature x=off` beats any hook that turned x on.

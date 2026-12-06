@@ -20,8 +20,8 @@ import {
   isInstalledAgent,
 } from '../../src/definition'
 import { assertAutonomyTarget } from '../../src/governance/autonomy-limits'
+import { agentTriggerSubscribers, bindableAgents } from '../../src/runs/internal/triggers'
 import { approversFor } from '../../src/runs/internal/visibility'
-import { agentTriggerSubscribers, bindableAgents } from '../../src/runs/triggers'
 import { AgentDirectoryMissingError, agentDirectoryOf, createKitAgentsUnit } from '../../src/unit'
 
 const SUBMITTED = 'handmade.form.submitted'

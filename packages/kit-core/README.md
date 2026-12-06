@@ -238,7 +238,7 @@ Emit after the transaction commits (`acceptInvitation` defers its two nudges pas
 
 **Feature flags** (`features/`).
 
-- **One check**: `hasFeature(auth, name)` (`features/flags.ts`, public) reads the request's
+- **One check**: `hasFeature(auth, name)` (`features/internal/flags.ts`, kit-internal) reads the request's
   resolved `features`, never the CASL ability. `@rocketflare/kit-sdk/auth` and the plugin API
   re-export this same function.
 - **One seam**: `resolveFeatures(cfg, host, flagRows, { tenantId, userId })`

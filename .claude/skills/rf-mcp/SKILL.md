@@ -76,7 +76,7 @@ tunnel in §3 puts the dev instance on the internet, so explain that first.
   - **Claude Code:** `claude mcp add --transport http <name> <url>`, then `/mcp` in Claude Code to
     sign in;
   - **claude.ai / Claude Desktop:** Settings → Connectors → Add custom connector, paste the URL.
-- **ChatGPT cannot connect to local `wrangler dev`.** chatgpt.com answers workerd's metadata fetch
+- **ChatGPT cannot connect to the local dev Worker (`pnpm dev`).** chatgpt.com answers workerd's metadata fetch
   with 403. Test ChatGPT on staging, where a deployed Worker fetches it fine.
 - Cursor and other clients with dynamic registration only cannot connect: the server accepts
   clients with a Client ID Metadata Document only.
@@ -93,7 +93,7 @@ tunnel in §3 puts the dev instance on the internet, so explain that first.
 | 403 `insufficient_scope` on a call | A write tool and a read-only connection. The client asks again for `mcp:read mcp:write`, and the person consents again |
 | tool error `rate_limited` | Over a per-minute cap: connection 60, person 120, organisation 600. Wait `retryAfterSeconds`, or raise `MCP_CALLS_PER_GRANT\|USER\|TENANT_PER_MINUTE` in BOTH tomls |
 | A tool is not listed | Check its row in Settings → MCP (`unavailableReason`): `not_on_mcp` (its `surfaces`), `terminal` (no handler), `approval` (approval-gated tools never reach MCP). Not exposed: a write tool under the read-only exposure, or not ticked under Selected. Not in the list at all: the plugin's flag is off for the tenant (the builder returns `[]`), or the server log says `plugin tools failed` or `plugin tool left out` (a bad or taken name) |
-| "The client metadata document could not be used" | The page never says why. The server log line `oauth: client metadata document refused` has the `reason` (`wrangler dev` output, or `wrangler tail` deployed) |
+| "The client metadata document could not be used" | The page never says why. The server log line `oauth: client metadata document refused` has the `reason` (`pnpm dev` output, or `wrangler tail` deployed) |
 | claude.ai refuses a second connector at the same URL | It keeps one connector per URL. Use each organisation's own `/mcp/t/<slug>` |
 | A call is missing from the call log | Calls the SDK refuses before the handler (bad arguments, unknown tool) are not logged |
 

@@ -232,11 +232,13 @@ Field notes, in the order they bite:
   through a symlink.
 - **`dev`** is the plugin's dev wiring, read from the manifest by the kit at start-up
   (`packages/kit-tools/src/plugins/plugin-dev.mjs`, `docs/CONCEPTS.md` §16) — nothing is written into a kit file:
-  `proxy` (Vite dev-proxy prefixes; `apiPrefixes` are proxied anyway), `aliases` (`{ name: path
-  inside the plugin }`), `siteHosts` (the `*.localhost` catch-all, last), `processes`
-  (`{ name, color?, dev?, build? }`, each `[bin, ...args]` run from `apps/web`, `<pluginDir>` for
-  `src/plugins/<id>`: `dev` beside the dev servers, `build` at the end of `build:ui`). Preflight
-  rows go in `src/plugins/<id>/preflight.md`.
+  `aliases` (`{ name: path inside the plugin }`) and `processes` (`{ name, color?, dev?, build? }`,
+  each `[bin, ...args]` run from `apps/web`, `<pluginDir>` for the plugin's directory relative to
+  `apps/web`, tree or package; `web`, `api` and `ui` are reserved names: `dev` beside the one dev
+  server, `build` at the end of `pnpm build`). Nothing is proxied: the Worker runs inside Vite, a
+  route is an `apiPrefixes` entry, and Vite answers `*.localhost` site hosts itself. `proxy` and
+  `siteHosts` are retired: read as absent, a warning from `check` and the plans, dropped by
+  `export` and `convert`. Preflight rows go in `src/plugins/<id>/preflight.md`.
 - **`coreEdits` is refused** (since 0.50): `plugin check`, `add` and `upgrade` name it and point at
   `dev`. A host still carrying lines an older release wrote gets them removed by `plugin upgrade`
   (or `remove`), from that release's manifest; a line the kit itself also carries keeps one copy,

@@ -22,8 +22,10 @@ import {
   parkRun,
   resumeRun,
 } from '@rocketflare/kit-agents/runs/internal/runs'
-import { listDecisions } from '@rocketflare/kit-agents/runtime/internal/decisions'
+import { decideWithShapes, listDecisions } from '@rocketflare/kit-agents/runtime/internal/decisions'
 import {
+  listReplayableRuns,
+  liveReplayWarnings,
   parseRunRecording,
   recordingRunRow,
   replayRun,
@@ -48,6 +50,20 @@ import { eq } from 'drizzle-orm'
 import { createTestTenantWithUser } from './auth'
 import { testHost } from './entry-points'
 import { testPlatform } from './platform'
+
+export type {
+  ReplayMode,
+  ReplayOptions,
+  ReplayResult,
+} from '@rocketflare/kit-agents/runtime/internal/replay'
+/**
+ * The replay engine, for an app's own replay test of its agents (today's code over a recorded run,
+ * `pnpm web agent:replay`'s engine): `replayRun` replays one run, `listReplayableRuns` lists the
+ * runs it can, `liveReplayWarnings` says what a live replay would lose, and `decideWithShapes`
+ * puts `sift` and `pick` on a rewritten `ctx.decide`. Re-exported here so the engine itself stays
+ * kit-internal: this is the public door, as the steps below are the run engine's.
+ */
+export { decideWithShapes, listReplayableRuns, liveReplayWarnings, replayRun }
 
 /** A run's two ids: what every step after the first takes. */
 export interface RunRef {

@@ -57,7 +57,7 @@ workspace root) or through the root scripts (`pnpm deploy[:staging]`, `pnpm prov
   `AGENT_MAX_OUTPUT_TOKENS = "16384"`, `AGENT_MAX_TURNS = "30"`, `CHAT_KNOWLEDGE_TOOLS = "true"`, `CHAT_HISTORY_MAX_CHARS = "24000"`,
   `AGENT_INTERRUPT_TIMEOUT = "168 hours"` (passed verbatim to `step.waitForEvent`),
   `FEATURES_ENABLED = ""` (keys this deployment ships at all; blank is fail-closed, and the key
-  must ALSO be in `.dev.vars.example` — `wrangler dev` reads `[vars]` from `wrangler.toml`, so a
+  must ALSO be in `.dev.vars.example` — the dev Worker reads `[vars]` from `wrangler.toml`, so a
   feature shipped dark in production would otherwise be dark on every laptop),
   `OBSERVABILITY_CAPTURE_CONTENT = "false"`, `OBSERVABILITY_SPAN_RETENTION_DAYS = "14"`;
   `OBSERVABILITY_PRESET`, `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_PROTOCOL`,
@@ -150,7 +150,7 @@ turn was investigated and rejected (`docs/CONCEPTS.md` §9 Known gaps): steps do
   DELETE+INSERT, per-tenant failures collected and logged as a warning); one DB client per run, closed
   after every promise a task handed `ctx.waitUntil` has settled (`closeWhenSettled`); a task gets
   the tick's `platform`; each task try/caught; a new cron string must be added to BOTH tomls and the table
-  (the parity test compares `[triggers].crons`). `wrangler dev` never fires crons on its own — trigger
+  (the parity test compares `[triggers].crons`). `pnpm dev` never fires crons on its own — trigger
   them by hand (below). **A plugin declares the EXPRESSION in its `plugin.json` and the TASK through
   `ServerPlugin.scheduledTasks`; the two tomls are the host's.** A task keyed on an expression no
   toml carries simply never runs, and nothing anywhere says so — which is why installing a plugin
@@ -169,7 +169,7 @@ turn was investigated and rejected (`docs/CONCEPTS.md` §9 Known gaps): steps do
   bounce); a handler that throws is logged and RETHROWN (a temporary failure the sender retries).
   One DB client per message (`kit.database`), closed after the handler's deferred work settles. The kit claims no address itself; the routing
   rule is a per-zone dashboard step (`docs/DEPLOY.md` § Inbound email). Locally:
-  `curl -X POST 'http://localhost:3001/cdn-cgi/handler/email?from=a@x.test&to=b@y.test' --data-binary @m.eml`
+  `curl -X POST 'http://localhost:3000/cdn-cgi/handler/email?from=a@x.test&to=b@y.test' --data-binary @m.eml`
 - `AgentRunWorkflow` (`worker.ts`: `export class AgentRunWorkflow extends createAgentRunWorkflow(kit) {}`
   — a CLASS, never `export const`, or the generated binding is `any`; the factory is
   `packages/kit-platform-cloudflare/src/agent-run.ts`, building `kit.config` + `kit.platform` once per
@@ -204,7 +204,7 @@ turn was investigated and rejected (`docs/CONCEPTS.md` §9 Known gaps): steps do
     timeout.** Past it the instance is gone, `waitForEvent` never fires, and only the read-path
     `expireParkedRun` and the `sendEvent → not_found` restart (a new instance `<runId>-r1`) recover
     it. Those two are load-bearing, not defensive.
-  - **`wrangler dev` loses every instance on restart**, which is the same case, so the restart path
+  - **The dev server loses every instance on restart**, which is the same case, so the restart path
     is exercised locally by stopping and starting the dev server with a run parked (`SETUP.md` §2.5).
 - `NotificationsHub` DO (`createNotificationsHub()` in `packages/kit-platform-cloudflare/src/notifications-hub.ts`;
   `worker.ts` exports `class NotificationsHub extends createNotificationsHub<AppBindings>() {}` — a
@@ -234,7 +234,8 @@ turn was investigated and rejected (`docs/CONCEPTS.md` §9 Known gaps): steps do
 
 ## Bundle size (the analytics plugin's caveat)
 
-`pnpm web build:api` (`wrangler deploy --dry-run --outdir dist/api`) is where the Worker's size shows;
+`pnpm web build` (`vite build` writes the Worker to `dist/api`, then `wrangler deploy --dry-run -c
+dist/api/wrangler.json`) is where the Worker's size shows, in both outputs;
 `gzip -c dist/api/worker.js | wc -c` is the number. **No figure is written down here or in any other
 doc, deliberately** — it moves with every dependency bump, so a quoted one is wrong almost
 immediately and reads as a budget nobody is holding. Measure it when you need it.
@@ -265,7 +266,7 @@ leave the gate red until somebody remembered the other.
 | `bindings[]` — `{ type: "workflow", binding, name, className }` | inserts `[[workflows]]` in BOTH tomls with the same `binding` and `class_name` and the account-scoped `name = "<app>-<id>-<name>[-staging]"`. **Nothing is created**: `wrangler deploy` registers it | `pnpm types` |
 | `bindings[]` — `{ type: "durable_object", binding, className, storage }` | inserts `[[durable_objects.bindings]]` in BOTH tomls (`name = "<BINDING>"`, `class_name`) **plus one `[[migrations]]` entry tagged `plugin-<id>-v1`**, `new_sqlite_classes` or `new_classes` per `storage` | `pnpm types`; on REMOVAL, the `deleted_classes` migration is a **human** step — it destroys the namespace and everything in it |
 | `crons[]` | appends to `[triggers] crons` in BOTH tomls, idempotently | the task itself arrives through `ServerPlugin.scheduledTasks`, keyed on the same expression |
-| `apiPrefixes[]` | appends `p` and `p/*` to `[assets] run_worker_first` in BOTH tomls | the Vite dev proxy. The prefix is also unioned into `apiPrefixes(units)` from the unit list, and `wrangler-parity.test.ts` asserts both tomls MIRROR that list — so a drift between the MANIFEST and the barrel fails the gate rather than silently serving the app shell for an `<object>` embed or an `<a download>` |
+| `apiPrefixes[]` | appends `p` and `p/*` to `[assets] run_worker_first` in BOTH tomls | nothing for dev: the Worker runs inside Vite, so `run_worker_first` routes it locally too. The prefix is also unioned into `apiPrefixes(units)` from the unit list, and `wrangler-parity.test.ts` asserts both tomls MIRROR that list — so a drift between the MANIFEST and the barrel fails the gate rather than silently serving the app shell for an `<object>` embed or an `<a download>` |
 | `vars[]` — `{ key, example?, secret? }` | a non-secret key is appended to `[vars]` in BOTH tomls with its `example` as the value (an existing key is never rewritten — its value is the operator's); a `"secret": true` one is offered by `pnpm provision secrets <env>` from an exported variable or `.provision.env` | the `.dev.vars.example` line for a secret, and the local value. The key itself is validated by `SharedPlugin.config`, merged into the Worker's config schema |
 
 The account-scoping rule is unchanged and applies to a plugin's resources exactly as to the kit's: a
@@ -301,67 +302,68 @@ dependencies only**. Banned in `apps/web/src/`: `pg`, `pg-boss`, `ws`, `node:fs`
 `node:http`, `@hono/node-server`, `@opentelemetry/sdk-node`, `process.env` (read config via
 `loadConfig(env)`). **Nothing refused in global scope**: no `crypto.randomUUID()` /
 `getRandomValues()`, `setTimeout` / `setInterval` or `fetch` while a module loads — Cloudflare
-evaluates the top level at upload and fails the deploy (error 10021), while `wrangler dev` and the
+evaluates the top level at upload and fails the deploy (error 10021), while `pnpm dev` and the
 tests allow all of them. Make the value on first use (`let id; … id ??= crypto.randomUUID()`).
 `tests/config/global-scope.test.ts` loads `src/worker.ts`, every installed plugin included, with
-them made to throw. `pnpm web build:api` (dry-run `wrangler deploy`) is
+them made to throw. `pnpm web build` (its last step is a dry-run `wrangler deploy`) is
 the check `tsc` cannot do — run it before pushing a new dependency.
 
 ## Local testing of the non-HTTP entry points
 
-`wrangler dev` (`pnpm web dev:api`, :3001; always with `--infer-origin-from-routes=false`, or a toml with `routes` makes every local request look like its first route) emulates KV, Queues, DO, R2 and Workflows locally and reads
+`pnpm dev` runs the Worker in workerd inside Vite (`@cloudflare/vite-plugin`, one port, :3000; options in
+`packages/kit-tools/src/setup/dev-worker.mjs`, local state under `apps/web/.wrangler/state`), emulates KV, Queues, DO, R2 and Workflows locally and reads
 the database from `.dev.vars` (`DATABASE_DRIVER=postgres` + `DATABASE_URL`, or `neon` +
 `NEON_LOCAL_PROXY` after `pnpm dev:db:up --neon`; a copy with a `[[hyperdrive]]` block also gets its
 `localConnectionString`). **Start and stop the stack through the scripts, never by
 killing a pid**: `pnpm dev` runs `packages/kit-tools/bin/dev-server.mjs --preflight` first (clears this repo's
-leftovers, then refuses to start — exit 1, naming the pid — if anything else holds :3000/:3001,
-or `DEV_UI_PORT`/`DEV_API_PORT` when set in the shell or `.dev.vars` — `packages/kit-tools/src/setup/dev-ports.mjs`
-is the one reader, and `APP_URL` must follow the UI port by hand because the Worker cannot read the
+leftovers, then refuses to start — exit 1, naming the pid — if anything else holds :3000,
+or `DEV_PORT` when set in the shell or `.dev.vars` (`DEV_UI_PORT` is read as an alias for one
+release; `DEV_API_PORT` is retired) — `packages/kit-tools/src/setup/dev-ports.mjs`
+is the one reader, and `APP_URL` must follow the port by hand because the Worker cannot read the
 shell; outside production CORS/CSRF also allow the loopback twin of `APP_URL` and of the request's
 own loopback origin, so nothing else changes),
-then supervises `wrangler dev` and Vite ITSELF (no `concurrently`: two children of one node
-process is a tree that can be killed, and it lets the script own the output) — a spinner while
-they boot, then ONE ready line with the Vite URL, then only app logs, warnings and errors
-(wrangler's twice-printed bindings table, its Local-Explorer banner and its copies of requests the
-app already logged are filtered; `DEV_VERBOSE=1` or `--verbose` prints every raw line, and
-`pnpm web dev:api` / `pnpm web dev:ui` run either server unfiltered). Ctrl-C, SIGTERM and a child that
+then supervises Vite and each installed plugin's `dev.processes` ITSELF (no `concurrently`: the
+children of one node process are a tree that can be killed, and it lets the script own the
+output) — a spinner while it boots, then ONE ready line with the URL, then only app logs, warnings
+and errors (the twice-printed bindings table, the Local-Explorer banner and the copies of requests
+the app already logged are filtered; `DEV_VERBOSE=1` or `--verbose` prints every raw line, and
+`pnpm web dev:vite` runs Vite unfiltered). Ctrl-C, SIGTERM and a child that
 dies during boot all go through one `shutdown` — children signalled, then the repo swept, so no
 `workerd` is orphaned; a child that dies AFTER ready restarts in 2 s. `pnpm dev:stop` kills the
 tree supervisor-FIRST and loops (SIGTERM pass, then SIGKILL passes) until the repo is quiet — a
 supervisor can respawn a child between passes and `workerd` often needs the SIGKILL —
 and `pnpm dev:status` prints the tree with the port holders. Vite is `strictPort`: a Vite that
-quietly moved to :3001 would serve the UI from the API's port and proxy to itself. Ownership is by
+quietly moved to the next free port would no longer match `APP_URL`. Ownership is by
 command line or cwd inside this repo, and only a `--start` supervisor counts (so a second
-terminal's `--stop` is never a target), which is why another checkout on :3001 is reported, never
+terminal's `--stop` is never a target), which is why another checkout on :3000 is reported, never
 killed:
 
 ```bash
-# Fire a cron (wrangler 4.x; the older /cdn-cgi/handler/scheduled path is rewritten to this):
-curl "http://localhost:3001/cdn-cgi/local/scheduled?cron=0+4+*+*+*"     # nightly prune
-curl "http://localhost:3001/cdn-cgi/local/scheduled?cron=16+*+*+*+*"    # hourly: settle lost agent runs, HITL reminders
-curl "http://localhost:3001/cdn-cgi/local/scheduled?cron=15+*+*+*+*"    # the analytics plugin's fact rebuild
-# Alternative: `wrangler dev --test-scheduled` exposes /__scheduled?cron=…
+# Fire a cron (the Vite plugin's handler, on the one dev port):
+curl "http://localhost:3000/cdn-cgi/handler/scheduled?cron=0+4+*+*+*"     # nightly prune
+curl "http://localhost:3000/cdn-cgi/handler/scheduled?cron=16+*+*+*+*"    # hourly: settle lost agent runs, HITL reminders
+curl "http://localhost:3000/cdn-cgi/handler/scheduled?cron=15+*+*+*+*"    # the analytics plugin's fact rebuild
 # For ONE organisation: `pnpm cli analytics refresh-facts`, then `pnpm cli analytics check-facts`
 # (exit 1 when a table is stale) or GET /api/analytics/facts/status (admin+).
-# Queues: there is no local HTTP trigger. wrangler dev runs the consumer IN-PROCESS, so any producer
+# Queues: there is no local HTTP trigger. `pnpm dev` runs the consumer IN-PROCESS, so any producer
 # call from the running worker is delivered locally: invite someone (POST /api/invitations from the
 # People page) and watch the same terminal print `queue: processing jobs batch` → `[email:dev] …
 # Link: <accept url>` → `jobs: done`. For deterministic runs call `processJobsBatch` from a test with
 # a hand-built batch, `platform: testPlatform(env)` and `contracts` (packages/kit-core/tests/api/jobs-consumer.test.ts).
-# Durable Object: the /ws upgrade (101) only works under wrangler dev / deployed — Node's fetch
+# Durable Object: the /ws upgrade (101) only works under `pnpm dev` / deployed — Node's fetch
 # rejects status 101, so packages/kit-platform-cloudflare/tests/api/notifications-hub.test.ts covers the RPC methods and the 400
 # guards with a fake DurableObjectState, and packages/kit-core/tests/api/ws.test.ts stops at the forwarded request
-# (the bindings stub answers 501). Open the UI against :3001 and look for the green header dot.
-# R2: `wrangler dev` emulates the FILES bucket locally (state under .wrangler/); nothing to create.
-# Workflows: `wrangler dev` runs AgentRunWorkflow instances locally — POST /api/agents/runs from the
+# (the bindings stub answers 501). Open the UI on :3000 and look for the green header dot.
+# R2: `pnpm dev` emulates the FILES bucket locally (state under .wrangler/state); nothing to create.
+# Workflows: `pnpm dev` runs AgentRunWorkflow instances locally — POST /api/agents/runs from the
 # running worker (or the UI) and watch the same terminal log `agent-run: …`; the row moves
 # queued → running → succeeded and `GET /api/agents/runs/<id>` lists its events. Inspect deployed ones with
 pnpm --filter @rocketflare/web exec wrangler workflows instances describe rocketflare-agent-run <runId>
-# Workers AI: `wrangler dev` proxies the `AI` binding to Cloudflare (a logged-in account; the calls are
+# Workers AI: `pnpm dev` proxies the `AI` binding to Cloudflare as a remote binding (a logged-in account; the calls are
 # real). Tests never touch it — `RecordingAi` answers deterministic vectors (.claude/rules/kit/testing.md).
 # Offline switch: `DEV_WORKERS_AI=off` in .dev.vars (`pnpm bootstrap --offline`; `--online` sets `on`).
-# Every local wrangler dev launch then runs from apps/web/.wrangler.offline.toml, a git-ignored copy of
-# wrangler.toml without [ai] (packages/kit-tools/src/setup/dev-ai.mjs). The tracked tomls and worker-configuration.d.ts
+# The dev Worker then starts without [ai] and without a remote-bindings session, through the Vite
+# plugin's config customizer (packages/kit-tools/src/setup/dev-ai.mjs). The tracked tomls and worker-configuration.d.ts
 # never change for it — never comment the [ai] block out to go offline.
 ```
 
@@ -377,12 +379,11 @@ the `routes` line and the database driver (`DATABASE_DRIVER` plus the `[[hyperdr
 under `postgres` and removed under `neon`, in BOTH tomls — `pnpm provision cloudflare <env> --driver
 neon|postgres`) — `cf-provision.sh --apply` calls it; nobody hand-types an id. (The only other
 programmatic toml writer is `toggleAiBlock`, same byte-preserving rule: the bootstrap uses it only to
-restore an `[ai]` block an older release commented out, and `dev-ai.mjs` to write the git-ignored
-offline copy.) Worker secrets go in
+restore an `[ai]` block an older release commented out.) Worker secrets go in
 over stdin (`wrangler secret put NAME` reads stdin when it is not a TTY — never `--body`, never
 `secret bulk`), including a `neon` Worker's `DATABASE_URL` (the pooled Neon URI, put by `secrets`
 and `deploy`; `--rotate` re-puts it where `postgres` updates the Hyperdrive config); the vendor tokens are read from the environment first, then `apps/web/.provision.env`
 (git-ignored, 0600, written by `pnpm provision tokens` — TTY only, hidden input, verified per vendor —
-never `.dev.vars`, which `wrangler dev` loads into the Worker); every printed line passes the
+never `.dev.vars`, which `pnpm dev` loads into the Worker); every printed line passes the
 ONE `redact()` in `packages/kit-tools/src/provision/redact.ts` (connection strings, `re_*`, `napi_*`, bearer tokens,
 40+ hex — the 32-hex resource ids stay readable on purpose).
