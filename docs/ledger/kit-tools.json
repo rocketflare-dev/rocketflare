@@ -311,6 +311,7 @@
     "kit-tools/./plugins/internal/plugin-lib#tableClashes": { "kind": "function", "tier": "kit-internal", "hash": "37c50bb6d586", "refs": ["PluginManifest","TableClash"] },
     "kit-tools/./plugins/internal/plugin-lib#tenantMakers": { "kind": "function", "tier": "kit-internal", "hash": "5fb93023b5d8", "refs": [] },
     "kit-tools/./plugins/internal/plugin-lib#tomlArrayExtent": { "kind": "function", "tier": "kit-internal", "hash": "34e9c9dc7190", "refs": [] },
+    "kit-tools/./plugins/internal/plugin-lib#toolEgressOutcome": { "kind": "function", "tier": "kit-internal", "hash": "35d16508bc36", "refs": ["ToolEgressReport"] },
     "kit-tools/./plugins/internal/plugin-lib#toolProblems": { "kind": "function", "tier": "kit-internal", "hash": "ed43b0d5045b", "refs": ["DeclaredTool","ToolProblem"] },
     "kit-tools/./plugins/internal/plugin-lib#tupleEntries": { "kind": "function", "tier": "kit-internal", "hash": "24dd8aa14063", "refs": [] },
     "kit-tools/./plugins/internal/plugin-lib#undeclaredManifestEvents": { "kind": "function", "tier": "kit-internal", "hash": "15d31e8631cf", "refs": [] },

@@ -82,6 +82,7 @@ import {
   splitRef,
   stringConstants,
   tableClashes,
+  toolEgressOutcome,
   toolProblems,
   undeclaredManifestEvents,
   uploadBodyProblems,
@@ -558,24 +559,20 @@ function cmdAdd(args, host) {
 }
 
 /**
- * The egress value check's report: `apps/web/scripts/tool-egress.ts` calls every unit's
- * `tools(ctx)` with a stub context under tsx and prints one JSON document. `null` when it cannot
- * run here (no script, no tsx, a crash) — the caller then reads every plugin statically.
+ * The egress value check's outcome: `apps/web/scripts/tool-egress.ts` calls every unit's
+ * `tools(ctx)` with a stub context under tsx and prints one JSON document. `{ report, reason }`:
+ * `report` null when it cannot run here (no script, no tsx, a crash), with `reason` why — the
+ * caller then reads every plugin statically and prints the reason.
  */
 function readToolEgressReport() {
-  if (!existsSync(abs('apps/web/scripts/tool-egress.ts'))) return null
-  const r = spawnSync('pnpm', ['--dir', 'apps/web', 'exec', 'tsx', 'scripts/tool-egress.ts'], {
-    cwd: REPO_ROOT,
-    stdio: ['ignore', 'pipe', 'pipe'],
-    encoding: 'utf8',
-  })
-  if (r.error || r.status !== 0) return null
-  try {
-    const report = JSON.parse(r.stdout)
-    return Array.isArray(report?.tools) && Array.isArray(report?.unreadable) ? report : null
-  } catch {
-    return null
-  }
+  if (!existsSync(abs('apps/web/scripts/tool-egress.ts'))) return toolEgressOutcome(null)
+  return toolEgressOutcome(
+    spawnSync('pnpm', ['--dir', 'apps/web', 'exec', 'tsx', 'scripts/tool-egress.ts'], {
+      cwd: REPO_ROOT,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      encoding: 'utf8',
+    })
+  )
 }
 
 /**
@@ -1034,10 +1031,10 @@ function cmdCheck(args, host) {
   // back, and reads every `defineTool` call for what it could not show. A tool with no answer is a
   // FAILURE (`egress` is required; the runtime refuses it too): `<id>:egress:<tool>`.
   if (host.plugins.length > 0) {
-    const report = readToolEgressReport()
+    const { report, reason } = readToolEgressReport()
     if (!report) {
       notes.push(
-        "the egress value check could not run (`pnpm --dir apps/web exec tsx scripts/tool-egress.ts`), so every plugin's tools were read statically"
+        `the egress value check could not run (\`pnpm --dir apps/web exec tsx scripts/tool-egress.ts\`: ${reason}), so every plugin's tools were read statically`
       )
     } else {
       for (const u of report.unreadable) {

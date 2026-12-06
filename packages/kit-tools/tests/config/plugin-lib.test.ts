@@ -54,6 +54,7 @@ import {
   splitRef,
   surfaceDirectories,
   tableClashes,
+  toolEgressOutcome,
   tupleEntries,
   workerExportNames,
 } from '../../src/plugins/internal/plugin-lib.mjs'
@@ -1089,5 +1090,43 @@ describe('splitRef', () => {
     expect(splitRef(`${token}@main`)).toEqual({ target: token, ref: 'main' })
     expect(splitRef(repo)).toEqual({ target: repo, ref: null })
     expect(splitRef(`${repo}@`)).toEqual({ target: `${repo}@`, ref: null })
+  })
+})
+
+describe('the egress value check’s outcome', () => {
+  const run = (over: Record<string, unknown>) => ({
+    status: 0,
+    signal: null,
+    stdout: '',
+    stderr: '',
+    ...over,
+  })
+
+  it('says why it could not run: no script, a spawn error, a crash with its stderr, bad output', () => {
+    expect(toolEgressOutcome(null).reason).toContain('tool-egress.ts does not exist')
+    expect(toolEgressOutcome(run({ error: new Error('spawn pnpm ENOENT') })).reason).toBe(
+      'spawn pnpm ENOENT'
+    )
+    const crash = toolEgressOutcome(
+      run({
+        status: 1,
+        stderr: 'at x\n\nError: Cannot find module "@/plugins/gamma"\n  at load\n',
+      })
+    )
+    expect(crash.report).toBeNull()
+    expect(crash.reason).toBe(
+      'exit 1: at x | Error: Cannot find module "@/plugins/gamma" | at load'
+    )
+    expect(toolEgressOutcome(run({ status: 2 })).reason).toBe('exit 2, no output')
+    expect(toolEgressOutcome(run({ stdout: 'not json' })).reason).toMatch(/^its output is not JSON/)
+    expect(toolEgressOutcome(run({ stdout: '{}' })).reason).toContain('no `tools`')
+  })
+
+  it('returns the report when the run printed one', () => {
+    const report = { tools: [], unreadable: [] }
+    expect(toolEgressOutcome(run({ stdout: JSON.stringify(report) }))).toEqual({
+      report,
+      reason: null,
+    })
   })
 })
