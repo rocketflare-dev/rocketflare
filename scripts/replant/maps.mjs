@@ -50,7 +50,13 @@ const posix = path.posix
 const KIT_ROOT = path.resolve(import.meta.dirname, '../..')
 
 /** Bumped when the maps' shape or rules change: a cached map of another format is rebuilt. */
-export const MAPS_FORMAT = 3
+export const MAPS_FORMAT = 4
+
+/**
+ * The name the library exports for an `external` export known here as `name`: its `imported`
+ * name, or `name` itself for a namespace (`export * as x from 'lib'`) or an unaliased one.
+ */
+const libraryName = (decl, name) => (decl.imported && decl.imported !== '*' ? decl.imported : name)
 
 /** A module file: what an import can name and the export reader can parse. */
 export const CODE_FILE = /\.(?:[cm]?[jt]sx?)$/
@@ -575,8 +581,8 @@ export function buildMaps({ kitDir = KIT_ROOT, pin, target, layout }) {
         )
         return re.test(text) ? { to: 'private', file: home, name, unexported: true } : null
       }
-      if (decl.kind === 'external') return { to: 'external', spec: decl.file, name }
       const at = specOf(home)
+      if (decl.kind === 'external') return externalAnswer(home, at, name, decl)
       if (at.tier === 'scaffold') {
         return { to: 'entry', spec: at.spec, file: home, name, tier: 'scaffold', via: 'home' }
       }
@@ -616,9 +622,41 @@ export function buildMaps({ kitDir = KIT_ROOT, pin, target, layout }) {
       return out
     }
 
+    /**
+     * A library's name a kit module re-exports. Under its own name, from the library, as before.
+     * Under an ALIAS (`export { EventType as AguiEventType } from '@ag-ui/core'`) the library has
+     * no such export (TS2724): from the kit entry that re-exports it, when `home` is one, else
+     * from the library by its own name (`EventType as AguiEventType`).
+     */
+    const externalAnswer = (home, at, name, decl) => {
+      const own = libraryName(decl, name)
+      if (own === name) return { to: 'external', spec: decl.file, name }
+      if (home && at?.tier === 'public') {
+        return named(at.spec, name, {
+          to: 'entry',
+          spec: at.spec,
+          name,
+          tier: 'public',
+          via: 'home',
+        })
+      }
+      if (home && at?.tier === 'scaffold') {
+        return { to: 'entry', spec: at.spec, file: home, name, tier: 'scaffold', via: 'home' }
+      }
+      return { to: 'external', spec: decl.file, name: own }
+    }
+
     /** One name of one pin module, followed to its 1.0 answer. */
     const resolveName = (file, exp) => {
-      if (exp.kind === 'external') return { to: 'external', spec: exp.file, name: exp.name }
+      if (exp.kind === 'external') {
+        if (libraryName(exp, exp.name) === exp.name)
+          return { to: 'external', spec: exp.file, name: exp.name }
+        for (const h of homesOf(file).list) {
+          const r = answerAt(h, exp.name)
+          if (r) return r
+        }
+        return externalAnswer(null, null, exp.name, exp)
+      }
       const mine = homesOf(file).list
       const declared = exp.file !== file && kitPin.has(exp.file) ? homesOf(exp.file).list : []
       for (const h of [...new Set([...mine, ...declared])]) {

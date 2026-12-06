@@ -58,6 +58,9 @@ const WORKTREE = path.join(ROOT, 'replant')
 
 const S = 'apps/web/src/api/services'
 
+const AGUI =
+  "import { EventType } from '@ag-ui/core'\n\nexport { EventType as AguiEventType }\nexport { EventType }\n"
+
 const PIN_TREE: Tree = {
   'scripts/lib/rename-lib.mjs': RENAME_LIB,
   'scripts/lib/upgrade-lib.mjs': UPGRADE_LIB,
@@ -76,6 +79,8 @@ const PIN_TREE: Tree = {
   [`${S}/queue.ts`]: 'export const queue = {}\n',
   [`${S}/prompts.ts`]: 'export const PROMPTS = {}\n',
   [`${S}/format.ts`]: 'export const a = 1\nexport const b = 2\n',
+  // A library's name the kit re-exports under its own name and under an alias.
+  [`${S}/agui.ts`]: AGUI,
   'apps/web/src/plugins/api/index.ts': 'export const requestCtx = () => null\n',
   'apps/web/src/db/schema/kit.ts': 'export const tenants = {}\n',
   'apps/web/tests/kit/integration.ts': 'export function setupTestDatabase() {}\n',
@@ -109,7 +114,9 @@ const TARGET_TREE: Tree = {
   'packages/shared/src/pagination.ts': "export * from '@rocketflare/kit-contracts/pagination'\n",
   'packages/kit-contracts/package.json': pkg('kit-contracts', {
     './pagination': './src/pagination.ts',
+    './ai/agui': './src/ai/agui.ts',
   }),
+  'packages/kit-contracts/src/ai/agui.ts': AGUI,
   'packages/kit-contracts/src/pagination.ts': 'export type Page = { n: number }\n',
   'packages/kit-core/package.json': pkg('kit-core', {
     './email/mailbox': './src/email/mailbox.ts',
@@ -169,6 +176,7 @@ const LAYOUT: Record<string, string | string[]> = {
   [`${S}/queue.ts`]: 'packages/kit-core/src/jobs/queue.ts',
   [`${S}/prompts.ts`]: 'packages/kit-ai/src/prompts/registry.ts',
   [`${S}/format.ts`]: 'packages/kit-core/src/format.ts',
+  [`${S}/agui.ts`]: 'packages/kit-contracts/src/ai/agui.ts',
   'packages/shared/src/pagination.ts': 'packages/shared/src/pagination.ts',
   'apps/web/tests/kit/integration.ts': 'packages/kit-testkit/src/integration.ts',
   'scripts/release-check.mjs': 'packages/kit-tools/bin/release-check.mjs',
@@ -273,6 +281,9 @@ function copyTree(pin: string): Tree {
   // A test of the app's CI importing a kit script 1.0 moved into a package's bin/.
   tree['apps/web/tests/config/ci.test.ts'] =
     "import { gatedDecision } from '../../../../scripts/release-check.mjs'\n\nexport const gate = gatedDecision\n"
+  // An own file importing a library's name through the kit's alias for it, and by its own name.
+  tree[`${S}/stream.ts`] =
+    "import { AguiEventType, EventType } from '@/api/services/agui'\n\nexport const kinds = [AguiEventType, EventType]\n"
   tree['apps/web/src/ledger/index.ts'] = "export { ledgerRoutes } from './server/routes'\n"
   tree['apps/web/src/ledger/server/routes.ts'] = LEDGER_ROUTES
   tree['.ivy.json'] = `${JSON.stringify({
@@ -400,6 +411,16 @@ const seesAllRows = true
 
 export const check = (role: string) => isAdminLevel(role) && seesAllRows
 `)
+  })
+})
+
+describe("a library's name the kit re-exports", () => {
+  it('under an alias, from the kit entry that exports the alias; under its own name, from the library', () => {
+    // `import { AguiEventType } from '@ag-ui/core'` would be TS2724: the library has no such name.
+    expect(read('apps/web/src/ivy/api/services/stream.ts')).toBe(
+      "import { EventType } from '@ag-ui/core'\nimport { AguiEventType } from '@rocketflare/kit-contracts/ai/agui'\n\nexport const kinds = [AguiEventType, EventType]\n"
+    )
+    expect(applied.items.filter(i => i.file?.includes('stream'))).toEqual([])
   })
 })
 

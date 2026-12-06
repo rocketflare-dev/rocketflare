@@ -1299,7 +1299,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "0.52.3",
-      "digest": "adb737315e5fc58b4918e29a7ad4281f4f13eb9e35c70dfbb55f5008da84b838",
+      "digest": "d99d5f40b5fae3c65f362c2b6b1ebb6b94d83d12d782e7610a3c8cd0b802dcd9",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1465,8 +1465,8 @@
         "src/repository/json-format.mjs": "5ff72d4a1451c25c298f7ee5451b336c1d8d0914b6d62e42fa0a1592e66a0017",
         "src/repository/kit-files.d.mts": "9dbfcf9b27e97ed242fd8e380ad7cd3c679bf8a870707bda957381adc9000a42",
         "src/repository/kit-files.mjs": "a300cb17eec9f4d7ec6276d9c0cef79ccd67cd4e8dd215f2ca545936eb08d9a5",
-        "src/repository/module-exports.d.mts": "60b7632ce560da782ea613c8d4de3e27bcb7031b796e030afad246d1358f250c",
-        "src/repository/module-exports.mjs": "94535cde3189a2e17d843d625d95a4e970444b3749a9461f8a9a60b3ce55d0ab",
+        "src/repository/module-exports.d.mts": "d7da1be4048b065748e17a082ca243998ed55a2d494c6adcf8997f310f2d3902",
+        "src/repository/module-exports.mjs": "ddc2722e4a8178d91530e7f390626a6b0700350e8b505f6ed671f89d5dacd43b",
         "src/repository/repo-paths.d.mts": "03295dcfadfdf55e5e7232151185edf3a88ec441b3a4bfa775e32272a6084e04",
         "src/repository/repo-paths.mjs": "27da5f6f55888b9a6c7bee1e1322aabc272f00775cbd043cf02b0a2ad2cf90cd",
         "src/repository/source-roots.d.mts": "157b89352603ed562001c8775207d7108cce5d662447d45e213605063678c8e7",

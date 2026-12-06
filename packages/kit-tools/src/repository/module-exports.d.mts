@@ -11,6 +11,9 @@ export interface ModuleExport {
   file: string
   /** An interface's own member names, in declaration order (`()` for a call or index signature). */
   members: string[]
+  /** For `external`: the name the library exports (`default`, `*` or an identifier), which an
+   * alias in a re-export (`export { EventType as AguiEventType }`) differs from. */
+  imported?: string
 }
 
 export interface ExportReader {
