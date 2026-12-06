@@ -844,7 +844,8 @@ path); no per-PR previews.
   `@testkit/conformance/database`, each marked `conformance('database:driver', …)` and run over
   the database `tests/driver/implementation.ts` hands in (`openDatabase` under the driver the
   environment selects). Each test states one equivalence and passes unchanged under both drivers
-  (`tests/config/driver-conformance.test.ts` fails a skip or a per-driver expectation).
+  (`tests/config/driver-conformance.test.ts` fails a skip or a per-driver expectation there, and
+  kit-testkit's `conformance-suites-skip-nothing.test.ts` in the suites).
   `pnpm test` runs the suite under `postgres`, then the `driver` project under `neon` through the
   local proxy — so every gate, a copy's CI included, proves the deployed path. No CI job runs the
   whole suite under `neon`: locally `GATE_SUITE_DRIVER=neon pnpm gate test` does, on demand, and `pnpm dev:db:up --neon` runs the

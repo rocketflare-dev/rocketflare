@@ -640,8 +640,8 @@ hand-merge one: resolve the source, run the command, commit what it writes.
 promises, the names or route module it `offers`, its caller packages and status). Write the suite
 in `packages/kit-testkit/src/conformance/` as a function of the implementation, wrapped in
 `conformance('<id>', title, body)` from `@testkit/conformance`; it reaches only the neutral
-interface it proves (`tests/config/platform-conformance-imports.test.ts` holds the platform
-suites to that). Add a run file that hands it each implementation: `tests/config/` for a platform
+interface it proves (`packages/kit-testkit/tests/config/platform-conformance-imports.test.ts`
+holds the platform suites to that). Add a run file that hands it each implementation: `tests/config/` for a platform
 capability (the Cloudflare one and the in-memory fake), `tests/api/` for one that needs the app
 and the database. `pnpm kit:boundaries` then reports it covered. A contract with callers and no
 suite fails, and the baseline never takes a new line; a route contract counts as covered only once

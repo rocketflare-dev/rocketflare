@@ -73,8 +73,6 @@ const T = 'apps/web/tests'
 export const CONFORMANCE = Object.freeze({
   [`${T}/api/route-conformance.test.ts`]: 'runs the route suites over the composed routes',
   [`${T}/api/roles-conformance.test.ts`]: 'runs the roles suite over the composed matrix',
-  [`${T}/api/roles-conformance-matrices.test.ts`]:
-    'runs the roles suite over matrices an app may compose',
   [`${T}/api/units-hooks-conformance.test.ts`]: 'runs the hooks suite over the composed units',
   [`${T}/api/rls-coverage.test.ts`]: 'every tenant table of the composed schema has its policy',
   [`${T}/api/schema-invariants.test.ts`]: "the composed schema's migrations keep the invariants",
@@ -98,7 +96,6 @@ export const CONFORMANCE = Object.freeze({
   [`${T}/config/instance-checks.test.ts`]: 'no name-only CASL check, over every source root',
   [`${T}/config/plugin-api-load-order.test.ts`]: '`@/plugins/api` loads before any plugin module',
   [`${T}/config/plugin-ui-kit-graph.test.ts`]: "the plugin UI kit's import graph",
-  [`${T}/config/platform-conformance-imports.test.ts`]: 'the platform suites import no runtime',
   [`${T}/config/plugins.test.ts`]: 'every installed plugin is well formed',
   [`${T}/config/guidance-split.test.ts`]: "the app's guidance files are split as the guard expects",
   [`${T}/config/kit-manifest.test.ts`]: "the app's `.rocketflare.json` is well formed",
@@ -169,6 +166,15 @@ export const KIT_ONLY = Object.freeze({
  * the routes), or one whose highest import is not what it tests.
  */
 export const SUBJECT = Object.freeze({
+  // The test kit's own suites, proved (C8: moved out of what every app receives).
+  [`${T}/api/roles-conformance-matrices.test.ts`]: [
+    'kit-testkit',
+    "the roles suite's own proof over four matrices",
+  ],
+  [`${T}/config/platform-conformance-imports.test.ts`]: [
+    'kit-testkit',
+    'the platform suites import no runtime',
+  ],
   // Drives routes only: the package whose routes and services it asserts.
   [`${T}/api/access-requests.test.ts`]: ['kit-core', 'access requests (org)'],
   [`${T}/api/schema-supplements.test.ts`]: [

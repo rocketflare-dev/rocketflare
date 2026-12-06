@@ -131,8 +131,9 @@ export function conformance<Implementation>(
 /**
  * What an app that does not compose `unit` sees in place of the tests that need it: one skipped
  * test naming the unit (an empty `describe` would fail the file). The only skip in a conformance
- * suite, and the same under every driver (`apps/web/tests/config/driver-conformance.test.ts`
- * allows it here and nowhere else).
+ * suite, and the same under every driver
+ * (`packages/kit-testkit/tests/config/conformance-suites-skip-nothing.test.ts` allows it here and
+ * nowhere else).
  */
 function notComposed(unit: string): void {
   it.skip(`not run: the app does not compose ${unit}`, () => {})

@@ -837,6 +837,9 @@ importers:
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
+      typescript6:
+        specifier: npm:typescript@6.0.3
+        version: typescript@6.0.3
       zod:
         specifier: ^4.6.7
         version: 4.6.7

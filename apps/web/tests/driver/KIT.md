@@ -13,7 +13,8 @@ local proxy) and once under neon on a remote Neon gate branch. It ships to every
 - **Each test states ONE equivalence** and passes **unchanged** under both drivers: the same
   input, the same expected value.
 - **No `skip`, `skipIf`, `runIf`, `todo` or `only`, and no branching on the driver inside a
-  test.** `tests/config/driver-conformance.test.ts` fails all of them, here and in the suites.
+  test.** `tests/config/driver-conformance.test.ts` fails all of them here, and the test kit's
+  `conformance-suites-skip-nothing.test.ts` in the suites.
   Setup may pick what to dial per driver (`implementation.ts` does); an expectation may not.
 - **A test that fails under one driver means the seam has a hole.** Fix `packages/kit-core/src/db/client.ts`
   (normalise it) or `tests/config/driver-results.test.ts` (ban the pattern). Never weaken the

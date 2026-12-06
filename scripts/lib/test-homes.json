@@ -1457,11 +1457,11 @@
   },
   {
     "from": "apps/web/tests/api/roles-conformance-matrices.test.ts",
-    "to": "apps/web/tests/api/roles-conformance-matrices.test.ts",
-    "home": "app",
-    "kind": "conformance",
-    "rule": "named",
-    "reason": "runs the roles suite over matrices an app may compose"
+    "to": "packages/kit-testkit/tests/api/roles-conformance-matrices.test.ts",
+    "home": "kit-testkit",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "the roles suite's own proof over four matrices"
   },
   {
     "from": "apps/web/tests/api/roles-conformance.test.ts",
@@ -2320,6 +2320,14 @@
     "reason": "the driver suite stays a conformance suite"
   },
   {
+    "from": "apps/web/tests/config/driver-conformance.test.ts",
+    "to": "packages/kit-testkit/tests/config/conformance-suites-skip-nothing.test.ts",
+    "home": "kit-testkit",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "the database conformance suites skip nothing"
+  },
+  {
     "from": "apps/web/tests/config/driver-results.test.ts",
     "to": "apps/web/tests/config/driver-results.test.ts",
     "home": "app",
@@ -2625,10 +2633,10 @@
   },
   {
     "from": "apps/web/tests/config/platform-conformance-imports.test.ts",
-    "to": "apps/web/tests/config/platform-conformance-imports.test.ts",
-    "home": "app",
-    "kind": "conformance",
-    "rule": "named",
+    "to": "packages/kit-testkit/tests/config/platform-conformance-imports.test.ts",
+    "home": "kit-testkit",
+    "kind": "unit",
+    "rule": "subject",
     "reason": "the platform suites import no runtime"
   },
   {
