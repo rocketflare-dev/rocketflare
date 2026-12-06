@@ -4,19 +4,24 @@
  * `plugin.json` at start-up and wire what it declares.
  *
  *   "dev": {
- *     "proxy": ["/site-assets"],                         // extra prefixes Vite forwards to wrangler
  *     "aliases": { "@nivo/heatmap": "ui/lib/stub.tsx" }, // resolve aliases, into the plugin's dir
- *     "siteHosts": true,                                 // *.localhost hosts go to wrangler, Host kept
  *     "processes": [{ "name": "site", "color": "magenta",
  *       "dev":   ["vite", "build", "--watch", "-c", "<pluginDir>/vite.site.config.ts"],
  *       "build": ["vite", "build", "-c", "<pluginDir>/vite.site.config.ts"] }]
  *   }
  *
- * Readers: `apps/web/vite.config.ts` (proxy, aliases, site hosts), `packages/kit-tools/bin/dev-server.mjs`
- * and `packages/kit-tools/src/dev/tunnel-dev.mjs` (the `dev` processes), `packages/kit-tools/bin/plugin-builds.mjs`
- * (the `build` steps, run at the end of `build:ui`). `pnpm plugin check` validates the block with
- * `pluginDevProblems`. A plugin's `apiPrefixes` are proxied too: each is a route the Worker
- * serves, so the dev UI port must forward it, and an author should not have to say it twice.
+ * Readers: `apps/web/vite.config.ts` (aliases), `packages/kit-tools/bin/dev-server.mjs` (the `dev`
+ * processes, beside the one dev server), `packages/kit-tools/bin/plugin-builds.mjs` (the `build`
+ * steps, run at the end of `pnpm build`). `pnpm plugin check` validates the block with
+ * `pluginDevProblems` and names a retired field with `pluginDevWarnings`. `<pluginDir>` is the
+ * plugin's directory relative to `apps/web`, whichever way it is installed.
+ *
+ * Retired in 1.0: `proxy` and `siteHosts`. The Worker runs inside Vite (`@cloudflare/vite-plugin`),
+ * so there is no second server to forward to: a plugin's routes are its `apiPrefixes`, which the
+ * tomls' `run_worker_first` already sends to the Worker; what a `dev.processes` build writes under
+ * `dist/ui` is served by `servePluginBuilds` (`src/setup/dev-worker.mjs`); and Vite answers any
+ * `*.localhost` host itself. A manifest that still declares either is read without it, with a
+ * warning, and `pnpm plugin export` drops it.
  *
  * `node:fs` and `node:path` only — Vite loads this before anything else, and the dev scripts run
  * it with no install beyond the kit's own.
@@ -30,15 +35,8 @@ export const PLUGINS_DIR = 'src/plugins'
 /** The token a process argument uses for the plugin's directory, relative to `apps/web`. */
 export const PLUGIN_DIR_TOKEN = '<pluginDir>'
 
-/** The kit's own dev-proxy keys, which a plugin's `dev.proxy` may neither repeat nor overlap. */
-export const KIT_DEV_PATHS = Object.freeze([
-  '/api',
-  '/auth',
-  '/ws',
-  '/mcp',
-  '/oauth',
-  '/.well-known',
-])
+/** The `dev` fields a kit before 1.0 read and this one ignores (with a warning). */
+export const RETIRED_DEV_FIELDS = Object.freeze(['proxy', 'siteHosts'])
 
 /** The colours a dev process may print its prefix in (dev-server.mjs). */
 export const DEV_PROCESS_COLORS = Object.freeze({
@@ -50,18 +48,12 @@ export const DEV_PROCESS_COLORS = Object.freeze({
 })
 
 /** Names the dev stack already uses for its own children and its colour table. */
-const RESERVED_PROCESS_NAMES = ['api', 'ui', 'dim', 'red', 'reset']
+const RESERVED_PROCESS_NAMES = ['web', 'api', 'ui', 'dim', 'red', 'reset']
 const PROCESS_NAME_RE = /^[a-z][a-z0-9-]{0,23}$/
 const BIN_RE = /^[a-z0-9@][a-z0-9._-]*$/i
 
 const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v)
 const isStrArray = v => Array.isArray(v) && v.every(s => typeof s === 'string')
-
-/** `prefix` overlaps a kit path: equal to it, under it, or a prefix of it. */
-export function shadowsKitPath(prefix) {
-  const p = String(prefix).toLowerCase()
-  return KIT_DEV_PATHS.some(k => p === k || p.startsWith(k) || k.startsWith(p))
-}
 
 /** A path relative to the plugin's directory that stays inside it; the problem, or null. */
 function pluginRelativeProblem(rel) {
@@ -89,33 +81,15 @@ export function pluginDevProblems(dev) {
       {
         field: 'dev',
         problem: 'declares dev as other than an object',
-        fix: 'set "dev" to { "proxy": [], "aliases": {}, "siteHosts": false, "processes": [] }',
+        fix: 'set "dev" to { "aliases": {}, "processes": [] }',
       },
     ]
   }
-  const known = ['proxy', 'aliases', 'siteHosts', 'processes']
-  for (const key of Object.keys(dev).filter(k => !known.includes(k))) {
+  const known = ['aliases', 'processes']
+  for (const key of Object.keys(dev).filter(
+    k => !known.includes(k) && !RETIRED_DEV_FIELDS.includes(k)
+  )) {
     bad(key, `is not a dev field (${known.join(', ')})`, `remove "dev"."${key}"`)
-  }
-
-  if (dev.proxy !== undefined && !isStrArray(dev.proxy)) {
-    bad('proxy', 'declares proxy as other than an array of strings', 'set "dev"."proxy" to []')
-  } else {
-    for (const p of dev.proxy ?? []) {
-      if (!/^\/[^\s^]/.test(p)) {
-        bad(
-          'proxy',
-          `declares ${JSON.stringify(p)}, which is not a path prefix`,
-          'each entry starts with "/" and names a prefix, never a pattern or the root'
-        )
-      } else if (shadowsKitPath(p)) {
-        bad(
-          'proxy',
-          `declares ${p}, which overlaps a path the kit proxies itself (${KIT_DEV_PATHS.join(', ')})`,
-          'drop it if it is under /api (already proxied), or move the route under /api/<plugin id>'
-        )
-      }
-    }
   }
 
   if (dev.aliases !== undefined && !isObj(dev.aliases)) {
@@ -139,10 +113,6 @@ export function pluginDevProblems(dev) {
         )
       }
     }
-  }
-
-  if (dev.siteHosts !== undefined && typeof dev.siteHosts !== 'boolean') {
-    bad('siteHosts', 'declares siteHosts as other than a boolean', 'set "dev"."siteHosts" to true')
   }
 
   if (dev.processes !== undefined && !Array.isArray(dev.processes)) {
@@ -213,6 +183,28 @@ export function pluginDevProblems(dev) {
 }
 
 /**
+ * The warnings for a `dev` block's retired fields, as `{ field, problem, fix }`: what a kit before
+ * 1.0 read (`proxy`, `siteHosts`), ignored here and dropped by `pnpm plugin export`.
+ */
+export function pluginDevWarnings(dev) {
+  if (!isObj(dev)) return []
+  return RETIRED_DEV_FIELDS.filter(k => dev[k] !== undefined).map(k => ({
+    field: `dev.${k}`,
+    problem:
+      k === 'proxy'
+        ? 'declares proxy, which this kit ignores: the Worker runs inside Vite, so there is no dev proxy (a route is an apiPrefixes entry; a built asset directory under dist/ui is served as it is)'
+        : 'declares siteHosts, which this kit ignores: Vite answers *.localhost hosts itself and the Worker sees each request whole',
+    fix: '`pnpm plugin export` drops it; the plugin’s next release ships without it',
+  }))
+}
+
+/** `dev` without its retired fields. */
+export function withoutRetiredDevFields(dev) {
+  if (!isObj(dev)) return dev
+  return Object.fromEntries(Object.entries(dev).filter(([k]) => !RETIRED_DEV_FIELDS.includes(k)))
+}
+
+/**
  * Every installed plugin's dev wiring: `{ id, dir, apiPrefixes, dev }` per
  * `<webDir>/src/plugins/<id>/plugin.json` (a tree plugin) or `packages/plugin-<id>/plugin.json` (a
  * plugin package), by id. `dir` is relative to `webDir`. A manifest that
@@ -257,26 +249,12 @@ export function readPluginDevs({ webDir }) {
       id,
       dir,
       apiPrefixes: isStrArray(m.apiPrefixes) ? m.apiPrefixes : [],
-      dev: isObj(m.dev) && pluginDevProblems(m.dev).length === 0 ? m.dev : {},
+      // A retired field is left out, never a reason to drop the rest of the block.
+      dev:
+        isObj(m.dev) && pluginDevProblems(m.dev).length === 0 ? withoutRetiredDevFields(m.dev) : {},
     })
   }
   return out.sort((a, b) => a.id.localeCompare(b.id))
-}
-
-/**
- * The prefixes Vite proxies for the installed plugins, in plugin order: each plugin's
- * `apiPrefixes`, then its `dev.proxy`, deduplicated, never one the kit already covers.
- */
-export function devProxyPrefixes(plugins) {
-  const out = []
-  for (const p of plugins) {
-    for (const prefix of [...p.apiPrefixes, ...(p.dev.proxy ?? [])]) {
-      if (/^\/[^\s^]/.test(prefix) && !shadowsKitPath(prefix) && !out.includes(prefix)) {
-        out.push(prefix)
-      }
-    }
-  }
-  return out
 }
 
 /** `{ name: absolute file }` for every installed plugin's `dev.aliases`; the first plugin wins. */
@@ -286,32 +264,6 @@ export function devAliases(plugins, { webDir }) {
     for (const [name, rel] of Object.entries(p.dev.aliases ?? {})) {
       if (!Object.hasOwn(out, name)) out[name] = path.resolve(webDir, p.dir, rel)
     }
-  }
-  return out
-}
-
-/** Whether any installed plugin asks for the `*.localhost` site-host catch-all. */
-export const devSiteHosts = plugins => plugins.some(p => p.dev.siteHosts === true)
-
-/** A request for a `*.localhost` site host: what the site-host catch-all forwards. */
-export const isSiteHost = host => /\.localhost(:\d+)?$/i.test(String(host ?? ''))
-
-/**
- * Vite's `bypass` for the site-host catch-all: `undefined` (proxy it, Host kept) for a
- * `*.localhost` host, the request's own URL (Vite serves it) for anything else.
- */
-export const siteHostBypass = req => (isSiteHost(req.headers?.host) ? undefined : req.url)
-
-/**
- * The entries an installed plugin adds to Vite's `server.proxy`, built with the config's own
- * `proxyTo`. Spread AFTER the kit's entries: the site-host catch-all `'^/'` matches everything, so
- * it comes last of all.
- */
-export function viteDevProxy(plugins, { proxyTo, api }) {
-  const out = {}
-  for (const prefix of devProxyPrefixes(plugins)) out[prefix] = proxyTo()
-  if (devSiteHosts(plugins)) {
-    out['^/'] = proxyTo(api, { changeOrigin: false, bypass: siteHostBypass })
   }
   return out
 }

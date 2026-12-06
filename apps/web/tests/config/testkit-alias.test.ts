@@ -7,10 +7,11 @@
  * **The two bundles are protected asymmetrically, and only one of them by the build.** Measured,
  * not reasoned:
  *
- *   - `src/ui/**` — Rolldown resolves no `@testkit`, so `build:ui` FAILS. The harness
- *     (`@testing-library/react`, the seed fixtures, a Postgres client) cannot reach a browser.
- *   - `src/api/**` — wrangler resolves `tsconfig.json` paths, where `@testkit` IS registered. So
- *     `build:api` SUCCEEDS and the harness is bundled: +866 KB on a 1.98 MB Worker, silently.
+ *   - `src/ui/**` — Rolldown resolves no `@testkit`, so the client half of `pnpm build` FAILS. The
+ *     harness (`@testing-library/react`, the seed fixtures, a Postgres client) cannot reach a browser.
+ *   - `src/api/**` — the Worker half of `pnpm build` (`@cloudflare/vite-plugin`) resolves it, and
+ *     the build SUCCEEDS with the harness bundled: measured +214 KB on a 2.4 MB Worker, silently
+ *     (+866 KB under `wrangler deploy`'s own bundler before it).
  *
  * So on the API side the build is not a backstop at all, and the scan below is the ONLY thing
  * between a stray import and 866 KB of test fixtures in production. Weakening it — narrowing the

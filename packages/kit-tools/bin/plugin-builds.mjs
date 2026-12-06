@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /**
  * The build steps installed plugins declare (`dev.processes[].build` in each manifest,
- * packages/kit-tools/src/plugins/plugin-dev.mjs), run in plugin order at the end of `build:ui` — after the admin
- * bundle and its check, so a plugin's own bundle (the sites plugin's public-site assets, written
- * into `dist/ui/site-assets`) lands beside it. `pnpm build`, `pnpm gate`'s build step and
- * `pnpm run deploy` all run `build:ui`, so none of them can ship without these. A failing step
+ * packages/kit-tools/src/plugins/plugin-dev.mjs), run in plugin order in `pnpm build` — after `vite build` (the
+ * admin bundle and the Worker) and the bundle check, so a plugin's own bundle (the sites plugin's
+ * public-site assets, written into `dist/ui/site-assets`) lands beside it. `pnpm gate`'s build step
+ * and `pnpm run deploy[:staging]` all run `pnpm build`, so none of them can ship without these. A failing step
  * fails the build. With no plugin declaring one, this prints nothing.
  */
 import { spawnSync } from 'node:child_process'

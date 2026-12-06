@@ -1,11 +1,11 @@
 /**
  * CORS: function origin because config is per-isolate, not import-time. In production
  * the SPA is same-origin (ASSETS) so only `APP_URL` is allowed; outside production the default
- * dev origins (:3000 Vite, :3001 `wrangler dev`) are added, plus the loopback twin of `APP_URL`
- * and of the request's own loopback origin — so custom dev ports (`DEV_UI_PORT` / `DEV_API_PORT`,
- * `packages/kit-tools/src/setup/dev-ports.mjs`) work with only `APP_URL` following the UI port: the Worker cannot
- * read the shell's environment. A tunnel's origin arrives as `APP_URL` (`--var`). Runs BEFORE
- * csrf so preflights are answered.
+ * dev origin (:3000, the one `pnpm dev` port: Vite with the Worker inside it) is added, plus the
+ * loopback twin of `APP_URL` and of the request's own loopback origin — so a custom dev port
+ * (`DEV_PORT`, `packages/kit-tools/src/setup/dev-ports.mjs`) works with only `APP_URL` following it:
+ * the Worker cannot read the shell's environment. A tunnel's origin arrives as `APP_URL`. Runs
+ * BEFORE csrf so preflights are answered.
  * `/mcp` bypasses it too: the MCP server allows any origin WITHOUT credentials, which this handler
  * (credentials on) must never answer for. WebSocket upgrades (`/ws`) bypass it: CORS does not govern the handshake (the route checks
  * membership), and the DO's 101 response has immutable headers that `cors()` would try to set.
@@ -15,12 +15,7 @@ import { createMiddleware } from 'hono/factory'
 import type { CoreConfig } from '../../config'
 import type { AppEnv } from '../types'
 
-export const DEV_ORIGINS = [
-  'http://localhost:3000',
-  'http://localhost:3001',
-  'http://127.0.0.1:3000',
-  'http://127.0.0.1:3001',
-]
+export const DEV_ORIGINS = ['http://localhost:3000', 'http://127.0.0.1:3000']
 
 const LOOPBACK = ['localhost', '127.0.0.1']
 
@@ -42,7 +37,7 @@ function loopbackOrigins(value: string): string[] {
 /**
  * Allowed browser origins: APP_URL's origin; outside production also the default dev origins,
  * APP_URL's loopback twin and — given `requestUrl` — the request's own loopback origin (a browser
- * on `wrangler dev`'s port, whatever it is).
+ * on the dev port, whatever it is).
  */
 export function allowedOrigins(cfg: CoreConfig, requestUrl?: string): Set<string> {
   const allowed = new Set<string>()

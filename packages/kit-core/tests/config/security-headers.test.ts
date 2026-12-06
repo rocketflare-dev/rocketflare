@@ -12,11 +12,16 @@ import {
   EMBEDDABLE_MIME_TYPES,
   INLINE_MIME_TYPES,
 } from '@rocketflare/kit-contracts/files'
+import { Hono } from 'hono'
 import { describe, expect, it } from 'vitest'
+import type { CoreConfig } from '../../src/config'
 import {
   CONTENT_SECURITY_POLICY,
+  DEVELOPMENT_HTML_CONTENT_SECURITY_POLICY,
   EMBEDDABLE_CONTENT_SECURITY_POLICY,
+  securityHeaders,
 } from '../../src/http/middleware/security-headers'
+import type { AppEnv } from '../../src/http/types'
 
 const directives = (policy: string) => policy.split('; ').map(d => d.trim())
 
@@ -32,6 +37,56 @@ describe('content security policies', () => {
     // Exactly one of each, so neither policy can be read two ways.
     expect(strict.filter(d => d.startsWith('frame-ancestors'))).toHaveLength(1)
     expect(embeddable.filter(d => d.startsWith('frame-ancestors'))).toHaveLength(1)
+  })
+})
+
+describe('the development HTML policy', () => {
+  it('differs from the strict one in script-src alone, which adds inline script', () => {
+    const strict = directives(CONTENT_SECURITY_POLICY)
+    const dev = directives(DEVELOPMENT_HTML_CONTENT_SECURITY_POLICY)
+    expect(dev).toContain("script-src 'self' 'unsafe-inline'")
+    expect(dev.filter(d => !d.startsWith('script-src'))).toEqual(
+      strict.filter(d => !d.startsWith('script-src'))
+    )
+  })
+
+  /** One response through the middleware, under `env`, with `type` as its content type. */
+  async function policyFor(
+    env: string,
+    type: string,
+    extra?: (c: { set: (key: string, value: unknown) => void }) => void
+  ) {
+    const app = new Hono<AppEnv>()
+    app.use(async (c, next) => {
+      const vars = c as unknown as { set: (key: string, value: unknown) => void }
+      vars.set('config', { APP_ENV: env, APP_URL: 'http://localhost:3000' } as CoreConfig)
+      extra?.(vars)
+      await next()
+    })
+    app.use(securityHeaders)
+    app.get('/', c => c.body('<!doctype html>', 200, { 'Content-Type': type }))
+    const res = await app.request('http://localhost:3000/')
+    return res.headers.get('Content-Security-Policy')
+  }
+
+  it('is sent on HTML in development only', async () => {
+    expect(await policyFor('development', 'text/html; charset=utf-8')).toBe(
+      DEVELOPMENT_HTML_CONTENT_SECURITY_POLICY
+    )
+    for (const env of ['staging', 'production']) {
+      expect(await policyFor(env, 'text/html; charset=utf-8')).toBe(CONTENT_SECURITY_POLICY)
+    }
+  })
+
+  it('never relaxes a non-HTML response, an embeddable one or a public site', async () => {
+    expect(await policyFor('development', 'application/json')).toBe(CONTENT_SECURITY_POLICY)
+    expect(await policyFor('development', 'text/html', c => c.set('embeddable', true))).toBe(
+      EMBEDDABLE_CONTENT_SECURITY_POLICY
+    )
+    const site = "default-src 'none'"
+    expect(await policyFor('development', 'text/html', c => c.set('publicSiteCsp', site))).toBe(
+      site
+    )
   })
 })
 

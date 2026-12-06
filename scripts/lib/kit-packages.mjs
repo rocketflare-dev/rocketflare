@@ -1264,8 +1264,8 @@ const CLI_ENTRIES = Object.freeze([
 /**
  * kit-tools' public modules: the libraries the app's own files import by name. The app's three
  * script entries call the seed, the agent replay and the tool egress report; the app's configs
- * (`vite.config.ts`, `vitest.config.ts`, the eval configs) read the ports, the page identity, the
- * plugins' dev wiring, the UI build report, the source roots, kit files, this checkout's test
+ * (`vite.config.ts`, `vitest.config.ts`, the eval configs) read the port, the Worker plugin's
+ * options, the page identity, the plugins' dev wiring, the UI build report, the source roots, kit files, this checkout's test
  * database and which packages' tests it collects; the eval kit's global setup migrates. Its commands (`bin/`, run by path from
  * `package.json`) are not imported, so they are on no list.
  */
@@ -1283,6 +1283,7 @@ const TOOLS_ENTRIES = Object.freeze([
   'repository/source-roots',
   'seed/seed',
   'setup/dev-ports',
+  'setup/dev-worker',
 ])
 
 /**

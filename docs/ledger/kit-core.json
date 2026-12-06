@@ -372,6 +372,7 @@
     "kit-core/./http/middleware/response-headers#ResponseHeadersUnit": { "kind": "interface", "tier": "public", "hash": "6e5a4fef2e68", "refs": [] },
     "kit-core/./http/middleware/response-headers#responseHeaders": { "kind": "function", "tier": "public", "hash": "30160b372a18", "refs": ["AppEnv","ResponseHeadersUnit"] },
     "kit-core/./http/middleware/security-headers#CONTENT_SECURITY_POLICY": { "kind": "const", "tier": "public", "hash": "f174e44e1ec3", "refs": [] },
+    "kit-core/./http/middleware/security-headers#DEVELOPMENT_HTML_CONTENT_SECURITY_POLICY": { "kind": "const", "tier": "public", "hash": "f174e44e1ec3", "refs": [] },
     "kit-core/./http/middleware/security-headers#EMBEDDABLE_CONTENT_SECURITY_POLICY": { "kind": "const", "tier": "public", "hash": "f174e44e1ec3", "refs": [] },
     "kit-core/./http/middleware/security-headers#NO_INDEX_ROBOTS": { "kind": "const", "tier": "public", "hash": "f511baa808de", "refs": [] },
     "kit-core/./http/middleware/security-headers#SITE_ASSETS_PATH": { "kind": "const", "tier": "public", "hash": "898d75f7c4de", "refs": [] },

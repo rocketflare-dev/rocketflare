@@ -191,10 +191,10 @@ What stays by hand:
   pnpm --dir apps/web remove d3 drizzle-cube react-grid-layout react-is recharts
   ```
 
-  Then the three things a plugin never wrote for you, which the removal plan prints: the
-  `15 * * * *` cron out of `[triggers]` in BOTH tomls, `/cubejs-api` and `/mcp` out of
-  `[assets] run_worker_first` in both, and the two proxy lines plus the `@nivo/heatmap` alias and
-  the `recharts` dedupe entry out of `apps/web/vite.config.ts`. That takes the largest single
+  Then the two things a plugin never wrote for you, which the removal plan prints: the
+  `15 * * * *` cron out of `[triggers]` in BOTH tomls, and `/cubejs-api` and `/mcp` out of
+  `[assets] run_worker_first` in both (the `@nivo/heatmap` alias came from the plugin's own
+  manifest, so it leaves with the plugin). That takes the largest single
   contributor out of the Worker bundle and drizzle-cube out of the UI entirely (`docs/DEPLOY.md`,
   "Bundle size", on why no figure is quoted). To keep analytics but trim ITS examples — the
   `ActivityEvents` / `TenantActivityDaily` cubes, the fact table, the `tenant-overview` template —
@@ -432,7 +432,7 @@ key of `ServerPlugin.scheduledTasks`. **A task registered under an expression no
 simply never runs, and nothing says so.** If you retime it, change `refreshIntervalMinutes` in the
 fact-table registry too — freshness flags `stale` at 2× that interval, so a slower cron with the
 old interval reports stale between runs. Local trigger:
-`curl "http://localhost:3001/cdn-cgi/local/scheduled?cron=<expression, + for spaces>"`.
+`curl "http://localhost:3000/cdn-cgi/handler/scheduled?cron=<expression, + for spaces>"`.
 
 **Adding a chat/embeddings provider** (D17) is a kit change: the files are in the
 `kit-ai` package, so in an app it is an edit to that package's files, which every upgrade merges (worth raising upstream). Append the value to `AI_PROVIDERS` in
@@ -486,9 +486,10 @@ limits are an app change (`MAX_UPLOAD_BYTES` is one constant today).
 
 - **Analytics add-ons** — all of these need the analytics plugin installed, and all of them live in
   its tree. **Heat-map charts**: `@nivo/heatmap` is an optional drizzle-cube peer whose named import
-  breaks the Rolldown build, so `apps/web/vite.config.ts` aliases it to the plugin's own
-  `ui/lib/nivo-heatmap.tsx` stub (which renders a notice). To enable it:
-  `pnpm --filter @rocketflare/web add @nivo/heatmap`, delete the alias and the stub, `pnpm web build:ui`.
+  breaks the Rolldown build, so the plugin's manifest (`dev.aliases`, read by
+  `apps/web/vite.config.ts`) aliases it to the plugin's own `ui/lib/nivo-heatmap.tsx` stub (which
+  renders a notice). To enable it: `pnpm --filter @rocketflare/web add @nivo/heatmap`, delete the
+  alias and the stub, `pnpm web build`.
   **Dashboard theming**: drizzle-cube reads `--dc-*` CSS variables, mapped to the kit's tokens in
   the plugin's `ui/drizzle-cube-theme.css` — which is imported beside the library's own stylesheet
   so it ships only in the lazy analytics chunk. Change the kit's tokens, not the `--dc-*` lines.

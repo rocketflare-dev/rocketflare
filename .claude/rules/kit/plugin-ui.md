@@ -81,7 +81,7 @@ kit's own UI conventions (`.claude/rules/kit/ui.md`) apply to a plugin's pages a
   the app's merged `kitUi.queryKeys` (it must work installed alone or fifth); a root another unit,
   the kit or the app already declares stops the app at start (`QueryKeyRootCollisionError`).
 - **Heavy dependencies stay in its lazy chunk** — never reached from the entry, `components/shared`,
-  `App.tsx`, `SideNav` or an eager hook. Compare `pnpm web build:ui` output before and after
+  `App.tsx`, `SideNav` or an eager hook. Compare `pnpm web build` output before and after
   touching an import. A registry the browser reads is a separate file from the one composing other
   plugins' contributions (that one reads the server barrel and drags `postgres` into the UI bundle).
 - **CSS:** its pages are scanned by `index.css`'s `@source "../plugins/**/ui/**/*.{ts,tsx}"`; a

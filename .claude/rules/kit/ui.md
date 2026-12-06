@@ -9,9 +9,11 @@ paths:
 # UI Patterns
 
 React 19 + Vite, DaisyUI 5 on Tailwind v4, React Router 7, TanStack Query 5; served as Workers
-Static Assets (SPA fallback). Dev: Vite :3000 proxies `/api`, `/auth`, `/ws` (+ each installed
-plugin's prefixes and aliases, read from its manifest's `dev` block by `packages/kit-tools/src/plugins/plugin-dev.mjs`) to `wrangler dev` :3001;
-`DEV_UI_PORT` / `DEV_API_PORT` / `DEV_ALLOWED_HOSTS` (`packages/kit-tools/src/setup/dev-ports.mjs`). Map,
+Static Assets (SPA fallback). Dev: one Vite on :3000 runs the Worker inside it
+(`@cloudflare/vite-plugin`), so `/api`, `/auth`, `/ws` and each plugin's `apiPrefixes` answer on the
+same port; each installed plugin's aliases come from its manifest's `dev` block
+(`packages/kit-tools/src/plugins/plugin-dev.mjs`); `DEV_PORT` / `DEV_ALLOWED_HOSTS`
+(`packages/kit-tools/src/setup/dev-ports.mjs`). Map,
 providers, identity flow: `apps/web/src/ui/CLAUDE.md`.
 
 ## Design tokens, not raw colours
@@ -237,13 +239,13 @@ kit-ui's `streams/internal/websocketStore.ts` (written by `streams/internal/webs
   barrel. Import it by path ONLY from `pages/chat/**`, `pages/agents/**`, `components/agents/**` (reached
   only from those lazy pages) and `pages/documents/DocumentViewPage.tsx`; nothing under `components/shared` may import a markdown
   renderer (`tests/config/ui-bundle.test.ts` checks the source, and `packages/kit-tools/bin/check-ui-bundle.mjs`
-  checks the built chunks after every `build:ui`). `Markdown` shows images as links
+  checks the built chunks after every `pnpm build`). `Markdown` shows images as links
   (`MarkdownImageLink`, also for a plugin's own renderer): text from a model or document must not make the
   browser fetch anything by itself. Model output renders through `Markdown`
   (`skipHtml`, links `noopener`), never `dangerouslySetInnerHTML`; user text verbatim
   (`whitespace-pre-wrap`)
 - Heavy dependencies stay in a lazy chunk, never reached from the shared barrel, `App.tsx`,
-  `SideNav` or an eager hook; when you touch an import, compare `pnpm web build:ui` before/after
+  `SideNav` or an eager hook; when you touch an import, compare `pnpm web build` before/after
 - **The start-up set is three files and a stylesheet**, plus one for the installed plugins:
   `vite.config.ts` groups what the entry imports statically (`$initial`) into the entry, a
   `vendor` chunk and a `plugins` chunk (each plugin's eager `ui/index.ts` and the contracts it

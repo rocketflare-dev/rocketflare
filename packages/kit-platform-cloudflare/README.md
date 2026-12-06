@@ -100,7 +100,7 @@ become `any`). It is bound as `AGENT_RUN_WORKFLOW` in BOTH tomls: `name` is acco
 environment), while `binding` and `class_name` are identical, which the parity test enforces. The
 starting side (`create`, `get` → `status` / `terminate` / `sendEvent`) is `platform.runs`
 (`runs.ts`); kit code never reads the binding. A fact about Workflows goes in the adapter, a rule
-about the run in the body. `wrangler dev` runs instances locally; inspect deployed ones with
+about the run in the body. `pnpm dev` (the Worker inside Vite) runs instances locally; inspect deployed ones with
 `wrangler workflows instances describe <workflow name> <runId>`.
 
 `NotificationsHub` is the same pattern: `export class NotificationsHub extends
@@ -178,5 +178,5 @@ are not collected, edited or not: they ran when the kit released the package
 - All of them: `pnpm test api config packages/kit-platform-cloudflare/tests`.
 - One file: `pnpm test config apps/web/tests/config/platform-runs-conformance.test.ts`.
 - The package alone: `pnpm --filter @rocketflare/kit-platform-cloudflare typecheck`.
-- By hand: `wrangler dev` runs the queue consumer, cron, R2, Workflows and the Durable Object
+- By hand: `pnpm dev` runs the queue consumer, cron, R2, Workflows and the Durable Object
   locally (`.claude/rules/kit/cloudflare.md`, "Local testing of the non-HTTP entry points").

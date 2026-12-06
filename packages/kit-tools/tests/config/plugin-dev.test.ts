@@ -1,23 +1,21 @@
 /**
  * A plugin's dev wiring is its manifest's `dev` block, read by the kit at start-up
- * (`packages/kit-tools/src/plugins/plugin-dev.mjs`): `vite.config.ts`, the dev supervisor, the tunnel and the build
- * all take it from one reader, and a plugin edits no kit file. `coreEdits` is refused, and the
- * lines an older release wrote come out on `upgrade` / `remove` without taking the kit's own.
+ * (`packages/kit-tools/src/plugins/plugin-dev.mjs`): `vite.config.ts`, the dev supervisor and the
+ * build all take it from one reader, and a plugin edits no kit file. Since the Worker runs inside
+ * Vite there is nothing to proxy: `proxy` and `siteHosts` are retired, read past with a warning.
  */
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { tunnelChildren } from '../../src/dev/tunnel-dev.mjs'
 import {
   devAliases,
   devProcesses,
-  devProxyPrefixes,
   pluginDevProblems,
+  pluginDevWarnings,
   readPluginDevs,
-  siteHostBypass,
-  viteDevProxy,
+  withoutRetiredDevFields,
 } from '../../src/plugins/plugin-dev.mjs'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
@@ -42,8 +40,6 @@ const SITES = {
   minKit: '0.50.0',
   apiPrefixes: [],
   dev: {
-    proxy: ['/site-assets'],
-    siteHosts: true,
     processes: [
       {
         name: 'site',
@@ -77,10 +73,11 @@ function webDir(...manifests: Array<Record<string, unknown> | string>) {
   return dir
 }
 
-const proxyTo = (target = 'http://localhost:3001', extra: Record<string, unknown> = {}) => ({
-  target,
-  ...extra,
-})
+/** A release from before 1.0: the same block with the two retired fields. */
+const SITES_BEFORE_1_0 = {
+  ...SITES,
+  dev: { proxy: ['/site-assets'], siteHosts: true, ...SITES.dev },
+}
 
 describe('the dev reader', () => {
   it('reads every installed manifest, by id, and skips one that does not parse', () => {
@@ -114,54 +111,29 @@ describe('the dev reader', () => {
   })
 
   it('ignores a dev block that fails validation rather than wiring half of it', () => {
-    const dir = webDir({ ...ANALYTICS, dev: { proxy: ['/api/x'], aliases: { x: '../../x' } } })
+    const dir = webDir({ ...ANALYTICS, dev: { aliases: { x: '../../x' }, processes: [] } })
     expect(readPluginDevs({ webDir: dir })[0]?.dev).toEqual({})
+  })
+
+  it('reads a release from before 1.0 without its retired fields, keeping the rest', () => {
+    const dir = webDir(SITES_BEFORE_1_0)
+    expect(readPluginDevs({ webDir: dir })[0]?.dev).toEqual(SITES.dev)
   })
 })
 
-describe('vite: proxies and aliases from the manifests', () => {
-  const dir = () => webDir(SITES, ANALYTICS)
-
-  it('proxies apiPrefixes and dev.proxy, then the site-host catch-all LAST', () => {
-    const plugins = readPluginDevs({ webDir: dir() })
-    const proxy = viteDevProxy(plugins, { proxyTo, api: 'http://localhost:3001' })
-    expect(Object.keys(proxy)).toEqual(['/cubejs-api', '/site-assets', '^/'])
-    expect(proxy['^/']).toEqual({
-      target: 'http://localhost:3001',
-      changeOrigin: false,
-      bypass: siteHostBypass,
-    })
-    // Spread after the kit's own, as vite.config.ts does: the catch-all is still the last key.
-    const all = { '/api': proxyTo(), '/ws': proxyTo(), ...proxy }
-    expect(Object.keys(all).at(-1)).toBe('^/')
-  })
-
+describe('vite: aliases from the manifests', () => {
   it('aliases onto files inside the plugin', () => {
-    const d = dir()
+    const d = webDir(SITES, ANALYTICS)
     expect(devAliases(readPluginDevs({ webDir: d }), { webDir: d })).toEqual({
       '@nivo/heatmap': path.join(d, 'src/plugins/analytics/ui/lib/nivo-heatmap.tsx'),
     })
   })
 
-  it('sends a *.localhost site host to wrangler with its Host, and lets anything else fall through', () => {
-    expect(siteHostBypass({ headers: { host: 'acme.localhost:3000' }, url: '/' })).toBeUndefined()
-    expect(siteHostBypass({ headers: { host: 'acme.localhost' }, url: '/' })).toBeUndefined()
-    expect(siteHostBypass({ headers: { host: 'localhost:3000' }, url: '/home' })).toBe('/home')
-    expect(siteHostBypass({ headers: {}, url: '/x' })).toBe('/x')
-  })
-
-  it('never proxies a prefix the kit already covers, and says each prefix once', () => {
-    const plugins = [
-      { id: 'a', dir: 'src/plugins/a', apiPrefixes: ['/x', '/api/a'], dev: { proxy: ['/x'] } },
-    ]
-    expect(devProxyPrefixes(plugins)).toEqual(['/x'])
-  })
-
-  it("the kit's vite.config.ts takes them from the reader, not from edited lines", () => {
+  it("the kit's vite.config.ts takes them from the reader, and proxies nothing", () => {
     const text = kitFile('apps/web/vite.config.ts')
-    expect(text).toContain('...viteDevProxy(plugins, { proxyTo, api: API })')
-    expect(text).toContain('...devAliases(plugins, { webDir: import.meta.dirname })')
-    expect(text).not.toContain("'^/'")
+    expect(text).toContain('...devAliases(plugins, { webDir })')
+    expect(text).toContain('cloudflare(workerPluginOptions({ webDir, command }))')
+    expect(text).not.toMatch(/\bproxy\s*:/)
   })
 })
 
@@ -184,23 +156,13 @@ describe('dev processes and build steps', () => {
     ])
   })
 
-  it('the tunnel runs each dev process beside the API and the UI, through pnpm exec', () => {
-    const procs = devProcesses(readPluginDevs({ webDir: webDir(SITES) }), 'dev')
-    const children = tunnelChildren('https://dev.example.test', procs)
-    expect(children).toHaveLength(3)
-    expect(children[2]).toEqual([
-      'pnpm',
-      ['exec', 'vite', 'build', '--watch', '-c', 'src/plugins/sites/vite.site.config.ts'],
-    ])
-  })
-
-  it('build:ui ends with the plugin build steps, so the gate and deploy run them', () => {
+  it('pnpm build ends with the plugin build steps, so the gate and deploy run them', () => {
     const scripts = JSON.parse(kitFile('apps/web/package.json')).scripts as Record<string, string>
-    expect(scripts['build:ui']).toMatch(
-      /node \.\.\/\.\.\/packages\/kit-tools\/bin\/plugin-builds\.mjs$/
+    expect(scripts.build).toMatch(
+      /^vite build && .*node \.\.\/\.\.\/packages\/kit-tools\/bin\/plugin-builds\.mjs/
     )
-    expect(scripts.build).toContain('pnpm build:ui')
-    expect(scripts.deploy).toContain('pnpm build:ui')
+    expect(scripts.deploy).toMatch(/^pnpm build && wrangler deploy -c dist\/api\/wrangler\.json /)
+    expect(scripts['deploy:staging']).toMatch(/^pnpm build:staging && wrangler deploy -c dist\/api/)
   })
 })
 
@@ -213,22 +175,15 @@ describe('plugin check: the dev block', () => {
     expect(pluginDevProblems(undefined)).toEqual([])
   })
 
-  it('refuses a proxy path that is not a prefix or shadows a kit path', () => {
-    for (const p of [
-      '/api',
-      '/api/x',
-      '/auth',
-      '/ws',
-      '/mcp',
-      '/oauth/x',
-      '/.well-known/x',
-      '/a',
-    ]) {
-      expect(fields({ proxy: [p] }).join(), p).toMatch(/overlaps a path the kit proxies/)
-    }
-    for (const p of ['cubejs', '^/', '/']) {
-      expect(fields({ proxy: [p] }).join(), p).toMatch(/not a path prefix/)
-    }
+  it('warns on the retired proxy and siteHosts, and never fails on them', () => {
+    expect(pluginDevProblems(SITES_BEFORE_1_0.dev)).toEqual([])
+    expect(pluginDevWarnings(SITES_BEFORE_1_0.dev).map(w => w.field)).toEqual([
+      'dev.proxy',
+      'dev.siteHosts',
+    ])
+    expect(pluginDevWarnings(SITES.dev)).toEqual([])
+    expect(pluginDevWarnings(undefined)).toEqual([])
+    expect(withoutRetiredDevFields(SITES_BEFORE_1_0.dev)).toEqual(SITES.dev)
   })
 
   it('refuses an alias that leaves the plugin or takes the kit’s own', () => {
@@ -240,7 +195,9 @@ describe('plugin check: the dev block', () => {
 
   it('refuses a process with no usable name, a taken one or a bad command', () => {
     expect(fields({ processes: [{ dev: ['vite'] }] }).join()).toMatch(/no usable name/)
-    expect(fields({ processes: [{ name: 'ui', dev: ['vite'] }] }).join()).toMatch(/taken/)
+    for (const name of ['ui', 'web', 'api']) {
+      expect(fields({ processes: [{ name, dev: ['vite'] }] }).join(), name).toMatch(/taken/)
+    }
     expect(fields({ processes: [{ name: 's' }] }).join()).toMatch(/neither a dev nor a build/)
     expect(fields({ processes: [{ name: 's', dev: ['../bin/x'] }] }).join()).toMatch(/\[bin/)
     expect(
@@ -249,8 +206,6 @@ describe('plugin check: the dev block', () => {
     expect(fields({ processes: [{ name: 's', dev: ['vite'], color: 'puce' }] }).join()).toMatch(
       /colour/
     )
-    const odd = fields({ siteHosts: 'yes', extra: 1 }).join('\n')
-    expect(odd).toMatch(/dev\.siteHosts: declares siteHosts as other than a boolean/)
-    expect(odd).toMatch(/dev\.extra: is not a dev field/)
+    expect(fields({ extra: 1 }).join('\n')).toMatch(/dev\.extra: is not a dev field/)
   })
 })

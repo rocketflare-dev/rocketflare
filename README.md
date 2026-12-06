@@ -84,7 +84,7 @@ bash packages/kit-tools/bin/bootstrap.sh          # checks Node 26 / pnpm 10 / D
 
 `SETUP.md` Part 1 is the same thing written out, one verification line per step.
 
-Nothing external is required: no email sender configured → magic-link URLs are logged by `wrangler dev`; no AI
+Nothing external is required: no email sender configured → magic-link URLs are logged by `pnpm dev`; no AI
 key → chat, agents and embeddings run on Workers AI through the `[ai]` binding (billed to your
 Cloudflare account, 10k free neurons/day); no Cloudflare login, or zero-spend wanted → `--offline`.
 Then `pnpm gate` — `kit:verify`, lint, typecheck, test and build, the same command CI runs; `pnpm test` starts a

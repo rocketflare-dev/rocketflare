@@ -26,7 +26,7 @@ Exit codes: `0` ok · `1` error (network, 4xx/5xx, bad usage) · `2` not logged 
 
 ```json
 {
-  "serverUrl": "http://localhost:3001",
+  "serverUrl": "http://localhost:3000",
   "apiKey": "rocketflare_…",
   "tenantId": "uuid",
   "tenantName": "Acme",
@@ -47,7 +47,7 @@ full. `logout` removes `apiKey`, `tenantId`, `tenantName`, `user` and keeps `ser
 | `ROCKETFLARE_DEBUG`      | Print debug lines and stack traces to stderr                           |
 
 Precedence: `--server` flag > `ROCKETFLARE_URL` > config `serverUrl` > `DEFAULT_SERVER_URL`
-(`http://localhost:3001`, the kit's `wrangler dev` port, defined in kit-cli's `config.ts`; the
+(`http://localhost:3000`, the kit's one dev port (`pnpm dev`), defined in kit-cli's `config.ts`; the
 default is not one of the app's `NAMES`, so a real app points people at its production URL with
 `--server`, `ROCKETFLARE_URL` or `config set serverUrl`). Key: `ROCKETFLARE_API_KEY` > config `apiKey`.
 

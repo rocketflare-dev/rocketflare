@@ -31,7 +31,7 @@ It is set in two layers:
   (wrangler refuses a deploy naming an id that does not exist). **Missing means `postgres`**, so
   copies from before 0.15.0 are unchanged.
 - **Local — `.dev.vars` / `.env.test`.** `postgres`: postgres.js over TCP to the compose database.
-  This overrides the toml for `wrangler dev`, the scripts and the tests.
+  This overrides the toml for `pnpm dev`, the scripts and the tests.
 
 ## 2. Why
 

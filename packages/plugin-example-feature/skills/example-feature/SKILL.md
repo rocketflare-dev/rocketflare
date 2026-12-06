@@ -16,10 +16,10 @@ first, and answer "what does X show?" from it rather than from memory.
 
 ## Before anything: the dev server and a session
 
-1. `pnpm dev:status` — if nothing is listening on :3001 and :3000, run `pnpm dev` in the
-   background (it keeps running) and wait for both ports.
+1. `pnpm dev:status` — if nothing is listening on :3000, run `pnpm dev` in the
+   background (it keeps running) and wait for the port.
 2. `pnpm cli whoami` — if it is not signed in, the human runs
-   `pnpm cli login --server http://localhost:3001` (a browser opens). Do not try to do this for
+   `pnpm cli login --server http://localhost:3000` (a browser opens). Do not try to do this for
    them.
 
 ## 1. Turn the flag on

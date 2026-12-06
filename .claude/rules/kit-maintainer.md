@@ -122,7 +122,7 @@ module, the generated files and their commands, and each `kit:boundaries` line:
 - `docs/plans/hybrid-kit-1-0-step-5.md` holds the platform and units design with an "as built"
   note per slice.
 - A slice that touches the platform seam is verified on the real artefact as well as by tests:
-  `pnpm seed` under plain Node, and `node packages/kit-tools/bin/wrangler-dev.mjs` on a free port. The test
+  `pnpm seed` under plain Node, and `pnpm dev` (the Worker in workerd inside Vite) on a free `DEV_PORT`. The test
   runner aliases `cloudflare:workers`, so an import mistake passes every test.
 - A change to access-control code proves its tests with mutations and reports the table.
 

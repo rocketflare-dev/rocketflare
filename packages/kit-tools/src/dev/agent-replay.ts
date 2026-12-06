@@ -209,7 +209,7 @@ export async function runAgentReplay(app: ReplayApp, argv: readonly string[]): P
   // The agents' own logs are noise beside the report unless asked for (`LOG_LEVEL=info`).
   const env = {
     ...process.env,
-    APP_URL: process.env.APP_URL ?? 'http://localhost:3001',
+    APP_URL: process.env.APP_URL ?? 'http://localhost:3000',
     LOG_LEVEL: process.env.LOG_LEVEL ?? 'warn',
   } as unknown as RegisteredBindings
   const cfg = app.config(env)

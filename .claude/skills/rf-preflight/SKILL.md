@@ -33,7 +33,7 @@ a Neon branch), `1/10 toolchain` reads `docker skipped (external database <host>
 the default and needs nothing but the database; `neon` against the Docker database also needs the
 Neon proxy container (`pnpm dev:db:status` shows the driver and the proxy URL).
 `pnpm dev:status` on its own prints this repo's running dev processes and whoever holds
-:3000 / :3001 — or `DEV_UI_PORT` / `DEV_API_PORT` when set (shell or `.dev.vars`) — (another checkout is *reported*, never touched) — run it again if the first block
+:3000 — or `DEV_PORT` when set (shell or `.dev.vars`) — (another checkout is *reported*, never touched) — run it again if the first block
 scrolled away.
 
 `pnpm plugin list` names every installed plugin (`id  version  repo  installedAt`, and `(local)`
@@ -65,12 +65,13 @@ hint are authoritative; the table below adds what each fix *does*.
 | dev Postgres not running / unhealthy | the container is stopped | `pnpm dev:db:up` — starts this checkout's container on the port in `DATABASE_URL`, or the next free one (data persists in the named volume); `pnpm dev:db:status` lists every dev database on the machine |
 | database unreachable with the container up | `DATABASE_URL` in `.dev.vars` disagrees with the compose file | compare `DATABASE_URL` to `POSTGRES_DB/USER/PASSWORD` in `apps/web/docker-compose.dev.yml`; fix `.dev.vars` (a renamed kit is the usual cause — `docs/ADAPTING.md` §1) |
 | `4/10 database` fails with `(neon driver)` locally and the container is up | the Neon proxy is down, or `NEON_LOCAL_PROXY` in `.dev.vars` points at a port nothing listens on | `pnpm dev:db:up --neon` — (re)starts the proxy on this checkout's port and rewrites `NEON_LOCAL_PROXY`; or `pnpm dev:db:up --postgres` to go back to the default local driver (stops the proxy) |
-| `DATABASE_DRIVER=neon needs the DATABASE_URL secret` from `wrangler dev` / `loadConfig` | the Worker is on `neon` with no URL | locally, `DATABASE_URL` is missing from `.dev.vars` — re-run `/rf-setup`; deployed, the Worker secret is missing — `pnpm provision secrets <env>` (`/rf-provision`) |
+| `DATABASE_DRIVER=neon needs the DATABASE_URL secret` from `pnpm dev` / `loadConfig` | the Worker is on `neon` with no URL | locally, `DATABASE_URL` is missing from `.dev.vars` — re-run `/rf-setup`; deployed, the Worker secret is missing — `pnpm provision secrets <env>` (`/rf-provision`) |
 | the driver conformance pass under `neon` (`pnpm test`) cannot connect | the test proxy (:4433) is not up, or another checkout holds the port | `pnpm web test:db:up:neon` — starts the test Postgres with the proxy in front; `pnpm dev:db:status` names a port holder |
 | migrations pending / `rocketflare_app` role missing | schema behind the code | `pnpm db:migrate` — role → migrations → grants, idempotent (SETUP.md 1.4) |
 | wrangler not logged in | Workers AI (chat, agents, embeddings, document conversion) will not answer | `pnpm web exec wrangler login` in the user's own terminal (browser OAuth) — or accept it and run offline: chat/agents 503 until a key or tenant provider exists (SETUP.md 2.5) |
-| port :3000 / :3001 (or `DEV_UI_PORT` / `DEV_API_PORT`) held by this repo | a previous `pnpm dev` is still alive | `pnpm dev:stop` — kills only this checkout's dev tree, supervisor first, looping until quiet |
-| port held by another path / pid | a different checkout or app | show the path from `pnpm dev:status`; the user stops it there — **never kill it from here** — or moves this checkout: `DEV_UI_PORT` / `DEV_API_PORT` in `apps/web/.dev.vars`, with `APP_URL` following the UI port (SETUP.md 1.6) |
+| port :3000 (or `DEV_PORT`) held by this repo | a previous `pnpm dev` is still alive | `pnpm dev:stop` — kills only this checkout's dev tree, supervisor first, looping until quiet |
+| port held by another path / pid | a different checkout or app | show the path from `pnpm dev:status`; the user stops it there — **never kill it from here** — or moves this checkout: `DEV_PORT` in `apps/web/.dev.vars`, with `APP_URL` following it (SETUP.md 1.6) |
+| `DEV_UI_PORT is now DEV_PORT` / `DEV_API_PORT is retired` from `pnpm dev` | `.dev.vars` still names the two-process ports | rename `DEV_UI_PORT` to `DEV_PORT` and delete `DEV_API_PORT`; `APP_URL` names that one port |
 | container name already in use | a second copy of the kit on this machine uses the same `container_name` | rename one copy (`docs/ADAPTING.md` §1 row `rocketflare-dev-postgres`) or stop the other's container |
 | test Postgres (:5433) down | only matters for `pnpm test` | `pnpm test:db:up` — starts the ephemeral test container |
 | `plugin check`: `<id>: declares tables (…) and no migration names it` | the plugin is wired in but its schema was never generated | `pnpm db:generate --name plugin-<id>-<version>`, **read the SQL**, then `pnpm db:migrate` — writes the app's own migration at its own index; never copy one from a plugin repo |
@@ -80,6 +81,7 @@ hint are authoritative; the table below adds what each fix *does*.
 | `plugin check`: `the surface says X, … says Y` | the recorded version and the installed manifest disagree | usually a half-finished upgrade — same fix as the row above |
 | `plugin check`: a `requires` line | the kit or another plugin moved out from under it | `pnpm plugin upgrade <id>` for a newer release of it, or stay on the kit version it supports (`/rf-upgrade` explains exit 6) |
 | `plugin check`: `<id>:manifest:coreEdits` — `declares coreEdits, which this kit refuses` | the installed release still edits kit files; this kit reads a plugin's dev wiring from its `dev` block instead | `pnpm plugin upgrade <id>` to a release with a `dev` block — the upgrade removes the lines the old release wrote |
+| `plugin check` warns: `<id>: dev.proxy` / `dev.siteHosts` `… which this kit ignores` | the plugin's release predates the one-process dev server; the field is read as absent, everything else still works | nothing breaks; `pnpm plugin upgrade <id>` once a release drops it (an app's own plugin: `pnpm plugin export <id> --in-place`) |
 
 **Installed plugins add rows of their own.** Before matching a failure, read
 `apps/web/src/plugins/*/preflight.md` — each is rows of this same table for one installed plugin
@@ -91,7 +93,7 @@ hint are authoritative; the table below adds what each fix *does*.
   the command, and what it changes, and getting a yes.
 - Quote the failing line exactly; the user may search for it in SETUP.md.
 - If every line is `✔` and the app still misbehaves, the problem is not the environment — look at
-  the wrangler console (`pnpm dev` output) and `curl -s localhost:3001/api/health` next.
+  the `pnpm dev` output and `curl -s localhost:3000/api/health` next.
 - Never fix a plugin finding by editing `.rocketflare.json`, the sidecar or one of the five
   barrels. `pnpm plugin` writes those, and `check` comparing them to the tree is the whole point of
   it — hand-editing makes the check agree with a lie.

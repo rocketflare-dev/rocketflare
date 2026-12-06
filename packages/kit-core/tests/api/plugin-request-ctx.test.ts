@@ -30,6 +30,7 @@ import { errorHandler } from '../../src/http/middleware/error-handler'
 import { requestIdMiddleware, requestLogger } from '../../src/http/middleware/request-logger'
 import {
   CONTENT_SECURITY_POLICY,
+  DEVELOPMENT_HTML_CONTENT_SECURITY_POLICY,
   EMBEDDABLE_CONTENT_SECURITY_POLICY,
   securityHeaders,
 } from '../../src/http/middleware/security-headers'
@@ -122,7 +123,12 @@ describe('requestCtx embeddable', () => {
       const res = await frame(type)
       expect(res.headers.get('X-Framed')).toBe('false')
       expect(res.headers.get('X-Frame-Options')).toBe('DENY')
-      expect(res.headers.get('Content-Security-Policy')).toBe(CONTENT_SECURITY_POLICY)
+      // .env.test runs as development, where the app's own HTML takes the development policy
+      // (Vite's inline preamble); it still refuses framing.
+      const policy =
+        type === 'text/html' ? DEVELOPMENT_HTML_CONTENT_SECURITY_POLICY : CONTENT_SECURITY_POLICY
+      expect(res.headers.get('Content-Security-Policy')).toBe(policy)
+      expect(policy).toContain("frame-ancestors 'none'")
     }
   })
 })

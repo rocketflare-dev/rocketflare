@@ -13,7 +13,7 @@ verified against its vendor before it is saved, other keys and comments preserve
 `apps/web/.provision.env.example`. **Precedence: an exported variable of the same name wins over
 the file** — CI exports, people use the file — and every value the script resolves is registered
 with `redact()` so it cannot be echoed whatever its shape. `PROVISION_ENV_FILE=<path>` relocates
-the file (tests, a one-off run). It is not `.dev.vars` because `wrangler dev` loads that file into
+the file (tests, a one-off run). It is not `.dev.vars` because `pnpm dev` loads that file into
 the Worker as secrets — account-level Cloudflare/Neon/Resend tokens must never reach a Worker —
 and because `RESEND_API_KEY` there is the app's *sending* key (minted by `email verify`, set on the
 Worker) while here it is the *full-access* account key.
