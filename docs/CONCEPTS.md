@@ -1855,8 +1855,9 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   real one, with a `tracer` option to record its spans.
 - **Agents (D7)**: `POST /api/agents/runs` enqueues (row → Workflow instance → 202); the exclusive
   index dedupes, per (tenant, agent, `agent_runs.concurrency_key`) — the SLOT a run holds: `''`
-  for an exclusive agent (one per tenant), a caller's `enqueueRun({ concurrencyKey })` to narrow it
-  to one active run per key, NULL for an agent declaring `exclusive: false`, whose rows sit outside
+  for an exclusive agent (one per tenant), a caller's `concurrencyKey` (`enqueueRun`,
+  `startAgentRun`, `POST /api/agents/runs`) to narrow it to one active run per key, whether or not
+  the agent is exclusive, NULL for an agent declaring `exclusive: false`, whose rows sit outside
   the index so any number may be active at once — one person's conversation with an agent, which
   parks on their answers while others hold conversations of their own. A caller who finds the slot
   held gets that run back (202, `deduplicated`) only if they may see it; otherwise a bare 409
@@ -4161,9 +4162,10 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
   `unitId`) may start only its own agents, the core ones and those of a unit in its `dependsOn`
   (403 `agent_outside_unit`). The input is the unit's code's, not the person's typing, so the run
   is stored with `input_from_requester = false` and its URLs grant the tools nothing. A
-  `concurrencyKey` is for a non-exclusive agent: for an exclusive one it would split the
-  organisation's one slot into one per key, so it is 400 `agent_exclusive` (a background starter
-  may still narrow the slot, as `enqueueRun` callers always could). An `idempotencyKey` is the
+  `concurrencyKey` narrows the slot to one active run per key, as for every `enqueueRun` caller:
+  an exclusive agent becomes exclusive per key (no key, its one slot for the organisation), a
+  non-exclusive one gains a slot per key. `POST /api/agents/runs` takes the same optional
+  `concurrencyKey` (≤ 300 characters). An `idempotencyKey` is the
   person's (the user id is folded into the derived run id): another member's same key is another
   run, and learns nothing of this one.
   `makeRequestCtx` starts a real run as its person and records it in `startedRuns`.

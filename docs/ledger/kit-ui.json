@@ -314,7 +314,7 @@
     "kit-ui/./hooks/useAgents#useAgentStats": { "kind": "function", "tier": "public", "hash": "7a2121fbd0cf", "refs": ["AgentKey","AgentRunStatus"] },
     "kit-ui/./hooks/useAgents#useAwaitingInterruptCount": { "kind": "function", "tier": "public", "hash": "8efe47b87570", "refs": [] },
     "kit-ui/./hooks/useAgents#useCancelAgentRun": { "kind": "function", "tier": "public", "hash": "20a0fa29b4c1", "refs": ["AgentKey","AgentRunStatus"] },
-    "kit-ui/./hooks/useAgents#useCreateAgentRun": { "kind": "function", "tier": "public", "hash": "d96ddfebc84f", "refs": ["AgentKey","AgentRunStatus"] },
+    "kit-ui/./hooks/useAgents#useCreateAgentRun": { "kind": "function", "tier": "public", "hash": "67b96e9eb692", "refs": ["AgentKey","AgentRunStatus"] },
     "kit-ui/./hooks/useAgents#useResolveInterrupt": { "kind": "function", "tier": "public", "hash": "df561d55e4e9", "refs": ["AgentInterruptSpec","AgentInterruptStatus"] },
     "kit-ui/./hooks/useAgents#useSendSteering": { "kind": "function", "tier": "public", "hash": "41cb2cbfd510", "refs": ["AgentRunEventType"] },
     "kit-ui/./hooks/useAiConfig#AiProviderInfo": { "kind": "type", "tier": "public", "hash": "f17bd56481bd", "refs": ["aiProviderInfoSchema"] },
