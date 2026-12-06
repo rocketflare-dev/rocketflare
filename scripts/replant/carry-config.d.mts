@@ -1,5 +1,5 @@
 /** Hand-written types for `carry-config.mjs` (the workspace has no `allowJs`). Keep in step with it. */
-import type { Leftover } from './carry-lib.mjs'
+import type { Dependency, Leftover } from './carry-lib.mjs'
 
 export const SECTIONS: readonly string[]
 export function carryPackageJson(texts: {
@@ -11,7 +11,7 @@ export function carryPackageJson(texts: {
 }): {
   text: string
   added: string[]
-  items: { key: string; title: string }[]
+  items: { key: string; title: string; dependency?: Dependency }[]
   /** Fields whose value was an earlier kit release's: no item, 1.0's kept. */
   stale: string[]
 }

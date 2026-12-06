@@ -25,6 +25,7 @@ export const LOOP_TRAILER: Readonly<{
   owner: string
   rung: string
   testsFailing: string
+  auto: string
 }>
 export function rewriteFileOf(state: ReplantState): string
 export function proposalsDirOf(state: ReplantState): string

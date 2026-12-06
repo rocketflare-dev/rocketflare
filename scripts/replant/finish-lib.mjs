@@ -5,6 +5,7 @@
  * `.rocketflare.json`, so it can be written again from the branch alone. `finish.mjs` writes it to
  * `docs/app/replant-<version>.md`. Kit repository only.
  */
+import { AUTO_RULES, autoTrailers } from './auto-close.mjs'
 import { TRAILER } from './common.mjs'
 import { groupOf, LOOP_TRAILER } from './next-lib.mjs'
 
@@ -19,8 +20,9 @@ const row = cells =>
     .join(' | ')} |`
 
 /**
- * Every item commit of the branch: `{ id → { commit, note, rung, testsFailing } }`, from the
- * trailers (`testsFailing`: closed with `--tests-failing`, its reason; else null).
+ * Every item commit of the branch: `{ id → { commit, note, rung, testsFailing, auto } }`, from the
+ * trailers (`testsFailing`: closed with `--tests-failing`, its reason; else null; `auto`: the rule
+ * that closed it, `Replant-Auto`, whose reason is its note; else null).
  */
 export function itemCommits(commits) {
   const out = {}
@@ -28,8 +30,11 @@ export function itemCommits(commits) {
     const rung = c.trailers[LOOP_TRAILER.rung]?.[0] ?? null
     const testsFailing = c.trailers[LOOP_TRAILER.testsFailing]?.[0] ?? null
     const note = (c.subject ?? '').replace(/^Replant [^:]+: /, '')
+    const auto = autoTrailers(c.trailers)
     for (const id of c.trailers[TRAILER.item] ?? []) {
-      out[id] = { commit: c.sha, note, rung, testsFailing }
+      out[id] = auto[id]
+        ? { commit: c.sha, note: auto[id].reason, rung, testsFailing, auto: auto[id].rule }
+        : { commit: c.sha, note, rung, testsFailing, auto: null }
     }
   }
   return out
@@ -146,7 +151,31 @@ export function renderReport({
     )
     for (const i of worked) {
       const c = commits[i.id]
-      L.push(row([`\`${i.id}\``, i.kind, c.rung ?? '', c.note, `\`${c.commit.slice(0, 12)}\``]))
+      L.push(
+        row([
+          `\`${i.id}\``,
+          i.kind,
+          c.auto ? 'by rule' : (c.rung ?? ''),
+          c.note,
+          `\`${c.commit.slice(0, 12)}\``,
+        ])
+      )
+    }
+    L.push('')
+  }
+  const byRule = worked.filter(i => commits[i.id].auto)
+  if (byRule.length) {
+    L.push(
+      '## Closed by rule',
+      '',
+      'The tool closed these itself, changing nothing: the item and the worktree decided each with certainty (`scripts/replant/auto-close.mjs` in the kit). Read them: one that should have been worked is reopened with `next --id <id> --reopen`.',
+      '',
+      row(['Rule', 'Item', 'Why']),
+      row(['---', '---', '---'])
+    )
+    for (const i of byRule) {
+      const c = commits[i.id]
+      L.push(row([`${c.auto}: ${AUTO_RULES[c.auto] ?? ''}`, `\`${i.id}\``, c.note]))
     }
     L.push('')
   }

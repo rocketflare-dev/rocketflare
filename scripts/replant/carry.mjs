@@ -522,6 +522,7 @@ function applySeam(state, wt, s, deferred = []) {
         ...(l.detail ? { detail: l.detail } : {}),
         ...(l.inventory ? { inventory: l.inventory } : {}),
         ...(l.package ? { package: l.package } : {}),
+        ...(l.dependency ? { dependency: l.dependency } : {}),
       },
     }
     if (l.proposal) {

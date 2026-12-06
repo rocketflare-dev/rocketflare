@@ -22,7 +22,14 @@ import {
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import {
+  noDevVarsReason,
+  rangeKeptReason,
+  sameMajor,
+} from '../../../../scripts/replant/auto-close.mjs'
+import { carryPackageJson } from '../../../../scripts/replant/carry-config.mjs'
 import { main as finish } from '../../../../scripts/replant/finish.mjs'
+import { itemCommits, renderReport } from '../../../../scripts/replant/finish-lib.mjs'
 import {
   itemTests,
   roleLinesChanged,
@@ -1284,5 +1291,247 @@ describe('the skill a real plant places', () => {
     removeSkill(wt)
     expect(existsSync(path.join(wt, SKILL_DIR))).toBe(false)
     expect(readFileSync(excludeFileOf(wt), 'utf8')).not.toContain(EXCLUDE_LINE)
+  })
+})
+
+describe('replant next: items closed by rule', () => {
+  const leftover = (id: string, source: Record<string, unknown>) =>
+    ({
+      id,
+      kind: 'carry-leftover',
+      paths: ['apps/web/package.json'],
+      state: 'todo',
+      source,
+    }) as Item
+  const dep = (key: string, pin: string | null, app: string, ten: string | null) =>
+    leftover(`carry:config:apps/web/package.json:${key}`, {
+      description: 'x',
+      dependency: {
+        file: 'apps/web/package.json',
+        section: key.split('.')[0],
+        name: key.split('.').slice(1).join('.'),
+        pin,
+        app,
+        ten,
+        change: pin === null ? 'added' : 'changed',
+      },
+    })
+
+  it('closes a caret range the app moved within its major, never a major, a non-caret or a removal', () => {
+    expect(sameMajor('^5.1.0', '^5.0.5')).toBe(true)
+    expect(sameMajor('^4.160.0', '^4.171.0')).toBe(true)
+    expect(sameMajor('^6.0.0', '^5.0.5')).toBe(false)
+    expect(sameMajor('~5.1.0', '^5.0.5')).toBe(false)
+    expect(sameMajor('^5.1.0-beta.1', '^5.0.5')).toBe(false)
+    expect(sameMajor('^0.4.0', '^0.3.2')).toBe(false)
+    expect(sameMajor('^0.3.4', '^0.3.2')).toBe(true)
+    expect(sameMajor('workspace:*', '^5.0.0')).toBe(false)
+    expect(rangeKeptReason(dep('devDependencies.vitest', '^5.0.5', '^5.1.0', '^5.0.5'))).toBe(
+      "1.0's range kept; same major (devDependencies.vitest: the app had ^5.1.0, 1.0 has ^5.0.5)"
+    )
+    expect(rangeKeptReason(dep('dependencies.zod', null, '^4.1.0', '^4.2.0'))).toContain(
+      'the app added ^4.1.0'
+    )
+    // A major the app moved to, even where 1.0 is there too, stays the agent's.
+    expect(rangeKeptReason(dep('dependencies.hono', '^4.0.0', '^5.0.0', '^5.1.0'))).toBeNull()
+    expect(rangeKeptReason(dep('dependencies.hono', '^4.0.0', '^5.0.0', '^4.1.0'))).toBeNull()
+    expect(rangeKeptReason(dep('dependencies.x', '^1.0.0', '~1.2.0', '^1.0.0'))).toBeNull()
+    expect(rangeKeptReason(dep('dependencies.x', '^1.0.0', '^1.2.0', null))).toBeNull()
+    // An item from a state written before the facts were recorded: read from its description.
+    const old = leftover('carry:config:apps/cli/package.json:devDependencies.vitest', {
+      description:
+        "apps/cli/package.json devDependencies.vitest: the app changed it from ^5.0.5 to ^5.1.0; 1.0 has ^5.0.5 — kept 1.0's",
+    })
+    expect(rangeKeptReason(old)).toContain('same major')
+    const removed = leftover(
+      'carry:config:apps/web/package.json:dependencies.@fontsource-variable/inter:removed',
+      {
+        description:
+          'apps/web/package.json dependencies.@fontsource-variable/inter: the app removed it; 1.0 still has it — kept',
+      }
+    )
+    expect(rangeKeptReason(removed)).toBeNull()
+    const major = leftover('carry:config:apps/web/package.json:dependencies.vite', {
+      description:
+        "apps/web/package.json dependencies.vite: the app changed it from ^7.0.0 to ^8.0.0; 1.0 has ^7.3.0 — kept 1.0's",
+    })
+    expect(rangeKeptReason(major)).toBeNull()
+  })
+
+  it('records the dependency facts on the config carry’s version items', () => {
+    const r = carryPackageJson({
+      base: JSON.stringify({ dependencies: { zod: '^4.0.0' } }),
+      ours: JSON.stringify({ dependencies: { zod: '^4.1.0' } }),
+      theirs: JSON.stringify({ dependencies: { zod: '^4.0.2' } }),
+    })
+    expect(r.items[0].dependency).toEqual({
+      section: 'dependencies',
+      name: 'zod',
+      pin: '^4.0.0',
+      app: '^4.1.0',
+      ten: '^4.0.2',
+      change: 'changed',
+    })
+  })
+
+  it('closes in one commit what the rules decide at next, prints it, and leaves the rest', async () => {
+    const w = world()
+    const statePath = path.join(w.wt, `.upgrade/replant-${V}/state.json`)
+    // Own files with imports the rewriter could not settle; a plugin file convert moves later.
+    write(w.wt, 'apps/web/src/a.ts', "import { a } from '../gone/a'\n")
+    write(w.wt, 'apps/web/src/b.ts', "import { b } from '@/gone/b'\n")
+    write(w.wt, 'apps/web/src/c.ts', "import { c } from '@/gone/c'\n")
+    write(w.wt, 'apps/web/src/d.ts', "import { d } from '@/kept/d'\n")
+    const body = Array.from({ length: 12 }, (_, n) => `export const e${n} = e + ${n}\n`).join('')
+    write(
+      w.wt,
+      'apps/web/src/plugins/notes/e.ts',
+      `import { e } from '@/plugins/api/peers'\n${body}`
+    )
+    write(w.wt, 'apps/web/src/never.ts', "import { n } from './elsewhere'\n")
+    git(w.wt, 'add', '-A')
+    git(w.wt, 'commit', '-q', '-m', 'the rewrite left these')
+    const imp = (id: string, file: string, specifier: string) =>
+      ({
+        id,
+        kind: 'import-private',
+        paths: [file],
+        state: 'todo',
+        source: { file, line: 1, specifier, names: ['x'], detail: 'private in 1.0' },
+      }) as Item
+    const s = w.stateOf()
+    s.items.push(
+      dep('devDependencies.vitest', '^5.0.5', '^5.1.0', '^5.0.5'),
+      dep('dependencies.vite', '^7.0.0', '^8.0.0', '^7.3.0'),
+      imp('private-a', 'apps/web/src/a.ts', '../gone/a'),
+      imp('private-b', 'apps/web/src/b.ts', '@/gone/b'),
+      imp('private-c', 'apps/web/src/c.ts', '@/gone/c'),
+      imp('private-d', 'apps/web/src/d.ts', '@/kept/d'),
+      // The rewriter re-pointed this one's relative specifier as it moved the file: absent from
+      // the start, so its absence later is no evidence.
+      imp('private-never', 'apps/web/src/never.ts', '../elsewhere'),
+      {
+        id: 'plugin-rewrite-e',
+        kind: 'plugin-rewrite',
+        paths: ['apps/web/src/plugins/notes/e.ts'],
+        state: 'todo',
+        source: {
+          plugin: 'notes',
+          description: 'e.ts:1: `allTables` is not exported anywhere in 1.0',
+          detail: { rewriteKind: 'gone', specifier: '@/plugins/api/peers', line: 1 },
+        },
+      } as Item
+    )
+    s.head = git(w.wt, 'rev-parse', 'HEAD')
+    writeFileSync(statePath, JSON.stringify(s))
+
+    const first = await run(next, [w.wt, '--kind', 'none-such'])
+    expect(first.code, first.out).toBe(0)
+    expect(first.out).toContain('Closed by rule, nothing changed')
+    expect(first.out).toContain(
+      "carry:config:apps/web/package.json:devDependencies.vitest (range-kept): 1.0's range kept; same major"
+    )
+    const seen = (id: string) => w.stateOf().items.find((i: Item) => i.id === id)
+    expect(seen('carry:config:apps/web/package.json:devDependencies.vitest').state).toBe('done')
+    expect(seen('carry:config:apps/web/package.json:dependencies.vite').state).toBe('todo')
+    expect(seen('private-a').importSeen).toEqual({ file: 'apps/web/src/a.ts', held: true })
+    expect(seen('private-never').importSeen).toEqual({
+      file: 'apps/web/src/never.ts',
+      held: false,
+    })
+    for (const id of ['private-a', 'private-b', 'private-c', 'private-d', 'plugin-rewrite-e'])
+      expect(seen(id).state, id).toBe('todo')
+    expect(git(w.wt, 'log', '-1', '--format=%(trailers:key=Replant-Item,valueonly)')).toBe(
+      'carry:config:apps/web/package.json:devDependencies.vitest'
+    )
+
+    // Other items' changes: a.ts dropped, b.ts re-pointed, c.ts moved with its import, the
+    // plugin file moved into its package with the import rewritten, never.ts dropped.
+    git(w.wt, 'rm', '-q', 'apps/web/src/a.ts', 'apps/web/src/never.ts')
+    write(w.wt, 'apps/web/src/b.ts', "import { b } from '@rocketflare/kit-sdk/b'\n")
+    git(w.wt, 'mv', 'apps/web/src/c.ts', 'apps/web/src/orders/c.ts')
+    mkdirSync(path.join(w.wt, 'packages/plugin-notes/src'), { recursive: true })
+    git(w.wt, 'mv', 'apps/web/src/plugins/notes/e.ts', 'packages/plugin-notes/src/e.ts')
+    write(
+      w.wt,
+      'packages/plugin-notes/src/e.ts',
+      `import { e } from '@rocketflare/kit-sdk/schema-symbols'\n${body}`
+    )
+    git(w.wt, 'add', '-A')
+    git(w.wt, 'commit', '-q', '-m', 'the other items')
+
+    const second = await run(next, [w.wt, '--kind', 'none-such'])
+    expect(second.code, second.out).toBe(0)
+    expect(second.out).toContain(
+      'private-a (import-gone): apps/web/src/a.ts is no longer in the worktree (dropped by another item)'
+    )
+    expect(second.out).toContain(
+      "private-b (import-gone): apps/web/src/b.ts no longer imports '@/gone/b'"
+    )
+    expect(second.out).toContain(
+      "plugin-rewrite-e (import-gone): apps/web/src/plugins/notes/e.ts is packages/plugin-notes/src/e.ts now, which no longer imports '@/plugins/api/peers'"
+    )
+    for (const id of ['private-a', 'private-b', 'plugin-rewrite-e'])
+      expect(seen(id).state, id).toBe('done')
+    // Moved and still importing it, untouched, or never seen holding it: the agent's.
+    for (const id of ['private-c', 'private-d', 'private-never'])
+      expect(seen(id).state, id).toBe('todo')
+    expect(git(w.wt, 'log', '-1', '--format=%(trailers:key=Replant-Auto,valueonly)')).toContain(
+      'private-a — import-gone: apps/web/src/a.ts is no longer in the worktree'
+    )
+    expect(git(w.wt, 'status', '--porcelain')).toBe('')
+
+    // The report reads them back from the trailers, with their reasons, in a section of their own.
+    const commits = itemCommits([
+      {
+        sha: git(w.wt, 'rev-parse', 'HEAD'),
+        subject: git(w.wt, 'log', '-1', '--format=%s'),
+        trailers: {
+          'Replant-Item': git(w.wt, 'log', '-1', '--format=%(trailers:key=Replant-Item,valueonly)')
+            .split('\n')
+            .filter(Boolean),
+          'Replant-Auto': git(w.wt, 'log', '-1', '--format=%(trailers:key=Replant-Auto,valueonly)')
+            .split('\n')
+            .filter(Boolean),
+        },
+      },
+    ])
+    expect(commits['private-b']).toMatchObject({
+      auto: 'import-gone',
+      note: "apps/web/src/b.ts no longer imports '@/gone/b' (another item's change re-pointed or removed it)",
+    })
+    const report = renderReport({
+      state: w.stateOf(),
+      inventory: null,
+      items: w.stateOf().items,
+      commits,
+      legacyRole: 'acme_app',
+    })
+    expect(report).toContain('## Closed by rule')
+    expect(report).toMatch(/\| import-gone: .* \| `private-b` \| apps\/web\/src\/b\.ts no longer/)
+    expect(report).toContain('| `private-a` | import-private | by rule |')
+  })
+
+  it('closes the .dev.vars leftover when the copy has none, and leaves it when the copy has one', async () => {
+    const w = world()
+    const copy = tmp('rf-loop-copy-')
+    git(copy, 'init', '-q')
+    const statePath = path.join(w.wt, `.upgrade/replant-${V}/state.json`)
+    const s = w.stateOf()
+    s.copy.root = copy
+    s.items.push(
+      leftover('carry:dev-vars:local-dev-vars', { description: 'copy the .dev.vars by hand' })
+    )
+    writeFileSync(statePath, JSON.stringify(s))
+    const item = w.stateOf().items.find((i: Item) => i.id === 'carry:dev-vars:local-dev-vars')
+    write(copy, 'apps/web/.dev.vars', 'APP_DATABASE_URL=\n')
+    expect(noDevVarsReason(item, w.stateOf())).toBeNull()
+    rmSync(path.join(copy, 'apps/web/.dev.vars'))
+    expect(noDevVarsReason(item, w.stateOf())).toBe(
+      'the copy has no apps/web/.dev.vars: nothing to carry'
+    )
+    const r = await run(next, [w.wt, '--kind', 'none-such'])
+    expect(r.out).toContain('carry:dev-vars:local-dev-vars (no-dev-vars)')
+    expect(w.stateOf().items.find((i: Item) => i.id === item.id).state).toBe('done')
   })
 })

@@ -16,6 +16,10 @@ export interface Item {
   commit?: string
   /** The item loop's one-line note, set by `done`. */
   note?: string
+  /** Closed by the tool, by this rule (`auto-close.mjs`). */
+  auto?: string
+  /** An import item: whether its file held its specifier when the loop first saw it. */
+  importSeen?: { file: string; held: boolean }
   source?: Record<string, unknown>
 }
 export interface Phase {

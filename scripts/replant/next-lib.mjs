@@ -104,6 +104,8 @@ export const LOOP_TRAILER = Object.freeze({
   owner: 'Replant-Owner',
   rung: 'Replant-Rung',
   testsFailing: 'Replant-Tests-Failing',
+  /** An item the tool closed by rule (`auto-close.mjs`): `<id> — <rule>: <reason>`. */
+  auto: 'Replant-Auto',
 })
 
 /** The rewriter's items file, beside the state. */

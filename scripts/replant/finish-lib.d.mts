@@ -5,7 +5,14 @@ export function itemCommits(
   commits: readonly { sha: string; subject?: string; trailers: Record<string, string[]> }[]
 ): Record<
   string,
-  { commit: string; note: string; rung: string | null; testsFailing?: string | null }
+  {
+    commit: string
+    note: string
+    rung: string | null
+    testsFailing?: string | null
+    /** The rule that closed it (`Replant-Auto`), else null. */
+    auto?: string | null
+  }
 >
 export function databaseSteps(args: { workbench: string; legacyRole: string; version: string }): string[]
 export function handOverSteps(args: {
@@ -21,7 +28,14 @@ export function renderReport(args: {
   items: readonly Item[]
   commits: Record<
     string,
-    { commit: string; note: string; rung: string | null; testsFailing?: string | null }
+    {
+    commit: string
+    note: string
+    rung: string | null
+    testsFailing?: string | null
+    /** The rule that closed it (`Replant-Auto`), else null. */
+    auto?: string | null
+  }
   >
   dropped?: readonly { path: string; why: string }[]
   checks?: readonly { command: string; result: string }[]

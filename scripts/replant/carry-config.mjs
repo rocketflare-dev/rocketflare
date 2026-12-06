@@ -7,7 +7,8 @@
  *   app changed, or anything it removed or changed outside those sections, is an item: 1.0 moved
  *   most dependencies into its packages, and its versions are the ones its tests ran on. Adding a
  *   dependency leaves the lockfile behind, so that is an item too (`pnpm install`, then commit
- *   `pnpm-lock.yaml`).
+ *   `pnpm-lock.yaml`). A version item carries its facts (`dependency`): the loop closes one by
+ *   rule when the app only moved a caret range within its major (`auto-close.mjs`).
  * - Any other config file: taken whole when the kit's side is unchanged from the pin to 1.0;
  *   otherwise a proposal (`git merge-file`, beside the state) and an item. Never merged in place.
  *   No item where nothing of the app's is left to carry: a JSON file whose only change is its
@@ -66,6 +67,14 @@ export function carryPackageJson({ base, ours, theirs, history = [] }) {
           items.push({
             key: `${section}.${name}`,
             title: `${section}.${name}: the app changed it from ${p[name]} to ${value}; 1.0 has ${N[section]?.[name] ?? 'none'} — kept 1.0's`,
+            dependency: {
+              section,
+              name,
+              pin: p[name],
+              app: value,
+              ten: N[section]?.[name] ?? null,
+              change: 'changed',
+            },
           })
         }
         continue
@@ -75,6 +84,14 @@ export function carryPackageJson({ base, ours, theirs, history = [] }) {
           items.push({
             key: `${section}.${name}`,
             title: `${section}.${name}: the app added ${value}; 1.0 brings ${N[section][name]} — kept 1.0's`,
+            dependency: {
+              section,
+              name,
+              pin: null,
+              app: value,
+              ten: N[section][name],
+              change: 'added',
+            },
           })
         }
         continue
@@ -174,6 +191,8 @@ export const seam = {
           leftovers.push(
             leftover(`${f.path}:${i.key}`, f.path, `${f.path} ${i.title}`, null, {
               inventory: f.id,
+              // The version's facts, for the loop's rule that closes a range kept in its major.
+              ...(i.dependency ? { dependency: { file: f.path, ...i.dependency } } : {}),
             })
           )
         if (r.items.length === 0) covers.push(f.id)

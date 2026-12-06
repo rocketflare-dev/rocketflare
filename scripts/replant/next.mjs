@@ -18,6 +18,7 @@
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
+import { autoClose, observeImports } from './auto-close.mjs'
 import { consoleIo, EXIT, git, parseArgs, quote, realish } from './common.mjs'
 import { knownObsolete } from './known-obsolete.mjs'
 import {
@@ -477,6 +478,9 @@ export async function main(argv, io = consoleIo()) {
   }
   const { state, wt, inventory } = loaded
   placeSkill(wt, state.workbench)
+  // Whether each new import item's file holds its specifier, before any item's work on it: the
+  // evidence `import-gone` closes on later.
+  if (observeImports(state, wt)) writeState(state)
 
   const doing = state.items.find(i => i.state === 'doing')
   if (!doing && !parsed.values.id) {
@@ -514,6 +518,7 @@ export async function main(argv, io = consoleIo()) {
 
   const dirty = changedPaths(wt)
   let item = null
+  let autoClosed = { closed: [], commit: null }
   if (parsed.values.id) {
     item = state.items.find(i => i.id === parsed.values.id)
     if (!item) {
@@ -552,11 +557,14 @@ export async function main(argv, io = consoleIo()) {
       )
       return EXIT.refused
     }
+    // What the rules decide closes first, in one commit, printed (never silently).
+    autoClosed = autoClose(state, wt)
     const open = orderedOpen(state.items)
     const want = parsed.values.kind
     item = want ? open.find(i => i.kind === want || groupOf(i) === want) : open[0]
     if (!item) {
       const waiting = state.items.filter(i => i.state === 'owner' || i.state === 'deferred')
+      if (!parsed.flags.json) io.log(...autoClosedLines(autoClosed))
       io.log(
         want
           ? `No open item of ${want}.`
@@ -578,7 +586,19 @@ export async function main(argv, io = consoleIo()) {
     inventory,
     resumed,
     dirty,
+    autoClosed,
   })
+}
+
+/** The lines that say what the rules closed in this run (none: no line). */
+export function autoClosedLines(autoClosed) {
+  const { closed = [], commit } = autoClosed ?? {}
+  if (closed.length === 0) return []
+  return [
+    `Closed by rule, nothing changed (${commit?.slice(0, 12)}; the report lists them): ${closed.length} item(s)`,
+    ...closed.map(c => `  ${c.id} (${c.rule}): ${c.reason}`),
+    '',
+  ]
 }
 
 async function show(io, parsed, state, wt, item, ctx) {
@@ -602,6 +622,7 @@ async function show(io, parsed, state, wt, item, ctx) {
           linked: ctx.linked.map(i => i.id),
           resumed: Boolean(ctx.resumed),
           uncommitted: ctx.dirty ?? [],
+          autoClosed: ctx.autoClosed?.closed ?? [],
           text: lines,
         },
         null,
@@ -610,7 +631,7 @@ async function show(io, parsed, state, wt, item, ctx) {
     )
     return EXIT.ok
   }
-  io.log(...lines)
+  io.log(...autoClosedLines(ctx.autoClosed), ...lines)
   if (diff) {
     io.log('', 'Uncommitted, from before (finish it, or undo only this item’s paths):', diff)
     if (untracked) io.log(`untracked: ${untracked.split('\n').join(', ')}`)
