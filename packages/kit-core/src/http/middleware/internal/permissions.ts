@@ -137,18 +137,6 @@ export function holdsIn(
   )
 }
 
-/**
- * @deprecated Use `seesAllRows(session, unit)` for row visibility, or ask the ability what is being
- * decided (`ability.can('manage', 'TenantMember')`).
- *
- * The same set that bypasses row visibility: a global admin, or a role with `seesAllRows` (owner,
- * admin and support in the kit's matrix), in `unit` when one is named (a domain grant may raise a
- * member to admin there; `'core'` and an id no grant names answer as the tenant does).
- */
-export function isAdminLevel(session: RoleView, unit?: string): boolean {
-  return seesAllRows(session, unit)
-}
-
 /** Throw 403 unless `isOwnerLevel` — the explicit check the matrix defers to routes. */
 export function guardOwner(c: AppContext): AuthContext {
   const auth = requireAuth(c)

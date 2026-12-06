@@ -31,7 +31,6 @@ export const KIT_PACKAGES: readonly MapGroup[]
 export const SHELL: MapGroup
 export const SPLIT: readonly SplitEntry[]
 /** The declared plugin API entries that are shell files over the SDK; a plugin may import them. */
-export const PLUGIN_SHELL_ENTRIES: readonly string[]
 /** Where kit-ui's files sit today. */
 export const KIT_UI_ROOT: string
 /** kit-ui's public modules: paths under `KIT_UI_ROOT` without extension (`components/shared`). */
@@ -52,15 +51,6 @@ export interface PackageEntry {
   /** The module's file today, repo-relative. */
   file: string
 }
-/** A published plugin's recorded import past the entries (the plugin side's baseline). */
-export interface PluginCrossingRecord {
-  plugin: string
-  /** The module's file today. */
-  target: string
-  /** The last release of the plugin known to make it; a later release is held to the rule. */
-  through: string
-  reason: string
-}
 
 /** The folder roots of the packages not placed by `LAYOUT` (kit-tools, kit-testkit, kit-evals). */
 export const PACKAGE_ROOTS: PackageRoots
@@ -80,8 +70,6 @@ export function placeInPackage(id: string, file: string, roots?: PackageRoots): 
 export const PACKAGE_ENTRIES: EntryLists
 /** Each package's kit-internal modules: only another kit package may import these. */
 export const INTERNAL_ENTRIES: EntryLists
-/** Published plugins' recorded imports past the entries. */
-export const PUBLISHED_PLUGIN_CROSSINGS: readonly PluginCrossingRecord[]
 /** An entry as a subpath: `'hooks/useAuth'` → `'./hooks/useAuth'`; `'.'` stays. */
 export function entrySubpath(entry: string): string
 /** The tier of `file` in package `id`, or null when it is on neither list (private). */

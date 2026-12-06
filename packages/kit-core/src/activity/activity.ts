@@ -47,14 +47,6 @@ export async function recordActivityAs(
   await writeActivity(db, input, actor)
 }
 
-/**
- * @deprecated Use `recordActivityAs`. This form records no actor: the row's three actor columns
- * stay null, as every row before them.
- */
-export async function recordActivity(db: KitDatabase, input: ActivityInput): Promise<void> {
-  await writeActivity(db, input, null)
-}
-
 /** Who reads the feed, in which tenant. `tenantId` is the auth context's, never the request's. */
 export interface ActivityReadScope {
   db: KitDatabase

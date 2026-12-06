@@ -18,8 +18,10 @@
  * Hono's `bodyLimit` counts bytes whatever the content type, so a cap covers JSON, form-encoded
  * and `application/scim+json` alike. Over-limit → 413 in the shared envelope.
  */
+
 import type { Context, MiddlewareHandler } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
+import { MAX_PLUGIN_UPLOAD_LIMIT_BYTES } from './internal/upload-ceiling'
 
 export const MAX_JSON_BODY_BYTES = 1024 * 1024
 
@@ -42,13 +44,6 @@ export const jsonBodyLimit = bodyLimit({ maxSize: MAX_JSON_BODY_BYTES, onError: 
  * carry before its route sees it. The route's own limit is the real one.
  */
 const MAX_UPLOAD_PATH_BODY_BYTES = MAX_PUBLIC_MOUNT_BODY_BYTES + MULTIPART_OVERHEAD_BYTES
-
-/**
- * @deprecated No replacement: it goes with `ServerPlugin.uploadLimits`. The most an exact plugin upload path may ask for
- * (the Worker holds the whole body in memory). Values above it are clamped, and
- * `tests/config/plugins.test.ts` refuses them.
- */
-export const MAX_PLUGIN_UPLOAD_LIMIT_BYTES = 50 * 1024 * 1024
 
 /** One exact path with its own non-JSON cap — a plugin's (deprecated) `uploadLimits` entry. */
 export interface UploadLimit {

@@ -38,7 +38,7 @@ import type {
 import { CORE_UNIT_ID } from '@rocketflare/kit-contracts/org/domain-grants'
 import type { KitContracts } from '@rocketflare/kit-contracts/registry/contracts'
 import type { AppAbility } from '@rocketflare/kit-contracts/registry/permissions'
-import type { AuthContext } from '@rocketflare/kit-core/http/types'
+import { type Actor, actorOrPublic } from '@rocketflare/kit-core/permissions/internal/actor'
 import { assertCan } from '@rocketflare/kit-core/permissions/internal/assert-can'
 import type { ConfigLoader } from '@rocketflare/kit-core/platform/host'
 import { isGovernedUnit } from '@rocketflare/kit-core/units/units'
@@ -217,12 +217,11 @@ export async function buildInventory(options: InventoryOptions): Promise<UnitInv
  * permission granted, so each returns the most it ever would. The tools are built, never run.
  */
 interface InventoryContextBase
-  extends Pick<
-    AgentToolContext,
-    'db' | 'cfg' | 'env' | 'platform' | 'units' | 'contracts' | 'actor'
-  > {
+  extends Pick<AgentToolContext, 'db' | 'cfg' | 'env' | 'platform' | 'units' | 'contracts'> {
   tenantId: string
   userId: string
+  /** The admin who asked; the tools are built, never run, so none stands in as the public. */
+  actor?: Actor
 }
 
 function inventoryToolContext(base: InventoryContextBase): AgentToolContext {
@@ -231,7 +230,7 @@ function inventoryToolContext(base: InventoryContextBase): AgentToolContext {
     cfg: base.cfg,
     env: base.env,
     platform: base.platform,
-    actor: base.actor,
+    actor: actorOrPublic(base.actor),
     scope: { tenantId: base.tenantId, userId: base.userId, groupIds: [], bypass: true },
     can: () => true,
     features: [...base.contracts.features.FEATURE_KEYS],
@@ -249,15 +248,14 @@ function inventoryToolContext(base: InventoryContextBase): AgentToolContext {
  * first (403), the subject Settings → Domains is guarded by.
  */
 export async function tenantInventory(
-  base: InventoryContextBase &
-    Pick<AuthContext, 'actor'> & {
-      ability: Pick<AppAbility, 'can'>
-      agents: AgentDirectory
-      units: readonly InventorySourceUnit[]
-      contracts: KitContracts
-      /** The app's public functions (`units/public-functions.json` `units`): required here. */
-      publicFunctions: readonly UnitPublicFunctions[]
-    }
+  base: InventoryContextBase & {
+    ability: Pick<AppAbility, 'can'>
+    agents: AgentDirectory
+    units: readonly InventorySourceUnit[]
+    contracts: KitContracts
+    /** The app's public functions (`units/public-functions.json` `units`): required here. */
+    publicFunctions: readonly UnitPublicFunctions[]
+  }
 ): Promise<UnitInventoryResponse> {
   assertCan(base.ability, 'manage', 'Group')
   return buildInventory({

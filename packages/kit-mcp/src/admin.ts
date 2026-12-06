@@ -41,6 +41,7 @@ import type { AuthContext } from '@rocketflare/kit-core/http/types'
 import { assertAccountSession } from '@rocketflare/kit-core/identity/api-keys/internal/api-key-session'
 import { assertGroupsInTenant } from '@rocketflare/kit-core/org/internal/groups'
 import { accessScopeOf } from '@rocketflare/kit-core/permissions/internal/access'
+import { actorOfAuth } from '@rocketflare/kit-core/permissions/internal/actor'
 import { assertCan, requireUuid } from '@rocketflare/kit-core/permissions/internal/assert-can'
 import type { Platform } from '@rocketflare/kit-core/platform/types'
 import type { CoreUnit } from '@rocketflare/kit-core/units/units'
@@ -208,7 +209,7 @@ export async function listMcpToolsAs(
       platform,
       units,
       contracts,
-      actor: auth.actor,
+      actor: actorOfAuth(auth),
       scope: accessScopeOf(auth),
       can: (action, subject) => auth.ability.can(action, subject),
       features: auth.features,

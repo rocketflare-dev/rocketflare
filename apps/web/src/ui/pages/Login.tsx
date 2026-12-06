@@ -52,6 +52,7 @@ import { FieldError, SkeletonRows } from '@rocketflare/kit-ui/components/shared'
 import { LoadingIndicator } from '@rocketflare/kit-ui/components/shell/LoadingIndicator'
 import { useAuth } from '@rocketflare/kit-ui/hooks/useAuth'
 import { useAuthMethods } from '@rocketflare/kit-ui/hooks/useAuthMethods'
+import { useRoleLabel } from '@rocketflare/kit-ui/hooks/useRoleLabel'
 import { useSignIn } from '@rocketflare/kit-ui/hooks/useSignIn'
 import { useKitUi } from '@rocketflare/kit-ui/kit-ui'
 import { hardNavigate, safeReturnUrl } from '@rocketflare/kit-ui/navigation/navigation'
@@ -83,6 +84,7 @@ export default function Login() {
   const returnUrl = safeReturnUrl(searchParams.get('returnUrl'))
   const errorCode = searchParams.get('error')
   const { status } = useAuth()
+  const roleLabel = useRoleLabel()
   const { data: methods, isLoading: methodsLoading, isError: methodsError } = useAuthMethods()
 
   // `?as=` fires once and only for an allow-listed account on a server that offers dev login —
@@ -291,7 +293,7 @@ export default function Login() {
                 {busy === `dev:${account.email}` ? (
                   <span className="loading loading-spinner loading-xs" />
                 ) : (
-                  devAccountLabel(account)
+                  devAccountLabel(account, roleLabel)
                 )}
               </button>
             ))}

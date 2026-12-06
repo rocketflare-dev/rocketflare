@@ -11,7 +11,7 @@
  *
  * The predicate reads: the resource is tenant-wide, OR the reader owns it, OR the reader is in one
  * of the groups it was shared with. `bypass` (admin, owner, support, global admin) drops the
- * predicate entirely — support included, deliberately: it is `isAdminLevel` everywhere else and it
+ * predicate entirely — support included, deliberately: it is `seesAllRows` everywhere else and it
  * is a visible membership row the customer can see.
  *
  * The one asymmetry worth naming: an EMPTY grant list under `visibility: 'groups'` matches nobody,

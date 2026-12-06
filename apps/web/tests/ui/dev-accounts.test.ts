@@ -1,10 +1,10 @@
 /**
  * The one seeded-account list (`devAccounts(domain)` in `ui/lib/dev-accounts.ts`) and the role
- * labels it shows: the quick-login buttons are named by `roleLabel`, the `?as=` allow-list is
+ * labels it shows: the quick-login buttons are named by the app's role labels, the `?as=` allow-list is
  * exactly the list, the global admin sits at the app's domain, and the app's assembly builds the
  * list from its brand's domain (`src/brand.ts`), the same one the seed's entry hands the seed.
  */
-import { roleLabel } from '@rocketflare/kit-contracts/org/tenants'
+import { roleLabelIn } from '@rocketflare/kit-contracts/registry/roles'
 import { readKitFile } from '@rocketflare/kit-tools/repository/kit-files'
 import { devAccountLabel } from '@rocketflare/kit-ui/components/identity/dev-account-label'
 import {
@@ -33,10 +33,13 @@ describe('devAccounts', () => {
   })
 
   it('labels each tenant account by its role label, and the platform account "Global admin"', () => {
-    expect(ACME.map(devAccountLabel)).toEqual(['Owner', 'Admin', 'Member', 'Global admin'])
-    for (const account of ACME) {
-      if (account.role) expect(devAccountLabel(account)).toBe(roleLabel(account.role))
-    }
+    const label = (role: string) => roleLabelIn(kitUi.contracts.roles, role)
+    expect(ACME.map(a => devAccountLabel(a, label))).toEqual([
+      'Owner',
+      'Admin',
+      'Member',
+      'Global admin',
+    ])
   })
 
   it('allows exactly the listed addresses, case-insensitively', () => {
@@ -68,13 +71,6 @@ describe("the assembly's accounts", () => {
     })
     expect(acme.devAccounts).toEqual(ACME)
     expect(createKitUi(base).devAccounts.at(-1)?.email).toBe(`admin@${NEUTRAL_DEV_ACCOUNT_DOMAIN}`)
-  })
-})
-
-describe('roleLabel', () => {
-  it('names every role', () => {
-    expect(roleLabel('owner')).toBe('Owner')
-    expect(roleLabel('support')).toBe('Support')
   })
 })
 

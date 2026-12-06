@@ -6,9 +6,8 @@
  *
  * - **A function** is an exported declaration with a body (`export function f`,
  *   `export const f = (…) => …` / `function (…)`) in a file of a server package
- *   (`SERVER_PACKAGES`) or in a server-side declared plugin entry's own file (`PLUGIN_ENTRIES`:
- *   the shell barrel `@/plugins/api` defines functions of its own). Each of its call signatures is
- *   judged (an overloaded function fails when any overload does).
+ *   (`SERVER_PACKAGES`; the plugin entries are kit-sdk's, one of them). Each of its call
+ *   signatures is judged (an overloaded function fails when any overload does).
  * - **Touches tenant data**: its parameter types reach, to depth 2 (a parameter's type, the
  *   types of its properties, theirs), a **database view** (a type with `select`, `insert` and
  *   `transaction`) AND a **tenant** (a parameter or property named `tenantId` or `tenant`).
@@ -19,8 +18,7 @@
  *   parameter typed by a `CARRIER_TYPES` entry, or an alias of one, reaches it: the carrier holds
  *   the actor deeper than depth 2.
  * - **Judged** (`public`): a function some PUBLIC entry exports, resolved to its declaration
- *   through re-exports — a server package's `public` entries (`PACKAGE_ENTRIES`), or one of
- *   `PLUGIN_ENTRIES`. A kit-internal or private function is measured, never judged: no app or
+ *   through re-exports — a server package's `public` entries (`PACKAGE_ENTRIES`). A kit-internal or private function is measured, never judged: no app or
  *   plugin can call it. (`@testkit/*` is not judged: it writes a test's fixtures and never runs in
  *   a deployment. The UI and CLI entries hold no database.)
  * - **Passes** when it touches no tenant data, reaches the actor, is a **constructor** (its return
@@ -44,7 +42,6 @@
 
 import fs from 'node:fs'
 import path from 'node:path'
-import { LEDGER_ENTRIES } from '../../packages/kit-tools/src/plugins/internal/surface.mjs'
 import { kitFile } from '../../packages/kit-tools/src/repository/kit-files.mjs'
 import { analyse, classifyFile, compileMap } from './kit-boundaries.mjs'
 import { subpathOf } from './kit-packages.mjs'
@@ -62,20 +59,6 @@ export const SERVER_PACKAGES = Object.freeze([
   'kit-sdk',
   'kit-platform-cloudflare',
 ])
-
-/**
- * The declared plugin entries the rule judges: the server-side ones a plugin calls at run time.
- * Their files are `LEDGER_ENTRIES`'.
- */
-export const PLUGIN_ENTRIES = Object.freeze([
-  '@/plugins/api',
-  '@/plugins/api/peers',
-  '@/plugins/types',
-  '@/db/schema/kit',
-])
-
-/** The group a plugin entry's own file is reported under (the shell barrel is no package's). */
-export const PLUGIN_ENTRY_GROUP = 'plugin-entries'
 
 /** Where `Actor` and its kinds are declared: package and subpath (`./kit-files.mjs`). */
 export const ACTOR_FILE = 'kit-core/permissions/internal/actor'
@@ -108,12 +91,6 @@ export const EXEMPTION_KINDS = Object.freeze(['deprecated', 'read-only', 'by-des
  * (a kit file by package and subpath, `./kit-files.mjs`) and name. Each has a `kind` the checker confirms and a `reason` in words.
  */
 export const ACTOR_EXEMPT = Object.freeze([
-  Object.freeze({
-    file: 'kit-core/activity/activity',
-    name: 'recordActivity',
-    kind: 'deprecated',
-    reason: `${DEPRECATED_REASON}: the old form of \`recordActivityAs\`, which six published plugins call; handed no context, it records no actor (the three columns stay null, as every row before them)`,
-  }),
   Object.freeze({
     file: 'kit-core/notifications/notifications',
     name: 'notify',
@@ -154,13 +131,6 @@ export const ACTOR_EXEMPT = Object.freeze([
     kind: 'read-only',
     reason:
       'its answer is the organisation’s configuration (is a chat model set up?): the same for every caller',
-  }),
-  Object.freeze({
-    // The app's plugin API barrel (shell), not a kit-sdk module.
-    file: 'apps/web/src/plugins/api/index.ts',
-    name: 'chatModelAvailable',
-    kind: 'read-only',
-    reason: 'the deprecated form of kit-sdk’s `chatModelAvailable`, over the app’s platform: as it',
   }),
 ])
 
@@ -379,7 +349,6 @@ export function measureActorRule({
   cache = new Map(),
   uses = [],
   exemptions: named = ACTOR_EXEMPT,
-  pluginEntries = PLUGIN_ENTRIES,
 } = {}) {
   // A kit key names its file wherever the package is; any other entry is a repo path already.
   const exemptions = named.map(e =>
@@ -426,8 +395,6 @@ export function measureActorRule({
     if (!SERVER_PACKAGES.includes(pkg)) continue
     for (const e of list) markTier(e.file, e.tier)
   }
-  const entryFiles = LEDGER_ENTRIES.filter(e => pluginEntries.includes(e.import)).map(e => e.file)
-  for (const file of entryFiles) markTier(file, 'public')
 
   // -- reach: every import (and re-export) in a classified file, resolved to its declaration
   const reach = new Map() // origin -> Set of 'app' | 'kit:<pkg>'
@@ -504,8 +471,6 @@ export function measureActorRule({
     const p = placement.get(file)
     if (p?.kind === 'package' && SERVER_PACKAGES.includes(p.group)) {
       sourceFiles.push({ sf, file, group: p.group })
-    } else if (entryFiles.includes(file)) {
-      sourceFiles.push({ sf, file, group: PLUGIN_ENTRY_GROUP })
     }
   }
 
@@ -546,19 +511,6 @@ export function formatActorBaseline(lines) {
     '# May only shrink: give one an actor, or unexport it, then `pnpm kit:boundaries --update`. Never add a line.',
     ...[...new Set(lines)].sort(),
   ].join('\n')}\n`
-}
-
-/** The shell barrel whose own functions the rule must judge, beside the packages'. */
-export const PLUGIN_BARREL_FILE = 'apps/web/src/plugins/api/index.ts'
-
-/**
- * A problem when the measure judged none of the shell barrel's own functions: the rule would then
- * pass while blind to `@/plugins/api`. `kit:boundaries` adds it to the exemption problems.
- */
-export function pluginBarrelProblem(measure) {
-  return measure.functions.some(f => f.file === PLUGIN_BARREL_FILE && f.judged)
-    ? null
-    : `the actor rule judged none of ${PLUGIN_BARREL_FILE}'s own functions: check PLUGIN_ENTRIES`
 }
 
 /**
@@ -608,7 +560,7 @@ export function actorLineKey(line) {
 /** Counts per package: `{ [pkg]: { functions, touch, fail } }`, and by reach and tier. */
 export function summarise(functions) {
   const byPackage = Object.fromEntries(
-    [...SERVER_PACKAGES, PLUGIN_ENTRY_GROUP].map(p => [p, { functions: 0, touch: 0, fail: 0 }])
+    [...SERVER_PACKAGES].map(p => [p, { functions: 0, touch: 0, fail: 0 }])
   )
   const byReach = {}
   for (const f of functions) {

@@ -1,9 +1,8 @@
 /**
- * The activity log's one insert, with the actor it was written as. Kit-internal: `recordActivity`
- * (`./activity.ts`, the form routes and plugins call) writes through it with no actor, and the
- * places that already hold one — the job consumer, an event delivery, a job's `startAgentRun` —
- * hand theirs, so system work is recorded as system work. `recordActivity` itself takes an actor
- * once the recorders are moved over.
+ * The activity log's one insert, with the actor it was written as. Kit-internal:
+ * `recordActivityAs` (`../activity.ts`, the form routes and plugins call) writes through it, and
+ * so do the places that hold an actor of their own (the job consumer, an event delivery, a job's
+ * `startAgentRun`), so system work is recorded as system work.
  */
 import type { KitDatabase } from '../../db/client'
 import { type Actor, actorColumns } from '../../permissions/internal/actor'

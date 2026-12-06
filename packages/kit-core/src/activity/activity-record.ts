@@ -1,6 +1,6 @@
 /**
  * `activity.record`: append an `activity_events` row a hot path chose to offload rather
- * than insert inline. Same writer the routes use (`writeActivity`, under `recordActivity`), so the
+ * than insert inline. Same writer the routes use (`writeActivity`, under `recordActivityAs`), so the
  * row shape cannot drift; the row records the job's actor (none for an unstamped envelope).
  */
 import type { JobOf } from '@rocketflare/kit-contracts/registry/jobs'

@@ -84,11 +84,10 @@ export interface AgentToolContext {
   /**
    * Who the tools act for: the chat or MCP caller's person, a run's actor (`runActor`: its
    * requester while their grant holds, else its unit on their behalf), the inventory's admin.
-   * Every context the kit builds for tools that run sets it; absent only where the tools are
-   * built and never run (the egress check's stub) or a context was assembled by hand, as
-   * `AuthContext.actor` is optional for a hand-built request.
+   * Every context the kit builds sets it; one built only to list tools that never run (the egress
+   * check's stub) carries the public actor.
    */
-  actor?: Actor
+  actor: Actor
 }
 
 /** What the tool list reads from a unit: its builders and the platform sources it adds. */
