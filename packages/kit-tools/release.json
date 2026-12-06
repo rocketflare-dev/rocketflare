@@ -1294,7 +1294,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "0.52.3",
-      "digest": "7889ea491716d0eb7cafb76686bdae7ce9362d7ef98afefb62103be534dcd96f",
+      "digest": "583b4799b11f8063e09175436669c4dfb72f26aaf14101fdc042c05f7d7b41a4",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1355,7 +1355,7 @@
         "bin/upgrade.mjs": "74619c1ee52127bdc5366bc1cf38246c76b89e741a3092fd4545189d40169988",
         "bin/verify.mjs": "1ec519808b66c32ea262fa08fb38c0649ae04790b029023e226133feccca9dd8",
         "bin/wrangler-dev.mjs": "74f9137fe818b91897984d09c45e25927933f0c83ad3a87d329e63fd592ae50f",
-        "package.json": "368e4317fefe1cb8c07815ca52d9758e87eb7e05c3247f25e02c3d2dcc0f7ebd",
+        "package.json": "f6f09f02267592f26323cbdf725b076939948040e2208d7c35ecb78851f6908f",
         "src/database/db-roles.ts": "f0e2e5ae54d7680bc8f3271ebb2b11db76abf1811cc7a44f3e969afb2b6fb25f",
         "src/database/internal/sql.ts": "ba0b5c4cf08ef7d28a032bb436ccb42a0d46f98b7a250def886f19e9d6c74b80",
         "src/database/kit-with.d.mts": "41bb498cd0237acbdc72fea9bf4a7ba7203c7533d296bcd4fb616807da5f35b8",
@@ -1482,7 +1482,7 @@
         "src/setup/dev-ports.d.mts": "47dde9656fb7efaf5c2afdb77c76d7727ede132ba6b8e4b6e4e837a8ec36731c",
         "src/setup/dev-ports.mjs": "dde0cfde3a1d8e8d5f2ad01bed58707efb8a7f4e2e2bb8ccf9bc284d34b98956",
         "src/setup/internal/rename-lib.d.mts": "2839c84db0175d275d285337a9ba11865f72362cf4ffa7e47b61b1986a0bfde8",
-        "src/setup/internal/rename-lib.mjs": "f32d08f12675504938ac0678bd27e670abef5d106180b2e7e2dd3fa9c96c5d80",
+        "src/setup/internal/rename-lib.mjs": "a124549a303eeddde8c550b2a09f2e35ac41a52b1eea761058b3737229f440b7",
         "src/setup/prereqs.sh": "83a03ee2fdbe882c6f3b65e4ff787a8f431df6a9fbfc761a6866f15fa6c8f8db",
         "src/upgrade/destructive-sql.d.mts": "bf1fc1a22697ee5daac6c7e588204120269c1e92d4fab444ceab4ed715f296ff",
         "src/upgrade/destructive-sql.mjs": "56292768c3c90b88307278ab0762923ac01df623aef8569f0d6e780eb0d95706",

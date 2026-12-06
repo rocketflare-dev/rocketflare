@@ -137,6 +137,11 @@ export const KIT = Object.freeze({
      * and the audit's own tools (the app's) must name one folder.
      */
     /\.rocketflare(?=(?:\/|', ')security-runs\b)/g,
+    /**
+     * The machine-wide test-server lock, `$TMPDIR/rocketflare-test-servers-<port>.lock`: every
+     * checkout on the same test ports, the kit's and each app's, must name one file.
+     */
+    /rocketflare(?=-test-servers-)/g,
   ],
 })
 

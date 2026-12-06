@@ -1160,6 +1160,12 @@ export const LAYOUT = Object.freeze({
       'gate/test-tiers.mjs':
         'which kit packages’ tests a checkout collects (every one in the kit, the ones asked for in an app), public: the app’s vitest configs ask it',
       'gate/test-tiers.d.mts': 'with its module',
+      'gate/internal/test-lock.mjs':
+        'the machine-wide test-server lock `pnpm test` and `ci:local` take, so one heavy run uses the shared test servers at a time',
+      'gate/internal/test-lock.d.mts': 'with its module',
+      'gate/internal/test-record.mjs':
+        'the record of the failed test files `pnpm test` leaves, which `pnpm test --failed` and `pnpm gate --failed` re-run',
+      'gate/internal/test-record.d.mts': 'with its module',
       'upgrade/release-manifest.mjs':
         'the release manifest and the lock file: the hash rule, which files count, the two formats, read and written',
       'upgrade/release-manifest.d.mts': 'with its module',

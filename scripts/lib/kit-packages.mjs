@@ -1641,6 +1641,9 @@ export const INTERNAL_ENTRIES = Object.freeze({
     // tests: kit-internal rather than private, never public (tests in their packages).
     'design/internal/contrast',
     'gate/internal/test-plan',
+    // The test-server lock and the failed-files record: `ci:local` takes and reads them.
+    'gate/internal/test-lock',
+    'gate/internal/test-record',
     'guard/internal/kit-guard-rules',
     'plugins/internal/examples-lib',
     'plugins/internal/units',
