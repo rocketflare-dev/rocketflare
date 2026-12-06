@@ -3126,7 +3126,7 @@ has four tiers, checked in this order:
 | Tier | Paths | What happens |
 | --- | --- | --- |
 | **generated** | worker types, `docs/plugin-api.md`, the unit doors, the migration journal, `pnpm-lock.yaml`, `release.json` (the kit's and each installed plugin's), the lock, the plugin barrels | refused every time, naming the command that regenerates it |
-| **package** (`sealed` in the map) | every file under `packages/kit-*/` and `packages/plugin-*/`, their `README.md` and `CLAUDE.md` included | the first edit to a path in a session is paused once with a note: prefer the public API or the scaffold (the seam that usually fits), `kit:upgrade` merges the edit, and `TEST_KIT_PACKAGES=<id> pnpm test` runs the package's tests; made again, it goes through. Silent for the app's own plugin |
+| **package** | every file under `packages/kit-*/` and `packages/plugin-*/`, their `README.md` and `CLAUDE.md` included | the first edit to a path in a session is paused once with a note: prefer the public API or the scaffold (the seam that usually fits), `kit:upgrade` merges the edit, and `TEST_KIT_PACKAGES=<id> pnpm test` runs the package's tests; made again, it goes through. Silent for the app's own plugin |
 | **open** | the examples, Home and its registries, the theme tokens and logo, `docs/design/`, the app's guidance, and every path no rule names | no friction |
 | **steer** | scaffold the kit ships and an app often changes: the Worker entry, `api/index.ts`, the auth routes, the plugin seam files, the kit's route files, `apps/web/tests/config/**`, the kit's guidance | the first edit in a session is refused once with the seam that usually fits; made again, it goes through. No record: the file is the app's |
 
@@ -3151,7 +3151,7 @@ and in CI. What it reads differs:
   never pulls them into the app's gate (kit-core alone has over a hundred
   test files driving the app's routes). `TEST_KIT_PACKAGES=<id>[,<id>…]|all pnpm test` runs them
   for one pass, over this app; `kit:verify` and the guard's note name the command for an edited
-  package. `TEST_SEALED_PACKAGES`, the old name, is still read, with a line saying so. The answer
+  package. The answer
   is `packages/kit-tools/src/gate/test-tiers.mjs`; `pnpm test` and `pnpm gate` print it in one
   line. In writing, an app's tsconfig includes name no package tests and Biome's skip list names
   every kit and installed plugin package (`node packages/kit-tools/bin/test-tiers.mjs --write`

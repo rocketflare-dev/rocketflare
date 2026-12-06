@@ -986,10 +986,10 @@ export const LAYOUT = Object.freeze({
       'plugins/convert':
         '`pnpm plugin convert`: where each file of a tree plugin goes in its package, what each import becomes, and the plan written before anything is',
       'plugins/package':
-        'a plugin that is a sealed package (a `plugin-<id>` folder under packages/): its release fetched and checked, the plans for add, upgrade and remove, and its export and check',
+        'a plugin that is a package (a `plugin-<id>` folder under packages/): its release fetched and checked, the plans for add, upgrade and remove, and its export and check',
       gate: 'the gate and the test run: its steps, what a change reaches, Biome, the test database per checkout',
       guard:
-        'the edit guard the agent hooks run: its tiers (generated, sealed, open, steer), rules and the seam advice the package note gives',
+        'the edit guard the agent hooks run: its tiers (generated, package, open, steer), rules and the seam advice the package note gives',
       upgrade:
         'the update check, the release manifest, the lock file and `kit:verify`, the unified diffs the reports write, `kit:upgrade` (a release fetched and checked, the plan, the run, the report and the rules for the files that run code), the upgrade library the other commands share (release notes, globs, the rename’s kit-only stripping) and the guidance split',
       setup:
@@ -1154,7 +1154,7 @@ export const LAYOUT = Object.freeze({
         'what a plugin may import from the kit, by name: the public rows of the kit’s ledger, which `plugin check|add|upgrade` and `kit:upgrade` compare a plugin’s `uses` with',
       'plugins/internal/kit-names.d.mts': 'with its module',
       'plugins/package/plugin-package.mjs':
-        '`plugin add|upgrade|remove|export|check` for a plugin that is a sealed package: the release fetched and checked against its own release.json, every write planned before the first, the scaffold by the kit’s rule',
+        '`plugin add|upgrade|remove|export|check` for a plugin that is a package: the release fetched and checked against its own release.json, every write planned before the first, the scaffold by the kit’s rule',
       'plugins/package/plugin-package.d.mts': 'with its module',
       'setup/dev-worker.mjs':
         'the `@cloudflare/vite-plugin` options `apps/web/vite.config.ts` runs the Worker in, in dev and in the build, and the dev middleware serving a plugin’s own build; public: the app’s vite config imports it',

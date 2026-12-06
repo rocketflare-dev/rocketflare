@@ -14,7 +14,7 @@ exports: []
 
 ## How to apply
 
-- Take the kit's `packages/kit-tools/` (sealed).
+- Take the kit's `packages/kit-tools/`.
 
 ## Conflicts to expect
 

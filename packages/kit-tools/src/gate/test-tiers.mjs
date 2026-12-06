@@ -11,7 +11,7 @@
  *   its own tests and the conformance suites;
  * - `TEST_KIT_PACKAGES=<id>[,<id>…]` or `=all` adds packages for one run (a person checking an
  *   edited package against this app). Their host tests run over this app, so a test of a unit the
- *   app removed can fail. `TEST_SEALED_PACKAGES`, the old name, is still read, with a line saying so;
+ *   app removed can fail;
  * - a plugin package the app wrote itself (no release manifest, no lock row) is not in the tiers:
  *   it is the app's, so Biome lints it, and its tests are the plugin tooling's to collect.
  *
@@ -37,9 +37,6 @@ import {
 
 /** The variable that adds kit packages' tests to one run: a comma list of ids, or `all`. */
 export const KIT_TESTS_ENV = 'TEST_KIT_PACKAGES'
-
-/** The variable's old name, still read when `TEST_KIT_PACKAGES` is unset. */
-const SEALED_TESTS_ENV = 'TEST_SEALED_PACKAGES'
 
 const MANIFEST_FILE = '.rocketflare.json'
 
@@ -132,17 +129,8 @@ export function readManifestFile(root) {
  * }} TestTiers
  *   `packages` every kit package and installed plugin package; `forced` those the variable added;
  *   `collected` whose tests this run collects; `skipped` not collected; `variable` the name the
- *   request was read from (`TEST_SEALED_PACKAGES` when only the old name was set), null for none
+ *   request was read from, null for none
  */
-
-/** The request for one run: the value and the name it came from (the old name as an alias). */
-function requested(env) {
-  const now = String(env[KIT_TESTS_ENV] ?? '').trim()
-  if (now) return { value: now, name: KIT_TESTS_ENV }
-  const old = String(env[SEALED_TESTS_ENV] ?? '').trim()
-  if (old) return { value: old, name: SEALED_TESTS_ENV }
-  return { value: '', name: null }
-}
 
 /**
  * The answer for `root`.
@@ -172,15 +160,14 @@ export function testTiers(root, options = {}) {
       variable: null,
     }
   }
-  const request = requested(env)
-  const forced = sealedOverride(request.value, packages, request.name ?? KIT_TESTS_ENV)
+  const forced = sealedOverride(env[KIT_TESTS_ENV], packages, KIT_TESTS_ENV)
   return {
     repository: 'app',
     packages,
     forced,
     collected: [...forced],
     skipped: packages.filter(id => !forced.includes(id)),
-    variable: forced.length > 0 ? request.name : null,
+    variable: forced.length > 0 ? KIT_TESTS_ENV : null,
   }
 }
 
@@ -199,11 +186,7 @@ export function tiersLine(tiers) {
   const rest = tiers.skipped.length
     ? `; the ${tiers.skipped.length} other packages' are not (${how})`
     : ''
-  const alias =
-    tiers.variable === SEALED_TESTS_ENV
-      ? ` (${SEALED_TESTS_ENV} is the old name: use ${KIT_TESTS_ENV})`
-      : ''
-  return `package tests: ${tiers.forced.join(', ')} collected (${tiers.variable ?? KIT_TESTS_ENV}), over this app${rest}${alias}`
+  return `package tests: ${tiers.forced.join(', ')} collected (${KIT_TESTS_ENV}), over this app${rest}`
 }
 
 /**

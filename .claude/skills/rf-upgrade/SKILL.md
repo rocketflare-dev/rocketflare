@@ -8,11 +8,13 @@ argument-hint: "[--to <version>]"
 
 > **This app's additions.** If `docs/app/skills/rf-upgrade.md` exists, read it before you start: it is the app's addition to this skill (its own warnings, limits and steps), never replaced by an upgrade. It may add steps and narrow the skill, never relax this skill's non-negotiables: reading the plan with the person before `--apply`, and a 0.x app replanting, never upgrading; where it tries to, this skill wins.
 
-The app has two kinds of kit code (`docs/CONCEPTS.md` §13). **Sealed packages**
-(`packages/kit-*`) are the kit's: an upgrade replaces them whole. The **scaffold** is the app's: an
-upgrade replaces a scaffold file only while the app has not changed it, and otherwise leaves it
-alone and writes the kit's diff beside a report. **Nothing is ever merged.** Your job: plan, read
-the report with the person, apply, and carry the diffs over by hand where they want them.
+The app has two kinds of kit code (`docs/CONCEPTS.md` §13). **Kit packages** (`packages/kit-*`):
+a file the app has not changed is replaced by the release's; one it edited is merged three ways
+with the release's change, and a conflict keeps the app's file and holds it in
+`.rocketflare.lock.json`. The **scaffold** is the app's: an upgrade replaces a scaffold file only
+while the app has not changed it, and otherwise leaves it alone and writes the kit's diff beside
+a report. **Scaffold is never merged.** Your job: plan, read the report with the person, apply,
+settle the held files, and carry the diffs over by hand where they want them.
 
 **Often you arrive here from the update check.** A `SessionStart` hook
 (`packages/kit-tools/bin/update-check.mjs`) tells Claude once per session that `kit.repo` has a
@@ -41,9 +43,6 @@ person all three before planning.
   release, which the app may still take.
 - **No `.rocketflare.lock.json`**: the app was not born from a 1.x release, and `kit:upgrade`
   refuses. Same answer as 0.x.
-- **A `patches` folder** (an app from before the ownership records were removed): its patched
-  files are already edits on disk, which the upgrade merges. Delete the folder in a commit of its
-  own; the upgrade drops the old `ownership` and `overrides` keys from `.rocketflare.json` itself.
 - **A dirty tree**: ask them to commit or stash first. The undo of an upgrade is git, so
   `kit:upgrade` refuses a dirty tree, even to plan.
 - **`kit:verify` lists edited or held files**: nothing to fix first. The upgrade merges each

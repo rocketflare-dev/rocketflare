@@ -1886,7 +1886,7 @@ export function renderPackagePlan(plan, { label = 'this app', source = null } = 
   }
   if (plan.command === 'add' && !plan.package.appOwned)
     section(
-      'Package (sealed: byte for byte, never translated; kit:verify holds it to its release.json)',
+      'Package (byte for byte, never translated; kit:verify lists a file the app later edits)',
       [`${packageDirOf(plan.id)}/  ${plan.package.files} file(s)`]
     )
   if (plan.command === 'upgrade') {

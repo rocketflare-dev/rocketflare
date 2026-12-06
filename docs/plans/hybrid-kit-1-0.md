@@ -1453,97 +1453,98 @@ plugin out of an app for reuse is *export*.
 
 ## 22. Progress
 
-Updated 2026-12-05. This section is the handover: read "Where the work is" and
+Updated 2026-12-06. This section is the handover: read "Where the work is" and
 `hybrid-kit-1-0-finish.md` (what is left, in order) first when picking the work up. The dated
 entries further down are the record of how each slice was built; where an older paragraph and
 these disagree, these are right.
 
+### The model changed on 2026-12-05: no sealing
+
+The owner replaced the sealed model before the tag. Everything below this section that speaks
+of sealed packages, `kit:own` (copy-out, patch, eject, release), `patches/<package>.patch`, the
+`ownership` and `overrides` records, `api.json`, per-member plugin hashes, `minKit`, a clean
+`kit:verify` before an upgrade, or two dev processes describes a model that was built and then
+removed. What 1.0.0 is:
+
+- **An app edits a kit package file directly.** The guard pauses the first edit to a package
+  path once with a note and lets the retry through; nothing is recorded.
+- **`kit:verify` reports, it does not fail:** edited and held files are listed and it exits 0;
+  1 only under `--strict` (the kit repository's own gate), 2 when it cannot verify.
+- **`kit:upgrade` merges package files three ways and never merges scaffold.** A conflict keeps
+  the app's file and records it in `.rocketflare.lock.json` `held` (`{ base, reason }`); the next
+  upgrade merges it again from that base. It refuses only what it cannot do safely (a release
+  failing its checks, a dirty tree, the tree lock held, an unreadable record or lock); the rest
+  are items in `report.json`, held files first.
+- **Package tests are opt-in in an app** (`TEST_KIT_PACKAGES=<id>|all pnpm test`).
+- **One plugin shape:** packages on `@rocketflare/kit-sdk`, each with a `kit` semver range in
+  `plugin.json`. `plugin check` checks the names a plugin imports against the ledger; the
+  plugin's typecheck is the proof of a signature.
+- **The public surface is the used set plus a deliberate list** (`docs/KIT-API.md`), enforced by
+  the ledger and its deprecation rule.
+- **Dev is one process** on `@cloudflare/vite-plugin` at `:3000`; a plugin's `dev` block keeps
+  `aliases` and `processes`.
+- **A 0.x app replants** (`docs/REPLANT.md`): a 0.x edit to kit code becomes a direct edit to the
+  package file, an app-written tree plugin is converted, an edited published plugin becomes the
+  published package plus its edits.
+
+The decisions, the tracks that built them and the state are in `hybrid-kit-1-0-finish.md`
+("The simpler model"). The freeze sheet, `hybrid-kit-1-0-freeze.md`, says what 1.x promises.
+
 ### Where the work is
 
-- **Everything is built and green; nothing is in flight.** No agent is running, no worktree
-  other than the two integration ones exists, and no local branch is waiting to merge.
-- **Two integration branches, two draft pull requests, stacked:**
-  - `kit/1.0-phase-a` (worktree `~/work/rf-phase-a`), PR #310 into `main`: Phase A, the
-    preparation in place.
-  - `kit/1.0-phase-b` (worktree `~/work/rf-phase-b`), PR #323 into `kit/1.0-phase-a`: Phases
-    B1, B2, the kit side of B3, and the B4 replant tooling. Its tip on 2026-12-05 is
-    `bfe2852b`, 360 commits ahead of Phase A, green in CI on all six jobs (Gate; Kit checks;
-    Gate on a renamed copy; the same with every example removed; the same with every package
-    ejected; Gate with the CI plugins).
-  - Neither is merged without the owner.
-- **Superseded: for where the branches are now, read `hybrid-kit-1-0-finish.md`.** The two
-  bullets above describe the morning of 2026-12-05. Since then the 1.0 work merged into `main`
-  (finish plan, Stage 2), and the 0.x line is the `0.52` maintenance branch, cut from tag
-  0.52.4, which takes security fixes only. `main` is no longer the 0.52 line.
-- **What the tree is now:** thirteen sealed packages under `packages/` (the twelve `kit-*` and
-  `plugin-example-feature`) with `packages/shared` (the app's contracts), and a scaffold the
-  app owns under `apps/`. `docs/CONCEPTS.md` §13 is the description to read; each package has
-  a `README.md` of one fixed shape.
-- **How each slice was built** (unchanged, and the way to continue): a sub-agent (Opus) in its
-  own worktree `~/work/rf-<name>` on a local branch cut from `kit/1.0-phase-b`; it commits
-  locally and never pushes; the orchestrator merges `--no-ff`, resolves, regenerates, runs the
-  checks and the gate, pushes, waits for CI, records the slice in this section, and removes the
-  worktree and branch. A slice that can damage a user's tree gets an attacking review by a
-  fresh agent before it counts as done.
+- **On `main`:** Track A (the de-seal: the merge upgrade, verify that reports, the guard that
+  steers, package tests opt-in, the ownership ladder deleted, and the A6 attacking review with
+  its fixes), Track B (every published plugin converted to a package: plugins #58, commercial
+  #46 and #47), and Track C's C8 (#346), C1 with C9 (#348), C10 (#352) and C2 (#353).
+- **Local, not pushed:** C3 (`pnpm kit:regen`), C4 (the replant on the new model), C5 (this
+  docs sweep) and C6 (the freeze sheet), stacked on `kit/track-c`.
+- **Left before the tag:** C7, the pilot re-cut on the new model; the end-to-end proof (a renamed
+  scratch copy with one edited package file and one edited page, upgraded across a real release);
+  every plugin re-proved on `main`; then the owner tags 1.0.0 and releases the plugin majors.
 - **The routine after a merge**, in order: `pnpm install --frozen-lockfile`; `pnpm kit:regen`
-  (one pass since C3: the tree and `exports`, the ledger, the plugin API doc, the reference
-  plugin's `uses`, the release manifest last); then `pnpm kit:verify`, `pnpm kit:regen --check`,
-  `pnpm kit:ledger --registries`, `pnpm kit:boundaries`, `pnpm kit:thin-pages`,
-  `node packages/kit-tools/bin/release-check.mjs --unreleased --base kit/1.0-phase-a`, `node packages/kit-tools/bin/test-tiers.mjs`, `pnpm plugin check
-  example-feature`, `gitleaks git --no-banner`, and the full `pnpm gate` when no agent is
-  using the machine. `packages/kit-tools/release.json` conflicts on every parallel merge: take
+  (one pass: the tree and `exports`, the ledger, the plugin API doc, the reference plugin's
+  `uses`, the release manifest last); then `pnpm kit:regen --check`, `pnpm kit:ledger
+  --registries`, `pnpm kit:boundaries`, `pnpm kit:thin-pages`,
+  `node packages/kit-tools/bin/release-check.mjs --unreleased --base origin/main`, `pnpm plugin
+  check example-feature`, `gitleaks git --no-banner`, and `pnpm gate`. `pnpm ci:local` runs once,
+  before the push. `packages/kit-tools/release.json` conflicts on every parallel merge: take
   either side and regenerate. Never run tests with `pnpm -s`.
 - **Documents in this folder:** this plan; `hybrid-kit-1-0-phase-b1.md` and `-b1-tree.md` (the
-  move and the layout, generated); `hybrid-kit-1-0-phase-b2.md` (tools, tests, ownership, the
-  upgrader); `hybrid-kit-1-0-phase-b3.md` (plugins as packages); `hybrid-kit-1-0-phase-b4.md`
-  (the replant). Each opens with the owner's settled decisions and ends with an "As built" entry
-  per slice: what was built, measured, not verified. The step documents (`-step-5` to
+  move and the layout, generated); `hybrid-kit-1-0-phase-b2.md` (tools, tests, the upgrader, and
+  the ownership design that was later removed); `hybrid-kit-1-0-phase-b3.md` (plugins as
+  packages); `hybrid-kit-1-0-phase-b4.md` (the replant); `hybrid-kit-1-0-finish.md` (the run-book
+  to the tag); `hybrid-kit-1-0-freeze.md` (what 1.x promises). The step documents (`-step-5` to
   `-step-11`, `-roles`) and the two reviews are Phase A's.
 - **For a person or an agent using the result:** `docs/CONCEPTS.md` §13 and §16;
   `docs/REPLANT.md`; the skills `rf-upgrade`, `rf-plugin`, `rf-how-do-i`, `rf-replant`
-  (kit-only); `CONTRIBUTING.md` for a kit contributor (the routine above, the replant
-  commands). Kit-only guidance an agent loads here: `.claude/rules/kit-maintainer.md`.
+  (kit-only); `CONTRIBUTING.md` for a kit contributor. Kit-only guidance an agent loads here:
+  `.claude/rules/kit-maintainer.md`.
 
 ### What is built
 
 | Phase | What | State |
 |---|---|---|
 | A | Seams, the ledger, guards, roles as app data, in place on 0.52 | Built (PR #310) |
-| B1 | Kit code in sealed packages; the layout as data; the AI unit split in three | Built |
-| B2 | Tools, test kit and eval kit as packages; tests in their packages; `kit:verify`, the lock and the release manifest; `kit:own`; the guard's sealed tier; gate tiers; the 1.x upgrader; the exit proof; docs. The ownership commands and the upgrader passed an attacking review | Built |
-| B3, kit side | kit-sdk forms of the app-written plugin API; assembly helpers; plugin packages sealed, verified and owned; the API hash table; `plugin convert`; `plugin add/upgrade/remove` for packages (attack-reviewed); the example as a package | Built |
-| B4, tooling | `node scripts/replant.mjs` (check, inventory, plant, carry, rewrite, guidance, tests, plugins, next, done, finish, status, refresh, and the database's carry-migrations, db-check, parity), the `rf-replant` skill, `docs/REPLANT.md`, the database runbook; rehearsed end to end on a scratch copy shaped like a middle-to-heavy real one | Built: ready for a supervised pilot |
-| Alongside | Five app seams (nav badges, user-menu links, the side nav model, response headers and `NO_INDEX`, the knowledge filter); slow tests fixed at the cause; mount middleware runs once; tree plugins' tests load in any order; package tests hold in any app; the tree lock; the route conformance waiver | Built |
-
-### What is left, and waiting on the owner
-
-Moved on 2026-12-05 to `hybrid-kit-1-0-finish.md`: the run-book from here to 1.0.0 and the
-plugin majors, a stage per step, each naming who starts it and when it is done. The owner
-decided that day: release 0.52.4 with the mount-middleware back-port; the pilot replant is a
-real app the owner runs (at 0.45.0, so it takes the 0.x upgrader to 0.52.4 first), in place
-of copies E and B; read-only inventories of A, D and C settle the missing seams before the
-freeze. The stray `apps/web/_introspect.mjs` is to be deleted.
+| B1 | Kit code in workspace packages; the layout as data; the AI unit split in three | Built |
+| B2 | Tools, test kit and eval kit as packages; tests in their packages; `kit:verify`, the lock and the release manifest; gate tiers; the 1.x upgrader; docs | Built. Its `kit:own` ladder and the sealed guard tier were removed on 2026-12-05 (Track A) |
+| B3, kit side | kit-sdk forms of the app-written plugin API; assembly helpers; plugin packages; `plugin convert`; `plugin add/upgrade/remove` for packages; the example as a package | Built. The API hash table and tree plugins were removed (C1) |
+| B4, tooling | `node scripts/replant.mjs` (check, inventory, plant, carry, rewrite, guidance, tests, plugins, next, done, finish, status, refresh, and the database's carry-migrations, db-check, parity), the `rf-replant` skill, `docs/REPLANT.md`, the database runbook | Built, and moved to the new model (C4) |
+| Track A | The de-seal: the merge upgrade and `held`, verify that reports, the guard that steers, package tests opt-in, the ladder deleted; attack-reviewed (A6) | Built (#336 and fixes) |
+| Track B | Every published plugin a package on kit-sdk with a `kit` range; `sites` compiles and its tests load | Built (plugins #58, #59; commercial #46 to #50) |
+| Track C | C1 + C9 one plugin shape, the assembly cycle gone; C2 the public surface cut; C8 the second review's fixes; C10 one dev process; C3 `kit:regen`; C4 replant; C5 docs; C6 freeze sheet | C1, C2, C8, C9, C10 merged; C3 to C6 local |
 
 ### Known gaps, none blocking
 
-- **The replant loop:** mid-loop tests run on a database built from the carried 0.x migrations;
-  a provisional replant migration needs a design decision (drizzle's journal and snapshot are
-  tracked files, so it cannot stay out of the items' commits), and `.claude/skills/rf-replant/loop.md`
-  has the workaround. Closed in Stage 3 (`hybrid-kit-1-0-phase-b4.md`, "As built: Stage 3"):
-  `done` runs the kit tests an item brings into the gate, a recorded edit is one item, a barrel
-  re-export of the app's own module is no item, `public-functions.json` is regenerated at every
-  close.
 - **Not exercised anywhere:** a real network fetch of a plugin or kit release (local
-  repositories only); Windows paths and CRLF beyond refusal; the commercial plugins against the
-  1.0 branch; a kit upgrade of a real copy across a release; the copy-out and eject rungs in a
-  replant; a 0.52.3 copy prints its own older refusal text, which points at §18 here.
-- **Accepted for 1.0:** a package's host tests of a unit the app removed fail once the app owns
-  that package (312 tests with chat and knowledge removed and everything ejected); whole-package
-  eject only; file modes are not in the manifest; two missing seams the copies showed (the
-  whole sign-in frame, app columns on kit tables) wait for the pilot; 17 kit-internal imports
-  in seven app test files, each with its reason.
-- **One intermittent CI failure, cause inferred, not reproduced:** a replant fixture's
-  repository copied while git repacked in the background; the fixtures now turn that off.
+  repositories only); Windows paths and CRLF beyond refusal; a kit upgrade of a real copy across
+  a release (the end-to-end proof above is the first).
+- **Accepted for 1.0:** a package's host tests of a unit the app removed fail when the app asks
+  for them (`TEST_KIT_PACKAGES`); file modes are not in the manifest. No app file imports a
+  kit-internal module (`app-internal-imports-baseline.json` is empty).
+- **Code vocabulary:** kit-tools and the replant still name kit and plugin packages "sealed" in
+  identifiers (`sealedPackageOf`, `SEALED_PACKAGE_RE`, `classifyPluginFolders().sealed`, verify's
+  `state: 'sealed'`, the replant's `edit-sealed` item kind). User-facing text says "kit
+  package"; the identifiers are left as they are.
 
 ### The measures
 

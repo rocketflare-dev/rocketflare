@@ -19,7 +19,7 @@ Nothing: the query is in `kit-agents`.
 
 ## Conflicts to expect
 
-None: the query is sealed kit code.
+None: the query is kit package code.
 
 ## Verify
 

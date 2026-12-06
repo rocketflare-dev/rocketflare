@@ -14,13 +14,10 @@ import { repoPathProblem } from '../repository/repo-paths.mjs'
 
 /** Undo for an upgrade that wrote files: git alone, since the tree was clean when it began. */
 export const UNDO = 'git checkout -- . && git clean -fd'
-/** Said with the undo once the gate ran: what git cannot undo. */
-export const UNDO_TEST_DATABASE =
-  "The gate's tests migrated this checkout's test database to the release's schema, and git does not undo that: after an undo, drop that database (`pnpm test` names it on its first lines) before the next upgrade or test run."
 
 /** What authenticates a release, said once in every report. */
 export const AUTHENTICATION =
-  "The release was checked against its own release.json: every sealed package's files present, none extra, each hashing as listed. That proves the download is whole; it does not prove who published it, because kit releases are not signed (signing is planned with the long-term-support versions). Compare the commit above with the release's published commit if that matters here."
+  "The release was checked against its own release.json: every kit package's files present, none extra, each hashing as listed. That proves the download is whole; it does not prove who published it, because kit releases are not signed (signing is planned with the long-term-support versions). Compare the commit above with the release's published commit if that matters here."
 
 /** The report as JSON: the plan less the bytes it would write. */
 export function reportJson(plan, extra = {}) {

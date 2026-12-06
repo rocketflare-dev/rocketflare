@@ -550,7 +550,7 @@ function main(argv) {
   out('Careful rows (docs/ADAPTING.md §1):', ...report.map(r => `  ${r}`), '')
   out(
     `Preserved as upstream: the rocketflare-dev org and its repos (the kit, plugins, the neon-proxy image, plugin CI), the kit website rocketflare.dev and its pages, ${KIT.preserved.join(', ')}. Fixed in every app: ${KIT.fixed.join(', ')}, and the scopes @rocketflare/kit-* and @rocketflare/shared. Not touched by design: ` +
-      'the sealed packages (packages/kit-*, packages/plugin-*, the same bytes in every app), LICENSE, the two svgs, ' +
+      'the kit and plugin packages (packages/kit-*, packages/plugin-*, the same bytes in every app), LICENSE, the two svgs, ' +
       'the rf-adapt skill and .rocketflare.json (it names the kit, and gets an `app` block instead).',
     ''
   )
@@ -628,7 +628,7 @@ function main(argv) {
 }
 
 /**
- * Write `.rocketflare.lock.json`: every sealed package as the release shipped it, and every
+ * Write `.rocketflare.lock.json`: every kit package as the release shipped it, and every
  * scaffold file as it stands now, which is as the copy is born. The upgrader reads the scaffold
  * half to tell a file the app changed from one it did not; `kit:verify` reads the manifest hash.
  */
@@ -639,7 +639,7 @@ function writeLock() {
     warn(`error: ${LOCK_FILE} not written: ${err instanceof Error ? err.message : String(err)}`)
     return 1
   }
-  out(`wrote ${LOCK_FILE} — the sealed packages and the scaffold files as born.`)
+  out(`wrote ${LOCK_FILE} — the kit packages and the scaffold files as born.`)
   return 0
 }
 

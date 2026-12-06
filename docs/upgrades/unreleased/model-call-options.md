@@ -53,13 +53,13 @@ Model calls take per-call options, `ModelCallOptions { privacy?: 'standard' | 's
 ## How to apply
 
 - Nothing is required: an app that sets no option sends every request it sent before.
-- An app that patched kit-ai for per-call options (a `privacy` or `temperature` parameter on `runToolLoop` or `callStructuredTool`, a `requireConfigured` flag on `resolveChat`) puts the package files back to the release's and passes the public fields instead: on the loop or structured call (`privacy: 'strict'`, `requireConfigured: true`, `temperature`), or once for an agent with `meta.modelCall`.
+- An app that edited kit-ai for per-call options (a `privacy` or `temperature` parameter on `runToolLoop` or `callStructuredTool`, a `requireConfigured` flag on `resolveChat`) puts the package files back to the release's and passes the public fields instead: on the loop or structured call (`privacy: 'strict'`, `requireConfigured: true`, `temperature`), or once for an agent with `meta.modelCall`.
 - An agent that handles data the provider must not keep declares `meta.modelCall: { privacy: 'strict' }`. Check its tenants have a chat provider other than Workers AI, or its runs fail at their first model call with the `strict_privacy` sentence.
 - A client that branches on `ai_not_configured` may read `details.reason` to tell the two new cases from "nothing configured".
 
 ## Conflicts to expect
 
-- A copy's own patch to `packages/kit-ai/src/models/internal/client.ts`, `resolve.ts` or `tool-loop/agent-loop.ts` that added the same options refuses the upgrade where its lines overlap: release the patch first (above).
+- A copy's own edit to `packages/kit-ai/src/models/internal/client.ts`, `resolve.ts` or `tool-loop/agent-loop.ts` that added the same options conflicts where its lines overlap, and the upgrade holds the file: put the kit's file back (above).
 
 ## Verify
 

@@ -44,5 +44,5 @@ Cron and inbound email now run through `scheduledHandler(kit)` and `emailHandler
 
 - `pnpm test config packages/kit-core/tests/config/deferred-work.test.ts packages/kit-platform-cloudflare/tests/config/platform-storage.test.ts` and `pnpm test api packages/kit-platform-cloudflare/tests/api/deferred-close.test.ts packages/kit-platform-cloudflare/tests/api/scheduled.test.ts packages/kit-core/tests/api/email-inbound.test.ts` pass.
 - `grep -rn "HYPERDRIVE" apps/web/src --include='*.ts'` finds only `env.ts`, `config.ts`, `db/client.ts`, `platform/cloudflare/database.ts`, `api/workflows/agent-run-body.ts` and `plugins/api/workflow.ts` (and the copy's own Workflow code).
-- Under `pnpm dev`, `curl "http://localhost:3001/cdn-cgi/local/scheduled?cron=0+4+*+*+*"` logs `scheduled run complete` with every task `ok`.
+- Under `pnpm dev`, `curl "http://localhost:3000/cdn-cgi/handler/scheduled?cron=0+4+*+*+*"` logs `scheduled run complete` with every task `ok`.
 - `pnpm gate` passes.

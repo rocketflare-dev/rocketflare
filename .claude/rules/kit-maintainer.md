@@ -70,13 +70,13 @@ move the work into kit-ui (`packages/kit-ui/src/hooks/`, `components/` or `displ
 - After removing a crossing or a read, run `pnpm kit:boundaries --update` and commit the shorter
   file. Never edit a baseline by hand, and never hand-merge one: resolve the source, run
   `--update`, and check the result holds no line that neither parent had.
-- The conformance rule runs with it: a contract a sealed caller depends on
+- The conformance rule runs with it: a contract a package caller depends on
   (`scripts/lib/kit-conformance-contracts.mjs`) has a suite marked `conformance('<id>', …)`
   (the test kit's private `conformance/index.ts`), or a line in `scripts/kit-conformance-baseline.txt`, which only
   shrinks. A new contract arrives with its suite; correct a declaration's callers or status from
   what the rule prints, never to silence it (`CONTRIBUTING.md`, "Conformance"). A route contract
   (`route:<area>`, `offers: ./routes/<area>`) is covered only when its suite imports every route
-  a sealed caller imports and no caller keeps a path literal under its prefixes; kit-cli may hold
+  a package caller imports and no caller keeps a path literal under its prefixes; kit-cli may hold
   none at all (`CONTRACT_ONLY_CALLER_PACKAGES`).
 - The actor rule runs with it (`scripts/lib/kit-actor-rule.mjs`): a function a PUBLIC entry
   exports (a server package's public tier, or the server-side plugin entries, the shell barrel's

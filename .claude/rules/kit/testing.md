@@ -77,8 +77,8 @@ package's tests in the kit (one `kit-*` glob per kind) and none in an app, and i
 --write` rewrites them, and the rename writes the app's form when a copy is born.
 `TEST_KIT_PACKAGES=<id>[,<id>…]|all` adds packages to one run (`TEST_KIT_PACKAGES=kit-mcp pnpm
 test api config packages/kit-mcp/tests`): never written to a file, and a host test of a removed
-unit can then fail. `TEST_SEALED_PACKAGES`, its old name, is still read, with a line saying so. Nothing an app's or a
-plugin's test needs lives in a package's `tests/`: shared helpers are the test kit's.
+unit can then fail. Nothing an app's or a plugin's test needs lives in a package's `tests/`:
+shared helpers are the test kit's.
 
 **An app test asserts over what the app composes, never over what the kit ships.** A copy may
 remove chat or knowledge (`pnpm examples remove feature-chat|feature-knowledge`), so an app test

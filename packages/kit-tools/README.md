@@ -35,9 +35,9 @@ rules (Node APIs, the driver seam, theme and class names) leave it out by name.
 | `design/` | the UI and brand tools: the design lint, contrast, the design documents and their renderer, a brand being tried, the page identity, the UI build report |
 | `dev/` | local development: the tunnel and cloudflared, the agent replay and the tool egress report the app’s entries call |
 | `gate/` | the gate and the test run: its steps, what a change reaches, Biome, the test database per checkout |
-| `guard/` | the edit guard the agent hooks run: its tiers (generated, sealed, open, steer), rules and the seam advice the package note gives |
+| `guard/` | the edit guard the agent hooks run: its tiers (generated, package, open, steer), rules and the seam advice the package note gives |
 | `plugins/` | installing, checking, converting and removing units: the plugin library and its checks (shape, order, surface, dev wiring), turning a tree plugin into a package, the rules a unit’s source keeps (boundaries, binding reads, thin routes and pages), and the examples |
-| `plugins/package/` | a plugin that is a sealed package (a `plugin-<id>` folder under packages/): its release fetched and checked, the plans for add, upgrade and remove, and its export and check |
+| `plugins/package/` | a plugin that is a package (a `plugin-<id>` folder under packages/): its release fetched and checked, the plans for add, upgrade and remove, and its export and check |
 | `provision/` | creating what a deployment needs: Cloudflare resources and DNS, Neon, Resend, R2 uploads, tokens and secrets, the toml patches |
 | `repository/` | reading and writing the checkout: the manifest, where kit files and sources are, what a module exports, the module specifiers in a source and their rewriting, git, a path that came from elsewhere, the small JSON, TOML and YAML readers |
 | `seed/` | the seed library the app’s `apps/web/scripts/seed.ts` hands its database and units to: demo data, features, run events |
@@ -295,9 +295,9 @@ usage.
 
 **Undo** is git: the tree was clean, and nothing is written outside it but the ignored
 `.upgrade/`, so `git checkout -- . && git clean -fd` (then `pnpm install`) restores it at any point,
-a crash between two writes included. The one thing git does not undo is the gate's: its tests
-migrate this checkout's test database to the release's schema, and once the gate ran the undo line
-says so (`UNDO_TEST_DATABASE`). `.upgrade/<version>/state.json` says where a run got to.
+a crash between two writes included. The upgrade never runs the gate; once the app runs it, its
+tests have migrated this checkout's test database, which git does not undo.
+`.upgrade/<version>/state.json` says where a run got to.
 Nothing is committed for the app.
 
 The mirror, all under the git-ignored `.upgrade/`: `kit.git` (the blobless clone; its

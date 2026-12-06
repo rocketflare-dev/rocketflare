@@ -30,7 +30,7 @@ The kit no longer carries the Launch kit contract: `launch.kit.json`, its confor
 ## Conflicts to expect
 
 - `.github/workflows/ci.yml` → the attestation step and its conditions are gone → apply the `ci.yml` step above by hand, keeping any steps the copy added.
-- `packages/kit-tools/src/setup/internal/rename-lib.mjs` → the Launch manifest section was removed → take the kit's file (it is in the sealed kit-tools package from 1.0).
+- `packages/kit-tools/src/setup/internal/rename-lib.mjs` → the Launch manifest section was removed → take the kit's file (it is in the kit-tools package from 1.0).
 
 ## Verify
 

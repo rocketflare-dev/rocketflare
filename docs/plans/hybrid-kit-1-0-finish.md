@@ -1,9 +1,10 @@
 # Rocketflare 1.0: finishing it
 
-Written 2026-12-05. This is the run-book from "everything is built" (§22 of
-`hybrid-kit-1-0.md`) to 1.0.0 and the plugin majors. It replaces §22's "What is left" and
-"Waiting on the owner"; §22 keeps the state of the branches, the post-merge routine, the
-known gaps and the record.
+Written 2026-12-05, updated 2026-12-06. This is the run-book from "everything is built" (§22 of
+`hybrid-kit-1-0.md`) to 1.0.0 and the plugin majors. §22 keeps the state of the branches, the
+post-merge routine, the known gaps and the record. Stages 1 to 6 are done and kept as the record;
+they speak of sealed packages, patches and `localEdits`, which the simpler model (next section)
+replaced. Stage 7 and Stage 8 are written for the simpler model.
 
 Each step names who starts it. **[maintainer]** means the work needs no decision; a fix PR
 is merged once its CI is green. **[owner]** means a go-ahead given at that point, not a
@@ -18,6 +19,51 @@ copies, and it is not named here.
   optional second pilot (Stage 5).
 - Before 1.0.0, run **read-only inventories of A, D and C** to settle the missing seams
   (Stage 6).
+
+## The simpler model (owner, 2026-12-05; built 2026-12-06)
+
+A maintainability review found the sealed model's machinery (the `kit:own` ladder, patches, the
+ownership record, per-member plugin hashes, two plugin shapes) larger than what it protected.
+The owner decided to replace it before the tag. The decisions, as built:
+
+1. **No sealing.** An app edits a kit package file directly. `kit:own` (copy-out, patch, eject,
+   release), `patches/`, the `ownership` and `overrides` records and "leaving the kit" are gone.
+   The guard warns and steers; it never refuses a package edit.
+2. **The upgrade merges package files** three ways (base release, the app's file, target
+   release). A clean result is written; a conflict keeps the app's file.
+3. **Held files are recorded** in `.rocketflare.lock.json` `held: { "<path>": { base, reason } }`.
+   The next upgrade merges the file from its recorded base; the entry goes when the file takes a
+   release cleanly. `kit:verify` lists held files apart from edited ones; nothing fails on them.
+4. **Scaffold keeps its rule:** untouched → replaced; changed → kept, with the kit's diff.
+5. **Package tests are opt-in in an app:** `TEST_KIT_PACKAGES=<id>|all pnpm test`.
+6. **All of it before the tag,** on three conditions: an attacking review of the new upgrade
+   path (A6, done), the freeze sheet revised (C6), the pilot re-cut on the new model (C7).
+7. **One plugin shape and one plugin API:** packages on `@rocketflare/kit-sdk`. Tree plugins,
+   the legacy barrel and its adapters, the `packages/shared` stubs, the deprecated plugin names
+   and the deprecated ledger rows are gone (C1); `PluginContext.actor` is required.
+8. **Every plugin converted before the tag** (Track B, done; `sites` compiles and its tests
+   load in a 1.0 host, its release later).
+9. **The public API is the used set plus a deliberate list** (C2, `docs/KIT-API.md`).
+10. **No per-member hashes for plugins:** a plugin declares a `kit` range; `plugin check` checks
+    names and runs the plugin's typecheck. `api.json`, manifest `hashes` and `--accept-changed`
+    are gone; the kit's ledger and deprecation rule are the one place the promise is enforced.
+11. **An upgrade refuses only when it cannot act safely** (a release failing its checks, a dirty
+    tree, the tree lock held, an unreadable record or lock). The rest are report items, held
+    files first; the report's JSON is the contract with the agent; "done" is the `/rf-upgrade`
+    skill's (gate green, every held file with a reason).
+12. **Apps still build and promote plugins:** an app's own plugin is a package with no release
+    manifest; `pnpm plugin export <id>` promotes it. At replant an app-written tree plugin is
+    converted, an edited published plugin becomes the published package plus its edits.
+
+Unchanged: the checks on a fetched release, the ledger and its deprecation rule, the guard's
+generated-file tier, the UI lint and the tree lock.
+
+The work ran in three tracks. **A**, the de-seal (#336, then the A6 review's fixes). **B**, the
+plugins converted (plugins #58 and #59, commercial #46 to #50). **C**: C1 + C9 one plugin shape
+and no assembly cycle (#348), C2 the public surface (#353), C8 the second review's small fixes
+(#346), C10 one dev process on `@cloudflare/vite-plugin` (#352), C3 `pnpm kit:regen`, C4 the
+replant on the new model, C5 the docs, C6 the freeze sheet (C3 to C6 local on `kit/track-c`).
+Left: C7, the pilot re-cut, then the end-to-end proof and the tag (Stage 7).
 
 ## The pilot app, measured
 
@@ -164,65 +210,34 @@ reloads it. The replant's `finish` and the upgrade report should say so.
 
 ## Stage 7: the freeze sheet, then 1.0.0 [owner]
 
-**Freeze sheet (draft for the owner), 2026-12-05:** `hybrid-kit-1-0-freeze.md`. It holds the
-formats with their examples and version fields, the freeze risks found, the decisions with
-recommendations, the release mechanics, what blocks the tag, and the owner's yes/no list.
-
-1. **[maintainer]** Write a freeze sheet as an appendix here: one real example, linked, of each
-   format that freezes:
-   - `.rocketflare.json` (`format`, `ownership`, `overrides`, `replanted`) and
-     `.rocketflare.lock.json`;
-   - the kit's and a plugin's `release.json`, `plugin.json`, `packages/kit-tools/api.json` and
-     `patches/<package>.patch`;
-   - the `.upgrade/<version>/` layout and the report's JSON;
-   - the hand-over: `KIT_UPGRADE_ROOT`, `bin/upgrade.mjs` and its flags;
-   - command names and exit codes, and the route case keys;
-   - the public ledger.
-
-   Then the decisions, each with a recommendation:
-   - `actor` and `AgentToolContext`'s `contracts`, `platform` and `units` become required;
-   - the 7 deprecated rows go;
-   - re-set the start-up ceiling (197 500) and the bundle ceilings;
-   - the release carries the first API table as the baseline;
-   - open questions 3, 4, 6, 8 and 9.
-
-   **Decided (owner, 2026-12-05)**: every decision and freeze risk is recorded in the freeze
-   sheet's Part 5, with what was done. There is no network rehearsal before the tag (the owner's
-   call): the first real network upgrade is an app's first upgrade off 1.0.0.
-2. **[owner]** Reviews it and gives the go.
-3. Release:
-   - `pnpm kit:release 1.0.0`, then `upgrade.mjs --verify-release .`;
+1. **[maintainer]** The freeze sheet, `hybrid-kit-1-0-freeze.md`: what 1.x promises not to
+   break, with a real example of each format. Revised for the simpler model on 2026-12-06 (C6).
+2. **[maintainer]** C7: the pilot re-cut on the new model. Its package edits stay edits, its
+   ownership record is dropped, its plugins are carried per decision 12. Never named publicly.
+3. **[maintainer]** The end-to-end proof: a renamed scratch copy, one edited package file and
+   one edited page, upgraded across a real release with `kit:upgrade`.
+4. **[maintainer]** Every plugin re-proved on `main` (plugin CI does it per pull request).
+5. **[owner]** Reviews the freeze sheet and gives the go.
+6. Release:
+   - `pnpm kit:release 1.0.0`, then `node packages/kit-tools/bin/upgrade.mjs --verify-release .`;
    - the fragments in `docs/upgrades/unreleased/` become the 1.0.0 note, a guide to what
-     changed;
-   - update `install.sh`: until the tag the website's copy clones the `0.52` branch (so no app
-     is born from `main`'s 1.0 tree labelled 0.52.4); **at the tag it must switch to the newest
-     release tag** (`--branch <tag>`, found with `git ls-remote --tags`), and the 0.x
-     `scripts/` fallback goes;
+     changed (the freeze sheet's §4 groups them);
+   - `install.sh`: until the tag the website's copy clones the `0.52` branch; **at the tag it
+     switches to the newest release tag** (`--branch <tag>`, found with `git ls-remote --tags`),
+     and the 0.x `scripts/` fallback goes;
    - a PR to the website;
    - **[owner]** tags the release.
 
 ## Stage 8: after 1.0.0
 
-1. **[maintainer]** `plugin upgrade` from a tree plugin to its package major, as one planned
-   step. The tree `plugin remove` plans before it writes. Settle the three-folder scaffold
-   rule for a plugin that ships a host file elsewhere.
-2. Plugin majors, each released by the owner (`hybrid-kit-1-0-phase-b3.md` Part 9, P9 to P13):
-   - sso 1.0.0;
-   - analytics 4.0.0;
-   - the other eight public plugins at 4.0.0, connectors before m365;
-   - sites 1.0.0 last, after its own public API design.
-
-   Old majors keep a branch for security fixes.
-3. The first kit minor after the last plugin major removes the 82 deprecated stubs, the
-   deprecated plugin-API adapters and tree-plugin support.
-4. The remaining copies replant one at a time: E, G, B (unless it was a pilot), F, I, H, A, D,
-   C.
-5. Agreed follow-ups:
-   - cut CI runner-minutes with path filters;
-   - a pooler in front of the test Postgres;
-   - an agent run's 65 queries;
-   - `KIT.md` under 200 lines;
-   - nothing else: the B2 design's Part 8 list is dropped (Stage 6, "Decided").
+1. **[owner]** Releases the plugin majors: the public plugins at 4.0.0, `sso` 1.0.0, then
+   `sites` 1.0.0 after its own public API design. Then `.github/ci-plugins.json` and the plugin
+   repositories' CI legs move from kit `main` to the newest release. Old majors keep a branch for
+   security fixes and keep working on kit 0.52.x at their existing tags.
+2. The remaining copies replant one at a time: E, G, B, F, I, H, A, D, C.
+3. Agreed follow-ups, none blocking: path filters on CI; a pooler in front of the test Postgres;
+   an agent run's 65 queries; `KIT.md` under 200 lines; the `@cloudflare/vite-plugin` v2 move
+   after its GA (a 1.x scaffold and tooling change; nothing frozen names a toml or `wrangler`).
 
 ## Small decisions (none blocking; recommendations from §22)
 

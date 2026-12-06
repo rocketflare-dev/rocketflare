@@ -19,12 +19,12 @@ manual: false
 ## How to apply
 
 - Nothing for an app made from 1.0: it has no `replanted` key, and the role phase is unchanged for it.
-- Take the kit's `packages/kit-tools` files as released (sealed package).
+- Take the kit's `packages/kit-tools` files as released.
 - In `docs/RLS.md`, `docs/DEPLOY.md` and `.claude/rules/kit/database.md`, take the kit's new paragraphs if the app keeps those documents.
 
 ## Conflicts to expect
 
-- None in a 1.0 app: the changed files are sealed package code and kit docs.
+- None in a 1.0 app: the changed files are kit package code and kit docs.
 
 ## Verify
 

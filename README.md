@@ -203,7 +203,7 @@ then `pnpm provision all` (the deploy orchestrator: Neon, Cloudflare, GitHub, se
 `pnpm web provision:cloudflare <env> --apply` is its Cloudflare-resources half). `wrangler` is a
 devDependency of `apps/web`, so it is `pnpm --filter @rocketflare/web exec wrangler …`, never `pnpm exec
 wrangler` at the root. The tooling is `packages/kit-tools/bin/`, one file per command: `bootstrap.sh` /
-`bootstrap.mjs`, `rename.mjs` (`docs/ADAPTING.md` §1 as one command), `verify.mjs`, `own.mjs`,
+`bootstrap.mjs`, `rename.mjs` (`docs/ADAPTING.md` §1 as one command), `verify.mjs`,
 `upgrade.mjs` and the rest. Root `scripts/` exists in the kit repository only (`install.sh` and the
 release and maintainer scripts): the rename deletes it.
 

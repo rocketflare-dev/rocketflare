@@ -16,7 +16,7 @@ A deployed Worker's logs now show an Error's type, message and stack: the pino l
 
 ## How to apply
 
-- Take `packages/kit-core/src/observability/logger.ts` (the sealed package carries it).
+- Take `packages/kit-core/src/observability/logger.ts` (the package carries it).
 - A copy that worked around it (logging `err.message` or `String(err)` by hand) can log the Error itself again.
 
 ## Conflicts to expect

@@ -427,7 +427,7 @@ an object under another name (`const e = c.env; e.FILES`) is not seen.
 
 **Conformance** (plan §8.11): `pnpm kit:boundaries` also runs `scripts/lib/kit-conformance.mjs`.
 `scripts/lib/kit-conformance-contracts.mjs` declares, per package and contract id, each contract a
-sealed caller depends on: the database driver, the platform's capabilities, the unit hooks, the
+package caller depends on: the database driver, the platform's capabilities, the unit hooks, the
 route areas kit-ui's hooks and kit-cli's commands call. Its callers are derived (imports of the
 names an `offers` entry lists; route literals under a `routes` prefix in kit-ui and kit-cli), and
 the declared caller packages and status must match. A suite marks its contract with
@@ -436,10 +436,10 @@ the literal id is read without running it), and counts once a test file imports 
 bound to. A contract with callers and no such suite fails unless it is a line of
 `scripts/kit-conformance-baseline.txt`, which only shrinks: `--update` drops a covered or
 caller-less line and never adds one, and a line its committed version (`HEAD`, the merge base with
-`origin/main`) lacks fails. A marker naming an undeclared id, and a sealed client calling a path
+`origin/main`) lacks fails. A marker naming an undeclared id, and a package client calling a path
 no route contract owns, fail too. A route contract with a module (`offers: ./routes/<area>`,
 `packages/kit-contracts/src/routes/`) is covered only when the suites marked with its id import every
-route a sealed caller imports from it and no caller still holds a literal under its prefixes; until
+route a package caller imports from it and no caller still holds a literal under its prefixes; until
 then it stays on the baseline and the summary counts it as reaching only some callers. kit-cli calls
 every route through a contract (`CONTRACT_ONLY_CALLER_PACKAGES`): any path literal there fails.
 `tests/kit-only/kit-conformance.test.ts` has the fixtures.
@@ -453,7 +453,7 @@ or a relative climb out — is an error of its own, never baselined), the source
 `tests/config/` through `packages/kit-testkit/src/fixtures/source-files.ts` (the driver seam, the tenant-query scan, the
 `@testkit` scan; `shared-imports` holds `kit-contracts` to the contract allow-list), the plugin
 surface parser and `pnpm plugin check` (`surface.mjs`, `units.mjs`), `pnpm design:lint` and the edit
-guard (`packages/kit-*/**` is its package tier, `sealed` in its map), and `.rocketflare.json` (`packages/kit-*/**` is
+guard (`packages/kit-*/**` is its package tier), and `.rocketflare.json` (`packages/kit-*/**` is
 core). The app alias is refused twice: `packageBoundaryPlugin` in `vite.config.ts` and
 `vitest.config.ts` fails a package file importing it, at build and in tests, and each package
 typechecks on its own in the gate (`pnpm -r typecheck`): `packages/kit-tools/tests/config/package-typecheck.test.ts`
@@ -664,7 +664,7 @@ holds the platform suites to that). Add a run file that hands it each implementa
 capability (the Cloudflare one and the in-memory fake), `tests/api/` for one that needs the app
 and the database. `pnpm kit:boundaries` then reports it covered. A contract with callers and no
 suite fails, and the baseline never takes a new line; a route contract counts as covered only once
-its suite imports every route a sealed caller imports and no caller keeps a path literal under its
+its suite imports every route a package caller imports and no caller keeps a path literal under its
 prefixes.
 
 **The actor rule's baseline and exemptions.** `scripts/kit-actor-baseline.txt` (33 lines today:
@@ -776,7 +776,7 @@ seams), both `kitOnly`.
   in 1.0 and a file over 40,000 characters (with its largest sections and a split by folder) are
   items. `tests` drops the kit tests the copy left alone, sorts each one it changed by its
   `test-homes.json` home (the app's file with an item to reconcile, dropped where 1.0 made the
-  makeup it pinned app data, linked to the copy's edit of the sealed file it imports, or its added
+  makeup it pinned app data, linked to the copy's edit of the kit package file it imports, or its added
   `describe`/`it` blocks extracted to `<name>.app.test.ts`), carries the copy's own tests and lists
   their imports of helpers 1.0 does not offer an app's test. Both write in the worktree only,
   commit once with a `Replant-Item` trailer per finished item, record every item in the state, and
@@ -814,7 +814,7 @@ seams), both `kitOnly`.
 - **The item loop** (`next`, `done`, `finish`; `scripts/replant/next-lib.mjs` heads with the order
   and why). `next` takes in the inventory's edited files and the rewriter's findings
   (`rewrite.json`) as items, keeping their ids, then prints one: a deterministic step not run yet
-  first, then carry leftovers, imports with the sealed edit they depend on, scaffold edits (with a
+  first, then carry leftovers, imports with the package edit they depend on, scaffold edits (with a
   three-way proposal beside the state), package edits by the ladder (each rung's evidence), tests (the three texts), guidance, `main`'s later commits, and
   `db:generate` last. An item `doing` with uncommitted changes is shown again with its diff; a
   change that belongs to no item is refused. `done` commits the item (`Replant-Item`, and
@@ -842,7 +842,7 @@ node scripts/replant.mjs inventory <copy> [--json] [--pin <ref>] [--to <ref>] [-
 
 It sorts every tracked file of the copy, and every kit file at its pin that the copy deleted, into
 one class: `identical` (dropped), `own` (carried), `edited` (a kit file the copy changed, with its
-1.0 home: scaffold, a sealed package's module, or gone, and how much the kit itself changed it),
+1.0 home: scaffold, a kit package's module, or gone, and how much the kit itself changed it),
 `test`, `guidance` (split against every kit release up to the pin), `regenerated`, `carry` (taken
 by a mechanical writer: migrations, tomls, provenance, brand, theme, runtime names, hooks),
 `plugin` and `deleted`. Each file has an id from its class and path, the same on every run. A kit

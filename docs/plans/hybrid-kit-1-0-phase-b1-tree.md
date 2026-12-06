@@ -1171,12 +1171,12 @@ The tooling a copy keeps: one command per pnpm script (`bin/`, beside `src/`) an
 | `dev/` | 6 | local development: the tunnel and cloudflared, the agent replay and the tool egress report the app’s entries call |
 | `gate/` | 16 | the gate and the test run: its steps, what a change reaches, Biome, the test database per checkout |
 | `gate/internal/` | 2 | kit-internal modules of `gate/` |
-| `guard/` | 2 | the edit guard the agent hooks run: its tiers (generated, sealed, open, steer), rules and the seam advice the package note gives |
+| `guard/` | 2 | the edit guard the agent hooks run: its tiers (generated, package, open, steer), rules and the seam advice the package note gives |
 | `guard/internal/` | 2 | kit-internal modules of `guard/` |
 | `plugins/` | 10 | installing, checking, converting and removing units: the plugin library and its checks (shape, order, surface, dev wiring), turning a tree plugin into a package, the rules a unit’s source keeps (boundaries, binding reads, thin routes and pages), and the examples |
 | `plugins/convert/` | 8 | `pnpm plugin convert`: where each file of a tree plugin goes in its package, what each import becomes, and the plan written before anything is |
 | `plugins/internal/` | 10 | kit-internal modules of `plugins/` |
-| `plugins/package/` | 2 | a plugin that is a sealed package (a `plugin-<id>` folder under packages/): its release fetched and checked, the plans for add, upgrade and remove, and its export and check |
+| `plugins/package/` | 2 | a plugin that is a package (a `plugin-<id>` folder under packages/): its release fetched and checked, the plans for add, upgrade and remove, and its export and check |
 | `provision/` | 12 | creating what a deployment needs: Cloudflare resources and DNS, Neon, Resend, R2 uploads, tokens and secrets, the toml patches |
 | `provision/internal/` | 1 | kit-internal modules of `provision/` |
 | `repository/` | 16 | reading and writing the checkout: the manifest, where kit files and sources are, what a module exports, the module specifiers in a source and their rewriting, git, a path that came from elsewhere, the small JSON, TOML and YAML readers |
@@ -1413,7 +1413,7 @@ Added after the move (no 0.x path):
 
 - `plugins/internal/kit-names.mjs`: what a plugin may import from the kit, by name: the public rows of the kit’s ledger, which `plugin check|add|upgrade` and `kit:upgrade` compare a plugin’s `uses` with.
 - `plugins/internal/kit-names.d.mts`: with its module.
-- `plugins/package/plugin-package.mjs`: `plugin add|upgrade|remove|export|check` for a plugin that is a sealed package: the release fetched and checked against its own release.json, every write planned before the first, the scaffold by the kit’s rule.
+- `plugins/package/plugin-package.mjs`: `plugin add|upgrade|remove|export|check` for a plugin that is a package: the release fetched and checked against its own release.json, every write planned before the first, the scaffold by the kit’s rule.
 - `plugins/package/plugin-package.d.mts`: with its module.
 - `setup/dev-worker.mjs`: the `@cloudflare/vite-plugin` options `apps/web/vite.config.ts` runs the Worker in, in dev and in the build, and the dev middleware serving a plugin’s own build; public: the app’s vite config imports it.
 - `setup/dev-worker.d.mts`: with its module.

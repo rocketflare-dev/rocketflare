@@ -16,7 +16,7 @@ manual: false
 
 ## How to apply
 
-- Take `packages/kit-ui` (the sealed package carries the change).
+- Take `packages/kit-ui` (the package carries the change).
 - An app or plugin component that branches on `tenancyMode` and can render before the session loads (outside `ProtectedRoute`) should check `status === 'authenticated'` first.
 
 ## Conflicts to expect

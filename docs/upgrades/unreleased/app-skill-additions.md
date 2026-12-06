@@ -19,7 +19,7 @@ An app extends a kit `rf-*` skill in `docs/app/skills/<skill>.md`, a file it own
 
 ## How to apply
 
-- Take the kit's `.claude/skills/rf-*/` (kit guidance) and `packages/kit-tools/` (sealed).
+- Take the kit's `.claude/skills/rf-*/` (kit guidance) and `packages/kit-tools/`.
 - If the app edited a kit skill's `SKILL.md`, move its own lines (a warning, a limit, a step of its own) to `docs/app/skills/<skill>.md`, then restore the kit's `SKILL.md` from the release so the next upgrade replaces it.
 
 ## Conflicts to expect

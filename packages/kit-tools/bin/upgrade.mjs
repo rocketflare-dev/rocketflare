@@ -65,7 +65,7 @@ function verifyRelease(dir) {
     return EXIT.refused
   }
   console.log(
-    `✔ release ${check.manifest.kit?.version}: every sealed package matches its release.json`
+    `✔ release ${check.manifest.kit?.version}: every kit package matches its release.json`
   )
   return EXIT.ok
 }

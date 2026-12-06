@@ -19,8 +19,8 @@ export interface TestTiers {
   collected: string[]
   /** Not collected. */
   skipped: string[]
-  /** The variable the request was read from (`TEST_SEALED_PACKAGES`, the old name), or null. */
-  variable: 'TEST_KIT_PACKAGES' | 'TEST_SEALED_PACKAGES' | null
+  /** The variable the request was read from, or null. */
+  variable: 'TEST_KIT_PACKAGES' | null
 }
 
 export function kitPackages(root: string): string[]

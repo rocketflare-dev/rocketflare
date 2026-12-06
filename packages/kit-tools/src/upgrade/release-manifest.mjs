@@ -126,7 +126,7 @@ export function isScaffoldPath(rel) {
 }
 
 const MANIFEST_PURPOSE =
-  'The sealed packages as this kit release shipped them: read by `pnpm kit:verify`, replaced whole by an upgrade. Generated: never edit it.'
+  'The kit packages as this kit release shipped them: read by `pnpm kit:verify`, and by `kit:upgrade`, which merges a file the app edited. Generated: never edit it.'
 const LOCK_PURPOSE =
   'This app as it was born or last upgraded: the release manifest it verifies against, its packages as shipped, its scaffold files as born, and the package files an upgrade held. Written by the rename, `kit:upgrade` and `pnpm plugin`: never edit it.'
 

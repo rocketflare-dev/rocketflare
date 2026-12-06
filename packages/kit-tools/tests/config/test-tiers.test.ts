@@ -23,8 +23,6 @@ import {
 const PACKAGES = ['kit-ai', 'kit-cli', 'kit-core', 'kit-mcp']
 const KIT = { app: null }
 const APP = { app: { slug: 'my-app' } }
-/** The variable's old name, still read. */
-const SEALED_TESTS_ENV = 'TEST_SEALED_PACKAGES'
 /** A manifest carrying a key no tool reads now (a 1.0 pre-release ownership record). */
 const app = (ownership: unknown) => ({ ...APP, ownership })
 const patch = { mode: 'patch', kind: 'fix', reason: 'r', since: '1.0.0' }
@@ -99,22 +97,10 @@ describe('which packages', () => {
     expect(() => sealedOverride('kit-aj', PACKAGES)).toThrow(/TEST_KIT_PACKAGES: no package kit-aj/)
   })
 
-  it('reads the old name when the new one is unset, and says so', () => {
-    const old = testTiers(root, { env: { [SEALED_TESTS_ENV]: 'kit-ai' }, manifest: APP })
-    expect(old.collected).toEqual(['kit-ai'])
-    expect(old.variable).toBe('TEST_SEALED_PACKAGES')
-    expect(tiersLine(old)).toContain(
-      '(TEST_SEALED_PACKAGES is the old name: use TEST_KIT_PACKAGES)'
-    )
-    // The new name wins when both are set.
-    const both = testTiers(root, {
-      env: { [SEALED_TESTS_ENV]: 'kit-ai', [KIT_TESTS_ENV]: 'kit-mcp' },
-      manifest: APP,
-    })
-    expect(both.collected).toEqual(['kit-mcp'])
-    expect(() => testTiers(root, { env: { [SEALED_TESTS_ENV]: 'kit-aj' }, manifest: APP })).toThrow(
-      /TEST_SEALED_PACKAGES: no package kit-aj/
-    )
+  it('reads only TEST_KIT_PACKAGES: the pre-release name runs nothing', () => {
+    const old = testTiers(root, { env: { TEST_SEALED_PACKAGES: 'kit-ai' }, manifest: APP })
+    expect(old.collected).toEqual([])
+    expect(old.variable).toBeNull()
   })
 
   it("an app's installed plugin package is tiered like a kit package; its own plugin is not", () => {

@@ -28,7 +28,7 @@ The eval targets take hooks that run in the case's own tenant, `describeCases` t
 ## How to apply
 
 - Take the kit packages (`packages/kit-evals`).
-- An app that patched kit-evals to add these hooks or the `openai` entry: release the patch and use the options. Artifacts from the hooks land under `observed`, `inspected` and `evidence`; a judge that read a hook's keys from the top of `artifacts` reads them from there.
+- An app that edited kit-evals to add these hooks or the `openai` entry: put the kit's files back and use the options. Artifacts from the hooks land under `observed`, `inspected` and `evidence`; a judge that read a hook's keys from the top of `artifacts` reads them from there.
 - Take `apps/evals/scripts/eval.mjs` (`OPENAI_API_KEY` in the keys it reads) unless the app edited it; then add the key to `DEV_VARS_KEYS` and the `keyFor` table by hand.
 
 ## Conflicts to expect

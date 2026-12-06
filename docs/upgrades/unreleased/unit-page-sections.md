@@ -39,7 +39,7 @@ A unit puts a lazily-loaded section on its own page or another unit's through `U
 
 ## How to apply
 
-- Take the kit's `packages/kit-ui/`, `packages/kit-sdk/`, `packages/kit-tools/` (sealed) and `apps/web/src/plugins/api/ui.ts`.
+- Take the kit's `packages/kit-ui/`, `packages/kit-sdk/`, `packages/kit-tools/` and `apps/web/src/plugins/api/ui.ts`.
 - A domain whose UI `sections` fill another unit's slot: add `dependsOn: ['<host id>']` to its `defineDomainUi`, matching its `defineDomain`; without it the app stops at start.
 - A unit building its `sections` list in a const, a spread or a helper: write it inline as an array of object literals with literal slots.
 - In an app whose `apps/web/tests/config/units.test.ts` was changed: take the kit's "claim in a UI half no edge their server half lacks" case.

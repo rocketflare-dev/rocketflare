@@ -80,9 +80,9 @@ describe('the rules', () => {
     expect(classifyGuardPath('apps/web/migrations/meta/_journal.json').tier).toBe('generated')
     expect(classifyGuardPath('apps/web/src/plugins/server.ts').tier).toBe('generated')
     expect(classifyGuardPath('packages/kit-tools/release.json').tier).toBe('generated')
-    expect(classifyGuardPath('packages/kit-core/src/db/client.ts').tier).toBe('sealed')
+    expect(classifyGuardPath('packages/kit-core/src/db/client.ts').tier).toBe('package')
     expect(classifyGuardPath('packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs').tier).toBe(
-      'sealed'
+      'package'
     )
     expect(classifyGuardPath('apps/web/src/ui/pages/Home.tsx').tier).toBe('open')
     expect(classifyGuardPath('apps/web/src/shared/theme-tokens.css').tier).toBe('open')
@@ -106,7 +106,7 @@ describe('the rules', () => {
       'packages/plugin-orders/src/index.ts',
       'packages/plugin-orders/CLAUDE.md',
     ])
-      expect(classifyGuardPath(p).tier, p).toBe('sealed')
+      expect(classifyGuardPath(p).tier, p).toBe('package')
     expect(SEALED_PACKAGE_GLOBS).toEqual(['packages/kit-*/**', 'packages/plugin-*/**'])
   })
 

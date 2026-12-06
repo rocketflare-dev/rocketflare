@@ -34,9 +34,9 @@ apps/evals/
   baselines/<suite>.json              committed scores of a known-good run
   .evals/runs/<ts>-<sha>.json         every run's full report (git-ignored)
   tests/          the app's own unit tests (datasets, the compare script) — in the gate
-packages/kit-evals/                   the eval kit, sealed: targets (chat, agent, skill), judges, the
+packages/kit-evals/                   the eval kit: targets (chat, agent, skill), judges, the
                                       judge harness, datasets, scoring — import from '@rocketflare/kit-evals'
-  tests/evals/    its unit tests — in the gate, run by apps/evals (in an app, once it owns kit-evals)
+  tests/evals/    its unit tests — in the gate, run by apps/evals (in an app, with `TEST_KIT_PACKAGES=kit-evals`)
 ```
 
 It is its own workspace package because vitest-evals needs vitest 4 while `apps/web` is on vitest 5.

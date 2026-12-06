@@ -281,7 +281,7 @@ export function runChecks(options) {
   out.stage = stage
   pass(
     'release',
-    `${options.to} is ${release.commit.slice(0, 12)}: ${stage.files.length} files, every sealed package as its release.json lists`
+    `${options.to} is ${release.commit.slice(0, 12)}: ${stage.files.length} files, every kit package as its release.json lists`
   )
   const nvmrc = path.join(stage.dir, '.nvmrc')
   if (existsSync(nvmrc)) {

@@ -10,7 +10,6 @@ export interface RunInfo {
 }
 
 export const UNDO: string
-export const UNDO_TEST_DATABASE: string
 export const AUTHENTICATION: string
 export const RUNS_CODE_HEADING: string
 export const RUNS_CODE_INTRO: string
