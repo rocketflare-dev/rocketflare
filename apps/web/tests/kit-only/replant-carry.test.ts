@@ -53,10 +53,9 @@ beforeAll(async () => {
   const one = world.freshCopy()
   const two = world.freshCopy()
   const before = snapshot(one.copy.root)
-  for (const { copy, wt } of [one, two]) {
-    const r = world.planted(copy, wt, pnpmBin)
+  // Two copies, two worktrees, the kit only read: the plants are independent, so they run at once.
+  for (const r of await Promise.all([one, two].map(c => world.planted(c.copy, c.wt, pnpmBin))))
     if (r.code !== 0) throw new Error(r.out)
-  }
   a = { ...one, before, refs: refs(one.copy.root) }
   b = two
 })
