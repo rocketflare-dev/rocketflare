@@ -46,7 +46,7 @@ import {
 } from '../../packages/kit-tools/src/upgrade/upgrade-plan.mjs'
 import { itemId, pluginOf } from './classify.mjs'
 import { isEntry } from './common.mjs'
-import { commitOf, lsTree, readBlobs, tryGit } from './git-read.mjs'
+import { commitOf, lsTree, pathsDecisionsRemoved, readBlobs, tryGit } from './git-read.mjs'
 import { findProvenance, kitLayoutHome, resolvePin } from './inventory.mjs'
 import {
   CODE_FILE,
@@ -384,6 +384,9 @@ export async function planRewrite(options) {
     const before = JSON.parse(readFileSync(path.join(worktree, ITEMS_FILE), 'utf8'))
     for (const f of before.files ?? []) if (f.carried) carriedBefore.add(f.path)
   } catch {}
+  // A path an earlier run carried, or a closed decision deleted or moved, that is gone from the
+  // worktree now stays gone: what is at HEAD is the replant's, the 0.x snapshot only its source.
+  const removedByDecision = pathsDecisionsRemoved(worktree)
   const files = []
   const items = []
   const writes = new Map()
@@ -405,6 +408,11 @@ export async function planRewrite(options) {
       }
       const abs = path.join(worktree, f.to)
       const present = existsSync(abs)
+      if (f.carried && !present && (carriedBefore.has(f.to) || removedByDecision.has(f.to))) {
+        record.status = 'removed'
+        record.reason = 'a closed decision deleted or moved it since the rewrite carried it'
+        continue
+      }
       // 1.0's own file at an own file's place: never overwritten. A file an earlier run carried
       // there is the copy's, and is rewritten in place.
       if (f.carried && present && kitTarget.has(f.to) && !carriedBefore.has(f.to)) {
@@ -615,6 +623,9 @@ export function renderPlan(plan, { applied = false } = {}) {
   }
   const refused = plan.files.filter(f => f.status === 'refused')
   for (const f of refused) out.push(`  ! ${f.path}: ${f.reason}`)
+  for (const f of plan.files.filter(x => x.status === 'removed')) {
+    out.push(`  x ${f.path}: ${f.reason}, left out`)
+  }
   for (const f of plan.files.filter(x => x.status === 'edited')) {
     out.push(`  = ${f.path}: edited since the last run, left as it is`)
   }

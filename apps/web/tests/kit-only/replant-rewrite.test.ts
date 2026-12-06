@@ -25,6 +25,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { parseSync } from 'oxc-parser'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { lsTree } from '../../../../scripts/replant/git-read.mjs'
 import {
   chooseEntry,
   directCounts,
@@ -41,6 +42,7 @@ import {
   reversalFor,
   reverseNames,
 } from '../../../../scripts/replant/rewrite-lib.mjs'
+import { judgeWrites } from '../../../../scripts/replant/sort-context.mjs'
 import {
   checkoutState,
   commitTree,
@@ -612,6 +614,61 @@ describe('safety', () => {
     )
     expect(third.written).toEqual([])
     expect(read('apps/web/tests/api/guard.test.ts')).toBe(fixed)
+  })
+
+  it('a later --also run rewrites the file from the worktree and never writes back what a closed decision deleted or moved', async () => {
+    git(WORKTREE, 'add', '-A')
+    git(WORKTREE, 'commit', '-q', '-m', 'The rewrite\n\nReplant-Item: phase:rewrite')
+    const gone = 'apps/web/src/ivy/api/services/billing.ts'
+    const moved = 'apps/web/src/ivy/api/services/stream.ts'
+    git(WORKTREE, 'rm', '-q', gone)
+    git(WORKTREE, 'mv', moved, 'apps/web/src/ivy/stream.ts')
+    git(WORKTREE, 'commit', '-q', '-m', 'Two decisions\n\nReplant-Item: edited-0000000001')
+    // A deletion made in the open, before any commit, by the rewrite's own record alone.
+    const open = 'apps/web/src/ivy/api/services/queue-admin.ts'
+    rmSync(path.join(WORKTREE, open))
+    const scaffold = 'apps/web/src/ui/App.tsx'
+    writeFileSync(
+      path.join(WORKTREE, scaffold),
+      "import { sendMail } from '@/api/services/mailbox'\n\nexport const App = () => sendMail\n"
+    )
+    const later = await planRewrite({
+      worktree: WORKTREE,
+      kitDir: KIT,
+      from: 'main',
+      also: [scaffold],
+      apply: true,
+      cache: false,
+      layout: (p: string) => LAYOUT[p] ?? null,
+    })
+    for (const p of [gone, moved, open]) {
+      expect(existsSync(path.join(WORKTREE, p)), p).toBe(false)
+      expect(later.files.find(f => f.path === p)?.status, p).toBe('removed')
+    }
+    expect(read(scaffold)).toContain("from '@rocketflare/kit-core/email/mailbox'")
+    expect(later.written).toEqual([scaffold])
+    // The history alone holds a committed decision, the rewrite's record gone.
+    rmSync(path.join(WORKTREE, '.upgrade/replant-1.0.0/rewrite.json'))
+    const fromHistory = await planRewrite({
+      worktree: WORKTREE,
+      kitDir: KIT,
+      from: 'main',
+      cache: false,
+      layout: (p: string) => LAYOUT[p] ?? null,
+    })
+    expect(fromHistory.files.find(f => f.path === gone)?.status).toBe('removed')
+    expect(fromHistory.files.find(f => f.path === moved)?.status).toBe('removed')
+    // The guidance and tests steps write from their own plans: the same rule holds for them.
+    const trees = { plantTree: lsTree(WORKTREE, 'HEAD~2'), headTree: lsTree(WORKTREE, 'HEAD') }
+    const judged = judgeWrites(
+      WORKTREE,
+      [
+        { path: gone, content: 'x', from: [] },
+        { path: 'apps/web/src/ivy/new.ts', content: 'x', from: [] },
+      ],
+      trees
+    )
+    expect(judged.map(w => w.action)).toEqual(['removed', 'write'])
   })
 
   it("leaves the copy's checkout, the kit and everything outside the worktree as they were", () => {
