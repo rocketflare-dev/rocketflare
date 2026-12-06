@@ -3212,8 +3212,9 @@ refusal.
 | Database | a migration file written by `drizzle-kit generate` when a table changed (never a database); SQL supplements run at the next `db:migrate` (§4) |
 | `.rocketflare.json` | only `kit`, `history` and the keys the release owns; the app's keys are never taken from the release. The retired keys (`ownership`, `overrides`, `neverPort`, `manual`, with their `$` notes) are removed |
 
-The unit lists and the app's guidance (`CLAUDE.md`, `.claude/rules/app/`, `docs/app/`) are never
-written. A kit guidance file (`KIT.md`, `.claude/rules/kit/`, an `rf-*` skill, a kit document) is
+The app's assembly (`src/kit.ts`), the unit lists and the app's guidance (`CLAUDE.md`,
+`.claude/rules/app/`, `docs/app/`) are never written: a kit change to one is a diff in the report,
+even while the app has not changed it. A kit guidance file (`KIT.md`, `.claude/rules/kit/`, an `rf-*` skill, a kit document) is
 scaffold like any other: replaced while the app has not changed it, left alone with the diff
 otherwise.
 
