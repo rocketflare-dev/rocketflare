@@ -18,7 +18,7 @@ that implements the endpoints below can deploy a kit app.
 start ──► (approval) ──► build ──► upload ──► migrate ──► activate ──► finish (always)
   ticket    pending→        wrangler   deployer checks    pnpm db:migrate:ci   version    credentials
   opened    approved        --dry-run  the build, stores  with migratorUrl     goes live  revoked,
-                            + build:ui an undeployed                                      ticket closed
+                            + build    an undeployed                                      ticket closed
                                        version, THEN
                                        issues migratorUrl
 ```
@@ -178,7 +178,7 @@ byte-identical under either toml, and every binding and var reaches the deployer
 |---|---|
 | `staging` | after the dry run, `node packages/kit-tools/bin/bundle.mjs pack` → `apps/web/dist/launch-bundle-<tag>.tgz`; uploads it as the `launch-bundle` workflow artifact once `activate` succeeded |
 | `release-bundle` | `contents: write`, no install: `node packages/kit-tools/bin/bundle.mjs attach` verifies the bundle against the checkout and attaches it to the tag's release — creating a **draft** when there is none — then `node packages/kit-tools/bin/bundle.mjs prune` deletes old unpromoted bundle drafts. Never fails the run (staging is already live): a failed attach is a warning and a summary line, and production builds from the tag |
-| `production` | `node packages/kit-tools/bin/bundle.mjs fetch`: the published release's asset → verify → unpack into `dist/deploy` and `dist/ui`, then skip `build:ui` and the dry run (`source=bundle`). No release or no asset → `source=build`, today's build. Rollback (`workflow_dispatch environment=production` at a tag) takes the same path |
+| `production` | `node packages/kit-tools/bin/bundle.mjs fetch`: the published release's asset → verify → unpack into `dist/deploy` and `dist/ui`, then skip the build and the dry run (`source=bundle`). No release or no asset → `source=build`, today's build. Rollback (`workflow_dispatch environment=production` at a tag) takes the same path |
 
 **The asset** `launch-bundle-<tag>.tgz` (ustar + gzip, entries sorted, mtime 0, mode 0644 — the
 same inputs give the same bytes):

@@ -149,7 +149,7 @@ This is done **once per Rocketflare deployment**, by whoever runs the deployment
    *Accounts in any organizational directory* (multi-tenant). Use a name customers will recognise;
    they see it on the consent screen.
 2. **Redirect URI** (Web): `<APP_URL>/api/hooks/connectors/m365/callback`, one per environment.
-   For local development add `http://localhost:3001/api/hooks/connectors/m365/callback`.
+   For local development add `http://localhost:3000/api/hooks/connectors/m365/callback`.
 3. **Credential.**
    - *Phase 1:* a client secret (at most 24 months) in `M365_CLIENT_ID` / `M365_CLIENT_SECRET` via
      `pnpm provision secrets <env>`. Diary the expiry.

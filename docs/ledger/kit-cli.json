@@ -48,7 +48,7 @@
     "kit-cli/./config#CliConfig": { "kind": "type", "tier": "public", "hash": "9ff0fc059376", "refs": [] },
     "kit-cli/./config#ConfigKey": { "kind": "type", "tier": "public", "hash": "a9677a3a2e99", "refs": ["CONFIG_KEYS"] },
     "kit-cli/./config#ConfigStore": { "kind": "interface", "tier": "public", "hash": "44e783f06eb9", "refs": ["CliConfig","CliNames","ResolvedConfig"] },
-    "kit-cli/./config#DEFAULT_SERVER_URL": { "kind": "const", "tier": "public", "hash": "d3d0bd9df65e", "refs": [] },
+    "kit-cli/./config#DEFAULT_SERVER_URL": { "kind": "const", "tier": "public", "hash": "d152d555dd06", "refs": [] },
     "kit-cli/./config#Env": { "kind": "type", "tier": "public", "hash": "7ab74096b8cd", "refs": [] },
     "kit-cli/./config#ResolvedConfig": { "kind": "interface", "tier": "public", "hash": "047f54a0e20c", "refs": ["CliConfig"] },
     "kit-cli/./config#createConfigStore": { "kind": "function", "tier": "public", "hash": "72b62f08fa24", "refs": ["CliNames","ConfigStore","Env"] },

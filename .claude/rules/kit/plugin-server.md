@@ -27,8 +27,8 @@ Paths below are under `apps/web/src/`.
 - **A feature flag gates the MOUNT, not each route** — `requireFeature('<id>')` as the third element
   (404 `feature_disabled`); never `access Feature:<id>` (global admins' `manage all` passes it).
 - **A prefix outside `/api`** goes in `apiPrefixes` (else the SPA catch-all answers `index.html`)
-  and needs `[assets] run_worker_first` in BOTH tomls (provision writes it) and a Vite dev-proxy
-  entry, which every `apiPrefixes` entry gets from the `dev` reader without a word.
+  and needs `[assets] run_worker_first` in BOTH tomls (provision writes it); in development the
+  Worker runs inside Vite, so the same entry routes it there with nothing to proxy.
 - **Unauthenticated routes live under `/api/hooks/<id>` and nowhere else** (`publicMounts`; no
   session, no gate). The handler (`const ctx: PublicCtx = publicCtx(c)`, no tenant) PROVES the
   caller — `verifyState` over a token it minted with `signState`, a stored per-subscription secret,

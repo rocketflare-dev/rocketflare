@@ -134,9 +134,9 @@ kit-sdk forms.
   tables.
 - **It edits no toml, no `package.json` and never `src/worker.ts`.** Bindings, crons, `[vars]` and
   dependencies are declared in `plugin.json`; `pnpm provision cloudflare <env>` writes BOTH tomls
-  (`.claude/rules/kit/cloudflare.md`). What it needs from the dev server and the build (a Vite dev
-  proxy, an alias, a site-host catch-all, a watcher or a build step of its own) is its manifest's
-  `dev` block, which the kit reads at start-up — it never edits a kit file, and `coreEdits` is
+  (`.claude/rules/kit/cloudflare.md`). What it needs from the dev server and the build (an alias,
+  a watcher or a build step of its own; its routes are its `apiPrefixes`, nothing is proxied) is
+  its manifest's `dev` block, which the kit reads at start-up — it never edits a kit file, and `coreEdits` is
   refused (`docs/CONCEPTS.md` §16). A DO / Workflow class is re-exported (nothing else) from
   `src/plugins/<id>/worker-exports.ts` and named in `workerExports`.
 - **It never renames anything across releases** — expand/contract only; drizzle-kit's rename prompt
