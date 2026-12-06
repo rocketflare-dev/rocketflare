@@ -36,8 +36,8 @@ zod contracts (`packages/shared`). `AGENTS.md` symlinks to `CLAUDE.md`, which im
 > `/rf-upgrade` takes a later 1.x release (`pnpm kit:upgrade`: a plan, then `--apply`; it merges
 > package files three ways and holds one that conflicts, never merges scaffold; its plan lists
 > first the hooks, workflows and scripts it replaces, which run on their own: read them before
-> `--apply`). A 0.x app does not upgrade to 1.0: it replants (not shipped yet,
-> §13.8). **In the kit repository only** (`.rocketflare.json`
+> `--apply`). A 0.x app does not upgrade to 1.0: it replants, run from a kit
+> checkout at 1.0, never in the app (§13.8). **In the kit repository only** (`.rocketflare.json`
 > `app` is null): a behaviour change adds a porting-note fragment, `docs/upgrades/unreleased/<slug>.md`,
 > in the same commit — `kit.yml` fails without one — and `pnpm kit:release <version>` cuts the release. **In an
 > app** neither exists (the rename removes them): never write a kit porting note; release by bumping
@@ -129,9 +129,8 @@ apps/web/          @rocketflare/web, the app's scaffold — wrangler*.toml, work
 │  src/app.ts      the app's own domains (+ app-ui.ts, app-schema.ts)
 │  src/<domain>/   an app domain: index.ts (defineDomain), server/, ui/, db/, public.ts — e.g.
 │                  example-hr/, example-sales/ (§20); src/units/ merges plugins + domains
-│  src/plugins/    the plugin seam: api/ (what a plugin imports), the server/ui/schema/worker-exports
-│                  barrels (one line per installed plugin), each plugin's tree (`example-feature/`
-│                  vendored as the reference one; `analytics/` once you opt in to it)
+│  src/plugins/    the plugin seam: the server/ui/schema/worker-exports barrels (one line per
+│                  installed plugin) and each plugin's scaffold (`example-feature/`, the reference)
 apps/cli/          @rocketflare/cli — src/cli.ts (assembles kit-cli's commands), app.ts (domains'
                    commands), plugins/ (CLI_PLUGINS barrel + each plugin's commands)
 apps/evals/        @rocketflare/evals — the app's eval suites/, datasets/*.jsonl, baselines/ over
@@ -150,6 +149,7 @@ packages/kit-*/    the kit's code: each package's README.md says what it holds a
 │                  verify, upgrade, plugin, examples, provision…; release.json, the manifest
 │  kit-testkit     the test kit (`@testkit/*`): integration and unit harnesses, public fixtures
 │  kit-evals       the eval kit: targets, judges, scoring
+packages/plugin-*/ each plugin's package: its engine, plugin.json, scaffold/ (apps/web/src/plugins/KIT.md)
 packages/shared/   @rocketflare/shared — the app's contracts: units.ts, app.ts, contracts.ts, each domain's
                    and plugin's contracts, and a stub per public kit-contracts module (CLAUDE.md)
 .rocketflare.json  the kit release, the app's names, surfaces, guidance owners
@@ -172,9 +172,8 @@ testkit, evals.
 sides, which a mirror cannot give. A fifth dependency needs the same written justification, and
 `apps/web/tests/config/shared-imports.test.ts` enforces the list.
 
-**`apps/cli`.** `login` opens `GET /auth/cli?redirect_uri=http://127.0.0.1:<port>/callback`; the server
-mints a tenant API key `cli:<host>` → `?key=&tenant_id=&tenant_name=`; stored `0600` in
-`~/.rocketflare/config.json` (`ROCKETFLARE_API_KEY`/`ROCKETFLARE_URL` for CI). Also `logout|whoami|status|config`,
+**`apps/cli`.** `login` (browser → a tenant API key in `~/.rocketflare/config.json`;
+`ROCKETFLARE_API_KEY`/`ROCKETFLARE_URL` for CI), `logout|whoami|status|config`,
 `members|keys|activity list --json`, `agents run <key> --input|--batch`, `agents inspect <runId>` (the run timeline), `agents inventory` (tiers, egress, trifecta), `agents audit export|list` (the audit record, admin+), `docs list|search|ingest|retry`, `facts review|confirm|reject|prefer` (`.claude/rules/kit/cli.md`)
 
 ## Config model
@@ -245,7 +244,8 @@ files: run the command it names. UI work passes `pnpm design:lint`.
 ## Non-Negotiables
 
 - **Gate**: `pnpm gate` (verify → lint → typecheck → test → build) passes before every commit — the same
-  command a copy's CI job runs
+  command a copy's CI job runs. It is the judge: a check run any gentler (Biome without
+  `--error-on-warnings`, one package's typecheck) passes what it fails
 - **Driver seam**: app code is driver-agnostic; `packages/kit-core/src/db/client.ts` is the only
   place `postgres` and `neon` differ, the guard in `driver-results.test.ts` bans the rest, and
   `tests/driver/` proves it under both drivers and is never skipped per driver
@@ -264,9 +264,11 @@ files: run the command it names. UI work passes `pnpm design:lint`.
   `apps/web/wrangler{,.staging}.toml`; account-scoped names differ (parity test)
 - **Secrets** never in a toml, git or a response (`hasCredential`); `.dev.vars` comments hold no other
   credentials; the CLI never prints a full key; `gitleaks` in CI
-- **No `process.env` / Node-only APIs in `apps/web/src/` or the server packages `packages/kit-*`**
-  (`pg`, `ws`, `node:fs`…); `apps/web/tests/config/node-apis.test.ts` holds it (a type check cannot:
-  pino's and undici's types pull in `@types/node`)
+- **No `process.env` / Node-only APIs in `apps/web/src/` or a package's `src/`** (the server
+  `packages/kit-*`, every `packages/plugin-*`; `pg`, `ws`, `node:fs`…);
+  `apps/web/tests/config/node-apis.test.ts` holds it (a type check cannot: pino's and undici's
+  types pull in `@types/node`). A plugin's Node-only script goes in `packages/plugin-<id>/scripts/`,
+  which its tsconfig (`src/**`) does not typecheck
 - **Release = root version**: git tag == root `package.json` `version` (ships web + cli)
 - **Docs in sync**: a behaviour change updates the docs that describe it in the same PR — in the kit
   CONCEPTS / SETUP / DEPLOY / `KIT.md` / rules, in an app its own (`docs/app/`, its `CLAUDE.md`

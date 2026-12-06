@@ -28,8 +28,7 @@ APP's side, and the stubs.
   `REALTIME_INVALIDATIONS`, `invalidationsFor`…); their closed types are `…From<typeof
   CONTRACT_UNITS>`, so `JobType` here and the registered `JobType` in
   `@rocketflare/kit-contracts/registry/jobs` are one type. They hold no logic: every builder,
-  generic schema and registered type is in kit-contracts' `registry/`. `ai/agent-timeline.ts` and
-  the two barrels (`index.ts`, `ai/index.ts`) only re-export.
+  generic schema and registered type is in kit-contracts' `registry/`.
 - **Plugins' and domains' contracts.** `plugins/index.ts` is the `SHARED_PLUGINS` barrel (one line
   per installed plugin, written by `pnpm plugin add`); `plugins/<id>/index.ts` is a plugin's ONE
   published shared surface (nothing outside the plugin imports a deeper path;
@@ -74,8 +73,7 @@ APP's side, and the stubs.
   (`FeatureDefinition`, `JobVariant`, the `…BaseSchema`s). `shared-imports.test.ts` checks plugin
   trees, domain trees and the example-agents unit.
 - **Only the app side reaches the unit lists.** `units.ts`, `app.ts`, `contracts.ts`, the
-  composers, `ai/agent-timeline.ts`, `ai/example-agents.ts` and the barrels are the app's; nothing
+  composers, `ai/agent-timeline.ts`, `ai/example-agents.ts` and `plugins/index.ts` are the app's; nothing
   else imports them, type-only included (`shared-imports.test.ts`).
-- `index.ts` and `ai/index.ts` re-export every public module by name, never `export *`: a name
-  joins them when it is exported to callers. Server code and UI import a subpath
-  (`@rocketflare/shared/<module>`), never the barrel, so a bundle carries only what it reads.
+- There is no root barrel: import a subpath (`@rocketflare/shared/<module>`), so a bundle carries
+  only what it reads.
