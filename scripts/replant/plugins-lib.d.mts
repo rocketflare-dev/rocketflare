@@ -21,12 +21,18 @@ export function barrelEdits(options: {
 export function surfaceRecord<S extends object>(surface: S, origin: string): S
 export function releaseTagsOf(tags: readonly string[], id: string): { tag: string; version: string }[]
 export function compareVersion(a: string, b: string): number
-export function packageMajor(options: {
+export function packageRelease(options: {
   id: string
-  installed: string | null
   tags: readonly string[]
-  shapeAt: (tag: string) => { package: boolean; tree: boolean }
-}): { tag: string; version: string; command: string } | null
+  kit: string
+  shapeAt: (tag: string) => { package: boolean; tree: boolean; range?: string | null }
+}): { tag: string; version: string; range: string } | { problem: string }
+export function divergence(
+  files: readonly {
+    plugin?: { status?: string }
+    edit?: { added?: number; removed?: number }
+  }[]
+): { files: number; edited: number; added: number; lines: number }
 export function probeStatements(
   sql: string,
   tables: ReadonlyMap<string, readonly string[]>

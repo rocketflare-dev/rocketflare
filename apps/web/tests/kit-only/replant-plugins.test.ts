@@ -2,12 +2,16 @@
  * The replant's plugin step (`node scripts/replant.mjs plugins`) on git fixtures built in a
  * temporary directory: the replant kit (`fixtures/replant-kit.ts`) given a 0.51 release with the
  * plugin barrels and the kit's reference plugin as a tree, and a 1.0 release where that plugin is a
- * package; a fixture plugin repository whose two plugins are released as trees (and one, later, as
- * a package); a copy of 0.51 that removed the reference plugin, installed both published plugins
- * (one edited) and wrote one of its own across the three trees. Then `plant`, `carry`, `rewrite`
- * and `plugins --apply`: each plugin's files once, at the bytes asserted exactly; the barrels; the
- * records; the items exactly; the unit boundary checks; a second run writes and commits nothing;
- * the copy's checkout is byte-for-byte untouched.
+ * package and whose plugin command is a stub that records how it is run; a fixture plugin
+ * repository whose three plugins are released as trees at 1.0.0 and as packages at 2.0.0 (two for
+ * kit 1.x, one for kit 2 only); a copy of 0.51 that removed the reference plugin, installed the
+ * three published plugins (one edited a little, one rewritten) and wrote one of its own across the
+ * three trees. Then `plant`, `carry`, `rewrite` and `plugins --apply`: each published plugin that
+ * has a package release for 1.0 installed by `plugin add` from its clone, the copy's edits to it
+ * items to re-make on the package; the app's own carried as a tree and handed to `plugin convert`;
+ * the one with no package for 1.0 not carried, an item naming the ways out, until the agent's
+ * `--own` carries it as the app's own; the records; the items exactly; a second run writes and
+ * commits nothing; the copy's checkout is byte-for-byte untouched.
  *
  * Nothing here reads the live tree's plugins, guidance or tests: every text is written by the test,
  * so a host with other plugins installed runs it the same. The workbench's own modules are used as
@@ -20,17 +24,15 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
-  readUnits,
-  unitFindings,
-} from '../../../../packages/kit-tools/src/plugins/internal/units.mjs'
-import {
-  applyReplacements,
-  deriveNames,
-} from '../../../../packages/kit-tools/src/setup/internal/rename-lib.mjs'
-import { pluginOrigin, remoteKeysOf, repoKey } from '../../../../scripts/replant/classify.mjs'
+  itemId,
+  pluginOrigin,
+  remoteKeysOf,
+  repoKey,
+} from '../../../../scripts/replant/classify.mjs'
 import {
   checkByPlugin,
-  packageMajor,
+  divergence,
+  packageRelease,
   probeStatements,
   unrecordedPluginDirs,
 } from '../../../../scripts/replant/plugins-lib.mjs'
@@ -122,6 +124,41 @@ const pathsOf = (id: string) => [
   `docs/plugins/${id}/**`,
 ]
 
+/**
+ * 1.0's plugin command, a stub: it records every run (`REPLANT_PLUGIN_LOG`), `add <dir>@<tag>`
+ * copies the release's folder to `packages/plugin-<id>/` and records its surface, `convert <id>`
+ * writes the package's manifest and leaves one item for the author (exit 3), `check` passes.
+ */
+const PLUGIN_STUB = `import { execFileSync } from 'node:child_process'
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import path from 'node:path'
+const args = process.argv.slice(2)
+if (process.env.REPLANT_PLUGIN_LOG) appendFileSync(process.env.REPLANT_PLUGIN_LOG, JSON.stringify(args) + '\\n')
+const m = JSON.parse(readFileSync('.rocketflare.json', 'utf8'))
+const save = () => writeFileSync('.rocketflare.json', JSON.stringify(m, null, 2) + '\\n')
+const put = (rel, bytes) => { mkdirSync(path.dirname(rel), { recursive: true }); writeFileSync(rel, bytes) }
+if (args[0] === 'add') {
+  const at = args[1].lastIndexOf('@')
+  const dir = args[1].slice(0, at)
+  const tag = args[1].slice(at + 1)
+  const sub = args.includes('--subdir') ? args[args.indexOf('--subdir') + 1] : ''
+  const show = f => execFileSync('git', ['show', tag + ':' + f], { cwd: dir })
+  const pj = JSON.parse(show((sub ? sub + '/' : '') + 'plugin.json').toString())
+  const files = execFileSync('git', ['ls-tree', '-r', '--name-only', tag, '--', sub || '.'], { cwd: dir, encoding: 'utf8' }).split('\\n').filter(Boolean)
+  for (const f of files) put('packages/plugin-' + pj.id + '/' + (sub ? f.slice(sub.length + 1) : f), show(f))
+  m.surfaces.push({ id: pj.id, kind: 'plugin', anchor: 'packages/plugin-' + pj.id + '/plugin.json', package: '@rocketflare/plugin-' + pj.id, paths: ['packages/plugin-' + pj.id + '/**'], source: { repo: dir, subdir: sub, version: pj.version }, kit: pj.kit })
+  save()
+  console.log('installed ' + pj.id + ' ' + pj.version)
+} else if (args[0] === 'convert') {
+  const id = args[1]
+  put('packages/plugin-' + id + '/plugin.json', JSON.stringify({ id, version: '1.0.0', kit: '>=1.0.0 <2' }) + '\\n')
+  console.log(JSON.stringify({ id, dir: 'packages/plugin-' + id, left: [{ file: 'apps/web/src/plugins/' + id + '/index.ts', to: 'packages/plugin-' + id + '/src/index.ts', kind: 'host-import', line: 1, specifier: '@/db', detail: 'a host module' }] }))
+  process.exit(3)
+} else if (args[0] === 'check') {
+  console.log(JSON.stringify({ ok: true, failures: [], warnings: [] }))
+} else process.exit(2)
+`
+
 // ---- the kit's reference plugin: a tree at 0.51, a package in 1.0 -----------------------------
 
 const EXAMPLE_OLD = pluginFiles('example-feature')
@@ -161,6 +198,7 @@ const OLD = {
 }
 const NEXT: Record<string, string | null> = {
   ...BARRELS('next'),
+  'packages/kit-tools/bin/plugin.mjs': PLUGIN_STUB,
   ...Object.fromEntries(Object.keys(EXAMPLE_OLD).map(p => [p, null])),
   ...EXAMPLE_NEXT,
 }
@@ -168,15 +206,25 @@ const NEXT: Record<string, string | null> = {
 // ---- the copy -------------------------------------------------------------------------------
 
 const TASKS_EDIT = 'export const tasksLimit = 10\n'
+const PUBLISHED = ['glossary', 'tasks', 'wiki']
+/** Each 2.0.0 package's `kit` range: wiki's is for a later kit, so no release of it fits 1.0. */
+const RANGES: Record<string, string> = {
+  glossary: '>=1.0.0 <2',
+  tasks: '>=1.0.0 <2',
+  wiki: '>=2.0.0 <3',
+}
 
-/** The fixture plugin repository: glossary and tasks released as trees, glossary later a package. */
+/**
+ * The fixture plugin repository: glossary, tasks and wiki released as trees at 1.0.0, then each
+ * as a plugin package at 2.0.0 (`plugin.json` and `package.json`, its code under `src/`).
+ */
 function pluginRepo(): { dir: string; commits: Record<string, string> } {
   const dir = mkdtempSync(path.join(tmpdir(), 'rf-rpplugins-'))
   const run = (...args: string[]) => git(dir, ...args)
   run('init', '-q')
   run('remote', 'add', 'origin', PLUGINS_URL)
   const commits: Record<string, string> = {}
-  for (const id of ['glossary', 'tasks']) {
+  for (const id of PUBLISHED) {
     const root = `plugins/${id}`
     const files = {
       ...Object.fromEntries(Object.entries(pluginFiles(id)).map(([p, t]) => [`${root}/${p}`, t])),
@@ -188,13 +236,29 @@ function pluginRepo(): { dir: string; commits: Record<string, string> } {
     run('tag', `${id}-v1.0.0`)
     commits[id] = run('rev-parse', 'HEAD')
   }
-  // glossary 2.0.0: a plugin package (`plugin.json` and `package.json`, no tree manifest).
-  rmSync(path.join(dir, 'plugins/glossary/rocketflare-plugin.json'))
-  write(dir, 'plugins/glossary/plugin.json', '{ "id": "glossary" }\n')
-  write(dir, 'plugins/glossary/package.json', '{ "name": "@rocketflare/plugin-glossary" }\n')
-  run('add', '-A')
-  run('commit', '-q', '-m', 'glossary 2.0.0, a package')
-  run('tag', 'glossary-v2.0.0')
+  for (const id of PUBLISHED) {
+    rmSync(path.join(dir, `plugins/${id}`), { recursive: true, force: true })
+    const c = camel(id)
+    write(
+      dir,
+      `plugins/${id}/plugin.json`,
+      `${JSON.stringify({ id, version: '2.0.0', kit: RANGES[id] })}\n`
+    )
+    write(
+      dir,
+      `plugins/${id}/package.json`,
+      `{ "name": "@rocketflare/plugin-${id}", "version": "2.0.0" }\n`
+    )
+    write(dir, `plugins/${id}/src/index.ts`, `export const ${c}Server = { id: '${id}' }\n`)
+    write(
+      dir,
+      `plugins/${id}/src/contracts/index.ts`,
+      `export const ${c}Shared = { id: '${id}' }\n`
+    )
+    run('add', '-A')
+    run('commit', '-q', '-m', `${id} 2.0.0, a package`)
+    run('tag', `${id}-v2.0.0`)
+  }
   return { dir, commits }
 }
 
@@ -206,9 +270,6 @@ function write(root: string, rel: string, text: string) {
 
 const tiny = (text: string) =>
   text.replaceAll('Rocketflare', 'Acme Desk').replaceAll('rocketflare', SLUG)
-/** 1.0's names for the copy, as its plugin command writes a release in them. */
-const NAMES = deriveNames(SLUG, 'Acme Desk')
-const in10 = (text: string) => applyReplacements(text, NAMES).text
 
 const surfaceOf = (id: string, source: object, extra: object = {}) => ({
   id,
@@ -231,8 +292,11 @@ let before = ''
 let planned = ''
 let planOut = ''
 let applyOut = ''
-let copyPluginFiles: string[] = []
+let ownOut = ''
+let afterFirst = ''
 let pnpmBin = ''
+let logFile = ''
+const WIKI_REWRITE = 'export const wikiServer = { pages: 1, rewrittenByTheApp: true }\n'
 
 beforeAll(() => {
   world = replantWorld({
@@ -247,13 +311,17 @@ beforeAll(() => {
   git(copyRoot, 'remote', 'add', 'origin', APP_URL)
   // (d) the reference plugin removed.
   for (const p of Object.keys(EXAMPLE_OLD)) copy.write(p, null)
-  // (b) glossary as released, (c) tasks with one edited file: both in the app's 0.x names.
-  for (const id of ['glossary', 'tasks'])
+  // (b) glossary as released, (c) tasks with one edited file and one added, (e) wiki rewritten:
+  // all in the app's 0.x names.
+  for (const id of PUBLISHED)
     for (const [p, t] of Object.entries(pluginFiles(id))) copy.write(p, tiny(t))
   copy.write(
     'apps/web/src/plugins/tasks/index.ts',
     `${tiny(pluginFiles('tasks')['apps/web/src/plugins/tasks/index.ts'])}\n${TASKS_EDIT}`
   )
+  copy.write('apps/web/src/plugins/tasks/extra.ts', 'export const tasksExtra = 1\n')
+  copy.write('apps/web/src/plugins/wiki/index.ts', WIKI_REWRITE)
+  copy.write('apps/web/src/plugins/wiki/ui/index.ts', 'export const wikiUi = { app: true }\n')
   // (a) the app's own plugin, across the three trees, written in the app's names.
   for (const [p, t] of Object.entries(pluginFiles('notes'))) copy.write(p, tiny(t))
   // The barrels name all three, as 0.51's `plugin add` left them.
@@ -266,7 +334,7 @@ beforeAll(() => {
   }
   for (const [file, line] of Object.entries(lines)) {
     const text = readFileSync(path.join(copyRoot, file), 'utf8')
-    copy.write(file, `${['glossary', 'notes', 'tasks'].map(line).join('\n')}\n${text}`)
+    copy.write(file, `${['glossary', 'notes', 'tasks', 'wiki'].map(line).join('\n')}\n${text}`)
   }
   const m = JSON.parse(readFileSync(path.join(copyRoot, '.rocketflare.json'), 'utf8'))
   m.surfaces = [
@@ -283,15 +351,17 @@ beforeAll(() => {
       version: '1.0.0',
       commit: plugins.commits.tasks,
     }),
+    surfaceOf('wiki', {
+      repo: PLUGINS_URL,
+      subdir: 'plugins/wiki',
+      version: '1.0.0',
+      commit: plugins.commits.wiki,
+    }),
     // 0.51 recorded an app's own plugin as any other: its repository (the app's) and a commit.
     surfaceOf('notes', { repo: APP_URL, subdir: '', version: '0.1.0', commit: '0'.repeat(40) }),
   ]
   copy.write('.rocketflare.json', `${JSON.stringify(m, null, 2)}\n`)
   copy.commit('the plugins')
-  copyPluginFiles = git(copyRoot, 'ls-files')
-    .split('\n')
-    .filter(p => /\/(glossary|tasks|notes)\//.test(p))
-    .sort()
 
   pnpmBin = fakePnpm()
   const p = replant(
@@ -310,10 +380,20 @@ beforeAll(() => {
   }
   before = snapshot(copyRoot)
   planned = git(wt, 'rev-parse', 'HEAD')
-  planOut = replant(['plugins', wt, '--plugin-source', plugins.dir]).out
-  const a = replant(['plugins', wt, '--apply', '--plugin-source', plugins.dir])
+  logFile = path.join(pnpmBin, 'plugin-runs.log')
+  const env = { REPLANT_PLUGIN_LOG: logFile }
+  planOut = replant(['plugins', wt, '--plugin-source', plugins.dir], env).out
+  const a = replant(['plugins', wt, '--apply', '--plugin-source', plugins.dir], env)
   applyOut = a.out
   if (a.code !== 0) throw new Error(a.out)
+  afterFirst = git(wt, 'rev-parse', 'HEAD')
+  // The agent judges wiki diverged: the app's own plugin, not the published package.
+  const o = replant(
+    ['plugins', wt, '--apply', '--plugin-source', plugins.dir, '--own', 'wiki'],
+    env
+  )
+  ownOut = o.out
+  if (o.code !== 0) throw new Error(o.out)
 }, 120_000)
 
 afterAll(() => {
@@ -325,89 +405,136 @@ afterAll(() => {
 const read = (rel: string) => readFileSync(path.join(wt, rel), 'utf8')
 const state = () => JSON.parse(readFileSync(statePathOf(wt, '1.0.0'), 'utf8'))
 
+const runs = () =>
+  readFileSync(logFile, 'utf8')
+    .split('\n')
+    .filter(Boolean)
+    .map(l => JSON.parse(l) as string[])
+const phases = (from: string, to = 'HEAD') =>
+  git(wt, 'log', '--format=%(trailers:key=Replant-Phase,valueonly)', `${from}..${to}`)
+    .split('\n')
+    .filter(Boolean)
+    .reverse()
+
 describe('replant plugins', () => {
-  it('as a plan lists each plugin and writes nothing', () => {
-    expect(planOut).toContain('• glossary (external): ')
-    expect(planOut).toContain('• tasks (external): ')
-    expect(planOut).toContain('• notes (app): ')
+  it('as a plan says how each is carried and writes nothing', () => {
+    expect(planOut).toContain('• glossary (external): the published package 2.0.0, by `plugin add`')
+    expect(planOut).toContain('• tasks (external): the published package 2.0.0, by `plugin add`')
+    expect(planOut).toContain('• wiki (external): NOT carried (an item says why)')
+    expect(planOut).toContain(
+      'no package release of wiki admits kit 1.0.0 (the newest, 2.0.0, declares "kit": ">=2.0.0 <3")'
+    )
+    expect(planOut).toContain("or carry it as the app's own plugin with --own wiki")
+    expect(planOut).toMatch(/• notes \(app\): the app's own: \d+ file\(s\) to write/)
+    // The divergence the agent judges from: tasks changed one file and added one.
+    expect(planOut).toContain('the copy changed 1 of its 9 file(s)')
     expect(planOut).not.toContain('example-feature')
     expect(planOut).toContain('Nothing was written. `--apply` carries them.')
   })
 
-  it('applied, commits one plugin each with its trailers', () => {
-    const log = (key: string) =>
-      git(wt, 'log', `--format=%(trailers:key=${key},valueonly)`, `${planned}..HEAD`)
-        .split('\n')
-        .filter(Boolean)
-        .reverse()
-    expect(log('Replant-Phase')).toEqual(['plugins/glossary', 'plugins/tasks', 'plugins/notes'])
-    expect(git(wt, 'status', '--porcelain')).toBe('')
-    // The fixture's 1.0 has no plugin command and no generator: both checks say so.
-    expect(applyOut).toContain('plugin check: not run (the worktree has no plugin command)')
-    expect(applyOut).toContain('db:generate probe: not run')
-  })
-
-  it("carries each plugin's files once, at the same paths", () => {
-    const now = git(wt, 'ls-files')
-      .split('\n')
-      .filter(p => /\/(glossary|tasks|notes)\//.test(p))
-      .sort()
-    expect(now).toEqual(copyPluginFiles)
-  })
-
-  it('writes an unedited published plugin as 1.0 writes its release', () => {
-    for (const [rel, text] of Object.entries(pluginFiles('glossary'))) {
-      if (rel.endsWith('.test.ts')) continue
-      expect(read(rel), rel).toBe(in10(text))
-    }
-    expect(read('apps/web/src/plugins/glossary/ui/theme.css')).toContain("'rocketflare-dark'")
-    expect(read('apps/web/src/plugins/glossary/index.ts')).toContain(
-      "from '@rocketflare/shared/plugins/glossary/index'"
+  it('installs each published package with 1.0’s own plugin add, from the clone', () => {
+    const adds = runs().filter(r => r[0] === 'add')
+    expect(adds).toEqual([
+      [
+        'add',
+        `${plugins.dir}@glossary-v2.0.0`,
+        '--subdir',
+        'plugins/glossary',
+        '--apply',
+        '--allow-dirty',
+      ],
+      [
+        'add',
+        `${plugins.dir}@tasks-v2.0.0`,
+        '--subdir',
+        'plugins/tasks',
+        '--apply',
+        '--allow-dirty',
+      ],
+    ])
+    expect(read('packages/plugin-glossary/plugin.json')).toContain('"version":"2.0.0"')
+    expect(read('packages/plugin-tasks/src/index.ts')).toBe(
+      "export const tasksServer = { id: 'tasks' }\n"
     )
-    expect(read('apps/cli/src/plugins/glossary/index.ts')).toContain('`acme-desk glossary list`')
+    // No tree of a published plugin is written: its package is the plugin.
+    for (const id of ['glossary', 'tasks'])
+      expect(existsSync(path.join(wt, `apps/web/src/plugins/${id}`)), id).toBe(false)
   })
 
-  it("keeps an edited plugin's edit, with the kit's names given back", () => {
-    const text = read('apps/web/src/plugins/tasks/index.ts')
-    expect(text).toContain(TASKS_EDIT)
-    expect(text).toContain("from '@rocketflare/shared/plugins/tasks/index'")
-    expect(text).not.toContain(`@${SLUG}/`)
+  it('commits one plugin each with its trailers; one with no package for 1.0 waits', () => {
+    expect(phases(planned, afterFirst)).toEqual([
+      'plugins/glossary',
+      'plugins/tasks',
+      'plugins/notes',
+    ])
+    expect(applyOut).toContain('Not carried: wiki')
+    expect(applyOut).toContain('plugin check: passes')
+    expect(applyOut).toContain('db:generate probe: not run')
+    expect(git(wt, 'status', '--porcelain')).toBe('')
   })
 
-  it("rewrites the app's own plugin and records it as the app's", () => {
+  it("carries the app's own plugin as a tree, then hands it to plugin convert", () => {
+    expect(runs().filter(r => r[0] === 'convert')).toEqual([
+      ['convert', 'notes', '--apply', '--allow-dirty', '--json'],
+      ['convert', 'wiki', '--apply', '--allow-dirty', '--json'],
+    ])
     expect(read('apps/web/src/plugins/notes/index.ts')).toContain(
       "from '@rocketflare/shared/plugins/notes/index'"
     )
     expect(read('apps/web/src/plugins/notes/ui/theme.css')).toContain("'rocketflare-dark'")
+    expect(existsSync(path.join(wt, 'packages/plugin-notes/plugin.json'))).toBe(true)
     const m = JSON.parse(read('.rocketflare.json'))
     const byId = new Map(m.surfaces.map((s: { id: string }) => [s.id, s]))
     expect(byId.get('notes')).toMatchObject({ appOwned: true, source: { repo: APP_URL } })
     expect(byId.get('glossary')).toMatchObject({
-      source: { repo: PLUGINS_URL, commit: plugins.commits.glossary, subdir: 'plugins/glossary' },
+      anchor: 'packages/plugin-glossary/plugin.json',
+      kit: '>=1.0.0 <2',
+      source: { version: '2.0.0', subdir: 'plugins/glossary' },
     })
     expect(byId.get('glossary')).not.toHaveProperty('appOwned')
     // The plant removed 1.0's reference plugin, which the copy had removed.
     expect(existsSync(path.join(wt, 'packages/plugin-example-feature'))).toBe(false)
   })
 
-  it("adds no line to a plugin's tests: 1.0's test kit loads the app first", () => {
-    const t = read('apps/web/src/plugins/glossary/tests/api/glossary.test.ts')
-    expect(t).not.toContain("import '@/plugins/api/peers'")
+  it('carries a diverged published plugin as the app’s own on --own, and records the choice', () => {
+    expect(phases(afterFirst)).toEqual(['plugins/wiki'])
+    expect(ownOut).toMatch(
+      /✔ wiki: [0-9a-f]{12}, carried as own \(pnpm plugin convert wiki --apply: packages\/plugin-wiki, 1 item\(s\) left\)/
+    )
+    expect(read('apps/web/src/plugins/wiki/index.ts')).toBe(WIKI_REWRITE)
+    const m = JSON.parse(read('.rocketflare.json'))
+    expect(m.surfaces.find((s: { id: string }) => s.id === 'wiki')).toMatchObject({
+      appOwned: true,
+      source: { repo: PLUGINS_URL },
+    })
+    const body = git(wt, 'log', '-1', '--format=%B')
+    expect(body).toContain(
+      "published from https://example.invalid/plugins.git but carried as the app's own (--own)"
+    )
+    expect(body).toContain('Carried as: own.')
+    expect(body).toContain(`Replant-Item: ${itemId('plugin-unresolved', 'wiki')}`)
+    expect(body).not.toContain('Replant-Item: edited-')
+    const items = state().items
+    const carried = Object.fromEntries(
+      items
+        .filter((i: { kind: string }) => i.kind === 'plugin')
+        .map((i: { source: { plugin: string; carriedAs: string } }) => [
+          i.source.plugin,
+          i.source.carriedAs,
+        ])
+    )
+    expect(carried).toEqual({
+      glossary: 'published',
+      tasks: 'published',
+      notes: 'own',
+      wiki: 'own',
+    })
+    const tasks = items.find((i: { id: string }) => i.id === itemId('plugin', 'tasks'))
+    expect(tasks.source.release).toEqual({ version: '2.0.0', tag: 'tasks-v2.0.0' })
+    expect(tasks.source.divergence).toMatchObject({ edited: 1, added: 1 })
   })
 
-  it('writes the barrel lines in 1.0 shape', () => {
-    expect(read('apps/web/src/plugins/server.ts')).toBe(
-      "import type { AnyServerPlugin } from '@rocketflare/kit-sdk/plugin-types'\nimport { glossaryServer } from './glossary'\nimport { notesServer } from './notes'\nimport { tasksServer } from './tasks'\n\nexport const SERVER_PLUGINS = [\n  glossaryServer,\n  notesServer,\n  tasksServer,\n] as const satisfies readonly AnyServerPlugin[]\n"
-    )
-    expect(read('apps/cli/src/plugins/index.ts')).toContain("import { tasksCli } from './tasks'")
-    expect(read('packages/shared/src/plugins/index.ts')).toContain(
-      "import { notesShared } from './notes/index'"
-    )
-    // No plugin ships a schema half here: the schema barrel is 1.0's, as planted.
-    expect(read('apps/web/src/plugins/schema.ts')).toBe('export {}\n')
-  })
-
-  it('records exactly the items, a diff beside the state for the edit', () => {
+  it('records exactly the items: each edit to re-make on the package, with its diff and home', () => {
     const items = state()
       .items.filter((i: { kind: string }) => i.kind.startsWith('plugin'))
       .map(
@@ -420,37 +547,37 @@ describe('replant plugins', () => {
         'plugin done ',
         'plugin done ',
         'plugin done ',
+        'plugin done ',
         // The four barrels the copy edited (shared, server, ui, cli), finished by the last commit.
         'plugin-barrel done ',
         'plugin-barrel done ',
         'plugin-barrel done ',
         'plugin-barrel done ',
-        'plugin-edit deferred apps/web/src/plugins/tasks/index.ts',
-        'plugin-package-major deferred ',
+        'plugin-convert-left todo packages/plugin-notes/src/index.ts',
+        'plugin-convert-left todo packages/plugin-wiki/src/index.ts',
+        'plugin-edit todo apps/web/src/plugins/tasks/extra.ts',
+        'plugin-edit todo apps/web/src/plugins/tasks/index.ts',
+        'plugin-unresolved done ',
       ].sort()
     )
     const s = state()
-    const major = s.items.find((i: { kind: string }) => i.kind === 'plugin-package-major')
-    expect(major.source.detail).toEqual({
-      tag: 'glossary-v2.0.0',
-      version: '2.0.0',
-      command: 'pnpm plugin upgrade glossary --to 2.0.0',
+    const edit = s.items.find(
+      (i: { id: string; kind: string; paths: string[] }) =>
+        i.kind === 'plugin-edit' && i.paths[0] === 'apps/web/src/plugins/tasks/index.ts'
+    )
+    expect(edit.source.detail.home).toEqual({
+      kind: 'engine',
+      path: 'packages/plugin-tasks/src/index.ts',
+      guessed: false,
     })
-    const edit = s.items.find((i: { kind: string }) => i.kind === 'plugin-edit')
+    expect(edit.source.description).toContain('to re-make on packages/plugin-tasks/src/index.ts')
     const diff = readFileSync(path.join(wt, edit.source.diff), 'utf8')
     expect(diff).toContain('+export const tasksLimit = 10')
-    // The barrel files the inventory listed as edited are done with the last plugin's commit.
-    const last = git(wt, 'rev-parse', 'HEAD')
-    const barrels = s.items.filter((i: { kind: string }) => i.kind === 'plugin-barrel')
-    expect(barrels.length).toBeGreaterThan(0)
-    for (const b of barrels) expect(b).toMatchObject({ state: 'done', commit: last })
-  })
-
-  it("passes the unit boundary checks: no plugin reaches another's internals", () => {
-    const manifest = JSON.parse(read('.rocketflare.json'))
-    const units = readUnits(wt, { manifest })
-    expect(units.map(u => u.id).sort()).toEqual(['glossary', 'notes', 'tasks'])
-    expect(unitFindings(wt, { manifest, units })).toEqual([])
+    const added = s.items.find(
+      (i: { kind: string; paths: string[] }) =>
+        i.kind === 'plugin-edit' && i.paths[0] === 'apps/web/src/plugins/tasks/extra.ts'
+    )
+    expect(added.source.detail).toMatchObject({ change: 'added', home: { kind: 'none' } })
   })
 
   it('run again, writes and commits nothing', () => {
@@ -484,20 +611,38 @@ describe('the plugin step’s rules', () => {
     expect(pluginOrigin({ id: 'a', source: { repo: PLUGINS_URL } }, opts)).toBe('external')
   })
 
-  it('finds a package release only after the installed version', () => {
-    const shapes: Record<string, { package: boolean; tree: boolean }> = {
-      'a-v1.0.0': { package: false, tree: true },
-      'a-v2.0.0': { package: true, tree: false },
-      'a-v1.5.0': { package: false, tree: true },
+  it('takes the newest package release whose kit range admits the release', () => {
+    const shapes: Record<string, { package: boolean; tree: boolean; range: string | null }> = {
+      'a-v1.0.0': { package: false, tree: true, range: null },
+      'a-v4.0.0': { package: true, tree: false, range: '>=1.0.0 <2' },
+      'a-v4.1.0': { package: true, tree: false, range: '>=1.0.0 <2' },
+      'a-v5.0.0': { package: true, tree: false, range: '>=2.0.0 <3' },
     }
     const tags = [...Object.keys(shapes), 'b-v9.0.0']
     const shapeAt = (t: string) => shapes[t]
-    expect(packageMajor({ id: 'a', installed: '1.0.0', tags, shapeAt })).toEqual({
-      tag: 'a-v2.0.0',
-      version: '2.0.0',
-      command: 'pnpm plugin upgrade a --to 2.0.0',
+    expect(packageRelease({ id: 'a', tags, kit: '1.0.0', shapeAt })).toEqual({
+      tag: 'a-v4.1.0',
+      version: '4.1.0',
+      range: '>=1.0.0 <2',
     })
-    expect(packageMajor({ id: 'a', installed: '2.0.0', tags, shapeAt })).toBeNull()
+    expect(packageRelease({ id: 'a', tags, kit: '3.0.0', shapeAt })).toEqual({
+      problem:
+        'no package release of a admits kit 3.0.0 (the newest, 5.0.0, declares "kit": ">=2.0.0 <3")',
+    })
+    expect(packageRelease({ id: 'a', tags: ['a-v1.0.0'], kit: '1.0.0', shapeAt })).toEqual({
+      problem: 'no release of a is a plugin package',
+    })
+  })
+
+  it('measures how far a copy diverged from a published plugin', () => {
+    expect(
+      divergence([
+        { plugin: { status: 'identical' } },
+        { plugin: { status: 'edited' }, edit: { added: 3, removed: 1 } },
+        { plugin: { status: 'edited' }, edit: { added: 1, removed: 0 } },
+        { plugin: { status: 'not-upstream' } },
+      ])
+    ).toEqual({ files: 4, edited: 2, added: 1, lines: 5 })
   })
 
   it('sorts a generated migration by whose table each statement names', () => {

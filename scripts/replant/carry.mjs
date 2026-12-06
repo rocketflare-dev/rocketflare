@@ -23,7 +23,7 @@
  * (`takeInventory`, at the branch point) for classes and ids.
  *
  * **Writes.** Only inside the replant worktree, each path through the 1.x upgrader's checks
- * (`writeProblem`, `ignoredWrites`, `containedPath`), never into a sealed package. Every seam is
+ * (`writeProblem`, `ignoredWrites`, `containedPath`), never into a kit or plugin package. Every seam is
  * computed and every write checked before the first write. Each seam is one commit with the
  * trailers `Replant-Phase: carry/<seam>` and `Replant-Item: carry:<seam>` (and the inventory ids
  * of the files it carried completely), so the state is rebuilt from history. What a seam could
@@ -371,7 +371,7 @@ export async function planCarry(state, wt, { only } = {}) {
       for (const w of r.writes) {
         const sealed = /^packages\/(kit|plugin)-[^/]+\//.test(w.path)
         const problem = sealed
-          ? 'is inside a sealed package'
+          ? "is inside a kit or plugin package (a carry writes only the app's scaffold)"
           : w.delete
             ? null
             : writeProblem(wt, w.path, { deleting })

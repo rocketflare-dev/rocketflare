@@ -1,21 +1,28 @@
 /**
  * The replant's plugin step, its pure parts: what each kind of installed plugin becomes on the
- * 1.0 tree (`plugins.mjs` reads git and writes; this module decides).
+ * 1.0 tree (`plugins.mjs` reads git, writes and runs 1.0's plugin command; this module decides).
+ * 1.0 has one plugin shape, the package (`packages/plugin-<id>/` on `@rocketflare/kit-sdk`), so
+ * every 0.x tree plugin leaves the replant as a package:
  *
- * | the copy's plugin                               | on the 1.0 tree                                         |
- * | ----------------------------------------------- | ------------------------------------------------------- |
- * | the kit's reference plugin (`example-feature`)  | 1.0's package (the plant's); each copy edit an item     |
- * | a published plugin (a tree, from its repository) | its tree at the copy's bytes, the kit's names given back |
- * | the app's own plugin (its repository the copy's) | its tree through the import rewrite, `appOwned: true`   |
+ * | the copy's plugin                                 | on the 1.0 tree                                                                  |
+ * | ------------------------------------------------- | -------------------------------------------------------------------------------- |
+ * | the kit's reference plugin (`example-feature`)    | 1.0's package (the plant's); each copy edit an item, re-made on the package file |
+ * | the app's own plugin (its repository the copy's)  | its tree through the import rewrite, then `pnpm plugin convert`: `appOwned`      |
+ * | a published plugin (a tree, from its repository)  | `pnpm plugin add` of its package release whose `kit` range admits 1.0; each      |
+ * |                                                   | copy edit an item, re-made as a direct edit to the package (the default)         |
+ * | a published plugin that clearly diverged (`--own`) | carried as the app's own plugin: its tree, then `pnpm plugin convert`           |
  *
- * A published plugin's files keep the copy's bytes but for the names 0.x's rename gave the app
- * (`@<slug>/shared`, `<slug>-light`/`-dark` and the other fixed names): the rewriter's reversal,
- * nothing more, so an unedited plugin is its release again and `plugin upgrade` has the baseline it
- * expects. The edits the copy made stay in the tree, each an item with its diff.
+ * Which of the last two a published plugin the app edited becomes is the agent's judgement
+ * (`divergence` gives the evidence), recorded on the plugin's item and in its commit. A published
+ * plugin with no package release that admits 1.0 is not carried: an item says how to settle it.
  *
  * Kit repository only (`kitOnly`).
  */
-import { BARREL_KINDS, BARRELS } from '../../packages/kit-tools/src/plugins/internal/plugin-lib.mjs'
+import {
+  BARREL_KINDS,
+  BARRELS,
+  kitRangeAdmits,
+} from '../../packages/kit-tools/src/plugins/internal/plugin-lib.mjs'
 import { itemId, repoKey } from './classify.mjs'
 import { classifyStatement } from './destructive-sql.mjs'
 import { reverseNames } from './rewrite-lib.mjs'
@@ -71,7 +78,7 @@ export function barrelEdits({ id, manifest, has, read, addBarrelLine }) {
   return out
 }
 
-/** The copy's surface record, as 1.0 keeps it: unchanged, and `appOwned: true` for the app's own. */
+/** The copy's surface record before `plugin convert`: unchanged, and `appOwned: true` for the app's own. */
 export function surfaceRecord(surface, origin) {
   const { origin: _o, ...rest } = surface
   return origin === 'app' ? { ...rest, appOwned: true } : rest
@@ -97,26 +104,42 @@ export function compareVersion(a, b) {
 }
 
 /**
- * Whether a published plugin's repository has released it as a plugin PACKAGE since the copy
- * installed it, the way 1.0's `plugin upgrade` decides (`plugin.json` and `package.json` at the
- * plugin's folder, no `rocketflare-plugin.json`): `{ tag, version, command }` for the newest such
- * release, or null. `shapeAt(tag)` reads the folder at a tag: `{ package, tree }` booleans.
+ * The release of a published plugin the replant installs: the newest `<id>-vX.Y.Z` tag that is a
+ * plugin PACKAGE (`plugin.json` and `package.json` at the plugin's folder, no
+ * `rocketflare-plugin.json`) and whose `kit` range admits the kit release `kit`. `shapeAt(tag)`
+ * reads the folder at a tag: `{ package, tree, range }` (`range` the `plugin.json` `kit`, or null).
+ * `{ tag, version, range }`, or `{ problem }` saying why none fits.
  */
-export function packageMajor({ id, installed, tags, shapeAt }) {
-  const later = releaseTagsOf(tags, id).filter(
-    t => installed === null || compareVersion(t.version, installed) > 0
-  )
-  for (const t of [...later].reverse()) {
+export function packageRelease({ id, tags, kit, shapeAt }) {
+  const packages = []
+  for (const t of releaseTagsOf(tags, id).reverse()) {
     const shape = shapeAt(t.tag)
-    if (shape.package && !shape.tree) {
-      return {
-        tag: t.tag,
-        version: t.version,
-        command: `pnpm plugin upgrade ${id} --to ${t.version}`,
-      }
-    }
+    if (!shape.package || shape.tree) continue
+    packages.push({ ...t, range: shape.range ?? null })
+    if (shape.range && kitRangeAdmits(shape.range, kit))
+      return { tag: t.tag, version: t.version, range: shape.range }
   }
-  return null
+  if (packages.length === 0) return { problem: `no release of ${id} is a plugin package` }
+  const newest = packages[0]
+  return {
+    problem: `no package release of ${id} admits kit ${kit} (the newest, ${newest.version}, declares ${newest.range ? `"kit": "${newest.range}"` : 'no kit range'})`,
+  }
+}
+
+/**
+ * How far the copy's tree of a published plugin is from its release, from the inventory's records
+ * of its files: `{ files, edited, added, lines }`. The evidence for the agent's choice between the
+ * published package with the app's edits (the default) and the app's own plugin (`--own`).
+ */
+export function divergence(files) {
+  const edited = files.filter(f => f.plugin?.status === 'edited')
+  const added = files.filter(f => f.plugin?.status === 'not-upstream')
+  return {
+    files: files.length,
+    edited: edited.length,
+    added: added.length,
+    lines: edited.reduce((n, f) => n + (f.edit?.added ?? 0) + (f.edit?.removed ?? 0), 0),
+  }
 }
 
 /**

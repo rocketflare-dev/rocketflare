@@ -11,6 +11,7 @@ export function parsePluginArgs(argv: readonly string[]):
       json: boolean
       help: boolean
       sources: string[]
+      own: string[]
     }
 /** The command: its exit code. */
 export function main(argv: readonly string[], io?: Io): Promise<number>

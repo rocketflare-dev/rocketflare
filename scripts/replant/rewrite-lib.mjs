@@ -47,7 +47,7 @@ export const ITEM_KINDS = Object.freeze({
   internal:
     'the name is kit-internal in 1.0 (another kit package may import it, an app may not): climb the ladder (the public form through the injected context, a seam, then an edit to the package file)',
   private:
-    'the name lives in a module of a sealed package that no entry exports, or is no longer exported at all: use its public form if the item names one, else climb the ladder',
+    'the name lives in a module of a kit package that no entry exports, or is no longer exported at all: use its public form if the item names one, else climb the ladder',
   moved:
     "the kit file moved in 1.0 to a place no package entry exports (a script into a package's `bin/`): import the name from the file the item names, by its path, as 1.0's own tests do, or carry what the import was for another way",
   gone: 'no 1.0 module exports the name: use what replaced it (named on the item when the design or the API table names it), or move the code that needed it',
@@ -56,7 +56,7 @@ export const ITEM_KINDS = Object.freeze({
   'ambiguous-split':
     'the module was split in 1.0 and this import names it whole (a namespace import, `export *`, `import()`), or the name has several unrelated 1.0 homes: import each member from the entry the item lists',
   'mock-of-sealed':
-    'a test mocks a module that is now sealed and not public: a sealed package cannot be mocked from an app; use the public test-kit helper the item names, or test through the public entry',
+    'a test mocks a module that is now inside a kit package and not public: an app cannot resolve it to mock it; use the public test-kit helper the item names, or test through the public entry',
   'unsafe-rename':
     'the member was renamed in 1.0 but another binding in the file shares the old or the new name: the import was aliased (`new as old`) so the file compiles; rename the uses by hand and drop the alias',
   deprecated:

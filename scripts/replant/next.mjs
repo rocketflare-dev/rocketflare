@@ -105,6 +105,22 @@ export function moveHome({ file, moveTo }) {
   return `apps/web/src/${m[1]}/ (the importer's domain; a domain imports only its own folder, so not ${moveTo}), checked by \`pnpm test config apps/web/tests/config/units.test.ts\``
 }
 
+/** What the agent does with each kind of item the plugins step leaves. */
+const PLUGIN_ITEM_HOW = {
+  'plugin-edit':
+    "Re-make the copy's change on the file named above: a package file is edited directly (`pnpm kit:verify` and `plugin upgrade` treat it as the app's edit, merged by each upgrade; no record); a scaffold file is the app's. An added file goes to the app's own code or is dropped. Read the copy's text with `git show <base>:<path>` (status prints the base). Obsolete when the package release already does it: close with --nothing.",
+  'plugin-example-edit':
+    "Re-make the copy's change on the reference plugin's 1.0 file named above, by the ladder: obsolete, seam, move, then a direct edit to the package file.",
+  'plugin-convert':
+    'Run the command named above in the worktree, settle what it leaves for the author, and prove it with `pnpm plugin check <id>` and `pnpm typecheck`.',
+  'plugin-convert-left':
+    '`plugin convert` could not settle this import: point it at a declared plugin entry (`docs/plugin-api.md`), an injected context or the plugin’s own module, then `pnpm plugin check <id>`.',
+  'plugin-add':
+    'Run the command named above in the worktree, then `pnpm install`; prove it with `pnpm plugin check <id>`.',
+  'plugin-unresolved':
+    'Settle it as the item says (the clone, or `--own <id>` when the app has diverged), then run `plugins --apply` again: its commit closes this item.',
+}
+
 /** The lines for one item. */
 async function render(state, wt, item, ctx) {
   const L = []
@@ -136,8 +152,12 @@ async function render(state, wt, item, ctx) {
         ...(step === 'plugins'
           ? [
               'Give `--plugin-source <clone>` once per plugin installed from a repository: the same clones',
-              "`inventory` took (each clone's origin is the plugin's repository URL). Without one, a plugin",
-              "file the copy edited is not found, and the copy's edit is lost at its next upgrade.",
+              "`inventory` took (each clone's origin is the plugin's repository URL). A published plugin",
+              'becomes its package release for this kit (`plugin add` from the clone), the copy’s edits to it',
+              'items re-made on the package; without a clone it is not carried. The app’s own plugins are',
+              'converted (`plugin convert`). Read the plan’s divergence line for each published plugin the',
+              'app edited: when it has clearly diverged (most of it rewritten), carry it as the app’s own',
+              'with `--own <id>`, and say why to the person. The choice is recorded per plugin.',
             ]
           : []),
         `Then \`next\` again.${step === 'rewrite' ? ' Its writes are left uncommitted for review: `next` shows them as the item phase:rewrite.' : ''}`
@@ -246,13 +266,28 @@ async function render(state, wt, item, ctx) {
     }
     L.push(
       '',
-      'Acceptance: `pnpm kit:verify` clean (a sealed package differs only through a saved patch), `pnpm typecheck` with',
-      'no error in the files this item touched,',
-      'and the narrowest test: a patched package’s own tests (`pnpm test api|config packages/<package>/tests/<file>`), else the app test that',
-      'uses the behaviour. Obsolete: show the 1.0 lines that do it, and change nothing.',
+      'Acceptance: `pnpm typecheck` with no error in the files this item touched, and the narrowest test: an',
+      'edited package’s own tests (`TEST_KIT_PACKAGES=<package> pnpm test api|config packages/<package>/tests/<file>`),',
+      'else the app test that uses the behaviour. An edited package file is expected: `pnpm kit:verify` lists it',
+      'and every later upgrade merges it; no record. Obsolete: show the 1.0 lines that do it, and change nothing.',
       `Close: ${done(`--rung <${RUNGS.join('|')}> --note "<the intent, in one line>"${ctx.linked.length ? ' [--also <id>]…' : ''}`)}`,
       '       (obsolete: add --nothing; a rung that needs the owner: --owner "<question>" instead)'
     )
+    return L
+  }
+
+  const pluginHow = PLUGIN_ITEM_HOW[item.kind]
+  if (pluginHow) {
+    const diff = s.diff ? readDiff(path.isAbsolute(s.diff) ? s.diff : path.join(wt, s.diff)) : null
+    if (diff?.total) {
+      L.push('', `The copy's change (${s.diff}):`)
+      for (const l of diff.lines) L.push(`  ${l}`)
+      if (diff.total > diff.lines.length)
+        L.push(`  … ${diff.total - diff.lines.length} more line(s) in the file`)
+    }
+
+    L.push('', pluginHow)
+    L.push(`Close: ${done('--note "<what was done>"')}`)
     return L
   }
 

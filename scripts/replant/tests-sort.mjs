@@ -305,7 +305,7 @@ export async function planTests({ wt, state, report, plant, kit, formatter }) {
           kind: 'test-conflict',
           paths: [f.path],
           state: 'todo',
-          reason: `${f.path} is inside a sealed package in 1.0: an own test cannot live there; move it to the app's tests`,
+          reason: `${f.path} is inside a kit or plugin package in 1.0: an own test cannot live there; move it to the app's tests`,
         })
         continue
       }

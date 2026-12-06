@@ -50,6 +50,7 @@ export function lockedWorktree(command, argv) {
     '--to',
     '--inventory',
     '--plugin-source',
+    '--own',
     '--kit',
   ])
   for (let i = 0; i < argv.length; i++) {

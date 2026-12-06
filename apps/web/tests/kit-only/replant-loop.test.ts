@@ -962,6 +962,13 @@ describe('replant done: the kit tests an item touches', () => {
         delete process.env.FAKE_TEST_FAIL
       }
       expect(closed.code, closed.out).toBe(0)
+      // A 0.x edit to kit code is carried as a direct edit to the package file: no patch, no
+      // ownership or override record, nothing written beside it.
+      const changed = git(w.wt, 'show', '--name-only', '--format=', 'HEAD').split('\n')
+      expect(changed).toContain('packages/kit-core/src/text/slug.ts')
+      expect(changed.filter(f => f.startsWith('patches/') || f.startsWith('.rocketflare'))).toEqual(
+        []
+      )
       expect(git(w.wt, 'log', '-1', '--format=%b')).toContain(
         'Kit tests left failing (TEST_KIT_PACKAGES=kit-core pnpm test'
       )

@@ -44,8 +44,7 @@ Run each without `--apply`, show the person the plan (the table, the counts), ap
    URL). Without it the plugins' files are "not compared" and an edit the app made to a plugin is
    missed. Show the summary table and its "Agent items (estimate)" row: what the loop takes in
    from the inventory, one item per edited kit file, changed test, guidance file to review and
-   edit to a kit example plugin (edits to a published plugin are counted apart: they wait for its
-   next upgrade), plus one item for the own files at a former kit path, if any. The rewriter adds about one item per own import of something 1.0 moved
+   edit to a kit example plugin or file edited or added in a published plugin, plus one item for the own files at a former kit path, if any. The rewriter adds about one item per own import of something 1.0 moved
    (the rehearsal: 57 estimated, 18 import items on top).
 3. `plant <app> --apply --install`: the branch `replant/<version>` in a new worktree, the 1.0 tree
    in the app's names. `pnpm kit:verify` in the worktree then lists no edited file.
@@ -54,7 +53,12 @@ Run each without `--apply`, show the person the plan (the table, the counts), ap
 5. From here, `next <worktree>` says what is left: `guidance`, `tests`, `rewrite`, then
    `plugins`, each run as a plan first. `rewrite --apply` leaves its writes uncommitted: `next`
    shows them as the item `phase:rewrite`; read the diff, then close it. `plugins` takes the same
-   `--plugin-source` clones as `inventory`, and commits one plugin at a time.
+   `--plugin-source` clones as `inventory`, and commits one plugin at a time, each a package: a
+   published one by `plugin add` of its release for 1.0 (the app's edits become items, re-made
+   on the package), the app's own by `plugin convert`. For each published plugin the app edited,
+   read the plan's line "the copy changed N of its M file(s)": when the app has clearly diverged
+   (most of it rewritten, its behaviour the app's), carry it as the app's own with `--own <id>`;
+   otherwise keep the default. Tell the person which and why; the choice is recorded per plugin.
 
 ## The loop
 

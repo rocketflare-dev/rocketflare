@@ -165,6 +165,34 @@ export function renderReport({
       ''
     )
   }
+  const carried = items.filter(i => i.kind === 'plugin' && i.source?.carriedAs)
+  if (carried.length) {
+    const as = {
+      published: 'the published package',
+      own: "the app's own plugin",
+      kit: "the kit's reference plugin",
+    }
+    L.push(
+      '## Plugins',
+      '',
+      'Each 0.x plugin is a package now. A published one is its release for this kit with the edits re-made on it (`pnpm plugin upgrade` merges them); one the app had clearly diverged from, and the app’s own, were converted and are the app’s.',
+      '',
+      row(['Plugin', 'Carried as', 'Release', 'Copy changed (files edited / added, lines)']),
+      row(['---', '---', '---', '---'])
+    )
+    for (const i of carried) {
+      const d = i.source.divergence
+      L.push(
+        row([
+          i.source.plugin,
+          as[i.source.carriedAs] ?? i.source.carriedAs,
+          i.source.release?.version ?? '',
+          d ? `${d.edited} / ${d.added}, ${d.lines}` : '',
+        ])
+      )
+    }
+    L.push('')
+  }
   const failing = worked.filter(i => commits[i.id].testsFailing)
   if (failing.length) {
     L.push(

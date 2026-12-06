@@ -73,7 +73,7 @@ export function guidanceHome(old, { has }) {
       target: parkedPath(join(dir, 'CLAUDE.md')),
       kind: 'parked',
       reason: isSealedPath(`${dir}/`)
-        ? `${dir}/ is inside a sealed package in 1.0`
+        ? `${dir}/ is inside a kit or plugin package in 1.0`
         : `${dir}/ is not in the 1.0 tree`,
     }
   }
@@ -99,7 +99,7 @@ export function ownGuidanceHome(p, { has }) {
     target: parkedPath(p),
     kind: 'parked',
     reason: isSealedPath(p)
-      ? `${dir}/ is inside a sealed package in 1.0`
+      ? `${dir}/ is inside a kit or plugin package in 1.0`
       : `${dir}/ is not in the 1.0 tree`,
   }
 }
