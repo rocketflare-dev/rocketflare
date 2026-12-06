@@ -199,17 +199,23 @@ describe('test ports', () => {
 })
 
 describe('dev vars: the app’s own keys', () => {
-  const run = (ours: string, toml = '[vars]\nAPP_ENV = "development"\n') => {
+  const run = (
+    ours: string,
+    toml = '[vars]\nAPP_ENV = "development"\n',
+    extra: { old?: Record<string, string>; now?: Record<string, string> } = {}
+  ) => {
     const pin = 'OAUTH_ENCRYPTION_KEY=\n'
     const files: Record<string, Record<string, string>> = {
-      old: { [DEV_VARS_EXAMPLE]: ours, 'apps/web/wrangler.toml': toml },
+      old: { [DEV_VARS_EXAMPLE]: ours, 'apps/web/wrangler.toml': toml, ...extra.old },
       pin: { [DEV_VARS_EXAMPLE]: pin },
-      now: { [DEV_VARS_EXAMPLE]: `${pin}EMAIL_SENDER=resend\n` },
+      now: { [DEV_VARS_EXAMPLE]: `${pin}EMAIL_SENDER=resend\n`, ...extra.now },
     }
     return devVarsSeam.run({
       old: (p: string) => files.old[p] ?? null,
       pin: (p: string) => files.pin[p] ?? null,
       now: (p: string) => files.now[p] ?? null,
+      oldPaths: () => Object.keys(files.old),
+      nowPaths: () => Object.keys(files.now),
       inventoryId: () => null,
       legacyRole: 'app_user',
     })
@@ -230,6 +236,31 @@ describe('dev vars: the app’s own keys', () => {
     const both = run('OAUTH_ENCRYPTION_KEY=\nACME_REGION=eu\nPAYMENTS_API_KEY=\n', toml)
     const item = both.leftovers.find((l: { key: string }) => l.key === 'app-secrets')
     expect(item?.title).toContain('the app added PAYMENTS_API_KEY to')
+  })
+
+  it('leaves out a key an installed plugin declares, and says the whole instruction', () => {
+    const manifest = JSON.stringify({
+      id: 'reports',
+      vars: [
+        { key: 'REPORTS_TOKEN', secret: true },
+        { name: 'REPORTS_REPO', description: 'the repository' },
+      ],
+    })
+    const ours = 'OAUTH_ENCRYPTION_KEY=\nREPORTS_TOKEN=\nREPORTS_REPO=\nPAYMENTS_API_KEY=\n'
+    for (const extra of [
+      { old: { 'apps/web/src/plugins/reports/plugin.json': manifest } },
+      { now: { 'packages/plugin-reports/plugin.json': manifest } },
+    ]) {
+      const r = run(ours, undefined, extra)
+      const item = r.leftovers.find((l: { key: string }) => l.key === 'app-secrets')
+      expect(item?.title).toContain('the app added PAYMENTS_API_KEY to')
+      expect(item?.title).not.toContain('REPORTS_')
+      expect(item?.title).toMatch(/is no longer needed: remove it$/)
+    }
+    const only = run('OAUTH_ENCRYPTION_KEY=\nREPORTS_TOKEN=\n', undefined, {
+      old: { 'apps/web/src/plugins/reports/plugin.json': manifest },
+    })
+    expect(only.leftovers.map((l: { key: string }) => l.key)).not.toContain('app-secrets')
   })
 
   it('makes no secrets item when the app added no key', () => {
