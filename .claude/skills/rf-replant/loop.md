@@ -1,7 +1,37 @@
 # The item loop: each kind, and the evidence each rung needs
 
-`next` prints one item; this file says how to work it. Every item ends with `done`, which commits
-it; nothing is committed any other way. The order `next` uses (phases, carry leftovers, the
+`next` prints one item, or with `--all` a kind of item as rows; this file says how to work them.
+Every item ends with `done` (one) or `done --batch` (many, a commit each), or is closed by rule by
+`next` itself; nothing is committed any other way.
+
+## A kind at a time
+
+1. `next <wt> --kind <kind> --all` (or `--all` for every kind). Rows closed by rule are printed
+   first: read them.
+2. Decide each row from its "proposed" column and its texts on disk; open `next --id <id>` only for
+   a row that does not settle it (an edit to kit code, a test reconcile, a `plugin-convert-left`,
+   a conflict).
+3. Make the changes for the decided items, prove them (the acceptance below), then write the
+   decisions file (outside the worktree, e.g. `/tmp/replant-<kind>.json`):
+
+   ```json
+   [
+     { "id": "carry:config:apps/web/package.json:dependencies.@fontsource-variable/inter:removed",
+       "note": "removed as the app did: it self-hosts its own face" },
+     { "id": "private-5db7d17d9e", "nothing": true, "note": "the test file was dropped by former-kit" },
+     { "id": "edited-3b6fd4542c", "rung": "edit", "note": "a 403 organisation key sends no org_id",
+       "files": ["apps/web/tests/config/provision-neon-org-key.test.ts"] }
+   ]
+   ```
+
+4. `done <wt> --batch <file>`. A refusal commits nothing and names the items: fix those, or take
+   them out of the batch and work them alone.
+
+What the rules close by themselves (`next`, never silently): a dependency range the app moved
+within its major while 1.0 kept its own (`range-kept`); an import item whose file is gone or no
+longer holds its specifier, followed through a move (`import-gone`); the `.dev.vars` leftover of
+an app that has none (`no-dev-vars`). A major bump, a removed dependency, or a moved file that
+still imports it stays an item. The order `next` uses (phases, carry leftovers, the
 database unless an item edits a kit table, the imports with the edits they depend on, scaffold
 edits, package edits, tests, guidance, main's later commits, the database when it waited) is
 explained at the top of `scripts/replant/next-lib.mjs` in the kit.
@@ -57,7 +87,8 @@ Before `done`, run the acceptance `next` printed, narrowest first:
   is not an item, so run them after it.
 
 `done` itself checks what is mechanical: something changed (or `--nothing`), the rung, Biome on
-the changed files, the kit tests above. It
+the changed files, the kit tests above; `done --batch` checks each decision the same way, Biome
+and the kit tests once over the union. It
 also regenerates the units' `apps/web/src/units/public-functions.json` at every close (and
 `finish` once more), so no item leaves it behind.
 

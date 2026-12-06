@@ -1,6 +1,6 @@
 ---
 name: rf-replant
-description: Replant a 0.x app onto kit 1.0 — a fresh 1.0 tree on its own branch and worktree, the app's own code, settings and migrations carried over, then every kit file the app edited re-made one item at a time by the ladder (obsolete, seam, move, edit: a direct edit to the package file). Use when a 0.x app's upgrade refuses 1.0.0, or someone asks to replant, cross to 1.0, or resume a replant.
+description: Replant a 0.x app onto kit 1.0 — a fresh 1.0 tree on its own branch and worktree, the app's own code, settings and migrations carried over, then every kit file the app edited re-made item by item (a kind at a time, the mechanical ones in batches) by the ladder (obsolete, seam, move, edit: a direct edit to the package file). Use when a 0.x app's upgrade refuses 1.0.0, or someone asks to replant, cross to 1.0, or resume a replant.
 argument-hint: "<path to the 0.x app>"
 ---
 
@@ -20,7 +20,10 @@ the release (the workbench): `status` prints it, and every command `next` prints
 
 ## Rules, at every step
 
-1. **One item at a time.** Never batch items, never make a change that belongs to no item.
+1. **Every change belongs to an item.** Take a kind of item at a time (`next --kind <k> --all`),
+   decide each, and close the mechanical ones together (`done --batch`); judgement items (an
+   edit to kit code, a test reconcile, a `plugin-convert-left`) one at a time or in a small batch,
+   each with its own note. Never make a change that belongs to no item.
 2. **Edit a kit package (`packages/kit-*`) only as an item's last rung**: prefer what 1.0 already
    has, a seam, or the app's own file. The guard pauses the first edit to a package file once;
    read its note, then make the edit again.
@@ -63,13 +66,36 @@ Run each without `--apply`, show the person the plan (the table, the counts), ap
 ## The loop
 
 ```
-next <worktree>             one item, marked doing, with everything it needs
-  … do the item, prove it (the acceptance next printed) …
+next <worktree> --all                       every open item, one row each, grouped by kind
+next <worktree> --kind <kind> --all         one kind: id, paths, what it is, the proposed close,
+                                            where its texts are on disk
+  … decide each; make the changes; prove them …
+done <worktree> --batch <decisions.json>    [{ "id", "note", "rung"?, "nothing"?,
+                                            "tests-failing"?, "also"?, "files"? }, …]
+
+next <worktree> [--id <id>] [--full]        one item, marked doing, with everything it needs
 done <worktree> <id> --note "<the intent, in one line>" [--rung <rung>] [--also <id>]…
 ```
 
-`next` prints the item's files, the app's old diff, the 1.0 file, the proposal or the three texts,
-the ladder with each rung's evidence and exact commands, the acceptance, and the `done` line.
+**Closed by rule.** Before it prints anything, `next` closes what the item and the worktree
+decide alone, in one commit, and prints each with its reason: a dependency range the app moved
+within its major while 1.0 kept its own, an import item whose file is gone or no longer holds the
+import, the `.dev.vars` leftover of an app that has none. Read the lines it prints; one that should
+have been worked is taken back with `next --id <id> --reopen`. `finish`'s report lists them.
+
+**A kind at a time.** `next --kind <k> --all` is the cheap view: read an item's full texts (the
+paths in its row, or `next --id <id>`) only when its row does not settle it. Write the decisions
+to a file outside the worktree and run `done --batch`: each decision is checked as one `done`
+checks it, every changed file must belong to exactly one decision (its item's paths, or the
+paths it names in `"files"` for a seam or move rung; two items sharing a file are one decision
+with `"also"`), Biome and the kit tests run once, and any failure commits nothing and names the
+items. Each decision is a commit of its own, as `done` makes it. Mechanical kinds (carry
+leftovers, imports, plugin edits to docs) go in large batches; judgement items one at a time or a
+few together, each with its own note.
+
+`next` (one item) prints the item's files, the app's old diff (one over 60 lines by its hunks and
+path: `--full` prints it), the 1.0 file, the proposal or the three texts, the ladder with each
+rung's evidence and exact commands, the acceptance, and the `done` line.
 `done` refuses unless something changed (or `--nothing` with the reason in the note), an edit to
 kit code names its rung, Biome passes on the changed files, and the kit tests the change touches
 pass (a package's own tests when the item edits it, the roles suites for a role cell, the route conformance suite for a scaffold route;
@@ -87,6 +113,23 @@ needs: [loop.md](loop.md). The 1.0 seams an edit may move to: [seams.md](seams.m
 4. **edit**: make the edit to the package file directly. No record: `pnpm kit:verify` lists the
    file, and every later `pnpm kit:upgrade` merges the release's changes into it. An edit so wide it
    reshapes a package is the owner's call: close with `--owner "<question>"`.
+
+## A plugin package with many items: one sub-agent
+
+When one of the app's own plugin packages (`packages/plugin-<id>/`, converted by `plugins`) has
+many open items (`next --all` groups them; about eight or more), you may hand that package to ONE
+sub-agent while the main loop **pauses**: start it, wait for it, then go on. Never two at once,
+and never the main loop alongside it (the worktree's tree lock refuses a second writer anyway).
+Its brief, in full:
+
+- it works only on the items whose paths are under `packages/plugin-<id>/`, and writes no file
+  outside that folder;
+- it follows these rules and loop.md: never weakens a test, never pushes, the acceptance for each
+  item (`pnpm plugin check <id>`, the package's tests);
+- it closes its own items with `done` or `done --batch`, sequentially;
+- an item whose fix needs a file outside the package it leaves open, and says which and why.
+
+When it returns, read its summary, run `status`, and take the items it left with `next`.
 
 ## When to ask the owner
 

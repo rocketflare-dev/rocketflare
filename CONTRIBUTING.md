@@ -712,8 +712,10 @@ node scripts/replant.mjs guidance <worktree> [--apply]    # the copy's own guida
 node scripts/replant.mjs tests <worktree> [--apply]       # the copy's tests, sorted by their 1.0 homes
 node scripts/replant.mjs rewrite <worktree> [--apply]     # the own code's imports onto 1.0's modules
 node scripts/replant.mjs plugins <worktree> [--apply] [--check] [--plugin-source <dir>]...  # the copy's plugins
-node scripts/replant.mjs next <worktree> [--json] [--kind k] [--id id]  # the item loop: one item, marked doing
+node scripts/replant.mjs next <worktree> [--json] [--kind k] [--id id] [--full]  # the item loop: one item, marked doing
+node scripts/replant.mjs next <worktree> --all [--kind k] [--json]  # every open item (of a kind), one row each
 node scripts/replant.mjs done <worktree> <id> --note "…" [--rung r] [--also id]…  # close it (a commit)
+node scripts/replant.mjs done <worktree> --batch <decisions.json>  # many closes, one check each kind, a commit each
 node scripts/replant.mjs done <worktree> <id> --deferred "…" | --owner "…"      # or set it aside
 node scripts/replant.mjs finish <worktree> [--apply] [--no-gate]  # acceptance, the report, the skill removed
 ```

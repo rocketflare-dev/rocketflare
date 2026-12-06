@@ -36,8 +36,13 @@ import {
   selectItemTests,
 } from '../../../../scripts/replant/item-tests.mjs'
 import { knownObsolete } from '../../../../scripts/replant/known-obsolete.mjs'
-import { detailText, main as next } from '../../../../scripts/replant/next.mjs'
-import { alsoProblem, closeProblem, main as done } from '../../../../scripts/replant/next-done.mjs'
+import { detailText, USAGE as NEXT_USAGE, main as next } from '../../../../scripts/replant/next.mjs'
+import {
+  alsoProblem,
+  closeProblem,
+  USAGE as DONE_USAGE,
+  main as done,
+} from '../../../../scripts/replant/next-done.mjs'
 import { currentHome, orderedOpen, pendingPhases } from '../../../../scripts/replant/next-lib.mjs'
 import {
   EXCLUDE_LINE,
@@ -1796,5 +1801,33 @@ describe('replant done --batch', () => {
     } finally {
       process.env.PATH = PATH
     }
+  })
+})
+
+describe("the skill's loop and the commands it drives", () => {
+  const skill = readFileSync(path.join(REPO, SKILL_DIR, 'SKILL.md'), 'utf8')
+  const loop = readFileSync(path.join(REPO, SKILL_DIR, 'loop.md'), 'utf8')
+
+  it('works a kind at a time with --all and --batch, and every flag it gives next or done is theirs', () => {
+    expect(skill).not.toMatch(/never batch/i)
+    expect(skill).toContain('next <worktree> --kind <kind> --all')
+    expect(skill).toContain('done <worktree> --batch <decisions.json>')
+    expect(loop).toContain('next <wt> --kind <kind> --all')
+    expect(loop).toContain('done <wt> --batch <file>')
+    const flagsOf = (usage: string) => new Set(usage.match(/--[a-z-]+/g))
+    const nextFlags = flagsOf(NEXT_USAGE)
+    const doneFlags = flagsOf(DONE_USAGE)
+    for (const line of `${skill}\n${loop}`.split('\n')) {
+      const cmd = /\b(next|done) <(?:worktree|wt)>/.exec(line)?.[1]
+      if (!cmd) continue
+      for (const flag of line.match(/--[a-z-]+/g) ?? [])
+        expect(cmd === 'next' ? nextFlags : doneFlags, `${cmd} ${flag}: ${line}`).toContain(flag)
+    }
+  })
+
+  it('gives a busy plugin package to one sub-agent while the main loop pauses, inside its package only', () => {
+    expect(skill).toContain('## A plugin package with many items: one sub-agent')
+    expect(skill).toContain('the main loop **pauses**')
+    expect(skill).toContain('writes no file\n  outside that folder')
   })
 })

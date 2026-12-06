@@ -77,14 +77,20 @@ the rollback brought back a working 0.51.4.
    fewer than one in ten of the files of, moves under `apps/web/src/<slug>/` or its one domain);
    its installed plugins carried as packages, one commit each (below). The guidance step writes the
    plugins' own guidance first, as the app had it; the plugins step gives it the kit's names back.
-6. **The item loop** (`next`, then `done`): one item at a time, in a fixed order: what the carries
+6. **The item loop** (`next`, then `done`): the items in a fixed order, a kind at a time
+   (`next --kind <kind> --all` lists them one row each; `done --batch` closes many, a commit each,
+   after one Biome run and one run of the kit tests they touch). `next` first closes, in one
+   commit it prints, what the item and the worktree decide alone: a dependency range the app moved
+   within its major while 1.0 kept its own, an import whose file is gone or no longer holds it, the
+   `.dev.vars` of an app that has none; the report lists them. The order: what the carries
    left, the files at a former kit path to drop, the database (last instead when an item edits a kit table: until then kit tests that
    read a 1.0 column fail on the carried 0.x schema), the imports with the edits they depend on,
    scaffold edits (with a three-way proposal), edits to kit package code, tests, guidance, the
    app's later commits. An edit to kit package code goes down a ladder, and stops at the first rung that
    holds: **obsolete** (1.0 does it),
    **seam** (1.0 has a place for it), **move** (it only added the app's own code), **edit** (a direct
-   edit to the package file, which every later upgrade merges). `done` commits an item only once Biome and the kit tests its change
+   edit to the package file, which every later upgrade merges). Such judgement items are worked one at
+   a time, or a few together with a note each. `done` commits an item only once Biome and the kit tests its change
    touches pass (the tests of a package the item edits, the roles suites for a role cell, the route
    conformance suite for a scaffold route), and keeps the units' `public-functions.json`
    current. A kit edit the app recorded in `localEdits` is one item, with the recorded reason.
