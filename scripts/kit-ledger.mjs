@@ -34,44 +34,23 @@
  * kit type the value has (a return type annotation), or, if the row is the registry itself, add
  * it to `REGISTRY_EXEMPT` with its reason.
  *
- * **The API table** (`packages/kit-tools/api.json`) is written by the same run, from the same rows:
- * every member a plugin may import with its hash, the kit-internal types those reach, and what the
- * last release's table had that this tree has not (`./lib/ledger-api-table.mjs`). It ships in
- * kit-tools, so every app has it; `--check` holds it like a ledger file. It reads the last release's
- * table at its tag, so the release tags must be fetched.
- *
  * Exit codes: 0 ok · 1 error · 2 out of date (`--check`) or a registry leak (`--registries`).
  * `--diff` reports and exits 0, also when the ref shipped no ledger (every release before 1.0.0:
  * "no baseline"); the rule itself is `release-check --unreleased`'s and `kit:release`'s.
  */
 
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import {
-  canonicalSpecifier,
-  LEDGER_ENTRIES,
-  PLUGIN_LEDGER_FILE,
-  pluginIdOfPath,
-} from '../packages/kit-tools/src/plugins/internal/surface.mjs'
 import { isEntry } from '../packages/kit-tools/src/repository/repo-paths.mjs'
-import { movedFiles } from './codemod/layout.mjs'
 import { formatActorMeasure, measureActorRule, readUses } from './lib/kit-actor-rule.mjs'
-import {
-  API_TABLE_FILE,
-  buildApiTable,
-  composesTheApp,
-  renderApiTable,
-} from './lib/ledger-api-table.mjs'
 import {
   deprecationHistory,
   diffJson,
   diffLedgers,
   formatDiff,
-  gitRead,
   lastReleasedVersion,
   readLedgerAt,
-  refExists,
   releaseTags,
 } from './lib/ledger-diff.mjs'
 import { packageEntries } from './lib/ledger-entries.mjs'
@@ -79,12 +58,10 @@ import {
   createLedgerHasher,
   createProgram,
   LEDGER_DIR,
-  LEDGER_SCHEMA_VERSION,
   ledgerRows,
   loadTypeScript,
   registryLeaks,
   renderLedger,
-  SHAPE_VERSION,
   staleOutputs,
 } from './lib/ledger-hash.mjs'
 
@@ -178,189 +155,6 @@ export function render({ rows, packages }) {
       rows.filter(r => r.pkg === pkg)
     ),
   ])
-}
-
-// ---------------------------------------------------------------- the plugin entries' ledger
-
-/**
- * The plugin side of the ledger (step 8 L4): one row per export of every module a plugin may
- * import through a declared entry, keyed `<entry>#<name>` with the entry as a plugin's `uses`
- * spells it (`@/plugins/api#toolCtx`, `@rocketflare/shared/pagination#pageSchema`), written to
- * `PLUGIN_LEDGER_FILE`. It exists because the plugin barrel (`@/plugins/api`), `peers`, `ui` and
- * most of `packages/shared/src` are the APP's files: what a plugin compiles against is their
- * signature (a wrapper drops the host parameters the SDK function takes), and no package ledger
- * holds it. A re-export hashes as its declaration does, so where a package row exists the two
- * hashes are equal (a kit-only test holds that).
- *
- * The modules: the declared entries a plugin imports by name (`LEDGER_ENTRIES`), every contract
- * module (`packages/shared/src/**` outside a plugin's tree) and every test-kit module `@testkit`
- * named before the test kit became a package (`PLUGIN_ENTRY_ROOTS`). A row whose hash differs between the app's registry and the fixture
- * registry is shaped by the app (`allTables`, a composer's merged union): it is written with
- * `"hash": null`, so a plugin's recorded hash is never compared against what one app happens to
- * hold.
- */
-const PLUGIN_ENTRY_ROOTS = Object.freeze([
-  { dir: 'packages/shared/src', program: 'shared' },
-  // `@testkit/*` names the test kit package's source; its rows are the modules it named before the
-  // package (`apps/web/tests/kit/**`: the two entries, the database register, the conformance
-  // suites), traced through the layout, so the plugin surface the ledger records is unchanged.
-  { dir: 'packages/kit-testkit/src', program: 'web', from: 'apps/web/tests/kit/' },
-])
-
-/** `[{ entry, file, program }]`: every module a plugin may import by a declared entry, sorted. */
-export function pluginEntryModules(repoRoot = REPO_ROOT) {
-  const programOf = file =>
-    file.startsWith('packages/shared/') ? 'shared' : file.startsWith('apps/cli/') ? 'cli' : 'web'
-  const byFile = new Map()
-  for (const e of LEDGER_ENTRIES) {
-    byFile.set(e.file, { entry: e.import, file: e.file, program: programOf(e.file) })
-  }
-  const origins = new Map(
-    movedFiles(repoRoot).map(f => [`packages/${f.pkg}/src/${f.dest}`, f.file ?? null])
-  )
-  for (const { dir, program, from } of PLUGIN_ENTRY_ROOTS) {
-    const walk = rel => {
-      for (const d of readdirSync(path.join(repoRoot, rel), { withFileTypes: true })) {
-        const child = `${rel}/${d.name}`
-        if (d.isDirectory()) {
-          // A plugin's own tree (`packages/shared/src/plugins/<id>/`) is not the host's.
-          if (pluginIdOfPath(child) !== null) continue
-          walk(child)
-        } else if (/\.tsx?$/.test(d.name) && !/\.(test|spec)\.tsx?$/.test(d.name)) {
-          if (pluginIdOfPath(child) !== null || byFile.has(child)) continue
-          if (from && !(origins.get(child) ?? '').startsWith(from)) continue
-          const entry = canonicalSpecifier(child)
-          if (entry) byFile.set(child, { entry, file: child, program })
-        }
-      }
-    }
-    walk(dir)
-  }
-  return [...byFile.values()].sort((a, b) => (a.entry < b.entry ? -1 : a.entry > b.entry ? 1 : 0))
-}
-
-/** The plugin entries' rows under one registry: `[{ key, entry, name, kind, hash, refs, … }]`. */
-function pluginEntryRows({ registry, cache, modules }) {
-  const ts = loadTypeScript()
-  const rows = []
-  for (const program of PROGRAMS) {
-    const list = modules.filter(m => m.program === program.id)
-    if (list.length === 0) continue
-    const tsProgram = createProgram(ts, {
-      configPath: path.join(REPO_ROOT, program.config),
-      repoRoot: REPO_ROOT,
-      roots: list.map(m => path.join(REPO_ROOT, m.file)),
-      registry,
-      cache,
-    })
-    const hasher = createLedgerHasher(ts, tsProgram, { repoRoot: REPO_ROOT })
-    for (const m of list) {
-      for (const r of hasher.exportsOf(path.join(REPO_ROOT, m.file))) {
-        rows.push({ ...r, key: `${m.entry}#${r.name}`, entry: m.entry })
-      }
-    }
-  }
-  return rows
-}
-
-/**
- * The plugin entries' ledger: `{ rows, counts, disagree }`. Which row keeps a hash is decided by
- * where its export is DECLARED (`origin`):
- *
- * - in a kit package's entry (`packageRows`, the package ledger): hashed, and the hash must equal
- *   the package row's (`disagree` lists any that does not; the caller refuses to write);
- * - in one of the declared entry files themselves (`LEDGER_ENTRIES`: the barrel's wrappers,
- *   `peers`, the UI kit): hashed from that signature, unless it differs between the app's registry
- *   and the fixture's (a second pass);
- * - anywhere else (an app file: a composer in `packages/shared/src`, an app contract): no hash.
- *   Such a type is the APP's merged one — another plugin installed changes it — so a hash recorded
- *   in one host would read as a change in the next. Checked by name only;
- * - and wherever it is declared, a row whose shape reaches an app file (`composesTheApp`:
- *   `allTables`, every installed unit's tables) is the app's composition too: no hash
- *   (`counts.composed`).
- *
- * A row the walk could not write canonically keeps no hash either (`counts.fallback`).
- */
-export function generatePluginEntries({ cache = new Map(), packageRows, repoRoot = REPO_ROOT }) {
-  const modules = pluginEntryModules(repoRoot)
-  const app = pluginEntryRows({ registry: 'app', cache, modules })
-  const fixture = new Map(
-    pluginEntryRows({ registry: 'fixture', cache, modules }).map(r => [r.key, r.hash])
-  )
-  const byOrigin = new Map()
-  for (const r of packageRows) if (r.origin) byOrigin.set(r.origin, r.hash)
-  const entryFiles = new Set(LEDGER_ENTRIES.map(e => e.file))
-  const counts = { package: 0, entry: 0, registry: 0, other: 0, fallback: 0, composed: 0 }
-  const disagree = []
-  const rows = app.map(r => {
-    let hash = null
-    const originFile = r.origin ? r.origin.slice(0, r.origin.lastIndexOf('#')) : null
-    const hashable =
-      (r.origin && byOrigin.has(r.origin)) || (originFile && entryFiles.has(originFile))
-    if (r.fallbacks.length > 0) counts.fallback += 1
-    else if (hashable && composesTheApp(r, entryFiles)) counts.composed += 1
-    else if (r.origin && byOrigin.has(r.origin)) {
-      hash = r.hash
-      counts.package += 1
-      if (byOrigin.get(r.origin) !== r.hash) disagree.push(r.key)
-    } else if (originFile && entryFiles.has(originFile)) {
-      if (fixture.get(r.key) === r.hash) {
-        hash = r.hash
-        counts.entry += 1
-      } else counts.registry += 1
-    } else counts.other += 1
-    return { ...r, hash }
-  })
-  return { rows, counts, disagree, modules: modules.length }
-}
-
-/** The JSON text of the plugin entries' ledger: one row per line, sorted by key. */
-export function renderPluginEntries(rows) {
-  const q = JSON.stringify
-  const lines = [...rows]
-    .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
-    .map(r => {
-      const fields = [`"kind": ${q(r.kind)}`, `"hash": ${q(r.hash)}`, `"refs": ${q(r.refs)}`]
-      if (r.deprecated) fields.push(`"deprecated": ${q(r.deprecated)}`)
-      return `    ${q(r.key)}: { ${fields.join(', ')} }`
-    })
-  return `{
-  "generatedBy": "node scripts/kit-ledger.mjs",
-  "schemaVersion": ${LEDGER_SCHEMA_VERSION},
-  "shapeVersion": ${SHAPE_VERSION},
-  "package": "plugin-entries",
-  "rows": {${lines.length ? `\n${lines.join(',\n')}\n  ` : ''}}
-}
-`
-}
-
-// ---------------------------------------------------------------- the API table
-
-/**
- * The previous release's API table, `{ version, text }`, or null when that release shipped none
- * (every release before the table). The previous release is the newest `docs/upgrades/X.Y.Z.md`, as
- * `--diff` reads it. Throws when its tag does not resolve: a clone without tags would otherwise
- * write a table that forgot every removal.
- */
-export function priorApiTable(repoRoot = REPO_ROOT, { git = gitRead } = {}) {
-  const version = lastReleasedVersion(repoRoot)
-  if (!version) return null
-  if (!refExists(repoRoot, version, { git })) {
-    throw new Error(
-      `the last release, ${version}, does not resolve here — fetch the release tags (git fetch --tags): the API table carries its removals forward`
-    )
-  }
-  const text = git(repoRoot, ['show', `${version}:${API_TABLE_FILE}`])
-  return text === null ? null : { version, text }
-}
-
-/** The table's file and a one-line account of it. */
-export function apiTableOutput({ pluginRows, packageRows, prior }) {
-  const table = buildApiTable({ pluginRows, packageRows, prior })
-  const text = renderApiTable(table)
-  const c = table.counts
-  const line = `api table: ${c.members} members (${c.fromPluginEntries} plugin-entry rows, ${c.fromPackages} public package rows; ${c.unhashedMembers} name only), ${c.through} kit-internal types reached, ${c.unhashedRefs} reached types no ledger row hashes, ${c.deprecated} deprecated, ${c.removed} removed${prior ? ` (since ${prior.version})` : ' (no earlier table)'}; ${Buffer.byteLength(text)} bytes`
-  return { file: API_TABLE_FILE, text, line, table }
 }
 
 // ---------------------------------------------------------------- reporting
@@ -497,29 +291,11 @@ function main(argv) {
   }
 
   const outputs = render(result)
-  // The plugin entries' ledger, beside the packages' (its own block above).
-  const plugin = generatePluginEntries({ cache, packageRows: result.rows })
-  if (plugin.disagree.length > 0) {
-    for (const key of plugin.disagree) {
-      console.error(`✖ ${key} hashes differently from its package row`)
-    }
-    return 2
-  }
-  outputs.push([PLUGIN_LEDGER_FILE, renderPluginEntries(plugin.rows)])
-  const c = plugin.counts
-  const pluginLine = `plugin entries: ${plugin.modules} modules, ${plugin.rows.length} rows — hashed ${c.package} as their package row, ${c.entry} from a declared entry's own signature; no hash: ${c.other} declared in an app file, ${c.composed} composing the app, ${c.registry} registry-shaped, ${c.fallback} unwritable`
-  // The API table, from the same rows (its own block above).
-  const api = apiTableOutput({
-    pluginRows: plugin.rows,
-    packageRows: result.rows,
-    prior: priorApiTable(),
-  })
-  outputs.push([api.file, api.text])
   const stale = staleOutputs(outputs, file => {
     const abs = path.join(REPO_ROOT, file)
     return existsSync(abs) ? readFileSync(abs, 'utf8') : null
   })
-  const timing = `${formatTimings(result.timings)}\n${pluginLine}\n${api.line}`
+  const timing = formatTimings(result.timings)
   if (check) {
     if (stale.length === 0) {
       console.log(`✔ the ledger is up to date (${result.rows.length} rows)\n${timing}`)
@@ -546,9 +322,6 @@ function main(argv) {
   }
   mkdirSync(path.join(REPO_ROOT, LEDGER_DIR), { recursive: true })
   for (const [file, text] of stale) writeFileSync(path.join(REPO_ROOT, file), text)
-  if (stale.some(([file]) => file === API_TABLE_FILE)) {
-    console.log(`  ${API_TABLE_FILE} changed: run \`pnpm kit:manifest\` next (it lists the file)`)
-  }
   console.log(
     `${stale.length > 0 ? `✔ wrote ${stale.length} ledger file(s)` : '✔ the ledger is up to date'} (${result.rows.length} rows)\n${timing}`
   )

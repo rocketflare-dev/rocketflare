@@ -20,8 +20,8 @@ Imports: `@rocketflare/kit-contracts`.
 
 Imported by: `@rocketflare/kit-testkit` (its CLI fixture, `fixtures/cli`, builds a command's
 context from this package's parts). The app imports it: `apps/cli/src/cli.ts` (every command, the
-context, the errors), `apps/cli/src/app.ts` and the plugin barrel (`plugins/types`), and the stubs
-`apps/cli/src/plugins/api.ts` and `types.ts`.
+context, the errors), `apps/cli/src/app.ts` and the plugin barrel (`plugins/types`). A plugin's CLI
+half imports `plugins/api` and `plugins/types` by package name.
 
 The kit packages are ordered kit-contracts, kit-core, kit-ai, kit-agents, kit-mcp,
 kit-platform-cloudflare, kit-ui, kit-sdk, kit-cli. A package imports only packages earlier in that

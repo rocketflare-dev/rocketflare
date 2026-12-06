@@ -12,7 +12,7 @@ exports:
 
 ## What changed
 
-Seven fixes before 1.0.0, to the test kit and the commands that write a checkout.
+Fixes before 1.0.0, to the test kit and the commands that write a checkout.
 
 - **A plugin's test may import the plugin's own entry first.** `@/plugins/api/peers` no longer
   imports the unit list (and through it the server barrel): it reads the assembled app
@@ -33,16 +33,12 @@ Seven fixes before 1.0.0, to the test kit and the commands that write a checkout
 - **`pnpm plugin check <id>`** shows that plugin's findings and exits on them alone; collisions with
   other plugins stay in scope for both, and a last line counts the other plugins' findings.
   `--json` adds `scope`. With no id, unchanged.
-- **`--accept-changed=<entry>#<name>[,…]`** names each changed member it accepts. The refusal prints
-  the exact flag to copy; a bare `--accept-changed` is refused with that flag; a named member that
-  did not change is warned about and accepts nothing.
 - **One command writes a checkout at a time.** `plugin add|upgrade|remove|convert` with `--apply`,
   `kit:upgrade --apply` and the rename take `.upgrade/tree.lock`; a second
   refuses naming the first, a stale lock (its pid gone) is taken over with a line saying so. Plans
   take none.
 
-Fixed at 1.0.0: `check <id>`'s scope and exit code, the `--accept-changed=<entry>#<name>` form,
-the lock's place and refusal, and `upgrade`'s exit 0 for the app's own plugin.
+Fixed at 1.0.0: `check <id>`'s scope and exit code, the lock's place and refusal, and `upgrade`'s exit 0 for the app's own plugin.
 
 ## How to apply
 
@@ -53,8 +49,6 @@ the lock's place and refusal, and `upgrade`'s exit 0 for the app's own plugin.
   to load the barrel: delete the line.
 - A copy's own test pinning the kit's brand text ('Rocketflare', its tagline, `rocketflare.dev`
   accounts): read `BRAND` from `@/brand` instead.
-- A script or note that runs `pnpm plugin add|upgrade --accept-changed`: name the members, as the
-  refusal prints them.
 
 ## Conflicts to expect
 

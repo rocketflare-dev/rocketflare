@@ -23,7 +23,7 @@ manual: false
   A scaffold path the app already holds with other bytes is refused, with exit 7. The plan is printed; `--apply` writes it.
 - `upgrade` merges the package per file, as `kit:upgrade` merges a kit package. It treats the scaffold as `kit:upgrade` does: an untouched file is replaced; a changed file is left alone, with the diff written; a deleted file stays deleted; a new file is added.
 - `remove` deletes the package and the scaffold files still as born, then unwires the plugin. Tables and toml blocks are left. A file the app changed or added in the plugin's folders, and the app's own plugin package, need `--force-app-owned`.
-- `pnpm plugin add packages/plugin-<id>` wires an app's own plugin package, which has nothing to fetch. `pnpm plugin export <dir> [--check]` writes a package's `uses`, `hashes` and `release.json`.
+- `pnpm plugin add packages/plugin-<id>` wires an app's own plugin package, which has nothing to fetch. `pnpm plugin export <dir> [--check]` writes a package's `uses`, its `kit` range and `release.json`.
 - A plugin copied as files whose next release is a package is refused by `upgrade`, which prints the manual steps.
 - Library pieces gained parameters, all optional, with behaviour unchanged without them:
   - `extractTree` (`prefix`, `into`) and `listTree` (`prefix`);

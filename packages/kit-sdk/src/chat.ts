@@ -83,6 +83,7 @@ import { streamDatabase, withAuthAndDb } from '@rocketflare/kit-core/http/route-
 import type { AppContext } from '@rocketflare/kit-core/http/types'
 import { withAgentTrace } from '@rocketflare/kit-core/observability/internal/tracing'
 import { accessScopeOf } from '@rocketflare/kit-core/permissions/internal/access-sql'
+import { actorOfAuth } from '@rocketflare/kit-core/permissions/internal/actor'
 import { stream } from 'hono/streaming'
 import { type ToolCtx, toolCtx } from './ai'
 
@@ -301,7 +302,7 @@ export async function streamChat(c: AppContext, options: StreamChatOptions): Pro
               platform: platformOf(c),
               units,
               contracts,
-              actor: auth.actor,
+              actor: actorOfAuth(auth),
               scope,
               can: (action, subject) => auth.ability.can(action, subject),
             }),

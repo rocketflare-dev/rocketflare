@@ -70,14 +70,14 @@ interface TestApp {
    * every route), and built at its first request over the units installed then.
    */
   app(): Promise<Pick<Hono<AppEnv>, 'fetch' | 'request'>>
-  /** Build the app now (`theApp()`), so a later fixture splice is not the set it is built over. */
+  /** Build the app now, so a later fixture splice is not the set it is built over. */
   buildApp(): Promise<void>
   /**
-   * The installed plugins' barrel (`plugins/server.ts`) and the app's domains (`app.ts`), the live
-   * arrays every unit reader joins: `withServerPlugins` splices fixtures into them in place.
+   * Splice fixture server plugins into the app's unit lists in place (`kit.units` and every list
+   * the app derives from the same units), after its installed plugins; with `replace`, the
+   * installed plugins and the app's domains step aside. Returns the undo.
    */
-  readonly plugins: unknown[]
-  readonly domains: unknown[]
+  installPlugins(fixtures: readonly object[], options: { readonly replace?: boolean }): () => void
   /** The app's UI assembly (`ui/kit.ts`), imported on the first call. */
   kitUi(): Promise<KitUi>
   /** The app's UI test harness ({@link UiHarness}), imported on the first call. */

@@ -15,6 +15,7 @@
  * The `config` project: no database and no network; one case runs git in a temporary directory.
  */
 import { describe, expect, it } from 'vitest'
+import { kitRangeAdmits } from '../../src/plugins/internal/plugin-lib.mjs'
 import { deriveNames, KIT } from '../../src/setup/internal/rename-lib.mjs'
 import type { Manifest } from '../../src/upgrade/internal/upgrade-lib.d.mts'
 import {
@@ -216,7 +217,8 @@ describe('default plugins', () => {
   // plugin comes from; a string still parses, and is then reported as having no repo rather than
   // having a URL guessed for it.
   const KIT_REPO = 'https://github.com/rocketflare-dev/rocketflare.git'
-  const ok = (minKit: string | null) => () => ({ ok: true, minKit })
+  const ok = (kit: string | null) => () => ({ ok: true, kit })
+  const admits = { admits: kitRangeAdmits }
 
   it('normalises both shapes and defaults the optional fields', () => {
     expect(
@@ -231,23 +233,21 @@ describe('default plugins', () => {
     expect(defaultPluginEntries({} as never)).toEqual([])
   })
 
-  it('passes a plugin whose floor is at or below the version being cut', () => {
+  it('passes a plugin whose kit range admits the version being cut', () => {
     const entries = defaultPluginEntries({
       defaultPlugins: [{ id: 'analytics', repo: 'https://example.test/a.git', ref: '0.2.0' }],
     } as never)
-    expect(defaultPluginProblems(entries, '0.6.0', ok('0.5.0'))).toEqual([])
-    // The floor is a floor: equal passes, and there is no ceiling to fall off the top of.
-    expect(defaultPluginProblems(entries, '0.6.0', ok('0.6.0'))).toEqual([])
-    expect(defaultPluginProblems(entries, '9.9.9', ok('0.5.0'))).toEqual([])
+    expect(defaultPluginProblems(entries, '1.0.0', ok('>=1.0.0 <2'), admits)).toEqual([])
+    expect(defaultPluginProblems(entries, '1.9.3', ok('>=1.0.0 <2'), admits)).toEqual([])
   })
 
-  it('refuses a version BELOW the floor, naming the floor and the release', () => {
+  it('refuses a version outside the range, naming the range and the release', () => {
     const entries = defaultPluginEntries({
       defaultPlugins: [{ id: 'analytics', repo: 'https://example.test/a.git' }],
     } as never)
-    const problems = defaultPluginProblems(entries, '0.6.0', ok('0.7.0'))
+    const problems = defaultPluginProblems(entries, '2.0.0', ok('>=1.0.0 <2'), admits)
     expect(problems).toHaveLength(1)
-    expect(problems[0]).toMatch(/analytics.*needs kit 0\.7\.0 or newer.*this release is 0\.6\.0/)
+    expect(problems[0]).toMatch(/analytics.*"kit": ">=1\.0\.0 <2".*does not admit.*2\.0\.0/)
   })
 
   it('refuses an entry the resolver cannot reach, and one with no repo', () => {
@@ -258,7 +258,7 @@ describe('default plugins', () => {
       ],
     } as never)
     const problems = defaultPluginProblems(entries, '0.6.0', entry =>
-      entry.id === 'gone' ? { ok: false, reason: 'no such ref' } : { ok: true, minKit: '0.1.0' }
+      entry.id === 'gone' ? { ok: false, reason: 'no such ref' } : { ok: true, kit: '>=0.1.0' }
     )
     // Shape problems come first now: they are the whole of `defaultPluginEntryProblems`, and
     // somebody fixing a hand-edited list wants every one of them in one run.
@@ -268,38 +268,36 @@ describe('default plugins', () => {
     ])
   })
 
-  it('tells an unread floor, an OLD-SHAPE declaration and a real refusal apart', () => {
-    // "I could not check", "this plugin was written against a contract this kit no longer reads"
-    // and "I checked and it is too old" are three different answers with three different fixes,
-    // and only the absence of all three may cut a release.
+  it('tells an unread range, a pre-1.0 floor and a real refusal apart', () => {
+    // "I could not check", "this plugin was built for a kit before 1.0" and "I checked and it does
+    // not fit" are three answers with three fixes, and only the absence of all three may cut a
+    // release.
     const entries = defaultPluginEntries({
       defaultPlugins: [{ id: 'analytics', repo: 'https://example.test/a.git' }],
     } as never)
-    expect(defaultPluginProblems(entries, '0.6.0', ok(null))[0]).toMatch(
-      /cannot read its minKit floor/
+    expect(defaultPluginProblems(entries, '1.0.0', ok(null), admits)[0]).toMatch(
+      /cannot read its "kit" range/
     )
-    // A manifest still carrying `requires.kit` is named, never silently skipped — the range is
-    // carried out of the resolver for exactly this sentence, and is never used as a floor.
-    const legacy = () => ({ ok: true, minKit: null, legacyRange: '>=0.5.0 <1.0.0' })
-    const problem = defaultPluginProblems(entries, '0.6.0', legacy)[0]
-    expect(problem).toMatch(/declares requires\.kit '>=0\.5\.0 <1\.0\.0'/)
-    expect(problem).toMatch(/"minKit"/)
-    // And a floor wearing range language is reported, not approximated: nothing here can read it.
-    expect(defaultPluginProblems(entries, '0.6.0', ok('>=0.5.0'))[0]).toMatch(
-      /not a bare X\.Y\.Z version/
-    )
+    const floor = () => ({ ok: true, kit: null, minKit: '0.8.0' })
+    const problem = defaultPluginProblems(entries, '1.0.0', floor, admits)[0]
+    expect(problem).toMatch(/declares minKit '0\.8\.0'/)
+    expect(problem).toMatch(/"kit" range/)
   })
 
-  it('exempts a VENDORED plugin from the floor check, as §16 says', () => {
+  it('exempts a VENDORED plugin from the range check, as §16 says', () => {
     // Same repository, no subdirectory: the same release cut both, so the floor describes the kit
     // it shipped inside rather than a compatibility claim.
     const entries = defaultPluginEntries({
       defaultPlugins: [{ id: 'example-feature', repo: KIT_REPO, ref: '0.4.0' }],
     } as never)
-    expect(defaultPluginProblems(entries, '0.6.0', ok('9.9.9'), { kitRepo: KIT_REPO })).toEqual([])
+    expect(
+      defaultPluginProblems(entries, '0.6.0', ok('>=9.9.9'), { kitRepo: KIT_REPO, ...admits })
+    ).toEqual([])
     // …but a plugin in a SUBDIRECTORY of the kit repo is not vendored, and is checked.
     const sub = [{ id: 'x', repo: KIT_REPO, ref: null, subdir: 'plugins/x' }]
-    expect(defaultPluginProblems(sub, '0.6.0', ok('9.9.9'), { kitRepo: KIT_REPO })).toHaveLength(1)
+    expect(
+      defaultPluginProblems(sub, '0.6.0', ok('>=9.9.9'), { kitRepo: KIT_REPO, ...admits })
+    ).toHaveLength(1)
   })
 
   it('catches the same plugin listed twice', () => {
@@ -309,7 +307,7 @@ describe('default plugins', () => {
         { id: 'a', repo: 'https://example.test/a.git' },
       ],
     } as never)
-    expect(defaultPluginProblems(entries, '0.6.0', ok('0.1.0'))).toEqual([
+    expect(defaultPluginProblems(entries, '0.6.0', ok('>=0.1.0'), admits)).toEqual([
       expect.stringContaining("lists 'a' twice"),
     ])
   })

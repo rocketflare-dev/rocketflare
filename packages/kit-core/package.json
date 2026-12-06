@@ -56,6 +56,7 @@
     "./http/middleware/host": "./src/http/middleware/host.ts",
     "./http/middleware/internal/permissions": "./src/http/middleware/internal/permissions.ts",
     "./http/middleware/internal/public-types": "./src/http/middleware/internal/public-types.ts",
+    "./http/middleware/internal/upload-ceiling": "./src/http/middleware/internal/upload-ceiling.ts",
     "./http/middleware/platform": "./src/http/middleware/platform.ts",
     "./http/middleware/public-mounts": "./src/http/middleware/public-mounts.ts",
     "./http/middleware/public-sites": "./src/http/middleware/public-sites.ts",

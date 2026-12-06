@@ -46,7 +46,12 @@ const PROMPT = 'ai-fixture-classify'
 vi.mock('@/plugins/server', async importOriginal => {
   const actual = await importOriginal<typeof import('@/plugins/server')>()
   const { z } = await import('zod')
-  const api = await import('@/plugins/api')
+  const api = {
+    ...(await import('@rocketflare/kit-sdk/http')),
+    ...(await import('@rocketflare/kit-sdk/chat')),
+    ...(await import('@rocketflare/kit-sdk/ai')),
+    ...(await import('@rocketflare/kit-sdk/db')),
+  }
   const router = api.createRouter()
   router.post('/classify', async c => {
     const ctx = api.requestCtx(c)

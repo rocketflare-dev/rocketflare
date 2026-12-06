@@ -5,17 +5,29 @@
  */
 
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { identityFor, type PluginSignInInput, provisionFor } from '@rocketflare/kit-sdk/identity'
 import { createTestTenant, createTestUser, uniqueId } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { request } from '@rocketflare/kit-testkit/fixtures/request'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
 import { loadConfig } from '@/config'
 import { oauthProviders, tenants, users } from '@/db/schema'
 import { kit } from '@/kit'
-import { identityFor, type PluginSignInInput, provisionFor } from '@/plugins/api'
+import { contractsMiddleware } from '../../../src/http/middleware/contracts'
+import { unitsMiddleware } from '../../../src/http/middleware/units'
 import { createRouter } from '../../../src/http/router'
 import { admitUser } from '../../../src/identity/admission'
+
+/** A bare router with the app's units and contracts mounted, as the app's own routes have them. */
+const hostRouter = () => {
+  const router = createRouter()
+  router.use('*', unitsMiddleware(testHost.units))
+  router.use('*', contractsMiddleware(testHost.contracts))
+  return router
+}
 
 // Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
 vi.stubEnv('TENANCY_MODE', 'multi')
@@ -31,7 +43,7 @@ const env = createTestEnv({
 const config = loadConfig(env)
 const logger = { debug() {}, info() {}, warn() {}, error() {} }
 
-const fixture = createRouter()
+const fixture = hostRouter()
 fixture.use('*', async (c, next) => {
   c.set('db', db as never)
   c.set('config', config)
@@ -55,7 +67,19 @@ async function signIn(assertion: PluginSignInInput) {
   }
 }
 
-const provision = () => provisionFor({ db, config, logger, env } as never, PLUGIN)
+const provision = () =>
+  provisionFor(
+    {
+      db,
+      config,
+      logger,
+      env,
+      platform: testPlatform(createTestEnv()),
+      units: testHost.units,
+      contracts: testHost.contracts,
+    } as never,
+    PLUGIN
+  )
 const freshEmail = () => `person_${uniqueId().toLowerCase()}@example.test`
 
 describe('an IdP asserting a BOOTSTRAP_ADMIN_EMAILS address', () => {
@@ -96,7 +120,7 @@ describe('an IdP asserting a BOOTSTRAP_ADMIN_EMAILS address', () => {
       BOOTSTRAP_ADMIN_EMAILS: email,
     })
     const cfg = loadConfig(listed)
-    const app = createRouter()
+    const app = hostRouter()
     app.use('*', async (c, next) => {
       c.set('db', db as never)
       c.set('config', cfg)

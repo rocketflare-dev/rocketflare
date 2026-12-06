@@ -11,6 +11,7 @@ import { ACTIONS, CORE_SUBJECTS } from '@rocketflare/kit-contracts/registry/perm
 import { resolveMcpMember } from '@rocketflare/kit-mcp/internal/caller'
 import { updateMcpSettings } from '@rocketflare/kit-mcp/internal/settings'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { memberCan } from '@rocketflare/kit-sdk/public'
 import {
   bearerHeader,
   createTestApiKey,
@@ -30,7 +31,6 @@ import { Hono } from 'hono'
 import { describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
 import { kit } from '@/kit'
-import { memberCan } from '@/plugins/api'
 import { authMiddleware } from '../../src/http/middleware/auth'
 import { configMiddleware } from '../../src/http/middleware/config'
 import { requestIdMiddleware, requestLogger } from '../../src/http/middleware/request-logger'

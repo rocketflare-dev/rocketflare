@@ -4,6 +4,9 @@
  * `index.ts` lists `example-hr` in `dependsOn`. The call carries THIS request's context, so HR's
  * own rule (who may read leave) is applied to this caller.
  */
+
+import type { RequestCtx } from '@rocketflare/kit-sdk/http'
+import { createRouter, requestCtx, validate } from '@rocketflare/kit-sdk/http'
 import {
   type AssignLead,
   assignLeadSchema,
@@ -15,8 +18,6 @@ import {
   leadListQuerySchema,
 } from '@rocketflare/shared/example-sales/index'
 import { whoIsOnLeave } from '@/example-hr/public'
-import type { RequestCtx } from '@/plugins/api'
-import { createRouter, requestCtx, validate } from '@/plugins/api'
 import { createLead, getLead, listLeads, setLeadOwner } from './leads'
 
 export const exampleSalesRouter = createRouter()

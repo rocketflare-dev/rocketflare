@@ -97,12 +97,12 @@ const pluginPackageAllowed = (root: string, module: string, file: string | null)
 const COMPOSERS = ['ai/agents.ts', 'jobs.ts', 'permissions.ts', 'features.ts', 'realtime.ts']
 
 /**
- * Files that only RE-EXPORT what a composer built: the package's two barrels, and
- * `ai/agent-timeline.ts`, which publishes the `agentRunTimelineSchema` `ai/agents.ts` composes.
+ * Files that only RE-EXPORT what a composer built: `ai/agent-timeline.ts`, which publishes the
+ * `agentRunTimelineSchema` `ai/agents.ts` composes.
  * Each is downstream of the unit lists exactly as a composer is, so the same two rules hold for
  * them: no plugin imports one at runtime, and no generic file reaches one.
  */
-const COMPOSED_REEXPORTS = ['index.ts', 'ai/index.ts', 'ai/agent-timeline.ts']
+const COMPOSED_REEXPORTS = ['ai/agent-timeline.ts']
 
 /**
  * The app's contracts object (`contracts.ts`), which every composer destructures: built from the
@@ -405,10 +405,10 @@ describe('packages/shared/src/plugins never imports a composer at runtime', () =
     expect(composerOf('src/ai/agents.ts')).toBe('ai/agents.ts')
     expect(composerOf('src/ai/prompts')).toBeNull()
     expect(composerOf('src/plugins/types')).toBeNull()
-    // ...and the files that only re-export what one built, a barrel by its directory too.
+    // ...and the file that only re-exports what one built. The package has no barrel.
     expect(composerOf('src/ai/agent-timeline')).toBe('ai/agent-timeline.ts')
-    expect(composerOf('src/ai')).toBe('ai/index.ts')
-    expect(composerOf('src')).toBe('index.ts')
+    expect(composerOf('src/ai')).toBeNull()
+    expect(composerOf('src')).toBeNull()
     expect(composerOf('src/plugins')).toBeNull()
     expect(composerOf('src/contracts')).toBe('contracts.ts')
     expect(composerOf('src/kit/contracts')).toBeNull()

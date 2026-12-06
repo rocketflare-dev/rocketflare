@@ -391,23 +391,21 @@ slices to what an outside caller needs: 965 modules, 430 public, 130 kit-interna
 file: the ledger and the Phase B codemod read that, and Phase B writes each listed module as one
 key of the package's `exports`. An import from outside a package into a private module, from
 the shell, a domain or a plugin into a kit-internal one, or from a plugin into a public module
-that is not a declared plugin entry (`isDeclaredForPlugins`: under `@/plugins/api/` only the
-ledgered `ui-wiring`, else `plugin check`'s declared entries; defined in `surface.mjs`, so
-`pnpm plugin check` applies the same rule in a copy), is an `internal` crossing,
+that is not a declared plugin entry (`isDeclaredForPlugins`, `plugin check`'s declared entries;
+defined in `surface.mjs`, so `pnpm plugin check` applies the same rule in a copy), is an
+`internal` crossing,
 ratcheted in a fourth baseline, `scripts/kit-boundaries-internal-baseline.txt` (empty): import
 a public module that offers it, or, if callers are meant to use the module, list it in its
 group in the same commit as its first outside importer. A `declare module '…'` augmentation
 counts as a type-only import of the module it augments. An installed plugin's crossings are
-never ratcheted: `pnpm kit:boundaries` lists them, marking those recorded in
-`PUBLISHED_PLUGIN_CROSSINGS` (the plugin side's baseline, each with its reason and the last
-release `through` which `pnpm plugin check` reports it rather than failing it) and any recorded
-one that no longer occurs. The ok output prints, per package, its modules by tier and its
+never ratcheted and never recorded: `pnpm kit:boundaries` lists them, and `pnpm plugin check`
+warns on each. The ok output prints, per package, its modules by tier and its
 importers from outside by kind; `--json` lists `internalLines`, `pluginCrossings` and `entries`,
 `--report` prints them. `kit-boundaries.test.ts` holds each listed module to one file of its
 package, no module to two lists, every kit-internal module to an importer in another package,
-the published plugin UI entries (`@/plugins/api/ui`, `ui-kit`, `ui-wiring`) to kit-ui's public
+the published plugin UI entries (kit-sdk's `ui-kit` and `ui-wiring`) to kit-ui's public
 modules, and the plugin entries to the plugin surface (`LEDGER_ENTRIES` in a package are public
-there, and `DECLARED_PACKAGE_ENTRIES` is `DECLARED_ENTRIES` under the subpath mapping). Tests
+there). Tests
 are outside the lint's scope (`packages/*/tests/**` and the app's `tests/`):
 `tests/kit-only/test-imports.test.ts` holds them instead, to their own package by a relative path
 and another's public and kit-internal entries only, and a kit-internal module reached only by a
@@ -440,7 +438,7 @@ bound to. A contract with callers and no such suite fails unless it is a line of
 caller-less line and never adds one, and a line its committed version (`HEAD`, the merge base with
 `origin/main`) lacks fails. A marker naming an undeclared id, and a sealed client calling a path
 no route contract owns, fail too. A route contract with a module (`offers: ./routes/<area>`,
-`packages/shared/src/routes/`) is covered only when the suites marked with its id import every
+`packages/kit-contracts/src/routes/`) is covered only when the suites marked with its id import every
 route a sealed caller imports from it and no caller still holds a literal under its prefixes; until
 then it stays on the baseline and the summary counts it as reaching only some callers. kit-cli calls
 every route through a contract (`CONTRACT_ONLY_CALLER_PACKAGES`): any path literal there fails.
@@ -466,8 +464,7 @@ before.
 
 **The actor rule** runs in the same command (`scripts/lib/kit-actor-rule.mjs`, plan §14 and step 8
 §3): every function a public entry exports — a server package's `public` tier, or a server-side
-plugin entry (`@/plugins/api`, `@/plugins/api/peers`, `@/plugins/types`, `@/db/schema/kit`), the
-shell barrel's own functions included — whose parameter types reach a database view and a tenant
+plugin entry (kit-sdk's) — whose parameter types reach a database view and a tenant
 must reach `Actor` by type identity, be a constructor (it returns one), take a carrier (the Hono
 context), or be named in `ACTOR_EXEMPT` with a kind the checker confirms. A stale or unconfirmed
 exemption fails. `scripts/kit-actor-baseline.txt` holds the public functions that failed when the
@@ -522,22 +519,11 @@ says what a hash sees and cannot see).
   fragment's `exports` key, `docs/upgrades/unreleased/README.md`). A released ledger is the files
   at the tag; `kit:release` refuses a stale one so the tag carries a fresh one. Before the first
   release that ships a ledger there is no baseline, and nothing is enforced.
-- `docs/ledger/plugin-entries.json` is the plugin side: one row per export of every module a
-  plugin may import (the declared entries, every shared contract module, the test kit), keyed
-  `<entry>#<name>` as a plugin spells it. A name re-exported from a package hashes as its package
-  row (the generator refuses when the two disagree); a name declared in a declared entry file
-  (the barrel's wrappers) is hashed from its own signature, when that is the same under both
-  registries; a name declared in an app file (a composer) has `hash: null`.
-- `packages/kit-tools/api.json`, the **API table**, is written by the same run, from those rows and
-  the public rows of the declared kit packages: every member a plugin may import, its hash, the
-  members it names (resolved by declaration, never by name), and its state (deprecated with its
-  replacement and first release, removed `in` a release, carried forward from the previous
-  release's table at its tag). It ships in kit-tools, so every app has it: `pnpm plugin export`
-  records its hashes in a plugin's manifest (with `hashesFrom`), and `pnpm plugin
-  add|upgrade|check|list` compare them in an app as here (`docs/KIT-API.md`). It is a
-  kit-tools file, so `pnpm kit:manifest` follows. `node scripts/plugin-api-range.mjs <plugin.json>`
-  prints the oldest and newest release a plugin fits, from the tables at the release tags. The vendored `example-feature` manifest is pinned
-  to the table: after `pnpm kit:ledger`, run `pnpm plugin export example-feature --in-place`.
+- A plugin is checked against these files by name (`packages/kit-tools/src/plugins/internal/kit-names.mjs`
+  reads the public rows): `pnpm plugin add|upgrade|check|list` and `kit:upgrade`'s plugin items
+  read the copy's own `docs/ledger/`, so a name a release removes is found in an app as here
+  (`docs/KIT-API.md`). There is no per-member hash in a plugin's manifest and no separate API
+  table: the gate's typecheck is the proof of a signature.
 
 ### <a name="release-manifest"></a> The release manifest (`pnpm kit:manifest`)
 
@@ -552,12 +538,12 @@ order, before the commit:
 
 1. `pnpm kit:ledger`, after any change to what a package exports (`pnpm kit:ledger --check` says
    whether one is needed). A layout change comes first: the file in `LAYOUT`
-   (`scripts/lib/kit-layout.mjs`), then `node scripts/codemod/layout.mjs --write`. The same run
-   writes the API table, `packages/kit-tools/api.json`; when it changed, or the example plugin's
-   package changed, also run `pnpm plugin export example-feature --in-place`. The example's
+   (`scripts/lib/kit-layout.mjs`), then `node scripts/codemod/layout.mjs --write`. When an
+   export changed, also run `node packages/kit-tools/bin/plugin-api-doc.mjs`; when the example
+   plugin's package or imports changed, `pnpm plugin export example-feature --in-place`. The example's
    scaffold is held twice in the kit, at its app paths and under the package's `scaffold/`, byte
    for byte (`tests/kit-only/reference-plugin-manifest.test.ts`): edit one, copy it to the other.
-2. `pnpm kit:manifest`, after the ledger and the table (the table is a kit-tools file it hashes). The gate's first step, `pnpm kit:verify`, holds this
+2. `pnpm kit:manifest`, after the ledger. The gate's first step, `pnpm kit:verify`, holds this
    tree to the committed manifest, so a stale one fails the gate and names the files that moved.
 3. The checks: `pnpm gate`, `pnpm kit:ledger --check`, `pnpm kit:ledger --registries`,
    `pnpm kit:boundaries`, `pnpm kit:thin-pages`,
@@ -593,7 +579,7 @@ commit the regenerated `docs/ledger/*.json` with the change. Then:
 - **Moving a public module to kit-internal** is a removal of each of its rows.
 
 This was rehearsed in a scratch clone tagged `1.0.0` (so the rule has a baseline), adding an
-optional `hint` to `RouteError` in `packages/shared/src/routes/contract.ts`. Without a fragment,
+optional `hint` to `RouteError` in `packages/kit-contracts/src/routes/contract.ts`. Without a fragment,
 `node packages/kit-tools/bin/release-check.mjs --unreleased --base 1.0.0 --ledger-ref 1.0.0` failed:
 
 ```
@@ -631,15 +617,16 @@ kit packages only), in its group, in the same commit as that first importer. Wha
 - `pnpm kit:ledger --check`: the new module's rows are not in the committed ledger.
 
 A plugin can still import only the declared plugin entries (`surface.mjs`); a new name a plugin
-needs goes through `@/plugins/api` or a sibling entry, then `node packages/kit-tools/bin/plugin-api-doc.mjs`.
+needs goes through a kit-sdk entry (or the contracts' or CLI's plugin entry), then
+`node packages/kit-tools/bin/plugin-api-doc.mjs`.
 
 **Generated files and the command that writes them.** Never edit one by hand, and never
 hand-merge one: resolve the source, run the command, commit what it writes.
 
 | File | Command |
 |---|---|
-| `docs/ledger/<package>.json`, `docs/ledger/plugin-entries.json` | `pnpm kit:ledger` |
-| `packages/plugin-example-feature/plugin.json` (`uses`, `hashes`) | `pnpm plugin export example-feature --in-place`, after `pnpm kit:ledger` (then `pnpm kit:manifest`) |
+| `docs/ledger/<package>.json` | `pnpm kit:ledger` |
+| `packages/plugin-example-feature/plugin.json` (`uses`) | `pnpm plugin export example-feature --in-place`, after `pnpm kit:ledger` (then `pnpm kit:manifest`) |
 | `docs/plugin-surface.json`, `docs/plugin-api.md` | `node packages/kit-tools/bin/plugin-api-doc.mjs` |
 | `scripts/kit-boundaries-baseline.txt`, `-bindings-`, `-contexts-`, `-internal-baseline.txt`, `scripts/kit-conformance-baseline.txt`, `scripts/kit-actor-baseline.txt` | `pnpm kit:boundaries --update` (each only shrinks) |
 | `scripts/kit-thin-pages-baseline.txt` | `pnpm kit:thin-pages --update` |
@@ -668,9 +655,8 @@ context, an `Actor`) or unexport it, then `pnpm kit:boundaries --update`. A new 
 that touches a tenant's data with no actor fails; never add it to the baseline. An exemption is an
 `ACTOR_EXEMPT` entry in `scripts/lib/kit-actor-rule.mjs` with a kind the checker confirms:
 `deprecated` (the function carries `@deprecated`), `read-only` (its body writes nothing) or
-`by-design` (a reason in words). Eight today: `recordActivity` (deprecated); `notify`,
-`notifyMany`, `recordUsage`, `ingestText` (by design); `requireUnitOn`, `chatModelAvailable`
-and the barrel's `chatModelAvailable` (read-only). An exemption that no longer exempts anything
+`by-design` (a reason in words). Six today: `notify`, `notifyMany`, `recordUsage`, `ingestText`
+(by design); `requireUnitOn`, `chatModelAvailable` (read-only). An exemption that no longer exempts anything
 fails. `pnpm kit:ledger --actors` prints the whole measure, the tiers the rule does not judge
 included.
 
@@ -682,14 +668,11 @@ included.
 | `Host pairs: 0 function(s) take units and contracts apart` | functions taking the units and the contracts as two parameters | take one `host: HostSlice<K>`; a call site handing `unitsOf(c)` beside `contractsOf(c)` passes `hostOf(c)` |
 | the package table | per package: modules by tier, importers from outside by kind (shell / domain / plugin / package), and its `internal` crossings | see "Adding a module" |
 | `conformance — 39 contracts, 39 covered by a suite, 0 without one` | every declared contract and its suite | see "Adding a contract" |
-| `actor rule — 33 public functions without an actor (baseline), 8 named exemptions` | the actor rule | `touches a tenant's data with no actor`: give it one, or a confirmed exemption |
-| `ok — N files classified, 3 known violations and 0 binding reads and 1 context crossings and 0 internal imports (baselines)` | the four ratchets: package crossings, binding reads, kit-ai context crossings, internal imports | `new import(s) cross a future package boundary`, `new binding read(s)`, `new import(s) from a context to a later one`: fix the import (the message says how). `baseline line(s) no longer occur`: run `--update` and commit the shorter file |
+| `actor rule — N public functions without an actor (baseline), 6 named exemptions` | the actor rule | `touches a tenant's data with no actor`: give it one, or a confirmed exemption |
+| `ok — N files classified, 0 known violations and 0 binding reads and 0 context crossings and 0 internal imports (baselines)` | the four ratchets: package crossings, binding reads, kit-ai context crossings, internal imports | `new import(s) cross a future package boundary`, `new binding read(s)`, `new import(s) from a context to a later one`: fix the import (the message says how). `baseline line(s) no longer occur`: run `--update` and commit the shorter file |
 
 Before the ok line, an installed plugin's imports past the entries are listed and never fail
-(`recorded` when in `PUBLISHED_PLUGIN_CROSSINGS`, `NEW` otherwise). The three known violations
-are `packages/kit-mcp/src/authorization.ts` and `packages/kit-mcp/src/internal/tools.ts` naming the global `Cloudflare`
-type, and `plugins/api/identity.ts` importing the shell's `units/sso.ts`; the one context crossing
-is `packages/kit-ai/src/models/configs.ts` → `packages/kit-ai/src/knowledge/documents/reindex.ts` (inference → knowledge).
+(`pnpm plugin check` warns on each). The four baselines are empty: any line is a new crossing.
 
 ### <a name="replant"></a> The replant (`scripts/replant.mjs`)
 
@@ -799,10 +782,7 @@ seams), both `kitOnly`.
   import rewriter (`planRewrite({ plugins })`, which returns the texts and writes nothing) and is
   recorded `appOwned: true`. Every plugin's barrel lines are written with the plugin command's
   `addBarrelLine`, its surface record carried, and its dependencies and bindings checked (`carry`
-  brought them; a missing one is an item). A server test of the plugin that enters its own code
-  gains `import '@/plugins/api/peers'` first (a deferred `plugin-test-order` item): 1.0's test kit
-  loads the app only when a test asks, and a test entering the plugin first reads the server barrel
-  half-imported (`UnitListError`). One commit per plugin, `Replant-Phase: plugins/<id>` and
+  brought them; a missing one is an item). One commit per plugin, `Replant-Phase: plugins/<id>` and
   `Replant-Item` the inventory's plugin id (the last also finishing the barrel files the inventory
   listed as edited). Then, once the worktree is installed with the plugins' dependencies (else it
   says to run `pnpm install` and `--check`): `plugin check --json` (a failure is an item, warnings
@@ -871,7 +851,7 @@ It first builds two maps for the pair (pin, 1.0), cached under `.upgrade/replant
 through git up to the layout's base first, so a file the kit moved before the layout was written
 (`agents/tools/*`) is placed where 1.0 has it. Deprecated `export *` stubs are followed to their
 target. The symbol map says what each name a 0.x module exported is in 1.0: a package entry (where
-several export it, the one the app-facing barrels in `apps/web/src/plugins/api/` re-export),
+several export it, the one 0.x's app-facing plugin barrels re-export),
 kit-internal, private, renamed (a ledger deprecation with the same hash), or gone (with the
 replacement where one is known).
 

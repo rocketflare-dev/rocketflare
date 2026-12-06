@@ -11,7 +11,6 @@ import { aiConfig } from '@rocketflare/kit-ai/config'
 import { type CoreConfigDefaults, coreConfig } from '@rocketflare/kit-core/config'
 import { mcpConfig } from '@rocketflare/kit-mcp/config'
 import { afterAll, describe, expect, it } from 'vitest'
-import { pluginManifestProblems } from '../../src/plugins/internal/plugin-lib.mjs'
 import {
   AppSecretsError,
   appSecretIssues,
@@ -219,29 +218,6 @@ describe('provision secrets refuses a reserved declaration before it puts any', 
     } finally {
       delete process.env.ORDERS_API_KEY
     }
-  })
-})
-
-describe('plugin check and the plan', () => {
-  const manifest = (key: string) => ({ id: 'orders', vars: [{ key, secret: true }] })
-  it('fails a plugin manifest declaring a reserved secret name', () => {
-    const problems = pluginManifestProblems(manifest('CLOUDFLARE_API_TOKEN'))
-    expect(problems.filter(p => p.field === 'vars').map(p => p.problem)).toEqual([
-      expect.stringContaining('the orders plugin names CLOUDFLARE_API_TOKEN'),
-    ])
-    expect(pluginManifestProblems(manifest('GITHUB_TOKEN')).some(p => p.field === 'vars')).toBe(
-      true
-    )
-    const vars = (problems: Array<{ field: string }>) => problems.filter(p => p.field === 'vars')
-    expect(
-      vars(
-        pluginManifestProblems(manifest('GITHUB_TOKEN'), { allowedSecretNames: ['GITHUB_TOKEN'] })
-      )
-    ).toEqual([])
-    // A non-secret var of the same name is a [vars] key, not read from the operator's tokens.
-    expect(vars(pluginManifestProblems({ id: 'orders', vars: [{ key: 'GITHUB_TOKEN' }] }))).toEqual(
-      []
-    )
   })
 })
 

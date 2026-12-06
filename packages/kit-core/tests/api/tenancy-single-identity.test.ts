@@ -20,6 +20,7 @@ import {
   createTestEnv,
   type TestEnv,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { identityFor, provisionFor } from '@rocketflare/kit-sdk/identity'
 import {
   bearerHeader,
   createTestApiKey,
@@ -39,10 +40,11 @@ import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { loadConfig } from '@/config'
 import { type Tenant, tenantUsers, userSessions, users } from '@/db/schema'
-import { identityFor, provisionFor } from '@/plugins/api'
 import { configMiddleware } from '../../src/http/middleware/config'
+import { contractsMiddleware } from '../../src/http/middleware/contracts'
 import { errorHandler } from '../../src/http/middleware/error-handler'
 import { requestIdMiddleware, requestLogger } from '../../src/http/middleware/request-logger'
+import { unitsMiddleware } from '../../src/http/middleware/units'
 import { createRouter } from '../../src/http/router'
 import { SESSION_COOKIE_NAME } from '../../src/identity/sessions/cookies'
 import { requestMagicLink } from '../../src/identity/sign-in/magic-link-sign-in'
@@ -51,21 +53,26 @@ import { getSingleTenant } from '../../src/org/internal/tenant-creation'
 import { systemActor } from '../../src/permissions/internal/system-actor'
 import { KIT_UNIT_IDS } from '../../src/units/units'
 
+/**
+ * The SSO-claiming fixture plugin: the app's SSO check reads it (the mock below), and a plugin's
+ * `identityFor` reads it from the request's units.
+ */
+const SSO_FIXTURES = vi.hoisted(() => [
+  {
+    shared: { id: 'acme' },
+    loginMethods: () => [{ id: 'sso', label: 'Acme SSO', startPath: '/api/hooks/acme/sso' }],
+    ssoPolicy: async (_db: unknown, email: string) =>
+      email.endsWith('@acme-sso.test')
+        ? { required: true as const, methodId: 'sso', label: 'Acme SSO' }
+        : null,
+  },
+])
+
 vi.mock('@/units/sso', async () => {
   const { evaluateSsoPolicyForAll } = await import('../../src/identity/sign-in/sso-policy')
-  const fixtures = [
-    {
-      shared: { id: 'acme' },
-      loginMethods: () => [{ id: 'sso', label: 'Acme SSO', startPath: '/api/hooks/acme/sso' }],
-      ssoPolicy: async (_db: unknown, email: string) =>
-        email.endsWith('@acme-sso.test')
-          ? { required: true as const, methodId: 'sso', label: 'Acme SSO' }
-          : null,
-    },
-  ]
   return {
     ssoDecisionFor: (db: any, cfg: any, emails: any, logger: any) =>
-      evaluateSsoPolicyForAll(fixtures as any, db, cfg, emails, logger),
+      evaluateSsoPolicyForAll(SSO_FIXTURES as any, db, cfg, emails, logger),
   }
 })
 
@@ -117,6 +124,8 @@ function sessionCookieFrom(res: Response): string | undefined {
 /** `identityFor(c, id).signIn` from a fixture plugin's public route, on the kit's own middleware. */
 function idpApp(pluginId: string) {
   const app = createRouter()
+  app.use('*', unitsMiddleware([...testHost.units, ...(SSO_FIXTURES as never[])]))
+  app.use('*', contractsMiddleware(testHost.contracts))
   app.onError(errorHandler)
   app.use(
     '*',

@@ -10,13 +10,15 @@
  * example-hr` prints the plan, `--apply` carries it out, then the migration it names
  * (`docs/ADAPTING.md` §2).
  */
+
+import { requireFeature } from '@rocketflare/kit-sdk/auth'
+import { defineDomain } from '@rocketflare/kit-sdk/domain'
 import {
   EXAMPLE_HR_FLAG,
   EXAMPLE_HR_ID,
   EXAMPLE_LEAVE_SUBJECT,
   exampleHrShared,
 } from '@rocketflare/shared/example-hr/index'
-import { defineDomain, requireFeature } from '@/plugins/api'
 import { exampleHrRouter } from './server/routes'
 import { seed, seedDemo } from './server/seed'
 import { exampleHrTools } from './server/tools'

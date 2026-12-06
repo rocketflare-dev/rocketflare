@@ -44,7 +44,7 @@ describe('FORMER_SUGGESTED_ENTRY', () => {
 
   it('still answers the path an earlier plugin climbs to', () => {
     expect(suggestionFor('apps/web/src/db/schema/rls')).toBe(
-      "import { tenantIsolation } from '@/db/schema/kit'"
+      "import { tenantIsolation } from '@rocketflare/kit-sdk/schema-symbols'"
     )
     expect(suggestionFor('apps/web/src/api/services/jobs')).toContain('ctx.enqueue')
   })

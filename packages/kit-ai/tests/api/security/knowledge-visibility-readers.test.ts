@@ -21,6 +21,7 @@ import {
   type AccessScope,
   accessScopeForUser,
 } from '@rocketflare/kit-core/permissions/internal/access'
+import { PUBLIC_ACTOR } from '@rocketflare/kit-core/permissions/internal/actor'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
   createTestSession,
@@ -77,6 +78,7 @@ const get = (path: string, who: Reader) => request(path, { headers: who.cookie }
 
 async function lookup(who: Reader, input: unknown): Promise<LookupFactsResult> {
   const tools = await buildAgentTools({
+    actor: PUBLIC_ACTOR,
     units: testHost.units,
     contracts: testHost.contracts,
     db,

@@ -10,12 +10,6 @@ import path from 'node:path'
 import TOML from '@iarna/toml'
 import { describe, expect, it } from 'vitest'
 import {
-  applyWorkerFirstAll,
-  awaitsReprovision,
-  markReprovision,
-  revertWorkerFirstAll,
-} from '../../src/plugins/internal/plugin-lib.mjs'
-import {
   DEFAULT_LOCAL_CONNECTION_STRING,
   hasHyperdriveBlock,
   hasSendEmailBlock,
@@ -264,58 +258,6 @@ describe('patch-toml: multiple hosts', () => {
   it('keeps the one-line shape for a single host, so an app with no sites is unchanged', () => {
     const out = patchToml(prodText, { routeHost: app })
     expect(out).toContain(`routes = [{ pattern = "${app}", custom_domain = true }]`)
-  })
-})
-
-describe('patch-toml: public-site routing', () => {
-  const wide = ['/*', '!/assets/*', '!/site-assets/*']
-
-  it.each([
-    ['production', shippedProd],
-    ['staging', shippedStaging],
-  ])('%s: widening and restoring returns the exact original bytes', (_env, text) => {
-    const out = applyWorkerFirstAll(text)
-    expect((TOML.parse(out) as any).assets.run_worker_first).toEqual(wide)
-    expect((TOML.parse(out) as any).assets.not_found_handling).toBe('none')
-    expect(applyWorkerFirstAll(out)).toBe(out)
-    expect(revertWorkerFirstAll(out)).toBe(text)
-  })
-
-  it('brings a toml widened by an earlier install up to date, without losing the original', () => {
-    const oneKey = applyWorkerFirstAll(shippedProd)
-      .replace('not_found_handling = "none"', 'not_found_handling = "single-page-application"')
-      .replace(/# BEGIN original not_found_handling[^\n]*\n[^\n]*\n# END[^\n]*\n/, '')
-      .replace('["/*", "!/assets/*", "!/site-assets/*"]', '["/*", "!/assets/*"]')
-    const out = applyWorkerFirstAll(oneKey)
-    expect((TOML.parse(out) as any).assets.run_worker_first).toEqual(wide)
-    expect((TOML.parse(out) as any).assets.not_found_handling).toBe('none')
-    expect(revertWorkerFirstAll(out)).toBe(shippedProd)
-  })
-
-  it('writes nothing for a toml with no not_found_handling, and restores nothing', () => {
-    const bare = shippedProd.replace(/^not_found_handling[^\n]*\n/m, '')
-    const out = applyWorkerFirstAll(bare)
-    expect((TOML.parse(out) as any).assets.not_found_handling).toBeUndefined()
-    expect(revertWorkerFirstAll(out)).toBe(bare)
-  })
-
-  it('restores a list a copy has extended, comments included', () => {
-    const extended = patchToml(shippedProd, { workerFirstPrefixes: ['/copy-hook'] })
-    expect(revertWorkerFirstAll(applyWorkerFirstAll(extended))).toBe(extended)
-  })
-
-  it('leaves a toml it never widened alone', () => {
-    expect(revertWorkerFirstAll(shippedProd)).toBe(shippedProd)
-  })
-
-  it('does not append a plugin prefix to the widened value', () => {
-    const out = patchToml(shippedProd, { workerFirstAll: true })
-    expect(patchToml(out, { workerFirstPrefixes: ['/late-hook'], workerFirstAll: true })).toBe(out)
-    expect((TOML.parse(out) as any).assets.run_worker_first).toEqual(wide)
-  })
-
-  it('refuses a toml with no array to rewrite', () => {
-    expect(() => applyWorkerFirstAll('name = "x"\n')).toThrow(/run_worker_first/)
   })
 })
 
@@ -591,17 +533,6 @@ describe('plugin crons, vars and run_worker_first', () => {
 
   it('throws when the array it was asked to append to does not exist', () => {
     expect(() => patchToml('name = "x"\n', { crons: ['0 0 * * *'] })).toThrowError(TomlPatchError)
-  })
-
-  it('clears the mark `plugin remove` leaves once the prefixes are back, and only then', () => {
-    const marked = markReprovision(prodText)
-    expect(awaitsReprovision(marked)).toBe(true)
-    expect(awaitsReprovision(patchToml(marked, { crons: patch.crons }))).toBe(true)
-    const provisioned = patchToml(marked, { workerFirstPrefixes: patch.workerFirstPrefixes })
-    expect(awaitsReprovision(provisioned)).toBe(false)
-    expect((TOML.parse(provisioned) as any).assets.run_worker_first).toEqual(
-      doc.assets.run_worker_first
-    )
   })
 })
 

@@ -13,8 +13,6 @@ import {
   checkActorRule,
   DEPRECATED_REASON,
   judgeFunctions,
-  PLUGIN_BARREL_FILE,
-  pluginBarrelProblem,
   updatedActorBaseline,
 } from '../../../../scripts/lib/kit-actor-rule.mjs'
 import { loadTypeScript } from '../../../../scripts/lib/ledger-hash.mjs'
@@ -240,15 +238,3 @@ describe('the baseline only shrinks', () => {
 // ---------------------------------------------------------------- this checkout
 // The checkout itself is held by `pnpm kit:boundaries` (the kit-checks job, and `pnpm ci:local`),
 // which builds the program once; building it again here took ~6 s idle and timed out under load.
-
-describe('pluginBarrelProblem', () => {
-  const fn = (file: string, judged: boolean) => ({ file, name: 'f', judged, fails: false })
-  it('passes when one of the shell barrel’s own functions was judged', () => {
-    expect(pluginBarrelProblem({ functions: [fn(PLUGIN_BARREL_FILE, true)] })).toBeNull()
-  })
-  it('names the barrel when none of its functions was judged', () => {
-    expect(
-      pluginBarrelProblem({ functions: [fn(PLUGIN_BARREL_FILE, false), fn('x.ts', true)] })
-    ).toContain(PLUGIN_BARREL_FILE)
-  })
-})

@@ -12,7 +12,7 @@
  * invalidation can never reach another's cache.
  */
 
-import { recordActivity, recordActivityAs } from '@rocketflare/kit-core/activity/activity'
+import { recordActivityAs } from '@rocketflare/kit-core/activity/activity'
 import { notify, notifyMany } from '@rocketflare/kit-core/notifications/notifications'
 import type { Realtime } from '@rocketflare/kit-core/realtime/internal/realtime'
 import {
@@ -50,19 +50,9 @@ export function nudgeEntity(
 /**
  * Append to the tenant's activity log as the context's actor: `recordActivityAs(ctx.db, input,
  * ctx.actor)`. Fire it through `ctx.defer(...)` from a route — it is a side effect that must never
- * fail the response — and `await` it everywhere else. `recordActivity` is the older form, which
- * records no actor.
+ * fail the response — and `await` it everywhere else.
  */
-export {
-  notify,
-  notifyMany,
-  nudge,
-  nudgeUser,
-  nudgeUsers,
-  realtimeEvent,
-  recordActivity,
-  recordActivityAs,
-}
+export { notify, notifyMany, nudge, nudgeUser, nudgeUsers, realtimeEvent, recordActivityAs }
 
 /**
  * A Durable Object stub for one tenant, **with the tenant prefix built here rather than by the

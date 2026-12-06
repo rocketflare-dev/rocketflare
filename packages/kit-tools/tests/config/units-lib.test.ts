@@ -43,7 +43,7 @@ const appTs = (...ids: string[]) =>
   `${ids.map((id, i) => `import { d${i} } from './${id}'`).join('\n')}\nexport const APP_DOMAINS = [${ids.map((_, i) => `d${i}`).join(', ')}] as const\n`
 
 const domain = (id: string, extra = '', imports = '') =>
-  `${imports}\nimport { defineDomain } from '@/plugins/api'\nexport const d = defineDomain({ id: '${id}', shared: {} as never${extra} })\n`
+  `${imports}\nimport { defineDomain } from '@rocketflare/kit-sdk/domain'\nexport const d = defineDomain({ id: '${id}', shared: {} as never${extra} })\n`
 
 const table = (exportName: string, name: string) =>
   `import { pgTable, text } from 'drizzle-orm/pg-core'\nexport const ${exportName} = pgTable('${name}', { id: text('id') })\n`
@@ -61,7 +61,7 @@ function twoDomains(
     'apps/web/src/hr/db/schema.ts': table('hrLeave', 'hr_leave'),
     'apps/web/src/hr/server/leave.ts': 'export const secret = 1\n',
     'apps/web/src/hr/public.ts':
-      "import { definePublic } from '@/plugins/api'\nexport { hrLeave } from './db/schema'\n" +
+      "import { definePublic } from '@rocketflare/kit-sdk/auth'\nexport { hrLeave } from './db/schema'\n" +
       "export const onLeave = definePublic('hr', async (caller: never) => [])\n",
     'apps/web/src/sales/index.ts': domain('sales', salesExtra),
     'apps/web/src/sales/db/schema.ts': table('salesLeads', 'sales_leads'),
@@ -136,7 +136,7 @@ describe('imports between domains', () => {
     ) => {
       const files = twoDomains(imports, extra)
       files['apps/web/src/plugins/orders/index.ts'] =
-        "import { definePublic } from '@/plugins/api'\n" +
+        "import { definePublic } from '@rocketflare/kit-sdk/auth'\n" +
         "export const listOrders = definePublic('orders', async (caller: never) => [])\n"
       files['apps/web/tests/sales/api/orders.test.ts'] = `${imports}\nexport {}\n`
       return unitFindings(repo(files))
@@ -181,7 +181,7 @@ describe('page slots (UiPlugin.sections)', () => {
     "import { lazy } from 'react'\n" +
     `export const ui = { sections: [{ id: 's', slot: ${slot}, Component: lazy(() => import('./S')) }] }\n`
   const hostPage = (slot: string) =>
-    "import { UnitSections } from '@/plugins/api/ui'\n" +
+    "import { UnitSections } from '@rocketflare/kit-sdk/ui-kit'\n" +
     `export const P = () => <UnitSections slot=${slot} recordType="hr:leave" recordId="1" />\n`
 
   it('passes a section on a slot of a unit in dependsOn, and the host rendering its own slot', () => {
@@ -276,8 +276,8 @@ describe('page slots (UiPlugin.sections)', () => {
     const page = (imp: string, tag: string) =>
       `${imp}\nexport const P = () => <${tag} slot="hr.leave-request" recordType="x" recordId="1" />\n`
     for (const [imp, tag] of [
-      ["import { UnitSections as Slot } from '@/plugins/api/ui'", 'Slot'],
-      ["import * as K from '@/plugins/api/ui'", 'K.UnitSections'],
+      ["import { UnitSections as Slot } from '@rocketflare/kit-sdk/ui-kit'", 'Slot'],
+      ["import * as K from '@rocketflare/kit-sdk/ui-kit'", 'K.UnitSections'],
     ]) {
       const files = twoDomains('')
       files['apps/web/src/sales/ui/pages/Leads.tsx'] = page(imp as string, tag as string)
@@ -288,7 +288,7 @@ describe('page slots (UiPlugin.sections)', () => {
   it('fails UnitSections used other than as a JSX tag', () => {
     const files = twoDomains('')
     files['apps/web/src/sales/ui/pages/Leads.tsx'] =
-      "import { createElement } from 'react'\nimport { UnitSections } from '@/plugins/api/ui'\n" +
+      "import { createElement } from 'react'\nimport { UnitSections } from '@rocketflare/kit-sdk/ui-kit'\n" +
       "export const P = () => createElement(UnitSections, { slot: 'hr.leave-request' })\n"
     expect(fails(unitFindings(repo(files)))).toEqual(['slot'])
   })
@@ -511,7 +511,7 @@ describe('public functions', () => {
     files['apps/web/src/hr/public.ts'] = text
     return repo(files)
   }
-  const header = "import { definePublic } from '@/plugins/api'\n"
+  const header = "import { definePublic } from '@rocketflare/kit-sdk/auth'\n"
 
   it('passes definePublic functions, types, constants, classes and the shared contracts', () => {
     const root = withPublic(

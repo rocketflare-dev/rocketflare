@@ -9,6 +9,8 @@
  * of published entries reuses it rather than this file.
  */
 
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
 import { createExportReader } from '../repository/module-exports.mjs'
 import {
   LEDGER_ENTRIES,
@@ -21,29 +23,34 @@ import {
 export { SURFACE_JSON }
 
 /**
- * One sentence per declared entry, saying what it is for. The LIST is `LEDGER_ENTRIES` in
- * `surface.mjs`, because an entry's label is the ledger's KEY; this is only the prose.
+ * One sentence per entry that is not an SDK module, saying what it is for. An SDK module's sentence
+ * is the first of its own header comment (`firstSentence`), so the module and the table cannot
+ * drift apart. The LIST is `LEDGER_ENTRIES` in `surface.mjs`.
  */
 export const ENTRY_ROLES = {
-  '@/plugins/api':
-    'The server surface: the context family, and the types a plugin must be able to name.',
-  '@/plugins/api/peers':
-    'The two escape hatches that read the whole installed set, deprecated: their forms take the context (`@rocketflare/kit-sdk/units`, `@rocketflare/kit-sdk/db`).',
-  '@/plugins/api/ui-wiring':
-    "The only host module a plugin's `ui/index.ts` may import — it ships in the main bundle.",
-  '@/plugins/api/ui': 'Components and hooks, for a lazy PAGE. Never for the UI entry.',
-  '@/plugins/types': '`ServerPlugin` and `UiPlugin` — the slots a plugin fills.',
-  '@/db/schema/kit':
-    'The build-time schema symbols. A `pgTable(...)` runs at module scope, so these cannot be injected.',
-  '@rocketflare/shared/plugins/api':
+  '@rocketflare/kit-contracts/plugins/api':
     "What a plugin's CONTRACT module imports: the error envelope, pagination, `SharedPlugin`.",
-  "'../api' (apps/cli/src/plugins/api.ts)":
+  '@rocketflare/kit-cli/plugins/api':
     'The CLI half: the one `fetch` site, the exit codes, the output helpers.',
-  "'./types' (apps/cli/src/plugins/types.ts)":
-    '`CliPlugin` and the `action()` wrapper it registers with.',
-  '@testkit/integration':
+  '@rocketflare/kit-cli/plugins/types': '`CliPlugin` and the `action()` wrapper it registers with.',
+  '@rocketflare/kit-testkit/integration':
     'The harness: a real database, the real Hono app, real bindings-shaped stubs, the provider tree.',
-  '@testkit/unit': 'Builders for the context family, for tests that never touch data.',
+  '@rocketflare/kit-testkit/unit':
+    'Builders for the context family, for tests that never touch data.',
+}
+
+/** The first sentence of a module's leading `/** … *\/` comment, on one line; '' when none. */
+export function firstSentence(text) {
+  const m = /^\s*\/\*\*([\s\S]*?)\*\//.exec(text)
+  if (!m) return ''
+  const prose = m[1]
+    .split('\n')
+    .map(l => l.replace(/^\s*\*\s?/, '').trim())
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+  const end = prose.search(/[.:](\s|$)/)
+  return end < 0 ? prose : `${prose.slice(0, end)}.`
 }
 
 /**
@@ -114,7 +121,9 @@ export function readDeclaredSurface(repoRoot, { entries = LEDGER_ENTRIES } = {})
     entries: entries.map(e => ({
       import: e.import,
       file: e.file,
-      role: ENTRY_ROLES[e.import] ?? '',
+      role:
+        ENTRY_ROLES[e.import] ??
+        firstSentence(readFileSync(path.join(repoRoot, e.file), 'utf8')).replaceAll('|', '\\|'),
     })),
     members,
     moved: sortedMoved,

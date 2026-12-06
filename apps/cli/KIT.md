@@ -23,8 +23,8 @@ errors, output, and one `run<Command>` per command). What is here is the app's:
   in the `index.ts` of its folder under `src/` (`src/example-sales/`), registered after the plugins'.
 - `apps/cli/src/plugins/index.ts` — the `CLI_PLUGINS` barrel, one line per installed plugin (written by
   `pnpm plugin add`); `cli.ts` calls each `register(program, action)` after the kit's commands, so a
-  plugin's commands sit under its id and can never shadow a kit one. `apps/cli/src/plugins/api.ts` and
-  `apps/cli/src/plugins/types.ts` are stubs over kit-cli's `plugins/` modules, kept for published plugins.
+  plugin's commands sit under its id and can never shadow a kit one. A plugin's commands import
+  `@rocketflare/kit-cli/plugins/api` and `@rocketflare/kit-cli/plugins/types`.
 - `tests/` — the CLI's tests, kit-cli's included until they move into the package.
 
 ## Rules

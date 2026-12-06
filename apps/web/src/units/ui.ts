@@ -9,7 +9,6 @@
 import type { AnyUiPlugin, UiUnit } from '@rocketflare/kit-sdk/plugin-types'
 import { APP_DOMAIN_UIS } from '../app-ui'
 import { type UI_PLUGINS, uiPlugins } from '../plugins/ui'
-import { liveList } from './live-list'
 
 export type { UiUnit } from '@rocketflare/kit-sdk/plugin-types'
 
@@ -45,8 +44,5 @@ export function pluginUiUnit(plugin: AnyUiPlugin): UiUnit {
   return unit
 }
 
-/** Joined on every read, like `serverUnits` (`live-list.ts` says why). */
-export const uiUnits = liveList(() => {
-  const appDomainUis: readonly UiUnit[] = APP_DOMAIN_UIS
-  return [...uiPlugins.map(pluginUiUnit), ...appDomainUis]
-}) as readonly AppUiUnit[]
+const units: readonly UiUnit[] = [...uiPlugins.map(pluginUiUnit), ...APP_DOMAIN_UIS]
+export const uiUnits = units as readonly AppUiUnit[]

@@ -104,7 +104,7 @@ interface IngestTextInput {
   groupIds?: readonly string[]
   /**
    * The unit whose collection it joins (`documents.domain`); absent = `core`. Only a unit's own
-   * ingest sets it (`ingestDocument` in `@/plugins/api`, which checks it against the source).
+   * ingest sets it (`ingestDocument` in `@rocketflare/kit-sdk/knowledge`, which checks it against the source).
    */
   domain?: string
   /**
@@ -114,7 +114,7 @@ interface IngestTextInput {
    */
   externalId?: string | null
   /**
-   * `integration` when a plugin syncs it (`@/plugins/api` `ingestDocument` sets it): the facts read
+   * `integration` when a plugin syncs it (`@rocketflare/kit-sdk/knowledge` `ingestDocument` sets it): the facts read
    * from it are weaker evidence. Default `upload`.
    */
   origin?: DocumentOrigin
@@ -465,7 +465,7 @@ async function indexOrEnqueue(
  * Enqueue knowledge-fact extraction and passage contextualising for a document whose TEXT just
  * changed and indexed — never after a re-embed, an unchanged upsert or a dedupe. Each runs only
  * when its flag is on for the tenant. The modules are loaded at call time so this file, which
- * `@/plugins/api` reaches, gets no static path to the plugin barrel; neither throws
+ * kit-sdk reaches, gets no static path to the plugin barrel; neither throws
  * (`knowledge/facts/internal/enqueue.ts`, `./internal/contextualize.ts`).
  */
 export async function afterTextIndexed(

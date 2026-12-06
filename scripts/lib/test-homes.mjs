@@ -187,7 +187,7 @@ export const SUBJECT = Object.freeze({
   [`${T}/api/activity.test.ts`]: ['kit-core', 'the activity feed'],
   [`${T}/api/ai-config-test-limit.test.ts`]: ['kit-ai', 'the model-config test route'],
   [`${T}/api/feature-flags.test.ts`]: ['kit-core', 'feature flags'],
-  [`${T}/api/mcp-plugin-tools.test.ts`]: ['kit-mcp', "a plugin's tools over MCP"],
+  [`${T}/api/mcp-plugin-tools.test.ts`]: ['kit-sdk', "a plugin's tools over MCP"],
   [`${T}/api/mcp-server.test.ts`]: ['kit-mcp', 'the MCP server'],
   [`${T}/api/plugin-stream-chat.test.ts`]: ['kit-sdk', "the plugin API's chat stream"],
   [`${T}/api/roster-readiness-pins.test.ts`]: ['kit-core', 'the member roster'],

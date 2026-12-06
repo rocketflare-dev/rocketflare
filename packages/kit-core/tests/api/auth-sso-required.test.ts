@@ -15,21 +15,23 @@ import {
   createTestEnv,
   type TestEnv,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { identityFor } from '@rocketflare/kit-sdk/identity'
 import { createTestUser, uniqueId } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
-import { testDatabaseMiddleware } from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { testDatabaseMiddleware, testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
 import { type AppConfig, loadConfig } from '@/config'
 import { magicLinkTokens, oauthProviders, users } from '@/db/schema'
 import { kit } from '@/kit'
-import { identityFor } from '@/plugins/api'
 import { ssoDecisionFor } from '@/units/sso'
 import type { Database } from '../../src/db/client'
 import { configMiddleware } from '../../src/http/middleware/config'
+import { contractsMiddleware } from '../../src/http/middleware/contracts'
 import { errorHandler } from '../../src/http/middleware/error-handler'
 import { requestIdMiddleware, requestLogger } from '../../src/http/middleware/request-logger'
+import { unitsMiddleware } from '../../src/http/middleware/units'
 import { createRouter } from '../../src/http/router'
 import { SESSION_COOKIE_NAME } from '../../src/identity/sessions/cookies'
 import {
@@ -37,36 +39,41 @@ import {
   requestSignInEmail as sendSignInEmail,
 } from '../../src/identity/sign-in/magic-link-sign-in'
 
+/**
+ * The SSO-claiming fixture plugins: the app's SSO check reads them (the mock below), and a
+ * plugin's `identityFor` reads them from the request's units (`idpApp`).
+ */
+const SSO_FIXTURES = vi.hoisted(() => [
+  {
+    shared: { id: 'acme' },
+    loginMethods: () => [{ id: 'sso', label: 'Acme SSO', startPath: '/api/hooks/acme/sso' }],
+    ssoPolicy: async (_db: unknown, email: string) =>
+      email.endsWith('@acme-sso.test')
+        ? { required: true as const, methodId: 'sso', label: 'Acme SSO' }
+        : null,
+  },
+  {
+    shared: { id: 'multi' },
+    loginMethods: () => [{ id: 'sso', label: 'Multi', startPath: '/api/hooks/multi/sso' }],
+    ssoPolicy: async (_db: unknown, email: string) =>
+      email.endsWith('@multi-sso.test')
+        ? { required: true as const, methodId: 'sso', connectionId: 'conn-a' }
+        : null,
+  },
+  {
+    shared: { id: 'broken' },
+    ssoPolicy: async (_db: unknown, email: string) => {
+      if (email.endsWith('@broken-sso.test')) throw new Error('connections table unreachable')
+      return null
+    },
+  },
+])
+
 vi.mock('@/units/sso', async () => {
   const { evaluateSsoPolicyForAll } = await import('../../src/identity/sign-in/sso-policy')
-  const fixtures = [
-    {
-      shared: { id: 'acme' },
-      loginMethods: () => [{ id: 'sso', label: 'Acme SSO', startPath: '/api/hooks/acme/sso' }],
-      ssoPolicy: async (_db: unknown, email: string) =>
-        email.endsWith('@acme-sso.test')
-          ? { required: true as const, methodId: 'sso', label: 'Acme SSO' }
-          : null,
-    },
-    {
-      shared: { id: 'multi' },
-      loginMethods: () => [{ id: 'sso', label: 'Multi', startPath: '/api/hooks/multi/sso' }],
-      ssoPolicy: async (_db: unknown, email: string) =>
-        email.endsWith('@multi-sso.test')
-          ? { required: true as const, methodId: 'sso', connectionId: 'conn-a' }
-          : null,
-    },
-    {
-      shared: { id: 'broken' },
-      ssoPolicy: async (_db: unknown, email: string) => {
-        if (email.endsWith('@broken-sso.test')) throw new Error('connections table unreachable')
-        return null
-      },
-    },
-  ]
   return {
     ssoDecisionFor: (db: any, cfg: any, emails: any, logger: any) =>
-      evaluateSsoPolicyForAll(fixtures as any, db, cfg, emails, logger),
+      evaluateSsoPolicyForAll(SSO_FIXTURES as any, db, cfg, emails, logger),
   }
 })
 
@@ -234,6 +241,8 @@ describe('dev login', () => {
  */
 function idpApp(pluginId: string) {
   const app = createRouter()
+  app.use('*', unitsMiddleware([...testHost.units, ...(SSO_FIXTURES as never[])]))
+  app.use('*', contractsMiddleware(testHost.contracts))
   app.onError(errorHandler)
   app.use(
     '*',

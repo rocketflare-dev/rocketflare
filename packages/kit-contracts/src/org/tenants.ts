@@ -34,28 +34,6 @@ export type MembershipRole = RegisteredRole
 const membershipSourceSchema = z.enum(['manual', 'idp'])
 export type MembershipSource = z.infer<typeof membershipSourceSchema>
 
-/**
- * What the kit's four are called on screen.
- *
- * @deprecated Use `contracts.roles.definitions[role].label` (`roleLabelIn`): an app's labels and
- * added roles live in its role declaration (`APP_ROLES`).
- */
-const ROLE_LABELS: Record<'owner' | 'admin' | 'member' | 'support', string> = {
-  owner: 'Owner',
-  admin: 'Admin',
-  member: 'Member',
-  support: 'Support',
-}
-
-/**
- * The kit's label for one of its four roles; the stored key for any other.
- *
- * @deprecated Use `roleLabelIn(contracts.roles, role)`: it knows the app's labels and added roles.
- */
-export function roleLabel(role: string): string {
-  return Object.hasOwn(ROLE_LABELS, role) ? ROLE_LABELS[role as keyof typeof ROLE_LABELS] : role
-}
-
 export const tenantStatusSchema = z.enum(['active', 'suspended'])
 export type TenantStatus = z.infer<typeof tenantStatusSchema>
 

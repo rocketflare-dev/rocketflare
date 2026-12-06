@@ -16,6 +16,7 @@ import {
 } from '../../../../packages/kit-tools/src/upgrade/release-manifest.mjs'
 import { renderReport, verifyTree } from '../../../../packages/kit-tools/src/upgrade/verify-lib.mjs'
 import { releaseManifestState } from '../../../../scripts/kit-manifest.mjs'
+import { ADDED_PLUGINS } from './added-plugins'
 
 const REPO_ROOT = new URL('../../../..', import.meta.url).pathname
 
@@ -28,7 +29,8 @@ describe('the release manifest of this checkout', () => {
     const report = verifyTree(REPO_ROOT)
     expect(report.mode).toBe('kit')
     expect(report.status, renderReport(report)).toBe('clean')
-    expect(report.checked?.packages).toBe(13)
+    // Plus each plugin package kit.yml's plugins job installs, checked against its own release.
+    expect(report.checked?.packages).toBe(13 + ADDED_PLUGINS.size)
   })
 })
 

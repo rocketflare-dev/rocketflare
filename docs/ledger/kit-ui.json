@@ -106,7 +106,7 @@
     "kit-ui/./components/identity/MagicLinkSentCard#MagicLinkSentCard": { "kind": "function", "tier": "public", "hash": "d5c221b623dd", "refs": [] },
     "kit-ui/./components/identity/ProviderIcons#PROVIDER_ICONS": { "kind": "const", "tier": "public", "hash": "b3a54ce9f3a6", "refs": ["OAuthProviderName"] },
     "kit-ui/./components/identity/ProviderIcons#providerLabel": { "kind": "function", "tier": "public", "hash": "909f280d1a0c", "refs": ["AuthMethods","OAuthProviderName"] },
-    "kit-ui/./components/identity/dev-account-label#devAccountLabel": { "kind": "function", "tier": "public", "hash": "333ebc8a7304", "refs": ["DevAccount"] },
+    "kit-ui/./components/identity/dev-account-label#devAccountLabel": { "kind": "function", "tier": "public", "hash": "c4d3b8fb9fe6", "refs": ["DevAccount"] },
     "kit-ui/./components/identity/dev-accounts#DevAccount": { "kind": "interface", "tier": "public", "hash": "bc00de1d7e73", "refs": ["TenantRole"] },
     "kit-ui/./components/identity/dev-accounts#NEUTRAL_DEV_ACCOUNT_DOMAIN": { "kind": "const", "tier": "public", "hash": "5a78ee9f7d4f", "refs": [] },
     "kit-ui/./components/identity/dev-accounts#devAccounts": { "kind": "function", "tier": "public", "hash": "168fd92d0da1", "refs": ["DevAccount"] },

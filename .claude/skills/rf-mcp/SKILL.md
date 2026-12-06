@@ -39,7 +39,7 @@ tunnel in §3 puts the dev instance on the internet, so explain that first.
 
 ## 2. Add a tool (the app or a plugin)
 
-1. **Where.** In a plugin: `ServerPlugin.tools(ctx)` with `defineTool` from `@/plugins/api`. Copy
+1. **Where.** In a plugin: `ServerPlugin.tools(ctx)` with `defineTool` from `@rocketflare/kit-sdk/ai`. Copy
    `packages/plugin-example-feature/src/tools/list-example-notes.ts`. In the app: append it in
    `buildAgentTools` (`packages/kit-ai/src/knowledge/tools/index.ts`).
 2. **Follow `.claude/rules/kit/tools.md`.** It loads when you open a tool file. Settle with the user:

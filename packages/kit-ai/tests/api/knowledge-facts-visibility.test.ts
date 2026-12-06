@@ -22,6 +22,7 @@ import {
   type AccessScope,
   accessScopeForUser,
 } from '@rocketflare/kit-core/permissions/internal/access'
+import { PUBLIC_ACTOR } from '@rocketflare/kit-core/permissions/internal/actor'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
   createTestSession,
@@ -83,6 +84,7 @@ const get = (path: string, who: Reader) => request(path, { headers: who.cookie }
 
 async function tool(who: Reader, name: string, input: unknown, features = ['knowledge-facts']) {
   const tools = await buildAgentTools({
+    actor: PUBLIC_ACTOR,
     units: testHost.units,
     contracts: testHost.contracts,
     db,
@@ -264,6 +266,7 @@ describe('the entity card', () => {
 describe('lookup_facts', () => {
   it('is offered only with the flag', async () => {
     const off = await buildAgentTools({
+      actor: PUBLIC_ACTOR,
       units: testHost.units,
       contracts: testHost.contracts,
       db,
@@ -275,6 +278,7 @@ describe('lookup_facts', () => {
     })
     expect(off.map(t => t.name)).not.toContain('lookup_facts')
     const on = await buildAgentTools({
+      actor: PUBLIC_ACTOR,
       units: testHost.units,
       contracts: testHost.contracts,
       db,

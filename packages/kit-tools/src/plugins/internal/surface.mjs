@@ -54,19 +54,83 @@ function oxc() {
 // ---------------------------------------------------------------- the declared entries
 
 /**
- * The ledger's entries, in reading order: the server surface first, then the halves a plugin
- * reaches for less often.
+ * The plugin entries, in reading order: the SDK's subpaths (`@rocketflare/kit-sdk/<subpath>`, the
+ * whole server and UI surface), the contracts a plugin's CONTRACT module reaches for first, the
+ * CLI half and the test kit. A plugin package imports any PUBLIC subpath of a kit package
+ * (`docs/ledger/`); these are the ones written for plugins, which `docs/plugin-api.md` lists.
  *
- * `import` is the specifier a plugin actually writes and is the ledger's KEY, so it is the thing
- * both the generator and this module have to agree on — which is why the list lives here and
- * `packages/kit-tools/bin/plugin-api-doc.mjs` reads it rather than keeping a second copy. The repo path beside it
- * is how an import is resolved back to an entry; a reader never sees it.
- *
- * The CLI entries are spelled as prose because a plugin's CLI half lives beside them and there is
- * no alias for that package — the label is what appears in the ledger, so it has to be stable
- * whatever it looks like.
+ * `import` is the specifier a plugin writes; `file` the package source it resolves to.
+ * `defineDomain` (`kit-sdk/domain`) is a domain's, not a plugin's, so it is not among them.
  */
 export const LEDGER_ENTRIES = [
+  { import: '@rocketflare/kit-sdk/access', file: `${PACKAGES_DIR}/kit-sdk/src/access.ts` },
+  { import: '@rocketflare/kit-sdk/agent-runs', file: `${PACKAGES_DIR}/kit-sdk/src/agent-runs.ts` },
+  { import: '@rocketflare/kit-sdk/ai', file: `${PACKAGES_DIR}/kit-sdk/src/ai.ts` },
+  { import: '@rocketflare/kit-sdk/assembly', file: `${PACKAGES_DIR}/kit-sdk/src/assembly.ts` },
+  { import: '@rocketflare/kit-sdk/auth', file: `${PACKAGES_DIR}/kit-sdk/src/auth.ts` },
+  { import: '@rocketflare/kit-sdk/chat', file: `${PACKAGES_DIR}/kit-sdk/src/chat.ts` },
+  { import: '@rocketflare/kit-sdk/db', file: `${PACKAGES_DIR}/kit-sdk/src/db.ts` },
+  { import: '@rocketflare/kit-sdk/email', file: `${PACKAGES_DIR}/kit-sdk/src/email.ts` },
+  { import: '@rocketflare/kit-sdk/emit', file: `${PACKAGES_DIR}/kit-sdk/src/emit.ts` },
+  { import: '@rocketflare/kit-sdk/errors', file: `${PACKAGES_DIR}/kit-sdk/src/errors.ts` },
+  { import: '@rocketflare/kit-sdk/events', file: `${PACKAGES_DIR}/kit-sdk/src/events.ts` },
+  { import: '@rocketflare/kit-sdk/http', file: `${PACKAGES_DIR}/kit-sdk/src/http.ts` },
+  { import: '@rocketflare/kit-sdk/identity', file: `${PACKAGES_DIR}/kit-sdk/src/identity.ts` },
+  { import: '@rocketflare/kit-sdk/jobs', file: `${PACKAGES_DIR}/kit-sdk/src/jobs.ts` },
+  { import: '@rocketflare/kit-sdk/knowledge', file: `${PACKAGES_DIR}/kit-sdk/src/knowledge.ts` },
+  {
+    import: '@rocketflare/kit-sdk/observability',
+    file: `${PACKAGES_DIR}/kit-sdk/src/observability.ts`,
+  },
+  {
+    import: '@rocketflare/kit-sdk/plugin-types',
+    file: `${PACKAGES_DIR}/kit-sdk/src/plugin-types.ts`,
+  },
+  { import: '@rocketflare/kit-sdk/public', file: `${PACKAGES_DIR}/kit-sdk/src/public.ts` },
+  {
+    import: '@rocketflare/kit-sdk/realtime-step',
+    file: `${PACKAGES_DIR}/kit-sdk/src/realtime-step.ts`,
+  },
+  {
+    import: '@rocketflare/kit-sdk/schema-symbols',
+    file: `${PACKAGES_DIR}/kit-sdk/src/schema-symbols.ts`,
+  },
+  { import: '@rocketflare/kit-sdk/secrets', file: `${PACKAGES_DIR}/kit-sdk/src/secrets.ts` },
+  { import: '@rocketflare/kit-sdk/types', file: `${PACKAGES_DIR}/kit-sdk/src/types.ts` },
+  { import: '@rocketflare/kit-sdk/ui-kit', file: `${PACKAGES_DIR}/kit-sdk/src/ui-kit.ts` },
+  { import: '@rocketflare/kit-sdk/ui-wiring', file: `${PACKAGES_DIR}/kit-sdk/src/ui-wiring.ts` },
+  { import: '@rocketflare/kit-sdk/units', file: `${PACKAGES_DIR}/kit-sdk/src/units.ts` },
+  {
+    import: '@rocketflare/kit-sdk/upload-targets',
+    file: `${PACKAGES_DIR}/kit-sdk/src/upload-targets.ts`,
+  },
+  { import: '@rocketflare/kit-sdk/uploads', file: `${PACKAGES_DIR}/kit-sdk/src/uploads.ts` },
+  { import: '@rocketflare/kit-sdk/workflow', file: `${PACKAGES_DIR}/kit-sdk/src/workflow.ts` },
+  {
+    import: '@rocketflare/kit-contracts/plugins/api',
+    file: `${PACKAGES_DIR}/kit-contracts/src/plugins/api.ts`,
+  },
+  {
+    import: '@rocketflare/kit-cli/plugins/api',
+    file: `${PACKAGES_DIR}/kit-cli/src/plugins/api.ts`,
+  },
+  {
+    import: '@rocketflare/kit-cli/plugins/types',
+    file: `${PACKAGES_DIR}/kit-cli/src/plugins/types.ts`,
+  },
+  {
+    import: '@rocketflare/kit-testkit/integration',
+    file: `${PACKAGES_DIR}/kit-testkit/src/integration.ts`,
+  },
+  { import: '@rocketflare/kit-testkit/unit', file: `${PACKAGES_DIR}/kit-testkit/src/unit.ts` },
+]
+
+/**
+ * The entries a plugin wrote before 1.0, in the app (`@/plugins/api`, its peers and UI halves,
+ * `@/db/schema/kit`, the CLI's two): gone from the app, and known here only so `pnpm plugin
+ * convert` can label an old import and name its replacement.
+ */
+export const FORMER_PLUGIN_ENTRIES = [
   { import: '@/plugins/api', file: 'apps/web/src/plugins/api/index.ts' },
   { import: '@/plugins/api/peers', file: 'apps/web/src/plugins/api/peers.ts' },
   { import: '@/plugins/api/ui-wiring', file: 'apps/web/src/plugins/api/ui-wiring.ts' },
@@ -76,8 +140,6 @@ export const LEDGER_ENTRIES = [
   { import: '@rocketflare/shared/plugins/api', file: 'packages/shared/src/plugins/api.ts' },
   { import: "'../api' (apps/cli/src/plugins/api.ts)", file: 'apps/cli/src/plugins/api.ts' },
   { import: "'./types' (apps/cli/src/plugins/types.ts)", file: 'apps/cli/src/plugins/types.ts' },
-  { import: '@testkit/integration', file: 'packages/kit-testkit/src/integration.ts' },
-  { import: '@testkit/unit', file: 'packages/kit-testkit/src/unit.ts' },
 ]
 
 /** The kit's machine-readable surface, repo-relative — the one file `readLedger` reads. */
@@ -196,15 +258,6 @@ export function pluginEntriesUnder(root, id) {
  * boundary of this method rather than a hole in it — see `usesOf`.
  */
 export const DECLARED_ENTRIES = [
-  // The server surface and the context family, plus the two UI halves and the peer escape hatches.
-  'apps/web/src/plugins/api',
-  // `ServerPlugin` / `UiPlugin` themselves.
-  'apps/web/src/plugins/types',
-  // The build-time schema symbols, which cannot be injected: a `pgTable(...)` runs at module scope.
-  'apps/web/src/db/schema/kit',
-  // The CLI half.
-  'apps/cli/src/plugins/api',
-  'apps/cli/src/plugins/types',
   // The TEST kit: `@testkit/integration` is the harness (a real database, the real app, the real
   // provider tree), `@testkit/unit` the context builders. A plugin's tests were out of scope for
   // this rule only because there was nowhere to point them; there is now. The alias names the
@@ -305,14 +358,14 @@ export function resolveSpecifier(importer, rawSpecifier) {
 /**
  * The ledger entry a resolved module path IS, or null.
  *
- * An exact match on the normalised path, never a prefix: `@/plugins/api/peers` is its own entry
- * beside `@/plugins/api`, and a prefix rule would fold the two together and report every peer
- * symbol as missing from the barrel.
+ * An exact match on the normalised path, never a prefix: `@rocketflare/kit-sdk/db` is its own entry
+ * beside `@rocketflare/kit-sdk`, and a prefix rule would fold the two together and report every
+ * symbol of one as missing from the other.
  */
 export function ledgerEntryOfModule(modulePath) {
   if (!modulePath) return null
   const normalised = normaliseModulePath(modulePath)
-  for (const entry of LEDGER_ENTRIES) {
+  for (const entry of [...LEDGER_ENTRIES, ...FORMER_PLUGIN_ENTRIES]) {
     if (normaliseModulePath(entry.file) === normalised) return entry.import
   }
   return null
@@ -326,29 +379,41 @@ export function ledgerEntryOfModule(modulePath) {
  * directory can be answered once and a particular module inside it more precisely.
  */
 export const SUGGESTED_ENTRY = [
-  ['packages/kit-core/src/db/internal/rls', "import { tenantIsolation } from '@/db/schema/kit'"],
+  [
+    'packages/kit-core/src/db/internal/rls',
+    "import { tenantIsolation } from '@rocketflare/kit-sdk/schema-symbols'",
+  ],
   [
     'packages/kit-core/src/db/internal/columns',
-    "import { tenantRef, timestamps } from '@/db/schema/kit'",
+    "import { tenantRef, timestamps } from '@rocketflare/kit-sdk/schema-symbols'",
   ],
-  ['packages/kit-core/src/org/tables/tenants', "import { tenants } from '@/db/schema/kit'"],
-  ['packages/kit-core/src/identity/tables/users', "import { users } from '@/db/schema/kit'"],
-  ['packages/kit-core/src/org/internal/tables/groups', "import { groups } from '@/db/schema/kit'"],
+  [
+    'packages/kit-core/src/org/tables/tenants',
+    "import { tenants } from '@rocketflare/kit-sdk/schema-symbols'",
+  ],
+  [
+    'packages/kit-core/src/identity/tables/users',
+    "import { users } from '@rocketflare/kit-sdk/schema-symbols'",
+  ],
+  [
+    'packages/kit-core/src/org/internal/tables/groups',
+    "import { groups } from '@rocketflare/kit-sdk/schema-symbols'",
+  ],
   [
     'apps/web/src/db/schema',
-    "import { tenantRef, timestamps, tenantIsolation, tenants, users } from '@/db/schema/kit' — for a row TYPE, import type { Tenant } from '@/plugins/api'; for the whole merged namespace, allTables() from '@/plugins/api/peers'",
+    "import { tenantRef, timestamps, tenantIsolation, tenants, users } from '@rocketflare/kit-sdk/schema-symbols' — for a row TYPE, import type { Tenant } from '@rocketflare/kit-sdk/db'; for the whole merged namespace, allTables() from '@/plugins/api/peers'",
   ],
   [
     'packages/kit-core/src/db/client',
-    "the handle is ctx.db; for a signature, import type { Database } from '@/plugins/api'",
+    "the handle is ctx.db; for a signature, import type { Database } from '@rocketflare/kit-sdk/types'",
   ],
   [
     'apps/web/src/config',
-    "the value is ctx.config; for a signature, import type { PluginConfig } from '@/plugins/api'",
+    "the value is ctx.config; for a signature, import type { PluginConfig } from '@rocketflare/kit-sdk/types'",
   ],
   [
     'packages/kit-core/src/observability/logger',
-    "the value is ctx.logger; for a signature, import type { Logger } from '@/plugins/api'",
+    "the value is ctx.logger; for a signature, import type { Logger } from '@rocketflare/kit-sdk/types'",
   ],
   [
     'packages/kit-core/src/http/errors',
@@ -356,13 +421,13 @@ export const SUGGESTED_ENTRY = [
   ],
   [
     'packages/kit-core/src/http/route-helpers',
-    "const ctx = requestCtx(c) — import { requestCtx } from '@/plugins/api'",
+    "const ctx = requestCtx(c) — import { requestCtx } from '@rocketflare/kit-sdk/http'",
   ],
-  ['packages/kit-core/src/http/router', "import { createRouter } from '@/plugins/api'"],
-  ['packages/kit-core/src/http/validate', "import { validate } from '@/plugins/api'"],
+  ['packages/kit-core/src/http/router', "import { createRouter } from '@rocketflare/kit-sdk/http'"],
+  ['packages/kit-core/src/http/validate', "import { validate } from '@rocketflare/kit-sdk/http'"],
   [
     'packages/kit-core/src/http/pagination',
-    "ctx.page(items, total, query) — or import { pageWindow } from '@/plugins/api'",
+    "ctx.page(items, total, query) — or import { pageWindow } from '@rocketflare/kit-sdk/http'",
   ],
   [
     'packages/kit-core/src/http/middleware/internal/permissions',
@@ -370,7 +435,7 @@ export const SUGGESTED_ENTRY = [
   ],
   [
     'packages/kit-core/src/http/middleware/feature',
-    "import { requireFeature } from '@/plugins/api'",
+    "import { requireFeature } from '@rocketflare/kit-sdk/auth'",
   ],
   [
     'packages/kit-core/src/jobs/internal/producer',
@@ -378,76 +443,100 @@ export const SUGGESTED_ENTRY = [
   ],
   [
     'packages/kit-core/src/realtime/internal/realtime',
-    "ctx.nudge(entity, id) — or import { realtimeEvent, nudge } from '@/plugins/api'",
+    "ctx.nudge(entity, id) — or import { realtimeEvent, nudge } from '@rocketflare/kit-sdk/events'",
   ],
   [
     'packages/kit-core/src/notifications/notifications',
-    "import { notify, notifyMany } from '@/plugins/api'",
+    "import { notify, notifyMany } from '@rocketflare/kit-sdk/events'",
   ],
-  ['packages/kit-core/src/activity/activity', "import { recordActivity } from '@/plugins/api'"],
+  [
+    'packages/kit-core/src/activity/activity',
+    "import { recordActivityAs } from '@rocketflare/kit-sdk/events'",
+  ],
   [
     'packages/kit-core/src/files/internal/storage',
     'ctx.storage() — 503 storage_not_configured without the binding',
   ],
   [
     'packages/kit-core/src/permissions/internal/access',
-    "import { sharedWithMyGroups } from '@/plugins/api'; the scope is ctx.scope",
+    "import { sharedWithMyGroups } from '@rocketflare/kit-sdk/access'; the scope is ctx.scope",
   ],
   [
     'packages/kit-ai/src/tool-loop/agent-loop',
-    "import { defineTool } from '@/plugins/api'; the loop is ctx.toolLoop(…)",
+    "import { defineTool } from '@rocketflare/kit-sdk/ai'; the loop is ctx.toolLoop(…)",
   ],
-  ['packages/kit-ai/src/knowledge/tools', "import { toolCtx, agentCtx } from '@/plugins/api'"],
-  ['packages/kit-ai/src/tool-loop', "import { toolCtx, agentCtx } from '@/plugins/api'"],
+  [
+    'packages/kit-ai/src/knowledge/tools',
+    "import { toolCtx, agentCtx } from '@rocketflare/kit-sdk/ai'",
+  ],
+  ['packages/kit-ai/src/tool-loop', "import { toolCtx, agentCtx } from '@rocketflare/kit-sdk/ai'"],
   [
     'packages/kit-ai/src/models/internal/tracing',
-    "import { withAgentTrace, traceChatClient } from '@/plugins/api'; the tracer is on the context",
+    "import { withAgentTrace, traceChatClient } from '@rocketflare/kit-sdk/observability'; the tracer is on the context",
   ],
-  ['packages/kit-ai/src', "import { recordUsage, AiNotConfiguredError } from '@/plugins/api'"],
-  ['packages/kit-agents/src', "import { toolCtx, agentCtx } from '@/plugins/api'"],
+  [
+    'packages/kit-ai/src',
+    "import { recordUsage, AiNotConfiguredError } from '@rocketflare/kit-sdk/ai'",
+  ],
+  ['packages/kit-agents/src', "import { toolCtx, agentCtx } from '@rocketflare/kit-sdk/ai'"],
   [
     'packages/kit-core/src/observability',
-    "import { withAgentTrace, traceChatClient } from '@/plugins/api'; the tracer is on the context",
+    "import { withAgentTrace, traceChatClient } from '@rocketflare/kit-sdk/observability'; the tracer is on the context",
   ],
   [
     'packages/kit-core/src/jobs/internal/consumer',
-    "const ctx = jobCtx(raw) — import { jobCtx } from '@/plugins/api'",
+    "const ctx = jobCtx(raw) — import { jobCtx } from '@rocketflare/kit-sdk/jobs'",
   ],
   [
     'packages/kit-core/src/jobs/internal/scheduled',
-    "const ctx = cronCtx(raw) — import { cronCtx } from '@/plugins/api'",
+    "const ctx = cronCtx(raw) — import { cronCtx } from '@rocketflare/kit-sdk/jobs'",
   ],
-  ['packages/kit-agents/src/runtime', "import { workflowCtx } from '@/plugins/api'"],
-  ['packages/kit-core/src/http/types', "import type { PluginBindings } from '@/plugins/api'"],
+  [
+    'packages/kit-agents/src/runtime',
+    "import { workflowCtxOn } from '@rocketflare/kit-sdk/workflow'",
+  ],
+  [
+    'packages/kit-core/src/http/types',
+    "import type { PluginBindings } from '@rocketflare/kit-sdk/types'",
+  ],
   [
     'apps/web/src/plugins/server',
-    "import { extensions } from '@/plugins/api/peers' — never the barrel",
+    "import { extensions } from '@rocketflare/kit-sdk/units' — never the barrel",
   ],
   [
     'apps/web/src/plugins/schema',
-    "import { allTables } from '@/plugins/api/peers' — never the barrel",
+    "import { allTables } from '@rocketflare/kit-sdk/db' — never the barrel",
   ],
   [
     'packages/kit-ui/src/components/shell/SideNav',
-    "import type { NavItem } from '@/plugins/api/ui-wiring'",
+    "import type { NavItem } from '@rocketflare/kit-sdk/ui-wiring'",
   ],
   [
     'packages/kit-ui/src/hooks/useNavGuard',
-    "import { useNavGuard } from '@/plugins/api/ui-wiring'",
+    "import { useNavGuard } from '@rocketflare/kit-sdk/ui-wiring'",
   ],
   [
     'packages/kit-ui/src/navigation/feature-guards',
-    "import { featureGuard } from '@/plugins/api/ui-wiring'",
+    "import { featureGuard } from '@rocketflare/kit-sdk/ui-wiring'",
   ],
-  ['apps/web/src/ui/pages/Home', "import type { QuickLink } from '@/plugins/api/ui-wiring'"],
+  ['apps/web/src/ui/pages/Home', "import type { QuickLink } from '@rocketflare/kit-sdk/ui-wiring'"],
   [
     'packages/kit-ui/src/components/shared',
-    "import { … } from '@/plugins/api/ui' (a lazy page only)",
+    "import { … } from '@rocketflare/kit-sdk/ui-kit' (a lazy page only)",
   ],
-  ['packages/kit-ui/src/components', "import { … } from '@/plugins/api/ui' (a lazy page only)"],
-  ['packages/kit-ui/src/api/api-client', "import { api } from '@/plugins/api/ui'"],
-  ['packages/kit-ui/src/display/format', "import { formatDate } from '@/plugins/api/ui'"],
-  ['packages/kit-ui/src/hooks', "import { useAuth, usePermissions } from '@/plugins/api/ui'"],
+  [
+    'packages/kit-ui/src/components',
+    "import { … } from '@rocketflare/kit-sdk/ui-kit' (a lazy page only)",
+  ],
+  ['packages/kit-ui/src/api/api-client', "import { api } from '@rocketflare/kit-sdk/ui-kit'"],
+  [
+    'packages/kit-ui/src/display/format',
+    "import { formatDate } from '@rocketflare/kit-sdk/ui-kit'",
+  ],
+  [
+    'packages/kit-ui/src/hooks',
+    "import { useAuth, usePermissions } from '@rocketflare/kit-sdk/ui-kit'",
+  ],
   // The test harness. Longest prefix wins, so the particular modules answer before the catch-all.
   [
     'packages/kit-testkit/src/fixtures/auth',
@@ -485,18 +574,27 @@ export const SUGGESTED_ENTRY = [
  * exactly the one that needs the specific edit, so the old spellings keep answering.
  */
 export const FORMER_SUGGESTED_ENTRY = [
-  ['apps/web/src/db/schema/rls', "import { tenantIsolation } from '@/db/schema/kit'"],
-  ['apps/web/src/db/schema/_helpers', "import { tenantRef, timestamps } from '@/db/schema/kit'"],
-  ['apps/web/src/db/schema/tenants', "import { tenants } from '@/db/schema/kit'"],
-  ['apps/web/src/db/schema/users', "import { users } from '@/db/schema/kit'"],
-  ['apps/web/src/db/schema/groups', "import { groups } from '@/db/schema/kit'"],
+  [
+    'apps/web/src/db/schema/rls',
+    "import { tenantIsolation } from '@rocketflare/kit-sdk/schema-symbols'",
+  ],
+  [
+    'apps/web/src/db/schema/_helpers',
+    "import { tenantRef, timestamps } from '@rocketflare/kit-sdk/schema-symbols'",
+  ],
+  [
+    'apps/web/src/db/schema/tenants',
+    "import { tenants } from '@rocketflare/kit-sdk/schema-symbols'",
+  ],
+  ['apps/web/src/db/schema/users', "import { users } from '@rocketflare/kit-sdk/schema-symbols'"],
+  ['apps/web/src/db/schema/groups', "import { groups } from '@rocketflare/kit-sdk/schema-symbols'"],
   [
     'apps/web/src/db/client',
-    "the handle is ctx.db; for a signature, import type { Database } from '@/plugins/api'",
+    "the handle is ctx.db; for a signature, import type { Database } from '@rocketflare/kit-sdk/types'",
   ],
   [
     'apps/web/src/api/utils/core/logger',
-    "the value is ctx.logger; for a signature, import type { Logger } from '@/plugins/api'",
+    "the value is ctx.logger; for a signature, import type { Logger } from '@rocketflare/kit-sdk/types'",
   ],
   [
     'apps/web/src/api/utils/core/errors',
@@ -504,74 +602,113 @@ export const FORMER_SUGGESTED_ENTRY = [
   ],
   [
     'apps/web/src/api/utils/routes/route-helpers',
-    "const ctx = requestCtx(c) — import { requestCtx } from '@/plugins/api'",
+    "const ctx = requestCtx(c) — import { requestCtx } from '@rocketflare/kit-sdk/http'",
   ],
-  ['apps/web/src/api/utils/routes/router', "import { createRouter } from '@/plugins/api'"],
-  ['apps/web/src/api/utils/routes/validate', "import { validate } from '@/plugins/api'"],
+  [
+    'apps/web/src/api/utils/routes/router',
+    "import { createRouter } from '@rocketflare/kit-sdk/http'",
+  ],
+  [
+    'apps/web/src/api/utils/routes/validate',
+    "import { validate } from '@rocketflare/kit-sdk/http'",
+  ],
   [
     'apps/web/src/api/utils/routes/pagination',
-    "ctx.page(items, total, query) — or import { pageWindow } from '@/plugins/api'",
+    "ctx.page(items, total, query) — or import { pageWindow } from '@rocketflare/kit-sdk/http'",
   ],
   [
     'apps/web/src/api/middleware/permissions',
     'ctx.guard(action, subject) / ctx.can(action, subject)',
   ],
-  ['apps/web/src/api/middleware/feature', "import { requireFeature } from '@/plugins/api'"],
+  [
+    'apps/web/src/api/middleware/feature',
+    "import { requireFeature } from '@rocketflare/kit-sdk/auth'",
+  ],
   ['apps/web/src/api/services/jobs', 'ctx.enqueue(input) — the binding is already bound'],
   [
     'apps/web/src/api/services/realtime',
-    "ctx.nudge(entity, id) — or import { realtimeEvent, nudge } from '@/plugins/api'",
+    "ctx.nudge(entity, id) — or import { realtimeEvent, nudge } from '@rocketflare/kit-sdk/events'",
   ],
-  ['apps/web/src/api/services/notifications', "import { notify, notifyMany } from '@/plugins/api'"],
-  ['apps/web/src/api/services/activity', "import { recordActivity } from '@/plugins/api'"],
+  [
+    'apps/web/src/api/services/notifications',
+    "import { notify, notifyMany } from '@rocketflare/kit-sdk/events'",
+  ],
+  [
+    'apps/web/src/api/services/activity',
+    "import { recordActivityAs } from '@rocketflare/kit-sdk/events'",
+  ],
   [
     'apps/web/src/api/services/storage',
     'ctx.storage() — 503 storage_not_configured without the binding',
   ],
   [
     'apps/web/src/api/services/access',
-    "import { sharedWithMyGroups } from '@/plugins/api'; the scope is ctx.scope",
+    "import { sharedWithMyGroups } from '@rocketflare/kit-sdk/access'; the scope is ctx.scope",
   ],
   [
     'apps/web/src/api/services/ai/agent-loop',
-    "import { defineTool } from '@/plugins/api'; the loop is ctx.toolLoop(…)",
+    "import { defineTool } from '@rocketflare/kit-sdk/ai'; the loop is ctx.toolLoop(…)",
   ],
   [
     'apps/web/src/api/services/ai/kit',
-    "import { defineTool } from '@/plugins/api'; the loop is ctx.toolLoop(…)",
+    "import { defineTool } from '@rocketflare/kit-sdk/ai'; the loop is ctx.toolLoop(…)",
   ],
-  ['apps/web/src/api/services/ai/tools', "import { toolCtx, agentCtx } from '@/plugins/api'"],
+  [
+    'apps/web/src/api/services/ai/tools',
+    "import { toolCtx, agentCtx } from '@rocketflare/kit-sdk/ai'",
+  ],
   [
     'apps/web/src/api/services/ai/tracing',
-    "import { withAgentTrace, traceChatClient } from '@/plugins/api'; the tracer is on the context",
+    "import { withAgentTrace, traceChatClient } from '@rocketflare/kit-sdk/observability'; the tracer is on the context",
   ],
   [
     'apps/web/src/api/services/ai',
-    "import { recordUsage, AiNotConfiguredError } from '@/plugins/api'",
+    "import { recordUsage, AiNotConfiguredError } from '@rocketflare/kit-sdk/ai'",
   ],
-  ['apps/web/src/api/services/agents', "import { toolCtx, agentCtx } from '@/plugins/api'"],
+  [
+    'apps/web/src/api/services/agents',
+    "import { toolCtx, agentCtx } from '@rocketflare/kit-sdk/ai'",
+  ],
   [
     'apps/web/src/api/observability',
-    "import { withAgentTrace, traceChatClient } from '@/plugins/api'; the tracer is on the context",
+    "import { withAgentTrace, traceChatClient } from '@rocketflare/kit-sdk/observability'; the tracer is on the context",
   ],
   [
     'apps/web/src/api/queues/jobs',
-    "const ctx = jobCtx(raw) — import { jobCtx } from '@/plugins/api'",
+    "const ctx = jobCtx(raw) — import { jobCtx } from '@rocketflare/kit-sdk/jobs'",
   ],
   [
     'apps/web/src/api/scheduled',
-    "const ctx = cronCtx(raw) — import { cronCtx } from '@/plugins/api'",
+    "const ctx = cronCtx(raw) — import { cronCtx } from '@rocketflare/kit-sdk/jobs'",
   ],
-  ['apps/web/src/api/workflows', "import { workflowCtx } from '@/plugins/api'"],
-  ['apps/web/src/api/types', "import type { PluginBindings } from '@/plugins/api'"],
-  ['apps/web/src/ui/components/SideNav', "import type { NavItem } from '@/plugins/api/ui-wiring'"],
-  ['apps/web/src/ui/hooks/useNavGuard', "import { useNavGuard } from '@/plugins/api/ui-wiring'"],
-  ['apps/web/src/ui/lib/feature-guards', "import { featureGuard } from '@/plugins/api/ui-wiring'"],
-  ['apps/web/src/ui/components/shared', "import { … } from '@/plugins/api/ui' (a lazy page only)"],
-  ['apps/web/src/ui/components', "import { … } from '@/plugins/api/ui' (a lazy page only)"],
-  ['apps/web/src/ui/lib/api-client', "import { api } from '@/plugins/api/ui'"],
-  ['apps/web/src/ui/lib/format', "import { formatDate } from '@/plugins/api/ui'"],
-  ['apps/web/src/ui/hooks', "import { useAuth, usePermissions } from '@/plugins/api/ui'"],
+  ['apps/web/src/api/workflows', "import { workflowCtxOn } from '@rocketflare/kit-sdk/workflow'"],
+  ['apps/web/src/api/types', "import type { PluginBindings } from '@rocketflare/kit-sdk/types'"],
+  [
+    'apps/web/src/ui/components/SideNav',
+    "import type { NavItem } from '@rocketflare/kit-sdk/ui-wiring'",
+  ],
+  [
+    'apps/web/src/ui/hooks/useNavGuard',
+    "import { useNavGuard } from '@rocketflare/kit-sdk/ui-wiring'",
+  ],
+  [
+    'apps/web/src/ui/lib/feature-guards',
+    "import { featureGuard } from '@rocketflare/kit-sdk/ui-wiring'",
+  ],
+  [
+    'apps/web/src/ui/components/shared',
+    "import { … } from '@rocketflare/kit-sdk/ui-kit' (a lazy page only)",
+  ],
+  [
+    'apps/web/src/ui/components',
+    "import { … } from '@rocketflare/kit-sdk/ui-kit' (a lazy page only)",
+  ],
+  ['apps/web/src/ui/lib/api-client', "import { api } from '@rocketflare/kit-sdk/ui-kit'"],
+  ['apps/web/src/ui/lib/format', "import { formatDate } from '@rocketflare/kit-sdk/ui-kit'"],
+  [
+    'apps/web/src/ui/hooks',
+    "import { useAuth, usePermissions } from '@rocketflare/kit-sdk/ui-kit'",
+  ],
   ['apps/web/tests/mocks/bindings', "import { createTestEnv, stubs } from '@testkit/integration'"],
   ['apps/cli/src/context', "import { requireClient } from '../api'"],
   ['apps/cli/src/api', "import { CliApiError } from '../api'"],
@@ -594,7 +731,9 @@ export function suggestionFor(target) {
       if (!best || entry[0].length > best[0].length) best = entry
     }
   }
-  return best ? best[1] : "reach the host through '@/plugins/api' (or '@/plugins/api/ui' in a page)"
+  return best
+    ? best[1]
+    : "reach the host through '@rocketflare/kit-sdk' (or '@rocketflare/kit-sdk/ui-kit' in a page)"
 }
 
 // ---------------------------------------------------------------- reading imports
@@ -940,26 +1079,16 @@ export function missingFrom(uses, ledger) {
 
 // ---------------------------------------------------------------- the plugin import rule's vocabulary
 
-/** The plugin API's folder: the SDK's files and the app's barrels over them. */
-const PLUGIN_API_DIR = 'apps/web/src/plugins/api'
-
 /**
- * Whether a plugin may import `file`, a host module: it is a declared plugin entry. Under the
- * plugin API's folder only the ledgered entries count (`LEDGER_ENTRIES`: the barrel, `peers`, `ui`,
- * `ui-wiring`): its other files are what the barrel re-exports, a deep import for a plugin.
- * Elsewhere, the declared entries: the plugin types, the schema symbols, every contract module, the
- * CLI entries and the test kit.
+ * Whether a plugin may import `file`, a host module: it is a declared plugin entry (the kit's
+ * plugin packages, every contract module, the CLI entries and the test kit).
  *
- * Narrower than `isDeclaredEntry` on purpose, and the one rule every reader applies:
- * `pnpm plugin check` and the host's `tests/config/plugins.test.ts` (both through
- * `pluginImportIssue` in `./plugin-lib.mjs`), and the kit's boundary lint.
+ * The one rule every reader applies: `pnpm plugin check` and the host's
+ * `tests/config/plugins.test.ts` (both through `pluginImportIssue` in `./plugin-lib.mjs`), and
+ * the kit's boundary lint.
  */
 export function isDeclaredForPlugins(file) {
-  const n = normaliseModulePath(file)
-  if (n.startsWith(`${PLUGIN_API_DIR}/`)) {
-    return LEDGER_ENTRIES.some(e => normaliseModulePath(e.file) === n)
-  }
-  return isDeclaredEntry(n)
+  return isDeclaredEntry(normaliseModulePath(file))
 }
 
 /**
@@ -1074,78 +1203,6 @@ export const APP_WRITTEN_MEMBERS = Object.freeze({
 })
 
 /**
- * What `pnpm plugin check` says of an app-written member a plugin imports: the form to move to,
- * or how a sealed plugin receives it. Null for a member the app does not write.
- */
-export function appWrittenAdvice(entry, symbol, members = APP_WRITTEN_MEMBERS) {
-  const m = members[`${entry}#${symbol}`]
-  if (!m) return null
-  if (!m.form) return m.reason
-  const hash = m.form.lastIndexOf('#')
-  const from = `use \`${m.call}\` from \`${m.form.slice(0, hash)}\``
-  return m.note ? `${from} (${m.note})` : from
-}
-
-/**
- * A PUBLISHED plugin's import past the declared entries, recorded rather than hidden. Found by
- * installing the published plugins; each names the plugin, the module it reaches (today's file),
- * why, and `through`: the last release of the plugin known to make it. `pnpm plugin check` and the
- * host's plugin test REPORT a recorded crossing for a release at or below `through` and FAIL it
- * for a later one, so the plugin's next release is held to the rule. A line goes when the plugin
- * releases without the import; in the kit, `pnpm kit:boundaries` says when one no longer occurs.
- */
-export const PUBLISHED_PLUGIN_CROSSINGS = Object.freeze([
-  Object.freeze({
-    plugin: 'sites',
-    target: 'apps/web/src/plugins/api/ai.ts',
-    through: '0.13.1',
-    reason:
-      'its tests take the type `AgentContext` from a deep SDK file; `@/plugins/api` re-exports it now, so its next release imports it from there',
-  }),
-  Object.freeze({
-    plugin: 'sites',
-    target: 'apps/web/src/db/client.ts',
-    through: '0.13.1',
-    reason:
-      'its tests mock `@/db/client` and type the mock with `typeof import(...)`: public in kit-core, not a declared plugin entry',
-  }),
-  Object.freeze({
-    plugin: 'sites',
-    target: 'packages/kit-tools/src/database/migrate.ts',
-    through: '0.13.1',
-    reason: 'a test climbs to the kit-internal migrator by a relative path',
-  }),
-])
-
-const versionParts = v => {
-  const m = /^(\d+)\.(\d+)\.(\d+)/.exec(String(v ?? ''))
-  return m ? m.slice(1).map(Number) : null
-}
-
-/**
- * The recorded crossing covering plugin `pluginId` at `version` reaching `target`, or null. A
- * release later than the record's `through`, or one with no readable version, is not covered.
- */
-export function recordedCrossing(
-  pluginId,
-  version,
-  target,
-  crossings = PUBLISHED_PLUGIN_CROSSINGS
-) {
-  const t = normaliseModulePath(target)
-  const have = versionParts(version)
-  if (!have) return null
-  for (const c of crossings) {
-    if (c.plugin !== pluginId || normaliseModulePath(c.target) !== t) continue
-    const through = versionParts(c.through)
-    if (!through) continue
-    const cmp = have[0] - through[0] || have[1] - through[1] || have[2] - through[2]
-    if (cmp <= 0) return c
-  }
-  return null
-}
-
-/**
  * EVERY module specifier a source names, with its line: static imports and re-exports, a dynamic
  * `import('…')` with a literal specifier, a type-level `import('…')` (`typeof import('@/db/client')`)
  * and a `declare module '…'` augmentation. `moduleImports` reads only the first two because it
@@ -1250,14 +1307,3 @@ export function usesDrift(recorded, derived) {
     unused: sorted([...have].filter(k => !now.has(k))),
   }
 }
-
-// ---------------------------------------------------------------- the plugin ledger
-
-/**
- * The kit's plugin-side ledger: one row per export of every module a plugin may import through a
- * declared entry, keyed `<entry>#<name>` (the entry as `uses` spells it). Written by
- * `node scripts/kit-ledger.mjs` beside the package ledgers, and like them the KIT's only. What an
- * app compares a plugin's recorded hashes with is the API table generated from it and shipped in
- * kit-tools (`./api-table.mjs`).
- */
-export const PLUGIN_LEDGER_FILE = 'docs/ledger/plugin-entries.json'

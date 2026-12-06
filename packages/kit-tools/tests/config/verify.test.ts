@@ -12,6 +12,7 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { hashBytes, LOCK_FILE, RELEASE_MANIFEST } from '../../src/upgrade/release-manifest.mjs'
 import { EXIT, renderReport, type VerifyReport, verifyTree } from '../../src/upgrade/verify-lib.mjs'
+import { installPlugin } from './fixtures/plugin-package'
 import { LOCKFILE, sealedTree } from './fixtures/sealed-tree'
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..')
@@ -302,6 +303,18 @@ describe('in the kit repository', () => {
     expect(report.plugins).toEqual([
       { id: 'orders', package: 'plugin-orders', version: null, state: 'unknown' },
     ])
+  })
+
+  it('checks an installed plugin release against its own manifest, and reports its edit', () => {
+    // What kit.yml's plugins job leaves: `plugin add` writes the package and its release.json,
+    // and the kit repository has no lock to record it in.
+    const t = sealedTree({ app: null })
+    installPlugin(t.root, { lock: false })
+    const report = verifyTree(t.root)
+    expect(differences(report)).toEqual([])
+    expect(report.plugins).toMatchObject([{ id: 'orders', package: 'plugin-orders' }])
+    t.write('packages/plugin-orders/package.json', '{ "name": "@acme/plugin-orders" }\n')
+    expect(differences(verifyTree(t.root))).toEqual(['edited packages/plugin-orders/package.json'])
   })
 })
 

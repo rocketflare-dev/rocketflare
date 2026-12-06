@@ -670,7 +670,6 @@
     "kit-contracts/./org/tenants#membershipRoleSchema": { "kind": "const", "tier": "public", "hash": "db1f18e75176", "refs": [] },
     "kit-contracts/./org/tenants#pendingInvitationSchema": { "kind": "const", "tier": "public", "hash": "74c1cd3f839f", "refs": ["TenantRole"] },
     "kit-contracts/./org/tenants#pendingInvitationsResponseSchema": { "kind": "const", "tier": "public", "hash": "1c46bf37b445", "refs": ["TenantRole"] },
-    "kit-contracts/./org/tenants#roleLabel": { "kind": "function", "tier": "public", "hash": "88e09c945565", "refs": [], "deprecated": {"use":"roleLabelIn"} },
     "kit-contracts/./org/tenants#slugSchema": { "kind": "const", "tier": "public", "hash": "29861950eca5", "refs": [] },
     "kit-contracts/./org/tenants#slugify": { "kind": "function", "tier": "public", "hash": "5a54fe0ba927", "refs": [] },
     "kit-contracts/./org/tenants#tenantNameSchema": { "kind": "const", "tier": "public", "hash": "29861950eca5", "refs": [] },

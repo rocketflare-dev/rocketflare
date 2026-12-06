@@ -1,7 +1,5 @@
 /**
- * The SDK half of `@/plugins/api/ui`: the COMPONENTS half of the UI kit — for a plugin's PAGES,
- * never for its `ui/index.ts`. A plugin imports `@/plugins/api/ui`, the app's entry over this file,
- * which re-exports every name here and adds the few that read the app's assembly.
+ * The COMPONENTS half of the UI kit — for a plugin's PAGES, never for its `ui/index.ts`.
  *
  * The split is the whole design. `./ui-wiring` is what the UI entry may import, because that file
  * ships in the main bundle for every reader. This module is what a lazy PAGE imports, because a

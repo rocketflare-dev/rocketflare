@@ -153,7 +153,7 @@ export function corpusWorld(corpus: Corpus, promptKeys: readonly string[]): Prom
           text: doc.text,
           source: doc.source,
           contentType: 'text/markdown',
-          // What `@/plugins/api` `ingestDocument` sets for a plugin's sync: the facts read from an
+          // What `@rocketflare/kit-sdk/knowledge` `ingestDocument` sets for a plugin's sync: the facts read from an
           // `integration` document carry that (weaker) trust.
           origin: doc.origin,
         },

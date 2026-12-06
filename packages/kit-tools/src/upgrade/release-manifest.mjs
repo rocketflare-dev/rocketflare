@@ -474,7 +474,15 @@ export function buildReleaseManifest(root, options = {}) {
   const kit = readJson(path.join(root, KIT_MANIFEST)).kit ?? {}
   const listing = options.listing ?? listSealedFiles(root, options)
   const hashes = hashSealedFiles(root, listing)
-  const ids = Object.keys(hashes).sort(byteOrder)
+  // A plugin package holding its own release manifest is a plugin release installed here (kit.yml's
+  // plugins job installs some into the kit repository): it is its release's, never the kit's.
+  const ids = Object.keys(hashes)
+    .filter(
+      id =>
+        packageKindOf(id) !== 'plugin' ||
+        !existsSync(path.join(root, PACKAGES_DIR, id, PLUGIN_RELEASE_FILE))
+    )
+    .sort(byteOrder)
   const entries = lockfileEntries(root) ?? {}
   const packages = {}
   for (const id of ids) {

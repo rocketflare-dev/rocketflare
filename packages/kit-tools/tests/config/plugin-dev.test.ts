@@ -11,12 +11,6 @@ import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { tunnelChildren } from '../../src/dev/tunnel-dev.mjs'
 import {
-  applyCoreEdits,
-  coreLineOwner,
-  pluginManifestProblems,
-  revertCoreEditsKeeping,
-} from '../../src/plugins/internal/plugin-lib.mjs'
-import {
   devAliases,
   devProcesses,
   devProxyPrefixes,
@@ -258,69 +252,5 @@ describe('plugin check: the dev block', () => {
     const odd = fields({ siteHosts: 'yes', extra: 1 }).join('\n')
     expect(odd).toMatch(/dev\.siteHosts: declares siteHosts as other than a boolean/)
     expect(odd).toMatch(/dev\.extra: is not a dev field/)
-  })
-
-  it('pluginManifestProblems carries them', () => {
-    expect(
-      pluginManifestProblems({ ...SITES, dev: { proxy: ['/api'] } }).map(p => p.field)
-    ).toEqual(['dev.proxy'])
-  })
-})
-
-describe('plugin check: coreEdits', () => {
-  const edits = [{ file: 'apps/web/vite.config.ts', after: "'/ws': proxyTo(", lines: ['x'] }]
-
-  it('refuses a non-empty coreEdits by name, pointing at the dev block', () => {
-    const [p] = pluginManifestProblems({ ...ANALYTICS, coreEdits: edits })
-    expect(p?.field).toBe('coreEdits')
-    expect(p?.problem).toMatch(/refuses/)
-    expect(p?.fix).toContain('"dev" block')
-    expect(p?.fix).toContain('plugin upgrade')
-  })
-
-  it('passes an empty one', () => {
-    expect(pluginManifestProblems({ ...ANALYTICS, coreEdits: [] })).toEqual([])
-  })
-})
-
-describe('reverting what an older release wrote', () => {
-  const kitVite = kitFile('apps/web/vite.config.ts')
-  const old = [
-    {
-      file: 'apps/web/vite.config.ts',
-      after: "'/ws': proxyTo(",
-      lines: ["'/cubejs-api': proxyTo(),", "'/mcp': proxyTo(),"],
-    },
-    {
-      file: 'apps/web/vite.config.ts',
-      after: "'@': path.resolve(",
-      lines: [
-        "'@nivo/heatmap': path.resolve(import.meta.dirname, './src/plugins/analytics/ui/lib/nivo-heatmap.tsx'),",
-      ],
-    },
-  ]
-  /** An old analytics on a kit without `/mcp`, which a later kit upgrade then added. */
-  const stale = kitVite
-    .replace(
-      /^(\s*)('\/ws': proxyTo\(.*\n)/m,
-      "$1$2$1'/mcp': proxyTo(),\n$1'/cubejs-api': proxyTo(),\n"
-    )
-    .replace(/^(\s*)('@': path\.resolve\(.*\n)/m, `$1$2$1${old[1]?.lines[0]}\n`)
-
-  it('removes the duplicate /mcp, the plugin’s copy, and leaves the kit’s under its comment', () => {
-    expect(stale.split("'/mcp': proxyTo(),").length - 1).toBe(2)
-    for (const kitText of [kitVite, null]) {
-      const owner = coreLineOwner('apps/web/vite.config.ts', { kitText })
-      const r = revertCoreEditsKeeping(stale, old, owner)
-      expect(r.text).toBe(kitVite)
-      expect(r.kept).toEqual(["'/mcp': proxyTo(),"])
-    }
-  })
-
-  it('leaves the single kit line alone when the old release never duplicated it', () => {
-    const applied = applyCoreEdits(kitVite, old)
-    expect(applied.split("'/mcp': proxyTo(),").length - 1).toBe(1)
-    const owner = coreLineOwner('apps/web/vite.config.ts', { kitText: kitVite })
-    expect(revertCoreEditsKeeping(applied, old, owner).text).toBe(kitVite)
   })
 })

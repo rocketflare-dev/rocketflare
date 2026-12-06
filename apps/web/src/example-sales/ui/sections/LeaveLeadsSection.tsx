@@ -4,8 +4,9 @@
  * `dependsOn` (`example-sales` lists `example-hr`); it receives the slot and the record's type and
  * id, never the record, and renders inside the host's error boundary and `Suspense`.
  */
+
+import type { UnitSectionProps } from '@rocketflare/kit-sdk/ui-kit'
 import { Link } from 'react-router'
-import type { UnitSectionProps } from '@/plugins/api/ui'
 
 export default function LeaveLeadsSection({ recordId }: UnitSectionProps) {
   return (

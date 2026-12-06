@@ -148,7 +148,7 @@ is `// ui-allow <rule>: <reason>` on the line above; an allow with no reason is 
 - Files: `api.upload(target, file, { fields, schema })` is the direct upload — presign
   (`POST /api/uploads`), `PUT` the file straight to storage with exactly the answered headers and
   no cookie, then confirm, whose answer `schema` parses. Never post a file to the Worker. Check
-  type/size with `@rocketflare/shared/files` first (`validateAvatarFile`) so 413/415 are a
+  type/size with `@rocketflare/kit-contracts/files` first (`validateAvatarFile`) so 413/415 are a
   backstop. `<img src={user.avatarUrl}>` needs an `onError` fallback to initials —
   the object is tenant-scoped, the URL is not. `api.postForm(url, formData)` (and the 0.45
   overload `api.upload(url, formData)`) is DEPRECATED, kept only for a plugin's own `uploadPaths`
@@ -180,7 +180,7 @@ kit-ui's `streams/internal/websocketStore.ts` (written by `streams/internal/webs
   frame order: `packages/kit-ui/README.md`
 - **Spec AG-UI frames carry no `event:` line**; the type is inside the JSON, so nothing may key on
   the SSE event field. A new event is an AG-UI type added to `kitAguiEventSchema`, or a CUSTOM
-  member, in `@rocketflare/shared/ai/agui` first — an APP's CUSTOM events use its own prefix,
+  member, in `@rocketflare/kit-contracts/ai/agui` first — an APP's CUSTOM events use its own prefix,
   never `kit.`
 - **A read-stream carrying DURABLE rows writes them into the cache; only chat's in-flight text is
   local state** (`pages/chat/CLAUDE.md`). `useRunStream` is the ONLY writer of

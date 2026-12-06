@@ -62,7 +62,7 @@ export interface AuthContext {
   groups: GroupRef[]
   /**
    * The person's role per unit where a domain grant raised it above `tenantUser.role` (absent =
-   * the tenant role; `{}` with no grants). Read through `unitRoleOf` / `isAdminLevel(auth, unit)`.
+   * the tenant role; `{}` with no grants). Read through `unitRoleOf` / `seesAllRows(auth, unit)`.
    * Only a unit's own subjects follow it (`buildAbility`); every core check stays on the tenant
    * role. Never CASL-derived and never consulted for core subjects.
    */

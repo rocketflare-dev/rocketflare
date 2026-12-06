@@ -24,7 +24,6 @@
 import type { SessionResponse } from '@rocketflare/kit-contracts/identity/auth'
 import type { RegisteredRole } from '@rocketflare/kit-contracts/registry/registry'
 import type { ReactElement } from 'react'
-import { runCron } from './fixtures/entry-points'
 import { needTestKitUi, testAppUi } from './fixtures/test-app'
 import type { ProviderOptions } from './fixtures/ui'
 
@@ -123,14 +122,6 @@ export { type RunAgentOptions, runAgent } from './internal/agent-runs'
  * own delivery — and report `{ subscriber, eventId, outcome }` for each. Other jobs stay queued.
  */
 export { deliverEvents, type EventDelivery } from './internal/events'
-// Its own statement, not a re-export beside `runCron`'s: the import organiser merges re-exports
-// of one module, and a tag on a merged statement deprecates every name in it.
-/**
- * @deprecated Use `runCron`. Renamed, same signature: `dispatchScheduled` is also the kit's own
- * dispatcher (`@/api/scheduled`), which takes a host and an invocation. Kept for plugins' tests.
- */
-export { runCron as dispatchScheduled }
-
 // ---- the MCP server ----------------------------------------------------------------------------
 
 /**

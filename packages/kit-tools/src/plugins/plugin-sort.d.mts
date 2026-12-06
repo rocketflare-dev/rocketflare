@@ -74,11 +74,3 @@ export function sortProblems(
   sources: { file: string; text: string }[],
   options?: { anchor?: string | null }
 ): SortProblem[]
-
-export function scaffoldHashes(
-  manifest: unknown,
-  files: string[],
-  read: (file: string) => string | Uint8Array
-): Record<string, string> | null
-
-export function withScaffoldHashes<T>(manifest: T, hashes: Record<string, string> | null): T

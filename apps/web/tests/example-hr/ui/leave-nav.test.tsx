@@ -5,11 +5,11 @@
  * item (its account-menu link is the kit's `userMenu`, pinned in kit-ui's `nav-model` test).
  */
 
+import { SideNav } from '@rocketflare/kit-sdk/ui-kit'
 import { EXAMPLE_HR_FLAG } from '@rocketflare/shared/example-hr/index'
 import { screen, within } from '@testing-library/react'
 import { makeSession, makeUser, renderWithProviders, stubFetch } from '@testkit/integration'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { SideNav } from '@/plugins/api/ui'
 
 function show(opts: { features?: string[]; domains?: string[]; globalAdmin?: boolean }) {
   stubFetch()

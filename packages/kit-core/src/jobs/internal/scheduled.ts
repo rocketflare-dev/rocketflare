@@ -96,7 +96,7 @@ interface ScheduledTaskBase {
 
 /**
  * A task the kit calls once per organisation, never for one where its unit is off. Made by
- * `perTenantTask(name, fn)` (`@/plugins/api`): what a unit's task should be.
+ * `perTenantTask(name, fn)` (`@rocketflare/kit-sdk/jobs`): what a unit's task should be.
  */
 export interface PerTenantScheduledTask extends ScheduledTaskBase {
   readonly perTenant: true

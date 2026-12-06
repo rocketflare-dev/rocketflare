@@ -8,14 +8,16 @@
 
 import type { Database } from '@rocketflare/kit-core/db/client'
 import { fullAccessScope } from '@rocketflare/kit-core/permissions/internal/access'
+import { PUBLIC_ACTOR } from '@rocketflare/kit-core/permissions/internal/actor'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { defineTool } from '@rocketflare/kit-sdk/ai'
+import { openSecret, sealSecret } from '@rocketflare/kit-sdk/secrets'
 import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { withServerPlugins } from '@rocketflare/kit-testkit/fixtures/server-plugins'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { loadConfig } from '@/config'
-import { defineTool, openSecret, sealSecret } from '@/plugins/api'
 import type { AnyServerPlugin } from '@/plugins/server'
 import { buildAgentTools, toolsFor } from '../../src/knowledge/tools'
 
@@ -87,6 +89,7 @@ const ctxFor = (tenantId: string) => ({
   platform: testPlatform(env),
   scope: fullAccessScope(tenantId),
   features: [],
+  actor: PUBLIC_ACTOR,
 })
 
 async function toolNames(tenantId: string) {

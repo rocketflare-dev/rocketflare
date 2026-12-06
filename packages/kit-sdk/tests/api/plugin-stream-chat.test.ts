@@ -13,6 +13,7 @@
  * plugin's feature label; and a prompt or label outside the plugin's namespace never opens a stream.
  */
 
+import { customEventNameIssue, usageFeatureIssue } from '@rocketflare/kit-sdk/chat'
 import {
   aguiFrames,
   aguiTypes,
@@ -28,13 +29,17 @@ import {
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
 import { aiUsage } from '@/db/schema'
-import { customEventNameIssue, usageFeatureIssue } from '@/plugins/api'
 
 vi.mock('@/plugins/server', async importOriginal => {
   const actual = await importOriginal<typeof import('@/plugins/server')>()
   const { z } = await import('zod')
   const { sql } = await import('drizzle-orm')
-  const api = await import('@/plugins/api')
+  const api = {
+    ...(await import('@rocketflare/kit-sdk/http')),
+    ...(await import('@rocketflare/kit-sdk/chat')),
+    ...(await import('@rocketflare/kit-sdk/ai')),
+    ...(await import('@rocketflare/kit-sdk/db')),
+  }
   const router = api.createRouter()
   router.post('/ask', async c => {
     const mode = c.req.query('mode') ?? 'ok'

@@ -116,22 +116,14 @@ and `apps/web/src/brand.ts`, never from a literal. The rename never touches a ki
 (`packages/kit-*`, `SEALED_PACKAGE_PATH` in `src/setup/internal/rename-lib.mjs`): every app holds
 the same bytes, under the kit's own names.
 
-### The API table
+### A plugin against the kit
 
-`api.json` (beside `release.json`) lists every kit member a plugin may import, keyed
-`<entry>#<name>` as a plugin's manifest spells it in `uses`: the plugin entries and the public
-entries of `kit-sdk`, `kit-contracts`, `kit-testkit` and the CLI's plugin API. Each has the
-ledger's signature hash, the members it names (`refs`), and a state. A member is current,
-deprecated (`use`, `since`) or listed under `removed` (`in`, `use`). Kit-internal types a member
-reaches sit under `through`. `format` is the file's version; a reader ignores keys it does not
-know. To keep the file small, entries are grouped, a member with only a hash is written as its
-hash, a re-export points at the member it re-exports, and an entry that re-exports a package entry
-whole is written as that entry's name.
-
-The kit generates it with each release; an app never edits it, and `kit:upgrade` replaces it
-with the release's. `src/plugins/internal/api-table.mjs` reads it, and its `compareWithApiTable`
-is the one comparison `pnpm plugin check|add|upgrade|list` make (`docs/KIT-API.md`, "What a
-plugin's `uses` and `hashes` mean").
+A plugin is held to a kit by name and by its own typecheck (`docs/plugin-api.md`). Its
+`plugin.json` records `uses` (the kit names it imports, which `pnpm plugin export` writes) and
+`kit`, an npm range of the kit releases it builds on (`">=1.0.0 <2"`). `pnpm plugin check|add`
+compare `uses` with the public rows of the kit's ledger (`docs/ledger/`, shipped in every app;
+`src/plugins/internal/kit-names.mjs`): a name the ledger lacks fails, a deprecated one warns, and a
+kit outside the range is a warning, never a refusal.
 
 ### The release manifest and `kit:verify`
 
@@ -265,13 +257,13 @@ usage.
    Each one is put to `comparePluginWithKit(plugin, kit)`
    (`src/upgrade/plugin-compat.mjs`; injected as `planUpgrade`'s `comparePlugin`, or
    `runUpgrade`'s option of the same name): the plugin's id, package, version and, from its
-   `plugin.json`, the kit members it `uses`, their `hashes` and `hashesFrom`, against the target
-   release's tree. `incompatible`, or a member `removed` or `breaking`, is an item in the report
+   `plugin.json`, the kit names it `uses` and its `kit` range, against the target release's tree.
+   `incompatible` (a name `removed`, or the release `outside-range`) is an item in the report
    (`kind: 'plugin'`, the members named, the ways: `pnpm plugin upgrade`, an edit to the
-   plugin's package, `pnpm plugin remove`); the upgrade goes ahead. The comparison is the target release's API table
-   (`packages/kit-tools/api.json` in its tree) against those hashes. Where it cannot be made (a
-   release with no table, a plugin that records no hashes and names nothing the release lacks)
-   the comparer answers `cannot-compare`, printed as a `warning:` line by the plan and before an
+   plugin's package, `pnpm plugin remove`); the upgrade goes ahead. The comparison is the target
+   release's ledger (`docs/ledger/` in its tree), by name. Where it cannot be made (a release
+   with no ledger, a plugin that declares no `kit` range and names nothing the release lacks) the
+   comparer answers `cannot-compare`, printed as a `warning:` line by the plan and before an
    apply, never a refusal.
 5. **Write**, then run: `pnpm install`; `format` (in-process: the text scaffold files the upgrade
    wrote, formatted in place by the Biome and `biome.json` the install left, the release's, and
@@ -330,9 +322,9 @@ JSON's fields (added to, never renamed).
 
 ### Plugin packages: `plugin add|upgrade|remove`
 
-`bin/plugin.mjs` hands a plugin whose release is a package (`plugin.json` beside `package.json`, no
-`rocketflare-plugin.json`) to `src/plugins/package/plugin-package.mjs`; a plugin copied as files
-keeps the bin's own path. The library reuses the upgrader's pieces rather than copying them:
+`bin/plugin.mjs` hands a plugin whose release is a package (`plugin.json` beside `package.json`)
+to `src/plugins/package/plugin-package.mjs`; a release with no package is refused (exit 5), with a
+pointer to `pnpm plugin convert`. The library reuses the upgrader's pieces rather than copying them:
 `extractTree` (with `prefix`/`into`, the plugin's folder laid out as the app holds it),
 `verifyReleaseTree` (with the plugin's reader, and `docs/upgrades/` ignored), `decidePackageFiles`,
 `writeProblem`/`notWritable`/`ignoredWrites`, `writeEntry`, `runsCodeEntry`, `pluginLockRow` (with
@@ -340,7 +332,7 @@ the scaffold as born) and `lockTextWithPlugin`.
 
 `planPackageAdd`, `planPackageUpgrade` and `planPackageRemove` return a plan holding every write's
 bytes, nothing written; `applyPackagePlan` writes them deletes-first, records last, then runs the
-commands through an injected runner. Exit codes: 1 a release or path problem, 6 the API table, 7 a
+commands through an injected runner. Exit codes: 1 a release or path problem, 7 a
 path already there (`exitOf`). Tests: `tests/config/plugin-package-commands.test.ts` over
 `fixtures/plugin-repo.ts` (a plugin repository with three releases and an app to install into).
 

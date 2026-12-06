@@ -114,26 +114,6 @@
             ]
           },
           {
-            "file": "packages/shared/src/ai/index.ts",
-            "specifiers": [
-              "SUMMARIZE_TEXT_MAX_CHARS",
-              "SummarizeTextInput",
-              "SummarizeTextOutput",
-              "summarizeTextInputSchema",
-              "summarizeTextOutputSchema"
-            ]
-          },
-          {
-            "file": "packages/shared/src/index.ts",
-            "specifiers": [
-              "SUMMARIZE_TEXT_MAX_CHARS",
-              "SummarizeTextInput",
-              "SummarizeTextOutput",
-              "summarizeTextInputSchema",
-              "summarizeTextOutputSchema"
-            ]
-          },
-          {
             "file": "apps/web/src/ui/pages/agents/forms/index.ts",
             "specifiers": ["summarizeTextForm"]
           },
@@ -237,32 +217,6 @@
             ]
           },
           {
-            "file": "packages/shared/src/ai/index.ts",
-            "specifiers": [
-              "RESEARCH_TOPIC_MAX_CHARS",
-              "RESEARCH_TOPIC_MAX_CITATIONS",
-              "ResearchCitation",
-              "ResearchTopicInput",
-              "ResearchTopicOutput",
-              "researchCitationSchema",
-              "researchTopicInputSchema",
-              "researchTopicOutputSchema"
-            ]
-          },
-          {
-            "file": "packages/shared/src/index.ts",
-            "specifiers": [
-              "RESEARCH_TOPIC_MAX_CHARS",
-              "RESEARCH_TOPIC_MAX_CITATIONS",
-              "ResearchCitation",
-              "ResearchTopicInput",
-              "ResearchTopicOutput",
-              "researchCitationSchema",
-              "researchTopicInputSchema",
-              "researchTopicOutputSchema"
-            ]
-          },
-          {
             "file": "apps/web/src/ui/pages/agents/forms/index.ts",
             "specifiers": ["researchTopicForm"]
           },
@@ -345,28 +299,6 @@
           },
           {
             "file": "packages/shared/src/ai/agents.ts",
-            "specifiers": [
-              "TRIAGE_RESEARCH_MAX_CHARS",
-              "TRIAGE_ROUTES",
-              "TriageResearchInput",
-              "TriageResearchOutput",
-              "triageResearchInputSchema",
-              "triageResearchOutputSchema"
-            ]
-          },
-          {
-            "file": "packages/shared/src/ai/index.ts",
-            "specifiers": [
-              "TRIAGE_RESEARCH_MAX_CHARS",
-              "TRIAGE_ROUTES",
-              "TriageResearchInput",
-              "TriageResearchOutput",
-              "triageResearchInputSchema",
-              "triageResearchOutputSchema"
-            ]
-          },
-          {
-            "file": "packages/shared/src/index.ts",
             "specifiers": [
               "TRIAGE_RESEARCH_MAX_CHARS",
               "TRIAGE_ROUTES",
@@ -873,11 +805,6 @@
     "scripts/lib/ledger-entries.d.mts",
     "scripts/lib/ledger-diff.mjs",
     "scripts/lib/ledger-diff.d.mts",
-    "scripts/lib/ledger-api-table.mjs",
-    "scripts/lib/ledger-api-table.d.mts",
-    "scripts/plugin-api-range.mjs",
-    "scripts/plugin-api-range.d.mts",
-    "docs/ledger/**",
     "scripts/changelog-nudge.mjs",
     "scripts/release-site-nudge.mjs",
     "scripts/lib/nudge-lib.mjs",
@@ -923,6 +850,7 @@
     "scripts/*",
     "scripts/lib/*",
     "docs/*",
+    "docs/ledger/*",
     "docs/upgrades/*",
     "docs/upgrades/rollups/*",
     ".claude/settings.json",

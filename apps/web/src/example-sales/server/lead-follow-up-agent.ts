@@ -11,6 +11,9 @@
  */
 
 import { KIT_RUN_SETTLED_EVENT } from '@rocketflare/kit-contracts/plugins/api'
+import { eventTrigger } from '@rocketflare/kit-sdk/agent-runs'
+import type { PluginAgent } from '@rocketflare/kit-sdk/ai'
+import { agentCtx } from '@rocketflare/kit-sdk/ai'
 import {
   EXAMPLE_LEAD_FOLLOW_UP_AGENT,
   EXAMPLE_LEAD_FOLLOW_UP_PROMPT,
@@ -23,8 +26,6 @@ import {
   leadFollowUpOutputSchema,
 } from '@rocketflare/shared/example-sales/index'
 import type { z } from 'zod'
-import type { PluginAgent } from '@/plugins/api'
-import { agentCtx, eventTrigger } from '@/plugins/api'
 
 type Input = z.infer<typeof leadFollowUpInputSchema>
 

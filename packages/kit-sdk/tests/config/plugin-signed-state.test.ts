@@ -9,9 +9,9 @@
  */
 
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { signState, verifyState } from '@rocketflare/kit-sdk/secrets'
 import { describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
-import { signState, verifyState } from '@/plugins/api'
 
 describe('signState / verifyState', () => {
   const config = loadConfig(createTestEnv())

@@ -17,6 +17,7 @@ import {
   createTestEnv,
   waitOnExecutionContext,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { perTenantTask } from '@rocketflare/kit-sdk/jobs'
 import { createTestTenant } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { runCron, testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
@@ -26,7 +27,6 @@ import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
 import { featureFlags, tenantFeatureOverrides } from '@/db/schema'
-import { perTenantTask } from '@/plugins/api'
 import { tenantFeatures } from '../../src/features/internal/features'
 import type { ScheduledTask } from '../../src/jobs/internal/scheduled'
 

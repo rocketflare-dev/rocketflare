@@ -50,22 +50,30 @@ function renderHeader() {
   return `# The plugin API
 
 **Generated. Do not edit.** \`node packages/kit-tools/bin/plugin-api-doc.mjs\` writes this file and
-\`docs/plugin-surface.json\` from the source of the declared entries, and the kit's CI
+\`docs/plugin-surface.json\` from the source of the plugin entries, and the kit's CI
 (\`.github/workflows/kit.yml\`) regenerates both and diffs them. **A diff failure means a file is
 stale. Run the script and commit what it writes.**
 
-This is the whole of what a plugin may import from the host. The rule the entries make true is one
-sentence: **a plugin imports only from declared entries, and receives everything else as injected
-context** (\`packages/kit-testkit/src/fixtures/plugins.ts\` enforces it, and every diagnostic it prints carries
-the replacement import). Anything not listed here is a kit internal: reaching for it is what makes a
-plugin's own version number meaningless, because the plugin is then pinned to something nobody
-promised to keep.
+A plugin is a package (\`packages/plugin-<id>/\`) that imports the kit's packages and nothing of the
+app: **it imports the kit's PUBLIC subpaths, and receives everything else as injected context**
+(\`ctx.units\`, \`ctx.contracts\`, \`ctx.platform\`, \`ctx.actor\`). The kit SDK,
+\`@rocketflare/kit-sdk\`, is the surface written for it; the entries below are its subpaths and the
+handful beside them a plugin reaches for. Any other public subpath of a kit package is importable too
+(\`docs/KIT-API.md\`; every public name is a row of \`docs/ledger/\`). An internal or private module
+never is: \`pnpm plugin check\` fails it (\`packages/kit-testkit/src/fixtures/plugins.ts\` holds the
+rule, and every diagnostic carries the replacement import).
+
+**How a plugin is held to a kit.** By name and by its own typecheck, nothing else. Its
+\`plugin.json\` records \`uses\`, the kit names it imports (\`pnpm plugin export\` writes it), and
+\`kit\`, the kit releases it builds on, as an npm range (\`">=1.0.0 <2"\`). \`pnpm plugin check\`
+fails a name the kit's ledger does not have and warns on a deprecated one; a kit outside the range
+is a report item, never a refusal. The kit's ledger and its deprecation rule (a public name is
+deprecated in a released ledger before it is removed) are the promise.
 
 - **What to import for a job** — "handle a request", "enqueue a job", "prove tenant isolation" —
   is the index in \`.claude/skills/rf-plugin/reference.md\` ("What you want to do").
-- **A member's signature** is in the entry barrel itself; each entry below names its file.
-- **Every member, by entry** is \`docs/plugin-surface.json\`, the machine-readable surface plugin
-  tooling reads.
+- **A member's signature** is in the entry's own file; each entry below names it.
+- **Every member, by entry** is \`docs/plugin-surface.json\`.
 `
 }
 
@@ -77,14 +85,11 @@ function renderEntries(entries) {
 |---|---|---|
 ${rows.join('\n')}
 
-**The rest of \`@rocketflare/shared\`** is importable too, unledgered: a contract module builds its
-own schemas out of it. The registered types (\`JobType\`, \`JobOf\`, \`AgentKey\`, \`AgentRun\`,
-\`FeatureName\`, \`Subjects\`…) live in \`@rocketflare/shared/kit/<module>\` (\`kit/jobs\`,
-\`kit/agents\`, \`kit/features\`, \`kit/permissions\`, \`kit/realtime\`), and the common ones are on
-\`@rocketflare/shared/plugins/api\`. The composers (\`jobs\`, \`features\`, \`permissions\`,
-\`realtime\`, \`ai/agents\`, \`ai/agent-timeline\`) keep their paths and names, but they are the app's
-files: read a merged value (the app's job types, flags or agents) from the context,
-\`ctx.contracts\`, and in a test from \`testContracts()\` (\`@testkit/unit\`).
+**The registered types** (\`JobType\`, \`JobOf\`, \`AgentKey\`, \`AgentRun\`, \`FeatureName\`,
+\`Subjects\`…) are \`@rocketflare/kit-contracts/registry/<module>\`. A merged value (the app's job
+types, flags or agents) is read from the context, \`ctx.contracts\`, and in a test from
+\`testContracts()\` (\`@rocketflare/kit-testkit/unit\`). The app's own \`@rocketflare/shared\` is the
+app's, never a plugin's: a plugin's contracts are its own \`contracts\` entry.
 `
 }
 

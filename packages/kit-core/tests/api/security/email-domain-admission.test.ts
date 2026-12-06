@@ -12,6 +12,7 @@ import {
   RecordingSendEmail,
   type TestEnv,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { identityFor, type PluginSignInInput, provisionFor } from '@rocketflare/kit-sdk/identity'
 import {
   bearerHeader,
   createTestApiKey,
@@ -22,7 +23,8 @@ import {
   uniqueId,
 } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
-import { RecordingJobsQueue } from '@rocketflare/kit-testkit/fixtures/platform'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { RecordingJobsQueue, testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
@@ -36,13 +38,22 @@ import {
   users,
 } from '@/db/schema'
 import { kit } from '@/kit'
-import { identityFor, type PluginSignInInput, provisionFor } from '@/plugins/api'
 import { decideAccessRequest } from '../../../src/admin/internal/admin'
+import { contractsMiddleware } from '../../../src/http/middleware/contracts'
+import { unitsMiddleware } from '../../../src/http/middleware/units'
 import { createRouter } from '../../../src/http/router'
 import { admitUser, emailDomainAllowed } from '../../../src/identity/admission'
 import { SESSION_COOKIE_NAME } from '../../../src/identity/sessions/cookies'
 import { requestMagicLink } from '../../../src/identity/sign-in/magic-link-sign-in'
 import { createInvitation } from '../../../src/org/invitations'
+
+/** A bare router with the app's units and contracts mounted, as the app's own routes have them. */
+const hostRouter = () => {
+  const router = createRouter()
+  router.use('*', unitsMiddleware(testHost.units))
+  router.use('*', contractsMiddleware(testHost.contracts))
+  return router
+}
 
 // Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
 vi.stubEnv('TENANCY_MODE', 'multi')
@@ -311,7 +322,7 @@ describe("a plugin's identity provider", () => {
   const PLUGIN = 'acme-sso'
   const env = fenced({ APP_ENV: 'production', APP_URL: 'https://app.example' })
   const config = loadConfig(env)
-  const fixture = createRouter()
+  const fixture = hostRouter()
   fixture.use('*', async (c, next) => {
     c.set('db', db as never)
     c.set('config', config)
@@ -435,7 +446,18 @@ describe('what outlives the sign-in', () => {
   describe("a plugin's provisioning", () => {
     const PLUGIN = 'acme-scim'
     const provision = () =>
-      provisionFor({ db, config: loadConfig(fenced()), logger, env: fenced() } as never, PLUGIN)
+      provisionFor(
+        {
+          db,
+          config: loadConfig(fenced()),
+          logger,
+          env: fenced(),
+          platform: testPlatform(createTestEnv()),
+          units: testHost.units,
+          contracts: testHost.contracts,
+        } as never,
+        PLUGIN
+      )
 
     it('upsertUser will not link an existing account outside the fence, even by an allowed address', async () => {
       const user = await createTestUser(db, { email: outside() })

@@ -52,6 +52,7 @@ import type { AppContext } from '@rocketflare/kit-core/http/types'
 import { enqueueJob } from '@rocketflare/kit-core/jobs/internal/producer'
 import { withAgentTrace } from '@rocketflare/kit-core/observability/internal/tracing'
 import { accessScopeOf } from '@rocketflare/kit-core/permissions/internal/access'
+import { actorOfAuth } from '@rocketflare/kit-core/permissions/internal/actor'
 import { authRequester } from '@rocketflare/kit-core/permissions/internal/member-ability'
 import { and, desc, eq } from 'drizzle-orm'
 import { stream } from 'hono/streaming'
@@ -458,7 +459,7 @@ export async function prepareChatTurn(
             platform: platformOf(c),
             units,
             contracts,
-            actor: auth.actor,
+            actor: actorOfAuth(auth),
             // The chatting person's own visibility — chat cannot surface a document its
             // reader could not open on the Knowledge page.
             scope,

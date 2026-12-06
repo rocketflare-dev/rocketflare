@@ -24,10 +24,8 @@ import {
   ledgerEntryOfModule,
   missingFrom,
   moduleImports,
-  PUBLISHED_PLUGIN_CROSSINGS,
   pluginIdOfPath,
   readLedger,
-  recordedCrossing,
   resolveSpecifier,
   usesDrift,
   usesOf,
@@ -123,8 +121,8 @@ describe('readLedger', () => {
       expect(labels.has(member.entry), member.entry).toBe(true)
     }
     // The capability index's own first row, as a canary that the key shape still matches reality.
-    expect(ledger.has('@/plugins/api', 'requestCtx')).toBe(true)
-    expect(ledger.has('@/plugins/api', 'RequestCtx.guard')).toBe(true)
+    expect(ledger.has('@rocketflare/kit-sdk/http', 'requestCtx')).toBe(true)
+    expect(ledger.has('@rocketflare/kit-sdk/http', 'RequestCtx.guard')).toBe(true)
   })
 })
 
@@ -198,96 +196,6 @@ describe('moduleImports', () => {
   })
 })
 
-// ---- usesOf -------------------------------------------------------------------------------------
-
-describe('usesOf', () => {
-  const root = fixtureRepo({
-    'apps/web/src/plugins/orders/api/routes.ts': [
-      "import { z } from 'zod'",
-      "import { createRouter, requestCtx } from '@/plugins/api'",
-      "import type { RequestCtx } from '@/plugins/api'",
-      "import { ORDERS_ENTITY } from '../shared'",
-      "import { allTables } from '@/plugins/api/peers'",
-    ].join('\n'),
-    'apps/web/src/plugins/orders/shared.ts': "export const ORDERS_ENTITY = 'orders'",
-    'apps/web/src/plugins/orders/db/schema/orders.ts':
-      "import { tenantIsolation, tenantRef } from '../../../../db/schema/kit'",
-    'apps/web/src/plugins/orders/tests/api/orders.test.ts':
-      "import { createTestEnv, request } from '@testkit/integration'",
-    'apps/cli/src/plugins/orders/index.ts': "import { requireClient } from '../api'",
-    'packages/shared/src/plugins/orders/index.ts':
-      "import type { SharedPlugin } from '../types'\nimport { paginationQuerySchema } from '../../pagination'",
-    // Another plugin entirely: never this one's use.
-    'apps/web/src/plugins/billing/api/routes.ts': "import { notify } from '@/plugins/api'",
-  })
-
-  it('is derived from the plugin’s own files, tests included', () => {
-    expect(usesOf(root, 'orders')).toEqual({
-      // Ledger entries first, in ledger order…
-      '@/plugins/api': ['createRouter', 'requestCtx', 'RequestCtx'],
-      '@/plugins/api/peers': ['allTables'],
-      '@/db/schema/kit': ['tenantIsolation', 'tenantRef'],
-      "'../api' (apps/cli/src/plugins/api.ts)": ['requireClient'],
-      '@testkit/integration': ['createTestEnv', 'request'],
-      // …then the declared entries the ledger does not cover, alphabetically. They are RECORDED
-      // rather than dropped in the walk; `missingFrom` is what declines to judge them.
-      '@rocketflare/shared/pagination': ['paginationQuerySchema'],
-      '@rocketflare/shared/plugins/types': ['SharedPlugin'],
-    })
-  })
-
-  /**
-   * A type is part of the surface: removing one breaks a plugin exactly as removing a value does,
-   * it just breaks at compile time. So `RequestCtx` above is not an oversight — it is the point.
-   */
-  it('counts a type-only import', () => {
-    expect(usesOf(root, 'orders')['@/plugins/api']).toContain('RequestCtx')
-  })
-
-  /**
-   * Third-party packages and the plugin's own files are absent: there is no host surface on the
-   * other side of either, so there is nothing to compare against. Another plugin's imports are
-   * absent for the same reason — `deepImportIssue` is what rules on whether reaching there was
-   * allowed at all.
-   */
-  it('ignores third-party, intra-plugin and cross-plugin imports', () => {
-    const uses = usesOf(root, 'orders')
-    expect(Object.values(uses).flat()).not.toContain('z')
-    expect(Object.values(uses).flat()).not.toContain('ORDERS_ENTITY')
-    expect(Object.values(uses).flat()).not.toContain('notify')
-  })
-
-  /**
-   * **A declared entry that is not ledgered is RECORDED, not dropped.** The whole of
-   * `packages/shared/src` is importable while only part of it is ledgered, and keying the walk by
-   * ledger entry alone meant a plugin importing `@rocketflare/shared/pagination` measured as using
-   * *nothing* — indistinguishable from a plugin that imports nothing at all. Losing the
-   * measurement in the walk is the silent drift this machinery exists to remove, so the data is
-   * kept here and `missingFrom` owns the policy of which entries the ledger may judge.
-   */
-  it('records an importable entry the ledger does not cover', () => {
-    expect(usesOf(root, 'orders')['@rocketflare/shared/pagination']).toEqual([
-      'paginationQuerySchema',
-    ])
-  })
-
-  it('leaves an unledgered entry out of the DIFF, which is where the policy lives', () => {
-    const uses = { '@rocketflare/shared/pagination': ['paginationQuerySchema'] }
-    const onlyApi = readLedger(
-      fixtureRepo({
-        'docs/plugin-surface.json': surfaceJson(['@/plugins/api :: function :: requestCtx']),
-      })
-    ) as Ledger
-    // The ledger carries no `@rocketflare/shared/pagination` row, so it is not entitled to judge
-    // that entry — reporting every symbol under it as missing would be a flood that says nothing.
-    expect(missingFrom(uses, onlyApi)).toEqual([])
-  })
-
-  it('answers an empty object for a plugin that is not installed', () => {
-    expect(usesOf(root, 'nothing-here')).toEqual({})
-  })
-})
-
 // ---- missingFrom --------------------------------------------------------------------------------
 
 describe('missingFrom', () => {
@@ -354,14 +262,14 @@ describe('a plugin or kit code built as a workspace package', () => {
     const root = fixtureRepo({
       'packages/plugin-orders/src/index.ts': [
         "import { createRouter } from '@rocketflare/kit-sdk'",
-        "import { paginationQuerySchema } from '@rocketflare/kit-contracts/pagination'",
+        "import { paginationQuerySchema } from '@rocketflare/shared/pagination'",
         "import { notDeclared } from '@rocketflare/kit-core'",
         "import { own } from './own'",
       ].join('\n'),
       'packages/plugin-orders/src/own.ts': 'export const own = 1',
     })
     expect(usesOf(root, 'orders')).toEqual({
-      '@rocketflare/kit-contracts/pagination': ['paginationQuerySchema'],
+      '@rocketflare/shared/pagination': ['paginationQuerySchema'],
       '@rocketflare/kit-sdk': ['createRouter'],
     })
   })
@@ -370,23 +278,13 @@ describe('a plugin or kit code built as a workspace package', () => {
 // ---- the plugin side of the ledger (step 8 L4) --------------------------------------------------
 
 describe('the plugin import rule vocabulary', () => {
-  it('declares the plugin API entries, never the SDK files behind the barrel', () => {
-    expect(isDeclaredForPlugins('apps/web/src/plugins/api/index.ts')).toBe(true)
-    expect(isDeclaredForPlugins('apps/web/src/plugins/api/ui-wiring.ts')).toBe(true)
+  it('declares the kit packages a plugin imports, never an app module', () => {
+    expect(isDeclaredForPlugins('packages/kit-sdk/src/http.ts')).toBe(true)
+    expect(isDeclaredForPlugins('packages/kit-sdk/src/ui-wiring.ts')).toBe(true)
+    expect(isDeclaredForPlugins('apps/web/src/plugins/api/index.ts')).toBe(false)
     expect(isDeclaredForPlugins('apps/web/src/plugins/api/ai.ts')).toBe(false)
-    expect(isDeclaredForPlugins('apps/web/src/plugins/api/http')).toBe(false)
     expect(isDeclaredForPlugins('packages/shared/src/pagination.ts')).toBe(true)
     expect(isDeclaredForPlugins('apps/web/src/db/client.ts')).toBe(false)
-  })
-
-  it('covers a recorded crossing for the release it was recorded at and earlier, never later', () => {
-    const [ai] = PUBLISHED_PLUGIN_CROSSINGS
-    expect(ai?.plugin).toBe('sites')
-    expect(recordedCrossing('sites', '0.13.1', 'apps/web/src/plugins/api/ai')).toBe(ai)
-    expect(recordedCrossing('sites', '0.12.0', 'apps/web/src/plugins/api/ai.ts')).toBe(ai)
-    expect(recordedCrossing('sites', '0.13.2', 'apps/web/src/plugins/api/ai.ts')).toBeNull()
-    expect(recordedCrossing('sites', null, 'apps/web/src/plugins/api/ai.ts')).toBeNull()
-    expect(recordedCrossing('inbox', '0.13.1', 'apps/web/src/plugins/api/ai.ts')).toBeNull()
   })
 
   it('reads every module specifier, a type-level and a dynamic import included', () => {

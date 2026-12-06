@@ -47,7 +47,6 @@ import {
   checkActorRule,
   formatActorBaseline,
   measureActorRule,
-  pluginBarrelProblem,
   readActorBaseline,
   updatedActorBaseline,
 } from './lib/kit-actor-rule.mjs'
@@ -122,8 +121,6 @@ function main(argv) {
   const actorRule = () => {
     const baseline = readActorBaseline(ROOT)
     const measure = measureActorRule({ repoRoot: ROOT })
-    const barrel = pluginBarrelProblem(measure)
-    if (barrel) measure.problems = [...measure.problems, barrel]
     return { baseline, measure, check: checkActorRule(measure, baseline) }
   }
   if (args.has('--json')) {
@@ -388,7 +385,7 @@ function main(argv) {
 
 /**
  * The installed plugins' crossings (`analyse`'s `pluginCrossings`), each marked recorded or new
- * against `PUBLISHED_PLUGIN_CROSSINGS`, and the recorded ones an installed plugin no longer makes.
+ * against the recorded ones (none since 1.0), and the recorded ones an installed plugin no longer makes.
  * Nothing when no plugin is installed on top of the kit.
  */
 function formatPluginCrossings(result) {
@@ -396,7 +393,7 @@ function formatPluginCrossings(result) {
   const fresh = result.pluginCrossings.filter(c => !c.recorded)
   if (result.pluginCrossings.length > 0) {
     out.push(
-      `kit:boundaries: ${result.pluginCrossings.length} installed-plugin import(s) past the entries (${fresh.length} not recorded in PUBLISHED_PLUGIN_CROSSINGS; never ratcheted):\n`
+      `kit:boundaries: ${result.pluginCrossings.length} installed-plugin import(s) past the entries (${fresh.length} not recorded; never ratcheted):\n`
     )
     for (const c of result.pluginCrossings) {
       out.push(
@@ -406,7 +403,7 @@ function formatPluginCrossings(result) {
   }
   for (const k of result.stalePluginCrossings) {
     out.push(
-      `kit:boundaries: recorded crossing plugin:${k.plugin} -> ${k.target} no longer occurs: remove it from PUBLISHED_PLUGIN_CROSSINGS\n`
+      `kit:boundaries: recorded crossing plugin:${k.plugin} -> ${k.target} no longer occurs\n`
     )
   }
   return out

@@ -8,7 +8,6 @@
  *   unit — never as whoever enqueued the work before it;
  * - an actor from another organisation (a global admin acting in one they do not belong to) is
  *   recorded as it is, not refused;
- * - the deprecated `recordActivity` still writes the `userId` it is given, with no actor;
  * - a run's settle and an ask's answer are written as the person who did it, and as the run's unit
  *   (on its requester's behalf) when the run engine did;
  * - the audit export answers only its own organisation's rows, actor fields included.
@@ -17,7 +16,7 @@
 import type { AuditEventType } from '@rocketflare/kit-contracts/ai/audit'
 import type { AgentInterruptSpec } from '@rocketflare/kit-contracts/ai/interrupts'
 import { CORE_UNIT_ID } from '@rocketflare/kit-contracts/org/domain-grants'
-import { recordActivity, recordActivityAs } from '@rocketflare/kit-core/activity/activity'
+import { recordActivityAs } from '@rocketflare/kit-core/activity/activity'
 import { processJobsBatch } from '@rocketflare/kit-core/jobs/internal/consumer'
 import { buildJobEnvelope } from '@rocketflare/kit-core/jobs/internal/producer'
 import type { Logger } from '@rocketflare/kit-core/observability/logger'
@@ -191,25 +190,6 @@ describe('an actor from another organisation', () => {
     expect(res.status).toBe(200)
     const [row] = await activityOf(other.tenant.id, 'tenant.suspended')
     expect(row).toMatchObject({ tenantId: other.tenant.id, userId: admin.id, ...SESSION })
-  })
-})
-
-describe('the deprecated recordActivity', () => {
-  it('keeps the userId it is given and records no actor', async () => {
-    const { tenant, user } = await createTestTenantWithUser(db, 'owner')
-    await recordActivity(db, {
-      tenantId: tenant.id,
-      userId: user.id,
-      type: 'x.deprecated',
-      subjectType: 'X',
-    })
-    const [row] = await activityOf(tenant.id, 'x.deprecated')
-    expect(row).toMatchObject({
-      userId: user.id,
-      actorKind: null,
-      actorUnit: null,
-      actorVia: null,
-    })
   })
 })
 

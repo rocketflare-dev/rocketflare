@@ -9,17 +9,15 @@ export interface InstalledPlugin {
   /** `plugin-orders` */
   package: string
   version: string | null
-  /** `plugin.json` `uses`: the kit members it imports, keyed by package subpath and name. */
+  /** `plugin.json` `uses`: the kit names it imports, keyed by package subpath. */
   uses: Record<string, unknown> | null
-  /** `plugin.json` `hashes`: the same keys with their signature hashes. */
-  hashes: Record<string, string> | null
-  /** `plugin.json` `hashesFrom`: the kit version the hashes were taken from. */
-  hashesFrom: string | null
+  /** `plugin.json` `kit`: the kit releases it builds on, an npm range (`>=1.0.0 <2`). */
+  kit: string | null
 }
 
 export interface PluginFit {
   status: 'compatible' | 'incompatible' | 'cannot-compare'
-  members: { member: string; change: 'removed' | 'breaking' | 'changed' }[]
+  members: { member: string; change: 'removed' | 'outside-range' }[]
   reason: string | null
 }
 

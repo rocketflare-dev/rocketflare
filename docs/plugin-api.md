@@ -1,47 +1,74 @@
 # The plugin API
 
 **Generated. Do not edit.** `node packages/kit-tools/bin/plugin-api-doc.mjs` writes this file and
-`docs/plugin-surface.json` from the source of the declared entries, and the kit's CI
+`docs/plugin-surface.json` from the source of the plugin entries, and the kit's CI
 (`.github/workflows/kit.yml`) regenerates both and diffs them. **A diff failure means a file is
 stale. Run the script and commit what it writes.**
 
-This is the whole of what a plugin may import from the host. The rule the entries make true is one
-sentence: **a plugin imports only from declared entries, and receives everything else as injected
-context** (`packages/kit-testkit/src/fixtures/plugins.ts` enforces it, and every diagnostic it prints carries
-the replacement import). Anything not listed here is a kit internal: reaching for it is what makes a
-plugin's own version number meaningless, because the plugin is then pinned to something nobody
-promised to keep.
+A plugin is a package (`packages/plugin-<id>/`) that imports the kit's packages and nothing of the
+app: **it imports the kit's PUBLIC subpaths, and receives everything else as injected context**
+(`ctx.units`, `ctx.contracts`, `ctx.platform`, `ctx.actor`). The kit SDK,
+`@rocketflare/kit-sdk`, is the surface written for it; the entries below are its subpaths and the
+handful beside them a plugin reaches for. Any other public subpath of a kit package is importable too
+(`docs/KIT-API.md`; every public name is a row of `docs/ledger/`). An internal or private module
+never is: `pnpm plugin check` fails it (`packages/kit-testkit/src/fixtures/plugins.ts` holds the
+rule, and every diagnostic carries the replacement import).
+
+**How a plugin is held to a kit.** By name and by its own typecheck, nothing else. Its
+`plugin.json` records `uses`, the kit names it imports (`pnpm plugin export` writes it), and
+`kit`, the kit releases it builds on, as an npm range (`">=1.0.0 <2"`). `pnpm plugin check`
+fails a name the kit's ledger does not have and warns on a deprecated one; a kit outside the range
+is a report item, never a refusal. The kit's ledger and its deprecation rule (a public name is
+deprecated in a released ledger before it is removed) are the promise.
 
 - **What to import for a job** — "handle a request", "enqueue a job", "prove tenant isolation" —
   is the index in `.claude/skills/rf-plugin/reference.md` ("What you want to do").
-- **A member's signature** is in the entry barrel itself; each entry below names its file.
-- **Every member, by entry** is `docs/plugin-surface.json`, the machine-readable surface plugin
-  tooling reads.
+- **A member's signature** is in the entry's own file; each entry below names it.
+- **Every member, by entry** is `docs/plugin-surface.json`.
 
 ## The entries
 
 | Import | File | For |
 |---|---|---|
-| `@/plugins/api` | `apps/web/src/plugins/api/index.ts` | The server surface: the context family, and the types a plugin must be able to name. |
-| `@/plugins/api/peers` | `apps/web/src/plugins/api/peers.ts` | The two escape hatches that read the whole installed set, deprecated: their forms take the context (`@rocketflare/kit-sdk/units`, `@rocketflare/kit-sdk/db`). |
-| `@/plugins/api/ui-wiring` | `apps/web/src/plugins/api/ui-wiring.ts` | The only host module a plugin's `ui/index.ts` may import — it ships in the main bundle. |
-| `@/plugins/api/ui` | `apps/web/src/plugins/api/ui.ts` | Components and hooks, for a lazy PAGE. Never for the UI entry. |
-| `@/plugins/types` | `apps/web/src/plugins/types.ts` | `ServerPlugin` and `UiPlugin` — the slots a plugin fills. |
-| `@/db/schema/kit` | `apps/web/src/db/schema/kit.ts` | The build-time schema symbols. A `pgTable(...)` runs at module scope, so these cannot be injected. |
-| `@rocketflare/shared/plugins/api` | `packages/shared/src/plugins/api.ts` | What a plugin's CONTRACT module imports: the error envelope, pagination, `SharedPlugin`. |
-| `'../api' (apps/cli/src/plugins/api.ts)` | `apps/cli/src/plugins/api.ts` | The CLI half: the one `fetch` site, the exit codes, the output helpers. |
-| `'./types' (apps/cli/src/plugins/types.ts)` | `apps/cli/src/plugins/types.ts` | `CliPlugin` and the `action()` wrapper it registers with. |
-| `@testkit/integration` | `packages/kit-testkit/src/integration.ts` | The harness: a real database, the real Hono app, real bindings-shaped stubs, the provider tree. |
-| `@testkit/unit` | `packages/kit-testkit/src/unit.ts` | Builders for the context family, for tests that never touch data. |
+| `@rocketflare/kit-sdk/access` | `packages/kit-sdk/src/access.ts` | Row visibility for a plugin's own rows. |
+| `@rocketflare/kit-sdk/agent-runs` | `packages/kit-sdk/src/agent-runs.ts` | `startAgentRun` — how a plugin starts an agent run from somewhere with no HTTP request. |
+| `@rocketflare/kit-sdk/ai` | `packages/kit-sdk/src/ai.ts` | Agent tools and agents, as a plugin writes them. |
+| `@rocketflare/kit-sdk/assembly` | `packages/kit-sdk/src/assembly.ts` | Putting a plugin together. |
+| `@rocketflare/kit-sdk/auth` | `packages/kit-sdk/src/auth.ts` | Who is asking, and what they may do. |
+| `@rocketflare/kit-sdk/chat` | `packages/kit-sdk/src/chat.ts` | `streamChat` — a scoped, streamed chat turn for a plugin route, in AG-UI. |
+| `@rocketflare/kit-sdk/db` | `packages/kit-sdk/src/db.ts` | Database access and the lifecycle contexts that have a `db` but no request. |
+| `@rocketflare/kit-sdk/email` | `packages/kit-sdk/src/email.ts` | Email. |
+| `@rocketflare/kit-sdk/emit` | `packages/kit-sdk/src/emit.ts` | Plugin events. |
+| `@rocketflare/kit-sdk/errors` | `packages/kit-sdk/src/errors.ts` | The host's HTTP error classes, for code a plugin runs outside a route — a tool handler, a job, an agent step — where there is no `RequestCtx` and so no `ctx.notFound()` / `ctx.forbidden()`. |
+| `@rocketflare/kit-sdk/events` | `packages/kit-sdk/src/events.ts` | Realtime nudges, notifications, activity and Durable Objects. |
+| `@rocketflare/kit-sdk/http` | `packages/kit-sdk/src/http.ts` | `RequestCtx` — everything a plugin's route handler needs, as one injected object. |
+| `@rocketflare/kit-sdk/identity` | `packages/kit-sdk/src/identity.ts` | `identityFor(c, pluginId)` — how a plugin signs a person in and provisions memberships without touching `user_sessions`, cookie flags, sign-up rules or `tenant_users` itself. |
+| `@rocketflare/kit-sdk/jobs` | `packages/kit-sdk/src/jobs.ts` | Background work. |
+| `@rocketflare/kit-sdk/knowledge` | `packages/kit-sdk/src/knowledge.ts` | Putting text into the knowledge base from a plugin — how a connector makes a synced message, event or file something chat and agents can retrieve. |
+| `@rocketflare/kit-sdk/observability` | `packages/kit-sdk/src/observability.ts` | Logging and tracing, as a plugin sees them. |
+| `@rocketflare/kit-sdk/plugin-types` | `packages/kit-sdk/src/plugin-types.ts` | The Worker half of a plugin. |
+| `@rocketflare/kit-sdk/public` | `packages/kit-sdk/src/public.ts` | `PublicCtx` — what a plugin's PUBLIC route handler is handed. |
+| `@rocketflare/kit-sdk/realtime-step` | `packages/kit-sdk/src/realtime-step.ts` | A nudge from somewhere with no `waitUntil` — a queue handler, a cron task, a Workflow step. |
+| `@rocketflare/kit-sdk/schema-symbols` | `packages/kit-sdk/src/schema-symbols.ts` | The schema kit — the build-time symbols a plugin's table file needs at MODULE scope. |
+| `@rocketflare/kit-sdk/secrets` | `packages/kit-sdk/src/secrets.ts` | A tenant's credentials at rest, as a plugin stores them. |
+| `@rocketflare/kit-sdk/types` | `packages/kit-sdk/src/types.ts` | The plugin context family — the base every execution context extends, and the handful of types a plugin must be able to NAME rather than receive. |
+| `@rocketflare/kit-sdk/ui-kit` | `packages/kit-sdk/src/ui-kit.ts` | The COMPONENTS half of the UI kit — for a plugin's PAGES, never for its `ui/index.ts`. |
+| `@rocketflare/kit-sdk/ui-wiring` | `packages/kit-sdk/src/ui-wiring.ts` | The WIRING half of the UI kit — the only host module a plugin's `ui/index.ts` may import. |
+| `@rocketflare/kit-sdk/units` | `packages/kit-sdk/src/units.ts` | `ctx.units` as a unit reads it. |
+| `@rocketflare/kit-sdk/upload-targets` | `packages/kit-sdk/src/upload-targets.ts` | A plugin's (or a domain's) declared upload target, adapted to the kit's own `UploadTarget` (`@rocketflare/kit-core/files/upload-targets`). |
+| `@rocketflare/kit-sdk/uploads` | `packages/kit-sdk/src/uploads.ts` | A plugin's upload target (`ServerPlugin.uploadTargets`). |
+| `@rocketflare/kit-sdk/workflow` | `packages/kit-sdk/src/workflow.ts` | `WorkflowCtx` — a plugin's half of a durable multi-step run. |
+| `@rocketflare/kit-contracts/plugins/api` | `packages/kit-contracts/src/plugins/api.ts` | What a plugin's CONTRACT module imports: the error envelope, pagination, `SharedPlugin`. |
+| `@rocketflare/kit-cli/plugins/api` | `packages/kit-cli/src/plugins/api.ts` | The CLI half: the one `fetch` site, the exit codes, the output helpers. |
+| `@rocketflare/kit-cli/plugins/types` | `packages/kit-cli/src/plugins/types.ts` | `CliPlugin` and the `action()` wrapper it registers with. |
+| `@rocketflare/kit-testkit/integration` | `packages/kit-testkit/src/integration.ts` | The harness: a real database, the real Hono app, real bindings-shaped stubs, the provider tree. |
+| `@rocketflare/kit-testkit/unit` | `packages/kit-testkit/src/unit.ts` | Builders for the context family, for tests that never touch data. |
 
-**The rest of `@rocketflare/shared`** is importable too, unledgered: a contract module builds its
-own schemas out of it. The registered types (`JobType`, `JobOf`, `AgentKey`, `AgentRun`,
-`FeatureName`, `Subjects`…) live in `@rocketflare/shared/kit/<module>` (`kit/jobs`,
-`kit/agents`, `kit/features`, `kit/permissions`, `kit/realtime`), and the common ones are on
-`@rocketflare/shared/plugins/api`. The composers (`jobs`, `features`, `permissions`,
-`realtime`, `ai/agents`, `ai/agent-timeline`) keep their paths and names, but they are the app's
-files: read a merged value (the app's job types, flags or agents) from the context,
-`ctx.contracts`, and in a test from `testContracts()` (`@testkit/unit`).
+**The registered types** (`JobType`, `JobOf`, `AgentKey`, `AgentRun`, `FeatureName`,
+`Subjects`…) are `@rocketflare/kit-contracts/registry/<module>`. A merged value (the app's job
+types, flags or agents) is read from the context, `ctx.contracts`, and in a test from
+`testContracts()` (`@rocketflare/kit-testkit/unit`). The app's own `@rocketflare/shared` is the
+app's, never a plugin's: a plugin's contracts are its own `contracts` entry.
 
 ## Your own host files, and what the manifest writes outside your roots
 

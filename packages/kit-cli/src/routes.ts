@@ -1,5 +1,5 @@
 /**
- * Calling a route through its contract (`@rocketflare/shared/routes/<area>`): the method and the
+ * Calling a route through its contract (kit-contracts' `routes/<area>`): the method and the
  * path come from the contract, the holes are filled and encoded by `pathOf`, the query and body are
  * typed by its schemas, and the answer is parsed with its response schema, resolved against the
  * app's contracts when it embeds a closed set. A command never writes a path: the contract is the

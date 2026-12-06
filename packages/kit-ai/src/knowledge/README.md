@@ -96,9 +96,9 @@ answers JSON.
   trust and the reviewer of the facts read from it.
 - `afterTextIndexed` is the one place `knowledge.extract` and `document.contextualize` are
   enqueued, and only when the text changed (never on `unchanged` or a dedupe). It reaches
-  `facts/internal/enqueue.ts` and `documents/internal/contextualize.ts` through a LAZY import, because the
-  plugin API loads `ingest.ts` and the knowledge registry reads the plugin barrel
-  (`apps/web/tests/config/plugin-api-load-order.test.ts`).
+  `facts/internal/enqueue.ts` and `documents/internal/contextualize.ts` through a LAZY import, because
+  kit-sdk loads `ingest.ts` and the knowledge registry reads the unit list
+  (`packages/kit-core/tests/config/units-import-order.test.ts`).
 - **An `externalId` makes ingest an upsert:** the same `(tenant, source, externalId)` updates the
   row in one `ON CONFLICT` (a partial unique index), replaces its grants, rebuilds its chunks and
   drops a replaced R2 original; `deleteExternalDocument` is the delete. **`contentHash`** (SHA-256

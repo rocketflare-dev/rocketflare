@@ -6,11 +6,10 @@
  *   directory built by hand driving the services, and the error for a list with no agents unit,
  *   are kit-agents' test: `packages/kit-agents/tests/config/agent-directory.test.ts`);
  * - a source scan: no file under `services/agents/` but `registry.ts` (and the app-owned
- *   `examples/`), none under `workflows/`, and none under `plugins/api/` imports the registry —
- *   statically, by type or at call time. The barrel's zero-context members read the app's unit
- *   list (`units/app-units`), as every other context does.
+ *   `examples/`), none under `workflows/`, and none in kit-sdk imports the registry —
+ *   statically, by type or at call time.
  */
-import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { agentDirectoryOf } from '@rocketflare/kit-agents/unit'
 import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
@@ -28,9 +27,8 @@ describe('the app’s agents unit', () => {
 
 const REPO = path.resolve(__dirname, '../../../..')
 const SRC = path.resolve(__dirname, '../../src')
-/** The app's registry and the plugin API barrel: shell files, which stay where they are. */
+/** The app's registry: a shell file, which stays where it is. */
 const REGISTRY = path.join(SRC, 'api/services/agents/registry.ts')
-const BARREL = path.join(SRC, 'plugins/api/index.ts')
 
 /** Each allowed importer of the registry, with why. Nothing else under the trees scanned may. */
 const ALLOWED = new Map<string, string>()
@@ -41,14 +39,6 @@ const kitTree = (key: string | string[]) =>
 
 /** Every module specifier in a file: static, type-only, re-export and `import()`. */
 const SPECIFIERS = /(?:\bfrom\s*|\bimport\s*\(\s*|^\s*import\s+)['"]([^'"]+)['"]/gm
-
-function filesUnder(dir: string): string[] {
-  return readdirSync(dir).flatMap(name => {
-    const full = path.join(dir, name)
-    if (statSync(full).isDirectory()) return filesUnder(full)
-    return /\.tsx?$/.test(name) ? [full] : []
-  })
-}
 
 function importsRegistry(file: string): boolean {
   for (const match of readFileSync(file, 'utf8').matchAll(SPECIFIERS)) {
@@ -61,14 +51,13 @@ function importsRegistry(file: string): boolean {
 
 describe('the agent registry stays the app’s', () => {
   // All of kit-agents (its agent services and the Workflow body among them), the Workflow class,
-  // kit-sdk (the plugin API modules), and the shell's own plugin API files beside the barrel.
+  // and kit-sdk (the plugin API modules).
   const examples = path.join(SRC, 'api/services/agents/examples') + path.sep
   const scanned = [
     ...new Set([
       ...kitTree('kit-agents'),
       path.join(REPO, kitFile('kit-platform-cloudflare/agent-run')),
       ...kitTree('kit-sdk'),
-      ...filesUnder(path.dirname(BARREL)),
     ]),
   ].filter(f => f !== REGISTRY && !f.startsWith(examples))
 
@@ -78,7 +67,6 @@ describe('the agent registry stays the app’s', () => {
     expect(scanned).toContain(
       path.join(REPO, kitFile('kit-agents/runtime/internal/agent-run-body'))
     )
-    expect(scanned).toContain(BARREL)
     // The scan sees an import of it where there is one: the app's composition imports it.
     expect(importsRegistry(path.join(SRC, 'kit.ts'))).toBe(true)
   })

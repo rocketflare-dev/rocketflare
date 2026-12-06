@@ -1,5 +1,6 @@
 import type { ScheduledTask } from '@rocketflare/kit-core/jobs/internal/scheduled'
 import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
+import { perTenantTask } from '@rocketflare/kit-sdk/jobs'
 import { createTestTenant } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { runCron, SCHEDULED_TASKS } from '@rocketflare/kit-testkit/fixtures/entry-points'
@@ -8,7 +9,6 @@ import * as integration from '@rocketflare/kit-testkit/integration'
 import { describe, expect, it } from 'vitest'
 import { domainSettings } from '@/db/schema'
 import { kit } from '@/kit'
-import { perTenantTask } from '@/plugins/api'
 import type { AnyServerPlugin } from '@/plugins/server'
 import { scheduledHandler } from '../../src/scheduled'
 import {
@@ -98,9 +98,8 @@ describe('scheduled dispatcher', () => {
     expect(ran).toEqual(['after'])
   })
 
-  it('the test kit publishes the runner as runCron, and still as the deprecated dispatchScheduled', () => {
+  it('the test kit publishes the runner as runCron', () => {
     expect(integration.runCron).toBe(runCron)
-    expect(integration.dispatchScheduled).toBe(runCron)
   })
 
   it('an unknown cron runs nothing', async () => {

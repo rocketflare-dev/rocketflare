@@ -2,6 +2,8 @@
  * The example sales domain's page: leads, a form to add one, and who owns each. Qualifying runs
  * the `example-sales.qualify-lead` agent from the Agents page (or `rocketflare agents run`).
  */
+
+import { api, EmptyState, SectionPanel } from '@rocketflare/kit-sdk/ui-kit'
 import {
   type createLeadSchema,
   leadListResponseSchema,
@@ -11,7 +13,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import type { z } from 'zod'
-import { api, EmptyState, SectionPanel } from '@/plugins/api/ui'
 import { leadKeys } from '../query-keys'
 
 type CreateLeadBody = z.input<typeof createLeadSchema>

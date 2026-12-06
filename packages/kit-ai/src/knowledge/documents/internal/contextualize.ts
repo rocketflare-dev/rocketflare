@@ -27,7 +27,7 @@
  *   (`knowledgeExtractionAllowed`) — before each document, never mid-document.
  *
  * Reached lazily from `ingest.ts` (`afterTextIndexed`), like knowledge-fact extraction, so the
- * module `@/plugins/api` loads gains no static path to the feature registry.
+ * module kit-sdk loads gains no static path to the feature registry.
  */
 
 import type { TokenUsage } from '@rocketflare/kit-contracts/ai/chat'

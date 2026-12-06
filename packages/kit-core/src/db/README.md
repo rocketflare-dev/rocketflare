@@ -15,8 +15,8 @@ The tenant-scope mode and the RLS runbook: `docs/RLS.md`. The two drivers: `docs
 | `internal/like.ts` | `containsPattern` / `prefixPattern` / `escapeLike`: a `LIKE` pattern from input, escaped. An app or a plugin imports them from `@rocketflare/kit-sdk/db` |
 | `internal/text.ts` | text helpers for SQL |
 
-An app or a plugin reaches the table helpers through `@rocketflare/kit-sdk/schema-symbols` (the
-old path `@/db/schema/kit` re-exports it), never through these kit-internal modules.
+An app or a plugin reaches the table helpers through `@rocketflare/kit-sdk/schema-symbols`, never
+through these kit-internal modules.
 
 ## Schema slices and database views
 

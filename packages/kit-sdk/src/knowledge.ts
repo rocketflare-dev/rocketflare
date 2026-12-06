@@ -443,7 +443,7 @@ export interface SearchKnowledgeResult {
 }
 
 /**
- * What the app's deprecated `searchKnowledge` (`@/plugins/api`) reads of its context: `platform`
+ * What `searchKnowledge` reads of its context: `platform`
  * optional, the app's supplied in its place for a context a plugin assembled by hand from `db`,
  * `config` and `env`. The form here takes a context that carries `platform`. `actor` is who reads, carried with the `scope` it reads by: every context the
  * kit builds has it (`RequestCtx`, `ToolCtx`, `DetachedCtx`), and it is optional only as the
@@ -470,7 +470,7 @@ export async function searchKnowledge(
   const limit = Math.min(Math.max(Math.trunc(input.limit ?? 10), 1), SEARCH_MAX_LIMIT)
   // Loaded at CALL time: kit-ai's `knowledge/internal/retrieval.ts` reaches the plugin barrel
   // through kit-core's `permissions/internal/access.ts`, and a static import here would put the
-  // barrel on `@/plugins/api`'s load path (see `@rocketflare/kit-ai/knowledge/internal/fusion`).
+  // barrel on the SDK's load path (see `@rocketflare/kit-ai/knowledge/internal/fusion`).
   const { searchKnowledgeChunks } = await import('@rocketflare/kit-ai/knowledge/internal/retrieval')
   const { hits, semantic, rerank } = await searchKnowledgeChunks(
     ctx.db,

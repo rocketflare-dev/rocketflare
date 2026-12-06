@@ -23,7 +23,6 @@ import type { AnyServerPlugin, ServerUnit } from '@rocketflare/kit-sdk/plugin-ty
 import { adaptPluginUploadTarget } from '@rocketflare/kit-sdk/upload-targets'
 import { APP_DOMAINS } from '../app'
 import { serverPlugins } from '../plugins/server'
-import { liveList } from './live-list'
 
 export type { ServerUnit } from '@rocketflare/kit-sdk/plugin-types'
 
@@ -73,12 +72,12 @@ function domainUnit(domain: ServerUnit): ServerUnit {
 }
 
 /**
- * Joined on every read, never at import (`live-list.ts` says why). An entry still `undefined` when
- * read — a module imported a plugin or domain entry before its barrel — fails here, naming the
- * barrel and the position (`UnitListError`), rather than in whichever registry reads it first.
+ * Joined once, at import: a plugin or a domain imports the kit's packages, never the app's
+ * assembly, so both barrels have evaluated by then. An entry still `undefined` (a module imported
+ * a plugin or domain entry before its barrel) fails here, naming the barrel and the position
+ * (`UnitListError`), rather than in whichever registry reads it first.
  */
-export const serverUnits: readonly ServerUnit[] = liveList(() => {
-  const plugins = checkedUnits('serverPlugins (src/plugins/server.ts)', serverPlugins)
-  const appDomains: readonly ServerUnit[] = checkedUnits('APP_DOMAINS (src/app.ts)', APP_DOMAINS)
-  return [...plugins.map(pluginUnit), ...appDomains.map(domainUnit)]
-})
+export const serverUnits: readonly ServerUnit[] = [
+  ...checkedUnits('serverPlugins (src/plugins/server.ts)', serverPlugins).map(pluginUnit),
+  ...checkedUnits<ServerUnit>('APP_DOMAINS (src/app.ts)', APP_DOMAINS).map(domainUnit),
+]

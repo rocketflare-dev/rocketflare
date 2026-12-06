@@ -1,6 +1,6 @@
 /**
  * The UI half of the cross-unit registries (`UiPlugin.extensions`), mirroring
- * `ServerPlugin.extensions` and `extensions()` in `@/plugins/api/peers`: every unit's entries under
+ * `ServerPlugin.extensions` and `extensions()` in `@rocketflare/kit-sdk/units`: every unit's entries under
  * a key, in unit order (the installed plugins in barrel order, then the app's domains). `unknown`
  * on purpose — the unit that OWNS the key narrows them with its own schema and refuses what does
  * not parse; the host never learns what an entry means.

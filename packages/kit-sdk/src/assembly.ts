@@ -30,7 +30,7 @@
  * or page path the engine and the scaffold both claim.
  *
  * **Lazy on purpose.** A slot the engine or the scaffold declares with a getter stays a getter
- * here, read once on first use: a router built on first use (because `@/plugins/api` can still be
+ * here, read once on first use: a router built on first use (because kit-sdk can still be
  * loading when the barrel imports the scaffold) keeps working. A slot given as a plain value is
  * checked at once.
  */

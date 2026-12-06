@@ -4,18 +4,14 @@
  * manifest field; everything they claim only WARNS, so this pins what each check sees and what it
  * leaves alone. Kit tooling, so kit-only.
  */
-import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
-import { pluginManifestProblems } from '../../src/plugins/internal/plugin-lib.mjs'
 import {
   classify,
   isTestSupport,
   requestedPaths,
   SORT_KINDS,
-  scaffoldHashes,
   sortManifestProblems,
   sortProblems,
-  withScaffoldHashes,
 } from '../../src/plugins/plugin-sort.mjs'
 
 const P = 'apps/web/src/plugins/gamma'
@@ -110,33 +106,6 @@ describe('plugin check — the engine / scaffold sort', () => {
     expect(sort.get(`${P}/ui/routes.ts`)).toBe('scaffold')
     expect(sort.get(`${P}/tests/api/routes/notes.test.ts`)).toBe('scaffold')
     expect(sort.get(`${P}/tests/api/notes.test.ts`)).toBe('engine')
-  })
-
-  it('accepts a manifest without the keys, and fails one whose keys are the wrong type', () => {
-    expect(sortManifestProblems({ id: 'gamma' })).toEqual([])
-    expect(sortManifestProblems(sorted())).toEqual([])
-    const fields = sortManifestProblems({
-      scaffold: {
-        files: 'api/**',
-        tests: [1],
-        assembly: { server: 3 },
-        mounts: { server: 2 },
-        hashes: { a: 'xyz' },
-      },
-      entries: ['public.ts'],
-    }).map(p => p.field)
-    expect(fields).toEqual([
-      'scaffold.files',
-      'scaffold.tests',
-      'scaffold.assembly',
-      'scaffold.mounts',
-      'scaffold.hashes',
-      'entries',
-    ])
-    // The same problems reach the one list `plugin add` and `plugin check` fail on.
-    expect(
-      pluginManifestProblems({ ...sorted(), scaffold: [] }).map((p: { field: string }) => p.field)
-    ).toContain('scaffold')
   })
 
   it('warns on a key inside scaffold, mounts or entries it does not read', () => {
@@ -249,27 +218,14 @@ describe('plugin check — the engine / scaffold sort', () => {
     ])
   })
 
-  it('hashes every scaffold file and nothing else, and keeps the manifest key order', () => {
-    const files = tree()
-    const hashes = scaffoldHashes(sorted(), Object.keys(files), f => files[f] ?? '')
-    expect(Object.keys(hashes ?? {})).toEqual([
-      `${P}/api/mount.ts`,
-      `${P}/api/routes.ts`,
-      `${P}/tests/api/routes/notes.test.ts`,
-      `${P}/ui/pages/GammaPage.tsx`,
-      `${P}/ui/routes.ts`,
-    ])
-    expect(hashes?.[`${P}/api/mount.ts`]).toBe(
-      createHash('sha256')
-        .update(files[`${P}/api/mount.ts`] ?? '')
-        .digest('hex')
-    )
-    expect(scaffoldHashes({ id: 'gamma' }, Object.keys(files), () => '')).toBeNull()
-
-    const written = withScaffoldHashes(sorted(), hashes)
-    expect(Object.keys(written)).toEqual(Object.keys(sorted()))
-    expect(Object.keys(written.scaffold)).toEqual(['files', 'tests', 'mounts', 'hashes'])
-    expect(sortManifestProblems(written)).toEqual([])
+  it('reads no scaffold.hashes: a manifest still carrying them is told the key is not read', () => {
+    const m = { ...sorted(), scaffold: { ...sorted().scaffold, hashes: { 'x.ts': 'stale' } } }
+    expect(sortManifestProblems(m)).toEqual([])
+    expect(
+      check(m, tree())
+        .filter(p => p.kind === 'manifest-key')
+        .map(p => p.problem)
+    ).toEqual(['declares scaffold.hashes, which this kit does not read'])
   })
 })
 
@@ -682,17 +638,13 @@ describe('plugin check — a plugin put together by a scaffold assembly', () => 
     expect(check(assembled(), assembledTree())).toEqual([])
   })
 
-  it('sorts the assembly files as scaffold without a glob, and hashes them', () => {
+  it('sorts the assembly files as scaffold without a glob', () => {
     const files = assembledTree()
     const sort = classify(assembled(), Object.keys(files))
     expect(sort.get(`${P}/server.ts`)).toBe('scaffold')
     expect(sort.get(`${P}/ui.ts`)).toBe('scaffold')
     expect(sort.get(`${P}/index.ts`)).toBe('engine')
     expect(sort.get(`${P}/ui/engine.ts`)).toBe('engine')
-    const hashes = scaffoldHashes(assembled(), Object.keys(files), f => files[f] ?? '')
-    expect(Object.keys(hashes ?? {})).toEqual(
-      expect.arrayContaining([`${P}/server.ts`, `${P}/ui.ts`])
-    )
   })
 
   it('reads the routes the assembly attaches, for the test sort', () => {

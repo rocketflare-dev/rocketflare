@@ -3,9 +3,10 @@
  * It narrows the value with the domain's own schema and renders nothing for one that does not
  * parse. Registered in `chatCards` in the UI half; it ships in its own chunk.
  */
+
+import type { ChatCardProps } from '@rocketflare/kit-sdk/ui-kit'
 import { leadCardSchema } from '@rocketflare/shared/example-sales/index'
 import { Link } from 'react-router'
-import type { ChatCardProps } from '@/plugins/api/ui'
 
 export default function LeadCard({ value }: ChatCardProps) {
   const lead = leadCardSchema.safeParse(value)

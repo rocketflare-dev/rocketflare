@@ -93,12 +93,8 @@ export interface PluginContext {
    * actor in a cron task, an inbound email, an event delivery or a Workflow step, the job's actor
    * in a job (its unit's system actor for an envelope that carries no stamp), the public on a
    * public mount and a plugin's sign-in. Read it; never build one.
-   *
-   * @deprecated No replacement: optional only so a context a plugin assembles by hand (a test's)
-   * still compiles; every context the kit builds carries it. It becomes required with the plugin
-   * majors.
    */
-  actor?: Actor
+  actor: Actor
 }
 
 // ---- Bare types a plugin NAMES rather than receives ----------------------------------------------

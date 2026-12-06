@@ -5,6 +5,7 @@
  * organisation. The kit's rule itself is pinned in `packages/kit-ai/tests/api/knowledge-unit-collections.test.ts`.
  */
 
+import { allTables } from '@rocketflare/kit-sdk/db'
 import {
   EXAMPLE_HR_FLAG,
   EXAMPLE_HR_ID,
@@ -26,7 +27,6 @@ import {
 import { makeAgentToolContext } from '@testkit/unit'
 import { describe, expect, it } from 'vitest'
 import { exampleHrTools } from '@/example-hr/server/tools'
-import { allTables } from '@/plugins/api/peers'
 
 // Under the kit's default cells, on purpose: an example domain is written against the kit's
 // default matrix (who reads its documents, prompts and leads is the kit's member, admin and owner),
@@ -55,7 +55,7 @@ if (ai) {
 
 async function org() {
   const tenantId = (await createTestTenant(db)).id
-  const t = allTables()
+  const t = allTables(db)
   await db
     .insert(t.featureFlags)
     .values({ key: EXAMPLE_HR_FLAG, state: 'off' })

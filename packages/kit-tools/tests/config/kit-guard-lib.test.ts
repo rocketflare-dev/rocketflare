@@ -91,7 +91,6 @@ describe('the rules', () => {
     expect(classifyGuardPath('.rocketflare.json').tier).toBe('open')
     expect(classifyGuardPath('apps/web/src/api/index.ts').tier).toBe('steer')
     expect(classifyGuardPath('apps/web/src/api/routes/auth/cli.ts').rule?.id).toBe('auth-routes')
-    expect(classifyGuardPath('apps/web/src/db/schema/kit.ts').rule?.id).toBe('plugin-seam')
     expect(classifyGuardPath('apps/web/src/billing/service.ts').tier).toBe('open')
     expect(classifyGuardPath('packages/shared/src/index.ts').tier).toBe('open')
   })

@@ -3,6 +3,10 @@
  * people is on approved leave on a day. `example-sales`' qualify agent calls it in the same run as
  * its own leads tool, which is the point of one tool registry across domains.
  */
+
+import type { AgentToolContext, Tool, ToolCtx } from '@rocketflare/kit-sdk/ai'
+import { defineTool, toolCtx } from '@rocketflare/kit-sdk/ai'
+import { knowledgeSearchTool } from '@rocketflare/kit-sdk/knowledge'
 import {
   EXAMPLE_HR_AVAILABILITY_TOOL,
   EXAMPLE_HR_FLAG,
@@ -11,8 +15,6 @@ import {
   EXAMPLE_LEAVE_SUBJECT,
 } from '@rocketflare/shared/example-hr/index'
 import { z } from 'zod'
-import type { AgentToolContext, Tool, ToolCtx } from '@/plugins/api'
-import { defineTool, knowledgeSearchTool, toolCtx } from '@/plugins/api'
 import { today, usersOnLeave } from './leave'
 
 export const availabilityInputSchema = z.object({

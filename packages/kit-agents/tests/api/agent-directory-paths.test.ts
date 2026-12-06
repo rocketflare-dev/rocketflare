@@ -9,7 +9,7 @@
  * - an event handler's `ctx.startAgentRun` and `ctx.startBoundAgent` (`eventCtx`);
  * - a follow-up trigger on the kit's run-settled event, delivered through the real consumer;
  * - the Workflow class from `createAgentRunWorkflow(host)`, which hands the body no `agents`;
- * - the zero-context members, `listAgents()` and `listBindableAgents(event)`;
+ * - `listAgents(ctx)` and `listBindableAgents(ctx, event)` over the units;
  * - `@testkit/integration` `runAgent` with no `agents` option.
  *
  * The example sales domain's agent is pinned on the same paths in its own surface's tests
@@ -27,6 +27,7 @@ import {
   stubs,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { createFakeWorkflowStep } from '@rocketflare/kit-platform-cloudflare/testing/internal/cloudflare-workers'
+import { listAgents, listBindableAgents } from '@rocketflare/kit-sdk/ai'
 import { eventCtx } from '@rocketflare/kit-sdk/emit'
 import {
   createTestSession,
@@ -47,7 +48,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { AGENTS } from '@/api/services/agents/registry'
 import { agentRuns } from '@/db/schema'
-import { listAgents, listBindableAgents } from '@/plugins/api'
 import type { AnyAgentDefinition } from '../../src/definition'
 
 const db = setupTestDatabase()
@@ -222,10 +222,12 @@ describe('a plugin agent is resolved from the app’s agents on every path', () 
     installAgent({
       bindable: [{ event: BOUND_EVENT, input: () => ({ text: 'bound' }) }],
     } as unknown as Partial<AnyAgentDefinition>)
-    expect((await listAgents()).map(a => a.key)).toEqual(
+    expect((await listAgents(testHost)).map(a => a.key)).toEqual(
       expect.arrayContaining([FIXTURE_AGENT, FIXTURE_AGENT_B])
     )
-    expect((await listBindableAgents(BOUND_EVENT)).map(a => a.key)).toEqual([FIXTURE_AGENT])
+    expect((await listBindableAgents(testHost, BOUND_EVENT)).map(a => a.key)).toEqual([
+      FIXTURE_AGENT,
+    ])
   })
 
   it('the test kit’s runAgent, given no agents, runs the app’s definition of it', async () => {

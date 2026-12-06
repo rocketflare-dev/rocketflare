@@ -1,7 +1,7 @@
 /**
  * The kill switch, read on its own: whether a unit is turned off for an organisation
  * (`domain_settings.enabled = false`). A LEAF — drizzle, the schema and the error classes, never
- * the unit list — because `@/plugins/api` re-exports `requireUnitOn` and is evaluated before the
+ * the unit list — because `@rocketflare/kit-sdk/auth` re-exports `requireUnitOn` and is evaluated before the
  * units are (a static import of `units/server` from here would run every unit's module while the
  * plugin API is half-built). Who may open a unit is `domain-settings.ts`, which re-exports these.
  */

@@ -19,7 +19,6 @@ import type { MembershipRole } from '@rocketflare/kit-contracts/org/tenants'
 import type { Actions, Subjects } from '@rocketflare/kit-contracts/registry/permissions'
 import { requireFeature } from '@rocketflare/kit-core/http/middleware/feature'
 import {
-  isAdminLevel,
   isGlobalAdmin,
   isOwnerLevel,
   seesAllRows,
@@ -62,12 +61,7 @@ export type { User } from '@rocketflare/kit-core/schema'
  * app's matrix gives `seesAllRows` (owner, admin and support in the kit's), in the unit if named.
  * For a power, ask the ability (`ctx.can`) instead.
  */
-/**
- * @deprecated Use `seesAllRows(auth, unit)` for row visibility, or `ctx.can(...)` for a power.
- * Answers exactly as `seesAllRows`: once an app turns `seesAllRows` off for a role, that role is no
- * longer "admin-level" here.
- */
-export { isAdminLevel, isGlobalAdmin, isOwnerLevel, requireFeature, seesAllRows }
+export { isGlobalAdmin, isOwnerLevel, requireFeature, seesAllRows }
 
 /**
  * Who is asking, flattened — the half of the auth context a plugin has any business reading.
@@ -101,7 +95,7 @@ export interface PluginAuth {
    */
   unitRole: MembershipRole | null
   /**
-   * Admin-level inside this unit (`isAdminLevel(auth, unitId)`): `isAdmin`, or a group granted
+   * Admin-level inside this unit (`seesAllRows(auth, unitId)`): `isAdmin`, or a group granted
    * `admin` here. Switch a unit-level power check from `isAdmin` to this when grants should count.
    * Inside ANOTHER unit's public function it still names the CALLER's unit: the callee decides
    * its own powers with `ctx.can` on its own subjects, which already follow the callee's grant.

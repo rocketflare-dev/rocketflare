@@ -36,7 +36,7 @@
  *
  * In the KIT it additionally refuses a version its CI plugins (`defaultPlugins` plus
  * `.github/ci-plugins.json`) are not ready for (D31, decision 5): every entry must still resolve
- * at the ref the kit pins, and the version being cut must be at or above the `minKit` floor that entry declares. `--skip-plugin-check` is the escape
+ * at the ref the kit pins, and the version being cut must be inside the `kit` range that entry declares. `--skip-plugin-check` is the escape
  * hatch, and it says so loudly.
  *
  * In the KIT it runs kit.yml's `plugins` job locally (`pnpm ci:local plugins`, `runPluginsGate`)
@@ -78,7 +78,11 @@ import {
   resolveRepoRoot,
 } from '../packages/kit-tools/bin/release-check.mjs'
 import { globToRegExp } from '../packages/kit-tools/src/gate/gate-changed.mjs'
-import { PLUGIN_MANIFEST_FILE } from '../packages/kit-tools/src/plugins/internal/plugin-lib.mjs'
+import {
+  kitRangeAdmits,
+  PLUGIN_MANIFEST_FILE,
+} from '../packages/kit-tools/src/plugins/internal/plugin-lib.mjs'
+import { PACKAGE_PLUGIN_MANIFEST } from '../packages/kit-tools/src/plugins/package/plugin-package.mjs'
 import {
   ensureMirror,
   mirrorDirFor,
@@ -192,10 +196,17 @@ export function releaseContext(root = SCRIPT_ROOT, { repoRoot = root } = {}) {
       ],
     }
   }
-  if (existsSync(at(PLUGIN_MANIFEST_FILE))) {
+  // A plugin: a tree plugin's `rocketflare-plugin.json` (0.x), or a plugin package's `plugin.json`
+  // beside its `package.json` (1.0).
+  const pluginManifest = existsSync(at(PLUGIN_MANIFEST_FILE))
+    ? PLUGIN_MANIFEST_FILE
+    : existsSync(at(PACKAGE_PLUGIN_MANIFEST)) && existsSync(at('package.json'))
+      ? PACKAGE_PLUGIN_MANIFEST
+      : null
+  if (pluginManifest) {
     let id = null
     try {
-      id = JSON.parse(readFileSync(at(PLUGIN_MANIFEST_FILE), 'utf8')).id ?? null
+      id = JSON.parse(readFileSync(at(pluginManifest), 'utf8')).id ?? null
     } catch {
       // A manifest that will not parse is still a plugin directory; `release-check --tag` is what
       // reports it. Falling back to the directory name keeps the changelog label readable.
@@ -212,7 +223,7 @@ export function releaseContext(root = SCRIPT_ROOT, { repoRoot = root } = {}) {
     // `requires.pluginApi` is untouched for a different reason: which kit contract a plugin
     // compiles against is a different question from which release shipped it, and it is nested, so
     // the two-space `TOP_LEVEL_VERSION` anchor cannot reach it.
-    const manifests = [...new Set([...findPluginManifests(repoRoot), rel(PLUGIN_MANIFEST_FILE)])]
+    const manifests = [...new Set([...findPluginManifests(repoRoot), rel(pluginManifest)])]
     return {
       kind: 'plugin',
       id,
@@ -221,7 +232,14 @@ export function releaseContext(root = SCRIPT_ROOT, { repoRoot = root } = {}) {
       // lockstep version, and in a single-plugin repository this is the same path it always was.
       changelog: 'CHANGELOG.md',
       versionFiles: [
-        ...manifests.sort().map(file => ({ file, pattern: TOP_LEVEL_VERSION, label: 'version' })),
+        ...manifests
+          .sort()
+          .flatMap(file =>
+            path.posix.basename(file) === PACKAGE_PLUGIN_MANIFEST
+              ? [file, `${path.posix.dirname(file)}/package.json`]
+              : [file]
+          )
+          .map(file => ({ file, pattern: TOP_LEVEL_VERSION, label: 'version' })),
         { file: 'package.json', pattern: TOP_LEVEL_VERSION, label: 'version' },
       ],
     }
@@ -516,7 +534,7 @@ function openPluginMirror(repo, root = SCRIPT_ROOT) {
 
 /**
  * Resolve one `defaultPlugins` entry: is it still fetchable at the ref the kit pins, and what
- * `minKit` floor does it declare? The I/O half of `defaultPluginProblems` (D31, decision 5).
+ * `kit` range does it declare? The I/O half of `defaultPluginProblems` (D31, decision 5).
  *
  * **The MIRROR is what answers the second half**, and it has to: `git ls-remote` proves a ref
  * exists but cannot read a file out of it, so before this the floor came only from an INSTALLED
@@ -526,15 +544,14 @@ function openPluginMirror(repo, root = SCRIPT_ROOT) {
  * the same as having no check at all.
  *
  * So: fetch the plugin at its pinned ref into the same blobless mirror `pnpm plugin` already keeps
- * (one clone, cached under `.upgrade/plugins/`), and read `rocketflare-plugin.json` out of it. That
+ * (one clone, cached under `.upgrade/plugins/`), and read `plugin.json` out of it. That
  * is the plugin's own statement AT THE PIN, which is strictly better than an installed surface's
  * record of whatever was true when somebody last installed it.
  *
- * **`minKit` is read from the TOP LEVEL only**, exactly as `plugin-lib.mjs`'s `floorOf` and
- * `.github/workflows/plugin-ci.yml` read it. A manifest still carrying `requires.kit` is not
- * quietly treated as having no floor: the range is carried out as `legacyRange` so the caller can
- * name the field and its replacement. Reading a second spelling here would mean this and CI
- * disagreed about one manifest, which is the silent drift the whole change removes.
+ * **`kit` is read from the TOP LEVEL only**, exactly as `plugin-lib.mjs`'s `kitRangeOf` and
+ * `.github/workflows/plugin-ci.yml` read it. A manifest still carrying the `minKit` floor a kit
+ * before 1.0 read is carried out as `minKit`, so the caller can name the field and its
+ * replacement.
  *
  * Three fallbacks, each deliberate:
  *
@@ -553,8 +570,8 @@ export function resolveDefaultPlugin(
 ) {
   const surface = (manifest?.surfaces ?? []).find(s => s.kind === 'plugin' && s.id === entry.id)
   const recorded = {
+    kit: surface?.kit ?? null,
     minKit: surface?.minKit ?? null,
-    legacyRange: surface?.requires?.kit ?? null,
     version: surface?.source?.version ?? null,
   }
   const missingRef = () => ({
@@ -575,24 +592,30 @@ export function resolveDefaultPlugin(
     return { ok: true, ...recorded }
   }
 
-  const file = entry.subdir
-    ? `${entry.subdir.replace(/\/+$/, '')}/${PLUGIN_MANIFEST_FILE}`
-    : PLUGIN_MANIFEST_FILE
+  // A plugin package's manifest is `plugin.json`; a plugin built for a kit before 1.0 kept it in
+  // `rocketflare-plugin.json`, read only to name the field it must change.
+  const dir = entry.subdir ? `${entry.subdir.replace(/\/+$/, '')}/` : ''
   // Either tag form (#181), as `plugin add` reads it: a pinned bare `X.Y.Z` is the plugin's own
   // `<id>-vX.Y.Z` when that exists, and no pin is the plugin's newest release of either form.
   const ref =
     mirror.releaseRef(entry.id, entry.ref) ??
-    mirror.latestTagFor(entry.id, { manifest: file }) ??
+    mirror.latestTagFor(entry.id, { manifest: `${dir}${PACKAGE_PLUGIN_MANIFEST}` }) ??
+    mirror.latestTagFor(entry.id, { manifest: `${dir}${PLUGIN_MANIFEST_FILE}` }) ??
     'HEAD'
   if (!mirror.resolves(ref)) return missingRef()
-  const shown = mirror.tryShow(ref, file)
+  let file = `${dir}${PACKAGE_PLUGIN_MANIFEST}`
+  let shown = mirror.tryShow(ref, file)
+  if (!shown.ok) {
+    file = `${dir}${PLUGIN_MANIFEST_FILE}`
+    shown = mirror.tryShow(ref, file)
+  }
   if (!shown.ok) return { ok: true, ...recorded }
   try {
     const declared = JSON.parse(shown.out)
     return {
       ok: true,
+      kit: typeof declared.kit === 'string' ? declared.kit : recorded.kit,
       minKit: declared.minKit ?? recorded.minKit,
-      legacyRange: declared.requires?.kit ?? recorded.legacyRange,
       version: declared.version ?? recorded.version,
     }
   } catch {
@@ -602,7 +625,7 @@ export function resolveDefaultPlugin(
 
 /**
  * The stop decision 5 asks for: do not cut `version` while a default plugin cannot be fetched at
- * its pin or declares a minKit floor above it. Returns a problem list; empty means go.
+ * its pin or declares a `kit` range that does not admit it. Returns a problem list; empty means go.
  */
 function checkDefaultPlugins(version, root) {
   const { manifest } = readManifest(root)
@@ -620,7 +643,7 @@ function checkDefaultPlugins(version, root) {
           openMirror: repo => openPluginMirror(repo, root),
           lsRemote: (repo, ref) => lsRemoteResolves(repo, ref, root),
         }),
-      { kitRepo: manifest?.kit?.repo }
+      { kitRepo: manifest?.kit?.repo, admits: kitRangeAdmits }
     ),
   }
 }

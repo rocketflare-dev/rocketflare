@@ -4,8 +4,6 @@
  */
 
 export const SERVER_PACKAGES: readonly string[]
-export const PLUGIN_ENTRIES: readonly string[]
-export const PLUGIN_ENTRY_GROUP: string
 export const ACTOR_FILE: string
 export const ACTOR_TYPES: readonly string[]
 export const ACTOR_BASELINE_FILE: string
@@ -90,7 +88,6 @@ export function measureActorRule(options?: {
   cache?: Map<string, unknown>
   uses?: readonly PluginUses[]
   exemptions?: readonly ActorExemption[]
-  pluginEntries?: readonly string[]
 }): ActorMeasure
 
 export interface ActorCheck {
@@ -106,12 +103,6 @@ export interface ActorCheck {
 
 export function readActorBaseline(repoRoot?: string): string[]
 export function formatActorBaseline(lines: readonly string[]): string
-/** The shell barrel whose own functions the rule must judge. */
-export const PLUGIN_BARREL_FILE: string
-/** A problem when none of the shell barrel's own functions was judged, else null. */
-export function pluginBarrelProblem(measure: {
-  functions: readonly { file: string; judged: boolean }[]
-}): string | null
 export function checkActorRule(
   measure: Pick<ActorMeasure, 'stale' | 'problems'> & {
     functions: readonly Pick<JudgedFunction, 'file' | 'name' | 'judged' | 'fails'>[]

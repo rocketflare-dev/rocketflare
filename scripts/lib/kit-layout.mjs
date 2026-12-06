@@ -432,6 +432,8 @@ export const LAYOUT = Object.freeze({
       home: 'Home is a page every package adds a section to; this is the summary that gathers them, where a reader looks for "home"',
     },
     added: {
+      'http/middleware/internal/upload-ceiling.ts':
+        'the plugin upload ceiling, kit-internal: the body limit clamps `uploadLimits` to it and the plugin fixtures refuse a larger one; it was public and deprecated in body-limit',
       'features/flags.ts':
         'the one definition of `hasFeature`, public: kit-sdk re-exports it, where it had its own copy',
       'db/supplements.ts':
@@ -1151,9 +1153,9 @@ export const LAYOUT = Object.freeze({
       deploy: 'the deploy bundle’s library; its two commands, `bundle` and `deployer`, are bins',
     },
     added: {
-      'plugins/internal/api-table.mjs':
-        'the API table every app carries (each kit member a plugin may import, with its signature hash) and the one comparison of a plugin’s recorded hashes with it, which `plugin check|add|upgrade` and `kit:upgrade` make',
-      'plugins/internal/api-table.d.mts': 'with its module',
+      'plugins/internal/kit-names.mjs':
+        'what a plugin may import from the kit, by name: the public rows of the kit’s ledger, which `plugin check|add|upgrade` and `kit:upgrade` compare a plugin’s `uses` with',
+      'plugins/internal/kit-names.d.mts': 'with its module',
       'plugins/package/plugin-package.mjs':
         '`plugin add|upgrade|remove|export|check` for a plugin that is a sealed package: the release fetched and checked against its own release.json, every write planned before the first, the scaffold by the kit’s rule',
       'plugins/package/plugin-package.d.mts': 'with its module',
@@ -1202,7 +1204,7 @@ export const LAYOUT = Object.freeze({
         'the scaffold files that run code without the app importing them (hooks, workflows, scripts, containers), by rule, for `kit:upgrade`’s report',
       'upgrade/runs-code.d.mts': 'with its module',
       'upgrade/plugin-compat.mjs':
-        '`kit:upgrade`’s question to each installed plugin package: does it fit the target release (the kit members it uses, by signature hash)',
+        '`kit:upgrade`’s question to each installed plugin package: does it fit the target release (its kit range, and the kit names it uses)',
       'upgrade/plugin-compat.d.mts': 'with its module',
       'repository/specifiers.mjs':
         'module specifiers in source text, found with the parser and rewritten in place: one rewriter for every move of code between places (`pnpm plugin convert`, the maintainer codemods)',

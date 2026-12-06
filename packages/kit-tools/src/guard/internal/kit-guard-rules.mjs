@@ -24,7 +24,7 @@
  *
  * Every `instead` names a seam that exists in this kit: a member of `ServerPlugin` / `UiPlugin` /
  * `SharedPlugin` (`@rocketflare/kit-sdk/plugin-types`, `@rocketflare/kit-contracts/plugins/api`),
- * a slot of `defineDomain`, an export of `@/plugins/api`, `@/db/schema/kit`, or a documented config
+ * a slot of `defineDomain`, an export of a `@rocketflare/kit-sdk` subpath, or a documented config
  * var or command. Where there is no seam the rule says so, rather than inventing one.
  */
 
@@ -86,13 +86,6 @@ export const GUARD_RULES = [
     paths: ['packages/plugin-*/release.json'],
     why: "An installed plugin's package as its release shipped it, whose hash `.rocketflare.lock.json` records: `pnpm kit:verify` and `pnpm plugin upgrade` read it.",
     regenerate: 'pnpm plugin upgrade <id>',
-  },
-  {
-    id: 'api-table',
-    tier: 'generated',
-    paths: ['packages/kit-tools/api.json'],
-    why: 'Every kit member a plugin may import, with its signature hash: `pnpm plugin check|add|upgrade` compare a plugin with it, and an upgrade replaces it whole.',
-    regenerate: 'pnpm kit:upgrade',
   },
   {
     id: 'kit-lock',
@@ -226,23 +219,7 @@ export const GUARD_RULES = [
     paths: ['apps/web/src/api/routes/auth/**'],
     why: 'The sign-in routes: the CLI login, dev login and the OAuth callbacks; a mistake here is a security hole.',
     instead:
-      'A sign-in method: `ServerPlugin.loginMethods`; who may sign in how: `ServerPlugin.ssoPolicy`; signing a person in or provisioning memberships from your code: `identityFor` / `provisionFor` from `@/plugins/api`; an OIDC issuer: the `OIDC_*` vars (SETUP.md 2.3b/2.3c).',
-  },
-  {
-    id: 'plugin-seam',
-    tier: 'steer',
-    paths: [
-      'apps/web/src/plugins/types.ts',
-      'apps/web/src/plugins/api/**',
-      'apps/web/src/db/schema/kit.ts',
-      'packages/shared/src/plugins/types.ts',
-      'packages/shared/src/plugins/api.ts',
-      'apps/cli/src/plugins/types.ts',
-      'apps/cli/src/plugins/api.ts',
-    ],
-    why: 'The declared plugin API (docs/plugin-surface.json); every installed plugin compiles against it.',
-    instead:
-      'Data one plugin shares with another: `extensions` on `ServerPlugin` / `UiPlugin`, read with `extensions()` from `@/plugins/api/peers`. A member the seam lacks is a kit change: say what you needed and raise it upstream.',
+      'A sign-in method: `ServerPlugin.loginMethods`; who may sign in how: `ServerPlugin.ssoPolicy`; signing a person in or provisioning memberships from your code: `identityFor` / `provisionFor` from `@rocketflare/kit-sdk/identity`; an OIDC issuer: the `OIDC_*` vars (SETUP.md 2.3b/2.3c).',
   },
   {
     id: 'kit-routes',
@@ -319,13 +296,13 @@ export const SEAM_ADVICE = [
     id: 'auth',
     paths: ['packages/kit-core/src/identity/**'],
     instead:
-      'A sign-in method: `ServerPlugin.loginMethods`; who may sign in how: `ServerPlugin.ssoPolicy`; signing a person in or provisioning memberships from your code: `identityFor` / `provisionFor` from `@/plugins/api`; an OIDC issuer: the `OIDC_*` vars (SETUP.md 2.3b/2.3c).',
+      'A sign-in method: `ServerPlugin.loginMethods`; who may sign in how: `ServerPlugin.ssoPolicy`; signing a person in or provisioning memberships from your code: `identityFor` / `provisionFor` from `@rocketflare/kit-sdk/identity`; an OIDC issuer: the `OIDC_*` vars (SETUP.md 2.3b/2.3c).',
   },
   {
     id: 'tenancy-seam',
     paths: ['packages/kit-core/src/db/**'],
     instead:
-      'A table: `tenantRef()` + `tenantIsolation()` from `@/db/schema/kit`. A table or query that is deliberately unscoped: `ServerPlugin.rlsExcludedTables` / `unscopedAllowlist`. The driver: `DATABASE_DRIVER` (`neon|postgres`). There is no seam for a third driver or a different isolation model: that is a kit change worth raising upstream.',
+      'A table: `tenantRef()` + `tenantIsolation()` from `@rocketflare/kit-sdk/schema-symbols`. A table or query that is deliberately unscoped: `ServerPlugin.rlsExcludedTables` / `unscopedAllowlist`. The driver: `DATABASE_DRIVER` (`neon|postgres`). There is no seam for a third driver or a different isolation model: that is a kit change worth raising upstream.',
   },
   {
     id: 'permissions',
@@ -337,7 +314,7 @@ export const SEAM_ADVICE = [
     id: 'observability',
     paths: ['packages/kit-core/src/observability/**'],
     instead:
-      'Tracing your own work: `traceStep`, `withAgentTrace`, `traceChatClient` from `@/plugins/api`. A backend: `OTEL_EXPORTER_OTLP_ENDPOINT` / `OTEL_EXPORTER_OTLP_PROTOCOL` / the `LANGFUSE_*` vars. There is no seam for a new exporter.',
+      'Tracing your own work: `traceStep`, `withAgentTrace`, `traceChatClient` from `@rocketflare/kit-sdk/observability`. A backend: `OTEL_EXPORTER_OTLP_ENDPOINT` / `OTEL_EXPORTER_OTLP_PROTOCOL` / the `LANGFUSE_*` vars. There is no seam for a new exporter.',
   },
   {
     id: 'queue-dispatch',
@@ -355,6 +332,6 @@ export const SEAM_ADVICE = [
     id: 'kit-packages',
     paths: [...SEALED_PACKAGE_GLOBS],
     instead:
-      "The package's own seams: a unit's slots (`defineDomain`, `ServerPlugin`), the package's public subpaths (its README.md lists them), the plugin API (`@/plugins/api`), or the app's own file wired in with one line.",
+      "The package's own seams: a unit's slots (`defineDomain`, `ServerPlugin`), the package's public subpaths (its README.md lists them), the plugin API (the `@rocketflare/kit-sdk` subpaths), or the app's own file wired in with one line.",
   },
 ]

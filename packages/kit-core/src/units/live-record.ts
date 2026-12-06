@@ -1,7 +1,7 @@
 /**
  * A read-only record whose entries are read from `build` on every access, never at import: the
  * shape a registry derived from the unit list takes while it is still a module-level export, so a
- * module that exports one can be imported before the unit list is ready (`units/units.ts`). Every
+ * module that exports one can be imported before the unit list is ready (the test kit's `testHost`). Every
  * read — a key, `in`, `Object.keys`, a spread — forwards to the record `build` returns; nothing may
  * write to it.
  */
@@ -24,7 +24,7 @@ export function liveRecord<T extends object>(build: () => T): T {
 /**
  * A read-only array whose elements are read from `build` on every access, never at import: every
  * array read (iteration, spread, `length`, index access, the methods) forwards to the array
- * `build` returns. Why the unit lists need it: `units/live-list.ts`.
+ * `build` returns: the test kit's `testHost` reads the app's units only once a test asks.
  */
 export function liveList<T>(build: () => readonly T[]): readonly T[] {
   const real = () => build() as T[]

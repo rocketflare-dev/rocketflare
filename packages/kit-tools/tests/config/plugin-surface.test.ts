@@ -240,11 +240,11 @@ describe('docs/plugin-surface.json', () => {
     )
     expect(surface.aliases).toEqual(SURFACE_ALIASES)
     expect(surface.aliases['@rf/*']).toBe('@/plugins/api/*')
-    expect(surface.moved.requestCtx).toEqual(['@/plugins/api'])
+    expect(surface.moved.requestCtx).toEqual(['@rocketflare/kit-sdk/http'])
     // A name two entries both provide lists both, in ledger order.
     expect(surface.moved.CliPlugin).toEqual([
-      "'../api' (apps/cli/src/plugins/api.ts)",
-      "'./types' (apps/cli/src/plugins/types.ts)",
+      '@rocketflare/kit-cli/plugins/api',
+      '@rocketflare/kit-cli/plugins/types',
     ])
   })
 })
@@ -292,11 +292,11 @@ describe('readLedger', () => {
     const ledger = readLedger(REPO_ROOT) as Ledger
     expect(ledger.source).toBe('json')
     expect(ledger.size).toBeGreaterThan(400)
-    expect(missingFrom({ '@/plugins/api': ['api'] }, ledger)).toEqual([
+    expect(missingFrom({ '@rocketflare/kit-sdk/http': ['api'] }, ledger)).toEqual([
       {
-        entry: '@/plugins/api',
+        entry: '@rocketflare/kit-sdk/http',
         symbol: 'api',
-        suggestion: "import { api } from '@/plugins/api/ui'",
+        suggestion: "import { api } from '@rocketflare/kit-sdk/ui-kit'",
       },
     ])
   })
@@ -310,8 +310,8 @@ describe('readLedger', () => {
 
 // ---- the alias ----------------------------------------------------------------------------------
 
-describe('@rf/* — a second name for @/plugins/api/*', () => {
-  it('resolves to the entry the name it stands for resolves to', () => {
+describe('@rf/* — a second name for @/plugins/api/*, the entries before 1.0', () => {
+  it('resolves to the entry the name it stands for resolves to, for `plugin convert`', () => {
     const from = 'apps/web/src/sales/api/routes.ts'
     expect(ledgerEntryOfModule(resolveSpecifier(from, '@rf'))).toBe('@/plugins/api')
     expect(ledgerEntryOfModule(resolveSpecifier(from, '@rf/peers'))).toBe('@/plugins/api/peers')

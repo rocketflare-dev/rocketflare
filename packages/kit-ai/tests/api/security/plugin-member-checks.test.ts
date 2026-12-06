@@ -8,10 +8,13 @@
  */
 
 import { accessScopeForUser } from '@rocketflare/kit-core/permissions/internal/access'
+import { PUBLIC_ACTOR } from '@rocketflare/kit-core/permissions/internal/actor'
 import {
   createTestEnv,
   type TestEnv,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { toolCtx } from '@rocketflare/kit-sdk/ai'
+import { memberCan } from '@rocketflare/kit-sdk/public'
 import { FakeChatClient } from '@rocketflare/kit-testkit/fixtures/ai'
 import {
   createTestSession,
@@ -30,7 +33,6 @@ import { and, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
 import { tenants, tenantUsers, users } from '@/db/schema'
-import { memberCan, toolCtx } from '@/plugins/api'
 import type { AnyServerPlugin } from '@/plugins/server'
 import { buildAgentTools } from '../../../src/knowledge/tools'
 import { overrideResolveChatForTests } from '../../../src/models/internal/resolve'
@@ -73,7 +75,16 @@ const db = setupTestDatabase()
 const env: TestEnv = createTestEnv()
 const config = loadConfig(env)
 const logger = { debug() {}, info() {}, warn() {}, error() {} }
-const ctx = { db, config, logger, env } as never
+const ctx = {
+  db,
+  config,
+  logger,
+  env,
+  platform: testPlatform(env),
+  units: testHost.units,
+  contracts: testHost.contracts,
+  actor: PUBLIC_ACTOR,
+} as never
 
 beforeEach(() => {
   seen.can = null
@@ -128,6 +139,7 @@ describe('a plugin tool sees the requester’s grant', () => {
     const { tenant } = await createTestTenantWithUser(db)
     const scope = await accessScopeForUser(db, tenant.id, null)
     await buildAgentTools({
+      actor: PUBLIC_ACTOR,
       units: testHost.units,
       contracts: testHost.contracts,
       db,
@@ -136,7 +148,16 @@ describe('a plugin tool sees the requester’s grant', () => {
       platform: testPlatform(env),
       scope,
     })
-    const built = toolCtx({ db, cfg: config, env, platform: testPlatform(env), scope })
+    const built = toolCtx({
+      actor: PUBLIC_ACTOR,
+      db,
+      cfg: config,
+      env,
+      platform: testPlatform(env),
+      units: testHost.units,
+      contracts: testHost.contracts,
+      scope,
+    })
     expect(built.can('read', SUBJECT)).toBe(false)
   })
 })

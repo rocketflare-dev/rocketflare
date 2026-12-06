@@ -5,7 +5,7 @@
  *
  * - **Written by the owner connection only.** RLS gives the app role a SELECT policy for a null
  *   tenant (`platformReadable`) and nothing else; `tenantIsolation`'s `WITH CHECK` refuses a
- *   null-tenant write. The functions here run from a job or a cron task (`@/plugins/api`'s
+ *   null-tenant write. The functions here run from a job or a cron task (kit-sdk's
  *   `ingestPlatformDocument` accepts nothing else), never from a request.
  * - **Always embedded, by the PLATFORM embedder** (`resolvePlatformEmbeddings`), so a query from
  *   any tenant is compared against vectors of one model. No embedder → `PlatformEmbeddingsError`

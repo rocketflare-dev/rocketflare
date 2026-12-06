@@ -1,7 +1,7 @@
 /**
  * Hono app assembly. Middleware order is load-bearing — see
  * middleware/CLAUDE.md before reordering. `createApp(units)` builds it; `app` is the app's one
- * instance over `kit.units`, built at first use. The Worker entry
+ * instance over `kit.units`, built when this module loads. The Worker entry
  * (`src/worker.ts`) adds `queue`/`scheduled`, and tests drive `app.request(path, init, env, ctx)`
  * without dragging Worker-only classes into Node.
  */
@@ -336,8 +336,6 @@ function isShellNavigation(req: Request, pathname: string): boolean {
   )
 }
 
-let built: Hono<AppEnv> | undefined
-
 function warnUnitGrantScope(units: readonly AppUnit[]): void {
   const findings = unitGrantScope(
     units,
@@ -348,17 +346,8 @@ function warnUnitGrantScope(units: readonly AppUnit[]): void {
   for (const finding of findings) console.warn(`[roles] ${describeUnitGrantScope(finding)}`)
 }
 
-/** The app's one Hono app over `kit.units`, built at its first request and reused after. */
-export function theApp(): Hono<AppEnv> {
-  built ??= createApp(kit.units)
-  return built
-}
-
 /**
- * The app as the Worker and the tests drive it: `fetch` (`worker.ts`) and `request` (a test's
- * `app.request(path, init, env, ctx)`), each building the app on first use.
+ * The app's one Hono app over `kit.units`, as the Worker (`worker.ts`, `fetch`) and the tests
+ * (`app.request(path, init, env, ctx)`) drive it.
  */
-export const app: Pick<Hono<AppEnv>, 'fetch' | 'request'> = {
-  fetch: (request, env, executionCtx) => theApp().fetch(request, env, executionCtx),
-  request: (input, init, env, executionCtx) => theApp().request(input, init, env, executionCtx),
-}
+export const app: Hono<AppEnv> = createApp(kit.units)

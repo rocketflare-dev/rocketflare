@@ -1217,7 +1217,7 @@ export function publicDoorFindings(repoRoot, units) {
             e.what === 'export *'
               ? 'export the names one by one, each function wrapped'
               : `export const ${e.name} = definePublic('${unit.id}', async (caller, …) => { … }) ` +
-                "from '@/plugins/api' — or, for a helper that needs no tenant, move it to the " +
+                "from '@rocketflare/kit-sdk/auth' — or, for a helper that needs no tenant, move it to the " +
                 'shared contracts',
         })
       )

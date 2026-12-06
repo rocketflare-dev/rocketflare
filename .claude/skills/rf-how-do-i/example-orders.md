@@ -119,7 +119,7 @@ does not exist.
   and nothing errors to tell you.
 - **`ui/index.ts` ships in the MAIN bundle**, for every reader, including the ones who never open
   Orders — so every page in it is `lazy(() => import(...))` and it imports only from the
-  wiring half of the UI kit (`@/plugins/api/ui-wiring`).
+  wiring half of the UI kit (`@rocketflare/kit-sdk/ui-wiring`).
 - **Nothing under `packages/shared/src/orders/` imports `permissions.ts`, `jobs.ts`,
   `features.ts`, `realtime.ts` or `ai/agents.ts` at runtime.** Those five read the unit list, so
   importing one back is a cycle that crashes at module evaluation rather than failing to compile.

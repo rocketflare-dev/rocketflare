@@ -44,6 +44,9 @@ const ALLOWED_KEYS: Record<string, readonly string[]> = {
     'kit-sdk/public',
     // A plugin's sign-in: the identity seam's provisioning context, before anybody is proved.
     'kit-sdk/identity',
+    // The egress check's stub tool context: it only calls the units' tool builders, over no
+    // database, and never runs a tool.
+    'kit-ai/tool-loop/internal/egress',
   ],
 }
 

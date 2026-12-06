@@ -1,8 +1,8 @@
 /**
  * The plugin tooling held to the kit's vendored reference plugin, `example-feature`, a plugin
  * package (`packages/plugin-example-feature/`, its scaffold in the app) as this checkout has it:
- * its `plugin.json` is FRESH (its recorded `uses` is what its code imports, its `hashes` are this
- * checkout's rows), the scaffold the app holds is the package's `scaffold/` byte for byte, it
+ * its `plugin.json` is FRESH (its recorded `uses` is what its code imports, and it declares a
+ * `kit` range), the scaffold the app holds is the package's `scaffold/` byte for byte, it
  * passes the package rules, its isolation test counts as one, it names nothing the ledger lacks,
  * and its `dev` block wires nothing.
  * Kit-only: it judges this checkout and its example, which a copy renames, removes or never
@@ -21,18 +21,12 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { missingKitNames, readKitNames } from '@rocketflare/kit-tools/plugins/internal/kit-names'
 import {
-  apiTableHashes,
-  compareWithApiTable,
-  readApiTable,
-} from '@rocketflare/kit-tools/plugins/internal/api-table'
-import { isolationEvidence } from '@rocketflare/kit-tools/plugins/internal/plugin-lib'
-import {
-  missingFrom,
-  moduleImports,
-  readLedger,
-  usesOf,
-} from '@rocketflare/kit-tools/plugins/internal/surface'
+  isolationEvidence,
+  kitRangeProblem,
+} from '@rocketflare/kit-tools/plugins/internal/plugin-lib'
+import { moduleImports } from '@rocketflare/kit-tools/plugins/internal/surface'
 import { describe, expect, it } from 'vitest'
 import { README_HEADINGS } from '../../../../packages/kit-tools/src/plugins/convert/rules.mjs'
 import {
@@ -54,31 +48,20 @@ const read = (rel: string) => readFileSync(path.join(REPO_ROOT, rel), 'utf8')
 
 describe('the reference plugin manifest', () => {
   /**
-   * The vendored reference plugin is the first manifest to carry hashes, and it stays FRESH: its
-   * recorded `uses` is what its package imports, its `hashes` are this checkout's API table's
-   * (`packages/kit-tools/api.json`), and `hashesFrom` is the release that table belongs to: what
-   * `pnpm plugin export packages/plugin-example-feature --check` holds. Stale? Run
-   * `pnpm kit:ledger`, then `pnpm plugin export example-feature --in-place`.
+   * The vendored reference plugin's manifest stays FRESH: its recorded `uses` is what its package
+   * imports, it records no hashes, and it declares a `kit` range this kit reads: what
+   * `pnpm plugin export example-feature --in-place` writes. Stale? Run that.
    */
-  it('keeps the reference plugin manifest fresh: uses and hashes as this checkout derives them', () => {
+  it('keeps the reference plugin manifest fresh: uses as this checkout derives them, a kit range', () => {
     const manifest = JSON.parse(read(MANIFEST))
-    const table = readApiTable(REPO_ROOT)
     const uses = packageUses(path.join(REPO_ROOT, PKG), moduleImports)
-    const hashes = apiTableHashes(uses, table)
-    const { changed } = exportPackage(path.join(REPO_ROOT, PKG), {
-      uses,
-      hashes,
-      hashesFrom: table?.kitVersion ?? null,
-      release: false,
-    })
+    const { changed } = exportPackage(path.join(REPO_ROOT, PKG), { uses, release: false })
     expect(changed).toEqual([])
-    expect(manifest.hashesFrom).toBe(table?.kitVersion)
-    expect(Object.keys(manifest.hashes).length).toBeGreaterThan(0)
-    expect(compareWithApiTable(manifest, table)).toMatchObject({
-      status: 'compatible',
-      removed: [],
-      changed: [],
-    })
+    expect(manifest.hashes).toBeUndefined()
+    expect(manifest.minKit).toBeUndefined()
+    // A range this kit reads. Vendored, it is not compared with the kit it ships inside (§16): the
+    // range names the major the release line is cut for.
+    expect(kitRangeProblem(manifest.kit)).toBeNull()
     // The kit's own release manifest seals it: it carries no release.json of its own.
     expect(existsSync(path.join(REPO_ROOT, PKG, 'release.json'))).toBe(false)
   })
@@ -150,9 +133,9 @@ describe('the reference plugin manifest', () => {
    * longer provides.
    */
   it('finds nothing missing for the reference plugin against the real ledger', () => {
-    const uses = usesOf(REPO_ROOT, 'example-feature')
+    const uses = packageUses(path.join(REPO_ROOT, PKG), moduleImports)
     expect(Object.keys(uses).length).toBeGreaterThan(0)
-    expect(missingFrom(uses, readLedger(REPO_ROOT))).toEqual([])
+    expect(missingKitNames(uses, readKitNames(REPO_ROOT))).toEqual([])
   })
 
   /** Its `dev` block, read where a host reads it (an installed plugin's own folder). */

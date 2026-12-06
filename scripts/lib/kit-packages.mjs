@@ -106,21 +106,11 @@ const files = (dir, names, ext = '.ts') => names.map(n => `${dir}/${n}${ext}`)
 /**
  * The app's side of `packages/shared/src` beyond its unit lists (plan step 6, §1): the five
  * composers, which publish the names they always did from the app's contracts object
- * (`units.ts`), the timeline file and the two barrels, which only re-export them. None holds kit
- * logic: the builders, the generic schemas and the registered types are `kit/<module>`, which is
- * what kit code imports. Shell, and published plugins keep importing them at these paths.
+ * (`units.ts`), and the timeline file. None holds kit logic: the builders, the generic schemas and
+ * the registered types are kit-contracts', which is what kit code and plugins import. Shell.
  */
 export const APP_CONTRACT_FILES = Object.freeze(
-  files(SHARED, [
-    'ai/agents',
-    'jobs',
-    'permissions',
-    'features',
-    'realtime',
-    'ai/agent-timeline',
-    'index',
-    'ai/index',
-  ])
+  files(SHARED, ['ai/agents', 'jobs', 'permissions', 'features', 'realtime', 'ai/agent-timeline'])
 )
 
 /**
@@ -520,17 +510,6 @@ export const KIT_PACKAGES = Object.freeze([
     id: 'kit-evals',
     files: ['apps/evals/kit/**'],
   },
-])
-
-/**
- * The declared plugin API entries that are the app's (shell) files over the SDK: a plugin imports
- * them by design (`docs/plugin-api.md`), so a plugin's edge into one is not a shell crossing. Any
- * other kit package reaching them still is: kit code imports the SDK file itself.
- */
-export const PLUGIN_SHELL_ENTRIES = Object.freeze([
-  'apps/web/src/plugins/api/index.ts',
-  'apps/web/src/plugins/api/peers.ts',
-  'apps/web/src/plugins/api/ui.ts',
 ])
 
 /**
@@ -1455,6 +1434,7 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'admin/internal/admin',
     'http/middleware/internal/permissions',
     'http/middleware/internal/public-types',
+    'http/middleware/internal/upload-ceiling',
     'permissions/internal',
     'permissions/internal/abilities',
     'permissions/internal/domains',
@@ -1634,8 +1614,8 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'database/internal/sql',
     'plugins/internal/plugin-lib',
     'plugins/internal/surface',
-    // The API table and the hash comparison `kit:upgrade` makes against a release's table.
-    'plugins/internal/api-table',
+    // What a plugin may import from the kit, by name: `kit:upgrade` reads a release's ledger.
+    'plugins/internal/kit-names',
     // What the kit's own tests reach across packages, and the app's conformance and scaffold
     // tests: kit-internal rather than private, never public (tests in their packages).
     'design/internal/contrast',
@@ -1668,15 +1648,6 @@ export const INTERNAL_ENTRIES = Object.freeze({
     // tests: kit-internal rather than private, never public (tests in their packages).
   ]),
 })
-
-/**
- * A published plugin's import past the entries, recorded rather than hidden: the plugin side's
- * baseline. A plugin's crossings are its own repository's business (`pnpm plugin check`, which
- * reports a recorded one and fails any other), so the kit's baseline never holds one;
- * `pnpm kit:boundaries` lists an installed plugin's crossings and marks those recorded. Defined in
- * `./surface.mjs`, which ships to copies with `pnpm plugin check`; this file is the kit's only.
- */
-export { PUBLISHED_PLUGIN_CROSSINGS } from '../../packages/kit-tools/src/plugins/internal/surface.mjs'
 
 /** An entry as a subpath: `'components/shared'` is `'./components/shared'`; `'.'` stays. */
 export const entrySubpath = entry => (entry === '.' ? '.' : `./${entry}`)

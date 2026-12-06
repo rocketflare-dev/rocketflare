@@ -1,7 +1,7 @@
 /**
- * Every context the kit builds carries an actor. The published types keep `actor` optional until
- * the plugin majors (a plugin's test builds these contexts by hand), so the type cannot hold the
- * rule for them: this file does. The core contexts the dispatchers build hold it by type
+ * Every context the kit builds carries an actor. The published contexts require it
+ * (`PluginContext.actor`, `AgentToolContext.actor`); the adapters still fall back for a context
+ * that slips through without one, and this file holds that. The core contexts the dispatchers build hold it by type
  * (`JobContext`, `TaskContext`, and `EventContext` through `JobContext`), and each dispatcher and
  * adapter is run here over a context with no actor of its own:
  *
@@ -185,6 +185,8 @@ describe('the adapters hand one on', () => {
       contracts: kit.contracts,
       scope,
     }
+    // A context with no actor no longer typechecks; one that slips through still gets the public.
+    // @ts-expect-error `actor` is required
     expect(toolCtx(tool).actor).toEqual(PUBLIC)
     const person = personActor('session', {
       userId: 'u',

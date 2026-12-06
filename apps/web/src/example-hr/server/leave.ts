@@ -2,12 +2,13 @@
  * The domain's queries: plain `(db, tenantId, …)` functions its route, tool, seed and `public.ts`
  * all call. Private to the domain — another domain reaches this data through `../public.ts`.
  */
+
+import type { Database } from '@rocketflare/kit-sdk/types'
 import type {
   CreateLeaveRequest,
   LeaveRequestListQuery,
 } from '@rocketflare/shared/example-hr/index'
 import { and, desc, eq, gte, inArray, lte } from 'drizzle-orm'
-import type { Database } from '@/plugins/api'
 import { exampleLeaveRequests, type LeaveRequestRow } from '../db/schema'
 
 export async function listLeaveRequests(

@@ -32,7 +32,7 @@ its prefix.
 **What to check.** The RLS role keeps the kit's name in every app: `rocketflare_app`, in every
 policy of `apps/web/migrations/*.sql` and in `APP_ROLE` (`packages/kit-core/src/db/internal/rls.ts`,
 a kit package the rename never touches). The dev database's container and volume move to the
-app's name. `EMBEDDING_DIM` (`packages/shared/src/ai/config.ts`,
+app's name. `EMBEDDING_DIM` (`packages/kit-contracts/src/ai/config.ts`,
 1024) is a column type in the same migrations — a different embedding model with another width
 must be chosen now, not after data exists (`docs/ADAPTING.md` §3).
 

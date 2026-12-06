@@ -20,12 +20,12 @@ import { describe, expect, it } from 'vitest'
 import {
   apiBodyLimit,
   MAX_JSON_BODY_BYTES,
-  MAX_PLUGIN_UPLOAD_LIMIT_BYTES,
   MAX_PUBLIC_MOUNT_BODY_BYTES,
   MULTIPART_OVERHEAD_BYTES,
   pluginUploadLimits,
 } from '../../src/http/middleware/body-limit'
 import { errorHandler } from '../../src/http/middleware/error-handler'
+import { MAX_PLUGIN_UPLOAD_LIMIT_BYTES } from '../../src/http/middleware/internal/upload-ceiling'
 import { platformMiddleware } from '../../src/http/middleware/platform'
 import {
   mountPublicRoutes,

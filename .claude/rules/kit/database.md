@@ -112,8 +112,7 @@ and the RLS coverage test all read it, and `apps/web/src/env.ts` registers its t
 - **A file inside a domain or a plugin imports a table file DIRECTLY**, never this barrel, or it
   closes a cycle back through `app-schema.ts` / `plugins/schema.ts`. Table files import each other
   relatively and reach the kit's tables and helpers through `@rocketflare/kit-sdk/schema-symbols`:
-  drizzle-kit bundles them and resolves no tsconfig path. (`apps/web/src/db/schema/kit.ts`, the old
-  `@/db/schema/kit`, only re-exports `schema-symbols` for plugins built against 0.52.)
+  drizzle-kit bundles them and resolves no tsconfig path.
 - **`relations.ts` composes, it never redeclares.** Each kit package's fields on the hub tables
   (`users`, `tenants`, `ai_usage`) come from that package's `relations.ts` part, spread into the one
   `relations()` call per table; the app adds its own fields there. A second `relations()` for a
@@ -327,7 +326,7 @@ These hold for every table: a kit package's, a domain's and a plugin's.
 - **A `LIKE`/`ILIKE` pattern from input is escaped**: `containsPattern(q)` (`%q%`),
   `prefixPattern(q)` (`q%`) or `escapeLike(q)` for a pattern of your own, which escape `%`, `_`
   and `\`; never `%${q}%` by hand, where a typed `%` matches every row. App and plugin code
-  import them from `@rocketflare/kit-sdk/db` (a plugin: `@/plugins/api`); kit code from
+  import them from `@rocketflare/kit-sdk/db`; kit code from
   `packages/kit-core/src/db/internal/like.ts`
 - **Session state only inside a transaction**: neon-http runs each query on a fresh connection, so
   a statement `SET`, `set_config(…, false)`, `pg_advisory_lock` or `CREATE TEMP TABLE` outside

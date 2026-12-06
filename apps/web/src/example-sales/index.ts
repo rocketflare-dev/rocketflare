@@ -13,6 +13,10 @@
  * example-sales` prints the plan, `--apply` carries it out, then the migration it names
  * (`docs/ADAPTING.md` §2).
  */
+
+import { toolCtx } from '@rocketflare/kit-sdk/ai'
+import { requireFeature } from '@rocketflare/kit-sdk/auth'
+import { defineDomain } from '@rocketflare/kit-sdk/domain'
 import {
   EXAMPLE_LEAD_FOLLOW_UP_AGENT,
   EXAMPLE_LEAD_FOLLOW_UP_PROMPT,
@@ -23,7 +27,6 @@ import {
   EXAMPLE_SALES_ID,
   exampleSalesShared,
 } from '@rocketflare/shared/example-sales/index'
-import { defineDomain, requireFeature, toolCtx } from '@/plugins/api'
 import { leadFollowUpAgent, leadFollowUpPrompt } from './server/lead-follow-up-agent'
 import { releaseLeadsOnLeave } from './server/leave-approved'
 import { qualifyLeadAgent, qualifyLeadPrompt } from './server/qualify-agent'

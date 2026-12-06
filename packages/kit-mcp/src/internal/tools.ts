@@ -13,6 +13,7 @@ import { asAppConfig } from '@rocketflare/kit-core/config/registry'
 import { asAppDatabase } from '@rocketflare/kit-core/db/client'
 import type { AuthContext } from '@rocketflare/kit-core/http/types'
 import { accessScopeOf } from '@rocketflare/kit-core/permissions/internal/access'
+import { actorOfAuth } from '@rocketflare/kit-core/permissions/internal/actor'
 import { authRequester } from '@rocketflare/kit-core/permissions/internal/member-ability'
 import type { Platform } from '@rocketflare/kit-core/platform/types'
 import type { McpConfig } from '../config'
@@ -41,7 +42,7 @@ export async function mcpToolsFor(input: {
     platform: input.platform,
     units: input.units,
     contracts: input.contracts,
-    actor: auth.actor,
+    actor: actorOfAuth(auth),
     scope: accessScopeOf(auth),
     can: (action, subject) => auth.ability.can(action, subject),
     features: auth.features,

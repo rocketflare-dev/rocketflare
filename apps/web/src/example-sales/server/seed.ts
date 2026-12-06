@@ -1,6 +1,7 @@
 /** `pnpm seed` turns the flag on; `pnpm seed --demo` adds three leads, two owned by the seeded owner. */
+
+import type { SeedCtx } from '@rocketflare/kit-sdk/db'
 import { EXAMPLE_SALES_FLAG } from '@rocketflare/shared/example-sales/index'
-import type { SeedCtx } from '@/plugins/api'
 import { exampleLeads } from '../db/schema'
 
 export async function seed(ctx: SeedCtx): Promise<void> {

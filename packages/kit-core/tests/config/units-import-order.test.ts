@@ -6,9 +6,9 @@
  * crashed with "Cannot read properties of undefined (reading 'shared')". No kit module on the job,
  * cron or email path, nor on the grants, features, Home and upload-target path, nor on the hooks
  * and event-subscriber path, nor any reader that takes the list, reads a unit list when it is
- * imported: they are imported here while reading the list throws, and a cron tick over a list with
- * an `undefined` entry stops before any task runs. The app's own modules, and where an undefined
- * unit fails, are the app's test (`apps/web/tests/config/units-import-order.test.ts`).
+ * imported: they are imported here while reading the list throws. The app joins its list once, at
+ * import, and an undefined entry fails there: the app's test
+ * (`apps/web/tests/config/units-import-order.test.ts`).
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -45,10 +45,8 @@ describe('the dispatch path', () => {
         import('@rocketflare/kit-platform-cloudflare/queue'),
         import('@rocketflare/kit-platform-cloudflare/scheduled'),
         import('@rocketflare/kit-platform-cloudflare/email'),
-        // The app's kit, which every list read goes through.
-        import('@/kit'),
       ])
-    ).resolves.toHaveLength(11)
+    ).resolves.toHaveLength(10)
   })
 })
 
@@ -139,26 +137,5 @@ describe('the app and the readers that take the list', () => {
         import('@rocketflare/kit-sdk/http'),
       ])
     ).resolves.toHaveLength(28)
-  })
-})
-
-describe('an undefined unit', () => {
-  it('stops a cron tick before any task runs', async () => {
-    const { dispatchScheduled } = await import('../../src/jobs/internal/scheduled')
-    const { kit } = await import('@/kit')
-    state.plugins = [undefined]
-    const inv = {
-      env: {},
-      config: {},
-      platform: {},
-      openDatabase: () => {
-        throw new Error('no task may run')
-      },
-      waitUntil: () => {},
-      closeWhenSettled: async () => {},
-    }
-    await expect(dispatchScheduled(kit, inv as never, '0 4 * * *')).rejects.toThrow(
-      /serverPlugins \(src\/plugins\/server\.ts\)\[0\] is undefined/
-    )
   })
 })

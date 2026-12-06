@@ -53,7 +53,7 @@ grant's own rules are not read), `roleHolds`, `rolesThatCan(matrix, action, subj
 roles left out unless asked) and `organisationAdmins(matrix)` for the role lists SQL filters by.
 What stays a name is listed, each with its reason, in
 `apps/web/tests/kit-only/role-name-comparisons.test.ts`: the owner backstops, the platform's
-support row, display and ordering. `isAdminLevel` is deprecated (it equals `seesAllRows`).
+support row, display and ordering.
 
 ## An app's own roles (`withAppRoles`)
 

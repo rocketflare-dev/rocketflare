@@ -80,7 +80,7 @@ are in `.claude/rules/kit/ui.md`.
 ## Tool results
 
 - **Do not write tool-result parsers.** `documentCardsFromToolResult(name, result)` in
-  `@rocketflare/shared/ai/embeddings` is the one mapper (chat stream, AG-UI projection, persisted
+  `@rocketflare/kit-contracts/ai/embeddings` is the one mapper (chat stream, AG-UI projection, persisted
   message, `components/agents/timeline/toolResults.tsx`); in the timeline it renders as an inline
   `Provenance` (one line of sources), not cards. Every other tool keeps `<details><pre>` truncated at
   `TOOL_RESULT_MAX_CHARS` — a 200 KB result in the DOM is a real hang.

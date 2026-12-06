@@ -11,29 +11,20 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import type { RegisteredBindings } from '@rocketflare/kit-contracts/registry/registry'
 import type { AppContext, AppEnv, AppVariables } from '@rocketflare/kit-core/http/types'
+import type { AgentCtx, ToolCtx } from '@rocketflare/kit-sdk/ai'
+import type { EmailCtx, EmailHandler } from '@rocketflare/kit-sdk/email'
+import type { EventCtx } from '@rocketflare/kit-sdk/emit'
 import type { DurableObjectBindings } from '@rocketflare/kit-sdk/events'
+import type { DetachedCtx, RequestCtx } from '@rocketflare/kit-sdk/http'
+import type { CronCtx, JobCtx, TenantCronCtx } from '@rocketflare/kit-sdk/jobs'
 import type { AnyServerPlugin } from '@rocketflare/kit-sdk/plugin-types'
+import type { PublicCtx } from '@rocketflare/kit-sdk/public'
+import type { PluginBindings, PluginContext } from '@rocketflare/kit-sdk/types'
 import type { PluginConfirmedUpload } from '@rocketflare/kit-sdk/uploads'
+import type { StepCtx, WorkflowCtx } from '@rocketflare/kit-sdk/workflow'
 import type { Context } from 'hono'
 import { describe, expect, expectTypeOf, it } from 'vitest'
 import type { AppBindings } from '@/env'
-import type {
-  AgentCtx,
-  CronCtx,
-  DetachedCtx,
-  EmailCtx,
-  EmailHandler,
-  EventCtx,
-  JobCtx,
-  PluginBindings,
-  PluginContext,
-  PublicCtx,
-  RequestCtx,
-  StepCtx,
-  TenantCronCtx,
-  ToolCtx,
-  WorkflowCtx,
-} from '@/plugins/api'
 
 /**
  * What `AppBindings` was before it moved to `src/env.ts`, spelled out again here, with the `EMAIL`

@@ -16,7 +16,6 @@ manual: false
 - The package compiles on its own against a generated `src/registry.test-d.ts`, which registers the kit's schema and config under two new public names, `KitSchema` and `KitConfig` in `@rocketflare/kit-sdk/types`.
 - `@rocketflare/kit-sdk/knowledge` now also exports `defaultEntityResolver`, `DEFAULT_RESOLVE_MIN_SCORE` and the types `EntityResolver`, `EntityResolveScope` and `EntityTypeRegistration`, so a plugin's knowledge entity types need no kit-internal import.
 - `pnpm plugin check` reads a package plugin's server code and contracts from the package.
-- The API table records `allTables` from `@/plugins/api/peers` with no hash: its type is every installed unit's tables, so it is compared by name only.
 
 ## How to apply
 

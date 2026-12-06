@@ -23,7 +23,9 @@
  * defined tool the values did not show, and `units` says which units have a builder at all, so
  * a builder that showed nothing and declares nothing readable is reported as unverifiable.
  */
+
 import type { Database } from '@rocketflare/kit-core/db/client'
+import { PUBLIC_ACTOR } from '@rocketflare/kit-core/permissions/internal/actor'
 import type { ConfigLoader, CoreHost } from '@rocketflare/kit-core/platform/host'
 import { EMPTY_PLATFORM } from '@rocketflare/kit-core/platform/types'
 import type { Tool } from '../agent-loop'
@@ -121,6 +123,7 @@ export function stubToolContext(host: CoreHost, loadConfig: ConfigLoader): Agent
     requester: { userId: STUB_USER, role: 'owner', isAdmin: true, groups: [] },
     units: host.units,
     contracts: host.contracts,
+    actor: PUBLIC_ACTOR,
   }
 }
 

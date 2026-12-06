@@ -26,6 +26,7 @@ import {
   stubs,
   type TestEnv,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import type { PluginUploadTarget } from '@rocketflare/kit-sdk/uploads'
 import {
   createTestSession,
   createTestTenantWithUser,
@@ -57,7 +58,6 @@ import {
   pendingUploads,
   users,
 } from '@/db/schema'
-import type { PluginUploadTarget } from '@/plugins/api'
 import type { AnyServerPlugin } from '@/plugins/server'
 import {
   MAX_WORKER_UPLOAD_BYTES,

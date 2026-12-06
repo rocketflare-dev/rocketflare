@@ -16,6 +16,7 @@
  */
 
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { identityFor } from '@rocketflare/kit-sdk/identity'
 import {
   createTestTenant,
   createTestUser,
@@ -23,7 +24,7 @@ import {
   uniqueId,
 } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
-import { testDatabaseMiddleware } from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { testDatabaseMiddleware, testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { withServerPlugins } from '@rocketflare/kit-testkit/fixtures/server-plugins'
 import { and, eq } from 'drizzle-orm'
@@ -31,18 +32,27 @@ import { afterAll, describe, expect, it, vi } from 'vitest'
 import { type AppConfig, loadConfig } from '@/config'
 import { domainSettings, users } from '@/db/schema'
 import { kit } from '@/kit'
-import { identityFor } from '@/plugins/api'
 import type { AnyServerPlugin } from '@/plugins/server'
 import { ssoDecisionFor } from '@/units/sso'
 import type { Database } from '../../src/db/client'
 import { configMiddleware } from '../../src/http/middleware/config'
+import { contractsMiddleware } from '../../src/http/middleware/contracts'
 import { errorHandler } from '../../src/http/middleware/error-handler'
 import { requestIdMiddleware, requestLogger } from '../../src/http/middleware/request-logger'
+import { unitsMiddleware } from '../../src/http/middleware/units'
 import { createRouter } from '../../src/http/router'
 import { SESSION_COOKIE_NAME } from '../../src/identity/sessions/cookies'
 import { requestSignInEmail as sendSignInEmail } from '../../src/identity/sign-in/magic-link-sign-in'
 import { createLogger } from '../../src/observability/logger'
 import { getSingleTenant } from '../../src/org/internal/tenant-creation'
+
+/** A bare router with the app's units and contracts mounted, as the app's own routes have them. */
+const hostRouter = () => {
+  const router = createRouter()
+  router.use('*', unitsMiddleware(testHost.units))
+  router.use('*', contractsMiddleware(testHost.contracts))
+  return router
+}
 
 // Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
 vi.stubEnv('TENANCY_MODE', 'multi')
@@ -87,7 +97,7 @@ const cfg = loadConfig(env)
 const logger = createLogger({ level: 'silent' })
 
 /** The plugin's ACS, on the kit's own middleware: the "assertion" is the query string. */
-const idp = createRouter()
+const idp = hostRouter()
 idp.onError(errorHandler)
 idp.use(
   '*',

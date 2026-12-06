@@ -50,7 +50,7 @@ const ALLOWED: Record<string, Record<string, number>> = {
   '.claude/skills/rf-agent-docs/SKILL.md': { 'kit:release': 1, 'test:kit-only': 1 },
   // A plugin repository releases with the same script; the kit's check of `defaultPlugins`.
   '.claude/skills/rf-plugin/SKILL.md': { 'scripts/release.mjs': 1 },
-  '.claude/skills/rf-plugin/reference.md': { 'kit:release': 2 },
+  '.claude/skills/rf-plugin/reference.md': { 'kit:release': 1 },
   // The kit's release index: the rename starts a copy's CHANGELOG.md empty.
   'CHANGELOG.md': { 'kit:boundaries': 1 },
   // The installer a new copy is made with, read before running it.

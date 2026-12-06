@@ -16,7 +16,7 @@ Installed plugins append tabs LAST via `settingsTabs(ctx)`; a plugin tab's own `
 
 - The providers catalog (`GET /api/ai/config/providers`) has NO shared schema, so
   `useAiConfig.ts` carries a permissive `passthrough` one. `presetsFor`, `THINKING_*` come from
-  `@rocketflare/shared/ai/config`.
+  `@rocketflare/kit-contracts/ai/config`.
 - The label is the upsert key `(tenant, scope, label)` — read-only on edit (renaming would create a
   second row). `apiKey` is write-only: blank on edit keeps the stored key (`hasCredential`);
   switching provider on edit requires a new key. `serviceTier: ''` clears. "Set default" re-posts

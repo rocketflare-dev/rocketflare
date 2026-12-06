@@ -15,6 +15,7 @@
  * manual compaction ENQUEUES (`chat.compact`, `force`), and is a 409 `nothing_to_compact` when
  * nothing has left the context window — a job guaranteed to no-op would look like one that worked.
  */
+
 import type {
   CompactConversationResponse,
   Conversation,
@@ -31,6 +32,7 @@ import type { Defer } from '@rocketflare/kit-core/http/route-helpers'
 import type { AuthContext } from '@rocketflare/kit-core/http/types'
 import { enqueueJob, type ValidatedJobs } from '@rocketflare/kit-core/jobs/internal/producer'
 import type { Logger } from '@rocketflare/kit-core/observability/logger'
+import { actorOrPublic } from '@rocketflare/kit-core/permissions/internal/actor'
 import { assertCan, requireUuid } from '@rocketflare/kit-core/permissions/internal/assert-can'
 import type { Platform } from '@rocketflare/kit-core/platform/types'
 import { and, asc, count, desc, eq, sql } from 'drizzle-orm'
@@ -203,12 +205,18 @@ export async function conversationStatsAs(
   assertCan(auth.ability, 'manage', 'AiConfig')
   const row = await ownConversation(db, tenantId, auth.user.id, requireUuid(rawId, 'id'))
   const turns = await turnsOf(db, tenantId, row.id)
-  return buildConversationStats(db, cfg, { ...invocation, actor: auth.actor }, tenantId, {
-    conversation: row,
-    rows: turns,
-    tenantName: auth.tenant?.name ?? '',
-    userName: auth.user.name,
-  })
+  return buildConversationStats(
+    db,
+    cfg,
+    { ...invocation, actor: actorOrPublic(auth.actor) },
+    tenantId,
+    {
+      conversation: row,
+      rows: turns,
+      tenantName: auth.tenant?.name ?? '',
+      userName: auth.user.name,
+    }
+  )
 }
 
 /**

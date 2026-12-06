@@ -11,13 +11,17 @@ import {
   createTestEnv,
   stubs,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import {
+  deleteIngestedDocument,
+  ingestDocument,
+  ingestDocumentFile,
+} from '@rocketflare/kit-sdk/knowledge'
 import { createTestTenant, createTestTenantWithUser } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { makeJobCtx } from '@rocketflare/kit-testkit/unit'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { files, groups, groupTypes } from '@/db/schema'
-import { deleteIngestedDocument, ingestDocument, ingestDocumentFile } from '@/plugins/api'
 import { chunks, documentGroups, documents } from '../../src/schema'
 
 const db = setupTestDatabase()

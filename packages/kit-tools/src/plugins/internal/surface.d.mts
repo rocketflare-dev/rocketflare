@@ -11,6 +11,8 @@ export interface LedgerEntry {
   file: string
 }
 export const LEDGER_ENTRIES: readonly LedgerEntry[]
+/** The entries a plugin wrote before 1.0, for `pnpm plugin convert` alone. */
+export const FORMER_PLUGIN_ENTRIES: readonly LedgerEntry[]
 
 export const SURFACE_JSON: string
 export const SURFACE_SCHEMA_VERSION: number
@@ -121,15 +123,6 @@ export function missingFrom(
 /** Whether a plugin may import `file`, a host module: the one plugin import rule's predicate. */
 export function isDeclaredForPlugins(file: string): boolean
 
-/** A published plugin's recorded import past the declared entries. */
-export interface PublishedCrossing {
-  plugin: string
-  /** The module's file today. */
-  target: string
-  /** The last release of the plugin known to make it; a later release is held to the rule. */
-  through: string
-  reason: string
-}
 export interface AppWrittenMember {
   /** `<package subpath>#<name>` of the kit-package form, or null for a member only the app builds. */
   form: string | null
@@ -141,19 +134,6 @@ export interface AppWrittenMember {
   reason?: string
 }
 export const APP_WRITTEN_MEMBERS: Readonly<Record<string, AppWrittenMember>>
-export function appWrittenAdvice(
-  entry: string,
-  symbol: string,
-  members?: Readonly<Record<string, AppWrittenMember>>
-): string | null
-export const PUBLISHED_PLUGIN_CROSSINGS: readonly PublishedCrossing[]
-/** The recorded crossing covering `pluginId` at `version` reaching `target`, or null. */
-export function recordedCrossing(
-  pluginId: string,
-  version: string | null | undefined,
-  target: string,
-  crossings?: readonly PublishedCrossing[]
-): PublishedCrossing | null
 
 /** One source parsed to its ESTree program; throws naming the file when no reading parses. */
 export function parseProgram(source: string, fileName?: string): { body: unknown[] }
@@ -171,6 +151,3 @@ export function usesDrift(
   recorded: PluginUses | null | undefined,
   derived: PluginUses | null | undefined
 ): { unrecorded: UsesSymbol[]; unused: UsesSymbol[] }
-
-/** The kit repository's plugin entries' ledger (`docs/ledger/plugin-entries.json`); an app has none. */
-export const PLUGIN_LEDGER_FILE: string

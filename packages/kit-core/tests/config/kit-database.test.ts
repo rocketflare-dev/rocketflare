@@ -56,7 +56,7 @@ import type * as mcpHelpers from '@rocketflare/kit-testkit/fixtures/mcp'
 import type * as agentRuns from '@rocketflare/kit-testkit/internal/agent-runs'
 import { describe, expect, expectTypeOf, it } from 'vitest'
 import type * as appSchema from '@/db/schema'
-import { recordActivity } from '../../src/activity/activity'
+import { recordActivityAs } from '../../src/activity/activity'
 import type { CoreConfig } from '../../src/config'
 import type { AppConfig } from '../../src/config/registry'
 import {
@@ -161,13 +161,11 @@ async function kitCoreTakesEveryHandle(app: Database, ai: AiDatabase) {
 async function coreTxIntoCore(db: KitDatabase) {
   await db.transaction(async tx => {
     expectTypeOf(tx).toEqualTypeOf<KitDatabase>()
-    await recordActivity(tx, {
-      tenantId: 't',
-      userId: 'u',
-      type: 'tenant.created',
-      subjectType: 'Tenant',
-      subjectId: 't',
-    })
+    await recordActivityAs(
+      tx,
+      { tenantId: 't', userId: 'u', type: 'tenant.created', subjectType: 'Tenant', subjectId: 't' },
+      null
+    )
     await getSingleTenant(tx)
   })
 }

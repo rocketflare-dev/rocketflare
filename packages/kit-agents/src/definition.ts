@@ -329,7 +329,7 @@ interface AgentEntry<Input = unknown, Output = unknown> {
   meta: AgentMeta<Input, Output>
   /**
    * Plugin events that START this agent on their own — `eventTrigger(event, { where?, input })`
-   * from `@/plugins/api`. Each matching event is one run through `enqueueRun` (input validated, the
+   * from `@rocketflare/kit-sdk/agent-runs`. Each matching event is one run through `enqueueRun` (input validated, the
    * exclusive slot, the active-run cap, the daily budget), idempotent per (event, agent), with no
    * requester (`requestedByUserId` NULL, so the knowledge tools read tenant-visible documents only)
    * and `triggerEvent` naming the event on the run and its activity row.

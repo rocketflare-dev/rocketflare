@@ -4,8 +4,7 @@
  * the grants `buildAbility` runs, the features units switch on, who may open which unit, the Home
  * parts, the upload targets — never by importing an app registry.
  *
- * The list handed in is the host's live view: holding it reads nothing, so mounting this at import
- * time reads no unit list (`units/live-list.ts`).
+ * The list handed in is the app's, read on each request.
  */
 
 import type { RegisteredRole } from '@rocketflare/kit-contracts/registry/registry'

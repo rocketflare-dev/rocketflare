@@ -16,9 +16,12 @@
 import type { SessionResponse } from '@rocketflare/kit-contracts/identity/auth'
 import type { MembershipRole } from '@rocketflare/kit-contracts/org/tenants'
 import { queryClient } from '@rocketflare/kit-ui/api/queryClient'
+import {
+  uiExtensionSourcesOf,
+  uiExtensionsOf,
+} from '@rocketflare/kit-ui/components/plugins/plugin-extensions'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { uiExtensionSources, uiExtensions } from '@/plugins/api/ui'
 import App from '@/ui/App'
 import { kitUi } from '@/ui/kit'
 import {
@@ -107,12 +110,12 @@ afterEach(() => {
 
 describe('UI extensions', () => {
   it('lists every unit’s entries under a key: plugins in barrel order, then domains', () => {
-    expect(uiExtensions('k')).toEqual(['a1', 'a2', 'b1', 'd1'])
-    expect(uiExtensionSources('k')).toEqual(['alpha', 'beta', 'delta'])
-    expect(uiExtensions('other')).toEqual(['x'])
-    expect(uiExtensionSources('other')).toEqual(['beta'])
-    expect(uiExtensions('none')).toEqual([])
-    expect(uiExtensionSources('none')).toEqual([])
+    expect(uiExtensionsOf(kitUi.units, 'k')).toEqual(['a1', 'a2', 'b1', 'd1'])
+    expect(uiExtensionSourcesOf(kitUi.units, 'k')).toEqual(['alpha', 'beta', 'delta'])
+    expect(uiExtensionsOf(kitUi.units, 'other')).toEqual(['x'])
+    expect(uiExtensionSourcesOf(kitUi.units, 'other')).toEqual(['beta'])
+    expect(uiExtensionsOf(kitUi.units, 'none')).toEqual([])
+    expect(uiExtensionSourcesOf(kitUi.units, 'none')).toEqual([])
   })
 })
 

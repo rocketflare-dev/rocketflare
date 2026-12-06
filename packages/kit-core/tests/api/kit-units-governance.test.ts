@@ -18,6 +18,7 @@ import { promptDomain, promptOwner } from '@rocketflare/kit-ai/prompts/internal/
 import { stubToolContext } from '@rocketflare/kit-ai/tool-loop/internal/egress'
 import { domainGrantListResponseSchema } from '@rocketflare/kit-contracts/org/domain-grants'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { ingestDocument } from '@rocketflare/kit-sdk/knowledge'
 import {
   bearerHeader,
   createTestApiKey,
@@ -33,7 +34,6 @@ import { describe, expect, it } from 'vitest'
 import { agentDirectory } from '@/api/services/agents/registry'
 import { loadConfig } from '@/config'
 import { kit } from '@/kit'
-import { ingestDocument } from '@/plugins/api'
 import { assertGrantableUnit, setDomainGrant } from '../../src/org/internal/domain-grants'
 import { openDomainsFor, unitSettingsView } from '../../src/org/internal/domain-settings'
 import { systemActor } from '../../src/permissions/internal/system-actor'

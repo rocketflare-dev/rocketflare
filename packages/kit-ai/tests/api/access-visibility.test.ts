@@ -17,6 +17,7 @@
  */
 
 import { accessScopeForUser } from '@rocketflare/kit-core/permissions/internal/access'
+import { PUBLIC_ACTOR } from '@rocketflare/kit-core/permissions/internal/actor'
 import {
   createTestEnv,
   type TestEnv,
@@ -244,6 +245,7 @@ describe('the knowledge tools see exactly what their requester sees', () => {
   async function toolsFor(userId: string | null) {
     const scope = await accessScopeForUser(db, tenantId, userId)
     const [search, get, list] = await buildAgentTools({
+      actor: PUBLIC_ACTOR,
       units: testHost.units,
       contracts: testHost.contracts,
       db,

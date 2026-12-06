@@ -28,9 +28,9 @@
  *
  * This file is the neutral half: `workflowCtxOn(step, invocation)` over the platform's `Step`
  * (`src/platform/types.ts`), with the invocation's config, platform and database opener handed
- * in. The published `workflowCtx(step, env, config, logger)` — a Cloudflare `WorkflowStep` — is the
- * shell barrel's (`apps/web/src/plugins/api/index.ts`): it adapts the step and builds the
- * invocation the way the app's host builds the agent run's, once per `run()`.
+ * in. Adapting a Cloudflare `WorkflowStep` and building the invocation is the platform's
+ * (`@rocketflare/kit-platform-cloudflare/step`), the way the app's host builds the agent run's, once
+ * per `run()`.
  */
 
 import type { KitContracts } from '@rocketflare/kit-contracts/registry/contracts'
