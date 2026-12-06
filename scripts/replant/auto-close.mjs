@@ -125,6 +125,27 @@ export function importRef(item) {
   return { file, specifier }
 }
 
+/**
+ * Every import an item is about: `[{ file, specifier }]`. A grouped `plugin-convert-left`
+ * (`detail.sites`, one import left in many files) has one per site; any other item `importRef`'s.
+ */
+export function importRefs(item) {
+  const sites = item.kind === 'plugin-convert-left' ? item.source?.detail?.sites : null
+  if (Array.isArray(sites) && sites.length) {
+    const out = []
+    for (const l of sites) {
+      const file = l?.to ?? l?.file ?? null
+      const specifier = l?.specifier
+      if (!file || typeof specifier !== 'string' || !specifier || /^import\.meta\b/.test(specifier))
+        continue
+      if (!out.some(r => r.file === file)) out.push({ file, specifier })
+    }
+    return out
+  }
+  const one = importRef(item)
+  return one ? [one] : []
+}
+
 /** Whether `text` holds `specifier` as a string literal (any quote). */
 export function holdsSpecifier(text, specifier) {
   return [`'`, `"`, '`'].some(q => text.includes(`${q}${specifier}${q}`))
@@ -148,10 +169,16 @@ export function observeImports(state, wt) {
   let changed = false
   for (const item of state.items) {
     if (item.state !== 'todo' || item.importSeen) continue
-    const ref = importRef(item)
-    if (!ref) continue
-    const text = readText(path.join(wt, ref.file))
-    item.importSeen = { file: ref.file, held: text !== null && holdsSpecifier(text, ref.specifier) }
+    const refs = importRefs(item)
+    if (!refs.length) continue
+    const held = refs.map(r => {
+      const text = readText(path.join(wt, r.file))
+      return text !== null && holdsSpecifier(text, r.specifier)
+    })
+    item.importSeen = { file: refs[0].file, held: held.some(Boolean) }
+    // A group's sites, each with whether it held the import then.
+    if (refs.length > 1)
+      item.importSeen.files = refs.map((r, k) => ({ file: r.file, held: held[k] }))
     changed = true
   }
   return changed
@@ -159,8 +186,20 @@ export function observeImports(state, wt) {
 
 /** Rule `import-gone`: the reason, or null. */
 export function importGoneReason(item, state, wt) {
-  const ref = importRef(item)
-  if (!ref || !item.importSeen?.held) return null
+  const refs = importRefs(item)
+  if (!refs.length || !item.importSeen?.held) return null
+  if (item.importSeen.files) {
+    const specifier = refs[0].specifier
+    for (const seen of item.importSeen.files) {
+      if (!seen.held) continue
+      const home = currentHome(state, wt, seen.file)
+      if (!home) continue
+      const text = readText(path.join(wt, home))
+      if (text === null || holdsSpecifier(text, specifier)) return null
+    }
+    return `none of its ${item.importSeen.files.length} files imports '${specifier}' any more (another item's change re-pointed, removed or dropped each)`
+  }
+  const ref = refs[0]
   const from = item.importSeen.file ?? ref.file
   const home = currentHome(state, wt, from)
   if (!home) {

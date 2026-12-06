@@ -232,21 +232,49 @@ export function carriedScaffoldPaths(json, copyPaths) {
   return paths.length && paths.every(rel => rel !== null && copyPaths.has(rel)) ? paths : []
 }
 
+/** An item title without its leading `<file>:<line>: `. */
+const withoutSite = title => String(title ?? '').replace(/^\S+?:\d+: /, '')
+
 /**
  * The import-rewrite items of a plugin `plugin convert` just made a package, settled against what
  * convert reports: `{ items, dropped }`. The rewrite ran on the 0.x tree, so its items name the
  * tree's paths (`apps/web/src/plugins/<id>/…`), which convert moved (`placed`, `{ from, to }`);
  * an import it could not rewrite convert finds again and leaves at the package path (`left`,
- * `{ file, line }`, `file` the tree path). Such a pair is one fix: the rewrite item is dropped
- * (its id in `dropped`) and convert's stays. A rewrite item convert does not repeat follows its
- * file to the package path; one on a file that did not move is kept as it is.
- * @param {readonly { id: string, kind: string, paths: string[], title?: string, detail?: { line?: number } }[]} items
+ * `{ file, line, specifier }`, `file` the tree path). Such a pair is one fix: the rewrite item is
+ * dropped (its id in `dropped`) and convert's stays, carrying the rewrite's advice
+ * (`detail.rewrite`, and its title after "the import rewrite:"). A pair is the same file and
+ * specifier (the rewrite's line is the 0.x text's, convert's the rewritten one's, so lines can
+ * differ: the nearest is taken), or, with no specifier, the same file and line. A rewrite item
+ * convert does not repeat follows its file to the package path; one on a file that did not move
+ * is kept as it is.
+ * @param {readonly { id: string, kind: string, paths: string[], title?: string, detail?: { line?: number, specifier?: string } }[]} items
  * @param {readonly { from: string, to?: string | null }[]} placed
- * @param {readonly { file?: string, line?: number }[]} left
+ * @param {readonly { file?: string, line?: number, specifier?: string }[]} left
  */
 export function settleRewriteItems(items, placed, left) {
   const moved = new Map(placed.filter(p => p.to && p.to !== p.from).map(p => [p.from, p.to]))
-  const repeated = new Set(left.map(l => `${l.file}\0${l.line ?? ''}`))
+  const repeat = (from, detail) => {
+    const sameFile = left.filter(l => l.file === from)
+    const bySpecifier = detail?.specifier
+      ? sameFile.filter(l => l.specifier === detail.specifier)
+      : []
+    if (bySpecifier.length) {
+      const line = Number(detail?.line ?? 0)
+      return bySpecifier.reduce((a, b) =>
+        Math.abs(Number(b.line ?? 0) - line) < Math.abs(Number(a.line ?? 0) - line) ? b : a
+      )
+    }
+    return sameFile.find(l => (l.line ?? '') === (detail?.line ?? '')) ?? null
+  }
+  const leftItemOf = l =>
+    items.find(
+      i =>
+        i.kind === 'plugin-convert-left' &&
+        i.detail?.left?.file === l.file &&
+        (i.detail?.left?.line ?? '') === (l.line ?? '') &&
+        (i.detail?.left?.specifier ?? '') === (l.specifier ?? '')
+    ) ?? null
+  const advice = new Map()
   const out = []
   const dropped = []
   for (const i of items) {
@@ -255,8 +283,14 @@ export function settleRewriteItems(items, placed, left) {
       out.push(i)
       continue
     }
-    if (repeated.has(`${from}\0${i.detail?.line ?? ''}`)) {
+    const l = repeat(from, i.detail)
+    if (l) {
       dropped.push(i.id)
+      const at = leftItemOf(l)
+      if (at) {
+        if (!advice.has(at)) advice.set(at, [])
+        advice.get(at).push(withoutSite(i.title))
+      }
       continue
     }
     const to = moved.get(from)
@@ -268,7 +302,73 @@ export function settleRewriteItems(items, placed, left) {
         : {}),
     })
   }
-  return { items: out, dropped }
+  const merged = out.map(i => {
+    const more = [...new Set(advice.get(i) ?? [])].filter(Boolean)
+    if (!more.length) return i
+    return {
+      ...i,
+      title: `${i.title ?? ''}; the import rewrite: ${more.join('; ')}`,
+      detail: { ...(i.detail ?? {}), rewrite: more },
+    }
+  })
+  return { items: merged, dropped }
+}
+
+/**
+ * A plugin's `plugin-convert-left` items grouped: those leaving the same import the same way (one
+ * kind, specifier, detail and rewrite advice) are one fix, so one item lists every site
+ * (`detail.sites`, each a convert `left`; `paths` every file). Sixty files each importing
+ * `@/plugins/api/peers` are one item, not sixty. A self-path stays one item per site: each is its
+ * own depth. A group of one is left as it is.
+ * @template {{ id: string, kind: string, paths: string[], title?: string, detail?: { left?: { kind?: string, file?: string, to?: string | null, line?: number, specifier?: string, detail?: string }, rewrite?: string[] } }} T
+ * @param {readonly T[]} items
+ * @param {string} id the plugin's id
+ * @returns {T[]}
+ */
+export function groupConvertLeft(items, id) {
+  const groups = new Map()
+  const keyOf = i => {
+    const l = i.detail?.left
+    if (i.kind !== 'plugin-convert-left' || !l || l.kind === 'self-path') return null
+    return [l.kind, l.specifier ?? '', l.detail ?? '', ...(i.detail?.rewrite ?? [])].join('\0')
+  }
+  for (const i of items) {
+    const k = keyOf(i)
+    if (k === null) continue
+    if (!groups.has(k)) groups.set(k, [])
+    groups.get(k).push(i)
+  }
+  const out = []
+  const done = new Set()
+  for (const i of items) {
+    const k = keyOf(i)
+    const group = k === null ? null : groups.get(k)
+    if (!group || group.length < 2) {
+      out.push(i)
+      continue
+    }
+    if (done.has(k)) continue
+    done.add(k)
+    const sites = group.map(g => g.detail.left)
+    const files = [...new Set(sites.map(l => l.to ?? l.file).filter(Boolean))]
+    const byFile = files.map(f => {
+      const lines = sites
+        .filter(l => (l.to ?? l.file) === f)
+        .map(l => l.line)
+        .filter(Boolean)
+      return lines.length ? `${f}:${lines.join(',')}` : f
+    })
+    const l = sites[0]
+    const rewrite = group[0].detail?.rewrite ?? []
+    out.push({
+      ...group[0],
+      id: itemId('plugin-convert-left', `${id}\0group\0${k}`),
+      paths: files,
+      title: `\`plugin convert\` left ${l.kind}${l.specifier ? ` ('${l.specifier}')` : ''}${l.detail ? `: ${l.detail}` : ''}, at ${sites.length} sites, one fix: ${byFile.join('; ')}${rewrite.length ? `; the import rewrite: ${rewrite.join('; ')}` : ''}`,
+      detail: { ...group[0].detail, left: l, sites },
+    })
+  }
+  return out
 }
 
 /**

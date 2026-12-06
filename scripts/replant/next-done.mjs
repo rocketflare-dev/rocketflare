@@ -38,7 +38,7 @@
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
-import { dependencyOf, importRef } from './auto-close.mjs'
+import { dependencyOf, importRefs } from './auto-close.mjs'
 import { isLintTool } from './carry-config.mjs'
 import {
   consoleIo,
@@ -240,9 +240,11 @@ export function droppedImportItems(items, deleted, exclude = new Set()) {
   return items.filter(i => {
     if (i.state !== 'todo' && i.state !== 'doing') return false
     if (exclude.has(i.id)) return false
-    const ref = importRef(i)
-    if (!ref) return false
-    return gone.has(ref.file) || (i.importSeen?.file ? gone.has(i.importSeen.file) : false)
+    const refs = importRefs(i)
+    if (!refs.length) return false
+    // Every file of a grouped item gone; the one file of any other.
+    if (refs.length > 1) return refs.every(r => gone.has(r.file))
+    return gone.has(refs[0].file) || (i.importSeen?.file ? gone.has(i.importSeen.file) : false)
   })
 }
 

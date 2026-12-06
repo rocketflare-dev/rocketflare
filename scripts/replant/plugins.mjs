@@ -78,6 +78,7 @@ import {
   checkByPlugin,
   divergence,
   FORMATTED_FILE,
+  groupConvertLeft,
   packageInstallGaps,
   packageRelease,
   pluginFileBytes,
@@ -780,7 +781,8 @@ function convertTree(wt, p) {
   // The import rewrite's items name the tree's paths, which convert moved: one convert repeats
   // is the same fix (its item stays, at the package path); the rest follow their file.
   const settled = settleRewriteItems(p.items, plan?.placed ?? [], plan?.left ?? [])
-  p.items = settled.items
+  // One import left the same way in many files is one fix: one item listing its sites.
+  p.items = groupConvertLeft(settled.items, p.id)
   p.dropped = settled.dropped
   p.placed = plan?.placed ?? []
   p.converted = plan?.dir ?? `packages/plugin-${p.id}`

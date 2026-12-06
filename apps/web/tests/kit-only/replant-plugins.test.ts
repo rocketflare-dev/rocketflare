@@ -31,6 +31,7 @@ import {
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { importGoneReason, observeImports } from '../../../../scripts/replant/auto-close.mjs'
 import {
   itemId,
   pluginOrigin,
@@ -43,6 +44,7 @@ import {
   carriedScaffoldPaths,
   checkByPlugin,
   divergence,
+  groupConvertLeft,
   packageRelease,
   probeStatements,
   settleRewriteItems,
@@ -910,5 +912,108 @@ describe('the import-rewrite items of a converted plugin', () => {
       ],
       ['plugin-edit', `${TREE}/index.ts`, null],
     ])
+  })
+
+  it('folds a rewrite item into convert’s for the same file and specifier, at a shifted line', () => {
+    // The rewrite's line is the 0.x text's; convert reads the rewritten text, four lines lower.
+    const left = {
+      file: `${TREE}/api/tools.ts`,
+      to: `${PKG}/api/tools.ts`,
+      kind: 'outside',
+      line: 33,
+      specifier: '@/plugins/api',
+      detail: 'apps/web/src/plugins/api does not resolve',
+    }
+    const { items, dropped } = settleRewriteItems(
+      [
+        {
+          id: 'r-29',
+          kind: 'plugin-rewrite',
+          paths: [`${TREE}/api/tools.ts`],
+          title: `${TREE}/api/tools.ts:29: \`offerTools\` is the copy's own`,
+          detail: { line: 29, specifier: '@/plugins/api' },
+        },
+        {
+          id: 'cl-33',
+          kind: 'plugin-convert-left',
+          paths: [`${PKG}/api/tools.ts`],
+          title: `${PKG}/api/tools.ts:33: \`plugin convert\` left outside ('@/plugins/api')`,
+          detail: { left },
+        },
+      ],
+      [{ from: `${TREE}/api/tools.ts`, to: `${PKG}/api/tools.ts` }],
+      [left]
+    )
+    expect(dropped).toEqual(['r-29'])
+    expect(items.map(i => i.id)).toEqual(['cl-33'])
+    expect(items[0].title).toContain("the import rewrite: `offerTools` is the copy's own")
+  })
+})
+
+describe('the items plugin convert leaves', () => {
+  const PKG = 'packages/plugin-notes/src'
+  const left = (
+    file: string,
+    line: number,
+    kind = 'outside',
+    specifier = '@/plugins/api/peers'
+  ) => ({
+    id: `cl-${file}-${line}`,
+    kind: 'plugin-convert-left',
+    paths: [`${PKG}/${file}`],
+    title: `${PKG}/${file}:${line}: left`,
+    detail: {
+      left: {
+        file: `apps/web/src/plugins/notes/${file}`,
+        to: `${PKG}/${file}`,
+        kind,
+        line,
+        specifier,
+        detail: 'apps/web/src/plugins/api/peers does not resolve',
+      },
+    },
+  })
+
+  it('groups one import left the same way in many files into one item listing its sites', () => {
+    const items = groupConvertLeft(
+      [
+        left('a.ts', 3),
+        left('b.ts', 5),
+        left('b.ts', 9),
+        left('c.ts', 2, 'self-path', '__dirname'),
+        left('d.ts', 2, 'self-path', '__dirname'),
+        left('e.ts', 1, 'outside', '@/plugins/api'),
+      ],
+      'notes'
+    )
+    expect(items.map(i => [i.kind, i.paths])).toEqual([
+      ['plugin-convert-left', [`${PKG}/a.ts`, `${PKG}/b.ts`]],
+      ['plugin-convert-left', [`${PKG}/c.ts`]],
+      ['plugin-convert-left', [`${PKG}/d.ts`]],
+      ['plugin-convert-left', [`${PKG}/e.ts`]],
+    ])
+    expect(items[0].title).toContain(`at 3 sites, one fix: ${PKG}/a.ts:3; ${PKG}/b.ts:5,9`)
+    expect(items[0].id).toBe(groupConvertLeft([left('x.ts', 1), left('y.ts', 1)], 'notes')[0].id)
+
+    // `import-gone` closes the group once none of its files imports the specifier.
+    const wt = mkdtempSync(path.join(tmpdir(), 'rf-group-'))
+    mkdirSync(path.join(wt, PKG), { recursive: true })
+    writeFileSync(path.join(wt, PKG, 'a.ts'), "import { allTables } from '@/plugins/api/peers'\n")
+    writeFileSync(path.join(wt, PKG, 'b.ts'), "import { allTables } from '@/plugins/api/peers'\n")
+    const group = { ...items[0], state: 'todo', source: { detail: items[0].detail } }
+    const state = { items: [group], copy: {} }
+    observeImports(state as never, wt)
+    expect(importGoneReason(group as never, state as never, wt)).toBeNull()
+    writeFileSync(
+      path.join(wt, PKG, 'a.ts'),
+      "import { allTables } from '@rocketflare/kit-sdk/db'\n"
+    )
+    expect(importGoneReason(group as never, state as never, wt)).toBeNull()
+    writeFileSync(
+      path.join(wt, PKG, 'b.ts'),
+      "import { allTables } from '@rocketflare/kit-sdk/db'\n"
+    )
+    expect(importGoneReason(group as never, state as never, wt)).toContain('none of its 2 files')
+    rmSync(wt, { recursive: true, force: true })
   })
 })
