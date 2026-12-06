@@ -52,7 +52,12 @@ import {
   lintsWholeTree,
   unloadableFiles,
 } from '../../../../scripts/replant/next-done.mjs'
-import { currentHome, orderedOpen, pendingPhases } from '../../../../scripts/replant/next-lib.mjs'
+import {
+  currentHome,
+  orderedOpen,
+  pendingPhases,
+  seamHints,
+} from '../../../../scripts/replant/next-lib.mjs'
 import {
   EXCLUDE_LINE,
   excludeFileOf,
@@ -2591,5 +2596,21 @@ export const crmUi = {
       'email_domain_not_allowed'
     )
     expect(knownChanges('const x = 1')).toEqual([])
+  })
+})
+
+describe('replant next: the seam rung', () => {
+  it('names brand.AuthFrame, built from public entries, for an edit to the sign-in card', () => {
+    const [hint] = seamHints({
+      id: 'edited-authcard',
+      kind: 'edit-sealed',
+      paths: ['apps/web/src/ui/components/AuthCard.tsx'],
+      state: 'todo',
+      source: {},
+    } as Item)
+    expect(hint.seam).toBe('brand')
+    expect(hint.where).toContain('`brand.AuthFrame`')
+    expect(hint.where).toContain('`KitAuthFrame`')
+    expect(hint.where).toContain('@rocketflare/kit-ui/hooks/useAppInfo')
   })
 })

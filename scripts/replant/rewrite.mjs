@@ -172,11 +172,30 @@ function fromRef(worktree, flag) {
 }
 
 /**
- * Where a symbol the copy added to a kit file should go: inside `domain`'s folder when the file
- * importing it is a domain's (a domain imports only its own folder and contracts: `inDomain`),
- * else the app's own place for that file, under the slug.
+ * The plugin package a file is, or becomes: `packages/plugin-<id>/…`, or an app plugin's 0.x tree
+ * `apps/web/src/plugins/<id>/…`, which `plugin convert` makes that package. Null otherwise.
  */
-export function suggestHome(kitPath, slug, domain = null) {
+export function pluginPackageOf(file) {
+  const m =
+    /^packages\/plugin-([^/]+)\//.exec(file ?? '') ??
+    /^apps\/web\/src\/plugins\/([^/]+)\//.exec(file ?? '')
+  return m && m[1] !== 'api' ? `packages/plugin-${m[1]}` : null
+}
+
+/**
+ * Where a symbol the copy added to a kit file should go: inside `domain`'s folder when the file
+ * importing it is a domain's (a domain imports only its own folder and contracts: `inDomain`);
+ * inside the importer's plugin package when it is one (`pluginPackageOf`: a package imports no
+ * app file), its `./public` entry for code, `tests/` for a test helper; else the app's own place
+ * for that file, under the slug.
+ */
+export function suggestHome(kitPath, slug, domain = null, importer = null) {
+  const pkg = pluginPackageOf(importer)
+  if (pkg) {
+    return kitPath.startsWith('apps/web/tests/')
+      ? `${pkg}/tests/${path.posix.basename(kitPath)}`
+      : `${pkg}/src/public.ts`
+  }
   if (domain && !kitPath.startsWith('apps/web/tests/')) {
     const home = inDomain(kitPath, domain)
     if (home !== kitPath) return home
@@ -421,7 +440,12 @@ export async function planRewrite(options) {
     copyKitOrigin,
     copyChangedSignature,
     suggestHome: (p, importer) =>
-      suggestHome(p, app.slug, domainOf(importer, domains) ?? homeOf.get(importer) ?? null),
+      suggestHome(
+        p,
+        app.slug,
+        domainOf(importer, domains) ?? homeOf.get(importer) ?? null,
+        importer
+      ),
   }
 
   // ---- each file

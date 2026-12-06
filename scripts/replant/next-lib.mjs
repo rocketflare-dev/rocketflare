@@ -728,7 +728,7 @@ export const SEAM_HINTS = Object.freeze([
     test: p => /useAppInfo|login-panel|dev-accounts|LogoMark|LoginArt|AuthCard/.test(p),
     seam: 'brand',
     where:
-      'apps/web/src/brand.ts (`BRAND`) and apps/web/src/ui/brand/ (`BrandMark`, `LoginArt`, `loginPanelArt`)',
+      "apps/web/src/brand.ts (`BRAND`) and apps/web/src/ui/brand/ (`BrandMark`, `LoginArt`, `loginPanelArt`); the sign-in card's frame or header: `brand.AuthFrame` in apps/web/src/ui/brand/index.ts, a component built with the public `KitAuthFrame` (`@rocketflare/kit-ui/components/identity/AuthCard`), `ThemeToggle` (`@rocketflare/kit-ui/components/shell/ThemeToggle`) and `useAppInfo` (`@rocketflare/kit-ui/hooks/useAppInfo`), or `authHeaderTagline`",
     doc: 'docs/CONCEPTS.md §7',
   },
   {

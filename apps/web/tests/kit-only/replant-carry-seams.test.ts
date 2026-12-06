@@ -840,6 +840,28 @@ describe('provenance', () => {
     expect(r.notes.join('\n')).toContain('the app has docs/THREAT-MODEL.md: kept (not removed)')
   })
 
+  it('raises no item for a removed example the plant already took out of the 1.0 tree', () => {
+    const pinManifest = {
+      surfaces: [{ id: 'example-hr', kind: 'example', anchor: 'apps/web/src/example-hr/index.ts' }],
+    }
+    const args = {
+      ours: { app: expected.app, surfaces: [] },
+      theirs: { ...theirs, surfaces: pinManifest.surfaces },
+      pinManifest,
+      expected,
+      version: '1.0.0',
+      movedTo: (p: string) => p,
+    }
+    expect(carryProvenance({ ...args, treeHas: () => false }).leftovers).toEqual([])
+    expect(carryProvenance({ ...args, treeHas: () => false }).notes.join('\n')).toContain(
+      'the plant removed it'
+    )
+    // Still in the 1.0 tree: the item stands.
+    expect(carryProvenance({ ...args, treeHas: () => true }).leftovers.map(l => l.key)).toEqual([
+      'surface:example-hr',
+    ])
+  })
+
   it('writes no tsconfig include or Biome skip for an old ownership record: package tests are opt-in', () => {
     const root = mkdtempSync(path.join(os.tmpdir(), 'rf-provenance-tiers-'))
     try {
