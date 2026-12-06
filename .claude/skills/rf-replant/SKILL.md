@@ -9,7 +9,7 @@ argument-hint: "<path to the 0.x app>"
 The replant builds the app again on a fresh 1.0 tree instead of merging 1.0 into it. Read
 `docs/REPLANT.md` first if the person has not: it says what this costs and what it never touches.
 Every command is `node <kit>/scripts/replant.mjs <command>`, where `<kit>` is the kit checkout at
-the release (the workbench): `status` prints it, and every command `next` prints names it in full.
+the release: `status` prints it, and every command `next` prints names it in full.
 
 ## Where you run
 
@@ -26,13 +26,21 @@ the release (the workbench): `status` prints it, and every command `next` prints
    each with its own note. Never make a change that belongs to no item.
 2. **Edit a kit package (`packages/kit-*`) only as an item's last rung**: prefer what 1.0 already
    has, a seam, or the app's own file. The guard pauses the first edit to a package file once;
-   read its note, then make the edit again.
+   read its note, then make the edit again (`kit:verify` lists it). The app's own files are the
+   app's to change: an item may thread `ctx.units` through the app's own seed or reset code, or move
+   its file handling to `ctx.storage()`, when 1.0 asks for it.
 3. **Never weaken or delete a test** to make it pass. A failing test is evidence: find whose item
    it is, and carry its intent.
 4. **Never push.** Never open a PR, never deploy.
-5. **Never touch the app's own checkout** (its files, branches, `.dev.vars`) or any database but
+5. **The gate is the judge.** Run every check the way `pnpm gate` runs it (its Biome flags, the
+   package's own `typecheck` script, the whole suite under its project): a check that passes
+   another way proves nothing at `finish`.
+6. **Never touch the app's own checkout** (its files, branches, `.dev.vars`) or any database but
    the worktree's own local or test one. The live database is the person's (`finish` prints how).
-6. **Stop at an item boundary** when asked, or when the session must end: close or set aside the
+7. **Record what you improvised.** Every step this skill or an item did not cover (a command you
+   had to guess, a workaround, a check you added) is a gap: say it in the item's note as you go,
+   and keep a running list outside the worktree for the report (Finish).
+8. **Stop at an item boundary** when asked, or when the session must end: close or set aside the
    item in hand, then say in one line where it stopped (`stopped after <id>; <n> open; next:
    <id>`).
 
@@ -47,8 +55,9 @@ Run each without `--apply`, show the person the plan (the table, the counts), ap
    URL). Without it the plugins' files are "not compared" and an edit the app made to a plugin is
    missed. Show the summary table and its "Agent items (estimate)" row: what the loop takes in
    from the inventory, one item per edited kit file, changed test, guidance file to review and
-   edit to a kit example plugin or file edited or added in a published plugin, plus one item for the own files at a former kit path, if any. The rewriter adds about one item per own import of something 1.0 moved
-   (the rehearsal: 57 estimated, 18 import items on top).
+   edit to a kit example plugin or file edited or added in a published plugin, plus one item for
+   the own files at a former kit path, if any. The rewriter adds about one item per own import of
+   something 1.0 moved (a rehearsal: 57 estimated, 18 import items on top).
 3. `plant <app> --apply --install`: the branch `replant/<version>` in a new worktree, the 1.0 tree
    in the app's names. `pnpm kit:verify` in the worktree then lists no edited file.
 4. `carry <worktree>` then `--apply`: the mechanical carries, one commit per seam (a seam with
@@ -62,6 +71,9 @@ Run each without `--apply`, show the person the plan (the table, the counts), ap
    read the plan's line "the copy changed N of its M file(s)": when the app has clearly diverged
    (most of it rewritten, its behaviour the app's), carry it as the app's own with `--own <id>`;
    otherwise keep the default. Tell the person which and why; the choice is recorded per plugin.
+   After its commits the step runs `plugin check`, Biome with the gate's flags and a
+   `db:generate` probe; when it asks for `pnpm install` first, run it in the worktree, commit
+   `pnpm-lock.yaml`, then `plugins <worktree> --check`. What fails becomes `plugin-*` items.
 
 ## The loop
 
@@ -89,9 +101,9 @@ have been worked is taken back with `next --id <id> --reopen`. `finish`'s report
 paths in its row, or `next --id <id>`) only when its row does not settle it. Write the decisions
 to a file outside the worktree and run `done --batch`: each decision is checked as one `done`
 checks it, every changed file must belong to exactly one decision (its item's paths, or the
-paths it names in `"files"`: any decision whose change reaches past its item's paths, a seam, a
-move or a fix a `plugin-check` needs elsewhere; two items sharing a file are one decision with
-`"also"`), Biome and the kit tests run once, and any failure commits nothing and names the
+paths it names in `"files"`, which any decision may give, a folder ending in `/` covering the files
+under it; two items sharing a file are one decision with `"also"`, and a `"nothing": true` decision
+claims no file another decision changed), Biome and the kit tests run once, and any failure commits nothing and names the
 items. Each decision is a commit of its own, as `done` makes it. Mechanical kinds (carry
 leftovers, imports, plugin edits to docs) go in large batches; judgement items one at a time or a
 few together, each with its own note.
@@ -122,8 +134,9 @@ needs: [loop.md](loop.md). The 1.0 seams an edit may move to: [seams.md](seams.m
 ## A plugin package with many items: one sub-agent
 
 When one of the app's own plugin packages (`packages/plugin-<id>/`, converted by `plugins`) has
-many open items (`next --all` groups them; about eight or more), you may hand that package to ONE
-sub-agent while the main loop **pauses**: start it, wait for it, then go on. Never two at once,
+many open items (`next --all` groups them; about eight or more), hand that package to ONE
+sub-agent while the main loop **pauses**: start it, wait for it, then go on. The main loop only
+orchestrates: it briefs, reads the report, and takes what was left. Never two at once,
 and never the main loop alongside it (the worktree's tree lock refuses a second writer anyway).
 Its brief, in full:
 
@@ -132,9 +145,14 @@ Its brief, in full:
 - it follows these rules and loop.md: never weakens a test, never pushes, the acceptance for each
   item (`pnpm plugin check <id>`, the package's tests);
 - it closes its own items with `done` or `done --batch`, sequentially;
-- an item whose fix needs a file outside the package it leaves open, and says which and why.
+- an item whose fix needs a file outside the package it leaves open, and says which and why;
+- it reports: the items it closed (id and rung), the items it left and why, every exported
+  signature of the package it changed, and the commands it ran with their results.
 
-When it returns, read its summary, run `status`, and take the items it left with `next`.
+When it returns, read its report, run `status`, and take the items it left with `next`. A
+signature it changed cascades: the app's other plugin packages that import this one fail their
+`plugin check` until they follow, so run `pnpm plugin check` over the whole tree before the next
+package.
 
 ## When to ask the owner
 
@@ -162,9 +180,30 @@ shows.
 
 `next` says when no item is open. Then `finish <worktree>` (the plan), and `finish <worktree>
 --apply`: install, `pnpm kit:verify`, `pnpm gate` on the worktree's own test database, then the
-report `docs/app/replant-<version>.md` committed, and this skill removed. Relay what it prints: the
+report `docs/app/replant-<version>.md` committed, and this skill removed (read the rest of this
+section before you run it). Relay what it prints: the
 items set aside or left for the owner, the test database's name, and the person's next steps (the
 review, the database step on a branch of production, staging, the hand-over `git merge -s ours`).
-Run none of those yourself. After the hand-over the app's own checkout needs `pnpm install`, and
+Run none of those yourself.
+
+**Then add what you improvised** (rule 7) to the report as a section of its own, `## Improvised`,
+one line per gap (what was missing, what you did), and commit it: `finish` writes the report
+whole, so add it after.
+
+**Then the smoke check**, in the worktree, on its own local database. The gate does not run the
+app; this does. Copy `apps/web/.dev.vars.example` to `apps/web/.dev.vars` (unless the carry put
+one there) with `DEV_WORKERS_AI=off`, a free `DEV_PORT` and `APP_URL` on that port; then `pnpm
+dev:db:up`, `pnpm db:migrate`, `pnpm seed --demo` and `pnpm dev` (one process: the Worker runs
+inside Vite on `DEV_PORT`). For each role the seed prints (owner, admin, member), dev-login
+(`/login?as=<email>`) and check:
+
+- every page of every plugin and domain renders (no error boundary, no blank page);
+- no API call answers 4xx or 5xx while those pages load;
+- the plugins' pages are styled (their classes reach the stylesheet);
+- a member gets 403 on an admin write.
+
+A headless Playwright script over the installed Chrome (`channel: 'chrome'`, a fresh context, no
+shared profile) does this; write it outside the worktree and never commit it. Report each failure
+as a finding for the person; stop the stack with `pnpm dev:stop`. After the hand-over the app's own checkout needs `pnpm install`, and
 its own pre-replant test database dropped by name (its policies still name the old role, which a
 server where the worktree's test database made `rocketflare_app` never renames).

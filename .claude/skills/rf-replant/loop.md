@@ -28,7 +28,9 @@ Every item ends with `done` (one) or `done --batch` (many, a commit each), or is
 
    `"files"` names a changed file outside the item's own paths, and any decision may give it: a
    seam or a move, an edit whose test is elsewhere, a `plugin-check` fix in a file it does not
-   list. Without it, a file no decision's item names refuses the batch.
+   list. A path ending in `/` covers the files under it. Without it, a file no decision's item
+   names refuses the batch. A `"nothing": true` decision never claims a file another decision
+   changed. Keep a batch to one kind of item: each decision is its own commit either way.
 
 4. `done <wt> --batch <file>`. A refusal commits nothing and names the items: fix those, or take
    them out of the batch and work them alone.
@@ -38,10 +40,12 @@ within its major while 1.0 kept its own (`range-kept`); an import item whose fil
 longer holds its specifier, followed through a move (`import-gone`); the `.dev.vars` leftover of
 an app that has none (`no-dev-vars`). A major bump, a removed dependency, a lint or format tool
 (Biome, TypeScript) whose 1.0 range is below the app's floor, or a moved file that still imports
-it stays an item. The order `next` uses (phases, carry leftovers, the
-database unless an item edits a kit table, the imports with the edits they depend on, scaffold
-edits, package edits, tests, guidance, main's later commits, the database when it waited) is
-explained at the top of `scripts/replant/next-lib.mjs` in the kit.
+it stays an item. A lint or format tool's item is never closed by keeping 1.0's lower range:
+raise the range to the app's, run `pnpm install`, and commit `pnpm-lock.yaml` with the item.
+The order `next` uses (phases, carry leftovers, the database unless an item edits a kit table,
+the imports with the edits they depend on, scaffold edits, package edits, tests, guidance, main's
+later commits, the database when it waited) is explained at the top of
+`scripts/replant/next-lib.mjs` in the kit.
 
 ## Proving an item
 
@@ -115,8 +119,9 @@ had); keep any the app made its own and say so in `--note`. A dropped file's imp
 it: `done` closes every open import item whose file its change deletes, in the same commit, and
 names them. One given in the same batch with `"nothing": true` passes too.
 
-**`carry-leftover`**: what a mechanical carry could not decide. Read its description and detail;
-the proposal file, when there is one, is beside the state. `.dev.vars` is git-ignored: copying it
+**`carry-leftover`**: what a mechanical carry could not decide (the brand carry is no item: it
+keeps the app's own doc comment on `ui/brand/BrandMark.tsx`, or a neutral one, so leave it). Read
+its description and detail; the proposal file, when there is one, is beside the state. `.dev.vars` is git-ignored: copying it
 in (the user name changed) is the change, and it is never printed or committed. The tomls keep
 every one of the app's `[vars]` values; a `crons:` leftover is a cron 1.0's toml declares that the
 app had moved (the kit's sweep at :16, which kit-agents schedules on): it was put back
@@ -183,19 +188,28 @@ only a rule's globs fail the check, a path in prose does not.
 
 **`plugin-*`**: what the plugins step left. `plugin-edit`: the app's change to a published
 plugin, to re-make on the package file the item names (its second path, after the 0.x one, so a
-batch decision on it owns that file; a direct edit: `pnpm plugin upgrade` merges it from then on) or in its scaffold (the app's); a file the app added goes to its own code
-or is dropped. `plugin-check`: what `pnpm plugin check <id>` failed on. A typecheck failure is split
-by file: the item's paths are the files with errors that no other open item holds, and the errors
-in another item's files are printed on that item (`next --id`), settled with its change. Close it
-when `plugin check` no longer reports its files; a fix elsewhere goes in `"files"`.
-`plugin-convert`, `plugin-convert-left`, `plugin-add`: run or finish 1.0's plugin
-command as the item says, then `pnpm plugin check <id>`. A `plugin-convert-left` of a 0.x module
-1.0 has no more (`@/plugins/api/peers`) lists the public forms of its names as candidates
-(`allTables(ctx.db)`, `extensions(ctx, key)` over `ctx.units`; in a test, `makeJobCtx({ db, unit
-}).units` from `@rocketflare/kit-testkit/unit`). A `self-path` one (`import.meta.dirname`): the
-file is shallower in the package than it was in the tree, so re-count each `../` from its new
-place; `next --id` names the target each relative path resolved to before. `plugin-unresolved`: give the clone or
-`--own <id>`, and run `plugins --apply` again.
+batch decision on it owns that file; a direct edit: `pnpm plugin upgrade` merges it from then on)
+or in its scaffold (the app's); a file the app added goes to its own code or is dropped.
+`plugin-check`: what `pnpm plugin check <id>` failed on. A typecheck failure is split by file: the
+item's paths are the files with errors that no other open item holds, and the errors in another
+item's files are printed on that item (`next --id`), settled with its change. Close it when
+`plugin check` no longer reports its files; a fix elsewhere goes in `"files"`. After a fix to an
+app-owned package, regenerate its manifest, `pnpm plugin export packages/plugin-<id>` (the command
+`plugin check` and `plugin export --check` name), and commit `plugin.json` and `release.json`
+with the fix (in `"files"` when the item's paths do not hold them). A changed signature in one app-owned package reaches the packages that import it:
+run plain `pnpm plugin check` before closing. `plugin-convert`, `plugin-convert-left`,
+`plugin-add`: run or finish 1.0's plugin command as the item says, then `pnpm plugin check <id>`.
+`plugin convert` puts a Node-only file of the plugin's `scripts/` at
+`packages/plugin-<id>/scripts/`, outside `src/`; an import it could not re-point there is a
+`plugin-convert-left` naming the script (point it at a module of the package, or keep the script
+in the app's own `scripts/`). A `plugin-convert-left` of a 0.x module 1.0 has no more
+(`@/plugins/api/peers`) lists the public forms of its names as candidates (`allTables(ctx.db)`
+from `@rocketflare/kit-sdk/db`, `extensions(ctx, key)` from `@rocketflare/kit-sdk/units`; in a
+test, `makeJobCtx({ db, unit }).units` from `@rocketflare/kit-testkit/unit`). A `self-path` one
+(`import.meta.dirname`): the file is shallower in the package than it was in the tree, so re-count
+each `../` from its new place; `next --id` names the target each relative path resolved to before.
+`plugin-unresolved`: give the clone or `--own <id>`, and run `plugins --apply` again. When the
+plugins step asks for `pnpm install`, run it and commit `pnpm-lock.yaml`.
 
 **`main-*`**: a commit on the app's main since the branch point (`refresh <worktree> --apply`
 lists them; run it whenever the app's main moves). Read it in the worktree, which shares the
