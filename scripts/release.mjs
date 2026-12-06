@@ -39,6 +39,11 @@
  * at the ref the kit pins, and the version being cut must be at or above the `minKit` floor that entry declares. `--skip-plugin-check` is the escape
  * hatch, and it says so loudly.
  *
+ * In the KIT it runs kit.yml's `plugins` job locally (`pnpm ci:local plugins`, `runPluginsGate`)
+ * after every check and before anything is written, on every release, patches included: CI skips
+ * that job when a change reaches no plugin path (scripts/lib/plugins-job.mjs), so the release is
+ * where the CI plugins are always proven on the tree being tagged. A failure stops the release.
+ *
  * In the KIT it also dispatches the plugin matrix (`.github/workflows/plugin-matrix.yml`, #180)
  * against `main` before anything is written, waits for it at the end (`--matrix-wait`, 10 minutes;
  * 0 = do not wait) and prints `✔` or `⚠ <plugin> fails on main: <step>, <run>` per plugin. It
@@ -324,6 +329,43 @@ function changedSince(ref, root) {
       .filter(Boolean)
   } catch {
     return null
+  }
+}
+
+// ---------------------------------------------------------------- the plugins gate
+
+/** What runs kit.yml's `plugins` job locally: `pnpm ci:local plugins`. */
+export const PLUGINS_GATE_SCRIPT = 'scripts/ci-local.mjs'
+const PLUGINS_JOB_ID = 'plugins'
+
+/**
+ * kit.yml's `plugins` job (the gate with every CI plugin installed), run by `pnpm ci:local
+ * plugins` in the checkout being released — every kit release, patches included, because CI
+ * skips the job on a change that reaches no plugin path. `{ ok, lines }`; a failure stops the
+ * release before anything is written. A checkout with no `scripts/ci-local.mjs` (a fixture, an
+ * old maintenance line) says it was not run. `run` and `say` are injected by the tests.
+ */
+export function runPluginsGate({ root, dryRun = false, run = spawnSync, say = out }) {
+  const script = path.join(root, PLUGINS_GATE_SCRIPT)
+  if (!existsSync(script)) {
+    return { ok: true, lines: [`⚠ plugins gate not run: ${root} has no ${PLUGINS_GATE_SCRIPT}`] }
+  }
+  if (dryRun) {
+    return {
+      ok: true,
+      lines: ['… plugins gate: a release runs `pnpm ci:local plugins` here first'],
+    }
+  }
+  say('… plugins gate: `pnpm ci:local plugins` (the gate with every CI plugin installed) …')
+  const r = run(process.execPath, [script, PLUGINS_JOB_ID], { cwd: root, stdio: 'inherit' })
+  if (r.status === 0) return { ok: true, lines: ['✔ plugins gate              passed'] }
+  return {
+    ok: false,
+    lines: [
+      `error: the plugins gate failed (\`pnpm ci:local plugins\` exited ${r.status ?? r.signal ?? 'abnormally'}): nothing was written.`,
+      '  The CI plugins do not pass on this tree. Fix it (the summary above names the step and its',
+      '  log), then run kit:release again.',
+    ],
   }
 }
 
@@ -1268,6 +1310,15 @@ async function main(argv) {
     if (j.fragments.length === 0) return 'unreleased.md'
     const frags = `${j.fragments.length} fragment(s)`
     return j.legacyHasEntries ? `unreleased.md + ${frags}` : frags
+  }
+
+  // kit.yml skips its `plugins` job when a change reaches no plugin path
+  // (scripts/lib/plugins-job.mjs); a release runs it whatever changed, here, before anything is
+  // written, so no tag goes out with the CI plugins unproven on its tree.
+  if (ctx.kind === 'kit') {
+    const gate = runPluginsGate({ root: repoRoot, dryRun })
+    for (const line of gate.lines) (line.startsWith('✔') || line.startsWith('…') ? out : warn)(line)
+    if (!gate.ok) return 1
   }
 
   if (dryRun) {

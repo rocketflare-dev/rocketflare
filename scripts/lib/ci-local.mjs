@@ -60,9 +60,15 @@ export const EXPRESSIONS = {
     why: 'the merge base with the branch a pull request targets (`--base`, default origin/main)',
     value: ctx => ctx.base,
   },
-  "needs.kit-checks.outputs.count != '0'": {
-    why: 'the CI plugin count, read up front with `default-plugins.mjs --ci --tsv`',
-    value: ctx => ctx.ciPluginCount !== 0,
+  "needs.kit-checks.outputs.count != '0' && needs.kit-checks.outputs.plugins != 'false'": {
+    why:
+      'the CI plugin count, read up front with `default-plugins.mjs --ci --tsv`, and whether the ' +
+      'change versus the base reaches a plugin path (scripts/lib/plugins-job.mjs; `--plugins` forces it)',
+    value: ctx => ctx.ciPluginCount !== 0 && ctx.pluginsJob?.run !== false,
+    reason: ctx =>
+      ctx.ciPluginCount === 0
+        ? 'there are no CI plugins to install'
+        : `${ctx.pluginsJob?.reason ?? 'no plugin path changed'}; \`--plugins\` runs it anyway`,
   },
   "vars.RF_RUNNER || 'ubuntu-latest'": { why: 'runs-on: this machine', value: () => 'local' },
 }
@@ -281,12 +287,22 @@ export function rewrite(text, ctx) {
   return { text: out, applied }
 }
 
+function conditionEntry(job) {
+  const entry = EXPRESSIONS[job.if.replace(/^\$\{\{\s*|\s*\}\}$/g, '')]
+  if (!entry) throw new Error(`${job.key}: \`if: ${job.if}\` is not mapped`)
+  return entry
+}
+
 /** Whether a job runs, by its `if:` (true when it has none). */
 export function jobCondition(job, ctx) {
   if (!job.if) return true
-  const entry = EXPRESSIONS[job.if.replace(/^\$\{\{\s*|\s*\}\}$/g, '')]
-  if (!entry) throw new Error(`${job.key}: \`if: ${job.if}\` is not mapped`)
-  return Boolean(entry.value(ctx))
+  return Boolean(conditionEntry(job).value(ctx))
+}
+
+/** Why a job whose `if:` is false here does not run, in words. */
+export function jobSkipReason(job, ctx) {
+  const entry = job.if ? conditionEntry(job) : null
+  return entry?.reason?.(ctx) ?? `if: ${job.if} is false here`
 }
 
 /**

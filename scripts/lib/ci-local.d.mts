@@ -34,6 +34,8 @@ export interface JobContext {
   testPort: number
   databaseName: (db: string) => string
   databases?: Set<string>
+  /** The plugins job's path verdict (`scripts/lib/plugins-job.mjs`); absent = it runs. */
+  pluginsJob?: { run: boolean; reason: string }
 }
 export function triggersOnPullRequest(doc: unknown): boolean
 export const SKIPPED_JOBS: Record<string, string>
@@ -42,7 +44,10 @@ export const STEP_OVERRIDES: Record<
   string,
   { skip?: string; run?: string; requires?: string; why?: string }
 >
-export const EXPRESSIONS: Record<string, { why: string; value: (ctx: JobContext) => unknown }>
+export const EXPRESSIONS: Record<
+  string,
+  { why: string; value: (ctx: JobContext) => unknown; reason?: (ctx: JobContext) => string }
+>
 export const RUNNER_VARIABLES: Record<string, { why: string; value: (ctx: JobContext) => string }>
 export const WORKFLOW_COMMANDS: string[]
 export function planWorkflows(workflows: { file: string; text: string }[]): {
@@ -54,6 +59,7 @@ export function planWorkflows(workflows: { file: string; text: string }[]): {
 export function unusedEntries(used: Set<string>): string[]
 export function rewrite(text: string, ctx: JobContext): { text: string; applied: string[] }
 export function jobCondition(job: PlannedJob, ctx: JobContext): boolean
+export function jobSkipReason(job: PlannedJob, ctx: JobContext): string
 export function materializeStep(
   step: PlannedStep,
   ctx: JobContext

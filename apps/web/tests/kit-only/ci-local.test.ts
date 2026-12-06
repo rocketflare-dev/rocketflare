@@ -4,7 +4,8 @@
  * reason it does not, and every step it runs is mapped — so a new CI job or step cannot land
  * without the local runner knowing how to run it, and no table entry outlives the step it was for.
  */
-import { readdirSync, readFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { parseYaml } from '../../../../packages/kit-tools/src/repository/yaml-lite.mjs'
@@ -12,6 +13,7 @@ import {
   failingLines,
   type JobContext,
   jobCondition,
+  jobSkipReason,
   materializeStep,
   planWorkflows,
   rewrite,
@@ -19,6 +21,12 @@ import {
   triggersOnPullRequest,
   unusedEntries,
 } from '../../../../scripts/lib/ci-local.mjs'
+import {
+  changedFiles,
+  PLUGINS_JOB_PATHS,
+  pluginsJobVerdict,
+} from '../../../../scripts/lib/plugins-job.mjs'
+import { PLUGINS_GATE_SCRIPT, runPluginsGate } from '../../../../scripts/release.mjs'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
 const DIR = path.join(REPO_ROOT, '.github/workflows')
@@ -74,6 +82,12 @@ describe('the committed workflows', () => {
     if (!plugins) return
     expect(jobCondition(plugins, ctx())).toBe(true)
     expect(jobCondition(plugins, ctx({ ciPluginCount: 0 }))).toBe(false)
+    expect(jobSkipReason(plugins, ctx({ ciPluginCount: 0 }))).toMatch(/no CI plugins/)
+    // The path rule, as kit-checks' `plugins` output gives it in CI.
+    const skipped = ctx({ pluginsJob: { run: false, reason: 'no plugin path changed' } })
+    expect(jobCondition(plugins, skipped)).toBe(false)
+    expect(jobSkipReason(plugins, skipped)).toMatch(/no plugin path changed.*--plugins/)
+    expect(jobCondition(plugins, ctx({ pluginsJob: { run: true, reason: 'x' } }))).toBe(true)
     const scripts = plugins.steps.filter(s => s.kind === 'run').map(s => materializeStep(s, ctx()))
     const all = scripts.map(s => `${s.script}\n${JSON.stringify(s.env)}`).join('\n')
     expect(all).not.toMatch(/localhost:5433\/rocketflare_test\b(?!_)/)
@@ -162,5 +176,102 @@ describe('the local mapping', () => {
       '✖ pnpm test: api failed',
     ])
     expect(failingLines('a\nb\nc', 2)).toEqual(['b', 'c'])
+  })
+})
+
+describe('the plugins job runs only when a change reaches a plugin', () => {
+  it('a kit-sdk, kit-contracts or plugin-machinery change selects it', () => {
+    for (const file of [
+      'packages/kit-sdk/src/assembly.ts',
+      'packages/kit-contracts/src/ai/agui.ts',
+      'packages/kit-tools/src/plugins/internal/units.mjs',
+      'packages/kit-tools/bin/plugin.mjs',
+      'apps/web/src/plugins/server.ts',
+      'docs/ledger/kit-core.json',
+      'docs/plugin-api.md',
+      '.github/ci-plugins.json',
+      '.github/workflows/kit.yml',
+      'scripts/default-plugins.mjs',
+    ]) {
+      expect(pluginsJobVerdict(['README.md', file]), file).toMatchObject({ run: true })
+    }
+    expect(pluginsJobVerdict(['packages/kit-sdk/src/a.ts']).matched).toEqual([
+      'packages/kit-sdk/src/a.ts',
+    ])
+  })
+
+  it('a docs-only or kit-ai change does not', () => {
+    for (const changed of [
+      ['docs/CONCEPTS.md', 'CONTRIBUTING.md'],
+      ['packages/kit-ai/src/models/internal/resolve.ts'],
+      ['packages/kit-tools/bin/gate.mjs', 'apps/web/src/api/index.ts'],
+      [],
+    ]) {
+      const verdict = pluginsJobVerdict(changed)
+      expect(verdict.run, changed.join(', ')).toBe(false)
+      expect(verdict.reason).toMatch(/plugin path/)
+    }
+  })
+
+  it('no base runs it: a missing, all-zero or unresolvable base fails open', () => {
+    expect(pluginsJobVerdict(null)).toMatchObject({ run: true })
+    expect(changedFiles(null, 'HEAD', { cwd: REPO_ROOT })).toBeNull()
+    expect(
+      changedFiles('0000000000000000000000000000000000000000', 'HEAD', { cwd: REPO_ROOT })
+    ).toBeNull()
+    expect(changedFiles('no-such-ref-for-ci-local', 'HEAD', { cwd: REPO_ROOT })).toBeNull()
+    expect(changedFiles('HEAD', 'HEAD', { cwd: REPO_ROOT })).toEqual([])
+  })
+
+  it('every literal path in the list exists, so none outlives the file it named', () => {
+    for (const p of PLUGINS_JOB_PATHS) {
+      const literal = p.replace(/\/\*\*$/, '')
+      if (literal.includes('*')) continue
+      expect(existsSync(path.join(REPO_ROOT, literal)), p).toBe(true)
+    }
+  })
+})
+
+describe('a release runs the plugins job before the tag', () => {
+  const kitDir = () => mkdtempSync(path.join(tmpdir(), 'rf-plugins-gate-'))
+
+  it('runs `ci:local plugins` in the checkout and stops on a failure', () => {
+    const calls: unknown[][] = []
+    const passing = runPluginsGate({
+      root: REPO_ROOT,
+      say: () => {},
+      run: (cmd, args, opts) => {
+        calls.push([cmd, args, opts.cwd])
+        return { status: 0 }
+      },
+    })
+    expect(passing.ok).toBe(true)
+    expect(calls).toEqual([
+      [process.execPath, [path.join(REPO_ROOT, PLUGINS_GATE_SCRIPT), 'plugins'], REPO_ROOT],
+    ])
+    const failing = runPluginsGate({
+      root: REPO_ROOT,
+      say: () => {},
+      run: () => ({ status: 1 }),
+    })
+    expect(failing.ok).toBe(false)
+    expect(failing.lines[0]).toMatch(/the plugins gate failed .*nothing was written/)
+  })
+
+  it('a dry run says it would, and a checkout without the runner says it did not', () => {
+    const never = () => {
+      throw new Error('not run')
+    }
+    expect(runPluginsGate({ root: REPO_ROOT, dryRun: true, run: never })).toMatchObject({
+      ok: true,
+    })
+    const dir = kitDir()
+    try {
+      const r = runPluginsGate({ root: dir, run: never })
+      expect(r.ok).toBe(true)
+      expect(r.lines[0]).toMatch(/plugins gate not run/)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })

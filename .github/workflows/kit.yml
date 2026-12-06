@@ -14,7 +14,9 @@ name: Kit
 #   plugins     the gate with every CI plugin installed — `defaultPlugins` (empty) plus the
 #               canaries in .github/ci-plugins.json (analytics and web-knowledge, opt-in for a clone). The
 #               driver seam is proven as in every gate: the `driver` conformance pass under both
-#               drivers (packages/kit-core/src/db/README.md).
+#               drivers (packages/kit-core/src/db/README.md). It runs only when the change touches a
+#               path that can reach a plugin (scripts/lib/plugins-job.mjs, the one list; no base →
+#               it runs), and `pnpm kit:release` runs it locally before every tag, whatever changed.
 #
 # `pnpm ci:local` runs these jobs and ci.yml's gate on a laptop, each in a scratch worktree, from
 # this file's own steps (scripts/ci-local.mjs; the few things a runner has and a laptop has not
@@ -44,6 +46,7 @@ jobs:
     timeout-minutes: 10
     outputs:
       count: ${{ steps.plugins.outputs.count }}
+      plugins: ${{ steps.paths.outputs.plugins }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -107,6 +110,18 @@ jobs:
       - id: plugins
         name: CI plugins
         run: node scripts/default-plugins.mjs --ci --github-output
+
+      # Does the change reach a plugin? The `plugins` job below costs about eight runner-minutes, so
+      # it runs only when a path in scripts/lib/plugins-job.mjs changed (the one list, which
+      # `pnpm ci:local` reads too). A job skipped by its `if:` counts as passed for branch
+      # protection, where a workflow-level `paths:` filter would leave the required check pending.
+      # No base to diff against → `true`: it fails open. `pnpm kit:release` runs the job before
+      # every tag, whatever changed.
+      - id: paths
+        name: Does the change reach the plugins job
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before || 'HEAD~1' }}
+        run: node scripts/plugins-job.mjs --base "$BASE" --github-output
 
   # Every app starts as a copy renamed by `packages/kit-tools/bin/rename.mjs`, and a hyphenated slug is where the
   # rename bites: the bare kit name becomes `my-app` while its snake form becomes `my_app`, so a
@@ -303,7 +318,7 @@ jobs:
   plugins:
     name: Gate with the CI plugins
     needs: kit-checks
-    if: needs.kit-checks.outputs.count != '0'
+    if: needs.kit-checks.outputs.count != '0' && needs.kit-checks.outputs.plugins != 'false'
     runs-on: ${{ vars.RF_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 20
     steps:
