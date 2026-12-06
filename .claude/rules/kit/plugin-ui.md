@@ -84,6 +84,8 @@ kit's own UI conventions (`.claude/rules/kit/ui.md`) apply to a plugin's pages a
   `App.tsx`, `SideNav` or an eager hook. Compare `pnpm web build` output before and after
   touching an import. A registry the browser reads is a separate file from the one composing other
   plugins' contributions (that one reads the server barrel and drags `postgres` into the UI bundle).
-- **CSS:** its pages are scanned by `index.css`'s `@source "../plugins/**/ui/**/*.{ts,tsx}"`; a
+- **CSS:** its pages are scanned by `index.css`'s `@source "../plugins/**/ui/**/*.{ts,tsx}"`, its
+  package's UI half (`packages/plugin-<id>/src/ui/`) by `@source "../../../../packages/plugin-*/src/ui/**/*.{ts,tsx}"`
+  (a class anywhere else in the package is never generated); a
   library's precompiled CSS needs no scan line and is imported beside the library in its lazy
   component, never added to `index.css`.

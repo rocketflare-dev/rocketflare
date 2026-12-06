@@ -1334,7 +1334,8 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   (default `var(--font-sans)`) is the face of h1–h3 alone — page and section titles, the sign-in
   heading — so a brand can set a heading serif without touching the body. Density is
   comfortable; `data-density="compact"` on the root tightens it. Tailwind scanning is
-  `source(none)` + explicit `@source` lines. A plugin's pages get the `../plugins/**/ui/**` line,
+  `source(none)` + explicit `@source` lines. A plugin's pages get the `../plugins/**/ui/**` line, a plugin package's
+  UI half (`packages/plugin-<id>/src/ui/`) the `packages/plugin-*/src/ui/**` line,
   every app domain's the `../*/ui/**` line (so a new domain needs no edit), and precompiled
   dependency CSS gets none; the dev server, which also reloads the Worker, skips only what neither
   half reads (`devWatchIgnored`, `packages/kit-tools/src/setup/dev-worker.mjs`), and

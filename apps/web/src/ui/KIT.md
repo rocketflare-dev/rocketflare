@@ -44,7 +44,7 @@ streaming, guards, bundle rules, tests) are `.claude/rules/kit/ui.md`, loaded wi
   reset on pathname). A kit page's `RequireGuard` is the const its `KIT_NAV` item carries
   (kit-ui's `navigation/kit-nav.ts`). The units' routes (`kitUi.units`) are mapped per tier inside the same `Suspense`; a `workspace`-tier route lives in the shell, and `Layout`'s `workspace` prop gives it the rail, no padding and the full height.
 - The stylesheet: `index.css` is the app's entry (imports `@rocketflare/kit-ui/styles.css`, the
-  `@source` globs for pages, plugins and domains, then the app's own rules); `theme.css` the
+  `@source` globs for pages, plugins (scaffold and package UI) and domains, then the app's own rules); `theme.css` the
   semantic tokens per theme, whose header comment is the rebrand instructions. The kit's
   structure and primitives, the token fallbacks (`KIT_TOKENS`) and the safelist are kit-ui's
   `styles/`. A rebrand edits `theme.css` and `../shared/theme-tokens.css`, never the kit's

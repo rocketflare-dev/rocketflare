@@ -40,7 +40,8 @@ providers, identity flow: `apps/web/src/ui/CLAUDE.md`.
   The two names are fixed in every app (the rename keeps them); `THEMES` is the list, and a new
   theme name or a file naming one fails `tests/config/theme-names.test.ts`
 - Tailwind scanning is scoped (`source(none)` + explicit `@source` lines in `index.css`, including
-  `../plugins/**/ui/**` and `../*/ui/**` for every app domain, without which a plugin or domain page
+  `../plugins/**/ui/**`, `../../../../packages/plugin-*/src/ui/**` for every plugin package's UI half
+  and `../*/ui/**` for every app domain, without which a plugin or domain page
   renders unstyled; the kit's stylesheet scans the kit's own folders itself, relative to
   `kit.css`, and `tests/config/ui-sources.test.ts` holds both); unscoped, v4 scans the whole
   repo and DaisyUI emits a component per stray class-like word. Never `@source` node_modules without
