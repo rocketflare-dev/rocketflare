@@ -1,5 +1,5 @@
 /**
- * `pnpm test --failed` (`src/gate/internal/test-record.mjs`): a run records the failed files of
+ * `pnpm test --failed` (`src/gate/test-record.mjs`): a run records the failed files of
  * each step, and a re-run runs exactly those, in their step's projects and driver; what failed
  * outside any file, or never ran, re-runs whole.
  */
@@ -13,7 +13,7 @@ import {
   isRecord,
   planFailed,
   withResultsReporter,
-} from '../../src/gate/internal/test-record.mjs'
+} from '../../src/gate/test-record.mjs'
 
 const ROOT = '/repo'
 const everything = () => true

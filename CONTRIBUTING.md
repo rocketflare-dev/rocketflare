@@ -219,7 +219,7 @@ recipes) or `.github/workflows/`, and after a change that made one job fail.
   re-runs under `--failed` only when it ran and failed, and then whatever the path rule says.
   Then run every job before a push.
 - **One holder of the test servers**: the run holds the machine-wide test-server lock that
-  `pnpm test` takes (`packages/kit-tools/src/gate/internal/test-lock.mjs`), so another checkout's `pnpm test` or
+  `pnpm test` takes (`packages/kit-tools/src/gate/test-lock.mjs`), so another checkout's `pnpm test` or
   `ci:local` waits for it instead of sharing the servers; its own jobs inherit it. `--no-wait`
   fails at once when another run holds it. `pnpm kit:release` holds no lock itself: its
   `ci:local plugins` takes it (waiting for another checkout's run).

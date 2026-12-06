@@ -15,8 +15,6 @@
     "./dev/agent-replay": "./src/dev/agent-replay.ts",
     "./dev/tool-egress": "./src/dev/tool-egress.ts",
     "./gate/internal/test-plan": "./src/gate/internal/test-plan.mjs",
-    "./gate/internal/test-lock": "./src/gate/internal/test-lock.mjs",
-    "./gate/internal/test-record": "./src/gate/internal/test-record.mjs",
     "./gate/test-db": "./src/gate/test-db.mjs",
     "./gate/test-tiers": "./src/gate/test-tiers.mjs",
     "./guard/internal/kit-guard-rules": "./src/guard/internal/kit-guard-rules.mjs",

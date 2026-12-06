@@ -13,7 +13,7 @@
  */
 import { existsSync } from 'node:fs'
 import path from 'node:path'
-import { resolveTarget, vitest, WEB_DIR } from './test-plan.mjs'
+import { resolveTarget, vitest, WEB_DIR } from './internal/test-plan.mjs'
 
 /** Where a checkout keeps its record, relative to its root (git-ignored). */
 export const RECORD_FILE = '.test-results/last-failed.json'
@@ -108,7 +108,7 @@ export function isRecord(value) {
  * @param {{ root: string, exists?: (absolute: string) => boolean }} where the root makes the
  *   recorded files absolute for vitest; a recorded file that is gone is dropped, and said
 
- * @returns {import('./test-plan.mjs').TestPlan | { nothing: string } | { error: string }}
+ * @returns {import('./internal/test-plan.mjs').TestPlan | { nothing: string } | { error: string }}
  */
 export function planFailed(env, record, { root, exists = existsSync }) {
   if (record == null) {

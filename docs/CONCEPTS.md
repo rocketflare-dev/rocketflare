@@ -877,7 +877,7 @@ path); no per-PR previews.
 - **`pnpm test --failed` / `pnpm gate --failed`, after a failure**: a full `pnpm test` records the
   failed files of each step (`.test-results/last-failed.json`, git-ignored), and `--failed` runs
   only those, in their step's projects and driver; a step that crashed outside a file or never ran
-  runs whole (`packages/kit-tools/src/gate/internal/test-record.mjs`). Heavy runs take a
+  runs whole (`packages/kit-tools/src/gate/test-record.mjs`). Heavy runs take a
   machine-wide lock on the shared test servers, so a second checkout's run waits instead of
   pushing both into time limits (`test-lock.mjs`; `--no-wait`, `RF_TEST_LOCK=off`).
 - **CI runners are a variable.** Every workflow job runs on `${{ vars.RF_RUNNER || 'ubuntu-latest' }}`:

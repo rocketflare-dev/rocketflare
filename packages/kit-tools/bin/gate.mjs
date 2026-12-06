@@ -61,7 +61,7 @@ const steps = Object.fromEntries(
 )
 let partial = false
 if (args.failed) {
-  // What the last `pnpm test` left failing, nothing more (packages/kit-tools/src/gate/internal/test-record.mjs).
+  // What the last `pnpm test` left failing, nothing more (packages/kit-tools/src/gate/test-record.mjs).
   steps.test = {
     display: 'pnpm test --failed (what the last run left failing)',
     runs: [

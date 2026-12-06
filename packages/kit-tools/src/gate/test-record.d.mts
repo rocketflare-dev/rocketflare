@@ -2,7 +2,7 @@
  * Hand-written types for `test-record.mjs` (the workspace has no `allowJs`). Keep in step with the
  * exports there; `packages/kit-tools/tests/config/test-record.test.ts` typechecks against this.
  */
-import type { TestPlan, TestStep } from './test-plan.mjs'
+import type { TestPlan, TestStep } from './internal/test-plan.mjs'
 
 type Env = Record<string, string | undefined>
 

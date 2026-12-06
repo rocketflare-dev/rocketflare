@@ -1,5 +1,5 @@
 /**
- * The machine-wide test-server lock (`src/gate/internal/test-lock.mjs`): one heavy run at a time
+ * The machine-wide test-server lock (`src/gate/test-lock.mjs`): one heavy run at a time
  * on the shared test servers, a dead holder taken over, a holder's own children let through.
  */
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -15,7 +15,7 @@ import {
   readHolder,
   release,
   tryAcquire,
-} from '../../src/gate/internal/test-lock.mjs'
+} from '../../src/gate/test-lock.mjs'
 
 let dir: string
 let file: string

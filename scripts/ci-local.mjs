@@ -29,7 +29,7 @@
  *               build` over the failed test files `pnpm test` recorded in it; any other runs whole
  *   --no-wait   fail at once when another run holds the test servers' lock, instead of waiting
  *
- * The whole run holds the machine-wide test-server lock (`packages/kit-tools/src/gate/internal/test-lock.mjs`), so
+ * The whole run holds the machine-wide test-server lock (`packages/kit-tools/src/gate/test-lock.mjs`), so
  * another checkout's `pnpm test` or `ci:local` waits for it; its own jobs inherit it.
  *
  * Never touches a container, database or port it did not create: other checkouts' test servers on
@@ -54,15 +54,15 @@ import {
 import { availableParallelism, tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { acquireTestLock, lockFile } from '../packages/kit-tools/src/gate/internal/test-lock.mjs'
 import { COMPOSE_FILE, testPorts } from '../packages/kit-tools/src/gate/internal/test-plan.mjs'
-import { RECORD_FILE } from '../packages/kit-tools/src/gate/internal/test-record.mjs'
 import {
   COMMENT_PREFIX,
   checkoutComment,
   checkoutHash,
   checkoutPath,
 } from '../packages/kit-tools/src/gate/test-db.mjs'
+import { acquireTestLock, lockFile } from '../packages/kit-tools/src/gate/test-lock.mjs'
+import { RECORD_FILE } from '../packages/kit-tools/src/gate/test-record.mjs'
 import {
   CI_RECORD_FILE,
   failingLines,

@@ -16,12 +16,12 @@
  * filesystem (`lib/gate-changed.mjs`).
  *
  * `--failed` re-runs what the last full run left failing: each web step narrowed to its failed
- * files, a step that failed outside any file or never ran whole (`src/gate/internal/test-record.mjs`).
+ * files, a step that failed outside any file or never ran whole (`src/gate/test-record.mjs`).
  * A full run and a `--failed` run replace the record (`.test-results/last-failed.json`); the inner
  * loop and `--changed` leave it alone.
  *
  * A run that uses the shared test servers takes the machine-wide lock first
- * (`src/gate/internal/test-lock.mjs`): a second checkout's run waits, naming the holder.
+ * (`src/gate/test-lock.mjs`): a second checkout's run waits, naming the holder.
  * `--no-wait` fails instead; `RF_TEST_LOCK=off` skips the lock.
  */
 import { spawn, spawnSync } from 'node:child_process'
@@ -31,7 +31,6 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { planChanged, selectTests } from '../src/gate/gate-changed.mjs'
 import { changedFiles, fsHelpers, workspacePackages } from '../src/gate/gate-changed-git.mjs'
-import { acquireTestLock, lockFile } from '../src/gate/internal/test-lock.mjs'
 import {
   COMPOSE_FILE,
   envTestDatabasePort,
@@ -45,14 +44,15 @@ import {
   testPorts,
   WEB_DIR,
 } from '../src/gate/internal/test-plan.mjs'
+import { applyCheckoutDatabase } from '../src/gate/test-db.mjs'
+import { acquireTestLock, lockFile } from '../src/gate/test-lock.mjs'
 import {
   buildRecord,
   failedFilesOf,
   planFailed,
   RECORD_FILE,
   withResultsReporter,
-} from '../src/gate/internal/test-record.mjs'
-import { applyCheckoutDatabase } from '../src/gate/test-db.mjs'
+} from '../src/gate/test-record.mjs'
 import { testTiers, tiersLine } from '../src/gate/test-tiers.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
@@ -256,7 +256,7 @@ if (plan.target === 'local') {
   if (chosen) console.log(`· test database: ${chosen.name} (this checkout's, ${chosen.path})`)
 }
 
-// One heavy run at a time on the shared test servers (`src/gate/internal/test-lock.mjs`): a run
+// One heavy run at a time on the shared test servers (`src/gate/test-lock.mjs`): a run
 // that starts them, or a whole suite on them; a run narrowed to files is light and does not wait.
 const suiteRun =
   !failedMode &&
@@ -321,7 +321,7 @@ function explainProxy(sinceSeconds) {
 }
 
 const resultsDir = mkdtempSync(path.join(tmpdir(), 'rf-test-results-'))
-/** @type {import('../src/gate/internal/test-record.mjs').StepResult[]} */
+/** @type {import('../src/gate/test-record.mjs').StepResult[]} */
 const results = []
 let failedStep = null
 for (const [i, step] of plan.steps.entries()) {
