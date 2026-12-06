@@ -28,7 +28,9 @@ step it cannot map fails `tests/kit-only/ci-local.test.ts`: map it in `scripts/l
 (`CONTRIBUTING.md`, "Every CI job, locally"). The `plugins` job runs, in CI and in `ci:local`,
 only when the change touches a path in `scripts/lib/plugins-job.mjs` (`--plugins` forces it
 locally); a new kind of file the job depends on joins that list. `pnpm kit:release` runs it
-before every tag.
+before every tag. After a failure, fix it and run `pnpm ci:local --failed` (only the failed
+jobs, and in each only its failed test files; a job the path rule skipped is not a failure),
+then the whole run once before the push.
 
 ## Thin pages
 

@@ -70,6 +70,8 @@ const FIXED: Record<string, string> = {
     'the sealed packages’ scope and the contracts package they import: never renamed, so a copy imports them by the kit’s scope',
   [KIT.fixedPatterns[2]?.source ?? '']:
     'the security-audit runs folder: the sealed sandbox command and the app’s audit tools name one folder',
+  [KIT.fixedPatterns[3]?.source ?? '']:
+    'the machine-wide test-server lock: every checkout on the same test ports names one file',
 }
 
 /**

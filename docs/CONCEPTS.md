@@ -874,6 +874,12 @@ path); no per-PR previews.
   compiler, lint or vitest config, a toml, a migration, the test harness or the gate itself makes
   it the full gate. It is for local commits only: run the full `pnpm gate` before a push, and no
   workflow passes `--changed`.
+- **`pnpm test --failed` / `pnpm gate --failed`, after a failure**: a full `pnpm test` records the
+  failed files of each step (`.test-results/last-failed.json`, git-ignored), and `--failed` runs
+  only those, in their step's projects and driver; a step that crashed outside a file or never ran
+  runs whole (`packages/kit-tools/src/gate/test-record.mjs`). Heavy runs take a
+  machine-wide lock on the shared test servers, so a second checkout's run waits instead of
+  pushing both into time limits (`test-lock.mjs`; `--no-wait`, `RF_TEST_LOCK=off`).
 - **CI runners are a variable.** Every workflow job runs on `${{ vars.RF_RUNNER || 'ubuntu-latest' }}`:
   unset, GitHub's hosted runners; set (repository or organisation variable), any runner label —
   Blacksmith, larger runners, self-hosted. A called workflow reads the caller's `vars`, so a plugin

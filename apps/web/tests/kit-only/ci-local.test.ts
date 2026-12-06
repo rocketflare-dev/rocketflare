@@ -11,12 +11,17 @@ import { describe, expect, it } from 'vitest'
 import { parseYaml } from '../../../../packages/kit-tools/src/repository/yaml-lite.mjs'
 import {
   failingLines,
+  gateFailedSteps,
   type JobContext,
   jobCondition,
   jobSkipReason,
   materializeStep,
+  mergeCiRecord,
+  planRerun,
   planWorkflows,
+  rerunSteps,
   rewrite,
+  runsGate,
   selectJobs,
   triggersOnPullRequest,
   unusedEntries,
@@ -176,6 +181,136 @@ describe('the local mapping', () => {
       '✖ pnpm test: api failed',
     ])
     expect(failingLines('a\nb\nc', 2)).toEqual(['b', 'c'])
+  })
+})
+
+describe('ci:local --failed', () => {
+  const { runnable } = planWorkflows(WORKFLOWS)
+  const job = (id: string) => {
+    const j = runnable.find(r => r.id === id)
+    if (!j) throw new Error(`no job ${id}`)
+    return j
+  }
+  const testRecord = { steps: [{ files: ['apps/web/tests/api/a.test.ts'] }, { files: [] }] }
+
+  it('finds the gate step in every job that has one, as the re-run rewrites it', () => {
+    for (const id of ['gate', 'renamed', 'examples-removed', 'exit', 'plugins']) {
+      const gate = job(id).steps.filter(runsGate)
+      expect(gate, id).toHaveLength(1)
+      const rewritten = rerunSteps(job(id)).filter(s => s.seedRecord)
+      expect(rewritten.map(s => s.run)).toEqual([
+        String(gate[0].run)
+          .trim()
+          .replace(/pnpm gate$/, 'pnpm gate --failed test build'),
+      ])
+      // Every other step, the setup included, runs as written.
+      expect(rerunSteps(job(id)).filter(s => !s.seedRecord)).toEqual(
+        job(id).steps.filter(s => !runsGate(s))
+      )
+    }
+    expect(rerunSteps(job('exit')).find(s => s.seedRecord)?.run).toBe(
+      'TEST_KIT_PACKAGES=all pnpm gate --failed test build'
+    )
+  })
+
+  it('never re-runs a job the plugins path rule skipped', () => {
+    const skip = { status: 'skipped', failedStep: null, gateFailed: null, testRecord: null }
+    const fail = { status: 'failed', failedStep: 'pnpm gate', gateFailed: ['lint'], testRecord }
+    const skipped = planRerun({ jobs: { plugins: skip, gate: fail } }, runnable)
+    if ('error' in skipped) throw new Error(skipped.error)
+    expect(skipped.reruns.map(r => r.job.id)).toEqual(['gate'])
+    expect(skipped.passed).toEqual(['plugins'])
+  })
+
+  it("reads which gate steps failed from the gate's own last line", () => {
+    expect(gateFailedSteps('…\n✖ pnpm gate failed: test\n')).toEqual(['test'])
+    expect(gateFailedSteps('✖ pnpm gate failed: lint, test')).toEqual(['lint', 'test'])
+    expect(gateFailedSteps('Error: pnpm install failed')).toBeNull()
+  })
+
+  it('re-runs a job whose gate failed in its tests alone as setup + those tests; any other whole', () => {
+    const record = {
+      jobs: {
+        gate: { status: 'failed', failedStep: 'pnpm gate', gateFailed: ['test'], testRecord },
+        renamed: {
+          status: 'failed',
+          failedStep: 'pnpm gate',
+          gateFailed: ['lint'],
+          testRecord: null,
+        },
+        exit: {
+          status: 'timed out',
+          failedStep: 'pnpm install --frozen-lockfile',
+          gateFailed: null,
+          testRecord: null,
+        },
+        'examples-removed': {
+          status: 'failed',
+          failedStep: 'pnpm gate',
+          gateFailed: ['test'],
+          testRecord: null,
+        },
+        'kit-checks': { status: 'passed', failedStep: null, gateFailed: null, testRecord: null },
+        plugins: { status: 'skipped', failedStep: null, gateFailed: null, testRecord: null },
+      },
+    }
+    const plan = planRerun(record, runnable)
+    if ('error' in plan) throw new Error(plan.error)
+    expect(plan.passed.sort()).toEqual(['kit-checks', 'plugins'])
+    const modes = Object.fromEntries(plan.reruns.map(r => [r.job.id, [r.mode, r.reason]]))
+    expect(modes.gate).toEqual([
+      'tests',
+      'its tests: 1 failed file(s), 1 whole step(s), after its setup',
+    ])
+    expect(modes.renamed).toEqual(['whole', 'whole: failed at "pnpm gate" (gate: lint)'])
+    expect(modes.exit[0]).toBe('whole')
+    // The gate failed in its tests but `pnpm test` left no record (it failed before any step).
+    expect(modes['examples-removed'][0]).toBe('whole')
+    expect(planRerun(null, runnable)).toMatchObject({ error: expect.stringMatching(/first/) })
+  })
+
+  it('merges a run into the record: the jobs it ran replaced, the rest kept', () => {
+    const before = mergeCiRecord(
+      null,
+      [
+        {
+          id: 'gate',
+          status: 'failed',
+          failedStep: 'pnpm gate',
+          gateFailed: ['test'],
+          testRecord,
+          log: 'a',
+        },
+        {
+          id: 'renamed',
+          status: 'passed',
+          failedStep: null,
+          gateFailed: null,
+          testRecord: null,
+          log: 'b',
+        },
+      ],
+      { head: 'h1', tree: 't1', at: 'then' }
+    )
+    const after = mergeCiRecord(
+      before,
+      [
+        {
+          id: 'gate',
+          status: 'passed',
+          failedStep: null,
+          gateFailed: null,
+          testRecord: null,
+          log: 'c',
+        },
+      ],
+      { head: 'h2', tree: 't2', at: 'now' }
+    )
+    expect(after).toMatchObject({ head: 'h2', tree: 't2', recordedAt: 'now' })
+    expect(after.jobs.gate).toMatchObject({ status: 'passed', recordedAt: 'now' })
+    expect(after.jobs.renamed).toMatchObject({ status: 'passed', recordedAt: 'then' })
+    const rerun = planRerun(after, runnable)
+    expect(rerun).toMatchObject({ reruns: [] })
   })
 })
 

@@ -344,6 +344,9 @@ const PLUGINS_JOB_ID = 'plugins'
  * skips the job on a change that reaches no plugin path. `{ ok, lines }`; a failure stops the
  * release before anything is written. A checkout with no `scripts/ci-local.mjs` (a fixture, an
  * old maintenance line) says it was not run. `run` and `say` are injected by the tests.
+ * The release holds no test-server lock itself: `ci:local` takes it for the run (waiting on another
+ * checkout's), and the child inherits the environment, so under a holder its
+ * `RF_TEST_LOCK_TOKEN` passes it through rather than waiting on its own ancestor.
  */
 export function runPluginsGate({ root, dryRun = false, run = spawnSync, say = out }) {
   const script = path.join(root, PLUGINS_GATE_SCRIPT)

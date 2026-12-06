@@ -36,6 +36,8 @@ export function parseGateArgs(
       keepGoing: boolean
       /** null: the full gate; '': `--changed` against the default base; else the named ref. */
       changed: string | null
+      /** The test step runs `pnpm test --failed`. */
+      failed: boolean
       steps: string[]
     }
   | { error: string }

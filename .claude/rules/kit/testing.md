@@ -320,7 +320,24 @@ whole pre-commit gate. The inner loop is `pnpm test <suite…> [file…]`: `api`
 under `postgres` with the database expected up (`pnpm test:db:up`, or any earlier `pnpm test`),
 and a file path or a name filter narrows it (`pnpm test api tests/api/health.test.ts`: a path is from `apps/web`).
 `pnpm test web` is the full web plan without the other packages. The `apps/web` `test:*` scripts
-(`pnpm web test:api` and the rest) are one-line aliases for these. The project lists live in
+(`pnpm web test:api` and the rest) are one-line aliases for these.
+
+**After a failure, re-run only what failed.** A full `pnpm test` (and `pnpm test web`) records the
+failed test files of each step in `.test-results/last-failed.json` (git-ignored, this checkout's
+own, replaced by every full run). `pnpm test --failed` runs exactly those files, each in its own
+step's projects and driver, with the recorded `TEST_KIT_PACKAGES`; a step that failed outside
+any file (a crash) or that the run never reached runs whole; nothing failed, it runs nothing.
+It records in turn, so repeat it until it passes, then run the full gate before a push.
+`pnpm gate --failed` is the gate with its test step as `pnpm test --failed`. The inner loop and
+`--changed` leave the record alone. The record's logic: `packages/kit-tools/src/gate/test-record.mjs`.
+
+**One heavy run at a time.** Every checkout on a machine shares the test Postgres and Neon proxy
+on the same ports, and two full runs at once push each other into hook and test time limits.
+`pnpm test` takes a lock (a file in the OS temp folder, keyed by the test Postgres port, holding
+the pid and checkout) before a run that starts the servers or runs a whole suite; a second run
+waits, naming the holder, and takes over a lock whose pid is dead. A run narrowed to files does
+not wait. `--no-wait` fails instead of waiting; `RF_TEST_LOCK=off` runs alongside. A holder's own
+children (the gate's `pnpm test`) pass through (`packages/kit-tools/src/gate/test-lock.mjs`). The project lists live in
 `packages/kit-tools/src/gate/internal/test-plan.mjs` (`SUITES`), never in a `package.json`, so a new project changes no
 script. `pnpm test:coverage`. `REQUIRE_PROVISIONED=1 pnpm --filter @rocketflare/web test:config` is what CI runs
 before a deploy.

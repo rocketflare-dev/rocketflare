@@ -167,6 +167,7 @@ pnpm ci:local                   # every job, 2 at a time; a summary table, exit 
 pnpm ci:local plugins renamed   # some of them, by id (a job named here always runs)
 pnpm ci:local --plugins         # every job, the plugins job even when no plugin path changed
 pnpm ci:local --jobs 3 --keep   # more at once; keep the worktrees (`--clean` removes them)
+pnpm ci:local --failed          # only the jobs that failed last time, and in each only what failed
 ```
 
 Run it before the first push of any pull request that touches `packages/kit-*`, a plugin entry
@@ -208,6 +209,20 @@ recipes) or `.github/workflows/`, and after a change that made one job fail.
   that take 0.2 s alone. The summary says when a job failed on time limits alone: run that job
   by itself, or with `TEST_LATENCY_FACTOR=2` (passed through to every job; it only raises the
   limits), before reading it as a regression.
+- **`--failed`**: every run records each job's result in `.test-results/ci-local.json`
+  (git-ignored; each job run replaces its entry), with the failed test files its `pnpm test`
+  recorded. `--failed` re-runs only the jobs that failed: one whose gate failed in its test step
+  alone runs its setup steps (install, rename…), then `pnpm gate --failed test build` over that
+  record; one that failed anywhere else (install, lint, typecheck, a setup step) runs whole. It
+  prints which and why, and with nothing failed it runs nothing. A job the plugins path rule
+  skipped is recorded as skipped, not failed, so `--failed` never runs it; the plugins job
+  re-runs under `--failed` only when it ran and failed, and then whatever the path rule says.
+  Then run every job before a push.
+- **One holder of the test servers**: the run holds the machine-wide test-server lock that
+  `pnpm test` takes (`packages/kit-tools/src/gate/test-lock.mjs`), so another checkout's `pnpm test` or
+  `ci:local` waits for it instead of sharing the servers; its own jobs inherit it. `--no-wait`
+  fails at once when another run holds it. `pnpm kit:release` holds no lock itself: its
+  `ci:local plugins` takes it (waiting for another checkout's run).
 - **Not run**: `evals.yml` (real models, a labelled pull request only: `pnpm eval`) and
   Blacksmith's "Proof" check, which is not a workflow in this repository.
 

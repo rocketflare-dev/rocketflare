@@ -6,6 +6,8 @@
  *
  * `--changed` runs each step over what the branch changed (`lib/gate-changed.mjs` decides) — the
  * fast loop for local commits. A push still gets the full gate; CI never runs `--changed`.
+ * `--failed` runs every step, the test step as `pnpm test --failed`: after a failed gate, the
+ * fixes, then this.
  */
 import { spawnSync } from 'node:child_process'
 import path from 'node:path'
@@ -58,6 +60,16 @@ const steps = Object.fromEntries(
   ])
 )
 let partial = false
+if (args.failed) {
+  // What the last `pnpm test` left failing, nothing more (packages/kit-tools/src/gate/test-record.mjs).
+  steps.test = {
+    display: 'pnpm test --failed (what the last run left failing)',
+    runs: [
+      { cwd: '.', command: [process.execPath, 'packages/kit-tools/bin/test.mjs', '--failed'] },
+    ],
+  }
+  partial = args.steps.includes('test')
+}
 if (args.changed !== null) {
   const base = resolveBase(ROOT, args.changed)
   if ('error' in base) {
@@ -164,5 +176,5 @@ if (failed.length) {
 console.log(
   !partial
     ? '✔ pnpm gate passed'
-    : '✔ pnpm gate --changed passed — run the full `pnpm gate` before you push'
+    : `✔ pnpm gate ${args.failed ? '--failed' : '--changed'} passed — run the full \`pnpm gate\` before you push`
 )
