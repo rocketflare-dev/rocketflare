@@ -854,7 +854,7 @@ describe('the import-rewrite items of a converted plugin', () => {
         rewrite(`${TREE}/index.ts`, 1),
         rewrite(`${TREE}/ui/page.ts`, 3),
         rewrite(`${TREE}/routes.ts`, 2),
-        { id: 'edit', kind: 'plugin-edit', paths: [`${TREE}/index.ts`] },
+        { id: 'edit', kind: 'plugin-edit', paths: [`${TREE}/index.ts`], title: undefined },
       ],
       placed,
       [{ file: `${TREE}/index.ts`, line: 1 }]
