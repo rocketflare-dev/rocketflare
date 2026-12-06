@@ -61,3 +61,8 @@ export function settleRewriteItems<
 ): { items: T[]; dropped: string[] }
 /** The plugin packages' dependencies the worktree has not linked (`<dep> (packages/plugin-<id>)`). */
 export function packageInstallGaps(wt: string, ids: readonly string[]): string[]
+/** What a `plugin-convert-left` item can be pointed at: public-form candidates, a self-path hint. */
+export function convertLeftHelp(
+  left: { kind?: string; file?: string; to?: string | null; specifier?: string } | null | undefined,
+  text: string | null
+): { candidates: string[]; forms: string[]; hint: string | null }

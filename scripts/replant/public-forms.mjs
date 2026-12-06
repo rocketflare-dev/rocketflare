@@ -7,8 +7,11 @@
  *
  * Each entry: the 0.x `names`, the public form to `use`, the 1.0 ledger rows that prove it is
  * public (`ledger`: `<package>/<module>#<export>`, each `tier: public` in `docs/ledger/`; a test
- * checks them), and `from`, where the finding came from. A new entry comes from a replant or an
- * inventory that found the names. Kit repository only (`kitOnly`).
+ * checks them), and `from`, where the finding came from. `modules`, when present, are the 0.x
+ * modules (as a plugin imported them) the names were taken from: `plugin convert` leaves an import
+ * of a module 1.0 no longer has with no names, and the forms of that module are its candidates. A
+ * new entry comes from a replant or an inventory that found the names. Kit repository only
+ * (`kitOnly`).
  */
 
 export const PUBLIC_FORMS = Object.freeze([
@@ -44,12 +47,65 @@ export const PUBLIC_FORMS = Object.freeze([
     ],
     from: 'the inventories of several copies: own queries building a visibility scope by hand',
   },
+  {
+    id: 'all-tables',
+    names: ['allTables'],
+    use: "`allTables(ctx.db)` from `@rocketflare/kit-sdk/db`: the merged schema, every kit table and every installed unit's, read off any context's `db`",
+    ledger: ['kit-sdk/./db#allTables'],
+    modules: ['@/plugins/api/peers'],
+    from: "a copy with app-owned plugins: a plugin reading a peer unit's table through the app barrel",
+  },
+  {
+    id: 'unit-extensions',
+    names: ['extensions', 'extensionSources'],
+    use: "`extensions(ctx, key)` / `extensionSources(ctx, key)` from `@rocketflare/kit-sdk/units`, over the context's `ctx.units`; in a test, the units of `makeJobCtx({ db, unit })` from `@rocketflare/kit-testkit/unit`",
+    ledger: [
+      'kit-sdk/./units#extensions',
+      'kit-sdk/./units#extensionSources',
+      'kit-testkit/./unit#makeJobCtx',
+    ],
+    modules: ['@/plugins/api/peers'],
+    from: 'a copy with app-owned plugins: a plugin reading the extensions other units declare through the app barrel',
+  },
 ])
 
-/** The public forms for the names an import item names: `[{ id, names, use }]`, empty when none. */
+/** A ledger row (`kit-sdk/./db#allTables`) as an import candidate (`@rocketflare/kit-sdk/db#allTables`). */
+export function formSpec(row) {
+  const m = /^([^/]+)\/\.\/?(.*)#(.+)$/.exec(row)
+  if (!m) return row
+  return `@rocketflare/${m[1]}${m[2] ? `/${m[2]}` : ''}#${m[3]}`
+}
+
+/**
+ * The public forms for the names an import item names: `[{ id, names, use, candidates }]`, empty
+ * when none. `candidates` are the forms' ledger rows as import specifiers.
+ */
 export function publicFormsOf(names, table = PUBLIC_FORMS) {
   const wanted = new Set(names ?? [])
   return table
     .filter(e => e.names.some(n => wanted.has(n)))
-    .map(e => ({ id: e.id, names: e.names.filter(n => wanted.has(n)), use: e.use }))
+    .map(e => ({
+      id: e.id,
+      names: e.names.filter(n => wanted.has(n)),
+      use: e.use,
+      candidates: e.ledger.map(formSpec),
+    }))
+}
+
+/** `@/x`, `apps/web/src/x.ts` and `apps/web/src/x/index.ts` as one key: `@/x`. */
+const moduleKey = spec =>
+  String(spec ?? '')
+    .replace(/^apps\/web\/src\//, '@/')
+    .replace(/\.(?:[cm]?[jt]sx?)$/, '')
+    .replace(/\/index$/, '')
+
+/**
+ * The public forms of every name a 0.x module gave (`modules`): what an import of that module,
+ * left with no names to go by, is pointed at. `[{ id, names, use, candidates }]`.
+ */
+export function publicFormsOfModule(specifier, table = PUBLIC_FORMS) {
+  const key = moduleKey(specifier)
+  return table
+    .filter(e => (e.modules ?? []).some(m => moduleKey(m) === key))
+    .map(e => ({ id: e.id, names: [...e.names], use: e.use, candidates: e.ledger.map(formSpec) }))
 }

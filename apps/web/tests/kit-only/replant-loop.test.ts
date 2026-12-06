@@ -50,7 +50,13 @@ import {
   removeSkill,
   SKILL_DIR,
 } from '../../../../scripts/replant/next-skill.mjs'
-import { PUBLIC_FORMS, publicFormsOf } from '../../../../scripts/replant/public-forms.mjs'
+import { convertLeftHelp } from '../../../../scripts/replant/plugins-lib.mjs'
+import {
+  PUBLIC_FORMS,
+  publicFormsOf,
+  publicFormsOfModule,
+} from '../../../../scripts/replant/public-forms.mjs'
+import { goneDetail } from '../../../../scripts/replant/rewrite-lib.mjs'
 import type { Item } from '../../../../scripts/replant/state.mjs'
 import { ENV, fakePnpm, git, replantWorld } from './fixtures/replant-kit'
 
@@ -492,6 +498,36 @@ describe('replant next: one item at a time, in a fixed order', () => {
       detailText({ home: { kind: 'engine', path: 'p.ts', guessed: false }, inventory: 'x' })
     ).toBe('home: { kind: engine; path: p.ts; guessed: false }; inventory: x')
     expect(detailText('as it is')).toBe('as it is')
+
+    // An import of the 0.x barrel 1.0 no longer has: its names' public forms are the candidates.
+    const s2 = w2.stateOf()
+    s2.items.push({
+      id: 'plugin-convert-left-peers',
+      kind: 'plugin-convert-left',
+      paths: ['packages/plugin-notes/src/peers.ts'],
+      state: 'todo',
+      source: {
+        plugin: 'notes',
+        description: 'packages/plugin-notes/src/peers.ts:1: `plugin convert` left outside',
+        detail: {
+          left: {
+            file: 'apps/web/src/plugins/notes/peers.ts',
+            to: 'packages/plugin-notes/src/peers.ts',
+            kind: 'outside',
+            line: 1,
+            specifier: '@/plugins/api/peers',
+            detail: 'apps/web/src/plugins/api/peers does not resolve',
+          },
+        },
+      },
+    })
+    writeFileSync(statePath, JSON.stringify(s2))
+    const p = await run(next, [w2.wt, '--id', 'plugin-convert-left-peers'])
+    expect(p.code, p.out).toBe(0)
+    expect(p.out).toContain(
+      'candidates: @rocketflare/kit-sdk/db#allTables, @rocketflare/kit-sdk/units#extensions'
+    )
+    expect(p.out).toContain('makeJobCtx({ db, unit })')
   })
 
   it('prints what each kind needs, marks it doing, and moves on once it is set aside', async () => {
@@ -715,6 +751,55 @@ describe('replant next: the public form of a kit-internal name', () => {
     ])
     expect(publicFormsOf(['enqueueJob'])[0].use).toContain('ctx.enqueue')
     expect(publicFormsOf(['somethingElse'])).toEqual([])
+  })
+
+  it('names the 1.0 forms of what @/plugins/api/peers gave: allTables, extensions, the test kit', () => {
+    expect(publicFormsOf(['allTables'])[0]).toMatchObject({
+      id: 'all-tables',
+      candidates: ['@rocketflare/kit-sdk/db#allTables'],
+    })
+    expect(publicFormsOf(['extensions'])[0].use).toContain('ctx.units')
+    expect(publicFormsOf(['extensions'])[0].use).toContain('makeJobCtx({ db, unit })')
+    const peers = publicFormsOfModule('@/plugins/api/peers').flatMap(f => f.candidates)
+    expect(peers).toEqual(
+      expect.arrayContaining([
+        '@rocketflare/kit-sdk/db#allTables',
+        '@rocketflare/kit-sdk/units#extensions',
+        '@rocketflare/kit-testkit/unit#makeJobCtx',
+      ])
+    )
+    expect(publicFormsOfModule('apps/web/src/plugins/api/peers.ts')).toHaveLength(2)
+    expect(publicFormsOfModule('@/plugins/api/other')).toEqual([])
+  })
+
+  it('never says "not exported anywhere" of a name 1.0 exports', () => {
+    expect(goneDetail('allTables', { replacement: null })).not.toContain('not exported anywhere')
+    expect(goneDetail('allTables', { replacement: null })).toContain('@rocketflare/kit-sdk/db')
+    expect(goneDetail('extensions', {})).toContain('@rocketflare/kit-sdk/units')
+    expect(goneDetail('thing', { candidates: ['@rocketflare/kit-core/x#thing'] })).toContain(
+      '1.0 exports a `thing` from @rocketflare/kit-core/x#thing'
+    )
+    expect(goneDetail('thing', {})).toBe('`thing` is not exported anywhere in 1.0')
+    expect(goneDetail('thing', { replacement: 'a slot' })).toBe('`thing` is gone in 1.0: a slot')
+  })
+
+  it('gives a convert-left item its candidates, and a self-path the target the old path named', () => {
+    expect(
+      convertLeftHelp({ kind: 'outside', specifier: '@/plugins/api/peers' }, null).candidates
+    ).toContain('@rocketflare/kit-sdk/db#allTables')
+    const help = convertLeftHelp(
+      {
+        kind: 'self-path',
+        file: 'apps/web/src/plugins/notes/server/seed.ts',
+        to: 'packages/plugin-notes/src/server/seed.ts',
+        specifier: 'import.meta.dirname',
+      },
+      "const sql = path.join(import.meta.dirname, '../../../../migrations', 'seed.sql')\n"
+    )
+    expect(help.hint).toContain("re-count `../` for the package's depth")
+    expect(help.hint).toContain(
+      "'../../../../migrations/seed.sql' named apps/web/migrations/seed.sql from apps/web/src/plugins/notes/server; from packages/plugin-notes/src/server it is '../../../../apps/web/migrations/seed.sql'"
+    )
   })
 
   it('points every entry at rows the 1.0 ledger has as public', () => {

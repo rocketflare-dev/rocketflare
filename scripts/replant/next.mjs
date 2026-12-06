@@ -39,6 +39,7 @@ import {
   seamHints,
 } from './next-lib.mjs'
 import { placeSkill } from './next-skill.mjs'
+import { convertLeftHelp } from './plugins-lib.mjs'
 import { publicFormsOf } from './public-forms.mjs'
 import { writeState } from './state.mjs'
 
@@ -160,6 +161,9 @@ export function detailText(detail) {
     .join('; ')
 }
 
+/** A file's text, or null when it is not there. */
+const readIfThere = file => (existsSync(file) ? readFileSync(file, 'utf8') : null)
+
 /** What the agent does with each kind of item the plugins step leaves. */
 const PLUGIN_ITEM_HOW = {
   'plugin-edit':
@@ -169,7 +173,7 @@ const PLUGIN_ITEM_HOW = {
   'plugin-convert':
     'Run the command named above in the worktree, settle what it leaves for the author, and prove it with `pnpm plugin check <id>` and `pnpm typecheck`.',
   'plugin-convert-left':
-    '`plugin convert` could not settle this import: point it at a declared plugin entry (`docs/plugin-api.md`), an injected context or the plugin’s own module, then `pnpm plugin check <id>`.',
+    '`plugin convert` could not settle this import: point it at a declared plugin entry (`docs/plugin-api.md`; the candidates above, when there are any), an injected context or the plugin’s own module, then `pnpm plugin check <id>`. A self-path: count `../` again from the file’s place in the package, so the path names the same target as before.',
   'plugin-lint':
     'Run `pnpm exec biome check --write <the package>` in the worktree, fix what it leaves by hand (an unused suppression comment the conversion carried: delete it), until `pnpm exec biome check --error-on-warnings <the package>` passes (the gate’s lint fails on a warning too).',
   'plugin-add':
@@ -337,6 +341,13 @@ async function render(state, wt, item, ctx) {
     const block = file ? diffBlock(file, { full: ctx.full, wt }) : []
     if (block.length) L.push('', `The copy's change (${s.diff}):`, ...block)
 
+    if (item.kind === 'plugin-convert-left') {
+      const left = s.detail?.left ?? {}
+      const help = convertLeftHelp(left, left.to ? readIfThere(path.join(wt, left.to)) : null)
+      if (help.candidates.length) L.push('', `  candidates: ${help.candidates.join(', ')}`)
+      for (const f of help.forms) L.push(`  public form: ${f}`)
+      if (help.hint) L.push(`  self-path: ${help.hint}`)
+    }
     L.push('', pluginHow)
     L.push(`Close: ${done('--note "<what was done>"')}`)
     return L
@@ -669,7 +680,14 @@ function proposalOf(wt, item) {
   if (item.kind.startsWith('test-')) return "the app's intent in an app test"
   if (item.kind.startsWith('guidance-')) return 'settle the text; the agent-docs check'
   if (item.kind.startsWith('main-')) return 'carry the commit where the file is now'
-  if (item.kind === 'plugin-convert-left') return 'a declared plugin entry (judgement)'
+  if (item.kind === 'plugin-convert-left') {
+    const left = s.detail?.left ?? {}
+    const help = convertLeftHelp(left, null)
+    if (help.forms.length)
+      return `public form: ${help.forms[0]}${help.forms.length > 1 ? ` (+${help.forms.length - 1})` : ''}`
+    if (left.kind === 'self-path') return "re-count `../` for the package's depth (next --id)"
+    return 'a declared plugin entry (judgement)'
+  }
   if (item.kind.startsWith('plugin-')) return 're-make on the package, or drop'
   return 'read its fields: next --id'
 }

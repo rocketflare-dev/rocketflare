@@ -128,8 +128,9 @@ since the kit's guidance says :5433.
   exports the same thing (`docs/KIT-API.md`), or the seam that replaced it; never import a
   package's internals. For a known helper the item names its "public form" (`claimStep` →
   `runAgent` from `@testkit/integration`, `enqueueJob` → `ctx.enqueue`, `searchChunks` →
-  `searchKnowledge`, `fullAccessScope` → `ctx.scope`; `scripts/replant/public-forms.mjs` in the
-  kit).
+  `searchKnowledge`, `fullAccessScope` → `ctx.scope`, `allTables` → `allTables(ctx.db)` from
+  `@rocketflare/kit-sdk/db`, `extensions` → `extensions(ctx, key)` from
+  `@rocketflare/kit-sdk/units`; `scripts/replant/public-forms.mjs` in the kit).
 - `moved`: the kit file moved whole to a place no package entry exports (a script into a
   package's `bin/`); the item names the new path. Import it from there by path, as 1.0's own tests
   do.
@@ -178,7 +179,12 @@ only a rule's globs fail the check, a path in prose does not.
 plugin, to re-make on the package file the item names (a direct edit: `pnpm plugin upgrade`
 merges it from then on) or in its scaffold (the app's); a file the app added goes to its own code
 or is dropped. `plugin-convert`, `plugin-convert-left`, `plugin-add`: run or finish 1.0's plugin
-command as the item says, then `pnpm plugin check <id>`. `plugin-unresolved`: give the clone or
+command as the item says, then `pnpm plugin check <id>`. A `plugin-convert-left` of a 0.x module
+1.0 has no more (`@/plugins/api/peers`) lists the public forms of its names as candidates
+(`allTables(ctx.db)`, `extensions(ctx, key)` over `ctx.units`; in a test, `makeJobCtx({ db, unit
+}).units` from `@rocketflare/kit-testkit/unit`). A `self-path` one (`import.meta.dirname`): the
+file is shallower in the package than it was in the tree, so re-count each `../` from its new
+place; `next --id` names the target each relative path resolved to before. `plugin-unresolved`: give the clone or
 `--own <id>`, and run `plugins --apply` again.
 
 **`main-*`**: a commit on the app's main since the branch point (`refresh <worktree> --apply`

@@ -27,6 +27,7 @@ import {
 } from '../../packages/kit-tools/src/plugins/internal/plugin-lib.mjs'
 import { itemId, repoKey } from './classify.mjs'
 import { classifyStatement } from './destructive-sql.mjs'
+import { publicFormsOfModule } from './public-forms.mjs'
 import { reverseNames } from './rewrite-lib.mjs'
 import { splitStatements } from './sql-lexer.mjs'
 
@@ -297,4 +298,48 @@ export function packageInstallGaps(wt, ids) {
     }
   }
   return missing
+}
+
+/** A token that builds a path from the file's own place. */
+const SELF_PATH = /\b(?:__dirname|__filename|import\.meta\.(?:dirname|filename|url))\b/
+
+/**
+ * What a `plugin-convert-left` item can be pointed at, beyond what `plugin convert` said:
+ * `{ candidates: string[], forms: string[], hint: string | null }`.
+ *
+ * - An import of a 0.x module 1.0 no longer has (`@/plugins/api/peers`): the public forms of the
+ *   names it gave (`public-forms.mjs`), as candidates.
+ * - A path built from the file's own place (`self-path`): the file was at `left.file` and is at
+ *   `left.to`, so every `../` counts from the wrong folder. For each line of `text` (the file as it
+ *   is now) that builds one from relative pieces, the target the old path resolved to and the
+ *   relative path that names it from the new place.
+ * @param {{ kind?: string, file?: string, to?: string | null, specifier?: string }} left
+ * @param {string | null} text
+ */
+export function convertLeftHelp(left, text) {
+  const forms = left?.specifier ? publicFormsOfModule(left.specifier) : []
+  const candidates = [...new Set(forms.flatMap(f => f.candidates))]
+  let hint = null
+  if (left?.kind === 'self-path' && left.file && left.to && left.file !== left.to) {
+    const oldDir = path.posix.dirname(left.file)
+    const newDir = path.posix.dirname(left.to)
+    const depth = d => d.split('/').length
+    const found = []
+    for (const line of String(text ?? '').split('\n')) {
+      if (!SELF_PATH.test(line)) continue
+      const pieces = [...line.matchAll(/(['"`])((?:(?!\1)[^\\$])*)\1/g)].map(m => m[2])
+      if (!pieces.length || !/^\.\.?(?:\/|$)/.test(pieces[0])) continue
+      const rel = pieces.join('/')
+      const target = path.posix.normalize(path.posix.join(oldDir, rel))
+      if (target.startsWith('..')) continue
+      let now = path.posix.relative(newDir, target)
+      if (!now.startsWith('.')) now = `./${now}`
+      found.push(`'${rel}' named ${target} from ${oldDir}; from ${newDir} it is '${now}'`)
+    }
+    hint = [
+      `the file moved from ${oldDir} (${depth(oldDir)} folder(s) deep) to ${newDir} (${depth(newDir)} deep): re-count \`../\` for the package's depth, so the path names the target the old path resolved to`,
+      ...found,
+    ].join('; ')
+  }
+  return { candidates, forms: forms.map(f => f.use), hint }
 }
