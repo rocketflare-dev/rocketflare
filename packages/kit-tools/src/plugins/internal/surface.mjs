@@ -154,6 +154,9 @@ export const PLUGIN_SUBPATHS = Object.freeze([
   ['cli', 'src/cli/index.ts'],
   ['worker', 'src/worker.ts'],
   ['testing', 'src/testing.ts'],
+  // Node-only build tooling (a Vite config factory, a build-time check), imported by a scaffold
+  // config file (`vite.*.config.ts`) and never by the Worker or the UI bundle.
+  ['build', 'src/build.ts'],
 ])
 
 /**

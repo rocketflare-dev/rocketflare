@@ -19,6 +19,7 @@
  *     src/schema/…        the tables (the tree's db/schema/)                   ./schema
  *     src/cli/…           engine CLI pieces, when the CLI tree is not scaffold ./cli
  *     src/worker.ts       Durable Object and Workflow classes                  ./worker
+ *     src/build.ts        Node-only build tooling for a scaffold config file   ./build
  *     src/<the rest>      every other engine file, at its path in the tree: private
  *     src/registry.test-d.ts  the registrations the package compiles against alone; never exported
  *     scaffold/<app path> each scaffold file at the path it has in the app

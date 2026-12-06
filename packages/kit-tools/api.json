@@ -1692,6 +1692,7 @@
       "ResourceGrantRow": "f0fece99437f",
       "SetResourceGroupsInput": { "hash": "e024ce317b2e", "refs": ["@rocketflare/kit-contracts/org/groups#ResourceVisibility"] },
       "VisibilityResource": { "hash": "ba461d5139ad", "refs": ["AccessScope","ResourceGrantRow","SetResourceGroupsInput","@rocketflare/kit-sdk/types#Database"] },
+      "rolesThatCan": { "hash": "65b9a9640081", "refs": ["@rocketflare/kit-contracts/plugins/api#Actions","@rocketflare/kit-contracts/plugins/api#Subjects","@rocketflare/kit-sdk/types#PluginContext"] },
       "sharedWithMyGroups": { "hash": "dc9b1bb4b021", "refs": ["AccessScope"] }
     },
     "@rocketflare/kit-sdk/agent-runs": {

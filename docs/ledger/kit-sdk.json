@@ -8,6 +8,7 @@
     "kit-sdk/./access#ResourceGrantRow": { "kind": "interface", "tier": "public", "hash": "f0fece99437f", "refs": [] },
     "kit-sdk/./access#SetResourceGroupsInput": { "kind": "interface", "tier": "public", "hash": "e024ce317b2e", "refs": ["ResourceVisibility"] },
     "kit-sdk/./access#VisibilityResource": { "kind": "interface", "tier": "public", "hash": "ba461d5139ad", "refs": ["AccessScope","Database","ResourceGrantRow","SetResourceGroupsInput"] },
+    "kit-sdk/./access#rolesThatCan": { "kind": "function", "tier": "public", "hash": "65b9a9640081", "refs": ["Actions","PluginContext","Subjects"] },
     "kit-sdk/./access#sharedWithMyGroups": { "kind": "function", "tier": "public", "hash": "dc9b1bb4b021", "refs": ["AccessScope"] },
     "kit-sdk/./agent-runs#StartAgentRun": { "kind": "type", "tier": "public", "hash": "15273d6ffaf1", "refs": ["StartAgentRunInput","StartedAgentRun"] },
     "kit-sdk/./agent-runs#StartAgentRunInput": { "kind": "interface", "tier": "public", "hash": "05d7508e602b", "refs": ["AgentKey","RunSubject"] },
