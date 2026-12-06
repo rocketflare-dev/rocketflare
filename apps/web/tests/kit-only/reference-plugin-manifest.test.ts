@@ -38,7 +38,6 @@ import {
   devAliases,
   devProcesses,
   readPluginDevs,
-  viteDevProxy,
 } from '../../../../packages/kit-tools/src/plugins/plugin-dev.mjs'
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..')
@@ -147,12 +146,7 @@ describe('the reference plugin manifest', () => {
       writeFileSync(path.join(dir, 'src/plugins/example-feature/plugin.json'), committed)
       const plugins = readPluginDevs({ webDir: dir })
       expect(plugins.map(p => p.id)).toEqual(['example-feature'])
-      expect(
-        viteDevProxy(plugins, {
-          proxyTo: (target = 'http://localhost:3001') => ({ target }),
-          api: 'x',
-        })
-      ).toEqual({})
+      expect(plugins[0]?.dev).toEqual({})
       expect(devAliases(plugins, { webDir: '/w' })).toEqual({})
       expect(devProcesses(plugins, 'dev')).toEqual([])
       expect(devProcesses(plugins, 'build')).toEqual([])

@@ -865,7 +865,7 @@ describe('the assembly convert writes for a plugin of the mounts shape', () => {
     expect(plan.deps.devDependencies).toMatchObject({ react: '^19.0.0', '@types/react': '^19.0.0' })
   })
 
-  it('moves the dev block’s paths with their files, and leaves one naming the scaffold', () => {
+  it('moves the dev block’s paths with their files, drops retired fields, and leaves one naming the scaffold', () => {
     const root = fixture()
     const m = JSON.parse(readFileSync(path.join(root, `${D}/plugin.json`), 'utf8'))
     m.dev = {
@@ -877,7 +877,8 @@ describe('the assembly convert writes for a plugin of the mounts shape', () => {
     write(`${D}/ui/lib/stub.tsx`, 'export const Stub = () => null\n')
     const plan = planConvert(root, 'delta')
     const dev = JSON.parse(text(plan, `${DP}/plugin.json`)).dev
-    expect(dev.proxy).toEqual(['/delta-proto'])
+    // A field a kit before 1.0 read is dropped on the way.
+    expect(dev.proxy).toBeUndefined()
     expect(dev.aliases['chart-lib']).toBe('src/ui/lib/stub.tsx')
     expect(dev.processes[0].build).toEqual(['vite', 'build', '-c', '<pluginDir>/src/protocol.ts'])
     // A scaffold page stays in the app: the alias keeps its text and is the author's.
