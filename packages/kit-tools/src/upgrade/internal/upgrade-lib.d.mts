@@ -150,6 +150,9 @@ export const CLASSES: readonly FileClass[]
 /** The app's unit lists: never ported, created empty where missing. */
 export const APP_OWNED_PATHS: readonly string[]
 
+/** Glob patterns for app-owned files that must never be ported by a kit upgrade. */
+export const APP_OWNED_GLOBS: readonly string[]
+
 export type Change = 'added' | 'modified' | 'deleted' | 'binary'
 export interface ClassifyContext {
   manifest: Manifest

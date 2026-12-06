@@ -64,6 +64,7 @@ import {
 } from '../setup/internal/rename-lib.mjs'
 import { skillAdditionsFor } from './guidance-split.mjs'
 import {
+  APP_OWNED_GLOBS,
   APP_OWNED_PATHS,
   compareVersions,
   kitOnlyGlobs,
@@ -897,6 +898,9 @@ function planScaffold(
   const surfaces = removedSurfaces(root, base, target)
   // The app's own guidance files (the target release's list): created when missing, never changed.
   const appGuidance = rel => matchesAny(rel, target.treeManifest?.guidance?.app ?? [])
+  // Exact paths cover fixed app entry points; globs cover app-owned files that
+  // may exist in the kit checkout before the repository is renamed.
+  const appOwnsPath = rel => APP_OWNED_PATHS.includes(rel) || matchesAny(rel, APP_OWNED_GLOBS)
 
   // First pass: what changed in the kit, and the app's state of each.
   const decisions = []
@@ -991,7 +995,7 @@ function planScaffold(
         delete scaffold[rel]
         continue
       }
-      if (isKits && !APP_OWNED_PATHS.includes(rel) && !appGuidance(rel)) {
+      if (isKits && !appOwnsPath(rel) && !appGuidance(rel)) {
         write(plan, rel, { kind: 'delete' }, 'scaffold')
         deleting.add(rel)
         delete scaffold[rel]
@@ -1031,13 +1035,15 @@ function planScaffold(
       })
       continue
     }
-    if (APP_OWNED_PATHS.includes(rel) || appGuidance(rel)) {
+    if (appOwnsPath(rel) || appGuidance(rel)) {
       plan.scaffold.ownSinceBirth.push({
         path: rel,
         diff: kitDiff(),
         why: APP_OWNED_PATHS.includes(rel)
           ? "the app's own assembly or unit list"
-          : "the app's agent guidance",
+          : matchesAny(rel, APP_OWNED_GLOBS)
+            ? "the app's design documentation"
+            : "the app's agent guidance",
       })
       continue
     }

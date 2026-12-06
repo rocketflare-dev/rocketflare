@@ -50,6 +50,8 @@ on or off, money, licence, the plugins that already do what you need, the stages
 renames it to your app. The design is written to `docs/design/` and opens as local pages in your
 colours.
 
+Between `/rf-design` and `/rf-adapt`, files under `docs/design/` are the only app-specific files allowed in the kit checkout.
+
 **Ask your coding agent.** Open the copy in Claude Code and type **`/rf-setup`** — it checks the
 toolchain, starts Postgres, migrates, seeds the demo workspace and leaves you signed in, showing one
 verification line per step. Then **`/rf-adapt <slug> "Your App"`** renames the kit to your app, and

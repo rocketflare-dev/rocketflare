@@ -17,6 +17,7 @@ import root from '../../../../package.json'
 import { readManifest } from '../../../../packages/kit-tools/src/repository/internal/manifest.mjs'
 import type { Manifest } from '../../../../packages/kit-tools/src/upgrade/internal/upgrade-lib.d.mts'
 import {
+  APP_OWNED_GLOBS,
   absentSurfaces,
   classifyPath,
   isKitManifest,
@@ -184,15 +185,27 @@ describe('the threat model (a surface the copy owns)', () => {
  * manifest nothing for them.
  */
 describe('coverage', () => {
+  it('classifies direct and nested design docs as app-owned', () => {
+    for (const rel of ['docs/design/01-destination.md', 'docs/design/html/index.html']) {
+      const c = classifyPath(rel, { manifest, change: 'added' })
+      expect(c.class, rel).toBe('skipped-app-owned')
+      expect(c.translate, rel).toBe(false)
+    }
+  })
+
   it('classifies every tracked file', () => {
     const all = [
       // A plugin's seeded host files are the developer's, recorded beside its paths.
       ...manifest.surfaces.flatMap(s => [...s.paths, ...(s.hostFiles ?? [])]),
       ...kitOnlyGlobs(manifest),
       ...manifest.core,
+      ...APP_OWNED_GLOBS,
     ]
     const unclassified = tracked.filter(f => !matchesAny(f, all))
-    expect(unclassified, 'add these to a surface, kitOnly or core in .rocketflare.json').toEqual([])
+    expect(
+      unclassified,
+      'add these to a surface, kitOnly or core in .rocketflare.json, or APP_OWNED_GLOBS'
+    ).toEqual([])
   })
 
   it('places every file of a kit package in core, and none of a plugin package', () => {

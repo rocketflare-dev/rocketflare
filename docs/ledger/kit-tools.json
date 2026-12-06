@@ -572,6 +572,7 @@
     "kit-tools/./setup/internal/rename-lib#restartAppVersion": { "kind": "function", "tier": "kit-internal", "hash": "8a9d62b55bbf", "refs": ["RestartedVersion"] },
     "kit-tools/./setup/internal/rename-lib#titleCase": { "kind": "function", "tier": "kit-internal", "hash": "88e09c945565", "refs": [] },
     "kit-tools/./setup/internal/rename-lib#validateSlug": { "kind": "function", "tier": "kit-internal", "hash": "b4b1c060caee", "refs": [] },
+    "kit-tools/./upgrade/internal/upgrade-lib#APP_OWNED_GLOBS": { "kind": "const", "tier": "kit-internal", "hash": "f074fb711bac", "refs": [] },
     "kit-tools/./upgrade/internal/upgrade-lib#APP_OWNED_PATHS": { "kind": "const", "tier": "kit-internal", "hash": "f074fb711bac", "refs": [] },
     "kit-tools/./upgrade/internal/upgrade-lib#AppBlock": { "kind": "interface", "tier": "kit-internal", "hash": "52101f9c7fc2", "refs": [] },
     "kit-tools/./upgrade/internal/upgrade-lib#BEHAVIOUR_EXEMPT_RE": { "kind": "const", "tier": "kit-internal", "hash": "8bed230ab167", "refs": [] },

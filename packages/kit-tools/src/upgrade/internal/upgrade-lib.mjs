@@ -454,6 +454,12 @@ export const APP_OWNED_PATHS = Object.freeze([
   'apps/cli/src/app.ts',
 ])
 
+/**
+ * The app's design record is written by `/rf-design` before `/rf-adapt` renames the checkout.
+ * It belongs to the app even while it temporarily lives in the kit's repository tree.
+ */
+export const APP_OWNED_GLOBS = Object.freeze(['docs/design/**'])
+
 const TOML_PATHS = ['apps/web/wrangler.toml', 'apps/web/wrangler.staging.toml']
 const ENV_PATHS = ['apps/web/.dev.vars.example', 'apps/web/.env.test']
 
@@ -488,13 +494,13 @@ export function classifyPath(relPath, ctx) {
         "kit-only — the kit's own test, workflow or maintainer script; a copy never carries it",
     }
   }
-  // The app's own lists of its domains: the kit's edits to them are its examples' lines.
-  if (APP_OWNED_PATHS.includes(relPath)) {
+  // App-owned files, including design documents created before the repository is renamed.
+  if (APP_OWNED_PATHS.includes(relPath) || matchesAny(relPath, APP_OWNED_GLOBS)) {
     return {
       class: 'skipped-app-owned',
       translate: false,
       reason:
-        "app-owned — the app's assembly or its list of its own domains; the kit never writes it",
+        "app-owned — the app's assembly, domain lists or design documents; the kit never writes them",
     }
   }
   const surface = manifest.surfaces.find(s => matchesAny(relPath, s.paths))

@@ -72,6 +72,20 @@ describe('paths and shapes', () => {
     expect(copy.read('apps/web/src/kit.ts')).toBe('export const units = []\n')
   })
 
+  it('a design document is kept when a release removes it', () => {
+    const file = 'docs/design/01-destination.md'
+    const original = '# App design\n\nWritten before the repository rename.\n'
+
+    const { kit, copy } = scene({ [file]: original })
+    kit.release('1.0.1', { [file]: null })
+
+    const r = upgrade(copy, ['--to', '1.0.1', '--apply'])
+
+    expect(r.exitCode, r.out).toBe(0)
+    expect(r.plan.scaffold.keptRemovedByKit.map((x: any) => x.path)).toContain(file)
+    expect(copy.read(file)).toBe(original)
+  })
+
   it('a release writing where the app’s .gitignore hides it is refused: git could not undo it', () => {
     const { kit, copy } = scene()
     copy.write('.gitignore', 'node_modules/\n.upgrade/\n*.local.md\n')

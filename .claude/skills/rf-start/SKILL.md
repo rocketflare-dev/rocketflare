@@ -96,6 +96,12 @@ It ends with a design signed off by them in `docs/design/`, the design rendered 
 and, if they said yes, a GitHub repository with the stages as issues. Don't move on until they
 have signed it off. The rename reads its names, brand and licence from that design.
 
+Between `/rf-design` and `/rf-adapt`, the only app-specific files allowed in the kit
+checkout are files under `docs/design/`, including rendered pages under
+`docs/design/html/`. `/rf-design` commits them as `Design signed off`. Do not create
+or commit other app-specific files before the rename. `pnpm gate` classifies
+`docs/design/**` as app-owned during this pre-rename phase.
+
 ## 4. Rename it
 
 Run `/rf-adapt` with the slug, display name and domain from `docs/design/design.json`

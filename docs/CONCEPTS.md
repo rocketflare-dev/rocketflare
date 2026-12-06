@@ -3378,7 +3378,9 @@ of the kit at 1.0.0, never in an app. What an app sees of it:
   questions that are expensive later (first: which domains, §20), records the options weighed in
   `docs/design/*.md` and `design.json`, runs an independent reviewer, and renders the pages with
   `pnpm design:docs`. `/rf-adapt` reads the names, `docs/design/brand.css` and the licence from
-  it; the kit's MIT notice moves to `LICENSES/kit-MIT.txt`.
+  it; the kit's MIT notice moves to `LICENSES/kit-MIT.txt`. Between `/rf-design` and `/rf-adapt`,
+  `docs/design/**` is the only app-specific content allowed in the still-kit checkout. `/rf-design`
+  commits it as `Design signed off`, and the kit gate classifies it as app-owned.
 - **Hearing about releases.** A `SessionStart` hook (`packages/kit-tools/bin/update-check.mjs`)
   compares `kit.version` with the newest tag at `kit.repo` (`git ls-remote`, cached a day in the
   git-ignored `.claude/kit-update-check.json`) and gives Claude one message to relay once, with
