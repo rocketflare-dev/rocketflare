@@ -105,6 +105,25 @@ export function moveHome({ file, moveTo }) {
   return `apps/web/src/${m[1]}/ (the importer's domain; a domain imports only its own folder, so not ${moveTo}), checked by \`pnpm test config apps/web/tests/config/units.test.ts\``
 }
 
+/**
+ * An item's `source.detail` as one line: a string as it is; a record (the plugins step's
+ * `{ left }`, `{ home, inventory }`, `{ rewriteKind, specifier, line }`) as its fields,
+ * `key: value; …`, a nested record in braces, empty fields left out.
+ */
+export function detailText(detail) {
+  if (detail === null || detail === undefined) return ''
+  if (typeof detail !== 'object') return String(detail)
+  if (Array.isArray(detail)) return detail.map(detailText).join(', ')
+  return Object.entries(detail)
+    .filter(([, v]) => v !== null && v !== undefined && v !== '')
+    .map(([k, v]) =>
+      v && typeof v === 'object' && !Array.isArray(v)
+        ? `${k}: { ${detailText(v)} }`
+        : `${k}: ${detailText(v)}`
+    )
+    .join('; ')
+}
+
 /** What the agent does with each kind of item the plugins step leaves. */
 const PLUGIN_ITEM_HOW = {
   'plugin-edit':
@@ -168,7 +187,7 @@ async function render(state, wt, item, ctx) {
 
   if (item.paths?.length) L.push(`  paths: ${[...new Set(item.paths)].join(', ')}`)
   if (s.description) L.push(`  ${s.description}`)
-  if (s.detail) L.push(`  detail: ${s.detail}`)
+  if (s.detail) L.push(`  detail: ${detailText(s.detail)}`)
   if (item.reason) L.push(`  ${item.reason}`)
 
   if (item.kind === 'edit-sealed' || item.kind === 'edit-gone' || item.kind === 'edit-scaffold') {

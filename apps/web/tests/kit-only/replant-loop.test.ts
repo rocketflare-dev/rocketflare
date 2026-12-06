@@ -29,7 +29,7 @@ import {
   selectItemTests,
 } from '../../../../scripts/replant/item-tests.mjs'
 import { knownObsolete } from '../../../../scripts/replant/known-obsolete.mjs'
-import { main as next } from '../../../../scripts/replant/next.mjs'
+import { detailText, main as next } from '../../../../scripts/replant/next.mjs'
 import { alsoProblem, closeProblem, main as done } from '../../../../scripts/replant/next-done.mjs'
 import { currentHome, orderedOpen, pendingPhases } from '../../../../scripts/replant/next-lib.mjs'
 import {
@@ -443,6 +443,43 @@ describe('replant next: one item at a time, in a fixed order', () => {
     expect(orderedOpen([...items, notSchema] as Item[]).at(-1)?.id).not.toBe(
       'carry:migrations:generate'
     )
+  })
+
+  it("prints a plugin item's detail record as its fields, never [object Object]", async () => {
+    const w2 = world()
+    const statePath = path.join(w2.wt, `.upgrade/replant-${V}/state.json`)
+    const s = w2.stateOf()
+    s.items.push({
+      id: 'plugin-convert-left-notes',
+      kind: 'plugin-convert-left',
+      paths: ['packages/plugin-notes/src/index.ts'],
+      state: 'todo',
+      source: {
+        plugin: 'notes',
+        description: 'packages/plugin-notes/src/index.ts:1: `plugin convert` left host-import',
+        detail: {
+          left: {
+            file: 'apps/web/src/plugins/notes/index.ts',
+            to: 'packages/plugin-notes/src/index.ts',
+            kind: 'host-import',
+            line: 1,
+            specifier: '@/db',
+            detail: 'a host module',
+          },
+        },
+      },
+    })
+    writeFileSync(statePath, JSON.stringify(s))
+    const r = await run(next, [w2.wt, '--id', 'plugin-convert-left-notes'])
+    expect(r.code, r.out).toBe(0)
+    expect(r.out).not.toContain('[object Object]')
+    expect(r.out).toContain(
+      '  detail: left: { file: apps/web/src/plugins/notes/index.ts; to: packages/plugin-notes/src/index.ts; kind: host-import; line: 1; specifier: @/db; detail: a host module }'
+    )
+    expect(
+      detailText({ home: { kind: 'engine', path: 'p.ts', guessed: false }, inventory: 'x' })
+    ).toBe('home: { kind: engine; path: p.ts; guessed: false }; inventory: x')
+    expect(detailText('as it is')).toBe('as it is')
   })
 
   it('prints what each kind needs, marks it doing, and moves on once it is set aside', async () => {
