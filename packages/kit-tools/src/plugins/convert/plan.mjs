@@ -946,10 +946,10 @@ export function planConvert(root, id, { scope = DEFAULT_SCOPE, version = null } 
     })
   }
 
-  // 8. In the kit, the tsconfigs that include every package's tests gain the plugin packages'
-  // (`test-tiers`); an app's own plugin package is not in the tiers.
+  // 8. The tsconfigs that include package tests gain the new package's (`test-tiers`): in the kit
+  // as every package's, in an app as its own plugin's, which its gate always runs.
   const pkgId = `plugin-${id}`
-  const tiers = testTiers(root, { plugins: host.isKit ? [pkgId] : [] })
+  const tiers = testTiers(root, host.isKit ? { plugins: [pkgId] } : { own: [pkgId] })
   const tierEdits = writtenFormEdits(root, tiers, {
     hasTests: (pkg, kind) =>
       pkg === pkgId

@@ -55,6 +55,7 @@ describe('which packages', () => {
     expect(tiers).toEqual({
       repository: 'kit',
       packages: PACKAGES,
+      own: [],
       forced: [],
       collected: PACKAGES,
       skipped: [],
@@ -110,16 +111,62 @@ describe('which packages', () => {
     const installed = testTiers(root, { env: {}, manifest: APP })
     expect(installed.packages).toEqual([...PACKAGES, 'plugin-orders'])
     expect(installed.skipped).toContain('plugin-orders')
+    // The app's own plugin is the app's code: its tests are collected always.
+    expect(installed.own).toEqual(['plugin-mine'])
+    expect(installed.collected).toEqual(['plugin-mine'])
     expect(biomeSkips(installed)).toContain('!packages/plugin-orders')
     expect(biomeSkips(installed)).not.toContain('!packages/plugin-mine')
     const asked = testTiers(root, { env: { [KIT_TESTS_ENV]: 'plugin-orders' }, manifest: APP })
-    expect(asked.collected).toEqual(['plugin-orders'])
+    expect(asked.collected).toEqual(['plugin-mine', 'plugin-orders'])
     expect(packageTestDirs(root, 'config', asked)).toEqual([
+      path.join(root, 'packages/plugin-mine/tests/config'),
       path.join(root, 'packages/plugin-orders/tests/config'),
     ])
     // The kit repository collects every sealed folder of both kinds, one glob per prefix.
     const kit = testTiers(root, { env: {}, manifest: KIT })
     expect(kit.collected).toEqual([...PACKAGES, 'plugin-mine', 'plugin-orders'])
+  })
+
+  it("a converted plugin the record calls the app's own is the app's, release.json or not", () => {
+    // `plugin convert` writes the package a release.json; the surface record (`repo: '.'`) and no
+    // lock row say it was never installed from a release.
+    write('packages/plugin-mine/release.json', '{}\n')
+    write('packages/plugin-mine/tests/api/m.test.ts', '')
+    write(
+      '.rocketflare.json',
+      JSON.stringify({
+        ...APP,
+        surfaces: [
+          {
+            id: 'mine',
+            kind: 'plugin',
+            package: '@rocketflare/plugin-mine',
+            source: { repo: '.', version: '1.0.0' },
+          },
+        ],
+      })
+    )
+    const tiers = testTiers(root, { env: {} })
+    expect(tiers.packages).not.toContain('plugin-mine')
+    expect(tiers.own).toEqual(['plugin-mine'])
+    expect(tiers.collected).toEqual(['plugin-mine'])
+    expect(biomeSkips(tiers)).not.toContain('!packages/plugin-mine')
+    expect(tiersLine(tiers)).toMatch(/; the app's own: plugin-mine$/)
+    // Its tests are typechecked with the app's: the web program includes them.
+    const web = { config: 'apps/web/tsconfig.json', kinds: ['api', 'ui', 'config'] }
+    expect(typecheckIncludes(root, web, tiers)).toEqual([
+      '../../packages/plugin-mine/tests/api/**/*',
+    ])
+    // A row in the lock makes it installed again, whatever the record says.
+    write(
+      '.rocketflare.lock.json',
+      JSON.stringify({
+        format: 1,
+        hash: 'sha256',
+        plugins: { mine: { version: '1.0.0', manifest: 'x' } },
+      })
+    )
+    expect(testTiers(root, { env: {} }).own).toEqual([])
   })
 
   it('a checkout with no manifest reads as an app that owns nothing', () => {

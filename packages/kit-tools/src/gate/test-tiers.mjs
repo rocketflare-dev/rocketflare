@@ -12,8 +12,10 @@
  * - `TEST_KIT_PACKAGES=<id>[,<id>…]` or `=all` adds packages for one run (a person checking an
  *   edited package against this app). Their host tests run over this app, so a test of a unit the
  *   app removed can fail;
- * - a plugin package the app wrote itself (no release manifest, no lock row) is not in the tiers:
- *   it is the app's, so Biome lints it, and its tests are the plugin tooling's to collect.
+ * - a plugin package the app wrote itself (`classifyPluginFolders`' `appOwned`: no release
+ *   manifest and no lock row, or a converted one `.rocketflare.json` records as the app's) is not
+ *   in the tiers: it is the app's code, so Biome lints it, and its tests are the app's own: always
+ *   collected and typechecked (`own`), like a domain's.
  *
  * This file is the one answer. The web projects collect through `testDirs` (the test kit's
  * `setup/isolation`), the cli and eval apps' vitest configs through `packageTestDirs`, and
@@ -111,6 +113,17 @@ export function sealedOverride(value, packages, name = KIT_TESTS_ENV) {
   return packages.filter(id => ids.includes(id))
 }
 
+/**
+ * The app's own plugin packages in an app, sorted: `classifyPluginFolders`' `appOwned`, plus
+ * `extra` (ids not yet on disk).
+ * @param {string} root
+ * @param {readonly string[]} extra
+ */
+function ownPluginPackages(root, extra) {
+  const found = classifyPluginFolders(root).appOwned
+  return [...new Set([...found, ...extra.filter(id => SEALED_PACKAGE_RE.test(id))])].sort()
+}
+
 /** `.rocketflare.json` in `root`, parsed, or null when there is none. */
 export function readManifestFile(root) {
   const file = path.join(root, MANIFEST_FILE)
@@ -122,22 +135,26 @@ export function readManifestFile(root) {
  * @typedef {{
  *   repository: 'kit' | 'app',
  *   packages: string[],
+ *   own: string[],
  *   forced: string[],
  *   collected: string[],
  *   skipped: string[],
  *   variable: string | null,
  * }} TestTiers
- *   `packages` every kit package and installed plugin package; `forced` those the variable added;
- *   `collected` whose tests this run collects; `skipped` not collected; `variable` the name the
- *   request was read from, null for none
+ *   `packages` every kit package and installed plugin package; `own` the app's own plugin
+ *   packages (none in the kit, where every package is in `packages`); `forced` those the variable
+ *   added; `collected` whose tests this run collects (the app's own always); `skipped` not
+ *   collected; `variable` the name the request was read from, null for none
  */
 
 /**
  * The answer for `root`.
  * @param {string} root the repository root
  * @param {{ env?: Record<string, string | undefined>, manifest?: unknown,
- *   plugins?: readonly string[] }} [options] `manifest` stands in for the file (the rename asks as
- *   the app it is about to become); `plugins` adds installed plugin packages a release tree lacks
+ *   plugins?: readonly string[], own?: readonly string[] }} [options] `manifest` stands in for the
+ *   file (the rename asks as the app it is about to become); `plugins` adds installed plugin
+ *   packages a release tree lacks; `own` adds the app's own plugin packages not yet on disk (`plugin
+ *   convert` asks before it writes one)
  * @returns {TestTiers}
  */
 export function testTiers(root, options = {}) {
@@ -154,6 +171,7 @@ export function testTiers(root, options = {}) {
     return {
       repository: 'kit',
       packages,
+      own: [],
       forced: [],
       collected: [...packages],
       skipped: [],
@@ -161,11 +179,13 @@ export function testTiers(root, options = {}) {
     }
   }
   const forced = sealedOverride(env[KIT_TESTS_ENV], packages, KIT_TESTS_ENV)
+  const own = ownPluginPackages(path.resolve(root), options.own ?? [])
   return {
     repository: 'app',
     packages,
+    own,
     forced,
-    collected: [...forced],
+    collected: [...forced, ...own].sort(),
     skipped: packages.filter(id => !forced.includes(id)),
     variable: forced.length > 0 ? KIT_TESTS_ENV : null,
   }
@@ -180,13 +200,14 @@ export function tiersLine(tiers) {
     return `package tests: every package's (${tiers.packages.length}), the kit repository`
   }
   const how = `${KIT_TESTS_ENV}=<id>[,<id>…]|all runs a package's`
+  const own = tiers.own?.length ? `; the app's own: ${tiers.own.join(', ')}` : ''
   if (tiers.forced.length === 0) {
-    return `package tests: not collected — the ${tiers.skipped.length} kit packages' tests ran in the kit's release; ${how}`
+    return `package tests: not collected — the ${tiers.skipped.length} kit packages' tests ran in the kit's release; ${how}${own}`
   }
   const rest = tiers.skipped.length
     ? `; the ${tiers.skipped.length} other packages' are not (${how})`
     : ''
-  return `package tests: ${tiers.forced.join(', ')} collected (${KIT_TESTS_ENV}), over this app${rest}`
+  return `package tests: ${tiers.forced.join(', ')} collected (${KIT_TESTS_ENV}), over this app${rest}${own}`
 }
 
 /**
@@ -213,12 +234,12 @@ const TEST_INCLUDE = new RegExp(`^(?:\\.\\./)*packages/(?:${KIND_PREFIXES})[^/]+
 const BIOME_SKIP = new RegExp(`^!packages/(?:${KIND_PREFIXES})[a-z0-9-]+$`)
 
 /**
- * The packages whose tests the written forms name: every one in the kit, none in an app. Never the
- * variable's: a file in git does not change for one run.
+ * The packages whose tests the written forms name: every one in the kit; in an app, its own plugin
+ * packages only. Never the variable's: a file in git does not change for one run.
  * @param {TestTiers} tiers
  */
 function writtenPackages(tiers) {
-  return tiers.repository === 'kit' ? tiers.packages : []
+  return tiers.repository === 'kit' ? tiers.packages : (tiers.own ?? [])
 }
 
 /**

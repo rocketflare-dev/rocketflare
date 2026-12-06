@@ -3040,7 +3040,9 @@ agent: `/rf-upgrade`.
   the digest as shipped, the scaffold as born). `kit:verify` and the guard treat it as they treat
   a kit package; `pnpm plugin upgrade` merges it the same way; a kit upgrade never writes it
   (13.7). A `packages/plugin-*` folder with neither a release manifest, a lock row nor a surface
-  recording it as installed from a release is the app's own plugin: not checked. The kit's own
+  recording it as installed from a release is the app's own plugin: not checked. So is one with a
+  release manifest and no lock row whose surface records it as the app's own (`appOwned`, or
+  `source.repo` `.`): `plugin convert` writes the manifest so its author can publish it. The kit's own
   example plugin, `packages/plugin-example-feature/`, is held to the KIT's release manifest instead
   (it has no `release.json` and no `plugins` row), so it is checked and upgraded as a kit package
   (§16).
@@ -3159,8 +3161,11 @@ and in CI. What it reads differs:
   in apps, they read the app's own facts (its test ports, its `replanted` record, its folders,
   its package files as it edited them); a claim true only of the kit repository is a kit-only
   test.
-- **Biome** lints the scaffold only: every kit and installed plugin package is skipped, edited or
-  not, so the app's lint settings cannot fail the kit's code.
+- **The app's own plugin packages' tests always run** (`packages/plugin-<id>/tests/`, a plugin the
+  app wrote or converted, 13.5): they are the app's code, like a domain's. The tiers list them as
+  `own`, the web tsconfig includes them, and `pnpm test` prints them at the end of its line.
+- **Biome** lints the scaffold and the app's own plugin packages: every kit and installed plugin
+  package is skipped, edited or not, so the app's lint settings cannot fail the kit's code.
 - **A package's tests can fail where the app removed a unit they test** (kit-ai's knowledge tests
   in an app without knowledge, run with `TEST_KIT_PACKAGES=kit-ai`). That is accepted in 1.0: the
   gate never runs them, and a run that asks for them reads such a failure as the removed unit's.
