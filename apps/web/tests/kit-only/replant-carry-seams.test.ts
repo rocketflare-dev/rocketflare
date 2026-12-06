@@ -353,6 +353,80 @@ describe('brand', () => {
     ).toEqual([['beyond:appInfo', 'edited-appinfo']])
   })
 
+  describe('the drawn mark', () => {
+    const PIN_MARK = `export function LogoMark() {
+  return <BundledMark />
+}
+
+function BundledMark({ size = 24 }: { size?: number }) {
+  return <svg width={size}><circle r={4} /></svg>
+}
+`
+    // The app's mark reads a hook and a module-scope constant beside it in the 0.x file.
+    const APP_MARK = `import { useId } from 'react'
+import { ICON } from './icons'
+
+const FEATHER = 'M0 0L10 10'
+const FEATHER_ID = \`feather-\${FEATHER.length}\`
+
+export function LogoMark() {
+  return <BundledMark />
+}
+
+function BundledMark({ size = 24 }: { size?: number }) {
+  const id = useId()
+  return <svg width={size} aria-label={ICON.label}><path id={id + FEATHER_ID} d={FEATHER} /></svg>
+}
+`
+    const NOW_MARK = `import type { ReactNode } from 'react'
+
+export function BrandMark({ size = 24 }: { size?: number }): ReactNode {
+  return <svg width={size}><circle r={4} /></svg>
+}
+`
+
+    it('brings the module-scope names the carried mark reads: its imports and constants', () => {
+      // Without `ICON`, whose import (a relative path) the next test leaves out.
+      const app = APP_MARK.replace("import { ICON } from './icons'\n", '').replace(
+        ' aria-label={ICON.label}',
+        ''
+      )
+      const r = carryBrand({
+        old: { ...pin, logoMark: app },
+        pin: { ...pin, logoMark: PIN_MARK },
+        now: { ...now, brandMark: NOW_MARK },
+        slug: 'acme-desk',
+      })
+      const text = r.files[NEW.brandMark]
+      expect(text).toBe(`import type { ReactNode } from 'react'
+import { useId } from 'react'
+
+const FEATHER = 'M0 0L10 10'
+
+const FEATHER_ID = \`feather-\${FEATHER.length}\`
+
+export function BrandMark({ size = 24 }: { size?: number }): ReactNode {
+  const id = useId()
+  return <svg width={size}><path id={id + FEATHER_ID} d={FEATHER} /></svg>
+}
+`)
+      expect(r.leftovers.filter(l => l.key.startsWith('scope:'))).toEqual([])
+    })
+
+    it('carries nothing, and leaves an item, when a name it reads comes by a relative path', () => {
+      const r = carryBrand({
+        old: { ...pin, logoMark: APP_MARK },
+        pin: { ...pin, logoMark: PIN_MARK },
+        now: { ...now, brandMark: NOW_MARK },
+        slug: 'acme-desk',
+      })
+      expect(r.files[NEW.brandMark]).toBeUndefined()
+      const item = r.leftovers.find(l => l.key === 'scope:logoMark')
+      expect(item?.paths).toEqual([OLD.logoMark, NEW.brandMark])
+      expect(item?.title).toContain('`ICON`')
+    })
+  })
+
   it('refuses to accept a planted slug that is not the app’s', () => {
     const r = carryBrand({ old: pin, pin, now, slug: 'other' })
     expect(r.leftovers.map(l => l.key)).toEqual(['slug'])

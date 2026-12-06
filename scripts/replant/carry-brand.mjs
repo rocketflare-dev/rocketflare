@@ -63,6 +63,187 @@ const REST = Object.freeze({
   loginArt: 'the scaffold’s `ui/brand/LoginArt.tsx`',
 })
 
+// ------------------------------------------------------------ what a carried drawing uses
+
+/** The top-level names of a program: `name → { stmt, kind: 'import' | 'decl', source? }`. */
+function moduleScope(program) {
+  const out = new Map()
+  for (const stmt of program.body) {
+    if (stmt.type === 'ImportDeclaration') {
+      for (const s of stmt.specifiers ?? []) {
+        out.set(s.local.name, { stmt, kind: 'import', source: stmt.source.value, spec: s })
+      }
+      continue
+    }
+    const decl =
+      stmt.type === 'ExportNamedDeclaration' || stmt.type === 'ExportDefaultDeclaration'
+        ? stmt.declaration
+        : stmt
+    if (!decl) continue
+    if (decl.type === 'VariableDeclaration') {
+      for (const d of decl.declarations) {
+        for (const n of bindingNames(d.id)) out.set(n, { stmt, kind: 'decl' })
+      }
+    } else if (decl.id?.name) out.set(decl.id.name, { stmt, kind: 'decl' })
+  }
+  return out
+}
+
+/** The names a binding pattern declares. */
+function bindingNames(id) {
+  if (!id) return []
+  if (id.type === 'Identifier') return [id.name]
+  if (id.type === 'ObjectPattern')
+    return id.properties.flatMap(p => bindingNames(p.type === 'RestElement' ? p.argument : p.value))
+  if (id.type === 'ArrayPattern') return id.elements.flatMap(e => bindingNames(e))
+  if (id.type === 'RestElement') return bindingNames(id.argument)
+  if (id.type === 'AssignmentPattern') return bindingNames(id.left)
+  return []
+}
+
+/**
+ * The identifiers `node` reads, by name: every `Identifier` and `JSXIdentifier` except a member's
+ * non-computed property, an object literal's non-computed key and a JSX attribute's name. Names
+ * the node declares itself are not removed: the caller asks only about module-scope names.
+ */
+function referencedNames(node) {
+  const out = new Set()
+  const visit = (n, skip) => {
+    if (!n || typeof n !== 'object') return
+    if (Array.isArray(n)) {
+      for (const x of n) visit(x, false)
+      return
+    }
+    if ((n.type === 'Identifier' || n.type === 'JSXIdentifier') && !skip) out.add(n.name)
+    for (const [k, v] of Object.entries(n)) {
+      if (k === 'type' || k === 'start' || k === 'end' || !v || typeof v !== 'object') continue
+      const keyLike =
+        (n.type === 'MemberExpression' && k === 'property' && !n.computed) ||
+        (n.type === 'JSXMemberExpression' && k === 'property') ||
+        ((n.type === 'Property' || n.type === 'PropertyDefinition') &&
+          k === 'key' &&
+          !n.computed) ||
+        (n.type === 'JSXAttribute' && k === 'name')
+      visit(v, keyLike)
+    }
+  }
+  visit(node, false)
+  return out
+}
+
+/**
+ * What a function carried from a 0.x file (`node`, of `oldText`) needs from that file's module
+ * scope that the 1.0 file (`newProgram`) lacks: `{ imports, decls, unplaced }`. `imports` are the
+ * old import specifiers from a package (`react`'s `useId`); `decls` the top-level statements it
+ * reads (`const FEATHER = …`), with theirs, in source order; `unplaced` the names neither can
+ * bring (an import by a relative or `@/` path, which may not resolve from the new place).
+ */
+function scopeNeeds(oldProgram, node, newProgram, own) {
+  const old = moduleScope(oldProgram)
+  const have = moduleScope(newProgram)
+  const imports = []
+  const decls = new Set()
+  const unplaced = []
+  const seen = new Set([own])
+  const need = n => {
+    for (const name of referencedNames(n)) {
+      if (seen.has(name)) continue
+      seen.add(name)
+      const at = old.get(name)
+      if (!at || have.has(name)) continue
+      if (at.kind === 'import') {
+        if (/^(\.|@\/|~\/)/.test(at.source)) unplaced.push(name)
+        else imports.push(at)
+        continue
+      }
+      if (!decls.has(at.stmt)) {
+        decls.add(at.stmt)
+        need(at.stmt)
+      }
+    }
+  }
+  need(node)
+  const ordered = [...decls].sort((a, b) => a.start - b.start)
+  return { imports, decls: ordered, unplaced }
+}
+
+/** One import specifier as source text (`useId`, `type X`, `default as Y` → its local forms). */
+function specifierText(oldText, at) {
+  return oldText.slice(at.spec.start, at.spec.end)
+}
+
+/**
+ * `newText` with `body` spliced over `[start, end]` and what it needs from the old module brought
+ * along (`scopeNeeds`): the package imports joined to the 1.0 file's import from the same package,
+ * or added after its last import; the declarations placed before `before` (the target function's
+ * statement), `export` dropped. Null, with the names, when one cannot be brought.
+ */
+function spliceWithScope({
+  oldText,
+  oldProgram,
+  node,
+  own,
+  newText,
+  newProgram,
+  range,
+  before,
+  body,
+}) {
+  const needs = scopeNeeds(oldProgram, node, newProgram, own)
+  if (needs.unplaced.length) return { text: null, unplaced: needs.unplaced }
+  const edits = [[range[0], range[1], body]]
+  const importsBySource = new Map()
+  for (const at of needs.imports) {
+    // A default or namespace import keeps its own statement form.
+    const named = at.spec.type === 'ImportSpecifier'
+    const key = named ? at.source : `${at.source}\0${at.spec.local.name}`
+    if (!importsBySource.has(key)) importsBySource.set(key, { at, names: [] })
+    importsBySource.get(key).names.push(at)
+  }
+  const newImports = newProgram.body.filter(s => s.type === 'ImportDeclaration')
+  const added = []
+  for (const { at, names } of importsBySource.values()) {
+    const named = at.spec.type === 'ImportSpecifier'
+    const into = named
+      ? newImports.find(
+          s =>
+            s.source.value === at.source &&
+            s.importKind !== 'type' &&
+            s.specifiers.some(x => x.type === 'ImportSpecifier')
+        )
+      : null
+    const texts = names.map(
+      a =>
+        `${at.stmt.importKind === 'type' && a.spec.importKind !== 'type' ? 'type ' : ''}${specifierText(oldText, a)}`
+    )
+    if (into) {
+      const last = into.specifiers.filter(x => x.type === 'ImportSpecifier').at(-1)
+      edits.push([last.end, last.end, `, ${texts.join(', ')}`])
+    } else if (named) {
+      added.push(
+        `import { ${texts.join(', ')} } from ${JSON.stringify(at.source).replaceAll('"', "'")}\n`
+      )
+    } else {
+      added.push(`${oldText.slice(at.stmt.start, at.stmt.end)}\n`)
+    }
+  }
+  if (added.length) {
+    const after = newImports.at(-1)?.end ?? 0
+    edits.push([
+      after,
+      after,
+      `${after ? '\n' : ''}${added.join('')}`.replace(/\n$/, after ? '' : '\n'),
+    ])
+  }
+  if (needs.decls.length) {
+    const text = needs.decls
+      .map(s => oldText.slice(s.start, s.end).replace(/^export\s+(default\s+)?/, ''))
+      .join('\n\n')
+    edits.push([before, before, `${text}\n\n`])
+  }
+  return { text: splice(newText, edits), unplaced: [] }
+}
+
 /** The value nodes a 0.x brand file holds: `{ values, nodes }` (nodes: the literals). */
 export function brandValues(kind, file, text) {
   if (text === null || text === undefined) return { values: {}, nodes: [] }
@@ -116,6 +297,15 @@ export function setObjectStrings(file, text, constName, values) {
     if (stringOf(node) !== v) edits.push([node.start, node.end, jsString(v)])
   }
   return { text: splice(text, edits), changed: edits.length, missing }
+}
+
+/** The item for a drawing left uncarried: it reads names its 1.0 file cannot be given. */
+function unplacedLeftover(kind, from, to, names) {
+  return leftover(
+    `scope:${kind}`,
+    [from, to],
+    `${from}: the app's drawing reads ${names.map(n => `\`${n}\``).join(', ')}, imported by a path that may not resolve from ${to}: not carried (the kit's stays); carry it by hand with what it needs`
+  )
 }
 
 /**
@@ -199,8 +389,23 @@ export function carryBrand({ old, pin, now, slug }) {
       const oBody = old.logoMark.slice(o.decl.body.start, o.decl.body.end)
       const pBody = pin.logoMark.slice(p.decl.body.start, p.decl.body.end)
       if (normWs(oBody) !== normWs(pBody)) {
-        files[NEW.brandMark] = splice(now.brandMark, [[n.decl.body.start, n.decl.body.end, oBody]])
-        notes.push(`the mark: ${OLD.logoMark} BundledMark → ${NEW.brandMark}`)
+        const r = spliceWithScope({
+          oldText: old.logoMark,
+          oldProgram: parseTs(OLD.logoMark, old.logoMark),
+          node: o.decl,
+          own: 'BundledMark',
+          newText: now.brandMark,
+          newProgram: parseTs(NEW.brandMark, now.brandMark),
+          range: [n.decl.body.start, n.decl.body.end],
+          before: n.stmt.start,
+          body: oBody,
+        })
+        if (r.text !== null) {
+          files[NEW.brandMark] = r.text
+          notes.push(`the mark: ${OLD.logoMark} BundledMark → ${NEW.brandMark}`)
+        } else {
+          leftovers.push(unplacedLeftover('logoMark', OLD.logoMark, NEW.brandMark, r.unplaced))
+        }
       }
       residual('logoMark', [o.decl.body], [p.decl.body])
     } else residual('logoMark', [], [])
@@ -211,10 +416,23 @@ export function carryBrand({ old, pin, now, slug }) {
     const p = functionDecl(parseTs(OLD.loginArt, pin.loginArt), 'LoginArt')
     const n = functionDecl(parseTs(NEW.loginArt, now.loginArt), 'LoginArt')
     if (o && p && n) {
-      files[NEW.loginArt] = splice(now.loginArt, [
-        [n.stmt.start, n.stmt.end, old.loginArt.slice(o.stmt.start, o.stmt.end)],
-      ])
-      notes.push(`the sign-in drawing: ${OLD.loginArt} → ${NEW.loginArt}`)
+      const r = spliceWithScope({
+        oldText: old.loginArt,
+        oldProgram: parseTs(OLD.loginArt, old.loginArt),
+        node: o.stmt,
+        own: 'LoginArt',
+        newText: now.loginArt,
+        newProgram: parseTs(NEW.loginArt, now.loginArt),
+        range: [n.stmt.start, n.stmt.end],
+        before: n.stmt.start,
+        body: old.loginArt.slice(o.stmt.start, o.stmt.end),
+      })
+      if (r.text !== null) {
+        files[NEW.loginArt] = r.text
+        notes.push(`the sign-in drawing: ${OLD.loginArt} → ${NEW.loginArt}`)
+      } else {
+        leftovers.push(unplacedLeftover('loginArt', OLD.loginArt, NEW.loginArt, r.unplaced))
+      }
       residual('loginArt', [o.stmt], [p.stmt])
     } else residual('loginArt', [], [])
   }
