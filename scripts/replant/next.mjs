@@ -136,6 +136,8 @@ const PLUGIN_ITEM_HOW = {
     'Run the command named above in the worktree, settle what it leaves for the author, and prove it with `pnpm plugin check <id>` and `pnpm typecheck`.',
   'plugin-convert-left':
     '`plugin convert` could not settle this import: point it at a declared plugin entry (`docs/plugin-api.md`), an injected context or the plugin’s own module, then `pnpm plugin check <id>`.',
+  'plugin-lint':
+    'Run `pnpm exec biome check --write <the package>` in the worktree, fix what it leaves by hand (an unused suppression comment the conversion carried: delete it), until `pnpm exec biome check <the package>` passes.',
   'plugin-add':
     'Run the command named above in the worktree, then `pnpm install`; prove it with `pnpm plugin check <id>`.',
   'plugin-unresolved':

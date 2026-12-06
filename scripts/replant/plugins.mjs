@@ -29,9 +29,10 @@
  * is. Its toml bindings were carried by `carry` (checked here: one missing is an item). A worktree
  * without 1.0's plugin command (a fixture's) leaves the add or the convert as an item naming it.
  *
- * After the commits, two checks of the worktree as it stands, each run only when the worktree has
+ * After the commits, three checks of the worktree as it stands, each run only when the worktree has
  * what it needs (an install): `plugin check --json` (a failure is an item, warnings are recorded
- * per plugin) and a `db:generate` probe, its output thrown away (a statement on a plugin's table,
+ * per plugin), Biome over each converted package (a finding is a `plugin-lint` item, never first
+ * met by a later `done`) and a `db:generate` probe, its output thrown away (a statement on a plugin's table,
  * or a destructive one, is an item: the carried plugins' tables must need nothing).
  *
  * Without `--apply`: the plan, nothing written. Run again, a plugin already committed is skipped;
@@ -100,8 +101,8 @@ app's own through the import rewrite, then \`plugin convert\`; the kit's referen
   --check                the checks alone, on the worktree as it stands (after \`pnpm install\`)
   --json                 the plan as JSON
 
-After the commits: \`plugin check\` and a \`db:generate\` probe (its output thrown away), when the
-worktree is installed with the plugins' dependencies; otherwise install, then run with --check.`
+After the commits: \`plugin check\`, Biome over each converted package and a \`db:generate\`
+probe (its output thrown away), when the worktree is installed with the plugins' dependencies; otherwise install, then run with --check.`
 
 const REPORT = 'plugins.json'
 
@@ -939,12 +940,51 @@ function runProbe(wt) {
   return { ran: true, sql, output: (r.stdout || '').trim() }
 }
 
+/**
+ * Biome over each converted plugin package (the app's own code, which the gate lints): `{ ran,
+ * failing: Map<id, output>, why? }`. A lint finding the conversion carried (an unused
+ * suppression) is the plugins step's to report, not the first `done` or `finish` that runs Biome.
+ */
+function runLint(wt, plan) {
+  const bin = path.join(wt, 'node_modules', '.bin', 'biome')
+  if (!existsSync(bin)) return { ran: false, why: 'the worktree has no Biome', failing: new Map() }
+  const failing = new Map()
+  for (const p of plan.plugins) {
+    if (p.mode !== 'convert' || p.unresolved) continue
+    const dir = `packages/plugin-${p.id}`
+    if (!existsSync(path.join(wt, dir))) continue
+    const r = spawnSync(bin, ['check', '--no-errors-on-unmatched', dir], {
+      cwd: wt,
+      encoding: 'utf8',
+      maxBuffer: 1 << 26,
+    })
+    if (r.status !== 0) {
+      const out = `${r.stdout ?? ''}${r.stderr ?? ''}`.trim().split('\n').slice(-30).join('\n')
+      failing.set(p.id, out || `exit ${r.status}`)
+    }
+  }
+  return { ran: true, failing }
+}
+
 /** The checks after the commits: items, and the report beside the state. */
 function afterChecks(state, wt, plan) {
   const ids = plan.plugins.map(p => p.id)
   const check = runCheck(wt)
   const probe = runProbe(wt)
+  const lint = runLint(wt, plan)
   const items = []
+  for (const [id, out] of lint.failing) {
+    items.push({
+      id: itemId('plugin-lint', id),
+      kind: 'plugin-lint',
+      paths: [`packages/plugin-${id}/`],
+      source: {
+        plugin: id,
+        description: `Biome finds problems in the converted package packages/plugin-${id}/ (\`pnpm exec biome check --write packages/plugin-${id}\` applies the safe fixes)`,
+        detail: out,
+      },
+    })
+  }
   const byPlugin = check.ran ? checkByPlugin(check.report, ids) : null
   if (byPlugin) {
     for (const [id, f] of byPlugin) {
@@ -983,7 +1023,12 @@ function afterChecks(state, wt, plan) {
   // A finding an earlier run recorded that this run no longer reports is settled.
   const now = new Set(items.map(i => i.id))
   for (const i of state.items) {
-    const ranFor = i.kind === 'plugin-check' ? check.ran : i.kind === 'plugin-tables' && probe.ran
+    const ranFor =
+      i.kind === 'plugin-check'
+        ? check.ran
+        : i.kind === 'plugin-lint'
+          ? lint.ran
+          : i.kind === 'plugin-tables' && probe.ran
     if (ranFor && i.state === 'todo' && !now.has(i.id)) {
       i.state = 'done'
       i.reason = 'no longer reported by the checks'
@@ -1002,6 +1047,7 @@ function afterChecks(state, wt, plan) {
   }
   writeState(state)
   const report = {
+    lint: lint.ran ? { failing: [...lint.failing.keys()] } : { notRun: lint.why },
     check: check.ran
       ? {
           ok: check.report.ok,
@@ -1120,6 +1166,9 @@ function checksAndSay(state, wt, plan, options, io) {
       pr.notRun
         ? `db:generate probe: not run (${pr.notRun})`
         : `db:generate probe: ${pr.statements} statement(s): ${pr.plugin.length} on a carried plugin's table; ${pr.kit.length} on the kit's own (${pr.kit.filter(k => k.destructive).length} destructive), the database step's`,
+      after.report.lint.notRun
+        ? `biome over the converted packages: not run (${after.report.lint.notRun})`
+        : `biome over the converted packages: ${after.report.lint.failing.length ? `FAILS in ${after.report.lint.failing.join(', ')}` : 'passes'}`,
       `${after.items.length} item(s) from the checks; the report: ${path.join(stateDirOf(wt, state.release.version), REPORT)}`
     )
   }

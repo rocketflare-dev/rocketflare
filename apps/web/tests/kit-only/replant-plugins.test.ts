@@ -19,7 +19,15 @@
  *
  * Kit-only: the replant is kit tooling.
  */
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -666,6 +674,33 @@ describe('replant plugins', () => {
       write(wt, 'packages/plugin-notes/node_modules/@rocketflare/kit-sdk/package.json', '{}\n')
       const after = replant(['plugins', wt, '--check', '--plugin-source', plugins.dir])
       expect(after.out).toContain('plugin check: passes')
+      expect(after.out).toContain('biome over the converted packages: not run')
+      // Biome over each converted package: a finding the conversion carried is an item now,
+      // settled once Biome passes, not first met by a later `done` or `finish`.
+      const biome = path.join(wt, 'node_modules/.bin/biome')
+      const fakeBiome = (fails: boolean) => {
+        write(
+          wt,
+          'node_modules/.bin/biome',
+          `#!/bin/sh\ncase "$*" in *plugin-notes*) ${fails ? 'echo "packages/plugin-notes/src/index.ts suppressions/unused"; exit 1' : 'exit 0'};; esac\nexit 0\n`
+        )
+        chmodSync(biome, 0o755)
+      }
+      fakeBiome(true)
+      const lint = replant(['plugins', wt, '--check', '--plugin-source', plugins.dir])
+      expect(lint.out).toContain('biome over the converted packages: FAILS in notes')
+      const item = () =>
+        state().items.find((i: { id: string }) => i.id === itemId('plugin-lint', 'notes'))
+      expect(item()).toMatchObject({
+        kind: 'plugin-lint',
+        state: 'todo',
+        paths: ['packages/plugin-notes/'],
+      })
+      expect(item().source.detail).toContain('suppressions/unused')
+      fakeBiome(false)
+      const clean = replant(['plugins', wt, '--check', '--plugin-source', plugins.dir])
+      expect(clean.out).toContain('biome over the converted packages: passes')
+      expect(item()).toMatchObject({ state: 'done', reason: 'no longer reported by the checks' })
     } finally {
       rmSync(path.join(wt, 'node_modules'), { recursive: true, force: true })
       rmSync(path.join(wt, 'packages/plugin-notes/node_modules'), { recursive: true, force: true })
