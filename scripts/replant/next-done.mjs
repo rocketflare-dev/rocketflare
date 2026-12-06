@@ -81,9 +81,9 @@ the kit tests the change touches. Never pushes.
   --batch <file>    close many items at once: a JSON array of { "id", "note", "rung"?,
                     "nothing"?, "tests-failing"?, "also"?: [ids], "files"?: [paths] }, each
                     checked as one close is. Every changed file belongs to exactly one decision:
-                    its item's own paths, or the paths it names in "files" (a seam or move
-                    rung's change elsewhere); a file two items share goes in one decision with
-                    "also". Biome and the kit tests run once over the union; any failure commits
+                    its item's own paths, or the paths it names in "files" (any decision whose
+                    change reaches a file outside its item's paths: a seam, a move, a plugin
+                    check's fix); a file two items share goes in one decision with "also". Biome and the kit tests run once over the union; any failure commits
                     nothing and names the items. Then one commit per decision, as \`done\` makes it`
 
 const RUNG_VALUES = [...RUNGS, 'scaffold']
@@ -550,17 +550,23 @@ export function assignFiles(decisions, items, changed) {
       if (!item) continue
       for (const p of [...ownPaths(item), ...importTargets(item)]) own.add(p)
     }
-    return { d, named: new Set(d.files), own }
+    // A folder among the paths (`packages/plugin-<id>/`, a plugin check's) holds what is under it,
+    // when no decision names the file itself.
+    const dirs = [...own].filter(p => p.endsWith('/'))
+    return { d, named: new Set(d.files), own, dirs }
   })
   const byDecision = new Map(decisions.map(d => [d.id, []]))
   const problems = []
   for (const file of changed) {
     const named = claims.filter(c => c.named.has(file))
-    const owners = named.length ? named : claims.filter(c => c.own.has(file))
+    const exact = named.length ? named : claims.filter(c => c.own.has(file))
+    const owners = exact.length
+      ? exact
+      : claims.filter(c => c.dirs.some(dir => file.startsWith(dir)))
     if (owners.length === 1) byDecision.get(owners[0].d.id).push(file)
     else if (owners.length === 0)
       problems.push(
-        `${file} belongs to no decision: name it in the "files" of the one whose change it is (a seam or a move), or undo it`
+        `${file} belongs to no decision: name it in the "files" of the one whose change it is (any decision may), or undo it`
       )
     else
       problems.push(

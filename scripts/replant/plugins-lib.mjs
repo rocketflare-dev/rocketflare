@@ -343,3 +343,55 @@ export function convertLeftHelp(left, text) {
   }
   return { candidates, forms: forms.map(f => f.use), hint }
 }
+
+/**
+ * A package's typecheck output (`tsc --noEmit` in `packageDir`) as its errors by file:
+ * `Map<repoPath, string[]>`, each line `<line>:<col> TSnnnn <message>`. A path tsc printed relative
+ * to the package is made the worktree's; one outside the package keeps its place.
+ * @param {string} output
+ * @param {string} packageDir
+ */
+export function typecheckErrorsByFile(output, packageDir) {
+  const out = new Map()
+  const re = /^(.+?)\((\d+),(\d+)\): error (TS\d+): (.*)$/
+  for (const raw of String(output ?? '').split('\n')) {
+    const m = re.exec(raw.trim())
+    if (!m) continue
+    const [, file, line, col, code, message] = m
+    const rel = path.posix.normalize(path.posix.join(packageDir, file.replaceAll('\\', '/')))
+    if (!out.has(rel)) out.set(rel, [])
+    out.get(rel).push(`${line}:${col} ${code} ${message}`)
+  }
+  return out
+}
+
+/**
+ * A plugin package's typecheck failure, split by the items that own its files:
+ * `{ paths, errors, attached }`. A file an open item already names in its `paths` (not a folder)
+ * is that item's: its errors go to `attached` (`Map<itemId, Map<file, errors>>`), so the plugin-check
+ * item never holds what another item's change settles. The rest are this item's `paths`, each
+ * with its `errors`. An output with no error lines leaves `paths` empty and nothing attached.
+ * @param {Map<string, string[]>} byFile
+ * @param {readonly { id: string, state?: string, paths?: string[] }[]} openItems
+ */
+export function splitTypecheck(byFile, openItems) {
+  const owner = new Map()
+  for (const i of openItems) {
+    if (i.state && i.state !== 'todo' && i.state !== 'doing') continue
+    for (const p of i.paths ?? []) if (!p.endsWith('/') && !owner.has(p)) owner.set(p, i.id)
+  }
+  const paths = []
+  const errors = {}
+  const attached = new Map()
+  for (const [file, lines] of byFile) {
+    const id = owner.get(file)
+    if (id) {
+      if (!attached.has(id)) attached.set(id, new Map())
+      attached.get(id).set(file, lines)
+    } else {
+      paths.push(file)
+      errors[file] = lines
+    }
+  }
+  return { paths: paths.sort(), errors, attached }
+}

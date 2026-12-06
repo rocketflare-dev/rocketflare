@@ -84,7 +84,9 @@ import {
   pluginSourceMap,
   probeStatements,
   settleRewriteItems,
+  splitTypecheck,
   surfaceRecord,
+  typecheckErrorsByFile,
   unrecordedPluginDirs,
 } from './plugins-lib.mjs'
 import { openRelease } from './release.mjs'
@@ -897,6 +899,17 @@ function runCheck(wt) {
   }
 }
 
+/** A plugin package's own typecheck, its output (empty when it passes or cannot run). */
+function runPackageTypecheck(wt, id) {
+  const r = spawnSync('pnpm', ['--dir', `packages/plugin-${id}`, 'run', '--silent', 'typecheck'], {
+    cwd: wt,
+    encoding: 'utf8',
+    maxBuffer: 1 << 26,
+    timeout: 600_000,
+  })
+  return `${r.stdout ?? ''}\n${r.stderr ?? ''}`
+}
+
 /**
  * A `db:generate` probe: the migration 1.0's generator would write now, read and thrown away
  * (`{ ran, sql?, why? }`). The worktree is left as it was: the folder's tracked files restored, the
@@ -996,10 +1009,17 @@ function afterChecks(state, wt, plan) {
     })
   }
   const byPlugin = check.ran ? checkByPlugin(check.report, ids) : null
+  // A typecheck failure names its files: the package's own typecheck again, for every error.
+  const typecheckFailures = new Map(
+    (check.ran ? (check.report.failures ?? []) : [])
+      .filter(f => /^[^:]+:typecheck$/.test(String(f.id ?? '')))
+      .map(f => [f.message ?? String(f), String(f.id).split(':')[0]])
+  )
+  const attachedErrors = new Map()
   if (byPlugin) {
     for (const [id, f] of byPlugin) {
       for (const failure of f.failures) {
-        items.push({
+        const base = {
           id: itemId('plugin-check', `${id}\0${failure}`),
           kind: 'plugin-check',
           paths: id ? [`packages/plugin-${id}/`] : [],
@@ -1007,6 +1027,30 @@ function afterChecks(state, wt, plan) {
             plugin: id || null,
             description: `plugin check fails: ${failure.split('\n')[0]}`,
             detail: failure,
+          },
+        }
+        const split =
+          id && typecheckFailures.get(failure) === id
+            ? splitTypecheck(
+                typecheckErrorsByFile(runPackageTypecheck(wt, id), `packages/plugin-${id}`),
+                [...state.items, ...items].filter(i => i.kind !== 'plugin-check')
+              )
+            : null
+        if (!split || (split.paths.length === 0 && split.attached.size === 0)) {
+          items.push(base)
+          continue
+        }
+        for (const [owner, files] of split.attached) attachedErrors.set(owner, files)
+        // Every error in a file another item holds: that item settles it, no item here.
+        if (split.paths.length === 0) continue
+        const others = [...split.attached.keys()]
+        items.push({
+          ...base,
+          paths: split.paths,
+          source: {
+            ...base.source,
+            description: `plugin check fails: packages/plugin-${id} does not typecheck: ${split.paths.length} file(s) here (${split.paths.join(', ')})${others.length ? `; the errors in ${others.length} other item(s)' files are theirs (${others.join(', ')})` : ''}. A fix that touches another file names it in the decision's "files"`,
+            typecheck: split.errors,
           },
         })
       }
@@ -1045,6 +1089,10 @@ function afterChecks(state, wt, plan) {
     }
   }
   mergeItems(state, items)
+  for (const [owner, files] of attachedErrors) {
+    const it = state.items.find(i => i.id === owner)
+    if (it) it.source = { ...it.source, typecheck: Object.fromEntries(files) }
+  }
   for (const p of plan.plugins) {
     const item = state.items.find(i => i.id === p.itemId)
     if (!item) continue

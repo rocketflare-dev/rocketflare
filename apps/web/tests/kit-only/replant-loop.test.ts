@@ -39,6 +39,7 @@ import { knownObsolete } from '../../../../scripts/replant/known-obsolete.mjs'
 import { detailText, USAGE as NEXT_USAGE, main as next } from '../../../../scripts/replant/next.mjs'
 import {
   alsoProblem,
+  assignFiles,
   closeProblem,
   USAGE as DONE_USAGE,
   main as done,
@@ -50,7 +51,11 @@ import {
   removeSkill,
   SKILL_DIR,
 } from '../../../../scripts/replant/next-skill.mjs'
-import { convertLeftHelp } from '../../../../scripts/replant/plugins-lib.mjs'
+import {
+  convertLeftHelp,
+  splitTypecheck,
+  typecheckErrorsByFile,
+} from '../../../../scripts/replant/plugins-lib.mjs'
 import {
   PUBLIC_FORMS,
   publicFormsOf,
@@ -809,6 +814,93 @@ describe('replant next: the public form of a kit-internal name', () => {
       Object.assign(rows, JSON.parse(readFileSync(path.join(root, 'docs/ledger', f), 'utf8')).rows)
     for (const e of PUBLIC_FORMS)
       for (const key of e.ledger) expect(rows[key]?.tier, `${e.id}: ${key}`).toBe('public')
+  })
+})
+
+describe('a plugin check that fails on the typecheck', () => {
+  const out = [
+    'src/server/routes.ts(4,10): error TS2305: Module has no exported member x.',
+    'src/server/routes.ts(9,1): error TS2304: Cannot find name y.',
+    'src/ui/page.tsx(2,3): error TS2307: Cannot find module z.',
+    'src/peers.ts(1,10): error TS2307: Cannot find module @/plugins/api/peers.',
+    'Found 4 errors.',
+  ].join('\n')
+  const PKG = 'packages/plugin-notes'
+
+  it('names the files from the errors, and leaves those another item holds to it', () => {
+    const byFile = typecheckErrorsByFile(out, PKG)
+    expect([...byFile.keys()]).toEqual([
+      `${PKG}/src/server/routes.ts`,
+      `${PKG}/src/ui/page.tsx`,
+      `${PKG}/src/peers.ts`,
+    ])
+    expect(byFile.get(`${PKG}/src/server/routes.ts`)).toEqual([
+      '4:10 TS2305 Module has no exported member x.',
+      '9:1 TS2304 Cannot find name y.',
+    ])
+    const split = splitTypecheck(byFile, [
+      { id: 'left-peers', state: 'todo', paths: [`${PKG}/src/peers.ts`] },
+      { id: 'lint', state: 'todo', paths: [`${PKG}/`] },
+      { id: 'closed', state: 'done', paths: [`${PKG}/src/ui/page.tsx`] },
+    ])
+    expect(split.paths).toEqual([`${PKG}/src/server/routes.ts`, `${PKG}/src/ui/page.tsx`])
+    expect(Object.keys(split.errors)).toEqual(split.paths)
+    expect([...split.attached]).toEqual([
+      [
+        'left-peers',
+        new Map([[`${PKG}/src/peers.ts`, ['1:10 TS2307 Cannot find module @/plugins/api/peers.']]]),
+      ],
+    ])
+  })
+
+  it('lets a batch decision close it alone: its folder, and "files" on any decision', () => {
+    const items = [
+      { id: 'check', kind: 'plugin-check', paths: [`${PKG}/`], state: 'todo' },
+      { id: 'edit', kind: 'plugin-edit', paths: [`${PKG}/src/a.ts`], state: 'todo' },
+    ] as Item[]
+    const d = (id: string, files: string[] = []) => ({
+      id,
+      note: 'a note of some words',
+      nothing: false,
+      also: [],
+      files,
+    })
+    const a = assignFiles([d('check'), d('edit')], items, [
+      `${PKG}/src/server/routes.ts`,
+      `${PKG}/src/a.ts`,
+    ])
+    expect(a.problems).toEqual([])
+    expect(a.byDecision.get('check')).toEqual([`${PKG}/src/server/routes.ts`])
+    expect(a.byDecision.get('edit')).toEqual([`${PKG}/src/a.ts`])
+    // A plugin check's fix in a file outside its package: named in its "files", no rung needed.
+    const b = assignFiles([d('check', ['apps/web/src/kit.ts'])], items, ['apps/web/src/kit.ts'])
+    expect(b.problems).toEqual([])
+  })
+
+  it('prints the errors on the item that holds the file, and says "files" in the text', async () => {
+    const w = world()
+    const statePath = path.join(w.wt, `.upgrade/replant-${V}/state.json`)
+    const s = w.stateOf()
+    s.items.push({
+      id: 'plugin-check-notes',
+      kind: 'plugin-check',
+      paths: [`${PKG}/src/server/routes.ts`],
+      state: 'todo',
+      source: {
+        plugin: 'notes',
+        description: 'plugin check fails: packages/plugin-notes does not typecheck',
+        typecheck: {
+          [`${PKG}/src/server/routes.ts`]: ['4:10 TS2305 Module has no exported member x.'],
+        },
+      },
+    })
+    writeFileSync(statePath, JSON.stringify(s))
+    const r = await run(next, [w.wt, '--id', 'plugin-check-notes'])
+    expect(r.code, r.out).toBe(0)
+    expect(r.out).toContain(
+      `    ${PKG}/src/server/routes.ts:4:10 TS2305 Module has no exported member x.`
+    )
+    expect(r.out).toContain('"files"')
   })
 })
 

@@ -66,3 +66,14 @@ export function convertLeftHelp(
   left: { kind?: string; file?: string; to?: string | null; specifier?: string } | null | undefined,
   text: string | null
 ): { candidates: string[]; forms: string[]; hint: string | null }
+/** A package's typecheck output as its errors by worktree path. */
+export function typecheckErrorsByFile(output: string, packageDir: string): Map<string, string[]>
+/** A plugin package's typecheck failure, split by the open items that own its files. */
+export function splitTypecheck(
+  byFile: ReadonlyMap<string, string[]>,
+  openItems: readonly { id: string; state?: string; paths?: string[] }[]
+): {
+  paths: string[]
+  errors: Record<string, string[]>
+  attached: Map<string, Map<string, string[]>>
+}

@@ -89,8 +89,9 @@ have been worked is taken back with `next --id <id> --reopen`. `finish`'s report
 paths in its row, or `next --id <id>`) only when its row does not settle it. Write the decisions
 to a file outside the worktree and run `done --batch`: each decision is checked as one `done`
 checks it, every changed file must belong to exactly one decision (its item's paths, or the
-paths it names in `"files"` for a seam or move rung; two items sharing a file are one decision
-with `"also"`), Biome and the kit tests run once, and any failure commits nothing and names the
+paths it names in `"files"`: any decision whose change reaches past its item's paths, a seam, a
+move or a fix a `plugin-check` needs elsewhere; two items sharing a file are one decision with
+`"also"`), Biome and the kit tests run once, and any failure commits nothing and names the
 items. Each decision is a commit of its own, as `done` makes it. Mechanical kinds (carry
 leftovers, imports, plugin edits to docs) go in large batches; judgement items one at a time or a
 few together, each with its own note.

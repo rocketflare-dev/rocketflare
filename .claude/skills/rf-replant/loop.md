@@ -26,6 +26,10 @@ Every item ends with `done` (one) or `done --batch` (many, a commit each), or is
    ]
    ```
 
+   `"files"` names a changed file outside the item's own paths, and any decision may give it: a
+   seam or a move, an edit whose test is elsewhere, a `plugin-check` fix in a file it does not
+   list. Without it, a file no decision's item names refuses the batch.
+
 4. `done <wt> --batch <file>`. A refusal commits nothing and names the items: fix those, or take
    them out of the batch and work them alone.
 
@@ -178,7 +182,11 @@ only a rule's globs fail the check, a path in prose does not.
 **`plugin-*`**: what the plugins step left. `plugin-edit`: the app's change to a published
 plugin, to re-make on the package file the item names (a direct edit: `pnpm plugin upgrade`
 merges it from then on) or in its scaffold (the app's); a file the app added goes to its own code
-or is dropped. `plugin-convert`, `plugin-convert-left`, `plugin-add`: run or finish 1.0's plugin
+or is dropped. `plugin-check`: what `pnpm plugin check <id>` failed on. A typecheck failure is split
+by file: the item's paths are the files with errors that no other open item holds, and the errors
+in another item's files are printed on that item (`next --id`), settled with its change. Close it
+when `plugin check` no longer reports its files; a fix elsewhere goes in `"files"`.
+`plugin-convert`, `plugin-convert-left`, `plugin-add`: run or finish 1.0's plugin
 command as the item says, then `pnpm plugin check <id>`. A `plugin-convert-left` of a 0.x module
 1.0 has no more (`@/plugins/api/peers`) lists the public forms of its names as candidates
 (`allTables(ctx.db)`, `extensions(ctx, key)` over `ctx.units`; in a test, `makeJobCtx({ db, unit

@@ -174,6 +174,8 @@ const PLUGIN_ITEM_HOW = {
     'Run the command named above in the worktree, settle what it leaves for the author, and prove it with `pnpm plugin check <id>` and `pnpm typecheck`.',
   'plugin-convert-left':
     '`plugin convert` could not settle this import: point it at a declared plugin entry (`docs/plugin-api.md`; the candidates above, when there are any), an injected context or the plugin’s own module, then `pnpm plugin check <id>`. A self-path: count `../` again from the file’s place in the package, so the path names the same target as before.',
+  'plugin-check':
+    'Fix what `pnpm plugin check <id>` reports. A typecheck failure is split by file: this item holds the files no other item does (its paths), and the errors in another item’s files are listed on that item. Close it once `pnpm plugin check <id>` no longer reports these files. A fix in a file outside its paths names that file in the decision’s `"files"` (any decision may, not only a seam or a move).',
   'plugin-lint':
     'Run `pnpm exec biome check --write <the package>` in the worktree, fix what it leaves by hand (an unused suppression comment the conversion carried: delete it), until `pnpm exec biome check --error-on-warnings <the package>` passes (the gate’s lint fails on a warning too).',
   'plugin-add':
@@ -231,6 +233,11 @@ async function render(state, wt, item, ctx) {
   if (s.description) L.push(`  ${s.description}`)
   if (s.detail) L.push(`  detail: ${detailText(s.detail)}`)
   if (item.reason) L.push(`  ${item.reason}`)
+  if (s.typecheck && typeof s.typecheck === 'object') {
+    L.push("  the package's typecheck errors in this item's files (`pnpm plugin check <id>`):")
+    for (const [file, errors] of Object.entries(s.typecheck))
+      for (const e of [].concat(errors)) L.push(`    ${file}:${e}`)
+  }
 
   if (item.kind === 'edit-sealed' || item.kind === 'edit-gone' || item.kind === 'edit-scaffold') {
     const home = s.home
@@ -688,6 +695,10 @@ function proposalOf(wt, item) {
     if (left.kind === 'self-path') return "re-count `../` for the package's depth (next --id)"
     return 'a declared plugin entry (judgement)'
   }
+  if (item.kind === 'plugin-check')
+    return s.typecheck
+      ? `fix the typecheck in ${Object.keys(s.typecheck).length} file(s)`
+      : 'fix what plugin check reports'
   if (item.kind.startsWith('plugin-')) return 're-make on the package, or drop'
   return 'read its fields: next --id'
 }
