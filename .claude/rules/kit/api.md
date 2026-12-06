@@ -52,8 +52,7 @@ guides beside the code they describe.
 5. `apiBodyLimit` (1 MB) on `/api/*`, `jsonBodyLimit` on `/auth/*`, `/mcp`, `/oauth/*` and each plugin `apiPrefixes`
    entry outside `/api` — a file is an upload TARGET of `/api/uploads`, never a route taking the
    bytes; what lifts the cap: the Worker's own upload URL `/api/upload-content/:id` (no R2 key
-   pair; the largest target in development, 10 MB deployed), a plugin's DEPRECATED `uploadPaths`
-   (10 MB + 64 KB, non-JSON) and `uploadLimits` (one exact path, ≤ 50 MiB); a plugin public mount's
+   pair; the largest target in development, 10 MB deployed); a plugin public mount's
    `bodyLimitBytes` replaces it beneath its prefix
 6. `cors` (before CSRF so preflights are answered; **bypassed for `Upgrade: websocket` and for
    `/mcp`, `/oauth/token`, `/oauth/revoke` and the OAuth `.well-known` documents**, which answer

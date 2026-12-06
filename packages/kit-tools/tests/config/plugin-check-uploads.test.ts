@@ -45,10 +45,8 @@ describe('plugin check — multipart routes and the body cap', () => {
     expect(viaFormData).toHaveLength(1)
   })
 
-  it('is quiet once the plugin declares uploadPaths, uploadLimits, uploadTargets or a public body limit', () => {
+  it('is quiet once the plugin declares uploadTargets or a public body limit', () => {
     for (const extra of [
-      "uploadPaths: ['/api/gamma/upload'],",
-      "uploadLimits: { '/api/gamma/upload': 10_000_000 },",
       'uploadTargets: [target],',
       "publicMounts: [{ prefix: '/gamma-forms', router, bodyLimitBytes: 5_000_000 }],",
     ]) {
@@ -72,14 +70,14 @@ describe('plugin check — multipart routes and the body cap', () => {
             const note = 'c.req.parseBody()'
           `,
         },
-        // …and a comment naming uploadPaths does not count as declaring it.
-        { file: 'index.ts', text: `// uploadPaths: ['/api/gamma/x']\n${plugin('')}` },
+        // …and a comment naming uploadTargets does not count as declaring it.
+        { file: 'index.ts', text: `// uploadTargets: [target]\n${plugin('')}` },
       ])
     ).toEqual([])
     expect(
       uploadBodyProblems('gamma', [
         { file: 'routes.ts', text: route },
-        { file: 'index.ts', text: `// uploadPaths: ['/api/gamma/x']\n${plugin('')}` },
+        { file: 'index.ts', text: `// uploadTargets: [target]\n${plugin('')}` },
       ])
     ).toHaveLength(1)
   })

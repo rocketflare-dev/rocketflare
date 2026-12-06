@@ -17,7 +17,7 @@ Kit-ui stops exporting 84 names nothing outside it imported, before the 1.0 ledg
 - Re-exports dropped: `SideNav` keeps `NavConfig`, `NavGroup` and `NavItem` (the functions are `lib/nav-config`'s); `api-client` no longer re-exports `showToast`; `components/shared` no longer re-exports `LoadingIndicator`; `useInvitations` keeps only `useInviteMember` of `usePendingInvitations`' names and no longer re-exports `PendingInvitation` / `pendingInvitationSchema`; `useProfile` no longer re-exports `LinkedProviders` / `linkedProvidersSchema`; `useAiConfig` keeps `AiProviderInfo` only; `useGroups` no longer re-exports `ResourceVisibility`; `useNavigationEntries` no longer re-exports `PluginSettingsTab`; `AbilityContext` no longer re-exports `AppAbility`.
 - `@rocketflare/shared/linked-providers` is no longer read outside the contracts (only `routes/auth` uses it).
 - Added to `@/plugins/api` (types only): `ToolCallInfo`, `EgressGuard`, `InterruptRequest`, `ToolLoopExhaustion`, `ToolLoopStep`, `ToolCallToAuthorize`, `ToolAuthorization`, `StreamingToolCall`, `ChatMessage`, `StopReason`, `AgentEvent`, `OnceOptions`, `MapOptions`, `UsageInput`, `PluginEmailMessage`, `SearchKnowledgeContext`.
-- No deprecated export was removed: kit-ui's two (`showSuccessToast`, `api.postForm`) are named by published plugins and stay deprecated.
+- No deprecated export was removed here: `showSuccessToast` is named by published plugins and stays deprecated (`api.postForm` leaves in `upload-legacy-removed`).
 
 ## How to apply
 

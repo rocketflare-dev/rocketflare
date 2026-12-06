@@ -8,8 +8,7 @@
  *     of its own; `rateLimit: false` turns that off; no `RATE_LIMIT_KV` → no limit;
  *   - `bodyLimitBytes` replaces the 1 MB cap beneath its prefix, for JSON, form-encoded and
  *     `application/scim+json` bodies alike, while every other `/api` path keeps 1 MB;
- *   - the Worker upload URL's prefix, alone, takes the cap its function answers for the request;
- *   - a plugin's deprecated `uploadPaths` / `uploadLimits` keep their caps.
+ *   - the Worker upload URL's prefix, alone, takes the cap its function answers for the request.
  */
 
 import { cloudflareRateLimiter } from '@rocketflare/kit-platform-cloudflare/internal/rate-limits'
@@ -17,15 +16,8 @@ import { MemoryKV } from '@rocketflare/kit-platform-cloudflare/testing/internal/
 import type { PluginPublicMount } from '@rocketflare/kit-sdk/plugin-types'
 import type { Hono } from 'hono'
 import { describe, expect, it } from 'vitest'
-import {
-  apiBodyLimit,
-  MAX_JSON_BODY_BYTES,
-  MAX_PUBLIC_MOUNT_BODY_BYTES,
-  MULTIPART_OVERHEAD_BYTES,
-  pluginUploadLimits,
-} from '../../src/http/middleware/body-limit'
+import { apiBodyLimit, MAX_JSON_BODY_BYTES } from '../../src/http/middleware/body-limit'
 import { errorHandler } from '../../src/http/middleware/error-handler'
-import { MAX_PLUGIN_UPLOAD_LIMIT_BYTES } from '../../src/http/middleware/internal/upload-ceiling'
 import { platformMiddleware } from '../../src/http/middleware/platform'
 import {
   mountPublicRoutes,
@@ -35,9 +27,6 @@ import {
 import { createRouter } from '../../src/http/router'
 import type { AppEnv } from '../../src/http/types'
 import { EMPTY_PLATFORM } from '../../src/platform/types'
-
-/** What a non-JSON body beneath a deprecated `uploadPaths` prefix may carry (the module's own). */
-const MAX_UPLOAD_PATH_BODY_BYTES = MAX_PUBLIC_MOUNT_BODY_BYTES + MULTIPART_OVERHEAD_BYTES
 
 const OVERRIDE_BYTES = 3 * 1024 * 1024
 
@@ -219,63 +208,5 @@ describe('public mount body limit', () => {
       expect(res.status, path).toBe(413)
     }
     expect((await post('/api/hooks/plain', 'application/json', '{"a":1}')).status).toBe(200)
-  })
-})
-
-describe('plugin upload paths (deprecated)', () => {
-  const app = createRouter()
-  app.onError(errorHandler)
-  app.use('/api/*', apiBodyLimit({ pluginUploadPaths: ['/api/orders/upload'] }))
-  app.route('/api/orders', echoRouter())
-  const big = { method: 'POST', body: 'x'.repeat(MAX_JSON_BODY_BYTES + 1) }
-
-  it('skips the JSON cap beneath a declared path only', async () => {
-    expect((await app.request('/api/orders/upload', big)).status).not.toBe(413)
-    expect((await app.request('/api/orders/uploads', big)).status).toBe(413)
-    expect((await app.request('/api/orders', big)).status).toBe(413)
-  })
-})
-
-describe('plugin upload limits (deprecated)', () => {
-  const LIMIT = MAX_UPLOAD_PATH_BODY_BYTES + 1024 * 1024
-  const app = createRouter()
-  app.onError(errorHandler)
-  app.use(
-    '/api/*',
-    apiBodyLimit({
-      pluginUploadPaths: ['/api/orders/files'],
-      uploadLimits: pluginUploadLimits([
-        { uploadLimits: { '/api/orders/upload': LIMIT } },
-        { uploadLimits: { '/api/orders/huge': MAX_PLUGIN_UPLOAD_LIMIT_BYTES * 4 } },
-      ]),
-    })
-  )
-  app.route('/api/orders', echoRouter())
-  const post = (bytes: number, type = 'application/octet-stream') => ({
-    method: 'POST',
-    headers: { 'Content-Type': type },
-    body: 'x'.repeat(bytes),
-  })
-  const atCap = LIMIT + MULTIPART_OVERHEAD_BYTES
-
-  it('lets a non-JSON body up to its cap through on the exact path, and 413s one byte over', async () => {
-    expect((await app.request('/api/orders/upload', post(atCap))).status).toBe(200)
-    expect((await app.request('/api/orders/upload', post(atCap + 1))).status).toBe(413)
-  })
-
-  it('keeps the 1 MB cap for a JSON body on that path', async () => {
-    const json = post(MAX_JSON_BODY_BYTES + 1, 'application/json')
-    expect((await app.request('/api/orders/upload', json)).status).toBe(413)
-  })
-
-  it('lifts nothing beside the exact path', async () => {
-    const big = post(MAX_UPLOAD_PATH_BODY_BYTES + 1)
-    expect((await app.request('/api/orders/upload/x', big)).status).toBe(413)
-    expect((await app.request('/api/orders/files', big)).status).toBe(413)
-  })
-
-  it('clamps a limit above the ceiling', async () => {
-    const over = post(MAX_PLUGIN_UPLOAD_LIMIT_BYTES + MULTIPART_OVERHEAD_BYTES + 1)
-    expect((await app.request('/api/orders/huge', over)).status).toBe(413)
   })
 })

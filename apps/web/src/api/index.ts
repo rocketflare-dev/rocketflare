@@ -25,7 +25,6 @@ import {
   apiBodyLimit,
   isUnderPrefix,
   jsonBodyLimit,
-  pluginUploadLimits,
 } from '@rocketflare/kit-core/http/middleware/body-limit'
 import { configMiddleware } from '@rocketflare/kit-core/http/middleware/config'
 import { contractsMiddleware } from '@rocketflare/kit-core/http/middleware/contracts'
@@ -160,8 +159,7 @@ export function createApp(units: readonly AppUnit[]): Hono<AppEnv> {
   // 5. Reject oversized bodies before any parsing or DB work. No core route takes a file (uploads
   //    go through `/api/uploads`); a public mount's `bodyLimitBytes` replaces the 1 MB cap beneath
   //    its prefix; the Worker's own upload URL takes up to the largest target in development and
-  //    `MAX_WORKER_UPLOAD_BYTES` deployed; a plugin's deprecated `uploadPaths` / `uploadLimits` keep
-  //    their caps — see middleware/body-limit.ts.
+  //    `MAX_WORKER_UPLOAD_BYTES` deployed — see middleware/body-limit.ts.
   const largestUploadTarget = (c: Context<AppEnv>) =>
     Math.max(...[...uploadTargets(unitsOf(c)).values()].map(t => t.maxBytes))
   app.use(
@@ -175,8 +173,6 @@ export function createApp(units: readonly AppUnit[]): Hono<AppEnv> {
             ? largestUploadTarget(c)
             : Math.min(largestUploadTarget(c), MAX_WORKER_UPLOAD_BYTES),
       },
-      pluginUploadPaths: units.flatMap(p => p.uploadPaths ?? []),
-      uploadLimits: pluginUploadLimits(units),
     })
   )
   // A plugin may own a prefix outside `/api` (a protocol endpoint); it gets the JSON cap too.

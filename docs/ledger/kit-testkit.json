@@ -269,8 +269,6 @@
     "kit-testkit/./fixtures/plugins#resolveSpecifier": { "kind": "function", "tier": "public", "hash": "6175b57c5526", "refs": [] },
     "kit-testkit/./fixtures/plugins#staticImports": { "kind": "function", "tier": "public", "hash": "359ecef5bfcc", "refs": ["StaticImport"] },
     "kit-testkit/./fixtures/plugins#uiEntryIssues": { "kind": "function", "tier": "public", "hash": "24dd8aa14063", "refs": [] },
-    "kit-testkit/./fixtures/plugins#uploadLimitIssues": { "kind": "function", "tier": "public", "hash": "100404d994b5", "refs": [] },
-    "kit-testkit/./fixtures/plugins#uploadPathIssues": { "kind": "function", "tier": "public", "hash": "0481e827d0be", "refs": [] },
     "kit-testkit/./fixtures/plugins#uploadTargetIssues": { "kind": "function", "tier": "public", "hash": "8563fc2f9aed", "refs": [] },
     "kit-testkit/./fixtures/request#RequestOptions": { "kind": "interface", "tier": "public", "hash": "08892211cf7a", "refs": ["AppEnv","TestEnv"] },
     "kit-testkit/./fixtures/request#buildAppNow": { "kind": "function", "tier": "public", "hash": "ec3093fa5250", "refs": [] },

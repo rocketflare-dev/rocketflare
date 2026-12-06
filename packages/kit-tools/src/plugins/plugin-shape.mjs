@@ -24,8 +24,7 @@
  *                 as deprecated;
  * - `deprecated-member`  a deprecated member the ledger rows cannot show by name: the UI request
  *                 options `showSuccessToast` / `successMessage` (only as an option of the kit's
- *                 `api` client, never a field of the plugin's own), `api.postForm`, the CLI client's
- *                 `postForm`, and a `ServerPlugin`'s `uploadPaths` / `uploadLimits`.
+ *                 `api` client, never a field of the plugin's own).
  *
  * Test files (under `tests/`, or `*.test.*` / `*.spec.*`) are not judged: a test sets up bindings,
  * names roles and drives routes on purpose. Pure: sources in, findings out.
@@ -66,26 +65,6 @@ const DEPRECATED_MEMBERS = Object.freeze([
     name: 'successMessage',
     option: true,
     fix: 'delete it: the kit shows errors only, so a success needs no toast',
-  },
-  {
-    name: 'api.postForm',
-    re: /\bapi\s*\.\s*postForm\b/g,
-    fix: 'upload through a declared upload target: `api.upload(target, file)` (`uploadTargets`)',
-  },
-  {
-    name: 'uploadPaths',
-    re: /(?<![.\w$])uploadPaths\s*:/g,
-    fix: 'declare an upload target (`uploadTargets`): the kit presigns, checks and confirms the upload',
-  },
-  {
-    name: 'uploadLimits',
-    re: /(?<![.\w$])uploadLimits\s*:/g,
-    fix: 'declare an upload target (`uploadTargets`) with its own size limit',
-  },
-  {
-    name: 'postForm',
-    re: /(?<!\bapi\s*)\.\s*postForm\s*[<(]/g,
-    fix: "use the CLI client's `upload(target, file)` against an `uploadTargets` entry",
   },
 ])
 
@@ -362,7 +341,7 @@ const REQUEST_CLIENT_ENTRIES = new Set([
   '@/plugins/api/ui-wiring',
   '@/ui/lib/api-client',
 ])
-const REQUEST_METHODS = new Set(['get', 'post', 'put', 'patch', 'delete', 'upload', 'postForm'])
+const REQUEST_METHODS = new Set(['get', 'post', 'put', 'patch', 'delete', 'upload'])
 
 /**
  * The keys of the kit's REQUEST OPTIONS a source writes: `name → [offsets]` for every property of

@@ -91,9 +91,6 @@ The ledger starts with 1.0.0. Releases before it carry no table and promise noth
 | Name | Use instead |
 |---|---|
 | `ServerPlugin.agentTools` | `tools` |
-| `ServerPlugin.uploadPaths`, `.uploadLimits` | `uploadTargets` |
-| the CLI's `ApiClient.postForm` | `upload` |
-| the UI client's `api.postForm` and its `upload` overload | `api.upload` |
 | `showSuccessToast`, `successMessage` on a UI request | none: the kit shows errors only |
 | `bucket` on a confirmed upload | `storage` |
 
@@ -106,6 +103,11 @@ The ledger starts with 1.0.0. Releases before it carry no table and promise noth
 | `isAdminLevel` | `seesAllRows`, or `ctx.can(…)` for a power |
 | `dispatchScheduled` (`@testkit/integration`) | `runCron` |
 | `MAX_PLUGIN_UPLOAD_LIMIT_BYTES` | none: declare an upload target |
+| `ServerPlugin.uploadPaths`, `.uploadLimits` | `uploadTargets` |
+| `pluginUploadLimits`, `UploadLimit`, `MULTIPART_OVERHEAD_BYTES`, `ApiBodyLimitOptions.pluginUploadPaths` / `.uploadLimits` (`@rocketflare/kit-core/http/middleware/body-limit`) | none: declare an upload target |
+| `uploadPathIssues`, `uploadLimitIssues` (`@testkit/fixtures/plugins`) | `uploadTargetIssues` |
+| the CLI's `ApiClient.postForm` | `upload` |
+| the UI client's `api.postForm` and its `upload(url, formData)` overload | `api.upload` |
 
 `actor` on every context, and `contracts`, `platform` and `units` on `AgentToolContext`, are
 required: every context the kit builds carries them, and one a test assembles by hand must too.

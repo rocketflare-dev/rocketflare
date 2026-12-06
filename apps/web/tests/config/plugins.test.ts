@@ -53,8 +53,6 @@ import {
   RESERVED_PLUGIN_IDS,
   staticImports,
   uiEntryIssues,
-  uploadLimitIssues,
-  uploadPathIssues,
   uploadTargetIssues,
 } from '@rocketflare/kit-testkit/fixtures/plugins'
 import { importTarget, kitFile } from '@rocketflare/kit-tools/repository/kit-files'
@@ -809,28 +807,6 @@ describe('installed plugins', () => {
       )
     )
     expect(issues).toEqual([])
-  })
-
-  it('a deprecated uploadPaths entry skips the body cap only beneath its own API prefix', () => {
-    expect(uploadPathIssues('orders', ['/api/orders/upload'])).toEqual([])
-    expect(uploadPathIssues('orders', ['/api/orders/'])).toHaveLength(1)
-    expect(uploadPathIssues('orders', ['/api/files'])).toHaveLength(1)
-    expect(uploadPathIssues('orders', ['/api/orders-x/upload'])).toHaveLength(1)
-    expect(serverPlugins.flatMap(p => uploadPathIssues(p.shared.id, p.uploadPaths ?? []))).toEqual(
-      []
-    )
-  })
-
-  it('a deprecated uploadLimits entry is its own exact path, within the host ceiling', () => {
-    expect(uploadLimitIssues('orders', { '/api/orders/upload': 25 * 1024 * 1024 })).toEqual([])
-    expect(uploadLimitIssues('orders', { '/api/files': 1 })).toHaveLength(1)
-    expect(uploadLimitIssues('orders', { '/api/orders/': 1 })).toHaveLength(1)
-    expect(uploadLimitIssues('orders', { '/api/orders/upload': 0 })).toHaveLength(1)
-    expect(uploadLimitIssues('orders', { '/api/orders/upload': 1.5 })).toHaveLength(1)
-    expect(
-      uploadLimitIssues('orders', { '/api/orders/upload': 50 * 1024 * 1024 + 1 })
-    ).toHaveLength(1)
-    expect(serverPlugins.flatMap(p => uploadLimitIssues(p.shared.id, p.uploadLimits))).toEqual([])
   })
 
   it('declares upload targets under its own id, each once, within a single PUT', () => {

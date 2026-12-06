@@ -582,7 +582,7 @@ describe('replant next: an edit a 1.0 API made obsolete', () => {
       '+  }',
     ].join('\n')
     expect(knownObsolete('apps/cli/src/api.ts', diff).map(k => k.id)).toEqual(['cli-form-upload'])
-    expect(knownObsolete('apps/cli/src/api.ts', diff)[0].use).toContain('postForm')
+    expect(knownObsolete('apps/cli/src/api.ts', diff)[0].use).toContain('upload(target, file)')
     // The sign must be in what the copy ADDED: a removed FormData line is no match.
     expect(knownObsolete('apps/cli/src/api.ts', diff.replaceAll('\n+', '\n-'))).toEqual([])
     expect(knownObsolete('apps/web/src/api/utils/text.ts', diff)).toEqual([])
