@@ -17,7 +17,7 @@ const read = (rel: string) => readFileSync(path.join(REPO, rel), 'utf8')
 
 /** The files allowed to name a theme, repo-relative, and what each must say. */
 const THEME_TOKENS = 'apps/web/src/shared/theme-tokens.css'
-const THEME_TOGGLE = kitFile('kit-ui/components/shell/internal/ThemeToggle.tsx')
+const THEME_TOGGLE = kitFile('kit-ui/components/shell/ThemeToggle.tsx')
 /**
  * `THEMES` as `ThemeToggle.tsx` declares it, read from its text: the module is kit-ui's own
  * (`internal/`), so an app's test reads the declaration rather than importing it.

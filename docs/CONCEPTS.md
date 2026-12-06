@@ -1306,7 +1306,7 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   out degrades instead of breaking. `tests/ui/kit-tokens.test.ts` holds the list, the block and
   `theme.css` in step, and holds the fallbacks alone to the contrast floors.
   **The theme names are fixed**: `rocketflare-light` and `rocketflare-dark` in every app, like a
-  role name. `THEMES` (`packages/kit-ui/src/components/shell/internal/ThemeToggle.tsx`) is the list; the rename, `--colour` and
+  role name. `THEMES` (`packages/kit-ui/src/components/shell/ThemeToggle.tsx`) is the list; the rename, `--colour` and
   `design:docs --adopt-default-look` keep the names; `tests/config/theme-names.test.ts` holds the
   other four files that name them (`index.html`, `public/assets/theme-init.js`, `theme.css`,
   `theme-tokens.css`) to it and fails on a sixth. A saved `localStorage['theme']` naming any
