@@ -1637,7 +1637,7 @@
     "kit-ui": {
       "name": "@rocketflare/kit-ui",
       "version": "0.52.3",
-      "digest": "939e9e5f8e6be25a8ec8788a8780ce30bf05fd7067af923fa0c500c7728d5f69",
+      "digest": "553b273083628eb2f750469146fc70ae83db15e14ffb9894778b0e1b7d5000dc",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@heroicons/react": "2.2.0",
@@ -1661,7 +1661,7 @@
       "files": {
         "CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
         "README.md": "740bcd562b61aec580bd304408c45306dae41ccf49adf73cfbfb0ba071a10543",
-        "package.json": "dd27a98dbbbfe8014e0466f3e08fb6db94c21b5e42bb0765b4d185c7cb849f6d",
+        "package.json": "0a851a6a2953bfe1f6a8c04b8e994520d01fcd61ff4319fadc08f2eedaad3cb7",
         "src/api/api-client.ts": "fdc875fda060c7666d97ea6a09133f5fe98d2f0ac25f25026b0f86f641380003",
         "src/api/query-key-merge.ts": "c0b4d48d4369f6dec52762feca61d93b9f4eeec6f72a3b01b6c17ab01c93cb6f",
         "src/api/query-keys.ts": "028e8596fb7c8726fbfa9b8b6d76d7e9c82a77b9a757f0d4b92d1c9c8830a47d",
