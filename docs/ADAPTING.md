@@ -248,7 +248,7 @@ through the app's scaffold files the column names (`apps/web/src/kit.ts`, `api/i
 **When the kit's behaviour must change** (`docs/CONCEPTS.md` §13.3): use the public API first (a
 slot, a public subpath, a config var, a theme token) or change the scaffold that calls it. When
 neither carries the change, edit the package file directly. Nothing to record: `pnpm kit:verify`
-lists it, the package's own tests run with `TEST_KIT_PACKAGES=<id> pnpm test`, and every
+lists it, the package's own tests run with `TEST_KIT_PACKAGES=<folder> pnpm test`, and every
 `pnpm kit:upgrade` merges the release's changes into it (a conflict keeps your file and is listed
 for you to settle). A kit bug is worth reporting upstream.
 

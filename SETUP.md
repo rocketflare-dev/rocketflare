@@ -342,7 +342,8 @@ placeholder ids still in the tomls — the placeholder check only runs with `REQ
 (Part 3). Single web projects: `pnpm web test:api`, `pnpm web test:ui`, `pnpm web test:config`.
 The kit packages' own tests (`packages/<id>/tests/`) run in the same projects: every package's in
 the kit, in an app none unless asked. `pnpm test` prints one line saying which;
-`TEST_KIT_PACKAGES=<id>[,<id>…]|all` adds packages for one run (`docs/CONCEPTS.md` §13.6).
+`TEST_KIT_PACKAGES=<folder>[,<folder>…]|all` adds packages for one run, each named by its folder
+under `packages/` (`kit-ai`, `plugin-<id>`; `docs/CONCEPTS.md` §13.6).
 
 ### 1.9 The gate
 ```bash

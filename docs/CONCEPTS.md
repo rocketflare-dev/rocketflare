@@ -901,7 +901,8 @@ path); no per-PR previews.
   `pnpm web test:*` aliases) is the inner loop: `postgres`, no compose management.
 - **Package tests.** A kit package's tests live in `packages/<id>/tests/<project>/` and run in the
   app's vitest projects, over the app: every package's in the kit repository, in an app none
-  unless asked: `TEST_KIT_PACKAGES=<id>[,<id>…]|all` adds packages to one run. The rule, its
+  unless asked: `TEST_KIT_PACKAGES=<folder>[,<folder>…]|all` adds packages to one run, each named by
+  its folder under `packages/` (`kit-ai`, `plugin-<id>`, never a plugin's bare id). The rule, its
   written form and its known gap: §13.6.
 - **One test database per checkout** (`packages/kit-tools/src/gate/test-db.mjs`). Every checkout on a machine —
   the main one, each worktree, each copy — reaches the same test Postgres on :5433, and global
@@ -3080,7 +3081,7 @@ It reports:
 
 An edited file is the app's to keep: `pnpm kit:upgrade` merges the kit's later changes into it
 (13.7), and the report names the command that runs the edited packages' own tests, which the
-app's gate leaves out (`TEST_KIT_PACKAGES=<id> pnpm test`, 13.6). It counts every file under a
+app's gate leaves out (`TEST_KIT_PACKAGES=<folder> pnpm test`, 13.6). It counts every file under a
 package, git-ignored ones included (an ignored `x.js` beside `x.ts` would shadow it), less build
 output and dependencies. Exit 0: clean, or differences reported. Exit 1 only under `--strict`,
 when anything differs. Exit 2 means it cannot verify: no manifest, a `release.json`, lock or
@@ -3113,7 +3114,7 @@ An edit to a kit package file costs the app a merge at each upgrade, nothing mor
 - the guard pauses the first edit to the path in a session with a note, then lets it through
   (13.5);
 - `kit:verify` lists it as `edited` and exits 0 (13.2);
-- the package's own tests do not join the app's gate; `TEST_KIT_PACKAGES=<id> pnpm test` runs
+- the package's own tests do not join the app's gate; `TEST_KIT_PACKAGES=<folder> pnpm test` runs
   them over this app (13.6);
 - `kit:upgrade` merges the release's change into it three ways; a conflict keeps the app's file
   and holds it in the lock until a later release merges cleanly (13.7).
@@ -3132,7 +3133,7 @@ has four tiers, checked in this order:
 | Tier | Paths | What happens |
 | --- | --- | --- |
 | **generated** | worker types, `docs/plugin-api.md`, the unit doors, the migration journal, `pnpm-lock.yaml`, `release.json` (the kit's and each installed plugin's), the lock, the plugin barrels | refused every time, naming the command that regenerates it |
-| **package** | every file under `packages/kit-*/` and `packages/plugin-*/`, their `README.md` and `CLAUDE.md` included | the first edit to a path in a session is paused once with a note: prefer the public API or the scaffold (the seam that usually fits), `kit:upgrade` merges the edit, and `TEST_KIT_PACKAGES=<id> pnpm test` runs the package's tests; made again, it goes through. Silent for the app's own plugin |
+| **package** | every file under `packages/kit-*/` and `packages/plugin-*/`, their `README.md` and `CLAUDE.md` included | the first edit to a path in a session is paused once with a note: prefer the public API or the scaffold (the seam that usually fits), `kit:upgrade` merges the edit, and `TEST_KIT_PACKAGES=<folder> pnpm test` runs the package's tests; made again, it goes through. Silent for the app's own plugin |
 | **open** | the examples, Home and its registries, the theme tokens and logo, `docs/design/`, the app's guidance, and every path no rule names | no friction |
 | **steer** | scaffold the kit ships and an app often changes: the Worker entry, `api/index.ts`, the auth routes, the plugin seam files, the kit's route files, `apps/web/tests/config/**`, the kit's guidance | the first edit in a session is refused once with the seam that usually fits; made again, it goes through. No record: the file is the app's |
 
@@ -3155,7 +3156,7 @@ and in CI. What it reads differs:
 - **A package's own tests** (`packages/<id>/tests/<project>/`) run in the kit for every package,
   and in an app only when asked: they ran when the kit released the package, and an edit to it
   never pulls them into the app's gate (kit-core alone has over a hundred
-  test files driving the app's routes). `TEST_KIT_PACKAGES=<id>[,<id>…]|all pnpm test` runs them
+  test files driving the app's routes). `TEST_KIT_PACKAGES=<folder>[,<folder>…]|all pnpm test` runs them
   for one pass, over this app; `kit:verify` and the guard's note name the command for an edited
   package. The answer
   is `packages/kit-tools/src/gate/test-tiers.mjs`; `pnpm test` and `pnpm gate` print it in one
