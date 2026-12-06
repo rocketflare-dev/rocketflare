@@ -610,7 +610,7 @@ export async function main(argv, io = consoleIo()) {
   }
   if (tests.failed.length && testsFailing === undefined) {
     io.warn(
-      `replant done: ${id}: kit tests this change brings into the gate fail. Carry each failure's intent (into this package's edit, a waiver the suite allows, the regenerated roles table), or, when a failure waits on another open item's change, close with --tests-failing "<that item and why>". The api suites need the test database up (\`pnpm test:db:up\`).`,
+      `replant done: ${id}: kit tests this change brings into the gate fail. Carry each failure's intent (into this package's edit, a waiver the suite allows, the regenerated roles table), or, when a failure waits on another open item's change, close with --tests-failing "<that item and why>". The api suites need the shared test database up (any earlier full \`pnpm test\` starts or reuses it).`,
       ...tests.failed.map(failedRunText)
     )
     return EXIT.refused

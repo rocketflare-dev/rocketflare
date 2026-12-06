@@ -332,8 +332,9 @@ engine file importing the scaffold fails `plugin check`. A protocol router (path
 outside specification) stays in the engine's own `mounts`. The kit's example's scaffold
 (`apps/web/src/plugins/example-feature/server.ts`, `ui.ts`) is the worked example.
 
-**A plugin copied as files (`rocketflare-plugin.json`) becomes a package: `pnpm plugin convert
-<id>`.** `add`, `upgrade` and `check` refuse one until then. Run it bare first: it prints
+**A plugin copied as files (installed in the app with its manifest at
+`apps/web/src/plugins/<id>/plugin.json`; `rocketflare-plugin.json` in its source repository)
+becomes a package: `pnpm plugin convert <id>`.** `add`, `upgrade` and `check` refuse one until then. Run it bare first: it prints
 where every file goes (engine → `packages/plugin-<id>/src/`, its tests → `tests/`, scaffold files
 stay at their app paths with a copy under `scaffold/`, a Node-only file of its `scripts/` →
 `packages/plugin-<id>/scripts/`, outside `src/`), the import counts, the dependencies, the

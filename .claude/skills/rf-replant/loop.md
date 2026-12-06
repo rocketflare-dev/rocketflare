@@ -60,10 +60,15 @@ Before `done`, run the acceptance `next` printed, narrowest first:
 
 - `pnpm typecheck`: no error in the files this item touched. Errors in files of items not done
   yet are expected; say so in your summary, do not fix them in this item.
-- The one test that covers the change: `pnpm test api|ui|config <file>` (the test database must be
-  up: `pnpm test:db:up`). An edited package's own tests run the same way, with the path under
-  `packages/<package>/tests/` and `TEST_KIT_PACKAGES=<package>`; an app-owned plugin package's
-  tests are the app's own, always collected: no variable (the runner refuses to name one).
+- The one test that covers the change: `pnpm test api|ui|config <file>`. It needs the test
+  database up: the shared test server on the app's test port (:5433 unless `test-ports` moved
+  it), which any earlier full `pnpm test` starts, or reuses when another checkout's containers
+  already hold the port. Never `pnpm test:db:up`: it starts this checkout's own containers and
+  fails when the port is held. An edited package's own tests run the same way, with the path under
+  `packages/<folder>/tests/` and `TEST_KIT_PACKAGES=<folder>`, the package's folder name:
+  `kit-core` for a kit package, `plugin-<id>` for an installed (published) plugin's. An app-owned
+  plugin package's tests are the app's own, always collected: no variable (the runner refuses to
+  name one).
 - A test that fails for a change of an item already closed belongs to that change: fix the test
   only when it is this item's test file (and say which earlier item it follows); otherwise set
   this item aside (`--deferred`) and take that test's item.
@@ -80,7 +85,7 @@ Before `done`, run the acceptance `next` printed, narrowest first:
 - **`done` runs the kit tests your change touches**, before it commits: the tests of a package
   the item edits, the roles suites, the roles table and the edited packages' role pins for a role cell (a line about
   roles in `src/kit.ts`, `APP_ROLES`), the route conformance suite and those pins for a scaffold route, the theme floors
-  for a stylesheet. The api suites need the test database up (`pnpm test:db:up`). When one fails,
+  for a stylesheet. The api suites need the shared test database up (above). When one fails,
   carry its intent where it belongs:
   - a package's own test pins the kit's behaviour and may pin something the app changed elsewhere
     (a scaffold route, its `appConfig` slice; not a role cell: package tests run under the kit's
@@ -175,8 +180,11 @@ then the same ladder from rung 1.
 
 **`test-*`**: the copy changed a kit test, or its own test needs a home.
 - `test-reconcile`, `test-with-edit`: the three texts are beside the state. Diff the kit at the pin
-  with the copy for the app's intent, the pin with 1.0 for what moved. Start from 1.0's test and
-  add the app's intent; a test linked to an edit is closed with that edit (`--also`).
+  with the copy for the app's intent, the pin with 1.0 for what moved. The recommended way: take
+  1.0's test whole, unchanged, and put the app's additions in a test of its own beside it,
+  `<name>.app.test.ts`; when the app changed what 1.0's test asserts, carry that change into 1.0's
+  test instead (never by widening it). A test linked to an edit is closed with that edit
+  (`--also`).
 - `test-decide`, `test-remainder`, `test-deleted-returns`: the kit's test of something the app
   changed. The intent stays, in an app test (`apps/web/tests/`), never in a package's tests.
 - `test-helpers`, `test-own`, `test-extracted`: the copy's helper or test file; its imports go to
@@ -211,8 +219,12 @@ packages that import it again and opens a `plugin-check` item for each importer'
 `plugin check` no longer reports its files; a fix elsewhere goes in `"files"`. After a fix to an
 app-owned package, regenerate its manifest, `pnpm plugin export packages/plugin-<id>` (the command
 `plugin check` and `plugin export --check` name), and commit `plugin.json` and `release.json`
-with the fix (in `"files"` when the item's paths do not hold them). A changed signature in one app-owned package reaches the packages that import it:
-run plain `pnpm plugin check` before closing. `plugin-convert`, `plugin-convert-left`,
+with the fix (in `"files"` when the item's paths do not hold them). A changed signature in one
+app-owned package reaches the packages that import it. Working alone, run plain `pnpm plugin
+check` (every package) before closing. A sub-agent working one package (SKILL.md) leaves the
+importers alone, as its brief says: the main loop runs plain `pnpm plugin check` once the
+sub-agent returns, and `done` has already opened a `plugin-check` item for each importer's own
+errors. `plugin-convert`, `plugin-convert-left`,
 `plugin-add`: run or finish 1.0's plugin command as the item says, then `pnpm plugin check <id>`.
 `plugin convert` puts a Node-only file of the plugin's `scripts/` at
 `packages/plugin-<id>/scripts/`, outside `src/`; an import it could not re-point there is a
@@ -223,6 +235,25 @@ from `@rocketflare/kit-sdk/db`, `extensions(ctx, key)` from `@rocketflare/kit-sd
 test, `makeJobCtx({ db, unit }).units` from `@rocketflare/kit-testkit/unit`). A `self-path` one
 (`import.meta.dirname`): the file is shallower in the package than it was in the tree, so re-count
 each `../` from its new place; `next --id` names the target each relative path resolved to before.
+Prove the new count without running a script that writes outside its package (the app's dataset,
+its migrations): print what the path resolves to from the script's folder (`node -e
+"console.log(require('node:path').resolve('<the script's folder>', '<the new relative path>'))"`)
+and compare it with the target `next --id` names. A test guarded by `skipIf(!existsSync(dir))`
+goes dark at a wrong depth instead of failing: check that it ran.
+
+`import.meta.env` in a package's `src/` does not typecheck when the package's `tsconfig.json`
+loads no Vite types (`"types": []`, as every kit package has). Do as the kit does: the app reads
+the value in its scaffold (`import.meta.env.DEV` in `App.tsx`) and passes it in (kit-ui's mount
+takes `dev`). An app-owned package only ever built through Vite may instead add `vite/client` to
+its tsconfig's `types` and `vite` to its `devDependencies`.
+
+An app-owned plugin package may depend on `@rocketflare/shared` (`"@rocketflare/shared":
+"workspace:*"` in its `package.json`): the package-boundary lint bans only the app's aliases
+(`@/`, `@testkit/`) and relative paths out of the package, and `plugin check` reports no crossing
+for it. A published plugin never does: its contracts are its own `contracts` entry
+(`docs/plugin-api.md`). A helper several of the app's own plugins share stays in
+`packages/shared/src/`, or goes into the lowest plugin of their `requires` chain, exported
+through its `./public` entry.
 `plugin-unresolved`: give the clone or `--own <id>`, and run `plugins --apply` again. When the
 plugins step asks for `pnpm install`, run it and commit `pnpm-lock.yaml`.
 

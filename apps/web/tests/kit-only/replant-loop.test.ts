@@ -28,8 +28,10 @@ import {
   sameMajor,
 } from '../../../../scripts/replant/auto-close.mjs'
 import { carryPackageJson } from '../../../../scripts/replant/carry-config.mjs'
+import { USAGE as CHECK_USAGE } from '../../../../scripts/replant/check.mjs'
 import { main as finish } from '../../../../scripts/replant/finish.mjs'
 import { itemCommits, renderReport } from '../../../../scripts/replant/finish-lib.mjs'
+import { USAGE as INVENTORY_USAGE } from '../../../../scripts/replant/inventory.mjs'
 import {
   itemTests,
   roleLinesChanged,
@@ -54,6 +56,7 @@ import {
   removeSkill,
   SKILL_DIR,
 } from '../../../../scripts/replant/next-skill.mjs'
+import { USAGE as PLANT_USAGE } from '../../../../scripts/replant/plant.mjs'
 import {
   dependentPlugins,
   rederiveDependents,
@@ -2415,5 +2418,37 @@ describe("the skill's loop and the commands it drives", () => {
     expect(skill).toContain('## A plugin package with many items: one sub-agent')
     expect(skill).toContain('the main loop **pauses**')
     expect(skill).toContain('writes no file\n  outside that folder')
+  })
+
+  it('agrees with the commands and with itself where two rehearsals found it did not', () => {
+    const both = `${skill}\n${loop}`
+    const flat = both.replace(/\s+/g, ' ')
+    // The shared test server, never this checkout's own containers.
+    expect(flat).not.toContain('(`pnpm test:db:up`)')
+    expect(flat).not.toContain('up: `pnpm test:db:up`')
+    expect(flat).toContain('the shared test server')
+    expect(flat).toContain('Never `pnpm test:db:up`')
+    // TEST_KIT_PACKAGES names a package's folder: a plugin's is plugin-<id>.
+    expect(flat).toContain('`plugin-<id>` for an installed (published) plugin')
+    // --main: check and plant take it, inventory does not.
+    expect(CHECK_USAGE).toContain('--main')
+    expect(PLANT_USAGE).toContain('--main')
+    expect(INVENTORY_USAGE).not.toContain('--main')
+    expect(flat).toContain('`inventory` takes no `--main`')
+    // The 0.x manifest is plugin.json.
+    expect(both).not.toContain('rocketflare-plugin.json')
+    expect(flat).toContain('apps/web/src/plugins/<id>/plugin.json')
+    // One answer on the whole-tree plugin check: the main loop runs it once the sub-agent returns.
+    expect(flat).toContain(
+      'the main loop runs plain `pnpm plugin check` once the sub-agent returns'
+    )
+    expect(flat).toContain('`pnpm plugin check` over the whole tree once it returns')
+    // A replay of known decisions may be large; judgement stays small.
+    expect(flat).toContain('A replay of decisions already made')
+    // The hints the rehearsals improvised.
+    expect(flat).toContain('`import.meta.env` in a package')
+    expect(flat).toContain('without running a script that writes outside its package')
+    expect(flat).toContain('`<name>.app.test.ts`')
+    expect(flat).toContain('An app-owned plugin package may depend on `@rocketflare/shared`')
   })
 })
