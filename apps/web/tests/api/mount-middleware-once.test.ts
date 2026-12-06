@@ -3,7 +3,9 @@
  * registering one middleware on both `/x` and `/x/*` runs it twice for a request to the mount's
  * own path (a list route, the most common call): auth resolved the session twice, and its touch
  * writes and the unit door and feature gate ran twice with it. Asked of the router for every path
- * the app registers a middleware under, the path itself and one segment beneath it.
+ * the app registers a middleware under, the path itself and one segment beneath it; the paths are
+ * read from the app, and held to include every prefix its units mount (no fixed count: an app that
+ * removed optional units has fewer).
  */
 
 import { describe, expect, it } from 'vitest'
@@ -19,7 +21,10 @@ describe('the app’s middleware, per request', () => {
       const base = route.path.slice(0, -2)
       if (base && !base.includes(':')) bases.add(base)
     }
-    expect(bases.size).toBeGreaterThan(10)
+    // The scan sees every mount: `/api` (the body limit) and each prefix a composed unit mounts,
+    // however few an app keeps.
+    const mounted = kit.units.flatMap(u => (u.mounts ?? []).map(([prefix]) => prefix))
+    expect([...bases]).toEqual(expect.arrayContaining(['/api', ...mounted]))
     const twice: string[] = []
     for (const base of bases) {
       for (const path of [base, `${base}/x`]) {

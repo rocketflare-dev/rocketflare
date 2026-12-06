@@ -5,20 +5,18 @@
  * (`@testkit/conformance/database`) over this app's database, and each of their tests states one
  * equivalence and passes UNCHANGED under `postgres` and `neon`. The easy wrong fix for a test that
  * fails under one driver is to skip it there, or to branch its expectation on the driver — both of
- * which turn a seam bug into a green gate. So, over every file in the directory and the suites:
+ * which turn a seam bug into a green gate. So, over every file in the directory:
  *
- * 1. no `.skip`, `.skipIf`, `.runIf`, `.todo` or `.only` on `describe` / `it` / `test` — except the
- *    one skipped test `notComposed` registers in the conformance marker (`conformance/index.ts`) in
- *    place of a case whose unit the app does not compose: it depends on the app's units, never on
- *    the driver, so both passes see the same;
+ * 1. no `.skip`, `.skipIf`, `.runIf`, `.todo` or `.only` on `describe` / `it` / `test`;
  * 2. no conditional on the driver (`if`, `?:`, `&&`, `||`, `??`, `switch` naming `driver`,
  *    `DATABASE_DRIVER` or `databaseDriver(…)`) INSIDE a test. Setup may still pick what to dial
  *    per driver (`implementation.ts` points the proxy at the dead port), because that is setup,
  *    not an expectation.
  *
  * The implementation the suites run over is the driver the environment selects, so the second
- * pass really is the other driver. And the suites ship to every copy: no `kitOnly` glob in
- * `.rocketflare.json` may reach them.
+ * pass really is the other driver. And the directory ships to every copy: no `kitOnly` glob in
+ * `.rocketflare.json` may reach it. The suites themselves are held to the same rule by the test
+ * kit's own test (`packages/kit-testkit/tests/config/conformance-suites-skip-nothing.test.ts`).
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -27,11 +25,6 @@ import { describe, expect, it } from 'vitest'
 import { databaseImplementation } from '../driver/implementation'
 
 const DRIVER_DIR = path.resolve(__dirname, '../driver')
-/** The suites the directory runs, kept in the test kit. */
-const SUITES = [
-  path.resolve(__dirname, '../../../../packages/kit-testkit/src/conformance/index.ts'),
-  path.resolve(__dirname, '../../../../packages/kit-testkit/src/conformance/database.ts'),
-]
 const REPO = path.resolve(__dirname, '../../../..')
 const RUNNERS = new Set(['describe', 'it', 'test'])
 const MODIFIERS = new Set(['skip', 'skipIf', 'runIf', 'todo', 'only'])
@@ -78,19 +71,7 @@ function conditionOf(node: ts.Node): ts.Node | null {
   return null
 }
 
-/** The marker's unit gate: the one place a skip is allowed (point 1 above). */
-const UNIT_GATE = { file: 'index.ts', fn: 'notComposed' }
-
-/** Is this node inside the body of `function <name>(…)`? */
-function insideFunctionNamed(node: ts.Node, name: string): boolean {
-  for (let current = node.parent; current; current = current.parent) {
-    if (ts.isFunctionDeclaration(current) && current.name?.text === name) return true
-  }
-  return false
-}
-
 function findConformanceViolations(file: string, text: string): string[] {
-  const gate = path.basename(file) === UNIT_GATE.file && file.includes('/conformance/')
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)
   const found: string[] = []
   const at = (node: ts.Node, message: string) => {
@@ -102,8 +83,7 @@ function findConformanceViolations(file: string, text: string): string[] {
       ts.isPropertyAccessExpression(node) &&
       ts.isIdentifier(node.expression) &&
       RUNNERS.has(node.expression.text) &&
-      MODIFIERS.has(node.name.text) &&
-      !(gate && node.name.text === 'skip' && insideFunctionNamed(node, UNIT_GATE.fn))
+      MODIFIERS.has(node.name.text)
     ) {
       at(node, `${node.expression.text}.${node.name.text} — the conformance suite runs every test`)
     }
@@ -127,8 +107,8 @@ function driverFiles(dir: string): string[] {
 
 describe('the driver conformance suite (tests/driver/)', () => {
   it('skips nothing and expects the same under both drivers', () => {
-    const files = [...driverFiles(DRIVER_DIR), ...SUITES]
-    expect(files.length).toBeGreaterThan(SUITES.length)
+    const files = driverFiles(DRIVER_DIR)
+    expect(files.length).toBeGreaterThan(1)
     const violations = files.flatMap(f => findConformanceViolations(f, readFileSync(f, 'utf8')))
     expect(violations).toEqual([])
   })
@@ -163,14 +143,6 @@ describe('the driver conformance suite (tests/driver/)', () => {
     ])
   })
 
-  it('allows the unit gate’s skip in the conformance marker, and nowhere else', () => {
-    const gate = `function notComposed(unit) { it.skip('not run', () => {}) }
-      function other() { it.skip('x', () => {}) }`
-    const inMarker = findConformanceViolations('/kit/src/conformance/index.ts', gate)
-    expect(inMarker).toEqual([expect.stringMatching(/it\.skip/)])
-    expect(findConformanceViolations('/kit/src/conformance/database.ts', gate)).toHaveLength(2)
-  })
-
   it('runs over the driver the environment selects, whichever it is', () => {
     expect(databaseImplementation({ DATABASE_DRIVER: 'postgres' }).driver).toBe('postgres')
     expect(databaseImplementation({ DATABASE_DRIVER: 'neon' }).driver).toBe('neon')
@@ -187,7 +159,6 @@ describe('the driver conformance suite (tests/driver/)', () => {
     const shipped = [
       'apps/web/tests/driver/driver.test.ts',
       'apps/web/tests/driver/implementation.ts',
-      ...SUITES.map(f => path.relative(REPO, f)),
     ]
     for (const glob of manifest.kitOnly ?? []) {
       const prefix = glob.replace(/\*.*$/, '')

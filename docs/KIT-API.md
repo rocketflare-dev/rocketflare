@@ -216,7 +216,7 @@ The kit declares 39 contracts, and each has a suite:
 |---|---|---|
 | database | `database:driver` | `tests/driver/{driver,identity,unreachable}.test.ts`, under `postgres` and again under `neon` |
 | platform | `platform:jobs`, `:storage`, `:runs`, `:realtime`, `:limits`, `:switches`, `:ai`, `:converter`, `:email`, `:mailer` | `tests/config/platform-<name>-conformance.test.ts`, each over the Cloudflare implementation and the in-memory fake |
-| roles | `roles` | `tests/api/roles-conformance.test.ts` (your app's matrix) and `roles-conformance-matrices.test.ts` (four matrices) |
+| roles | `roles` | `tests/api/roles-conformance.test.ts` (your app's matrix); the suite's own proof over four matrices is kit-testkit's (`TEST_KIT_PACKAGES=kit-testkit`) |
 | unit hooks | `units:hooks` | `tests/api/units-hooks-conformance.test.ts` |
 | routes | `route:<area>` for access, activity, admin, agents, ai, auth, budgets, chat, documents, domain-grants, evals, features, feedback, groups, health, home, invitations, keys, knowledge, mcp, me, members, notifications, tenant, traces, uploads (26) | `tests/api/route-conformance.test.ts`, over your app |
 

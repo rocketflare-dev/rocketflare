@@ -8,10 +8,10 @@
  * kit-only claim (`tests/kit-only/kit-manifest.test.ts`): a copy's own new files never appear in a
  * kit diff.
  *
- * This suite travels into every copy, so everything here is true of ANY manifest — the kit's and
- * an app's alike. The claims that hold only of the KIT (its disk state, its version pin, the
- * tooling it ships) are in `tests/kit-only/kit-manifest.test.ts`, which a copy never carries
- * (`docs/CONCEPTS.md` §13).
+ * kit-tools' own test, run in a copy when asked (`TEST_KIT_PACKAGES=kit-tools`): everything here is
+ * true of ANY manifest, the kit's and an app's alike, read from this checkout. The claims that hold
+ * only of the KIT (its disk state, its version pin, the tooling it ships) are in
+ * `tests/kit-only/kit-manifest.test.ts`, which a copy never carries (`docs/CONCEPTS.md` §13).
  *
  * The `config` project: no database, no filesystem beyond `git ls-files` and a fixture directory.
  */
@@ -20,12 +20,13 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync }
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { RESERVED_PLUGIN_IDS } from '@rocketflare/kit-testkit/fixtures/plugins'
-import { planTests } from '@rocketflare/kit-tools/gate/internal/test-plan'
-import { recipeProblems } from '@rocketflare/kit-tools/plugins/internal/examples-lib'
-import { readManifest } from '@rocketflare/kit-tools/repository/internal/manifest'
-import { listPackages } from '@rocketflare/kit-tools/repository/source-roots'
-import { KIT } from '@rocketflare/kit-tools/setup/internal/rename-lib'
-import type { Manifest } from '@rocketflare/kit-tools/upgrade/internal/upgrade-lib'
+import { describe, expect, it } from 'vitest'
+import { planTests } from '../../src/gate/internal/test-plan.mjs'
+import { recipeProblems } from '../../src/plugins/internal/examples-lib.mjs'
+import { readManifest } from '../../src/repository/internal/manifest.mjs'
+import { listPackages } from '../../src/repository/source-roots.mjs'
+import { KIT } from '../../src/setup/internal/rename-lib.mjs'
+import type { Manifest } from '../../src/upgrade/internal/upgrade-lib.mjs'
 import {
   classifyPath,
   commandNamesKitOnly,
@@ -33,12 +34,12 @@ import {
   KIT_ONLY_PROJECT,
   kitOnlyGlobs,
   matchesAny,
-} from '@rocketflare/kit-tools/upgrade/internal/upgrade-lib'
-import { describe, expect, it } from 'vitest'
-import rawManifest from '../../../../.rocketflare.json'
+} from '../../src/upgrade/internal/upgrade-lib.mjs'
 
-// A JSON import widens every literal to `string`; the manifest's shape is the lib's contract.
-const committed = rawManifest as unknown as Manifest
+/** The checkout's committed manifest; its shape is the lib's contract. */
+const committed = JSON.parse(
+  readFileSync(path.resolve(__dirname, '../../../../.rocketflare.json'), 'utf8')
+) as Manifest
 
 /**
  * What the tooling actually sees: the committed manifest with the git-ignored
@@ -160,7 +161,7 @@ describe('the files the rename never translates', () => {
     // Such a file is untranslated in an adopted tree. Porting it TRANSLATED would apply a patch
     // whose context cannot match — a silent, guaranteed conflict.
     const { EXCLUDED_PATHS, EXCLUDED_PREFIXES } = await import(
-      '@rocketflare/kit-tools/setup/internal/rename-lib'
+      '../../src/setup/internal/rename-lib.mjs'
     )
     const excluded = [
       // Only entries that still exist: the list keeps a couple of paths from older layouts so an

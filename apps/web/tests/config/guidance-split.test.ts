@@ -4,12 +4,12 @@
  * `CLAUDE.md` beside it. Claude Code loads a nested `CLAUDE.md` and its imports on demand and cuts
  * each file at 40,000 characters (code.claude.com/docs/en/memory), so a kit file over that loses
  * its tail. True of the kit and of every copy, so it runs in `config`; `.claude/skills/rf-agent-docs/check.mjs`
- * reports the same, with every other check, when asked.
+ * reports the same, with every other check, when asked. That the guard steers exactly the paths
+ * `.rocketflare.json` `guidance` names is kit-tools' own test (`guard-guidance-paths.test.ts`).
  */
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
-import { GUARD_RULES } from '@rocketflare/kit-tools/guard/internal/kit-guard-rules'
 import { describe, expect, it } from 'vitest'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
@@ -41,13 +41,5 @@ describe('the guidance split', () => {
     ]
     expect(onDemand.length).toBeGreaterThan(0)
     for (const f of onDemand) expect(read(f).length, f).toBeLessThanOrEqual(ON_DEMAND_CAP)
-  })
-
-  it('steers and opens exactly the paths the manifest says are the kit’s and the app’s', () => {
-    const manifest = JSON.parse(read('.rocketflare.json'))
-    if (!manifest.guidance) return // a copy whose upgrades have not reached the split
-    const paths = (id: string) => GUARD_RULES.find(r => r.id === id)?.paths
-    expect(paths('kit-guidance')).toEqual(manifest.guidance.kit)
-    expect(paths('app-guidance')).toEqual(manifest.guidance.app)
   })
 })

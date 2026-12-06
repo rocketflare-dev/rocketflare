@@ -440,11 +440,13 @@ export const CLASSES = Object.freeze([
 ])
 
 /**
- * The app's unit lists — which of its own domains exist (docs/CONCEPTS.md §20). The app writes
- * them and the kit never does: an upgrade never writes one, and reports a kit change to one with
- * its diff. The kit's own copies list its example domains, which an existing app never receives.
+ * The app's assembly (`src/kit.ts`) and its unit lists — which of its own domains exist
+ * (docs/CONCEPTS.md §20). The app writes them and the kit never does: an upgrade never writes one,
+ * and reports a kit change to one with its diff. The kit's own copies list its example domains,
+ * which an existing app never receives.
  */
 export const APP_OWNED_PATHS = Object.freeze([
+  'apps/web/src/kit.ts',
   'apps/web/src/app.ts',
   'apps/web/src/app-ui.ts',
   'apps/web/src/app-schema.ts',
@@ -491,7 +493,8 @@ export function classifyPath(relPath, ctx) {
     return {
       class: 'skipped-app-owned',
       translate: false,
-      reason: "app-owned — the app's list of its own domains; the kit never writes it",
+      reason:
+        "app-owned — the app's assembly or its list of its own domains; the kit never writes it",
     }
   }
   const surface = manifest.surfaces.find(s => matchesAny(relPath, s.paths))

@@ -844,7 +844,8 @@ path); no per-PR previews.
   `@testkit/conformance/database`, each marked `conformance('database:driver', …)` and run over
   the database `tests/driver/implementation.ts` hands in (`openDatabase` under the driver the
   environment selects). Each test states one equivalence and passes unchanged under both drivers
-  (`tests/config/driver-conformance.test.ts` fails a skip or a per-driver expectation).
+  (`tests/config/driver-conformance.test.ts` fails a skip or a per-driver expectation there, and
+  kit-testkit's `conformance-suites-skip-nothing.test.ts` in the suites).
   `pnpm test` runs the suite under `postgres`, then the `driver` project under `neon` through the
   local proxy — so every gate, a copy's CI included, proves the deployed path. No CI job runs the
   whole suite under `neon`: locally `GATE_SUITE_DRIVER=neon pnpm gate test` does, on demand, and `pnpm dev:db:up --neon` runs the
@@ -1305,7 +1306,7 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   out degrades instead of breaking. `tests/ui/kit-tokens.test.ts` holds the list, the block and
   `theme.css` in step, and holds the fallbacks alone to the contrast floors.
   **The theme names are fixed**: `rocketflare-light` and `rocketflare-dark` in every app, like a
-  role name. `THEMES` (`packages/kit-ui/src/components/shell/internal/ThemeToggle.tsx`) is the list; the rename, `--colour` and
+  role name. `THEMES` (`packages/kit-ui/src/components/shell/ThemeToggle.tsx`) is the list; the rename, `--colour` and
   `design:docs --adopt-default-look` keep the names; `tests/config/theme-names.test.ts` holds the
   other four files that name them (`index.html`, `public/assets/theme-init.js`, `theme.css`,
   `theme-tokens.css`) to it and fails on a sixth. A saved `localStorage['theme']` naming any
@@ -1570,7 +1571,10 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   kit compiles whichever units are listed. The `--demo` seed writes conversations and documents
   only when their units are composed, and the app's own tests read the composed units
   (`@rocketflare/kit-testkit/fixtures/composition`), so a copy without either passes them.
-  **Known gaps:** the closed contract sets stay whole
+  **Known gaps:** the database type keeps every kit-ai table after a removal (`env.ts`: the
+  kit's own code reads them), so app code's `db.query.<table>` on a removed table compiles and fails
+  when run (a table imported from `@/db/schema` fails to compile; the recipe's steps say so); the
+  `AI` binding stays typed with `[ai]` removed (`platform.ai` is then null); the closed contract sets stay whole
   (the job types, the `Conversation`/`Document` subjects, the `knowledge-facts`/`knowledge-context`
   flags, the `documents` upload target id); `files` rows of scope `documents` outlive their table;
   `kit-agents` is not removable
@@ -3212,8 +3216,9 @@ refusal.
 | Database | a migration file written by `drizzle-kit generate` when a table changed (never a database); SQL supplements run at the next `db:migrate` (§4) |
 | `.rocketflare.json` | only `kit`, `history` and the keys the release owns; the app's keys are never taken from the release. The retired keys (`ownership`, `overrides`, `neverPort`, `manual`, with their `$` notes) are removed |
 
-The unit lists and the app's guidance (`CLAUDE.md`, `.claude/rules/app/`, `docs/app/`) are never
-written. A kit guidance file (`KIT.md`, `.claude/rules/kit/`, an `rf-*` skill, a kit document) is
+The app's assembly (`src/kit.ts`), the unit lists and the app's guidance (`CLAUDE.md`,
+`.claude/rules/app/`, `docs/app/`) are never written: a kit change to one is a diff in the report,
+even while the app has not changed it. A kit guidance file (`KIT.md`, `.claude/rules/kit/`, an `rf-*` skill, a kit document) is
 scaffold like any other: replaced while the app has not changed it, left alone with the diff
 otherwise.
 
@@ -3303,7 +3308,8 @@ of the kit at 1.0.0, never in an app. What an app sees of it:
   maintainer scripts (`scripts/`), `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md` and the pending porting
   notes. The rename deletes them, with every `package.json` script and `.claude/settings.json` hook
   that names one, and records the removed scripts as `kitOnlyScripts` (which `/rf-agent-docs`
-  reads). `apps/web/tests/config/kit-manifest.test.ts` fails an app that still carries one. The
+  reads). `packages/kit-tools/tests/config/checkout-manifest.test.ts` fails an app that still carries
+  one (`TEST_KIT_PACKAGES=kit-tools`). The
   tooling an app runs is kit-tools', tested in `packages/kit-tools/tests/`.
 - **Guidance has one owner per file** (`guidance` in `.rocketflare.json`). The kit's: the root and
   every per-directory `KIT.md`, `.claude/rules/kit/`, the `rf-*` skills, and the kit's documents

@@ -4,8 +4,9 @@
  * its database (`DatabaseImplementation`): the app's `tests/driver/` runs them under `postgres`,
  * and `pnpm test` again under `neon`. A test that fails under one driver is a hole in the opener
  * the implementation hands in (`src/db/client.ts` here) or in the guard over app code: fix it
- * THERE, never by skipping or weakening the test (`tests/config/driver-conformance.test.ts` fails a
- * skip or a per-driver expectation, in this file too).
+ * THERE, never by skipping or weakening the test
+ * (`packages/kit-testkit/tests/config/conformance-suites-skip-nothing.test.ts` fails a skip or a
+ * per-driver expectation in this file).
  *
  * Everything goes through `open()`, the runtime's own path (under `neon`: neon-http for queries,
  * the WebSocket pool for transactions), NOT the pool-only handle scripts and fixtures get.

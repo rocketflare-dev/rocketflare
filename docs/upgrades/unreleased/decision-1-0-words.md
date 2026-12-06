@@ -24,7 +24,7 @@ Nothing to run. The kit's documents and guidance files are replaced whole on upg
 
 ## Conflicts to expect
 
-None: the changed files are kit guidance, replaced whole. `docs/ADAPTING.md` is your own (`neverPort`) and is not touched.
+None: the changed files are kit guidance, replaced whole. `docs/ADAPTING.md` is scaffold like them: replaced while you have not changed it.
 
 ## Verify
 

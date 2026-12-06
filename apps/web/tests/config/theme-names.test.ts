@@ -2,7 +2,6 @@ import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { kitFile } from '@rocketflare/kit-tools/repository/kit-files'
 import { listPackages } from '@rocketflare/kit-tools/repository/source-roots'
-import { THEMES } from '@rocketflare/kit-ui/components/shell/internal/ThemeToggle'
 import { describe, expect, it } from 'vitest'
 
 /**
@@ -16,11 +15,20 @@ const SRC = path.join(REPO, 'apps/web/src')
 /** A repo-relative file's text. */
 const read = (rel: string) => readFileSync(path.join(REPO, rel), 'utf8')
 
-const [LIGHT, DARK] = THEMES
-
 /** The files allowed to name a theme, repo-relative, and what each must say. */
 const THEME_TOKENS = 'apps/web/src/shared/theme-tokens.css'
-const THEME_TOGGLE = kitFile('kit-ui/components/shell/internal/ThemeToggle.tsx')
+const THEME_TOGGLE = kitFile('kit-ui/components/shell/ThemeToggle.tsx')
+/**
+ * `THEMES` as `ThemeToggle.tsx` declares it, read from its text: the module is kit-ui's own
+ * (`internal/`), so an app's test reads the declaration rather than importing it.
+ */
+const THEMES = (() => {
+  const list = /export const THEMES = \[([^\]]*)\]/.exec(read(THEME_TOGGLE))?.[1]
+  if (!list) throw new Error(`${THEME_TOGGLE} declares no THEMES list`)
+  return [...list.matchAll(/'([^']+)'/g)].map(m => m[1] as string)
+})()
+const [LIGHT = '', DARK = ''] = THEMES
+
 const INDEX_HTML = 'apps/web/src/ui/index.html'
 const THEME_INIT = 'apps/web/src/ui/public/assets/theme-init.js'
 const THEME_CSS = 'apps/web/src/ui/theme.css'

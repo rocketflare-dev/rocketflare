@@ -53,7 +53,11 @@ declare module '@rocketflare/kit-contracts/registry/registry' {
 // tables are added whole: its code stays in the app whichever of its units `src/kit.ts` registers,
 // and compiles against its own tables. A copy that leaves out chat or knowledge drops that unit's
 // slice from `db/schema/index.ts`, so its tables leave the value and the DDL; nothing runs the
-// left-out unit's code, and no other code may read its tables.
+// left-out unit's code, and no other code may read its tables. The type keeps them (taking them out
+// fails the kit's own compile: kit-ai's and kit-agents' code reads them), so a `db.query.<table>`
+// of a removed unit's table still compiles and fails when run; a table imported from `@/db/schema`
+// fails to compile. The removal recipes (`pnpm examples remove feature-chat|feature-knowledge`)
+// say so in their steps.
 declare module '@rocketflare/kit-core/db/client' {
   interface DatabaseRegistry {
     schema: typeof import('./db/schema') & typeof import('@rocketflare/kit-ai/schema')
