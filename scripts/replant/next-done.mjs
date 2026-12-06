@@ -623,12 +623,32 @@ export async function main(argv, io = consoleIo()) {
     delete it.reason
   }
   state.head = sha
+  const rederived = await rederive(state, wt, changed)
   writeState(state)
   io.log(
-    `${ids.join(', ')}: done in ${sha.slice(0, 12)}${dropped.length ? ` (${dropped.length} import item(s) closed with the file(s) it deletes)` : ''}${changed.length ? ` (${changed.length} file(s))` : ignoredPlaced.length ? ` (${ignoredPlaced.join(', ')}: ignored by git, never committed)` : ' (nothing changed)'}. ${orderedOpen(state.items).length} open item(s) left: \`next\`.`
+    `${ids.join(', ')}: done in ${sha.slice(0, 12)}${dropped.length ? ` (${dropped.length} import item(s) closed with the file(s) it deletes)` : ''}${changed.length ? ` (${changed.length} file(s))` : ignoredPlaced.length ? ` (${ignoredPlaced.join(', ')}: ignored by git, never committed)` : ' (nothing changed)'}. ${orderedOpen(state.items).length} open item(s) left: \`next\`.`,
+    ...rederivedLines(rederived)
   )
   return EXIT.ok
 }
+
+/**
+ * The plugin packages that import a package this close changed, typechecked again
+ * (`rederiveDependents`): an importer's own error shows only once its dependency's is fixed.
+ * The ids of the `plugin-check` items it opened. Only when the change touches a plugin package.
+ */
+async function rederive(state, wt, changed) {
+  if (!changed.some(p => p.startsWith('packages/plugin-'))) return []
+  const { rederiveDependents } = await import('./plugins.mjs')
+  return rederiveDependents(state, wt, changed)
+}
+
+const rederivedLines = ids =>
+  ids.length
+    ? [
+        `The packages that import the changed plugin package typechecked again: ${ids.length} plugin-check item(s) opened for their own errors (${ids.join(', ')}).`,
+      ]
+    : []
 
 /** A decision's fields, as the batch file may spell them. */
 const DECISION_KEYS = new Set([
@@ -927,11 +947,13 @@ export async function doneBatch(wtArg, file, io) {
       `  ${[d.id, ...d.also, ...dropped].join(', ')}: ${sha.slice(0, 12)} (${mine.length ? `${mine.length} file(s)` : 'nothing changed'})`
     )
   }
+  const rederived = await rederive(state, wt, changed)
   writeState(state)
   io.log(
     `${decisions.length} decision(s) closed, a commit each:`,
     ...lines,
-    `${orderedOpen(state.items).length} open item(s) left: \`next\`.`
+    `${orderedOpen(state.items).length} open item(s) left: \`next\`.`,
+    ...rederivedLines(rederived)
   )
   return EXIT.ok
 }

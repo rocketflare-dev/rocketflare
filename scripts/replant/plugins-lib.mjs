@@ -366,6 +366,30 @@ export function typecheckErrorsByFile(output, packageDir) {
 }
 
 /**
+ * A package's typecheck output routed by the package that owns each file: a package's `tsc`
+ * reaches into the sources of a plugin package it depends on, and an error there is that
+ * package's, never the importer's. `{ own, others }`: `own` the files of `packages/plugin-<id>/`
+ * and of anything that is no plugin package (a kit package, the app), `others` a map from each
+ * other plugin's id to its files' errors.
+ * @param {Map<string, string[]>} byFile
+ * @param {string} id
+ */
+export function routeTypecheck(byFile, id) {
+  const own = new Map()
+  const others = new Map()
+  for (const [file, lines] of byFile) {
+    const other = /^packages\/plugin-([a-z0-9-]+)\//.exec(file)?.[1]
+    if (!other || other === id) {
+      own.set(file, lines)
+      continue
+    }
+    if (!others.has(other)) others.set(other, new Map())
+    others.get(other).set(file, lines)
+  }
+  return { own, others }
+}
+
+/**
  * A plugin package's typecheck failure, split by the items that own its files:
  * `{ paths, errors, attached }`. A file an open item already names in its `paths` (not a folder)
  * is that item's: its errors go to `attached` (`Map<itemId, Map<file, errors>>`), so the plugin-check

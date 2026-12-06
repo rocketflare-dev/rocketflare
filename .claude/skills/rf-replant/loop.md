@@ -198,7 +198,10 @@ batch decision on it owns that file; a direct edit: `pnpm plugin upgrade` merges
 or in its scaffold (the app's); a file the app added goes to its own code or is dropped.
 `plugin-check`: what `pnpm plugin check <id>` failed on. A typecheck failure is split by file: the
 item's paths are the files with errors that no other open item holds, and the errors in another
-item's files are printed on that item (`next --id`), settled with its change. Close it when
+item's files are printed on that item (`next --id`), settled with its change. An error in another
+plugin package's file (a package's `tsc` reaches into a dependency's sources) is that package's
+item, never the importer's; once a change to a plugin package closes, `done` typechecks the
+packages that import it again and opens a `plugin-check` item for each importer's own errors. Close it when
 `plugin check` no longer reports its files; a fix elsewhere goes in `"files"`. After a fix to an
 app-owned package, regenerate its manifest, `pnpm plugin export packages/plugin-<id>` (the command
 `plugin check` and `plugin export --check` name), and commit `plugin.json` and `release.json`

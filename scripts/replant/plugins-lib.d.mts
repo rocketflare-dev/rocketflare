@@ -77,3 +77,8 @@ export function splitTypecheck(
   errors: Record<string, string[]>
   attached: Map<string, Map<string, string[]>>
 }
+/** A package's typecheck errors routed by the plugin package that owns each file. */
+export function routeTypecheck(
+  byFile: ReadonlyMap<string, string[]>,
+  id: string
+): { own: Map<string, string[]>; others: Map<string, Map<string, string[]>> }

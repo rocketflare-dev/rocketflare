@@ -54,7 +54,13 @@ import {
   SKILL_DIR,
 } from '../../../../scripts/replant/next-skill.mjs'
 import {
+  dependentPlugins,
+  rederiveDependents,
+  typecheckCheckItem,
+} from '../../../../scripts/replant/plugins.mjs'
+import {
   convertLeftHelp,
+  routeTypecheck,
   splitTypecheck,
   typecheckErrorsByFile,
 } from '../../../../scripts/replant/plugins-lib.mjs'
@@ -988,6 +994,80 @@ describe('a plugin check that fails on the typecheck', () => {
     // A plugin check's fix in a file outside its package: named in its "files", no rung needed.
     const b = assignFiles([d('check', ['apps/web/src/kit.ts'])], items, ['apps/web/src/kit.ts'])
     expect(b.problems).toEqual([])
+  })
+
+  it("routes an error in a dependency's file to the dependency, and re-derives the importer once it closes", () => {
+    // The importer's tsc reaches into the dependency's sources: the dependency's error is its own.
+    const sales = typecheckErrorsByFile(
+      [
+        '../plugin-workpack/src/seed.ts(3,1): error TS2554: Expected 2 arguments, but got 1.',
+        'src/routes.ts(5,2): error TS2304: Cannot find name q.',
+      ].join('\n'),
+      'packages/plugin-sales'
+    )
+    const routed = routeTypecheck(sales, 'sales')
+    expect([...routed.own.keys()]).toEqual(['packages/plugin-sales/src/routes.ts'])
+    expect([...routed.others.keys()]).toEqual(['workpack'])
+    expect([...(routed.others.get('workpack')?.keys() ?? [])]).toEqual([
+      'packages/plugin-workpack/src/seed.ts',
+    ])
+    const made = typecheckCheckItem('workpack', routed.others.get('workpack') ?? new Map(), [], {
+      cause: 'an importer reaches it',
+    })
+    expect(made.item?.paths).toEqual(['packages/plugin-workpack/src/seed.ts'])
+    expect(made.item?.source?.plugin).toBe('workpack')
+
+    // The dependency's item closed: the importer typechecks again, and its own error is an item.
+    const wt = tmp('rf-loop-deps-')
+    write(
+      wt,
+      'packages/plugin-workpack/package.json',
+      JSON.stringify({ name: '@acme/plugin-workpack' })
+    )
+    write(
+      wt,
+      'packages/plugin-sales/package.json',
+      JSON.stringify({
+        name: '@acme/plugin-sales',
+        dependencies: { '@acme/plugin-workpack': 'workspace:*' },
+      })
+    )
+    write(wt, 'packages/plugin-notes/package.json', JSON.stringify({ name: '@acme/plugin-notes' }))
+    expect(dependentPlugins(wt, 'workpack')).toEqual(['sales'])
+    const state = {
+      items: [
+        {
+          id: 'edit-x',
+          kind: 'plugin-edit',
+          paths: ['packages/plugin-sales/src/x.ts'],
+          state: 'todo',
+        },
+      ],
+    } as unknown as Parameters<typeof rederiveDependents>[0]
+    const calls: string[] = []
+    const opened = rederiveDependents(state, wt, ['packages/plugin-workpack/src/seed.ts'], {
+      typecheck: (_wt, id) => {
+        calls.push(id)
+        return [
+          'src/seed-all.ts(8,3): error TS2554: Expected 2 arguments, but got 1.',
+          'src/x.ts(1,1): error TS2304: Cannot find name y.',
+        ].join('\n')
+      },
+    })
+    expect(calls).toEqual(['sales'])
+    expect(opened).toHaveLength(1)
+    const item = state.items.find(i => i.id === opened[0])
+    expect(item?.kind).toBe('plugin-check')
+    expect(item?.state).toBe('todo')
+    expect(item?.paths).toEqual(['packages/plugin-sales/src/seed-all.ts'])
+    // The error in a file another open item holds is printed on that item.
+    expect(state.items.find(i => i.id === 'edit-x')?.source).toMatchObject({
+      typecheck: { 'packages/plugin-sales/src/x.ts': ['1:1 TS2304 Cannot find name y.'] },
+    })
+    // A change to a package nothing imports re-derives nothing.
+    expect(
+      rederiveDependents(state, wt, ['packages/plugin-notes/src/a.ts'], { typecheck: () => '' })
+    ).toEqual([])
   })
 
   it('prints the errors on the item that holds the file, and says "files" in the text', async () => {
