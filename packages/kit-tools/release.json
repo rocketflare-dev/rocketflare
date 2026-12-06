@@ -1298,7 +1298,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "0.52.3",
-      "digest": "f53a95574d67a246a4fa00241435a5bd88183a124b0e8e022c97e87e48f25ded",
+      "digest": "7fd46e61af1b2b432d9b91ebb408fd224a5bb73b2ae44f27d2075413f8dc3c4b",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1548,7 +1548,7 @@
         "tests/config/fixtures/golden/rocketflare.lock.json": "84b850508de0990fa34ea8fe6a9060d25234e5897e8c6692750b2ce6c82f72b6",
         "tests/config/fixtures/plugin-package.ts": "901a326719c0cda9ac1693880954e8ae52cc0c37d55447b36baf09bf0aafa9d8",
         "tests/config/fixtures/plugin-repo.ts": "85b6c3ae31d250bcd61e2e91d0ff5cecca9dcefa6fba557d41df9ce2fa53bd15",
-        "tests/config/fixtures/sealed-tree.ts": "99db4705143f7e61f5c50bbc52a2a25ddc7123a2d2fb3e64a9e30dbcb839458f",
+        "tests/config/fixtures/sealed-tree.ts": "34116ddc75379fd45b83b3bf8609b493d7a494391f175c61117bf42fda3bf4fe",
         "tests/config/fixtures/upgrade-kit.ts": "01dfb3288be2fbeda14c73b0b34c4a3a3f8046634e04bf949403cc212b24b4c8",
         "tests/config/fixtures/upgrade-run.ts": "b66de7d07cf9f0be26787810cfc157c8af582c319e9b890fea6e73ae6d44ec90",
         "tests/config/fixtures/wrangler.staging.toml": "7bcad30d8832157ac13d72caf2ba10f726b08d6885eef71b202d19d7c3e654f0",
