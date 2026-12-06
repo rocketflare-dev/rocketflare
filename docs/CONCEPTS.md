@@ -901,7 +901,8 @@ path); no per-PR previews.
   `pnpm web test:*` aliases) is the inner loop: `postgres`, no compose management.
 - **Package tests.** A kit package's tests live in `packages/<id>/tests/<project>/` and run in the
   app's vitest projects, over the app: every package's in the kit repository, in an app none
-  unless asked: `TEST_KIT_PACKAGES=<id>[,<id>…]|all` adds packages to one run. The rule, its
+  unless asked: `TEST_KIT_PACKAGES=<folder>[,<folder>…]|all` adds packages to one run, each named by
+  its folder under `packages/` (`kit-ai`, `plugin-<id>`, never a plugin's bare id). The rule, its
   written form and its known gap: §13.6.
 - **One test database per checkout** (`packages/kit-tools/src/gate/test-db.mjs`). Every checkout on a machine —
   the main one, each worktree, each copy — reaches the same test Postgres on :5433, and global
@@ -1855,8 +1856,9 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   real one, with a `tracer` option to record its spans.
 - **Agents (D7)**: `POST /api/agents/runs` enqueues (row → Workflow instance → 202); the exclusive
   index dedupes, per (tenant, agent, `agent_runs.concurrency_key`) — the SLOT a run holds: `''`
-  for an exclusive agent (one per tenant), a caller's `enqueueRun({ concurrencyKey })` to narrow it
-  to one active run per key, NULL for an agent declaring `exclusive: false`, whose rows sit outside
+  for an exclusive agent (one per tenant), a caller's `concurrencyKey` (`enqueueRun`,
+  `startAgentRun`, `POST /api/agents/runs`) to narrow it to one active run per key, whether or not
+  the agent is exclusive, NULL for an agent declaring `exclusive: false`, whose rows sit outside
   the index so any number may be active at once — one person's conversation with an agent, which
   parks on their answers while others hold conversations of their own. A caller who finds the slot
   held gets that run back (202, `deduplicated`) only if they may see it; otherwise a bare 409
@@ -3079,7 +3081,7 @@ It reports:
 
 An edited file is the app's to keep: `pnpm kit:upgrade` merges the kit's later changes into it
 (13.7), and the report names the command that runs the edited packages' own tests, which the
-app's gate leaves out (`TEST_KIT_PACKAGES=<id> pnpm test`, 13.6). It counts every file under a
+app's gate leaves out (`TEST_KIT_PACKAGES=<folder> pnpm test`, 13.6). It counts every file under a
 package, git-ignored ones included (an ignored `x.js` beside `x.ts` would shadow it), less build
 output and dependencies. Exit 0: clean, or differences reported. Exit 1 only under `--strict`,
 when anything differs. Exit 2 means it cannot verify: no manifest, a `release.json`, lock or
@@ -3112,7 +3114,7 @@ An edit to a kit package file costs the app a merge at each upgrade, nothing mor
 - the guard pauses the first edit to the path in a session with a note, then lets it through
   (13.5);
 - `kit:verify` lists it as `edited` and exits 0 (13.2);
-- the package's own tests do not join the app's gate; `TEST_KIT_PACKAGES=<id> pnpm test` runs
+- the package's own tests do not join the app's gate; `TEST_KIT_PACKAGES=<folder> pnpm test` runs
   them over this app (13.6);
 - `kit:upgrade` merges the release's change into it three ways; a conflict keeps the app's file
   and holds it in the lock until a later release merges cleanly (13.7).
@@ -3131,7 +3133,7 @@ has four tiers, checked in this order:
 | Tier | Paths | What happens |
 | --- | --- | --- |
 | **generated** | worker types, `docs/plugin-api.md`, the unit doors, the migration journal, `pnpm-lock.yaml`, `release.json` (the kit's and each installed plugin's), the lock, the plugin barrels | refused every time, naming the command that regenerates it |
-| **package** | every file under `packages/kit-*/` and `packages/plugin-*/`, their `README.md` and `CLAUDE.md` included | the first edit to a path in a session is paused once with a note: prefer the public API or the scaffold (the seam that usually fits), `kit:upgrade` merges the edit, and `TEST_KIT_PACKAGES=<id> pnpm test` runs the package's tests; made again, it goes through. Silent for the app's own plugin |
+| **package** | every file under `packages/kit-*/` and `packages/plugin-*/`, their `README.md` and `CLAUDE.md` included | the first edit to a path in a session is paused once with a note: prefer the public API or the scaffold (the seam that usually fits), `kit:upgrade` merges the edit, and `TEST_KIT_PACKAGES=<folder> pnpm test` runs the package's tests; made again, it goes through. Silent for the app's own plugin |
 | **open** | the examples, Home and its registries, the theme tokens and logo, `docs/design/`, the app's guidance, and every path no rule names | no friction |
 | **steer** | scaffold the kit ships and an app often changes: the Worker entry, `api/index.ts`, the auth routes, the plugin seam files, the kit's route files, `apps/web/tests/config/**`, the kit's guidance | the first edit in a session is refused once with the seam that usually fits; made again, it goes through. No record: the file is the app's |
 
@@ -3154,7 +3156,7 @@ and in CI. What it reads differs:
 - **A package's own tests** (`packages/<id>/tests/<project>/`) run in the kit for every package,
   and in an app only when asked: they ran when the kit released the package, and an edit to it
   never pulls them into the app's gate (kit-core alone has over a hundred
-  test files driving the app's routes). `TEST_KIT_PACKAGES=<id>[,<id>…]|all pnpm test` runs them
+  test files driving the app's routes). `TEST_KIT_PACKAGES=<folder>[,<folder>…]|all pnpm test` runs them
   for one pass, over this app; `kit:verify` and the guard's note name the command for an edited
   package. The answer
   is `packages/kit-tools/src/gate/test-tiers.mjs`; `pnpm test` and `pnpm gate` print it in one
@@ -3988,10 +3990,14 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
   `notActiveOn` (sub-paths it is not), and `badgeTone` (`warning` | `accent`, else the quiet
   count). Every group is a `role="group"` labelled by its label. **Badges from units**:
   `navBadges: { '<id>:<name>': { queryKey, path, count?, guard? } }` declares a count the kit
-  fetches once its guard passes (`count` reads the body, default `pagination.total`; zero shows
-  nothing); an item names it in `badgeKey`. Neither badges nor rows poll: the unit's
-  `entity.changed` nudge invalidates the root. `createKitUi` refuses (`NavSourceError`) a badge
-  key or query-key root outside the unit's id, a duplicate key and the kit's own two keys. Known
+  fetches once its guard passes (`count` reads the body, default `pagination.total`, and an
+  answer without one is reported on the console, once per key, naming the reader to declare: a
+  route answering `{ count }` passes `count`; zero shows nothing); an item names it in
+  `badgeKey`. Neither badges nor rows poll: the unit's `entity.changed` nudge invalidates the
+  root. `createKitUi` refuses (`NavSourceError`) a badge key or query-key root outside the unit's
+  id (the kit's `agent-run` included: key a count of the unit's runs on a run `subject` type of
+  its own, which the kit nudges at each state change), a duplicate key and the kit's own two
+  keys. Known
   gaps: one badge summing several queries, a unit word beside the count, footer cards, and moving
   the user menu into the side nav are not seams (the app owns `ui/nav.ts` and its layout).
 - **User-menu links (`UiPlugin.userMenu`, `defineDomainUi`, `createKitUi({ userMenu })`)**:
@@ -4161,9 +4167,10 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
   `unitId`) may start only its own agents, the core ones and those of a unit in its `dependsOn`
   (403 `agent_outside_unit`). The input is the unit's code's, not the person's typing, so the run
   is stored with `input_from_requester = false` and its URLs grant the tools nothing. A
-  `concurrencyKey` is for a non-exclusive agent: for an exclusive one it would split the
-  organisation's one slot into one per key, so it is 400 `agent_exclusive` (a background starter
-  may still narrow the slot, as `enqueueRun` callers always could). An `idempotencyKey` is the
+  `concurrencyKey` narrows the slot to one active run per key, as for every `enqueueRun` caller:
+  an exclusive agent becomes exclusive per key (no key, its one slot for the organisation), a
+  non-exclusive one gains a slot per key. `POST /api/agents/runs` takes the same optional
+  `concurrencyKey` (≤ 300 characters). An `idempotencyKey` is the
   person's (the user id is folded into the derived run id): another member's same key is another
   run, and learns nothing of this one.
   `makeRequestCtx` starts a real run as its person and records it in `startedRuns`.
@@ -4268,7 +4275,9 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
   sign-up, "create organisation", an admin's approval and IdP-managed tenancy; its last argument,
   `{ units }`, and the seed hooks' `ctx.units` are the app's units, so a hook that seeds from a
   registry other units fill reads it with `extensions(ctx, key)`. `seed` runs on EVERY `pnpm seed` (demo or not)
-  for reference data a plugin needs to be usable, `seedDemo` only with `--demo`; both get
+  for reference data a plugin needs to be usable, `seedDemo` only with `--demo`; each runs across
+  the units in dependency order (`seedOrder`: a unit after the installed units its
+  `requires.plugins` or `dependsOn` names, so it can link to their rows; barrel order otherwise); both get
   `ctx.setFeature(key, enabled?, tenantId?)`, a per-organisation override (unknown key throws), and
   `pnpm seed --feature <key>[=on|off][@<slug>]` writes the same row afterwards
   (`packages/kit-tools/src/seed/seed-features.ts`). DO state is purgeable only through instance

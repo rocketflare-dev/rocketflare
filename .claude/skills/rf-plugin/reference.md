@@ -96,6 +96,16 @@ context a test assembled by hand without `platform`, `units` and `contracts`: bu
 `@testkit/unit`. A Workflow class is built outside any context: export a class factory the app's
 worker barrel calls with `kit`, and build the context with `workflowCtxOn` (`/workflow`).
 
+**Another plugin's tables.** `allTables(db)` holds every installed unit's tables at run time, but
+its TYPE is the package's registry (`src/registry.test-d.ts`). A plugin it requires
+(`requires.plugins`) is a dependency in its `package.json` (`workspace:*`) with its `./schema`
+imported in the registry; `pnpm plugin convert` adds both when the plugin reads that plugin's
+tables. A plugin it reads only when installed stays out of the registry and is read as optional:
+`import type { githubAccounts } from '<scope>/plugin-github/schema'` (the package a
+devDependency), then `const { githubAccounts: t } = allTables(db) as { githubAccounts?: typeof
+githubAccounts }` and a check that `t` is there before the query (convert leaves an
+`optional-peer-table` item for each such read).
+
 ## Exit codes (`pnpm plugin --help` is authoritative)
 
 | Code | Meaning | What it usually is |

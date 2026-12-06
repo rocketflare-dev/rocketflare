@@ -342,7 +342,8 @@ placeholder ids still in the tomls — the placeholder check only runs with `REQ
 (Part 3). Single web projects: `pnpm web test:api`, `pnpm web test:ui`, `pnpm web test:config`.
 The kit packages' own tests (`packages/<id>/tests/`) run in the same projects: every package's in
 the kit, in an app none unless asked. `pnpm test` prints one line saying which;
-`TEST_KIT_PACKAGES=<id>[,<id>…]|all` adds packages for one run (`docs/CONCEPTS.md` §13.6).
+`TEST_KIT_PACKAGES=<folder>[,<folder>…]|all` adds packages for one run, each named by its folder
+under `packages/` (`kit-ai`, `plugin-<id>`; `docs/CONCEPTS.md` §13.6).
 
 ### 1.9 The gate
 ```bash
@@ -567,9 +568,10 @@ with nobody to approve it (`SIGNUP_MODE=invite_only` default). Verify: `/admin` 
 `ALLOWED_EMAIL_DOMAINS=acme.com,acme.co.uk` (comma-separated, any case, a leading `@` dropped) lets
 only those domains sign in, by every method, and be invited. The match is exact: `acme.com` does
 not admit `eu.acme.com`, list it too. `BOOTSTRAP_ADMIN_EMAILS` addresses always get in. With one
-domain, Google and Microsoft open on that organisation's accounts; Google also has to say the
-account belongs to that Workspace, so a personal Google account using a company address is refused;
-Microsoft has to have verified the domain in the organisation's directory.
+domain, Google and Microsoft open on that organisation's accounts. With any number, Google has to
+say the account belongs to a listed Workspace (the id_token's `hd` claim), so a personal Google
+account using a company address is refused, and Microsoft has to have verified the domain in the
+organisation's directory. A refused sign-in lands on `/login?error=email_domain_not_allowed`.
 Turning it on stops the API keys and AI-client connections of people outside it, but does not end
 their sessions: block them in `/admin` to sign them out now. Absent: every domain, as
 before. Verify: a magic link requested for another domain never arrives, and inviting one answers

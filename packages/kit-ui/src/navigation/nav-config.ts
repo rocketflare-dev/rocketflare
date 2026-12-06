@@ -81,7 +81,11 @@ export interface NavBadgeSource {
   queryKey: readonly [string, ...unknown[]]
   /** The GET the kit's API client makes — ask for one row (`?status=open&pageSize=1`). */
   path: string
-  /** The count in the answer. Default: `pagination.total`, the kit's paginated envelope. */
+  /**
+   * The count in the answer. Default: `pagination.total`, the kit's paginated envelope; an
+   * answer without it is reported on the console (the badge shows nothing). A route answering
+   * `{ count }` names its reader here, parsing the route's own contract.
+   */
   count?: (body: unknown) => number | undefined
   /** Not fetched unless it passes; the item's own guard should be the same const. */
   guard?: NavGuard

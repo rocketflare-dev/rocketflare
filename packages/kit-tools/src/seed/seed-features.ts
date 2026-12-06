@@ -114,6 +114,10 @@ export async function applySeedFeatures(
 /** A unit as the seed reads it: its id, and the two seed hooks a plugin or a domain may declare. */
 export interface SeedUnit {
   readonly shared: { readonly id: string }
+  /** A plugin's `requires.plugins` (`'<id>'` or `'<id> <range>'`): their hooks run first. */
+  readonly requires?: { readonly plugins?: readonly string[] }
+  /** A domain's `dependsOn`: those units' hooks run first. */
+  readonly dependsOn?: readonly string[]
   readonly hooks?: {
     readonly seed?: (db: Database, ctx: PluginSeedContext) => Promise<void>
     readonly seedDemo?: (db: Database, ctx: PluginSeedContext) => Promise<void>
@@ -121,8 +125,36 @@ export interface SeedUnit {
 }
 
 /**
- * Run one seed hook across the installed plugins, in barrel order. One plugin's failure is
- * reported and the rest still run — a half-seeded workspace beats none.
+ * `units` in dependency order: each after the installed units it requires (`requires.plugins`)
+ * or depends on (`dependsOn`), so its seed can link to their rows. Stable: among units whose
+ * prerequisites have run, the earliest in `units` (barrel order) goes next. A prerequisite that is
+ * not installed is ignored; a cycle runs once nothing else can, in barrel order.
+ */
+export function seedOrder<U extends SeedUnit>(units: readonly U[]): U[] {
+  const installed = new Set(units.map(u => u.shared.id))
+  const prerequisites = (u: U) =>
+    [
+      ...(u.requires?.plugins ?? []).map(r => r.trim().split(/\s+/)[0] ?? ''),
+      ...(u.dependsOn ?? []),
+    ].filter(id => id !== u.shared.id && installed.has(id))
+  const done = new Set<string>()
+  const out: U[] = []
+  const left = [...units]
+  while (left.length > 0) {
+    const ready = left.findIndex(u => prerequisites(u).every(id => done.has(id)))
+    // A cycle: nothing is ready, so the earliest left goes, and the order goes on from there.
+    const [next] = left.splice(ready === -1 ? 0 : ready, 1)
+    if (!next) break
+    done.add(next.shared.id)
+    out.push(next)
+  }
+  return out
+}
+
+/**
+ * Run one seed hook across the installed units in dependency order (`seedOrder`), so a unit's
+ * hook runs after those of the units it requires. One unit's failure is reported and the rest
+ * still run — a half-seeded workspace beats none.
  */
 export async function runPluginSeedHooks(
   plugins: readonly SeedUnit[],
@@ -131,7 +163,7 @@ export async function runPluginSeedHooks(
   context: (plugin: SeedUnit) => PluginSeedContext,
   log: (line: string) => void
 ): Promise<void> {
-  for (const plugin of plugins) {
+  for (const plugin of seedOrder(plugins)) {
     const run = plugin.hooks?.[hook]
     if (!run) continue
     try {

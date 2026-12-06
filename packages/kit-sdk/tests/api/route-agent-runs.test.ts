@@ -11,8 +11,9 @@
  *   - the tenant's active-run cap: 429 `agent_runs_limit`, both;
  *   - the tenant's daily agent spend: 429 `ai_budget_exceeded`, both;
  *   - a unit with no `dependsOn` edge to the agent's unit: 403 `agent_outside_unit`;
- *   - a `concurrencyKey` for an exclusive agent: 400 `agent_exclusive`;
- * and a started run is the person's (`requested_by_user_id`), with input the person did not type.
+ *   - another member's run in the exclusive slot (the tenant's, or a key's): a bare 409, both;
+ * an exclusive agent given a `concurrencyKey` is exclusive per key, on both paths; and a started
+ * run is the person's (`requested_by_user_id`), with input the person did not type.
  */
 
 import type { AnyAgentDefinition } from '@rocketflare/kit-agents/definition'
@@ -222,21 +223,67 @@ describe('RequestCtx.startAgentRun', () => {
     expect(await refusal(await viaUnit(p, good, env))).toEqual(kit)
   })
 
-  it('refuses a concurrencyKey for an exclusive agent, whose one slot it would split', async () => {
+  it('an exclusive agent takes a concurrencyKey: exclusive per key, on both paths', async () => {
     const p = await person()
     expect(AGENTS[FIXTURE_AGENT].meta.exclusive).toBe(true)
     const keyed = (n: number) => ({ ...good, concurrencyKey: `record:${n}` })
-    expect(await refusal(await viaUnit(p, keyed(1)))).toEqual({
-      status: 400,
-      code: 'agent_exclusive',
-    })
+    // The unit route answers `{ runId }`, the kit's the run row.
+    const started = async (res: Response) => {
+      const body = await json<{ runId?: string; id?: string; deduplicated: boolean }>(res)
+      return { runId: body.runId ?? body.id, deduplicated: body.deduplicated }
+    }
+    for (const [via, n] of [
+      [viaUnit, 1],
+      [viaKit, 2],
+    ] as const) {
+      const first = await started(await via(p, keyed(n)))
+      expect(first.deduplicated).toBe(false)
+      // The same key answers the active run; another key is another run.
+      expect(await started(await via(p, keyed(n)))).toEqual({
+        runId: first.runId,
+        deduplicated: true,
+      })
+      const other = await started(await via(p, keyed(n + 10)))
+      expect(other).toMatchObject({ deduplicated: false })
+      expect(other.runId).not.toBe(first.runId)
+    }
+    const rows = await db.select().from(agentRuns).where(eq(agentRuns.tenantId, p.tenantId))
+    expect(rows.map(r => r.concurrencyKey).sort()).toEqual([
+      'record:1',
+      'record:11',
+      'record:12',
+      'record:2',
+    ])
+    // Without a key, the one slot for the organisation, beside the keyed runs: a second start
+    // answers the first, on either path.
+    const first = await started(await viaUnit(p, good))
+    expect(first.runId).not.toBeOneOf(rows.map(r => r.id))
+    for (const via of [viaUnit, viaKit]) {
+      expect(await started(await via(p, good))).toEqual({
+        runId: first.runId,
+        deduplicated: true,
+      })
+    }
+  })
+
+  it("an exclusive agent's keyed slot held by another member is a bare 409, on both paths", async () => {
+    const a = await person()
+    const b = { ...a, ...(await memberOf(a.tenantId)) }
+    const keyed = { ...good, concurrencyKey: 'record:1' }
+    expect((await viaUnit(a, keyed)).status).toBe(202)
+    for (const via of [viaUnit, viaKit]) {
+      const res = await via(b, keyed)
+      expect(res.status).toBe(409)
+      expect(JSON.stringify(await json(res))).not.toContain('runId')
+    }
+  })
+
+  it('the kit route refuses an empty or overlong concurrencyKey', async () => {
+    const p = await person()
+    for (const concurrencyKey of ['', ' ', 'k'.repeat(301)]) {
+      expect((await viaKit(p, { ...good, concurrencyKey })).status).toBe(400)
+    }
     expect(await db.select().from(agentRuns).where(eq(agentRuns.tenantId, p.tenantId))).toEqual([])
-    // Without a key, the one slot: a second start answers the first run.
-    const first = await json<{ runId: string }>(await viaUnit(p, good))
-    expect(await json(await viaUnit(p, good))).toMatchObject({
-      runId: first.runId,
-      deduplicated: true,
-    })
   })
 
   it('a non-exclusive agent takes a concurrencyKey: one active run per key', async () => {
