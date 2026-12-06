@@ -325,7 +325,7 @@ export const KIT_TOOLS_FROM_KIT_ONLY = Object.freeze(
     'dev-ai',
     'dev-db-port',
     'dev-ports',
-    'dev-wrangler-launch',
+    'dev-worker',
     'examples-lib',
     'gate',
     'gate-changed',

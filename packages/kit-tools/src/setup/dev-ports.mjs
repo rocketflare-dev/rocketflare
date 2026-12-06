@@ -1,12 +1,16 @@
 /**
- * The local dev ports, read in ONE place by every consumer: Vite (`apps/web/vite.config.ts`), the
- * dev supervisor (`packages/kit-tools/bin/dev-server.mjs`), the bootstrap and the seed's sign-in hint.
- * Defaults are the kit's :3000 (Vite, the UI) and :3001 (`wrangler dev`, the API); a machine where
- * those are taken (a Cloudflare Sandbox holds :3000) sets `DEV_UI_PORT` / `DEV_API_PORT` in the
- * shell or in `apps/web/.dev.vars`. The shell wins, then `.dev.vars`, then the default. Types:
- * `dev-ports.d.mts`.
+ * The local dev port, read in ONE place by every consumer: Vite (`apps/web/vite.config.ts`, which
+ * runs the Worker in workerd through `@cloudflare/vite-plugin`, so the UI, the API, `/ws` and every
+ * plugin route share it), the dev supervisor (`packages/kit-tools/bin/dev-server.mjs`), the
+ * bootstrap and the seed's sign-in hint. The default is the kit's :3000; a machine where it is
+ * taken (a Cloudflare Sandbox holds :3000) sets `DEV_PORT` in the shell or in `apps/web/.dev.vars`.
+ * The shell wins, then `.dev.vars`, then the default. Types: `dev-ports.d.mts`.
  *
- * `APP_URL` in `.dev.vars` must follow the UI port by hand — the Worker builds OAuth redirects,
+ * Two names from the two-process stack: `DEV_UI_PORT` is read as an alias of `DEV_PORT` for one
+ * release (with a note), and `DEV_API_PORT` is retired: there is no second server, so a value is
+ * reported and ignored.
+ *
+ * `APP_URL` in `.dev.vars` must follow the port by hand — the Worker builds OAuth redirects,
  * magic links and its CORS/CSRF allow-list from it, and cannot read `process.env`.
  */
 import { existsSync, readFileSync } from 'node:fs'
@@ -14,8 +18,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { readDevVars } from './bootstrap-lib.mjs'
 
-export const DEFAULT_UI_PORT = 3000
-export const DEFAULT_API_PORT = 3001
+export const DEFAULT_DEV_PORT = 3000
 
 const DEV_VARS = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -42,16 +45,28 @@ function pick(key, env, devVars) {
 }
 
 /**
- * Pure: `{ ui, api }` from an environment and the parsed `.dev.vars` values. Throws on a value
- * that is not a port, or when both resolve to the same port.
+ * Pure: `{ port, notes }` from an environment and the parsed `.dev.vars` values. `DEV_PORT` wins
+ * over the `DEV_UI_PORT` alias; `notes` are lines for the caller to print (the alias, a retired
+ * `DEV_API_PORT`). Throws on a value that is not a port.
  */
-export function resolveDevPorts(env = {}, devVars = {}) {
-  const uiRaw = pick('DEV_UI_PORT', env, devVars)
-  const apiRaw = pick('DEV_API_PORT', env, devVars)
-  const ui = uiRaw === undefined ? DEFAULT_UI_PORT : parsePort('DEV_UI_PORT', uiRaw)
-  const api = apiRaw === undefined ? DEFAULT_API_PORT : parsePort('DEV_API_PORT', apiRaw)
-  if (ui === api) throw new Error(`DEV_UI_PORT and DEV_API_PORT are both ${ui}; they must differ`)
-  return { ui, api }
+export function resolveDevPort(env = {}, devVars = {}) {
+  const notes = []
+  const raw = pick('DEV_PORT', env, devVars)
+  const alias = pick('DEV_UI_PORT', env, devVars)
+  let port = DEFAULT_DEV_PORT
+  if (raw !== undefined) port = parsePort('DEV_PORT', raw)
+  else if (alias !== undefined) {
+    port = parsePort('DEV_UI_PORT', alias)
+    notes.push(
+      `DEV_UI_PORT is now DEV_PORT (the one dev port): rename it; the old name goes in the next release`
+    )
+  }
+  if (pick('DEV_API_PORT', env, devVars) !== undefined) {
+    notes.push(
+      `DEV_API_PORT is retired and ignored: the Worker runs inside Vite on DEV_PORT (:${port}); remove it`
+    )
+  }
+  return { port, notes }
 }
 
 /** Pure: the extra hosts Vite should answer for, from a comma-separated `DEV_ALLOWED_HOSTS`. */
@@ -72,12 +87,12 @@ export function readDevVarsFile(file = DEV_VARS) {
   return existsSync(file) ? readDevVars(readFileSync(file, 'utf8')) : {}
 }
 
-/** `{ ui, api }` for this checkout: `process.env`, then `apps/web/.dev.vars`, then 3000/3001. */
-export function devPorts({ env = process.env, devVarsFile = DEV_VARS } = {}) {
-  return resolveDevPorts(env, readDevVarsFile(devVarsFile))
+/** `{ port, notes }` for this checkout: `process.env`, then `apps/web/.dev.vars`, then 3000. */
+export function devPort({ env = process.env, devVarsFile = DEV_VARS } = {}) {
+  return resolveDevPort(env, readDevVarsFile(devVarsFile))
 }
 
-/** Hosts from `DEV_ALLOWED_HOSTS` (same precedence as `devPorts`); `[]` when unset. */
+/** Hosts from `DEV_ALLOWED_HOSTS` (same precedence as `devPort`); `[]` when unset. */
 export function devAllowedHosts({ env = process.env, devVarsFile = DEV_VARS } = {}) {
   return resolveDevAllowedHosts(env, readDevVarsFile(devVarsFile))
 }

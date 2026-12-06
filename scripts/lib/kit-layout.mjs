@@ -1142,7 +1142,6 @@ export const LAYOUT = Object.freeze({
         'test-db-connection.ts',
         'test-db-prune.ts',
         'tunnel-dev.mjs',
-        'wrangler-dev.mjs',
       ]),
     },
     large: {

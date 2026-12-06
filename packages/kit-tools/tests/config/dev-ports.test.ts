@@ -1,8 +1,8 @@
 /**
- * `packages/kit-tools/src/setup/dev-ports.mjs` — the one reader of the local dev ports that Vite, the dev
- * supervisor, the bootstrap and the seed share. Unset means the kit's :3000 (UI) / :3001 (API), so
- * an existing checkout behaves exactly as before; the shell beats `apps/web/.dev.vars`; a value
- * that is not a port throws rather than silently landing on a default.
+ * `packages/kit-tools/src/setup/dev-ports.mjs` — the one reader of the local dev port that Vite, the
+ * dev supervisor, the bootstrap and the seed share. Unset means the kit's :3000; the shell beats
+ * `apps/web/.dev.vars`; a value that is not a port throws rather than silently landing on a
+ * default. `DEV_UI_PORT` is read as an alias for one release, `DEV_API_PORT` is retired: both say so.
  */
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -10,43 +10,44 @@ import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   devAllowedHosts,
-  devPorts,
+  devPort,
   resolveDevAllowedHosts,
-  resolveDevPorts,
+  resolveDevPort,
 } from '../../src/setup/dev-ports.mjs'
 
-describe('resolveDevPorts', () => {
-  it('defaults to 3000 / 3001 when nothing is set', () => {
-    expect(resolveDevPorts({}, {})).toEqual({ ui: 3000, api: 3001 })
-    expect(resolveDevPorts()).toEqual({ ui: 3000, api: 3001 })
+describe('resolveDevPort', () => {
+  it('defaults to :3000 with nothing to say', () => {
+    expect(resolveDevPort({}, {})).toEqual({ port: 3000, notes: [] })
+    expect(resolveDevPort()).toEqual({ port: 3000, notes: [] })
   })
 
-  it('reads .dev.vars values when the shell has none', () => {
-    expect(resolveDevPorts({}, { DEV_UI_PORT: '5199', DEV_API_PORT: '8799' })).toEqual({
-      ui: 5199,
-      api: 8799,
+  it('reads DEV_PORT from .dev.vars, the shell winning, a blank value counting as unset', () => {
+    expect(resolveDevPort({}, { DEV_PORT: '5199' }).port).toBe(5199)
+    expect(resolveDevPort({ DEV_PORT: '4000' }, { DEV_PORT: '5199' }).port).toBe(4000)
+    expect(resolveDevPort({ DEV_PORT: ' ' }, { DEV_PORT: '' }).port).toBe(3000)
+  })
+
+  it('reads DEV_UI_PORT as an alias, with a note, and DEV_PORT over it', () => {
+    const alias = resolveDevPort({}, { DEV_UI_PORT: '5199' })
+    expect(alias.port).toBe(5199)
+    expect(alias.notes.join('\n')).toMatch(/DEV_UI_PORT is now DEV_PORT/)
+    expect(resolveDevPort({}, { DEV_UI_PORT: '5199', DEV_PORT: '4100' })).toEqual({
+      port: 4100,
+      notes: [],
     })
   })
 
-  it('lets the shell win over .dev.vars, key by key', () => {
-    expect(
-      resolveDevPorts({ DEV_UI_PORT: '4000' }, { DEV_UI_PORT: '5199', DEV_API_PORT: '8799' })
-    ).toEqual({ ui: 4000, api: 8799 })
+  it('names a retired DEV_API_PORT and ignores it', () => {
+    const r = resolveDevPort({}, { DEV_API_PORT: '8799' })
+    expect(r.port).toBe(3000)
+    expect(r.notes.join('\n')).toMatch(/DEV_API_PORT is retired and ignored/)
   })
 
-  it('treats a blank value as unset', () => {
-    expect(resolveDevPorts({ DEV_UI_PORT: '' }, { DEV_UI_PORT: ' ', DEV_API_PORT: '' })).toEqual({
-      ui: 3000,
-      api: 3001,
-    })
-  })
-
-  it.each(['abc', '3000abc', '30.5', '-1', '0', '65536'])('rejects %s, naming the key', value => {
-    expect(() => resolveDevPorts({ DEV_API_PORT: value })).toThrow(/DEV_API_PORT/)
-  })
-
-  it('rejects two servers on one port', () => {
-    expect(() => resolveDevPorts({ DEV_UI_PORT: '3001' })).toThrow(/must differ/)
+  it('throws on a value that is not a port, naming the key', () => {
+    for (const value of ['abc', '0', '70000', '3.5', '-1']) {
+      expect(() => resolveDevPort({ DEV_PORT: value }), value).toThrow(/DEV_PORT/)
+    }
+    expect(() => resolveDevPort({ DEV_UI_PORT: 'x' })).toThrow(/DEV_UI_PORT/)
   })
 })
 
@@ -68,7 +69,7 @@ describe('resolveDevAllowedHosts', () => {
   })
 })
 
-describe('devPorts / devAllowedHosts over a .dev.vars file', () => {
+describe('devPort / devAllowedHosts over a .dev.vars file', () => {
   let dir = ''
   afterEach(() => {
     if (dir) rmSync(dir, { recursive: true, force: true })
@@ -82,20 +83,15 @@ describe('devPorts / devAllowedHosts over a .dev.vars file', () => {
   }
 
   it('reads the file, ignoring commented keys', () => {
-    const file = devVarsFile(
-      '# DEV_UI_PORT=1111\nDEV_UI_PORT=5199\nDEV_API_PORT="8799"\nDEV_ALLOWED_HOSTS=x.example\n'
-    )
-    expect(devPorts({ env: {}, devVarsFile: file })).toEqual({ ui: 5199, api: 8799 })
+    const file = devVarsFile('# DEV_PORT=1111\nDEV_PORT="5199"\nDEV_ALLOWED_HOSTS=x.example\n')
+    expect(devPort({ env: {}, devVarsFile: file }).port).toBe(5199)
     expect(devAllowedHosts({ env: {}, devVarsFile: file })).toEqual(['x.example'])
-    expect(devPorts({ env: { DEV_API_PORT: '9000' }, devVarsFile: file })).toEqual({
-      ui: 5199,
-      api: 9000,
-    })
+    expect(devPort({ env: { DEV_PORT: '9000' }, devVarsFile: file }).port).toBe(9000)
   })
 
   it('falls back to the defaults when there is no .dev.vars yet', () => {
     const missing = path.join(tmpdir(), 'no-such-dir-dev-ports', '.dev.vars')
-    expect(devPorts({ env: {}, devVarsFile: missing })).toEqual({ ui: 3000, api: 3001 })
+    expect(devPort({ env: {}, devVarsFile: missing })).toEqual({ port: 3000, notes: [] })
     expect(devAllowedHosts({ env: {}, devVarsFile: missing })).toEqual([])
   })
 })

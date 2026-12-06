@@ -32,11 +32,11 @@ the whole rule, and it is why neither half duplicates the other.
   by default (a row on the test database, an instance on `stubs(env).workflow`) and take a
   `startAgentRun` option to answer without one. Both are re-exports, so a plugin and a kit test run the same
   code. The alias is in `tsconfig.json` and `vitest.config.ts` and **deliberately not in
-  `vite.config.ts`**, so a `src/` file importing it fails `build:ui` rather than shipping the
+  `vite.config.ts`**, so a `src/ui` file importing it fails the client build rather than shipping the
   harness into a browser bundle — `tests/config/testkit-alias.test.ts` pins all three halves and
   scans `src/` directly, because a scan says WHICH file is wrong where a failed build says only that
-  one is. **`build:api` does not protect the other side**: wrangler resolves tsconfig paths, so a
-  stray import there is bundled rather than refused (measured at +866 KB), and the source scan in
+  one is. **The Worker build does not protect the other side**: it resolves the import, so a
+  stray one there is bundled rather than refused (measured at +214 KB), and the source scan in
   `tests/config/plugins.test.ts` is the only thing standing between it and production
 - **The builders refuse a `db` nobody handed out** — they require a handle blessed by
   `setupTestDatabase`, tracked in a `WeakSet` rather than by shape, because `{ execute: vi.fn() }`

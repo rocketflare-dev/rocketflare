@@ -31,6 +31,7 @@
     "./repository/source-roots": "./src/repository/source-roots.mjs",
     "./seed/seed": "./src/seed/seed.ts",
     "./setup/dev-ports": "./src/setup/dev-ports.mjs",
+    "./setup/dev-worker": "./src/setup/dev-worker.mjs",
     "./setup/internal/rename-lib": "./src/setup/internal/rename-lib.mjs",
     "./upgrade/internal/upgrade-lib": "./src/upgrade/internal/upgrade-lib.mjs"
   },

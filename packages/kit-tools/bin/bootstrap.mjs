@@ -61,7 +61,7 @@ import {
   versionAtLeast,
 } from '../src/setup/bootstrap-lib.mjs'
 import { DEV_WORKERS_AI, devWorkersAiMode } from '../src/setup/dev-ai.mjs'
-import { devPorts } from '../src/setup/dev-ports.mjs'
+import { devPort } from '../src/setup/dev-ports.mjs'
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..')
 const WEB_DIR = path.join(REPO_ROOT, 'apps/web')
@@ -71,10 +71,8 @@ const TOMLS = ['wrangler.toml', 'wrangler.staging.toml'].map(f => path.join(WEB_
 /** Keys `config.ts` validates with `optionalSecret(32)` — blank is "unset", short is a ConfigError. */
 const REQUIRED_SECRETS = ['OAUTH_ENCRYPTION_KEY']
 const SECRET_MIN_LENGTH = 32
-/** :3001 / :3000 unless DEV_API_PORT / DEV_UI_PORT are set (shell or .dev.vars). */
-const DEV_PORTS = devPorts()
-const API_URL = `http://localhost:${DEV_PORTS.api}`
-const UI_URL = `http://localhost:${DEV_PORTS.ui}`
+/** The one dev origin (UI, API, `/ws`): :3000 unless DEV_PORT is set (shell or .dev.vars). */
+const DEV_URL = `http://localhost:${devPort().port}`
 const HEALTH_TIMEOUT_MS = 90_000
 const DB_CHECK_ATTEMPTS = 30
 /** `--db-url`: nothing is booting, so a short retry covers a Neon compute waking from idle. */
@@ -91,7 +89,7 @@ const USAGE = `Usage: pnpm bootstrap [options]        (or: bash packages/kit-too
 Take a fresh clone to a running, signed-in dev stack in one command. Re-runnable.
 
   --yes         never prompt; a missing Cloudflare login is exit 5 instead of a question
-  --offline     run local wrangler dev without Workers AI: DEV_WORKERS_AI=off in .dev.vars, no
+  --offline     run the dev Worker without Workers AI: DEV_WORKERS_AI=off in .dev.vars, no
                 tracked file changes (no Cloudflare account needed; chat/agents/embeddings then
                 need a key or a tenant provider); never runs \`wrangler whoami\`, so step 8
                 makes no network call
@@ -656,7 +654,7 @@ const tomlsCommentedOut = () => TOMLS.some(f => aiBlockState(readFileSync(f, 'ut
 const devVarsValues = () =>
   existsSync(DEV_VARS) ? readDevVars(readFileSync(DEV_VARS, 'utf8')) : {}
 
-/** `'on'` / `'off'` for local `wrangler dev`: `DEV_WORKERS_AI` in the shell, then `.dev.vars`. */
+/** `'on'` / `'off'` for the dev Worker: `DEV_WORKERS_AI` in the shell, then `.dev.vars`. */
 const aiState = () => (tomlsCommentedOut() ? 'off' : devWorkersAiMode(process.env, devVarsValues()))
 
 /** Write `DEV_WORKERS_AI=<mode>` into `.dev.vars` (step 3 created it, so it exists here). */
@@ -676,9 +674,8 @@ async function ask(question) {
 }
 
 /**
- * The offline switch is `DEV_WORKERS_AI=off` in `.dev.vars` (git-ignored): every local
- * `wrangler dev` then runs from a generated copy of the toml without `[ai]`, and no tracked file
- * changes — not the tomls, not `worker-configuration.d.ts` (`packages/kit-tools/src/setup/dev-ai.mjs`).
+ * The offline switch is `DEV_WORKERS_AI=off` in `.dev.vars` (git-ignored): the dev Worker then
+ * starts without `[ai]` and without a remote session, and no tracked file changes — not the tomls, not `worker-configuration.d.ts` (`packages/kit-tools/src/setup/dev-ai.mjs`).
  *
  * First, on every run: a toml an older bootstrap commented out is restored in both files, and
  * that copy's offline choice moves to `.dev.vars` (unless `--online` says otherwise).
@@ -697,8 +694,8 @@ async function stepCloudflare(opts) {
   }
   const offlineNotes = () => [
     ...notes,
-    `${DEV_WORKERS_AI}=off in apps/web/.dev.vars: local wrangler dev runs without Workers AI from a`,
-    'generated, git-ignored config, and no tracked file changes. Chat, agents and embeddings need',
+    `${DEV_WORKERS_AI}=off in apps/web/.dev.vars: the dev Worker runs without Workers AI, and no`,
+    'tracked file changes. Chat, agents and embeddings need',
     'an API key or a tenant provider (SETUP.md §2.5). `pnpm bootstrap --online` turns it back on.',
   ]
   if (opts.offline) {
@@ -732,7 +729,7 @@ async function stepCloudflare(opts) {
   if (opts.online || opts.yes || opts.check || !process.stdin.isTTY) throw loginRequired()
 
   say(
-    `${yellow('?')} Cloudflare: \`wrangler dev\` calls Workers AI through the [ai] binding, which needs`
+    `${yellow('?')} Cloudflare: the dev Worker calls Workers AI through the [ai] binding, which needs`
   )
   say(`  a logged-in account (free is enough). Offline sets ${DEV_WORKERS_AI}=off in .dev.vars.`)
   const answer = (await ask('  [l]ogin now (recommended) / [o]ffline: ')).trim().toLowerCase()
@@ -765,11 +762,11 @@ function cliEnvPrefix() {
 async function stepCli(key) {
   const prefix = cliEnvPrefix()
   const result = await pnpm(['--silent', 'cli', 'whoami'], {
-    env: { ...process.env, [`${prefix}_API_KEY`]: key, [`${prefix}_URL`]: API_URL },
+    env: { ...process.env, [`${prefix}_API_KEY`]: key, [`${prefix}_URL`]: DEV_URL },
   })
   if (result.code !== 0) {
     throw new StepError(`pnpm cli whoami exited ${result.code}`, {
-      hint: `pnpm cli login --server ${API_URL}`,
+      hint: `pnpm cli login --server ${DEV_URL}`,
       output: result.output,
     })
   }
@@ -781,7 +778,7 @@ async function waitForHealth() {
   const deadline = Date.now() + HEALTH_TIMEOUT_MS
   while (Date.now() < deadline) {
     try {
-      const res = await fetch(`${API_URL}/api/health`, { signal: AbortSignal.timeout(2000) })
+      const res = await fetch(`${DEV_URL}/api/health`, { signal: AbortSignal.timeout(2000) })
       if (res.ok) return true
     } catch {
       // ECONNREFUSED while wrangler boots is the normal state; keep polling.
@@ -912,14 +909,14 @@ async function bootstrap(opts) {
   const seeded = await maybe(7, 'seed', () => stepSeed({ demo: opts.demo }, plan))
   await maybe(8, 'cloudflare', () => stepCloudflare(opts))
 
-  const loginUrl = `${UI_URL}/login?as=${encodeURIComponent(opts.as)}`
+  const loginUrl = `${DEV_URL}/login?as=${encodeURIComponent(opts.as)}`
   if (!opts.dev) {
     const why = seeded.key ? '--no-dev' : 'no new seed key'
-    printOk(9, 'cli', `skipped (${why}) — after \`pnpm dev\`: pnpm cli login --server ${API_URL}`)
+    printOk(9, 'cli', `skipped (${why}) — after \`pnpm dev\`: pnpm cli login --server ${DEV_URL}`)
     printOk(10, 'run', 'skipped (--no-dev). Next:')
     say('  pnpm dev')
     say(`  ${loginUrl}`)
-    say(`  pnpm cli login --server ${API_URL}`)
+    say(`  pnpm cli login --server ${DEV_URL}`)
     return
   }
   if (seeded.key) say(`${dim('·')} ${stepLabel(9, 'cli')} deferred until the server answers`)
@@ -964,7 +961,7 @@ async function bootstrap(opts) {
     printFail(
       10,
       'run',
-      new StepError(`${API_URL}/api/health did not answer within ${HEALTH_TIMEOUT_MS / 1000} s`, {
+      new StepError(`${DEV_URL}/api/health did not answer within ${HEALTH_TIMEOUT_MS / 1000} s`, {
         hint: 'read the [api] lines above; pnpm dev:status shows what is running',
       })
     )
@@ -972,7 +969,7 @@ async function bootstrap(opts) {
     return
   }
   const secs = ((Date.now() - startedAt) / 1000).toFixed(1)
-  printOk(10, 'run', `${API_URL}/api/health ok in ${secs}s`)
+  printOk(10, 'run', `${DEV_URL}/api/health ok in ${secs}s`)
 
   if (seeded.key) {
     try {
