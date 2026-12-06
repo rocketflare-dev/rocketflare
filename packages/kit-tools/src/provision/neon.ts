@@ -69,6 +69,16 @@ function isOrganisationKeyRefusal(err: unknown) {
   )
 }
 
+/**
+ * Neon's refusal of `GET /users/me/organizations` for an organisation API key: a 403. Such a key
+ * needs no `org_id`: Neon infers the key's own organisation.
+ */
+function isOrganisationListRefusal(err: unknown) {
+  return (
+    err instanceof ProvisionError && /^Neon GET \/users\/me\/organizations → 403:/.test(err.message)
+  )
+}
+
 export class NeonClient {
   constructor(
     private readonly apiKey: string,
@@ -129,7 +139,8 @@ export class NeonClient {
   /**
    * The organisation the project calls are scoped to, resolved once: `NEON_ORG_ID` when set, else
    * the one organisation `GET /users/me/organizations` lists (an org key's own; a personal key's
-   * only one), else none (a personal account outside any organisation). A personal key whose
+   * only one), else none (a personal account outside any organisation, or an organisation key
+   * Neon refuses that list with a 403: Neon infers its organisation). A personal key whose
    * account is in an organisation gets 400 "org_id is required" from `GET`/`POST /projects`
    * without it; several organisations and no `NEON_ORG_ID` is an error, never a guess.
    */
@@ -140,9 +151,14 @@ export class NeonClient {
 
   private async resolveOrgId(): Promise<string | undefined> {
     if (this.preferredOrgId) return this.preferredOrgId
-    const { organizations = [] } = await this.request<{
+    const listed = await this.request<{
       organizations?: Array<{ id: string; name?: string }>
-    }>('GET', '/users/me/organizations')
+    }>('GET', '/users/me/organizations').catch(err => {
+      if (isOrganisationListRefusal(err)) return null
+      throw err
+    })
+    if (!listed) return undefined
+    const { organizations = [] } = listed
     if (organizations.length <= 1) return organizations[0]?.id
     const named = organizations.map(o => `${o.name ?? '?'} (${o.id})`).join(', ')
     throw new ProvisionError(
