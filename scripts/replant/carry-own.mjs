@@ -6,7 +6,7 @@
  * step runs after the carries.
  *
  * A path 1.0's tree already uses (a file there, a file where a folder is needed, a folder where
- * the file goes) is an item, never an overwrite; so is a path inside a sealed package, and one
+ * the file goes) is an item, never an overwrite; so is a path inside a kit or plugin package (its files are the release's), and one
  * 1.0's `.gitignore` ignores (it could never be committed). Kit repository only.
  */
 import { leftover } from './carry-lib.mjs'
@@ -26,7 +26,7 @@ export const seam = {
           leftover(
             `sealed:${p}`,
             p,
-            `${p}: the app's own file sits inside a sealed package's folder in 1.0: move it to the app (a domain) or make it a patch`,
+            `${p}: the app's own file sits inside a kit or plugin package's folder in 1.0: move it to the app (a domain), or, when it belongs in the package, add it there as a direct edit (\`pnpm kit:verify\` lists it)`,
             null,
             { inventory: f.id }
           )

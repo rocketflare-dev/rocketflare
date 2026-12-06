@@ -192,8 +192,8 @@ export interface Summary {
     guidance: number
     /** Edits to kit example plugins: items. */
     plugins: number
-    /** Edits to plugins with their own repository: kept, deferred to the plugin's upgrade. */
-    pluginsDeferred: number
+    /** Files edited or added in published plugins: items, re-made on each plugin's package. */
+    pluginsPublished: number
   }
   mechanicalShare: number
 }

@@ -433,16 +433,16 @@ describe('the classes', () => {
     expect(first.summary.edited).toMatchObject({ scaffold: 1, sealed: 2, gone: 1, kitSideSmall: 2 })
     // What the loop takes in: each edited file is an item (two of them quick: their kit side did
     // not change), the changed test; the guidance file carries only the app's own text, which the
-    // guidance step settles without an item. The edit to the external plugin is counted apart: the
-    // plugins step keeps it, deferred to that plugin's next upgrade.
+    // guidance step settles without an item. The edit to the published plugin is an item too: the
+    // plugins step installs its package and the edit is re-made on it.
     expect(first.summary.agentItems).toEqual({
-      all: 5,
+      all: 6,
       edited: 4,
       quick: 2,
       tests: 1,
       guidance: 0,
       plugins: 0,
-      pluginsDeferred: 1,
+      pluginsPublished: 1,
     })
     expect(first.copy.tracked).toBe(first.files.filter(f => f.class !== 'deleted').length)
   })

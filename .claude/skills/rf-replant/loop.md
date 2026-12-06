@@ -137,6 +137,13 @@ code moved: every own path in the app's text (a rule's `paths:`, a skill's steps
 sections) still names its 0.x place. Re-point each at where the code is now (a domain's folder);
 only a rule's globs fail the check, a path in prose does not.
 
+**`plugin-*`**: what the plugins step left. `plugin-edit`: the app's change to a published
+plugin, to re-make on the package file the item names (a direct edit: `pnpm plugin upgrade`
+merges it from then on) or in its scaffold (the app's); a file the app added goes to its own code
+or is dropped. `plugin-convert`, `plugin-convert-left`, `plugin-add`: run or finish 1.0's plugin
+command as the item says, then `pnpm plugin check <id>`. `plugin-unresolved`: give the clone or
+`--own <id>`, and run `plugins --apply` again.
+
 **`main-*`**: a commit on the app's main since the branch point (`refresh <worktree> --apply`
 lists them; run it whenever the app's main moves). Read it in the worktree, which shares the
 app's objects (`git show <sha> -- <path>`). Own code takes it as a patch where it is now: `next`

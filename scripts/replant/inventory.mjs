@@ -837,7 +837,7 @@ function areaOf(p) {
 
 /**
  * What happens to a changed kit test (R11), by its `test-homes` rows (two for a test cut in two):
- * an app-homed half is kept as the app's; a package-homed one goes with a patch of the package, or
+ * an app-homed half is kept as the app's; a package-homed one goes with a direct edit of the package, or
  * is dropped and reported; an example's goes with the example.
  */
 export function testDisposition(rows) {
@@ -846,7 +846,7 @@ export function testDisposition(rows) {
   if (list.some(r => r.home === 'app' && r.kind !== 'example')) return 'kept-as-the-apps'
   if (list.some(r => r.home === 'app')) return 'with-the-example'
   if (list.every(r => r.home === 'kit-only')) return 'dropped'
-  return 'with-a-patch-else-dropped'
+  return 'with-an-edit-else-dropped'
 }
 
 /** `package.json` `exports` keys of each sealed package at 1.0, read once per package. */
@@ -1106,8 +1106,9 @@ function pluginSummary(plugins, files) {
  * an edit item or a carry's leftover in its place, however small or seam-tagged (`quick` counts
  * those, which settle fastest); every changed kit test; every guidance file with text resembling
  * the kit's (a review item: the app's own text is carried without one); every edited file of a kit
- * example plugin. An edited file of a plugin with its own repository is counted apart
- * (\`pluginsDeferred\`): the plugins step keeps it in the tree as a deferred item. The rewriter's import items are counted when it runs (`status`).
+ * example plugin, and every file the copy edited or added in a published plugin (\`pluginsPublished\`:
+ * the plugins step installs its package and makes each an item, re-made on the package, unless
+ * the agent carries the plugin as the app's own). The rewriter's import items are counted when it runs (`status`).
  */
 export function summarise(files, tracked) {
   const count = pred => files.filter(pred).length
@@ -1127,14 +1128,23 @@ export function summarise(files, tracked) {
     f => (f.guidance?.appBlocks ?? 0) + (f.guidance?.editedBlocks ?? 0) > 0
   )
   const agentGuidance = guidance.filter(f => (f.guidance?.editedBlocks ?? 0) > 0)
-  // An edit to a kit example plugin is an item; an edit to a plugin from its own repository is
-  // kept in the tree and deferred to the plugin's next upgrade (\`plugins\`), so not loop work.
-  const editedPlugins = files.filter(
-    f => f.class === 'plugin' && f.plugin.status === 'edited' && f.plugin.origin !== 'app'
+  // An edit to a kit example plugin is an item, re-made on its package; so is each file the copy
+  // edited or added in a published plugin (\`plugins\` installs the package and lists them).
+  const agentPlugins = files.filter(
+    f => f.class === 'plugin' && f.plugin.status === 'edited' && f.plugin.origin === 'kit'
   )
-  const agentPlugins = editedPlugins.filter(f => f.plugin.origin === 'kit')
-  const deferredPlugins = editedPlugins.filter(f => f.plugin.origin !== 'kit')
-  const agentItems = edited.length + tests.length + agentGuidance.length + agentPlugins.length
+  const publishedPlugins = files.filter(
+    f =>
+      f.class === 'plugin' &&
+      f.plugin.origin === 'external' &&
+      (f.plugin.status === 'edited' || f.plugin.status === 'not-upstream')
+  )
+  const agentItems =
+    edited.length +
+    tests.length +
+    agentGuidance.length +
+    agentPlugins.length +
+    publishedPlugins.length
   return {
     tracked,
     classes: byClass,
@@ -1171,10 +1181,10 @@ export function summarise(files, tracked) {
     },
     tests: {
       changed: tests.length,
-      packageHomed: tests.filter(f => f.disposition === 'with-a-patch-else-dropped').length,
+      packageHomed: tests.filter(f => f.disposition === 'with-an-edit-else-dropped').length,
       appHomed: tests.filter(f => f.disposition === 'kept-as-the-apps').length,
       other: tests.filter(
-        f => f.disposition !== 'with-a-patch-else-dropped' && f.disposition !== 'kept-as-the-apps'
+        f => f.disposition !== 'with-an-edit-else-dropped' && f.disposition !== 'kept-as-the-apps'
       ).length,
       own: count(f => f.class === 'own' && f.kind === 'test'),
     },
@@ -1207,7 +1217,7 @@ export function summarise(files, tracked) {
       tests: tests.length,
       guidance: agentGuidance.length,
       plugins: agentPlugins.length,
-      pluginsDeferred: deferredPlugins.length,
+      pluginsPublished: publishedPlugins.length,
     },
     mechanicalShare: inCopy.length === 0 ? 1 : round(1 - agentItems / inCopy.length),
   }
@@ -1278,7 +1288,7 @@ export function renderReport(report) {
     `| Mechanical carries | ${kv(s.carry)} |`,
     `| Plugin files | ${kv(s.plugin)} |`,
     `| Kit files the copy deleted | ${kv(s.deleted)} |`,
-    `| Agent items (estimate) | ${s.agentItems.all}: what \`next\` takes in from this inventory (edited files ${s.agentItems.edited}, ${s.agentItems.quick} of them seam-tagged or small on the kit side; changed tests ${s.agentItems.tests}; guidance to review ${s.agentItems.guidance}; kit example plugin edits ${s.agentItems.plugins}). Not counted: ${s.agentItems.pluginsDeferred} edit(s) to plugins with their own repository, kept in the tree and deferred to each plugin's next upgrade. The rewriter's import items come on top, counted when it runs |`,
+    `| Agent items (estimate) | ${s.agentItems.all}: what \`next\` takes in from this inventory (edited files ${s.agentItems.edited}, ${s.agentItems.quick} of them seam-tagged or small on the kit side; changed tests ${s.agentItems.tests}; guidance to review ${s.agentItems.guidance}; kit example plugin edits ${s.agentItems.plugins}; files edited or added in published plugins ${s.agentItems.pluginsPublished}, re-made on their packages). The rewriter's import items come on top, counted when it runs |`,
     `| Mechanical share of the tree | ${pct(s.mechanicalShare)} |`,
     ''
   )
