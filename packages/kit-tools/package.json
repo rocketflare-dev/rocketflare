@@ -47,7 +47,7 @@
     "postgres": "^4.0.0",
     "typescript6": "npm:typescript@6.0.3",
     "vite": "^8.3.5",
-    "wrangler": "^4.156.0"
+    "wrangler": "^4.171.0"
   },
   "peerDependencies": {
     "drizzle-orm": "^0.45.4"
