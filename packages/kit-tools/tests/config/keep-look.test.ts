@@ -11,7 +11,9 @@
  *
  * The fixtures are the token files of the checkout it runs in (the kit's, or an app's), renamed to an
  * `acme` copy and turned to other hues; their hue is read, never assumed, so a retuned default or
- * an app rebranded by hue needs no edit here. No network.
+ * an app rebranded by hue needs no edit here. The faces are read the same way: what the checkout's
+ * look names and how its `main.tsx` loads them, never the kit's IBM Plex Sans by name, so an app
+ * that changed its fonts runs it too. No network.
  */
 import { spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -223,11 +225,15 @@ describe('addMissingTokens', () => {
 })
 
 describe('fontLoading', () => {
-  const kit = { mainTsx: read(MAIN), packageJson: read(PKG) }
   const theme = (sans: string) => `@theme {\n  --font-sans: ${sans};\n}\n`
   const pkg = (deps: Record<string, string>) => JSON.stringify({ dependencies: deps })
+  // A look's files as the kit ships them: its face imported in main.tsx, its package declared.
+  const kit = {
+    mainTsx: "import '@fontsource-variable/ibm-plex-sans'\n",
+    packageJson: pkg({ '@fontsource-variable/ibm-plex-sans': '^5.2.8' }),
+  }
 
-  it("names the kit's package and version for the kit's own face", () => {
+  it("names the look's package and version for the look's own face", () => {
     const [plex] = fontLoading({
       tokensCss: theme('"IBM Plex Sans Variable", ui-sans-serif, sans-serif'),
       mainTsx: "import '@fontsource/inter'\n",
@@ -237,21 +243,23 @@ describe('fontLoading', () => {
     expect(plex).toMatchObject({
       family: 'IBM Plex Sans Variable',
       pkg: '@fontsource-variable/ibm-plex-sans',
-      version: JSON.parse(kit.packageJson).dependencies['@fontsource-variable/ibm-plex-sans'],
+      version: '^5.2.8',
       imported: false,
       declared: false,
       loaded: false,
     })
   })
 
-  it("is satisfied by the kit's own files, a stylesheet link or an @font-face", () => {
-    const loads = (o: Partial<Parameters<typeof fontLoading>[0]>) =>
-      fontLoading({ tokensCss: read(TOKENS), ...o })
-    expect(
-      loads({ mainTsx: kit.mainTsx, packageJson: kit.packageJson }).every(
-        f => f.imported && f.declared
-      )
-    ).toBe(true)
+  it("is satisfied by the checkout's own files, a stylesheet link or an @font-face", () => {
+    // Whatever faces this checkout's look names, its own files load each one.
+    const own = fontLoading({
+      tokensCss: read(TOKENS),
+      mainTsx: read(MAIN),
+      packageJson: read(PKG),
+      indexHtml: read(HTML),
+      stylesCss: read(THEME),
+    })
+    expect(own.filter(f => !f.loaded && !(f.imported && f.declared))).toEqual([])
     expect(
       fontLoading({
         tokensCss: theme('"Fraunces", Georgia, serif'),
@@ -342,14 +350,22 @@ describe('pnpm design:docs, run on a copy', () => {
   })
 
   it("--adopt-default-look says which of the look's faces the app does not load, and how", () => {
+    // The look's faces this checkout loads by a package import (the kit: IBM Plex Sans and
+    // JetBrains Mono), less the one the copy loads already.
+    const faces = fontLoading({
+      tokensCss: read(TOKENS),
+      mainTsx: read(MAIN),
+      packageJson: read(PKG),
+      kit: { mainTsx: read(MAIN), packageJson: read(PKG) },
+    }).filter(f => f.imported && f.version && f.pkg !== '@fontsource/inter')
     const r = run('--adopt-default-look', '--from', REPO)
     expect(r.status, r.stderr).toBe(0)
-    expect(r.stderr).toMatch(/"IBM Plex Sans Variable", which this app does not load/)
-    expect(r.stderr).toContain(`add to ${MAIN}:  import '@fontsource-variable/ibm-plex-sans'`)
-    const version = JSON.parse(read(PKG)).dependencies['@fontsource-variable/jetbrains-mono']
-    expect(r.stderr).toContain(
-      `pnpm --filter ./apps/web add @fontsource-variable/jetbrains-mono@${version}`
-    )
+    for (const f of faces) {
+      expect(r.stderr).toContain(`"${f.family}", which this app does not load`)
+      expect(r.stderr).toContain(`add to ${MAIN}:  import '${f.pkg}'`)
+      expect(r.stderr).toContain(`pnpm --filter ./apps/web add ${f.pkg}@${f.version}`)
+    }
+    if (faces.length === 0) expect(r.stderr).not.toMatch(/does not load/)
     // With the kit's imports and dependencies in place, it says nothing.
     write(MAIN, read(MAIN))
     write(PKG, read(PKG))

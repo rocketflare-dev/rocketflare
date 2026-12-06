@@ -1299,7 +1299,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "0.52.3",
-      "digest": "14ee008b5d74406ef7c1022e1341ba63486a0fd6a738427cf2979f50b5cf2c2e",
+      "digest": "7585cce70c8632ce5994f76737f5ba24ecef7f459de6969cb79d1b90b42d1167",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1561,7 +1561,7 @@
         "tests/config/guard-guidance-paths.test.ts": "442ac03c63e9a03ee6e1133c35f353408de0375ec54d2796b2a743789665c059",
         "tests/config/guidance-split-lib.test.ts": "4d4bfcd47f3e29c3e9f9efecf6b81996a388eb1a2aa782469991f084e8f06891",
         "tests/config/json-format.test.ts": "c1052963b1079a577c8847eae084bbcb9fb1f6a0d07094bd71639f47389ba66a",
-        "tests/config/keep-look.test.ts": "1454d6bc90fe8a84d4eef2933296a6e7b2aa8ba04b7333a9e1c2c31901dfb5e1",
+        "tests/config/keep-look.test.ts": "9b89bb9a61a91abb8d97312bd539491f713a160b6b929041e6275e03514ff323",
         "tests/config/kit-crons.test.ts": "292adc776a68ed500077c4ae8931fd920f846c042fe3c8045ca4515a77f254e6",
         "tests/config/kit-guard-hook.test.ts": "80f7d3e58397a090bf1a8d2a7f094486e3d1fbacd84319fb893ae00d0d6f7f46",
         "tests/config/kit-guard-lib.test.ts": "510b35d136225129e2baaa6612c7f641a8e7b726e62b75924ba7d14b77c9a090",
