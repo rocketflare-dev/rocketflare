@@ -1010,6 +1010,68 @@ describe('the assembly convert writes for a plugin of the mounts shape', () => {
     expect(LEFT_KINDS.script).toBeTruthy()
   })
 
+  it('leaves a self-path only where the new place names another target', () => {
+    const root = fixture()
+    write(`${D}/tests/api/__snapshots__/before.json`, '{}\n')
+    // Beside the test, at any depth: right after the move.
+    write(
+      `${D}/tests/api/snap.test.ts`,
+      "import path from 'node:path'\nexport const f = path.resolve(__dirname, '__snapshots__/before.json')\n"
+    )
+    // Up to the app's migrations: five levels from the tree, other levels from the package.
+    write(
+      `${D}/tests/api/mig.test.ts`,
+      "import path from 'node:path'\nexport const f = path.join(__dirname, '../../../../../migrations/x.sql')\n"
+    )
+    // To a plugin folder that moved under src/: the old count names nothing now.
+    write(
+      `${D}/tests/api/ui.test.ts`,
+      "import path from 'node:path'\nexport const d = path.resolve(__dirname, '../../protocol.ts')\n"
+    )
+    // No literal to read: left.
+    write(`${D}/tests/api/dir.test.ts`, 'export const d = __dirname\n')
+    const plan = planConvert(root, 'delta')
+    const selfPaths = plan.left.filter(l => l.kind === 'self-path').map(l => l.file)
+    expect(selfPaths.sort()).toEqual(
+      [
+        `${D}/tests/api/dir.test.ts`,
+        `${D}/tests/api/mig.test.ts`,
+        `${D}/tests/api/ui.test.ts`,
+      ].sort()
+    )
+  })
+
+  it('re-points text naming a moved path: a host file’s comment, the README’s map', () => {
+    const root = fixture()
+    write(`${D}/scripts/eval.ts`, "export const run = () => 'eval'\n")
+    write(
+      'apps/evals/suites/delta.eval.ts',
+      `/** Seeds through ${D}/scripts/eval.ts (see ${D}/protocol.ts). */\nexport const x = 1\n`
+    )
+    write(`${D}/CLAUDE.md`, `# Delta\n\n| \`${D}/protocol.ts\` | the protocol |\n`)
+    const plan = planConvert(root, 'delta')
+    const evalText = text(plan, 'apps/evals/suites/delta.eval.ts')
+    expect(evalText).toContain(`${DP}/scripts/eval.ts`)
+    expect(evalText).toContain(`${DP}/src/protocol.ts`)
+    expect(evalText).not.toContain(`${D}/`)
+    expect(text(plan, `${DP}/README.md`)).toContain(`\`${DP}/src/protocol.ts\``)
+  })
+
+  it('names the re-export to add for an evals file reaching a module the package does not export', () => {
+    const root = fixture()
+    write(
+      'apps/evals/suites/delta.eval.ts',
+      "import { protocolRouter } from '@/plugins/delta/protocol'\nexport const x = protocolRouter\n"
+    )
+    const plan = planConvert(root, 'delta')
+    const crossing = plan.left.find(l => l.kind === 'host-crossing')
+    expect(crossing?.file).toBe('apps/evals/suites/delta.eval.ts')
+    expect(crossing?.detail).toContain(
+      `add \`export { protocolRouter } from './protocol'\` to ${DP}/src/testing.ts`
+    )
+    expect(crossing?.detail).toContain("import '@rocketflare/plugin-delta/testing' here")
+  })
+
   it('moves an unscopedAllowlist key with its file into the package', () => {
     const plan = planConvert(
       fixture("\n  unscopedAllowlist: { 'src/plugins/delta/protocol.ts': 'why' },"),
