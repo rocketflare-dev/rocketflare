@@ -35,7 +35,8 @@
  *  7. `main`: `main`'s commits since the branch point (`refresh`), on top of the replanted code.
  *  8. `other`: any kind this list does not know (a later slice's), shown with its fields.
  *  9. `database`: `db:generate` last when an open item edits a kit table (a column the app added
- *     or changed: the schema the app composes is not final until that item). Otherwise it is
+ *     or changed: the schema the app composes is not final until that item), or a published
+ *     plugin's (a `plugin-edit` of its schema, a `plugin-tables` finding). Otherwise it is
  *     worked right after `carry` (`databaseEarly`): the kit tables are 1.0's and the own tables are
  *     carried, so the migration is already known, and every later `done` runs its kit tests on
  *     1.0's schema instead of the carried 0.x one (the pilot's first kit-core patch failed ~300
@@ -185,10 +186,28 @@ const KIT_SCHEMA = [
   /^packages\/kit-[^/]+\/src\/(?:.*\/)?schema(?:\/[^/]+)?\.ts$/,
 ]
 
-/** Whether an item is an edit to a kit table's schema (a column the app added or changed). */
+/** A published plugin's table schema: in the copy's tree, or in its 1.0 package. */
+const PLUGIN_SCHEMA = [
+  /^apps\/web\/src\/plugins\/[^/]+\/db\/schema\//,
+  /^packages\/plugin-[^/]+\/src\/schema(?:\/[^/]+)?\.ts$/,
+]
+
+/**
+ * Whether an item is an edit to a table's schema the database item must wait for: a column the
+ * app added to or changed on a kit table, or on a published plugin's (re-made on its package by a
+ * `plugin-edit`; `plugin-tables` is the plugin step's own finding that the package's tables are
+ * not the ones the copy's migrations made). Generated before these, the migration drops the app's
+ * columns and tables.
+ */
 export function editsKitTable(item) {
+  if (item.kind === 'plugin-tables') return true
+  const paths = [
+    ...(item.paths ?? []),
+    item.source?.home?.path,
+    item.source?.detail?.home?.path,
+  ].filter(Boolean)
+  if (item.kind === 'plugin-edit') return paths.some(p => PLUGIN_SCHEMA.some(re => re.test(p)))
   if (!item.kind?.startsWith('edit-')) return false
-  const paths = [...(item.paths ?? []), item.source?.home?.path].filter(Boolean)
   return paths.some(p => KIT_SCHEMA.some(re => re.test(p)))
 }
 

@@ -19,7 +19,8 @@ Before `done`, run the acceptance `next` printed, narrowest first:
   only when it is this item's test file (and say which earlier item it follows); otherwise set
   this item aside (`--deferred`) and take that test's item.
 - The database item comes early when it can. With no open item editing a kit table (a column the
-  app added to one of the kit's tables), `next` serves it right after the carry leftovers: the
+  app added to one of the kit's tables) or a published plugin's (a `plugin-edit` of its schema, a
+  `plugin-tables` finding: generated before those, the migration drops the app's columns), `next` serves it right after the carry leftovers: the
   migration is already the one the app ends with, and every later `done` runs its kit tests on
   1.0's schema. A later item that changes a table generates again in that item. While an item
   edits a kit table, the database item stays last, and until it the test database is built from

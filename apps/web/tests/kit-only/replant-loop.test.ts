@@ -404,6 +404,43 @@ describe('replant next: one item at a time, in a fixed order', () => {
     expect(after.map(i => i.id)).toEqual(EXPECTED_ORDER)
   })
 
+  it("keeps it last too while a published plugin's table is still the copy's to re-make", () => {
+    const items = w
+      .stateOf()
+      .items.filter((i: Item) => i.state !== 'done')
+      .map((i: Item) => ({ ...i, state: 'todo' as const }))
+    // The app's column on a published plugin's table, re-made on its package (the pilot app's
+    // inbox and freeagent): generated before it, the migration drops the app's columns.
+    const pluginColumn = {
+      id: 'plugin-edit-inbox-schema',
+      kind: 'plugin-edit',
+      paths: ['apps/web/src/plugins/inbox/db/schema/inbox.ts'],
+      state: 'todo' as const,
+      source: {
+        detail: { home: { kind: 'engine', path: 'packages/plugin-inbox/src/schema/inbox.ts' } },
+      },
+    }
+    const tables = {
+      id: 'plugin-tables-inbox',
+      kind: 'plugin-tables',
+      paths: ['apps/web/migrations/'],
+      state: 'todo' as const,
+    }
+    const notSchema = {
+      ...pluginColumn,
+      id: 'plugin-edit-inbox-routes',
+      paths: ['apps/web/src/plugins/inbox/api/routes.ts'],
+      source: {},
+    }
+    for (const blocker of [pluginColumn, tables])
+      expect(orderedOpen([...items, blocker] as Item[]).at(-1)?.id, blocker.id).toBe(
+        'carry:migrations:generate'
+      )
+    expect(orderedOpen([...items, notSchema] as Item[]).at(-1)?.id).not.toBe(
+      'carry:migrations:generate'
+    )
+  })
+
   it('prints what each kind needs, marks it doing, and moves on once it is set aside', async () => {
     const seen: string[] = []
     const texts: Record<string, string> = {}
