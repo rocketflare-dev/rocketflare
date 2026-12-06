@@ -203,7 +203,11 @@ describe('NeonClient project calls name the organisation', () => {
   // `GET /users/me/organizations` lists a personal key's organisations and an org key's one
   // (…/users/get-current-user-organizations). This fake refuses a project call without `org_id`
   // the way Neon does for a personal key whose account belongs to an organisation.
-  function fakeNeon(organizations: Array<{ id: string; name: string }>) {
+  function fakeNeon(
+    organizations: Array<{ id: string; name: string }>,
+    /** How `GET /users/me/organizations` answers when it does not list them. */
+    refuse?: { status: number; message: string }
+  ) {
     const calls: Array<{ method: string; path: string; body?: any }> = []
     const fetchImpl = (async (url: string, init?: RequestInit) => {
       const u = new URL(url)
@@ -213,7 +217,10 @@ describe('NeonClient project calls name the organisation', () => {
       calls.push({ method, path: `${path}${u.search}`, body })
       const json = (status: number, payload: unknown) =>
         new Response(JSON.stringify(payload), { status })
-      if (path === '/users/me/organizations') return json(200, { organizations })
+      if (path === '/users/me/organizations')
+        return refuse
+          ? json(refuse.status, { message: refuse.message })
+          : json(200, { organizations })
       if (path === '/projects' && method === 'GET') {
         if (organizations.length && !u.searchParams.get('org_id')) {
           return json(400, { code: '', message: 'org_id is required' })
@@ -264,5 +271,33 @@ describe('NeonClient project calls name the organisation', () => {
     const chosen = new NeonClient('napi_fake', fetchImpl, false, 'org-b-2')
     await expect(chosen.findProject('app')).resolves.toMatchObject({ id: 'p1' })
     expect(calls.map(c => c.path)).toEqual(['/projects?search=app&limit=400&org_id=org-b-2'])
+  })
+
+  it('names no organisation for an organisation key refused its organisations (403)', async () => {
+    // Neon may refuse an organisation key `GET /users/me/organizations`; such a key needs no
+    // `org_id`, since Neon infers the key's own organisation from it.
+    const { fetchImpl, calls } = fakeNeon([], { status: 403, message: 'forbidden' })
+    const client = new NeonClient('napi_fake', fetchImpl)
+    await expect(client.findProject('app')).resolves.toMatchObject({ id: 'p1' })
+    await expect(client.createProject('new', 'aws-eu-west-2')).resolves.toMatchObject({
+      id: 'p2',
+    })
+    expect(calls.find(c => c.path.startsWith('/projects?'))?.path).not.toContain('org_id')
+    expect(calls.find(c => c.method === 'POST')?.body?.project).not.toHaveProperty('org_id')
+    expect(calls.filter(c => c.path === '/users/me/organizations')).toHaveLength(1)
+  })
+
+  it('throws every other /users/me/organizations error, and asks for no project', async () => {
+    for (const refuse of [
+      { status: 401, message: 'unauthorized' },
+      { status: 500, message: 'boom' },
+    ]) {
+      const { fetchImpl, calls } = fakeNeon([], refuse)
+      const client = new NeonClient('napi_fake', fetchImpl)
+      await expect(client.findProject('app')).rejects.toThrow(
+        new RegExp(`/users/me/organizations → ${refuse.status}`)
+      )
+      expect(calls.map(c => c.path)).toEqual(['/users/me/organizations'])
+    }
   })
 })
