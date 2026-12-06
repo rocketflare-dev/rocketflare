@@ -38,7 +38,8 @@
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
-import { importRef } from './auto-close.mjs'
+import { dependencyOf, importRef } from './auto-close.mjs'
+import { isLintTool } from './carry-config.mjs'
 import {
   consoleIo,
   EXIT,
@@ -155,6 +156,25 @@ export function runItemTests(wt, changed) {
 
 /** Biome over the changed files it reads (the app's own config decides what it skips). */
 const LINTABLE = /\.(m?[jt]sx?|json|jsonc|css)$/
+
+/**
+ * Whether closing `item` lints the whole tree, not only the changed files: a lint or format
+ * tool's version item (`carry-config`'s `dependency`). A new version of the tool can fail a file
+ * the item never touched (a suppression it no longer needs), which no other item holds.
+ */
+export function lintsWholeTree(item) {
+  const name = item ? dependencyOf(item)?.name : null
+  return typeof name === 'string' && isLintTool(name)
+}
+
+/**
+ * What a close's Biome run checks: the whole tree (`.`) when any of `items` lints it
+ * (`lintsWholeTree`), else the lintable files of `changed` that exist.
+ */
+export function lintPaths(wt, items, changed) {
+  if (items.some(lintsWholeTree)) return ['.']
+  return changed.filter(p => LINTABLE.test(p) && existsSync(path.join(wt, p)))
+}
 
 /** The paths an item's change may be expected to touch. */
 function ownPaths(item) {
@@ -576,7 +596,7 @@ export async function main(argv, io = consoleIo()) {
     )
   }
   if (doors.changed) changed = changedPaths(wt)
-  const lintable = changed.filter(p => LINTABLE.test(p) && existsSync(path.join(wt, p)))
+  const lintable = lintPaths(wt, [item], changed)
   if (lintable.length) {
     const biome = path.join(wt, 'node_modules', '.bin', 'biome')
     const lint = existsSync(biome)
@@ -584,7 +604,7 @@ export async function main(argv, io = consoleIo()) {
       : { ok: false, out: 'no Biome in the worktree: run `pnpm install` there' }
     if (!lint.ok) {
       io.warn(
-        `replant done: ${id}: Biome finds problems in the changed files (\`pnpm exec biome check --write ${lintable.join(' ')}\` fixes the formatting):`,
+        `replant done: ${id}: Biome finds problems in ${lintable[0] === '.' ? 'the tree (this item changes a lint tool, so the whole tree is linted as the gate does)' : 'the changed files'} (\`pnpm exec biome check --write ${lintable.join(' ')}\` fixes the formatting):`,
         lint.out.split('\n').slice(-30).join('\n')
       )
       return EXIT.refused
@@ -887,8 +907,13 @@ export async function doneBatch(wtArg, file, io) {
   }
   changed = changedPaths(wt)
 
-  // One Biome run over the union, one run of the kit tests the union touches.
-  const lintable = changed.filter(p => LINTABLE.test(p) && existsSync(path.join(wt, p)))
+  // One Biome run over the union (the whole tree when a decision's item asks), one run of the kit
+  // tests the union touches.
+  const lintable = lintPaths(
+    wt,
+    decisions.map(d => itemOf(d.id)),
+    changed
+  )
   if (lintable.length) {
     const biome = path.join(wt, 'node_modules', '.bin', 'biome')
     const lint = existsSync(biome)

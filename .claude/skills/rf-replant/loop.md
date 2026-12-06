@@ -42,7 +42,9 @@ longer holds its specifier, followed through a move (`import-gone`); the `.dev.v
 an app that has none (`no-dev-vars`). A major bump, a removed dependency, a lint or format tool
 (Biome, TypeScript) whose 1.0 range is below the app's floor, or a moved file that still imports
 it stays an item. A lint or format tool's item is never closed by keeping 1.0's lower range:
-raise the range to the app's, run `pnpm install`, and commit `pnpm-lock.yaml` with the item.
+pin it to the version the app's lockfile ran (`~2.6.6` or exactly `2.6.6`, never a caret: `^2.6.6`
+installs the newest patch, whose lint can differ), run `pnpm install`, and commit `pnpm-lock.yaml`
+with the item. Its `done` lints the whole tree with the gate's flags, not only the changed files.
 The order `next` uses (phases, carry leftovers, the database unless an item edits a kit table,
 the imports with the edits they depend on, scaffold edits, package edits, tests, guidance, main's
 later commits, the database when it waited) is explained at the top of

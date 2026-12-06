@@ -5,6 +5,12 @@ import type { Item } from './state.mjs'
 export const USAGE: string
 /** The files an import item's specifier resolves to from its importer (relative and `@/` only). */
 export function importTargets(item: Item): string[]
+export function lintsWholeTree(item: Item | null | undefined): boolean
+export function lintPaths(
+  wt: string,
+  items: readonly (Item | null | undefined)[],
+  changed: readonly string[]
+): string[]
 /** Why `--also <other>` may not close with `item`, or null. */
 export function alsoProblem(
   item: Item,

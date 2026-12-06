@@ -27,7 +27,7 @@ import {
   rangeKeptReason,
   sameMajor,
 } from '../../../../scripts/replant/auto-close.mjs'
-import { carryPackageJson } from '../../../../scripts/replant/carry-config.mjs'
+import { carryPackageJson, lockedVersions } from '../../../../scripts/replant/carry-config.mjs'
 import { USAGE as CHECK_USAGE } from '../../../../scripts/replant/check.mjs'
 import { main as finish } from '../../../../scripts/replant/finish.mjs'
 import { itemCommits, renderReport } from '../../../../scripts/replant/finish-lib.mjs'
@@ -47,6 +47,8 @@ import {
   USAGE as DONE_USAGE,
   main as done,
   failingTestFiles,
+  lintPaths,
+  lintsWholeTree,
   unloadableFiles,
 } from '../../../../scripts/replant/next-done.mjs'
 import { currentHome, orderedOpen, pendingPhases } from '../../../../scripts/replant/next-lib.mjs'
@@ -1770,6 +1772,63 @@ describe('replant next: items closed by rule', () => {
       theirs: JSON.stringify({ devDependencies: { '@biomejs/biome': '^2.6.6' } }),
     })
     expect(down.items[0].title).not.toContain('floor')
+  })
+
+  it('pins a lint tool raised to the app’s floor to the version the app locked, and lints the whole tree on its close', () => {
+    // A caret raised to the app's floor takes the newest patch on install (^2.6.6 → 2.6.10), whose
+    // lint can find an app suppression unused in a file no item holds.
+    const lock = [
+      "lockfileVersion: '9.0'",
+      '',
+      'importers:',
+      '',
+      '  .:',
+      '    devDependencies:',
+      "      '@biomejs/biome':",
+      '        specifier: ^2.6.6',
+      '        version: 2.6.6',
+      '      typescript:',
+      '        specifier: ^6.0.3',
+      '        version: 6.0.3(peer@1.0.0)',
+      '',
+      '  apps/web:',
+      '    dependencies:',
+      '      zod:',
+      '        specifier: ^4.1.0',
+      '        version: 4.1.5',
+      '',
+    ].join('\n')
+    expect(lockedVersions(lock)).toEqual({ '@biomejs/biome': '2.6.6', typescript: '6.0.3' })
+    expect(lockedVersions(lock, 'apps/web')).toEqual({ zod: '4.1.5' })
+    expect(lockedVersions(null)).toEqual({})
+    const r = carryPackageJson({
+      base: JSON.stringify({ devDependencies: { '@biomejs/biome': '^2.6.0' } }),
+      ours: JSON.stringify({ devDependencies: { '@biomejs/biome': '^2.6.5' } }),
+      theirs: JSON.stringify({ devDependencies: { '@biomejs/biome': '^2.6.4' } }),
+      locked: { '@biomejs/biome': '2.6.6' },
+    })
+    expect(r.items[0].title).toContain('`~2.6.6` (or exactly `2.6.6`), not a caret')
+    expect(r.items[0].title).not.toContain('Raise it to ^2.6.5')
+    // No lockfile: the app's floor is the pin.
+    const bare = carryPackageJson({
+      base: JSON.stringify({ devDependencies: { '@biomejs/biome': '^2.6.0' } }),
+      ours: JSON.stringify({ devDependencies: { '@biomejs/biome': '^2.6.6' } }),
+      theirs: JSON.stringify({ devDependencies: { '@biomejs/biome': '^2.6.4' } }),
+    })
+    expect(bare.items[0].title).toContain('`~2.6.6`')
+    const biome = dep('devDependencies.@biomejs/biome', '^2.6.0', '^2.6.6', '^2.6.4')
+    const zod = dep('dependencies.zod', '^4.0.0', '^4.1.0', '^4.0.2')
+    expect(lintsWholeTree(biome)).toBe(true)
+    expect(lintsWholeTree(zod)).toBe(false)
+    const wt = mkdtempSync(path.join(os.tmpdir(), 'rf-lint-'))
+    writeFileSync(path.join(wt, 'package.json'), '{}\n')
+    writeFileSync(path.join(wt, 'a.ts'), 'x\n')
+    expect(lintPaths(wt, [zod], ['package.json', 'a.ts', 'gone.ts', 'README.md'])).toEqual([
+      'package.json',
+      'a.ts',
+    ])
+    expect(lintPaths(wt, [zod, biome], ['package.json'])).toEqual(['.'])
+    rmSync(wt, { recursive: true, force: true })
   })
 
   it('records the dependency facts on the config carry’s version items', () => {
