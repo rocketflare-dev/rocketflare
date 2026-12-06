@@ -39,10 +39,9 @@ import {
   renderSurfaceJson,
   SURFACE_JSON,
 } from '../src/plugins/plugin-surface.mjs'
+import { isEntry } from '../src/repository/repo-paths.mjs'
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
-const DOC_PATH = path.join(REPO_ROOT, 'docs/plugin-api.md')
-const JSON_PATH = path.join(REPO_ROOT, SURFACE_JSON)
 
 // ---- rendering ---------------------------------------------------------------------------------
 
@@ -132,17 +131,27 @@ function renderMarkdown(surface) {
 
 // ---- main --------------------------------------------------------------------------------------
 
+/**
+ * The two files this script writes, as `{ outputs: [[file, text]], count }` with each file
+ * absolute, under `root`. Nothing is written (`pnpm kit:regen` asks it in the kit repository).
+ */
+export function surfaceOutputs(root = REPO_ROOT) {
+  const surface = readDeclaredSurface(root)
+  return {
+    outputs: [
+      [path.join(root, 'docs/plugin-api.md'), renderMarkdown(surface)],
+      [path.join(root, SURFACE_JSON), renderSurfaceJson(surface)],
+    ],
+    count: surface.members.length,
+  }
+}
+
 function main(argv) {
   const check = argv.includes('--check')
-  const surface = readDeclaredSurface(REPO_ROOT)
-  const outputs = [
-    [DOC_PATH, renderMarkdown(surface)],
-    [JSON_PATH, renderSurfaceJson(surface)],
-  ]
+  const { outputs, count } = surfaceOutputs()
   const stale = outputs.filter(
     ([file, text]) => !existsSync(file) || readFileSync(file, 'utf8') !== text
   )
-  const count = surface.members.length
   const names = stale.map(([file]) => path.relative(REPO_ROOT, file)).join(' and ')
 
   if (check) {
@@ -162,9 +171,11 @@ function main(argv) {
   return 0
 }
 
-try {
-  process.exitCode = main(process.argv.slice(2))
-} catch (error) {
-  console.error(`✖ ${error.message}`)
-  process.exitCode = error.exitCode ?? 1
+if (isEntry(import.meta.url)) {
+  try {
+    process.exitCode = main(process.argv.slice(2))
+  } catch (error) {
+    console.error(`✖ ${error.message}`)
+    process.exitCode = error.exitCode ?? 1
+  }
 }

@@ -1485,13 +1485,11 @@ these disagree, these are right.
   checks and the gate, pushes, waits for CI, records the slice in this section, and removes the
   worktree and branch. A slice that can damage a user's tree gets an attacking review by a
   fresh agent before it counts as done.
-- **The routine after a merge**, in order: `pnpm install --frozen-lockfile`; `pnpm kit:ledger`
-  (it writes the API table too); `node packages/kit-tools/bin/plugin-api-doc.mjs`;
-  `pnpm plugin export example-feature --in-place`; `pnpm kit:ledger` again if that changed
-  anything; `pnpm kit:manifest`; then `pnpm kit:verify`, `pnpm kit:ledger --check` and
-  `--registries`, `pnpm kit:boundaries`, `pnpm kit:thin-pages`, the plugin API doc with
-  `--check`, `node packages/kit-tools/bin/release-check.mjs --unreleased --base
-  kit/1.0-phase-a`, `node packages/kit-tools/bin/test-tiers.mjs`, `pnpm plugin check
+- **The routine after a merge**, in order: `pnpm install --frozen-lockfile`; `pnpm kit:regen`
+  (one pass since C3: the tree and `exports`, the ledger, the plugin API doc, the reference
+  plugin's `uses`, the release manifest last); then `pnpm kit:verify`, `pnpm kit:regen --check`,
+  `pnpm kit:ledger --registries`, `pnpm kit:boundaries`, `pnpm kit:thin-pages`,
+  `node packages/kit-tools/bin/release-check.mjs --unreleased --base kit/1.0-phase-a`, `node packages/kit-tools/bin/test-tiers.mjs`, `pnpm plugin check
   example-feature`, `gitleaks git --no-banner`, and the full `pnpm gate` when no agent is
   using the machine. `packages/kit-tools/release.json` conflicts on every parallel merge: take
   either side and regenerate. Never run tests with `pnpm -s`.

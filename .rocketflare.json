@@ -799,6 +799,8 @@
     "scripts/kit-ledger.mjs",
     "scripts/kit-manifest.mjs",
     "scripts/kit-manifest.d.mts",
+    "scripts/kit-regen.mjs",
+    "scripts/kit-regen.d.mts",
     "scripts/lib/ledger-hash.mjs",
     "scripts/lib/ledger-hash.d.mts",
     "scripts/lib/ledger-entries.mjs",

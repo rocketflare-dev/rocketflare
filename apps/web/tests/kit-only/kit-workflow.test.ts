@@ -29,15 +29,16 @@ describe('kit.yml', () => {
     expect(deploy).not.toMatch(/uses: \.\/\.github\/workflows\/kit\.yml/)
   })
 
-  it('kit-checks: the porting note, the published plugin API, the plugin audit, the CI plugins', () => {
+  it('kit-checks: the porting note, the generated files, the plugin audit, the CI plugins', () => {
     const checks = job('kit-checks')
     expect(checks).toContain('node packages/kit-tools/bin/release-check.mjs --unreleased')
+    // The published plugin API, the ledger, the release manifest and the rest, in one pass
+    // (scripts/kit-regen.mjs), and the ledger's registry independence beside it.
     expect(checks).toMatch(
-      /node packages\/kit-tools\/bin\/plugin-api-doc\.mjs\n\s+git diff --exit-code -- docs\/plugin-api\.md docs\/plugin-surface\.json/
+      /node scripts\/kit-regen\.mjs --check\n\s+node scripts\/kit-ledger\.mjs --registries/
     )
     expect(checks).toContain('node packages/kit-tools/bin/plugin.mjs check')
     expect(checks).toContain('node scripts/default-plugins.mjs --ci --github-output')
-    expect(checks).toContain('node scripts/kit-manifest.mjs --check')
     // Whether the change reaches a plugin path: the `plugins` job reads it.
     expect(checks).toContain('node scripts/plugins-job.mjs --base "$BASE" --github-output')
     expect(checks).toContain(`plugins: $\{{ steps.paths.outputs.plugins }}`)
