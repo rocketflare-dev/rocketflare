@@ -169,6 +169,24 @@ function scopeNeeds(oldProgram, node, newProgram, own) {
   return { imports, decls: ordered, unplaced }
 }
 
+/**
+ * The comment heading the statement at `at` in `text`, with only white space between: a doc or
+ * block comment, or a run of line comments; null when there is none.
+ */
+function leadingComment(text, at) {
+  const doc = docCommentBefore(text, at)
+  if (doc) return doc.text
+  const head = text.slice(0, at)
+  const open = head.lastIndexOf('/*')
+  if (open >= 0 && /^\/\*(?:(?!\*\/)[\s\S])*\*\/\s*$/.test(head.slice(open)))
+    return head.slice(open).trimEnd()
+  const lines = text.slice(0, at).split('\n')
+  if (lines.at(-1).trim() === '') lines.pop()
+  const run = []
+  while (lines.length && /^\s*\/\/(?!\/)/.test(lines.at(-1))) run.unshift(lines.pop().trim())
+  return run.length ? run.join('\n') : null
+}
+
 /** One import specifier as source text (`useId`, `type X`, `default as Y` → its local forms). */
 function specifierText(oldText, at) {
   return oldText.slice(at.spec.start, at.spec.end)
@@ -230,19 +248,27 @@ function spliceWithScope({
       added.push(`${oldText.slice(at.stmt.start, at.stmt.end)}\n`)
     }
   }
-  if (added.length) {
-    const after = newImports.at(-1)?.end ?? 0
-    edits.push([
-      after,
-      after,
-      `${after ? '\n' : ''}${added.join('')}`.replace(/\n$/, after ? '' : '\n'),
-    ])
-  }
-  if (needs.decls.length) {
-    const text = needs.decls
-      .map(s => oldText.slice(s.start, s.end).replace(/^export\s+(default\s+)?/, ''))
-      .join('\n\n')
-    edits.push([before, before, `${text}\n\n`])
+  // Each declaration with the comment that heads it in the old file.
+  const decls = needs.decls
+    .map(st => {
+      const head = leadingComment(oldText, st.start)
+      return `${head ? `${head}\n` : ''}${oldText.slice(st.start, st.end).replace(/^export\s+(default\s+)?/, '')}`
+    })
+    .join('\n\n')
+  const after = newImports.at(-1)?.end ?? 0
+  // The declarations go below every import: at `before`, unless that is the top of a file with
+  // no import (its first comment), where the imports this splice adds go first.
+  if (!after && !before && added.length && decls) {
+    edits.push([0, 0, `${added.join('')}\n${decls}\n\n`])
+  } else {
+    if (added.length) {
+      edits.push([
+        after,
+        after,
+        `${after ? '\n' : ''}${added.join('')}`.replace(/\n$/, after ? '' : '\n\n'),
+      ])
+    }
+    if (decls) edits.push([Math.max(before, after), Math.max(before, after), `${decls}\n\n`])
   }
   return { text: splice(newText, edits), unplaced: [] }
 }
