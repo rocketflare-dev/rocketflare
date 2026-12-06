@@ -4,8 +4,8 @@
  * `dispatchScheduled` over an invocation built from the app's host (`./internal/invocation.ts`).
  * Config is validated like `fetch`: invalid config throws before any task runs.
  *
- * Local testing against `wrangler dev`:
- *   curl "http://localhost:3001/cdn-cgi/local/scheduled?cron=0+4+*+*+*"
+ * Local testing against `pnpm dev` (the Worker runs inside Vite, on the one dev port):
+ *   curl "http://localhost:3000/cdn-cgi/handler/scheduled?cron=0+4+*+*+*"
  */
 import type { RegisteredBindings } from '@rocketflare/kit-contracts/registry/registry'
 import { dispatchScheduled } from '@rocketflare/kit-core/jobs/internal/scheduled'

@@ -884,7 +884,7 @@ here for the rest. Of the maintainer tools, `KIT.md` names only `pnpm kit:releas
 ### <a name="architecture-guidelines"></a> Architecture guidelines
 
 - **One Worker, one target.** Everything ships as a single Cloudflare Worker; no Node-only APIs in
-  `apps/web/src/` or a server package (`pnpm web build:api` catches what `tsc` cannot).
+  `apps/web/src/` or a server package (`pnpm web build`, ending in a dry-run deploy, catches what `tsc` cannot).
 - **Postgres is the truth.** Realtime events are nudges that make the UI re-query; job and run state
   lives in rows; vectors live in pgvector under the tenant predicate.
 - **Drizzle only, parameters only.** SQL goes through Drizzle or the `sql` tag with bound parameters;

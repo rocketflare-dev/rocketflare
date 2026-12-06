@@ -148,7 +148,7 @@ Beside them, the sign-in page's right-hand panel:
 **How to check.**
 ```
 grep -n "APP_TAGLINE\|LOGIN_PANEL_ART\|APP_LOGO_URL\|APP_FAVICON_URL" apps/web/wrangler.toml apps/web/wrangler.staging.toml
-curl -s http://localhost:3001/api/health
+curl -s http://localhost:3000/api/health
 ```
 Open http://localhost:3000 once the app runs: the mark in the header and the browser tab, then sign
 out to see the sign-in panel.

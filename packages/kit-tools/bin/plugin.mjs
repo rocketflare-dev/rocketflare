@@ -115,6 +115,7 @@ import {
   unsupportedManifestProblems,
   writeDiffs,
 } from '../src/plugins/package/plugin-package.mjs'
+import { pluginDevProblems, pluginDevWarnings } from '../src/plugins/plugin-dev.mjs'
 import { shapeExceptionsOf, shapeProblems } from '../src/plugins/plugin-shape.mjs'
 import { readAllowedSecretNames } from '../src/provision/app-secrets.mjs'
 import {
@@ -1726,6 +1727,14 @@ function checkPackagePlugin(s, anchor, add, host, { typecheck = true } = {}) {
     allowedSecretNames: readAllowedSecretNames(REPO_ROOT),
   })) {
     add('fail', `${id}:manifest:vars`, { file: s.anchor, problem: p.problem, fix: p.fix })
+  }
+  // The `dev` block (src/plugins/plugin-dev.mjs): a malformed field fails; a field a kit before
+  // 1.0 read (`proxy`, `siteHosts`) is ignored here, so it warns.
+  for (const p of pluginDevProblems(anchor.dev)) {
+    add('fail', `${id}:manifest:${p.field}`, { file: s.anchor, problem: p.problem, fix: p.fix })
+  }
+  for (const p of pluginDevWarnings(anchor.dev)) {
+    add('warn', `${id}:manifest:${p.field}`, { file: s.anchor, problem: p.problem, fix: p.fix })
   }
   let packageJson = {}
   try {

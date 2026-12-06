@@ -142,7 +142,7 @@ in both files (one local database).
 | R2 (Phase 2) | `FILES` | `<app>-files` / `<app>-files-staging` | `pnpm --filter @rocketflare/web exec wrangler r2 bucket create <name>`; direct uploads (opt-in) also need its S3 name in `FILES_BUCKET_NAME`, a CORS rule and an R2 API token (§ Direct uploads) |
 | Durable Object (Phase 2) | `NOTIFICATIONS_HUB` | class `NotificationsHub` | declared in toml + `[[migrations]] tag = "v1", new_sqlite_classes` — no create step (an environment that deployed `v1` as `new_classes` keeps its key-value namespace and is unaffected: wrangler sends only migrations after the deployed tag) |
 | Workflow (Phase 3, built) | `AGENT_RUN_WORKFLOW` | `<app>-agent-run` / `<app>-agent-run-staging` | `[[workflows]] name / binding / class_name = "AgentRunWorkflow"` — `wrangler deploy` registers it, no create step; **account-scoped name**. Optional `concurrency = { limit = N }` (Wrangler ≥ 4.127) caps RUNNING instances across every tenant — above it instances queue, and `waiting` (parked) ones do not count; it is a cost backstop, not the per-tenant `AGENT_MAX_ACTIVE_RUNS_PER_TENANT`. Not set by the kit; if you set it, set it in BOTH tomls — a deploy without it removes the limit |
-| Workers AI (Phase 3, built) | `AI` | — | `[ai] binding = "AI"` — no resource; the zero-key floor for chat (`@cf/zai-org/glm-4.7-flash`) and embeddings (`@cf/baai/bge-m3`); **billed per call to this account** (10k free neurons/day), `wrangler dev` proxies to the logged-in account; remove from BOTH tomls for zero-spend (the deploy guard and `pnpm preflight` then warn that the deploy has no Workers AI; a block commented out by an older `bootstrap --offline` gets the same warning, and fails preflight) |
+| Workers AI (Phase 3, built) | `AI` | — | `[ai] binding = "AI"` — no resource; the zero-key floor for chat (`@cf/zai-org/glm-4.7-flash`) and embeddings (`@cf/baai/bge-m3`); **billed per call to this account** (10k free neurons/day), `pnpm dev` proxies it to the logged-in account; remove from BOTH tomls for zero-spend (the deploy guard and `pnpm preflight` then warn that the deploy has no Workers AI; a block commented out by an older `bootstrap --offline` gets the same warning, and fails preflight) |
 | Analytics (a PLUGIN, D31) | — | — | **no resource and no binding**: its cubes read through the request's database handle (either driver), its fact tables rebuild on the `15 * * * *` cron it declares, and `/cubejs-api` is a route of this Worker (its cube tools reach MCP through the app's own `/mcp`). Installing it means adding that cron and that prefix to BOTH tomls — `pnpm provision cloudflare <env>` reads them off the installed surface and writes them (decision 12) |
 | Analytics Engine (optional) | `ANALYTICS_ENGINE` | `<app>_analytics[_staging]` | declared in toml — deliberately NOT wired by the kit (only a comment in both tomls) |
 | Static Assets | `ASSETS` | — | `[assets] directory = "./dist/ui"` uploaded atomically with each deploy; `run_worker_first` keeps `/api`, `/auth`, `/ws` — and every prefix an installed plugin declares — off the asset router |
@@ -324,11 +324,11 @@ missing, `pnpm plugin remove` (or an `upgrade` whose release drops `publicSites`
 expression, the kit's own units first; the Worker's `scheduled` export
 is `scheduledHandler(kit)` (`packages/kit-platform-cloudflare/src/scheduled.ts`).
 
-| Expression | Task | What it does | Local trigger (`wrangler dev` never fires crons itself) |
+| Expression | Task | What it does | Local trigger (`pnpm dev` never fires crons itself) |
 |---|---|---|---|
-| `0 4 * * *` | `pruneExpired`, `pruneAiSpans`, `pruneEvents`, `pruneAgentTurns`, `pruneAuditEvents` | deletes expired sessions, consumed/expired magic links, invitations older than 30 days; then `ai_spans` older than `OBSERVABILITY_SPAN_RETENTION_DAYS` (14), one DELETE across every tenant (D32); then `plugin_events` older than `EVENTS_RETENTION_DAYS` (7, optional var — the payloads may hold personal data, D42); then the tool-loop journal (`agent_run_turns`) of agent runs settled more than `AGENT_TRANSCRIPT_RETENTION_DAYS` ago (30, optional var — an active run's is never touched; runs, events and decisions are kept, D44); then the agent audit record (`audit_events`) older than `AGENT_AUDIT_RETENTION_DAYS` (190, optional var — six months and more, EU AI Act Art. 26(6)) | `curl "http://localhost:3001/cdn-cgi/local/scheduled?cron=0+4+*+*+*"` |
-| `16 * * * *` (hourly) | `sweepLostRuns`, `sendReminders` | Hourly so an idle Neon compute suspends between sweeps; a copy that needs faster settling or reminders may run it more often, at the cost of keeping the compute awake. `sendReminders`: one reminder per pending ask past its `remind_at` (`meta.hitl.remindAfter`), up to 100 per sweep, across tenants. `sweepLostRuns` settles agent runs whose Workflow instance ended without settling them — up to 100 active runs untouched for 10 minutes, oldest first: a `queued` row with no instance gets one, an `errored` instance → `failed`, `terminated` → `cancelled`, `complete` → `succeeded`, a park whose asks all expired → `cancelled`; a `running` or `waiting` instance is left alone (D44) | `curl "http://localhost:3001/cdn-cgi/local/scheduled?cron=16+*+*+*+*"` |
-| `15 * * * *` | `analytics.refreshFactTables` (the analytics PLUGIN, D31) | every registered fact table, per tenant, DELETE+INSERT in one transaction; per-tenant failures collected, logged as a warning, never abort the run. The expression is the plugin's `crons` declaration and the task is `ServerPlugin.scheduledTasks` — **a task under an expression no toml declares simply never runs** | `curl "http://localhost:3001/cdn-cgi/local/scheduled?cron=15+*+*+*+*"` — or, for one organisation, `rocketflare analytics refresh-facts` |
+| `0 4 * * *` | `pruneExpired`, `pruneAiSpans`, `pruneEvents`, `pruneAgentTurns`, `pruneAuditEvents` | deletes expired sessions, consumed/expired magic links, invitations older than 30 days; then `ai_spans` older than `OBSERVABILITY_SPAN_RETENTION_DAYS` (14), one DELETE across every tenant (D32); then `plugin_events` older than `EVENTS_RETENTION_DAYS` (7, optional var — the payloads may hold personal data, D42); then the tool-loop journal (`agent_run_turns`) of agent runs settled more than `AGENT_TRANSCRIPT_RETENTION_DAYS` ago (30, optional var — an active run's is never touched; runs, events and decisions are kept, D44); then the agent audit record (`audit_events`) older than `AGENT_AUDIT_RETENTION_DAYS` (190, optional var — six months and more, EU AI Act Art. 26(6)) | `curl "http://localhost:3000/cdn-cgi/handler/scheduled?cron=0+4+*+*+*"` |
+| `16 * * * *` (hourly) | `sweepLostRuns`, `sendReminders` | Hourly so an idle Neon compute suspends between sweeps; a copy that needs faster settling or reminders may run it more often, at the cost of keeping the compute awake. `sendReminders`: one reminder per pending ask past its `remind_at` (`meta.hitl.remindAfter`), up to 100 per sweep, across tenants. `sweepLostRuns` settles agent runs whose Workflow instance ended without settling them — up to 100 active runs untouched for 10 minutes, oldest first: a `queued` row with no instance gets one, an `errored` instance → `failed`, `terminated` → `cancelled`, `complete` → `succeeded`, a park whose asks all expired → `cancelled`; a `running` or `waiting` instance is left alone (D44) | `curl "http://localhost:3000/cdn-cgi/handler/scheduled?cron=16+*+*+*+*"` |
+| `15 * * * *` | `analytics.refreshFactTables` (the analytics PLUGIN, D31) | every registered fact table, per tenant, DELETE+INSERT in one transaction; per-tenant failures collected, logged as a warning, never abort the run. The expression is the plugin's `crons` declaration and the task is `ServerPlugin.scheduledTasks` — **a task under an expression no toml declares simply never runs** | `curl "http://localhost:3000/cdn-cgi/handler/scheduled?cron=15+*+*+*+*"` — or, for one organisation, `rocketflare analytics refresh-facts` |
 
 Health of the fact tables: `GET /api/analytics/facts/status` (admin+; `stale` = newest source row
 has waited > 2× the table's interval) or `rocketflare analytics check-facts`, which exits 1 when
@@ -390,8 +390,8 @@ declares inbound mail; the route is configured per zone, once per environment:
    rule works and no plugin claims that local part.
 
 Limits worth knowing: messages up to 25 MiB; the handler runs under the Worker's ordinary CPU
-budget, so a plugin parses in a queued job, not in `email()`. Locally, `wrangler dev` accepts a raw
-message: `curl -X POST 'http://localhost:3001/cdn-cgi/handler/email?from=a@example.com&to=receipts@example.com' --data-binary @message.eml`.
+budget, so a plugin parses in a queued job, not in `email()`. Locally, `pnpm dev` accepts a raw
+message: `curl -X POST 'http://localhost:3000/cdn-cgi/handler/email?from=a@example.com&to=receipts@example.com' --data-binary @message.eml`.
 
 ## Account-scoped names — the incident this guards against
 
@@ -420,7 +420,7 @@ in **both** files, and split a heavy phase into its own step to draw a fresh bud
 
 | Kind | Where | Examples |
 |---|---|---|
-| Non-secret config | `[vars]` in each toml (committed) | `APP_ENV`, `APP_URL`, `APP_NAME`, the branding `APP_TAGLINE` / `LOGIN_PANEL_ART` (`rocket\|type\|none`) / `APP_LOGO_URL` / `APP_FAVICON_URL` (optional; unset = the bundled fallback, `docs/CONCEPTS.md` §7; the page's `<title>` and meta description are the exception — `pnpm web build:ui` writes them from `APP_NAME` / `APP_TAGLINE` in `wrangler.toml`, so a `--var` or dashboard change to either does not reach them), `NO_INDEX` (`true` in staging, `false` in production: `X-Robots-Tag: noindex, nofollow` on every Worker response; static files and the SPA shell take theirs from a `_headers` file in `apps/web/src/ui/public/`, CONCEPTS §3), `RELEASE_VERSION`, `LOG_LEVEL`, `EMAIL_FROM`, `EMAIL_SENDER` (`resend\|cloudflare`, § Email sender), `TENANCY_MODE`, `SIGNUP_MODE`, `ALLOWED_EMAIL_DOMAINS` (optional; unset = every domain, SETUP.md 2.4b), `TENANT_SCOPE_MODE`, `AGENT_MAX_OUTPUT_TOKENS` (16384), `AGENT_MAX_TURNS` (30), `CHAT_KNOWLEDGE_TOOLS` (`true`), `CHAT_HISTORY_MAX_CHARS` (24000), `AGENT_MAX_ACTIVE_RUNS_PER_TENANT` (50), the optional budgets `AGENT_RUN_MAX_TOKENS` / `AGENT_RUN_MAX_COST_USD` / `AGENT_TENANT_DAILY_COST_USD` (unset = no cap, D39) and `CHAT_TENANT_DAILY_COST_USD` / `CHAT_USER_DAILY_COST_USD` (the kit chat, unset = no cap), the optional knowledge vars `RERANK_MIN_SCORE` (unset = off) / `RERANK_CANDIDATES` (unset = 20) / `KNOWLEDGE_TENANT_DAILY_COST_USD` (unset = no cap), `AGENT_INTERRUPT_TIMEOUT`
+| Non-secret config | `[vars]` in each toml (committed) | `APP_ENV`, `APP_URL`, `APP_NAME`, the branding `APP_TAGLINE` / `LOGIN_PANEL_ART` (`rocket\|type\|none`) / `APP_LOGO_URL` / `APP_FAVICON_URL` (optional; unset = the bundled fallback, `docs/CONCEPTS.md` §7; the page's `<title>` and meta description are the exception — `pnpm web build` writes them from `APP_NAME` / `APP_TAGLINE` in `wrangler.toml`, so a `--var` or dashboard change to either does not reach them), `NO_INDEX` (`true` in staging, `false` in production: `X-Robots-Tag: noindex, nofollow` on every Worker response; static files and the SPA shell take theirs from a `_headers` file in `apps/web/src/ui/public/`, CONCEPTS §3), `RELEASE_VERSION`, `LOG_LEVEL`, `EMAIL_FROM`, `EMAIL_SENDER` (`resend\|cloudflare`, § Email sender), `TENANCY_MODE`, `SIGNUP_MODE`, `ALLOWED_EMAIL_DOMAINS` (optional; unset = every domain, SETUP.md 2.4b), `TENANT_SCOPE_MODE`, `AGENT_MAX_OUTPUT_TOKENS` (16384), `AGENT_MAX_TURNS` (30), `CHAT_KNOWLEDGE_TOOLS` (`true`), `CHAT_HISTORY_MAX_CHARS` (24000), `AGENT_MAX_ACTIVE_RUNS_PER_TENANT` (50), the optional budgets `AGENT_RUN_MAX_TOKENS` / `AGENT_RUN_MAX_COST_USD` / `AGENT_TENANT_DAILY_COST_USD` (unset = no cap, D39) and `CHAT_TENANT_DAILY_COST_USD` / `CHAT_USER_DAILY_COST_USD` (the kit chat, unset = no cap), the optional knowledge vars `RERANK_MIN_SCORE` (unset = off) / `RERANK_CANDIDATES` (unset = 20) / `KNOWLEDGE_TENANT_DAILY_COST_USD` (unset = no cap), `AGENT_INTERRUPT_TIMEOUT`
 (`168 hours` — how long an agent run parked on a human question waits before it expires; it is
 passed verbatim to `step.waitForEvent`, so it must be a duration the platform accepts, between
 1 second and 365 days. **Instance retention is the real bound, not this**: 30 days on Paid, 3 on
@@ -435,7 +435,7 @@ unreleased surface dark in production while staging has it; `mcp` there ships th
 | Scripts only | migration environment | `APP_DATABASE_URL` (db-roles, RLS enforce only) |
 | Developer-local only | `apps/web/.drizzle-cube.json` (git-ignored; the analytics plugin's README has the shape) | a **tenant API key** for the drizzle-cube CLI / Claude Code plugin against `/cubejs-api` — it is an ordinary key from Settings → API keys, scopes every query to that tenant, and is revoked there; never deployed, never committed |
 | Resource ids | tomls (committed) | Hyperdrive (`postgres`) / KV ids — not secrets |
-| Provisioning transport | `apps/web/.provision.env` (git-ignored, 0600; written by `pnpm provision tokens` or copied from `.provision.env.example`), overridden by an exported variable of the same name (CI) | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `NEON_API_KEY`, `RESEND_API_KEY` (the full-access account key, not the Worker's sending key) + the optional Worker secrets. Not `.dev.vars`: `wrangler dev` loads that into the Worker, and account-level tokens must never reach one. Every resolved value is registered with `redact()`; Neon connection strings are fetched from the API on demand (`reveal_password` / `reset_password`) and reach children by env or stdin (`wrangler secret put`, `gh secret set`); every printed line passes one `redact()`; `apps/web/.provision.json` (git-ignored) caches ids and answers only and refuses any secret-shaped value |
+| Provisioning transport | `apps/web/.provision.env` (git-ignored, 0600; written by `pnpm provision tokens` or copied from `.provision.env.example`), overridden by an exported variable of the same name (CI) | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `NEON_API_KEY`, `RESEND_API_KEY` (the full-access account key, not the Worker's sending key) + the optional Worker secrets. Not `.dev.vars`: `pnpm dev` loads that into the Worker, and account-level tokens must never reach one. Every resolved value is registered with `redact()`; Neon connection strings are fetched from the API on demand (`reveal_password` / `reset_password`) and reach children by env or stdin (`wrangler secret put`, `gh secret set`); every printed line passes one `redact()`; `apps/web/.provision.json` (git-ignored) caches ids and answers only and refuses any secret-shaped value |
 
 `wrangler secret put` (run in `apps/web`) requires the worker to exist: the first deploy of a fresh environment runs via
 `workflow_dispatch` and 500s until the secrets are set. Use different key material per environment.
@@ -518,14 +518,14 @@ All steps run at the repository root; the root scripts fan out with `pnpm -r` / 
                                      skipped because `gated` found the green run; never after a failure
                                      tag == ROOT package.json version?
                                      → REQUIRE_PROVISIONED=1 pnpm --filter @rocketflare/web test:config
-                                     → pnpm db:migrate:ci (staging DATABASE_URL) → pnpm --filter @rocketflare/web build:ui
-                                     → pnpm --filter @rocketflare/web exec wrangler deploy -c wrangler.staging.toml --var RELEASE_VERSION:X.Y.Z
+                                     → pnpm db:migrate:ci (staging DATABASE_URL) → pnpm --filter @rocketflare/web build:staging
+                                     → pnpm --filter @rocketflare/web exec wrangler deploy -c dist/api/wrangler.json --var RELEASE_VERSION:X.Y.Z
                                                                                     │
                                                               verify on staging: /api/health, /api/ready (the database, either driver), nav version
                                                                                     │
  gh release create X.Y.Z ──► deploy.yml ─► production job (environment: production, checkout the release tag)
                                      tag == ROOT version? → REQUIRE_PROVISIONED=1 test:config → db:migrate:ci (production)
-                                     → build:ui → pnpm --filter @rocketflare/web exec wrangler deploy --var RELEASE_VERSION:X.Y.Z
+                                     → build → pnpm --filter @rocketflare/web exec wrangler deploy -c dist/api/wrangler.json --var RELEASE_VERSION:X.Y.Z
 
  workflow_dispatch(environment) ──► either job from the dispatched ref (first deploy; emergencies);
                                     staging goes through guard → gated → ci exactly as a tag does
@@ -592,7 +592,7 @@ a second path with **no `CLOUDFLARE_API_TOKEN` and no `DATABASE_URL` secret**: t
 with a GitHub OIDC token (`permissions: id-token: write`) and `packages/kit-tools/bin/deployer.mjs` runs
 
 ```
-start (ticket; waits for approval) → build:ui → wrangler deploy --dry-run --outdir dist/deploy
+start (ticket; waits for approval) → build (build:staging on staging) → wrangler deploy --dry-run --outdir dist/deploy -c dist/api/wrangler.json
   → upload (the deployer checks the bindings, stores an undeployed version, returns a short-lived
     MIGRATOR_URL, masked) → pnpm db:migrate:ci with DATABASE_URL=$MIGRATOR_URL → activate
   → finish (if: always())
@@ -609,13 +609,13 @@ it to the tag, commit and tree), and the `release-bundle` job — the only one w
 and it installs nothing — attaches it to a **draft** GitHub Release for the tag. Publishing that
 draft is the promotion: `release: published` starts `production`, which downloads the asset,
 verifies it against its own checkout (`packages/kit-tools/bin/bundle.mjs fetch`) and deploys those bytes,
-skipping `build:ui` and the dry run (it still installs, for the parity test and the migrations). A
+skipping the build and the dry run (it still installs, for the parity test and the migrations). A
 release without the asset — an older tag, or a release created anew instead of publishing the
 draft — builds from the tag as before; an asset that fails verification fails the job. The plain
 `wrangler deploy` path never packs, attaches or fetches anything.
 
 ```
- push tag ─► staging: build:ui → dry run → pack → start/upload/migrate/activate → artifact
+ push tag ─► staging: build:staging → dry run → pack → start/upload/migrate/activate → artifact
            ─► release-bundle: verify → draft release X.Y.Z + launch-bundle-X.Y.Z.tgz
  publish the draft ─► production: fetch + verify → (no build) → start/upload/migrate/activate
 ```
@@ -713,8 +713,9 @@ later is safe. The whole suite runs under `neon` in `kit.yml`'s plugins pass, an
 (`vitest.config.ts`: 1 local postgres, 4 through the proxy, 12 on a real Neon branch); no test
 carries a budget of its own.
 
-**Bundle size.** `pnpm build` (`build:api` = `wrangler deploy --dry-run --outdir dist/api`) produces
-`dist/api/worker.js`; **`gzip -c apps/web/dist/api/worker.js | wc -c` is the size that matters, and
+**Bundle size.** `pnpm build` (`vite build`, which writes the Worker and its deployable config to
+`dist/api`, then `wrangler deploy --dry-run -c dist/api/wrangler.json`) produces
+`dist/api/worker.js`, and both steps print its size; **`gzip -c apps/web/dist/api/worker.js | wc -c` is the size that matters, and
 no figure is quoted here on purpose** — it moves with every dependency bump, and a stale number in a
 doc reads as a budget nobody is holding. What is stable: drizzle-cube's Hono adapter statically
 imports its MCP transport (MCP SDK + inlined chart rendering) even with MCP disabled, and that
@@ -750,9 +751,11 @@ Publishing the Release is the promotion gate (required reviewers are unavailable
 on the free plan; add them to the `production` environment if the plan allows). Production does not
 re-run the CI gate: it ships the tag staging validated. `RELEASE_VERSION` is a `[vars]` override at
 deploy time, surfaced by `/auth/session`, the nav footer and `rocketflare status`. Local
-`pnpm run deploy[:staging]` (root → `apps/web`: `build:ui` + `wrangler deploy`) exist as escape hatches;
-CI is the path. `wrangler deploy` always runs with `apps/web` as cwd so `[assets] directory =
-"./dist/ui"` resolves — never call it from the root.
+`pnpm run deploy[:staging]` (root → `apps/web`: `build[:staging]` + `wrangler deploy -c
+dist/api/wrangler.json`) exist as escape hatches; CI is the path. `wrangler deploy` always runs
+with `apps/web` as cwd and names the built config, `-c dist/api/wrangler.json` (from
+`wrangler.toml`, or `wrangler.staging.toml` under `build:staging`), so its assets directory
+(`dist/ui`) resolves — never call it from the root.
 
 ## Cloudflare API token scopes (CI token, account scope)
 

@@ -34,6 +34,7 @@ import path from 'node:path'
 import { relativeSpecifier } from '../../repository/specifiers.mjs'
 import { matchesAny } from '../../upgrade/internal/upgrade-lib.mjs'
 import { PLUGIN_REGISTRY_MODULES, PLUGIN_SUBPATHS } from '../internal/surface.mjs'
+import { withoutRetiredDevFields } from '../plugin-dev.mjs'
 import { assemblyFiles, assemblyOf, classify, isTestFile } from '../plugin-sort.mjs'
 import { packageSurfacePaths, pluginPackageDir, pluginTrees } from './places.mjs'
 
@@ -408,8 +409,8 @@ const PLUGIN_DIR_TOKEN = '<pluginDir>'
  * plugin's paths are relative to `apps/web/src/plugins/<id>/`, a package's to its own directory
  * (`readPluginDevs`): a `dev.aliases` target and a `<pluginDir>/…` process argument follow the
  * engine file they name. One that names a scaffold file, or no file convert placed, keeps its
- * text and is left for the author (`dev-path`). Returns `{ dev, left }`; an absent block stays
- * absent.
+ * text and is left for the author (`dev-path`). The retired `proxy` and `siteHosts` are dropped.
+ * Returns `{ dev, left }`; an absent block stays absent.
  */
 export function remapDevBlock(dev, { id, byFrom, pkgDir, file }) {
   const left = []
@@ -431,7 +432,7 @@ export function remapDevBlock(dev, { id, byFrom, pkgDir, file }) {
     })
     return rel
   }
-  const out = { ...dev }
+  const out = { ...withoutRetiredDevFields(dev) }
   if (dev.aliases && typeof dev.aliases === 'object' && !Array.isArray(dev.aliases)) {
     out.aliases = Object.fromEntries(
       Object.entries(dev.aliases).map(([name, rel]) => [

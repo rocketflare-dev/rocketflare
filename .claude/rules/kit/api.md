@@ -225,4 +225,4 @@ Response is returned, and there is no `defer` after it. **Never `streamSSE`.**
 - `nodejs_compat` is on, but the request path stays free of Node-only APIs: no `pg`, `ws`,
   `node:fs`, `node:child_process`, `pg-boss`, `@opentelemetry/sdk-node`. `Buffer`,
   `AsyncLocalStorage` and `node:crypto` hashing work, but prefer WebCrypto / `TextEncoder`
-- `pnpm web build:api` (dry-run bundle) catches what `tsc` cannot — `.claude/rules/kit/cloudflare.md`
+- `pnpm web build` (ending in a dry-run `wrangler deploy`) catches what `tsc` cannot — `.claude/rules/kit/cloudflare.md`

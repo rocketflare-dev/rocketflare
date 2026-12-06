@@ -993,7 +993,7 @@ export const LAYOUT = Object.freeze({
       upgrade:
         'the update check, the release manifest, the lock file and `kit:verify`, the unified diffs the reports write, `kit:upgrade` (a release fetched and checked, the plan, the run, the report and the rules for the files that run code), the upgrade library the other commands share (release notes, globs, the rename’s kit-only stripping) and the guidance split',
       setup:
-        'a new checkout: the bootstrap’s steps, its prerequisites, the rename, the local dev ports and the Workers AI switch',
+        'a new checkout: the bootstrap’s steps, its prerequisites, the rename, the local dev port, the Workers AI switch and the Vite plugin options the Worker runs under',
       design:
         'the UI and brand tools: the design lint, contrast, the design documents and their renderer, a brand being tried, the page identity, the UI build report',
       deploy: 'the deploy bundle the deploy workflow packs, attaches and fetches',
@@ -1140,7 +1140,6 @@ export const LAYOUT = Object.freeze({
         'test-db-connection.ts',
         'test-db-prune.ts',
         'tunnel-dev.mjs',
-        'wrangler-dev.mjs',
       ]),
     },
     large: {
@@ -1157,6 +1156,9 @@ export const LAYOUT = Object.freeze({
       'plugins/package/plugin-package.mjs':
         '`plugin add|upgrade|remove|export|check` for a plugin that is a sealed package: the release fetched and checked against its own release.json, every write planned before the first, the scaffold by the kit’s rule',
       'plugins/package/plugin-package.d.mts': 'with its module',
+      'setup/dev-worker.mjs':
+        'the `@cloudflare/vite-plugin` options `apps/web/vite.config.ts` runs the Worker in, in dev and in the build, and the dev middleware serving a plugin’s own build; public: the app’s vite config imports it',
+      'setup/dev-worker.d.mts': 'with its module',
       'gate/test-tiers.mjs':
         'which kit packages’ tests a checkout collects (every one in the kit, the ones asked for in an app), public: the app’s vitest configs ask it',
       'gate/test-tiers.d.mts': 'with its module',

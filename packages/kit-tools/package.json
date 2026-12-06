@@ -31,6 +31,7 @@
     "./repository/source-roots": "./src/repository/source-roots.mjs",
     "./seed/seed": "./src/seed/seed.ts",
     "./setup/dev-ports": "./src/setup/dev-ports.mjs",
+    "./setup/dev-worker": "./src/setup/dev-worker.mjs",
     "./setup/internal/rename-lib": "./src/setup/internal/rename-lib.mjs",
     "./upgrade/internal/upgrade-lib": "./src/upgrade/internal/upgrade-lib.mjs"
   },
@@ -47,7 +48,7 @@
     "postgres": "^4.0.0",
     "typescript6": "npm:typescript@6.0.3",
     "vite": "^8.3.5",
-    "wrangler": "^4.156.0"
+    "wrangler": "^4.171.0"
   },
   "peerDependencies": {
     "drizzle-orm": "^0.45.4"

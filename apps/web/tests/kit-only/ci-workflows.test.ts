@@ -506,7 +506,7 @@ describe('deploy.yml build once', () => {
     expect(step(production, 'Use the staging bundle when the release carries one')).toContain(
       "if: vars.DEPLOYER_URL != ''"
     )
-    expect(step(production, 'Build UI')).toContain(
+    expect(step(production, 'Build')).toContain(
       "if: vars.DEPLOYER_URL == '' || steps.bundle.outputs.source != 'bundle'"
     )
     expect(step(production, 'Build the Worker (dry run, no credentials)')).toContain(

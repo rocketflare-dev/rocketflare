@@ -9,9 +9,7 @@ export interface PluginDevProcess {
   build?: string[]
 }
 export interface PluginDevBlock {
-  proxy?: string[]
   aliases?: Record<string, string>
-  siteHosts?: boolean
   processes?: PluginDevProcess[]
 }
 export interface InstalledPluginDev {
@@ -35,26 +33,16 @@ export interface DevProblem {
 }
 export const PLUGINS_DIR: 'src/plugins'
 export const PLUGIN_DIR_TOKEN: '<pluginDir>'
-export const KIT_DEV_PATHS: readonly string[]
+export const RETIRED_DEV_FIELDS: readonly ['proxy', 'siteHosts']
 export const DEV_PROCESS_COLORS: Readonly<Record<string, string>>
-export function shadowsKitPath(prefix: string): boolean
 export function pluginDevProblems(dev: unknown): DevProblem[]
+export function pluginDevWarnings(dev: unknown): DevProblem[]
+export function withoutRetiredDevFields<T>(dev: T): T
 export function readPluginDevs(options: { webDir: string }): InstalledPluginDev[]
-export function devProxyPrefixes(plugins: InstalledPluginDev[]): string[]
 export function devAliases(
   plugins: InstalledPluginDev[],
   options: { webDir: string }
 ): Record<string, string>
-export function devSiteHosts(plugins: InstalledPluginDev[]): boolean
-export function isSiteHost(host: string | undefined | null): boolean
-export function siteHostBypass(req: {
-  headers?: { host?: string }
-  url?: string
-}): string | undefined
-export function viteDevProxy<T>(
-  plugins: InstalledPluginDev[],
-  options: { proxyTo: (target?: string, extra?: Record<string, unknown>) => T; api: string }
-): Record<string, T>
 export function devProcesses(
   plugins: InstalledPluginDev[],
   mode: 'dev' | 'build'

@@ -14,9 +14,11 @@ name: Deploy
 # Workspace note: this is a pnpm workspace. The tag must equal the version in the ROOT package.json
 # (one tag ships apps/web and apps/cli together; the apps/* versions are informational). Only
 # apps/web is deployed — the CLI is private and not published from here. Steps run at the repo
-# root and reach the web package with the root scripts or `pnpm --filter @rocketflare/web …`; `wrangler
-# deploy` is executed INSIDE apps/web (via `--filter … exec`) so `wrangler.toml` and its
-# `[assets] directory = "./dist/ui"` resolve.
+# root and reach the web package with the root scripts or `pnpm --filter @rocketflare/web …`. The
+# build is `vite build` (`@cloudflare/vite-plugin`): the UI to `dist/ui`, the Worker and its
+# deployable config to `dist/api/wrangler.json`, which every `wrangler deploy` below names with
+# `-c` (run INSIDE apps/web via `--filter … exec`). The staging build reads `wrangler.staging.toml`
+# (`pnpm build:staging`: CLOUDFLARE_VITE_WRANGLER_CONFIG_PATH).
 #
 # The CI gate it calls is ci.yml — the same one job every pull request runs (`pnpm gate`, plus the
 # secrets scan). The kit's own checks live in kit.yml, which is a pull-request check and never a
@@ -37,8 +39,8 @@ name: Deploy
 #
 # Each job: verify tag == root package.json version → CI gate (staging only, and only when the
 # commit has no green CI run yet; production re-ships a validated tag) → parity test with REQUIRE_PROVISIONED=1 (no <PLACEHOLDER> may remain) →
-# `pnpm db:migrate:ci` against that environment's Neon branch → build UI → `wrangler deploy`
-# with RELEASE_VERSION set to the tag.
+# `pnpm db:migrate:ci` against that environment's Neon branch → build → `wrangler deploy -c
+# dist/api/wrangler.json` with RELEASE_VERSION set to the tag.
 #
 # GitHub Environments `staging` and `production`, each with secrets:
 #   DATABASE_URL           that environment's Neon connection string (owner role; migrate.ts
@@ -53,15 +55,16 @@ name: Deploy
 # variable DEPLOYER_URL (and optionally DEPLOYER_AUDIENCE) and both jobs take the second path. The
 # job then needs NO Cloudflare token and NO DATABASE_URL secret: it proves who it is with GitHub's
 # OIDC token (`id-token: write`) and `packages/kit-tools/bin/deployer.mjs` runs start (wait for approval) → build
-# (`wrangler deploy --dry-run --outdir`, no credentials) → upload (the deployer checks the build and
-# returns short-lived migration credentials) → `pnpm db:migrate:ci` with them → activate → finish
-# (always). With DEPLOYER_URL unset nothing below changes: migrate → build UI → `wrangler deploy`.
+# (`wrangler deploy --dry-run --outdir -c dist/api/wrangler.json`, no credentials) → upload (the
+# deployer checks the build and returns short-lived migration credentials) → `pnpm db:migrate:ci`
+# with them → activate → finish (always). With DEPLOYER_URL unset nothing below changes: migrate →
+# build → `wrangler deploy -c dist/api/wrangler.json`.
 #
 # Build once (deployer path only, docs/DEPLOYER.md → Build once): on a tag, staging packs what it
 # built into `launch-bundle-<tag>.tgz` (`packages/kit-tools/bin/bundle.mjs pack`) and `release-bundle` attaches it
 # to a DRAFT GitHub Release for the tag. A draft fires no `release: published`, so nothing reaches
 # production until somebody publishes it — and then production verifies the bundle against the
-# checked-out tag and deploys THOSE bytes, skipping `build:ui` and the dry run. A tag whose release
+# checked-out tag and deploys THOSE bytes, skipping the build and the dry run. A tag whose release
 # carries no bundle (an older tag, or the attach failed) builds as before; a bundle that fails
 # verification fails the job.
 
@@ -249,14 +252,14 @@ jobs:
         if: vars.DEPLOYER_URL != ''
         run: node packages/kit-tools/bin/deployer.mjs start
 
-      # Both paths. It must precede the dry run below: wrangler refuses a missing `[assets]
-      # directory`, and the upload sends what it built.
-      - name: Build UI
-        run: pnpm --filter @rocketflare/web build:ui
+      # Both paths: the UI to dist/ui and the Worker with its deployable config to dist/api, from
+      # wrangler.staging.toml. It must precede the dry run below, and the upload sends what it built.
+      - name: Build
+        run: pnpm --filter @rocketflare/web build:staging
 
       - name: Build the Worker (dry run, no credentials)
         if: vars.DEPLOYER_URL != ''
-        run: pnpm --filter @rocketflare/web exec wrangler deploy --dry-run --outdir dist/deploy -c wrangler.staging.toml
+        run: pnpm --filter @rocketflare/web exec wrangler deploy --dry-run --outdir dist/deploy -c dist/api/wrangler.json
 
       # Build once: the exact outdir and dist/ui the upload below sends, packed with a manifest
       # binding them to this tag, commit and tree. Only on a tag — a branch dispatch has no release.
@@ -296,11 +299,11 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      # `--filter … exec` runs wrangler with apps/web as cwd, where wrangler.staging.toml and
-      # `[assets] directory = "./dist/ui"` live.
+      # `--filter … exec` runs wrangler with apps/web as cwd; the build's config (from
+      # wrangler.staging.toml) names the Worker it wrote and `[assets]` as `../ui`.
       - name: Deploy with wrangler (no deployer)
         if: vars.DEPLOYER_URL == ''
-        run: pnpm --filter @rocketflare/web exec wrangler deploy -c wrangler.staging.toml --var "RELEASE_VERSION:${{ steps.version.outputs.version }}" --var "DEPLOYMENT_ID:${{ github.run_id }}-${{ github.run_attempt }}"
+        run: pnpm --filter @rocketflare/web exec wrangler deploy -c dist/api/wrangler.json --var "RELEASE_VERSION:${{ steps.version.outputs.version }}" --var "DEPLOYMENT_ID:${{ github.run_id }}-${{ github.run_attempt }}"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -456,13 +459,13 @@ jobs:
         if: vars.DEPLOYER_URL != ''
         run: node packages/kit-tools/bin/deployer.mjs start
 
-      - name: Build UI
+      - name: Build
         if: vars.DEPLOYER_URL == '' || steps.bundle.outputs.source != 'bundle'
-        run: pnpm --filter @rocketflare/web build:ui
+        run: pnpm --filter @rocketflare/web build
 
       - name: Build the Worker (dry run, no credentials)
         if: vars.DEPLOYER_URL != '' && steps.bundle.outputs.source != 'bundle'
-        run: pnpm --filter @rocketflare/web exec wrangler deploy --dry-run --outdir dist/deploy
+        run: pnpm --filter @rocketflare/web exec wrangler deploy --dry-run --outdir dist/deploy -c dist/api/wrangler.json
 
       # `DEPLOYER_SOURCE=bundle` tells the deployer these are staging's bytes, so it may refuse a
       # digest that differs from the staging deploy's (with a 409); `build` is only warned about.
@@ -485,7 +488,7 @@ jobs:
 
       - name: Deploy with wrangler (no deployer)
         if: vars.DEPLOYER_URL == ''
-        run: pnpm --filter @rocketflare/web exec wrangler deploy --var "RELEASE_VERSION:${{ steps.version.outputs.version }}" --var "DEPLOYMENT_ID:${{ github.run_id }}-${{ github.run_attempt }}"
+        run: pnpm --filter @rocketflare/web exec wrangler deploy -c dist/api/wrangler.json --var "RELEASE_VERSION:${{ steps.version.outputs.version }}" --var "DEPLOYMENT_ID:${{ github.run_id }}-${{ github.run_attempt }}"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

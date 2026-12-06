@@ -52,7 +52,7 @@ this order — the first three break agents, the rest cost them:
    `CLAUDE.md`, never a second copy.
 2. **It is true.** Every `✖`; each `!` path you judge stale; commands are runnable *from where the
    file says to run them* — an `apps/web` script written as a bare root command fails from the
-   root (write `pnpm web build:api`). A doc describing a gate, test or file that does not exist is the worst kind:
+   root (write `pnpm web build:staging`). A doc describing a gate, test or file that does not exist is the worst kind:
    the agent trusts a check that never runs.
 3. **It agrees with itself.** The same fact in two places (root vs nested vs rule vs skill vs
    `docs/CONCEPTS.md`) says the same thing; where it does not, the code decides which is right,

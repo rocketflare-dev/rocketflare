@@ -6,13 +6,13 @@ import {
   PACKAGE_SCOPE,
   UI_PACKAGES,
 } from '@rocketflare/kit-tools/repository/source-roots'
+import { devWatchIgnored } from '@rocketflare/kit-tools/setup/dev-worker'
 import { describe, expect, it } from 'vitest'
-import { uiWatchIgnored } from '../../vite.config'
 
 /**
  * A UI folder outside `src/ui` must be both SCANNED by Tailwind (`@source` in `ui/index.css`, or
  * a class used only there is never generated and the page renders unstyled) and WATCHED by Vite
- * (`server.watch.ignored`, or editing it never hot-reloads). Plugins keep their UI under
+ * (`server.watch.ignored`, `devWatchIgnored`, or editing it never hot-reloads). Plugins keep their UI under
  * `src/plugins/<id>/ui/`, the app's domains under `src/<domain>/ui/` — any domain, including
  * one added after this test was written, with no edit to either file.
  *
@@ -105,12 +105,11 @@ describe('Tailwind scans every UI folder outside src/ui', () => {
   })
 })
 
-describe('Vite watches every UI folder outside src/ui', () => {
-  const watched = (file: string) => !uiWatchIgnored(path.join(WEB, file))
+describe('Vite watches the UI and the Worker, and nothing neither reads', () => {
+  const ignored = devWatchIgnored({ webDir: WEB })
+  const watched = (file: string) => !ignored(path.join(WEB, file))
 
   it('watches every file in a domain or plugin ui/ folder, and Vite root', () => {
-    // Vite adds a file outside its root (src/ui) to the watcher when it serves it, one file at a
-    // time, and keeps it only if this predicate lets it through.
     expect(uiFiles().filter(f => !watched(f))).toEqual([])
     expect(watched('src/ui')).toBe(true)
   })
@@ -124,14 +123,22 @@ describe('Vite watches every UI folder outside src/ui', () => {
     }
   })
 
-  it('leaves the Worker side to wrangler dev', () => {
-    // node_modules is Vite's own business; src/plugins/** is watched whole, as it was before.
-    const serverSide = SERVER_SIDE.filter(f => !/^(node_modules|src\/plugins)/.test(f))
+  it("watches the Worker's sources too: it runs inside the same server", () => {
+    const serverSide = SERVER_SIDE.filter(f => !f.startsWith('node_modules'))
+    for (const f of [...serverSide, 'src/app.ts', 'src/api/routes', 'wrangler.toml']) {
+      expect(watched(f), f).toBe(true)
+    }
+    // A package's file is outside apps/web: never skipped.
+    expect(ignored(path.join(WEB, '../../packages/kit-core/src/x.ts'))).toBe(false)
+  })
+
+  it('skips the build output, local state, migrations, tests and docs', () => {
     for (const f of [
-      ...serverSide,
-      'src/app.ts',
-      'src/api/routes',
+      'dist/ui/index.html',
+      'dist/api/worker.js',
+      '.wrangler/state/v3/x',
       'migrations/0001_init.sql',
+      'tests/api/x.test.ts',
       'docs/x.md',
     ]) {
       expect(watched(f), f).toBe(false)

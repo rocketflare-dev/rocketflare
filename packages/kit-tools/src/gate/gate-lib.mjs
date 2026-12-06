@@ -41,7 +41,7 @@ export const GATE_STEPS = Object.freeze([
   },
   // packages/kit-tools/bin/test.mjs: the target, the database and the conformance pass (lib/test-plan.mjs).
   { id: 'test', command: ['pnpm', 'test'], display: 'pnpm test', database: true },
-  // web: vite build + a dry-run `wrangler deploy` (what catches a Node-only import); cli: tsc.
+  // web: vite build (the UI and the Worker) + a dry-run `wrangler deploy -c dist/api/wrangler.json`; cli: tsc.
   { id: 'build', command: ['pnpm', 'build'], display: 'pnpm -r build', database: false },
 ])
 
