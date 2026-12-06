@@ -186,7 +186,8 @@ export const SUITES = {
   'kit-only': ['kit-only', 'kit-only-ui'],
 }
 
-function vitest(projects, extra = []) {
+/** `vitest run` over `projects` in apps/web, with `.env.test` loaded; `extra` are files or filters. */
+export function vitest(projects, extra = []) {
   return [
     'pnpm',
     'exec',
@@ -245,12 +246,14 @@ export function planTests(env, tree) {
       label: `web: api (shared registry) under ${suiteDriver}`,
       cwd: WEB_DIR,
       command: vitest(['api']),
+      projects: ['api'],
       env: suiteEnv,
     },
     {
       label: `web: ${isolated.join(', ')} under ${suiteDriver}`,
       cwd: WEB_DIR,
       command: vitest(isolated),
+      projects: isolated,
       env: suiteEnv,
     },
   ]
@@ -260,6 +263,7 @@ export function planTests(env, tree) {
       label: `web: driver conformance under ${otherDriver}`,
       cwd: WEB_DIR,
       command: vitest(['driver']),
+      projects: ['driver'],
       env: driverEnv(target, otherDriver, tree.proxy),
     })
   } else {
@@ -303,6 +307,7 @@ export function planSuites(env, { suites, files, kitOnly, proxy }) {
         label: `web: ${projects.join(', ')} under ${suiteDriver}`,
         cwd: WEB_DIR,
         command: vitest(projects, files),
+        projects,
         env: driverEnv(target, suiteDriver, proxy),
       },
     ],
@@ -340,6 +345,7 @@ export function planSelectedTests(env, selection) {
       label: `web: api, ${files('api').length} file(s) under ${suiteDriver}`,
       cwd: WEB_DIR,
       command: vitest(['api'], files('api')),
+      projects: ['api'],
       env: suiteEnv,
     })
   }
@@ -350,6 +356,7 @@ export function planSelectedTests(env, selection) {
       label: `web: ${isolated.join(', ')}, ${chosen.length} file(s) under ${suiteDriver}`,
       cwd: WEB_DIR,
       command: vitest(isolated, chosen),
+      projects: isolated,
       env: suiteEnv,
     })
   }
@@ -359,6 +366,7 @@ export function planSelectedTests(env, selection) {
       label: `web: driver conformance under ${otherDriver}`,
       cwd: WEB_DIR,
       command: vitest(['driver'], files('driver')),
+      projects: ['driver'],
       env: driverEnv(target, otherDriver, selection.proxy),
     })
   } else if (files('driver').length) {

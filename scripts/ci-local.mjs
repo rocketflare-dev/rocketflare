@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * `pnpm ci:local [job…] [--list] [--jobs <n>] [--keep] [--base <ref>] [--clean]` — run every job
+ * `pnpm ci:local [job…] [--failed] [--list] [--jobs <n>] [--keep] [--base <ref>] [--no-wait] [--clean]` — run every job
  * a kit pull request runs in CI (ci.yml's gate and kit.yml's jobs), here, before the push.
  * Kit-only: the renamed, examples-removed and ejected copies and the CI plugins are the kit
  * repository's concerns, so the rename deletes this file (`kitOnly`).
@@ -17,6 +17,13 @@
  *   --keep      keep the worktrees, their containers and databases (`--clean` removes them)
  *   --base <r>  the porting-note check's base (default: the merge base with origin/main)
  *   --clean     remove what earlier `--keep` runs left, and exit
+ *   --failed    re-run only the jobs that failed last time (`.test-results/ci-local.json`): a job
+ *               whose gate failed in its tests alone runs its setup, then `pnpm gate --failed test
+ *               build` over the failed test files `pnpm test` recorded in it; any other runs whole
+ *   --no-wait   fail at once when another run holds the test servers' lock, instead of waiting
+ *
+ * The whole run holds the machine-wide test-server lock (`packages/kit-tools/src/gate/internal/test-lock.mjs`), so
+ * another checkout's `pnpm test` or `ci:local` waits for it; its own jobs inherit it.
  *
  * Never touches a container, database or port it did not create: other checkouts' test servers on
  * :5433/:4433 are reused as `pnpm test` reuses them, and only containers whose compose working
@@ -40,7 +47,9 @@ import {
 import { availableParallelism, tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { acquireTestLock, lockFile } from '../packages/kit-tools/src/gate/internal/test-lock.mjs'
 import { COMPOSE_FILE, testPorts } from '../packages/kit-tools/src/gate/internal/test-plan.mjs'
+import { RECORD_FILE } from '../packages/kit-tools/src/gate/internal/test-record.mjs'
 import {
   COMMENT_PREFIX,
   checkoutComment,
@@ -48,11 +57,17 @@ import {
   checkoutPath,
 } from '../packages/kit-tools/src/gate/test-db.mjs'
 import {
+  CI_RECORD_FILE,
   failingLines,
   formatDuration,
+  gateFailedSteps,
   jobCondition,
   materializeStep,
+  mergeCiRecord,
+  planRerun,
   planWorkflows,
+  rerunSteps,
+  runsGate,
   selectJobs,
 } from './lib/ci-local.mjs'
 
@@ -65,7 +80,9 @@ const WORKFLOWS_DIR = path.join(ROOT, '.github/workflows')
  * and remote Docker contexts can see it.
  */
 const SCRATCH_BASE = path.join(path.dirname(ROOT), 'rf-ci-local')
-const USAGE = 'usage: pnpm ci:local [job…] [--list] [--jobs <n>] [--keep] [--base <ref>] [--clean]'
+const USAGE =
+  'usage: pnpm ci:local [job…] [--failed] [--list] [--jobs <n>] [--keep] [--base <ref>] [--no-wait] [--clean]'
+const CI_RECORD_PATH = path.join(ROOT, CI_RECORD_FILE)
 
 function die(message, code = 2) {
   console.error(`✖ ci:local: ${message}`)
@@ -73,12 +90,23 @@ function die(message, code = 2) {
 }
 
 function parseArgs(argv) {
-  const opts = { jobs: [], list: false, parallel: 2, keep: false, base: null, clean: false }
+  const opts = {
+    jobs: [],
+    list: false,
+    parallel: 2,
+    keep: false,
+    base: null,
+    clean: false,
+    failed: false,
+    wait: true,
+  }
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]
     if (a === '--list') opts.list = true
     else if (a === '--keep') opts.keep = true
     else if (a === '--clean') opts.clean = true
+    else if (a === '--failed') opts.failed = true
+    else if (a === '--no-wait') opts.wait = false
     else if (a === '--jobs') opts.parallel = Number(argv[++i])
     else if (a.startsWith('--jobs=')) opts.parallel = Number(a.slice(7))
     else if (a === '--base') opts.base = argv[++i]
@@ -91,6 +119,8 @@ function parseArgs(argv) {
   }
   if (!Number.isInteger(opts.parallel) || opts.parallel < 1) die(`--jobs needs a number ≥ 1`)
   if (opts.base === undefined) die('--base needs a ref')
+  if (opts.failed && opts.jobs.length)
+    die('--failed takes no job ids: it re-runs what failed last time')
   return opts
 }
 
@@ -297,6 +327,15 @@ function removeContainersUnder(prefix) {
 // ---------------------------------------------------------------------------------------------
 // One job
 
+/** A JSON file's value, or null when it is missing or unreadable. */
+function readJson(file) {
+  try {
+    return JSON.parse(readFileSync(file, 'utf8'))
+  } catch {
+    return null
+  }
+}
+
 /** Variables of this shell a CI runner does not have: pnpm's own, and the user's database and test settings. */
 const LEAKS =
   /^(npm_|PNPM_|INIT_CWD$|NODE_ENV$|VITEST|DATABASE_|APP_DATABASE_URL$|TEST_|NEON_|GITHUB_|RUNNER_)/
@@ -371,7 +410,16 @@ async function runJob(job, run) {
   const logFd = openSync(logFile, 'a')
   const log = text => writeFileSync(logFd, `${text}\n`)
   const say = text => console.log(`[${job.id}] ${text}`)
-  const result = { job, log: logFile, status: 'passed', failedStep: null, lines: [], dir }
+  const result = {
+    job,
+    log: logFile,
+    status: 'passed',
+    failedStep: null,
+    gateFailed: null,
+    testRecord: null,
+    lines: [],
+    dir,
+  }
   try {
     say('worktree')
     const add = spawnSync('git', ['worktree', 'add', '--detach', dir, run.sha], {
@@ -414,6 +462,13 @@ async function runJob(job, run) {
       }
       const { script, env, applied } = materializeStep(step, ctx)
       for (const name of ctx.databases) ensureDatabase(run.pg, name, result.realPath)
+      if (step.seedRecord && job.rerun?.testRecord) {
+        // `pnpm gate --failed` reads what the last run's `pnpm test` recorded in this job.
+        const record = path.join(dir, RECORD_FILE)
+        mkdirSync(path.dirname(record), { recursive: true })
+        writeFileSync(record, `${JSON.stringify(job.rerun.testRecord, null, 2)}\n`)
+        log(`· ci:local --failed: ${RECORD_FILE} from the last run`)
+      }
       say(`▶ ${step.label}`)
       log(`\n▶ ${step.label}${applied.length ? `   (ci:local: ${applied.join(', ')})` : ''}`)
       const offset = statSync(logFile).size
@@ -432,6 +487,10 @@ async function runJob(job, run) {
         // `offset` counts bytes: slice the bytes, then decode (the log is full of multi-byte marks).
         const text = readFileSync(logFile).subarray(offset).toString('utf8')
         result.lines = failingLines(text)
+        if (runsGate(step)) {
+          result.gateFailed = gateFailedSteps(text)
+          result.testRecord = readJson(path.join(dir, RECORD_FILE))
+        }
         break
       }
     }
@@ -537,6 +596,50 @@ function printSummary(results, totalMs) {
   console.log(`\ntotal ${formatDuration(totalMs)}`)
 }
 
+/** `--failed`: the jobs the last run left failing, each as it re-runs; exits when there are none. */
+function failedJobs(plan) {
+  const rerun = planRerun(readJson(CI_RECORD_PATH), plan.runnable)
+  if ('error' in rerun) return rerun
+  const record = readJson(CI_RECORD_PATH)
+  const head = capture('git', ['rev-parse', 'HEAD'])
+  console.log(
+    `· --failed: the run of ${record.recordedAt} on HEAD ${String(record.head).slice(0, 9)}` +
+      (head && head !== record.head ? ` (HEAD is now ${head.slice(0, 9)})` : '')
+  )
+  if (rerun.passed.length)
+    console.log(`· --failed: passed last time, not re-run: ${rerun.passed.join(', ')}`)
+  if (!rerun.reruns.length) {
+    console.log('✔ ci:local --failed: no job failed in the last run — nothing to re-run')
+    process.exit(0)
+  }
+  for (const r of rerun.reruns) console.log(`· --failed: re-running ${r.job.id} — ${r.reason}`)
+  return {
+    jobs: rerun.reruns.map(r => ({
+      ...r.job,
+      steps: r.mode === 'tests' ? rerunSteps(r.job) : r.job.steps,
+      rerun: r,
+    })),
+  }
+}
+
+/** Each job's result into the checkout's record, for the next `--failed`. */
+function writeCiRecord(results, tree) {
+  const record = mergeCiRecord(
+    readJson(CI_RECORD_PATH),
+    results.map(r => ({
+      id: r.job.id,
+      status: r.status,
+      failedStep: r.failedStep,
+      gateFailed: r.gateFailed,
+      testRecord: r.testRecord,
+      log: r.log,
+    })),
+    { head: capture('git', ['rev-parse', 'HEAD']) ?? '', tree }
+  )
+  mkdirSync(path.dirname(CI_RECORD_PATH), { recursive: true })
+  writeFileSync(CI_RECORD_PATH, `${JSON.stringify(record, null, 2)}\n`)
+}
+
 async function main() {
   const opts = parseArgs(process.argv.slice(2))
   if (Number(process.versions.node.split('.')[0]) < 26) {
@@ -548,8 +651,10 @@ async function main() {
   if (opts.clean) return cleanAll()
   const plan = readPlan()
   if (opts.list) return printList(plan)
-  const chosen = selectJobs(plan.runnable, opts.jobs)
-  if ('error' in chosen) die(`${chosen.error}; \`pnpm ci:local --list\` names them`)
+  const chosen = opts.failed ? failedJobs(plan) : selectJobs(plan.runnable, opts.jobs)
+  if ('error' in chosen) {
+    die(opts.failed ? chosen.error : `${chosen.error}; \`pnpm ci:local --list\` names them`)
+  }
 
   const runId = `${new Date().toISOString().replace(/[-:]/g, '').replace(/\..*$/, '')}-${process.pid}`
   const scratch = path.join(SCRATCH_BASE, runId)
@@ -562,6 +667,14 @@ async function main() {
   const tsv = capture('node', ['scripts/default-plugins.mjs', '--ci', '--tsv'])
   if (tsv === null) die('`node scripts/default-plugins.mjs --ci --tsv` failed')
   const ciPluginCount = tsv.split('\n').filter(Boolean).length
+  // One heavy run at a time on the shared test servers; this run's jobs inherit the lock.
+  const lock = await acquireTestLock({
+    file: lockFile(PORTS.postgres),
+    checkout: ROOT,
+    command: `pnpm ci:local ${process.argv.slice(2).join(' ')}`.trim(),
+    wait: opts.wait,
+  })
+  if ('error' in lock) die(lock.error, 1)
   const { pg, started } = ensureTestServers()
   const run = {
     sha,
@@ -599,6 +712,7 @@ async function main() {
   const t0 = Date.now()
   const results = await pool(chosen.jobs, opts.parallel, job => runJob(job, run))
   printSummary(results, Date.now() - t0)
+  writeCiRecord(results, sha)
 
   if (!opts.keep) {
     rmSync(scratch, { recursive: true, force: true })

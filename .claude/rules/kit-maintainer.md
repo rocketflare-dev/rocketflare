@@ -25,7 +25,9 @@ A new directory's guidance is a `KIT.md` plus a copy of a stub beside it.
 copies and the CI plugins too), read from the workflows: run it before the first push of a pull
 request touching `packages/kit-*`, a plugin entry, the rename or `.github/workflows/`. A new CI
 step it cannot map fails `tests/kit-only/ci-local.test.ts`: map it in `scripts/lib/ci-local.mjs`
-(`CONTRIBUTING.md`, "Every CI job, locally").
+(`CONTRIBUTING.md`, "Every CI job, locally"). After a failure, fix it and run
+`pnpm ci:local --failed` (only the failed jobs, and in each only its failed test files), then
+the whole run once before the push.
 
 ## Thin pages
 

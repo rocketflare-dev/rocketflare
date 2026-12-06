@@ -14,14 +14,24 @@
  * `--changed=<base>` (what `pnpm gate --changed` runs) narrows the run to the tests the change
  * reaches: vitest's import graph, plus every test that reads the repository through the
  * filesystem (`lib/gate-changed.mjs`).
+ *
+ * `--failed` re-runs what the last full run left failing: each web step narrowed to its failed
+ * files, a step that failed outside any file or never ran whole (`src/gate/internal/test-record.mjs`).
+ * A full run and a `--failed` run replace the record (`.test-results/last-failed.json`); the inner
+ * loop and `--changed` leave it alone.
+ *
+ * A run that uses the shared test servers takes the machine-wide lock first
+ * (`src/gate/internal/test-lock.mjs`): a second checkout's run waits, naming the holder.
+ * `--no-wait` fails instead; `RF_TEST_LOCK=off` skips the lock.
  */
 import { spawn, spawnSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { planChanged, selectTests } from '../src/gate/gate-changed.mjs'
 import { changedFiles, fsHelpers, workspacePackages } from '../src/gate/gate-changed-git.mjs'
+import { acquireTestLock, lockFile } from '../src/gate/internal/test-lock.mjs'
 import {
   COMPOSE_FILE,
   envTestDatabasePort,
@@ -35,6 +45,13 @@ import {
   testPorts,
   WEB_DIR,
 } from '../src/gate/internal/test-plan.mjs'
+import {
+  buildRecord,
+  failedFilesOf,
+  planFailed,
+  RECORD_FILE,
+  withResultsReporter,
+} from '../src/gate/internal/test-record.mjs'
 import { applyCheckoutDatabase } from '../src/gate/test-db.mjs'
 import { testTiers, tiersLine } from '../src/gate/test-tiers.mjs'
 
@@ -56,6 +73,8 @@ function run(command, { cwd = ROOT, env = {}, quiet = false } = {}) {
     env: { ...process.env, ...env },
     stdio: quiet ? 'ignore' : 'inherit',
   })
+  // Interrupted (Ctrl-C reaches the child too): 130, which the record treats as no result.
+  if (result.signal) return 130
   return result.status ?? 1
 }
 
@@ -169,17 +188,45 @@ async function changedPlan(base) {
 
 const argv = process.argv.slice(2)
 const changedArg = argv.find(a => a.startsWith('--changed='))
+const failedMode = argv.includes('--failed')
+const noWait = argv.includes('--no-wait')
+
 const kitOnly = existsSync(path.join(ROOT, WEB_DIR, 'tests/kit-only'))
 // Paths arrive relative to the caller (`pnpm web test:api tests/api/x.test.ts` runs in apps/web,
 // `pnpm test api apps/web/tests/api/x.test.ts` at the root); vitest runs in apps/web, so an
 // existing path is handed over absolute. Anything else is a vitest name filter, passed as given.
 const callerDir = process.env.INIT_CWD ?? process.cwd()
-const positional = argv.filter(a => !a.startsWith('--changed'))
+const OWN_FLAGS = new Set(['--failed', '--no-wait'])
+const positional = argv.filter(a => !a.startsWith('--changed') && !OWN_FLAGS.has(a))
+if (failedMode && (positional.length || changedArg)) {
+  fail('--failed takes no suite, file or --changed: it re-runs what the last run recorded')
+}
+const RECORD_PATH = path.join(ROOT, RECORD_FILE)
+
+/** `pnpm test --failed`: the plan from the record, or an exit when there is nothing to run. */
+function failedPlan() {
+  let record = null
+  if (existsSync(RECORD_PATH)) {
+    try {
+      record = JSON.parse(readFileSync(RECORD_PATH, 'utf8'))
+    } catch {
+      record = { version: 0 }
+    }
+  }
+  const p = planFailed(process.env, record, { root: ROOT })
+  if ('nothing' in p) {
+    console.log(`✔ pnpm test --failed: ${p.nothing} — nothing to run`)
+    process.exit(0)
+  }
+  return p
+}
+
 const suites = positional.filter(a => a in SUITES)
 const files = positional
   .filter(a => !(a in SUITES) && a !== 'web')
   .map(a => (existsSync(path.resolve(callerDir, a)) ? path.resolve(callerDir, a) : a))
 const plan =
+  (failedMode && failedPlan()) ||
   (changedArg && (await changedPlan(changedArg.slice('--changed='.length)))) ||
   (positional.length === 1 && positional[0] === 'web'
     ? planTests(process.env, { kitOnly, webOnly: true, proxy: PROXY })
@@ -187,6 +234,10 @@ const plan =
       ? planSuites(process.env, { suites, files, kitOnly, proxy: PROXY })
       : planTests(process.env, { kitOnly, proxy: PROXY }))
 if ('error' in plan) fail(plan.error)
+/** A full run and a `--failed` run replace the record; the inner loop and `--changed` do not. */
+const recording =
+  failedMode ||
+  (!changedArg && (positional.length === 0 || (positional.length === 1 && positional[0] === 'web')))
 
 console.log(plan.banner)
 // Which kit packages' tests the projects collect (every one in the kit; in an app, the ones
@@ -203,6 +254,23 @@ if (plan.target === 'local') {
     { envTestText: ENV_TEST_TEXT }
   )
   if (chosen) console.log(`· test database: ${chosen.name} (this checkout's, ${chosen.path})`)
+}
+
+// One heavy run at a time on the shared test servers (`src/gate/internal/test-lock.mjs`): a run
+// that starts them, or a whole suite on them; a run narrowed to files is light and does not wait.
+const suiteRun =
+  !failedMode &&
+  !changedArg &&
+  positional.length > 0 &&
+  !(positional.length === 1 && positional[0] === 'web')
+if (plan.target === 'local' && (plan.compose || (suiteRun && files.length === 0))) {
+  const lock = await acquireTestLock({
+    file: lockFile(PORTS.postgres),
+    checkout: ROOT,
+    command: `pnpm test ${argv.join(' ')}`.trim(),
+    wait: !noWait,
+  })
+  if ('error' in lock) fail(lock.error)
 }
 
 if (plan.compose) {
@@ -252,14 +320,62 @@ function explainProxy(sinceSeconds) {
   for (const line of lines) console.error(`  ${line}`)
 }
 
-for (const step of plan.steps) {
+const resultsDir = mkdtempSync(path.join(tmpdir(), 'rf-test-results-'))
+/** @type {import('../src/gate/internal/test-record.mjs').StepResult[]} */
+const results = []
+let failedStep = null
+for (const [i, step] of plan.steps.entries()) {
+  if (failedStep) {
+    results.push({ status: 'not-run' })
+    continue
+  }
   console.log(`\n▶ ${step.label}`)
   const started = Math.floor(Date.now() / 1000)
-  const status = run(step.command, { cwd: path.join(ROOT, step.cwd), env: step.env })
-  if (status !== 0) {
-    if (plan.target === 'local' && step.env.DATABASE_DRIVER === 'neon') explainProxy(started)
-    fail(`${step.label} failed`)
+  const report = path.join(resultsDir, `step-${i}.json`)
+  const command =
+    recording && step.projects
+      ? withResultsReporter(step.command, report, {
+          githubActions: process.env.GITHUB_ACTIONS === 'true',
+        })
+      : step.command
+  const status = run(command, { cwd: path.join(ROOT, step.cwd), env: step.env })
+  if (status === 130) {
+    rmSync(resultsDir, { recursive: true, force: true })
+    fail(`${step.label} was interrupted (the record of the last run is unchanged)`)
+  }
+  if (status === 0) {
+    results.push({ status: 'passed' })
+    continue
+  }
+  let files = []
+  try {
+    files = failedFilesOf(JSON.parse(readFileSync(report, 'utf8')), ROOT)
+  } catch {}
+  results.push({ status: 'failed', files })
+  if (plan.target === 'local' && step.env.DATABASE_DRIVER === 'neon') explainProxy(started)
+  failedStep = step.label
+}
+rmSync(resultsDir, { recursive: true, force: true })
+if (recording) {
+  const record = buildRecord({
+    plan,
+    results,
+    testKitPackages: process.env.TEST_KIT_PACKAGES ?? null,
+  })
+  mkdirSync(path.dirname(RECORD_PATH), { recursive: true })
+  writeFileSync(RECORD_PATH, `${JSON.stringify(record, null, 2)}\n`)
+  if (record.steps.length) {
+    const n = record.steps.reduce((sum, s) => sum + s.files.length, 0)
+    console.log(
+      `\n· recorded ${n} failed file(s) in ${record.steps.length} step(s) (${RECORD_FILE}): ` +
+        '`pnpm test --failed` re-runs only them'
+    )
+    for (const s of record.steps) {
+      for (const f of s.files) console.log(`  ${f}`)
+      if (!s.files.length) console.log(`  ${s.label} (whole)`)
+    }
   }
 }
+if (failedStep) fail(`${failedStep} failed`)
 for (const note of plan.notes) console.log(`\n· ${note}`)
 console.log(`\n✔ pnpm test: ${plan.steps.length} step(s) passed (${plan.target})`)

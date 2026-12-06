@@ -11,6 +11,7 @@
  *
  * Pure: no git, Docker or process. The CLI supplies the context (`JobContext`) per job.
  */
+import { GATE_STEPS } from '../../packages/kit-tools/src/gate/gate-lib.mjs'
 import { parseYaml } from '../../packages/kit-tools/src/repository/yaml-lite.mjs'
 
 /** The workflows a pull request runs are the ones with a `pull_request` trigger. */
@@ -335,4 +336,114 @@ export function failingLines(output, max = 6) {
 export function formatDuration(ms) {
   const s = Math.round(ms / 1000)
   return s >= 60 ? `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, '0')}s` : `${s}s`
+}
+
+// ---------------------------------------------------------------------------------------------
+// `--failed`: the record of the last run, and what a re-run runs
+
+/** Where `pnpm ci:local` keeps the last run's result per job, relative to the checkout (ignored). */
+export const CI_RECORD_FILE = '.test-results/ci-local.json'
+
+/** A step that runs the gate as its last command (`pnpm gate`, `TEST_KIT_PACKAGES=all pnpm gate`). */
+const GATE_RUN = /\bpnpm gate\s*$/
+
+/** The gate's steps, in order (`packages/kit-tools/src/gate/gate-lib.mjs`). */
+const GATE_ORDER = GATE_STEPS.map(s => s.id)
+
+/** Whether a planned step runs the gate. */
+export function runsGate(step) {
+  return step?.kind === 'run' && GATE_RUN.test(String(step.run ?? '').trim())
+}
+
+/** The gate steps a gate's output says failed (`✖ pnpm gate failed: test`), or null. */
+export function gateFailedSteps(output) {
+  const all = [...String(output ?? '').matchAll(/✖ pnpm gate failed: ([a-z, ]+)/g)]
+  if (!all.length) return null
+  return all
+    .at(-1)[1]
+    .split(',')
+    .map(s => s.trim())
+    .filter(Boolean)
+}
+
+/**
+ * The record after a run: the previous one with each job this run ran replaced.
+ * @param {{ jobs?: Record<string, unknown> } | null} previous
+ * @param {{ id: string, status: string, failedStep: string | null, gateFailed: string[] | null, testRecord: unknown, log: string }[]} results
+ * @param {{ head: string, tree: string, at?: string }} meta
+ */
+export function mergeCiRecord(previous, results, { head, tree, at = new Date().toISOString() }) {
+  const jobs = { ...(previous?.jobs ?? {}) }
+  for (const r of results) {
+    jobs[r.id] = {
+      status: r.status,
+      failedStep: r.failedStep,
+      gateFailed: r.gateFailed,
+      testRecord: r.testRecord,
+      log: r.log,
+      recordedAt: at,
+    }
+  }
+  return { version: 1, recordedAt: at, head, tree, jobs }
+}
+
+/**
+ * What `pnpm ci:local --failed` re-runs: each job that failed last time, either `tests` (its
+ * gate failed in the test step alone and `pnpm test` left a record: the job's setup, then
+ * `pnpm gate --failed test build` over that record) or `whole` (it failed anywhere else).
+ * @param {{ jobs?: Record<string, { status: string, failedStep: string | null, gateFailed: string[] | null, testRecord: { steps?: { files: string[] }[] } | null }> } | null} record
+ * @param {import('./ci-local.mjs').PlannedJob[]} runnable
+ */
+export function planRerun(record, runnable) {
+  if (!record?.jobs) {
+    return { error: `no recorded run in ${CI_RECORD_FILE}: run \`pnpm ci:local\` first` }
+  }
+  const reruns = []
+  const passed = []
+  for (const job of runnable) {
+    const entry = record.jobs[job.id]
+    if (!entry) continue
+    if (entry.status === 'passed' || entry.status === 'skipped') {
+      passed.push(job.id)
+      continue
+    }
+    const step = job.steps.find(s => s.label === entry.failedStep)
+    const testSteps = entry.testRecord?.steps ?? []
+    const onlyTests = entry.gateFailed?.length === 1 && entry.gateFailed[0] === 'test'
+    if (runsGate(step) && onlyTests && testSteps.length > 0) {
+      const files = testSteps.reduce((n, s) => n + s.files.length, 0)
+      const whole = testSteps.filter(s => s.files.length === 0).length
+      reruns.push({
+        job,
+        mode: 'tests',
+        reason: `its tests: ${files} failed file(s)${whole ? `, ${whole} whole step(s)` : ''}, after its setup`,
+        testRecord: entry.testRecord,
+      })
+    } else {
+      const where = entry.failedStep
+        ? `failed at "${entry.failedStep}"${entry.gateFailed ? ` (gate: ${entry.gateFailed.join(', ')})` : ''}`
+        : 'failed before its steps'
+      reruns.push({ job, mode: 'whole', reason: `whole: ${where}`, testRecord: null })
+    }
+  }
+  return { reruns, passed }
+}
+
+/**
+ * A job's steps for a `tests` re-run: the same steps, the gate step running
+ * `pnpm gate --failed` from the test step on (lint and typecheck passed last time), and marked
+ * `seedRecord` so the runner first puts the job's test record in its worktree.
+ * @param {import('./ci-local.mjs').PlannedJob} job
+ */
+export function rerunSteps(job) {
+  const from = GATE_ORDER.slice(GATE_ORDER.indexOf('test')).join(' ')
+  return job.steps.map(s =>
+    runsGate(s)
+      ? {
+          ...s,
+          run: String(s.run).replace(GATE_RUN, `pnpm gate --failed ${from}`),
+          seedRecord: true,
+        }
+      : s
+  )
 }

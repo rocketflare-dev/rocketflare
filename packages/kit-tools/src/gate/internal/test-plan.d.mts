@@ -29,6 +29,12 @@ export interface TestStep {
   /** Relative to the repository root. */
   cwd: string
   command: string[]
+  /** The vitest projects a web step runs (absent for a step that is not one `vitest run`). */
+  projects?: string[]
+  /** `--failed`: the label the record keeps, without what the re-run says about it. */
+  baseLabel?: string
+  /** `--failed`: the repo-relative files a step was narrowed to. */
+  selected?: string[]
   env: Record<string, string>
 }
 
@@ -41,6 +47,9 @@ export interface TestPlan {
   steps: TestStep[]
   notes: string[]
 }
+
+/** `vitest run` over `projects` in apps/web with `.env.test` loaded; `extra` are files or filters. */
+export function vitest(projects: string[], extra?: string[]): string[]
 
 export const SUITES: Record<'api' | 'ui' | 'config' | 'driver' | 'kit-only', string[]>
 

@@ -62,7 +62,7 @@ export function gateSteps({ kitRepository = false } = {}) {
   )
 }
 
-export const GATE_USAGE = `usage: pnpm gate [step…] [--skip <step>]… [--keep-going] [--changed[=<ref>]] | --list [--json]
+export const GATE_USAGE = `usage: pnpm gate [step…] [--skip <step>]… [--keep-going] [--changed[=<ref>] | --failed] | --list [--json]
 
   pnpm gate                 every step, in order, stopping at the first failure
   pnpm gate test build      just those steps (still in gate order)
@@ -71,6 +71,8 @@ export const GATE_USAGE = `usage: pnpm gate [step…] [--skip <step>]… [--keep
   pnpm gate --changed       only what the branch changed (since the merge base with origin/main,
                             plus uncommitted files) — for local commits; the full gate runs
                             before a push. --changed=<ref> names the base
+  pnpm gate --failed        every step, the test step only over what the last \`pnpm test\` left
+                            failing (\`pnpm test --failed\`); the full gate runs before a push
   pnpm gate --list [--json] the steps; --json is the contract a step-by-step runner reads
 
 steps: ${GATE_STEPS.map(s => s.id).join(', ')}`
@@ -104,7 +106,7 @@ export function gateList(tiers, options = {}) {
 
 /**
  * @param {string[]} argv
- * @returns {{ list: boolean, json: boolean, keepGoing: boolean, changed: string | null, steps: string[] } | { error: string } | { help: true }}
+ * @returns {{ list: boolean, json: boolean, keepGoing: boolean, changed: string | null, failed: boolean, steps: string[] } | { error: string } | { help: true }}
  *   `changed`: null for the full gate, '' for `--changed` (the default base), else the named ref
  */
 export function parseGateArgs(argv) {
@@ -114,6 +116,7 @@ export function parseGateArgs(argv) {
   let list = false
   let json = false
   let keepGoing = false
+  let failed = false
   /** @type {string | null} */
   let changed = null
   for (let i = 0; i < argv.length; i++) {
@@ -122,6 +125,7 @@ export function parseGateArgs(argv) {
     if (arg === '--list') list = true
     else if (arg === '--json') json = true
     else if (arg === '--keep-going') keepGoing = true
+    else if (arg === '--failed') failed = true
     else if (arg === '--changed') changed = ''
     else if (arg.startsWith('--changed=')) {
       changed = arg.slice('--changed='.length)
@@ -137,11 +141,12 @@ export function parseGateArgs(argv) {
     else return { error: `unknown step '${arg}' (steps: ${ids.join(', ')})` }
   }
   if (json && !list) return { error: '--json only applies to --list' }
-  if (list && (named.length || skipped.length || keepGoing || changed !== null)) {
-    return { error: '--list takes no steps, --skip, --keep-going or --changed' }
+  if (list && (named.length || skipped.length || keepGoing || changed !== null || failed)) {
+    return { error: '--list takes no steps, --skip, --keep-going, --changed or --failed' }
   }
+  if (failed && changed !== null) return { error: '--failed and --changed do not combine' }
   const wanted = named.length ? named : ids
   const steps = ids.filter(id => wanted.includes(id) && !skipped.includes(id))
   if (!list && steps.length === 0) return { error: 'nothing left to run' }
-  return { list, json, keepGoing, changed, steps }
+  return { list, json, keepGoing, changed, failed, steps }
 }

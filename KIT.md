@@ -95,6 +95,7 @@ pnpm gate [step…] · pnpm gate --list [--json]  # THE gate: verify → lint �
 pnpm gate --changed[=<ref>]  # local commits: each step over what the branch changed; full gate before a push
 pnpm test  # every package; starts the test DB + Neon proxy; suite under postgres, then driver under neon
 pnpm test api|ui|config|driver [file…]  # the inner loop: one suite (shared + isolated projects), DB expected up
+pnpm test --failed · pnpm gate --failed  # re-run only the test files the last full run left failing
 TEST_DATABASE_BRANCH=gate-… pnpm test  # a sandbox gate: no Docker, the whole suite on a Neon gate branch (CONCEPTS §4)
 pnpm dev:db:up --neon|--postgres  # local dev on either driver
 pnpm eval [suite] [--model x] [--compare] · pnpm eval:baseline · pnpm eval:view  # real-model evals (docs/EVALS.md)

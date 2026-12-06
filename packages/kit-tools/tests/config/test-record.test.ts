@@ -1,0 +1,173 @@
+/**
+ * `pnpm test --failed` (`src/gate/internal/test-record.mjs`): a run records the failed files of
+ * each step, and a re-run runs exactly those, in their step's projects and driver; what failed
+ * outside any file, or never ran, re-runs whole.
+ */
+import path from 'node:path'
+import { describe, expect, it } from 'vitest'
+import type { TestPlan } from '../../src/gate/internal/test-plan.d.mts'
+import { planTests, WEB_DIR } from '../../src/gate/internal/test-plan.mjs'
+import {
+  buildRecord,
+  failedFilesOf,
+  isRecord,
+  planFailed,
+  withResultsReporter,
+} from '../../src/gate/internal/test-record.mjs'
+
+const ROOT = '/repo'
+const everything = () => true
+
+function fullPlan(): TestPlan {
+  const p = planTests({}, { kitOnly: false })
+  if ('error' in p) throw new Error(p.error)
+  return p
+}
+
+function rerun(record: unknown, env = {}, exists = everything): TestPlan {
+  const p = planFailed(env, record, { root: ROOT, exists })
+  if ('error' in p || 'nothing' in p) throw new Error(JSON.stringify(p))
+  return p
+}
+
+const projectsOf = (command: string[]) =>
+  command.flatMap((a, i) => (command[i - 1] === '--project' ? [a] : []))
+
+describe('the record', () => {
+  it("adds vitest's json reporter beside the default one (and GitHub's on Actions)", () => {
+    expect(withResultsReporter(['vitest', 'run'], '/tmp/r.json')).toEqual([
+      'vitest',
+      'run',
+      '--reporter=default',
+      '--reporter=json',
+      '--outputFile.json=/tmp/r.json',
+    ])
+    expect(withResultsReporter([], '/x', { githubActions: true })).toContain(
+      '--reporter=github-actions'
+    )
+  })
+
+  it('reads the failed files from the json report, repo-relative', () => {
+    const report = {
+      testResults: [
+        { name: '/repo/apps/web/tests/api/a.test.ts', status: 'failed' },
+        { name: '/repo/apps/web/tests/api/b.test.ts', status: 'passed' },
+        { name: '/repo/packages/kit-core/tests/api/c.test.ts', status: 'failed' },
+      ],
+    }
+    expect(failedFilesOf(report, ROOT)).toEqual([
+      'apps/web/tests/api/a.test.ts',
+      'packages/kit-core/tests/api/c.test.ts',
+    ])
+    expect(failedFilesOf(null, ROOT)).toEqual([])
+  })
+
+  it('keeps the failed and the unreached steps; a passed run records nothing', () => {
+    const plan = fullPlan()
+    const passed = buildRecord({ plan, results: plan.steps.map(() => ({ status: 'passed' })) })
+    expect(isRecord(passed)).toBe(true)
+    expect(passed.steps).toEqual([])
+
+    const r = buildRecord({
+      plan,
+      results: [
+        { status: 'passed' },
+        { status: 'failed', files: ['apps/web/tests/api/a.test.ts'] },
+      ],
+      testKitPackages: 'kit-mcp',
+    })
+    expect(r.testKitPackages).toBe('kit-mcp')
+    expect(r.steps.map(s => [s.status, s.files.length])).toEqual([
+      ['failed', 1],
+      ['not-run', 0],
+      ['not-run', 0],
+    ])
+  })
+})
+
+describe('pnpm test --failed', () => {
+  const plan = fullPlan()
+  const record = buildRecord({
+    plan,
+    results: [
+      { status: 'failed', files: [] }, // the other packages: no file list
+      { status: 'failed', files: ['apps/web/tests/api/a.test.ts'] },
+      { status: 'failed', files: [] }, // crashed outside any file
+      // the driver pass under neon never ran
+    ],
+    testKitPackages: 'all',
+  })
+
+  it('runs each failed file in its own step, projects and driver; the rest whole', () => {
+    const p = rerun(record)
+    expect(p.steps).toHaveLength(4)
+    const [others, api, isolated, driver] = p.steps
+    expect(others.command).toEqual(plan.steps[0].command)
+    expect(api.command).toEqual([
+      ...plan.steps[1].command,
+      path.join(ROOT, 'apps/web/tests/api/a.test.ts'),
+    ])
+    expect(projectsOf(api.command)).toEqual(['api'])
+    expect(api.env.DATABASE_DRIVER).toBe('postgres')
+    expect(isolated.command).toEqual(plan.steps[2].command)
+    expect(isolated.label).toMatch(/whole: it failed outside any test file/)
+    expect(driver.env.DATABASE_DRIVER).toBe('neon')
+    expect(driver.label).toMatch(/whole: the run stopped before it/)
+    expect(p.compose).toBe(true)
+  })
+
+  it('carries the recorded TEST_KIT_PACKAGES unless this run names its own', () => {
+    expect(rerun(record).steps[1].env.TEST_KIT_PACKAGES).toBe('all')
+    expect(rerun(record, { TEST_KIT_PACKAGES: 'kit-mcp' }).steps[1].env.TEST_KIT_PACKAGES).toBe(
+      undefined
+    )
+  })
+
+  it('records a re-run under the original labels, keeping a narrowed step narrowed', () => {
+    const p = rerun(record)
+    const again = buildRecord({
+      plan: p,
+      results: [
+        { status: 'passed' },
+        { status: 'failed', files: [] }, // the narrowed api step crashed: still those files
+        { status: 'passed' },
+        { status: 'passed' },
+      ],
+    })
+    expect(again.steps).toHaveLength(1)
+    expect(again.steps[0].label).toBe(plan.steps[1].label)
+    expect(again.steps[0].files).toEqual(['apps/web/tests/api/a.test.ts'])
+  })
+
+  it('runs nothing when nothing failed, and drops a recorded file that is gone', () => {
+    expect(planFailed({}, { ...record, steps: [] }, { root: ROOT })).toMatchObject({
+      nothing: expect.stringMatching(/nothing failed/),
+    })
+    const onlyApi = { ...record, steps: [record.steps[1]] }
+    expect(planFailed({}, onlyApi, { root: ROOT, exists: () => false })).toMatchObject({
+      nothing: expect.stringMatching(/a\.test\.ts: gone/),
+    })
+  })
+
+  it('refuses with no record, an unreadable one, or another target', () => {
+    expect(planFailed({}, null, { root: ROOT })).toMatchObject({
+      error: expect.stringMatching(/run `pnpm test` first/),
+    })
+    expect(planFailed({}, { version: 0 }, { root: ROOT })).toMatchObject({
+      error: expect.any(String),
+    })
+    const branch = {
+      TEST_DATABASE_BRANCH: 'gate-ab12cd-1',
+      DATABASE_URL: 'postgresql://o:p@ep-x.neon.tech/db',
+    }
+    expect(planFailed(branch, record, { root: ROOT })).toMatchObject({
+      error: expect.stringMatching(/local target/),
+    })
+  })
+
+  it('needs the database only for a web step', () => {
+    const othersOnly = { ...record, steps: [record.steps[0]] }
+    expect(rerun(othersOnly).compose).toBe(false)
+    expect(rerun(othersOnly).steps[0].cwd).not.toBe(WEB_DIR)
+  })
+})

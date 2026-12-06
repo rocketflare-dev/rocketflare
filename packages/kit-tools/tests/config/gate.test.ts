@@ -94,7 +94,12 @@ describe('pnpm gate', () => {
       json: false,
       keepGoing: false,
       changed: null,
+      failed: false,
       steps: ['verify', 'lint', 'typecheck', 'test', 'build'],
+    })
+    expect(parseGateArgs(['--failed', 'test', 'build'])).toMatchObject({
+      failed: true,
+      steps: ['test', 'build'],
     })
     expect(parseGateArgs(['build', 'lint'])).toMatchObject({ steps: ['lint', 'build'] })
     expect(parseGateArgs(['--skip', 'test', '--skip=build'])).toMatchObject({
@@ -115,6 +120,10 @@ describe('pnpm gate', () => {
     expect(parseGateArgs(['test', '--skip', 'test'])).toMatchObject({
       error: 'nothing left to run',
     })
+    expect(parseGateArgs(['--failed', '--changed'])).toMatchObject({
+      error: expect.stringMatching(/do not combine/),
+    })
+    expect(parseGateArgs(['--list', '--failed'])).toMatchObject({ error: expect.any(String) })
     expect(parseGateArgs(['--fast'])).toMatchObject({
       error: expect.stringMatching(/unknown option/),
     })

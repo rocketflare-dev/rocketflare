@@ -64,3 +64,45 @@ export function selectJobs(
 ): { jobs: PlannedJob[] } | { error: string }
 export function failingLines(output: string, max?: number): string[]
 export function formatDuration(ms: number): string
+
+export const CI_RECORD_FILE: string
+export interface CiRecordEntry {
+  status: string
+  failedStep: string | null
+  gateFailed: string[] | null
+  testRecord: { steps?: { files: string[] }[] } | null
+  log?: string
+  recordedAt?: string
+}
+export interface CiRecord {
+  version: 1
+  recordedAt: string
+  head: string
+  tree: string
+  jobs: Record<string, CiRecordEntry>
+}
+export function runsGate(step: PlannedStep | undefined): boolean
+export function gateFailedSteps(output: string): string[] | null
+export function mergeCiRecord(
+  previous: { jobs?: Record<string, CiRecordEntry> } | null,
+  results: {
+    id: string
+    status: string
+    failedStep: string | null
+    gateFailed: string[] | null
+    testRecord: unknown
+    log: string
+  }[],
+  meta: { head: string; tree: string; at?: string }
+): CiRecord
+export interface Rerun {
+  job: PlannedJob
+  mode: 'tests' | 'whole'
+  reason: string
+  testRecord: CiRecordEntry['testRecord']
+}
+export function planRerun(
+  record: { jobs?: Record<string, CiRecordEntry> } | null,
+  runnable: PlannedJob[]
+): { reruns: Rerun[]; passed: string[] } | { error: string }
+export function rerunSteps(job: PlannedJob): (PlannedStep & { seedRecord?: boolean })[]
