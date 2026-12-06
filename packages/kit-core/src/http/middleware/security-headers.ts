@@ -10,6 +10,9 @@
  * `NO_INDEX = "true"` adds `X-Robots-Tag: noindex, nofollow` to every app response (never a
  * public site's). The app's and the units' own headers are `response-headers.ts`, inside this one.
  *
+ * In development the app's HTML allows inline script (`DEVELOPMENT_HTML_CONTENT_SECURITY_POLICY`:
+ * Vite's dev preamble); nothing else changes, and no other environment sends it.
+ *
  * A second kind of response has its own policy: one from a public site host, where
  * `middleware/public-sites.ts` has set `publicSiteCsp`. Its bytes may come from the cache, which
  * holds no security headers, so this is the one place both hits and misses get theirs.
@@ -95,6 +98,21 @@ export function publicSiteCsp(origin: string, declared: PublicSiteCsp = {}): str
   ].join('; ')
 }
 
+/**
+ * Development only, and only on the app's HTML: `script-src` also allows inline script. Under
+ * `@cloudflare/vite-plugin` a Worker-first path (a public-sites app runs every path through the
+ * Worker) answers with Vite's dev HTML, whose React Refresh preamble is an inline module script
+ * that `script-src 'self'` blocks, so the dev app would not boot. A built `index.html` has no
+ * inline script, so the strict policy is the only one any deployed environment sends.
+ */
+export const DEVELOPMENT_HTML_CONTENT_SECURITY_POLICY = [
+  ...CSP_BASE.map(d => (d === "script-src 'self'" ? "script-src 'self' 'unsafe-inline'" : d)),
+  "frame-ancestors 'none'",
+].join('; ')
+
+const isHtml = (res: Response) =>
+  res.headers.get('content-type')?.toLowerCase().startsWith('text/html') === true
+
 /** What `NO_INDEX = "true"` sends on every app response the Worker answers. */
 export const NO_INDEX_ROBOTS = 'noindex, nofollow'
 
@@ -119,9 +137,14 @@ export const securityHeaders = createMiddleware<AppEnv>(async (c, next) => {
   // `NO_INDEX`: ask search engines to leave the app out. Never on a public site, which is not the
   // app and usually wants to be found.
   if (config?.NO_INDEX && !c.get('publicSiteCsp')) c.header('X-Robots-Tag', NO_INDEX_ROBOTS)
+  const devHtml = config?.APP_ENV === 'development' && !embeddable && isHtml(c.res)
   c.header(
     'Content-Security-Policy',
     c.get('publicSiteCsp') ??
-      (embeddable ? EMBEDDABLE_CONTENT_SECURITY_POLICY : CONTENT_SECURITY_POLICY)
+      (embeddable
+        ? EMBEDDABLE_CONTENT_SECURITY_POLICY
+        : devHtml
+          ? DEVELOPMENT_HTML_CONTENT_SECURITY_POLICY
+          : CONTENT_SECURITY_POLICY)
   )
 })
