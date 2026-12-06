@@ -65,7 +65,30 @@ export const COPY_TESTS = Object.freeze({
         !file.startsWith('packages/kit-core/') &&
         CHECKOUT_FACTS.test(source),
     },
-    extra: [],
+    // Copy guards that moved out of the app into the packages: a copy's gate no longer runs
+    // them, so the job that runs package tests over a copy does.
+    extra: [
+      {
+        file: 'packages/kit-tools/tests/config/checkout-manifest.test.ts',
+        why: "the copy's .rocketflare.json: its names, surfaces and kitOnly files",
+      },
+      {
+        file: 'packages/kit-tools/tests/config/guard-guidance-paths.test.ts',
+        why: "the copy's guidance files, as the guard steers them",
+      },
+      {
+        file: 'packages/kit-testkit/tests/config/platform-conformance-imports.test.ts',
+        why: "the copy's platform conformance suites import what they prove",
+      },
+      {
+        file: 'packages/kit-testkit/tests/config/conformance-suites-skip-nothing.test.ts',
+        why: "the copy's conformance suites skip nothing",
+      },
+      {
+        file: 'packages/kit-testkit/tests/api/roles-conformance-matrices.test.ts',
+        why: "the copy's role matrices conform",
+      },
+    ],
   },
   plugins: {
     env: '',
@@ -93,6 +116,14 @@ export const COPY_TESTS = Object.freeze({
       {
         file: 'apps/web/tests/kit-only/plugin-convert.test.ts',
         why: 'its `plugin check` output covers every installed plugin',
+      },
+      {
+        file: 'packages/kit-tools/tests/config/checkout-manifest.test.ts',
+        why: 'reads .rocketflare.json, where each installed plugin records its surface',
+      },
+      {
+        file: 'packages/kit-testkit/tests/api/roles-conformance-matrices.test.ts',
+        why: 'the role matrices, with the roles the plugins add',
       },
       {
         file: 'apps/web/tests/kit-only/replant-database.test.ts',

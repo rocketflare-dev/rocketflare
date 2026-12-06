@@ -24,7 +24,7 @@ A copy that kept the kit's names (`rocketflare-light` in its `theme.css`) takes 
 - `apps/web/src/shared/theme-tokens.css`: the two `name: "<slug>-light";` / `name: "<slug>-dark";` lines become `rocketflare-light` / `rocketflare-dark`.
 - `apps/web/src/ui/theme.css` (or `apps/web/src/ui/index.css`, before the stylesheet split): the two `[data-theme="<slug>-light"]` / `[data-theme="<slug>-dark"]` selectors.
 - `apps/web/src/ui/index.html`: `data-theme="<slug>-light"` on `<html>`.
-- `apps/web/src/ui/public/assets/theme-init.js` and `packages/kit-ui/src/components/shell/internal/ThemeToggle.tsx`: take the kit's files.
+- `apps/web/src/ui/public/assets/theme-init.js` and `packages/kit-ui/src/components/shell/ThemeToggle.tsx`: take the kit's files.
 - `packages/kit-ui/tests/ui/theme-toggle.test.tsx`: the expected names.
 - Every installed plugin's own files: `pnpm plugin add` translated them into the copy's names, so a plugin that names a theme carries `<slug>-light` / `<slug>-dark` (the analytics plugin: `ui/drizzle-cube-theme.css`, `ui/components/CubeClientProvider.tsx` and a ui test). Rename them the same way, or run `pnpm plugin upgrade <id>` after taking this release's `packages/kit-tools/src/setup/internal/rename-lib.mjs`.
 - `docs/design/brand.css` needs nothing: its blocks match by the `-light` / `-dark` ending.

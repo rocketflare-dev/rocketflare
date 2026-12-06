@@ -127,7 +127,7 @@ createNotificationsHub<AppBindings>() {}`, a class declaration for the same reas
   binding, `platform-jobs.test.ts` for the queue).
 - **Every adapter keeps its interface's promise:** the conformance suites
   (`apps/web/tests/config/platform-*-conformance.test.ts`) run against both this package and the
-  neutral fakes, and `platform-conformance-imports.test.ts` keeps them honest.
+  neutral fakes, and kit-testkit's `platform-conformance-imports.test.ts` keeps them honest.
 - **Never import `cloudflare:workers` outside this package.** The run's body is neutral.
 - **A class Cloudflare constructs is declared with `class … extends`**, never `export const`.
 - **Two tomls, one shape:** bindings, class names, `compatibility_*`, `[limits]` and crons are

@@ -57,7 +57,6 @@
     "./components/shell/BrandFavicon": "./src/components/shell/BrandFavicon.tsx",
     "./components/shell/ConnectionBanner": "./src/components/shell/ConnectionBanner.tsx",
     "./components/shell/ErrorBoundary": "./src/components/shell/ErrorBoundary.tsx",
-    "./components/shell/internal/ThemeToggle": "./src/components/shell/internal/ThemeToggle.tsx",
     "./components/shell/Layout": "./src/components/shell/Layout.tsx",
     "./components/shell/LoadingIndicator": "./src/components/shell/LoadingIndicator.tsx",
     "./components/shell/NotificationsBell": "./src/components/shell/NotificationsBell.tsx",

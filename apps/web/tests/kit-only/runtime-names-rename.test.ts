@@ -106,7 +106,7 @@ describe('a renamed copy: the kit’s names stay', () => {
     expect(renamed('kit-evals/agent-target')).toContain('`rocketflare-agent:${agentKey}`')
     expect(renamed('kit-evals/skill-target')).toContain('a copy of the Rocketflare kit')
     expect(renamed('packages/kit-tools/bin/guard.mjs')).toContain('ROCKETFLARE_GUARD=0')
-    expect(renamed('kit-ui/components/shell/internal/ThemeToggle')).toContain(
+    expect(renamed('kit-ui/components/shell/ThemeToggle')).toContain(
       "THEMES = ['rocketflare-light', 'rocketflare-dark']"
     )
   })

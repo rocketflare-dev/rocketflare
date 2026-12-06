@@ -62,10 +62,9 @@ Every module has one of three tiers, and its path shows which:
   (`@rocketflare/kit-ui/hooks/useMembers`). The kit records every public name and its signature,
   and changes one only through a deprecation.
 - **Kit-internal:** listed in `exports` under an `internal/` folder. Another kit package (or the
-  kit's own tests) may import it; an app or a plugin never does. kit-ui has five:
-  `components/agents/fields/internal/schemaFields`, `components/shell/internal/ThemeToggle`,
-  `streams/internal/websocketClient`, `streams/internal/websocketStore` and
-  `styles/internal/tokens`.
+  kit's own tests) may import it; an app or a plugin never does. kit-ui has four:
+  `components/agents/fields/internal/schemaFields`, `streams/internal/websocketClient`,
+  `streams/internal/websocketStore` and `styles/internal/tokens`.
 - **Private:** not listed in `exports`, so it does not resolve by name at all. Only this package's
   own files import it, by a relative path. Examples: the parts behind the `components/shared`
   barrel (`Modal.tsx`, `Toast.tsx`), `SchemaForm`'s field components and the timeline's rows.
@@ -157,7 +156,7 @@ the notifications page. `settings-path.ts`: `settingsTabPath(id)`.
   or the assembly's `navBadges` sources; a group's `section`, `action` and data `rows` render
   there too), `UserMenu` (the assembly's `userMenu` links after Notifications), the realtime trio
   (`WebSocketProvider`, `WebSocketStatus`, `ConnectionBanner`), `ErrorBoundary`, `BrandFavicon`,
-  `EnvironmentBadge` and `ThemeToggle`. `THEMES` in `internal/ThemeToggle.tsx` is the one list of the two
+  `EnvironmentBadge` and `ThemeToggle`. `THEMES` in `ThemeToggle.tsx` is the one list of the two
   theme names, which are the same in every app.
 - Plugins (`components/plugins/`): `PluginHeaderSlot` renders a placement's `UiPlugin.header`
   items, each guarded and isolated; `PluginHomeCards` renders `UiPlugin.homeCards` on Home the
@@ -244,7 +243,7 @@ classes a table uses to stack below `sm` with one set of DOM nodes. The app's `i
   `apps/web/tests/config/ui-bundle.test.ts`, `packages/kit-tools/tests/config/ui-bundle-check.test.ts`.
 - **Every UI folder is scanned by Tailwind.** `kit.css` carries this package's `@source` lines, or
   a class used only here is never generated. Test: `apps/web/tests/config/ui-sources.test.ts`.
-- **The two theme names are fixed** (`THEMES` in `components/shell/internal/ThemeToggle.tsx`). Test:
+- **The two theme names are fixed** (`THEMES` in `components/shell/ThemeToggle.tsx`). Test:
   `apps/web/tests/config/theme-names.test.ts`.
 - **Token fallbacks are the token list.** Every token `kit.css` reads has a fallback in
   `styles/internal/tokens.ts`. Tests: `apps/web/tests/ui/kit-tokens.test.ts`,

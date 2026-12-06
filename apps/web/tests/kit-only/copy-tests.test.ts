@@ -95,22 +95,24 @@ describe('the lists', () => {
     expect(files.some(f => f.startsWith('packages/plugin-'))).toBe(true)
   })
 
-  it("never grows back into the whole suite: the kit's tooling tests stay ci.yml's", () => {
-    // kit-tools' config tests and the kit-only tests drive the kit's own commands end to end:
-    // most of the suite's time, and the same on any copy. A list that takes half of them is the
-    // whole suite again.
-    const tooling = FILES.filter(f =>
-      /^(?:packages\/kit-tools\/tests\/config\/|apps\/web\/tests\/kit-only\/)/.test(f)
+  it("never grows back into the whole suite: the kit's tooling worlds stay ci.yml's", () => {
+    // kit-tools' config tests and the kit-only tests that build a throwaway world of their own (a
+    // temp folder, a `./fixtures/` kit or copy) drive the kit's commands end to end: most of the
+    // suite's time, and the same on any copy. A list that takes many of them is the whole suite
+    // again; the cheap tree guards beside them may all be listed.
+    const worlds = FILES.filter(
+      f =>
+        /^(?:packages\/kit-tools\/tests\/config\/|apps\/web\/tests\/kit-only\/)/.test(f) &&
+        /mkdtemp|from '\.\/fixtures\//.test(readFileSync(path.join(REPO_ROOT, f), 'utf8'))
     )
+    expect(worlds.length).toBeGreaterThan(50)
     for (const id of LISTED) {
       const { files } = copyTestSelection(id, REPO_ROOT, FILES)
       // exit runs in a renamed copy, which has no kit-only tests.
-      const picked = tooling.filter(
+      const picked = worlds.filter(
         f => files.includes(f) && !(id === 'exit' && f.startsWith('apps/web/tests/kit-only/'))
       )
-      expect(picked.length, `${id} selects ${picked.length} of ${tooling.length}`).toBeLessThan(
-        tooling.length / 2
-      )
+      expect(picked.length, `${id} selects ${picked.join(', ')}`).toBeLessThan(worlds.length / 4)
     }
   })
 })

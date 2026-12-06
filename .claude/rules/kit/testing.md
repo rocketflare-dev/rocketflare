@@ -117,7 +117,8 @@ own, in `packages/kit-tools/tests/`. `packages/kit-tools/bin/rename.mjs` deletes
 `kitOnly` path: the maintainer scripts, their package.json scripts and `.claude/settings.json`
 hooks — when a copy is born and unwires `--project kit-only`; both kit-only projects are
 registered only while the directory exists;
-`kit:upgrade` never adds one; `tests/config/kit-manifest.test.ts` fails a copy that carries one.
+`kit:upgrade` never adds one; kit-tools' `tests/config/checkout-manifest.test.ts` fails a copy that
+carries one.
 A test of anything the APP ships (its config, its composition: plugins well-formed, the MCP
 seam, wrangler parity; its code's pure halves) stays in `config`; the copy's gate is where it earns its keep. Such a test never judges the checkout's own state (tomls, version, provisioning): a
 copy's differ by design. Build a fixture
