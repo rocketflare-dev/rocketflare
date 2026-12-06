@@ -1299,7 +1299,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "0.52.3",
-      "digest": "cb0443c694a211d9b17f880e6d558a9dc60f4656451310dd5e95fd0d0c525018",
+      "digest": "2fec8e7f9262c9b10ade520810d5d39e38e3bf05ea4c4bc00c6b8bbf546162f0",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1340,7 +1340,7 @@
         "bin/gate.mjs": "e2320b12a2257848f0f8fa63ce2ff4b70c6ade7bbe70abc3f26f7fbcfa015904",
         "bin/guard.mjs": "9c9d36859ff46b9b73acc83387fec72f08377f0c010b4e793cbcbf6947a85dfa",
         "bin/migrate.ts": "7d251d83c014277386e66627d803d435c64921af264e541e034667e9f52708c5",
-        "bin/plugin-api-doc.mjs": "a42e4e280654fe63314c7f806569a2cc6d4bff23c16be69ad4c7cf6247a12754",
+        "bin/plugin-api-doc.mjs": "cbaf60a97a471433939ed4f3e5e9eb37050455092514d0ead9f0738c54507414",
         "bin/plugin-builds.mjs": "867e58b44d41ee53eed5d1f4a0dc22fd985cb574674867fac6a36a60bd56f844",
         "bin/plugin-convert.mjs": "53410753ed15f36e3650ef634c1241f0a92c98558d2da58de75e2ba444e19669",
         "bin/plugin.mjs": "4ea0ff63cbee80d57c5f78802ee29482427a86a9db8b4bdf4f9f7def7eae4b05",
