@@ -209,7 +209,7 @@ describe('ci:local --failed', () => {
       )
     }
     expect(rerunSteps(job('exit')).find(s => s.seedRecord)?.run).toBe(
-      'TEST_KIT_PACKAGES=all pnpm gate --failed test build'
+      'TEST_KIT_PACKAGES=all TEST_FILES_FROM="$RUNNER_TEMP/copy-tests.txt" pnpm gate --failed test build'
     )
   })
 

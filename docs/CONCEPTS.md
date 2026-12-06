@@ -881,6 +881,10 @@ path); no per-PR previews.
   runs whole (`packages/kit-tools/src/gate/test-record.mjs`). Heavy runs take a
   machine-wide lock on the shared test servers, so a second checkout's run waits instead of
   pushing both into time limits (`test-lock.mjs`; `--no-wait`, `RF_TEST_LOCK=off`).
+- **`TEST_FILES_FROM=<file>`, a full run over a list**: `pnpm test` (and so `pnpm gate`) runs the
+  other packages, then only the web test files the file names (one path or glob a line), each in
+  its own project; a line that matches nothing fails the run (`planListedTests` in
+  `packages/kit-tools/src/gate/internal/test-plan.mjs`). `--failed` and `--changed` ignore it.
 - **CI runners are a variable.** Every workflow job runs on `${{ vars.RF_RUNNER || 'ubuntu-latest' }}`:
   unset, GitHub's hosted runners; set (repository or organisation variable), any runner label —
   Blacksmith, larger runners, self-hosted. A called workflow reads the caller's `vars`, so a plugin

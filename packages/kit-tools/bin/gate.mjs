@@ -60,6 +60,13 @@ const steps = Object.fromEntries(
   ])
 )
 let partial = false
+// `TEST_FILES_FROM` narrows the test step to a list (packages/kit-tools/bin/test.mjs): said, so a
+// narrowed gate never reads as the full one.
+const listed = !args.failed && args.changed === null ? process.env.TEST_FILES_FROM : undefined
+if (listed && steps.test) {
+  steps.test.display += ` — only the tests ${listed} lists (TEST_FILES_FROM)`
+  partial = args.steps.includes('test')
+}
 if (args.failed) {
   // What the last `pnpm test` left failing, nothing more (packages/kit-tools/src/gate/test-record.mjs).
   steps.test = {
@@ -176,5 +183,5 @@ if (failed.length) {
 console.log(
   !partial
     ? '✔ pnpm gate passed'
-    : `✔ pnpm gate ${args.failed ? '--failed' : '--changed'} passed — run the full \`pnpm gate\` before you push`
+    : `✔ pnpm gate ${args.failed ? '--failed' : listed ? 'over TEST_FILES_FROM' : '--changed'} passed — run the full \`pnpm gate\` before you push`
 )

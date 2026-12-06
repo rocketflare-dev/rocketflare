@@ -14,7 +14,7 @@
  *
  *   job…        ids from `--list` (default: every runnable job)
  *   --list      the jobs, their steps and what each step runs locally; runs nothing
- *   --jobs <n>  jobs at once (default 2)
+ *   --jobs <n>  jobs at once (default 3)
  *   --keep      keep the worktrees, their containers and databases (`--clean` removes them)
  *   --base <r>  the base the porting-note check and the plugins job's path rule diff against
  *               (default: the merge base with origin/main)
@@ -104,7 +104,7 @@ function parseArgs(argv) {
   const opts = {
     jobs: [],
     list: false,
-    parallel: 2,
+    parallel: 3,
     keep: false,
     base: null,
     clean: false,
@@ -370,14 +370,27 @@ function cleanEnv() {
   return env
 }
 
+/** The one job that runs the whole suite; every other runs a copy's own tests or a list. */
+const FULL_SUITE_JOB = 'ci.yml#gate'
+
 /**
  * Vitest forks per job. Each gate sizes itself for the whole machine (`apps/web/vitest.config.ts`:
  * up to 10), and each fork holds its own Postgres pools; three gates doing that at once on one
  * machine ran a 0.2 s test past its 5 s limit. A CI job has a runner to itself, so here the
- * machine is split between the jobs running together, within vitest's own bounds (3 to 10).
+ * machine is split between the jobs running together, within vitest's own bounds (3 to 10). The
+ * full suite (ci.yml's gate) is the longest job and the run's critical path, so with others beside
+ * it it takes half the machine and they share the other half: the copy jobs run a fraction of the
+ * tests (scripts/lib/copy-tests.mjs) and spend most of their time in install, rename and typecheck.
  */
-function testWorkers(parallel) {
-  return Math.max(3, Math.min(10, Math.floor((availableParallelism() - 2) / parallel)))
+function testWorkers(parallel, jobKey) {
+  const cpus = availableParallelism() - 2
+  const share =
+    parallel === 1
+      ? cpus
+      : jobKey === FULL_SUITE_JOB
+        ? cpus / 2
+        : cpus / 2 / Math.max(1, parallel - 1)
+  return Math.max(3, Math.min(10, Math.floor(share)))
 }
 
 const children = new Set()
@@ -490,7 +503,7 @@ async function runJob(job, run) {
       const { code, timedOut } = await runScript(script, {
         shell: step.shell,
         cwd: dir,
-        env: { ...run.env, ...env },
+        env: { ...run.env, TEST_MAX_WORKERS: String(testWorkers(run.parallel, job.key)), ...env },
         logFd,
         timeoutMs: Math.max(60_000, timeoutMs - (Date.now() - started)),
       })
@@ -712,12 +725,15 @@ async function main() {
     pg,
     keep: opts.keep,
     interrupted: false,
-    env: { ...cleanEnv(), TEST_MAX_WORKERS: String(testWorkers(opts.parallel)) },
+    // Fewer jobs than lanes (`ci:local plugins`): each job has the lanes it would leave empty.
+    parallel: Math.min(opts.parallel, chosen.jobs.length),
+    env: cleanEnv(),
   }
   console.log(
     `· tree: ${dirty ? `HEAD + the working tree (snapshot ${sha.slice(0, 9)})` : `HEAD ${sha.slice(0, 9)}`}` +
       ` · base ${base.slice(0, 9)} · ${chosen.jobs.length} job(s), ${opts.parallel} at once,` +
-      ` ${run.env.TEST_MAX_WORKERS} test workers each · logs ${logs}`
+      ` test workers ${testWorkers(run.parallel, FULL_SUITE_JOB)} for the full suite,` +
+      ` ${testWorkers(run.parallel, '')} for each other job · logs ${logs}`
   )
   for (const s of plan.skipped) console.log(`· not run: ${s.id} — ${s.reason}`)
   if (chosen.jobs.some(j => j.id === PLUGINS_JOB)) {

@@ -10,13 +10,19 @@ name: Kit
 #   examples-removed  the same renamed copy after `pnpm examples remove --all --apply` and the
 #               migration it names: green with no further edit;
 #   exit        the same renamed copy with a kit-core file edited and one added: `kit:verify`
-#               names both, every package's tests over its app, green with no further edit;
+#               names both, the package tests the edit can reach over its app, green with no
+#               further edit;
 #   plugins     the gate with every CI plugin installed — `defaultPlugins` (empty) plus the
 #               canaries in .github/ci-plugins.json (analytics and web-knowledge, opt-in for a clone). The
 #               driver seam is proven as in every gate: the `driver` conformance pass under both
 #               drivers (packages/kit-core/src/db/README.md). It runs only when the change touches a
 #               path that can reach a plugin (scripts/lib/plugins-job.mjs, the one list; no base →
 #               it runs), and `pnpm kit:release` runs it locally before every tag, whatever changed.
+#
+# ci.yml's gate is the one full suite. `renamed` and `examples-removed` run the copy's whole gate,
+# which collects only the copy's own tests; `exit` and `plugins` run a declared list through
+# `TEST_FILES_FROM` (scripts/lib/copy-tests.mjs, held to the tree by tests/kit-only/copy-tests.test.ts):
+# only the tests that can come out differently on their tree.
 #
 # `pnpm ci:local` runs these jobs and ci.yml's gate on a laptop, each in a scratch worktree, from
 # this file's own steps (scripts/ci-local.mjs; the few things a runner has and a laptop has not
@@ -247,11 +253,12 @@ jobs:
 
   exit:
     # An edited package: an app edits a kit package file directly, `kit:verify` reports the edit
-    # (and exits 0), and every package's tests still run over the copy's app when asked for
-    # (`TEST_KIT_PACKAGES=all`). Green with NO further edit: a package test that only holds in the
-    # kit belongs in tests/kit-only. The copy first takes on what real copies have (moved test
-    # ports, its own code folder, a replant record, a package file edited and one added), so a
-    # package test that reads the kit's facts instead of the checkout's fails here, not in the
+    # (and exits 0), and the package tests asked for (`TEST_KIT_PACKAGES=all`) run over the copy's
+    # app: the edited package's, and every package test that reads a fact this job moves (the
+    # list, scripts/lib/copy-tests.mjs). Green with NO further edit: a package test that only holds
+    # in the kit belongs in tests/kit-only. The copy first takes on what real copies have (moved
+    # test ports, its own code folder, a replant record, a package file edited and one added), so
+    # a package test that reads the kit's facts instead of the checkout's fails here, not in the
     # first app that asks for its package's tests.
     name: Gate on a renamed copy with an edited package
     runs-on: ${{ vars.RF_RUNNER || 'ubuntu-latest' }}
@@ -267,6 +274,10 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # The tests this copy can fail differently from the kit's gate, listed before the rename
+      # deletes the list's source (scripts/lib/copy-tests.mjs, which says why each is there).
+      - name: The tests this copy runs
+        run: node scripts/copy-tests.mjs exit > "$RUNNER_TEMP/copy-tests.txt"
       - name: Rename the checkout to my-app, then edit a kit package
         run: | # jactionlint ignore=unlocked-install
           set -euo pipefail
@@ -312,8 +323,10 @@ jobs:
           git add -A
           git -c user.name=ci -c user.email=ci@example.com -c commit.gpgsign=false \
             commit --quiet --no-verify -m "Look like a real copy; edit kit-core"
-      # Package tests are opt-in in an app: ask for every package's, over this copy.
-      - run: TEST_KIT_PACKAGES=all pnpm gate
+      # Package tests are opt-in in an app: ask for every package's, over this copy, and run the
+      # listed ones: the edited package's, the copy's own, and every package test that reads a
+      # fact this job moved. ci.yml's gate runs the rest, unchanged here.
+      - run: TEST_KIT_PACKAGES=all TEST_FILES_FROM="$RUNNER_TEMP/copy-tests.txt" pnpm gate
 
   plugins:
     name: Gate with the CI plugins
@@ -332,6 +345,10 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # The tests the plugins can reach (scripts/lib/copy-tests.mjs): their own, the app's, and
+      # the guards that scan this tree. ci.yml's gate runs the rest, which no plugin changes.
+      - name: The tests this job runs
+        run: node scripts/copy-tests.mjs plugins > "$RUNNER_TEMP/copy-tests.txt"
       # `pnpm plugin add` never copies a migration — the HOST numbers the DDL in its own journal
       # (§16) — so `db:generate` after each install and one `db:migrate:ci` at the end is the whole
       # of it, exactly what a person does locally. Each `plugin add --apply` ends with
@@ -372,6 +389,6 @@ jobs:
         run: |
           docker compose -f apps/web/docker-compose.test.yml --profile neon up -d --wait
           pnpm db:migrate:ci
-      # The same gate a copy runs: the suite under `postgres`, the `driver` conformance pass under
-      # `neon` through the proxy.
-      - run: pnpm gate
+      # The same gate a copy runs, over the listed tests: the suite under `postgres`, the `driver`
+      # conformance pass under `neon` through the proxy.
+      - run: TEST_FILES_FROM="$RUNNER_TEMP/copy-tests.txt" pnpm gate
