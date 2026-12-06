@@ -1,16 +1,16 @@
 {
-  "$purpose": "Plugins the kit's OWN CI installs on every pull request (kit.yml's `plugins` job), on top of `.rocketflare.json` `defaultPlugins` — which is what a fresh clone installs, and is empty: analytics is opt-in. A plugin here is a canary, not a default: analytics has the most tables, cubes, crons and UI of any plugin, so a kit change that breaks an installed plugin fails here, on the kit PR, rather than at the plugins repo's next unrelated pull request. web-knowledge is the governance canary: the one published plugin with a content reader beside egress tools, answered by a source rule and an acceptance, so a change to the trifecta or the egress guard that would refuse it fails here. `kit:release` refuses a version an entry is not ready for, exactly as it does for a default plugin. `ref` is a release tag of either form: a plugin's own `<id>-vX.Y.Z` (per-plugin versions, #181) or a lockstep `X.Y.Z` (how the plugins repository released through 3.14.0); a bare `X.Y.Z` resolves to `<id>-vX.Y.Z` when that tag exists, and no `ref` means the plugin's newest release of either form. Kit-only: the rename deletes this file.",
+  "$purpose": "Plugins the kit's OWN CI installs on every pull request (kit.yml's `plugins` job), on top of `.rocketflare.json` `defaultPlugins` — which is what a fresh clone installs, and is empty: analytics is opt-in. A plugin here is a canary, not a default: analytics has the most tables, cubes, crons and UI of any plugin, so a kit change that breaks an installed plugin fails here, on the kit PR, rather than at the plugins repo's next unrelated pull request. web-knowledge is the governance canary: the one published plugin with a content reader beside egress tools, answered by a source rule and an acceptance, so a change to the trifecta or the egress guard that would refuse it fails here. `kit:release` refuses a version an entry is not ready for, exactly as it does for a default plugin. `ref` is a release tag or, until the plugins' 4.0.0 releases, a full commit sha reachable from a pushed branch of the plugins repository (the mirror fetches every ref, and a sha passes through unchanged). A tag is of either form: a plugin's own `<id>-vX.Y.Z` (per-plugin versions, #181) or a lockstep `X.Y.Z` (how the plugins repository released through 3.14.0); a bare `X.Y.Z` resolves to `<id>-vX.Y.Z` when that tag exists, and no `ref` means the plugin's newest release of either form. Kit-only: the rename deletes this file.",
   "plugins": [
     {
       "id": "analytics",
       "repo": "https://github.com/rocketflare-dev/rocketflare-plugins.git",
-      "ref": "analytics-v3.18.0",
+      "ref": "34dadbf9a3d2331f1a669a71b93a2f168162505f",
       "subdir": "plugins/analytics"
     },
     {
       "id": "web-knowledge",
       "repo": "https://github.com/rocketflare-dev/rocketflare-plugins.git",
-      "ref": "web-knowledge-v3.18.1",
+      "ref": "34dadbf9a3d2331f1a669a71b93a2f168162505f",
       "subdir": "plugins/web-knowledge"
     }
   ]

@@ -42,8 +42,9 @@ describe('the committed lists', () => {
     const entries = ciPluginEntries(manifest, readCiPlugins(REPO_ROOT))
     expect(defaultPluginEntryProblems(entries)).toEqual([])
     const analytics = entries.find(e => e.id === 'analytics')
-    // A release tag of either form (#181): `analytics-vX.Y.Z`, or the lockstep `X.Y.Z`.
-    expect(analytics?.ref).toMatch(/^(analytics-v)?\d+\.\d+\.\d+$/)
+    // A release tag of either form (#181): `analytics-vX.Y.Z`, or the lockstep `X.Y.Z`; or, until
+    // the plugins' 4.0.0 releases, a full commit sha on a pushed branch. Never a branch name.
+    expect(analytics?.ref).toMatch(/^(?:(?:analytics-v)?\d+\.\d+\.\d+|[0-9a-f]{40})$/)
     expect(analytics?.subdir).toBe('plugins/analytics')
   })
 
