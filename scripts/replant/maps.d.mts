@@ -81,6 +81,15 @@ export function createTargetSpecs(options: {
   aliases: [string, string][]
 }): Map<string, { spec: string; tier: string; package: string; all: string[] }>
 export function stubSource(file: string, text: string): string | null
+export interface EntryChoice {
+  spec: string
+  package?: string
+  file?: string
+}
+export function chooseEntry(
+  list: readonly EntryChoice[],
+  options?: { direct?: string | null; declFile?: string; appFacing?: ReadonlySet<string> }
+): { chosen: EntryChoice; others: string[] }
 export function mapsCachePath(kitDir: string, pin: string, target: string): string
 export function loadMaps(options: {
   kitDir?: string

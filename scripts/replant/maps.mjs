@@ -299,6 +299,33 @@ export function createTargetSpecs({ packages, aliases }) {
 }
 
 /**
+ * Which public entry a name is imported from, when several export it: the entry the copy named
+ * (`direct`), then one the app's plugin seam re-exports (`appFacing`), then the declaring file's
+ * own entry, then the shortest specifier. The test kit's entries come after every other: a name
+ * both the test kit and a production entry re-export (`ScheduledTask`: kit-sdk's `./jobs` and the
+ * test kit's `./integration`) is the production entry's, or a plugin's production code would
+ * import the test kit (the `@testkit/` alias is the shortest specifier there is). `others` are the
+ * rest, in order.
+ * @param {readonly { spec: string, package?: string, file?: string }[]} list
+ * @param {{ direct?: string | null, declFile?: string, appFacing?: ReadonlySet<string> }} [options]
+ * @returns {{ chosen: { spec: string, package?: string, file?: string }, others: string[] }}
+ */
+export function chooseEntry(list, { direct = null, declFile, appFacing = new Set() } = {}) {
+  const testKit = e => e.package === 'kit-testkit' || e.spec.startsWith('@testkit/')
+  const order = e =>
+    (testKit(e) && e.spec !== direct ? 10 : 0) +
+    (e.spec === direct
+      ? 0
+      : appFacing.has(e.spec)
+        ? 1
+        : e.file === declFile
+          ? 2
+          : 3 + e.spec.length / 1000)
+  const sorted = [...list].sort((a, b) => order(a) - order(b) || (a.spec < b.spec ? -1 : 1))
+  return { chosen: sorted[0], others: sorted.slice(1).map(e => e.spec) }
+}
+
+/**
  * A stub: a module that is nothing but `export * from '<one module>'` (the deprecated re-export
  * files 1.0 keeps at old paths for published plugins). Its one source, or null.
  */
@@ -497,18 +524,7 @@ export function buildMaps({ kitDir = KIT_ROOT, pin, target, layout }) {
       } catch {}
     }
 
-    const choose = (list, direct, declFile) => {
-      const order = e =>
-        e.spec === direct
-          ? 0
-          : appFacing.has(e.spec)
-            ? 1
-            : e.file === declFile
-              ? 2
-              : 3 + e.spec.length / 1000
-      const sorted = [...list].sort((a, b) => order(a) - order(b) || (a.spec < b.spec ? -1 : 1))
-      return { chosen: sorted[0], others: sorted.slice(1).map(e => e.spec) }
-    }
+    const choose = (list, direct, declFile) => chooseEntry(list, { direct, declFile, appFacing })
 
     /** A public entry's name, with the ledger's rename (an equal-shaped deprecation) applied. */
     const named = (spec, name, base) => {

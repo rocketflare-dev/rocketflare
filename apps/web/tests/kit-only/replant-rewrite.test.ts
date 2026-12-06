@@ -25,7 +25,12 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { parseSync } from 'oxc-parser'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { directCounts, foldersOf, placeOwn } from '../../../../scripts/replant/maps.mjs'
+import {
+  chooseEntry,
+  directCounts,
+  foldersOf,
+  placeOwn,
+} from '../../../../scripts/replant/maps.mjs'
 import {
   checkWorktree,
   planRewrite,
@@ -644,5 +649,47 @@ describe('the parts', () => {
     expect(rename("import { old } from 'm'\nconst fresh = old\n")).toEqual({
       unsafe: 'the file already has a `fresh`',
     })
+  })
+})
+
+describe('which entry a name is imported from', () => {
+  const SDK = {
+    spec: '@rocketflare/kit-sdk/jobs',
+    package: 'kit-sdk',
+    file: 'packages/kit-sdk/src/jobs.ts',
+  }
+  const TESTKIT = {
+    spec: '@testkit/integration',
+    package: 'kit-testkit',
+    file: 'packages/kit-testkit/src/integration.ts',
+  }
+  const DECL = 'packages/kit-core/src/jobs/internal/scheduled.ts'
+
+  it('never the test kit when a production entry exports the name too', () => {
+    // `@testkit/integration` is the shorter specifier: length alone would pick it, and a plugin's
+    // production code would import the test kit.
+    expect(chooseEntry([TESTKIT, SDK], { declFile: DECL })).toEqual({
+      chosen: SDK,
+      others: ['@testkit/integration'],
+    })
+    expect(
+      chooseEntry([TESTKIT, SDK], { declFile: DECL, appFacing: new Set([TESTKIT.spec]) }).chosen
+    ).toBe(SDK)
+  })
+
+  it('the test kit when it is the only entry, or the one the copy named', () => {
+    expect(chooseEntry([TESTKIT], { declFile: DECL }).chosen).toBe(TESTKIT)
+    expect(chooseEntry([SDK, TESTKIT], { direct: TESTKIT.spec, declFile: DECL }).chosen).toBe(
+      TESTKIT
+    )
+  })
+
+  it('otherwise the named entry, the seam, the declaring file, then the shortest', () => {
+    const CORE = { spec: '@rocketflare/kit-core/jobs/scheduled', package: 'kit-core', file: DECL }
+    expect(chooseEntry([SDK, CORE], { declFile: DECL }).chosen).toBe(CORE)
+    expect(
+      chooseEntry([SDK, CORE], { declFile: DECL, appFacing: new Set([SDK.spec]) }).chosen
+    ).toBe(SDK)
+    expect(chooseEntry([CORE, SDK], { direct: CORE.spec }).chosen).toBe(CORE)
   })
 })
