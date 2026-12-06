@@ -194,12 +194,6 @@ importers:
       '@rocketflare/kit-sdk':
         specifier: workspace:*
         version: link:../../packages/kit-sdk
-      '@rocketflare/kit-testkit':
-        specifier: workspace:*
-        version: link:../../packages/kit-testkit
-      '@rocketflare/kit-tools':
-        specifier: workspace:*
-        version: link:../../packages/kit-tools
       '@rocketflare/kit-ui':
         specifier: workspace:*
         version: link:../../packages/kit-ui
@@ -270,6 +264,12 @@ importers:
       '@modelcontextprotocol/client':
         specifier: 2.4.0
         version: 2.4.0
+      '@rocketflare/kit-testkit':
+        specifier: workspace:*
+        version: link:../../packages/kit-testkit
+      '@rocketflare/kit-tools':
+        specifier: workspace:*
+        version: link:../../packages/kit-tools
       '@tailwindcss/postcss':
         specifier: ^4.3.3
         version: 4.3.3
