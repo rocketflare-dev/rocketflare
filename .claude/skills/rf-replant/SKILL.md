@@ -23,7 +23,9 @@ the release: `status` prints it, and every command `next` prints names it in ful
 1. **Every change belongs to an item.** Take a kind of item at a time (`next --kind <k> --all`),
    decide each, and close the mechanical ones together (`done --batch`); judgement items (an
    edit to kit code, a test reconcile, a `plugin-convert-left`) one at a time or in a small batch,
-   each with its own note. Never make a change that belongs to no item.
+   each with its own note. A replay of decisions already made (a rehearsal's patches, a
+   sub-agent's closes of a package) may be one large batch; it is judgement made now that stays
+   small. Never make a change that belongs to no item.
 2. **Edit a kit package (`packages/kit-*`) only as an item's last rung**: prefer what 1.0 already
    has, a seam, or the app's own file. The guard pauses the first edit to a package file once;
    read its note, then make the edit again (`kit:verify` lists it). The app's own files are the
@@ -49,7 +51,9 @@ the release: `status` prints it, and every command `next` prints names it in ful
 Run each without `--apply`, show the person the plan (the table, the counts), apply on their yes:
 
 1. `check <app>`: every precondition. A refusal names its way out; fix nothing in the app
-   yourself, tell the person.
+   yourself, tell the person. `check` and `plant` start from the app's `main`; when its work is
+   on another branch, give both `--main <branch>`. `inventory` takes no `--main`: it reads the
+   app checkout's HEAD, so that branch must be the one checked out.
 2. `inventory <app> --plugin-source <clone>`: give one clone per plugin repository the app
    installed from (`pnpm plugin list` names them; a clone's `origin` must be the repository's
    URL). Without it the plugins' files are "not compared" and an edit the app made to a plugin is
@@ -67,7 +71,8 @@ Run each without `--apply`, show the person the plan (the table, the counts), ap
    shows them as the item `phase:rewrite`; read the diff, then close it. `plugins` takes the same
    `--plugin-source` clones as `inventory`, and commits one plugin at a time, each a package: a
    published one by `plugin add` of its release for 1.0 (the app's edits become items, re-made
-   on the package), the app's own by `plugin convert`. For each published plugin the app edited,
+   on the package), the app's own by `plugin convert` (a 0.x plugin's manifest in the app is
+   `apps/web/src/plugins/<id>/plugin.json`). For each published plugin the app edited,
    read the plan's line "the copy changed N of its M file(s)": when the app has clearly diverged
    (most of it rewritten, its behaviour the app's), carry it as the app's own with `--own <id>`;
    otherwise keep the default. Tell the person which and why; the choice is recorded per plugin.
@@ -151,8 +156,9 @@ Its brief, in full:
 
 When it returns, read its report, run `status`, and take the items it left with `next`. A
 signature it changed cascades: the app's other plugin packages that import this one fail their
-`plugin check` until they follow, so run `pnpm plugin check` over the whole tree before the next
-package.
+`plugin check` until they follow. The sub-agent leaves them alone; the main loop runs plain
+`pnpm plugin check` over the whole tree once it returns, before the next package (each
+importer's own errors are a `plugin-check` item `done` opened).
 
 ## When to ask the owner
 
@@ -167,7 +173,8 @@ now but needs no owner: `--deferred "<reason>"`.
 A new session: `status <worktree>`, then `next <worktree>`. An item left `doing` is shown again
 with its uncommitted diff: finish it, or undo only its paths. Changes that belong to no item are
 refused until undone. `next --id <id>` takes another item while the one `doing` has nothing
-uncommitted (it goes back to todo). A follow-up fix to an item already done (a test it broke,
+uncommitted (it goes back to todo); while it has, `next --id` shows the other item to read and
+takes nothing. A follow-up fix to an item already done (a test it broke,
 found later): `next --id <id> --reopen`, the fix (uncommitted changes made first are fine), then
 `done` again, which closes it in a commit of its own. The app's main moved meanwhile: `refresh <worktree> --apply`,
 and its commits become items. The kit's 1.0.0 was cut again since the plant (the

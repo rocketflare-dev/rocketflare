@@ -27,7 +27,7 @@ export interface RewriteFile {
   path: string
   from: string
   carried: boolean
-  status: 'carry' | 'rewrite' | 'unchanged' | 'edited' | 'collision' | 'refused'
+  status: 'carry' | 'rewrite' | 'unchanged' | 'edited' | 'collision' | 'refused' | 'removed'
   reason?: string
   moved?: boolean
   items?: number

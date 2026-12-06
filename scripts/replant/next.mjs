@@ -22,6 +22,7 @@ import { autoClose, observeImports } from './auto-close.mjs'
 import { consoleIo, EXIT, git, parseArgs, quote, realish } from './common.mjs'
 import { knownObsolete } from './known-obsolete.mjs'
 import {
+  breaksModuleLoad,
   changedPaths,
   currentHome,
   DATABASE_ITEM,
@@ -593,10 +594,22 @@ export async function main(argv, io = consoleIo()) {
       item.state = 'todo'
       delete item.commit
     }
+    // Another item is doing with uncommitted changes: this one is shown to read, never taken
+    // (a sibling's text, mid-work). Nothing is marked and nothing is written.
+    if (doing && doing.id !== item.id && dirty.length && !parsed.flags.reopen) {
+      return show(io, parsed, state, wt, item, {
+        open: orderedOpen(state.items).length,
+        linked: linkedItems(state, item),
+        inventory,
+        resumed: false,
+        readOnly: doing.id,
+        full: Boolean(parsed.flags.full),
+      })
+    }
     if (doing && doing.id !== item.id) {
       if (dirty.length) {
         io.warn(
-          `replant next: ${doing.id} is doing, with uncommitted changes: close it, or undo them and set it aside (\`done … --deferred\`), before taking another`
+          `replant next: ${doing.id} is doing, with uncommitted changes: close it, or undo them and set it aside (\`done … --deferred\`), before taking another (without --reopen, \`next --id\` shows it to read)`
         )
         return EXIT.refused
       }
@@ -669,6 +682,8 @@ function proposalOf(wt, item) {
     return s.home?.package ? 'the ladder (judgement: next --id)' : 'gone: find where its job went'
   }
   if (item.kind === 'edit-scaffold') return 'scaffold: the three-way proposal (next --id writes it)'
+  if (item.kind === 'import-signature' && s.candidates?.length)
+    return `1.0's form: ${s.candidates[0]} (fit the calls to its signature)`
   if (item.kind.startsWith('import-')) {
     const form = publicFormsOf(s.names)[0]
     if (form) return `public form: ${form.use}`
@@ -778,6 +793,14 @@ async function listAll(io, parsed, state, wt) {
     L.push(
       `Do ${DATABASE_ITEM} right after the carry leftovers, before any batch of kit code: later \`done\` runs need 1.0's columns (its migration builds the test database their kit tests run on).`
     )
+  const loadBreaking = open.filter(breaksModuleLoad)
+  if (loadBreaking.length)
+    L.push(
+      `${loadBreaking.length} plugin item(s) leave a package whose modules do not load (${clip(
+        [...new Set(loadBreaking.map(i => i.kind))].join(', '),
+        60
+      )}): they come before any item whose \`done\` runs tests, since every test that reaches the app's units fails on them until they are settled.`
+    )
   for (const kind of kinds) {
     const of = rows.filter(r => sectionOf(r) === kind)
     L.push('', `## ${kind} (${of.length})`)
@@ -842,6 +865,7 @@ async function show(io, parsed, state, wt, item, ctx) {
           open: ctx.open,
           linked: ctx.linked.map(i => i.id),
           resumed: Boolean(ctx.resumed),
+          ...(ctx.readOnly ? { readOnly: true, doing: ctx.readOnly } : {}),
           uncommitted: ctx.dirty ?? [],
           autoClosed: ctx.autoClosed?.closed ?? [],
           text: lines,
@@ -852,7 +876,13 @@ async function show(io, parsed, state, wt, item, ctx) {
     )
     return EXIT.ok
   }
-  io.log(...autoClosedLines(ctx.autoClosed), ...lines)
+  const readOnly = ctx.readOnly
+    ? [
+        `Read only: ${ctx.readOnly} is doing, with uncommitted changes; ${item.id} is shown, not taken (it stays ${item.state}). Close ${ctx.readOnly} first, then \`next --id ${item.id}\` takes it.`,
+        '',
+      ]
+    : []
+  io.log(...autoClosedLines(ctx.autoClosed), ...readOnly, ...lines)
   if (diff) {
     io.log('', 'Uncommitted, from before (finish it, or undo only this item’s paths):', diff)
     if (untracked) io.log(`untracked: ${untracked.split('\n').join(', ')}`)

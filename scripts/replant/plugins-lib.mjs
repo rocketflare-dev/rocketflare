@@ -272,6 +272,35 @@ export function settleRewriteItems(items, placed, left) {
 }
 
 /**
+ * Re-point the open items whose paths `plugin convert` moved (`placed`: `{ from, to }`), the plugin
+ * tree's own `CLAUDE.md` / `README.md` among them, which convert folds into the package's
+ * `README.md`: a guidance item (an oversized file, stale paths) then names the file that is
+ * there, and its decision changes it. The rewrite's items are `settleRewriteItems`'. Mutates the
+ * items; returns the ids it re-pointed.
+ * @param {{ id: string, kind?: string, state?: string, paths?: string[], source?: object }[]} items
+ * @param {string} id the plugin's id
+ * @param {readonly { from: string, to?: string | null }[]} placed
+ */
+export function repointConverted(items, id, placed) {
+  const moved = new Map(placed.filter(p => p.to && p.to !== p.from).map(p => [p.from, p.to]))
+  const tree = `apps/web/src/plugins/${id}/`
+  for (const name of ['CLAUDE.md', 'README.md']) {
+    if (!moved.has(`${tree}${name}`)) moved.set(`${tree}${name}`, `packages/plugin-${id}/README.md`)
+  }
+  const out = []
+  for (const i of items) {
+    if (i.state && i.state !== 'todo' && i.state !== 'doing') continue
+    if (i.kind === 'plugin-rewrite' || !i.paths?.length) continue
+    const paths = [...new Set(i.paths.map(p => moved.get(p) ?? p))]
+    if (paths.length === i.paths.length && paths.every((p, k) => p === i.paths[k])) continue
+    i.source = { ...(i.source ?? {}), convertedFrom: i.paths }
+    i.paths = paths
+    out.push(i.id)
+  }
+  return out
+}
+
+/**
  * The dependencies of the plugin packages `ids` (`packages/plugin-<id>/package.json`,
  * `dependencies` and `devDependencies`) that the worktree has not linked into the package's
  * `node_modules`, as `<dep> (packages/plugin-<id>)`. A package `plugin add` or `plugin convert`
@@ -363,6 +392,30 @@ export function typecheckErrorsByFile(output, packageDir) {
     out.get(rel).push(`${line}:${col} ${code} ${message}`)
   }
   return out
+}
+
+/**
+ * A package's typecheck output routed by the package that owns each file: a package's `tsc`
+ * reaches into the sources of a plugin package it depends on, and an error there is that
+ * package's, never the importer's. `{ own, others }`: `own` the files of `packages/plugin-<id>/`
+ * and of anything that is no plugin package (a kit package, the app), `others` a map from each
+ * other plugin's id to its files' errors.
+ * @param {Map<string, string[]>} byFile
+ * @param {string} id
+ */
+export function routeTypecheck(byFile, id) {
+  const own = new Map()
+  const others = new Map()
+  for (const [file, lines] of byFile) {
+    const other = /^packages\/plugin-([a-z0-9-]+)\//.exec(file)?.[1]
+    if (!other || other === id) {
+      own.set(file, lines)
+      continue
+    }
+    if (!others.has(other)) others.set(other, new Map())
+    others.get(other).set(file, lines)
+  }
+  return { own, others }
 }
 
 /**

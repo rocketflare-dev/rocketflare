@@ -44,6 +44,7 @@ import {
   lstatSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -83,6 +84,8 @@ import {
   pluginItemId,
   pluginSourceMap,
   probeStatements,
+  repointConverted,
+  routeTypecheck,
   settleRewriteItems,
   splitTypecheck,
   surfaceRecord,
@@ -779,6 +782,7 @@ function convertTree(wt, p) {
   const settled = settleRewriteItems(p.items, plan?.placed ?? [], plan?.left ?? [])
   p.items = settled.items
   p.dropped = settled.dropped
+  p.placed = plan?.placed ?? []
   p.converted = plan?.dir ?? `packages/plugin-${p.id}`
   p.ran = `${command}: ${p.converted}${plan?.left?.length ? `, ${plan.left.length} item(s) left` : ''}`
 }
@@ -833,6 +837,9 @@ function applyPlugin(state, wt, p, covers) {
       })
     }
     convertTree(wt, p)
+    // The open items naming a file convert moved (the tree's CLAUDE.md, folded into the package's
+    // README.md) name it where it is now.
+    repointConverted(state.items, p.id, p.placed ?? [])
     // The rewrite items convert repeated were merged before it ran: they go.
     if (p.dropped?.length) {
       const gone = new Set(p.dropped)
@@ -992,6 +999,93 @@ function runLint(wt, plan) {
 }
 
 /** The checks after the commits: items, and the report beside the state. */
+/**
+ * A `plugin-check` item for `id`'s typecheck errors (`byFile`, already routed to it): the files no
+ * other open item holds are its paths, the rest attached to the items that hold them.
+ * `{ item, attached }`, `item` null when every file is another item's.
+ */
+export function typecheckCheckItem(id, byFile, openItems, { cause, key = 'typecheck' }) {
+  const split = splitTypecheck(
+    byFile,
+    openItems.filter(i => i.kind !== 'plugin-check')
+  )
+  if (split.paths.length === 0) return { item: null, attached: split.attached }
+  const others = [...split.attached.keys()]
+  return {
+    attached: split.attached,
+    item: {
+      id: itemId('plugin-check', `${id}\0${key}\0${split.paths.join('\0')}`),
+      kind: 'plugin-check',
+      paths: split.paths,
+      source: {
+        plugin: id,
+        description: `plugin check fails: packages/plugin-${id} does not typecheck (${cause}): ${split.paths.length} file(s) here (${split.paths.join(', ')})${others.length ? `; the errors in ${others.length} other item(s)' files are theirs (${others.join(', ')})` : ''}. A fix that touches another file names it in the decision's "files"`,
+        typecheck: split.errors,
+      },
+    },
+  }
+}
+
+/** The app's plugin packages that depend on `id`'s package (by its `package.json` name). */
+export function dependentPlugins(wt, id) {
+  const nameOf = dir => {
+    try {
+      return JSON.parse(readFileSync(path.join(wt, 'packages', dir, 'package.json'), 'utf8'))
+    } catch {
+      return null
+    }
+  }
+  const target = nameOf(`plugin-${id}`)?.name
+  if (!target) return []
+  const dirs = existsSync(path.join(wt, 'packages'))
+    ? readdirSync(path.join(wt, 'packages')).filter(d => d.startsWith('plugin-'))
+    : []
+  return dirs
+    .map(d => [d.slice('plugin-'.length), nameOf(d)])
+    .filter(
+      ([other, pkg]) =>
+        other !== id &&
+        pkg &&
+        ['dependencies', 'devDependencies', 'peerDependencies'].some(k => pkg[k]?.[target])
+    )
+    .map(([other]) => other)
+    .sort()
+}
+
+/**
+ * After a change to plugin packages closes (`done`), the packages that import them typecheck
+ * again: an importer's own error appears only once the dependency's is fixed (its signature
+ * changed), and the item that held the dependency's error is closed. Each error in a file no open
+ * item holds opens a `plugin-check` item of the importer; the rest are printed on the items that
+ * hold them. Returns the ids of the items it opened. `typecheck` is the package's own typecheck
+ * (`runPackageTypecheck`; a test gives its own).
+ */
+export function rederiveDependents(state, wt, changed, { typecheck = runPackageTypecheck } = {}) {
+  const touched = new Set()
+  for (const p of changed) {
+    const m = /^packages\/plugin-([a-z0-9-]+)\//.exec(p)
+    if (m) touched.add(m[1])
+  }
+  const dependents = new Set([...touched].flatMap(id => dependentPlugins(wt, id)))
+  const opened = []
+  for (const dep of [...dependents].sort()) {
+    const byFile = typecheckErrorsByFile(typecheck(wt, dep), `packages/plugin-${dep}`)
+    const { own } = routeTypecheck(byFile, dep)
+    if (own.size === 0) continue
+    const open = state.items.filter(i => i.state === 'todo' || i.state === 'doing')
+    const made = typecheckCheckItem(dep, own, open, {
+      cause: `again, after a change to ${[...touched].map(t => `packages/plugin-${t}`).join(', ')}`,
+      key: 'after',
+    })
+    for (const [owner, files] of made.attached) {
+      const it = state.items.find(i => i.id === owner)
+      if (it) it.source = { ...it.source, typecheck: Object.fromEntries(files) }
+    }
+    if (made.item) opened.push(...mergeItems(state, [made.item]))
+  }
+  return opened
+}
+
 function afterChecks(state, wt, plan) {
   const ids = plan.plugins.map(p => p.id)
   const check = runCheck(wt)
@@ -1018,6 +1112,8 @@ function afterChecks(state, wt, plan) {
       .map(f => [f.message ?? String(f), String(f.id).split(':')[0]])
   )
   const attachedErrors = new Map()
+  /** Another plugin package's errors, found by an importer's typecheck: plugin id → file → errors. */
+  const routedErrors = new Map()
   if (byPlugin) {
     for (const [id, f] of byPlugin) {
       for (const failure of f.failures) {
@@ -1031,13 +1127,27 @@ function afterChecks(state, wt, plan) {
             detail: failure,
           },
         }
-        const split =
+        // The errors in another plugin package's files (this package's tsc reaches into a
+        // dependency's sources) are that package's: routed to it, never opened here.
+        const routed =
           id && typecheckFailures.get(failure) === id
-            ? splitTypecheck(
+            ? routeTypecheck(
                 typecheckErrorsByFile(runPackageTypecheck(wt, id), `packages/plugin-${id}`),
-                [...state.items, ...items].filter(i => i.kind !== 'plugin-check')
+                id
               )
             : null
+        for (const [other, files] of routed?.others ?? []) {
+          if (!routedErrors.has(other)) routedErrors.set(other, new Map())
+          for (const [f, lines] of files) routedErrors.get(other).set(f, lines)
+        }
+        const split = routed
+          ? splitTypecheck(
+              routed.own,
+              [...state.items, ...items].filter(i => i.kind !== 'plugin-check')
+            )
+          : null
+        // Every error was another package's: that package's item settles it, none here.
+        if (split && routed.own.size === 0 && routed.others.size > 0) continue
         if (!split || (split.paths.length === 0 && split.attached.size === 0)) {
           items.push(base)
           continue
@@ -1057,6 +1167,21 @@ function afterChecks(state, wt, plan) {
         })
       }
     }
+  }
+  // The routed errors open (or join) the owning package's own item.
+  for (const [other, files] of routedErrors) {
+    const held = new Set(
+      items
+        .filter(i => i.kind === 'plugin-check' && i.source?.plugin === other)
+        .flatMap(i => i.paths ?? [])
+    )
+    const rest = new Map([...files].filter(([f]) => !held.has(f)))
+    if (rest.size === 0) continue
+    const made = typecheckCheckItem(other, rest, [...state.items, ...items], {
+      cause: 'the typecheck of a package that imports it reaches into its sources',
+    })
+    for (const [owner, f] of made.attached) attachedErrors.set(owner, f)
+    if (made.item) items.push(made.item)
   }
   let statements = []
   if (probe.ran) {

@@ -226,6 +226,65 @@ export function droppedImportItems(items, deleted, exclude = new Set()) {
   })
 }
 
+/**
+ * The worktree files a test run could not load, from its output: a transform plugin's error (Vite
+ * prints `Plugin: <name>` and `File: <path>`, the package-boundary plugin among them), a module it
+ * failed to load or resolve from a file. Worktree-relative, sorted.
+ */
+export function unloadableFiles(wt, out) {
+  const roots = [...new Set([path.resolve(wt), realish(wt)])]
+  const rel = f => {
+    const clean = f.replace(/:\d+(?::\d+)?$/, '').replace(/[?#].*$/, '')
+    if (!path.isAbsolute(clean)) return clean.startsWith('..') ? null : clean
+    for (const r of roots) {
+      const x = path.relative(r, clean)
+      if (!x.startsWith('..') && !path.isAbsolute(x)) return x.split(path.sep).join('/')
+    }
+    return null
+  }
+  const files = new Set()
+  const add = f => {
+    const r = f ? rel(f) : null
+    if (r) files.add(r)
+  }
+  for (const m of out.matchAll(/^\s*Plugin: \S+\s*\n\s*File: (\S+)/gm)) add(m[1])
+  for (const m of out.matchAll(
+    /Failed to load url \S+ \(resolved id: [^)]*\) in (\S+?)\.?(?:\s|$)/g
+  ))
+    add(m[1])
+  for (const m of out.matchAll(/Failed to resolve import "[^"]+" from "([^"]+)"/g)) add(m[1])
+  return [...files].sort()
+}
+
+/**
+ * Which open item, outside `closing`, holds `file`: one whose paths name it (a folder ending in
+ * `/` covers the files under it). Null when none does.
+ */
+export function itemHolding(items, file, closing = new Set()) {
+  return (
+    items.find(i => {
+      if (i.state !== 'todo' && i.state !== 'doing') return false
+      if (closing.has(i.id)) return false
+      return [...ownPaths(i)].some(p => p === file || (p.endsWith('/') && file.startsWith(p)))
+    }) ?? null
+  )
+}
+
+/**
+ * A failing run attributed to the open items whose files did not load: the reason `--tests-failing`
+ * would give, or null when the run names no unloadable file another open item holds (the failure
+ * is then the change's own).
+ */
+export function loadFailureReason(wt, items, run, closing) {
+  const held = []
+  for (const f of unloadableFiles(wt, run.out)) {
+    const holder = itemHolding(items, f, closing)
+    if (holder) held.push(`${holder.id} (${f})`)
+  }
+  if (held.length === 0) return null
+  return `${held.join(', ')}: its file does not load (a transform or module error), so the tests that reach it fail until it is settled; finish's gate runs them again`
+}
+
 /** The changed paths that are no longer in the worktree: deleted by the change. */
 const deletedOf = (wt, changed) => changed.filter(p => !existsSync(path.join(wt, p)))
 
@@ -302,7 +361,10 @@ export function closeMessage({
 }
 
 /** Why the close is refused, or null. */
-export function closeProblem(item, { changed, nothing, rung }) {
+/** A test file: under a `tests/` folder, or named `*.test.*` / `*.spec.*`. */
+const TEST_PATH = /(?:^|\/)tests?\/|\.(?:test|spec)\.[cm]?[jt]sx?$/
+
+export function closeProblem(item, { changed, nothing, rung, files = [], deleted = [] }) {
   if (nothing && changed.length) {
     return `--nothing, but the worktree has changes: ${changed.slice(0, 5).join(', ')}`
   }
@@ -311,8 +373,12 @@ export function closeProblem(item, { changed, nothing, rung }) {
   }
   const sealed = item.kind === 'edit-sealed' || item.kind === 'edit-gone'
   if (sealed && !rung) return `an edit to sealed code names its rung: --rung <${RUNGS.join('|')}>`
-  if (rung === 'obsolete' && !nothing) {
-    return 'obsolete means 1.0 already does it: nothing to change (--nothing), or it is another rung'
+  // Obsolete changes nothing, with one exception: the app's own copies of kit tests that 1.0's
+  // tests already cover are deleted with it (keeping them would run the 0.x behaviour's tests).
+  const gone = new Set(deleted)
+  const dropsTestCopies = changed.length > 0 && changed.every(p => gone.has(p) && TEST_PATH.test(p))
+  if (rung === 'obsolete' && !nothing && !dropsTestCopies) {
+    return "obsolete means 1.0 already does it: nothing to change (--nothing; or deleting only the app's copies of kit tests 1.0 covers), or it is another rung"
   }
   // A seam or a move puts the change in another file by definition (the app's nav, a domain's
   // slot, the file the code moved to): only the other rungs must touch the item's own paths.
@@ -321,15 +387,42 @@ export function closeProblem(item, { changed, nothing, rung }) {
     !sealed &&
     rung !== 'seam' &&
     rung !== 'move' &&
+    rung !== 'obsolete' &&
     ['scaffold', 'test', 'guidance', 'import'].includes(groupOf(item)) &&
     item.paths?.length
   if (mustTouch) {
     const own = new Set([...ownPaths(item), ...importTargets(item)])
-    if (!changed.some(p => own.has(p))) {
-      return `none of this item's paths changed (${[...own].join(', ')}): its change is elsewhere, so it is another item's`
+    // A path the decision declares in "files" is where its change landed (a scaffold edit whose
+    // change is a kit package's, a guidance file convert moved): it counts as the item's own.
+    const declared = p => files.some(f => f === p || (f.endsWith('/') && p.startsWith(f)))
+    if (!changed.some(p => own.has(p) || declared(p))) {
+      return `none of this item's paths changed (${[...own].join(', ')}): its change is elsewhere, so it is another item's (when it is this item's change, landed in another file, name that file in the decision's "files")`
     }
   }
   return null
+}
+
+/**
+ * The test files a failing run names (vitest's `FAIL` lines), sorted and once each: the tail of
+ * the output alone loses them when many fail.
+ */
+export function failingTestFiles(out) {
+  const files = new Set()
+  for (const line of String(out ?? '').split('\n')) {
+    if (!/\bFAIL\b/.test(line)) continue
+    for (const m of line.matchAll(/([\w@./-]+\.(?:test|spec)\.[cm]?[jt]sx?)/g)) files.add(m[1])
+  }
+  return [...files].sort()
+}
+
+/** A failed run for the message: every failing test file, then the output's tail. */
+const failedRunText = r => {
+  const files = failingTestFiles(r.out)
+  return [
+    `${r.label}:`,
+    ...(files.length ? [`failing test files (${files.length}):`, ...files.map(f => `  ${f}`)] : []),
+    r.out.split('\n').slice(-40).join('\n'),
+  ].join('\n')
 }
 
 export async function main(argv, io = consoleIo()) {
@@ -369,7 +462,7 @@ export async function main(argv, io = consoleIo()) {
     return EXIT.usage
   }
   const { note, rung, deferred, owner } = parsed.values
-  const testsFailing = parsed.values['tests-failing']
+  let testsFailing = parsed.values['tests-failing']
   const modes = [note !== undefined, deferred !== undefined, owner !== undefined].filter(Boolean)
   if (modes.length !== 1) {
     io.warn(`replant done: give exactly one of --note, --deferred, --owner\n\n${USAGE}`)
@@ -468,6 +561,7 @@ export async function main(argv, io = consoleIo()) {
     changed: changed.length || parsed.flags.nothing ? changed : ignoredPlaced,
     nothing: Boolean(parsed.flags.nothing),
     rung,
+    deleted: deletedOf(wt, changed),
   })
   if (problem) {
     io.warn(`replant done: ${id}: ${problem}`)
@@ -505,10 +599,19 @@ export async function main(argv, io = consoleIo()) {
       ...tests.ran.map(r => `  ${r.ok ? 'passed' : 'FAILED'}: ${r.label}`)
     )
   }
+  // A run that fails only because another open item's file does not load is that item's.
+  if (tests.failed.length && testsFailing === undefined) {
+    const closing = new Set([id, ...also])
+    const reasons = tests.failed.map(r => loadFailureReason(wt, state.items, r, closing))
+    if (reasons.every(Boolean)) {
+      testsFailing = [...new Set(reasons)].join('; ')
+      io.log(`${id}: the failing kit tests are attributed to another open item: ${testsFailing}`)
+    }
+  }
   if (tests.failed.length && testsFailing === undefined) {
     io.warn(
-      `replant done: ${id}: kit tests this change brings into the gate fail. Carry each failure's intent (into this package's edit, a waiver the suite allows, the regenerated roles table), or, when a failure waits on another open item's change, close with --tests-failing "<that item and why>". The api suites need the test database up (\`pnpm test:db:up\`).`,
-      ...tests.failed.map(r => `${r.label}:\n${r.out.split('\n').slice(-40).join('\n')}`)
+      `replant done: ${id}: kit tests this change brings into the gate fail. Carry each failure's intent (into this package's edit, a waiver the suite allows, the regenerated roles table), or, when a failure waits on another open item's change, close with --tests-failing "<that item and why>". The api suites need the shared test database up (any earlier full \`pnpm test\` starts or reuses it).`,
+      ...tests.failed.map(failedRunText)
     )
     return EXIT.refused
   }
@@ -555,12 +658,32 @@ export async function main(argv, io = consoleIo()) {
     delete it.reason
   }
   state.head = sha
+  const rederived = await rederive(state, wt, changed)
   writeState(state)
   io.log(
-    `${ids.join(', ')}: done in ${sha.slice(0, 12)}${dropped.length ? ` (${dropped.length} import item(s) closed with the file(s) it deletes)` : ''}${changed.length ? ` (${changed.length} file(s))` : ignoredPlaced.length ? ` (${ignoredPlaced.join(', ')}: ignored by git, never committed)` : ' (nothing changed)'}. ${orderedOpen(state.items).length} open item(s) left: \`next\`.`
+    `${ids.join(', ')}: done in ${sha.slice(0, 12)}${dropped.length ? ` (${dropped.length} import item(s) closed with the file(s) it deletes)` : ''}${changed.length ? ` (${changed.length} file(s))` : ignoredPlaced.length ? ` (${ignoredPlaced.join(', ')}: ignored by git, never committed)` : ' (nothing changed)'}. ${orderedOpen(state.items).length} open item(s) left: \`next\`.`,
+    ...rederivedLines(rederived)
   )
   return EXIT.ok
 }
+
+/**
+ * The plugin packages that import a package this close changed, typechecked again
+ * (`rederiveDependents`): an importer's own error shows only once its dependency's is fixed.
+ * The ids of the `plugin-check` items it opened. Only when the change touches a plugin package.
+ */
+async function rederive(state, wt, changed) {
+  if (!changed.some(p => p.startsWith('packages/plugin-'))) return []
+  const { rederiveDependents } = await import('./plugins.mjs')
+  return rederiveDependents(state, wt, changed)
+}
+
+const rederivedLines = ids =>
+  ids.length
+    ? [
+        `The packages that import the changed plugin package typechecked again: ${ids.length} plugin-check item(s) opened for their own errors (${ids.join(', ')}).`,
+      ]
+    : []
 
 /** A decision's fields, as the batch file may spell them. */
 const DECISION_KEYS = new Set([
@@ -734,6 +857,8 @@ export async function doneBatch(wtArg, file, io) {
       changed: mine.length || d.nothing ? mine : ignoredPlaced,
       nothing: d.nothing,
       rung: d.rung,
+      files: d.files,
+      deleted: deletedOf(wt, mine),
     })
     if (p) problems.push(`${d.id}: ${p}`)
   }
@@ -796,13 +921,19 @@ export async function doneBatch(wtArg, file, io) {
         return [d.id, [...t.web, ...t.apps]]
       })
     )
-    const covered = coverFailures(decisions, tests.failed, r =>
-      blame(decisions, r.out, x => selection.get(x.id))
-    )
+    const closingNow = new Set(decisions.flatMap(d => [d.id, ...d.also]))
+    const covered = coverFailures(decisions, tests.failed, r => {
+      const blamed = blame(decisions, r.out, x => selection.get(x.id))
+      // A run that fails only because another open item's file does not load is that item's.
+      const reason = loadFailureReason(wt, state.items, r, closingNow)
+      if (!reason) return blamed
+      io.log(`The failing run ${r.label} is attributed to another open item: ${reason}`)
+      return blamed.map(d => (d.testsFailing ? d : { ...d, testsFailing: reason }))
+    })
     if (covered.refused.length) {
       io.warn(
         `replant done: the batch is refused, nothing committed: kit tests it brings into the gate fail, from the changes of ${covered.refused.map(d => d.id).join(', ')}. Carry each failure's intent, or, when it waits on another open item's change, give one decision of those it is attributed to "tests-failing": "<that item and why>" (it covers the others).`,
-        ...tests.failed.map(r => `${r.label}:\n${r.out.split('\n').slice(-40).join('\n')}`)
+        ...tests.failed.map(failedRunText)
       )
       return EXIT.refused
     }
@@ -853,11 +984,13 @@ export async function doneBatch(wtArg, file, io) {
       `  ${[d.id, ...d.also, ...dropped].join(', ')}: ${sha.slice(0, 12)} (${mine.length ? `${mine.length} file(s)` : 'nothing changed'})`
     )
   }
+  const rederived = await rederive(state, wt, changed)
   writeState(state)
   io.log(
     `${decisions.length} decision(s) closed, a commit each:`,
     ...lines,
-    `${orderedOpen(state.items).length} open item(s) left: \`next\`.`
+    `${orderedOpen(state.items).length} open item(s) left: \`next\`.`,
+    ...rederivedLines(rederived)
   )
   return EXIT.ok
 }

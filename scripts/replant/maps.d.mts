@@ -49,6 +49,8 @@ export interface Maps {
   paths: Record<string, PathRecord>
   /** Old file → name → its record. */
   symbols: Record<string, Record<string, SymbolRecord>>
+  /** Every name a 1.0 public entry exports → its entries, the one to import first. */
+  exportedBy?: Record<string, string[]>
   /** Tokens 1.0's packages write as `rocketflare.<token>`. */
   namespace: string[]
   problems: { file: string; error: string }[]

@@ -28,8 +28,10 @@ import {
   sameMajor,
 } from '../../../../scripts/replant/auto-close.mjs'
 import { carryPackageJson } from '../../../../scripts/replant/carry-config.mjs'
+import { USAGE as CHECK_USAGE } from '../../../../scripts/replant/check.mjs'
 import { main as finish } from '../../../../scripts/replant/finish.mjs'
 import { itemCommits, renderReport } from '../../../../scripts/replant/finish-lib.mjs'
+import { USAGE as INVENTORY_USAGE } from '../../../../scripts/replant/inventory.mjs'
 import {
   itemTests,
   roleLinesChanged,
@@ -44,6 +46,8 @@ import {
   coverFailures,
   USAGE as DONE_USAGE,
   main as done,
+  failingTestFiles,
+  unloadableFiles,
 } from '../../../../scripts/replant/next-done.mjs'
 import { currentHome, orderedOpen, pendingPhases } from '../../../../scripts/replant/next-lib.mjs'
 import {
@@ -52,8 +56,16 @@ import {
   removeSkill,
   SKILL_DIR,
 } from '../../../../scripts/replant/next-skill.mjs'
+import { USAGE as PLANT_USAGE } from '../../../../scripts/replant/plant.mjs'
+import {
+  dependentPlugins,
+  rederiveDependents,
+  typecheckCheckItem,
+} from '../../../../scripts/replant/plugins.mjs'
 import {
   convertLeftHelp,
+  repointConverted,
+  routeTypecheck,
   splitTypecheck,
   typecheckErrorsByFile,
 } from '../../../../scripts/replant/plugins-lib.mjs'
@@ -715,7 +727,7 @@ describe('replant next --id --reopen', () => {
 })
 
 describe('replant next --id', () => {
-  it('takes another item while the doing one has nothing uncommitted, and refuses once it has', async () => {
+  it('takes another item while the doing one has nothing uncommitted, and once it has, shows another only to read', async () => {
     const w = world()
     const first = await run(next, [w.wt, '--json'])
     expect(JSON.parse(first.out).item.id).toBe('carry:tomls:conflict:X')
@@ -725,9 +737,120 @@ describe('replant next --id', () => {
     expect(items.find((i: Item) => i.id === 'carry:tomls:conflict:X').state).toBe('todo')
     expect(items.find((i: Item) => i.id === 'main:abc').state).toBe('doing')
     write(w.wt, 'apps/web/src/x.ts', 'export const x = 1\n')
-    const refused = await run(next, [w.wt, '--id', 'guidance-1'])
-    expect(refused.code).toBe(1)
-    expect(refused.out).toContain('main:abc is doing, with uncommitted changes')
+    // Once it has, another item is shown to read, never taken: the doing one keeps its place.
+    const read = await run(next, [w.wt, '--id', 'guidance-1'])
+    expect(read.code, read.out).toBe(0)
+    expect(read.out).toContain('Read only: main:abc is doing, with uncommitted changes')
+    expect(read.out).toContain('guidance-1')
+    const after = w.stateOf().items
+    expect(after.find((i: Item) => i.id === 'guidance-1').state).toBe('todo')
+    expect(after.find((i: Item) => i.id === 'main:abc').state).toBe('doing')
+  })
+})
+
+describe('replant next and done: a plugin item that leaves a package that does not load', () => {
+  const blocker = {
+    id: 'plugin-convert-left-1',
+    kind: 'plugin-convert-left',
+    paths: ['packages/plugin-crm/src/api/routes.ts'],
+    state: 'todo',
+    source: { detail: { left: { kind: 'app-import', specifier: '@/plugins/api/peers' } } },
+  }
+  const selfPath = {
+    id: 'plugin-convert-left-2',
+    kind: 'plugin-convert-left',
+    paths: ['packages/plugin-crm/tests/api/snap.test.ts'],
+    state: 'todo',
+    source: { detail: { left: { kind: 'self-path', specifier: '../../x' } } },
+  }
+  const addItems = (w: ReturnType<typeof world>, extra: object[]) => {
+    const file = path.join(w.wt, '.upgrade', `replant-${V}`, 'state.json')
+    const state = JSON.parse(readFileSync(file, 'utf8'))
+    state.items.push(...extra)
+    writeFileSync(file, JSON.stringify(state, null, 2))
+  }
+
+  it('is served before the first item whose done runs tests, in next and in next --all', async () => {
+    const w = world()
+    await run(next, [w.wt, '--json'])
+    const base = w
+      .stateOf()
+      .items.filter((i: Item) => i.state !== 'done')
+      .map((i: Item) => ({ ...i, state: 'todo' as const }))
+    const ids = orderedOpen([...base, blocker, selfPath] as Item[]).map(i => i.id)
+    // edited-core (a package edit) is the first item that runs tests: the blocker goes before it;
+    // a self-path only points a path elsewhere and keeps its place among the other items.
+    expect(ids.indexOf(blocker.id)).toBe(ids.indexOf('edited-core') - 1)
+    expect(ids.indexOf('carry:migrations:generate')).toBeLessThan(ids.indexOf(blocker.id))
+    expect(ids.indexOf(selfPath.id)).toBeGreaterThan(ids.indexOf('main:abc'))
+    // A theme carry leftover runs the theme floors: the blocker comes before it too.
+    const theme = {
+      id: 'carry:theme:css:apps/web/src/ui/index.css::root',
+      kind: 'carry-leftover',
+      paths: ['apps/web/src/ui/index.css'],
+      state: 'todo',
+      source: {},
+    }
+    const withTheme = orderedOpen([...base, theme, blocker] as Item[]).map(i => i.id)
+    expect(withTheme.indexOf(blocker.id)).toBe(withTheme.indexOf(theme.id) - 1)
+
+    addItems(w, [blocker])
+    const all = await run(next, [w.wt, '--all'])
+    expect(all.code, all.out).toBe(0)
+    expect(all.out).toContain('1 plugin item(s) leave a package whose modules do not load')
+    expect(all.out.indexOf(blocker.id)).toBeLessThan(all.out.indexOf('edited-core'))
+  })
+
+  it('names the files a test run could not load', () => {
+    const wt = '/work/app-replant'
+    const out = [
+      "Error: packages/plugin-crm/src/api/routes.ts:23 imports '@/plugins/api/peers', an alias of the app",
+      '  Plugin: rocketflare:package-boundary',
+      '  File: /work/app-replant/packages/plugin-crm/src/api/routes.ts:23:4',
+      'Error: Failed to load url /src/plugins/api (resolved id: /src/plugins/api) in /work/app-replant/packages/plugin-hr/src/a.ts. Does the file exist?',
+      'Error: Failed to resolve import "../dates" from "packages/plugin-res/src/contracts.ts". Does the file exist?',
+    ].join('\n')
+    expect(unloadableFiles(wt, out)).toEqual([
+      'packages/plugin-crm/src/api/routes.ts',
+      'packages/plugin-hr/src/a.ts',
+      'packages/plugin-res/src/contracts.ts',
+    ])
+    expect(unloadableFiles(wt, 'FAIL tests/ui/contrast.test.ts > a floor')).toEqual([])
+  })
+
+  it("attributes a run that fails on another open item's unloadable file to that item", async () => {
+    const w = world()
+    withKitTests(w.wt)
+    const pnpm = testPnpm()
+    const PATH = process.env.PATH
+    process.env.PATH = `${pnpm.bin}${path.delimiter}${PATH}`
+    try {
+      await run(next, [w.wt, '--json'])
+      addItems(w, [blocker])
+      await run(next, [w.wt, '--id', 'edited-core'])
+      write(w.wt, 'packages/kit-core/src/text/slug.ts', 'export const slug = (s: string) => s\n')
+      process.env.FAKE_TEST_OUT = `  Plugin: rocketflare:package-boundary\n  File: ${path.join(realpathSync(w.wt), blocker.paths[0])}`
+      let closed: { code: number; out: string }
+      try {
+        closed = await run(done, [
+          w.wt,
+          'edited-core',
+          '--rung',
+          'edit',
+          '--note',
+          'slugs keep case',
+        ])
+      } finally {
+        delete process.env.FAKE_TEST_OUT
+      }
+      expect(closed.code, closed.out).toBe(0)
+      expect(closed.out).toContain('attributed to another open item')
+      expect(
+        git(w.wt, 'log', '-1', '--format=%(trailers:key=Replant-Tests-Failing,valueonly)')
+      ).toContain(`${blocker.id} (${blocker.paths[0]})`)
+    } finally {
+      process.env.PATH = PATH
+    }
   })
 })
 
@@ -876,6 +999,80 @@ describe('a plugin check that fails on the typecheck', () => {
     // A plugin check's fix in a file outside its package: named in its "files", no rung needed.
     const b = assignFiles([d('check', ['apps/web/src/kit.ts'])], items, ['apps/web/src/kit.ts'])
     expect(b.problems).toEqual([])
+  })
+
+  it("routes an error in a dependency's file to the dependency, and re-derives the importer once it closes", () => {
+    // The importer's tsc reaches into the dependency's sources: the dependency's error is its own.
+    const sales = typecheckErrorsByFile(
+      [
+        '../plugin-workpack/src/seed.ts(3,1): error TS2554: Expected 2 arguments, but got 1.',
+        'src/routes.ts(5,2): error TS2304: Cannot find name q.',
+      ].join('\n'),
+      'packages/plugin-sales'
+    )
+    const routed = routeTypecheck(sales, 'sales')
+    expect([...routed.own.keys()]).toEqual(['packages/plugin-sales/src/routes.ts'])
+    expect([...routed.others.keys()]).toEqual(['workpack'])
+    expect([...(routed.others.get('workpack')?.keys() ?? [])]).toEqual([
+      'packages/plugin-workpack/src/seed.ts',
+    ])
+    const made = typecheckCheckItem('workpack', routed.others.get('workpack') ?? new Map(), [], {
+      cause: 'an importer reaches it',
+    })
+    expect(made.item?.paths).toEqual(['packages/plugin-workpack/src/seed.ts'])
+    expect(made.item?.source?.plugin).toBe('workpack')
+
+    // The dependency's item closed: the importer typechecks again, and its own error is an item.
+    const wt = tmp('rf-loop-deps-')
+    write(
+      wt,
+      'packages/plugin-workpack/package.json',
+      JSON.stringify({ name: '@acme/plugin-workpack' })
+    )
+    write(
+      wt,
+      'packages/plugin-sales/package.json',
+      JSON.stringify({
+        name: '@acme/plugin-sales',
+        dependencies: { '@acme/plugin-workpack': 'workspace:*' },
+      })
+    )
+    write(wt, 'packages/plugin-notes/package.json', JSON.stringify({ name: '@acme/plugin-notes' }))
+    expect(dependentPlugins(wt, 'workpack')).toEqual(['sales'])
+    const state = {
+      items: [
+        {
+          id: 'edit-x',
+          kind: 'plugin-edit',
+          paths: ['packages/plugin-sales/src/x.ts'],
+          state: 'todo',
+        },
+      ],
+    } as unknown as Parameters<typeof rederiveDependents>[0]
+    const calls: string[] = []
+    const opened = rederiveDependents(state, wt, ['packages/plugin-workpack/src/seed.ts'], {
+      typecheck: (_wt, id) => {
+        calls.push(id)
+        return [
+          'src/seed-all.ts(8,3): error TS2554: Expected 2 arguments, but got 1.',
+          'src/x.ts(1,1): error TS2304: Cannot find name y.',
+        ].join('\n')
+      },
+    })
+    expect(calls).toEqual(['sales'])
+    expect(opened).toHaveLength(1)
+    const item = state.items.find(i => i.id === opened[0])
+    expect(item?.kind).toBe('plugin-check')
+    expect(item?.state).toBe('todo')
+    expect(item?.paths).toEqual(['packages/plugin-sales/src/seed-all.ts'])
+    // The error in a file another open item holds is printed on that item.
+    expect(state.items.find(i => i.id === 'edit-x')?.source).toMatchObject({
+      typecheck: { 'packages/plugin-sales/src/x.ts': ['1:1 TS2304 Cannot find name y.'] },
+    })
+    // A change to a package nothing imports re-derives nothing.
+    expect(
+      rederiveDependents(state, wt, ['packages/plugin-notes/src/a.ts'], { typecheck: () => '' })
+    ).toEqual([])
   })
 
   it('prints the errors on the item that holds the file, and says "files" in the text', async () => {
@@ -1088,7 +1285,7 @@ function testPnpm() {
   write(
     bin,
     'pnpm',
-    `#!/bin/sh\necho "$@" >> "${log}"\ncase "$1" in\n  test) if [ -n "$FAKE_TEST_FAIL" ]; then echo "FAIL packages/kit-core/tests/api/config-builder.test.ts" >&2; exit 1; fi ;;\n  *) exit 0 ;;\nesac\n`
+    `#!/bin/sh\necho "$@" >> "${log}"\ncase "$1" in\n  test) if [ -n "$FAKE_TEST_OUT" ]; then printf '%s\\n' "$FAKE_TEST_OUT" >&2; exit 1; fi; if [ -n "$FAKE_TEST_FAIL" ]; then echo "FAIL packages/kit-core/tests/api/config-builder.test.ts" >&2; exit 1; fi ;;\n  *) exit 0 ;;\nesac\n`
   )
   chmodSync(path.join(bin, 'pnpm'), 0o755)
   return { bin, calls: () => (existsSync(log) ? readFileSync(log, 'utf8') : '') }
@@ -1264,6 +1461,9 @@ describe('replant done: the kit tests an item touches', () => {
       expect(refused.out).toContain('kit-core edited')
       expect(refused.out).toContain('kit tests this change brings into the gate fail')
       expect(refused.out).toContain('config-builder.test.ts')
+      expect(refused.out).toContain(
+        'failing test files (1):\n  packages/kit-core/tests/api/config-builder.test.ts'
+      )
       const real = realpathSync(w.wt)
       expect(pnpm.calls()).toContain(
         `test ${path.join(real, 'packages/kit-core/tests/api')} ${path.join(real, 'packages/kit-core/tests/config')}`
@@ -1818,6 +2018,104 @@ describe('replant next --all: a kind of item at a glance', () => {
   })
 })
 
+describe('replant done: where a change lands, and what a refusal prints', () => {
+  const scaffold = {
+    id: 'edited-seed',
+    kind: 'edit-scaffold',
+    paths: ['apps/web/scripts/seed.ts'],
+    state: 'todo',
+  } as Item
+  const kitFile = 'packages/kit-tools/src/seed/plugin-seeds.mjs'
+
+  it('lets a scaffold edit whose change landed in a kit package close on the file it declares', () => {
+    const facts = { changed: [kitFile], nothing: false, rung: 'scaffold' }
+    expect(closeProblem(scaffold, facts)).toContain("none of this item's paths changed")
+    expect(closeProblem(scaffold, { ...facts, files: [kitFile] })).toBeNull()
+    expect(closeProblem(scaffold, { ...facts, files: ['packages/kit-tools/'] })).toBeNull()
+    expect(closeProblem(scaffold, { ...facts, files: ['packages/kit-core/'] })).toContain(
+      "none of this item's paths changed"
+    )
+  })
+
+  it("closes obsolete when the decision only deletes the app's copies of kit tests", () => {
+    const item = {
+      id: 'test-decide-1',
+      kind: 'test-decide',
+      paths: ['apps/web/tests/config/provision-neon.test.ts'],
+      state: 'todo',
+    } as Item
+    const tests = ['apps/web/tests/config/provision-neon.test.ts', 'apps/web/tests/ui/x.test.tsx']
+    expect(
+      closeProblem(item, { changed: tests, deleted: tests, nothing: false, rung: 'obsolete' })
+    ).toBeNull()
+    // Anything else changed, or a file kept, is not obsolete.
+    expect(
+      closeProblem(item, {
+        changed: [...tests, 'apps/web/src/x.ts'],
+        deleted: [...tests, 'apps/web/src/x.ts'],
+        nothing: false,
+        rung: 'obsolete',
+      })
+    ).toContain('obsolete means 1.0 already does it')
+    expect(
+      closeProblem(item, { changed: tests, deleted: [], nothing: false, rung: 'obsolete' })
+    ).toContain('obsolete means 1.0 already does it')
+  })
+
+  it("points an item at the README plugin convert folded the tree's CLAUDE.md into", () => {
+    const items = [
+      {
+        id: 'size',
+        kind: 'guidance-size',
+        state: 'todo',
+        paths: ['apps/web/src/plugins/res/CLAUDE.md'],
+      },
+      {
+        id: 'moved',
+        kind: 'guidance-stale-paths',
+        state: 'todo',
+        paths: ['apps/web/src/plugins/res/server/notes.md'],
+      },
+      {
+        id: 'closed',
+        kind: 'guidance-size',
+        state: 'done',
+        paths: ['apps/web/src/plugins/res/README.md'],
+      },
+      {
+        id: 'other',
+        kind: 'guidance-size',
+        state: 'todo',
+        paths: ['apps/web/src/plugins/crm/CLAUDE.md'],
+      },
+    ]
+    const ids = repointConverted(items, 'res', [
+      {
+        from: 'apps/web/src/plugins/res/server/notes.md',
+        to: 'packages/plugin-res/src/server/notes.md',
+      },
+    ])
+    expect(ids).toEqual(['size', 'moved'])
+    expect(items[0].paths).toEqual(['packages/plugin-res/README.md'])
+    expect(items[1].paths).toEqual(['packages/plugin-res/src/server/notes.md'])
+    expect(items[2].paths).toEqual(['apps/web/src/plugins/res/README.md'])
+    expect(items[3].paths).toEqual(['apps/web/src/plugins/crm/CLAUDE.md'])
+  })
+
+  it("names every failing test file, which the output's tail loses", () => {
+    const out = [
+      ' FAIL  |ui| tests/ui/contrast.test.ts > the dark theme > a floor',
+      ' FAIL  |api| packages/plugin-crm/tests/api/deals.test.ts > deals',
+      ' FAIL  |ui| tests/ui/contrast.test.ts > another floor',
+      ...Array.from({ length: 60 }, (_, i) => `noise ${i}`),
+    ].join('\n')
+    expect(failingTestFiles(out)).toEqual([
+      'packages/plugin-crm/tests/api/deals.test.ts',
+      'tests/ui/contrast.test.ts',
+    ])
+  })
+})
+
 describe('replant done --batch', () => {
   // The flow: `next --all` (which takes the inventory's items in), the changes, then the batch.
   const world2 = async () => {
@@ -2120,5 +2418,37 @@ describe("the skill's loop and the commands it drives", () => {
     expect(skill).toContain('## A plugin package with many items: one sub-agent')
     expect(skill).toContain('the main loop **pauses**')
     expect(skill).toContain('writes no file\n  outside that folder')
+  })
+
+  it('agrees with the commands and with itself where two rehearsals found it did not', () => {
+    const both = `${skill}\n${loop}`
+    const flat = both.replace(/\s+/g, ' ')
+    // The shared test server, never this checkout's own containers.
+    expect(flat).not.toContain('(`pnpm test:db:up`)')
+    expect(flat).not.toContain('up: `pnpm test:db:up`')
+    expect(flat).toContain('the shared test server')
+    expect(flat).toContain('Never `pnpm test:db:up`')
+    // TEST_KIT_PACKAGES names a package's folder: a plugin's is plugin-<id>.
+    expect(flat).toContain('`plugin-<id>` for an installed (published) plugin')
+    // --main: check and plant take it, inventory does not.
+    expect(CHECK_USAGE).toContain('--main')
+    expect(PLANT_USAGE).toContain('--main')
+    expect(INVENTORY_USAGE).not.toContain('--main')
+    expect(flat).toContain('`inventory` takes no `--main`')
+    // The 0.x manifest is plugin.json.
+    expect(both).not.toContain('rocketflare-plugin.json')
+    expect(flat).toContain('apps/web/src/plugins/<id>/plugin.json')
+    // One answer on the whole-tree plugin check: the main loop runs it once the sub-agent returns.
+    expect(flat).toContain(
+      'the main loop runs plain `pnpm plugin check` once the sub-agent returns'
+    )
+    expect(flat).toContain('`pnpm plugin check` over the whole tree once it returns')
+    // A replay of known decisions may be large; judgement stays small.
+    expect(flat).toContain('A replay of decisions already made')
+    // The hints the rehearsals improvised.
+    expect(flat).toContain('`import.meta.env` in a package')
+    expect(flat).toContain('without running a script that writes outside its package')
+    expect(flat).toContain('`<name>.app.test.ts`')
+    expect(flat).toContain('An app-owned plugin package may depend on `@rocketflare/shared`')
   })
 })

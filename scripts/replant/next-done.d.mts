@@ -18,8 +18,14 @@ export function closeProblem(
     changed: readonly string[]
     nothing: boolean
     rung?: string
+    /** The decision's declared "files": a change landing there counts as the item's own. */
+    files?: readonly string[]
+    /** The changed paths the change deletes. */
+    deleted?: readonly string[]
   }
 ): string | null
+/** The test files a failing run's `FAIL` lines name, sorted. */
+export function failingTestFiles(out: string): string[]
 /** The units' public functions file and the command that writes it, worktree-relative. */
 export const UNIT_DOORS: Readonly<{ file: string; bin: string }>
 /** Write the units' public functions file again from the source, when the worktree has the command. */
@@ -77,3 +83,18 @@ export function coverFailures<D extends { id: string; testsFailing?: string }>(
   failed: readonly { label: string; out: string }[],
   blameOf: (run: { label: string; out: string }) => readonly D[]
 ): { failingOf: Map<string, { labels: string[]; reason: string }>; refused: D[] }
+/** The worktree files a test run could not load (a transform or module error), from its output. */
+export function unloadableFiles(wt: string, out: string): string[]
+/** The open item, outside `closing`, whose paths hold `file`. */
+export function itemHolding(
+  items: readonly import('./state.mjs').Item[],
+  file: string,
+  closing?: ReadonlySet<string>
+): import('./state.mjs').Item | null
+/** The reason a failing run is another open item's (its file does not load), or null. */
+export function loadFailureReason(
+  wt: string,
+  items: readonly import('./state.mjs').Item[],
+  run: { label: string; out: string },
+  closing: ReadonlySet<string>
+): string | null

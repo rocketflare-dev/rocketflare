@@ -46,7 +46,7 @@ import {
 } from '../../packages/kit-tools/src/upgrade/upgrade-plan.mjs'
 import { itemId, pluginOf } from './classify.mjs'
 import { isEntry } from './common.mjs'
-import { commitOf, lsTree, readBlobs, tryGit } from './git-read.mjs'
+import { commitOf, lsTree, pathsDecisionsRemoved, readBlobs, tryGit } from './git-read.mjs'
 import { findProvenance, kitLayoutHome, resolvePin } from './inventory.mjs'
 import {
   CODE_FILE,
@@ -65,7 +65,13 @@ import {
   workspacePackages,
 } from './maps.mjs'
 import { loadPinRename } from './normalise.mjs'
-import { ITEM_KINDS, reversalFor, reverseNames, rewriteSource } from './rewrite-lib.mjs'
+import {
+  declarationSignature,
+  ITEM_KINDS,
+  reversalFor,
+  reverseNames,
+  rewriteSource,
+} from './rewrite-lib.mjs'
 
 const KIT_ROOT = path.resolve(import.meta.dirname, '../..')
 const STATE_FILE = '.upgrade/replant-1.0.0/state.json'
@@ -367,6 +373,44 @@ export async function planRewrite(options) {
     }
   }
 
+  /**
+   * The kit module a name the copy's version of a kit module re-exports comes from, when it is a
+   * kit file (a type the copy made reachable from a barrel): its 1.0 answer is that module's.
+   */
+  const copyKitOrigin = (kitPath, name) => {
+    if (!copyExports(kitPath)?.has(name)) return null
+    try {
+      const file = copyReader.exportsOf(kitPath).find(e => e.name === name)?.file
+      return file && file !== kitPath && isKitFile(file) ? file : null
+    } catch {
+      return null
+    }
+  }
+
+  /**
+   * Whether the copy changed the signature of `name` in kit file `kitPath` (`declarationSignature`
+   * of the copy's text, its names given back to the kit, against the pin's): the copy's callers
+   * were then written against its own form.
+   */
+  const signatureCache = new Map()
+  const copyChangedSignature = (kitPath, name) => {
+    const key = `${kitPath}#${name}`
+    if (signatureCache.has(key)) return signatureCache.get(key)
+    let changed = false
+    const e = kitPin.get(kitPath)
+    const copyText = readCopyBlob(kitPath)
+    if (e && copyText !== null) {
+      const pinText = readBlobs(kitDir, [e.oid]).get(e.oid)?.toString('utf8') ?? ''
+      if (pinText !== copyText) {
+        const before = declarationSignature(kitPath, pinText, name)
+        const after = declarationSignature(kitPath, reverseNames(copyText, reversal).text, name)
+        changed = before !== null && after !== null && before !== after
+      }
+    }
+    signatureCache.set(key, changed)
+    return changed
+  }
+
   const ctx = {
     reversal,
     resolveOld,
@@ -374,6 +418,8 @@ export async function planRewrite(options) {
     placeOf,
     copyExports,
     copyExportOrigin,
+    copyKitOrigin,
+    copyChangedSignature,
     suggestHome: (p, importer) =>
       suggestHome(p, app.slug, domainOf(importer, domains) ?? homeOf.get(importer) ?? null),
   }
@@ -384,6 +430,9 @@ export async function planRewrite(options) {
     const before = JSON.parse(readFileSync(path.join(worktree, ITEMS_FILE), 'utf8'))
     for (const f of before.files ?? []) if (f.carried) carriedBefore.add(f.path)
   } catch {}
+  // A path an earlier run carried, or a closed decision deleted or moved, that is gone from the
+  // worktree now stays gone: what is at HEAD is the replant's, the 0.x snapshot only its source.
+  const removedByDecision = pathsDecisionsRemoved(worktree)
   const files = []
   const items = []
   const writes = new Map()
@@ -405,6 +454,11 @@ export async function planRewrite(options) {
       }
       const abs = path.join(worktree, f.to)
       const present = existsSync(abs)
+      if (f.carried && !present && (carriedBefore.has(f.to) || removedByDecision.has(f.to))) {
+        record.status = 'removed'
+        record.reason = 'a closed decision deleted or moved it since the rewrite carried it'
+        continue
+      }
       // 1.0's own file at an own file's place: never overwritten. A file an earlier run carried
       // there is the copy's, and is rewritten in place.
       if (f.carried && present && kitTarget.has(f.to) && !carriedBefore.has(f.to)) {
@@ -615,6 +669,9 @@ export function renderPlan(plan, { applied = false } = {}) {
   }
   const refused = plan.files.filter(f => f.status === 'refused')
   for (const f of refused) out.push(`  ! ${f.path}: ${f.reason}`)
+  for (const f of plan.files.filter(x => x.status === 'removed')) {
+    out.push(`  x ${f.path}: ${f.reason}, left out`)
+  }
   for (const f of plan.files.filter(x => x.status === 'edited')) {
     out.push(`  = ${f.path}: edited since the last run, left as it is`)
   }

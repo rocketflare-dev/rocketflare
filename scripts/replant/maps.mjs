@@ -532,6 +532,20 @@ export function buildMaps({ kitDir = KIT_ROOT, pin, target, layout }) {
 
     const choose = (list, direct, declFile) => chooseEntry(list, { direct, declFile, appFacing })
 
+    /**
+     * Every name a public entry of 1.0 exports, by name: its entries, the one to import first. A
+     * name the copy added to a kit module that 1.0 ships itself is 1.0's (a `signature` item).
+     */
+    const exportedBy = {}
+    for (const [name, keys] of byName) {
+      const list = [...keys].flatMap(k =>
+        (byDeclaration.get(k) ?? []).filter(e => e.tier === 'public')
+      )
+      if (list.length === 0) continue
+      const { chosen, others } = choose(list, null, null)
+      exportedBy[name] = [...new Set([chosen.spec, ...others])]
+    }
+
     /** A public entry's name, with the ledger's rename (an equal-shaped deprecation) applied. */
     const named = (spec, name, base) => {
       const row = ledger.get(`${spec}#${name}`)
@@ -771,6 +785,7 @@ export function buildMaps({ kitDir = KIT_ROOT, pin, target, layout }) {
       target,
       paths,
       symbols,
+      exportedBy,
       namespace: [...namespace].sort(),
       problems,
       built: { ms: Date.now() - started },
