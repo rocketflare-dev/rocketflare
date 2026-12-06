@@ -51,8 +51,10 @@ const MAX_STOP_PASSES = 6
 const run = (cmd, args) => {
   try {
     return execFileSync(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
-  } catch {
-    return '' // lsof exits 1 with no matches; ps never should, but silence is the right answer
+  } catch (error) {
+    // lsof exits 1 with no matches, or when one of several pids is gone (what it found is still
+    // on stdout); ps never should, but silence is the right answer
+    return typeof error?.stdout === 'string' ? error.stdout : ''
   }
 }
 
@@ -65,12 +67,20 @@ function processTable() {
     .map(m => ({ pid: Number(m[1]), ppid: Number(m[2]), command: m[3] }))
 }
 
-/** A process's working directory, or '' when it cannot be read (another user, gone already). */
-function cwdOf(pid) {
-  const line = run('lsof', ['-a', '-p', String(pid), '-d', 'cwd', '-Fn'])
-    .split('\n')
-    .find(l => l.startsWith('n'))
-  return line ? line.slice(1) : ''
+/**
+ * Working directories of several processes in ONE lsof call (a machine running other checkouts'
+ * stacks has dozens of dev-looking processes; one lsof each cost seconds per `pnpm dev`). A pid
+ * whose cwd cannot be read (another user, gone already) is absent.
+ */
+function cwdsOf(pids) {
+  const cwds = new Map()
+  if (pids.length === 0) return cwds
+  let pid = 0
+  for (const line of run('lsof', ['-a', '-d', 'cwd', '-Fpn', '-p', pids.join(',')]).split('\n')) {
+    if (line.startsWith('p')) pid = Number(line.slice(1))
+    else if (line.startsWith('n') && pid) cwds.set(pid, line.slice(1))
+  }
+  return cwds
 }
 
 const inRepo = p => p.startsWith(`${REPO_ROOT}/`) || p === REPO_ROOT
@@ -107,17 +117,17 @@ function selfAncestry(table) {
  */
 function ownDevProcesses(table, holders) {
   const safe = selfAncestry(table)
+  const byPid = new Map(table.map(p => [p.pid, p]))
+  const named = p => p.command.includes(`${REPO_ROOT}/`)
+  // Dev commands, and port holders (inside the repo they count even if their command line looks
+  // unfamiliar); the ones whose command names no repo path are judged by their cwd.
+  const candidates = [
+    ...table.filter(p => !safe.has(p.pid) && DEV_COMMAND.test(p.command)),
+    ...holders.map(h => byPid.get(h.pid)).filter(p => p && !safe.has(p.pid)),
+  ]
+  const cwds = cwdsOf([...new Set(candidates.filter(p => !named(p)).map(p => p.pid))])
   const owned = new Map()
-  for (const p of table) {
-    if (safe.has(p.pid) || !DEV_COMMAND.test(p.command)) continue
-    if (p.command.includes(`${REPO_ROOT}/`) || inRepo(cwdOf(p.pid))) owned.set(p.pid, p)
-  }
-  // A port holder inside the repo counts even if its command line looks unfamiliar.
-  for (const { pid } of holders) {
-    if (owned.has(pid) || safe.has(pid)) continue
-    const proc = table.find(p => p.pid === pid)
-    if (proc && (proc.command.includes(`${REPO_ROOT}/`) || inRepo(cwdOf(pid)))) owned.set(pid, proc)
-  }
+  for (const p of candidates) if (named(p) || inRepo(cwds.get(p.pid) ?? '')) owned.set(p.pid, p)
   // Descendants, breadth-first — children of an owned process are ours too.
   for (let added = true; added; ) {
     added = false
@@ -180,7 +190,8 @@ async function stop({ quiet = false } = {}) {
     const deadline = Date.now() + (pass === 0 ? GRACE_MS : 500)
     while (Date.now() < deadline && procs.some(p => alive(p.pid))) await sleep(150)
   }
-  const left = ownDevProcesses(processTable(), portHolders())
+  // Nothing was signalled: the pass that found nothing already is the answer.
+  const left = killed === 0 ? [] : ownDevProcesses(processTable(), portHolders())
   if (left.length > 0) {
     console.error(`dev: ${left.length} process(es) would not die:`)
     for (const p of left) console.error(`  ${p.pid}  ${short(p.command)}`)

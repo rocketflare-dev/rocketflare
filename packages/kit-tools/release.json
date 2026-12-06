@@ -1297,7 +1297,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "0.52.3",
-      "digest": "c3b5718cf9bf2cd2b3e8caa82af2d1bae7035cb122461fd7c278ff10ca3a7fc5",
+      "digest": "9532f2559dc6e3c5145d6b1611659206f1aea2126914b579642e646c9f2e4967",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1333,7 +1333,7 @@
         "bin/design-lint.mjs": "31a25ecc3bf34cdf6eb50bebf404e0d4d403569bdfe09387ab83ae88c183b4b3",
         "bin/detach.sh": "b85fa89d729fda6e9c593deaaf467a03115995a67e0d789410a950d8d3b9da19",
         "bin/dev-db.mjs": "0df144cefa2d73218aa69338d376a2a3949277ca7673a68dae4a6eaadebd8d7d",
-        "bin/dev-server.mjs": "f1fc36f68f4b2fc71871b073016893f6a46cf17b6191056ca883c176c05630d4",
+        "bin/dev-server.mjs": "acff265e03a7b3d8d882f7e5c03508765d96c76682ca612dbeab97ea3ed4ca87",
         "bin/examples.mjs": "d20e5df3c7ea715956b43d6b837cf2480f9849d9801cfcc649a0a7d13c883604",
         "bin/gate.mjs": "e2320b12a2257848f0f8fa63ce2ff4b70c6ade7bbe70abc3f26f7fbcfa015904",
         "bin/guard.mjs": "9c9d36859ff46b9b73acc83387fec72f08377f0c010b4e793cbcbf6947a85dfa",
