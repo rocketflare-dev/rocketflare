@@ -30,6 +30,7 @@ import {
   repoKey,
 } from '../../../../scripts/replant/classify.mjs'
 import {
+  carriedScaffoldPaths,
   checkByPlugin,
   divergence,
   packageRelease,
@@ -115,13 +116,18 @@ function pluginFiles(id: string): Record<string, string> {
     [`packages/shared/src/plugins/${id}/index.ts`]: `export const ${c}Shared = { id: '${id}', label: '${pascal(id)}' } as const\n`,
     [`apps/cli/src/plugins/${id}/index.ts`]: `/** \`rocketflare ${id} list\`: the plugin's CLI half. */\nexport const ${c}Cli = { id: '${id}' }\n`,
     [`docs/plugins/${id}/README.md`]: `# ${pascal(id)}\n\nRun \`rocketflare ${id} list\`. Its contracts are \`@rocketflare/shared/plugins/${id}\`.\n`,
+    ...(id === 'tasks' ? { [TASKS_SKILL]: SKILL_TEXT('1.0.0') } : {}),
   }
 }
+/** tasks ships a skill: its tree release at `.claude/skills/`, its package under `skills/`. */
+const TASKS_SKILL = '.claude/skills/tasks/SKILL.md'
+const SKILL_TEXT = (v: string) => `# tasks ${v}\n\nThe tasks skill.\n`
 const pathsOf = (id: string) => [
   `apps/web/src/plugins/${id}/**`,
   `packages/shared/src/plugins/${id}/**`,
   `apps/cli/src/plugins/${id}/**`,
   `docs/plugins/${id}/**`,
+  ...(id === 'tasks' ? ['.claude/skills/tasks/**'] : []),
 ]
 
 /**
@@ -130,7 +136,7 @@ const pathsOf = (id: string) => [
  * writes the package's manifest and leaves one item for the author (exit 3), `check` passes.
  */
 const PLUGIN_STUB = `import { execFileSync } from 'node:child_process'
-import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 const args = process.argv.slice(2)
 if (process.env.REPLANT_PLUGIN_LOG) appendFileSync(process.env.REPLANT_PLUGIN_LOG, JSON.stringify(args) + '\\n')
@@ -145,6 +151,16 @@ if (args[0] === 'add') {
   const show = f => execFileSync('git', ['show', tag + ':' + f], { cwd: dir })
   const pj = JSON.parse(show((sub ? sub + '/' : '') + 'plugin.json').toString())
   const files = execFileSync('git', ['ls-tree', '-r', '--name-only', tag, '--', sub || '.'], { cwd: dir, encoding: 'utf8' }).split('\\n').filter(Boolean)
+  // The package's skill lands at .claude/skills/<id>/, and an install never overwrites a file.
+  const skill = (sub ? sub + '/' : '') + 'skills/' + pj.id + '/SKILL.md'
+  const skillAt = '.claude/skills/' + pj.id + '/SKILL.md'
+  const taken = files.includes(skill) && existsSync(skillAt) ? [skillAt + ': the app has its own file there'] : []
+  if (!args.includes('--apply')) {
+    console.log(JSON.stringify({ command: 'add', id: pj.id, status: taken.length ? 'refused' : 'planned', refusals: taken.length ? [{ code: 'path-taken', details: taken }] : [] }))
+    process.exit(taken.length ? 7 : 0)
+  }
+  if (taken.length) process.exit(7)
+  if (files.includes(skill)) put(skillAt, show(skill))
   for (const f of files) put('packages/plugin-' + pj.id + '/' + (sub ? f.slice(sub.length + 1) : f), show(f))
   m.surfaces.push({ id: pj.id, kind: 'plugin', anchor: 'packages/plugin-' + pj.id + '/plugin.json', package: '@rocketflare/plugin-' + pj.id, paths: ['packages/plugin-' + pj.id + '/**'], source: { repo: dir, subdir: sub, version: pj.version }, kit: pj.kit })
   save()
@@ -227,7 +243,13 @@ function pluginRepo(): { dir: string; commits: Record<string, string> } {
   for (const id of PUBLISHED) {
     const root = `plugins/${id}`
     const files = {
-      ...Object.fromEntries(Object.entries(pluginFiles(id)).map(([p, t]) => [`${root}/${p}`, t])),
+      // A tree release holds its skills under `skills/`; the install copied them to `.claude/skills/`.
+      ...Object.fromEntries(
+        Object.entries(pluginFiles(id)).map(([p, t]) => [
+          `${root}/${p.replace(/^\.claude\/skills\//, 'skills/')}`,
+          t,
+        ])
+      ),
       [`${root}/rocketflare-plugin.json`]: `${JSON.stringify({ id, version: '1.0.0', repo: PLUGINS_URL, anchor: `apps/web/src/plugins/${id}/plugin.json`, paths: pathsOf(id) }, null, 2)}\n`,
     }
     for (const [p, t] of Object.entries(files)) write(dir, p, t)
@@ -250,6 +272,7 @@ function pluginRepo(): { dir: string; commits: Record<string, string> } {
       `{ "name": "@rocketflare/plugin-${id}", "version": "2.0.0" }\n`
     )
     write(dir, `plugins/${id}/src/index.ts`, `export const ${c}Server = { id: '${id}' }\n`)
+    if (id === 'tasks') write(dir, 'plugins/tasks/skills/tasks/SKILL.md', SKILL_TEXT('2.0.0'))
     write(
       dir,
       `plugins/${id}/src/contracts/index.ts`,
@@ -378,6 +401,10 @@ beforeAll(() => {
     git(wt, 'add', '-A')
     git(wt, 'commit', '-q', '-m', 'the rewrite')
   }
+  // The guidance step carries a plugin's skill as the copy had it, before the plugin step.
+  write(wt, TASKS_SKILL, SKILL_TEXT('1.0.0'))
+  git(wt, 'add', '-A')
+  git(wt, 'commit', '-q', '-m', 'the guidance')
   before = snapshot(copyRoot)
   planned = git(wt, 'rev-parse', 'HEAD')
   logFile = path.join(pnpmBin, 'plugin-runs.log')
@@ -427,13 +454,13 @@ describe('replant plugins', () => {
     expect(planOut).toContain("or carry it as the app's own plugin with --own wiki")
     expect(planOut).toMatch(/• notes \(app\): the app's own: \d+ file\(s\) to write/)
     // The divergence the agent judges from: tasks changed one file and added one.
-    expect(planOut).toContain('the copy changed 1 of its 9 file(s)')
+    expect(planOut).toContain('the copy changed 1 of its 10 file(s)')
     expect(planOut).not.toContain('example-feature')
     expect(planOut).toContain('Nothing was written. `--apply` carries them.')
   })
 
   it('installs each published package with 1.0’s own plugin add, from the clone', () => {
-    const adds = runs().filter(r => r[0] === 'add')
+    const adds = runs().filter(r => r[0] === 'add' && r.includes('--apply'))
     expect(adds).toEqual([
       [
         'add',
@@ -455,6 +482,20 @@ describe('replant plugins', () => {
     expect(read('packages/plugin-glossary/plugin.json')).toContain('"version":"2.0.0"')
     expect(read('packages/plugin-tasks/src/index.ts')).toBe(
       "export const tasksServer = { id: 'tasks' }\n"
+    )
+    // A dry run first: the skill the guidance step carried is where the package's lands, so it
+    // goes (the copy's edit to it would be its item), and the add lays the release's there.
+    expect(runs().filter(r => r[0] === 'add' && !r.includes('--apply'))).toContainEqual([
+      'add',
+      `${plugins.dir}@tasks-v2.0.0`,
+      '--subdir',
+      'plugins/tasks',
+      '--allow-dirty',
+      '--json',
+    ])
+    expect(read(TASKS_SKILL)).toBe(SKILL_TEXT('2.0.0'))
+    expect(git(wt, 'log', '--format=%B', `${planned}..${afterFirst}`)).toContain(
+      `the copy's ${TASKS_SKILL} removed before the add`
     )
     // No tree of a published plugin is written: its package is the plugin.
     for (const id of ['glossary', 'tasks'])
@@ -632,6 +673,40 @@ describe('the plugin step’s rules', () => {
     expect(packageRelease({ id: 'a', tags: ['a-v1.0.0'], kit: '1.0.0', shapeAt })).toEqual({
       problem: 'no release of a is a plugin package',
     })
+  })
+
+  it('clears only the copy’s own files of the plugin from where its scaffold lands', () => {
+    const plan = (...details: string[]) =>
+      JSON.stringify({ refusals: [{ code: 'path-taken', details }] })
+    const mine = new Set(['.claude/skills/a/SKILL.md'])
+    expect(
+      carriedScaffoldPaths(plan('.claude/skills/a/SKILL.md: the app has its own file there'), mine)
+    ).toEqual(['.claude/skills/a/SKILL.md'])
+    // Another of the app's files, or any other refusal, is left for the add to refuse.
+    expect(
+      carriedScaffoldPaths(
+        plan(
+          '.claude/skills/a/SKILL.md: the app has its own file there',
+          'apps/web/src/x.ts: the app has its own file there'
+        ),
+        mine
+      )
+    ).toEqual([])
+    expect(
+      carriedScaffoldPaths(
+        JSON.stringify({
+          refusals: [
+            {
+              code: 'path-taken',
+              details: ['.claude/skills/a/SKILL.md: the app has its own file there'],
+            },
+            { code: 'kit-range', details: [] },
+          ],
+        }),
+        mine
+      )
+    ).toEqual([])
+    expect(carriedScaffoldPaths('not json', mine)).toEqual([])
   })
 
   it('measures how far a copy diverged from a published plugin', () => {

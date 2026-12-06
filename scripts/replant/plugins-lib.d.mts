@@ -49,3 +49,5 @@ export function unrecordedPluginDirs(
   paths: Iterable<string>,
   surfaces: readonly { id: string }[]
 ): string[]
+/** The copy's files of a plugin a dry `plugin add --json` names as taken; [] when any other is. */
+export function carriedScaffoldPaths(json: string, copyPaths: ReadonlySet<string>): string[]

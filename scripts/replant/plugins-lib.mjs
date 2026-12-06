@@ -206,3 +206,25 @@ export function unrecordedPluginDirs(paths, surfaces) {
   }
   return [...out].sort()
 }
+
+/**
+ * The copy's own files of plugin `p` that sit where its package's scaffold lands: the path-taken
+ * refusal of a dry `plugin add --json`, kept only when every path it names is one of the copy's
+ * files of this plugin (a skill the guidance step carried as the copy had it, say). Those are
+ * removed before the add, which lays the release's file there; the copy's edit to each is already
+ * an item (`plugin-edit`), re-made on what the add wrote. Any other taken path is left to refuse.
+ */
+export function carriedScaffoldPaths(json, copyPaths) {
+  let plan = null
+  try {
+    plan = JSON.parse(json)
+  } catch {
+    return []
+  }
+  const taken = (plan?.refusals ?? []).filter(r => r.code === 'path-taken')
+  if (!taken.length || (plan.refusals ?? []).length !== taken.length) return []
+  const paths = taken
+    .flatMap(r => r.details ?? [])
+    .map(d => /^(.+): the app has its own file there$/.exec(d)?.[1] ?? null)
+  return paths.length && paths.every(rel => rel !== null && copyPaths.has(rel)) ? paths : []
+}

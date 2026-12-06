@@ -63,6 +63,7 @@ import { loadMaps } from './maps.mjs'
 import { loadPinRename } from './normalise.mjs'
 import {
   barrelEdits,
+  carriedScaffoldPaths,
   checkByPlugin,
   divergence,
   FORMATTED_FILE,
@@ -533,6 +534,7 @@ function planPublished(entry, s, files, { sourceDirs, state, wt }) {
         .filter(Boolean)
         .map(p => (subdir ? p.slice(subdir.length + 1) : p))
       entry.release = { ...found, dir, subdir, files: listed }
+      entry.copyPaths = new Set(files.map(f => f.path))
     }
   }
   if (entry.unresolved) {
@@ -765,6 +767,18 @@ function addPackage(wt, p) {
   const r = p.release
   const args = ['add', `${r.dir}@${r.tag}`, ...(r.subdir ? ['--subdir', r.subdir] : []), '--apply']
   const command = `pnpm plugin ${args.join(' ')}`
+  const dry = runPluginCommand(wt, [
+    ...args.filter(a => a !== '--apply'),
+    '--allow-dirty',
+    '--json',
+  ])
+  const cleared = dry.ran ? carriedScaffoldPaths(dry.stdout, p.copyPaths ?? new Set()) : []
+  if (cleared.length) {
+    gitOut(wt, ['rm', '-q', '--', ...cleared])
+    p.notes.push(
+      `the copy's ${cleared.join(', ')} removed before the add, which lays the release's there: the copy's edit to each is its item`
+    )
+  }
   const run = runPluginCommand(wt, [...args, '--allow-dirty'])
   // 8: written, but `plugin check` fails it: the checks after the commits make those items.
   if (!run.ran || (run.code !== 0 && run.code !== 8)) {
