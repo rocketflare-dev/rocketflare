@@ -11,6 +11,7 @@ import { carryAssembly } from '../../../../scripts/replant/carry-assembly.mjs'
 import {
   seam as brandSeam,
   carryBrand,
+  NEUTRAL_MARK_COMMENT,
   NEW,
   OLD,
 } from '../../../../scripts/replant/carry-brand.mjs'
@@ -442,6 +443,44 @@ export function BrandMark({ size = 24 }: { size?: number }): ReactNode {
 }
 `)
       expect(r.leftovers.filter(l => l.key.startsWith('scope:'))).toEqual([])
+    })
+
+    describe('its doc comment', () => {
+      const KIT_DOC = '/**\n * The Rocketflare mark: a rocket launching from a cloud.\n */\n'
+      const TEN_DOC = "/**\n * The app's mark: the Rocketflare rocket. Replace the drawing.\n */\n"
+      const withDoc = (text: string, doc: string, fn: string) => text.replace(fn, `${doc}${fn}`)
+      const pinMark = withDoc(PIN_MARK, KIT_DOC, 'function BundledMark')
+      const nowMark = withDoc(NOW_MARK, TEN_DOC, 'export function BrandMark')
+      const appMark = PIN_MARK.replace('<circle r={4} />', '<path d="M0 0L9 9" />')
+
+      it('carries the app’s own comment in place of 1.0’s, and leaves no item for it', () => {
+        const OWN = '/**\n * The Acme feather, drawn in one stroke.\n */\n'
+        const r = carryBrand({
+          old: { ...pin, logoMark: withDoc(appMark, OWN, 'function BundledMark') },
+          pin: { ...pin, logoMark: pinMark },
+          now: { ...now, brandMark: nowMark },
+          slug: 'acme-desk',
+        })
+        const text = r.files[NEW.brandMark]
+        expect(text).toContain(`${OWN}export function BrandMark`)
+        expect(text).toContain('M0 0L9 9')
+        expect(text).not.toContain('rocket')
+        expect(r.leftovers.map(l => l.key)).toEqual([])
+      })
+
+      it('drops the kit’s description when the app kept the kit’s comment or wrote none', () => {
+        for (const app of [withDoc(appMark, KIT_DOC, 'function BundledMark'), appMark]) {
+          const r = carryBrand({
+            old: { ...pin, logoMark: app },
+            pin: { ...pin, logoMark: pinMark },
+            now: { ...now, brandMark: nowMark },
+            slug: 'acme-desk',
+          })
+          const text = r.files[NEW.brandMark]
+          expect(text).toContain(`${NEUTRAL_MARK_COMMENT}\nexport function BrandMark`)
+          expect(text).not.toContain('rocket')
+        }
+      })
     })
 
     it('carries nothing, and leaves an item, when a name it reads comes by a relative path', () => {
