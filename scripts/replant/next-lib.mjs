@@ -42,6 +42,13 @@
  *     1.0's schema instead of the carried 0.x one (the pilot's first kit-core patch failed ~300
  *     tests on `actor_kind` before it).
  *
+ * One exception runs across the groups: a plugin item that leaves a package whose modules do not
+ * load (`breaksModuleLoad`: an import `plugin convert` left out of the package, a 0.x module the
+ * rewrite could not settle, a tree not converted yet) is served before the first item whose
+ * `done` runs tests (`runsTests`). Vite's package-boundary transform throws on such a file, so
+ * every test whose module graph reaches the app's units fails until it is settled (two
+ * rehearsals: every ui and api test of every earlier `done`).
+ *
  * Within a group: path order. An item `doing` is always shown first (resume).
  */
 import { createHash } from 'node:crypto'
@@ -52,6 +59,7 @@ import { KIT_PACKAGES } from '../lib/kit-packages.mjs'
 import { threeWay } from './carry-lib.mjs'
 import { git, gitOut, quote, TRAILER } from './common.mjs'
 import { readBlobs } from './git-read.mjs'
+import { ROLE_FILES, ROUTES_DIR } from './item-tests.mjs'
 import { inventoryPathOf, kitSide } from './sort-context.mjs'
 import { mergeItems, replantHistory, stateDirOf, writeState } from './state.mjs'
 import { loadWorktreeState } from './status.mjs'
@@ -225,6 +233,46 @@ export function databaseEarly(items) {
   return { early: blockers.length === 0, blockers }
 }
 
+/** Plugin items whose open state leaves a package that does not load (see the file comment). */
+const LOAD_BREAKING = new Set([
+  'plugin-convert-left',
+  'plugin-rewrite',
+  'plugin-convert',
+  'plugin-add',
+  'plugin-unresolved',
+])
+
+/**
+ * Whether an open item leaves modules that do not load: a `plugin-convert-left` (but a self-path,
+ * which only points a path elsewhere), a `plugin-rewrite`, a plugin not converted or added yet.
+ */
+export function breaksModuleLoad(item) {
+  if (!LOAD_BREAKING.has(item.kind)) return false
+  if (item.kind === 'plugin-convert-left' && item.source?.detail?.left?.kind === 'self-path')
+    return false
+  return true
+}
+
+/**
+ * Whether an item's `done` runs kit tests, from the paths it names (as `item-tests.mjs` selects
+ * them from the change): a package file, a role file, a scaffold route, a stylesheet of the app.
+ */
+export function runsTests(item) {
+  if (item.kind === 'edit-sealed') return true
+  const paths = [
+    ...(item.paths ?? []),
+    item.source?.home?.path,
+    item.source?.detail?.home?.path,
+  ].filter(Boolean)
+  return paths.some(
+    p =>
+      /^packages\/(?:kit|plugin)-[a-z0-9-]+\//.test(p) ||
+      ROLE_FILES.includes(p) ||
+      (p.startsWith(ROUTES_DIR) && /\.[cm]?[jt]sx?$/.test(p)) ||
+      (p.startsWith('apps/web/src/') && p.endsWith('.css'))
+  )
+}
+
 /** The open items (todo and doing) of `state`, in the loop's order; `doing` first. */
 export function orderedOpen(items) {
   const open = items.filter(i => i.state === 'todo' || i.state === 'doing')
@@ -250,12 +298,20 @@ export function orderedOpen(items) {
     early && placed(item) === 'database'
       ? GROUPS.indexOf('carry') + 0.5
       : GROUPS.indexOf(placed(item))
-  return open.sort((a, b) => {
+  const sorted = open.sort((a, b) => {
     if ((a.state === 'doing') !== (b.state === 'doing')) return a.state === 'doing' ? -1 : 1
     const g = rank(a) - rank(b)
     if (g !== 0) return g
     return compareKeys(key(a), key(b))
   })
+  // The items that break module loading go before the first item whose `done` runs tests (after
+  // the item `doing`, which keeps its place).
+  const blockers = sorted.filter(i => i.state !== 'doing' && breaksModuleLoad(i))
+  if (blockers.length === 0) return sorted
+  const rest = sorted.filter(i => !blockers.includes(i))
+  const at = rest.findIndex(i => i.state !== 'doing' && runsTests(i))
+  const cut = at === -1 ? rest.length : at
+  return [...rest.slice(0, cut), ...blockers, ...rest.slice(cut)]
 }
 
 /**

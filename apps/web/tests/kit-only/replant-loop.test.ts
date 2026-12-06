@@ -44,6 +44,7 @@ import {
   coverFailures,
   USAGE as DONE_USAGE,
   main as done,
+  unloadableFiles,
 } from '../../../../scripts/replant/next-done.mjs'
 import { currentHome, orderedOpen, pendingPhases } from '../../../../scripts/replant/next-lib.mjs'
 import {
@@ -715,7 +716,7 @@ describe('replant next --id --reopen', () => {
 })
 
 describe('replant next --id', () => {
-  it('takes another item while the doing one has nothing uncommitted, and refuses once it has', async () => {
+  it('takes another item while the doing one has nothing uncommitted, and once it has, shows another only to read', async () => {
     const w = world()
     const first = await run(next, [w.wt, '--json'])
     expect(JSON.parse(first.out).item.id).toBe('carry:tomls:conflict:X')
@@ -725,9 +726,120 @@ describe('replant next --id', () => {
     expect(items.find((i: Item) => i.id === 'carry:tomls:conflict:X').state).toBe('todo')
     expect(items.find((i: Item) => i.id === 'main:abc').state).toBe('doing')
     write(w.wt, 'apps/web/src/x.ts', 'export const x = 1\n')
-    const refused = await run(next, [w.wt, '--id', 'guidance-1'])
-    expect(refused.code).toBe(1)
-    expect(refused.out).toContain('main:abc is doing, with uncommitted changes')
+    // Once it has, another item is shown to read, never taken: the doing one keeps its place.
+    const read = await run(next, [w.wt, '--id', 'guidance-1'])
+    expect(read.code, read.out).toBe(0)
+    expect(read.out).toContain('Read only: main:abc is doing, with uncommitted changes')
+    expect(read.out).toContain('guidance-1')
+    const after = w.stateOf().items
+    expect(after.find((i: Item) => i.id === 'guidance-1').state).toBe('todo')
+    expect(after.find((i: Item) => i.id === 'main:abc').state).toBe('doing')
+  })
+})
+
+describe('replant next and done: a plugin item that leaves a package that does not load', () => {
+  const blocker = {
+    id: 'plugin-convert-left-1',
+    kind: 'plugin-convert-left',
+    paths: ['packages/plugin-crm/src/api/routes.ts'],
+    state: 'todo',
+    source: { detail: { left: { kind: 'app-import', specifier: '@/plugins/api/peers' } } },
+  }
+  const selfPath = {
+    id: 'plugin-convert-left-2',
+    kind: 'plugin-convert-left',
+    paths: ['packages/plugin-crm/tests/api/snap.test.ts'],
+    state: 'todo',
+    source: { detail: { left: { kind: 'self-path', specifier: '../../x' } } },
+  }
+  const addItems = (w: ReturnType<typeof world>, extra: object[]) => {
+    const file = path.join(w.wt, '.upgrade', `replant-${V}`, 'state.json')
+    const state = JSON.parse(readFileSync(file, 'utf8'))
+    state.items.push(...extra)
+    writeFileSync(file, JSON.stringify(state, null, 2))
+  }
+
+  it('is served before the first item whose done runs tests, in next and in next --all', async () => {
+    const w = world()
+    await run(next, [w.wt, '--json'])
+    const base = w
+      .stateOf()
+      .items.filter((i: Item) => i.state !== 'done')
+      .map((i: Item) => ({ ...i, state: 'todo' as const }))
+    const ids = orderedOpen([...base, blocker, selfPath] as Item[]).map(i => i.id)
+    // edited-core (a package edit) is the first item that runs tests: the blocker goes before it;
+    // a self-path only points a path elsewhere and keeps its place among the other items.
+    expect(ids.indexOf(blocker.id)).toBe(ids.indexOf('edited-core') - 1)
+    expect(ids.indexOf('carry:migrations:generate')).toBeLessThan(ids.indexOf(blocker.id))
+    expect(ids.indexOf(selfPath.id)).toBeGreaterThan(ids.indexOf('main:abc'))
+    // A theme carry leftover runs the theme floors: the blocker comes before it too.
+    const theme = {
+      id: 'carry:theme:css:apps/web/src/ui/index.css::root',
+      kind: 'carry-leftover',
+      paths: ['apps/web/src/ui/index.css'],
+      state: 'todo',
+      source: {},
+    }
+    const withTheme = orderedOpen([...base, theme, blocker] as Item[]).map(i => i.id)
+    expect(withTheme.indexOf(blocker.id)).toBe(withTheme.indexOf(theme.id) - 1)
+
+    addItems(w, [blocker])
+    const all = await run(next, [w.wt, '--all'])
+    expect(all.code, all.out).toBe(0)
+    expect(all.out).toContain('1 plugin item(s) leave a package whose modules do not load')
+    expect(all.out.indexOf(blocker.id)).toBeLessThan(all.out.indexOf('edited-core'))
+  })
+
+  it('names the files a test run could not load', () => {
+    const wt = '/work/app-replant'
+    const out = [
+      "Error: packages/plugin-crm/src/api/routes.ts:23 imports '@/plugins/api/peers', an alias of the app",
+      '  Plugin: rocketflare:package-boundary',
+      '  File: /work/app-replant/packages/plugin-crm/src/api/routes.ts:23:4',
+      'Error: Failed to load url /src/plugins/api (resolved id: /src/plugins/api) in /work/app-replant/packages/plugin-hr/src/a.ts. Does the file exist?',
+      'Error: Failed to resolve import "../dates" from "packages/plugin-res/src/contracts.ts". Does the file exist?',
+    ].join('\n')
+    expect(unloadableFiles(wt, out)).toEqual([
+      'packages/plugin-crm/src/api/routes.ts',
+      'packages/plugin-hr/src/a.ts',
+      'packages/plugin-res/src/contracts.ts',
+    ])
+    expect(unloadableFiles(wt, 'FAIL tests/ui/contrast.test.ts > a floor')).toEqual([])
+  })
+
+  it("attributes a run that fails on another open item's unloadable file to that item", async () => {
+    const w = world()
+    withKitTests(w.wt)
+    const pnpm = testPnpm()
+    const PATH = process.env.PATH
+    process.env.PATH = `${pnpm.bin}${path.delimiter}${PATH}`
+    try {
+      await run(next, [w.wt, '--json'])
+      addItems(w, [blocker])
+      await run(next, [w.wt, '--id', 'edited-core'])
+      write(w.wt, 'packages/kit-core/src/text/slug.ts', 'export const slug = (s: string) => s\n')
+      process.env.FAKE_TEST_OUT = `  Plugin: rocketflare:package-boundary\n  File: ${path.join(realpathSync(w.wt), blocker.paths[0])}`
+      let closed: { code: number; out: string }
+      try {
+        closed = await run(done, [
+          w.wt,
+          'edited-core',
+          '--rung',
+          'edit',
+          '--note',
+          'slugs keep case',
+        ])
+      } finally {
+        delete process.env.FAKE_TEST_OUT
+      }
+      expect(closed.code, closed.out).toBe(0)
+      expect(closed.out).toContain('attributed to another open item')
+      expect(
+        git(w.wt, 'log', '-1', '--format=%(trailers:key=Replant-Tests-Failing,valueonly)')
+      ).toContain(`${blocker.id} (${blocker.paths[0]})`)
+    } finally {
+      process.env.PATH = PATH
+    }
   })
 })
 
@@ -1088,7 +1200,7 @@ function testPnpm() {
   write(
     bin,
     'pnpm',
-    `#!/bin/sh\necho "$@" >> "${log}"\ncase "$1" in\n  test) if [ -n "$FAKE_TEST_FAIL" ]; then echo "FAIL packages/kit-core/tests/api/config-builder.test.ts" >&2; exit 1; fi ;;\n  *) exit 0 ;;\nesac\n`
+    `#!/bin/sh\necho "$@" >> "${log}"\ncase "$1" in\n  test) if [ -n "$FAKE_TEST_OUT" ]; then printf '%s\\n' "$FAKE_TEST_OUT" >&2; exit 1; fi; if [ -n "$FAKE_TEST_FAIL" ]; then echo "FAIL packages/kit-core/tests/api/config-builder.test.ts" >&2; exit 1; fi ;;\n  *) exit 0 ;;\nesac\n`
   )
   chmodSync(path.join(bin, 'pnpm'), 0o755)
   return { bin, calls: () => (existsSync(log) ? readFileSync(log, 'utf8') : '') }

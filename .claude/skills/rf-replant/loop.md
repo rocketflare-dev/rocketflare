@@ -45,7 +45,13 @@ raise the range to the app's, run `pnpm install`, and commit `pnpm-lock.yaml` wi
 The order `next` uses (phases, carry leftovers, the database unless an item edits a kit table,
 the imports with the edits they depend on, scaffold edits, package edits, tests, guidance, main's
 later commits, the database when it waited) is explained at the top of
-`scripts/replant/next-lib.mjs` in the kit.
+`scripts/replant/next-lib.mjs` in the kit. One rule cuts across it: a plugin item that leaves a
+package whose modules do not load (a `plugin-convert-left` other than a self-path, a
+`plugin-rewrite`, a plugin not converted or added yet) comes before the first item whose `done`
+runs tests, because every test that reaches the app's units fails on it until it is settled.
+When a `done` test run still fails only because another open item's file does not load (a
+transform error, a module it could not load or resolve), `done` attributes the failure to that
+item and records it as `--tests-failing` would.
 
 ## Proving an item
 

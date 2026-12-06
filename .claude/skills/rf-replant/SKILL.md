@@ -167,7 +167,8 @@ now but needs no owner: `--deferred "<reason>"`.
 A new session: `status <worktree>`, then `next <worktree>`. An item left `doing` is shown again
 with its uncommitted diff: finish it, or undo only its paths. Changes that belong to no item are
 refused until undone. `next --id <id>` takes another item while the one `doing` has nothing
-uncommitted (it goes back to todo). A follow-up fix to an item already done (a test it broke,
+uncommitted (it goes back to todo); while it has, `next --id` shows the other item to read and
+takes nothing. A follow-up fix to an item already done (a test it broke,
 found later): `next --id <id> --reopen`, the fix (uncommitted changes made first are fine), then
 `done` again, which closes it in a commit of its own. The app's main moved meanwhile: `refresh <worktree> --apply`,
 and its commits become items. The kit's 1.0.0 was cut again since the plant (the

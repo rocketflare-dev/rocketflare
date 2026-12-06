@@ -226,6 +226,65 @@ export function droppedImportItems(items, deleted, exclude = new Set()) {
   })
 }
 
+/**
+ * The worktree files a test run could not load, from its output: a transform plugin's error (Vite
+ * prints `Plugin: <name>` and `File: <path>`, the package-boundary plugin among them), a module it
+ * failed to load or resolve from a file. Worktree-relative, sorted.
+ */
+export function unloadableFiles(wt, out) {
+  const roots = [...new Set([path.resolve(wt), realish(wt)])]
+  const rel = f => {
+    const clean = f.replace(/:\d+(?::\d+)?$/, '').replace(/[?#].*$/, '')
+    if (!path.isAbsolute(clean)) return clean.startsWith('..') ? null : clean
+    for (const r of roots) {
+      const x = path.relative(r, clean)
+      if (!x.startsWith('..') && !path.isAbsolute(x)) return x.split(path.sep).join('/')
+    }
+    return null
+  }
+  const files = new Set()
+  const add = f => {
+    const r = f ? rel(f) : null
+    if (r) files.add(r)
+  }
+  for (const m of out.matchAll(/^\s*Plugin: \S+\s*\n\s*File: (\S+)/gm)) add(m[1])
+  for (const m of out.matchAll(
+    /Failed to load url \S+ \(resolved id: [^)]*\) in (\S+?)\.?(?:\s|$)/g
+  ))
+    add(m[1])
+  for (const m of out.matchAll(/Failed to resolve import "[^"]+" from "([^"]+)"/g)) add(m[1])
+  return [...files].sort()
+}
+
+/**
+ * Which open item, outside `closing`, holds `file`: one whose paths name it (a folder ending in
+ * `/` covers the files under it). Null when none does.
+ */
+export function itemHolding(items, file, closing = new Set()) {
+  return (
+    items.find(i => {
+      if (i.state !== 'todo' && i.state !== 'doing') return false
+      if (closing.has(i.id)) return false
+      return [...ownPaths(i)].some(p => p === file || (p.endsWith('/') && file.startsWith(p)))
+    }) ?? null
+  )
+}
+
+/**
+ * A failing run attributed to the open items whose files did not load: the reason `--tests-failing`
+ * would give, or null when the run names no unloadable file another open item holds (the failure
+ * is then the change's own).
+ */
+export function loadFailureReason(wt, items, run, closing) {
+  const held = []
+  for (const f of unloadableFiles(wt, run.out)) {
+    const holder = itemHolding(items, f, closing)
+    if (holder) held.push(`${holder.id} (${f})`)
+  }
+  if (held.length === 0) return null
+  return `${held.join(', ')}: its file does not load (a transform or module error), so the tests that reach it fail until it is settled; finish's gate runs them again`
+}
+
 /** The changed paths that are no longer in the worktree: deleted by the change. */
 const deletedOf = (wt, changed) => changed.filter(p => !existsSync(path.join(wt, p)))
 
@@ -369,7 +428,7 @@ export async function main(argv, io = consoleIo()) {
     return EXIT.usage
   }
   const { note, rung, deferred, owner } = parsed.values
-  const testsFailing = parsed.values['tests-failing']
+  let testsFailing = parsed.values['tests-failing']
   const modes = [note !== undefined, deferred !== undefined, owner !== undefined].filter(Boolean)
   if (modes.length !== 1) {
     io.warn(`replant done: give exactly one of --note, --deferred, --owner\n\n${USAGE}`)
@@ -504,6 +563,15 @@ export async function main(argv, io = consoleIo()) {
       ...tests.reasons.map(r => `  ${r}`),
       ...tests.ran.map(r => `  ${r.ok ? 'passed' : 'FAILED'}: ${r.label}`)
     )
+  }
+  // A run that fails only because another open item's file does not load is that item's.
+  if (tests.failed.length && testsFailing === undefined) {
+    const closing = new Set([id, ...also])
+    const reasons = tests.failed.map(r => loadFailureReason(wt, state.items, r, closing))
+    if (reasons.every(Boolean)) {
+      testsFailing = [...new Set(reasons)].join('; ')
+      io.log(`${id}: the failing kit tests are attributed to another open item: ${testsFailing}`)
+    }
   }
   if (tests.failed.length && testsFailing === undefined) {
     io.warn(
@@ -796,9 +864,15 @@ export async function doneBatch(wtArg, file, io) {
         return [d.id, [...t.web, ...t.apps]]
       })
     )
-    const covered = coverFailures(decisions, tests.failed, r =>
-      blame(decisions, r.out, x => selection.get(x.id))
-    )
+    const closingNow = new Set(decisions.flatMap(d => [d.id, ...d.also]))
+    const covered = coverFailures(decisions, tests.failed, r => {
+      const blamed = blame(decisions, r.out, x => selection.get(x.id))
+      // A run that fails only because another open item's file does not load is that item's.
+      const reason = loadFailureReason(wt, state.items, r, closingNow)
+      if (!reason) return blamed
+      io.log(`The failing run ${r.label} is attributed to another open item: ${reason}`)
+      return blamed.map(d => (d.testsFailing ? d : { ...d, testsFailing: reason }))
+    })
     if (covered.refused.length) {
       io.warn(
         `replant done: the batch is refused, nothing committed: kit tests it brings into the gate fail, from the changes of ${covered.refused.map(d => d.id).join(', ')}. Carry each failure's intent, or, when it waits on another open item's change, give one decision of those it is attributed to "tests-failing": "<that item and why>" (it covers the others).`,
