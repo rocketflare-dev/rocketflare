@@ -5,17 +5,18 @@
  * `pnpm design:docs --adopt-default-look` — the kit's default token files taken by a copy, from a
  * kit checkout or from the upgrade's mirror, in the copy's names, with its brand.css on top.
  *
- * It reads the app's token files and holds over any hue they sit on: every expected value is read
- * from those files, so a retuned default or an app rebranded by hue needs no edit here (the kit's
- * own hue, 35, is pinned in `apps/web/tests/kit-only/default-look.test.ts`). The CLI runs against
- * throwaway checkouts in the OS temp directory. No network.
+ * The look is the kit's, from `fixtures/kit-look/` (held to the kit's own files by a kit-only
+ * test), never the token files of the checkout it runs in: in an app with a theme of its own those
+ * are the app's, and the tooling takes a KIT's look. Every expected value is read from the fixture,
+ * so a retuned default needs no edit here. The CLI runs against throwaway checkouts in the OS temp
+ * directory, `--from` a throwaway kit checkout holding the fixture. No network.
  */
 import { execFileSync, spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { KIT_TOKENS } from '@rocketflare/kit-ui/styles/internal/tokens'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import {
   adoptDefaultLook,
   applyBrand,
@@ -31,13 +32,15 @@ import {
   themeTokens,
 } from '../../src/design/internal/contrast.mjs'
 import { applyReplacements, deriveNames } from '../../src/setup/internal/rename-lib.mjs'
+import { type KitLookPath, kitLookCheckout, readKitLook } from './fixtures/kit-look'
 
 const REPO = path.resolve(__dirname, '../../../..')
 const SCRIPT = path.join(REPO, 'packages/kit-tools/bin/design-docs.mjs')
 const TOKENS = 'apps/web/src/shared/theme-tokens.css'
 const THEME = 'apps/web/src/ui/theme.css'
 const HTML = 'apps/web/src/ui/index.html'
-const read = (rel: string) => readFileSync(path.join(REPO, rel), 'utf8')
+/** A file of the kit's look (the fixture). */
+const read = (rel: KitLookPath) => readKitLook(rel)
 const kit = () => ({ tokensCss: read(TOKENS), themeCss: read(THEME), indexHtml: read(HTML) })
 const both = (files: { tokensCss: string; themeCss: string }) =>
   `${files.tokensCss}\n${files.themeCss}`
@@ -94,7 +97,7 @@ describe('one hue turns the palette', () => {
 
   it('reads the hue from the files, never assumes it', () => {
     const k = kit()
-    // The neutrals, primary and rail share one hue, whichever the app's is.
+    // The neutrals, primary and rail share one hue, read from the look's files.
     expect(kitTokens().light['--color-primary']).toMatch(new RegExp(` ${KIT_HUE}\\)$`))
     const other = (KIT_HUE + 40) % 360
     expect(brandHue(applyHue(k, other).tokensCss)).toBe(other)
@@ -363,11 +366,16 @@ describe('pnpm design:docs --adopt-default-look', () => {
     write(HTML, old.indexHtml)
   })
   afterEach(() => rmSync(root, { recursive: true, force: true }))
+  let kitDir: string
+  beforeAll(() => {
+    kitDir = kitLookCheckout()
+  })
+  afterAll(() => rmSync(kitDir, { recursive: true, force: true }))
 
   it("--from a kit checkout: the kit's look in the copy's names, then brand.css", () => {
     manifest(null)
     write('docs/design/brand.css', '@theme { --brand-hue: 145; }\n')
-    const r = run('--adopt-default-look', '--from', REPO)
+    const r = run('--adopt-default-look', '--from', kitDir)
     expect(r.status, r.stderr).toBe(0)
     expect(r.stdout).toMatch(/wrote apps\/web\/src\/shared\/theme-tokens\.css/)
     expect(r.stdout).toMatch(/kept theme\.css light --app-own/)
@@ -383,7 +391,7 @@ describe('pnpm design:docs --adopt-default-look', () => {
 
   it("from the upgrade's mirror at the recorded kit commit", () => {
     const src = path.join(root, 'kit-src')
-    for (const rel of [TOKENS, THEME, HTML]) {
+    for (const rel of [TOKENS, THEME, HTML] as const) {
       mkdirSync(path.dirname(path.join(src, rel)), { recursive: true })
       writeFileSync(path.join(src, rel), read(rel))
     }
