@@ -35,6 +35,7 @@ import {
   divergence,
   packageRelease,
   probeStatements,
+  settleRewriteItems,
   unrecordedPluginDirs,
 } from '../../../../scripts/replant/plugins-lib.mjs'
 import { statePathOf } from '../../../../scripts/replant/state.mjs'
@@ -168,7 +169,9 @@ if (args[0] === 'add') {
 } else if (args[0] === 'convert') {
   const id = args[1]
   put('packages/plugin-' + id + '/plugin.json', JSON.stringify({ id, version: '1.0.0', kit: '>=1.0.0 <2' }) + '\\n')
-  console.log(JSON.stringify({ id, dir: 'packages/plugin-' + id, left: [{ file: 'apps/web/src/plugins/' + id + '/index.ts', to: 'packages/plugin-' + id + '/src/index.ts', kind: 'host-import', line: 1, specifier: '@/db', detail: 'a host module' }] }))
+  const tree = 'apps/web/src/plugins/' + id + '/'
+  const placed = execFileSync('git', ['ls-files', tree], { encoding: 'utf8' }).split('\\n').filter(Boolean).map(from => ({ from, to: 'packages/plugin-' + id + '/src/' + from.slice(tree.length), role: 'engine' }))
+  console.log(JSON.stringify({ id, dir: 'packages/plugin-' + id, placed, left: [{ file: 'apps/web/src/plugins/' + id + '/index.ts', to: 'packages/plugin-' + id + '/src/index.ts', kind: 'host-import', line: 1, specifier: '@/db', detail: 'a host module' }] }))
   process.exit(3)
 } else if (args[0] === 'check') {
   console.log(JSON.stringify({ ok: true, failures: [], warnings: [] }))
@@ -209,6 +212,8 @@ const OLD = {
   'packages/shared/package.json': SHARED_PACKAGE,
   'apps/web/migrations/meta/_journal.json': `${JSON.stringify({ version: '7', dialect: 'postgresql', entries: [{ idx: 0, version: '7', when: 1, tag: '0000_init', breakpoints: true }] }, null, 2)}\n`,
   'apps/web/tsconfig.json': `${JSON.stringify({ compilerOptions: { paths: { '@/*': ['./src/*'] } } })}\n`,
+  // A kit module 1.0 removed, which the app's own plugin imports.
+  'apps/web/src/db/index.ts': 'export const db = {}\n',
   ...BARRELS('old'),
   ...EXAMPLE_OLD,
 }
@@ -217,6 +222,7 @@ const NEXT: Record<string, string | null> = {
   'packages/kit-tools/bin/plugin.mjs': PLUGIN_STUB,
   ...Object.fromEntries(Object.keys(EXAMPLE_OLD).map(p => [p, null])),
   ...EXAMPLE_NEXT,
+  'apps/web/src/db/index.ts': null,
 }
 
 // ---- the copy -------------------------------------------------------------------------------
@@ -347,6 +353,11 @@ beforeAll(() => {
   copy.write('apps/web/src/plugins/wiki/ui/index.ts', 'export const wikiUi = { app: true }\n')
   // (a) the app's own plugin, across the three trees, written in the app's names.
   for (const [p, t] of Object.entries(pluginFiles('notes'))) copy.write(p, tiny(t))
+  // Its index imports a kit module 1.0 removed: the import rewrite leaves it, and so does convert.
+  copy.write(
+    'apps/web/src/plugins/notes/index.ts',
+    `import { db } from '@/db'\n${tiny(pluginFiles('notes')['apps/web/src/plugins/notes/index.ts'])}export const notesDb = db\n`
+  )
   // The barrels name all three, as 0.51's `plugin add` left them.
   const lines: Record<string, (id: string) => string> = {
     'packages/shared/src/plugins/index.ts': id =>
@@ -594,6 +605,8 @@ describe('replant plugins', () => {
         'plugin-barrel done ',
         'plugin-barrel done ',
         'plugin-barrel done ',
+        // notes' import of a module 1.0 removed: the rewrite and convert both leave it, one item
+        // at the package path (never a second at the tree path convert moved).
         'plugin-convert-left todo packages/plugin-notes/src/index.ts',
         'plugin-convert-left todo packages/plugin-wiki/src/index.ts',
         'plugin-edit todo apps/web/src/plugins/tasks/extra.ts',
@@ -754,5 +767,50 @@ describe('the plugin step’s rules', () => {
         [{ id: 'a' }]
       )
     ).toEqual(['apps/web/src/plugins/b/'])
+  })
+})
+
+describe('the import-rewrite items of a converted plugin', () => {
+  const TREE = 'apps/web/src/plugins/notes'
+  const PKG = 'packages/plugin-notes/src'
+  const rewrite = (file: string, line: number) => ({
+    id: `r-${file}-${line}`,
+    kind: 'plugin-rewrite',
+    paths: [file],
+    title: `${file}:${line}: \`db\` is not exported anywhere in 1.0`,
+    detail: { line },
+  })
+  const placed = [
+    { from: `${TREE}/index.ts`, to: `${PKG}/index.ts` },
+    { from: `${TREE}/ui/page.ts`, to: `${PKG}/ui/page.ts` },
+    // Scaffold: stays at its app path.
+    { from: `${TREE}/routes.ts`, to: `${TREE}/routes.ts` },
+  ]
+
+  it('drops the one convert repeats, moves the rest to the package path, keeps a scaffold file', () => {
+    const { items, dropped } = settleRewriteItems(
+      [
+        rewrite(`${TREE}/index.ts`, 1),
+        rewrite(`${TREE}/ui/page.ts`, 3),
+        rewrite(`${TREE}/routes.ts`, 2),
+        { id: 'edit', kind: 'plugin-edit', paths: [`${TREE}/index.ts`] },
+      ],
+      placed,
+      [{ file: `${TREE}/index.ts`, line: 1 }]
+    )
+    expect(dropped).toEqual([`r-${TREE}/index.ts-1`])
+    expect(items.map(i => [i.kind, i.paths[0], i.title ?? null])).toEqual([
+      [
+        'plugin-rewrite',
+        `${PKG}/ui/page.ts`,
+        `${PKG}/ui/page.ts:3: \`db\` is not exported anywhere in 1.0`,
+      ],
+      [
+        'plugin-rewrite',
+        `${TREE}/routes.ts`,
+        `${TREE}/routes.ts:2: \`db\` is not exported anywhere in 1.0`,
+      ],
+      ['plugin-edit', `${TREE}/index.ts`, null],
+    ])
   })
 })

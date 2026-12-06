@@ -228,3 +228,42 @@ export function carriedScaffoldPaths(json, copyPaths) {
     .map(d => /^(.+): the app has its own file there$/.exec(d)?.[1] ?? null)
   return paths.length && paths.every(rel => rel !== null && copyPaths.has(rel)) ? paths : []
 }
+
+/**
+ * The import-rewrite items of a plugin `plugin convert` just made a package, settled against what
+ * convert reports: `{ items, dropped }`. The rewrite ran on the 0.x tree, so its items name the
+ * tree's paths (`apps/web/src/plugins/<id>/…`), which convert moved (`placed`, `{ from, to }`);
+ * an import it could not rewrite convert finds again and leaves at the package path (`left`,
+ * `{ file, line }`, `file` the tree path). Such a pair is one fix: the rewrite item is dropped
+ * (its id in `dropped`) and convert's stays. A rewrite item convert does not repeat follows its
+ * file to the package path; one on a file that did not move is kept as it is.
+ * @param {readonly { id: string, kind: string, paths: string[], title?: string, detail?: { line?: number } }[]} items
+ * @param {readonly { from: string, to?: string | null }[]} placed
+ * @param {readonly { file?: string, line?: number }[]} left
+ */
+export function settleRewriteItems(items, placed, left) {
+  const moved = new Map(placed.filter(p => p.to && p.to !== p.from).map(p => [p.from, p.to]))
+  const repeated = new Set(left.map(l => `${l.file}\0${l.line ?? ''}`))
+  const out = []
+  const dropped = []
+  for (const i of items) {
+    const from = i.paths?.[0]
+    if (i.kind !== 'plugin-rewrite' || !from || !moved.has(from)) {
+      out.push(i)
+      continue
+    }
+    if (repeated.has(`${from}\0${i.detail?.line ?? ''}`)) {
+      dropped.push(i.id)
+      continue
+    }
+    const to = moved.get(from)
+    out.push({
+      ...i,
+      paths: [to, ...i.paths.slice(1)],
+      ...(i.title
+        ? { title: i.title.startsWith(from) ? `${to}${i.title.slice(from.length)}` : i.title }
+        : {}),
+    })
+  }
+  return { items: out, dropped }
+}

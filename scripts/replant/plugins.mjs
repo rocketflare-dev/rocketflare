@@ -72,6 +72,7 @@ import {
   pluginItemId,
   pluginSourceMap,
   probeStatements,
+  settleRewriteItems,
   surfaceRecord,
   unrecordedPluginDirs,
 } from './plugins-lib.mjs'
@@ -758,6 +759,11 @@ function convertTree(wt, p) {
       detail: { left: l },
     })
   }
+  // The import rewrite's items name the tree's paths, which convert moved: one convert repeats
+  // is the same fix (its item stays, at the package path); the rest follow their file.
+  const settled = settleRewriteItems(p.items, plan?.placed ?? [], plan?.left ?? [])
+  p.items = settled.items
+  p.dropped = settled.dropped
   p.converted = plan?.dir ?? `packages/plugin-${p.id}`
   p.ran = `${command}: ${p.converted}${plan?.left?.length ? `, ${plan.left.length} item(s) left` : ''}`
 }
@@ -812,6 +818,11 @@ function applyPlugin(state, wt, p, covers) {
       })
     }
     convertTree(wt, p)
+    // The rewrite items convert repeated were merged before it ran: they go.
+    if (p.dropped?.length) {
+      const gone = new Set(p.dropped)
+      state.items = state.items.filter(i => !gone.has(i.id) || i.state === 'done')
+    }
   } else if (p.mode === 'package') addPackage(wt, p)
   // What the command wrote and removed (`.upgrade/` is ignored, so never added).
   if (p.mode !== 'kit') gitOut(wt, ['add', '-A'])

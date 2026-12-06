@@ -51,3 +51,11 @@ export function unrecordedPluginDirs(
 ): string[]
 /** The copy's files of a plugin a dry `plugin add --json` names as taken; [] when any other is. */
 export function carriedScaffoldPaths(json: string, copyPaths: ReadonlySet<string>): string[]
+/** A plugin's import-rewrite items after `plugin convert`: a pair convert repeats dropped, the rest at the package path. */
+export function settleRewriteItems<
+  T extends { id: string; kind: string; paths: string[]; title?: string; detail?: { line?: number } },
+>(
+  items: readonly T[],
+  placed: readonly { from: string; to?: string | null }[],
+  left: readonly { file?: string; line?: number }[]
+): { items: T[]; dropped: string[] }
