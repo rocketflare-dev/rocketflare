@@ -38,6 +38,7 @@ import {
   type RewritePlan,
 } from '../../../../scripts/replant/rewrite.mjs'
 import {
+  declarationSignature,
   renameBinding,
   reversalFor,
   reverseNames,
@@ -81,6 +82,7 @@ const PIN_TREE: Tree = {
   [`${S}/queue.ts`]: 'export const queue = {}\n',
   [`${S}/prompts.ts`]: 'export const PROMPTS = {}\n',
   [`${S}/format.ts`]: 'export const a = 1\nexport const b = 2\n',
+  [`${S}/tokens.ts`]: 'export function mint(n: number) {\n  return n\n}\n',
   // A library's name the kit re-exports under its own name and under an alias.
   [`${S}/agui.ts`]: AGUI,
   'apps/web/src/plugins/api/index.ts': 'export const requestCtx = () => null\n',
@@ -127,7 +129,10 @@ const TARGET_TREE: Tree = {
     './format': './src/format.ts',
     './jobs/internal/producer': './src/jobs/internal/producer.ts',
     './tracing': './src/tracing.ts',
+    './tokens': './src/tokens.ts',
   }),
+  'packages/kit-core/src/tokens.ts':
+    'export function mint(n: number, opts: { ttl: number }) {\n  return n + opts.ttl\n}\n',
   'packages/kit-core/src/email/mailbox.ts': 'export function sendMail() {}\n',
   'packages/kit-core/src/split-a.ts': 'export const alpha = 1\n',
   'packages/kit-core/src/roles.ts':
@@ -149,7 +154,10 @@ const TARGET_TREE: Tree = {
   'packages/kit-sdk/src/schema-symbols.ts': 'export const tenants = {}\n',
   'packages/kit-testkit/package.json': pkg('kit-testkit', {
     './integration': './src/integration.ts',
+    './fixtures/ai': './src/fixtures/ai.ts',
   }),
+  'packages/kit-testkit/src/fixtures/ai.ts':
+    'export class FakeChatClient {\n  constructor(readonly script: string[]) {}\n}\n',
   'packages/kit-testkit/src/integration.ts': 'export function setupTestDatabase() {}\n',
   'apps/web/src/plugins/api/index.ts': 'export const requestCtx = () => null\n',
   'apps/web/src/db/schema/kit.ts': "export * from '@rocketflare/kit-sdk/schema-symbols'\n",
@@ -178,6 +186,7 @@ const LAYOUT: Record<string, string | string[]> = {
   [`${S}/queue.ts`]: 'packages/kit-core/src/jobs/queue.ts',
   [`${S}/prompts.ts`]: 'packages/kit-ai/src/prompts/registry.ts',
   [`${S}/format.ts`]: 'packages/kit-core/src/format.ts',
+  [`${S}/tokens.ts`]: 'packages/kit-core/src/tokens.ts',
   [`${S}/agui.ts`]: 'packages/kit-contracts/src/ai/agui.ts',
   'packages/shared/src/pagination.ts': 'packages/shared/src/pagination.ts',
   'apps/web/tests/kit/integration.ts': 'packages/kit-testkit/src/integration.ts',
@@ -286,6 +295,20 @@ function copyTree(pin: string): Tree {
   // An own file importing a library's name through the kit's alias for it, and by its own name.
   tree[`${S}/stream.ts`] =
     "import { AguiEventType, EventType } from '@/api/services/agui'\n\nexport const kinds = [AguiEventType, EventType]\n"
+  // A test helper the copy added to the kit's test module, which 1.0's test kit now ships with a
+  // signature of its own, imported by an eval suite (outside the web app: no @testkit alias).
+  tree['apps/web/tests/kit/integration.ts'] =
+    'export function setupTestDatabase() {}\nexport class FakeChatClient {}\n'
+  tree['apps/evals/suites/chat.eval.ts'] =
+    "import { FakeChatClient, setupTestDatabase } from '../../web/tests/kit/integration'\n\nexport const chat = [FakeChatClient, setupTestDatabase]\n"
+  // A kit declaration whose signature the copy changed, and an own caller written against it.
+  tree[`${S}/tokens.ts`] = 'export function mint(n: number, scope?: string) {\n  return n\n}\n'
+  tree[`${S}/session.ts`] =
+    "import { mint } from '@/api/services/tokens'\n\nexport const session = () => mint(1, 'web')\n"
+  // A kit name the copy's plugin barrel re-exports from another kit module: the kit's, not own.
+  tree['apps/web/src/plugins/api/index.ts'] +=
+    "export { PROMPTS } from '../../api/services/prompts'\n"
+  tree[`${S}/keys.ts`] = "import { PROMPTS } from '@/plugins/api'\n\nexport const keys = PROMPTS\n"
   tree['apps/web/src/ledger/index.ts'] = "export { ledgerRoutes } from './server/routes'\n"
   tree['apps/web/src/ledger/server/routes.ts'] = LEDGER_ROUTES
   tree['.ivy.json'] = `${JSON.stringify({
@@ -487,9 +510,47 @@ describe("the copy's own domain", () => {
   })
 })
 
+describe('a name the app shares with a 1.0 export', () => {
+  it("imports a kit name the copy's barrel re-exported from its 1.0 entry, with no item", () => {
+    expect(read('apps/web/src/ivy/api/services/keys.ts')).toBe(
+      "import { PROMPTS } from '@rocketflare/kit-ai/prompts/registry'\n\nexport const keys = PROMPTS\n"
+    )
+  })
+
+  it('imports the test kit by its package name outside the web app', () => {
+    const text = read('apps/evals/suites/chat.eval.ts')
+    expect(text).toContain("from '@rocketflare/kit-testkit/integration'")
+    expect(text).not.toContain('@testkit/')
+  })
+
+  it("compares a declaration's signature with the types its head names", () => {
+    const pin =
+      'export interface Opts { a: number }\nexport function h(k: string, o: Opts) {\n  return k\n}\n'
+    const widened = pin.replace('a: number', 'a: number; inspect?: () => void')
+    const sig = (t: string) => declarationSignature('x.ts', t, 'h')
+    expect(sig(pin)).toBe(sig(`${pin}\n// a comment\n`))
+    expect(sig(widened)).not.toBe(sig(pin))
+    expect(sig(pin.replace('k: string, o: Opts', 'k: string, agents: string[], o: Opts'))).not.toBe(
+      sig(pin)
+    )
+    expect(declarationSignature('x.ts', pin, 'missing')).toBeNull()
+  })
+})
+
 describe('the items', () => {
   it('lists exactly what cannot be rewritten, each with its kind, place and candidates', () => {
     expect(applied.items.map(({ id, ...rest }) => rest)).toEqual([
+      {
+        kind: 'signature',
+        file: 'apps/evals/suites/chat.eval.ts',
+        line: 1,
+        specifier: '../../web/tests/kit/integration',
+        names: ['FakeChatClient'],
+        definedIn: 'apps/web/tests/kit/integration.ts',
+        candidates: ['@rocketflare/kit-testkit/fixtures/ai#FakeChatClient'],
+        detail:
+          "`FakeChatClient`, which the copy added to apps/web/tests/kit/integration.ts, is a 1.0 export of its own (@rocketflare/kit-testkit/fixtures/ai): import 1.0's and fit this file to its signature, which may differ from the copy's",
+      },
       {
         kind: 'internal',
         file: 'apps/web/src/ivy/api/services/billing.ts',
@@ -531,6 +592,16 @@ describe('the items', () => {
         specifier: '../../ui/App',
         names: ['Shell'],
         detail: 'apps/web/src/ui/App.tsx did not export `Shell` at the pin',
+      },
+      {
+        kind: 'signature',
+        file: 'apps/web/src/ivy/api/services/session.ts',
+        line: 1,
+        specifier: '@/api/services/tokens',
+        names: ['mint'],
+        candidates: ['@rocketflare/kit-core/tokens#mint'],
+        detail:
+          "the copy changed `mint`'s signature in apps/web/src/api/services/tokens.ts, and this file calls the copy's form: fit it to 1.0's `mint` (@rocketflare/kit-core/tokens)",
       },
       {
         kind: 'ambiguous-split',

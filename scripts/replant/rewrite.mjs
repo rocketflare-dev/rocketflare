@@ -65,7 +65,13 @@ import {
   workspacePackages,
 } from './maps.mjs'
 import { loadPinRename } from './normalise.mjs'
-import { ITEM_KINDS, reversalFor, reverseNames, rewriteSource } from './rewrite-lib.mjs'
+import {
+  declarationSignature,
+  ITEM_KINDS,
+  reversalFor,
+  reverseNames,
+  rewriteSource,
+} from './rewrite-lib.mjs'
 
 const KIT_ROOT = path.resolve(import.meta.dirname, '../..')
 const STATE_FILE = '.upgrade/replant-1.0.0/state.json'
@@ -367,6 +373,44 @@ export async function planRewrite(options) {
     }
   }
 
+  /**
+   * The kit module a name the copy's version of a kit module re-exports comes from, when it is a
+   * kit file (a type the copy made reachable from a barrel): its 1.0 answer is that module's.
+   */
+  const copyKitOrigin = (kitPath, name) => {
+    if (!copyExports(kitPath)?.has(name)) return null
+    try {
+      const file = copyReader.exportsOf(kitPath).find(e => e.name === name)?.file
+      return file && file !== kitPath && isKitFile(file) ? file : null
+    } catch {
+      return null
+    }
+  }
+
+  /**
+   * Whether the copy changed the signature of `name` in kit file `kitPath` (`declarationSignature`
+   * of the copy's text, its names given back to the kit, against the pin's): the copy's callers
+   * were then written against its own form.
+   */
+  const signatureCache = new Map()
+  const copyChangedSignature = (kitPath, name) => {
+    const key = `${kitPath}#${name}`
+    if (signatureCache.has(key)) return signatureCache.get(key)
+    let changed = false
+    const e = kitPin.get(kitPath)
+    const copyText = readCopyBlob(kitPath)
+    if (e && copyText !== null) {
+      const pinText = readBlobs(kitDir, [e.oid]).get(e.oid)?.toString('utf8') ?? ''
+      if (pinText !== copyText) {
+        const before = declarationSignature(kitPath, pinText, name)
+        const after = declarationSignature(kitPath, reverseNames(copyText, reversal).text, name)
+        changed = before !== null && after !== null && before !== after
+      }
+    }
+    signatureCache.set(key, changed)
+    return changed
+  }
+
   const ctx = {
     reversal,
     resolveOld,
@@ -374,6 +418,8 @@ export async function planRewrite(options) {
     placeOf,
     copyExports,
     copyExportOrigin,
+    copyKitOrigin,
+    copyChangedSignature,
     suggestHome: (p, importer) =>
       suggestHome(p, app.slug, domainOf(importer, domains) ?? homeOf.get(importer) ?? null),
   }

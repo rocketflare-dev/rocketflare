@@ -682,6 +682,8 @@ function proposalOf(wt, item) {
     return s.home?.package ? 'the ladder (judgement: next --id)' : 'gone: find where its job went'
   }
   if (item.kind === 'edit-scaffold') return 'scaffold: the three-way proposal (next --id writes it)'
+  if (item.kind === 'import-signature' && s.candidates?.length)
+    return `1.0's form: ${s.candidates[0]} (fit the calls to its signature)`
   if (item.kind.startsWith('import-')) {
     const form = publicFormsOf(s.names)[0]
     if (form) return `public form: ${form.use}`

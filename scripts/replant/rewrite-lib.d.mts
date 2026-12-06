@@ -69,3 +69,5 @@ export function goneDetail(
   name: string,
   answer: { replacement?: string | null; candidates?: readonly string[] } | null | undefined
 ): string
+/** The signature of exported declaration `name` in `text` (with the file's types its head names), or null. */
+export function declarationSignature(file: string, text: string, name: string): string | null

@@ -152,6 +152,11 @@ since the kit's guidance says :5433.
 - `moved`: the kit file moved whole to a place no package entry exports (a script into a
   package's `bin/`); the item names the new path. Import it from there by path, as 1.0's own tests
   do.
+- `signature`: the name is 1.0's, but this file was written against the copy's form of it: a
+  name the copy added to a kit module that 1.0 now ships itself (a test helper the test kit took
+  over), or a kit declaration whose signature the copy changed (an options type it widened). The
+  item names 1.0's entry: import from it and fit the calls to 1.0's signature. The edit item for
+  the kit file may close as obsolete; these callers are still this item's change.
 - `ambiguous-split`, `unresolved`, `collision`: the candidates are listed; read each and choose.
 - `mock-of-sealed`: a test mocks a module that is inside a package now; mock the public module it
   imports.
