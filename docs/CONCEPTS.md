@@ -770,9 +770,6 @@ signed-in account is not checked, and the host trusts the plugin's word that it 
     capped at the largest upload target's `maxBytes` in `development`, and at
     `MAX_WORKER_UPLOAD_BYTES` (10 MB) deployed.
   - A public mount's `bodyLimitBytes` replaces the cap beneath its prefix (§16).
-  - Deprecated, for a plugin that has not moved to `uploadTargets`: beneath a plugin's
-    `uploadPaths` a non-JSON body may be 10 MB + 64 KB, and an exact `uploadLimits` path up to
-    50 MiB (§16).
 - **Contracts (D13)**: zod schemas from `@rocketflare/shared` are used by the server, UI and CLI.
   There is no `hono/client` RPC. Errors are `{ error, statusCode, code?, details? }` everywhere,
   and success bodies are bare.
@@ -1260,9 +1257,9 @@ inbound email handler is still typed against Cloudflare's `ForwardableEmailMessa
     `MAX_WORKER_UPLOAD_BYTES` (10 MB; a larger file is 413 with `details.directUploads: false`).
     `development` takes the target's own `maxBytes`, so local dev needs no R2 credentials.
   - **A route that takes the bytes itself gets the 1 MB cap.** A plugin's own multipart route
-    (`parseBody()` / `formData()`) is held to the host's 1 MB body limit unless the plugin declares
-    the deprecated `uploadPaths` / `uploadLimits` for it (§16). Without them a file above 1 MB is a
-    413, whatever the route's own `bodyLimit` says. `pnpm plugin check` warns about such a route.
+    (`parseBody()` / `formData()`) is held to the host's 1 MB body limit: a file above 1 MB is a
+    413, whatever the route's own `bodyLimit` says; its file belongs in an upload target (§16).
+    `pnpm plugin check` warns about such a route.
 - **`/api/files`**: files arrive through the `avatars` / `uploads` targets (avatars allowlist
   images); tenant-scoped read (another
   tenant's file is 404) with ETag/304; **only allowlisted types render inline, everything else is
@@ -3711,8 +3708,7 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
   - `deprecated-member`: the toast options (`showSuccessToast` / `successMessage` only as options
     of the kit's `api` client: the options argument of `api.get` / `post` / `put` / `patch` /
     `delete` / `upload`, an object constant passed there, or an object typed
-    `ApiRequestOptions`; a field of the plugin's own with the same name is not counted),
-    `uploadPaths` / `uploadLimits`, `postForm`.
+    `ApiRequestOptions`; a field of the plugin's own with the same name is not counted).
 
   Test files are never judged, and the exit code is unchanged. The `pnpm plugin check --json`
   warning count the plugin matrix reports includes these, so read the `shape:` keys apart.
@@ -4017,20 +4013,12 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
   expiry and the prune delete the recorded key. No URL is handed out for a key that already holds
   an object (409 `upload_key_exists`). The client is `api.upload(target, file, { fields })` (UI) or `upload(...)` (CLI);
   the plugin never sees the bytes in a request.
-- **Deprecated: `uploadPaths` / `uploadLimits`** — the multipart seam `uploadTargets` replaces,
-  kept so an installed plugin's upload route keeps working until it moves. Beneath an
-  `uploadPaths` prefix (under `/api/<id>/`) a non-JSON body may be 10 MB + 64 KB; an exact
-  `uploadLimits` path, up to 50 MiB (clamped; `uploadLimitIssues` refuses more). A JSON body keeps
-  1 MB on both. The route mounts its own `bodyLimit` and checks each file; the Worker holds it in
-  memory. **A multipart route declared in neither keeps the 1 MB cap**: the host's body limit runs
-  before the route's own `bodyLimit`, so a larger file is a 413 `payload_too_large` the route never
-  sees. `pnpm plugin check` warns when a plugin's server source reads `parseBody()` or `formData()`
-  and the plugin declares no `uploadTargets`, `uploadPaths`, `uploadLimits` or public-mount
-  `bodyLimitBytes` (a warning, because a small text-only form is fine at 1 MB). The client for
-  such a route is the deprecated `api.postForm(url, formData, { schema })` from `@rocketflare/kit-sdk/ui-kit`
-  (`api.upload(url, formData)`, the 0.45 call, is a deprecated overload of it), and `postForm(path,
-  form, { schema })` on the CLI's `ApiClient`: the same cookie or API key, CSRF marker and error
-  envelope as every other call. They stay until a release that only removes deprecated API.
+- **A multipart route keeps the 1 MB cap**: the host's body limit runs before the route's own
+  `bodyLimit`, so a file above 1 MB is a 413 `payload_too_large` the route never sees. A file is
+  an upload target, never a request body (`uploadPaths`, `uploadLimits` and the multipart clients
+  `api.postForm` and the CLI's `postForm` left in 1.0). `pnpm plugin check` warns when a plugin's
+  server source reads `parseBody()` or `formData()` and the plugin declares no `uploadTargets` or
+  public-mount `bodyLimitBytes` (a warning, because a small text-only form is fine at 1 MB).
 - **Destinations (`useNavigationEntries()`)**, from `@rocketflare/kit-sdk/ui-kit`: every place the reader may
   open as one flat list of `{ id, label, to, group, icon?, keywords?, source }` — the side nav as
   `SideNav` composes it (`composeNav` over the app's nav, `ui/nav.ts`, and every unit's `nav`), the
@@ -4729,8 +4717,7 @@ manifest, no barrel line, no `pnpm plugin`; it is written in place and listed by
   data flow (a plugin declares none, and never depends on a domain); `tablePrefix`
   (default: the id's first segment + `_`) or an exact `tables` list is its table namespace. All
   three are read from SOURCE by the boundary check, so they are literals. A domain may not declare
-  `loginMethods`, `ssoPolicy`, `publicSites`, `apiPrefixes`, `agentTools`, `uploadPaths` or
-  `uploadLimits` — identity and public hosts are plugin capabilities, and a new `/api` prefix needs a
+  `loginMethods`, `ssoPolicy`, `publicSites`, `apiPrefixes` or `agentTools` — identity and public hosts are plugin capabilities, and a new `/api` prefix needs a
   manifest to provision. A domain's cron must be an expression both tomls already trigger, and
   fire at most hourly (a single minute value).
 - **Ids**: `^[a-z][a-z0-9-]*$`; `core`, `kit` and `app` are reserved for every unit, and a domain
@@ -4822,7 +4809,7 @@ server, `contracts/` and `schema/`) and the scaffold sits at the app paths: copy
 same domain place, and its imports of the package's own subpaths become relative.
 
 **Before you start.** A domain cannot fill `loginMethods`, `ssoPolicy`, `publicSites` or
-`apiPrefixes` (nor the deprecated `agentTools`, `uploadPaths`, `uploadLimits`). A plugin that does
+`apiPrefixes` (nor the deprecated `agentTools`). A plugin that does
 keeps those in a plugin: split them into a small plugin of their own, or leave the whole thing a
 plugin. A plugin never imports a domain, so another plugin that imports this one's entries, or
 names it in `requires.plugins`, moves with it or first. Start from a clean branch.

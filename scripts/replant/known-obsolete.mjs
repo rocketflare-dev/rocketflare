@@ -2,8 +2,7 @@
  * Known 0.x edits that a 1.0 API already does, as data: the ladder's first rung (obsolete) by
  * purpose, where comparing lines cannot see it. The line count (`obsoleteEvidence`) finds an edit
  * whose lines 1.0 also has; it misses an edit 1.0 made obsolete with an API of a different shape
- * (the pilot's FormData patch to the CLI's `api.ts`, which 1.0's client does with `upload` and
- * `postForm`). Each entry names the 0.x file, a sign in the lines the copy ADDED, and the 1.0 API
+ * (the pilot's FormData patch to the CLI's `api.ts`, which 1.0's client does with `upload`). Each entry names the 0.x file, a sign in the lines the copy ADDED, and the 1.0 API
  * that replaces the edit; `next` shows a match as "obsolete: use …" on the ladder.
  *
  * A new entry comes from a replant or a rehearsal that found one: the 0.x path, the added-line
@@ -15,7 +14,7 @@ export const KNOWN_OBSOLETE = Object.freeze([
     id: 'cli-form-upload',
     path: /^apps\/cli\/src\/api\.ts$/,
     added: /\bFormData\b|multipart\/form-data/,
-    use: "the CLI client's `upload(target, file)` (an upload target) or `postForm(path, form)` (a plugin's own upload route), on the `ApiClient` every command receives (packages/kit-cli/src/api.ts)",
+    use: "the CLI client's `upload(target, file)` against an upload target (a plugin's `uploadTargets` entry), on the `ApiClient` every command receives (packages/kit-cli/src/api.ts)",
     from: 'the pilot replant: a FormData upload added to the 0.x API client',
   },
   {

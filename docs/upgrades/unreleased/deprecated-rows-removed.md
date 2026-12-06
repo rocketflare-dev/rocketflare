@@ -32,7 +32,7 @@ The seven deprecated exports leave in 1.0.0, each for the replacement its deprec
 - `isAdminLevel` (kit-sdk, kit-core): use `seesAllRows(auth, unit)`, or `ctx.can(...)` for a power.
 - `roleLabel` (kit-contracts): use `roleLabelIn(contracts.roles, role)`, or `useRoleLabel()` in a page.
 - `dispatchScheduled` (kit-testkit): use `runCron`.
-- `MAX_PLUGIN_UPLOAD_LIMIT_BYTES` (kit-core body-limit): kit-internal now; the body limit still clamps `uploadLimits` to 50 MiB.
+- `MAX_PLUGIN_UPLOAD_LIMIT_BYTES` (kit-core body-limit): removed, with `uploadLimits` (`upload-legacy-removed`).
 - `devAccountLabel(account, roleLabel)` takes the label function, so a seeded account shows the app's role labels.
 
 ## How to apply

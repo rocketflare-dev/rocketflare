@@ -1434,7 +1434,6 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'admin/internal/admin',
     'http/middleware/internal/permissions',
     'http/middleware/internal/public-types',
-    'http/middleware/internal/upload-ceiling',
     'permissions/internal',
     'permissions/internal/abilities',
     'permissions/internal/domains',

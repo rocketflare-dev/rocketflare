@@ -9,7 +9,6 @@
  *   (`@rocketflare/kit-contracts/errors`)
  * - Optional zod `schema` validates the response body
  * - `api.upload(target, file)` is the direct upload: presign, `PUT` straight to storage, confirm
- * - `api.postForm(url, formData)` (deprecated) posts multipart to a plugin's own `uploadPaths` route
  * - 401 → the registered unauthorized handler. `AuthProvider` wires it to
  *   `queryClient.clear()` + redirect to `/login?returnUrl=…`.
  */
@@ -139,12 +138,9 @@ export async function parseErrorBody(response: Response): Promise<ApiErrorBody> 
   }
 }
 
-// `FormData` only for the deprecated `postForm` (a plugin's own multipart route).
-type RequestBody = string | FormData
-
 async function request<T>(
   url: string,
-  options: ApiRequestOptions<T> & { body?: RequestBody } = {}
+  options: ApiRequestOptions<T> & { body?: string } = {}
 ): Promise<T> {
   const {
     showErrorToast = false,
@@ -155,13 +151,11 @@ async function request<T>(
     ...fetchOptions
   } = options
 
-  // multipart: the browser writes `Content-Type` with its boundary.
-  const isMultipart = typeof FormData !== 'undefined' && fetchOptions.body instanceof FormData
   const response = await fetch(url, {
     credentials: 'include',
     ...fetchOptions,
     headers: {
-      ...(isMultipart ? {} : { 'Content-Type': 'application/json' }),
+      'Content-Type': 'application/json',
       'X-Requested-With': 'fetch',
       ...fetchOptions.headers,
     },
@@ -235,7 +229,6 @@ export const api = {
     })
   },
   upload,
-  postForm,
 }
 
 type UploadOptions<T> = ApiRequestOptions<T> & { fields?: Record<string, unknown> }
@@ -247,45 +240,7 @@ type UploadOptions<T> = ApiRequestOptions<T> & { fields?: Record<string, unknown
  * the target's (`schema` parses it). A refused `PUT` is an `ApiError` with code
  * `upload_refused`; the server's own errors keep their codes. Errors toast, as for any mutation.
  */
-function upload<T>(target: string, file: File, options?: UploadOptions<T>): Promise<T>
-/**
- * The 0.45 call: multipart `POST` of `form` to `url`, exactly as {@link postForm}.
- *
- * @deprecated Use `api.upload` with a target. Kept so a plugin UI posting to its own `uploadPaths`
- * route keeps compiling. Move the route to an `uploadTargets` entry and call
- * `api.upload('<id>.<name>', file, { fields })`.
- */
-function upload<T>(url: string, form: FormData, options?: ApiRequestOptions<T>): Promise<T>
-function upload<T>(
-  targetOrUrl: string,
-  body: File | FormData,
-  options: UploadOptions<T> = {}
-): Promise<T> {
-  if (typeof FormData !== 'undefined' && body instanceof FormData) {
-    return postForm<T>(targetOrUrl, body, options)
-  }
-  return directUpload<T>(targetOrUrl, body as File, options)
-}
-
-/**
- * Multipart `POST` of a `FormData` to a plugin's OWN upload route (one under its `uploadPaths`).
- * The same cookie, `X-Requested-With` marker, error envelope and `schema` handling as every other
- * call; no JSON `Content-Type`, so the browser writes the multipart one. Errors toast.
- *
- * @deprecated Use `api.upload` with a target. Kept so a plugin that has not moved to
- * `uploadTargets` keeps its upload page. Declare
- * an `uploadTargets` entry and call `api.upload('<id>.<name>', file, { fields })` instead. It goes
- * in a release that only removes deprecated API.
- */
-function postForm<T>(url: string, form: FormData, options?: ApiRequestOptions<T>): Promise<T> {
-  return request<T>(url, { method: 'POST', body: form, showErrorToast: true, ...options })
-}
-
-async function directUpload<T>(
-  target: string,
-  file: File,
-  options: UploadOptions<T> = {}
-): Promise<T> {
+async function upload<T>(target: string, file: File, options: UploadOptions<T> = {}): Promise<T> {
   const { fields, ...rest } = options
   const toastOnError = rest.showErrorToast ?? true
   // The two calls are their routes' contracts (`@rocketflare/kit-contracts/routes/uploads`), built

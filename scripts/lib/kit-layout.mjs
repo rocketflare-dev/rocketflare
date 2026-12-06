@@ -432,8 +432,6 @@ export const LAYOUT = Object.freeze({
       home: 'Home is a page every package adds a section to; this is the summary that gathers them, where a reader looks for "home"',
     },
     added: {
-      'http/middleware/internal/upload-ceiling.ts':
-        'the plugin upload ceiling, kit-internal: the body limit clamps `uploadLimits` to it and the plugin fixtures refuse a larger one; it was public and deprecated in body-limit',
       'features/flags.ts':
         'the one definition of `hasFeature`, public: kit-sdk re-exports it, where it had its own copy',
       'db/supplements.ts':

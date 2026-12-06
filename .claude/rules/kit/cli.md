@@ -30,9 +30,8 @@ The package is **private**; publishing it is an app decision (docs/DEPLOY.md).
   here; add the schema to `packages/shared` first
   `upload(target, { name, contentType, bytes }, { fields, schema })` is the direct upload: presign,
   `PUT` the bytes to the answered URL with ONLY its headers (never the API key — the URL is the
-  credential), then confirm; a refused `PUT` is `CliApiError` `upload_refused`. `postForm(path,
-  form, { schema })` is DEPRECATED, kept only for a plugin command posting to its own
-  `uploadPaths` route; never write a new call
+  credential), then confirm; a refused `PUT` is `CliApiError` `upload_refused`. There is no
+  multipart call: a plugin's file goes to its own upload target
 - **A command calls a route through its contract, never by its path.** The contract is
   `@rocketflare/shared/routes/<area>` (`defineRoute`: method, path template, query, body, response,
   status, errors); `callRoute(client, route, { params, query, body, contracts })` (`routes.ts`)
