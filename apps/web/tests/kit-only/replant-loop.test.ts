@@ -1599,6 +1599,24 @@ describe('replant next --all: a kind of item at a glance', () => {
     expect(w.stateOf().items.filter((i: Item) => i.state === 'doing')).toEqual([])
   })
 
+  it('puts the database item in a section of its own, said to come before the kit code', async () => {
+    const w = world()
+    const r = await run(next, [w.wt, '--all'])
+    expect(r.code, r.out).toBe(0)
+    expect(r.out).toContain(
+      "Do carry:migrations:generate right after the carry leftovers, before any batch of kit code: later `done` runs need 1.0's columns"
+    )
+    const at = (text: string) => r.out.indexOf(text)
+    // Its own section, after the carry leftovers and before the kit code; not among the leftovers.
+    expect(at('## database (1)')).toBeGreaterThan(at('## carry-leftover (1)'))
+    expect(at('## database (1)')).toBeLessThan(at('| edited-core '))
+    expect(r.out).toContain(
+      "Do this first, after the carry leftovers: later `done` runs need 1.0's columns."
+    )
+    const json = JSON.parse((await run(next, [w.wt, '--all', '--json'])).out)
+    expect(json.database).toEqual({ id: 'carry:migrations:generate', early: true, blockers: [] })
+  })
+
   it('names a long diff by its hunks instead of inlining it, and --full prints it whole', async () => {
     const w = world()
     const file = path.join(w.wb, '.upgrade/replant', SLUG, 'diffs/edited-ui.diff')

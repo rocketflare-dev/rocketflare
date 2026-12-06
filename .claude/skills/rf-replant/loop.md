@@ -7,7 +7,9 @@ Every item ends with `done` (one) or `done --batch` (many, a commit each), or is
 ## A kind at a time
 
 1. `next <wt> --kind <kind> --all` (or `--all` for every kind). Rows closed by rule are printed
-   first: read them.
+   first: read them. The database item (`carry:migrations:generate`) has a section of its own:
+   when it says to do it first, work it right after the carry leftovers and before any batch of
+   kit code, because later `done` runs need 1.0's columns (**The database** below).
 2. Decide each row from its "proposed" column and its texts on disk; open `next --id <id>` only for
    a row that does not settle it (an edit to kit code, a test reconcile, a `plugin-convert-left`,
    a conflict).

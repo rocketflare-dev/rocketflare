@@ -723,8 +723,15 @@ async function listAll(io, parsed, state, wt) {
   const want = parsed.values.kind
   const open = orderedOpen(state.items).filter(i => !want || i.kind === want || groupOf(i) === want)
   const rows = open.map(i => rowOf(state, wt, i))
+  // The database item is a carry leftover by kind, but its place is the loop's own: early, every
+  // later `done` needs the columns its migration brings; late, it waits on the kit-table edits.
+  const dbOpen = rows.some(r => r.id === DATABASE_ITEM)
+  const db = dbOpen ? databaseEarly(state.items) : null
+  const database = db ? { id: DATABASE_ITEM, early: db.early, blockers: db.blockers } : null
   if (parsed.flags.json) {
-    io.log(JSON.stringify({ kind: want ?? null, autoClosed: autoClosed.closed, rows }, null, 2))
+    io.log(
+      JSON.stringify({ kind: want ?? null, autoClosed: autoClosed.closed, database, rows }, null, 2)
+    )
     return EXIT.ok
   }
   const L = [...autoClosedLines(autoClosed)]
@@ -733,13 +740,26 @@ async function listAll(io, parsed, state, wt) {
     io.log(...L)
     return EXIT.ok
   }
-  const kinds = [...new Set(rows.map(r => r.kind))]
+  const sectionOf = r => (r.id === DATABASE_ITEM ? 'database' : r.kind)
+  const kinds = [...new Set(rows.map(sectionOf))]
   L.push(
     `${rows.length} open item(s)${want ? ` of ${want}` : ''}, in the loop's order (nothing marked doing):`
   )
+  if (db?.early)
+    L.push(
+      `Do ${DATABASE_ITEM} right after the carry leftovers, before any batch of kit code: later \`done\` runs need 1.0's columns (its migration builds the test database their kit tests run on).`
+    )
   for (const kind of kinds) {
-    const of = rows.filter(r => r.kind === kind)
-    L.push('', `## ${kind} (${of.length})`, '', '| id | path(s) | what | proposed | texts |')
+    const of = rows.filter(r => sectionOf(r) === kind)
+    L.push('', `## ${kind} (${of.length})`)
+    if (kind === 'database')
+      L.push(
+        '',
+        db.early
+          ? "Do this first, after the carry leftovers: later `done` runs need 1.0's columns."
+          : `Last: open items edit a kit table (${db.blockers.join(', ')}); until this item, a kit test that reads a column 1.0 added fails (close those with --tests-failing "${DATABASE_ITEM}: …").`
+      )
+    L.push('', '| id | path(s) | what | proposed | texts |')
     L.push('| --- | --- | --- | --- | --- |')
     for (const r of of) {
       const cell = v => String(v).replaceAll('|', '\\|')
