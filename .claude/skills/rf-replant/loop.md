@@ -30,8 +30,9 @@ Every item ends with `done` (one) or `done --batch` (many, a commit each), or is
 What the rules close by themselves (`next`, never silently): a dependency range the app moved
 within its major while 1.0 kept its own (`range-kept`); an import item whose file is gone or no
 longer holds its specifier, followed through a move (`import-gone`); the `.dev.vars` leftover of
-an app that has none (`no-dev-vars`). A major bump, a removed dependency, or a moved file that
-still imports it stays an item. The order `next` uses (phases, carry leftovers, the
+an app that has none (`no-dev-vars`). A major bump, a removed dependency, a lint or format tool
+(Biome, TypeScript) whose 1.0 range is below the app's floor, or a moved file that still imports
+it stays an item. The order `next` uses (phases, carry leftovers, the
 database unless an item edits a kit table, the imports with the edits they depend on, scaffold
 edits, package edits, tests, guidance, main's later commits, the database when it waited) is
 explained at the top of `scripts/replant/next-lib.mjs` in the kit.

@@ -12,7 +12,9 @@
  *   caret range within the same major, and 1.0's own range was kept (`^5.1.0` against 1.0's
  *   `^5.0.5`). A different major, a range that is not a plain caret (`~`, `>=`, `workspace:`, a
  *   tag, a prerelease) or a removed dependency stays an item. On a `0.x` range the minor is the
- *   major (`^0.3` and `^0.4` do not overlap).
+ *   major (`^0.3` and `^0.4` do not overlap). A lint, format or type-check tool (`LINT_TOOLS` in
+ *   `carry-config.mjs`: Biome, TypeScript…) whose 1.0 range sits below the app's floor stays an
+ *   item: the app's suppressions may name a rule only its version has, and the gate's lint fails.
  * - **`import-gone`**: an import item (the rewriter's `import-*`, the plugins step's
  *   `plugin-rewrite` and `plugin-convert-left`) whose importing file no longer exists (dropped by
  *   another item, or moved and then rewritten without it), or no longer holds the specifier. Only
@@ -29,6 +31,7 @@
  */
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
+import { lintFloorNote } from './carry-config.mjs'
 import { gitOut, TRAILER } from './common.mjs'
 import { currentHome, LOOP_TRAILER, orderedOpen } from './next-lib.mjs'
 import { writeState } from './state.mjs'
@@ -93,6 +96,8 @@ export function rangeKeptReason(item) {
   if (!d?.ten || d.ten === 'none' || !d.app) return null
   if (!sameMajor(d.app, d.ten)) return null
   if (d.change === 'changed' && d.pin && !sameMajor(d.pin, d.app)) return null
+  // A lint or format tool never goes below the app's floor by rule (its item says why).
+  if (lintFloorNote(d.name, d.app, d.ten)) return null
   return `1.0's range kept; same major (${d.section}.${d.name}: the app ${d.change === 'added' ? 'added' : 'had'} ${d.app}, 1.0 has ${d.ten})`
 }
 

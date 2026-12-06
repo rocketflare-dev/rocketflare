@@ -2,6 +2,13 @@
 import type { Dependency, Leftover } from './carry-lib.mjs'
 
 export const SECTIONS: readonly string[]
+/** Lint, format and type-check tools: never kept below the app's floor by rule. */
+export const LINT_TOOLS: readonly string[]
+export function isLintTool(name: string): boolean
+/** Whether caret range `ten`'s floor is below caret range `app`'s. */
+export function floorBelow(ten: string | null | undefined, app: string | null | undefined): boolean
+/** Why a lint tool's 1.0 range below the app's floor stays an item, or null. */
+export function lintFloorNote(name: string, app: string, ten: string | null | undefined): string | null
 export function carryPackageJson(texts: {
   base: string | null
   ours: string

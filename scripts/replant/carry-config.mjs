@@ -30,6 +30,55 @@ export const SECTIONS = Object.freeze([
   'scripts',
 ])
 
+/**
+ * Lint, format and type-check tools: their version decides what the gate's lint and typecheck
+ * accept (a rule a suppression names, a check a newer release added), so a range below the app's
+ * floor can fail the gate the app passed. Never kept below the app's floor by rule.
+ */
+export const LINT_TOOLS = Object.freeze([
+  '@biomejs/biome',
+  'typescript',
+  'typescript6',
+  '@typescript/native-preview',
+  'typescript-eslint',
+  'eslint',
+  'prettier',
+  'oxlint',
+  'dprint',
+  'stylelint',
+])
+
+/** Whether a dependency is a lint, format or type-check tool (`LINT_TOOLS`, or an `eslint-*` one). */
+export function isLintTool(name) {
+  return LINT_TOOLS.includes(name) || /^(@[^/]+\/)?eslint-(plugin|config)\b/.test(String(name))
+}
+
+/** A caret range's floor as `[major, minor, patch]`, or null for anything but a plain caret. */
+function caretFloor(range) {
+  const m = /^\^(\d+)(?:\.(\d+))?(?:\.(\d+))?$/.exec(String(range ?? '').trim())
+  return m ? [Number(m[1]), Number(m[2] ?? 0), Number(m[3] ?? 0)] : null
+}
+
+/**
+ * Whether range `ten`'s floor is below range `app`'s (both plain carets); false when either is
+ * not one.
+ */
+export function floorBelow(ten, app) {
+  const t = caretFloor(ten)
+  const a = caretFloor(app)
+  if (!t || !a) return false
+  for (let i = 0; i < 3; i++) if (t[i] !== a[i]) return t[i] < a[i]
+  return false
+}
+
+/** The sentence a lint tool's version item adds when 1.0's range sits below the app's floor. */
+export function lintFloorNote(name, app, ten) {
+  if (!isLintTool(name) || !ten || !floorBelow(ten, app)) return null
+  return `${name} is a lint/format tool and 1.0's ${ten} is below the app's floor ${app}: the app's suppressions or config may name what only ${app} knows, and the gate's lint fails at finish. Raise it to ${app} (then \`pnpm install\` and commit pnpm-lock.yaml), or remove what only the newer version knows`
+}
+
+const withNote = (title, note) => (note ? `${title}. ${note}` : title)
+
 /** Handled by their own seams. */
 const ELSEWHERE = new Set([
   'apps/web/wrangler.toml',
@@ -66,7 +115,10 @@ export function carryPackageJson({ base, ours, theirs, history = [] }) {
         if (p[name] !== value) {
           items.push({
             key: `${section}.${name}`,
-            title: `${section}.${name}: the app changed it from ${p[name]} to ${value}; 1.0 has ${N[section]?.[name] ?? 'none'} — kept 1.0's`,
+            title: withNote(
+              `${section}.${name}: the app changed it from ${p[name]} to ${value}; 1.0 has ${N[section]?.[name] ?? 'none'} — kept 1.0's`,
+              lintFloorNote(name, value, N[section]?.[name])
+            ),
             dependency: {
               section,
               name,
@@ -83,7 +135,10 @@ export function carryPackageJson({ base, ours, theirs, history = [] }) {
         if (N[section][name] !== value) {
           items.push({
             key: `${section}.${name}`,
-            title: `${section}.${name}: the app added ${value}; 1.0 brings ${N[section][name]} — kept 1.0's`,
+            title: withNote(
+              `${section}.${name}: the app added ${value}; 1.0 brings ${N[section][name]} — kept 1.0's`,
+              lintFloorNote(name, value, N[section][name])
+            ),
             dependency: {
               section,
               name,

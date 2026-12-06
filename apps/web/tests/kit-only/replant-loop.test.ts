@@ -1363,6 +1363,37 @@ describe('replant next: items closed by rule', () => {
     expect(rangeKeptReason(major)).toBeNull()
   })
 
+  it('never keeps a lint or format tool below the app’s floor', () => {
+    // The app moved Biome up within its major; 1.0's range is lower: its suppressions may name a
+    // rule only the newer version has, so the item stays open and says why.
+    const up = dep('devDependencies.@biomejs/biome', '^2.6.0', '^2.6.6', '^2.6.4')
+    expect(rangeKeptReason(up)).toBeNull()
+    expect(rangeKeptReason(dep('devDependencies.typescript', null, '^6.1.0', '^6.0.3'))).toBeNull()
+    // 1.0's range at or above the app's floor: closed as before.
+    expect(
+      rangeKeptReason(dep('devDependencies.@biomejs/biome', '^2.6.0', '^2.6.4', '^2.6.6'))
+    ).toContain('same major')
+    expect(rangeKeptReason(dep('devDependencies.typescript', null, '^6.0.3', '^6.0.3'))).toContain(
+      'same major'
+    )
+    // Any other dependency below the app's floor still closes.
+    expect(rangeKeptReason(dep('devDependencies.vitest', '^5.0.0', '^5.1.0', '^5.0.5'))).toContain(
+      'same major'
+    )
+    const r = carryPackageJson({
+      base: JSON.stringify({ devDependencies: { '@biomejs/biome': '^2.6.0' } }),
+      ours: JSON.stringify({ devDependencies: { '@biomejs/biome': '^2.6.6' } }),
+      theirs: JSON.stringify({ devDependencies: { '@biomejs/biome': '^2.6.4' } }),
+    })
+    expect(r.items[0].title).toContain("1.0's ^2.6.4 is below the app's floor ^2.6.6")
+    const down = carryPackageJson({
+      base: JSON.stringify({ devDependencies: { '@biomejs/biome': '^2.6.0' } }),
+      ours: JSON.stringify({ devDependencies: { '@biomejs/biome': '^2.6.4' } }),
+      theirs: JSON.stringify({ devDependencies: { '@biomejs/biome': '^2.6.6' } }),
+    })
+    expect(down.items[0].title).not.toContain('floor')
+  })
+
   it('records the dependency facts on the config carry’s version items', () => {
     const r = carryPackageJson({
       base: JSON.stringify({ dependencies: { zod: '^4.0.0' } }),
