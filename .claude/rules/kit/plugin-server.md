@@ -9,7 +9,8 @@ paths:
 
 The server half of the plugin seam (`apps/web/src/plugins/KIT.md` holds the rest: the barrels,
 the boundaries, namespacing, skills and tests; `.claude/rules/kit/plugin-ui.md` the browser half).
-Paths below are under `apps/web/src/`.
+Paths below are under `apps/web/src/`; the reference plugin's engine is
+`packages/plugin-example-feature/` ("the package's").
 
 - **Its routes are kit routes in every respect, thin ones** — `createRouter()`, `validate()` with a
   contract from its own shared entry, then ONE call to a service of the plugin taking the request
@@ -19,11 +20,11 @@ Paths below are under `apps/web/src/`.
   `@rocketflare/kit-sdk/errors` in a tool or job). A rewritten route cannot drop a check (`plugin check`:
   `fat-route`). Only REGISTRATION differs: `mounts` (`['/api/<id>', router, middleware?]`),
   attached in the scaffold's `server.ts` (`apps/web/src/plugins/KIT.md`).
-  `example-feature/api/routes.ts` + `services/notes.ts` are the pattern.
+  `example-feature/api/routes.ts` + the package's `src/services/notes.ts` are the pattern.
 - **Sort its files** (manifest `scaffold` / `entries`, `docs/CONCEPTS.md` §16): the scaffold
   (`apps/web/src/plugins/KIT.md`, plus `scaffold.assembly`) reaches the engine only through
   `entries`; the rest is engine.
-  `example-feature/plugin.json`.
+  The package's `plugin.json`.
 - **A feature flag gates the MOUNT, not each route** — `requireFeature('<id>')` as the third element
   (404 `feature_disabled`); never `access Feature:<id>` (global admins' `manage all` passes it).
 - **A prefix outside `/api`** goes in `apiPrefixes` (else the SPA catch-all answers `index.html`)
@@ -65,11 +66,10 @@ Paths below are under `apps/web/src/`.
   `tenantId` on the answer too: while the plugin is off for that organisation the kit drops the
   claim (and `signIn({ tenantId })` refuses with `domain_unavailable`), so its admins sign in the
   kit's way and turn it back on. Host side: **every sign-in path asks the policy before it admits** — a new
-  path that skips it is a hole in every customer's SSO requirement. kit-sdk's `identity.ts` takes
-  the check as a value (`SsoCheck`); the barrel `plugins/api/index.ts` binds it from `units/sso`
-  with `await import` (a static import reads the plugin barrel, a cycle). Worked examples:
-  `example-feature/api/sso.ts`, `example-feature/services/sso-policy.ts`, and the kit's own in
-  kit-core's `identity/sign-in/sso-policy.ts`.
+  path that skips it is a hole in every customer's SSO requirement. kit-sdk's `identityFor` takes
+  the check as a value (`SsoCheck`), by default the policy over the request's units. Worked
+  examples: `example-feature/api/sso.ts`, the package's `src/services/sso-policy.ts`, and the
+  kit's own in kit-core's `identity/sign-in/sso-policy.ts`.
 - **`emailHandlers` claim a recipient LOCAL PART** (`receipts` takes `receipts+tag@…`, `*` is the
   catch-all; two plugins on one part fail `plugins.test.ts`). The host rejects unclaimed mail and
   turns a throw into a sender retry, never a bounce; the handler (`emailCtx`, no tenant — an
@@ -84,7 +84,7 @@ Paths below are under `apps/web/src/`.
   need, and never log it. Subscribe with `eventHandlers` (`eventCtx(ctx)`; idempotent on
   `event.id` — delivery is at-least-once); start agents with `triggers` / `bindable` on the agent
   (`eventTrigger` / `eventBinding`), and a picker's stored choice with `eventCtx(ctx).startBoundAgent`
-  — never an agent key from a visitor's payload. Worked example: `example-feature/events/`.
+  — never an agent key from a visitor's payload. Worked example: the package's `src/events/`.
 - **`ctx.startAgentRun`** (`JobCtx`, `CronCtx`, `EmailCtx`, `PublicCtx`; `RequestCtx` as the
   person, reaching only its unit's, core's and `dependsOn` agents) starts a run through the route's
   own gates; each refusal throws. **A job always passes an
@@ -166,7 +166,7 @@ Paths below are under `apps/web/src/`.
   JSON schema (`z.iso.date()`, never `z.date()`), and optionally one of YOUR tables with
   `labelColumn` (the default trigram resolver) or your own `resolve` filtering by
   `scope.access.tenantId`. `knowledgeEntityTypes()` throws on a bad one. Worked example:
-  `example-feature/knowledge/entity-types.ts`.
+  the package's `src/knowledge/entity-types.ts`.
 - **`jobHandlers`** keep the kit's handler contract (own DB client, await everything, throw to
   retry). A job whose payload carries a `tenantId` is acked unrun while that tenant is not
   `active` (suspended or deleted), so work that must happen on suspension belongs in
@@ -255,3 +255,8 @@ Paths below are under `apps/web/src/`.
   tests, keyed as the kit keys its own (path under `apps/web/` → reason).
 - Cross-plugin registries go through `extensions` (`Record<string, readonly unknown[]>`); the owning
   plugin narrows with zod and fails loudly.
+- **An edit to a plugin package is not finished until its manifest is regenerated**: after any
+  change to its files (a typecheck fix included), `pnpm plugin export packages/plugin-<id>`
+  rewrites `uses` and `release.json`, which `plugin check` and `plugin export --check` hold. A
+  signature changed in one plugin's published entry breaks the plugins importing it: typecheck
+  the workspace (`pnpm typecheck`), not the one package, and re-export each one you then fix.
