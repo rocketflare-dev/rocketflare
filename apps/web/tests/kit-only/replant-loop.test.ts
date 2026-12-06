@@ -23,7 +23,11 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { main as finish } from '../../../../scripts/replant/finish.mjs'
-import { roleLinesChanged, selectItemTests } from '../../../../scripts/replant/item-tests.mjs'
+import {
+  itemTests,
+  roleLinesChanged,
+  selectItemTests,
+} from '../../../../scripts/replant/item-tests.mjs'
 import { knownObsolete } from '../../../../scripts/replant/known-obsolete.mjs'
 import { main as next } from '../../../../scripts/replant/next.mjs'
 import { alsoProblem, closeProblem, main as done } from '../../../../scripts/replant/next-done.mjs'
@@ -957,6 +961,29 @@ describe('replant done: the kit tests an item touches', () => {
     expect(
       selectItemTests(w.wt, { changed: ['apps/web/src/orders/routes.ts', 'CLAUDE.md'] })
     ).toEqual({ web: [], apps: [], packages: [], reasons: [] })
+  })
+
+  it("runs an app-owned plugin package's tests with no TEST_KIT_PACKAGES, which cannot name it", () => {
+    const w = world()
+    withKitTests(w.wt)
+    write(w.wt, 'packages/plugin-orders/package.json', '{"name":"@rocketflare/plugin-orders"}\n')
+    write(w.wt, 'packages/plugin-orders/tests/config/rules.test.ts', "it('rules', () => {})\n")
+    write(w.wt, 'packages/plugin-orders/src/rules.ts', 'export const rules = 1\n')
+    const changed = ['packages/plugin-orders/src/rules.ts']
+    const own = selectItemTests(w.wt, { changed, own: ['plugin-orders'] })
+    expect(own.web).toEqual(['packages/plugin-orders/tests/config'])
+    expect(own.packages).toEqual([])
+    expect(own.reasons.join('\n')).toContain(
+      "plugin-orders edited: its tests (config), the app's own"
+    )
+    // From the worktree: no release.json and no lock row, so the package is the app's own.
+    expect(itemTests(w.wt, changed)).toMatchObject({
+      web: ['packages/plugin-orders/tests/config'],
+      packages: [],
+    })
+    // An installed (published) plugin package is still named for the variable.
+    write(w.wt, 'packages/plugin-orders/release.json', '{}\n')
+    expect(itemTests(w.wt, changed).packages).toEqual(['plugin-orders'])
   })
 
   it("runs them before the commit, refuses while they fail, and records --tests-failing's reason", async () => {

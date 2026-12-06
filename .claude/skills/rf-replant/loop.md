@@ -14,7 +14,8 @@ Before `done`, run the acceptance `next` printed, narrowest first:
   yet are expected; say so in your summary, do not fix them in this item.
 - The one test that covers the change: `pnpm test api|ui|config <file>` (the test database must be
   up: `pnpm test:db:up`). An edited package's own tests run the same way, with the path under
-  `packages/<package>/tests/` and `TEST_KIT_PACKAGES=<package>`.
+  `packages/<package>/tests/` and `TEST_KIT_PACKAGES=<package>`; an app-owned plugin package's
+  tests are the app's own, always collected: no variable (the runner refuses to name one).
 - A test that fails for a change of an item already closed belongs to that change: fix the test
   only when it is this item's test file (and say which earlier item it follows); otherwise set
   this item aside (`--deferred`) and take that test's item.

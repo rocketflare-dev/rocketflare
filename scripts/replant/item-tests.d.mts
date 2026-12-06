@@ -11,6 +11,8 @@ export function selectItemTests(
     changed: readonly string[]
     /** Whether the change to a role file touches a line about roles (default: yes). */
     roleChange?: (file: string) => boolean
+    /** The app's own plugin packages: their tests are selected, never named for the variable. */
+    own?: readonly string[]
   }
 ): ItemTests
 /** A changed line of a role file that is about roles. */

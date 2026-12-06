@@ -10,7 +10,9 @@
  *
  * - **a package file changed** (an edit carried onto a kit package directly): every test of that
  *   package, from its `tests/<kind>/` folders (`PACKAGE_TEST_FOLDERS`), run with
- *   `TEST_KIT_PACKAGES` naming it;
+ *   `TEST_KIT_PACKAGES` naming it; an app-owned plugin package's tests are the app's own, always
+ *   collected (`classifyPluginFolders`' `appOwned`), so it is never named there (the runner
+ *   refuses it: it is not one of the packages the variable can ask for);
  * - **the roles the app composes changed** (`apps/web/src/kit.ts`, where 1.0 keeps the role cells,
  *   and `packages/shared/src/units.ts`, `APP_ROLES`; only when a changed line there is about roles,
  *   `ROLE_LINE`: `kit.ts` also carries the database and the platform, whose changes select nothing): the app's conformance and scaffold tests
@@ -29,6 +31,7 @@
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
+import { classifyPluginFolders } from '../../packages/kit-tools/src/upgrade/release-manifest.mjs'
 import { CONFORMANCE, PACKAGE_TEST_FOLDERS, SCAFFOLD } from '../lib/test-homes.mjs'
 import { git } from './common.mjs'
 
@@ -100,26 +103,31 @@ export function editedPackages(changed) {
  * The tests an item's change touches, pure over the facts:
  * `{ web: string[], apps: string[], packages: string[], reasons: string[] }`. `web` are
  * repo-relative test files and folders for `pnpm test`; `apps` the other apps whose suite collects
- * a package's `cli` or `evals` tests; `packages` the edited packages, for `TEST_KIT_PACKAGES`;
+ * a package's `cli` or `evals` tests; `packages` the edited packages, for `TEST_KIT_PACKAGES`,
+ * never one in `own` (the app's own plugin packages, whose tests every run collects);
  * `reasons` one line per selection, for the message.
  * @param {string} root the worktree
- * @param {{ changed: readonly string[], roleChange?: (file: string) => boolean }} facts
+ * @param {{ changed: readonly string[], roleChange?: (file: string) => boolean,
+ *   own?: readonly string[] }} facts
  */
-export function selectItemTests(root, { changed, roleChange = () => true }) {
+export function selectItemTests(root, { changed, roleChange = () => true, own = [] }) {
   const web = new Set()
   const apps = new Set()
   const reasons = []
   const exists = f => existsSync(path.join(root, f))
 
-  const packages = editedPackages(changed)
-  for (const id of packages) {
+  const edited = editedPackages(changed)
+  const packages = edited.filter(id => !own.includes(id))
+  for (const id of edited) {
     const kinds = PACKAGE_TEST_FOLDERS.filter(k => exists(`packages/${id}/tests/${k}`))
     if (!kinds.length) continue
     for (const k of kinds) {
       if (WEB_KINDS.includes(k)) web.add(`packages/${id}/tests/${k}`)
       else if (OTHER_APPS[k] && exists(OTHER_APPS[k])) apps.add(OTHER_APPS[k])
     }
-    reasons.push(`${id} edited: its tests (${kinds.join(', ')})`)
+    reasons.push(
+      `${id} edited: its tests (${kinds.join(', ')})${own.includes(id) ? ", the app's own, always collected" : ''}`
+    )
   }
 
   const pins = () => packages.flatMap(id => rolePins(root, id))
@@ -153,5 +161,9 @@ export function selectItemTests(root, { changed, roleChange = () => true }) {
 
 /** The facts for `selectItemTests` from the worktree. */
 export function itemTests(wt, changed) {
-  return selectItemTests(wt, { changed, roleChange: file => roleLinesChanged(wt, file) })
+  return selectItemTests(wt, {
+    changed,
+    roleChange: file => roleLinesChanged(wt, file),
+    own: classifyPluginFolders(wt).appOwned,
+  })
 }

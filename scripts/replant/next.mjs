@@ -267,7 +267,8 @@ async function render(state, wt, item, ctx) {
     L.push(
       '',
       'Acceptance: `pnpm typecheck` with no error in the files this item touched, and the narrowest test: an',
-      'edited package’s own tests (`TEST_KIT_PACKAGES=<package> pnpm test api|config packages/<package>/tests/<file>`),',
+      'edited package’s own tests (`TEST_KIT_PACKAGES=<package> pnpm test api|config packages/<package>/tests/<file>`;',
+      'an app-owned plugin package’s are always collected: no variable),',
       'else the app test that uses the behaviour. An edited package file is expected: `pnpm kit:verify` lists it',
       'and every later upgrade merges it; no record. Obsolete: show the 1.0 lines that do it, and change nothing.',
       `Close: ${done(`--rung <${RUNGS.join('|')}> --note "<the intent, in one line>"${ctx.linked.length ? ' [--also <id>]…' : ''}`)}`,
