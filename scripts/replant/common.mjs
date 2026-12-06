@@ -12,6 +12,7 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { GATE_STEPS } from '../../packages/kit-tools/src/gate/gate-lib.mjs'
 import { deriveNames } from '../../packages/kit-tools/src/setup/internal/rename-lib.mjs'
 import {
   compareVersions,
@@ -279,4 +280,37 @@ export function upgradeInFlight(root, version) {
   const rej = git(root, ['ls-files', '--others', '--exclude-standard', '-z', '--', '*.rej'])
   for (const f of rej.out.split('\0').filter(Boolean)) found.push(`${f}: a reject not resolved`)
   return found
+}
+
+/**
+ * The flags the gate's lint step gives Biome in the worktree `wt`: those of its root `package.json`
+ * `lint` script (`pnpm lint`, which the gate runs), else those the gate lists for the step. The
+ * replant's own Biome runs (the plugins step, `done`) take them, so a file they pass the gate
+ * passes too: without `--error-on-warnings` a warning (an unused suppression) passed the replant
+ * and failed `finish`.
+ */
+export function gateBiomeFlags(wt) {
+  const flagsOf = command => {
+    const words = String(command ?? '')
+      .trim()
+      .split(/\s+/)
+    const at = words.findIndex((w, i) => /(^|\/)biome$/.test(w) && words[i + 1] === 'check')
+    return at < 0 ? null : words.slice(at + 2).filter(w => w.startsWith('-'))
+  }
+  let script = null
+  try {
+    script = JSON.parse(readFileSync(path.join(wt, 'package.json'), 'utf8')).scripts?.lint ?? null
+  } catch {}
+  const own = flagsOf(script)
+  if (own?.length) return own
+  return flagsOf(GATE_STEPS.find(s => s.id === 'lint')?.display) ?? ['--error-on-warnings']
+}
+
+/**
+ * Biome's arguments for checking `paths` in the worktree `wt` as the gate does (its `--changed`
+ * form: the lint script's flags, unmatched and unknown files ignored).
+ */
+export function gateBiomeArgs(wt, paths) {
+  const flags = [...gateBiomeFlags(wt), '--no-errors-on-unmatched', '--files-ignore-unknown=true']
+  return ['check', ...new Set(flags), ...paths]
 }

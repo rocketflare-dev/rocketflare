@@ -38,7 +38,16 @@
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
-import { consoleIo, EXIT, git, gitOut, parseArgs, realish, TRAILER } from './common.mjs'
+import {
+  consoleIo,
+  EXIT,
+  gateBiomeArgs,
+  git,
+  gitOut,
+  parseArgs,
+  realish,
+  TRAILER,
+} from './common.mjs'
 import { itemTests } from './item-tests.mjs'
 import {
   changedPaths,
@@ -395,12 +404,7 @@ export async function main(argv, io = consoleIo()) {
   if (lintable.length) {
     const biome = path.join(wt, 'node_modules', '.bin', 'biome')
     const lint = existsSync(biome)
-      ? run(wt, biome, [
-          'check',
-          '--no-errors-on-unmatched',
-          '--files-ignore-unknown=true',
-          ...lintable,
-        ])
+      ? run(wt, biome, gateBiomeArgs(wt, lintable))
       : { ok: false, out: 'no Biome in the worktree: run `pnpm install` there' }
     if (!lint.ok) {
       io.warn(
@@ -665,12 +669,7 @@ export async function doneBatch(wtArg, file, io) {
   if (lintable.length) {
     const biome = path.join(wt, 'node_modules', '.bin', 'biome')
     const lint = existsSync(biome)
-      ? run(wt, biome, [
-          'check',
-          '--no-errors-on-unmatched',
-          '--files-ignore-unknown=true',
-          ...lintable,
-        ])
+      ? run(wt, biome, gateBiomeArgs(wt, lintable))
       : { ok: false, out: 'no Biome in the worktree: run `pnpm install` there' }
     if (!lint.ok) {
       const whose = blame(decisions, lint.out, d =>

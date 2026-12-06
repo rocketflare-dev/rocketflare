@@ -171,7 +171,7 @@ const PLUGIN_ITEM_HOW = {
   'plugin-convert-left':
     '`plugin convert` could not settle this import: point it at a declared plugin entry (`docs/plugin-api.md`), an injected context or the plugin’s own module, then `pnpm plugin check <id>`.',
   'plugin-lint':
-    'Run `pnpm exec biome check --write <the package>` in the worktree, fix what it leaves by hand (an unused suppression comment the conversion carried: delete it), until `pnpm exec biome check <the package>` passes.',
+    'Run `pnpm exec biome check --write <the package>` in the worktree, fix what it leaves by hand (an unused suppression comment the conversion carried: delete it), until `pnpm exec biome check --error-on-warnings <the package>` passes (the gate’s lint fails on a warning too).',
   'plugin-add':
     'Run the command named above in the worktree, then `pnpm install`; prove it with `pnpm plugin check <id>`.',
   'plugin-unresolved':

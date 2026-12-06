@@ -29,3 +29,7 @@ export function consoleIo(): Io
  * `check` and `inventory` share.
  */
 export function upgradeInFlight(root: string, version?: string | null): string[]
+/** The flags the gate's lint step gives Biome in the worktree (its `lint` script's). */
+export function gateBiomeFlags(wt: string): string[]
+/** Biome's arguments for checking `paths` in the worktree as the gate does. */
+export function gateBiomeArgs(wt: string, paths: readonly string[]): string[]

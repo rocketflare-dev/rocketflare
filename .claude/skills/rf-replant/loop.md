@@ -88,7 +88,8 @@ Before `done`, run the acceptance `next` printed, narrowest first:
   is not an item, so run them after it.
 
 `done` itself checks what is mechanical: something changed (or `--nothing`), the rung, Biome on
-the changed files, the kit tests above; `done --batch` checks each decision the same way, Biome
+the changed files (with the gate's flags, so a warning refuses it as it fails the gate), the kit
+tests above; `done --batch` checks each decision the same way, Biome
 and the kit tests once over the union. It
 also regenerates the units' `apps/web/src/units/public-functions.json` at every close (and
 `finish` once more), so no item leaves it behind.

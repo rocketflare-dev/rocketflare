@@ -37,6 +37,7 @@ import {
   remoteKeysOf,
   repoKey,
 } from '../../../../scripts/replant/classify.mjs'
+import { gateBiomeArgs, gateBiomeFlags } from '../../../../scripts/replant/common.mjs'
 import {
   carriedScaffoldPaths,
   checkByPlugin,
@@ -682,7 +683,8 @@ describe('replant plugins', () => {
         write(
           wt,
           'node_modules/.bin/biome',
-          `#!/bin/sh\ncase "$*" in *plugin-notes*) ${fails ? 'echo "packages/plugin-notes/src/index.ts suppressions/unused"; exit 1' : 'exit 0'};; esac\nexit 0\n`
+          // A warning (an unused suppression) fails only under the gate's --error-on-warnings.
+          `#!/bin/sh\ncase "$*" in *--error-on-warnings*plugin-notes*) ${fails ? 'echo "packages/plugin-notes/src/index.ts suppressions/unused"; exit 1' : 'exit 0'};; esac\nexit 0\n`
         )
         chmodSync(biome, 0o755)
       }
@@ -711,6 +713,31 @@ describe('replant plugins', () => {
 })
 
 describe('the plugin step’s rules', () => {
+  it('runs Biome with the gate’s lint flags', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'replant-biome-'))
+    try {
+      // The gate's lint step is the worktree's `pnpm lint`: its flags, else the gate's own.
+      expect(gateBiomeFlags(dir)).toEqual(['--error-on-warnings'])
+      write(
+        dir,
+        'package.json',
+        JSON.stringify({
+          scripts: { lint: 'biome check . --error-on-warnings --max-diagnostics=50' },
+        })
+      )
+      expect(gateBiomeArgs(dir, ['packages/plugin-x'])).toEqual([
+        'check',
+        '--error-on-warnings',
+        '--max-diagnostics=50',
+        '--no-errors-on-unmatched',
+        '--files-ignore-unknown=true',
+        'packages/plugin-x',
+      ])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
   it('tells the kit’s, the app’s own and a published plugin apart', () => {
     const opts = {
       kitRepo: repoKey('https://github.com/rocketflare-dev/rocketflare.git'),
