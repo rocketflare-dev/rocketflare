@@ -878,8 +878,7 @@ alone. Its tests: `apps/web/tests/kit-only/replant-rewrite.test.ts`, on the git 
 
 ### <a name="kit-only-text"></a> Kit-only text stays in kit-only files
 
-A copy receives `KIT.md`, `docs/CONCEPTS.md` and every other doc that is not `kitOnly` or
-`neverPort`, and `kit:upgrade` replaces each one the app has not changed. Text about a tool whose
+A copy receives `KIT.md`, `docs/CONCEPTS.md` and every other doc that is not `kitOnly`, and `kit:upgrade` replaces each one the app has not changed. Text about a tool whose
 files are all `kitOnly` (`pnpm kit:boundaries` above, the release scripts) would describe
 something the copy does not have. Describe such a tool here. `tests/kit-only/kit-only-mentions.test.ts` fails a received markdown file that
 names a kit-only root script or `scripts/` path beyond the counts it allows, each with its reason
