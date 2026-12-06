@@ -19,16 +19,17 @@ APP_URL=http://localhost:3000
 # APP_FAVICON_URL=/brand/favicon.svg
 # APP_SLUG is the app's `src/brand.ts` `slug`, never set here: the jobs queue the consumer takes
 # (`<slug>-jobs`, the tomls' queue names) and the prefix of new API keys (`<snake>_`) derive from it.
-# Dev ports (packages/kit-tools/src/setup/dev-ports.mjs), for a machine where :3000/:3001 are taken (a Cloudflare
-# Sandbox holds :3000). The shell wins over this file; unset means 3000 (Vite) / 3001 (wrangler).
-# `pnpm dev`, Vite, the bootstrap and the seed read them; `pnpm dev:api` alone reads only the shell.
-# DEV_UI_PORT=3000
-# DEV_API_PORT=3001
+# The dev port (packages/kit-tools/src/setup/dev-ports.mjs), for a machine where :3000 is taken (a
+# Cloudflare Sandbox holds it). ONE port: Vite serves the UI and runs the Worker inside it
+# (@cloudflare/vite-plugin), so the API, /ws and every plugin route share it. The shell wins over
+# this file; unset means 3000. `pnpm dev`, Vite, the bootstrap and the seed read it. APP_URL above
+# must name the same port. (DEV_UI_PORT is read as an alias for one release; DEV_API_PORT is gone.)
+# DEV_PORT=3000
 # Extra hostnames Vite answers for, comma-separated (a sandbox preview URL's host).
 # DEV_ALLOWED_HOSTS=
-# Workers AI locally (packages/kit-tools/src/setup/dev-ai.mjs): `wrangler dev` proxies the [ai] binding to Cloudflare,
-# which needs `wrangler login`. `off` runs every local wrangler dev from a generated, git-ignored
-# copy of wrangler.toml without [ai] — the tracked tomls never change. The shell wins over this
+# Workers AI locally (packages/kit-tools/src/setup/dev-ai.mjs): the dev Worker proxies the [ai] binding to Cloudflare,
+# which needs `wrangler login`. `off` starts the dev Worker without [ai] and without a remote
+# session — the tracked tomls never change. The shell wins over this
 # file. `pnpm bootstrap --offline` writes it, `--online` sets it back to `on`.
 # DEV_WORKERS_AI=off
 # Database driver: overrides the toml's DATABASE_DRIVER (the DEPLOYED driver, "neon" in a

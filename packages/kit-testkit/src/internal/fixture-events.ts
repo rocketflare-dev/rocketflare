@@ -3,10 +3,10 @@
  * mocking the two barrels in a `// @vitest-isolate` file:
  *
  *     vi.mock('@rocketflare/shared/plugins', async importOriginal =>
- *       (await import('../helpers/fixture-events')).withFixtureEventsShared(await importOriginal())
+ *       (await import('@rocketflare/kit-testkit/internal/fixture-events')).withFixtureEventsShared(await importOriginal())
  *     )
  *     vi.mock('@/plugins/server', async importOriginal =>
- *       (await import('../helpers/fixture-events')).withFixtureEventsServer(await importOriginal())
+ *       (await import('@rocketflare/kit-testkit/internal/fixture-events')).withFixtureEventsServer(await importOriginal())
  *     )
  *
  * It declares two events, subscribes two handlers to the first (one of which fails on demand, to

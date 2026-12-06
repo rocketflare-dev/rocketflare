@@ -37,11 +37,11 @@ import { runRequester } from '@rocketflare/kit-core/permissions/internal/member-
 import type { Platform } from '@rocketflare/kit-core/platform/types'
 import type { Realtime } from '@rocketflare/kit-core/realtime/internal/realtime'
 import { type CoreUnit, KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
-import type { AgentsConfig } from '../config'
-import { type AgentDirectory, type AnyAgentEntry, agentDefinitions } from '../definition'
-import type { AgentsDatabase } from '../internal/database'
-import { enqueueRun } from './internal/runs'
-import { runToStart } from './internal/visibility'
+import type { AgentsConfig } from '../../config'
+import { type AgentDirectory, type AnyAgentEntry, agentDefinitions } from '../../definition'
+import type { AgentsDatabase } from '../../internal/database'
+import { enqueueRun } from './runs'
+import { runToStart } from './visibility'
 
 /** What a started run answers — `StartedAgentRun` in the plugin API. */
 interface EventRunResult {

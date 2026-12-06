@@ -6,7 +6,7 @@
 
 import type { RunSubject } from '@rocketflare/kit-contracts/registry/agents'
 import type { JobContext } from '../../jobs/internal/consumer'
-import type { EventName, EventPayload, PluginEventName } from '../registry'
+import type { EventName, EventPayload, PluginEventName } from './registry'
 
 /** One recorded event, as a subscriber receives it: re-read from `plugin_events`, re-validated. */
 export interface DeliveredEvent<E extends EventName = EventName> {

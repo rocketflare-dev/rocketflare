@@ -38,6 +38,7 @@ import { stepRealtime } from './realtime-step'
 import { filesStorage } from './storage'
 import type { PluginContext } from './types'
 
+export type { EventName, EventPayload } from '@rocketflare/kit-core/events/internal/registry'
 export type {
   AgentEventBinding,
   AgentEventTrigger,
@@ -50,7 +51,6 @@ export type {
   TenantEmit,
   TenantEmitInput,
 } from '@rocketflare/kit-core/events/internal/types'
-export type { EventName, EventPayload } from '@rocketflare/kit-core/events/registry'
 
 /**
  * What an emitter needs: the unit of work's database and logger, and its platform's queue (the
@@ -170,7 +170,7 @@ export function eventCtx(ctx: EventContext): EventCtx {
       // agents unit in this context's unit list carries.
       const [{ agentDirectoryOf }, { startBoundAgent }] = await Promise.all([
         import('@rocketflare/kit-agents/unit'),
-        import('@rocketflare/kit-agents/runs/triggers'),
+        import('@rocketflare/kit-agents/runs/internal/triggers'),
       ])
       const agents = agentDirectoryOf(ctx.units)
       return startBoundAgent({ ...base, agents, platform: ctx.platform }, event, agentKey)

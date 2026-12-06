@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Chunk discipline (`.claude/rules/kit/ui.md`), checked on the build `vite build` just wrote: `build:ui`
- * runs this straight after it, so the check always reads a fresh bundle, never a stale one. The
+ * Chunk discipline (`.claude/rules/kit/ui.md`), checked on the client build `vite build` just wrote
+ * to `dist/ui` (the Worker's goes to `dist/api`): `pnpm build` runs this straight after it, so the check always reads a fresh bundle, never a stale one. The
  * eager shell must not carry the chat, analytics or markdown dependencies, the run workspace is
  * its own lazy chunk, and protobuf never reaches the browser: `@ag-ui/encoder` and `@ag-ui/proto`
  * are server dependencies, and only `@ag-ui/core`'s zod schemas ship, in the lazy chat chunk. The

@@ -22,7 +22,7 @@ import type {
 } from '@rocketflare/kit-contracts/registry/agents'
 import { isRunActive } from '@rocketflare/kit-contracts/registry/agents'
 import { recordActivityAs } from '@rocketflare/kit-core/activity/activity'
-import { type EventSourceUnit, isEventName } from '@rocketflare/kit-core/events/registry'
+import { type EventSourceUnit, isEventName } from '@rocketflare/kit-core/events/internal/registry'
 import {
   BadRequestError,
   ConflictError,
@@ -54,6 +54,7 @@ import {
   toAgentRun,
   toAgentRunEvent,
 } from './internal/runs'
+import { bindableAgents } from './internal/triggers'
 import {
   type AgentDirectory,
   canActOnRun,
@@ -62,7 +63,6 @@ import {
   runToStart,
 } from './internal/visibility'
 import type { RunRealtime } from './run-reads'
-import { bindableAgents } from './triggers'
 
 /** The person acting: the run caller (viewer + ability) plus the units open to them and their name. */
 export type RunActor = RunCaller & {

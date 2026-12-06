@@ -29,7 +29,7 @@ const GATES: Record<string, string> = {
   'kit-agents/runs/run-stream: read AgentRun': 'the run handed in was loaded by loadRun',
   'kit-agents/interrupts/asks: update AgentRun': 'answerInterrupt → canSeeRun / canAnswerRun',
   'kit-agents/interrupts/asks: read AgentRun': 'listInterruptInbox → visibleRunsSql',
-  'kit-agents/runs/triggers: create AgentRun': 'the instance check beside it (runToStart)',
+  'kit-agents/runs/internal/triggers: create AgentRun': 'the instance check beside it (runToStart)',
   'kit-agents/runs/run-actions: read AgentRun': 'agentsOpenTo → create on runToStart',
   'kit-agents/runs/run-actions: create AgentRun': 'startRun/startRunBatch → runToStart',
   'kit-agents/runs/run-actions: update AgentRun': 'cancelRunAs/steerRun → canActOnRun',

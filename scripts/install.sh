@@ -42,7 +42,7 @@ bash "$BOOTSTRAP" --no-dev --yes ${1+"$@"} </dev/null
 echo
 echo "Next, in $DIR:"
 echo "  pnpm dev                      # then http://localhost:3000/login?as=owner@example.test"
-echo "  pnpm cli login --server http://localhost:3001"
+echo "  pnpm cli login --server http://localhost:3000"
 }
 
 main ${1+"$@"}

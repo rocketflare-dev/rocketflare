@@ -49,7 +49,7 @@ of them on a Windows drive and installs pnpm with the active Node's own `npm`.
 > line each, a `✖` line plus a `fix:` hint on the first failure — and ends with the browser open at
 > `http://localhost:3000/login?as=owner@example.test`. macOS or Linux (Windows: WSL2). Re-runnable on
 > a half-done machine: it inspects before it acts and never overwrites a value you wrote. Flags:
-> `--offline` (no Cloudflare account: `DEV_WORKERS_AI=off` in `.dev.vars`, local `wrangler dev`
+> `--offline` (no Cloudflare account: `DEV_WORKERS_AI=off` in `.dev.vars`, the local Worker
 > runs without Workers AI and no tracked file changes, §1.6), `--online` (turn it back on),
 > `--no-demo` (plain `pnpm seed`), `--no-plugins` (do not install `defaultPlugins`,
 > §1.4b), `--no-dev` (stop after step 8 and print what to run next), `--no-open`,
@@ -127,7 +127,7 @@ running container publishes it, or when a bind or connect test on it fails. So a
 checkout on the same machine starts its own database instead of failing on a taken port or quietly
 attaching to the first one's container — and a re-run never moves a database that is working.
 Everything downstream reads that one value: `db:migrate`, `seed` and `drizzle-kit` through dotenv,
-and `wrangler dev` from `.dev.vars` too (a copy whose toml has a `[[hyperdrive]]` block also gets it
+and the dev Worker from `.dev.vars` too (a copy whose toml has a `[[hyperdrive]]` block also gets it
 through `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE`, which `pnpm dev` sets).
 `pnpm dev:db:down` stops this checkout's database and never another's.
 
@@ -230,37 +230,38 @@ later runs say it already exists); with `--demo` it ends with a "Workspace `acme
 
 ### 1.6 Run it
 ```bash
-pnpm dev              # apps/web: wrangler dev :3001 + vite :3000 (strict ports; a preflight
+pnpm dev              # apps/web: vite :3000 with the Worker inside it (strict port; a preflight
                       # clears this repo's leftovers and names any other port holder)
 # pnpm dev:stop       # kill this repo's dev tree (parent first, loops until quiet)
-# pnpm dev:status     # what is running here + who holds :3000/:3001
+# pnpm dev:status     # what is running here + who holds :3000
 ```
 
-> **Ports taken?** (a Cloudflare Sandbox holds :3000, or another app does.) Set `DEV_UI_PORT` and
-> `DEV_API_PORT` — in the shell or in `apps/web/.dev.vars` (the shell wins; unset = 3000/3001) —
-> and change `APP_URL` in `.dev.vars` to the new UI port, because the Worker builds its OAuth
-> redirects, magic links and CORS/CSRF allow-list from it. `DEV_ALLOWED_HOSTS=a.example,b.example`
+> **Port taken?** (a Cloudflare Sandbox holds :3000, or another app does.) Set `DEV_PORT` — in the
+> shell or in `apps/web/.dev.vars` (the shell wins; unset = 3000) — and change `APP_URL` in
+> `.dev.vars` to the same port, because the Worker builds its OAuth redirects, magic links and
+> CORS/CSRF allow-list from it. `DEV_UI_PORT` is still read as an alias for one release;
+> `DEV_API_PORT` is retired and ignored (there is no second server). `DEV_ALLOWED_HOSTS=a.example,b.example`
 > lets Vite answer for extra hostnames (a sandbox preview URL). `pnpm dev`, Vite, the bootstrap and
-> the seed all read these through `packages/kit-tools/src/setup/dev-ports.mjs`; `pnpm web dev:api` on its own reads only
-> the shell. Substitute your ports for 3000/3001 everywhere below; the CLI's default server stays
-> :3001, so pass `--server http://localhost:<DEV_API_PORT>`. `pnpm dev:tunnel` still targets :3000
-> (cfld reads `apps/web/package.json`'s `cfld.port`).
+> the seed all read these through `packages/kit-tools/src/setup/dev-ports.mjs`. Substitute your port
+> for 3000 everywhere below; the CLI's default server stays :3000, so pass
+> `--server http://localhost:<DEV_PORT>`. `pnpm dev:tunnel` still targets :3000 (cfld reads
+> `apps/web/package.json`'s `cfld.port`).
 
-> **Cloudflare login and the AI binding.** `wrangler dev` runs everything locally EXCEPT the Workers AI
+> **Cloudflare login and the AI binding.** The dev Worker runs everything locally EXCEPT the Workers AI
 > binding (`[ai]` in `apps/web/wrangler.toml`), which always calls Cloudflare — so the first `pnpm dev`
 > on a machine that has never run `pnpm web exec wrangler login` will ask you to log in (a free account
 > is enough). To stay fully offline, set `DEV_WORKERS_AI=off` in `apps/web/.dev.vars` (or the
 > shell): `pnpm bootstrap --offline` writes it and `pnpm bootstrap --online` sets it back to `on`.
-> Every local `wrangler dev` then runs from `apps/web/.wrangler.offline.toml`, a git-ignored copy of
-> `wrangler.toml` without `[ai]` that is regenerated at each launch; the tracked tomls and
+> `pnpm dev` then starts the Worker without `[ai]` and without a remote-bindings session (the Vite
+> plugin's config customizer, `packages/kit-tools/src/setup/dev-ai.mjs`); the tracked tomls and
 > `worker-configuration.d.ts` never change, so there is nothing to keep out of a commit. Chat then
 > needs a key or a tenant provider (§2.5) and embeddings resolve to `EMBEDDINGS_API_KEY` or report
 > "not configured". Do not comment the `[ai]` block out for this (an older bootstrap did): any
 > `pnpm bootstrap` run puts it back in both tomls and moves the choice to `.dev.vars`.
 
-Verify: both processes report ready; `curl -s localhost:3001/api/health` returns `{"status":"ok",…}`;
+Verify: `pnpm dev` prints one ready URL; `curl -s localhost:3000/api/health` returns `{"status":"ok",…}`;
 http://localhost:3000 renders the shell. Sign in: enter the seeded owner email, copy the magic-link
-URL from the **wrangler dev console** (no email sender configured → links are logged, not sent), open it,
+URL from the **`pnpm dev` console** (no email sender configured → links are logged, not sent), open it,
 press **Sign in** on the confirm page, land on Home. Shortcut (dev only): `http://localhost:3000/login?as=owner@example.test` signs in
 through `/auth/dev-login` on load — honoured only when the server reports `devLogin`
 (`APP_ENV=development`). The page's shortcut acts only for the seeded accounts, but the
@@ -268,7 +269,7 @@ endpoint itself has no such list: in development, `POST /auth/dev-login` signs i
 address, with no password or link, and creates the user if it does not exist. It answers 404
 everywhere `APP_ENV` is not `development`.
 
-**Analytics check** (still in 1.6 — same terminal pair). Analytics is an opt-in PLUGIN
+**Analytics check** (still in 1.6 — with `pnpm dev` running). Analytics is an opt-in PLUGIN
 (`docs/CONCEPTS.md` §8, §16) that the bootstrap does not install, so this applies only once you
 have added it (§2.7):
 ```bash
@@ -276,14 +277,14 @@ pnpm cli analytics check-facts       # fact-table freshness; exits 1 when any ta
 pnpm cli analytics refresh-facts     # enqueue a rebuild for this organisation
 ```
 Verify: `check-facts` prints `analytics_tenant_activity_daily_facts … fresh` and exits 0.
-`refresh-facts` returns a job id, and the `wrangler dev` terminal logs the consumer running it
-(`wrangler dev` runs the queue consumer in-process). The `15 * * * *` cron is still the normal,
-cross-tenant path and `wrangler dev` never fires it by itself, so a laptop database goes stale two
+`refresh-facts` returns a job id, and the `pnpm dev` terminal logs the consumer running it
+(the dev Worker runs the queue consumer in-process). The `15 * * * *` cron is still the normal,
+cross-tenant path and the dev server never fires it by itself, so a laptop database goes stale two
 hours after its last rebuild until you run one of the above or
-`curl "http://localhost:3001/cdn-cgi/local/scheduled?cron=15+*+*+*+*"`. Then, signed in, open
+`curl "http://localhost:3000/cdn-cgi/handler/scheduled?cron=15+*+*+*+*"`. Then, signed in, open
 **Analytics** in the nav: the seeded **Organisation Overview** page renders with live member and
-activity numbers. By hand, `curl -b <cookie> localhost:3001/api/analytics/pages` lists one page with
-`templateKey: "tenant-overview"`, and an unauthenticated `curl -i localhost:3001/cubejs-api/v1/meta`
+activity numbers. By hand, `curl -b <cookie> localhost:3000/api/analytics/pages` lists one page with
+`templateKey: "tenant-overview"`, and an unauthenticated `curl -i localhost:3000/cubejs-api/v1/meta`
 is a JSON 401, never HTML. `GET /api/analytics/facts/status` (owner/admin) shows the same freshness
 as the CLI.
 
@@ -304,13 +305,13 @@ one-time key (first run only — a re-run finds the key exists and skips; not wi
 `/rf-setup` uses — run `pnpm cli login` yourself then). To use the CLI yourself, with `pnpm dev` still
 running, in a second terminal:
 ```bash
-pnpm cli login --server http://localhost:3001   # opens the browser; sign in, pick the tenant
+pnpm cli login --server http://localhost:3000   # opens the browser; sign in, pick the tenant
 pnpm cli whoami
 ```
 
 > **Headless / no browser** (CI, agents): skip `pnpm cli login`. Sign in with the dev-login cookie
 > (or any session) and `POST /auth/cli/confirm` with `{"redirectUri":"http://127.0.0.1:8765/callback"}` — the
-> `redirectTo` in the answer carries `key=`; export it as `ROCKETFLARE_API_KEY` with `ROCKETFLARE_URL=http://localhost:3001`,
+> `redirectTo` in the answer carries `key=`; export it as `ROCKETFLARE_API_KEY` with `ROCKETFLARE_URL=http://localhost:3000`,
 > then `pnpm cli whoami`. In real environments create a tenant API key in Settings → API keys instead.
 
 `login` starts a loopback listener on the first free port in `127.0.0.1:8765–8770` and opens
@@ -367,7 +368,7 @@ For OAuth callbacks, emailed magic links or webhooks against your laptop.
 
 ```bash
 pnpm web cfld setup   # once: picks a Cloudflare zone, stores apps/web/.cfld.json (git-ignored)
-pnpm dev:tunnel       # cfld → :3000; packages/kit-tools/bin/tunnel-dev.mjs passes the URL to wrangler as APP_URL
+pnpm dev:tunnel       # cfld → :3000; packages/kit-tools/bin/tunnel-dev.mjs passes the URL to the Worker as APP_URL
 ```
 Both go through `packages/kit-tools/bin/cfld.mjs`, which needs a `cloudflared` binary. It uses, in cfld's
 own order, `CFLD_CLOUDFLARED` / `CLOUDFLARED_BIN`, then a `cloudflared` on PATH (`brew install
@@ -377,7 +378,9 @@ another) into `node_modules` and later runs reuse it. `pnpm install` no longer d
 package is in `ignoredBuiltDependencies`, not `onlyBuiltDependencies`. Run cfld's other commands
 the same way (`pnpm web cfld doctor`); `pnpm web exec cfld …` skips the install.
 Verify: the printed `https://…` host opens the app; `/auth/methods` there reports the same providers
-as localhost. `.dev.vars` and the tomls are untouched; plain `pnpm dev` still uses localhost. Add
+as localhost. `.dev.vars` and the tomls are untouched (the tunnel's `APP_URL` goes in the git-ignored
+`apps/web/.dev.vars.tunnel`, which the Worker reads under `CLOUDFLARE_ENV=tunnel` and which is
+removed on exit); plain `pnpm dev` still uses localhost. Add
 the tunnel host to each OAuth app's redirect URIs (Part 2) to test those flows. The CLI can log in
 through the tunnel too: `pnpm cli login --server https://<tunnel-host>`.
 
@@ -579,7 +582,7 @@ tier means **chat and agents work on a fresh workspace with nothing configured**
 chat readiness `Cloudflare Workers AI · glm-4.7-flash · platform default`. Read the
 cost line before relying on it, then pick any of these:
 
-0. **Zero-key default — Workers AI.** Nothing to do; `wrangler dev` proxies the binding to your
+0. **Zero-key default — Workers AI.** Nothing to do; `pnpm dev` proxies the binding to your
    logged-in Cloudflare account and a deployed Worker uses its own. **Every call is billed to that
    account** (10 000 free neurons a day on any plan, then metered — GLM-4.7-Flash is about
    $0.06 / $0.40 per million input / output tokens); the `ai_usage` ledger counts the tokens. The
@@ -591,13 +594,13 @@ cost line before relying on it, then pick any of these:
    in sync) — chat then answers 503 until a key or tenant provider exists. Any tenant can still add
    Workers AI explicitly as a chat provider (no key) to pick another model — cheaper and weaker,
    `@cf/mistralai/mistral-small-3.1-24b-instruct`, or anything else with function calling. Verify: `curl -b <cookie>
-   localhost:3001/api/ai/config/readiness` → `"chat":{"ready":true,"source":"platform","provider":"workers_ai"…}`
+   localhost:3000/api/ai/config/readiness` → `"chat":{"ready":true,"source":"platform","provider":"workers_ai"…}`
    and `/chat` streams a reply.
 1. **Platform key (optional).** `ANTHROPIC_API_KEY=` in `apps/web/.dev.vars` (deployed:
    `wrangler secret put`, Part 3). Every tenant without its own chat provider then uses it with
    `claude-haiku-5-5` (`DEFAULT_MODELS.anthropic`) — it ranks above Workers AI. Verify: Settings → AI (as owner/admin) shows chat
    readiness `Anthropic · claude-haiku-5-5 · platform default`; `curl -b <cookie>
-   localhost:3001/api/ai/config/readiness` → `"chat":{…,"source":"platform","provider":"anthropic"…}`.
+   localhost:3000/api/ai/config/readiness` → `"chat":{…,"source":"platform","provider":"anthropic"…}`.
 2. **Tenant provider (no platform key).** Settings → AI → *Add provider*: scope `chat`, a label (it is
    the upsert key — renaming later means delete + re-add), provider `anthropic` / `anthropic_compatible`
    (Fireworks, Moonshot presets; base URL required) / `openai` / `openai_compatible`, model, API key
@@ -618,7 +621,7 @@ no model — the example sales domain's `qualify-lead` — runs to `succeeded`. 
 enables it with a budget (cost decision).
 
 **Embeddings** (documents / hybrid search, `index: true` on the example agent): the `AI` Workers AI
-binding (both tomls, and `wrangler dev` emulates it) is the zero-key default — `@cf/baai/bge-m3`,
+binding (both tomls, and `pnpm dev` proxies it) is the zero-key default — `@cf/baai/bge-m3`,
 1024-dim. Alternatives: an `embeddings`-scope tenant config (`openai`, `openai_compatible`,
 `workers_ai`) or `EMBEDDINGS_API_KEY` for platform OpenAI `text-embedding-3-small` (reduced to 1024
 dims). Verify: `POST /api/ai/documents/ingest` `{ "title": "t", "text": "hello world" }` → `status:
@@ -627,9 +630,9 @@ new table (`docs/ADAPTING.md` §3).
 
 **Document uploads** (Knowledge → Upload file): Markdown/text/CSV/JSON index straight away; PDF,
 Word, Excel, OpenDocument, HTML and XML are converted by Workers AI Markdown Conversion on the same
-`AI` binding (`wrangler dev` proxies it to Cloudflare, so `wrangler login` is needed; conversion of
+`AI` binding (`pnpm dev` proxies it to Cloudflare, so `wrangler login` is needed; conversion of
 documents is free) in the `document.convert` queue job. Verify: upload a small PDF on `/documents`,
-watch the row go `Indexing → Indexed` within the 5 s poll (the wrangler terminal logs
+watch the row go `Indexing → Indexed` within the 5 s poll (the `pnpm dev` terminal logs
 `document.convert: indexed`), search a phrase from it, and click the download icon to get the
 original back from R2. Without `[ai]` a binary upload answers 503 `conversion_not_configured`.
 
@@ -642,7 +645,7 @@ AI → *Add reranker provider*: provider *OpenAI-compatible endpoint* with a pre
 fused order. `RERANK_MIN_SCORE=` (0–1, blank = off) drops reranked hits scored below it; its scale is
 per model, so set it from an eval run (`docs/EVALS.md`). `RERANK_CANDIDATES=` (5–100, blank = 20)
 is how many chunks go to the reranker: its latency grows with it. Verify: `curl -b <cookie>
-localhost:3001/api/ai/config/readiness` → `"rerank":{"ready":true,…}`, and a `POST
+localhost:3000/api/ai/config/readiness` → `"rerank":{"ready":true,…}`, and a `POST
 /api/ai/documents/search` hit carries a `rerankScore`.
 
 **Knowledge spend**: every embedding, rerank, fact-extraction and contextual-prefix call is an
@@ -690,11 +693,11 @@ recorded `llm_self_report` and shown as *self-reported* (uncalibrated). For cali
 TypeSafe's Jev, either set `TYPESAFE_API_KEY=` in `apps/web/.dev.vars` (deployed: `wrangler secret
 put`, Part 3) or add one per tenant in Settings → AI → *Add decision provider* (provider TypeSafe,
 model `jev-latest`, the key; **Test connection** asks one yes/no question). Verify: `curl -b <cookie>
-localhost:3001/api/ai/config/readiness` → `"decisions":{"ready":true,"source":"platform","provider":"typesafe"…}`
+localhost:3000/api/ai/config/readiness` → `"decisions":{"ready":true,"source":"platform","provider":"typesafe"…}`
 (`"source":"fallback"` without a key), and a `triage-research` run's timeline shows *Decided* rows
 badged `Jev`.
 
-Agent runs need the `AGENT_RUN_WORKFLOW` binding (declared in both tomls; `wrangler dev` runs
+Agent runs need the `AGENT_RUN_WORKFLOW` binding (declared in both tomls; `pnpm dev` runs
 instances locally). Without it `POST /api/agents/runs` is 503 `agent_runs_not_configured`. Verify
 (from the Agents page in the nav, or by hand):
 `POST /api/agents/runs` `{ "agentKey": "summarize-text", "input": { "text": "<a paragraph>" } }` →
@@ -703,7 +706,7 @@ A batch (D39) takes a non-exclusive agent: `pnpm cli agents run triage-research 
 with one `{ "question": "…" }` per line, then `pnpm cli agents runs list --batch <id>`.
 
 **Human-in-the-loop walkthrough** (`docs/CONCEPTS.md` §9). A run can stop and ask a person, and
-**`wrangler dev` is the only way to exercise that** — the suspend is `step.waitForEvent`, which the
+**`pnpm dev` (or a deployed Worker) is the only way to exercise that** — the suspend is `step.waitForEvent`, which the
 Node test suite drives with a fake. Nothing extra to configure; `AGENT_INTERRUPT_TIMEOUT`
 (`168 hours`) is already in both tomls. With `pnpm dev` running and signed in at
 `/login?as=owner@example.test`:
@@ -720,7 +723,7 @@ Node test suite drives with a fake. Nothing extra to configure; `AGENT_INTERRUPT
    Verify: the run reaches `succeeded` and the document appears in `/documents` **exactly once**
    (the write is behind `ctx.once`; a second copy means that broke).
 3. **Restart `pnpm dev` while a run is parked**, then answer it. The run resumes across the
-   restart — `wrangler dev` loses the instance, so this also exercises the `sendEvent → not_found`
+   restart — the dev server loses the instance, so this also exercises the `sendEvent → not_found`
    path that creates `<runId>-r1`. This is the durability claim; if anything is going to be wrong,
    it is this.
 4. **Cancel a parked run.** It settles `cancelled` with `error` NULL and its interrupts `expired` —
@@ -731,7 +734,7 @@ Node test suite drives with a fake. Nothing extra to configure; `AGENT_INTERRUPT
    calls `index_finding`, which is gated by `Tool.requiresApproval` — approve it (editing the text
    first, which `allowEdits` permits) and the note lands in the knowledge base.
 6. **Reload a settled run**: identical to the streamed version.
-   `curl -N -H 'Accept: text/event-stream' "http://localhost:3001/api/agents/runs/<id>/agui/stream"`
+   `curl -N -H 'Accept: text/event-stream' "http://localhost:3000/api/agents/runs/<id>/agui/stream"`
    shows `data:`-only frames with `id:` on group boundaries only.
 
 ### 2.6 Tracing (D32)
@@ -797,12 +800,12 @@ pnpm plugin add <id|repo|path>[@ref]               # read the plan; --apply inst
 Worker and database access — it is as trusting as merging a pull request — and the plan is what you
 say yes to. It will never generate a migration, edit a wrangler toml or write a resource id: those
 arrive as numbered steps you run yourself. The analytics plugin's are the `15 * * * *` cron and the
-`/cubejs-api` prefix in both tomls, and a `resolve` alias plus a proxy line in
-`apps/web/vite.config.ts`.
+`/cubejs-api` prefix in both tomls; its `resolve` alias is in its manifest's `dev` block,
+which `apps/web/vite.config.ts` reads.
 
 **The drizzle-cube CLI / Claude Code plugin** (optional, with analytics installed): create
 `apps/web/.drizzle-cube.json` — git-ignored, and the plugin repository's README has the shape —
-with `apiToken` set to a tenant API key from Settings → API keys and `serverUrl` your `wrangler dev`
+with `apiToken` set to a tenant API key from Settings → API keys and `serverUrl` your `pnpm dev`
 origin or a deployed host. It is an ordinary Bearer key: every query it makes is scoped to that
 tenant by the cubes and it is revoked in the same place. Verify: the CLI's `meta` lists
 `ActivityEvents`, `TenantActivityDaily`, `TenantUsers`, `Users`.
@@ -831,7 +834,7 @@ that beats the percentage either way.
 
 Two things worth knowing before you add your own:
 
-- **`FEATURES_ENABLED` is the release gate, and `wrangler dev` reads `[vars]` from
+- **`FEATURES_ENABLED` is the release gate, and the dev Worker reads `[vars]` from
   `wrangler.toml`** — the PRODUCTION value. So a flag you mark `environmentGated` and ship dark in
   production is dark on your laptop too unless `.dev.vars` lists it. That is why
   `.dev.vars.example` carries the key.
@@ -864,7 +867,7 @@ The app is an MCP server at `<APP_URL>/mcp` (`docs/CONCEPTS.md` §19). It ships 
    tunnel. Clients identify themselves with a metadata document (CIMD) — Claude and ChatGPT do;
    clients that only support dynamic registration (Cursor) cannot connect.
    `pnpm dev:tunnel` gives a persistent public URL. Claude and Claude Code connect to it;
-   ChatGPT does not, because chatgpt.com refuses the metadata fetch from local `wrangler dev`
+   ChatGPT does not, because chatgpt.com refuses the metadata fetch from the local dev Worker
    (workerd) with a 403 — a deployed Worker fetches it fine, so test ChatGPT on staging.
    **The tunnel makes the whole development instance public, its password-less dev sign-in
    included** (§1.10): anyone with the URL can sign in as any user. Connect a client with dummy
@@ -914,7 +917,7 @@ mode 0600): run **`pnpm provision tokens`** in your own terminal — it shows wh
 prompts with hidden input, verifies each against its vendor and writes the file — or copy
 `apps/web/.provision.env.example` and fill it in. An exported variable of the same name overrides
 the file (that is how CI runs it); never paste a token into a chat, and never put these in
-`.dev.vars` (`wrangler dev` would load them into the Worker, and its `RESEND_API_KEY` is the app's
+`.dev.vars` (`pnpm dev` would load them into the Worker, and its `RESEND_API_KEY` is the app's
 sending key, not this full-access one).
 
 **The deployed driver** comes from the tomls' `DATABASE_DRIVER` — `neon` in a fresh copy: no
@@ -1066,8 +1069,8 @@ Verify: the host serves the app over HTTPS; the parity test still passes (`route
    when that commit already has a green CI run, or is a version-only bump over a parent that has
    one, so a commit is gated once → parity
    with `REQUIRE_PROVISIONED=1` → `pnpm db:migrate:ci` on the staging branch →
-   `pnpm --filter @rocketflare/web build:ui` → `pnpm --filter @rocketflare/web exec wrangler deploy -c
-   wrangler.staging.toml --var RELEASE_VERSION:X.Y.Z`). The job fails if tag ≠ root version.
+   `pnpm --filter @rocketflare/web build:staging` → `pnpm --filter @rocketflare/web exec wrangler deploy -c
+   dist/api/wrangler.json --var RELEASE_VERSION:X.Y.Z`). The job fails if tag ≠ root version.
 3. Check staging: `/api/health`, the version in the nav footer, the flow you changed.
 4. `gh release create X.Y.Z --title X.Y.Z --generate-notes` → **production** deploys the release's
    tag with `wrangler.toml`. Publishing the Release is the promotion gate.

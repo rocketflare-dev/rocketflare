@@ -27,8 +27,6 @@
     "kit-platform-cloudflare/./platform#cloudflarePlatform": { "kind": "function", "tier": "public", "hash": "af258fe6468f", "refs": ["CloudflareBindings","CoreConfig","JobsQueue","Platform"] },
     "kit-platform-cloudflare/./queue#jobBatchOf": { "kind": "function", "tier": "public", "hash": "29a8ed1ac422", "refs": ["JobBatch"] },
     "kit-platform-cloudflare/./queue#queueHandler": { "kind": "function", "tier": "public", "hash": "9b1b10dc8fc2", "refs": ["CoreHost","EnvHost","RegisteredBindings"] },
-    "kit-platform-cloudflare/./realtime#HubBindings": { "kind": "interface", "tier": "public", "hash": "382bc06c1e2e", "refs": ["NotificationsHubObject"] },
-    "kit-platform-cloudflare/./realtime#cloudflareRealtime": { "kind": "function", "tier": "public", "hash": "7492f2a02822", "refs": ["HubBindings","RealtimeHub"] },
     "kit-platform-cloudflare/./scheduled#scheduledHandler": { "kind": "function", "tier": "public", "hash": "cc589605a3dd", "refs": ["CoreHost","EnvHost","RegisteredBindings"] },
     "kit-platform-cloudflare/./step#cloudflareStep": { "kind": "function", "tier": "public", "hash": "716e8a16bf93", "refs": ["Step"] },
     "kit-platform-cloudflare/./storage#StorageBindings": { "kind": "interface", "tier": "public", "hash": "b0431072e26f", "refs": [] },

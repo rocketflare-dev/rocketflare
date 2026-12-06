@@ -1,13 +1,22 @@
 import { readFileSync } from 'node:fs'
-import type http from 'node:http'
 import path from 'node:path'
+import { cloudflare } from '@cloudflare/vite-plugin'
 import { applyPageIdentity, pageIdentity } from '@rocketflare/kit-tools/design/page-identity'
 import { uiBuildReport } from '@rocketflare/kit-tools/design/ui-build-report'
-import { devAliases, readPluginDevs, viteDevProxy } from '@rocketflare/kit-tools/plugins/plugin-dev'
+import { devAliases, readPluginDevs } from '@rocketflare/kit-tools/plugins/plugin-dev'
 import { packageBoundaryPlugin } from '@rocketflare/kit-tools/repository/source-roots'
-import { devAllowedHosts, devPorts } from '@rocketflare/kit-tools/setup/dev-ports'
+import { devAllowedHosts, devPort } from '@rocketflare/kit-tools/setup/dev-ports'
+import {
+  CLIENT_OUT_DIR,
+  devWatchIgnored,
+  servePluginBuilds,
+  stripBuiltDevVars,
+  WORKER_ENVIRONMENT,
+  workerBuildOptions,
+  workerPluginOptions,
+} from '@rocketflare/kit-tools/setup/dev-worker'
 import react from '@vitejs/plugin-react'
-import type { HttpProxy, Plugin } from 'vite'
+import type { Plugin } from 'vite'
 import { defineConfig } from 'vite'
 
 /** Fills `index.html`'s `<title>` and description from `[vars]` in `wrangler.toml` (CONCEPTS §7). */
@@ -19,75 +28,35 @@ function pageIdentityPlugin(): Plugin {
   }
 }
 
-/**
- * What the dev server's watcher skips. The UI only depends on src/ui, src/shared, the plugins' UI
- * halves (src/plugins/<id>/ui, reached through the src/plugins/ui.ts barrel), the app's domains'
- * UI halves (src/<domain>/ui, reached through src/app-ui.ts and src/units/ui.ts) and those two
- * lists — allowlist exactly that so API/migration/doc edits don't churn the Vite watcher;
- * wrangler dev watches the API side. Vite adds a file outside its root (src/ui) to the watcher
- * when it first serves it, and this predicate decides whether it stays: a UI folder left out
- * never hot-reloads, the browser keeps the module it had. `src/<any>/ui` covers every domain,
- * including one added later, and never its `server/` or `db/`.
- * `tests/config/ui-sources.test.ts` holds this.
- */
-export function uiWatchIgnored(filePath: string): boolean {
-  const rel = path
-    .relative(import.meta.dirname, filePath)
-    .split(path.sep)
-    .join('/')
-  if (rel.startsWith('..')) return false
-  if (rel === '' || rel === 'src') return false
-  if (rel.startsWith('node_modules')) return false
-  return !(
-    rel === 'vite.config.ts' ||
-    rel === 'postcss.config.js' ||
-    rel === 'src/app-ui.ts' ||
-    /^src\/(ui|shared|plugins|units)(\/|$)/.test(rel) ||
-    /^src\/[^/]+\/ui(\/|$)/.test(rel)
-  )
-}
-
-/** Prevent proxy errors from crashing Vite when the API (wrangler dev) is restarting */
-function onProxyError(proxy: HttpProxy.ProxyServer) {
-  proxy.on('error', (err: Error, _req: http.IncomingMessage, res: unknown) => {
-    console.warn(`[proxy] ${err.message}`)
-    const response = res as http.ServerResponse
-    if (response?.writeHead && !response.headersSent) {
-      response.writeHead(502, { 'Content-Type': 'text/plain' })
-      response.end('API server unavailable — waiting for restart')
-    }
-  })
-}
-
 // When served through a Cloudflare tunnel (`pnpm dev:tunnel`), cfld injects the public HTTPS
 // URL as PUBLIC_URL. Allow that host and point HMR at the tunnel's wss endpoint.
 const tunnelHost = process.env.PUBLIC_URL ? new URL(process.env.PUBLIC_URL).host : undefined
 
-// The dev ports (default :3000 UI / :3001 API) and any extra hosts Vite must answer for (a
-// sandbox preview hostname) — DEV_UI_PORT / DEV_API_PORT / DEV_ALLOWED_HOSTS, from the shell or
-// apps/web/.dev.vars (packages/kit-tools/src/setup/dev-ports.mjs).
-const ports = devPorts()
-const allowedHosts = [...new Set([...devAllowedHosts(), ...(tunnelHost ? [tunnelHost] : [])])]
+const webDir = import.meta.dirname
 
-const API = `http://localhost:${ports.api}`
-const proxyTo = (target = API, extra: Record<string, unknown> = {}) => ({
-  target,
-  changeOrigin: true,
-  secure: false,
-  configure: onProxyError,
-  ...extra,
-})
+// The one dev port (default :3000) and any extra hosts Vite must answer for (a sandbox preview
+// hostname) — DEV_PORT / DEV_ALLOWED_HOSTS, from the shell or apps/web/.dev.vars
+// (packages/kit-tools/src/setup/dev-ports.mjs). `*.localhost` (a public site's host) Vite allows itself.
+const { port } = devPort()
+const allowedHosts = [...new Set([...devAllowedHosts(), ...(tunnelHost ? [tunnelHost] : [])])]
 
 // What each installed plugin's manifest declares in its `dev` block (packages/kit-tools/src/plugins/plugin-dev.mjs):
 // a plugin never edits this file.
-const plugins = readPluginDevs({ webDir: import.meta.dirname })
+const plugins = readPluginDevs({ webDir })
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
   // A file in a workspace package may not reach the app (`@/…`, or a relative path out of its
   // package): refused at resolution, as its own typecheck refuses it.
   plugins: [
-    packageBoundaryPlugin(path.resolve(import.meta.dirname, '../..')),
+    packageBoundaryPlugin(path.resolve(webDir, '../..')),
     react(),
+    // The Worker runs in workerd inside this server (@cloudflare/vite-plugin v1): one port for the
+    // UI, the API, /ws and every plugin route, and `vite build` writes the deployable Worker and its
+    // config to dist/api (packages/kit-tools/src/setup/dev-worker.mjs).
+    cloudflare(workerPluginOptions({ webDir, command })),
+    stripBuiltDevVars(),
+    // What an installed plugin's own build wrote under dist/ui (a `dev.processes` watcher).
+    servePluginBuilds({ webDir }),
     pageIdentityPlugin(),
     // The build's report for `packages/kit-tools/bin/check-ui-bundle.mjs`, with this app's start-up budget: what a
     // first visit (the sign-in page, or Home) may load before anything lazy, in files and in gzip
@@ -96,7 +65,7 @@ export default defineConfig({
     // lazy sections add. Raise a ceiling only with the reason in the commit; the check prints
     // today's numbers.
     uiBuildReport({
-      webDir: import.meta.dirname,
+      webDir,
       // Raised from 196 000 (seven plugins measured 196 825); 192 209 measured at the 1.0 freeze,
       // left here by the owner's decision (2026-12-05).
       startUp: { files: 5, jsGzipBytes: 197_500 },
@@ -108,76 +77,72 @@ export default defineConfig({
     }),
   ],
   root: 'src/ui',
-  build: {
-    outDir: '../../dist/ui',
-    emptyOutDir: true,
-    rolldownOptions: {
-      output: {
-        // The start-up set in three files whatever the import graph: the libraries the first page
-        // needs (`vendor`: stable across deploys, so cached), the app's and the kit's eager code
-        // (the entry), and the bundler's runtime; a fourth, `plugins`, holds the eager part of
-        // the installed plugins (their `ui/index.ts`, the contracts it reads), so the entry stays
-        // the app's and a plugin's code is cached apart from it. `$initial` is what the entry
-        // imports statically, so no lazy page's code can join any group. Without the rule the
-        // bundler cuts that set into a common chunk per group of pages sharing a part of it, and
-        // the count moves with every import (7 files, then 21, then 11). CSS is left out of
-        // `vendor`: the stylesheet stays one. `check-ui-bundle` holds all of it.
-        codeSplitting: {
-          groups: [
-            {
-              name: 'plugins',
-              test: /^(?!.*[\\/]node_modules[\\/]).*[\\/](?:src[\\/]plugins[\\/](?!api[\\/])[^\\/]+|packages[\\/]plugin-[^\\/]+)[\\/].*\.[cm]?[jt]sx?$/,
-              tags: ['$initial'],
-              priority: 2,
+  environments: {
+    client: {
+      build: {
+        outDir: path.resolve(webDir, CLIENT_OUT_DIR),
+        emptyOutDir: true,
+        // The client build's chunking (the Worker's bundle keeps the defaults).
+        rolldownOptions: {
+          output: {
+            // The start-up set in three files whatever the import graph: the libraries the first page
+            // needs (`vendor`: stable across deploys, so cached), the app's and the kit's eager code
+            // (the entry), and the bundler's runtime; a fourth, `plugins`, holds the eager part of
+            // the installed plugins (their `ui/index.ts`, the contracts it reads), so the entry stays
+            // the app's and a plugin's code is cached apart from it. `$initial` is what the entry
+            // imports statically, so no lazy page's code can join any group. Without the rule the
+            // bundler cuts that set into a common chunk per group of pages sharing a part of it, and
+            // the count moves with every import (7 files, then 21, then 11). CSS is left out of
+            // `vendor`: the stylesheet stays one. `check-ui-bundle` holds all of it.
+            codeSplitting: {
+              groups: [
+                {
+                  name: 'plugins',
+                  test: /^(?!.*[\\/]node_modules[\\/]).*[\\/](?:src[\\/]plugins[\\/](?!api[\\/])[^\\/]+|packages[\\/]plugin-[^\\/]+)[\\/].*\.[cm]?[jt]sx?$/,
+                  tags: ['$initial'],
+                  priority: 2,
+                },
+                {
+                  name: 'vendor',
+                  test: /[\\/]node_modules[\\/].*\.[cm]?[jt]sx?$/,
+                  tags: ['$initial'],
+                  priority: 3,
+                },
+                { name: 'index', tags: ['$initial'], priority: 1 },
+              ],
             },
-            {
-              name: 'vendor',
-              test: /[\\/]node_modules[\\/].*\.[cm]?[jt]sx?$/,
-              tags: ['$initial'],
-              priority: 3,
-            },
-            { name: 'index', tags: ['$initial'], priority: 1 },
-          ],
+          },
         },
       },
     },
+    // The Worker and the deployable `wrangler.json` beside it: `wrangler deploy -c dist/api/wrangler.json`.
+    [WORKER_ENVIRONMENT]: { build: workerBuildOptions({ webDir }) },
   },
   server: {
-    port: ports.ui,
-    // Never silently move to another port: the next one is `wrangler dev`, and a Vite that lands there
-    // serves the UI from the API's port while the proxy talks to itself. Fail loudly instead —
-    // `pnpm dev` runs packages/kit-tools/bin/dev-server.mjs --preflight to clear or name the squatter first.
+    port,
+    // Never silently move to another port: APP_URL in .dev.vars names this one, and the Worker builds
+    // its redirects and CORS/CSRF allow-list from it. Fail loudly instead — `pnpm dev` runs
+    // packages/kit-tools/bin/dev-server.mjs, whose preflight clears or names the squatter first.
     strictPort: true,
     host: true,
+    // Vite's own CORS would answer every preflight before the Worker sees it (the MCP server's
+    // any-origin CORS, the app's credentialed one): the Worker's middleware decides, as deployed.
+    cors: false,
     ...(allowedHosts.length > 0 ? { allowedHosts } : {}),
     ...(tunnelHost ? { hmr: { protocol: 'wss', host: tunnelHost, clientPort: 443 } } : {}),
+    // Only what neither the UI nor the Worker reads (build output, local state, tests, docs).
     watch: {
-      ignored: uiWatchIgnored,
-    },
-    // Everything the Worker serves in production is proxied to `wrangler dev` here. An installed
-    // plugin's prefixes (its `apiPrefixes` and `dev.proxy`) follow the kit's, and the `*.localhost`
-    // site-host catch-all a `dev.siteHosts` plugin asks for comes last of all.
-    proxy: {
-      '/api': proxyTo(),
-      '/auth': proxyTo(),
-      '/ws': proxyTo(`ws://localhost:${ports.api}`, { ws: true }),
-      // The MCP server, its authorization server and the OAuth discovery documents — so a client
-      // pointed at the UI's port (a tunnel to it, say) reaches them. The consent PAGE is `/consent`,
-      // a client route Vite serves itself.
-      '/mcp': proxyTo(),
-      '/oauth': proxyTo(),
-      '^/\\.well-known/(oauth-|openid-configuration)': proxyTo(),
-      ...viteDevProxy(plugins, { proxyTo, api: API }),
+      ignored: devWatchIgnored({ webDir }),
     },
   },
   resolve: {
     alias: {
-      '@': path.resolve(import.meta.dirname, './src'),
+      '@': path.resolve(webDir, './src'),
       // An installed plugin's `dev.aliases`, each pointed at a file inside the plugin (the
       // analytics plugin's `@nivo/heatmap` stub: drizzle-cube's heat-map chunk names that OPTIONAL
       // peer, and Rolldown fails the build without the package).
-      ...devAliases(plugins, { webDir: import.meta.dirname }),
+      ...devAliases(plugins, { webDir }),
     },
     dedupe: ['react', 'react-dom'],
   },
-})
+}))

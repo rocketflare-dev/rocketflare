@@ -120,7 +120,7 @@ router is a `['/api/x', xRouter]` entry in the mount table — never auth inside
   `no_tenant` there like any tenant route, unless the deployment does not ship the feature. Never `access Feature:x` — a global admin's
   `manage all` satisfies it. **The nav is not the only door**: a surface with no nav entry, and
   above all a hook that CREATES rows, gates on `features` itself. A service behind a gated mount checks the
-  flag again BEFORE its CASL action (`hasFeature(auth, …)` from `@rocketflare/kit-core/features/flags` → the same 404:
+  flag again BEFORE its CASL action (`hasFeature(auth, …)` from `@rocketflare/kit-sdk/auth` → the same 404:
   kit-ai's `packages/kit-ai/src/knowledge/facts/facts-admin.ts`, kit-mcp's `packages/kit-mcp/src/admin.ts`), so a remounted router exposes nothing
 
 ## Tenancy and visibility
@@ -225,4 +225,4 @@ Response is returned, and there is no `defer` after it. **Never `streamSSE`.**
 - `nodejs_compat` is on, but the request path stays free of Node-only APIs: no `pg`, `ws`,
   `node:fs`, `node:child_process`, `pg-boss`, `@opentelemetry/sdk-node`. `Buffer`,
   `AsyncLocalStorage` and `node:crypto` hashing work, but prefer WebCrypto / `TextEncoder`
-- `pnpm web build:api` (dry-run bundle) catches what `tsc` cannot — `.claude/rules/kit/cloudflare.md`
+- `pnpm web build` (ending in a dry-run `wrangler deploy`) catches what `tsc` cannot — `.claude/rules/kit/cloudflare.md`

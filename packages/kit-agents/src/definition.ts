@@ -35,11 +35,11 @@ import type {
 import type { KitContracts } from '@rocketflare/kit-contracts/registry/contracts'
 import type { AppConfig } from '@rocketflare/kit-core/config/registry'
 import type { Database } from '@rocketflare/kit-core/db/client'
+import type { EventName } from '@rocketflare/kit-core/events/internal/registry'
 import type {
   AgentEventBinding,
   AgentEventTrigger,
 } from '@rocketflare/kit-core/events/internal/types'
-import type { EventName } from '@rocketflare/kit-core/events/registry'
 import type { JobsQueue } from '@rocketflare/kit-core/jobs/internal/producer'
 import type { Tracer } from '@rocketflare/kit-core/observability/internal/tracer'
 import type { Logger } from '@rocketflare/kit-core/observability/logger'

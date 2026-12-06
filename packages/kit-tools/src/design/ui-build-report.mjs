@@ -35,6 +35,8 @@ export function uiBuildReport({ webDir, startUp, views = {} }) {
   return {
     name: 'ui-build-report',
     apply: 'build',
+    // The client's bundle only: the same build also writes the Worker (`@cloudflare/vite-plugin`).
+    applyToEnvironment: environment => environment.name === 'client',
     generateBundle(_options, bundle) {
       const chunks = []
       const seen = new Set()

@@ -2,24 +2,24 @@
  * Hand-written types for `dev-ports.mjs` (the workspace has no `allowJs`). Keep in step with the
  * exports there.
  */
-export interface DevPorts {
-  ui: number
-  api: number
+export interface DevPort {
+  port: number
+  /** Lines for the caller to print: the `DEV_UI_PORT` alias, a retired `DEV_API_PORT`. */
+  notes: string[]
 }
 export interface DevPortsOptions {
   env?: Record<string, string | undefined>
   devVarsFile?: string
 }
-export const DEFAULT_UI_PORT: 3000
-export const DEFAULT_API_PORT: 3001
-export function resolveDevPorts(
+export const DEFAULT_DEV_PORT: 3000
+export function resolveDevPort(
   env?: Record<string, string | undefined>,
   devVars?: Record<string, string | undefined>
-): DevPorts
+): DevPort
 export function resolveDevAllowedHosts(
   env?: Record<string, string | undefined>,
   devVars?: Record<string, string | undefined>
 ): string[]
 export function readDevVarsFile(file?: string): Record<string, string>
-export function devPorts(options?: DevPortsOptions): DevPorts
+export function devPort(options?: DevPortsOptions): DevPort
 export function devAllowedHosts(options?: DevPortsOptions): string[]

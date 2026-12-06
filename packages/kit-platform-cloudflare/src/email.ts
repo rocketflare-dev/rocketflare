@@ -8,8 +8,8 @@
  * (`EmailHandler` in `@rocketflare/kit-sdk/email`) and may use a member the neutral type does not
  * name (`reply`). The dispatch itself reads only the neutral members.
  *
- * Local testing against `wrangler dev`:
- *   curl -X POST 'http://localhost:3001/cdn-cgi/handler/email?from=me@example.com&to=receipts@example.com' \
+ * Local testing against `pnpm dev` (the Worker runs inside Vite, on the one dev port):
+ *   curl -X POST 'http://localhost:3000/cdn-cgi/handler/email?from=me@example.com&to=receipts@example.com' \
  *     --data-binary @message.eml
  */
 import type { RegisteredBindings } from '@rocketflare/kit-contracts/registry/registry'

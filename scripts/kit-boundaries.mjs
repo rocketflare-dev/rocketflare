@@ -438,7 +438,7 @@ function conformanceExit(conformance) {
   console.error(`kit:boundaries: ${conformance.problems.length} conformance problem(s):`)
   for (const p of conformance.problems) console.error(`  ${p}`)
   console.error(
-    "  The contracts are scripts/lib/kit-conformance-contracts.mjs; a suite is conformance('<id>', …) from @testkit/conformance."
+    "  The contracts are scripts/lib/kit-conformance-contracts.mjs; a suite is conformance('<id>', …) from kit-testkit's conformance/index.ts."
   )
   return 1
 }

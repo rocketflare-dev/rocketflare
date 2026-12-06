@@ -1,0 +1,42 @@
+/**
+ * Hand-written types for `dev-worker.mjs` (the workspace has no `allowJs`). Keep in step with the
+ * exports there.
+ */
+import type { Plugin } from 'vite'
+
+export const WRANGLER_CONFIG_VAR: 'CLOUDFLARE_VITE_WRANGLER_CONFIG_PATH'
+export const WORKER_ENVIRONMENT: 'worker'
+export const CLIENT_OUT_DIR: 'dist/ui'
+export const WORKER_OUT_DIR: 'dist/api'
+export const BUILT_WORKER_CONFIG: 'dist/api/wrangler.json'
+export interface WorkerPluginOptions {
+  configPath: string
+  viteEnvironment: { name: string }
+  persistState: { path: string }
+  remoteBindings: boolean
+  config?: (config: { ai?: unknown }) => void
+}
+export function wranglerConfigPath(options: {
+  webDir: string
+  env?: Record<string, string | undefined>
+}): string
+export interface WorkerBuildOptions {
+  outDir: string
+  emptyOutDir: true
+  rolldownOptions: { output: { entryFileNames: string } }
+}
+export function workerBuildOptions(options: {
+  webDir: string
+  env?: Record<string, string | undefined>
+}): WorkerBuildOptions
+export function workerPluginOptions(options: {
+  webDir: string
+  command: 'serve' | 'build'
+  env?: Record<string, string | undefined>
+  devVars?: Record<string, string | undefined>
+}): WorkerPluginOptions
+export function devWatchIgnored(options: { webDir: string }): (filePath: string) => boolean
+export function stripBuiltDevVars(): Plugin
+export function pluginBuildDirs(distEntries: string[], publicEntries?: string[]): string[]
+export function pluginBuildFile(distDir: string, dirs: string[], urlPath: string): string | null
+export function servePluginBuilds(options: { webDir: string; root?: string }): Plugin

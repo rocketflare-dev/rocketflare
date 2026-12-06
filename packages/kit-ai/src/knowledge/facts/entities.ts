@@ -38,7 +38,7 @@ import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { knowledgeEntities } from '../../schema'
 import type { AiKnowledgeDatabase } from '../internal/database'
 import { entityVisibleSql } from './facts-sql'
-import { mentionFinderFor, resolverFor } from './resolve'
+import { mentionFinderFor, resolverFor } from './internal/resolve'
 import type { EntityTypeRegistration } from './types'
 
 /** At or above: one candidate links. */

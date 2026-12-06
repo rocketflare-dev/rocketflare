@@ -13,7 +13,7 @@
  *
  * It takes the hub itself — `ctx.platform.realtime` of the context that is nudging, built once by
  * the invocation — never bindings: this file names no runtime. Building a hub from bindings is the
- * platform's choice (`@rocketflare/kit-platform-cloudflare/realtime`), not the SDK's.
+ * platform's choice (kit-platform-cloudflare's `realtime.ts`), not the SDK's.
  */
 
 import type { RealtimeEvent } from '@rocketflare/kit-contracts/registry/realtime'

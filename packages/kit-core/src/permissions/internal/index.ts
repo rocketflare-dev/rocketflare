@@ -7,7 +7,7 @@ export type {
   Role,
   Subjects,
 } from '@rocketflare/kit-contracts/registry/permissions'
-export { hasFeature } from '../../features/flags'
+export { hasFeature } from '../../features/internal/flags'
 export { type FeatureSubjectContext, resolveFeatures } from '../../features/internal/resolve'
 export {
   type ActorRef,

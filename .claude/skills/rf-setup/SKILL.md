@@ -113,11 +113,11 @@ keeps whatever `.dev.vars` already says. Switch later with `pnpm dev:db:up --neo
 | 1 | a step failed | show the tail of the output, fix the cause, re-run the same command (idempotent). A failing `6/10 plugins` is the one worth reading closely: re-run with `--no-plugins` to get a working app, then install the plugin with `/rf-plugin`, where the plan is shown before anything is written |
 | 2 | usage error | check `$ARGUMENTS` against the hint above and re-run |
 | 3 | a prerequisite is missing | install it, then re-run: Node 26 via `nvm install` (reads `.nvmrc`) or `fnm use`; pnpm via `corepack enable`; Docker via Docker Desktop, or `brew install colima docker && colima start` on macOS, or Docker Engine + the `docker` group on Linux. If Docker can't run here (a sandbox), ask the user for a Postgres URL (a Neon branch) and re-run with `--db-url` |
-| 4 | a dev port is held by another checkout | the DATABASE port is chosen automatically (`packages/kit-tools/bin/dev-db.mjs` takes the next free one), so this is :3000/:3001 (or `DEV_UI_PORT`/`DEV_API_PORT`): run `pnpm dev:status` and `pnpm dev:db:status`, show the user the other path/pid, and let THEM decide — stop it there, or move this checkout with `DEV_UI_PORT`/`DEV_API_PORT` in `apps/web/.dev.vars` plus `APP_URL` on the new UI port (SETUP.md 1.6) — never kill another checkout's processes |
+| 4 | a dev port is held by another checkout | the DATABASE port is chosen automatically (`packages/kit-tools/bin/dev-db.mjs` takes the next free one), so this is :3000 (or `DEV_PORT`): run `pnpm dev:status` and `pnpm dev:db:status`, show the user the other path/pid, and let THEM decide — stop it there, or move this checkout with `DEV_PORT` in `apps/web/.dev.vars` plus `APP_URL` on the same port (SETUP.md 1.6) — never kill another checkout's processes |
 | 5 | Cloudflare login required | see below |
 
 **Exit 5 — Cloudflare login.** Explain in one sentence: *the kit's zero-key chat and agents run on
-Workers AI, which `wrangler dev` proxies through a logged-in Cloudflare account (a free one is
+Workers AI, which `pnpm dev` proxies through a logged-in Cloudflare account (a free one is
 enough), and every call is billed to that account (10 000 free neurons a day).* Then ask: log in,
 or stay offline?
 
@@ -133,17 +133,17 @@ or stay offline?
    ```
    pnpm dev
    ```
-2. Poll until the API answers, at most 90 seconds (if `apps/web/.dev.vars` sets `DEV_API_PORT` /
-   `DEV_UI_PORT`, use those ports instead of 3001 / 3000 here and in step 3):
+2. Poll until the API answers, at most 90 seconds (if `apps/web/.dev.vars` sets `DEV_PORT`, use
+   that port instead of 3000 here and in step 3):
    ```
-   curl -s localhost:3001/api/health
+   curl -s localhost:3000/api/health
    ```
    You should see `{"status":"ok",…}`. If nothing after 90 s, run `pnpm dev:status` and show it.
 3. Open the dev sign-in for the demo owner (macOS `open`, Linux `xdg-open`):
    ```
    open "http://localhost:3000/login?as=owner@example.test"
    ```
-4. Report what is true now, in **at most six lines** — where the app is (the two URLs), who they
+4. Report what is true now, in **at most six lines** — where the app is (its one URL), who they
    are signed in as (**owner@example.test**; also `admin@` and `member@example.test`, and the
    global admin `admin@rocketflare.local`), the port Postgres landed on if it was not 5432, the
    local database driver if it is not `postgres` (`neon`, through the proxy — step 4 says so), **any
