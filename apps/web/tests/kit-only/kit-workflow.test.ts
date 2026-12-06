@@ -38,6 +38,9 @@ describe('kit.yml', () => {
     expect(checks).toContain('node packages/kit-tools/bin/plugin.mjs check')
     expect(checks).toContain('node scripts/default-plugins.mjs --ci --github-output')
     expect(checks).toContain('node scripts/kit-manifest.mjs --check')
+    // Whether the change reaches a plugin path: the `plugins` job reads it.
+    expect(checks).toContain('node scripts/plugins-job.mjs --base "$BASE" --github-output')
+    expect(checks).toContain(`plugins: $\{{ steps.paths.outputs.plugins }}`)
   })
 
   it('renamed: renames to a hyphenated slug, proves the kit-only files are gone, runs pnpm gate', () => {
@@ -81,6 +84,9 @@ describe('kit.yml', () => {
   it('plugins: installs the CI plugins (defaults + .github/ci-plugins.json), then the same gate', () => {
     const plugins = job('plugins')
     expect(plugins).toContain("needs.kit-checks.outputs.count != '0'")
+    // A job skipped by `if:` passes branch protection; a workflow `paths:` filter would not.
+    expect(plugins).toContain("needs.kit-checks.outputs.plugins != 'false'")
+    expect(KIT).not.toMatch(/^ {4}paths(-ignore)?:/m)
     expect(plugins).toContain('node scripts/default-plugins.mjs --ci --tsv')
     expect(plugins).toMatch(/- run: pnpm gate\s*$/)
     // The driver seam is proven by the `driver` suite under both drivers in every gate; the whole

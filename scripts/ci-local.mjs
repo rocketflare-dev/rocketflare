@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
- * `pnpm ci:local [job…] [--failed] [--list] [--jobs <n>] [--keep] [--base <ref>] [--no-wait] [--clean]` — run every job
- * a kit pull request runs in CI (ci.yml's gate and kit.yml's jobs), here, before the push.
+ * `pnpm ci:local [job…] [--failed] [--list] [--jobs <n>] [--keep] [--base <ref>] [--plugins] [--no-wait]
+ * [--clean]` — run every job a kit pull request runs in CI (ci.yml's gate and kit.yml's jobs),
+ * here, before the push.
  * Kit-only: the renamed, examples-removed and ejected copies and the CI plugins are the kit
  * repository's concerns, so the rename deletes this file (`kitOnly`).
  *
@@ -15,7 +16,13 @@
  *   --list      the jobs, their steps and what each step runs locally; runs nothing
  *   --jobs <n>  jobs at once (default 2)
  *   --keep      keep the worktrees, their containers and databases (`--clean` removes them)
- *   --base <r>  the porting-note check's base (default: the merge base with origin/main)
+ *   --base <r>  the base the porting-note check and the plugins job's path rule diff against
+ *               (default: the merge base with origin/main)
+ *   --plugins   run kit.yml's `plugins` job even when no plugin path changed (naming the job,
+ *               `pnpm ci:local plugins`, does too). Otherwise it is skipped, saying why, as CI
+ *               skips it: when nothing under `scripts/lib/plugins-job.mjs`'s paths changed versus
+ *               the base. No base → it runs. `pnpm kit:release` runs `ci:local plugins` before
+ *               every tag.
  *   --clean     remove what earlier `--keep` runs left, and exit
  *   --failed    re-run only the jobs that failed last time (`.test-results/ci-local.json`): a job
  *               whose gate failed in its tests alone runs its setup, then `pnpm gate --failed test
@@ -62,6 +69,7 @@ import {
   formatDuration,
   gateFailedSteps,
   jobCondition,
+  jobSkipReason,
   materializeStep,
   mergeCiRecord,
   planRerun,
@@ -70,6 +78,7 @@ import {
   runsGate,
   selectJobs,
 } from './lib/ci-local.mjs'
+import { changedFiles, pluginsJobVerdict } from './lib/plugins-job.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const WORKFLOWS_DIR = path.join(ROOT, '.github/workflows')
@@ -81,8 +90,10 @@ const WORKFLOWS_DIR = path.join(ROOT, '.github/workflows')
  */
 const SCRATCH_BASE = path.join(path.dirname(ROOT), 'rf-ci-local')
 const USAGE =
-  'usage: pnpm ci:local [job…] [--failed] [--list] [--jobs <n>] [--keep] [--base <ref>] [--no-wait] [--clean]'
+  'usage: pnpm ci:local [job…] [--failed] [--list] [--jobs <n>] [--keep] [--base <ref>] [--plugins] [--no-wait] [--clean]'
 const CI_RECORD_PATH = path.join(ROOT, CI_RECORD_FILE)
+/** The kit.yml job the path rule (`scripts/lib/plugins-job.mjs`) gates. */
+const PLUGINS_JOB = 'plugins'
 
 function die(message, code = 2) {
   console.error(`✖ ci:local: ${message}`)
@@ -99,6 +110,7 @@ function parseArgs(argv) {
     clean: false,
     failed: false,
     wait: true,
+    plugins: false,
   }
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]
@@ -107,6 +119,7 @@ function parseArgs(argv) {
     else if (a === '--clean') opts.clean = true
     else if (a === '--failed') opts.failed = true
     else if (a === '--no-wait') opts.wait = false
+    else if (a === '--plugins') opts.plugins = true
     else if (a === '--jobs') opts.parallel = Number(argv[++i])
     else if (a.startsWith('--jobs=')) opts.parallel = Number(a.slice(7))
     else if (a === '--base') opts.base = argv[++i]
@@ -421,6 +434,21 @@ async function runJob(job, run) {
     dir,
   }
   try {
+    const ctx = {
+      base: run.base,
+      ciPluginCount: run.ciPluginCount,
+      pluginsJob: run.pluginsJob,
+      tempDir,
+      outputFile: path.join(tempDir, 'github-output'),
+      testPort: PORTS.postgres,
+      databaseName: db => `${db}_${checkoutHash(result.realPath)}`,
+      databases: new Set(),
+    }
+    if (!jobCondition(job, ctx)) {
+      result.status = 'skipped'
+      result.lines = [jobSkipReason(job, ctx)]
+      return result
+    }
     say('worktree')
     const add = spawnSync('git', ['worktree', 'add', '--detach', dir, run.sha], {
       cwd: ROOT,
@@ -429,21 +457,7 @@ async function runJob(job, run) {
     log(add.stdout + add.stderr)
     if (add.status !== 0) throw new Error(`git worktree add failed: ${add.stderr.trim()}`)
     result.realPath = checkoutPath(dir)
-    const ctx = {
-      base: run.base,
-      ciPluginCount: run.ciPluginCount,
-      tempDir,
-      outputFile: path.join(tempDir, 'github-output'),
-      testPort: PORTS.postgres,
-      databaseName: db => `${db}_${checkoutHash(result.realPath)}`,
-      databases: new Set(),
-    }
     writeFileSync(ctx.outputFile, '')
-    if (!jobCondition(job, ctx)) {
-      result.status = 'skipped'
-      result.lines = [`if: ${job.if} is false here`]
-      return result
-    }
     // CI's limit is for a runner of its own; here jobs share the machine, so three times it.
     const timeoutMs = job.timeoutMinutes * 3 * 60_000
     for (const step of job.steps) {
@@ -607,7 +621,7 @@ function failedJobs(plan) {
       (head && head !== record.head ? ` (HEAD is now ${head.slice(0, 9)})` : '')
   )
   if (rerun.passed.length)
-    console.log(`· --failed: passed last time, not re-run: ${rerun.passed.join(', ')}`)
+    console.log(`· --failed: passed or skipped last time, not re-run: ${rerun.passed.join(', ')}`)
   if (!rerun.reruns.length) {
     console.log('✔ ci:local --failed: no job failed in the last run — nothing to re-run')
     process.exit(0)
@@ -667,6 +681,18 @@ async function main() {
   const tsv = capture('node', ['scripts/default-plugins.mjs', '--ci', '--tsv'])
   if (tsv === null) die('`node scripts/default-plugins.mjs --ci --tsv` failed')
   const ciPluginCount = tsv.split('\n').filter(Boolean).length
+  // The plugins job's path rule, as kit-checks applies it in CI: the snapshot against the base.
+  const pluginsJob =
+    opts.plugins || opts.jobs.includes(PLUGINS_JOB) || opts.failed
+      ? {
+          run: true,
+          reason: opts.plugins
+            ? '--plugins runs it'
+            : opts.failed
+              ? 'it failed in the last run (--failed)'
+              : 'named on the command line',
+        }
+      : pluginsJobVerdict(changedFiles(base, sha, { cwd: ROOT }))
   // One heavy run at a time on the shared test servers; this run's jobs inherit the lock.
   const lock = await acquireTestLock({
     file: lockFile(PORTS.postgres),
@@ -680,6 +706,7 @@ async function main() {
     sha,
     base,
     ciPluginCount,
+    pluginsJob,
     scratch,
     logs,
     pg,
@@ -693,6 +720,12 @@ async function main() {
       ` ${run.env.TEST_MAX_WORKERS} test workers each · logs ${logs}`
   )
   for (const s of plan.skipped) console.log(`· not run: ${s.id} — ${s.reason}`)
+  if (chosen.jobs.some(j => j.id === PLUGINS_JOB)) {
+    console.log(
+      `· ${PLUGINS_JOB} job: ${pluginsJob.run ? 'runs' : 'skipped'} — ${pluginsJob.reason}` +
+        (pluginsJob.run ? '' : ' (`--plugins` runs it anyway)')
+    )
+  }
 
   const interrupt = () => {
     run.interrupted = true
@@ -734,7 +767,10 @@ async function main() {
     console.log(`\n✖ ci:local: ${failed.length} of ${results.length} job(s) failed`)
     process.exit(1)
   }
-  console.log(`\n✔ ci:local: ${results.length} job(s) passed`)
+  const skipped = results.filter(r => r.status === 'skipped').length
+  console.log(
+    `\n✔ ci:local: ${results.length - skipped} job(s) passed${skipped ? `, ${skipped} skipped` : ''}`
+  )
 }
 
 await main()

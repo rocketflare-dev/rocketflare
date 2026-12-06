@@ -435,7 +435,11 @@ export function readUnits(repoRoot, { manifest = null } = {}) {
   const units = []
   for (const id of pluginIds(repoRoot)) {
     const trees = unitTrees('plugin', id)
-    const files = trees.flatMap(t => sourceFilesUnder(repoRoot, t))
+    // A plugin package's `skills/` (the agent skills it ships, their helper scripts included) is
+    // not unit source: nothing imports it and it never runs in the app.
+    const files = trees
+      .flatMap(t => sourceFilesUnder(repoRoot, t))
+      .filter(f => !f.startsWith(`packages/plugin-${id}/skills/`))
     const dbFiles = files.filter(
       f =>
         f.startsWith(`apps/web/src/plugins/${id}/db/`) ||

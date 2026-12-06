@@ -164,7 +164,8 @@ runs them all here:
 ```bash
 pnpm ci:local --list            # the jobs, their steps, and what each step runs locally
 pnpm ci:local                   # every job, 2 at a time; a summary table, exit 1 if one fails
-pnpm ci:local plugins renamed   # some of them, by id
+pnpm ci:local plugins renamed   # some of them, by id (a job named here always runs)
+pnpm ci:local --plugins         # every job, the plugins job even when no plugin path changed
 pnpm ci:local --jobs 3 --keep   # more at once; keep the worktrees (`--clean` removes them)
 pnpm ci:local --failed          # only the jobs that failed last time, and in each only what failed
 ```
@@ -181,6 +182,17 @@ recipes) or `.github/workflows/`, and after a change that made one job fail.
   `<db>_<hash>`), and gitleaks (the binary on PATH, skipped with a note when there is none).
   Anything else, a new expression, action, runner variable or job key, stops it before it starts,
   and `tests/kit-only/ci-local.test.ts` fails on it: a new CI job or step needs a line there.
+- **The plugins job runs only when a change reaches a plugin**, here as in CI. It costs about eight
+  runner-minutes, so `kit.yml`'s `kit-checks` diffs the change against its base (a pull request's
+  base, a push's previous commit) with `scripts/plugins-job.mjs` and the `plugins` job's `if:`
+  reads the answer. The paths are listed once, in `scripts/lib/plugins-job.mjs`: the SDK, the
+  contracts, the test kit, the plugin seam and barrels, `docs/ledger/`, the published plugin API,
+  the plugin machinery in kit-tools, the CI plugin list, `.rocketflare.json`, the lockfile and
+  `kit.yml` itself. `pnpm ci:local` applies the same rule against its base (the header's
+  `base …`) and prints `· plugins job: skipped — <why>`; `--plugins`, or naming the job, runs it.
+  No base to diff against means it runs. A path filter on the workflow would leave the required
+  check pending; a job skipped by `if:` counts as passed. A new kind of file the job depends on
+  joins that list; `pnpm kit:release` runs the job before every tag whatever changed.
 - **What tree**: HEAD plus the working tree, untracked files included (ignored ones not),
   committed to a throwaway snapshot so the `git ls-files` scanners see it. CI tests the merge of
   the pull request into `main`; rebase first when `main` has moved.
@@ -202,11 +214,15 @@ recipes) or `.github/workflows/`, and after a change that made one job fail.
   recorded. `--failed` re-runs only the jobs that failed: one whose gate failed in its test step
   alone runs its setup steps (install, rename…), then `pnpm gate --failed test build` over that
   record; one that failed anywhere else (install, lint, typecheck, a setup step) runs whole. It
-  prints which and why, and with nothing failed it runs nothing. Then run every job before a push.
+  prints which and why, and with nothing failed it runs nothing. A job the plugins path rule
+  skipped is recorded as skipped, not failed, so `--failed` never runs it; the plugins job
+  re-runs under `--failed` only when it ran and failed, and then whatever the path rule says.
+  Then run every job before a push.
 - **One holder of the test servers**: the run holds the machine-wide test-server lock that
   `pnpm test` takes (`packages/kit-tools/src/gate/internal/test-lock.mjs`), so another checkout's `pnpm test` or
   `ci:local` waits for it instead of sharing the servers; its own jobs inherit it. `--no-wait`
-  fails at once when another run holds it.
+  fails at once when another run holds it. `pnpm kit:release` holds no lock itself: its
+  `ci:local plugins` takes it (waiting for another checkout's run).
 - **Not run**: `evals.yml` (real models, a labelled pull request only: `pnpm eval`) and
   Blacksmith's "Proof" check, which is not a workflow in this repository.
 
@@ -262,6 +278,11 @@ adds one step, because rocketflare.dev keeps its own copy of the release list.
    `replantGuide()`, twice and identical (`packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs`
    and `scripts/lib/replant.mjs`, held equal by `upgrade-replant.test.ts`): it names the first pin
    the replant takes (`REPLANT_FIRST_PIN`) and the guide, `docs/REPLANT.md`.
+   **It runs the plugins gate before it writes anything**, on every release, patches included:
+   `pnpm ci:local plugins`, the gate with every CI plugin installed, which CI runs only when a
+   change reaches a plugin path (["Every CI job, locally"](#ci-local)). It takes about ten
+   minutes; a failure stops the release with nothing written, naming the step and its log. Fix
+   it and run `kit:release` again. A dry run says it would run it.
    It also dispatches the plugin matrix (`plugin-matrix.yml`) against `main` before it writes
    anything, waits up to 10 minutes at the end, and prints `✔` or `⚠ <plugin> fails on main:
    <step>, <run>`. A warning, never a block: decide whether to fix the plugin or the kit first.
