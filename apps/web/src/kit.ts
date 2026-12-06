@@ -31,8 +31,6 @@ import { AGENT_PROMPTS, agentDirectory } from './api/services/agents/registry'
 import { type AppConfig, loadConfig } from './config'
 import { registeredSchema } from './db/registered-schema'
 import type { AppBindings } from './env'
-import { provideApp } from './units/app-units'
-import { liveList } from './units/live-list'
 import { type AppUnit, serverUnits } from './units/server'
 
 /**
@@ -62,14 +60,15 @@ const kitUnits = [
 export const kit = {
   /**
    * Every unit, the kit's first, then the installed plugins and the app's domains
-   * (`units/server.ts`): what job, cron and email dispatch derive their tables from. Joined on
-   * every read, never at import (`units/live-list.ts` says why); an entry still `undefined` when
-   * read fails with its list and position named (`UnitListError`).
+   * (`units/server.ts`): what job, cron and email dispatch derive their tables from. Joined once,
+   * at import: nothing a unit imports reaches back for this list, so every entry is defined by
+   * then (an `undefined` one fails with its list and position named, `UnitListError`). A test that
+   * installs fixture units splices this array in place (`tests/test-app.ts`).
    */
-  units: liveList<AppUnit>(() => [
+  units: [
     ...checkedUnits<AppUnit>('kitUnits (src/kit.ts)', kitUnits),
     ...serverUnits,
-  ]),
+  ] as readonly AppUnit[],
   /**
    * The tenant role matrix (`roles` above), checked when kit-core's unit was built from it. Every
    * ability is compiled from the copy kit-core's unit carries in `units`, so no caller needs this
@@ -104,7 +103,3 @@ export const kit = {
   database: (env: AppBindings, config: AppConfig) =>
     cloudflareDatabase(env, config, registeredSchema),
 } satisfies CoreHost & EnvHost<AppBindings> & { readonly roles: RoleMatrix }
-
-// A plugin's Workflow class, and a plugin context assembled by hand (a plugin's test), are filled
-// from these (`units/app-units.ts`).
-provideApp(kit)
