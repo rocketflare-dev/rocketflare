@@ -258,3 +258,8 @@ export function renderTreeToPackage(
   report: TreeToPackageReport,
   options: { id: string; diffsAt: string }
 ): string[]
+
+/** `pnpm plugin export <dir>`, `dir` named from the checkout's root when it is inside it. */
+export function exportCommand(root: string, dir: string): string
+/** The warning for imports a plugin's `uses` leaves out, naming `pnpm plugin export packages/plugin-<id>`. */
+export function undeclaredUsesLine(id: string, undeclared: readonly string[]): string

@@ -2205,6 +2205,26 @@ function withoutNotes(release) {
 }
 
 /**
+ * The command that rewrites a plugin package's `plugin.json` and `release.json`: `pnpm plugin
+ * export <dir>`, `dir` (absolute) named from the checkout's root at `root` when it is inside it
+ * (`packages/plugin-<id>`: `pnpm plugin` runs from the root), else as it is.
+ */
+export function exportCommand(root, dir) {
+  const rel = path.relative(root, dir).split(path.sep).join('/')
+  const inside = rel !== '' && !rel.startsWith('..') && !path.isAbsolute(rel)
+  return `pnpm plugin export ${inside ? rel : dir}`
+}
+
+/**
+ * The warning `add`, `upgrade` and `check` give for imports plugin `id`'s `uses` leaves out
+ * (`undeclared`, `entry#name`), naming the command that declares them.
+ */
+export function undeclaredUsesLine(id, undeclared) {
+  const shown = `${undeclared.slice(0, 5).join(', ')}${undeclared.length > 5 ? ', …' : ''}`
+  return `${id} imports ${undeclared.length} kit member(s) its plugin.json \`uses\` does not declare (${shown}): they are compared by name; \`pnpm plugin export ${packageDirOf(id)}\` declares them`
+}
+
+/**
  * The records (`files`, absolute: the sidecar, `.rocketflare.json`) whose plugin surface anchored at
  * `anchor` names another `source.version` than `version`, each parsed with that version put in:
  * `[{ file, raw }]` for the caller to write. A bump made in a package's `plugin.json` and

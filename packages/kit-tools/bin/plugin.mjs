@@ -93,6 +93,7 @@ import {
   applyPackagePlan,
   copyPackageRelease,
   exitOf,
+  exportCommand,
   exportPackage,
   fetchPackageRelease,
   heldReleaseEntry,
@@ -113,6 +114,7 @@ import {
   readPackageRelease,
   renderPackagePlan,
   surfaceVersionEdits,
+  undeclaredUsesLine,
   unsupportedManifestProblems,
   writeDiffs,
 } from '../src/plugins/package/plugin-package.mjs'
@@ -1381,10 +1383,6 @@ function withActualUses(pj, dir, id) {
   return { pj: { ...pj, uses }, undeclared }
 }
 
-/** The warning `add`, `upgrade` and `check` give for imports a plugin's `uses` leaves out. */
-const undeclaredLine = (id, undeclared) =>
-  `${id} imports ${undeclared.length} kit member(s) its plugin.json \`uses\` does not declare (${undeclared.slice(0, 5).join(', ')}${undeclared.length > 5 ? ', …' : ''}): they are compared by name; its author re-runs \`pnpm plugin export\``
-
 /** `plugin add` for a source that is a plugin package. */
 function cmdAddPackage(args, host, source) {
   const pluginJson = JSON.parse(source.read(PACKAGE_PLUGIN_MANIFEST).toString('utf8'))
@@ -1469,7 +1467,7 @@ function cmdAddPackage(args, host, source) {
       ? null
       : withActualUses(pj, path.join(dir, packageDirOf(id)), id)
   const api = appOwned || !got.release.manifest ? null : kitFit(actual.pj, host)
-  if (api && actual.undeclared.length > 0) api.warn.push(undeclaredLine(id, actual.undeclared))
+  if (api && actual.undeclared.length > 0) api.warn.push(undeclaredUsesLine(id, actual.undeclared))
   const work = got.work ?? pluginWorkDir(REPO_ROOT, id, 'refused')
   const plan = planPackageAdd({
     root: REPO_ROOT,
@@ -1552,7 +1550,7 @@ function cmdUpgradePackage(args, host, surface) {
       )
     : null
   const api = target.release.manifest ? kitFit(actual.pj, host) : null
-  if (api && actual.undeclared.length > 0) api.warn.push(undeclaredLine(id, actual.undeclared))
+  if (api && actual.undeclared.length > 0) api.warn.push(undeclaredUsesLine(id, actual.undeclared))
   const work = target.work ?? pluginWorkDir(REPO_ROOT, id, 'refused')
   const plan = planPackageUpgrade({
     root: REPO_ROOT,
@@ -1632,7 +1630,7 @@ function cmdExportPackage(dir, args) {
       return 0
     }
     warn(
-      `error: ${where}: ${result.changed.join(' and ')} would change — run \`pnpm plugin export ${where}\` and commit`
+      `error: ${where}: ${result.changed.join(' and ')} would change — run \`${exportCommand(REPO_ROOT, dir)}\` and commit`
     )
     return 1
   }
@@ -1776,8 +1774,8 @@ function checkPackagePlugin(s, anchor, add, host, { typecheck = true } = {}) {
   if (actual.undeclared.length > 0)
     add('warn', `${id}:uses-undeclared`, {
       file: s.anchor,
-      problem: undeclaredLine(id, actual.undeclared),
-      fix: 'the plugin’s next release re-exports its manifest',
+      problem: undeclaredUsesLine(id, actual.undeclared),
+      fix: `run \`pnpm plugin export ${packageDirOf(id)}\` and commit (an app-owned plugin); a published plugin’s next release does it`,
     })
   const kit = readKitNames(REPO_ROOT)
   for (const f of missingKitNames(actual.pj.uses, kit)) {
