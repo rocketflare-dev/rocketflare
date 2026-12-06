@@ -3989,10 +3989,14 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
   `notActiveOn` (sub-paths it is not), and `badgeTone` (`warning` | `accent`, else the quiet
   count). Every group is a `role="group"` labelled by its label. **Badges from units**:
   `navBadges: { '<id>:<name>': { queryKey, path, count?, guard? } }` declares a count the kit
-  fetches once its guard passes (`count` reads the body, default `pagination.total`; zero shows
-  nothing); an item names it in `badgeKey`. Neither badges nor rows poll: the unit's
-  `entity.changed` nudge invalidates the root. `createKitUi` refuses (`NavSourceError`) a badge
-  key or query-key root outside the unit's id, a duplicate key and the kit's own two keys. Known
+  fetches once its guard passes (`count` reads the body, default `pagination.total`, and an
+  answer without one is reported on the console, once per key, naming the reader to declare: a
+  route answering `{ count }` passes `count`; zero shows nothing); an item names it in
+  `badgeKey`. Neither badges nor rows poll: the unit's `entity.changed` nudge invalidates the
+  root. `createKitUi` refuses (`NavSourceError`) a badge key or query-key root outside the unit's
+  id (the kit's `agent-run` included: key a count of the unit's runs on a run `subject` type of
+  its own, which the kit nudges at each state change), a duplicate key and the kit's own two
+  keys. Known
   gaps: one badge summing several queries, a unit word beside the count, footer cards, and moving
   the user menu into the side nav are not seams (the app owns `ui/nav.ts` and its layout).
 - **User-menu links (`UiPlugin.userMenu`, `defineDomainUi`, `createKitUi({ userMenu })`)**:

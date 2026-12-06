@@ -35,10 +35,28 @@ const BADGE_GUARDS: Record<NavBadgeKey, NavGuard> = {
 
 export type NavBadges = Partial<Record<string, number>>
 
-/** The count a paginated answer carries (`pagination.total`), else undefined. */
-function paginatedTotal(body: unknown): number | undefined {
-  const total = (body as { pagination?: { total?: unknown } } | null)?.pagination?.total
-  return typeof total === 'number' ? total : undefined
+/** Badge keys whose answer had no `pagination.total`, reported once per page load. */
+const misread = new Set<string>()
+
+/**
+ * The count a paginated answer carries (`pagination.total`). An answer without one is a source
+ * whose route answers another shape (`{ count }`) and names no `count` reader: its badge would
+ * stay blank with no sign, so it is reported on the console, once per key, naming the fix.
+ */
+function paginatedTotal(key: string, path: string) {
+  return (body: unknown): number | undefined => {
+    const total = (body as { pagination?: { total?: unknown } } | null)?.pagination?.total
+    if (typeof total === 'number') return total
+    if (!misread.has(key)) {
+      misread.add(key)
+      console.error(
+        `nav badge '${key}': GET ${path} answered no \`pagination.total\`, so the badge shows ` +
+          'nothing. A count route answering another shape names its reader on the source: ' +
+          '`count: body => countSchema.parse(body).count`.'
+      )
+    }
+    return undefined
+  }
 }
 
 export function useNavBadges(): NavBadges {
@@ -47,11 +65,11 @@ export function useNavBadges(): NavBadges {
   const awaiting = useAwaitingInterruptCount(canAccess(BADGE_GUARDS.agentsAwaiting))
   const review = useMyReviewCount(canAccess(BADGE_GUARDS.knowledgeReview))
   const declared = useQueries({
-    queries: sources.map(([, source]) => ({
+    queries: sources.map(([key, source]) => ({
       queryKey: [...source.queryKey],
       queryFn: () => api.get<unknown>(source.path),
       enabled: canAccess(source.guard),
-      select: (body: unknown) => (source.count ?? paginatedTotal)(body),
+      select: source.count ?? paginatedTotal(key, source.path),
     })),
   })
   const badges: NavBadges = {}

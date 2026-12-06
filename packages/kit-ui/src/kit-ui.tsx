@@ -329,12 +329,24 @@ function checkUnitNamespaces(units: readonly KitUiUnit[]): void {
       const why = unitEntityProblem(unit.id, name)
       if (why) throw new NavSourceError(`the unit '${unit.id}': ${what} ${why}`)
     }
+    // A root outside the unit (the kit's `agent-run`, another unit's) is refused with the rule
+    // and the way to the same refresh: the unit's own entity, which its server nudges.
+    const rootProblem = (what: string, root: unknown) => {
+      const why = unitEntityProblem(unit.id, String(root))
+      if (why)
+        throw new NavSourceError(
+          `the unit '${unit.id}': ${what} ${why}. A unit's query keys sit under its own roots, ` +
+            `'${unit.id}:<name>', so only its own nudges refresh them; key the source on an ` +
+            `entity of '${unit.id}' and nudge it from the server (\`ctx.nudge\`), or give the ` +
+            `unit's agent runs a \`subject\` of that type, which the kit nudges at each state change`
+        )
+    }
     for (const [key, source] of Object.entries(unit.navBadges ?? {})) {
       problem('nav badge key', key)
-      problem(`nav badge '${key}' query key root`, source.queryKey[0])
+      rootProblem(`nav badge '${key}' query key root`, source.queryKey[0])
     }
     for (const group of unit.nav ?? []) {
-      if (group.rows) problem('nav rows query key root', group.rows.queryKey[0])
+      if (group.rows) rootProblem('nav rows query key root', group.rows.queryKey[0])
     }
     const sectionIds = new Set<string>()
     for (const section of unit.sections ?? []) {
