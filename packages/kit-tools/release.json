@@ -1299,7 +1299,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "0.52.3",
-      "digest": "eb36438798d0de64752588761c75a5042bfc000479d5e97d1b5f7204e054d4c9",
+      "digest": "ff5d9b5db05d8040a6ee4a6b853cf5a86033744296b1f42dd048c55401ee0f9c",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1431,7 +1431,7 @@
         "src/plugins/internal/units.d.mts": "ddebfbaae8ecd4d03a7e5ab62b50fd1df8f5c66f07abd38edafe7747509981b3",
         "src/plugins/internal/units.mjs": "7c79cc9bc8c5735a4115ff01cabcc6f0848c61109d3e141616e6be4889f60137",
         "src/plugins/package/plugin-package.d.mts": "d22d17a2323f70518c492462a2940a8fbc8c99d50dd5e81b1ba9203e0232d004",
-        "src/plugins/package/plugin-package.mjs": "a9b376ed05d0ce927b67f4d9caaa4bb53e824fefd7c04b5e6c8db1b5e5561828",
+        "src/plugins/package/plugin-package.mjs": "fa919b688400fc4bc2f042d4a916e81ca2028a8caa66292ca60292a296c21b84",
         "src/plugins/plugin-dev.d.mts": "0901095d428a9b11b0d842ec0b61d1f642b8ea9025062f694fc78dd2ea7aaba8",
         "src/plugins/plugin-dev.mjs": "839633e79180f71f34aa17d7c43b4f2dd89ae423a349cfbfbc81811d0cda01d6",
         "src/plugins/plugin-shape.d.mts": "b177bed5c87b6427e35d45b4847f61080ad4efad1859a808767bfa5390d39a65",
@@ -1583,7 +1583,7 @@
         "tests/config/plugin-convert.test.ts": "4d6a347d64cde4472cda22b805df85d930af6c900e3b64aac5b89c8c131c8559",
         "tests/config/plugin-dev.test.ts": "693123d0ab31976d60c323f0100d55e76ae385b9d1a3a6426e4ca65b1638df48",
         "tests/config/plugin-lib.test.ts": "287231582f37acae9eaf231176c40f8b510876537e951f71ce9615a84429015e",
-        "tests/config/plugin-package-attacks.test.ts": "d56ddb5865964e5ff7fa537b0dd44f2e1dce0f112eb1908132b7f6c09cafb4bd",
+        "tests/config/plugin-package-attacks.test.ts": "3d03996f837479b7bf41a4888b957fdf8ebfd122aa496edcec9c917f74c68f73",
         "tests/config/plugin-package-commands.test.ts": "949a02a7dafbb789415a83d9742a93cff6973e9dc443846b4774c7a2261feeb0",
         "tests/config/plugin-packages.test.ts": "82e84c246552e0c68a7ca73f9a20f62c130d747b1a4f29df89184c3348c3aeff",
         "tests/config/plugin-resources-parity.test.ts": "bc72795f6c7471d79baf584efbb5741db8570f7b1a61e7b176b30b6b57b32a92",

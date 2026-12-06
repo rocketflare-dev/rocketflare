@@ -113,6 +113,7 @@ import {
   PACKAGE_BARREL_SUBPATHS,
   PLUGIN_MANIFEST_FILE,
   parseClaudeHookCommand,
+  parsePluginRequirement,
   pluginClaudeHooks,
   pluginHostFiles,
   pluginIdProblem,
@@ -2312,7 +2313,10 @@ export function packageFindings(root, id, { appOwned = false } = {}) {
   }
   // A plugin package another one depends on (a provider's `connectors`) is a plugin it requires:
   // installed alone it would not resolve, and `add` orders by `requires.plugins`.
-  const required = new Set(pluginJson.requires?.plugins ?? [])
+  // An entry is an id or `{ id, minVersion }` (`parsePluginRequirement`).
+  const required = new Set(
+    (pluginJson.requires?.plugins ?? []).map(entry => parsePluginRequirement(entry).id)
+  )
   for (const dep of Object.keys({ ...packageJson.dependencies, ...packageJson.peerDependencies })) {
     const other = /^@[^/]+\/plugin-([a-z][a-z0-9-]*)$/.exec(dep)?.[1]
     if (!other || other === id || required.has(other)) continue

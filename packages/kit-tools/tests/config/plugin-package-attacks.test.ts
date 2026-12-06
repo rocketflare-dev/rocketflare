@@ -712,6 +712,15 @@ describe('what a later plugin release may add and still install here', () => {
       JSON.stringify({ ...json, requires: { surfaces: [], plugins: ['billing'] } })
     )
     expect(packageFindings(t.root, ID).some(f => f.key === `${ID}:package-requires`)).toBe(false)
+    // The object form a requirement may take (`{ id, minVersion }`) lists it as well.
+    writeFileSync(
+      manifest,
+      JSON.stringify({
+        ...json,
+        requires: { surfaces: [], plugins: [{ id: 'billing', minVersion: '1.0.0' }] },
+      })
+    )
+    expect(packageFindings(t.root, ID).some(f => f.key === `${ID}:package-requires`)).toBe(false)
   })
 
   it('an export subpath this kit does not know is a warning, not a failure', () => {
