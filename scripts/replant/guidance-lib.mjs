@@ -30,6 +30,7 @@
  *
  * Kit repository only (`kitOnly`).
  */
+import { KIT } from '../../packages/kit-tools/src/setup/internal/rename-lib.mjs'
 import {
   appFileFor,
   blocksOf,
@@ -115,10 +116,16 @@ const escapeRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
  * with the app's test port or domain in it. Never changes a line count, so blocks keep their order.
  */
 export function normaliseForCompare(text, { domains = [] } = {}) {
-  let out = text
+  const out = text
     .replace(/(localhost|127\.0\.0\.1):\d{2,5}\b/g, '$1:<port>')
     .replace(/(^|[\s(`'"])(:)\d{4,5}\b/g, '$1$2<port>')
     .replace(/\b(on|port|ports|host port) \d{4,5}\b/gi, '$1 <port>')
+  return foldDomains(out, domains)
+}
+
+/** `text` with each of `domains`, and any host under it, made `<domain>`: for comparing only. */
+export function foldDomains(text, domains) {
+  let out = text
   for (const d of domains.filter(Boolean)) {
     out = out.replace(
       new RegExp(`(?<![\\w-])(?:[\\w-]+\\.)*${escapeRe(d)}(?![\\w-])`, 'g'),
@@ -126,6 +133,16 @@ export function normaliseForCompare(text, { domains = [] } = {}) {
     )
   }
   return out
+}
+
+/**
+ * The domains a comparison makes equal: the app's and the kit's own. The rename put the app's
+ * domain where the kit's text named its own (`updating rocketflare.dev's changelog`), and the
+ * kit's releases are read with the kit's: a block differing only there is the kit's text, not an
+ * edit for the app to settle.
+ */
+export function compareDomains(appDomain) {
+  return [...new Set([appDomain, ...KIT.domains].filter(Boolean))]
 }
 
 /**
@@ -368,6 +385,24 @@ export function baseFor(home, { kitBeside, frontmatter }) {
   return ''
 }
 
+/** A table's separator row: `|---|:--:|`. */
+const SEPARATOR_ROW = /^\|[\s|:-]*\|?$/
+
+/**
+ * `blocks` (of `text`) with each table row that heads a table marked by the separator row under it
+ * in `text` (`separator`): the split counts a separator row as the kit's and drops it, and
+ * `renderAppFile` puts it back so the table still renders.
+ */
+export function withTableSeparators(blocks, text) {
+  const lines = String(text ?? '').split('\n')
+  return blocks.map(b => {
+    if (b.kind !== 'row') return b
+    const at = lines.findIndex(l => l === b.text)
+    const next = at >= 0 ? lines[at + 1] : undefined
+    return next !== undefined && SEPARATOR_ROW.test(next.trim()) ? { ...b, separator: next } : b
+  })
+}
+
 /**
  * The app file: `base` (what 1.0 has there, or `baseFor`), then the copy's own blocks (`own`, as
  * loaded text, each run after a comment naming the kit heading it sat under), then the blocks
@@ -383,11 +418,25 @@ export function renderAppFile(base, { own, resembled }, { source, pin, release }
       `<!-- replant ${release}: this app's own text from ${source} (kit ${pin}), carried here. The kit's text for it comes with the release. -->`
     )
     let lastHeading
-    for (const b of own) {
-      if (b.kind !== 'heading' && b.heading !== lastHeading && b.heading)
+    let lastRow = false
+    for (let i = 0; i < own.length; i++) {
+      const b = own[i]
+      if (b.kind !== 'heading' && b.heading !== lastHeading && b.heading) {
         parts.push(`<!-- under the kit's "${commentSafe(b.heading)}" -->`)
+        lastRow = false
+      }
       lastHeading = b.kind === 'heading' ? b.text.replace(/^#+\s*/, '').trim() : b.heading
-      parts.push(b.text)
+      // A table's rows stay one table: no blank line between them, and its separator row (which
+      // the split counts as the kit's) back under the header it followed.
+      const row = b.kind === 'row'
+      const next = own[i + 1]
+      const sep =
+        row && b.separator && !(next?.kind === 'row' && SEPARATOR_ROW.test(next.text.trim()))
+          ? `\n${b.separator}`
+          : ''
+      if (row && lastRow) parts[parts.length - 1] += `\n${b.text}${sep}`
+      else parts.push(`${b.text}${sep}`)
+      lastRow = row
     }
   }
   if (resembled.length > 0) {
