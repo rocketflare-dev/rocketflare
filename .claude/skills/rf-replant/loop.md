@@ -164,7 +164,7 @@ Take the first rung the evidence supports; write that evidence in your summary a
 3. **move**: the edit only added the app's own code (a function, a constant, a type) and changed
    nothing of the kit's. Move it to the app file `next` names and point every import at it. When
    the importer is a domain's (`apps/web/src/<domain>/`), the file goes inside that domain: a
-   domain imports only its own folder, `@/plugins/api` and other domains' `public.ts`, and
+   domain imports only its own folder, the kit-sdk entries and other domains' `public.ts`, and
    `pnpm test config apps/web/tests/config/units.test.ts` fails otherwise. The rewriter names
    that place itself (a contract in `packages/shared/src/<domain>/`), and an own file it moves out
    of a folder 1.0 emptied (or kept fewer than one in ten of its kit files, `EMPTIED_SHARE`) lands in the domain when one domain alone imports it. A seam or move

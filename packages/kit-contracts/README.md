@@ -71,7 +71,7 @@ lists (`units.ts`, `app.ts`), the one contracts object (`contracts.ts`), the fiv
 (`ai/agents.ts`, `jobs.ts`, `permissions.ts`, `features.ts`, `realtime.ts`), the example agents'
 unit (`ai/example-agents.ts`), the barrels, and each domain's and plugin's contracts. Beside them
 sits a stub for every public module of this package at its old path
-(`packages/shared/src/tenants.ts` is `export * from '@rocketflare/kit-contracts/org/tenants'`), so
+(`packages/kit-contracts/src/org/tenants.ts` is `export * from '@rocketflare/kit-contracts/org/tenants'`), so
 a published plugin built against an older kit still imports `@rocketflare/shared/<module>`. A stub
 is one class identity with the package module. New code imports this package by name. The app's
 side is described in `packages/shared/KIT.md`.

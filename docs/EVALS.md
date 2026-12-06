@@ -30,7 +30,7 @@ traces are exported too, tagged `rocketflare.eval=true`.
 ```
 apps/evals/
   suites/<surface>/<name>.eval.ts     one describeCases(...) per suite
-  datasets/<name>.jsonl               one EvalCase per line (packages/shared/src/ai/evals.ts)
+  datasets/<name>.jsonl               one EvalCase per line (packages/kit-contracts/src/ai/evals.ts)
   baselines/<suite>.json              committed scores of a known-good run
   .evals/runs/<ts>-<sha>.json         every run's full report (git-ignored)
   tests/          the app's own unit tests (datasets, the compare script) — in the gate

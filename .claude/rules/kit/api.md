@@ -108,7 +108,7 @@ router is a `['/api/x', xRouter]` entry in the mount table — never auth inside
   there is one) → 404 `tenancy_mode_single`; don't inline it
 - `uuidParam(c, 'id')` for a `:id` — a non-UUID is a 404, never a DB error
 - A unit's own rate limit is route middleware, `rateLimit({ name, limit, window, key? })`
-  (`@rocketflare/kit-sdk/http`, `@/plugins/api`): `window` in seconds, counted per person (per IP
+  (`@rocketflare/kit-sdk/http`): `window` in seconds, counted per person (per IP
   on a public mount) unless `key(c)` says otherwise, in a bucket `rl:unit:<unitId>:<name>:…` no
   kit limit or other unit shares → 429 `rate_limited` with `Retry-After`; a no-op without a limiter
 - The app's units and contracts: `unitsOf(c)` for a service reading the units alone,
@@ -179,8 +179,8 @@ Response is returned, and there is no `defer` after it. **Never `streamSSE`.**
   who lost it — `LOST_ACCESS_POLICY`, `packages/kit-core/src/jobs/internal/job-actor.ts`). So enqueue through
   `platformOf(c).jobs` (or a context's `enqueue`), never a platform captured before auth, and never
   set `actor` on an envelope yourself (`packages/kit-core/src/jobs/README.md`)
-- A record names who acted: `recordActivityAs(db, input, auth.actor)` (`@/plugins/api`; the older
-  `recordActivity` records no actor), `recordAudit({ …, actor })`. A service takes the actor from
+- A record names who acted: `recordActivityAs(db, input, auth.actor)` (`@rocketflare/kit-sdk/events`),
+  `recordAudit({ …, actor })`. A service takes the actor from
   the context it is handed (`auth.actor`, `ctx.actor`), never rebuilds one
   (`packages/kit-core/README.md`, "Entry points a route calls")
 - Side effects that can outlive the response (email, activity, tracing flush, DO nudge, `sql.end()`)
@@ -211,15 +211,13 @@ Response is returned, and there is no `defer` after it. **Never `streamSSE`.**
   discriminator — `NODE_ENV` exists only in test scripts
 - **Module-evaluation order is the trap the type system cannot see.** A module that read the
   plugin barrel at module scope would, in a cycle, leave one side `undefined` — a crash at import,
-  not a compile error. So nothing reads the units list at import: `apps/web/src/api/index.ts` builds the app
-  from `kit.units` on its first request (`createApp(units)`), every reader takes the list as a
-  required argument (`unitsOf(c)`, `ctx.units`), and an `undefined` entry fails at the read as
-  `UnitListError` naming the list and position (`apps/web/tests/config/units-import-order.test.ts`). A
-  registry a plugin's code imports back is a FUNCTION over the list (`visibilityResources(units)`), and a
-  value a plugin needs moves to a leaf (`packages/kit-core/src/permissions/internal/access-sql.ts`) and is re-exported. `@/plugins/api`
-  itself reaches the barrel only through the modules `apps/web/tests/config/plugin-api-load-order.test.ts`
-  allows, after `http.ts` and `ai.ts` — or a second plugin evaluates mid-cycle and finds
-  `createRouter` undefined (why the pure RRF helpers live in `packages/kit-ai/src/knowledge/internal/fusion.ts`)
+  not a compile error. A plugin or a domain imports kit packages only, never the app's assembly, so
+  nothing it imports reaches back for the unit list: `apps/web/src/units/server.ts` joins the list
+  once, at import, and `src/kit.ts` holds it. An `undefined` entry fails at that join as
+  `UnitListError` naming the list and position (`apps/web/tests/config/units-import-order.test.ts`).
+  No kit module reads a unit list at import: every reader takes the list as a required argument
+  (`unitsOf(c)`, `ctx.units`), and a registry a unit's code imports back is a FUNCTION over the
+  list (`visibilityResources(units)`)
 
 ## Workers runtime
 

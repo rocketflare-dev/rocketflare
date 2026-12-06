@@ -101,7 +101,6 @@ streaming, guards, bundle rules, tests) are `.claude/rules/kit/ui.md`, loaded wi
 - Roles render through `useRoleLabel()` / `RoleBadge` (labels and tones from
   `useContracts().roles`, so an app's added role is labelled where it is declared), never the raw
   value with `capitalize`; pickers offer `useMemberAccess().offeredRoles` / `assignableRolesFor`.
-  `roleLabel` is deprecated (the kit's four only; `ROLE_LABELS` is no longer exported).
 - No active tenant → `noTenantRoute(session)`: access request → `/pending`; memberships →
   `/select-tenant`; `signupMode === 'approval'` → `/pending`; else `/no-access`. Exception: a
   global admin opens `/admin/*` with no membership (`isAdminPath`; the bootstrap admin must approve

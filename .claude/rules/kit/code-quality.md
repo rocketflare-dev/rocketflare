@@ -54,7 +54,7 @@ the full gate. Run the full `pnpm gate` before you push (docs/CONCEPTS.md §4).
   imports `apps/web`
 - Bindings are typed by the generated `Cloudflare.Env`; do not hand-write an `Env` interface. The
   app's binding type is `apps/web/src/env.ts`'s `AppBindings`, which registers itself in the kit's
-  type registry; kit code names `RegisteredBindings` (`@rocketflare/shared/kit/registry`) instead
+  type registry; kit code names `RegisteredBindings` (`@rocketflare/kit-contracts/registry/registry`) instead
 - Infer types from zod schemas (`z.infer`) rather than duplicating interfaces
 - Name a type you depend on: import it. Never derive it with `Parameters<typeof fn>[n]` or
   `ReturnType<typeof fn>` to keep an import out of a boundary check — the
@@ -84,7 +84,7 @@ app's change goes in its own (`docs/app/` for capabilities, setup and deploy ste
 | a binding, a toml key, the release flow | `docs/DEPLOY.md`, both `wrangler*.toml` comments |
 | a convention in a layer | the matching `.claude/rules/kit/*.md` and `apps/web/src/<dir>/KIT.md` / `packages/shared/KIT.md` |
 | a plugin slot, the plugin contract or the reference plugin | `docs/CONCEPTS.md` §16 + the matching `.claude/rules/kit/*.md` + `apps/web/src/plugins/KIT.md` |
-| a MEMBER of a declared plugin API entry — `@/plugins/api`, `@/db/schema/kit`, `@/plugins/api/ui{,-wiring}`, `@rocketflare/shared/plugins/*`, the CLI entry, `@testkit/*` | `node packages/kit-tools/bin/plugin-api-doc.mjs` and commit `docs/plugin-surface.json` and `docs/plugin-api.md` — the kit's published plugin API, whose freshness `kit.yml` checks (a copy publishes none, so its gate does not). There is no version to bump: the surface IS the contract, and a plugin naming a symbol it no longer carries fails `pnpm plugin check` by name, with its replacement import |
+| a MEMBER of a declared plugin API entry — `@rocketflare/kit-sdk/*`, `@rocketflare/kit-contracts/plugins/api`, the CLI's `@rocketflare/kit-cli/plugins/{api,types}`, `@testkit/*` | `node packages/kit-tools/bin/plugin-api-doc.mjs` and commit `docs/plugin-surface.json` and `docs/plugin-api.md` — the kit's published plugin API, whose freshness `kit.yml` checks (a copy publishes none, so its gate does not). There is no version to bump: the ledger IS the contract, and a plugin naming a symbol it no longer carries fails `pnpm plugin check` by name, with its replacement import |
 | a CLI command, flag or exit code | `docs/CONCEPTS.md` → CLI, `.claude/rules/kit/cli.md` |
 | a rename target | `docs/ADAPTING.md` |
 

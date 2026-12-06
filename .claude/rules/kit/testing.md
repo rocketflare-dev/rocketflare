@@ -270,7 +270,7 @@ one. Under the shared registry the app's module-level state outlives a file, so
 `tests/ui/setup.ts` resets the singletons after each test (`queryClient`, the toast and websocket
 stores) and unstubs globals after each file. A new module-level store gets a reset line there.
 `config` and `config-isolated` split the same way. A file may import a plugin's own module first:
-neither server-side plugin entry loads the server barrel (`tests/config/plugin-api-load-order.test.ts`).
+a plugin imports kit packages only, never the app's barrels.
 The shared projects (`api`, `api-fixtures`, `config`) load the app in a setup file before each
 file's imports (`tests/shared-setup.ts`; none of their files mocks a module); in an isolated
 project a file that imported the plugin API has the app loaded after its imports

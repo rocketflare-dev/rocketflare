@@ -100,7 +100,7 @@ suites on vitest 4, §9 — never part of the gate).
   `manage`, member `read` with route-scoped writes. **A cell may carry conditions, on three
   subjects only**: the member's `AgentRun` (manage when they requested it), `Document`
   update/delete and `File` delete (when they added it) are CASL conditions over the fields a
-  subject declares (`@rocketflare/shared/kit/subjects`), resolved against the ability's ACTOR
+  subject declares (`@rocketflare/kit-contracts/registry/subjects`), resolved against the ability's ACTOR
   (who is asking, and through which credential). Every check about one of those records passes
   the instance, and the run lists derive their `WHERE` from the same rules (`rulesToSql`), so a
   list and a check cannot disagree; `checkMatrix` refuses at start a condition the interpreter
@@ -314,8 +314,8 @@ suites on vitest 4, §9 — never part of the gate).
   type) and event handlers are acknowledged without running, a system run's tools leave it out
   (`AgentToolContext.unitsOff`), and three doors the kit closes without a line of the unit's:
   **its public functions refuse** — every function a domain's `public.ts` or a plugin's server
-  entry exports is `definePublic('<id>', fn)` from `@/plugins/api`, one PK read, throwing
-  `DomainUnavailableError` (404 `domain_unavailable`, exported from `@/plugins/api` for a caller
+  entry exports is `definePublic('<id>', fn)` from `@rocketflare/kit-sdk/auth`, one PK read, throwing
+  `DomainUnavailableError` (404 `domain_unavailable`, exported from `@rocketflare/kit-sdk/auth` for a caller
   that can go on without the other unit to catch); the boundary check fails an unwrapped one in
   both. One exemption, a **pure SQL builder**: a function that is not `async` and whose DECLARED
   return type is Drizzle's `SQL` (`(tenantId: string): SQL => sql\`…\``, freeagent's
@@ -388,7 +388,7 @@ suites on vitest 4, §9 — never part of the gate).
 - **A unit's knowledge collection.** `documents.domain` (NOT NULL, default `core`) names the
   collection a document is in: `core` for the organisation's knowledge base (every upload), or a
   unit's id when the unit's own code ingested it with `ingestDocument(ctx, { domain: '<id>' })`
-  (`@/plugins/api`; the id must be the namespace of `source` and an installed unit, else 400
+  (`@rocketflare/kit-sdk/knowledge`; the id must be the namespace of `source` and an installed unit, else 400
   `invalid_domain`). A non-core document is read only by someone who may OPEN the unit —
   `AccessScope.domains`, which `accessScopeOf(auth)` fills from `auth.domains` and an agent run's
   `runRequester` from the requester's current grants (a system run: every unit not turned off) —
@@ -628,7 +628,7 @@ the operator's record of what it spent is lost with the organisation.
   401 for a bad signature; 404 when not configured.
 - **Plugin sign-in (the identity seam, §16)**: a plugin that proves a person itself — a SAML
   assertion, a per-tenant OIDC connection — finishes with `identityFor(c, id).signIn({ subject,
-  email, emailVerified, name, tenantId?, role? })` (`plugins/api/identity.ts`), never by writing
+  email, emailVerified, name, tenantId?, role? })` (`@rocketflare/kit-sdk/identity`), never by writing
   a session. The kit links the identity in `oauth_providers` under provider `plugin:<id>` (the
   plugin namespaces `subject`, e.g. `<connection>|<nameId>`), else finds the person by email, else
   `admitUser`s them — by `SIGNUP_MODE`, or as an IdP admission (`admittedBy: 'idp'`) when
@@ -1171,9 +1171,8 @@ work goes to `AGENT_RUN_WORKFLOW`, and cron only dispatches.
 
 **Known gaps:** `/api/admin` paths do not nudge; `notification.read` is never emitted;
 `activity.record` has no producer; a job refused for lost access is only logged when it names no
-tenant (there is no activity log to write to); a row written through the deprecated
-`recordActivity` (a published plugin that has not moved to `recordActivityAs`) carries no actor,
-nor does one written on sign-in or by an IdP identity event, where no actor exists yet; a plugin's own Workflow class gets no actor on its steps (`WorkflowInvocation.actor`
+tenant (there is no activity log to write to); a row written on sign-in or by an IdP identity
+event carries no actor, since none exists yet; a plugin's own Workflow class gets no actor on its steps (`WorkflowInvocation.actor`
 exists, nothing sets it); the DO 101 upgrade is untestable under Node; nothing reads or
 replays the dead-letter queue (no consumer, no alert, no admin view); no vitest-pool-workers smoke
 project. Every member is on the platform, but the run body still defaults its agents to the app's
@@ -1203,7 +1202,7 @@ inbound email handler is still typed against Cloudflare's `ForwardableEmailMessa
   logged locally.
 - **A unit's own email** uses the kit's layout: `emailShell(ctx.config, subject, bodyHtml)` (the
   app's name above, "Sent by …" below), `emailButton(url, label)` and `escapeHtml` from
-  `@rocketflare/kit-sdk/email` (and `@/plugins/api`), the same functions the kit's templates use
+  `@rocketflare/kit-sdk/email`, the same functions the kit's templates use
   (kit-core `email/internal/layout.ts`). The body is the unit's: it escapes what it puts in. It
   is sent as an `email.send` job (`ctx.enqueue`), never inline.
 - **Storage (D23)**: the `StorageService` seam, `platform.storage` (the `FILES` R2 binding on
@@ -1372,7 +1371,7 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   sign-in page), else the kit's `KitAuthFrame`. A replacement may draw `KitAuthFrame` inside its
   own. The pages stay the kit's; the frame is set once in `ui/brand/index.ts`.
   `brand.authHeaderTagline: true` puts the tagline beside the name in the kit frame's header.
-- **Branding is deployment configuration** (`@rocketflare/shared/branding`): the name, the sign-in
+- **Branding is deployment configuration** (`@rocketflare/kit-contracts/branding`): the name, the sign-in
   tagline, the panel art and the mark are `[vars]` — `APP_NAME`, `APP_TAGLINE`, `LOGIN_PANEL_ART`
   (`rocket|type|none`), `APP_LOGO_URL`, `APP_FAVICON_URL` — read through `loadConfig` and served by the
   public `GET /api/health` (`name`, `tagline`, `loginPanelArt`, `logoUrl`, `faviconUrl`), the request
@@ -1424,7 +1423,7 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   pointing at a lazily imported component in its own directory, and the file is listed in each
   feature surface's `registries`, so deleting a feature deletes its area. Core owns Team, AI spend
   and Activity (`pages/home/`); Team counts the team (owners, admins, members) and names a support
-  membership apart ("· 1 support visitor", `team.support`), because People lists it. One request, `GET /api/home/summary` (`@rocketflare/shared/home`),
+  membership apart ("· 1 support visitor", `team.support`), because People lists it. One request, `GET /api/home/summary` (`@rocketflare/kit-contracts/home`),
   feeds every section; each renders nothing when its part is `null`. On the server, core answers
   Team and Activity; chat, agents, knowledge and AI spend are each a unit's `homeSections` part
   (chat: `kit:chat`'s; knowledge: `kit:knowledge`'s; spend: the base AI unit's,
@@ -1438,7 +1437,7 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   `sourceFromCitation` and `sourceFromFact` and the pieces `ProvenanceLink` / `ProvenanceQuote`.
   Chat answers (`ChatBubble`), `Markdown` document links (`DocumentLink` renders through
   `ProvenanceLink`), agent outputs (`hooks/useCitationSources.ts`), the run timeline's
-  tool results and Knowledge facts all use it. A plugin imports it from `@/plugins/api/ui`.
+  tool results and Knowledge facts all use it. A plugin imports it from `@rocketflare/kit-sdk/ui-kit`.
 - **Design pages** (`pnpm design:docs`, `packages/kit-tools/bin/design-docs.mjs`): renders `docs/design/*.md` (a
   numeric prefix orders them; the first is `index.html`) and inlines `docs/design/diagrams/*.svg`
   into `docs/design/html/`: static HTML pages in the app's own tokens, light and dark, committed
@@ -1498,8 +1497,8 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   rename).
 - **Role labels**: a role reaches the screen through `useRoleLabel()` / `RoleBadge`, which read
   the app's role contracts (`useContracts().roles`: the built-in four and every role in
-  `APP_ROLES`, with its label and tone) — badges, pickers, menus. The quick-login buttons still
-  read the deprecated `roleLabel` (the kit's four). The stored keys never change. The built-in
+  `APP_ROLES`, with its label and tone) — badges, pickers, menus, the quick-login buttons
+  (`useRoleLabel`, over `roleLabelIn`). The stored keys never change. The built-in
   roles' labels are the kit's; an app whose people say "Manager" has no setting for it yet
   (`docs/ROLES.md`, Known gaps).
 - **Data**: `api-client.ts` parses with shared schemas, there is one hook file per resource, and
@@ -1809,7 +1808,7 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   offers that tool: chat (`runStreamingChat`, which withholds a gated tool and so its hint),
   `streamChat` and agent loops (`runToolLoop`). A set with no hint sends the prompt unchanged.
   Known gap: a reloaded thread's past calls are not relabelled (the tool steps are the live turn's).
-- **A plugin's chat turn**: `streamChat` (`plugins/api/chat.ts`, §16) streams a conversation the
+- **A plugin's chat turn**: `streamChat` (`@rocketflare/kit-sdk/chat`, §16) streams a conversation the
   PLUGIN owns — no `conversations` row, no compaction, only the plugin's tools — over the same
   pieces as chat: `resolveChat` (its `promptKey` may carry an `agent_models` assignment),
   `runStreamingChat`, `aguiTextSegmenter` + `aguiToolEvents` (the tool half, shared with
@@ -1852,7 +1851,7 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   rather than failing it, so the retry can start it. A plugin starts a run from a job, cron, email
   or public handler with `ctx.startAgentRun` (§16), the same `enqueueRun`, and from a route as
   the signed-in person with `RequestCtx.startAgentRun` (the kit route's own `startRun`). A plugin agent
-  reaches `ctx.interrupt`, the resolved `chatModel` and `storage()` through `AgentCtx` (`@/plugins/api`).
+  reaches `ctx.interrupt`, the resolved `chatModel` and `storage()` through `AgentCtx` (`@rocketflare/kit-sdk/ai`).
   **A run needs a chat provider only to call the model**: `execute` resolves one up front, and with
   none (`ai_not_configured`) the run goes on with a `ctx.chat` whose model, provider and client
   throw that same error at first use (`unconfiguredChat`) — so an agent that calls no model runs
@@ -1918,8 +1917,7 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   no agents unit throws `AgentDirectoryMissingError` there rather than refusing every key as
   unknown: a test passes the app's (`testHost.units`, what every `@testkit` builder uses). A
   plugin lists agents with `listAgents(ctx)` / `listBindableAgents(ctx, event)`
-  (`@rocketflare/kit-sdk/ai`), over `ctx.units`; the zero-context `@/plugins/api` members of those
-  names are the app's deprecated adapters over them. A test builds its own directory
+  (`@rocketflare/kit-sdk/ai`), over `ctx.units`. A test builds its own directory
   with `createAgentDirectory` (`packages/kit-testkit/src/internal/agent-directory.ts`). Each service entry point asserts its own CASL
   action first (`assertCan`, `packages/kit-core/src/permissions/internal/assert-can.ts` — the same 403 `guardPermission` throws),
   then a path id's shape (`requireUuid`), so the 403-before-404 order holds. Who sees a run, who may
@@ -2101,7 +2099,7 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   cap; tokens include prompt-cache reads and writes), starting from every earlier attempt's rows; over → `failed`, event code
   `agent_budget_exceeded`, never retried. Why: "thousands of cases a day" needs many runs, cheap
   fan-out inside one, and a ledger that can say what each run cost.
-- **Budgets per agent and per domain** (`packages/kit-agents/src/budgets/budgets.ts`, `@rocketflare/shared/budgets`; the
+- **Budgets per agent and per domain** (`packages/kit-agents/src/budgets/budgets.ts`, `@rocketflare/kit-contracts/budgets`; the
   scope-neutral 429 `BudgetExceededError`, the microcents arithmetic and the chat caps
   `assertChatBudget` are `packages/kit-ai/src/spend/internal/budgets.ts`, which chat uses without the agents): the
   check is a chain, tightest first — **run → agent → domain → tenant** — and the first cap reached
@@ -2130,7 +2128,7 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   kit chat turn, on both `/api/chat` and `/api/agui/run`, before any row is written (429
   `ai_budget_exceeded`, scope `chat` / `chat_user`). They sum the `chat` and `chat:compaction`
   rows only, so a tool a turn calls stays chat spend and a unit's `streamChat` is its domain's.
-- **The audit record** (`audit_events`, `packages/kit-agents/src/governance/audit.ts`, `@rocketflare/shared/ai/audit`):
+- **The audit record** (`audit_events`, `packages/kit-agents/src/governance/audit.ts`, `@rocketflare/kit-contracts/ai/audit`):
   what the agents did and who changed their rules, kept apart from the transcript for
   `AGENT_AUDIT_RETENTION_DAYS` (190, nightly `pruneAuditEvents`), with no foreign key but the
   tenant's, so it outlives the 30-day journal, the run row and the account (a tenant delete
@@ -2227,7 +2225,7 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   visibility predicates, so a filter only ever removes hits. Server code may also pass
   `sourcePrefixes` (`KnowledgeFilter`: `starts_with(source, prefix)` ORed, ANDed with the rest),
   not in the HTTP contract; `searchKnowledge(ctx, { filters })` and `knowledgeSearchTool(ctx,
-  { name, description, filters })` (`@/plugins/api`) take it — the latter a narrowed
+  { name, description, filters })` (`@rocketflare/kit-sdk/knowledge`) take it — the latter a narrowed
   `search_knowledge` under the unit's own tool name, whose filter the model cannot widen and whose
   empty answer lists no other document. The kit chat's tool is unchanged. `GET /api/ai/documents/facets` lists the
   sources and content types (with counts) and the date span of the indexed documents the reader
@@ -3193,10 +3191,10 @@ is checked as the plan leaves the disk, its deletions done first. **Installed pl
 upgrade never writes a plugin package or its lock row; it asks of each plugin whether it fits the target (`comparePluginWithKit`,
 `packages/kit-tools/src/upgrade/plugin-compat.mjs`), and one that does not is an item in the
 report (the members named, the ways to settle it); a target that ships a package in a plugin's
-folder refuses (`plugin-clash`). It reads the target release's API table (§16). Where it
-cannot compare (a release with no table, or a plugin that records no hashes and names nothing the
-release lacks) the answer is `cannot-compare`: a warning in the plan and before an apply, never a
-refusal.
+folder refuses (`plugin-clash`). It reads the target release's ledger by name and the plugin's
+`"kit"` range (§16): a name the target removed, or a target outside the range, is the item. Where
+it cannot compare (a release with no ledger, or a plugin with no `"kit"` range) the answer is
+`cannot-compare`: a warning in the plan and before an apply, never a refusal.
 
 **What happens to each kind of file:**
 
@@ -3475,51 +3473,45 @@ the Bearer path; flags cannot gate pre-tenant surfaces.
 **A plugin is a reusable capability that works across domains and across apps; this app's own
 concepts and logic are a domain (§20).** Both are units, read by every registry through one list.
 
-**A plugin is a git repository COPIED into an app, never from a registry (D31)**, translated through
-`applyReplacements()` like kit code — or, from its package major, installed as a workspace
-package (below, "Plugin packages"). Only first-party plugins for now: installing one is as trusting
-as merging a PR. A plugin repo mirrors the host tree and ships **no migration, no toml and no
-`package.json`**. Working guide: `apps/web/src/plugins/CLAUDE.md`, `/rf-plugin` (its reference
-opens with "What you want to do", the name to import for each job), `docs/plugin-api.md`.
+**A plugin is a git repository COPIED into an app as a workspace package, never from a registry
+(D31)**: `packages/plugin-<id>/` (`plugin.json` beside `package.json`), byte for byte, plus its
+scaffold laid into the app in the app's names (below, "Plugin packages"). Only first-party plugins
+for now: installing one is as trusting as merging a PR. A plugin ships **no migration and no toml
+edit**. A plugin copied as files, the shape before 1.0 (`rocketflare-plugin.json`, its code under
+the app's trees), is refused by `add`, `upgrade` and `check`, each naming `pnpm plugin convert`.
+Working guide: `apps/web/src/plugins/CLAUDE.md`, `/rf-plugin` (its reference opens with "What you
+want to do", the name to import for each job), `docs/plugin-api.md`.
 
-- **Outbound**: four published entries (server, UI, shared, CLI). Nothing reaches past them, in
-  either direction between core and plugins.
-- **Inbound**: a plugin imports the host only through **declared entries** and receives everything
-  else as **injected context** (`RequestCtx`, `JobCtx`, `CronCtx`, `ToolCtx`, `AgentCtx`,
-  `WorkflowCtx`, `HookCtx`, `SeedCtx`, `DetachedCtx` — thin adapters over kit internals). Two things
-  cannot be injected and are entries instead: `@/db/schema/kit` (module-scope table helpers,
-  imported by relative path) and the split UI kit (`ui-wiring` for the eager entry, `ui` for lazy
-  pages). Tests use `@testkit/{integration,unit}`, whose builders refuse a database handle not
-  created by `setupTestDatabase`. The test kit imports nothing of the app's: the app's
-  `tests/test-app.ts`, first in every test project's setup, hands it its units, schema, Hono app
-  and barrels (`provideTestApp`), so a plugin's tests drive whatever app installed it.
-  `runCron` (formerly `dispatchScheduled`, still exported as a deprecated alias) runs a cron tick
-  through the real dispatcher, narrowed by a scope (`{ unit, tasks, tenants }`) to one unit's tasks
-  and the test's own organisations (every other organisation is treated as off);
-  `makeAgentToolContext` builds what `tools(ctx)` is handed, with fakes and `overrides`.
-  `packages/kit-testkit/src/fixtures/plugins.ts` enforces all of this, and every
+- **Outbound**: the package's `exports` (`./server`, `./ui`, `./contracts`, `./schema`,
+  `./public`), wired by the barrel lines and the scaffold. Nothing reaches past them, in either
+  direction between core and plugins.
+- **Inbound**: a plugin imports the kit only through **declared entries**, kit packages all:
+  `@rocketflare/kit-sdk/*`, `@rocketflare/kit-contracts/plugins/api`, the CLI's
+  `@rocketflare/kit-cli/plugins/{api,types}` and `@testkit/{integration,unit}`. Everything else is
+  **injected context** (`RequestCtx`, `JobCtx`, `CronCtx`, `ToolCtx`, `AgentCtx`, `WorkflowCtx`,
+  `HookCtx`, `SeedCtx`, `DetachedCtx` — thin adapters over kit internals). Table files reach the
+  kit's tables and helpers through `@rocketflare/kit-sdk/schema-symbols`; pages the split UI kit
+  (`ui-wiring` for the eager entry, `ui-kit` for lazy pages). The test kit's builders refuse a
+  database handle not created by `setupTestDatabase`, and it imports nothing of the app's: the
+  app's `tests/test-app.ts`, first in every test project's setup, hands it its units, schema, Hono
+  app and barrels (`provideTestApp`), so a plugin's tests drive whatever app installed it.
+  `runCron` runs a cron tick through the real dispatcher, narrowed by a scope (`{ unit, tasks,
+  tenants }`) to one unit's tasks and the test's own organisations (every other organisation is
+  treated as off); `makeAgentToolContext` builds what `tools(ctx)` is handed, with fakes and
+  `overrides`. `packages/kit-testkit/src/fixtures/plugins.ts` enforces all of this, and every
   diagnostic names the replacement import.
-- **Every context carries the app's units** (`PluginContext.units: PluginUnits`, the list its
-  entry point holds — the request's `unitsOf(c)`, the job's, the run's): `ctx.emit`, `memberCan`,
-  `features` and the identity methods read it, never a registry. The barrel fills it when a
-  plugin builds a context itself, so no published signature changed.
-- **Every context carries the platform** (`PluginContext.platform: PluginPlatform`, the neutral
-  `Platform` of `packages/kit-core/src/platform/types.ts`): the one its entry point holds — the request's, the queue
-  batch's, the cron tick's, the run's. `ctx.enqueue`, `ctx.nudge`, `ctx.storage()`,
-  `ctx.startAgentRun` and the knowledge, identity and chat helpers reach the runtime through it,
-  never through `env`; `ctx.env` stays, typed as before, for a plugin's own bindings. The SDK files
-  (`plugins/api/*`, `plugins/types.ts`) import nothing from `packages/kit-platform-cloudflare/src/`
-  (`packages/kit-sdk/tests/config/plugin-context-platform.test.ts`); the barrel itself, `plugins/api/index.ts`, and
-  `peers.ts` are the APP's files over them. Every member they write themselves is a deprecated
-  adapter over a kit-sdk form that takes the context (`APP_WRITTEN_MEMBERS` in
-  `packages/kit-tools/src/plugins/internal/surface.mjs` lists each with its form; `pnpm plugin
-  check` warns `app-written` where a plugin still imports one; kit-only
-  `plugin-app-written.test.ts` keeps the list from growing). Only the old adapters give a context a
-  plugin assembled by hand (no `platform`, `units`, `contracts`) the app's: the forms refuse it,
-  and `agentCtx` judges such a loop over `ctx.units` as the runtime judges a run's.
-  `workflowCtx(step, env, config, logger)` alone stays the app's, with no form: a Workflow class is
-  built outside any context, so a plugin package exports a class factory the worker barrel calls
-  with `kit`, and builds its context with `workflowCtxOn`. `durableObject` is structural
+- **Every context carries the app's units, contracts and platform** (`PluginContext.units`,
+  `.contracts`, `.platform`: the ones its entry point holds — the request's `unitsOf(c)`, the
+  job's, the run's). `ctx.emit`, `memberCan`, `features` and the identity methods read the units,
+  never a registry; `ctx.enqueue`, `ctx.nudge`, `ctx.storage()`, `ctx.startAgentRun` and the
+  knowledge, identity and chat helpers reach the runtime through the platform (the neutral
+  `Platform` of `packages/kit-core/src/platform/types.ts`), never through `env`; `ctx.env` stays
+  for a plugin's own bindings. kit-sdk imports nothing from `packages/kit-platform-cloudflare/src/`
+  (`packages/kit-sdk/tests/config/plugin-context-platform.test.ts`). Every kit-sdk form takes what
+  it needs from the context and refuses one a plugin assembled by hand without them; `agentCtx`
+  judges such a loop over `ctx.units` as the runtime judges a run's. A Workflow class is built
+  outside any context, so a plugin package exports a class factory the worker barrel calls with
+  `kit`, and builds its context with `workflowCtxOn`. `durableObject` is structural
   (`DurableObjectNamespaceLike`), and an upload target's `confirm` gets `storage` beside the
   deprecated raw `bucket`.
 - **Six barrels**, one line per plugin each, written by `pnpm plugin add|remove`: shared, server,
@@ -3527,18 +3519,14 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   tuple plus a widened list, so an empty kit still typechecks. **Opening a closed set** always
   follows one pattern: `X = [...CORE_X, ...plugins]`. `ServerPlugin<S>` checks handlers, agents and
   prompts exhaustively against the plugin's own keys.
-- **A tree plugin becomes a package with `pnpm plugin convert <id>`** (plan first, `--apply` on a
-  clean tree): the engine to `packages/plugin-<id>/src/`, the scaffold kept at its app paths, every
-  import rewritten to a kit package or the package's own subpaths, its manifest without the tree
-  keys, and the shared, schema and worker barrel lines naming the package. What it cannot rewrite
-  (an engine importing its routes, a member the app writes, a scaffold file reaching a private
-  engine module) is listed by file, line and kind for the author. The manifest's `dev` paths follow
-  their files into the package (one naming the scaffold is listed), and a library the manifest
-  declares that no file imports (a peer of one it does) stays the package's and the app's.
-  `pnpm plugin check` reads a
-  package plugin's server code and contracts from the package. Converting a plugin and installing
-  its release record the same surface (`paths`: the package, the scaffold folders that hold files,
-  its skills, `docs/plugins/<id>/**` only when that holds files).
+- **A plugin copied as files becomes a package with `pnpm plugin convert <id>`** (plan first,
+  `--apply` on a clean tree): the engine to `packages/plugin-<id>/src/`, the scaffold kept at its
+  app paths, every import rewritten to a kit package or the package's own subpaths, its manifest
+  without the tree keys, and the shared, schema and worker barrel lines naming the package. What it
+  cannot rewrite (an engine importing its routes, a member the app wrote, a scaffold file reaching
+  a private engine module) is listed by file, line and kind for the author. The manifest's `dev`
+  paths follow their files into the package (one naming the scaffold is listed), and a library the
+  manifest declares that no file imports (a peer of one it does) stays the package's and the app's.
 - **A plugin never edits a kit file; its dev wiring is the `dev` block.** What a plugin needs from
   the dev server and the build is declared in `plugin.json` and read at start-up from every
   installed plugin's manifest by one reader, `packages/kit-tools/src/plugins/plugin-dev.mjs` (`node:fs` and
@@ -3567,88 +3555,58 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   `src/plugins/<id>/preflight.md` (rows of the skill's table), which the skill reads.
   `plugin check` validates the block, and refuses a non-empty `coreEdits` (anchored lines the
   host used to write into core files, through 0.49) by name — `plugin add` and `upgrade` refuse it
-  before writing. `upgrade` and `remove` still REVERT the lines an older release wrote, from that
-  release's manifest, so a host moving to a release with a `dev` block ends up with the kit's
-  files as the kit wrote them. A declared line is matched as code (`findEditLine`): one the
-  host's formatter wrapped is reverted whole. A reverted line the host still owns stays (one copy)
-  — the kit's own copy of the file at the host's release carries it (the `.upgrade/kit.git`
-  mirror), it is a vite proxy entry for a path the kit reserves (`/mcp`, `/oauth`, the discovery
-  documents), or another installed plugin declares it (`revertCoreEditsKeeping`); when both copies
-  are there, the one in the inserted run after the edit's anchor is the one that goes. `upgrade`
-  also drops from `run_worker_first` the API prefixes the release no longer declares and no other
-  plugin needs (`pruneWorkerFirst`; one entry of a kit-owned path stays). **A change that only
-  adds to the kit's declared plugin API ships as an ordinary kit release. Plugins never carry
-  core changes; dev wiring a plugin needs goes through the `dev` block.** A plugin whose recorded `repo` cannot be reached (an
-  app's own in-tree plugin) makes `upgrade` stop with exit 3 before any clone, saying it lives only
-  in this app. Never a hand edit. Crons go in `plugin.json` `crons`, written into both tomls by
-  `pnpm provision cloudflare <env>`; a cron a release stops declaring comes out of both on
-  `upgrade` (and every one of the plugin's on `remove`) unless another unit or the kit declares it.
+  before writing. **A change that only adds to the kit's declared plugin API ships as an ordinary
+  kit release. Plugins never carry core changes; dev wiring a plugin needs goes through the `dev`
+  block.** Crons go in `plugin.json` `crons`, written into both tomls by `pnpm provision
+  cloudflare <env>` (the plan's toml declarations).
 - **Namespacing**: the id is `^[a-z][a-z0-9-]*$` (never a reserved barrel or host directory name —
   `api` included — nor `core`, `kit` or `app`, nor the id of one of the app's domains, §20) and
   namespaces jobs (`<id>.x`), query keys
   (`<id>:`), `/api/<id>`, CLI commands and CUSTOM events. Never `kit.`. Table prefixes are a human
   convention; **two plugins declaring the same table is a `plugin check` failure**, and so is a
   plugin table inside an app domain's namespace (§20).
-- **Record**: a `kind: 'plugin'` surface (`source: {repo, subdir, version, commit}`). In the kit or
-  with `--local` it goes in the git-ignored `.rocketflare.local.json`. A kit upgrade never writes
-  a plugin's files: they are not in the kit's release, and the plugin has its own. A vendored plugin (`example-feature`) upgrades with the kit: its files are
-  scaffold to `kit:upgrade` (§13.7), and `plugin upgrade` refuses it and points there.
-- **Compatibility is OBSERVED (decision 5c)**: the kit emits its plugin API as
-  `docs/plugin-surface.json` (#182: every declared entry's exported names and kinds, the expanded
-  context members, the moved-symbol map, and the `@rf/*` alias of `@/plugins/api/*`), generated by
-  `node packages/kit-tools/bin/plugin-api-doc.mjs` with a parser (`oxc-parser`, `packages/kit-tools/src/repository/module-exports.mjs`),
-  no type checker and no signatures; `kit.yml` diff-checks it. It is the only plugin API list: `readLedger`
-  reads the JSON alone (the `## Surface ledger` block `docs/plugin-api.md` carried until 0.48 is
-  gone, and a host older than 0.47.0, which has only that, reads as no ledger), and
-  `docs/plugin-api.md` is the human-readable page of entries. A plugin's `uses` is **derived** from
-  its imports (parsed with `oxc-parser`, like the plugin API) by `pnpm plugin export`, and compatibility is the set difference `uses \ ledger`, checked before
-  any file is copied. The one surviving number is a top-level `minKit` floor, compared with the
-  HOST's kit version (`hostKitVersion` in `packages/kit-tools/src/repository/internal/manifest.mjs`): `.rocketflare.json`
-  `kit.version` in a copy, whose root `package.json` is the app's own, and the root `package.json`
-  version only in the kit itself. `requires.kit` /
-  `requires.pluginApi` are refused by name. CI proves both ends: `kit.yml` runs the gate with
+- **Record**: a `kind: 'plugin'` surface (`source: {repo, subdir, version, commit}`) and a lock
+  row (`.rocketflare.lock.json` `plugins.<id>`). In the kit or with `--local` the surface goes in
+  the git-ignored `.rocketflare.local.json`. A kit upgrade never writes a plugin's files: they are
+  not in the kit's release, and the plugin has its own. A vendored plugin (`example-feature`)
+  upgrades with the kit: its package is held to the kit's release manifest (§13.7), and `plugin
+  upgrade` refuses it and points there.
+- **Compatibility is a range, checked by name (decision 5c, decision 11 of the 1.0 plan)**: a
+  plugin declares a top-level `"kit"` semver range in its `plugin.json` (`">=1.0.0 <2"`), and
+  `pnpm plugin export` derives its `uses` from its imports (parsed with `oxc-parser`,
+  `packages/kit-tools/src/repository/module-exports.mjs`). `plugin add`, `upgrade`, `check` and
+  `list` read both against the HOST's kit version (`hostKitVersion` in
+  `packages/kit-tools/src/repository/internal/manifest.mjs`: `.rocketflare.json` `kit.version` in a
+  copy, the root `package.json` version in the kit itself) and its ledger
+  (`docs/ledger/<package>.json`, read by name through
+  `packages/kit-tools/src/plugins/internal/kit-names.mjs`): a kit outside the range warns, a name
+  the kit lacks warns at `add`/`upgrade` (naming its replacement import when it moved) and fails
+  `check`, a deprecated name warns. **Nothing refuses an install**: the plugin package's own
+  typecheck is the proof that it builds against this kit (`plugin check` runs it, and so does the
+  gate's `pnpm -r typecheck`). `kit:upgrade` asks the same of each installed plugin
+  against its target (`packages/kit-tools/src/upgrade/plugin-compat.mjs`). A manifest still
+  carrying `minKit`, `hashes`, `requires.kit` or `requires.pluginApi` is refused by name; `pnpm
+  plugin export` turns a `minKit` floor into a range and drops the hashes. The kit also emits its
+  plugin API as `docs/plugin-surface.json` (every declared entry's exported names and kinds, the
+  expanded context members, the moved-symbol map), generated by `node
+  packages/kit-tools/bin/plugin-api-doc.mjs` and diff-checked by `kit.yml`, with
+  `docs/plugin-api.md` its human-readable page. CI proves both ends: `kit.yml` runs the gate with
   `defaultPlugins` plus `.github/ci-plugins.json` installed (in the kit's own repository only),
-  and plugin repos call `plugin-ci.yml` (floor + newest kit), which installs a plugin's
-  `requires.plugins` from the same checkout first and takes the highest `minKit` across the set
-  as the floor.
-- **`uses` is re-derived at every check, and carries hashes.** `pnpm plugin check` does not trust
-  the recorded `uses`: it re-derives it from the plugin's source (`usesOf`) and reads every module
-  specifier its files name (a `typeof import('…')` included). One rule, `pluginImportFindings` in
-  `packages/kit-tools/src/plugins/internal/plugin-lib.mjs` (also the host's `tests/config/plugins.test.ts`), over
-  `isDeclaredForPlugins` (`packages/kit-tools/src/plugins/internal/surface.mjs`: under `@/plugins/api/` only the entries,
-  never the SDK file behind them; the app's scripts are host too): an import past the declared
-  entries FAILS, except a published crossing recorded for that release (`PUBLISHED_PLUGIN_CROSSINGS`,
-  each reported, not failed, up to its `through` release). A symbol used and not recorded fails a
-  manifest exported with `hashes` and warns for one without; one recorded and unused warns.
-  `pnpm plugin export` writes `uses` to the release manifest AND to the anchor copy in the
-  exported tree (the two used to drift: the anchor kept the `uses` it was installed with), as the
-  same bytes, Biome-formatted as `add` leaves the anchor, so re-exporting an untouched plugin
-  rewrites neither. It
-  records `hashes` and `hashesFrom` (the release they came from) from this kit's **API table**
-  wherever the kit ships one (`--no-hashes` drops them; `--hashes` on a kit with none refuses).
-  The API table, `packages/kit-tools/api.json`, is generated by the kit with its ledger and ships
-  in the kit-tools package (`CONTRIBUTING.md` says how). It lists every member a plugin may import (the plugin entries, keyed `<entry>#<name>`
-  as `uses` spells them, and the public entries of the declared kit packages), each with its
-  ledger hash, the members it names, and its state: current, deprecated (`use`, `since`) or
-  removed (`in`, `use`; carried from the previous release's table at its tag). Kit-internal types a
-  member reaches are `through` rows, resolved by the declaration a ref stands for, never by name.
-  One pure function compares a plugin with it, `compareWithApiTable` in
-  `packages/kit-tools/src/plugins/internal/api-table.mjs`, so `plugin check|add|upgrade|list`
-  work the same in an app as in the kit. A removed or missing member refuses `add`/`upgrade`
-  before anything is written (naming the member, the importing file and the way on) and fails
-  `check`. A member whose own hash changed refuses `add`/`upgrade` unless the person names it,
-  `--accept-changed=<entry>#<name>[,…]` (the refusal prints the exact flag, a bare flag is refused,
-  and a named member that did not change is warned about and accepts nothing), and warns at `check`. A changed type it only reaches, a deprecated member (by name, hashes recorded
-  or not) and an unrecorded hash warn. A plugin with no hashes is compared by name, with one line
-  telling its author to run `pnpm plugin export`. The kit's plugin matrix reads the tables at the
-  release tags for the oldest and newest release a plugin fits (`CONTRIBUTING.md`).
-  `docs/ledger/plugin-entries.json` stays the ledger's own record of those rows (`kitOnly`).
-- **Who acts reaches every context.** `ctx.actor` (`Actor`, exported from `@/plugins/api`) is on
-  every context the kit builds: the request's person, a cron task's, an email's or an event
+  and plugin repos call `plugin-ci.yml`, which installs a plugin's `requires.plugins` from the
+  same checkout first and proves the set against the kit releases its ranges admit.
+- **`uses` is re-derived at every check.** `pnpm plugin check` does not trust the recorded
+  `uses`: it re-derives it from the plugin's source (`usesOf`), reading every module specifier its
+  files name (a `typeof import('…')` included). An import outside the declared entries warns
+  (`<id>:api-outside`), and the same rule, `pluginImportFindings` over `isDeclaredForPlugins`
+  (`packages/kit-tools/src/plugins/internal/surface.mjs`), is the host's
+  `tests/config/plugins.test.ts`. A recorded `uses` the source no longer matches warns: re-export.
+  `pnpm plugin export` writes `uses` as Biome-formatted bytes, so re-exporting an untouched plugin
+  rewrites nothing.
+- **Who acts reaches every context.** `ctx.actor` (`Actor`, from `@rocketflare/kit-sdk/types`) is
+  required on every context: the request's person, a cron task's, an email's or an event
   delivery's unit, a job's stamp, a run's actor, the public on a public mount, and on a tool's
   `ToolCtx` the chatting person, the MCP client's person or the run's actor. A plugin passes it to
-  what records (`recordActivityAs`); it is optional on the published types until the plugin
-  majors so a hand-built test context compiles. `recordActivity` is the deprecated form and records none.
+  what records (`recordActivityAs`).
 - **The plugin matrix** (`.github/workflows/plugin-matrix.yml`, logic in kit-only
   `scripts/plugin-matrix.mjs`): the LATEST release of every published plugin (each plugin's
   newest release tag of either form, below) against ONE kit ref — one `matrix <id>` job per plugin, its
@@ -3704,64 +3662,23 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   assertion) or human** — a printed instruction is not a mechanism. The host generates the
   migration (`db:generate --name plugin-<id>-<version>`). `pnpm provision cloudflare <env>` writes
   a plugin's bindings (`kv|queue|r2|workflow|durable_object|images`), crons, prefixes and vars into BOTH
-  tomls. DO migration tags `plugin-<id>-vN` are append-only. A file the new release no longer
-  ships (deleted, or moved: a move is a delete and an add) is REMOVED by `upgrade --apply` when it
-  is unchanged since install (its bytes the installed release's, as `add` wrote them, translated
-  and formatted) AND nothing in the app, as the upgrade leaves it, still imports it (a static or
-  dynamic import, a re-export, `require()`, a test's `vi.mock()`, a stylesheet's `@import`; `'.'`
-  for an `index.ts`; tracked files and untracked ones git does not ignore; a file kept this way
-  is an importer in turn, to a fixpoint); the directories it leaves empty go with it. One the app changed, or one the app's code imports, is
-  listed and left in place, never deleted. The plan shows the lists (`--json`: `removed`,
-  `removedButEdited`, `removedButImported` with each file's importers). By the same test, a file
-  the release CHANGES is replaced whole with the target's bytes when it is unchanged since install
-  (`replaced`), so an app that edited nothing upgrades with no reject even when the release's
-  bytes are not formatted as `add` leaves them. A file the app changed is **merged three ways**
-  (`git merge-file`: base the installed release's file, ours the app's, theirs the new release's,
-  both releases' in the app's names and formatted as `add` formats, line endings set aside and a
-  merged CRLF file written back as CRLF): a clean merge is written (`merged`), one already
-  holding the release's change is left (`alreadyMerged`), and a conflict keeps the app's file as
-  it is with the release's diff in `<file>.rej` (`conflicts`) — no hunk is applied to it, so none
-  lands on a look-alike block elsewhere in the file. A file the release ADDS where the app already
-  has one is merged against an empty base (a conflict unless identical, the app's kept); a binary
-  file the app changed, or a symlink, is a conflict (never written through); a file the app
-  deleted stays deleted (`deletedHere`). Only where `git merge-file` cannot run is the release's
-  diff applied as a patch. The same holds for the plugin's skills under `.claude/skills/` and
-  its notes under `docs/plugins/<id>/upgrades/` (an app records its own plugin edits in
-  `unreleased.md`): a file the app changed is never overwritten. The plan lists every file the
-  release changed once, by what the upgrade does with it, and the counts add up (`--json`:
-  `counts`). A surface recorded in both `.rocketflare.json` and the sidecar is stamped in both. The
-  audit an apply ends with is `plugin check <id>`: another plugin's failure is counted in its
-  scope line, never this command's exit status. When the declarations writer cannot run, the
-  warning lists exactly the crons, bindings and vars missing from both tomls and why it failed.
-  The anchor is never patched: it is written from the target's `rocketflare-plugin.json` and
-  formatted, as `add` writes it, merged key by key with the app's: a key the app changed or added
-  (`appOwned`, say) that the release did not change keeps the app's value; one both changed takes
-  the release's, and the plan names it (`--json`: `anchor`). A skill the release stops declaring
-  loses only the files the installed release shipped and unchanged; the app's own files in its
-  directory stay. A mirror fetches
-  the remote's branches onto its own heads (`+refs/heads/*:refs/heads/*`, set on every fetch), so
-  `--to <branch>` reads the branch where it is now, and a ref naming both a tag and a branch at
-  different commits is refused (pass `refs/tags/<x>` or `refs/heads/<x>`). `upgrade --rehearse
-  <path|url>` is a REHEARSAL: the releases are read from that repository (a local checkout with an
-  unpushed branch) through a mirror of its own, the recorded `repo` is never rewritten, and the
-  stamp's history entry carries `rehearsal: <source>`; it is never inferred.
-- **`plugin check` is an exhaustive oracle**: manifest fields, `minKit`, ledger diff, barrel lines,
-  `*.rej`, migration tag, host dependencies (present, at a range inside the declared one —
-  `add` writes the declared range, never pnpm's `^<resolved>`; `upgrade` installs what a release
-  adds or re-ranges and removes what it drops only when a plugin brought it in — the surface's
-  `addedDependencies` record, never range equality — no other plugin declares it and the host
-  holds exactly the old range — a range a peer plugin cannot use is refused), worker exports, a tenant-isolation test for tenant
-  tables (a file under `tests/api/` that makes two organisations and names the second or the
-  property; one made through a helper counts, defined in the file or in a test-support file it
-  imports from the plugin's tests tree, up to two hops), `onTenantDeleted` for DOs, table collisions, declared skills, API prefixes missing from a
-  `run_worker_first` a restore marked, and imports that resolve to nothing (an unresolved import
-  types as `any`, so every type-level check over it would pass; it needs `pnpm install` first).
-  Each finding names file, line and exact edit. Structural checks read comment-free code: worker
-  exports, `onTenantDeleted` and the isolation test are parsed with the TypeScript AST
-  (`typescript6`), so a name inside a comment or a string satisfies none of them. It runs where a finding can still be acted on: at the
-  end of `plugin add|upgrade --apply` (exit 8 when the tree it wrote fails), in the plugin's own CI
-  (`plugin-ci.yml`) and in `kit.yml` — not in an app's `pnpm gate`, because an undeclared import
-  compiles and passes the tests and only breaks at the next upgrade, where the check stops it first.
+  tomls. DO migration tags `plugin-<id>-vN` are append-only. What `add`, `upgrade` and `remove`
+  write is "Plugin packages", below. A mirror fetches the remote's branches onto its own heads
+  (`+refs/heads/*:refs/heads/*`, set on every fetch), so `--to <branch>` reads the branch where it
+  is now, and a ref naming both a tag and a branch at different commits is refused (pass
+  `refs/tags/<x>` or `refs/heads/<x>`).
+- **`plugin check` is the audit**: the manifest (present, parsing, format 1, the fields this kit
+  reads, `minKit` / `hashes` / `requires.kit` / `requires.pluginApi` refused by name, a valid
+  `"kit"` range), the package as `kit:verify` sees it (id, name, version, `private`, its exports),
+  the barrel lines, `requires`, the plugin's imports by name against the ledger (a name the kit
+  lacks fails; a deprecated one, an import outside the kit's plugin entries, a recorded `uses`
+  that differs and a kit outside the range warn), the package's own `typecheck` script
+  (`<id>:typecheck`; `--no-typecheck` skips it), role names, tool names (MCP-safe, unique across
+  core and every plugin), each tool's `egress` and the trifecta, a multipart route's body cap,
+  and table collisions between plugins. Each finding names file, line and exact edit. It runs
+  where a finding can still be acted on: at the end of `plugin add|upgrade --apply` (exit 8 when
+  the tree it wrote fails), in the plugin's own CI (`plugin-ci.yml`) and in `kit.yml` — not in an
+  app's `pnpm gate`, whose `pnpm -r typecheck` covers the plugin package as well.
 - **The shape before the split** (`packages/kit-tools/src/plugins/plugin-shape.mjs`): `plugin check` also WARNS,
   under `<id>:shape:<rule>:<file>`, about what a plugin must change before plugins become
   packages with a copied scaffold. The rules are:
@@ -3839,7 +3756,7 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   `apiPrefixes` entry no tuple mounts are scaffold) and `entry`. `add`, `upgrade` and `remove` read
   `paths` for what to copy and `scaffold.assembly` for the barrel lines, and an older kit
   ignores both keys (0.52.0's `add` and `check` were run against a manifest carrying
-  them). A tree plugin's engine server half is `index.ts` and its UI half `ui/engine.ts` (not
+  them). In a plugin copied as files, the engine server half is `index.ts` and its UI half `ui/engine.ts` (not
   `ui/index.ts`, so that `./ui` names the assembly while the two share a folder). `example-feature`
   is the sorted and assembled reference, now a plugin package (below): `api/**`, `ui/pages/**`, its
   CLI tree, `tests/{api,ui}/routes/**` and its assembly (`server.ts`, `ui.ts`) are scaffold; its
@@ -3894,7 +3811,7 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   every call, so text from a page, a document, an email or the model cannot point it somewhere
   the person never asked for.
 - **A streamed chat turn (`streamChat`)**: `streamChat(c, { promptKey, feature, message, history?,
-  system?, variables?, tools?, maxTurns?, signal?, threadId?, onFinish? })` from `@/plugins/api` is
+  system?, variables?, tools?, maxTurns?, signal?, threadId?, onFinish? })` from `@rocketflare/kit-sdk/chat` is
   a plugin route's whole answer — the kit's resolve seam, streaming tool loop, AG-UI encoder (SSE or
   protobuf), GenAI trace and `recordUsage`, with none of chat's conversation rows. `promptKey` must
   be one the plugin registered in `ServerPlugin.prompts` (`promptOwner`), and that plugin's id is
@@ -3909,7 +3826,7 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   the stream. No provider is the JSON 503 before any frame. A plugin test drives
   it with `scriptPlatformChat` from `@testkit/integration` (§9).
 - **Credentials**: a plugin stores a tenant's key with `sealSecret` / `openSecret` from
-  `@/plugins/api`. That is the kit's AES-GCM under `OAUTH_ENCRYPTION_KEY`, with a 503 when the key
+  `@rocketflare/kit-sdk/secrets`. That is the kit's AES-GCM under `OAUTH_ENCRYPTION_KEY`, with a 503 when the key
   is unset. Store the sealed value in a `*_enc` column and answer `hasCredential`.
 - **Reserved paths**: `/mcp`, `/oauth` and the OAuth `.well-known` documents belong to core's MCP
   server (§19). A plugin claiming one as a mount, an `apiPrefixes` entry or a public mount stops
@@ -3937,7 +3854,7 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   `[prefix, router, { rateLimit?, bodyLimitBytes? }]`; a path is throttled by the longest public
   prefix it falls under only.
 - **A unit route's own limit**: `rateLimit({ name, limit, window, key? })`
-  (`@rocketflare/kit-sdk/http`, re-exported by `@/plugins/api`) is middleware for one route of a
+  (`@rocketflare/kit-sdk/http`) is middleware for one route of a
   plugin or a domain, authed or public. `window` is in seconds. The bucket is
   `rl:unit:<unitId>:<name>:<key>`, the unit being the one whose mount answers (core when none), so
   it never shares a count with a kit limit (`rl:<name>:<ip>`) or another unit's. The key defaults
@@ -3977,7 +3894,7 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   `'unsafe-inline'`, `'unsafe-eval'`, `*`, `data:` or `;` fails `publicSiteIssues` and is dropped at
   runtime.
 - **The `publicSites` manifest field**: `"publicSites": { "hostsVar": "SITES_HOSTS" }` in
-  `rocketflare-plugin.json` names a var holding a comma-separated list of `host` or `host=anything`.
+  `plugin.json` names a var holding a comma-separated list of `host` or `host=anything`.
   Its presence is what makes `pnpm provision` write `run_worker_first = ["/*", "!/assets/*",
   "!/site-assets/*"]`, `not_found_handling = "none"` and one route per declared host beside the
   app's, in both tomls. A missing file under either asset prefix is a plain 404; the SPA catch-all
@@ -4024,7 +3941,7 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
 - **Page sections (`UiPlugin.sections`)**: `{ id, slot, Component, guard?, order? }[]` — a section
   one unit puts in a named slot of a page, its own or another unit's (a field copy's sales summary
   on an HR record). The host page writes `<UnitSections slot="<its id>.<name>" recordType
-  recordId />` (`@/plugins/api/ui`) where sections go and never learns who fills it; each section
+  recordId />` (`@rocketflare/kit-sdk/ui-kit`) where sections go and never learns who fills it; each section
   gets `UnitSectionProps` (the slot and the record's type and id, never the record) and renders
   behind its guard (ANDed with its unit's domain), its own `Suspense` and its own error boundary,
   ordered like Home cards. An empty slot renders nothing, so a host page with no contributor is
@@ -4075,7 +3992,7 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   same-origin page frame that one response, the opt-in `/api/files/:id` uses (§6, PDFs only). Any other type
   is refused (`false`) and `DENY` stands. Call it before any 304 early return.
 - **Upload targets (`ServerPlugin.uploadTargets`)**: `PluginUploadTarget` entries from
-  `@/plugins/api`. Each one has:
+  `@rocketflare/kit-sdk/uploads`. Each one has:
   - an `id` of `<plugin id>.<name>`;
   - `maxBytes`, at most 5 GiB (one PUT);
   - optional `contentTypes` (others 415) and a zod `fields` schema (without one, any field is a 400);
@@ -4106,11 +4023,11 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   sees. `pnpm plugin check` warns when a plugin's server source reads `parseBody()` or `formData()`
   and the plugin declares no `uploadTargets`, `uploadPaths`, `uploadLimits` or public-mount
   `bodyLimitBytes` (a warning, because a small text-only form is fine at 1 MB). The client for
-  such a route is the deprecated `api.postForm(url, formData, { schema })` from `@/plugins/api/ui`
+  such a route is the deprecated `api.postForm(url, formData, { schema })` from `@rocketflare/kit-sdk/ui-kit`
   (`api.upload(url, formData)`, the 0.45 call, is a deprecated overload of it), and `postForm(path,
   form, { schema })` on the CLI's `ApiClient`: the same cookie or API key, CSRF marker and error
   envelope as every other call. They stay until a release that only removes deprecated API.
-- **Destinations (`useNavigationEntries()`)**, from `@/plugins/api/ui`: every place the reader may
+- **Destinations (`useNavigationEntries()`)**, from `@rocketflare/kit-sdk/ui-kit`: every place the reader may
   open as one flat list of `{ id, label, to, group, icon?, keywords?, source }` — the side nav as
   `SideNav` composes it (`composeNav` over the app's nav, `ui/nav.ts`, and every unit's `nav`), the
   `/settings?tab=` tabs (the core list in `pages/settings/tabs.ts`, which `SettingsLayout` renders,
@@ -4122,15 +4039,13 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   command palette searches; `navigationEntries(plugins, checks)` is the pure half.
 - **UI registries (`UiPlugin.extensions`)**: the browser twin of `ServerPlugin.extensions` — plain
   data under a key the OWNING plugin names (`global-search.commands`), read with the hooks `useUiExtensions(key)`
-  (and `useUiExtensionSources(key)` for the error message) from `@rocketflare/kit-sdk/ui-kit` (or
-  `@/plugins/api/ui`) and narrowed by that owner's schema; the plain `uiExtensions(key)` /
-  `uiExtensionSources(key)` are the app's, deprecated. It ships in the main bundle with the UI entry, so data only.
-- **`listAgents(ctx)`** from `@rocketflare/kit-sdk/ai` (the app's deprecated `listAgents()` on
-  `@/plugins/api` answers the same): every registered agent (the kit's and each plugin's) as
+  (and `useUiExtensionSources(key)` for the error message) from `@rocketflare/kit-sdk/ui-kit`
+  and narrowed by that owner's schema. It ships in the main bundle with the UI entry, so data only.
+- **`listAgents(ctx)`** from `@rocketflare/kit-sdk/ai`: every registered agent (the kit's and each plugin's) as
   `{ key, title, description }` — the catalogue `GET /api/agents` serves, for a plugin that lists
   or searches agents. Loaded at call time, off the API's load path; the caller applies the guard
   (`read AgentRun`).
-- **`resolveOwnerTenant(db, config, ownerSlug?)`** from `@/plugins/api` finds the tenant that owns a
+- **`resolveOwnerTenant(db, config, ownerSlug?)`** from `@rocketflare/kit-sdk/identity` finds the tenant that owns a
   public surface: `getSingleTenant` under `single`, by slug under `multi`. It returns null for a
   missing slug under `multi`, an unknown slug, and any tenant whose `status` is not `active`. This
   and the plugin's config parser are the only places a plugin should branch on `TENANCY_MODE`.
@@ -4205,7 +4120,7 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   address to the Worker is a per-zone dashboard step. `plugins.test.ts` refuses two plugins
   claiming one local part.
 - **A callback completing a signed flow**: `verifyState` proves who minted the state and when, not
-  that they still may. `memberCan(ctx, { tenantId, userId }, action, subject)` from `@/plugins/api`
+  that they still may. `memberCan(ctx, { tenantId, userId }, action, subject)` from `@rocketflare/kit-sdk/public`
   re-reads the membership, role, account block and tenant status now; a public callback calls it
   right after `verifyState`, with the action and subject the start route guarded.
 - **Background feature checks (D34)**: `JobCtx`, `CronCtx`, `PublicCtx` and `EmailCtx` carry
@@ -4294,7 +4209,7 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   skipped). `fuseByRank` / `anyTermTsquery` / `candidatePoolSize` are exported for a plugin's own
   corpus. **Never put tenant data in a platform document**: every organisation can read it.
 - **Knowledge entity types** (D43, §9): `ServerPlugin.knowledgeEntityTypes` is a list of
-  `EntityTypeRegistration`s (`@/plugins/api`) whose rows extraction may attach facts to — a FIELD
+  `EntityTypeRegistration`s (`@rocketflare/kit-sdk/knowledge`) whose rows extraction may attach facts to — a FIELD
   on the plugin contract, not a barrel, so the seam is still six barrel lines. Each `type` is
   `<plugin id>.<name>` (a domain's the same, under its id; a bare name is refused); `table` is
   optional and, when given, one of the plugin's own tables with `labelColumn` for the kit's
@@ -4367,7 +4282,7 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
 | 4 | A plugin is recorded as a `kind: 'plugin'` surface; `readManifest()` is the one kit-vs-app predicate |
 | 5 | Compatibility is proved in CI from both ends (`kit.yml` with `defaultPlugins` + `ci-plugins.json` installed; `plugin-ci.yml`; `kit:release` refusal); the plugin matrix proves every plugin's latest release on each kit tag, reporting through the run alone |
 | 5b | *(reversed)* a `PLUGIN_API` integer beside `requires.kit` |
-| 5c | Compatibility is observed: derived `uses` against the emitted ledger, plus a `minKit` floor |
+| 5c | Compatibility is observed: derived `uses` against the ledger by name, plus a `"kit"` range; neither refuses |
 | 6 | Cubes/fact tables/dashboards are plugin-owned registries via `extensions`, narrowed by the owner |
 | 7 | Analytics extracted with no compatibility path (tables become `analytics_*`) |
 | 8 | Pages are `lazy()`, proved by a source-level test |
@@ -4377,7 +4292,7 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
 | 12 | Provisioning writes plugin bindings into both tomls (`kv`/`queue`/`r2` created; `workflow`/`durable_object`/`images` declared) |
 | 13 | Every manifest has a required `repo` |
 | 14 | The inbound surface is injected context (the `*Ctx` family), not imported symbols |
-| 15 | What cannot be injected is a declared entry (`@/db/schema/kit`, split UI kit, `@testkit/*`) |
+| 15 | What cannot be injected is a declared entry (kit-sdk's `schema-symbols`, the split UI kit, `@testkit/*`) |
 | 16 | A printed instruction is not a mechanism — hence the worker-exports barrel |
 | 17 | DO migration tags are append-only and host-owned |
 | 18 | Out-of-Postgres tenant state is purged via `onTenantDeleted` over derived DO names |
@@ -4410,8 +4325,8 @@ emit is not transactional with the caller's write (emit after the row is stored,
 it); a binding has no `where`; there is no event log UI and no replay of a pruned event;
 subscribers run in queue order, with no ordering guarantee between events.
 
-**Plugin packages.** A release whose plugin folder holds `plugin.json` beside `package.json` (and
-no `rocketflare-plugin.json`) is a package plugin, handled by
+**Plugin packages.** A release whose plugin folder holds `plugin.json` beside `package.json` is a
+package plugin, handled by
 `packages/kit-tools/src/plugins/package/plugin-package.mjs` through the same `pnpm plugin` commands.
 `add` fetches the folder into the mirror (`.upgrade/plugins/`), checks it against its own
 `release.json` (every file hashes; nothing extra but `docs/upgrades/`; no path that escapes, is a
@@ -4420,8 +4335,9 @@ plugin's own places (its scaffold only under `apps/web/src/plugins/<id>/`,
 `apps/web/tests/plugins/<id>/` and `apps/cli/src/plugins/<id>/`; its package name
 `@<scope>/plugin-<id>`, equal to its `release.json`'s and no name the workspace or the app's
 dependencies already have; its `scaffold.assembly` files plain paths it ships there; `plugin.json`
-format 1 and no control character in any string), checks the API table against what its code
-imports as well as what its `uses` declares, and plans every write before the first: the
+format 1 and no control character in any string), reads what its code imports as well as what
+its `uses` declares against this kit's ledger and its `"kit"` range (warnings, never a
+refusal), and plans every write before the first: the
 package byte for byte at `packages/plugin-<id>/`, its `scaffold/` translated and formatted into the
 app (a path the app holds with other bytes refuses, exit 7), one barrel line per subpath it exports
 or file `scaffold.assembly` names (`@rocketflare/plugin-<id>/server`, `…/contracts`, `…/schema`,
@@ -4452,11 +4368,11 @@ tree path; lists it in `package.json` `dependencies` (`workspace:*`) and in `req
 its `src/registry.test-d.ts` registers that plugin's unit and tables before its own, since its
 typecheck compiles the other package from source. `plugin convert` writes all three when the other
 plugin was converted first.
-`plugin export <dir> [--check]` writes a package's `uses`/`hashes` and `release.json`.
-**The app's own tree plugin** (its surface recorded `appOwned`, or with no `source.repo`, or `.`, or
-one of the checkout's own remotes): `upgrade` says it is the app's own, that there is nothing to
-upgrade it from, and the two ways on (edit it in place; `pnpm plugin convert <id>`), exit 0;
-`list` shows its source as "this app's own"; `remove` says only git history keeps it after.
+`plugin export <dir> [--check]` writes a package's `uses` and `release.json` (a `minKit` floor
+becomes a `"kit"` range; recorded `hashes` are dropped).
+**The app's own plugin package** (its surface recorded `appOwned`, or `source.repo` `.`):
+`upgrade` says it is the app's own and there is nothing to upgrade it from (edit it in place),
+exit 0; `list` shows its source as "this app's own".
 **`plugin check <id>`** shows that plugin's findings and exits on them alone: every plugin is still
 read, so a collision with another (a table, an event, a tool) is in scope for both, and a closing
 line counts what the other plugins have (`pnpm plugin check` shows it). With no id, every finding.
@@ -4479,12 +4395,11 @@ name and translates the scaffold; `pnpm examples remove` (or `plugin remove exam
 the package, the scaffold and the barrel lines out together.
 
 A plugin stays installed from a release while any of its release manifest, its lock row or a surface recording
-it as installed from a release remains. **Package known gaps:** a plugin copied as files is not
-upgraded to its package major in one step (refused: the refusal lists the tree's files the app
-changed since its release, each diff under `.upgrade/plugins/<id>/to-package/` and its home in the
-package, and whether the package's tables are the tree's, then the steps: remove, add,
-`db:generate`); `--local`, `--rehearse`,
-`--continue` and `coreEdits` are refused for a package; a lockstep tag is
+it as installed from a release remains. **Package known gaps:** a plugin copied as files is
+refused by every command but `convert`, and is not upgraded to its package major in one step;
+`--local`, `--rehearse`, `--continue` and `coreEdits` are refused for a package (`pnpm plugin
+--help` still lists the first three); a host still carrying `coreEdits` lines an older plugin
+release wrote keeps them (nothing reverts them any more: remove them by hand); a lockstep tag is
 read only when it holds `rocketflare-plugin.json` (a package plugin is tagged `<id>-vX.Y.Z`); the
 scaffold is never merged (a changed file gets the release's diff); releases are not signed; the
 kit repository has no lock, so a package added there gets no lock row.
@@ -4492,16 +4407,16 @@ kit repository has no lock, so a package added there gets no lock row.
 **Known gaps:** no sandbox, review or signing; no rename migrations (expand/contract only); no
 cross-plugin FK tooling or `many()` onto core tables; `grants` is additive by convention only;
 provisioning never deletes resources and never creates an Email Routing rule; `d1`/`vectorize`/`analytics_engine` bindings are refused;
-the ledger judges only ledgered entries, ignores namespace imports, truncates types over 300
-chars, and `uses` is only as fresh as the last export (`check` re-derives it and reports the
-difference); a changed hash only warns until a release can declare a change compatible; a copy
-has no plugin ledger, so it compares names only (and warns about no deprecated form); a ref resolves by name (a name two entries export
-resolves to the nearer); a type a composer merges (`@rocketflare/shared/ai/agents`) has no hash;
-table collisions are caught by `check`, not
-refused at `add`; the isolation check proves a test exists, not that it is right; no database-free
+compatibility is by name only (a changed signature is the plugin's typecheck to find, in `check` after the
+install), the ledger ignores namespace imports, and `uses` is only as fresh as the last export
+(`check` re-derives it and reports the difference); table collisions are caught by `check`, not
+refused at `add`; `check` no longer looks, for a plugin package, for a tenant-isolation test, an
+`onTenantDeleted` hook beside a Durable Object, its declared skills and hooks, its worker
+exports, a migration tag for its tables or its declared host dependencies (the checks of the
+shape before 1.0, not yet carried over); no database-free
 test of data-touching handlers; one DO per row is unpurgeable (purge-intent ledger not built);
-`plugin-ci.yml` input changes reach callers only via `main`, and nothing tests versions between
-floor and ceiling; the plugin matrix proves only each plugin's newest release (never an older one,
+`plugin-ci.yml` input changes reach callers only via `main`, and nothing tests the kit releases
+between the oldest and newest a range admits; the plugin matrix proves only each plugin's newest release (never an older one,
 never an app's own code), reads only the public plugins repository (the commercial one runs its
 own), is not yet called by a plugin release, and alerts nobody beyond a red run and its summary. `addedDependencies` starts after 0.17.1: a plugin installed by 0.17.1 or earlier has its
 older packages kept, never removed, when a release drops them, and a package a plugin added that
@@ -4510,14 +4425,11 @@ the kit later starts declaring too is still the plugin's to remove. Public mount
 on the client IP — a sender behind a shared egress shares one bucket; `verifyState` has no replay ledger — a token is reusable until it
 expires, so a plugin whose callback must run once records that itself; an ingested document's
 upsert reads the previous row before writing, so two racing re-ingests of a FILE may leave one
-replaced original behind in R2; a plugin skill edited in place is merged with the next
-`plugin upgrade`'s change, and a conflict leaves a `*.rej` to resolve by hand (a skill of your own
-never conflicts), and `check` validates a skill's name and
-description, not what it says — a stale command in a SKILL.md is caught only by reading it.
+replaced original behind in R2; nothing validates what a plugin skill says — a stale command in a SKILL.md is caught only by reading it.
 The catalogue reads only the two published repositories (a third-party plugin is installed by URL
 and listed nowhere; `PLUGIN_CATALOGUES` replaces the list but does not extend it), describes a
 plugin from its README until manifests carry a `description`, lists only each repository's newest
-tag (not what a given `minKit` can install), and judges commercial access by whether git can read
+tag (not what a given `"kit"` range can install), and judges commercial access by whether git can read
 the repository, not by any licence record.
 `startAgentRun`'s `idempotencyKey` is forever per (tenant, agent, key) — there is no expiry, so a
 plugin that wants to re-run the same work later must vary the key. `RequestCtx.startAgentRun` has
@@ -4798,7 +4710,7 @@ entry before its barrel) fails there with the list and position named (`UnitList
 domain is simpler than a plugin: no
 manifest, no barrel line, no `pnpm plugin`; it is written in place and listed by hand.
 
-- **Layout**: `apps/web/src/<id>/` — `index.ts` (`defineDomain` from `@/plugins/api`), `server/`,
+- **Layout**: `apps/web/src/<id>/` — `index.ts` (`defineDomain` from `@rocketflare/kit-sdk/domain`), `server/`,
   `ui/` (`defineDomainUi`; Tailwind scans it and Vite hot-reloads it by a glob over
   `src/*/ui/`, so neither `index.css` nor `vite.config.ts` is edited per domain), `db/schema.ts`,
   and at most one `public.ts`; contracts in
@@ -4896,11 +4808,14 @@ manifest, no barrel line, no `pnpm plugin`; it is written in place and listed by
   one new in the release. An example reaches a fresh app only.
 
 **Adopting an app-owned plugin as a domain.** A copy made before domains existed may hold its own
-processes as in-tree plugins. They keep working as plugins, and each one is already a unit. Move one
+processes as plugins of its own. They keep working as plugins, and each one is already a unit. Move one
 only when it holds this app's own concepts, no other app installs it, and no other repository
 imports its entries. It is a recipe, not a command, and it keeps the id and every table name, so
 there is no migration and no data change. It was rehearsed on the kit's own `example-feature`, whose
-example SSO slots are the "before you start" case below.
+example SSO slots are the "before you start" case below. The steps name a plugin's three trees as
+it held them before 1.0; for a plugin package, the engine is `packages/plugin-<id>/src/` (its
+server, `contracts/` and `schema/`) and the scaffold sits at the app paths: copy each into the
+same domain place, and its imports of the package's own subpaths become relative.
 
 **Before you start.** A domain cannot fill `loginMethods`, `ssoPolicy`, `publicSites` or
 `apiPrefixes` (nor the deprecated `agentTools`, `uploadPaths`, `uploadLimits`). A plugin that does
@@ -4926,18 +4841,18 @@ names it in `requires.plugins`, moves with it or first. Start from a clean branc
    - `@rocketflare/shared/plugins/<id>/…` → `@rocketflare/shared/<id>/…`, everywhere;
    - in the shared tree, one `../` fewer to a kit module (`../../pagination` → `../pagination`)
      and `../types` → `../plugins/types`;
-   - in a table file, one `../` fewer to `db/schema/kit` (`../../../../db/schema/kit` →
-     `../../../db/schema/kit`); it stays relative, because drizzle-kit resolves no alias;
+   - a table file imports the kit's tables and helpers from `@rocketflare/kit-sdk/schema-symbols`;
    - in the shared tree, a sibling plugin's contracts move one level down: `../<other>/index` →
      `../plugins/<other>/index`;
-   - in the CLI tree, `../api` → `../plugins/api`;
+   - the CLI tree imports `@rocketflare/kit-cli/plugins/api`, as before;
    - in the moved tests, `../../<file>` → `../../../src/<id>/<file>`;
    - in any other unit, `@/plugins/<id>` → `@/<id>/public`: move what those callers used out of
      the old published entry into one `apps/web/src/<id>/public.ts` (types, zod contracts and
      functions that take the caller's context, never module state).
 4. **Declare it.** The server entry's object `satisfies ServerPlugin<typeof shared>` becomes
-   `defineDomain({ id: shared.id, shared, …the same slots })` from `@/plugins/api`; the UI entry's
-   becomes `defineDomainUi({ id: shared.id, shared, … })` from `@/plugins/api/ui-wiring`. The
+   `defineDomain({ id: shared.id, shared, …the same slots })` from `@rocketflare/kit-sdk/domain`;
+   the UI entry's becomes `defineDomainUi({ id: shared.id, shared, … })` from
+   `@rocketflare/kit-sdk/ui-wiring`. The
    shared and CLI entries keep their shapes (`SharedDomain` is `SharedPlugin`). Then:
    - **tables**: the plugin's tables already start with the id's first segment and `_`, which is
      also a domain's default, so declare nothing. Add `tablePrefix` only when they do not. When
@@ -4961,7 +4876,7 @@ What the checks say when a step is missed:
 
 | Missed | Who says it | What it says |
 |---|---|---|
-| step 2 (trees moved, plugin not removed) | `pnpm plugin check` | `apps/web/src/plugins/<id>/plugin.json is missing, and the surface says '<id>' is installed` |
+| step 2 (trees moved, plugin not removed) | `pnpm plugin check` | `<manifest> is missing, and the surface says '<id>' is installed` |
 | an identity slot left in `defineDomain` | `pnpm typecheck` | TS2353 `'loginMethods' does not exist in type 'DomainDefinition<…>'` |
 | two units in one table namespace | boundary check | `defines the table <t>, inside the domain '<d>'s namespace ('<p>_') — give '<d>' an exact tables: [...] list` |
 | `dependsOn` | boundary check | `imports '@/<d>/public' from the domain '<d>', which its dependsOn does not list` |
@@ -5001,11 +4916,7 @@ is generated with the kit's (`pnpm db:generate`), so removing a domain leaves a 
 write by hand. Three shell readers still take `serverUnits` from the barrel rather than a list
 they are handed: the agent registry (`AGENTS`, read once and memoised — the agent-key enum is
 frozen at import, so a fixture spliced in later is not seen there), and the plugin-only login
-methods and SSO policy (`/auth/methods`, `units/sso.ts` — slots a kit unit cannot declare). The
-peer extension points' deprecated zero-context forms (`plugins/api/peers.ts`; their forms,
-`extensions(ctx, key)`, read `ctx.units`) read the assembled app (`units/app-units.ts`), as
-`@/plugins/api` does: neither server-side plugin entry loads the barrel, so a plugin's test may
-import the plugin's own entry first. A test has the app loaded for it: before each file's imports
+methods and SSO policy (`/auth/methods`, `units/sso.ts` — slots a kit unit cannot declare). A test has the app loaded for it: before each file's imports
 in the shared-registry projects (`tests/shared-setup.ts`), after them in an isolated project when
 the file imported the plugin API (`tests/test-app.ts`).
 
@@ -5033,8 +4944,8 @@ conformance suite per contract proves the kit's parts keep their rules.** The gu
 - **The actor** (§5): one `Actor`, a `person`, a unit's `system` actor or the `public`. The kit
   builds every one; code reads it as `auth.actor` or `ctx.actor` and passes it to the `…As` forms
   (`recordActivityAs`). A queued job carries its enqueuer's stamp and is refused if they have lost
-  access; one with no stamp runs as its unit's system actor. `actor` is optional on the published
-  context types until the plugin majors, then required.
+  access; one with no stamp runs as its unit's system actor. `actor` is required on every
+  published context type.
 - **One host** (§20): a kit function reading the units and the contracts takes one
   `HostSlice<K>`; a route passes `hostOf(c)`.
 - **Conformance.** 39 contracts, each with a suite in `@testkit/conformance/*` declared by

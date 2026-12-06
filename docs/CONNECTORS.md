@@ -110,7 +110,7 @@ colleague's email. So:
 
 ## 4. Package shape
 
-- **Kit seams (phase 0).** Four small additions to `@/plugins/api` (the plan's appendix is the
+- **Kit seams (phase 0).** Four small additions to the plugin API, now `@rocketflare/kit-sdk` (the plan's appendix is the
   contract):
   1. `ServerPlugin.publicMounts` under `/api/hooks/<plugin id>`, mounted with no `authMiddleware`,
      with a `publicCtx(c)` adapter. This is for consent callbacks and webhooks. It sits under `/api`,

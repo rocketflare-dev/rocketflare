@@ -54,7 +54,7 @@ It is set in two layers:
   span store; scripts via `getScriptDatabase`). `Database` is `PgDatabase<PgQueryResultHKT, typeof
   schema>`, so a raw `execute()` is `unknown` and the old `tx as unknown as Database` casts are gone.
   The neon handle is neon-http with its `transaction` delegated to a lazily created `Pool` (max 1)
-  that `close()` ends. `rows()` / `affected()` read either result shape; `@/plugins/api` exports
+  that `close()` ends. `rows()` / `affected()` read either result shape; `@rocketflare/kit-sdk/db` exports
   them to plugins. The file is the driver SEAM (`packages/kit-core/src/db/README.md`): it also parses raw
   arrays under postgres.js with Neon's own parsers (`ARRAY_PARSERS`) and reads a driver error's
   SQLSTATE through the cause chain (`pgErrorCode()`, `isUniqueViolation()`).

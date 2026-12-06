@@ -17,8 +17,8 @@ Every module the kit exports from sits in one of three tiers.
 | **private** | only the module's own part of the kit | nothing |
 
 A plugin and a domain are held to a narrower list than "public": the declared plugin entries
-(`@/plugins/api` and its siblings, `@/db/schema/kit`, `@rocketflare/shared/*`, the CLI's plugin
-entries and `@testkit/*`), listed in `docs/plugin-api.md`.
+(`@rocketflare/kit-sdk/*`, `@rocketflare/kit-contracts/plugins/api`, the CLI's plugin entries
+and `@testkit/*`), listed in `docs/plugin-api.md`.
 
 **What happens when you import past what you may**:
 
@@ -48,7 +48,7 @@ with every change, so it is never stale.
 | MCP | 38 | 34 |
 | the Cloudflare platform (`packages/kit-platform-cloudflare/src`) | 27 | 20 |
 | UI (`apps/web/src/ui`) | 650 | 566 |
-| the plugin API (`@/plugins/api` and siblings) | 390 | 391 |
+| the plugin API (then `@/plugins/api` and siblings, now `@rocketflare/kit-sdk`) | 390 | 391 |
 | CLI (`apps/cli/src`) | 136 | 111 |
 | tools (`packages/kit-tools`) | 9 | 6 |
 | test kit (`packages/kit-testkit`, `@testkit/*`) | 220 | 218 |
@@ -90,54 +90,55 @@ The ledger starts with 1.0.0. Releases before it carry no table and promise noth
 
 | Name | Use instead |
 |---|---|
-| `roleLabel` (`@rocketflare/shared/tenants`) | `roleLabelIn` |
-| `recordActivity` | `recordActivityAs` |
-| `isAdminLevel` | `seesAllRows`, or `ctx.can(…)` for a power |
-| `dispatchScheduled` (`@testkit/integration`) | `runCron` |
-| `MAX_PLUGIN_UPLOAD_LIMIT_BYTES` | none: it goes with `uploadLimits`; declare an upload target |
 | `ServerPlugin.agentTools` | `tools` |
 | `ServerPlugin.uploadPaths`, `.uploadLimits` | `uploadTargets` |
 | the CLI's `ApiClient.postForm` | `upload` |
 | the UI client's `api.postForm` and its `upload` overload | `api.upload` |
 | `showSuccessToast`, `successMessage` on a UI request | none: the kit shows errors only |
 | `bucket` on a confirmed upload | `storage` |
-| `actor` being optional on every context, and `contracts`, `platform`, `units` being optional on `AgentToolContext` | none: each becomes required with the plugin majors (every context the kit builds already carries them) |
 
-### What a plugin's `uses` and `hashes` mean
+**Removed before 1.0.0**, each deprecated in a 0.x release:
 
-`pnpm plugin export` writes three things into a plugin's manifest. `uses` names every kit export
-the plugin imports, entry by entry, derived from its source. `hashes` records the signature hash
-of each one, and of every type it reaches, from the kit's **API table**. `hashesFrom` is the kit
-release that table belongs to.
+| Name | Use instead |
+|---|---|
+| `roleLabel` (`@rocketflare/kit-contracts/org/tenants`) | `roleLabelIn` |
+| `recordActivity` | `recordActivityAs` |
+| `isAdminLevel` | `seesAllRows`, or `ctx.can(…)` for a power |
+| `dispatchScheduled` (`@testkit/integration`) | `runCron` |
+| `MAX_PLUGIN_UPLOAD_LIMIT_BYTES` | none: declare an upload target |
 
-The API table is `packages/kit-tools/api.json`. Every app has it, because it ships in the
-`kit-tools` package and an upgrade replaces it. It lists every member a plugin may import:
-the plugin entries (`@/plugins/api`, `@/db/schema/kit`, `@testkit/*`, the CLI's `../api`) and the
-public entries of `kit-sdk`, `kit-contracts`, `kit-testkit` and the CLI's plugin API. Each member
-has a signature hash, the members it names (`refs`), and a state. The state is current,
-deprecated (with what to use instead and the release that deprecated it), or removed (`"in X,
-use Y"`). `pnpm plugin check`, `add`, `upgrade` and `list` compare a plugin with it, in your app
-as in the kit:
+`actor` on every context, and `contracts`, `platform` and `units` on `AgentToolContext`, are
+required: every context the kit builds carries them, and one a test assembles by hand must too.
+
+### What a plugin's `kit` and `uses` mean
+
+A plugin's `plugin.json` carries two compatibility keys. `kit` is a semver range of the kit
+releases it supports (`">=1.0.0 <2"`), written by its author. `uses` names every kit export the
+plugin imports, entry by entry, derived from its source by `pnpm plugin export`.
+
+`pnpm plugin check`, `add`, `upgrade` and `list` read both against this kit, in your app as in
+the kit. They compare each name in `uses` with the kit's ledger (`docs/ledger/<package>.json`,
+one row per export of every kit package, shipped in every app):
 
 | What the comparison finds | `plugin add` / `upgrade` | `plugin check` |
 |---|---|---|
-| A member the kit removed, or one it does not have | refused, naming the member, the plugin file that imports it, and the way on (a newer plugin, or a newer kit when the plugin was exported against one). No flag installs it | fails |
-| A member whose own signature hash differs | refused unless you re-run with the `--accept-changed=<entry>#<name>` the refusal prints, because the release notes call the change compatible | warns |
-| A member whose hash matches, while a type it reaches changed | warns, naming the type | warns |
-| A deprecated member | warns, with its replacement | warns |
-| A hash the plugin did not record, or a reached type the table no longer has | warns | warns |
+| This kit outside the plugin's `kit` range | warns | warns |
+| A name the kit does not have | warns, naming the member and its replacement import when it moved | fails |
+| A deprecated name | warns, with its replacement | warns |
+| An import outside the kit's plugin entries | — | warns |
 
-Where a used member's type changes in a way that breaks your code, `pnpm gate`'s typecheck fails
-too. That is why `plugin check` is not a gate step of its own.
+Nothing here refuses an install. Where a used member's type changes in a way that breaks your
+code, `pnpm gate`'s typecheck fails: that is the proof, and why `plugin check` is not a gate step
+of its own. `pnpm kit:upgrade` lists each installed plugin the target release breaks (a name it
+removed, or a version outside the range) as an item of its report, and writes nothing to it.
 
-A plugin with no `hashes` is compared by name only, as before 1.0. Its plan and `plugin check`
-print one line telling its author to record them with `pnpm plugin export <id>`. `pnpm plugin
-list` shows each plugin's fit: `api fits`, `api: 1 removed, 2 changed`, or `api by name`.
+A plugin exported before 1.0 carries a `minKit` floor and `hashes`; `pnpm plugin export` turns the
+floor into a range and drops the hashes, and `plugin check` refuses both by name until then.
 
 ## 2. The actor
 
 Every piece of work in the kit acts for somebody, and that somebody is one type, `Actor` (import
-the type from `@/plugins/api`). It has three kinds:
+the type from `@rocketflare/kit-sdk/types`). It has three kinds:
 
 | Kind | What it is | Its fields |
 |---|---|---|
@@ -159,8 +160,7 @@ you:
 `auth`, which carries the actor and the ability. The forms that take one end in `As`:
 `recordActivityAs(db, input, actor)` writes an activity row stamped with who did it (the record's
 `actor_kind`, `actor_unit` and `actor_via` columns); `inviteMemberAs(deps, input)` and the other
-`…As` services check `deps.auth`'s ability, then act as it. The older forms that take no actor are
-deprecated: `recordActivity` writes the row with the three actor columns empty.
+`…As` services check `deps.auth`'s ability, then act as it.
 
 **A job remembers who enqueued it.** When a request, a job, a cron task or a run enqueues a job,
 the envelope is stamped with its actor; nobody can stamp another's. When the job runs:
@@ -257,15 +257,9 @@ longer match it either.
 - **The upgrader does not scan your app** for the changed or deprecated exports it calls. Its
   report's "Export changes" lists what the release added, removed or changed per package; read it,
   and the release's exports table, against your imports.
-- **A changed hash is not read against the release notes.** `plugin add` refuses a member whose
-  own signature changed and leaves the call to you (`--accept-changed=<entry>#<name>`, naming each
-  member you accept); it cannot read whether
-  the notes called the change compatible. A change only in a type the member reaches warns:
-  refusing those would refuse almost every plugin at every release.
-- **Some members are compared by name only.** A member the app composes in its own files (such as
-  the agent list schemas) has no hash in the table, nor do the 20 or so kit types a member reaches
-  that the ledger does not hash. A plugin exported before 1.0 records no hashes at all.
-- **The table starts with 1.0.0.** A release before it ships none, so a plugin cannot be compared
+- **Compatibility is by name.** `plugin check` finds a name the kit removed, never one whose
+  signature changed: the gate's typecheck is what catches that.
+- **The ledger starts with 1.0.0.** A release before it ships none, so a plugin cannot be compared
   with one, and `removed` lists only what was taken away from 1.0.0 on.
 - **A compatible change is declared, not proved.** The kit does not check that the new signature
   accepts every old caller.

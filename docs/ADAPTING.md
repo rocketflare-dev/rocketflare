@@ -105,7 +105,7 @@ or nothing resolves.
 | brand colour variables | `apps/web/src/shared/theme-tokens.css` + the two `[data-theme]` blocks of `apps/web/src/ui/theme.css` (every hued colour is `oklch(L C 35)`, the kit's ember; the header of `theme.css` lists the tokens). The kit's stylesheet, `packages/kit-ui/src/styles/kit.css`, holds no colour and is never edited to rebrand; a rule of your own goes at the end of `apps/web/src/ui/index.css` | your palette — `docs/design/brand.css` + `pnpm design:docs --apply-brand`, then `pnpm web test:ui` (contrast gate) | `--colour <#hex\|hue>` turns every `oklch()` literal to that hue, keeping lightness and chroma, and sets `<meta name="theme-color">`; the flare and the state colours keep their hue; an exact primary is brand.css's — reported as (e) |
 | the logo | `[vars] APP_LOGO_URL` / `APP_FAVICON_URL` in both tomls (an `https://` URL, or a path under `apps/web/src/ui/public/` such as `/brand/logo.svg`); unset, the bundled mark shows (`apps/web/src/ui/brand/BrandMark.tsx`, the app's own file the kit's `LogoMark` draws; `public/logo.svg`, `public/favicon.svg`). A configured logo that needs rounding, a ring, padding or a per-theme filter takes a `[data-brand-logo] { … }` rule in `apps/web/src/shared/theme-tokens.css` | your mark, as configuration | not touched — reported as (f) |
 | sign-in panel | `[vars] LOGIN_PANEL_ART` (`rocket\|type\|none`) and `APP_TAGLINE` in both tomls; the fallbacks are the app's, in `apps/web/src/ui/brand/index.ts` (`loginPanelArt`) and `apps/web/src/brand.ts` (`tagline`); `apps/web/src/ui/brand/LoginArt.tsx` is the drawing, coloured by the `.login-art` rules at the end of `apps/web/src/ui/index.css` | your imagery, `LOGIN_PANEL_ART = "type"`, or `"none"` (no panel) when the app has no artwork of its own; the tagline in your words; a frame of your own for every page outside the shell is `AuthFrame` on `brand` in `apps/web/src/ui/brand/index.ts` (never an edit to the nine pages) | `APP_TAGLINE` and `src/brand.ts`'s `tagline` are set from `docs/design/design.json` `app.tagline` when there is one; the drawing is not touched (it recolours from the tokens) — reported with (f) |
-| `EMBEDDING_DIM` (1024) | `packages/shared/src/ai/config.ts` (imported by `packages/kit-ai/src/knowledge/tables/chunks.ts` and the `openai*` embeddings adapter) — only if you will NOT use the default `@cf/baai/bge-m3`; see §3 "Changing the embedding model or dimension" | before the first migration, never after | not touched — the decision is flagged in (b) |
+| `EMBEDDING_DIM` (1024) | `packages/kit-contracts/src/ai/config.ts` (imported by `packages/kit-ai/src/knowledge/tables/chunks.ts` and the `openai*` embeddings adapter) — only if you will NOT use the default `@cf/baai/bge-m3`; see §3 "Changing the embedding model or dimension" | before the first migration, never after | not touched — the decision is flagged in (b) |
 
 Then, from the root: `pnpm install && pnpm gate`. The
 parity test will tell you if the two tomls drifted during the rename, and the gate's first step,
@@ -209,7 +209,7 @@ What stays by hand:
 
 - **A domain holds this app's own concepts and logic** — its orders, its expenses, its leave
   requests, the rules for moving them. It is written in place: `apps/web/src/<id>/` (`index.ts` with
-  `defineDomain` from `@/plugins/api`, `server/`, `ui/`, `db/schema.ts`, at most one `public.ts`),
+  `defineDomain` from `@rocketflare/kit-sdk/domain`, `server/`, `ui/`, `db/schema.ts`, at most one `public.ts`),
   its contracts in `packages/shared/src/<id>/index.ts`, optional commands in `apps/cli/src/<id>/`,
   tests in `apps/web/tests/<id>/`, and one hand-written line in each of the five app lists
   (`apps/web/src/app.ts`, `app-ui.ts`, `app-schema.ts`, `packages/shared/src/app.ts`,
@@ -283,8 +283,8 @@ for you to settle). A kit bug is worth reporting upstream.
 Written into the app's scaffold rather than a domain (only where no domain fits), the loop is:
 
 1. **Contract** — `packages/shared/src/<feature>.ts`: zod schemas for the resource, its
-   create/update bodies, and list query (`paginationQuerySchema`). Export types with `z.infer`;
-   re-export from `packages/shared/src/index.ts`. Consumers import `@rocketflare/shared/<feature>`.
+   create/update bodies, and list query (`paginationQuerySchema`). Export types with `z.infer`.
+   Consumers import `@rocketflare/shared/<feature>` (the package has no barrel).
 2. **Schema** — the app's table file (a domain's `db/schema.ts`, re-exported by `app-schema.ts`): `id`, `...tenantRef()`, columns,
    `...timestamps()`, `tenantIsolation('<table>')` in `extraConfig`; export from `schema/index.ts`;
    `pnpm db:generate`; read the SQL; `pnpm db:migrate`.
@@ -331,7 +331,7 @@ cron, route prefix or `[vars]` key it declares in `plugin.json` is written into 
 Long-running work inside a feature: enqueue on `JOBS_QUEUE` (< 30 s) or create a Workflow
 instance; never run it in the route.
 
-**Correcting model prices** (D18). `packages/shared/src/ai/pricing.ts` is the only place rates
+**Correcting model prices** (D18). `packages/kit-contracts/src/ai/pricing.ts` is the only place rates
 live: edit `MODEL_PRICES` (USD per million tokens; keys are model-id prefixes, longest match wins),
 bump `PRICES_UPDATED`, done — new rows price from it at write time, older rows are priced on read.
 A model you leave out shows "—" on Settings → Usage rather than a wrong number.
@@ -436,7 +436,7 @@ old interval reports stale between runs. Local trigger:
 
 **Adding a chat/embeddings provider** (D17) is a kit change: the files are in the
 `kit-ai` package, so in an app it is an edit to that package's files, which every upgrade merges (worth raising upstream). Append the value to `AI_PROVIDERS` in
-`packages/shared/src/ai/config.ts` (LAST — the DB column is a text enum, so no migration; mirror it in
+`packages/kit-contracts/src/ai/config.ts` (LAST — the DB column is a text enum, so no migration; mirror it in
 `AI_PROVIDER_VALUES` in `packages/kit-ai/src/models/tables/ai-configs.ts`) and a `DEFAULT_MODELS` entry → a
 `PROVIDERS` row in `packages/kit-ai/src/models/providers.ts` (`scopes` = the adapters you ship,
 `needsApiKey/BaseUrl`, `supportsThinking/ServiceTier`, presets, suggested models — the settings form
@@ -452,7 +452,7 @@ the finished text in one delta — the AWS event-stream decoder needs Node.
 **Changing the embedding model or dimension** (D18). Same width, different model (e.g. an
 `openai_compatible` endpoint): a tenant `embeddings` config, or `EMBEDDINGS_API_KEY`; the `openai*`
 adapters send `dimensions: EMBEDDING_DIM`, so any model that accepts that parameter fits. A different
-width needs a migration: change `EMBEDDING_DIM` in `packages/shared/src/ai/config.ts`, `pnpm
+width needs a migration: change `EMBEDDING_DIM` in `packages/kit-contracts/src/ai/config.ts`, `pnpm
 db:generate` (drizzle emits an `ALTER COLUMN … TYPE vector(N)` — on a populated table write it as
 `TRUNCATE chunks` + the type change, or a new table, and rebuild the HNSW index), `pnpm db:migrate`,
 then re-index every document (`indexDocument` from `documents.content` — a one-off script or a
@@ -476,7 +476,7 @@ schema — in-flight messages of the old type must still parse. In a plugin it i
 (namespace the `type` with the plugin's id) and `ServerPlugin.jobHandlers`, which is checked to
 cover exactly the variants that plugin declared.
 
-**Adding a file scope** (D23) is a kit change (in an app, an edit to `kit-core`'s file, plus the `packages/shared` edit): add it to `FILE_SCOPES` in `packages/shared/src/files.ts` AND the
+**Adding a file scope** (D23) is a kit change (in an app, an edit to `kit-core`'s file, plus the `packages/shared` edit): add it to `FILE_SCOPES` in `packages/kit-contracts/src/files.ts` AND the
 mirrored `FILE_SCOPES` in `packages/kit-core/src/files/internal/tables/files.ts` (a `text` enum — no migration for a new
 value, but `pnpm db:generate` should produce nothing), then give it a rule in `checkContentType`
 in `apps/web/src/api/routes/files.ts` if it needs a MIME allowlist like `avatars`. Per-scope size
@@ -498,7 +498,7 @@ limits are an app change (`MAX_UPLOAD_BYTES` is one constant today).
   `kitAguiEventSchema` or — far more often — a CUSTOM event. **Put yours in your OWN namespace,
   never `kit.`**: `KIT_CUSTOM_EVENTS` is the kit's and a later release may add to it, so an
   `orders.` or `acme.` prefix is what keeps an upgrade from colliding with you. Add the name and its
-  zod payload beside `kitCustomPayloadSchema` in `packages/shared/src/ai/agui.ts`, emit it with
+  zod payload beside `kitCustomPayloadSchema` in `packages/kit-contracts/src/ai/agui.ts`, emit it with
   `kitCustom`-style builders from `packages/kit-ai/src/chat/internal/agui.ts`, and remember a third-party AG-UI client
   ignores CUSTOM events for free — which is the point.
 - **Turning chat's knowledge tools off**: `CHAT_KNOWLEDGE_TOOLS = "false"` in BOTH wrangler tomls
@@ -508,7 +508,7 @@ limits are an app change (`MAX_UPLOAD_BYTES` is one constant today).
   (`APP_ROLES`, with its own label), is `docs/ROLES.md` — app files only, no kit file. The built-in
   roles are stored as `owner` / `admin` / `member` / `support` and keep the kit's labels: no app
   setting renames `admin` to "Manager" yet (a local edit of `BUILT_IN_ROLE_CONTRACTS` in
-  `packages/shared/src/kit/roles.ts` until one exists). The seeded accounts are
+  `packages/kit-contracts/src/registry/roles.ts` until one exists). The seeded accounts are
   `devAccounts(domain)` in `packages/kit-ui/src/components/identity/dev-accounts.ts` over the app's
   `devAccountDomain` (`apps/web/src/brand.ts`): one list, which `apps/web/scripts/seed.ts` hands to
   `pnpm seed` and `ui/kit.ts`'s assembly to the login page's quick-login buttons and `?as=`

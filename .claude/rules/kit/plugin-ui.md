@@ -15,7 +15,7 @@ kit's own UI conventions (`.claude/rules/kit/ui.md`) apply to a plugin's pages a
   `agentForms`) read the app's UI assembly (`ui/kit.ts`, `useKitUi()`), which also merges the query families.
 - **The UI assembly attaches the pages.** The scaffold's `ui.ts` calls `withPages(engineUi, {
   routes, nav, settingsTabs, homeLinks, homeCards, header })` (`@rocketflare/kit-sdk/ui-wiring`) on
-  the engine's UI half (a package's `./ui`, a tree plugin's `ui/engine.ts`: query keys, agent forms,
+  the engine's UI half (the package's `./ui`: query keys, agent forms,
   extensions, no page); the UI barrel
   imports `ui.ts`. Both ship in the main bundle under the rule below.
 - **The UI entry ships in the MAIN bundle**, so it wires and nothing else. `routes` are per tier
@@ -23,13 +23,12 @@ kit's own UI conventions (`.claude/rules/kit/ui.md`) apply to a plugin's pages a
   enforced, icon-rail nav, no padding, the page fills the viewport under the header with `h-full`)
   and every `Component` is `lazy(() => import('./pages/X'))` — every
   dynamic `import()` inside `lazy`. Runtime imports are limited to `react`,
-  `@heroicons/react/24/outline`, `@rocketflare/shared/*`, `@/plugins/types`,
-  `@rocketflare/kit-sdk/ui-wiring` or its old path `@/plugins/api/ui-wiring` (type-only are free; `useNavGuard` and `featureGuard` come through
-  `@/plugins/api/ui-wiring`: the old `@/ui/…` paths of the kit's UI moved into `@rocketflare/kit-ui`); `tests/config/plugins.test.ts`
-  enforces both.
-- **The UI kit is two modules.** `@/plugins/api/ui-wiring` (`NavItem`, `NavGroup`, `NavGuard`,
+  `@heroicons/react/24/outline`, `@rocketflare/shared/*`, the plugin package's own `./ui` and
+  `./contracts`, and `@rocketflare/kit-sdk/ui-wiring` (type-only are free; `useNavGuard` and
+  `featureGuard` come through it); `tests/config/plugins.test.ts` enforces both.
+- **The UI kit is two modules.** `@rocketflare/kit-sdk/ui-wiring` (`NavItem`, `NavGroup`, `NavGuard`,
   `TabConfig`, `QuickLink`, `useNavGuard`, `featureGuard`) is the entry's kit module;
-  `@/plugins/api/ui` (`components/shared`, `showToast`, `SideNav` for a REAL-nav test…) is for a
+  `@rocketflare/kit-sdk/ui-kit` (`components/shared`, `showToast`, `SideNav` for a REAL-nav test…) is for a
   lazy PAGE.
 - **`nav` is a list of GROUPS** spliced by `composeNav` into the app's nav (`ui/nav.ts`, built from `KIT_NAV`): `before: '<label>'`
   inserts before that core group, no `before` lands above "Organisation", an unknown label appends;
@@ -58,23 +57,21 @@ kit's own UI conventions (`.claude/rules/kit/ui.md`) apply to a plugin's pages a
   (`tests/config/plugin-ui-kit-graph.test.ts`), or `apps/evals` compiles Home's whole graph.
 - **`sections`** (`{ id, slot: '<host id>.<name>', Component: lazy(...), guard?, order? }`) put a
   section in a page's named slot; the host renders `<UnitSections slot recordType recordId />`
-  (`@/plugins/api/ui`), and each section gets the slot and the record's type and id only. Same
+  (`@rocketflare/kit-sdk/ui-kit`), and each section gets the slot and the record's type and id only. Same
   isolation as `homeCards`. Fill your own slots or a slot of a unit in `dependsOn`, as literals:
   the boundary check fails anything else, and a plugin never fills a domain's (CONCEPTS §16).
 - **`chatCards`** (`{ '<id>.<name>': lazy(...) }`) render the cards your tools make in chat
   (`Tool.cards`, `.claude/rules/kit/tools.md`). Each gets `{ name, value }`; parse `value` with your
   own schema and render nothing when it does not parse. A card that acts calls your own route.
-- **`useNavigationEntries()`** (`@/plugins/api/ui`, so from a lazy page or palette) lists every
+- **`useNavigationEntries()`** (`@rocketflare/kit-sdk/ui-kit`, so from a lazy page or palette) lists every
   destination the reader may open: composed nav, settings tabs (`pages/settings/tabs.ts` + plugins'
   `settingsTabs`) and Home links, each through `useNavGuard`, first entry per path wins.
 - **`extensions`** on `UiPlugin` is the browser's cross-plugin registry (plain data — it ships in the
   main bundle; a component goes in `sections` or `chatCards`, lazily); the key's owner reads `useUiExtensions(key)` (and `useUiExtensionSources(key)` to
-  name a contributor that does not parse) from `@/plugins/api/ui` where the component renders, and
-  narrows it. The plain functions `uiExtensions(key)` / `uiExtensionSources(key)` are the app's,
-  deprecated: a plugin package cannot import them.
+  name a contributor that does not parse) from `@rocketflare/kit-sdk/ui-kit` where the component
+  renders, and narrows it.
 - **`listAgents(ctx)`** (`@rocketflare/kit-sdk/ai`, on the server) is the agent catalogue (`{ key,
   title, description }`) for a plugin that searches agents; guard it with `read AgentRun` yourself.
-  The no-argument `listAgents()` on `@/plugins/api` is the app's, deprecated.
 - A route's guard, its nav item's and its `homeLinks` entry's are ONE const declared beside them
   (`EXAMPLE_FEATURE_GUARD`), so no link points at a page its reader cannot open. `homeLinks` go
   AHEAD of the core Home links, un-deduplicated.

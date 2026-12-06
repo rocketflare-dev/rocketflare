@@ -54,11 +54,10 @@ move the work into kit-ui (`packages/kit-ui/src/hooks/`, `components/` or `displ
   packages may import (`INTERNAL_ENTRIES`), written as subpaths (the place `LAYOUT` in
   `scripts/lib/kit-layout.mjs` gives the file; `movedPathOf` is the one lookup). A new
   module meant for callers joins its package's list in its group, in the same commit as its first
-  importer from outside. A plugin imports only the declared plugin entries; a published plugin's
-  known deep import is recorded in `PUBLISHED_PLUGIN_CROSSINGS` (`packages/kit-tools/src/plugins/internal/surface.mjs`) with
-  its reason and the release it is recorded `through`, never in a baseline. After a change to a
-  plugin entry, run `pnpm kit:ledger` (it also writes `docs/ledger/plugin-entries.json`) and then
-  `pnpm plugin export example-feature --in-place`: the reference manifest's `hashes` are pinned.
+  importer from outside. A plugin imports only the declared plugin entries (kit-sdk's, the
+  contracts' and CLI's plugin entries, the test kit), never a deep path, and no baseline records
+  one. After a change to a plugin entry, run `pnpm kit:ledger` and then
+  `node packages/kit-tools/bin/plugin-api-doc.mjs`: `plugin check` reads the ledger by name.
 - `kit-ai` holds four contexts, lowest first: `spend`, `inference`, `knowledge`, `conversation`
   (`contexts` in the map, each claiming folders of the package's tree). A new kit-ai file goes in one of them. If it
   needs a later context, take the value as a parameter or publish an event; do not add a line.

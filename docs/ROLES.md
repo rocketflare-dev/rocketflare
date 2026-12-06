@@ -15,7 +15,7 @@ This guide is the one path through it. How the matrix is enforced is in `docs/CO
   **built-in roles**: `owner`, `admin`, `member` and `support` (the platform's visiting role, minted
   from `/admin`). The **global admin** is a flag on the user, not a role.
 - **Subject**: a noun the ability is asked about (`Document`, `AgentRun`, `Invitation`). The kit's
-  are the **core subjects** (`CORE_SUBJECTS` in `@rocketflare/shared/kit/permissions`). A domain's or
+  are the **core subjects** (`CORE_SUBJECTS` in `@rocketflare/kit-contracts/registry/permissions`). A domain's or
   a plugin's own nouns are its subjects, granted by its `grants`, never by the matrix.
 - **Action**: `manage` (every action, including one added later), `create`, `read`, `update`,
   `delete`, `access` (features only).
@@ -106,7 +106,7 @@ of the person but their id.
 The roster is the one subject with field rules: `read TenantMember` over named fields.
 `userId`, `name` and `role` are always among them. The others are `email`, `avatarUrl`, `source`,
 `joinedAt`, `lastLoginAt` and the rest of `TENANT_MEMBER_FIELDS` in
-`@rocketflare/shared/kit/subjects`.
+`@rocketflare/kit-contracts/registry/subjects`.
 
 ```ts
 // A member's People page shows names, roles and pictures, no email or last sign-in.
@@ -323,7 +323,7 @@ is logged at start (`[roles] unit "<id>" grants …`), not yet refused.
   route accepts only `admin | member`. None fails with an added role.
 - **The built-in roles' labels and tones are fixed.** An app that says "Manager" for `admin`
   declares no label for it; changing one is a local edit of `BUILT_IN_ROLE_CONTRACTS`
-  (`@rocketflare/shared/kit/roles`), and the login page's dev-account buttons still read the
+  (`@rocketflare/kit-contracts/registry/roles`), and the login page's dev-account buttons still read the
   deprecated `roleLabel`.
 - **Conditions** are limited to the three subjects in step 2, and to the person's id. "A member
   sees only their own documents" is not expressible: document reads are the visibility predicate.

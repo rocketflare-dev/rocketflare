@@ -3,7 +3,7 @@ paths:
   - packages/kit-ai/src/tool-loop/**
   - packages/kit-ai/src/knowledge/tools/**
   - packages/plugin-*/src/tools/**
-  - apps/web/src/plugins/**/index.ts
+  - apps/web/src/plugins/*/server.ts
   - packages/kit-mcp/src/**
   - packages/kit-tools/src/dev/**
 ---
@@ -129,7 +129,7 @@ and runs it: `docs/CONCEPTS.md` §19. Connecting a client and testing by hand: `
   spend of one call small and bounded: no unbounded loops of model or embedding calls.
 - **Errors.** A dead end is an answer, not a throw. Return JSON `{ error: '<stable_code>', hint }`,
   as the core tools do, so the model can act on it. For a refusal, throw one of the HTTP error
-  classes from `@/plugins/api` (`ForbiddenError`, `NotFoundError`, `ConflictError`,
+  classes from `@rocketflare/kit-sdk/errors` (`ForbiddenError`, `NotFoundError`, `ConflictError`,
   `BadRequestError`…) with a stable code. It reaches the client as `{ error: code, message }`, so
   its message is client text: no SQL, no stack, no internal names. Anything else thrown becomes a
   generic `tool_failed`, and the server logs it.

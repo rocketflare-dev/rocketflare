@@ -86,7 +86,7 @@ function with the units that call it, then chat's and the agents' sets with the 
 (`agentRunTimelineSchema`): versions, the run's unit when it is not `core`, spend vs budget,
 children, every record by time. `agents audit export [--from] [--to] [--type] [--run] [--out
 <file>]` streams the audit record (`GET /api/agents/audit/export`, admin+) as NDJSON, each line
-checked against `@rocketflare/shared/ai/audit` and written as received (`--out` is `0600`); no
+checked against `@rocketflare/kit-contracts/ai/audit` and written as received (`--out` is `0600`); no
 `{ end }` trailer, or an `{ error }` line, is exit 1, so a cut-short export never passes for a
 complete one. `agents audit list [--limit]` is the newest events as a table (`--json`: the array).
 `ApiClient.getLines` is the streaming read, `Output.line` the raw write that ignores `--json`.

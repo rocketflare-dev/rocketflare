@@ -20,7 +20,7 @@
 | `pnpm cli feedback list [--rating up\|down] [--target message\|agent_run] [--json]` | The thumbs queue (admin+) |
 | `pnpm cli evals promote <id> --dataset <name> [--run] [--id <caseId>] [--dir <path>] [--yes]` | Append a draft case from a real message or run (admin+). Refuses to write tenant data unconfirmed |
 
-## `EvalCase` (`packages/shared/src/ai/evals.ts`)
+## `EvalCase` (`packages/kit-contracts/src/ai/evals.ts`)
 
 ```jsonc
 {

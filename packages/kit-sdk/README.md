@@ -8,8 +8,7 @@ needs. "SDK" here means exactly that: the software a unit is written against.
 
 **Not here:** the capabilities themselves (kit-sdk is a thin, stable face over `kit-core`,
 `kit-ai`, `kit-agents` and `kit-ui`, which do the work); the contracts a unit declares
-(`kit-contracts`, and the app's `packages/shared`); the app's own half of the plugin API, which
-needs things only the app has (`apps/web/src/plugins/api/`, below). Writing a plugin:
+(`kit-contracts`, and the app's `packages/shared`). Writing a plugin:
 `apps/web/src/plugins/KIT.md`, and for its UI `.claude/rules/kit/plugin-ui.md`. Writing a domain: `docs/CONCEPTS.md` §20. The importable members,
 generated from source: `docs/plugin-api.md`.
 
@@ -19,9 +18,9 @@ Imports: `@rocketflare/kit-contracts`, `@rocketflare/kit-core`, `@rocketflare/ki
 `@rocketflare/kit-agents`, `@rocketflare/kit-ui`.
 
 Imported by: `@rocketflare/kit-tools` and `@rocketflare/kit-testkit` (the unit types the plugin
-checks and the fixtures read). The app imports it: the plugin API entries under
-`apps/web/src/plugins/api/` re-export it, and the app's unit lists (`apps/web/src/app.ts`,
-`app-ui.ts`, `plugins/server.ts`, `plugins/ui.ts`) take their types from `plugin-types`.
+checks and the fixtures read), every plugin package, and the app: its domains import it, and its
+unit lists (`apps/web/src/app.ts`, `app-ui.ts`, `plugins/server.ts`, `plugins/ui.ts`) take their
+types from `plugin-types`.
 
 The kit packages are ordered kit-contracts, kit-core, kit-ai, kit-agents, kit-mcp,
 kit-platform-cloudflare, kit-ui, kit-sdk, kit-cli. A package imports only packages earlier in that
@@ -80,24 +79,11 @@ Every module has one of three tiers, and its path shows which:
 - **Kit-internal:** listed in `exports` under an `internal/` folder. kit-sdk has none.
 - **Private:** not listed in `exports`, so it does not resolve by name at all.
 
-An app or a plugin imports public subpaths only. In practice a unit imports this package through
-the declared plugin entries, which stay at the paths plugins have always written:
-
-- **`@/plugins/api`** (`apps/web/src/plugins/api/index.ts`): the app's file over this package. It
-  re-exports the SDK's members unchanged. The members it writes itself (and those of
-  `@/plugins/api/peers` and `@/plugins/api/ui`) are deprecated adapters over forms here that take
-  the context instead of closing over the app: `listAgents(ctx)`, `listBindableAgents(ctx, event)`,
-  `extensions(ctx, key)` (`./units`), `allTables(db)` (`./db`), `identityFor` asking the SSO policy
-  of the request's own units, `toolCtx` and `agentCtx` refusing (or judging) a context with no
-  host parts rather than filling in the app's, and the UI hooks `useUiExtensions`,
-  `useUiExtensionSources`. A plugin that imports this package directly imports no app file.
-  `workflowCtx(step, env, …)` alone stays the app's: a Workflow class is built outside any
-  context.
-- **`@/plugins/api/ui-wiring`**, **`@/plugins/types`** and **`@/db/schema/kit`**: one-line stubs,
-  `export * from` this package's `ui-wiring`, `plugin-types` and `schema-symbols`. They are kept for
-  published plugins built against an older kit, and go once each plugin has its next major. A
-  table file imports `@/db/schema/kit` (or `@rocketflare/kit-sdk/schema-symbols`) by a path
-  drizzle-kit can follow.
+An app, a domain or a plugin imports public subpaths only, by package name
+(`@rocketflare/kit-sdk/<subpath>`): there is no app file over this package, so a plugin package
+imports no app file at all. Every helper takes what it needs from the context it is handed
+(`listAgents(ctx)`, `extensions(ctx, key)`, `allTables(db)`, `toolCtx(ctx)`), never from the app's
+assembly. A table file imports `./schema-symbols` by a path drizzle-kit can follow.
 
 ## How it works
 
@@ -119,7 +105,7 @@ same slots through `defineDomain`.
 ## Where a new thing goes
 
 - **A new member of the context family:** a module named for it (`ctx.<name>` → `<name>.ts`),
-  re-exported from the app's `@/plugins/api`. Derive it from what a unit demonstrably needs, and
+  listed in `exports`. Derive it from what a unit demonstrably needs, and
   add nothing speculative.
 - **A new slot** (a field on `ServerPlugin` or `UiPlugin`): `plugin-types.ts`, then the reader
   that consumes it in the owning package, then the domain form, then
@@ -134,12 +120,12 @@ same slots through `defineDomain`.
 
 ## Rules you must not break
 
-- **A unit imports the host only through a declared entry, and receives everything else as
-  injected context.** Changing a member of a declared entry changes the plugin API: regenerate
-  `docs/plugin-api.md` and `docs/plugin-surface.json` (`node packages/kit-tools/bin/plugin-api-doc.mjs`). Tests:
-  `apps/web/tests/config/plugins.test.ts`, `apps/web/tests/config/plugin-api-load-order.test.ts`.
+- **A unit imports the kit's public subpaths only, and receives everything else as injected
+  context.** Changing a member of an entry changes the plugin API: regenerate
+  `docs/plugin-api.md` and `docs/plugin-surface.json` (`node packages/kit-tools/bin/plugin-api-doc.mjs`). Test:
+  `apps/web/tests/config/plugins.test.ts`.
 - **The SDK imports nothing of the platform.** Its files take the neutral `Platform` from the
-  context; the app's `@/plugins/api` is where the Cloudflare objects are accepted. Test:
+  context; `@rocketflare/kit-platform-cloudflare` is where the Cloudflare objects are accepted. Test:
   `packages/kit-sdk/tests/config/plugin-context-platform.test.ts`.
 - **`ui-wiring.ts` stays light.** It ships in the main bundle for every reader; it carries the nav
   and guard vocabulary and nothing that renders. The plugin UI kit never reaches the Home page

@@ -649,30 +649,27 @@ URL guessed for it. With both lists empty `kit-checks` still reads them and says
 suite.
 
 **Kit repository only — `pnpm kit:release X.Y.Z` refuses a version its CI plugins are not ready for**: every entry
-must still resolve at the ref the kit pins (`git ls-remote`), and the `minKit` floor it declares
-there must be at or below the version being cut. A plugin still carrying the retired `requires.kit`
-is named as such, with the edit, rather than approximated — there is no range machinery left to fall
-back on. `--skip-plugin-check` is the escape hatch and says so loudly. Be clear about what that proves: it catches a pin nobody updated.
+must still resolve at the ref the kit pins (`git ls-remote`), and the `"kit"` range its
+`plugin.json` declares there must admit the version being cut. A plugin still carrying a `minKit`
+floor is named as such, with the edit (release it with a `"kit"` range). `--skip-plugin-check` is the escape hatch and says so loudly. Be clear about what that proves: it catches a pin nobody updated.
 **"CI green" is proven by the `plugins` job above, on the release commit** — a release script cannot
 run somebody else's tests.
 
 The mirror image, for a plugin repository, is `.github/workflows/plugin-ci.yml`, which lives in the
 kit so that a change to how compatibility is proved reaches every plugin through one file. It reads
-the plugin's own top-level `minKit` — one bare `X.Y.Z`, a floor with no ceiling — pairs it with the
-kit's NEWEST release tag, and for each clones that kit, starts the test database from THAT kit's
-own compose file (every kit a `minKit` can name ships one), installs the plugin from the checkout
+the `"kit"` range in the plugin's `plugin.json`, pairs the oldest kit release the range admits
+with the newest, and for each clones that kit, starts the test database from THAT kit's own
+compose file, installs the plugin from the checkout
 under test, generates and applies the migrations the host owns, and runs the full gate — `pnpm
-gate` where the cloned kit has it, the four commands it replaced on an older floor (a capability
+gate` where the cloned kit has it, the four commands it replaced on an older kit (a capability
 probe on the root `gate` script, pinned by `tests/kit-only/plugin-ci.test.ts`) — then
 `pnpm plugin check`. A plugin whose
 `requires.plugins` names others gets them installed FIRST — each resolved by `id` to a directory in
 the same checkout, dependencies before dependants, a missing id or a cycle failing the resolve job
-by name — and its floor is the highest `minKit` across the plugin and those requirements, because a
-kit too old for a dependency cannot host the plugin either. Both ends, not a
-midpoint: the floor an adopter may still be on and the ceiling the kit has just reached. It compares
-no versions itself — `sort -V` over `git ls-remote --tags` picks the newest, and everything left in
-JavaScript is exact string matching, so there is no range to be malformed. A plugin repository
-copies this and nothing else:
+by name — and the releases it proves are the ones every range in the set admits, because a kit
+too old for a dependency cannot host the plugin either. Both ends, not a midpoint: the oldest
+release an adopter may still be on and the newest the kit has reached. A plugin repository copies
+this and nothing else:
 
 ```yaml
 # .github/workflows/ci.yml in the plugin repository
@@ -687,22 +684,22 @@ jobs:
     uses: rocketflare-dev/rocketflare/.github/workflows/plugin-ci.yml@main
     # with:
     #   kit_repo: https://github.com/rocketflare-dev/rocketflare.git  # the default
-    #   kit_ref: my-branch         # prove against one kit branch/tag; minKit is not consulted
+    #   kit_ref: my-branch         # prove against one kit branch/tag; the range is not consulted
     #   plugin_subdir: ""          # when the plugin is not the root of this repository
     #   plugin_subdirs: '["plugins/analytics"]'   # a repository holding several plugins
     # secrets:
     #   kit_token: ${{ secrets.KIT_READ_TOKEN }}   # only if the kit repository is private
 ```
 
-There is no `kit_range` input: it was removed with the ranges, and **passing an input a reusable
-workflow does not declare is a hard error**, so a caller that still names it fails outright rather
-than being ignored.
+There is no `kit_range` input: the range is the plugin's own, in its `plugin.json`, and **passing
+an input a reusable workflow does not declare is a hard error**, so a caller that still names one
+fails outright rather than being ignored.
 
 Failing there means one of two things and the matrix says which: at the FLOOR, the plugin has
-started using something the kit only gained later — raise `minKit` and release the plugin; at the
-CEILING, the kit has moved under it — port the plugin (`pnpm plugin upgrade` is the adopter's side
-of the same change) and release it. `pnpm plugin check` names the symbols, because compatibility is
-the set difference between what a plugin `uses` and the kit's `docs/plugin-surface.json` (D31, §16).
+started using something the kit only gained later — narrow the range and release the plugin; at
+the CEILING, the kit has moved under it — port the plugin (`pnpm plugin upgrade` is the adopter's
+side of the same change) and release it. `pnpm plugin check` names the symbols: what a plugin
+`uses`, by name, against the kit's ledger (§16).
 
 **The driver seam** is how a fresh copy's DEPLOYED path (`neon`) is tested while local
 development and the gate's suite run `postgres` (D35, `packages/kit-core/src/db/README.md`). App code is

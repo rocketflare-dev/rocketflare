@@ -84,7 +84,7 @@ Every module has one of three tiers, and its path shows which:
 
 An app or a plugin imports public subpaths only. An import containing `/internal/` is wrong
 outside the kit, and an import of a private module does not resolve. A plugin reaches most of this
-package through `kit-sdk` and the plugin API (`@/plugins/api`), not directly.
+package through `kit-sdk`, not directly.
 
 This package's public modules, by folder:
 
