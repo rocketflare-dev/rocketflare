@@ -140,6 +140,7 @@ export const PLUGIN_PACKAGE_EXPORTS = Object.freeze([
   './cli',
   './worker',
   './testing',
+  './build',
 ])
 /** Inside a plugin's folder in its repository, the release notes: beside the package, never installed. */
 const NOTES_DIR = 'docs/upgrades/'

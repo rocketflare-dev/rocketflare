@@ -4419,7 +4419,8 @@ imports as well as what its `uses` declares, and plans every write before the fi
 package byte for byte at `packages/plugin-<id>/`, its `scaffold/` translated and formatted into the
 app (a path the app holds with other bytes refuses, exit 7), one barrel line per subpath it exports
 or file `scaffold.assembly` names (`@rocketflare/plugin-<id>/server`, `…/contracts`, `…/schema`,
-`…/worker`, `…/cli`), `"@rocketflare/plugin-<id>": "workspace:*"` in each consumer's
+`…/worker`, `…/cli`; `…/build`, Node-only build tooling a scaffold config file imports, gets no
+barrel line), `"@rocketflare/plugin-<id>": "workspace:*"` in each consumer's
 `package.json` (with each library its `plugin.json` `dependencies` names for its scaffold, which
 compiles in the app and resolves from the app's packages: added where the app lacks it or holds a
 range outside the declared one; `remove` leaves them), the surface (`anchor` the package's `plugin.json`, `package` its package name) and the

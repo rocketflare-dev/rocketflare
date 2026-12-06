@@ -26,7 +26,15 @@
  * §16).
  */
 
+import {
+  type AbilityContext,
+  buildAbility,
+  roleMatrixOf,
+} from '@rocketflare/kit-core/permissions/internal/abilities'
 import { sharedWithMyGroups } from '@rocketflare/kit-core/permissions/internal/access-sql'
+import { roleProperties } from '@rocketflare/kit-core/permissions/roles'
+import type { Actions, Subjects } from './auth'
+import type { PluginContext } from './types'
 
 export type {
   ResourceGrantRow,
@@ -45,3 +53,33 @@ export type { AccessScope } from '@rocketflare/kit-core/permissions/internal/acc
  * rather than a wrong answer.
  */
 export { sharedWithMyGroups }
+
+/**
+ * The roles of the app's matrix that may do `action` on `subject` in a tenant: the core matrix's
+ * cells and every unit's `grants` (a plugin's own subject included), compiled for each role as
+ * the auth middleware compiles it, in the matrix's order. A platform role (the visiting one) is
+ * left out unless `platform: true`.
+ *
+ * For a SQL role list ("tell everyone who may publish"): `inArray(tenantUsers.role, roles)`, so a
+ * role the app adds, or a grant it changes, moves the list. Never a hand-written list of role
+ * names. Domain grants are not read: the answer is per tenant role, not per person; ask
+ * `memberCan` for one person.
+ */
+export function rolesThatCan(
+  ctx: Pick<PluginContext, 'units'>,
+  action: Actions,
+  subject: Subjects,
+  options: { platform?: boolean } = {}
+): string[] {
+  const matrix = roleMatrixOf(ctx.units)
+  return Object.keys(matrix.roles).filter(
+    role =>
+      (options.platform === true || !roleProperties(matrix, role).platform) &&
+      buildAbility(
+        // A key of the app's matrix: a role the app added is one too, though `Role` names only
+        // the built-in ones.
+        { role: role as AbilityContext['role'], isGlobalAdmin: false, features: [] },
+        ctx.units
+      ).can(action, subject)
+  )
+}
