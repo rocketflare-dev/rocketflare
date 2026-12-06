@@ -56,6 +56,15 @@ When a `done` test run still fails only because another open item's file does no
 transform error, a module it could not load or resolve), `done` attributes the failure to that
 item and records it as `--tests-failing` would.
 
+Once every step has run, `next` reads the replanted tree once for code 1.0 reads the same but
+draws or counts differently, an item each (`behaviour-*`, among the plugin items): a `navBadges`
+source with no `count` reader (1.0 reads `pagination.total`, so a 0.x `{ count }` route shows no
+badge: declare `count` from the route's zod contract); a badge or rows source keyed under a kit
+query root such as `agent-run` (1.0 refuses it with `NavSourceError` at assembly); and the app's
+nav groups with an `action` or a `section`, which 1.0 draws differently (tell the person; the
+owner chose 1.0's look). An item whose text runs into a known 1.0 change shows it as
+"1.0 changed: …" (the email-domain fence's `email_domain_not_allowed` and `hd` claim).
+
 ## Proving an item
 
 Before `done`, run the acceptance `next` printed, narrowest first:

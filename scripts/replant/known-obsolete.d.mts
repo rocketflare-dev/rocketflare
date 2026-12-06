@@ -17,3 +17,17 @@ export function knownObsolete(
   diffText: string | null | undefined,
   table?: readonly KnownObsolete[]
 ): { id: string; use: string; from: string }[]
+export interface KnownChange {
+  id: string
+  /** A sign in the copy's text. */
+  sign: RegExp
+  /** What 1.0 does instead, and where its porting note is. */
+  note: string
+  /** Where the finding came from. */
+  from: string
+}
+export const KNOWN_CHANGES: readonly KnownChange[]
+export function knownChanges(
+  text: string | null | undefined,
+  table?: readonly KnownChange[]
+): { id: string; note: string }[]
