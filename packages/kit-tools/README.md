@@ -41,7 +41,7 @@ rules (Node APIs, the driver seam, theme and class names) leave it out by name.
 | `provision/` | creating what a deployment needs: Cloudflare resources and DNS, Neon, Resend, R2 uploads, tokens and secrets, the toml patches |
 | `repository/` | reading and writing the checkout: the manifest, where kit files and sources are, what a module exports, the module specifiers in a source and their rewriting, git, a path that came from elsewhere, the small JSON, TOML and YAML readers |
 | `seed/` | the seed library the app’s `apps/web/scripts/seed.ts` hands its database and units to: demo data, features, run events |
-| `setup/` | a new checkout: the bootstrap’s steps, its prerequisites, the rename, the local dev port, the Workers AI switch, and `dev-worker`: the `@cloudflare/vite-plugin` options `apps/web/vite.config.ts` runs the Worker inside Vite with, where `vite build` writes the client and the Worker, and the dev middleware that serves a plugin’s own build |
+| `setup/` | a new checkout: the bootstrap’s steps, its prerequisites, the rename, the local dev port, the Workers AI switch and the Vite plugin options the Worker runs under |
 | `upgrade/` | the update check, the release manifest, the lock file and `kit:verify`, the unified diffs the reports write, `kit:upgrade` (a release fetched and checked, the plan, the run, the report and the rules for the files that run code), the upgrade library the other commands share (release notes, globs, the rename’s kit-only stripping) and the guidance split |
 
 The commands sit beside `src/`, in `bin/`: one file per command, run by its path, never imported

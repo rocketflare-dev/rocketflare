@@ -564,7 +564,7 @@
     "kit-core": {
       "name": "@rocketflare/kit-core",
       "version": "0.52.3",
-      "digest": "335d12171d25cbe877836e706533570e4543d376bac0ee40322321e79617ba73",
+      "digest": "7a05dc7f60ad46153331894cf534633747cc683eb7c04caa1e72219b9011a0a5",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@hono/zod-validator": "0.9.1",
@@ -830,7 +830,7 @@
         "tests/api/notifications.test.ts": "5786307bf34d89c6ffd60322c4ce16475ac381fd0bf7006c138d1fdae2596361",
         "tests/api/org-admin-rules.test.ts": "1a735ffc5b493180bd9fc65c96b8f3663981545e0c10ac501fc22113bec97bde",
         "tests/api/owner-of-record-pins.test.ts": "050b177a016d554a21a48c6c235935e103a0355b0feb943806d2a6eb5d740384",
-        "tests/api/plugin-request-ctx.test.ts": "e2b3021afb4050a8579d47a1ddf85c7accc76cd15911d88eb3e1bf34d293f5bf",
+        "tests/api/plugin-request-ctx.test.ts": "233ffa72ae9bdfe66870883f6d22c8c63a847ecf4615f5a584954f751f54b5ab",
         "tests/api/plugin-resolve-owner-tenant.test.ts": "32093c23086528e8d5e9165a11ba7a1779a3158995d177b750ae6b356a0c027a",
         "tests/api/plugin-tenant-status-hook.test.ts": "a2d4b96492b4afd9d9af7bfced55e5bfa7303daaea71db5d42a17e77bd741e19",
         "tests/api/rate-limit.test.ts": "49621952a9c7cd8a176a5d5c4632c287d0ac70f45a564c4e35a2ecbad1ff1d00",
@@ -1298,7 +1298,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "0.52.3",
-      "digest": "ab4bee255676a434e6b14f4b942e5ad8d1e2bd9b1c0110e742e15808c1b8bf7a",
+      "digest": "24af266313b22cb0bd92fbbc4f00579d6010aaa7f2b3dabfacff708581a2f616",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1318,7 +1318,7 @@
       },
       "files": {
         "CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
-        "README.md": "33916bce9f290407989272e934145d134592e7108333584204b208a0cc607483",
+        "README.md": "bd15d650f9ec9d97de4b38700718d361642fd5d753f620cd9ec9f68063f180e0",
         "bin/bootstrap.mjs": "a88f1f0b03cd7f3a8b849a9f84cf6c5fd5f11d7fc3833f7622abeb5d7c47b26c",
         "bin/bootstrap.sh": "e2c77f9e93c677c25b0ec27c847f733dc49cfd34070bcd87df69886b299e22dd",
         "bin/bundle.mjs": "0dd8fa5fb1430e867cb53beaaa72b2677ba81f2d552fdcb50a31e153d35db8a4",
@@ -1484,7 +1484,7 @@
         "src/setup/dev-ports.d.mts": "17e3b84eaacf15ecc2d7824d16d3fc43a65f4d270dcaa4ba787b473ecc487c02",
         "src/setup/dev-ports.mjs": "1642ea4a1fb0ad4c01c85b693f279470973c4e5c2235f641e807479e39fca8c3",
         "src/setup/dev-worker.d.mts": "366de9f5d41ed1c04ead9ddb29cdad11373e4692a91814751e59e3dbec2b8ab9",
-        "src/setup/dev-worker.mjs": "c00c3f19242e36af1d40c2b4c7fa565d739ad88479520b0dbd5292c27e8e5fb1",
+        "src/setup/dev-worker.mjs": "8b6c6c59ef1a75be2a7a66b3b182c4fefc35729104313356e8b16693673cb655",
         "src/setup/internal/rename-lib.d.mts": "2839c84db0175d275d285337a9ba11865f72362cf4ffa7e47b61b1986a0bfde8",
         "src/setup/internal/rename-lib.mjs": "a124549a303eeddde8c550b2a09f2e35ac41a52b1eea761058b3737229f440b7",
         "src/setup/prereqs.sh": "83a03ee2fdbe882c6f3b65e4ff787a8f431df6a9fbfc761a6866f15fa6c8f8db",

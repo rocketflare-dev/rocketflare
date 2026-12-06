@@ -100,7 +100,7 @@ export function devWatchIgnored({ webDir }) {
  */
 export function stripBuiltDevVars() {
   return {
-    name: 'rocketflare:strip-built-dev-vars',
+    name: 'strip-built-dev-vars',
     apply: 'build',
     enforce: 'post',
     generateBundle(_options, bundle) {
@@ -171,7 +171,7 @@ export function servePluginBuilds({ webDir, root = 'src/ui' }) {
   const distDir = path.resolve(webDir, CLIENT_OUT_DIR)
   const publicDir = path.resolve(webDir, root, 'public')
   return {
-    name: 'rocketflare:serve-plugin-builds',
+    name: 'serve-plugin-builds',
     apply: 'serve',
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
