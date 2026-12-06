@@ -34,6 +34,14 @@ export const PACKAGES_DIR = 'packages'
 /** The two kinds of package, by folder prefix: the kit's blocks and published plugins. */
 export const PACKAGE_KINDS = Object.freeze({ kit: 'kit-', plugin: 'plugin-' })
 
+/**
+ * The subpaths a plugin package exports (`PLUGIN_SUBPATHS`, `plugins/internal/surface.mjs`) that
+ * are Node programs, never loaded by the Worker or the UI bundle: its build tooling and its CLI
+ * commands. A module only these reach is Node code (`tests/config/node-apis.test.ts` leaves it
+ * alone); one any other entry also reaches is not.
+ */
+export const PLUGIN_NODE_SUBPATHS = Object.freeze(['build', 'cli'])
+
 /** The npm scope every workspace package is named under. */
 export const PACKAGE_SCOPE = '@rocketflare/'
 
