@@ -57,7 +57,16 @@ import { containedPath } from '../../packages/kit-tools/src/repository/repo-path
 import { KIT } from '../../packages/kit-tools/src/setup/internal/rename-lib.mjs'
 import { biomeFormatter } from '../../packages/kit-tools/src/upgrade/upgrade-plan.mjs'
 import { itemId, pluginOf, repoKey } from './classify.mjs'
-import { consoleIo, EXIT, git, gitOut, realish, TRAILER, WORKBENCH } from './common.mjs'
+import {
+  consoleIo,
+  EXIT,
+  gateBiomeArgs,
+  git,
+  gitOut,
+  realish,
+  TRAILER,
+  WORKBENCH,
+} from './common.mjs'
 import { lsTree, readBlobs, tryGit } from './git-read.mjs'
 import { kitLayoutHome, takeInventory } from './inventory.mjs'
 import { loadMaps } from './maps.mjs'
@@ -944,6 +953,7 @@ function runProbe(wt) {
  * Biome over each converted plugin package (the app's own code, which the gate lints): `{ ran,
  * failing: Map<id, output>, why? }`. A lint finding the conversion carried (an unused
  * suppression) is the plugins step's to report, not the first `done` or `finish` that runs Biome.
+ * Run with the gate's flags (`gateBiomeArgs`): a warning fails here as it fails the gate's lint.
  */
 function runLint(wt, plan) {
   const bin = path.join(wt, 'node_modules', '.bin', 'biome')
@@ -953,7 +963,7 @@ function runLint(wt, plan) {
     if (p.mode !== 'convert' || p.unresolved) continue
     const dir = `packages/plugin-${p.id}`
     if (!existsSync(path.join(wt, dir))) continue
-    const r = spawnSync(bin, ['check', '--no-errors-on-unmatched', dir], {
+    const r = spawnSync(bin, gateBiomeArgs(wt, [dir]), {
       cwd: wt,
       encoding: 'utf8',
       maxBuffer: 1 << 26,
@@ -980,7 +990,7 @@ function afterChecks(state, wt, plan) {
       paths: [`packages/plugin-${id}/`],
       source: {
         plugin: id,
-        description: `Biome finds problems in the converted package packages/plugin-${id}/ (\`pnpm exec biome check --write packages/plugin-${id}\` applies the safe fixes)`,
+        description: `Biome finds problems in the converted package packages/plugin-${id}/ (\`pnpm exec biome check --write packages/plugin-${id}\` applies the safe fixes; the gate's lint fails on a warning too)`,
         detail: out,
       },
     })

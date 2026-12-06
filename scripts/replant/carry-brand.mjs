@@ -14,7 +14,9 @@
  *
  * Every value is read by PARSING the file (`oxc-parser`), never by a regex. When the app edited a
  * file beyond the value (a dev account added, the mark's wrapper changed), the value is carried and
- * the rest of the edit is an item with its diff. `slug` is the rename's and is only checked.
+ * the rest of the edit is an item with its diff. `slug` is the rename's and is only checked. A
+ * carried mark takes the app's own doc comment, or, when the app kept the kit's, a neutral one:
+ * 1.0's describes the kit's rocket.
  * Kit repository only.
  */
 import {
@@ -188,10 +190,11 @@ function spliceWithScope({
   range,
   before,
   body,
+  extra = [],
 }) {
   const needs = scopeNeeds(oldProgram, node, newProgram, own)
   if (needs.unplaced.length) return { text: null, unplaced: needs.unplaced }
-  const edits = [[range[0], range[1], body]]
+  const edits = [[range[0], range[1], body], ...extra]
   const importsBySource = new Map()
   for (const at of needs.imports) {
     // A default or namespace import keeps its own statement form.
@@ -243,6 +246,30 @@ function spliceWithScope({
   }
   return { text: splice(newText, edits), unplaced: [] }
 }
+
+/**
+ * The doc comment (`/** … *\/`) right before `at` in `text`, with only white space between:
+ * `{ start, end, text }`, or null.
+ */
+export function docCommentBefore(text, at) {
+  const head = text.slice(0, at)
+  const start = head.lastIndexOf('/**')
+  if (start < 0) return null
+  const m = /^\/\*\*[\s\S]*?\*\/(?=\s*$)/.exec(head.slice(start))
+  if (!m || m[0].length !== head.slice(start).trimEnd().length) return null
+  return { start, end: start + m[0].length, text: m[0] }
+}
+
+/**
+ * The doc comment the carried mark gets in place of 1.0's, which describes the kit's own drawing:
+ * the app's comment on its 0.x mark when it wrote one, else this, which says only what holds for
+ * any mark.
+ */
+export const NEUTRAL_MARK_COMMENT = `/**
+ * The app's mark (\`brand.Mark\`, \`./index.ts\`), inlined so it needs no request and scaled by
+ * \`className\`. The kit's \`LogoMark\` draws it wherever the app's logo goes (the side nav, the
+ * sign-in card), unless the deployment sets \`APP_LOGO_URL\`.
+ */`
 
 /** The value nodes a 0.x brand file holds: `{ values, nodes }` (nodes: the literals). */
 export function brandValues(kind, file, text) {
@@ -388,6 +415,14 @@ export function carryBrand({ old, pin, now, slug }) {
     if (o && p && n) {
       const oBody = old.logoMark.slice(o.decl.body.start, o.decl.body.end)
       const pBody = pin.logoMark.slice(p.decl.body.start, p.decl.body.end)
+      // The doc comment: 1.0's describes the kit's drawing. The app's own goes in its place, or,
+      // when the app kept the kit's (or wrote none), one that says only what holds for any mark.
+      const oDoc = docCommentBefore(old.logoMark, o.stmt.start)
+      const pDoc = docCommentBefore(pin.logoMark, p.stmt.start)
+      const nDoc = docCommentBefore(now.brandMark, n.stmt.start)
+      const ownDoc = oDoc && (!pDoc || normWs(oDoc.text) !== normWs(pDoc.text)) ? oDoc.text : null
+      const doc = ownDoc ?? NEUTRAL_MARK_COMMENT
+      let docCarried = false
       if (normWs(oBody) !== normWs(pBody)) {
         const r = spliceWithScope({
           oldText: old.logoMark,
@@ -397,17 +432,29 @@ export function carryBrand({ old, pin, now, slug }) {
           newText: now.brandMark,
           newProgram: parseTs(NEW.brandMark, now.brandMark),
           range: [n.decl.body.start, n.decl.body.end],
-          before: n.stmt.start,
+          // Declarations the mark reads go above its comment, which stays on the function.
+          before: nDoc ? nDoc.start : n.stmt.start,
           body: oBody,
+          extra: nDoc
+            ? [[nDoc.start, nDoc.end, doc]]
+            : ownDoc
+              ? [[n.stmt.start, n.stmt.start, `${ownDoc}\n`]]
+              : [],
         })
         if (r.text !== null) {
           files[NEW.brandMark] = r.text
+          docCarried = Boolean(ownDoc)
           notes.push(`the mark: ${OLD.logoMark} BundledMark → ${NEW.brandMark}`)
         } else {
           leftovers.push(unplacedLeftover('logoMark', OLD.logoMark, NEW.brandMark, r.unplaced))
         }
       }
-      residual('logoMark', [o.decl.body], [p.decl.body])
+      // The app's comment, carried with its drawing, is no item.
+      residual(
+        'logoMark',
+        [o.decl.body, docCarried ? oDoc : null],
+        [p.decl.body, docCarried ? pDoc : null]
+      )
     } else residual('logoMark', [], [])
   }
   // The sign-in panel's drawing

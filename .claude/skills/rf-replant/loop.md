@@ -7,7 +7,9 @@ Every item ends with `done` (one) or `done --batch` (many, a commit each), or is
 ## A kind at a time
 
 1. `next <wt> --kind <kind> --all` (or `--all` for every kind). Rows closed by rule are printed
-   first: read them.
+   first: read them. The database item (`carry:migrations:generate`) has a section of its own:
+   when it says to do it first, work it right after the carry leftovers and before any batch of
+   kit code, because later `done` runs need 1.0's columns (**The database** below).
 2. Decide each row from its "proposed" column and its texts on disk; open `next --id <id>` only for
    a row that does not settle it (an edit to kit code, a test reconcile, a `plugin-convert-left`,
    a conflict).
@@ -30,8 +32,9 @@ Every item ends with `done` (one) or `done --batch` (many, a commit each), or is
 What the rules close by themselves (`next`, never silently): a dependency range the app moved
 within its major while 1.0 kept its own (`range-kept`); an import item whose file is gone or no
 longer holds its specifier, followed through a move (`import-gone`); the `.dev.vars` leftover of
-an app that has none (`no-dev-vars`). A major bump, a removed dependency, or a moved file that
-still imports it stays an item. The order `next` uses (phases, carry leftovers, the
+an app that has none (`no-dev-vars`). A major bump, a removed dependency, a lint or format tool
+(Biome, TypeScript) whose 1.0 range is below the app's floor, or a moved file that still imports
+it stays an item. The order `next` uses (phases, carry leftovers, the
 database unless an item edits a kit table, the imports with the edits they depend on, scaffold
 edits, package edits, tests, guidance, main's later commits, the database when it waited) is
 explained at the top of `scripts/replant/next-lib.mjs` in the kit.
@@ -87,7 +90,8 @@ Before `done`, run the acceptance `next` printed, narrowest first:
   is not an item, so run them after it.
 
 `done` itself checks what is mechanical: something changed (or `--nothing`), the rung, Biome on
-the changed files, the kit tests above; `done --batch` checks each decision the same way, Biome
+the changed files (with the gate's flags, so a warning refuses it as it fails the gate), the kit
+tests above; `done --batch` checks each decision the same way, Biome
 and the kit tests once over the union. It
 also regenerates the units' `apps/web/src/units/public-functions.json` at every close (and
 `finish` once more), so no item leaves it behind.

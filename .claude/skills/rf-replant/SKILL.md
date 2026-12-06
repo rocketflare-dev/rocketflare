@@ -66,7 +66,9 @@ Run each without `--apply`, show the person the plan (the table, the counts), ap
 ## The loop
 
 ```
-next <worktree> --all                       every open item, one row each, grouped by kind
+next <worktree> --all                       every open item, one row each, grouped by kind;
+                                            the database item in a section of its own (when
+                                            it says first: before any kit-code batch)
 next <worktree> --kind <kind> --all         one kind: id, paths, what it is, the proposed close,
                                             where its texts are on disk
   … decide each; make the changes; prove them …
