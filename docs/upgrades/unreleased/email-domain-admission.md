@@ -41,7 +41,9 @@ A new optional config var, `ALLOWED_EMAIL_DOMAINS`, limits sign-in to the email 
 - Take the kit packages (`packages/kit-core`, `packages/kit-contracts`, `packages/kit-sdk`).
 - `apps/web/src/api/routes/invite.ts`: pass `emailDomains: cfg` to `acceptInvitation` in the accept route (required: the typecheck names any caller that leaves it out).
 - `apps/web/src/ui/pages/Login.tsx`: add `email_domain_not_allowed` to `LOGIN_ERROR_COPY`, in the app's words.
-- An app that fenced domains itself (a patch over `admitUser` or the callbacks, or a check in a plugin's sign-in): set `ALLOWED_EMAIL_DOMAINS` in both tomls' `[vars]` and drop the patch or the check.
+- An app that fenced domains itself (a patch over `admitUser` or the callbacks, or a check in a plugin's sign-in): set `ALLOWED_EMAIL_DOMAINS` in both tomls' `[vars]` and drop the patch or the check. Two differences from such a fence are easy to miss:
+  - Google needs the `hd` claim: with the fence set, a Google sign-in is refused unless the id_token's `hd` is a listed domain (a `BOOTSTRAP_ADMIN_EMAILS` address outside the list is spared). A fence that read only the email admitted a consumer account carrying a company address. A test fake of Google's profile adds `hd` (`hostedDomain`) for an admitted person.
+  - The refusal is `email_domain_not_allowed`: rename an app's own reason (`domain_not_allowed` or another) in its `LOGIN_ERROR_COPY` entry, its tests and anything matching `?error=`. The kit sends no other spelling, so no alias is needed.
 - To turn it on, add `ALLOWED_EMAIL_DOMAINS` to `[vars]` (SETUP.md 2.4b); block in `/admin` anyone outside it who must leave now (their keys and AI-client connections stop working on their own).
 
 ## Conflicts to expect
