@@ -105,6 +105,19 @@ export interface ToolResult {
 export type ToolRunner = (cmd: string, args: string[], options?: { cwd?: string }) => ToolResult
 /** `spawnSync` as a result object; a missing binary is status -1, never a throw. */
 export function runTool(cmd: string, args: string[], options?: { cwd?: string }): ToolResult
+/** What runs kit.yml's `plugins` job locally (`pnpm ci:local plugins`). */
+export const PLUGINS_GATE_SCRIPT: string
+/** Run kit.yml's `plugins` job in `root` before a release writes anything; `ok: false` stops it. */
+export function runPluginsGate(options: {
+  root: string
+  dryRun?: boolean
+  run?: (
+    cmd: string,
+    args: string[],
+    options: { cwd: string; stdio: 'inherit' }
+  ) => { status: number | null; signal?: string | null }
+  say?: (line: string) => void
+}): { ok: boolean; lines: string[] }
 export type MatrixHandle =
   | { skipped: string; requestId?: undefined }
   | { requestId: string; sha: string; unpushed: boolean; skipped?: undefined }
