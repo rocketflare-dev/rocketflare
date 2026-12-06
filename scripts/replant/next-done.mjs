@@ -9,6 +9,10 @@
  *       item's intent in one line; it goes into the commit and the report.
  *   done <wt> <id> --deferred "<reason>"   set it aside (nothing may be uncommitted)
  *   done <wt> <id> --owner "<question>"    it waits on the app's owner (the same)
+ *   done <wt> --batch <decisions.json>
+ *       many closes at once (`doneBatch`): each decision checked as one close is, every changed
+ *       file owned by exactly one decision, Biome and the kit tests once over the union, then one
+ *       commit per decision in the shape above, so the history reads as single closes do.
  *
  * The checks, cheap and decisive, before the commit:
  * - something changed, or `--nothing` says nothing was needed (and nothing changed);
