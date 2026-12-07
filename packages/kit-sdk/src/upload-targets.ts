@@ -1,6 +1,7 @@
 /**
  * A plugin's (or a domain's) declared upload target, adapted to the kit's own `UploadTarget`
- * (`@rocketflare/kit-core/files/upload-targets`): its permission checked before `prepare`, its
+ * (`@rocketflare/kit-core/files/upload-targets`): its permission checked before `prepare` and again
+ * before `confirm`, its
  * `RequestCtx`, its `fields` schema, its key rule, and `confirm` handed the stored object's store.
  * The kit's upload service and target list see only the adapted shape; the app applies this where
  * it assembles its units (`src/units/server.ts`), so nothing below the SDK imports the plugin API.
@@ -110,6 +111,8 @@ export function adaptPluginUploadTarget(
     },
     async confirm(c, upload) {
       enterUnit(c, pluginId)
+      // Asked again at confirm: the permission may have gone since prepare.
+      guardPermission(c, declared.permission.action, declared.permission.subject)
       const { requestCtx } = await import('./http')
       const answer = await declared.confirm(requestCtx(c), {
         uploadId: upload.uploadId,

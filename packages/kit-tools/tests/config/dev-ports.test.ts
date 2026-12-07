@@ -10,8 +10,10 @@ import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   devAllowedHosts,
+  devHost,
   devPort,
   resolveDevAllowedHosts,
+  resolveDevHost,
   resolveDevPort,
 } from '../../src/setup/dev-ports.mjs'
 
@@ -69,6 +71,36 @@ describe('resolveDevAllowedHosts', () => {
   })
 })
 
+describe('resolveDevHost', () => {
+  it('listens on IPv4 loopback only when DEV_HOST is unset or blank', () => {
+    expect(resolveDevHost({}, {})).toEqual({ host: '127.0.0.1', network: false })
+    expect(resolveDevHost()).toEqual({ host: '127.0.0.1', network: false })
+    expect(resolveDevHost({ DEV_HOST: ' ' }, { DEV_HOST: '' })).toEqual({
+      host: '127.0.0.1',
+      network: false,
+    })
+  })
+
+  it('opens every interface only when asked, and says it is on the network', () => {
+    expect(resolveDevHost({}, { DEV_HOST: 'true' })).toEqual({ host: true, network: true })
+    expect(resolveDevHost({ DEV_HOST: '0.0.0.0' })).toEqual({ host: '0.0.0.0', network: true })
+    expect(resolveDevHost({ DEV_HOST: '192.168.1.20' })).toEqual({
+      host: '192.168.1.20',
+      network: true,
+    })
+  })
+
+  it('a loopback DEV_HOST stays off the network; the shell wins', () => {
+    for (const host of ['127.0.0.1', '::1', 'localhost']) {
+      expect(resolveDevHost({ DEV_HOST: host }).network, host).toBe(false)
+    }
+    expect(resolveDevHost({ DEV_HOST: '127.0.0.1' }, { DEV_HOST: 'true' })).toEqual({
+      host: '127.0.0.1',
+      network: false,
+    })
+  })
+})
+
 describe('devPort / devAllowedHosts over a .dev.vars file', () => {
   let dir = ''
   afterEach(() => {
@@ -89,9 +121,19 @@ describe('devPort / devAllowedHosts over a .dev.vars file', () => {
     expect(devPort({ env: { DEV_PORT: '9000' }, devVarsFile: file }).port).toBe(9000)
   })
 
+  it('reads DEV_HOST from the file, the shell winning', () => {
+    const file = devVarsFile('DEV_HOST=true\n')
+    expect(devHost({ env: {}, devVarsFile: file })).toEqual({ host: true, network: true })
+    expect(devHost({ env: { DEV_HOST: 'localhost' }, devVarsFile: file }).network).toBe(false)
+  })
+
   it('falls back to the defaults when there is no .dev.vars yet', () => {
     const missing = path.join(tmpdir(), 'no-such-dir-dev-ports', '.dev.vars')
     expect(devPort({ env: {}, devVarsFile: missing })).toEqual({ port: 3000, notes: [] })
     expect(devAllowedHosts({ env: {}, devVarsFile: missing })).toEqual([])
+    expect(devHost({ env: {}, devVarsFile: missing })).toEqual({
+      host: '127.0.0.1',
+      network: false,
+    })
   })
 })

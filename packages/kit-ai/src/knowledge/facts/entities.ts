@@ -72,11 +72,13 @@ export interface ResolveContext {
   db: AiKnowledgeDatabase
   tenantId: string
   /**
-   * The visibility of the document the mention was read from. Only a `tenant` document adds
-   * names to an entity — as aliases of the one it links to, or of the one it creates. An entity
-   * is shared by every document that names it, and its aliases are shown (and searched) wherever
-   * the entity is visible, so a name read from a group-restricted document would reach members
-   * who cannot open it. The mention still links by every name it has.
+   * The visibility of the document the mention was read from: `tenant` only when every member may
+   * open it (tenant visibility in the core collection), `groups` for a group-restricted document
+   * or one in a unit's collection. Only a `tenant` document adds names to an entity — as aliases
+   * of the one it links to, or of the one it creates. An entity is shared by every document that
+   * names it, and its aliases are shown (and searched) wherever the entity is visible, so a name
+   * read from a document some members cannot open would reach them. The mention still links by
+   * every name it has.
    */
   documentVisibility: 'tenant' | 'groups'
   /** Who is asked about a possible match. */

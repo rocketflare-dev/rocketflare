@@ -61,12 +61,15 @@ export interface AgentToolContext {
    * `auth.features`). Absent: `buildAgentTools` reads the tenant's.
    */
   features?: readonly string[]
-  /** The person behind the call (`ToolRequester`); absent for a run nobody started. */
+  /**
+   * The person behind the call (`ToolRequester`); absent for a run nobody started, and for a run
+   * whose requester was since removed or blocked — whose `scope.domains` then opens no unit.
+   */
   requester?: ToolRequester
   /**
    * For work nobody requested (a system run): the units turned off for the tenant, whose tools and
-   * knowledge sources stay out. A requester's own `domains` already leave them out, so this is
-   * read only without one.
+   * knowledge sources stay out. A requester's own `domains`, or without one a scope carrying
+   * `domains`, already decide, so this is read only when neither does.
    */
   unitsOff?: ReadonlySet<string>
   /**

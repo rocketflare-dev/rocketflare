@@ -85,7 +85,10 @@ resolved here.
 - Chat: the tenant's default row → `platformChat(cfg, platform)` (`ANTHROPIC_API_KEY`, else
   `workers_ai` with `WORKERS_AI_CHAT_MODEL` when `platform.ai` exists) → `AiNotConfiguredError`
   (503 `ai_not_configured`). Per-agent assignment (`agent_models`) is the `promptKey` branch
-  (`planChat`, shared with `agent-models.ts`).
+  (`planChat`, shared with `agent-models.ts`). While a cost cap applies (`costCapApplies`: a
+  deployment daily cap, or `ResolveOptions.costCapped` for a unit's own), a platform-billed model
+  the price table cannot cost is refused (`assertChatPriced`, 503 `ai_not_configured`, `reason:
+  'unpriced_model'`); `assignAgentModelAs` refuses to pin one (`unpricedUnderCap`).
 - Decisions: `resolveDecisions(…, { fallbackSystem, wrapChat?(client, { provider,
   billedToPlatform }) })`: the tenant's `scope='decisions'` row → `TYPESAFE_API_KEY` → the chat
   model on prompt `agent-decide` (`source: 'fallback'`) → the chat 503. `decisionsClientFromRow`

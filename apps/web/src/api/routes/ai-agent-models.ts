@@ -30,10 +30,10 @@ aiAgentModelsRouter.get('/', async c => {
 })
 
 aiAgentModelsRouter.put('/:promptKey', validate('json', upsertAgentModelRequestSchema), async c => {
-  const { db, tenantId, auth, defer } = withAuthAndDb(c)
+  const { db, tenantId, cfg, auth, defer } = withAuthAndDb(c)
   return c.json(
     await assignAgentModelAs(
-      { db, units: unitsOf(c), tenantId, auth, defer },
+      { db, units: unitsOf(c), tenantId, auth, defer, cfg, platform: platformOf(c) },
       c.req.param('promptKey'),
       c.req.valid('json')
     )

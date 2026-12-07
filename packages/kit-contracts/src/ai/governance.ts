@@ -86,7 +86,7 @@ const inventoryToolSchema = z.object({
   egress: z.boolean().nullable(),
   /** Absent on the tool reads as `true`. */
   readsContent: z.boolean(),
-  /** `always` (`requiresApproval`), `conditional` (`requiresApprovalWhen`) or `none`. */
+  /** `always` (`requiresApproval` alone), `conditional` (any `requiresApprovalWhen`) or `none`. */
   approval: z.enum(['always', 'conditional', 'none']),
   /**
    * The tool's source rule (`egressGuard`): the input field holding the URL it requests, and

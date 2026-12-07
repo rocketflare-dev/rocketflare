@@ -65,7 +65,12 @@ import {
   type StreamingToolCall,
   type Tool,
 } from '@rocketflare/kit-ai/tool-loop/agent-loop'
+import { acts, refuseChatTrifecta } from '@rocketflare/kit-ai/tool-loop/internal/governance'
 import { requesterUrlsFromTexts } from '@rocketflare/kit-ai/tool-loop/internal/requester-urls'
+import {
+  limitSurfaceTools,
+  unitAutonomyLimits,
+} from '@rocketflare/kit-ai/tool-loop/internal/surface-limits'
 import {
   AguiEventType,
   KIT_CUSTOM_EVENTS,
@@ -200,6 +205,14 @@ function trimHistory(
   return { kept, dropped: history.length - kept.length }
 }
 
+/** Does the unit's code declare a daily cost cap (`defineDomain({ budget })`)? */
+function declaresDailyCap(units: readonly { id: string }[], unitId: string): boolean {
+  const unit = units.find(u => u.id === unitId) as
+    | { budget?: { dailyCostUsd?: number } }
+    | undefined
+  return unit?.budget?.dailyCostUsd !== undefined
+}
+
 /**
  * Stream one chat turn for a plugin route, as AG-UI (SSE, or protobuf when the client's `Accept`
  * negotiates it). Call it as the route's return value:
@@ -235,6 +248,8 @@ export async function streamChat(c: AppContext, options: StreamChatOptions): Pro
   // 503 `ai_not_configured` lands here, as an envelope.
   const resolved = await resolveChat(db, cfg, platformOf(c), tenantId, {
     promptKey: options.promptKey,
+    // The unit's own daily cap counts priced rows only: an unpriced model it pays for is refused.
+    costCapped: declaresDailyCap(units, pluginId),
   })
   const prompt = await resolvePrompt(db, units, tenantId, options.promptKey as RegistryPromptKey, {
     appName: cfg.APP_NAME,
@@ -293,7 +308,7 @@ export async function streamChat(c: AppContext, options: StreamChatOptions): Pro
 
     try {
       await write({ type: AguiEventType.RUN_STARTED, threadId, runId })
-      const tools = options.tools
+      const built = options.tools
         ? await options.tools({
             ...toolCtx({
               db: sdb,
@@ -309,6 +324,13 @@ export async function streamChat(c: AppContext, options: StreamChatOptions): Pro
             emit,
           })
         : []
+      // Judged as the kit's chat judges its set (`toolsFor('chat')`): the organisation's limit on
+      // this unit refuses its write and egress tools, and a set holding the trifecta refuses its
+      // unanswered egress tools. Both keep the tool listed, answering why it did not run.
+      const limited = built.some(tool => tool.handler && acts(tool))
+        ? limitSurfaceTools(built, () => pluginId, await unitAutonomyLimits(sdb, tenantId), 'chat')
+        : built
+      const tools = refuseChatTrifecta(limited, logger)
 
       await write({
         type: AguiEventType.STATE_SNAPSHOT,

@@ -16,7 +16,7 @@ import type {
   UpsertAgentModelRequest,
 } from '@rocketflare/kit-contracts/ai/agent-models'
 import { recordActivityAs } from '@rocketflare/kit-core/activity/activity'
-import { NotFoundError } from '@rocketflare/kit-core/http/errors'
+import { NotFoundError, ValidationError } from '@rocketflare/kit-core/http/errors'
 import type { Defer } from '@rocketflare/kit-core/http/route-helpers'
 import type { AuthContext } from '@rocketflare/kit-core/http/types'
 import { assertCan } from '@rocketflare/kit-core/permissions/internal/assert-can'
@@ -30,7 +30,13 @@ import {
 } from '../prompts/internal/registry'
 import { requirePromptKey } from '../prompts/prompt-admin'
 import type { AiInferenceDatabase } from './internal/database'
-import { findChatConfigById, planChat, platformChat } from './internal/resolve'
+import {
+  findChatConfigById,
+  findDefaultConfig,
+  planChat,
+  platformChat,
+  unpricedUnderCap,
+} from './internal/resolve'
 import { type AgentModelRow, agentModels } from './tables/agent-models'
 
 /** Who acts, in which tenant. `tenantId` is the auth context's, never the request's. */
@@ -88,10 +94,17 @@ export async function listAgentModelsAs(
 
 /**
  * `PUT /api/ai/agent-models/:promptKey`: `manage AiConfig`, the key, the pinned chat config in
- * THIS tenant (404 `ai_config_not_found`), then the upsert.
+ * THIS tenant (404 `ai_config_not_found`), then the upsert. Given `cfg` and `platform`, a model
+ * the deployment would pay for that the price table cannot cost is refused while a cost cap
+ * applies (400 `validation_failed` on `model`), as `resolveChat` would refuse it at call time.
  */
 export async function assignAgentModelAs(
-  deps: AgentModelScope & { defer: Defer },
+  deps: AgentModelScope & {
+    defer: Defer
+    /** With `platform`: refuse an unpriced platform-billed model under a cost cap. */
+    cfg?: AiConfig
+    platform?: Pick<Platform, 'ai'>
+  },
   rawKey: string | undefined,
   request: UpsertAgentModelRequest
 ): Promise<AgentModelAssignment> {
@@ -100,8 +113,23 @@ export async function assignAgentModelAs(
   const promptKey = requirePromptKey(units, rawKey)
   const aiConfigId = request.aiConfigId ?? null
   const model = request.model ?? null
-  if (aiConfigId && !(await findChatConfigById(db, tenantId, aiConfigId))) {
+  const pinned = aiConfigId ? await findChatConfigById(db, tenantId, aiConfigId) : undefined
+  if (aiConfigId && !pinned) {
     throw new NotFoundError('AI chat config not found', 'ai_config_not_found')
+  }
+  if (model && deps.cfg && deps.platform) {
+    const config = pinned ?? (await findDefaultConfig(db, tenantId, 'chat'))
+    const tier = config ? null : platformChat(deps.cfg, deps.platform)
+    const target = config
+      ? { provider: config.provider, billedToPlatform: config.provider === 'workers_ai' }
+      : tier && { provider: tier.provider, billedToPlatform: true }
+    if (target && unpricedUnderCap(deps.cfg, { ...target, model })) {
+      const message = 'A cost cap applies and this model has no known price'
+      throw new ValidationError(
+        [{ code: 'custom', path: ['model'], message }],
+        `${message}. Choose a model with a price.`
+      )
+    }
   }
   const [row] = await db
     .insert(agentModels)

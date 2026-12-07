@@ -29,14 +29,16 @@ export class AiError extends Error {
  * `require_configured` — the call asked for an organisation-configured model only
  * (`ModelCallOptions.requireConfigured`) and the chain would have fallen to the platform key or
  * Workers AI; `strict_privacy` — the call is `privacy: 'strict'` and the model it resolved to is
- * Workers AI, a shared platform model.
+ * Workers AI, a shared platform model; `unpriced_model` — the deployment pays for the model it
+ * resolved to, a cost cap applies, and the price table (`priceFor`) cannot cost that model, so
+ * the cap could never count it.
  */
-export type AiNotConfiguredReason = 'require_configured' | 'strict_privacy'
+export type AiNotConfiguredReason = 'require_configured' | 'strict_privacy' | 'unpriced_model'
 
 /**
  * 503 `ai_not_configured`: nothing resolves for the tenant (no config row, no platform key), or
  * nothing it may use for THIS call (`reason`, also in `details.reason`). One error class for all
- * three, so every caller that already answers the zero-key case answers these the same way.
+ * of them, so every caller that already answers the zero-key case answers these the same way.
  */
 export class AiNotConfiguredError extends ServiceUnavailableError {
   constructor(
@@ -48,9 +50,11 @@ export class AiNotConfiguredError extends ServiceUnavailableError {
         ? 'No AI model is configured for this organisation, and this call accepts no platform fallback. Add one in Settings → AI.'
         : reason === 'strict_privacy'
           ? 'This call requires strict privacy, which Workers AI cannot offer. Configure another chat provider in Settings → AI.'
-          : scope === 'chat'
-            ? 'No AI chat provider is configured. Add one in Settings → AI, or set ANTHROPIC_API_KEY.'
-            : 'No embeddings provider is configured. Add one in Settings → AI, bind Workers AI, or set EMBEDDINGS_API_KEY.',
+          : reason === 'unpriced_model'
+            ? 'A cost cap applies and this model has no known price. Choose a model with a price in Settings → AI.'
+            : scope === 'chat'
+              ? 'No AI chat provider is configured. Add one in Settings → AI, or set ANTHROPIC_API_KEY.'
+              : 'No embeddings provider is configured. Add one in Settings → AI, bind Workers AI, or set EMBEDDINGS_API_KEY.',
       ERROR_CODES.aiNotConfigured
     )
     this.name = 'AiNotConfiguredError'

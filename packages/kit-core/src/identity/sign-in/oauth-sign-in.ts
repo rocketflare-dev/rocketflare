@@ -32,7 +32,9 @@
  * resolved and BEFORE the session, every `oidc` sign-in reconciles tenants, memberships and global
  * admin from the verified id_token's claims — here, not in `admitUser`, because a linked user never
  * reaches `admitUser`. A new person the claims admit is created whatever `SIGNUP_MODE` says. A
- * reconcile that fails signs nobody in (`oauth_failed`).
+ * reconcile that fails signs nobody in (`oauth_failed`). Google or Microsoft refuses a person who
+ * holds issuer-granted rights (`refusesNonOidcSignIn`, `/login?error=oidc_only`), before anything
+ * is written: they sign in through `oidc`.
  */
 
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
@@ -46,7 +48,12 @@ import type { Logger } from '../../observability/logger'
 import type { Realtime } from '../../realtime/internal/realtime'
 import type { CoreUnit } from '../../units/units'
 import { admitUser, emailDomainAllowed, findUserByEmail, isBootstrapAdmin } from '../admission'
-import { idpClaimsAdmit, readIdpClaims, reconcileIdpClaims } from '../idp/internal/idp-tenancy'
+import {
+  idpClaimsAdmit,
+  readIdpClaims,
+  reconcileIdpClaims,
+  refusesNonOidcSignIn,
+} from '../idp/internal/idp-tenancy'
 import { getProvider, type ProviderDefinition, scopesOf } from '../providers'
 import { requireEncryptionKey } from '../providers/internal/oauth-encryption'
 import { findProviderLink, upsertProviderLink } from '../providers/oauth-providers'
@@ -311,6 +318,15 @@ export async function finishOAuthSignIn(
   if (!domainFenceAdmits(cfg, def, profile, [email, user?.email])) {
     logger.info({ provider: def.id }, 'Sign-in refused: email domain not allowed')
     return loginError('email_domain_not_allowed')
+  }
+
+  // IdP-managed tenancy: a person holding issuer-granted rights signs in through `oidc` only, whose
+  // claims reconcile them below; Google or Microsoft would seat them on the rights as they stand.
+  if (
+    def.id !== 'oidc' &&
+    (await refusesNonOidcSignIn(db, cfg, user ?? (await findUserByEmail(db, email))))
+  ) {
+    return loginError('oidc_only')
   }
 
   // IdP-managed tenancy: verified claims, or null (absent/malformed → ignored, logged).

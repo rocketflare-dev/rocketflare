@@ -217,9 +217,10 @@ const coreShape = (defaults: CoreConfigDefaults) => ({
    * `true` → the OIDC issuer manages tenancy (IdP-managed tenancy,
    * `identity/idp/internal/idp-tenancy.ts`, docs/CONCEPTS.md §2): every OIDC sign-in reconciles
    * tenants, memberships and the global-admin flag from the verified id_token, admission comes from
-   * those claims rather than `SIGNUP_MODE`, an OIDC session ends `OIDC_SESSION_MAX_AGE_DAYS` after
-   * sign-in however active it is, and the issuer's identity events are applied between sign-ins
-   * (`IDENTITY_WEBHOOK_SECRET`). Requires `OIDC_ISSUER` + `OIDC_CLIENT_ID` and
+   * those claims rather than `SIGNUP_MODE`, a person holding an `idp` membership or the issuer's
+   * global admin signs in through OIDC only (other methods answer `oidc_only`), every session ends
+   * `OIDC_SESSION_MAX_AGE_DAYS` after sign-in however active it is, and the issuer's identity events
+   * are applied between sign-ins (`IDENTITY_WEBHOOK_SECRET`). Requires `OIDC_ISSUER` + `OIDC_CLIENT_ID` and
    * `TENANCY_MODE=multi`.
    */
   OIDC_MANAGED_TENANCY: optionalBoolean(false),

@@ -30,12 +30,14 @@ import { fileURLToPath } from 'node:url'
 import { devProcesses, readPluginDevs } from '../src/plugins/plugin-dev.mjs'
 import { readDevVars } from '../src/setup/bootstrap-lib.mjs'
 import { devAiNote, devWorkersAiMode } from '../src/setup/dev-ai.mjs'
-import { devPort } from '../src/setup/dev-ports.mjs'
+import { devHost, devPort } from '../src/setup/dev-ports.mjs'
 import { wranglerConfigPath } from '../src/setup/dev-worker.mjs'
 
 const WEB_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../apps/web')
 const REPO_ROOT = path.resolve(WEB_DIR, '../..')
 const DEV_PORT = devPort()
+/** Loopback unless `DEV_HOST` opts in; on the network, the ready banner says so. */
+const DEV_HOST = devHost()
 const PORTS = [DEV_PORT.port]
 /**
  * The dev stack's process names; anything else in the repo is left alone. Only `--start` matches:
@@ -267,7 +269,10 @@ const NOISE = [
   /Your types might be out of date/,
   /^\[wrangler:info] (GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS) /,
   /^\[wrangler:info] Ready on /,
-  /^\s*(VITE v|➜ {2}|Local: {3}|Network: )/,
+  // Vite's banner; its `Network:` lines stay when DEV_HOST put the server on the network.
+  DEV_HOST.network
+    ? /^\s*(VITE v|➜ {2}(?!Network: )|Local: {3})/
+    : /^\s*(VITE v|➜ {2}|Local: {3}|Network: )/,
   /^\/\*! .* daisyUI/,
   /Scheduled Workers are not automatically triggered/,
   /^Wrangler detected this dev session/,
@@ -288,6 +293,8 @@ const NOISE = [
 ]
 
 const READY = /Local:\s+(http:\/\/\S*?)\/?\s*$/
+/** Vite's `Network:` lines, shown (never swallowed under the Local line) when DEV_HOST opened one. */
+const NETWORK = DEV_HOST.network ? /^(➜ {2})?Network: / : /$^/
 
 function createSpinner(enabled) {
   let frame = 0
@@ -335,7 +342,7 @@ async function start({ verbose }) {
   const startedAt = Date.now()
   const tty = process.stdout.isTTY === true && !verbose
   const spinner = createSpinner(tty)
-  const state = { url: '', done: false }
+  const state = { done: false }
   const children = new Map()
   let shuttingDown = false
 
@@ -356,7 +363,7 @@ async function start({ verbose }) {
         dropping[name] = true
         return
       }
-      if (dropping[name] && /^\s/.test(raw)) return
+      if (dropping[name] && /^\s/.test(raw) && !NETWORK.test(clean)) return
       dropping[name] = false
     }
     write(`${COLOR[name]}[${name}]${COLOR.reset} ${line}`)
@@ -368,8 +375,11 @@ async function start({ verbose }) {
     spinner.clear()
     const secs = ((Date.now() - startedAt) / 1000).toFixed(1)
     process.stdout.write(
-      `${COLOR.web}✔${COLOR.reset} dev ready in ${secs}s  ${COLOR.web}${state.url || `http://localhost:${DEV_PORT.port}`}${COLOR.reset}\n` +
-        `${COLOR.dim}  the UI, the API and /ws on one port · stop with pnpm dev:stop${COLOR.reset}\n`
+      `${COLOR.web}✔${COLOR.reset} dev ready in ${secs}s  ${COLOR.web}http://localhost:${DEV_PORT.port}${COLOR.reset}\n` +
+        `${COLOR.dim}  the UI, the API and /ws on one port · stop with pnpm dev:stop${COLOR.reset}\n` +
+        (DEV_HOST.network
+          ? `${COLOR.red}⚠ on the network (DEV_HOST=${DEV_HOST.host}): dev sign-in takes any email with no password, so anyone who reaches the addresses below signs in as anyone${COLOR.reset}\n`
+          : '')
     )
   }
 
@@ -392,11 +402,8 @@ async function start({ verbose }) {
         for (const line of lines) {
           const clean = stripAnsi(line).trim()
           if (!state.done) buffered.push(line)
-          const match = name === 'web' && READY.exec(clean)
-          if (match) {
-            state.url = match[1]
-            ready()
-          }
+          // Vite's Local line names the bound address (127.0.0.1); the banner names APP_URL's host.
+          if (name === 'web' && READY.test(clean)) ready()
           emit(name, line)
         }
       })

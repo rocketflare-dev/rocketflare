@@ -72,6 +72,7 @@
     "./tool-loop/internal/egress-required": "./src/tool-loop/internal/egress-required.ts",
     "./tool-loop/internal/governance": "./src/tool-loop/internal/governance.ts",
     "./tool-loop/internal/requester-urls": "./src/tool-loop/internal/requester-urls.ts",
+    "./tool-loop/internal/surface-limits": "./src/tool-loop/internal/surface-limits.ts",
     "./tool-loop/internal/surfaces": "./src/tool-loop/internal/surfaces.ts",
     "./unit": "./src/unit.ts"
   },

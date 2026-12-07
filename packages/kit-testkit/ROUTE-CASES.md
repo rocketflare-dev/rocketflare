@@ -201,7 +201,7 @@ A case id is a public name: a renamed case keeps its old key working for one rel
 | Key | Guards | Waivable | The test |
 |---|---|---|---|
 | `route:keys K1` | behaviour | with a reason | keys.list: the keys parse |
-| `route:keys K2` | permission | with a reason and the app’s replacement test | keys.create: 201 with the plaintext; a member is 403 |
+| `route:keys K2` | permission | with a reason and the app’s replacement test | keys.create: 201 with the plaintext; a member and an API key are 403 |
 | `route:keys K3` | permission | with a reason and the app’s replacement test | keys.revoke: 204; unknown is 404; a member is 403 |
 
 ## route:knowledge

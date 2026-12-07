@@ -27,7 +27,7 @@ import {
 import chalk from 'chalk'
 import { type CommandContext, requireClient } from '../context'
 import { CliError } from '../errors'
-import { formatDate, formatPagination, renderTable } from '../output'
+import { formatDate, formatPagination, neutralise, renderTable } from '../output'
 import { callRoute } from '../routes'
 
 /*
@@ -127,9 +127,11 @@ export async function runAgentsInventory(ctx: CommandContext): Promise<void> {
     const surfaces = (['chat', 'agents'] as const).map(name => {
       const a = data.surfaces[name]
       const trifecta = a.trifecta.violated
-        ? chalk.yellow(`trifecta: ${a.trifecta.egress.join(', ')} with organisation content`)
+        ? chalk.yellow(
+            `trifecta: ${inline(a.trifecta.egress.join(', '))} with organisation content`
+          )
         : 'no trifecta'
-      return `${name}: tier ${a.tier}, ${trifecta}`
+      return `${name}: tier ${inline(a.tier)}, ${trifecta}`
     })
     return `${table}\n\n${surfaces.join('\n')}\n(the trifecta ${
       data.trifectaEnforcement === 'warn'
@@ -340,6 +342,12 @@ function subjectQuery(value: string | undefined): { subjectType?: string; subjec
 const usd = (n: number) => `$${n.toFixed(n < 1 ? 4 : 2)}`
 
 /**
+ * A server's value for one line of a header: made inert for the terminal (`neutralise`) and kept
+ * on its line, as a table cell is. A subject id is the requester's own text.
+ */
+const inline = (value: string | number) => neutralise(String(value)).replace(/[\t\n]+/g, ' ')
+
+/**
  * `agents inspect <runId>` — the run's timeline (`GET /api/agents/runs/:id/timeline`): every
  * record it left, by time, with its versions, its children and its spend against its budget.
  */
@@ -351,17 +359,17 @@ export async function runAgentsInspect(ctx: CommandContext, runId: string): Prom
   })
   ctx.out.data(raw, () => {
     const { run, versions, spend, children, entries } = data
-    const status = run.status === 'failed' ? chalk.red(run.status) : run.status
+    const status = run.status === 'failed' ? chalk.red(inline(run.status)) : inline(run.status)
     const moved =
       versions.currentAgentVersion !== null &&
       versions.currentAgentVersion !== versions.agentVersion
-        ? chalk.yellow(` (deployed: v${versions.currentAgentVersion})`)
+        ? chalk.yellow(` (deployed: v${inline(versions.currentAgentVersion)})`)
         : ''
     const lines = [
-      `${chalk.bold(run.agentKey)} ${run.id}  ${status}  attempt ${run.attempt}`,
-      `version v${versions.agentVersion}${moved}  worker ${versions.workerVersionId ?? '—'}${
-        run.parentRunId ? `  parent ${run.parentRunId}` : ''
-      }${run.domain && run.domain !== 'core' ? `  domain ${run.domain}` : ''}`,
+      `${chalk.bold(inline(run.agentKey))} ${inline(run.id)}  ${status}  attempt ${inline(run.attempt)}`,
+      `version v${inline(versions.agentVersion)}${moved}  worker ${inline(versions.workerVersionId ?? '—')}${
+        run.parentRunId ? `  parent ${inline(run.parentRunId)}` : ''
+      }${run.domain && run.domain !== 'core' ? `  domain ${inline(run.domain)}` : ''}`,
       `spend ${spend.own.tokens} tokens ${usd(spend.own.costUsd)} in ${spend.own.calls} calls` +
         (children.length
           ? `; with children ${spend.tree.tokens} tokens ${usd(spend.tree.costUsd)}`
@@ -369,8 +377,8 @@ export async function runAgentsInspect(ctx: CommandContext, runId: string): Prom
         (spend.budget.maxTokens !== undefined ? `  / max ${spend.budget.maxTokens} tokens` : '') +
         (spend.budget.maxCostUsd !== undefined ? `  / max ${usd(spend.budget.maxCostUsd)}` : ''),
     ]
-    if (run.subject) lines.push(`about ${run.subject.type} ${run.subject.id}`)
-    if (run.error) lines.push(chalk.red(`error: ${run.error}`))
+    if (run.subject) lines.push(`about ${inline(run.subject.type)} ${inline(run.subject.id)}`)
+    if (run.error) lines.push(chalk.red(`error: ${neutralise(run.error)}`))
     lines.push('')
     const start = entries[0]?.at.getTime() ?? 0
     lines.push(

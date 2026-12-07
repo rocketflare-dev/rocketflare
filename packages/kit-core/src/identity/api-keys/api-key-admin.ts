@@ -2,7 +2,9 @@
  * A tenant's API keys as a person administers them — everything `routes/keys.ts` answers. Each
  * entry point asserts `manage ApiKey` (admin+; a member has `read` only and is refused) from the
  * `auth.ability` it is handed, before any query, then a raw path id's shape (`requireUuid`), so
- * the 403 comes before the 404. Every query names the auth context's tenant.
+ * the 403 comes before the 404. Every query names the auth context's tenant. Creating a key also
+ * needs a signed-in session (`assertAccountSession`): a key never mints another key, whose scopes
+ * and expiry would be its own.
  *
  * **The plaintext leaves exactly once**, in {@link createApiKeyAs}'s answer. Every other read is
  * {@link toApiKeyDto} — the prefix, never the hash, never the key. Revoking is soft (`revokedAt`),
@@ -23,6 +25,7 @@ import type { Defer } from '../../http/route-helpers'
 import type { AuthContext } from '../../http/types'
 import { assertCan, requireUuid } from '../../permissions/internal/assert-can'
 import { type ApiKey, apiKeys } from '../tables/api-keys'
+import { assertAccountSession } from './internal/api-key-session'
 import { mintApiKey } from './internal/api-keys'
 
 /** Who acts, in which tenant. `tenantId` is the auth context's, never the request's. */
@@ -38,9 +41,10 @@ export interface ApiKeyWriteDeps extends ApiKeyAdminScope {
   defer: Defer
 }
 
-/** A create: also the slug a new key's prefix is derived from. */
+/** A create: also the slug a new key's prefix is derived from, and the session (never a key). */
 export interface ApiKeyCreateDeps extends ApiKeyWriteDeps {
   cfg: Pick<CoreConfig, 'APP_SLUG'>
+  auth: ApiKeyAdminScope['auth'] & Pick<AuthContext, 'session'>
 }
 
 /** A key as it may leave the server after its creation: the prefix, never the hash or the key. */
@@ -80,13 +84,17 @@ export async function listApiKeys(
   return { items: rows.map(toApiKeyDto), total: totalRow?.total ?? 0 }
 }
 
-/** Mint a key for the caller in this tenant (`POST /`) — the ONE answer that carries `key`. */
+/**
+ * Mint a key for the caller in this tenant (`POST /`) — the ONE answer that carries `key`. From a
+ * signed-in session only: a request made with an API key is 403 `insufficient_scope`.
+ */
 export async function createApiKeyAs(
   deps: ApiKeyCreateDeps,
   input: CreateApiKeyRequest
 ): Promise<CreateApiKeyResponse> {
   const { db, cfg, tenantId, auth, defer } = deps
   assertCan(auth.ability, 'manage', 'ApiKey')
+  assertAccountSession(auth)
   const { row, plaintext } = await mintApiKey(db, cfg, {
     tenantId,
     createdByUserId: auth.user.id,

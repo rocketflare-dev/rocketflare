@@ -48,6 +48,7 @@ import {
   type SourceKind,
 } from '@rocketflare/kit-contracts/ai/knowledge-facts'
 import { KNOWLEDGE_USAGE_FEATURES } from '@rocketflare/kit-contracts/ai/usage'
+import { CORE_UNIT_ID } from '@rocketflare/kit-contracts/org/domain-grants'
 import { stripControlChars } from '@rocketflare/kit-core/db/internal/text'
 import { tenantFeatures } from '@rocketflare/kit-core/features/internal/features'
 import { enqueueJob, type ValidatedJobs } from '@rocketflare/kit-core/jobs/internal/producer'
@@ -798,7 +799,11 @@ async function runExtraction(
   const documentDate = doc.createdAt
   const sourceKind = documentSourceKind(doc)
   const reviewerUserId = documentReviewer(doc)
-  const visibility = doc.visibility === 'groups' ? 'groups' : 'tenant'
+  // Tenant-wide only when every member may open the document: `tenant` visibility in the core
+  // collection. A unit's collection is read only by who may open the unit, so it counts as
+  // restricted, and its names never reach a shared entity (`ResolveContext.documentVisibility`).
+  const visibility =
+    doc.visibility === 'tenant' && doc.domain === CORE_UNIT_ID ? 'tenant' : 'groups'
 
   const resolveCtx: ResolveContext = {
     db,

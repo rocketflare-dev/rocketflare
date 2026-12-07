@@ -28,6 +28,13 @@
  *    a protobuf client resumes by `?afterSeq=` only — and a `: ping` comment frame written into a
  *    binary stream is not a valid protobuf frame and poisons everything after it.
  *
+ * The viewer is authorized at open and **re-checked every {@link RUN_STREAM_RECHECK_MS}**: the
+ * request's credential resolved again (signed out, a revoked key, blocked, removed, a suspended
+ * organisation) and the run asked for again with today's context (`requireRun`: the ability, the
+ * visibility rule, an ask's assignee). Removing a member closes their sockets by a push; nothing
+ * can push to this connection, so it asks. A failed check closes it like any other cap, with no
+ * terminal event, and the reconnect is refused as JSON.
+ *
  * A **parked** run needs no code here: `finish` already returns
  * `RUN_FINISHED { outcome: { type: 'interrupt' } }` for `awaiting_input`, so the generic terminal
  * branch fires and the connection closes. A run parked for seven days therefore holds no
@@ -50,7 +57,8 @@ import {
   RUN_STREAM_SLOW_MS,
   RUN_STREAM_TAIL_LIMIT,
 } from '@rocketflare/kit-contracts/registry/agents'
-import { ValidationError } from '@rocketflare/kit-core/http/errors'
+import { ForbiddenError, NotFoundError, ValidationError } from '@rocketflare/kit-core/http/errors'
+import { reauthenticate } from '@rocketflare/kit-core/http/middleware/auth'
 import { streamDatabase, withAuthAndDb } from '@rocketflare/kit-core/http/route-helpers'
 import type { AppContext, AuthContext } from '@rocketflare/kit-core/http/types'
 import { assertCan } from '@rocketflare/kit-core/permissions/internal/assert-can'
@@ -62,6 +70,15 @@ import { type AgentRunEventRow, type AgentRunRow, agentRunEvents } from '../sche
 import { createRunProjector, type RunProjectionContext } from './agui-projection'
 import { listArtifacts, toAgentArtifact } from './internal/artifacts'
 import { getRun, toAgentRun, toAgentRunEvent } from './internal/runs'
+import { requireRun } from './run-reads'
+
+/**
+ * How often an open stream asks again whether its viewer may still read the run. Thirty seconds
+ * bounds how long a removed, blocked, signed-out or suspended viewer keeps receiving rows, at about
+ * twenty re-checks per ten-minute stream: one session read (or a key's five) and one run read,
+ * well inside the subrequest budget the tail already keeps.
+ */
+export const RUN_STREAM_RECHECK_MS = 30_000
 
 /**
  * The clock, the wait and the two caps, injected so the tests are not timer-bound — and not
@@ -74,6 +91,7 @@ interface RunStreamDeps {
   sleep: (ms: number) => Promise<void>
   maxMs: number
   idleCapMs: number
+  recheckMs: number
 }
 
 const REAL_DEPS: RunStreamDeps = {
@@ -81,6 +99,7 @@ const REAL_DEPS: RunStreamDeps = {
   sleep: ms => new Promise(resolve => setTimeout(resolve, ms)),
   maxMs: RUN_STREAM_MAX_MS,
   idleCapMs: RUN_STREAM_IDLE_CAP_MS,
+  recheckMs: RUN_STREAM_RECHECK_MS,
 }
 
 /** Where the bytes go. `aborted` is polled between ticks, so a closed tab stops the loop. */
@@ -99,6 +118,12 @@ interface RunStreamParams extends Pick<AuthContext, 'actor'> {
   afterSeq: number
   /** The request's `Accept`, for transport negotiation. */
   accept?: string
+  /**
+   * May the viewer still read this run? Asked every `recheckMs`, never on the tick it opened (the
+   * route has just asked); `false` closes the stream before another row is written. Absent, the
+   * answer is "no": a caller with no way to ask holds a stream for one interval, then reconnects.
+   */
+  viewerMayRead?: () => Promise<boolean>
 }
 
 /** Rows after `cursor`, oldest first, bounded. The one query a quiet tick makes. */
@@ -141,6 +166,7 @@ type RunStreamOutcome =
   | 'idle_cap'
   | 'duration_cap'
   | 'settled_without_terminal'
+  | 'access_lost'
 
 /**
  * The loop, as a plain function over a sink: no hono, no ExecutionContext, no real timers. The
@@ -151,7 +177,7 @@ export async function runStreamBody(
   sink: RunStreamSink,
   deps: Partial<RunStreamDeps> = {}
 ): Promise<RunStreamOutcome> {
-  const { now, sleep, maxMs, idleCapMs } = { ...REAL_DEPS, ...deps }
+  const { now, sleep, maxMs, idleCapMs, recheckMs } = { ...REAL_DEPS, ...deps }
   const { db, tenantId } = params
   const runId = params.run.id
   const encoder = createAguiEncoder(params.accept)
@@ -180,6 +206,7 @@ export async function runStreamBody(
   let emptyTicks = 0
   let lastRowAt = now()
   let lastHeartbeat = now()
+  let lastCheck = now()
   const deadline = now() + maxMs
 
   // The head belongs to a stream starting from the beginning; a resume must not replay it, or the
@@ -188,6 +215,11 @@ export async function runStreamBody(
 
   while (true) {
     if (sink.aborted) return 'aborted'
+    // Before the tail, so no row written after the viewer lost access goes out once it is noticed.
+    if (now() - lastCheck >= recheckMs) {
+      if (!(await params.viewerMayRead?.())) return 'access_lost'
+      lastCheck = now()
+    }
 
     // Two statements, concurrently (postgres.js pipelines them on one connection; neon-http sends
     // two requests). The run
@@ -336,6 +368,7 @@ export function streamRunAgui(c: AppContext, run: AgentRunRow, afterSeq: number)
           run,
           afterSeq,
           accept: c.req.header('Accept'),
+          viewerMayRead: () => viewerMayRead(c, handle.db, tenantId, run.id),
         },
         sink
       )
@@ -348,4 +381,27 @@ export function streamRunAgui(c: AppContext, run: AgentRunRow, afterSeq: number)
       await handle.close()
     }
   })
+}
+
+/**
+ * The request's credential resolved again on the stream's own client, then the run asked for again
+ * with what it resolves to: still this tenant, and `requireRun`'s whole read rule (the ability, the
+ * visibility rule, an ask's assignee). Any refusal is a "no"; a database failure throws, and the
+ * route closes the stream on it as on any other failure.
+ */
+async function viewerMayRead(
+  c: AppContext,
+  db: AgentsDatabase,
+  tenantId: string,
+  runId: string
+): Promise<boolean> {
+  const auth = await reauthenticate(c, db)
+  if (!auth || auth.tenantId !== tenantId) return false
+  try {
+    await requireRun({ db, tenantId, auth }, runId)
+    return true
+  } catch (err) {
+    if (err instanceof ForbiddenError || err instanceof NotFoundError) return false
+    throw err
+  }
 }

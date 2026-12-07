@@ -41,7 +41,7 @@ development; a default that makes a deployment unsafe counts as deployed.
 | Member | Use what the CASL matrix grants in their tenant; see documents visible to them | Reach another tenant; read a restricted document; raise their own role |
 | Admin | Manage their tenant within the matrix | Create or remove an owner; extract a stored credential |
 | Owner | Everything in their tenant | Reach another tenant |
-| API key | Act as its tenant and role, within its stated scopes and expiry; read its creator's profile, and with a write scope edit it (`PATCH /api/me`, which the CLI uses) | Exceed either; reach `/api/admin/*`; list or act in its creator's other organisations, invitations or access requests |
+| API key | Act as its tenant and role, within its stated scopes and expiry; read its creator's profile, and with a write scope edit it (`PATCH /api/me`, which the CLI uses) | Exceed either; create another key; reach `/api/admin/*`; list or act in its creator's other organisations, invitations or access requests |
 | Support, global admin | Cross-tenant work through `/api/admin/*` and the audited entry path | Keep elevated access after losing the role |
 | Document author (including a colleague or an uploaded file's source) | Supply text that the model reads | Steer another user's model turn into disclosure or an action |
 | The model | Call tools bound to the requester's scope | Choose a tenant, or exceed the requester |
@@ -108,7 +108,7 @@ An app holds its processes as UNITS: the kit's `core`, installed plugins, and ap
 | Control | Who sets it | What it defends | A finding if |
 |---|---|---|---|
 | Domain grant (`domain_grants`) | Admin+ (`manage Group`) | A group's role INSIDE one unit: only that unit's own subjects follow it | A grant changes a core subject (documents, members, settings), raises an owner, admin or support visitor, survives its group, or reaches another tenant's unit |
-| Access mode (`domain_settings.access`) | Admin+ | `groups`: only granted groups and the tenant's admins open the unit | Any door — API mount, UI guard, agent list, `POST /runs`, the tool lists for chat, agents and MCP — lets in someone the mode excludes |
+| Access mode (`domain_settings.access`) | Admin+ | `groups`: only granted groups and the tenant's admins open the unit | Any door — API mount, UI guard, agent list, `POST /runs`, the tool lists for chat, agents and MCP, the knowledge facts readers of its entity types — lets in someone the mode excludes |
 | Kill switch (`domain_settings.enabled`) | Admin+ | Off: the unit's code does not run for that organisation, owners and global admins included | Any of its mounts, tools, agents, queued or parked runs, jobs, event handlers, `definePublic` functions, `perTenantTask` crons, or public mounts after `requireOn` runs while it is off there |
 | `dependsOn` and `public.ts` | Code (the boundary check) | A unit reaches another only through its public door, along a declared edge | A domain imports another's internals, or a door's function runs without `definePublic` |
 
@@ -141,8 +141,10 @@ Spend is capped as a chain, tightest first: run → agent → domain → tenant,
 may only LOWER an agent's or a domain's (`budget_overrides`). It defends model spend against a
 low-trust actor and against a runaway agent. A finding if: an override raises a cap; an active-run
 cap is counted in memory rather than from `agent_runs`; a running run's meter skips the agent's or
-the domain's daily cap; one tenant's spend or override changes another's; or a unit's
-`streamChat` escapes its domain's cap.
+the domain's daily cap; one tenant's spend or override changes another's; a unit's
+`streamChat` escapes its domain's cap; or a tenant admin's model choice (an `agent_models` pin, a
+`workers_ai` row) puts calls the deployment pays for outside every cap (a cap counts priced rows
+only, so an unpriced platform-billed model is refused while one applies).
 
 ### Agent governance: inventory, tier, maxAutonomy, the trifecta, the audit record
 
@@ -153,19 +155,21 @@ the domain's daily cap; one tenant's spend or override changes another's; or a u
   tenant's limits.
 - **The autonomy tier** is computed, never declared: `suggest` (every tool only reads), `approve`
   (every write or egress tool asks a person), `act`. A tool that does not answer `egress` counts as
-  egress, and `requiresApprovalWhen` is not approval. **`maxAutonomy`** on an agent is a ceiling
-  judged over the REAL tool set before a journaled loop's first turn; above it the run fails
-  (`agent_autonomy_exceeded`) and nothing reaches the model. **An organisation may lower a tier,
+  egress, and `requiresApprovalWhen` is not approval, even beside `requiresApproval: true`.
+  **`maxAutonomy`** on an agent is a ceiling judged over the REAL tool set before a journaled
+  loop's first turn; above it the run fails (`agent_autonomy_exceeded`) and nothing reaches the
+  model. **An organisation may lower a tier,
   never raise it** (`autonomy_limits`, admin+): `approve` makes every write or egress tool in that
   agent's loops ask a person, `suggest` refuses a loop handed one. A finding if: a limit raises an
   agent above its `maxAutonomy` or above what its tools compute; a tightened tool runs without
-  the approval it now needs on any path (the resume path included); one tenant's limit changes
+  the approval it now needs on any path (the resume path included); a limited unit's write or
+  egress tool runs in chat (a unit's `streamChat` included) or on MCP; one tenant's limit changes
   another's runs; or a refused loop sends anything to the model.
 - **The trifecta** is a set holding a tool that returns organisation content (private and
   untrusted at once, `readsContent`, absent = true) and an egress tool nothing answers: a planted
   instruction in a document can make the model send data out. It is REFUSED — gate, `plugin
-  check`, an agent loop before its first turn, chat's tools at call time. An egress tool is
-  answered by `requiresApproval`, a recorded acceptance (`egressAccepted`, egress to a party the
+  check`, an agent loop before its first turn, chat's tools (a unit's `streamChat` included) at
+  call time. An egress tool is answered by `requiresApproval`, a recorded acceptance (`egressAccepted`, egress to a party the
   organisation chose) or a source rule (`egressGuard`): the kit runs a guarded URL without a
   person only when the person wrote it or an accepted tool's result returned it in the same run
   or chat; never a link from fetched content, the model's text or another tool. A finding if: a
@@ -183,10 +187,10 @@ the domain's daily cap; one tenant's spend or override changes another's; or a u
   a journaled loop; an admin change commits without its row; the export
   (`/api/agents/audit/export`, admin+) leaks another tenant's events or full arguments when
   digests are configured.
-- **Documented as ungated** (CONCEPTS §9 Known gaps): MCP is not judged by the tier, the trifecta
-  or a tenant's limit (the remote client runs its own loop); a tool loop not handed
-  `ctx.journal`, and a model-free agent, are not judged; a tenant's limit does not reach chat
-  (which already drops every approval-gated tool); an agent's own tools are invisible to the gate
+- **Documented as ungated** (CONCEPTS §9 Known gaps): MCP is not judged by the tier or the
+  trifecta (the remote client runs its own loop); a tool loop not handed `ctx.journal`, and a
+  model-free agent, are not judged; on chat (the kit's and a unit's `streamChat`) and MCP only a
+  unit's limit applies, never an agent's own; an agent's own tools are invisible to the gate
   and the inventory; chat's tool calls are not in the audit record (MCP keeps its own call log),
   and the record is append-only by convention, not tamper-evident.
 

@@ -135,3 +135,52 @@ export function knowledgeEntityType(
 ): EntityTypeRegistration | undefined {
   return knowledgeEntityTypes(units).find(t => t.type === type)
 }
+
+/**
+ * Who reads a type's rows: the units they may open (`AccessScope.domains` — the access mode, their
+ * grants and the kill switch), or, with none listed, a maintenance scope (`bypass`) that opens
+ * every unit; any other scope opens none, as its documents read `core` only.
+ */
+export interface EntityTypeReader {
+  readonly bypass: boolean
+  readonly domains?: readonly string[]
+}
+
+/**
+ * The governed unit that registers each type in `units`, by type. Read from the list each call (a
+ * handful of units), so it always names the units the caller holds now.
+ */
+function ownersOf(units: readonly EntityTypeUnit[]): ReadonlyMap<string, string> {
+  return new Map(
+    units
+      .filter(isGovernedUnit)
+      .flatMap(unit => (unit.knowledgeEntityTypes ?? []).map(t => [t.type, unit.id] as const))
+  )
+}
+
+/**
+ * The registered types whose rows `reader` may reach: those of a unit they may open. A type of a
+ * unit closed to them (restricted, or turned off) is left out, so its table is never searched,
+ * resolved or labelled for them. A type no unit in `units` declares (a test's own registry) stays.
+ */
+export function openEntityTypes(
+  units: readonly EntityTypeUnit[],
+  reader: EntityTypeReader
+): readonly EntityTypeRegistration[] {
+  const all = knowledgeEntityTypes(units)
+  const byType = ownersOf(units)
+  const opens = (unit: string) => (reader.domains ? reader.domains.includes(unit) : reader.bypass)
+  return all.filter(t => {
+    const owner = byType.get(t.type)
+    return owner === undefined || opens(owner)
+  })
+}
+
+/** One registered type by name when `reader` may open its unit, else undefined. */
+export function openEntityType(
+  units: readonly EntityTypeUnit[],
+  reader: EntityTypeReader,
+  type: string
+): EntityTypeRegistration | undefined {
+  return openEntityTypes(units, reader).find(t => t.type === type)
+}
