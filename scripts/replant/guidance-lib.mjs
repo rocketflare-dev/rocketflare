@@ -391,17 +391,29 @@ export function baseFor(home, { kitBeside, frontmatter }) {
 const SEPARATOR_ROW = /^\|[\s|:-]*\|?$/
 
 /**
- * `blocks` (of `text`) with each table row that heads a table marked by the separator row under it
- * in `text` (`separator`): the split counts a separator row as the kit's and drops it, and
- * `renderAppFile` puts it back so the table still renders.
+ * `blocks` (of `text`) with each table row placed in its table in `text`: `table` (the line its
+ * table starts on, so rows of two tables are never joined), `separator` on a row that heads a
+ * table (the separator row under it), and `header` on any other row (`{ text, separator }`, the
+ * table's header and separator rows). The split counts a separator row, and a header row it
+ * matched, as the kit's and drops them; `renderAppFile` puts them back so the table still renders.
  */
 export function withTableSeparators(blocks, text) {
   const lines = String(text ?? '').split('\n')
+  let from = 0
   return blocks.map(b => {
     if (b.kind !== 'row') return b
-    const at = lines.findIndex(l => l === b.text)
-    const next = at >= 0 ? lines[at + 1] : undefined
-    return next !== undefined && SEPARATOR_ROW.test(next.trim()) ? { ...b, separator: next } : b
+    let at = lines.indexOf(b.text, from)
+    if (at < 0) at = lines.indexOf(b.text)
+    if (at < 0) return b
+    from = at + 1
+    let start = at
+    while (start > 0 && /^\s*\|/.test(lines[start - 1])) start -= 1
+    const below = lines[start + 1]
+    const separator = below !== undefined && SEPARATOR_ROW.test(below.trim()) ? below : undefined
+    const out = { ...b, table: start }
+    if (at === start) return separator ? { ...out, separator } : out
+    if (separator && at > start + 1) out.header = { text: lines[start], separator }
+    return out
   })
 }
 
@@ -436,8 +448,13 @@ export function renderAppFile(base, { own, resembled }, { source, pin, release }
         row && b.separator && !(next?.kind === 'row' && SEPARATOR_ROW.test(next.text.trim()))
           ? `\n${b.separator}`
           : ''
-      if (row && lastRow) parts[parts.length - 1] += `\n${b.text}${sep}`
-      else parts.push(`${b.text}${sep}`)
+      // Rows of two tables are two tables; a run of rows below a header the app did not write
+      // gets that header and separator back.
+      const sameTable = row && lastRow && own[i - 1]?.table === b.table
+      const header =
+        row && !sameTable && b.header ? `${b.header.text}\n${b.header.separator}\n` : ''
+      if (sameTable) parts[parts.length - 1] += `\n${b.text}${sep}`
+      else parts.push(`${header}${b.text}${sep}`)
       lastRow = row
     }
   }

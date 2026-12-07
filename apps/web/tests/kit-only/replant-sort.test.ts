@@ -535,7 +535,9 @@ describe('the rules, alone', () => {
     expect([...s.app, ...s.edited].map(b => b.text).join('\n')).toContain('crm.acme.example')
     // The exact swap still reads as the kit's.
     const swapped = '# Deploy\n\nProduction is served from app.acme.example behind the WAF.\n'
-    expect(separateNormalised(swapped, [kit], { domains: compareDomains('acme.example') }).kit).toBe(2)
+    expect(
+      separateNormalised(swapped, [kit], { domains: compareDomains('acme.example') }).kit
+    ).toBe(2)
   })
 
   it('carries an own table whole: its rows together and its separator row under the header', () => {
@@ -552,6 +554,22 @@ describe('the rules, alone', () => {
     expect(text).toContain(
       'Acme runs as one tenant:\n\n| Var | Value |\n|---|---|\n| `TENANCY_MODE` | `single` |\n| `SIGNUP_MODE` | `open` |\n\nThen deploy.'
     )
+  })
+
+  it('keeps own rows of two tables apart, each under the header it had', () => {
+    const kit =
+      '# Ports\n\n| Service | Port |\n|---|---|\n| web | 3000 |\n\n| Queue | Consumer | Batch |\n|---|---|---|\n| jobs | worker | 10 |\n'
+    const copy =
+      '# Ports\n\n| Service | Port |\n|---|---|\n| web | 3000 |\n| crm-sync | 4100 |\n\n| Queue | Consumer | Batch |\n|---|---|---|\n| jobs | worker | 10 |\n| crm-events | crm | 5 |\n'
+    const s = separateNormalised(copy, [kit], {})
+    const own = withTableSeparators(s.app, copy)
+    const text = renderAppFile(
+      '',
+      { own, resembled: [] },
+      { source: 'CLAUDE.md', pin: '0.51.4', release: '1.0.0' }
+    )
+    expect(text).toContain('| Service | Port |\n|---|---|\n| crm-sync | 4100 |\n\n')
+    expect(text).toContain('| Queue | Consumer | Batch |\n|---|---|---|\n| crm-events | crm | 5 |')
   })
 
   it("says that installed plugins' guidance is written before the plugins step", () => {
