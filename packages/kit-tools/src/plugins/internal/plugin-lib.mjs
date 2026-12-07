@@ -2470,8 +2470,8 @@ export const CORE_TOOL_NAMES = [
 
 /**
  * The paths core reserves for the MCP server, its authorization server and the OAuth discovery
- * documents — `isReservedPath` in `apps/web/src/api/utils/routes/api-prefixes.ts`, which refuses
- * them at load; this is the static half `pnpm plugin check` reports before anything boots.
+ * documents — `isReservedPath` in `packages/kit-core/src/http/api-prefixes.ts`, which refuses
+ * them at load; `routeClaimProblems` is the static half `pnpm plugin check` reports first.
  */
 export function isReservedPluginPath(path) {
   const p = String(path).toLowerCase()
@@ -2483,6 +2483,142 @@ export function isReservedPluginPath(path) {
     p.startsWith('/.well-known/oauth-') ||
     p === '/.well-known/openid-configuration'
   )
+}
+
+/**
+ * The path prefixes the kit's own Worker routes hold — `apiPrefixes([])` in
+ * `packages/kit-core/src/http/api-prefixes.ts`, pinned equal by `plugin-lib.test.ts`. A plugin
+ * route lives under `/api/<id>` (public: `/api/hooks/<id>`) or under one of its own `apiPrefixes`,
+ * and an `apiPrefixes` entry lies outside every one of these.
+ */
+export const KIT_PATH_PREFIXES = Object.freeze([
+  '/api',
+  '/auth',
+  '/ws',
+  '/mcp',
+  '/oauth',
+  '/.well-known/oauth-protected-resource',
+  '/.well-known/oauth-authorization-server',
+  '/.well-known/openid-configuration',
+])
+
+/** `/x/*` and `/x/` → `/x`: how a prefix is compared. */
+const routePath = p =>
+  String(p)
+    .replace(/\/\*+$/, '')
+    .replace(/\/+$/, '') || '/'
+
+/** Whether `path` is `prefix` or beneath it, by whole segments (`/api/a` is not under `/api/ab`). */
+const underPath = (path, prefix) =>
+  prefix === '/' || path === prefix || path.startsWith(`${prefix}/`)
+
+/** Whether two prefixes share any path: one is the other or beneath it. */
+const overlaps = (a, b) => underPath(a, b) || underPath(b, a)
+
+/**
+ * The route claims that break a plugin's namespace, over every installed plugin at once.
+ *
+ * `plugins`: `[{ id, apiPrefixes: [{ path, file, line }], mounts: [{ key, prefix, file, line }] }]`,
+ * `key` being `mounts` or `publicMounts` and `prefix` already read (`mountClaims`). Each problem is
+ * `{ id, kind, path, others, file, line, problem, fix }`:
+ *
+ * - `route-prefix`: an `apiPrefixes` entry on or around a kit prefix (`/api`, `/auth`, `/mcp`…).
+ *   The entry joins the SPA catch-all and `run_worker_first`, and its mount is registered beside the
+ *   kit's: Hono matches in registration order, so one of the two silently stops answering.
+ * - `route-namespace`: a mount outside `/api/<id>` and the plugin's own `apiPrefixes`, or a public
+ *   mount outside `/api/hooks/<id>` (or an authed one inside `/api/hooks`, public by definition).
+ *   Without it every other rule here is moot: a mount nothing declares is one nobody else can see.
+ * - `route-collision`: a prefix overlapping another plugin's, either way round. Hono matches in
+ *   registration order, so the plugin listed later never answers there; one problem per plugin.
+ */
+export function routeClaimProblems(plugins = []) {
+  const out = []
+  const claimsOf = p => [
+    ...(p.apiPrefixes ?? []).map(a => ({ kind: 'apiPrefixes', path: routePath(a.path), ...a })),
+    ...(p.mounts ?? [])
+      .filter(m => typeof m.prefix === 'string')
+      .map(m => ({ kind: m.key, path: routePath(m.prefix), file: m.file, line: m.line })),
+  ]
+  for (const p of plugins) {
+    const own = (p.apiPrefixes ?? []).map(a => routePath(a.path))
+    for (const a of p.apiPrefixes ?? []) {
+      const path = routePath(a.path)
+      const kit = KIT_PATH_PREFIXES.find(k => overlaps(path, k))
+      if (!path.startsWith('/') || path === '/' || kit || isReservedPluginPath(path)) {
+        out.push({
+          id: p.id,
+          kind: 'route-prefix',
+          path,
+          others: [],
+          file: a.file,
+          line: a.line ?? null,
+          problem: kit
+            ? `declares the API prefix ${path}, which overlaps the kit's ${kit}`
+            : `declares the API prefix '${path}', which is not a path below /`,
+          fix:
+            `serve it under /api/${p.id} (a mount needs no apiPrefixes entry there); an ` +
+            "apiPrefixes entry is a path the kit's own routes never use",
+        })
+      }
+    }
+    for (const m of p.mounts ?? []) {
+      if (typeof m.prefix !== 'string') continue
+      const path = routePath(m.prefix)
+      const pub = m.key === 'publicMounts'
+      const root = pub ? `/api/hooks/${p.id}` : `/api/${p.id}`
+      const inside = pub
+        ? underPath(path, root)
+        : (underPath(path, root) || own.some(o => underPath(path, o))) &&
+          !underPath(path, '/api/hooks')
+      if (inside) continue
+      out.push({
+        id: p.id,
+        kind: 'route-namespace',
+        path,
+        others: [],
+        file: m.file,
+        line: m.line ?? null,
+        problem: pub
+          ? `mounts the public route ${path}, outside its namespace ${root}`
+          : underPath(path, '/api/hooks')
+            ? `mounts the authed route ${path} under /api/hooks, which is public by definition`
+            : `mounts ${path}, outside its namespace (${root}${own.length ? `, or ${own.join(', ')}` : ''})`,
+        fix: pub
+          ? `move it under ${root}`
+          : `move it under ${root}; a path outside /api also needs an apiPrefixes entry in plugin.json, clear of the kit's and every other plugin's`,
+      })
+    }
+  }
+  // Collisions: one finding per plugin per path, naming the others.
+  const all = plugins.flatMap(p => claimsOf(p).map(c => ({ ...c, id: p.id })))
+  const seen = new Set()
+  for (const c of all) {
+    const others = [
+      ...new Set(all.filter(o => o.id !== c.id && overlaps(c.path, o.path)).map(o => o.id)),
+    ].sort()
+    if (others.length === 0) continue
+    const key = `${c.id}\0${c.path}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    const theirs = [
+      ...new Set(
+        all
+          .filter(o => others.includes(o.id) && overlaps(c.path, o.path))
+          .map(o => `'${o.id}'s ${o.path}`)
+      ),
+    ]
+    out.push({
+      id: c.id,
+      kind: 'route-collision',
+      path: c.path,
+      others,
+      file: c.file,
+      line: c.line ?? null,
+      problem: `claims ${c.path}, which overlaps ${theirs.join(', ')}`,
+      fix: `keep each plugin's routes under its own /api/<id>: Hono answers a path from the plugin registered first, so the other never sees it`,
+    })
+  }
+  return out
 }
 
 /** Every `const NAME = 'literal'` in a source — how a tool's `name: SOME_CONST` is resolved. */

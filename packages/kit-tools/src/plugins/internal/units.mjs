@@ -18,9 +18,9 @@
  *   through its `public.ts` (or its shared contracts) and only along a declared edge, and a plugin
  *   only through its published entries; a plugin never imports a domain; kit core never imports a
  *   domain except through the app's unit lists;
- * - tables: every table a domain defines is in its namespace, no two units define one name, and no
- *   unit defines a table inside a domain's namespace — except between two of the kit's examples,
- *   which share `example_` on purpose;
+ * - tables: every table a domain defines is in its namespace, no two units (nor a unit and the kit)
+ *   define one name, and no unit defines a table inside a domain's namespace — except between two
+ *   of the kit's examples, which share `example_` on purpose;
  * - direct use of ANOTHER unit's table objects: allowed, and a `warn` naming the file and the table
  *   and pointing at the owner's public functions, so the owner's rules apply and the edge shows;
  * - public functions: every function a domain's `public.ts` or a plugin's server entry exports is
@@ -443,11 +443,10 @@ export function readUnits(repoRoot, { manifest = null } = {}) {
     const files = trees
       .flatMap(t => sourceFilesUnder(repoRoot, t))
       .filter(f => !f.startsWith(`packages/plugin-${id}/skills/`))
-    const dbFiles = files.filter(
-      f =>
-        f.startsWith(`apps/web/src/plugins/${id}/db/`) ||
-        f.startsWith(`packages/plugin-${id}/src/db/`)
-    )
+    // Every table the plugin defines, wherever it is: a plugin package keeps its schema in
+    // `src/schema/` (the shape before 1.0 used `db/`), and reading one folder left a package's
+    // tables out of every check below. A test's fixture table is never migrated.
+    const tableFiles = files.filter(f => !isTestFile(f))
     units.push({
       kind: 'plugin',
       id,
@@ -457,7 +456,7 @@ export function readUnits(repoRoot, { manifest = null } = {}) {
       dependsOn: [],
       tablePrefix: defaultTablePrefix(id),
       tables: null,
-      definedTables: tableDefinitions(repoRoot, dbFiles),
+      definedTables: tableDefinitions(repoRoot, tableFiles),
       example: examples.has(id),
       problems: [],
     })
@@ -640,8 +639,27 @@ export function dependencyCycles(domains) {
   return cycles
 }
 
-/** Table names: inside the owner's namespace, unique, and never inside a domain's namespace. */
-export function tableFindings(units) {
+/**
+ * The kit's own tables: every `pgTable('<name>', …)` in a kit package's source, tests left out.
+ * `{ name, exportName, file, line }`, as `tableDefinitions`.
+ */
+export function kitTableDefinitions(repoRoot) {
+  const files = listPackages(repoRoot, { kinds: ['kit'] })
+    .flatMap(p => sourceFilesUnder(repoRoot, `${p.dir}/src`))
+    .filter(f => /\.tsx?$/.test(f) && !isTestFile(f))
+  return tableDefinitions(repoRoot, files)
+}
+
+/**
+ * Table names: inside the owner's namespace (a domain's; a plugin's prefix is a convention, D22),
+ * unique across every unit and the kit, and never inside a domain's namespace.
+ *
+ * Unique by SQL name, read from the `pgTable` calls rather than from a manifest: drizzle-kit keys
+ * its snapshot by the name, so two objects with one name become one table — the next
+ * `pnpm db:generate` writes a `DROP TABLE` for the name that went missing and one unit's code then
+ * reads the other's rows. TypeScript sees nothing (TS2308 is about export NAMES).
+ */
+export function tableFindings(units, { kitTables = [] } = {}) {
   const out = []
   for (const u of units.filter(x => x.kind === 'domain')) {
     for (const t of u.definedTables) {
@@ -660,6 +678,8 @@ export function tableFindings(units) {
       )
     }
   }
+  const kitOwner = new Map()
+  for (const t of kitTables) if (!kitOwner.has(t.name)) kitOwner.set(t.name, t.file)
   const holders = new Map()
   for (const u of units) {
     for (const t of u.definedTables) {
@@ -670,20 +690,21 @@ export function tableFindings(units) {
   }
   for (const [name, list] of holders) {
     const owners = [...new Set(list.map(l => l.unit.id))]
-    if (owners.length < 2) continue
-    // Two PLUGINS sharing a name is `pnpm plugin check`'s finding (`tableClashes`), read from their
-    // manifests; this one is about a domain in the mix.
-    if (list.every(l => l.unit.kind === 'plugin')) continue
+    const kitFile = kitOwner.get(name)
+    if (owners.length < 2 && !kitFile) continue
     for (const { unit, table } of list) {
+      const others = owners.filter(o => o !== unit.id).map(o => `'${o}'`)
+      if (kitFile) others.unshift(`the kit (${kitFile})`)
       out.push(
-        finding('fail', unit.id, 'table-collision', {
+        finding('fail', unit.id, kitFile ? 'table-kit-collision' : 'table-collision', {
           file: table.file,
           line: table.line,
-          problem: `defines the table ${name}, which ${owners
-            .filter(o => o !== unit.id)
-            .map(o => `'${o}'`)
-            .join(', ')} also defines`,
-          fix: 'rename one of them — a single DROP TABLE would take the other unit’s data',
+          table: name,
+          others: owners.filter(o => o !== unit.id),
+          problem: `defines the table ${name}, which ${others.join(', ')} also defines`,
+          fix:
+            `${kitFile ? `rename the ${unit.kind}'s table` : 'rename one of them'} — drizzle-kit ` +
+            'keeps one table per name, so `pnpm db:generate` would drop the other one and its data',
         })
       )
     }
@@ -1592,7 +1613,7 @@ export function unitFindings(repoRoot, { manifest = null, units = null } = {}) {
   const all = units ?? readUnits(repoRoot, { manifest })
   const out = [
     ...identityFindings(repoRoot, all),
-    ...tableFindings(all),
+    ...tableFindings(all, { kitTables: kitTableDefinitions(repoRoot) }),
     ...importFindings(repoRoot, all),
     ...kitInternalFindings(repoRoot, all),
     ...publicDoorFindings(repoRoot, all),

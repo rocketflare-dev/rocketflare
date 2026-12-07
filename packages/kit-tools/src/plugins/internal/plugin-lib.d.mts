@@ -537,6 +537,31 @@ export interface DeprecatedServerMember {
 export const TOOL_NAME_RE: RegExp
 export const CORE_TOOL_NAMES: readonly string[]
 export function isReservedPluginPath(path: string): boolean
+/** The path prefixes the kit's own Worker routes hold (`apiPrefixes([])` in kit-core). */
+export const KIT_PATH_PREFIXES: readonly string[]
+export interface RouteClaimPlugin {
+  id: string
+  apiPrefixes?: readonly { path: string; file: string; line?: number | null }[]
+  mounts?: readonly {
+    key: 'mounts' | 'publicMounts'
+    prefix: string | null
+    file: string
+    line?: number | null
+  }[]
+}
+export interface RouteClaimProblem {
+  id: string
+  kind: 'route-prefix' | 'route-namespace' | 'route-collision'
+  path: string
+  /** The other plugins in a collision; empty otherwise. */
+  others: string[]
+  file: string
+  line: number | null
+  problem: string
+  fix: string
+}
+/** The route claims that break a plugin's namespace, over every installed plugin at once. */
+export function routeClaimProblems(plugins?: readonly RouteClaimPlugin[]): RouteClaimProblem[]
 export function stringConstants(source: string): Map<string, string>
 export interface DeclaredTool {
   name: string | null

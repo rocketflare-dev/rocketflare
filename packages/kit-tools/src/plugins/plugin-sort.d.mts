@@ -40,6 +40,13 @@ export function mountTable(
     sortClass: Map<string, 'engine' | 'scaffold'>
   }
 ): { prefix: string; sort: 'engine' | 'scaffold'; router: string | null }[]
+/** Every route prefix a plugin's code mounts; `prefix` null where the path could not be read. */
+export function mountClaims(sources: { file: string; text: string }[]): {
+  key: 'mounts' | 'publicMounts'
+  prefix: string | null
+  file: string
+  line: number
+}[]
 export function isSorted(manifest: unknown): boolean
 
 export interface SortManifestProblem {

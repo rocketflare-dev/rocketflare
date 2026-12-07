@@ -61,6 +61,7 @@ import {
   declaresToolBuilder,
   egressProblems,
   eventClashes,
+  eventNameProblem,
   governanceProblems,
   hasBarrelLine,
   isVendored,
@@ -79,6 +80,7 @@ import {
   renderDiagnostic,
   renderList,
   repoDisplayName,
+  routeClaimProblems,
   splitRef,
   stringConstants,
   tableClashes,
@@ -88,7 +90,7 @@ import {
   uploadBodyProblems,
 } from '../src/plugins/internal/plugin-lib.mjs'
 import { moduleImports, usesOfSources } from '../src/plugins/internal/surface.mjs'
-import { unitFindings } from '../src/plugins/internal/units.mjs'
+import { readUnits, unitFindings } from '../src/plugins/internal/units.mjs'
 import {
   applyPackagePlan,
   copyPackageRelease,
@@ -120,6 +122,7 @@ import {
 } from '../src/plugins/package/plugin-package.mjs'
 import { pluginDevProblems, pluginDevWarnings } from '../src/plugins/plugin-dev.mjs'
 import { shapeExceptionsOf, shapeProblems } from '../src/plugins/plugin-shape.mjs'
+import { mountClaims } from '../src/plugins/plugin-sort.mjs'
 import { readAllowedSecretNames } from '../src/provision/app-secrets.mjs'
 import {
   dirtyTree,
@@ -1063,10 +1066,18 @@ function cmdCheck(args, host) {
   // nothing enforces it, because nothing derives a table name from an id — so the collision is the
   // checkable half, and it is checked here, where every manifest is in hand. Nothing else sees it:
   // TS2308 catches a duplicated EXPORT name, not a duplicated `pgTable('orders')`, and past that
-  // point drizzle-kit emits DDL for one name twice and `plugin remove` drops the other's table.
+  // point drizzle-kit keeps one of the two (its next migration drops the other's table) and
+  // `plugin remove` drops the other's table too.
+  //
+  // That is the MANIFEST's list. The tables themselves are the `pgTable` calls, which the unit
+  // findings below compare across every plugin, domain and the kit: a clash found there already is
+  // not said twice.
+  const units = readUnits(REPO_ROOT, { manifest: host.manifest })
+  const unitResults = unitFindings(REPO_ROOT, { manifest: host.manifest, units })
+  const sourceClash = new Set(unitResults.filter(f => f.table).map(f => `${f.unit}\0${f.table}`))
   for (const clash of tableClashes(anchors.map(a => a.manifest))) {
     const entry = anchors.find(a => a.manifest.id === clash.id)
-    if (!entry) continue
+    if (!entry || sourceClash.has(`${clash.id}\0${clash.table}`)) continue
     const others = clash.others.map(o => `'${o}'`).join(', ')
     add('fail', `${clash.id}:table:${clash.table}`, {
       others: clash.others,
@@ -1083,18 +1094,57 @@ function cmdCheck(args, host) {
   // **Units: plugins and the app's own domains together** (docs/CONCEPTS.md §17) — ids, edges,
   // table namespaces and the import walk, the same findings `tests/config/units.test.ts` fails on.
   // A `warn` (another unit's table used directly) never changes the exit code.
-  for (const f of unitFindings(REPO_ROOT, { manifest: host.manifest })) {
+  for (const f of unitResults) {
     add(f.severity, `${f.unit}:unit-${f.kind}:${f.file}:${f.line ?? 0}`, {
+      others: f.others,
       file: f.file,
       line: f.line,
       problem: f.problem,
       fix: f.fix,
     })
   }
-  // **Events (D42).** The name rule itself is a manifest problem (above); what needs every manifest
-  // in hand is a name two plugins declare, and what needs the source is a name the manifest lists
-  // and the shared entry never declares — the manifest is the only part `check` can read without
-  // evaluating TypeScript, so it must not drift from the code.
+  // **Routes.** Every plugin's `apiPrefixes` (its manifest) and the `mounts` / `publicMounts` its
+  // code declares, against its own namespace, the kit's prefixes and every other plugin's
+  // (`routeClaimProblems` says why each matters). Read from source like the rest of this audit;
+  // the runtime refuses only the reserved paths (`assertNoReservedPluginPaths`).
+  const routeClaims = []
+  for (const { surface, source, manifest } of anchors) {
+    const unit = units.find(u => u.kind === 'plugin' && u.id === manifest.id)
+    // The package's `scaffold/` is the pristine copy the app's scaffold was made from; the app's
+    // copy is what runs.
+    const sources = (unit?.files ?? [])
+      .filter(
+        f => /\.[cm]?[jt]sx?$/.test(f) && !f.startsWith(`packages/plugin-${manifest.id}/scaffold/`)
+      )
+      .map(f => ({ file: f, text: readFileSync(abs(f), 'utf8') }))
+    const mounts = mountClaims(sources)
+    for (const m of mounts.filter(x => x.prefix === null)) {
+      notes.push(
+        `${manifest.id}: a ${m.key} entry at ${m.file}:${m.line} is not a literal path or a constant this check can follow, so its namespace was not checked`
+      )
+    }
+    const line = jsonKeyLine(source, 'apiPrefixes')
+    routeClaims.push({
+      id: manifest.id,
+      apiPrefixes: (Array.isArray(manifest.apiPrefixes) ? manifest.apiPrefixes : [])
+        .filter(p => typeof p === 'string')
+        .map(p => ({ path: p, file: surface.anchor, line })),
+      mounts,
+    })
+  }
+  for (const p of routeClaimProblems(routeClaims)) {
+    add('fail', `${p.id}:${p.kind}:${p.path}`, {
+      others: p.others,
+      file: p.file,
+      line: p.line,
+      problem: p.problem,
+      fix: p.fix,
+    })
+  }
+  // **Events (D42).** A name two plugins declare needs every manifest in hand; the name rule and a
+  // name the manifest lists that the shared entry never declares are checked per plugin, below.
+  // The manifest is the only part `check` can read without evaluating TypeScript, so it must not
+  // drift from the code.
   for (const clash of eventClashes(anchors.map(a => a.manifest))) {
     const entry = anchors.find(a => a.manifest.id === clash.id)
     if (!entry) continue
@@ -1109,6 +1159,18 @@ function cmdCheck(args, host) {
   for (const { surface, source, manifest } of anchors) {
     const events = Array.isArray(manifest.events) ? manifest.events : []
     if (events.length === 0) continue
+    // The name rule: the runtime refuses a mis-prefixed name at load, and a `kit.` one would be
+    // delivered to every subscriber of the kit's own event of that name.
+    for (const name of events) {
+      const problem = eventNameProblem(manifest.id, name)
+      if (!problem) continue
+      add('fail', `${manifest.id}:event-name:${name}`, {
+        file: surface.anchor,
+        line: jsonKeyLine(source, 'events'),
+        problem: `declares the event ${problem}`,
+        fix: `name it '${manifest.id}.<name>' in "events" and in the shared entry — never 'kit.'`,
+      })
+    }
     const sharedDir = pluginSourceDirs(manifest).contracts
     const sharedSource = existsSync(abs(sharedDir))
       ? walk(abs(sharedDir))

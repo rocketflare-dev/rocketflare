@@ -977,6 +977,7 @@ path); no per-PR previews.
   `CREATE ROLE`s at once are absorbed (`packages/kit-tools/tests/api/db-roles-concurrency.test.ts`). `db:generate` applies every migration to a scratch database on the
   local dev Postgres whenever it writes one, and names the statement Postgres refused (drizzle-kit
   can order a composite FK before the UNIQUE it needs); outside the gate, skipped for a non-local URL.
+  Before drizzle-kit runs, it refuses two tables with one SQL name (drizzle-kit keeps one and drops the other).
 - **SQL supplements**: an object a table file cannot declare (a function, trigger, view,
   extension, grant, or a constraint naming a higher package's table) is kept as idempotent SQL by
   the unit that owns it (`sqlSupplements`, `@rocketflare/kit-core/db/supplements`), exported from
@@ -3595,8 +3596,8 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
   `api` included — nor `core`, `kit` or `app`, nor the id of one of the app's domains, §20) and
   namespaces jobs (`<id>.x`), query keys
   (`<id>:`), `/api/<id>`, CLI commands and CUSTOM events. Never `kit.`. Table prefixes are a human
-  convention; **two plugins declaring the same table is a `plugin check` failure**, and so is a
-  plugin table inside an app domain's namespace (§20).
+  convention; **a plugin table another plugin, a domain or the kit also defines is a `plugin check`
+  failure**, and so is a plugin table inside an app domain's namespace (§20).
 - **Record**: a `kind: 'plugin'` surface (`source: {repo, subdir, version, commit}`) and a lock
   row (`.rocketflare.lock.json` `plugins.<id>`). In the kit or with `--local` the surface goes in
   the git-ignored `.rocketflare.local.json`. A kit upgrade never writes a plugin's files: they are
@@ -3707,7 +3708,9 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
   that differs and a kit outside the range warn), the package's own `typecheck` script
   (`<id>:typecheck`; `--no-typecheck` skips it), role names, tool names (MCP-safe, unique across
   core and every plugin), each tool's `egress` and the trifecta, a multipart route's body cap,
-  and table collisions between plugins. Each finding names file, line and exact edit. It runs
+  table names (no other plugin, domain or the kit defining one), routes (a mount under `/api/<id>`,
+  `/api/hooks/<id>` or the plugin's own `apiPrefixes`, clear of the kit's prefixes and every other
+  plugin's) and event names. Each finding names file, line and exact edit. It runs
   where a finding can still be acted on: at the end of `plugin add|upgrade --apply` (exit 8 when
   the tree it wrote fails), in the plugin's own CI (`plugin-ci.yml`) and in `kit.yml` — not in an
   app's `pnpm gate`, whose `pnpm -r typecheck` covers the plugin package as well.
