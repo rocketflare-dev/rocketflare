@@ -1153,6 +1153,16 @@ describe('a plugin check that fails on the typecheck', () => {
     expect(
       rederiveDependents(state, wt, ['packages/plugin-notes/src/a.ts'], { typecheck: () => '' })
     ).toEqual([])
+    // The close left a broken signature in the dependency: the importer's tsc reports it in the
+    // dependency's file, and an item of the dependency's holds it.
+    const intoDep = rederiveDependents(state, wt, ['packages/plugin-workpack/src/seed.ts'], {
+      typecheck: () =>
+        '../plugin-workpack/src/seed.ts(3,1): error TS2554: Expected 2 arguments, but got 1.',
+    })
+    expect(intoDep).toHaveLength(1)
+    const held = state.items.find(i => i.id === intoDep[0])
+    expect(held?.paths).toEqual(['packages/plugin-workpack/src/seed.ts'])
+    expect(held?.source).toMatchObject({ plugin: 'workpack' })
   })
 
   it('prints the errors on the item that holds the file, and says "files" in the text', async () => {
