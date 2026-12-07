@@ -1,7 +1,7 @@
 # CONCEPTS — what is built, and why
 
 The kit for agentic business applications: one multi-tenant app holding every process as a domain,
-with agents acting on its records under each user's permissions (`docs/POSITIONING.md`).
+with agents acting on its records under each user's permissions.
 
 One section per subsystem: what it does, the invariant it protects, the decision behind it
 (D-numbers), and its **Known gaps**. Check here before assuming a capability exists; update it when
@@ -4690,9 +4690,8 @@ resources, prompts, approval tools or agents.
 ## 20. App domains
 
 **A domain holds this app's own concepts and logic; a plugin is a reusable capability that works
-across domains and across apps.** A second process is another domain, not a new copy
-(`docs/POSITIONING.md`). An app-owned plugin stays a plugin unless its owner follows the adoption
-recipe below ("Adopting an app-owned plugin as a domain"). Both are UNITS ("unit" means a plugin or a domain): an id, a
+across domains and across apps.** A second process is another domain, not a new copy. An
+app-owned plugin stays a plugin unless its owner follows the adoption recipe below ("Adopting an app-owned plugin as a domain"). Both are UNITS ("unit" means a plugin or a domain): an id, a
 tree, the same slots (`ServerPlugin` minus the plugin-only ones), the same namespaces, read by every
 registry through one list (`units/server.ts`, `units/ui.ts`, `@rocketflare/shared/units` — plugins
 first, then domains). The server list reaches job, cron and email dispatch as `kit.units`
@@ -4926,7 +4925,7 @@ The way back, a domain into a plugin, is the same steps reversed plus a `plugin.
 - **Deciding it**: `/rf-design` (`shape.md` §1) asks "is this a new domain in the app you already
   have?" before anything about organisations, and writes the answer, its reason, its `dependsOn`
   and the alternatives rejected to `docs/design/boundaries.md`; a new copy needs one of the reasons
-  in `docs/POSITIONING.md`, or is recorded as "no listed reason". `/rf-how-do-i` step 0 gives the
+  `shape.md` §1 lists, or is recorded as "no listed reason". `/rf-how-do-i` step 0 gives the
   same answer, and `pnpm eval how-do-i` (`apps/evals/suites/skills/how-do-i.eval.ts`) measures that
   it does.
 

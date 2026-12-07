@@ -1,9 +1,9 @@
 # Rocketflare
 
 The kit for agentic business applications: one multi-tenant app holding every process as a domain,
-with agents acting on its records under each user's permissions (`docs/POSITIONING.md`). A **pnpm
-workspace**: Hono API + React UI in one Cloudflare Worker (`apps/web`), a CLI (`apps/cli`), private
-zod contracts (`packages/shared`). `AGENTS.md` symlinks to `CLAUDE.md`, which imports this file.
+with agents acting on its records under each user's permissions. A **pnpm workspace**: Hono API +
+React UI in one Cloudflare Worker (`apps/web`), a CLI (`apps/cli`), private zod contracts
+(`packages/shared`). `AGENTS.md` symlinks to `CLAUDE.md`, which imports this file.
 
 > **How it works**: `docs/CONCEPTS.md` — one section per subsystem with its known gaps. **Check it
 > before assuming a capability exists; update it when you change one** — in an app, record the app's

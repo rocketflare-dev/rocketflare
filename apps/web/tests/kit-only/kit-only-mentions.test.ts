@@ -35,8 +35,8 @@ const tracked = execFileSync('git', ['ls-files'], { cwd: REPO, encoding: 'utf8' 
   .trim()
   .split('\n')
 
-/** Released notes and rollups: the kit's history, written about the kit's own release. */
-const RELEASED_NOTE = /^docs\/upgrades\/(\d+\.\d+\.\d+\.md|rollups\/)/
+/** Released notes: the kit's history, written about the kit's own release. */
+const RELEASED_NOTE = /^docs\/upgrades\/\d+\.\d+\.\d+\.md$/
 
 /**
  * `file → name → lines` that may name a kit-only script or path. Every entry states why the text
@@ -89,7 +89,7 @@ const ALLOWED: Record<string, Record<string, number>> = {
   // How a porting note is written and folded into a release: the kit's process, read by copies
   // only to understand the notes they receive.
   // And what a release must hold at its tag for the 1.x upgrader to take it.
-  'docs/upgrades/README.md': { 'kit:release': 5, 'scripts/release.mjs': 2 },
+  'docs/upgrades/README.md': { 'kit:release': 4, 'scripts/release.mjs': 2 },
 }
 
 /** The root and package scripts the rename removes: each runs a kit-only file or project. */

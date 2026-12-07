@@ -18,7 +18,7 @@ design is a new app at all. It has two forms.
 **In an app that already exists** (`.rocketflare.json` has an `app` block, or `apps/web/src/app.ts`
 lists a domain): "Is this a new domain in the app you already have?" Recommend yes. The people,
 organisations, roles, sign-in, knowledge base, agents and audit trail are already there, and an
-agent can work across both processes in one run (`docs/POSITIONING.md`). A **no** needs one of these
+agent can work across both processes in one run. A **no** needs one of these
 reasons and a sentence of evidence:
 - a separate trust or customer boundary that organisations cannot express;
 - a regulatory or data-residency boundary;

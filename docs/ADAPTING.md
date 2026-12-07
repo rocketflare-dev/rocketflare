@@ -1,7 +1,7 @@
 # ADAPTING — you just copied the kit
 
 The kit for agentic business applications: one multi-tenant app holding every process as a domain,
-with agents acting on its records under each user's permissions (`docs/POSITIONING.md`).
+with agents acting on its records under each user's permissions.
 
 Read this once, do the checklist, then run `SETUP.md` Part 1. Everything below is a rename or a
 delete; no design decisions are needed to get to a running app.

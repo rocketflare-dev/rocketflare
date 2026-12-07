@@ -186,7 +186,6 @@ export const GUARD_RULES = [
       'docs/DEPLOYER.md',
       'docs/EVALS.md',
       'docs/NEON-DRIVER.md',
-      'docs/POSITIONING.md',
       'docs/RLS.md',
       'docs/ROLES.md',
       'docs/SECURITY-AUDIT.md',

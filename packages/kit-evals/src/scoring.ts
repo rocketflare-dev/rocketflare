@@ -86,7 +86,7 @@ export function regexScore(output: string, pattern: RegExp): Score {
 }
 
 /**
- * Where a piece of work goes, as the placement skills answer it (`docs/POSITIONING.md`): a domain
+ * Where a piece of work goes, as the placement skills answer it (`/rf-how-do-i` step 0): a domain
  * of this app, a plugin, the kit's core, a new copy of the kit, a new organisation (tenant) in the
  * app, or a product bought instead of built.
  */
