@@ -15,7 +15,7 @@ same port; each installed plugin's aliases come from its manifest's `dev` block
 (`packages/kit-tools/src/plugins/plugin-dev.mjs`); `DEV_PORT` / `DEV_ALLOWED_HOSTS`
 (`packages/kit-tools/src/setup/dev-ports.mjs`). A headless smoke check of the running app works with
 Playwright on the installed Chrome (`chromium.launch({ channel: 'chrome' })`, a fresh profile; not
-a dependency of the app: install it in a scratch directory outside the repository). Map, providers, identity flow: `apps/web/src/ui/CLAUDE.md`.
+a dependency of the app: install it in a scratch directory outside the repository).
 
 ## Design tokens, not raw colours
 
@@ -185,7 +185,7 @@ kit-ui's `streams/internal/websocketStore.ts` (written by `streams/internal/webs
   member, in `@rocketflare/kit-contracts/ai/agui` first — an APP's CUSTOM events use its own prefix,
   never `kit.`
 - **A read-stream carrying DURABLE rows writes them into the cache; only chat's in-flight text is
-  local state** (`pages/chat/CLAUDE.md`). `useRunStream` is the ONLY writer of
+  local state** (`useChat.ts`). `useRunStream` is the ONLY writer of
   `['agent-run-agui', id]`, which must stay out of `REALTIME_INVALIDATIONS` (a nudge would wipe
   the live timeline). Merge purely, never append blindly
 - **A read-stream closing with no terminal event means RECONNECT, not error** — the inverse of the
@@ -209,6 +209,17 @@ kit-ui's `streams/internal/websocketStore.ts` (written by `streams/internal/webs
   One const per feature: in the app's own UI for an app's own flag (core ships none; the helper is
   `featureGuard`, `@rocketflare/kit-ui/navigation/feature-guards`), beside
   the route for a plugin's. Tests drive the REAL `useNavGuard`, for a global admin and an owner
+
+## Identity
+
+- An identity change (tenant switch, invitation accepted, logout, a global 401) goes through
+  `replaceSession()` (kit-ui's `hooks/useAuth.tsx`). Never `queryClient.clear()` while observers
+  are mounted: every observer loses the session query at once.
+- A role renders through `useRoleLabel()` or `RoleBadge`, never the raw value with `capitalize`
+  (an app's added role is labelled where it is declared). A role picker offers
+  `useMemberAccess().offeredRoles` / `assignableRolesFor`.
+- A control that creates, switches or deletes an organisation checks `useTenancyMode()` (hidden in
+  single mode) and, to create, the session's `canCreateTenant`.
 
 ## Conventions
 
@@ -275,8 +286,7 @@ post-parse session whose `permissions` come from the real matrix via `packRules(
 
 ## Plugins
 
-A plugin's UI (`UiPlugin`, `src/plugins/<id>/ui/`) and
-its eager-entry import allowlist: `apps/web/src/plugins/CLAUDE.md`.
+A plugin's UI (`UiPlugin`, `src/plugins/<id>/ui/`): `.claude/rules/kit/plugin-ui.md`.
 
 A plugin's top-bar control is a `UiPlugin.header` item rendered by `PluginHeaderSlot`, never an
 edit to `Layout` or `App.tsx`: each item sits behind its own guard, `Suspense` and error boundary,

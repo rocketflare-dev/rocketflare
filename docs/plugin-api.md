@@ -92,4 +92,4 @@ not published as it stands.
 - **`dev`** and **`appOwned`** — the dev wiring the kit reads from the manifest (proxy
   prefixes, aliases, site hosts, dev and build processes; `docs/CONCEPTS.md` §16; `coreEdits` is
   refused), and paths inside the plugin's own roots that the developer owns
-  (`apps/web/src/plugins/CLAUDE.md`).
+  (`apps/web/src/plugins/KIT.md`).

@@ -46,7 +46,7 @@ refuses naming both commits, and `kit:upgrade --to X.Y.Z` takes the release cut 
 tree goes to `.upgrade/X.Y.Z-<commit>/tree/` (the target keeps `.upgrade/X.Y.Z/`), and the
 release's own note is read. The repository must still hold the commit the app took (a branch on
 it). An app whose installed upgrader predates this says "Already on X.Y.Z": run the new
-release's upgrader against it (`docs/REPLANT.md`, "The kit's 1.0.0 cut again before the hand-over").
+release's upgrader against it.
 
 **The hand-over contract** (fixed in 1.0.0). The app's installed upgrader runs first and may be
 older than the release it takes. It reads only the flags that pick and fetch the target (`--to`,
@@ -111,7 +111,7 @@ line. `exports` is the one list of maps: each `  - row: …` item continues with
 `    change: …` lines. Quote an item that contains a comma — `parseNote` is quote-aware, so the comma stays inside
 the string instead of splitting it in two.
 
-The four headings are fixed and must appear in that order; `apps/web/tests/kit-only/release-notes.test.ts`
+The four headings are fixed and must appear in that order; the kit's `release-notes` test
 enforces every rule above.
 
 ## Roll-ups

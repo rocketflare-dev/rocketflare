@@ -24,7 +24,6 @@ Paths below are under `apps/web/src/`; the reference plugin's engine is
 - **Sort its files** (manifest `scaffold` / `entries`, `docs/CONCEPTS.md` §16): the scaffold
   (`apps/web/src/plugins/KIT.md`, plus `scaffold.assembly`) reaches the engine only through
   `entries`; the rest is engine.
-  The package's `plugin.json`.
 - **A feature flag gates the MOUNT, not each route** — `requireFeature('<id>')` as the third element
   (404 `feature_disabled`); never `access Feature:<id>` (global admins' `manage all` passes it).
 - **A prefix outside `/api`** goes in `apiPrefixes` (else the SPA catch-all answers `index.html`)

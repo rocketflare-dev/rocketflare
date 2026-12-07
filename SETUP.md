@@ -821,7 +821,7 @@ yours: no directory sync lifts it. Under `multi` a deactivation only removes tha
 membership. Verify (single mode): deactivate a test person in the directory → their next request
 answers 401 and a magic link lands on `/login?error=blocked`.
 
-Writing one of your own: `/rf-plugin`, or `apps/web/src/plugins/CLAUDE.md` and
+Writing one of your own: `/rf-plugin`, or `apps/web/src/plugins/KIT.md` and
 `packages/plugin-example-feature/` (its scaffold in `apps/web/src/plugins/example-feature/`) — the
 vendored reference plugin, a plugin package, which exists to be read and then deleted.
 
