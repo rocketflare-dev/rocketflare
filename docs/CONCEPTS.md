@@ -602,12 +602,15 @@ the operator's record of what it spent is lost with the organisation.
   new and never given an access request (any pending one is closed once they hold a tenant). The
   global-admin claim sets `is_global_admin` with `global_admin_source = 'idp'`; the claim going
   clears it only when that source is `idp` (the admin console writes `manual`). A person admitted
-  with no org gets the normal no-tenant pages. Every session, a magic link's or a dev login's as
-  much as an OIDC one, ends `OIDC_SESSION_MAX_AGE_DAYS` (default 7, at most 30) after sign-in
-  however active it is, so everyone is reconciled from fresh claims at least that often. Writes
-  never overwrite a newer change: a sign-in stamps what it writes with the token's `iat`, never
-  over a row an event stamped later, and updates a membership only as it read it (an owner
-  promotion in between wins; a row removed in between is inserted again, since the claims grant
+  with no org gets the normal no-tenant pages. A person who holds an `idp` membership or the
+  issuer's global admin signs in through OIDC only: a magic link (its request mints nothing, its
+  verify refuses), Google, Microsoft and dev login refuse them with `oidc_only`
+  (`refusesNonOidcSignIn`), so every sign-in of theirs reconciles from fresh claims. Every session,
+  a magic link's or a dev login's as much as an OIDC one, ends `OIDC_SESSION_MAX_AGE_DAYS` (default
+  7, at most 30) after sign-in however active it is, so everyone is reconciled at least that
+  often. Writes never overwrite a newer change: a sign-in stamps what it writes with the token's
+  `iat`, never over a row an event stamped later, and updates a membership only as it read it (an
+  owner promotion in between wins; a row removed in between is inserted again, since the claims grant
   it); a removal deletes a row only if nothing has stamped it since the event. A first sign-in
   whose new tenant's slug clashes picks again, up to five times. Tenancy is §1.
 - **Identity events (`POST /api/identity/events`)**: between sign-ins the issuer posts signed
@@ -708,8 +711,9 @@ or roles; no `id_token_hint` on logout (id_tokens are not kept, so the issuer ma
 no back-channel or front-channel logout; `OIDC_TRUST_EMAIL=true` trusts every email the issuer
 sends (no per-domain rule) — set it only for an issuer that controls the `email` claim; the client secret
 is sent as `client_secret_basic` only (no `private_key_jwt`). IdP-managed tenancy: without
-`IDENTITY_WEBHOOK_SECRET` claims are as fresh as the last sign-in, so a removal waits for the next
-sign-in or the session's end; an identity event the issuer gives up on is healed only then too;
+`IDENTITY_WEBHOOK_SECRET` claims are as fresh as the last OIDC sign-in, so a removal waits for the
+next one or the session's end (a person holding issuer-granted rights has no other way in; a
+plugin's own sign-in method, `identityFor().signIn`, is not fenced and keeps its own rules); an identity event the issuer gives up on is healed only then too;
 events are applied in the request, not queued; a removal is not remembered once applied (the row
 goes), so a sign-in whose id_token was issued in the second or two before a removal event, or
 before a concurrent sign-in that cleared global admin, can restore what that removed until the next
