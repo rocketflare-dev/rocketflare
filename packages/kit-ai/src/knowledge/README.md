@@ -10,7 +10,7 @@ works and its known gaps: `docs/CONCEPTS.md` §9.
 
 | File | What |
 |---|---|
-| `internal/retrieval.ts` | `searchChunks(db, cfg, env, scope, request)`: hybrid retrieval, the only way to search chunks (rules below). `searchKnowledgeChunks` adds provenance and `semantic`; `lexicalFallback` turns a missing tenant embedder into keyword-only search |
+| `internal/retrieval.ts` | `searchChunks`: hybrid retrieval, the only way to search chunks (rules below). `searchKnowledgeChunks` adds provenance and `semantic`; `lexicalFallback` turns a missing tenant embedder into keyword-only search |
 | `internal/fusion.ts` | the pure half: Reciprocal Rank Fusion and the lexical query builder (`anyTermTsquery`). A leaf on purpose: it imports nothing, because the plugin API re-exports it |
 | `internal/database.ts` | the knowledge context's database view |
 | `home-knowledge.ts` | the knowledge part of Home: the newest documents the reader may open, the counts, the facts extracted from each with the `knowledge-facts` flag, every read through `visibleDocuments(scope)` |
@@ -139,7 +139,7 @@ answers JSON.
   visibility predicate is in play; otherwise the index can exhaust its candidates and return
   nothing.
 - **Platform documents** (`documents/internal/platform-documents.ts`): `tenant_id` NULL, readable
-  by every tenant. `ingestPlatformText` resolves `resolvePlatformEmbeddings(cfg, env)`
+  by every tenant. `ingestPlatformText` resolves `resolvePlatformEmbeddings`
   (`EMBEDDINGS_API_KEY`, then `[ai]`, then null; never a tenant's row) BEFORE anything else, so no
   embedder means `PlatformEmbeddingsError` and nothing written. It embeds every chunk before its
   transaction opens, so a provider failure leaves the old revision, and it is a no-op for the same
@@ -154,9 +154,9 @@ answers JSON.
 
 ## Tests
 
-`packages/kit-ai/tests/api/ingest-retrieval.test.ts`, `document-upload.test.ts`,
+Under `packages/kit-ai/tests/api/`: `ingest-retrieval.test.ts`, `document-upload.test.ts`,
 `document-content.test.ts`, `document-index-job.test.ts`, `document-convert-job.test.ts`,
 `document-reembed.test.ts`, `knowledge-rerank.test.ts`, `knowledge-document-rules.test.ts`,
-`platform-knowledge.test.ts`, `agent-tools.test.ts` and `chat-tools.test.ts` under
-`apps/web/tests/api/`; chunking in `packages/kit-ai/tests/config/chunking.test.ts`. Facts:
-`facts/README.md`.
+`platform-knowledge.test.ts`, `agent-tools.test.ts` and `chat-tools.test.ts`. Chunking:
+`packages/kit-ai/tests/config/chunking.test.ts`. Facts: `facts/README.md`. In an app they run
+only when asked: `TEST_KIT_PACKAGES=kit-ai pnpm test api packages/kit-ai/tests/api/document-upload.test.ts`.

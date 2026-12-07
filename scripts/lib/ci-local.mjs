@@ -53,23 +53,45 @@ export const STEP_OVERRIDES = {
 }
 
 /**
+ * A copy job's path verdict in `ctx`: `ctx.jobPaths[job]` (every copy job's, from
+ * `scripts/lib/job-paths.mjs`). Absent = the job runs: a runner that computed no verdict runs
+ * every copy job, as CI does with no base.
+ */
+function copyJobPaths(ctx, job) {
+  return ctx.jobPaths?.[job]
+}
+
+/** The `if:` of a copy job gated on its path rule alone (`needs.kit-checks.outputs.<job>`). */
+function copyJobCondition(job) {
+  return {
+    why: `whether the change versus the base reaches the ${job} job's paths (scripts/lib/job-paths.mjs)`,
+    value: ctx => copyJobPaths(ctx, job)?.run !== false,
+    reason: ctx =>
+      `${copyJobPaths(ctx, job)?.reason ?? 'its paths did not change'}; naming the job (or \`--all-jobs\`) runs it anyway`,
+  }
+}
+
+/**
  * Every `${{ }}` expression a run step, an env value or an `if:` may hold, and its local value.
  * `ctx` is the job's `JobContext`.
  */
 export const EXPRESSIONS = {
-  "github.event.pull_request.base.sha || github.event.before || 'HEAD~1'": {
+  'github.event.pull_request.base.sha': {
     why: 'the merge base with the branch a pull request targets (`--base`, default origin/main)',
     value: ctx => ctx.base,
   },
+  "needs.kit-checks.outputs.renamed != 'false'": copyJobCondition('renamed'),
+  "needs.kit-checks.outputs.examples-removed != 'false'": copyJobCondition('examples-removed'),
+  "needs.kit-checks.outputs.exit != 'false'": copyJobCondition('exit'),
   "needs.kit-checks.outputs.count != '0' && needs.kit-checks.outputs.plugins != 'false'": {
     why:
       'the CI plugin count, read up front with `default-plugins.mjs --ci --tsv`, and whether the ' +
-      'change versus the base reaches a plugin path (scripts/lib/plugins-job.mjs; `--plugins` forces it)',
-    value: ctx => ctx.ciPluginCount !== 0 && ctx.pluginsJob?.run !== false,
+      'change versus the base reaches a plugin path (scripts/lib/job-paths.mjs; `--plugins` forces it)',
+    value: ctx => ctx.ciPluginCount !== 0 && copyJobPaths(ctx, 'plugins')?.run !== false,
     reason: ctx =>
       ctx.ciPluginCount === 0
         ? 'there are no CI plugins to install'
-        : `${ctx.pluginsJob?.reason ?? 'no plugin path changed'}; \`--plugins\` runs it anyway`,
+        : `${copyJobPaths(ctx, 'plugins')?.reason ?? 'no plugin path changed'}; \`--plugins\` runs it anyway`,
   },
   "vars.RF_RUNNER || 'ubuntu-latest'": { why: 'runs-on: this machine', value: () => 'local' },
 }
@@ -360,11 +382,14 @@ export function formatDuration(ms) {
 /** Where `pnpm ci:local` keeps the last run's result per job, relative to the checkout (ignored). */
 export const CI_RECORD_FILE = '.test-results/ci-local.json'
 
-/** A step that runs the gate as its last command (`pnpm gate`, `TEST_KIT_PACKAGES=all pnpm gate`). */
-const GATE_RUN = /\bpnpm gate\s*$/
-
 /** The gate's steps, in order (`packages/kit-tools/src/gate/gate-lib.mjs`). */
 const GATE_ORDER = GATE_STEPS.map(s => s.id)
+
+/**
+ * A step that runs the gate as its last command: `pnpm gate`, `TEST_KIT_PACKAGES=all pnpm gate`,
+ * or the gate over some of its steps (`pnpm gate verify test`). Group 1 is the steps named, if any.
+ */
+const GATE_RUN = new RegExp(`\\bpnpm gate((?:\\s+(?:${GATE_ORDER.join('|')}))*)\\s*$`)
 
 /** Whether a planned step runs the gate. */
 export function runsGate(step) {
@@ -452,14 +477,14 @@ export function planRerun(record, runnable) {
  * @param {import('./ci-local.mjs').PlannedJob} job
  */
 export function rerunSteps(job) {
-  const from = GATE_ORDER.slice(GATE_ORDER.indexOf('test')).join(' ')
-  return job.steps.map(s =>
-    runsGate(s)
-      ? {
-          ...s,
-          run: String(s.run).replace(GATE_RUN, `pnpm gate --failed ${from}`),
-          seedRecord: true,
-        }
-      : s
-  )
+  return job.steps.map(s => {
+    if (!runsGate(s)) return s
+    const run = String(s.run)
+    // The steps the job's gate ran (all of them when it names none), from the test step on.
+    const named = (run.match(GATE_RUN)?.[1] ?? '').trim().split(/\s+/).filter(Boolean)
+    const from = GATE_ORDER.slice(GATE_ORDER.indexOf('test'))
+      .filter(id => named.length === 0 || named.includes(id))
+      .join(' ')
+    return { ...s, run: run.replace(GATE_RUN, `pnpm gate --failed ${from}`), seedRecord: true }
+  })
 }

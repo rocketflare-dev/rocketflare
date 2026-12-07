@@ -36,13 +36,11 @@ files the app edited and any held from the last upgrade), and the installed plug
 person all three before planning.
 
 - **Below 1.0.0** (`kit.version` 0.x): stop. A 0.x app does not upgrade to 1.0: it **replants**
-  (a new 1.0 app, the old app's own code carried in). The app's own `pnpm kit:upgrade --to 1.0.0`
-  refuses the crossing whatever the flags and prints the replant's commands with this app's paths
-  filled in: show the person those lines as printed (a checkout of the kit at 1.0.0, then its
-  `/rf-replant`), and do not try to port 1.0 by hand. With no `--to` it offers the newest 0.x
+  (a new 1.0 app, the old app's own code carried in; `docs/upgrades/README.md`). Do not try to
+  port 1.0 by hand. With no `--to` it offers the newest 0.x
   release, which the app may still take.
-- **No `.rocketflare.lock.json`**: the app was not born from a 1.x release, and `kit:upgrade`
-  refuses. Same answer as 0.x.
+- **No `.rocketflare.lock.json`**: `kit:upgrade` refuses. The refusal table below
+  (`.rocketflare.lock.json is missing`) gives the way out.
 - **A dirty tree**: ask them to commit or stash first. The undo of an upgrade is git, so
   `kit:upgrade` refuses a dirty tree, even to plan.
 - **`kit:verify` lists edited or held files**: nothing to fix first. The upgrade merges each
@@ -87,7 +85,7 @@ Never work around one by editing a record, the lock or `release.json` by hand.
 | `this is the kit repository (… app is null)` | nothing to upgrade: run it in an app |
 | `` `kit.version` is not a release `` | restore `.rocketflare.json` from git: the upgrade writes `kit` |
 | `this app is on 0.x; an app below 1.0.0 replants` | step 1: a 0.x app replants |
-| `.rocketflare.lock.json is missing` | the app was not born from 1.x: step 1. A copy renamed with `--skip-install` writes it once with `node packages/kit-tools/bin/rename.mjs --lock` |
+| `.rocketflare.lock.json is missing` | a 0.x app: step 1. A 1.x copy renamed with `--skip-install` writes it once with `node packages/kit-tools/bin/rename.mjs --lock` |
 | `.rocketflare.lock.json` cannot be read, has no format, is a newer format, or names a hash other than sha256 | restore it from git; a newer format means a half-undone upgrade (as above) |
 | `<root> is not a git checkout` | upgrade inside the app's git checkout: git is the undo |
 | `the git tree is not clean` | commit or stash (`git stash -u`), run again |

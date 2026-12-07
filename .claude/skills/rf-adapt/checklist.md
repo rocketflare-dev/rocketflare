@@ -31,42 +31,42 @@ its prefix.
 
 **What to check.** The RLS role keeps the kit's name in every app: `rocketflare_app`, in every
 policy of `apps/web/migrations/*.sql` and in `APP_ROLE` (`packages/kit-core/src/db/internal/rls.ts`,
-a kit package the rename never touches). The dev database's container and volume move to the
-app's name. `EMBEDDING_DIM` (`packages/kit-contracts/src/ai/config.ts`,
+a kit package the rename never touches). The dev database's volume moves to the app's name, so
+the database after the rename is a new, empty one. `EMBEDDING_DIM` (`packages/kit-contracts/src/ai/config.ts`,
 1024) is a column type in the same migrations — a different embedding model with another width
 must be chosen now, not after data exists (`docs/ADAPTING.md` §3).
 
 **How to check.**
 ```
-docker ps --format '{{.Names}}' | grep -- -postgres
-docker volume ls --format '{{.Name}}' | grep -- -dev-data
+pnpm dev:db:status
 grep -n "APP_ROLE" packages/kit-core/src/db/internal/rls.ts
 grep -c "rocketflare_app" apps/web/migrations/0000_*.sql
 ```
-Expect: no container or volume with the OLD kit name (only `<slug>-dev-postgres` /
-`<slug>-dev-data` once you have run `pnpm dev:db:up`); `APP_ROLE = 'rocketflare_app'`; a non-zero
-count.
+Expect: `APP_ROLE = 'rocketflare_app'`; a non-zero count. `pnpm dev:db:status` names this
+checkout's container and volume (each carries a per-checkout suffix).
 
-**What to change.** If the old container/volume exists, remove them — the renamed compose file
-cannot: `docker rm -f <old>-dev-postgres && docker volume rm <old>-dev-data` (same for
-`-test-postgres`). Then `pnpm dev:db:up && pnpm db:migrate` builds a fresh database under the new
-names. Also `apps/web/.dev.vars` — the script renames its `DATABASE_URL` when the file exists;
-confirm it reads `postgresql://<snake>:<snake>_pass@localhost:5432/<snake>_dev`. Decide the
+**What to change.** If this checkout had a dev database before the rename, `pnpm dev:db:down`
+stops it; the old volume (`<project>_rocketflare-dev-data`) stays until `docker volume rm` removes
+it. Then `pnpm dev:db:up && pnpm db:migrate` builds a fresh database. Also `apps/web/.dev.vars`:
+the script renames its `DATABASE_URL` when the file exists; confirm it reads
+`postgresql://<snake>:<snake>_pass@localhost:<port>/<snake>_dev`, on the port `pnpm dev:db:up`
+chose. Decide the
 embedding dimension now if you will not use the default `@cf/baai/bge-m3`.
 
 ## (c) Docker names — done by the script, confirm once
 
 **What to check.** `container_name` and the volume in `apps/web/docker-compose.dev.yml` and
-`docker-compose.test.yml` are pinned names; two checkouts of the same kit on one machine collide
-on them. The Postgres owner is `<snake>` (never `<slug>` — `db-roles.ts` refuses a hyphenated
-identifier), the databases `<snake>_dev` / `<snake>_test`.
+`docker-compose.test.yml` take the app's name. Two checkouts never collide on the dev database:
+`pnpm dev:db:up` gives each its own compose project, container suffix and port. The dev
+Postgres owner is `<snake>` (never `<slug>` — `db-roles.ts` refuses a hyphenated identifier), the
+databases `<snake>_dev` / `<snake>_test`.
 
 **How to check.**
 ```
 grep -n "^name:\|container_name\|POSTGRES_\|-dev-data\|pg_isready" apps/web/docker-compose.dev.yml apps/web/docker-compose.test.yml
 ```
 Expect `<slug>-dev-postgres`, `<slug>-test-postgres`, `<slug>-dev-data`, `name: <slug>-test` (the test
-file's Compose project), `POSTGRES_USER: <snake>`,
+file's Compose project), `POSTGRES_USER: <snake>` (dev; the test owner stays `test`),
 `POSTGRES_DB: <snake>_dev` / `<snake>_test`, and `pg_isready -U <snake> -d <snake>_dev`.
 
 **What to change.** Nothing, normally. If you want a different owner or password, change the
@@ -167,36 +167,32 @@ names go in `apps/web/.dev.vars`.
 
 ## (g) Installed plugins — translated on the way in, and again on the way forward
 
-**What to check.** A plugin is a git repository copied into this app, and it is written in the
-**kit's** vocabulary — the kit's own name in package names, strings and comments. The kit
-packages' scope (`@rocketflare/kit-*`), the contracts package they import (`@rocketflare/shared`)
-and the RLS role (`rocketflare_app`) are the kit's names in every app and stay as they are. `packages/kit-tools/bin/rename.mjs` walks every tracked file, so a plugin's three directories are
-renamed exactly like core code; the dry-run table shows them as ordinary file rows under
-`apps/web/src/plugins/<id>/`, not as a group of their own. What matters here is that it actually
-reached them, because a missed import is a `typecheck` failure with a confusing message
-(`Cannot find module '@rocketflare/web/...'`) rather than an obvious rename bug.
-
-The same is true **later**: `pnpm plugin add` and `pnpm plugin upgrade` run the identical
-`applyReplacements()` translation on every file they copy in, reading the token map back out of
-`.rocketflare.json`'s `app` block. So a plugin installed after the rename arrives already in this
-app's names, and you never translate one by hand.
+**What to check.** A plugin has two parts. Its package, `packages/plugin-<id>/`, is installed
+byte for byte and never translated: the rename skips it, and the app's imports of it keep
+`@rocketflare/plugin-<id>`. Its scaffold (the host files under `apps/web/src/plugins/<id>/`,
+`packages/shared/src/plugins/<id>/`, `apps/cli/src/plugins/<id>/`) is the app's, so the rename
+translates it like core code; the dry-run table shows those files as ordinary rows. `pnpm plugin
+add` and `pnpm plugin upgrade` translate a later install's scaffold the same way, from
+`.rocketflare.json`'s `app` block. `@rocketflare/kit-*`, `@rocketflare/plugin-*`,
+`@rocketflare/shared` and the RLS role `rocketflare_app` keep the kit's names in every app.
 
 **How to check.**
 ```
 pnpm plugin list
-grep -rn "@rocketflare/\|rocketflare_" apps/web/src/plugins packages/shared/src/plugins apps/cli/src/plugins 2>/dev/null | grep -v "@rocketflare/kit-\|@rocketflare/shared\|rocketflare_app" | head
+grep -rn "@rocketflare/\|rocketflare_" apps/web/src/plugins packages/shared/src/plugins apps/cli/src/plugins 2>/dev/null | grep -v "@rocketflare/kit-\|@rocketflare/plugin-\|@rocketflare/shared\|rocketflare_app" | head
 pnpm plugin check
 ```
 Expect: `No plugins installed.` (then there is nothing to do here), or one line per plugin and an
-**empty** grep — every app token translated — and `✔ n plugin(s) check out`.
+**empty** grep, and `✔ n plugin(s) check out`.
 
-**What to change.** Nothing, normally. A surviving `@rocketflare/…` import means the rename could
-not see that file: fix it by hand, then `pnpm typecheck`. Never edit the six barrels
+**What to change.** Nothing, normally. Never edit a file under `packages/plugin-*`: its bytes are
+the plugin release's. A surviving `@rocketflare/web` or app-name token in a scaffold file means the
+rename could not see that file: fix it by hand, then `pnpm typecheck`. Never edit the six barrels
 (`apps/web/src/plugins/{server,ui,schema,worker-exports}.ts`,
 `packages/shared/src/plugins/index.ts`, `apps/cli/src/plugins/index.ts`) to make something pass — `pnpm plugin` writes those lines, and
-`check` comparing them to the tree is what proves the install is real. If `check` reports a missing
-migration for a plugin's tables, that is (b)'s fresh database, not a rename problem: `pnpm
-db:generate --name plugin-<id>-<version>` then `pnpm db:migrate`.
+`check` comparing them to the tree is what proves the install is real. `check` does not verify a
+plugin's migration: after (b)'s fresh database, run `pnpm db:generate` and `pnpm db:migrate`, and
+look at what it generated.
 
 ## (h) Licence — whose app this is
 

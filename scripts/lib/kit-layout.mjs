@@ -1168,6 +1168,9 @@ export const LAYOUT = Object.freeze({
       'gate/test-record.mjs':
         'the record of the failed test files `pnpm test` leaves, which `pnpm test --failed` and `pnpm gate --failed` re-run',
       'gate/test-record.d.mts': 'with its module',
+      'gate/gate-record.mjs':
+        'the record of the last full `pnpm gate` that passed, keyed to the working tree it ran on, so a runner about to gate the same tree can skip it',
+      'gate/gate-record.d.mts': 'with its module',
       'upgrade/release-manifest.mjs':
         'the release manifest and the lock file: the hash rule, which files count, the two formats, read and written',
       'upgrade/release-manifest.d.mts': 'with its module',

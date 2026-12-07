@@ -147,6 +147,25 @@ pnpm --filter @rocketflare/cli test
 pnpm test:coverage
 ```
 
+**Kit-only tests** (`docs/CONCEPTS.md` §13) live in `apps/web/tests/kit-only/` (their jsdom ones in
+`kit-only/ui/`) and nowhere else: a test belongs there when it is true of the kit repository and of
+nothing made from it — the porting notes and the root version being the kit's (`release-notes`),
+the release and rename machinery (`release-lib`, `release-root`, `rename-lib`,
+`rename-safe-identifiers`), the maintainer nudge hooks, the plugin CI that plugin repositories call
+from the kit, the manifest's kit-state claims (`kit-only/kit-manifest.test.ts`), the 0.x
+upgrader's refuser (`upgrade-replant`), the package map and its guards (`kit-boundaries`, `kit-packages-moved`,
+`package-readmes`, `source-comment-paths`, `test-imports`), the codemods, the ledger, the kit's
+own doc guards (`gate-string`), the rf-security runner (`rf-security/`), and the kit's exact
+composition (`kit-only/ui/assembly-nav.test.tsx`, `kit-only/ui/home.test.tsx`, the
+`*-composition` tests). The tests of the tooling a
+copy runs (the gate, the bootstrap, provisioning, the plugin tool, the dev helpers) are kit-tools'
+own, in `packages/kit-tools/tests/`. `packages/kit-tools/bin/rename.mjs` deletes the directory — and every other
+`kitOnly` path: the maintainer scripts, their package.json scripts and `.claude/settings.json`
+hooks — when a copy is born and unwires `--project kit-only`; both kit-only projects are
+registered only while the directory exists;
+`kit:upgrade` never adds one; kit-tools' `tests/config/checkout-manifest.test.ts` fails a copy that
+carries one.
+
 Conventions (`.claude/rules/kit/testing.md`): tests never truncate tables — create unique data and let
 it stay; a file that uses `vi.mock` / `vi.stubGlobal` / `vi.spyOn(globalThis…)` starts with exactly
 `// @vitest-isolate`; every API test file has a tenant-isolation assertion, a 401, a wrong-role 403
@@ -163,11 +182,13 @@ runs them all here:
 
 ```bash
 pnpm ci:local --list            # the jobs, their steps, and what each step runs locally
-pnpm ci:local                   # every job, 3 at a time; a summary table, exit 1 if one fails
+pnpm ci:local                   # every job; a summary table, exit 1 if one fails
 pnpm ci:local plugins renamed   # some of them, by id (a job named here always runs)
 pnpm ci:local --plugins         # every job, the plugins job even when no plugin path changed
+pnpm ci:local --all-jobs        # every copy job, whatever changed (--dry-run: what would run, and why)
 pnpm ci:local --jobs 2 --keep   # fewer at once; keep the worktrees (`--clean` removes them)
 pnpm ci:local --failed          # only the jobs that failed last time, and in each only what failed
+pnpm ci:local --no-reuse        # run ci.yml's gate job whole even when `pnpm gate` passed on this tree
 ```
 
 Run it before the first push of any pull request that touches `packages/kit-*`, a plugin entry
@@ -182,17 +203,8 @@ recipes) or `.github/workflows/`, and after a change that made one job fail.
   `<db>_<hash>`), and gitleaks (the binary on PATH, skipped with a note when there is none).
   Anything else, a new expression, action, runner variable or job key, stops it before it starts,
   and `tests/kit-only/ci-local.test.ts` fails on it: a new CI job or step needs a line there.
-- **The plugins job runs only when a change reaches a plugin**, here as in CI. It costs about eight
-  runner-minutes, so `kit.yml`'s `kit-checks` diffs the change against its base (a pull request's
-  base, a push's previous commit) with `scripts/plugins-job.mjs` and the `plugins` job's `if:`
-  reads the answer. The paths are listed once, in `scripts/lib/plugins-job.mjs`: the SDK, the
-  contracts, the test kit, the plugin seam and barrels, `docs/ledger/`, the published plugin API,
-  the plugin machinery in kit-tools, the CI plugin list, `.rocketflare.json`, the lockfile and
-  `kit.yml` itself. `pnpm ci:local` applies the same rule against its base (the header's
-  `base …`) and prints `· plugins job: skipped — <why>`; `--plugins`, or naming the job, runs it.
-  No base to diff against means it runs. A path filter on the workflow would leave the required
-  check pending; a job skipped by `if:` counts as passed. A new kind of file the job depends on
-  joins that list; `pnpm kit:release` runs the job before every tag whatever changed.
+- **A copy job runs only when the change can reach its tree**: the rules and why are in
+  `scripts/lib/job-paths.mjs`. A new kind of file a job depends on joins its rule.
 - **The full suite runs once**, in ci.yml's `gate`. A copy job runs what can come out differently
   on its tree: `renamed` and `examples-removed` run the copy's whole gate, which already collects
   only the copy's own tests (no kit package's, no kit-only); `exit` and `plugins` run a list,
@@ -206,17 +218,20 @@ recipes) or `.github/workflows/`, and after a change that made one job fail.
   selected, every glob matching, every copy job in `kit.yml` declared, and a list from growing
   back into the whole suite. A copy job that catches a new one: add it to `CAUGHT`, and to the
   list (a glob, the rule, or an extra with why).
+- **The gate job reuses a `pnpm gate` that passed on the same tree**
+  (`packages/kit-tools/src/gate/gate-record.mjs`) and still runs gitleaks; `--no-reuse` runs it
+  whole. No other job is skipped this way: each gates a tree `pnpm gate` never saw.
 - **What tree**: HEAD plus the working tree, untracked files included (ignored ones not),
   committed to a throwaway snapshot so the `git ls-files` scanners see it. CI tests the merge of
   the pull request into `main`; rebase first when `main` has moved.
 - **Each job** gets its own scratch worktree (`rf-ci-local/<run>/<job>` beside the checkout), its
   own `pnpm install --frozen-lockfile` and its own test database on the shared test server
   (started when nothing holds :5433/:4433). A CI job has a runner to itself; here the jobs share
-  one machine, so each gate's vitest gets its share of the forks (`TEST_MAX_WORKERS`, at least 3): the full suite, ci.yml's `gate` and the run's longest job, half the machine, the copy jobs the other half between them. The `exit` job's copy moves its test ports to
+  one machine, so each gate's vitest gets its share of the forks (`TEST_MAX_WORKERS`, at least 3): the full suite, when it runs, ci.yml's `gate` and the run's longest job, half the machine, the copy jobs the other half between them; with it reused, every job runs at once and they share the machine evenly (three at once while the full suite runs; `--jobs` sets it). The `exit` job's copy moves its test ports to
   :5743/:4743 and starts its own containers there. Logs go to `$TMPDIR/rf-ci-local-<run>/`.
 - **Cleanup**: each job's worktree, the containers whose compose directory is inside it and the
-  databases labelled with its path are removed when it ends, unless `--keep`. It never stops or
-  removes a container it did not start.
+  databases labelled with its path are removed on every exit, unless `--keep` (the logs stay); the
+  next run sweeps what a killed run left. It never stops or removes a container it did not start.
 - **A busy machine**: the jobs share this machine and the shared test server with whatever else
   runs on them; three at once beside another checkout's test run took 5 s test limits on tests
   that take 0.2 s alone. The summary says when a job failed on time limits alone: run that job
@@ -227,9 +242,9 @@ recipes) or `.github/workflows/`, and after a change that made one job fail.
   recorded. `--failed` re-runs only the jobs that failed: one whose gate failed in its test step
   alone runs its setup steps (install, rename…), then `pnpm gate --failed test build` over that
   record; one that failed anywhere else (install, lint, typecheck, a setup step) runs whole. It
-  prints which and why, and with nothing failed it runs nothing. A job the plugins path rule
-  skipped is recorded as skipped, not failed, so `--failed` never runs it; the plugins job
-  re-runs under `--failed` only when it ran and failed, and then whatever the path rule says.
+  prints which and why, and with nothing failed it runs nothing. A job its path rule skipped is
+  recorded as skipped, not failed, so `--failed` never runs it; a copy job re-runs under
+  `--failed` only when it ran and failed.
   Then run every job before a push.
 - **One holder of the test servers**: the run holds the machine-wide test-server lock that
   `pnpm test` takes (`packages/kit-tools/src/gate/test-lock.mjs`), so another checkout's `pnpm test` or
@@ -329,6 +344,26 @@ adds one step, because rocketflare.dev keeps its own copy of the release list.
    In a Claude Code session you are reminded of this step: `scripts/release-site-nudge.mjs` fires
    on the release commit (any commit that changes the root `package.json` version). The plugins
    monorepo carries the same hook, and there step 4 also means updating `rocketflare-www/src/data/plugins.ts`.
+
+### <a name="plugin-release"></a> Cutting a plugin release
+
+There is no `pnpm plugin:release`. From a kit checkout, run
+`node scripts/release.mjs X.Y.Z --repo-root <plugin repository>`: the kit's own release script,
+which detects a `plugin.json` beside a `package.json` (no `.rocketflare.json`) and stamps the
+version into both instead of the kit's. A plugin repository may keep a thin shim that delegates
+to a kit checkout. It folds the fragments in `docs/upgrades/unreleased/` and
+`docs/upgrades/unreleased.md` into `docs/upgrades/X.Y.Z.md` and prepends the `CHANGELOG.md`
+section: the headings and `previous` chain `pnpm plugin upgrade` walks.
+
+### <a name="plugin-slot"></a> Adding a plugin slot
+
+A field on `ServerPlugin` / `UiPlugin` (`packages/kit-sdk/src/plugin-types.ts`), `SharedPlugin`
+or `CliPlugin`, with a doc comment saying what it merges into and what the host does NOT do. The
+consumer reads the widened list (a closed set becomes `X = [...CORE_X, ...plugin X]`). In the
+same commit: a case in `tests/config/plugins.test.ts` (or the registry's core test) as a pure
+helper over a FIXTURE (a rule that runs only when a plugin is installed proves nothing),
+`docs/CONCEPTS.md` §16 and the matching `.claude/rules/kit/*.md`. Never a slot that lets a plugin
+revoke a grant (`cannot`), write a migration or edit a toml.
 
 ### <a name="kit-boundaries"></a> Package boundaries (`pnpm kit:boundaries`)
 

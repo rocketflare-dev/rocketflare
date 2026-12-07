@@ -15,7 +15,7 @@
   "secrets": [],
   "$allowedSecretNames": "Well-known credential names (`GITHUB_TOKEN`, `GH_TOKEN`, `NPM_TOKEN`, `AWS_*`, `CLOUDFLARE_*`…) this app lets a declared secret (its own, a domain's or a plugin's) use, one name per entry. Without an entry `plugin check`, `plugin add` and `provision secrets` refuse such a name: a secret's value is read by its name, so a declaration could otherwise sweep a shell credential onto the Worker. A kit key or a provisioning token can never be allowed. The app's key: `kit:upgrade` never changes it.",
   "allowedSecretNames": [],
-  "$retiredSurfaces": "Surfaces a LATER release removed, and the release that removed each one (§13). A released porting note is never rewritten — every copy of the kit pins a commit, so editing history orphans them — which is why `docs/upgrades/0.2.0.md` still names `feature-analytics` after 0.6.0 moved analytics out into a plugin. Both readers of a note's `touches_surfaces` / `requires_surfaces` (`packages/kit-tools/bin/release-check.mjs` and `apps/web/tests/kit-only/release-notes.test.ts`, through one `noteProblems()`) accept an id listed here, so the typo check stays meaningful for the note somebody is writing TODAY — the only note it can still protect. Add an entry in the same commit that deletes the surface; never delete one, or the kit stops being able to re-verify its own released tags.",
+  "$retiredSurfaces": "Surfaces a LATER release removed, and the release that removed each one (§13). A released porting note is never rewritten — every copy of the kit pins a commit, so editing history orphans them — which is why 0.2.0's note (on the `0.52` branch) still names `feature-analytics` after 0.6.0 moved analytics out into a plugin. Both readers of a note's `touches_surfaces` / `requires_surfaces` (`packages/kit-tools/bin/release-check.mjs` and `apps/web/tests/kit-only/release-notes.test.ts`, through one `noteProblems()`) accept an id listed here, so the typo check stays meaningful for the note somebody is writing TODAY — the only note it can still protect. Add an entry in the same commit that deletes the surface; never delete one, or the kit stops being able to re-verify its own released tags.",
   "retiredSurfaces": {
     "feature-analytics": "0.6.0",
     "example-cube-activity-events": "0.6.0",
@@ -41,7 +41,6 @@
       "docs/DEPLOYER.md",
       "docs/EVALS.md",
       "docs/NEON-DRIVER.md",
-      "docs/POSITIONING.md",
       "docs/RLS.md",
       "docs/ROLES.md",
       "docs/SECURITY-AUDIT.md"
@@ -816,9 +815,9 @@
     "scripts/ci-local.mjs",
     "scripts/lib/ci-local.mjs",
     "scripts/lib/ci-local.d.mts",
-    "scripts/plugins-job.mjs",
-    "scripts/lib/plugins-job.mjs",
-    "scripts/lib/plugins-job.d.mts",
+    "scripts/job-paths.mjs",
+    "scripts/lib/job-paths.mjs",
+    "scripts/lib/job-paths.d.mts",
     "scripts/kit-used-set.mjs",
     "scripts/lib/kit-used-set.mjs",
     "scripts/lib/kit-used-set.d.mts",
@@ -837,7 +836,8 @@
     "scripts/lib/replant.d.mts",
     "docs/replant/**",
     "docs/REPLANT.md",
-    ".claude/skills/rf-replant/**"
+    ".claude/skills/rf-replant/**",
+    "docs/POSITIONING.md"
   ],
   "core": [
     "apps/web/src/**",
@@ -857,7 +857,6 @@
     "docs/*",
     "docs/ledger/*",
     "docs/upgrades/*",
-    "docs/upgrades/rollups/*",
     ".claude/settings.json",
     ".claude/rules/*",
     ".claude/rules/kit/*",

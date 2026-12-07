@@ -21,7 +21,7 @@ paths:
 
 Vitest in `apps/web` (the commands below are root scripts delegating there), ten projects (`apps/web/vitest.config.ts`): `api` + `api-isolated` + `api-fixtures` (Node, **real Postgres** on 5433),
 `driver` (`tests/driver/**` runs the driver seam's CONFORMANCE suites,
-`@testkit/conformance/database`, through `openDatabase`, under both drivers; `tests/driver/CLAUDE.md`),
+`@testkit/conformance/database`, through `openDatabase`, under both drivers; `tests/driver/KIT.md`),
 `ui` + `ui-isolated` (jsdom + Testing Library), `config` (Node, no database: wrangler parity, env schema, pure
 helpers, the driver guards `driver-results.test.ts` and `driver-conformance.test.ts`, and every
 installed plugin's own `src/plugins/*/tests/config/**`), and `kit-only` + `kit-only-ui` (Node and
@@ -101,24 +101,6 @@ collected kit packages' tests) under `postgres`, then the `driver` project again
 with no Docker, and says the postgres conformance half was skipped. `GATE_SUITE_DRIVER=neon` runs
 the local suite under `neon` instead (kit.yml's backstop; a way to chase a seam hole).
 
-**Kit-only tests** (`docs/CONCEPTS.md` §13) live in `apps/web/tests/kit-only/` (their jsdom ones in
-`kit-only/ui/`) and nowhere else: a test belongs there when it is true of the kit repository and of
-nothing made from it — the porting notes and the root version being the kit's (`release-notes`),
-the release and rename machinery (`release-lib`, `release-root`, `rename-lib`,
-`rename-safe-identifiers`), the maintainer nudge hooks, the plugin CI that plugin repositories call
-from the kit, the manifest's kit-state claims (`kit-only/kit-manifest.test.ts`), the 0.x
-upgrader's refuser (`upgrade-replant`), the package map and its guards (`kit-boundaries`, `kit-packages-moved`,
-`package-readmes`, `source-comment-paths`, `test-imports`), the codemods, the ledger, the kit's
-own doc guards (`gate-string`), the rf-security runner (`rf-security/`), and the kit's exact
-composition (`kit-only/ui/assembly-nav.test.tsx`, `kit-only/ui/home.test.tsx`, the
-`*-composition` tests). The tests of the tooling a
-copy runs (the gate, the bootstrap, provisioning, the plugin tool, the dev helpers) are kit-tools'
-own, in `packages/kit-tools/tests/`. `packages/kit-tools/bin/rename.mjs` deletes the directory — and every other
-`kitOnly` path: the maintainer scripts, their package.json scripts and `.claude/settings.json`
-hooks — when a copy is born and unwires `--project kit-only`; both kit-only projects are
-registered only while the directory exists;
-`kit:upgrade` never adds one; kit-tools' `tests/config/checkout-manifest.test.ts` fails a copy that
-carries one.
 A test of anything the APP ships (its config, its composition: plugins well-formed, the MCP
 seam, wrangler parity; its code's pure halves) stays in `config`; the copy's gate is where it earns its keep. Such a test never judges the checkout's own state (tomls, version, provisioning): a
 copy's differ by design. Build a fixture

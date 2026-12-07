@@ -917,6 +917,89 @@ export function mountTable(pluginId, manifest, sources, { fileSet, byModule, sor
   return table
 }
 
+/**
+ * Every route prefix a plugin's code mounts: `{ key, prefix, file, line }`, `key` being `mounts`
+ * or `publicMounts`. Read from each non-test source's `mounts` / `publicMounts` tuples, the path
+ * resolved as `mountTable` resolves it (a literal, or a constant one or two imports away, the
+ * plugin's own package entries included). `prefix` is null for a tuple whose path does not
+ * resolve, and for a list that is not written inline (`{ mounts }`): the caller says it could not
+ * read it rather than passing it. `sources`: `[{ file, text }]`, repo-relative.
+ */
+export function mountClaims(sources) {
+  // The list a `mounts` property holds: its value, or what a getter returns (`get mounts() {
+  // return [[…]] as const }`, a router built on first use), past any `as const`.
+  const mountList = property => {
+    let v = property.value
+    if (property.kind === 'get' && v?.type === 'FunctionExpression') {
+      v = v.body?.body?.find(st => st.type === 'ReturnStatement')?.argument
+    }
+    while (
+      v &&
+      /^(TSAsExpression|TSSatisfiesExpression|TSNonNullExpression|ParenthesizedExpression)$/.test(
+        v.type
+      )
+    )
+      v = v.expression
+    return v ?? null
+  }
+  const files = sources.map(s => s.file)
+  const fileSet = new Set(files)
+  const byModule = new Map()
+  for (const f of files) if (CODE.test(f)) byModule.set(normaliseModulePath(f), f)
+  const constant = constantResolver(sources, fileSet, byModule)
+  const out = []
+  for (const s of sources) {
+    if (!CODE.test(s.file) || isTestFile(s.file) || /\.d\.ts$/.test(s.file)) continue
+    if (!/\b(publicMounts|mounts)\b/.test(s.text)) continue
+    let program
+    try {
+      program = parseProgram(s.text, s.file)
+    } catch {
+      continue
+    }
+    const lineOf = offset => {
+      let line = 1
+      for (let i = 0; i < offset && i < s.text.length; i++) if (s.text.charCodeAt(i) === 10) line++
+      return line
+    }
+    const visit = node => {
+      if (!node || typeof node !== 'object') return
+      if (Array.isArray(node)) {
+        for (const n of node) visit(n)
+        return
+      }
+      const key = node.type === 'Property' ? (node.key?.name ?? node.key?.value) : null
+      if (key === 'mounts' || key === 'publicMounts') {
+        const list = mountList(node)
+        if (list?.type === 'ArrayExpression') {
+          for (const el of list.elements) {
+            if (el?.type !== 'ArrayExpression') {
+              out.push({ key, prefix: null, file: s.file, line: lineOf((el ?? node).start) })
+              continue
+            }
+            const prefix = constant(el.elements[0], s.file)
+            out.push({
+              key,
+              prefix: prefix === null ? null : prefix.replace(/\/$/, '') || '/',
+              file: s.file,
+              line: lineOf(el.start),
+            })
+          }
+        } else {
+          out.push({ key, prefix: null, file: s.file, line: lineOf(node.start) })
+        }
+      }
+      for (const k of Object.keys(node)) {
+        if (SKIP_KEYS.has(k)) continue
+        const value = node[k]
+        if (value && typeof value === 'object') visit(value)
+      }
+    }
+    visit(program.body)
+  }
+  return out
+}
+
 // ---------------------------------------------------------------- the routes a test requests
 
 /**

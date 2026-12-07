@@ -164,7 +164,7 @@ feature `evals.skill`, and the skill and its documents hash as the prompt, so `-
 skill edit as a prompt change.
 
 - **`skills · how-do-i`** (`suites/skills/how-do-i.eval.ts`, `datasets/how-do-i.jsonl`, `pnpm eval
-  how-do-i`) runs `/rf-how-do-i` step 0 with `docs/POSITIONING.md` and `docs/CONCEPTS.md` §20:
+  how-do-i`) runs `/rf-how-do-i` step 0 with `docs/CONCEPTS.md` §20:
   "add expenses approval" in an existing app must place as an app **domain**, a second process
   phrased as "a separate app for HR?" as a domain too, a HubSpot connector meant for other apps as
   a **plugin**, a new customer firm as a **tenant**, an EU data-residency contract on a US

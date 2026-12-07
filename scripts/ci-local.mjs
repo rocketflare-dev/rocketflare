@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * `pnpm ci:local [job…] [--failed] [--list] [--jobs <n>] [--keep] [--base <ref>] [--plugins] [--no-wait]
- * [--clean]` — run every job a kit pull request runs in CI (ci.yml's gate and kit.yml's jobs),
+ * `pnpm ci:local [job…] [--failed] [--list] [--dry-run] [--jobs <n>] [--keep] [--base <ref>] [--plugins]
+ * [--all-jobs] [--no-wait] [--no-reuse] [--clean]` — run every job a kit pull request runs in CI (ci.yml's gate and kit.yml's jobs),
  * here, before the push.
  * Kit-only: the renamed, examples-removed and ejected copies and the CI plugins are the kit
  * repository's concerns, so the rename deletes this file (`kitOnly`).
@@ -12,22 +12,36 @@
  * ignored, committed to a throwaway snapshot so the kit's `git ls-files` scanners see it — with
  * its own `pnpm install --frozen-lockfile` and its own test database on the shared test server.
  *
+ * ci.yml's gate job repeats the full `pnpm gate` a developer runs before pushing. When the last
+ * full gate in this checkout passed on the very tree the jobs run (`.test-results/gate-passed.json`,
+ * `packages/kit-tools/src/gate/gate-record.mjs`: the same tree hash, Node version, package tests
+ * and driver), the job skips its install and its `pnpm gate` and runs the rest (gitleaks). No
+ * other job is ever skipped on that basis.
+ *
  *   job…        ids from `--list` (default: every runnable job)
  *   --list      the jobs, their steps and what each step runs locally; runs nothing
- *   --jobs <n>  jobs at once (default 3)
+ *   --dry-run   which jobs this tree would run and why (the gate record, each copy job's path
+ *               rule); runs nothing
+ *   --jobs <n>  jobs at once (default: every job when the gate job is reused, else 3)
+ *   --no-reuse  run ci.yml's gate job in full even when a passing `pnpm gate` recorded this tree
  *   --keep      keep the worktrees, their containers and databases (`--clean` removes them)
- *   --base <r>  the base the porting-note check and the plugins job's path rule diff against
+ *   --base <r>  the base the porting-note check and the copy jobs' path rules diff against
  *               (default: the merge base with origin/main)
- *   --plugins   run kit.yml's `plugins` job even when no plugin path changed (naming the job,
- *               `pnpm ci:local plugins`, does too). Otherwise it is skipped, saying why, as CI
- *               skips it: when nothing under `scripts/lib/plugins-job.mjs`'s paths changed versus
- *               the base. No base → it runs. `pnpm kit:release` runs `ci:local plugins` before
- *               every tag.
+ *   --all-jobs  run every copy job whatever changed. Otherwise each is skipped, saying why, as CI
+ *               skips it, when its path rule (`scripts/lib/job-paths.mjs`) finds no changed file
+ *               it reads versus the base. No base → every one runs. Naming a job runs it too.
+ *   --plugins   run kit.yml's `plugins` job whatever changed (`pnpm kit:release` runs
+ *               `ci:local plugins` before every tag)
  *   --clean     remove what earlier `--keep` runs left, and exit
  *   --failed    re-run only the jobs that failed last time (`.test-results/ci-local.json`): a job
  *               whose gate failed in its tests alone runs its setup, then `pnpm gate --failed test
  *               build` over the failed test files `pnpm test` recorded in it; any other runs whole
  *   --no-wait   fail at once when another run holds the test servers' lock, instead of waiting
+ *
+ * Every exit removes the run's worktrees, the containers they started and their databases (logs
+ * stay), unless `--keep`: a failure, an exception, SIGINT, SIGTERM and SIGHUP included. A run
+ * killed outright (SIGKILL) cannot; the next run removes what a dead run left (`run.json` in its
+ * scratch folder names its pid), and `--clean` removes everything.
  *
  * The whole run holds the machine-wide test-server lock (`packages/kit-tools/src/gate/test-lock.mjs`), so
  * another checkout's `pnpm test` or `ci:local` waits for it; its own jobs inherit it.
@@ -49,11 +63,17 @@ import {
   readFileSync,
   rmSync,
   statSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs'
 import { availableParallelism, tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import {
+  gateConditions,
+  matchGateRecord,
+  readGateRecord,
+} from '../packages/kit-tools/src/gate/gate-record.mjs'
 import { COMPOSE_FILE, testPorts } from '../packages/kit-tools/src/gate/internal/test-plan.mjs'
 import {
   COMMENT_PREFIX,
@@ -61,7 +81,7 @@ import {
   checkoutHash,
   checkoutPath,
 } from '../packages/kit-tools/src/gate/test-db.mjs'
-import { acquireTestLock, lockFile } from '../packages/kit-tools/src/gate/test-lock.mjs'
+import { acquireTestLock, isAlive, lockFile } from '../packages/kit-tools/src/gate/test-lock.mjs'
 import { RECORD_FILE } from '../packages/kit-tools/src/gate/test-record.mjs'
 import {
   CI_RECORD_FILE,
@@ -78,7 +98,7 @@ import {
   runsGate,
   selectJobs,
 } from './lib/ci-local.mjs'
-import { changedFiles, pluginsJobVerdict } from './lib/plugins-job.mjs'
+import { changedFiles, jobVerdicts, kitOnlyGlobs } from './lib/job-paths.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const WORKFLOWS_DIR = path.join(ROOT, '.github/workflows')
@@ -90,9 +110,9 @@ const WORKFLOWS_DIR = path.join(ROOT, '.github/workflows')
  */
 const SCRATCH_BASE = path.join(path.dirname(ROOT), 'rf-ci-local')
 const USAGE =
-  'usage: pnpm ci:local [job…] [--failed] [--list] [--jobs <n>] [--keep] [--base <ref>] [--plugins] [--no-wait] [--clean]'
+  'usage: pnpm ci:local [job…] [--failed] [--list] [--dry-run] [--jobs <n>] [--keep] [--base <ref>] [--plugins] [--all-jobs] [--no-wait] [--no-reuse] [--clean]'
 const CI_RECORD_PATH = path.join(ROOT, CI_RECORD_FILE)
-/** The kit.yml job the path rule (`scripts/lib/plugins-job.mjs`) gates. */
+/** The kit.yml job `--plugins` forces. */
 const PLUGINS_JOB = 'plugins'
 
 function die(message, code = 2) {
@@ -104,13 +124,16 @@ function parseArgs(argv) {
   const opts = {
     jobs: [],
     list: false,
-    parallel: 3,
+    parallel: null,
     keep: false,
     base: null,
     clean: false,
     failed: false,
     wait: true,
     plugins: false,
+    reuse: true,
+    allJobs: false,
+    dryRun: false,
   }
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]
@@ -120,6 +143,9 @@ function parseArgs(argv) {
     else if (a === '--failed') opts.failed = true
     else if (a === '--no-wait') opts.wait = false
     else if (a === '--plugins') opts.plugins = true
+    else if (a === '--no-reuse') opts.reuse = false
+    else if (a === '--all-jobs') opts.allJobs = true
+    else if (a === '--dry-run') opts.dryRun = true
     else if (a === '--jobs') opts.parallel = Number(argv[++i])
     else if (a.startsWith('--jobs=')) opts.parallel = Number(a.slice(7))
     else if (a === '--base') opts.base = argv[++i]
@@ -130,7 +156,8 @@ function parseArgs(argv) {
     } else if (a.startsWith('-')) die(`unknown option ${a}\n${USAGE}`)
     else opts.jobs.push(a)
   }
-  if (!Number.isInteger(opts.parallel) || opts.parallel < 1) die(`--jobs needs a number ≥ 1`)
+  if (opts.parallel !== null && !(Number.isInteger(opts.parallel) && opts.parallel >= 1))
+    die(`--jobs needs a number ≥ 1`)
   if (opts.base === undefined) die('--base needs a ref')
   if (opts.failed && opts.jobs.length)
     die('--failed takes no job ids: it re-runs what failed last time')
@@ -199,7 +226,12 @@ function snapshot(runDir) {
   const index = path.join(runDir, 'snapshot.index')
   const env = { ...process.env, GIT_INDEX_FILE: index }
   // A copy of the real index, so `add -A` re-hashes only what changed; the real one is untouched.
-  copyFileSync(path.resolve(ROOT, git(['rev-parse', '--git-path', 'index'])), index)
+  // It keeps the real index's mtime, or git's racy-entry check would miss a same-size edit
+  // (packages/kit-tools/src/gate/gate-record.mjs).
+  const realIndex = path.resolve(ROOT, git(['rev-parse', '--git-path', 'index']))
+  copyFileSync(realIndex, index)
+  const { atime, mtime } = statSync(realIndex)
+  utimesSync(index, atime, mtime)
   git(['add', '-A'], { env })
   const tree = git(['write-tree'], { env })
   rmSync(index, { force: true })
@@ -377,20 +409,42 @@ const FULL_SUITE_JOB = 'ci.yml#gate'
  * Vitest forks per job. Each gate sizes itself for the whole machine (`apps/web/vitest.config.ts`:
  * up to 10), and each fork holds its own Postgres pools; three gates doing that at once on one
  * machine ran a 0.2 s test past its 5 s limit. A CI job has a runner to itself, so here the
- * machine is split between the jobs running together, within vitest's own bounds (3 to 10). The
- * full suite (ci.yml's gate) is the longest job and the run's critical path, so with others beside
- * it it takes half the machine and they share the other half: the copy jobs run a fraction of the
- * tests (scripts/lib/copy-tests.mjs) and spend most of their time in install, rename and typecheck.
+ * machine is split between the jobs running together, within vitest's own bounds (3 to 10). When
+ * the full suite (ci.yml's gate) runs, it is the longest job and the run's critical path, so with
+ * others beside it it takes half the machine and they share the other half: the copy jobs run a
+ * fraction of the tests (scripts/lib/copy-tests.mjs) and spend most of their time in install,
+ * rename and typecheck. When it is reused (`run.fullSuite` false), the jobs share it evenly.
  */
-function testWorkers(parallel, jobKey) {
+function testWorkers(parallel, jobKey, fullSuite = true) {
   const cpus = availableParallelism() - 2
   const share =
     parallel === 1
       ? cpus
-      : jobKey === FULL_SUITE_JOB
-        ? cpus / 2
-        : cpus / 2 / Math.max(1, parallel - 1)
+      : !fullSuite
+        ? cpus / parallel
+        : jobKey === FULL_SUITE_JOB
+          ? cpus / 2
+          : cpus / 2 / Math.max(1, parallel - 1)
   return Math.max(3, Math.min(10, Math.floor(share)))
+}
+
+/** A step that installs the workspace's packages. */
+const INSTALL_RUN = /^\s*pnpm install\b/
+/** A step that runs the gate, a `--failed` re-run's narrowed one included. */
+const GATE_ANY = /\bpnpm gate\b/
+
+/**
+ * The gate job's steps when a passing `pnpm gate` recorded this tree: its install and its
+ * `pnpm gate` are skipped, saying why; every other step (gitleaks) runs.
+ */
+function reusedGateSteps(steps, reuse) {
+  const why = `skipped: passed on this tree at ${reuse.passedAt} (pnpm gate record)`
+  return steps.map(step =>
+    step.kind === 'run' &&
+    (GATE_ANY.test(String(step.run ?? '')) || INSTALL_RUN.test(String(step.run ?? '')))
+      ? { ...step, kind: 'skip', why }
+      : step
+  )
 }
 
 const children = new Set()
@@ -450,7 +504,7 @@ async function runJob(job, run) {
     const ctx = {
       base: run.base,
       ciPluginCount: run.ciPluginCount,
-      pluginsJob: run.pluginsJob,
+      jobPaths: run.jobPaths,
       tempDir,
       outputFile: path.join(tempDir, 'github-output'),
       testPort: PORTS.postgres,
@@ -463,6 +517,7 @@ async function runJob(job, run) {
       return result
     }
     say('worktree')
+    run.active.add(result)
     const add = spawnSync('git', ['worktree', 'add', '--detach', dir, run.sha], {
       cwd: ROOT,
       encoding: 'utf8',
@@ -473,7 +528,13 @@ async function runJob(job, run) {
     writeFileSync(ctx.outputFile, '')
     // CI's limit is for a runner of its own; here jobs share the machine, so three times it.
     const timeoutMs = job.timeoutMinutes * 3 * 60_000
-    for (const step of job.steps) {
+    const reused = job.key === FULL_SUITE_JOB && run.gateReuse
+    if (reused) {
+      result.notes = [
+        `skipped, passed on this tree at ${run.gateReuse.passedAt} (pnpm gate record); its other steps ran`,
+      ]
+    }
+    for (const step of reused ? reusedGateSteps(job.steps, run.gateReuse) : job.steps) {
       if (step.kind === 'setup') {
         log(`· setup: ${step.label} — ${step.why}`)
         continue
@@ -503,7 +564,11 @@ async function runJob(job, run) {
       const { code, timedOut } = await runScript(script, {
         shell: step.shell,
         cwd: dir,
-        env: { ...run.env, TEST_MAX_WORKERS: String(testWorkers(run.parallel, job.key)), ...env },
+        env: {
+          ...run.env,
+          TEST_MAX_WORKERS: String(testWorkers(run.parallel, job.key, run.fullSuite)),
+          ...env,
+        },
         logFd,
         timeoutMs: Math.max(60_000, timeoutMs - (Date.now() - started)),
       })
@@ -533,13 +598,54 @@ async function runJob(job, run) {
   return result
 }
 
+/** Remove a job's containers, database and worktree (its log stays). */
 function cleanupJob(result, run) {
-  for (const prefix of new Set([result.dir, result.realPath].filter(Boolean))) {
+  run.active?.delete(result)
+  const realPath = result.realPath ?? (existsSync(result.dir) ? checkoutPath(result.dir) : null)
+  for (const prefix of new Set([result.dir, realPath].filter(Boolean))) {
     removeContainersUnder(prefix)
   }
-  if (result.realPath) dropDatabasesUnder(run.pg, result.realPath)
-  spawnSync('git', ['worktree', 'remove', '--force', result.dir], { cwd: ROOT })
-  rmSync(result.dir, { recursive: true, force: true })
+  if (realPath) dropDatabasesUnder(run.pg, realPath)
+  removeWorktree(result.dir)
+}
+
+function removeWorktree(dir) {
+  spawnSync('git', ['worktree', 'remove', '--force', dir], { cwd: ROOT })
+  rmSync(dir, { recursive: true, force: true })
+}
+
+/** What a run writes in its scratch folder, so a later run knows whether it is still alive. */
+const RUN_FILE = 'run.json'
+
+/**
+ * Remove what runs killed outright left (SIGKILL, a crash of Node itself): every scratch folder
+ * whose `run.json` names a dead pid and no `--keep`. A live run, a kept one and a folder with no
+ * `run.json` are left alone (`--clean` removes those).
+ */
+function sweepDeadRuns(pg) {
+  if (!existsSync(SCRATCH_BASE)) return
+  for (const id of readdirSync(SCRATCH_BASE)) {
+    const runDir = path.join(SCRATCH_BASE, id)
+    const meta = readJson(path.join(runDir, RUN_FILE))
+    if (!meta || meta.keep || isAlive(meta.pid)) continue
+    const real = checkoutPath(runDir)
+    for (const prefix of new Set([runDir, real])) removeContainersUnder(prefix)
+    const dropped = dropDatabasesUnder(pg, real)
+    const jobs = jobDirs(runDir)
+    for (const job of jobs) removeWorktree(job)
+    rmSync(runDir, { recursive: true, force: true })
+    console.log(
+      `· removed what a dead run (pid ${meta.pid}) left: ${jobs.length} worktree(s), ${dropped.length} database(s) in ${runDir}`
+    )
+  }
+  spawnSync('git', ['worktree', 'prune'], { cwd: ROOT })
+}
+
+/** The job worktrees in a run's scratch folder. */
+function jobDirs(runDir) {
+  return readdirSync(runDir, { withFileTypes: true })
+    .filter(e => e.isDirectory())
+    .map(e => path.join(runDir, e.name))
 }
 
 async function pool(items, size, worker) {
@@ -565,10 +671,8 @@ function cleanAll() {
   const databases = dropDatabasesUnder(pg, base)
   if (existsSync(SCRATCH_BASE)) {
     for (const run of readdirSync(SCRATCH_BASE)) {
-      for (const job of readdirSync(path.join(SCRATCH_BASE, run))) {
-        spawnSync('git', ['worktree', 'remove', '--force', path.join(SCRATCH_BASE, run, job)], {
-          cwd: ROOT,
-        })
+      for (const job of jobDirs(path.join(SCRATCH_BASE, run))) {
+        spawnSync('git', ['worktree', 'remove', '--force', job], { cwd: ROOT })
       }
     }
     rmSync(SCRATCH_BASE, { recursive: true, force: true })
@@ -686,26 +790,76 @@ async function main() {
   const runId = `${new Date().toISOString().replace(/[-:]/g, '').replace(/\..*$/, '')}-${process.pid}`
   const scratch = path.join(SCRATCH_BASE, runId)
   const logs = path.join(tmpdir(), `rf-ci-local-${runId}`)
-  mkdirSync(scratch, { recursive: true })
   mkdirSync(logs, { recursive: true })
 
   const { sha, dirty } = snapshot(logs)
+  // ci.yml's gate job, reused when the last full `pnpm gate` here passed on this very tree.
+  const gateJob = chosen.jobs.find(j => j.key === FULL_SUITE_JOB)
+  const gateMatch =
+    gateJob && opts.reuse
+      ? matchGateRecord(readGateRecord(ROOT), {
+          tree: git(['rev-parse', `${sha}^{tree}`]),
+          conditions: gateConditions(cleanEnv()),
+        })
+      : null
+  const gateReuse = gateMatch?.match ? gateMatch : null
+  // Default lanes: with the full suite reused, every job at once (the copy jobs run short test
+  // lists, so they fit beside each other); with it, three.
+  const parallel = opts.parallel ?? (gateJob && !gateReuse ? 3 : chosen.jobs.length)
   const base = opts.base ?? defaultBase()
   const tsv = capture('node', ['scripts/default-plugins.mjs', '--ci', '--tsv'])
   if (tsv === null) die('`node scripts/default-plugins.mjs --ci --tsv` failed')
   const ciPluginCount = tsv.split('\n').filter(Boolean).length
-  // The plugins job's path rule, as kit-checks applies it in CI: the snapshot against the base.
-  const pluginsJob =
-    opts.plugins || opts.jobs.includes(PLUGINS_JOB) || opts.failed
-      ? {
-          run: true,
-          reason: opts.plugins
+  // Each copy job's path rule, as kit-checks applies it in CI: the snapshot against the base.
+  const verdicts = jobVerdicts(changedFiles(base, sha, { cwd: ROOT }), {
+    kitOnly: kitOnlyGlobs(ROOT),
+  })
+  const forcedBy = id =>
+    opts.allJobs
+      ? '--all-jobs runs it'
+      : opts.failed
+        ? 'it failed in the last run (--failed)'
+        : opts.jobs.includes(id)
+          ? 'named on the command line'
+          : id === PLUGINS_JOB && opts.plugins
             ? '--plugins runs it'
-            : opts.failed
-              ? 'it failed in the last run (--failed)'
-              : 'named on the command line',
-        }
-      : pluginsJobVerdict(changedFiles(base, sha, { cwd: ROOT }))
+            : null
+  const jobPaths = Object.fromEntries(
+    Object.entries(verdicts).map(([id, verdict]) => {
+      const by = forcedBy(id)
+      return [id, by ? { run: true, reason: by, matched: [] } : verdict]
+    })
+  )
+  const copyJobLines = chosen.jobs
+    .filter(j => jobPaths[j.id])
+    .map(
+      j => `· ${j.id} job: ${jobPaths[j.id].run ? 'runs' : 'skipped'} — ${jobPaths[j.id].reason}`
+    )
+  if (opts.dryRun) {
+    rmSync(logs, { recursive: true, force: true })
+    console.log(
+      `· tree: ${dirty ? `HEAD + the working tree (snapshot ${sha.slice(0, 9)})` : `HEAD ${sha.slice(0, 9)}`}` +
+        ` · base ${base.slice(0, 9)}`
+    )
+    if (gateJob) {
+      console.log(
+        gateReuse
+          ? `· gate: skipped, passed on this tree at ${gateReuse.passedAt} (pnpm gate record)`
+          : `· gate: runs${gateMatch ? ` — ${gateMatch.reason}` : ' (--no-reuse)'}`
+      )
+    }
+    for (const line of copyJobLines) console.log(line)
+    for (const j of chosen.jobs.filter(j => j.key !== FULL_SUITE_JOB && !jobPaths[j.id])) {
+      console.log(`· ${j.id} job: runs`)
+    }
+    console.log('· --dry-run: nothing run')
+    return
+  }
+  mkdirSync(scratch, { recursive: true })
+  writeFileSync(
+    path.join(scratch, RUN_FILE),
+    `${JSON.stringify({ pid: process.pid, keep: opts.keep, checkout: ROOT, logs }, null, 2)}\n`
+  )
   // One heavy run at a time on the shared test servers; this run's jobs inherit the lock.
   const lock = await acquireTestLock({
     file: lockFile(PORTS.postgres),
@@ -715,35 +869,58 @@ async function main() {
   })
   if ('error' in lock) die(lock.error, 1)
   const { pg, started } = ensureTestServers()
+  sweepDeadRuns(pg)
+  // After the lock: it sets RF_TEST_LOCK_TOKEN, which the jobs inherit so they pass through it.
+  const env = cleanEnv()
   const run = {
     sha,
     base,
     ciPluginCount,
-    pluginsJob,
+    jobPaths,
     scratch,
     logs,
     pg,
     keep: opts.keep,
     interrupted: false,
     // Fewer jobs than lanes (`ci:local plugins`): each job has the lanes it would leave empty.
-    parallel: Math.min(opts.parallel, chosen.jobs.length),
-    env: cleanEnv(),
+    parallel: Math.min(parallel, chosen.jobs.length),
+    env,
+    gateReuse,
+    fullSuite: Boolean(gateJob && !gateReuse),
+    /** Jobs whose worktree exists and is not yet removed: every exit path removes them. */
+    active: new Set(),
   }
   console.log(
     `· tree: ${dirty ? `HEAD + the working tree (snapshot ${sha.slice(0, 9)})` : `HEAD ${sha.slice(0, 9)}`}` +
-      ` · base ${base.slice(0, 9)} · ${chosen.jobs.length} job(s), ${opts.parallel} at once,` +
-      ` test workers ${testWorkers(run.parallel, FULL_SUITE_JOB)} for the full suite,` +
-      ` ${testWorkers(run.parallel, '')} for each other job · logs ${logs}`
+      ` · base ${base.slice(0, 9)} · ${chosen.jobs.length} job(s), ${parallel} at once,` +
+      (run.fullSuite
+        ? ` test workers ${testWorkers(run.parallel, FULL_SUITE_JOB)} for the full suite,` +
+          ` ${testWorkers(run.parallel, '')} for each other job`
+        : ` test workers ${testWorkers(run.parallel, '', false)} each`) +
+      ` · logs ${logs}`
   )
-  for (const s of plan.skipped) console.log(`· not run: ${s.id} — ${s.reason}`)
-  if (chosen.jobs.some(j => j.id === PLUGINS_JOB)) {
+  if (gateReuse) {
     console.log(
-      `· ${PLUGINS_JOB} job: ${pluginsJob.run ? 'runs' : 'skipped'} — ${pluginsJob.reason}` +
-        (pluginsJob.run ? '' : ' (`--plugins` runs it anyway)')
+      `· gate: skipped, passed on this tree at ${gateReuse.passedAt} (pnpm gate record);` +
+        ' its other steps still run (`--no-reuse` runs it whole)'
     )
+  } else if (gateMatch) {
+    console.log(`· gate: runs — ${gateMatch.reason}`)
   }
+  for (const s of plan.skipped) console.log(`· not run: ${s.id} — ${s.reason}`)
+  for (const line of copyJobLines) console.log(line)
 
-  const interrupt = () => {
+  // Every exit — a failure, an exception, a signal — removes what is still standing, unless --keep.
+  process.on('exit', () => {
+    if (run.keep) return
+    for (const result of [...run.active]) cleanupJob(result, run)
+    rmSync(scratch, { recursive: true, force: true })
+    if (existsSync(SCRATCH_BASE) && readdirSync(SCRATCH_BASE).length === 0) {
+      rmSync(SCRATCH_BASE, { recursive: true, force: true })
+    }
+    spawnSync('git', ['worktree', 'prune'], { cwd: ROOT })
+  })
+  const interrupt = signal => {
     run.interrupted = true
     for (const c of children) {
       try {
@@ -751,22 +928,24 @@ async function main() {
       } catch {}
     }
     console.error(
-      `\n✖ ci:local interrupted: worktrees left in ${scratch}; \`pnpm ci:local --clean\` removes them`
+      `\n✖ ci:local interrupted (${signal}): ` +
+        (run.keep
+          ? `worktrees kept in ${scratch}; \`pnpm ci:local --clean\` removes them`
+          : `removing its worktrees and databases; logs in ${logs}`)
     )
     process.exit(130)
   }
   process.on('SIGINT', interrupt)
   process.on('SIGTERM', interrupt)
+  process.on('SIGHUP', interrupt)
 
   const t0 = Date.now()
-  const results = await pool(chosen.jobs, opts.parallel, job => runJob(job, run))
+  const results = await pool(chosen.jobs, parallel, job => runJob(job, run))
   printSummary(results, Date.now() - t0)
   writeCiRecord(results, sha)
 
   if (!opts.keep) {
-    rmSync(scratch, { recursive: true, force: true })
-    if (readdirSync(SCRATCH_BASE).length === 0) rmSync(SCRATCH_BASE, { recursive: true })
-    spawnSync('git', ['worktree', 'prune'], { cwd: ROOT })
+    // The worktrees and the scratch folder go in the exit hook above.
     if (started) {
       spawnSync('docker', ['compose', '-f', COMPOSE_FILE, '--profile', 'neon', 'down', '-v'], {
         cwd: ROOT,

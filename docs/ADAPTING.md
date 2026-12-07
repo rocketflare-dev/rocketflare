@@ -1,7 +1,7 @@
 # ADAPTING — you just copied the kit
 
 The kit for agentic business applications: one multi-tenant app holding every process as a domain,
-with agents acting on its records under each user's permissions (`docs/POSITIONING.md`).
+with agents acting on its records under each user's permissions.
 
 Read this once, do the checklist, then run `SETUP.md` Part 1. Everything below is a rename or a
 delete; no design decisions are needed to get to a running app.
@@ -100,7 +100,7 @@ or nothing resolves.
 | `Rocketflare` / `Rocketflare Test` | `[vars] APP_NAME` in both tomls, `apps/web/.env.test`, `apps/web/src/ui/index.html` `<title>`, `README.md`; `name` in `apps/web/src/brand.ts`, the name the UI shows until the deployment's `APP_NAME` answers, the server's default `APP_NAME` and `EMAIL_FROM` (and the single tenant's name in `pnpm seed`). After the rename, `APP_NAME` in `apps/web/wrangler.toml` is the one to change: the build writes it into the page's `<title>` | display name | automatic (`display`); `src/brand.ts` is written from the display name, not translated |
 | `noreply@rocketflare.dev`, `app.rocketflare.dev`, `staging.rocketflare.dev` | `[vars] EMAIL_FROM`, `APP_URL`, commented `routes` in both tomls | your domains | automatic (`domain`, from `--domain`) |
 | `rocketflare-light` / `rocketflare-dark` | `THEMES` in `packages/kit-ui/src/components/shell/ThemeToggle.tsx` (the list), the two `@plugin "daisyui/theme"` names in `apps/web/src/shared/theme-tokens.css`, the two `[data-theme]` blocks of `apps/web/src/ui/theme.css`, `data-theme` in `apps/web/src/ui/index.html`, `apps/web/src/ui/public/assets/theme-init.js` | keep: fixed kit names in every app, like a role name; the kit's UI and plugins' stylesheets select on them | never renamed (`KIT.fixed`); `tests/config/theme-names.test.ts` holds the five files to `THEMES` |
-| `rocketflare-dev-postgres` / `rocketflare-test-postgres` | `container_name` in `apps/web/docker-compose.dev.yml` / `docker-compose.test.yml` | `myapp-dev-postgres` / `myapp-test-postgres` — pinned names mean a SECOND checkout of the same kit on one machine shares ONE database (Compose derives the project name `web` from the directory, so `pnpm dev:db:up` attaches to the running container instead of failing; `pnpm bootstrap` detects it and stops unless `--share-db`) until renamed | automatic (`bare`; the `-dev-data` volume too); reported as (c) with the `docker rm` / `volume rm` for the OLD names |
+| `rocketflare-dev-postgres` / `rocketflare-test-postgres` | `container_name` in `apps/web/docker-compose.dev.yml` / `docker-compose.test.yml` | `myapp-test-postgres`; the dev container's name is set per checkout by `pnpm dev:db:up` (`pnpm dev:db:status` names it), so two checkouts never share a dev database | automatic (`bare`; the `-dev-data` volume too, so the dev database after the rename is a new one); reported as (c) |
 | `admin@rocketflare.local` | `devAccountDomain` in `apps/web/src/brand.ts` (`rocketflare.local`): the seeded global admin is `admin@<devAccountDomain>`, built by `devAccounts(domain)` (`packages/kit-ui/src/components/identity/dev-accounts.ts`) for both the seed (`apps/web/scripts/seed.ts` hands it in) and the dev quick-login buttons; `SETUP.md` | `admin@<your domain>` | automatic: `src/brand.ts` is written with `--domain` |
 | brand colour variables | `apps/web/src/shared/theme-tokens.css` + the two `[data-theme]` blocks of `apps/web/src/ui/theme.css` (every hued colour is `oklch(L C 35)`, the kit's ember; the header of `theme.css` lists the tokens). The kit's stylesheet, `packages/kit-ui/src/styles/kit.css`, holds no colour and is never edited to rebrand; a rule of your own goes at the end of `apps/web/src/ui/index.css` | your palette — `docs/design/brand.css` + `pnpm design:docs --apply-brand`, then `pnpm web test:ui` (contrast gate) | `--colour <#hex\|hue>` turns every `oklch()` literal to that hue, keeping lightness and chroma, and sets `<meta name="theme-color">`; the flare and the state colours keep their hue; an exact primary is brand.css's — reported as (e) |
 | the logo | `[vars] APP_LOGO_URL` / `APP_FAVICON_URL` in both tomls (an `https://` URL, or a path under `apps/web/src/ui/public/` such as `/brand/logo.svg`); unset, the bundled mark shows (`apps/web/src/ui/brand/BrandMark.tsx`, the app's own file the kit's `LogoMark` draws; `public/logo.svg`, `public/favicon.svg`). A configured logo that needs rounding, a ring, padding or a per-theme filter takes a `[data-brand-logo] { … }` rule in `apps/web/src/shared/theme-tokens.css` | your mark, as configuration | not touched — reported as (f) |
@@ -186,7 +186,7 @@ What stays by hand:
   added it, removing it is one command rather than a list of files:
 
   ```bash
-  pnpm plugin remove analytics --apply    # three directories, five barrel lines, the surface
+  pnpm plugin remove analytics --apply    # its files, its barrel lines, the surface
   pnpm db:generate --name plugin-analytics-remove && pnpm db:migrate   # read the DROP TABLEs first
   pnpm --dir apps/web remove d3 drizzle-cube react-grid-layout react-is recharts
   ```
@@ -321,7 +321,7 @@ the `./contracts` entry (1, and every key the plugin owns), the server entry (2,
 edited into. Everything the plugin keys carries its id: tables prefixed from it
 (`example-feature` → `example_*`), job types `<id>.verb`,
 the API prefix `/api/<id>`, query-key roots `<id>:…`, the CLI command `<id>`, AG-UI CUSTOM events
-`<id>.` (**never `kit.`**). Read `apps/web/src/plugins/CLAUDE.md` for the seam and
+`<id>.` (**never `kit.`**). Read `apps/web/src/plugins/KIT.md` for the seam and
 `packages/plugin-example-feature/README.md` for the example, and remember the two things a
 plugin never does: **it ships no migration** (the HOST runs `pnpm db:generate --name
 plugin-<id>-<version>` once its schema barrel line is in place) and **it edits no toml** (a binding,
@@ -336,7 +336,7 @@ live: edit `MODEL_PRICES` (USD per million tokens; keys are model-id prefixes, l
 bump `PRICES_UPDATED`, done — new rows price from it at write time, older rows are priced on read.
 A model you leave out shows "—" on Settings → Usage rather than a wrong number.
 
-**Adding an agent** (D7, D17 — `apps/web/src/api/services/agents/CLAUDE.md`). No migration:
+**Adding an agent** (D7, D17 — `apps/web/src/api/services/agents/KIT.md`). No migration:
 
 1. Contract — append the key to `CORE_AGENT_KEYS` and add `<name>InputSchema` / `<name>OutputSchema`
    beside it, both in `packages/shared/src/ai/example-agents.ts` (the input is validated at the route AND again before
@@ -380,7 +380,7 @@ A model you leave out shows "—" on Settings → Usage rather than a wrong numb
    form from your input JSON Schema, or falls back to a JSON textarea) and
    `outputs/<key>.tsx` to `AGENT_OUTPUTS` for how the answer renders. Guards: `create AgentRun` to
    start one, `update AgentRun` plus the agent's `approvers` to answer a question. UI conventions:
-   `apps/web/src/ui/CLAUDE.md`.
+   `.claude/rules/kit/ui.md`.
 6. Tests — `tests/api/agent-runs.test.ts` (enqueue → row + `stubs(env).workflow.created`) and a
    runtime test handing `overrideResolveChatForTests` a `FakeChatClient` script
    that answers the terminal tool (`.claude/rules/kit/testing-api.md`). An agent that interrupts needs one

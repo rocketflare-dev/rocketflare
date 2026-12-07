@@ -1,7 +1,7 @@
 # CONCEPTS — what is built, and why
 
 The kit for agentic business applications: one multi-tenant app holding every process as a domain,
-with agents acting on its records under each user's permissions (`docs/POSITIONING.md`).
+with agents acting on its records under each user's permissions.
 
 One section per subsystem: what it does, the invariant it protects, the decision behind it
 (D-numbers), and its **Known gaps**. Check here before assuming a capability exists; update it when
@@ -867,6 +867,7 @@ path); no per-PR previews.
   plugin API diff (`docs/plugin-surface.json`, `docs/plugin-api.md`) is the kit's own check
   (`kit.yml`), since a copy publishes no plugin API; `pnpm plugin check` runs at the end of `plugin add|upgrade --apply` (exit 8 when the written
   tree fails it) and in `plugin-ci.yml`.
+  A full gate that passes records the tree it ran on (`packages/kit-tools/src/gate/gate-record.mjs`).
 - **`pnpm gate --changed[=<ref>]`, the local inner loop** (`packages/kit-tools/src/gate/gate-changed.mjs`, a pure
   plan over the changed paths): everything that differs from the merge base with `origin/main`
   (or `<ref>`), committed, staged, modified or untracked. Lint checks those files; typecheck,
@@ -976,6 +977,7 @@ path); no per-PR previews.
   `CREATE ROLE`s at once are absorbed (`packages/kit-tools/tests/api/db-roles-concurrency.test.ts`). `db:generate` applies every migration to a scratch database on the
   local dev Postgres whenever it writes one, and names the statement Postgres refused (drizzle-kit
   can order a composite FK before the UNIQUE it needs); outside the gate, skipped for a non-local URL.
+  Before drizzle-kit runs, it refuses two tables with one SQL name (drizzle-kit keeps one and drops the other).
 - **SQL supplements**: an object a table file cannot declare (a function, trigger, view,
   extension, grant, or a constraint naming a higher package's table) is kept as idempotent SQL by
   the unit that owns it (`sqlSupplements`, `@rocketflare/kit-core/db/supplements`), exported from
@@ -1520,8 +1522,7 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   `packages/kit-ui/src/api/route-call.ts`), so it writes no path; the two AG-UI stream clients take their URL,
   method and terminal events from the stream's contract. Keys come from `queryKeys` (the kit's) or the unit's own; the app's UI assembly merges the kit's,
   the app's own (`createKitUi({ queryKeys })`) and every unit's into `kitUi.queryKeys` and refuses a
-  root two of them declare, at start. zustand holds only websocket state. Detail: `.claude/rules/kit/ui.md`,
-  `apps/web/src/ui/CLAUDE.md`.
+  root two of them declare, at start. zustand holds only websocket state. Detail: `.claude/rules/kit/ui.md`.
 
 **Known gaps:** no route preloading; no "system" theme or cross-tab sync; every dev account is
 seeded into the one main tenant (an app wanting a second tenant's owner seeds that tenant itself);
@@ -1589,8 +1590,7 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   `AI` binding stays typed with `[ai]` removed (`platform.ai` is then null); the closed contract sets stay whole
   (the job types, the `Conversation`/`Document` subjects, the `knowledge-facts`/`knowledge-context`
   flags, the `documents` upload target id); `files` rows of scope `documents` outlive their table;
-  `kit-agents` is not removable
-  (`docs/plans/hybrid-kit-1-0-phase-b1.md` lists what it would leave).
+  `kit-agents` is not removable.
 - **One resolver (D17)**: `resolveChat` / `resolveEmbeddings` are the only readers of `ai_configs`
   / `agent_models` and the only place credentials are decrypted. Chat order: per-agent assignment →
   tenant default → platform `ANTHROPIC_API_KEY` → **Workers AI `glm-4.7-flash` via `[ai]`** → 503
@@ -1998,8 +1998,7 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   calls, or two loops — throws `EffectKeyConflictError` (event code `agent_effect_key_conflict`,
   never retried). Order-derived keys were rejected: Workflows cannot pin an instance to the code
   it started on, so a run parked across a deploy would replay new code against old positions; data
-  keys survive that. Why: the durable-agents review (`docs/research/durable-agents-review-2026-11.md`
-  in the kit) — a mid-turn crash re-billed the turn and re-ran every tool that had finished.
+  keys survive that. Why: a mid-turn crash re-billed the turn and re-ran every tool that had finished.
 - **Versions, children, inspector (D44 phase 3)**: **version pinning** — every run records the
   agent's `meta.version` (`agent_runs.agent_version`, default 1) and the Worker deployment it last
   ran on (`worker_version_id`, from the `[version_metadata]` binding `CF_VERSION_METADATA`). An
@@ -2872,6 +2871,12 @@ and default-plugins gates, its porting-note and plugin-API checks live in `kit.y
 `kitOnly` — a copy has no such file — and is a pull-request check, never a deploy precondition. `pnpm provision <phase>` / `/rf-provision` automates
 accounts → resources → secrets → deploy over REST. Reference: `docs/DEPLOY.md`, `SETUP.md` Part 3.
 
+**Config.** `[vars]` in both tomls, validated by one schema: each kit package's slice
+(`packages/kit-*/src/config.ts`, every var documented beside its schema) and the units' vars,
+composed with the app's own `appConfig` in `apps/web/src/config.ts` and read through
+`loadConfig(env)`. A new kit var goes in the slice of the lowest package that reads it. Which var
+goes in which toml, and the secrets: `docs/DEPLOY.md`, "Secrets model".
+
 **External deployer (opt-in).** A Cloudflare token that can deploy a Worker can bind any resource in
 the account into it, so a CI job holding one can reach other apps' data. With the repository
 variable `DEPLOYER_URL` set, `deploy.yml` holds no Cloudflare token and no database credential: it
@@ -2944,7 +2949,7 @@ possible matches but they are settled in the web app (no merge or promote comman
 API surface starts here. Allowed imports: `zod`, siblings, type-only `@casl/ability`, and
 `@ag-ui/core` only in `ai/agui.ts` (`shared-imports.test.ts`). It never imports `apps/*`, and
 `src/plugins/**` never imports one of the five composers at runtime (that would create a module
-cycle). Detail: `packages/shared/CLAUDE.md`.
+cycle). Detail: `packages/shared/KIT.md`.
 
 **How the closed sets are composed.** Agent keys, job variants, CASL subjects, feature keys and the
 realtime invalidation roots are each the kit's own members plus every unit's. The kit's half is
@@ -3092,7 +3097,7 @@ report names it `plugin-<id> (plugin <id> <version>)` and lists the app's own pl
 checked. `--json` prints the report (each difference with its `kind`; `held` lists the held
 files). In the kit repository
 the gate runs it `--strict`: there a difference means a stale manifest, so an edit under
-`packages/kit-*` is followed by regenerating it (CONTRIBUTING.md, "The release manifest").
+`packages/kit-*` is followed by regenerating it.
 
 ### 13.3 Changing kit behaviour
 
@@ -3174,8 +3179,8 @@ and in CI. What it reads differs:
 - **A package's tests can fail where the app removed a unit they test** (kit-ai's knowledge tests
   in an app without knowledge, run with `TEST_KIT_PACKAGES=kit-ai`). That is accepted in 1.0: the
   gate never runs them, and a run that asks for them reads such a failure as the removed unit's.
-- **Tests that pin the kit's own makeup** (its default nav, its exact units) are kit-only
-  (`apps/web/tests/kit-only/`) and never reach an app. An app that wants its own nav pinned writes
+- **Tests that pin the kit's own makeup** (its default nav, its exact units) are kit-only and
+  never reach an app. An app that wants its own nav pinned writes
   its own scaffold test.
 
 ### 13.7 Upgrading within 1.x
@@ -3321,9 +3326,8 @@ of the kit at 1.0.0, never in an app. What an app sees of it:
 - **The lock** is written after the rename's install (13.2). The rename skips every kit package,
   so the app's first `kit:verify` is clean.
 - **Kit-only files** (`kitOnly`) are true of the kit repository and of nothing made from it: its
-  own tests (`apps/web/tests/kit-only/`, projects `kit-only` and `kit-only-ui`), its workflows, its
-  maintainer scripts (`scripts/`), `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md` and the pending porting
-  notes. The rename deletes them, with every `package.json` script and `.claude/settings.json` hook
+  own tests (projects `kit-only` and `kit-only-ui`), its workflows, its maintainer scripts, its
+  contributor documents and the pending porting notes. The rename deletes them, with every `package.json` script and `.claude/settings.json` hook
   that names one, and records the removed scripts as `kitOnlyScripts` (which `/rf-agent-docs`
   reads). `packages/kit-tools/tests/config/checkout-manifest.test.ts` fails an app that still carries
   one (`TEST_KIT_PACKAGES=kit-tools`). The
@@ -3359,7 +3363,7 @@ of the kit at 1.0.0, never in an app. What an app sees of it:
   alone. An app releases by bumping its root version and tagging.
 - **No test judges the checkout it runs in.** App tests travel into every app, renamed and
   provisioned with real ids, so the toml patcher's tests run on a snapshot of the shipped tomls;
-  the kit's own files are judged by `kit.yml` and `apps/web/tests/kit-only/`.
+  the kit's own files are judged by `kit.yml` and the kit-only tests.
 
 ### 13.10 Releases and porting notes (the kit repository)
 
@@ -3372,7 +3376,7 @@ of the kit at 1.0.0, never in an app. What an app sees of it:
 - A release is refused while a file under `packages/kit-*` is untracked (the manifest would list
   it and the tag would not hold it) or one was renamed by case only since the previous release,
   and its tree is checked with `--verify-release` before the tag, as every app's upgrade checks
-  what it fetches (`CONTRIBUTING.md`, "Cutting a release").
+  what it fetches.
 - A breaking change reaches an app as its porting note's steps, which the upgrade report shows the
   person; there is no registered app-side step.
 - `kit:upgrade` reads the notes from the release tree, not from the app's `docs/upgrades/`, and
@@ -3504,7 +3508,7 @@ scaffold laid into the app in the app's names (below, "Plugin packages"). Only f
 for now: installing one is as trusting as merging a PR. A plugin ships **no migration and no toml
 edit**. A plugin copied as files, the shape before 1.0 (`rocketflare-plugin.json`, its code under
 the app's trees), is refused by `add`, `upgrade` and `check`, each naming `pnpm plugin convert`.
-Working guide: `apps/web/src/plugins/CLAUDE.md`, `/rf-plugin` (its reference opens with "What you
+Working guide: `apps/web/src/plugins/KIT.md`, `/rf-plugin` (its reference opens with "What you
 want to do", the name to import for each job), `docs/plugin-api.md`.
 
 - **Outbound**: the package's `exports` (`./server`, `./ui`, `./contracts`, `./schema`,
@@ -3592,8 +3596,8 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
   `api` included — nor `core`, `kit` or `app`, nor the id of one of the app's domains, §20) and
   namespaces jobs (`<id>.x`), query keys
   (`<id>:`), `/api/<id>`, CLI commands and CUSTOM events. Never `kit.`. Table prefixes are a human
-  convention; **two plugins declaring the same table is a `plugin check` failure**, and so is a
-  plugin table inside an app domain's namespace (§20).
+  convention; **a plugin table another plugin, a domain or the kit also defines is a `plugin check`
+  failure**, and so is a plugin table inside an app domain's namespace (§20).
 - **Record**: a `kind: 'plugin'` surface (`source: {repo, subdir, version, commit}`) and a lock
   row (`.rocketflare.lock.json` `plugins.<id>`). In the kit or with `--local` the surface goes in
   the git-ignored `.rocketflare.local.json`. A kit upgrade never writes a plugin's files: they are
@@ -3704,7 +3708,9 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
   that differs and a kit outside the range warn), the package's own `typecheck` script
   (`<id>:typecheck`; `--no-typecheck` skips it), role names, tool names (MCP-safe, unique across
   core and every plugin), each tool's `egress` and the trifecta, a multipart route's body cap,
-  and table collisions between plugins. Each finding names file, line and exact edit. It runs
+  table names (no other plugin, domain or the kit defining one), routes (a mount under `/api/<id>`,
+  `/api/hooks/<id>` or the plugin's own `apiPrefixes`, clear of the kit's prefixes and every other
+  plugin's) and event names. Each finding names file, line and exact edit. It runs
   where a finding can still be acted on: at the end of `plugin add|upgrade --apply` (exit 8 when
   the tree it wrote fails), in the plugin's own CI (`plugin-ci.yml`) and in `kit.yml` — not in an
   app's `pnpm gate`, whose `pnpm -r typecheck` covers the plugin package as well.
@@ -4253,8 +4259,9 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
   plugin does not ship and `remove` does not delete. That skill directory is also what identifies
   the plugin's entries (the longer id wins on a shared prefix). `plugin check` fails a declared hook
   missing from the file, an undeclared one in the plugin's namespace and a missing script.
-  **Known gap:** `.claude/settings.json` is `manual` in `.rocketflare.json`, so a kit release
-  changing the kit's own hooks reaches a copy as a hand merge, as before.
+  **Known gap:** `.claude/settings.json` is scaffold: a kit release changing the kit's own hooks
+  replaces it only while the app has not changed it; otherwise the upgrade reports the kit's diff
+  and the app merges it by hand.
 - **Host files** (`hostFiles`): `[{ path, from }]`, a file or directory the plugin SEEDS for the
   developer under `docs/<id>/`, `apps/web/public/<id>/` or `apps/web/src/host/<id>/` (nowhere
   else). `add` copies only what is absent; `upgrade` never touches one, and seeds only an entry the
@@ -4521,7 +4528,7 @@ it costs and how to read it: `docs/SECURITY-AUDIT.md`.
 - **The runner** (`tools/audit.mjs`) does every mechanical step: run directories, budgets, briefs,
   ledger updates through upstream's validators (a step that does not validate leaves
   `*.next.json` and blocks the next), citations, reports and measured cost. Its tests are synthetic
-  fixtures in `apps/web/tests/kit-only/rf-security/`.
+  fixtures in the kit repository.
 - **Isolation**: proofs run only in the sandbox (`pnpm security:sandbox`: an image from `git
   archive`, its own Postgres on an internal network, a read-only root, no capabilities). While a
   run is active the guard hook in `.claude/settings.json` refuses deletes, moves, credential reads
@@ -4546,8 +4553,7 @@ public report's counts are typed by hand, so nothing checks them against the run
 
 **An AI client connects to the app at `/mcp` and acts as one person in one organisation, with that
 person's permissions and nothing more.** Clients are those that identify themselves with an OAuth
-Client ID Metadata Document — Claude (claude.ai, Desktop, Code) and ChatGPT. Plan and decisions:
-`docs/plans/mcp-server.md` (kit repository). The `rf-mcp` skill drives turning it on, adding a
+Client ID Metadata Document — Claude (claude.ai, Desktop, Code) and ChatGPT. The `rf-mcp` skill drives turning it on, adding a
 tool and connecting a client; `.claude/rules/kit/tools.md` is the checklist for a safe tool, and
 `packages/kit-mcp/README.md` maps the code and its invariants.
 
@@ -4687,9 +4693,8 @@ resources, prompts, approval tools or agents.
 ## 20. App domains
 
 **A domain holds this app's own concepts and logic; a plugin is a reusable capability that works
-across domains and across apps.** A second process is another domain, not a new copy
-(`docs/POSITIONING.md`). An app-owned plugin stays a plugin unless its owner follows the adoption
-recipe below ("Adopting an app-owned plugin as a domain"). Both are UNITS ("unit" means a plugin or a domain): an id, a
+across domains and across apps.** A second process is another domain, not a new copy. An
+app-owned plugin stays a plugin unless its owner follows the adoption recipe below ("Adopting an app-owned plugin as a domain"). Both are UNITS ("unit" means a plugin or a domain): an id, a
 tree, the same slots (`ServerPlugin` minus the plugin-only ones), the same namespaces, read by every
 registry through one list (`units/server.ts`, `units/ui.ts`, `@rocketflare/shared/units` — plugins
 first, then domains). The server list reaches job, cron and email dispatch as `kit.units`
@@ -4923,7 +4928,7 @@ The way back, a domain into a plugin, is the same steps reversed plus a `plugin.
 - **Deciding it**: `/rf-design` (`shape.md` §1) asks "is this a new domain in the app you already
   have?" before anything about organisations, and writes the answer, its reason, its `dependsOn`
   and the alternatives rejected to `docs/design/boundaries.md`; a new copy needs one of the reasons
-  in `docs/POSITIONING.md`, or is recorded as "no listed reason". `/rf-how-do-i` step 0 gives the
+  `shape.md` §1 lists, or is recorded as "no listed reason". `/rf-how-do-i` step 0 gives the
   same answer, and `pnpm eval how-do-i` (`apps/evals/suites/skills/how-do-i.eval.ts`) measures that
   it does.
 

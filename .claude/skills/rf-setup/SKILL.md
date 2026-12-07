@@ -1,6 +1,6 @@
 ---
 name: rf-setup
-description: First run of this kit on this machine — checks the toolchain, starts Postgres, migrates, seeds demo data, and gets you signed in
+description: First run of this kit on this machine — checks the toolchain, starts Postgres, migrates, seeds demo data, and gets you signed in. Use when someone asks to set up, install or run the app locally for the first time, or says it does not start on a fresh machine.
 argument-hint: "[--offline] [--no-demo] [--no-plugins] [--db-url <postgres-url>] [--driver neon|postgres]"
 ---
 

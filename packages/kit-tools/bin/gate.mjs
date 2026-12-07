@@ -8,6 +8,10 @@
  * fast loop for local commits. A push still gets the full gate; CI never runs `--changed`.
  * `--failed` runs every step, the test step as `pnpm test --failed`: after a failed gate, the
  * fixes, then this.
+ *
+ * A full gate that passes records the tree it ran on (`../src/gate/gate-record.mjs`,
+ * `.test-results/gate-passed.json`), so a runner about to gate the same tree can skip it; a full
+ * gate that fails deletes the record.
  */
 import { spawnSync } from 'node:child_process'
 import path from 'node:path'
@@ -15,6 +19,16 @@ import { fileURLToPath } from 'node:url'
 import { planChanged } from '../src/gate/gate-changed.mjs'
 import { changedFiles, resolveBase, workspacePackages } from '../src/gate/gate-changed-git.mjs'
 import { GATE_USAGE, gateList, gateSteps, parseGateArgs } from '../src/gate/gate-lib.mjs'
+import {
+  buildGateRecord,
+  clearGateRecord,
+  GATE_RECORD_FILE,
+  gateConditions,
+  installMatchesLockfile,
+  isFullGate,
+  workingTree,
+  writeGateRecord,
+} from '../src/gate/gate-record.mjs'
 import { testTiers, tiersLine } from '../src/gate/test-tiers.mjs'
 import { isKitRepository, readKitManifest } from '../src/upgrade/release-manifest.mjs'
 
@@ -148,6 +162,10 @@ function changedSteps(plan, base) {
   }
 }
 
+// The full gate records its pass against the tree it started on (`../src/gate/gate-record.mjs`).
+const full = isFullGate(args, process.env)
+const startTree = full ? workingTree(ROOT) : null
+
 const failed = []
 const timings = []
 for (const id of args.steps) {
@@ -177,11 +195,36 @@ for (const id of args.steps) {
 console.log(`\ngate: ${timings.join(' · ')}`)
 if (args.steps.includes('test')) console.log(`· ${tiersLine(packageTests())}`)
 if (failed.length) {
+  if (full) clearGateRecord(ROOT)
   console.error(`✖ pnpm gate failed: ${failed.join(', ')}`)
   process.exit(1)
 }
+if (full) recordPass()
 console.log(
   !partial
     ? '✔ pnpm gate passed'
     : `✔ pnpm gate ${args.failed ? '--failed' : listed ? 'over TEST_FILES_FROM' : '--changed'} passed — run the full \`pnpm gate\` before you push`
 )
+
+/** Record the full gate's pass, unless the tree it ran on can no longer be named as one. */
+function recordPass() {
+  const end = workingTree(ROOT)
+  const why =
+    !startTree || 'error' in startTree
+      ? `cannot name the tree (${startTree?.error ?? 'unknown'})`
+      : 'error' in end || end.tree !== startTree.tree
+        ? 'the tree changed while the gate ran (commit or revert what changed, then gate again)'
+        : installMatchesLockfile(ROOT) === false
+          ? 'node_modules is not the lockfile’s install (run `pnpm install`)'
+          : null
+  if (why || 'error' in end) {
+    clearGateRecord(ROOT)
+    console.log(`· pass not recorded: ${why}`)
+    return
+  }
+  writeGateRecord(
+    ROOT,
+    buildGateRecord({ tree: end.tree, conditions: gateConditions(process.env) })
+  )
+  console.log(`· recorded: passed on tree ${end.tree.slice(0, 9)} (${GATE_RECORD_FILE})`)
+}

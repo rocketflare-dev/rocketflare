@@ -41,7 +41,7 @@
  *
  * In the KIT it runs kit.yml's `plugins` job locally (`pnpm ci:local plugins`, `runPluginsGate`)
  * after every check and before anything is written, on every release, patches included: CI skips
- * that job when a change reaches no plugin path (scripts/lib/plugins-job.mjs), so the release is
+ * that job when a change reaches no plugin path (scripts/lib/job-paths.mjs), so the release is
  * where the CI plugins are always proven on the tree being tagged. A failure stops the release.
  *
  * In the KIT it also dispatches the plugin matrix (`.github/workflows/plugin-matrix.yml`, #180)
@@ -1339,7 +1339,7 @@ async function main(argv) {
   }
 
   // kit.yml skips its `plugins` job when a change reaches no plugin path
-  // (scripts/lib/plugins-job.mjs); a release runs it whatever changed, here, before anything is
+  // (scripts/lib/job-paths.mjs); a release runs it whatever changed, here, before anything is
   // written, so no tag goes out with the CI plugins unproven on its tree.
   if (ctx.kind === 'kit') {
     const gate = runPluginsGate({ root: repoRoot, dryRun })

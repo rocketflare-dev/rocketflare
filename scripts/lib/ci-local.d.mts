@@ -34,8 +34,11 @@ export interface JobContext {
   testPort: number
   databaseName: (db: string) => string
   databases?: Set<string>
-  /** The plugins job's path verdict (`scripts/lib/plugins-job.mjs`); absent = it runs. */
-  pluginsJob?: { run: boolean; reason: string }
+  /**
+   * Each copy job's path verdict (`jobVerdicts` in `scripts/lib/job-paths.mjs`), forced to
+   * `run: true` for a job the run names or forces; a job absent here runs.
+   */
+  jobPaths?: Partial<Record<string, { run: boolean; reason: string }>>
 }
 export function triggersOnPullRequest(doc: unknown): boolean
 export const SKIPPED_JOBS: Record<string, string>

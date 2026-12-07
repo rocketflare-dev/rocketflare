@@ -6,10 +6,10 @@ works (both are `kitOnly`: an app never has them, and writes no porting note). `
 instructions, and the upgrader reads their frontmatter.
 
 They exist because a copy of the kit is detached and renamed, so it can never merge from upstream.
-In the 0.x line `pnpm kit:upgrade` replays a translated, filtered kit diff into a copy, and these
-notes tell it, and the agent driving it, what a release did and what it must not do. From 1.0 the
-upgrader merges package files and replaces untouched scaffold files whole, and the notes carry what a
-person must still do (below).
+The upgrader merges package files and replaces untouched scaffold files whole, and the notes carry
+what a person must still do (below).
+
+The 0.x notes are on the `0.52` branch: <https://github.com/rocketflare-dev/rocketflare/tree/0.52/docs/upgrades>.
 
 ## What the 1.x upgrader reads
 
@@ -46,7 +46,7 @@ refuses naming both commits, and `kit:upgrade --to X.Y.Z` takes the release cut 
 tree goes to `.upgrade/X.Y.Z-<commit>/tree/` (the target keeps `.upgrade/X.Y.Z/`), and the
 release's own note is read. The repository must still hold the commit the app took (a branch on
 it). An app whose installed upgrader predates this says "Already on X.Y.Z": run the new
-release's upgrader against it (`docs/REPLANT.md`, "The kit's 1.0.0 cut again before the hand-over").
+release's upgrader against it.
 
 **The hand-over contract** (fixed in 1.0.0). The app's installed upgrader runs first and may be
 older than the release it takes. It reads only the flags that pick and fetch the target (`--to`,
@@ -57,10 +57,9 @@ refuses one it does not know (exit 2). So a flag a release adds works on the fir
 release; a release never removes or renames one of those six, never reads `KIT_UPGRADE_ROOT`
 differently, and keeps `bin/upgrade.mjs` where it is.
 
-It reads no other field: `touches_surfaces` and `requires_surfaces` were read by the 0.x upgrader,
-and are still written and checked (below) for the notes 0.x copies read. `app_steps`, which named
-a 0.x upgrader step for a breaking change, is no longer written or required from 1.0.0: 0.49.0 and
-0.51.0 carry it and still read, and a fragment that names it is refused.
+It reads no other field: `touches_surfaces` and `requires_surfaces` are still written and checked
+(below), but only the 0.x upgrader read them. `app_steps`, which named a 0.x upgrader step, is no
+longer written: a fragment that names it is refused.
 
 A release must therefore have, at its tag (`pnpm kit:release` writes or checks each):
 
@@ -96,7 +95,7 @@ manual: false
 | Field | Meaning |
 |---|---|
 | `version` | must equal the filename stem and the root `package.json` version at the tag |
-| `previous` | the note this one follows; `null` only on the baseline. The chain must be unbroken: the release refuses a broken one |
+| `previous` | the note this one follows; `null` only on the baseline, 1.0.0. The chain must be unbroken: the release refuses a broken one |
 | `breaking` | an adopter has to change their own code, not just accept ours |
 | `migrations` | human descriptions of the schema change, **never file names**. An app never copies a kit migration: from 1.0 the upgrader replaces the packages' table definitions and runs `drizzle-kit generate` into the app's own journal. Several read better as a block sequence (`migrations:` then one `  - "…"` per line) than crammed into one inline list |
 | `areas` | `api` · `ui` · `shared` · `db` · `cli` · `config` · `docs` — what to read first |
@@ -111,22 +110,8 @@ line. `exports` is the one list of maps: each `  - row: …` item continues with
 `    change: …` lines. Quote an item that contains a comma — `parseNote` is quote-aware, so the comma stays inside
 the string instead of splitting it in two.
 
-The four headings are fixed and must appear in that order; `apps/web/tests/kit-only/release-notes.test.ts`
+The four headings are fixed and must appear in that order; the kit's `release-notes` test
 enforces every rule above.
-
-## Roll-ups
-
-A copy that upgrades less often than the kit releases faces a stack of notes, each written for
-the release before it. A roll-up, `rollups/<first>-<last>.md` (minor versions, e.g.
-[`rollups/0.47-0.49.md`](rollups/0.47-0.49.md)), orders one series of notes for a copy on the
-release before it: what changes, the breaking steps, the decisions
-`kit:upgrade` asks, what waits for configuration, then one numbered order that points into the
-notes. The notes stay the authority for file lists; a roll-up never restates them. It has no
-frontmatter and no fixed headings, and the upgrader does not read it.
-
-In the kit repository, a roll-up written before its last release names that release's note
-without a link, because the note is folded at release time. When `pnpm kit:release` cuts it, link
-the note from the roll-up and check the roll-up's steps against it.
 
 ## Writing one (kit repository only)
 
@@ -171,7 +156,6 @@ Rationale lives in `docs/CONCEPTS.md` — the decision record — and is LINKED 
 restated; one sentence of "why" per change is all a note carries. Aim for **≤ 150 lines**: a
 longer note still passes, but `release-check --unreleased` (CI) and `pnpm kit:release` print a
 warning above it — a note that keeps growing is a release that is due.
-`0.6.1.md` is the model.
 
 Exactly the four headings above, exact text, in that order, and then:
 

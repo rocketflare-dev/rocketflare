@@ -120,8 +120,9 @@ The scaffold:
   (`example_*`, `example-feature.*`, `/api/example-feature`, `example-feature:*`).
 - `./ui` ships in the main bundle: it imports `@rocketflare/kit-sdk/ui-wiring` and nothing heavier.
   Components and hooks belong to a lazy page.
-- `plugin.json` `uses` and `hashes` say which kit members the engine imports; after changing what
-  it imports, `pnpm plugin export example-feature --in-place` writes them again.
+- `plugin.json` `uses` says which kit members the engine imports, and `kit` the range of kit
+  releases it builds on. After changing what it imports,
+  `pnpm plugin export example-feature --in-place` writes `uses` again.
 
 ## Testing it
 

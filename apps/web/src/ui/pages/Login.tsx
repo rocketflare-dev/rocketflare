@@ -28,7 +28,7 @@
  * `?as=<email>` (what `pnpm bootstrap` opens) signs in through the same dev-login call once on
  * mount. Threat model: this is login-CSRF against a dev-only route that already 404s outside
  * `APP_ENV=development`; the page honours it ONLY when the server reports `devLogin` AND the email
- * is one of the assembly's `devAccounts` (`devAccounts(domain)` in `ui/lib/dev-accounts.ts` over the
+ * is one of the assembly's `devAccounts` (`devAccounts(domain)` in kit-ui's `components/identity/dev-accounts.ts` over the
  * app's `src/brand.ts` domain, the list `pnpm seed` creates) — an arbitrary address in the URL does
  * nothing.
  */

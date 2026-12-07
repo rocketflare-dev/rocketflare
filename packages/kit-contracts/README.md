@@ -69,12 +69,9 @@ barrel: there is no root export, so a bundle carries only the contracts its code
 **`packages/shared` (the app's `@rocketflare/shared`).** It holds the app's contracts: the unit
 lists (`units.ts`, `app.ts`), the one contracts object (`contracts.ts`), the five composers
 (`ai/agents.ts`, `jobs.ts`, `permissions.ts`, `features.ts`, `realtime.ts`), the example agents'
-unit (`ai/example-agents.ts`), the barrels, and each domain's and plugin's contracts. Beside them
-sits a stub for every public module of this package at its old path
-(`packages/kit-contracts/src/org/tenants.ts` is `export * from '@rocketflare/kit-contracts/org/tenants'`), so
-a published plugin built against an older kit still imports `@rocketflare/shared/<module>`. A stub
-is one class identity with the package module. New code imports this package by name. The app's
-side is described in `packages/shared/KIT.md`.
+unit (`ai/example-agents.ts`), the barrels, and each domain's and plugin's contracts. It holds no
+copy of this package's modules: code imports them from this package by name. The app's side is
+described in `packages/shared/KIT.md`.
 
 ## How it works
 
@@ -126,8 +123,9 @@ which calls the builder with the app's units.
   subject and role contracts; a role on an output is `heldRoleSchema`, which passes a role the
   app no longer declares.
 - `realtime.ts`: the event schemas and `buildRealtime(units)`.
-- `contracts.ts`: `buildKitContracts(units)` → `{ units, jobs, agents, features, realtime }`, the
-  builders' outputs as one object; `KitContractsFrom<U>`, the registered `KitContracts`, and
+- `contracts.ts`: `buildKitContracts(units, roles?, roleOptions?)` → `{ units, jobs, agents,
+  features, realtime, roles }`, the builders' outputs as one object (`roles` is the kit's roles
+  plus the app's added ones); `KitContractsFrom<U>`, the registered `KitContracts`, and
   `KitContractsSlice<K>` (the members a consumer reads, `units` always included).
 - Each module also exports the **registered** types (`JobType`, `JobEnvelope`, `JobOf`,
   `AgentKey`, `AgentRun`, `FeatureName`, `Subjects`, `AppAbility`, `PackedRule`…): the same
@@ -188,7 +186,7 @@ the app's agents or flags is a function of `KitContractsSlice<…>`.
   owner and admins only, which the UI warns about and does not block), `domain-grants.ts`. A role
   on an input is the app's `contracts.roles.assignableRoleSchema` (the `…SchemaFor(assignable)`
   request builders in `org/tenants.ts` and `identity/access-requests.ts`; `tenantRoleSchema` is the
-  kit's four).
+  kit's three tenant roles: owner, admin, member).
 - `identity/`: `auth.ts` (the session and sign-in), `api-keys.ts`, `access-requests.ts`,
   `user-settings.ts` (profile and preferences), `linked-providers.ts`; `internal/idp.ts`.
 - `ai/`:
@@ -317,10 +315,8 @@ projects (`api`, `ui`, `config`): the app is their host. A test reaches its own 
 relative path (its private modules included), another kit package by name (a public or
 `internal/` entry, never a relative path out), the test kit by `@rocketflare/kit-testkit/…`, and
 the app's shell by `@/…`. `devDependencies` names the kit packages the tests import beyond the
-package's own dependencies. In the kit repository,
-`apps/web/tests/kit-only/kit-package-manifests.test.ts` holds that list and
-`apps/web/tests/kit-only/test-imports.test.ts` the import rule. The API tests need the test
-database (`pnpm test` starts it).
+package's own dependencies. In the kit repository, kit-only
+tests hold that list and the import rule. The API tests need the test database (`pnpm test` starts it).
 
 `tests/config/` (the route contracts, the contracts object, model traits, pricing, the
 agents' interrupts). The app's own contract guard (`shared-imports`) stays in the app.

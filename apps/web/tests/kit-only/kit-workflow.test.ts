@@ -22,8 +22,11 @@ function job(id: string): string {
 }
 
 describe('kit.yml', () => {
-  it('runs on pull requests and pushes to main, and is never a deploy precondition', () => {
-    expect(KIT).toMatch(/\non:\n {2}pull_request:\n {2}push:\n {4}branches: \[main\]\n/)
+  it('runs on pull requests only (a push to main runs ci.yml), and is never a deploy precondition', () => {
+    expect(KIT).toMatch(/\non:\n {2}pull_request:\n\n/)
+    expect(KIT).not.toMatch(/^ {2}push:/m)
+    // Nothing reads a push's previous commit any more.
+    expect(KIT).not.toContain('github.event.before')
     expect(KIT).not.toMatch(/workflow_call/)
     const deploy = readFileSync(path.join(REPO_ROOT, '.github/workflows/deploy.yml'), 'utf8')
     expect(deploy).not.toMatch(/uses: \.\/\.github\/workflows\/kit\.yml/)
@@ -39,8 +42,9 @@ describe('kit.yml', () => {
     )
     expect(checks).toContain('node packages/kit-tools/bin/plugin.mjs check')
     expect(checks).toContain('node scripts/default-plugins.mjs --ci --github-output')
-    // Whether the change reaches a plugin path: the `plugins` job reads it.
-    expect(checks).toContain('node scripts/plugins-job.mjs --base "$BASE" --github-output')
+    // Which copy jobs the change reaches: each job's `if:` reads its own output
+    // (scripts/lib/job-paths.mjs; tests/kit-only/job-paths.test.ts).
+    expect(checks).toContain('node scripts/job-paths.mjs --base "$BASE" --github-output')
     expect(checks).toContain(`plugins: $\{{ steps.paths.outputs.plugins }}`)
   })
 
@@ -80,8 +84,9 @@ describe('kit.yml', () => {
       'TEST_KIT_PACKAGES=kit-tools pnpm test config packages/kit-tools/tests/config/verify.test.ts'
     )
     // Its tests are a declared list (scripts/lib/copy-tests.mjs; tests/kit-only/copy-tests.test.ts).
+    // Only `verify test`: its lint, typecheck and build are renamed's (job-paths.test.ts).
     expect(exit).toMatch(
-      /- run: TEST_KIT_PACKAGES=all TEST_FILES_FROM="\$RUNNER_TEMP\/copy-tests.txt" pnpm gate\s*$/
+      /- run: TEST_KIT_PACKAGES=all TEST_FILES_FROM="\$RUNNER_TEMP\/copy-tests.txt" pnpm gate verify test\s*$/
     )
   })
 

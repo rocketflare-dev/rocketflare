@@ -8,8 +8,7 @@
 
 It runs on Cloudflare Workers. Copy it, rename it and ship an internal tool or a B2B product; each
 new process then goes into the same app as another domain. It works alongside the agent platforms
-rather than replacing them, as the governed tool server they reach over MCP
-([`docs/POSITIONING.md`](docs/POSITIONING.md), which also says when to buy instead).
+rather than replacing them, as the governed tool server they reach over MCP.
 
 Rocketflare is one repository that already solves the platform work every internal or B2B product
 needs before its first real feature: tenancy, sign-in, roles and permissions, background jobs,
@@ -221,7 +220,6 @@ there list every known gap.
 | [`CLAUDE.md`](CLAUDE.md) (`AGENTS.md`) | always — the canonical agent context: stack, commands, map, non-negotiables |
 | [`SETUP.md`](SETUP.md) | getting a clone running, the CLI's first login, configuring OAuth/email/AI providers (or a local OpenAI-compatible mock)/tracing, deploying to Cloudflare |
 | [`docs/CONCEPTS.md`](docs/CONCEPTS.md) | before assuming a capability exists or building a new one — one section per subsystem with its invariant and known gaps |
-| [`docs/POSITIONING.md`](docs/POSITIONING.md) | what the kit is for, the domain and plugin rule, when a new copy is justified, and when to buy instead |
 | [`docs/ADAPTING.md`](docs/ADAPTING.md) | you just copied the kit to start an app (package names, CLI bin, config dir, env prefix, what to delete, where the first features go, adopting an app-owned plugin as a domain) |
 | [`docs/DEPLOY.md`](docs/DEPLOY.md) | Cloudflare topology, the two tomls, resources, release dance, rollback, bundle size |
 | [`docs/DEPLOYER.md`](docs/DEPLOYER.md) | you are building a service that deploys kit apps from CI (the versioned v1 protocol behind `DEPLOYER_URL`) |
