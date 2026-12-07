@@ -242,7 +242,10 @@ describe('brand.css', () => {
     expect(r.unknown).toEqual([])
     expect(r.applied.map(a => a.prop)).toEqual(['--font-heading'])
     expect(r.tokensCss).toContain('--font-heading: "Fraunces Variable", Georgia, serif;')
-    expect(r.tokensCss).toContain('--font-sans: "IBM Plex Sans Variable"')
+    // The body face is the checkout's own, untouched (the kit's IBM Plex Sans, or an app's face).
+    const body = /--font-sans:[^;]*;/.exec(files.tokensCss)?.[0]
+    if (body) expect(r.tokensCss).toContain(body)
+    else expect(r.tokensCss).not.toMatch(/--font-sans:/)
   })
 
   it('--apply-brand writes the merge into the app files in place', () => {

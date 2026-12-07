@@ -9,15 +9,18 @@
  * - A newer kit's script run on a copy: `--root <copy>` works, and run from inside the copy
  *   without it the script refuses instead of quietly working on its own checkout.
  *
- * The fixtures are the token files of the checkout it runs in (the kit's, or an app's), renamed to an
- * `acme` copy and turned to other hues; their hue is read, never assumed, so a retuned default or
- * an app rebranded by hue needs no edit here. No network.
+ * The look is the kit's, from `fixtures/kit-look/` (held to the kit's own files by a kit-only
+ * test), never the token files of the checkout it runs in: in an app with a theme of its own those
+ * are the app's, and the tooling takes a KIT's look. It is renamed to an `acme` copy and turned to
+ * other hues; its hue and faces are read from the fixture, never assumed, so a retuned default
+ * needs no edit here. The kit's script runs with `--from` a throwaway kit checkout holding that
+ * fixture. No network.
  */
 import { spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import {
   addMissingTokens,
   applyHue,
@@ -29,6 +32,7 @@ import {
 } from '../../src/design/brand.mjs'
 import { checkTheme, themeTokens } from '../../src/design/internal/contrast.mjs'
 import { applyReplacements, deriveNames } from '../../src/setup/internal/rename-lib.mjs'
+import { type KitLookPath, kitLookCheckout, readKitLook } from './fixtures/kit-look'
 
 const REPO = path.resolve(__dirname, '../../../..')
 const SCRIPT = path.join(REPO, 'packages/kit-tools/bin/design-docs.mjs')
@@ -37,12 +41,15 @@ const THEME = 'apps/web/src/ui/theme.css'
 const HTML = 'apps/web/src/ui/index.html'
 const MAIN = 'apps/web/src/ui/main.tsx'
 const PKG = 'apps/web/package.json'
-const read = (rel: string) => readFileSync(path.join(REPO, rel), 'utf8')
+/** A file of the kit's look (the fixture). */
+const read = (rel: KitLookPath) => readKitLook(rel)
+/** A file of the checkout the test runs in. */
+const checkout = (rel: string) => readFileSync(path.join(REPO, rel), 'utf8')
 const names = deriveNames('acme', 'Acme')
 const acme = (text: string) => applyReplacements(text, names).text
 /** The kit's look, in the copy's names. */
 const defaults = () => ({ tokensCss: acme(read(TOKENS)), themeCss: acme(read(THEME)) })
-/** The hue the look's token files sit on: the kit's 35, or the hue an app turned them to. */
+/** The hue the kit's look sits on, read from its files. */
 const LOOK_HUE = brandHue(`${read(TOKENS)}\n${read(THEME)}`) as number
 
 /** The tokens the 0.45 look introduced, which an older copy's blocks do not have. */
@@ -223,11 +230,15 @@ describe('addMissingTokens', () => {
 })
 
 describe('fontLoading', () => {
-  const kit = { mainTsx: read(MAIN), packageJson: read(PKG) }
   const theme = (sans: string) => `@theme {\n  --font-sans: ${sans};\n}\n`
   const pkg = (deps: Record<string, string>) => JSON.stringify({ dependencies: deps })
+  // A look's files as the kit ships them: its face imported in main.tsx, its package declared.
+  const kit = {
+    mainTsx: "import '@fontsource-variable/ibm-plex-sans'\n",
+    packageJson: pkg({ '@fontsource-variable/ibm-plex-sans': '^5.2.8' }),
+  }
 
-  it("names the kit's package and version for the kit's own face", () => {
+  it("names the look's package and version for the look's own face", () => {
     const [plex] = fontLoading({
       tokensCss: theme('"IBM Plex Sans Variable", ui-sans-serif, sans-serif'),
       mainTsx: "import '@fontsource/inter'\n",
@@ -237,21 +248,23 @@ describe('fontLoading', () => {
     expect(plex).toMatchObject({
       family: 'IBM Plex Sans Variable',
       pkg: '@fontsource-variable/ibm-plex-sans',
-      version: JSON.parse(kit.packageJson).dependencies['@fontsource-variable/ibm-plex-sans'],
+      version: '^5.2.8',
       imported: false,
       declared: false,
       loaded: false,
     })
   })
 
-  it("is satisfied by the kit's own files, a stylesheet link or an @font-face", () => {
-    const loads = (o: Partial<Parameters<typeof fontLoading>[0]>) =>
-      fontLoading({ tokensCss: read(TOKENS), ...o })
-    expect(
-      loads({ mainTsx: kit.mainTsx, packageJson: kit.packageJson }).every(
-        f => f.imported && f.declared
-      )
-    ).toBe(true)
+  it("is satisfied by the checkout's own files, a stylesheet link or an @font-face", () => {
+    // Whatever faces this checkout's look names, its own files load each one.
+    const own = fontLoading({
+      tokensCss: checkout(TOKENS),
+      mainTsx: checkout(MAIN),
+      packageJson: checkout(PKG),
+      indexHtml: checkout(HTML),
+      stylesCss: checkout(THEME),
+    })
+    expect(own.filter(f => !f.loaded && !(f.imported && f.declared))).toEqual([])
     expect(
       fontLoading({
         tokensCss: theme('"Fraunces", Georgia, serif'),
@@ -275,6 +288,11 @@ describe('fontLoading', () => {
 
 describe('pnpm design:docs, run on a copy', () => {
   let root: string
+  let kitDir: string
+  beforeAll(() => {
+    kitDir = kitLookCheckout()
+  })
+  afterAll(() => rmSync(kitDir, { recursive: true, force: true }))
   const write = (rel: string, text: string) => {
     mkdirSync(path.dirname(path.join(root, rel)), { recursive: true })
     writeFileSync(path.join(root, rel), text)
@@ -310,7 +328,7 @@ describe('pnpm design:docs, run on a copy', () => {
 
   it('--add-missing-tokens prints each token it added and writes them; nothing the second time', () => {
     const before = everyToken({ tokensCss: at(TOKENS), themeCss: at(THEME) })
-    const r = run('--add-missing-tokens', '--from', REPO)
+    const r = run('--add-missing-tokens', '--from', kitDir)
     expect(r.status, r.stderr).toBe(0)
     expect(r.stdout).toMatch(/^added theme\.css light --rail-surface: oklch\([^)]+\)/m)
     expect(r.stdout).toMatch(/^added theme-tokens\.css @theme --radius-control: /m)
@@ -325,7 +343,7 @@ describe('pnpm design:docs, run on a copy', () => {
       for (const [prop, value] of Object.entries(before[kind]))
         expect(after[kind][prop]).toBe(value)
     expect(failures({ tokensCss: at(TOKENS), themeCss: at(THEME) })).toEqual([])
-    const again = run('--add-missing-tokens', '--from', REPO)
+    const again = run('--add-missing-tokens', '--from', kitDir)
     expect(again.status, again.stderr).toBe(0)
     expect(again.stdout).toMatch(/Nothing to add/)
   })
@@ -334,7 +352,7 @@ describe('pnpm design:docs, run on a copy', () => {
     const k = keeper(60, '#ca8a04')
     write(TOKENS, k.tokensCss)
     write(THEME, k.themeCss)
-    const r = run('--add-missing-tokens', '--from', REPO)
+    const r = run('--add-missing-tokens', '--from', kitDir)
     expect(r.status).toBe(1)
     expect(r.stderr).toMatch(/Wrote nothing/)
     expect(at(TOKENS)).toBe(k.tokensCss)
@@ -342,24 +360,32 @@ describe('pnpm design:docs, run on a copy', () => {
   })
 
   it("--adopt-default-look says which of the look's faces the app does not load, and how", () => {
-    const r = run('--adopt-default-look', '--from', REPO)
+    // The look's faces the kit loads by a package import (IBM Plex Sans and JetBrains Mono),
+    // less the one the copy loads already.
+    const faces = fontLoading({
+      tokensCss: read(TOKENS),
+      mainTsx: read(MAIN),
+      packageJson: read(PKG),
+      kit: { mainTsx: read(MAIN), packageJson: read(PKG) },
+    }).filter(f => f.imported && f.version && f.pkg !== '@fontsource/inter')
+    const r = run('--adopt-default-look', '--from', kitDir)
     expect(r.status, r.stderr).toBe(0)
-    expect(r.stderr).toMatch(/"IBM Plex Sans Variable", which this app does not load/)
-    expect(r.stderr).toContain(`add to ${MAIN}:  import '@fontsource-variable/ibm-plex-sans'`)
-    const version = JSON.parse(read(PKG)).dependencies['@fontsource-variable/jetbrains-mono']
-    expect(r.stderr).toContain(
-      `pnpm --filter ./apps/web add @fontsource-variable/jetbrains-mono@${version}`
-    )
+    for (const f of faces) {
+      expect(r.stderr).toContain(`"${f.family}", which this app does not load`)
+      expect(r.stderr).toContain(`add to ${MAIN}:  import '${f.pkg}'`)
+      expect(r.stderr).toContain(`pnpm --filter ./apps/web add ${f.pkg}@${f.version}`)
+    }
+    if (faces.length === 0) expect(r.stderr).not.toMatch(/does not load/)
     // With the kit's imports and dependencies in place, it says nothing.
     write(MAIN, read(MAIN))
     write(PKG, read(PKG))
-    const quiet = run('--adopt-default-look', '--from', REPO)
+    const quiet = run('--adopt-default-look', '--from', kitDir)
     expect(quiet.stderr).not.toMatch(/does not load/)
   })
 
   it("the kit's script, run from inside a copy without --root, refuses and names the flag", () => {
     const before = at(THEME)
-    const r = node(['--add-missing-tokens', '--from', REPO], root)
+    const r = node(['--add-missing-tokens', '--from', kitDir], root)
     expect(r.status).toBe(2)
     expect(r.stderr).toMatch(/run from inside .*keep-look-.*: without --root it works on/)
     expect(r.stderr).toMatch(/Pass --root \S*keep-look-/)

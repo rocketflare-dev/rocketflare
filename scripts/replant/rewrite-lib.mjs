@@ -38,6 +38,71 @@ import {
 } from '../../packages/kit-tools/src/repository/specifiers.mjs'
 import { KIT } from '../../packages/kit-tools/src/setup/internal/rename-lib.mjs'
 import { itemId } from './classify.mjs'
+import { publicFormsOf } from './public-forms.mjs'
+
+/**
+ * What an import item says of a name the symbol map found at no 1.0 home of its 0.x module
+ * (`gone`). "Not exported anywhere" only when it is: a name with a known public form says that
+ * form, and one a 1.0 entry exports elsewhere names those entries.
+ */
+export function goneDetail(name, answer) {
+  if (answer?.replacement) return `\`${name}\` is gone in 1.0: ${answer.replacement}`
+  const form = publicFormsOf([name])[0]
+  if (form) return `\`${name}\` left its 0.x module in 1.0: ${form.use}`
+  if (answer?.candidates?.length)
+    return `\`${name}\` is not at its 0.x module's 1.0 home; 1.0 exports a \`${name}\` from ${answer.candidates.join(', ')}: check it is the same thing`
+  return `\`${name}\` is not exported anywhere in 1.0`
+}
+
+/** The web app's alias of the test kit, which only its own files resolve. */
+const TESTKIT_ALIAS = '@testkit/'
+
+/**
+ * The signature of an exported declaration `name` in `text`, whitespace folded: a function's or an
+ * arrow's head (up to its body), a type's or an interface's whole text, and the text of every
+ * exported type or interface of the same file the head names (an options type the copy widened).
+ * Null when the file does not declare `name` itself. Two files' signatures compare equal when an
+ * import of `name` is written against the same form.
+ */
+export function declarationSignature(file, text, name) {
+  let program
+  try {
+    program = parseSync(file, text, { sourceType: 'module' }).program
+  } catch {
+    return null
+  }
+  const fold = t => t.replace(/\s+/g, ' ').trim()
+  const types = new Map()
+  let head = null
+  for (const st of program.body) {
+    const d = st.type === 'ExportNamedDeclaration' ? st.declaration : null
+    if (!d) continue
+    if (d.type === 'TSInterfaceDeclaration' || d.type === 'TSTypeAliasDeclaration') {
+      types.set(d.id.name, fold(text.slice(d.start, d.end)))
+      if (d.id.name === name) head = fold(text.slice(d.start, d.end))
+    } else if (
+      (d.type === 'FunctionDeclaration' || d.type === 'TSDeclareFunction') &&
+      d.id?.name === name
+    ) {
+      head = fold(text.slice(d.start, d.body?.start ?? d.end))
+    } else if (d.type === 'ClassDeclaration' && d.id?.name === name) {
+      head = fold(text.slice(d.start, d.end))
+    } else if (d.type === 'VariableDeclaration') {
+      for (const v of d.declarations) {
+        if (v.id?.name !== name) continue
+        const init = v.init
+        const body =
+          init && (init.type === 'ArrowFunctionExpression' || init.type === 'FunctionExpression')
+            ? init.body.start
+            : (init?.start ?? v.end)
+        head = fold(text.slice(v.start, body))
+      }
+    }
+  }
+  if (head === null) return null
+  const named = [...types].filter(([t]) => t !== name && new RegExp(`\\b${t}\\b`).test(head))
+  return [head, ...named.map(([, t]) => t)].join('\n')
+}
 
 /**
  * The kinds of item the rewriter leaves, with the one sentence that says what to do (the plugin
@@ -47,16 +112,18 @@ export const ITEM_KINDS = Object.freeze({
   internal:
     'the name is kit-internal in 1.0 (another kit package may import it, an app may not): climb the ladder (the public form through the injected context, a seam, then an edit to the package file)',
   private:
-    'the name lives in a module of a sealed package that no entry exports, or is no longer exported at all: use its public form if the item names one, else climb the ladder',
+    'the name lives in a module of a kit package that no entry exports, or is no longer exported at all: use its public form if the item names one, else climb the ladder',
   moved:
     "the kit file moved in 1.0 to a place no package entry exports (a script into a package's `bin/`): import the name from the file the item names, by its path, as 1.0's own tests do, or carry what the import was for another way",
   gone: 'no 1.0 module exports the name: use what replaced it (named on the item when the design or the API table names it), or move the code that needed it',
   'app-added-to-kit-module':
     'the copy added this name inside a kit file, and its own code imports it from there: move the symbol to the app file the item names (with the edit that added it), then point this import at it',
+  signature:
+    "the name is 1.0's, but the copy wrote this file against its own form of it (a name it added that 1.0 now ships, or a kit declaration it changed): import 1.0's from the entry the item names and fit this file to 1.0's signature; an edit item that closes as obsolete does not change these callers",
   'ambiguous-split':
     'the module was split in 1.0 and this import names it whole (a namespace import, `export *`, `import()`), or the name has several unrelated 1.0 homes: import each member from the entry the item lists',
   'mock-of-sealed':
-    'a test mocks a module that is now sealed and not public: a sealed package cannot be mocked from an app; use the public test-kit helper the item names, or test through the public entry',
+    'a test mocks a module that is now inside a kit package and not public: an app cannot resolve it to mock it; use the public test-kit helper the item names, or test through the public entry',
   'unsafe-rename':
     'the member was renamed in 1.0 but another binding in the file shares the old or the new name: the import was aliased (`new as old`) so the file compiles; rename the uses by hand and drop the alias',
   deprecated:
@@ -389,10 +456,16 @@ export function rewriteSource({ file, oldFile, text: original, ctx }) {
     moved && modulePath && isRelative(spec) ? relativeSpecifier(file, modulePath, spec) : spec
 
   /** The specifier a 1.0 answer is imported by from this file. */
+  // The web app's aliases reach only its own files: anywhere else (apps/evals, apps/cli, a
+  // package) the test kit is imported by its package name.
+  const forImporter = spec =>
+    !file.startsWith('apps/web/') && spec.startsWith(TESTKIT_ALIAS)
+      ? `@rocketflare/kit-testkit/${spec.slice(TESTKIT_ALIAS.length)}`
+      : spec
   const specFor = (answer, keepAs) => {
     if (answer.tier === 'scaffold' && answer.file === keepAs?.path)
       return stay(keepAs.spec, keepAs.path)
-    if (answer.spec) return answer.spec
+    if (answer.spec) return forImporter(answer.spec)
     if (answer.file) return relativeSpecifier(file, answer.file, keepAs?.spec ?? './x')
     return null
   }
@@ -598,7 +671,13 @@ export function rewriteSource({ file, oldFile, text: original, ctx }) {
         if (s.type === 'ImportDefaultSpecifier') kept.push({ default: s.local.name })
         else kept.push(namedSpecifierText(s, name, isImport, wholeIsType))
       }
-      const a = syms?.[name]
+      let a = syms?.[name]
+      // A kit name the copy's barrel re-exports from another kit module (a type it made
+      // reachable from the plugin seam): that module's 1.0 answer, not the copy's own.
+      if (!a && name !== 'default') {
+        const kitOrigin = ctx.copyKitOrigin?.(kitPath, name) ?? null
+        if (kitOrigin) a = ctx.maps.symbols[kitOrigin]?.[name]
+      }
       // A name the copy's barrel only re-exports from its own module: not code added to the kit.
       // Imported from that module where it is now; no item.
       const origin =
@@ -609,12 +688,42 @@ export function rewriteSource({ file, oldFile, text: original, ctx }) {
       }
       if (!a) {
         const added = ctx.copyExports(kitPath)
-        if (added?.has(name)) {
-          const home = ctx.suggestHome(kitPath, oldFile ?? file)
+        // A name the copy added that 1.0 now ships itself (a test helper 1.0's test kit took
+        // over): 1.0's form, which may differ from the copy's, never "the copy's own".
+        const shipped = added?.has(name) ? (ctx.maps.exportedBy?.[name] ?? []) : []
+        if (shipped.length > 0) {
+          lineItem(
+            'signature',
+            name,
+            `\`${name}\`, which the copy added to ${kitPath}, is a 1.0 export of its own (${shipped[0]}): import 1.0's and fit this file to its signature, which may differ from the copy's`,
+            { definedIn: kitPath, candidates: shipped.map(spec => `${spec}#${name}`) }
+          )
+        } else if (
+          added?.has(name) &&
+          ctx.maps.paths[kitPath]?.tier === 'public' &&
+          ctx.maps.paths[kitPath]?.spec &&
+          ctx.copyUsesAddedName?.(kitPath, name)
+        ) {
+          // Used by the copy's own edit to that kit module: it goes with the edit, into the
+          // package file 1.0 keeps the module as, and is imported from its public entry.
+          const rec = ctx.maps.paths[kitPath]
+          const target = forImporter(rec.spec)
           lineItem(
             'app-added-to-kit-module',
             name,
-            `\`${name}\` is the copy's own, added to ${kitPath}: move it to ${home}`,
+            `\`${name}\` is the copy's own, added to ${kitPath} and used there by the copy's edit to it: it goes with that edit into ${rec.file} (re-make the edit there with \`${name}\` exported), then import it from ${target}`,
+            { definedIn: kitPath, candidates: [`${target}#${name}`] }
+          )
+        } else if (added?.has(name)) {
+          const home = ctx.suggestHome(kitPath, oldFile ?? file)
+          // A plugin package imports no app file: the name goes into the package itself.
+          const inPackage = /^packages\/plugin-[^/]+\/src\/public\.ts$/.test(home)
+          lineItem(
+            'app-added-to-kit-module',
+            name,
+            inPackage
+              ? `\`${name}\` is the copy's own, added to ${kitPath}; the importer is the plugin package ${home.split('/src/')[0]}, which cannot import an app file: move it into the package (a module of its own, exported from ${home}, its \`./public\` entry in package.json \`exports\`). When several of the app's plugins import it, put it in the one the others already depend on and import it from that package's \`./public\``
+              : `\`${name}\` is the copy's own, added to ${kitPath}: move it to ${home}${home.startsWith('packages/plugin-') ? ` (the importer is that plugin package, which cannot import an app file)` : ''}`,
             {
               definedIn: kitPath,
               moveTo: home,
@@ -652,6 +761,17 @@ export function rewriteSource({ file, oldFile, text: original, ctx }) {
           lineItem('private', name, `${a.file} cannot be imported from here`)
           keep()
           continue
+        }
+        // The copy changed this kit declaration's signature: its callers were written against
+        // the copy's form, and 1.0 has its own (an edit closed as obsolete leaves them).
+        const changedIn = a.to !== 'external' ? ctx.copyChangedSignature?.(kitPath, name) : false
+        if (changedIn) {
+          lineItem(
+            'signature',
+            name,
+            `the copy changed \`${name}\`'s signature in ${typeof changedIn === 'string' ? changedIn : kitPath}, and this file calls the copy's form: fit it to 1.0's \`${a.name ?? name}\` (${target})`,
+            { candidates: [`${target}#${a.name ?? name}`] }
+          )
         }
         if (a.deprecated) {
           lineItem(
@@ -703,12 +823,12 @@ export function rewriteSource({ file, oldFile, text: original, ctx }) {
             ? `\`${name}\` is ${a.unexported ? 'declared but not exported' : 'in a module no entry exports'} in 1.0 (${a.file})`
             : a.to === 'ambiguous'
               ? `\`${name}\` has several 1.0 homes`
-              : a.replacement
-                ? `\`${name}\` is gone in 1.0: ${a.replacement}`
-                : `\`${name}\` is not exported anywhere in 1.0`
+              : goneDetail(name, a)
       const kind = a.to === 'ambiguous' ? 'ambiguous-split' : a.to
+      const formCandidates = a.to === 'gone' ? publicFormsOf([name]).flatMap(f => f.candidates) : []
+      const candidates = [...(a.candidates ?? []), ...formCandidates]
       lineItem(kind, name, detail, {
-        ...(a.candidates?.length ? { candidates: a.candidates } : {}),
+        ...(candidates.length ? { candidates } : {}),
         ...(a.to === 'internal' ? { candidates: [`${a.spec}#${name}`] } : {}),
         ...(a.to === 'private' ? { candidates: [`${a.file}#${name}`] } : {}),
       })

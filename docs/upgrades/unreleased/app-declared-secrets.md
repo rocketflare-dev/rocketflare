@@ -22,7 +22,7 @@ An app and its domains declare their Worker secrets in `.rocketflare.json` `secr
 
 ## How to apply
 
-- Take the kit's `packages/kit-tools/` (sealed). If the app has `apps/web/tests/config/app-secrets.test.ts` (an earlier 1.0 tree shipped it), delete it: it imported a kit-internal module, and `provision secrets` now makes its checks.
+- Take the kit's `packages/kit-tools/`. If the app has `apps/web/tests/config/app-secrets.test.ts` (an earlier 1.0 tree shipped it), delete it: it imported a kit-internal module, and `provision secrets` now makes its checks.
 - If the app wrote a `plugin.json` only to declare its own secrets, move each `vars` entry marked `"secret": true` to `.rocketflare.json` `secrets` as `{ "name": <key>, "description": <what it is for and what breaks without it> }`, add `"required": true` where the app cannot run without it and `"unit"` where one domain reads it, then delete that manifest and its surface entry.
 
 - A secret the app exported in the shell for `provision secrets` (rather than writing it to `apps/web/.provision.env`) must now go in that file, or be typed at the prompt.

@@ -35,11 +35,21 @@
  *  7. `main`: `main`'s commits since the branch point (`refresh`), on top of the replanted code.
  *  8. `other`: any kind this list does not know (a later slice's), shown with its fields.
  *  9. `database`: `db:generate` last when an open item edits a kit table (a column the app added
- *     or changed: the schema the app composes is not final until that item). Otherwise it is
+ *     or changed: the schema the app composes is not final until that item), or a published
+ *     plugin's (a `plugin-edit` of its schema, a `plugin-tables` finding). Otherwise it is
  *     worked right after `carry` (`databaseEarly`): the kit tables are 1.0's and the own tables are
  *     carried, so the migration is already known, and every later `done` runs its kit tests on
  *     1.0's schema instead of the carried 0.x one (the pilot's first kit-core patch failed ~300
  *     tests on `actor_kind` before it).
+ *
+ * One exception runs across the groups: a plugin item that leaves a package whose modules do not
+ * load (`breaksModuleLoad`: an import `plugin convert` left out of the package, a 0.x module the
+ * rewrite could not settle, a tree not converted yet) is served before the first item whose
+ * `done` runs tests (`runsTests`, by the paths `done` selects tests by, for every kind: so a theme
+ * carry leftover, whose `done` runs the theme floors, is ranked after the database item and the
+ * unloadable plugin items come before it). Vite's package-boundary transform throws on such a file, so
+ * every test whose module graph reaches the app's units fails until it is settled (two
+ * rehearsals: every ui and api test of every earlier `done`).
  *
  * Within a group: path order. An item `doing` is always shown first (resume).
  */
@@ -51,6 +61,7 @@ import { KIT_PACKAGES } from '../lib/kit-packages.mjs'
 import { threeWay } from './carry-lib.mjs'
 import { git, gitOut, quote, TRAILER } from './common.mjs'
 import { readBlobs } from './git-read.mjs'
+import { pathSelectsTests } from './item-tests.mjs'
 import { inventoryPathOf, kitSide } from './sort-context.mjs'
 import { mergeItems, replantHistory, stateDirOf, writeState } from './state.mjs'
 import { loadWorktreeState } from './status.mjs'
@@ -103,6 +114,8 @@ export const LOOP_TRAILER = Object.freeze({
   owner: 'Replant-Owner',
   rung: 'Replant-Rung',
   testsFailing: 'Replant-Tests-Failing',
+  /** An item the tool closed by rule (`auto-close.mjs`): `<id> — <rule>: <reason>`. */
+  auto: 'Replant-Auto',
 })
 
 /** The rewriter's items file, beside the state. */
@@ -185,10 +198,28 @@ const KIT_SCHEMA = [
   /^packages\/kit-[^/]+\/src\/(?:.*\/)?schema(?:\/[^/]+)?\.ts$/,
 ]
 
-/** Whether an item is an edit to a kit table's schema (a column the app added or changed). */
+/** A published plugin's table schema: in the copy's tree, or in its 1.0 package. */
+const PLUGIN_SCHEMA = [
+  /^apps\/web\/src\/plugins\/[^/]+\/db\/schema\//,
+  /^packages\/plugin-[^/]+\/src\/schema(?:\/[^/]+)?\.ts$/,
+]
+
+/**
+ * Whether an item is an edit to a table's schema the database item must wait for: a column the
+ * app added to or changed on a kit table, or on a published plugin's (re-made on its package by a
+ * `plugin-edit`; `plugin-tables` is the plugin step's own finding that the package's tables are
+ * not the ones the copy's migrations made). Generated before these, the migration drops the app's
+ * columns and tables.
+ */
 export function editsKitTable(item) {
+  if (item.kind === 'plugin-tables') return true
+  const paths = [
+    ...(item.paths ?? []),
+    item.source?.home?.path,
+    item.source?.detail?.home?.path,
+  ].filter(Boolean)
+  if (item.kind === 'plugin-edit') return paths.some(p => PLUGIN_SCHEMA.some(re => re.test(p)))
   if (!item.kind?.startsWith('edit-')) return false
-  const paths = [...(item.paths ?? []), item.source?.home?.path].filter(Boolean)
   return paths.some(p => KIT_SCHEMA.some(re => re.test(p)))
 }
 
@@ -202,6 +233,41 @@ export function databaseEarly(items) {
     .filter(i => (i.state === 'todo' || i.state === 'doing') && editsKitTable(i))
     .map(i => i.id)
   return { early: blockers.length === 0, blockers }
+}
+
+/** Plugin items whose open state leaves a package that does not load (see the file comment). */
+const LOAD_BREAKING = new Set([
+  'plugin-convert-left',
+  'plugin-rewrite',
+  'plugin-convert',
+  'plugin-add',
+  'plugin-unresolved',
+])
+
+/**
+ * Whether an open item leaves modules that do not load: a `plugin-convert-left` (but a self-path,
+ * which only points a path elsewhere), a `plugin-rewrite`, a plugin not converted or added yet.
+ */
+export function breaksModuleLoad(item) {
+  if (!LOAD_BREAKING.has(item.kind)) return false
+  if (item.kind === 'plugin-convert-left' && item.source?.detail?.left?.kind === 'self-path')
+    return false
+  return true
+}
+
+/**
+ * Whether an item's `done` runs kit tests, from the paths it names, by the rule `done` selects
+ * them by (`pathSelectsTests`: a package file, a role file, a scaffold route, a stylesheet of the
+ * app), whatever the item's kind.
+ */
+export function runsTests(item) {
+  if (item.kind === 'edit-sealed') return true
+  const paths = [
+    ...(item.paths ?? []),
+    item.source?.home?.path,
+    item.source?.detail?.home?.path,
+  ].filter(Boolean)
+  return paths.some(pathSelectsTests)
 }
 
 /** The open items (todo and doing) of `state`, in the loop's order; `doing` first. */
@@ -224,17 +290,29 @@ export function orderedOpen(items) {
     return [anchor, item.kind?.startsWith('edit-') ? 0 : 1, ...k]
   }
   const { early } = databaseEarly(items)
-  // Early, the database item sits between the carry leftovers and the imports.
-  const rank = item =>
-    early && placed(item) === 'database'
-      ? GROUPS.indexOf('carry') + 0.5
-      : GROUPS.indexOf(placed(item))
-  return open.sort((a, b) => {
+  // Early, the database item sits between the carry leftovers and the imports; a carry leftover
+  // whose `done` runs tests (a stylesheet's, the theme floors) after it, so the unloadable plugin
+  // items, placed before the first such item below, come after the database item and before it.
+  const rank = item => {
+    const group = placed(item)
+    if (early && group === 'database') return GROUPS.indexOf('carry') + 0.5
+    if (group === 'carry' && runsTests(item)) return GROUPS.indexOf('carry') + 0.75
+    return GROUPS.indexOf(group)
+  }
+  const sorted = open.sort((a, b) => {
     if ((a.state === 'doing') !== (b.state === 'doing')) return a.state === 'doing' ? -1 : 1
     const g = rank(a) - rank(b)
     if (g !== 0) return g
     return compareKeys(key(a), key(b))
   })
+  // The items that break module loading go before the first item whose `done` runs tests (after
+  // the item `doing`, which keeps its place).
+  const blockers = sorted.filter(i => i.state !== 'doing' && breaksModuleLoad(i))
+  if (blockers.length === 0) return sorted
+  const rest = sorted.filter(i => !blockers.includes(i))
+  const at = rest.findIndex(i => i.state !== 'doing' && runsTests(i))
+  const cut = at === -1 ? rest.length : at
+  return [...rest.slice(0, cut), ...blockers, ...rest.slice(cut)]
 }
 
 /**
@@ -296,6 +374,8 @@ export function loadLoop(wtPath, { intake: doIntake = true } = {}) {
   for (const [id, h] of Object.entries(loopHistory(wt, head ?? 'HEAD'))) {
     const item = state.items.find(i => i.id === id)
     if (!item) continue
+    // A done item taken back (`next --reopen`): its earlier commit no longer closes it.
+    if (item.reopened?.includes(h.commit)) continue
     if (item.state !== h.state || item.commit !== h.commit) {
       Object.assign(item, h)
       changed = true
@@ -649,7 +729,7 @@ export const SEAM_HINTS = Object.freeze([
     test: p => /useAppInfo|login-panel|dev-accounts|LogoMark|LoginArt|AuthCard/.test(p),
     seam: 'brand',
     where:
-      'apps/web/src/brand.ts (`BRAND`) and apps/web/src/ui/brand/ (`BrandMark`, `LoginArt`, `loginPanelArt`)',
+      "apps/web/src/brand.ts (`BRAND`) and apps/web/src/ui/brand/ (`BrandMark`, `LoginArt`, `loginPanelArt`); the sign-in card's frame or header: `brand.AuthFrame` in apps/web/src/ui/brand/index.ts, a component built with the public `KitAuthFrame` (`@rocketflare/kit-ui/components/identity/AuthCard`), `ThemeToggle` (`@rocketflare/kit-ui/components/shell/ThemeToggle`) and `useAppInfo` (`@rocketflare/kit-ui/hooks/useAppInfo`), or `authHeaderTagline`",
     doc: 'docs/CONCEPTS.md §7',
   },
   {

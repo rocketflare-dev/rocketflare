@@ -85,7 +85,7 @@ describe('the release hand-off', () => {
     git(dir, 'commit', '-q', '-m', 'release 1.0.0')
     const ok = spawnSync(process.execPath, [UPGRADE, '--verify-release', dir], { encoding: 'utf8' })
     expect(ok.status, ok.stderr).toBe(0)
-    expect(ok.stdout).toContain('release 1.0.0: every sealed package matches its release.json')
+    expect(ok.stdout).toContain('release 1.0.0: every kit package matches its release.json')
     // A file listed in the manifest but never committed: what the release refuses to tag.
     writeFileSync(path.join(dir, 'packages/kit-alpha/src/late.ts'), 'export const l = 1\n')
     writeFileSync(

@@ -215,6 +215,8 @@ export function reconcile(state, history, head) {
     if (!item) {
       state.items.push({ id, kind: 'recorded', paths: [], state: 'done', commit: sha })
       changed.push(`item ${id} is done in ${sha.slice(0, 12)} (known only from its commit)`)
+    } else if (item.reopened?.includes(sha)) {
+      // Taken back for a follow-up fix (`next --reopen`): that commit no longer closes it.
     } else if (item.state !== 'done' || item.commit !== sha) {
       item.state = 'done'
       item.commit = sha

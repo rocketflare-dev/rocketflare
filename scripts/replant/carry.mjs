@@ -23,7 +23,7 @@
  * (`takeInventory`, at the branch point) for classes and ids.
  *
  * **Writes.** Only inside the replant worktree, each path through the 1.x upgrader's checks
- * (`writeProblem`, `ignoredWrites`, `containedPath`), never into a sealed package. Every seam is
+ * (`writeProblem`, `ignoredWrites`, `containedPath`), never into a kit or plugin package. Every seam is
  * computed and every write checked before the first write. Each seam is one commit with the
  * trailers `Replant-Phase: carry/<seam>` and `Replant-Item: carry:<seam>` (and the inventory ids
  * of the files it carried completely), so the state is rebuilt from history. What a seam could
@@ -85,6 +85,7 @@ import {
   renameMap,
 } from './git-read.mjs'
 import { kitLayoutHome, takeInventory } from './inventory.mjs'
+import { PHASE_STEPS } from './next-lib.mjs'
 import { FORMATTED_FILE_RE, loadPinRename, pinTranslator } from './normalise.mjs'
 import { openRelease } from './release.mjs'
 import { mergeItems, stateDirOf, writeState } from './state.mjs'
@@ -371,7 +372,7 @@ export async function planCarry(state, wt, { only } = {}) {
       for (const w of r.writes) {
         const sealed = /^packages\/(kit|plugin)-[^/]+\//.test(w.path)
         const problem = sealed
-          ? 'is inside a sealed package'
+          ? "is inside a kit or plugin package (a carry writes only the app's scaffold)"
           : w.delete
             ? null
             : writeProblem(wt, w.path, { deleting })
@@ -522,6 +523,7 @@ function applySeam(state, wt, s, deferred = []) {
         ...(l.detail ? { detail: l.detail } : {}),
         ...(l.inventory ? { inventory: l.inventory } : {}),
         ...(l.package ? { package: l.package } : {}),
+        ...(l.dependency ? { dependency: l.dependency } : {}),
       },
     }
     if (l.proposal) {
@@ -677,11 +679,18 @@ export async function carry(options, io = consoleIo()) {
     const left = state.items.filter(i => i.kind === 'carry-leftover' && i.state === 'todo').length
     io.log(
       '',
-      `Carried. ${left} item(s) for the item loop (\`status\` lists them). Next: the import rewrite of the own files, then the items.`
+      `Carried. ${left} item(s) for the item loop (\`status\` lists them). Next: \`next\`, which runs the steps left in order (${AFTER_CARRY.join(', ')}), then the items.`
     )
   }
   return { exitCode: EXIT.ok, plan }
 }
+
+/** The steps `next` serves after the carries, in its order (`pendingPhases`, `PHASE_STEPS`). */
+const STEP_NAMES = { guidance: 'guidance', tests: 'tests', rewrite: 'the import rewrite' }
+const AFTER_CARRY = [
+  ...PHASE_STEPS.filter(s => s !== 'carry').map(s => STEP_NAMES[s] ?? s),
+  'the plugins',
+]
 
 function jsonPlan(plan) {
   return {

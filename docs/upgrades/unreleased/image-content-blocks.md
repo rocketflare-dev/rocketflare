@@ -26,7 +26,7 @@ A model call can carry images: an `image` content block (base64 bytes or an `htt
 
 ## How to apply
 
-- Take `packages/kit-contracts`, `packages/kit-ai` and `packages/kit-sdk` (the sealed packages carry the change).
+- Take `packages/kit-contracts`, `packages/kit-ai` and `packages/kit-sdk` (the packages carry the change).
 - Optionally set `AI_IMAGE_MAX_BYTES` in both tomls' `[vars]` to lower the per-image limit (unset is 5 000 000), and `AI_IMAGE_MAX_TOTAL_BYTES` the limit across one call's images (unset is 20 000 000).
 - To send a stored file, read it under the caller's own access (`openFile`) and pass its bytes, base64, as an `ImageBlock`.
 

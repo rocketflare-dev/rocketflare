@@ -20,13 +20,16 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { itemId } from '../../../../scripts/replant/classify.mjs'
 import { pluginGuidanceNote } from '../../../../scripts/replant/guidance.mjs'
 import {
+  compareDomains,
   pathLookup,
+  renderAppFile,
   rewritePaths,
   ruleGlob,
   rulePaths,
   separateNormalised,
   sizeProposal,
   sizeReport,
+  withTableSeparators,
 } from '../../../../scripts/replant/guidance-lib.mjs'
 import {
   type TestHomeRow,
@@ -502,15 +505,71 @@ describe('the rules, alone', () => {
     expect(extractedPathOf('apps/web/tests/ui/x.test.tsx')).toBe('apps/web/tests/ui/x.app.test.tsx')
   })
 
-  it("counts a block that differs from the kit's only by a port or the app's domain as the kit's", () => {
+  it("counts a block that differs from the kit's only by a port as the kit's, never a host", () => {
     const kit =
       'Tests run on **real Postgres** on 5433, shared at :5433.\n\nMail goes from no-reply@acme.example.\n'
     const copy =
       'Tests run on **real Postgres** on 5633, shared at :5633.\n\nMail goes from no-reply@mail.acme.example.\n\nAcme bills in GBP.\n'
     const s = separateNormalised(copy, [kit], { domains: ['acme.example'] })
-    expect(s.kit).toBe(2)
-    expect(s.edited).toEqual([])
+    expect(s.kit).toBe(1)
+    // A host under the app's domain is the app's choice: an edit, not the kit's text.
+    expect(s.edited.map(b => b.text)).toEqual(['Mail goes from no-reply@mail.acme.example.'])
     expect(s.app.map(b => b.text)).toEqual(['Acme bills in GBP.'])
+  })
+
+  it('counts a block differing only by the rename’s domain swap in kit text as the kit’s', () => {
+    // The rename put the app's domain where the kit's prose named the kit's own; the kit's
+    // releases are read with the kit's.
+    const kit = "The kit has one more step after the tag: updating rocketflare.dev's changelog.\n"
+    const copy = "The kit has one more step after the tag: updating acme.example's changelog.\n"
+    expect(separateNormalised(copy, [kit], { domains: ['acme.example'] }).edited).toHaveLength(1)
+    const s = separateNormalised(copy, [kit], { domains: compareDomains('acme.example') })
+    expect([s.kit, s.edited.length, s.app.length]).toEqual([1, 0, 0])
+    expect(compareDomains(null)).toEqual(['rocketflare.dev', 'rocketflare.local'])
+  })
+
+  it('keeps a line naming a host of the app’s own where the kit named one of its own', () => {
+    const kit = '# Deploy\n\nProduction is served from app.rocketflare.dev behind the WAF.\n'
+    const copy = '# Deploy\n\nProduction is served from crm.acme.example behind the WAF.\n'
+    const s = separateNormalised(copy, [kit], { domains: compareDomains('acme.example') })
+    expect([...s.app, ...s.edited].map(b => b.text).join('\n')).toContain('crm.acme.example')
+    // The exact swap still reads as the kit's.
+    const swapped = '# Deploy\n\nProduction is served from app.acme.example behind the WAF.\n'
+    expect(
+      separateNormalised(swapped, [kit], { domains: compareDomains('acme.example') }).kit
+    ).toBe(2)
+  })
+
+  it('carries an own table whole: its rows together and its separator row under the header', () => {
+    const kit = '## Setup\n\nRun it.\n'
+    const copy =
+      '## Setup\n\nRun it.\n\nAcme runs as one tenant:\n\n| Var | Value |\n|---|---|\n| `TENANCY_MODE` | `single` |\n| `SIGNUP_MODE` | `open` |\n\nThen deploy.\n'
+    const s = separateNormalised(copy, [kit], {})
+    const own = withTableSeparators(s.app, copy)
+    const text = renderAppFile(
+      '',
+      { own, resembled: [] },
+      { source: 'SETUP.md', pin: '0.51.4', release: '1.0.0' }
+    )
+    expect(text).toContain(
+      'Acme runs as one tenant:\n\n| Var | Value |\n|---|---|\n| `TENANCY_MODE` | `single` |\n| `SIGNUP_MODE` | `open` |\n\nThen deploy.'
+    )
+  })
+
+  it('keeps own rows of two tables apart, each under the header it had', () => {
+    const kit =
+      '# Ports\n\n| Service | Port |\n|---|---|\n| web | 3000 |\n\n| Queue | Consumer | Batch |\n|---|---|---|\n| jobs | worker | 10 |\n'
+    const copy =
+      '# Ports\n\n| Service | Port |\n|---|---|\n| web | 3000 |\n| crm-sync | 4100 |\n\n| Queue | Consumer | Batch |\n|---|---|---|\n| jobs | worker | 10 |\n| crm-events | crm | 5 |\n'
+    const s = separateNormalised(copy, [kit], {})
+    const own = withTableSeparators(s.app, copy)
+    const text = renderAppFile(
+      '',
+      { own, resembled: [] },
+      { source: 'CLAUDE.md', pin: '0.51.4', release: '1.0.0' }
+    )
+    expect(text).toContain('| Service | Port |\n|---|---|\n| crm-sync | 4100 |\n\n')
+    expect(text).toContain('| Queue | Consumer | Batch |\n|---|---|---|\n| crm-events | crm | 5 |')
   })
 
   it("says that installed plugins' guidance is written before the plugins step", () => {

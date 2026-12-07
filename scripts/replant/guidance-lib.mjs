@@ -30,6 +30,7 @@
  *
  * Kit repository only (`kitOnly`).
  */
+import { KIT } from '../../packages/kit-tools/src/setup/internal/rename-lib.mjs'
 import {
   appFileFor,
   blocksOf,
@@ -73,7 +74,7 @@ export function guidanceHome(old, { has }) {
       target: parkedPath(join(dir, 'CLAUDE.md')),
       kind: 'parked',
       reason: isSealedPath(`${dir}/`)
-        ? `${dir}/ is inside a sealed package in 1.0`
+        ? `${dir}/ is inside a kit or plugin package in 1.0`
         : `${dir}/ is not in the 1.0 tree`,
     }
   }
@@ -99,7 +100,7 @@ export function ownGuidanceHome(p, { has }) {
     target: parkedPath(p),
     kind: 'parked',
     reason: isSealedPath(p)
-      ? `${dir}/ is inside a sealed package in 1.0`
+      ? `${dir}/ is inside a kit or plugin package in 1.0`
       : `${dir}/ is not in the 1.0 tree`,
   }
 }
@@ -111,21 +112,39 @@ const escapeRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 /**
  * A guidance text with what differs between one app and the kit for no reason of the app's own
  * made equal, for comparing only (never written): a port (`:5633`, `on 5633`, `port 5633`) and the
- * app's domain and its hosts. The pilot's "resembles the kit's" blocks were ~60% the kit's text
+ * rename's exact domain swap (`foldDomains`). The pilot's "resembles the kit's" blocks were ~60% the kit's text
  * with the app's test port or domain in it. Never changes a line count, so blocks keep their order.
  */
 export function normaliseForCompare(text, { domains = [] } = {}) {
-  let out = text
+  const out = text
     .replace(/(localhost|127\.0\.0\.1):\d{2,5}\b/g, '$1:<port>')
     .replace(/(^|[\s(`'"])(:)\d{4,5}\b/g, '$1$2<port>')
     .replace(/\b(on|port|ports|host port) \d{4,5}\b/gi, '$1 <port>')
+  return foldDomains(out, domains)
+}
+
+/**
+ * `text` with each of `domains` made `<domain>`, for comparing only: the rename's exact swap (it
+ * put the app's domain where the kit named its own, and kept a host's labels: `app.rocketflare.dev`
+ * became `app.acme.example`). A host's labels are never folded, so `crm.acme.example` and
+ * `app.rocketflare.dev` stay different: the app's own host is an edit of the app's.
+ */
+export function foldDomains(text, domains) {
+  let out = text
   for (const d of domains.filter(Boolean)) {
-    out = out.replace(
-      new RegExp(`(?<![\\w-])(?:[\\w-]+\\.)*${escapeRe(d)}(?![\\w-])`, 'g'),
-      '<domain>'
-    )
+    out = out.replace(new RegExp(`(?<![\\w-])${escapeRe(d)}(?![\\w-])`, 'g'), '<domain>')
   }
   return out
+}
+
+/**
+ * The domains a comparison makes equal: the app's and the kit's own. The rename put the app's
+ * domain where the kit's text named its own (`updating rocketflare.dev's changelog`), and the
+ * kit's releases are read with the kit's: a block differing only there is the kit's text, not an
+ * edit for the app to settle.
+ */
+export function compareDomains(appDomain) {
+  return [...new Set([appDomain, ...KIT.domains].filter(Boolean))]
 }
 
 /**
@@ -368,6 +387,36 @@ export function baseFor(home, { kitBeside, frontmatter }) {
   return ''
 }
 
+/** A table's separator row: `|---|:--:|`. */
+const SEPARATOR_ROW = /^\|[\s|:-]*\|?$/
+
+/**
+ * `blocks` (of `text`) with each table row placed in its table in `text`: `table` (the line its
+ * table starts on, so rows of two tables are never joined), `separator` on a row that heads a
+ * table (the separator row under it), and `header` on any other row (`{ text, separator }`, the
+ * table's header and separator rows). The split counts a separator row, and a header row it
+ * matched, as the kit's and drops them; `renderAppFile` puts them back so the table still renders.
+ */
+export function withTableSeparators(blocks, text) {
+  const lines = String(text ?? '').split('\n')
+  let from = 0
+  return blocks.map(b => {
+    if (b.kind !== 'row') return b
+    let at = lines.indexOf(b.text, from)
+    if (at < 0) at = lines.indexOf(b.text)
+    if (at < 0) return b
+    from = at + 1
+    let start = at
+    while (start > 0 && /^\s*\|/.test(lines[start - 1])) start -= 1
+    const below = lines[start + 1]
+    const separator = below !== undefined && SEPARATOR_ROW.test(below.trim()) ? below : undefined
+    const out = { ...b, table: start }
+    if (at === start) return separator ? { ...out, separator } : out
+    if (separator && at > start + 1) out.header = { text: lines[start], separator }
+    return out
+  })
+}
+
 /**
  * The app file: `base` (what 1.0 has there, or `baseFor`), then the copy's own blocks (`own`, as
  * loaded text, each run after a comment naming the kit heading it sat under), then the blocks
@@ -383,11 +432,30 @@ export function renderAppFile(base, { own, resembled }, { source, pin, release }
       `<!-- replant ${release}: this app's own text from ${source} (kit ${pin}), carried here. The kit's text for it comes with the release. -->`
     )
     let lastHeading
-    for (const b of own) {
-      if (b.kind !== 'heading' && b.heading !== lastHeading && b.heading)
+    let lastRow = false
+    for (let i = 0; i < own.length; i++) {
+      const b = own[i]
+      if (b.kind !== 'heading' && b.heading !== lastHeading && b.heading) {
         parts.push(`<!-- under the kit's "${commentSafe(b.heading)}" -->`)
+        lastRow = false
+      }
       lastHeading = b.kind === 'heading' ? b.text.replace(/^#+\s*/, '').trim() : b.heading
-      parts.push(b.text)
+      // A table's rows stay one table: no blank line between them, and its separator row (which
+      // the split counts as the kit's) back under the header it followed.
+      const row = b.kind === 'row'
+      const next = own[i + 1]
+      const sep =
+        row && b.separator && !(next?.kind === 'row' && SEPARATOR_ROW.test(next.text.trim()))
+          ? `\n${b.separator}`
+          : ''
+      // Rows of two tables are two tables; a run of rows below a header the app did not write
+      // gets that header and separator back.
+      const sameTable = row && lastRow && own[i - 1]?.table === b.table
+      const header =
+        row && !sameTable && b.header ? `${b.header.text}\n${b.header.separator}\n` : ''
+      if (sameTable) parts[parts.length - 1] += `\n${b.text}${sep}`
+      else parts.push(`${header}${b.text}${sep}`)
+      lastRow = row
     }
   }
   if (resembled.length > 0) {

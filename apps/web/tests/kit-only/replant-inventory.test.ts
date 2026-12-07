@@ -19,10 +19,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { carryOf, itemId, resolveHome } from '../../../../scripts/replant/classify.mjs'
 import {
   commentOnlyPatch,
+  comparePairs,
   type Inventory,
   type InventoryFile,
   kitLayoutHome,
   pluginPackageHome,
+  renderReport,
   replantGate,
   reportDir,
   resolvePin,
@@ -433,16 +435,16 @@ describe('the classes', () => {
     expect(first.summary.edited).toMatchObject({ scaffold: 1, sealed: 2, gone: 1, kitSideSmall: 2 })
     // What the loop takes in: each edited file is an item (two of them quick: their kit side did
     // not change), the changed test; the guidance file carries only the app's own text, which the
-    // guidance step settles without an item. The edit to the external plugin is counted apart: the
-    // plugins step keeps it, deferred to that plugin's next upgrade.
+    // guidance step settles without an item. The edit to the published plugin is an item too: the
+    // plugins step installs its package and the edit is re-made on it.
     expect(first.summary.agentItems).toEqual({
-      all: 5,
+      all: 6,
       edited: 4,
       quick: 2,
       tests: 1,
       guidance: 0,
       plugins: 0,
-      pluginsDeferred: 1,
+      pluginsPublished: 1,
     })
     expect(first.copy.tracked).toBe(first.files.filter(f => f.class !== 'deleted').length)
   })
@@ -490,6 +492,68 @@ describe('comment-only edits', () => {
     expect(commentOnlyPatch('a.ts', patch('f() // kit', 'f() // app'))).toBe(false)
     expect(commentOnlyPatch('a.ts', patch("u = 'https://a'", "u = 'https://b'"))).toBe(false)
     expect(commentOnlyPatch('a.md', patch('# kit', '# app'))).toBe(false)
+  })
+})
+
+describe('the rename’s domain swap', () => {
+  it('reads a kit file differing only by the domain the rename put in as identical, nothing else', () => {
+    const kit = "Release: then update rocketflare.dev's changelog.\n"
+    const pair = (copy: string) => ({
+      key: 'k',
+      rel: 'docs/DEPLOY.md',
+      kit: Buffer.from(kit),
+      copy: Buffer.from(copy),
+    })
+    const context = {
+      translate: (_rel: string, t: string) => t,
+      isBinary: () => false,
+      formatter: {
+        formatAll: (list: { key: string; text: string }[]) =>
+          new Map(list.map(x => [x.key, x.text])),
+      },
+    }
+    const domains = ['acme.example', 'rocketflare.dev', 'rocketflare.local']
+    const swapped = pair("Release: then update acme.example's changelog.\n")
+    expect(comparePairs([swapped], context as never).get('k')?.identical).toBe(false)
+    expect(comparePairs([swapped], { ...context, domains } as never).get('k')).toMatchObject({
+      identical: true,
+      via: 'domain',
+    })
+    const edited = pair("Release: then update acme.example's changelog and tell Sam.\n")
+    expect(comparePairs([edited], { ...context, domains } as never).get('k')?.identical).toBe(false)
+    // Exactly the swap: a host of the app's own where the kit named another is the app's edit.
+    const kitHost = pair("Served from crm.acme.example's edge.\n")
+    const host = { ...kitHost, kit: Buffer.from("Served from app.rocketflare.dev's edge.\n") }
+    expect(comparePairs([host], { ...context, domains } as never).get('k')?.identical).toBe(false)
+  })
+
+  it('never folds a domain in a code file: a host there is configuration', () => {
+    const context = {
+      translate: (_rel: string, t: string) => t,
+      isBinary: () => false,
+      formatter: {
+        formatAll: (list: { key: string; text: string }[]) =>
+          new Map(list.map(x => [x.key, x.text])),
+      },
+      domains: ['acme.example', 'rocketflare.dev', 'rocketflare.local'],
+    }
+    const pair = (kit: string, copy: string) => ({
+      key: 'k',
+      rel: 'apps/web/src/api/cors.ts',
+      kit: Buffer.from(kit),
+      copy: Buffer.from(copy),
+    })
+    // The app changed one host under its own domain for another.
+    const subdomain = pair(
+      "export const ORIGINS = ['https://app.acme.example']\n",
+      "export const ORIGINS = ['https://admin.acme.example']\n"
+    )
+    expect(comparePairs([subdomain], context as never).get('k')).toMatchObject({ identical: false })
+    const swapped = pair(
+      "export const ORIGINS = ['https://app.rocketflare.dev']\n",
+      "export const ORIGINS = ['https://app.acme.example']\n"
+    )
+    expect(comparePairs([swapped], context as never).get('k')).toMatchObject({ identical: false })
   })
 })
 
@@ -621,5 +685,32 @@ describe('ids, the pin and safety', () => {
       reportDir({ out: path.join(COPY, 'report'), kitDir: KIT, copy: COPY, slug: 'ivy' })
     ).toHaveProperty('error')
     expect(reportDir({ out: OUT, kitDir: KIT, copy: COPY, slug: 'ivy' })).toEqual({ dir: OUT })
+  })
+})
+
+describe('the printed report', () => {
+  it("speaks 1.0's words: a kit package, never sealed", () => {
+    const text = renderReport(first)
+    expect(text).toContain('-> kit package kit-core ./email/mailbox (public)')
+    expect(text).not.toMatch(/\bsealed\b/)
+  })
+
+  it('suggests --own for a published plugin whose release could not be read', () => {
+    const plugin = {
+      id: 'reports',
+      origin: 'external',
+      files: 3,
+      identical: 0,
+      edited: 0,
+      manifest: 0,
+      notUpstream: 0,
+      notCompared: 3,
+      own: 0,
+      reason: 'the install recorded no commit',
+    }
+    const text = renderReport({ ...first, plugins: [plugin] } as Inventory)
+    expect(text).toContain(
+      "    not compared (the install recorded no commit): give --plugin-source <a clone holding the installed commit>, or, when none can be had (an unreachable repository, no recorded commit), carry it as the app's own: `plugins --own reports`"
+    )
   })
 })

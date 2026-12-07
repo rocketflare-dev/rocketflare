@@ -540,6 +540,32 @@ export async function plannedFiles(root, { edges = false } = {}) {
   }
 }
 
+/**
+ * What `--write` writes, as `{ outputs: [[file, text]], problems }` with each file relative to
+ * `root`: the reviewed tree and every moved package's `package.json` with `exports` as the lists
+ * decide (`expectedExports`, in the order `exportsDrift` reads it). Nothing is written; with a
+ * problem the outputs are empty. `pnpm kit:regen` runs it first.
+ */
+export async function layoutOutputs(root) {
+  const { files, problems: planProblems } = await plannedFiles(root)
+  const { placed, problems: placeProblems } = placeAll(files)
+  const problems = [...planProblems.map(p => `${p.file}: ${p.error}`), ...placeProblems]
+  if (problems.length > 0) return { outputs: [], problems }
+  const outputs = [[TREE_DOC, `${renderTree(placed, treeLabels)}\n`]]
+  for (const id of LAYOUT_PACKAGES.filter(i => isMoved(i, root))) {
+    const file = path.join(packageFolder(id), 'package.json')
+    const manifest = JSON.parse(fs.readFileSync(path.join(root, file), 'utf8'))
+    manifest.exports = expectedExports(id, { repoRoot: root })
+    outputs.push([file.split(path.sep).join('/'), `${JSON.stringify(manifest, null, 2)}\n`])
+  }
+  return { outputs, problems }
+}
+
+const treeLabels = {
+  before: p => subpathBeforeLayout(packageBeforeLayout(p), p.file),
+  beforePackage: p => packageBeforeLayout(p),
+}
+
 async function main(argv) {
   const root = path.resolve(import.meta.dirname, '../..')
   const {
@@ -551,28 +577,19 @@ async function main(argv) {
   })
   const { placed, problems } = placeAll(files)
   const all = [...planProblems.map(p => `${p.file}: ${p.error}`), ...problems]
-  const tree = () =>
-    `${renderTree(placed, {
-      before: p => subpathBeforeLayout(packageBeforeLayout(p), p.file),
-      beforePackage: p => packageBeforeLayout(p),
-    })}\n`
   if (argv.includes('--tree')) {
-    process.stdout.write(tree())
+    process.stdout.write(`${renderTree(placed, treeLabels)}\n`)
     return all.length > 0 ? 1 : 0
   }
   if (argv.includes('--write')) {
-    if (all.length > 0) {
-      console.error(`layout: nothing written, ${all.length} problem(s):\n  ${all.join('\n  ')}`)
+    const { outputs, problems: refused } = await layoutOutputs(root)
+    if (refused.length > 0) {
+      console.error(
+        `layout: nothing written, ${refused.length} problem(s):\n  ${refused.join('\n  ')}`
+      )
       return 1
     }
-    fs.writeFileSync(path.join(root, TREE_DOC), tree())
-    // `exports` is the lists' copy (`expectedExports`), in the order `exportsDrift` reads it.
-    for (const id of LAYOUT_PACKAGES.filter(i => isMoved(i, root))) {
-      const file = path.join(root, packageFolder(id), 'package.json')
-      const manifest = JSON.parse(fs.readFileSync(file, 'utf8'))
-      manifest.exports = expectedExports(id, { repoRoot: root })
-      fs.writeFileSync(file, `${JSON.stringify(manifest, null, 2)}\n`)
-    }
+    for (const [file, text] of outputs) fs.writeFileSync(path.join(root, file), text)
     console.log(`Wrote ${TREE_DOC} and the exports of the moved packages.`)
     return 0
   }

@@ -171,16 +171,29 @@ function checkRules() {
     }
     if (typeof globs === 'string')
       globs = globs.replace(/^\[|\]$/g, '').split(',').map(unquote).filter(Boolean)
+    // In a copy, a kit rule's glob may name a layout the app does not have (a plugin as a tree
+    // under apps/web/src/plugins/ when all of its plugins are packages, or none at all): the app
+    // cannot edit kit text, so that is a warning there, as a kit reference is (`refFail`).
     for (const g of globs)
       if (!files.some((x) => globToRegExp(g).test(x)))
-        fail(f, 1, `paths glob \`${g}\` matches no file — the rule never loads for it`)
+        refFail(f)(f, 1, `paths glob \`${g}\` matches no file — the rule never loads for it`)
   }
 }
 
 // ── 4. skills: frontmatter Claude Code and the API accept ──────────────────────────────────────
 let descriptionChars = 0
 function checkSkills() {
-  const skillDirs = [...new Set(docs.filter(isSkillDoc).map((f) => f.split('/')[2]))]
+  // A file directly under `.claude/skills/` is no skill (Claude Code loads skills from folders):
+  // nothing loads it, so it is a warning, never a skill directory missing its SKILL.md.
+  for (const f of docs.filter((d) => isSkillDoc(d) && d.split('/').length === 3))
+    warn(f, 0, 'a file at the skills root is not a skill and never loads: move it into a skill folder, or out of .claude/skills/')
+  const skillDirs = [
+    ...new Set(
+      docs
+        .filter((f) => isSkillDoc(f) && f.split('/').length > 3)
+        .map((f) => f.split('/')[2]),
+    ),
+  ]
   for (const dir of skillDirs) {
     const f = `.claude/skills/${dir}/SKILL.md`
     if (!fileSet.has(f)) {

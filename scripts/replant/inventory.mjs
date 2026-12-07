@@ -31,6 +31,7 @@ import { createFilePatch } from '../../packages/kit-tools/src/upgrade/unified-di
 import {
   CLASSES,
   carryOf,
+  copyRepoKeys,
   editedArea,
   homeKindOf,
   isGuidancePath,
@@ -43,7 +44,6 @@ import {
   pluginUpstreamPath,
   REPLANT_FROM,
   regeneratedKind,
-  remoteKeysOf,
   repoKey,
   resolveHome,
   seamTagsOf,
@@ -64,7 +64,7 @@ import {
   tryGit,
   workingStatus,
 } from './git-read.mjs'
-import { separateNormalised } from './guidance-lib.mjs'
+import { compareDomains, foldDomains, separateNormalised } from './guidance-lib.mjs'
 import {
   createFormatter,
   loadPinRename,
@@ -423,15 +423,24 @@ export function commentOnlyPatch(rel, patch) {
   return changed.length > 0 && changed.every(l => l === '' || starts.some(s => l.startsWith(s)))
 }
 
+/** A markdown file: the only kind the rename's domain swap is folded in (never code). */
+const MARKDOWN_RE = /\.mdx?$/i
+
 /**
  * Compare many kit/copy pairs: `pairs` of `{ key, rel, kit, copy, kitOid, copyOid }` where `kit`
  * and `copy` are Buffers (or undefined). Answers key → `{ identical, via, kitText, copyText,
- * kitNormal, copyNormal, patch }`: `via` is `bytes`, `translated`, `formatted`, `whitespace` or
- * `comments` for an identical pair, and `patch` the formatted diff of an edited one. `comments`:
+ * kitNormal, copyNormal, patch }`: `via` is `bytes`, `translated`, `formatted`, `whitespace`,
+ * `domain` (a markdown file differing only by the rename's exact domain swap, with `domains`:
+ * `compareDomains`) or `comments`
+ * for an identical pair, and `patch` the formatted diff of an edited one. `comments`:
  * the copy changed comment lines only (\`commentOnlyPatch\`); the pair keeps its \`patch\`, so the
  * report shows what 1.0's file drops.
  */
-export function comparePairs(pairs, { translate, isBinary, formatter }) {
+export function comparePairs(pairs, { translate, isBinary, formatter, domains = [] }) {
+  // The rename's domain swap in the kit's own prose (the app's domain where the kit named its
+  // own) is no edit of the app's: a markdown file is compared with the domains made one, exactly
+  // (a host's labels kept). A code file never is: a host there is configuration.
+  const fold = t => whitespaceFold(foldDomains(t, domains))
   const results = new Map()
   const toFormat = []
   for (const p of pairs) {
@@ -472,6 +481,8 @@ export function comparePairs(pairs, { translate, isBinary, formatter }) {
       results.set(p.key, { identical: true, via: 'formatted', ...hashes })
     } else if (whitespaceFold(kitNormal) === whitespaceFold(copyNormal)) {
       results.set(p.key, { identical: true, via: 'whitespace', ...hashes })
+    } else if (domains.length && MARKDOWN_RE.test(p.rel) && fold(kitNormal) === fold(copyNormal)) {
+      results.set(p.key, { identical: true, via: 'domain', ...hashes })
     } else {
       const patch = createFilePatch(p.rel, kitNormal, copyNormal)
       if (commentOnlyPatch(p.rel, patch)) {
@@ -590,8 +601,11 @@ export async function takeInventory(options) {
     const pinPluginIds = new Set(
       (pinManifest.surfaces ?? []).filter(s => s.kind === 'plugin').map(s => s.id)
     )
-    const remotes = tryGit(copy, ['remote', '-v'])
-    const copyRepos = remoteKeysOf(remotes.ok ? remotes.out : '')
+    // The copy's remotes, and a local-path remote's own (a scratch clone of the copy).
+    const copyRepos = copyRepoKeys(copy, dir => {
+      const r = tryGit(dir, ['remote', '-v'])
+      return r.ok ? r.out : null
+    })
     const plugins = (prov.manifest.surfaces ?? [])
       .filter(s => s.kind === 'plugin')
       .map(s => ({ ...s, origin: pluginOrigin(s, { kitRepo, pinPluginIds, copyRepos }) }))
@@ -669,7 +683,12 @@ export async function takeInventory(options) {
           copyOid: x.entry.oid,
         })),
     ]
-    const compared = comparePairs(pairs, { translate, isBinary, formatter })
+    const compared = comparePairs(pairs, {
+      translate,
+      isBinary,
+      formatter,
+      domains: compareDomains(names.domain),
+    })
 
     // ---- the verdicts
     const guidanceFiles = []
@@ -747,7 +766,7 @@ export async function takeInventory(options) {
       kitDir,
       pin,
       translate,
-      domains: [names.domain].filter(Boolean),
+      domains: compareDomains(names.domain),
     })
 
     // ---- kit files the copy does not have
@@ -837,7 +856,7 @@ function areaOf(p) {
 
 /**
  * What happens to a changed kit test (R11), by its `test-homes` rows (two for a test cut in two):
- * an app-homed half is kept as the app's; a package-homed one goes with a patch of the package, or
+ * an app-homed half is kept as the app's; a package-homed one goes with a direct edit of the package, or
  * is dropped and reported; an example's goes with the example.
  */
 export function testDisposition(rows) {
@@ -846,7 +865,7 @@ export function testDisposition(rows) {
   if (list.some(r => r.home === 'app' && r.kind !== 'example')) return 'kept-as-the-apps'
   if (list.some(r => r.home === 'app')) return 'with-the-example'
   if (list.every(r => r.home === 'kit-only')) return 'dropped'
-  return 'with-a-patch-else-dropped'
+  return 'with-an-edit-else-dropped'
 }
 
 /** `package.json` `exports` keys of each sealed package at 1.0, read once per package. */
@@ -1106,8 +1125,9 @@ function pluginSummary(plugins, files) {
  * an edit item or a carry's leftover in its place, however small or seam-tagged (`quick` counts
  * those, which settle fastest); every changed kit test; every guidance file with text resembling
  * the kit's (a review item: the app's own text is carried without one); every edited file of a kit
- * example plugin. An edited file of a plugin with its own repository is counted apart
- * (\`pluginsDeferred\`): the plugins step keeps it in the tree as a deferred item. The rewriter's import items are counted when it runs (`status`).
+ * example plugin, and every file the copy edited or added in a published plugin (\`pluginsPublished\`:
+ * the plugins step installs its package and makes each an item, re-made on the package, unless
+ * the agent carries the plugin as the app's own). The rewriter's import items are counted when it runs (`status`).
  */
 export function summarise(files, tracked) {
   const count = pred => files.filter(pred).length
@@ -1127,14 +1147,23 @@ export function summarise(files, tracked) {
     f => (f.guidance?.appBlocks ?? 0) + (f.guidance?.editedBlocks ?? 0) > 0
   )
   const agentGuidance = guidance.filter(f => (f.guidance?.editedBlocks ?? 0) > 0)
-  // An edit to a kit example plugin is an item; an edit to a plugin from its own repository is
-  // kept in the tree and deferred to the plugin's next upgrade (\`plugins\`), so not loop work.
-  const editedPlugins = files.filter(
-    f => f.class === 'plugin' && f.plugin.status === 'edited' && f.plugin.origin !== 'app'
+  // An edit to a kit example plugin is an item, re-made on its package; so is each file the copy
+  // edited or added in a published plugin (\`plugins\` installs the package and lists them).
+  const agentPlugins = files.filter(
+    f => f.class === 'plugin' && f.plugin.status === 'edited' && f.plugin.origin === 'kit'
   )
-  const agentPlugins = editedPlugins.filter(f => f.plugin.origin === 'kit')
-  const deferredPlugins = editedPlugins.filter(f => f.plugin.origin !== 'kit')
-  const agentItems = edited.length + tests.length + agentGuidance.length + agentPlugins.length
+  const publishedPlugins = files.filter(
+    f =>
+      f.class === 'plugin' &&
+      f.plugin.origin === 'external' &&
+      (f.plugin.status === 'edited' || f.plugin.status === 'not-upstream')
+  )
+  const agentItems =
+    edited.length +
+    tests.length +
+    agentGuidance.length +
+    agentPlugins.length +
+    publishedPlugins.length
   return {
     tracked,
     classes: byClass,
@@ -1171,10 +1200,10 @@ export function summarise(files, tracked) {
     },
     tests: {
       changed: tests.length,
-      packageHomed: tests.filter(f => f.disposition === 'with-a-patch-else-dropped').length,
+      packageHomed: tests.filter(f => f.disposition === 'with-an-edit-else-dropped').length,
       appHomed: tests.filter(f => f.disposition === 'kept-as-the-apps').length,
       other: tests.filter(
-        f => f.disposition !== 'with-a-patch-else-dropped' && f.disposition !== 'kept-as-the-apps'
+        f => f.disposition !== 'with-an-edit-else-dropped' && f.disposition !== 'kept-as-the-apps'
       ).length,
       own: count(f => f.class === 'own' && f.kind === 'test'),
     },
@@ -1207,7 +1236,7 @@ export function summarise(files, tracked) {
       tests: tests.length,
       guidance: agentGuidance.length,
       plugins: agentPlugins.length,
-      pluginsDeferred: deferredPlugins.length,
+      pluginsPublished: publishedPlugins.length,
     },
     mechanicalShare: inCopy.length === 0 ? 1 : round(1 - agentItems / inCopy.length),
   }
@@ -1231,6 +1260,15 @@ const kv = obj =>
     .join(', ') || 'none'
 
 /** The report for a person: Part 1's table for one copy, then what needs a look. */
+/**
+ * What to do about a published plugin whose files could not be compared with the release the
+ * copy installed: give a clone holding that commit, or, when there is none to give (an
+ * unreachable repository, an install that recorded no commit), carry it as the app's own.
+ */
+export function notComparedAdvice(id, reason) {
+  return `not compared${reason ? ` (${reason})` : ''}: give --plugin-source <a clone holding the installed commit>, or, when none can be had (an unreachable repository, no recorded commit), carry it as the app's own: \`plugins --own ${id}\`. A plugin whose recorded repository is the app's own is the app's: the inventory reads it from the copy's remotes (and a local-path remote's own), so a clone with no remote naming that repository reads it as published: add the repository's URL as a fetch-only remote, or carry it with \`plugins --own ${id}\``
+}
+
 export function renderReport(report) {
   const s = report.summary
   const lines = []
@@ -1267,10 +1305,10 @@ export function renderReport(report) {
     `| (b) own, carried | ${Object.values(s.own).reduce((a, b) => a + b, 0)} (${kv(s.own)}) |`,
     `|  at a former kit path (offered for dropping) | ${s.formerKit.all} (${s.formerKit.same} as an earlier release had it) |`,
     `| (c) edited kit code and config | ${s.edited.all} (code ${s.edited.code}, config ${s.edited.config}) |`,
-    `|  code by 1.0 home | scaffold ${s.edited.scaffold}, sealed ${s.edited.sealed}, gone ${s.edited.gone}${s.edited.pluginPackage ? `, plugin package ${s.edited.pluginPackage}` : ''} |`,
+    `|  code by 1.0 home | scaffold ${s.edited.scaffold}, kit package ${s.edited.sealed}, gone ${s.edited.gone}${s.edited.pluginPackage ? `, plugin package ${s.edited.pluginPackage}` : ''} |`,
     `|  code seam-tagged / kit side <= 10 lines | ${s.edited.seamTagged} / ${s.edited.kitSideSmall} |`,
     `|  code changed lines (formatted) | ${s.edited.changedLines} |`,
-    `|  sealed, by package | ${kv(s.edited.sealedByPackage)} |`,
+    `|  in a kit package, by package | ${kv(s.edited.sealedByPackage)} |`,
     `| Changed kit tests: package-homed / app-homed / other | ${s.tests.packageHomed} / ${s.tests.appHomed} / ${s.tests.other} |`,
     `| Kit tests unchanged (dropped) / own tests | ${s.identical.tests} / ${s.tests.own} |`,
     `| Edited guidance (with the app's text) | ${s.guidance.edited} (${s.guidance.withAppText}; ${s.guidance.appChars} chars own, ${s.guidance.editedChars} chars edited kit text) |`,
@@ -1278,7 +1316,7 @@ export function renderReport(report) {
     `| Mechanical carries | ${kv(s.carry)} |`,
     `| Plugin files | ${kv(s.plugin)} |`,
     `| Kit files the copy deleted | ${kv(s.deleted)} |`,
-    `| Agent items (estimate) | ${s.agentItems.all}: what \`next\` takes in from this inventory (edited files ${s.agentItems.edited}, ${s.agentItems.quick} of them seam-tagged or small on the kit side; changed tests ${s.agentItems.tests}; guidance to review ${s.agentItems.guidance}; kit example plugin edits ${s.agentItems.plugins}). Not counted: ${s.agentItems.pluginsDeferred} edit(s) to plugins with their own repository, kept in the tree and deferred to each plugin's next upgrade. The rewriter's import items come on top, counted when it runs |`,
+    `| Agent items (estimate) | ${s.agentItems.all}: what \`next\` takes in from this inventory (edited files ${s.agentItems.edited}, ${s.agentItems.quick} of them seam-tagged or small on the kit side; changed tests ${s.agentItems.tests}; guidance to review ${s.agentItems.guidance}; kit example plugin edits ${s.agentItems.plugins}; files edited or added in published plugins ${s.agentItems.pluginsPublished}, re-made on their packages). The rewriter's import items come on top, counted when it runs |`,
     `| Mechanical share of the tree | ${pct(s.mechanicalShare)} |`,
     ''
   )
@@ -1290,6 +1328,9 @@ export function renderReport(report) {
           `manifest ${p.manifest}, not upstream ${p.notUpstream}, own ${p.own}, not compared ${p.notCompared}` +
           `${p.reason ? ` (${p.reason})` : ''}`
       )
+      // Its release could not be read (no clone given, an unreachable repository, an install that
+      // recorded no commit): what it diverged by is unknown, and it may never be comparable.
+      if (p.notCompared > 0) lines.push(`    ${notComparedAdvice(p.id, p.reason)}`)
     }
     lines.push('')
   }
@@ -1313,7 +1354,7 @@ export function renderReport(report) {
         : !h
           ? ''
           : h.kind === 'sealed'
-            ? ` -> sealed ${h.package} ${h.module ?? h.path} (${h.tier ?? '?'})`
+            ? ` -> kit package ${h.package} ${h.module ?? h.path} (${h.tier ?? '?'})`
             : h.kind === 'gone'
               ? ' -> gone'
               : ` -> ${h.kind} ${h.path}`

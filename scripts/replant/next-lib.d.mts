@@ -25,6 +25,7 @@ export const LOOP_TRAILER: Readonly<{
   owner: string
   rung: string
   testsFailing: string
+  auto: string
 }>
 export function rewriteFileOf(state: ReplantState): string
 export function proposalsDirOf(state: ReplantState): string
@@ -34,6 +35,10 @@ export function groupOf(item: Pick<Item, 'id' | 'kind'>): Group
 export function editsKitTable(item: Pick<Item, 'kind' | 'paths' | 'source'>): boolean
 /** Whether the database item is worked right after the carry leftovers: no open kit-table edit. */
 export function databaseEarly(items: readonly Item[]): { early: boolean; blockers: string[] }
+/** Whether an open item leaves a package whose modules do not load (served before test-running items). */
+export function breaksModuleLoad(item: Item): boolean
+/** Whether an item's `done` runs kit tests, from the paths it names. */
+export function runsTests(item: Item): boolean
 export function orderedOpen(items: readonly Item[]): Item[]
 export function loopHistory(
   wt: string

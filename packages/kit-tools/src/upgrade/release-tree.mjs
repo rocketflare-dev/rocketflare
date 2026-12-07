@@ -10,7 +10,6 @@
  *     .upgrade/<version>/report.md     the upgrade's report, and `report.json` beside it
  *     .upgrade/<version>/diffs/        the kit's own changes the report points at
  *     .upgrade/<version>/stage/        scratch space for the formatter
- *     .upgrade/<version>/handover/     the target's kit-tools with the app's patch, when it has one
  *     .upgrade/<version>/state.json    where an `--apply` run got to
  *
  * Two additions since, each used only where the fixed layout cannot serve:
@@ -23,7 +22,7 @@
  *
  * **What authenticates a release.** A release is a tag `X.Y.Z` of the repository `kit.repo` names,
  * fetched over that URL's transport (https to GitHub for the kit). The tree is then checked
- * against its own `packages/kit-tools/release.json`: every file of every sealed package present,
+ * against its own `packages/kit-tools/release.json`: every file of every kit package present,
  * none extra, each hashing as listed, each package's digest recomputed, and the manifest naming
  * the version of the tag. That proves the download is whole and self-consistent; it does not prove
  * who made it. Kit tags are not signed, so a repository or a tag rewritten upstream would pass if

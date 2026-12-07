@@ -725,7 +725,8 @@ export function jsString(value) {
 /** `text` with each `[start, end, replacement]` applied (non-overlapping, any order). */
 export function splice(text, edits) {
   let out = text
-  for (const [start, end, by] of [...edits].sort((a, b) => b[0] - a[0])) {
+  // From the end; at one start, the wider edit first, so an insertion there lands before it.
+  for (const [start, end, by] of [...edits].sort((a, b) => b[0] - a[0] || b[1] - a[1])) {
     out = out.slice(0, start) + by + out.slice(end)
   }
   return out

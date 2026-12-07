@@ -36,8 +36,8 @@ zod contracts (`packages/shared`). `AGENTS.md` symlinks to `CLAUDE.md`, which im
 > `/rf-upgrade` takes a later 1.x release (`pnpm kit:upgrade`: a plan, then `--apply`; it merges
 > package files three ways and holds one that conflicts, never merges scaffold; its plan lists
 > first the hooks, workflows and scripts it replaces, which run on their own: read them before
-> `--apply`). A 0.x app does not upgrade to 1.0: it replants (not shipped yet,
-> §13.8). **In the kit repository only** (`.rocketflare.json`
+> `--apply`). A 0.x app does not upgrade to 1.0: it replants. Its tools live in a kit checkout
+> at 1.0 and it writes a new tree; the app's checkout is never written in place (§13.8). **In the kit repository only** (`.rocketflare.json`
 > `app` is null): a behaviour change adds a porting-note fragment, `docs/upgrades/unreleased/<slug>.md`,
 > in the same commit — `kit.yml` fails without one — and `pnpm kit:release <version>` cuts the release. **In an
 > app** neither exists (the rename removes them): never write a kit porting note; release by bumping
@@ -78,7 +78,8 @@ zod contracts (`packages/shared`). `AGENTS.md` symlinks to `CLAUDE.md`, which im
   `postgres`, then `driver`, the driver seam's conformance suite, under `neon` through the local
   proxy); cli; the eval kit's unit tests. The app's tests live in `apps/*/tests/`; a kit package's
   in `packages/<id>/tests/<project>/`, collected in the kit always and in an app only when asked
-  (`TEST_KIT_PACKAGES=<id>|all pnpm test`, edited or not; CONCEPTS §13.6). The
+  (`TEST_KIT_PACKAGES=<folder>|all pnpm test`, the folder under `packages/`: `kit-ai`,
+  `plugin-<id>`; edited or not; CONCEPTS §13.6). The
   kit's own `kit-only` + `kit-only-ui` (`apps/web/tests/kit-only/`) are deleted by the rename.
   Evals are `pnpm eval`, outside the gate
 - **Lint**: Biome 2 at the root (single quotes, `asNeeded` semicolons, 100 cols)
@@ -129,9 +130,8 @@ apps/web/          @rocketflare/web, the app's scaffold — wrangler*.toml, work
 │  src/app.ts      the app's own domains (+ app-ui.ts, app-schema.ts)
 │  src/<domain>/   an app domain: index.ts (defineDomain), server/, ui/, db/, public.ts — e.g.
 │                  example-hr/, example-sales/ (§20); src/units/ merges plugins + domains
-│  src/plugins/    the plugin seam: api/ (what a plugin imports), the server/ui/schema/worker-exports
-│                  barrels (one line per installed plugin), each plugin's tree (`example-feature/`
-│                  vendored as the reference one; `analytics/` once you opt in to it)
+│  src/plugins/    the plugin seam: the server/ui/schema/worker-exports barrels (one line per
+│                  installed plugin) and each plugin's scaffold (`example-feature/`, the reference)
 apps/cli/          @rocketflare/cli — src/cli.ts (assembles kit-cli's commands), app.ts (domains'
                    commands), plugins/ (CLI_PLUGINS barrel + each plugin's commands)
 apps/evals/        @rocketflare/evals — the app's eval suites/, datasets/*.jsonl, baselines/ over
@@ -150,8 +150,9 @@ packages/kit-*/    the kit's code: each package's README.md says what it holds a
 │                  verify, upgrade, plugin, examples, provision…; release.json, the manifest
 │  kit-testkit     the test kit (`@testkit/*`): integration and unit harnesses, public fixtures
 │  kit-evals       the eval kit: targets, judges, scoring
+packages/plugin-*/ each plugin's package: its engine, plugin.json, scaffold/ (apps/web/src/plugins/KIT.md)
 packages/shared/   @rocketflare/shared — the app's contracts: units.ts, app.ts, contracts.ts, each domain's
-                   and plugin's contracts, and a stub per public kit-contracts module (CLAUDE.md)
+                   contracts, the plugin barrel (CLAUDE.md)
 .rocketflare.json  the kit release, the app's names, surfaces, guidance owners
 .rocketflare.lock.json  in an app: what it was born with, and its held files; written by rename, kit:upgrade, plugin
 scripts/           kit repository only (deleted by the rename): release, ledger, manifest and
@@ -172,9 +173,8 @@ testkit, evals.
 sides, which a mirror cannot give. A fifth dependency needs the same written justification, and
 `apps/web/tests/config/shared-imports.test.ts` enforces the list.
 
-**`apps/cli`.** `login` opens `GET /auth/cli?redirect_uri=http://127.0.0.1:<port>/callback`; the server
-mints a tenant API key `cli:<host>` → `?key=&tenant_id=&tenant_name=`; stored `0600` in
-`~/.rocketflare/config.json` (`ROCKETFLARE_API_KEY`/`ROCKETFLARE_URL` for CI). Also `logout|whoami|status|config`,
+**`apps/cli`.** `login` (browser → a tenant API key in `~/.rocketflare/config.json`;
+`ROCKETFLARE_API_KEY`/`ROCKETFLARE_URL` for CI), `logout|whoami|status|config`,
 `members|keys|activity list --json`, `agents run <key> --input|--batch`, `agents inspect <runId>` (the run timeline), `agents inventory` (tiers, egress, trifecta), `agents audit export|list` (the audit record, admin+), `docs list|search|ingest|retry`, `facts review|confirm|reject|prefer` (`.claude/rules/kit/cli.md`)
 
 ## Config model
@@ -237,7 +237,7 @@ directly: no record is needed, `pnpm kit:verify` lists it, and `pnpm kit:upgrade
 later changes into it (a conflict keeps the app's file, held in `.rocketflare.lock.json`). Tell
 the user what you changed and why; a kit bug is worth reporting upstream. The guard (CONCEPTS
 §13.5) pauses the first edit to a package file once with a note (prefer the public API or the
-scaffold; `kit:upgrade` merges the edit; `TEST_KIT_PACKAGES=<id> pnpm test` runs the package's
+scaffold; `kit:upgrade` merges the edit; `TEST_KIT_PACKAGES=<folder> pnpm test` runs the package's
 tests), and the first edit to kit scaffold it steers (the Worker entry, `api/index.ts`, the kit's
 routes and guidance…) once with the seam that fits; the retry goes through. It refuses generated
 files: run the command it names. UI work passes `pnpm design:lint`.
@@ -245,7 +245,8 @@ files: run the command it names. UI work passes `pnpm design:lint`.
 ## Non-Negotiables
 
 - **Gate**: `pnpm gate` (verify → lint → typecheck → test → build) passes before every commit — the same
-  command a copy's CI job runs
+  command a copy's CI job runs. It is the judge: a check run any gentler (Biome without
+  `--error-on-warnings`, one package's typecheck) passes what it fails
 - **Driver seam**: app code is driver-agnostic; `packages/kit-core/src/db/client.ts` is the only
   place `postgres` and `neon` differ, the guard in `driver-results.test.ts` bans the rest, and
   `tests/driver/` proves it under both drivers and is never skipped per driver
@@ -264,9 +265,11 @@ files: run the command it names. UI work passes `pnpm design:lint`.
   `apps/web/wrangler{,.staging}.toml`; account-scoped names differ (parity test)
 - **Secrets** never in a toml, git or a response (`hasCredential`); `.dev.vars` comments hold no other
   credentials; the CLI never prints a full key; `gitleaks` in CI
-- **No `process.env` / Node-only APIs in `apps/web/src/` or the server packages `packages/kit-*`**
-  (`pg`, `ws`, `node:fs`…); `apps/web/tests/config/node-apis.test.ts` holds it (a type check cannot:
-  pino's and undici's types pull in `@types/node`)
+- **No `process.env` / Node-only APIs in `apps/web/src/` or a package's `src/`** (the server
+  `packages/kit-*`, every `packages/plugin-*`; `pg`, `ws`, `node:fs`…);
+  `apps/web/tests/config/node-apis.test.ts` holds it (a type check cannot: pino's and undici's
+  types pull in `@types/node`). A plugin's Node-only script goes in `packages/plugin-<id>/scripts/`,
+  which its tsconfig (`src/**`) does not typecheck
 - **Release = root version**: git tag == root `package.json` `version` (ships web + cli)
 - **Docs in sync**: a behaviour change updates the docs that describe it in the same PR — in the kit
   CONCEPTS / SETUP / DEPLOY / `KIT.md` / rules, in an app its own (`docs/app/`, its `CLAUDE.md`
@@ -277,7 +280,7 @@ files: run the command it names. UI work passes `pnpm design:lint`.
 - **A plugin composes, it never redefines**: it namespaces everything with its id (tables
   prefixed from it — `example-feature` → `example_*`, and `plugin check` fails a collision — job
   types `<id>.x`, query-key roots `<id>:…`, `/api/<id>`, CUSTOM events `<id>.` — **never `kit.`**),
-  reaches core only through the six barrels, its own four published entries and the DECLARED import
+  reaches core only through the six barrels, its package's `exports` and the DECLARED import
   entries (kit-sdk's, `@testkit/*`, its own `@/host/<id>/*` — `docs/plugin-api.md`), and ships
   no migration and no toml edit — the host generates the DDL; its bindings go in BOTH tomls
 - **Released history is never rewritten**: an adopted copy pins a kit commit in `.rocketflare.json`;

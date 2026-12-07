@@ -11,9 +11,8 @@
  * nothing, so `git checkout -- . && git clean -fd` is always a complete undo of the files, at any
  * point, a crash between two writes included. A command that fails stops the run; the report says
  * which, what is left to run, and how to undo. The upgrade's own commands touch no database
- * (`drizzle-kit generate` reads the schema and writes a migration file); the gate's tests migrate
- * this checkout's test database, which git does not undo, and the undo line says so. Before the
- * first write, every path is checked as the plan will leave the disk (its deletions come first),
+ * (`drizzle-kit generate` reads the schema and writes a migration file), and it never runs the
+ * gate. Before the first write, every path is checked as the plan will leave the disk (its deletions come first),
  * every folder it writes into must be writable, and none may be one the app's .gitignore hides.
  *
  * **The hand-over.** Only the target release's upgrader plans and writes, so a release can change

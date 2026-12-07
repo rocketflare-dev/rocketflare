@@ -8,11 +8,11 @@ paths:
   - apps/cli/tests/**
   - apps/cli/vitest.config.ts
   - packages/kit-*/src/testing/**
+  - packages/*/tests/**
   - packages/kit-contracts/type-tests/**
   - packages/kit-*/src/registry.test-d.ts
   - packages/kit-testkit/src/**
   - packages/kit-evals/src/**
-  - packages/*/tests/**
   - apps/evals/tests/**
   - apps/evals/vitest.unit.config.ts
 ---
@@ -61,7 +61,7 @@ packages/kit-tools/tests/config`, `pnpm test api packages/kit-mcp/tests/api` (th
 must be up), `pnpm test ui packages/kit-ui/tests/ui`; kit-cli's run with the CLI's tests (`pnpm
 --filter @rocketflare/cli test`), kit-evals' with `pnpm --filter @rocketflare/evals test`. Each
 package README's "Testing it" names its own. In an app, a package's tests are not collected,
-so add `TEST_KIT_PACKAGES=<id>` to the same command (below).
+so add `TEST_KIT_PACKAGES=<folder>` (`kit-mcp`, `plugin-<id>`) to the same command (below).
 
 **Which packages' tests run.** In the kit repository, every package's. In an app, none unless
 asked, whatever the app edited: a package's tests ran when the kit
@@ -77,8 +77,8 @@ package's tests in the kit (one `kit-*` glob per kind) and none in an app, and i
 --write` rewrites them, and the rename writes the app's form when a copy is born.
 `TEST_KIT_PACKAGES=<id>[,<id>…]|all` adds packages to one run (`TEST_KIT_PACKAGES=kit-mcp pnpm
 test api config packages/kit-mcp/tests`): never written to a file, and a host test of a removed
-unit can then fail. `TEST_SEALED_PACKAGES`, its old name, is still read, with a line saying so. Nothing an app's or a
-plugin's test needs lives in a package's `tests/`: shared helpers are the test kit's.
+unit can then fail. Nothing an app's or a plugin's test needs lives in a package's `tests/`:
+shared helpers are the test kit's.
 
 **An app test asserts over what the app composes, never over what the kit ships.** A copy may
 remove chat or knowledge (`pnpm examples remove feature-chat|feature-knowledge`), so an app test
@@ -126,7 +126,9 @@ copy's differ by design. Build a fixture
 THIS checkout in `kit-only`. A package's test (`packages/<id>/tests/`) runs in any app that
 asks for it (`TEST_KIT_PACKAGES`), so it reads the checkout's own facts (its test ports from its
 compose file, its `replanted` record, its own folders, its package files as the app edited them)
-and never asserts what only the kit repository holds; such a claim is a `kit-only` test. A test reading a kit file names it by key, `<package>/<subpath>`
+and never asserts what only the kit repository holds — its look included: a test of the kit's
+colours or fonts reads `packages/kit-tools/tests/config/fixtures/kit-look/`, which a `kit-only`
+test holds to the kit's own files; such a claim is a `kit-only` test. A test reading a kit file names it by key, `<package>/<subpath>`
 (`kitFile`, `readKitFile`, `kitFiles` in `packages/kit-tools/src/repository/kit-files.mjs`), never a computed path.
 
 **The security audit's runner** (`.claude/skills/rf-security/tools/`, `docs/SECURITY-AUDIT.md`) is
@@ -266,16 +268,16 @@ mutates: a registry entry added (`FEATURE_FLAGS`, `AGENTS`), a fake factory left
 **`ui` is split the same way, but by the heuristic itself.** `ui` shares a registry
 (`isolate: false` in its project config); a ui file goes to `ui-isolated` when it carries the
 marker OR the heuristic matches it (`uiNeedsIsolation`). No marker is needed, because a plugin's ui
-tests live in the plugin's repository and a host must not break the day a plugin ships an unmarked
-one. Under the shared registry the app's module-level state outlives a file, so
+tests live in its package (`packages/plugin-<id>/tests/ui`), which the plugin's author writes, and a
+host must not break the day a plugin ships an unmarked one. Under the shared registry the app's module-level state outlives a file, so
 `tests/ui/setup.ts` resets the singletons after each test (`queryClient`, the toast and websocket
 stores) and unstubs globals after each file. A new module-level store gets a reset line there.
 `config` and `config-isolated` split the same way. A file may import a plugin's own module first:
 a plugin imports kit packages only, never the app's barrels.
 The shared projects (`api`, `api-fixtures`, `config`) load the app in a setup file before each
 file's imports (`tests/shared-setup.ts`; none of their files mocks a module); in an isolated
-project a file that imported the plugin API has the app loaded after its imports
-(`units/app-units.ts`, `tests/test-app.ts`).
+project a file that imports a plugin's module has the app loaded after its imports
+(`tests/test-app.ts`).
 
 ## Background work, API tests and plugin tests
 

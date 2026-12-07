@@ -202,3 +202,28 @@ export function readSpecs(dir, specs) {
   }
   return out
 }
+
+/**
+ * The paths a closed decision took away: every path a commit naming an item (`Replant-Item:`)
+ * deleted on the replant branch, a move counted as its old path's deletion. A step that writes from a
+ * snapshot taken before the loop (the rewriter's copy at 0.x, the guidance and tests steps' plans)
+ * never writes one of them back while it is not in the worktree: that would undo the decision.
+ */
+export function pathsDecisionsRemoved(worktree) {
+  const r = tryGit(worktree, [
+    'log',
+    '--no-renames',
+    '--diff-filter=D',
+    '--name-only',
+    `--format=%x01%(trailers:key=Replant-Item,valueonly,separator=%x2C)`,
+    'HEAD',
+  ])
+  const out = new Set()
+  if (!r.ok) return out
+  for (const block of r.out.split('\x01')) {
+    const [head, ...paths] = block.split('\n')
+    if (!head.trim()) continue
+    for (const p of paths) if (p.trim()) out.add(p.trim())
+  }
+  return out
+}

@@ -8,11 +8,13 @@ argument-hint: "[--to <version>]"
 
 > **This app's additions.** If `docs/app/skills/rf-upgrade.md` exists, read it before you start: it is the app's addition to this skill (its own warnings, limits and steps), never replaced by an upgrade. It may add steps and narrow the skill, never relax this skill's non-negotiables: reading the plan with the person before `--apply`, and a 0.x app replanting, never upgrading; where it tries to, this skill wins.
 
-The app has two kinds of kit code (`docs/CONCEPTS.md` §13). **Sealed packages**
-(`packages/kit-*`) are the kit's: an upgrade replaces them whole. The **scaffold** is the app's: an
-upgrade replaces a scaffold file only while the app has not changed it, and otherwise leaves it
-alone and writes the kit's diff beside a report. **Nothing is ever merged.** Your job: plan, read
-the report with the person, apply, and carry the diffs over by hand where they want them.
+The app has two kinds of kit code (`docs/CONCEPTS.md` §13). **Kit packages** (`packages/kit-*`):
+a file the app has not changed is replaced by the release's; one it edited is merged three ways
+with the release's change, and a conflict keeps the app's file and holds it in
+`.rocketflare.lock.json`. The **scaffold** is the app's: an upgrade replaces a scaffold file only
+while the app has not changed it, and otherwise leaves it alone and writes the kit's diff beside
+a report. **Scaffold is never merged.** Your job: plan, read the report with the person, apply,
+settle the held files, and carry the diffs over by hand where they want them.
 
 **Often you arrive here from the update check.** A `SessionStart` hook
 (`packages/kit-tools/bin/update-check.mjs`) tells Claude once per session that `kit.repo` has a
@@ -41,9 +43,6 @@ person all three before planning.
   release, which the app may still take.
 - **No `.rocketflare.lock.json`**: the app was not born from a 1.x release, and `kit:upgrade`
   refuses. Same answer as 0.x.
-- **A `patches` folder** (an app from before the ownership records were removed): its patched
-  files are already edits on disk, which the upgrade merges. Delete the folder in a commit of its
-  own; the upgrade drops the old `ownership` and `overrides` keys from `.rocketflare.json` itself.
 - **A dirty tree**: ask them to commit or stash first. The undo of an upgrade is git, so
   `kit:upgrade` refuses a dirty tree, even to plan.
 - **`kit:verify` lists edited or held files**: nothing to fix first. The upgrade merges each
@@ -175,8 +174,9 @@ kept, then scaffold diffs, then the rest. The sections that matter most:
 - **New files skipped**: they belong to an example or a feature the app removed, or to an example
   new in the release. Examples reach a fresh app only: never add one by hand unless asked.
 - **Dependencies**, **Database**, **Export changes** (public names the release added, removed or
-  changed: look for the removed and changed ones in the app's code), and **What a person must
-  do**: each release's porting-note steps, in order.
+  changed: look for the removed and changed ones in the app's code, and import their replacement
+  from a public subpath, `docs/KIT-API.md` §1, never an `internal/` or unlisted module), and
+  **What a person must do**: each release's porting-note steps, in order.
 
 If several releases are in range, ask whether to go all the way or one at a time. One at a time,
 each committed, is easier to review.
@@ -252,7 +252,9 @@ Never edit a migration the upgrade did not write, and never touch `apps/web/migr
 
 The upgrade is **done** when every item in `report.json` `items` is settled, every held file has a
 `reason`, and `pnpm gate` passes. The tool never runs the gate: run it now. A failing typecheck in
-a plugin the report listed as not fitting is that item: settle it as the person chose. A failing
+a plugin the report listed as not fitting is that item: settle it as the person chose. After a
+fix to an app-owned plugin package, run the command `pnpm plugin check` names, `pnpm plugin export
+packages/plugin-<id>`, and commit its `plugin.json` and `release.json` with the upgrade. A failing
 `roles-table.test.ts` means the release changed a default cell the app's matrix inherits: run
 `pnpm web roles:table`, read the diff of `docs/roles-table.md` with the person (`docs/ROLES.md`),
 and commit it with the upgrade.
@@ -271,11 +273,14 @@ pnpm plugin upgrade <id> --apply
 ```
 
 The vendored `example-feature` answers "upgrade it with `pnpm kit:upgrade`" and does nothing.
-Finish with `pnpm plugin check`, and read its `warn:` lines, not only its exit code.
+Finish with `pnpm plugin check`, and read its `warn:` lines, not only its exit code: each names
+its fix (`<id>:uses-undeclared` on an app-owned package is `pnpm plugin export
+packages/plugin-<id>`, then a commit).
 
 ## 7. Hand back
 
-End the turn with `AskUserQuestion`: **run it** (`pnpm dev`), **upgrade the plugins** (step 6),
+End the turn with `AskUserQuestion`: **run it** (`pnpm dev`: one process, the Worker inside Vite
+on `DEV_PORT`, default 3000), **upgrade the plugins** (step 6),
 **the next release** if more are in range, **review the diff** together, or **stop**.
 
 ## Rules

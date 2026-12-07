@@ -49,7 +49,7 @@ A unit's tool puts cards in a chat answer (`Tool.cards`), streamed as `CUSTOM <u
 
 ## How to apply
 
-- Take the kit's packages (sealed) and `apps/web/src/plugins/api/ui.ts`.
+- Take the kit's packages and `apps/web/src/plugins/api/ui.ts`.
 - `apps/web/src/ui/pages/chat/ChatPage.tsx` (scaffold): if the app changed it, add `cards={unitChatCardsFromToolCalls(message.toolCalls)}` to the persisted bubble and `cards={turn.cards}` to the streaming one, importing `unitChatCardsFromToolCalls` from `@rocketflare/kit-contracts/ai/chat`. Without it nothing breaks; units' cards just do not show.
 - A copy that parsed a tool's `TOOL_CALL_RESULT` in the browser to draw its own card: move the parsing into the tool's `cards`, register the component in `chatCards`, and delete the browser parser.
 

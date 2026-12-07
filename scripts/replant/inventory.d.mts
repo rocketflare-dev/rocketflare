@@ -78,7 +78,7 @@ export function createHomes(options: {
 
 export interface Comparison {
   identical: boolean
-  via: 'bytes' | 'translated' | 'formatted' | 'whitespace' | 'comments' | null
+  via: 'bytes' | 'translated' | 'formatted' | 'whitespace' | 'domain' | 'comments' | null
   binary?: boolean
   kitNormal?: string
   copyNormal?: string
@@ -98,6 +98,8 @@ export function comparePairs(
     translate: (rel: string, text: string) => string
     isBinary: (buf: Buffer) => boolean
     formatter: Formatter
+    /** Domains made one before comparing (`compareDomains`): the rename's swap is no edit. */
+    domains?: readonly string[]
   }
 ): Map<string, Comparison>
 
@@ -192,8 +194,8 @@ export interface Summary {
     guidance: number
     /** Edits to kit example plugins: items. */
     plugins: number
-    /** Edits to plugins with their own repository: kept, deferred to the plugin's upgrade. */
-    pluginsDeferred: number
+    /** Files edited or added in published plugins: items, re-made on each plugin's package. */
+    pluginsPublished: number
   }
   mechanicalShare: number
 }
@@ -257,6 +259,8 @@ export function takeInventory(options: InventoryOptions): Promise<Inventory>
 export class InventoryError extends Error {}
 export function testDisposition(rows: TestHomeRow | readonly TestHomeRow[] | null | undefined): string
 export function summarise(files: readonly InventoryFile[], tracked: number): Summary
+/** What to do about a published plugin whose files could not be compared with its release. */
+export function notComparedAdvice(id: string, reason: string | null): string
 export function renderReport(report: Inventory): string
 export function reportJson(report: Inventory): Inventory
 export function reportDir(options: {

@@ -39,10 +39,9 @@ import {
   renderSurfaceJson,
   SURFACE_JSON,
 } from '../src/plugins/plugin-surface.mjs'
+import { isEntry } from '../src/repository/repo-paths.mjs'
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
-const DOC_PATH = path.join(REPO_ROOT, 'docs/plugin-api.md')
-const JSON_PATH = path.join(REPO_ROOT, SURFACE_JSON)
 
 // ---- rendering ---------------------------------------------------------------------------------
 
@@ -89,7 +88,10 @@ ${rows.join('\n')}
 \`Subjects\`…) are \`@rocketflare/kit-contracts/registry/<module>\`. A merged value (the app's job
 types, flags or agents) is read from the context, \`ctx.contracts\`, and in a test from
 \`testContracts()\` (\`@rocketflare/kit-testkit/unit\`). The app's own \`@rocketflare/shared\` is the
-app's, never a plugin's: a plugin's contracts are its own \`contracts\` entry.
+app's. A published plugin never imports it (another app has none like it): its contracts are its
+own \`contracts\` entry. An app-owned plugin package may (\`"@rocketflare/shared": "workspace:*"\` in
+its \`package.json\`): the package-boundary lint allows it, so such a package is the app's and is
+not published as it stands.
 `
 }
 
@@ -132,17 +134,27 @@ function renderMarkdown(surface) {
 
 // ---- main --------------------------------------------------------------------------------------
 
+/**
+ * The two files this script writes, as `{ outputs: [[file, text]], count }` with each file
+ * absolute, under `root`. Nothing is written (`pnpm kit:regen` asks it in the kit repository).
+ */
+export function surfaceOutputs(root = REPO_ROOT) {
+  const surface = readDeclaredSurface(root)
+  return {
+    outputs: [
+      [path.join(root, 'docs/plugin-api.md'), renderMarkdown(surface)],
+      [path.join(root, SURFACE_JSON), renderSurfaceJson(surface)],
+    ],
+    count: surface.members.length,
+  }
+}
+
 function main(argv) {
   const check = argv.includes('--check')
-  const surface = readDeclaredSurface(REPO_ROOT)
-  const outputs = [
-    [DOC_PATH, renderMarkdown(surface)],
-    [JSON_PATH, renderSurfaceJson(surface)],
-  ]
+  const { outputs, count } = surfaceOutputs()
   const stale = outputs.filter(
     ([file, text]) => !existsSync(file) || readFileSync(file, 'utf8') !== text
   )
-  const count = surface.members.length
   const names = stale.map(([file]) => path.relative(REPO_ROOT, file)).join(' and ')
 
   if (check) {
@@ -162,9 +174,11 @@ function main(argv) {
   return 0
 }
 
-try {
-  process.exitCode = main(process.argv.slice(2))
-} catch (error) {
-  console.error(`✖ ${error.message}`)
-  process.exitCode = error.exitCode ?? 1
+if (isEntry(import.meta.url)) {
+  try {
+    process.exitCode = main(process.argv.slice(2))
+  } catch (error) {
+    console.error(`✖ ${error.message}`)
+    process.exitCode = error.exitCode ?? 1
+  }
 }

@@ -15,7 +15,7 @@ manual: false
 
 ## How to apply
 
-- Take `packages/kit-cli` (the sealed package carries the change).
+- Take `packages/kit-cli` (the package carries the change).
 - Code that calls `startCallbackServer(…).close()` itself should `await` it.
 
 ## Conflicts to expect

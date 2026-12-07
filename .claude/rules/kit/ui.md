@@ -13,8 +13,9 @@ Static Assets (SPA fallback). Dev: one Vite on :3000 runs the Worker inside it
 (`@cloudflare/vite-plugin`), so `/api`, `/auth`, `/ws` and each plugin's `apiPrefixes` answer on the
 same port; each installed plugin's aliases come from its manifest's `dev` block
 (`packages/kit-tools/src/plugins/plugin-dev.mjs`); `DEV_PORT` / `DEV_ALLOWED_HOSTS`
-(`packages/kit-tools/src/setup/dev-ports.mjs`). Map,
-providers, identity flow: `apps/web/src/ui/CLAUDE.md`.
+(`packages/kit-tools/src/setup/dev-ports.mjs`). A headless smoke check of the running app works with
+Playwright on the installed Chrome (`chromium.launch({ channel: 'chrome' })`, a fresh profile; not
+a dependency of the app: install it in a scratch directory outside the repository). Map, providers, identity flow: `apps/web/src/ui/CLAUDE.md`.
 
 ## Design tokens, not raw colours
 
@@ -40,7 +41,8 @@ providers, identity flow: `apps/web/src/ui/CLAUDE.md`.
   The two names are fixed in every app (the rename keeps them); `THEMES` is the list, and a new
   theme name or a file naming one fails `tests/config/theme-names.test.ts`
 - Tailwind scanning is scoped (`source(none)` + explicit `@source` lines in `index.css`, including
-  `../plugins/**/ui/**` and `../*/ui/**` for every app domain, without which a plugin or domain page
+  `../plugins/**/ui/**`, `../../../../packages/plugin-*/src/ui/**` for every plugin package's UI half
+  and `../*/ui/**` for every app domain, without which a plugin or domain page
   renders unstyled; the kit's stylesheet scans the kit's own folders itself, relative to
   `kit.css`, and `tests/config/ui-sources.test.ts` holds both); unscoped, v4 scans the whole
   repo and DaisyUI emits a component per stray class-like word. Never `@source` node_modules without

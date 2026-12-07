@@ -60,7 +60,7 @@ export function toRepoPath(roots, filePath) {
 }
 
 /**
- * `{ tier, rule }` for a path. Generated first, then sealed, then open (which includes every path
+ * `{ tier, rule }` for a path. Generated first, then package, then open (which includes every path
  * of an `example` surface in the manifest), then steer; anything else is the app's own and open.
  */
 export function classifyGuardPath(rel, manifest = null, rules = GUARD_RULES) {
@@ -68,7 +68,7 @@ export function classifyGuardPath(rel, manifest = null, rules = GUARD_RULES) {
     for (const rule of rules.filter(r => r.tier === tier)) {
       if (matchesAny(rel, rule.paths)) return { tier, rule }
     }
-    if (tier === 'sealed') {
+    if (tier === 'package') {
       const example = (manifest?.surfaces ?? []).find(
         s => s.kind === 'example' && matchesAny(rel, s.paths ?? [])
       )
@@ -78,9 +78,9 @@ export function classifyGuardPath(rel, manifest = null, rules = GUARD_RULES) {
   return { tier: 'open', rule: null }
 }
 
-// ------------------------------------------------------------------ sealed packages
+// ------------------------------------------------------------------ package files
 
-/** `{ id, file }` for a path inside a sealed package folder (`packages/<id>/<file>`), else null. */
+/** `{ id, file }` for a path inside a kit or plugin package folder (`packages/<id>/<file>`), else null. */
 export function sealedPieceOf(rel) {
   return typeof rel === 'string' ? sealedPackageOf(rel) : null
 }
@@ -95,7 +95,7 @@ function openPackage(id, appOwned) {
 
 const NO_APP_PLUGINS = () => false
 
-/** The seam advice for a path inside a sealed package: the first `SEAM_ADVICE` entry it matches. */
+/** The seam advice for a path inside a package: the first `SEAM_ADVICE` entry it matches. */
 export function seamAdviceFor(rel, advice = SEAM_ADVICE) {
   return advice.find(a => matchesAny(rel, a.paths)) ?? null
 }
@@ -273,7 +273,7 @@ export function preToolDecision({
   if (tier === 'generated')
     return { decision: { kind: 'deny', reason: generatedReason(rule, rel) }, state: next }
   const repo = manifest?.kit?.repo ?? null
-  if (tier === 'sealed') {
+  if (tier === 'package') {
     const piece = sealedPieceOf(rel)
     if (piece && openPackage(piece.id, appOwned)) return { decision: null, state: next }
     if (next.steered.includes(rel)) return { decision: null, state: next }
@@ -314,7 +314,7 @@ export function coreStopProblems(changes, manifest, appOwned = NO_APP_PLUGINS) {
     if (status === '!!') continue
     const piece = sealedPieceOf(path)
     if (!piece || openPackage(piece.id, appOwned)) continue
-    if (classifyGuardPath(path, manifest).tier !== 'sealed') continue
+    if (classifyGuardPath(path, manifest).tier !== 'package') continue
     edited.push(path)
   }
   let notice = null

@@ -17,7 +17,7 @@ manual: false
 
 ## Conflicts to expect
 
-- None: the change is inside the sealed kit-tools package.
+- None: the change is inside the kit-tools package.
 
 ## Verify
 

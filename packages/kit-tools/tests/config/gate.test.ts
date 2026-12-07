@@ -70,6 +70,7 @@ describe('pnpm gate', () => {
     const tiers = {
       repository: 'app' as const,
       packages: ['kit-ai', 'kit-mcp'],
+      own: [],
       forced: ['kit-mcp'],
       collected: ['kit-mcp'],
       skipped: ['kit-ai'],

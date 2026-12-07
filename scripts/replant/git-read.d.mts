@@ -40,3 +40,6 @@ export function workingStatus(dir: string): WorkingStatus
 export function releaseTags(dir: string): string[]
 export function compareVersions(a: string, b: string): -1 | 0 | 1
 export function readSpecs(dir: string, specs: readonly string[]): Map<string, Buffer>
+
+/** Every path a commit naming a replant item deleted on the worktree's branch (a move: its old path). */
+export function pathsDecisionsRemoved(worktree: string): Set<string>

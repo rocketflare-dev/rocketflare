@@ -277,6 +277,9 @@ export type AgentRunRequester = z.infer<typeof agentRunRequesterSchema>
 /** The longest subject id accepted: an app keys its records as it likes (a uuid, a slug, a path). */
 export const RUN_SUBJECT_ID_MAX = 200
 
+/** The longest `concurrencyKey` a caller may send: room for a subject type, `:` and its id. */
+const RUN_CONCURRENCY_KEY_MAX = 300
+
 /**
  * A subject's `type`: a unit's entity name, `<unit id>:<name>` (`example-sales:leads`) — the rule a
  * unit's query-key roots and `entity.changed` nudges share (`./realtime.ts`). Name it after the
@@ -726,6 +729,11 @@ export function buildAgentContracts<const U extends readonly ContractUnit[]>(uni
     input: z.unknown(),
     /** The record the run is about; stored on the run, never checked against the record. */
     subject: runSubjectSchema.optional(),
+    /**
+     * The slot the run holds: one active run per key (`${type}:${id}` for one per record). An
+     * exclusive agent becomes exclusive per key; without one it keeps its one slot per tenant.
+     */
+    concurrencyKey: z.string().trim().min(1).max(RUN_CONCURRENCY_KEY_MAX).optional(),
   })
 
   const bindableAgentSchema = z.object({

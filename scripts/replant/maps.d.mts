@@ -49,6 +49,8 @@ export interface Maps {
   paths: Record<string, PathRecord>
   /** Old file → name → its record. */
   symbols: Record<string, Record<string, SymbolRecord>>
+  /** Every name a 1.0 public entry exports → its entries, the one to import first. */
+  exportedBy?: Record<string, string[]>
   /** Tokens 1.0's packages write as `rocketflare.<token>`. */
   namespace: string[]
   problems: { file: string; error: string }[]
@@ -81,6 +83,15 @@ export function createTargetSpecs(options: {
   aliases: [string, string][]
 }): Map<string, { spec: string; tier: string; package: string; all: string[] }>
 export function stubSource(file: string, text: string): string | null
+export interface EntryChoice {
+  spec: string
+  package?: string
+  file?: string
+}
+export function chooseEntry(
+  list: readonly EntryChoice[],
+  options?: { direct?: string | null; declFile?: string; appFacing?: ReadonlySet<string> }
+): { chosen: EntryChoice; others: string[] }
 export function mapsCachePath(kitDir: string, pin: string, target: string): string
 export function loadMaps(options: {
   kitDir?: string

@@ -82,6 +82,7 @@ import {
   splitRef,
   stringConstants,
   tableClashes,
+  toolEgressOutcome,
   toolProblems,
   undeclaredManifestEvents,
   uploadBodyProblems,
@@ -92,6 +93,7 @@ import {
   applyPackagePlan,
   copyPackageRelease,
   exitOf,
+  exportCommand,
   exportPackage,
   fetchPackageRelease,
   heldReleaseEntry,
@@ -112,6 +114,7 @@ import {
   readPackageRelease,
   renderPackagePlan,
   surfaceVersionEdits,
+  undeclaredUsesLine,
   unsupportedManifestProblems,
   writeDiffs,
 } from '../src/plugins/package/plugin-package.mjs'
@@ -558,24 +561,20 @@ function cmdAdd(args, host) {
 }
 
 /**
- * The egress value check's report: `apps/web/scripts/tool-egress.ts` calls every unit's
- * `tools(ctx)` with a stub context under tsx and prints one JSON document. `null` when it cannot
- * run here (no script, no tsx, a crash) — the caller then reads every plugin statically.
+ * The egress value check's outcome: `apps/web/scripts/tool-egress.ts` calls every unit's
+ * `tools(ctx)` with a stub context under tsx and prints one JSON document. `{ report, reason }`:
+ * `report` null when it cannot run here (no script, no tsx, a crash), with `reason` why — the
+ * caller then reads every plugin statically and prints the reason.
  */
 function readToolEgressReport() {
-  if (!existsSync(abs('apps/web/scripts/tool-egress.ts'))) return null
-  const r = spawnSync('pnpm', ['--dir', 'apps/web', 'exec', 'tsx', 'scripts/tool-egress.ts'], {
-    cwd: REPO_ROOT,
-    stdio: ['ignore', 'pipe', 'pipe'],
-    encoding: 'utf8',
-  })
-  if (r.error || r.status !== 0) return null
-  try {
-    const report = JSON.parse(r.stdout)
-    return Array.isArray(report?.tools) && Array.isArray(report?.unreadable) ? report : null
-  } catch {
-    return null
-  }
+  if (!existsSync(abs('apps/web/scripts/tool-egress.ts'))) return toolEgressOutcome(null)
+  return toolEgressOutcome(
+    spawnSync('pnpm', ['--dir', 'apps/web', 'exec', 'tsx', 'scripts/tool-egress.ts'], {
+      cwd: REPO_ROOT,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      encoding: 'utf8',
+    })
+  )
 }
 
 /**
@@ -1034,10 +1033,10 @@ function cmdCheck(args, host) {
   // back, and reads every `defineTool` call for what it could not show. A tool with no answer is a
   // FAILURE (`egress` is required; the runtime refuses it too): `<id>:egress:<tool>`.
   if (host.plugins.length > 0) {
-    const report = readToolEgressReport()
+    const { report, reason } = readToolEgressReport()
     if (!report) {
       notes.push(
-        "the egress value check could not run (`pnpm --dir apps/web exec tsx scripts/tool-egress.ts`), so every plugin's tools were read statically"
+        `the egress value check could not run (\`pnpm --dir apps/web exec tsx scripts/tool-egress.ts\`: ${reason}), so every plugin's tools were read statically`
       )
     } else {
       for (const u of report.unreadable) {
@@ -1384,10 +1383,6 @@ function withActualUses(pj, dir, id) {
   return { pj: { ...pj, uses }, undeclared }
 }
 
-/** The warning `add`, `upgrade` and `check` give for imports a plugin's `uses` leaves out. */
-const undeclaredLine = (id, undeclared) =>
-  `${id} imports ${undeclared.length} kit member(s) its plugin.json \`uses\` does not declare (${undeclared.slice(0, 5).join(', ')}${undeclared.length > 5 ? ', …' : ''}): they are compared by name; its author re-runs \`pnpm plugin export\``
-
 /** `plugin add` for a source that is a plugin package. */
 function cmdAddPackage(args, host, source) {
   const pluginJson = JSON.parse(source.read(PACKAGE_PLUGIN_MANIFEST).toString('utf8'))
@@ -1472,7 +1467,7 @@ function cmdAddPackage(args, host, source) {
       ? null
       : withActualUses(pj, path.join(dir, packageDirOf(id)), id)
   const api = appOwned || !got.release.manifest ? null : kitFit(actual.pj, host)
-  if (api && actual.undeclared.length > 0) api.warn.push(undeclaredLine(id, actual.undeclared))
+  if (api && actual.undeclared.length > 0) api.warn.push(undeclaredUsesLine(id, actual.undeclared))
   const work = got.work ?? pluginWorkDir(REPO_ROOT, id, 'refused')
   const plan = planPackageAdd({
     root: REPO_ROOT,
@@ -1555,7 +1550,7 @@ function cmdUpgradePackage(args, host, surface) {
       )
     : null
   const api = target.release.manifest ? kitFit(actual.pj, host) : null
-  if (api && actual.undeclared.length > 0) api.warn.push(undeclaredLine(id, actual.undeclared))
+  if (api && actual.undeclared.length > 0) api.warn.push(undeclaredUsesLine(id, actual.undeclared))
   const work = target.work ?? pluginWorkDir(REPO_ROOT, id, 'refused')
   const plan = planPackageUpgrade({
     root: REPO_ROOT,
@@ -1635,7 +1630,7 @@ function cmdExportPackage(dir, args) {
       return 0
     }
     warn(
-      `error: ${where}: ${result.changed.join(' and ')} would change — run \`pnpm plugin export ${where}\` and commit`
+      `error: ${where}: ${result.changed.join(' and ')} would change — run \`${exportCommand(REPO_ROOT, dir)}\` and commit`
     )
     return 1
   }
@@ -1779,8 +1774,8 @@ function checkPackagePlugin(s, anchor, add, host, { typecheck = true } = {}) {
   if (actual.undeclared.length > 0)
     add('warn', `${id}:uses-undeclared`, {
       file: s.anchor,
-      problem: undeclaredLine(id, actual.undeclared),
-      fix: 'the plugin’s next release re-exports its manifest',
+      problem: undeclaredUsesLine(id, actual.undeclared),
+      fix: `run \`pnpm plugin export ${packageDirOf(id)}\` and commit (an app-owned plugin); a published plugin’s next release does it`,
     })
   const kit = readKitNames(REPO_ROOT)
   for (const f of missingKitNames(actual.pj.uses, kit)) {

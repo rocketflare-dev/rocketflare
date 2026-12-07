@@ -33,7 +33,8 @@
  * under `plugins` (`pluginLockRow`), apart from the kit's `packages` half, which an upgrade rebuilds
  * from the kit's manifest alone. A plugin folder the kit's manifest lists (the vendored example) is
  * the kit's. A plugin folder with neither a manifest nor a lock row is the app's own plugin:
- * unsealed, never verified (`classifyPluginFolders`).
+ * unsealed, never verified (`classifyPluginFolders`); so is one with a manifest and no lock row
+ * that `.rocketflare.json` records as the app's own (`plugin convert` writes the manifest).
  *
  * **Formats.** Both files carry `format` (an integer, 1 today). A reader accepts any key it does not
  * know; a change that alters the meaning of an existing key raises `format`, and an older reader
@@ -126,7 +127,7 @@ export function isScaffoldPath(rel) {
 }
 
 const MANIFEST_PURPOSE =
-  'The sealed packages as this kit release shipped them: read by `pnpm kit:verify`, replaced whole by an upgrade. Generated: never edit it.'
+  'The kit packages as this kit release shipped them: read by `pnpm kit:verify`, and by `kit:upgrade`, which merges a file the app edited. Generated: never edit it.'
 const LOCK_PURPOSE =
   'This app as it was born or last upgraded: the release manifest it verifies against, its packages as shipped, its scaffold files as born, and the package files an upgrade held. Written by the rename, `kit:upgrade` and `pnpm plugin`: never edit it.'
 
@@ -865,6 +866,34 @@ export function classifyPluginFolders(root, options = {}) {
     )
     return installed
   }
+  /**
+   * The ids `.rocketflare.json` records as the app's own (`appOwned`, or a source in this
+   * repository, `repo: '.'`): `plugin convert` writes such a package a `release.json` so its
+   * author can publish it, and the manifest alone does not make it installed from a release.
+   */
+  let recordedOwn = null
+  const recordedOwnIds = () => {
+    const kitManifest = readKitManifest(root)
+    recordedOwn ??= new Set(
+      (isKitRepository(kitManifest) ? [] : (kitManifest?.surfaces ?? []))
+        .filter(
+          s =>
+            typeof s?.package === 'string' &&
+            s.package !== '' &&
+            (s.appOwned === true || s.source?.repo === '.') &&
+            typeof s.id === 'string'
+        )
+        .map(s => pluginPackageId(s.id))
+    )
+    return recordedOwn
+  }
+  const lockRow = id => {
+    if (lock === undefined) {
+      const read = readLock(root)
+      lock = 'error' in read ? null : read.lock
+    }
+    return lockPluginRow(lock, id)
+  }
   for (const id of sealedPackageFolders(root)) {
     if (packageKindOf(id) !== 'plugin') continue
     if (kitIds.includes(id)) {
@@ -875,13 +904,10 @@ export function classifyPluginFolders(root, options = {}) {
     try {
       own = lstatSync(path.join(root, PACKAGES_DIR, id, PLUGIN_RELEASE_FILE)) != null
     } catch {}
-    if (!own) {
-      if (lock === undefined) {
-        const read = readLock(root)
-        lock = 'error' in read ? null : read.lock
-      }
-      own = lockPluginRow(lock, id) != null
-    }
+    // A manifest with no lock row, on a package the record says is the app's own, is a converted
+    // plugin's: the app's, not installed.
+    if (own && recordedOwnIds().has(id) && lockRow(id) == null) own = false
+    else if (!own) own = lockRow(id) != null
     // The surface record is the third witness: deleting the manifest and the lock row of a plugin
     // installed from a release does not make it the app's own while `.rocketflare.json` says so.
     if (!own) own = installedIds().has(id)

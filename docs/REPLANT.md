@@ -26,8 +26,8 @@ is written: every tracked file is classed as identical to the kit, the app's own
 mechanical carry, or an edit to kit code. Only the edits (and the changed kit tests and guidance)
 are worked by hand, one item each. A kit file whose changed lines are all comments counts as
 identical; an own file at a path an earlier kit release had (left by an old upgrade) is still
-carried, but counted apart and offered for dropping; edits to a published plugin are counted apart
-too, since they wait for that plugin's next upgrade.
+carried, but counted apart and offered for dropping; each file the app edited or added in a
+published plugin is an item too, re-made on that plugin's package.
 
 | The app edited | Items | What to expect |
 | --- | --- | --- |
@@ -75,16 +75,22 @@ the rollback brought back a working 0.51.4.
    (unchanged kit tests dropped, changed ones by their 1.0 home, its own carried); the imports of
    its own code rewritten onto 1.0's modules (an own file in a kit folder 1.0 emptied, or kept
    fewer than one in ten of the files of, moves under `apps/web/src/<slug>/` or its one domain);
-   its installed plugins carried, one commit each. The guidance step writes the plugins' own
-   guidance first, as the app had it; the plugins step gives it the kit's names back.
-6. **The item loop** (`next`, then `done`): one item at a time, in a fixed order: what the carries
+   its installed plugins carried as packages, one commit each (below). The guidance step writes the
+   plugins' own guidance first, as the app had it; the plugins step gives it the kit's names back.
+6. **The item loop** (`next`, then `done`): the items in a fixed order, a kind at a time
+   (`next --kind <kind> --all` lists them one row each; `done --batch` closes many, a commit each,
+   after one Biome run and one run of the kit tests they touch). `next` first closes, in one
+   commit it prints, what the item and the worktree decide alone: a dependency range the app moved
+   within its major while 1.0 kept its own, an import whose file is gone or no longer holds it, the
+   `.dev.vars` of an app that has none; the report lists them. The order: what the carries
    left, the files at a former kit path to drop, the database (last instead when an item edits a kit table: until then kit tests that
    read a 1.0 column fail on the carried 0.x schema), the imports with the edits they depend on,
    scaffold edits (with a three-way proposal), edits to kit package code, tests, guidance, the
    app's later commits. An edit to kit package code goes down a ladder, and stops at the first rung that
    holds: **obsolete** (1.0 does it),
    **seam** (1.0 has a place for it), **move** (it only added the app's own code), **edit** (a direct
-   edit to the package file, which every later upgrade merges). `done` commits an item only once Biome and the kit tests its change
+   edit to the package file, which every later upgrade merges). Such judgement items are worked one at
+   a time, or a few together with a note each. `done` commits an item only once Biome and the kit tests its change
    touches pass (the tests of a package the item edits, the roles suites for a role cell, the route
    conformance suite for a scaffold route), and keeps the units' `public-functions.json`
    current. A kit edit the app recorded in `localEdits` is one item, with the recorded reason.
@@ -140,12 +146,29 @@ app's own `db:migrate`.
 
 ## Plugins
 
-`plugins <worktree> --plugin-source <clone>` carries each plugin installed in the 0.x app, one
-commit each, after the rewrite: a published plugin as its release's tree in 1.0's shape, so its
-next `plugin upgrade` sees no edit; one the app edited keeps the edit, recorded for that upgrade;
-an app-owned plugin as the app's own code, its imports rewritten. Give the same clones to
-`inventory`, one per plugin repository (each clone's `origin` the repository's URL): without one,
-a plugin's files are not compared and an edit the app made to them is missed.
+1.0 has one plugin shape, the package (`packages/plugin-<id>/` on `@rocketflare/kit-sdk`), so
+every 0.x plugin, copied into the tree, leaves the replant as a package. `plugins <worktree>
+--plugin-source <clone>` carries each one after the rewrite, one commit each, with 1.0's own
+plugin command:
+
+- **A published plugin** becomes its package release: the newest one whose `kit` range admits
+  1.0, installed by `pnpm plugin add` from the clone. Each file the app edited or added is an item
+  with its diff and its home in the package; the agent re-makes it there as a direct edit, which
+  `pnpm plugin upgrade` merges from then on (no record), or in the scaffold the add laid out,
+  which is the app's.
+- **A published plugin the app clearly diverged from** (most of it rewritten) becomes the app's
+  own plugin instead: `--own <id>` carries its tree as the app had it and converts it. The plan
+  prints, for each, how much the app changed; the agent judges, says why, and the choice is
+  recorded on the plugin's item, in its commit and in the replant report. Its repository's
+  releases no longer reach it; a later `pnpm plugin export` can publish it.
+- **The app's own plugin** is carried as the app wrote it, its imports rewritten, then converted
+  by `pnpm plugin convert`; what convert cannot settle is an item each.
+- **The kit's reference plugin** is 1.0's package already; the app's edits to it are items.
+
+A published plugin with no package release for 1.0 (or no clone given) is not carried: an item
+names both ways out, the clone or `--own`. Give the same clones to `inventory`, one per plugin
+repository (each clone's `origin` the repository's URL): without one, a plugin's files are not
+compared and an edit the app made to them is missed.
 
 ## Which apps can replant
 
@@ -168,8 +191,8 @@ Said plainly, so nobody relies on it:
   not on Neon itself, where the migration owner is not a superuser; never on a copy of real
   production data, and never in `enforce` mode under load.
 - **An app in `TENANT_SCOPE_MODE=enforce`**: both rehearsals ran in `off`.
-- **A plugin release newer than the copy's**, or a published plugin the app edited and later
-  upgrades: the carried edit is recorded for that upgrade, which no rehearsal has run.
+- **A published plugin carried as its package with the app's edits re-made**, then upgraded by
+  `pnpm plugin upgrade`: proved by fixtures and a scratch copy, not by a rehearsal of a real app.
 - **The staging deploy** of a replanted app, and its deploy workflow's migrate.
 - **The app's other checkouts and CI after the hand-over**: the rehearsals checked the app's own
   checkout only (it needs `pnpm install`, and its pre-replant test database dropped by name).

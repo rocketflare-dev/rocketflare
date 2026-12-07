@@ -107,10 +107,6 @@ const CLAUDE_SETTINGS = '.claude/settings.json'
 /** The files whose package-test entries the test tiers rewrite. */
 const TIERS_FILES = Object.freeze([...TYPECHECK_PROGRAMS.map(p => p.config), BIOME_CONFIG])
 
-/**
- * The `.rocketflare.json` keys that are the app's own: an upgrade never takes the release's value.
- * `kit` is the app's too, except `version` and `commit`, which the upgrade sets.
- */
 /** Keys the rename drops from a copy: only the kit's own checks read them. */
 const KIT_ONLY_KEYS = Object.freeze(['retiredSurfaces'])
 /**
@@ -119,6 +115,10 @@ const KIT_ONLY_KEYS = Object.freeze(['retiredSurfaces'])
  * the upgrade merges it), and two lists only the 0.x upgrader read.
  */
 export const RETIRED_KEYS = Object.freeze(['ownership', 'overrides', 'neverPort', 'manual'])
+/**
+ * The `.rocketflare.json` keys that are the app's own: an upgrade never takes the release's value.
+ * `kit` is the app's too, except `version` and `commit`, which the upgrade sets.
+ */
 const APP_KEYS = Object.freeze([
   'format',
   'app',

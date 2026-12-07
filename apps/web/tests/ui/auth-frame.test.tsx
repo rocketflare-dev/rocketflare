@@ -7,6 +7,8 @@
 
 import type { AuthCardProps } from '@rocketflare/kit-ui/components/identity/AuthCard'
 import { KitAuthFrame } from '@rocketflare/kit-ui/components/identity/AuthCard'
+import ThemeToggle from '@rocketflare/kit-ui/components/shell/ThemeToggle'
+import { useAppInfo } from '@rocketflare/kit-ui/hooks/useAppInfo'
 import type { KitBrand } from '@rocketflare/kit-ui/kit-ui'
 import { screen, waitFor, within } from '@testing-library/react'
 import { testKitUi } from '@testkit/integration'
@@ -145,6 +147,25 @@ describe('brand.AuthFrame', () => {
     renderPage(PAGES[0] as (typeof PAGES)[number], { ...BASE, AuthFrame: Wrapped })
     const wrapper = await screen.findByTestId('wrapper')
     await waitFor(() => expect(within(wrapper).getByText('Harbour Ops')).toBeInTheDocument())
+  })
+
+  it('may rebuild the kit header from public entries: the name and the theme switch', async () => {
+    const OwnHeader = ({ children }: AuthCardProps) => {
+      const { name } = useAppInfo()
+      return (
+        <section data-testid="own-header">
+          <header>
+            <span>{name}</span>
+            <ThemeToggle />
+          </header>
+          {children}
+        </section>
+      )
+    }
+    renderPage(PAGES[7] as (typeof PAGES)[number], { ...BASE, AuthFrame: OwnHeader })
+    const frame = await screen.findByTestId('own-header')
+    await waitFor(() => expect(within(frame).getByText('Harbour Ops')).toBeInTheDocument())
+    expect(within(frame).getByRole('button', { name: THEME_TOGGLE })).toBeInTheDocument()
   })
 })
 

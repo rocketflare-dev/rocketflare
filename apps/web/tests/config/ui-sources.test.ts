@@ -34,13 +34,21 @@ function walk(abs: string): string[] {
   })
 }
 
-/** Every `src/<x>/ui/` and `src/plugins/<id>/ui/` folder on disk, apps/web-relative. */
+/**
+ * Every `src/<x>/ui/` and `src/plugins/<id>/ui/` folder on disk, and every plugin package's
+ * `packages/plugin-<id>/src/ui/` (its engine's UI half, published or the app's own), apps/web-relative.
+ */
 function uiFolders(): string[] {
   const top = readdirSync(SRC).filter(name => name !== 'ui' && isDir(path.join(SRC, name, 'ui')))
   const plugins = readdirSync(path.join(SRC, 'plugins')).filter(name =>
     isDir(path.join(SRC, 'plugins', name, 'ui'))
   )
-  return [...top.map(n => `src/${n}/ui`), ...plugins.map(n => `src/plugins/${n}/ui`)]
+  const REPO = path.resolve(WEB, '../..')
+  const packages = listPackages(REPO, { kinds: ['plugin'] })
+    .map(p => path.join(REPO, p.dir, 'src/ui'))
+    .filter(isDir)
+    .map(rel)
+  return [...top.map(n => `src/${n}/ui`), ...plugins.map(n => `src/plugins/${n}/ui`), ...packages]
 }
 
 const rel = (abs: string) => path.relative(WEB, abs).split(path.sep).join('/')
@@ -63,6 +71,13 @@ const NEW_DOMAIN_UI = [
   'src/brand-new-domain/ui/pages/NewPage.tsx',
   'src/brand-new-domain/ui/components/deep/Card.tsx',
 ]
+// A plugin package's UI half lives outside apps/web; the app's stylesheet scans it, because a
+// plugin package ships no stylesheet of its own (a class used only there would be missing).
+const NEW_PLUGIN_PACKAGE_UI = [
+  '../../packages/plugin-brand-new/src/ui/index.ts',
+  '../../packages/plugin-brand-new/src/ui/components/Board.tsx',
+  '../../packages/plugin-brand-new/src/ui/pages/deep/Panel.tsx',
+]
 const SERVER_SIDE = [
   'src/brand-new-domain/index.ts',
   'src/brand-new-domain/server/routes.ts',
@@ -72,6 +87,11 @@ const SERVER_SIDE = [
   'src/worker.ts',
   'node_modules/daisyui/index.js',
   'src/plugins/example-feature/server/index.ts',
+  '../../packages/plugin-brand-new/src/server.ts',
+  '../../packages/plugin-brand-new/src/services/thing.ts',
+  '../../packages/plugin-brand-new/scaffold/ui/pages/Copy.tsx',
+  '../../packages/plugin-brand-new/node_modules/dep/index.js',
+  '../../packages/plugin-brand-new/tests/ui/Board.test.tsx',
 ]
 
 describe('Tailwind scans every UI folder outside src/ui', () => {
@@ -98,6 +118,10 @@ describe('Tailwind scans every UI folder outside src/ui', () => {
 
   it('scans a domain added later, with no edit to index.css', () => {
     for (const f of NEW_DOMAIN_UI) expect(scanned(f), f).toBe(true)
+  })
+
+  it("scans a plugin package's UI, installed or added later, with no edit to index.css", () => {
+    for (const f of NEW_PLUGIN_PACKAGE_UI) expect(scanned(f), f).toBe(true)
   })
 
   it('never scans server code, schema or node_modules', () => {

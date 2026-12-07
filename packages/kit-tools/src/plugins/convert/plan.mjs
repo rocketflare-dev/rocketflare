@@ -41,6 +41,7 @@ import {
   usesOfSources,
 } from '../internal/surface.mjs'
 import { planAssembly } from './assembly.mjs'
+import { pathMoves, repointPaths } from './places.mjs'
 import {
   DEFAULT_SCOPE,
   deriveDependencies,
@@ -158,6 +159,7 @@ function createHostResolver(root) {
   const parsed = new Map()
   const reader = createExportReader({ repoRoot: root, resolve: resolveSpecifier })
   let index = null
+  let byName = null
 
   function parse(file) {
     if (parsed.has(file)) return parsed.get(file)
@@ -213,6 +215,7 @@ function createHostResolver(root) {
   function declarationIndex() {
     if (index) return index
     index = new Map()
+    byName = new Map()
     for (const entry of DECLARED_PACKAGE_ENTRIES) {
       const pkg = packageOfPath(entry)
       if (!pkg) continue
@@ -230,6 +233,8 @@ function createHostResolver(root) {
         }
         const spec = sub === '.' ? json.name : `${json.name}/${sub.slice(2)}`
         for (const n of names) {
+          if (!byName.has(n.name)) byName.set(n.name, [])
+          byName.get(n.name).push(spec)
           if (n.kind === 'external') continue
           const key = `${n.file}#${n.name}`
           if (!index.has(key)) index.set(key, [])
@@ -249,7 +254,11 @@ function createHostResolver(root) {
       return null
     }
     if (!decl || decl.kind === 'external') return null
-    const specs = declarationIndex().get(`${decl.file}#${name}`) ?? []
+    let specs = declarationIndex().get(`${decl.file}#${name}`) ?? []
+    // The SDK often names a kit type again under its own declaration (`export type
+    // AgentToolContext = CoreAgentToolContext` in `kit-sdk/ai`): the same name from a kit-sdk entry
+    // is that name's public home.
+    if (specs.length === 0) specs = (byName.get(name) ?? []).filter(s => s.includes('/kit-sdk'))
     const best = specs.find(s => s.includes('/kit-sdk')) ?? specs[0]
     return best ? { spec: best, name } : null
   }
@@ -338,6 +347,78 @@ function convertedPeerEntry(root, modulePath, selfId) {
   const json = readJsonAt(root, `packages/plugin-${other}/package.json`)
   if (typeof json?.name !== 'string' || !json.exports?.[`./${sub}`]) return null
   return { packageName: json.name, spec: `${json.name}/${sub}` }
+}
+
+/** The `pgTable(…)` names the code files under `dir` export. */
+function tablesUnder(root, dir) {
+  const tables = new Set()
+  for (const file of walk(root, dir)) {
+    if (!CODE.test(file) || /(^|\/)tests?\//.test(file.slice(dir.length))) continue
+    const text = fs.readFileSync(path.join(root, file), 'utf8')
+    for (const m of text.matchAll(/export\s+const\s+([A-Za-z_$][\w$]*)\s*=\s*pgTable\b/g))
+      tables.add(m[1])
+  }
+  return tables
+}
+
+/**
+ * Every other plugin of the checkout whose tables a plugin may read (other than `selfId`):
+ * `{ id, packageName, tables, hasSchema, hasContracts }`. A plugin already converted is read from
+ * its package (`./schema`, `./contracts`); one still in tree form (a replant converts its plugins
+ * one at a time, a reader often before the plugin it reads) from its 0.x tree, `db/schema/` and
+ * its shared contracts, under the package name its own convert will give it. `tables` are the
+ * names its schema exports as `pgTable(…)` — what a plugin reading that plugin's rows names.
+ */
+function peerPlugins(root, selfId, scope) {
+  const out = new Map()
+  const dir = path.join(root, 'packages')
+  for (const name of fs.existsSync(dir) ? fs.readdirSync(dir).sort() : []) {
+    const peer = /^plugin-([a-z][a-z0-9-]*)$/.exec(name)?.[1]
+    if (!peer || peer === selfId) continue
+    const json = readJsonAt(root, `packages/${name}/package.json`)
+    if (typeof json?.name !== 'string') continue
+    const hasSchema = Boolean(json.exports?.['./schema'])
+    out.set(peer, {
+      id: peer,
+      packageName: json.name,
+      tables: hasSchema ? [...tablesUnder(root, `packages/${name}/src/schema/`)].sort() : [],
+      hasSchema,
+      hasContracts: Boolean(json.exports?.['./contracts']),
+    })
+  }
+  const webPlugins = path.join(root, 'apps/web/src/plugins')
+  for (const peer of fs.existsSync(webPlugins) ? fs.readdirSync(webPlugins).sort() : []) {
+    if (peer === selfId || out.has(peer) || !/^[a-z][a-z0-9-]*$/.test(peer)) continue
+    const trees = pluginTrees(peer)
+    if (!fs.existsSync(path.join(root, trees.web, 'plugin.json'))) continue
+    const tables = [...tablesUnder(root, `${trees.web}db/schema/`)].sort()
+    out.set(peer, {
+      id: peer,
+      packageName: pluginPackageName(peer, scope),
+      tables,
+      hasSchema: tables.length > 0,
+      hasContracts: walk(root, trees.shared).some(f => CODE.test(f)),
+    })
+  }
+  return [...out.values()].sort((a, b) => a.id.localeCompare(b.id))
+}
+
+/** The peers of `peerPlugins` whose schema exports at least one table. */
+function convertedPeerTables(root, selfId, scope) {
+  return peerPlugins(root, selfId, scope).filter(p => p.tables.length > 0)
+}
+
+/**
+ * Where `text` reads one of `tables` through the schema it is handed (`allTables(…)`, typed to the
+ * package's registry, or the app's schema barrel): the first such name and its offset, or null.
+ */
+function peerTableRead(text, tables) {
+  if (!/\ballTables\s*\(|['"]@\/db\/schema['"]/.test(text)) return null
+  for (const table of tables) {
+    const at = text.search(new RegExp(`\\b${table}\\b`))
+    if (at !== -1) return { table, at }
+  }
+  return null
 }
 
 // ---------------------------------------------------------------- rewriting one file
@@ -508,10 +589,79 @@ function rewriteFile(placed, text, ctx) {
   const selfPath = /\b(?:__dirname|__filename|import\.meta\.(?:dirname|filename|url))\b/g
   for (const m of text.matchAll(selfPath)) {
     if (placed.role.startsWith('scaffold')) break
+    // A path that names the same place from the new one (a snapshot beside the test, a module the
+    // move kept at the same distance) needs nothing.
+    if (selfPathHolds(text, m.index, placed, ctx)) continue
     left.push({ kind: 'self-path', line: lineOf(text, m.index), specifier: m[0], detail: null })
     break
   }
   return { text: applyReplacements(text, replacements), counts, left, libraries, kitPackages }
+}
+
+/**
+ * The string literals of the call around offset `at`: `path.resolve(__dirname, '../x')`,
+ * `new URL('./x', import.meta.url)`, or out through a call that keeps the place
+ * (`path.join(path.dirname(__filename), '../x')`, up to three calls). Null when there is none, or a
+ * literal is built (`${…}`).
+ */
+function selfPathLiterals(text, at) {
+  let open = at
+  for (let level = 0; level < 3; level++) {
+    let depth = 0
+    let i = open - 1
+    for (; i >= 0; i--) {
+      const c = text[i]
+      if (c === ')') depth += 1
+      else if (c === '(') {
+        if (depth === 0) break
+        depth -= 1
+      } else if (c === ';' || at - i > 400) return null
+    }
+    if (i < 0) return null
+    let close = i + 1
+    for (let d = 0; close < text.length; close++) {
+      const c = text[close]
+      if (c === '(') d += 1
+      else if (c === ')') {
+        if (d === 0) break
+        d -= 1
+      }
+    }
+    const args = text.slice(i + 1, close)
+    const lits = [...args.matchAll(/(['"`])((?:(?!\1)[^\\\n])*)\1/g)]
+    if (lits.some(l => l[2].includes('${'))) return null
+    if (lits.length) return lits.map(l => l[2])
+    // Out only through a call that keeps the place (`dirname(__filename)`, `fileURLToPath(…)`).
+    if (!/(?:dirname|fileURLToPath|URL)\s*$/.test(text.slice(Math.max(0, i - 40), i))) return null
+    open = i
+  }
+  return null
+}
+
+/**
+ * Whether a self-path at `at` names, from the file's new place, what it named from its old one:
+ * its literals joined to the file's folder lead to the place the move gave the old target (a file
+ * or folder of the plugin), or to the same place when the target is outside the plugin. False
+ * when that cannot be read (no literal, a built one), so the item stays.
+ */
+function selfPathHolds(text, at, placed, ctx) {
+  if (!placed.to) return false
+  const lits = selfPathLiterals(text, at)
+  if (!lits) return false
+  if (lits.some(l => l.startsWith('/') || /^[a-z]+:/i.test(l))) return true
+  const join = from => path.posix.normalize(path.posix.join(path.posix.dirname(from), ...lits))
+  const oldTarget = join(placed.from).replace(/\/$/, '')
+  const newTarget = join(placed.to).replace(/\/$/, '')
+  const trees = Object.values(pluginTrees(ctx.id ?? ''))
+  if (!trees.some(t => `${oldTarget}/`.startsWith(t))) return newTarget === oldTarget
+  const file = ctx.byFrom.get(oldTarget)
+  if (file) return file.to === newTarget
+  for (const p of ctx.byFrom.values()) {
+    if (!p.from.startsWith(`${oldTarget}/`) || !p.to) continue
+    const rest = p.from.slice(oldTarget.length)
+    return p.to.endsWith(rest) && p.to.slice(0, -rest.length) === newTarget
+  }
+  return false
 }
 
 // ---------------------------------------------------------------- the plan
@@ -603,6 +753,8 @@ export function planConvert(root, id, { scope = DEFAULT_SCOPE, version = null } 
   const { placed, outside, clashes } = sortFiles(files, { id, manifest })
   for (const [to, from] of clashes) problems.push(`${from.join(' and ')} would both land at ${to}`)
   const byFrom = new Map(placed.map(p => [p.from, p]))
+  // Text naming a moved path (a comment on a moved script, the guidance's file map) follows it.
+  const moves = pathMoves(placed, Object.values(trees))
   const packageFiles = placed
     .filter(p => p.to?.startsWith(`${pkgDir}/`))
     .map(p => p.to.slice(pkgDir.length + 1))
@@ -625,9 +777,15 @@ export function planConvert(root, id, { scope = DEFAULT_SCOPE, version = null } 
       continue
     }
     const r = rewriteFile(p, buf.toString('utf8'), ctx)
-    texts.set(p.from, r.text)
+    texts.set(p.from, repointPaths(r.text, moves))
     for (const k of Object.keys(totals)) totals[k] += r.counts[k]
-    for (const l of r.left) left.push({ file: p.from, to: p.to, ...l })
+    for (const l of r.left) {
+      // A script's item names the script: the reason the import was left goes in its detail.
+      const item = p.script
+        ? { ...l, kind: 'script', detail: `${l.kind}${l.detail ? `: ${l.detail}` : ''}` }
+        : l
+      left.push({ file: p.from, to: p.to, ...item })
+    }
     const side = p.role === 'engine' ? 'engine' : p.role === 'engine-test' ? 'tests' : 'scaffold'
     // A `.tsx` file compiles against `react/jsx-runtime` without importing `react` by name.
     const libraries = /\.tsx$/.test(p.from) ? [...r.libraries, 'react'] : r.libraries
@@ -636,6 +794,33 @@ export function planConvert(root, id, { scope = DEFAULT_SCOPE, version = null } 
       uses[side].get(lib).add(p.from)
     }
     if (side !== 'scaffold') for (const k of r.kitPackages) kit[side].add(k)
+  }
+
+  // 2a. Another plugin's tables, read through `allTables` or the schema barrel with no import of
+  // that plugin's own: a plugin it requires is a dependency like any imported peer (its tables
+  // join the registry, so the reads type); one it does not require is an optional read, left.
+  const required = new Set(
+    (manifest.requires?.plugins ?? []).map(r => String(r).trim().split(/\s+/)[0])
+  )
+  const peerTables = convertedPeerTables(root, id, scope)
+  for (const p of placed) {
+    const side = p.role === 'engine' ? 'engine' : p.role === 'engine-test' ? 'tests' : null
+    const text = texts.get(p.from)
+    if (!side || typeof text !== 'string') continue
+    for (const peer of peerTables) {
+      const read = peerTableRead(text, peer.tables)
+      if (!read) continue
+      if (required.has(peer.id)) kit[side].add(peer.packageName)
+      else
+        left.push({
+          file: p.from,
+          to: p.to,
+          kind: 'optional-peer-table',
+          line: lineOf(text, read.at),
+          specifier: `${peer.packageName}/schema`,
+          detail: `${read.table} is ${peer.id}'s, which requires.plugins does not name`,
+        })
+    }
   }
 
   // 2b. The assembly: an engine that reaches its scaffold through `scaffold.mounts` is turned
@@ -728,15 +913,17 @@ export function planConvert(root, id, { scope = DEFAULT_SCOPE, version = null } 
   })
   const sharedExport = subpaths.has('contracts') ? barrelExportName('shared', id) : null
   // The plugin packages it depends on (a provider's `connectors`): registered before its own unit.
+  // A peer still in tree form counts by the shape its own convert gives it.
+  const known = new Map(peerPlugins(root, id, scope).map(p => [p.packageName, p]))
   const peers = [...new Set([...kit.engine, ...kit.tests])]
     .map(packageName => ({ packageName, id: /\/plugin-([a-z][a-z0-9-]*)$/.exec(packageName)?.[1] }))
     .filter(p => p.id)
     .map(({ packageName, id: peer }) => {
-      const json = readJsonAt(root, `packages/plugin-${peer}/package.json`)
+      const shape = known.get(packageName)
       return {
         packageName,
-        sharedExport: json?.exports?.['./contracts'] ? barrelExportName('shared', peer) : null,
-        hasSchema: Boolean(json?.exports?.['./schema']),
+        sharedExport: shape?.hasContracts ? barrelExportName('shared', peer) : null,
+        hasSchema: Boolean(shape?.hasSchema),
       }
     })
     .sort((a, b) => a.packageName.localeCompare(b.packageName))
@@ -775,7 +962,10 @@ export function planConvert(root, id, { scope = DEFAULT_SCOPE, version = null } 
   })
   const guidance = placed
     .filter(p => p.role === 'guidance')
-    .map(p => ({ file: p.from, text: fs.readFileSync(path.join(root, p.from), 'utf8') }))
+    .map(p => ({
+      file: p.from,
+      text: repointPaths(fs.readFileSync(path.join(root, p.from), 'utf8'), moves),
+    }))
   const scaffoldFiles = placed.filter(p => p.role.startsWith('scaffold')).map(p => p.from)
   const folders = [
     ...new Set(
@@ -906,7 +1096,13 @@ export function planConvert(root, id, { scope = DEFAULT_SCOPE, version = null } 
   }
 
   // 7. The host's own files that import the plugin's moved modules.
-  const hostImporters = hostImportersOf(root, id, { byFrom, packageName, subpaths, writes })
+  const hostImporters = hostImportersOf(root, id, {
+    byFrom,
+    packageName,
+    subpaths,
+    writes,
+    moves,
+  })
   for (const h of hostImporters.left) left.push(h)
   // An app file that imported a unit the assembly now holds imports the assembly.
   for (const h of asm.halves) {
@@ -946,10 +1142,10 @@ export function planConvert(root, id, { scope = DEFAULT_SCOPE, version = null } 
     })
   }
 
-  // 8. In the kit, the tsconfigs that include every package's tests gain the plugin packages'
-  // (`test-tiers`); an app's own plugin package is not in the tiers.
+  // 8. The tsconfigs that include package tests gain the new package's (`test-tiers`): in the kit
+  // as every package's, in an app as its own plugin's, which its gate always runs.
   const pkgId = `plugin-${id}`
-  const tiers = testTiers(root, { plugins: host.isKit ? [pkgId] : [] })
+  const tiers = testTiers(root, host.isKit ? { plugins: [pkgId] } : { own: [pkgId] })
   const tierEdits = writtenFormEdits(root, tiers, {
     hasTests: (pkg, kind) =>
       pkg === pkgId
@@ -1002,7 +1198,7 @@ export function nextMajor(version) {
  * (`host-crossing`) when none does. Text-filtered first, so only files naming the plugin's trees
  * are parsed.
  */
-function hostImportersOf(root, id, { byFrom, packageName, subpaths, writes }) {
+function hostImportersOf(root, id, { byFrom, packageName, subpaths, writes, moves = [] }) {
   const trees = pluginTrees(id)
   const needle = [`plugins/${id}/`, `plugins/${id}'`, `plugins/${id}"`]
   const roots = [
@@ -1051,14 +1247,63 @@ function hostImportersOf(root, id, { byFrom, packageName, subpaths, writes }) {
             kind: 'host-crossing',
             line: lineOf(text, lit.start),
             specifier: lit.value,
-            detail: `${target} moves to ${own.to ?? '(nowhere)'}, which the package does not export`,
+            detail: hostCrossingDetail({
+              file,
+              target,
+              to: own.to,
+              names: importedNames(file, text, lit.start),
+              pkgDir: pluginPackageDir(id),
+              packageName,
+              subpaths,
+            }),
           })
         }
       }
-      if (reps.length > 0) writes.set(file, applyReplacements(text, reps))
+      // A comment or string naming a moved path (a script the plugin moved) follows it too.
+      const next = repointPaths(reps.length > 0 ? applyReplacements(text, reps) : text, moves)
+      if (next !== text) writes.set(file, next)
     }
   }
   return { left, rewritten }
+}
+
+/** The names the import or re-export declaration of the specifier at `at` takes; [] when none. */
+function importedNames(file, text, at) {
+  let decl
+  try {
+    decl = declarationsBySource(file, text).get(at)
+  } catch {
+    return []
+  }
+  return (decl?.specifiers ?? [])
+    .map(s =>
+      s.type === 'ImportDefaultSpecifier'
+        ? 'default'
+        : s.type === 'ImportNamespaceSpecifier'
+          ? null
+          : (s.imported?.name ?? s.imported?.value ?? s.local?.name ?? null)
+    )
+    .filter(Boolean)
+}
+
+/**
+ * What a `host-crossing` item tells the author: the module's new place, the re-export to add to the
+ * package's `./public` entry (`./testing` for a helper only tests and evals use), and the specifier
+ * the app file then imports.
+ */
+function hostCrossingDetail({ file, target, to, names, pkgDir, packageName, subpaths }) {
+  if (!to) return `${target} moves nowhere the package holds: keep the importing code in the plugin`
+  const testOnly = /^apps\/evals\/|(^|\/)tests?\/|\.test\.[cm]?[jt]sx?$/.test(file)
+  const entry = testOnly ? 'testing' : 'public'
+  const fromEntry = path.posix
+    .relative(`${pkgDir}/src`, to)
+    .replace(/\.[cm]?[jt]sx?$/, '')
+    .replace(/^(?!\.)/, './')
+  const what = names.length
+    ? `export { ${names.join(', ')} } from '${fromEntry}'`
+    : `export * from '${fromEntry}'`
+  const has = subpaths?.has?.(entry)
+  return `${target} moves to ${to}, which the package does not export: add \`${what}\` to ${pkgDir}/src/${entry}.ts${has ? '' : ` (a new file: add \`"./${entry}": "./src/${entry}.ts"\` to the package's \`exports\`)`} and import '${packageName}/${entry}' here${testOnly ? ` (or './public' when the app's own code uses it too)` : ''}`
 }
 
 /** Stylesheets and images the engine carries, declared so the package compiles alone (the app's

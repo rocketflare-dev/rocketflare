@@ -46,7 +46,7 @@ import {
 } from '../../packages/kit-tools/src/upgrade/upgrade-plan.mjs'
 import { itemId, pluginOf } from './classify.mjs'
 import { isEntry } from './common.mjs'
-import { commitOf, lsTree, readBlobs, tryGit } from './git-read.mjs'
+import { commitOf, lsTree, pathsDecisionsRemoved, readBlobs, tryGit } from './git-read.mjs'
 import { findProvenance, kitLayoutHome, resolvePin } from './inventory.mjs'
 import {
   CODE_FILE,
@@ -65,7 +65,13 @@ import {
   workspacePackages,
 } from './maps.mjs'
 import { loadPinRename } from './normalise.mjs'
-import { ITEM_KINDS, reversalFor, reverseNames, rewriteSource } from './rewrite-lib.mjs'
+import {
+  declarationSignature,
+  ITEM_KINDS,
+  reversalFor,
+  reverseNames,
+  rewriteSource,
+} from './rewrite-lib.mjs'
 
 const KIT_ROOT = path.resolve(import.meta.dirname, '../..')
 const STATE_FILE = '.upgrade/replant-1.0.0/state.json'
@@ -166,11 +172,30 @@ function fromRef(worktree, flag) {
 }
 
 /**
- * Where a symbol the copy added to a kit file should go: inside `domain`'s folder when the file
- * importing it is a domain's (a domain imports only its own folder and contracts: `inDomain`),
- * else the app's own place for that file, under the slug.
+ * The plugin package a file is, or becomes: `packages/plugin-<id>/…`, or an app plugin's 0.x tree
+ * `apps/web/src/plugins/<id>/…`, which `plugin convert` makes that package. Null otherwise.
  */
-export function suggestHome(kitPath, slug, domain = null) {
+export function pluginPackageOf(file) {
+  const m =
+    /^packages\/plugin-([^/]+)\//.exec(file ?? '') ??
+    /^apps\/web\/src\/plugins\/([^/]+)\//.exec(file ?? '')
+  return m && m[1] !== 'api' ? `packages/plugin-${m[1]}` : null
+}
+
+/**
+ * Where a symbol the copy added to a kit file should go: inside `domain`'s folder when the file
+ * importing it is a domain's (a domain imports only its own folder and contracts: `inDomain`);
+ * inside the importer's plugin package when it is one (`pluginPackageOf`: a package imports no
+ * app file), its `./public` entry for code, `tests/` for a test helper; else the app's own place
+ * for that file, under the slug.
+ */
+export function suggestHome(kitPath, slug, domain = null, importer = null) {
+  const pkg = pluginPackageOf(importer)
+  if (pkg) {
+    return kitPath.startsWith('apps/web/tests/')
+      ? `${pkg}/tests/${path.posix.basename(kitPath)}`
+      : `${pkg}/src/public.ts`
+  }
   if (domain && !kitPath.startsWith('apps/web/tests/')) {
     const home = inDomain(kitPath, domain)
     if (home !== kitPath) return home
@@ -367,6 +392,73 @@ export async function planRewrite(options) {
     }
   }
 
+  /**
+   * The kit module a name the copy's version of a kit module re-exports comes from, when it is a
+   * kit file (a type the copy made reachable from a barrel): its 1.0 answer is that module's.
+   */
+  const copyKitOrigin = (kitPath, name) => {
+    if (!copyExports(kitPath)?.has(name)) return null
+    try {
+      const file = copyReader.exportsOf(kitPath).find(e => e.name === name)?.file
+      return file && file !== kitPath && isKitFile(file) ? file : null
+    } catch {
+      return null
+    }
+  }
+
+  /**
+   * Where the copy changed the signature of `name` imported from kit file `kitPath`
+   * (`declarationSignature` of the copy's text, its names given back to the kit, against the
+   * pin's): the declaring kit file (`kitPath`, or the one its barrel re-exports the name from), or
+   * false. The copy's callers were then written against its own form.
+   */
+  const signatureCache = new Map()
+  const copyChangedSignature = (kitPath, name, seen = new Set()) => {
+    const key = `${kitPath}#${name}`
+    if (signatureCache.has(key)) return signatureCache.get(key)
+    // A kit barrel that only re-exports the name (the evals' `kit/index.ts` and `agentHarness`)
+    // declares nothing itself: compare the kit file the copy's barrel takes it from.
+    if (!seen.has(key)) {
+      seen.add(key)
+      let from = null
+      try {
+        from = copyReader.exportsOf(kitPath).find(x => x.name === name)?.file ?? null
+      } catch {
+        from = null
+      }
+      if (from && from !== kitPath && isKitFile(from) && !seen.has(`${from}#${name}`)) {
+        const changed = copyChangedSignature(from, name, seen)
+        signatureCache.set(key, changed)
+        return changed
+      }
+    }
+    let changed = false
+    const e = kitPin.get(kitPath)
+    const copyText = readCopyBlob(kitPath)
+    if (e && copyText !== null) {
+      const pinText = readBlobs(kitDir, [e.oid]).get(e.oid)?.toString('utf8') ?? ''
+      if (pinText !== copyText) {
+        const before = declarationSignature(kitPath, pinText, name)
+        const after = declarationSignature(kitPath, reverseNames(copyText, reversal).text, name)
+        changed = before !== null && after !== null && before !== after ? kitPath : false
+      }
+    }
+    signatureCache.set(key, changed)
+    return changed
+  }
+
+  /**
+   * Whether the copy's own text of kit file `kitPath` uses `name` beyond declaring it: a helper the
+   * copy added there for its own edit to that module (the chat's `isAppPath`), which goes with
+   * the edit wherever 1.0 keeps the module, not into an app file.
+   */
+  const copyUsesAddedName = (kitPath, name) => {
+    const text = readCopyBlob(kitPath)
+    if (text === null) return false
+    const uses = text.match(new RegExp(`(?<![\\w$.])${name.replace(/[$]/g, '\\$')}\\b`, 'g'))
+    return (uses?.length ?? 0) >= 2
+  }
+
   const ctx = {
     reversal,
     resolveOld,
@@ -374,8 +466,16 @@ export async function planRewrite(options) {
     placeOf,
     copyExports,
     copyExportOrigin,
+    copyKitOrigin,
+    copyChangedSignature,
+    copyUsesAddedName,
     suggestHome: (p, importer) =>
-      suggestHome(p, app.slug, domainOf(importer, domains) ?? homeOf.get(importer) ?? null),
+      suggestHome(
+        p,
+        app.slug,
+        domainOf(importer, domains) ?? homeOf.get(importer) ?? null,
+        importer
+      ),
   }
 
   // ---- each file
@@ -384,6 +484,9 @@ export async function planRewrite(options) {
     const before = JSON.parse(readFileSync(path.join(worktree, ITEMS_FILE), 'utf8'))
     for (const f of before.files ?? []) if (f.carried) carriedBefore.add(f.path)
   } catch {}
+  // A path an earlier run carried, or a closed decision deleted or moved, that is gone from the
+  // worktree now stays gone: what is at HEAD is the replant's, the 0.x snapshot only its source.
+  const removedByDecision = pathsDecisionsRemoved(worktree)
   const files = []
   const items = []
   const writes = new Map()
@@ -405,6 +508,11 @@ export async function planRewrite(options) {
       }
       const abs = path.join(worktree, f.to)
       const present = existsSync(abs)
+      if (f.carried && !present && (carriedBefore.has(f.to) || removedByDecision.has(f.to))) {
+        record.status = 'removed'
+        record.reason = 'a closed decision deleted or moved it since the rewrite carried it'
+        continue
+      }
       // 1.0's own file at an own file's place: never overwritten. A file an earlier run carried
       // there is the copy's, and is rewritten in place.
       if (f.carried && present && kitTarget.has(f.to) && !carriedBefore.has(f.to)) {
@@ -615,6 +723,9 @@ export function renderPlan(plan, { applied = false } = {}) {
   }
   const refused = plan.files.filter(f => f.status === 'refused')
   for (const f of refused) out.push(`  ! ${f.path}: ${f.reason}`)
+  for (const f of plan.files.filter(x => x.status === 'removed')) {
+    out.push(`  x ${f.path}: ${f.reason}, left out`)
+  }
   for (const f of plan.files.filter(x => x.status === 'edited')) {
     out.push(`  = ${f.path}: edited since the last run, left as it is`)
   }

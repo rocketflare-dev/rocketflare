@@ -1,6 +1,7 @@
 ---
 paths:
   - apps/web/src/plugins/*/tests/**
+  - packages/plugin-*/tests/**
   - packages/kit-testkit/src/**
   - apps/web/tests/config/plugins.test.ts
   - apps/web/tests/config/testkit-alias.test.ts
@@ -16,8 +17,11 @@ suite over every installed plugin. The projects and the database discipline are
 **A plugin tests its behaviour; the host tests that it is a well-formed plugin.** That division is
 the whole rule, and it is why neither half duplicates the other.
 
-- **A plugin's tests live inside it** — `src/plugins/<id>/tests/{api,ui,config}` — so installing or
-  removing one moves its tests with it and never touches `tests/`. `vitest.config.ts` discovers all
+- **A plugin's tests live inside it** — the engine's in `packages/plugin-<id>/tests/{api,ui,config}`,
+  the scaffold's in `src/plugins/<id>/tests/{…}` — so installing or removing one moves its tests
+  with it and never touches `tests/`. A package's tests are collected on every run for a plugin
+  the app wrote, and for an installed one only when asked (`TEST_KIT_PACKAGES=plugin-<id>`, the
+  package's folder name: the bare id throws); like a kit package's, they assert the checkout's facts, never the kit's. `vitest.config.ts` discovers all
   three: the `config` project by glob, the ui ones through `uiTestFiles()`, and the api ones through the same `apiTestFiles()`
   walk the kit's use, so **the `// @vitest-isolate` marker decides which api project a plugin file
   lands in exactly as it does for a kit file** (first line, exact match, reason on line 2)
@@ -25,7 +29,8 @@ the whole rule, and it is why neither half duplicates the other.
   entries, split by what a test needs: `@testkit/integration` is the harness (`setupTestDatabase`,
   `request` / `json`, `createTestEnv` / `stubs`, the auth factories, `renderWithProviders`) and
   `@testkit/unit` the context builders (`makeRequestCtx`, `makeJobCtx`, `makeCronCtx`,
-  `makeEmailCtx`, `makeWorkflowCtx`, `makeToolCtx`; `makeAgentToolContext` is `makeToolCtx`'s context
+  `makeEmailCtx`, `makeWorkflowCtx`, `makeToolCtx`; `makeJobCtx({ db, unit }).units` is the
+  app's units, what `extensions(ctx, key)` reads; `makeAgentToolContext` is `makeToolCtx`'s context
   before the adapter, what `tools(ctx)` and `buildAgentTools` take, with `overrides` for any field —
   never a hand-written literal). The three background builders record every
   `ctx.startAgentRun` call in `startedRuns` (`{ input, result?, error? }`), run the REAL starter
@@ -54,7 +59,7 @@ the whole rule, and it is why neither half duplicates the other.
   and the enqueue (its hooks and tool, engine tests, are in the package: `packages/plugin-example-feature/tests/api/example-feature.test.ts`)
 - **The host's structural suite is `tests/config/plugins.test.ts`**: ids are namespaces and never
   contain the kit's name, query-key roots carry `<id>:`, nothing reaches INTO a plugin except
-  through its four published entries, and a plugin's `ui.ts` imports only from the allowlist and
+  through its package's `exports`, and a plugin's `ui.ts` imports only from the allowlist and
   reaches its pages only through `lazy(() => import(...))`. Every check is a pure function over
   strings, exercised with FIXTURES as well as over whatever is installed — which is what keeps it
   meaningful in a kit with no plugins. The `expectTypeOf` block at the end is checked by

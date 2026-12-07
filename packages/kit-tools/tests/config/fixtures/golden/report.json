@@ -134,6 +134,6 @@
     }
   ],
   "diffs": [],
-  "authentication": "The release was checked against its own release.json: every sealed package's files present, none extra, each hashing as listed. That proves the download is whole; it does not prove who published it, because kit releases are not signed (signing is planned with the long-term-support versions). Compare the commit above with the release's published commit if that matters here.",
+  "authentication": "The release was checked against its own release.json: every kit package's files present, none extra, each hashing as listed. That proves the download is whole; it does not prove who published it, because kit releases are not signed (signing is planned with the long-term-support versions). Compare the commit above with the release's published commit if that matters here.",
   "undo": null
 }

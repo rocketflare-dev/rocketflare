@@ -11,6 +11,7 @@ import { carryAssembly } from '../../../../scripts/replant/carry-assembly.mjs'
 import {
   seam as brandSeam,
   carryBrand,
+  NEUTRAL_MARK_COMMENT,
   NEW,
   OLD,
 } from '../../../../scripts/replant/carry-brand.mjs'
@@ -199,17 +200,23 @@ describe('test ports', () => {
 })
 
 describe('dev vars: the app’s own keys', () => {
-  const run = (ours: string, toml = '[vars]\nAPP_ENV = "development"\n') => {
+  const run = (
+    ours: string,
+    toml = '[vars]\nAPP_ENV = "development"\n',
+    extra: { old?: Record<string, string>; now?: Record<string, string> } = {}
+  ) => {
     const pin = 'OAUTH_ENCRYPTION_KEY=\n'
     const files: Record<string, Record<string, string>> = {
-      old: { [DEV_VARS_EXAMPLE]: ours, 'apps/web/wrangler.toml': toml },
+      old: { [DEV_VARS_EXAMPLE]: ours, 'apps/web/wrangler.toml': toml, ...extra.old },
       pin: { [DEV_VARS_EXAMPLE]: pin },
-      now: { [DEV_VARS_EXAMPLE]: `${pin}EMAIL_SENDER=resend\n` },
+      now: { [DEV_VARS_EXAMPLE]: `${pin}EMAIL_SENDER=resend\n`, ...extra.now },
     }
     return devVarsSeam.run({
       old: (p: string) => files.old[p] ?? null,
       pin: (p: string) => files.pin[p] ?? null,
       now: (p: string) => files.now[p] ?? null,
+      oldPaths: () => Object.keys(files.old),
+      nowPaths: () => Object.keys(files.now),
       inventoryId: () => null,
       legacyRole: 'app_user',
     })
@@ -230,6 +237,31 @@ describe('dev vars: the app’s own keys', () => {
     const both = run('OAUTH_ENCRYPTION_KEY=\nACME_REGION=eu\nPAYMENTS_API_KEY=\n', toml)
     const item = both.leftovers.find((l: { key: string }) => l.key === 'app-secrets')
     expect(item?.title).toContain('the app added PAYMENTS_API_KEY to')
+  })
+
+  it('leaves out a key an installed plugin declares, and says the whole instruction', () => {
+    const manifest = JSON.stringify({
+      id: 'reports',
+      vars: [
+        { key: 'REPORTS_TOKEN', secret: true },
+        { name: 'REPORTS_REPO', description: 'the repository' },
+      ],
+    })
+    const ours = 'OAUTH_ENCRYPTION_KEY=\nREPORTS_TOKEN=\nREPORTS_REPO=\nPAYMENTS_API_KEY=\n'
+    for (const extra of [
+      { old: { 'apps/web/src/plugins/reports/plugin.json': manifest } },
+      { now: { 'packages/plugin-reports/plugin.json': manifest } },
+    ]) {
+      const r = run(ours, undefined, extra)
+      const item = r.leftovers.find((l: { key: string }) => l.key === 'app-secrets')
+      expect(item?.title).toContain('the app added PAYMENTS_API_KEY to')
+      expect(item?.title).not.toContain('REPORTS_')
+      expect(item?.title).toMatch(/is no longer needed: remove it$/)
+    }
+    const only = run('OAUTH_ENCRYPTION_KEY=\nREPORTS_TOKEN=\n', undefined, {
+      old: { 'apps/web/src/plugins/reports/plugin.json': manifest },
+    })
+    expect(only.leftovers.map((l: { key: string }) => l.key)).not.toContain('app-secrets')
   })
 
   it('makes no secrets item when the app added no key', () => {
@@ -351,6 +383,161 @@ describe('brand', () => {
     expect(
       r.leftovers.map((l: { key: string; inventory?: string }) => [l.key, l.inventory])
     ).toEqual([['beyond:appInfo', 'edited-appinfo']])
+  })
+
+  describe('the drawn mark', () => {
+    const PIN_MARK = `export function LogoMark() {
+  return <BundledMark />
+}
+
+function BundledMark({ size = 24 }: { size?: number }) {
+  return <svg width={size}><circle r={4} /></svg>
+}
+`
+    // The app's mark reads a hook and a module-scope constant beside it in the 0.x file.
+    const APP_MARK = `import { useId } from 'react'
+import { ICON } from './icons'
+
+const FEATHER = 'M0 0L10 10'
+const FEATHER_ID = \`feather-\${FEATHER.length}\`
+
+export function LogoMark() {
+  return <BundledMark />
+}
+
+function BundledMark({ size = 24 }: { size?: number }) {
+  const id = useId()
+  return <svg width={size} aria-label={ICON.label}><path id={id + FEATHER_ID} d={FEATHER} /></svg>
+}
+`
+    const NOW_MARK = `import type { ReactNode } from 'react'
+
+export function BrandMark({ size = 24 }: { size?: number }): ReactNode {
+  return <svg width={size}><circle r={4} /></svg>
+}
+`
+
+    it('brings the module-scope names the carried mark reads: its imports and constants', () => {
+      // Without `ICON`, whose import (a relative path) the next test leaves out.
+      const app = APP_MARK.replace("import { ICON } from './icons'\n", '').replace(
+        ' aria-label={ICON.label}',
+        ''
+      )
+      const r = carryBrand({
+        old: { ...pin, logoMark: app },
+        pin: { ...pin, logoMark: PIN_MARK },
+        now: { ...now, brandMark: NOW_MARK },
+        slug: 'acme-desk',
+      })
+      const text = r.files[NEW.brandMark]
+      expect(text).toBe(`import type { ReactNode } from 'react'
+import { useId } from 'react'
+
+const FEATHER = 'M0 0L10 10'
+
+const FEATHER_ID = \`feather-\${FEATHER.length}\`
+
+export function BrandMark({ size = 24 }: { size?: number }): ReactNode {
+  const id = useId()
+  return <svg width={size}><path id={id + FEATHER_ID} d={FEATHER} /></svg>
+}
+`)
+      expect(r.leftovers.filter(l => l.key.startsWith('scope:'))).toEqual([])
+    })
+
+    describe('its doc comment', () => {
+      const KIT_DOC = '/**\n * The Rocketflare mark: a rocket launching from a cloud.\n */\n'
+      const TEN_DOC = "/**\n * The app's mark: the Rocketflare rocket. Replace the drawing.\n */\n"
+      const withDoc = (text: string, doc: string, fn: string) => text.replace(fn, `${doc}${fn}`)
+      const pinMark = withDoc(PIN_MARK, KIT_DOC, 'function BundledMark')
+      const nowMark = withDoc(NOW_MARK, TEN_DOC, 'export function BrandMark')
+      const appMark = PIN_MARK.replace('<circle r={4} />', '<path d="M0 0L9 9" />')
+
+      it('carries the app’s own comment in place of 1.0’s, and leaves no item for it', () => {
+        const OWN = '/**\n * The Acme feather, drawn in one stroke.\n */\n'
+        const r = carryBrand({
+          old: { ...pin, logoMark: withDoc(appMark, OWN, 'function BundledMark') },
+          pin: { ...pin, logoMark: pinMark },
+          now: { ...now, brandMark: nowMark },
+          slug: 'acme-desk',
+        })
+        const text = r.files[NEW.brandMark]
+        expect(text).toContain(`${OWN}export function BrandMark`)
+        expect(text).toContain('M0 0L9 9')
+        expect(text).not.toContain('rocket')
+        expect(r.leftovers.map(l => l.key)).toEqual([])
+      })
+
+      it('drops the kit’s description when the app kept the kit’s comment or wrote none', () => {
+        for (const app of [withDoc(appMark, KIT_DOC, 'function BundledMark'), appMark]) {
+          const r = carryBrand({
+            old: { ...pin, logoMark: app },
+            pin: { ...pin, logoMark: pinMark },
+            now: { ...now, brandMark: nowMark },
+            slug: 'acme-desk',
+          })
+          const text = r.files[NEW.brandMark]
+          expect(text).toContain(`${NEUTRAL_MARK_COMMENT}\nexport function BrandMark`)
+          expect(text).not.toContain('rocket')
+        }
+      })
+    })
+
+    it('places a carried constant, with its own comment, below the imports of a 1.0 file that has none', () => {
+      // 1.0's BrandMark.tsx starts with the mark's doc comment and imports nothing.
+      const now10 = `/**\n * The app's mark: the Rocketflare rocket.\n */\nexport function BrandMark({ size = 24 }: { size?: number }) {\n  return <svg width={size}><circle r={4} /></svg>\n}\n`
+      const app = `import { useId } from 'react'
+
+/** The feather's outline, one stroke. */
+const FEATHER = 'M0 0L10 10'
+
+// The id prefix of its gradient.
+const FEATHER_ID = 'feather'
+
+export function LogoMark() {
+  return <BundledMark />
+}
+
+function BundledMark({ size = 24 }: { size?: number }) {
+  const id = useId()
+  return <svg width={size}><path id={id + FEATHER_ID} d={FEATHER} /></svg>
+}
+`
+      const r = carryBrand({
+        old: { ...pin, logoMark: app },
+        pin: { ...pin, logoMark: PIN_MARK },
+        now: { ...now, brandMark: now10 },
+        slug: 'acme-desk',
+      })
+      const text = r.files[NEW.brandMark]
+      expect(text).toBe(`import { useId } from 'react'
+
+/** The feather's outline, one stroke. */
+const FEATHER = 'M0 0L10 10'
+
+// The id prefix of its gradient.
+const FEATHER_ID = 'feather'
+
+${NEUTRAL_MARK_COMMENT}
+export function BrandMark({ size = 24 }: { size?: number }) {
+  const id = useId()
+  return <svg width={size}><path id={id + FEATHER_ID} d={FEATHER} /></svg>
+}
+`)
+    })
+
+    it('carries nothing, and leaves an item, when a name it reads comes by a relative path', () => {
+      const r = carryBrand({
+        old: { ...pin, logoMark: APP_MARK },
+        pin: { ...pin, logoMark: PIN_MARK },
+        now: { ...now, brandMark: NOW_MARK },
+        slug: 'acme-desk',
+      })
+      expect(r.files[NEW.brandMark]).toBeUndefined()
+      const item = r.leftovers.find(l => l.key === 'scope:logoMark')
+      expect(item?.paths).toEqual([OLD.logoMark, NEW.brandMark])
+      expect(item?.title).toContain('`ICON`')
+    })
   })
 
   it('refuses to accept a planted slug that is not the app’s', () => {
@@ -651,6 +838,28 @@ describe('provenance', () => {
     })
     expect(r.leftovers.map(l => l.key)).toEqual(['surface:example-notes'])
     expect(r.notes.join('\n')).toContain('the app has docs/THREAT-MODEL.md: kept (not removed)')
+  })
+
+  it('raises no item for a removed example the plant already took out of the 1.0 tree', () => {
+    const pinManifest = {
+      surfaces: [{ id: 'example-hr', kind: 'example', anchor: 'apps/web/src/example-hr/index.ts' }],
+    }
+    const args = {
+      ours: { app: expected.app, surfaces: [] },
+      theirs: { ...theirs, surfaces: pinManifest.surfaces },
+      pinManifest,
+      expected,
+      version: '1.0.0',
+      movedTo: (p: string) => p,
+    }
+    expect(carryProvenance({ ...args, treeHas: () => false }).leftovers).toEqual([])
+    expect(carryProvenance({ ...args, treeHas: () => false }).notes.join('\n')).toContain(
+      'the plant removed it'
+    )
+    // Still in the 1.0 tree: the item stands.
+    expect(carryProvenance({ ...args, treeHas: () => true }).leftovers.map(l => l.key)).toEqual([
+      'surface:example-hr',
+    ])
   })
 
   it('writes no tsconfig include or Biome skip for an old ownership record: package tests are opt-in', () => {

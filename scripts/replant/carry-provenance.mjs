@@ -57,7 +57,9 @@ const CARRIED = Object.freeze(['defaultPlugins', 'history', 'guard', 'secrets'])
  * (parsed), `pinManifest` the kit's at the pin, `expected` `{ app, replanted }` as the plant wrote
  * them, `version` the release, `movedTo(oldPath)` the path the kit moved a pin file to (null:
  * gone), `editedId(oldPath)` the inventory's id for a file it classed `edited` (null otherwise),
- * `appHas(path)` whether the app's 0.x tree has that file.
+ * `appHas(path)` whether the app's 0.x tree has that file, `treeHas(path)` whether the 1.0 tree
+ * has it now (null: not known). A surface the app removed whose anchor the 1.0 tree no longer has
+ * (the plant's examples step removed it) is already gone: a note, no item.
  * `{ data, leftovers, notes }`.
  */
 export function carryProvenance({
@@ -68,6 +70,7 @@ export function carryProvenance({
   movedTo,
   editedId = () => null,
   appHas = () => false,
+  treeHas = () => null,
 }) {
   const data = structuredClone(theirs)
   const leftovers = []
@@ -165,6 +168,12 @@ export function carryProvenance({
       )
       continue
     }
+    if (s.anchor && treeHas(s.anchor) === false) {
+      notes.push(
+        `surfaces: the app removed ${s.id}, and the 1.0 tree has no ${s.anchor} either (the plant removed it): nothing to do`
+      )
+      continue
+    }
     if (s.kind === 'optional-feature' && planted.has(s.id)) {
       leftovers.push(
         leftover(
@@ -237,6 +246,7 @@ export const seam = {
         return f?.class === 'edited' ? f.id : null
       },
       appHas: p => ctx.old(p) !== null,
+      treeHas: p => ctx.now(p) !== null,
     })
     const text = formatJson(r.data)
     const writes = text === ctx.now(PROVENANCE) ? [] : [{ path: PROVENANCE, text, format: false }]

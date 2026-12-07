@@ -15,8 +15,8 @@
  *   removed stays removed (`mergeKeyed`'s `appValues`): the app's branding never turns into 1.0's.
  * - **The crons 1.0's toml declares stay.** The app's crons are carried (its own and its plugins'),
  *   but an expression 1.0's toml declares that the app's lacks (the app moved the kit's hourly
- *   sweep from :16) is put back, with an item: the sealed kit units run on 1.0's expressions
- *   (`units.test.ts` holds every unit cron to the tomls), and moving one is a patch of that unit.
+ *   sweep from :16) is put back, with an item: the kit's units run on 1.0's expressions
+ *   (`units.test.ts` holds every unit cron to the tomls), and moving one is an edit of that unit.
  */
 import { leftover, mergeKeyed, TOML } from './carry-lib.mjs'
 
@@ -136,7 +136,7 @@ export const seam = {
           leftover(
             `crons:${file}`,
             file,
-            `${file}: the app's crons lack ${restored.join(', ')}, which 1.0's toml declares; put back, because a sealed kit unit runs on it (units.test.ts holds every unit cron to both tomls). The app's own crons are kept${own.length ? ` (${own.join(', ')})` : ''}. Close with --nothing if that is right; to run the kit's task at the app's minute instead, patch the package that schedules it (kit-agents' \`scheduledTasks\`)`
+            `${file}: the app's crons lack ${restored.join(', ')}, which 1.0's toml declares; put back, because a kit unit runs on it (units.test.ts holds every unit cron to both tomls). The app's own crons are kept${own.length ? ` (${own.join(', ')})` : ''}. Close with --nothing if that is right; to run the kit's task at the app's minute instead, edit the package file that schedules it directly (kit-agents' \`scheduledTasks\`)`
           )
         )
       }

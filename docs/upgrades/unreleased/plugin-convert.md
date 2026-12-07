@@ -24,7 +24,7 @@ manual: false
 
 ## Conflicts to expect
 
-None: the files are sealed package files, and `apps/web/src/plugins/KIT.md` and the `rf-plugin` skill gain one paragraph each.
+None: the files are kit package files, and `apps/web/src/plugins/KIT.md` and the `rf-plugin` skill gain one paragraph each.
 
 ## Verify
 

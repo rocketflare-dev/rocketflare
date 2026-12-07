@@ -64,3 +64,10 @@ export function rewriteSource(options: {
   counts: { specifiers: number; statements: number; renamed: number; reversed: number }
   items: RewriteItem[]
 }
+/** What an import item says of a name found at no 1.0 home of its 0.x module (`gone`). */
+export function goneDetail(
+  name: string,
+  answer: { replacement?: string | null; candidates?: readonly string[] } | null | undefined
+): string
+/** The signature of exported declaration `name` in `text` (with the file's types its head names), or null. */
+export function declarationSignature(file: string, text: string, name: string): string | null

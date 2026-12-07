@@ -404,6 +404,62 @@ describe('the plan', () => {
       })
       .sort()
 
+  it('re-points a kit name a plugin may not import from to the public entry that exports it', () => {
+    root = mkdtempSync(path.join(tmpdir(), 'plugin-convert-public-home-'))
+    write(
+      '.rocketflare.json',
+      JSON.stringify({
+        kit: { version: '0.52.3', repo: 'x' },
+        app: null,
+        surfaces: [
+          {
+            id: 'gamma',
+            kind: 'plugin',
+            anchor: `${W}/plugin.json`,
+            paths: [`${W}/**`, `${S}/**`],
+            source: { repo: 'https://example.com/gamma.git', version: '0.3.0', commit: 'abc' },
+          },
+        ],
+      })
+    )
+    write('package.json', JSON.stringify({ name: 'kit', version: '0.52.3' }))
+    write('apps/web/package.json', JSON.stringify({ dependencies: {} }))
+    write(
+      'packages/kit-ai/package.json',
+      JSON.stringify({
+        name: '@rocketflare/kit-ai',
+        exports: { './knowledge/tools': './src/knowledge/tools/index.ts' },
+      })
+    )
+    write(
+      'packages/kit-ai/src/knowledge/tools/index.ts',
+      'export interface AgentToolContext { tenantId: string }\n'
+    )
+    // kit-sdk names it again (an alias of its own), so its declaration is another one.
+    write(
+      'packages/kit-sdk/package.json',
+      JSON.stringify({ name: '@rocketflare/kit-sdk', exports: { './ai': './src/ai.ts' } })
+    )
+    write(
+      'packages/kit-sdk/src/ai.ts',
+      "import type { AgentToolContext as Core } from '@rocketflare/kit-ai/knowledge/tools'\nexport type AgentToolContext = Core\n"
+    )
+    const { anchor: _a, ...onDisk } = manifest({ dependencies: {} })
+    write(`${W}/plugin.json`, JSON.stringify(onDisk))
+    write(
+      `${W}/index.ts`,
+      "import type { AgentToolContext } from '@rocketflare/kit-ai/knowledge/tools'\nexport type GammaCtx = AgentToolContext\n"
+    )
+    write(`${S}/index.ts`, 'export const gammaShared = { id: "gamma" }\n')
+
+    const plan = planConvert(root, 'gamma')
+
+    expect(plan.left.filter(l => l.kind === 'not-allowed')).toEqual([])
+    expect(String(plan.writes.get(`${PKG}/src/server.ts`))).toContain(
+      "import type { AgentToolContext } from '@rocketflare/kit-sdk/ai'"
+    )
+  })
+
   it('rewrites every import, counts what it leaves, and writes nothing', () => {
     root = mkdtempSync(path.join(tmpdir(), 'plugin-convert-plan-'))
     write(
@@ -589,6 +645,112 @@ describe('the plan', () => {
     // No `.tsx` of its own, yet `ServerPlugin` reaches kit-ui's `.tsx` modules: jsx is set.
     const tsconfig = JSON.parse(String(plan.writes.get(`${PKG}/tsconfig.json`)))
     expect(tsconfig.compilerOptions.jsx).toBe('react-jsx')
+  })
+
+  /** gamma reads delta's table through `allTables` only: no import of delta's own. */
+  const peerTableFixture = (requires: string[], deltaForm: 'package' | 'tree' = 'package') => {
+    root = mkdtempSync(path.join(tmpdir(), 'plugin-convert-peer-table-'))
+    write(
+      '.rocketflare.json',
+      JSON.stringify({
+        kit: { version: '0.52.3', repo: 'x' },
+        app: null,
+        surfaces: [
+          {
+            id: 'gamma',
+            kind: 'plugin',
+            anchor: `${W}/plugin.json`,
+            paths: [`${W}/**`, `${S}/**`],
+            source: { repo: 'https://example.com/gamma.git', version: '0.3.0', commit: 'abc' },
+          },
+        ],
+      })
+    )
+    write('package.json', JSON.stringify({ name: 'kit', version: '0.52.3' }))
+    write('apps/web/package.json', JSON.stringify({ dependencies: {} }))
+    if (deltaForm === 'package') {
+      write(
+        'packages/plugin-delta/package.json',
+        JSON.stringify({
+          name: '@rocketflare/plugin-delta',
+          exports: {
+            './schema': './src/schema/index.ts',
+            './contracts': './src/contracts/index.ts',
+          },
+        })
+      )
+      write('packages/plugin-delta/src/schema/index.ts', "export * from './accounts'\n")
+      write(
+        'packages/plugin-delta/src/schema/accounts.ts',
+        "export const deltaAccounts = pgTable('delta_accounts', {})\n"
+      )
+      write('packages/plugin-delta/src/contracts/index.ts', 'export const deltaShared = {}\n')
+    } else {
+      // delta is still a tree: the replant converts it after gamma.
+      write('apps/web/src/plugins/delta/plugin.json', JSON.stringify({ id: 'delta' }))
+      write('apps/web/src/plugins/delta/db/schema/index.ts', "export * from './accounts'\n")
+      write(
+        'apps/web/src/plugins/delta/db/schema/accounts.ts',
+        "export const deltaAccounts = pgTable('delta_accounts', {})\n"
+      )
+      write('packages/shared/src/plugins/delta/index.ts', 'export const deltaShared = {}\n')
+    }
+    const { anchor: _a, ...onDisk } = manifest({
+      dependencies: {},
+      scaffold: { files: [], tests: [] },
+      requires: { surfaces: [], plugins: requires },
+    })
+    write(`${W}/plugin.json`, JSON.stringify(onDisk))
+    write(
+      `${W}/index.ts`,
+      "import { allTables } from '@/plugins/api/peers'\nexport const linked = (db: never) => allTables(db).deltaAccounts\n"
+    )
+    write(`${S}/index.ts`, 'export const gammaShared = { id: "gamma" }\n')
+    return planConvert(root, 'gamma')
+  }
+
+  it('makes a required plugin whose tables it reads through allTables a dependency, registered', () => {
+    const plan = peerTableFixture(['delta >=1.0.0'])
+    expect(plan.deps.dependencies).toMatchObject({ '@rocketflare/plugin-delta': 'workspace:*' })
+    const registry = String(plan.writes.get(`${PKG}/src/registry.test-d.ts`))
+    expect(registry).toContain("from '@rocketflare/plugin-delta/schema'")
+    expect(registry).toContain(
+      "import type { deltaShared } from '@rocketflare/plugin-delta/contracts'"
+    )
+    expect(plan.left.filter(l => l.kind === 'optional-peer-table')).toEqual([])
+  })
+
+  it('leaves a read of a plugin it does not require as an optional peer table, with the form', () => {
+    const plan = peerTableFixture([])
+    expect(plan.deps.dependencies).not.toHaveProperty('@rocketflare/plugin-delta')
+    expect(String(plan.writes.get(`${PKG}/src/registry.test-d.ts`))).not.toContain('plugin-delta')
+    expect(plan.left.filter(l => l.kind === 'optional-peer-table')).toEqual([
+      expect.objectContaining({
+        file: `${W}/index.ts`,
+        line: 2,
+        specifier: '@rocketflare/plugin-delta/schema',
+        detail: "deltaAccounts is delta's, which requires.plugins does not name",
+      }),
+    ])
+    expect(LEFT_KINDS['optional-peer-table']).toMatch(/as \{ t\?: typeof t \}/)
+  })
+
+  it('counts a peer still in tree form, converted after it, by the package it will become', () => {
+    const optional = peerTableFixture([], 'tree')
+    expect(optional.left.filter(l => l.kind === 'optional-peer-table')).toEqual([
+      expect.objectContaining({
+        file: `${W}/index.ts`,
+        specifier: '@rocketflare/plugin-delta/schema',
+        detail: "deltaAccounts is delta's, which requires.plugins does not name",
+      }),
+    ])
+    const required = peerTableFixture(['delta >=1.0.0'], 'tree')
+    expect(required.deps.dependencies).toMatchObject({ '@rocketflare/plugin-delta': 'workspace:*' })
+    const registry = String(required.writes.get(`${PKG}/src/registry.test-d.ts`))
+    expect(registry).toContain("from '@rocketflare/plugin-delta/schema'")
+    expect(registry).toContain(
+      "import type { deltaShared } from '@rocketflare/plugin-delta/contracts'"
+    )
   })
 })
 
@@ -903,6 +1065,99 @@ describe('the assembly convert writes for a plugin of the mounts shape', () => {
     expect(JSON.parse(text(plan, `${DP}/plugin.json`)).dependencies).toMatchObject({
       'apps/web': { 'chart-peer': '^3.0.0' },
     })
+  })
+
+  it('puts the tree’s Node scripts at the package’s scripts/, outside src/, re-pointed', () => {
+    const root = fixture()
+    write(
+      `${D}/scripts/eval.ts`,
+      [
+        "import { readFileSync } from 'node:fs'",
+        "import { protocolRouter } from '../protocol'",
+        "import { deltaRouter } from '../api/routes'",
+        'export const run = () => [readFileSync, protocolRouter, deltaRouter]',
+        '',
+      ].join('\n')
+    )
+    const plan = planConvert(root, 'delta')
+    expect(plan.placed.find(p => p.from === `${D}/scripts/eval.ts`)?.to).toBe(
+      `${DP}/scripts/eval.ts`
+    )
+    expect([...plan.writes.keys()].filter(f => f.startsWith(`${DP}/src/scripts/`))).toEqual([])
+    // An engine module is re-pointed from the new place.
+    expect(text(plan, `${DP}/scripts/eval.ts`)).toContain("from '../src/protocol'")
+    // A scaffold file the script reaches cannot follow it: an item naming the script.
+    expect(plan.left.filter(l => l.file === `${D}/scripts/eval.ts`)).toEqual([
+      expect.objectContaining({
+        kind: 'script',
+        line: 3,
+        specifier: '../api/routes',
+        detail: 'engine-imports-scaffold',
+      }),
+    ])
+    expect(LEFT_KINDS.script).toBeTruthy()
+  })
+
+  it('leaves a self-path only where the new place names another target', () => {
+    const root = fixture()
+    write(`${D}/tests/api/__snapshots__/before.json`, '{}\n')
+    // Beside the test, at any depth: right after the move.
+    write(
+      `${D}/tests/api/snap.test.ts`,
+      "import path from 'node:path'\nexport const f = path.resolve(__dirname, '__snapshots__/before.json')\n"
+    )
+    // Up to the app's migrations: five levels from the tree, other levels from the package.
+    write(
+      `${D}/tests/api/mig.test.ts`,
+      "import path from 'node:path'\nexport const f = path.join(__dirname, '../../../../../migrations/x.sql')\n"
+    )
+    // To a plugin folder that moved under src/: the old count names nothing now.
+    write(
+      `${D}/tests/api/ui.test.ts`,
+      "import path from 'node:path'\nexport const d = path.resolve(__dirname, '../../protocol.ts')\n"
+    )
+    // No literal to read: left.
+    write(`${D}/tests/api/dir.test.ts`, 'export const d = __dirname\n')
+    const plan = planConvert(root, 'delta')
+    const selfPaths = plan.left.filter(l => l.kind === 'self-path').map(l => l.file)
+    expect(selfPaths.sort()).toEqual(
+      [
+        `${D}/tests/api/dir.test.ts`,
+        `${D}/tests/api/mig.test.ts`,
+        `${D}/tests/api/ui.test.ts`,
+      ].sort()
+    )
+  })
+
+  it('re-points text naming a moved path: a host file’s comment, the README’s map', () => {
+    const root = fixture()
+    write(`${D}/scripts/eval.ts`, "export const run = () => 'eval'\n")
+    write(
+      'apps/evals/suites/delta.eval.ts',
+      `/** Seeds through ${D}/scripts/eval.ts (see ${D}/protocol.ts). */\nexport const x = 1\n`
+    )
+    write(`${D}/CLAUDE.md`, `# Delta\n\n| \`${D}/protocol.ts\` | the protocol |\n`)
+    const plan = planConvert(root, 'delta')
+    const evalText = text(plan, 'apps/evals/suites/delta.eval.ts')
+    expect(evalText).toContain(`${DP}/scripts/eval.ts`)
+    expect(evalText).toContain(`${DP}/src/protocol.ts`)
+    expect(evalText).not.toContain(`${D}/`)
+    expect(text(plan, `${DP}/README.md`)).toContain(`\`${DP}/src/protocol.ts\``)
+  })
+
+  it('names the re-export to add for an evals file reaching a module the package does not export', () => {
+    const root = fixture()
+    write(
+      'apps/evals/suites/delta.eval.ts',
+      "import { protocolRouter } from '@/plugins/delta/protocol'\nexport const x = protocolRouter\n"
+    )
+    const plan = planConvert(root, 'delta')
+    const crossing = plan.left.find(l => l.kind === 'host-crossing')
+    expect(crossing?.file).toBe('apps/evals/suites/delta.eval.ts')
+    expect(crossing?.detail).toContain(
+      `add \`export { protocolRouter } from './protocol'\` to ${DP}/src/testing.ts`
+    )
+    expect(crossing?.detail).toContain("import '@rocketflare/plugin-delta/testing' here")
   })
 
   it('moves an unscopedAllowlist key with its file into the package', () => {

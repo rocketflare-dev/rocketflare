@@ -111,7 +111,11 @@ export function createExportReader({ repoRoot, resolve }) {
       throw new Error(`${file}: exports '${binding.local}', which it neither declares nor imports`)
     }
     const t = target(file, binding.from)
-    if (t.external) return { kind: 'external', file: binding.from, members: [] }
+    if (t.external) {
+      // `imported`: the library's own name, which an alias (`export { EventType as AguiEventType }`)
+      // does not carry: importing the alias from the library is TS2724.
+      return { kind: 'external', file: binding.from, imported: binding.imported, members: [] }
+    }
     if (binding.imported === '*') return { kind: 'value', file: t.file, members: [] }
     const found = resolveExport(t.file, binding.imported, seen)
     if (!found) throw new Error(`${file}: '${binding.imported}' is not exported by ${t.file}`)

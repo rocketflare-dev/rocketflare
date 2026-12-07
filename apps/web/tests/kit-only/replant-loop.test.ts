@@ -22,19 +22,72 @@ import {
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import {
+  noDevVarsReason,
+  rangeKeptReason,
+  sameMajor,
+} from '../../../../scripts/replant/auto-close.mjs'
+import { behaviourItems, navFindings } from '../../../../scripts/replant/behaviour.mjs'
+import { carryPackageJson, lockedVersions } from '../../../../scripts/replant/carry-config.mjs'
+import { USAGE as CHECK_USAGE } from '../../../../scripts/replant/check.mjs'
 import { main as finish } from '../../../../scripts/replant/finish.mjs'
-import { roleLinesChanged, selectItemTests } from '../../../../scripts/replant/item-tests.mjs'
-import { knownObsolete } from '../../../../scripts/replant/known-obsolete.mjs'
-import { main as next } from '../../../../scripts/replant/next.mjs'
-import { alsoProblem, closeProblem, main as done } from '../../../../scripts/replant/next-done.mjs'
-import { currentHome, orderedOpen, pendingPhases } from '../../../../scripts/replant/next-lib.mjs'
+import { itemCommits, renderReport } from '../../../../scripts/replant/finish-lib.mjs'
+import { USAGE as INVENTORY_USAGE } from '../../../../scripts/replant/inventory.mjs'
+import {
+  itemTests,
+  roleLinesChanged,
+  selectItemTests,
+} from '../../../../scripts/replant/item-tests.mjs'
+import { knownChanges, knownObsolete } from '../../../../scripts/replant/known-obsolete.mjs'
+import { detailText, USAGE as NEXT_USAGE, main as next } from '../../../../scripts/replant/next.mjs'
+import {
+  alsoProblem,
+  assignFiles,
+  closeProblem,
+  coverFailures,
+  USAGE as DONE_USAGE,
+  main as done,
+  droppedImportItems,
+  failingTestFiles,
+  groupSitesLeft,
+  itemHolding,
+  kitTestCopies,
+  lintPaths,
+  lintsWholeTree,
+  loadFailureReason,
+  unloadableFiles,
+} from '../../../../scripts/replant/next-done.mjs'
+import {
+  currentHome,
+  orderedOpen,
+  pendingPhases,
+  seamHints,
+} from '../../../../scripts/replant/next-lib.mjs'
 import {
   EXCLUDE_LINE,
   excludeFileOf,
   removeSkill,
   SKILL_DIR,
 } from '../../../../scripts/replant/next-skill.mjs'
-import { PUBLIC_FORMS, publicFormsOf } from '../../../../scripts/replant/public-forms.mjs'
+import { USAGE as PLANT_USAGE } from '../../../../scripts/replant/plant.mjs'
+import {
+  dependentPlugins,
+  rederiveDependents,
+  typecheckCheckItem,
+} from '../../../../scripts/replant/plugins.mjs'
+import {
+  convertLeftHelp,
+  repointConverted,
+  routeTypecheck,
+  splitTypecheck,
+  typecheckErrorsByFile,
+} from '../../../../scripts/replant/plugins-lib.mjs'
+import {
+  PUBLIC_FORMS,
+  publicFormsOf,
+  publicFormsOfModule,
+} from '../../../../scripts/replant/public-forms.mjs'
+import { goneDetail } from '../../../../scripts/replant/rewrite-lib.mjs'
 import type { Item } from '../../../../scripts/replant/state.mjs'
 import { ENV, fakePnpm, git, replantWorld } from './fixtures/replant-kit'
 
@@ -404,6 +457,110 @@ describe('replant next: one item at a time, in a fixed order', () => {
     expect(after.map(i => i.id)).toEqual(EXPECTED_ORDER)
   })
 
+  it("keeps it last too while a published plugin's table is still the copy's to re-make", () => {
+    const items = w
+      .stateOf()
+      .items.filter((i: Item) => i.state !== 'done')
+      .map((i: Item) => ({ ...i, state: 'todo' as const }))
+    // The app's column on a published plugin's table, re-made on its package (the pilot app's
+    // inbox and freeagent): generated before it, the migration drops the app's columns.
+    const pluginColumn = {
+      id: 'plugin-edit-inbox-schema',
+      kind: 'plugin-edit',
+      paths: ['apps/web/src/plugins/inbox/db/schema/inbox.ts'],
+      state: 'todo' as const,
+      source: {
+        detail: { home: { kind: 'engine', path: 'packages/plugin-inbox/src/schema/inbox.ts' } },
+      },
+    }
+    const tables = {
+      id: 'plugin-tables-inbox',
+      kind: 'plugin-tables',
+      paths: ['apps/web/migrations/'],
+      state: 'todo' as const,
+    }
+    const notSchema = {
+      ...pluginColumn,
+      id: 'plugin-edit-inbox-routes',
+      paths: ['apps/web/src/plugins/inbox/api/routes.ts'],
+      source: {},
+    }
+    for (const blocker of [pluginColumn, tables])
+      expect(orderedOpen([...items, blocker] as Item[]).at(-1)?.id, blocker.id).toBe(
+        'carry:migrations:generate'
+      )
+    expect(orderedOpen([...items, notSchema] as Item[]).at(-1)?.id).not.toBe(
+      'carry:migrations:generate'
+    )
+  })
+
+  it("prints a plugin item's detail record as its fields, never [object Object]", async () => {
+    const w2 = world()
+    const statePath = path.join(w2.wt, `.upgrade/replant-${V}/state.json`)
+    const s = w2.stateOf()
+    s.items.push({
+      id: 'plugin-convert-left-notes',
+      kind: 'plugin-convert-left',
+      paths: ['packages/plugin-notes/src/index.ts'],
+      state: 'todo',
+      source: {
+        plugin: 'notes',
+        description: 'packages/plugin-notes/src/index.ts:1: `plugin convert` left host-import',
+        detail: {
+          left: {
+            file: 'apps/web/src/plugins/notes/index.ts',
+            to: 'packages/plugin-notes/src/index.ts',
+            kind: 'host-import',
+            line: 1,
+            specifier: '@/db',
+            detail: 'a host module',
+          },
+        },
+      },
+    })
+    writeFileSync(statePath, JSON.stringify(s))
+    const r = await run(next, [w2.wt, '--id', 'plugin-convert-left-notes'])
+    expect(r.code, r.out).toBe(0)
+    expect(r.out).not.toContain('[object Object]')
+    expect(r.out).toContain(
+      '  detail: left: { file: apps/web/src/plugins/notes/index.ts; to: packages/plugin-notes/src/index.ts; kind: host-import; line: 1; specifier: @/db; detail: a host module }'
+    )
+    expect(
+      detailText({ home: { kind: 'engine', path: 'p.ts', guessed: false }, inventory: 'x' })
+    ).toBe('home: { kind: engine; path: p.ts; guessed: false }; inventory: x')
+    expect(detailText('as it is')).toBe('as it is')
+
+    // An import of the 0.x barrel 1.0 no longer has: its names' public forms are the candidates.
+    const s2 = w2.stateOf()
+    s2.items.push({
+      id: 'plugin-convert-left-peers',
+      kind: 'plugin-convert-left',
+      paths: ['packages/plugin-notes/src/peers.ts'],
+      state: 'todo',
+      source: {
+        plugin: 'notes',
+        description: 'packages/plugin-notes/src/peers.ts:1: `plugin convert` left outside',
+        detail: {
+          left: {
+            file: 'apps/web/src/plugins/notes/peers.ts',
+            to: 'packages/plugin-notes/src/peers.ts',
+            kind: 'outside',
+            line: 1,
+            specifier: '@/plugins/api/peers',
+            detail: 'apps/web/src/plugins/api/peers does not resolve',
+          },
+        },
+      },
+    })
+    writeFileSync(statePath, JSON.stringify(s2))
+    const p = await run(next, [w2.wt, '--id', 'plugin-convert-left-peers'])
+    expect(p.code, p.out).toBe(0)
+    expect(p.out).toContain(
+      'candidates: @rocketflare/kit-sdk/db#allTables, @rocketflare/kit-sdk/units#extensions'
+    )
+    expect(p.out).toContain('makeJobCtx({ db, unit })')
+  })
+
   it('prints what each kind needs, marks it doing, and moves on once it is set aside', async () => {
     const seen: string[] = []
     const texts: Record<string, string> = {}
@@ -553,8 +710,37 @@ describe('replant next: resume', () => {
   })
 })
 
+describe('replant next --id --reopen', () => {
+  it('takes a done item back for a follow-up fix, and done closes it again in a commit of its own', async () => {
+    const w = world()
+    await run(next, [w.wt, '--json'])
+    write(w.wt, 'apps/web/wrangler.toml', 'X = "app"\n')
+    const closed = await run(done, [w.wt, 'carry:tomls:conflict:X', '--note', "kept the app's X"])
+    expect(closed.code, closed.out).toBe(0)
+    const first = w.stateOf().items.find((i: Item) => i.id === 'carry:tomls:conflict:X').commit
+    // The follow-up, made before taking the item back: a change that belongs to no open item.
+    write(w.wt, 'apps/web/wrangler.toml', 'X = "app" # the app\'s, kept\n')
+    const plain = await run(next, [w.wt, '--id', 'carry:tomls:conflict:X'])
+    expect(plain.code).toBe(1)
+    expect(plain.out).toContain('--id carry:tomls:conflict:X --reopen')
+    const reopened = await run(next, [w.wt, '--id', 'carry:tomls:conflict:X', '--reopen'])
+    expect(reopened.code, reopened.out).toBe(0)
+    const item = w.stateOf().items.find((i: Item) => i.id === 'carry:tomls:conflict:X')
+    expect(item.state).toBe('doing')
+    expect(item.reopened).toEqual([first])
+    const again = await run(done, [w.wt, 'carry:tomls:conflict:X', '--note', 'the comment kept'])
+    expect(again.code, again.out).toBe(0)
+    const after = w.stateOf().items.find((i: Item) => i.id === 'carry:tomls:conflict:X')
+    expect(after.state).toBe('done')
+    expect(after.commit).not.toBe(first)
+    expect(git(w.wt, 'log', '-1', '--format=%(trailers:key=Replant-Item,valueonly)').trim()).toBe(
+      'carry:tomls:conflict:X'
+    )
+  })
+})
+
 describe('replant next --id', () => {
-  it('takes another item while the doing one has nothing uncommitted, and refuses once it has', async () => {
+  it('takes another item while the doing one has nothing uncommitted, and once it has, shows another only to read', async () => {
     const w = world()
     const first = await run(next, [w.wt, '--json'])
     expect(JSON.parse(first.out).item.id).toBe('carry:tomls:conflict:X')
@@ -564,9 +750,228 @@ describe('replant next --id', () => {
     expect(items.find((i: Item) => i.id === 'carry:tomls:conflict:X').state).toBe('todo')
     expect(items.find((i: Item) => i.id === 'main:abc').state).toBe('doing')
     write(w.wt, 'apps/web/src/x.ts', 'export const x = 1\n')
-    const refused = await run(next, [w.wt, '--id', 'guidance-1'])
-    expect(refused.code).toBe(1)
-    expect(refused.out).toContain('main:abc is doing, with uncommitted changes')
+    // Once it has, another item is shown to read, never taken: the doing one keeps its place.
+    const read = await run(next, [w.wt, '--id', 'guidance-1'])
+    expect(read.code, read.out).toBe(0)
+    expect(read.out).toContain('Read only: main:abc is doing, with uncommitted changes')
+    expect(read.out).toContain('guidance-1')
+    const after = w.stateOf().items
+    expect(after.find((i: Item) => i.id === 'guidance-1').state).toBe('todo')
+    expect(after.find((i: Item) => i.id === 'main:abc').state).toBe('doing')
+  })
+})
+
+describe('replant next and done: a plugin item that leaves a package that does not load', () => {
+  const blocker = {
+    id: 'plugin-convert-left-1',
+    kind: 'plugin-convert-left',
+    paths: ['packages/plugin-crm/src/api/routes.ts'],
+    state: 'todo',
+    source: { detail: { left: { kind: 'app-import', specifier: '@/plugins/api/peers' } } },
+  }
+  const selfPath = {
+    id: 'plugin-convert-left-2',
+    kind: 'plugin-convert-left',
+    paths: ['packages/plugin-crm/tests/api/snap.test.ts'],
+    state: 'todo',
+    source: { detail: { left: { kind: 'self-path', specifier: '../../x' } } },
+  }
+  const addItems = (w: ReturnType<typeof world>, extra: object[]) => {
+    const file = path.join(w.wt, '.upgrade', `replant-${V}`, 'state.json')
+    const state = JSON.parse(readFileSync(file, 'utf8'))
+    state.items.push(...extra)
+    writeFileSync(file, JSON.stringify(state, null, 2))
+  }
+
+  it('is served before the first item whose done runs tests, in next and in next --all', async () => {
+    const w = world()
+    await run(next, [w.wt, '--json'])
+    const base = w
+      .stateOf()
+      .items.filter((i: Item) => i.state !== 'done')
+      .map((i: Item) => ({ ...i, state: 'todo' as const }))
+    const ids = orderedOpen([...base, blocker, selfPath] as Item[]).map(i => i.id)
+    // edited-core (a package edit) is the first item that runs tests: the blocker goes before it;
+    // a self-path only points a path elsewhere and keeps its place among the other items.
+    expect(ids.indexOf(blocker.id)).toBe(ids.indexOf('edited-core') - 1)
+    expect(ids.indexOf('carry:migrations:generate')).toBeLessThan(ids.indexOf(blocker.id))
+    expect(ids.indexOf(selfPath.id)).toBeGreaterThan(ids.indexOf('main:abc'))
+    // A theme carry leftover runs the theme floors: the blocker comes before it too.
+    const theme = {
+      id: 'carry:theme:css:apps/web/src/ui/index.css::root',
+      kind: 'carry-leftover',
+      paths: ['apps/web/src/ui/index.css'],
+      state: 'todo',
+      source: {},
+    }
+    const withTheme = orderedOpen([...base, theme, blocker] as Item[]).map(i => i.id)
+    expect(withTheme.indexOf(blocker.id)).toBe(withTheme.indexOf(theme.id) - 1)
+
+    addItems(w, [blocker])
+    const all = await run(next, [w.wt, '--all'])
+    expect(all.code, all.out).toBe(0)
+    expect(all.out).toContain('1 plugin item(s) leave a package whose modules do not load')
+    expect(all.out.indexOf(blocker.id)).toBeLessThan(all.out.indexOf('edited-core'))
+  })
+
+  it('serves a carry leftover whose done runs tests after them, the database item still first, in next --all too', async () => {
+    const w = world()
+    await run(next, [w.wt, '--json'])
+    const theme = {
+      id: 'carry:theme:css:apps/web/src/ui/index.css::root',
+      kind: 'carry-leftover',
+      paths: ['apps/web/src/ui/index.css'],
+      state: 'todo',
+      source: {},
+    }
+    const config = {
+      id: 'carry:config:.gitleaks.toml',
+      kind: 'carry-leftover',
+      paths: ['.gitleaks.toml'],
+      state: 'todo',
+      source: {},
+    }
+    const base = w
+      .stateOf()
+      .items.filter((i: Item) => i.state !== 'done')
+      .map((i: Item) => ({ ...i, state: 'todo' as const }))
+    const ids = orderedOpen([...base, theme, config, blocker] as Item[]).map(i => i.id)
+    // A leftover that runs no test, then the database item, then the unloadable plugin items,
+    // then the theme leftover whose done runs the theme floors.
+    expect(ids.indexOf(config.id)).toBeLessThan(ids.indexOf('carry:migrations:generate'))
+    expect(ids.indexOf('carry:migrations:generate')).toBeLessThan(ids.indexOf(blocker.id))
+    expect(ids.indexOf(blocker.id)).toBe(ids.indexOf(theme.id) - 1)
+
+    addItems(w, [theme, config, blocker])
+    const all = await run(next, [w.wt, '--all'])
+    expect(all.code, all.out).toBe(0)
+    const at = (text: string) => all.out.indexOf(`| ${text} `)
+    expect(at(config.id)).toBeLessThan(at('carry:migrations:generate'))
+    expect(at('carry:migrations:generate')).toBeLessThan(at(blocker.id))
+    expect(at(blocker.id)).toBeLessThan(at(theme.id))
+    // Its section says why it waits.
+    expect(all.out).toContain('## carry-leftover, runs tests (1)')
+  })
+
+  it('names the files a test run could not load', () => {
+    const wt = '/work/app-replant'
+    const out = [
+      "Error: packages/plugin-crm/src/api/routes.ts:23 imports '@/plugins/api/peers', an alias of the app",
+      '  Plugin: rocketflare:package-boundary',
+      '  File: /work/app-replant/packages/plugin-crm/src/api/routes.ts:23:4',
+      'Error: Failed to load url /src/plugins/api (resolved id: /src/plugins/api) in /work/app-replant/packages/plugin-hr/src/a.ts. Does the file exist?',
+      'Error: Failed to resolve import "../dates" from "packages/plugin-res/src/contracts.ts". Does the file exist?',
+    ].join('\n')
+    expect(unloadableFiles(wt, out)).toEqual([
+      'packages/plugin-crm/src/api/routes.ts',
+      'packages/plugin-hr/src/a.ts',
+      'packages/plugin-res/src/contracts.ts',
+    ])
+    expect(unloadableFiles(wt, 'FAIL tests/ui/contrast.test.ts > a floor')).toEqual([])
+  })
+
+  it("attributes a run that fails on another open item's unloadable file to that item", async () => {
+    const w = world()
+    withKitTests(w.wt)
+    const pnpm = testPnpm()
+    const PATH = process.env.PATH
+    process.env.PATH = `${pnpm.bin}${path.delimiter}${PATH}`
+    try {
+      await run(next, [w.wt, '--json'])
+      addItems(w, [blocker])
+      await run(next, [w.wt, '--id', 'edited-core'])
+      write(w.wt, 'packages/kit-core/src/text/slug.ts', 'export const slug = (s: string) => s\n')
+      process.env.FAKE_TEST_OUT = `  Plugin: rocketflare:package-boundary\n  File: ${path.join(realpathSync(w.wt), blocker.paths[0])}`
+      let closed: { code: number; out: string }
+      try {
+        closed = await run(done, [
+          w.wt,
+          'edited-core',
+          '--rung',
+          'edit',
+          '--note',
+          'slugs keep case',
+        ])
+      } finally {
+        delete process.env.FAKE_TEST_OUT
+      }
+      expect(closed.code, closed.out).toBe(0)
+      expect(closed.out).toContain('attributed to another open item')
+      expect(
+        git(w.wt, 'log', '-1', '--format=%(trailers:key=Replant-Tests-Failing,valueonly)')
+      ).toContain(`${blocker.id} (${blocker.paths[0]})`)
+    } finally {
+      process.env.PATH = PATH
+    }
+  })
+
+  it('never attributes an assertion failure in the same run to the unloadable file', async () => {
+    const w = world()
+    withKitTests(w.wt)
+    const pnpm = testPnpm()
+    const PATH = process.env.PATH
+    process.env.PATH = `${pnpm.bin}${path.delimiter}${PATH}`
+    try {
+      await run(next, [w.wt, '--json'])
+      addItems(w, [blocker])
+      await run(next, [w.wt, '--id', 'edited-core'])
+      write(w.wt, 'packages/kit-core/src/text/slug.ts', 'export const slug = (s: string) => s\n')
+      process.env.FAKE_TEST_OUT = [
+        ' FAIL  packages/kit-core/tests/config/config-builder.test.ts > slices',
+        'AssertionError: expected 1 to be 2',
+        '  Plugin: rocketflare:package-boundary',
+        `  File: ${path.join(realpathSync(w.wt), blocker.paths[0])}`,
+      ].join('\n')
+      let closed: { code: number; out: string }
+      try {
+        closed = await run(done, [
+          w.wt,
+          'edited-core',
+          '--rung',
+          'edit',
+          '--note',
+          'slugs keep case',
+        ])
+      } finally {
+        delete process.env.FAKE_TEST_OUT
+      }
+      expect(closed.code, closed.out).toBe(1)
+      expect(closed.out).not.toContain('attributed to another open item')
+    } finally {
+      process.env.PATH = PATH
+    }
+  })
+
+  it('attributes a run only when every failing file is a load failure of a held file', () => {
+    const wt = '/work/app-replant'
+    const items = [blocker] as Item[]
+    const file = `/work/app-replant/${blocker.paths[0]}`
+    const loadFail = (test: string) => [
+      ` FAIL  ${test} [ ${test} ]`,
+      '  Plugin: rocketflare:package-boundary',
+      `  File: ${file}`,
+    ]
+    const one = { label: 'x', out: loadFail('tests/api/a.test.ts').join('\n') }
+    expect(loadFailureReason(wt, items, one, new Set())).toContain(blocker.id)
+    // A second file failing to load on a file no open item holds: the change's own.
+    const mixed = {
+      label: 'x',
+      out: [
+        ...loadFail('tests/api/a.test.ts'),
+        ' FAIL  tests/api/b.test.ts [ tests/api/b.test.ts ]',
+        'Error: Failed to resolve import "./gone" from "apps/web/src/mine.ts". Does the file exist?',
+      ].join('\n'),
+    }
+    expect(loadFailureReason(wt, items, mixed, new Set())).toBeNull()
+    const asserted = {
+      label: 'x',
+      out: [
+        ...loadFail('tests/api/a.test.ts'),
+        ' FAIL  tests/api/c.test.ts > adds',
+        'AssertionError: no',
+      ].join('\n'),
+    }
+    expect(loadFailureReason(wt, items, asserted, new Set())).toBeNull()
   })
 })
 
@@ -598,6 +1003,55 @@ describe('replant next: the public form of a kit-internal name', () => {
     expect(publicFormsOf(['somethingElse'])).toEqual([])
   })
 
+  it('names the 1.0 forms of what @/plugins/api/peers gave: allTables, extensions, the test kit', () => {
+    expect(publicFormsOf(['allTables'])[0]).toMatchObject({
+      id: 'all-tables',
+      candidates: ['@rocketflare/kit-sdk/db#allTables'],
+    })
+    expect(publicFormsOf(['extensions'])[0].use).toContain('ctx.units')
+    expect(publicFormsOf(['extensions'])[0].use).toContain('makeJobCtx({ db, unit })')
+    const peers = publicFormsOfModule('@/plugins/api/peers').flatMap(f => f.candidates)
+    expect(peers).toEqual(
+      expect.arrayContaining([
+        '@rocketflare/kit-sdk/db#allTables',
+        '@rocketflare/kit-sdk/units#extensions',
+        '@rocketflare/kit-testkit/unit#makeJobCtx',
+      ])
+    )
+    expect(publicFormsOfModule('apps/web/src/plugins/api/peers.ts')).toHaveLength(2)
+    expect(publicFormsOfModule('@/plugins/api/other')).toEqual([])
+  })
+
+  it('never says "not exported anywhere" of a name 1.0 exports', () => {
+    expect(goneDetail('allTables', { replacement: null })).not.toContain('not exported anywhere')
+    expect(goneDetail('allTables', { replacement: null })).toContain('@rocketflare/kit-sdk/db')
+    expect(goneDetail('extensions', {})).toContain('@rocketflare/kit-sdk/units')
+    expect(goneDetail('thing', { candidates: ['@rocketflare/kit-core/x#thing'] })).toContain(
+      '1.0 exports a `thing` from @rocketflare/kit-core/x#thing'
+    )
+    expect(goneDetail('thing', {})).toBe('`thing` is not exported anywhere in 1.0')
+    expect(goneDetail('thing', { replacement: 'a slot' })).toBe('`thing` is gone in 1.0: a slot')
+  })
+
+  it('gives a convert-left item its candidates, and a self-path the target the old path named', () => {
+    expect(
+      convertLeftHelp({ kind: 'outside', specifier: '@/plugins/api/peers' }, null).candidates
+    ).toContain('@rocketflare/kit-sdk/db#allTables')
+    const help = convertLeftHelp(
+      {
+        kind: 'self-path',
+        file: 'apps/web/src/plugins/notes/server/seed.ts',
+        to: 'packages/plugin-notes/src/server/seed.ts',
+        specifier: 'import.meta.dirname',
+      },
+      "const sql = path.join(import.meta.dirname, '../../../../migrations', 'seed.sql')\n"
+    )
+    expect(help.hint).toContain("re-count `../` for the package's depth")
+    expect(help.hint).toContain(
+      "'../../../../migrations/seed.sql' named apps/web/migrations/seed.sql from apps/web/src/plugins/notes/server; from packages/plugin-notes/src/server it is '../../../../apps/web/migrations/seed.sql'"
+    )
+  })
+
   it('points every entry at rows the 1.0 ledger has as public', () => {
     const root = path.resolve(import.meta.dirname, '../../../..')
     const rows: Record<string, { tier: string }> = {}
@@ -605,6 +1059,266 @@ describe('replant next: the public form of a kit-internal name', () => {
       Object.assign(rows, JSON.parse(readFileSync(path.join(root, 'docs/ledger', f), 'utf8')).rows)
     for (const e of PUBLIC_FORMS)
       for (const key of e.ledger) expect(rows[key]?.tier, `${e.id}: ${key}`).toBe('public')
+  })
+})
+
+describe('a plugin check that fails on the typecheck', () => {
+  const out = [
+    'src/server/routes.ts(4,10): error TS2305: Module has no exported member x.',
+    'src/server/routes.ts(9,1): error TS2304: Cannot find name y.',
+    'src/ui/page.tsx(2,3): error TS2307: Cannot find module z.',
+    'src/peers.ts(1,10): error TS2307: Cannot find module @/plugins/api/peers.',
+    'Found 4 errors.',
+  ].join('\n')
+  const PKG = 'packages/plugin-notes'
+
+  it('names the files from the errors, and leaves those another item holds to it', () => {
+    const byFile = typecheckErrorsByFile(out, PKG)
+    expect([...byFile.keys()]).toEqual([
+      `${PKG}/src/server/routes.ts`,
+      `${PKG}/src/ui/page.tsx`,
+      `${PKG}/src/peers.ts`,
+    ])
+    expect(byFile.get(`${PKG}/src/server/routes.ts`)).toEqual([
+      '4:10 TS2305 Module has no exported member x.',
+      '9:1 TS2304 Cannot find name y.',
+    ])
+    const split = splitTypecheck(byFile, [
+      { id: 'left-peers', state: 'todo', paths: [`${PKG}/src/peers.ts`] },
+      { id: 'lint', state: 'todo', paths: [`${PKG}/`] },
+      { id: 'closed', state: 'done', paths: [`${PKG}/src/ui/page.tsx`] },
+    ])
+    expect(split.paths).toEqual([`${PKG}/src/server/routes.ts`, `${PKG}/src/ui/page.tsx`])
+    expect(Object.keys(split.errors)).toEqual(split.paths)
+    expect([...split.attached]).toEqual([
+      [
+        'left-peers',
+        new Map([[`${PKG}/src/peers.ts`, ['1:10 TS2307 Cannot find module @/plugins/api/peers.']]]),
+      ],
+    ])
+  })
+
+  it('treats an item path that is a folder without a trailing slash as a folder (the database item)', () => {
+    const items = [
+      {
+        id: 'carry:migrations:generate',
+        kind: 'carry-leftover',
+        paths: ['apps/web/migrations'],
+        state: 'todo',
+      },
+    ] as Item[]
+    const changed = [
+      'apps/web/migrations/0052_replant.sql',
+      'apps/web/migrations/meta/_journal.json',
+    ]
+    const a = assignFiles(
+      [
+        {
+          id: 'carry:migrations:generate',
+          note: 'the 1.0 migration',
+          nothing: false,
+          also: [],
+          files: [],
+        },
+      ],
+      items,
+      changed
+    )
+    expect(a.problems).toEqual([])
+    expect(a.byDecision.get('carry:migrations:generate')).toEqual(changed)
+    expect(itemHolding(items, 'apps/web/migrations/0052_replant.sql')?.id).toBe(
+      'carry:migrations:generate'
+    )
+    // A sibling whose name only starts the same is not under it.
+    expect(itemHolding(items, 'apps/web/migrations-old/x.sql')).toBeNull()
+  })
+
+  it("never lets a plugin-lint item's package folder claim the files no decision names", () => {
+    const items = [
+      { id: 'lint', kind: 'plugin-lint', paths: [`${PKG}/`], state: 'todo' },
+      { id: 'edit', kind: 'plugin-edit', paths: [`${PKG}/src/a.ts`], state: 'todo' },
+    ] as Item[]
+    const d = (id: string, nothing = false, files: string[] = []) => ({
+      id,
+      note: 'a note of some words',
+      nothing,
+      also: [],
+      files,
+    })
+    const a = assignFiles([d('lint', true), d('edit')], items, [
+      `${PKG}/src/a.ts`,
+      `${PKG}/package.json`,
+    ])
+    expect(a.byDecision.get('lint')).toEqual([])
+    expect(a.problems).toEqual([
+      expect.stringContaining(`${PKG}/package.json belongs to no decision`),
+    ])
+    // Named in a decision's "files", it is that one's.
+    const b = assignFiles([d('lint', true), d('edit', false, [`${PKG}/package.json`])], items, [
+      `${PKG}/src/a.ts`,
+      `${PKG}/package.json`,
+    ])
+    expect(b.problems).toEqual([])
+    expect(b.byDecision.get('lint')).toEqual([])
+    // The folder named in its own "files" claims again.
+    const c = assignFiles([d('lint', false, [`${PKG}/`]), d('edit')], items, [
+      `${PKG}/src/a.ts`,
+      `${PKG}/package.json`,
+    ])
+    expect(c.problems).toEqual([])
+    expect(c.byDecision.get('lint')).toEqual([`${PKG}/package.json`])
+  })
+
+  it('lets a batch decision close it alone: its folder, and "files" on any decision', () => {
+    const items = [
+      { id: 'check', kind: 'plugin-check', paths: [`${PKG}/`], state: 'todo' },
+      { id: 'edit', kind: 'plugin-edit', paths: [`${PKG}/src/a.ts`], state: 'todo' },
+    ] as Item[]
+    const d = (id: string, files: string[] = []) => ({
+      id,
+      note: 'a note of some words',
+      nothing: false,
+      also: [],
+      files,
+    })
+    const a = assignFiles([d('check'), d('edit')], items, [
+      `${PKG}/src/server/routes.ts`,
+      `${PKG}/src/a.ts`,
+    ])
+    expect(a.problems).toEqual([])
+    expect(a.byDecision.get('check')).toEqual([`${PKG}/src/server/routes.ts`])
+    expect(a.byDecision.get('edit')).toEqual([`${PKG}/src/a.ts`])
+    // A plugin check's fix in a file outside its package: named in its "files", no rung needed.
+    const b = assignFiles([d('check', ['apps/web/src/kit.ts'])], items, ['apps/web/src/kit.ts'])
+    expect(b.problems).toEqual([])
+    // A folder wider than the item's own or a package's claims nothing, and the close is refused.
+    const wide = assignFiles([d('edit', ['apps/'])], items, ['apps/web/src/orders/routes.ts'])
+    expect(wide.problems[0]).toContain('belongs to no decision')
+    const guidance = {
+      id: 'guidance-1',
+      kind: 'guidance-own-text',
+      paths: ['CLAUDE.md'],
+      state: 'doing',
+    } as Item
+    const facts = { changed: ['apps/web/src/orders/routes.ts'], nothing: false }
+    expect(closeProblem(guidance, { ...facts, files: ['apps/'] })).toContain('a folder outside')
+    expect(closeProblem(guidance, { ...facts, files: ['apps/web/src/orders/'] })).toContain(
+      'a folder outside'
+    )
+    expect(
+      closeProblem(guidance, { ...facts, files: ['apps/web/src/orders/routes.ts'] })
+    ).toBeNull()
+    expect(closeProblem(items[0], { ...facts, files: [`${PKG}/src/`] })).toBeNull()
+  })
+
+  it("routes an error in a dependency's file to the dependency, and re-derives the importer once it closes", () => {
+    // The importer's tsc reaches into the dependency's sources: the dependency's error is its own.
+    const sales = typecheckErrorsByFile(
+      [
+        '../plugin-workpack/src/seed.ts(3,1): error TS2554: Expected 2 arguments, but got 1.',
+        'src/routes.ts(5,2): error TS2304: Cannot find name q.',
+      ].join('\n'),
+      'packages/plugin-sales'
+    )
+    const routed = routeTypecheck(sales, 'sales')
+    expect([...routed.own.keys()]).toEqual(['packages/plugin-sales/src/routes.ts'])
+    expect([...routed.others.keys()]).toEqual(['workpack'])
+    expect([...(routed.others.get('workpack')?.keys() ?? [])]).toEqual([
+      'packages/plugin-workpack/src/seed.ts',
+    ])
+    const made = typecheckCheckItem('workpack', routed.others.get('workpack') ?? new Map(), [], {
+      cause: 'an importer reaches it',
+    })
+    expect(made.item?.paths).toEqual(['packages/plugin-workpack/src/seed.ts'])
+    expect(made.item?.source?.plugin).toBe('workpack')
+
+    // The dependency's item closed: the importer typechecks again, and its own error is an item.
+    const wt = tmp('rf-loop-deps-')
+    write(
+      wt,
+      'packages/plugin-workpack/package.json',
+      JSON.stringify({ name: '@acme/plugin-workpack' })
+    )
+    write(
+      wt,
+      'packages/plugin-sales/package.json',
+      JSON.stringify({
+        name: '@acme/plugin-sales',
+        dependencies: { '@acme/plugin-workpack': 'workspace:*' },
+      })
+    )
+    write(wt, 'packages/plugin-notes/package.json', JSON.stringify({ name: '@acme/plugin-notes' }))
+    expect(dependentPlugins(wt, 'workpack')).toEqual(['sales'])
+    const state = {
+      items: [
+        {
+          id: 'edit-x',
+          kind: 'plugin-edit',
+          paths: ['packages/plugin-sales/src/x.ts'],
+          state: 'todo',
+        },
+      ],
+    } as unknown as Parameters<typeof rederiveDependents>[0]
+    const calls: string[] = []
+    const opened = rederiveDependents(state, wt, ['packages/plugin-workpack/src/seed.ts'], {
+      typecheck: (_wt, id) => {
+        calls.push(id)
+        return [
+          'src/seed-all.ts(8,3): error TS2554: Expected 2 arguments, but got 1.',
+          'src/x.ts(1,1): error TS2304: Cannot find name y.',
+        ].join('\n')
+      },
+    })
+    expect(calls).toEqual(['sales'])
+    expect(opened).toHaveLength(1)
+    const item = state.items.find(i => i.id === opened[0])
+    expect(item?.kind).toBe('plugin-check')
+    expect(item?.state).toBe('todo')
+    expect(item?.paths).toEqual(['packages/plugin-sales/src/seed-all.ts'])
+    // The error in a file another open item holds is printed on that item.
+    expect(state.items.find(i => i.id === 'edit-x')?.source).toMatchObject({
+      typecheck: { 'packages/plugin-sales/src/x.ts': ['1:1 TS2304 Cannot find name y.'] },
+    })
+    // A change to a package nothing imports re-derives nothing.
+    expect(
+      rederiveDependents(state, wt, ['packages/plugin-notes/src/a.ts'], { typecheck: () => '' })
+    ).toEqual([])
+    // The close left a broken signature in the dependency: the importer's tsc reports it in the
+    // dependency's file, and an item of the dependency's holds it.
+    const intoDep = rederiveDependents(state, wt, ['packages/plugin-workpack/src/seed.ts'], {
+      typecheck: () =>
+        '../plugin-workpack/src/seed.ts(3,1): error TS2554: Expected 2 arguments, but got 1.',
+    })
+    expect(intoDep).toHaveLength(1)
+    const held = state.items.find(i => i.id === intoDep[0])
+    expect(held?.paths).toEqual(['packages/plugin-workpack/src/seed.ts'])
+    expect(held?.source).toMatchObject({ plugin: 'workpack' })
+  })
+
+  it('prints the errors on the item that holds the file, and says "files" in the text', async () => {
+    const w = world()
+    const statePath = path.join(w.wt, `.upgrade/replant-${V}/state.json`)
+    const s = w.stateOf()
+    s.items.push({
+      id: 'plugin-check-notes',
+      kind: 'plugin-check',
+      paths: [`${PKG}/src/server/routes.ts`],
+      state: 'todo',
+      source: {
+        plugin: 'notes',
+        description: 'plugin check fails: packages/plugin-notes does not typecheck',
+        typecheck: {
+          [`${PKG}/src/server/routes.ts`]: ['4:10 TS2305 Module has no exported member x.'],
+        },
+      },
+    })
+    writeFileSync(statePath, JSON.stringify(s))
+    const r = await run(next, [w.wt, '--id', 'plugin-check-notes'])
+    expect(r.code, r.out).toBe(0)
+    expect(r.out).toContain(
+      `    ${PKG}/src/server/routes.ts:4:10 TS2305 Module has no exported member x.`
+    )
+    expect(r.out).toContain('"files"')
   })
 })
 
@@ -791,7 +1505,7 @@ function testPnpm() {
   write(
     bin,
     'pnpm',
-    `#!/bin/sh\necho "$@" >> "${log}"\ncase "$1" in\n  test) if [ -n "$FAKE_TEST_FAIL" ]; then echo "FAIL packages/kit-core/tests/api/config-builder.test.ts" >&2; exit 1; fi ;;\n  *) exit 0 ;;\nesac\n`
+    `#!/bin/sh\necho "$@" >> "${log}"\ncase "$1" in\n  test) if [ -n "$FAKE_TEST_OUT" ]; then printf '%s\\n' "$FAKE_TEST_OUT" >&2; exit 1; fi; if [ -n "$FAKE_TEST_FAIL" ]; then echo "FAIL packages/kit-core/tests/api/config-builder.test.ts" >&2; exit 1; fi ;;\n  *) exit 0 ;;\nesac\n`
   )
   chmodSync(path.join(bin, 'pnpm'), 0o755)
   return { bin, calls: () => (existsSync(log) ? readFileSync(log, 'utf8') : '') }
@@ -922,6 +1636,29 @@ describe('replant done: the kit tests an item touches', () => {
     ).toEqual({ web: [], apps: [], packages: [], reasons: [] })
   })
 
+  it("runs an app-owned plugin package's tests with no TEST_KIT_PACKAGES, which cannot name it", () => {
+    const w = world()
+    withKitTests(w.wt)
+    write(w.wt, 'packages/plugin-orders/package.json', '{"name":"@rocketflare/plugin-orders"}\n')
+    write(w.wt, 'packages/plugin-orders/tests/config/rules.test.ts', "it('rules', () => {})\n")
+    write(w.wt, 'packages/plugin-orders/src/rules.ts', 'export const rules = 1\n')
+    const changed = ['packages/plugin-orders/src/rules.ts']
+    const own = selectItemTests(w.wt, { changed, own: ['plugin-orders'] })
+    expect(own.web).toEqual(['packages/plugin-orders/tests/config'])
+    expect(own.packages).toEqual([])
+    expect(own.reasons.join('\n')).toContain(
+      "plugin-orders edited: its tests (config), the app's own"
+    )
+    // From the worktree: no release.json and no lock row, so the package is the app's own.
+    expect(itemTests(w.wt, changed)).toMatchObject({
+      web: ['packages/plugin-orders/tests/config'],
+      packages: [],
+    })
+    // An installed (published) plugin package is still named for the variable.
+    write(w.wt, 'packages/plugin-orders/release.json', '{}\n')
+    expect(itemTests(w.wt, changed).packages).toEqual(['plugin-orders'])
+  })
+
   it("runs them before the commit, refuses while they fail, and records --tests-failing's reason", async () => {
     const w = world()
     withKitTests(w.wt)
@@ -944,6 +1681,9 @@ describe('replant done: the kit tests an item touches', () => {
       expect(refused.out).toContain('kit-core edited')
       expect(refused.out).toContain('kit tests this change brings into the gate fail')
       expect(refused.out).toContain('config-builder.test.ts')
+      expect(refused.out).toContain(
+        'failing test files (1):\n  packages/kit-core/tests/api/config-builder.test.ts'
+      )
       const real = realpathSync(w.wt)
       expect(pnpm.calls()).toContain(
         `test ${path.join(real, 'packages/kit-core/tests/api')} ${path.join(real, 'packages/kit-core/tests/config')}`
@@ -962,6 +1702,13 @@ describe('replant done: the kit tests an item touches', () => {
         delete process.env.FAKE_TEST_FAIL
       }
       expect(closed.code, closed.out).toBe(0)
+      // A 0.x edit to kit code is carried as a direct edit to the package file: no patch, no
+      // ownership or override record, nothing written beside it.
+      const changed = git(w.wt, 'show', '--name-only', '--format=', 'HEAD').split('\n')
+      expect(changed).toContain('packages/kit-core/src/text/slug.ts')
+      expect(changed.filter(f => f.startsWith('patches/') || f.startsWith('.rocketflare'))).toEqual(
+        []
+      )
       expect(git(w.wt, 'log', '-1', '--format=%b')).toContain(
         'Kit tests left failing (TEST_KIT_PACKAGES=kit-core pnpm test'
       )
@@ -1147,5 +1894,1109 @@ describe('the skill a real plant places', () => {
     removeSkill(wt)
     expect(existsSync(path.join(wt, SKILL_DIR))).toBe(false)
     expect(readFileSync(excludeFileOf(wt), 'utf8')).not.toContain(EXCLUDE_LINE)
+  })
+})
+
+describe('replant next: items closed by rule', () => {
+  const leftover = (id: string, source: Record<string, unknown>) =>
+    ({
+      id,
+      kind: 'carry-leftover',
+      paths: ['apps/web/package.json'],
+      state: 'todo',
+      source,
+    }) as Item
+  const dep = (key: string, pin: string | null, app: string, ten: string | null) =>
+    leftover(`carry:config:apps/web/package.json:${key}`, {
+      description: 'x',
+      dependency: {
+        file: 'apps/web/package.json',
+        section: key.split('.')[0],
+        name: key.split('.').slice(1).join('.'),
+        pin,
+        app,
+        ten,
+        change: pin === null ? 'added' : 'changed',
+      },
+    })
+
+  it('closes a caret range the app moved within its major, never a major, a non-caret or a removal', () => {
+    expect(sameMajor('^5.1.0', '^5.0.5')).toBe(true)
+    expect(sameMajor('^4.160.0', '^4.171.0')).toBe(true)
+    expect(sameMajor('^6.0.0', '^5.0.5')).toBe(false)
+    expect(sameMajor('~5.1.0', '^5.0.5')).toBe(false)
+    expect(sameMajor('^5.1.0-beta.1', '^5.0.5')).toBe(false)
+    expect(sameMajor('^0.4.0', '^0.3.2')).toBe(false)
+    expect(sameMajor('^0.3.4', '^0.3.2')).toBe(true)
+    expect(sameMajor('workspace:*', '^5.0.0')).toBe(false)
+    expect(rangeKeptReason(dep('devDependencies.vitest', '^5.0.5', '^5.1.0', '^5.0.5'))).toBe(
+      "1.0's range kept; same major (devDependencies.vitest: the app had ^5.1.0, 1.0 has ^5.0.5)"
+    )
+    expect(rangeKeptReason(dep('dependencies.zod', null, '^4.1.0', '^4.2.0'))).toContain(
+      'the app added ^4.1.0'
+    )
+    // A major the app moved to, even where 1.0 is there too, stays the agent's.
+    expect(rangeKeptReason(dep('dependencies.hono', '^4.0.0', '^5.0.0', '^5.1.0'))).toBeNull()
+    expect(rangeKeptReason(dep('dependencies.hono', '^4.0.0', '^5.0.0', '^4.1.0'))).toBeNull()
+    expect(rangeKeptReason(dep('dependencies.x', '^1.0.0', '~1.2.0', '^1.0.0'))).toBeNull()
+    expect(rangeKeptReason(dep('dependencies.x', '^1.0.0', '^1.2.0', null))).toBeNull()
+    // An item from a state written before the facts were recorded: read from its description.
+    const old = leftover('carry:config:apps/cli/package.json:devDependencies.vitest', {
+      description:
+        "apps/cli/package.json devDependencies.vitest: the app changed it from ^5.0.5 to ^5.1.0; 1.0 has ^5.0.5 — kept 1.0's",
+    })
+    expect(rangeKeptReason(old)).toContain('same major')
+    const removed = leftover(
+      'carry:config:apps/web/package.json:dependencies.@fontsource-variable/inter:removed',
+      {
+        description:
+          'apps/web/package.json dependencies.@fontsource-variable/inter: the app removed it; 1.0 still has it — kept',
+      }
+    )
+    expect(rangeKeptReason(removed)).toBeNull()
+    const major = leftover('carry:config:apps/web/package.json:dependencies.vite', {
+      description:
+        "apps/web/package.json dependencies.vite: the app changed it from ^7.0.0 to ^8.0.0; 1.0 has ^7.3.0 — kept 1.0's",
+    })
+    expect(rangeKeptReason(major)).toBeNull()
+  })
+
+  it('never keeps a lint or format tool below the app’s floor', () => {
+    // The app moved Biome up within its major; 1.0's range is lower: its suppressions may name a
+    // rule only the newer version has, so the item stays open and says why.
+    const up = dep('devDependencies.@biomejs/biome', '^2.6.0', '^2.6.6', '^2.6.4')
+    expect(rangeKeptReason(up)).toBeNull()
+    expect(rangeKeptReason(dep('devDependencies.typescript', null, '^6.1.0', '^6.0.3'))).toBeNull()
+    // 1.0's range at or above the app's floor: closed as before.
+    expect(
+      rangeKeptReason(dep('devDependencies.@biomejs/biome', '^2.6.0', '^2.6.4', '^2.6.6'))
+    ).toContain('same major')
+    expect(rangeKeptReason(dep('devDependencies.typescript', null, '^6.0.3', '^6.0.3'))).toContain(
+      'same major'
+    )
+    // Any other dependency below the app's floor still closes.
+    expect(rangeKeptReason(dep('devDependencies.vitest', '^5.0.0', '^5.1.0', '^5.0.5'))).toContain(
+      'same major'
+    )
+    const r = carryPackageJson({
+      base: JSON.stringify({ devDependencies: { '@biomejs/biome': '^2.6.0' } }),
+      ours: JSON.stringify({ devDependencies: { '@biomejs/biome': '^2.6.6' } }),
+      theirs: JSON.stringify({ devDependencies: { '@biomejs/biome': '^2.6.4' } }),
+    })
+    expect(r.items[0].title).toContain("1.0's ^2.6.4 is below the app's floor ^2.6.6")
+    const down = carryPackageJson({
+      base: JSON.stringify({ devDependencies: { '@biomejs/biome': '^2.6.0' } }),
+      ours: JSON.stringify({ devDependencies: { '@biomejs/biome': '^2.6.4' } }),
+      theirs: JSON.stringify({ devDependencies: { '@biomejs/biome': '^2.6.6' } }),
+    })
+    expect(down.items[0].title).not.toContain('floor')
+  })
+
+  it('pins a lint tool raised to the app’s floor to the version the app locked, and lints the whole tree on its close', () => {
+    // A caret raised to the app's floor takes the newest patch on install (^2.6.6 → 2.6.10), whose
+    // lint can find an app suppression unused in a file no item holds.
+    const lock = [
+      "lockfileVersion: '9.0'",
+      '',
+      'importers:',
+      '',
+      '  .:',
+      '    devDependencies:',
+      "      '@biomejs/biome':",
+      '        specifier: ^2.6.6',
+      '        version: 2.6.6',
+      '      typescript:',
+      '        specifier: ^6.0.3',
+      '        version: 6.0.3(peer@1.0.0)',
+      '',
+      '  apps/web:',
+      '    dependencies:',
+      '      zod:',
+      '        specifier: ^4.1.0',
+      '        version: 4.1.5',
+      '',
+    ].join('\n')
+    expect(lockedVersions(lock)).toEqual({ '@biomejs/biome': '2.6.6', typescript: '6.0.3' })
+    expect(lockedVersions(lock, 'apps/web')).toEqual({ zod: '4.1.5' })
+    expect(lockedVersions(null)).toEqual({})
+    // A lockfile written with CRLF line ends (a Windows checkout) reads the same.
+    expect(lockedVersions(lock.replaceAll('\n', '\r\n'))).toEqual(lockedVersions(lock))
+    const r = carryPackageJson({
+      base: JSON.stringify({ devDependencies: { '@biomejs/biome': '^2.6.0' } }),
+      ours: JSON.stringify({ devDependencies: { '@biomejs/biome': '^2.6.5' } }),
+      theirs: JSON.stringify({ devDependencies: { '@biomejs/biome': '^2.6.4' } }),
+      locked: { '@biomejs/biome': '2.6.6' },
+    })
+    expect(r.items[0].title).toContain('`~2.6.6` (or exactly `2.6.6`), not a caret')
+    expect(r.items[0].title).not.toContain('Raise it to ^2.6.5')
+    // No lockfile: the app's floor is the pin.
+    const bare = carryPackageJson({
+      base: JSON.stringify({ devDependencies: { '@biomejs/biome': '^2.6.0' } }),
+      ours: JSON.stringify({ devDependencies: { '@biomejs/biome': '^2.6.6' } }),
+      theirs: JSON.stringify({ devDependencies: { '@biomejs/biome': '^2.6.4' } }),
+    })
+    expect(bare.items[0].title).toContain('`~2.6.6`')
+    const biome = dep('devDependencies.@biomejs/biome', '^2.6.0', '^2.6.6', '^2.6.4')
+    const zod = dep('dependencies.zod', '^4.0.0', '^4.1.0', '^4.0.2')
+    expect(lintsWholeTree(biome)).toBe(true)
+    expect(lintsWholeTree(zod)).toBe(false)
+    const wt = mkdtempSync(path.join(os.tmpdir(), 'rf-lint-'))
+    writeFileSync(path.join(wt, 'package.json'), '{}\n')
+    writeFileSync(path.join(wt, 'a.ts'), 'x\n')
+    expect(lintPaths(wt, [zod], ['package.json', 'a.ts', 'gone.ts', 'README.md'])).toEqual([
+      'package.json',
+      'a.ts',
+    ])
+    expect(lintPaths(wt, [zod, biome], ['package.json'])).toEqual(['.'])
+    rmSync(wt, { recursive: true, force: true })
+  })
+
+  it('records the dependency facts on the config carry’s version items', () => {
+    const r = carryPackageJson({
+      base: JSON.stringify({ dependencies: { zod: '^4.0.0' } }),
+      ours: JSON.stringify({ dependencies: { zod: '^4.1.0' } }),
+      theirs: JSON.stringify({ dependencies: { zod: '^4.0.2' } }),
+    })
+    expect(r.items[0].dependency).toEqual({
+      section: 'dependencies',
+      name: 'zod',
+      pin: '^4.0.0',
+      app: '^4.1.0',
+      ten: '^4.0.2',
+      change: 'changed',
+    })
+  })
+
+  it('closes in one commit what the rules decide at next, prints it, and leaves the rest', async () => {
+    const w = world()
+    const statePath = path.join(w.wt, `.upgrade/replant-${V}/state.json`)
+    // Own files with imports the rewriter could not settle; a plugin file convert moves later.
+    write(w.wt, 'apps/web/src/a.ts', "import { a } from '../gone/a'\n")
+    write(w.wt, 'apps/web/src/b.ts', "import { b } from '@/gone/b'\n")
+    write(w.wt, 'apps/web/src/c.ts', "import { c } from '@/gone/c'\n")
+    write(w.wt, 'apps/web/src/d.ts', "import { d } from '@/kept/d'\n")
+    const body = Array.from({ length: 12 }, (_, n) => `export const e${n} = e + ${n}\n`).join('')
+    write(
+      w.wt,
+      'apps/web/src/plugins/notes/e.ts',
+      `import { e } from '@/plugins/api/peers'\n${body}`
+    )
+    write(w.wt, 'apps/web/src/never.ts', "import { n } from './elsewhere'\n")
+    git(w.wt, 'add', '-A')
+    git(w.wt, 'commit', '-q', '-m', 'the rewrite left these')
+    const imp = (id: string, file: string, specifier: string) =>
+      ({
+        id,
+        kind: 'import-private',
+        paths: [file],
+        state: 'todo',
+        source: { file, line: 1, specifier, names: ['x'], detail: 'private in 1.0' },
+      }) as Item
+    const s = w.stateOf()
+    s.items.push(
+      dep('devDependencies.vitest', '^5.0.5', '^5.1.0', '^5.0.5'),
+      dep('dependencies.vite', '^7.0.0', '^8.0.0', '^7.3.0'),
+      imp('private-a', 'apps/web/src/a.ts', '../gone/a'),
+      imp('private-b', 'apps/web/src/b.ts', '@/gone/b'),
+      imp('private-c', 'apps/web/src/c.ts', '@/gone/c'),
+      imp('private-d', 'apps/web/src/d.ts', '@/kept/d'),
+      // The rewriter re-pointed this one's relative specifier as it moved the file: absent from
+      // the start, so its absence later is no evidence.
+      imp('private-never', 'apps/web/src/never.ts', '../elsewhere'),
+      {
+        id: 'plugin-rewrite-e',
+        kind: 'plugin-rewrite',
+        paths: ['apps/web/src/plugins/notes/e.ts'],
+        state: 'todo',
+        source: {
+          plugin: 'notes',
+          description: 'e.ts:1: `allTables` is not exported anywhere in 1.0',
+          detail: { rewriteKind: 'gone', specifier: '@/plugins/api/peers', line: 1 },
+        },
+      } as Item
+    )
+    s.head = git(w.wt, 'rev-parse', 'HEAD')
+    writeFileSync(statePath, JSON.stringify(s))
+
+    const first = await run(next, [w.wt, '--kind', 'none-such'])
+    expect(first.code, first.out).toBe(0)
+    expect(first.out).toContain('Closed by rule, nothing changed')
+    expect(first.out).toContain(
+      "carry:config:apps/web/package.json:devDependencies.vitest (range-kept): 1.0's range kept; same major"
+    )
+    const seen = (id: string) => w.stateOf().items.find((i: Item) => i.id === id)
+    expect(seen('carry:config:apps/web/package.json:devDependencies.vitest').state).toBe('done')
+    expect(seen('carry:config:apps/web/package.json:dependencies.vite').state).toBe('todo')
+    expect(seen('private-a').importSeen).toEqual({ file: 'apps/web/src/a.ts', held: true })
+    expect(seen('private-never').importSeen).toEqual({
+      file: 'apps/web/src/never.ts',
+      held: false,
+    })
+    for (const id of ['private-a', 'private-b', 'private-c', 'private-d', 'plugin-rewrite-e'])
+      expect(seen(id).state, id).toBe('todo')
+    expect(git(w.wt, 'log', '-1', '--format=%(trailers:key=Replant-Item,valueonly)')).toBe(
+      'carry:config:apps/web/package.json:devDependencies.vitest'
+    )
+
+    // Other items' changes: a.ts dropped, b.ts re-pointed, c.ts moved with its import, the
+    // plugin file moved into its package with the import rewritten, never.ts dropped.
+    git(w.wt, 'rm', '-q', 'apps/web/src/a.ts', 'apps/web/src/never.ts')
+    write(w.wt, 'apps/web/src/b.ts', "import { b } from '@rocketflare/kit-sdk/b'\n")
+    git(w.wt, 'mv', 'apps/web/src/c.ts', 'apps/web/src/orders/c.ts')
+    mkdirSync(path.join(w.wt, 'packages/plugin-notes/src'), { recursive: true })
+    git(w.wt, 'mv', 'apps/web/src/plugins/notes/e.ts', 'packages/plugin-notes/src/e.ts')
+    write(
+      w.wt,
+      'packages/plugin-notes/src/e.ts',
+      `import { e } from '@rocketflare/kit-sdk/schema-symbols'\n${body}`
+    )
+    git(w.wt, 'add', '-A')
+    git(w.wt, 'commit', '-q', '-m', 'the other items')
+
+    const second = await run(next, [w.wt, '--kind', 'none-such'])
+    expect(second.code, second.out).toBe(0)
+    expect(second.out).toContain(
+      'private-a (import-gone): apps/web/src/a.ts is no longer in the worktree (dropped by another item)'
+    )
+    expect(second.out).toContain(
+      "private-b (import-gone): apps/web/src/b.ts no longer imports '@/gone/b'"
+    )
+    expect(second.out).toContain(
+      "plugin-rewrite-e (import-gone): apps/web/src/plugins/notes/e.ts is packages/plugin-notes/src/e.ts now, which no longer imports '@/plugins/api/peers'"
+    )
+    for (const id of ['private-a', 'private-b', 'plugin-rewrite-e'])
+      expect(seen(id).state, id).toBe('done')
+    // Moved and still importing it, untouched, or never seen holding it: the agent's.
+    for (const id of ['private-c', 'private-d', 'private-never'])
+      expect(seen(id).state, id).toBe('todo')
+    expect(git(w.wt, 'log', '-1', '--format=%(trailers:key=Replant-Auto,valueonly)')).toContain(
+      'private-a — import-gone: apps/web/src/a.ts is no longer in the worktree'
+    )
+    expect(git(w.wt, 'status', '--porcelain')).toBe('')
+
+    // The report reads them back from the trailers, with their reasons, in a section of their own.
+    const commits = itemCommits([
+      {
+        sha: git(w.wt, 'rev-parse', 'HEAD'),
+        subject: git(w.wt, 'log', '-1', '--format=%s'),
+        trailers: {
+          'Replant-Item': git(w.wt, 'log', '-1', '--format=%(trailers:key=Replant-Item,valueonly)')
+            .split('\n')
+            .filter(Boolean),
+          'Replant-Auto': git(w.wt, 'log', '-1', '--format=%(trailers:key=Replant-Auto,valueonly)')
+            .split('\n')
+            .filter(Boolean),
+        },
+      },
+    ])
+    expect(commits['private-b']).toMatchObject({
+      auto: 'import-gone',
+      note: "apps/web/src/b.ts no longer imports '@/gone/b' (another item's change re-pointed or removed it)",
+    })
+    const report = renderReport({
+      state: w.stateOf(),
+      inventory: null,
+      items: w.stateOf().items,
+      commits,
+      legacyRole: 'acme_app',
+    })
+    expect(report).toContain('## Closed by rule')
+    expect(report).toMatch(/\| import-gone: .* \| `private-b` \| apps\/web\/src\/b\.ts no longer/)
+    expect(report).toContain('| `private-a` | import-private | by rule |')
+  })
+
+  it("prints a grouped decision's note once, with every id it closed", () => {
+    const w = world()
+    const grouped = ['edited-a', 'edited-b', 'edited-c']
+    const items = [
+      ...grouped.map(id => ({
+        id,
+        kind: 'edit-sealed',
+        state: 'done',
+        paths: [`packages/kit-core/src/${id}.ts`],
+        source: {
+          home: { kind: 'sealed', package: 'kit-core', path: `packages/kit-core/src/${id}.ts` },
+        },
+      })),
+      { id: 'edited-d', kind: 'edit-sealed', state: 'done', paths: ['packages/kit-core/src/d.ts'] },
+    ] as Item[]
+    const note = 'one change across the three files, replayed from an earlier decision'
+    const commits = itemCommits([
+      {
+        sha: 'a'.repeat(40),
+        subject: `Replant ${V}: ${note}`,
+        trailers: { 'Replant-Item': grouped, 'Replant-Rung': ['edit'] },
+      },
+      {
+        sha: 'b'.repeat(40),
+        subject: `Replant ${V}: its own note`,
+        trailers: { 'Replant-Item': ['edited-d'], 'Replant-Rung': ['edit'] },
+      },
+    ])
+    const report = renderReport({
+      state: w.stateOf(),
+      inventory: null,
+      items,
+      commits,
+      legacyRole: 'acme_app',
+    })
+    const closed = report.slice(
+      report.indexOf('## How each item was closed'),
+      report.indexOf('## Kit package files this app edits')
+    )
+    expect(closed.split(note).length - 1).toBe(1)
+    expect(closed).toContain('| `edited-a`, `edited-b`, `edited-c` | edit-sealed | edit |')
+    expect(closed).toContain('| `edited-d` | edit-sealed | edit | its own note |')
+    // The package files table too: one row, every file.
+    const edits = report.slice(report.indexOf('## Kit package files this app edits'))
+    expect(edits.split(note).length - 1).toBe(1)
+    expect(report.split(note).length - 1).toBe(2)
+    expect(edits).toContain(
+      '`packages/kit-core/src/edited-a.ts`, `packages/kit-core/src/edited-b.ts`, `packages/kit-core/src/edited-c.ts`'
+    )
+  })
+
+  it('closes the .dev.vars leftover when the copy has none, and leaves it when the copy has one', async () => {
+    const w = world()
+    const copy = tmp('rf-loop-copy-')
+    git(copy, 'init', '-q')
+    const statePath = path.join(w.wt, `.upgrade/replant-${V}/state.json`)
+    const s = w.stateOf()
+    s.copy.root = copy
+    s.items.push(
+      leftover('carry:dev-vars:local-dev-vars', { description: 'copy the .dev.vars by hand' })
+    )
+    writeFileSync(statePath, JSON.stringify(s))
+    const item = w.stateOf().items.find((i: Item) => i.id === 'carry:dev-vars:local-dev-vars')
+    write(copy, 'apps/web/.dev.vars', 'APP_DATABASE_URL=\n')
+    expect(noDevVarsReason(item, w.stateOf())).toBeNull()
+    rmSync(path.join(copy, 'apps/web/.dev.vars'))
+    expect(noDevVarsReason(item, w.stateOf())).toBe(
+      'the copy has no apps/web/.dev.vars: nothing to carry'
+    )
+    const r = await run(next, [w.wt, '--kind', 'none-such'])
+    expect(r.out).toContain('carry:dev-vars:local-dev-vars (no-dev-vars)')
+    expect(w.stateOf().items.find((i: Item) => i.id === item.id).state).toBe('done')
+  })
+})
+
+describe('replant next --all: a kind of item at a glance', () => {
+  it('lists the open items of a kind or group as one row each, marks nothing doing and refuses nothing', async () => {
+    const w = world()
+    const r = await run(next, [w.wt, '--all', '--kind', 'import'])
+    expect(r.code, r.out).toBe(0)
+    expect(r.out).toContain('## import-app-added-to-kit-module (1)')
+    expect(r.out).toContain('| id | path(s) | what | proposed | texts |')
+    expect(r.out).toMatch(
+      /\| app-added-to-kit-module-1 \| apps\/web\/src\/orders\/routes\.ts, .* \| apps\/web\/src\/orders\/routes\.ts:1 '\.\.\/api\/utils\/text' \{ orderNo \}: .* \| move to apps\/web\/src\/acme\/api\/utils\/text\.ts/
+    )
+    expect(r.out).not.toContain('edited-ui')
+    expect(r.out).toContain("--batch '<decisions.json>'")
+    expect(w.stateOf().items.filter((i: Item) => i.state === 'doing')).toEqual([])
+
+    // Every kind, grouped, as JSON, with the texts on disk; a dirty tree is no refusal here.
+    write(w.wt, 'apps/web/src/orders/routes.ts', "import { orderNo } from '../acme/x'\n")
+    const all = await run(next, [w.wt, '--all', '--json'])
+    expect(all.code, all.out).toBe(0)
+    const rows = JSON.parse(all.out).rows as { id: string; texts: string[]; proposal: string }[]
+    expect(rows.map(x => x.id)).toEqual(EXPECTED_ORDER)
+    expect(rows.find(x => x.id === 'test-reconcile-1')?.texts).toEqual([
+      `.upgrade/replant-${V}/tests/test-reconcile-1/`,
+    ])
+    expect(rows.find(x => x.id === 'edited-core')?.texts[0]).toMatch(/diffs\/edited-core\.diff$/)
+    expect(w.stateOf().items.filter((i: Item) => i.state === 'doing')).toEqual([])
+  })
+
+  it('puts the database item in a section of its own, said to come before the kit code', async () => {
+    const w = world()
+    const r = await run(next, [w.wt, '--all'])
+    expect(r.code, r.out).toBe(0)
+    expect(r.out).toContain(
+      "Do carry:migrations:generate right after the carry leftovers, before any batch of kit code: later `done` runs need 1.0's columns"
+    )
+    const at = (text: string) => r.out.indexOf(text)
+    // Its own section, after the carry leftovers and before the kit code; not among the leftovers.
+    expect(at('## database (1)')).toBeGreaterThan(at('## carry-leftover (1)'))
+    expect(at('## database (1)')).toBeLessThan(at('| edited-core '))
+    expect(r.out).toContain(
+      "Do this first, after the carry leftovers: later `done` runs need 1.0's columns."
+    )
+    const json = JSON.parse((await run(next, [w.wt, '--all', '--json'])).out)
+    expect(json.database).toEqual({ id: 'carry:migrations:generate', early: true, blockers: [] })
+  })
+
+  it('names a long diff by its hunks instead of inlining it, and --full prints it whole', async () => {
+    const w = world()
+    const file = path.join(w.wb, '.upgrade/replant', SLUG, 'diffs/edited-ui.diff')
+    const body = Array.from({ length: 90 }, (_, n) => `+line ${n}`).join('\n')
+    writeFileSync(
+      file,
+      `diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1,1 +1,90 @@ first\n${body}\n@@ -50 +140 @@ second\n+tail\n`
+    )
+    const short = await run(next, [w.wt, '--id', 'edited-ui'])
+    expect(short.code, short.out).toBe(0)
+    expect(short.out).toMatch(/96 lines, not inlined \(read the file, or `next --full`\)/)
+    expect(short.out).toContain('@@ -50 +140 @@ second')
+    expect(short.out).not.toContain('+line 70')
+    // The ladder a judgement item needs is still printed in full.
+    expect(short.out).toContain(
+      '4 edit      re-make the edit on packages/kit-ui/src/components/Empty.tsx'
+    )
+    const full = await run(next, [w.wt, '--id', 'edited-ui', '--full'])
+    expect(full.out).toContain('+line 70')
+    expect(full.out).not.toContain('not inlined')
+  })
+})
+
+describe('replant done: where a change lands, and what a refusal prints', () => {
+  const scaffold = {
+    id: 'edited-seed',
+    kind: 'edit-scaffold',
+    paths: ['apps/web/scripts/seed.ts'],
+    state: 'todo',
+  } as Item
+  const kitFile = 'packages/kit-tools/src/seed/plugin-seeds.mjs'
+
+  it('lets a scaffold edit whose change landed in a kit package close on the file it declares', () => {
+    const facts = { changed: [kitFile], nothing: false, rung: 'scaffold' }
+    expect(closeProblem(scaffold, facts)).toContain("none of this item's paths changed")
+    expect(closeProblem(scaffold, { ...facts, files: [kitFile] })).toBeNull()
+    expect(closeProblem(scaffold, { ...facts, files: ['packages/kit-tools/'] })).toBeNull()
+    expect(closeProblem(scaffold, { ...facts, files: ['packages/kit-core/'] })).toContain(
+      "none of this item's paths changed"
+    )
+  })
+
+  it("closes obsolete when the decision only deletes the app's copies of kit tests", () => {
+    const item = {
+      id: 'test-decide-1',
+      kind: 'test-decide',
+      paths: ['apps/web/tests/config/provision-neon.test.ts'],
+      state: 'todo',
+    } as Item
+    const tests = ['apps/web/tests/config/provision-neon.test.ts', 'apps/web/tests/ui/x.test.tsx']
+    // x.test.tsx is a test the kit had at the pin: the inventory's record is not the app's own.
+    const kitTestCopy = kitTestCopies([item], {
+      files: [{ path: 'apps/web/tests/ui/x.test.tsx', class: 'identical' }],
+    })
+    const obsolete = { nothing: false, rung: 'obsolete', kitTestCopy }
+    expect(closeProblem(item, { ...obsolete, changed: tests, deleted: tests })).toBeNull()
+    // The app's own tests and fixtures are never deleted by an obsolete close.
+    const own = ['apps/web/tests/api/orders.test.ts', 'apps/web/tests/fixtures/customers.json']
+    const ownFacts = { ...obsolete, changed: own, deleted: own }
+    expect(closeProblem(item, ownFacts)).toContain('obsolete means 1.0 already does it')
+    expect(
+      closeProblem(item, {
+        ...ownFacts,
+        kitTestCopy: kitTestCopies([item], {
+          files: own.map(p => ({ path: p, class: 'own' })),
+        }),
+      })
+    ).toContain('obsolete means 1.0 already does it')
+    // Anything else changed, or a file kept, is not obsolete.
+    expect(
+      closeProblem(item, {
+        ...obsolete,
+        changed: [...tests, 'apps/web/src/x.ts'],
+        deleted: [...tests, 'apps/web/src/x.ts'],
+      })
+    ).toContain('obsolete means 1.0 already does it')
+    expect(closeProblem(item, { ...obsolete, changed: tests, deleted: [] })).toContain(
+      'obsolete means 1.0 already does it'
+    )
+  })
+
+  it("points an item at the README plugin convert folded the tree's CLAUDE.md into", () => {
+    const items = [
+      {
+        id: 'size',
+        kind: 'guidance-size',
+        state: 'todo',
+        paths: ['apps/web/src/plugins/res/CLAUDE.md'],
+      },
+      {
+        id: 'moved',
+        kind: 'guidance-stale-paths',
+        state: 'todo',
+        paths: ['apps/web/src/plugins/res/server/notes.md'],
+      },
+      {
+        id: 'closed',
+        kind: 'guidance-size',
+        state: 'done',
+        paths: ['apps/web/src/plugins/res/README.md'],
+      },
+      {
+        id: 'other',
+        kind: 'guidance-size',
+        state: 'todo',
+        paths: ['apps/web/src/plugins/crm/CLAUDE.md'],
+      },
+    ]
+    const ids = repointConverted(items, 'res', [
+      {
+        from: 'apps/web/src/plugins/res/server/notes.md',
+        to: 'packages/plugin-res/src/server/notes.md',
+      },
+    ])
+    expect(ids).toEqual(['size', 'moved'])
+    expect(items[0].paths).toEqual(['packages/plugin-res/README.md'])
+    expect(items[1].paths).toEqual(['packages/plugin-res/src/server/notes.md'])
+    expect(items[2].paths).toEqual(['apps/web/src/plugins/res/README.md'])
+    expect(items[3].paths).toEqual(['apps/web/src/plugins/crm/CLAUDE.md'])
+  })
+
+  it("names every failing test file, which the output's tail loses", () => {
+    const out = [
+      ' FAIL  |ui| tests/ui/contrast.test.ts > the dark theme > a floor',
+      ' FAIL  |api| packages/plugin-crm/tests/api/deals.test.ts > deals',
+      ' FAIL  |ui| tests/ui/contrast.test.ts > another floor',
+      ...Array.from({ length: 60 }, (_, i) => `noise ${i}`),
+    ].join('\n')
+    expect(failingTestFiles(out)).toEqual([
+      'packages/plugin-crm/tests/api/deals.test.ts',
+      'tests/ui/contrast.test.ts',
+    ])
+  })
+})
+
+describe('replant done --batch', () => {
+  // The flow: `next --all` (which takes the inventory's items in), the changes, then the batch.
+  const world2 = async () => {
+    const w = world()
+    await run(next, [w.wt, '--all'])
+    return w
+  }
+  const batch = (w: { wt: string }, decisions: unknown) => {
+    const file = path.join(tmp('rf-loop-batch-'), 'decisions.json')
+    writeFileSync(file, JSON.stringify(decisions))
+    return run(done, [w.wt, '--batch', file])
+  }
+  const head = (wt: string) => git(wt, 'rev-parse', 'HEAD')
+
+  it('closes many items, one commit each with its trailers, after one check of each kind', async () => {
+    const w = await world2()
+    // The edit's move and the import it settles, a carry leftover and a guidance text, all at
+    // once; and a test item with nothing needed.
+    write(w.wt, 'apps/web/src/acme/api/utils/text.ts', 'export const orderNo = 1\n')
+    write(
+      w.wt,
+      'apps/web/src/orders/routes.ts',
+      "import { orderNo } from '../acme/api/utils/text'\n"
+    )
+    write(w.wt, 'apps/web/wrangler.toml', 'X = "app"\n')
+    write(w.wt, 'CLAUDE.md', '# App\n\nOwn text.\n')
+    const before = head(w.wt)
+    const r = await batch(w, [
+      {
+        id: 'edited-core',
+        rung: 'move',
+        also: ['app-added-to-kit-module-1'],
+        note: 'orderNo moved to the app',
+      },
+      { id: 'carry:tomls:conflict:X', note: "kept the app's X value" },
+      { id: 'guidance-1', note: 'own text kept in CLAUDE.md' },
+      { id: 'test-reconcile-1', nothing: true, note: "1.0's test already holds the app's case" },
+    ])
+    expect(r.code, r.out).toBe(0)
+    expect(r.out).toContain('4 decision(s) closed, a commit each:')
+    const log = git(
+      w.wt,
+      'log',
+      '--format=%s%x1f%(trailers:key=Replant-Item,valueonly,separator=%x2C)%x1f%(trailers:key=Replant-Rung,valueonly,separator=%x2C)',
+      `${before}..HEAD`,
+      '--reverse'
+    )
+      .split('\n')
+      .map(l => l.split('\x1f'))
+    expect(log).toEqual([
+      [`Replant ${V}: orderNo moved to the app`, 'edited-core,app-added-to-kit-module-1', 'move'],
+      [`Replant ${V}: kept the app's X value`, 'carry:tomls:conflict:X', ''],
+      [`Replant ${V}: own text kept in CLAUDE.md`, 'guidance-1', ''],
+      [`Replant ${V}: 1.0's test already holds the app's case`, 'test-reconcile-1', ''],
+    ])
+    // Each commit holds its own decision's files, and only those.
+    const filesOf = (n: number) =>
+      git(w.wt, 'show', '--name-only', '--format=', `HEAD~${n}`).split('\n').filter(Boolean).sort()
+    expect(filesOf(3)).toEqual([
+      'apps/web/src/acme/api/utils/text.ts',
+      'apps/web/src/orders/routes.ts',
+    ])
+    expect(filesOf(2)).toEqual(['apps/web/wrangler.toml'])
+    expect(filesOf(1)).toEqual(['CLAUDE.md'])
+    expect(filesOf(0)).toEqual([])
+    expect(git(w.wt, 'status', '--porcelain')).toBe('')
+    const items = w.stateOf().items
+    for (const id of [
+      'edited-core',
+      'app-added-to-kit-module-1',
+      'carry:tomls:conflict:X',
+      'guidance-1',
+      'test-reconcile-1',
+    ])
+      expect(items.find((i: Item) => i.id === id).state, id).toBe('done')
+    expect(items.find((i: Item) => i.id === 'edited-core').rung).toBe('move')
+  })
+
+  it('refuses, committing nothing, a file no decision or two decisions own, and each close a single done refuses', async () => {
+    const w = await world2()
+    const before = head(w.wt)
+    write(w.wt, 'apps/web/wrangler.toml', 'X = "app"\n')
+    write(w.wt, 'apps/web/src/stray.ts', 'export {}\n')
+    const stray = await batch(w, [{ id: 'carry:tomls:conflict:X', note: "kept the app's X value" }])
+    expect(stray.code).toBe(1)
+    expect(stray.out).toContain('nothing committed')
+    expect(stray.out).toContain('apps/web/src/stray.ts belongs to no decision')
+    // Named in "files" (a seam's change elsewhere), it is that decision's.
+    write(w.wt, 'packages/kit-ui/src/components/Empty.tsx', 'export const Empty = () => 1\n')
+    const named = await batch(w, [
+      {
+        id: 'carry:tomls:conflict:X',
+        note: "kept the app's X value",
+        files: ['apps/web/src/stray.ts'],
+      },
+      { id: 'edited-ui', note: 'the empty state restyled' },
+      { id: 'guidance-1', nothing: true, note: 'nothing of the app’s text left' },
+    ])
+    expect(named.code).toBe(1)
+    expect(named.out).toContain('edited-ui: an edit to sealed code names its rung')
+    expect(named.out).not.toContain('stray.ts belongs')
+    // Two items whose own paths hold the one file: one decision with also, or files.
+    const s = w.stateOf()
+    s.items.push({
+      id: 'carry:tomls:other',
+      kind: 'carry-leftover',
+      paths: ['apps/web/wrangler.toml'],
+      state: 'todo',
+      source: { description: 'another key of the toml' },
+    })
+    writeFileSync(path.join(w.wt, `.upgrade/replant-${V}/state.json`), JSON.stringify(s))
+    rmSync(path.join(w.wt, 'apps/web/src/stray.ts'))
+    git(w.wt, 'checkout', '--', 'packages/kit-ui/src/components/Empty.tsx')
+    const shared = await batch(w, [
+      { id: 'carry:tomls:conflict:X', note: "kept the app's X value" },
+      { id: 'carry:tomls:other', note: "kept the app's other value" },
+    ])
+    expect(shared.code).toBe(1)
+    expect(shared.out).toContain(
+      'apps/web/wrangler.toml belongs to carry:tomls:conflict:X and carry:tomls:other'
+    )
+    const nothing = await batch(w, [
+      { id: 'carry:tomls:conflict:X', nothing: true, note: "kept the app's X value" },
+    ])
+    expect(nothing.out).toContain('--nothing, but the worktree has changes')
+    const bad = await batch(w, [{ id: 'guidance-1', note: 'short' }])
+    expect(bad.code).toBe(2)
+    expect(head(w.wt)).toBe(before)
+    // Together they are one decision, one commit.
+    const one = await batch(w, [
+      {
+        id: 'carry:tomls:conflict:X',
+        also: ['carry:tomls:other'],
+        note: "kept the app's toml values",
+      },
+    ])
+    expect(one.code, one.out).toBe(0)
+    expect(git(w.wt, 'log', '-1', '--format=%(trailers:key=Replant-Item,valueonly)')).toBe(
+      'carry:tomls:conflict:X\ncarry:tomls:other'
+    )
+  })
+
+  it('closes the import items of a file a former-kit decision deletes, and lets --nothing on one pass', async () => {
+    const w = await world2()
+    const own = (rel: string) => write(w.wt, rel, "import { x } from '@/gone/x'\nexport {}\n")
+    own('apps/web/src/old/a.ts')
+    own('apps/web/src/old/b.ts')
+    git(w.wt, 'add', '-A')
+    git(w.wt, 'commit', '-q', '-m', 'carried as the app’s')
+    const imp = (id: string, file: string) =>
+      ({
+        id,
+        kind: 'import-private',
+        paths: [file],
+        state: 'todo',
+        source: { file, line: 1, specifier: '@/gone/x', names: ['x'], detail: 'private in 1.0' },
+      }) as Item
+    const s = w.stateOf()
+    s.items.push(
+      {
+        id: 'former-kit',
+        kind: 'former-kit',
+        paths: ['apps/web/src/old/a.ts', 'apps/web/src/old/b.ts'],
+        state: 'todo',
+        source: { description: 'files at a former kit path' },
+      } as Item,
+      imp('private-a', 'apps/web/src/old/a.ts'),
+      imp('private-b', 'apps/web/src/old/b.ts')
+    )
+    s.head = head(w.wt)
+    writeFileSync(path.join(w.wt, `.upgrade/replant-${V}/state.json`), JSON.stringify(s))
+    git(w.wt, 'rm', '-q', 'apps/web/src/old/a.ts', 'apps/web/src/old/b.ts')
+    const r = await batch(w, [
+      { id: 'former-kit', note: 'the kit leftovers dropped' },
+      // Given by hand: a --nothing on the deleted file's import passes, the file is the other's.
+      { id: 'private-a', nothing: true, note: 'its file was dropped by former-kit' },
+    ])
+    expect(r.code, r.out).toBe(0)
+    const items = w.stateOf().items
+    for (const id of ['former-kit', 'private-a', 'private-b'])
+      expect(items.find((i: Item) => i.id === id).state, id).toBe('done')
+    // private-b was not in the batch: it closed with the file, in the former-kit commit.
+    expect(
+      git(w.wt, 'log', '-1', '--skip=1', '--format=%(trailers:key=Replant-Item,valueonly)')
+    ).toBe('former-kit\nprivate-b')
+    expect(git(w.wt, 'status', '--porcelain')).toBe('')
+  })
+
+  it('closes a grouped convert-left only when every site no longer imports it', async () => {
+    const w = world()
+    const peers = "import { peers } from '@/plugins/api/peers'\nexport const x = peers\n"
+    const sites = ['packages/plugin-crm/src/a.ts', 'packages/plugin-crm/src/b.ts']
+    for (const f of sites) write(w.wt, f, peers)
+    git(w.wt, 'add', '-A')
+    git(w.wt, 'commit', '-q', '-m', 'the converted plugin')
+    const s = w.stateOf()
+    s.items.push({
+      id: 'plugin-convert-left-g',
+      kind: 'plugin-convert-left',
+      paths: sites,
+      state: 'todo',
+      source: {
+        detail: {
+          left: { kind: 'app-import', file: sites[0], specifier: '@/plugins/api/peers' },
+          sites: sites.map(file => ({
+            kind: 'app-import',
+            file,
+            specifier: '@/plugins/api/peers',
+          })),
+        },
+      },
+    })
+    s.head = head(w.wt)
+    writeFileSync(path.join(w.wt, `.upgrade/replant-${V}/state.json`), JSON.stringify(s))
+    const pnpm = testPnpm()
+    const PATH = process.env.PATH
+    process.env.PATH = `${pnpm.bin}${path.delimiter}${PATH}`
+    try {
+      const fixed = "import { peers } from '@acme/plugin-crm/peers'\nexport const x = peers\n"
+      write(w.wt, sites[0], fixed)
+      const one = await run(done, [w.wt, 'plugin-convert-left-g', '--note', 'one site re-pointed'])
+      expect(one.code, one.out).toBe(1)
+      expect(one.out).toContain(`1 still import '@/plugins/api/peers' (${sites[1]})`)
+      write(w.wt, sites[1], fixed)
+      const both = await run(done, [
+        w.wt,
+        'plugin-convert-left-g',
+        '--note',
+        'every site re-pointed',
+      ])
+      expect(both.code, both.out).toBe(0)
+    } finally {
+      process.env.PATH = PATH
+    }
+    expect(
+      groupSitesLeft(
+        s.items.at(-1),
+        f => f,
+        () => null
+      )
+    ).toEqual([])
+  })
+
+  it('keeps the import items of a file a close moves: the import went with it', async () => {
+    const imp = {
+      id: 'imp',
+      kind: 'import-gone',
+      paths: ['apps/web/src/orders/routes.ts'],
+      state: 'todo',
+      source: { file: 'apps/web/src/orders/routes.ts', specifier: '../api/utils/text' },
+    } as Item
+    const old = ['apps/web/src/orders/routes.ts']
+    expect(droppedImportItems([imp], old).map(i => i.id)).toEqual(['imp'])
+    // The old path deleted, the same import line alive at the new path.
+    expect(droppedImportItems([imp], old, new Set(), () => true)).toEqual([])
+
+    const w = world()
+    await run(next, [w.wt, '--json'])
+    await run(next, [w.wt, '--id', 'edited-scaffold'])
+    mkdirSync(path.join(w.wt, 'apps/web/src/acme/orders'), { recursive: true })
+    git(w.wt, 'mv', 'apps/web/src/orders/routes.ts', 'apps/web/src/acme/orders/routes.ts')
+    git(w.wt, 'reset', '-q')
+    const r = await run(done, [w.wt, 'edited-scaffold', '--rung', 'move', '--note', 'orders moved'])
+    expect(r.code, r.out).toBe(0)
+    const left = w.stateOf().items.find((i: Item) => i.id === 'app-added-to-kit-module-1')
+    expect(left?.state, r.out).not.toBe('done')
+  })
+
+  it('lets one tests-failing cover every decision a failing package test is attributed to', () => {
+    const a = { id: 'a', testsFailing: 'waits on carry:config, the app slice' }
+    const b = { id: 'b' }
+    const c = { id: 'c' }
+    const run1 = { label: 'TEST_KIT_PACKAGES=kit-core pnpm test x', out: 'x' }
+    const run2 = { label: 'pnpm test y', out: 'y' }
+    const one = coverFailures([a, b, c], [run1], () => [a, b])
+    expect(one.refused).toEqual([])
+    expect([...one.failingOf]).toEqual([
+      ['a', { labels: [run1.label], reason: a.testsFailing }],
+      ['b', { labels: [run1.label], reason: a.testsFailing }],
+    ])
+    // A run no decision with a reason is attributed to still refuses its decisions.
+    const two = coverFailures([a, b, c], [run1, run2], r => (r === run1 ? [a, b] : [c]))
+    expect(two.refused).toEqual([c])
+    expect(coverFailures([a, b], [run1], () => []).refused).toEqual([a, b])
+    // One run, two failing files: a reason covers only the file it is attributed to.
+    const run3 = {
+      label: 'pnpm test z',
+      out: ' FAIL  tests/api/one.test.ts > a\n FAIL  tests/api/two.test.ts > b',
+    }
+    const perFile = coverFailures([a, c], [run3], (_r, f) =>
+      f === 'tests/api/two.test.ts' ? [c] : [a]
+    )
+    expect(perFile.refused).toEqual([c])
+  })
+
+  it('names the items whose files Biome or the kit tests fail, commits nothing, and records tests-failing', async () => {
+    const w = await world2()
+    withKitTests(w.wt)
+    const pnpm = testPnpm()
+    const PATH = process.env.PATH
+    process.env.PATH = `${pnpm.bin}${path.delimiter}${PATH}`
+    try {
+      const before = head(w.wt)
+      write(w.wt, 'CLAUDE.md', '# App\n\nOwn text.\n')
+      write(w.wt, 'apps/web/src/lint-fails.ts', 'x\n')
+      const lint = await batch(w, [
+        { id: 'guidance-1', note: 'own text kept in CLAUDE.md' },
+        {
+          id: 'edited-scaffold',
+          rung: 'seam',
+          note: 'the region is a domain slot now',
+          files: ['apps/web/src/lint-fails.ts'],
+        },
+      ])
+      expect(lint.code).toBe(1)
+      expect(lint.out).toContain('Biome finds problems in the changed files of edited-scaffold')
+      rmSync(path.join(w.wt, 'apps/web/src/lint-fails.ts'))
+
+      write(w.wt, 'packages/kit-core/src/text/slug.ts', 'export const slug = (s: string) => s\n')
+      const decisions = [
+        { id: 'guidance-1', note: 'own text kept in CLAUDE.md' },
+        { id: 'edited-core', rung: 'edit', note: 'slugs keep their case' },
+      ]
+      process.env.FAKE_TEST_FAIL = '1'
+      let failed: { code: number; out: string }
+      let closed: { code: number; out: string }
+      try {
+        failed = await batch(w, decisions)
+        expect(head(w.wt)).toBe(before)
+        closed = await batch(w, [
+          decisions[0],
+          {
+            ...decisions[1],
+            'tests-failing': 'config-builder waits on carry:config, the app slice',
+          },
+        ])
+      } finally {
+        delete process.env.FAKE_TEST_FAIL
+      }
+      expect(failed.code).toBe(1)
+      expect(failed.out).toContain(
+        'kit tests it brings into the gate fail, from the changes of edited-core'
+      )
+      expect(failed.out).not.toContain('changes of guidance-1')
+      expect(closed.code, closed.out).toBe(0)
+      expect(
+        git(w.wt, 'log', '-1', '--format=%(trailers:key=Replant-Tests-Failing,valueonly)')
+      ).toBe('config-builder waits on carry:config, the app slice')
+      expect(
+        git(
+          w.wt,
+          'log',
+          '-1',
+          '--skip=1',
+          '--format=%(trailers:key=Replant-Tests-Failing,valueonly)'
+        )
+      ).toBe('')
+      expect(w.stateOf().items.find((i: Item) => i.id === 'edited-core').testsFailing).toBe(
+        'config-builder waits on carry:config, the app slice'
+      )
+    } finally {
+      process.env.PATH = PATH
+    }
+  })
+})
+
+describe("the skill's loop and the commands it drives", () => {
+  const skill = readFileSync(path.join(REPO, SKILL_DIR, 'SKILL.md'), 'utf8')
+  const loop = readFileSync(path.join(REPO, SKILL_DIR, 'loop.md'), 'utf8')
+
+  it('works a kind at a time with --all and --batch, and every flag it gives next or done is theirs', () => {
+    expect(skill).not.toMatch(/never batch/i)
+    expect(skill).toContain('next <worktree> --kind <kind> --all')
+    expect(skill).toContain('done <worktree> --batch <decisions.json>')
+    expect(loop).toContain('next <wt> --kind <kind> --all')
+    expect(loop).toContain('done <wt> --batch <file>')
+    const flagsOf = (usage: string) => new Set(usage.match(/--[a-z-]+/g))
+    const nextFlags = flagsOf(NEXT_USAGE)
+    const doneFlags = flagsOf(DONE_USAGE)
+    for (const line of `${skill}\n${loop}`.split('\n')) {
+      const cmd = /\b(next|done) <(?:worktree|wt)>/.exec(line)?.[1]
+      if (!cmd) continue
+      for (const flag of line.match(/--[a-z-]+/g) ?? [])
+        expect(cmd === 'next' ? nextFlags : doneFlags, `${cmd} ${flag}: ${line}`).toContain(flag)
+    }
+  })
+
+  it('gives a busy plugin package to one sub-agent while the main loop pauses, inside its package only', () => {
+    expect(skill).toContain('## A plugin package with many items: one sub-agent')
+    expect(skill).toContain('the main loop **pauses**')
+    expect(skill).toContain('writes no file\n  outside that folder')
+  })
+
+  it('agrees with the commands and with itself where two rehearsals found it did not', () => {
+    const both = `${skill}\n${loop}`
+    const flat = both.replace(/\s+/g, ' ')
+    // The shared test server, never this checkout's own containers.
+    expect(flat).not.toContain('(`pnpm test:db:up`)')
+    expect(flat).not.toContain('up: `pnpm test:db:up`')
+    expect(flat).toContain('the shared test server')
+    expect(flat).toContain('Never `pnpm test:db:up`')
+    // TEST_KIT_PACKAGES names a package's folder: a plugin's is plugin-<id>.
+    expect(flat).toContain('`plugin-<id>` for an installed (published) plugin')
+    // --main: check and plant take it, inventory does not.
+    expect(CHECK_USAGE).toContain('--main')
+    expect(PLANT_USAGE).toContain('--main')
+    expect(INVENTORY_USAGE).not.toContain('--main')
+    expect(flat).toContain('`inventory` takes no `--main`')
+    // The 0.x manifest is plugin.json.
+    expect(both).not.toContain('rocketflare-plugin.json')
+    expect(flat).toContain('apps/web/src/plugins/<id>/plugin.json')
+    // One answer on the whole-tree plugin check: the main loop runs it once the sub-agent returns.
+    expect(flat).toContain(
+      'the main loop runs plain `pnpm plugin check` once the sub-agent returns'
+    )
+    expect(flat).toContain('`pnpm plugin check` over the whole tree once it returns')
+    // A replay of known decisions may be large; judgement stays small.
+    expect(flat).toContain('A replay of decisions already made')
+    // The hints the rehearsals improvised.
+    expect(flat).toContain('`import.meta.env` in a package')
+    expect(flat).toContain('without running a script that writes outside its package')
+    expect(flat).toContain('`<name>.app.test.ts`')
+    expect(flat).toContain('An app-owned plugin package may depend on `@rocketflare/shared`')
+  })
+})
+
+describe('replant next: what 1.0 reads the same but does differently', () => {
+  const UI = `import { defineDomainUi } from '@rocketflare/kit-sdk/ui-wiring'
+export const crmUi = {
+  nav: [
+    {
+      section: 'Sales',
+      action: { label: 'New lead', to: '/leads?new=1' },
+      items: [{ to: '/leads', label: 'Leads', badgeKey: 'crm:leads' }],
+      rows: { queryKey: ['agent-run', 'crm'], path: '/api/crm/runs' },
+    },
+    { label: 'Team', items: [], guard: { action: 'read', subject: 'Team' } },
+  ],
+  navBadges: {
+    'crm:leads': { queryKey: ['crm:leads', 'count'], path: '/api/crm/leads/count' },
+    'crm:deals': {
+      queryKey: ['crm:deals', 'count'],
+      path: '/api/crm/deals/count',
+      count: (b: unknown) => dealCount.parse(b).count,
+    },
+    'crm:open': { queryKey: ['crm:deals', 'open'], path: '/api/crm/deals?status=open&pageSize=1' },
+    'crm:runs': { queryKey: ['agent-run', 'crm', 'running'], path: '/api/crm/runs?pageSize=1' },
+  } as const,
+}
+`
+
+  it('finds a badge with no count reader, a source under a kit root, and the groups with an action or a section', () => {
+    const f = navFindings('packages/plugin-crm/src/ui/index.ts', UI)
+    expect(f.badges.map(b => [b.key, b.path])).toEqual([['crm:leads', '/api/crm/leads/count']])
+    expect(f.roots.map(r => [r.what, r.root])).toEqual([
+      ['nav rows', 'agent-run'],
+      ['nav badge crm:runs', 'agent-run'],
+    ])
+    expect(f.groups).toEqual([{ line: 4, action: true, section: true }])
+    // Outside a package the unit is not known: only a root with no unit at all is judged.
+    const app = navFindings(
+      'apps/web/src/acme/ui/index.ts',
+      UI.replace("'crm:deals', 'open'", "'other:deals'")
+    )
+    expect(app.roots.map(r => r.root)).toEqual(['agent-run', 'agent-run'])
+
+    const items = behaviourItems(['packages/plugin-crm/src/ui/index.ts'], () => UI)
+    expect(items.map(i => i.kind)).toEqual([
+      'behaviour-nav-badge',
+      'behaviour-nav-root',
+      'behaviour-nav-root',
+      'behaviour-side-nav',
+    ])
+    expect(items[0].source.description).toContain('`count: body => <the route')
+    expect(items[1].source.description).toContain("not the unit's own root ('crm:…')")
+    expect(items[3].source.description).toContain('btn-primary')
+    expect(items[3].source.description).toContain('side-nav-group-action-and-section')
+  })
+
+  it('scans badges and rows held in a variable, by shorthand or by name', () => {
+    const shorthand = [
+      "const navBadges = { inbox: { path: '/api/inbox/count', queryKey: ['agent-run'] } }",
+      "export default defineDomain({ id: 'inbox', navBadges })",
+    ].join('\n')
+    const f = navFindings('packages/plugin-inbox/src/ui/index.ts', shorthand)
+    expect(f.badges.map(b => b.key)).toEqual(['inbox'])
+    expect(f.roots.map(r => r.root)).toEqual(['agent-run'])
+    const named = [
+      "const badges = { inbox: { path: '/api/inbox/count', queryKey: ['inbox:items'] } }",
+      "const rows = { queryKey: ['agent-run'], path: '/api/x' }",
+      "export default defineDomain({ id: 'inbox', navBadges: badges, nav: { rows } })",
+    ].join('\n')
+    const g = navFindings('packages/plugin-inbox/src/ui/index.ts', named)
+    expect(g.badges.map(b => b.key)).toEqual(['inbox'])
+    expect(g.roots.map(r => [r.what, r.root])).toEqual([['nav rows', 'agent-run']])
+  })
+
+  it('scans the replanted tree once every step has run, and shows the item with its how', async () => {
+    const w = world()
+    write(w.wt, 'apps/web/src/acme/ui/index.ts', UI)
+    git(w.wt, 'add', '-A')
+    git(w.wt, 'commit', '-q', '-m', 'own ui')
+    const r = await run(next, [w.wt, '--json'])
+    expect(r.code, r.out).toBe(0)
+    const state = w.stateOf()
+    expect(state.loop.phases.behaviour).toBe('done')
+    const kinds = state.items.map((i: Item) => i.kind)
+    expect(kinds).toContain('behaviour-nav-badge')
+    expect(kinds).toContain('behaviour-side-nav')
+    const badge = state.items.find((i: Item) => i.kind === 'behaviour-nav-badge')
+    const shown = await run(next, [w.wt, '--id', badge.id])
+    expect(shown.out).toContain('Read the route the badge names and its response contract')
+  })
+
+  it('notes 1.0’s email-domain fence where the copy refuses `domain_not_allowed` or reads `hd`', () => {
+    expect(knownChanges("  | { kind: 'domain_not_allowed' }").map(c => c.id)).toEqual([
+      'email-domain-admission',
+    ])
+    expect(knownChanges('const extra = { hd: domains[0] }')[0].note).toContain(
+      'email_domain_not_allowed'
+    )
+    expect(knownChanges('const x = 1')).toEqual([])
+  })
+})
+
+describe('replant next: the seam rung', () => {
+  it('names brand.AuthFrame, built from public entries, for an edit to the sign-in card', () => {
+    const [hint] = seamHints({
+      id: 'edited-authcard',
+      kind: 'edit-sealed',
+      paths: ['apps/web/src/ui/components/AuthCard.tsx'],
+      state: 'todo',
+      source: {},
+    } as Item)
+    expect(hint.seam).toBe('brand')
+    expect(hint.where).toContain('`brand.AuthFrame`')
+    expect(hint.where).toContain('`KitAuthFrame`')
+    expect(hint.where).toContain('@rocketflare/kit-ui/hooks/useAppInfo')
   })
 })

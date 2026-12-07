@@ -8,6 +8,15 @@ export function fixThemeNames(text: string, slug: string): string
 /** The prefix of the app's theme names in its 0.x ThemeToggle.tsx, or null. */
 export function themePrefixOf(text: string | null | undefined): string | null
 /** What a seam could not carry: a state item once applied. */
+export interface Dependency {
+  file?: string
+  section: string
+  name: string
+  pin: string | null
+  app: string
+  ten: string | null
+  change: 'changed' | 'added'
+}
 export interface Leftover {
   key: string
   paths: string[]
@@ -15,6 +24,8 @@ export interface Leftover {
   detail?: string
   inventory?: string
   package?: string
+  /** A dependency version the config carry kept (`carry-config`): the loop's `range-kept` rule. */
+  dependency?: Dependency
   proposal?: { path: string; text: string; conflicts: number }
 }
 export function leftover(

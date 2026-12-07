@@ -50,7 +50,13 @@ const posix = path.posix
 const KIT_ROOT = path.resolve(import.meta.dirname, '../..')
 
 /** Bumped when the maps' shape or rules change: a cached map of another format is rebuilt. */
-export const MAPS_FORMAT = 3
+export const MAPS_FORMAT = 4
+
+/**
+ * The name the library exports for an `external` export known here as `name`: its `imported`
+ * name, or `name` itself for a namespace (`export * as x from 'lib'`) or an unaliased one.
+ */
+const libraryName = (decl, name) => (decl.imported && decl.imported !== '*' ? decl.imported : name)
 
 /** A module file: what an import can name and the export reader can parse. */
 export const CODE_FILE = /\.(?:[cm]?[jt]sx?)$/
@@ -299,6 +305,33 @@ export function createTargetSpecs({ packages, aliases }) {
 }
 
 /**
+ * Which public entry a name is imported from, when several export it: the entry the copy named
+ * (`direct`), then one the app's plugin seam re-exports (`appFacing`), then the declaring file's
+ * own entry, then the shortest specifier. The test kit's entries come after every other: a name
+ * both the test kit and a production entry re-export (`ScheduledTask`: kit-sdk's `./jobs` and the
+ * test kit's `./integration`) is the production entry's, or a plugin's production code would
+ * import the test kit (the `@testkit/` alias is the shortest specifier there is). `others` are the
+ * rest, in order.
+ * @param {readonly { spec: string, package?: string, file?: string }[]} list
+ * @param {{ direct?: string | null, declFile?: string, appFacing?: ReadonlySet<string> }} [options]
+ * @returns {{ chosen: { spec: string, package?: string, file?: string }, others: string[] }}
+ */
+export function chooseEntry(list, { direct = null, declFile, appFacing = new Set() } = {}) {
+  const testKit = e => e.package === 'kit-testkit' || e.spec.startsWith('@testkit/')
+  const order = e =>
+    (testKit(e) && e.spec !== direct ? 10 : 0) +
+    (e.spec === direct
+      ? 0
+      : appFacing.has(e.spec)
+        ? 1
+        : e.file === declFile
+          ? 2
+          : 3 + e.spec.length / 1000)
+  const sorted = [...list].sort((a, b) => order(a) - order(b) || (a.spec < b.spec ? -1 : 1))
+  return { chosen: sorted[0], others: sorted.slice(1).map(e => e.spec) }
+}
+
+/**
  * A stub: a module that is nothing but `export * from '<one module>'` (the deprecated re-export
  * files 1.0 keeps at old paths for published plugins). Its one source, or null.
  */
@@ -497,17 +530,20 @@ export function buildMaps({ kitDir = KIT_ROOT, pin, target, layout }) {
       } catch {}
     }
 
-    const choose = (list, direct, declFile) => {
-      const order = e =>
-        e.spec === direct
-          ? 0
-          : appFacing.has(e.spec)
-            ? 1
-            : e.file === declFile
-              ? 2
-              : 3 + e.spec.length / 1000
-      const sorted = [...list].sort((a, b) => order(a) - order(b) || (a.spec < b.spec ? -1 : 1))
-      return { chosen: sorted[0], others: sorted.slice(1).map(e => e.spec) }
+    const choose = (list, direct, declFile) => chooseEntry(list, { direct, declFile, appFacing })
+
+    /**
+     * Every name a public entry of 1.0 exports, by name: its entries, the one to import first. A
+     * name the copy added to a kit module that 1.0 ships itself is 1.0's (a `signature` item).
+     */
+    const exportedBy = {}
+    for (const [name, keys] of byName) {
+      const list = [...keys].flatMap(k =>
+        (byDeclaration.get(k) ?? []).filter(e => e.tier === 'public')
+      )
+      if (list.length === 0) continue
+      const { chosen, others } = choose(list, null, null)
+      exportedBy[name] = [...new Set([chosen.spec, ...others])]
     }
 
     /** A public entry's name, with the ledger's rename (an equal-shaped deprecation) applied. */
@@ -559,8 +595,8 @@ export function buildMaps({ kitDir = KIT_ROOT, pin, target, layout }) {
         )
         return re.test(text) ? { to: 'private', file: home, name, unexported: true } : null
       }
-      if (decl.kind === 'external') return { to: 'external', spec: decl.file, name }
       const at = specOf(home)
+      if (decl.kind === 'external') return externalAnswer(home, at, name, decl)
       if (at.tier === 'scaffold') {
         return { to: 'entry', spec: at.spec, file: home, name, tier: 'scaffold', via: 'home' }
       }
@@ -600,9 +636,41 @@ export function buildMaps({ kitDir = KIT_ROOT, pin, target, layout }) {
       return out
     }
 
+    /**
+     * A library's name a kit module re-exports. Under its own name, from the library, as before.
+     * Under an ALIAS (`export { EventType as AguiEventType } from '@ag-ui/core'`) the library has
+     * no such export (TS2724): from the kit entry that re-exports it, when `home` is one, else
+     * from the library by its own name (`EventType as AguiEventType`).
+     */
+    const externalAnswer = (home, at, name, decl) => {
+      const own = libraryName(decl, name)
+      if (own === name) return { to: 'external', spec: decl.file, name }
+      if (home && at?.tier === 'public') {
+        return named(at.spec, name, {
+          to: 'entry',
+          spec: at.spec,
+          name,
+          tier: 'public',
+          via: 'home',
+        })
+      }
+      if (home && at?.tier === 'scaffold') {
+        return { to: 'entry', spec: at.spec, file: home, name, tier: 'scaffold', via: 'home' }
+      }
+      return { to: 'external', spec: decl.file, name: own }
+    }
+
     /** One name of one pin module, followed to its 1.0 answer. */
     const resolveName = (file, exp) => {
-      if (exp.kind === 'external') return { to: 'external', spec: exp.file, name: exp.name }
+      if (exp.kind === 'external') {
+        if (libraryName(exp, exp.name) === exp.name)
+          return { to: 'external', spec: exp.file, name: exp.name }
+        for (const h of homesOf(file).list) {
+          const r = answerAt(h, exp.name)
+          if (r) return r
+        }
+        return externalAnswer(null, null, exp.name, exp)
+      }
       const mine = homesOf(file).list
       const declared = exp.file !== file && kitPin.has(exp.file) ? homesOf(exp.file).list : []
       for (const h of [...new Set([...mine, ...declared])]) {
@@ -717,6 +785,7 @@ export function buildMaps({ kitDir = KIT_ROOT, pin, target, layout }) {
       target,
       paths,
       symbols,
+      exportedBy,
       namespace: [...namespace].sort(),
       problems,
       built: { ms: Date.now() - started },

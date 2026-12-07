@@ -29,6 +29,7 @@ import { isGuidancePath, itemId } from './classify.mjs'
 import { consoleIo, EXIT, parseArgs } from './common.mjs'
 import {
   baseFor,
+  compareDomains,
   deadGlobs,
   guidanceHome,
   isAutoLoaded,
@@ -43,6 +44,7 @@ import {
   separateNormalised,
   sizeProposal,
   sizeReport,
+  withTableSeparators,
 } from './guidance-lib.mjs'
 import {
   blobBytes,
@@ -156,7 +158,8 @@ export async function planGuidance({ wt, state, report, plant, kit, inventoryDir
   const items = []
   const counts = { identical: 0, neverAdded: 0, noOwnText: 0 }
   const rewriteAll = text => rewritePaths(text, roots, lookup)
-  const appDomains = [state.copy?.app?.domain].filter(Boolean)
+  // The app's domain and the kit's: a block differing only by the rename's domain swap is the kit's.
+  const appDomains = compareDomains(state.copy?.app?.domain)
 
   for (const f of report.files) {
     const cls = f.class
@@ -190,7 +193,7 @@ export async function planGuidance({ wt, state, report, plant, kit, inventoryDir
       )
       const rewrites = []
       const stale = []
-      const own = s.app.map(b => {
+      const own = withTableSeparators(s.app, copyText).map(b => {
         if (b.kind === 'fence') return b
         const r = rewriteAll(b.text)
         rewrites.push(...r.rewritten)

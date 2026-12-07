@@ -27,13 +27,13 @@ export interface Write {
   path: string
   content: string | Buffer
   from: string[]
-  action?: 'write' | 'unchanged' | 'conflict'
+  action?: 'write' | 'unchanged' | 'conflict' | 'removed'
 }
 export function judgeWrites(
   wt: string,
   writes: readonly Write[],
   trees: { plantTree: Map<string, { oid: string }>; headTree: Map<string, { oid: string }> }
-): (Write & { action: 'write' | 'unchanged' | 'conflict' })[]
+): (Write & { action: 'write' | 'unchanged' | 'conflict' | 'removed' })[]
 export function dirtyPaths(wt: string): string[]
 export function commitWrites(
   wt: string,

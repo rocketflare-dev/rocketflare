@@ -16,7 +16,7 @@ manual: false
 
 ## How to apply
 
-- Take `packages/kit-tools/bin/cf-provision.sh` (the sealed package carries it).
+- Take `packages/kit-tools/bin/cf-provision.sh` (the package carries it).
 - If an earlier provisioning run failed on Hyperdrive or KV, compare the `[[hyperdrive]]` and `[[kv_namespaces]]` ids in both tomls with your Cloudflare account id (`wrangler whoami`); one that equals it is wrong. Replace it with the real id from `wrangler hyperdrive list` / `wrangler kv namespace list`, or rerun `pnpm provision cloudflare <env> --force`.
 
 ## Conflicts to expect

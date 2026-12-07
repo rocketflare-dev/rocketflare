@@ -17,7 +17,7 @@ A feature-gated mount answers a session with no organisation 403 `no_tenant` (or
 
 ## How to apply
 
-- Take `packages/kit-core` (the sealed package carries the change).
+- Take `packages/kit-core` (the package carries the change).
 - A client or test that expected 404 `feature_disabled` from a gated mount for a user with no organisation now gets 403 `no_tenant`; handle it as for any other tenant route.
 
 ## Conflicts to expect

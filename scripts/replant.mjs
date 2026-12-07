@@ -12,7 +12,9 @@
  *     node scripts/replant.mjs guidance <worktree>   the copy's own guidance text, to its 1.0 homes
  *     node scripts/replant.mjs tests <worktree>      the copy's tests, sorted by their 1.0 homes
  *     node scripts/replant.mjs next <worktree>       the item loop: the one item to work on now
+ *                                    (--all: every open item of a kind, one row each)
  *     node scripts/replant.mjs done <worktree> <id>  the item loop: close it (a commit), or set it aside
+ *                                    (--batch <file>: many, a commit each)
  *     node scripts/replant.mjs finish <worktree>     acceptance, the report, the skill removed
  *
  * Each command is `scripts/replant/<command>.mjs`, which exports `main(argv, io)` returning the
@@ -46,8 +48,8 @@ export const COMMANDS = Object.freeze({
     "the copy's own text in CLAUDE.md, rules, kit documents and rf-* skills, to its 1.0 homes",
   tests: "the copy's tests: unchanged kit tests dropped, changed ones by home, its own carried",
   plugins: "the copy's installed plugins: published ones in their tree shape, its own rewritten",
-  next: 'the item loop: the one item to work on now, with what it needs (marks it doing)',
-  done: 'the item loop: close an item (a commit with its trailer), or set it aside',
+  next: 'the item loop: the one item to work on now (marks it doing), or --all of a kind',
+  done: 'the item loop: close an item (a commit with its trailer), a --batch, or set one aside',
   finish: 'the end of the loop: acceptance, the report, the temporary skill removed',
 })
 

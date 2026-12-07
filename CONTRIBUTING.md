@@ -427,7 +427,7 @@ an object under another name (`const e = c.env; e.FILES`) is not seen.
 
 **Conformance** (plan §8.11): `pnpm kit:boundaries` also runs `scripts/lib/kit-conformance.mjs`.
 `scripts/lib/kit-conformance-contracts.mjs` declares, per package and contract id, each contract a
-sealed caller depends on: the database driver, the platform's capabilities, the unit hooks, the
+package caller depends on: the database driver, the platform's capabilities, the unit hooks, the
 route areas kit-ui's hooks and kit-cli's commands call. Its callers are derived (imports of the
 names an `offers` entry lists; route literals under a `routes` prefix in kit-ui and kit-cli), and
 the declared caller packages and status must match. A suite marks its contract with
@@ -436,10 +436,10 @@ the literal id is read without running it), and counts once a test file imports 
 bound to. A contract with callers and no such suite fails unless it is a line of
 `scripts/kit-conformance-baseline.txt`, which only shrinks: `--update` drops a covered or
 caller-less line and never adds one, and a line its committed version (`HEAD`, the merge base with
-`origin/main`) lacks fails. A marker naming an undeclared id, and a sealed client calling a path
+`origin/main`) lacks fails. A marker naming an undeclared id, and a package client calling a path
 no route contract owns, fail too. A route contract with a module (`offers: ./routes/<area>`,
 `packages/kit-contracts/src/routes/`) is covered only when the suites marked with its id import every
-route a sealed caller imports from it and no caller still holds a literal under its prefixes; until
+route a package caller imports from it and no caller still holds a literal under its prefixes; until
 then it stays on the baseline and the summary counts it as reaching only some callers. kit-cli calls
 every route through a contract (`CONTRACT_ONLY_CALLER_PACKAGES`): any path literal there fails.
 `tests/kit-only/kit-conformance.test.ts` has the fixtures.
@@ -453,7 +453,7 @@ or a relative climb out — is an error of its own, never baselined), the source
 `tests/config/` through `packages/kit-testkit/src/fixtures/source-files.ts` (the driver seam, the tenant-query scan, the
 `@testkit` scan; `shared-imports` holds `kit-contracts` to the contract allow-list), the plugin
 surface parser and `pnpm plugin check` (`surface.mjs`, `units.mjs`), `pnpm design:lint` and the edit
-guard (`packages/kit-*/**` is its package tier, `sealed` in its map), and `.rocketflare.json` (`packages/kit-*/**` is
+guard (`packages/kit-*/**` is its package tier), and `.rocketflare.json` (`packages/kit-*/**` is
 core). The app alias is refused twice: `packageBoundaryPlugin` in `vite.config.ts` and
 `vitest.config.ts` fails a package file importing it, at build and in tests, and each package
 typechecks on its own in the gate (`pnpm -r typecheck`): `packages/kit-tools/tests/config/package-typecheck.test.ts`
@@ -499,10 +499,12 @@ tag. Which modules are entries, and their tiers, is the boundary map's lists (`P
 ledger when it joins a list. The shape and the hash are `scripts/lib/ledger-hash.mjs` (its header
 says what a hash sees and cannot see).
 
-- `pnpm kit:ledger` writes the files; never edit one by hand, and never hand-merge one: resolve the
-  source, regenerate, commit.
+- `pnpm kit:ledger` writes the files (`pnpm kit:regen` runs it with every other generator); never
+  edit one by hand, and never hand-merge one: resolve the source, take either side, run
+  `pnpm kit:regen`, commit.
 - `--check` fails when a committed file differs from a fresh one, and `--registries` when a row's
-  hash moves between the app's registry and a fixture one; `kit.yml` runs both. A registry failure
+  hash moves between the app's registry and a fixture one; `kit.yml` runs `--registries`, and the
+  freshness check through `pnpm kit:regen --check`. A registry failure
   means a value's INFERRED type reaches the app's members: write the kit type it returns.
 - Every rule of the walk is pinned by `tests/kit-only/ledger-hash.test.ts` (each edit with its
   expected outcome); a change to the walk changes that file, and a change to the shape's meaning
@@ -533,29 +535,43 @@ a copy's `pnpm kit:verify` holds its packages to it (format and rules:
 `packages/kit-tools/README.md`). It is generated and committed: never edit it by hand, never
 hand-merge it.
 
-**After editing a kit package** (any file under `packages/kit-*/`, a README included), in this
-order, before the commit:
+**After editing a kit package** (any file under `packages/kit-*/`, a README included), or the
+package lists in `scripts/lib/kit-packages.mjs`, before the commit:
 
-1. `pnpm kit:ledger`, after any change to what a package exports (`pnpm kit:ledger --check` says
-   whether one is needed). A layout change comes first: the file in `LAYOUT`
-   (`scripts/lib/kit-layout.mjs`), then `node scripts/codemod/layout.mjs --write`. When an
-   export changed, also run `node packages/kit-tools/bin/plugin-api-doc.mjs`; when the example
-   plugin's package or imports changed, `pnpm plugin export example-feature --in-place`. The example's
-   scaffold is held twice in the kit, at its app paths and under the package's `scaffold/`, byte
-   for byte (`tests/kit-only/reference-plugin-manifest.test.ts`): edit one, copy it to the other.
-2. `pnpm kit:manifest`, after the ledger. The gate's first step, `pnpm kit:verify`, holds this
-   tree to the committed manifest, so a stale one fails the gate and names the files that moved.
-3. The checks: `pnpm gate`, `pnpm kit:ledger --check`, `pnpm kit:ledger --registries`,
+1. A layout change comes first: the file's rule in `LAYOUT` (`scripts/lib/kit-layout.mjs`), and
+   the file where the rule puts it. The example's scaffold is held twice in the kit, at its app
+   paths and under the package's `scaffold/`, byte for byte
+   (`tests/kit-only/reference-plugin-manifest.test.ts`): edit one, copy it to the other.
+2. `pnpm kit:regen`. One pass, in the order that works, writes every generated file that is out
+   of date (`scripts/kit-regen.mjs`):
+   1. the reviewed tree (`docs/plans/hybrid-kit-1-0-phase-b1-tree.md`) and each package's
+      `exports`, from the layout and the lists (`node scripts/codemod/layout.mjs --write`);
+   2. the ledger, `docs/ledger/*.json` (`pnpm kit:ledger`);
+   3. the plugin API, `docs/plugin-surface.json` and `docs/plugin-api.md`
+      (`node packages/kit-tools/bin/plugin-api-doc.mjs`);
+   4. the reference plugin's `plugin.json` `uses` (`pnpm plugin export example-feature --in-place`);
+   5. the release manifest, `packages/kit-tools/release.json` (`pnpm kit:manifest`), last, because
+      it hashes every package file, the ones above included.
+
+   Each writes JSON as Biome prints it, or a file Biome does not read, so no `pnpm lint:fix`
+   follows. `pnpm kit:regen --check` writes
+   nothing, lists the stale files and exits 1; `kit.yml`'s Kit checks job runs it. The gate's first
+   step, `pnpm kit:verify`, holds the tree to the committed manifest, so a stale one fails the gate
+   and names the files that moved.
+3. The checks: `pnpm gate`, `pnpm kit:regen --check`, `pnpm kit:ledger --registries`,
    `pnpm kit:boundaries`, `pnpm kit:thin-pages`,
-   `node packages/kit-tools/bin/plugin-api-doc.mjs --check`,
    `node packages/kit-tools/bin/release-check.mjs --unreleased` and
    `pnpm plugin check example-feature`.
 
-**When `release.json` conflicts in a merge**, do not resolve it by hand: take either side, finish
-the merge of the sources, and run `pnpm kit:manifest` (and `pnpm kit:ledger` for a conflicting
-ledger file). The result is what the merged tree says, which neither side had.
+Not regenerated by `kit:regen`, on purpose: the `kit:boundaries` and `kit:thin-pages` baselines
+(they only shrink, by a deliberate `--update`), and the app-side files in the table under
+"Generated files and the command that writes them".
 
-- `pnpm kit:manifest --check` fails on a stale one; `kit.yml`'s Kit checks job runs it.
+**When `release.json` or a ledger file conflicts in a merge**, do not resolve it by hand: take
+either side, finish the merge of the sources, and run `pnpm kit:regen`. The result is what the
+merged tree says, which neither side had.
+
+- `pnpm kit:manifest --check` fails on a stale manifest alone.
 - `pnpm kit:release` writes it after stamping the version, so the tag carries one that names it.
 - A dependency bump changes it too: the manifest records the versions `pnpm-lock.yaml` resolves.
 
@@ -564,8 +580,8 @@ ledger file). The result is what the merged tree says, which neither side had.
 What an app may rely on is written for app authors in `docs/KIT-API.md`; this is the maintainer's
 side. Every rule below runs in the kit repository only.
 
-**Adding, changing or removing a public name.** Change the source, run `pnpm kit:ledger`, and
-commit the regenerated `docs/ledger/*.json` with the change. Then:
+**Adding, changing or removing a public name.** Change the source, run `pnpm kit:regen`, and
+commit the regenerated `docs/ledger/*.json` (and whatever else it wrote) with the change. Then:
 
 - **Added** (a new export of a public module, or a module moved from kit-internal to public):
   nothing to declare.
@@ -614,20 +630,23 @@ kit packages only), in its group, in the same commit as that first importer. Wha
   in no package, or in two);
 - `tests/kit-only/kit-boundaries.test.ts`: a kit-internal module with no importer in another
   package, a module on two lists, or a listed path with no file;
-- `pnpm kit:ledger --check`: the new module's rows are not in the committed ledger.
+- `pnpm kit:regen --check`: the new module's rows are not in the committed ledger.
 
 A plugin can still import only the declared plugin entries (`surface.mjs`); a new name a plugin
 needs goes through a kit-sdk entry (or the contracts' or CLI's plugin entry), then
-`node packages/kit-tools/bin/plugin-api-doc.mjs`.
+`pnpm kit:regen`.
 
 **Generated files and the command that writes them.** Never edit one by hand, and never
-hand-merge one: resolve the source, run the command, commit what it writes.
+hand-merge one: resolve the source, run the command, commit what it writes. The first five rows are
+`pnpm kit:regen`'s, which runs them in this order; run it rather than one of them.
 
 | File | Command |
 |---|---|
+| `docs/plans/hybrid-kit-1-0-phase-b1-tree.md`, `packages/kit-*/package.json` (`exports`) | `node scripts/codemod/layout.mjs --write` |
 | `docs/ledger/<package>.json` | `pnpm kit:ledger` |
-| `packages/plugin-example-feature/plugin.json` (`uses`) | `pnpm plugin export example-feature --in-place`, after `pnpm kit:ledger` (then `pnpm kit:manifest`) |
 | `docs/plugin-surface.json`, `docs/plugin-api.md` | `node packages/kit-tools/bin/plugin-api-doc.mjs` |
+| `packages/plugin-example-feature/plugin.json` (`uses`) | `pnpm plugin export example-feature --in-place` |
+| `packages/kit-tools/release.json` | `pnpm kit:manifest`, last |
 | `scripts/kit-boundaries-baseline.txt`, `-bindings-`, `-contexts-`, `-internal-baseline.txt`, `scripts/kit-conformance-baseline.txt`, `scripts/kit-actor-baseline.txt` | `pnpm kit:boundaries --update` (each only shrinks) |
 | `scripts/kit-thin-pages-baseline.txt` | `pnpm kit:thin-pages --update` |
 | `docs/roles-table.md` | `pnpm web roles:table` |
@@ -645,7 +664,7 @@ holds the platform suites to that). Add a run file that hands it each implementa
 capability (the Cloudflare one and the in-memory fake), `tests/api/` for one that needs the app
 and the database. `pnpm kit:boundaries` then reports it covered. A contract with callers and no
 suite fails, and the baseline never takes a new line; a route contract counts as covered only once
-its suite imports every route a sealed caller imports and no caller keeps a path literal under its
+its suite imports every route a package caller imports and no caller keeps a path literal under its
 prefixes.
 
 **The actor rule's baseline and exemptions.** `scripts/kit-actor-baseline.txt` (33 lines today:
@@ -693,8 +712,10 @@ node scripts/replant.mjs guidance <worktree> [--apply]    # the copy's own guida
 node scripts/replant.mjs tests <worktree> [--apply]       # the copy's tests, sorted by their 1.0 homes
 node scripts/replant.mjs rewrite <worktree> [--apply]     # the own code's imports onto 1.0's modules
 node scripts/replant.mjs plugins <worktree> [--apply] [--check] [--plugin-source <dir>]...  # the copy's plugins
-node scripts/replant.mjs next <worktree> [--json] [--kind k] [--id id]  # the item loop: one item, marked doing
+node scripts/replant.mjs next <worktree> [--json] [--kind k] [--id id] [--full]  # the item loop: one item, marked doing
+node scripts/replant.mjs next <worktree> --all [--kind k] [--json]  # every open item (of a kind), one row each
 node scripts/replant.mjs done <worktree> <id> --note "…" [--rung r] [--also id]…  # close it (a commit)
+node scripts/replant.mjs done <worktree> --batch <decisions.json>  # many closes, one check each kind, a commit each
 node scripts/replant.mjs done <worktree> <id> --deferred "…" | --owner "…"      # or set it aside
 node scripts/replant.mjs finish <worktree> [--apply] [--no-gate]  # acceptance, the report, the skill removed
 ```
@@ -757,7 +778,7 @@ seams), both `kitOnly`.
   in 1.0 and a file over 40,000 characters (with its largest sections and a split by folder) are
   items. `tests` drops the kit tests the copy left alone, sorts each one it changed by its
   `test-homes.json` home (the app's file with an item to reconcile, dropped where 1.0 made the
-  makeup it pinned app data, linked to the copy's edit of the sealed file it imports, or its added
+  makeup it pinned app data, linked to the copy's edit of the kit package file it imports, or its added
   `describe`/`it` blocks extracted to `<name>.app.test.ts`), carries the copy's own tests and lists
   their imports of helpers 1.0 does not offer an app's test. Both write in the worktree only,
   commit once with a `Replant-Item` trailer per finished item, record every item in the state, and
@@ -795,7 +816,7 @@ seams), both `kitOnly`.
 - **The item loop** (`next`, `done`, `finish`; `scripts/replant/next-lib.mjs` heads with the order
   and why). `next` takes in the inventory's edited files and the rewriter's findings
   (`rewrite.json`) as items, keeping their ids, then prints one: a deterministic step not run yet
-  first, then carry leftovers, imports with the sealed edit they depend on, scaffold edits (with a
+  first, then carry leftovers, imports with the package edit they depend on, scaffold edits (with a
   three-way proposal beside the state), package edits by the ladder (each rung's evidence), tests (the three texts), guidance, `main`'s later commits, and
   `db:generate` last. An item `doing` with uncommitted changes is shown again with its diff; a
   change that belongs to no item is refused. `done` commits the item (`Replant-Item`, and
@@ -823,7 +844,7 @@ node scripts/replant.mjs inventory <copy> [--json] [--pin <ref>] [--to <ref>] [-
 
 It sorts every tracked file of the copy, and every kit file at its pin that the copy deleted, into
 one class: `identical` (dropped), `own` (carried), `edited` (a kit file the copy changed, with its
-1.0 home: scaffold, a sealed package's module, or gone, and how much the kit itself changed it),
+1.0 home: scaffold, a kit package's module, or gone, and how much the kit itself changed it),
 `test`, `guidance` (split against every kit release up to the pin), `regenerated`, `carry` (taken
 by a mechanical writer: migrations, tomls, provenance, brand, theme, runtime names, hooks),
 `plugin` and `deleted`. Each file has an id from its class and path, the same on every run. A kit

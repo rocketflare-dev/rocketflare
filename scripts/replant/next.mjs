@@ -18,9 +18,12 @@
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
+import { autoClose, observeImports } from './auto-close.mjs'
+import { scanBehaviour } from './behaviour.mjs'
 import { consoleIo, EXIT, git, parseArgs, quote, realish } from './common.mjs'
-import { knownObsolete } from './known-obsolete.mjs'
+import { addedLines, knownChanges, knownObsolete } from './known-obsolete.mjs'
 import {
+  breaksModuleLoad,
   changedPaths,
   currentHome,
   DATABASE_ITEM,
@@ -34,23 +37,60 @@ import {
   pendingPhases,
   RUNGS,
   readDiff,
+  runsTests,
   scaffoldProposal,
   seamHints,
 } from './next-lib.mjs'
 import { placeSkill } from './next-skill.mjs'
+import { convertLeftHelp } from './plugins-lib.mjs'
 import { publicFormsOf } from './public-forms.mjs'
-import { writeState } from './state.mjs'
+import { mergeItems, writeState } from './state.mjs'
 
-export const USAGE = `usage: node scripts/replant.mjs next <worktree> [--json] [--kind <kind|group>] [--id <id>]
+/** A diff longer than this is named with its hunks' headers, not printed (`--full` prints it). */
+export const INLINE_MAX = 60
+
+export const USAGE = `usage: node scripts/replant.mjs next <worktree> [--json] [--full] [--kind <kind|group>] [--id <id> [--reopen]]
+       node scripts/replant.mjs next <worktree> --all [--kind <kind|group>] [--json]
 
 The item loop's next step: one item, with what it needs, marked doing. A deterministic step not run
-yet comes first. An item already doing is shown again with its uncommitted diff.
+yet comes first. An item already doing is shown again with its uncommitted diff. Before it, the
+items the rules decide are closed in one commit and printed (\`auto-close.mjs\`).
 
   --kind <k>   the first open item of this kind or group (${['phase', 'carry', 'scaffold', 'sealed', 'import', 'test', 'guidance', 'main', 'other', 'database'].join(', ')})
   --id <id>    this item (also one deferred or waiting on the owner: it is taken back)
-  --json       the item as JSON
+  --reopen     with --id, a done item taken back for a follow-up fix (uncommitted changes
+               included): \`done\` closes it again in a commit of its own, with its trailer
+  --all        every open item (of --kind, else grouped by kind) as one line each: its path, what
+               it is, the proposed close and where its texts are on disk. Marks nothing doing and
+               refuses nothing; decide them, then \`done --batch\`
+  --full       inline every diff whole (by default one over ${INLINE_MAX} lines is named, not printed)
+  --json       the item (or, with --all, the rows) as JSON
 
 Close it with \`done\`; \`status\` lists every item.`
+
+/**
+ * A diff file's lines for the print: whole when short or `full`; else its size, its hunks'
+ * headers and where it is, so a judgement item reads it only when needed.
+ */
+export function diffBlock(file, { full = false, wt = null } = {}) {
+  const diff = readDiff(file, full ? 2000 : INLINE_MAX)
+  if (!diff.total) return []
+  if (full || diff.total <= INLINE_MAX) {
+    const out = diff.lines.map(l => `  ${l}`)
+    if (diff.total > diff.lines.length)
+      out.push(`  … ${diff.total - diff.lines.length} more line(s) in the file`)
+    return out
+  }
+  const hunks = readFileSync(file, 'utf8')
+    .split('\n')
+    .filter(l => l.startsWith('@@'))
+  const shown = hunks.slice(0, 12)
+  return [
+    `  ${diff.total} lines, not inlined (read the file, or \`next --full\`): ${wt ? path.relative(wt, file) : file}`,
+    ...shown.map(h => `  ${h}`),
+    ...(hunks.length > shown.length ? [`  … ${hunks.length - shown.length} more hunk(s)`] : []),
+  ]
+}
 
 /** Run a step's plan in-process and say whether it would write anything. */
 async function planHasWrites(step, wt, workbench) {
@@ -105,6 +145,78 @@ export function moveHome({ file, moveTo }) {
   return `apps/web/src/${m[1]}/ (the importer's domain; a domain imports only its own folder, so not ${moveTo}), checked by \`pnpm test config apps/web/tests/config/units.test.ts\``
 }
 
+/**
+ * An item's `source.detail` as one line: a string as it is; a record (the plugins step's
+ * `{ left }`, `{ home, inventory }`, `{ rewriteKind, specifier, line }`) as its fields,
+ * `key: value; …`, a nested record in braces, empty fields left out.
+ */
+export function detailText(detail) {
+  if (detail === null || detail === undefined) return ''
+  if (typeof detail !== 'object') return String(detail)
+  if (Array.isArray(detail)) return detail.map(detailText).join(', ')
+  return Object.entries(detail)
+    .filter(([, v]) => v !== null && v !== undefined && v !== '')
+    .map(([k, v]) =>
+      v && typeof v === 'object' && !Array.isArray(v)
+        ? `${k}: { ${detailText(v)} }`
+        : `${k}: ${detailText(v)}`
+    )
+    .join('; ')
+}
+
+/** A file's text, or null when it is not there. */
+const readIfThere = file => (existsSync(file) ? readFileSync(file, 'utf8') : null)
+
+/**
+ * The copy's text an item is about, for the known 1.0 changes (`knownChanges`): the lines an edit
+ * added, a test item's copy of the test, else its files as they stand in the worktree.
+ */
+function copyTextOf(state, wt, item) {
+  const s = item.source ?? {}
+  if (item.kind?.startsWith('edit-'))
+    return s.diff && existsSync(s.diff) ? addedLines(readFileSync(s.diff, 'utf8')).join('\n') : null
+  if (item.kind?.startsWith('test-')) {
+    const dir = path.join(wt, '.upgrade', `replant-${state.release.version}`, 'tests', item.id)
+    const copy = existsSync(dir) ? readdirSync(dir).find(f => f.startsWith('copy.')) : null
+    if (copy) return readIfThere(path.join(dir, copy))
+  }
+  if (item.kind === 'phase' || item.kind?.startsWith('guidance-')) return null
+  return (item.paths ?? [])
+    .map(p => (/\.(?:m?[jt]sx?)$/.test(p) ? readIfThere(path.join(wt, p)) : null))
+    .filter(Boolean)
+    .join('\n')
+}
+
+/** What the agent does with each kind of item the plugins step leaves. */
+const PLUGIN_ITEM_HOW = {
+  'plugin-edit':
+    "Re-make the copy's change on the file named above: a package file is edited directly (`pnpm kit:verify` and `plugin upgrade` treat it as the app's edit, merged by each upgrade; no record); a scaffold file is the app's. An added file goes to the app's own code or is dropped. Read the copy's text with `git show <base>:<path>` (status prints the base). Obsolete when the package release already does it: close with --nothing.",
+  'plugin-example-edit':
+    "Re-make the copy's change on the reference plugin's 1.0 file named above, by the ladder: obsolete, seam, move, then a direct edit to the package file.",
+  'plugin-convert':
+    'Run the command named above in the worktree, settle what it leaves for the author, and prove it with `pnpm plugin check <id>` and `pnpm typecheck`.',
+  'plugin-convert-left':
+    '`plugin convert` could not settle this import: point it at a declared plugin entry (`docs/plugin-api.md`; the candidates above, when there are any), an injected context or the plugin’s own module, then `pnpm plugin check <id>`. A self-path: count `../` again from the file’s place in the package, so the path names the same target as before.',
+  'plugin-check':
+    'Fix what `pnpm plugin check <id>` reports. A typecheck failure is split by file: this item holds the files no other item does (its paths), and the errors in another item’s files are listed on that item. Close it once `pnpm plugin check <id>` no longer reports these files. A fix in a file outside its paths names that file in the decision’s `"files"` (any decision may, not only a seam or a move).',
+  'plugin-lint':
+    'Run `pnpm exec biome check --write <the package>` in the worktree, fix what it leaves by hand (an unused suppression comment the conversion carried: delete it), until `pnpm exec biome check --error-on-warnings <the package>` passes (the gate’s lint fails on a warning too).',
+  'plugin-add':
+    'Run the command named above in the worktree, then `pnpm install`; prove it with `pnpm plugin check <id>`.',
+  'plugin-unresolved':
+    'Settle it as the item says (the clone, or `--own <id>` when the app has diverged), then run `plugins --apply` again: its commit closes this item.',
+}
+
+/** What the agent does with each kind of item the behaviour scan (`behaviour.mjs`) leaves. */
+const BEHAVIOUR_ITEM_HOW = {
+  'behaviour-nav-badge':
+    "Read the route the badge names and its response contract. A route answering `{ count }`: add `count: body => <its schema>.parse(body).count` to the source, importing the schema from the unit's own contracts. A route answering the kit's paginated envelope: nothing to change (close with --nothing). Prove it: the unit's nav test, or the page in `pnpm dev` shows the count.",
+  'behaviour-nav-root':
+    "Move the source's query key under the unit's own root (`<id>:<name>`, an entity its server nudges with `ctx.nudge`), or give the unit's agent runs a `subject` of that type, which the kit nudges at each state change. Prove it: the unit's nav test, and any api test, loads (`createKitUi` no longer throws `NavSourceError`).",
+  'behaviour-side-nav':
+    "Tell the person what changes on screen (the description), and that the owner chose 1.0's look. A heading repeated over a run of groups: name the `section` on the first group of the run only. A test asserting the 0.x order or class reads 1.0's markup.",
+}
+
 /** The lines for one item. */
 async function render(state, wt, item, ctx) {
   const L = []
@@ -136,8 +248,12 @@ async function render(state, wt, item, ctx) {
         ...(step === 'plugins'
           ? [
               'Give `--plugin-source <clone>` once per plugin installed from a repository: the same clones',
-              "`inventory` took (each clone's origin is the plugin's repository URL). Without one, a plugin",
-              "file the copy edited is not found, and the copy's edit is lost at its next upgrade.",
+              "`inventory` took (each clone's origin is the plugin's repository URL). A published plugin",
+              'becomes its package release for this kit (`plugin add` from the clone), the copy’s edits to it',
+              'items re-made on the package; without a clone it is not carried. The app’s own plugins are',
+              'converted (`plugin convert`). Read the plan’s divergence line for each published plugin the',
+              'app edited: when it has clearly diverged (most of it rewritten), carry it as the app’s own',
+              'with `--own <id>`, and say why to the person. The choice is recorded per plugin.',
             ]
           : []),
         `Then \`next\` again.${step === 'rewrite' ? ' Its writes are left uncommitted for review: `next` shows them as the item phase:rewrite.' : ''}`
@@ -148,8 +264,14 @@ async function render(state, wt, item, ctx) {
 
   if (item.paths?.length) L.push(`  paths: ${[...new Set(item.paths)].join(', ')}`)
   if (s.description) L.push(`  ${s.description}`)
-  if (s.detail) L.push(`  detail: ${s.detail}`)
+  if (s.detail) L.push(`  detail: ${detailText(s.detail)}`)
   if (item.reason) L.push(`  ${item.reason}`)
+  for (const c of knownChanges(copyTextOf(state, wt, item))) L.push(`  1.0 changed: ${c.note}`)
+  if (s.typecheck && typeof s.typecheck === 'object') {
+    L.push("  the package's typecheck errors in this item's files (`pnpm plugin check <id>`):")
+    for (const [file, errors] of Object.entries(s.typecheck))
+      for (const e of [].concat(errors)) L.push(`    ${file}:${e}`)
+  }
 
   if (item.kind === 'edit-sealed' || item.kind === 'edit-gone' || item.kind === 'edit-scaffold') {
     const home = s.home
@@ -164,14 +286,11 @@ async function render(state, wt, item, ctx) {
         `  recorded in the copy's localEdits (${s.recorded.kind ?? 'no kind'}): ${s.recorded.reason ?? 'no reason recorded'}`
       )
     }
-    const diff = readDiff(s.diff)
     L.push(
       '',
-      `The copy's change against the kit at the pin (both sides in the copy's names and formatted; ${s.diff ?? 'no diff'}):`
+      `The copy's change against the kit at the pin (both sides in the copy's names and formatted; ${s.diff ?? 'no diff'}):`,
+      ...diffBlock(s.diff, { full: ctx.full })
     )
-    for (const l of diff.lines) L.push(`  ${l}`)
-    if (diff.total > diff.lines.length)
-      L.push(`  … ${diff.total - diff.lines.length} more line(s) in the file`)
   }
 
   if (item.kind === 'edit-scaffold') {
@@ -246,13 +365,42 @@ async function render(state, wt, item, ctx) {
     }
     L.push(
       '',
-      'Acceptance: `pnpm kit:verify` clean (a sealed package differs only through a saved patch), `pnpm typecheck` with',
-      'no error in the files this item touched,',
-      'and the narrowest test: a patched package’s own tests (`pnpm test api|config packages/<package>/tests/<file>`), else the app test that',
-      'uses the behaviour. Obsolete: show the 1.0 lines that do it, and change nothing.',
+      'Acceptance: `pnpm typecheck` with no error in the files this item touched, and the narrowest test: an',
+      'edited package’s own tests (`TEST_KIT_PACKAGES=<package> pnpm test api|config packages/<package>/tests/<file>`;',
+      'an app-owned plugin package’s are always collected: no variable),',
+      'else the app test that uses the behaviour. An edited package file is expected: `pnpm kit:verify` lists it',
+      'and every later upgrade merges it; no record. Obsolete: show the 1.0 lines that do it, and change nothing.',
       `Close: ${done(`--rung <${RUNGS.join('|')}> --note "<the intent, in one line>"${ctx.linked.length ? ' [--also <id>]…' : ''}`)}`,
       '       (obsolete: add --nothing; a rung that needs the owner: --owner "<question>" instead)'
     )
+    return L
+  }
+
+  const behaviourHow = BEHAVIOUR_ITEM_HOW[item.kind]
+  if (behaviourHow) {
+    L.push('', behaviourHow, `Close: ${done('--note "<what was done>"')}`)
+    if (item.kind === 'behaviour-side-nav')
+      L.push(
+        '       (nothing to change once the person knows: add --nothing; to ask the owner: --owner "<question>")'
+      )
+    return L
+  }
+
+  const pluginHow = PLUGIN_ITEM_HOW[item.kind]
+  if (pluginHow) {
+    const file = s.diff ? (path.isAbsolute(s.diff) ? s.diff : path.join(wt, s.diff)) : null
+    const block = file ? diffBlock(file, { full: ctx.full, wt }) : []
+    if (block.length) L.push('', `The copy's change (${s.diff}):`, ...block)
+
+    if (item.kind === 'plugin-convert-left') {
+      const left = s.detail?.left ?? {}
+      const help = convertLeftHelp(left, left.to ? readIfThere(path.join(wt, left.to)) : null)
+      if (help.candidates.length) L.push('', `  candidates: ${help.candidates.join(', ')}`)
+      for (const f of help.forms) L.push(`  public form: ${f}`)
+      if (help.hint) L.push(`  self-path: ${help.hint}`)
+    }
+    L.push('', pluginHow)
+    L.push(`Close: ${done('--note "<what was done>"')}`)
     return L
   }
 
@@ -398,7 +546,10 @@ async function render(state, wt, item, ctx) {
 }
 
 export async function main(argv, io = consoleIo()) {
-  const parsed = parseArgs(argv, { values: ['kind', 'id'], flags: ['json'] })
+  const parsed = parseArgs(argv, {
+    values: ['kind', 'id'],
+    flags: ['json', 'reopen', 'all', 'full'],
+  })
   if (parsed.error) {
     io.warn(`replant next: ${parsed.error}\n\n${USAGE}`)
     return EXIT.usage
@@ -418,6 +569,9 @@ export async function main(argv, io = consoleIo()) {
   }
   const { state, wt, inventory } = loaded
   placeSkill(wt, state.workbench)
+  // Whether each new import item's file holds its specifier, before any item's work on it: the
+  // evidence `import-gone` closes on later.
+  if (observeImports(state, wt)) writeState(state)
 
   const doing = state.items.find(i => i.state === 'doing')
   if (!doing && !parsed.values.id) {
@@ -429,6 +583,11 @@ export async function main(argv, io = consoleIo()) {
     } catch (err) {
       io.warn(`replant next: ${err.message}`)
       return EXIT.refused
+    }
+    // Once every step has run: the app's code 1.0 reads the same but draws or counts differently.
+    if (!phases.length && state.loop.phases.behaviour !== 'done') {
+      mergeItems(state, scanBehaviour(wt, state.items))
+      state.loop.phases.behaviour = 'done'
     }
     writeState(state)
     if (phases.length) {
@@ -453,8 +612,17 @@ export async function main(argv, io = consoleIo()) {
     }
   }
 
+  if (parsed.flags.all) {
+    if (parsed.values.id) {
+      io.warn(`replant next: --all lists items; --id takes one\n\n${USAGE}`)
+      return EXIT.usage
+    }
+    return listAll(io, parsed, state, wt)
+  }
+
   const dirty = changedPaths(wt)
   let item = null
+  let autoClosed = { closed: [], commit: null }
   if (parsed.values.id) {
     item = state.items.find(i => i.id === parsed.values.id)
     if (!item) {
@@ -462,13 +630,34 @@ export async function main(argv, io = consoleIo()) {
       return EXIT.refused
     }
     if (item.state === 'done') {
-      io.warn(`replant next: ${item.id} is done in ${item.commit?.slice(0, 12)}`)
-      return EXIT.refused
+      if (!parsed.flags.reopen) {
+        io.warn(
+          `replant next: ${item.id} is done in ${item.commit?.slice(0, 12)}; a follow-up fix to it: \`next --id ${item.id} --reopen\``
+        )
+        return EXIT.refused
+      }
+      // A follow-up fix: the item is taken back, its earlier commit kept in its history, and
+      // `done` closes it again in a commit of its own.
+      item.reopened = [...(item.reopened ?? []), item.commit].filter(Boolean)
+      item.state = 'todo'
+      delete item.commit
+    }
+    // Another item is doing with uncommitted changes: this one is shown to read, never taken
+    // (a sibling's text, mid-work). Nothing is marked and nothing is written.
+    if (doing && doing.id !== item.id && dirty.length && !parsed.flags.reopen) {
+      return show(io, parsed, state, wt, item, {
+        open: orderedOpen(state.items).length,
+        linked: linkedItems(state, item),
+        inventory,
+        resumed: false,
+        readOnly: doing.id,
+        full: Boolean(parsed.flags.full),
+      })
     }
     if (doing && doing.id !== item.id) {
       if (dirty.length) {
         io.warn(
-          `replant next: ${doing.id} is doing, with uncommitted changes: close it, or undo them and set it aside (\`done … --deferred\`), before taking another`
+          `replant next: ${doing.id} is doing, with uncommitted changes: close it, or undo them and set it aside (\`done … --deferred\`), before taking another (without --reopen, \`next --id\` shows it to read)`
         )
         return EXIT.refused
       }
@@ -484,11 +673,14 @@ export async function main(argv, io = consoleIo()) {
       )
       return EXIT.refused
     }
+    // What the rules decide closes first, in one commit, printed (never silently).
+    autoClosed = autoClose(state, wt)
     const open = orderedOpen(state.items)
     const want = parsed.values.kind
     item = want ? open.find(i => i.kind === want || groupOf(i) === want) : open[0]
     if (!item) {
       const waiting = state.items.filter(i => i.state === 'owner' || i.state === 'deferred')
+      if (!parsed.flags.json) io.log(...autoClosedLines(autoClosed))
       io.log(
         want
           ? `No open item of ${want}.`
@@ -510,16 +702,207 @@ export async function main(argv, io = consoleIo()) {
     inventory,
     resumed,
     dirty,
+    autoClosed,
+    full: Boolean(parsed.flags.full),
   })
+}
+
+/** One line of text, at most `max` characters. */
+const clip = (text, max = 110) => {
+  const t = String(text ?? '')
+    .replace(/\s+/g, ' ')
+    .trim()
+  return t.length > max ? `${t.slice(0, max - 1)}…` : t
+}
+
+/** The proposed close of an item, from what the tool already knows (the agent decides). */
+function proposalOf(wt, item) {
+  const s = item.source ?? {}
+  if (item.kind === 'edit-sealed' || item.kind === 'edit-gone') {
+    const ten = s.home?.path ? path.join(wt, s.home.path) : null
+    const ev = obsoleteEvidence(s.diff, ten)
+    const diffText = s.diff && existsSync(s.diff) ? readFileSync(s.diff, 'utf8') : null
+    const known = knownObsolete(item.paths?.[0], diffText)[0]
+    if (known) return `obsolete? use ${known.use}`
+    if (ev?.likely) return 'obsolete? (its lines are all in the 1.0 file)'
+    const seams = seamHints(item)
+    if (seams.length) return `seam? ${seams[0].seam}`
+    return s.home?.package ? 'the ladder (judgement: next --id)' : 'gone: find where its job went'
+  }
+  if (item.kind === 'edit-scaffold') return 'scaffold: the three-way proposal (next --id writes it)'
+  if (item.kind === 'import-signature' && s.candidates?.length)
+    return `1.0's form: ${s.candidates[0]} (fit the calls to its signature)`
+  if (item.kind.startsWith('import-')) {
+    const form = publicFormsOf(s.names)[0]
+    if (form) return `public form: ${form.use}`
+    if (s.moveTo) return `move to ${s.moveTo} (with the edit that added it)`
+    if (s.helper) return `test-kit helper: ${s.helper}`
+    if (s.candidates?.length) return `choose among ${s.candidates.length} candidate(s)`
+    return 're-point the import'
+  }
+  if (item.kind === 'carry-leftover') {
+    if (s.proposal) return `take the proposal${s.conflicts ? ` (${s.conflicts} conflict(s))` : ''}`
+    if (item.id === DATABASE_ITEM) return 'pnpm db:generate, then db-check'
+    return 'read the description'
+  }
+  if (item.kind === 'test-reconcile' || item.kind === 'test-with-edit')
+    return "1.0's test plus the app's intent (judgement)"
+  if (item.kind.startsWith('test-')) return "the app's intent in an app test"
+  if (item.kind.startsWith('guidance-')) return 'settle the text; the agent-docs check'
+  if (item.kind.startsWith('main-')) return 'carry the commit where the file is now'
+  if (item.kind === 'plugin-convert-left') {
+    const left = s.detail?.left ?? {}
+    const help = convertLeftHelp(left, null)
+    if (help.forms.length)
+      return `public form: ${help.forms[0]}${help.forms.length > 1 ? ` (+${help.forms.length - 1})` : ''}`
+    if (left.kind === 'self-path') return "re-count `../` for the package's depth (next --id)"
+    return 'a declared plugin entry (judgement)'
+  }
+  if (item.kind === 'plugin-check')
+    return s.typecheck
+      ? `fix the typecheck in ${Object.keys(s.typecheck).length} file(s)`
+      : 'fix what plugin check reports'
+  if (item.kind.startsWith('plugin-')) return 're-make on the package, or drop'
+  return 'read its fields: next --id'
+}
+
+/** Where an item's long texts are on disk (diff, proposal, three texts), worktree-relative. */
+function textsOf(state, wt, item) {
+  const s = item.source ?? {}
+  const out = []
+  if (s.diff) {
+    const file = path.isAbsolute(s.diff) ? s.diff : path.join(wt, s.diff)
+    if (existsSync(file)) out.push(path.relative(wt, file))
+  }
+  if (s.proposal) out.push(s.proposal)
+  if (item.kind.startsWith('test-')) {
+    const dir = path.join(wt, '.upgrade', `replant-${state.release.version}`, 'tests', item.id)
+    if (existsSync(dir)) out.push(`${path.relative(wt, dir)}/`)
+  }
+  return out
+}
+
+/** One item as a row: what `--all` prints. */
+export function rowOf(state, wt, item) {
+  const s = item.source ?? {}
+  const summary = item.kind.startsWith('import-')
+    ? `${s.file}:${s.line} '${s.specifier}'${s.names?.length ? ` { ${s.names.join(', ')} }` : ''}: ${s.detail ?? ''}`
+    : item.kind.startsWith('main-')
+      ? `${String(s.commit ?? '').slice(0, 12)} ${s.subject ?? ''}`
+      : item.kind.startsWith('edit-')
+        ? `${s.home?.path ?? '(retired)'}${s.edit ? ` +${s.edit.added ?? 0}/-${s.edit.removed ?? 0}` : ''}${s.recorded ? `; recorded: ${s.recorded.reason ?? ''}` : ''}`
+        : (s.description ?? item.reason ?? detailText(s.detail))
+  return {
+    id: item.id,
+    kind: item.kind,
+    state: item.state,
+    paths: [...new Set(item.paths ?? [])],
+    summary: clip(summary),
+    proposal: proposalOf(wt, item),
+    texts: textsOf(state, wt, item),
+  }
+}
+
+/**
+ * `next --all [--kind <k>]`: every open item (of the kind or group) as one row, grouped by kind,
+ * in the loop's order. Reads only: nothing is marked doing and nothing is refused; the rules close
+ * what they decide first, when no item is doing and nothing is uncommitted.
+ */
+async function listAll(io, parsed, state, wt) {
+  const dirty = changedPaths(wt)
+  const doing = state.items.find(i => i.state === 'doing')
+  const autoClosed = !doing && dirty.length === 0 ? autoClose(state, wt) : { closed: [] }
+  const want = parsed.values.kind
+  const open = orderedOpen(state.items).filter(i => !want || i.kind === want || groupOf(i) === want)
+  const rows = open.map(i => rowOf(state, wt, i))
+  // The database item is a carry leftover by kind, but its place is the loop's own: early, every
+  // later `done` needs the columns its migration brings; late, it waits on the kit-table edits.
+  const dbOpen = rows.some(r => r.id === DATABASE_ITEM)
+  const db = dbOpen ? databaseEarly(state.items) : null
+  const database = db ? { id: DATABASE_ITEM, early: db.early, blockers: db.blockers } : null
+  if (parsed.flags.json) {
+    io.log(
+      JSON.stringify({ kind: want ?? null, autoClosed: autoClosed.closed, database, rows }, null, 2)
+    )
+    return EXIT.ok
+  }
+  const L = [...autoClosedLines(autoClosed)]
+  if (rows.length === 0) {
+    L.push(want ? `No open item of ${want}.` : 'No open item left.')
+    io.log(...L)
+    return EXIT.ok
+  }
+  // A carry leftover whose `done` runs tests waits for the unloadable plugin items: its own section.
+  const testing = new Set(open.filter(i => groupOf(i) === 'carry' && runsTests(i)).map(i => i.id))
+  const sectionOf = r =>
+    r.id === DATABASE_ITEM ? 'database' : testing.has(r.id) ? `${r.kind}, runs tests` : r.kind
+  const kinds = [...new Set(rows.map(sectionOf))]
+  L.push(
+    `${rows.length} open item(s)${want ? ` of ${want}` : ''}, in the loop's order (nothing marked doing):`
+  )
+  if (db?.early)
+    L.push(
+      `Do ${DATABASE_ITEM} right after the carry leftovers, before any batch of kit code: later \`done\` runs need 1.0's columns (its migration builds the test database their kit tests run on).`
+    )
+  const loadBreaking = open.filter(breaksModuleLoad)
+  if (loadBreaking.length)
+    L.push(
+      `${loadBreaking.length} plugin item(s) leave a package whose modules do not load (${clip(
+        [...new Set(loadBreaking.map(i => i.kind))].join(', '),
+        60
+      )}): they come before any item whose \`done\` runs tests, since every test that reaches the app's units fails on them until they are settled.`
+    )
+  for (const kind of kinds) {
+    const of = rows.filter(r => sectionOf(r) === kind)
+    L.push('', `## ${kind} (${of.length})`)
+    if (kind === 'database')
+      L.push(
+        '',
+        db.early
+          ? "Do this first, after the carry leftovers: later `done` runs need 1.0's columns."
+          : `Last: open items edit a kit table (${db.blockers.join(', ')}); until this item, a kit test that reads a column 1.0 added fails (close those with --tests-failing "${DATABASE_ITEM}: …").`
+      )
+    L.push('', '| id | path(s) | what | proposed | texts |')
+    L.push('| --- | --- | --- | --- | --- |')
+    for (const r of of) {
+      const cell = v => String(v).replaceAll('|', '\\|')
+      L.push(
+        `| ${cell(`${r.id}${r.state === 'doing' ? ' (doing)' : ''}`)} | ${cell(clip(r.paths.join(', '), 80))} | ${cell(r.summary)} | ${cell(r.proposal)} | ${cell(r.texts.join(', ') || '-')} |`
+      )
+    }
+  }
+  L.push(
+    '',
+    `One item in full: ${cmd(state, 'next', wt, '--id', '<id>')} (add --full for every diff whole).`,
+    `Close a batch: write [{ "id", "note", "rung"?, "nothing"?, "tests-failing"?, "also"?, "files"? }, …] to a file, then`,
+    `  ${cmd(state, 'done', wt, '--batch', '<decisions.json>')}`,
+    'Judgement items (an edit to kit code, a test reconcile, a plugin-convert-left) one at a time or in a small batch, each with its note.'
+  )
+  io.log(...L)
+  return EXIT.ok
+}
+
+/** The lines that say what the rules closed in this run (none: no line). */
+export function autoClosedLines(autoClosed) {
+  const { closed = [], commit } = autoClosed ?? {}
+  if (closed.length === 0) return []
+  return [
+    `Closed by rule, nothing changed (${commit?.slice(0, 12)}; the report lists them): ${closed.length} item(s)`,
+    ...closed.map(c => `  ${c.id} (${c.rule}): ${c.reason}`),
+    '',
+  ]
 }
 
 async function show(io, parsed, state, wt, item, ctx) {
   const lines = await render(state, wt, item, ctx)
+  const whole = ctx.resumed && ctx.dirty?.length ? git(wt, ['diff', 'HEAD']).out.split('\n') : []
   const diff =
     ctx.resumed && ctx.dirty?.length
       ? git(wt, ['diff', 'HEAD', '--stat']).out.trim() +
         '\n' +
-        git(wt, ['diff', 'HEAD']).out.split('\n').slice(0, 300).join('\n')
+        (ctx.full || whole.length <= INLINE_MAX
+          ? whole.slice(0, ctx.full ? 2000 : 300).join('\n')
+          : `(${whole.length} lines of diff, not inlined: \`git diff HEAD\`, or \`next --full\`)`)
       : null
   const untracked = ctx.resumed
     ? git(wt, ['ls-files', '--others', '--exclude-standard']).out.trim()
@@ -533,7 +916,9 @@ async function show(io, parsed, state, wt, item, ctx) {
           open: ctx.open,
           linked: ctx.linked.map(i => i.id),
           resumed: Boolean(ctx.resumed),
+          ...(ctx.readOnly ? { readOnly: true, doing: ctx.readOnly } : {}),
           uncommitted: ctx.dirty ?? [],
+          autoClosed: ctx.autoClosed?.closed ?? [],
           text: lines,
         },
         null,
@@ -542,7 +927,13 @@ async function show(io, parsed, state, wt, item, ctx) {
     )
     return EXIT.ok
   }
-  io.log(...lines)
+  const readOnly = ctx.readOnly
+    ? [
+        `Read only: ${ctx.readOnly} is doing, with uncommitted changes; ${item.id} is shown, not taken (it stays ${item.state}). Close ${ctx.readOnly} first, then \`next --id ${item.id}\` takes it.`,
+        '',
+      ]
+    : []
+  io.log(...autoClosedLines(ctx.autoClosed), ...readOnly, ...lines)
   if (diff) {
     io.log('', 'Uncommitted, from before (finish it, or undo only this item’s paths):', diff)
     if (untracked) io.log(`untracked: ${untracked.split('\n').join(', ')}`)

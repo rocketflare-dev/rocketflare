@@ -17,7 +17,7 @@ exports: []
 
 ## How to apply
 
-- Take the kit's `packages/kit-tools/` (sealed). An installed plugin whose id or a skill starts `rf-` is renamed by its author; nothing in the app changes.
+- Take the kit's `packages/kit-tools/`. An installed plugin whose id or a skill starts `rf-` is renamed by its author; nothing in the app changes.
 
 ## Conflicts to expect
 

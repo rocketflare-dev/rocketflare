@@ -1,15 +1,15 @@
 /**
- * The core guard's rules: which paths of a copy are generated, sealed, open or steered, and what
+ * The core guard's rules: which paths of a copy are generated, package files, open or steered, and what
  * to reach for instead of editing them. Read by `packages/kit-tools/bin/guard.mjs` through
  * `../kit-guard-lib.mjs`. It ships in kit-tools, so an upgrade keeps the map true as the kit's
  * seams grow.
  *
- * Four tiers, first match wins, in the order `generated` → `sealed` → `open` → `steer`; a path no
+ * Four tiers, first match wins, in the order `generated` → `package` → `open` → `steer`; a path no
  * rule names is open:
  *
  * - `generated`: generated files. Editing one by hand is undone by the next run of its generator,
  *   so the guard refuses and names the command (`regenerate`) instead.
- * - `sealed`: the kit's packages (`packages/kit-*`, and installed plugins' `packages/plugin-*`),
+ * - `package`: the kit's packages (`packages/kit-*`, and installed plugins' `packages/plugin-*`),
  *   every file, their `CLAUDE.md` and `README.md` included. An app may edit them: the first edit
  *   to a path in a session is paused once with a note (the seam that usually fits, `SEAM_ADVICE`;
  *   that an upgrade merges the edit; the command that runs the package's tests), and the retry
@@ -30,7 +30,7 @@
 
 import { PACKAGE_KINDS, PACKAGES_DIR } from '../../repository/source-roots.mjs'
 
-/** Every sealed package folder, by rule: the kit's (`kit-*`) and plugins' (`plugin-*`). */
+/** Every kit and plugin package folder, by rule: the kit's (`kit-*`) and plugins' (`plugin-*`). */
 export const SEALED_PACKAGE_GLOBS = Object.freeze(
   Object.values(PACKAGE_KINDS).map(prefix => `${PACKAGES_DIR}/${prefix}*/**`)
 )
@@ -109,10 +109,10 @@ export const GUARD_RULES = [
     regenerate: 'pnpm plugin add|remove <id> --apply',
   },
 
-  // ------------------------------------------------------------------ sealed
+  // ------------------------------------------------------------------ package
   {
-    id: 'sealed-packages',
-    tier: 'sealed',
+    id: 'package-files',
+    tier: 'package',
     paths: [...SEALED_PACKAGE_GLOBS],
     why: "the kit release's code: an upgrade merges the kit's changes into an edited file.",
   },
@@ -227,7 +227,7 @@ export const GUARD_RULES = [
     // The routes the kit ships, by name: an app's own `api/routes/<feature>.ts` is its own file,
     // in this session and every later one. A kit test keeps the list equal to the kit's own
     // directory (in an app the directory is the app's). The protocol routers moved into their
-    // packages, which the sealed tier covers.
+    // packages, which the package tier covers.
     paths: [
       'apps/web/src/api/routes/access-requests.ts',
       'apps/web/src/api/routes/activity.ts',
@@ -279,10 +279,10 @@ export const GUARD_RULES = [
 ]
 
 /** The tiers, in the order a path is matched against them. */
-export const TIER_ORDER = ['generated', 'sealed', 'open', 'steer']
+export const TIER_ORDER = ['generated', 'package', 'open', 'steer']
 
 /**
- * The seam that usually fits an edit inside a sealed package, by path; the first match wins and
+ * The seam that usually fits an edit inside a kit package, by path; the first match wins and
  * the last entry matches every package file. The package note quotes it (`packageNote`).
  */
 export const SEAM_ADVICE = [

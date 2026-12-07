@@ -63,7 +63,7 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: pnpm
-      # plugin-api-doc.mjs parses the declared entries with oxc-parser.
+      # kit-regen.mjs parses the declared plugin entries with oxc-parser and the ledger with tsc.
       - run: pnpm install --frozen-lockfile
 
       # A behaviour change with no porting note is invisible to every copy already out there:
@@ -76,35 +76,26 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before || 'HEAD~1' }}
         run: node packages/kit-tools/bin/release-check.mjs --unreleased --base "$BASE"
 
-      # `docs/plugin-surface.json` and the page `docs/plugin-api.md` are generated from the
-      # source of the declared entries (D31), and they are the kit's PUBLISHED plugin API: the
-      # committed files are the previous snapshot, so a member that went away fails HERE, naming it. It protects plugins in
-      # OTHER repositories — "it compiles and the tests pass" only speaks for the ones installed
-      # here — which is why it is the kit's check and not a copy's.
-      - name: docs/plugin-surface.json and docs/plugin-api.md are up to date
+      # Every generated file, regenerated in memory and compared, writing nothing (`pnpm kit:regen
+      # --check`, scripts/kit-regen.mjs, which lists the stale files: run `pnpm kit:regen` and
+      # commit what it writes). Among them:
+      # - `docs/plugin-surface.json` and `docs/plugin-api.md`, the kit's PUBLISHED plugin API: the
+      #   committed files are the previous snapshot, so a member that went away fails HERE. It
+      #   protects plugins in OTHER repositories — "it compiles and the tests pass" only speaks for
+      #   the ones installed here — which is why it is the kit's check and not a copy's.
+      # - The ledger (`docs/ledger/<package>.json`): one hash per export of every kit package's
+      #   entries. A copy publishes no ledger.
+      # - The release manifest (`packages/kit-tools/release.json`): every file of every sealed
+      #   package with its sha256, and the versions each was tested with. A copy cut from any
+      #   commit verifies against it (`pnpm kit:verify`), so it is committed with every package
+      #   change.
+      # - The reviewed package tree, each package's `exports`, and the reference plugin's `uses`.
+      # Then `--registries` fails when a ledger row's hash moves with the app's registry (a row
+      # naming the app's agent keys, job types, schema or config instead of the kit type).
+      - name: Generated files are up to date, and the ledger is independent of the app's registry
         run: |
-          node packages/kit-tools/bin/plugin-api-doc.mjs
-          git diff --exit-code -- docs/plugin-api.md docs/plugin-surface.json
-
-      # The ledger (`docs/ledger/<package>.json`): one hash per export of every kit package's
-      # entries. `--check` fails when a committed file differs from a fresh one (run
-      # `pnpm kit:ledger` and commit what it writes); `--registries` fails when a row's hash moves
-      # with the app's registry (a row naming the app's agent keys, job types, schema or config
-      # instead of the kit type). The same run writes the plugin entries' rows and the API table
-      # (`packages/kit-tools/api.json`, what `pnpm plugin check|add|upgrade` compare a plugin's
-      # recorded hashes with), so `--check` holds those too. The kit's check, not a copy's: a copy
-      # publishes no ledger, and its sealed kit-tools carries the table as released.
-      - name: docs/ledger is up to date and independent of the app's registry
-        run: |
-          node scripts/kit-ledger.mjs --check
+          node scripts/kit-regen.mjs --check
           node scripts/kit-ledger.mjs --registries
-
-      # The release manifest (`packages/kit-tools/release.json`): every file of every sealed
-      # package with its sha256, and the versions each was tested with. A copy cut from any commit
-      # verifies against it (`pnpm kit:verify`), so it is committed with every package change;
-      # `--check` fails when it is out of date (run `pnpm kit:manifest` and commit what it writes).
-      - name: packages/kit-tools/release.json is up to date
-        run: node scripts/kit-manifest.mjs --check
 
       # The same audit `plugin add|upgrade --apply` ends with, over the vendored reference plugin.
       - name: pnpm plugin check

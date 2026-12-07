@@ -85,3 +85,7 @@ export function plannedFiles(
   fileEdges: { from: string; to: string; how: string }[]
   problems: { file: string; error: string }[]
 }>
+/** What `--write` writes (`[[file, text]]`, relative to `root`), or the problems that refuse it. */
+export function layoutOutputs(
+  root: string
+): Promise<{ outputs: [string, string][]; problems: string[] }>

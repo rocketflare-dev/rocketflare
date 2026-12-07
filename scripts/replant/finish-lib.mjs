@@ -5,6 +5,7 @@
  * `.rocketflare.json`, so it can be written again from the branch alone. `finish.mjs` writes it to
  * `docs/app/replant-<version>.md`. Kit repository only.
  */
+import { AUTO_RULES, autoTrailers } from './auto-close.mjs'
 import { TRAILER } from './common.mjs'
 import { groupOf, LOOP_TRAILER } from './next-lib.mjs'
 
@@ -19,8 +20,9 @@ const row = cells =>
     .join(' | ')} |`
 
 /**
- * Every item commit of the branch: `{ id → { commit, note, rung, testsFailing } }`, from the
- * trailers (`testsFailing`: closed with `--tests-failing`, its reason; else null).
+ * Every item commit of the branch: `{ id → { commit, note, rung, testsFailing, auto } }`, from the
+ * trailers (`testsFailing`: closed with `--tests-failing`, its reason; else null; `auto`: the rule
+ * that closed it, `Replant-Auto`, whose reason is its note; else null).
  */
 export function itemCommits(commits) {
   const out = {}
@@ -28,11 +30,36 @@ export function itemCommits(commits) {
     const rung = c.trailers[LOOP_TRAILER.rung]?.[0] ?? null
     const testsFailing = c.trailers[LOOP_TRAILER.testsFailing]?.[0] ?? null
     const note = (c.subject ?? '').replace(/^Replant [^:]+: /, '')
+    const auto = autoTrailers(c.trailers)
     for (const id of c.trailers[TRAILER.item] ?? []) {
-      out[id] = { commit: c.sha, note, rung, testsFailing }
+      out[id] = auto[id]
+        ? { commit: c.sha, note: auto[id].reason, rung, testsFailing, auto: auto[id].rule }
+        : { commit: c.sha, note, rung, testsFailing, auto: null }
     }
   }
   return out
+}
+
+/**
+ * `items` in runs closed by one decision: the items one commit closed with one note (a batch
+ * decision with `"also"`, or a replayed group), in their order, so its note is printed once. An
+ * item closed by rule keeps a row of its own: its note is its own reason.
+ */
+function byDecision(items, commits) {
+  const groups = []
+  const at = new Map()
+  for (const i of items) {
+    const c = commits[i.id]
+    const key = c.auto ? null : `${c.commit}\0${c.note}\0${c.rung ?? ''}`
+    if (key !== null && at.has(key)) {
+      at.get(key).push(i)
+      continue
+    }
+    const group = [i]
+    groups.push(group)
+    if (key !== null) at.set(key, group)
+  }
+  return groups
 }
 
 /** The commands of the database step, for this app (the workbench's `docs/replant/database.md`). */
@@ -144,9 +171,33 @@ export function renderReport({
       row(['Item', 'Kind', 'Rung', 'What was done', 'Commit']),
       row(['---', '---', '---', '---', '---'])
     )
-    for (const i of worked) {
+    for (const group of byDecision(worked, commits)) {
+      const c = commits[group[0].id]
+      L.push(
+        row([
+          group.map(i => `\`${i.id}\``).join(', '),
+          [...new Set(group.map(i => i.kind))].join(', '),
+          c.auto ? 'by rule' : (c.rung ?? ''),
+          c.note,
+          `\`${c.commit.slice(0, 12)}\``,
+        ])
+      )
+    }
+    L.push('')
+  }
+  const byRule = worked.filter(i => commits[i.id].auto)
+  if (byRule.length) {
+    L.push(
+      '## Closed by rule',
+      '',
+      'The tool closed these itself, changing nothing: the item and the worktree decided each with certainty (`scripts/replant/auto-close.mjs` in the kit). Read them: one that should have been worked is reopened with `next --id <id> --reopen`.',
+      '',
+      row(['Rule', 'Item', 'Why']),
+      row(['---', '---', '---'])
+    )
+    for (const i of byRule) {
       const c = commits[i.id]
-      L.push(row([`\`${i.id}\``, i.kind, c.rung ?? '', c.note, `\`${c.commit.slice(0, 12)}\``]))
+      L.push(row([`${c.auto}: ${AUTO_RULES[c.auto] ?? ''}`, `\`${i.id}\``, c.note]))
     }
     L.push('')
   }
@@ -155,15 +206,51 @@ export function renderReport({
   if (edits.length === 0) L.push('None: every kit package is as the release shipped it.', '')
   else {
     L.push(row(['Item', 'File', 'What was done']), row(['---', '---', '---']))
-    for (const i of edits) {
-      const at = i.source?.home?.path ?? i.paths?.[0] ?? ''
-      L.push(row([`\`${i.id}\``, at ? `\`${at}\`` : '', commits[i.id].note]))
+    for (const group of byDecision(edits, commits)) {
+      const at = [
+        ...new Set(group.map(i => i.source?.home?.path ?? i.paths?.[0] ?? '').filter(Boolean)),
+      ]
+      L.push(
+        row([
+          group.map(i => `\`${i.id}\``).join(', '),
+          at.map(p => `\`${p}\``).join(', '),
+          commits[group[0].id].note,
+        ])
+      )
     }
     L.push(
       '',
       '`pnpm kit:verify` lists them, and every kit upgrade merges them. A kit bug among them is worth reporting upstream; each is a place 1.0 had no seam for what this app does.',
       ''
     )
+  }
+  const carried = items.filter(i => i.kind === 'plugin' && i.source?.carriedAs)
+  if (carried.length) {
+    const as = {
+      published: 'the published package',
+      own: "the app's own plugin",
+      kit: "the kit's reference plugin",
+    }
+    L.push(
+      '## Plugins',
+      '',
+      'Each 0.x plugin is a package now. A published one is its release for this kit with the edits re-made on it (`pnpm plugin upgrade` merges them); one the app had clearly diverged from, and the app’s own, were converted and are the app’s.',
+      '',
+      row(['Plugin', 'Carried as', 'Release', 'Copy changed (files edited / added, lines)']),
+      row(['---', '---', '---', '---'])
+    )
+    for (const i of carried) {
+      const d = i.source.divergence
+      L.push(
+        row([
+          i.source.plugin,
+          as[i.source.carriedAs] ?? i.source.carriedAs,
+          i.source.release?.version ?? '',
+          d ? `${d.edited} / ${d.added}, ${d.lines}` : '',
+        ])
+      )
+    }
+    L.push('')
   }
   const failing = worked.filter(i => commits[i.id].testsFailing)
   if (failing.length) {

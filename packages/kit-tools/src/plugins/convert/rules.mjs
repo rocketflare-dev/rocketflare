@@ -95,6 +95,8 @@ export function pluginExports(packageFiles) {
  *   `ui/index.ts`, `worker-exports.ts` → `worker.ts`, the shared tree → `contracts/`, the CLI tree
  *   → `cli/`);
  * - `engine-test`: a test or test support the scaffold does not claim, into `tests/<project>/`;
+ * - `engine` with `script: true`: a file under the web tree's `scripts/` (Node-only: an eval, a
+ *   seed), into the package's own `scripts/`, outside `src/`, its imports re-pointed there;
  * - `guidance`: the tree's own `CLAUDE.md` / `README.md`, folded into the README skeleton (a
  *   licence file at the tree's root goes to the package's root);
  * - `skill`: a declared skill's folder, copied to `skills/<dir>/` (`copy: true`: the installed
@@ -126,6 +128,10 @@ export function placeFile(file, { id, manifest, scaffold = null }) {
   if (/^(LICEN[CS]E|COPYING|NOTICE)(\.\w+)?$/.test(rest))
     return { role: 'engine', to: `${pkg}/${rest}` }
   if (isTestFile(rest)) return { role: 'engine-test', to: `${pkg}/${testPlace(kind, rest)}` }
+  // A Node script (an eval, a seed, a one-off) runs outside the Worker: it lands beside `src/`,
+  // never in it, where the Worker-code checks would read it as Worker code.
+  if (kind === 'web' && rest.startsWith('scripts/'))
+    return { role: 'engine', to: `${pkg}/${rest}`, script: true }
   return { role: 'engine', to: `${pkg}/src/${enginePlace(kind, rest, manifest)}` }
 }
 
@@ -248,8 +254,12 @@ export const LEFT_KINDS = Object.freeze({
   parse: 'the file does not parse, so nothing in it was rewritten: fix it and convert again',
   assembly:
     'convert could not write (or finish) this half of the assembly, for the reason on the item: write `server.ts` / `ui.ts` by hand (`withRoutes` / `withPages`, the reference plugin’s are the model) and declare `scaffold.assembly`',
+  script:
+    'a Node script under `scripts/` (now the package’s `scripts/`, outside `src/`) imports something the move could not re-point (its first reason on the item): point it at a module of the package, or keep the script in the app’s own `scripts/`',
   'dev-path':
     'the manifest’s `dev` block names a file convert did not move into the package (it is scaffold, which stays in the app, or no file it placed): point it at a file inside the package, relative to the package’s directory',
+  'optional-peer-table':
+    "the file reads another plugin’s table (named on the item) that `requires.plugins` does not name: add that plugin to `requires.plugins` (convert then makes it a dependency and registers its tables), or read it as optional — `import type { t } from '<scope>/plugin-<other>/schema'` (the package a devDependency) and `allTables(db) as { t?: typeof t }`, checking it is there before use",
   'host-crossing':
     'an app file outside the plugin imports one of its modules the package does not export: export it through `./public` (`src/public.ts`) or `./testing` (`src/testing.ts`, never outside `src/`), or move the importing code into the plugin',
 })

@@ -1,5 +1,5 @@
 /** Types for `kit-guard-rules.mjs` (no `allowJs`). */
-export type GuardTier = 'generated' | 'sealed' | 'open' | 'steer'
+export type GuardTier = 'generated' | 'package' | 'open' | 'steer'
 export interface GuardRule {
   id: string
   tier: GuardTier
@@ -10,7 +10,7 @@ export interface GuardRule {
   /** generated: the command that regenerates the file. */
   regenerate?: string
 }
-/** The seam advice the sealed refusal quotes for a path inside a package. */
+/** The seam advice the package note quotes for a path inside a package. */
 export interface SeamAdvice {
   id: string
   paths: string[]

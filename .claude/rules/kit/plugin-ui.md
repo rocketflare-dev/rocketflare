@@ -2,6 +2,7 @@
 paths:
   - apps/web/src/plugins/*/ui/**
   - apps/web/src/plugins/*/ui.ts
+  - packages/plugin-*/src/ui/**
 ---
 
 # A plugin's UI (`UiPlugin`: the assembly `apps/web/src/plugins/<id>/ui.ts`, else `ui/index.ts`)
@@ -23,7 +24,8 @@ kit's own UI conventions (`.claude/rules/kit/ui.md`) apply to a plugin's pages a
   enforced, icon-rail nav, no padding, the page fills the viewport under the header with `h-full`)
   and every `Component` is `lazy(() => import('./pages/X'))` — every
   dynamic `import()` inside `lazy`. Runtime imports are limited to `react`,
-  `@heroicons/react/24/outline`, `@rocketflare/shared/*`, the plugin package's own `./ui` and
+  `@heroicons/react/24/outline`, `@rocketflare/shared/*` (an app-owned package only: a published
+  plugin never imports the app's contracts), the plugin package's own `./ui` and
   `./contracts`, and `@rocketflare/kit-sdk/ui-wiring` (type-only are free; `useNavGuard` and
   `featureGuard` come through it); `tests/config/plugins.test.ts` enforces both.
 - **The UI kit is two modules.** `@rocketflare/kit-sdk/ui-wiring` (`NavItem`, `NavGroup`, `NavGuard`,
@@ -84,6 +86,8 @@ kit's own UI conventions (`.claude/rules/kit/ui.md`) apply to a plugin's pages a
   `App.tsx`, `SideNav` or an eager hook. Compare `pnpm web build` output before and after
   touching an import. A registry the browser reads is a separate file from the one composing other
   plugins' contributions (that one reads the server barrel and drags `postgres` into the UI bundle).
-- **CSS:** its pages are scanned by `index.css`'s `@source "../plugins/**/ui/**/*.{ts,tsx}"`; a
+- **CSS:** its pages are scanned by `index.css`'s `@source "../plugins/**/ui/**/*.{ts,tsx}"`, its
+  package's UI half (`packages/plugin-<id>/src/ui/`) by `@source "../../../../packages/plugin-*/src/ui/**/*.{ts,tsx}"`
+  (a class anywhere else in the package is never generated); a
   library's precompiled CSS needs no scan line and is imported beside the library in its lazy
   component, never added to `index.css`.

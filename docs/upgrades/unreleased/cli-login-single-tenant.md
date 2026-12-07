@@ -20,7 +20,7 @@ exports:
 
 ## How to apply
 
-- Take `packages/kit-core` (the sealed package carries the change).
+- Take `packages/kit-core` (the package carries the change).
 - In `apps/web/src/api/routes/auth/cli.ts`, pass the config as the third argument: `cliLoginStart({ … }, () => resolveCookieAuth(c), c.get('config'))`.
 
 ## Conflicts to expect

@@ -168,7 +168,7 @@ names go in `apps/web/.dev.vars`.
 ## (g) Installed plugins — translated on the way in, and again on the way forward
 
 **What to check.** A plugin is a git repository copied into this app, and it is written in the
-**kit's** vocabulary — the kit's own name in package names, strings and comments. The sealed
+**kit's** vocabulary — the kit's own name in package names, strings and comments. The kit
 packages' scope (`@rocketflare/kit-*`), the contracts package they import (`@rocketflare/shared`)
 and the RLS role (`rocketflare_app`) are the kit's names in every app and stay as they are. `packages/kit-tools/bin/rename.mjs` walks every tracked file, so a plugin's three directories are
 renamed exactly like core code; the dry-run table shows them as ordinary file rows under
@@ -217,8 +217,9 @@ app, by legal name, and may anyone else use its code?" Recommend all rights rese
   `Copyright (c) <year> <legal name>. All rights reserved.`, then a blank line, then
   `This app includes the Rocketflare starter kit, used under the MIT licence. Its notice is in
   LICENSES/kit-MIT.txt.`. Set `"license"` to `"UNLICENSED"` (npm's word for "not licensed to
-  others") in the root, `apps/*` and `packages/shared` `package.json` files. Leave the sealed
-  `packages/kit-*` ones as they are: they are the kit's, and `pnpm kit:verify` fails on an edit.
+  others") in the root, `apps/*` and `packages/shared` `package.json` files. Leave the
+  `packages/kit-*` ones as they are: they are the kit's, and an edit there is one more file
+  `pnpm kit:verify` lists and every upgrade has to merge.
 - **An open licence:** write that licence's text with their name, add the same sentence about the
   kit, and set `"license"` to its SPDX id.
 

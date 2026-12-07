@@ -6,7 +6,7 @@
 # wrangler dev would run as APP_ENV=production with the prod APP_URL, and cookie-authed POSTs
 # from the Vite origin (:3000) would fail CSRF.
 APP_ENV=development
-# APP_URL follows the UI port: change it together with DEV_UI_PORT below.
+# APP_URL follows the dev port: change it together with DEV_PORT below.
 APP_URL=http://localhost:3000
 # On an http APP_URL the session cookie is `dev-session-<port>`, not Secure, so two local apps keep
 # separate sessions and Safari stays signed in. `host` keeps the deployed `__Host-session` name.

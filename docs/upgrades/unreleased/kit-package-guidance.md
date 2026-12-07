@@ -14,7 +14,7 @@ Each kit package now explains itself: `packages/kit-<name>/README.md` in one sha
 
 - The guidance of eleven folders the move emptied (`api/services`, `services/ai`, `services/knowledge`, `services/mcp`, `api/middleware`, `permissions`, `db`, `db/schema`, `ui/lib`, `api/workflows`, `api/queues`) moved into those READMEs and into `.claude/rules/kit/database.md` and `api.md`; the folders' `KIT.md` and `CLAUDE.md` are deleted.
 - Each kit rule's `paths:` now matches the package files it governs.
-- The root guidance, docs, skills and the guard's advice name files where they live now, and say the packages are sealed: extend them through their seams, never edit them.
+- The root guidance, docs, skills and the guard's advice name files where they live now, and say to extend the packages through their seams first, and to edit a package file only when none fits.
 - Four package doc comments no longer name the kit's CLI. No code behaviour changes.
 
 ## How to apply

@@ -28,6 +28,7 @@ import {
   commitOf,
   compareVersions,
   lsTree,
+  pathsDecisionsRemoved,
   readBlobs,
   readSpecs,
   releaseTags,
@@ -239,9 +240,11 @@ export function blobBytes(wt, oid) {
 
 /**
  * Each planned write judged against the worktree: `{ ...write, action: 'write'|'unchanged'|
- * 'conflict' }`. `write.content` is a string or a Buffer.
+ * 'conflict'|'removed' }`. `write.content` is a string or a Buffer. `removed`: a closed decision
+ * deleted or moved the path since this step wrote it, and it is not at HEAD; never written back.
  */
 export function judgeWrites(wt, writes, { plantTree, headTree }) {
+  const removed = pathsDecisionsRemoved(wt)
   const oids = []
   for (const w of writes) {
     const h = headTree.get(w.path)
@@ -256,6 +259,7 @@ export function judgeWrites(wt, writes, { plantTree, headTree }) {
     const want = Buffer.isBuffer(w.content) ? w.content : Buffer.from(w.content, 'utf8')
     const head = h ? blobs.get(h.oid) : null
     if (head?.equals(want)) return { ...w, action: 'unchanged' }
+    if (!h && removed.has(w.path)) return { ...w, action: 'removed' }
     if ((!h && !p) || (h && p && h.oid === p.oid)) return { ...w, action: 'write' }
     return { ...w, action: 'conflict' }
   })

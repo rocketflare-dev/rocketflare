@@ -2662,6 +2662,43 @@ export function declaresToolBuilder(source) {
   return /(?:^|[,{\s])(?:async\s+)?(?:tools|agentTools)\s*[:(]/.test(stripComments(source))
 }
 
+/**
+ * The egress value check's outcome from its run (`run`: `spawnSync`'s result for
+ * `apps/web/scripts/tool-egress.ts`, `null` when the script is missing): `{ report, reason }`,
+ * `report` the parsed document or `null`, and then `reason` why it could not run, in a line — the
+ * spawn error, the last lines of its stderr, or what was wrong with its output — so the note
+ * `plugin check` prints says what to fix rather than only that it fell back.
+ */
+export function toolEgressOutcome(run) {
+  if (!run) return { report: null, reason: 'apps/web/scripts/tool-egress.ts does not exist' }
+  if (run.error) return { report: null, reason: run.error.message }
+  if (run.status !== 0) {
+    const how = run.status === null ? `killed by ${run.signal ?? 'a signal'}` : `exit ${run.status}`
+    const tail = tailLines(run.stderr) || tailLines(run.stdout)
+    return { report: null, reason: tail ? `${how}: ${tail}` : `${how}, no output` }
+  }
+  let report
+  try {
+    report = JSON.parse(run.stdout)
+  } catch (error) {
+    return { report: null, reason: `its output is not JSON (${error.message})` }
+  }
+  if (!Array.isArray(report?.tools) || !Array.isArray(report?.unreadable))
+    return { report: null, reason: 'its output has no `tools` and `unreadable` lists' }
+  return { report, reason: null }
+}
+
+/** The last non-blank lines of a process's output, joined with ` | `, at most 400 characters. */
+function tailLines(text, count = 3) {
+  const lines = String(text ?? '')
+    .split('\n')
+    .map(l => l.trim())
+    .filter(Boolean)
+    .slice(-count)
+    .join(' | ')
+  return lines.length > 400 ? `…${lines.slice(-399)}` : lines
+}
+
 const EGRESS_QUESTION =
   'can this tool send your data outside your organisation — by email, a webhook, a web request, or by publishing a page?'
 

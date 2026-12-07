@@ -197,6 +197,53 @@ describe('SideNav with the richer model', () => {
     expect(screen.getByText('4')).toHaveClass('badge-primary')
   })
 
+  it('reports a badge whose answer has no pagination.total and names no count reader', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      stubFetch({
+        '/api/health': { status: 'ok', version: 'dev', env: 'development' },
+        '/api/orders/projects': three,
+        '/api/orders/open': { count: 4 },
+      })
+      renderWithProviders(<SideNav />, { kitUi: kitUi(), session: makeSession() })
+      await waitFor(() =>
+        expect(error).toHaveBeenCalledWith(
+          expect.stringMatching(/nav badge 'orders:open': GET \/api\/orders\/open .*count: body/)
+        )
+      )
+      expect(screen.queryByText('4')).not.toBeInTheDocument()
+    } finally {
+      error.mockRestore()
+    }
+  })
+
+  it('reads a { count } answer through the source’s own reader', async () => {
+    stubFetch({
+      '/api/health': { status: 'ok', version: 'dev', env: 'development' },
+      '/api/orders/projects': three,
+      '/api/orders/open': { count: 4 },
+    })
+    const count = (body: unknown) => (body as { count: number }).count
+    renderWithProviders(<SideNav />, {
+      kitUi: testKitUi({
+        nav,
+        units: [
+          unit('orders', {
+            navBadges: {
+              'orders:open': {
+                queryKey: ['orders:projects', 'open'],
+                path: '/api/orders/open',
+                count,
+              },
+            },
+          }),
+        ],
+      }),
+      session: makeSession(),
+    })
+    await waitFor(() => expect(screen.getByText('4')).toHaveClass('badge-primary'))
+  })
+
   it('shows the empty line when the source has no rows', async () => {
     stubFetch({
       '/api/health': { status: 'ok', version: 'dev', env: 'development' },
@@ -279,6 +326,15 @@ describe('the assembly refuses a source outside its unit', () => {
       })
     ).toThrow(/declared twice/)
     expect(() => testKitUi({ navBadges: badge('agentsAwaiting') })).toThrow(/the kit's/)
+  })
+
+  it('a badge under the kit’s agent-run root names the unit, the rule and the way out', () => {
+    const agentRuns = {
+      'orders:runs': { queryKey: ['agent-run', 'orders'] as const, path: '/api/agents/runs' },
+    }
+    expect(() => testKitUi({ units: [unit('orders', { navBadges: agentRuns })] })).toThrow(
+      /the unit 'orders': nav badge 'orders:runs' query key root 'agent-run' must start with 'orders:'.*'orders:<name>'.*subject/
+    )
   })
 })
 

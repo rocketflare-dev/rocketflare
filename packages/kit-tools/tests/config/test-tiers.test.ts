@@ -23,8 +23,6 @@ import {
 const PACKAGES = ['kit-ai', 'kit-cli', 'kit-core', 'kit-mcp']
 const KIT = { app: null }
 const APP = { app: { slug: 'my-app' } }
-/** The variable's old name, still read. */
-const SEALED_TESTS_ENV = 'TEST_SEALED_PACKAGES'
 /** A manifest carrying a key no tool reads now (a 1.0 pre-release ownership record). */
 const app = (ownership: unknown) => ({ ...APP, ownership })
 const patch = { mode: 'patch', kind: 'fix', reason: 'r', since: '1.0.0' }
@@ -57,6 +55,7 @@ describe('which packages', () => {
     expect(tiers).toEqual({
       repository: 'kit',
       packages: PACKAGES,
+      own: [],
       forced: [],
       collected: PACKAGES,
       skipped: [],
@@ -99,22 +98,10 @@ describe('which packages', () => {
     expect(() => sealedOverride('kit-aj', PACKAGES)).toThrow(/TEST_KIT_PACKAGES: no package kit-aj/)
   })
 
-  it('reads the old name when the new one is unset, and says so', () => {
-    const old = testTiers(root, { env: { [SEALED_TESTS_ENV]: 'kit-ai' }, manifest: APP })
-    expect(old.collected).toEqual(['kit-ai'])
-    expect(old.variable).toBe('TEST_SEALED_PACKAGES')
-    expect(tiersLine(old)).toContain(
-      '(TEST_SEALED_PACKAGES is the old name: use TEST_KIT_PACKAGES)'
-    )
-    // The new name wins when both are set.
-    const both = testTiers(root, {
-      env: { [SEALED_TESTS_ENV]: 'kit-ai', [KIT_TESTS_ENV]: 'kit-mcp' },
-      manifest: APP,
-    })
-    expect(both.collected).toEqual(['kit-mcp'])
-    expect(() => testTiers(root, { env: { [SEALED_TESTS_ENV]: 'kit-aj' }, manifest: APP })).toThrow(
-      /TEST_SEALED_PACKAGES: no package kit-aj/
-    )
+  it('reads only TEST_KIT_PACKAGES: the pre-release name runs nothing', () => {
+    const old = testTiers(root, { env: { TEST_SEALED_PACKAGES: 'kit-ai' }, manifest: APP })
+    expect(old.collected).toEqual([])
+    expect(old.variable).toBeNull()
   })
 
   it("an app's installed plugin package is tiered like a kit package; its own plugin is not", () => {
@@ -124,16 +111,70 @@ describe('which packages', () => {
     const installed = testTiers(root, { env: {}, manifest: APP })
     expect(installed.packages).toEqual([...PACKAGES, 'plugin-orders'])
     expect(installed.skipped).toContain('plugin-orders')
+    // The app's own plugin is the app's code: its tests are collected always.
+    expect(installed.own).toEqual(['plugin-mine'])
+    expect(installed.collected).toEqual(['plugin-mine'])
     expect(biomeSkips(installed)).toContain('!packages/plugin-orders')
     expect(biomeSkips(installed)).not.toContain('!packages/plugin-mine')
     const asked = testTiers(root, { env: { [KIT_TESTS_ENV]: 'plugin-orders' }, manifest: APP })
-    expect(asked.collected).toEqual(['plugin-orders'])
+    expect(asked.collected).toEqual(['plugin-mine', 'plugin-orders'])
     expect(packageTestDirs(root, 'config', asked)).toEqual([
+      path.join(root, 'packages/plugin-mine/tests/config'),
       path.join(root, 'packages/plugin-orders/tests/config'),
     ])
     // The kit repository collects every sealed folder of both kinds, one glob per prefix.
     const kit = testTiers(root, { env: {}, manifest: KIT })
     expect(kit.collected).toEqual([...PACKAGES, 'plugin-mine', 'plugin-orders'])
+  })
+
+  it("a converted plugin the record calls the app's own is the app's, release.json or not", () => {
+    // `plugin convert` writes the package a release.json; the surface record (`repo: '.'`) and no
+    // lock row say it was never installed from a release.
+    write('packages/plugin-mine/release.json', '{}\n')
+    write('packages/plugin-mine/tests/api/m.test.ts', '')
+    write(
+      '.rocketflare.json',
+      JSON.stringify({
+        ...APP,
+        surfaces: [
+          {
+            id: 'mine',
+            kind: 'plugin',
+            package: '@rocketflare/plugin-mine',
+            source: { repo: '.', version: '1.0.0' },
+          },
+        ],
+      })
+    )
+    const tiers = testTiers(root, { env: {} })
+    expect(tiers.packages).not.toContain('plugin-mine')
+    expect(tiers.own).toEqual(['plugin-mine'])
+    expect(tiers.collected).toEqual(['plugin-mine'])
+    expect(biomeSkips(tiers)).not.toContain('!packages/plugin-mine')
+    // Said as collected, first, never after the packages that are not.
+    expect(tiersLine(tiers)).toBe(
+      "package tests: the app's own collected (plugin-mine); not collected — the 4 kit packages' " +
+        "tests ran in the kit's release; TEST_KIT_PACKAGES=<id>[,<id>…]|all runs a package's"
+    )
+    expect(tiersLine({ ...tiers, forced: ['kit-core'], skipped: ['kit-ai'] })).toBe(
+      "package tests: kit-core collected (TEST_KIT_PACKAGES), and the app's own (plugin-mine), " +
+        "over this app; the 1 other packages' are not (TEST_KIT_PACKAGES=<id>[,<id>…]|all runs a package's)"
+    )
+    // Its tests are typechecked with the app's: the web program includes them.
+    const web = { config: 'apps/web/tsconfig.json', kinds: ['api', 'ui', 'config'] }
+    expect(typecheckIncludes(root, web, tiers)).toEqual([
+      '../../packages/plugin-mine/tests/api/**/*',
+    ])
+    // A row in the lock makes it installed again, whatever the record says.
+    write(
+      '.rocketflare.lock.json',
+      JSON.stringify({
+        format: 1,
+        hash: 'sha256',
+        plugins: { mine: { version: '1.0.0', manifest: 'x' } },
+      })
+    )
+    expect(testTiers(root, { env: {} }).own).toEqual([])
   })
 
   it('a checkout with no manifest reads as an app that owns nothing', () => {

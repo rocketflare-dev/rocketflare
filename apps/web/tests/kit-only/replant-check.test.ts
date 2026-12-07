@@ -206,7 +206,9 @@ describe("the worktree's tree lock", () => {
     expect(lockedWorktree('carry', ['/w'])).toBeNull()
     expect(lockedWorktree('done', ['--note', 'x', '/w', 'item-1'])).toBe('/w')
     expect(lockedWorktree('plugins', ['--plugin-source', '/clone', '/w', '--apply'])).toBe('/w')
-    expect(lockedWorktree('next', ['/w'])).toBeNull()
+    // next commits what the rules close; a batch's file is no worktree.
+    expect(lockedWorktree('next', ['--kind', 'import', '/w', '--all'])).toBe('/w')
+    expect(lockedWorktree('done', ['--batch', '/d.json', '/w'])).toBe('/w')
     expect(lockedWorktree('status', ['/w'])).toBeNull()
     // plant's worktree does not exist yet: the rename it runs there takes the lock itself.
     expect(lockedWorktree('plant', ['/app', '--apply'])).toBeNull()

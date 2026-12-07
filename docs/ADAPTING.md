@@ -248,7 +248,7 @@ through the app's scaffold files the column names (`apps/web/src/kit.ts`, `api/i
 **When the kit's behaviour must change** (`docs/CONCEPTS.md` §13.3): use the public API first (a
 slot, a public subpath, a config var, a theme token) or change the scaffold that calls it. When
 neither carries the change, edit the package file directly. Nothing to record: `pnpm kit:verify`
-lists it, the package's own tests run with `TEST_KIT_PACKAGES=<id> pnpm test`, and every
+lists it, the package's own tests run with `TEST_KIT_PACKAGES=<folder> pnpm test`, and every
 `pnpm kit:upgrade` merges the release's changes into it (a conflict keeps your file and is listed
 for you to settle). A kit bug is worth reporting upstream.
 
@@ -315,9 +315,9 @@ generated with the kit's (`pnpm db:generate`, read the SQL, `pnpm db:migrate`). 
 fill the identity slots (`loginMethods`, `ssoPolicy`), `publicSites` or `apiPrefixes`: those are a
 plugin's.
 
-Written as a plugin, the same six steps land in the four published files instead — the shared
-entry (1, and every key the plugin owns), the server entry (2, 3), the UI entry (4, 5) and the CLI
-entry (6) — and the host merges each contribution into the registry it could not otherwise be
+Written as a plugin, the same six steps land in its package's `exports` and its scaffold instead —
+the `./contracts` entry (1, and every key the plugin owns), the server entry (2, 3), the UI entry
+(4, 5) and the CLI scaffold (6) — and the host merges each contribution into the registry it could not otherwise be
 edited into. Everything the plugin keys carries its id: tables prefixed from it
 (`example-feature` → `example_*`), job types `<id>.verb`,
 the API prefix `/api/<id>`, query-key roots `<id>:…`, the CLI command `<id>`, AG-UI CUSTOM events

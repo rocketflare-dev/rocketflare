@@ -28,6 +28,7 @@
     "kit:thin-pages": "node scripts/kit-thin-pages.mjs",
     "kit:ledger": "node scripts/kit-ledger.mjs",
     "kit:manifest": "node scripts/kit-manifest.mjs",
+    "kit:regen": "node scripts/kit-regen.mjs",
     "ci:local": "node scripts/ci-local.mjs",
     "plugin": "node packages/kit-tools/bin/plugin.mjs",
     "preflight": "node packages/kit-tools/bin/bootstrap.mjs --check",

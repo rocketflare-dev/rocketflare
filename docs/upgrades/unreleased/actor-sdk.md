@@ -16,7 +16,7 @@ A plugin's tools now receive who they act for as `ToolCtx.actor`, `Actor` is exp
 - `Actor` is exported from `@/plugins/api` (`./types`), so a plugin's own function can take one and pass it on.
 - `SearchKnowledgeContext` and `searchKnowledgeWith` pick `'actor'` from `PluginContext` (optional): every call compiles as before.
 - Readers and helpers whose scope picked only `'ability'` now pick `'actor'` too (`MemberListScope`, `InboxScope`, `usageSummaryAs`, `exportEvalCaseAs`, `FeedbackScope` and `listFeedbackAs`, `TraceReader`, `InventoryContextBase` and `tenantInventory`, `RunStreamParams`, `EmitterContext`, `buildConversationStats`' `invocation`): a route passing its `auth` is unchanged.
-- `pnpm plugin check` and `pnpm plugin add` warn, by name, about each deprecated row a plugin uses, whether or not its manifest recorded hashes, naming the replacement. Never a failure; it needs the kit's plugin ledger, so it fires in the kit and in a plugin host built from it, not in a copy.
+- `pnpm plugin check` and `pnpm plugin add` warn, by name, about each deprecated row a plugin uses, naming the replacement. Never a failure; it needs the kit's plugin ledger, so it fires in the kit and in a plugin host built from it, not in a copy.
 
 | Deprecated plugin-API form | Replacement | What the old form records |
 |---|---|---|

@@ -7,7 +7,8 @@
  *   app changed, or anything it removed or changed outside those sections, is an item: 1.0 moved
  *   most dependencies into its packages, and its versions are the ones its tests ran on. Adding a
  *   dependency leaves the lockfile behind, so that is an item too (`pnpm install`, then commit
- *   `pnpm-lock.yaml`).
+ *   `pnpm-lock.yaml`). A version item carries its facts (`dependency`): the loop closes one by
+ *   rule when the app only moved a caret range within its major (`auto-close.mjs`).
  * - Any other config file: taken whole when the kit's side is unchanged from the pin to 1.0;
  *   otherwise a proposal (`git merge-file`, beside the state) and an item. Never merged in place.
  *   No item where nothing of the app's is left to carry: a JSON file whose only change is its
@@ -17,6 +18,7 @@
  *
  * Kit repository only.
  */
+import path from 'node:path'
 import { formatJson } from '../../packages/kit-tools/src/repository/json-format.mjs'
 import { COMPOSE_TEST, ENV_TEST, onlyTestPorts } from './carry-dev-vars.mjs'
 import { leftover, sameText, threeWay } from './carry-lib.mjs'
@@ -28,6 +30,89 @@ export const SECTIONS = Object.freeze([
   'peerDependencies',
   'scripts',
 ])
+
+/**
+ * Lint, format and type-check tools: their version decides what the gate's lint and typecheck
+ * accept (a rule a suppression names, a check a newer release added), so a range below the app's
+ * floor can fail the gate the app passed. Never kept below the app's floor by rule.
+ */
+export const LINT_TOOLS = Object.freeze([
+  '@biomejs/biome',
+  'typescript',
+  'typescript6',
+  '@typescript/native-preview',
+  'typescript-eslint',
+  'eslint',
+  'prettier',
+  'oxlint',
+  'dprint',
+  'stylelint',
+])
+
+/** Whether a dependency is a lint, format or type-check tool (`LINT_TOOLS`, or an `eslint-*` one). */
+export function isLintTool(name) {
+  return LINT_TOOLS.includes(name) || /^(@[^/]+\/)?eslint-(plugin|config)\b/.test(String(name))
+}
+
+/** A caret range's floor as `[major, minor, patch]`, or null for anything but a plain caret. */
+function caretFloor(range) {
+  const m = /^\^(\d+)(?:\.(\d+))?(?:\.(\d+))?$/.exec(String(range ?? '').trim())
+  return m ? [Number(m[1]), Number(m[2] ?? 0), Number(m[3] ?? 0)] : null
+}
+
+/**
+ * Whether range `ten`'s floor is below range `app`'s (both plain carets); false when either is
+ * not one.
+ */
+export function floorBelow(ten, app) {
+  const t = caretFloor(ten)
+  const a = caretFloor(app)
+  if (!t || !a) return false
+  for (let i = 0; i < 3; i++) if (t[i] !== a[i]) return t[i] < a[i]
+  return false
+}
+
+/**
+ * The versions a pnpm lockfile (`pnpm-lock.yaml`, format 9) resolved for the importer `dir` (`.`
+ * for the root): `{ name: version }`, empty when the text is not one. A version's peer suffix
+ * (`(…)`) is dropped.
+ */
+export function lockedVersions(lockText, dir = '.') {
+  const out = {}
+  const lines = String(lockText ?? '').split(/\r?\n/)
+  const start = lines.findIndex(l => l === `  ${dir}:` || l === `  '${dir}':`)
+  if (start < 0) return out
+  let name = null
+  for (let i = start + 1; i < lines.length; i++) {
+    const l = lines[i]
+    if (/^ {0,2}\S/.test(l)) break
+    const dep = /^ {6}'?([^':\s][^']*?)'?:\s*$/.exec(l)
+    if (dep) {
+      name = dep[1]
+      continue
+    }
+    const v = /^ {8}version: (\S+)/.exec(l)
+    if (v && name) {
+      out[name] = v[1].replace(/\(.*$/, '')
+      name = null
+    }
+  }
+  return out
+}
+
+/**
+ * The sentence a lint tool's version item adds when 1.0's range sits below the app's floor.
+ * `locked`: the version the app's lockfile resolved, when known. A caret raised to the app's floor
+ * takes the newest patch on `pnpm install` (2.6.10 for `^2.6.6`), whose lint can differ from the
+ * app's (a suppression now unused): pin the version the app ran, not a range.
+ */
+export function lintFloorNote(name, app, ten, locked = null) {
+  if (!isLintTool(name) || !ten || !floorBelow(ten, app)) return null
+  const pin = /^\d+\.\d+\.\d+$/.test(String(locked ?? '')) ? locked : app.replace(/^\^/, '')
+  return `${name} is a lint/format tool and 1.0's ${ten} is below the app's floor ${app}: the app's suppressions or config may name what only ${app} knows, and the gate's lint fails at finish. Pin it to the version the app ran, \`~${pin}\` (or exactly \`${pin}\`), not a caret: \`${app}\` takes the newest patch on \`pnpm install\`, whose lint can differ (a suppression it no longer needs is an error). Then \`pnpm install\` and commit pnpm-lock.yaml, or remove what only the newer version knows. Its \`done\` lints the whole tree as the gate does`
+}
+
+const withNote = (title, note) => (note ? `${title}. ${note}` : title)
 
 /** Handled by their own seams. */
 const ELSEWHERE = new Set([
@@ -43,7 +128,7 @@ const ELSEWHERE = new Set([
  * outside the sections whose value is the kit's own at some earlier release is no app change (a
  * 0.x upgrader left the old wording behind): 1.0's is kept and the key is listed in `stale`.
  */
-export function carryPackageJson({ base, ours, theirs, history = [] }) {
+export function carryPackageJson({ base, ours, theirs, history = [], locked = {} }) {
   const P = JSON.parse(base ?? '{}')
   const O = JSON.parse(ours)
   const N = JSON.parse(theirs)
@@ -65,7 +150,18 @@ export function carryPackageJson({ base, ours, theirs, history = [] }) {
         if (p[name] !== value) {
           items.push({
             key: `${section}.${name}`,
-            title: `${section}.${name}: the app changed it from ${p[name]} to ${value}; 1.0 has ${N[section]?.[name] ?? 'none'} — kept 1.0's`,
+            title: withNote(
+              `${section}.${name}: the app changed it from ${p[name]} to ${value}; 1.0 has ${N[section]?.[name] ?? 'none'} — kept 1.0's`,
+              lintFloorNote(name, value, N[section]?.[name], locked[name])
+            ),
+            dependency: {
+              section,
+              name,
+              pin: p[name],
+              app: value,
+              ten: N[section]?.[name] ?? null,
+              change: 'changed',
+            },
           })
         }
         continue
@@ -74,7 +170,18 @@ export function carryPackageJson({ base, ours, theirs, history = [] }) {
         if (N[section][name] !== value) {
           items.push({
             key: `${section}.${name}`,
-            title: `${section}.${name}: the app added ${value}; 1.0 brings ${N[section][name]} — kept 1.0's`,
+            title: withNote(
+              `${section}.${name}: the app added ${value}; 1.0 brings ${N[section][name]} — kept 1.0's`,
+              lintFloorNote(name, value, N[section][name], locked[name])
+            ),
+            dependency: {
+              section,
+              name,
+              pin: null,
+              app: value,
+              ten: N[section][name],
+              change: 'added',
+            },
           })
         }
         continue
@@ -160,7 +267,14 @@ export const seam = {
         continue
       }
       if (f.path.endsWith('package.json')) {
-        const r = carryPackageJson({ base, ours, theirs, history: ctx.pinHistory?.(f.path) ?? [] })
+        const dir = path.posix.dirname(f.path)
+        const r = carryPackageJson({
+          base,
+          ours,
+          theirs,
+          history: ctx.pinHistory?.(f.path) ?? [],
+          locked: lockedVersions(ctx.old('pnpm-lock.yaml'), dir),
+        })
         if (r.stale.length)
           notes.push(
             `${f.path}: ${r.stale.map(k => `\`${k}\``).join(', ')} held an earlier kit release's text, not the app's: 1.0's kept`
@@ -174,6 +288,8 @@ export const seam = {
           leftovers.push(
             leftover(`${f.path}:${i.key}`, f.path, `${f.path} ${i.title}`, null, {
               inventory: f.id,
+              // The version's facts, for the loop's rule that closes a range kept in its major.
+              ...(i.dependency ? { dependency: { file: f.path, ...i.dependency } } : {}),
             })
           )
         if (r.items.length === 0) covers.push(f.id)

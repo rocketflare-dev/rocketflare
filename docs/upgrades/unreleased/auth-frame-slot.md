@@ -25,7 +25,7 @@ The app replaces the frame of every page outside the shell with one brand slot, 
 
 - Take the kit packages (`packages/kit-ui`).
 - An app that edited the public pages (`Login.tsx`, `MagicLinkSent.tsx`, `MagicLinkConfirm.tsx`, `InviteAccept.tsx`, `CliConfirm.tsx`, `OAuthConsent.tsx`, `SelectTenant.tsx`, `Pending.tsx`, `NoAccess.tsx`) only to swap `AuthCard` for a frame of its own: put that component on `brand` in `apps/web/src/ui/brand/index.ts` as `AuthFrame` (typed `ComponentType<AuthCardProps>`), and take the kit's pages back.
-- An app that patched kit-ui's `AuthCard` to add the tagline to the header: release the patch and set `authHeaderTagline: true` on `brand`.
+- An app that edited kit-ui's `AuthCard` to add the tagline to the header: put the kit's file back and set `authHeaderTagline: true` on `brand`.
 
 ## Conflicts to expect
 

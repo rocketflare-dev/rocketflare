@@ -197,6 +197,12 @@ fields rather than as a sentence you have to parse.
 The common failure is `apps/web/migrations/meta/_journal.json names no migration for '<id>' …` —
 step 3's first row was never done.
 
+An app-owned package whose `plugin.json` `uses` or `release.json` is stale (`<id>:uses-undeclared`,
+or `plugin export --check` failing) names its fix: `pnpm plugin export packages/plugin-<id>`.
+Run it, and commit both files with the change, after every edit to the package's code (a
+typecheck fix included). A changed export of one app-owned package reaches every plugin package
+that imports it: after the edit, run plain `pnpm plugin check`, not only `check <id>`.
+
 `<id>:egress:<tool>` (and `<id>:egress-unverifiable`) is a failure: every tool must answer
 `egress` — *can this tool send your data outside your organisation, by email, a webhook, a web
 request, or by publishing a page?* The check reads the values `tools(ctx)` returns and every
@@ -326,16 +332,19 @@ engine file importing the scaffold fails `plugin check`. A protocol router (path
 outside specification) stays in the engine's own `mounts`. The kit's example's scaffold
 (`apps/web/src/plugins/example-feature/server.ts`, `ui.ts`) is the worked example.
 
-**A plugin copied as files (`rocketflare-plugin.json`) becomes a package: `pnpm plugin convert
-<id>`.** `add`, `upgrade` and `check` refuse one until then. Run it bare first: it prints
+**A plugin copied as files (installed in the app with its manifest at
+`apps/web/src/plugins/<id>/plugin.json`; `rocketflare-plugin.json` in its source repository)
+becomes a package: `pnpm plugin convert <id>`.** `add`, `upgrade` and `check` refuse one until then. Run it bare first: it prints
 where every file goes (engine → `packages/plugin-<id>/src/`, its tests → `tests/`, scaffold files
-stay at their app paths with a copy under `scaffold/`), the import counts, the dependencies, the
+stay at their app paths with a copy under `scaffold/`, a Node-only file of its `scripts/` →
+`packages/plugin-<id>/scripts/`, outside `src/`), the import counts, the dependencies, the
 new barrel lines and surface record, and every import it could not rewrite, by kind, with file and
 line. Show the person the plan and the left items, then `--apply` on a clean tree (undo:
 `git checkout -- . && git clean -fd`), `pnpm install`, and the package's own `typecheck` script.
 Each left kind names its fix: `engine-imports-scaffold` is the assembly above, done first;
 `app-written` names the kit form that takes the context; `crossing` wants the engine module
-exported through `./public` or `./testing`. The plugin's tests do not run until those are settled.
+exported through `./public` or `./testing`; `script` is an import a moved script could not
+re-point (point it at a module of the package, or keep the script in the app's own `scripts/`). The plugin's tests do not run until those are settled.
 Then fill the README's `TODO(author)` lines and release it as the next major.
 `packages/plugin-example-feature/` is a converted plugin, its README completed: the model to copy
 (its version follows the kit's and it has no `release.json`, because the kit ships it; a plugin

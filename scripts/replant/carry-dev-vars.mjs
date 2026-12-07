@@ -89,6 +89,35 @@ export const envKeys = text =>
     .map(l => /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)=/.exec(l)?.[1])
     .filter(Boolean)
 
+/** The keys a plugin manifest declares in `vars` (`key`, or `name`); none when it does not parse. */
+export function manifestVarKeys(text) {
+  try {
+    const vars = JSON.parse(text ?? 'null')?.vars
+    return Array.isArray(vars)
+      ? vars.map(v => v?.key ?? v?.name).filter(k => typeof k === 'string')
+      : []
+  } catch {
+    return []
+  }
+}
+
+/**
+ * The keys the copy's plugins declare (every `plugin.json` of its 0.x tree), and those of the
+ * plugin packages in the 1.0 tree: a key one of them declares is that plugin's to offer.
+ */
+function pluginVarKeys(ctx) {
+  const keys = new Set()
+  const manifests = (paths, read) => {
+    for (const p of paths ?? []) {
+      if (!/(^|\/)plugin\.json$/.test(p)) continue
+      for (const k of manifestVarKeys(read(p))) keys.add(k)
+    }
+  }
+  manifests(ctx.oldPaths?.(), ctx.old)
+  manifests(ctx.nowPaths?.(), ctx.now)
+  return keys
+}
+
 export const seam = {
   id: 'dev-vars',
   title: 'apps/web/.dev.vars.example, and the steps for the untracked .dev.vars',
@@ -135,13 +164,16 @@ export const seam = {
           tomlVarKeys(ctx.old(f))
         )
       )
-      const unvarred = r.added.filter(k => !vars.has(k))
+      // A key an installed plugin declares (its `plugin.json` `vars`, a secret or not) is the
+      // plugin's: its install offers it, so the app declares nothing.
+      const pluginVars = pluginVarKeys(ctx)
+      const unvarred = r.added.filter(k => !vars.has(k) && !pluginVars.has(k))
       if (unvarred.length) {
         leftovers.push(
           leftover(
             'app-secrets',
             '.rocketflare.json',
-            `the app added ${unvarred.join(', ')} to ${EXAMPLE}: declare each that is a Worker secret in .rocketflare.json \`secrets\` ({ "name", "description", "required"?, "unit"? }), so \`pnpm provision secrets <env>\` offers it and preflight checks .dev.vars for it; a plugin.json written only to declare one goes`
+            `the app added ${unvarred.join(', ')} to ${EXAMPLE}: declare each that is a Worker secret in .rocketflare.json \`secrets\` ({ "name", "description", "required"?, "unit"? }), so \`pnpm provision secrets <env>\` offers it and preflight checks .dev.vars for it; a plugin.json the app wrote only to declare one is no longer needed: remove it`
           )
         )
       }

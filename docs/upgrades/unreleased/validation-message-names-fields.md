@@ -17,7 +17,7 @@ A 400 `validation_failed` from `validate()` now names the failing fields in `err
 
 ## How to apply
 
-- Take `packages/kit-core` (the sealed package carries the change).
+- Take `packages/kit-core` (the package carries the change).
 - A test that pins the exact message (`error: 'Invalid json'`, `'Invalid query'`, `'Invalid param'`) matches its start instead: `error: expect.stringMatching(/^Invalid json/)`. The example-feature plugin's `notes-order.test.ts` does so.
 - An installed published plugin whose tests pin the old message (guide, global-search, web-knowledge, sso, at their releases before this kit) fails its tests on this kit: take its next release, which matches the start, or make the same one-line change to the plugin's test.
 

@@ -42,5 +42,5 @@ Job, cron and email dispatch now read one `kit.units` list, the kit's own units 
 
 - `pnpm test config packages/kit-core/tests/config/units-dispatch.test.ts apps/web/tests/config/units-import-order.test.ts apps/web/tests/config/units.test.ts` passes. It checks that every job type has exactly one handler, that no kit unit is governed, and that an `undefined` unit is named.
 - `pnpm test api packages/kit-core/tests/api/domain-access.test.ts packages/kit-platform-cloudflare/tests/api/scheduled.test.ts packages/kit-core/tests/api/jobs-consumer.test.ts` passes.
-- Under `pnpm dev`, `curl "http://localhost:3001/cdn-cgi/local/scheduled?cron=0+4+*+*+*"` logs `scheduled run complete` with every task `ok`, the kit's first.
+- Under `pnpm dev`, `curl "http://localhost:3000/cdn-cgi/handler/scheduled?cron=0+4+*+*+*"` logs `scheduled run complete` with every task `ok`, the kit's first.
 - `pnpm gate` passes.

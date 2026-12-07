@@ -18,3 +18,8 @@ export function packageScaffoldRoots(id: string): string[]
 export const pluginDocsRoot: (id: string) => string
 export function packagePluginRoots(id: string): string[]
 export function packageSurfacePaths(id: string, appPaths: readonly string[]): string[]
+export function pathMoves(
+  placed: readonly { from: string; to?: string | null; copy?: boolean }[],
+  trees: readonly string[]
+): [string, string][]
+export function repointPaths(text: string, moves: readonly (readonly [string, string])[]): string

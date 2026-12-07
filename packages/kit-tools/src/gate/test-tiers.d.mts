@@ -13,14 +13,16 @@ export interface TestTiers {
   repository: 'kit' | 'app'
   /** Every kit package and installed plugin package. */
   packages: string[]
+  /** The app's own plugin packages, collected and typechecked always (none in the kit). */
+  own: string[]
   /** The packages `TEST_KIT_PACKAGES` added for this run. */
   forced: string[]
   /** Whose tests this run collects: every package in the kit, the requested ones in an app. */
   collected: string[]
   /** Not collected. */
   skipped: string[]
-  /** The variable the request was read from (`TEST_SEALED_PACKAGES`, the old name), or null. */
-  variable: 'TEST_KIT_PACKAGES' | 'TEST_SEALED_PACKAGES' | null
+  /** The variable the request was read from, or null. */
+  variable: 'TEST_KIT_PACKAGES' | null
 }
 
 export function kitPackages(root: string): string[]
@@ -33,7 +35,7 @@ export function sealedOverride(
 export function readManifestFile(root: string): unknown
 export function testTiers(
   root: string,
-  options?: { env?: Env; manifest?: unknown; plugins?: readonly string[] }
+  options?: { env?: Env; manifest?: unknown; plugins?: readonly string[]; own?: readonly string[] }
 ): TestTiers
 export function tiersLine(tiers: TestTiers): string
 export function packageTestDirs(root: string, kind: string, tiers?: TestTiers): string[]

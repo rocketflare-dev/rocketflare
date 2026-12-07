@@ -11,6 +11,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
   applyPackagePlan,
   exitOf,
+  exportCommand,
   exportPackage,
   fetchPackageRelease,
   heldReleaseEntry,
@@ -23,6 +24,7 @@ import {
   readPackageRelease,
   renderPackagePlan,
   surfaceVersionEdits,
+  undeclaredUsesLine,
 } from '../../src/plugins/package/plugin-package.mjs'
 import { deriveNames } from '../../src/setup/internal/rename-lib.mjs'
 import { hashBytes, LOCK_FILE } from '../../src/upgrade/release-manifest.mjs'
@@ -852,6 +854,20 @@ describe('plugin export and check (a package)', () => {
     expect(
       surfaceVersionEdits({ anchor: 'packages/plugin-other/plugin.json', version: '2.0.0', files })
     ).toEqual([])
+  })
+
+  it('names the export that settles a stale manifest or an undeclared use, with the real id', () => {
+    const root = '/work/app'
+    expect(exportCommand(root, '/work/app/packages/plugin-orders')).toBe(
+      'pnpm plugin export packages/plugin-orders'
+    )
+    // A plugin repository's folder outside the checkout is named as it is.
+    expect(exportCommand(root, '/work/orders/plugins/orders')).toBe(
+      'pnpm plugin export /work/orders/plugins/orders'
+    )
+    const line = undeclaredUsesLine('orders', ['@rocketflare/kit-sdk/ai#toolCtx'])
+    expect(line).toContain('`pnpm plugin export packages/plugin-orders`')
+    expect(line).toContain('@rocketflare/kit-sdk/ai#toolCtx')
   })
 
   it('tells a package source from a tree one', () => {
