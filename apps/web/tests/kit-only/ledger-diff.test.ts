@@ -12,7 +12,15 @@
  * The `kit-only` project: no database.
  */
 import { execFileSync, spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -651,11 +659,11 @@ describe('the `exports` front-matter key', () => {
 
   it('every pending fragment on the branch is still well formed, with or without the key', () => {
     // They predate `exports`: before the first ledgered release the rule asks nothing of them.
-    const dir = path.join(REPO_ROOT, 'docs/upgrades/unreleased')
-    const names = execFileSync('git', ['ls-files', dir], { cwd: REPO_ROOT, encoding: 'utf8' })
-      .split('\n')
-      .filter(f => f.endsWith('.md') && !f.endsWith('README.md'))
-    // None on a release commit, which folds every fragment into its note.
+    const dir = 'docs/upgrades/unreleased'
+    // Read from disk, not the index: `kit:release` deletes the fragments it folds before the commit.
+    const names = readdirSync(path.join(REPO_ROOT, dir))
+      .filter(f => f.endsWith('.md') && f !== 'README.md')
+      .map(f => `${dir}/${f}`)
     for (const f of names) {
       const text = readFileSync(path.join(REPO_ROOT, f), 'utf8')
       expect(
