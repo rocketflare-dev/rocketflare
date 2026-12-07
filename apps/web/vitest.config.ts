@@ -199,6 +199,14 @@ export default defineConfig({
   test: {
     globals: true,
     watch: false,
+    // Vitest 5 keeps transforms in `node_modules/.vitest-cache` keyed by file and content, but
+    // replays the URL the first writer used. `vitest list --changed` (`pnpm test|gate --changed`)
+    // writes setup and test files under their absolute path; a later run asks for the root-relative
+    // URL, misses the module when it invalidates it, and so evaluates each setup file once per
+    // worker instead of once per file. In a shared-registry project every file after the first
+    // then runs without the setup's hooks (RTL cleanup, unstubbing, the role matrix): renders pile
+    // up across files. The cache saves about a second a project; correctness wins.
+    fsModuleCache: false,
     pool: 'forks',
     maxWorkers: MAX_WORKERS,
     testTimeout: 5_000 * LATENCY_FACTOR,
