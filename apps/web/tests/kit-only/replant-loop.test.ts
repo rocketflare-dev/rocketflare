@@ -45,6 +45,7 @@ import {
   assignFiles,
   closeProblem,
   coverFailures,
+  droppedImportItems,
   USAGE as DONE_USAGE,
   main as done,
   failingTestFiles,
@@ -2423,6 +2424,31 @@ describe('replant done --batch', () => {
       git(w.wt, 'log', '-1', '--skip=1', '--format=%(trailers:key=Replant-Item,valueonly)')
     ).toBe('former-kit\nprivate-b')
     expect(git(w.wt, 'status', '--porcelain')).toBe('')
+  })
+
+  it('keeps the import items of a file a close moves: the import went with it', async () => {
+    const imp = {
+      id: 'imp',
+      kind: 'import-gone',
+      paths: ['apps/web/src/orders/routes.ts'],
+      state: 'todo',
+      source: { file: 'apps/web/src/orders/routes.ts', specifier: '../api/utils/text' },
+    } as Item
+    const old = ['apps/web/src/orders/routes.ts']
+    expect(droppedImportItems([imp], old).map(i => i.id)).toEqual(['imp'])
+    // The old path deleted, the same import line alive at the new path.
+    expect(droppedImportItems([imp], old, new Set(), () => true)).toEqual([])
+
+    const w = world()
+    await run(next, [w.wt, '--json'])
+    await run(next, [w.wt, '--id', 'edited-scaffold'])
+    mkdirSync(path.join(w.wt, 'apps/web/src/acme/orders'), { recursive: true })
+    git(w.wt, 'mv', 'apps/web/src/orders/routes.ts', 'apps/web/src/acme/orders/routes.ts')
+    git(w.wt, 'reset', '-q')
+    const r = await run(done, [w.wt, 'edited-scaffold', '--rung', 'move', '--note', 'orders moved'])
+    expect(r.code, r.out).toBe(0)
+    const left = w.stateOf().items.find((i: Item) => i.id === 'app-added-to-kit-module-1')
+    expect(left?.state, r.out).not.toBe('done')
   })
 
   it('lets one tests-failing cover every decision a failing package test is attributed to', () => {

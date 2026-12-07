@@ -38,7 +38,7 @@
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
-import { dependencyOf, importRefs } from './auto-close.mjs'
+import { dependencyOf, holdsSpecifier, importRefs } from './auto-close.mjs'
 import { isLintTool } from './carry-config.mjs'
 import {
   consoleIo,
@@ -230,22 +230,42 @@ export function alsoProblem(item, other, { linked = [], changed = [] } = {}) {
  * The open import items (the rewriter's `import-*`, `plugin-rewrite`, `plugin-convert-left`)
  * whose importing file is among `deleted`: a change that drops a file (a `former-kit` leftover
  * removed) settles them with it, so they close in the same commit. `exclude`: ids already closing.
+ * `stillHeld(ref)`: whether the change's surviving files still import `ref.specifier` — a file
+ * moved (`git mv`, a `move` or `seam` rung) took its import with it, so the item stays open.
  * @param {readonly import('./state.mjs').Item[]} items
  * @param {readonly string[]} deleted
  * @param {ReadonlySet<string>} [exclude]
+ * @param {(ref: { file: string, specifier: string }) => boolean} [stillHeld]
  */
-export function droppedImportItems(items, deleted, exclude = new Set()) {
+export function droppedImportItems(items, deleted, exclude = new Set(), stillHeld = () => false) {
   if (!deleted.length) return []
   const gone = new Set(deleted)
+  const dropped = r => gone.has(r.file) && !stillHeld(r)
   return items.filter(i => {
     if (i.state !== 'todo' && i.state !== 'doing') return false
     if (exclude.has(i.id)) return false
     const refs = importRefs(i)
     if (!refs.length) return false
     // Every file of a grouped item gone; the one file of any other.
-    if (refs.length > 1) return refs.every(r => gone.has(r.file))
-    return gone.has(refs[0].file) || (i.importSeen?.file ? gone.has(i.importSeen.file) : false)
+    if (refs.length > 1) return refs.every(dropped)
+    const seen = i.importSeen?.file
+    return dropped(refs[0]) || (seen ? dropped({ ...refs[0], file: seen }) : false)
   })
+}
+
+/**
+ * `stillHeld` for `droppedImportItems`: whether any of `files` that still exists imports the
+ * specifier (the moved file at its new path, or anything else the change kept).
+ */
+const heldIn = (wt, files) => {
+  const texts = files.flatMap(f => {
+    try {
+      return [readFileSync(path.join(wt, f), 'utf8')]
+    } catch {
+      return []
+    }
+  })
+  return ref => texts.some(t => holdsSpecifier(t, ref.specifier))
 }
 
 /**
@@ -674,7 +694,8 @@ export async function main(argv, io = consoleIo()) {
   const dropped = droppedImportItems(
     state.items,
     deletedOf(wt, changed),
-    new Set([id, ...also])
+    new Set([id, ...also]),
+    heldIn(wt, changed)
   ).map(i => i.id)
   const ids = [id, ...also, ...dropped]
   const message = closeMessage({
@@ -1014,7 +1035,12 @@ export async function doneBatch(wtArg, file, io) {
   for (const d of decisions) {
     const item = itemOf(d.id)
     const mine = filesOf(d)
-    const dropped = droppedImportItems(state.items, deletedOf(wt, mine), closing).map(i => i.id)
+    const dropped = droppedImportItems(
+      state.items,
+      deletedOf(wt, mine),
+      closing,
+      heldIn(wt, changed)
+    ).map(i => i.id)
     for (const i of dropped) closing.add(i)
     if (mine.length) gitOut(wt, ['add', '-A', '--', ...mine])
     const message = closeMessage({

@@ -77,11 +77,15 @@ export function assignFiles(
 ): { byDecision: Map<string, string[]>; problems: string[] }
 /** `done --batch <file>`: many closes, one check of each kind, one commit per decision. */
 export function doneBatch(wt: string, file: string, io: Io): Promise<number>
-/** The open import items whose importing file is among `deleted`: closed with the change. */
+/**
+ * The open import items whose importing file is among `deleted`: closed with the change, unless
+ * `stillHeld` says a surviving file (the moved one) still imports the specifier.
+ */
 export function droppedImportItems(
   items: readonly Item[],
   deleted: readonly string[],
-  exclude?: ReadonlySet<string>
+  exclude?: ReadonlySet<string>,
+  stillHeld?: (ref: { file: string; specifier: string }) => boolean
 ): Item[]
 /** Which decisions each failing test file is attributed to; one tests-failing covers a file's others. */
 export function coverFailures<D extends { id: string; testsFailing?: string }>(
