@@ -1,6 +1,6 @@
 ---
 name: rf-preflight
-description: Diagnose a broken local dev environment (node, pnpm, .dev.vars, Postgres, wrangler login, ports) without changing anything
+description: Diagnose a broken local dev environment (node, pnpm, .dev.vars, Postgres, wrangler login, ports) without changing anything. Use when local dev, the database, `pnpm dev` or `pnpm test` fails to start, or someone asks what is wrong with their setup.
 ---
 
 # Preflight — read-only diagnosis
@@ -36,19 +36,15 @@ Neon proxy container (`pnpm dev:db:status` shows the driver and the proxy URL).
 :3000 — or `DEV_PORT` when set (shell or `.dev.vars`) — (another checkout is *reported*, never touched) — run it again if the first block
 scrolled away.
 
-`pnpm plugin list` names every installed plugin (`id  version  repo  installedAt`, and `(local)`
-for one recorded in the git-ignored `.rocketflare.local.json` sidecar rather than in
-`.rocketflare.json`); `pnpm plugin check` audits them and **exits 1 with one `✖` line per failure**.
+`pnpm plugin list` names every installed plugin (`id  version  repo  installedAt`); a plugin
+package is always recorded in `.rocketflare.json`. `pnpm plugin check` audits them and **exits 1 with one `✖` line per failure**.
 Two things to know before you report it:
 
 - **A failing `check` is a finding, not a crash.** Report it as its own row — quote the `✖` line,
   say what it means from the table below, and carry on with the rest of the diagnosis. A plugin
-  whose tables were never generated does not stop `pnpm dev`; it makes one page 500.
-- **Inside the kit itself** (`.rocketflare.json` has `app: null`) every plugin install is recorded
-  in the **sidecar**, which is git-ignored on purpose: a plugin wired into a kit checkout is an
-  authoring convenience, and committing it would push wiring for files a copy does not have into
-  every copy made from that commit. So `(local)` there is correct, and a colleague not seeing that
-  plugin is the design, not a broken install.
+  whose tables were never generated does not stop `pnpm dev`; it makes one page 500. `check` does
+  not verify a plugin's migration: after an install, `pnpm db:generate` shows whether its tables
+  still need one.
 
 Show every output to the user verbatim, then apply the table. The `✖` message and its `fix:`
 hint are authoritative; the table below adds what each fix *does*.
@@ -72,14 +68,13 @@ hint are authoritative; the table below adds what each fix *does*.
 | port :3000 (or `DEV_PORT`) held by this repo | a previous `pnpm dev` is still alive | `pnpm dev:stop` — kills only this checkout's dev tree, supervisor first, looping until quiet |
 | port held by another path / pid | a different checkout or app | show the path from `pnpm dev:status`; the user stops it there — **never kill it from here** — or moves this checkout: `DEV_PORT` in `apps/web/.dev.vars`, with `APP_URL` following it (SETUP.md 1.6) |
 | `DEV_UI_PORT is now DEV_PORT` / `DEV_API_PORT is retired` from `pnpm dev` | `.dev.vars` still names the two-process ports | rename `DEV_UI_PORT` to `DEV_PORT` and delete `DEV_API_PORT`; `APP_URL` names that one port |
-| container name already in use | a second copy of the kit on this machine uses the same `container_name` | rename one copy (`docs/ADAPTING.md` §1 row `rocketflare-dev-postgres`) or stop the other's container |
 | test Postgres (:5433) down | only matters for `pnpm test` | `pnpm test:db:up` — starts the ephemeral test container |
-| `plugin check`: `<id>: declares tables (…) and no migration names it` | the plugin is wired in but its schema was never generated | `pnpm db:generate --name plugin-<id>-<version>`, **read the SQL**, then `pnpm db:migrate` — writes the app's own migration at its own index; never copy one from a plugin repo |
+| a page of a plugin 500s with `relation "…" does not exist` | the plugin is wired in but its schema was never generated | `pnpm db:generate --name plugin-<id>-<version>`, **read the SQL**, then `pnpm db:migrate` — writes the app's own migration at its own index; never copy one from a plugin repo |
 | `plugin check`: `<id>: anchor … is missing` | the surface says installed, the tree says no — usually a directory deleted by hand | `pnpm plugin remove <id> --apply` to finish the uninstall properly, or restore the directory with `pnpm plugin add` (`/rf-plugin`) |
 | `plugin check`: a barrel `has no line for it` / `names it, but … is not there` | the six barrels and the plugin's directories disagree | `/rf-plugin` — `pnpm plugin add`/`remove` writes those lines; never hand-edit a barrel to make the check pass |
-| `plugin check`: `<id>: …*.rej — an upgrade left work behind` | a `pnpm plugin upgrade` rejected hunks (exit 4) | resolve each `.rej` by hand and delete it, then re-run `pnpm plugin upgrade <id> --apply` — the version stamp is deliberately withheld until it is clean |
-| `plugin check`: `the surface says X, … says Y` | the recorded version and the installed manifest disagree | usually a half-finished upgrade — same fix as the row above |
-| `plugin check`: a `requires` line | the kit or another plugin moved out from under it | `pnpm plugin upgrade <id>` for a newer release of it, or stay on the kit version it supports (`/rf-upgrade` explains exit 6) |
+| a plugin file listed under `held` in `.rocketflare.lock.json` | a `pnpm plugin upgrade` could not merge the app's edit with the release's change, so it kept the app's file | `/rf-plugin`: merge the release's change by hand, then re-run the upgrade |
+| `plugin check`: `the surface says X, … says Y` | the recorded version and the installed manifest disagree | usually a half-finished upgrade: `/rf-plugin` |
+| `plugin check`: a `requires` line | the kit or another plugin moved out from under it | `pnpm plugin upgrade <id>` for a newer release of it, or stay on the kit version it supports (`/rf-plugin` explains exit 6) |
 | `plugin check`: `<id>:manifest:coreEdits` — `declares coreEdits, which this kit refuses` | the installed release still edits kit files; this kit reads a plugin's dev wiring from its `dev` block instead | `pnpm plugin upgrade <id>` to a release with a `dev` block — the upgrade removes the lines the old release wrote |
 | `plugin check` warns: `<id>: dev.proxy` / `dev.siteHosts` `… which this kit ignores` | the plugin's release predates the one-process dev server; the field is read as absent, everything else still works | nothing breaks; `pnpm plugin upgrade <id>` once a release drops it (an app's own plugin: `pnpm plugin export <id> --in-place`) |
 
@@ -94,6 +89,6 @@ hint are authoritative; the table below adds what each fix *does*.
 - Quote the failing line exactly; the user may search for it in SETUP.md.
 - If every line is `✔` and the app still misbehaves, the problem is not the environment — look at
   the `pnpm dev` output and `curl -s localhost:3000/api/health` next.
-- Never fix a plugin finding by editing `.rocketflare.json`, the sidecar or one of the five
+- Never fix a plugin finding by editing `.rocketflare.json`, or one of the six
   barrels. `pnpm plugin` writes those, and `check` comparing them to the tree is the whole point of
   it — hand-editing makes the check agree with a lie.

@@ -1,6 +1,6 @@
 ---
 name: rf-start
-description: Start a new app from a fresh clone of the kit — detach it from the kit's history, get it running on this machine, design the app with its owner (rf-design), then rename it (rf-adapt). The one entry point the website's prompt names
+description: Start a new app from a fresh clone of the kit — detach it from the kit's history, get it running on this machine, design the app with its owner (rf-design), then rename it (rf-adapt). The one entry point the website's prompt names. Use when someone wants to start, create or build a new app from this kit.
 argument-hint: "[folder]"
 ---
 

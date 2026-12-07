@@ -186,7 +186,7 @@ What stays by hand:
   added it, removing it is one command rather than a list of files:
 
   ```bash
-  pnpm plugin remove analytics --apply    # three directories, five barrel lines, the surface
+  pnpm plugin remove analytics --apply    # its files, its barrel lines, the surface
   pnpm db:generate --name plugin-analytics-remove && pnpm db:migrate   # read the DROP TABLEs first
   pnpm --dir apps/web remove d3 drizzle-cube react-grid-layout react-is recharts
   ```

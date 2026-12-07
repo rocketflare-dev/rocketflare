@@ -342,6 +342,16 @@ adds one step, because rocketflare.dev keeps its own copy of the release list.
    on the release commit (any commit that changes the root `package.json` version). The plugins
    monorepo carries the same hook, and there step 4 also means updating `rocketflare-www/src/data/plugins.ts`.
 
+### <a name="plugin-release"></a> Cutting a plugin release
+
+There is no `pnpm plugin:release`. From a kit checkout, run
+`node scripts/release.mjs X.Y.Z --repo-root <plugin repository>`: the kit's own release script,
+which detects a `plugin.json` beside a `package.json` (no `.rocketflare.json`) and stamps the
+version into both instead of the kit's. A plugin repository may keep a thin shim that delegates
+to a kit checkout. It folds the fragments in `docs/upgrades/unreleased/` and
+`docs/upgrades/unreleased.md` into `docs/upgrades/X.Y.Z.md` and prepends the `CHANGELOG.md`
+section: the headings and `previous` chain `pnpm plugin upgrade` walks.
+
 ### <a name="kit-boundaries"></a> Package boundaries (`pnpm kit:boundaries`)
 
 This tool is kit-repository-only, so it is described here and not in `CLAUDE.md` or

@@ -138,5 +138,5 @@ export default {
 
 - Keep scratch candidates out of the repo (`/tmp`). Make the real change in the agent file once the
   replay supports it.
-- Then run `pnpm eval agent:<key>` (`rf-evals`). Replay says what CHANGED; evals say whether it got
+- Then run `pnpm eval <key>` (e.g. `pnpm eval research-topic`) (`rf-evals`). Replay says what CHANGED; evals say whether it got
   BETTER.
