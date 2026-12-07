@@ -112,7 +112,7 @@ const escapeRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 /**
  * A guidance text with what differs between one app and the kit for no reason of the app's own
  * made equal, for comparing only (never written): a port (`:5633`, `on 5633`, `port 5633`) and the
- * app's domain and its hosts. The pilot's "resembles the kit's" blocks were ~60% the kit's text
+ * rename's exact domain swap (`foldDomains`). The pilot's "resembles the kit's" blocks were ~60% the kit's text
  * with the app's test port or domain in it. Never changes a line count, so blocks keep their order.
  */
 export function normaliseForCompare(text, { domains = [] } = {}) {
@@ -123,14 +123,16 @@ export function normaliseForCompare(text, { domains = [] } = {}) {
   return foldDomains(out, domains)
 }
 
-/** `text` with each of `domains`, and any host under it, made `<domain>`: for comparing only. */
+/**
+ * `text` with each of `domains` made `<domain>`, for comparing only: the rename's exact swap (it
+ * put the app's domain where the kit named its own, and kept a host's labels: `app.rocketflare.dev`
+ * became `app.acme.example`). A host's labels are never folded, so `crm.acme.example` and
+ * `app.rocketflare.dev` stay different: the app's own host is an edit of the app's.
+ */
 export function foldDomains(text, domains) {
   let out = text
   for (const d of domains.filter(Boolean)) {
-    out = out.replace(
-      new RegExp(`(?<![\\w-])(?:[\\w-]+\\.)*${escapeRe(d)}(?![\\w-])`, 'g'),
-      '<domain>'
-    )
+    out = out.replace(new RegExp(`(?<![\\w-])${escapeRe(d)}(?![\\w-])`, 'g'), '<domain>')
   }
   return out
 }
