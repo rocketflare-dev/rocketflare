@@ -1581,6 +1581,7 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'tool-loop/internal/governance',
     'tool-loop/internal/requester-urls',
     'tool-loop/internal/surfaces',
+    'tool-loop/internal/surface-limits',
     'knowledge/tools/internal/tool-units',
     // Knowledge for the SDK, the seed and the eval kit: retrieval, chunking, contextualising,
     // embeddings, extraction, the entity-type registry.

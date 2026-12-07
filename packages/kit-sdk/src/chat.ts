@@ -65,7 +65,12 @@ import {
   type StreamingToolCall,
   type Tool,
 } from '@rocketflare/kit-ai/tool-loop/agent-loop'
+import { acts, refuseChatTrifecta } from '@rocketflare/kit-ai/tool-loop/internal/governance'
 import { requesterUrlsFromTexts } from '@rocketflare/kit-ai/tool-loop/internal/requester-urls'
+import {
+  limitSurfaceTools,
+  unitAutonomyLimits,
+} from '@rocketflare/kit-ai/tool-loop/internal/surface-limits'
 import {
   AguiEventType,
   KIT_CUSTOM_EVENTS,
@@ -293,7 +298,7 @@ export async function streamChat(c: AppContext, options: StreamChatOptions): Pro
 
     try {
       await write({ type: AguiEventType.RUN_STARTED, threadId, runId })
-      const tools = options.tools
+      const built = options.tools
         ? await options.tools({
             ...toolCtx({
               db: sdb,
@@ -309,6 +314,13 @@ export async function streamChat(c: AppContext, options: StreamChatOptions): Pro
             emit,
           })
         : []
+      // Judged as the kit's chat judges its set (`toolsFor('chat')`): the organisation's limit on
+      // this unit refuses its write and egress tools, and a set holding the trifecta refuses its
+      // unanswered egress tools. Both keep the tool listed, answering why it did not run.
+      const limited = built.some(tool => tool.handler && acts(tool))
+        ? limitSurfaceTools(built, () => pluginId, await unitAutonomyLimits(sdb, tenantId), 'chat')
+        : built
+      const tools = refuseChatTrifecta(limited, logger)
 
       await write({
         type: AguiEventType.STATE_SNAPSHOT,

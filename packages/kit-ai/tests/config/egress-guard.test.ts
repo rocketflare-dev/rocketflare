@@ -21,7 +21,7 @@ import {
   type Tool,
 } from '../../src/tool-loop/agent-loop'
 import { resultUrls, urlCredentialProblem } from '../../src/tool-loop/internal/egress-guard'
-import { guardMcpEgress } from '../../src/tool-loop/surface-limits'
+import { guardMcpEgress } from '../../src/tool-loop/internal/surface-limits'
 
 const SEARCHED = 'https://news.example/story'
 const TYPED = 'https://docs.example/guide'

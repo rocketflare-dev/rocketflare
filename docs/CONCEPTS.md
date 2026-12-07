@@ -1780,8 +1780,10 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   its unit's rows applies, read at every attempt, so a change reaches a resumed run; a value above
   the agent's own `maxAutonomy` is a 400 `autonomy_above_ceiling`. Each change is an
   `autonomy.changed` row in the audit record (`{ scope, key, from, to }`), in the change's
-  transaction. **Chat and the MCP server honour a UNIT's limit** (`tools/surface-limits.ts`, in
-  `toolsFor('chat' | 'mcp')`; an agent's own limit has no agent to apply to there). Neither can
+  transaction. **Chat and the MCP server honour a UNIT's limit**
+  (`packages/kit-ai/src/tool-loop/internal/surface-limits.ts`, in `toolsFor('chat' | 'mcp')`, and
+  in a unit's own chat turn, kit-sdk's `streamChat`, over the tools it hands in; an agent's own
+  limit has no agent to apply to there). Neither can
   ask a person — chat has no host to park a turn on, an MCP call is one stateless request from a
   client acting as the person — so under `approve` or `suggest` every tool of that unit with a
   handler that writes or may egress is still listed but REFUSED at call time, its handler never
@@ -2726,8 +2728,9 @@ judged at all (no `maxAutonomy` refusal); an agent's own tools are invisible to 
 inventory, whose agent tier is the tier of what it is OFFERED (`ctx.tools`), so an agent that
 offers the model nothing still shows that tier and one that adds its own write tools shows less;
 a public function's callers are the units whose source imports it (an import that is never called
-still counts; a namespace import counts as calling every function); a tenant's limit does not
-reach chat, a model-free agent or a loop not handed `ctx.journal`; the tier and trifecta a run was
+still counts; a namespace import counts as calling every function); on chat and MCP only a
+UNIT's limit applies (an agent's own limit has no agent to apply to there), and no limit reaches
+a model-free agent or a loop not handed `ctx.journal`; the tier and trifecta a run was
 admitted with are logged, not stored; and a gated builder whose tools are
 not `defineTool({ … })` calls is seen only as far as the stub context gets it (none returned is
 `egress-unverifiable`; some returned hides the rest); `enqueueRun`
@@ -3847,7 +3850,9 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
   the namespace: `feature` is `<id>`, `<id>:…` or `<id>.…`, and `emit(name, value)` — on the tool
   context and in `onFinish(result, { emit })` — sends a CUSTOM event only when it is `<id>.…`
   (never `kit.`); any other name ends the run with `RUN_ERROR` `invalid_custom_event`. Tools are
-  the plugin's own, built inside the stream on its database client; gated tools are withheld.
+  the plugin's own, built inside the stream on its database client; gated tools are withheld, the
+  organisation's limit on the unit refuses its write and egress tools (`autonomy_limited`), and a
+  set holding the trifecta refuses its unanswered egress tools (`trifecta_refused`), as in chat.
   Budgets are chat's: `AGENT_MAX_OUTPUT_TOKENS`, `maxTurns` clamped to `CHAT_MAX_TOOL_TURNS`,
   history trimmed to `CHAT_HISTORY_MAX_CHARS` (`kit.notice history_truncated`), not counted against
   `AGENT_TENANT_DAILY_COST_USD` nor the kit chat's caps: the row is the unit's (`ai_usage.domain`),

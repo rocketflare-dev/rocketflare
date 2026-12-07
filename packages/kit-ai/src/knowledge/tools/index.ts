@@ -25,12 +25,12 @@ import type { Tool, ToolSurface } from '../../tool-loop/agent-loop'
 import type { AgentToolContext, ToolSourceUnit } from '../../tool-loop/internal/context'
 import { refuseUnansweredEgress } from '../../tool-loop/internal/egress-required'
 import { acts, refuseChatTrifecta } from '../../tool-loop/internal/governance'
-import { hasApprovalGate, offeredOn } from '../../tool-loop/internal/surfaces'
 import {
   guardMcpEgress,
   limitSurfaceTools,
   unitAutonomyLimits,
-} from '../../tool-loop/surface-limits'
+} from '../../tool-loop/internal/surface-limits'
+import { hasApprovalGate, offeredOn } from '../../tool-loop/internal/surfaces'
 import { getDocumentTool } from './get-document'
 import { listDocumentsTool } from './list-documents'
 import { lookupFactsTool } from './lookup-facts'
@@ -210,7 +210,7 @@ export async function toolsFor(surface: ToolSurface, ctx: AgentToolContext): Pro
   const offered = (await buildAgentTools(ctx)).filter(tool => offeredOn(tool, surface))
   // An agent run applies the organisation's autonomy limits in its own loop (`tightenTools`,
   // `admitAgentTools`). Chat and MCP have no agent and nobody to ask: a unit's limit makes its
-  // write and egress tools refuse there instead (`../../tool-loop/surface-limits.ts`).
+  // write and egress tools refuse there instead (`../../tool-loop/internal/surface-limits.ts`).
   const tools =
     surface === 'agents' || !offered.some(mayBeLimited)
       ? offered

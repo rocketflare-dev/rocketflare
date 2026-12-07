@@ -22,11 +22,11 @@ import { lowerAutonomy, type MaxAutonomy } from '@rocketflare/kit-contracts/ai/g
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import { ForbiddenError } from '@rocketflare/kit-core/http/errors'
 import { and, eq } from 'drizzle-orm'
-import type { AiInferenceDatabase } from '../models/internal/database'
-import { autonomyLimits } from '../schema'
-import type { Tool } from './agent-loop'
-import { judgeEgressCall } from './internal/egress-guard'
-import { acts } from './internal/governance'
+import type { AiInferenceDatabase } from '../../models/internal/database'
+import { autonomyLimits } from '../../schema'
+import type { Tool } from '../agent-loop'
+import { judgeEgressCall } from './egress-guard'
+import { acts } from './governance'
 
 /** The surfaces a unit's limit is applied to here (an agent run applies its own). */
 export type LimitedSurface = 'chat' | 'mcp'
