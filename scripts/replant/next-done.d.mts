@@ -22,6 +22,8 @@ export function kitTestCopies(
   items: readonly Item[],
   report?: { files?: readonly { path: string; class: string }[] } | null
 ): (path: string) => boolean
+/** The folders of a decision's "files" wider than the item's own folders or a package's. */
+export function wideFolders(item: Item, files?: readonly string[]): string[]
 /** Why closing `item` is refused, or null. */
 export function closeProblem(
   item: Item,

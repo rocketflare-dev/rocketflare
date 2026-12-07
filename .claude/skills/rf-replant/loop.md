@@ -29,7 +29,7 @@ Every item ends with `done` (one) or `done --batch` (many, a commit each), or is
    `"files"` names a changed file outside the item's own paths, and any decision may give it: a
    seam or a move, an edit whose test is elsewhere, a `plugin-check` fix in a file it does not
    list, a scaffold edit whose change landed in a kit package. A declared file counts as the
-   item's own, so a decision whose change is only there closes. A path ending in `/` covers the files under it. Without it, a file no decision's item
+   item's own, so a decision whose change is only there closes. A path ending in `/` covers the files under it, when it is inside the item's own paths or a package's (`packages/<name>/`); a wider folder is refused. Without it, a file no decision's item
    names refuses the batch. A `"nothing": true` decision never claims a file another decision
    changed. Keep a batch to one kind of item: each decision is its own commit either way.
 

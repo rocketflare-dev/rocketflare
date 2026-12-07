@@ -1079,6 +1079,24 @@ describe('a plugin check that fails on the typecheck', () => {
     // A plugin check's fix in a file outside its package: named in its "files", no rung needed.
     const b = assignFiles([d('check', ['apps/web/src/kit.ts'])], items, ['apps/web/src/kit.ts'])
     expect(b.problems).toEqual([])
+    // A folder wider than the item's own or a package's claims nothing, and the close is refused.
+    const wide = assignFiles([d('edit', ['apps/'])], items, ['apps/web/src/orders/routes.ts'])
+    expect(wide.problems[0]).toContain('belongs to no decision')
+    const guidance = {
+      id: 'guidance-1',
+      kind: 'guidance-own-text',
+      paths: ['CLAUDE.md'],
+      state: 'doing',
+    } as Item
+    const facts = { changed: ['apps/web/src/orders/routes.ts'], nothing: false }
+    expect(closeProblem(guidance, { ...facts, files: ['apps/'] })).toContain('a folder outside')
+    expect(closeProblem(guidance, { ...facts, files: ['apps/web/src/orders/'] })).toContain(
+      'a folder outside'
+    )
+    expect(
+      closeProblem(guidance, { ...facts, files: ['apps/web/src/orders/routes.ts'] })
+    ).toBeNull()
+    expect(closeProblem(items[0], { ...facts, files: [`${PKG}/src/`] })).toBeNull()
   })
 
   it("routes an error in a dependency's file to the dependency, and re-derives the importer once it closes", () => {

@@ -462,6 +462,19 @@ export function kitTestCopies(items, report = null) {
 }
 
 /**
+ * The folders of a decision's `"files"` that claim too much: a folder must be inside one of the
+ * item's own folder paths, or name a package (`packages/<name>/`, or a folder in one). Anything
+ * wider (`apps/`) would count any change under it as the item's own, and claim every file no
+ * other decision names: name the files instead.
+ */
+export function wideFolders(item, files = []) {
+  const dirs = [...ownPaths(item)].filter(p => p.endsWith('/'))
+  return files.filter(
+    f => f.endsWith('/') && !/^packages\/[^/]+\//.test(f) && !dirs.some(d => f.startsWith(d))
+  )
+}
+
+/**
  * Why the close is refused, or null. `kitTestCopy`: whether a path is a copy of a kit test
  * (`kitTestCopies`), the only files an obsolete close may delete.
  */
@@ -474,6 +487,10 @@ export function closeProblem(
   }
   if (!nothing && changed.length === 0) {
     return 'nothing changed: make the change, or close it with --nothing and a --note saying why nothing was needed'
+  }
+  const wide = wideFolders(item, files)
+  if (wide.length) {
+    return `"files" names ${wide.join(', ')}, a folder outside this item's paths: name the files the change landed in (a folder only inside the item's own, or a package's: packages/<name>/)`
   }
   const sealed = item.kind === 'edit-sealed' || item.kind === 'edit-gone'
   if (sealed && !rung) return `an edit to sealed code names its rung: --rung <${RUNGS.join('|')}>`
@@ -862,7 +879,12 @@ export function readDecisions(text) {
 export function assignFiles(decisions, items, changed) {
   const byId = new Map(items.map(i => [i.id, i]))
   const claims = decisions.map(d => {
-    const own = new Set(d.files)
+    // A folder in "files" wider than the item's (`wideFolders`, refused by `closeProblem`)
+    // claims nothing.
+    const files = d.files ?? []
+    const first = byId.get(d.id)
+    const wide = new Set(first ? wideFolders(first, files) : files.filter(f => f.endsWith('/')))
+    const own = new Set(files.filter(f => !wide.has(f)))
     for (const id of [d.id, ...d.also]) {
       const item = byId.get(id)
       if (!item) continue
@@ -871,7 +893,7 @@ export function assignFiles(decisions, items, changed) {
     // A folder among the paths (`packages/plugin-<id>/`, a plugin check's) holds what is under it,
     // when no decision names the file itself.
     const dirs = [...own].filter(p => p.endsWith('/'))
-    return { d, named: new Set(d.files), own, dirs }
+    return { d, named: new Set(files), own, dirs }
   })
   const byDecision = new Map(decisions.map(d => [d.id, []]))
   const problems = []

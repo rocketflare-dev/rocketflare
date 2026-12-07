@@ -111,7 +111,7 @@ paths in its row, or `next --id <id>`) only when its row does not settle it. Wri
 to a file outside the worktree and run `done --batch`: each decision is checked as one `done`
 checks it, every changed file must belong to exactly one decision (its item's paths, or the
 paths it names in `"files"`, which any decision may give, a folder ending in `/` covering the files
-under it; two items sharing a file are one decision with `"also"`, and a `"nothing": true` decision
+under it when it is inside the item's own paths or a package's, `packages/<name>/`; two items sharing a file are one decision with `"also"`, and a `"nothing": true` decision
 claims no file another decision changed), Biome and the kit tests run once, and any failure commits nothing and names the
 items. Each decision is a commit of its own, as `done` makes it. Mechanical kinds (carry
 leftovers, imports, plugin edits to docs) go in large batches; judgement items one at a time or a
