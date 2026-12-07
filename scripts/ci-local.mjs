@@ -786,14 +786,13 @@ async function main() {
   )
 
   const { sha, dirty } = snapshot(logs)
-  const env = cleanEnv()
   // ci.yml's gate job, reused when the last full `pnpm gate` here passed on this very tree.
   const gateJob = chosen.jobs.find(j => j.key === FULL_SUITE_JOB)
   const gateMatch =
     gateJob && opts.reuse
       ? matchGateRecord(readGateRecord(ROOT), {
           tree: git(['rev-parse', `${sha}^{tree}`]),
-          conditions: gateConditions(env),
+          conditions: gateConditions(cleanEnv()),
         })
       : null
   const gateReuse = gateMatch?.match ? gateMatch : null
@@ -826,6 +825,8 @@ async function main() {
   if ('error' in lock) die(lock.error, 1)
   const { pg, started } = ensureTestServers()
   sweepDeadRuns(pg)
+  // After the lock: it sets RF_TEST_LOCK_TOKEN, which the jobs inherit so they pass through it.
+  const env = cleanEnv()
   const run = {
     sha,
     base,
