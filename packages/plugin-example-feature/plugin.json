@@ -2,7 +2,7 @@
   "format": 1,
   "id": "example-feature",
   "label": "Example feature",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "package": "@rocketflare/plugin-example-feature",
   "repo": "https://github.com/rocketflare-dev/rocketflare.git",
   "kit": ">=1.0.0 <2",

@@ -7,6 +7,11 @@ copy of the kit forward without recreating anything its owner deleted.
 If you are running a copy: `pnpm kit:upgrade` tells you which of these you are missing. The 0.x
 notes are on the [`0.52` branch](https://github.com/rocketflare-dev/rocketflare/tree/0.52/docs/upgrades).
 
+## 1.0.1 — 2026-12-07
+
+The kit's `.gitignore` re-includes `.claude/`, and five git-fixture test files no longer read the developer's global git config, so a global gitignore that excludes `.claude` neither hides new files there nor fails those tests.
+[Porting note](docs/upgrades/1.0.1.md).
+
 ## 1.0.0 — 2026-12-07
 
 **An app on kit 0.x does not port 1.0.0: it replants.** `pnpm kit:upgrade` refuses to cross to 1.0.0, and these notes are not steps for it: the app moves onto a fresh 1.0.0 tree in its own repository, carrying its own code, migrations and settings over, with `/rf-replant`, run from a checkout of the kit's repository at 1.0.0; the guide is docs/REPLANT.md there. Until it replants it stays on the 0.x line and takes its fixes as before (`pnpm kit:upgrade --to <the newest 0.x release>`).
