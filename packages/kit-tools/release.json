@@ -1654,7 +1654,7 @@
     "kit-ui": {
       "name": "@rocketflare/kit-ui",
       "version": "0.52.3",
-      "digest": "b6bf450324bd90c9005b5ae852bd7bbd577dde117725c353dfece1a2f84f088e",
+      "digest": "5403377e771b248d8e2c3307c4cff808c78dafb8d6d9f8b813bc5d2bb254d5ad",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@heroicons/react": "2.2.0",
@@ -1843,7 +1843,7 @@
         "src/hooks/useRoleLabel.ts": "f61cb9b231a5664279b2a0b433ff89eb81f39dffb90cfa36b1167c3494518409",
         "src/hooks/useRunStream.ts": "0abe1c6726149e6855bf51d4fc060e84fd1c5a8297f424c88ee5224dbd01cf36",
         "src/hooks/useShareableGroups.ts": "c830fa03a63583dd969bc13071105c41b85801453e7ceab77eb6a8de574f9b37",
-        "src/hooks/useSignIn.ts": "ae61c1661ec1b2fa0e9f57a216a92f0d469ca68968caaee2d90efe8623501276",
+        "src/hooks/useSignIn.ts": "2895f9e7d2bbde8100964a30bf4b286d5f6a3d140f4f7b8cf85880a9ea49578e",
         "src/hooks/useTenant.ts": "8278499912b1454a511b0136d72084badff5944e06e75dd046f196da453e59c2",
         "src/hooks/useUnitHref.ts": "4e916fd3fd11c506e447af051b33f46cb17c1aaf9ff89a8c8d873d8a684ecd02",
         "src/hooks/useUnitInventory.ts": "aa8925a62a2af6fb99f7101b2e167741a0e8abb2939452f3809ba731eb0c3164",

@@ -19,7 +19,7 @@
  * directly under the message, its email field prefilled from `?email=` (only the "use single
  * sign-on" email carries that, and it goes to the address itself). The label shown is the one
  * `/auth/methods` gives, never text from the URL. Dev login answering 403 `sso_required` lands on
- * the same screen.
+ * the same screen, and one answering 403 `oidc_only` on `?error=oidc_only`.
  *
  * `?error=<plugin id>.<name>` (a plugin's own failure — its sign-in route redirecting here): the copy
  * is the method's `errors[code]` from `/auth/methods`, and `?email=` prefills THAT method's field,
