@@ -1,6 +1,6 @@
 ---
 name: rf-adapt
-description: Rename a fresh copy of the kit to your app (package scope, worker, database, CLI, themes, domain), then walk the rows that need a human
+description: Rename a fresh copy of the kit to your app (package scope, worker, database, CLI, themes, domain), then walk the rows that need a human. Use when someone asks to rename the kit, give a fresh copy its own name, or adapt it to their app.
 argument-hint: "<slug> [\"Display Name\"] [--domain example.com] [--colour #hex|hue]"
 ---
 
@@ -30,10 +30,9 @@ Expect: no output from `git status --short`, and a first commit like `Start from
 rename must be one reviewable diff. If the history is the kit's own (many commits, no "Start from"
 line), say so: they are renaming the kit itself, not a copy. Proceed only if they confirm.
 
-Also check for a running dev database: `docker ps --format '{{.Names}}' | grep -- -postgres`.
-If the kit's container is up, tell the user to run `pnpm dev:db:down` **now** — after the rename
-the compose file names a different container and this one can only be removed by hand
-(the rename's row (b) explains why).
+Also check for a dev database: `pnpm dev:db:status`. If this checkout has one, tell the user to
+run `pnpm dev:db:down` **now**: the rename changes the compose file's volume name, so the old
+volume is left behind and can only be removed by hand (the rename's row (b) explains how).
 
 ## 2. Dry run — show the table, ask before writing
 
@@ -48,12 +47,10 @@ are what they want — the display name and domain in particular — then ask: *
 
 Exit 2 is a usage problem (bad slug, missing value): show the message and fix the arguments.
 
-**Installed plugins are renamed too, and the table does not group them.** It is one row per FILE,
-so a plugin's files appear as ordinary rows under `apps/web/src/plugins/<id>/`,
-`packages/shared/src/plugins/<id>/` and `apps/cli/src/plugins/<id>/` — there is no "plugins"
-heading to look for. Say so when `pnpm plugin list` shows anything, and check one of those rows has
-a non-zero count: a plugin is written in the kit's vocabulary and this pass is what translates it
-(row (g) of `checklist.md`).
+**An installed plugin's scaffold is renamed too; its package is not.** The table is one row per
+FILE, so a plugin's scaffold appears as ordinary rows under `apps/web/src/plugins/<id>/`,
+`packages/shared/src/plugins/<id>/` and `apps/cli/src/plugins/<id>/`. Its package,
+`packages/plugin-<id>/`, is never translated (row (g) of `checklist.md`).
 
 ## 3. Apply
 
@@ -95,16 +92,17 @@ pnpm gate
 (Docker must be running). Expect every step green, including
 `tests/config/wrangler-parity.test.ts` (staging suffixes) and `tests/ui/contrast.test.ts` (if the
 colour changed). The kit's names stay in the kit packages and in imports of them
-(`@rocketflare/kit-*`, `@rocketflare/shared`); any other `@rocketflare/` left in `apps/` is a
-name the pass could not see:
-`grep -rn "@rocketflare/" apps --include=*.ts --include=*.tsx | grep -v "@rocketflare/kit-\|@rocketflare/shared"`
+(`@rocketflare/kit-*`, `@rocketflare/plugin-*`, `@rocketflare/shared`); any other
+`@rocketflare/` left in `apps/` is a name the pass could not see:
+`grep -rn "@rocketflare/" apps --include=*.ts --include=*.tsx | grep -v "@rocketflare/kit-\|@rocketflare/plugin-\|@rocketflare/shared"`
 should be empty.
 
 Never edit a file under `packages/kit-*` to finish the rename. To change kit behaviour later,
 `docs/CONCEPTS.md` §13.3: the public API or the scaffold first, an edit to the package file when
 neither carries it.
 
-Then `git diff --stat` and commit: `git commit -am "Rename to <slug>"`.
+Then `git diff --stat` and commit: `git add -A && git commit -m "Rename to <slug>"` (`-a` would
+leave the new `.rocketflare.lock.json` out).
 
 **The app's own guidance.** The root `CLAUDE.md` is the app's (it opens with `@KIT.md`, the kit's
 text, which `kit:upgrade` replaces while the app has not changed it). Under its `## This app` heading, write two or three lines:

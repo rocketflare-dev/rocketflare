@@ -50,7 +50,7 @@ example-feature.note.created` lists it as bindable too.
 `pnpm cli example-feature ping` calls `POST /api/example-feature/ping`, which ENQUEUES
 `example-feature.ping` and answers 202 with the job id. The proof is in the `pnpm dev` output: a log
 line `example-feature.ping: pong` with the tenant id. No line → the queue consumer is not running;
-check `pnpm dev` started wrangler cleanly.
+check the `pnpm dev` output.
 
 ## 4. The public mount — a signed link with no session
 

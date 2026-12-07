@@ -204,8 +204,11 @@ seeded tenants only: it holds the input and the model turns). Then choose `onVer
 
 ## Tests
 
-`apps/web/tests/api/agent-run-workflow.test.ts`, `agent-run-engine.test.ts`,
-`agent-run-runtime.test.ts`, `agent-durable-loop.test.ts`, `agent-decisions.test.ts`,
-`agent-children.test.ts`, `agent-versions.test.ts`, `agent-replay.test.ts`,
-`agent-run-no-provider.test.ts` and `agent-recordings.test.ts` under `apps/web/tests/api/`;
-`packages/kit-agents/tests/config/agent-recording.test.ts` and `agent-loop-journal.test.ts`.
+Under `packages/kit-agents/tests/api/`: `agent-run-engine.test.ts`, `agent-run-runtime.test.ts`,
+`agent-durable-loop.test.ts`, `agent-decisions.test.ts`, `agent-children.test.ts`,
+`agent-versions.test.ts` and `agent-run-no-provider.test.ts`. Under
+`packages/kit-agents/tests/config/`: `agent-recording.test.ts` and `agent-loop-journal.test.ts`. In
+an app they run only when asked:
+`TEST_KIT_PACKAGES=kit-agents pnpm test api packages/kit-agents/tests/api/agent-run-engine.test.ts`.
+The app's own, under `apps/web/tests/api/`: `agent-run-workflow.test.ts`, `agent-replay.test.ts`
+and `agent-recordings.test.ts`.

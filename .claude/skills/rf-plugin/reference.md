@@ -1,7 +1,7 @@
 # /rf-plugin — reference
 
 What `pnpm plugin` reads, what it refuses, and what each command proves. The design and its
-reasons are `docs/CONCEPTS.md` §16; the seam is `apps/web/src/plugins/CLAUDE.md`. This file is for
+reasons are `docs/CONCEPTS.md` §16; the seam is `apps/web/src/plugins/KIT.md`. This file is for
 looking things up mid-run.
 
 **Contents:** [What you want to do](#what-you-want-to-do) · [Exit codes](#exit-codes-pnpm-plugin---help-is-authoritative) ·
@@ -366,8 +366,8 @@ command a person runs.
 `plugin add` compares every declared dependency against the range the host's `package.json` already
 has, and against every other installed plugin's declared range. A difference is printed under
 **Dependency clashes** and becomes a **human** step, because `pnpm add` would overwrite the
-existing range without a word — and `package.json` is `manual` in `.rocketflare.json`, so no kit
-upgrade ever reconciles it for anyone afterwards. It warns rather than refusing: a clash is very
+existing range without a word — and the app's `package.json` is scaffold, so a kit upgrade never
+merges its dependency ranges. It warns rather than refusing: a clash is very
 often the intended change, and refusing would make an ordinary dependency upgrade impossible
 without editing somebody else's manifest.
 
@@ -410,16 +410,10 @@ refusals as `dependencyClashes`. Re-running at the same version writes nothing.
 ## Where an install is recorded
 
 A `kind: 'plugin'` **surface** carrying `source: { repo, subdir, version, commit }`, `installedAt`,
-`requires` and `history[]`, which `pnpm plugin upgrade` reads (`docs/CONCEPTS.md` §16). Two files:
-
-- **`.rocketflare.json`** — an app, committed, so the team and CI see it.
-- **`.rocketflare.local.json`** — the git-ignored **sidecar**, used with `--local` and always inside
-  the kit itself (`app === null`). A plugin wired into a kit checkout is an authoring convenience,
-  not part of what the kit ships; committing it would push wiring for files a copy does not have
-  into every copy made from that commit. `pnpm plugin list` marks a sidecar install `(local)`.
-
-Readers see the merged view and should not care which file a surface came from; only a writer
-chooses, and `readManifest()` (`packages/kit-tools/src/repository/internal/manifest.mjs`) is the one kit-vs-app predicate.
+`requires` and `history[]`, which `pnpm plugin upgrade` reads (`docs/CONCEPTS.md` §16), recorded
+in `.rocketflare.json`, committed, so the team and CI see it. A plugin package is always recorded
+there (`--local` is refused for one). The reader is `readManifest()`
+(`packages/kit-tools/src/repository/internal/manifest.mjs`).
 
 ## `defaultPlugins`
 
@@ -451,7 +445,7 @@ public mount outside the plugin's own `/api/hooks/<id>` and any authed mount und
 
 ## Identity and SSO
 
-The contract is in `apps/web/src/plugins/CLAUDE.md` (never write a session; prove the tenant first;
+The contract is in `apps/web/src/plugins/KIT.md` (never write a session; prove the tenant first;
 `linkByEmail` only for a proved domain). The semantics, from `packages/kit-sdk/src/identity.ts`:
 
 - **`identityFor(c, '<id>').signIn({ subject, email, emailVerified, name, tenantId?, role? })`**,

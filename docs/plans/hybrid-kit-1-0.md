@@ -1453,7 +1453,7 @@ plugin out of an app for reuse is *export*.
 
 ## 22. Progress
 
-Updated 2026-12-06. This section is the handover: read "Where the work is" and
+Updated 2026-12-07. This section is the handover: read "Where the work is" and
 `hybrid-kit-1-0-finish.md` (what is left, in order) first when picking the work up. The dated
 entries further down are the record of how each slice was built; where an older paragraph and
 these disagree, these are right.
@@ -1495,12 +1495,15 @@ The decisions, the tracks that built them and the state are in `hybrid-kit-1-0-f
 - **On `main`:** Track A (the de-seal: the merge upgrade, verify that reports, the guard that
   steers, package tests opt-in, the ownership ladder deleted, and the A6 attacking review with
   its fixes), Track B (every published plugin converted to a package: plugins #58, commercial
-  #46 and #47), and Track C's C8 (#346), C1 with C9 (#348), C10 (#352) and C2 (#353).
-- **Local, not pushed:** C3 (`pnpm kit:regen`), C4 (the replant on the new model), C5 (this
-  docs sweep) and C6 (the freeze sheet), stacked on `kit/track-c`.
+  #46 and #47), and all of Track C but C7: C8 (#346), C1 with C9 (#348), C10 (#352), C2 (#353),
+  and C3 to C6 (#355, main 3de671073). Every plugin was re-proved green on that main on
+  2026-12-07.
+- **In flight:** focused CI (`kit/ci-focus`: a full gate's pass recorded by tree, reused by
+  `ci:local`), and the guidance cut (`docs/guidance-1-0`, off it: guidance keeps only what the
+  code cannot say).
 - **Left before the tag:** C7, the pilot re-cut on the new model; the end-to-end proof (a renamed
   scratch copy with one edited package file and one edited page, upgraded across a real release);
-  every plugin re-proved on `main`; then the owner tags 1.0.0 and releases the plugin majors.
+  then the owner tags 1.0.0 and releases the plugin majors.
 - **The routine after a merge**, in order: `pnpm install --frozen-lockfile`; `pnpm kit:regen`
   (one pass: the tree and `exports`, the ledger, the plugin API doc, the reference plugin's
   `uses`, the release manifest last); then `pnpm kit:regen --check`, `pnpm kit:ledger
@@ -1531,7 +1534,7 @@ The decisions, the tracks that built them and the state are in `hybrid-kit-1-0-f
 | B4, tooling | `node scripts/replant.mjs` (check, inventory, plant, carry, rewrite, guidance, tests, plugins, next, done, finish, status, refresh, and the database's carry-migrations, db-check, parity), the `rf-replant` skill, `docs/REPLANT.md`, the database runbook | Built, and moved to the new model (C4) |
 | Track A | The de-seal: the merge upgrade and `held`, verify that reports, the guard that steers, package tests opt-in, the ladder deleted; attack-reviewed (A6) | Built (#336 and fixes) |
 | Track B | Every published plugin a package on kit-sdk with a `kit` range; `sites` compiles and its tests load | Built (plugins #58, #59; commercial #46 to #50) |
-| Track C | C1 + C9 one plugin shape, the assembly cycle gone; C2 the public surface cut; C8 the second review's fixes; C10 one dev process; C3 `kit:regen`; C4 replant; C5 docs; C6 freeze sheet | C1, C2, C8, C9, C10 merged; C3 to C6 local |
+| Track C | C1 + C9 one plugin shape, the assembly cycle gone; C2 the public surface cut; C8 the second review's fixes; C10 one dev process; C3 `kit:regen`; C4 replant; C5 docs; C6 freeze sheet | All merged but C7 (C3 to C6: #355) |
 
 ### Known gaps, none blocking
 

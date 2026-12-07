@@ -23,8 +23,7 @@ Keep the classes out of `apps/web/src/api/index.ts`: that lets tests drive `app.
 The server code is in the kit packages; each has a `README.md` (loaded with its files) and area
 guides beside the code they describe.
 
-- a middleware, the mount order, a body/CSP rule → `packages/kit-core/src/http/middleware/README.md`;
-  a route file or an endpoint's codes → `apps/web/src/api/routes/CLAUDE.md`
+- a middleware, the mount order, a body/CSP rule → `packages/kit-core/src/http/middleware/README.md`
 - a service, the organisation, realtime, feature flags → `packages/kit-core/README.md`; roles,
   abilities, row visibility → `packages/kit-core/src/permissions/README.md`; a job type, the
   consumer or cron → `packages/kit-core/src/jobs/README.md`; tables and queries →
@@ -35,7 +34,7 @@ guides beside the code they describe.
   `packages/kit-agents/src/runtime/README.md`, `packages/kit-agents/src/runs/README.md`; the
   Workflow class → `packages/kit-platform-cloudflare/README.md`
 - knowledge facts, entity types, `/api/knowledge` → `packages/kit-ai/src/knowledge/facts/README.md`
-- anything a plugin contributes, or the analytics plugin → `apps/web/src/plugins/CLAUDE.md`
+- anything a plugin contributes, or the analytics plugin → `apps/web/src/plugins/KIT.md`
 - the MCP server, its OAuth endpoints, connections → `packages/kit-mcp/README.md`; writing a tool
   for chat, agents or MCP → `.claude/rules/kit/tools.md`
 
@@ -61,15 +60,16 @@ guides beside the code they describe.
 7. `databaseMiddleware(open)` — one client per request from `kit.database`, closed in `waitUntil`
    after everything the request deferred has settled
 8. `tracerMiddleware` on `/api/*` and `/mcp` — the request's span recorder, flushed after the handler
-9. Mounts, in order: `/api/health|ready` → `/auth` → `/api/identity` (signed events, no session) →
-   `/api/invite` → `/mcp` (no `authMiddleware`: an OAuth access token is its only credential,
-   resolved by the router; `packages/kit-mcp/src/mcp-router.ts`) → `/oauth` and `/.well-known` (the authorization server:
-   no `authMiddleware`, each step resolves what it needs — the cookie at authorize/consent, the
-   form at token/revoke; `packages/kit-mcp/src/oauth-router.ts`) → `/api/admin/*` behind `globalAdminMiddleware` → `/ws` (no `authMiddleware`; the
-   route resolves the cookie) → plugin `publicMounts` under `/api/hooks/<id>` (no auth, per-IP rate
-   limit) → the mount table, each entry with `authMiddleware` → **plugin authed mounts, last** (Hono
-   matches in registration order, so a plugin can never shadow a kit prefix). A plugin claiming
-   `/mcp`, `/oauth` or `/.well-known/oauth-*` stops the app at load (`assertNoReservedPluginPaths`)
+9. Mounts, in registration order (`apps/web/src/api/index.ts`). **Without `authMiddleware`**, each
+   proving the caller its own way: `/api/health|ready`; `/auth`; `/api/identity` (the signed
+   identity events, `IDENTITY_WEBHOOK_SECRET`); `/api/invite` (the accept needs a cookie); the
+   local upload URL; `/mcp`, `/oauth` and `/.well-known` (OAuth only, `packages/kit-mcp/`);
+   `/api/admin/*` (`globalAdminMiddleware`); `/ws` (resolves the cookie: a browser cannot set
+   headers on an upgrade); plugin `publicMounts` under `/api/hooks/<id>` (per-IP rate limit, the
+   handler proves the caller before it touches a row). **Every other entry gets `authMiddleware`**:
+   the mount table, then plugin authed mounts, last (Hono matches in registration order, so a
+   plugin can never shadow a kit prefix). A plugin claiming `/mcp`, `/oauth` or
+   `/.well-known/oauth-*` stops the app at load (`assertNoReservedPluginPaths`)
 10. `app.all('*')` ASSETS catch-all, with a JSON 404 for `/api|/auth|/ws|/mcp|/oauth`, the three OAuth discovery documents and every `API_PREFIXES`
     entry (an unauthenticated `/cubejs-api/*` is a 401 envelope, never `index.html`)
 
@@ -82,22 +82,38 @@ router is a `['/api/x', xRouter]` entry in the mount table — never auth inside
 - **A security check never lives in a route**: routes are scaffold an app may rewrite. The sign-in flows are `packages/kit-core/src/identity/sign-in/` (`oauth-sign-in`, `magic-link-sign-in`, `cli-login`, `dev-login`, and `identity/sessions/session-actions`): a route reads the request, hands the flow narrow arguments (`{ db, config,
   logger, sso }`, `cookieJar(c)`, the headers, `() => resolveCookieAuth(c)`) and applies the
   `AuthRedirect` it answers. Nothing outside `apps/web/src/api/routes/` imports from a route file, tests included
+- **A sign-in path asks the SSO policy before it admits anyone.** The route binds `sso` and hands it
+  to the flow, which checks every address the sign-in involves (`ssoAllows`,
+  `packages/kit-core/src/identity/sign-in/sso-policy.ts`). A new sign-in path that skips it breaks
+  every tenant's SSO requirement
 - Validate with `validate('json'|'query'|'param', schema)` (`packages/kit-core/src/http/validate.ts`) over a schema from the contracts (`@rocketflare/kit-contracts`, or the app's `packages/shared/src/`); never `zValidator` directly; a bad input is the
   shared 400 `validation_failed`, its `error` naming the failing fields (`Invalid json: name: …`)
   and `details` the zod issues
-- `const { db, tenantId, user, cfg, logger, defer, realtime, tracer } = withAuthAndDb(c)`
-  (`packages/kit-core/src/http/route-helpers.ts`) is the
-  **only** way to read auth in a route (`withAuth(c)` is the tenant-free variant). Never
-  `c.get('auth'|'session'|'db'|'tracer')` by hand. A capability a service needs is passed from the
-  route as an argument: the queue as `jobs: platformOf(c).jobs` (`packages/kit-core/src/http/middleware/platform.ts`; `null`
-  without `JOBS_QUEUE`, so the service's `enqueueJob` throws `JobsQueueNotConfiguredError`); the
-  bindings not on the platform yet (`FILES`, `AI`, `AGENT_RUN_WORKFLOW`) from `c.env`
-- Authorise with `guardPermission(c, action, subject)` (`packages/kit-core/src/http/middleware/internal/permissions.ts`; `can(c, …)` to
-  branch) — or, better, not in the route at all: **a service a route calls asserts its own CASL
-  action from the `ability` it is passed (`assertCan(auth.ability, action, subject)`, `packages/kit-core/src/permissions/internal/assert-can.ts`, the same 403), and the route passes `auth` and guards nothing**, so a
-  rewritten route cannot drop the check. Such a service takes a raw path id and checks it with
-  `requireUuid` AFTER the ability, keeping the 403-before-404 order (the app's `apps/web/src/api/routes/agents.ts`, `ai-documents.ts`, `ai-config.ts`, `files.ts`, `groups.ts`, `domain-grants.ts`, `keys.ts`, `members.ts`, `invitations.ts`, `tenant.ts` and `admin.ts` are the models; the admin services assert the global-admin flag themselves, `assertGlobalAdmin`; an effect from a HIGHER layer, the agents audit writer, is passed in like `defer`). Owner-only actions use `guardOwner(c)` / `isOwnerLevel(auth)` — an explicit
-  `role === 'owner'`, never `manage Tenant`
+- **A domain's or a plugin's route reads everything through `requestCtx(c)`**
+  (`@rocketflare/kit-sdk/http`): the auth, `db`, `guard`, `uuid`, `defer`, `enqueue`, `nudge`,
+  `emit` and the typed errors. Never `c.get('auth'|'session'|'db'|'tracer')` by hand:
+
+  ```ts
+  router.post('/things', validate('json', createThingSchema), async c => {
+    const ctx = requestCtx(c)
+    ctx.guard('create', THING_SUBJECT)
+    const row = await createThing(ctx.db, ctx.tenantId, ctx.valid<CreateThing>('json'))
+    ctx.defer(() => recordActivityAs(ctx.db, { tenantId: ctx.tenantId, userId: ctx.userId, type: 'thing.created', subjectType: THING_SUBJECT, subjectId: row.id }, ctx.actor))
+    ctx.nudge(THING_ENTITY, row.id)
+    return c.json(row, 201)
+  })
+  ```
+
+  The kit's own routes (`apps/web/src/api/routes/`) use the kit-internal form, `withAuthAndDb(c)`
+  and `guardPermission(c, …)`. Either way a capability a service needs is passed from the route
+  as an argument (the queue as `platformOf(c).jobs`, `null` without `JOBS_QUEUE`, so `enqueueJob`
+  throws `JobsQueueNotConfiguredError`), never read inside the service
+- **Better: authorise in the service, not the route.** A service a route calls asserts its own
+  CASL action from the `ability` it is passed (`assertCan`, the same 403), and the route passes
+  `auth` and guards nothing, so a rewritten route cannot drop the check. Such a service takes a
+  raw path id and checks it with `requireUuid` AFTER the ability, keeping the 403-before-404 order
+  (`apps/web/src/api/routes/agents.ts` is the model). Owner-only actions are an explicit
+  `role === 'owner'` (`guardOwner(c)` / `isOwnerLevel(auth)`), never `manage Tenant`
 - Throw typed errors from `packages/kit-core/src/http/errors.ts`; never `c.json({ error }, 4xx)` by hand. The
   envelope is `{ error, statusCode, code?, details? }`, owned by `packages/kit-core/src/http/middleware/error-handler.ts`
 - Lists: `paginationQuerySchema` → `{ items, pagination: { page, pageSize, total, totalPages } }`

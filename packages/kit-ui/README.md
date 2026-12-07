@@ -132,7 +132,7 @@ sign-in page's). kit-ui reads no `import.meta.env`: the app passes `dev={import.
 - `runAguiStream.ts`: the run read-stream, the one GET (so a third-party client can point a bare
   `EventSource` at it), resuming with `?afterSeq=`, which beats an inbound `Last-Event-ID` when
   both arrive. A close with no terminal event means reconnect; reconnection lives in
-  `hooks/useRunStream.ts`, not here (the app's `apps/web/src/ui/pages/agents/KIT.md`).
+  `hooks/useRunStream.ts`, not here.
 
 **Navigation (`navigation/`).** `navigation.ts`: `NavigationBridge`, `navigateTo`, `hardNavigate`
 (a full-page load: OAuth, dev login, logout), `loginUrl`, `safeReturnUrl`. `kit-nav.ts`: `KIT_NAV`
@@ -258,10 +258,8 @@ projects (`api`, `ui`, `config`): the app is their host. A test reaches its own 
 relative path (its private modules included), another kit package by name (a public or
 `internal/` entry, never a relative path out), the test kit by `@rocketflare/kit-testkit/…`, and
 the app's shell by `@/…`. `devDependencies` names the kit packages the tests import beyond the
-package's own dependencies. In the kit repository,
-`apps/web/tests/kit-only/kit-package-manifests.test.ts` holds that list and
-`apps/web/tests/kit-only/test-imports.test.ts` the import rule. The API tests need the test
-database (`pnpm test` starts it).
+package's own dependencies. In the kit repository, kit-only
+tests hold that list and the import rule. The API tests need the test database (`pnpm test` starts it).
 
 `tests/ui/` (components, hooks and clients in a browser-like environment, the route
 and hook pins with their helpers in `tests/ui/helpers/`) and `tests/config/`. The app's

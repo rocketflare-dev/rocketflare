@@ -143,10 +143,8 @@ projects (`api`, `ui`, `config`): the app is their host. A test reaches its own 
 relative path (its private modules included), another kit package by name (a public or
 `internal/` entry, never a relative path out), the test kit by `@rocketflare/kit-testkit/…`, and
 the app's shell by `@/…`. `devDependencies` names the kit packages the tests import beyond the
-package's own dependencies. In the kit repository,
-`apps/web/tests/kit-only/kit-package-manifests.test.ts` holds that list and
-`apps/web/tests/kit-only/test-imports.test.ts` the import rule. The API tests need the test
-database (`pnpm test` starts it).
+package's own dependencies. In the kit repository, kit-only
+tests hold that list and the import rule. The API tests need the test database (`pnpm test` starts it).
 
 `tests/api/` (the contexts end to end), `tests/config/` (the seam's shape) and
 `tests/ui/`. The app's plugin guard (`apps/web/tests/config/plugins.test.ts`) stays in the

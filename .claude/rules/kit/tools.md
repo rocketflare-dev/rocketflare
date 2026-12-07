@@ -13,7 +13,7 @@ paths:
 
 One `Tool` serves three surfaces: chat, agent runs and the MCP server. An MCP client is a model
 outside the app, acting as one person, so write every tool for it. In a plugin, `ServerPlugin.tools`
-(`apps/web/src/plugins/CLAUDE.md`, `tools(ctx)`). In the app, a domain's `tools(ctx)`
+(`apps/web/src/plugins/KIT.md`, `tools(ctx)`). In the app, a domain's `tools(ctx)`
 (`defineDomain`; `example-hr` has one), never an edit to `buildAgentTools`. How the server lists
 and runs it: `docs/CONCEPTS.md` §19. Connecting a client and testing by hand: `/rf-mcp`.
 

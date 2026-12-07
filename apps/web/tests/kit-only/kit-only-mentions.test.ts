@@ -9,7 +9,9 @@
  *
  * The check: every markdown file a copy receives (not `kitOnly`, not a released
  * porting note — those are history, written for the kit's own release), counted for the names of
- * the kit-only root scripts and the kit-only `scripts/` paths. The counts that stand today are
+ * the kit-only root scripts, the kit-only `scripts/` paths, and every other `kitOnly` entry read
+ * from `.rocketflare.json` (a file by its path, a `dir/**` glob by its `dir/` prefix, a kit-only
+ * skill by its `/name`: `docs/plans/`, `CONTRIBUTING.md`, `/rf-replant`…). The counts that stand today are
  * ALLOWED below, each with the reason it is true in a copy too; a new mention, or one more in an
  * allowed file, fails, and so does a count that fell (lower the entry). Code and config files are
  * outside it: the tooling names what it strips (`stripKitOnlyWiring`), and `launch.kit.json`
@@ -42,25 +44,35 @@ const RELEASED_NOTE = /^docs\/upgrades\/(\d+\.\d+\.\d+\.md|rollups\/)/
  * is described, or the installer a copy was made by.
  */
 const ALLOWED: Record<string, Record<string, number>> = {
-  // The "in the kit repository only" porting-note paragraph.
-  'KIT.md': { 'kit:release': 1 },
+  // The "in the kit repository only" porting-note paragraph, and the Docs-in-sync non-negotiable.
+  'KIT.md': { 'docs/upgrades/unreleased/': 2, 'kit:release': 1 },
   // Where each kit test's home is recorded, marked "kit repository only" where it is named.
   '.claude/rules/kit/testing.md': { 'scripts/lib/test-homes.json': 1 },
   // Why `/rf-agent-docs` expects the scripts the rename removed (`kitOnlyScripts`) to be missing.
-  '.claude/skills/rf-agent-docs/SKILL.md': { 'kit:release': 1, 'test:kit-only': 1 },
-  // A plugin repository releases with the same script; the kit's check of `defaultPlugins`.
-  '.claude/skills/rf-plugin/SKILL.md': { 'scripts/release.mjs': 1 },
+  // And its "kit repository only" porting-note fragment for a guidance change.
+  '.claude/skills/rf-agent-docs/SKILL.md': {
+    'docs/upgrades/unreleased/': 1,
+    'kit:release': 1,
+    'test:kit-only': 1,
+  },
   '.claude/skills/rf-plugin/reference.md': { 'kit:release': 1 },
   // The kit's release index: the rename starts a copy's CHANGELOG.md empty.
-  'CHANGELOG.md': { 'kit:boundaries': 1 },
-  // The installer a new copy is made with, read before running it.
-  'README.md': { 'scripts/install.sh': 1 },
-  'docs/ADAPTING.md': { 'scripts/install.sh': 1 },
-  // "Kit repository only: `pnpm kit:release` does this step instead" in the release steps.
-  'SETUP.md': { 'kit:release': 1 },
+  'CHANGELOG.md': { 'apps/web/tests/kit-only/': 2, 'kit:boundaries': 1 },
+  // The installer a new copy is made with, read before running it, and the contributor documents
+  // it says a copy loses (README: contributing to the kit itself).
+  'README.md': { 'CODE_OF_CONDUCT.md': 2, 'CONTRIBUTING.md': 2, 'scripts/install.sh': 1 },
+  'docs/ADAPTING.md': { 'CODE_OF_CONDUCT.md': 1, 'CONTRIBUTING.md': 1, 'scripts/install.sh': 1 },
+  // "Kit repository only: `pnpm kit:release` does this step instead" in the release steps, which
+  // folds the porting-note fragments.
+  'SETUP.md': {
+    'docs/upgrades/unreleased.md': 1,
+    'docs/upgrades/unreleased/': 1,
+    'kit:release': 1,
+  },
   // §13 (releases and porting notes), §16 (plugin CI), the decision table and §18's release audit.
   // §13.8 names the 0.x refuser the kit keeps for 0.x copies, which they run from the kit's tag.
   'docs/CONCEPTS.md': {
+    'docs/upgrades/unreleased/': 1,
     'kit:release': 6,
     'scripts/plugin-matrix.mjs': 1,
     'scripts/release.mjs': 1,
@@ -90,6 +102,25 @@ function kitOnlyScripts(): string[] {
   return [...names]
 }
 
+/**
+ * The `kitOnly` entries outside `scripts/` (whose tracked files are matched one by one), as the
+ * literal a document would name: a file's path, a `dir/**` glob's `dir/`, and a skill folder's
+ * `/name` (how a skill is invoked). A glob with any other wildcard has no literal and is skipped.
+ */
+function kitOnlyLiterals(): string[] {
+  const out = new Set<string>()
+  for (const g of globs) {
+    // `.github/`: the kit's CI, which docs name as such and a plugin repository calls by its
+    // remote path (`rocketflare-dev/rocketflare/.github/workflows/plugin-ci.yml@main`).
+    if (g.startsWith('scripts/') || g.startsWith('.github/')) continue
+    const skill = g.match(/^\.claude\/skills\/([\w-]+)\/\*\*$/)
+    if (skill) out.add(`/${skill[1]}`)
+    else if (g.endsWith('/**') && !g.slice(0, -3).includes('*')) out.add(g.slice(0, -2))
+    else if (!g.includes('*')) out.add(g)
+  }
+  return [...out]
+}
+
 /** A file under an installed plugin's directory (`…/plugins/<id>/…`), in any of its trees. */
 function ofAddedPlugin(rel: string): boolean {
   const parts = rel.split('/')
@@ -104,6 +135,11 @@ function mentions(): Record<string, Record<string, number>> {
   const byName = [
     ...scripts.map(s => ({ name: s, re: new RegExp(`(?<![\\w:-])${literal(s)}(?![\\w:-])`) })),
     ...paths.map(p => ({ name: p, re: new RegExp(`${literal(p)}(?![\\w.-])`) })),
+    ...kitOnlyLiterals().map(p => ({
+      name: p,
+      // A sentence's full stop may follow the name; a longer name (`.md.bak`, `-x`) may not.
+      re: new RegExp(`(?<![\\w.-])${literal(p)}${p.endsWith('/') ? '' : '(?![\\w-]|\\.\\w)'}`),
+    })),
   ]
   const found: Record<string, Record<string, number>> = {}
   for (const rel of tracked) {
@@ -128,6 +164,15 @@ function mentions(): Record<string, Record<string, number>> {
 describe('kit-only names in the docs a copy receives', () => {
   it('finds the kit-only scripts and paths to look for', () => {
     expect(kitOnlyScripts()).toEqual(expect.arrayContaining(['kit:release', 'kit:boundaries']))
+    expect(kitOnlyLiterals()).toEqual(
+      expect.arrayContaining([
+        'apps/web/tests/kit-only/',
+        'docs/plans/',
+        'docs/REPLANT.md',
+        'CONTRIBUTING.md',
+        '/rf-replant',
+      ])
+    )
   })
 
   it('are exactly the allowed ones — move new kit-only text to CONTRIBUTING.md', () => {

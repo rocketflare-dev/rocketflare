@@ -146,7 +146,7 @@ the app keeps asserts over what the app composes, never over a list of what the 
   without it (route conformance's `answer` rates an agent run when chat is absent; its
   `restrictTo` answers `false` when nothing a group controls is composed).
 - A pin of the kit's own makeup (a tool's name, the platform-read tables, a prompt key) belongs in
-  the kit repository's own tests (`apps/web/tests/kit-only/`), never in a test a copy runs.
+  the kit repository's own tests, never in a test a copy runs.
 
 **What an app's test drives the kit's engines with.** Each is a fixture, so an app's test never
 imports a kit-internal module (the kit-only `test-imports` check holds it to that):
@@ -198,10 +198,8 @@ projects (`api`, `ui`, `config`): the app is their host. A test reaches its own 
 relative path (its private modules included), another kit package by name (a public or
 `internal/` entry, never a relative path out), the test kit by `@rocketflare/kit-testkit/…`, and
 the app's shell by `@/…`. `devDependencies` names the kit packages the tests import beyond the
-package's own dependencies. In the kit repository,
-`apps/web/tests/kit-only/kit-package-manifests.test.ts` holds that list and
-`apps/web/tests/kit-only/test-imports.test.ts` the import rule. The API tests need the test
-database (`pnpm test` starts it).
+package's own dependencies. In the kit repository, kit-only
+tests hold that list and the import rule. The API tests need the test database (`pnpm test` starts it).
 
 `tests/api/` (the test database, the front doors) and `tests/config/` (the
 conformance marker, the database safety, the latency factor, the network guard, the source

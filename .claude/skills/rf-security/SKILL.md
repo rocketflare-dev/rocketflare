@@ -1,6 +1,6 @@
 ---
 name: rf-security
-description: Run a multi-agent security audit of this codebase with independently verified findings, or re-audit what changed between two refs, using the threat model in docs/THREAT-MODEL.md. Use when asked for a security audit, red-team or pen-test of the code, to look for data leakage or cross-tenant holes, or before a release. Findings stay outside the repository until fixed.
+description: Run a multi-agent security audit of this codebase with independently verified findings, or re-audit what changed between two refs, using the threat model in docs/THREAT-MODEL.md. Use when asked for a security audit, red-team or pen-test of the code, or to look for data leakage or cross-tenant holes; only when the person asks for an audit. Findings stay outside the repository until fixed.
 argument-hint: "[quick|standard|deep] [path | <ref>..<ref>]"
 ---
 

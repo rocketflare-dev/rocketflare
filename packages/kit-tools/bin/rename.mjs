@@ -385,8 +385,8 @@ function main(argv) {
     const live = containers.filter(c => c === oldTest || c === oldDev || c.startsWith(`${oldDev}-`))
     const hasDevVars = existsSync(path.join(REPO_ROOT, DEV_VARS))
     const lines = [
-      `(b) ${migrationRows.length} files under ${MIGRATIONS_DIR} rename the RLS role \`${KIT.slug}_app\` → \`${names.snake}_app\` ` +
-        '(SQL + meta snapshots). A database that already ran the OLD migrations keeps the old role and policies:',
+      `(b) ${migrationRows.length} files under ${MIGRATIONS_DIR} change; the RLS role stays \`${KIT.slug}_app\` ` +
+        '(kit-core names it). The renamed compose volume is a new, empty database:',
       '    rename BEFORE the first migration. If a dev DB exists, drop it and migrate again —',
       `    \`pnpm dev:db:down\` BEFORE the rename (the compose file names the old container), or afterwards`,
       `    \`pnpm dev:db:status\` names this checkout's container and volume (both carry a per-checkout`,

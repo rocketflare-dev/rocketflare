@@ -36,9 +36,7 @@ global admin is `manage all` in `buildAbility`'s code, never compiled from the m
 role the matrix lacks compiles to an empty ability (no cell, no unit grant, no feature), remembered
 for `unknownRoleOf(ability)`; the auth middleware logs it once per isolate and records a
 `member.role_unknown` activity row, and an owner repairs the row in People (the roster reads a held
-role leniently). `kitRoles` is frozen. A copy that edited the old `rolePermissions`,
-`ADMIN_MANAGED` or `MEMBER_READABLE` in `abilities.ts` writes the same change as cells in
-`kit.roles` instead.
+role leniently). `kitRoles` is frozen.
 
 **A role also has properties** (`RoleProperties`, beside its cells): `seesAllRows` (no visibility
 predicate narrows it: owner, admin, support), `platform` (the platform's visiting role, never one of
@@ -51,9 +49,8 @@ matrix it was compiled from (`abilityRoles`). The rules that once compared role 
 (`src/http/middleware/internal/permissions.ts`, the core matrix on the role held there; a unit
 grant's own rules are not read), `roleHolds`, `rolesThatCan(matrix, action, subject)` (platform
 roles left out unless asked) and `organisationAdmins(matrix)` for the role lists SQL filters by.
-What stays a name is listed, each with its reason, in
-`apps/web/tests/kit-only/role-name-comparisons.test.ts`: the owner backstops, the platform's
-support row, display and ordering.
+What stays a name is the owner backstops, the platform's support row, display and ordering; a
+kit-repository test lists each with its reason.
 
 ## An app's own roles (`withAppRoles`)
 
@@ -92,7 +89,7 @@ TenantMember` over named `TENANT_MEMBER_FIELDS`, `userId`/`name`/`role` always a
   `systemActor(unit)` (`internal/system-actor.ts`) is kit-internal and called only by the
   dispatchers (the job consumer, cron, email, event delivery, the agent-run Workflow); a literal
   cannot satisfy its type. The public actor is set only by `publicCtx`.
-  `apps/web/tests/kit-only/actor-constructions.test.ts` pins all three. The compile resolves
+  A kit-repository test pins all three. The compile resolves
   `actorRef` against a person only: **with no actor, a system actor (even one standing in for
   somebody) or the public, a conditional rule matches nothing** (`{ field: { $in: [] } }`), and
   `rulesToSql` agrees, so a caller that forgot the actor fails closed. `actorColumns(actor)` is
@@ -219,8 +216,8 @@ handed with `assertCan(ability, action, subject)` (`internal/assert-can.ts`), th
 checks a raw id with `requireUuid` after it. UI: kit-ui's `AbilityProvider` rebuilds with
 `abilityFromPackedRules(session.permissions)`; `<IfCan action="read" subject="ApiKey">`.
 
-Tests: `apps/web/tests/kit-only/default-matrix.test.ts` asserts every cell above (the kit's own: a
-copy has no kit-only tests); change the table and the test together. What holds under any matrix
+Tests: a kit-repository test asserts every cell above; the kit changes the table and that test
+together. An app does not have it. What holds under any matrix
 is the roles conformance suite (`@testkit/conformance/roles`, `packages/kit-testkit/src/conformance/roles.ts`),
 which an app runs over its own (`apps/web/tests/api/roles-conformance.test.ts`); every kit package's
 test runs under the kit's cells by rule (`packages/kit-testkit/src/setup/kit-roles.ts`), and an
@@ -235,8 +232,7 @@ Add it to `CORE_SUBJECTS` in `packages/kit-contracts/src/registry/permissions.ts
 per role in `kitRoles` (the default posture: owner, admin and support `manage` through
 `adminCells`, member `read`; a member `['create', 'read']` only when anyone may write, as `File`
 and `Document`; member `manage` only when ownership is enforced by the service's user filter, as
-`Conversation` and `AgentRun`), add the row above and to the matrix test
-(`apps/web/tests/kit-only/default-matrix.test.ts`), and regenerate `docs/roles-table.md`. A
+`Conversation` and `AgentRun`), add the row above (in the kit, also to its matrix test), and regenerate `docs/roles-table.md`. A
 condition is written only on a subject that declares fields (`SUBJECT_FIELDS`); for any other
 subject "own" is a service predicate (conversations, notifications, review items, feedback).
 

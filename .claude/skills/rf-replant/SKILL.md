@@ -1,6 +1,6 @@
 ---
 name: rf-replant
-description: Replant a 0.x app onto kit 1.0 — a fresh 1.0 tree on its own branch and worktree, the app's own code, settings and migrations carried over, then every kit file the app edited re-made item by item (a kind at a time, the mechanical ones in batches) by the ladder (obsolete, seam, move, edit: a direct edit to the package file). Use when a 0.x app's upgrade refuses 1.0.0, or someone asks to replant, cross to 1.0, or resume a replant.
+description: Replant a 0.x app onto kit 1.0 — a fresh 1.0 tree on its own branch and worktree, the app's own code, settings and migrations carried over, then every kit file the app edited re-made item by item (a kind at a time, the mechanical ones in batches) by the ladder (obsolete, seam, move, edit — a direct edit to the package file). Use when a 0.x app's upgrade refuses 1.0.0, or someone asks to replant, cross to 1.0, or resume a replant.
 argument-hint: "<path to the 0.x app>"
 ---
 

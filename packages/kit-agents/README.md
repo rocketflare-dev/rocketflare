@@ -60,8 +60,9 @@ Every module has one of three tiers, and its path shows which:
   own files import it, by a relative path.
 
 An app or a plugin imports public subpaths only. An import containing `/internal/` is wrong outside
-the kit, and an import of a private module does not resolve. A plugin starts runs through `kit-sdk`
-(`startAgentRun` in `@rocketflare/kit-sdk/agent-runs`), not this package.
+the kit, and an import of a private module does not resolve. A plugin starts runs through `kit-sdk`, not
+this package: its context's `ctx.startAgentRun` (built by `agentRunStarter`,
+`@rocketflare/kit-sdk/agent-runs`).
 
 ## How it works
 
@@ -86,7 +87,7 @@ The root and the smaller folders:
 | `unit.ts` | the agents unit, `createKitAgentsUnit(agents, prompts)`: its crons (`runs/sweeps.ts`, `governance/audit-retention.ts`), Home's agents section, one event subscriber per trigger, the suspension hook, the agents' prompts, and it CARRIES the directory. `agentDirectoryOf(units)` reads the directory back for kit code holding only a unit list (the Workflow body's default, a plugin context's `startAgentRun` / `startBoundAgent`); a list with no agents unit throws `AgentDirectoryMissingError` |
 | `config.ts` | the config slice: run caps (`AGENT_RUN_MAX_TOKENS`, `AGENT_RUN_MAX_COST_USD`), `AGENT_MAX_ACTIVE_RUNS_PER_TENANT`, `AGENT_INTERRUPT_TIMEOUT`, `AGENT_TRANSCRIPT_RETENTION_DAYS`, `AGENT_AUDIT_RETENTION_DAYS`, `AGENT_AUDIT_FULL_ARGS` |
 | `schema.ts` · `relations.ts` · `supplements.ts` | the schema slice; the relation parts the app's `relations()` spreads; SQL the table files cannot declare (today the foreign key from kit-ai's `ai_usage.agent_run_id` to `agent_runs.id`, since kit-ai may not import this package's table), which `db:migrate` applies on every run because the slice exports it |
-| `interrupts/asks.ts` | a person's side of the asks: `answerInterrupt(deps, { runId, interruptId, status, payload })` in eight steps (a visible run → the ask → `canAnswerAsk` / `canAnswerRun`, else 403 → `validateAnswer`, else 400 → a compare-and-set, else 409 → an `interrupt.resolved` row → resume only when nothing is pending → activity and nudges), `listInterruptInbox(scope, query)` → `{ items, total }` with `canAnswer` per item, `addressedToSql(scope)` (`&mine=true`). Its own module because the run store imports `hitl.ts` and `interrupts.ts` |
+| `interrupts/asks.ts` | a person's side of the asks: `answerInterrupt(deps, { runId, interruptId, status, payload })` in eight steps (a visible run → the ask → `canAnswerAsk` / `canAnswerRun`, else 403 → `validateAnswer`, else 400 → a compare-and-set, else 409 → an `interrupt.resolved` row → resume only when nothing is pending → activity and nudges), `listInterruptInbox(scope, query)` → `{ items, total }` with `canAnswer` per item, `addressedToSql(scope)` (`&mine=true`). Its own module because the run store imports `internal/hitl.ts` and `internal/interrupts.ts` |
 | `interrupts/internal/interrupts.ts` | `requestInterrupt` (**create-or-read on `(run_id, key)`**), `resolveInterrupt` (**one** compare-and-set on `pending`; null means 409), `expireInterrupts`; both mark the ask's `agent_run_awaiting_input` notifications read (`ASK_NOTIFICATION_TYPE`, by `data.interruptId`) and, given `realtime`, nudge `notification.read`, so the bell never counts an ask that is over. `approvalsForRun` (settled asks by `toolCallId`; `expired` reads as a decline), `interruptExpiryFrom` (`AGENT_INTERRUPT_TIMEOUT`; unparseable means no deadline, never a failure). `reason` is written ONLY by `aguiReasonFor`; `responseSchema` is DERIVED from `interruptPayloadSchema(spec)`, never hand-written. `validateAnswer(spec, status, raw)` checks a person's answer (400 `Invalid answer`; an `editedInput` is re-checked against the tool's stored schema by `checkEditedToolInput`, 400 `Invalid edited tool input`) |
 | `interrupts/internal/hitl.ts` | ask timing and routing: `askTiming(cfg, meta.hitl)` → `{ expiresAt, remindAt }` (the timeout capped at `AGENT_INTERRUPT_TIMEOUT`; no reminder at or after the deadline); `notifyApprovers` (`{ reminder }`) over `recipientsFor`: the assignees (users, and `group_members` of `groupIds`, filtered to tenant members), else the `approvers` rule, **never nobody while the tenant has an admin**; `canAnswerAsk` (an assigned ask: an assignee or admin-level, else the `fallback`, `canAnswerRun`); `assignedToSql` / `runAssignedTo` (the inbox and read visibility); `claimReminder` (a compare-and-set on `reminded_at`); `TIMEOUT_REJECTION_NOTE` |
 | `budgets/internal/meter.ts` | the run's meter. `createRunMeter` starts from `runTreeSpend`; `check()` before each call (`meta.budget` over `AGENT_RUN_MAX_TOKENS` / `AGENT_RUN_MAX_COST_USD`, then the agent's and the domain's daily caps when `RunBudget.agentDaily` / `domainDaily` are set (`chainRunBudget` adds them), then `AGENT_TENANT_DAILY_COST_USD` through `tenantAgentSpendToday`) throws `AgentBudgetExceededError` (never retried, so `failed`, with event `code: 'agent_budget_exceeded'`); `record()` writes one usage row with the run id and `deps.domain` (the run's unit), AWAITED. `meterChatClient(client, meter, { feature?, billedToPlatform? })` wraps the traced client OUTSIDE the trace (a refused call opens no span): it is `ctx.chat.client`, and `ctx.decide`'s chat fallback through `resolveDecisions`' `wrapChat`. `assertTenantDailyBudget` / `TenantBudgetExceededError` (429 `ai_budget_exceeded`) is the enqueue-time half; kit-ai's `BudgetExceededError(scope, key, used, max)` is the same 429 for any level, with `details: { scope, key, limit, spent, usedUsd, maxUsd }` |
@@ -159,10 +160,8 @@ projects (`api`, `ui`, `config`): the app is their host. A test reaches its own 
 relative path (its private modules included), another kit package by name (a public or
 `internal/` entry, never a relative path out), the test kit by `@rocketflare/kit-testkit/…`, and
 the app's shell by `@/…`. `devDependencies` names the kit packages the tests import beyond the
-package's own dependencies. In the kit repository,
-`apps/web/tests/kit-only/kit-package-manifests.test.ts` holds that list and
-`apps/web/tests/kit-only/test-imports.test.ts` the import rule. The API tests need the test
-database (`pnpm test` starts it).
+package's own dependencies. In the kit repository, kit-only
+tests hold that list and the import rule. The API tests need the test database (`pnpm test` starts it).
 
 `tests/api/` (runs, the Workflow body, interrupts, governance, budgets, the run
 routes) and `tests/config/` (the agent keys' types, the tool-loop journal, recordings). The

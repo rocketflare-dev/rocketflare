@@ -66,8 +66,9 @@ function frontmatter(text) {
   const end = text.indexOf('\n---', 4)
   if (end === -1) return null
   const out = {}
+  const invalid = []
   let key = null
-  for (const raw of text.slice(4, end).split('\n')) {
+  for (const [i, raw] of text.slice(4, end).split('\n').entries()) {
     const item = raw.match(/^\s+-\s+(.*)$/)
     if (item && key) {
       out[key] = [...(Array.isArray(out[key]) ? out[key] : []), unquote(item[1])]
@@ -77,9 +78,14 @@ function frontmatter(text) {
     if (kv) {
       key = kv[1]
       out[key] = kv[2] === '' ? [] : unquote(kv[2])
+      // A plain (unquoted) scalar may not hold `: ` or ` #`, nor end in `:`: YAML reads the first as
+      // a nested mapping (a parse error) and the second as a comment, so the key loads empty.
+      const v = kv[2].trim()
+      if (v && !/^['"|>[{]/.test(v) && (/:\s|:$/.test(v) || /\s#/.test(v)))
+        invalid.push({ line: i + 2, key })
     }
   }
-  return { data: out, bodyStart: text.slice(0, end).split('\n').length + 1 }
+  return { data: out, invalid, bodyStart: text.slice(0, end).split('\n').length + 1 }
 }
 const unquote = (s) => s.trim().replace(/^(['"])(.*)\1$/, '$2')
 
@@ -206,6 +212,8 @@ function checkSkills() {
       fail(f, 1, 'frontmatter must open on line 1 with `---`')
       continue
     }
+    for (const { line, key } of fm.invalid)
+      fail(f, line, `\`${key}\` is an unquoted value holding \`: \` or \` #\` — invalid YAML; quote it`)
     const { name, description } = fm.data
     if (name !== undefined && name !== dir) fail(f, 2, `name \`${name}\` ≠ directory \`${dir}\``)
     const n = name ?? dir

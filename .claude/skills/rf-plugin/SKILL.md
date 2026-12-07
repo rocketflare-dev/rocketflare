@@ -16,7 +16,7 @@ direction it imports the kit only through the DECLARED entries — `@rocketflare
 context family), `@rocketflare/kit-contracts/plugins/api`, the CLI's `@rocketflare/kit-cli/plugins/*`,
 `@testkit/*` — and receives everything else as injected context. `docs/plugin-surface.json` is the
 generated list of that surface; a plugin's derived `uses` is checked against the ledger by name.
-`docs/CONCEPTS.md` §16 is the design; `apps/web/src/plugins/CLAUDE.md` is the seam; `reference.md`
+`docs/CONCEPTS.md` §16 is the design; `apps/web/src/plugins/KIT.md` is the seam; `reference.md`
 beside this file opens with "What you want to do" (the name to import for each job), then the
 manifest shape, the exit codes and what each command verifies.
 
@@ -40,8 +40,7 @@ one boundary check.
 git status --short && pnpm plugin list && pnpm plugin check
 ```
 
-Expect a clean tree, one line per installed plugin (`id  version  repo  installedAt`, `(local)` for
-a sidecar install), and either `✔ n plugin(s) check out: …` or `No plugins installed.`
+Expect a clean tree, one line per installed plugin (`id  version  repo  installedAt`), and either `✔ n plugin(s) check out: …` or `No plugins installed.`
 
 A dirty tree: ask them to commit or stash. `add` and `upgrade` refuse one (`--allow-dirty` exists
 and is for people who know why they are using it) because the install should be one reviewable diff.
@@ -194,8 +193,8 @@ Use `pnpm plugin check --json` when you are driving rather than reading: `{ form
 failures, warnings, notes }`, and every failure carries `file`, `line`, `problem`, `fix` and `assert` as
 fields rather than as a sentence you have to parse.
 
-The common failure is `apps/web/migrations/meta/_journal.json names no migration for '<id>' …` —
-step 3's first row was never done.
+`check` does not verify a plugin's migration. A page that 500s with `relation "…" does not exist`
+means step 3's first row was never done: run `pnpm db:generate` and look at what it writes.
 
 An app-owned package whose `plugin.json` `uses` or `release.json` is stale (`<id>:uses-undeclared`,
 or `plugin export --check` failing) names its fix: `pnpm plugin export packages/plugin-<id>`.
@@ -300,20 +299,13 @@ every copy made from that commit. Stage by path while authoring, and check `git 
 before every commit. (`--local`, the sidecar install, is for a plugin copied as files and is
 refused for a package.)
 
-Cutting a plugin release: there is **no `pnpm plugin:release`**. In the plugin's own repository run
-`node scripts/release.mjs X.Y.Z` — the same script the kit uses, which detects a
-`rocketflare-plugin.json` with no `.rocketflare.json` and stamps that manifest's `version` (and a
-`package.json` if the repo has one) instead of the kit's. It takes `--repo-root <path>`, so a plugin
-repository can keep a thin shim that delegates to a kit checkout rather than its own drifting copy;
-without the flag the root is the git toplevel of the working directory. It does NOT stamp the
-in-tree anchor — `pnpm plugin add` writes that from the source manifest, so a plugin's version
-exists in one place. It folds the fragments in `docs/upgrades/unreleased/` (one per pull
-request, never copied into a host) and `docs/upgrades/unreleased.md` into `docs/upgrades/X.Y.Z.md`
-and prepends the `CHANGELOG.md` section — the same four headings and `previous` chain `pnpm plugin upgrade` walks, which is what makes the release portable at all.
+Cutting a plugin release: there is **no `pnpm plugin:release`**, and an app cannot cut one. A
+plugin's maintainer releases it from a kit checkout. Its version lives in one place, the
+package's `plugin.json`: `pnpm plugin add` reads it from there.
 
 What the plugin's code may and may not do — namespacing, the declared import entries, the
 module-evaluation trap, each `ServerPlugin` / `UiPlugin` slot, the isolation test it owns — is
-`apps/web/src/plugins/CLAUDE.md`; read it before writing plugin code. Two `plugin.json` keys carry
+`apps/web/src/plugins/KIT.md`; read it before writing plugin code. Two `plugin.json` keys carry
 its compatibility, and only one of them is written by a person: a top-level **`"kit"`**, a semver
 range of the kit releases it supports (`">=1.0.0 <2"`), and **`uses`**, the kit names it imports.
 **Never hand-write `uses`**: `pnpm plugin export` derives it from the plugin's own imports.
