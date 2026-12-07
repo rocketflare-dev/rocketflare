@@ -949,7 +949,16 @@ export function assignFiles(decisions, items, changed) {
     // A folder among the paths (`packages/plugin-<id>/`, a plugin check's; the database item's
     // `apps/web/migrations`, with no trailing slash) holds what is under it, when no decision
     // names the file itself.
-    const dirs = [...own]
+    // A plugin-lint item's package folder (an older state's, or Biome named no file) is no
+    // catch-all: its change is in the files Biome reported, and any other file of the package
+    // is named by the decision whose change it is.
+    const lintDirs = new Set(
+      [d.id, ...d.also]
+        .map(id => byId.get(id))
+        .filter(i => i?.kind === 'plugin-lint')
+        .flatMap(i => (i.paths ?? []).filter(p => /^packages\/plugin-[^/]+\/?$/.test(p)))
+    )
+    const dirs = [...own].filter(p => !lintDirs.has(p) || files.includes(p))
     return { d, named: new Set(files), own, dirs }
   })
   const byDecision = new Map(decisions.map(d => [d.id, []]))

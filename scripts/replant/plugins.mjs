@@ -974,6 +974,21 @@ function runProbe(wt) {
 }
 
 /**
+ * The files of `dir` a Biome run's output names (a diagnostic's header: `<file>:<line>:<col> <rule>`
+ * or `<file> format`), sorted and once each.
+ */
+export function biomeReportedFiles(out, dir) {
+  const prefix = `${dir.replace(/\/$/, '')}/`
+  const files = new Set()
+  for (const line of out.split('\n')) {
+    if (!line.startsWith(prefix)) continue
+    const file = /^[^\s:]+/.exec(line)?.[0]
+    if (file && file.length > prefix.length) files.add(file)
+  }
+  return [...files].sort()
+}
+
+/**
  * Biome over each converted plugin package (the app's own code, which the gate lints): `{ ran,
  * failing: Map<id, output>, why? }`. A lint finding the conversion carried (an unused
  * suppression) is the plugins step's to report, not the first `done` or `finish` that runs Biome.
@@ -987,14 +1002,14 @@ function runLint(wt, plan) {
     if (p.mode !== 'convert' || p.unresolved) continue
     const dir = `packages/plugin-${p.id}`
     if (!existsSync(path.join(wt, dir))) continue
-    const r = spawnSync(bin, gateBiomeArgs(wt, [dir]), {
-      cwd: wt,
-      encoding: 'utf8',
-      maxBuffer: 1 << 26,
-    })
+    // Every diagnostic (Biome prints 20 by default): the item's paths are the files it names.
+    const args = gateBiomeArgs(wt, [dir])
+    args.splice(args.length - 1, 0, '--max-diagnostics=none')
+    const r = spawnSync(bin, args, { cwd: wt, encoding: 'utf8', maxBuffer: 1 << 26 })
     if (r.status !== 0) {
-      const out = `${r.stdout ?? ''}${r.stderr ?? ''}`.trim().split('\n').slice(-30).join('\n')
-      failing.set(p.id, out || `exit ${r.status}`)
+      const full = `${r.stdout ?? ''}${r.stderr ?? ''}`.trim()
+      const out = full.split('\n').slice(-30).join('\n')
+      failing.set(p.id, { out: out || `exit ${r.status}`, files: biomeReportedFiles(full, dir) })
     }
   }
   return { ran: true, failing }
@@ -1109,11 +1124,13 @@ function afterChecks(state, wt, plan) {
   const probe = runProbe(wt)
   const lint = runLint(wt, plan)
   const items = []
-  for (const [id, out] of lint.failing) {
+  for (const [id, { out, files }] of lint.failing) {
     items.push({
       id: itemId('plugin-lint', id),
       kind: 'plugin-lint',
-      paths: [`packages/plugin-${id}/`],
+      // The files Biome named; the package folder only when it named none (its folder then claims
+      // no file that no decision names: `assignFiles`).
+      paths: files.length ? files : [`packages/plugin-${id}/`],
       source: {
         plugin: id,
         description: `Biome finds problems in the converted package packages/plugin-${id}/ (\`pnpm exec biome check --write packages/plugin-${id}\` applies the safe fixes; the gate's lint fails on a warning too)`,

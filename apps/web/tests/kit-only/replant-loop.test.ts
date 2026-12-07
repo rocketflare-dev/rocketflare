@@ -1133,6 +1133,42 @@ describe('a plugin check that fails on the typecheck', () => {
     expect(itemHolding(items, 'apps/web/migrations-old/x.sql')).toBeNull()
   })
 
+  it("never lets a plugin-lint item's package folder claim the files no decision names", () => {
+    const items = [
+      { id: 'lint', kind: 'plugin-lint', paths: [`${PKG}/`], state: 'todo' },
+      { id: 'edit', kind: 'plugin-edit', paths: [`${PKG}/src/a.ts`], state: 'todo' },
+    ] as Item[]
+    const d = (id: string, nothing = false, files: string[] = []) => ({
+      id,
+      note: 'a note of some words',
+      nothing,
+      also: [],
+      files,
+    })
+    const a = assignFiles([d('lint', true), d('edit')], items, [
+      `${PKG}/src/a.ts`,
+      `${PKG}/package.json`,
+    ])
+    expect(a.byDecision.get('lint')).toEqual([])
+    expect(a.problems).toEqual([
+      expect.stringContaining(`${PKG}/package.json belongs to no decision`),
+    ])
+    // Named in a decision's "files", it is that one's.
+    const b = assignFiles([d('lint', true), d('edit', false, [`${PKG}/package.json`])], items, [
+      `${PKG}/src/a.ts`,
+      `${PKG}/package.json`,
+    ])
+    expect(b.problems).toEqual([])
+    expect(b.byDecision.get('lint')).toEqual([])
+    // The folder named in its own "files" claims again.
+    const c = assignFiles([d('lint', false, [`${PKG}/`]), d('edit')], items, [
+      `${PKG}/src/a.ts`,
+      `${PKG}/package.json`,
+    ])
+    expect(c.problems).toEqual([])
+    expect(c.byDecision.get('lint')).toEqual([`${PKG}/package.json`])
+  })
+
   it('lets a batch decision close it alone: its folder, and "files" on any decision', () => {
     const items = [
       { id: 'check', kind: 'plugin-check', paths: [`${PKG}/`], state: 'todo' },

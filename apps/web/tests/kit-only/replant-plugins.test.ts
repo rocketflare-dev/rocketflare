@@ -707,10 +707,12 @@ describe('replant plugins', () => {
       expect(lint.out).toContain('biome over the converted packages: FAILS in notes')
       const item = () =>
         state().items.find((i: { id: string }) => i.id === itemId('plugin-lint', 'notes'))
+      // Its paths are the files Biome reported, not the package folder (which would own every
+      // file of the package no other item names).
       expect(item()).toMatchObject({
         kind: 'plugin-lint',
         state: 'todo',
-        paths: ['packages/plugin-notes/'],
+        paths: ['packages/plugin-notes/src/index.ts'],
       })
       expect(item().source.detail).toContain('suppressions/unused')
       fakeBiome(false)
