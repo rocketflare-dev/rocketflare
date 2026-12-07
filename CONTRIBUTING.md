@@ -163,11 +163,12 @@ runs them all here:
 
 ```bash
 pnpm ci:local --list            # the jobs, their steps, and what each step runs locally
-pnpm ci:local                   # every job, 3 at a time; a summary table, exit 1 if one fails
+pnpm ci:local                   # every job; a summary table, exit 1 if one fails
 pnpm ci:local plugins renamed   # some of them, by id (a job named here always runs)
 pnpm ci:local --plugins         # every job, the plugins job even when no plugin path changed
 pnpm ci:local --jobs 2 --keep   # fewer at once; keep the worktrees (`--clean` removes them)
 pnpm ci:local --failed          # only the jobs that failed last time, and in each only what failed
+pnpm ci:local --no-reuse        # run ci.yml's gate job whole even when `pnpm gate` passed on this tree
 ```
 
 Run it before the first push of any pull request that touches `packages/kit-*`, a plugin entry
@@ -206,17 +207,28 @@ recipes) or `.github/workflows/`, and after a change that made one job fail.
   selected, every glob matching, every copy job in `kit.yml` declared, and a list from growing
   back into the whole suite. A copy job that catches a new one: add it to `CAUGHT`, and to the
   list (a glob, the rule, or an extra with why).
+- **The gate job reuses a passing `pnpm gate`.** A full `pnpm gate` that passes records the tree
+  it ran on (`.test-results/gate-passed.json`, `packages/kit-tools/src/gate/gate-record.mjs`:
+  the git tree of the working tree, untracked files included, the Node version,
+  `TEST_KIT_PACKAGES`, the test target and the driver). When that tree is the snapshot the jobs
+  run, ci.yml's `gate` job skips its install and its `pnpm gate`, printing `gate: skipped, passed
+  on this tree at <time> (pnpm gate record)`, and still runs gitleaks; any edit since, a failed
+  full gate or another Node version runs it whole, saying why. Committing after the gate keeps
+  the key. `--no-reuse` runs it whole. No other job is skipped on this basis: each gates a tree
+  `pnpm gate` never saw.
 - **What tree**: HEAD plus the working tree, untracked files included (ignored ones not),
   committed to a throwaway snapshot so the `git ls-files` scanners see it. CI tests the merge of
   the pull request into `main`; rebase first when `main` has moved.
 - **Each job** gets its own scratch worktree (`rf-ci-local/<run>/<job>` beside the checkout), its
   own `pnpm install --frozen-lockfile` and its own test database on the shared test server
   (started when nothing holds :5433/:4433). A CI job has a runner to itself; here the jobs share
-  one machine, so each gate's vitest gets its share of the forks (`TEST_MAX_WORKERS`, at least 3): the full suite, ci.yml's `gate` and the run's longest job, half the machine, the copy jobs the other half between them. The `exit` job's copy moves its test ports to
+  one machine, so each gate's vitest gets its share of the forks (`TEST_MAX_WORKERS`, at least 3): the full suite, when it runs, ci.yml's `gate` and the run's longest job, half the machine, the copy jobs the other half between them; with it reused, every job runs at once and they share the machine evenly (three at once while the full suite runs; `--jobs` sets it). The `exit` job's copy moves its test ports to
   :5743/:4743 and starts its own containers there. Logs go to `$TMPDIR/rf-ci-local-<run>/`.
 - **Cleanup**: each job's worktree, the containers whose compose directory is inside it and the
-  databases labelled with its path are removed when it ends, unless `--keep`. It never stops or
-  removes a container it did not start.
+  databases labelled with its path are removed when it ends, unless `--keep`, and on every other
+  exit too: a failure, an exception, SIGINT, SIGTERM, SIGHUP (the logs stay). A run killed
+  outright (SIGKILL) cannot clean up; its scratch folder's `run.json` names its pid, and the next
+  run removes what a dead, un-kept run left. It never stops or removes a container it did not start.
 - **A busy machine**: the jobs share this machine and the shared test server with whatever else
   runs on them; three at once beside another checkout's test run took 5 s test limits on tests
   that take 0.2 s alone. The summary says when a job failed on time limits alone: run that job

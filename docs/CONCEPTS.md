@@ -867,6 +867,12 @@ path); no per-PR previews.
   plugin API diff (`docs/plugin-surface.json`, `docs/plugin-api.md`) is the kit's own check
   (`kit.yml`), since a copy publishes no plugin API; `pnpm plugin check` runs at the end of `plugin add|upgrade --apply` (exit 8 when the written
   tree fails it) and in `plugin-ci.yml`.
+  A full gate that passes (every step, no `--changed`, `--failed` or `TEST_FILES_FROM`) records
+  the tree it ran on in `.test-results/gate-passed.json` (git-ignored): the git tree of the
+  working tree as it is, untracked files included, with the Node version, `TEST_KIT_PACKAGES`,
+  the test target and the suite driver. A commit keeps the key, any edit changes it; a full gate
+  that fails deletes it, and none is written when the tree changed during the run. A runner about
+  to gate the same tree again reads it to skip the repeat (`packages/kit-tools/src/gate/gate-record.mjs`).
 - **`pnpm gate --changed[=<ref>]`, the local inner loop** (`packages/kit-tools/src/gate/gate-changed.mjs`, a pure
   plan over the changed paths): everything that differs from the merge base with `origin/main`
   (or `<ref>`), committed, staged, modified or untracked. Lint checks those files; typecheck,

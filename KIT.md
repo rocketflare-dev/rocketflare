@@ -92,7 +92,7 @@ pnpm dev:db:up && pnpm db:migrate  # Postgres on the first free port from :5432 
 pnpm seed [--demo] && pnpm dev  # tenant/users/key (+ populated workspace); vite :3000 with the Worker inside (strict port)
 pnpm dev:stop · pnpm dev:status · pnpm dev:db:status  # kill this repo's dev tree / port holders / every dev database
 pnpm cli login --server http://localhost:3000  # browser → ~/.rocketflare/config.json, then whoami
-pnpm gate [step…] · pnpm gate --list [--json]  # THE gate: verify → lint → typecheck → test → build (CI's one job)
+pnpm gate [step…] · pnpm gate --list [--json]  # THE gate: verify → lint → typecheck → test → build (CI's one job); a full pass records its tree
 pnpm gate --changed[=<ref>]  # local commits: each step over what the branch changed; full gate before a push
 pnpm test  # every package; starts the test DB + Neon proxy; suite under postgres, then driver under neon
 pnpm test api|ui|config|driver [file…]  # the inner loop: one suite (shared + isolated projects), DB expected up

@@ -333,6 +333,9 @@ any file (a crash) or that the run never reached runs whole; nothing failed, it 
 It records in turn, so repeat it until it passes, then run the full gate before a push.
 `pnpm gate --failed` is the gate with its test step as `pnpm test --failed`. The inner loop and
 `--changed` leave the record alone. The record's logic: `packages/kit-tools/src/gate/test-record.mjs`.
+Beside it, a full `pnpm gate` that passes records the tree it passed on
+(`.test-results/gate-passed.json`, `packages/kit-tools/src/gate/gate-record.mjs`); any edit
+changes the tree, so it never vouches for code it did not run.
 
 **A full run over a list.** `TEST_FILES_FROM=<file> pnpm test` (or `… pnpm gate`) runs the other
 packages, then only the web test files the file names, one repo-relative path or glob a line
