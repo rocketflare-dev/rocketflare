@@ -655,7 +655,7 @@ describe('the `exports` front-matter key', () => {
     const names = execFileSync('git', ['ls-files', dir], { cwd: REPO_ROOT, encoding: 'utf8' })
       .split('\n')
       .filter(f => f.endsWith('.md') && !f.endsWith('README.md'))
-    expect(names.length).toBeGreaterThan(0)
+    // None on a release commit, which folds every fragment into its note.
     for (const f of names) {
       const text = readFileSync(path.join(REPO_ROOT, f), 'utf8')
       expect(

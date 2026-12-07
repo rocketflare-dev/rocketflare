@@ -56,8 +56,14 @@ const ALLOWED: Record<string, Record<string, number>> = {
     'test:kit-only': 1,
   },
   '.claude/skills/rf-plugin/reference.md': { 'kit:release': 1 },
-  // The kit's release index: the rename starts a copy's CHANGELOG.md empty.
-  'CHANGELOG.md': { 'apps/web/tests/kit-only/': 2, 'kit:boundaries': 1 },
+  // The kit's release index: the rename starts a copy's CHANGELOG.md empty. 1.0.0's line is the
+  // replant notice, which names the replant skill and guide of the kit's own checkout.
+  'CHANGELOG.md': {
+    '/rf-replant': 1,
+    'apps/web/tests/kit-only/': 2,
+    'docs/REPLANT.md': 1,
+    'kit:boundaries': 1,
+  },
   // The installer a new copy is made with, read before running it, and the contributor documents
   // it says a copy loses (README: contributing to the kit itself).
   'README.md': { 'CODE_OF_CONDUCT.md': 2, 'CONTRIBUTING.md': 2, 'scripts/install.sh': 1 },

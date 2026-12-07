@@ -1,6 +1,6 @@
 {
   "name": "@rocketflare/plugin-example-feature",
-  "version": "0.52.3",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "exports": {

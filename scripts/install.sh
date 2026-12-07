@@ -24,7 +24,8 @@ if [ -e "$DIR" ] && [ -n "$(ls -A "$DIR" 2>/dev/null)" ]; then
 fi
 
 echo "Cloning Rocketflare into $DIR …"
-git clone --depth 1 "$REPO" "$DIR"
+# The newest release, never `main` (which holds unreleased work): the release commit moves this tag.
+git clone --depth 1 --branch 1.0.0 "$REPO" "$DIR"
 cd "$DIR"
 # Your history starts here (README / docs/ADAPTING.md §0). `packages/kit-tools/bin/detach.sh` records the kit
 # commit in `.rocketflare.json` and the first commit's message, then replaces the history with one

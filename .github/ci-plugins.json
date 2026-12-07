@@ -4,13 +4,13 @@
     {
       "id": "analytics",
       "repo": "https://github.com/rocketflare-dev/rocketflare-plugins.git",
-      "ref": "34dadbf9a3d2331f1a669a71b93a2f168162505f",
+      "ref": "2e391d7cf0bf39c3a49f10aa015cfe656e8821ca",
       "subdir": "plugins/analytics"
     },
     {
       "id": "web-knowledge",
       "repo": "https://github.com/rocketflare-dev/rocketflare-plugins.git",
-      "ref": "34dadbf9a3d2331f1a669a71b93a2f168162505f",
+      "ref": "2e391d7cf0bf39c3a49f10aa015cfe656e8821ca",
       "subdir": "plugins/web-knowledge"
     }
   ]

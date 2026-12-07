@@ -7,6 +7,11 @@ copy of the kit forward without recreating anything its owner deleted.
 If you are running a copy: `pnpm kit:upgrade` tells you which of these you are missing. The 0.x
 notes are on the [`0.52` branch](https://github.com/rocketflare-dev/rocketflare/tree/0.52/docs/upgrades).
 
+## 1.0.0 — 2026-12-07
+
+**An app on kit 0.x does not port 1.0.0: it replants.** `pnpm kit:upgrade` refuses to cross to 1.0.0, and these notes are not steps for it: the app moves onto a fresh 1.0.0 tree in its own repository, carrying its own code, migrations and settings over, with `/rf-replant`, run from a checkout of the kit's repository at 1.0.0; the guide is docs/REPLANT.md there. Until it replants it stays on the 0.x line and takes its fixes as before (`pnpm kit:upgrade --to <the newest 0.x release>`).
+[Porting note](docs/upgrades/1.0.0.md).
+
 ## 0.52.4 — 2026-12-05
 
 A request to a mount's own path, such as `GET /api/members`, now runs auth, the unit door, the feature gate and a public mount's rate limit once instead of twice.
