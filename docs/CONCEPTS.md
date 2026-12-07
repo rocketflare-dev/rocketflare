@@ -308,7 +308,8 @@ suites on vitest 4, §9 — never part of the gate).
   vanish; `GET /api/agents` and `/bindable` list none of its agents and `POST /runs` refuses them;
   the tool list for chat, agent runs and MCP leaves out its tools and knowledge sources
   (`openUnits`: the requester's `domains`, which `ToolRequester` carries only when some unit is
-  closed to them). **What the kill switch also stops**, for that organisation only: `enqueueRun`
+  closed to them; a run whose requester was since removed or blocked opens no unit, as its
+  `scope.domains` says). **What the kill switch also stops**, for that organisation only: `enqueueRun`
   refuses (a person, a trigger, a cron, a parent run alike), a queued or parked run settles
   `cancelled` (`domain_unavailable`) at its next step, the unit's queued jobs (by declared job
   type) and event handlers are acknowledged without running, a system run's tools leave it out
@@ -3837,7 +3838,8 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
   subject's `manage`, not on `scope.bypass`, which is row visibility and true for `support` too.
   `ToolCtx.requester` is who is calling — `{ userId, role, isAdmin, groups }`, the groups with
   each one's TYPE name — or `null` for a run nobody started (or whose requester was since blocked
-  or removed). The caller already resolved it (chat and MCP from the request's auth context, an
+  or removed; such a run keeps going as its unit on their behalf, and its tool list opens no
+  governed unit, as its knowledge reads open none). The caller already resolved it (chat and MCP from the request's auth context, an
   agent run from its requester at execute time, with the same two reads as `can` and `scope`), so
   it costs no query; it is for SCOPING, such as a semantic layer's security context, while a gate
   stays on `can`. `ToolCtx.features()` answers the caller's own resolved flags when it has them

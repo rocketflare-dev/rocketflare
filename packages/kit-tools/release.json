@@ -10,7 +10,7 @@
     "kit-agents": {
       "name": "@rocketflare/kit-agents",
       "version": "0.52.3",
-      "digest": "69cc71be4e56095545d14376a793870eac7e57bbfe4298699e4fa5b93b174b9e",
+      "digest": "c936c0e49b0ac88ab5fda86ac82899fa0fab6997496d3152afc48bd2e66dcfda",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "hono": "4.13.16",
@@ -75,7 +75,7 @@
         "src/runtime/internal/agent-run-body.ts": "266abf3a7ec5a1c10cd78350efccc548ab4f4a6d1e8f237d4a04b3b81999c026",
         "src/runtime/internal/decisions.ts": "a39f4ef1fe1978d190dad53b0263e82efd6d19d319cd74ae330728e2a99d2974",
         "src/runtime/internal/replay.ts": "ba5b29d4bcda03143ee8b03a797ce835b1978c024f60bee4fcd7dfa1cc2baa68",
-        "src/runtime/internal/runtime.ts": "687aa4bee9d041442b552d015e5d04f26510c92e5d5a1a3e8c198fc40fcd97bf",
+        "src/runtime/internal/runtime.ts": "b731673a4fd7fa2baa73f86b493e774e5092574b40e25504bef6e56961a9ab8c",
         "src/runtime/keys.ts": "36b058e21407461f181ff60e720fda45a617fcf0c3088b55e03c589e4154c2e9",
         "src/runtime/recording.ts": "9e071e44e79b2fd4327b935f6b48f1f4f48f734254aa22d90d7b74cf9d63dda1",
         "src/runtime/tables/agent-run-decisions.ts": "30bb1a05c10b9084008a97a3f4881044dda0ac563001869efe0200ab71c05408",
@@ -130,6 +130,7 @@
         "tests/api/security/agent-run-exclusive-slot.test.ts": "eb429d95d68d694adf75eb986bc64effcfcdb365b8c45073de5ca58c64978496",
         "tests/api/security/agent-run-tenant-suspension.test.ts": "516d7e8b673a495e5720a517105e678df0fb17755ae745b15f8b7e5c8f49f1f6",
         "tests/api/security/agent-run-tree-spend.test.ts": "706b3c1afbefa0421c81a3afdd5d169302e88666dde2a487cd073c3ffb87f3ff",
+        "tests/api/security/lost-requester-run-tools.test.ts": "df75c6101617d87eda0c5db15c2d35eb803174fa98a9b0afa325c23fc295d60a",
         "tests/api/security/tool-approval-binding.test.ts": "0d6d05355847454618bf5c04b23693269c3b2911477e0470b0c256b51d4878f8",
         "tests/api/traces.test.ts": "fd143a80cd83b9e0da0cc8a7ea174ecc137aed5d85a6e1a609049590ca80fa01",
         "tests/config/agent-directory.test.ts": "9528816f0e5cce05093367d4617f6089bd7f75fa5d3fed0905a621f4bff3d6cc",
@@ -144,7 +145,7 @@
     "kit-ai": {
       "name": "@rocketflare/kit-ai",
       "version": "0.52.3",
-      "digest": "71c115b984d61ccbb385485eea041e3dfc8249284bf58191326f3ba2fd36342b",
+      "digest": "172a336a3010456a569f3e295c74a95b2012835c081cd74376e59f0f2c1ac645",
       "dependencies": {
         "@ag-ui/encoder": "1.0.4",
         "@anthropic-ai/sdk": "1.3.0",
@@ -231,7 +232,7 @@
         "src/knowledge/tables/knowledge-facts.ts": "25f34b9805e18f8b2a9e11541a3f33cf65b3b99d66fedb7cbc14163f52c69754",
         "src/knowledge/tables/knowledge-value-judgements.ts": "a7f8b470376e1a11876dd5cc60406b7dde98fb049d8200875947c7900345fd8e",
         "src/knowledge/tools/get-document.ts": "643278c951227582586373c4487b734cb0ba0b18b568d33a2f9056f269c7c29d",
-        "src/knowledge/tools/index.ts": "f55820bd98fbf9a42aadb9dc9f35fc3a13b48652c4c0c8b1854f704cdfafaf1c",
+        "src/knowledge/tools/index.ts": "f8b8c580f357a6854c371ba7f7cc058d7f02e680ebda673c8dec48eb738cc09e",
         "src/knowledge/tools/internal/event-summary.ts": "b5f04991364c8b43562ea501f432743940b0cb55374268f06c0e2075e0bb8fb4",
         "src/knowledge/tools/internal/tool-units.ts": "bf27dd762f1e3ec3115c5f86a58834baa35ec77190c8a901461bb226729ddc7f",
         "src/knowledge/tools/list-documents.ts": "c10ab43aff03b8c8010bb4a901fdd8886d2dbc35a627efe09ccae2b4ab37562f",
@@ -274,7 +275,7 @@
         "src/tool-loop/CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
         "src/tool-loop/README.md": "149b2ab8763da69384890be278e63a8995df9c927f704b88f649803edb01f736",
         "src/tool-loop/agent-loop.ts": "6617c1e17f996e98f416ff1bc4cf4f0d91f98df038a7a9525d83cab512c996d9",
-        "src/tool-loop/internal/context.ts": "30bdaf42da76f0d1d0179d8059bd30fee585388fc7984698ee9fc7e81ec6ed56",
+        "src/tool-loop/internal/context.ts": "f0f15428223a1f2fdd46ec2b845b418f8156757dd80b71681387afac36e17b03",
         "src/tool-loop/internal/egress-guard.ts": "465aad535f335af7d8cea5d9106a62453044a7bb68f328ed0e83b7d1ca568f8b",
         "src/tool-loop/internal/egress-required.ts": "1135f71887b36da1723d4127fb16f577eb1c590182c6c1e4069456ad15a1c03d",
         "src/tool-loop/internal/egress.ts": "86adafaf64ccd7d2b5eecf2b73acfa7c7b7584079bf193f0c4547c88e33b4f84",

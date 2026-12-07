@@ -147,15 +147,21 @@ export function unitOfTool(tool: Tool): string {
 /**
  * The units whose tools and knowledge sources this context may see, from the governed units of
  * `ctx.units` (a kit unit's tools are the core list above, never governed): the requester's
- * `domains` when some unit is closed to them, every unit when none is, and — for work nobody
- * requested — every unit not in `ctx.unitsOff`. A unit closed here contributes nothing, on chat,
- * agents and MCP alike, so the model never sees a tool whose door is shut.
+ * `domains` when some unit is closed to them, every unit when none is. With no requester, the
+ * scope's `domains` when it carries them — the list the same run's knowledge reads follow: every
+ * unit not turned off for work nobody requested, none for a run whose requester was since removed
+ * or blocked — else every unit not in `ctx.unitsOff`. A unit closed here contributes nothing, on
+ * chat, agents and MCP alike, so the model never sees a tool whose door is shut.
  */
 export function openUnits(ctx: AgentToolContext): readonly ToolSourceUnit[] {
   const governed = ctx.units.filter(isGovernedUnit)
-  const open = ctx.requester?.domains
-  if (open) return governed.filter(unit => open.includes(unit.id))
-  const off = ctx.requester ? undefined : ctx.unitsOff
+  if (ctx.requester) {
+    const open = ctx.requester.domains
+    return open ? governed.filter(unit => open.includes(unit.id)) : governed
+  }
+  const scoped = ctx.scope.domains
+  if (scoped) return governed.filter(unit => scoped.includes(unit.id))
+  const off = ctx.unitsOff
   return off?.size ? governed.filter(unit => !off.has(unit.id)) : governed
 }
 

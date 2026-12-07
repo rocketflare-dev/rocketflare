@@ -704,8 +704,11 @@ export async function executeRun(
               can: requester.can,
               ...(requester.requester
                 ? { requester: requester.requester }
-                : // Nobody's doors to ask for a system run: only the units turned off stay out.
-                  { unitsOff: await unitsOff(db, tenantId) }),
+                : run.requestedByUserId === null
+                  ? // Nobody's doors to ask for a system run: only the units turned off stay out.
+                    { unitsOff: await unitsOff(db, tenantId) }
+                  : // A requester who lost access (removed, blocked): their scope opens no unit.
+                    {}),
               // Recomputed every attempt, so a resumed run keeps them. Only a person's own input.
               requesterUrls: requesterUrlsForRun(run, input),
             }),
