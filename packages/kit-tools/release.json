@@ -377,7 +377,7 @@
     "kit-cli": {
       "name": "@rocketflare/kit-cli",
       "version": "0.52.3",
-      "digest": "d5eef05e7303feb98476de93096704e55c8a40e0b6e4e66ce62abec41ca493ff",
+      "digest": "6dccc3b7e9be7cff29b53367342cea46a5dbe6d24493c1913040250121b94a41",
       "dependencies": {
         "chalk": "6.0.1",
         "commander": "15.0.0",
@@ -398,7 +398,7 @@
         "src/cli-names.ts": "040ef01e5b6db2eda5ef95ab09f704bd1b27654f8c92645972ef3e3ec9ae3f73",
         "src/commands/activity.ts": "0fab183aef20f3eb9d59601033cfe9cf0b3a3a23689efee53f52210c0849c508",
         "src/commands/agents-audit.ts": "e0a2184597bfc26ec9586540f75630a01392c467882f2053aced59557cca10a1",
-        "src/commands/agents.ts": "28ae2cb7a16de89bab09f76e9386f91b33cd71fee23c5bdf131bfd986906910a",
+        "src/commands/agents.ts": "ad9cd3be0e4cf189f63f26441c1d290633fadee0f7be326fc11a29a2f25e76b5",
         "src/commands/config.ts": "dc858a9d105ef117de274b6a0dfce15298159ed16b7b6a0fda90f2a03c35fd95",
         "src/commands/docs.ts": "715a53d05a97c53398a5fa8c64e402e3298034f8871a7dccf95b2d56dd370e29",
         "src/commands/evals.ts": "220ce01b8dd737d097805464f1f46f0530a058d13cd1c2610d1b0aab0b838e86",
@@ -438,6 +438,7 @@
         "tests/cli/route-pins-examples.test.ts": "e75b6540581a0f76227bee9b974fe9f6e8fbf1c8676ae475a924d7bc174752c6",
         "tests/cli/route-pins-harness.ts": "f61d21ff8298df9ed709d8be644c9db77e06943680b6aa2fd1d22556910161eb",
         "tests/cli/route-pins.test.ts": "b593677e3bee944b10e49bd19b6e5595e96c0c055ab92b98b13823adb8ea6ce3",
+        "tests/cli/security/agents-inspect-inert-server-text.test.ts": "d899e853d1e26a6fd141878862f6993a1ab282591d94461e4a617a4c4f64bd71",
         "tests/cli/traces.test.ts": "0f91c6fd1e541f1d2faff7ad6de9caf722151257db8f48282093bc8c3d7815ce",
         "tsconfig.json": "ea92e8afb2a809f8cf1c53ec909f0db699e795b63b12dc5e6c1b96c874cd8f37"
       }
