@@ -39,8 +39,6 @@ export interface JobContext {
    * `run: true` for a job the run names or forces; a job absent here runs.
    */
   jobPaths?: Partial<Record<string, { run: boolean; reason: string }>>
-  /** The plugins job's verdict alone, read when `jobPaths` has none for it; absent = it runs. */
-  pluginsJob?: { run: boolean; reason: string }
 }
 export function triggersOnPullRequest(doc: unknown): boolean
 export const SKIPPED_JOBS: Record<string, string>

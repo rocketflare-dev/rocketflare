@@ -54,11 +54,11 @@ export const STEP_OVERRIDES = {
 
 /**
  * A copy job's path verdict in `ctx`: `ctx.jobPaths[job]` (every copy job's, from
- * `scripts/lib/job-paths.mjs`), else, for the plugins job, the older `ctx.pluginsJob`. Absent = the
- * job runs: a runner that computed no verdict runs every copy job, as CI does with no base.
+ * `scripts/lib/job-paths.mjs`). Absent = the job runs: a runner that computed no verdict runs
+ * every copy job, as CI does with no base.
  */
 function copyJobPaths(ctx, job) {
-  return ctx.jobPaths?.[job] ?? (job === 'plugins' ? ctx.pluginsJob : undefined)
+  return ctx.jobPaths?.[job]
 }
 
 /** The `if:` of a copy job gated on its path rule alone (`needs.kit-checks.outputs.<job>`). */

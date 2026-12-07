@@ -21,7 +21,6 @@ import {
   jobVerdicts,
   kitOnlyGlobs,
 } from '../../../../scripts/lib/job-paths.mjs'
-import { pluginsJobVerdict } from '../../../../scripts/lib/plugins-job.mjs'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
 const KIT_ONLY = kitOnlyGlobs(REPO_ROOT)
@@ -143,14 +142,6 @@ describe('representative changes select the jobs they can reach', () => {
     expect(jobVerdict('plugins', ['docs/CONCEPTS.md'], { kitOnly: KIT_ONLY }).reason).toMatch(
       /no changed file is on its paths/
     )
-  })
-
-  it("`ci:local`'s plugins verdict is the plugins rule", () => {
-    for (const [, changed] of cases) {
-      expect(pluginsJobVerdict(changed)).toEqual(
-        jobVerdict('plugins', changed, { kitOnly: KIT_ONLY })
-      )
-    }
   })
 })
 

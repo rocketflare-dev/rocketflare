@@ -84,19 +84,12 @@ describe('the committed workflows', () => {
     expect(jobCondition(plugins, ctx({ ciPluginCount: 0 }))).toBe(false)
     expect(jobSkipReason(plugins, ctx({ ciPluginCount: 0 }))).toMatch(/no CI plugins/)
     // The path rule, as kit-checks' `plugins` output gives it in CI.
-    const skipped = ctx({ pluginsJob: { run: false, reason: 'no plugin path changed' } })
+    const skipped = ctx({ jobPaths: { plugins: { run: false, reason: 'no plugin path changed' } } })
     expect(jobCondition(plugins, skipped)).toBe(false)
     expect(jobSkipReason(plugins, skipped)).toMatch(/no plugin path changed.*--plugins/)
-    expect(jobCondition(plugins, ctx({ pluginsJob: { run: true, reason: 'x' } }))).toBe(true)
-    // Every copy job's verdict, when the runner gives them all (`jobPaths` wins over pluginsJob).
-    const no = { run: false, reason: 'every changed file is kitOnly' }
-    expect(jobCondition(plugins, ctx({ jobPaths: { plugins: no } }))).toBe(false)
-    expect(
-      jobCondition(
-        plugins,
-        ctx({ jobPaths: { plugins: { run: true, reason: 'x' } }, pluginsJob: no })
-      )
-    ).toBe(true)
+    expect(jobCondition(plugins, ctx({ jobPaths: { plugins: { run: true, reason: 'x' } } }))).toBe(
+      true
+    )
     const scripts = plugins.steps.filter(s => s.kind === 'run').map(s => materializeStep(s, ctx()))
     const all = scripts.map(s => `${s.script}\n${JSON.stringify(s.env)}`).join('\n')
     expect(all).not.toMatch(/localhost:5433\/rocketflare_test\b(?!_)/)

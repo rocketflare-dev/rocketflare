@@ -166,6 +166,7 @@ pnpm ci:local --list            # the jobs, their steps, and what each step runs
 pnpm ci:local                   # every job; a summary table, exit 1 if one fails
 pnpm ci:local plugins renamed   # some of them, by id (a job named here always runs)
 pnpm ci:local --plugins         # every job, the plugins job even when no plugin path changed
+pnpm ci:local --all-jobs        # every copy job, whatever changed (--dry-run: what would run, and why)
 pnpm ci:local --jobs 2 --keep   # fewer at once; keep the worktrees (`--clean` removes them)
 pnpm ci:local --failed          # only the jobs that failed last time, and in each only what failed
 pnpm ci:local --no-reuse        # run ci.yml's gate job whole even when `pnpm gate` passed on this tree

@@ -819,8 +819,6 @@
     "scripts/job-paths.mjs",
     "scripts/lib/job-paths.mjs",
     "scripts/lib/job-paths.d.mts",
-    "scripts/lib/plugins-job.mjs",
-    "scripts/lib/plugins-job.d.mts",
     "scripts/kit-used-set.mjs",
     "scripts/lib/kit-used-set.mjs",
     "scripts/lib/kit-used-set.d.mts",
