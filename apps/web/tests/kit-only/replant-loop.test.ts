@@ -2205,6 +2205,57 @@ describe('replant next: items closed by rule', () => {
     expect(report).toContain('| `private-a` | import-private | by rule |')
   })
 
+  it("prints a grouped decision's note once, with every id it closed", () => {
+    const w = world()
+    const grouped = ['edited-a', 'edited-b', 'edited-c']
+    const items = [
+      ...grouped.map(id => ({
+        id,
+        kind: 'edit-sealed',
+        state: 'done',
+        paths: [`packages/kit-core/src/${id}.ts`],
+        source: {
+          home: { kind: 'sealed', package: 'kit-core', path: `packages/kit-core/src/${id}.ts` },
+        },
+      })),
+      { id: 'edited-d', kind: 'edit-sealed', state: 'done', paths: ['packages/kit-core/src/d.ts'] },
+    ] as Item[]
+    const note = 'one change across the three files, replayed from an earlier decision'
+    const commits = itemCommits([
+      {
+        sha: 'a'.repeat(40),
+        subject: `Replant ${V}: ${note}`,
+        trailers: { 'Replant-Item': grouped, 'Replant-Rung': ['edit'] },
+      },
+      {
+        sha: 'b'.repeat(40),
+        subject: `Replant ${V}: its own note`,
+        trailers: { 'Replant-Item': ['edited-d'], 'Replant-Rung': ['edit'] },
+      },
+    ])
+    const report = renderReport({
+      state: w.stateOf(),
+      inventory: null,
+      items,
+      commits,
+      legacyRole: 'acme_app',
+    })
+    const closed = report.slice(
+      report.indexOf('## How each item was closed'),
+      report.indexOf('## Kit package files this app edits')
+    )
+    expect(closed.split(note).length - 1).toBe(1)
+    expect(closed).toContain('| `edited-a`, `edited-b`, `edited-c` | edit-sealed | edit |')
+    expect(closed).toContain('| `edited-d` | edit-sealed | edit | its own note |')
+    // The package files table too: one row, every file.
+    const edits = report.slice(report.indexOf('## Kit package files this app edits'))
+    expect(edits.split(note).length - 1).toBe(1)
+    expect(report.split(note).length - 1).toBe(2)
+    expect(edits).toContain(
+      '`packages/kit-core/src/edited-a.ts`, `packages/kit-core/src/edited-b.ts`, `packages/kit-core/src/edited-c.ts`'
+    )
+  })
+
   it('closes the .dev.vars leftover when the copy has none, and leaves it when the copy has one', async () => {
     const w = world()
     const copy = tmp('rf-loop-copy-')
