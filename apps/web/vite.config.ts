@@ -5,7 +5,7 @@ import { applyPageIdentity, pageIdentity } from '@rocketflare/kit-tools/design/p
 import { uiBuildReport } from '@rocketflare/kit-tools/design/ui-build-report'
 import { devAliases, readPluginDevs } from '@rocketflare/kit-tools/plugins/plugin-dev'
 import { packageBoundaryPlugin } from '@rocketflare/kit-tools/repository/source-roots'
-import { devAllowedHosts, devPort } from '@rocketflare/kit-tools/setup/dev-ports'
+import { devAllowedHosts, devHost, devPort } from '@rocketflare/kit-tools/setup/dev-ports'
 import {
   CLIENT_OUT_DIR,
   devWatchIgnored,
@@ -38,6 +38,9 @@ const webDir = import.meta.dirname
 // hostname) — DEV_PORT / DEV_ALLOWED_HOSTS, from the shell or apps/web/.dev.vars
 // (packages/kit-tools/src/setup/dev-ports.mjs). `*.localhost` (a public site's host) Vite allows itself.
 const { port } = devPort()
+// Where it listens: 127.0.0.1 unless DEV_HOST opts in to the network (dev sign-in takes any email
+// with no password, so a reachable dev server signs anyone in as anyone; SETUP.md §1.6).
+const { host } = devHost()
 const allowedHosts = [...new Set([...devAllowedHosts(), ...(tunnelHost ? [tunnelHost] : [])])]
 
 // What each installed plugin's manifest declares in its `dev` block (packages/kit-tools/src/plugins/plugin-dev.mjs):
@@ -124,7 +127,24 @@ export default defineConfig(({ command }) => ({
     // its redirects and CORS/CSRF allow-list from it. Fail loudly instead — `pnpm dev` runs
     // packages/kit-tools/bin/dev-server.mjs, whose preflight clears or names the squatter first.
     strictPort: true,
-    host: true,
+    host,
+    // Files the dev server never serves, `/@fs/` included: Vite's own defaults, written out because
+    // a list here replaces them, and the kit's local secrets files beside them. The Cloudflare
+    // plugin appends its own (`.wrangler/`, the toml); tests/config/dev-server-files.test.ts holds it.
+    fs: {
+      deny: [
+        '.env',
+        '.env.*',
+        '*.{crt,pem,key,p12,pfx,cer,der}',
+        '.npmrc',
+        '.yarnrc.yml',
+        '**/.git/**',
+        '.dev.vars',
+        '.dev.vars.*',
+        '.provision.env',
+        '.provision.env.*',
+      ],
+    },
     // Vite's own CORS would answer every preflight before the Worker sees it (the MCP server's
     // any-origin CORS, the app's credentialed one): the Worker's middleware decides, as deployed.
     cors: false,

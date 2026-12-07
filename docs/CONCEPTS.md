@@ -784,7 +784,11 @@ signed-in account is not checked, and the host trusts the plugin's word that it 
   Workflows and cron (`/cdn-cgi/handler/scheduled`) share one `strictPort`: :3000 unless
   `DEV_PORT` is set (shell, then `.dev.vars`; `DEV_UI_PORT` is read as an alias for one release,
   `DEV_API_PORT` is retired; `packages/kit-tools/src/setup/dev-ports.mjs` is the
-  one reader). Vite's own CORS is off, so the Worker answers every preflight; in development the
+  one reader). It listens on `localhost` only, unless `DEV_HOST` opts in (`true` every interface,
+  or an address): then the ready banner says it is on the network and shows Vite's `Network:`
+  addresses. `server.fs.deny` writes Vite's defaults out and adds `.dev.vars`, `.dev.vars.*`,
+  `.provision.env` and `.provision.env.*`, so no request, `/@fs/` included, reads a local secrets
+  file (`apps/web/tests/config/dev-server-files.test.ts`). Vite's own CORS is off, so the Worker answers every preflight; in development the
   app's HTML adds `'unsafe-inline'` to `script-src` for Vite's React Refresh preamble
   (`DEVELOPMENT_HTML_CONTENT_SECURITY_POLICY`). `vite build` writes the client to `dist/ui` and
   the Worker with its deployable config to `dist/api/wrangler.json`, which every deploy names.
@@ -810,7 +814,9 @@ signed-in account is not checked, and the host trusts the plugin's word that it 
 
 **Known gaps:** while `pnpm dev:tunnel` runs, the development instance is public, and its
 password-less dev sign-in (`POST /auth/dev-login`, any email in development) with it: anyone who
-learns the hostname can sign in as any user (`SETUP.md` 1.10 — dummy data, stop it when done);
+learns the hostname can sign in as any user (`SETUP.md` 1.10 — dummy data, stop it when done); so
+can anyone on the network while `DEV_HOST` puts the dev server there (`SETUP.md` 1.6), and the
+server serves every other file under the checkout that the deny list does not name;
 `pnpm dev:tunnel` always targets :3000 (cfld reads `package.json`), whatever `DEV_PORT` says; no `/api/ready` smoke step against a preview; no OpenAPI (`@hono/zod-openapi` is the
 path); no per-PR previews.
 

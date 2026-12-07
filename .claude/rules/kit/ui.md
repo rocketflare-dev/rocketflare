@@ -12,8 +12,8 @@ React 19 + Vite, DaisyUI 5 on Tailwind v4, React Router 7, TanStack Query 5; ser
 Static Assets (SPA fallback). Dev: one Vite on :3000 runs the Worker inside it
 (`@cloudflare/vite-plugin`), so `/api`, `/auth`, `/ws` and each plugin's `apiPrefixes` answer on the
 same port; each installed plugin's aliases come from its manifest's `dev` block
-(`packages/kit-tools/src/plugins/plugin-dev.mjs`); `DEV_PORT` / `DEV_ALLOWED_HOSTS`
-(`packages/kit-tools/src/setup/dev-ports.mjs`). A headless smoke check of the running app works with
+(`packages/kit-tools/src/plugins/plugin-dev.mjs`); `DEV_PORT` / `DEV_ALLOWED_HOSTS` / `DEV_HOST`
+(loopback unless set; `packages/kit-tools/src/setup/dev-ports.mjs`). A headless smoke check of the running app works with
 Playwright on the installed Chrome (`chromium.launch({ channel: 'chrome' })`, a fresh profile; not
 a dependency of the app: install it in a scratch directory outside the repository).
 
