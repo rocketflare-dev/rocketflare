@@ -34,6 +34,8 @@ coverage/
 # Drizzle studio
 .drizzle/
 
+# .claude/ is committed (rules, skills, settings.json): re-include it over a global gitignore that excludes it
+!.claude/
 # Agent worktrees (transient, each is its own git repo)
 .claude/worktrees/
 .claude/settings.local.json
