@@ -41,7 +41,7 @@ development; a default that makes a deployment unsafe counts as deployed.
 | Member | Use what the CASL matrix grants in their tenant; see documents visible to them | Reach another tenant; read a restricted document; raise their own role |
 | Admin | Manage their tenant within the matrix | Create or remove an owner; extract a stored credential |
 | Owner | Everything in their tenant | Reach another tenant |
-| API key | Act as its tenant and role, within its stated scopes and expiry; read its creator's profile, and with a write scope edit it (`PATCH /api/me`, which the CLI uses) | Exceed either; reach `/api/admin/*`; list or act in its creator's other organisations, invitations or access requests |
+| API key | Act as its tenant and role, within its stated scopes and expiry; read its creator's profile, and with a write scope edit it (`PATCH /api/me`, which the CLI uses) | Exceed either; create another key; reach `/api/admin/*`; list or act in its creator's other organisations, invitations or access requests |
 | Support, global admin | Cross-tenant work through `/api/admin/*` and the audited entry path | Keep elevated access after losing the role |
 | Document author (including a colleague or an uploaded file's source) | Supply text that the model reads | Steer another user's model turn into disclosure or an action |
 | The model | Call tools bound to the requester's scope | Choose a tenant, or exceed the requester |

@@ -424,7 +424,7 @@
     "kit-core/./identity/admission#requestAccessAs": { "kind": "function", "tier": "public", "hash": "f683f5511e6d", "refs": ["AccessRequestStatus","AuthContext","CreateAccessRequest","KitDatabase"] },
     "kit-core/./identity/admission#toPublicUser": { "kind": "function", "tier": "public", "hash": "1c696af4fe21", "refs": ["SessionResponse","User"] },
     "kit-core/./identity/api-keys/api-key-admin#ApiKeyAdminScope": { "kind": "interface", "tier": "public", "hash": "9b2cf4ea876e", "refs": ["AuthContext","KitDatabase"] },
-    "kit-core/./identity/api-keys/api-key-admin#ApiKeyCreateDeps": { "kind": "interface", "tier": "public", "hash": "183f35140dfd", "refs": ["ApiKeyWriteDeps","CoreConfig"] },
+    "kit-core/./identity/api-keys/api-key-admin#ApiKeyCreateDeps": { "kind": "interface", "tier": "public", "hash": "8a90c029e61e", "refs": ["ApiKeyAdminScope","ApiKeyWriteDeps","AuthContext","CoreConfig"] },
     "kit-core/./identity/api-keys/api-key-admin#ApiKeyWriteDeps": { "kind": "interface", "tier": "public", "hash": "b3697c05f950", "refs": ["ApiKeyAdminScope","Defer"] },
     "kit-core/./identity/api-keys/api-key-admin#createApiKeyAs": { "kind": "function", "tier": "public", "hash": "7838d7a492d7", "refs": ["ApiKeyCreateDeps","CreateApiKeyRequest","CreateApiKeyResponse"] },
     "kit-core/./identity/api-keys/api-key-admin#listApiKeys": { "kind": "function", "tier": "public", "hash": "a1e6b7ff884b", "refs": ["ApiKey","ApiKeyAdminScope","PaginationQuery"] },

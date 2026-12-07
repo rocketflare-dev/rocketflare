@@ -541,7 +541,8 @@ the operator's record of what it spent is lost with the organisation.
   within its organisation, plus its creator's own profile (`GET`/`PATCH /api/me`): `GET
   /api/tenants` lists that one organisation, and the routes about the person's whole account —
   `POST /api/tenants`, `GET /api/invitations/pending`, `POST /api/access-requests` — answer 403
-  `insufficient_scope` to a key (`withAccountAuth`, and `assertAccountSession` in the service).
+  `insufficient_scope` to a key (`withAccountAuth`, and `assertAccountSession` in the service), as
+  does `POST /api/keys` (`createApiKeyAs`): a key never creates another key.
 - **Magic link** is the zero-credential path: a 256-bit, 15-minute, single-use, SHA-256-hashed
   token. With no email sender configured (§6) the URL is logged, except when `APP_ENV=production`, where it is
   never written to the logs. Past five sign-in mails to one mailbox in 15 minutes the route still

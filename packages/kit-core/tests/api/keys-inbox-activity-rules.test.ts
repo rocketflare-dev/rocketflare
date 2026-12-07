@@ -28,7 +28,7 @@ import { activityEvents, apiKeys, notifications } from '@/db/schema'
 import { kit } from '@/kit'
 import { listActivity } from '../../src/activity/activity'
 import {
-  type ApiKeyAdminScope,
+  type ApiKeyCreateDeps,
   createApiKeyAs,
   listApiKeys,
   revokeApiKeyAs,
@@ -43,11 +43,12 @@ import { buildAbility, emptyAbility } from '../../src/permissions/internal/abili
 
 const db = setupTestDatabase()
 
-type Actor = ApiKeyAdminScope['auth']
+type Actor = ApiKeyCreateDeps['auth']
 
 function actor(userId: string, role: MembershipRole): Actor {
   return {
     user: { id: userId },
+    session: { id: crypto.randomUUID() },
     ability: buildAbility({ role, isGlobalAdmin: false, features: [], domainRoles: {} }, kit.units),
   }
 }

@@ -564,7 +564,7 @@
     "kit-core": {
       "name": "@rocketflare/kit-core",
       "version": "0.52.3",
-      "digest": "dbae0370628cd1f2d40459eb8390363c16d957751af2ab541b94393b49733cac",
+      "digest": "a70f61ef7a59ce04a5cc42095535dcba70654e527db651aaa1db6b9c67e4e906",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@hono/zod-validator": "0.9.1",
@@ -584,7 +584,7 @@
       },
       "files": {
         "CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
-        "README.md": "15e0fe8eeb1305af9a6e280642cc8d61bc46b6318b16206a82d918a95dba9e48",
+        "README.md": "f64860145bff3bd05d772e60b468a9525ca05a1aa50711a9f1ff6fa4281b3765",
         "package.json": "4bb0d2df06a9fc39b6c3c933717da9441d2176ae10a7b40a8daf0e644ed6c441",
         "src/activity/activity-record.ts": "1182217bc2a83b6b4d3c36fd442152589b16a15e02c485a77611af5438a1f457",
         "src/activity/activity.ts": "267d216c07605d61cd3dde9be3562320717c8bd9a4af8e78aa50e75d3ea9b818",
@@ -663,7 +663,7 @@
         "src/http/types.ts": "8de957aa04ad2df84491ba35ba70f5b838c16f256610e9d6629427c3e6e2c031",
         "src/http/validate.ts": "f22eef02d4f1c3a64c1928789b334dee6ebd5a3d218ea339fb040f1a2edf45b2",
         "src/identity/admission.ts": "a5c8891115add9b10d8939a6b09a480b14fb134b4beacc6328359915f8effe36",
-        "src/identity/api-keys/api-key-admin.ts": "60241a716a8c3cbb4c23effe7374ac7d5729e92ace9806a540b01bee16b0ef90",
+        "src/identity/api-keys/api-key-admin.ts": "459ab6252aa5d513982e536267f90d9b8e60e8695cb396eac98ad92ac6cd3d39",
         "src/identity/api-keys/internal/api-key-session.ts": "3fd16be2a821037ceac8c04ebe1ca95c8c4ce2c8e5e42e14f662397b247b1067",
         "src/identity/api-keys/internal/api-keys.ts": "7b56e438c5f26134f0f88a6f44ace667492827c1fc2a45dccb44fa7d42248a8d",
         "src/identity/email-domains.ts": "50171a52a57c3c431d9dd54339cd09162abd5592149b3d0e7e094ba83c2abb77",
@@ -819,7 +819,7 @@
         "tests/api/job-actor.test.ts": "9d2acc8b3d2b27344b5f5866a67ed4ce5c9c6874a8d02c36e0c409c803f8aa3d",
         "tests/api/jobs-consumer.test.ts": "d7de438088982b9d25eb1cf56256edf4b6dd54b5a937fbeb5e94a920486680a9",
         "tests/api/jobs-producer.test.ts": "d15c693750c2f18376fd9a844abea6868c3592def49f52ccd682fa7bcc497727",
-        "tests/api/keys-inbox-activity-rules.test.ts": "4ed1891d38de1b31ca441db99173529b4ea50bebc308393754d89ca00dea25b2",
+        "tests/api/keys-inbox-activity-rules.test.ts": "a6c5832f22343331870875f76989c5510aa24e43996d575a6c4d7f2de76185eb",
         "tests/api/keys.test.ts": "d7ae30441b8a733f0cb5c108fd9d8d5371b8c30b917cec7feb28186dd5019fe4",
         "tests/api/kit-unit-deployment-features.test.ts": "934d1d2d9c98e19147fdf6435400f36570c75ee378ff8efa233c11ee849eb70b",
         "tests/api/kit-units-governance.test.ts": "f322bcb83cea0775ce8f4a7b21862fd80a282ebb0b2c44c5bd65cfb3f57c01b1",
@@ -850,6 +850,7 @@
         "tests/api/schema-supplements.test.ts": "748a5cd5ec86c9b78643e2e6af6bf9b8af942fab18a4059877ca76d4be7d88f3",
         "tests/api/security/ai-config-concurrent-saves.test.ts": "f4f6a3ef234926f0cea071a3ea80d46476e6dbf7dd9cdf0c7195e2482e1bd2f1",
         "tests/api/security/api-key-account-scope.test.ts": "17266b1d6009bb5cbb5f7bef837224a60da6f2503658becc02ae9ce1af7e3acf",
+        "tests/api/security/api-key-creation-needs-session.test.ts": "43379df858863f6ca1e5a6e9f263c607f3d07dd1623c10edd18c00c523962fed",
         "tests/api/security/api-key-scopes.test.ts": "35e5b90e0a5ffab9126dac5c80e2c3c72f2e3f4cb800ac0bb9d59c8fb51f0c70",
         "tests/api/security/cli-login-confirmation.test.ts": "bdafd2c4ca21c7ca5139b04a85c3b957f2eddb23124bc13a61c638e221ba1a7a",
         "tests/api/security/email-domain-admission.test.ts": "d818b783bcaea516fcec9148167ff524e2333296d1f3261b18b7b1a8f1f5945d",
