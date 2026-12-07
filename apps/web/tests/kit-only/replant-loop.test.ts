@@ -1907,6 +1907,8 @@ describe('replant next: items closed by rule', () => {
     expect(lockedVersions(lock)).toEqual({ '@biomejs/biome': '2.6.6', typescript: '6.0.3' })
     expect(lockedVersions(lock, 'apps/web')).toEqual({ zod: '4.1.5' })
     expect(lockedVersions(null)).toEqual({})
+    // A lockfile written with CRLF line ends (a Windows checkout) reads the same.
+    expect(lockedVersions(lock.replaceAll('\n', '\r\n'))).toEqual(lockedVersions(lock))
     const r = carryPackageJson({
       base: JSON.stringify({ devDependencies: { '@biomejs/biome': '^2.6.0' } }),
       ours: JSON.stringify({ devDependencies: { '@biomejs/biome': '^2.6.5' } }),

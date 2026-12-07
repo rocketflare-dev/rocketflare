@@ -79,7 +79,7 @@ export function floorBelow(ten, app) {
  */
 export function lockedVersions(lockText, dir = '.') {
   const out = {}
-  const lines = String(lockText ?? '').split('\n')
+  const lines = String(lockText ?? '').split(/\r?\n/)
   const start = lines.findIndex(l => l === `  ${dir}:` || l === `  '${dir}':`)
   if (start < 0) return out
   let name = null
