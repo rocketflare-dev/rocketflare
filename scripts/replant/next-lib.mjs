@@ -45,7 +45,9 @@
  * One exception runs across the groups: a plugin item that leaves a package whose modules do not
  * load (`breaksModuleLoad`: an import `plugin convert` left out of the package, a 0.x module the
  * rewrite could not settle, a tree not converted yet) is served before the first item whose
- * `done` runs tests (`runsTests`). Vite's package-boundary transform throws on such a file, so
+ * `done` runs tests (`runsTests`, by the paths `done` selects tests by, for every kind: so a theme
+ * carry leftover, whose `done` runs the theme floors, is ranked after the database item and the
+ * unloadable plugin items come before it). Vite's package-boundary transform throws on such a file, so
  * every test whose module graph reaches the app's units fails until it is settled (two
  * rehearsals: every ui and api test of every earlier `done`).
  *
@@ -59,7 +61,7 @@ import { KIT_PACKAGES } from '../lib/kit-packages.mjs'
 import { threeWay } from './carry-lib.mjs'
 import { git, gitOut, quote, TRAILER } from './common.mjs'
 import { readBlobs } from './git-read.mjs'
-import { ROLE_FILES, ROUTES_DIR } from './item-tests.mjs'
+import { pathSelectsTests } from './item-tests.mjs'
 import { inventoryPathOf, kitSide } from './sort-context.mjs'
 import { mergeItems, replantHistory, stateDirOf, writeState } from './state.mjs'
 import { loadWorktreeState } from './status.mjs'
@@ -254,8 +256,9 @@ export function breaksModuleLoad(item) {
 }
 
 /**
- * Whether an item's `done` runs kit tests, from the paths it names (as `item-tests.mjs` selects
- * them from the change): a package file, a role file, a scaffold route, a stylesheet of the app.
+ * Whether an item's `done` runs kit tests, from the paths it names, by the rule `done` selects
+ * them by (`pathSelectsTests`: a package file, a role file, a scaffold route, a stylesheet of the
+ * app), whatever the item's kind.
  */
 export function runsTests(item) {
   if (item.kind === 'edit-sealed') return true
@@ -264,13 +267,7 @@ export function runsTests(item) {
     item.source?.home?.path,
     item.source?.detail?.home?.path,
   ].filter(Boolean)
-  return paths.some(
-    p =>
-      /^packages\/(?:kit|plugin)-[a-z0-9-]+\//.test(p) ||
-      ROLE_FILES.includes(p) ||
-      (p.startsWith(ROUTES_DIR) && /\.[cm]?[jt]sx?$/.test(p)) ||
-      (p.startsWith('apps/web/src/') && p.endsWith('.css'))
-  )
+  return paths.some(pathSelectsTests)
 }
 
 /** The open items (todo and doing) of `state`, in the loop's order; `doing` first. */
@@ -293,11 +290,15 @@ export function orderedOpen(items) {
     return [anchor, item.kind?.startsWith('edit-') ? 0 : 1, ...k]
   }
   const { early } = databaseEarly(items)
-  // Early, the database item sits between the carry leftovers and the imports.
-  const rank = item =>
-    early && placed(item) === 'database'
-      ? GROUPS.indexOf('carry') + 0.5
-      : GROUPS.indexOf(placed(item))
+  // Early, the database item sits between the carry leftovers and the imports; a carry leftover
+  // whose `done` runs tests (a stylesheet's, the theme floors) after it, so the unloadable plugin
+  // items, placed before the first such item below, come after the database item and before it.
+  const rank = item => {
+    const group = placed(item)
+    if (early && group === 'database') return GROUPS.indexOf('carry') + 0.5
+    if (group === 'carry' && runsTests(item)) return GROUPS.indexOf('carry') + 0.75
+    return GROUPS.indexOf(group)
+  }
   const sorted = open.sort((a, b) => {
     if ((a.state === 'doing') !== (b.state === 'doing')) return a.state === 'doing' ? -1 : 1
     const g = rank(a) - rank(b)

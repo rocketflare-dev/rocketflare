@@ -50,6 +50,7 @@ import {
   droppedImportItems,
   failingTestFiles,
   groupSitesLeft,
+  itemHolding,
   kitTestCopies,
   lintPaths,
   lintsWholeTree,
@@ -813,6 +814,45 @@ describe('replant next and done: a plugin item that leaves a package that does n
     expect(all.out.indexOf(blocker.id)).toBeLessThan(all.out.indexOf('edited-core'))
   })
 
+  it('serves a carry leftover whose done runs tests after them, the database item still first, in next --all too', async () => {
+    const w = world()
+    await run(next, [w.wt, '--json'])
+    const theme = {
+      id: 'carry:theme:css:apps/web/src/ui/index.css::root',
+      kind: 'carry-leftover',
+      paths: ['apps/web/src/ui/index.css'],
+      state: 'todo',
+      source: {},
+    }
+    const config = {
+      id: 'carry:config:.gitleaks.toml',
+      kind: 'carry-leftover',
+      paths: ['.gitleaks.toml'],
+      state: 'todo',
+      source: {},
+    }
+    const base = w
+      .stateOf()
+      .items.filter((i: Item) => i.state !== 'done')
+      .map((i: Item) => ({ ...i, state: 'todo' as const }))
+    const ids = orderedOpen([...base, theme, config, blocker] as Item[]).map(i => i.id)
+    // A leftover that runs no test, then the database item, then the unloadable plugin items,
+    // then the theme leftover whose done runs the theme floors.
+    expect(ids.indexOf(config.id)).toBeLessThan(ids.indexOf('carry:migrations:generate'))
+    expect(ids.indexOf('carry:migrations:generate')).toBeLessThan(ids.indexOf(blocker.id))
+    expect(ids.indexOf(blocker.id)).toBe(ids.indexOf(theme.id) - 1)
+
+    addItems(w, [theme, config, blocker])
+    const all = await run(next, [w.wt, '--all'])
+    expect(all.code, all.out).toBe(0)
+    const at = (text: string) => all.out.indexOf(`| ${text} `)
+    expect(at(config.id)).toBeLessThan(at('carry:migrations:generate'))
+    expect(at('carry:migrations:generate')).toBeLessThan(at(blocker.id))
+    expect(at(blocker.id)).toBeLessThan(at(theme.id))
+    // Its section says why it waits.
+    expect(all.out).toContain('## carry-leftover, runs tests (1)')
+  })
+
   it('names the files a test run could not load', () => {
     const wt = '/work/app-replant'
     const out = [
@@ -1056,6 +1096,77 @@ describe('a plugin check that fails on the typecheck', () => {
         new Map([[`${PKG}/src/peers.ts`, ['1:10 TS2307 Cannot find module @/plugins/api/peers.']]]),
       ],
     ])
+  })
+
+  it('treats an item path that is a folder without a trailing slash as a folder (the database item)', () => {
+    const items = [
+      {
+        id: 'carry:migrations:generate',
+        kind: 'carry-leftover',
+        paths: ['apps/web/migrations'],
+        state: 'todo',
+      },
+    ] as Item[]
+    const changed = [
+      'apps/web/migrations/0052_replant.sql',
+      'apps/web/migrations/meta/_journal.json',
+    ]
+    const a = assignFiles(
+      [
+        {
+          id: 'carry:migrations:generate',
+          note: 'the 1.0 migration',
+          nothing: false,
+          also: [],
+          files: [],
+        },
+      ],
+      items,
+      changed
+    )
+    expect(a.problems).toEqual([])
+    expect(a.byDecision.get('carry:migrations:generate')).toEqual(changed)
+    expect(itemHolding(items, 'apps/web/migrations/0052_replant.sql')?.id).toBe(
+      'carry:migrations:generate'
+    )
+    // A sibling whose name only starts the same is not under it.
+    expect(itemHolding(items, 'apps/web/migrations-old/x.sql')).toBeNull()
+  })
+
+  it("never lets a plugin-lint item's package folder claim the files no decision names", () => {
+    const items = [
+      { id: 'lint', kind: 'plugin-lint', paths: [`${PKG}/`], state: 'todo' },
+      { id: 'edit', kind: 'plugin-edit', paths: [`${PKG}/src/a.ts`], state: 'todo' },
+    ] as Item[]
+    const d = (id: string, nothing = false, files: string[] = []) => ({
+      id,
+      note: 'a note of some words',
+      nothing,
+      also: [],
+      files,
+    })
+    const a = assignFiles([d('lint', true), d('edit')], items, [
+      `${PKG}/src/a.ts`,
+      `${PKG}/package.json`,
+    ])
+    expect(a.byDecision.get('lint')).toEqual([])
+    expect(a.problems).toEqual([
+      expect.stringContaining(`${PKG}/package.json belongs to no decision`),
+    ])
+    // Named in a decision's "files", it is that one's.
+    const b = assignFiles([d('lint', true), d('edit', false, [`${PKG}/package.json`])], items, [
+      `${PKG}/src/a.ts`,
+      `${PKG}/package.json`,
+    ])
+    expect(b.problems).toEqual([])
+    expect(b.byDecision.get('lint')).toEqual([])
+    // The folder named in its own "files" claims again.
+    const c = assignFiles([d('lint', false, [`${PKG}/`]), d('edit')], items, [
+      `${PKG}/src/a.ts`,
+      `${PKG}/package.json`,
+    ])
+    expect(c.problems).toEqual([])
+    expect(c.byDecision.get('lint')).toEqual([`${PKG}/package.json`])
   })
 
   it('lets a batch decision close it alone: its folder, and "files" on any decision', () => {
@@ -2092,6 +2203,57 @@ describe('replant next: items closed by rule', () => {
     expect(report).toContain('## Closed by rule')
     expect(report).toMatch(/\| import-gone: .* \| `private-b` \| apps\/web\/src\/b\.ts no longer/)
     expect(report).toContain('| `private-a` | import-private | by rule |')
+  })
+
+  it("prints a grouped decision's note once, with every id it closed", () => {
+    const w = world()
+    const grouped = ['edited-a', 'edited-b', 'edited-c']
+    const items = [
+      ...grouped.map(id => ({
+        id,
+        kind: 'edit-sealed',
+        state: 'done',
+        paths: [`packages/kit-core/src/${id}.ts`],
+        source: {
+          home: { kind: 'sealed', package: 'kit-core', path: `packages/kit-core/src/${id}.ts` },
+        },
+      })),
+      { id: 'edited-d', kind: 'edit-sealed', state: 'done', paths: ['packages/kit-core/src/d.ts'] },
+    ] as Item[]
+    const note = 'one change across the three files, replayed from an earlier decision'
+    const commits = itemCommits([
+      {
+        sha: 'a'.repeat(40),
+        subject: `Replant ${V}: ${note}`,
+        trailers: { 'Replant-Item': grouped, 'Replant-Rung': ['edit'] },
+      },
+      {
+        sha: 'b'.repeat(40),
+        subject: `Replant ${V}: its own note`,
+        trailers: { 'Replant-Item': ['edited-d'], 'Replant-Rung': ['edit'] },
+      },
+    ])
+    const report = renderReport({
+      state: w.stateOf(),
+      inventory: null,
+      items,
+      commits,
+      legacyRole: 'acme_app',
+    })
+    const closed = report.slice(
+      report.indexOf('## How each item was closed'),
+      report.indexOf('## Kit package files this app edits')
+    )
+    expect(closed.split(note).length - 1).toBe(1)
+    expect(closed).toContain('| `edited-a`, `edited-b`, `edited-c` | edit-sealed | edit |')
+    expect(closed).toContain('| `edited-d` | edit-sealed | edit | its own note |')
+    // The package files table too: one row, every file.
+    const edits = report.slice(report.indexOf('## Kit package files this app edits'))
+    expect(edits.split(note).length - 1).toBe(1)
+    expect(report.split(note).length - 1).toBe(2)
+    expect(edits).toContain(
+      '`packages/kit-core/src/edited-a.ts`, `packages/kit-core/src/edited-b.ts`, `packages/kit-core/src/edited-c.ts`'
+    )
   })
 
   it('closes the .dev.vars leftover when the copy has none, and leaves it when the copy has one', async () => {

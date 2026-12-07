@@ -698,6 +698,22 @@ export function rewriteSource({ file, oldFile, text: original, ctx }) {
             `\`${name}\`, which the copy added to ${kitPath}, is a 1.0 export of its own (${shipped[0]}): import 1.0's and fit this file to its signature, which may differ from the copy's`,
             { definedIn: kitPath, candidates: shipped.map(spec => `${spec}#${name}`) }
           )
+        } else if (
+          added?.has(name) &&
+          ctx.maps.paths[kitPath]?.tier === 'public' &&
+          ctx.maps.paths[kitPath]?.spec &&
+          ctx.copyUsesAddedName?.(kitPath, name)
+        ) {
+          // Used by the copy's own edit to that kit module: it goes with the edit, into the
+          // package file 1.0 keeps the module as, and is imported from its public entry.
+          const rec = ctx.maps.paths[kitPath]
+          const target = forImporter(rec.spec)
+          lineItem(
+            'app-added-to-kit-module',
+            name,
+            `\`${name}\` is the copy's own, added to ${kitPath} and used there by the copy's edit to it: it goes with that edit into ${rec.file} (re-make the edit there with \`${name}\` exported), then import it from ${target}`,
+            { definedIn: kitPath, candidates: [`${target}#${name}`] }
+          )
         } else if (added?.has(name)) {
           const home = ctx.suggestHome(kitPath, oldFile ?? file)
           // A plugin package imports no app file: the name goes into the package itself.
@@ -748,11 +764,12 @@ export function rewriteSource({ file, oldFile, text: original, ctx }) {
         }
         // The copy changed this kit declaration's signature: its callers were written against
         // the copy's form, and 1.0 has its own (an edit closed as obsolete leaves them).
-        if (a.to !== 'external' && ctx.copyChangedSignature?.(kitPath, name)) {
+        const changedIn = a.to !== 'external' ? ctx.copyChangedSignature?.(kitPath, name) : false
+        if (changedIn) {
           lineItem(
             'signature',
             name,
-            `the copy changed \`${name}\`'s signature in ${kitPath}, and this file calls the copy's form: fit it to 1.0's \`${a.name ?? name}\` (${target})`,
+            `the copy changed \`${name}\`'s signature in ${typeof changedIn === 'string' ? changedIn : kitPath}, and this file calls the copy's form: fit it to 1.0's \`${a.name ?? name}\` (${target})`,
             { candidates: [`${target}#${a.name ?? name}`] }
           )
         }

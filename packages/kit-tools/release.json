@@ -1299,7 +1299,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "0.52.3",
-      "digest": "20d54d64a41c0914e104c98de535c82b0457e7a8a48170ceb33df6cefbfdca6d",
+      "digest": "0b9579e710faae01008051abb8f0d5e5f5eba08ffe63a15e8681d0238fc2aa39",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1417,7 +1417,7 @@
         "src/plugins/convert/places.d.mts": "12c32a5708671a148347d318f0230be8ed8f81851e60a9a5c84a0f12c16c05ac",
         "src/plugins/convert/places.mjs": "6e634c648130934a419df3f0ab004a0832b7ba3594594bd0753361b71a2d5aab",
         "src/plugins/convert/plan.d.mts": "7c7f987dad45aabc270dab0e5a5186eccbc7d3f752554a4ae5fb663195497ec1",
-        "src/plugins/convert/plan.mjs": "5349189b130403d6934d8b0a6bc513a27eeee49c88b8636cb1faf1a61bd7fe5b",
+        "src/plugins/convert/plan.mjs": "73451f80ab32cd6c55bf053e40e90578cdc20ca5581c3e66b7b3c26cad3f0f12",
         "src/plugins/convert/rules.d.mts": "6d874a4a7350277c99945a2d801ecbacccf463ab05a78e3278f8a88976e8a1cc",
         "src/plugins/convert/rules.mjs": "21f436941ec3a926f743f324feff4302f68aa452966c1df4f5e48377a727201e",
         "src/plugins/internal/examples-lib.d.mts": "fd16e6e6b12659d470afa17212fe6c9bf0c8e7a5a20f5f7499ea04310c55da39",
@@ -1586,7 +1586,7 @@
         "tests/config/plugin-check-sort.test.ts": "01c81e80ebc34f10d6cbbfc0b76fd60f56a35b37a9c06db13b744d5f7f29ec6b",
         "tests/config/plugin-check-uploads.test.ts": "18fc1729608130a082ae65c7bb3c0ecae9a779eb63d124013d0114ce39472ba0",
         "tests/config/plugin-compat.test.ts": "8d920c85a24112bb5bd54a1553391d51c987b1498a99661bec16e805e1fa1a72",
-        "tests/config/plugin-convert.test.ts": "51d3021b295e6d23b1d2f35c078d46e03ed98dccec2e426f37380fb69824cb3a",
+        "tests/config/plugin-convert.test.ts": "f6fdc3bef574753ba442073c86a518125fff2c015908df8a4d1bc96218707996",
         "tests/config/plugin-dev.test.ts": "693123d0ab31976d60c323f0100d55e76ae385b9d1a3a6426e4ca65b1638df48",
         "tests/config/plugin-lib.test.ts": "22afa7faade1b66d519693e0c9ec3bc30611745c30d36a25170567ded33c6141",
         "tests/config/plugin-package-attacks.test.ts": "3d03996f837479b7bf41a4888b957fdf8ebfd122aa496edcec9c917f74c68f73",

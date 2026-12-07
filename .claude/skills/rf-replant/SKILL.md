@@ -158,6 +158,14 @@ Its brief, in full:
 - it reports: the items it closed (id and rung), the items it left and why, every exported
   signature of the package it changed, and the commands it ran with their results.
 
+**A replay needs no sub-agent; new judgement does.** The sub-agent is for decisions nobody has
+made yet. When a busy package's items replay decisions already made (an earlier rehearsal's
+patches and notes, applied and closed as one large batch, rule 1), the main loop does the replay
+itself, with no sub-agent, however many items the package has. What the replay leaves open on that
+package (items it did not cover, or that came out differently this time) is new judgement: if it
+is still about eight or more items, hand those, and only those, to one sub-agent after the batch;
+fewer, work them in the main loop.
+
 When it returns, read its report, run `status`, and take the items it left with `next`. A
 signature it changed cascades: the app's other plugin packages that import this one fail their
 `plugin check` until they follow. The sub-agent leaves them alone; the main loop runs plain
@@ -212,6 +220,15 @@ inside Vite on `DEV_PORT`). For each role the seed prints (owner, admin, member)
 - no API call answers 4xx or 5xx while those pages load;
 - the plugins' pages are styled (their classes reach the stylesheet);
 - a member gets 403 on an admin write.
+
+A plugin or page behind a feature flag the seed leaves off: turn it on with `pnpm seed --demo
+--feature <key>` (repeatable; the seeded tenant's override), or through `/admin/feature-flags`
+as a **global** admin. Writing a flag (`PATCH /api/admin/feature-flags/<key>`) needs the platform
+flag: the tenant's owner and admin get 403. The seed creates one global admin and prints it
+(`user  admin@<devAccountDomain>  global admin`, the domain from `apps/web/src/brand.ts`; not
+`admin@example.test`, which is the tenant's admin); on a deployment it is an address in
+`BOOTSTRAP_ADMIN_EMAILS`. A flag marked `environmentGated` also needs its key in
+`FEATURES_ENABLED` in `.dev.vars`.
 
 A headless Playwright script over the installed Chrome (`channel: 'chrome'`, a fresh context, no
 shared profile) does this; write it outside the worktree and never commit it. Report each failure

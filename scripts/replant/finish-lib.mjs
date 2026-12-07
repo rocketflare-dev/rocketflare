@@ -40,6 +40,28 @@ export function itemCommits(commits) {
   return out
 }
 
+/**
+ * `items` in runs closed by one decision: the items one commit closed with one note (a batch
+ * decision with `"also"`, or a replayed group), in their order, so its note is printed once. An
+ * item closed by rule keeps a row of its own: its note is its own reason.
+ */
+function byDecision(items, commits) {
+  const groups = []
+  const at = new Map()
+  for (const i of items) {
+    const c = commits[i.id]
+    const key = c.auto ? null : `${c.commit}\0${c.note}\0${c.rung ?? ''}`
+    if (key !== null && at.has(key)) {
+      at.get(key).push(i)
+      continue
+    }
+    const group = [i]
+    groups.push(group)
+    if (key !== null) at.set(key, group)
+  }
+  return groups
+}
+
 /** The commands of the database step, for this app (the workbench's `docs/replant/database.md`). */
 export function databaseSteps({ workbench, legacyRole, version }) {
   const r = `node ${workbench}/scripts/replant.mjs`
@@ -149,12 +171,12 @@ export function renderReport({
       row(['Item', 'Kind', 'Rung', 'What was done', 'Commit']),
       row(['---', '---', '---', '---', '---'])
     )
-    for (const i of worked) {
-      const c = commits[i.id]
+    for (const group of byDecision(worked, commits)) {
+      const c = commits[group[0].id]
       L.push(
         row([
-          `\`${i.id}\``,
-          i.kind,
+          group.map(i => `\`${i.id}\``).join(', '),
+          [...new Set(group.map(i => i.kind))].join(', '),
           c.auto ? 'by rule' : (c.rung ?? ''),
           c.note,
           `\`${c.commit.slice(0, 12)}\``,
@@ -184,9 +206,17 @@ export function renderReport({
   if (edits.length === 0) L.push('None: every kit package is as the release shipped it.', '')
   else {
     L.push(row(['Item', 'File', 'What was done']), row(['---', '---', '---']))
-    for (const i of edits) {
-      const at = i.source?.home?.path ?? i.paths?.[0] ?? ''
-      L.push(row([`\`${i.id}\``, at ? `\`${at}\`` : '', commits[i.id].note]))
+    for (const group of byDecision(edits, commits)) {
+      const at = [
+        ...new Set(group.map(i => i.source?.home?.path ?? i.paths?.[0] ?? '').filter(Boolean)),
+      ]
+      L.push(
+        row([
+          group.map(i => `\`${i.id}\``).join(', '),
+          at.map(p => `\`${p}\``).join(', '),
+          commits[group[0].id].note,
+        ])
+      )
     }
     L.push(
       '',

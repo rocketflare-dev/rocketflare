@@ -83,6 +83,10 @@ describe.skipIf(!HAS_OLD_RELEASE)('replant carry (needs the 0.51.4 tag in this c
     const planted = git(a.wt, 'rev-parse', 'HEAD')
     const r = replant(['carry', a.wt, '--apply'])
     expect(r.code, r.out).toBe(0)
+    // The hint names the steps in the order `next` serves them: guidance first, not the rewrite.
+    expect(r.out).toMatch(
+      /Next: `next`, which runs the steps left in order \(guidance, tests, the import rewrite, the plugins\), then the items\./
+    )
     const phases = git(
       a.wt,
       'log',

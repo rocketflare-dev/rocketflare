@@ -37,6 +37,7 @@ import {
   pendingPhases,
   RUNGS,
   readDiff,
+  runsTests,
   scaffoldProposal,
   seamHints,
 } from './next-lib.mjs'
@@ -831,7 +832,10 @@ async function listAll(io, parsed, state, wt) {
     io.log(...L)
     return EXIT.ok
   }
-  const sectionOf = r => (r.id === DATABASE_ITEM ? 'database' : r.kind)
+  // A carry leftover whose `done` runs tests waits for the unloadable plugin items: its own section.
+  const testing = new Set(open.filter(i => groupOf(i) === 'carry' && runsTests(i)).map(i => i.id))
+  const sectionOf = r =>
+    r.id === DATABASE_ITEM ? 'database' : testing.has(r.id) ? `${r.kind}, runs tests` : r.kind
   const kinds = [...new Set(rows.map(sectionOf))]
   L.push(
     `${rows.length} open item(s)${want ? ` of ${want}` : ''}, in the loop's order (nothing marked doing):`

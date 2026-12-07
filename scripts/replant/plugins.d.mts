@@ -32,3 +32,5 @@ export function rederiveDependents(
   changed: readonly string[],
   options?: { typecheck?: (wt: string, id: string) => string }
 ): string[]
+/** The files of `dir` a Biome run's output names, sorted and once each. */
+export function biomeReportedFiles(out: string, dir: string): string[]
