@@ -9,7 +9,7 @@ provisioning of a deployment, the seed, the design tools and the local dev stack
 over its whole schema, its units, its brand): `apps/web/scripts/seed.ts`,
 `apps/web/scripts/agent-replay.ts`, `apps/web/scripts/tool-egress.ts`. The kit repository's own
 maintainer tooling (the release cutter, the ledger, the boundary check, the codemod, the nudges)
-stays under `scripts/` and never reaches a copy. So does the 0.x refuser, the script a 0.x
+stays in the kit repository and never reaches a copy. So does the 0.x refuser, the script a 0.x
 copy's `kit:upgrade` hands its run to, read from the release it fetched. A 1.x copy's
 `kit:upgrade` is `bin/upgrade.mjs`, here.
 
@@ -96,7 +96,7 @@ Every module has one of three tiers, and its path shows which:
   kit's own tests import it (`@rocketflare/kit-tools/plugins/internal/surface`,
   `@rocketflare/kit-tools/database/internal/sql`); an app does not.
 - **Private:** not listed in `exports`. The commands import them by a relative path
-  (`../src/gate/gate-lib.mjs`), and so does the kit repository's own tooling under `scripts/`.
+  (`../src/gate/gate-lib.mjs`), and so does the kit repository's own tooling.
 
 A module written in JavaScript (`.mjs`) carries its types beside it (`.d.mts`), under the same
 subpath.
@@ -126,8 +126,8 @@ kit outside the range is a warning, never a refusal.
 
 ### The release manifest and `kit:verify`
 
-`release.json` (beside `src/`) is the release manifest: for each of the twelve kit packages its
-name, version, resolved third-party dependencies (from `pnpm-lock.yaml`), a digest, and the sha256
+`release.json` (beside `src/`) is the release manifest: for each package it ships (the twelve
+`kit-*` packages and the vendored `plugin-example-feature`) its name, version, resolved third-party dependencies (from `pnpm-lock.yaml`), a digest, and the sha256
 of every file, as git stores it (a symbolic link as its target). A package's digest is the sha256
 of its `<hash>  <path>` listing in byte order, the same as `git ls-files | LC_ALL=C sort | xargs
 shasum -a 256 | shasum -a 256` run inside the package. The files counted are every file git
@@ -304,15 +304,7 @@ The mirror, all under the git-ignored `.upgrade/`: `kit.git` (the blobless clone
 `remote.origin.url` is `kit.repo` as written), and per release `<version>/tree/` (the release at
 its tag, checked), `<version>/stage/` (where the app's Biome formats a rendered file),
 `<version>/diffs/…`, `<version>/report.{md,json}` and
-`<version>/state.json`. The report JSON's top-level keys: `format`, `status`
-(`plan|refused|writing|applied|failed`), `from`, `to`, `commit`, `refusals`, `runsCode` (`[{path,
-rule, trigger, change: replaced|added|removed|leftAlone, scaffold, diff, scripts?, build?}]`),
-`packages`
-(`swapped`, `added`, `removed`, `merged`, `held`), `held`, `items`, `scaffold` (`replaced`,
-`added`, `removed`, `changedByApp`, `ownSinceBirth`, `deletedByApp`, `keptRemovedByKit`,
-`appFileThere`, `skippedSurface`), `plugins` (`[{id, package, version, status:
-compatible|incompatible|cannot-compare, members, reason}]`), `manifestKeys`, `regenerated`, `dependencies`, `database`,
-`exportChanges`, `notes`, `commands`, `writes`, `diffs`, `authentication`, `undo`, `run`.
+`<version>/state.json`. The report JSON's fields are `src/upgrade/upgrade-report.mjs`'s.
 
 Fixed in 1.0.0, because an older release's upgrader runs a newer one: the bin path, the
 `KIT_UPGRADE_ROOT` hand-over with `--no-fetch`, the mirror layout, the lock's format (the
@@ -387,17 +379,15 @@ projects (`api`, `ui`, `config`): the app is their host. A test reaches its own 
 relative path (its private modules included), another kit package by name (a public or
 `internal/` entry, never a relative path out), the test kit by `@rocketflare/kit-testkit/…`, and
 the app's shell by `@/…`. `devDependencies` names the kit packages the tests import beyond the
-package's own dependencies. In the kit repository,
-`apps/web/tests/kit-only/kit-package-manifests.test.ts` holds that list and
-`apps/web/tests/kit-only/test-imports.test.ts` the import rule. The API tests need the test
-database (`pnpm test` starts it).
+package's own dependencies. In the kit repository, kit-only
+tests hold that list and the import rule. The API tests need the test database (`pnpm test` starts it).
 
 `tests/config/` (the gate and its `--changed` selection, provisioning, the rename,
 the bootstrap, the plugin tool, the package boundary, `kit:verify` and `kit:upgrade`,
 the last over git fixtures in `tests/config/fixtures/upgrade-kit.ts`) and `tests/api/` (the database roles,
 the seed's features). They ship with the copy, as the package does. The kit repository's
 tests of its maintainer tooling (the release, the codemods, the ledger, the kit manifest) stay
-in `apps/web/tests/kit-only/`, which a copy never has.
+in the kit repository; a copy never has them.
 
 In the kit repository every package's tests run in `pnpm test` and the gate. In an app they
 are not collected, edited or not: they ran when the kit released the package
@@ -407,5 +397,4 @@ are not collected, edited or not: they ran when the kit released the package
 
 - All of them: `pnpm test api config packages/kit-tools/tests`.
 - One file: `pnpm test config packages/kit-tools/tests/config/gate-changed.test.ts`.
-- The kit's maintainer tests (kit repository only): `pnpm test kit-only`.
 - The package alone: `pnpm --filter @rocketflare/kit-tools typecheck`.

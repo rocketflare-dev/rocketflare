@@ -742,8 +742,7 @@ all of that, so the gate passes by construction, and refuses a version whose `de
 `.github/ci-plugins.json` entries no longer resolve at their pinned ref (D31, above).
 **Released history is never rewritten** — a copy pins a kit commit and a force-push orphans it. One tag ships `apps/web` and `apps/cli` together — the `apps/*` and `packages/*` versions
 are informational and are not checked. The kit itself has one
-more step after the tag, which nothing automates: updating rocketflare.dev's changelog
-(`CONTRIBUTING.md`, "Cutting a release"). A Claude Code `PreToolUse` hook
+more step after the tag, which nothing automates: updating rocketflare.dev's changelog. A Claude Code `PreToolUse` hook
 (`scripts/release-site-nudge.mjs`) reminds the agent of it on any commit that changes the root
 `package.json` version, in the kit and in the plugins monorepo (which carries a copy).
 

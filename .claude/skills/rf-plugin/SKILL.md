@@ -16,7 +16,7 @@ direction it imports the kit only through the DECLARED entries — `@rocketflare
 context family), `@rocketflare/kit-contracts/plugins/api`, the CLI's `@rocketflare/kit-cli/plugins/*`,
 `@testkit/*` — and receives everything else as injected context. `docs/plugin-surface.json` is the
 generated list of that surface; a plugin's derived `uses` is checked against the ledger by name.
-`docs/CONCEPTS.md` §16 is the design; `apps/web/src/plugins/CLAUDE.md` is the seam; `reference.md`
+`docs/CONCEPTS.md` §16 is the design; `apps/web/src/plugins/KIT.md` is the seam; `reference.md`
 beside this file opens with "What you want to do" (the name to import for each job), then the
 manifest shape, the exit codes and what each command verifies.
 
@@ -305,7 +305,7 @@ package's `plugin.json`: `pnpm plugin add` reads it from there.
 
 What the plugin's code may and may not do — namespacing, the declared import entries, the
 module-evaluation trap, each `ServerPlugin` / `UiPlugin` slot, the isolation test it owns — is
-`apps/web/src/plugins/CLAUDE.md`; read it before writing plugin code. Two `plugin.json` keys carry
+`apps/web/src/plugins/KIT.md`; read it before writing plugin code. Two `plugin.json` keys carry
 its compatibility, and only one of them is written by a person: a top-level **`"kit"`**, a semver
 range of the kit releases it supports (`">=1.0.0 <2"`), and **`uses`**, the kit names it imports.
 **Never hand-write `uses`**: `pnpm plugin export` derives it from the plugin's own imports.

@@ -71,11 +71,10 @@ AI through `kit-sdk` (`ctx.ai`, `ctx.knowledge`, the chat stream) rather than im
 **Four contexts, lowest first: spend, inference, knowledge, conversation.** Each folder belongs to
 one (the Folders table says which; the root `config.ts` is spend's, and `unit.ts`, `schema.ts`,
 `relations.ts` and `internal/` are conversation's, because they assemble the whole package). A file
-may import its own context and earlier ones, never a later one, and the kit checks it. Pieces were
-moved down to keep it so: `spend/tokens.ts` (`CHARS_PER_TOKEN`, `estimateTokens`),
-`models/usage-tap.ts` and `tool-loop/internal/context.ts`. No crossing is left: saving an
-embeddings config (`models/configs.ts`) calls each unit's `onEmbeddingsModelChanged`, and the
-knowledge unit's enqueues the re-embed (`knowledge/documents/reindex.ts`) before the save answers.
+may import its own context and earlier ones, never a later one, and the kit checks it. When a
+lower context must reach a higher one, it takes a hook: saving an embeddings config
+(`models/configs.ts`) calls each unit's `onEmbeddingsModelChanged`, and the knowledge unit's
+enqueues the re-embed (`knowledge/documents/reindex.ts`) before the save answers.
 
 Each context has its own database view (`<folder>/internal/database.ts`), so a module's type says
 which tables it may read.
@@ -126,12 +125,12 @@ The smaller areas:
 | `prompts/internal/registry.ts` | the prompt registry and overrides: `promptRegistry(units)`, `CORE_PROMPT_REGISTRY` (the kit's own: chat, compaction, decisions, knowledge, the eval judge), `resolvePrompt`, the only runtime read |
 | `prompts/prompt-admin.ts` | the registry as a person reads and overrides it: every rule behind `apps/web/src/api/routes/ai-prompts.ts`. `listPromptsAs`, `getPromptAs` (`read Prompt`, then `canSeePrompt`: hidden is the unknown-key 404), `overridePromptAs`, `revertPromptAs` (`manage Prompt`; 400 `invalid_visibility` for `groups` on a core prompt; the unit's placement stamps a first save), `requirePromptKey` (404 `prompt_not_found`, called AFTER the ability). Activity rows go through the caller's `defer` |
 | `prompts/prompt-visibility.ts` | who may READ a prompt, the one rule both prompt routes share |
-| `decisions/` | the `ctx.decide` engines behind ONE seam (`types.ts`: `DecisionClient { provider, method, ask(request, { model, signal }) }`). `typesafe.ts` is TypeSafe's System One API (Jev) over plain `fetch`: the request IS the shared `DecisionRequest`; a status maps to an `AiError` through `codeForStatus`; 429 and 529 are retried twice in the call (`TYPESAFE_RETRY_DELAYS_MS`, `sleep` injectable); a noul's confidence is derived (`\|2p − 1\|`; the wire carries none); a missing answer throws rather than returning a partial set. `llm.ts` is the fallback: ONE forced `submit_judgments` call whose schema has a property per question (`p_yes`, an option map, `level_<i>`), normalised, with confidence from the SAME shared formulas, `method: 'llm_self_report'`. Resolution is `models/internal/resolve.ts`'s `resolveDecisions` |
+| `decisions/` | the `ctx.decide` engines behind ONE seam (`types.ts`: `DecisionClient { provider, method, ask(request, { model, signal }) }`). `typesafe.ts` is TypeSafe's System One API (Jev) over plain `fetch`: the request IS the shared `DecisionRequest`; a status maps to an `AiError` through `codeForStatus`; 429 and 529 are retried twice in the call (`TYPESAFE_RETRY_DELAYS_MS`, `sleep` injectable); a noul's confidence is derived (`\|2p − 1\|`; the wire carries none); a missing answer throws rather than returning a partial set. `internal/llm.ts` is the fallback: ONE forced `submit_judgments` call whose schema has a property per question (`p_yes`, an option map, `level_<i>`), normalised, with confidence from the SAME shared formulas, `method: 'llm_self_report'`. Resolution is `models/internal/resolve.ts`'s `resolveDecisions` |
 | `chat/chat-turn.ts` | ONE implementation of a streamed chat turn, in AG-UI (rules below) |
 | `chat/agui-router.ts` | `POST /api/agui/run`, the AG-UI protocol endpoint the app mounts: it reconciles the input against the stored conversation and calls the same turn |
 | `chat/internal/agui.ts` | the AG-UI transport and the pure pieces the encoder does not cover; `aguiToolEvents`, shared by both chat paths |
 | `chat/conversations.ts` | the kit chat's conversations as their owner acts on them: every rule behind `apps/web/src/api/routes/chat.ts` but the stream. `listConversationsAs` (`{ items, total }`), `createConversationAs` (`create Conversation`, then `resolveChat`, the 503 before any row, then the row and its activity through `defer`), `getConversationAs`, `conversationStatsAs` / `compactConversationAs` (`read Conversation` AND `manage AiConfig`; compact is 409 `nothing_to_compact` or a forced `chat.compact` job on the REQUIRED `jobs`), `deleteConversationAs`, `conversationForTurnAs` (`update Conversation`: the row `prepareChatTurn` is handed). Each asserts first, then `requireUuid`, then the tenant AND owner read (another member's thread is the 404, an admin's view included). `toConversation` / `toMessage` |
-| `chat/chat-history.ts` · `chat-compact.ts` · `chat-stats.ts` · `home-sections.ts` | how much of a thread a turn replays (`CHAT_HISTORY_MAX_CHARS`) · the `chat.compact` job, folding what no longer fits into a rolling summary · the chat inspector's derived figures · the chat part of Home (chat readiness) |
+| `chat/chat-history.ts` · `chat-compact.ts` · `chat-stats.ts` · `internal/home-sections.ts` | how much of a thread a turn replays (`CHAT_HISTORY_MAX_CHARS`) · the `chat.compact` job, folding what no longer fits into a rolling summary · the chat inspector's derived figures · the chat part of Home (chat readiness) |
 | `unit.ts` · `chat/unit.ts` · `knowledge/unit.ts` | the three units (above): the base's spend part of Home; chat's job and Home part; knowledge's jobs, dropped-job handling, upload target, visibility resource, Home part and re-embed hook |
 
 ## Where a new thing goes
@@ -145,7 +144,7 @@ The smaller areas:
   (`.claude/rules/kit/tools.md`). Only the kit's own knowledge tools are in `knowledge/tools/`.
 - **A new prompt:** the kit's own is a `CORE_PROMPT_REGISTRY` entry (title, description,
   `variables`, `defaultText`); an agent's or a unit's is its unit's `prompts`. All are read through
-  `resolvePrompt(db, tenantId, key, vars)`; no migration.
+  `resolvePrompt`; no migration.
 - **A new job:** in the area that owns it, named after its type (`document.index` →
   `knowledge/documents/document-index.ts`), registered on the unit that owns the area
   (`chat/unit.ts`, `knowledge/unit.ts`, else `unit.ts`).
@@ -207,10 +206,8 @@ projects (`api`, `ui`, `config`): the app is their host. A test reaches its own 
 relative path (its private modules included), another kit package by name (a public or
 `internal/` entry, never a relative path out), the test kit by `@rocketflare/kit-testkit/…`, and
 the app's shell by `@/…`. `devDependencies` names the kit packages the tests import beyond the
-package's own dependencies. In the kit repository,
-`apps/web/tests/kit-only/kit-package-manifests.test.ts` holds that list and
-`apps/web/tests/kit-only/test-imports.test.ts` the import rule. The API tests need the test
-database (`pnpm test` starts it).
+package's own dependencies. In the kit repository, kit-only
+tests hold that list and the import rule. The API tests need the test database (`pnpm test` starts it).
 
 `tests/api/` (chat, knowledge, documents, retrieval, the tools) and `tests/config/`
 (the model client, the tool loop, chunking, extraction). Each area guide lists its own.

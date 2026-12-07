@@ -2,7 +2,7 @@
  * The compact form one knowledge document takes wherever it is cited — a Search result header, an
  * agent run's sources, a chat answer. **Markdown-free by construction**: heroicons,
  * `react-router`, the shared schemas and `lib/format` only. That is what lets it live in the
- * `components/shared` barrel `App.tsx` imports eagerly — `components/ai/Markdown` must stay in the
+ * `components/shared` barrel `App.tsx` imports eagerly — `components/chat/Markdown` must stay in the
  * lazy chat and agents chunks, so a card that rendered markdown could never be used from Search.
  *
  * `excerpt` is the head of the document's text, not a summary and not a thumbnail (there is no

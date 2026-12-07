@@ -28,8 +28,8 @@
  *     second, deliberate run, which is the whole of decision 1's "installing a plugin is as
  *     trusting as merging a pull request".
  *
- * Exit 0 ok · 1 error · 2 usage · 3 unreachable with no cached mirror · 4 applied with rejects
- * (work remains, not a failure) · 5 no plugin manifest at the source · 6 a requirement is unmet ·
+ * Exit 0 ok · 1 error · 2 usage · 3 unreachable with no cached mirror · 5 no plugin package at
+ * the source · 6 a requirement is unmet ·
  * 7 the target path already exists. Zero dependencies, Node ≥ 24.
  */
 import { spawnSync } from 'node:child_process'
@@ -204,7 +204,7 @@ export const USAGE = `usage: node packages/kit-tools/bin/plugin.mjs <command> [o
                           (the authoring loop); a repo is mirrored under ${WORK_DIR}/. Prints the
                           plan and stops.
     --subdir <dir>        the plugin lives in a subdirectory of that repository
-    --apply               actually install it: copy, write the five barrel lines, add dependencies
+    --apply               actually install it: copy, write the barrel lines, add dependencies
                           and record the surface
     --no-fetch            use the cached mirror as-is (offline)
     --allow-dirty         install onto a tree with uncommitted changes
@@ -267,7 +267,7 @@ export const USAGE = `usage: node packages/kit-tools/bin/plugin.mjs <command> [o
 
   -h, --help
 
-Exit 0 ok · 1 error · 2 usage · 3 unreachable with no cached mirror · 4 applied with rejects ·
+Exit 0 ok · 1 error · 2 usage · 3 unreachable with no cached mirror ·
 5 no plugin package at the source (a ${PLUGIN_MANIFEST_FILE} plugin is the shape before 1.0) ·
 6 a requirement is unmet · 7 the target path exists ·
 8 applied, but the plugin fails \`plugin check <id>\` (another plugin's failures are reported, not this exit).`

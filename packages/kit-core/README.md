@@ -90,7 +90,7 @@ This package's public modules, by folder:
 
 - root: `unit`, `config`, `schema`, `relations`
 - `activity/`: `activity` · `admin/`: `admin-console` · `config/`: `build`, `registry` · `db/`:
-  `client` · `events/`: `registry` · `features/`: `flags` · `files/`: `files`, `upload-targets`, `uploads` · `home/`: `home` ·
+  `client`, `supplements` · `files/`: `files`, `upload-targets`, `uploads` · `home/`: `home` ·
   `jobs/`: `validated-jobs` · `notifications/`: `notifications` · `observability/`: `logger`, `telemetry` ·
   `realtime/`: `ws-router` · `units/`: `live-record`, `units` · `platform/`: `host`, `types`
 - `http/`: `api-prefixes`, `errors`, `pagination`, `route-helpers`, `router`, `types`, `validate`;
@@ -192,7 +192,7 @@ assert nothing and stay `(db, tenantId, …)` for other callers.
   `org/invitations.ts`, `org/tenant-admin.ts` over `org/tenants.ts`), which other callers (seeds,
   the session answer, the accept flow) use unchecked. Owner-only is `isOwnerLevel`, never a CASL
   action; any other role rule is the matrix's (`holdsIn`, `seesAllRows`, `rolesThatCan`), never a
-  role name (`apps/web/tests/kit-only/role-name-comparisons.test.ts`).
+  role name (a kit-repository test lists the few comparisons that stay).
 - What is about the whole account (`createTenantAs`, `listMyPendingInvitations`, `requestAccessAs`)
   asserts `assertAccountSession` (`identity/api-keys/internal/api-key-session.ts`, 403
   `insufficient_scope` for an API key) itself, as well as the route's `withAccountAuth`.
@@ -339,8 +339,8 @@ never here.
 - **A flag is configuration, not an ability.** Gate on `auth.features`, never on
   `access Feature:<name>`.
 - **The matrix is checked at start.** `checkMatrix` refuses an app matrix that breaks the owner's
-  governance or support's limits; keep `apps/web/tests/kit-only/default-matrix.test.ts` in step
-  with the table in `packages/kit-core/src/permissions/README.md`.
+  governance or support's limits. An app proves its own matrix with the roles conformance suite
+  (`@testkit/conformance/roles`, run by `apps/web/tests/api/roles-conformance.test.ts`).
 
 ## Testing it
 
@@ -349,10 +349,8 @@ projects (`api`, `ui`, `config`): the app is their host. A test reaches its own 
 relative path (its private modules included), another kit package by name (a public or
 `internal/` entry, never a relative path out), the test kit by `@rocketflare/kit-testkit/…`, and
 the app's shell by `@/…`. `devDependencies` names the kit packages the tests import beyond the
-package's own dependencies. In the kit repository,
-`apps/web/tests/kit-only/kit-package-manifests.test.ts` holds that list and
-`apps/web/tests/kit-only/test-imports.test.ts` the import rule. The API tests need the test
-database (`pnpm test` starts it).
+package's own dependencies. In the kit repository, kit-only
+tests hold that list and the import rule. The API tests need the test database (`pnpm test` starts it).
 
 `tests/api/` (database-backed: members, invitations, groups, tenants, the sign-in
 flows, jobs, cron, uploads, row-level security, the role pins in `tests/api/__pins__/`) and

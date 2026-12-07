@@ -62,9 +62,7 @@ Every module has one of three tiers, and its path shows which:
 
 An app or a plugin imports public subpaths only. A plugin's commands import
 `@rocketflare/kit-cli/plugins/api` (the client, the context, the errors and the output helpers, in
-one module) and `plugins/types`. A published plugin built against an older kit imports `'../api'`
-and `'../types'` from its folder under `apps/cli/src/plugins/`: those two app files are stubs over this
-package's `plugins/` modules, kept until each plugin has its next major.
+one module) and `plugins/types`.
 
 ## How it works
 
@@ -115,8 +113,8 @@ The package's tests live in it, under `tests/cli/` , and run in the app's CLI
 (`apps/cli/vitest.config.ts` collects them beside its own): vitest, Node environment, no server
 needed (mocked `fetch`, a temporary config directory, a real loopback server for the login). A
 test reaches the package's private modules by a relative path; the entry tests run the app's
-`apps/cli/src/cli.ts` as a process. In the kit repository,
-`apps/web/tests/kit-only/test-imports.test.ts` holds the import rule.
+`apps/cli/src/cli.ts` as a process. In the kit repository, a kit-only
+test holds the import rule.
 
 In the kit repository every package's tests run in `pnpm test` and the gate. In an app they
 are not collected, edited or not: they ran when the kit released the package

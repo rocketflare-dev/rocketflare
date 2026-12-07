@@ -1,7 +1,7 @@
 # /rf-plugin — reference
 
 What `pnpm plugin` reads, what it refuses, and what each command proves. The design and its
-reasons are `docs/CONCEPTS.md` §16; the seam is `apps/web/src/plugins/CLAUDE.md`. This file is for
+reasons are `docs/CONCEPTS.md` §16; the seam is `apps/web/src/plugins/KIT.md`. This file is for
 looking things up mid-run.
 
 **Contents:** [What you want to do](#what-you-want-to-do) · [Exit codes](#exit-codes-pnpm-plugin---help-is-authoritative) ·
@@ -445,7 +445,7 @@ public mount outside the plugin's own `/api/hooks/<id>` and any authed mount und
 
 ## Identity and SSO
 
-The contract is in `apps/web/src/plugins/CLAUDE.md` (never write a session; prove the tenant first;
+The contract is in `apps/web/src/plugins/KIT.md` (never write a session; prove the tenant first;
 `linkByEmail` only for a proved domain). The semantics, from `packages/kit-sdk/src/identity.ts`:
 
 - **`identityFor(c, '<id>').signIn({ subject, email, emailVerified, name, tenantId?, role? })`**,

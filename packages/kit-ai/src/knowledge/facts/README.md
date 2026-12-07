@@ -9,7 +9,7 @@ from documents, attached to the app's rows or to staging entities, behind the te
 | File | What |
 |---|---|
 | `types.ts` · `internal/registry.ts` · `internal/resolve.ts` | `EntityTypeRegistration` (its header is the template for a new entity type), `knowledgeEntityTypes()` (every domain's and plugin's types, each `<unit id>.<name>`: a bare name is refused; validated; a test registers fixture types with `overrideKnowledgeEntityTypesForTests`, never `vi.mock`), `resolverFor` / `defaultEntityResolver` (which row IS this name: extraction and `lookup_facts`), `mentionFinderFor` / `defaultMentionFinder` (which rows does this QUERY name: the facts block, rows with facts only), `rowSearchFor` / `defaultRowSearch` (what a person typing finds: the Promote picker) |
-| `enqueue.ts` | `enqueueKnowledgeExtraction`: checks the flag and the registered types, never throws. Reached lazily from `../documents/ingest.ts` |
+| `internal/enqueue.ts` | `enqueueKnowledgeExtraction`: checks the flag and the registered types, never throws. Reached lazily from `../documents/ingest.ts` |
 | `internal/extract.ts` | `extractDocumentFacts(db, cfg, platform, host, input, deps)`: the body of the `knowledge.extract` job; `deps.types` overrides the registry (the eval uses it) |
 | `knowledge-extract.ts` | the `knowledge.extract` job handler: the gates, then `extractDocumentFacts`. The message carries ids and the content hash only |
 | `entities.ts` | `resolveMention`: domain resolver → staging trigram → staging embedding → a new staging entity; `chooseCandidate` and the thresholds; `findEntitiesByName` / `entitiesMentionedIn` for the readers (through the reader's scope) |
@@ -17,12 +17,12 @@ from documents, attached to the app's rows or to staging entities, behind the te
 | `judge.ts` | `createKnowledgeJudge` / `knowledgeJudgeFor`: the decision-model questions (the same entity? the same value?) over `resolveDecisions`, prompt key `knowledge-decide` |
 | `judgements.ts` | `knowledge_value_judgements`: `loadJudged` (→ `JudgedPair`), `storeJudgements`, `moveJudgements` (merge and promote) |
 | `facts-sql.ts` | the SQL every reader shares: `restoredStateSql` / `restoredState` (what a fact returns to with no conflict), `visibleConflictsSql(scope)`, `entityVisibleSql(scope)`, `supersededOutOfViewSql(scope)` / `stateInViewSql(scope, states)` (a fact superseded only by a hidden one) |
-| `facts-read.ts` | the reader's view: `selectFacts` (inner join `documents` and `visibleDocuments`), `readVisibleFact`, `getEntityCard`, `listReviewItems` |
-| `review.ts` | `reviewFact` (confirm, reject, prefer), `mergeEntity`, `promoteEntity`, `keepEntitySeparate` (each nudges after commit), `promoteCandidates` (the picker), `recomputeKey` |
+| `internal/facts-read.ts` | the reader's view: `selectFacts` (inner join `documents` and `visibleDocuments`), `readVisibleFact`, `getEntityCard`, `listReviewItems` |
+| `internal/review.ts` | `reviewFact` (confirm, reject, prefer), `mergeEntity`, `promoteEntity`, `keepEntitySeparate` (each nudges after commit), `promoteCandidates` (the picker), `recomputeKey` |
 | `remove.ts` | `removeDocumentFacts` and `deleteDocumentsWithFacts`: removing a document's facts and undoing what they did to the rest. Kept apart from extraction so the ingest path can delete a document without importing the model plumbing |
 | `facts-admin.ts` | the entry points the app's route `apps/web/src/api/routes/knowledge.ts` calls (`listReviewItemsAs`, `mentionedFactsAs`, `documentFactsAs`, `listKnowledgeEntitiesAs`, `entityCardAs`, `promoteCandidatesAs`, `reviewFactAs`, `mergeEntityAs`, `promoteEntityAs`, `keepEntitySeparateAs`): the tenant's `knowledge-facts` flag FIRST (404 `feature_disabled`, from `auth.features`, never the ability), then `read` / `update KnowledgeFact`, then `requireUuid` on a raw id; `reviewReaderOf(auth)` builds the reader; activity rows go through the caller's `defer`, nudges through its `realtime` |
-| `notify.ts` | `nudgeKnowledgeChange` (the two nudges) and the reviewer reads behind it: `reviewersOfFacts`, `reviewersOfEntity`, `reviewersOfDocument` |
-| `lookup.ts` | `lookupFacts` (the `lookup_facts` tool) and `factsForQuery` (`search_knowledge`'s facts block) |
+| `internal/notify.ts` | `nudgeKnowledgeChange` (the two nudges) and the reviewer reads behind it: `reviewersOfFacts`, `reviewersOfEntity`, `reviewersOfDocument` |
+| `internal/lookup.ts` | `lookupFacts` (the `lookup_facts` tool) and `factsForQuery` (`search_knowledge`'s facts block) |
 | `values.ts` · `dates.ts` · `quotes.ts` | value coercion against a key's schema · the date resolver · the verbatim-quote verifier: all pure |
 
 ## Rules
@@ -56,7 +56,7 @@ from documents, attached to the app's rows or to staging entities, behind the te
   `conflicts_with`). What the run did not re-read is deleted at the end unless a section failed.
   Never move this to memory: a retried run must still find the decisions (tests:
   `packages/kit-ai/tests/api/knowledge-extract.test.ts`, "a person’s decision survives").
-- **Nudge after the write, through `notify.ts`.** A review action (`review.ts`, `realtime?`
+- **Nudge after the write, through `internal/notify.ts`.** A review action (`internal/review.ts`, `realtime?`
   trailing) and an extraction run that wrote or removed facts (`deps.realtime`; the job passes
   `collectingRealtime` and flushes) send `entity.changed { entity: 'knowledge' }` tenant-wide (the
   review list, entity pages, browse views) AND `knowledge-review-count` to the reviewers of the
@@ -95,8 +95,9 @@ from documents, attached to the app's rows or to staging entities, behind the te
 
 ## Tests
 
-`packages/kit-ai/tests/api/knowledge-extract.test.ts`, `knowledge-review.test.ts`,
+Under `packages/kit-ai/tests/api/`: `knowledge-extract.test.ts`, `knowledge-review.test.ts`,
 `knowledge-promote.test.ts`, `knowledge-facts-rules.test.ts`, `knowledge-facts-visibility.test.ts`
-and `knowledge-browse.test.ts` under `apps/web/tests/api/`; the pure parts in
-`packages/kit-ai/tests/config/knowledge-extraction.test.ts`, `knowledge-judge.test.ts` and
-`knowledge-entity-types.test.ts`.
+and `knowledge-browse.test.ts`. The pure parts, under `packages/kit-ai/tests/config/`:
+`knowledge-extraction.test.ts`, `knowledge-judge.test.ts` and `knowledge-entity-types.test.ts`.
+In an app they run only when asked:
+`TEST_KIT_PACKAGES=kit-ai pnpm test api packages/kit-ai/tests/api/knowledge-review.test.ts`.

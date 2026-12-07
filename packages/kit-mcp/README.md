@@ -40,8 +40,8 @@ The root modules, one concept each:
 | `mcp-router.ts` | the `/mcp` transport the app mounts, and `mcpDeploymentGate` |
 | `oauth-router.ts` | the OAuth endpoints and the `/.well-known/oauth-*` discovery documents |
 | `server.ts` | `buildMcpServer(ctx, tools)`: a fresh SDK `McpServer` per request. `runMcpToolCall` runs every call the same way: three rate limits, the handler, the untrusted-data notice and `capResult` (`MCP_RESULT_MAX_CHARS`), `structuredContent` for an `outputSchema`, then the call log and a span. The write-tool scope challenge. `mcpInstructions` |
-| `caller.ts` | `resolveMcpCaller`: bearer → access token → grant, bound to the URL it was made on. `resolveMcpMember`: the one admission rule, re-read on every call and at consent. `McpChallengeError` (401 with `WWW-Authenticate`) |
-| `tools.ts` | `mcpToolsFor`: `toolsFor('mcp', …)` built from the member's own scope, abilities, flags and `requester`, with empty `requesterUrls`, then filtered by `exposedOverMcp`. A tool with a source rule (`egressGuard`) answers 403 `egress_refused` on every call (`guardMcpEgress`): there is no transcript of ours to trace its URL to. A unit's autonomy limit makes its write and egress tools answer 403 `autonomy_limited` (`kit-ai`'s `tool-loop/surface-limits.ts`). Used by `/mcp` and by the consent screen |
+| `internal/caller.ts` | `resolveMcpCaller`: bearer → access token → grant, bound to the URL it was made on. `resolveMcpMember`: the one admission rule, re-read on every call and at consent. `McpChallengeError` (401 with `WWW-Authenticate`) |
+| `internal/tools.ts` | `mcpToolsFor`: `toolsFor('mcp', …)` built from the member's own scope, abilities, flags and `requester`, with empty `requesterUrls`, then filtered by `exposedOverMcp`. A tool with a source rule (`egressGuard`) answers 403 `egress_refused` on every call (`guardMcpEgress`): there is no transcript of ours to trace its URL to. A unit's autonomy limit makes its write and egress tools answer 403 `autonomy_limited` (`kit-ai`'s `tool-loop/surface-limits.ts`). Used by `/mcp` and by the consent screen |
 | `internal/settings.ts` | `mcp_settings` read and upsert (no row means off, `read_only`, `everyone`). `exposedOverMcp` and `isReadOnlyTool` (the only exposure decision), `mayConnect` (the connect policy) |
 | `listing.ts` | Settings → MCP's tool list: every tool, its provider, `unavailableReason`, `exposed`, 30-day call counts |
 | `internal/tokens.ts` | grants and token pairs (`mcpat_` / `mcprt_`, SHA-256 at rest). `findMcpAccessToken`, `mcpResourceUrl`, idle and absolute lapse, `touchMcpGrant` |
@@ -74,7 +74,7 @@ This package's public modules: `unit`, `config`, `schema`, `admin`, `mcp-router`
 ## How it works
 
 A request to `/mcp` carries an OAuth access token and nothing else. `mcp-router.ts` resolves the
-caller (`caller.ts`), builds a fresh server with the tools the member may use (`tools.ts`,
+caller (`internal/caller.ts`), builds a fresh server with the tools the member may use (`internal/tools.ts`,
 `server.ts`) and answers one JSON-RPC call. The client got its token from this package's own
 authorisation server (`authorization.ts`, `oauth-router.ts`): the app is its own OAuth issuer, the
 person signs in through the app's normal `/login` and consents per organisation. A client
@@ -87,7 +87,7 @@ registration step. The whole surface is dark unless the deployment's `FEATURES_E
 - **A new tool for MCP:** not here. Write it in the unit that owns what it serves, as its unit's
   `tools` (`.claude/rules/kit/tools.md`); `mcpToolsFor` serves every tool the member may use and
   the organisation exposes. A feature reaches MCP as a tool, never as a route.
-- **A new rule about who may connect or call:** `resolveMcpMember` in `caller.ts`, the one
+- **A new rule about who may connect or call:** `resolveMcpMember` in `internal/caller.ts`, the one
   admission rule. Never cache it on the grant.
 - **A new per-call limit or a change to how a call runs:** `runMcpToolCall` in `server.ts`, with
   its config key in `config.ts`.
@@ -161,10 +161,8 @@ projects (`api`, `ui`, `config`): the app is their host. A test reaches its own 
 relative path (its private modules included), another kit package by name (a public or
 `internal/` entry, never a relative path out), the test kit by `@rocketflare/kit-testkit/…`, and
 the app's shell by `@/…`. `devDependencies` names the kit packages the tests import beyond the
-package's own dependencies. In the kit repository,
-`apps/web/tests/kit-only/kit-package-manifests.test.ts` holds that list and
-`apps/web/tests/kit-only/test-imports.test.ts` the import rule. The API tests need the test
-database (`pnpm test` starts it).
+package's own dependencies. In the kit repository, kit-only
+tests hold that list and the import rule. The API tests need the test database (`pnpm test` starts it).
 
 `tests/api/` (the server, OAuth, the call limits) and `tests/config/`.
 

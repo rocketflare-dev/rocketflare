@@ -50,15 +50,15 @@ The root modules, one concept each:
 | `email.ts` | the Worker's `email` entry: `emailHandler(host)` runs kit-core's `dispatchEmail` |
 | `mailer.ts` | `Mailer` over Cloudflare Email Sending, the `EMAIL` `send_email` binding, declared only for `EMAIL_SENDER = "cloudflare"` (`docs/DEPLOY.md` § Email sender) |
 | `storage.ts` | `StorageService` over R2: the kit's file store (`FILES`) and any other bucket by its binding name |
-| `sigv4.ts` | AWS Signature Version 4 query-string presigning for R2's AWS-compatible API, over Web Crypto, so an upload URL signs the headers that make it a limit |
-| `rate-limits.ts` | `RateLimiter` and `Locks` over the `RATE_LIMIT_KV` namespace |
+| `internal/sigv4.ts` | AWS Signature Version 4 query-string presigning for R2's AWS-compatible API, over Web Crypto, so an upload URL signs the headers that make it a limit |
+| `internal/rate-limits.ts` | `RateLimiter` and `Locks` over the `RATE_LIMIT_KV` namespace |
 | `public-site-switches.ts` | `PublicSiteSwitches` over `RATE_LIMIT_KV`: each unit's value under `public-site-switch:<unit id>`, a stored key format that never changes |
 | `realtime.ts` | `RealtimeHub` over the `NOTIFICATIONS_HUB` Durable Object namespace: one hub object per tenant, typed RPC for every send and close, `fetch` for the `/ws` upgrade |
 | `notifications-hub.ts` | the `NotificationsHub` Durable Object, as a class factory (`createNotificationsHub`) |
-| `hub-headers.ts` | the identity headers the upgrade carries to the hub: a leaf, so `realtime.ts` names them without loading the Durable Object class |
+| `internal/hub-headers.ts` | the identity headers the upgrade carries to the hub: a leaf, so `realtime.ts` names them without loading the Durable Object class |
 | `runs.ts` | `RunEngine` over the `AGENT_RUN_WORKFLOW` binding, and the deployment's version id over `CF_VERSION_METADATA` |
 | `agent-run.ts` | `createAgentRunWorkflow(host)`: the class factory behind the ONE Workflow class (below) |
-| `step.ts` | `cloudflareStep(step)`: a Workflows `WorkflowStep` as kit-core's neutral `Step`, for the agent run's class and for a plugin's own Workflow (`workflowCtx`) |
+| `step.ts` | `cloudflareStep(step)`: a Workflows `WorkflowStep` as kit-core's neutral `Step`, for the agent run's class and for a plugin's own Workflow (kit-sdk's `workflowCtxOn`) |
 
 `worker-runtime.d.ts` beside `src/` holds the Workers runtime types this package compiles against
 (its `tsconfig.json` names it); no other kit package sees them.
@@ -101,7 +101,7 @@ environment), while `binding` and `class_name` are identical, which the parity t
 starting side (`create`, `get` → `status` / `terminate` / `sendEvent`) is `platform.runs`
 (`runs.ts`); kit code never reads the binding. A fact about Workflows goes in the adapter, a rule
 about the run in the body. `pnpm dev` (the Worker inside Vite) runs instances locally; inspect deployed ones with
-`wrangler workflows instances describe <workflow name> <runId>`.
+`pnpm --filter @rocketflare/web exec wrangler workflows instances describe <workflow name> <runId>`.
 
 `NotificationsHub` is the same pattern: `export class NotificationsHub extends
 createNotificationsHub<AppBindings>() {}`, a class declaration for the same reason.
@@ -142,10 +142,8 @@ projects (`api`, `ui`, `config`): the app is their host. A test reaches its own 
 relative path (its private modules included), another kit package by name (a public or
 `internal/` entry, never a relative path out), the test kit by `@rocketflare/kit-testkit/…`, and
 the app's shell by `@/…`. `devDependencies` names the kit packages the tests import beyond the
-package's own dependencies. In the kit repository,
-`apps/web/tests/kit-only/kit-package-manifests.test.ts` holds that list and
-`apps/web/tests/kit-only/test-imports.test.ts` the import rule. The API tests need the test
-database (`pnpm test` starts it).
+package's own dependencies. In the kit repository, kit-only
+tests hold that list and the import rule. The API tests need the test database (`pnpm test` starts it).
 
 `tests/api/` (the hub, the queue and cron entries, SigV4 uploads) and `tests/config/`
 (each platform member, the database URL). The conformance runners that hold the platform to each capability's suite

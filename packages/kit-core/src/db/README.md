@@ -9,7 +9,7 @@ The tenant-scope mode and the RLS runbook: `docs/RLS.md`. The two drivers: `docs
 | File | What |
 |---|---|
 | `client.ts` | `openDatabase(env, schema)`: one client per request or invocation. The app's `kit.database` hands in the schema, so the client imports no table. `Database`, `KitDatabase`, `asAppDatabase`, `rows()`, `affected()`, `pgErrorCode()`, `isUniqueViolation()`, `getScriptDatabase` |
-| `internal/tenant-scope.ts` | `withTenantScope(db, tenantId, fn)`: tenant-scoped work under `TENANT_SCOPE_MODE` (`docs/RLS.md`) |
+| `internal/tenant-scope.ts` | `withTenantScope`: tenant-scoped work under `TENANT_SCOPE_MODE` (`docs/RLS.md`) |
 | `internal/rls.ts` | `tenantIsolation()`, `membershipIsolation()`, `platformReadable()`, `RLS_REVOKED_TABLES`, `RLS_EXCLUDED_TABLES` |
 | `internal/columns.ts` | the column helpers every table uses: `tenantRef()`, `platformTenantRef()`, `timestamps()`, `RESOURCE_VISIBILITY_VALUES` |
 | `internal/like.ts` | `containsPattern` / `prefixPattern` / `escapeLike`: a `LIKE` pattern from input, escaped. An app or a plugin imports them from `@rocketflare/kit-sdk/db` |
@@ -89,8 +89,8 @@ When you find a new divergence:
 2. Normalise it in `client.ts` so both drivers give the same answer. If it cannot be normalised (a
    capability one driver lacks), add a rule to `driver-results.test.ts` that bans the pattern, with
    the replacement in its message and a row in the table above.
-3. Record it in `docs/NEON-DRIVER.md` §5 and in the release's upgrade notes, because a copy's own
-   code may already contain the pattern.
+3. Record it in `docs/NEON-DRIVER.md` §5. The kit also records it in its release's porting note,
+   because a copy's own code may already contain the pattern; an app records it in its own documents (docs/app/).
 
 Raw date and time values are Postgres's text under both drivers: drizzle keeps them unparsed so
 its column mappers can. Code reading a timestamp from raw SQL parses it itself (`new Date(value)`).

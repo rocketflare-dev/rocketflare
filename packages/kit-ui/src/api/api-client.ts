@@ -10,7 +10,7 @@
  * - Optional zod `schema` validates the response body
  * - `api.upload(target, file)` is the direct upload: presign, `PUT` straight to storage, confirm
  * - 401 → the registered unauthorized handler. `AuthProvider` wires it to
- *   `queryClient.clear()` + redirect to `/login?returnUrl=…`.
+ *   `replaceSession(null)` + redirect to `/login?returnUrl=…`.
  */
 
 import { type ApiErrorBody, apiErrorSchema } from '@rocketflare/kit-contracts/errors'
