@@ -25,12 +25,11 @@ A new directory's guidance is a `KIT.md` plus a copy of a stub beside it.
 copies and the CI plugins too), read from the workflows: run it before the first push of a pull
 request touching `packages/kit-*`, a plugin entry, the rename or `.github/workflows/`. A new CI
 step it cannot map fails `tests/kit-only/ci-local.test.ts`: map it in `scripts/lib/ci-local.mjs`
-(`CONTRIBUTING.md`, "Every CI job, locally"). The `plugins` job runs, in CI and in `ci:local`,
-only when the change touches a path in `scripts/lib/plugins-job.mjs` (`--plugins` forces it
-locally); a new kind of file the job depends on joins that list. `pnpm kit:release` runs it
-before every tag. After a failure, fix it and run `pnpm ci:local --failed` (only the failed
-jobs, and in each only its failed test files; a job the path rule skipped is not a failure),
-then the whole run once before the push.
+(`CONTRIBUTING.md`, "Every CI job, locally"). A copy job runs only when the change reaches its
+path rule in `scripts/lib/job-paths.mjs`; a new kind of file a job depends on joins its rule.
+`pnpm kit:release` runs the plugins job before every tag. After a failure, fix it and run
+`pnpm ci:local --failed` (only the failed jobs, and in each only its failed test files; a job
+the path rule skipped is not a failure), then the whole run once before the push.
 
 The full suite runs once, in ci.yml's `gate`. The copy jobs run only what can differ on their
 tree: `renamed` and `examples-removed` the copy's own tests (its whole gate), `exit` and `plugins`

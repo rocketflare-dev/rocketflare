@@ -5,7 +5,9 @@
  * job once caught stays selected, every copy job is declared, and a list never grows back into the
  * whole suite. Kit-only: the list, its script and kit.yml are deleted by the rename.
  */
-import { existsSync, readFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { globToRegExp } from '../../../../packages/kit-tools/src/gate/gate-changed.mjs'
@@ -28,7 +30,9 @@ const LIST = '"$RUNNER_TEMP/copy-tests.txt"'
 
 describe('the copy jobs in kit.yml', () => {
   /** A job whose last step runs the gate on a tree it changed: every job but ci.yml's own. */
-  const gateJobs = Object.keys(jobs).filter(id => /\bpnpm gate$/.test(runs(id).at(-1) ?? ''))
+  const gateJobs = Object.keys(jobs).filter(id =>
+    /\bpnpm gate(?: [a-z]+)*$/.test(runs(id).at(-1) ?? '')
+  )
 
   it('each is declared: a whole-gate job, or a listed one', () => {
     expect(gateJobs.sort()).toEqual([...Object.keys(WHOLE_GATE_JOBS), ...LISTED].sort())
@@ -48,9 +52,73 @@ describe('the copy jobs in kit.yml', () => {
         steps.findIndex(r => !r.startsWith('pnpm install'))
       )
       const env = COPY_TESTS[id].env
-      expect(steps.at(-1)).toBe(`${env ? `${env} ` : ''}TEST_FILES_FROM=${LIST} pnpm gate`)
+      // The whole gate, or some of its steps with the test step among them (exit: `verify test`).
+      expect(steps.at(-1)).toMatch(
+        new RegExp(
+          `^${`${env ? `${env} ` : ''}TEST_FILES_FROM=${LIST} pnpm gate`.replace(/[$.*"/]/g, '\\$&')}(?:(?: [a-z]+)* test(?: [a-z]+)*)?$`
+        )
+      )
     }
   })
+})
+
+describe("the plugin repositories' CI and the plugin matrix run the plugins list", () => {
+  /** A workflow's steps, by name. */
+  const stepsOf = (file: string) => {
+    const doc = parseYaml(readFileSync(path.join(REPO_ROOT, '.github/workflows', file), 'utf8'))
+    const job = Object.values(doc.jobs as Record<string, { steps?: unknown[] }>).find(j =>
+      (j.steps ?? []).some(s => (s as { name?: string }).name === 'The tests the gate runs')
+    )
+    return (job?.steps ?? []) as { name?: string; id?: string; run?: string }[]
+  }
+  const runList = (cwd: string, run: string) => {
+    const temp = mkdtempSync(path.join(tmpdir(), 'rf-plugin-list-'))
+    try {
+      const r = spawnSync('bash', ['-c', run], {
+        cwd,
+        env: { ...process.env, RUNNER_TEMP: temp, KIT_REF: 'test' },
+        encoding: 'utf8',
+      })
+      const file = path.join(temp, 'copy-tests.txt')
+      return { status: r.status, list: existsSync(file) ? readFileSync(file, 'utf8') : null }
+    } finally {
+      rmSync(temp, { recursive: true, force: true })
+    }
+  }
+
+  for (const file of ['plugin-ci.yml', 'plugin-matrix.yml']) {
+    it(`${file}: the list is written before the install, and the gate reads it`, () => {
+      const steps = stepsOf(file)
+      const list = steps.findIndex(s => s.name === 'The tests the gate runs')
+      const install = steps.findIndex(s => /plugin add/.test(s.run ?? ''))
+      const gate = steps.findIndex(s => /pnpm gate/.test(s.run ?? ''))
+      expect(list, file).toBeGreaterThan(-1)
+      expect(list, `${file}: the list after the install`).toBeLessThan(install)
+      expect(steps[list]?.run).toContain(
+        "node scripts/copy-tests.mjs plugins --exclude 'apps/web/tests/kit-only/**'"
+      )
+      // The list when there is one, the whole gate when there is none (an old kit).
+      const run = steps[gate]?.run ?? ''
+      expect(run).toMatch(/if \[ -s "\$list" \]; then\s+TEST_FILES_FROM="\$list" pnpm gate/)
+      expect(run).toMatch(/else\s+pnpm gate/)
+      expect(run).toContain('git rm -r -q --ignore-unmatch apps/web/tests/kit-only')
+    })
+
+    it(`${file}: on this kit the list has the plugin's tests and no kit-only line; an old kit has none`, () => {
+      const run = stepsOf(file).find(s => s.name === 'The tests the gate runs')?.run ?? ''
+      const here = runList(REPO_ROOT, run)
+      expect(here.status).toBe(0)
+      expect(here.list).toContain('packages/plugin-*/tests/**')
+      expect(here.list).not.toMatch(/^apps\/web\/tests\/kit-only\//m)
+      // A kit with no scripts/copy-tests.mjs (0.52.x): no list, the step still passes.
+      const old = mkdtempSync(path.join(tmpdir(), 'rf-old-kit-'))
+      try {
+        expect(runList(old, run)).toEqual({ status: 0, list: null })
+      } finally {
+        rmSync(old, { recursive: true, force: true })
+      }
+    })
+  }
 })
 
 describe('the lists', () => {
