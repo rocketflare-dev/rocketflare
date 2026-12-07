@@ -59,6 +59,7 @@ import {
   loadLoop,
   orderedOpen,
   RUNGS,
+  readInventory,
 } from './next-lib.mjs'
 import { writeState } from './state.mjs'
 
@@ -429,11 +430,45 @@ export function closeMessage({
   ].join('\n')
 }
 
-/** Why the close is refused, or null. */
 /** A test file: under a `tests/` folder, or named `*.test.*` / `*.spec.*`. */
 const TEST_PATH = /(?:^|\/)tests?\/|\.(?:test|spec)\.[cm]?[jt]sx?$/
 
-export function closeProblem(item, { changed, nothing, rung, files = [], deleted = [] }) {
+/** The test items about a copy of a kit test (never the app's own test, nor its extracted blocks). */
+const KIT_TEST_KINDS = new Set([
+  'test-reconcile',
+  'test-with-edit',
+  'test-decide',
+  'test-remainder',
+  'test-deleted-returns',
+  'test-unknown-home',
+])
+
+/**
+ * Whether a path is a copy of a kit test, which `--rung obsolete` may delete: a path of a test
+ * item about one (`KIT_TEST_KINDS`), or a test file the kit had at the pin (the inventory's record
+ * of it is not the app's own).
+ * @param {readonly import('./state.mjs').Item[]} items
+ * @param {{ files?: readonly { path: string, class: string }[] } | null} [report]
+ */
+export function kitTestCopies(items, report = null) {
+  const copies = new Set()
+  for (const i of items)
+    if (KIT_TEST_KINDS.has(i.kind)) for (const p of i.paths ?? []) copies.add(p)
+  for (const f of report?.files ?? []) {
+    if (['identical', 'edited', 'test', 'deleted'].includes(f.class) && TEST_PATH.test(f.path))
+      copies.add(f.path)
+  }
+  return p => copies.has(p)
+}
+
+/**
+ * Why the close is refused, or null. `kitTestCopy`: whether a path is a copy of a kit test
+ * (`kitTestCopies`), the only files an obsolete close may delete.
+ */
+export function closeProblem(
+  item,
+  { changed, nothing, rung, files = [], deleted = [], kitTestCopy = () => false }
+) {
   if (nothing && changed.length) {
     return `--nothing, but the worktree has changes: ${changed.slice(0, 5).join(', ')}`
   }
@@ -445,7 +480,8 @@ export function closeProblem(item, { changed, nothing, rung, files = [], deleted
   // Obsolete changes nothing, with one exception: the app's own copies of kit tests that 1.0's
   // tests already cover are deleted with it (keeping them would run the 0.x behaviour's tests).
   const gone = new Set(deleted)
-  const dropsTestCopies = changed.length > 0 && changed.every(p => gone.has(p) && TEST_PATH.test(p))
+  const dropsTestCopies =
+    changed.length > 0 && changed.every(p => gone.has(p) && TEST_PATH.test(p) && kitTestCopy(p))
   if (rung === 'obsolete' && !nothing && !dropsTestCopies) {
     return "obsolete means 1.0 already does it: nothing to change (--nothing; or deleting only the app's copies of kit tests 1.0 covers), or it is another rung"
   }
@@ -631,6 +667,7 @@ export async function main(argv, io = consoleIo()) {
     nothing: Boolean(parsed.flags.nothing),
     rung,
     deleted: deletedOf(wt, changed),
+    kitTestCopy: kitTestCopies(state.items, readInventory(state).report),
   })
   if (problem) {
     io.warn(`replant done: ${id}: ${problem}`)
@@ -894,6 +931,7 @@ export async function doneBatch(wtArg, file, io) {
   }
   const { state, wt } = loaded
   const problems = []
+  const kitTestCopy = kitTestCopies(state.items, readInventory(state).report)
   const seen = new Set()
   for (const d of decisions) {
     for (const id of [d.id, ...d.also]) {
@@ -937,6 +975,7 @@ export async function doneBatch(wtArg, file, io) {
       rung: d.rung,
       files: d.files,
       deleted: deletedOf(wt, mine),
+      kitTestCopy,
     })
     if (p) problems.push(`${d.id}: ${p}`)
   }
@@ -1012,7 +1051,8 @@ export async function doneBatch(wtArg, file, io) {
       if (!loadReasons.has(r)) {
         const reason = loadFailureReason(wt, state.items, r, closingNow)
         loadReasons.set(r, reason)
-        if (reason) io.log(`The failing run ${r.label} is attributed to another open item: ${reason}`)
+        if (reason)
+          io.log(`The failing run ${r.label} is attributed to another open item: ${reason}`)
       }
       const reason = loadReasons.get(r)
       if (!reason) return blamed

@@ -17,6 +17,11 @@ export function alsoProblem(
   other: Item | null,
   facts?: { linked?: readonly string[]; changed?: readonly string[] }
 ): string | null
+/** Whether a path is a copy of a kit test: a kit-test item's path, or a test the kit had at the pin. */
+export function kitTestCopies(
+  items: readonly Item[],
+  report?: { files?: readonly { path: string; class: string }[] } | null
+): (path: string) => boolean
 /** Why closing `item` is refused, or null. */
 export function closeProblem(
   item: Item,
@@ -28,6 +33,8 @@ export function closeProblem(
     files?: readonly string[]
     /** The changed paths the change deletes. */
     deleted?: readonly string[]
+    /** Whether a path is a copy of a kit test (`kitTestCopies`): all an obsolete close may delete. */
+    kitTestCopy?: (path: string) => boolean
   }
 ): string | null
 /** The test files a failing run's `FAIL` lines name, sorted. */

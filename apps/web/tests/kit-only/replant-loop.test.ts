@@ -45,10 +45,11 @@ import {
   assignFiles,
   closeProblem,
   coverFailures,
-  droppedImportItems,
   USAGE as DONE_USAGE,
   main as done,
+  droppedImportItems,
   failingTestFiles,
+  kitTestCopies,
   lintPaths,
   lintsWholeTree,
   loadFailureReason,
@@ -882,7 +883,14 @@ describe('replant next and done: a plugin item that leaves a package that does n
       ].join('\n')
       let closed: { code: number; out: string }
       try {
-        closed = await run(done, [w.wt, 'edited-core', '--rung', 'edit', '--note', 'slugs keep case'])
+        closed = await run(done, [
+          w.wt,
+          'edited-core',
+          '--rung',
+          'edit',
+          '--note',
+          'slugs keep case',
+        ])
       } finally {
         delete process.env.FAKE_TEST_OUT
       }
@@ -897,8 +905,11 @@ describe('replant next and done: a plugin item that leaves a package that does n
     const wt = '/work/app-replant'
     const items = [blocker] as Item[]
     const file = `/work/app-replant/${blocker.paths[0]}`
-    const loadFail = (test: string) =>
-      [` FAIL  ${test} [ ${test} ]`, '  Plugin: rocketflare:package-boundary', `  File: ${file}`]
+    const loadFail = (test: string) => [
+      ` FAIL  ${test} [ ${test} ]`,
+      '  Plugin: rocketflare:package-boundary',
+      `  File: ${file}`,
+    ]
     const one = { label: 'x', out: loadFail('tests/api/a.test.ts').join('\n') }
     expect(loadFailureReason(wt, items, one, new Set())).toContain(blocker.id)
     // A second file failing to load on a file no open item holds: the change's own.
@@ -913,7 +924,11 @@ describe('replant next and done: a plugin item that leaves a package that does n
     expect(loadFailureReason(wt, items, mixed, new Set())).toBeNull()
     const asserted = {
       label: 'x',
-      out: [...loadFail('tests/api/a.test.ts'), ' FAIL  tests/api/c.test.ts > adds', 'AssertionError: no'].join('\n'),
+      out: [
+        ...loadFail('tests/api/a.test.ts'),
+        ' FAIL  tests/api/c.test.ts > adds',
+        'AssertionError: no',
+      ].join('\n'),
     }
     expect(loadFailureReason(wt, items, asserted, new Set())).toBeNull()
   })
@@ -2167,21 +2182,35 @@ describe('replant done: where a change lands, and what a refusal prints', () => 
       state: 'todo',
     } as Item
     const tests = ['apps/web/tests/config/provision-neon.test.ts', 'apps/web/tests/ui/x.test.tsx']
+    // x.test.tsx is a test the kit had at the pin: the inventory's record is not the app's own.
+    const kitTestCopy = kitTestCopies([item], {
+      files: [{ path: 'apps/web/tests/ui/x.test.tsx', class: 'identical' }],
+    })
+    const obsolete = { nothing: false, rung: 'obsolete', kitTestCopy }
+    expect(closeProblem(item, { ...obsolete, changed: tests, deleted: tests })).toBeNull()
+    // The app's own tests and fixtures are never deleted by an obsolete close.
+    const own = ['apps/web/tests/api/orders.test.ts', 'apps/web/tests/fixtures/customers.json']
+    const ownFacts = { ...obsolete, changed: own, deleted: own }
+    expect(closeProblem(item, ownFacts)).toContain('obsolete means 1.0 already does it')
     expect(
-      closeProblem(item, { changed: tests, deleted: tests, nothing: false, rung: 'obsolete' })
-    ).toBeNull()
+      closeProblem(item, {
+        ...ownFacts,
+        kitTestCopy: kitTestCopies([item], {
+          files: own.map(p => ({ path: p, class: 'own' })),
+        }),
+      })
+    ).toContain('obsolete means 1.0 already does it')
     // Anything else changed, or a file kept, is not obsolete.
     expect(
       closeProblem(item, {
+        ...obsolete,
         changed: [...tests, 'apps/web/src/x.ts'],
         deleted: [...tests, 'apps/web/src/x.ts'],
-        nothing: false,
-        rung: 'obsolete',
       })
     ).toContain('obsolete means 1.0 already does it')
-    expect(
-      closeProblem(item, { changed: tests, deleted: [], nothing: false, rung: 'obsolete' })
-    ).toContain('obsolete means 1.0 already does it')
+    expect(closeProblem(item, { ...obsolete, changed: tests, deleted: [] })).toContain(
+      'obsolete means 1.0 already does it'
+    )
   })
 
   it("points an item at the README plugin convert folded the tree's CLAUDE.md into", () => {
