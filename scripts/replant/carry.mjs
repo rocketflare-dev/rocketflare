@@ -85,6 +85,7 @@ import {
   renameMap,
 } from './git-read.mjs'
 import { kitLayoutHome, takeInventory } from './inventory.mjs'
+import { PHASE_STEPS } from './next-lib.mjs'
 import { FORMATTED_FILE_RE, loadPinRename, pinTranslator } from './normalise.mjs'
 import { openRelease } from './release.mjs'
 import { mergeItems, stateDirOf, writeState } from './state.mjs'
@@ -678,11 +679,18 @@ export async function carry(options, io = consoleIo()) {
     const left = state.items.filter(i => i.kind === 'carry-leftover' && i.state === 'todo').length
     io.log(
       '',
-      `Carried. ${left} item(s) for the item loop (\`status\` lists them). Next: the import rewrite of the own files, then the items.`
+      `Carried. ${left} item(s) for the item loop (\`status\` lists them). Next: \`next\`, which runs the steps left in order (${AFTER_CARRY.join(', ')}), then the items.`
     )
   }
   return { exitCode: EXIT.ok, plan }
 }
+
+/** The steps `next` serves after the carries, in its order (`pendingPhases`, `PHASE_STEPS`). */
+const STEP_NAMES = { guidance: 'guidance', tests: 'tests', rewrite: 'the import rewrite' }
+const AFTER_CARRY = [
+  ...PHASE_STEPS.filter(s => s !== 'carry').map(s => STEP_NAMES[s] ?? s),
+  'the plugins',
+]
 
 function jsonPlan(plan) {
   return {
