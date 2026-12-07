@@ -43,6 +43,10 @@ export interface UnitFinding {
   kind: string
   file: string
   line: number | null
+  /** The other units in a collision (a table two units define), when there are any. */
+  others?: string[]
+  /** The table a table finding is about. */
+  table?: string
   problem: string
   fix: string
 }
@@ -75,7 +79,12 @@ export function readUnits(repoRoot: string, options?: { manifest?: unknown }): U
 export function unitIdProblem(id: string, kind?: UnitKind): string | null
 export function identityFindings(repoRoot: string, units: readonly Unit[]): UnitFinding[]
 export function dependencyCycles(domains: ReadonlyArray<Pick<Unit, 'id' | 'dependsOn'>>): string[][]
-export function tableFindings(units: readonly Unit[]): UnitFinding[]
+/** The kit's own tables: every `pgTable` call in a kit package's non-test source. */
+export function kitTableDefinitions(repoRoot: string): TableDefinition[]
+export function tableFindings(
+  units: readonly Unit[],
+  options?: { kitTables?: readonly TableDefinition[] }
+): UnitFinding[]
 export function isDomainPublicEntry(target: string, id: string): boolean
 export function isPluginPublishedEntry(target: string, id: string): boolean
 export function importFindings(

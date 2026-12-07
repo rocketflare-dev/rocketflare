@@ -3,14 +3,17 @@
  * a run added, that it only ever runs on a local Postgres, the scratch database's name, and the
  * plain-words report of the migration Postgres refused — drizzle-kit once wrote a composite
  * FOREIGN KEY before the UNIQUE it needed, and the failure surfaced only when it was applied —
- * and the static order check for a generated column read before its input column is added.
+ * and the static order check for a generated column read before its input column is added; and,
+ * before drizzle-kit runs at all, two schema objects with one SQL name.
  */
 import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
+import { pgSchema, pgTable, text } from 'drizzle-orm/pg-core'
 import { describe, expect, it } from 'vitest'
 import {
   describeMigrationFailure,
   droppedIndexIssues,
+  duplicateTableNames,
   generatedColumnOrderIssues,
   newMigrationFiles,
   scratchCheckRefusal,
@@ -201,5 +204,27 @@ describe('droppedIndexIssues', () => {
     ).toBe(
       'CREATE INDEX "chunks_tenant_created_idx" ON "chunks" USING btree ("tenant_id","created_at" DESC NULLS LAST);'
     )
+  })
+
+  it('duplicateTableNames finds two objects with one SQL name, and only those', () => {
+    const notes = pgTable('example_notes', { id: text('id') })
+    const groups = pgTable('example_notes', { id: text('id'), page: text('page') })
+    const other = pgSchema('audit').table('example_notes', { id: text('id') })
+    expect(
+      duplicateTableNames({
+        exampleNotes: notes,
+        // One object re-exported under a second name is one table.
+        notesAlias: notes,
+        analyticsPageGroups: groups,
+        auditNotes: other,
+        users: pgTable('users', { id: text('id') }),
+        notATable: { name: 'example_notes' },
+      })
+    ).toEqual([
+      {
+        table: 'public.example_notes',
+        exports: ['analyticsPageGroups', 'exampleNotes', 'notesAlias'],
+      },
+    ])
   })
 })

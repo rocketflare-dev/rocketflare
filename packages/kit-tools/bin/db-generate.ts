@@ -9,6 +9,9 @@
  *   pnpm db:generate [drizzle-kit generate flags…]   # e.g. --name kit-mcp-server, --custom
  *   pnpm db:generate --check                          # only the scratch check, after a hand fix
  *
+ * Before drizzle-kit runs, it refuses a schema in which two tables share one SQL name: drizzle-kit
+ * would silently keep one and drop the other (`duplicateTableNames`).
+ *
  * Never part of the gate. It never touches the dev database's own data, nor the test database: it
  * creates `<dev db>_gencheck_<random>` beside it and drops it. A non-local `DATABASE_URL` (a Neon
  * branch) skips the check with a note — creating databases there is not this script's call.
@@ -25,6 +28,7 @@ import { runMigrations } from '../src/database/migrate'
 import {
   describeMigrationFailure,
   droppedIndexIssues,
+  duplicateTableNames,
   generatedColumnOrderIssues,
   newMigrationFiles,
   type SnapshotIndexes,
@@ -141,8 +145,30 @@ function orderCheck(files: readonly string[]): number {
   return failed > 0 ? 1 : 0
 }
 
+/**
+ * Two schema objects with one SQL name, refused before drizzle-kit runs: it would keep one and
+ * write a DROP TABLE for the other's old name (`duplicateTableNames`). The barrel is the file
+ * `drizzle.config.ts` reads.
+ */
+async function duplicateTableCheck(): Promise<number> {
+  const schema = (await import(path.join(WEB_DIR, 'src/db/schema/index.ts'))) as Record<
+    string,
+    unknown
+  >
+  const duplicates = duplicateTableNames(schema)
+  for (const d of duplicates) {
+    console.error(
+      `✖ the schema declares the table ${d.table} twice (exported as ${d.exports.join(', ')}). ` +
+        'drizzle-kit would keep one and drop the other table, with its data. Rename one — ' +
+        '`pnpm plugin check` names the units that own them — then generate again.'
+    )
+  }
+  return duplicates.length > 0 ? 1 : 0
+}
+
 async function main(argv: string[]): Promise<number> {
   if (argv.includes('--check')) return orderCheck(listMigrations()) || scratchCheck([])
+  if ((await duplicateTableCheck()) !== 0) return 1
   const before = listMigrations()
   const generate = spawnSync('drizzle-kit', ['generate', ...argv], {
     cwd: WEB_DIR,

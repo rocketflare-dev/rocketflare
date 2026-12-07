@@ -407,6 +407,42 @@ describe('plugins and domains together', () => {
     expect(fails(unitFindings(repo(declared)))).toEqual([])
   })
 
+  it('reads a plugin package’s tables wherever they are, and fails one another plugin or the kit defines', () => {
+    const files = twoDomains('')
+    files['packages/plugin-orders/src/schema/orders.ts'] = table('orders', 'orders_lines')
+    files['packages/plugin-orders/tests/api/fixture.ts'] = table('fixture', 'notes_items')
+    files['packages/plugin-notes/src/schema/notes.ts'] = table('notes', 'notes_items')
+    files['packages/kit-core/src/identity/tables/users.ts'] = table('users', 'users')
+    files['packages/kit-core/tests/config/fixture.ts'] = table('fixture', 'orders_lines')
+    const root = repo(files)
+    expect(
+      readUnits(root)
+        .find(u => u.id === 'orders')
+        ?.definedTables.map(t => t.name)
+    ).toEqual(['orders_lines'])
+    // A test's fixture table and a kit test's are never migrated: no collision.
+    expect(fails(unitFindings(root))).toEqual([])
+
+    // A renamed table landing on another plugin's name: both are named, each with the other.
+    files['packages/plugin-orders/src/schema/orders.ts'] = table('orders', 'notes_items')
+    const clash = unitFindings(repo(files)).filter(f => f.kind === 'table-collision')
+    expect(clash.map(f => [f.unit, f.table, f.others])).toEqual([
+      ['notes', 'notes_items', ['orders']],
+      ['orders', 'notes_items', ['notes']],
+    ])
+    expect(clash[1]?.problem).toBe("defines the table notes_items, which 'notes' also defines")
+
+    // …or on the kit's.
+    files['packages/plugin-orders/src/schema/orders.ts'] = table('orders', 'users')
+    const kit = unitFindings(repo(files)).filter(f => f.kind === 'table-kit-collision')
+    expect(kit.map(f => [f.unit, f.file])).toEqual([
+      ['orders', 'packages/plugin-orders/src/schema/orders.ts'],
+    ])
+    expect(kit[0]?.problem).toBe(
+      'defines the table users, which the kit (packages/kit-core/src/identity/tables/users.ts) also defines'
+    )
+  })
+
   it('refuses a plugin install whose id or tables a domain already holds', () => {
     const root = repo(twoDomains(''))
     expect(

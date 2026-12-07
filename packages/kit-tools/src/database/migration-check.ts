@@ -9,6 +9,9 @@
  * database right after generating catches it while the file is still unapplied and editable.
  */
 
+import { is } from 'drizzle-orm'
+import { getTableConfig, PgTable } from 'drizzle-orm/pg-core'
+
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]'])
 
 /** The `NNNN_*.sql` files in `after` that were not in `before`, sorted. */
@@ -278,4 +281,36 @@ export function droppedIndexIssues(
     }
   })
   return issues
+}
+
+/** One SQL table name two schema objects declare, with the names each is exported as. */
+export interface DuplicateTable {
+  /** `schema.name`, the key drizzle-kit's snapshot uses (`public.users`). */
+  readonly table: string
+  readonly exports: string[]
+}
+
+/**
+ * Tables two distinct schema objects declare under one SQL name, read from the schema barrel's
+ * evaluated exports (one object re-exported under two names is one table, not two).
+ *
+ * drizzle-kit keys its snapshot by the SQL name and keeps one object per name, without a word: a
+ * plugin that renames its table onto another unit's makes the next migration DROP its old table,
+ * data and all, while both units' code goes on reading the one table left. Refused before
+ * drizzle-kit runs, so that migration is never written; `pnpm plugin check` names the owners.
+ */
+export function duplicateTableNames(schema: Readonly<Record<string, unknown>>): DuplicateTable[] {
+  const byName = new Map<string, Map<object, string[]>>()
+  for (const [exportName, value] of Object.entries(schema)) {
+    if (!is(value, PgTable)) continue
+    const config = getTableConfig(value)
+    const key = `${config.schema ?? 'public'}.${config.name}`
+    const objects = byName.get(key) ?? new Map<object, string[]>()
+    objects.set(value, [...(objects.get(value) ?? []), exportName])
+    byName.set(key, objects)
+  }
+  return [...byName]
+    .filter(([, objects]) => objects.size > 1)
+    .map(([table, objects]) => ({ table, exports: [...objects.values()].flat().sort() }))
+    .sort((a, b) => a.table.localeCompare(b.table))
 }
