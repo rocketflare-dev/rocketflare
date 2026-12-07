@@ -2438,9 +2438,10 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   aliases (`LINK_THRESHOLD` 0.6 links one clear candidate; 0.45–0.6, or a tie, is a possible match
   on a NEW staging entity with a reviewer), then — only when nothing linked — the name's embedding
   (cosine ≥ 0.9 adds a review candidate, never a link), else a new staging entity. Only a
-  tenant-visible document adds names to an entity (aliases of the one it links to, or of the one it
-  creates): an entity is shared by every document naming it and its aliases are shown and searched
-  wherever it is visible. The thresholds
+  tenant-visible document in the core collection adds names to an entity (aliases of the one it
+  links to, or of the one it creates): an entity is shared by every document naming it and its
+  aliases are shown and searched wherever it is visible, so neither a group-restricted document
+  nor one in a unit's collection (read only by who may open the unit) adds any. The thresholds
   come from the fixture: "Harbour View Dental" / "…Practice Ltd" 0.61, "Riverside Lodge" / "…Care
   Home" 0.62 must link; "Harbourside Dental Lab" / "Harbour View Dental" 0.48 and "Northgate Vets" /
   "…Veterinary Surgery" 0.43 must not. **State** (`state.ts`) against the answerable facts held
@@ -2770,8 +2771,9 @@ timed out is recorded as billed, platform-document ingest (tenant-less) is unmet
 platform documents are never extracted; knowledge facts: about one flag in five is a false
 alarm on the fixture (18 % over five Haiku runs, 0–24 % run to run; 10 % was the aim), mostly
 misread values; an entity's NAME is the first document's wording, so one created from a
-group-restricted document keeps that name once a tenant-visible document links to it, aliases
-stored by an earlier release stay on their entity, and entity resolution (not the prompt) still
+group-restricted document or a unit's collection keeps that name once a tenant-visible core
+document links to it, aliases stored by an earlier release stay on their entity (those it read
+from a unit's collection included), and entity resolution (not the prompt) still
 compares a mention with every staging entity of the tenant; the Promote picker and a domain
 row's mention finder scan the type's table (no index serves `word_similarity`), the finder only
 the rows some fact names; a type with a custom `resolve`, no `labelColumn` and no `mentions` is not
