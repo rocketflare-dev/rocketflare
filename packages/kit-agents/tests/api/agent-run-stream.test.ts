@@ -129,6 +129,9 @@ function recorder() {
  */
 const IDLE_CAP_MS = 2 * RUN_STREAM_HEARTBEAT_MS + RUN_STREAM_POLL_MS
 
+/** The viewer check of a stream whose viewer keeps their access throughout. */
+const stillReads = async () => true
+
 function fakeClock(start = 0) {
   let t = start
   return {
@@ -290,7 +293,11 @@ describe('the loop', () => {
     await db.update(agentRuns).set({ status: 'succeeded' }).where(eq(agentRuns.id, run.id))
 
     const rec = recorder()
-    await runStreamBody({ db, tenantId: a.tenant.id, run, afterSeq: 0 }, rec.sink, fakeClock())
+    await runStreamBody(
+      { db, tenantId: a.tenant.id, run, afterSeq: 0, viewerMayRead: stillReads },
+      rec.sink,
+      fakeClock()
+    )
     const frames = rec.frames().filter(f => f.data)
     const withIds = frames.map(f => ({
       type: JSON.parse(f.data).type as string,
@@ -319,7 +326,11 @@ describe('the loop', () => {
     // A client that got the whole first group (its `id:` was `first`) then lost the connection
     // half way through the second resumes here — and gets the second group WHOLE.
     const rec = recorder()
-    await runStreamBody({ db, tenantId: a.tenant.id, run, afterSeq: first }, rec.sink, fakeClock())
+    await runStreamBody(
+      { db, tenantId: a.tenant.id, run, afterSeq: first, viewerMayRead: stillReads },
+      rec.sink,
+      fakeClock()
+    )
     const events = rec.events()
     expect(events.map(e => e.type)).toEqual([
       'TEXT_MESSAGE_START',
@@ -350,10 +361,14 @@ describe('the loop', () => {
         await db.update(agentRuns).set({ status: 'succeeded' }).where(eq(agentRuns.id, run.id))
       }
     }
-    await runStreamBody({ db, tenantId: a.tenant.id, run, afterSeq: 0 }, rec.sink, {
-      now: clock.now,
-      sleep,
-    })
+    await runStreamBody(
+      { db, tenantId: a.tenant.id, run, afterSeq: 0, viewerMayRead: stillReads },
+      rec.sink,
+      {
+        now: clock.now,
+        sleep,
+      }
+    )
     expect(rec.events().map(e => e.type)).toContain('TEXT_MESSAGE_CONTENT')
     expect(rec.events().at(-1)?.type).toBe('RUN_FINISHED')
   })
@@ -363,10 +378,14 @@ describe('the loop', () => {
     const run = await makeRun(db, a.tenant.id, a.user.id, 'running')
     const rec = recorder()
     const clock = fakeClock()
-    const outcome = await runStreamBody({ db, tenantId: a.tenant.id, run, afterSeq: 0 }, rec.sink, {
-      ...clock,
-      idleCapMs: IDLE_CAP_MS,
-    })
+    const outcome = await runStreamBody(
+      { db, tenantId: a.tenant.id, run, afterSeq: 0, viewerMayRead: stillReads },
+      rec.sink,
+      {
+        ...clock,
+        idleCapMs: IDLE_CAP_MS,
+      }
+    )
     expect(outcome).toBe('idle_cap')
     expect(rec.events().map(e => e.type)).toEqual(['RUN_STARTED', 'STATE_SNAPSHOT'])
     expect(rec.text).not.toContain('RUN_ERROR')
@@ -389,11 +408,15 @@ describe('the loop', () => {
       ticks += 1
       if (ticks % 5 === 0) await addEvent(db, run, 'status', { status: 'running' })
     }
-    const outcome = await runStreamBody({ db, tenantId: a.tenant.id, run, afterSeq: 0 }, rec.sink, {
-      now: clock.now,
-      sleep,
-      maxMs: 12 * RUN_STREAM_POLL_MS,
-    })
+    const outcome = await runStreamBody(
+      { db, tenantId: a.tenant.id, run, afterSeq: 0, viewerMayRead: stillReads },
+      rec.sink,
+      {
+        now: clock.now,
+        sleep,
+        maxMs: 12 * RUN_STREAM_POLL_MS,
+      }
+    )
     expect(outcome).toBe('duration_cap')
     expect(ticks).toBeGreaterThanOrEqual(5)
     expect(rec.text).not.toContain('RUN_ERROR')
@@ -405,13 +428,17 @@ describe('the loop', () => {
     const run = await makeRun(db, a.tenant.id, a.user.id, 'running')
     const rec = recorder()
     const clock = fakeClock()
-    const outcome = await runStreamBody({ db, tenantId: a.tenant.id, run, afterSeq: 0 }, rec.sink, {
-      now: clock.now,
-      sleep: async ms => {
-        clock.sleep(ms)
-        rec.abort()
-      },
-    })
+    const outcome = await runStreamBody(
+      { db, tenantId: a.tenant.id, run, afterSeq: 0, viewerMayRead: stillReads },
+      rec.sink,
+      {
+        now: clock.now,
+        sleep: async ms => {
+          clock.sleep(ms)
+          rec.abort()
+        },
+      }
+    )
     expect(outcome).toBe('aborted')
     expect(rec.text).not.toContain('RUN_ERROR')
   })
@@ -429,7 +456,11 @@ describe('the loop', () => {
       },
     } as RunStreamSink
     await expect(
-      runStreamBody({ db, tenantId: a.tenant.id, run, afterSeq: 0 }, broken, fakeClock())
+      runStreamBody(
+        { db, tenantId: a.tenant.id, run, afterSeq: 0, viewerMayRead: stillReads },
+        broken,
+        fakeClock()
+      )
     ).rejects.toThrow('socket went away')
     expect(rec.text).toBe('')
   })
@@ -439,10 +470,14 @@ describe('the loop', () => {
     const run = await makeRun(db, a.tenant.id, a.user.id, 'running')
     const rec = recorder()
     const clock = fakeClock()
-    await runStreamBody({ db, tenantId: a.tenant.id, run, afterSeq: 0 }, rec.sink, {
-      ...clock,
-      idleCapMs: IDLE_CAP_MS,
-    })
+    await runStreamBody(
+      { db, tenantId: a.tenant.id, run, afterSeq: 0, viewerMayRead: stillReads },
+      rec.sink,
+      {
+        ...clock,
+        idleCapMs: IDLE_CAP_MS,
+      }
+    )
     expect(rec.text).toContain(': ping')
     // One every RUN_STREAM_HEARTBEAT_MS of silence, not one per tick.
     const pings = rec.text.split(': ping').length - 1
@@ -460,7 +495,14 @@ describe('the loop', () => {
 
     const rec = recorder()
     await runStreamBody(
-      { db, tenantId: a.tenant.id, run, afterSeq: 0, accept: PROTO_ACCEPT },
+      {
+        db,
+        tenantId: a.tenant.id,
+        run,
+        afterSeq: 0,
+        viewerMayRead: stillReads,
+        accept: PROTO_ACCEPT,
+      },
       rec.sink,
       fakeClock()
     )
@@ -476,7 +518,14 @@ describe('the loop', () => {
     const run = await makeRun(db, a.tenant.id, a.user.id, 'running')
     const rec = recorder()
     const outcome = await runStreamBody(
-      { db, tenantId: a.tenant.id, run, afterSeq: 0, accept: PROTO_ACCEPT },
+      {
+        db,
+        tenantId: a.tenant.id,
+        run,
+        afterSeq: 0,
+        viewerMayRead: stillReads,
+        accept: PROTO_ACCEPT,
+      },
       rec.sink,
       { ...fakeClock(), idleCapMs: IDLE_CAP_MS }
     )

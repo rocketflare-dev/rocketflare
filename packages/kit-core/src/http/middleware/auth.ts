@@ -23,6 +23,7 @@ import type { FeatureFlagEvaluationBase } from '@rocketflare/kit-contracts/regis
 import { createMiddleware } from 'hono/factory'
 import { recordActivityAs } from '../../activity/activity'
 import type { CoreConfig } from '../../config'
+import type { KitDatabase } from '../../db/client'
 import { listFeatureFlagRows } from '../../features/internal/features'
 import { API_KEY_SESSION_PREFIX } from '../../identity/api-keys/internal/api-key-session'
 import { touchApiKeyUsage, validateApiKey } from '../../identity/api-keys/internal/api-keys'
@@ -82,7 +83,7 @@ export async function resolveCookieAuth(
   c: AppContext,
   token: string | undefined = readSessionToken(cookieJar(c))
 ): Promise<AuthContext | null> {
-  const resolved = await resolveCookie(c, token, 'refuse')
+  const resolved = await resolveCookie(c, token, 'refuse', REQUEST_READ(c))
   return resolved?.auth ?? null
 }
 
@@ -104,22 +105,35 @@ export interface SuspendedSelection {
 export async function resolveCookieAuthAllowingSuspended(
   c: AppContext
 ): Promise<{ auth: AuthContext; suspendedTenant: SuspendedSelection | null } | null> {
-  return resolveCookie(c, readSessionToken(cookieJar(c)), 'detach')
+  return resolveCookie(c, readSessionToken(cookieJar(c)), 'detach', REQUEST_READ(c))
 }
+
+/**
+ * Where a credential is read, and whether the read records itself: a request reads on its own
+ * client and touches the session, key and tenant it used; a re-check ({@link reauthenticate}) reads
+ * on the client it is handed and touches nothing, because it is not a use of the credential.
+ */
+interface CredentialRead {
+  db: KitDatabase
+  touch: boolean
+}
+
+const REQUEST_READ = (c: AppContext): CredentialRead => ({ db: c.get('db'), touch: true })
 
 async function resolveCookie(
   c: AppContext,
   token: string | undefined,
-  onSuspended: 'refuse' | 'detach'
+  onSuspended: 'refuse' | 'detach',
+  read: CredentialRead
 ): Promise<{ auth: AuthContext; suspendedTenant: SuspendedSelection | null } | null> {
   if (!token) return null
-  const db = c.get('db')
+  const { db, touch } = read
   const resolved = await resolveSession(db, token)
   if (!resolved) return null
 
   const { session, user, accessRequestStatus } = resolved
   if (session.expiresAt.getTime() <= Date.now()) {
-    fireAndForget(c, () => deleteSession(db, session.id), 'delete expired session')
+    if (touch) fireAndForget(c, () => deleteSession(db, session.id), 'delete expired session')
     return null
   }
   if (user.blockedAt) throw new ForbiddenError('Account is blocked', ERROR_CODES.blocked)
@@ -135,8 +149,8 @@ async function resolveCookie(
     membership = null
   }
 
-  fireAndForget(c, () => touchSession(db, session.id), 'touch session')
-  if (membership) {
+  if (touch) fireAndForget(c, () => touchSession(db, session.id), 'touch session')
+  if (membership && touch) {
     if (session.selectedTenantId !== membership.tenantId) {
       // The LATERAL join already fell back to another membership; persist the new selection.
       fireAndForget(
@@ -210,8 +224,12 @@ async function resolveCookie(
   return { auth, suspendedTenant }
 }
 
-async function resolveBearerAuth(c: AppContext, plaintext: string): Promise<AuthContext> {
-  const db = c.get('db')
+async function resolveBearerAuth(
+  c: AppContext,
+  plaintext: string,
+  read: CredentialRead
+): Promise<AuthContext> {
+  const { db, touch } = read
   const result = await validateApiKey(db, plaintext)
   if (!result.ok) throw new UnauthorizedError('Invalid API key')
   if (result.user.blockedAt) throw new ForbiddenError('Account is blocked', ERROR_CODES.blocked)
@@ -231,8 +249,10 @@ async function resolveBearerAuth(c: AppContext, plaintext: string): Promise<Auth
       ERROR_CODES.insufficientScope
     )
   }
-  fireAndForget(c, () => touchApiKeyUsage(db, result.key.id), 'touch API key usage')
-  fireAndForget(c, () => touchTenantAccess(db, result.tenant.id), 'touch tenant access')
+  if (touch) {
+    fireAndForget(c, () => touchApiKeyUsage(db, result.key.id), 'touch API key usage')
+    fireAndForget(c, () => touchTenantAccess(db, result.tenant.id), 'touch tenant access')
+  }
   // The cookie path gets both of these out of `resolveSession`'s one query; a Bearer request has no
   // session row to join onto, so it pays two small reads — run together rather than in sequence.
   const [groups, flagRows, domainGrants, domainSettings] = await Promise.all([
@@ -414,11 +434,33 @@ function reportUnknownRole(c: AppContext, auth: AuthContext): void {
 
 export const authMiddleware = createMiddleware<AppEnv>(async (c, next) => {
   const bearer = bearerToken(c)
-  const auth = bearer ? await resolveBearerAuth(c, bearer) : await resolveCookieAuth(c)
+  const auth = bearer
+    ? await resolveBearerAuth(c, bearer, REQUEST_READ(c))
+    : await resolveCookieAuth(c)
   if (!auth) throw new UnauthorizedError('Authentication required')
   setAuth(c, auth)
   await next()
 })
+
+/**
+ * The request's credential (its Bearer key, else its session cookie) resolved again exactly as
+ * {@link authMiddleware} resolved it, on `db` — for a response that outlives its request, such as
+ * a stream re-checking its viewer on its own client. `null` when it no longer admits anybody:
+ * signed out or expired, a revoked or expired key, a blocked account, a suspended organisation.
+ * The membership, groups, grants and features are today's, so the caller re-asks its own question
+ * of the context returned (the tenant it serves, the row it shows). Touches nothing.
+ */
+export async function reauthenticate(c: AppContext, db: KitDatabase): Promise<AuthContext | null> {
+  const read: CredentialRead = { db, touch: false }
+  try {
+    const bearer = bearerToken(c)
+    if (bearer) return await resolveBearerAuth(c, bearer, read)
+    return (await resolveCookie(c, readSessionToken(cookieJar(c)), 'refuse', read))?.auth ?? null
+  } catch (err) {
+    if (err instanceof UnauthorizedError || err instanceof ForbiddenError) return null
+    throw err
+  }
+}
 
 export const globalAdminMiddleware = createMiddleware<AppEnv>(async (c, next) => {
   const auth = await resolveCookieAuth(c)

@@ -1124,7 +1124,7 @@ work goes to `AGENT_RUN_WORKFLOW`, and cron only dispatches.
   with RPC publish. `GET /ws` resolves the cookie itself, and refuses an `Origin` outside the same
   allowlist as CORS and CSRF. Removing a member, signing out, blocking a person, suspending a tenant
   and the identity provider's removals close the affected sockets (`close{User,Session,Tenant}Sockets`,
-  code 4001). **"DB is the truth, WebSocket is a
+  code 4001); an open run stream notices the same changes at its next viewer re-check. **"DB is the truth, WebSocket is a
   nudge"**: events carry ids, and the UI invalidates the query-key roots from
   `REALTIME_INVALIDATIONS`. The `entity` of `entity.changed` IS the query-key root. All nudges go
   through `packages/kit-core/src/realtime/internal/realtime.ts` inside `defer`, after commit.
@@ -2202,7 +2202,10 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
 - **Reading runs**: `agent_run_events` is the durable log, and AG-UI is a pure read-time
   projection (`/agui`), also streamed live by tailing `seq` (`/agui/stream`, #7). A read-stream
   failure emits no `RUN_ERROR` (clients reconnect); `id:` goes on the last frame of a row's group,
-  and reconciliation runs once before the first frame. Payloads never go over the tenant-wide DO,
+  and reconciliation runs once before the first frame. Nothing can push to an open stream, so it
+  re-checks its viewer every `RUN_STREAM_RECHECK_MS` (30 s): the request's credential resolved
+  again (`reauthenticate`), the same tenant, then `requireRun`; a no closes it with no terminal
+  event, and the reconnect is refused. Payloads never go over the tenant-wide DO,
   because run visibility is per run. **The runtime records what a step did** (#117,
   `packages/kit-agents/src/runtime/recording.ts`): every call through `ctx.chat.client` is a `tool.start` /
   `tool.end` pair marked `kind: 'model'` (named for the model; the forced tool, usage, stop reason,

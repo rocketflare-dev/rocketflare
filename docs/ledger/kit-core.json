@@ -298,6 +298,7 @@
     "kit-core/./http/middleware/auth#authMiddleware": { "kind": "const", "tier": "public", "hash": "abf9f5a4a2ab", "refs": ["AppEnv"] },
     "kit-core/./http/middleware/auth#fireAndForget": { "kind": "function", "tier": "public", "hash": "339704254ca7", "refs": ["AppContext"] },
     "kit-core/./http/middleware/auth#globalAdminMiddleware": { "kind": "const", "tier": "public", "hash": "abf9f5a4a2ab", "refs": ["AppEnv"] },
+    "kit-core/./http/middleware/auth#reauthenticate": { "kind": "function", "tier": "public", "hash": "406f82fb82af", "refs": ["AppContext","AuthContext","KitDatabase"] },
     "kit-core/./http/middleware/auth#resolveCookieAuth": { "kind": "function", "tier": "public", "hash": "eb6002ac00d8", "refs": ["AppContext","AuthContext"] },
     "kit-core/./http/middleware/auth#resolveCookieAuthAllowingSuspended": { "kind": "function", "tier": "public", "hash": "a44991e966d7", "refs": ["AppContext","AuthContext","SuspendedSelection"] },
     "kit-core/./http/middleware/auth#tenantAuthContext": { "kind": "function", "tier": "public", "hash": "a28cf734b056", "refs": ["AuthContext","CoreConfig","TenantAuthInput"] },
