@@ -50,6 +50,7 @@ import {
   droppedImportItems,
   failingTestFiles,
   groupSitesLeft,
+  itemHolding,
   kitTestCopies,
   lintPaths,
   lintsWholeTree,
@@ -1095,6 +1096,41 @@ describe('a plugin check that fails on the typecheck', () => {
         new Map([[`${PKG}/src/peers.ts`, ['1:10 TS2307 Cannot find module @/plugins/api/peers.']]]),
       ],
     ])
+  })
+
+  it('treats an item path that is a folder without a trailing slash as a folder (the database item)', () => {
+    const items = [
+      {
+        id: 'carry:migrations:generate',
+        kind: 'carry-leftover',
+        paths: ['apps/web/migrations'],
+        state: 'todo',
+      },
+    ] as Item[]
+    const changed = [
+      'apps/web/migrations/0052_replant.sql',
+      'apps/web/migrations/meta/_journal.json',
+    ]
+    const a = assignFiles(
+      [
+        {
+          id: 'carry:migrations:generate',
+          note: 'the 1.0 migration',
+          nothing: false,
+          also: [],
+          files: [],
+        },
+      ],
+      items,
+      changed
+    )
+    expect(a.problems).toEqual([])
+    expect(a.byDecision.get('carry:migrations:generate')).toEqual(changed)
+    expect(itemHolding(items, 'apps/web/migrations/0052_replant.sql')?.id).toBe(
+      'carry:migrations:generate'
+    )
+    // A sibling whose name only starts the same is not under it.
+    expect(itemHolding(items, 'apps/web/migrations-old/x.sql')).toBeNull()
   })
 
   it('lets a batch decision close it alone: its folder, and "files" on any decision', () => {

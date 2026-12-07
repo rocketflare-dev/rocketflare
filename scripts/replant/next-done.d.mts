@@ -110,6 +110,8 @@ export function coverFailures<D extends { id: string; testsFailing?: string }>(
 ): { failingOf: Map<string, { labels: string[]; reason: string }>; refused: D[] }
 /** The worktree files a test run could not load (a transform or module error), from its output. */
 export function unloadableFiles(wt: string, out: string): string[]
+/** Whether item path `p` covers `file` (a folder, with a trailing slash or not, covers what is under it). */
+export function pathCovers(p: string, file: string): boolean
 /** The open item, outside `closing`, whose paths hold `file`. */
 export function itemHolding(
   items: readonly import('./state.mjs').Item[],

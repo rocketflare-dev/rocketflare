@@ -178,6 +178,15 @@ export function lintPaths(wt, items, changed) {
   return changed.filter(p => LINTABLE.test(p) && existsSync(path.join(wt, p)))
 }
 
+/**
+ * Whether item path `p` covers `file`: the file itself, or a file under it when `p` is a folder,
+ * written with a trailing `/` or not (the database item's `apps/web/migrations`: a path with a
+ * file under it is a folder).
+ */
+export function pathCovers(p, file) {
+  return p === file || file.startsWith(p.endsWith('/') ? p : `${p}/`)
+}
+
 /** The paths an item's change may be expected to touch. */
 function ownPaths(item) {
   const s = item.source ?? {}
@@ -345,7 +354,7 @@ export function itemHolding(items, file, closing = new Set()) {
     items.find(i => {
       if (i.state !== 'todo' && i.state !== 'doing') return false
       if (closing.has(i.id)) return false
-      return [...ownPaths(i)].some(p => p === file || (p.endsWith('/') && file.startsWith(p)))
+      return [...ownPaths(i)].some(p => pathCovers(p, file))
     }) ?? null
   )
 }
@@ -553,7 +562,7 @@ export function closeProblem(
     const own = new Set([...ownPaths(item), ...importTargets(item)])
     // A path the decision declares in "files" is where its change landed (a scaffold edit whose
     // change is a kit package's, a guidance file convert moved): it counts as the item's own.
-    const declared = p => files.some(f => f === p || (f.endsWith('/') && p.startsWith(f)))
+    const declared = p => files.some(f => pathCovers(f, p))
     if (!changed.some(p => own.has(p) || declared(p))) {
       return `none of this item's paths changed (${[...own].join(', ')}): its change is elsewhere, so it is another item's (when it is this item's change, landed in another file, name that file in the decision's "files")`
     }
@@ -937,9 +946,10 @@ export function assignFiles(decisions, items, changed) {
       if (!item) continue
       for (const p of [...ownPaths(item), ...importTargets(item)]) own.add(p)
     }
-    // A folder among the paths (`packages/plugin-<id>/`, a plugin check's) holds what is under it,
-    // when no decision names the file itself.
-    const dirs = [...own].filter(p => p.endsWith('/'))
+    // A folder among the paths (`packages/plugin-<id>/`, a plugin check's; the database item's
+    // `apps/web/migrations`, with no trailing slash) holds what is under it, when no decision
+    // names the file itself.
+    const dirs = [...own]
     return { d, named: new Set(files), own, dirs }
   })
   const byDecision = new Map(decisions.map(d => [d.id, []]))
@@ -949,7 +959,7 @@ export function assignFiles(decisions, items, changed) {
     const exact = named.length ? named : claims.filter(c => c.own.has(file))
     const claimed = exact.length
       ? exact
-      : claims.filter(c => c.dirs.some(dir => file.startsWith(dir)))
+      : claims.filter(c => c.dirs.some(dir => pathCovers(dir, file)))
     // A `nothing` decision owns no change: a file it shares with one that changes something (an
     // import item closed with --nothing on the file a former-kit decision deletes) is the other's.
     const acting = claimed.filter(c => !c.d.nothing)
