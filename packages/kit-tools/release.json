@@ -1921,7 +1921,7 @@
     "plugin-example-feature": {
       "name": "@rocketflare/plugin-example-feature",
       "version": "0.52.3",
-      "digest": "137ed96af9afbb161b3f995759c07e6db1198baa8f1f7747a7f318a0b8436fb8",
+      "digest": "499d4b0400d8bc901f4034635d50c3fb89561b4b7c345750056637b0879f607f",
       "dependencies": {
         "@tanstack/react-query": "5.105.1",
         "drizzle-orm": "0.45.4",
@@ -1949,7 +1949,7 @@
         "scaffold/apps/web/src/plugins/example-feature/tests/ui/routes/feature-flag-nav.test.tsx": "49cf60278908725af5a9a67c27dca4323db3759b0b813077cd94151decc3875f",
         "scaffold/apps/web/src/plugins/example-feature/ui.ts": "56e4b67ecc4546411cb89bd0507349f16ab66ece8e298b9bed879189749e4d2a",
         "scaffold/apps/web/src/plugins/example-feature/ui/pages/ExampleFeaturePage.tsx": "4d8c95a177cccb02dcee22cb0a5d6e3e09f01a94cb3a89c923f62171c5f35c53",
-        "skills/example-feature/SKILL.md": "4130e8f1823f9916615605c9955cc9d8bb1a9d69532b47be8ea160310b5e0027",
+        "skills/example-feature/SKILL.md": "b28cc0e61880bae359c05faf3a9ce8e8fa2c8c39efe08cf1f65d575f72817ae2",
         "src/agents/note-stats.ts": "f3c22dd876dbb69c09ddfe25e45e6cd5be9b9fe4c8a4b267b99aa064dd599b71",
         "src/contracts/index.ts": "2f29178f24de44df101259f4b4207096cecb4222b646319102849a1a2f486b36",
         "src/events/note-created.ts": "86ccdc4cd2737d31ef3f6ec25b25a184b86d4fd331ca96cc32b34a1a16e2776d",

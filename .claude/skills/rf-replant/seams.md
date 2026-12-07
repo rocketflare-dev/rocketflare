@@ -25,7 +25,7 @@ move or an edit to the package file (the last section lists the known gaps).
 | Side nav | `NAV` in `apps/web/src/ui/nav.ts` (`section`, `action`, `rows`, `activeOn`, `notActiveOn`, `badgeKey`, `badgeTone`), or a unit's `nav` | editing `SideNav.tsx` | `docs/CONCEPTS.md` §16 |
 | Nav badges | a unit's `navBadges`, or `createKitUi({ navBadges })` in `apps/web/src/ui/kit.ts` | a key added in `useNavBadges.ts` | `docs/CONCEPTS.md` §16 |
 | User-menu links | a unit's `userMenu`, or `createKitUi({ userMenu })` | the fixed list in `UserMenu.tsx` | `docs/CONCEPTS.md` §16 |
-| Home links and cards | `apps/web/src/ui/pages/home-links.ts`, `apps/web/src/ui/pages/home-sections.ts`, or a unit's `homeLinks` / `homeCards` | kit Home components | `apps/web/src/ui/KIT.md` |
+| Home links and cards | `apps/web/src/ui/pages/home-links.ts`, `apps/web/src/ui/pages/home-sections.ts`, or a unit's `homeLinks` / `homeCards` | kit Home components | `docs/CONCEPTS.md` §7 |
 | Settings tabs | `apps/web/src/ui/pages/settings/tabs.ts`, or a unit's `settingsTabs` | `SettingsLayout` | `docs/ADAPTING.md` §3 |
 | Header, agent forms | a unit's `header`, `agentForms`; the app's forms in `apps/web/src/ui/pages/agents/forms/index.ts` | the kit header and agent pages | `docs/CONCEPTS.md` §16 |
 

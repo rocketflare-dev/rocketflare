@@ -124,9 +124,9 @@ sides, which a mirror cannot give. A fifth dependency needs the same written jus
 
 `[vars]` in both tomls, one schema: each var is documented beside its schema in its package's
 `src/config.ts` (CONCEPTS §10, "Config"). Read config through `c.get('config')` / `loadConfig(env)`,
-never `c.env` or `process.env`. `APP_ENV` is the environment discriminator (`NODE_ENV` exists only
-in test scripts). `DATABASE_DRIVER` missing means `postgres`. `FEATURES_ENABLED` is fail-closed:
-an `environmentGated` flag not named there is off in this deployment, whatever its rollout.
+never `c.env` or `process.env`. `APP_ENV` is the environment discriminator. `DATABASE_DRIVER`
+missing means `postgres`. `FEATURES_ENABLED` is fail-closed: an `environmentGated` flag not named
+there is off in this deployment, whatever its rollout.
 
 Rules auto-load by path: the kit's in `.claude/rules/kit/`, the app's in `.claude/rules/app/`.
 Runbooks: `docs/DEPLOY.md` · `docs/RLS.md` · `docs/SECURITY-AUDIT.md`.

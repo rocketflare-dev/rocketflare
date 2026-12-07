@@ -529,14 +529,22 @@ describe('loadConfig golden', () => {
     expect(Object.keys(got).sort()).toEqual(Object.keys(before).sort())
   })
 
-  it('has a valid value for every key, and every key of the root KIT.md’s config model', () => {
+  it('has a valid value for every key, and every key the root KIT.md and DEPLOY.md name', () => {
     const before = JSON.parse(readFileSync(FIXTURE, 'utf8')) as { keys: string[] }
     expect(Object.keys(VALID).sort()).toEqual(before.keys)
-    const model = readFileSync(path.join(REPO, 'KIT.md'), 'utf8').split('## Config model')[1]
-    const section = model?.split('\n## ')[0] ?? ''
-    const named = [...section.matchAll(/`([A-Z][A-Z0-9_]{2,})`/g)].map(m => m[1] as string)
-    expect(named.length).toBeGreaterThan(30)
-    for (const key of named) expect(before.keys, key).toContain(key)
+    const keysIn = (text: string) =>
+      [...text.matchAll(/`([A-Z][A-Z0-9_]{2,})`/g)].map(m => m[1] as string)
+    // The root KIT.md's `## Config` section: the vars an agent must know.
+    const model = readFileSync(path.join(REPO, 'KIT.md'), 'utf8').split('\n## Config\n')[1]
+    const inKit = keysIn(model?.split('\n## ')[0] ?? '')
+    expect(inKit.length).toBeGreaterThan(2)
+    // DEPLOY.md's `[vars]` row: the full list a deployer reads.
+    const row = readFileSync(path.join(REPO, 'docs/DEPLOY.md'), 'utf8')
+      .split('\n')
+      .find(l => l.startsWith('| Non-secret config |'))
+    const inDeploy = keysIn(row ?? '')
+    expect(inDeploy.length).toBeGreaterThan(30)
+    for (const key of [...inKit, ...inDeploy]) expect(before.keys, key).toContain(key)
   })
 
   it('memoises per env object and never caches a failure', () => {
