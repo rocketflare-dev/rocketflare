@@ -33,7 +33,14 @@ export const createApiKeyRoute = defineRoute({
   body: createApiKeyRequestSchema,
   response: createApiKeyResponseSchema,
   status: [201],
-  errors: [ADMIN_ONLY],
+  errors: [
+    ADMIN_ONLY,
+    {
+      status: 403,
+      code: 'insufficient_scope',
+      when: 'the credential is an API key: only a signed-in session creates a key',
+    },
+  ],
 })
 
 /** `DELETE /api/keys/:id` → 204: revoke it. */

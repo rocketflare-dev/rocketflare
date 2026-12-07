@@ -3,7 +3,7 @@
  * server (`autonomy_limits`, docs/CONCEPTS.md §9 "An organisation may tighten a tier").
  *
  * An agent run honours a limit by asking a person (`approve`) or refusing the loop (`suggest`,
- * `tightenTools` / `admitAgentTools` in `./internal/governance.ts`). Chat and MCP have no agent, so
+ * `tightenTools` / `admitAgentTools` in `./governance.ts`). Chat and MCP have no agent, so
  * only a UNIT's limit (`scope: 'domain'`, `core` included) reaches them, applied to the tools that
  * unit contributes; an agent's own limit has nothing to apply to there. Neither surface can ask a
  * person (chat has no host to park a turn on; an MCP client acts as the person, one stateless

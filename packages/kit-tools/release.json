@@ -146,7 +146,7 @@
     "kit-ai": {
       "name": "@rocketflare/kit-ai",
       "version": "0.52.3",
-      "digest": "fddd695e923320b6abde47c953257eeb39900870ce46332aab2213b0e00f3568",
+      "digest": "b7eb7cc063d44568708d1ce7c56152f4769c2d7edc71c5c5b298fe295063787e",
       "dependencies": {
         "@ag-ui/encoder": "1.0.4",
         "@anthropic-ai/sdk": "1.3.0",
@@ -282,7 +282,7 @@
         "src/tool-loop/internal/egress.ts": "86adafaf64ccd7d2b5eecf2b73acfa7c7b7584079bf193f0c4547c88e33b4f84",
         "src/tool-loop/internal/governance.ts": "abed0225ceb9801cd659ab9fbfef143c5174b4b48893fdb0e0be7b53bfb641d1",
         "src/tool-loop/internal/requester-urls.ts": "c0da164fc2446f19ab89a871de087aaa4f9d370d2b59a4ccaa9f009caf846754",
-        "src/tool-loop/internal/surface-limits.ts": "cf16a4a3633fa12617731ca3cbb36b7f37091b7940533c3aa0d9eb4b6ee8bae0",
+        "src/tool-loop/internal/surface-limits.ts": "ceb17927e105e434e317f7630425ef0a84a3915dcd3cd94b7b8d54d4073b8654",
         "src/tool-loop/internal/surfaces.ts": "61890e8f0c8bb5ca4cdbbc311bac11354f0eef89397d756d81bacc0956c92ad4",
         "src/tool-loop/tables/autonomy-limits.ts": "23c86bdfe837f2d4cfe437057d8c76c243143b714b4b6b55d6a61940045f773f",
         "src/unit.ts": "ee636d1348105dbdb25fb599ddc19ebe2c259f8af80b5cf9c9da9a573bbe79c1",
@@ -451,7 +451,7 @@
     "kit-contracts": {
       "name": "@rocketflare/kit-contracts",
       "version": "0.52.3",
-      "digest": "b7119eed0ee5d55384febb8d054aa15c91bdd6c0eeb759bb52de7af307d8d81f",
+      "digest": "260340f0208b7a8b8d4f53df883647003d95c56ba153b062bb1b0351629cfe73",
       "dependencies": {
         "@ag-ui/core": "1.0.4",
         "@casl/ability": "7.1.1",
@@ -538,7 +538,7 @@
         "src/routes/health.ts": "05f9c0c69bbf993b09914389d4007f425273040bce8e472539f99e1337aadc1c",
         "src/routes/home.ts": "12376eb9bed8a711bfc416eb5a766efea5954bb591fbac160eaf0f002ca7c313",
         "src/routes/invitations.ts": "f138230d68af3d9c4310f9800ecc1194434793b519fcb0b065ba75a06c555506",
-        "src/routes/keys.ts": "08e5f7be713abe0256dd25121db567d0bc9556ec8cfe6e5f3d1a5f255bf54735",
+        "src/routes/keys.ts": "a7bee19785dcb401d1f5f1aa7f52e1e9f62203cdb0f235324df58e2cf1f8fc6e",
         "src/routes/knowledge.ts": "71fe9bca7f5b7a8fdf28c428a0ccfacccaafae89a5a6eed15b76df0c0498ee18",
         "src/routes/mcp.ts": "44f9f473231de68358b4e7661a1ca8f9915ad658fbc99e3030941cb18845f551",
         "src/routes/me.ts": "a63fa472b7fdab487c2977fe8ae2407a53537e5cd8c9ab6b24ea87139361bf7f",
@@ -1171,7 +1171,7 @@
     "kit-testkit": {
       "name": "@rocketflare/kit-testkit",
       "version": "0.52.3",
-      "digest": "5ea3c7f73a5318d3a3ec6b809b8c5a51b8cab6fec1b717862de2c0692785079a",
+      "digest": "9b268c54b33327516868bda75cdb75a7171c94d728fc933353fbba6bad1cb7e4",
       "dependencies": {
         "@modelcontextprotocol/client": "2.4.0",
         "@tanstack/react-query": "5.105.1",
@@ -1193,7 +1193,7 @@
       "files": {
         "CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
         "README.md": "637afd700751ebfe84faea734bc93e0e1f2afc2451901259dcd54212b664df95",
-        "ROUTE-CASES.md": "55a4c892c3fe7a373bf32c14db2aa3a20d2018457302d8886d85b2657041deb1",
+        "ROUTE-CASES.md": "5a60b055925317831e6ee6cc71ff615d6348085e29712b0ee511a6624d6b42c7",
         "package.json": "d3e6eaaefe64dc248d98698f9f1009310f2e3098c6c90a335007f2c71e669436",
         "src/conformance/database.ts": "d9235c9de15521b6ebf2b3d05c929db9c82b18e4e9a2445cd800a044ac88937b",
         "src/conformance/index.ts": "60afbfa465fe10cf7c23efccc54881d0194beec17f620f5e5450ada899bc34c0",
@@ -1227,7 +1227,7 @@
         "src/conformance/routes/home.ts": "619bdaf311eb96fd2138953cd483395a342dd80036f5184efb9703f3e93c0932",
         "src/conformance/routes/host.ts": "48c2e2d8c92d48b96508df6f79e8d3c63ceeb2ba411e02a4bf9343e7672f175e",
         "src/conformance/routes/invitations.ts": "d09da4e784d5679ed5b884d19e8042aba85c75e2f93c897783a42e9002106612",
-        "src/conformance/routes/keys.ts": "5e9c0edaa5fda466b2a8f5237cbdc971b8951ed8e24d5bb037cd7aa10bc4f7ca",
+        "src/conformance/routes/keys.ts": "8d5c6d8b92da3bbecb451520ef60a0e3e344e7e9b32df9f3d57ddbb4c102c2d9",
         "src/conformance/routes/knowledge.ts": "3a7edaa90affe8329d785294f702a179151b980c12d06165340564c916152907",
         "src/conformance/routes/mcp.ts": "6de50e386f00707823a6a0a98a8bbfb33e706ef27ba8c6cdb4050571eb221be9",
         "src/conformance/routes/me.ts": "d9c712b55a9ccb29178408cef09333c642928ea5303e0d6bb4bee42654668337",
