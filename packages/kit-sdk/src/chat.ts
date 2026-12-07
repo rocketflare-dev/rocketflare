@@ -205,6 +205,14 @@ function trimHistory(
   return { kept, dropped: history.length - kept.length }
 }
 
+/** Does the unit's code declare a daily cost cap (`defineDomain({ budget })`)? */
+function declaresDailyCap(units: readonly { id: string }[], unitId: string): boolean {
+  const unit = units.find(u => u.id === unitId) as
+    | { budget?: { dailyCostUsd?: number } }
+    | undefined
+  return unit?.budget?.dailyCostUsd !== undefined
+}
+
 /**
  * Stream one chat turn for a plugin route, as AG-UI (SSE, or protobuf when the client's `Accept`
  * negotiates it). Call it as the route's return value:
@@ -240,6 +248,8 @@ export async function streamChat(c: AppContext, options: StreamChatOptions): Pro
   // 503 `ai_not_configured` lands here, as an envelope.
   const resolved = await resolveChat(db, cfg, platformOf(c), tenantId, {
     promptKey: options.promptKey,
+    // The unit's own daily cap counts priced rows only: an unpriced model it pays for is refused.
+    costCapped: declaresDailyCap(units, pluginId),
   })
   const prompt = await resolvePrompt(db, units, tenantId, options.promptKey as RegistryPromptKey, {
     appName: cfg.APP_NAME,

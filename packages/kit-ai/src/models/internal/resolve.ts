@@ -32,6 +32,7 @@ import {
   WORKERS_AI_RERANK_MODEL,
 } from '@rocketflare/kit-contracts/ai/config'
 import type { DecisionMethod } from '@rocketflare/kit-contracts/ai/internal/decisions'
+import { priceFor } from '@rocketflare/kit-contracts/ai/pricing'
 import type { PromptKey } from '@rocketflare/kit-contracts/ai/prompts'
 import {
   decrypt,
@@ -107,8 +108,67 @@ export interface ResolveOptions {
    * 'strict_privacy'`) rather than falling past it — the caller sees why before any call is made.
    */
   privacy?: ModelPrivacy
+  /**
+   * Chat: a cost cap the caller knows covers this call that the deployment's vars do not show (a
+   * unit's own daily cap). Either one refuses an unpriced model the deployment pays for
+   * ({@link costCapApplies}).
+   */
+  costCapped?: boolean
   /** Injected for tests. */
   fetch?: FetchLike
+}
+
+/**
+ * Does a cost cap cover a chat call? Any of the deployment's daily caps (`CHAT_TENANT_DAILY_COST_USD`,
+ * `CHAT_USER_DAILY_COST_USD`, `AGENT_TENANT_DAILY_COST_USD`, `KNOWLEDGE_TENANT_DAILY_COST_USD`), or
+ * one the caller names (`costCapped`). A cap counts priced rows only, so a model the price table
+ * cannot cost would never reach it.
+ */
+export function costCapApplies(
+  cfg: Pick<
+    AiConfig,
+    | 'CHAT_TENANT_DAILY_COST_USD'
+    | 'CHAT_USER_DAILY_COST_USD'
+    | 'AGENT_TENANT_DAILY_COST_USD'
+    | 'KNOWLEDGE_TENANT_DAILY_COST_USD'
+  >,
+  costCapped = false
+): boolean {
+  return (
+    costCapped ||
+    cfg.CHAT_TENANT_DAILY_COST_USD !== undefined ||
+    cfg.CHAT_USER_DAILY_COST_USD !== undefined ||
+    cfg.AGENT_TENANT_DAILY_COST_USD !== undefined ||
+    cfg.KNOWLEDGE_TENANT_DAILY_COST_USD !== undefined
+  )
+}
+
+/**
+ * 503 `ai_not_configured`, `reason: 'unpriced_model'`, when the deployment pays for `model`, a
+ * cost cap applies, and the price table cannot cost it. The chat twin of the agent meter's
+ * `assertPriced`; a tenant's own key is its own spend and is never refused here.
+ */
+export function assertChatPriced(
+  cfg: AiConfig,
+  call: { provider: AiProvider; model: string; billedToPlatform: boolean },
+  costCapped?: boolean
+): void {
+  if (unpricedUnderCap(cfg, call, costCapped)) {
+    throw new AiNotConfiguredError('chat', 'unpriced_model')
+  }
+}
+
+/** The test {@link assertChatPriced} throws on, for a caller that answers it its own way. */
+export function unpricedUnderCap(
+  cfg: AiConfig,
+  call: { provider: AiProvider; model: string; billedToPlatform: boolean },
+  costCapped?: boolean
+): boolean {
+  return (
+    call.billedToPlatform &&
+    costCapApplies(cfg, costCapped) &&
+    priceFor(call.provider, call.model) === null
+  )
 }
 
 /** The tenant's default row for a scope (the partial unique index guarantees at most one). */
@@ -475,12 +535,15 @@ async function resolveChatFromConfig(
     if (options.privacy === 'strict' && row.provider === 'workers_ai') {
       throw new AiNotConfiguredError('chat', 'strict_privacy')
     }
+    const model = override ?? row.model
+    const billedToPlatform = row.provider === 'workers_ai'
+    assertChatPriced(cfg, { provider: row.provider, model, billedToPlatform }, options.costCapped)
     return {
       client: guardModelCalls(await chatClientFromRow(row, cfg, platform, options.fetch), true),
       provider: row.provider,
-      model: override ?? row.model,
+      model,
       source,
-      billedToPlatform: row.provider === 'workers_ai',
+      billedToPlatform,
       maxOutputTokens: cfg.AGENT_MAX_OUTPUT_TOKENS,
       configId: row.id,
     }
@@ -493,10 +556,16 @@ async function resolveChatFromConfig(
     if (options.privacy === 'strict' && fallback.provider === 'workers_ai') {
       throw new AiNotConfiguredError('chat', 'strict_privacy')
     }
+    const model = override ?? fallback.model
+    assertChatPriced(
+      cfg,
+      { provider: fallback.provider, model, billedToPlatform: true },
+      options.costCapped
+    )
     return {
       client: guardModelCalls(fallback.build(options.fetch), false),
       provider: fallback.provider,
-      model: override ?? fallback.model,
+      model,
       source: assignment ? 'agent' : 'platform',
       billedToPlatform: true,
       maxOutputTokens: cfg.AGENT_MAX_OUTPUT_TOKENS,

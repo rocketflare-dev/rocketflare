@@ -1605,7 +1605,16 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   stored key stays with the provider and normalised base URL it was entered for: changing either
   needs the key again. A save decides that on the row it overwrites, read `FOR UPDATE` inside its
   transaction, so of two concurrent saves the second decides on what the first wrote; every
-  error is normalised to `AiError` with secrets redacted.
+  error is normalised to `AiError` with secrets redacted. **A cost cap holds priced models
+  only**: a cap counts priced `ai_usage` rows, so while one applies (any of
+  `CHAT_TENANT_DAILY_COST_USD`, `CHAT_USER_DAILY_COST_USD`, `AGENT_TENANT_DAILY_COST_USD`,
+  `KNOWLEDGE_TENANT_DAILY_COST_USD`, or a unit's own `budget.dailyCostUsd` for its `streamChat` and
+  `ctx.ai.structured`) `resolveChat` refuses a model the deployment pays for (the platform key, the
+  Workers AI binding, a tenant's `workers_ai` row) that the price table cannot cost: 503
+  `ai_not_configured`, `details.reason: 'unpriced_model'`, before any call. Every caller shares it
+  (chat, compaction, a unit's chat and structured calls, the knowledge jobs, agent runs).
+  `PUT /api/ai/agent-models/:promptKey` refuses to pin such a model (400 `validation_failed` on
+  `model`). A tenant's own key is its own spend and is never refused.
 - **Providers**: `anthropic`, `anthropic_compatible`, `openai`, `openai_compatible`, `workers_ai`.
   There is no Vercel AI SDK and no Bedrock (a SigV4 adapter behind `ChatClient` is the extension).
   Workers AI quirks — two response shapes, per-model `tool_choice`/streaming lists, fragmentary tool

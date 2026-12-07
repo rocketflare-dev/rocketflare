@@ -141,8 +141,10 @@ Spend is capped as a chain, tightest first: run → agent → domain → tenant,
 may only LOWER an agent's or a domain's (`budget_overrides`). It defends model spend against a
 low-trust actor and against a runaway agent. A finding if: an override raises a cap; an active-run
 cap is counted in memory rather than from `agent_runs`; a running run's meter skips the agent's or
-the domain's daily cap; one tenant's spend or override changes another's; or a unit's
-`streamChat` escapes its domain's cap.
+the domain's daily cap; one tenant's spend or override changes another's; a unit's
+`streamChat` escapes its domain's cap; or a tenant admin's model choice (an `agent_models` pin, a
+`workers_ai` row) puts calls the deployment pays for outside every cap (a cap counts priced rows
+only, so an unpriced platform-billed model is refused while one applies).
 
 ### Agent governance: inventory, tier, maxAutonomy, the trifecta, the audit record
 

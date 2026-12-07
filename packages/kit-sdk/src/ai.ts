@@ -759,7 +759,9 @@ async function structuredUnitCall<S extends ZodType>(
       import('@rocketflare/kit-agents/budgets/budgets'),
       import('@rocketflare/kit-agents/budgets/internal/meter'),
     ])
-  const { resolveChat } = await import('@rocketflare/kit-ai/models/internal/resolve')
+  const { assertChatPriced, resolveChat } = await import(
+    '@rocketflare/kit-ai/models/internal/resolve'
+  )
 
   const unitId = promptOwner(units, options.promptKey)
   if (!unitId) {
@@ -796,12 +798,20 @@ async function structuredUnitCall<S extends ZodType>(
 
   const modelCall = modelCallParams(options)
   const strict = options.privacy === 'strict'
+  const unit = units.find(u => u.id === unitId) as
+    | { budget?: { dailyCostUsd?: number } }
+    | undefined
+  const costCapped = unit?.budget?.dailyCostUsd !== undefined
   const resolved = await resolveChat(db, config, deps.platform, tenantId, {
     promptKey: options.promptKey as PromptKey,
+    // The unit's own daily cap counts priced rows only: an unpriced model it pays for is refused.
+    costCapped,
     ...(options.requireConfigured && { requireConfigured: true }),
     ...(strict && { privacy: 'strict' as const }),
   })
   const model = options.model ?? resolved.model
+  // A model the unit names is held to the same price rule as the one the resolver picked.
+  assertChatPriced(config, { ...resolved, model }, costCapped)
   const messages: ChatMessage[] = [
     {
       role: 'user',

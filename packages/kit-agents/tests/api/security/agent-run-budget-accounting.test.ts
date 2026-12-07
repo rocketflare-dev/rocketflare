@@ -141,14 +141,16 @@ describe('a cost cap and a model the price table cannot cost', () => {
       { method: 'PUT', headers },
       { env, json: { model: UNPRICED } }
     )
-    expect(put.status).toBe(200)
-    const resolved = await resolveChat(db, cfg, testPlatform(env), tenant.id, {
-      promptKey: PROMPT_KEY,
-    })
-    expect(resolved.model).toBe(UNPRICED)
-    expect(resolved.billedToPlatform).toBe(true)
+    expect(put.status).toBe(400)
+    // A pin stored before the cap was set: the resolver refuses it, and the meter would too.
+    await db
+      .insert(agentModels)
+      .values({ tenantId: tenant.id, promptKey: PROMPT_KEY, model: UNPRICED })
+    await expect(
+      resolveChat(db, cfg, testPlatform(env), tenant.id, { promptKey: PROMPT_KEY })
+    ).rejects.toMatchObject({ code: 'ai_not_configured', details: { reason: 'unpriced_model' } })
 
-    const { outcome, fake, runId } = await complete(resolved.model)
+    const { outcome, fake, runId } = await complete(UNPRICED)
     expect(outcome).toBeInstanceOf(AgentBudgetExceededError)
     expect((outcome as AgentBudgetExceededError).limit).toBe('unpriced_model')
     expect(fake.calls).toHaveLength(0)
