@@ -17,7 +17,16 @@
  * Tests: `packages/kit-tools/tests/config/gate-record.test.ts`.
  */
 import { spawnSync } from 'node:child_process'
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { GATE_STEPS } from './gate-lib.mjs'
@@ -110,8 +119,14 @@ export function workingTree(root) {
   try {
     const index = path.join(dir, 'index')
     // A copy of the real index, so `add -A` re-hashes only what changed (none: an empty index).
+    // The copy keeps the real index's mtime: git re-hashes a file whose mtime is not older than
+    // the index ("racy git"), and a fresh mtime on the copy would hide a same-size edit made in
+    // the same tick as the last index write.
     try {
-      copyFileSync(path.resolve(root, real), index)
+      const source = path.resolve(root, real)
+      copyFileSync(source, index)
+      const { atime, mtime } = statSync(source)
+      utimesSync(index, atime, mtime)
     } catch {}
     const env = { ...process.env, GIT_INDEX_FILE: index }
     if (git(['add', '-A'], env) === null) return { error: '`git add -A` failed' }

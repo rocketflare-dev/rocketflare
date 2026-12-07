@@ -1299,7 +1299,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "0.52.3",
-      "digest": "0019b31c8f9850e0b00486245125d8a9e5617cc59aa852998967abcd5be42986",
+      "digest": "605268459a58a41d2222d1fa067a5579da40dade6f6c20eaf3221c4e2ba542c0",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1398,7 +1398,7 @@
         "src/gate/gate-lib.d.mts": "1a43ee6c3198d44dfb328fbc65cb39c4ff91e01f8189ba4996f73c9439dfedea",
         "src/gate/gate-lib.mjs": "73efdcfdb812bbc0c68ea7314680503d67dd127bea408e787907ff227526e3a3",
         "src/gate/gate-record.d.mts": "c01ce3b4ea3b7bbf0c7c81c702e82b63a121a82a5280e1115f18dd5e67a92946",
-        "src/gate/gate-record.mjs": "e27bb5232be21171945a6d66df3bab0540899064d4ac520ae494c490bf8dd911",
+        "src/gate/gate-record.mjs": "da38868d7f887b56c0a148cfc060640cef72b60278fd9c228946de3372f423e5",
         "src/gate/internal/test-plan.d.mts": "239f5957b03b4b7a7de7bc79101d5019ddb18cf2096b6ef253d7a7716d6e12ca",
         "src/gate/internal/test-plan.mjs": "30f7caa09bee77028d5425723a5cc7d551532e55b51c3a83e935e2bf271aeed5",
         "src/gate/test-db.d.mts": "c067f46e1fc6c41a1a5a3ce96bb618a538a0b9065911cd39bc7cd7dac0b23d1d",
@@ -1564,7 +1564,7 @@
         "tests/config/fixtures/wrangler.staging.toml": "7bcad30d8832157ac13d72caf2ba10f726b08d6885eef71b202d19d7c3e654f0",
         "tests/config/fixtures/wrangler.toml": "4dac64d9cd70b49b3299e8dafd4bdacdf9f7a841c0fe66cbd509e2f698bd70cf",
         "tests/config/gate-changed.test.ts": "338950cf0a327bbef8068390de47818265ad361dafe3961a69fe0b35096ac9ca",
-        "tests/config/gate-record.test.ts": "badea380c2bca4a09d58f693679bfbcf80a618a1c4ee55f2e2a84faaa7824e0b",
+        "tests/config/gate-record.test.ts": "1e602345bce335913d7e848df8566368efb14ed44d78aef555c5d4ac8d96901f",
         "tests/config/gate.test.ts": "33c7e96087715447011b4e2887293911d65b44b2ffbc8a94f7bb0aba83b9a091",
         "tests/config/golden-formats.test.ts": "ce72756006c064e1fb0b4bbfdc503146cf0d5b6c47e2138dde912ba0153b86b8",
         "tests/config/guard-guidance-paths.test.ts": "442ac03c63e9a03ee6e1133c35f353408de0375ec54d2796b2a743789665c059",

@@ -63,6 +63,7 @@ import {
   readFileSync,
   rmSync,
   statSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs'
 import { availableParallelism, tmpdir } from 'node:os'
@@ -225,7 +226,12 @@ function snapshot(runDir) {
   const index = path.join(runDir, 'snapshot.index')
   const env = { ...process.env, GIT_INDEX_FILE: index }
   // A copy of the real index, so `add -A` re-hashes only what changed; the real one is untouched.
-  copyFileSync(path.resolve(ROOT, git(['rev-parse', '--git-path', 'index'])), index)
+  // It keeps the real index's mtime, or git's racy-entry check would miss a same-size edit
+  // (packages/kit-tools/src/gate/gate-record.mjs).
+  const realIndex = path.resolve(ROOT, git(['rev-parse', '--git-path', 'index']))
+  copyFileSync(realIndex, index)
+  const { atime, mtime } = statSync(realIndex)
+  utimesSync(index, atime, mtime)
   git(['add', '-A'], { env })
   const tree = git(['write-tree'], { env })
   rmSync(index, { force: true })

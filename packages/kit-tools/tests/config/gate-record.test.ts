@@ -4,7 +4,7 @@
  * conditions.
  */
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -130,6 +130,23 @@ describe('the tree and the files', () => {
     git('commit', '-qm', 'second')
     expect(tree()).toBe(edited)
     expect(git('rev-parse', 'HEAD^{tree}')).toBe(edited)
+  })
+
+  it('sees a same-size edit made in the same tick as the last index write (racy git)', () => {
+    // Stat sees only mtime and size, and the index entry, the edited file and the index all share
+    // one mtime: as when an edit lands in the tick git last wrote the index. Only git's racy check
+    // re-hashes the file, and only if the copied index keeps the real one's mtime.
+    git('config', 'core.trustctime', 'false')
+    git('config', 'core.checkStat', 'minimal')
+    const tick = new Date('2026-01-01T00:00:00Z')
+    const file = path.join(root, 'a.txt')
+    utimesSync(file, tick, tick)
+    git('add', 'a.txt')
+    const clean = tree()
+    writeFileSync(file, 'two\n')
+    utimesSync(file, tick, tick)
+    utimesSync(path.join(root, git('rev-parse', '--git-path', 'index')), tick, tick)
+    expect(tree()).not.toBe(clean)
   })
 
   it('writes, reads and clears the record under .test-results/', () => {
