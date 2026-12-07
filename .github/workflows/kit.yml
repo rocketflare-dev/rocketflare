@@ -5,7 +5,8 @@ name: Kit
 # copy's CI is ci.yml's one job; this file proves what only the kit can prove about itself:
 #
 #   kit-checks  the published plugin API is current, the vendored plugin audits clean, a behaviour
-#               change carries its porting note, the plugin lists are well formed — no database;
+#               change carries its porting note, the plugin lists are well formed, and which copy
+#               jobs the change reaches — no database;
 #   renamed     the gate on the checkout renamed to a HYPHENATED slug, as every copy is born;
 #   examples-removed  the same renamed copy after `pnpm examples remove --all --apply` and the
 #               migration it names: green with no further edit;
@@ -15,14 +16,21 @@ name: Kit
 #   plugins     the gate with every CI plugin installed — `defaultPlugins` (empty) plus the
 #               canaries in .github/ci-plugins.json (analytics and web-knowledge, opt-in for a clone). The
 #               driver seam is proven as in every gate: the `driver` conformance pass under both
-#               drivers (packages/kit-core/src/db/README.md). It runs only when the change touches a
-#               path that can reach a plugin (scripts/lib/plugins-job.mjs, the one list; no base →
-#               it runs), and `pnpm kit:release` runs it locally before every tag, whatever changed.
+#               drivers (packages/kit-core/src/db/README.md). `pnpm kit:release` runs it locally
+#               before every tag, whatever changed.
 #
-# ci.yml's gate is the one full suite. `renamed` and `examples-removed` run the copy's whole gate,
-# which collects only the copy's own tests; `exit` and `plugins` run a declared list through
-# `TEST_FILES_FROM` (scripts/lib/copy-tests.mjs, held to the tree by tests/kit-only/copy-tests.test.ts):
-# only the tests that can come out differently on their tree.
+# ci.yml's gate is the one full suite. A copy job runs only what can come out differently on its
+# tree, and only when the change can reach that tree:
+# - WHEN: one path rule per copy job (scripts/lib/job-paths.mjs, with why), which kit-checks
+#   applies and each job's `if:` reads. renamed, examples-removed and exit skip a change confined to
+#   kitOnly files, which the rename deletes before the copy's gate; plugins runs only for a path a
+#   plugin reaches. No base → every job runs.
+# - WHICH TESTS: `renamed` and `examples-removed` run the copy's whole gate, which collects only the
+#   copy's own tests; `exit` and `plugins` run a declared list through `TEST_FILES_FROM`
+#   (scripts/lib/copy-tests.mjs, held to the tree by tests/kit-only/copy-tests.test.ts).
+# - WHICH GATE STEPS: every job runs the whole gate except `exit`, which runs `verify test`: its
+#   tree is renamed's plus two inert kit-core lines, one unimported file and moved test ports, so
+#   its lint, typecheck and build are renamed's, which runs whenever exit does (the path rules).
 #
 # `pnpm ci:local` runs these jobs and ci.yml's gate on a laptop, each in a scratch worktree, from
 # this file's own steps (scripts/ci-local.mjs; the few things a runner has and a laptop has not
@@ -33,14 +41,16 @@ name: Kit
 # A required pull-request check through branch protection, never a deploy precondition: the kit
 # does not deploy (deploy.yml's guard says so and skips), and a deploy of a copy must not wait on a
 # plugin installed from another repository.
+#
+# Pull requests only. A push to main runs ci.yml's gate alone: every job here already ran on the
+# pull request's merge with its base. The copy jobs need kit-checks (it decides which run), so a red
+# kit-checks skips them: the fix re-runs everything anyway.
 on:
   pull_request:
-  push:
-    branches: [main]
 
 concurrency:
   group: kit-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -52,6 +62,9 @@ jobs:
     timeout-minutes: 10
     outputs:
       count: ${{ steps.plugins.outputs.count }}
+      renamed: ${{ steps.paths.outputs.renamed }}
+      examples-removed: ${{ steps.paths.outputs.examples-removed }}
+      exit: ${{ steps.paths.outputs.exit }}
       plugins: ${{ steps.paths.outputs.plugins }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -70,10 +83,9 @@ jobs:
       # `pnpm kit:upgrade` replays a translated diff guided by those notes, so the gap is permanent.
       - name: A behaviour change carries its porting note
         env:
-          # A PR diffs against the branch it targets (so a branch of several commits may carry its
-          # note in any one of them), a push to main against the commit before it. The script
-          # skips rather than fails when a range will not resolve.
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before || 'HEAD~1' }}
+          # The branch the pull request targets, so a branch of several commits may carry its note
+          # in any one of them. The script skips rather than fails when a range will not resolve.
+          BASE: ${{ github.event.pull_request.base.sha }}
         run: node packages/kit-tools/bin/release-check.mjs --unreleased --base "$BASE"
 
       # Every generated file, regenerated in memory and compared, writing nothing (`pnpm kit:regen
@@ -108,17 +120,19 @@ jobs:
         name: CI plugins
         run: node scripts/default-plugins.mjs --ci --github-output
 
-      # Does the change reach a plugin? The `plugins` job below costs about eight runner-minutes, so
-      # it runs only when a path in scripts/lib/plugins-job.mjs changed (the one list, which
-      # `pnpm ci:local` reads too). A job skipped by its `if:` counts as passed for branch
-      # protection, where a workflow-level `paths:` filter would leave the required check pending.
-      # No base to diff against → `true`: it fails open. `pnpm kit:release` runs the job before
-      # every tag, whatever changed.
+      # Which copy jobs does the change reach? Each copy job below proves a property of a tree
+      # made from this one, and runs only when a changed file can reach that tree: one path rule
+      # per job, in scripts/lib/job-paths.mjs (which `pnpm ci:local` reads too). renamed,
+      # examples-removed and exit skip only a change confined to kitOnly files (the rename deletes
+      # them before the copy's gate); plugins runs only for a path a plugin can reach. A job
+      # skipped by its `if:` counts as passed for branch protection, where a workflow-level
+      # `paths:` filter would leave the required check pending. No base → every job runs: it
+      # fails open. `pnpm kit:release` runs the plugins job before every tag, whatever changed.
       - id: paths
-        name: Does the change reach the plugins job
+        name: Which copy jobs the change reaches
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before || 'HEAD~1' }}
-        run: node scripts/plugins-job.mjs --base "$BASE" --github-output
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: node scripts/job-paths.mjs --base "$BASE" --github-output
 
   # Every app starts as a copy renamed by `packages/kit-tools/bin/rename.mjs`, and a hyphenated slug is where the
   # rename bites: the bare kit name becomes `my-app` while its snake form becomes `my_app`, so a
@@ -127,6 +141,8 @@ jobs:
   # workflows), with the root version set to an APP release, as every copy's is once it ships.
   renamed:
     name: Gate on a renamed copy
+    needs: kit-checks
+    if: needs.kit-checks.outputs.renamed != 'false'
     runs-on: ${{ vars.RF_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
@@ -198,6 +214,8 @@ jobs:
     # .rocketflare.json are pinned to the kit's files by tests/kit-only/example-recipes.test.ts;
     # this proves what they leave behind compiles, lints and passes, renamed as every copy is.
     name: Gate on a renamed copy with every example removed
+    needs: kit-checks
+    if: needs.kit-checks.outputs.examples-removed != 'false'
     runs-on: ${{ vars.RF_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
@@ -252,6 +270,8 @@ jobs:
     # a package test that reads the kit's facts instead of the checkout's fails here, not in the
     # first app that asks for its package's tests.
     name: Gate on a renamed copy with an edited package
+    needs: kit-checks
+    if: needs.kit-checks.outputs.exit != 'false'
     runs-on: ${{ vars.RF_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
@@ -317,7 +337,13 @@ jobs:
       # Package tests are opt-in in an app: ask for every package's, over this copy, and run the
       # listed ones: the edited package's, the copy's own, and every package test that reads a
       # fact this job moved. ci.yml's gate runs the rest, unchanged here.
-      - run: TEST_KIT_PACKAGES=all TEST_FILES_FROM="$RUNNER_TEMP/copy-tests.txt" pnpm gate
+      # `verify test` only: lint, typecheck and build cannot differ from renamed's, which runs on
+      # the same rename whenever this job does (scripts/lib/job-paths.mjs: exit's rule is
+      # renamed's plus the test list). The edits above are inert to all three: an unused export
+      # appended to kit-core's config.ts, a file nothing imports in kit-core and in the app, the
+      # test ports in compose and `.env.test`, and the replant record in .rocketflare.json
+      # (formatted above, so lint would pass anyway).
+      - run: TEST_KIT_PACKAGES=all TEST_FILES_FROM="$RUNNER_TEMP/copy-tests.txt" pnpm gate verify test
 
   plugins:
     name: Gate with the CI plugins

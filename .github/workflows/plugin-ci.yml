@@ -13,8 +13,18 @@ name: Plugin CI
 # and it: reads the plugin's declared `kit` range (`plugin.json`), finds the oldest and the newest
 # kit release inside it, and for each of those two clones that kit, installs the plugin into it
 # from this checkout — after the plugins its `requires.plugins` names, resolved by id from the same
-# checkout — generates and applies the migrations the host owns, and runs the full gate. The
-# releases considered are the ones inside EVERY range: the plugin's and its requirements'.
+# checkout — generates and applies the migrations the host owns, and runs the kit's gate over the
+# tests a plugin can reach (below). The releases considered are the ones inside EVERY range: the
+# plugin's and its requirements'.
+#
+# **The tests a plugin can reach, not the kit's whole suite.** ci.yml's gate already ran the kit's
+# whole suite on the commit cloned here, and a plugin changes only what it adds and what scans the
+# tree it was added to. So the gate runs verify, lint, typecheck and build whole (a plugin's code is
+# compiled and linted with the kit's) and the tests the kit's own `plugins` job runs with its CI
+# plugins installed: `node scripts/copy-tests.mjs plugins` in the cloned kit (the one declaration,
+# scripts/lib/copy-tests.mjs: the plugin's own package tests, the app's tests over a host with it
+# installed, the driver pass, and every guard that scans the checkout), through `TEST_FILES_FROM`.
+# A kit too old to carry that list (0.52.x) runs its whole gate, as before.
 #
 # **Two ends, not a midpoint.** The oldest release in the range is the oldest kit an adopter may
 # still be on, and the newest is where the kit has moved to. A plugin that passes at both and fails
@@ -333,6 +343,24 @@ jobs:
       - run: pnpm install --frozen-lockfile
         working-directory: kit
 
+      # The tests a plugin can reach: the list kit.yml's `plugins` job runs (scripts/lib/copy-tests.mjs
+      # in the cloned kit, one declaration), written from the kit as cloned, before the install
+      # changes the tree, and without `apps/web/tests/kit-only/`, which the gate step deletes. A
+      # kit with no list (0.52.x, or a list that will not print) writes none and its whole gate runs.
+      - name: The tests the gate runs
+        working-directory: kit
+        env:
+          KIT_REF: ${{ matrix.kit }}
+        run: |
+          list="$RUNNER_TEMP/copy-tests.txt"
+          if [ -f scripts/copy-tests.mjs ] &&
+            node scripts/copy-tests.mjs plugins --exclude 'apps/web/tests/kit-only/**' > "$list"; then
+            cat "$list"
+          else
+            rm -f "$list"
+            echo "::notice::kit $KIT_REF has no plugins test list: its whole gate runs"
+          fi
+
       # The test database from the CLONED kit's own compose file — every kit a plugin can name as
       # its floor ships one (with `max_connections=300`) — so there is no `services:` block to keep
       # in step with it and no restart hack. The neon profile is started too: a kit with
@@ -408,8 +436,10 @@ jobs:
           DATABASE_URL: postgresql://test:test@localhost:5433/rocketflare_test
         run: pnpm db:migrate:ci
 
-      # The kit's own gate — including the plugin's tests, which vitest discovers under
-      # `src/plugins/*/tests/{api,ui,config}` once the plugin is installed.
+      # The kit's gate over the tests a plugin can reach (the list above), the plugin's own among
+      # them: an installed plugin is a package, `packages/plugin-<id>/`, whose `tests/{api,ui,config}`
+      # the web projects collect (`packages/plugin-*/tests/**` in the list) and whose own `test`
+      # script, if any, the gate's "other packages" pass runs. No list → the whole gate.
       #
       # **A capability probe, per kit.** The ceiling is the newest kit in range, which has `pnpm
       # gate`; the floor is the oldest, which may predate it. So: a root `gate` script means the
@@ -418,6 +448,8 @@ jobs:
       # `tests/kit-only/plugin-ci.test.ts` pins both branches until then.
       - name: The kit's gate
         working-directory: kit
+        env:
+          KIT_REF: ${{ matrix.kit }}
         run: |
           set -euo pipefail
           # Prove the plugin in what an adopter runs: a copy has no `apps/web/tests/kit-only/` (the
@@ -430,10 +462,15 @@ jobs:
           # default (about 2 GB on a runner), which a heavy plugin outgrows: kit 0.41.1 needs
           # 1.8 GB alone, and with the sites plugin 2.7 GB.
           export NODE_OPTIONS="--max-old-space-size=4096"
+          list="$RUNNER_TEMP/copy-tests.txt"
           if node -e "process.exit(require('./package.json').scripts?.gate ? 0 : 1)"; then
-            pnpm gate
+            if [ -s "$list" ]; then
+              TEST_FILES_FROM="$list" pnpm gate
+            else
+              pnpm gate
+            fi
           else
-            echo "kit ${{ matrix.kit }} predates pnpm gate — running its four commands"
+            echo "kit $KIT_REF predates pnpm gate — running its four commands"
             pnpm lint
             pnpm typecheck
             pnpm test

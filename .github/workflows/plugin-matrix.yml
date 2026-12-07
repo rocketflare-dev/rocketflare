@@ -16,6 +16,10 @@ name: Plugin matrix
 # `egress` waits on) and the kit sha. It never creates, edits or closes an issue: that was decided
 # against. It replaces notify-plugins.yml's repository dispatch, whose token was never set.
 #
+# Each job runs the kit's gate over the tests a plugin can reach (`node scripts/copy-tests.mjs
+# plugins` in the kit under test, the list kit.yml's `plugins` job runs; plugin-ci.yml says why),
+# and the whole gate on a kit too old to carry that list.
+#
 # The logic is scripts/plugin-matrix.mjs, run from a sparse checkout of the kit at the workflow's
 # own commit (or `tools_ref` when another repository calls this), so proving an OLDER kit tag never
 # depends on that tag carrying the script. It never publishes, deploys or pushes.
@@ -202,6 +206,20 @@ jobs:
         name: Install the kit dependencies
         working-directory: kit
         run: pnpm install --frozen-lockfile
+      # The tests a plugin can reach, from the kit under test before the install changes it, without
+      # the kit-only tests the gate step deletes (plugin-ci.yml's step of the same name). No list
+      # (a 0.52.x kit) → none written, and the whole gate runs. It never fails the job.
+      - name: The tests the gate runs
+        working-directory: kit
+        run: |
+          list="$RUNNER_TEMP/copy-tests.txt"
+          if [ -f scripts/copy-tests.mjs ] &&
+            node scripts/copy-tests.mjs plugins --exclude 'apps/web/tests/kit-only/**' > "$list"; then
+            cat "$list"
+          else
+            rm -f "$list"
+            echo "::notice::kit $KIT_REF has no plugins test list: its whole gate runs"
+          fi
       - id: db
         name: Start the test database
         working-directory: kit
@@ -267,7 +285,13 @@ jobs:
           # Prove the plugin in what an adopter runs: a copy has no tests/kit-only (plugin-ci.yml).
           git rm -r -q --ignore-unmatch apps/web/tests/kit-only
           export NODE_OPTIONS="--max-old-space-size=4096"
-          pnpm gate 2>&1 | tee "$RUNNER_TEMP/gate.log"
+          # Over the tests a plugin can reach when the step above wrote a list; else every test.
+          list="$RUNNER_TEMP/copy-tests.txt"
+          if [ -s "$list" ]; then
+            TEST_FILES_FROM="$list" pnpm gate 2>&1 | tee "$RUNNER_TEMP/gate.log"
+          else
+            pnpm gate 2>&1 | tee "$RUNNER_TEMP/gate.log"
+          fi
       - name: Record the result
         if: always()
         env:

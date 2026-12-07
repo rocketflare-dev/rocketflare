@@ -183,17 +183,8 @@ recipes) or `.github/workflows/`, and after a change that made one job fail.
   `<db>_<hash>`), and gitleaks (the binary on PATH, skipped with a note when there is none).
   Anything else, a new expression, action, runner variable or job key, stops it before it starts,
   and `tests/kit-only/ci-local.test.ts` fails on it: a new CI job or step needs a line there.
-- **The plugins job runs only when a change reaches a plugin**, here as in CI. It costs about eight
-  runner-minutes, so `kit.yml`'s `kit-checks` diffs the change against its base (a pull request's
-  base, a push's previous commit) with `scripts/plugins-job.mjs` and the `plugins` job's `if:`
-  reads the answer. The paths are listed once, in `scripts/lib/plugins-job.mjs`: the SDK, the
-  contracts, the test kit, the plugin seam and barrels, `docs/ledger/`, the published plugin API,
-  the plugin machinery in kit-tools, the CI plugin list, `.rocketflare.json`, the lockfile and
-  `kit.yml` itself. `pnpm ci:local` applies the same rule against its base (the header's
-  `base …`) and prints `· plugins job: skipped — <why>`; `--plugins`, or naming the job, runs it.
-  No base to diff against means it runs. A path filter on the workflow would leave the required
-  check pending; a job skipped by `if:` counts as passed. A new kind of file the job depends on
-  joins that list; `pnpm kit:release` runs the job before every tag whatever changed.
+- **A copy job runs only when the change can reach its tree**: the rules and why are in
+  `scripts/lib/job-paths.mjs`. A new kind of file a job depends on joins its rule.
 - **The full suite runs once**, in ci.yml's `gate`. A copy job runs what can come out differently
   on its tree: `renamed` and `examples-removed` run the copy's whole gate, which already collects
   only the copy's own tests (no kit package's, no kit-only); `exit` and `plugins` run a list,
@@ -239,9 +230,9 @@ recipes) or `.github/workflows/`, and after a change that made one job fail.
   recorded. `--failed` re-runs only the jobs that failed: one whose gate failed in its test step
   alone runs its setup steps (install, rename…), then `pnpm gate --failed test build` over that
   record; one that failed anywhere else (install, lint, typecheck, a setup step) runs whole. It
-  prints which and why, and with nothing failed it runs nothing. A job the plugins path rule
-  skipped is recorded as skipped, not failed, so `--failed` never runs it; the plugins job
-  re-runs under `--failed` only when it ran and failed, and then whatever the path rule says.
+  prints which and why, and with nothing failed it runs nothing. A job its path rule skipped is
+  recorded as skipped, not failed, so `--failed` never runs it; a copy job re-runs under
+  `--failed` only when it ran and failed.
   Then run every job before a push.
 - **One holder of the test servers**: the run holds the machine-wide test-server lock that
   `pnpm test` takes (`packages/kit-tools/src/gate/test-lock.mjs`), so another checkout's `pnpm test` or

@@ -4,7 +4,7 @@
  * reason it does not, and every step it runs is mapped — so a new CI job or step cannot land
  * without the local runner knowing how to run it, and no table entry outlives the step it was for.
  */
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -26,11 +26,6 @@ import {
   triggersOnPullRequest,
   unusedEntries,
 } from '../../../../scripts/lib/ci-local.mjs'
-import {
-  changedFiles,
-  PLUGINS_JOB_PATHS,
-  pluginsJobVerdict,
-} from '../../../../scripts/lib/plugins-job.mjs'
 import { PLUGINS_GATE_SCRIPT, runPluginsGate } from '../../../../scripts/release.mjs'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
@@ -93,11 +88,52 @@ describe('the committed workflows', () => {
     expect(jobCondition(plugins, skipped)).toBe(false)
     expect(jobSkipReason(plugins, skipped)).toMatch(/no plugin path changed.*--plugins/)
     expect(jobCondition(plugins, ctx({ pluginsJob: { run: true, reason: 'x' } }))).toBe(true)
+    // Every copy job's verdict, when the runner gives them all (`jobPaths` wins over pluginsJob).
+    const no = { run: false, reason: 'every changed file is kitOnly' }
+    expect(jobCondition(plugins, ctx({ jobPaths: { plugins: no } }))).toBe(false)
+    expect(
+      jobCondition(
+        plugins,
+        ctx({ jobPaths: { plugins: { run: true, reason: 'x' } }, pluginsJob: no })
+      )
+    ).toBe(true)
     const scripts = plugins.steps.filter(s => s.kind === 'run').map(s => materializeStep(s, ctx()))
     const all = scripts.map(s => `${s.script}\n${JSON.stringify(s.env)}`).join('\n')
     expect(all).not.toMatch(/localhost:5433\/rocketflare_test\b(?!_)/)
     expect(all).toContain('localhost:5433/rocketflare_test_deadbeef')
     expect(all).not.toMatch(/docker compose .* up -d --wait/)
+  })
+})
+
+describe('the copy jobs run when kit-checks says their paths changed, as CI runs them', () => {
+  const { runnable } = planWorkflows(WORKFLOWS)
+
+  it('each copy job but plugins reads its own path verdict, and runs when it has none', () => {
+    for (const id of ['renamed', 'examples-removed', 'exit']) {
+      const job = runnable.find(j => j.id === id)
+      expect(job?.if, id).toBe(`needs.kit-checks.outputs.${id} != 'false'`)
+      if (!job) continue
+      expect(job.needs).toEqual(['kit-checks'])
+      // No verdict (a runner that computed none, or no base): it runs, failing open.
+      expect(jobCondition(job, ctx())).toBe(true)
+      const skipped = ctx({ jobPaths: { [id]: { run: false, reason: 'only kitOnly files' } } })
+      expect(jobCondition(job, skipped)).toBe(false)
+      expect(jobSkipReason(job, skipped)).toMatch(/only kitOnly files.*naming the job/)
+      // Another job's verdict is not this one's.
+      const other = ctx({ jobPaths: { plugins: { run: false, reason: 'x' } } })
+      expect(jobCondition(job, other)).toBe(true)
+    }
+  })
+
+  it('the base the porting note and the path rules diff against is the pull request base', () => {
+    const checks = runnable.find(j => j.id === 'kit-checks')
+    const env = checks?.steps.flatMap(s => Object.values(s.env ?? {})) ?? []
+    expect(env).toContain(`$\{{ github.event.pull_request.base.sha }}`)
+    const out = checks?.steps
+      .filter(s => s.kind === 'run')
+      .map(s => materializeStep(s, ctx({ base: 'merge-base-sha' })).env.BASE)
+      .filter(Boolean)
+    expect(out).toEqual(['merge-base-sha', 'merge-base-sha'])
   })
 })
 
@@ -159,7 +195,7 @@ describe('the local mapping', () => {
       why: null,
       run: 'node release-check.mjs --base "$BASE" > "$RUNNER_TEMP/x"',
       env: {
-        BASE: `$\{{ github.event.pull_request.base.sha || github.event.before || 'HEAD~1' }}`,
+        BASE: `$\{{ github.event.pull_request.base.sha }}`,
       },
     }
     const out = materializeStep(step, ctx())
@@ -198,10 +234,12 @@ describe('ci:local --failed', () => {
       const gate = job(id).steps.filter(runsGate)
       expect(gate, id).toHaveLength(1)
       const rewritten = rerunSteps(job(id)).filter(s => s.seedRecord)
+      // From the test step on, of the steps the job's gate runs (all when it names none).
       expect(rewritten.map(s => s.run)).toEqual([
         String(gate[0].run)
           .trim()
-          .replace(/pnpm gate$/, 'pnpm gate --failed test build'),
+          .replace(/pnpm gate$/, 'pnpm gate --failed test build')
+          .replace(/pnpm gate verify test$/, 'pnpm gate --failed test'),
       ])
       // Every other step, the setup included, runs as written.
       expect(rerunSteps(job(id)).filter(s => !s.seedRecord)).toEqual(
@@ -209,11 +247,11 @@ describe('ci:local --failed', () => {
       )
     }
     expect(rerunSteps(job('exit')).find(s => s.seedRecord)?.run).toBe(
-      'TEST_KIT_PACKAGES=all TEST_FILES_FROM="$RUNNER_TEMP/copy-tests.txt" pnpm gate --failed test build'
+      'TEST_KIT_PACKAGES=all TEST_FILES_FROM="$RUNNER_TEMP/copy-tests.txt" pnpm gate --failed test'
     )
   })
 
-  it('never re-runs a job the plugins path rule skipped', () => {
+  it('never re-runs a job its path rule skipped', () => {
     const skip = { status: 'skipped', failedStep: null, gateFailed: null, testRecord: null }
     const fail = { status: 'failed', failedStep: 'pnpm gate', gateFailed: ['lint'], testRecord }
     const skipped = planRerun({ jobs: { plugins: skip, gate: fail } }, runnable)
@@ -311,59 +349,6 @@ describe('ci:local --failed', () => {
     expect(after.jobs.renamed).toMatchObject({ status: 'passed', recordedAt: 'then' })
     const rerun = planRerun(after, runnable)
     expect(rerun).toMatchObject({ reruns: [] })
-  })
-})
-
-describe('the plugins job runs only when a change reaches a plugin', () => {
-  it('a kit-sdk, kit-contracts or plugin-machinery change selects it', () => {
-    for (const file of [
-      'packages/kit-sdk/src/assembly.ts',
-      'packages/kit-contracts/src/ai/agui.ts',
-      'packages/kit-tools/src/plugins/internal/units.mjs',
-      'packages/kit-tools/bin/plugin.mjs',
-      'apps/web/src/plugins/server.ts',
-      'docs/ledger/kit-core.json',
-      'docs/plugin-api.md',
-      '.github/ci-plugins.json',
-      '.github/workflows/kit.yml',
-      'scripts/default-plugins.mjs',
-    ]) {
-      expect(pluginsJobVerdict(['README.md', file]), file).toMatchObject({ run: true })
-    }
-    expect(pluginsJobVerdict(['packages/kit-sdk/src/a.ts']).matched).toEqual([
-      'packages/kit-sdk/src/a.ts',
-    ])
-  })
-
-  it('a docs-only or kit-ai change does not', () => {
-    for (const changed of [
-      ['docs/CONCEPTS.md', 'CONTRIBUTING.md'],
-      ['packages/kit-ai/src/models/internal/resolve.ts'],
-      ['packages/kit-tools/bin/gate.mjs', 'apps/web/src/api/index.ts'],
-      [],
-    ]) {
-      const verdict = pluginsJobVerdict(changed)
-      expect(verdict.run, changed.join(', ')).toBe(false)
-      expect(verdict.reason).toMatch(/plugin path/)
-    }
-  })
-
-  it('no base runs it: a missing, all-zero or unresolvable base fails open', () => {
-    expect(pluginsJobVerdict(null)).toMatchObject({ run: true })
-    expect(changedFiles(null, 'HEAD', { cwd: REPO_ROOT })).toBeNull()
-    expect(
-      changedFiles('0000000000000000000000000000000000000000', 'HEAD', { cwd: REPO_ROOT })
-    ).toBeNull()
-    expect(changedFiles('no-such-ref-for-ci-local', 'HEAD', { cwd: REPO_ROOT })).toBeNull()
-    expect(changedFiles('HEAD', 'HEAD', { cwd: REPO_ROOT })).toEqual([])
-  })
-
-  it('every literal path in the list exists, so none outlives the file it named', () => {
-    for (const p of PLUGINS_JOB_PATHS) {
-      const literal = p.replace(/\/\*\*$/, '')
-      if (literal.includes('*')) continue
-      expect(existsSync(path.join(REPO_ROOT, literal)), p).toBe(true)
-    }
   })
 })
 
