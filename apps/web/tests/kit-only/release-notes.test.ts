@@ -23,6 +23,7 @@ import {
   noteLengthWarning,
   noteProblems,
   parseNote,
+  REPLANT_RELEASE,
   VERSION_RE,
 } from '../../../../packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs'
 
@@ -51,10 +52,16 @@ const surfaceIds = new Set(manifest.surfaces.map(s => s.id))
  */
 const retiredSurfaceIds = manifest.retiredSurfaces ?? {}
 
+/** True once the kit is on the 1.x line: a 0.x release's note is on the `0.52` branch, not here. */
+const noteHere = (version: string) => compareVersions(version, REPLANT_RELEASE) >= 0
+
 describe('release notes', () => {
-  it('there is at least one, and it is the baseline', () => {
-    expect(releases.length).toBeGreaterThan(0)
-    expect(parseNote(read(`${releases[0]}.md`))?.data.previous).toBe(null)
+  it('holds only the 1.x line, and its first note is the baseline', () => {
+    expect(releases.filter(v => !noteHere(v))).toEqual([])
+    if (releases.length > 0) {
+      expect(releases[0]).toBe(REPLANT_RELEASE)
+      expect(parseNote(read(`${releases[0]}.md`))?.data.previous).toBe(null)
+    }
   })
 
   /**
@@ -80,7 +87,8 @@ describe('release notes', () => {
   it('no note is newer than the version the kit claims to be', () => {
     // A note for a version that was never released dangles: an adopter's `--from` would resolve to
     // a tag that does not exist. `pnpm kit:release` writes the note and the version bump together.
-    const newest = releases[releases.length - 1]
+    const newest = releases.at(-1)
+    if (newest === undefined) return
     expect(
       compareVersions(newest, root.version),
       `docs/upgrades/${newest}.md exists but the kit is ${root.version}`
@@ -88,11 +96,12 @@ describe('release notes', () => {
   })
 
   it('a release cannot be cut without its note', () => {
+    expect(manifest.kit.version).toBe(root.version)
+    if (!noteHere(root.version)) return
     expect(
       releases.includes(root.version),
       `root package.json is ${root.version} but docs/upgrades/${root.version}.md does not exist — run \`pnpm kit:release ${root.version}\``
     ).toBe(true)
-    expect(manifest.kit.version).toBe(root.version)
   })
 })
 
@@ -103,7 +112,7 @@ describe('unreleased.md', () => {
     const parsed = parseNote(text)
     expect(parsed).not.toBeNull()
     expect(parsed?.data.version).toBe('unreleased')
-    expect(parsed?.data.previous).toBe(releases[releases.length - 1])
+    expect(parsed?.data.previous).toBe(releases.at(-1) ?? null)
   })
 
   it('carries the same four headings a release note must have', () => {

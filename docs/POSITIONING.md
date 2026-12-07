@@ -5,8 +5,8 @@ domain, with agents acting on its records under each user's permissions.** Inter
 products are the two usual shapes: an organisation's own operations app, or a product it sells to
 other organisations.
 
-This file is the one place this text lives. The README, `docs/CONCEPTS.md` and `docs/ADAPTING.md`
-carry a two-line summary and link here.
+This file is the one place this text lives, and it is kit-only: a copy never receives it. The
+README, `docs/CONCEPTS.md` and `docs/ADAPTING.md` carry its two-line summary.
 
 ## One app, many domains
 

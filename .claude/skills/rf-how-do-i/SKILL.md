@@ -146,7 +146,7 @@ context. Both use the same slots and namespaces, and one boundary check covers b
 **A domain for this app's own concepts and logic; a plugin only for a reusable capability that works
 across domains and across apps.** A second process ("add expense approvals to my app") is another
 domain in the same app, not a plugin and not a new copy. A new customer is a new organisation in
-the app, not a new copy either. A new copy needs a reason neither can meet (`docs/POSITIONING.md`):
+the app, not a new copy either. A new copy needs a reason neither can meet:
 a trust or customer boundary organisations cannot express, a regulatory or data-residency boundary
 (their data must live in another region than this deployment's), a high-risk component that needs
 its own blast radius, or a named platform limit. Those are answered by a second deployment, never
