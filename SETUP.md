@@ -247,6 +247,15 @@ pnpm dev              # apps/web: vite :3000 with the Worker inside it (strict p
 > `--server http://localhost:<DEV_PORT>`. `pnpm dev:tunnel` still targets :3000 (cfld reads
 > `apps/web/package.json`'s `cfld.port`).
 
+> **This machine only.** `pnpm dev` listens on `127.0.0.1`: in development `POST /auth/dev-login`
+> signs in any email address with no password (below), so nothing else on your network can reach
+> it. To open it to another device (a phone on the same Wi-Fi, a sandbox preview that connects
+> from outside the container), set `DEV_HOST=true` (every interface) or an address, in the shell
+> or in `apps/web/.dev.vars`. The ready banner then says the server is on the network and lists
+> Vite's `Network:` addresses; anyone who reaches one can sign in as anyone, so use dummy data and
+> unset it when done. Whatever the host, the dev server never serves `.env*`, `.dev.vars*` or
+> `.provision.env*` (`server.fs.deny` in `apps/web/vite.config.ts`).
+
 > **Cloudflare login and the AI binding.** The dev Worker runs everything locally EXCEPT the Workers AI
 > binding (`[ai]` in `apps/web/wrangler.toml`), which always calls Cloudflare — so the first `pnpm dev`
 > on a machine that has never run `pnpm web exec wrangler login` will ask you to log in (a free account
@@ -378,6 +387,7 @@ downloads that copy (~38 MB, cloudflared `2026.9.3`; `CLOUDFLARED_VERSION=<tag|l
 another) into `node_modules` and later runs reuse it. `pnpm install` no longer downloads it: the
 package is in `ignoredBuiltDependencies`, not `onlyBuiltDependencies`. Run cfld's other commands
 the same way (`pnpm web cfld doctor`); `pnpm web exec cfld …` skips the install.
+The tunnel reaches the dev server on loopback, so it needs no `DEV_HOST`.
 Verify: the printed `https://…` host opens the app; `/auth/methods` there reports the same providers
 as localhost. `.dev.vars` and the tomls are untouched (the tunnel's `APP_URL` goes in the git-ignored
 `apps/web/.dev.vars.tunnel`, which the Worker reads under `CLOUDFLARE_ENV=tunnel` and which is

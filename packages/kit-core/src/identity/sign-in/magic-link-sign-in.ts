@@ -3,8 +3,9 @@
  * (issue, consume once, prune) is `magic-link.ts`; this module is the policy around it.
  *
  * **Request** (`requestEmailSignIn`): always the same outcome for the caller (the route answers
- * 202 whatever happens, anti-enumeration). Under `AUTH_OIDC_ONLY`, or for an address outside
- * `ALLOWED_EMAIL_DOMAINS`, nothing is minted or sent. Past
+ * 202 whatever happens, anti-enumeration). Under `AUTH_OIDC_ONLY`, for an address outside
+ * `ALLOWED_EMAIL_DOMAINS`, or under IdP-managed tenancy for a person holding issuer-granted rights
+ * (`refusesNonOidcSignIn`: they sign in through OIDC only), nothing is minted or sent. Past
  * `RECIPIENT_MAIL_MAX` sign-in mails to one mailbox in the window, nothing is minted or sent. For
  * an address whose domain a plugin's connection claims (`ServerPlugin.ssoPolicy`), NO token is
  * minted: a token-free "use single sign-on" email points at `/login?error=sso_required&method=…`.
@@ -14,7 +15,8 @@
  * **Verify** (`verifyMagicLinkSignIn`), the only consuming step, in this order: the Origin /
  * fetch-metadata check (the CSRF middleware skips a request with no session cookie, so this runs
  * it itself) → `AUTH_OIDC_ONLY` → consume the token exactly once → the SSO policy asked AGAIN (a
- * link minted before the policy existed, or by `requestMagicLink` directly, is refused) →
+ * link minted before the policy existed, or by `requestMagicLink` directly, is refused) → under
+ * IdP-managed tenancy, a person holding issuer-granted rights is refused (`oidc_only`) →
  * `admitUser` (sign-up gating) → the session → a 303 to the validated return path.
  *
  * Scanner-safe: `GET /verify` consumes NOTHING (`magicLinkConfirmPath`) — mail scanners GET every
@@ -31,7 +33,8 @@ import { assertSameOrigin } from '../../http/middleware/csrf'
 import type { Logger } from '../../observability/logger'
 import type { Mailer, RateLimiter } from '../../platform/types'
 import type { CoreUnit } from '../../units/units'
-import { admitUser, emailDomainAllowed } from '../admission'
+import { admitUser, emailDomainAllowed, findUserByEmail } from '../admission'
+import { refusesNonOidcSignIn } from '../idp/internal/idp-tenancy'
 import type { CookieJar } from '../sessions/cookies'
 import { type AuthRedirect, loginError, safeRedirectPath } from './internal/login-redirects'
 import { establishSession, loginRequestMeta } from './login'
@@ -133,8 +136,8 @@ export async function recipientMailAllowed(
 
 /**
  * `POST /auth/magic-link/request`: send what `requestSignInEmail` decides, unless the method is
- * off (`AUTH_OIDC_ONLY`) or the mailbox is over its budget. Answers nothing: the caller's reply
- * must not depend on what happened.
+ * off (`AUTH_OIDC_ONLY`), the person signs in through OIDC only (`refusesNonOidcSignIn`) or the
+ * mailbox is over its budget. Answers nothing: the caller's reply must not depend on what happened.
  */
 export async function requestEmailSignIn(
   deps: MagicLinkDeps & { rateLimiter: RateLimiter | null },
@@ -143,6 +146,8 @@ export async function requestEmailSignIn(
   if (isOidcOnly(deps.config)) return
   // Outside `ALLOWED_EMAIL_DOMAINS`: nothing minted, nothing sent, and the same 202.
   if (!emailDomainAllowed(deps.config, input.email)) return
+  const known = await findUserByEmail(deps.db, input.email)
+  if (await refusesNonOidcSignIn(deps.db, deps.config, known)) return
   if (!(await recipientMailAllowed(deps.rateLimiter, input.email))) return
   await requestSignInEmail(deps, input)
 }
@@ -186,6 +191,9 @@ export async function verifyMagicLinkSignIn(
       status: 302,
     }
   }
+
+  const known = await findUserByEmail(db, consumed.email)
+  if (await refusesNonOidcSignIn(db, cfg, known)) return loginError('oidc_only')
 
   const admitted = await admitUser(
     db,

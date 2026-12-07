@@ -7,7 +7,8 @@
  *
  * The SSO-required policy (`ServerPlugin.ssoPolicy`) applies here too, so development shows what
  * production does: 403 `sso_required` with `details.method`, which the login page turns into the
- * same `?error=sso_required&method=` screen every other method lands on.
+ * same `?error=sso_required&method=` screen every other method lands on. So does IdP-managed
+ * tenancy: a person holding issuer-granted rights (`refusesNonOidcSignIn`) is 403 `oidc_only`.
  */
 
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
@@ -19,6 +20,7 @@ import { ForbiddenError, NotFoundError } from '../../http/errors'
 import type { Logger } from '../../observability/logger'
 import type { CoreUnit } from '../../units/units'
 import { findUserByEmail, membershipCount, nameFromEmail, onNoTenant } from '../admission'
+import { refusesNonOidcSignIn } from '../idp/internal/idp-tenancy'
 import type { CookieJar } from '../sessions/cookies'
 import { users } from '../tables/users'
 import { type EstablishedSession, establishSession, type LoginRequestMeta } from './login'
@@ -44,6 +46,9 @@ export async function devSignIn(
 
   let user = await findUserByEmail(db, email)
   if (user?.blockedAt) throw new ForbiddenError('Account is blocked', 'blocked')
+  if (await refusesNonOidcSignIn(db, cfg, user)) {
+    throw new ForbiddenError('This account signs in through single sign-on only', 'oidc_only')
+  }
   const sso = await deps.sso([email])
   if (!ssoAllows(sso, 'core')) {
     throw new ForbiddenError(

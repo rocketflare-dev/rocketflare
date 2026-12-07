@@ -542,7 +542,8 @@ the operator's record of what it spent is lost with the organisation.
   within its organisation, plus its creator's own profile (`GET`/`PATCH /api/me`): `GET
   /api/tenants` lists that one organisation, and the routes about the person's whole account —
   `POST /api/tenants`, `GET /api/invitations/pending`, `POST /api/access-requests` — answer 403
-  `insufficient_scope` to a key (`withAccountAuth`, and `assertAccountSession` in the service).
+  `insufficient_scope` to a key (`withAccountAuth`, and `assertAccountSession` in the service), as
+  does `POST /api/keys` (`createApiKeyAs`): a key never creates another key.
 - **Magic link** is the zero-credential path: a 256-bit, 15-minute, single-use, SHA-256-hashed
   token. With no email sender configured (§6) the URL is logged, except when `APP_ENV=production`, where it is
   never written to the logs. Past five sign-in mails to one mailbox in 15 minutes the route still
@@ -602,12 +603,15 @@ the operator's record of what it spent is lost with the organisation.
   new and never given an access request (any pending one is closed once they hold a tenant). The
   global-admin claim sets `is_global_admin` with `global_admin_source = 'idp'`; the claim going
   clears it only when that source is `idp` (the admin console writes `manual`). A person admitted
-  with no org gets the normal no-tenant pages. Every session, a magic link's or a dev login's as
-  much as an OIDC one, ends `OIDC_SESSION_MAX_AGE_DAYS` (default 7, at most 30) after sign-in
-  however active it is, so everyone is reconciled from fresh claims at least that often. Writes
-  never overwrite a newer change: a sign-in stamps what it writes with the token's `iat`, never
-  over a row an event stamped later, and updates a membership only as it read it (an owner
-  promotion in between wins; a row removed in between is inserted again, since the claims grant
+  with no org gets the normal no-tenant pages. A person who holds an `idp` membership or the
+  issuer's global admin signs in through OIDC only: a magic link (its request mints nothing, its
+  verify refuses), Google, Microsoft and dev login refuse them with `oidc_only`
+  (`refusesNonOidcSignIn`), so every sign-in of theirs reconciles from fresh claims. Every session,
+  a magic link's or a dev login's as much as an OIDC one, ends `OIDC_SESSION_MAX_AGE_DAYS` (default
+  7, at most 30) after sign-in however active it is, so everyone is reconciled at least that
+  often. Writes never overwrite a newer change: a sign-in stamps what it writes with the token's
+  `iat`, never over a row an event stamped later, and updates a membership only as it read it (an
+  owner promotion in between wins; a row removed in between is inserted again, since the claims grant
   it); a removal deletes a row only if nothing has stamped it since the event. A first sign-in
   whose new tenant's slug clashes picks again, up to five times. Tenancy is §1.
 - **Identity events (`POST /api/identity/events`)**: between sign-ins the issuer posts signed
@@ -708,8 +712,9 @@ or roles; no `id_token_hint` on logout (id_tokens are not kept, so the issuer ma
 no back-channel or front-channel logout; `OIDC_TRUST_EMAIL=true` trusts every email the issuer
 sends (no per-domain rule) — set it only for an issuer that controls the `email` claim; the client secret
 is sent as `client_secret_basic` only (no `private_key_jwt`). IdP-managed tenancy: without
-`IDENTITY_WEBHOOK_SECRET` claims are as fresh as the last sign-in, so a removal waits for the next
-sign-in or the session's end; an identity event the issuer gives up on is healed only then too;
+`IDENTITY_WEBHOOK_SECRET` claims are as fresh as the last OIDC sign-in, so a removal waits for the
+next one or the session's end (a person holding issuer-granted rights has no other way in; a
+plugin's own sign-in method, `identityFor().signIn`, is not fenced and keeps its own rules); an identity event the issuer gives up on is healed only then too;
 events are applied in the request, not queued; a removal is not remembered once applied (the row
 goes), so a sign-in whose id_token was issued in the second or two before a removal event, or
 before a concurrent sign-in that cleared global admin, can restore what that removed until the next
@@ -780,7 +785,11 @@ signed-in account is not checked, and the host trusts the plugin's word that it 
   Workflows and cron (`/cdn-cgi/handler/scheduled`) share one `strictPort`: :3000 unless
   `DEV_PORT` is set (shell, then `.dev.vars`; `DEV_UI_PORT` is read as an alias for one release,
   `DEV_API_PORT` is retired; `packages/kit-tools/src/setup/dev-ports.mjs` is the
-  one reader). Vite's own CORS is off, so the Worker answers every preflight; in development the
+  one reader). It listens on `localhost` only, unless `DEV_HOST` opts in (`true` every interface,
+  or an address): then the ready banner says it is on the network and shows Vite's `Network:`
+  addresses. `server.fs.deny` writes Vite's defaults out and adds `.dev.vars`, `.dev.vars.*`,
+  `.provision.env` and `.provision.env.*`, so no request, `/@fs/` included, reads a local secrets
+  file (`apps/web/tests/config/dev-server-files.test.ts`). Vite's own CORS is off, so the Worker answers every preflight; in development the
   app's HTML adds `'unsafe-inline'` to `script-src` for Vite's React Refresh preamble
   (`DEVELOPMENT_HTML_CONTENT_SECURITY_POLICY`). `vite build` writes the client to `dist/ui` and
   the Worker with its deployable config to `dist/api/wrangler.json`, which every deploy names.
@@ -806,7 +815,9 @@ signed-in account is not checked, and the host trusts the plugin's word that it 
 
 **Known gaps:** while `pnpm dev:tunnel` runs, the development instance is public, and its
 password-less dev sign-in (`POST /auth/dev-login`, any email in development) with it: anyone who
-learns the hostname can sign in as any user (`SETUP.md` 1.10 — dummy data, stop it when done);
+learns the hostname can sign in as any user (`SETUP.md` 1.10 — dummy data, stop it when done); so
+can anyone on the network while `DEV_HOST` puts the dev server there (`SETUP.md` 1.6), and the
+server serves every other file under the checkout that the deny list does not name;
 `pnpm dev:tunnel` always targets :3000 (cfld reads `package.json`), whatever `DEV_PORT` says; no `/api/ready` smoke step against a preview; no OpenAPI (`@hono/zod-openapi` is the
 path); no per-PR previews.
 
@@ -1114,7 +1125,7 @@ work goes to `AGENT_RUN_WORKFLOW`, and cron only dispatches.
   with RPC publish. `GET /ws` resolves the cookie itself, and refuses an `Origin` outside the same
   allowlist as CORS and CSRF. Removing a member, signing out, blocking a person, suspending a tenant
   and the identity provider's removals close the affected sockets (`close{User,Session,Tenant}Sockets`,
-  code 4001). **"DB is the truth, WebSocket is a
+  code 4001); an open run stream notices the same changes at its next viewer re-check. **"DB is the truth, WebSocket is a
   nudge"**: events carry ids, and the UI invalidates the query-key roots from
   `REALTIME_INVALIDATIONS`. The `entity` of `entity.changed` IS the query-key root. All nudges go
   through `packages/kit-core/src/realtime/internal/realtime.ts` inside `defer`, after commit.
@@ -1246,7 +1257,9 @@ inbound email handler is still typed against Cloudflare's `ForwardableEmailMessa
      object and refuses a size or type other than the one declared (400 `upload_mismatch`, object
      deleted). It then runs the target's `confirm`, whose answer it returns: a `files` row (201), or
      a document (201, or 200 `deduplicated: true` — dedupe can only be decided here, once the bytes
-     exist).
+     exist). Every target's `confirm` asks its permission again (`guardPermission`, 403), and
+     `documents` asks its visibility again too (`resolveRequestedVisibility`: 403 `group_not_yours`
+     for a group the person has left since prepare); a refusal deletes the object.
 
   The rules around the steps:
   - Another tenant's or another person's upload id is a 404, as is a second confirm.
@@ -2204,7 +2217,10 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
 - **Reading runs**: `agent_run_events` is the durable log, and AG-UI is a pure read-time
   projection (`/agui`), also streamed live by tailing `seq` (`/agui/stream`, #7). A read-stream
   failure emits no `RUN_ERROR` (clients reconnect); `id:` goes on the last frame of a row's group,
-  and reconciliation runs once before the first frame. Payloads never go over the tenant-wide DO,
+  and reconciliation runs once before the first frame. Nothing can push to an open stream, so it
+  re-checks its viewer every `RUN_STREAM_RECHECK_MS` (30 s): the request's credential resolved
+  again (`reauthenticate`), the same tenant, then `requireRun`; a no closes it with no terminal
+  event, and the reconnect is refused. Payloads never go over the tenant-wide DO,
   because run visibility is per run. **The runtime records what a step did** (#117,
   `packages/kit-agents/src/runtime/recording.ts`): every call through `ctx.chat.client` is a `tool.start` /
   `tool.end` pair marked `kind: 'model'` (named for the model; the forced tool, usage, stop reason,

@@ -393,4 +393,20 @@ describe('Login', () => {
       expect(hardNavigate).not.toHaveBeenCalled()
     })
   })
+
+  it('dev login refused with 403 oidc_only says the account signs in through single sign-on', async () => {
+    const devLoginRefusal = new Response(
+      JSON.stringify({
+        error: 'This account signs in through single sign-on only',
+        statusCode: 403,
+        code: 'oidc_only',
+      }),
+      { status: 403, headers: { 'Content-Type': 'application/json' } }
+    )
+    render('/login?returnUrl=%2Fsettings', ALL_METHODS, { 'POST /auth/dev-login': devLoginRefusal })
+    fireEvent.click(await screen.findByRole('button', { name: 'Owner' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(LOGIN_ERROR_COPY.oidc_only as string)
+    expect(hardNavigate).not.toHaveBeenCalled()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Owner' })).toBeEnabled())
+  })
 })

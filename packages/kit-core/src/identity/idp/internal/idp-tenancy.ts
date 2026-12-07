@@ -45,7 +45,7 @@ import {
 import type { MembershipRole, MembershipSource } from '@rocketflare/kit-contracts/org/tenants'
 import { and, eq, isNull, lt, lte, notInArray, or, sql } from 'drizzle-orm'
 import { recordActivityAs } from '../../../activity/activity'
-import type { CoreConfig } from '../../../config'
+import { type CoreConfig, isIdpManaged } from '../../../config'
 import { isUniqueViolation, type KitDatabase } from '../../../db/client'
 import { ConflictError } from '../../../http/errors'
 import type { Logger } from '../../../observability/logger'
@@ -137,6 +137,36 @@ export function readIdpClaims(
     globalAdmin: flag(cfg.OIDC_GLOBAL_ADMIN_CLAIM),
     issuedAt: new Date(Number.isFinite(iat) ? Math.min(iat, Date.now()) : Date.now()),
   }
+}
+
+/**
+ * Whether the person holds a right the issuer granted: an `idp` membership, or global admin with
+ * `global_admin_source = 'idp'`.
+ */
+export async function holdsIdpRights(
+  db: KitDatabase,
+  user: Pick<User, 'id' | 'isGlobalAdmin' | 'globalAdminSource'>
+): Promise<boolean> {
+  if (user.isGlobalAdmin && user.globalAdminSource === 'idp') return true
+  const row = await db.query.tenantUsers.findFirst({
+    columns: { tenantId: true },
+    where: and(eq(tenantUsers.userId, user.id), eq(tenantUsers.source, 'idp')),
+  })
+  return row !== undefined
+}
+
+/**
+ * Under IdP-managed tenancy, a person holding issuer-granted rights (`holdsIdpRights`) signs in
+ * through OIDC only, where every sign-in reconciles those rights from fresh claims. A magic link,
+ * Google, Microsoft or dev login would seat them on the rights as last reconciled, so each asks
+ * this first and refuses with `oidc_only`. `undefined` (no such person yet) is never refused.
+ */
+export async function refusesNonOidcSignIn(
+  db: KitDatabase,
+  cfg: CoreConfig,
+  user: Pick<User, 'id' | 'isGlobalAdmin' | 'globalAdminSource'> | undefined
+): Promise<boolean> {
+  return user !== undefined && isIdpManaged(cfg) && (await holdsIdpRights(db, user))
 }
 
 /** The claims admit this person: an org, the admit claim, or the global-admin claim. */

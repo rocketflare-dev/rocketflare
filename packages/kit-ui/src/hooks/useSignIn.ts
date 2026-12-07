@@ -1,6 +1,7 @@
 /**
  * The sign-in page's actions: dev quick login (a refusal for `sso_required` lands back on the page
- * with that code and the method, so the SSO screen shows), `?as=`'s one automatic dev login (the
+ * with that code and the method, so the SSO screen shows; one for `oidc_only` with its code, so the
+ * page says this account signs in through single sign-on), `?as=`'s one automatic dev login (the
  * ref survives StrictMode's double effect), an OAuth provider (a full-page redirect carrying
  * `returnUrl`), and the magic link (validated with the shared schema, its refusal shown beside the
  * form, never toasted). `busy` names the one button working, so every other one is disabled.
@@ -23,6 +24,9 @@ import { ApiError } from '../api/api-client'
 import { callRoute } from '../api/route-call'
 import { fieldErrorFor } from '../components/shared'
 import { hardNavigate } from '../navigation/navigation'
+
+/** Dev login's 403 for a person whose rights come from the identity provider: OIDC only. */
+const OIDC_ONLY = 'oidc_only'
 
 export function useSignIn({
   returnUrl,
@@ -56,6 +60,10 @@ export function useSignIn({
         const method = (error.details as { method?: unknown } | undefined)?.method
         const next = new URLSearchParams({ error: ERROR_CODES.ssoRequired })
         if (typeof method === 'string') next.set('method', method)
+        if (redirectTo) next.set('returnUrl', redirectTo)
+        setSearchParams(next, { replace: true })
+      } else if (error instanceof ApiError && error.code === OIDC_ONLY) {
+        const next = new URLSearchParams({ error: OIDC_ONLY })
         if (redirectTo) next.set('returnUrl', redirectTo)
         setSearchParams(next, { replace: true })
       }

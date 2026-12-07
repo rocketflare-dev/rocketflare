@@ -196,6 +196,7 @@ assert nothing and stay `(db, tenantId, …)` for other callers.
 - What is about the whole account (`createTenantAs`, `listMyPendingInvitations`, `requestAccessAs`)
   asserts `assertAccountSession` (`identity/api-keys/internal/api-key-session.ts`, 403
   `insufficient_scope` for an API key) itself, as well as the route's `withAccountAuth`.
+  `createApiKeyAs` asserts it too: only a signed-in session creates a key.
 - **`admin/admin-console.ts` asserts `assertGlobalAdmin(auth)` first in every entry point**, the
   same 403 as `globalAdminMiddleware`, so a remounted or rewritten admin router exposes nothing;
   then `requireMultiTenant` (`org/tenancy.ts`), `requireFeatureKey`, `requireUuid` and the
