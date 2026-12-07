@@ -153,7 +153,7 @@ the domain's daily cap; one tenant's spend or override changes another's; or a u
   tenant's limits.
 - **The autonomy tier** is computed, never declared: `suggest` (every tool only reads), `approve`
   (every write or egress tool asks a person), `act`. A tool that does not answer `egress` counts as
-  egress, and `requiresApprovalWhen` is not approval. **`maxAutonomy`** on an agent is a ceiling
+  egress, and `requiresApprovalWhen` is not approval, even beside `requiresApproval: true`. **`maxAutonomy`** on an agent is a ceiling
   judged over the REAL tool set before a journaled loop's first turn; above it the run fails
   (`agent_autonomy_exceeded`) and nothing reaches the model. **An organisation may lower a tier,
   never raise it** (`autonomy_limits`, admin+): `approve` makes every write or egress tool in that

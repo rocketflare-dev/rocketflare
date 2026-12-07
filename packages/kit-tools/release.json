@@ -144,7 +144,7 @@
     "kit-ai": {
       "name": "@rocketflare/kit-ai",
       "version": "0.52.3",
-      "digest": "7db2e20e0c9672a8fdbd296c314dcf6c83b80afc45674e03919e5ac96de6cedd",
+      "digest": "2410643a6c289b85a5345f8d8d133e70422410e32965344a6526a03abde72ca9",
       "dependencies": {
         "@ag-ui/encoder": "1.0.4",
         "@anthropic-ai/sdk": "1.3.0",
@@ -278,7 +278,7 @@
         "src/tool-loop/internal/egress-guard.ts": "465aad535f335af7d8cea5d9106a62453044a7bb68f328ed0e83b7d1ca568f8b",
         "src/tool-loop/internal/egress-required.ts": "1135f71887b36da1723d4127fb16f577eb1c590182c6c1e4069456ad15a1c03d",
         "src/tool-loop/internal/egress.ts": "86adafaf64ccd7d2b5eecf2b73acfa7c7b7584079bf193f0c4547c88e33b4f84",
-        "src/tool-loop/internal/governance.ts": "8a61322c44011370727d2b15ebd3b45f474dcb1d3e109990ea9fbed97f7a9cda",
+        "src/tool-loop/internal/governance.ts": "abed0225ceb9801cd659ab9fbfef143c5174b4b48893fdb0e0be7b53bfb641d1",
         "src/tool-loop/internal/requester-urls.ts": "c0da164fc2446f19ab89a871de087aaa4f9d370d2b59a4ccaa9f009caf846754",
         "src/tool-loop/internal/surfaces.ts": "61890e8f0c8bb5ca4cdbbc311bac11354f0eef89397d756d81bacc0956c92ad4",
         "src/tool-loop/surface-limits.ts": "838868ff045f7aad0854f94f080489ef13a1fc27bca60a53df43bb628c102c04",
@@ -366,7 +366,7 @@
         "tests/config/rerank.test.ts": "4e5534ebce52078481ebd0c5a110a5d3ade6c174fb6189126364f351b8b57478",
         "tests/config/search-text-config.test.ts": "df236861e796e8484b18013f89a85cf4af399c3b59ef5862f76b8f846a17bcfb",
         "tests/config/tool-egress.test.ts": "fcdcd646d172456b6dfd45ce84b4db7fbdc087a58610aabc4ca13a30911dcf3a",
-        "tests/config/tool-governance.test.ts": "9212722b2720e95f89f73504fc367f2e54ec83ad8564a3a34dabd3e78a5aca0c",
+        "tests/config/tool-governance.test.ts": "2ef2ac9b022371cd05eb2e2d620e673a83159e51cfc718eabb10b7d4ac6691b1",
         "tests/config/tool-label-hint.test.ts": "1faacac7de2af850d6a1423ee4b9ff13bb7b47fb134a2e5027b36ef514f06319",
         "tests/config/tool-surfaces.test.ts": "774c6a6c69940612e6faef1ef34ffb03c4f22ea334605a4bb232403cb319af38",
         "tests/config/unit-chat-cards.test.ts": "5ea06a47802baf6e304c33c80faef4cf5b9fd872f3d35fc01a795110c22c3989",
@@ -444,7 +444,7 @@
     "kit-contracts": {
       "name": "@rocketflare/kit-contracts",
       "version": "0.52.3",
-      "digest": "4347ac64721404d78d1dcf42da87b36aacbd73e488482fed7eee0ead7140e217",
+      "digest": "b7119eed0ee5d55384febb8d054aa15c91bdd6c0eeb759bb52de7af307d8d81f",
       "dependencies": {
         "@ag-ui/core": "1.0.4",
         "@casl/ability": "7.1.1",
@@ -468,7 +468,7 @@
         "src/ai/config.ts": "9cc137d3db9dabb84ada31df172377f547412b3f37260aaffd2120fffb94fd2f",
         "src/ai/embeddings.ts": "b0a832045d7f68c5052a53c8eeabae2f7e0385f05679cd1fbc6be9ad529aab30",
         "src/ai/evals.ts": "6d8268e3e693a4d3ea6d3124e2491bebc8b5c5a9faeeab94f52b269f82ee9f53",
-        "src/ai/governance.ts": "cbd4cd6b3354426de57251ab8558c46625837a2bb3ea02c46e2d6d43cd3c98b5",
+        "src/ai/governance.ts": "1c1b9f17545507a2edb4e53b10eb84f1cb06766db98e94a8463a394d71c7f0b8",
         "src/ai/internal/decisions.ts": "8864018e30c9f1084f423bb12227c15f0cbe796b93ad9de19ece10c3fcef3241",
         "src/ai/internal/models.ts": "d2aaeeda774bbd5a37e948632ebf260cc944f159245767acb0a00b85628d1635",
         "src/ai/internal/traces.ts": "78e7626a49ba06bd8a64491b589d753dca097cd6bbbd725d466a0c9344f632f1",

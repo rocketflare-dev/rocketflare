@@ -87,6 +87,20 @@ describe('the autonomy tier', () => {
     expect(autonomyTier([tool('cast')]).tier).toBe('act')
     expect(autonomyTier([writer('w', { requiresApprovalWhen: () => true })]).tier).toBe('act')
   })
+
+  it('a predicate beside requiresApproval: true is a conditional gate, as the loop runs it', () => {
+    const both = { requiresApproval: true, requiresApprovalWhen: () => false } as const
+    expect(autonomyTier([writer('w', both)])).toEqual({ tier: 'act', raisedBy: ['w'] })
+    expect(assessToolSet([reader(), sender('s', both)]).trifecta).toMatchObject({
+      violated: true,
+      egress: ['s'],
+    })
+    expect(inventoryTool(sender('s', both)).approval).toBe('conditional')
+    expect(inventoryTool(sender('s', { requiresApproval: true })).approval).toBe('always')
+    expect(() =>
+      admitAgentTools({ key: 'k', maxAutonomy: 'approve' }, [writer('w', both)], silent)
+    ).toThrow(AgentAutonomyExceededError)
+  })
 })
 
 describe('the trifecta', () => {

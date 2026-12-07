@@ -1729,7 +1729,8 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   trifecta** (`packages/kit-ai/src/tool-loop/internal/governance.ts`, one pure judge for the gate, the runtime and
   the inventory) are computed from those facts, never declared. A write is `sideEffects: true`;
   egress is `egress: true`, and a tool that does not answer counts as egress; approved means
-  `requiresApproval: true` (a `requiresApprovalWhen` predicate is not). A set whose every tool
+  `requiresApproval: true` with no `requiresApprovalWhen` (a predicate makes the gate conditional,
+  as the loop runs it, even beside `requiresApproval: true`). A set whose every tool
   only reads is `suggest`; one whose every write or egress tool asks a person is `approve`;
   anything else is `act`. The **trifecta** is a set holding a `readsContent` tool and an egress
   tool nothing answers (one tool can be both — a page fetch). An egress tool is answered by

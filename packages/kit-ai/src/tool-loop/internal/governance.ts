@@ -46,8 +46,12 @@ type JudgedTool = Pick<
   | 'egressAccepted'
 >
 
-/** `requiresApproval: true` — every call asks a person. */
-export const approvedAlways = (tool: JudgedTool) => tool.requiresApproval === true
+/**
+ * `requiresApproval: true` with no `requiresApprovalWhen` — every call asks a person. A predicate
+ * overrides the boolean in the loop (`collectGates`), so a tool declaring both is conditional.
+ */
+export const approvedAlways = (tool: JudgedTool) =>
+  tool.requiresApproval === true && !tool.requiresApprovalWhen
 
 /** May the tool send data outside the organisation? No answer counts as yes. */
 export const mayEgress = (tool: JudgedTool) => tool.egress !== false
@@ -186,7 +190,7 @@ export class AgentTrifectaError extends Error {
 export function tightenTools(tools: readonly Tool[], limit: MaxAutonomy | undefined): Tool[] {
   if (!limit) return [...tools]
   return tools.map(tool => {
-    if (!tool.handler || !acts(tool) || (approvedAlways(tool) && !tool.requiresApprovalWhen)) {
+    if (!tool.handler || !acts(tool) || approvedAlways(tool)) {
       return tool
     }
     const { requiresApprovalWhen: _dropped, ...rest } = tool

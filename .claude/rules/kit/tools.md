@@ -73,7 +73,7 @@ and runs it: `docs/CONCEPTS.md` §19. Connecting a client and testing by hand: `
     CRM) → a recorded acceptance, `egressAccepted: '<who receives it and why that is acceptable>'`.
     It shows in the agent inventory with its reason. Never use it for an address the model picks.
   - **Anything else** → `requiresApproval: true` (chat then drops it; an agent run asks a person
-    first). A `requiresApprovalWhen` does not count. MCP is not judged by the trifecta.
+    first). A `requiresApprovalWhen` does not count, even beside `requiresApproval: true`. MCP is not judged by the trifecta.
 - **The autonomy tier is computed, never declared**: all read-only → `suggest`; every write
   (`sideEffects`) or egress tool approved → `approve`; else `act`. An agent may assert
   `meta.maxAutonomy: 'suggest' | 'approve'`; a loop whose real tools compute above it is refused
