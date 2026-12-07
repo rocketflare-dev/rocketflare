@@ -52,6 +52,10 @@ later commits, the database when it waited) is explained at the top of
 package whose modules do not load (a `plugin-convert-left` other than a self-path, a
 `plugin-rewrite`, a plugin not converted or added yet) comes before the first item whose `done`
 runs tests, because every test that reaches the app's units fails on it until it is settled.
+Whether a `done` runs tests is one rule for every kind, the paths `done` selects tests by (a
+package file, a role file, a scaffold route, a stylesheet): so the carry leftovers that touch a
+stylesheet (the theme's, whose `done` runs the theme floors) wait after the database item and the
+plugin items, in a `next --all` section of their own (`carry-leftover, runs tests`).
 When a `done` test run still fails only because another open item's file does not load (a
 transform error, a module it could not load or resolve), `done` attributes the failure to that
 item and records it as `--tests-failing` would.

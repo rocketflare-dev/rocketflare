@@ -813,6 +813,45 @@ describe('replant next and done: a plugin item that leaves a package that does n
     expect(all.out.indexOf(blocker.id)).toBeLessThan(all.out.indexOf('edited-core'))
   })
 
+  it('serves a carry leftover whose done runs tests after them, the database item still first, in next --all too', async () => {
+    const w = world()
+    await run(next, [w.wt, '--json'])
+    const theme = {
+      id: 'carry:theme:css:apps/web/src/ui/index.css::root',
+      kind: 'carry-leftover',
+      paths: ['apps/web/src/ui/index.css'],
+      state: 'todo',
+      source: {},
+    }
+    const config = {
+      id: 'carry:config:.gitleaks.toml',
+      kind: 'carry-leftover',
+      paths: ['.gitleaks.toml'],
+      state: 'todo',
+      source: {},
+    }
+    const base = w
+      .stateOf()
+      .items.filter((i: Item) => i.state !== 'done')
+      .map((i: Item) => ({ ...i, state: 'todo' as const }))
+    const ids = orderedOpen([...base, theme, config, blocker] as Item[]).map(i => i.id)
+    // A leftover that runs no test, then the database item, then the unloadable plugin items,
+    // then the theme leftover whose done runs the theme floors.
+    expect(ids.indexOf(config.id)).toBeLessThan(ids.indexOf('carry:migrations:generate'))
+    expect(ids.indexOf('carry:migrations:generate')).toBeLessThan(ids.indexOf(blocker.id))
+    expect(ids.indexOf(blocker.id)).toBe(ids.indexOf(theme.id) - 1)
+
+    addItems(w, [theme, config, blocker])
+    const all = await run(next, [w.wt, '--all'])
+    expect(all.code, all.out).toBe(0)
+    const at = (text: string) => all.out.indexOf(`| ${text} `)
+    expect(at(config.id)).toBeLessThan(at('carry:migrations:generate'))
+    expect(at('carry:migrations:generate')).toBeLessThan(at(blocker.id))
+    expect(at(blocker.id)).toBeLessThan(at(theme.id))
+    // Its section says why it waits.
+    expect(all.out).toContain('## carry-leftover, runs tests (1)')
+  })
+
   it('names the files a test run could not load', () => {
     const wt = '/work/app-replant'
     const out = [

@@ -1,6 +1,8 @@
 /** Hand-written types for `item-tests.mjs` (the workspace has no `allowJs`). Keep in step with it. */
 export const ROLE_FILES: readonly string[]
 export const ROUTES_DIR: string
+/** Whether a change to the path selects kit tests (the rule `next` orders items by). */
+export function pathSelectsTests(p: string): boolean
 /** The kit packages (and installed plugin packages) whose files a change names, sorted. */
 export function editedPackages(changed: readonly string[]): string[]
 export type ItemTests = { web: string[]; apps: string[]; packages: string[]; reasons: string[] }

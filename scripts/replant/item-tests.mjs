@@ -61,6 +61,22 @@ export function roleLinesChanged(wt, file) {
     .some(l => ROLE_LINE.test(l))
 }
 
+/** A scaffold route (`ROUTES_DIR`, a code file). */
+const isRoute = p => p.startsWith(ROUTES_DIR) && /\.[cm]?[jt]sx?$/.test(p)
+/** A stylesheet of the app (the theme floors read it). */
+const isTheme = p => p.startsWith('apps/web/src/') && p.endsWith('.css')
+/** A file of a kit package or an installed plugin package. */
+const PACKAGE_FILE = /^packages\/((?:kit|plugin)-[a-z0-9-]+)\//
+
+/**
+ * Whether a change to `p` selects kit tests (`selectItemTests`' four ways, by the path alone: a
+ * role file counts whatever line changed). `next` orders items by it (`runsTests`): one rule for
+ * every kind of item, the same one `done` selects by.
+ */
+export function pathSelectsTests(p) {
+  return PACKAGE_FILE.test(p) || ROLE_FILES.includes(p) || isRoute(p) || isTheme(p)
+}
+
 const APP_TESTS = Object.keys({ ...CONFORMANCE, ...SCAFFOLD })
 const ROLE_TESTS = APP_TESTS.filter(f => /\/roles-[^/]*\.test\.tsx?$/.test(f))
 const ROUTE_TESTS = APP_TESTS.filter(f => /\/route-conformance\.test\.tsx?$/.test(f))
@@ -93,7 +109,7 @@ function rolePins(root, id) {
 export function editedPackages(changed) {
   const ids = new Set()
   for (const p of changed) {
-    const m = /^packages\/((?:kit|plugin)-[a-z0-9-]+)\//.exec(p)
+    const m = PACKAGE_FILE.exec(p)
     if (m) ids.add(m[1])
   }
   return [...ids].sort()
@@ -137,7 +153,7 @@ export function selectItemTests(root, { changed, roleChange = () => true, own = 
     for (const f of files) web.add(f)
     if (files.length) reasons.push(`the roles changed (${roles.join(', ')}): ${files.join(', ')}`)
   }
-  const routes = changed.filter(p => p.startsWith(ROUTES_DIR) && /\.[cm]?[jt]sx?$/.test(p))
+  const routes = changed.filter(isRoute)
   if (routes.length) {
     const files = [...ROUTE_TESTS.filter(exists), ...pins()]
     for (const f of files) web.add(f)
@@ -147,7 +163,7 @@ export function selectItemTests(root, { changed, roleChange = () => true, own = 
       )
     }
   }
-  const theme = changed.filter(p => p.startsWith('apps/web/src/') && p.endsWith('.css'))
+  const theme = changed.filter(isTheme)
   if (theme.length) {
     const files = THEME_TESTS.filter(exists)
     for (const f of files) web.add(f)
