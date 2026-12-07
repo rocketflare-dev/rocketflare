@@ -1256,7 +1256,9 @@ inbound email handler is still typed against Cloudflare's `ForwardableEmailMessa
      object and refuses a size or type other than the one declared (400 `upload_mismatch`, object
      deleted). It then runs the target's `confirm`, whose answer it returns: a `files` row (201), or
      a document (201, or 200 `deduplicated: true` — dedupe can only be decided here, once the bytes
-     exist).
+     exist). Every target's `confirm` asks its permission again (`guardPermission`, 403), and
+     `documents` asks its visibility again too (`resolveRequestedVisibility`: 403 `group_not_yours`
+     for a group the person has left since prepare); a refusal deletes the object.
 
   The rules around the steps:
   - Another tenant's or another person's upload id is a 404, as is a second confirm.

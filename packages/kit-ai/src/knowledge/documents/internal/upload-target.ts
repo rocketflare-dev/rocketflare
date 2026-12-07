@@ -1,7 +1,8 @@
 /**
  * kit-ai's upload target: `documents`, a knowledge document. `prepare` checks the type, the fields
  * and the visibility, and answers every 503 (no embeddings, no conversion) before the client is
- * handed a URL; `confirm` ingests the stored bytes. The shared flow — presign, the Worker's upload
+ * handed a URL; `confirm` asks the permission and the visibility again, then ingests the stored
+ * bytes. The shared flow — presign, the Worker's upload
  * URL, expiry, the key rule — is `@rocketflare/kit-core/files/uploads`.
  */
 import {
@@ -129,7 +130,14 @@ export const documentsUploadTarget: UploadTarget = {
   },
   async confirm(c, upload) {
     const { db, tenantId, user, auth, cfg, defer, tracer } = withAuthAndDb(c)
+    // Asked again here, as of now: the upload window is long enough for a role or a group
+    // membership to change between prepare and the document's creation.
+    guardPermission(c, 'create', 'Document')
     const state = upload.state as DocumentUploadState
+    const access = await resolveRequestedVisibility(db, accessScopeOf(auth), {
+      visibility: state.visibility,
+      groupIds: state.groupIds,
+    })
     let result: Awaited<ReturnType<typeof ingestFile>>
     try {
       result = await ingestFile(
@@ -152,8 +160,8 @@ export const documentsUploadTarget: UploadTarget = {
           type: state.type,
           title: state.title,
           source: state.source,
-          visibility: state.visibility,
-          groupIds: state.groupIds,
+          visibility: access.visibility,
+          groupIds: [...access.groupIds],
         },
         {
           ...hostOf(c),

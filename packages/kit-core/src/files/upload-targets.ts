@@ -133,6 +133,8 @@ export function fileTarget(scope: Extract<FileScope, 'avatars' | 'uploads'>): Up
       return { key, contentType }
     },
     async confirm(c, upload) {
+      // Asked again at confirm: the permission may have gone since prepare.
+      guardPermission(c, 'create', 'File')
       const { db, tenantId, user, auth, defer } = withAuthAndDb(c)
       const row = await recordStoredFile(db, upload.storage, {
         tenantId,

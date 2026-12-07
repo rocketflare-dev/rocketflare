@@ -145,7 +145,7 @@
     "kit-ai": {
       "name": "@rocketflare/kit-ai",
       "version": "0.52.3",
-      "digest": "7db2e20e0c9672a8fdbd296c314dcf6c83b80afc45674e03919e5ac96de6cedd",
+      "digest": "2afc52ac684528c5f48d236ec669ed9478a2f04a3d0ee6d6aaa14e806d89108d",
       "dependencies": {
         "@ag-ui/encoder": "1.0.4",
         "@anthropic-ai/sdk": "1.3.0",
@@ -195,7 +195,7 @@
         "src/knowledge/documents/internal/contextualize.ts": "511a06f491fde96efb9f63439a26f4bacf95b22061fcf151cd7ac88442e23113",
         "src/knowledge/documents/internal/convert.ts": "f774d8919024f05d0a4abb52b635b19b9631ce4712591389c94997685c2cfaf6",
         "src/knowledge/documents/internal/platform-documents.ts": "c558108878ece24334d66693cf0447f668e4d2fe2cc8b6fd0ed898012d016429",
-        "src/knowledge/documents/internal/upload-target.ts": "8fdcaeee0f710cd99a2384db2b5a2d1f15df1f97288cbb7ccd40108b950700e6",
+        "src/knowledge/documents/internal/upload-target.ts": "241aeecad64d025ab2bc6289831c31c98f0cad7f0a6be3cddba68d05c4c29418",
         "src/knowledge/documents/reindex.ts": "aa93fd7c372c18bc3607f27307151dbeeedb8d8180b2fb3c89a467705f799192",
         "src/knowledge/facts/CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
         "src/knowledge/facts/README.md": "ca01aadea598bb789d0dc3f41c3d6b9cf1dec235cc678998eab69bc2eb6ed820",
@@ -334,6 +334,7 @@
         "tests/api/security/ai-config-stored-credential.test.ts": "e75df6c1ce2d191e08db2154d5bd01a900a0f34e59771b0e1c3551c17f9ab8f6",
         "tests/api/security/ai-config-test-verdict.test.ts": "73c1afbd49b43d205556e6d9103633d2c808c6cd9959a4f051d37f404252afa2",
         "tests/api/security/chat-approval-gates.test.ts": "d9ff8c26d7e71f133bd28aa5aaff732daff095fe6b6873aa5532c81e804e49e9",
+        "tests/api/security/document-upload-confirm-rechecks-access.test.ts": "715c868e03b0b45092af704e15298f414725ee38b0f0dca7393e8e041c3152c9",
         "tests/api/security/knowledge-document-delete.test.ts": "1d251426ad3cb283cca76ab2fb3f9b4ab4326b70f70313d1c086e3a5fa73ef28",
         "tests/api/security/knowledge-external-resync.test.ts": "4926d26e291c6a8ffb94b4e531f1b490410474682617ec75fa211f5a510518bc",
         "tests/api/security/knowledge-extract-long-values.test.ts": "c725428bc6b831f937a1d4996a3c6d4c16073a0264ebca3ec86d3fd98fe61af2",
@@ -566,7 +567,7 @@
     "kit-core": {
       "name": "@rocketflare/kit-core",
       "version": "0.52.3",
-      "digest": "9361f05062741bdfb1112b9aceb8e832cd8429be3ef1793fcbd7b4cc6c0358e4",
+      "digest": "7b99d0ad5ffa37eb02d3dd828ff3f4eaee6ed98c9ce38fe44b89fab926c8053b",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@hono/zod-validator": "0.9.1",
@@ -631,7 +632,7 @@
         "src/files/internal/storage.ts": "88f767371ed0f903472c5584c905303259aa1566f66f9da8560589b44b4933e5",
         "src/files/internal/tables/files.ts": "127960b6347236ae063926fb6f00fb22c079e191a978b3f28c379c583b31fdbf",
         "src/files/tables/pending-uploads.ts": "4cd13571f6f976c22c09ab117ca69973d1058d81e2aea36f5c867032c3d99fb3",
-        "src/files/upload-targets.ts": "aa7f29782bcb815b838e02cc5854e5ab1936a7dabe59a9537c2d4fdb5f479f02",
+        "src/files/upload-targets.ts": "b13ab72ea5d26004514d269fb3c95f2c2d264d0da1a613cddc7db3438c0a1977",
         "src/files/uploads.ts": "17c7e31e23e50a0fc0e9ec3c42654a3bb80b5de822ce3122063ec8196a4a3ebb",
         "src/home/home.ts": "4df14f20a1f96569417d8cc298c24684e40e93090211b3d73d4d9b1d77613d43",
         "src/http/api-prefixes.ts": "15e34a7cdcd4da058de4826bb31bbebb982e8bdb5b66b7c6b2939ab0b4fd74b9",
@@ -875,6 +876,7 @@
         "tests/api/security/tenant-creation-features.test.ts": "8242b36b7c29b2cb50aee710899497aabf6b17aa84beaeafc964efcffeb645d2",
         "tests/api/security/tenant-creation.test.ts": "da4e3df216615eacc3cf5dbdebe4420e6def9175cad5ea39094bb57585144c49",
         "tests/api/security/upload-bodies-bypass-the-worker.test.ts": "8c2f5f640eca6caf9d6efffce7056f47ffcebdad28859c49e826da62fd8c4bca",
+        "tests/api/security/upload-confirm-rechecks-permission.test.ts": "e26c775768e8ef1fa069671841a3dca60209e2bc95e6ba8f3f9554d1f7b9659b",
         "tests/api/security/ws-upgrade-origin.test.ts": "18deb92cbdd51a6771640b288c9121017389868270f0b9ec421d5b002e4c5ef8",
         "tests/api/tenancy-single-identity.test.ts": "ad919738677b96ef04786ee663de2cedcb3177a992fe6b34e617a846b25ce4e6",
         "tests/api/tenancy-single.test.ts": "dd368068985608e0886c6cbb6d243d1c8360e806dc5ef7a4d07820050e5db99e",
@@ -1088,7 +1090,7 @@
     "kit-sdk": {
       "name": "@rocketflare/kit-sdk",
       "version": "0.52.3",
-      "digest": "47db3edea4e476d0bce710238a1b3f91730d790675711ef57b085746f5502c37",
+      "digest": "68baa551b62eb81e2edc914afa2c933548802d3c88b6e1d7bd4efd0e6c19d365",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "hono": "4.13.16",
@@ -1134,7 +1136,7 @@
         "src/ui-kit.ts": "e9a0e8b995a90ef6c2faed171b85bf96c6517cee5a51c30b6af43e6951b01349",
         "src/ui-wiring.ts": "c658f201688570c7c5635b867846445514ff9e60d84c59956bc23d0fef8f4073",
         "src/units.ts": "c135f494a551da165ce2a8c7dee4efd35dd6ce6c59ad623e01c665c8979c7266",
-        "src/upload-targets.ts": "57d3491805eab88baaf863bef42e3597844449803548462320a989b14b44fdd4",
+        "src/upload-targets.ts": "16fdca99d68bd3bfb640a0084820a2cbea109a385e7020d0140d40d39837e6e4",
         "src/uploads.ts": "a466f41cffb093612ae73012d3390243d0f613430039f4e392a3dce359ea8905",
         "src/workflow.ts": "594b1a25784b127be06e14cf7e044f691154c3f2922aea2392f462c72e87d30a",
         "tests/api/context-forms.test.ts": "f165403f13e67481172c7e926e1fb05ee64978f64fbfd593b68152ea7ad79c55",
@@ -1147,6 +1149,7 @@
         "tests/api/public-sites.test.ts": "41413c9116ac3d6f5b038120b398a95d722df87458bd94d92a575df27ae109b7",
         "tests/api/route-agent-runs.test.ts": "2badbff4483f16e29392ecda194100e2713dec79315221c6d2710ffd5adf5ba1",
         "tests/api/security/like-search-literal.test.ts": "5d46ef9ed5782a45674412c4f8ee0ee5cb5f8b4c145e47f171508575dd8b744c",
+        "tests/api/security/plugin-upload-confirm-rechecks-permission.test.ts": "bd881d34110549e1bf20af844e0178471907a034211b411ca808037b6a1d732a",
         "tests/api/unit-ai-structured.test.ts": "e10429aadeeb1e1690a18084368401e6eb7d09d731d4c28b6167ed7c2db49db4",
         "tests/config/assembly.test.ts": "c4dd2d2ab1ff9e024bb940715ab8b12571cb76142665c50cc2f26ba67e3d6b6f",
         "tests/config/kit-contexts-carry-actor.test.ts": "21db06642fb0614d2f391d889e03e7c1fab3869e4f1083c0268544382a7a4fa3",
