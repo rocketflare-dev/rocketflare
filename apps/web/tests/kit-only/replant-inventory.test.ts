@@ -521,6 +521,39 @@ describe('the rename’s domain swap', () => {
     })
     const edited = pair("Release: then update acme.example's changelog and tell Sam.\n")
     expect(comparePairs([edited], { ...context, domains } as never).get('k')?.identical).toBe(false)
+    // Exactly the swap: a host of the app's own where the kit named another is the app's edit.
+    const kitHost = pair("Served from crm.acme.example's edge.\n")
+    const host = { ...kitHost, kit: Buffer.from("Served from app.rocketflare.dev's edge.\n") }
+    expect(comparePairs([host], { ...context, domains } as never).get('k')?.identical).toBe(false)
+  })
+
+  it('never folds a domain in a code file: a host there is configuration', () => {
+    const context = {
+      translate: (_rel: string, t: string) => t,
+      isBinary: () => false,
+      formatter: {
+        formatAll: (list: { key: string; text: string }[]) =>
+          new Map(list.map(x => [x.key, x.text])),
+      },
+      domains: ['acme.example', 'rocketflare.dev', 'rocketflare.local'],
+    }
+    const pair = (kit: string, copy: string) => ({
+      key: 'k',
+      rel: 'apps/web/src/api/cors.ts',
+      kit: Buffer.from(kit),
+      copy: Buffer.from(copy),
+    })
+    // The app changed one host under its own domain for another.
+    const subdomain = pair(
+      "export const ORIGINS = ['https://app.acme.example']\n",
+      "export const ORIGINS = ['https://admin.acme.example']\n"
+    )
+    expect(comparePairs([subdomain], context as never).get('k')).toMatchObject({ identical: false })
+    const swapped = pair(
+      "export const ORIGINS = ['https://app.rocketflare.dev']\n",
+      "export const ORIGINS = ['https://app.acme.example']\n"
+    )
+    expect(comparePairs([swapped], context as never).get('k')).toMatchObject({ identical: false })
   })
 })
 

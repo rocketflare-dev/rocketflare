@@ -1069,21 +1069,36 @@ export function rederiveDependents(state, wt, changed, { typecheck = runPackageT
     if (m) touched.add(m[1])
   }
   const dependents = new Set([...touched].flatMap(id => dependentPlugins(wt, id)))
+  const after = `after a change to ${[...touched].map(t => `packages/plugin-${t}`).join(', ')}`
   const opened = []
-  for (const dep of [...dependents].sort()) {
-    const byFile = typecheckErrorsByFile(typecheck(wt, dep), `packages/plugin-${dep}`)
-    const { own } = routeTypecheck(byFile, dep)
-    if (own.size === 0) continue
-    const open = state.items.filter(i => i.state === 'todo' || i.state === 'doing')
-    const made = typecheckCheckItem(dep, own, open, {
-      cause: `again, after a change to ${[...touched].map(t => `packages/plugin-${t}`).join(', ')}`,
-      key: 'after',
-    })
+  const open = () => state.items.filter(i => i.state === 'todo' || i.state === 'doing')
+  const place = (id, byFile, cause) => {
+    const made = typecheckCheckItem(id, byFile, open(), { cause, key: 'after' })
     for (const [owner, files] of made.attached) {
       const it = state.items.find(i => i.id === owner)
       if (it) it.source = { ...it.source, typecheck: Object.fromEntries(files) }
     }
     if (made.item) opened.push(...mergeItems(state, [made.item]))
+  }
+  // The errors in another plugin package's files (an importer's tsc reaches into a dependency's
+  // sources, the closed one's among them) are that package's, as `afterChecks` routes them.
+  const routed = new Map()
+  for (const dep of [...dependents].sort()) {
+    const byFile = typecheckErrorsByFile(typecheck(wt, dep), `packages/plugin-${dep}`)
+    const { own, others } = routeTypecheck(byFile, dep)
+    for (const [other, files] of others) {
+      if (!routed.has(other)) routed.set(other, { files: new Map(), via: new Set() })
+      for (const [f, lines] of files) routed.get(other).files.set(f, lines)
+      routed.get(other).via.add(`packages/plugin-${dep}`)
+    }
+    if (own.size > 0) place(dep, own, `again, ${after}`)
+  }
+  for (const [other, { files, via }] of [...routed].sort(([a], [b]) => a.localeCompare(b))) {
+    place(
+      other,
+      files,
+      `the typecheck of ${[...via].join(', ')}, which imports it, reaches into its sources, ${after}`
+    )
   }
   return opened
 }

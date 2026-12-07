@@ -70,11 +70,49 @@ function textOf(text, node) {
 
 const lineAt = (text, at) => text.slice(0, at).split('\n').length
 
-/** Every object expression under `node`, with the key of the property holding it. */
-function walk(node, visit, parentKey = null) {
+/** Every AST node under `node`, depth first. */
+function eachNode(node, fn) {
   if (!node || typeof node !== 'object') return
   if (Array.isArray(node)) {
-    for (const n of node) walk(n, visit, parentKey)
+    for (const n of node) eachNode(n, fn)
+    return
+  }
+  if (typeof node.type === 'string') fn(node)
+  for (const [k, v] of Object.entries(node)) {
+    if (k !== 'type' && k !== 'start' && k !== 'end' && v && typeof v === 'object') eachNode(v, fn)
+  }
+}
+
+/**
+ * The variables a file's slots read by name: `const navBadges = {…}` passed by shorthand, or
+ * `navBadges: badges`. Name → the key the variable's value sits under (`navBadges`, `rows`).
+ */
+function slotVariables(program) {
+  const named = new Map([['navBadges', 'navBadges']])
+  eachNode(program, n => {
+    if (n.type !== 'Property' || n.value?.type !== 'Identifier') return
+    const k = keyName(n)
+    if (k === 'navBadges' || k === 'rows') named.set(n.value.name, k)
+  })
+  return named
+}
+
+/**
+ * Every object expression under `node`, with the key of the property holding it. `vars`: the
+ * variables whose initialiser sits under a key (`slotVariables`).
+ */
+function walk(node, visit, parentKey = null, vars = new Map()) {
+  if (!node || typeof node !== 'object') return
+  if (Array.isArray(node)) {
+    for (const n of node) walk(n, visit, parentKey, vars)
+    return
+  }
+  if (
+    node.type === 'VariableDeclarator' &&
+    node.id?.type === 'Identifier' &&
+    vars.has(node.id.name)
+  ) {
+    walk(node.init, visit, vars.get(node.id.name), vars)
     return
   }
   if (node.type === 'ObjectExpression') visit(node, parentKey)
@@ -89,7 +127,7 @@ function walk(node, visit, parentKey = null) {
     if (k === 'type' || k === 'start' || k === 'end' || !v || typeof v !== 'object') continue
     const key =
       node.type === 'Property' ? (k === 'value' ? keyName(node) : null) : through ? parentKey : null
-    walk(v, visit, key)
+    walk(v, visit, key, vars)
   }
 }
 
@@ -122,32 +160,37 @@ export function navFindings(file, text, unit = unitOfFile(file)) {
   }
   const foreign = root =>
     root !== null && (unit ? !root.startsWith(`${unit}:`) : !root.includes(':'))
-  walk(program, (obj, parentKey) => {
-    const props = propsOf(obj)
-    if (parentKey === 'navBadges') {
-      for (const p of obj.properties) {
-        if (p.type !== 'Property' || p.value?.type !== 'ObjectExpression') continue
-        const src = propsOf(p.value)
-        const key = p.computed ? text.slice(p.key.start, p.key.end) : keyName(p)
-        const route = textOf(text, src.get('path')?.value)
-        if (!src.has('count') && !/[?&]pageSize=/.test(route ?? ''))
-          out.badges.push({ key, path: route, line: lineAt(text, p.start) })
-        const root = rootOf(p.value)
-        if (foreign(root))
-          out.roots.push({ what: `nav badge ${key}`, root, line: lineAt(text, p.start) })
+  walk(
+    program,
+    (obj, parentKey) => {
+      const props = propsOf(obj)
+      if (parentKey === 'navBadges') {
+        for (const p of obj.properties) {
+          if (p.type !== 'Property' || p.value?.type !== 'ObjectExpression') continue
+          const src = propsOf(p.value)
+          const key = p.computed ? text.slice(p.key.start, p.key.end) : keyName(p)
+          const route = textOf(text, src.get('path')?.value)
+          if (!src.has('count') && !/[?&]pageSize=/.test(route ?? ''))
+            out.badges.push({ key, path: route, line: lineAt(text, p.start) })
+          const root = rootOf(p.value)
+          if (foreign(root))
+            out.roots.push({ what: `nav badge ${key}`, root, line: lineAt(text, p.start) })
+        }
+        return
       }
-      return
-    }
-    if (parentKey === 'rows' && props.has('queryKey')) {
-      const root = rootOf(obj)
-      if (foreign(root)) out.roots.push({ what: 'nav rows', root, line: lineAt(text, obj.start) })
-      return
-    }
-    const isGroup = props.has('items') || props.has('rows')
-    const action = props.get('action')?.value?.type === 'ObjectExpression'
-    if (isGroup && (action || props.has('section')))
-      out.groups.push({ line: lineAt(text, obj.start), action, section: props.has('section') })
-  })
+      if (parentKey === 'rows' && props.has('queryKey')) {
+        const root = rootOf(obj)
+        if (foreign(root)) out.roots.push({ what: 'nav rows', root, line: lineAt(text, obj.start) })
+        return
+      }
+      const isGroup = props.has('items') || props.has('rows')
+      const action = props.get('action')?.value?.type === 'ObjectExpression'
+      if (isGroup && (action || props.has('section')))
+        out.groups.push({ line: lineAt(text, obj.start), action, section: props.has('section') })
+    },
+    null,
+    slotVariables(program)
+  )
   return out
 }
 

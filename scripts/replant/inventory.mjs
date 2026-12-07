@@ -423,18 +423,23 @@ export function commentOnlyPatch(rel, patch) {
   return changed.length > 0 && changed.every(l => l === '' || starts.some(s => l.startsWith(s)))
 }
 
+/** A markdown file: the only kind the rename's domain swap is folded in (never code). */
+const MARKDOWN_RE = /\.mdx?$/i
+
 /**
  * Compare many kit/copy pairs: `pairs` of `{ key, rel, kit, copy, kitOid, copyOid }` where `kit`
  * and `copy` are Buffers (or undefined). Answers key → `{ identical, via, kitText, copyText,
  * kitNormal, copyNormal, patch }`: `via` is `bytes`, `translated`, `formatted`, `whitespace`,
- * `domain` (only the rename's domain swap differs, with `domains`: `compareDomains`) or `comments`
+ * `domain` (a markdown file differing only by the rename's exact domain swap, with `domains`:
+ * `compareDomains`) or `comments`
  * for an identical pair, and `patch` the formatted diff of an edited one. `comments`:
  * the copy changed comment lines only (\`commentOnlyPatch\`); the pair keeps its \`patch\`, so the
  * report shows what 1.0's file drops.
  */
 export function comparePairs(pairs, { translate, isBinary, formatter, domains = [] }) {
-  // The rename's domain swap in the kit's own text (the app's domain where the kit named its
-  // own) is no edit of the app's: compared with every domain made one.
+  // The rename's domain swap in the kit's own prose (the app's domain where the kit named its
+  // own) is no edit of the app's: a markdown file is compared with the domains made one, exactly
+  // (a host's labels kept). A code file never is: a host there is configuration.
   const fold = t => whitespaceFold(foldDomains(t, domains))
   const results = new Map()
   const toFormat = []
@@ -476,7 +481,7 @@ export function comparePairs(pairs, { translate, isBinary, formatter, domains = 
       results.set(p.key, { identical: true, via: 'formatted', ...hashes })
     } else if (whitespaceFold(kitNormal) === whitespaceFold(copyNormal)) {
       results.set(p.key, { identical: true, via: 'whitespace', ...hashes })
-    } else if (domains.length && fold(kitNormal) === fold(copyNormal)) {
+    } else if (domains.length && MARKDOWN_RE.test(p.rel) && fold(kitNormal) === fold(copyNormal)) {
       results.set(p.key, { identical: true, via: 'domain', ...hashes })
     } else {
       const patch = createFilePatch(p.rel, kitNormal, copyNormal)

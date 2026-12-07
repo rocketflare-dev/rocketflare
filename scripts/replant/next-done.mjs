@@ -38,7 +38,7 @@
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
-import { dependencyOf, importRefs } from './auto-close.mjs'
+import { dependencyOf, holdsSpecifier, importRefs } from './auto-close.mjs'
 import { isLintTool } from './carry-config.mjs'
 import {
   consoleIo,
@@ -53,12 +53,14 @@ import {
 import { itemTests } from './item-tests.mjs'
 import {
   changedPaths,
+  currentHome,
   groupOf,
   LOOP_TRAILER,
   linkedItems,
   loadLoop,
   orderedOpen,
   RUNGS,
+  readInventory,
 } from './next-lib.mjs'
 import { writeState } from './state.mjs'
 
@@ -227,25 +229,81 @@ export function alsoProblem(item, other, { linked = [], changed = [] } = {}) {
 }
 
 /**
+ * The files of a grouped import item (a `plugin-convert-left` listing its sites, `importRefs`
+ * more than one) that still import its specifier, at their homes now. One fix settles every site,
+ * so a close that changed one of them leaves the rest: the item closes only when this is empty.
+ * `read(path)` gives a worktree file's text (null when absent).
+ */
+export function groupSitesLeft(item, homeOf, read) {
+  const refs = importRefs(item)
+  if (refs.length < 2) return []
+  const left = []
+  for (const r of refs) {
+    const home = homeOf(r.file)
+    const text = home ? read(home) : null
+    if (text !== null && holdsSpecifier(text, r.specifier) && !left.includes(home)) left.push(home)
+  }
+  return left
+}
+
+/** Why a grouped import item may not close: some of its sites still import it. Null otherwise. */
+const groupProblem = (state, wt, item) => {
+  const left = groupSitesLeft(
+    item,
+    f => currentHome(state, wt, f),
+    f => {
+      try {
+        return readFileSync(path.join(wt, f), 'utf8')
+      } catch {
+        return null
+      }
+    }
+  )
+  if (!left.length) return null
+  const spec = importRefs(item)[0].specifier
+  return `${item.id} is one fix at ${importRefs(item).length} sites, and ${left.length} still import '${spec}' (${left.slice(0, 5).join(', ')}${left.length > 5 ? ', …' : ''}): change every site before it closes`
+}
+
+/**
  * The open import items (the rewriter's `import-*`, `plugin-rewrite`, `plugin-convert-left`)
  * whose importing file is among `deleted`: a change that drops a file (a `former-kit` leftover
  * removed) settles them with it, so they close in the same commit. `exclude`: ids already closing.
+ * `stillHeld(ref)`: whether the change's surviving files still import `ref.specifier` — a file
+ * moved (`git mv`, a `move` or `seam` rung) took its import with it, so the item stays open.
  * @param {readonly import('./state.mjs').Item[]} items
  * @param {readonly string[]} deleted
  * @param {ReadonlySet<string>} [exclude]
+ * @param {(ref: { file: string, specifier: string }) => boolean} [stillHeld]
  */
-export function droppedImportItems(items, deleted, exclude = new Set()) {
+export function droppedImportItems(items, deleted, exclude = new Set(), stillHeld = () => false) {
   if (!deleted.length) return []
   const gone = new Set(deleted)
+  const dropped = r => gone.has(r.file) && !stillHeld(r)
   return items.filter(i => {
     if (i.state !== 'todo' && i.state !== 'doing') return false
     if (exclude.has(i.id)) return false
     const refs = importRefs(i)
     if (!refs.length) return false
     // Every file of a grouped item gone; the one file of any other.
-    if (refs.length > 1) return refs.every(r => gone.has(r.file))
-    return gone.has(refs[0].file) || (i.importSeen?.file ? gone.has(i.importSeen.file) : false)
+    if (refs.length > 1) return refs.every(dropped)
+    const seen = i.importSeen?.file
+    return dropped(refs[0]) || (seen ? dropped({ ...refs[0], file: seen }) : false)
   })
+}
+
+/**
+ * `stillHeld` for `droppedImportItems`: whether any of `files` that still exists imports the
+ * specifier (the moved file at its new path, or anything else the change kept).
+ */
+const heldIn = (wt, files) => {
+  const texts = files.flatMap(f => {
+    try {
+      return [readFileSync(path.join(wt, f), 'utf8')]
+    } catch {
+      return []
+    }
+  })
+  return ref => texts.some(t => holdsSpecifier(t, ref.specifier))
 }
 
 /**
@@ -293,16 +351,38 @@ export function itemHolding(items, file, closing = new Set()) {
 }
 
 /**
+ * A run's failures, one per vitest `FAIL` line: the test file, whether the line names a test (`file
+ * > test`: the file loaded and a test in it failed) and the output up to the next `FAIL` line.
+ */
+export function failureBlocks(out) {
+  const lines = String(out ?? '').split('\n')
+  const blocks = []
+  for (const line of lines) {
+    const m = /\bFAIL\b/.test(line)
+      ? line.match(/([\w@./-]+\.(?:test|spec)\.[cm]?[jt]sx?)(.*)$/)
+      : null
+    if (m) blocks.push({ file: m[1], test: /^\s*>/.test(m[2]), text: [line] })
+    else if (blocks.length) blocks.at(-1).text.push(line)
+  }
+  return blocks.map(b => ({ ...b, text: b.text.join('\n') }))
+}
+
+/**
  * A failing run attributed to the open items whose files did not load: the reason `--tests-failing`
- * would give, or null when the run names no unloadable file another open item holds (the failure
- * is then the change's own).
+ * would give, or null when the failure is the change's own. Only when every failure is explained:
+ * a test that ran and failed (`FAIL file > test`, an assertion) never is, and a test file that
+ * failed to load is only when its own error names a file another open item holds.
  */
 export function loadFailureReason(wt, items, run, closing) {
-  const held = []
-  for (const f of unloadableFiles(wt, run.out)) {
-    const holder = itemHolding(items, f, closing)
-    if (holder) held.push(`${holder.id} (${f})`)
-  }
+  const heldBy = text =>
+    unloadableFiles(wt, text).flatMap(f => {
+      const holder = itemHolding(items, f, closing)
+      return holder ? [`${holder.id} (${f})`] : []
+    })
+  const blocks = failureBlocks(run.out)
+  if (blocks.some(b => b.test)) return null
+  if (blocks.some(b => heldBy(b.text).length === 0)) return null
+  const held = [...new Set(heldBy(run.out))]
   if (held.length === 0) return null
   return `${held.join(', ')}: its file does not load (a transform or module error), so the tests that reach it fail until it is settled; finish's gate runs them again`
 }
@@ -312,32 +392,37 @@ const deletedOf = (wt, changed) => changed.filter(p => !existsSync(path.join(wt,
 
 /**
  * Which decisions the failing kit tests are attributed to, and whether each is covered: `{
- * failingOf: Map<id, { labels, reason }>, refused: Decision[] }`. One failing run is covered when
- * any decision it is attributed to gives `"tests-failing"`: that reason covers every decision the
- * same run is attributed to (a package's test that several of the batch's edits reach waits on one
- * other item, said once). A run attributed to none refuses the whole batch.
+ * failingOf: Map<id, { labels, reason }>, refused: Decision[] }`. Each failing test file of a run
+ * (`failingTestFiles`; the whole run when it names none) is attributed on its own, through
+ * `blameOf(run, file)`: it is covered when any decision it is attributed to gives
+ * `"tests-failing"`, and that reason covers every decision the same file is attributed to (a
+ * package's test that several of the batch's edits reach waits on one other item, said once). A
+ * failing file attributed to none refuses the whole batch; one no reason covers refuses its own.
  * @param {readonly { id: string, testsFailing?: string }[]} decisions
  * @param {readonly { label: string, out: string }[]} failed
- * @param {(run: { label: string, out: string }) => readonly { id: string, testsFailing?: string }[]} blameOf
+ * @param {(run: { label: string, out: string }, file: string | null) => readonly { id: string, testsFailing?: string }[]} blameOf
  */
 export function coverFailures(decisions, failed, blameOf) {
   const failingOf = new Map()
   const refused = new Set()
   for (const r of failed) {
-    const blamed = blameOf(r)
-    if (blamed.length === 0) {
-      for (const d of decisions) refused.add(d)
-      continue
-    }
-    const reason = blamed.find(d => d.testsFailing)?.testsFailing
-    if (!reason) {
-      for (const d of blamed) refused.add(d)
-      continue
-    }
-    for (const d of blamed) {
-      const cur = failingOf.get(d.id) ?? { labels: [], reason: d.testsFailing ?? reason }
-      if (!cur.labels.includes(r.label)) cur.labels.push(r.label)
-      failingOf.set(d.id, cur)
+    const files = failingTestFiles(r.out)
+    for (const file of files.length ? files : [null]) {
+      const blamed = blameOf(r, file)
+      if (blamed.length === 0) {
+        for (const d of decisions) refused.add(d)
+        continue
+      }
+      const reason = blamed.find(d => d.testsFailing)?.testsFailing
+      if (!reason) {
+        for (const d of blamed) refused.add(d)
+        continue
+      }
+      for (const d of blamed) {
+        const cur = failingOf.get(d.id) ?? { labels: [], reason: d.testsFailing ?? reason }
+        if (!cur.labels.includes(r.label)) cur.labels.push(r.label)
+        failingOf.set(d.id, cur)
+      }
     }
   }
   return { failingOf, refused: [...refused] }
@@ -382,23 +467,75 @@ export function closeMessage({
   ].join('\n')
 }
 
-/** Why the close is refused, or null. */
 /** A test file: under a `tests/` folder, or named `*.test.*` / `*.spec.*`. */
 const TEST_PATH = /(?:^|\/)tests?\/|\.(?:test|spec)\.[cm]?[jt]sx?$/
 
-export function closeProblem(item, { changed, nothing, rung, files = [], deleted = [] }) {
+/** The test items about a copy of a kit test (never the app's own test, nor its extracted blocks). */
+const KIT_TEST_KINDS = new Set([
+  'test-reconcile',
+  'test-with-edit',
+  'test-decide',
+  'test-remainder',
+  'test-deleted-returns',
+  'test-unknown-home',
+])
+
+/**
+ * Whether a path is a copy of a kit test, which `--rung obsolete` may delete: a path of a test
+ * item about one (`KIT_TEST_KINDS`), or a test file the kit had at the pin (the inventory's record
+ * of it is not the app's own).
+ * @param {readonly import('./state.mjs').Item[]} items
+ * @param {{ files?: readonly { path: string, class: string }[] } | null} [report]
+ */
+export function kitTestCopies(items, report = null) {
+  const copies = new Set()
+  for (const i of items)
+    if (KIT_TEST_KINDS.has(i.kind)) for (const p of i.paths ?? []) copies.add(p)
+  for (const f of report?.files ?? []) {
+    if (['identical', 'edited', 'test', 'deleted'].includes(f.class) && TEST_PATH.test(f.path))
+      copies.add(f.path)
+  }
+  return p => copies.has(p)
+}
+
+/**
+ * The folders of a decision's `"files"` that claim too much: a folder must be inside one of the
+ * item's own folder paths, or name a package (`packages/<name>/`, or a folder in one). Anything
+ * wider (`apps/`) would count any change under it as the item's own, and claim every file no
+ * other decision names: name the files instead.
+ */
+export function wideFolders(item, files = []) {
+  const dirs = [...ownPaths(item)].filter(p => p.endsWith('/'))
+  return files.filter(
+    f => f.endsWith('/') && !/^packages\/[^/]+\//.test(f) && !dirs.some(d => f.startsWith(d))
+  )
+}
+
+/**
+ * Why the close is refused, or null. `kitTestCopy`: whether a path is a copy of a kit test
+ * (`kitTestCopies`), the only files an obsolete close may delete.
+ */
+export function closeProblem(
+  item,
+  { changed, nothing, rung, files = [], deleted = [], kitTestCopy = () => false }
+) {
   if (nothing && changed.length) {
     return `--nothing, but the worktree has changes: ${changed.slice(0, 5).join(', ')}`
   }
   if (!nothing && changed.length === 0) {
     return 'nothing changed: make the change, or close it with --nothing and a --note saying why nothing was needed'
   }
+  const wide = wideFolders(item, files)
+  if (wide.length) {
+    return `"files" names ${wide.join(', ')}, a folder outside this item's paths: name the files the change landed in (a folder only inside the item's own, or a package's: packages/<name>/)`
+  }
   const sealed = item.kind === 'edit-sealed' || item.kind === 'edit-gone'
   if (sealed && !rung) return `an edit to sealed code names its rung: --rung <${RUNGS.join('|')}>`
   // Obsolete changes nothing, with one exception: the app's own copies of kit tests that 1.0's
   // tests already cover are deleted with it (keeping them would run the 0.x behaviour's tests).
   const gone = new Set(deleted)
-  const dropsTestCopies = changed.length > 0 && changed.every(p => gone.has(p) && TEST_PATH.test(p))
+  const dropsTestCopies =
+    changed.length > 0 && changed.every(p => gone.has(p) && TEST_PATH.test(p) && kitTestCopy(p))
   if (rung === 'obsolete' && !nothing && !dropsTestCopies) {
     return "obsolete means 1.0 already does it: nothing to change (--nothing; or deleting only the app's copies of kit tests 1.0 covers), or it is another rung"
   }
@@ -577,6 +714,16 @@ export async function main(argv, io = consoleIo()) {
     return EXIT.ok
   }
 
+  for (const it of [
+    ...(parsed.flags.nothing ? [] : [item]),
+    ...also.map(a => state.items.find(i => i.id === a)).filter(Boolean),
+  ]) {
+    const left = groupProblem(state, wt, it)
+    if (left) {
+      io.warn(`replant done: ${id}: ${left}`)
+      return EXIT.refused
+    }
+  }
   const problem = closeProblem(item, {
     // A git-ignored file placed (the untracked `.dev.vars`) is the change of a plain close; with
     // --nothing it is no change either way: it is never committed.
@@ -584,6 +731,7 @@ export async function main(argv, io = consoleIo()) {
     nothing: Boolean(parsed.flags.nothing),
     rung,
     deleted: deletedOf(wt, changed),
+    kitTestCopy: kitTestCopies(state.items, readInventory(state).report),
   })
   if (problem) {
     io.warn(`replant done: ${id}: ${problem}`)
@@ -647,7 +795,8 @@ export async function main(argv, io = consoleIo()) {
   const dropped = droppedImportItems(
     state.items,
     deletedOf(wt, changed),
-    new Set([id, ...also])
+    new Set([id, ...also]),
+    heldIn(wt, changed)
   ).map(i => i.id)
   const ids = [id, ...also, ...dropped]
   const message = closeMessage({
@@ -777,7 +926,12 @@ export function readDecisions(text) {
 export function assignFiles(decisions, items, changed) {
   const byId = new Map(items.map(i => [i.id, i]))
   const claims = decisions.map(d => {
-    const own = new Set(d.files)
+    // A folder in "files" wider than the item's (`wideFolders`, refused by `closeProblem`)
+    // claims nothing.
+    const files = d.files ?? []
+    const first = byId.get(d.id)
+    const wide = new Set(first ? wideFolders(first, files) : files.filter(f => f.endsWith('/')))
+    const own = new Set(files.filter(f => !wide.has(f)))
     for (const id of [d.id, ...d.also]) {
       const item = byId.get(id)
       if (!item) continue
@@ -786,7 +940,7 @@ export function assignFiles(decisions, items, changed) {
     // A folder among the paths (`packages/plugin-<id>/`, a plugin check's) holds what is under it,
     // when no decision names the file itself.
     const dirs = [...own].filter(p => p.endsWith('/'))
-    return { d, named: new Set(d.files), own, dirs }
+    return { d, named: new Set(files), own, dirs }
   })
   const byDecision = new Map(decisions.map(d => [d.id, []]))
   const problems = []
@@ -814,7 +968,15 @@ export function assignFiles(decisions, items, changed) {
 }
 
 /** The decisions a failing check's output points at: those whose files or tests it names. */
-function blame(decisions, out, of) {
+function blame(decisions, out, of, file = null) {
+  // One failing file: the decisions whose selection holds it (a folder covers the files in it).
+  if (file) {
+    const at = `/${file}`
+    const named = decisions.filter(d =>
+      of(d).some(f => at.endsWith(`/${f}`) || at.includes(`/${f}/`) || `/${f}`.endsWith(at))
+    )
+    if (named.length) return named
+  }
   const named = decisions.filter(d => of(d).some(f => out.includes(f)))
   return named.length ? named : decisions.filter(d => of(d).length)
 }
@@ -838,6 +1000,7 @@ export async function doneBatch(wtArg, file, io) {
   }
   const { state, wt } = loaded
   const problems = []
+  const kitTestCopy = kitTestCopies(state.items, readInventory(state).report)
   const seen = new Set()
   for (const d of decisions) {
     for (const id of [d.id, ...d.also]) {
@@ -881,8 +1044,13 @@ export async function doneBatch(wtArg, file, io) {
       rung: d.rung,
       files: d.files,
       deleted: deletedOf(wt, mine),
+      kitTestCopy,
     })
     if (p) problems.push(`${d.id}: ${p}`)
+    for (const it of [...(d.nothing ? [] : [item]), ...d.also.map(itemOf).filter(Boolean)]) {
+      const left = groupProblem(state, wt, it)
+      if (left) problems.push(`${d.id}: ${left}`)
+    }
   }
   if (problems.length) {
     io.warn(
@@ -949,12 +1117,18 @@ export async function doneBatch(wtArg, file, io) {
       })
     )
     const closingNow = new Set(decisions.flatMap(d => [d.id, ...d.also]))
-    const covered = coverFailures(decisions, tests.failed, r => {
-      const blamed = blame(decisions, r.out, x => selection.get(x.id))
+    const loadReasons = new Map()
+    const covered = coverFailures(decisions, tests.failed, (r, file) => {
+      const blamed = blame(decisions, r.out, x => selection.get(x.id), file)
       // A run that fails only because another open item's file does not load is that item's.
-      const reason = loadFailureReason(wt, state.items, r, closingNow)
+      if (!loadReasons.has(r)) {
+        const reason = loadFailureReason(wt, state.items, r, closingNow)
+        loadReasons.set(r, reason)
+        if (reason)
+          io.log(`The failing run ${r.label} is attributed to another open item: ${reason}`)
+      }
+      const reason = loadReasons.get(r)
       if (!reason) return blamed
-      io.log(`The failing run ${r.label} is attributed to another open item: ${reason}`)
       return blamed.map(d => (d.testsFailing ? d : { ...d, testsFailing: reason }))
     })
     if (covered.refused.length) {
@@ -974,7 +1148,12 @@ export async function doneBatch(wtArg, file, io) {
   for (const d of decisions) {
     const item = itemOf(d.id)
     const mine = filesOf(d)
-    const dropped = droppedImportItems(state.items, deletedOf(wt, mine), closing).map(i => i.id)
+    const dropped = droppedImportItems(
+      state.items,
+      deletedOf(wt, mine),
+      closing,
+      heldIn(wt, changed)
+    ).map(i => i.id)
     for (const i of dropped) closing.add(i)
     if (mine.length) gitOut(wt, ['add', '-A', '--', ...mine])
     const message = closeMessage({

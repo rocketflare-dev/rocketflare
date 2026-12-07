@@ -17,6 +17,19 @@ export function alsoProblem(
   other: Item | null,
   facts?: { linked?: readonly string[]; changed?: readonly string[] }
 ): string | null
+/** Whether a path is a copy of a kit test: a kit-test item's path, or a test the kit had at the pin. */
+export function kitTestCopies(
+  items: readonly Item[],
+  report?: { files?: readonly { path: string; class: string }[] } | null
+): (path: string) => boolean
+/** The folders of a decision's "files" wider than the item's own folders or a package's. */
+export function wideFolders(item: Item, files?: readonly string[]): string[]
+/** The files of a grouped import item that still import its specifier, at their homes now. */
+export function groupSitesLeft(
+  item: Item,
+  homeOf: (file: string) => string | null,
+  read: (file: string) => string | null
+): string[]
 /** Why closing `item` is refused, or null. */
 export function closeProblem(
   item: Item,
@@ -28,6 +41,8 @@ export function closeProblem(
     files?: readonly string[]
     /** The changed paths the change deletes. */
     deleted?: readonly string[]
+    /** Whether a path is a copy of a kit test (`kitTestCopies`): all an obsolete close may delete. */
+    kitTestCopy?: (path: string) => boolean
   }
 ): string | null
 /** The test files a failing run's `FAIL` lines name, sorted. */
@@ -77,17 +92,21 @@ export function assignFiles(
 ): { byDecision: Map<string, string[]>; problems: string[] }
 /** `done --batch <file>`: many closes, one check of each kind, one commit per decision. */
 export function doneBatch(wt: string, file: string, io: Io): Promise<number>
-/** The open import items whose importing file is among `deleted`: closed with the change. */
+/**
+ * The open import items whose importing file is among `deleted`: closed with the change, unless
+ * `stillHeld` says a surviving file (the moved one) still imports the specifier.
+ */
 export function droppedImportItems(
   items: readonly Item[],
   deleted: readonly string[],
-  exclude?: ReadonlySet<string>
+  exclude?: ReadonlySet<string>,
+  stillHeld?: (ref: { file: string; specifier: string }) => boolean
 ): Item[]
-/** Which decisions the failing kit tests are attributed to; one tests-failing covers a run's others. */
+/** Which decisions each failing test file is attributed to; one tests-failing covers a file's others. */
 export function coverFailures<D extends { id: string; testsFailing?: string }>(
   decisions: readonly D[],
   failed: readonly { label: string; out: string }[],
-  blameOf: (run: { label: string; out: string }) => readonly D[]
+  blameOf: (run: { label: string; out: string }, file: string | null) => readonly D[]
 ): { failingOf: Map<string, { labels: string[]; reason: string }>; refused: D[] }
 /** The worktree files a test run could not load (a transform or module error), from its output. */
 export function unloadableFiles(wt: string, out: string): string[]
@@ -97,7 +116,9 @@ export function itemHolding(
   file: string,
   closing?: ReadonlySet<string>
 ): import('./state.mjs').Item | null
-/** The reason a failing run is another open item's (its file does not load), or null. */
+/** A run's failures, one per vitest `FAIL` line: the file, whether it names a test, its output. */
+export function failureBlocks(out: string): { file: string; test: boolean; text: string }[]
+/** The reason a failing run is another open item's (every failure is its file not loading), or null. */
 export function loadFailureReason(
   wt: string,
   items: readonly import('./state.mjs').Item[],

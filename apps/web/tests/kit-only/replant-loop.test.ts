@@ -47,9 +47,13 @@ import {
   coverFailures,
   USAGE as DONE_USAGE,
   main as done,
+  droppedImportItems,
   failingTestFiles,
+  groupSitesLeft,
+  kitTestCopies,
   lintPaths,
   lintsWholeTree,
+  loadFailureReason,
   unloadableFiles,
 } from '../../../../scripts/replant/next-done.mjs'
 import {
@@ -860,6 +864,75 @@ describe('replant next and done: a plugin item that leaves a package that does n
       process.env.PATH = PATH
     }
   })
+
+  it('never attributes an assertion failure in the same run to the unloadable file', async () => {
+    const w = world()
+    withKitTests(w.wt)
+    const pnpm = testPnpm()
+    const PATH = process.env.PATH
+    process.env.PATH = `${pnpm.bin}${path.delimiter}${PATH}`
+    try {
+      await run(next, [w.wt, '--json'])
+      addItems(w, [blocker])
+      await run(next, [w.wt, '--id', 'edited-core'])
+      write(w.wt, 'packages/kit-core/src/text/slug.ts', 'export const slug = (s: string) => s\n')
+      process.env.FAKE_TEST_OUT = [
+        ' FAIL  packages/kit-core/tests/config/config-builder.test.ts > slices',
+        'AssertionError: expected 1 to be 2',
+        '  Plugin: rocketflare:package-boundary',
+        `  File: ${path.join(realpathSync(w.wt), blocker.paths[0])}`,
+      ].join('\n')
+      let closed: { code: number; out: string }
+      try {
+        closed = await run(done, [
+          w.wt,
+          'edited-core',
+          '--rung',
+          'edit',
+          '--note',
+          'slugs keep case',
+        ])
+      } finally {
+        delete process.env.FAKE_TEST_OUT
+      }
+      expect(closed.code, closed.out).toBe(1)
+      expect(closed.out).not.toContain('attributed to another open item')
+    } finally {
+      process.env.PATH = PATH
+    }
+  })
+
+  it('attributes a run only when every failing file is a load failure of a held file', () => {
+    const wt = '/work/app-replant'
+    const items = [blocker] as Item[]
+    const file = `/work/app-replant/${blocker.paths[0]}`
+    const loadFail = (test: string) => [
+      ` FAIL  ${test} [ ${test} ]`,
+      '  Plugin: rocketflare:package-boundary',
+      `  File: ${file}`,
+    ]
+    const one = { label: 'x', out: loadFail('tests/api/a.test.ts').join('\n') }
+    expect(loadFailureReason(wt, items, one, new Set())).toContain(blocker.id)
+    // A second file failing to load on a file no open item holds: the change's own.
+    const mixed = {
+      label: 'x',
+      out: [
+        ...loadFail('tests/api/a.test.ts'),
+        ' FAIL  tests/api/b.test.ts [ tests/api/b.test.ts ]',
+        'Error: Failed to resolve import "./gone" from "apps/web/src/mine.ts". Does the file exist?',
+      ].join('\n'),
+    }
+    expect(loadFailureReason(wt, items, mixed, new Set())).toBeNull()
+    const asserted = {
+      label: 'x',
+      out: [
+        ...loadFail('tests/api/a.test.ts'),
+        ' FAIL  tests/api/c.test.ts > adds',
+        'AssertionError: no',
+      ].join('\n'),
+    }
+    expect(loadFailureReason(wt, items, asserted, new Set())).toBeNull()
+  })
 })
 
 describe('replant next: an edit a 1.0 API made obsolete', () => {
@@ -1007,6 +1080,24 @@ describe('a plugin check that fails on the typecheck', () => {
     // A plugin check's fix in a file outside its package: named in its "files", no rung needed.
     const b = assignFiles([d('check', ['apps/web/src/kit.ts'])], items, ['apps/web/src/kit.ts'])
     expect(b.problems).toEqual([])
+    // A folder wider than the item's own or a package's claims nothing, and the close is refused.
+    const wide = assignFiles([d('edit', ['apps/'])], items, ['apps/web/src/orders/routes.ts'])
+    expect(wide.problems[0]).toContain('belongs to no decision')
+    const guidance = {
+      id: 'guidance-1',
+      kind: 'guidance-own-text',
+      paths: ['CLAUDE.md'],
+      state: 'doing',
+    } as Item
+    const facts = { changed: ['apps/web/src/orders/routes.ts'], nothing: false }
+    expect(closeProblem(guidance, { ...facts, files: ['apps/'] })).toContain('a folder outside')
+    expect(closeProblem(guidance, { ...facts, files: ['apps/web/src/orders/'] })).toContain(
+      'a folder outside'
+    )
+    expect(
+      closeProblem(guidance, { ...facts, files: ['apps/web/src/orders/routes.ts'] })
+    ).toBeNull()
+    expect(closeProblem(items[0], { ...facts, files: [`${PKG}/src/`] })).toBeNull()
   })
 
   it("routes an error in a dependency's file to the dependency, and re-derives the importer once it closes", () => {
@@ -1081,6 +1172,16 @@ describe('a plugin check that fails on the typecheck', () => {
     expect(
       rederiveDependents(state, wt, ['packages/plugin-notes/src/a.ts'], { typecheck: () => '' })
     ).toEqual([])
+    // The close left a broken signature in the dependency: the importer's tsc reports it in the
+    // dependency's file, and an item of the dependency's holds it.
+    const intoDep = rederiveDependents(state, wt, ['packages/plugin-workpack/src/seed.ts'], {
+      typecheck: () =>
+        '../plugin-workpack/src/seed.ts(3,1): error TS2554: Expected 2 arguments, but got 1.',
+    })
+    expect(intoDep).toHaveLength(1)
+    const held = state.items.find(i => i.id === intoDep[0])
+    expect(held?.paths).toEqual(['packages/plugin-workpack/src/seed.ts'])
+    expect(held?.source).toMatchObject({ plugin: 'workpack' })
   })
 
   it('prints the errors on the item that holds the file, and says "files" in the text', async () => {
@@ -1807,6 +1908,8 @@ describe('replant next: items closed by rule', () => {
     expect(lockedVersions(lock)).toEqual({ '@biomejs/biome': '2.6.6', typescript: '6.0.3' })
     expect(lockedVersions(lock, 'apps/web')).toEqual({ zod: '4.1.5' })
     expect(lockedVersions(null)).toEqual({})
+    // A lockfile written with CRLF line ends (a Windows checkout) reads the same.
+    expect(lockedVersions(lock.replaceAll('\n', '\r\n'))).toEqual(lockedVersions(lock))
     const r = carryPackageJson({
       base: JSON.stringify({ devDependencies: { '@biomejs/biome': '^2.6.0' } }),
       ours: JSON.stringify({ devDependencies: { '@biomejs/biome': '^2.6.5' } }),
@@ -2110,21 +2213,35 @@ describe('replant done: where a change lands, and what a refusal prints', () => 
       state: 'todo',
     } as Item
     const tests = ['apps/web/tests/config/provision-neon.test.ts', 'apps/web/tests/ui/x.test.tsx']
+    // x.test.tsx is a test the kit had at the pin: the inventory's record is not the app's own.
+    const kitTestCopy = kitTestCopies([item], {
+      files: [{ path: 'apps/web/tests/ui/x.test.tsx', class: 'identical' }],
+    })
+    const obsolete = { nothing: false, rung: 'obsolete', kitTestCopy }
+    expect(closeProblem(item, { ...obsolete, changed: tests, deleted: tests })).toBeNull()
+    // The app's own tests and fixtures are never deleted by an obsolete close.
+    const own = ['apps/web/tests/api/orders.test.ts', 'apps/web/tests/fixtures/customers.json']
+    const ownFacts = { ...obsolete, changed: own, deleted: own }
+    expect(closeProblem(item, ownFacts)).toContain('obsolete means 1.0 already does it')
     expect(
-      closeProblem(item, { changed: tests, deleted: tests, nothing: false, rung: 'obsolete' })
-    ).toBeNull()
+      closeProblem(item, {
+        ...ownFacts,
+        kitTestCopy: kitTestCopies([item], {
+          files: own.map(p => ({ path: p, class: 'own' })),
+        }),
+      })
+    ).toContain('obsolete means 1.0 already does it')
     // Anything else changed, or a file kept, is not obsolete.
     expect(
       closeProblem(item, {
+        ...obsolete,
         changed: [...tests, 'apps/web/src/x.ts'],
         deleted: [...tests, 'apps/web/src/x.ts'],
-        nothing: false,
-        rung: 'obsolete',
       })
     ).toContain('obsolete means 1.0 already does it')
-    expect(
-      closeProblem(item, { changed: tests, deleted: [], nothing: false, rung: 'obsolete' })
-    ).toContain('obsolete means 1.0 already does it')
+    expect(closeProblem(item, { ...obsolete, changed: tests, deleted: [] })).toContain(
+      'obsolete means 1.0 already does it'
+    )
   })
 
   it("points an item at the README plugin convert folded the tree's CLAUDE.md into", () => {
@@ -2369,6 +2486,86 @@ describe('replant done --batch', () => {
     expect(git(w.wt, 'status', '--porcelain')).toBe('')
   })
 
+  it('closes a grouped convert-left only when every site no longer imports it', async () => {
+    const w = world()
+    const peers = "import { peers } from '@/plugins/api/peers'\nexport const x = peers\n"
+    const sites = ['packages/plugin-crm/src/a.ts', 'packages/plugin-crm/src/b.ts']
+    for (const f of sites) write(w.wt, f, peers)
+    git(w.wt, 'add', '-A')
+    git(w.wt, 'commit', '-q', '-m', 'the converted plugin')
+    const s = w.stateOf()
+    s.items.push({
+      id: 'plugin-convert-left-g',
+      kind: 'plugin-convert-left',
+      paths: sites,
+      state: 'todo',
+      source: {
+        detail: {
+          left: { kind: 'app-import', file: sites[0], specifier: '@/plugins/api/peers' },
+          sites: sites.map(file => ({
+            kind: 'app-import',
+            file,
+            specifier: '@/plugins/api/peers',
+          })),
+        },
+      },
+    })
+    s.head = head(w.wt)
+    writeFileSync(path.join(w.wt, `.upgrade/replant-${V}/state.json`), JSON.stringify(s))
+    const pnpm = testPnpm()
+    const PATH = process.env.PATH
+    process.env.PATH = `${pnpm.bin}${path.delimiter}${PATH}`
+    try {
+      const fixed = "import { peers } from '@acme/plugin-crm/peers'\nexport const x = peers\n"
+      write(w.wt, sites[0], fixed)
+      const one = await run(done, [w.wt, 'plugin-convert-left-g', '--note', 'one site re-pointed'])
+      expect(one.code, one.out).toBe(1)
+      expect(one.out).toContain(`1 still import '@/plugins/api/peers' (${sites[1]})`)
+      write(w.wt, sites[1], fixed)
+      const both = await run(done, [
+        w.wt,
+        'plugin-convert-left-g',
+        '--note',
+        'every site re-pointed',
+      ])
+      expect(both.code, both.out).toBe(0)
+    } finally {
+      process.env.PATH = PATH
+    }
+    expect(
+      groupSitesLeft(
+        s.items.at(-1),
+        f => f,
+        () => null
+      )
+    ).toEqual([])
+  })
+
+  it('keeps the import items of a file a close moves: the import went with it', async () => {
+    const imp = {
+      id: 'imp',
+      kind: 'import-gone',
+      paths: ['apps/web/src/orders/routes.ts'],
+      state: 'todo',
+      source: { file: 'apps/web/src/orders/routes.ts', specifier: '../api/utils/text' },
+    } as Item
+    const old = ['apps/web/src/orders/routes.ts']
+    expect(droppedImportItems([imp], old).map(i => i.id)).toEqual(['imp'])
+    // The old path deleted, the same import line alive at the new path.
+    expect(droppedImportItems([imp], old, new Set(), () => true)).toEqual([])
+
+    const w = world()
+    await run(next, [w.wt, '--json'])
+    await run(next, [w.wt, '--id', 'edited-scaffold'])
+    mkdirSync(path.join(w.wt, 'apps/web/src/acme/orders'), { recursive: true })
+    git(w.wt, 'mv', 'apps/web/src/orders/routes.ts', 'apps/web/src/acme/orders/routes.ts')
+    git(w.wt, 'reset', '-q')
+    const r = await run(done, [w.wt, 'edited-scaffold', '--rung', 'move', '--note', 'orders moved'])
+    expect(r.code, r.out).toBe(0)
+    const left = w.stateOf().items.find((i: Item) => i.id === 'app-added-to-kit-module-1')
+    expect(left?.state, r.out).not.toBe('done')
+  })
+
   it('lets one tests-failing cover every decision a failing package test is attributed to', () => {
     const a = { id: 'a', testsFailing: 'waits on carry:config, the app slice' }
     const b = { id: 'b' }
@@ -2385,6 +2582,15 @@ describe('replant done --batch', () => {
     const two = coverFailures([a, b, c], [run1, run2], r => (r === run1 ? [a, b] : [c]))
     expect(two.refused).toEqual([c])
     expect(coverFailures([a, b], [run1], () => []).refused).toEqual([a, b])
+    // One run, two failing files: a reason covers only the file it is attributed to.
+    const run3 = {
+      label: 'pnpm test z',
+      out: ' FAIL  tests/api/one.test.ts > a\n FAIL  tests/api/two.test.ts > b',
+    }
+    const perFile = coverFailures([a, c], [run3], (_r, f) =>
+      f === 'tests/api/two.test.ts' ? [c] : [a]
+    )
+    expect(perFile.refused).toEqual([c])
   })
 
   it('names the items whose files Biome or the kit tests fail, commits nothing, and records tests-failing', async () => {
@@ -2569,6 +2775,24 @@ export const crmUi = {
     expect(items[1].source.description).toContain("not the unit's own root ('crm:…')")
     expect(items[3].source.description).toContain('btn-primary')
     expect(items[3].source.description).toContain('side-nav-group-action-and-section')
+  })
+
+  it('scans badges and rows held in a variable, by shorthand or by name', () => {
+    const shorthand = [
+      "const navBadges = { inbox: { path: '/api/inbox/count', queryKey: ['agent-run'] } }",
+      "export default defineDomain({ id: 'inbox', navBadges })",
+    ].join('\n')
+    const f = navFindings('packages/plugin-inbox/src/ui/index.ts', shorthand)
+    expect(f.badges.map(b => b.key)).toEqual(['inbox'])
+    expect(f.roots.map(r => r.root)).toEqual(['agent-run'])
+    const named = [
+      "const badges = { inbox: { path: '/api/inbox/count', queryKey: ['inbox:items'] } }",
+      "const rows = { queryKey: ['agent-run'], path: '/api/x' }",
+      "export default defineDomain({ id: 'inbox', navBadges: badges, nav: { rows } })",
+    ].join('\n')
+    const g = navFindings('packages/plugin-inbox/src/ui/index.ts', named)
+    expect(g.badges.map(b => b.key)).toEqual(['inbox'])
+    expect(g.roots.map(r => [r.what, r.root])).toEqual([['nav rows', 'agent-run']])
   })
 
   it('scans the replanted tree once every step has run, and shows the item with its how', async () => {
