@@ -2701,6 +2701,24 @@ export const crmUi = {
     expect(items[3].source.description).toContain('side-nav-group-action-and-section')
   })
 
+  it('scans badges and rows held in a variable, by shorthand or by name', () => {
+    const shorthand = [
+      "const navBadges = { inbox: { path: '/api/inbox/count', queryKey: ['agent-run'] } }",
+      "export default defineDomain({ id: 'inbox', navBadges })",
+    ].join('\n')
+    const f = navFindings('packages/plugin-inbox/src/ui/index.ts', shorthand)
+    expect(f.badges.map(b => b.key)).toEqual(['inbox'])
+    expect(f.roots.map(r => r.root)).toEqual(['agent-run'])
+    const named = [
+      "const badges = { inbox: { path: '/api/inbox/count', queryKey: ['inbox:items'] } }",
+      "const rows = { queryKey: ['agent-run'], path: '/api/x' }",
+      "export default defineDomain({ id: 'inbox', navBadges: badges, nav: { rows } })",
+    ].join('\n')
+    const g = navFindings('packages/plugin-inbox/src/ui/index.ts', named)
+    expect(g.badges.map(b => b.key)).toEqual(['inbox'])
+    expect(g.roots.map(r => [r.what, r.root])).toEqual([['nav rows', 'agent-run']])
+  })
+
   it('scans the replanted tree once every step has run, and shows the item with its how', async () => {
     const w = world()
     write(w.wt, 'apps/web/src/acme/ui/index.ts', UI)
