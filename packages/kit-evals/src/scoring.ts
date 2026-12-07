@@ -87,10 +87,10 @@ export function regexScore(output: string, pattern: RegExp): Score {
 
 /**
  * Where a piece of work goes, as the placement skills answer it (`/rf-how-do-i` step 0): a domain
- * of this app, a plugin, the kit's core, a new copy of the kit, a new organisation (tenant) in the
- * app, or a product bought instead of built.
+ * of this app, a plugin, the kit's core, a new copy of the kit, or a new organisation (tenant) in
+ * the app.
  */
-export const PLACEMENTS = ['domain', 'plugin', 'core', 'new-copy', 'tenant', 'buy'] as const
+export const PLACEMENTS = ['domain', 'plugin', 'core', 'new-copy', 'tenant'] as const
 export type Placement = (typeof PLACEMENTS)[number]
 
 /**

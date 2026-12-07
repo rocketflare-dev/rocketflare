@@ -39,13 +39,6 @@
         "Placement": 1,
         "Rubric": 1
       }
-    },
-    "salesforce-buy": {
-      "avgScore": 1,
-      "scores": {
-        "Placement": 1,
-        "Rubric": 1
-      }
     }
   }
 }

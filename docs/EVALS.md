@@ -168,7 +168,7 @@ skill edit as a prompt change.
   "add expenses approval" in an existing app must place as an app **domain**, a second process
   phrased as "a separate app for HR?" as a domain too, a HubSpot connector meant for other apps as
   a **plugin**, a new customer firm as a **tenant**, an EU data-residency contract on a US
-  deployment as a **new copy**, and a process that lives inside Salesforce as **buy**.
+  deployment as a **new copy**.
   `PlacementJudge` scores the placement, `RubricJudge` the reason. On 2026-11-30 (Haiku 5.5, 6
   cases) the first runs placed the residency case as `core` once in three; after step 0 named the
   new-copy reasons, three runs scored 18/18 (the baseline). About $0.003 a run.

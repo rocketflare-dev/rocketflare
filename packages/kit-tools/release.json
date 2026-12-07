@@ -924,7 +924,7 @@
     "kit-evals": {
       "name": "@rocketflare/kit-evals",
       "version": "0.52.3",
-      "digest": "446802f0e12fda5412a3e8f5ce294b0825c96908761548a6307f5022f088bc67",
+      "digest": "9eeb841550d167ca018232a1b855f4a0b07f37b45c0d4c6b687c36e5bb9f0cc1",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "vitest": "4.1.12",
@@ -956,7 +956,7 @@
         "src/providers.ts": "d9494fbf00e21cbbef4889f39d37fed2836dd43949f03274b42f6f881d391087",
         "src/registry.test-d.ts": "891fa2e8e8d53c96cd78d64eadfd285075cb7fbd6d5d73533d71e6eab14234f9",
         "src/retrieval.ts": "8a92796655950bbc8cc849e6ab9f891bcef84470f1b320c798acb772214bdc46",
-        "src/scoring.ts": "95246c0591cff32ef3d823b816544909bf81729a10082147bba01f81d4f9a420",
+        "src/scoring.ts": "cf3935c6fd59d91d513a9d6cb3d6a5713336a98fd857a1281d789f364c0cd358",
         "src/skill-target.ts": "955f3581c5cbef8967be181ef8e84b299da5e29ccb0063c2c53b8c3461b371d2",
         "src/spend.ts": "cc0a28c45e8c122c11d99577119c39a1c30d0c14ccaacfd569b43392bc1b57ae",
         "src/transcript.ts": "48d909f869b4f9982c813113abd494f67dc3c813a928b7f02508b2fffb7d34a5",
