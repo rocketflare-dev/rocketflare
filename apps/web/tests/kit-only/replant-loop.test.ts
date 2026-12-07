@@ -49,6 +49,7 @@ import {
   main as done,
   droppedImportItems,
   failingTestFiles,
+  groupSitesLeft,
   kitTestCopies,
   lintPaths,
   lintsWholeTree,
@@ -2483,6 +2484,61 @@ describe('replant done --batch', () => {
       git(w.wt, 'log', '-1', '--skip=1', '--format=%(trailers:key=Replant-Item,valueonly)')
     ).toBe('former-kit\nprivate-b')
     expect(git(w.wt, 'status', '--porcelain')).toBe('')
+  })
+
+  it('closes a grouped convert-left only when every site no longer imports it', async () => {
+    const w = world()
+    const peers = "import { peers } from '@/plugins/api/peers'\nexport const x = peers\n"
+    const sites = ['packages/plugin-crm/src/a.ts', 'packages/plugin-crm/src/b.ts']
+    for (const f of sites) write(w.wt, f, peers)
+    git(w.wt, 'add', '-A')
+    git(w.wt, 'commit', '-q', '-m', 'the converted plugin')
+    const s = w.stateOf()
+    s.items.push({
+      id: 'plugin-convert-left-g',
+      kind: 'plugin-convert-left',
+      paths: sites,
+      state: 'todo',
+      source: {
+        detail: {
+          left: { kind: 'app-import', file: sites[0], specifier: '@/plugins/api/peers' },
+          sites: sites.map(file => ({
+            kind: 'app-import',
+            file,
+            specifier: '@/plugins/api/peers',
+          })),
+        },
+      },
+    })
+    s.head = head(w.wt)
+    writeFileSync(path.join(w.wt, `.upgrade/replant-${V}/state.json`), JSON.stringify(s))
+    const pnpm = testPnpm()
+    const PATH = process.env.PATH
+    process.env.PATH = `${pnpm.bin}${path.delimiter}${PATH}`
+    try {
+      const fixed = "import { peers } from '@acme/plugin-crm/peers'\nexport const x = peers\n"
+      write(w.wt, sites[0], fixed)
+      const one = await run(done, [w.wt, 'plugin-convert-left-g', '--note', 'one site re-pointed'])
+      expect(one.code, one.out).toBe(1)
+      expect(one.out).toContain(`1 still import '@/plugins/api/peers' (${sites[1]})`)
+      write(w.wt, sites[1], fixed)
+      const both = await run(done, [
+        w.wt,
+        'plugin-convert-left-g',
+        '--note',
+        'every site re-pointed',
+      ])
+      expect(both.code, both.out).toBe(0)
+    } finally {
+      process.env.PATH = PATH
+    }
+    expect(
+      groupSitesLeft(
+        s.items.at(-1),
+        f => f,
+        () => null
+      )
+    ).toEqual([])
   })
 
   it('keeps the import items of a file a close moves: the import went with it', async () => {

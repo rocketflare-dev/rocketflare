@@ -53,6 +53,7 @@ import {
 import { itemTests } from './item-tests.mjs'
 import {
   changedPaths,
+  currentHome,
   groupOf,
   LOOP_TRAILER,
   linkedItems,
@@ -225,6 +226,42 @@ export function alsoProblem(item, other, { linked = [], changed = [] } = {}) {
   if ([...theirs].some(p => mine.has(p))) return null
   if (changed.some(p => theirs.has(p))) return null
   return `is not settled by this change: not linked to ${item.id}, no file in common, and the change touches none of its files`
+}
+
+/**
+ * The files of a grouped import item (a `plugin-convert-left` listing its sites, `importRefs`
+ * more than one) that still import its specifier, at their homes now. One fix settles every site,
+ * so a close that changed one of them leaves the rest: the item closes only when this is empty.
+ * `read(path)` gives a worktree file's text (null when absent).
+ */
+export function groupSitesLeft(item, homeOf, read) {
+  const refs = importRefs(item)
+  if (refs.length < 2) return []
+  const left = []
+  for (const r of refs) {
+    const home = homeOf(r.file)
+    const text = home ? read(home) : null
+    if (text !== null && holdsSpecifier(text, r.specifier) && !left.includes(home)) left.push(home)
+  }
+  return left
+}
+
+/** Why a grouped import item may not close: some of its sites still import it. Null otherwise. */
+const groupProblem = (state, wt, item) => {
+  const left = groupSitesLeft(
+    item,
+    f => currentHome(state, wt, f),
+    f => {
+      try {
+        return readFileSync(path.join(wt, f), 'utf8')
+      } catch {
+        return null
+      }
+    }
+  )
+  if (!left.length) return null
+  const spec = importRefs(item)[0].specifier
+  return `${item.id} is one fix at ${importRefs(item).length} sites, and ${left.length} still import '${spec}' (${left.slice(0, 5).join(', ')}${left.length > 5 ? ', …' : ''}): change every site before it closes`
 }
 
 /**
@@ -677,6 +714,16 @@ export async function main(argv, io = consoleIo()) {
     return EXIT.ok
   }
 
+  for (const it of [
+    ...(parsed.flags.nothing ? [] : [item]),
+    ...also.map(a => state.items.find(i => i.id === a)).filter(Boolean),
+  ]) {
+    const left = groupProblem(state, wt, it)
+    if (left) {
+      io.warn(`replant done: ${id}: ${left}`)
+      return EXIT.refused
+    }
+  }
   const problem = closeProblem(item, {
     // A git-ignored file placed (the untracked `.dev.vars`) is the change of a plain close; with
     // --nothing it is no change either way: it is never committed.
@@ -1000,6 +1047,10 @@ export async function doneBatch(wtArg, file, io) {
       kitTestCopy,
     })
     if (p) problems.push(`${d.id}: ${p}`)
+    for (const it of [...(d.nothing ? [] : [item]), ...d.also.map(itemOf).filter(Boolean)]) {
+      const left = groupProblem(state, wt, it)
+      if (left) problems.push(`${d.id}: ${left}`)
+    }
   }
   if (problems.length) {
     io.warn(

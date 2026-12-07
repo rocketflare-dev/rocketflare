@@ -24,6 +24,12 @@ export function kitTestCopies(
 ): (path: string) => boolean
 /** The folders of a decision's "files" wider than the item's own folders or a package's. */
 export function wideFolders(item: Item, files?: readonly string[]): string[]
+/** The files of a grouped import item that still import its specifier, at their homes now. */
+export function groupSitesLeft(
+  item: Item,
+  homeOf: (file: string) => string | null,
+  read: (file: string) => string | null
+): string[]
 /** Why closing `item` is refused, or null. */
 export function closeProblem(
   item: Item,
