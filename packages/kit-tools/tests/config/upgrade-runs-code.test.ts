@@ -6,7 +6,7 @@
  * shown), and a release that touches none (no section at all). Local git only.
  */
 import { readFileSync } from 'node:fs'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import {
   buildTables,
   RUNS_CODE_RULES,
@@ -16,6 +16,10 @@ import {
 } from '../../src/upgrade/runs-code.mjs'
 import { type Copy, type Kit, kitRepo, renamedCopy } from './fixtures/upgrade-kit'
 import { gitStatus, upgrade } from './fixtures/upgrade-run'
+
+// A developer's global gitignore (core.excludesFile, or ~/.config/git/ignore) must not reach the fixtures.
+vi.stubEnv('GIT_CONFIG_GLOBAL', '/dev/null')
+vi.stubEnv('XDG_CONFIG_HOME', '/dev/null')
 
 /** The text of a run's report, `report.md` or `report.json`. */
 function read(r: { report?: { md: string; json: string } }, which: 'md' | 'json'): string {

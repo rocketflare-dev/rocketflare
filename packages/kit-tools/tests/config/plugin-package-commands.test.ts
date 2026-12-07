@@ -7,7 +7,7 @@
  */
 import { readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import {
   applyPackagePlan,
   exitOf,
@@ -46,6 +46,10 @@ import {
 } from './fixtures/plugin-repo'
 import type { SealedTree } from './fixtures/sealed-tree'
 import { snapshot } from './fixtures/upgrade-run'
+
+// A developer's global gitignore (core.excludesFile, or ~/.config/git/ignore) must not reach the fixtures.
+vi.stubEnv('GIT_CONFIG_GLOBAL', '/dev/null')
+vi.stubEnv('XDG_CONFIG_HOME', '/dev/null')
 
 const names = deriveNames('my-app')
 const TODAY = '2026-12-04'

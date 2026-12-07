@@ -15,7 +15,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { carryOf, itemId, resolveHome } from '../../../../scripts/replant/classify.mjs'
 import {
   commentOnlyPatch,
@@ -40,6 +40,10 @@ import {
   type Tree,
   UPGRADE_LIB,
 } from './fixtures/replant-fixture'
+
+// A developer's global gitignore (core.excludesFile, or ~/.config/git/ignore) must not reach the fixtures.
+vi.stubEnv('GIT_CONFIG_GLOBAL', '/dev/null')
+vi.stubEnv('XDG_CONFIG_HOME', '/dev/null')
 
 const ROOT = mkdtempSync(path.join(tmpdir(), 'replant-inventory-'))
 const KIT = path.join(ROOT, 'kit')

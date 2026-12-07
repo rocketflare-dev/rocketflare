@@ -12,7 +12,11 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+// A developer's global gitignore (core.excludesFile, or ~/.config/git/ignore) must not reach the fixtures.
+vi.stubEnv('GIT_CONFIG_GLOBAL', '/dev/null')
+vi.stubEnv('XDG_CONFIG_HOME', '/dev/null')
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
 const CHECK = '.claude/skills/rf-agent-docs/check.mjs'

@@ -318,6 +318,7 @@ export const ENV: NodeJS.ProcessEnv = {
   ...process.env,
   GIT_CONFIG_NOSYSTEM: '1',
   GIT_CONFIG_GLOBAL: '/dev/null',
+  XDG_CONFIG_HOME: '/dev/null',
   // No background repack: a fixture repository is copied whole (`cpSync`) straight after a
   // commit, and a detached `gc --auto` moving objects under the copy fails it (ENOENT).
   GIT_CONFIG_COUNT: '2',
