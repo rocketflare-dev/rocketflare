@@ -407,14 +407,31 @@ export async function planRewrite(options) {
   }
 
   /**
-   * Whether the copy changed the signature of `name` in kit file `kitPath` (`declarationSignature`
-   * of the copy's text, its names given back to the kit, against the pin's): the copy's callers
-   * were then written against its own form.
+   * Where the copy changed the signature of `name` imported from kit file `kitPath`
+   * (`declarationSignature` of the copy's text, its names given back to the kit, against the
+   * pin's): the declaring kit file (`kitPath`, or the one its barrel re-exports the name from), or
+   * false. The copy's callers were then written against its own form.
    */
   const signatureCache = new Map()
-  const copyChangedSignature = (kitPath, name) => {
+  const copyChangedSignature = (kitPath, name, seen = new Set()) => {
     const key = `${kitPath}#${name}`
     if (signatureCache.has(key)) return signatureCache.get(key)
+    // A kit barrel that only re-exports the name (the evals' `kit/index.ts` and `agentHarness`)
+    // declares nothing itself: compare the kit file the copy's barrel takes it from.
+    if (!seen.has(key)) {
+      seen.add(key)
+      let from = null
+      try {
+        from = copyReader.exportsOf(kitPath).find(x => x.name === name)?.file ?? null
+      } catch {
+        from = null
+      }
+      if (from && from !== kitPath && isKitFile(from) && !seen.has(`${from}#${name}`)) {
+        const changed = copyChangedSignature(from, name, seen)
+        signatureCache.set(key, changed)
+        return changed
+      }
+    }
     let changed = false
     const e = kitPin.get(kitPath)
     const copyText = readCopyBlob(kitPath)
@@ -423,11 +440,23 @@ export async function planRewrite(options) {
       if (pinText !== copyText) {
         const before = declarationSignature(kitPath, pinText, name)
         const after = declarationSignature(kitPath, reverseNames(copyText, reversal).text, name)
-        changed = before !== null && after !== null && before !== after
+        changed = before !== null && after !== null && before !== after ? kitPath : false
       }
     }
     signatureCache.set(key, changed)
     return changed
+  }
+
+  /**
+   * Whether the copy's own text of kit file `kitPath` uses `name` beyond declaring it: a helper the
+   * copy added there for its own edit to that module (the chat's `isAppPath`), which goes with
+   * the edit wherever 1.0 keeps the module, not into an app file.
+   */
+  const copyUsesAddedName = (kitPath, name) => {
+    const text = readCopyBlob(kitPath)
+    if (text === null) return false
+    const uses = text.match(new RegExp(`(?<![\\w$.])${name.replace(/[$]/g, '\\$')}\\b`, 'g'))
+    return (uses?.length ?? 0) >= 2
   }
 
   const ctx = {
@@ -439,6 +468,7 @@ export async function planRewrite(options) {
     copyExportOrigin,
     copyKitOrigin,
     copyChangedSignature,
+    copyUsesAddedName,
     suggestHome: (p, importer) =>
       suggestHome(
         p,

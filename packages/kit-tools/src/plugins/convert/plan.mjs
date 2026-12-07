@@ -159,6 +159,7 @@ function createHostResolver(root) {
   const parsed = new Map()
   const reader = createExportReader({ repoRoot: root, resolve: resolveSpecifier })
   let index = null
+  let byName = null
 
   function parse(file) {
     if (parsed.has(file)) return parsed.get(file)
@@ -214,6 +215,7 @@ function createHostResolver(root) {
   function declarationIndex() {
     if (index) return index
     index = new Map()
+    byName = new Map()
     for (const entry of DECLARED_PACKAGE_ENTRIES) {
       const pkg = packageOfPath(entry)
       if (!pkg) continue
@@ -231,6 +233,8 @@ function createHostResolver(root) {
         }
         const spec = sub === '.' ? json.name : `${json.name}/${sub.slice(2)}`
         for (const n of names) {
+          if (!byName.has(n.name)) byName.set(n.name, [])
+          byName.get(n.name).push(spec)
           if (n.kind === 'external') continue
           const key = `${n.file}#${n.name}`
           if (!index.has(key)) index.set(key, [])
@@ -250,7 +254,11 @@ function createHostResolver(root) {
       return null
     }
     if (!decl || decl.kind === 'external') return null
-    const specs = declarationIndex().get(`${decl.file}#${name}`) ?? []
+    let specs = declarationIndex().get(`${decl.file}#${name}`) ?? []
+    // The SDK often names a kit type again under its own declaration (`export type
+    // AgentToolContext = CoreAgentToolContext` in `kit-sdk/ai`): the same name from a kit-sdk entry
+    // is that name's public home.
+    if (specs.length === 0) specs = (byName.get(name) ?? []).filter(s => s.includes('/kit-sdk'))
     const best = specs.find(s => s.includes('/kit-sdk')) ?? specs[0]
     return best ? { spec: best, name } : null
   }

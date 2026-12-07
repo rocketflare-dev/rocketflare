@@ -159,9 +159,12 @@ since the kit's guidance says :5433.
 **`import-*`** (the rewriter's findings, in the copy's own code):
 - `app-added-to-kit-module`: the copy added a name to a kit file and imports it from there. It is
   worked right after the package edit that added it (rung 3, move): create the app file the item
-  names, move the symbol, point the import at it, and close both with `--also`. (A name a kit
-  barrel only re-exported from the app's own module is no item: the rewriter imports it from that
-  module.)
+  names, move the symbol, point the import at it, and close both with `--also`. When the kit
+  file's own code uses the name (a helper of the copy's edit to it, such as the chat's
+  `isAppPath`), the item names no app file: the name goes with the edit into the package file 1.0
+  keeps the module as, exported, and the import points at that module's public entry (the item's
+  candidate). (A name a kit barrel only re-exported from the app's own module is no item: the
+  rewriter imports it from that module.)
 - `internal`, `private`, `gone`: the kit module is not public in 1.0. Find the public module that
   exports the same thing (`docs/KIT-API.md`), or the seam that replaced it; never import a
   package's internals. For a known helper the item names its "public form" (`claimStep` →
@@ -174,7 +177,8 @@ since the kit's guidance says :5433.
   do.
 - `signature`: the name is 1.0's, but this file was written against the copy's form of it: a
   name the copy added to a kit module that 1.0 now ships itself (a test helper the test kit took
-  over), or a kit declaration whose signature the copy changed (an options type it widened). The
+  over), or a kit declaration whose signature the copy changed (an options type it widened, a
+  parameter it added; through a kit barrel too, as the evals' `agentHarness` is imported). The
   item names 1.0's entry: import from it and fit the calls to 1.0's signature. The edit item for
   the kit file may close as obsolete; these callers are still this item's change.
 - `ambiguous-split`, `unresolved`, `collision`: the candidates are listed; read each and choose.

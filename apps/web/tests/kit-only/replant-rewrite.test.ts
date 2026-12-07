@@ -267,6 +267,12 @@ function copyTree(pin: string): Tree {
   }
   // The copy added its own prompt inside the kit's prompts module.
   tree[`${S}/prompts.ts`] = "export const PROMPTS = {}\nexport const IVY_PROMPT = 'ivy'\n"
+  // A helper the copy added inside a kit module and used there (part of its edit to that module,
+  // which moves into a package's public entry), and a test of the copy's importing it.
+  tree[`${S}/mailbox.ts`] =
+    "export function mailLabel(to: string) {\n  return to.trim()\n}\nexport function sendMail() {\n  return mailLabel(' x ')\n}\n"
+  tree['apps/web/tests/api/mail-label.test.ts'] =
+    "import { mailLabel } from '@/api/services/mailbox'\n\nexport const label = mailLabel\n"
   tree[`${S}/billing.ts`] = BILLING
   tree['apps/web/tests/api/billing.test.ts'] = BILLING_TEST
   tree['apps/web/tests/api/guard.test.ts'] = GUARD_TEST
@@ -311,6 +317,11 @@ function copyTree(pin: string): Tree {
   tree['apps/web/src/plugins/api/index.ts'] +=
     "export { PROMPTS } from '../../api/services/prompts'\n"
   tree[`${S}/keys.ts`] = "import { PROMPTS } from '@/plugins/api'\n\nexport const keys = PROMPTS\n"
+  // The same changed declaration, imported through a kit barrel that re-exports it (the evals'
+  // `agentHarness` through `apps/evals/kit/index.ts`): the barrel declares nothing itself.
+  tree['apps/web/src/plugins/api/index.ts'] += "export { mint } from '../../api/services/tokens'\n"
+  tree[`${S}/relay.ts`] =
+    "import { mint } from '@/plugins/api'\n\nexport const relay = () => mint(2, 'cli')\n"
   tree['apps/web/src/ledger/index.ts'] = "export { ledgerRoutes } from './server/routes'\n"
   tree['apps/web/src/ledger/server/routes.ts'] = LEDGER_ROUTES
   tree['.ivy.json'] = `${JSON.stringify({
@@ -556,6 +567,27 @@ describe('a name the app shares with a 1.0 export', () => {
     expect(text).not.toContain('@testkit/')
   })
 
+  it('leaves a signature item for a changed declaration imported through a kit barrel that re-exports it', () => {
+    expect(applied.items.filter(i => i.file === 'apps/web/src/ivy/api/services/relay.ts')).toEqual([
+      expect.objectContaining({
+        kind: 'signature',
+        names: ['mint'],
+        candidates: ['@rocketflare/kit-core/tokens#mint'],
+      }),
+    ])
+  })
+
+  it('names the public import for a name the copy added to a kit module and used there', () => {
+    expect(applied.items.filter(i => i.file === 'apps/web/tests/api/mail-label.test.ts')).toEqual([
+      expect.objectContaining({
+        kind: 'app-added-to-kit-module',
+        names: ['mailLabel'],
+        candidates: ['@rocketflare/kit-core/email/mailbox#mailLabel'],
+        detail: expect.stringContaining('import it from @rocketflare/kit-core/email/mailbox'),
+      }),
+    ])
+  })
+
   it("compares a declaration's signature with the types its head names", () => {
     const pin =
       'export interface Opts { a: number }\nexport function h(k: string, o: Opts) {\n  return k\n}\n'
@@ -628,6 +660,16 @@ describe('the items', () => {
       },
       {
         kind: 'signature',
+        file: 'apps/web/src/ivy/api/services/relay.ts',
+        line: 1,
+        specifier: '@/plugins/api',
+        names: ['mint'],
+        candidates: ['@rocketflare/kit-core/tokens#mint'],
+        detail:
+          "the copy changed `mint`'s signature in apps/web/src/api/services/tokens.ts, and this file calls the copy's form: fit it to 1.0's `mint` (@rocketflare/kit-core/tokens)",
+      },
+      {
+        kind: 'signature',
         file: 'apps/web/src/ivy/api/services/session.ts',
         line: 1,
         specifier: '@/api/services/tokens',
@@ -680,6 +722,17 @@ describe('the items', () => {
         names: ['isAdminLevel'],
         detail: '`isAdminLevel` is `seesAllRows` in 1.0; the file already has a `seesAllRows`',
         candidates: ['@rocketflare/kit-core/roles#seesAllRows'],
+      },
+      {
+        kind: 'app-added-to-kit-module',
+        file: 'apps/web/tests/api/mail-label.test.ts',
+        line: 1,
+        specifier: '@/api/services/mailbox',
+        names: ['mailLabel'],
+        definedIn: `${S}/mailbox.ts`,
+        candidates: ['@rocketflare/kit-core/email/mailbox#mailLabel'],
+        detail:
+          "`mailLabel` is the copy's own, added to apps/web/src/api/services/mailbox.ts and used there by the copy's edit to it: it goes with that edit into packages/kit-core/src/email/mailbox.ts (re-make the edit there with `mailLabel` exported), then import it from @rocketflare/kit-core/email/mailbox",
       },
       {
         kind: 'moved',
