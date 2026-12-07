@@ -1495,15 +1495,16 @@ The decisions, the tracks that built them and the state are in `hybrid-kit-1-0-f
 - **On `main`:** Track A (the de-seal: the merge upgrade, verify that reports, the guard that
   steers, package tests opt-in, the ownership ladder deleted, and the A6 attacking review with
   its fixes), Track B (every published plugin converted to a package: plugins #58, commercial
-  #46 and #47), and all of Track C but C7: C8 (#346), C1 with C9 (#348), C10 (#352), C2 (#353),
-  and C3 to C6 (#355, main 3de671073). Every plugin was re-proved green on that main on
-  2026-12-07.
-- **In flight:** focused CI (`kit/ci-focus`: a full gate's pass recorded by tree, reused by
-  `ci:local`), and the guidance cut (`docs/guidance-1-0`, off it: guidance keeps only what the
-  code cannot say).
-- **Left before the tag:** C7, the pilot re-cut on the new model; the end-to-end proof (a renamed
-  scratch copy with one edited package file and one edited page, upgraded across a real release);
-  then the owner tags 1.0.0 and releases the plugin majors.
+  #46 and #47), and all of Track C: C8 (#346), C1 with C9 (#348), C10 (#352), C2 (#353),
+  and C3 to C6 (#355, main 3de671073). C7, the pilot re-cut on the new model, is green with its
+  smoke check passed (local, never pushed). The end-to-end proof passed: a renamed scratch copy
+  with an edited package file and page, upgraded across real releases. Every plugin was re-proved
+  green on that main on 2026-12-07.
+- **In flight:** `kit/ci-focus`: focused CI (path rules per copy job, narrowed plugin CI, a
+  full gate's pass reused by `ci:local`), the guidance cut (guidance keeps only what the code
+  cannot say), and `plugin check` refusing table and route collisions.
+- **Left before the tag:** merge `kit/ci-focus`; then the owner tags 1.0.0 and releases the
+  plugin majors.
 - **The routine after a merge**, in order: `pnpm install --frozen-lockfile`; `pnpm kit:regen`
   (one pass: the tree and `exports`, the ledger, the plugin API doc, the reference plugin's
   `uses`, the release manifest last); then `pnpm kit:regen --check`, `pnpm kit:ledger
@@ -1534,13 +1535,13 @@ The decisions, the tracks that built them and the state are in `hybrid-kit-1-0-f
 | B4, tooling | `node scripts/replant.mjs` (check, inventory, plant, carry, rewrite, guidance, tests, plugins, next, done, finish, status, refresh, and the database's carry-migrations, db-check, parity), the `rf-replant` skill, `docs/REPLANT.md`, the database runbook | Built, and moved to the new model (C4) |
 | Track A | The de-seal: the merge upgrade and `held`, verify that reports, the guard that steers, package tests opt-in, the ladder deleted; attack-reviewed (A6) | Built (#336 and fixes) |
 | Track B | Every published plugin a package on kit-sdk with a `kit` range; `sites` compiles and its tests load | Built (plugins #58, #59; commercial #46 to #50) |
-| Track C | C1 + C9 one plugin shape, the assembly cycle gone; C2 the public surface cut; C8 the second review's fixes; C10 one dev process; C3 `kit:regen`; C4 replant; C5 docs; C6 freeze sheet | All merged but C7 (C3 to C6: #355) |
+| Track C | C1 + C9 one plugin shape, the assembly cycle gone; C2 the public surface cut; C8 the second review's fixes; C10 one dev process; C3 `kit:regen`; C4 replant; C5 docs; C6 freeze sheet | All merged (C3 to C6: #355); C7 green locally |
 
 ### Known gaps, none blocking
 
 - **Not exercised anywhere:** a real network fetch of a plugin or kit release (local
   repositories only); Windows paths and CRLF beyond refusal; a kit upgrade of a real copy across
-  a release (the end-to-end proof above is the first).
+  a published release (the end-to-end proof used local releases).
 - **Accepted for 1.0:** a package's host tests of a unit the app removed fail when the app asks
   for them (`TEST_KIT_PACKAGES`); file modes are not in the manifest. No app file imports a
   kit-internal module (`app-internal-imports-baseline.json` is empty).
