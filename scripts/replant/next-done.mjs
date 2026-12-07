@@ -293,16 +293,38 @@ export function itemHolding(items, file, closing = new Set()) {
 }
 
 /**
+ * A run's failures, one per vitest `FAIL` line: the test file, whether the line names a test (`file
+ * > test`: the file loaded and a test in it failed) and the output up to the next `FAIL` line.
+ */
+export function failureBlocks(out) {
+  const lines = String(out ?? '').split('\n')
+  const blocks = []
+  for (const line of lines) {
+    const m = /\bFAIL\b/.test(line)
+      ? line.match(/([\w@./-]+\.(?:test|spec)\.[cm]?[jt]sx?)(.*)$/)
+      : null
+    if (m) blocks.push({ file: m[1], test: /^\s*>/.test(m[2]), text: [line] })
+    else if (blocks.length) blocks.at(-1).text.push(line)
+  }
+  return blocks.map(b => ({ ...b, text: b.text.join('\n') }))
+}
+
+/**
  * A failing run attributed to the open items whose files did not load: the reason `--tests-failing`
- * would give, or null when the run names no unloadable file another open item holds (the failure
- * is then the change's own).
+ * would give, or null when the failure is the change's own. Only when every failure is explained:
+ * a test that ran and failed (`FAIL file > test`, an assertion) never is, and a test file that
+ * failed to load is only when its own error names a file another open item holds.
  */
 export function loadFailureReason(wt, items, run, closing) {
-  const held = []
-  for (const f of unloadableFiles(wt, run.out)) {
-    const holder = itemHolding(items, f, closing)
-    if (holder) held.push(`${holder.id} (${f})`)
-  }
+  const heldBy = text =>
+    unloadableFiles(wt, text).flatMap(f => {
+      const holder = itemHolding(items, f, closing)
+      return holder ? [`${holder.id} (${f})`] : []
+    })
+  const blocks = failureBlocks(run.out)
+  if (blocks.some(b => b.test)) return null
+  if (blocks.some(b => heldBy(b.text).length === 0)) return null
+  const held = [...new Set(heldBy(run.out))]
   if (held.length === 0) return null
   return `${held.join(', ')}: its file does not load (a transform or module error), so the tests that reach it fail until it is settled; finish's gate runs them again`
 }
@@ -312,32 +334,37 @@ const deletedOf = (wt, changed) => changed.filter(p => !existsSync(path.join(wt,
 
 /**
  * Which decisions the failing kit tests are attributed to, and whether each is covered: `{
- * failingOf: Map<id, { labels, reason }>, refused: Decision[] }`. One failing run is covered when
- * any decision it is attributed to gives `"tests-failing"`: that reason covers every decision the
- * same run is attributed to (a package's test that several of the batch's edits reach waits on one
- * other item, said once). A run attributed to none refuses the whole batch.
+ * failingOf: Map<id, { labels, reason }>, refused: Decision[] }`. Each failing test file of a run
+ * (`failingTestFiles`; the whole run when it names none) is attributed on its own, through
+ * `blameOf(run, file)`: it is covered when any decision it is attributed to gives
+ * `"tests-failing"`, and that reason covers every decision the same file is attributed to (a
+ * package's test that several of the batch's edits reach waits on one other item, said once). A
+ * failing file attributed to none refuses the whole batch; one no reason covers refuses its own.
  * @param {readonly { id: string, testsFailing?: string }[]} decisions
  * @param {readonly { label: string, out: string }[]} failed
- * @param {(run: { label: string, out: string }) => readonly { id: string, testsFailing?: string }[]} blameOf
+ * @param {(run: { label: string, out: string }, file: string | null) => readonly { id: string, testsFailing?: string }[]} blameOf
  */
 export function coverFailures(decisions, failed, blameOf) {
   const failingOf = new Map()
   const refused = new Set()
   for (const r of failed) {
-    const blamed = blameOf(r)
-    if (blamed.length === 0) {
-      for (const d of decisions) refused.add(d)
-      continue
-    }
-    const reason = blamed.find(d => d.testsFailing)?.testsFailing
-    if (!reason) {
-      for (const d of blamed) refused.add(d)
-      continue
-    }
-    for (const d of blamed) {
-      const cur = failingOf.get(d.id) ?? { labels: [], reason: d.testsFailing ?? reason }
-      if (!cur.labels.includes(r.label)) cur.labels.push(r.label)
-      failingOf.set(d.id, cur)
+    const files = failingTestFiles(r.out)
+    for (const file of files.length ? files : [null]) {
+      const blamed = blameOf(r, file)
+      if (blamed.length === 0) {
+        for (const d of decisions) refused.add(d)
+        continue
+      }
+      const reason = blamed.find(d => d.testsFailing)?.testsFailing
+      if (!reason) {
+        for (const d of blamed) refused.add(d)
+        continue
+      }
+      for (const d of blamed) {
+        const cur = failingOf.get(d.id) ?? { labels: [], reason: d.testsFailing ?? reason }
+        if (!cur.labels.includes(r.label)) cur.labels.push(r.label)
+        failingOf.set(d.id, cur)
+      }
     }
   }
   return { failingOf, refused: [...refused] }
@@ -814,7 +841,15 @@ export function assignFiles(decisions, items, changed) {
 }
 
 /** The decisions a failing check's output points at: those whose files or tests it names. */
-function blame(decisions, out, of) {
+function blame(decisions, out, of, file = null) {
+  // One failing file: the decisions whose selection holds it (a folder covers the files in it).
+  if (file) {
+    const at = `/${file}`
+    const named = decisions.filter(d =>
+      of(d).some(f => at.endsWith(`/${f}`) || at.includes(`/${f}/`) || `/${f}`.endsWith(at))
+    )
+    if (named.length) return named
+  }
   const named = decisions.filter(d => of(d).some(f => out.includes(f)))
   return named.length ? named : decisions.filter(d => of(d).length)
 }
@@ -949,12 +984,17 @@ export async function doneBatch(wtArg, file, io) {
       })
     )
     const closingNow = new Set(decisions.flatMap(d => [d.id, ...d.also]))
-    const covered = coverFailures(decisions, tests.failed, r => {
-      const blamed = blame(decisions, r.out, x => selection.get(x.id))
+    const loadReasons = new Map()
+    const covered = coverFailures(decisions, tests.failed, (r, file) => {
+      const blamed = blame(decisions, r.out, x => selection.get(x.id), file)
       // A run that fails only because another open item's file does not load is that item's.
-      const reason = loadFailureReason(wt, state.items, r, closingNow)
+      if (!loadReasons.has(r)) {
+        const reason = loadFailureReason(wt, state.items, r, closingNow)
+        loadReasons.set(r, reason)
+        if (reason) io.log(`The failing run ${r.label} is attributed to another open item: ${reason}`)
+      }
+      const reason = loadReasons.get(r)
       if (!reason) return blamed
-      io.log(`The failing run ${r.label} is attributed to another open item: ${reason}`)
       return blamed.map(d => (d.testsFailing ? d : { ...d, testsFailing: reason }))
     })
     if (covered.refused.length) {

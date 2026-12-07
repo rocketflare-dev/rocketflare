@@ -50,6 +50,7 @@ import {
   failingTestFiles,
   lintPaths,
   lintsWholeTree,
+  loadFailureReason,
   unloadableFiles,
 } from '../../../../scripts/replant/next-done.mjs'
 import {
@@ -859,6 +860,61 @@ describe('replant next and done: a plugin item that leaves a package that does n
     } finally {
       process.env.PATH = PATH
     }
+  })
+
+  it('never attributes an assertion failure in the same run to the unloadable file', async () => {
+    const w = world()
+    withKitTests(w.wt)
+    const pnpm = testPnpm()
+    const PATH = process.env.PATH
+    process.env.PATH = `${pnpm.bin}${path.delimiter}${PATH}`
+    try {
+      await run(next, [w.wt, '--json'])
+      addItems(w, [blocker])
+      await run(next, [w.wt, '--id', 'edited-core'])
+      write(w.wt, 'packages/kit-core/src/text/slug.ts', 'export const slug = (s: string) => s\n')
+      process.env.FAKE_TEST_OUT = [
+        ' FAIL  packages/kit-core/tests/config/config-builder.test.ts > slices',
+        'AssertionError: expected 1 to be 2',
+        '  Plugin: rocketflare:package-boundary',
+        `  File: ${path.join(realpathSync(w.wt), blocker.paths[0])}`,
+      ].join('\n')
+      let closed: { code: number; out: string }
+      try {
+        closed = await run(done, [w.wt, 'edited-core', '--rung', 'edit', '--note', 'slugs keep case'])
+      } finally {
+        delete process.env.FAKE_TEST_OUT
+      }
+      expect(closed.code, closed.out).toBe(1)
+      expect(closed.out).not.toContain('attributed to another open item')
+    } finally {
+      process.env.PATH = PATH
+    }
+  })
+
+  it('attributes a run only when every failing file is a load failure of a held file', () => {
+    const wt = '/work/app-replant'
+    const items = [blocker] as Item[]
+    const file = `/work/app-replant/${blocker.paths[0]}`
+    const loadFail = (test: string) =>
+      [` FAIL  ${test} [ ${test} ]`, '  Plugin: rocketflare:package-boundary', `  File: ${file}`]
+    const one = { label: 'x', out: loadFail('tests/api/a.test.ts').join('\n') }
+    expect(loadFailureReason(wt, items, one, new Set())).toContain(blocker.id)
+    // A second file failing to load on a file no open item holds: the change's own.
+    const mixed = {
+      label: 'x',
+      out: [
+        ...loadFail('tests/api/a.test.ts'),
+        ' FAIL  tests/api/b.test.ts [ tests/api/b.test.ts ]',
+        'Error: Failed to resolve import "./gone" from "apps/web/src/mine.ts". Does the file exist?',
+      ].join('\n'),
+    }
+    expect(loadFailureReason(wt, items, mixed, new Set())).toBeNull()
+    const asserted = {
+      label: 'x',
+      out: [...loadFail('tests/api/a.test.ts'), ' FAIL  tests/api/c.test.ts > adds', 'AssertionError: no'].join('\n'),
+    }
+    expect(loadFailureReason(wt, items, asserted, new Set())).toBeNull()
   })
 })
 
@@ -2385,6 +2441,15 @@ describe('replant done --batch', () => {
     const two = coverFailures([a, b, c], [run1, run2], r => (r === run1 ? [a, b] : [c]))
     expect(two.refused).toEqual([c])
     expect(coverFailures([a, b], [run1], () => []).refused).toEqual([a, b])
+    // One run, two failing files: a reason covers only the file it is attributed to.
+    const run3 = {
+      label: 'pnpm test z',
+      out: ' FAIL  tests/api/one.test.ts > a\n FAIL  tests/api/two.test.ts > b',
+    }
+    const perFile = coverFailures([a, c], [run3], (_r, f) =>
+      f === 'tests/api/two.test.ts' ? [c] : [a]
+    )
+    expect(perFile.refused).toEqual([c])
   })
 
   it('names the items whose files Biome or the kit tests fail, commits nothing, and records tests-failing', async () => {

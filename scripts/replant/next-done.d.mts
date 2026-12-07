@@ -83,11 +83,11 @@ export function droppedImportItems(
   deleted: readonly string[],
   exclude?: ReadonlySet<string>
 ): Item[]
-/** Which decisions the failing kit tests are attributed to; one tests-failing covers a run's others. */
+/** Which decisions each failing test file is attributed to; one tests-failing covers a file's others. */
 export function coverFailures<D extends { id: string; testsFailing?: string }>(
   decisions: readonly D[],
   failed: readonly { label: string; out: string }[],
-  blameOf: (run: { label: string; out: string }) => readonly D[]
+  blameOf: (run: { label: string; out: string }, file: string | null) => readonly D[]
 ): { failingOf: Map<string, { labels: string[]; reason: string }>; refused: D[] }
 /** The worktree files a test run could not load (a transform or module error), from its output. */
 export function unloadableFiles(wt: string, out: string): string[]
@@ -97,7 +97,9 @@ export function itemHolding(
   file: string,
   closing?: ReadonlySet<string>
 ): import('./state.mjs').Item | null
-/** The reason a failing run is another open item's (its file does not load), or null. */
+/** A run's failures, one per vitest `FAIL` line: the file, whether it names a test, its output. */
+export function failureBlocks(out: string): { file: string; test: boolean; text: string }[]
+/** The reason a failing run is another open item's (every failure is its file not loading), or null. */
 export function loadFailureReason(
   wt: string,
   items: readonly import('./state.mjs').Item[],
