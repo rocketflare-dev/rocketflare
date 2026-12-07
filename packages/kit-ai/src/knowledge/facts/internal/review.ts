@@ -76,7 +76,7 @@ import {
   viewState,
 } from './facts-read'
 import { nudgeKnowledgeChange, reviewersOfEntity, reviewersOfFacts } from './notify'
-import { type EntityTypeUnit, knowledgeEntityType } from './registry'
+import { type EntityTypeUnit, openEntityType } from './registry'
 import { resolverFor, rowSearchFor } from './resolve'
 
 const ANSWERABLE: readonly FactState[] = ['accepted', 'unconfirmed', 'conflicting']
@@ -444,7 +444,7 @@ async function domainRowExists(
   entity: KnowledgeEntityRow,
   id: string
 ): Promise<boolean> {
-  const reg = knowledgeEntityType(units, entity.type)
+  const reg = openEntityType(units, scope, entity.type)
   if (reg?.table) {
     const columns = getTableColumns(reg.table)
     const idColumn = (reg.idColumn ?? columns.id) as AnyPgColumn
@@ -488,7 +488,7 @@ export async function promoteCandidates(
   q: string | undefined
 ): Promise<PromoteCandidatesResponse> {
   const entity = await settleableEntity(db, reader, entityId)
-  const reg = knowledgeEntityType(units, entity.type)
+  const reg = openEntityType(units, reader.scope, entity.type)
   const search = reg ? rowSearchFor(reg) : null
   if (!search) {
     throw new BadRequestError(
@@ -515,7 +515,7 @@ export async function promoteEntity(
   realtime?: Realtime
 ): Promise<EntityActionResponse> {
   const entity = await settleableEntity(db, reader, entityId)
-  if (!knowledgeEntityType(units, entity.type)) {
+  if (!openEntityType(units, reader.scope, entity.type)) {
     throw new BadRequestError(
       `Entity type ${entity.type} is not registered`,
       ERROR_CODES.entityTypeNotPromotable

@@ -2400,6 +2400,13 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   unit's `<id>.`, a duplicate, a ref naming an unregistered type, a non-snake_case key, an
   unrenderable facts object, or a column that is not its table's; the entity card route answers
   a bare `:type` with a 400. The reference plugin registers `example-feature.note`.
+  **A type's rows follow its unit's door**: a reader reaches a registered type's table only while
+  they may open the unit that registered it (`openEntityTypes(units, scope)`, over
+  `AccessScope.domains`: the access mode, their grants and the kill switch). For a unit closed to
+  them, `lookup_facts` and the `search_knowledge` facts block resolve none of its rows (a row's name
+  answers as an unknown one), labels show the row's id, the entity card of a row is a 404, a
+  staging entity of the type is not `promotable`, and the Promote picker and `/promote` answer 400
+  `entity_type_not_promotable`. Facts themselves still follow their documents' visibility.
   **Extraction** (`packages/kit-ai/src/knowledge/facts/internal/extract.ts`, the `knowledge.extract` job): behind the core
   flag `knowledge-facts` (default OFF, per tenant) and only once a type is registered — both checked
   when `afterTextIndexed` enqueues it (only for a text that CHANGED: never the unchanged upsert or a
@@ -2551,8 +2558,8 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   /entities/:id/promote-candidates?q=` is the Promote picker: the type's rows matching `q` — the
   entity's own name when empty — by `similarity` or `word_similarity(q, label)` ≥ 0.3, so a
   part-typed name finds its row (`defaultRowSearch`; a type with a custom `resolve` and no
-  `labelColumn` is searched by that resolver), at most 10, in the READER's scope, behind the same
-  gate as promoting. A fact review item names its entity (`entity { kind, type, id, name }`); the card
+  `labelColumn` is searched by that resolver), at most 10, in the READER's scope (only a type of
+  a unit they may open), behind the same gate as promoting. A fact review item names its entity (`entity { kind, type, id, name }`); the card
   says whether the entity can be promoted (`promotable`) and who settles it (`reviewerUserId`); a
   possible match is counted in `pagination.total` only when the reader can see a candidate.
   **UI** (React; everything behind `KNOWLEDGE_FACTS_GUARD` = the flag AND `read KnowledgeFact`,

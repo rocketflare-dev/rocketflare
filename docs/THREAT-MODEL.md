@@ -108,7 +108,7 @@ An app holds its processes as UNITS: the kit's `core`, installed plugins, and ap
 | Control | Who sets it | What it defends | A finding if |
 |---|---|---|---|
 | Domain grant (`domain_grants`) | Admin+ (`manage Group`) | A group's role INSIDE one unit: only that unit's own subjects follow it | A grant changes a core subject (documents, members, settings), raises an owner, admin or support visitor, survives its group, or reaches another tenant's unit |
-| Access mode (`domain_settings.access`) | Admin+ | `groups`: only granted groups and the tenant's admins open the unit | Any door — API mount, UI guard, agent list, `POST /runs`, the tool lists for chat, agents and MCP — lets in someone the mode excludes |
+| Access mode (`domain_settings.access`) | Admin+ | `groups`: only granted groups and the tenant's admins open the unit | Any door — API mount, UI guard, agent list, `POST /runs`, the tool lists for chat, agents and MCP, the knowledge facts readers of its entity types — lets in someone the mode excludes |
 | Kill switch (`domain_settings.enabled`) | Admin+ | Off: the unit's code does not run for that organisation, owners and global admins included | Any of its mounts, tools, agents, queued or parked runs, jobs, event handlers, `definePublic` functions, `perTenantTask` crons, or public mounts after `requireOn` runs while it is off there |
 | `dependsOn` and `public.ts` | Code (the boundary check) | A unit reaches another only through its public door, along a declared edge | A domain imports another's internals, or a door's function runs without `definePublic` |
 

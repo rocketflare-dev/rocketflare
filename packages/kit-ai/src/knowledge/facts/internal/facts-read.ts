@@ -66,7 +66,12 @@ import {
   visibleConflictsSql,
 } from '../facts-sql'
 import { ACCEPT_CONFIDENCE } from '../state'
-import { type EntityTypeUnit, knowledgeEntityType, knowledgeEntityTypes } from './registry'
+import {
+  type EntityTypeUnit,
+  knowledgeEntityType,
+  knowledgeEntityTypes,
+  openEntityType,
+} from './registry'
 import { resolverFor } from './resolve'
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -224,16 +229,16 @@ export async function readVisibleEntity(
 
 /**
  * The label of a domain row of a registered type: its `labelColumn`, tenant-scoped. Null when
- * the type has no table (or no such row).
+ * the type has no table (or no such row), or its unit is closed to the reader (`openEntityType`).
  */
 export async function domainLabel(
   db: AiKnowledgeDatabase,
   units: readonly EntityTypeUnit[],
-  tenantId: string,
+  scope: AccessScope,
   type: string,
   id: string
 ): Promise<string | null> {
-  const reg = knowledgeEntityType(units, type)
+  const reg = openEntityType(units, scope, type)
   if (!reg?.table || !reg.labelColumn) return null
   const columns = getTableColumns(reg.table)
   const idColumn = (reg.idColumn ?? columns.id) as AnyPgColumn | undefined
@@ -242,7 +247,7 @@ export async function domainLabel(
   const [row] = await db
     .select({ label: sql<string>`${reg.labelColumn}::text` })
     .from(reg.table)
-    .where(and(eq(tenantColumn, tenantId), sql`${idColumn}::text = ${id}`))
+    .where(and(eq(tenantColumn, scope.tenantId), sql`${idColumn}::text = ${id}`))
     .limit(1)
   return row?.label ?? null
 }
@@ -254,9 +259,10 @@ export async function domainLabel(
 export async function entityNames(
   db: AiKnowledgeDatabase,
   units: readonly EntityTypeUnit[],
-  tenantId: string,
+  scope: AccessScope,
   refs: readonly EntityRef[]
 ): Promise<Map<string, string>> {
+  const { tenantId } = scope
   const out = new Map<string, string>()
   const staging = [...new Set(refs.filter(r => r.kind === 'staging').map(r => r.id))].filter(id =>
     UUID_RE.test(id)
@@ -296,7 +302,7 @@ export async function entityNames(
       const key = refKey(ref)
       if (out.has(key)) continue
       const label =
-        (await domainLabel(db, units, tenantId, ref.type, ref.id)) ??
+        (await domainLabel(db, units, scope, ref.type, ref.id)) ??
         promoted.find(p => p.type === ref.type && p.id === ref.id)?.name ??
         ref.id
       out.set(key, label)
@@ -348,17 +354,17 @@ export async function getEntityCard(
             ? { type: staging.promotedType, id: staging.promotedId }
             : null,
         mergedInto: staging.mergedInto,
-        promotable: isPromotable(units, staging),
+        promotable: isPromotable(units, scope, staging),
         reviewerUserId: staging.reviewerUserId,
       },
       facts: facts.map(toFact),
     }
   }
-  const reg = knowledgeEntityType(units, type)
+  const reg = openEntityType(units, scope, type)
   if (!reg) throw new NotFoundError('Entity not found')
   const ref: EntityRef = { kind: 'domain', type, id }
   const facts = await selectFacts(db, scope, factsAbout(ref))
-  const label = await domainLabel(db, units, scope.tenantId, type, id)
+  const label = await domainLabel(db, units, scope, type, id)
   if (facts.length === 0 && !(scope.bypass && label !== null)) {
     throw new NotFoundError('Entity not found')
   }
@@ -396,9 +402,13 @@ export async function getEntityCard(
 }
 
 /** Could `promoteEntity` find a row for it: unsettled, of a type with a table or a resolver. */
-function isPromotable(units: readonly EntityTypeUnit[], row: KnowledgeEntityRow): boolean {
+function isPromotable(
+  units: readonly EntityTypeUnit[],
+  scope: AccessScope,
+  row: KnowledgeEntityRow
+): boolean {
   if (row.mergedInto || row.promotedId) return false
-  const reg = knowledgeEntityType(units, row.type)
+  const reg = openEntityType(units, scope, row.type)
   return Boolean(reg && (reg.table || resolverFor(reg)))
 }
 
@@ -536,7 +546,7 @@ export async function listReviewItems(
   const names = await entityNames(
     db,
     units,
-    scope.tenantId,
+    scope,
     facts.map(f => ({ kind: f.row.entityKind, type: f.row.entityType, id: f.row.entityId }))
   )
   const partnerById = new Map(partners.map(f => [f.row.id, f]))
@@ -654,7 +664,7 @@ export async function readDocumentFacts(
     const ref: EntityRef = { kind: f.row.entityKind, type: f.row.entityType, id: f.row.entityId }
     refs.set(refKey(ref), ref)
   }
-  const names = await entityNames(db, units, scope.tenantId, [...refs.values()])
+  const names = await entityNames(db, units, scope, [...refs.values()])
   const groups = new Map<string, DocumentFactGroup>()
   for (const f of facts) {
     const ref: EntityRef = { kind: f.row.entityKind, type: f.row.entityType, id: f.row.entityId }
@@ -756,7 +766,7 @@ export async function listKnowledgeEntities(
       .orderBy(knowledgeFacts.sourceKind),
   ])
   const refs: EntityRef[] = page.map(r => ({ kind: r.kind, type: r.type, id: r.id }))
-  const names = await entityNames(db, units, scope.tenantId, refs)
+  const names = await entityNames(db, units, scope, refs)
   return {
     items: page.map(r => {
       const ref: EntityRef = { kind: r.kind, type: r.type, id: r.id }

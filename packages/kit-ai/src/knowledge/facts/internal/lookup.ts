@@ -32,7 +32,7 @@ import {
   selectFacts,
   viewState,
 } from './facts-read'
-import { type EntityTypeUnit, knowledgeEntityTypes } from './registry'
+import { type EntityTypeUnit, openEntityTypes } from './registry'
 
 /** Entities one lookup resolves a name to. */
 export const LOOKUP_MAX_ENTITIES = 5
@@ -105,7 +105,7 @@ async function toGroups(
     if (v) named.set(refKey(v), v)
   }
   const unnamed = [...refs.values(), ...named.values()].filter(r => !known.has(refKey(r)))
-  const names = new Map([...known, ...(await entityNames(db, units, scope.tenantId, unnamed))])
+  const names = new Map([...known, ...(await entityNames(db, units, scope, unnamed))])
   const byId = new Map(facts.map(f => [f.row.id, f]))
   const groups = new Map<string, FactHitGroup>()
   for (const f of facts) {
@@ -193,7 +193,7 @@ export async function lookupFacts(
   if (input.entity) {
     found = await findEntitiesByName(db, scope, input.entity, {
       types: input.type ? [input.type] : undefined,
-      registrations: knowledgeEntityTypes(units),
+      registrations: openEntityTypes(units, scope),
       limit: LOOKUP_MAX_ENTITIES,
     })
     if (found.length === 0) return { entities: [], hint: unknownEntityHint(input.entity) }
@@ -237,7 +237,7 @@ export async function factsForQuery(
     scope,
     query,
     SEARCH_FACTS_MAX_ENTITIES * 2,
-    knowledgeEntityTypes(units)
+    openEntityTypes(units, scope)
   )
   if (found.length === 0) return []
   const { facts } = await readFor(db, scope, refWhere(found), null, SEARCH_FACTS_MAX_FACTS * 2)
