@@ -592,7 +592,7 @@ describe('the plan', () => {
   })
 
   /** gamma reads delta's table through `allTables` only: no import of delta's own. */
-  const peerTableFixture = (requires: string[]) => {
+  const peerTableFixture = (requires: string[], deltaForm: 'package' | 'tree' = 'package') => {
     root = mkdtempSync(path.join(tmpdir(), 'plugin-convert-peer-table-'))
     write(
       '.rocketflare.json',
@@ -612,19 +612,33 @@ describe('the plan', () => {
     )
     write('package.json', JSON.stringify({ name: 'kit', version: '0.52.3' }))
     write('apps/web/package.json', JSON.stringify({ dependencies: {} }))
-    write(
-      'packages/plugin-delta/package.json',
-      JSON.stringify({
-        name: '@rocketflare/plugin-delta',
-        exports: { './schema': './src/schema/index.ts', './contracts': './src/contracts/index.ts' },
-      })
-    )
-    write('packages/plugin-delta/src/schema/index.ts', "export * from './accounts'\n")
-    write(
-      'packages/plugin-delta/src/schema/accounts.ts',
-      "export const deltaAccounts = pgTable('delta_accounts', {})\n"
-    )
-    write('packages/plugin-delta/src/contracts/index.ts', 'export const deltaShared = {}\n')
+    if (deltaForm === 'package') {
+      write(
+        'packages/plugin-delta/package.json',
+        JSON.stringify({
+          name: '@rocketflare/plugin-delta',
+          exports: {
+            './schema': './src/schema/index.ts',
+            './contracts': './src/contracts/index.ts',
+          },
+        })
+      )
+      write('packages/plugin-delta/src/schema/index.ts', "export * from './accounts'\n")
+      write(
+        'packages/plugin-delta/src/schema/accounts.ts',
+        "export const deltaAccounts = pgTable('delta_accounts', {})\n"
+      )
+      write('packages/plugin-delta/src/contracts/index.ts', 'export const deltaShared = {}\n')
+    } else {
+      // delta is still a tree: the replant converts it after gamma.
+      write('apps/web/src/plugins/delta/plugin.json', JSON.stringify({ id: 'delta' }))
+      write('apps/web/src/plugins/delta/db/schema/index.ts', "export * from './accounts'\n")
+      write(
+        'apps/web/src/plugins/delta/db/schema/accounts.ts',
+        "export const deltaAccounts = pgTable('delta_accounts', {})\n"
+      )
+      write('packages/shared/src/plugins/delta/index.ts', 'export const deltaShared = {}\n')
+    }
     const { anchor: _a, ...onDisk } = manifest({
       dependencies: {},
       scaffold: { files: [], tests: [] },
@@ -663,6 +677,24 @@ describe('the plan', () => {
       }),
     ])
     expect(LEFT_KINDS['optional-peer-table']).toMatch(/as \{ t\?: typeof t \}/)
+  })
+
+  it('counts a peer still in tree form, converted after it, by the package it will become', () => {
+    const optional = peerTableFixture([], 'tree')
+    expect(optional.left.filter(l => l.kind === 'optional-peer-table')).toEqual([
+      expect.objectContaining({
+        file: `${W}/index.ts`,
+        specifier: '@rocketflare/plugin-delta/schema',
+        detail: "deltaAccounts is delta's, which requires.plugins does not name",
+      }),
+    ])
+    const required = peerTableFixture(['delta >=1.0.0'], 'tree')
+    expect(required.deps.dependencies).toMatchObject({ '@rocketflare/plugin-delta': 'workspace:*' })
+    const registry = String(required.writes.get(`${PKG}/src/registry.test-d.ts`))
+    expect(registry).toContain("from '@rocketflare/plugin-delta/schema'")
+    expect(registry).toContain(
+      "import type { deltaShared } from '@rocketflare/plugin-delta/contracts'"
+    )
   })
 })
 

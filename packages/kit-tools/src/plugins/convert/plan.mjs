@@ -341,30 +341,63 @@ function convertedPeerEntry(root, modulePath, selfId) {
   return { packageName: json.name, spec: `${json.name}/${sub}` }
 }
 
+/** The `pgTable(…)` names the code files under `dir` export. */
+function tablesUnder(root, dir) {
+  const tables = new Set()
+  for (const file of walk(root, dir)) {
+    if (!CODE.test(file) || /(^|\/)tests?\//.test(file.slice(dir.length))) continue
+    const text = fs.readFileSync(path.join(root, file), 'utf8')
+    for (const m of text.matchAll(/export\s+const\s+([A-Za-z_$][\w$]*)\s*=\s*pgTable\b/g))
+      tables.add(m[1])
+  }
+  return tables
+}
+
 /**
- * The tables of every plugin already converted to a package (other than `selfId`) that exports
- * `./schema`: `{ id, packageName, tables }`, `tables` the names its `src/schema/` exports as
- * `pgTable(…)` — what a plugin reading that plugin's rows names.
+ * Every other plugin of the checkout whose tables a plugin may read (other than `selfId`):
+ * `{ id, packageName, tables, hasSchema, hasContracts }`. A plugin already converted is read from
+ * its package (`./schema`, `./contracts`); one still in tree form (a replant converts its plugins
+ * one at a time, a reader often before the plugin it reads) from its 0.x tree, `db/schema/` and
+ * its shared contracts, under the package name its own convert will give it. `tables` are the
+ * names its schema exports as `pgTable(…)` — what a plugin reading that plugin's rows names.
  */
-function convertedPeerTables(root, selfId) {
+function peerPlugins(root, selfId, scope) {
+  const out = new Map()
   const dir = path.join(root, 'packages')
-  if (!fs.existsSync(dir)) return []
-  const out = []
-  for (const name of fs.readdirSync(dir).sort()) {
+  for (const name of fs.existsSync(dir) ? fs.readdirSync(dir).sort() : []) {
     const peer = /^plugin-([a-z][a-z0-9-]*)$/.exec(name)?.[1]
     if (!peer || peer === selfId) continue
     const json = readJsonAt(root, `packages/${name}/package.json`)
-    if (typeof json?.name !== 'string' || !json.exports?.['./schema']) continue
-    const tables = new Set()
-    for (const file of walk(root, `packages/${name}/src/schema/`)) {
-      if (!CODE.test(file)) continue
-      const text = fs.readFileSync(path.join(root, file), 'utf8')
-      for (const m of text.matchAll(/export\s+const\s+([A-Za-z_$][\w$]*)\s*=\s*pgTable\b/g))
-        tables.add(m[1])
-    }
-    if (tables.size > 0) out.push({ id: peer, packageName: json.name, tables: [...tables].sort() })
+    if (typeof json?.name !== 'string') continue
+    const hasSchema = Boolean(json.exports?.['./schema'])
+    out.set(peer, {
+      id: peer,
+      packageName: json.name,
+      tables: hasSchema ? [...tablesUnder(root, `packages/${name}/src/schema/`)].sort() : [],
+      hasSchema,
+      hasContracts: Boolean(json.exports?.['./contracts']),
+    })
   }
-  return out
+  const webPlugins = path.join(root, 'apps/web/src/plugins')
+  for (const peer of fs.existsSync(webPlugins) ? fs.readdirSync(webPlugins).sort() : []) {
+    if (peer === selfId || out.has(peer) || !/^[a-z][a-z0-9-]*$/.test(peer)) continue
+    const trees = pluginTrees(peer)
+    if (!fs.existsSync(path.join(root, trees.web, 'plugin.json'))) continue
+    const tables = [...tablesUnder(root, `${trees.web}db/schema/`)].sort()
+    out.set(peer, {
+      id: peer,
+      packageName: pluginPackageName(peer, scope),
+      tables,
+      hasSchema: tables.length > 0,
+      hasContracts: walk(root, trees.shared).some(f => CODE.test(f)),
+    })
+  }
+  return [...out.values()].sort((a, b) => a.id.localeCompare(b.id))
+}
+
+/** The peers of `peerPlugins` whose schema exports at least one table. */
+function convertedPeerTables(root, selfId, scope) {
+  return peerPlugins(root, selfId, scope).filter(p => p.tables.length > 0)
 }
 
 /**
@@ -761,7 +794,7 @@ export function planConvert(root, id, { scope = DEFAULT_SCOPE, version = null } 
   const required = new Set(
     (manifest.requires?.plugins ?? []).map(r => String(r).trim().split(/\s+/)[0])
   )
-  const peerTables = convertedPeerTables(root, id)
+  const peerTables = convertedPeerTables(root, id, scope)
   for (const p of placed) {
     const side = p.role === 'engine' ? 'engine' : p.role === 'engine-test' ? 'tests' : null
     const text = texts.get(p.from)
@@ -872,15 +905,17 @@ export function planConvert(root, id, { scope = DEFAULT_SCOPE, version = null } 
   })
   const sharedExport = subpaths.has('contracts') ? barrelExportName('shared', id) : null
   // The plugin packages it depends on (a provider's `connectors`): registered before its own unit.
+  // A peer still in tree form counts by the shape its own convert gives it.
+  const known = new Map(peerPlugins(root, id, scope).map(p => [p.packageName, p]))
   const peers = [...new Set([...kit.engine, ...kit.tests])]
     .map(packageName => ({ packageName, id: /\/plugin-([a-z][a-z0-9-]*)$/.exec(packageName)?.[1] }))
     .filter(p => p.id)
     .map(({ packageName, id: peer }) => {
-      const json = readJsonAt(root, `packages/plugin-${peer}/package.json`)
+      const shape = known.get(packageName)
       return {
         packageName,
-        sharedExport: json?.exports?.['./contracts'] ? barrelExportName('shared', peer) : null,
-        hasSchema: Boolean(json?.exports?.['./schema']),
+        sharedExport: shape?.hasContracts ? barrelExportName('shared', peer) : null,
+        hasSchema: Boolean(shape?.hasSchema),
       }
     })
     .sort((a, b) => a.packageName.localeCompare(b.packageName))

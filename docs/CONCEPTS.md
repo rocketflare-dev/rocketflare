@@ -4388,7 +4388,9 @@ tree path; lists it in `package.json` `dependencies` (`workspace:*`) and in `req
 (`plugin check` fails a dependency on a plugin package that `requires.plugins` does not list); and
 its `src/registry.test-d.ts` registers that plugin's unit and tables before its own, since its
 typecheck compiles the other package from source. `plugin convert` writes all three when the other
-plugin was converted first.
+plugin was converted first. A read of another plugin's tables (through `allTables`) counts that
+plugin too, whether it is a package already or a tree its own convert has yet to make one: a
+required one becomes a dependency, any other an `optional-peer-table` item.
 `plugin export <dir> [--check]` writes a package's `uses` and `release.json` (a `minKit` floor
 becomes a `"kit"` range; recorded `hashes` are dropped).
 **The app's own plugin package** (its surface recorded `appOwned`, or `source.repo` `.`):
