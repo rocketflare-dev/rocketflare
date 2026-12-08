@@ -922,6 +922,10 @@ export const LAYOUT = Object.freeze({
         'the named slot on a unit’s page that other units fill with lazy sections, beside the other plugin slots',
       'components/chat/UnitChatCards.tsx':
         'the cards units’ tools put in a chat turn, each rendered by its own unit’s registered component, beside the chat bubble',
+      'navigation/nav-tree.ts':
+        'the side nav’s tree walks and drill levels, which only kit-ui calls: private beside the public nav model',
+      'components/shell/useNavDrill.ts':
+        'the side nav’s drilled level, its peek and its focus: SideNav’s own state, beside it',
     },
   },
 

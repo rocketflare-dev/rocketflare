@@ -69,9 +69,10 @@ export default defineConfig(({ command }) => ({
     // today's numbers.
     uiBuildReport({
       webDir,
-      // Raised from 196 000 (seven plugins measured 196 825); 192 209 measured at the 1.0 freeze,
-      // left here by the owner's decision (2026-12-05).
-      startUp: { files: 5, jsGzipBytes: 197_500 },
+      // Raised from 197 500 for nested and drill nav children (the side nav is start-up code:
+      // 195 000 before, 197 712 with them). Earlier from 196 000 (seven plugins measured
+      // 196 825); 192 209 measured at the 1.0 freeze, left here by the owner's decision (2026-12-05).
+      startUp: { files: 5, jsGzipBytes: 200_500 },
       // 26 500 at the 1.0 freeze (2026-12-05): Home measured 25 769 against 25 800, so any change to
       // Home failed the build; 3 % of room. Earlier raised from 24 000, when kit-ui became a package
       // declaring `sideEffects` and the bundler moved the parts of its shared barrel only lazy pages

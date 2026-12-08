@@ -18,7 +18,7 @@ import {
   ShieldCheckIcon,
 } from '@heroicons/react/24/outline'
 import type { NavGuard } from '../hooks/useNavGuard'
-import type { NavItem } from './nav-config'
+import type { NavLinkItem } from './nav-config'
 
 /** Chat: every role may chat (ownership is the route's userId filter). */
 export const CHAT_GUARD = { action: 'read', subject: 'Conversation' } as const satisfies NavGuard
@@ -51,7 +51,7 @@ export type KitNavId =
  * The kit's nav items. Profile and Notifications are not here: they live in the header's
  * `UserMenu`.
  */
-export const KIT_NAV: Readonly<Record<KitNavId, NavItem>> = Object.freeze({
+export const KIT_NAV: Readonly<Record<KitNavId, NavLinkItem>> = Object.freeze({
   home: { to: '/', label: 'Home', icon: HomeIcon },
   chat: { to: '/chat', label: 'Chat', icon: ChatBubbleLeftRightIcon, guard: CHAT_GUARD },
   // The badge counts the asks waiting on THIS person and is fed by a nudge, never a poll. It is

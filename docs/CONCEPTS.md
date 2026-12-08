@@ -4025,29 +4025,35 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
   on a malformed slot, a duplicate id, a domain's section on a slot of a unit its
   `defineDomainUi({ dependsOn })` does not list (a subset of its server `dependsOn`), and a
   plugin's on a domain's slot.
-- **Nav seams (data, on `UiPlugin` and `defineDomainUi`, and in the app's own `ui/nav.ts`)**: a
-  `NavGroup` may carry a `section` heading (an `<h2>` over its run of groups, hidden in the
-  collapsed rail; its run is the unlabelled groups after it; a heading whose group is filtered
-  away moves to the next unlabelled survivor, never onto a labelled group), an
-  `action` (`{ label, icon, to }` a link, or `{ label, icon, event }` a window `CustomEvent` the
-  unit's own code listens for; full-width primary button, an icon button with a label in the
-  rail; closes the mobile drawer first) and `rows` (`NavRowsSource`: a GET `path`, a `queryKey`
-  rooted at the unit's id, a `select` turning the body into `{ to, label }[]`, an `icon`, `max`
-  (5), an `empty` line and a `more` link — one nav item per row, before the static items, active
-  like any item). A `NavItem` may carry `activeOn` (extra path prefixes it is active on) and
-  `notActiveOn` (sub-paths it is not), and `badgeTone` (`warning` | `accent`, else the quiet
-  count). Every group is a `role="group"` labelled by its label. **Badges from units**:
-  `navBadges: { '<id>:<name>': { queryKey, path, count?, guard? } }` declares a count the kit
-  fetches once its guard passes (`count` reads the body, default `pagination.total`, and an
-  answer without one is reported on the console, once per key, naming the reader to declare: a
-  route answering `{ count }` passes `count`; zero shows nothing); an item names it in
-  `badgeKey`. Neither badges nor rows poll: the unit's `entity.changed` nudge invalidates the
-  root. `createKitUi` refuses (`NavSourceError`) a badge key or query-key root outside the unit's
-  id (the kit's `agent-run` included: key a count of the unit's runs on a run `subject` type of
-  its own, which the kit nudges at each state change), a duplicate key and the kit's own two
-  keys. Known
-  gaps: one badge summing several queries, a unit word beside the count, footer cards, and moving
-  the user menu into the side nav are not seams (the app owns `ui/nav.ts` and its layout).
+- **Nav seams (data, on `UiPlugin` and `defineDomainUi`, and in the app's own `ui/nav.ts`)**:
+  the shapes are kit-ui's `navigation/nav-config.ts`, how to configure them
+  `.claude/rules/kit/nav.md`. A group may carry a `section` heading (moved to the next unlabelled
+  survivor when its group is filtered away), an `action` (a link, or a window `CustomEvent`; it
+  closes the mobile drawer first) and `rows` from data (one item per record, before the static
+  items). An item may carry children: **nested** ones open in place under it (a chevron with
+  `aria-expanded`; open while the page is among them, else as the reader left it this session,
+  in `sessionStorage`); a **drill** item's, or a drilling rows source's (`rows.drill`, a template
+  whose `:id` each row fills), swap the whole panel for their level, under a back control and a
+  title. The location decides the level (kit-ui's `navigation/nav-tree.ts`: the active-item rule run over every
+  level, so a reload or a deep link lands drilled); the back control peeks one level up without
+  navigating until the location next changes; focus moves to it only when a click drills in. In
+  the mobile drawer a drill, a back press or a toggle keeps the drawer open and a leaf closes it,
+  as Escape does at any level; reopening shows the location's level. The icon rail shows a back
+  icon over the level's items, and a nested parent as one icon. Every group is a `role="group"`
+  labelled by its label. **Badges from units**: `navBadges: { '<id>:<name>': source }` declares
+  a count the kit fetches once its guard passes and an item in the nav (children and templates
+  included) names its key (`count` reads the body, default `pagination.total`; an answer without
+  one is reported on the console, once per key; zero shows nothing). Neither badges nor rows
+  poll: the unit's `entity.changed` nudge invalidates the root. `createKitUi` refuses
+  (`NavSourceError`) a badge key or a query-key root, children and templates included, outside the
+  unit's id (the kit's `agent-run` included: key a count of the unit's runs on a run `subject`
+  type of its own, which the kit nudges at each state change), a duplicate key and the kit's own
+  two keys, and ANDs the unit's domain into every guard in its nav. Known gaps: one badge summing
+  several queries (a parent never sums its children's), a unit word beside the count, footer
+  cards, a unit adding children to another unit's or the app's item, a drilled row titled from a
+  record outside the rows fetched (it shows the source's `more.label`), `:id` spanning more than
+  one path segment, and moving the user menu into the side nav are not seams (the app owns
+  `ui/nav.ts` and its layout).
 - **User-menu links (`UiPlugin.userMenu`, `defineDomainUi`, `createKitUi({ userMenu })`)**:
   `{ to, label, icon, guard? }[]`, inside an organisation, after Profile and Notifications and
   before Settings and Admin; the app's links first, then each unit's, each behind its guard (a
@@ -4095,7 +4101,8 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
   public-mount `bodyLimitBytes` (a warning, because a small text-only form is fine at 1 MB).
 - **Destinations (`useNavigationEntries()`)**, from `@rocketflare/kit-sdk/ui-kit`: every place the reader may
   open as one flat list of `{ id, label, to, group, icon?, keywords?, source }` — the side nav as
-  `SideNav` composes it (`composeNav` over the app's nav, `ui/nav.ts`, and every unit's `nav`), the
+  `SideNav` composes it (`composeNav` over the app's nav, `ui/nav.ts`, and every unit's `nav`;
+  nested children and drill panels included, a drill panel's pages grouped under its label), the
   `/settings?tab=` tabs (the core list in `pages/settings/tabs.ts`, which `SettingsLayout` renders,
   plus every plugin's `settingsTabs({ can })` — each tab may carry a `guard` (`PluginSettingsTab`,
   the same `NavGuard` as a nav item, so `{ feature }` hides it where the organisation lacks the
