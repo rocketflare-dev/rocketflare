@@ -78,11 +78,15 @@ from Cloudflare's documents as read on 2026-12-08:
 | Postgres | the Neon project's region (or your Postgres under `postgres`) | yes: you choose it |
 | A request (`fetch`) | TLS ends at the data centre nearest the user; the Worker runs there or where placement puts it | Regional Services (Enterprise add-on) keeps TLS termination and execution in a region, on a custom domain only, never `workers.dev`. `EU` and `UK` are separate regions |
 | A queue job, a cron task | anywhere (a cron runs "on underutilized machines") (one job measured in LAX with the database in London); the job's payload and every row it reads are in memory there | none: "Regional Services does not apply to other Worker triggers, like Queues or Cron Triggers" |
-| A Workflow step (agent runs) | not documented | none documented |
+| A queued message, at rest (the dead-letter queue included) | not documented. `email.send` carries the address and the rendered body; most other kit jobs carry ids | none documented |
+| A Workflow step (agent runs), and what a step returns, at rest | not documented | none documented |
 | `FILES` (R2) | chosen by Cloudflare from where the bucket was created | a bucket `jurisdiction` (`eu`), set at creation and never changed after. The kit's tomls and provisioning set none. No `uk` jurisdiction is documented |
 | `NotificationsHub` (Durable Object) | near whoever first reaches it | a namespace `jurisdiction` (`eu`). The kit uses none |
 | `RATE_LIMIT_KV` | KV's central stores, no restriction | a namespace `jurisdiction` (`eu`), set at creation only; cached copies may still leave it. The kit sets none |
 | Workers AI, a tenant's model provider | the provider's choice | not through the kit |
+| Outbound email (`EMAIL_SENDER`) | the sender's: Resend by default (`api.resend.com`), which receives every address and body | the sender's own, not through the kit |
+| Hyperdrive's read cache (under `postgres`) | not documented; the connection pool is near the database | none documented |
+| Workers Logs (§ Observability: full URLs, query strings included) | not checked | not checked (Cloudflare's Customer Metadata Boundary was not read) |
 
 So an app that must keep personal data in a region cannot say so of its background work today, and
 of its requests only with Regional Services. Running a job's work in the Worker's own `fetch` would
