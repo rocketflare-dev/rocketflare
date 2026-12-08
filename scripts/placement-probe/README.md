@@ -24,20 +24,23 @@ Every command runs from the repository root; `W` is
    Neon, `https://api.<region>.aws.neon.tech/sql`, the host the `neon` driver posts to: any
    answer counts, a 4xx included) and `[placement] region` to that region.
 2. `W queues create rocketflare-placement-probe`
-3. `W deploy C`. If the first deploy refuses the `SELF` binding because the Worker does not exist
-   yet, comment the `[[services]]` block out, deploy, restore it and deploy again.
+3. `W deploy C`. The first deploy accepts the `SELF` binding.
 4. `W tail C --format json` in one terminal.
 5. `curl https://rocketflare-placement-probe.<account>.workers.dev/start` from a place far from
    the database (or through a VPN exit that is). It answers with the request's own measurement and
-   starts one queue job, one Workflow instance and one alarm; the cron fires by itself within a minute.
+   starts one queue job, one Workflow instance and one alarm; the cron's first firing took about ten
+   minutes after the deploy, then one a minute.
 6. Read the four `{"probe":"placement",…}` lines from the tail. Each holds `own` (the caller),
    `viaSelf` (its `fetch`) and `viaEuObject` (the Durable Object), with `colo` and `minMs` (the
    fastest of five round trips to `PROBE_URL`). The `alarm` line holds `own` alone.
 7. Run it a second time with `[placement]` set to `mode = "smart"` alone, which is what the kit's
    tomls use. Smart Placement decides only after traffic from several locations and up to 15
    minutes, so repeat step 5 from more than one place until `/measure` answers with a
-   `cf-placement: remote-…` header.
-8. Delete it: `W delete C`, then `W queues delete rocketflare-placement-probe`.
+   `cf-placement: remote-…` header (`local-…` means no decision, or none needed from there). It
+   may never decide: see the results below.
+8. Delete it, in this order: `W queues consumer remove rocketflare-placement-probe rocketflare-placement-probe`,
+   `W delete C --force`, `W queues delete rocketflare-placement-probe`,
+   `W workflows delete rocketflare-placement-probe`.
 
 ## Reading the result
 
@@ -64,3 +67,10 @@ The colos matter beyond speed: a caller's `own.colo` is where its data is proces
 record every `own.colo` seen, over several runs, as well.
 
 Post the filled table on the issue.
+
+## Results so far
+
+Run on 2026-12-08; the tables are on issue 389 and in `docs/research/data-residency-2026-12.md` §7.
+Under a region hint a self-binding `fetch` was placed for every caller. Under `mode = "smart"`
+Cloudflare made no decision in 50 minutes and five locations, and the self-binding ran where its
+caller was. The `eu` object ran in Milan every time.

@@ -16,7 +16,9 @@ database in London (#389), and Cloudflare offers no setting that moves it.
 **Cloudflare documents one executor that stays in a region: a Durable Object with a
 jurisdiction.** Running background work inside one would answer residency and #389's latency with
 a guarantee, where the fix #389 proposes (the Worker's own `fetch`, placed) rests on a latency
-feature that promises neither. The probe (`scripts/placement-probe/`) measures both.
+feature that promises neither. The probe (`scripts/placement-probe/`) measured both on 2026-12-08
+(§7): the object stayed in the EU at about 25 ms from London in every run; the placed `fetch`
+worked under a region hint and did nothing under `mode = "smart"`, which never decided.
 
 ## 2. What Cloudflare documents
 
@@ -122,11 +124,9 @@ Cheap and independent of §4, each its own change:
 
 ## 6. Open questions
 
-For the probe (one staging deploy):
-
-- Is `viaEuObject.colo` an EU data centre for every caller, and the alarm's?
-- What does a job in an `eu` object pay to reach a database in `aws-eu-west-2`?
-- Does a self-binding `fetch` get placed (#389's own question)?
+Answered by the probe (§7): an `eu` object ran in the EU for every caller and for its alarm, about
+25 ms from `aws-eu-west-2`; a self-binding `fetch` is placed under a region hint. Still open: is
+it placed once Smart Placement has decided, and when does Smart Placement decide at all?
 
 For Cloudflare (support or the account team):
 
@@ -141,6 +141,42 @@ For the maintainer:
 - Is a guarantee needed (A or B), or is "in practice" enough for now (placement plus the documents)?
 - Is residency a kit default, or a setting an app turns on?
 - Do deployed apps migrate their buckets, and when?
+
+## 7. Probe results (2026-12-08)
+
+`scripts/placement-probe/` on one account, target `https://api.eu-west-2.aws.neon.tech/sql`, the
+fastest of five round trips. Few samples: two to five per row.
+
+Under `[placement] region = "aws:eu-west-2"`:
+
+| Caller | Where it ran | Its own | Via self-binding `fetch` | Via `eu` object |
+|---|---|---|---|---|
+| External request | LHR (entered at MAN) | 12–19 ms | n/a | n/a |
+| Queue consumer | SJC, twice | 141–159 ms | LHR, 6–15 ms | MXP, 23–24 ms |
+| Cron trigger | IAD, NRT | 84, 240 ms | LHR, 6–17 ms | MXP, 24–25 ms |
+| Workflow step | LHR, CDG | 5, 30 ms | LHR, 13–19 ms | MXP, 24 ms |
+| Object alarm | MXP, twice | 28–33 ms | n/a | n/a |
+
+Under `[placement] mode = "smart"`, two runs about 50 minutes apart:
+
+| Caller | Where it ran | Its own | Via self-binding `fetch` | Via `eu` object |
+|---|---|---|---|---|
+| Queue consumer | DFW, SJC | 115, 164 ms | DFW 115 ms, SJC 147 ms | MXP, 25 ms |
+| Cron trigger | IAD, ICN, NRT | 87, 458, 232 ms | IAD 85, ICN 247, NRT 229 ms | MXP, 25–26 ms |
+| Cron trigger | LHR, twice | 5–6 ms | LHR, 4 ms | MXP, 25–27 ms |
+| Workflow step | LHR | 5 ms | LHR, 6 ms | MXP, 25 ms |
+| Object alarm | MXP | 26 ms | n/a | n/a |
+
+- Smart Placement made no decision: about 30 external requests each from Manchester, San Jose,
+  Tokyo, Sydney and São Paulo, and every answer was still `cf-placement: local-<nearest>` 50
+  minutes after the deploy. A low-traffic app may be in the same state, its requests unplaced.
+- Without a decision a self-binding `fetch` runs where its caller is.
+- A region hint applied from the first request, and placed the self-binding for every caller.
+- The `eu` object ran in Milan at 23–27 ms in every run, under both settings.
+
+What follows for §4: option A's guarantee held and costs about 20 ms a round trip over a placed
+`fetch`. #389's own fix works only with a region hint in place of `mode = "smart"`, which is a
+change to both tomls and to provisioning (the hint has to name the database's region).
 
 ## Sources
 
