@@ -1,7 +1,8 @@
 /**
- * `/api/admin/*` behind `globalAdminMiddleware` — the only cross-tenant surface. `GET /tenants`
- * (the list) is 404 `tenancy_mode_single` in single mode; detail, suspend and support enter/leave
- * still work.
+ * `/api/admin/*` behind `globalAdminMiddleware` — the only cross-tenant surface. In single mode the
+ * list, detail, suspend and support enter/leave work; the issuer-org link, organisation delete,
+ * approving an access request as a new organisation and the per-organisation flag overrides are
+ * 404 `tenancy_mode_single`.
  *
  * Thin: each handler validates, calls ONE service in `services/admin-console.ts` with the caller's
  * `auth` and the raw path ids, and answers. Every service asserts the global-admin flag itself,

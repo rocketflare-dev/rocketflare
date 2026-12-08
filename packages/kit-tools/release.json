@@ -571,7 +571,7 @@
     "kit-core": {
       "name": "@rocketflare/kit-core",
       "version": "1.1.0",
-      "digest": "1602861a59acee12300989851dadf7e8e6163f6a20c115cb254370629c4c9c1d",
+      "digest": "0617a620a5c5a75bbbddbcdce178eae33736456f7876aaab3e40fdbbfb25ce53",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@hono/zod-validator": "0.9.1",
@@ -747,7 +747,7 @@
         "src/org/tables/tenant-settings.ts": "4f80ad26b08a26822fd985b0023d29a516cf23c1bc14cda94f63bb948017fe95",
         "src/org/tables/tenant-user-settings.ts": "a3c18318b20473b3705d5483dbded4e26a91070cd5cd4744024927515b11f776",
         "src/org/tables/tenants.ts": "61dba5716dd04d9a1f8e53b570d4157c22cd3b2b82ad3a98c2e897c115de0fcc",
-        "src/org/tenancy.ts": "1ca7c4fe71ba933a5eac935f1af191261c3e9b7043cc2d89f0aa7aaf38a7db8d",
+        "src/org/tenancy.ts": "014e25bf22824f4b8a2f0469d5dde6bcab37108a9ecd8d8cb5f012659c098e9d",
         "src/org/tenant-admin.ts": "df244ebda6a9105cb835eb1259733259855a016f9fe1382ae2b84a58b3d9ca6d",
         "src/org/tenant-purge.ts": "37a0abb46c26a557bdfc10b57ec4bad6a678071b6b7aa5f30c7871bdfc020da0",
         "src/org/tenants.ts": "a0db7afe50743edaca7d258789ee04613610427e7a6a76a4d08b2e1949817114",
