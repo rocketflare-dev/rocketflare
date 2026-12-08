@@ -115,8 +115,8 @@ export function testDirs(
 
 /**
  * The kit packages and installed plugin packages whose `tests/` the projects collect, sorted by
- * folder: every one in the kit repository; in an app, only those `TEST_KIT_PACKAGES` names for this
- * run (none by default, edited or not). The answer is kit-tools' `gate/test-tiers`, the one
+ * folder: every one in the kit repository; in an app, those `kit:verify` lists an edit to and those
+ * `TEST_KIT_PACKAGES` names for this run. The answer is kit-tools' `gate/test-tiers`, the one
  * `pnpm test`'s printed line follows too.
  */
 export function kitPackageIds(webRoot: string): string[] {

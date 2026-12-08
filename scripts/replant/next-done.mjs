@@ -140,7 +140,7 @@ export function regenerateUnitDoors(wt) {
 export function runItemTests(wt, changed) {
   const tests = itemTests(wt, changed)
   const ran = []
-  // An edited package's own tests run only when asked for by name; an app-owned plugin package's
+  // An edited package's own tests are named, as the gate collects them; an app-owned plugin package's
   // are collected by every run, and the variable cannot name it (`itemTests` leaves it out).
   const env = tests.packages.length ? { TEST_KIT_PACKAGES: tests.packages.join(',') } : {}
   const prefix = tests.packages.length ? `TEST_KIT_PACKAGES=${env.TEST_KIT_PACKAGES} ` : ''

@@ -58,9 +58,17 @@ describe('an edited package file', () => {
     expect(text2).toContain('kit:verify: 1 difference in 1 package from release 1.0.0')
     expect(text2).toContain(`kit-alpha\n  edited    ${ALPHA}`)
     expect(text2).toContain('`pnpm kit:upgrade` merges each edited file')
-    expect(text2).toContain('TEST_KIT_PACKAGES=kit-alpha pnpm test')
+    expect(text2).toContain("The app's gate runs the tests of each package it edits: kit-alpha.")
     expect(text2).toContain('docs/CONCEPTS.md §13')
     expect(text2).not.toContain('sealed')
+  })
+
+  it('names no package whose tests the gate runs when the only edit is Markdown', () => {
+    const t = sealedTree()
+    t.write('packages/kit-alpha/README.md', '# kit-alpha, as this app reads it\n')
+    const report = verifyTree(t.root)
+    expect(differences(report)).toEqual(['edited packages/kit-alpha/README.md'])
+    expect(renderReport(report)).not.toContain('runs the tests of each package')
   })
 
   it('exits 1 on the same edit under --strict', () => {

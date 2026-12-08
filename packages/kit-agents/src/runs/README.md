@@ -123,7 +123,7 @@ Under `packages/kit-agents/tests/api/`: `agent-run-rules.test.ts`,
 `agent-runs-non-exclusive.test.ts`, `agent-run-access.test.ts`, `agent-run-routes.test.ts`,
 `agent-run-stream.test.ts`, `agent-run-subject.test.ts`, `agent-run-settled.test.ts`,
 `agent-run-settled-off-step.test.ts`, `agent-run-domains.test.ts`, `agent-sweeper.test.ts` and
-`agent-stats.test.ts`. In an app they run only when asked:
+`agent-stats.test.ts`. In an app they run in the gate once the app edits kit-agents, else when asked:
 `TEST_KIT_PACKAGES=kit-agents pnpm test api packages/kit-agents/tests/api/agent-run-rules.test.ts`.
 The app's own: `apps/web/tests/api/agent-runs.test.ts` and
 `apps/web/tests/config/run-timeline.test.ts`.

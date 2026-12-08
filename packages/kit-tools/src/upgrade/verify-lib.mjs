@@ -66,9 +66,6 @@ export const EXIT = Object.freeze({ clean: 0, differences: 1, cannotVerify: 2 })
 /** Where seam advice lives. */
 const SEAMS = 'docs/CONCEPTS.md §13'
 
-/** The variable that adds a kit package's own tests to `pnpm test` (`../gate/test-tiers.mjs`). */
-const TESTS_ENV = 'TEST_KIT_PACKAGES'
-
 /**
  * The names pnpm's own `overrides` (`pnpm-workspace.yaml`) pin: `{ pnpm: Set<name> }`. pnpm
  * enforces them itself, so a version they set is not drift.
@@ -423,8 +420,8 @@ function markHeld(packages, heldRecord, notes) {
  * Check 2. A package's run-time dependencies (a plugin package's from its own manifest: its
  * `dependencies`, optional and peer ones, as the manifest's `dependencies` records them) are
  * compared with the release's versions: they are what its code runs on in this app. Its
- * `devDependencies` (test runner, compiler, types) are not, since a package's tests do not run
- * here unless asked. A name in pnpm's own `overrides` passes at whatever pnpm resolves. A
+ * `devDependencies` (test runner, compiler, types) are not, since a package's tests run here
+ * only once the app edits it or asks. A name in pnpm's own `overrides` passes at whatever pnpm resolves. A
  * difference is drift, a line in the report, never a failure.
  */
 function checkDependencies(root, shippedOf, packages) {
@@ -482,6 +479,22 @@ const MANIFEST_FAULTS = [
   'manifest-changed',
   'manifest-unreadable',
 ]
+
+/** A difference that is the app's change to what a package does. */
+const EDIT_KINDS = new Set(['edited', 'added', 'removed', 'held'])
+
+/**
+ * The packages a report lists an edit to, sorted: a file edited, added, removed or held, a
+ * Markdown file aside (a README changes no behaviour). The app's gate collects their tests.
+ */
+export function editedPackageIds(report) {
+  return (report.packages ?? [])
+    .filter(p =>
+      p.differences.some(d => EDIT_KINDS.has(d.kind) && !d.path.toLowerCase().endsWith('.md'))
+    )
+    .map(p => p.id)
+    .sort()
+}
 
 const plural = (n, word) => `${n.toLocaleString('en')} ${word}${n === 1 ? '' : 's'}`
 
@@ -571,11 +584,15 @@ export function renderReport(report) {
       'maintainer tooling (CONTRIBUTING.md, "The release manifest") and commit it with the change.'
     )
   } else if (report.status === 'differences' && (edited.length > 0 || heldFiles.length > 0)) {
-    const ids = [...new Set([...edited, ...heldFiles.map(h => h.package)])]
+    const ids = editedPackageIds(report)
     lines.push(
       '',
       `These are the app's edits, and nothing fails on them: \`pnpm kit:upgrade\` merges each edited file with the kit's change and holds one whose merge conflicts. For new work, prefer the public API or the scaffold (${SEAMS}).`,
-      `A package's own tests do not run in the app's gate; run them with: ${TESTS_ENV}=${ids.join(',')} pnpm test`
+      ...(ids.length > 0
+        ? [
+            `The app's gate runs the tests of each package it edits: ${ids.join(', ')}. A Markdown edit alone pulls in none.`,
+          ]
+        : [])
     )
   }
   if (report.manifest && !report.manifest.ok) {

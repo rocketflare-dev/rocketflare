@@ -6,9 +6,9 @@
  * is the host they drive. Which packages:
  *
  * - in the kit repository (`.rocketflare.json` `app` is null), every package;
- * - in an app, none by default, edited or not: a package's tests ran when the kit released it,
- *   and an edit never pulls them into the app's gate. The app's gate runs
- *   its own tests and the conformance suites;
+ * - in an app, the packages `kit:verify` lists an edit to (a file edited, added, removed or held,
+ *   a Markdown file aside): the app changed them, so its gate proves them. The others' tests ran
+ *   when the kit released them. The app's gate runs its own tests and the conformance suites too;
  * - `TEST_KIT_PACKAGES=<id>[,<id>…]` or `=all` adds packages for one run (a person checking an
  *   edited package against this app). Their host tests run over this app, so a test of a unit the
  *   app removed can fail;
@@ -36,6 +36,7 @@ import {
   SEALED_PACKAGE_RE,
   sealedPackageFolders,
 } from '../upgrade/release-manifest.mjs'
+import { editedPackageIds, verifyTree } from '../upgrade/verify-lib.mjs'
 
 /** The variable that adds kit packages' tests to one run: a comma list of ids, or `all`. */
 export const KIT_TESTS_ENV = 'TEST_KIT_PACKAGES'
@@ -137,13 +138,14 @@ export function readManifestFile(root) {
  *   packages: string[],
  *   own: string[],
  *   forced: string[],
+ *   edited: string[],
  *   collected: string[],
  *   skipped: string[],
  *   variable: string | null,
  * }} TestTiers
  *   `packages` every kit package and installed plugin package; `own` the app's own plugin
  *   packages (none in the kit, where every package is in `packages`); `forced` those the variable
- *   added; `collected` whose tests this run collects (the app's own always); `skipped` not
+ *   added; `edited` those `kit:verify` lists an edit to; `collected` whose tests this run collects (the app's own always); `skipped` not
  *   collected; `variable` the name the request was read from, null for none
  */
 
@@ -154,7 +156,7 @@ export function readManifestFile(root) {
  *   plugins?: readonly string[], own?: readonly string[] }} [options] `manifest` stands in for the
  *   file (the rename asks as the app it is about to become); `plugins` adds installed plugin
  *   packages a release tree lacks; `own` adds the app's own plugin packages not yet on disk (`plugin
- *   convert` asks before it writes one)
+ *   convert` asks before it writes one). The app's edits are read only from a manifest on disk.
  * @returns {TestTiers}
  */
 export function testTiers(root, options = {}) {
@@ -173,6 +175,7 @@ export function testTiers(root, options = {}) {
       packages,
       own: [],
       forced: [],
+      edited: [],
       collected: [...packages],
       skipped: [],
       variable: null,
@@ -180,13 +183,19 @@ export function testTiers(root, options = {}) {
   }
   const forced = sealedOverride(env[KIT_TESTS_ENV], packages, KIT_TESTS_ENV)
   const own = ownPluginPackages(path.resolve(root), options.own ?? [])
+  const edited =
+    options.manifest === undefined
+      ? editedPackageIds(verifyTree(path.resolve(root))).filter(id => packages.includes(id))
+      : []
+  const collected = [...new Set([...forced, ...edited, ...own])].sort()
   return {
     repository: 'app',
     packages,
     own,
     forced,
-    collected: [...forced, ...own].sort(),
-    skipped: packages.filter(id => !forced.includes(id)),
+    edited,
+    collected,
+    skipped: packages.filter(id => !collected.includes(id)),
     variable: forced.length > 0 ? KIT_TESTS_ENV : null,
   }
 }
@@ -203,7 +212,12 @@ export function tiersLine(tiers) {
   // The app's own plugin packages are collected by every run: said first, as collected, so the
   // line never reads as if they were among the packages left out.
   const own = tiers.own?.length ? tiers.own.join(', ') : null
-  if (tiers.forced.length === 0) {
+  const edited = (tiers.edited ?? []).filter(id => !tiers.forced.includes(id))
+  const asked = [
+    ...(tiers.forced.length ? [`${tiers.forced.join(', ')} collected (${KIT_TESTS_ENV})`] : []),
+    ...(edited.length ? [`${edited.join(', ')} collected (the app edits it: kit:verify)`] : []),
+  ]
+  if (asked.length === 0) {
     const kit = `the ${tiers.skipped.length} kit packages' tests ran in the kit's release; ${how}`
     return own
       ? `package tests: the app's own collected (${own}); not collected — ${kit}`
@@ -213,7 +227,7 @@ export function tiersLine(tiers) {
     ? `; the ${tiers.skipped.length} other packages' are not (${how})`
     : ''
   const also = own ? `, and the app's own (${own})` : ''
-  return `package tests: ${tiers.forced.join(', ')} collected (${KIT_TESTS_ENV})${also}, over this app${rest}`
+  return `package tests: ${asked.join('; ')}${also}, over this app${rest}`
 }
 
 /**

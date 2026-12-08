@@ -106,7 +106,7 @@ export function seamAdviceFor(rel, advice = SEAM_ADVICE) {
 export const RETRY_LINE =
   'If the edit should still stand after this, make it again; it will go through.'
 
-/** The command that runs package `id`'s own tests, which the app's gate leaves out. */
+/** The command that runs package `id`'s own tests without waiting for the gate. */
 export const packageTestCommand = id => `${TESTS_ENV}=${id} pnpm test`
 
 /**
@@ -125,7 +125,7 @@ export function packageNote(rel, { repo = null } = {}) {
     "merges the kit's later changes into your version, and keeps yours (listed as held) where the",
     'two conflict. Before you make this edit:',
     `  1. Prefer the public API or the scaffold (${SEAMS}).${advice ? ` ${advice.instead}` : ''}`,
-    `  2. The package's own tests do not run in the app's gate: run them with \`${packageTestCommand(id)}\`.`,
+    `  2. Once edited (a Markdown file aside), the package's own tests run in the app's gate; run them now with \`${packageTestCommand(id)}\`.`,
     `A bug in the kit itself is worth reporting upstream${upstream}.`,
     RETRY_LINE,
   ].join('\n')
@@ -171,8 +171,8 @@ export function sessionStartText({ core }) {
       'subpaths, config, theme tokens; docs/CONCEPTS.md §13). An edit to a package file is allowed: the',
       'first one to a path in a session is paused once with a note, and the retry goes through.',
       "`pnpm kit:upgrade` merges the kit's later changes into an edited file and holds one that conflicts;",
-      '`pnpm kit:verify` lists the edited and held files; `TEST_KIT_PACKAGES=<package> pnpm test` runs a',
-      "package's own tests, which the app's gate leaves out. Kit scaffold (the Worker entry, the API shell,",
+      "`pnpm kit:verify` lists the edited and held files, and the app's gate runs an edited package's own",
+      'tests (`TEST_KIT_PACKAGES=<package> pnpm test` runs them alone). Kit scaffold (the Worker entry, the API shell,',
       "the kit routes) is the app's too, paused once the same way with the seam that usually fits.",
       'Generated files are refused: the guard names the command that regenerates each one.'
     )
@@ -324,7 +324,7 @@ export function coreStopProblems(changes, manifest, appOwned = NO_APP_PLUGINS) {
       'Kit package files changed in this tree:',
       ...edited.map(p => `  ${p}`),
       "They are the app's edits: `pnpm kit:upgrade` merges the kit's later changes into each, and",
-      `\`pnpm kit:verify\` lists them. Their packages' own tests are not in the gate: \`${packageTestCommand(ids.join(','))}\`.`,
+      `\`pnpm kit:verify\` lists them. The gate runs their packages' own tests (a Markdown-only edit aside): \`${packageTestCommand(ids.join(','))}\` runs them alone.`,
     ].join('\n')
   }
   return { notice, noticeKeys: edited.map(p => `package:${p}`) }

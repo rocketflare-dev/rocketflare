@@ -95,6 +95,7 @@ export function gateList(tiers, options = {}) {
       ? {
           packageTests: {
             collected: tiers.collected,
+            edited: tiers.edited,
             notCollected: tiers.skipped,
             override: KIT_TESTS_ENV,
             line: tiersLine(tiers),

@@ -84,14 +84,16 @@ names the level, the module and the reason. Write no code here.
 
 - **Run a package's tests:** they live in `packages/<id>/tests/<project>/` and run through the
   root runner: `pnpm test config packages/kit-mcp/tests/config`, `pnpm test api
-  packages/kit-ai/tests/api/<file>`, `pnpm test ui packages/kit-ui/tests/ui`. In an app no
-  package's tests are collected unless asked: `TEST_KIT_PACKAGES=<folder> pnpm test …` adds one for a
+  packages/kit-ai/tests/api/<file>`, `pnpm test ui packages/kit-ui/tests/ui`. In an app the
+  gate collects the tests of a package the app edited (`kit:verify` lists a file other than
+  Markdown) and no other's: `TEST_KIT_PACKAGES=<folder> pnpm test …` adds one for a
   run, named by its folder under `packages/` (`kit-ai`, `plugin-<id>`) (`docs/CONCEPTS.md` §13.6, the package's `README.md` "Testing it").
-- **A kit package's test fails after the app removed a unit** (knowledge, chat): it can only
-  happen in a run that asked for that package (`TEST_KIT_PACKAGES`), because the app's gate runs
-  no package's tests (a failing test under `apps/` is the app's own: fix it there). It is an
-  accepted 1.0 limit, not a bug in the app: say so, and offer the choices in
-  `docs/CONCEPTS.md` §13.6.
+- **A kit package's test fails in an app:** the package's tests run because the app edited it
+  (the gate says `collected (the app edits it: kit:verify)`) or the run asked for it
+  (`TEST_KIT_PACKAGES`). First rule out the app's own edit to that package: a failure it causes
+  is the app's to fix (a failing test under `apps/` is the app's own too: fix it there). Only a
+  failure caused by a unit the app removed (knowledge, chat) is an accepted 1.0 limit, not a bug
+  in the app: say so, and offer the choices in `docs/CONCEPTS.md` §13.6.
 - **I changed a kit route's behaviour on purpose and its conformance case fails:** waive that
   one case, never the suite. In `apps/web/tests/api/route-conformance.test.ts`, add the case's
   key (the failing test's name starts with its id; the keys are in

@@ -10,8 +10,8 @@ import { describe, expect, it } from 'vitest'
 
 /**
  * Which kit packages' tests this app runs (the kit's `packages/kit-*` and a plugin's
- * `packages/plugin-*`): every one in the kit repository; in an app, only those a run names in
- * `TEST_KIT_PACKAGES` (kit-tools' `gate/test-tiers`, one answer). The vitest configs ask it while
+ * `packages/plugin-*`): every one in the kit repository; in an app, only those it edits or a run names
+ * in `TEST_KIT_PACKAGES` (kit-tools' `gate/test-tiers`, one answer). The vitest configs ask it while
  * they run. The tsconfig includes and Biome's skip list are static JSON, so they hold a written
  * form of the repository's kind and its packages, and this is what keeps them in step: a plugin
  * package added by hand fails here until `node packages/kit-tools/bin/test-tiers.mjs --write`

@@ -22,11 +22,12 @@ export type GateStep = z.infer<typeof gateStepSchema>
 
 /**
  * Which kit packages' tests the `test` step collects: every one in the kit repository; in an app,
- * the ones it patched or ejected. `override` names the variable that adds a sealed package's for
- * one run; `line` is what `pnpm test` prints about it.
+ * the ones `kit:verify` lists an edit to (`edited`) and the ones the variable adds. `override`
+ * names that variable; `line` is what `pnpm test` prints about it.
  */
 export const gatePackageTestsSchema = z.object({
   collected: z.array(z.string()),
+  edited: z.array(z.string()).optional(),
   notCollected: z.array(z.string()),
   override: z.string().min(1),
   line: z.string().min(1),

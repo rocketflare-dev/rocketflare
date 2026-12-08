@@ -152,7 +152,8 @@ package file that is not the release's bytes is `edited`, `removed` or `added`; 
 never a difference. Exit 0: clean or reported; 1: a difference under `--strict` (the kit repository's gate
 step, `gateSteps`: a stale `release.json`); 2: cannot verify (no manifest, a newer format, line
 endings git rewrote). The report names
-`TEST_KIT_PACKAGES=<ids> pnpm test` for the edited packages. It counts git-ignored files inside a
+the edited packages, whose tests the app's gate collects (`gate/test-tiers`; a Markdown edit
+alone collects none). It counts git-ignored files inside a
 package (an ignored `x.js` beside `x.ts` would shadow it). `--json` prints the report (format 2).
 Without git it walks the folders.
 
@@ -390,8 +391,8 @@ tests of its maintainer tooling (the release, the codemods, the ledger, the kit 
 in the kit repository; a copy never has them.
 
 In the kit repository every package's tests run in `pnpm test` and the gate. In an app they
-are not collected, edited or not: they ran when the kit released the package
-(`docs/CONCEPTS.md` §13.6). To run them over an app: `TEST_KIT_PACKAGES=kit-tools pnpm test api config packages/kit-tools/tests`
+run in the gate only once the app edits the package (`kit:verify` lists a file other than
+Markdown); otherwise they ran when the kit released it (`docs/CONCEPTS.md` §13.6). To run them over an app: `TEST_KIT_PACKAGES=kit-tools pnpm test api config packages/kit-tools/tests`
 (`all` names every package); a host test of a unit the app removed can then fail.
 `@rocketflare/kit-tools/gate/test-tiers` answers which packages run.
 

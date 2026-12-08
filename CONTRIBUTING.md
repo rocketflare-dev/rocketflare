@@ -137,7 +137,7 @@ projects beside the app's (kit-cli's run in `apps/cli`, kit-evals' in `apps/eval
 reaches its own package by a relative path and another package only by its public or `internal/`
 entries; `tests/kit-only/test-imports.test.ts` holds that. Each package README's "Testing it"
 names its commands, e.g. `pnpm test api config packages/kit-mcp/tests`. Here every package's
-tests run; a copy collects only the packages `TEST_KIT_PACKAGES` names (`gate/test-tiers` in
+tests run; a copy collects only the packages it edits or `TEST_KIT_PACKAGES` names (`gate/test-tiers` in
 kit-tools, `docs/CONCEPTS.md` §13), so the "Gate on a renamed copy" jobs run the app's tests alone.
 
 ```bash

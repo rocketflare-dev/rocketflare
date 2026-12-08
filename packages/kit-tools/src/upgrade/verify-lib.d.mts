@@ -96,3 +96,5 @@ export function verifyTree(
   options?: { lister?: 'git' | 'walk'; strict?: boolean }
 ): VerifyReport
 export function renderReport(report: VerifyReport): string
+/** The packages a report lists an edit to (a Markdown file aside), sorted: the app's gate runs their tests. */
+export function editedPackageIds(report: VerifyReport): string[]

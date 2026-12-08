@@ -159,4 +159,4 @@ Under `packages/kit-ai/tests/api/`: `ingest-retrieval.test.ts`, `document-upload
 `document-reembed.test.ts`, `knowledge-rerank.test.ts`, `knowledge-document-rules.test.ts`,
 `platform-knowledge.test.ts`, `agent-tools.test.ts` and `chat-tools.test.ts`. Chunking:
 `packages/kit-ai/tests/config/chunking.test.ts`. Facts: `facts/README.md`. In an app they run
-only when asked: `TEST_KIT_PACKAGES=kit-ai pnpm test api packages/kit-ai/tests/api/document-upload.test.ts`.
+in the gate once the app edits kit-ai, else when asked: `TEST_KIT_PACKAGES=kit-ai pnpm test api packages/kit-ai/tests/api/document-upload.test.ts`.

@@ -20,7 +20,7 @@ the whole rule, and it is why neither half duplicates the other.
 - **A plugin's tests live inside it** — the engine's in `packages/plugin-<id>/tests/{api,ui,config}`,
   the scaffold's in `src/plugins/<id>/tests/{…}` — so installing or removing one moves its tests
   with it and never touches `tests/`. A package's tests are collected on every run for a plugin
-  the app wrote, and for an installed one only when asked (`TEST_KIT_PACKAGES=plugin-<id>`, the
+  the app wrote, and for an installed one when the app edits it or asks (`TEST_KIT_PACKAGES=plugin-<id>`, the
   package's folder name: the bare id throws); like a kit package's, they assert the checkout's facts, never the kit's. `vitest.config.ts` discovers all
   three: the `config` project by glob, the ui ones through `uiTestFiles()`, and the api ones through the same `apiTestFiles()`
   walk the kit's use, so **the `// @vitest-isolate` marker decides which api project a plugin file

@@ -267,7 +267,7 @@ const recording =
 
 console.log(plan.banner)
 // Which kit packages' tests the projects collect (every one in the kit; in an app, the ones
-// `TEST_KIT_PACKAGES` asks for): said once, so a run never looks like more than it was.
+// it edits or `TEST_KIT_PACKAGES` asks for): said once, so a run never looks like more than it was.
 try {
   console.log(`· ${tiersLine(testTiers(ROOT))}`)
 } catch (err) {

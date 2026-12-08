@@ -72,6 +72,7 @@ describe('pnpm gate', () => {
       packages: ['kit-ai', 'kit-mcp'],
       own: [],
       forced: ['kit-mcp'],
+      edited: [],
       collected: ['kit-mcp'],
       skipped: ['kit-ai'],
       variable: 'TEST_KIT_PACKAGES' as const,
@@ -79,9 +80,19 @@ describe('pnpm gate', () => {
     const list = gateListSchema.parse(gateList(tiers))
     expect(list.packageTests).toEqual({
       collected: ['kit-mcp'],
+      edited: [],
       notCollected: ['kit-ai'],
       override: 'TEST_KIT_PACKAGES',
       line: expect.stringMatching(/^package tests: kit-mcp collected \(TEST_KIT_PACKAGES\)/),
+    })
+    // A package the app edited is collected, and the list says which and why.
+    const edited = gateListSchema.parse(
+      gateList({ ...tiers, forced: [], edited: ['kit-ai'], collected: ['kit-ai'], skipped: [] })
+    )
+    expect(edited.packageTests).toMatchObject({
+      collected: ['kit-ai'],
+      edited: ['kit-ai'],
+      line: expect.stringContaining('kit-ai collected (the app edits it: kit:verify)'),
     })
     // A reader of the version-1 document without the field still parses it.
     expect(gateListSchema.parse(gateList()).packageTests).toBeUndefined()

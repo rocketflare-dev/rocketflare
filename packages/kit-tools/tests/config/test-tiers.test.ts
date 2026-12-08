@@ -1,6 +1,6 @@
 /**
  * Which kit packages' tests a checkout collects (packages/kit-tools/src/gate/test-tiers.mjs), over
- * fixture checkouts: every package in the kit, none in an app whatever it edited, the
+ * fixture checkouts: every package in the kit, in an app the ones `kit:verify` lists an edit to, the
  * variable (and its old name) that adds one for a run, the line it prints, and the written forms
  * (the tsconfig includes, Biome's skip list) it derives and rewrites.
  */
@@ -19,6 +19,8 @@ import {
   typecheckIncludes,
   writtenFormEdits,
 } from '../../src/gate/test-tiers.mjs'
+import { LOCK_FILE } from '../../src/upgrade/release-manifest.mjs'
+import { sealedTree } from './fixtures/sealed-tree'
 
 const PACKAGES = ['kit-ai', 'kit-cli', 'kit-core', 'kit-mcp']
 const KIT = { app: null }
@@ -57,6 +59,7 @@ describe('which packages', () => {
       packages: PACKAGES,
       own: [],
       forced: [],
+      edited: [],
       collected: PACKAGES,
       skipped: [],
       variable: null,
@@ -180,6 +183,105 @@ describe('which packages', () => {
   it('a checkout with no manifest reads as an app that owns nothing', () => {
     expect(testTiers(root, { env: {} }).repository).toBe('app')
     expect(testTiers(root, { env: {} }).collected).toEqual([])
+  })
+})
+
+describe("an app's edits to a package (kit:verify)", () => {
+  const ALPHA = 'packages/kit-alpha/src/alpha.ts'
+  const made: string[] = []
+  const tree = () => {
+    const t = sealedTree()
+    made.push(t.root)
+    return t
+  }
+  afterEach(() => {
+    for (const dir of made.splice(0)) rmSync(dir, { recursive: true, force: true })
+  })
+
+  it('collects the tests of a package whose code the app edited, and says why', () => {
+    const t = tree()
+    t.write(ALPHA, "export const alpha = 'A'\nexport const beta = 'b'\n")
+    const tiers = testTiers(t.root, { env: {} })
+    expect(tiers).toMatchObject({
+      repository: 'app',
+      forced: [],
+      edited: ['kit-alpha'],
+      collected: ['kit-alpha'],
+      skipped: ['kit-tools'],
+      variable: null,
+    })
+    expect(packageTestDirs(t.root, 'config', tiers)).toEqual([
+      path.join(t.root, 'packages/kit-alpha/tests/config'),
+    ])
+    expect(tiersLine(tiers)).toBe(
+      'package tests: kit-alpha collected (the app edits it: kit:verify), over this app; ' +
+        "the 1 other packages' are not (TEST_KIT_PACKAGES=<id>[,<id>…]|all runs a package's)"
+    )
+  })
+
+  it('collects a package where the app added a test of its own, or holds a file, or removed one', () => {
+    const added = tree()
+    added.write('packages/kit-alpha/tests/config/slug.test.ts', "import '../../src/alpha'\n")
+    expect(testTiers(added.root, { env: {} }).collected).toEqual(['kit-alpha'])
+    const removed = tree()
+    rmSync(path.join(removed.root, 'packages/kit-alpha/src/internal/gamma.ts'))
+    expect(testTiers(removed.root, { env: {} }).collected).toEqual(['kit-alpha'])
+    const held = tree()
+    held.write(ALPHA, 'export const alpha = 1\n')
+    const lock = JSON.parse(readFileSync(path.join(held.root, LOCK_FILE), 'utf8'))
+    lock.held = { [ALPHA]: { base: '0.9.0', reason: 'r' } }
+    held.write(LOCK_FILE, `${JSON.stringify(lock, null, 2)}\n`)
+    expect(testTiers(held.root, { env: {} }).collected).toEqual(['kit-alpha'])
+  })
+
+  it('collects nothing for an app with no edits, or one whose only edit is Markdown', () => {
+    expect(testTiers(tree().root, { env: {} })).toMatchObject({ edited: [], collected: [] })
+    const docs = tree()
+    docs.write('packages/kit-alpha/README.md', '# kit-alpha, as this app reads it\n')
+    expect(testTiers(docs.root, { env: {} })).toMatchObject({ edited: [], collected: [] })
+  })
+
+  it('collects an edited package once when the variable names it too', () => {
+    const t = tree()
+    t.write(ALPHA, 'export const alpha = 1\n')
+    const tiers = testTiers(t.root, { env: { [KIT_TESTS_ENV]: 'kit-alpha,kit-tools' } })
+    expect(tiers.collected).toEqual(['kit-alpha', 'kit-tools'])
+    expect(tiers.skipped).toEqual([])
+    expect(tiersLine(tiers)).toBe(
+      'package tests: kit-alpha, kit-tools collected (TEST_KIT_PACKAGES), over this app'
+    )
+    const one = testTiers(t.root, { env: { [KIT_TESTS_ENV]: 'kit-tools' } })
+    expect(one.collected).toEqual(['kit-alpha', 'kit-tools'])
+    expect(tiersLine(one)).toBe(
+      'package tests: kit-tools collected (TEST_KIT_PACKAGES); kit-alpha collected (the app ' +
+        'edits it: kit:verify), over this app'
+    )
+  })
+
+  it('changes nothing in the kit repository, which collects every package anyway', () => {
+    const t = sealedTree({ app: null })
+    made.push(t.root)
+    t.write(ALPHA, 'export const alpha = 1\n')
+    expect(testTiers(t.root, { env: {} })).toMatchObject({
+      repository: 'kit',
+      edited: [],
+      collected: ['kit-alpha', 'kit-tools'],
+    })
+  })
+
+  it('reads no edits when asked as another checkout (a manifest stands in for the file)', () => {
+    const t = tree()
+    t.write(ALPHA, 'export const alpha = 1\n')
+    expect(testTiers(t.root, { env: {}, manifest: APP })).toMatchObject({
+      edited: [],
+      collected: [],
+    })
+  })
+
+  it('collects nothing it cannot verify (no release manifest), and does not throw', () => {
+    const t = tree()
+    rmSync(path.join(t.root, 'packages/kit-tools/release.json'))
+    expect(testTiers(t.root, { env: {} })).toMatchObject({ edited: [], collected: [] })
   })
 })
 

@@ -322,8 +322,8 @@ tests hold that list and the import rule. The API tests need the test database (
 agents' interrupts). The app's own contract guard (`shared-imports`) stays in the app.
 
 In the kit repository every package's tests run in `pnpm test` and the gate. In an app they
-are not collected, edited or not: they ran when the kit released the package
-(`docs/CONCEPTS.md` §13.6). To run them over an app: `TEST_KIT_PACKAGES=kit-contracts pnpm test config packages/kit-contracts/tests`
+run in the gate only once the app edits the package (`kit:verify` lists a file other than
+Markdown); otherwise they ran when the kit released it (`docs/CONCEPTS.md` §13.6). To run them over an app: `TEST_KIT_PACKAGES=kit-contracts pnpm test config packages/kit-contracts/tests`
 (`all` names every package); a host test of a unit the app removed can then fail.
 `@rocketflare/kit-tools/gate/test-tiers` answers which packages run.
 
