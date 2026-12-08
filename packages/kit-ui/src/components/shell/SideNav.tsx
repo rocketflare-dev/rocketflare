@@ -23,15 +23,10 @@ import { useNavGuard } from '../../hooks/useNavGuard'
 import { useKitUi } from '../../kit-ui'
 import {
   activeNavTarget,
-  drillItemKey,
   filterNavConfig,
-  firstNavTarget,
-  isDrillItem,
   isNavGroup,
-  isNestedItem,
   type NavConfig,
   type NavDrillItem,
-  type NavDrillStep,
   type NavGroup,
   type NavGroupAction,
   type NavItem,
@@ -40,8 +35,15 @@ import {
   type NavRow,
   type NavRowsSource,
   navItems,
-  rowDrillKey,
 } from '../../navigation/nav-config'
+import {
+  drillItemKey,
+  firstNavTarget,
+  isDrillItem,
+  isNestedItem,
+  type NavDrillStep,
+  rowDrillKey,
+} from '../../navigation/nav-tree'
 import { LogoMark } from '../shared/LogoMark'
 import { useNavDrill } from './useNavDrill'
 

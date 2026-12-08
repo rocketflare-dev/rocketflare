@@ -24,7 +24,7 @@ A side-nav item may now carry children: nested ones open in place under it, dril
 
 - `NavItem` is a union (`NavLinkItem`, `NavNestedItem`, `NavDrillItem`); `to` is optional on a parent with children. Every existing config is a `NavLinkItem` and renders the same markup.
 - `NavRowsSource.drill` opens a panel per row, a template whose `:id` each row fills; `NavRow` gains `id`.
-- The location decides the drilled level (`drillPathFor`), so a reload or a deep link lands drilled; the back control peeks without navigating. Both work in the mobile drawer and the icon rail; Escape closes the drawer.
+- The location decides the drilled level, so a reload or a deep link lands drilled; the back control peeks without navigating. Both work in the mobile drawer and the icon rail; Escape closes the drawer.
 - `filterNavConfig`, `activeNavTarget`, `useNavigationEntries` and `createKitUi`'s guards and namespace checks recurse through children and templates.
 - `useNavBadges` fetches a count only when an item in the rendered nav names its key.
 - The nav guidance moved to a rule of its own, `.claude/rules/kit/nav.md`; `plugin-ui.md` and `ui.md` point at it.

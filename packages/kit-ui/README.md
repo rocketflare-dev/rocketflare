@@ -138,8 +138,9 @@ sign-in page's). kit-ui reads no `import.meta.env`: the app passes `dev={import.
 (a full-page load: OAuth, dev login, logout), `loginUrl`, `safeReturnUrl`. `kit-nav.ts`: `KIT_NAV`
 and the guard constants the kit's routes share with their nav items (a kit page's `RequireGuard`
 is the constant its `KIT_NAV` item carries). `nav-config.ts`: the nav model (`composeNav`,
-`filterNavConfig`, `activeNavTarget`, the drilled level a location opens `drillPathFor`, and the
-walks over children and drill templates the assembly and `SideNav` make). `feature-guards.ts` exports only `featureGuard` and the
+`filterNavConfig`, `activeNavTarget`); its private half, `nav-tree.ts`, holds the
+drilled level a location opens and the walks over children and drill templates that the assembly
+and `SideNav` make. `feature-guards.ts` exports only `featureGuard` and the
 kit's own guard constants built with it (`KNOWLEDGE_FACTS_GUARD`). `notificationLink.ts` maps a
 notification's `type` and `data` to a path (unknown → `null`), for both `NotificationsBell` and
 the notifications page. `settings-path.ts`: `settingsTabPath(id)`.

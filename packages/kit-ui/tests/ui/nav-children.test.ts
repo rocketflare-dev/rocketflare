@@ -10,22 +10,24 @@ import { type KitUiUnit, NavSourceError } from '../../src/kit-ui'
 import {
   activeNavTarget,
   composeNav,
-  drillPathFor,
-  fillNavTemplate,
   filterNavConfig,
-  firstNavTarget,
   isNavGroup,
-  mapNavGuards,
   type NavConfig,
   type NavDrillItem,
   type NavGroup,
   type NavItem,
   type NavNestedItem,
   type NavRowsSource,
+} from '../../src/navigation/nav-config'
+import {
+  drillPathFor,
+  fillNavTemplate,
+  firstNavTarget,
+  mapNavGuards,
   navBadgeKeys,
   navTree,
   resolveDrillPath,
-} from '../../src/navigation/nav-config'
+} from '../../src/navigation/nav-tree'
 
 const HIDDEN = 'globalAdmin' as const
 const allow = (guard: unknown) => guard !== HIDDEN

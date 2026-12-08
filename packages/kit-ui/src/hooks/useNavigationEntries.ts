@@ -24,12 +24,11 @@ import { type KitSettings, useKitUi } from '../kit-ui'
 import {
   composeNav,
   filterNavConfig,
-  isDrillItem,
   isNavGroup,
   type NavConfig,
-  navTree,
   type PluginNavGroup,
 } from '../navigation/nav-config'
+import { isDrillItem, navTree } from '../navigation/nav-tree'
 import { settingsTabPath } from '../navigation/settings-path'
 import { type NavGuard, useNavGuard } from './useNavGuard'
 import { usePermissions } from './usePermissions'

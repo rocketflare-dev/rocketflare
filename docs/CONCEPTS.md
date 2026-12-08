@@ -4034,7 +4034,7 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
   `aria-expanded`; open while the page is among them, else as the reader left it this session,
   in `sessionStorage`); a **drill** item's, or a drilling rows source's (`rows.drill`, a template
   whose `:id` each row fills), swap the whole panel for their level, under a back control and a
-  title. The location decides the level (`drillPathFor`: the active-item rule run over every
+  title. The location decides the level (kit-ui's `navigation/nav-tree.ts`: the active-item rule run over every
   level, so a reload or a deep link lands drilled); the back control peeks one level up without
   navigating until the location next changes; focus moves to it only when a click drills in. In
   the mobile drawer a drill, a back press or a toggle keeps the drawer open and a leaf closes it,

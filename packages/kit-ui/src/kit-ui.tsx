@@ -45,13 +45,8 @@ import type {
 import { slotOwner, unitSlotProblem } from './components/plugins/plugin-slots'
 import type { NavGuard } from './hooks/useNavGuard'
 import type { NavBadgeSource } from './navigation/nav-config'
-import {
-  composeNav,
-  mapNavGuards,
-  type NavConfig,
-  navRowsSources,
-  type PluginNavGroup,
-} from './navigation/nav-config'
+import { composeNav, type NavConfig, type PluginNavGroup } from './navigation/nav-config'
+import { mapNavGuards, navRowsSources } from './navigation/nav-tree'
 import type { NotificationLinks } from './navigation/notificationLink'
 
 /** The type parameters of `createKitUi`, so a caller names them from this module. */

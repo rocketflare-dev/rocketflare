@@ -7,12 +7,8 @@
  */
 import { type RefObject, useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router'
-import {
-  drillPathFor,
-  type NavConfig,
-  type NavDrillStep,
-  resolveDrillPath,
-} from '../../navigation/nav-config'
+import type { NavConfig } from '../../navigation/nav-config'
+import { drillPathFor, type NavDrillStep, resolveDrillPath } from '../../navigation/nav-tree'
 
 export interface NavDrill {
   /** The levels shown, outermost first; none at the top level. */
