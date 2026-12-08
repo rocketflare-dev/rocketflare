@@ -749,7 +749,9 @@ more step after the tag, which nothing automates: updating rocketflare.dev's cha
 Publishing the Release is the promotion gate (required reviewers are unavailable on private repos
 on the free plan; add them to the `production` environment if the plan allows). Production does not
 re-run the CI gate: it ships the tag staging validated. `RELEASE_VERSION` is a `[vars]` override at
-deploy time, surfaced by `/auth/session`, the nav footer and `rocketflare status`. Local
+deploy time, surfaced by `/auth/session`, the nav footer and `rocketflare status`: a tag
+deploys as its version (`v1.2.3` in the footer), a `workflow_dispatch` from a branch as
+`<branch>-<sha7>` (shown as it is), and `pnpm dev` reports `dev`, which the footer leaves out. Local
 `pnpm run deploy[:staging]` (root → `apps/web`: `build[:staging]` + `wrangler deploy -c
 dist/api/wrangler.json`) exist as escape hatches; CI is the path. `wrangler deploy` always runs
 with `apps/web` as cwd and names the built config, `-c dist/api/wrangler.json` (from

@@ -197,6 +197,26 @@ describe('SideNav', () => {
     // The name arrives in the same /api/health answer as the version.
     await waitFor(() => expect(screen.getByLabelText('Health Name')).toBeInTheDocument())
     expect(screen.queryByText(/^v/)).not.toBeInTheDocument()
+    expect(screen.queryByTitle('Deployed release')).not.toBeInTheDocument()
+  })
+
+  it.each(['upgrade/kit-1.1.0-c843c94', '0.52-c843c94', '123-fix-login-c843c94'])(
+    'shows the branch deploy %s by its name and commit, with no v prefix',
+    async version => {
+      stubHealthFetch({ version, env: 'staging', name: 'Health Name' })
+      renderWithProviders(<SideNav items={config} />, { session: makeSession() })
+      await waitFor(() => expect(screen.getByTitle('Deployed release').textContent).toBe(version))
+    }
+  )
+
+  it.each([
+    ['an empty version', { version: '' }],
+    ['no version at all', { version: undefined }],
+  ])('shows no version when /api/health gives %s', async (_, health) => {
+    stubHealthFetch({ ...health, env: 'production', name: 'Health Name' })
+    renderWithProviders(<SideNav items={config} />, { session: makeSession() })
+    await waitFor(() => expect(screen.getByLabelText('Health Name')).toBeInTheDocument())
+    expect(screen.queryByTitle('Deployed release')).not.toBeInTheDocument()
   })
 
   it('hides items whose guard is denied: without an organisation only unguarded items show', () => {

@@ -1660,7 +1660,7 @@
     "kit-ui": {
       "name": "@rocketflare/kit-ui",
       "version": "1.1.0",
-      "digest": "14bab96d326337f2b9a8ee905861cc833d0a65c47e462b6bc3613219fe7d99a6",
+      "digest": "a20333e4d7538b25395b97ebee0e7038dd8e29784081e5d0d1acf0a7a2f3ffa1",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@heroicons/react": "2.2.0",
@@ -1786,7 +1786,7 @@
         "src/components/shell/OrgSwitcher.tsx": "065128577e1b770bf52287e62c63fa85652a42bbb71ab8194f6144523d2e1ae8",
         "src/components/shell/PendingInvitationsBanner.tsx": "feee126ea8144fa5a99dee2520558170e2f04e0f058ce9ca9d33dcc3a0cfcfe8",
         "src/components/shell/ScrollToTop.tsx": "091edb9b0c0c9605b6d89a0b6025109343c01d6b386887c2f8665bc57d1a0092",
-        "src/components/shell/SideNav.tsx": "c9d777c512672762c84d1d4b939657fc78580f22158c1821a3ba44c8d7cc4608",
+        "src/components/shell/SideNav.tsx": "800e7bd5d8c4be2d54a9eb0d5d23e6b2666b85cc250f7e45b7dc70f68b78e2ef",
         "src/components/shell/ThemeToggle.tsx": "e69329d8fd4fc3dd9229f1299022db393278991adcd8cedb2692bb9f03a54bb6",
         "src/components/shell/UserMenu.tsx": "b939c1bacf9cf61fed0c4bba186db658ef49a03512087d367aa3b72d8ee59210",
         "src/components/shell/WebSocketProvider.tsx": "0e583c426da6aebed79d316fb40472879f696ab510c61db85994f848840b5044",
@@ -1923,7 +1923,7 @@
         "tests/ui/search-input.test.tsx": "e4953d49a7b704c82996cb437f833ea7bf37b51aec8e3a4f2a7a41d040f0e51f",
         "tests/ui/sidenav-children.test.tsx": "5bc9217006d65f7a5143d6c1802c568ceb7595fa08ee29be406189ef41e5031f",
         "tests/ui/sidenav-markup.test.tsx": "a225148de0ba0660712161e5a7078f2337c04aaf8252ab645a079fd1d247ab85",
-        "tests/ui/sidenav.test.tsx": "017d4944d228105c2608c37b9aeee0b9e296fb435036f522c30beddec9060d59",
+        "tests/ui/sidenav.test.tsx": "02f37e8780032e16fca7423f5c2b91f9fc919772889f938ffc3fba27ebcf533d",
         "tests/ui/sse.test.ts": "e8ceb1c8d4e886c1ed2e9ed70b68f691c5c669c693d6e2f26f8bdbc19c470951",
         "tests/ui/theme-fallback.test.tsx": "e6c426bc607b58f1cd851f9ceb2d4342590934091a524394019bd7ccb42f4416",
         "tests/ui/theme-toggle.test.tsx": "b7da5c9a8783ebc95be8092b9d9a0ab16748cc7579860393a3cf580b3f406b49",

@@ -52,6 +52,9 @@ export type { NavConfig, NavGroup, NavItem } from '../../navigation/nav-config'
 /** Rows a group shows when its source names no `max`. */
 const DEFAULT_NAV_ROWS = 5
 
+/** What a dev server reports as its version: `RELEASE_VERSION`'s default in the tomls and config. */
+const DEV_VERSION = 'dev'
+
 /** One data row as the nav shows it, with the step key it drills to when its source drills. */
 interface RowEntry {
   item: NavLinkItem
@@ -311,7 +314,7 @@ export default function SideNav({ items, footer, forceCollapsed }: SideNavProps)
   const location = useLocation()
   const canAccess = useNavGuard()
   const { name, version } = useAppInfo()
-  const release = version && /^\d/.test(version) ? version : null
+  const build = version && version !== DEV_VERSION ? version : null
   const nav = items ?? kitUi.nav
   const badges = useNavBadges(nav)
   const [savedCollapsed, setSavedCollapsed] = useBooleanPreference('sideNavCollapsed', false)
@@ -627,11 +630,11 @@ export default function SideNav({ items, footer, forceCollapsed }: SideNavProps)
         {panel.map(item => (isNavGroup(item) ? renderGroup(item) : renderItem(item)))}
       </nav>
 
-      {/* Deployed release (RELEASE_VERSION via /api/health), at the foot of the rail. A dev
-          server reports no release number, so it shows nothing. */}
-      {release && !isCollapsed && (
+      {/* Deployed build (RELEASE_VERSION via /api/health): a release number takes a v, a branch
+          deploy's <branch>-<sha7> shows as it is, a dev server's placeholder shows nothing. */}
+      {build && !isCollapsed && (
         <div className="px-5 pb-2 text-xs rail-muted tabular-nums" title="Deployed release">
-          v{release}
+          {/^\d+\.\d+\.\d+$/.test(build) ? `v${build}` : build}
         </div>
       )}
 
