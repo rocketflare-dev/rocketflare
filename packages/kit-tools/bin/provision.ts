@@ -109,6 +109,7 @@ import {
   pickDatabase,
   pickEndpoint,
   pickRole,
+  placementRegionOf,
   toPooledNeonUrl,
 } from '../src/provision/neon'
 import {
@@ -805,6 +806,8 @@ async function ensureWorkerDatabaseUrl(
 interface NeonBranchInfo {
   branchId: string
   host: string
+  /** The project's Neon region (`aws-eu-west-2`): every branch lives in it. */
+  regionId: string
   /** In memory only. */
   url: string
 }
@@ -898,7 +901,7 @@ async function resolveNeonUncached(
     const url = buildConnectionUrl({ role, password, host: endpoint.host, database: db.name })
     await waitForSelectOne(url, env)
     hosts[env] = endpoint.host
-    out[env] = { branchId: branch.id, host: endpoint.host, url }
+    out[env] = { branchId: branch.id, host: endpoint.host, regionId: project.region_id, url }
     say(`  ${env}: host=${endpoint.host} db=${db.name} role=${role} SELECT 1 ok`)
   }
   writeCache({
@@ -971,9 +974,25 @@ async function waitForSelectOne(url: string, label: string, attempts = 10): Prom
 async function neonPhase(flags: Flags): Promise<void> {
   heading('neon')
   const info = await resolveNeon(flags, { rotate: flags.rotate })
+  applyPlacementRegion(info.production.regionId)
   verifyLine(
     `neon ok — production=${info.production.host} staging=${info.staging.host} (SELECT 1 on both)`
   )
+}
+
+/** Both tomls place requests in the database's region (docs/DEPLOY.md § Topology). */
+function applyPlacementRegion(neonRegionId: string): void {
+  const region = placementRegionOf(neonRegionId)
+  if (!region) {
+    warn(
+      `placement: Neon region ${neonRegionId} is not an AWS one, so its placement region is not known; [placement] is left as it is — write the hint by hand in both tomls (docs/DEPLOY.md § Topology)`
+    )
+    return
+  }
+  for (const env of ENV_NAMES) {
+    if (patchTomlFile(tomlFor(env), { placementRegion: region }))
+      log(`  ${env}: [placement] region = "${region}" (requests run in the database's region)`)
+  }
 }
 
 // ---- 3. cloudflare ------------------------------------------------------------------------

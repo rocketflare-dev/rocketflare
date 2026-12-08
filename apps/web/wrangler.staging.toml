@@ -88,7 +88,7 @@ OBSERVABILITY_SPAN_RETENTION_DAYS = "14"   # Tracing (D32): days of ai_spans the
 # Secrets are NOT here: `wrangler secret put <NAME>` for every non-var in .dev.vars.example
 
 [placement]
-mode = "smart"                          # requests near the database, once it decides (docs/DEPLOY.md); never jobs or crons
+mode = "smart"                          # `pnpm provision neon` writes region = "aws:…" here (docs/DEPLOY.md § Topology)
 
 # [limits]
 # cpu_ms = 30000   # Default. NOTE: Workflows bound CPU *per step* by this value too; if you

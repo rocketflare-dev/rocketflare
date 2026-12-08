@@ -39,6 +39,11 @@ export interface TomlPatch {
   databaseDriver?: DatabaseDriver
   /** With `databaseDriver: 'postgres'`: the block written when the file has none. */
   hyperdriveBlock?: HyperdriveBlock
+  /**
+   * `[placement] region = "<provider>:<region>"`, the database's region, in place of
+   * `mode = "smart"` or an earlier region. A `host` the app wrote, or no block, is left alone.
+   */
+  placementRegion?: string
   /** Value for `[[hyperdrive]] id = "<HYPERDRIVE[_STAGING]_ID>"`. */
   hyperdriveId?: string
   /** Value for `[[kv_namespaces]] id = "<KV_RATE_LIMIT[_STAGING]_ID>"`. */
@@ -570,6 +575,25 @@ function insertHyperdriveBlock(text: string, block: HyperdriveBlock): string {
   return `${text.slice(0, offset)}${body}\n\n${text.slice(offset)}`
 }
 
+const PLACEMENT_REGION = /^(aws|gcp|azure):[a-z0-9-]+$/
+const PLACEMENT_COMMENT = '# the database’s region (docs/DEPLOY.md); never jobs or crons'
+
+function patchPlacement(text: string, region: string): string {
+  if (!PLACEMENT_REGION.test(region))
+    throw new TomlPatchError(
+      `[placement] region "${region}" is not <provider>:<region> with provider aws, gcp or azure (e.g. aws:eu-west-2)`
+    )
+  const lines = text.split('\n')
+  const header = lines.findIndex(l => l.trim() === '[placement]')
+  if (header === -1) return text
+  for (let i = header + 1; i < lines.length && !lines[i].startsWith('['); i++) {
+    if (!/^(mode\s*=\s*"smart"|region\s*=)/.test(lines[i])) continue
+    lines[i] = `${`region = "${region}"`.padEnd(39)} ${PLACEMENT_COMMENT}`
+    return lines.join('\n')
+  }
+  return text
+}
+
 function patchDatabaseDriver(
   text: string,
   driver: DatabaseDriver,
@@ -593,6 +617,7 @@ export function patchToml(text: string, patch: TomlPatch): string {
   // First: a `postgres` switch creates the block the `hyperdriveId` below is patched into.
   if (patch.databaseDriver !== undefined)
     out = patchDatabaseDriver(out, patch.databaseDriver, patch.hyperdriveBlock)
+  if (patch.placementRegion !== undefined) out = patchPlacement(out, patch.placementRegion)
   if (patch.hyperdriveId !== undefined)
     out = patchBindingKey(out, 'HYPERDRIVE', 'id', patch.hyperdriveId, force)
   if (patch.kvId !== undefined) out = patchBindingKey(out, 'RATE_LIMIT_KV', 'id', patch.kvId, force)
