@@ -12,6 +12,7 @@ import {
   pickDatabase,
   pickEndpoint,
   pickRole,
+  placementRegionOf,
   toPooledNeonUrl,
 } from '../../src/provision/neon'
 import { redact, sanitizeNeon } from '../../src/provision/redact'
@@ -299,5 +300,21 @@ describe('NeonClient project calls name the organisation', () => {
       )
       expect(calls.map(c => c.path)).toEqual(['/users/me/organizations'])
     }
+  })
+})
+
+describe('placementRegionOf', () => {
+  it('writes a Neon region as Cloudflare’s provider:region', () => {
+    expect(placementRegionOf('aws-eu-west-2')).toBe('aws:eu-west-2')
+    expect(placementRegionOf('aws-us-east-1')).toBe('aws:us-east-1')
+    expect(placementRegionOf('azure-eastus2')).toBe('azure:eastus2')
+    expect(placementRegionOf('gcp-europe-west2')).toBe('gcp:europe-west2')
+  })
+
+  it('answers nothing for a region it cannot name a provider for', () => {
+    expect(placementRegionOf('eu-west-2')).toBeUndefined()
+    expect(placementRegionOf('oracle-uk-london-1')).toBeUndefined()
+    expect(placementRegionOf('aws-')).toBeUndefined()
+    expect(placementRegionOf('')).toBeUndefined()
   })
 })

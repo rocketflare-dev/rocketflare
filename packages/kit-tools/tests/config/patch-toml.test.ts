@@ -673,3 +673,51 @@ describe('patch-toml: EMAIL_SENDER and the [[send_email]] block', () => {
     expect(hasSendEmailBlock(other)).toBe(false)
   })
 })
+
+describe('patch-toml: the [placement] region hint', () => {
+  const REGION = 'aws:eu-west-2'
+  const placementOf = (text: string) => (TOML.parse(text) as { placement?: unknown }).placement
+
+  it('the shipped tomls use Smart Placement', () => {
+    expect(placementOf(shippedProd)).toEqual({ mode: 'smart' })
+    expect(placementOf(shippedStaging)).toEqual({ mode: 'smart' })
+  })
+
+  it('replaces mode = "smart" with the region, in both tomls alike', () => {
+    for (const text of [shippedProd, shippedStaging]) {
+      expect(placementOf(patchToml(text, { placementRegion: REGION }))).toEqual({ region: REGION })
+    }
+  })
+
+  it('changes one line and nothing else', () => {
+    const before = shippedProd.split('\n')
+    const after = patchToml(shippedProd, { placementRegion: REGION }).split('\n')
+    expect(after).toHaveLength(before.length)
+    expect(after.filter((line, i) => line !== before[i])).toHaveLength(1)
+  })
+
+  it('is idempotent, and follows the database to another region', () => {
+    const once = patchToml(shippedProd, { placementRegion: REGION })
+    expect(patchToml(once, { placementRegion: REGION })).toBe(once)
+    expect(placementOf(patchToml(once, { placementRegion: 'aws:us-east-1' }))).toEqual({
+      region: 'aws:us-east-1',
+    })
+  })
+
+  it('leaves a host the app chose by hand', () => {
+    const byHost = shippedProd.replace(/^mode = "smart".*$/m, 'host = "db.example.com:5432"')
+    expect(patchToml(byHost, { placementRegion: REGION })).toBe(byHost)
+  })
+
+  it('leaves a toml with no [placement] block', () => {
+    const none = shippedProd.replace(/^\[placement\]\nmode = "smart".*\n/m, '')
+    expect(placementOf(none)).toBeUndefined()
+    expect(patchToml(none, { placementRegion: REGION })).toBe(none)
+  })
+
+  it('refuses a region that is not provider:region', () => {
+    for (const bad of ['aws-eu-west-2', 'eu-west-2', 'aws:', 'ibm:eu-de', 'aws:eu west']) {
+      expect(() => patchToml(shippedProd, { placementRegion: bad }), bad).toThrow(TomlPatchError)
+    }
+  })
+})

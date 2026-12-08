@@ -54,14 +54,19 @@ availability has changed over time; under `postgres` the create step (`cf-provis
 the plan refuses it, with the upgrade URL. The account also holds your domain as a zone (registered there, or its nameservers
 moved): the custom-domain `routes` and the Resend DNS records are created in it and `pnpm provision
 preflight` proves it exists — without one, both hosts are `workers.dev` and email is skipped.
-Smart Placement runs the Worker
-near Neon rather than near the user, which is what makes sequential queries cheap, **once it has
-decided, and it may not.** It needs steady traffic from several locations: a probe Worker sent
-about 150 requests from five continents and was still unplaced 50 minutes later, while
-`[placement] region = "aws:<region>"` (in place of `mode`) placed it from the first request. Check a
-deployment by the `cf-placement` response header: `remote-<colo>` is placed, `local-<colo>` is not
-(or is already nearest). An unplaced request pays the user's distance to the database on every
-query. **Placement also covers a request only.** Cloudflare places the `fetch` handler and nothing else: a queue job, a cron task and
+Placement runs the Worker near the database rather than near the user, which is what makes
+sequential queries cheap. A fresh copy's tomls say `[placement] mode = "smart"`, and the `neon`
+phase of `pnpm provision` replaces it in both with `region = "<provider>:<region>"`, the Neon
+project's region (`aws-eu-west-2` → `aws:eu-west-2`). A hint places the first request; Smart
+Placement needs steady traffic from several locations and may never decide: a probe Worker sent
+about 150 requests from five continents and was still unplaced 50 minutes later. With a database
+that is not Neon's, or in a region the phase cannot name, write the hint by hand in both tomls
+(`aws`, `gcp` or `azure`; `mode` and `region` exclude each other). Check a deployment by the
+`cf-placement` response header: `remote-<colo>` is placed, `local-<colo>` is not (or is already
+nearest). An unplaced request pays the user's distance to the database on every query. A hint is
+a latency setting: Cloudflare "may run instances across a more distributed area", so it promises
+no residency (§ Data residency).
+**Placement also covers a request only.** Cloudflare places the `fetch` handler and nothing else: a queue job, a cron task and
 an inbound email run wherever Cloudflare starts them, and a Workflow step is not named as placed
 either. Each database statement they make can cross a continent. Measured once on a staging app
 (Neon in `aws-eu-west-2`): a request ran in MAN, near the database with or without placement, and
