@@ -118,8 +118,8 @@ router is a `['/api/x', xRouter]` entry in the mount table — never auth inside
   envelope is `{ error, statusCode, code?, details? }`, owned by `packages/kit-core/src/http/middleware/error-handler.ts`
 - Lists: `paginationQuerySchema` → `{ items, pagination: { page, pageSize, total, totalPages } }`
   (`@rocketflare/kit-contracts/pagination`); success bodies are bare domain objects
-- `TENANCY_MODE=single`: multi-tenant-only operations (`create-org`, `delete-org`, `/select-tenant`,
-  `/admin/tenants` list) call `requireMultiTenant` (`packages/kit-core/src/org/tenancy.ts`, in the service when
+- `TENANCY_MODE=single`: multi-tenant-only operations (`create-org`, `delete-org`, `/select-tenant`)
+  call `requireMultiTenant` (`packages/kit-core/src/org/tenancy.ts`, in the service when
   there is one) → 404 `tenancy_mode_single`; don't inline it
 - `uuidParam(c, 'id')` for a `:id` — a non-UUID is a 404, never a DB error
 - A unit's own rate limit is route middleware, `rateLimit({ name, limit, window, key? })`

@@ -33,7 +33,6 @@ describe('single-tenant mode', () => {
       ['/api/tenants', { method: 'POST', headers: cookie }, { name: 'x' }],
       ['/api/tenant', { method: 'DELETE', headers: cookie }, { confirm: tenant.slug }],
       ['/auth/select-tenant', { method: 'POST', headers: cookie }, { tenantId: tenant.id }],
-      ['/api/admin/tenants', { headers: adminCookie }, undefined],
       // The issuer-org link is IdP-managed tenancy's, which refuses single mode; and the one
       // tenant is the deployment, so a global admin cannot delete it either.
       [
@@ -53,6 +52,20 @@ describe('single-tenant mode', () => {
       expect(await json(res), path).toMatchObject({ statusCode: 404, code: 'tenancy_mode_single' })
     }
     expect((await getTenantRow(tenant.id))?.externalOrgId ?? null).toBeNull()
+  })
+
+  it('the admin console lists the one organisation', async () => {
+    const { tenant } = await createTestTenantWithUser(db, 'owner')
+    const admin = await createTestGlobalAdmin(db)
+    const adminCookie = sessionCookieHeader(await createTestSession(db, admin.id))
+    const res = await request(
+      `/api/admin/tenants?q=${tenant.slug}`,
+      { headers: adminCookie },
+      { env }
+    )
+    expect(res.status).toBe(200)
+    const body = await json<{ items: Array<{ id: string }> }>(res)
+    expect(body.items.map(t => t.id)).toEqual([tenant.id])
   })
 
   it('kept routes still work and /auth/session reports tenancyMode: single', async () => {
