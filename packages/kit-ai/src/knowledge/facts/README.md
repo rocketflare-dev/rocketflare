@@ -99,5 +99,5 @@ Under `packages/kit-ai/tests/api/`: `knowledge-extract.test.ts`, `knowledge-revi
 `knowledge-promote.test.ts`, `knowledge-facts-rules.test.ts`, `knowledge-facts-visibility.test.ts`
 and `knowledge-browse.test.ts`. The pure parts, under `packages/kit-ai/tests/config/`:
 `knowledge-extraction.test.ts`, `knowledge-judge.test.ts` and `knowledge-entity-types.test.ts`.
-In an app they run only when asked:
+In an app they run in the gate once the app edits kit-ai, else when asked:
 `TEST_KIT_PACKAGES=kit-ai pnpm test api packages/kit-ai/tests/api/knowledge-review.test.ts`.

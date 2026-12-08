@@ -168,8 +168,8 @@ routes) and `tests/config/` (the agent keys' types, the tool-loop journal, recor
 example agents' own tests stay with the app's examples.
 
 In the kit repository every package's tests run in `pnpm test` and the gate. In an app they
-are not collected, edited or not: they ran when the kit released the package
-(`docs/CONCEPTS.md` §13.6). To run them over an app: `TEST_KIT_PACKAGES=kit-agents pnpm test api config packages/kit-agents/tests`
+run in the gate only once the app edits the package (`kit:verify` lists a file other than
+Markdown); otherwise they ran when the kit released it (`docs/CONCEPTS.md` §13.6). To run them over an app: `TEST_KIT_PACKAGES=kit-agents pnpm test api config packages/kit-agents/tests`
 (`all` names every package); a host test of a unit the app removed can then fail.
 `@rocketflare/kit-tools/gate/test-tiers` answers which packages run.
 

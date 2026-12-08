@@ -59,8 +59,8 @@ React UI in one Cloudflare Worker (`apps/web`), a CLI (`apps/cli`), private zod 
 - **Analytics**: not core, the opt-in `analytics` plugin (`/rf-plugin add analytics`)
 - **Tests**: vitest (Postgres :5433, a database per checkout; the suite under `postgres`, then
   `driver` under `neon` through the local proxy). The app's tests live in `apps/*/tests/`; a kit
-  package's in `packages/<id>/tests/<project>/`, collected in an app only when asked
-  (`TEST_KIT_PACKAGES=<folder>|all pnpm test`; CONCEPTS §13.6)
+  package's in `packages/<id>/tests/<project>/`, collected in an app when it edits the package
+  (`kit:verify` lists it) or when asked (`TEST_KIT_PACKAGES=<folder>|all pnpm test`; CONCEPTS §13.6)
 
 ## Commands (from the workspace root)
 

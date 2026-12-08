@@ -190,6 +190,7 @@ describe('PreToolUse: a kit package file', () => {
     // The middleware advice, looked up by the path.
     expect(text).toContain('the third element of a `ServerPlugin.mounts` entry')
     expect(text).toContain('`TEST_KIT_PACKAGES=kit-core pnpm test`')
+    expect(text).toContain("the package's own tests run in the app's gate")
     expect(text).toContain('https://github.com/x/kit/issues')
     expect(text).toContain(RETRY_LINE)
     expect(text).not.toContain('sealed')
@@ -291,6 +292,7 @@ describe('PreToolUse: scaffold and generated files', () => {
     expect(text).toContain('An edit to a package file is allowed')
     expect(text).toContain('`pnpm kit:upgrade` merges')
     expect(text).toContain('TEST_KIT_PACKAGES=<package> pnpm test')
+    expect(text).toContain("the app's gate runs an edited package's own")
     expect(text).not.toContain('sealed')
     expect(text).not.toContain('localEdits')
     expect(sessionStartText({ core: false })).not.toContain('kit:upgrade')
@@ -360,6 +362,7 @@ describe('Stop', () => {
     expect(first.notice).toContain('`pnpm kit:upgrade` merges')
     expect(first.notice).toContain('pnpm kit:verify')
     expect(first.notice).toContain('`TEST_KIT_PACKAGES=kit-core,kit-ai pnpm test`')
+    expect(first.notice).toContain("The gate runs their packages' own tests")
     // Scaffold is not a package.
     expect(first.notice).not.toContain('apps/web/src/api/index.ts')
     expect(run(changes, COPY, first.state).notice).toBeNull()

@@ -17,7 +17,9 @@ export interface TestTiers {
   own: string[]
   /** The packages `TEST_KIT_PACKAGES` added for this run. */
   forced: string[]
-  /** Whose tests this run collects: every package in the kit, the requested ones in an app. */
+  /** The packages `kit:verify` lists an edit to (a Markdown file aside): none in the kit. */
+  edited?: string[]
+  /** Whose tests this run collects: every package in the kit; the edited and requested in an app. */
   collected: string[]
   /** Not collected. */
   skipped: string[]

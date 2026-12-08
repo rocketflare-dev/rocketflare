@@ -38,7 +38,7 @@ export function classifyGuardPath(
 export function sealedPieceOf(rel: string): { id: string; file: string } | null
 export function seamAdviceFor(rel: string, advice?: readonly SeamAdvice[]): SeamAdvice | null
 export const RETRY_LINE: string
-/** `TEST_KIT_PACKAGES=<id> pnpm test`: a package's own tests, which the app's gate leaves out. */
+/** `TEST_KIT_PACKAGES=<id> pnpm test`: a package's own tests, without waiting for the gate. */
 export function packageTestCommand(id: string): string
 /** The once-per-path note before the first edit to a kit or plugin package file. */
 export function packageNote(rel: string, options?: { repo?: string | null }): string

@@ -913,8 +913,9 @@ path); no per-PR previews.
   `driver` project under `neon`. `pnpm test <suite…> [file…]` (`api|ui|config|driver`, the
   `pnpm web test:*` aliases) is the inner loop: `postgres`, no compose management.
 - **Package tests.** A kit package's tests live in `packages/<id>/tests/<project>/` and run in the
-  app's vitest projects, over the app: every package's in the kit repository, in an app none
-  unless asked: `TEST_KIT_PACKAGES=<folder>[,<folder>…]|all` adds packages to one run, each named by
+  app's vitest projects, over the app: every package's in the kit repository, in an app the ones
+  it edits (`kit:verify` lists a file other than Markdown), and
+  `TEST_KIT_PACKAGES=<folder>[,<folder>…]|all` adds packages to one run, each named by
   its folder under `packages/` (`kit-ai`, `plugin-<id>`, never a plugin's bare id). The rule, its
   written form and its known gap: §13.6.
 - **One test database per checkout** (`packages/kit-tools/src/gate/test-db.mjs`). Every checkout on a machine —
@@ -3124,8 +3125,7 @@ It reports:
    difference.
 
 An edited file is the app's to keep: `pnpm kit:upgrade` merges the kit's later changes into it
-(13.7), and the report names the command that runs the edited packages' own tests, which the
-app's gate leaves out (`TEST_KIT_PACKAGES=<folder> pnpm test`, 13.6). It counts every file under a
+(13.7), and the report names the edited packages, whose own tests the app's gate runs (13.6). It counts every file under a
 package, git-ignored ones included (an ignored `x.js` beside `x.ts` would shadow it), less build
 output and dependencies. Exit 0: clean, or differences reported. Exit 1 only under `--strict`,
 when anything differs. Exit 2 means it cannot verify: no manifest, a `release.json`, lock or
@@ -3158,8 +3158,8 @@ An edit to a kit package file costs the app a merge at each upgrade, nothing mor
 - the guard pauses the first edit to the path in a session with a note, then lets it through
   (13.5);
 - `kit:verify` lists it as `edited` and exits 0 (13.2);
-- the package's own tests do not join the app's gate; `TEST_KIT_PACKAGES=<folder> pnpm test` runs
-  them over this app (13.6);
+- the package's own tests join the app's gate, over this app (a Markdown edit alone pulls in
+  none; 13.6);
 - `kit:upgrade` merges the release's change into it three ways; a conflict keeps the app's file
   and holds it in the lock until a later release merges cleanly (13.7).
 
@@ -3197,14 +3197,17 @@ and in CI. What it reads differs:
   asserts over what the app composes, never over the kit's list: `@rocketflare/kit-testkit`'s
   `fixtures/composition` gives `composes(unit)` and `composedUnits()`, and a conformance suite named
   for a unit (`conformance(…, { unit })`) runs only when the app composes it.
-- **A package's own tests** (`packages/<id>/tests/<project>/`) run in the kit for every package,
-  and in an app only when asked: they ran when the kit released the package, and an edit to it
-  never pulls them into the app's gate (kit-core alone has over a hundred
-  test files driving the app's routes). `TEST_KIT_PACKAGES=<folder>[,<folder>…]|all pnpm test` runs them
-  for one pass, over this app; `kit:verify` and the guard's note name the command for an edited
-  package. The answer
-  is `packages/kit-tools/src/gate/test-tiers.mjs`; `pnpm test` and `pnpm gate` print it in one
-  line. In writing, an app's tsconfig includes name no package tests and Biome's skip list names
+- **A package's own tests** (`packages/<id>/tests/<project>/`) run in the kit for every package.
+  In an app they run for each package `kit:verify` lists an edit to (a file edited, added, removed
+  or held; a Markdown file alone does not count): the app changed that code, every upgrade merges
+  over it, and the tests beside it (the app's own cases among them, which may not live in the
+  app's tests when they import the package's internal modules) are what prove the edit. A package
+  the app left alone is not collected: its tests ran when the kit released it (kit-core alone has
+  over a hundred test files driving the app's routes). `TEST_KIT_PACKAGES=<folder>[,<folder>…]|all
+  pnpm test` adds others for one pass, over this app. The answer is
+  `packages/kit-tools/src/gate/test-tiers.mjs`, which reads `kit:verify`'s report when the tests
+  are collected; `pnpm test`, `pnpm gate` and `pnpm gate --list` print it in one line (`edited` in
+  `--list --json`). In writing, an app's tsconfig includes name no package tests and Biome's skip list names
   every kit and installed plugin package (`node packages/kit-tools/bin/test-tiers.mjs --write`
   rewrites them from the repository and its packages). Because they run
   in apps, they read the app's own facts (its test ports, its `replanted` record, its folders,
@@ -3216,8 +3219,9 @@ and in CI. What it reads differs:
 - **Biome** lints the scaffold and the app's own plugin packages: every kit and installed plugin
   package is skipped, edited or not, so the app's lint settings cannot fail the kit's code.
 - **A package's tests can fail where the app removed a unit they test** (kit-ai's knowledge tests
-  in an app without knowledge, run with `TEST_KIT_PACKAGES=kit-ai`). That is accepted in 1.0: the
-  gate never runs them, and a run that asks for them reads such a failure as the removed unit's.
+  in an app without knowledge). A run that asks for them reads such a failure as the removed
+  unit's; an app that edits such a package meets the failure in its gate, with no switch to leave
+  those tests out (Known gaps).
 - **Tests that pin the kit's own makeup** (its default nav, its exact units) are kit-only and
   never reach an app. An app that wants its own nav pinned writes
   its own scaffold test.
@@ -3471,8 +3475,9 @@ of the kit at 1.0.0, never in an app. What an app sees of it:
   handled), two upgrades at once on one checkout, a network failure part way through a fetch.
 - **Merging** is text only: a binary package file the app changed is held whenever the release
   changes it too. An editor backup inside a package (`x.ts~`) is reported as an added file.
-- **Package tests in an app** run only when asked (`TEST_KIT_PACKAGES`), and then over the app,
-  even for units it removed (13.6).
+- **Package tests in an app** run for the packages it edits and when asked (`TEST_KIT_PACKAGES`),
+  and then over the app, even for units it removed: an app that edits kit-ai and removed knowledge
+  has failing knowledge tests in its gate, and nothing to skip them by (13.6).
 - **The guard** is Claude Code only: an editor, a terminal or another agent never sees it, and
   `kit:verify` in the gate is what lists their package edits. An edit made through Bash is seen only
   at `Stop`, through `git status`. The steer pause costs one refused tool call per path per

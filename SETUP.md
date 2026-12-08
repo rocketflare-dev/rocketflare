@@ -350,7 +350,8 @@ is the one to watch: two tenants, every cube, disjoint rows.
 placeholder ids still in the tomls — the placeholder check only runs with `REQUIRE_PROVISIONED=1`
 (Part 3). Single web projects: `pnpm web test:api`, `pnpm web test:ui`, `pnpm web test:config`.
 The kit packages' own tests (`packages/<id>/tests/`) run in the same projects: every package's in
-the kit, in an app none unless asked. `pnpm test` prints one line saying which;
+the kit, in an app the ones it edits (`kit:verify` lists a file other than Markdown) and those
+asked for. `pnpm test` prints one line saying which;
 `TEST_KIT_PACKAGES=<folder>[,<folder>…]|all` adds packages for one run, each named by its folder
 under `packages/` (`kit-ai`, `plugin-<id>`; `docs/CONCEPTS.md` §13.6).
 
@@ -685,7 +686,7 @@ and doubtful facts sent to a person for review): off until two things are true.
    `knowledgeEntityTypes` in `defineDomain` (type `<domain id>.<name>`; the header of
    `packages/kit-ai/src/knowledge/facts/types.ts` shows a type over one of your tables and one
    with no table), or from a plugin through `ServerPlugin.knowledgeEntityTypes`. kit-ai's `knowledge-entity-types.test.ts` refuses a bad registration.
-   In an app it runs only when asked; run it for one pass with
+   In an app it runs in the gate once the app edits kit-ai; otherwise run it for one pass with
    `TEST_KIT_PACKAGES=kit-ai pnpm test config packages/kit-ai/tests/config/knowledge-entity-types.test.ts`.
 2. **The `knowledge-facts` flag is on for the tenant** — default off. As a global admin, open
    **Admin → Feature flags → Knowledge facts** and set it On (every tenant), to Rollout, or force it

@@ -360,8 +360,8 @@ in the app (`apps/web/tests/driver/`, under both drivers). Neutral fakes for oth
 tests are in `src/testing/`.
 
 In the kit repository every package's tests run in `pnpm test` and the gate. In an app they
-are not collected, edited or not: they ran when the kit released the package
-(`docs/CONCEPTS.md` §13.6). To run them over an app: `TEST_KIT_PACKAGES=kit-core pnpm test api config packages/kit-core/tests`
+run in the gate only once the app edits the package (`kit:verify` lists a file other than
+Markdown); otherwise they ran when the kit released it (`docs/CONCEPTS.md` §13.6). To run them over an app: `TEST_KIT_PACKAGES=kit-core pnpm test api config packages/kit-core/tests`
 (`all` names every package); a host test of a unit the app removed can then fail.
 `@rocketflare/kit-tools/gate/test-tiers` answers which packages run.
 

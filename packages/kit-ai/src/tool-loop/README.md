@@ -78,7 +78,7 @@ Under `packages/kit-ai/tests/config/`: `agent-loop.test.ts`, `agent-tool-loop-in
 `agent-concurrent-tools.test.ts`, `agent-policy.test.ts`, `egress-guard.test.ts`,
 `tool-egress.test.ts`, `tool-governance.test.ts` and `tool-surfaces.test.ts`. The journal is
 kit-agents': `packages/kit-agents/tests/config/agent-loop-journal.test.ts`. In an app they run
-only when asked:
+in the gate once the app edits kit-ai, else when asked:
 `TEST_KIT_PACKAGES=kit-ai pnpm test config packages/kit-ai/tests/config/agent-loop.test.ts`. The
 app's own checks over its units are `apps/web/tests/config/tool-egress.test.ts` and
 `apps/web/tests/config/tool-governance.test.ts`, which the gate always runs.

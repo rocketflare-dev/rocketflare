@@ -208,7 +208,7 @@ Under `packages/kit-agents/tests/api/`: `agent-run-engine.test.ts`, `agent-run-r
 `agent-durable-loop.test.ts`, `agent-decisions.test.ts`, `agent-children.test.ts`,
 `agent-versions.test.ts` and `agent-run-no-provider.test.ts`. Under
 `packages/kit-agents/tests/config/`: `agent-recording.test.ts` and `agent-loop-journal.test.ts`. In
-an app they run only when asked:
+an app they run in the gate once the app edits kit-agents, else when asked:
 `TEST_KIT_PACKAGES=kit-agents pnpm test api packages/kit-agents/tests/api/agent-run-engine.test.ts`.
 The app's own, under `apps/web/tests/api/`: `agent-run-workflow.test.ts`, `agent-replay.test.ts`
 and `agent-recordings.test.ts`.

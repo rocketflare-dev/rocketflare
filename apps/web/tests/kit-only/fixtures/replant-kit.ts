@@ -48,6 +48,8 @@ const RENAME_FILES = [
   'packages/kit-tools/src/repository/source-roots.mjs',
   'packages/kit-tools/src/repository/json-format.mjs',
   'packages/kit-tools/src/upgrade/release-manifest.mjs',
+  'packages/kit-tools/src/upgrade/verify-lib.mjs',
+  'packages/kit-tools/src/repository/yaml-lite.mjs',
   'packages/kit-tools/src/plugins/convert/places.mjs',
   'packages/kit-tools/src/repository/repo-paths.mjs',
   'packages/kit-tools/src/setup/internal/rename-lib.mjs',

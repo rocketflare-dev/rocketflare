@@ -111,5 +111,5 @@ cli …`) needs no build. Run `node apps/cli/dist/cli.js --help` to check the bu
 tests are in `tests/` (the example commands' `example-commands.test.ts`, which `pnpm examples remove
 example-cli-commands` deletes with them). kit-cli's tests (config, the API client, the login
 handoff, the commands' tables and `--json`) live in its package, `packages/kit-cli/tests/cli/`, and
-run here: always in the kit, in an app only when asked (`TEST_KIT_PACKAGES=kit-cli`,
+run here: always in the kit, in an app when it edits kit-cli or asks (`TEST_KIT_PACKAGES=kit-cli`,
 `docs/CONCEPTS.md` §13.6).
