@@ -48,7 +48,7 @@ pooled URI, resolved from the Neon API, never from the file — and a `postgres`
 | migrate | `DATABASE_URL=… pnpm db:migrate:ci`; `SELECT count(*) FROM drizzle.__drizzle_migrations` vs `migrations/meta/_journal.json` |
 | github | `gh api -X PUT repos/{owner}/{repo}/environments/{env}`, `gh secret set NAME -e env` (value on stdin), `gh secret list -e env --json name` |
 | urls | Cloudflare `GET /accounts/{id}/workers/subdomain` (when `workers.dev`); `patch-toml` (`APP_URL`, `routes`); parity test |
-| deploy | `pnpm deploy[:staging]`; under `neon`, `wrangler secret put DATABASE_URL` (stdin) right after the first deploy (a secret needs the Worker to exist); `wrangler deployments list --json`, `GET /api/health`, `GET /api/ready` |
+| deploy | `pnpm run deploy[:staging]`; under `neon`, `wrangler secret put DATABASE_URL` (stdin) right after the first deploy (a secret needs the Worker to exist); `wrangler deployments list --json`, `GET /api/health`, `GET /api/ready` |
 | secrets | `wrangler secret list --format json`, `wrangler secret put NAME` (stdin) — `DATABASE_URL` too under `neon` |
 
 Plugin resources: `cloudflare <env>` also creates whatever each installed

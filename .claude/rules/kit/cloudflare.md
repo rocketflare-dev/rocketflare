@@ -17,7 +17,7 @@ paths:
 One Worker, one deploy target. The Hono app, the `NotificationsHub` Durable Object, the
 `AgentRunWorkflow` and the queue/cron handlers all ship in `apps/web/src/worker.ts`. Reference: docs/DEPLOY.md. Everything here lives in `apps/web/`; wrangler is a devDependency of
 that package, so run it as `pnpm --filter @rocketflare/web exec wrangler …` (never `pnpm exec wrangler` at the
-workspace root) or through the root scripts (`pnpm deploy[:staging]`, `pnpm provision`, `pnpm types`).
+workspace root) or through the root scripts (`pnpm run deploy[:staging]`, `pnpm provision`, `pnpm types`).
 
 ## Bindings
 
