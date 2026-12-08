@@ -52,8 +52,8 @@ Run each without `--apply`, show the person the plan (the table, the counts), ap
 
 1. `check <app>`: every precondition. A refusal names its way out; fix nothing in the app
    yourself, tell the person. `check` and `plant` start from the app's `main`; when its work is
-   on another branch, give both `--main <branch>`. `inventory` takes no `--main`: it reads the
-   app checkout's HEAD, so that branch must be the one checked out.
+   on another branch, give `--main <branch>` to all three. `inventory` reads the same branch
+   through git, whatever the app checkout has out (its report notes when it did).
 2. `inventory <app> --plugin-source <clone>`: give one clone per plugin repository the app
    installed from (`pnpm plugin list` names them; a clone's `origin` must be the repository's
    URL). Without it the plugins' files are "not compared" and an edit the app made to a plugin is

@@ -22,6 +22,7 @@ import {
   comparePairs,
   type Inventory,
   type InventoryFile,
+  main as inventoryMain,
   kitLayoutHome,
   pluginPackageHome,
   renderReport,
@@ -661,6 +662,41 @@ describe('ids, the pin and safety', () => {
     } finally {
       git(COPY, 'checkout', '--', 'apps/web/src/identical.ts')
       rmSync(path.join(COPY, 'apps/web/src/half.ts.rej'))
+    }
+  })
+
+  it('reads main, as check and plant do, when the checkout has another branch out', async () => {
+    const mainTip = git(COPY, 'rev-parse', 'main').trim()
+    git(COPY, 'checkout', '-q', '-b', 'side')
+    writeFileSync(path.join(COPY, 'side.md'), '# Side\n')
+    git(COPY, 'add', 'side.md')
+    git(COPY, 'commit', '-q', '-m', 'Work on a side branch')
+    try {
+      const inv = await takeInventory({
+        copy: COPY,
+        kitDir: KIT,
+        main: 'main',
+        layout: (p: string) => LAYOUT[p] ?? null,
+        testHomes: TEST_HOMES,
+        pluginSources: [PLUGINS],
+      })
+      expect(inv.copy).toMatchObject({ head: mainTip, branch: 'main' })
+      expect(inv.files.some((f: InventoryFile) => f.path === 'side.md')).toBe(false)
+      expect(inv.copy.read).toMatch(/the checkout has side out; main was read/)
+      expect(renderReport(inv)).toContain('the checkout has side out; main was read')
+      await expect(
+        takeInventory({ copy: COPY, kitDir: KIT, main: 'trunk', layout: () => null })
+      ).rejects.toThrow(/no branch trunk: name the branch .* with --main/)
+      const err: string[] = []
+      const code = await inventoryMain([COPY, '--kit', KIT, '--main', 'trunk', '--out', OUT], {
+        out: () => {},
+        err: l => err.push(l),
+      })
+      expect(code).toBe(1)
+      expect(err.join('\n')).toMatch(/no branch trunk/)
+    } finally {
+      git(COPY, 'checkout', '-q', 'main')
+      git(COPY, 'branch', '-q', '-D', 'side')
     }
   })
 

@@ -2863,11 +2863,11 @@ describe("the skill's loop and the commands it drives", () => {
     expect(flat).toContain('Never `pnpm test:db:up`')
     // TEST_KIT_PACKAGES names a package's folder: a plugin's is plugin-<id>.
     expect(flat).toContain('`plugin-<id>` for an installed (published) plugin')
-    // --main: check and plant take it, inventory does not.
+    // --main: check, plant and inventory all take it (#375: inventory read the checkout's HEAD).
     expect(CHECK_USAGE).toContain('--main')
     expect(PLANT_USAGE).toContain('--main')
-    expect(INVENTORY_USAGE).not.toContain('--main')
-    expect(flat).toContain('`inventory` takes no `--main`')
+    expect(INVENTORY_USAGE).toContain('--main')
+    expect(flat).toContain('give `--main <branch>` to all three')
     // The 0.x manifest is plugin.json.
     expect(both).not.toContain('rocketflare-plugin.json')
     expect(flat).toContain('apps/web/src/plugins/<id>/plugin.json')
