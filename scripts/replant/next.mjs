@@ -691,8 +691,13 @@ export async function main(argv, io = consoleIo()) {
   }
   const resumed = item.state === 'doing'
   if (!resumed) {
-    for (const k of ['reason'])
-      if (item.state === 'owner' || item.state === 'deferred') delete item[k]
+    if (item.state === 'owner' || item.state === 'deferred') {
+      // Taken back: the commit that set it aside no longer holds it there, or the next load
+      // replays its trailer and `done --batch` finds it not open (#375).
+      item.reopened = [...(item.reopened ?? []), item.commit].filter(Boolean)
+      delete item.commit
+      delete item.reason
+    }
     item.state = 'doing'
     writeState(state)
   }

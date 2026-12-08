@@ -97,7 +97,7 @@ done <worktree> --batch <decisions.json>    [{ "id", "note", "rung"?, "nothing"?
                                             "tests-failing"?, "also"?, "files"? }, …]
 
 next <worktree> [--id <id>] [--full]        one item, marked doing, with everything it needs
-done <worktree> <id> --note "<the intent, in one line>" [--rung <rung>] [--also <id>]…
+done <worktree> <id> --note "<the intent, in one line>" [--rung <rung>] [--also <id>]… [--files <path>]…
 ```
 
 **Closed by rule.** Before it prints anything, `next` closes what the item and the worktree
@@ -178,7 +178,8 @@ Close the item with `done <worktree> <id> --owner "<question>"` (nothing uncommi
 moves on. Ask when: an edit would reshape a whole package; a destructive statement in the generated
 migration needs a reason; two of the app's intents conflict; an edit's purpose cannot be read from
 its diff, its commit or its tests. One question, answerable with a choice. An item you cannot do
-now but needs no owner: `--deferred "<reason>"`.
+now but needs no owner: `--deferred "<reason>"`. Once answered, or once it can be done,
+`next --id <id>` takes it back (open again, so a single `done` or a batch closes it).
 
 ## Resume
 

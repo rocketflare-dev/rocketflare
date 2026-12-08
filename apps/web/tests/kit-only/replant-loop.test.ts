@@ -2602,6 +2602,74 @@ describe('replant done --batch', () => {
     )
   })
 
+  it('closes a deferred item, and an owner one, once next --id took it back (#375)', async () => {
+    const w = await world2()
+    const stateOf = (id: string) => w.stateOf().items.find((i: Item) => i.id === id)
+    const aside = await run(done, [
+      w.wt,
+      'carry:tomls:conflict:X',
+      '--deferred',
+      'later, once the toml settles',
+    ])
+    expect(aside.code, aside.out).toBe(0)
+    const asked = await run(done, [
+      w.wt,
+      'guidance-1',
+      '--owner',
+      'Keep the own text in CLAUDE.md?',
+    ])
+    expect(asked.code, asked.out).toBe(0)
+    const askedAt = stateOf('guidance-1').commit
+    // Taken back: the take outlives the next load, which replays the branch's trailers.
+    const taken = await run(next, [w.wt, '--id', 'carry:tomls:conflict:X'])
+    expect(taken.code, taken.out).toBe(0)
+    await run(next, [w.wt, '--all'])
+    expect(stateOf('carry:tomls:conflict:X').state).toBe('doing')
+    write(w.wt, 'apps/web/wrangler.toml', 'X = "app"\n')
+    const deferred = await batch(w, [
+      { id: 'carry:tomls:conflict:X', note: "kept the app's X value" },
+    ])
+    expect(deferred.code, deferred.out).toBe(0)
+    expect(stateOf('carry:tomls:conflict:X').state).toBe('done')
+    // The owner answered: the item is taken back (with --reopen, as the field report did).
+    const reopened = await run(next, [w.wt, '--id', 'guidance-1', '--reopen'])
+    expect(reopened.code, reopened.out).toBe(0)
+    expect(stateOf('guidance-1').reopened).toEqual([askedAt])
+    write(w.wt, 'CLAUDE.md', '# App\n\nOwn text.\n')
+    const owner = await batch(w, [{ id: 'guidance-1', note: 'own text kept in CLAUDE.md' }])
+    expect(owner.code, owner.out).toBe(0)
+    expect(stateOf('guidance-1').state).toBe('done')
+  })
+
+  it('lets a single done name the files its change landed in, as a decision does', async () => {
+    const w = await world2()
+    await run(next, [w.wt, '--id', 'guidance-1'])
+    write(w.wt, 'docs/app/NOTES.md', '# Notes\n\nThe own text, moved.\n')
+    const refused = await run(done, [w.wt, 'guidance-1', '--note', 'own text moved to docs/app'])
+    expect(refused.code).toBe(1)
+    expect(refused.out).toContain("none of this item's paths changed")
+    const wide = await run(done, [
+      w.wt,
+      'guidance-1',
+      '--note',
+      'own text moved to docs/app',
+      '--files',
+      'docs/',
+    ])
+    expect(wide.code).toBe(1)
+    expect(wide.out).toContain('a folder outside this item')
+    const closed = await run(done, [
+      w.wt,
+      'guidance-1',
+      '--note',
+      'own text moved to docs/app',
+      '--files',
+      'docs/app/NOTES.md',
+    ])
+    expect(closed.code, closed.out).toBe(0)
+    expect(git(w.wt, 'show', '--name-only', '--format=', 'HEAD').trim()).toBe('docs/app/NOTES.md')
+  })
+
   it('closes the import items of a file a former-kit decision deletes, and lets --nothing on one pass', async () => {
     const w = await world2()
     const own = (rel: string) => write(w.wt, rel, "import { x } from '@/gone/x'\nexport {}\n")

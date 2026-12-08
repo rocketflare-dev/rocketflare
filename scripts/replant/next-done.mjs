@@ -3,7 +3,7 @@
  * flag of `next`, because closing is the one step that commits, and it runs checks `next` never
  * needs; `next` stays a read (it only marks an item doing).
  *
- *   done <wt> <id> --note "<one line>" [--rung <rung>] [--also <id>]… [--nothing]
+ *   done <wt> <id> --note "<one line>" [--rung <rung>] [--also <id>]… [--files <path>]… [--nothing]
  *                  [--tests-failing "<reason>"]
  *       commit the worktree's changes as this item, after the checks below. The note is the
  *       item's intent in one line; it goes into the commit and the report.
@@ -64,7 +64,7 @@ import {
 } from './next-lib.mjs'
 import { writeState } from './state.mjs'
 
-export const USAGE = `usage: node scripts/replant.mjs done <worktree> <id> --note "<one line>" [--rung <rung>] [--also <id>]… [--nothing] [--tests-failing "<reason>"]
+export const USAGE = `usage: node scripts/replant.mjs done <worktree> <id> --note "<one line>" [--rung <rung>] [--also <id>]… [--files <path>]… [--nothing] [--tests-failing "<reason>"]
        node scripts/replant.mjs done <worktree> <id> --deferred "<reason>"
        node scripts/replant.mjs done <worktree> <id> --owner "<question>"
        node scripts/replant.mjs done <worktree> --batch <decisions.json>
@@ -77,6 +77,8 @@ the kit tests the change touches. Never pushes.
                     edit
   --also <id>       an item settled by the same change: linked (as next listed), sharing a file
                     with this one (one import line), or one whose files the change touches
+  --files <path>    a file (or folder, as a batch decision's "files") outside the item's paths
+                    where its change landed; repeat for more
   --nothing         nothing was needed (with --note saying why); nothing may be uncommitted
   --tests-failing "<…>"  close it although the kit tests it brings into the gate fail: why
                     (the open item whose change they wait on); the commit and the report say so
@@ -595,14 +597,20 @@ const failedRunText = r => {
 
 export async function main(argv, io = consoleIo()) {
   const parsed = parseArgs(argv, {
-    values: ['note', 'rung', 'deferred', 'owner', 'also', 'tests-failing', 'batch'],
+    values: ['note', 'rung', 'deferred', 'owner', 'also', 'files', 'tests-failing', 'batch'],
     flags: ['nothing'],
   })
-  // `--also` repeats: parseArgs keeps the last, so collect them here.
+  // `--also` and `--files` repeat: parseArgs keeps the last, so collect them here.
   const also = []
+  const files = []
   for (let i = 0; i < argv.length; i++) {
-    if (argv[i] === '--also' && argv[i + 1]) also.push(argv[++i])
-    else if (argv[i].startsWith('--also=')) also.push(argv[i].slice(7))
+    for (const [flag, list] of [
+      ['--also', also],
+      ['--files', files],
+    ]) {
+      if (argv[i] === flag && argv[i + 1]) list.push(argv[++i])
+      else if (argv[i].startsWith(`${flag}=`)) list.push(argv[i].slice(flag.length + 1))
+    }
   }
   if (parsed.error) {
     io.warn(`replant done: ${parsed.error}\n\n${USAGE}`)
@@ -616,7 +624,13 @@ export async function main(argv, io = consoleIo()) {
     const others = ['note', 'rung', 'deferred', 'owner', 'tests-failing'].filter(
       k => parsed.values[k] !== undefined
     )
-    if (parsed.positional.length !== 1 || others.length || also.length || parsed.flags.nothing) {
+    if (
+      parsed.positional.length !== 1 ||
+      others.length ||
+      also.length ||
+      files.length ||
+      parsed.flags.nothing
+    ) {
       io.warn(
         `replant done: --batch takes the worktree and the decisions file only (each decision holds its own note, rung, nothing, tests-failing, also, files)\n\n${USAGE}`
       )
@@ -739,6 +753,7 @@ export async function main(argv, io = consoleIo()) {
     changed: changed.length || parsed.flags.nothing ? changed : ignoredPlaced,
     nothing: Boolean(parsed.flags.nothing),
     rung,
+    files: files.map(f => f.replace(/^\.\//, '')),
     deleted: deletedOf(wt, changed),
     kitTestCopy: kitTestCopies(state.items, readInventory(state).report),
   })
