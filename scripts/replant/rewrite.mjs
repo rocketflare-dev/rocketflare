@@ -15,7 +15,9 @@
  * **What it writes**, with `--apply` only: each own code file at its 1.0 place (R10: under
  * `apps/web/src/<slug>/` where the move emptied its folder), its specifiers rewritten and the
  * rewritten text formatted with the app's Biome; and `--also` files (edited scaffold files the
- * replant carried) rewritten in place. Every path is checked first (`writeProblem`: no `..`, no
+ * replant carried, an own file patched since) rewritten in place. Once a report exists, a run
+ * with `--also` writes those files and nothing else, and changes only their rows of the report,
+ * whatever `--from` it resolves at. Every path is checked first (`writeProblem`: no `..`, no
  * symlink on the way, no file where a folder is needed; nothing git would ignore), every write is
  * inside the worktree, and a file 1.0 already has at an own file's place is never overwritten (an
  * item). The worktree must be a linked worktree: the copy's own checkout is refused. Without
@@ -64,7 +66,7 @@ import {
   webAliases,
   workspacePackages,
 } from './maps.mjs'
-import { rewriteFileOf } from './next-lib.mjs'
+import { currentHome, rewriteFileOf } from './next-lib.mjs'
 import { loadPinRename } from './normalise.mjs'
 import {
   declarationSignature,
@@ -76,6 +78,8 @@ import {
 import { loadWorktreeState } from './status.mjs'
 
 const KIT_ROOT = path.resolve(import.meta.dirname, '../..')
+
+const REMOVED_REASON = 'a closed decision deleted or moved it since the rewrite carried it'
 
 export const USAGE =
   'usage: node scripts/replant.mjs rewrite <replant worktree> [--apply] [--json] [--from <ref>]\n' +
@@ -477,12 +481,67 @@ export async function planRewrite(options) {
       ),
   }
 
+  const inWorktree = p => existsSync(path.join(worktree, p))
+  const homes = new Map()
+  /**
+   * Where an own file of the copy is on the replant branch now, else the place computed for it.
+   * A first run puts every own file at its computed place itself, so it asks nothing of the branch.
+   */
+  const homeNow = p => {
+    if (!alsoOnly) return placeOf(p)
+    if (!homes.has(p)) homes.set(p, currentHome(state, worktree, p) ?? placeOf(p))
+    return homes.get(p)
+  }
+  /**
+   * `resolveOld` for a file `--also` names, read where it sits now (`place`). A specifier naming a
+   * worktree file the copy does not have, or a relative one in a file that moved, is 1.0's own or
+   * already re-pointed: left alone. Any other resolves as the copy wrote it, from its old place.
+   */
+  const resolveNamed = (place, absent) => (old, spec) => {
+    const here = resolveIn(place, spec)
+    const named = here !== null && probeFile(inWorktree, here) !== null
+    const relativeMoved = old !== place && spec.startsWith('.')
+    if (named && relativeMoved) return { kind: 'external' }
+    // Already pointed at the 1.0 place of an own file that is not there: it moved since, or the
+    // import waits for it (an earlier run's `not-carried`, whatever commit this run reads).
+    const at = p => ownAt.has(p) || waitingBefore.has(p)
+    const place1 = named || here === null ? null : probeFile(at, here)
+    if (place1) {
+      const target = ownAt.get(place1) ?? waitingBefore.get(place1)
+      if (inWorktree(homeNow(target))) return { kind: 'own', path: target }
+      absent.set(spec, { target, place: place1 })
+      return { kind: 'external' }
+    }
+    // A relative specifier the first run kept pointing at a kit file's old path resolves from here.
+    const kept = relativeMoved ? resolveOld(place, spec) : null
+    const r = kept && kept.kind !== 'missing' ? kept : resolveOld(old, spec)
+    if (r.kind === 'missing') {
+      if (named) return { kind: 'external' }
+      // With no path, a relative specifier that names nothing is reported and left as written.
+      return relativeMoved ? { kind: 'missing' } : r
+    }
+    if (r.kind === 'own' && !inWorktree(homeNow(r.path))) {
+      absent.set(spec, { target: r.path, place: homeNow(r.path) })
+    }
+    return r
+  }
+
   // ---- each file
   const carriedBefore = new Set()
+  let before = null
   try {
-    const before = JSON.parse(readFileSync(rewriteFileOf(state), 'utf8'))
+    before = JSON.parse(readFileSync(rewriteFileOf(state), 'utf8'))
     for (const f of before.files ?? []) if (f.carried) carriedBefore.add(f.path)
   } catch {}
+  const also = options.also ?? []
+  // Once the rewrite has run, an `--also` run is about the files it names and no other: the rest
+  // of the report stands, whatever `--from` this run resolves at.
+  const alsoOnly = also.length > 0 && Array.isArray(before?.files) && !onlyPlugins
+  const ownAt = new Map(own.map(p => [placeOf(p), p]))
+  const waitingBefore = new Map(
+    (before?.items ?? []).filter(i => i.kind === 'not-carried').map(i => [i.place, i.ownFile])
+  )
+  const namedHere = new Set(also.filter(p => existsSync(path.join(worktree, p))))
   // A path an earlier run carried, or a closed decision deleted or moved, that is gone from the
   // worktree now stays gone: what is at HEAD is the replant's, the 0.x snapshot only its source.
   const removedByDecision = pathsDecisionsRemoved(worktree)
@@ -493,11 +552,22 @@ export async function planRewrite(options) {
   const removals = []
   try {
     const todo = [
-      ...own.map(p => ({ from: p, to: placeOf(p), carried: true })),
-      ...(options.also ?? []).map(p => ({ from: p, to: p, carried: false })),
+      ...(alsoOnly ? [] : own)
+        .map(p => ({ from: p, to: placeOf(p), carried: true }))
+        .filter(f => !namedHere.has(f.to)),
+      ...also.map(p => ({
+        from: p,
+        to: p,
+        carried: false,
+        ownFrom: ownAt.get(p) ?? before?.files?.find(f => f.carried && f.path === p)?.from ?? null,
+      })),
     ]
     for (const f of todo) {
-      const record = { path: f.to, from: f.from, carried: f.carried }
+      const record = {
+        path: f.to,
+        from: f.ownFrom ?? f.from,
+        carried: f.carried || f.ownFrom != null,
+      }
       files.push(record)
       const problem = writeProblem(worktree, f.to)
       if (problem) {
@@ -509,7 +579,7 @@ export async function planRewrite(options) {
       const present = existsSync(abs)
       if (f.carried && !present && (carriedBefore.has(f.to) || removedByDecision.has(f.to))) {
         record.status = 'removed'
-        record.reason = 'a closed decision deleted or moved it since the rewrite carried it'
+        record.reason = REMOVED_REASON
         continue
       }
       // 1.0's own file at an own file's place: never overwritten. A file an earlier run carried
@@ -539,10 +609,30 @@ export async function planRewrite(options) {
         record.reason = 'unreadable'
         continue
       }
-      const r = rewriteSource({ file: f.to, oldFile: f.from, text: source, ctx })
-      items.push(...r.items)
+      const absent = new Map()
+      const r = rewriteSource({
+        file: f.to,
+        oldFile: f.ownFrom ?? f.from,
+        text: source,
+        ctx: f.carried ? ctx : { ...ctx, placeOf: homeNow, resolveOld: resolveNamed(f.to, absent) },
+      })
+      // Only an `--also` run leaves an own file out: a full run carries each to its place.
+      const notCarried = alsoOnly ? [...absent] : []
+      items.push(
+        ...r.items,
+        ...notCarried.map(([specifier, { target, place }]) => ({
+          id: itemId('not-carried', `${f.to}\0${place}\0`),
+          kind: 'not-carried',
+          file: f.to,
+          line: source.slice(0, source.indexOf(specifier)).split('\n').length,
+          specifier,
+          detail: `${target} is the copy's own and is not in the worktree: its 1.0 place is ${place}`,
+          ownFile: target,
+          place,
+        }))
+      )
       record.counts = r.counts
-      record.items = r.items.length
+      record.items = r.items.length + notCarried.length
       if (f.carried) {
         record.status = present ? 'pending' : 'carry'
         writes.set(f.to, {
@@ -561,7 +651,7 @@ export async function planRewrite(options) {
         record.status = 'rewrite'
         writes.set(f.to, { text: r.text, format: true, current: source })
       } else record.status = 'unchanged'
-      if (f.from !== f.to) record.moved = true
+      if (record.from !== record.path) record.moved = true
     }
   } finally {
     copyExtract?.cleanup()
@@ -632,11 +722,26 @@ export async function planRewrite(options) {
       written.push(p)
     }
   }
+  if (alsoOnly) {
+    const named = new Set(also)
+    const gone = new Set()
+    const kept = before.files
+      .filter(f => !named.has(f.path))
+      .map(f => {
+        if (!f.carried || f.status === 'removed') return f
+        if (existsSync(path.join(worktree, f.path))) return f
+        gone.add(f.path)
+        return { ...f, status: 'removed', reason: REMOVED_REASON }
+      })
+    files.unshift(...kept)
+    items.push(...(before.items ?? []).filter(i => !named.has(i.file) && !gone.has(i.file)))
+  }
   const sortedItems = items.sort((a, b) =>
     a.file < b.file ? -1 : a.file > b.file ? 1 : a.line - b.line || (a.id < b.id ? -1 : 1)
   )
   const plan = {
-    copy: {
+    ...(alsoOnly ? { also } : {}),
+    copy: (alsoOnly && before.copy) || {
       worktree,
       from,
       commit: fromCommit,
@@ -687,15 +792,26 @@ export function planJson(plan) {
   return { ...plan }
 }
 
+/** An `--also` run's own part of its plan: the files it named, and their items. */
+function thisRun(plan) {
+  const named = new Set(plan.also)
+  const files = plan.files.filter(f => named.has(f.path))
+  const items = plan.items.filter(i => named.has(i.file))
+  return { ...plan, files, items, summary: summarise(files, items) }
+}
+
 /** The plan for a person. */
-export function renderPlan(plan, { applied = false } = {}) {
+export function renderPlan(full, { applied = false } = {}) {
+  const plan = full.also ? thisRun(full) : full
   const s = plan.summary
   const out = []
   out.push(
     `Replant rewrite: ${plan.copy.app.display ?? plan.copy.app.slug} at ${plan.copy.from} (${plan.copy.commit.slice(0, 12)}), pin ${plan.pin.version ?? plan.pin.commit.slice(0, 12)} → ${plan.target.slice(0, 12)}`
   )
   out.push(
-    `Own code files: ${s.files} (${Object.entries(s.byStatus)
+    `${full.also ? 'Files named by --also' : 'Own code files'}: ${s.files} (${Object.entries(
+      s.byStatus
+    )
       .map(([k, v]) => `${v} ${k}`)
       .join(', ')}); ${s.moved} moved to their 1.0 place.`
   )

@@ -38,6 +38,7 @@ import {
   planRewrite,
   pluginPackageOf,
   type RewritePlan,
+  renderPlan,
   suggestHome,
 } from '../../../../scripts/replant/rewrite.mjs'
 import {
@@ -1005,6 +1006,183 @@ describe('the replant it belongs to', () => {
       planned.files.some(f => f.from === `${S}/later.ts` || f.path.endsWith('/later.ts'))
     ).toBe(false)
     expect(planned.files.length).toBeGreaterThan(0)
+  })
+
+  it('rewrites an own file named by --also where it is now, and writes no other', async () => {
+    const guard = 'apps/web/tests/api/guard.test.ts'
+    const report = () => JSON.parse(readFileSync(rewriteFileOf(STATE), 'utf8')) as RewritePlan
+    const earlier = report()
+    writeFileSync(
+      path.join(WORKTREE, guard),
+      `import { sendMail } from '@/api/services/mailbox'\n${read(guard)}`
+    )
+    const also = await planRewrite({
+      worktree: WORKTREE,
+      kitDir: KIT,
+      also: [guard],
+      apply: true,
+      cache: false,
+      layout: (p: string) => LAYOUT[p] ?? null,
+    })
+    expect(read(guard)).toContain("from '@rocketflare/kit-core/email/mailbox'")
+    expect(also.written).toEqual([guard])
+    const records = also.files.filter(f => f.path === guard)
+    expect(records).toHaveLength(1)
+    expect(records[0]).toMatchObject({ status: 'rewrite', carried: true })
+    const others = (plan: RewritePlan) => plan.files.filter(f => f.path !== guard)
+    expect(others(report())).toEqual(others(earlier))
+    const printed = renderPlan(also, { applied: true })
+    expect(printed).toContain(`~ ${guard}`)
+    expect(printed).not.toContain('apps/web/src/ivy/api/services/billing.ts')
+  })
+
+  it('with --from, an --also run resolves at that commit and still writes only the named file', async () => {
+    const billing = 'apps/web/src/ivy/api/services/billing.ts'
+    const report = () => JSON.parse(readFileSync(rewriteFileOf(STATE), 'utf8')) as RewritePlan
+    const earlier = report()
+    const tracked = () => git(WORKTREE, 'status', '--porcelain', '-uall')
+    const dirtyBefore = tracked()
+    writeFileSync(
+      path.join(WORKTREE, billing),
+      `import { later } from '@/api/services/later'\n${read(billing)}\nexport const LATER = later\n`
+    )
+    const also = await planRewrite({
+      worktree: WORKTREE,
+      kitDir: KIT,
+      from: 'main',
+      also: [billing],
+      apply: true,
+      cache: false,
+      layout: (p: string) => LAYOUT[p] ?? null,
+    })
+    expect(also.written).toEqual([billing])
+    expect(read(billing)).not.toContain("'@/api/services/later'")
+    const left = also.items.filter(i => i.file === billing && /later/.test(i.specifier))
+    expect(left.map(i => i.kind)).toEqual(['not-carried'])
+    expect(left[0]?.detail).toContain(`${S}/later.ts`)
+    expect(left[0]?.detail).toContain('apps/web/src/ivy/api/services/later.ts')
+    expect(tracked()).toBe(dirtyBefore)
+    const after = report()
+    expect(after.files.some(f => f.path.endsWith('/later.ts'))).toBe(false)
+    expect(after.copy).toEqual(earlier.copy)
+    const otherItems = (plan: RewritePlan) =>
+      plan.items.filter(i => i.file !== billing).map(i => i.id)
+    expect(otherItems(after)).toEqual(otherItems(earlier))
+    // Again, before the file is placed: the import still waits for it, under the same item.
+    const once = read(billing)
+    const again = await planRewrite({
+      worktree: WORKTREE,
+      kitDir: KIT,
+      from: 'main',
+      also: [billing],
+      apply: true,
+      cache: false,
+      layout: (p: string) => LAYOUT[p] ?? null,
+    })
+    expect(read(billing)).toBe(once)
+    expect(again.written).toEqual([])
+    expect(
+      again.items.filter(i => i.file === billing && /later/.test(i.specifier)).map(i => i.id)
+    ).toEqual(left.map(i => i.id))
+  })
+
+  it('reads a moved own file named by --also where it is: its re-pointed imports stay, a relative one a patch added is re-pointed', async () => {
+    const billing = 'apps/web/src/ivy/api/services/billing.ts'
+    const test = 'apps/web/tests/api/billing.test.ts'
+    const alsoRun = (also: string[]) =>
+      planRewrite({
+        worktree: WORKTREE,
+        kitDir: KIT,
+        also,
+        apply: true,
+        cache: false,
+        layout: (p: string) => LAYOUT[p] ?? null,
+      })
+    const broken = `import { nothing } from './nowhere'\n${read(billing)}\nexport const N = nothing\n`
+    writeFileSync(path.join(WORKTREE, billing), broken)
+    for (const _ of [1, 2]) {
+      const run = await alsoRun([billing])
+      expect(read(billing)).toContain("from './nowhere'")
+      expect(run.items.filter(i => i.specifier === './nowhere').map(i => i.kind)).toEqual([
+        'unresolved',
+      ])
+      // Read at the branch point, where main's later file is not: the import still waits for it.
+      expect(run.items.filter(i => /later/.test(i.specifier)).map(i => i.kind)).toEqual([
+        'not-carried',
+      ])
+    }
+    const untouched = await alsoRun([test])
+    expect(read(test)).toContain("'../../src/ivy/api/services/billing'")
+    expect(untouched.written).toEqual([])
+    expect(untouched.items.filter(i => i.file === test && i.kind === 'unresolved')).toEqual([])
+    writeFileSync(
+      path.join(WORKTREE, billing),
+      `import { enqueueJob as queue } from './jobs'\n${read(billing)}\nexport const QUEUE = queue\n`
+    )
+    const patched = await alsoRun([billing])
+    expect(patched.written).toEqual([billing])
+    // Resolved from where the copy had the file: the kit's jobs module, as on the first run.
+    expect(
+      patched.items.filter(i => i.file === billing && i.specifier === './jobs').map(i => i.kind)
+    ).toEqual(['internal'])
+    const once = read(billing)
+    const again = await alsoRun([billing])
+    expect(again.written).toEqual([])
+    expect(read(billing)).toBe(once)
+    const of = (plan: RewritePlan) => plan.items.filter(i => i.file === billing)
+    expect(
+      of(again)
+        .map(i => i.kind)
+        .sort()
+    ).toEqual(
+      of(patched)
+        .map(i => i.kind)
+        .sort()
+    )
+    const third = await alsoRun([billing])
+    expect(read(billing)).toBe(once)
+    expect(of(third).map(i => i.id)).toEqual(of(again).map(i => i.id))
+    // An item moved an own file since: an import of its 0.x path goes where the file is now.
+    const guard = 'apps/web/tests/api/guard.test.ts'
+    writeState({ ...STATE, phases: [{ id: 'plant', state: 'done', commit: PLANTED }] })
+    git(WORKTREE, 'add', '-A')
+    git(WORKTREE, 'commit', '-q', '-m', 'The rewrite')
+    git(WORKTREE, 'mv', 'apps/web/src/ivy/api/services/queue-admin.ts', 'apps/web/src/ivy/queue.ts')
+    git(WORKTREE, 'commit', '-q', '-m', 'A move')
+    writeFileSync(
+      path.join(WORKTREE, guard),
+      `import { admin } from '@/api/services/queue-admin'\n${read(guard)}\nexport const A = admin\n`
+    )
+    const moved = await alsoRun([guard])
+    expect(read(guard)).toContain("from '@/ivy/queue'")
+    expect(moved.items.filter(i => i.file === guard && i.kind === 'not-carried')).toEqual([])
+    writeState(STATE)
+  })
+
+  it('on the first run, points an --also file at where the same run puts an own module', async () => {
+    rmSync(path.join(WORKTREE, '.upgrade'), { recursive: true, force: true })
+    writeState(STATE)
+    git(WORKTREE, 'reset', '-q', '--hard', PLANTED)
+    git(WORKTREE, 'clean', '-q', '-fd')
+    // As the own-files carry leaves it: the copy's bytes at the 0.x path.
+    mkdirSync(path.join(WORKTREE, S), { recursive: true })
+    writeFileSync(path.join(WORKTREE, `${S}/billing.ts`), BILLING)
+    const scaffold = 'apps/web/src/ui/App.tsx'
+    writeFileSync(
+      path.join(WORKTREE, scaffold),
+      "import { bill } from '@/api/services/billing'\n\nexport const App = () => bill\n"
+    )
+    const first = await planRewrite({
+      worktree: WORKTREE,
+      kitDir: KIT,
+      also: [scaffold],
+      apply: true,
+      cache: false,
+      layout: (p: string) => LAYOUT[p] ?? null,
+    })
+    expect(existsSync(path.join(WORKTREE, `${S}/billing.ts`))).toBe(false)
+    expect(read(scaffold)).toContain("from '@/ivy/api/services/billing'")
+    expect(first.written).toContain(scaffold)
   })
 
   it('refuses a worktree with no replant in it, naming why', async () => {

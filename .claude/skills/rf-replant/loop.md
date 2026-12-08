@@ -210,6 +210,9 @@ since the kit's guidance says :5433.
   item names 1.0's entry: import from it and fit the calls to 1.0's signature. The edit item for
   the kit file may close as obsolete; these callers are still this item's change.
 - `ambiguous-split`, `unresolved`, `collision`: the candidates are listed; read each and choose.
+- `not-carried`: `rewrite --also --from <sha>` pointed an import at an own file main added, which
+  the run does not carry: its 1.0 place is on the item. Put the file there under its own `main-*`
+  item.
 - `mock-of-sealed`: a test mocks a module that is inside a package now; mock the public module it
   imports.
 
@@ -314,7 +317,8 @@ lock did not change), then `plugins <worktree> --check`.
 lists them; run it whenever the app's main moves). Read it in the worktree, which shares the
 app's objects (`git show <sha> -- <path>`). Own code takes it as a patch where it is now: `next`
 names that place when the rewrite or an item moved the file, with the patch re-pointed (`git show
-… | sed … | git apply --3way`); then `rewrite --also` if it added imports. A kit file goes down
+… | sed … | git apply --3way`); then `rewrite --also <file> --apply` if it added imports (`--from <sha>` too when one names a
+module main added since the branch point: the run still writes only that file). A kit file goes down
 the ladder like any edit.
 
 **The database** (`carry:migrations:generate`: right after the carry leftovers, or last while an

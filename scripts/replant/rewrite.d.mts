@@ -68,6 +68,8 @@ export interface RewritePlan {
   /** Old paths of moved own files, the copy's bytes the own-files carry left there. */
   removed: string[]
   written: string[]
+  /** A run after the first with `--also`: the files it named, the only ones it reads and writes. */
+  also?: string[]
   /** With `plugins`: each rewritten file's text, by path (nothing is written). */
   texts?: Map<string, string>
 }

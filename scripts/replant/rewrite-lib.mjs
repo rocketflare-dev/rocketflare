@@ -130,6 +130,8 @@ export const ITEM_KINDS = Object.freeze({
     'the name still works in 1.0 but is deprecated, and its replacement has a different shape: move to the replacement the item names when convenient',
   collision:
     'the own file sits where 1.0 now has a file of its own: rename or move the own file, then run the rewriter again',
+  'not-carried':
+    'the import names an own file the copy has at the commit an `--also` run read (`--from`) and the worktree does not: the import already points at its 1.0 place, named on the item; put the file there (its own `main-*` item), or change the import',
   unresolved:
     'the specifier names no file at the copy’s commit and no library: the import was already broken in the copy; fix or remove it',
   parse: 'the file does not parse, so nothing in it was rewritten: fix it and run again',

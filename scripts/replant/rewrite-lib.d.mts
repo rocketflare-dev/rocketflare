@@ -10,6 +10,7 @@ export type ItemKind =
   | 'unsafe-rename'
   | 'deprecated'
   | 'collision'
+  | 'not-carried'
   | 'unresolved'
   | 'parse'
 export const ITEM_KINDS: Readonly<Record<ItemKind, string>>
@@ -26,6 +27,9 @@ export interface RewriteItem {
   candidates?: string[]
   definedIn?: string
   moveTo?: string
+  /** `not-carried`: the own file the import waits for, as the copy has it, and its 1.0 place. */
+  ownFile?: string
+  place?: string
   mocked?: string
   helper?: string
 }
