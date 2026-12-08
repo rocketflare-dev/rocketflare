@@ -135,7 +135,13 @@ Before `done`, run the acceptance `next` printed, narrowest first:
 `done` itself checks what is mechanical: something changed (or `--nothing`), the rung, Biome on
 the changed files (with the gate's flags, so a warning refuses it as it fails the gate), the kit
 tests above; `done --batch` checks each decision the same way, Biome
-and the kit tests once over the union. It
+and the kit tests once over the union. A test refusal prints each failed run on stdout (its
+failing files, its distinct errors, the output's tail) and the verdict alone, last, on stderr,
+naming `.upgrade/replant-<version>/done-tests.log`, the runs' whole output: read that file
+rather than re-running. A run that fails only because another open item's file does not load
+(a transform or missing-module error naming it), or because a unit whose files an open item
+holds throws at UI preload (`NavSourceError: the unit '<id>'`), is attributed to that item
+without `--tests-failing`; any other failure is the change's own. It
 also regenerates the units' `apps/web/src/units/public-functions.json` at every close (and
 `finish` once more), so no item leaves it behind.
 

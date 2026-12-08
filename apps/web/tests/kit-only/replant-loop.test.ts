@@ -942,6 +942,112 @@ describe('replant next and done: a plugin item that leaves a package that does n
     }
   })
 
+  it('prints a refused run readably through a pipe: the details on stdout, the verdict last on stderr, the whole output in a file (#375)', async () => {
+    const w = world()
+    withKitTests(w.wt)
+    const pnpm = testPnpm()
+    const PATH = process.env.PATH
+    process.env.PATH = `${pnpm.bin}${path.delimiter}${PATH}`
+    try {
+      await run(next, [w.wt, '--json'])
+      await run(next, [w.wt, '--id', 'edited-core'])
+      write(w.wt, 'packages/kit-core/src/text/slug.ts', 'export const slug = (s: string) => s\n')
+      const many = Array.from({ length: 30 }, (_, n) => `tests/api/t${n}.test.ts`)
+      process.env.FAKE_TEST_OUT = [
+        ...many.map(f => ` FAIL  |api| ${f} [ ${f} ]`),
+        "Error: Cannot find module 'date-fns' imported from '/elsewhere/dates.ts'",
+        ...Array.from({ length: 60 }, (_, n) => `  noise line ${n}`),
+        ' Test Files  30 failed (30)',
+      ].join('\n')
+      const stdout: string[] = []
+      const stderr: string[] = []
+      let code: number
+      try {
+        code = await done(['--rung', 'edit', '--note', 'slugs keep case', w.wt, 'edited-core'], {
+          log: (...l: unknown[]) => stdout.push(...l.map(String)),
+          warn: (...l: unknown[]) => stderr.push(...l.map(String)),
+        })
+      } finally {
+        delete process.env.FAKE_TEST_OUT
+      }
+      expect(code).toBe(1)
+      const out = stdout.join('\n')
+      // The error vitest printed once, above a tail of noise, is named; the file list is capped.
+      expect(out).toContain(
+        "errors (1):\n  Error: Cannot find module 'date-fns' imported from '/elsewhere/dates.ts'"
+      )
+      expect(out).toContain('failing test files (30):')
+      expect(out).toContain('… and 10 more')
+      // The verdict alone on stderr, naming the file that holds the whole output.
+      expect(stderr).toHaveLength(1)
+      const log = /The whole output: (\S+)$/.exec(stderr[0])?.[1] ?? ''
+      expect(log).toContain(`.upgrade/replant-${V}/`)
+      expect(readFileSync(log, 'utf8')).toContain('noise line 0')
+    } finally {
+      process.env.PATH = PATH
+    }
+  })
+
+  it('attributes a load error vitest prints once under many files, a missing module among them, to the item holding the importer (#375)', () => {
+    const wt = '/work/app-replant'
+    const crm = {
+      id: 'plugin-check-crm',
+      kind: 'plugin-check',
+      paths: ['packages/plugin-crm/src/dates.ts'],
+      state: 'todo',
+    } as Item
+    const out = [
+      ' FAIL  |api| tests/api/a.test.ts [ tests/api/a.test.ts ]',
+      ' FAIL  |api| tests/api/b.test.ts [ tests/api/b.test.ts ]',
+      "Error: Cannot find module 'date-fns' imported from '/work/app-replant/packages/plugin-crm/src/dates.ts'",
+      '⎯⎯⎯⎯⎯⎯⎯⎯ [1/1]',
+    ].join('\n')
+    expect(unloadableFiles(wt, out)).toEqual(['packages/plugin-crm/src/dates.ts'])
+    expect(loadFailureReason(wt, [crm], { label: 'x', out }, new Set())).toContain(
+      'plugin-check-crm (packages/plugin-crm/src/dates.ts)'
+    )
+    const pkg = out.replace("Cannot find module 'date-fns'", "Cannot find package 'date-fns'")
+    expect(loadFailureReason(wt, [crm], { label: 'x', out: pkg }, new Set())).toContain(
+      'plugin-check-crm'
+    )
+  })
+
+  it("attributes a NavSourceError at UI preload to the open item holding the unit's files (#375)", () => {
+    const wt = '/work/app-replant'
+    const nav = {
+      id: 'edited-orders-nav',
+      kind: 'edit-scaffold',
+      paths: ['apps/web/src/orders/ui/nav.ts'],
+      state: 'todo',
+    } as Item
+    const crm = {
+      id: 'plugin-crm-badge',
+      kind: 'plugin-edit',
+      paths: ['packages/plugin-crm/src/ui/nav.tsx'],
+      state: 'todo',
+    } as Item
+    const preload = (unit: string) =>
+      [
+        ' FAIL  |ui| tests/ui/a.test.tsx [ tests/ui/a.test.tsx ]',
+        ' FAIL  |ui| tests/ui/b.test.tsx [ tests/ui/b.test.tsx ]',
+        `NavSourceError: the unit '${unit}': badge 'open' key root 'agent-run' is not the unit's. A unit's query keys sit under its own roots`,
+        ' ❯ createKitUi ../../packages/kit-ui/src/kit-ui.tsx:338:15',
+      ].join('\n')
+    expect(
+      loadFailureReason(wt, [nav, crm], { label: 'x', out: preload('orders') }, new Set())
+    ).toContain('edited-orders-nav (apps/web/src/orders/)')
+    expect(
+      loadFailureReason(wt, [nav, crm], { label: 'x', out: preload('crm') }, new Set())
+    ).toContain('plugin-crm-badge (packages/plugin-crm/)')
+    // No open item holds the unit (or the one that does is the one closing): the change's own.
+    expect(
+      loadFailureReason(wt, [crm], { label: 'x', out: preload('orders') }, new Set())
+    ).toBeNull()
+    expect(
+      loadFailureReason(wt, [nav], { label: 'x', out: preload('orders') }, new Set([nav.id]))
+    ).toBeNull()
+  })
+
   it('attributes a run only when every failing file is a load failure of a held file', () => {
     const wt = '/work/app-replant'
     const items = [blocker] as Item[]
@@ -2869,7 +2975,7 @@ describe('replant done --batch', () => {
       }
       expect(failed.code).toBe(1)
       expect(failed.out).toContain(
-        'kit tests it brings into the gate fail, from the changes of edited-core'
+        'kit tests it brings into the gate fail (above), from the changes of edited-core'
       )
       expect(failed.out).not.toContain('changes of guidance-1')
       expect(closed.code, closed.out).toBe(0)

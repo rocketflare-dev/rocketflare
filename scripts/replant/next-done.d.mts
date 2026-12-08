@@ -110,6 +110,12 @@ export function coverFailures<D extends { id: string; testsFailing?: string }>(
 ): { failingOf: Map<string, { labels: string[]; reason: string }>; refused: D[] }
 /** The worktree files a test run could not load (a transform or module error), from its output. */
 export function unloadableFiles(wt: string, out: string): string[]
+/** The folders (domain, plugin package) of the units a `NavSourceError` in a run's output names. */
+export function unitFoldersNamed(out: string): string[]
+/** The distinct error lines of a run's output, at most `max`. */
+export function errorLines(out: string, max?: number): string[]
+/** A failed run for the refusal: its failing files (capped), its errors, its output's tail. */
+export function failedRunText(run: { label: string; out: string }): string
 /** Whether item path `p` covers `file` (a folder, with a trailing slash or not, covers what is under it). */
 export function pathCovers(p: string, file: string): boolean
 /** The open item, outside `closing`, whose paths hold `file`. */
