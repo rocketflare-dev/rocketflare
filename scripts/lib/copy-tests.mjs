@@ -88,6 +88,10 @@ export const COPY_TESTS = Object.freeze({
         file: 'packages/kit-testkit/tests/api/roles-conformance-matrices.test.ts',
         why: "the copy's role matrices conform",
       },
+      {
+        file: 'packages/kit-ui/tests/ui/sidenav-markup.test.tsx',
+        why: "a snapshot of the shell's markup, which must hold under the copy's own brand",
+      },
     ],
   },
   plugins: {
