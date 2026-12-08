@@ -3,8 +3,8 @@
  * item instead of `finish`'s gate finding them one run at a time (the dress rehearsal's `finish`
  * ran the gate five times, each failure a kit test the loop had not run).
  *
- * A 1.0 app's gate runs its own tests and its conformance tests; a package's own tests run only
- * when asked (`TEST_KIT_PACKAGES`, the gate tiers, `packages/kit-tools/src/gate/test-tiers.mjs`).
+ * A 1.0 app's gate runs its own tests and its conformance tests; a package's own tests run once
+ * the app edits it or asks (`TEST_KIT_PACKAGES`, the gate tiers, `packages/kit-tools/src/gate/test-tiers.mjs`).
  * An item can break them in four ways, and each selects from data that already exists rather than
  * a list of its own:
  *

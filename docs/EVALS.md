@@ -36,7 +36,7 @@ apps/evals/
   tests/          the app's own unit tests (datasets, the compare script) — in the gate
 packages/kit-evals/                   the eval kit: targets (chat, agent, skill), judges, the
                                       judge harness, datasets, scoring — import from '@rocketflare/kit-evals'
-  tests/evals/    its unit tests — in the gate, run by apps/evals (in an app, with `TEST_KIT_PACKAGES=kit-evals`)
+  tests/evals/    its unit tests — in the gate, run by apps/evals (in an app, once it edits kit-evals or with `TEST_KIT_PACKAGES=kit-evals`)
 ```
 
 It is its own workspace package because vitest-evals needs vitest 4 while `apps/web` is on vitest 5.

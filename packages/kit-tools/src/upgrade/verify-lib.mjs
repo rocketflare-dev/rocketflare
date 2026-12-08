@@ -420,8 +420,8 @@ function markHeld(packages, heldRecord, notes) {
  * Check 2. A package's run-time dependencies (a plugin package's from its own manifest: its
  * `dependencies`, optional and peer ones, as the manifest's `dependencies` records them) are
  * compared with the release's versions: they are what its code runs on in this app. Its
- * `devDependencies` (test runner, compiler, types) are not, since a package's tests do not run
- * here unless asked. A name in pnpm's own `overrides` passes at whatever pnpm resolves. A
+ * `devDependencies` (test runner, compiler, types) are not, since a package's tests run here
+ * only once the app edits it or asks. A name in pnpm's own `overrides` passes at whatever pnpm resolves. A
  * difference is drift, a line in the report, never a failure.
  */
 function checkDependencies(root, shippedOf, packages) {
