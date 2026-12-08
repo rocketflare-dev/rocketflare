@@ -3,6 +3,8 @@ import type { Io } from './common.mjs'
 import type { Item, ReplantState } from './state.mjs'
 
 export const USAGE: string
+/** The item the plugins step opens while the carried packages are not installed. */
+export const INSTALL_ITEM: "plugins:install"
 export function parsePluginArgs(argv: readonly string[]):
   | { error: string }
   | {

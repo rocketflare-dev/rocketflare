@@ -686,6 +686,16 @@ describe('replant plugins', () => {
       expect(before.out).toContain('The checks did not run')
       expect(before.out).toContain('@rocketflare/kit-sdk (packages/plugin-notes)')
       expect(before.out).not.toContain('plugin check: passes')
+      // The install is an item of its own (#375): pnpm install, the lock committed, --check.
+      const install = state().items.find((i: { id: string }) => i.id === 'plugins:install')
+      expect(install).toMatchObject({
+        kind: 'carry-leftover',
+        state: 'todo',
+        paths: ['pnpm-lock.yaml'],
+      })
+      expect(install.source.description).toContain('`pnpm install`')
+      expect(install.source.description).toContain('--check')
+      expect(before.out).toContain('the item plugins:install')
       write(wt, 'packages/plugin-notes/node_modules/@rocketflare/kit-sdk/package.json', '{}\n')
       const after = replant(['plugins', wt, '--check', '--plugin-source', plugins.dir])
       expect(after.out).toContain('plugin check: passes')

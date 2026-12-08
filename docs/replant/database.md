@@ -23,8 +23,8 @@ has `replanted: { from, at, legacyRole }`:
    copy the result is 1.0's own additive changes (kit `0047`, `0048`) plus one statement:
    `ALTER TABLE "ai_usage" DROP CONSTRAINT "ai_usage_agent_run_id_agent_runs_id_fk"`. No policy
    statement, because step 1 moved the snapshots too.
-3. **Check.** `node scripts/replant/db-check.mjs apps/web/migrations/<n>_replant.sql
-   --remove-superseded`. It takes out the foreign-key drop (the `kit:agents` SQL supplement
+3. **Check.** `node scripts/replant.mjs db-check <worktree> apps/web/migrations/<n>_replant.sql
+   --remove-superseded` from the workbench (the worktree is optional when run inside it). It takes out the foreign-key drop (the `kit:agents` SQL supplement
    `ai-usage-agent-run-fk` recreates it in the same `db:migrate`) and lists what it took out. Then
    every statement must be additive: `CREATE` (not `OR REPLACE`), `ALTER TABLE … ADD`, a
    column's default or `NOT NULL`, `ENABLE`/`FORCE` row-level security, `ALTER TYPE … ADD VALUE`,

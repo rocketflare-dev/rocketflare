@@ -52,8 +52,8 @@ Run each without `--apply`, show the person the plan (the table, the counts), ap
 
 1. `check <app>`: every precondition. A refusal names its way out; fix nothing in the app
    yourself, tell the person. `check` and `plant` start from the app's `main`; when its work is
-   on another branch, give both `--main <branch>`. `inventory` takes no `--main`: it reads the
-   app checkout's HEAD, so that branch must be the one checked out.
+   on another branch, give `--main <branch>` to all three. `inventory` reads the same branch
+   through git, whatever the app checkout has out (its report notes when it did).
 2. `inventory <app> --plugin-source <clone>`: give one clone per plugin repository the app
    installed from (`pnpm plugin list` names them; a clone's `origin` must be the repository's
    URL). Without it the plugins' files are "not compared" and an edit the app made to a plugin is
@@ -81,8 +81,9 @@ Run each without `--apply`, show the person the plan (the table, the counts), ap
    (most of it rewritten, its behaviour the app's), carry it as the app's own with `--own <id>`;
    otherwise keep the default. Tell the person which and why; the choice is recorded per plugin.
    After its commits the step runs `plugin check`, Biome with the gate's flags and a
-   `db:generate` probe; when it asks for `pnpm install` first, run it in the worktree, commit
-   `pnpm-lock.yaml`, then `plugins <worktree> --check`. What fails becomes `plugin-*` items.
+   `db:generate` probe; when the packages are not installed yet, it opens the item
+   `plugins:install`: run `pnpm install` in the worktree, close the item (it commits
+   `pnpm-lock.yaml`), then `plugins <worktree> --check`. What fails becomes `plugin-*` items.
 
 ## The loop
 
@@ -97,7 +98,7 @@ done <worktree> --batch <decisions.json>    [{ "id", "note", "rung"?, "nothing"?
                                             "tests-failing"?, "also"?, "files"? }, …]
 
 next <worktree> [--id <id>] [--full]        one item, marked doing, with everything it needs
-done <worktree> <id> --note "<the intent, in one line>" [--rung <rung>] [--also <id>]…
+done <worktree> <id> --note "<the intent, in one line>" [--rung <rung>] [--also <id>]… [--files <path>]…
 ```
 
 **Closed by rule.** Before it prints anything, `next` closes what the item and the worktree
@@ -178,7 +179,8 @@ Close the item with `done <worktree> <id> --owner "<question>"` (nothing uncommi
 moves on. Ask when: an edit would reshape a whole package; a destructive statement in the generated
 migration needs a reason; two of the app's intents conflict; an edit's purpose cannot be read from
 its diff, its commit or its tests. One question, answerable with a choice. An item you cannot do
-now but needs no owner: `--deferred "<reason>"`.
+now but needs no owner: `--deferred "<reason>"`. Once answered, or once it can be done,
+`next --id <id>` takes it back (open again, so a single `done` or a batch closes it).
 
 ## Resume
 

@@ -64,8 +64,10 @@ package file, a role file, a scaffold route, a stylesheet): so the carry leftove
 stylesheet (the theme's, whose `done` runs the theme floors) wait after the database item and the
 plugin items, in a `next --all` section of their own (`carry-leftover, runs tests`).
 When a `done` test run still fails only because another open item's file does not load (a
-transform error, a module it could not load or resolve), `done` attributes the failure to that
-item and records it as `--tests-failing` would.
+transform error, a module or package it could not load or resolve from that file, vitest's one
+error printed under many test files), or because a unit whose files an open item holds throws at
+UI preload (`NavSourceError: the unit '<id>'`), `done` attributes the failure to that item and
+records it as `--tests-failing` would.
 
 Once every step has run, `next` reads the replanted tree once for code 1.0 reads the same but
 draws or counts differently, an item each (`behaviour-*`, among the plugin items): a `navBadges`
@@ -75,6 +77,22 @@ query root such as `agent-run` (1.0 refuses it with `NavSourceError` at assembly
 nav groups with an `action` or a `section`, which 1.0 draws differently (tell the person; the
 owner chose 1.0's look). An item whose text runs into a known 1.0 change shows it as
 "1.0 changed: …" (the email-domain fence's `email_domain_not_allowed` and `hd` claim).
+
+## 1.0 behaviour a 0.x test or unit runs into
+
+- 1.0's `SideNav` has no `data-section` and no `nav-badge-<key>` test ids (only a collapsed rail's
+  dot keeps one, `nav-badge-dot-<key>`): an app test of the nav reads the markup (the link's
+  label, its `aria-current`, the badge's text).
+- 1.0 has no nav-footer slot. An app that had footer cards renders them itself: a UI extension
+  the app names (`extensions.navFooter` on its units, read with `useUiExtensions`), drawn by its
+  own shell code.
+- `AgentCtx` has no `units` (a tool's context has). An agent that fires a unit extension
+  (`extensions(ctx, key)`) receives the units as a parameter from its caller.
+- `createConversationAs` resolves the chat model when the conversation is created, not at the
+  first message: a test scripts the fake model client before it creates the conversation.
+- After `db:migrate` on a server where `rocketflare_app` already existed, the old `<app>_app`
+  role stays beside it (`docs/RLS.md`, "After a replant"); `finish`'s hand-over names the
+  `DROP ROLE` a person may run once it is idle. Tooling never drops a role.
 
 ## Proving an item
 
@@ -135,7 +153,10 @@ Before `done`, run the acceptance `next` printed, narrowest first:
 `done` itself checks what is mechanical: something changed (or `--nothing`), the rung, Biome on
 the changed files (with the gate's flags, so a warning refuses it as it fails the gate), the kit
 tests above; `done --batch` checks each decision the same way, Biome
-and the kit tests once over the union. It
+and the kit tests once over the union. A test refusal prints each failed run on stdout (its
+failing files, its distinct errors, the output's tail) and the verdict alone, last, on stderr,
+naming `.upgrade/replant-<version>/done-tests.log`, the runs' whole output: read that file
+rather than re-running. It
 also regenerates the units' `apps/web/src/units/public-functions.json` at every close (and
 `finish` once more), so no item leaves it behind.
 
@@ -245,7 +266,9 @@ packages that import it again and opens a `plugin-check` item for each importer'
 `plugin check` no longer reports its files; a fix elsewhere goes in `"files"`. After a fix to an
 app-owned package, regenerate its manifest, `pnpm plugin export packages/plugin-<id>` (the command
 `plugin check` and `plugin export --check` name), and commit `plugin.json` and `release.json`
-with the fix (in `"files"` when the item's paths do not hold them). A changed signature in one
+with the fix (in `"files"` when the item's paths do not hold them). The same holds for any change
+to an app-owned package that adds a kit import, a test's included: its `uses` changes, so export
+before `done` (a `done` whose test run names `plugin export` says so). A changed signature in one
 app-owned package reaches the packages that import it. Working alone, run plain `pnpm plugin
 check` (every package) before closing. A sub-agent working one package (SKILL.md) leaves the
 importers alone, as its brief says: the main loop runs plain `pnpm plugin check` once the
@@ -277,11 +300,15 @@ An app-owned plugin package may depend on `@rocketflare/shared` (`"@rocketflare/
 "workspace:*"` in its `package.json`): the package-boundary lint bans only the app's aliases
 (`@/`, `@testkit/`) and relative paths out of the package, and `plugin check` reports no crossing
 for it. A published plugin never does: its contracts are its own `contracts` entry
-(`docs/plugin-api.md`). A helper several of the app's own plugins share stays in
-`packages/shared/src/`, or goes into the lowest plugin of their `requires` chain, exported
-through its `./public` entry.
+(`docs/plugin-api.md`). A helper several of the app's own plugins share goes in a folder of the
+app's own in `packages/shared/src/<name>/` (imported as `@rocketflare/shared/<name>/…`), or into
+the lowest plugin of their `requires` chain, exported through its `./public` entry. Never under
+`packages/shared/src/plugins/`, where 0.x kept them: that is the 0.x plugin trees' folder, and
+`done` refuses an import of `@rocketflare/shared/plugins/*`.
 `plugin-unresolved`: give the clone or `--own <id>`, and run `plugins --apply` again. When the
-plugins step asks for `pnpm install`, run it and commit `pnpm-lock.yaml`.
+carried packages are not installed, the plugins step opens the item `plugins:install`: run
+`pnpm install` in the worktree, close it (its commit holds `pnpm-lock.yaml`; `--nothing` when the
+lock did not change), then `plugins <worktree> --check`.
 
 **`main-*`**: a commit on the app's main since the branch point (`refresh <worktree> --apply`
 lists them; run it whenever the app's main moves). Read it in the worktree, which shares the

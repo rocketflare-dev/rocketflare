@@ -3,7 +3,7 @@
  * flag of `next`, because closing is the one step that commits, and it runs checks `next` never
  * needs; `next` stays a read (it only marks an item doing).
  *
- *   done <wt> <id> --note "<one line>" [--rung <rung>] [--also <id>]… [--nothing]
+ *   done <wt> <id> --note "<one line>" [--rung <rung>] [--also <id>]… [--files <path>]… [--nothing]
  *                  [--tests-failing "<reason>"]
  *       commit the worktree's changes as this item, after the checks below. The note is the
  *       item's intent in one line; it goes into the commit and the report.
@@ -36,7 +36,7 @@
  * Kit repository only.
  */
 import { spawnSync } from 'node:child_process'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { dependencyOf, holdsSpecifier, importRefs } from './auto-close.mjs'
 import { isLintTool } from './carry-config.mjs'
@@ -62,9 +62,9 @@ import {
   RUNGS,
   readInventory,
 } from './next-lib.mjs'
-import { writeState } from './state.mjs'
+import { stateDirOf, writeState } from './state.mjs'
 
-export const USAGE = `usage: node scripts/replant.mjs done <worktree> <id> --note "<one line>" [--rung <rung>] [--also <id>]… [--nothing] [--tests-failing "<reason>"]
+export const USAGE = `usage: node scripts/replant.mjs done <worktree> <id> --note "<one line>" [--rung <rung>] [--also <id>]… [--files <path>]… [--nothing] [--tests-failing "<reason>"]
        node scripts/replant.mjs done <worktree> <id> --deferred "<reason>"
        node scripts/replant.mjs done <worktree> <id> --owner "<question>"
        node scripts/replant.mjs done <worktree> --batch <decisions.json>
@@ -77,6 +77,8 @@ the kit tests the change touches. Never pushes.
                     edit
   --also <id>       an item settled by the same change: linked (as next listed), sharing a file
                     with this one (one import line), or one whose files the change touches
+  --files <path>    a file (or folder, as a batch decision's "files") outside the item's paths
+                    where its change landed; repeat for more
   --nothing         nothing was needed (with --note saying why); nothing may be uncommitted
   --tests-failing "<…>"  close it although the kit tests it brings into the gate fail: why
                     (the open item whose change they wait on); the commit and the report say so
@@ -342,7 +344,39 @@ export function unloadableFiles(wt, out) {
   ))
     add(m[1])
   for (const m of out.matchAll(/Failed to resolve import "[^"]+" from "([^"]+)"/g)) add(m[1])
+  // Node's own resolver: a module or package a file imports is not there (a plugin package's
+  // dependency not installed, a path that moved).
+  for (const m of out.matchAll(
+    /Cannot find (?:module|package) '[^']+' imported from '?([^'\s]+)'?/g
+  ))
+    add(m[1])
   return [...files].sort()
+}
+
+/**
+ * The folders of the units a run's output names in an error thrown while the app's UI assembly
+ * is built (`NavSourceError: the unit '<id>': …`, kit-ui's check of each unit's nav sources at
+ * preload): the unit's domain folder and its plugin package, worktree-relative.
+ */
+export function unitFoldersNamed(out) {
+  const folders = new Set()
+  for (const m of String(out ?? '').matchAll(/NavSourceError: the unit '([a-z0-9-]+)'/g)) {
+    folders.add(`apps/web/src/${m[1]}/`)
+    folders.add(`packages/plugin-${m[1]}/`)
+  }
+  return [...folders]
+}
+
+/** Which open item, outside `closing`, has a path inside `folder`. Null when none does. */
+function itemInside(items, folder, closing = new Set()) {
+  return (
+    items.find(
+      i =>
+        (i.state === 'todo' || i.state === 'doing') &&
+        !closing.has(i.id) &&
+        [...ownPaths(i)].some(p => p.startsWith(folder) || pathCovers(p, folder))
+    ) ?? null
+  )
 }
 
 /**
@@ -373,7 +407,15 @@ export function failureBlocks(out) {
     if (m) blocks.push({ file: m[1], test: /^\s*>/.test(m[2]), text: [line] })
     else if (blocks.length) blocks.at(-1).text.push(line)
   }
-  return blocks.map(b => ({ ...b, text: b.text.join('\n') }))
+  // Vitest prints one error under every file it failed alike (a module that does not load fails
+  // each test file that reaches it): a FAIL line with no text of its own shares the next one's.
+  const merged = blocks.map(b => ({ ...b, text: b.text.join('\n') }))
+  for (let i = merged.length - 2; i >= 0; i--) {
+    const own = merged[i].text.split('\n').slice(1).join('\n').trim()
+    if (!own && !merged[i].test)
+      merged[i].text = `${merged[i].text.split('\n')[0]}\n${merged[i + 1].text}`
+  }
+  return merged
 }
 
 /**
@@ -383,17 +425,22 @@ export function failureBlocks(out) {
  * failed to load is only when its own error names a file another open item holds.
  */
 export function loadFailureReason(wt, items, run, closing) {
-  const heldBy = text =>
-    unloadableFiles(wt, text).flatMap(f => {
+  const heldBy = text => [
+    ...unloadableFiles(wt, text).flatMap(f => {
       const holder = itemHolding(items, f, closing)
       return holder ? [`${holder.id} (${f})`] : []
-    })
+    }),
+    ...unitFoldersNamed(text).flatMap(f => {
+      const holder = itemInside(items, f, closing)
+      return holder ? [`${holder.id} (${f})`] : []
+    }),
+  ]
   const blocks = failureBlocks(run.out)
   if (blocks.some(b => b.test)) return null
   if (blocks.some(b => heldBy(b.text).length === 0)) return null
   const held = [...new Set(heldBy(run.out))]
   if (held.length === 0) return null
-  return `${held.join(', ')}: its file does not load (a transform or module error), so the tests that reach it fail until it is settled; finish's gate runs them again`
+  return `${held.join(', ')}: its file does not load (a transform or module error) or its unit's UI assembly throws at preload, so the tests that reach it fail until it is settled; finish's gate runs them again`
 }
 
 /** The changed paths that are no longer in the worktree: deleted by the change. */
@@ -583,26 +630,73 @@ export function failingTestFiles(out) {
   return [...files].sort()
 }
 
-/** A failed run for the message: every failing test file, then the output's tail. */
-const failedRunText = r => {
+/** The distinct error lines of a run's output (`Error: …`, `AssertionError: …`), at most `max`. */
+export function errorLines(out, max = 10) {
+  const seen = new Set()
+  for (const line of String(out ?? '').split('\n')) {
+    const m = /^\s*((?:[A-Z]\w*)?Error(?:\s*\[[^\]]*\])?: .*)$/.exec(line)
+    if (m) seen.add(m[1].length > 300 ? `${m[1].slice(0, 299)}…` : m[1])
+  }
+  return [...seen].slice(0, max)
+}
+
+/**
+ * A failed run for the message: its failing test files (the first 20), the distinct errors, then
+ * the output's tail. A module that does not load fails every file that reaches it, and vitest
+ * prints its error once, above the list: the errors line keeps it in view of a `| tail`.
+ */
+export const failedRunText = r => {
   const files = failingTestFiles(r.out)
+  const errors = errorLines(r.out)
   return [
     `${r.label}:`,
-    ...(files.length ? [`failing test files (${files.length}):`, ...files.map(f => `  ${f}`)] : []),
+    ...(files.length
+      ? [
+          `failing test files (${files.length}):`,
+          ...files.slice(0, 20).map(f => `  ${f}`),
+          ...(files.length > 20 ? [`  … and ${files.length - 20} more`] : []),
+        ]
+      : []),
+    ...(errors.length ? [`errors (${errors.length}):`, ...errors.map(e => `  ${e}`)] : []),
+    // A plugin package's manifest lists the kit members its code imports (`uses`): a change that
+    // adds one (a test's import too) leaves it behind until the package is exported again.
+    ...(/pnpm plugin export\b/.test(r.out)
+      ? [
+          "the run names `pnpm plugin export`: a kit import this change added (a test's too) is not in that package's plugin.json `uses` yet. Run the command it names in the worktree and put plugin.json (and release.json when it changed) in this change (a decision's \"files\" when the item's paths do not hold them).",
+        ]
+      : []),
+    'the output, last 40 lines:',
     r.out.split('\n').slice(-40).join('\n'),
   ].join('\n')
 }
 
+/**
+ * The whole output of the failed runs, written beside the state (`done-tests.log`, git-ignored
+ * with it): its path, which the refusal names last.
+ */
+function writeTestLog(state, wt, failed) {
+  const file = path.join(stateDirOf(wt, state.release.version), 'done-tests.log')
+  mkdirSync(path.dirname(file), { recursive: true })
+  writeFileSync(file, failed.map(r => `${r.label}\n\n${r.out}\n`).join('\n'))
+  return file
+}
+
 export async function main(argv, io = consoleIo()) {
   const parsed = parseArgs(argv, {
-    values: ['note', 'rung', 'deferred', 'owner', 'also', 'tests-failing', 'batch'],
+    values: ['note', 'rung', 'deferred', 'owner', 'also', 'files', 'tests-failing', 'batch'],
     flags: ['nothing'],
   })
-  // `--also` repeats: parseArgs keeps the last, so collect them here.
+  // `--also` and `--files` repeat: parseArgs keeps the last, so collect them here.
   const also = []
+  const files = []
   for (let i = 0; i < argv.length; i++) {
-    if (argv[i] === '--also' && argv[i + 1]) also.push(argv[++i])
-    else if (argv[i].startsWith('--also=')) also.push(argv[i].slice(7))
+    for (const [flag, list] of [
+      ['--also', also],
+      ['--files', files],
+    ]) {
+      if (argv[i] === flag && argv[i + 1]) list.push(argv[++i])
+      else if (argv[i].startsWith(`${flag}=`)) list.push(argv[i].slice(flag.length + 1))
+    }
   }
   if (parsed.error) {
     io.warn(`replant done: ${parsed.error}\n\n${USAGE}`)
@@ -616,7 +710,13 @@ export async function main(argv, io = consoleIo()) {
     const others = ['note', 'rung', 'deferred', 'owner', 'tests-failing'].filter(
       k => parsed.values[k] !== undefined
     )
-    if (parsed.positional.length !== 1 || others.length || also.length || parsed.flags.nothing) {
+    if (
+      parsed.positional.length !== 1 ||
+      others.length ||
+      also.length ||
+      files.length ||
+      parsed.flags.nothing
+    ) {
       io.warn(
         `replant done: --batch takes the worktree and the decisions file only (each decision holds its own note, rung, nothing, tests-failing, also, files)\n\n${USAGE}`
       )
@@ -739,6 +839,7 @@ export async function main(argv, io = consoleIo()) {
     changed: changed.length || parsed.flags.nothing ? changed : ignoredPlaced,
     nothing: Boolean(parsed.flags.nothing),
     rung,
+    files: files.map(f => f.replace(/^\.\//, '')),
     deleted: deletedOf(wt, changed),
     kitTestCopy: kitTestCopies(state.items, readInventory(state).report),
   })
@@ -788,9 +889,11 @@ export async function main(argv, io = consoleIo()) {
     }
   }
   if (tests.failed.length && testsFailing === undefined) {
+    // The details on stdout with the run's report, the verdict alone and last on stderr: either
+    // stream through a pipe reads on its own (#375).
+    io.log(...tests.failed.map(failedRunText))
     io.warn(
-      `replant done: ${id}: kit tests this change brings into the gate fail. Carry each failure's intent (into this package's edit, a waiver the suite allows, the regenerated roles table), or, when a failure waits on another open item's change, close with --tests-failing "<that item and why>". The api suites need the shared test database up (any earlier full \`pnpm test\` starts or reuses it).`,
-      ...tests.failed.map(failedRunText)
+      `replant done: ${id}: refused, nothing committed: kit tests this change brings into the gate fail (above). Carry each failure's intent (into this package's edit, a waiver the suite allows, the regenerated roles table), or, when a failure waits on another open item's change, close with --tests-failing "<that item and why>". The api suites need the shared test database up (any earlier full \`pnpm test\` starts or reuses it). The whole output: ${writeTestLog(state, wt, tests.failed)}`
     )
     return EXIT.refused
   }
@@ -1151,9 +1254,9 @@ export async function doneBatch(wtArg, file, io) {
       return blamed.map(d => (d.testsFailing ? d : { ...d, testsFailing: reason }))
     })
     if (covered.refused.length) {
+      io.log(...tests.failed.map(failedRunText))
       io.warn(
-        `replant done: the batch is refused, nothing committed: kit tests it brings into the gate fail, from the changes of ${covered.refused.map(d => d.id).join(', ')}. Carry each failure's intent, or, when it waits on another open item's change, give one decision of those it is attributed to "tests-failing": "<that item and why>" (it covers the others).`,
-        ...tests.failed.map(failedRunText)
+        `replant done: the batch is refused, nothing committed: kit tests it brings into the gate fail (above), from the changes of ${covered.refused.map(d => d.id).join(', ')}. Carry each failure's intent, or, when it waits on another open item's change, give one decision of those it is attributed to "tests-failing": "<that item and why>" (it covers the others). The whole output: ${writeTestLog(state, wt, tests.failed)}`
       )
       return EXIT.refused
     }

@@ -62,7 +62,8 @@ the rollback brought back a working 0.51.4.
 1. **Check** (`check <app>`): the app is on 0.51.0 or later, clean, its provenance whole. Each
    refusal says how to fix it. Writes nothing.
 2. **Inventory** (`inventory <app>`): the table of classes and the item estimate. Writes only in
-   the workbench.
+   the workbench. Like `check` and `plant`, it reads the app's `main` (`--main <branch>` for
+   another), whatever branch the app checkout has out.
 3. **Plant** (`plant <app> --apply --install`): the branch, the worktree, the 1.0 tree renamed to
    the app's names and installed. `pnpm kit:verify` lists no edited file at this point.
 4. **Carry** (`carry <worktree> --apply`): the mechanical carries, a commit each (a carry with

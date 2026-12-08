@@ -21,6 +21,8 @@ export function handOverSteps(args: {
   copyRoot: string | null
   branch: string
   main: string
+  /** The app's 0.x role: the hand-over names the `DROP ROLE` a person may run once it is idle. */
+  legacyRole?: string
 }): string[]
 export function renderReport(args: {
   state: ReplantState

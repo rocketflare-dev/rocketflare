@@ -74,7 +74,8 @@ export function packageInstallGaps(wt: string, ids: readonly string[]): string[]
 /** What a `plugin-convert-left` item can be pointed at: public-form candidates, a self-path hint. */
 export function convertLeftHelp(
   left: { kind?: string; file?: string; to?: string | null; specifier?: string } | null | undefined,
-  text: string | null
+  text: string | null,
+  options?: { homeOf?: (p: string) => string | null }
 ): { candidates: string[]; forms: string[]; hint: string | null }
 /** A package's typecheck output as its errors by worktree path. */
 export function typecheckErrorsByFile(output: string, packageDir: string): Map<string, string[]>

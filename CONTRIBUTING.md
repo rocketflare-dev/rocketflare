@@ -874,7 +874,7 @@ with the app's own work carried across (`docs/plans/hybrid-kit-1-0-phase-b4.md`)
 the inventory, run from a kit checkout against the copy's path:
 
 ```bash
-node scripts/replant.mjs inventory <copy> [--json] [--pin <ref>] [--to <ref>] [--out <dir>] [--plugin-source <dir>]
+node scripts/replant.mjs inventory <copy> [--main <branch>] [--json] [--pin <ref>] [--to <ref>] [--out <dir>] [--plugin-source <dir>]
 ```
 
 It sorts every tracked file of the copy, and every kit file at its pin that the copy deleted, into
@@ -888,7 +888,9 @@ pin) has put it into the copy's names, and both sides have been through this che
 an untouched file compares equal despite the rename.
 
 It is read-only on the copy: it reads through git (`ls-tree`, `cat-file`, `status` without
-optional locks) and checks nothing out. The pin is the copy's provenance file's `kit.commit`, else
+optional locks) and checks nothing out. It reads the copy's `main` (`--main`), as `check` and
+`plant` do: with another branch checked out, that branch's tip is read through git and the report
+says so. The pin is the copy's provenance file's `kit.commit`, else
 its `kit.version`; 1.0 is `--to`, by default this checkout's HEAD. The report (`inventory.md`,
 `inventory.json`, a `diffs/` folder) goes to `--out`, by default `.upgrade/replant/<slug>/` here,
 which git ignores; a path inside the copy, or a tracked one here, is refused. Its tests build a
