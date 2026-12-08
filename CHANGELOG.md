@@ -7,6 +7,11 @@ copy of the kit forward without recreating anything its owner deleted.
 If you are running a copy: `pnpm kit:upgrade` tells you which of these you are missing. The 0.x
 notes are on the [`0.52` branch](https://github.com/rocketflare-dev/rocketflare/tree/0.52/docs/upgrades).
 
+## 1.1.0 — 2026-12-08
+
+A side-nav item may now carry children: nested ones open in place under it, drill ones swap the whole panel for a level of their own, and a data `rows` source may drill into a panel per record. The kit's guidance names the root deploy scripts as `pnpm run deploy[:staging]`, never a bare `pnpm deploy`, which runs pnpm's own command and deploys nothing. The replant tooling closes the gaps a real 0.51.4 replant reported, and `plugin check` stops warning on an app-owned plugin package's `@rocketflare/shared` imports. `GET /api/admin/tenants` answers in single-tenant mode with the one organisation, so the admin console's Organisation page opens it instead of showing "No organisations match".
+[Porting note](docs/upgrades/1.1.0.md).
+
 ## 1.0.1 — 2026-12-07
 
 The kit's `.gitignore` re-includes `.claude/`, and five git-fixture test files no longer read the developer's global git config, so a global gitignore that excludes `.claude` neither hides new files there nor fails those tests.
