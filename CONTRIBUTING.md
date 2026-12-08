@@ -914,8 +914,8 @@ several export it, the one 0.x's app-facing plugin barrels re-export),
 kit-internal, private, renamed (a ledger deprecation with the same hash), or gone (with the
 replacement where one is known).
 
-Then, for each own code file (read from the copy at `--from`, by default the branch the replant
-cut from), it rewrites every import: a moved module to its entry, a split module to one import per
+Then, for each own code file (read from the copy at `--from`, by default the commit the replant
+branched from, as its state records it), it rewrites every import: a moved module to its entry, a split module to one import per
 entry, a renamed name at the import and every use (refused where a binding shadows it), relative
 imports into kit files, `export *`, namespace and type-only imports, dynamic `import()`, `vi.mock`
 and `require`. It gives back the kit's own names the rename turned into the app's (the package
@@ -923,7 +923,7 @@ scope, the fixed names, the `rocketflare.` namespace), moves a file out of a fol
 `apps/web/src/<slug>/`, and formats what it wrote with the app's Biome. What it cannot settle is an
 item with a stable id (`internal`, `private`, `gone`, `app-added-to-kit-module`, `ambiguous-split`,
 `mock-of-sealed` naming the test-kit helper to use, `unsafe-rename`, …), listed in the plan and in
-`.upgrade/replant-1.0.0/rewrite.json` in the worktree. It prints a plan; `--apply` writes. A second
+`.upgrade/replant-<version>/rewrite.json` in the worktree, beside the state. It prints a plan; `--apply` writes. A second
 run changes nothing, and a carried file edited since the last run is reported `edited` and left
 alone. Its tests: `apps/web/tests/kit-only/replant-rewrite.test.ts`, on the git fixtures in
 `apps/web/tests/kit-only/fixtures/replant-fixture.ts` that the inventory's tests share.
