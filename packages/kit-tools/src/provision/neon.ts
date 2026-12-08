@@ -289,12 +289,13 @@ export class NeonClient {
  * `toDirectNeonHost` — Hyperdrive and DDL must both use the direct host (docs/DEPLOY.md).
  */
 /**
- * A Neon region id (`aws-eu-west-2`) as the `<provider>:<region>` a Worker's `[placement] region`
- * takes, or nothing for a provider Cloudflare's placement does not name.
+ * A Neon AWS region id (`aws-eu-west-2`) as the `aws:<region>` a Worker's `[placement] region`
+ * takes. Nothing for another provider: Neon abbreviates some Azure regions (`azure-gwc`), so its
+ * id is not the cloud's own region name there.
  */
 export function placementRegionOf(neonRegionId: string): string | undefined {
-  const match = /^(aws|gcp|azure)-([a-z0-9-]+)$/.exec(neonRegionId)
-  return match ? `${match[1]}:${match[2]}` : undefined
+  const match = /^aws-([a-z]+(?:-[a-z]+)+-\d+)$/.exec(neonRegionId)
+  return match ? `aws:${match[1]}` : undefined
 }
 
 export function pickEndpoint(endpoints: NeonEndpoint[]): { id: string; host: string } {

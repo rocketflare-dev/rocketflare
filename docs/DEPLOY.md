@@ -56,11 +56,12 @@ moved): the custom-domain `routes` and the Resend DNS records are created in it 
 preflight` proves it exists — without one, both hosts are `workers.dev` and email is skipped.
 Placement runs the Worker near the database rather than near the user, which is what makes
 sequential queries cheap. A fresh copy's tomls say `[placement] mode = "smart"`, and the `neon`
-phase of `pnpm provision` replaces it in both with `region = "<provider>:<region>"`, the Neon
-project's region (`aws-eu-west-2` → `aws:eu-west-2`). A hint places the first request; Smart
+phase of `pnpm provision` replaces it in both with `region = "aws:<region>"`, the Neon project's
+region (`aws-eu-west-2` → `aws:eu-west-2`), for a project on AWS. A hint places the first request; Smart
 Placement needs steady traffic from several locations and may never decide: a probe Worker sent
 about 150 requests from five continents and was still unplaced 50 minutes later. With a database
-that is not Neon's, or in a region the phase cannot name, write the hint by hand in both tomls
+that is not Neon's, or a Neon project on Azure (the phase warns and writes nothing: Neon's Azure
+ids are not Azure's region names), write the hint by hand in both tomls
 (`aws`, `gcp` or `azure`; `mode` and `region` exclude each other). Check a deployment by the
 `cf-placement` response header: `remote-<colo>` is placed, `local-<colo>` is not (or is already
 nearest). An unplaced request pays the user's distance to the database on every query. A hint is

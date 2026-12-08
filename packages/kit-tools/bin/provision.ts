@@ -985,7 +985,7 @@ function applyPlacementRegion(neonRegionId: string): void {
   const region = placementRegionOf(neonRegionId)
   if (!region) {
     warn(
-      `placement: Neon region ${neonRegionId} has no Cloudflare placement region; [placement] is left as it is (docs/DEPLOY.md § Topology)`
+      `placement: Neon region ${neonRegionId} is not an AWS one, so its placement region is not known; [placement] is left as it is — write the hint by hand in both tomls (docs/DEPLOY.md § Topology)`
     )
     return
   }
