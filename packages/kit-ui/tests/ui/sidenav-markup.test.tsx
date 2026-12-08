@@ -1,6 +1,7 @@
 /**
  * A nav with no children renders exactly the markup it rendered before items could have any:
- * the file was written by the SideNav of the release before nested and drill children.
+ * the file was written by the SideNav of the release before nested and drill children. It renders
+ * a fixture brand of its own, so the markup is the same in every app whatever its brand.
  */
 import { CubeIcon, FolderIcon, HomeIcon, PlusIcon } from '@heroicons/react/24/outline'
 import {
@@ -8,11 +9,18 @@ import {
   makeUser,
   renderWithProviders,
   stubFetch,
+  testKitUi,
 } from '@rocketflare/kit-testkit/integration'
 import { screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import SideNav from '../../src/components/shell/SideNav'
+import type { KitBrand } from '../../src/kit-ui'
 import type { NavConfig } from '../../src/navigation/nav-config'
+
+const FixtureMark = ({ className }: { className?: string }) => (
+  <svg viewBox="0 0 10 10" className={className} aria-hidden="true" />
+)
+const BRAND: KitBrand = { name: 'Fixture Brand', Mark: FixtureMark }
 
 const flat: NavConfig = [
   { items: [{ to: '/', label: 'Home', icon: HomeIcon }] },
@@ -62,6 +70,7 @@ it('renders a nav without children as it always has', async () => {
   const { container } = renderWithProviders(<SideNav items={flat} />, {
     route: '/milestones/3',
     session: makeSession({ user: makeUser({ isGlobalAdmin: true }) }),
+    kitUi: testKitUi({ brand: BRAND }),
   })
   await waitFor(() => expect(screen.getByText('v1.2.3')).toBeInTheDocument())
   await waitFor(() => expect(screen.getByText('Apollo')).toBeInTheDocument())

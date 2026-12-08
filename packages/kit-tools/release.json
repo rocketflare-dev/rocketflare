@@ -1660,7 +1660,7 @@
     "kit-ui": {
       "name": "@rocketflare/kit-ui",
       "version": "1.1.0",
-      "digest": "a20333e4d7538b25395b97ebee0e7038dd8e29784081e5d0d1acf0a7a2f3ffa1",
+      "digest": "98ee8033db5e4c3c83671d1e06d5cdc22d59a970345e91e9acf79fb51a9e8b2f",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@heroicons/react": "2.2.0",
@@ -1883,7 +1883,7 @@
         "tests/ui/domain-guard.test.tsx": "b76a8b4f485111fa215e44403f8d4349249e90ef062c5137aa612443e5cb80c2",
         "tests/ui/error-boundary.test.tsx": "9ea352a75c581bd974023c934ca81a7ecc616e4dba5952a03abc317f80330d1e",
         "tests/ui/feedback-thumbs.test.tsx": "81966fbf4dc17316be308d5c1b21944e847cc0c364e65e37ff6e07827dc788e0",
-        "tests/ui/fixtures/sidenav-flat.html": "6079dc980fd647cdd2d5ca2321313cc7f2c7ae6720f3a93d8cf00efdcca47674",
+        "tests/ui/fixtures/sidenav-flat.html": "7072627902b5303e7b1692d2efe4030317c5eb09d41ac9cdf016da2789d2bc3f",
         "tests/ui/guard-any-fallback.test.tsx": "77957a1de0e742c469e3c13e49b67a9143a868efae434262a54339cc7fd86bdf",
         "tests/ui/helpers/hook-pins.tsx": "1d9de332dbcb36a1b2f076ba4fa348ff731e503cd3744d4ac7bb7b84243524eb",
         "tests/ui/helpers/query-key-golden.ts": "c745dcfd071bc9da53ae3843920843df7213f729382f063077c3c4ee01b1d707",
@@ -1922,7 +1922,7 @@
         "tests/ui/safe-return-url.test.ts": "5cb79112bc794834a04b83b948cc7c4636567fc7fd2a0fe80bf873bf427ec459",
         "tests/ui/search-input.test.tsx": "e4953d49a7b704c82996cb437f833ea7bf37b51aec8e3a4f2a7a41d040f0e51f",
         "tests/ui/sidenav-children.test.tsx": "5bc9217006d65f7a5143d6c1802c568ceb7595fa08ee29be406189ef41e5031f",
-        "tests/ui/sidenav-markup.test.tsx": "a225148de0ba0660712161e5a7078f2337c04aaf8252ab645a079fd1d247ab85",
+        "tests/ui/sidenav-markup.test.tsx": "0cdfb7a4db47c0a490bb816d4daf86cab47c695b15fd6d6b029d0975c347e937",
         "tests/ui/sidenav.test.tsx": "02f37e8780032e16fca7423f5c2b91f9fc919772889f938ffc3fba27ebcf533d",
         "tests/ui/sse.test.ts": "e8ceb1c8d4e886c1ed2e9ed70b68f691c5c669c693d6e2f26f8bdbc19c470951",
         "tests/ui/theme-fallback.test.tsx": "e6c426bc607b58f1cd851f9ceb2d4342590934091a524394019bd7ccb42f4416",
