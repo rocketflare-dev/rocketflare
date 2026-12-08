@@ -1312,7 +1312,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "1.1.0",
-      "digest": "6be1647f542a2e101632e1924f225d0e8c9f021ca4cb486f64b232f6e03a91e2",
+      "digest": "76e940477d4864c545f28d74302559db8f5065e9e10523797a4cd39cb88def16",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1462,7 +1462,7 @@
         "src/provision/config.ts": "4cdb8507d95eb00bf096ec5bad4351e31124b02d905bbf8f6a7497fb611da77b",
         "src/provision/env-file.ts": "aa5ea2250cdab34677196fd1893a5c01310f6f20a4850aa394129889f55836de",
         "src/provision/internal/plugin-resources.ts": "f378a4b2bf6f816d7c1a2451811dc36cfc48644e66061377cb6d978d12e013a5",
-        "src/provision/neon.ts": "8c5f283bf5afb027dc11c4aec21bbde60ac34109eecb2c28676fd413c83b5d00",
+        "src/provision/neon.ts": "36a02d1056321fe9e72ccbfc651920adb72b8e0bd53151a24db9ea40dfe5585b",
         "src/provision/patch-toml.ts": "8ebe4ae23355075c33c5d1ceab4b3e0fda2bac984f6870b14099eb676a9e396b",
         "src/provision/r2-uploads.ts": "4ffac6a70f01acdbc3c7c51c8da62a6c27fc72d6b9bc86ec4422a2395dcc8a90",
         "src/provision/redact.ts": "0928fd2d5d65a6d62d02cc01680bebc26649f41ff3e3baef44ea85627ca9b203",

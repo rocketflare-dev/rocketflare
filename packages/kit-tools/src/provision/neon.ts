@@ -284,11 +284,6 @@ export class NeonClient {
 // ---- pure helpers (unit-tested) -------------------------------------------------------------
 
 /**
- * The read-write endpoint of a branch. Neon endpoints expose `host` only; the `-pooler` variant
- * is a naming convention on the same host, so the result is additionally normalised through
- * `toDirectNeonHost` — Hyperdrive and DDL must both use the direct host (docs/DEPLOY.md).
- */
-/**
  * A Neon AWS region id (`aws-eu-west-2`) as the `aws:<region>` a Worker's `[placement] region`
  * takes. Nothing for another provider: Neon abbreviates some Azure regions (`azure-gwc`), so its
  * id is not the cloud's own region name there.
@@ -298,6 +293,11 @@ export function placementRegionOf(neonRegionId: string): string | undefined {
   return match ? `aws:${match[1]}` : undefined
 }
 
+/**
+ * The read-write endpoint of a branch. Neon endpoints expose `host` only; the `-pooler` variant
+ * is a naming convention on the same host, so the result is additionally normalised through
+ * `toDirectNeonHost` — Hyperdrive and DDL must both use the direct host (docs/DEPLOY.md).
+ */
 export function pickEndpoint(endpoints: NeonEndpoint[]): { id: string; host: string } {
   const rw = endpoints.find(e => e.type === 'read_write') ?? endpoints[0]
   if (!rw) throw new ProvisionError('branch has no compute endpoint')
