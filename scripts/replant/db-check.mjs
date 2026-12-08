@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 /**
- * `node scripts/replant/db-check.mjs <migration.sql> [--remove-superseded]` (kit-only): the
+ * `node scripts/replant/db-check.mjs [<worktree>] <migration.sql> [--remove-superseded]` (kit-only): the
  * replant's destructive-SQL check over the migration `pnpm db:generate` wrote in the replant
- * worktree (`./destructive-sql.mjs` says what passes and why).
+ * worktree (`./destructive-sql.mjs` says what passes and why). Given the worktree first (as `next`
+ * prints it, run from the workbench), the migration's path is read inside it.
  *
  *   --remove-superseded   first take out the drops a 1.0 SQL supplement undoes (SUPERSEDED_DROPS),
  *                         rewriting the file, and list each one taken
@@ -36,13 +37,21 @@ export function explanationsFor(file) {
  * @param {string[]} argv
  */
 export function dbCheck(argv) {
-  const file = argv.find(a => !a.startsWith('--'))
+  const positional = argv.filter(a => !a.startsWith('--'))
   const remove = argv.includes('--remove-superseded')
   const unknown = argv.filter(a => a.startsWith('--') && a !== '--remove-superseded')
+  // `[<worktree>] <migration.sql>`: a worktree given first is where a relative path is read.
+  const [where, named] =
+    positional.length === 2 && !positional[0].endsWith('.sql')
+      ? positional
+      : [null, positional.length === 1 ? positional[0] : null]
+  const file = named && where && !path.isAbsolute(named) ? path.join(where, named) : named
   if (!file?.endsWith('.sql') || unknown.length > 0) {
     return {
       code: 2,
-      lines: ['usage: node scripts/replant/db-check.mjs <migration.sql> [--remove-superseded]'],
+      lines: [
+        'usage: node scripts/replant.mjs db-check [<worktree>] <migration.sql> [--remove-superseded]',
+      ],
     }
   }
   if (!existsSync(file)) return { code: 2, lines: [`✖ ${file} does not exist`] }

@@ -1358,15 +1358,32 @@ function installState(wt, plan) {
   return { ok: missing.length === 0, missing }
 }
 
+/** The item the plugins step opens while the carried packages are not installed. */
+export const INSTALL_ITEM = 'plugins:install'
+
 /** The checks after the commits, when the worktree is installed; what they found, said. */
 function checksAndSay(state, wt, plan, options, io) {
   const installed = installState(wt, plan)
   if (!installed.ok) {
+    const check = `node ${path.join(WORKBENCH, 'scripts/replant.mjs')} plugins ${wt} --check`
+    // The install is an item (#375): the loop serves it with the carry leftovers, and its close
+    // commits the lock, so the step is never made by hand outside the record.
+    mergeItems(state, [
+      {
+        id: INSTALL_ITEM,
+        kind: 'carry-leftover',
+        paths: ['pnpm-lock.yaml'],
+        source: {
+          description: `The carried plugin packages are not installed (${installed.missing.slice(0, 5).join(', ')}${installed.missing.length > 5 ? ', …' : ''}): run \`pnpm install\` in the worktree, close this item (it commits pnpm-lock.yaml; --nothing when the lock did not change), then run \`${check}\`, whose failures become plugin-* items.`,
+        },
+      },
+    ])
+    writeState(state)
     if (!options.json)
       io.log(
         '',
         `The checks did not run: the worktree is not installed with the plugins' dependencies (${installed.missing.slice(0, 5).join(', ')}${installed.missing.length > 5 ? ', …' : ''}).`,
-        `Run \`pnpm install\` in it, commit pnpm-lock.yaml, then \`node ${path.join(WORKBENCH, 'scripts/replant.mjs')} plugins ${wt} --check\`.`
+        `Run \`pnpm install\` in it, close the item ${INSTALL_ITEM} (it commits pnpm-lock.yaml), then \`${check}\`.`
       )
     return null
   }

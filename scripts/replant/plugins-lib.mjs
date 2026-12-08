@@ -441,11 +441,14 @@ const SELF_PATH = /\b(?:__dirname|__filename|import\.meta\.(?:dirname|filename|u
  * - A path built from the file's own place (`self-path`): the file was at `left.file` and is at
  *   `left.to`, so every `../` counts from the wrong folder. For each line of `text` (the file as it
  *   is now) that builds one from relative pieces, the target the old path resolved to and the
- *   relative path that names it from the new place.
+ *   relative path that names it from the new place. A target that moved too (a fixture of the
+ *   plugin, which went into the package with it) is followed through `homeOf` (old path → where it
+ *   is now, or null when it is nowhere); without it the target is taken as unmoved.
  * @param {{ kind?: string, file?: string, to?: string | null, specifier?: string }} left
  * @param {string | null} text
+ * @param {{ homeOf?: (p: string) => string | null }} [options]
  */
-export function convertLeftHelp(left, text) {
+export function convertLeftHelp(left, text, { homeOf = p => p } = {}) {
   const forms = left?.specifier ? publicFormsOfModule(left.specifier) : []
   const candidates = [...new Set(forms.flatMap(f => f.candidates))]
   let hint = null
@@ -461,9 +464,18 @@ export function convertLeftHelp(left, text) {
       const rel = pieces.join('/')
       const target = path.posix.normalize(path.posix.join(oldDir, rel))
       if (target.startsWith('..')) continue
-      let now = path.posix.relative(newDir, target)
+      const home = homeOf(target)
+      if (!home) {
+        found.push(
+          `'${rel}' named ${target} from ${oldDir}, which is not in the worktree any more: find where it went (\`git log --follow\` on it), then count from ${newDir}`
+        )
+        continue
+      }
+      let now = path.posix.relative(newDir, home)
       if (!now.startsWith('.')) now = `./${now}`
-      found.push(`'${rel}' named ${target} from ${oldDir}; from ${newDir} it is '${now}'`)
+      found.push(
+        `'${rel}' named ${target} from ${oldDir}${home === target ? '' : `, which is ${home} now`}; from ${newDir} it is '${now}'`
+      )
     }
     hint = [
       `the file moved from ${oldDir} (${depth(oldDir)} folder(s) deep) to ${newDir} (${depth(newDir)} deep): re-count \`../\` for the package's depth, so the path names the target the old path resolved to`,

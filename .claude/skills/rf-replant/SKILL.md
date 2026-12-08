@@ -81,8 +81,9 @@ Run each without `--apply`, show the person the plan (the table, the counts), ap
    (most of it rewritten, its behaviour the app's), carry it as the app's own with `--own <id>`;
    otherwise keep the default. Tell the person which and why; the choice is recorded per plugin.
    After its commits the step runs `plugin check`, Biome with the gate's flags and a
-   `db:generate` probe; when it asks for `pnpm install` first, run it in the worktree, commit
-   `pnpm-lock.yaml`, then `plugins <worktree> --check`. What fails becomes `plugin-*` items.
+   `db:generate` probe; when the packages are not installed yet, it opens the item
+   `plugins:install`: run `pnpm install` in the worktree, close the item (it commits
+   `pnpm-lock.yaml`), then `plugins <worktree> --check`. What fails becomes `plugin-*` items.
 
 ## The loop
 

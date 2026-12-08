@@ -263,3 +263,8 @@ export function renderTreeToPackage(
 export function exportCommand(root: string, dir: string): string
 /** The warning for imports a plugin's `uses` leaves out, naming `pnpm plugin export packages/plugin-<id>`. */
 export function undeclaredUsesLine(id: string, undeclared: readonly string[]): string
+/** The `uses` entries outside the kit's plugin entries; an app-owned package's `@rocketflare/shared` excused. */
+export function outsideKitEntries(
+  uses: Record<string, readonly string[]> | null | undefined,
+  options?: { appOwned?: boolean }
+): string[]

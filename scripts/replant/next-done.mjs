@@ -658,6 +658,13 @@ export const failedRunText = r => {
         ]
       : []),
     ...(errors.length ? [`errors (${errors.length}):`, ...errors.map(e => `  ${e}`)] : []),
+    // A plugin package's manifest lists the kit members its code imports (`uses`): a change that
+    // adds one (a test's import too) leaves it behind until the package is exported again.
+    ...(/pnpm plugin export\b/.test(r.out)
+      ? [
+          "the run names `pnpm plugin export`: a kit import this change added (a test's too) is not in that package's plugin.json `uses` yet. Run the command it names in the worktree and put plugin.json (and release.json when it changed) in this change (a decision's \"files\" when the item's paths do not hold them).",
+        ]
+      : []),
     'the output, last 40 lines:',
     r.out.split('\n').slice(-40).join('\n'),
   ].join('\n')

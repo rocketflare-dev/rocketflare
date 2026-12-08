@@ -102,6 +102,7 @@ import {
   installedPackage,
   isPackageSource,
   isPackageSurface,
+  outsideKitEntries,
   PACKAGE_PLUGIN_MANIFEST,
   packageBarrelKinds,
   packageBarrelView,
@@ -1730,14 +1731,6 @@ function syncSurfaceVersion(dir, pluginJson) {
  * modules (`@/…`), the app's private contracts (`@rocketflare/shared/…`) and the test kit's old
  * alias (`@testkit/…`), none of which a package can rely on in another app.
  */
-function outsideKitEntries(uses) {
-  return Object.keys(uses ?? {})
-    .filter(
-      e => e.startsWith('@/') || e.startsWith('@rocketflare/shared') || e.startsWith('@testkit/')
-    )
-    .sort()
-}
-
 /**
  * The `role-name` rule (`../src/plugins/plugin-shape.mjs`) over a plugin package's own code (its
  * `src/`, tests excluded) and the scaffold it laid into this app: a role compared or listed by
@@ -1854,7 +1847,12 @@ function checkPackagePlugin(s, anchor, add, host, { typecheck = true } = {}) {
       fix: 'the plugin moves to the replacement before the kit removes it',
     })
   }
-  for (const f of outsideKitEntries(actual.pj.uses)) {
+  // The app's own package may depend on the app's contracts package (`@rocketflare/shared`),
+  // where helpers its own plugins share live; a published one never does.
+  const appOwned =
+    s.appOwned === true ||
+    appOwnedTreeReason(s, { kitRepo: host.kitRepo, remotes: appRemotes() }) !== null
+  for (const f of outsideKitEntries(actual.pj.uses, { appOwned })) {
     add('warn', `${id}:api-outside:${f}`, {
       file: s.anchor,
       problem: `imports ${f}, which is not one of the kit's plugin entries`,

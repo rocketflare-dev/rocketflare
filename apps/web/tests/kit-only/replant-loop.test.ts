@@ -48,6 +48,7 @@ import {
   USAGE as DONE_USAGE,
   main as done,
   droppedImportItems,
+  failedRunText,
   failingTestFiles,
   groupSitesLeft,
   itemHolding,
@@ -1012,6 +1013,19 @@ describe('replant next and done: a plugin item that leaves a package that does n
     )
   })
 
+  it('says to export a plugin package again when a failed run names plugin export (#375)', () => {
+    const out = [
+      ' FAIL  |config| tests/config/plugins.test.ts > every plugin package declares its uses',
+      'crm imports 1 kit member(s) its plugin.json `uses` does not declare (kit-sdk/./db#allTables): they are compared by name; `pnpm plugin export packages/plugin-crm` declares them',
+    ].join('\n')
+    expect(failedRunText({ label: 'pnpm test', out })).toContain(
+      "the run names `pnpm plugin export`: a kit import this change added (a test's too) is not in that package's plugin.json `uses` yet"
+    )
+    expect(failedRunText({ label: 'pnpm test', out: ' FAIL  tests/a.test.ts > x' })).not.toContain(
+      'plugin export'
+    )
+  })
+
   it("attributes a NavSourceError at UI preload to the open item holding the unit's files (#375)", () => {
     const wt = '/work/app-replant'
     const nav = {
@@ -1156,6 +1170,30 @@ describe('replant next: the public form of a kit-internal name', () => {
     expect(help.hint).toContain(
       "'../../../../migrations/seed.sql' named apps/web/migrations/seed.sql from apps/web/src/plugins/notes/server; from packages/plugin-notes/src/server it is '../../../../apps/web/migrations/seed.sql'"
     )
+  })
+
+  it("follows a self-path's target into the package when it moved with the plugin (#375)", () => {
+    const left = {
+      kind: 'self-path',
+      file: 'apps/web/src/plugins/notes/tests/api/snap.test.ts',
+      to: 'packages/plugin-notes/tests/api/snap.test.ts',
+      specifier: 'import.meta.dirname',
+    }
+    const text = "const f = path.join(import.meta.dirname, '../../server/fixtures', 'a.json')\n"
+    const moved = convertLeftHelp(left, text, {
+      homeOf: (p: string) =>
+        p === 'apps/web/src/plugins/notes/server/fixtures/a.json'
+          ? 'packages/plugin-notes/src/server/fixtures/a.json'
+          : null,
+    })
+    expect(moved.hint).toContain(
+      "'../../server/fixtures/a.json' named apps/web/src/plugins/notes/server/fixtures/a.json from apps/web/src/plugins/notes/tests/api, which is packages/plugin-notes/src/server/fixtures/a.json now; from packages/plugin-notes/tests/api it is '../../src/server/fixtures/a.json'"
+    )
+    expect(moved.hint).not.toMatch(/it is '[^']*apps\/web\/src\/plugins/)
+    // A target found nowhere: said, never a path back into the 0.x tree.
+    const lost = convertLeftHelp(left, text, { homeOf: () => null })
+    expect(lost.hint).toContain('is not in the worktree any more')
+    expect(lost.hint).not.toMatch(/it is '[^']*apps\/web\/src\/plugins/)
   })
 
   it('points every entry at rows the 1.0 ledger has as public', () => {
@@ -1967,6 +2005,9 @@ describe('replant finish', () => {
     expect(report).toContain('- `edited-gone` (edit-gone): its job moved: later')
     expect(report).toContain('`pnpm gate`: not run (--no-gate)')
     expect(report).toContain('merge -s ours --no-edit main')
+    // The old role stays beside rocketflare_app where the role phase renamed nothing (#375).
+    expect(report).toContain('DROP ROLE acme_app;')
+    expect(r.out).toContain('DROP ROLE acme_app;')
     expect(report).toContain(`- \`${byHand}\` a fix the gate asked for`)
     expect(report).not.toContain(w.wt)
     expect(git(w.wt, 'log', '-1', '--format=%(trailers:key=Replant-Phase,valueonly)')).toBe(

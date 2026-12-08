@@ -90,7 +90,7 @@ export function databaseSteps({ workbench, legacyRole, version }) {
 }
 
 /** The hand-over commands: printed, never run. */
-export function handOverSteps({ workbench, wt, copyRoot, branch, main }) {
+export function handOverSteps({ workbench, wt, copyRoot, branch, main, legacyRole }) {
   return [
     '```sh',
     `# ${main}'s commits since the branch point, as items; work each (next, done) before going on:`,
@@ -102,6 +102,16 @@ export function handOverSteps({ workbench, wt, copyRoot, branch, main }) {
     '# the app checkout installs 1.0, and drops its pre-replant test database (its policies name the',
     '# old role; `pnpm test` names the database it uses, then DROP DATABASE it on the test server):',
     `cd ${copyRoot} && pnpm install`,
+    ...(legacyRole
+      ? [
+          `# where rocketflare_app already existed (a test or local server another replanted app's`,
+          `# database made it on), db:migrate renamed nothing and ${legacyRole} stays beside it. Once`,
+          '# it holds no policy and nothing connects as it, the migration owner on that server may',
+          '# drop it (docs/RLS.md, "After a replant"; tooling never drops a role):',
+          `#   DROP ROLE ${legacyRole};`,
+          `#   (refused for the privileges it still holds: DROP OWNED BY ${legacyRole}; in each database first)`,
+        ]
+      : []),
     '```',
     '',
     'Then the owner pushes, when they choose. Nothing here pushes.',
@@ -329,6 +339,7 @@ export function renderReport({
       copyRoot: '<app>',
       branch: state.branch,
       main: state.copy.main,
+      legacyRole,
     }),
     ''
   )
