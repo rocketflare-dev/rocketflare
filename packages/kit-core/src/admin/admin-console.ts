@@ -4,7 +4,7 @@
  * 403 `Global admin access required` as `globalAdminMiddleware`), so an app that remounts or
  * rewrites the admin routes without that middleware still cannot expose one. Then, in the order the
  * routes always made them: `requireMultiTenant` where one organisation makes the question
- * meaningless (the tenant list, the issuer-org link, deleting an organisation, a `new_org`
+ * meaningless (the issuer-org link, deleting an organisation, a `new_org`
  * approval, per-organisation flag overrides — 404 `tenancy_mode_single`), the feature key against
  * the registry (an unknown key is 404 `Not found: <key>`, never created), a raw path id's shape
  * (`requireUuid`, 404), and the refusals: blocking yourself (403), a rollout counted in
@@ -171,13 +171,12 @@ export async function decideAccessRequestAs(
 
 // ---- Tenants --------------------------------------------------------------------------------
 
-/** Every organisation (`GET /tenants`); 404 `tenancy_mode_single` with one. */
+/** Every organisation (`GET /tenants`); in single mode the one, which the console opens. */
 export async function listAdminTenantsAs(
   scope: AdminConsoleConfigScope,
   query: AdminTenantListQuery
 ): Promise<{ items: AdminTenantListItem[]; total: number }> {
   assertGlobalAdmin(scope.auth)
-  requireMultiTenant(scope.cfg)
   return listAdminTenants(scope.db, query, rolesOf({ ability: scope.auth.ability }))
 }
 

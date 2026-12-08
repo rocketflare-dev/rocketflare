@@ -295,6 +295,23 @@ describe('the destructive-SQL check', () => {
     )
   })
 
+  it('takes the worktree before the migration, as next prints it, the path read inside it (#375)', () => {
+    const wt = tempDir()
+    fs.mkdirSync(path.join(wt, 'apps/web/migrations'), { recursive: true })
+    fs.writeFileSync(
+      path.join(wt, 'apps/web/migrations/0046_replant.sql'),
+      'ALTER TABLE "a" ADD COLUMN "b" text;'
+    )
+    expect(dbCheck([wt, 'apps/web/migrations/0046_replant.sql'])).toEqual({
+      code: 0,
+      lines: ['✔ 0046_replant.sql: every statement is additive'],
+    })
+    expect(dbCheck([wt, 'apps/web/migrations/0047_none.sql']).code).toBe(2)
+    expect(dbCheck(['a.sql', 'b.sql']).lines[0]).toMatch(
+      /^usage: .*\[<worktree>\] <migration\.sql>/
+    )
+  })
+
   it('a file it cannot read as SQL is exit 2', () => {
     const file = path.join(tempDir(), '0046_x.sql')
     fs.writeFileSync(file, 'ALTER TABLE "a" ADD COLUMN "b" text DEFAULT \'x;')

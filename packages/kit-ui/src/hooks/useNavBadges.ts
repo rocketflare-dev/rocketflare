@@ -12,12 +12,16 @@
  * that invalidates its key's root, like every other query.
  *
  * Each entry is gated on its guard (the item's own guard for the kit's two), so a member never
- * fires a request for a count they would not be shown.
+ * fires a request for a count they would not be shown, and on the nav naming its key somewhere
+ * (`navBadgeKeys`: nested children and drill panels and templates included), so a count no item
+ * shows is never asked for.
  */
 import { useQueries } from '@tanstack/react-query'
 import { api } from '../api/api-client'
 import { useKitUi } from '../kit-ui'
 import { KNOWLEDGE_FACTS_GUARD } from '../navigation/feature-guards'
+import type { NavConfig } from '../navigation/nav-config'
+import { navBadgeKeys } from '../navigation/nav-tree'
 import { useAwaitingInterruptCount } from './useAgents'
 import { useMyReviewCount } from './useKnowledgeReviewCount'
 import type { NavGuard } from './useNavGuard'
@@ -59,16 +63,23 @@ function paginatedTotal(key: string, path: string) {
   }
 }
 
-export function useNavBadges(): NavBadges {
+/** The counts `nav` names (the assembly's nav by default: `SideNav` passes the one it renders). */
+export function useNavBadges(nav?: NavConfig): NavBadges {
   const canAccess = useNavGuard()
-  const sources = Object.entries(useKitUi().navBadges)
-  const awaiting = useAwaitingInterruptCount(canAccess(BADGE_GUARDS.agentsAwaiting))
-  const review = useMyReviewCount(canAccess(BADGE_GUARDS.knowledgeReview))
+  const kitUi = useKitUi()
+  const named = navBadgeKeys(nav ?? kitUi.nav)
+  const sources = Object.entries(kitUi.navBadges)
+  const awaiting = useAwaitingInterruptCount(
+    named.has('agentsAwaiting') && canAccess(BADGE_GUARDS.agentsAwaiting)
+  )
+  const review = useMyReviewCount(
+    named.has('knowledgeReview') && canAccess(BADGE_GUARDS.knowledgeReview)
+  )
   const declared = useQueries({
     queries: sources.map(([key, source]) => ({
       queryKey: [...source.queryKey],
       queryFn: () => api.get<unknown>(source.path),
-      enabled: canAccess(source.guard),
+      enabled: named.has(key) && canAccess(source.guard),
       select: source.count ?? paginatedTotal(key, source.path),
     })),
   })

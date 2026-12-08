@@ -237,9 +237,6 @@ describe('the tenancy mode', () => {
   const tenancySingle = { statusCode: 404, code: 'tenancy_mode_single' }
   it('refuses what only makes sense with several organisations', async () => {
     const rt = collectingRealtime().realtime
-    await expect(listAdminTenantsAs({ db, cfg: single, auth: admin }, page)).rejects.toMatchObject(
-      tenancySingle
-    )
     await expect(
       setTenantExternalOrgAs({ db, cfg: single, auth: admin }, tenant.id, null)
     ).rejects.toMatchObject(tenancySingle)
@@ -294,7 +291,13 @@ describe('the tenancy mode', () => {
     expect(await db.select().from(tenants).where(eq(tenants.id, tenant.id))).toHaveLength(1)
   })
 
-  it('still answers the tenant detail and a rejection in single mode', async () => {
+  it('still answers the tenant list, the tenant detail and a rejection in single mode', async () => {
+    // The list holds the one organisation; the admin console's Organisation page opens it from there.
+    const list = await listAdminTenantsAs(
+      { db, cfg: single, auth: admin },
+      { ...page, q: tenant.slug }
+    )
+    expect(list.items.map(t => t.id)).toEqual([tenant.id])
     await expect(
       getAdminTenantAs({ db, cfg: single, auth: admin }, tenant.id)
     ).resolves.toMatchObject({ id: tenant.id })

@@ -17,6 +17,7 @@ import {
   heldReleaseEntry,
   installedPackage,
   isPackageSource,
+  outsideKitEntries,
   packageFindings,
   planPackageAdd,
   planPackageRemove,
@@ -872,6 +873,23 @@ describe('plugin export and check (a package)', () => {
     const line = undeclaredUsesLine('orders', ['@rocketflare/kit-sdk/ai#toolCtx'])
     expect(line).toContain('`pnpm plugin export packages/plugin-orders`')
     expect(line).toContain('@rocketflare/kit-sdk/ai#toolCtx')
+  })
+
+  it("names the imports outside the kit's plugin entries, the app's shared package excused for its own plugin", () => {
+    const uses = {
+      '@/plugins/api': ['x'],
+      '@rocketflare/kit-sdk/ai': ['toolCtx'],
+      '@rocketflare/shared/helpers/dates': ['formatDay'],
+      '@testkit/db': ['seed'],
+    }
+    expect(outsideKitEntries(uses)).toEqual([
+      '@/plugins/api',
+      '@rocketflare/shared/helpers/dates',
+      '@testkit/db',
+    ])
+    // An app-owned package may depend on the app's own contracts package; never on its aliases.
+    expect(outsideKitEntries(uses, { appOwned: true })).toEqual(['@/plugins/api', '@testkit/db'])
+    expect(outsideKitEntries(undefined)).toEqual([])
   })
 
   it('tells a package source from a tree one', () => {

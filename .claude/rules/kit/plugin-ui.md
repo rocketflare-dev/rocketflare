@@ -32,14 +32,7 @@ kit's own UI conventions (`.claude/rules/kit/ui.md`) apply to a plugin's pages a
   `TabConfig`, `QuickLink`, `useNavGuard`, `featureGuard`) is the entry's kit module;
   `@rocketflare/kit-sdk/ui-kit` (`components/shared`, `showToast`, `SideNav` for a REAL-nav test…) is for a
   lazy PAGE.
-- **`nav` is a list of GROUPS** spliced by `composeNav` into the app's nav (`ui/nav.ts`, built from `KIT_NAV`): `before: '<label>'`
-  inserts before that core group, no `before` lands above "Organisation", an unknown label appends;
-  `filterNavConfig` applies the same guards. Entries may nest (`/<id>`, `/<id>/stock`): one item
-  is active at a time, the visible one with the longest matching path (`activeNavTarget`), so a
-  parent lights only on pages no deeper entry covers; `activeOn` / `notActiveOn` widen or narrow
-  an item's paths. A group may carry a `section` heading, an `action` (`to` or a window `event`)
-  and `rows` from data; an item a `badgeKey` with `badgeTone`, its count a `navBadges` source
-  (key and query-key root `<id>:…`, refused at `createKitUi` otherwise). `userMenu` adds account
+- **`nav`**: groups, children, guards and badges are `.claude/rules/kit/nav.md`. `userMenu` adds account
   menu links (after Notifications, before Settings). `notificationLinks` maps the unit's own
   notification types (`<id>.…`, refused otherwise) to an in-app path for the bell and
   `/notifications`. All data: no request code in the entry. `settingsTabs(ctx)` append after the kit's; a tab

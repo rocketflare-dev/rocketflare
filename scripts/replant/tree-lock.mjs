@@ -47,6 +47,7 @@ export function lockedWorktree(command, argv) {
     '--deferred',
     '--owner',
     '--also',
+    '--files',
     '--tests-failing',
     '--batch',
     '--kind',

@@ -1,13 +1,15 @@
 /**
  * The side nav as data: the item and group shapes, how a unit's groups are spliced into the app's
- * nav (`composeNav`), how a reader's guard filters it (`filterNavConfig`) and which item is active
- * (`activeNavTarget`). Pure, so each is unit-tested rather than reasoned about; `SideNav` renders
- * the result and re-exports the three shapes an app's pages name; the SDK's plugin entries
- * re-export the rest. The app's own nav is `ui/nav.ts`, built from the
- * kit's items (`KIT_NAV`, `./kit-nav`); the assembly (`./kit-ui`) composes it on every read.
+ * nav (`composeNav`), how a reader's guard filters it (`filterNavConfig`), which item is active
+ * (`activeNavTarget`); the drilled level a location opens and the walks over children are
+ * kit-ui's own (`./nav-tree`, private). Pure, so each is unit-tested rather than reasoned about; `SideNav` renders the result and re-exports the
+ * three shapes an app's pages name; the SDK's plugin entries re-export the rest. The app's own
+ * nav is `ui/nav.ts`, built from the kit's items (`KIT_NAV`, `./kit-nav`); the assembly
+ * (`./kit-ui`) composes it on every read.
  */
 import type { ComponentType } from 'react'
 import type { NavGuard } from '../hooks/useNavGuard'
+import { bestCandidate, type Candidate, isDrillItem, pathCovers } from './nav-tree'
 
 /** A nav group, placed relative to a named core group ("Organisation" by default). */
 export interface PluginNavGroup extends NavGroup {
@@ -22,8 +24,8 @@ export interface PluginNavGroup extends NavGroup {
  */
 export type NavBadgeTone = 'warning' | 'accent'
 
-export interface NavItem {
-  to: string
+/** What every nav item carries, whatever its children. */
+interface NavItemFields {
   label: string
   icon: ComponentType<{ className?: string }>
   /** Hidden unless `useNavGuard()` allows it. Same mechanism as `RequireGuard` on the route. */
@@ -34,7 +36,8 @@ export interface NavItem {
    * A live count resolved by `useNavBadges()`: one of the kit's keys (`agentsAwaiting`,
    * `knowledgeReview`), or a key a unit or the app declares a source for (`navBadges`, keyed
    * `<unit id>:<name>` for a unit). Declared here rather than fetched here so the nav stays plain
-   * data and `filterNavConfig` stays a pure function. A key with no source renders nothing.
+   * data and `filterNavConfig` stays a pure function. A key with no source renders nothing. It
+   * stays on the item that declares it: a parent never sums its children's.
    */
   badgeKey?: string
   badgeTone?: NavBadgeTone
@@ -50,6 +53,39 @@ export interface NavItem {
    */
   notActiveOn?: readonly string[]
 }
+
+/** An item without children: a link. */
+export interface NavLinkItem extends NavItemFields {
+  to: string
+  display?: never
+  children?: never
+}
+
+/**
+ * An item with a few sibling pages under it, rendered indented below it and expanded or
+ * collapsed in place by its chevron: open while the active page is among them, otherwise as the
+ * reader last left it this session. Without `to` the item only toggles; with one it is a page of
+ * its own, inside its subtree. Collapsed, it shows as active while a child is.
+ */
+export interface NavNestedItem extends NavItemFields {
+  to?: string
+  display?: 'nested'
+  children: NavLinkItem[]
+}
+
+/**
+ * An area with a nav of its own: choosing it swaps the whole panel for `children`, under a back
+ * control and the item's label as the title. The location decides the level shown
+ * (`./nav-tree`), so each of its pages must sit inside its subtree. Without `to` it opens its
+ * first child's page; a level with no static page is shown, not opened.
+ */
+export interface NavDrillItem extends NavItemFields {
+  to?: string
+  display: 'drill'
+  children: NavConfig
+}
+
+export type NavItem = NavLinkItem | NavNestedItem | NavDrillItem
 
 /** A group's primary action: a button above its items. A link, or a named event for the app. */
 export type NavGroupAction = {
@@ -95,21 +131,28 @@ export interface NavBadgeSource {
 export interface NavRow {
   to: string
   label: string
+  /** The record's id: required when the source drills, and what `:id` in its template becomes. */
+  id?: string
 }
 
 /**
- * Rows that come from data: one nav item per record, read from a unit's (or the app's) list
- * endpoint, rendered above the group's static items with the source's icon. The kit fetches
- * `path` with its API client under `queryKey`, never on a timer: a unit's `entity.changed` nudge
- * for the key's root refreshes it.
+ * The panel each row of a source drills into (`NavRowsSource.drill`), as a template: `:id` in its
+ * items' `to`, `activeOn` and `notActiveOn`, an action's `to`, and a rows source's `path`,
+ * `queryKey` and `more.to` becomes the row's id, except inside a deeper
+ * `rows.drill`, which its own rows fill. The location decides the level, matching `:id` against
+ * one path segment, so the template's targets must cover the row's pages, its `to` included
+ * (`/projects/:id`). Titled with the row's label once the rows have loaded, else with the
+ * source's `more.label`; nothing is fetched for the title.
  */
-export interface NavRowsSource {
+export interface NavRowsDrill {
+  children: NavConfig
+}
+
+interface NavRowsFields {
   /** The cache key; a unit's root is its own (`<unit id>:…`), so its nudge refreshes the rows. */
   queryKey: readonly [string, ...unknown[]]
   /** The GET the kit's API client makes (`/api/<id>/projects?pageSize=6`). */
   path: string
-  /** The records in the answer, as rows, in the order to show them. */
-  select: (body: unknown) => readonly NavRow[]
   icon: ComponentType<{ className?: string }>
   /** Hidden (and not fetched) unless it passes; the group shows while it passes, even with no items. */
   guard?: NavGuard
@@ -120,6 +163,26 @@ export interface NavRowsSource {
   /** Where "all of them" lives, shown when the rows were cut at `max`. */
   more?: { to: string; label: string }
 }
+
+/**
+ * Rows that come from data: one nav item per record, read from a unit's (or the app's) list
+ * endpoint, rendered above the group's static items with the source's icon. The kit fetches
+ * `path` with its API client under `queryKey`, never on a timer: a unit's `entity.changed` nudge
+ * for the key's root refreshes it. With `drill`, each row opens a panel of its own.
+ */
+export type NavRowsSource = NavRowsFields &
+  (
+    | {
+        /** The records in the answer, as rows, in the order to show them. */
+        select: (body: unknown) => readonly NavRow[]
+        drill?: never
+      }
+    | {
+        /** The records in the answer, as rows carrying their ids, in the order to show them. */
+        select: (body: unknown) => readonly (NavRow & { id: string })[]
+        drill: NavRowsDrill
+      }
+  )
 
 export interface NavGroup {
   label?: string
@@ -156,7 +219,8 @@ export const DEFAULT_NAV_ANCHOR = 'Organisation'
  * plugin whose pages have no way in. Several groups naming the same anchor keep their declared
  * order. An UNLABELLED group landing straight after another unlabelled group joins it rather than
  * opening a new block: a label is what earns a group its own heading and gap, so four plugins with
- * one page each read as one list, not four spaced-out islands. The core config is never mutated.
+ * one page each read as one list, not four spaced-out islands. The core config is never mutated,
+ * and a unit's items keep their children: a unit adds groups, never children to another's item.
  */
 export function composeNav(core: NavConfig, plugins: readonly PluginNavGroup[] = []): NavConfig {
   const out: NavConfig = [...core]
@@ -175,29 +239,34 @@ export function composeNav(core: NavConfig, plugins: readonly PluginNavGroup[] =
   return out
 }
 
+type CanAccess = (guard: NavGuard | undefined) => boolean
+
 /**
  * Apply `canAccess` to every item, a group's action and its rows source, and drop groups that end
  * up with neither items nor rows. A group's action never keeps a group on its own: with every
  * item hidden, the action goes with it. A section heading whose group is hidden moves to the next
  * unlabelled group of its run still standing, so hiding a group never hides the heading over the
- * rest; it never lands on a labelled group, which has its own heading. Pure — unit-testable.
+ * rest; it never lands on a labelled group, which has its own heading. Children and drill
+ * templates are filtered the same way: a parent whose children all go and which has no `to` goes
+ * with them, one with a `to` stays as a plain link, and a rows source whose template empties
+ * stops drilling. An item with nothing filtered away is kept as it was (the same object).
+ * Pure — unit-testable.
  */
-export function filterNavConfig(
-  config: NavConfig,
-  canAccess: (guard: NavGuard | undefined) => boolean
-): NavConfig {
+export function filterNavConfig(config: NavConfig, canAccess: CanAccess): NavConfig {
   const out: NavConfig = []
   let pendingSection: string | undefined
   for (const node of config) {
     if (!isNavGroup(node)) {
       pendingSection = undefined
-      if (canAccess(node.guard)) out.push(node)
+      const kept = filterNavItem(node, canAccess)
+      if (kept) out.push(kept)
       continue
     }
     if (node.section !== undefined) pendingSection = node.section
     else if (node.label !== undefined) pendingSection = undefined
-    const items = node.items.filter(i => canAccess(i.guard))
-    const rows = node.rows && canAccess(node.rows.guard) ? node.rows : undefined
+    const items = node.items.flatMap(i => filterNavItem(i, canAccess) ?? [])
+    const rows =
+      node.rows && canAccess(node.rows.guard) ? filterRows(node.rows, canAccess) : undefined
     if (items.length === 0 && !rows) continue
     const { section: _section, action, rows: _rows, ...rest } = node
     out.push({
@@ -212,25 +281,60 @@ export function filterNavConfig(
   return out
 }
 
+function filterNavItem(item: NavItem, canAccess: CanAccess): NavItem | undefined {
+  if (!canAccess(item.guard)) return undefined
+  if (item.children === undefined) return item
+  if (isDrillItem(item)) {
+    const children = filterNavConfig(item.children, canAccess)
+    if (children.length > 0) return { ...item, children }
+  } else {
+    const children = item.children.filter(child => canAccess(child.guard))
+    if (children.length === item.children.length) return item
+    if (children.length > 0) return { ...item, children }
+  }
+  if (item.to === undefined) return undefined
+  const { children: _children, display: _display, ...link } = item
+  return { ...link, to: item.to }
+}
+
+function filterRows(rows: NavRowsSource, canAccess: CanAccess): NavRowsSource {
+  if (!rows.drill) return rows
+  const children = filterNavConfig(rows.drill.children, canAccess)
+  if (children.length > 0) return { ...rows, drill: { children } }
+  const { drill: _drill, ...plain } = rows
+  return plain
+}
+
 /**
  * Whether `to` covers `pathname`: `/` matches only itself; every other path matches itself and its
  * descendants, on a segment boundary (`/acme` covers `/acme/stock`, never `/acmeX`). A query in
  * `to` is ignored here; `activeNavTarget` weighs it.
  */
 export function isPathActive(pathname: string, to: string): boolean {
-  const path = navPath(to)
-  if (path === '/') return pathname === '/'
-  return pathname === path || pathname.startsWith(`${path}/`)
+  return pathCovers(pathname, to)
 }
 
-/** The path part of a nav target, without its query and any trailing slash. */
-function navPath(to: string): string {
-  const path = to.split('?')[0] || '/'
-  return path.length > 1 && path.endsWith('/') ? path.slice(0, -1) : path
-}
+/**
+ * A nav target with the extra paths it is active on, or not (`NavItem`'s three fields), and its
+ * children, which are targets too: any `NavItem` is one.
+ */
+export type NavTarget =
+  | string
+  | (Pick<NavItemFields, 'activeOn' | 'notActiveOn'> & {
+      to?: string
+      children?: readonly (NavItem | NavGroup)[]
+    })
 
-/** A nav target with the extra paths it is active on, or not (`NavItem`'s three fields). */
-export type NavTarget = string | Pick<NavItem, 'to' | 'activeOn' | 'notActiveOn'>
+/** Every target in a list, each one's children after it; a target with no `to` adds none. */
+function flattenTargets(targets: readonly (NavTarget | NavGroup)[]): Candidate<undefined>[] {
+  return targets.flatMap((target): Candidate<undefined>[] => {
+    if (typeof target === 'string') return [{ to: target, tag: undefined }]
+    if ('items' in target) return flattenTargets(target.items)
+    const { to, activeOn, notActiveOn, children = [] } = target
+    const own = to === undefined ? [] : [{ to, activeOn, notActiveOn, tag: undefined }]
+    return [...own, ...flattenTargets(children)]
+  })
+}
 
 /**
  * The ONE target the side nav marks active for a location: of the targets that cover it, the one
@@ -239,38 +343,17 @@ export type NavTarget = string | Pick<NavItem, 'to' | 'activeOn' | 'notActiveOn'
  * `/agents` still lights on `/agents/123`. A target with a query (`/settings?tab=ai`) covers a
  * location only when every one of its parameters is present with the same value. A target's
  * `activeOn` paths cover as its `to` does (the matching path's depth counts), and a path in its
- * `notActiveOn` uncovers it. Answers the target's `to`.
+ * `notActiveOn` uncovers it. A target's children (nested, or a drill panel's items; not data
+ * rows, which the caller lists) are targets too, after it. Answers the target's `to`.
  */
 export function activeNavTarget(
   location: { pathname: string; search?: string },
   targets: readonly NavTarget[]
 ): string | undefined {
-  const current = new URLSearchParams(location.search ?? '')
-  let best: { to: string; segments: number; params: number } | undefined
-  for (const target of targets) {
-    const {
-      to,
-      activeOn = [],
-      notActiveOn = [],
-    } = typeof target === 'string' ? { to: target } : target
-    if (notActiveOn.some(path => isPathActive(location.pathname, path))) continue
-    const covering = [to, ...activeOn].filter(path => isPathActive(location.pathname, path))
-    if (covering.length === 0) continue
-    const query = new URLSearchParams(to.split('?')[1] ?? '')
-    const wanted = covering.includes(to) ? [...query] : []
-    if (!wanted.every(([key, value]) => current.getAll(key).includes(value))) continue
-    const segments = Math.max(
-      ...covering.map(path => navPath(path).split('/').filter(Boolean).length)
-    )
-    const params = wanted.length
-    if (!best || segments > best.segments || (segments === best.segments && params > best.params)) {
-      best = { to, segments, params }
-    }
-  }
-  return best?.to
+  return bestCandidate(location, flattenTargets(targets))?.to
 }
 
-/** Every item the config renders, groups flattened, in order. */
+/** Every item the config renders at its top level, groups flattened, in order. */
 export function navItems(config: NavConfig): NavItem[] {
   return config.flatMap(item => (isNavGroup(item) ? item.items : [item]))
 }

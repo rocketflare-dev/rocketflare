@@ -161,7 +161,7 @@ describe('access requests', () => {
 })
 
 describe('tenants', () => {
-  it('list (with q) + detail with members; list is 404 in single mode but detail works', async () => {
+  it('list (with q) + detail with members; both answer in single mode', async () => {
     const a = await admin()
     const { user, tenant } = await createTestTenantWithUser(db, 'owner')
     const list = await json<{ items: Array<{ id: string; memberCount: number }> }>(
@@ -175,7 +175,7 @@ describe('tenants', () => {
     expect(detail.members).toEqual([expect.objectContaining({ userId: user.id, role: 'owner' })])
     expect(detail.supportAccess).toBe(false)
     const env = createTestEnv({ TENANCY_MODE: 'single' })
-    expect((await request('/api/admin/tenants', { headers: a.cookie }, { env })).status).toBe(404)
+    expect((await request('/api/admin/tenants', { headers: a.cookie }, { env })).status).toBe(200)
     expect(
       (await request(`/api/admin/tenants/${tenant.id}`, { headers: a.cookie }, { env })).status
     ).toBe(200)

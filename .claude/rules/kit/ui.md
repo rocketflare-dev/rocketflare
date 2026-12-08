@@ -241,11 +241,9 @@ kit-ui's `streams/internal/websocketStore.ts` (written by `streams/internal/webs
   hour, 1 min under a day, `null` beyond). **A growing list windows; it does not virtualise**, and
   auto-scroll fires only when the reader is at the bottom AND the last row's **id** changed
 - **A live count in the nav is `NavItem.badgeKey` resolved in `SideNav`**, never a hook inside
-  the nav (`KIT_NAV` items in `ui/nav.ts`, plain data for the pure, tested `filterNavConfig`); fed from a root the
-  server already nudges — **never a poll** — with **a dot on the icon when the nav is
-  collapsed**. A unit's or the app's own count is a `navBadges` source (`{ queryKey, path,
-  count?, guard? }`, key `<id>:<name>`); data rows in a group are `rows` (`NavRowsSource`), the
-  same: data the kit fetches, refreshed by the nudge
+  the nav (plain data for the pure, tested `filterNavConfig`), with **a dot on the icon when the
+  nav is collapsed**. Configuring the nav (groups, children, counts, rows):
+  `.claude/rules/kit/nav.md`
 - **A notification's `data` is its deep link** (kit-ui's `navigation/notificationLink.ts`, unknown → `null`),
   shared by the bell AND the list
 - kit-ui's `components/chat/` (`Markdown`, `ChatBubble`, `StatRows`) is NOT in the eager `components/shared`

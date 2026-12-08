@@ -46,6 +46,7 @@ import { slotOwner, unitSlotProblem } from './components/plugins/plugin-slots'
 import type { NavGuard } from './hooks/useNavGuard'
 import type { NavBadgeSource } from './navigation/nav-config'
 import { composeNav, type NavConfig, type PluginNavGroup } from './navigation/nav-config'
+import { mapNavGuards, navRowsSources } from './navigation/nav-tree'
 import type { NotificationLinks } from './navigation/notificationLink'
 
 /** The type parameters of `createKitUi`, so a caller names them from this module. */
@@ -212,12 +213,7 @@ function gateUnit<U extends KitUiUnit>(unit: U): U {
       ),
     }),
     ...(unit.nav && {
-      nav: unit.nav.map(group => ({
-        ...group,
-        ...(group.action && { action: { ...group.action, guard: gate(group.action.guard) } }),
-        ...(group.rows && { rows: { ...group.rows, guard: gate(group.rows.guard) } }),
-        items: group.items.map(item => ({ ...item, guard: gate(item.guard) })),
-      })),
+      nav: unit.nav.map(group => mapNavGuards(group, gate)),
     }),
     ...(unit.navBadges && {
       navBadges: Object.fromEntries(
@@ -345,8 +341,8 @@ function checkUnitNamespaces(units: readonly KitUiUnit[]): void {
       problem('nav badge key', key)
       rootProblem(`nav badge '${key}' query key root`, source.queryKey[0])
     }
-    for (const group of unit.nav ?? []) {
-      if (group.rows) rootProblem('nav rows query key root', group.rows.queryKey[0])
+    for (const rows of navRowsSources(unit.nav ?? [])) {
+      rootProblem('nav rows query key root', rows.queryKey[0])
     }
     const sectionIds = new Set<string>()
     for (const section of unit.sections ?? []) {

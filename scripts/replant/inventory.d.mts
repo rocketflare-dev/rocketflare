@@ -220,6 +220,8 @@ export interface Inventory {
     path: string
     head: string
     branch: string | null
+    /** Set when the checkout had another branch out and `main` was read through git instead. */
+    read: string | null
     provenance: string
     app: { slug: string; display: string; domain: string }
     tracked: number
@@ -248,6 +250,8 @@ export interface InventoryOptions {
   to?: string
   /** A commit of the copy read through git alone, instead of its checkout's HEAD and status. */
   ref?: string
+  /** The copy's branch the replant starts from: read through git when another is checked out. */
+  main?: string
   pin?: string
   layout?: LayoutHome
   testHomes?: Map<string, TestHomeRow[]>

@@ -48,6 +48,7 @@ import {
   USAGE as DONE_USAGE,
   main as done,
   droppedImportItems,
+  failedRunText,
   failingTestFiles,
   groupSitesLeft,
   itemHolding,
@@ -942,6 +943,125 @@ describe('replant next and done: a plugin item that leaves a package that does n
     }
   })
 
+  it('prints a refused run readably through a pipe: the details on stdout, the verdict last on stderr, the whole output in a file (#375)', async () => {
+    const w = world()
+    withKitTests(w.wt)
+    const pnpm = testPnpm()
+    const PATH = process.env.PATH
+    process.env.PATH = `${pnpm.bin}${path.delimiter}${PATH}`
+    try {
+      await run(next, [w.wt, '--json'])
+      await run(next, [w.wt, '--id', 'edited-core'])
+      write(w.wt, 'packages/kit-core/src/text/slug.ts', 'export const slug = (s: string) => s\n')
+      const many = Array.from({ length: 30 }, (_, n) => `tests/api/t${n}.test.ts`)
+      process.env.FAKE_TEST_OUT = [
+        ...many.map(f => ` FAIL  |api| ${f} [ ${f} ]`),
+        "Error: Cannot find module 'date-fns' imported from '/elsewhere/dates.ts'",
+        ...Array.from({ length: 60 }, (_, n) => `  noise line ${n}`),
+        ' Test Files  30 failed (30)',
+      ].join('\n')
+      const stdout: string[] = []
+      const stderr: string[] = []
+      let code: number
+      try {
+        code = await done(['--rung', 'edit', '--note', 'slugs keep case', w.wt, 'edited-core'], {
+          log: (...l: unknown[]) => stdout.push(...l.map(String)),
+          warn: (...l: unknown[]) => stderr.push(...l.map(String)),
+        })
+      } finally {
+        delete process.env.FAKE_TEST_OUT
+      }
+      expect(code).toBe(1)
+      const out = stdout.join('\n')
+      // The error vitest printed once, above a tail of noise, is named; the file list is capped.
+      expect(out).toContain(
+        "errors (1):\n  Error: Cannot find module 'date-fns' imported from '/elsewhere/dates.ts'"
+      )
+      expect(out).toContain('failing test files (30):')
+      expect(out).toContain('… and 10 more')
+      // The verdict alone on stderr, naming the file that holds the whole output.
+      expect(stderr).toHaveLength(1)
+      const log = /The whole output: (\S+)$/.exec(stderr[0])?.[1] ?? ''
+      expect(log).toContain(`.upgrade/replant-${V}/`)
+      expect(readFileSync(log, 'utf8')).toContain('noise line 0')
+    } finally {
+      process.env.PATH = PATH
+    }
+  })
+
+  it('attributes a load error vitest prints once under many files, a missing module among them, to the item holding the importer (#375)', () => {
+    const wt = '/work/app-replant'
+    const crm = {
+      id: 'plugin-check-crm',
+      kind: 'plugin-check',
+      paths: ['packages/plugin-crm/src/dates.ts'],
+      state: 'todo',
+    } as Item
+    const out = [
+      ' FAIL  |api| tests/api/a.test.ts [ tests/api/a.test.ts ]',
+      ' FAIL  |api| tests/api/b.test.ts [ tests/api/b.test.ts ]',
+      "Error: Cannot find module 'date-fns' imported from '/work/app-replant/packages/plugin-crm/src/dates.ts'",
+      '⎯⎯⎯⎯⎯⎯⎯⎯ [1/1]',
+    ].join('\n')
+    expect(unloadableFiles(wt, out)).toEqual(['packages/plugin-crm/src/dates.ts'])
+    expect(loadFailureReason(wt, [crm], { label: 'x', out }, new Set())).toContain(
+      'plugin-check-crm (packages/plugin-crm/src/dates.ts)'
+    )
+    const pkg = out.replace("Cannot find module 'date-fns'", "Cannot find package 'date-fns'")
+    expect(loadFailureReason(wt, [crm], { label: 'x', out: pkg }, new Set())).toContain(
+      'plugin-check-crm'
+    )
+  })
+
+  it('says to export a plugin package again when a failed run names plugin export (#375)', () => {
+    const out = [
+      ' FAIL  |config| tests/config/plugins.test.ts > every plugin package declares its uses',
+      'crm imports 1 kit member(s) its plugin.json `uses` does not declare (kit-sdk/./db#allTables): they are compared by name; `pnpm plugin export packages/plugin-crm` declares them',
+    ].join('\n')
+    expect(failedRunText({ label: 'pnpm test', out })).toContain(
+      "the run names `pnpm plugin export`: a kit import this change added (a test's too) is not in that package's plugin.json `uses` yet"
+    )
+    expect(failedRunText({ label: 'pnpm test', out: ' FAIL  tests/a.test.ts > x' })).not.toContain(
+      'plugin export'
+    )
+  })
+
+  it("attributes a NavSourceError at UI preload to the open item holding the unit's files (#375)", () => {
+    const wt = '/work/app-replant'
+    const nav = {
+      id: 'edited-orders-nav',
+      kind: 'edit-scaffold',
+      paths: ['apps/web/src/orders/ui/nav.ts'],
+      state: 'todo',
+    } as Item
+    const crm = {
+      id: 'plugin-crm-badge',
+      kind: 'plugin-edit',
+      paths: ['packages/plugin-crm/src/ui/nav.tsx'],
+      state: 'todo',
+    } as Item
+    const preload = (unit: string) =>
+      [
+        ' FAIL  |ui| tests/ui/a.test.tsx [ tests/ui/a.test.tsx ]',
+        ' FAIL  |ui| tests/ui/b.test.tsx [ tests/ui/b.test.tsx ]',
+        `NavSourceError: the unit '${unit}': badge 'open' key root 'agent-run' is not the unit's. A unit's query keys sit under its own roots`,
+        ' ❯ createKitUi ../../packages/kit-ui/src/kit-ui.tsx:338:15',
+      ].join('\n')
+    expect(
+      loadFailureReason(wt, [nav, crm], { label: 'x', out: preload('orders') }, new Set())
+    ).toContain('edited-orders-nav (apps/web/src/orders/)')
+    expect(
+      loadFailureReason(wt, [nav, crm], { label: 'x', out: preload('crm') }, new Set())
+    ).toContain('plugin-crm-badge (packages/plugin-crm/)')
+    // No open item holds the unit (or the one that does is the one closing): the change's own.
+    expect(
+      loadFailureReason(wt, [crm], { label: 'x', out: preload('orders') }, new Set())
+    ).toBeNull()
+    expect(
+      loadFailureReason(wt, [nav], { label: 'x', out: preload('orders') }, new Set([nav.id]))
+    ).toBeNull()
+  })
+
   it('attributes a run only when every failing file is a load failure of a held file', () => {
     const wt = '/work/app-replant'
     const items = [blocker] as Item[]
@@ -1050,6 +1170,30 @@ describe('replant next: the public form of a kit-internal name', () => {
     expect(help.hint).toContain(
       "'../../../../migrations/seed.sql' named apps/web/migrations/seed.sql from apps/web/src/plugins/notes/server; from packages/plugin-notes/src/server it is '../../../../apps/web/migrations/seed.sql'"
     )
+  })
+
+  it("follows a self-path's target into the package when it moved with the plugin (#375)", () => {
+    const left = {
+      kind: 'self-path',
+      file: 'apps/web/src/plugins/notes/tests/api/snap.test.ts',
+      to: 'packages/plugin-notes/tests/api/snap.test.ts',
+      specifier: 'import.meta.dirname',
+    }
+    const text = "const f = path.join(import.meta.dirname, '../../server/fixtures', 'a.json')\n"
+    const moved = convertLeftHelp(left, text, {
+      homeOf: (p: string) =>
+        p === 'apps/web/src/plugins/notes/server/fixtures/a.json'
+          ? 'packages/plugin-notes/src/server/fixtures/a.json'
+          : null,
+    })
+    expect(moved.hint).toContain(
+      "'../../server/fixtures/a.json' named apps/web/src/plugins/notes/server/fixtures/a.json from apps/web/src/plugins/notes/tests/api, which is packages/plugin-notes/src/server/fixtures/a.json now; from packages/plugin-notes/tests/api it is '../../src/server/fixtures/a.json'"
+    )
+    expect(moved.hint).not.toMatch(/it is '[^']*apps\/web\/src\/plugins/)
+    // A target found nowhere: said, never a path back into the 0.x tree.
+    const lost = convertLeftHelp(left, text, { homeOf: () => null })
+    expect(lost.hint).toContain('is not in the worktree any more')
+    expect(lost.hint).not.toMatch(/it is '[^']*apps\/web\/src\/plugins/)
   })
 
   it('points every entry at rows the 1.0 ledger has as public', () => {
@@ -1861,6 +2005,9 @@ describe('replant finish', () => {
     expect(report).toContain('- `edited-gone` (edit-gone): its job moved: later')
     expect(report).toContain('`pnpm gate`: not run (--no-gate)')
     expect(report).toContain('merge -s ours --no-edit main')
+    // The old role stays beside rocketflare_app where the role phase renamed nothing (#375).
+    expect(report).toContain('DROP ROLE acme_app;')
+    expect(r.out).toContain('DROP ROLE acme_app;')
     expect(report).toContain(`- \`${byHand}\` a fix the gate asked for`)
     expect(report).not.toContain(w.wt)
     expect(git(w.wt, 'log', '-1', '--format=%(trailers:key=Replant-Phase,valueonly)')).toBe(
@@ -2602,6 +2749,74 @@ describe('replant done --batch', () => {
     )
   })
 
+  it('closes a deferred item, and an owner one, once next --id took it back (#375)', async () => {
+    const w = await world2()
+    const stateOf = (id: string) => w.stateOf().items.find((i: Item) => i.id === id)
+    const aside = await run(done, [
+      w.wt,
+      'carry:tomls:conflict:X',
+      '--deferred',
+      'later, once the toml settles',
+    ])
+    expect(aside.code, aside.out).toBe(0)
+    const asked = await run(done, [
+      w.wt,
+      'guidance-1',
+      '--owner',
+      'Keep the own text in CLAUDE.md?',
+    ])
+    expect(asked.code, asked.out).toBe(0)
+    const askedAt = stateOf('guidance-1').commit
+    // Taken back: the take outlives the next load, which replays the branch's trailers.
+    const taken = await run(next, [w.wt, '--id', 'carry:tomls:conflict:X'])
+    expect(taken.code, taken.out).toBe(0)
+    await run(next, [w.wt, '--all'])
+    expect(stateOf('carry:tomls:conflict:X').state).toBe('doing')
+    write(w.wt, 'apps/web/wrangler.toml', 'X = "app"\n')
+    const deferred = await batch(w, [
+      { id: 'carry:tomls:conflict:X', note: "kept the app's X value" },
+    ])
+    expect(deferred.code, deferred.out).toBe(0)
+    expect(stateOf('carry:tomls:conflict:X').state).toBe('done')
+    // The owner answered: the item is taken back (with --reopen, as the field report did).
+    const reopened = await run(next, [w.wt, '--id', 'guidance-1', '--reopen'])
+    expect(reopened.code, reopened.out).toBe(0)
+    expect(stateOf('guidance-1').reopened).toEqual([askedAt])
+    write(w.wt, 'CLAUDE.md', '# App\n\nOwn text.\n')
+    const owner = await batch(w, [{ id: 'guidance-1', note: 'own text kept in CLAUDE.md' }])
+    expect(owner.code, owner.out).toBe(0)
+    expect(stateOf('guidance-1').state).toBe('done')
+  })
+
+  it('lets a single done name the files its change landed in, as a decision does', async () => {
+    const w = await world2()
+    await run(next, [w.wt, '--id', 'guidance-1'])
+    write(w.wt, 'docs/app/NOTES.md', '# Notes\n\nThe own text, moved.\n')
+    const refused = await run(done, [w.wt, 'guidance-1', '--note', 'own text moved to docs/app'])
+    expect(refused.code).toBe(1)
+    expect(refused.out).toContain("none of this item's paths changed")
+    const wide = await run(done, [
+      w.wt,
+      'guidance-1',
+      '--note',
+      'own text moved to docs/app',
+      '--files',
+      'docs/',
+    ])
+    expect(wide.code).toBe(1)
+    expect(wide.out).toContain('a folder outside this item')
+    const closed = await run(done, [
+      w.wt,
+      'guidance-1',
+      '--note',
+      'own text moved to docs/app',
+      '--files',
+      'docs/app/NOTES.md',
+    ])
+    expect(closed.code, closed.out).toBe(0)
+    expect(git(w.wt, 'show', '--name-only', '--format=', 'HEAD').trim()).toBe('docs/app/NOTES.md')
+  })
+
   it('closes the import items of a file a former-kit decision deletes, and lets --nothing on one pass', async () => {
     const w = await world2()
     const own = (rel: string) => write(w.wt, rel, "import { x } from '@/gone/x'\nexport {}\n")
@@ -2801,7 +3016,7 @@ describe('replant done --batch', () => {
       }
       expect(failed.code).toBe(1)
       expect(failed.out).toContain(
-        'kit tests it brings into the gate fail, from the changes of edited-core'
+        'kit tests it brings into the gate fail (above), from the changes of edited-core'
       )
       expect(failed.out).not.toContain('changes of guidance-1')
       expect(closed.code, closed.out).toBe(0)
@@ -2863,11 +3078,11 @@ describe("the skill's loop and the commands it drives", () => {
     expect(flat).toContain('Never `pnpm test:db:up`')
     // TEST_KIT_PACKAGES names a package's folder: a plugin's is plugin-<id>.
     expect(flat).toContain('`plugin-<id>` for an installed (published) plugin')
-    // --main: check and plant take it, inventory does not.
+    // --main: check, plant and inventory all take it (#375: inventory read the checkout's HEAD).
     expect(CHECK_USAGE).toContain('--main')
     expect(PLANT_USAGE).toContain('--main')
-    expect(INVENTORY_USAGE).not.toContain('--main')
-    expect(flat).toContain('`inventory` takes no `--main`')
+    expect(INVENTORY_USAGE).toContain('--main')
+    expect(flat).toContain('give `--main <branch>` to all three')
     // The 0.x manifest is plugin.json.
     expect(both).not.toContain('rocketflare-plugin.json')
     expect(flat).toContain('apps/web/src/plugins/<id>/plugin.json')

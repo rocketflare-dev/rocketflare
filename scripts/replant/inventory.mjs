@@ -10,8 +10,9 @@
  * `status` with optional locks off, so not even the index is refreshed); nothing is checked out,
  * and nothing is written inside the copy. The report is written OUTSIDE it: `--out`, by default
  * `<kit>/.upgrade/replant/<slug>/` in this kit checkout, which git ignores. A path inside the copy,
- * or a tracked path of the kit, is refused. The copy's HEAD is what is read; uncommitted work is
- * reported, never read.
+ * or a tracked path of the kit, is refused. The copy's `main` is what is read (`--main`, as `check`
+ * and `plant` take it): with that branch checked out, its uncommitted work is reported, never read;
+ * with another out, the branch is read through git alone and the report says so.
  *
  * **The pin** is the copy's provenance file's `kit.commit`, else `kit.version` (`--pin` overrides).
  * The provenance file is found by shape (a root `.<name>.json` with a `kit` block and an `app`
@@ -78,8 +79,9 @@ const PROVENANCE_NAME_RE = /^\.[a-z0-9-]+\.json$/
 const KIT_PROVENANCE = '.rocketflare.json'
 
 export const USAGE =
-  'usage: node scripts/replant.mjs inventory <copy> [--json] [--pin <ref>] [--to <ref>]\n' +
-  '         [--kit <kit checkout>] [--out <dir>] [--plugin-source <dir>]...'
+  'usage: node scripts/replant.mjs inventory <copy> [--main <branch>] [--json] [--pin <ref>]\n' +
+  '         [--to <ref>] [--kit <kit checkout>] [--out <dir>] [--plugin-source <dir>]...\n' +
+  "  --main <branch>  the copy's branch the replant starts from (default main), as for check and plant"
 
 /** The command line: `{ copy, json, pin, to, kit, out, pluginSources }`, or `{ error }`. */
 export function parseArgs(argv) {
@@ -96,6 +98,7 @@ export function parseArgs(argv) {
       if (a === '--json') args.json = true
       else if (a === '--pin') args.pin = value()
       else if (a === '--to') args.to = value()
+      else if (a === '--main') args.main = value()
       else if (a === '--kit') args.kit = value()
       else if (a === '--out') args.out = value()
       else if (a === '--plugin-source') args.pluginSources.push(value())
@@ -529,10 +532,29 @@ export async function takeInventory(options) {
   }
   // `ref`: one commit read through git alone (the replant's carry reads the copy's branch point
   // from the replant worktree, which shares its objects); the working tree is then never looked at.
-  const atRef = options.ref ? commitOf(copy, options.ref) : null
+  let atRef = options.ref ? commitOf(copy, options.ref) : null
   if (options.ref && !atRef) throw new InventoryError(`${options.ref} is not a commit in ${copy}`)
+  // `main`: the branch the replant starts from, as `check` and `plant` read it. With that branch
+  // checked out, the checkout is read as before (its uncommitted work reported); with another out,
+  // the branch's tip is read through git alone, as `ref` is.
+  let read = null
+  let branchRead = null
+  if (!options.ref && options.main) {
+    const tip = commitOf(copy, `refs/heads/${options.main}`)
+    if (!tip) {
+      throw new InventoryError(
+        `${copy} has no branch ${options.main}: name the branch the replant starts from with --main <branch>`
+      )
+    }
+    const out = tryGit(copy, ['symbolic-ref', '--quiet', '--short', 'HEAD']).out.trim() || null
+    if (out !== options.main) {
+      atRef = tip
+      branchRead = options.main
+      read = `the checkout has ${out ?? 'a detached HEAD'} out; ${options.main} was read, as check and plant read it`
+    }
+  }
   const status = atRef
-    ? { head: atRef, branch: null, changed: [], untracked: [], unmerged: [] }
+    ? { head: atRef, branch: branchRead, changed: [], untracked: [], unmerged: [] }
     : workingStatus(copy)
   if (!status.head) throw new InventoryError(`${copy} has no commit to read`)
   const copyTree = lsTree(copy, status.head)
@@ -801,6 +823,7 @@ export async function takeInventory(options) {
         path: copy,
         head: status.head,
         branch: status.branch,
+        read,
         provenance: prov.path,
         app: { slug: app.slug, display: names.display, domain: names.domain },
         tracked: copyTree.size,
@@ -1280,6 +1303,7 @@ export function renderReport(report) {
     'Read-only: the copy was read through git; nothing in it was written or checked out.',
     ''
   )
+  if (report.copy.read) lines.push(`note: ${report.copy.read}`)
   for (const n of pin.notes) lines.push(`note: ${n}`)
   if (!report.replant.allowed) lines.push(`REPLANT WILL REFUSE: ${report.replant.reason}`)
   const u = report.copy.uncommitted
@@ -1451,15 +1475,20 @@ export async function main(argv, { out = console.log, err = console.error } = {}
     return 2
   }
   const kitDir = path.resolve(args.kit ?? KIT_ROOT)
+  const main = args.main ?? 'main'
   try {
     const { layout, tests } = await kitLayoutHome(KIT_ROOT, {
-      pin: pinOfRef(path.resolve(args.copy), kitDir, { override: args.pin }),
+      pin: pinOfRef(path.resolve(args.copy), kitDir, {
+        ref: `refs/heads/${main}`,
+        override: args.pin,
+      }),
       target: args.to ?? 'HEAD',
     })
     const report = await takeInventory({
       copy: args.copy,
       kitDir,
       to: args.to,
+      main,
       pin: args.pin,
       layout,
       testHomes: tests,

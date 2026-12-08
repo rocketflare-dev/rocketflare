@@ -394,7 +394,10 @@ async function render(state, wt, item, ctx) {
 
     if (item.kind === 'plugin-convert-left') {
       const left = s.detail?.left ?? {}
-      const help = convertLeftHelp(left, left.to ? readIfThere(path.join(wt, left.to)) : null)
+      // A target inside the plugin moved into the package with it: followed to where it is now.
+      const help = convertLeftHelp(left, left.to ? readIfThere(path.join(wt, left.to)) : null, {
+        homeOf: p => currentHome(state, wt, p),
+      })
       if (help.candidates.length) L.push('', `  candidates: ${help.candidates.join(', ')}`)
       for (const f of help.forms) L.push(`  public form: ${f}`)
       if (help.hint) L.push(`  self-path: ${help.hint}`)
@@ -526,7 +529,7 @@ async function render(state, wt, item, ctx) {
         "Generate from the composed schema (no database needed; with the app's local one up, `pnpm dev:db:up`,",
         'it also applies the migration to a scratch database), then check it:',
         '  pnpm db:generate --name replant',
-        `  ${cmd(state, 'db-check', 'apps/web/migrations/<n>_replant.sql', '--remove-superseded')}`,
+        `  ${cmd(state, 'db-check', wt, 'apps/web/migrations/<n>_replant.sql', '--remove-superseded')}`,
         "A destructive statement it refuses is the owner's: write why in <n>_replant.explained.json only with their answer.",
         "Never against a real database: the live step is the person's, later, on a branch of production",
         '(`finish` prints it; docs/replant/database.md in the workbench).'
@@ -691,8 +694,13 @@ export async function main(argv, io = consoleIo()) {
   }
   const resumed = item.state === 'doing'
   if (!resumed) {
-    for (const k of ['reason'])
-      if (item.state === 'owner' || item.state === 'deferred') delete item[k]
+    if (item.state === 'owner' || item.state === 'deferred') {
+      // Taken back: the commit that set it aside no longer holds it there, or the next load
+      // replays its trailer and `done --batch` finds it not open (#375).
+      item.reopened = [...(item.reopened ?? []), item.commit].filter(Boolean)
+      delete item.commit
+      delete item.reason
+    }
     item.state = 'doing'
     writeState(state)
   }

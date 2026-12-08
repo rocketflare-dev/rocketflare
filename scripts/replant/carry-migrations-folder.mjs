@@ -89,7 +89,7 @@ export const seam = {
       leftover(
         'generate',
         [DIR],
-        'the database step: `pnpm db:generate` in the worktree (against a database), then `node <workbench>/scripts/replant.mjs db-check apps/web/migrations/<new>.sql --remove-superseded`, and commit the migration with any `.explained.json` (docs/replant/database.md)'
+        'the database step: `pnpm db:generate` in the worktree (against a database), then `node <workbench>/scripts/replant.mjs db-check <worktree> apps/web/migrations/<new>.sql --remove-superseded`, and commit the migration with any `.explained.json` (docs/replant/database.md)'
       )
     )
     return { writes, leftovers, notes, covers: ctx.carryIds('migrations') }

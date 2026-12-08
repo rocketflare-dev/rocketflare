@@ -16,7 +16,7 @@
  *   migrate <env>                   DATABASE_URL=<branch> pnpm db:migrate:ci, count == journal entries
  *   github <env>                    GitHub Environment + DATABASE_URL / CLOUDFLARE_* secrets (stdin)
  *   urls                            APP_URL + routes (custom host) or workers.dev per toml
- *   deploy <env>                    pnpm deploy[:staging] locally, then /api/health and /api/ready
+ *   deploy <env>                    pnpm run deploy[:staging] locally, then /api/health and /api/ready
  *   secrets <env>                   OAUTH_ENCRYPTION_KEY (generated) + every optional secret in env;
  *                                   under DATABASE_DRIVER=neon also DATABASE_URL (the POOLED Neon URI)
  *   all [--deploy staging|both] [--skip-email] [--rotate]   0 → 9 in order, stops at the first failure
@@ -172,7 +172,7 @@ phases
   migrate <staging|production>       run the migrations against that branch
   github <staging|production>        GitHub Environment + DATABASE_URL / CLOUDFLARE_* secrets
   urls                               APP_URL + routes (custom host) or workers.dev in both tomls
-  deploy <staging|production>        pnpm deploy[:staging], then /api/health and /api/ready
+  deploy <staging|production>        pnpm run deploy[:staging], then /api/health and /api/ready
   secrets <staging|production>       OAUTH_ENCRYPTION_KEY + every optional secret in env or .provision.env
                                      (+ DATABASE_URL, the pooled Neon URI, under DATABASE_DRIVER=neon)
   all                                every phase in order; stops at the first failed Verify

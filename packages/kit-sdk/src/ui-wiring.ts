@@ -33,10 +33,14 @@ export { featureGuard } from '@rocketflare/kit-ui/navigation/feature-guards'
 export type {
   NavBadgeTone,
   NavConfig,
+  NavDrillItem,
   NavGroup,
   NavGroupAction,
   NavItem,
+  NavLinkItem,
+  NavNestedItem,
   NavRow,
+  NavRowsDrill,
   NavRowsSource,
 } from '@rocketflare/kit-ui/navigation/nav-config'
 export type { PluginPages } from './assembly'

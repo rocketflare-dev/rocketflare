@@ -2216,6 +2216,24 @@ export function exportCommand(root, dir) {
 }
 
 /**
+ * The import entries in a plugin package's `uses` that are not the kit's plugin entries: the app's
+ * aliases (`@/`, `@testkit/`) and its contracts package (`@rocketflare/shared`). `plugin check`
+ * warns on each. An app-owned package (`appOwned`) may depend on `@rocketflare/shared`, where
+ * helpers the app's own plugins share live (`packages/shared/src/<name>/`): that is no crossing for
+ * it, so only the aliases are named.
+ */
+export function outsideKitEntries(uses, { appOwned = false } = {}) {
+  return Object.keys(uses ?? {})
+    .filter(
+      e =>
+        e.startsWith('@/') ||
+        e.startsWith('@testkit/') ||
+        (!appOwned && e.startsWith('@rocketflare/shared'))
+    )
+    .sort()
+}
+
+/**
  * The warning `add`, `upgrade` and `check` give for imports plugin `id`'s `uses` leaves out
  * (`undeclared`, `entry#name`), naming the command that declares them.
  */
