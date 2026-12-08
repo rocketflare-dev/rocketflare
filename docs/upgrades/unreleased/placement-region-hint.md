@@ -29,6 +29,6 @@ None.
 
 ## Verify
 
-- `pnpm test config packages/kit-tools/tests/config/patch-toml.test.ts` passes.
+- `TEST_KIT_PACKAGES=kit-tools pnpm test config packages/kit-tools/tests/config/patch-toml.test.ts` passes.
 - After the deploy, a response to a request made far from the database carries `cf-placement: remote-<colo>`.
 - `pnpm gate` passes.
