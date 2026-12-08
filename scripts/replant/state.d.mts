@@ -64,6 +64,14 @@ export interface History {
 }
 
 export function stateDirOf(worktree: string, version: string): string
+export function newState(input: {
+  release: ReplantState['release']
+  workbench: string
+  copy: ReplantState['copy']
+  branch: string
+  worktree: string
+  at: string | null
+}): ReplantState
 export function statePathOf(worktree: string, version: string): string
 export function readState(
   worktree: string,

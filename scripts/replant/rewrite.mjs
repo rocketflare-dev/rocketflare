@@ -7,8 +7,8 @@
  * `./maps.mjs`.
  *
  * **What it reads.** The replant worktree is a linked git worktree of the copy's own repository
- * (the `replant/1.0.0` branch). The copy's 0.x tree is read from that repository's git at `--from`
- * (default: the replant state's recorded `main`, else `main`), never from its checkout. Its own
+ * (the `replant/<version>` branch). The copy's 0.x tree is read from that repository's git at
+ * `--from` (default: the replant's recorded branch point), never from its checkout. Its own
  * files are the ones the kit did not have at the pin (or had only as kit-only files), less the
  * files of an installed plugin (the plugin step's) and the migrations (carried whole).
  *
@@ -64,6 +64,7 @@ import {
   webAliases,
   workspacePackages,
 } from './maps.mjs'
+import { rewriteFileOf } from './next-lib.mjs'
 import { loadPinRename } from './normalise.mjs'
 import {
   declarationSignature,
@@ -72,10 +73,9 @@ import {
   reverseNames,
   rewriteSource,
 } from './rewrite-lib.mjs'
+import { loadWorktreeState } from './status.mjs'
 
 const KIT_ROOT = path.resolve(import.meta.dirname, '../..')
-const STATE_FILE = '.upgrade/replant-1.0.0/state.json'
-const ITEMS_FILE = '.upgrade/replant-1.0.0/rewrite.json'
 
 export const USAGE =
   'usage: node scripts/replant.mjs rewrite <replant worktree> [--apply] [--json] [--from <ref>]\n' +
@@ -151,24 +151,22 @@ export function checkWorktree(worktree, kitDir) {
   ]).out.trim()
   if (!gitDir || !common || real(gitDir) === real(common)) {
     throw new RewriteError(
-      `${worktree} is a repository's main checkout, not a replant worktree: the rewriter writes only in the worktree \`replant.mjs plant\` made (git worktree add … replant/1.0.0)`
+      `${worktree} is a repository's main checkout, not a replant worktree: the rewriter writes only in the worktree \`replant.mjs plant\` made (git worktree add … replant/<version>)`
     )
   }
   return { top: real(worktree), commonDir: real(common) }
 }
 
-/** The copy's 0.x commit: `--from`, else the replant state's `main`, else `main`. */
-function fromRef(worktree, flag) {
-  if (flag) return flag
-  const state = path.join(worktree, STATE_FILE)
-  if (existsSync(state)) {
-    try {
-      const s = JSON.parse(readFileSync(state, 'utf8'))
-      const recorded = s.copy?.main ?? s.main ?? s.branchPoint ?? null
-      if (typeof recorded === 'string' && recorded) return recorded
-    } catch {}
-  }
-  return 'main'
+/** The replant's state, found as every step finds it; a worktree with none is refused. */
+function replantStateOf(worktree) {
+  const loaded = loadWorktreeState(worktree)
+  if (loaded.problem) throw new RewriteError(loaded.problem)
+  return loaded.state
+}
+
+/** The copy's 0.x commit: `--from`, else the replant's branch point, else its `main`. */
+function fromRef(state, flag) {
+  return flag ?? state.copy?.base ?? state.copy?.main ?? 'main'
 }
 
 /**
@@ -224,7 +222,8 @@ export async function planRewrite(options) {
   const kitDir = path.resolve(options.kitDir ?? KIT_ROOT)
   const worktree = path.resolve(options.worktree)
   checkWorktree(worktree, kitDir)
-  const from = fromRef(worktree, options.from)
+  const state = replantStateOf(worktree)
+  const from = fromRef(state, options.from)
   const fromCommit = commitOf(worktree, from)
   if (!fromCommit) throw new RewriteError(`--from ${from} is not a commit of the copy's repository`)
   const copyTree = lsTree(worktree, fromCommit)
@@ -481,7 +480,7 @@ export async function planRewrite(options) {
   // ---- each file
   const carriedBefore = new Set()
   try {
-    const before = JSON.parse(readFileSync(path.join(worktree, ITEMS_FILE), 'utf8'))
+    const before = JSON.parse(readFileSync(rewriteFileOf(state), 'utf8'))
     for (const f of before.files ?? []) if (f.carried) carriedBefore.add(f.path)
   } catch {}
   // A path an earlier run carried, or a closed decision deleted or moved, that is gone from the
@@ -656,7 +655,7 @@ export async function planRewrite(options) {
     ...(texts ? { texts } : {}),
   }
   if (options.apply && !onlyPlugins) {
-    const report = path.join(worktree, ITEMS_FILE)
+    const report = rewriteFileOf(state)
     mkdirSync(path.dirname(report), { recursive: true })
     writeFileSync(report, `${JSON.stringify(planJson(plan), null, 2)}\n`)
   }

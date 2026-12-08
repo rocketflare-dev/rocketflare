@@ -32,6 +32,7 @@ import {
   foldersOf,
   placeOwn,
 } from '../../../../scripts/replant/maps.mjs'
+import { CARRY_SEAMS, pendingPhases, rewriteFileOf } from '../../../../scripts/replant/next-lib.mjs'
 import {
   checkWorktree,
   planRewrite,
@@ -46,6 +47,7 @@ import {
   reverseNames,
 } from '../../../../scripts/replant/rewrite-lib.mjs'
 import { judgeWrites } from '../../../../scripts/replant/sort-context.mjs'
+import { newState, type ReplantState, writeState } from '../../../../scripts/replant/state.mjs'
 import {
   checkoutState,
   commitTree,
@@ -62,6 +64,8 @@ const COPY = path.join(ROOT, 'copy')
 const WORKTREE = path.join(ROOT, 'replant')
 
 const S = 'apps/web/src/api/services'
+/** The replant's release: not 1.0.0, so a path that names 1.0.0 is found out. */
+const VERSION = '1.0.1'
 
 const AGUI =
   "import { EventType } from '@ag-ui/core'\n\nexport { EventType as AguiEventType }\nexport { EventType }\n"
@@ -333,6 +337,8 @@ function copyTree(pin: string): Tree {
 }
 
 let PIN = ''
+let STATE: ReplantState
+let PLANTED = ''
 const run = (apply: boolean) =>
   planRewrite({
     worktree: WORKTREE,
@@ -369,6 +375,29 @@ beforeAll(async () => {
   writeTree(WORKTREE, TARGET_TREE)
   git(WORKTREE, 'add', '-A')
   git(WORKTREE, 'commit', '-q', '-m', '1.0.0 planted')
+  PLANTED = git(WORKTREE, 'rev-parse', 'HEAD').trim()
+  // The state the plant leaves, under `.upgrade/` (which a 1.0 tree's .gitignore ignores).
+  writeFileSync(path.join(COPY, '.git/info/exclude'), '.upgrade/\n')
+  STATE = newState({
+    release: {
+      version: VERSION,
+      commit: git(KIT, 'rev-parse', '1.0.0').trim(),
+      tree: null,
+      source: null,
+    },
+    workbench: KIT,
+    copy: {
+      root: COPY,
+      main: 'main',
+      base: git(COPY, 'rev-parse', 'main').trim(),
+      pin: '0.51.0',
+      app: { slug: 'ivy', display: 'Ivy', domain: 'ivy.example' },
+    },
+    branch: 'replant/1.0.0',
+    worktree: WORKTREE,
+    at: '2026-12-08',
+  })
+  writeState(STATE)
   before.copy = checkoutState(COPY)
   before.kit = checkoutState(KIT)
   before.worktree = checkoutState(WORKTREE)
@@ -805,7 +834,8 @@ describe('safety', () => {
     expect(read(scaffold)).toContain("from '@rocketflare/kit-core/email/mailbox'")
     expect(later.written).toEqual([scaffold])
     // The history alone holds a committed decision, the rewrite's record gone.
-    rmSync(path.join(WORKTREE, '.upgrade/replant-1.0.0/rewrite.json'))
+    expect(existsSync(rewriteFileOf(STATE))).toBe(true)
+    rmSync(rewriteFileOf(STATE))
     const fromHistory = await planRewrite({
       worktree: WORKTREE,
       kitDir: KIT,
@@ -836,6 +866,7 @@ describe('safety', () => {
 
   it("refuses the copy's own checkout and the kit checkout", () => {
     expect(() => checkWorktree(COPY, KIT)).toThrow(/main checkout/)
+    expect(() => checkWorktree(COPY, KIT)).toThrow(/replant\/<version>/)
     expect(() => checkWorktree(KIT, KIT)).toThrow(/kit checkout/)
   })
 })
@@ -926,5 +957,63 @@ describe('which entry a name is imported from', () => {
       chooseEntry([SDK, CORE], { declFile: DECL, appFacing: new Set([SDK.spec]) }).chosen
     ).toBe(SDK)
     expect(chooseEntry([CORE, SDK], { direct: CORE.spec }).chosen).toBe(CORE)
+  })
+})
+
+describe('the replant it belongs to', () => {
+  const plan = (options: { apply?: boolean; worktree?: string } = {}) =>
+    planRewrite({
+      worktree: options.worktree ?? WORKTREE,
+      kitDir: KIT,
+      apply: options.apply ?? false,
+      cache: false,
+      layout: (p: string) => LAYOUT[p] ?? null,
+    })
+
+  it('writes its report beside the state, where next takes it in as the item phase:rewrite', async () => {
+    rmSync(path.join(WORKTREE, '.upgrade'), { recursive: true, force: true })
+    writeState(STATE)
+    git(WORKTREE, 'reset', '-q', '--hard', PLANTED)
+    git(WORKTREE, 'clean', '-q', '-fd')
+    await plan({ apply: true })
+    expect(existsSync(rewriteFileOf(STATE))).toBe(true)
+    expect(existsSync(path.join(WORKTREE, '.upgrade/replant-1.0.0'))).toBe(false)
+    const state: ReplantState = {
+      ...STATE,
+      items: CARRY_SEAMS.map(seam => ({
+        id: `carry:${seam}`,
+        kind: 'carry',
+        paths: [],
+        state: 'done' as const,
+      })),
+      loop: { phases: { guidance: 'done', tests: 'done' } },
+    }
+    const pending = await pendingPhases(state, WORKTREE, { planHasWrites: async () => false })
+    expect(pending.map(i => i.id)).toEqual(['phase:rewrite'])
+    expect(pending[0]?.source).toMatchObject({ applied: true })
+    expect(state.loop?.phases).not.toHaveProperty('rewrite')
+  })
+
+  it("reads the copy at the recorded branch point, not main's later commits", async () => {
+    commitTree(
+      COPY,
+      { ...copyTree(PIN), [`${S}/later.ts`]: 'export const later = 1\n' },
+      'Ivy, after the replant began'
+    )
+    const planned = await plan()
+    expect(
+      planned.files.some(f => f.from === `${S}/later.ts` || f.path.endsWith('/later.ts'))
+    ).toBe(false)
+    expect(planned.files.length).toBeGreaterThan(0)
+  })
+
+  it('refuses a worktree with no replant in it, naming why', async () => {
+    const bare = path.join(ROOT, 'bare')
+    git(COPY, 'worktree', 'add', '-q', bare, '-b', 'not-a-replant')
+    try {
+      await expect(plan({ worktree: bare })).rejects.toThrow(/has no replant/)
+    } finally {
+      git(COPY, 'worktree', 'remove', '--force', bare)
+    }
   })
 })
