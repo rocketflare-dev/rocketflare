@@ -101,8 +101,10 @@ question asked of Cloudflare before any change to agent runs. It changes one sea
 
 Cheap and independent of §4, each its own change:
 
-- `FILES`: `jurisdiction = "eu"` in both tomls and in provisioning for new apps. An existing
-  bucket cannot change: a deployed app copies its objects to a new bucket.
+- `FILES`: `jurisdiction = "eu"` in both tomls and in provisioning for new apps, and
+  `presignR2Put` (`packages/kit-platform-cloudflare/src/storage.ts`) signing for the
+  jurisdiction's endpoint (`<account>.eu.r2.cloudflarestorage.com` [10]), or direct uploads fail.
+  An existing bucket cannot change: a deployed app copies its objects to a new bucket.
 - `RATE_LIMIT_KV`: the same at creation; it holds rate-limit keys.
 - `NotificationsHub`: reach it through `namespace.jurisdiction("eu")` (`realtime.ts`); whether
   it stores anything worth moving, and whether old objects need a migration, are **[unverified]**.
@@ -111,6 +113,9 @@ Cheap and independent of §4, each its own change:
   local and by contract nothing.
 - Models: a statement per provider. Workers AI has no region control, so an app that must promise
   one cannot use the zero-key floor for tenant content.
+- Email and tracing: Resend receives every address and body; a configured tracing backend
+  (Langfuse's cloud by default, or an OTLP endpoint) receives user ids, and content when capture is
+  on. Each has its own region choice, made outside the kit.
 - Logs: Workers Logs and the Customer Metadata Boundary were not read.
 - A setting that says all this at once (a `DATA_JURISDICTION` var both tomls and provisioning
   read) is the likely shape, and a design question.

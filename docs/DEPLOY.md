@@ -80,11 +80,12 @@ from Cloudflare's documents as read on 2026-12-08:
 | A queue job, a cron task | anywhere (a cron runs "on underutilized machines") (one job measured in LAX with the database in London); the job's payload and every row it reads are in memory there | none: "Regional Services does not apply to other Worker triggers, like Queues or Cron Triggers" |
 | A queued message, at rest (the dead-letter queue included) | not documented. `email.send` carries the address and the rendered body; most other kit jobs carry ids | none documented |
 | A Workflow step (agent runs), and what a step returns, at rest | not documented | none documented |
-| `FILES` (R2) | chosen by Cloudflare from where the bucket was created | a bucket `jurisdiction` (`eu`), set at creation and never changed after. The kit's tomls and provisioning set none. No `uk` jurisdiction is documented |
+| `FILES` (R2) | chosen by Cloudflare from where the bucket was created | a bucket `jurisdiction` (`eu`), set at creation and never changed after. The kit's tomls and provisioning set none, and direct uploads sign for the default endpoint only (`presignR2Put`), not the `<account>.eu.r2.cloudflarestorage.com` a jurisdiction's bucket answers on, so they need a code change first. No `uk` jurisdiction is documented |
 | `NotificationsHub` (Durable Object) | near whoever first reaches it | a namespace `jurisdiction` (`eu`). The kit uses none |
 | `RATE_LIMIT_KV` | KV's central stores, no restriction | a namespace `jurisdiction` (`eu`), set at creation only; cached copies may still leave it. The kit sets none |
 | Workers AI, a tenant's model provider | the provider's choice | not through the kit |
 | Outbound email (`EMAIL_SENDER`) | the sender's: Resend by default (`api.resend.com`), which receives every address and body | the sender's own, not through the kit |
+| A tracing backend, when configured (§ Tracing): user and session ids, and prompts, completions and tool I/O under `OBSERVABILITY_CAPTURE_CONTENT` | the backend's (`LANGFUSE_BASE_URL`, default `cloud.langfuse.com`, or `OTEL_EXPORTER_OTLP_ENDPOINT`) | yes: you choose the backend, or configure none |
 | Hyperdrive's read cache (under `postgres`) | not documented; the connection pool is near the database | none documented |
 | Workers Logs (§ Observability: full URLs, query strings included) | not checked | not checked (Cloudflare's Customer Metadata Boundary was not read) |
 
