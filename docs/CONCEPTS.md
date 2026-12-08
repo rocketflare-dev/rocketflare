@@ -1207,7 +1207,7 @@ replays the dead-letter queue (no consumer, no alert, no admin view); background
 near the database (Smart Placement covers `fetch` only: a job, a cron task, an inbound email, and
 as far as Cloudflare documents a Workflow step, run where Cloudflare starts them), and nothing but
 the database's region is pinned for residency (no jurisdiction on `FILES` or the notifications
-Durable Object, none possible for jobs, crons or KV: `docs/DEPLOY.md`, "Data residency"); no vitest-pool-workers smoke
+Durable Object or KV, none possible for jobs or crons: `docs/DEPLOY.md`, "Data residency"); no vitest-pool-workers smoke
 project. Every member is on the platform, but the run body still defaults its agents to the app's
 registry (the host has no agent directory yet). Plugin contexts carry the platform their invocation holds (`PluginContext.platform`, §16);
 only a context a plugin assembled by hand has none: the kit-sdk forms refuse it, and the app's

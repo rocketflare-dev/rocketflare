@@ -77,11 +77,11 @@ from Cloudflare's documents as read on 2026-12-08:
 |---|---|---|
 | Postgres | the Neon project's region (or your Postgres under `postgres`) | yes: you choose it |
 | A request (`fetch`) | TLS ends at the data centre nearest the user; the Worker runs there or where placement puts it | Regional Services (Enterprise add-on) keeps TLS termination and execution in a region, on a custom domain only, never `workers.dev`. `EU` and `UK` are separate regions |
-| A queue job, a cron task | anywhere (one job measured in LAX with the database in London); the job's payload and every row it reads are in memory there | none: "Regional Services does not apply to other Worker triggers, like Queues or Cron Triggers" |
+| A queue job, a cron task | anywhere (a cron runs "on underutilized machines") (one job measured in LAX with the database in London); the job's payload and every row it reads are in memory there | none: "Regional Services does not apply to other Worker triggers, like Queues or Cron Triggers" |
 | A Workflow step (agent runs) | not documented | none documented |
 | `FILES` (R2) | chosen by Cloudflare from where the bucket was created | a bucket `jurisdiction` (`eu`), set at creation and never changed after. The kit's tomls and provisioning set none. No `uk` jurisdiction is documented |
 | `NotificationsHub` (Durable Object) | near whoever first reaches it | a namespace `jurisdiction` (`eu`). The kit uses none |
-| `RATE_LIMIT_KV` | global | none: KV has no jurisdiction |
+| `RATE_LIMIT_KV` | KV's central stores, no restriction | a namespace `jurisdiction` (`eu`), set at creation only; cached copies may still leave it. The kit sets none |
 | Workers AI, a tenant's model provider | the provider's choice | not through the kit |
 
 So an app that must keep personal data in a region cannot say so of its background work today, and

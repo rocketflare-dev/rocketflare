@@ -26,6 +26,14 @@ name = "rocketflare-placement-probe"
 binding = "PROBE_WORKFLOW"
 class_name = "ProbeWorkflow"
 
+[[durable_objects.bindings]]
+name = "PROBE_OBJECT"
+class_name = "ProbeObject"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["ProbeObject"]
+
 [triggers]
 crons = ["* * * * *"]
 
