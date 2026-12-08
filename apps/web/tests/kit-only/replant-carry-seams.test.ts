@@ -32,6 +32,7 @@ import { mergeKeyed, themePrefixOf, threeWay } from '../../../../scripts/replant
 import { rewriteMigrations } from '../../../../scripts/replant/carry-migrations-folder.mjs'
 import { CLI_PACKAGE, CLI_TS, carryNames } from '../../../../scripts/replant/carry-names.mjs'
 import { carryProvenance, tierWrites } from '../../../../scripts/replant/carry-provenance.mjs'
+import { seam as releaseSeam } from '../../../../scripts/replant/carry-release.mjs'
 import {
   carryTheme,
   carryThemeToggle,
@@ -333,6 +334,83 @@ describe('config (package.json)', () => {
       history: [earlier, base],
     })
     expect(own.items.map(i => i.key)).toEqual(['description'])
+  })
+})
+
+describe('release (the root version and CHANGELOG.md)', () => {
+  const planted = `${JSON.stringify({ name: 'acme', version: '0.1.0', private: true }, null, 2)}\n`
+  const EMPTY = '# Changelog\n\n## Unreleased\n'
+  const HISTORY = '# Changelog\n\n## Unreleased\n\n## 0.1.2\n\nFixes.\n\n## 0.1.1\n\nMore.\n'
+  const run = (old: Record<string, string>, now: Record<string, string> = {}) => {
+    const at = (files: Record<string, string>) => (p: string) => files[p] ?? null
+    const bytes = (files: Record<string, string>) => (p: string) =>
+      p in files ? Buffer.from(files[p] as string) : null
+    const nowFiles = { 'package.json': planted, 'CHANGELOG.md': EMPTY, ...now }
+    return releaseSeam.run({
+      old: at(old),
+      oldBytes: bytes(old),
+      now: at(nowFiles),
+      nowBytes: bytes(nowFiles),
+      carryIds: (id: string) => (id === 'release' && 'CHANGELOG.md' in old ? ['carry-log'] : []),
+    })
+  }
+  const written = (r: ReturnType<typeof run>, p: string) => {
+    const w = r.writes.find((x: { path: string }) => x.path === p)
+    return w ? (w.text ?? w.bytes.toString('utf8')) : null
+  }
+
+  it("keeps the app's released version and its changelog over the ones the rename restarted", () => {
+    const r = run({
+      'package.json': planted.replace('0.1.0', '0.1.2'),
+      'CHANGELOG.md': HISTORY,
+    })
+    expect(JSON.parse(written(r, 'package.json'))).toEqual({
+      name: 'acme',
+      version: '0.1.2',
+      private: true,
+    })
+    expect(written(r, 'CHANGELOG.md')).toBe(HISTORY)
+    expect(r.leftovers).toEqual([])
+    expect(r.covers).toEqual(['carry-log'])
+    expect(r.notes.join('\n')).toContain('0.1.2')
+  })
+
+  it('sets the version on the file an earlier seam wrote, keeping what that seam added', () => {
+    const configured = planted.replace(
+      '"private": true',
+      '"private": true,\n  "scripts": { "a": "b" }'
+    )
+    const r = run(
+      { 'package.json': planted.replace('0.1.0', '2.3.4'), 'CHANGELOG.md': HISTORY },
+      { 'package.json': configured }
+    )
+    expect(JSON.parse(written(r, 'package.json'))).toMatchObject({
+      version: '2.3.4',
+      scripts: { a: 'b' },
+    })
+  })
+
+  it('writes no package.json when the app never moved its version from 0.1.0', () => {
+    const r = run({ 'package.json': planted, 'CHANGELOG.md': EMPTY })
+    expect(written(r, 'package.json')).toBeNull()
+    expect(written(r, 'CHANGELOG.md')).toBeNull()
+    expect(r.leftovers).toEqual([])
+    expect(r.notes.join('\n')).toContain('0.1.0')
+  })
+
+  it("leaves 1.0's empty CHANGELOG.md when the app had none, and says so", () => {
+    const r = run({ 'package.json': planted.replace('0.1.0', '0.3.0') })
+    expect(written(r, 'CHANGELOG.md')).toBeNull()
+    expect(JSON.parse(written(r, 'package.json')).version).toBe('0.3.0')
+    expect(r.covers).toEqual([])
+    expect(r.notes.join('\n')).toMatch(/the app had none/)
+  })
+
+  it("is an item, not a guess, when the app's root package.json does not parse", () => {
+    const r = run({ 'package.json': '{ "version": ', 'CHANGELOG.md': HISTORY })
+    expect(written(r, 'package.json')).toBeNull()
+    expect(r.leftovers.map((l: { key: string }) => l.key)).toEqual(['version'])
+    expect(written(r, 'CHANGELOG.md')).toBe(HISTORY)
   })
 })
 

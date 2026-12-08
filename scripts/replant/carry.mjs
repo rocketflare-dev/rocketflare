@@ -8,6 +8,7 @@
  *   tomls          the two wrangler tomls, the app's values on 1.0's shape
  *   dev-vars       .dev.vars.example; the steps for the untracked .dev.vars
  *   config         package.json additions; other config taken whole or proposed
+ *   release        the root package.json version and CHANGELOG.md, the app's own
  *   brand          src/brand.ts and ui/brand/ from the app's brand values
  *   theme          tokens and stylesheets under the fixed theme names
  *   runtime-names  the CLI's NAMES and bin, so a login and exported variables keep working
@@ -63,6 +64,7 @@ import { seam as migrations } from './carry-migrations-folder.mjs'
 import { seam as runtimeNames } from './carry-names.mjs'
 import { seam as own } from './carry-own.mjs'
 import { seam as provenance } from './carry-provenance.mjs'
+import { seam as release } from './carry-release.mjs'
 import { seam as theme } from './carry-theme.mjs'
 import { seam as tomls } from './carry-tomls.mjs'
 import {
@@ -97,6 +99,7 @@ export const SEAMS = Object.freeze([
   tomls,
   devVars,
   config,
+  release,
   brand,
   theme,
   runtimeNames,

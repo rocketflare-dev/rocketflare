@@ -118,11 +118,27 @@ export function handOverSteps({ workbench, wt, copyRoot, branch, main, legacyRol
   ]
 }
 
+/** The app's own release number and history, which the release seam kept over the rename's. */
+function releaseSection(inventory, rootVersion, main) {
+  const carried = (inventory.files ?? []).some(
+    f => f.class === 'carry' && f.seam === 'release' && f.path === 'CHANGELOG.md'
+  )
+  return [
+    "## The app's release number and changelog",
+    '',
+    `- Root \`package.json\` \`version\`: ${rootVersion ? `\`${rootVersion}\`` : '(not read)'}, the app's own release number, kept over the \`0.1.0\` the rename restarts a copy at (git tag == root version).`,
+    carried
+      ? `- \`CHANGELOG.md\`: the app's own, carried whole from \`${main ?? 'main'}\`.`
+      : "- `CHANGELOG.md`: the app had none: 1.0's empty one is in its place.",
+    '',
+  ]
+}
+
 /**
  * The report's Markdown. `inventory` is the inventory's JSON; `items` the state's items;
  * `commits` the branch's item commits (`itemCommits`);
  * `dropped` the tests step's dropped list; `checks` what `finish` ran; `others` the branch's
- * commits that carry no `Replant-*` trailer.
+ * commits that carry no `Replant-*` trailer; `rootVersion` the worktree's root version.
  */
 export function renderReport({
   state,
@@ -132,6 +148,7 @@ export function renderReport({
   dropped = [],
   checks = [],
   others = [],
+  rootVersion = null,
   legacyRole,
 }) {
   const v = state.release.version
@@ -283,6 +300,7 @@ export function renderReport({
   if (owner.length === 0) L.push('None.', '')
   else for (const i of owner) L.push(`- \`${i.id}\` (${i.kind}): ${i.reason ?? ''}`)
   if (owner.length) L.push('')
+  if (inventory) L.push(...releaseSection(inventory, rootVersion, state.copy.main))
   const regenerated = (inventory?.files ?? []).filter(f => f.class === 'regenerated')
   L.push('## Dropped, not carried', '')
   if (regenerated.length) {

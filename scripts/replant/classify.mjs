@@ -16,7 +16,8 @@
  *   guidance     a kit guidance file the copy changed, split by `separate`
  *   regenerated  a generated or machinery file the copy changed: never carried
  *   carry        taken by a mechanical writer, with the `seam` that takes it: migrations,
- *                provenance and tomls always; brand, theme, runtime names and hooks when edited
+ *                provenance, tomls and CHANGELOG.md always; brand, theme, runtime names and hooks
+ *                when edited
  *   plugin       a file of an installed plugin (not the kit's own), compared with its upstream
  *                where that can be read
  *   deleted      a kit file at the pin the copy does not have, with the surface it belongs to
@@ -59,7 +60,6 @@ export const GENERATED = Object.freeze([
 
 /** The kit's machinery in a copy: replaced by 1.0's, never carried. */
 export const MACHINERY = Object.freeze([
-  'CHANGELOG.md',
   'LICENSE',
   'SECURITY.md',
   'launch.kit.json',
@@ -91,6 +91,8 @@ export const GUIDANCE = Object.freeze([
  */
 export const CARRIES = Object.freeze([
   { seam: 'migrations', always: true, paths: ['apps/web/migrations/**'] },
+  // An app's own release history since 0.16.2, whatever it holds.
+  { seam: 'release', always: true, paths: ['CHANGELOG.md'] },
   {
     seam: 'tomls',
     always: true,

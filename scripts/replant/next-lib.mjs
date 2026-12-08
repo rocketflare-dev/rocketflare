@@ -95,6 +95,7 @@ export const CARRY_SEAMS = Object.freeze([
   'tomls',
   'dev-vars',
   'config',
+  'release',
   'brand',
   'theme',
   'runtime-names',

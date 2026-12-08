@@ -349,8 +349,15 @@ export function appEdits(copy: Copy) {
     '.github/workflows/nightly.yml',
     'on: { schedule: [{ cron: "0 3 * * *" }] }\njobs: { lint: { runs-on: ubuntu-latest, steps: [{ run: node scripts/acme-lint.mjs }] } }\n'
   )
+  // Three releases of its own: the root version moved on, the changelog has a section each.
+  w('package.json', edit(r('package.json'), '"version": "0.1.0"', '"version": "0.1.2"'))
+  w('CHANGELOG.md', APP_CHANGELOG_TEXT)
   copy.commit('the app’s own work')
 }
+
+/** The changelog of the app's own three releases. */
+export const APP_CHANGELOG_TEXT =
+  '# Changelog\n\n## Unreleased\n\n## 0.1.2\n\nThe archive.\n\n## 0.1.1\n\nOrders.\n\n## 0.1.0\n\nFirst.\n'
 
 /** One test file's kit and edited copy template, and the folders made from them. */
 export async function carryWorld() {

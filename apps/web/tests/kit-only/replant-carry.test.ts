@@ -14,7 +14,7 @@ import { readFileSync, rmSync } from 'node:fs'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { statePathOf } from '../../../../scripts/replant/state.mjs'
-import { carryWorld, HAS_OLD_RELEASE } from './fixtures/replant-carry'
+import { APP_CHANGELOG_TEXT, carryWorld, HAS_OLD_RELEASE } from './fixtures/replant-carry'
 import { fakePnpm, git, replant, snapshot } from './fixtures/replant-kit'
 
 type World = Awaited<ReturnType<typeof carryWorld>>
@@ -28,6 +28,7 @@ const SEAMS = [
   'tomls',
   'dev-vars',
   'config',
+  'release',
   'brand',
   'theme',
   'runtime-names',
@@ -102,6 +103,8 @@ describe.skipIf(!HAS_OLD_RELEASE)('replant carry (needs the 0.51.4 tag in this c
       expect(git(a.wt, 'diff-tree', '--no-commit-id', '--name-only', '-r', c), c).not.toBe('')
 
     // What each seam carried.
+    expect(JSON.parse(read(a.wt, 'package.json')).version).toBe('0.1.2')
+    expect(read(a.wt, 'CHANGELOG.md')).toBe(APP_CHANGELOG_TEXT)
     expect(read(a.wt, 'apps/web/src/brand.ts')).toContain("name: 'Acme Helpdesk'")
     expect(read(a.wt, 'apps/web/src/ui/brand/index.ts')).toContain("loginPanelArt: 'type'")
     expect(read(a.wt, 'apps/web/src/ui/brand/BrandMark.tsx')).toContain('<circle cx="5"')

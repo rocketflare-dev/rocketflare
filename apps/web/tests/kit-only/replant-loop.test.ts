@@ -100,6 +100,7 @@ const SEAMS = [
   'tomls',
   'dev-vars',
   'config',
+  'release',
   'brand',
   'theme',
   'runtime-names',
@@ -2401,6 +2402,32 @@ describe('replant next: items closed by rule', () => {
     expect(edits).toContain(
       '`packages/kit-core/src/edited-a.ts`, `packages/kit-core/src/edited-b.ts`, `packages/kit-core/src/edited-c.ts`'
     )
+  })
+
+  it("says the app's release number and changelog are its own, and not dropped", () => {
+    const w = world()
+    const changelog = {
+      id: 'carry-log',
+      path: 'CHANGELOG.md',
+      class: 'carry',
+      seam: 'release',
+    }
+    const render = (files: unknown[]) =>
+      renderReport({
+        state: w.stateOf(),
+        inventory: { files } as never,
+        items: [],
+        commits: {},
+        rootVersion: '0.1.2',
+        legacyRole: 'acme_app',
+      })
+    const carried = render([changelog])
+    const section = carried.slice(carried.indexOf("## The app's release number and changelog"))
+    expect(section).toContain('`0.1.2`')
+    expect(section).toMatch(/`CHANGELOG\.md`: the app's own, carried/)
+    const dropped = carried.slice(carried.indexOf('## Dropped, not carried'))
+    expect(dropped).not.toContain('CHANGELOG.md')
+    expect(render([])).toMatch(/the app had none/)
   })
 
   it('closes the .dev.vars leftover when the copy has none, and leaves it when the copy has one', async () => {

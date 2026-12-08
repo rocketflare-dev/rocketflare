@@ -406,13 +406,14 @@ describe('the classes', () => {
     expect(rule.guidance).toMatchObject({ releases: 2, appBlocks: 2, editedBlocks: 0 })
   })
 
-  it('homes a changed kit test by test-homes, drops an unchanged one, and regenerates machinery', () => {
+  it('homes a changed kit test by test-homes, drops an unchanged one, carries the changelog', () => {
     expect(byPath(first, 'apps/web/tests/api/health.test.ts')).toMatchObject({
       class: 'test',
       disposition: 'kept-as-the-apps',
     })
     expect(cls('apps/web/tests/api/unchanged.test.ts')).toBe('identical')
-    expect(byPath(first, 'CHANGELOG.md')).toMatchObject({ class: 'regenerated', kind: 'machinery' })
+    // The copy's CHANGELOG.md is its own release history, never the kit's machinery.
+    expect(byPath(first, 'CHANGELOG.md')).toMatchObject({ class: 'carry', seam: 'release' })
     expect(cls('pnpm-lock.yaml')).toBe('identical')
   })
 
@@ -432,8 +433,8 @@ describe('the classes', () => {
       edited: 4,
       test: 1,
       guidance: 1,
-      regenerated: 1,
-      carry: 4,
+      regenerated: 0,
+      carry: 5,
       plugin: 3,
       deleted: 1,
     })
@@ -572,6 +573,10 @@ describe('the carries', () => {
       seam: 'theme',
       always: false,
     })
+  })
+
+  it("takes the app's CHANGELOG.md by the release seam, whatever it holds", () => {
+    expect(carryOf('CHANGELOG.md')).toEqual({ seam: 'release', always: true })
   })
 })
 

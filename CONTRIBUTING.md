@@ -784,7 +784,8 @@ seams), both `kitOnly`.
   pin in the app's names, and 1.0's): `migrations` (the folder, role references rewritten by
   `carry-migrations.mjs`), `tomls` (the app's values and bindings on 1.0's shape, 1.0's new keys
   kept, a key both changed listed), `dev-vars`, `config` (`package.json` additions; other config
-  whole or proposed), `brand` (`src/brand.ts`, `ui/brand/`, parsed with `oxc-parser`), `theme`
+  whole or proposed), `release` (the app's root `version` and its `CHANGELOG.md`, which 1.0's
+  rename restarts at `0.1.0` and empty; an app with none keeps 1.0's), `brand` (`src/brand.ts`, `ui/brand/`, parsed with `oxc-parser`), `theme`
   (tokens and stylesheets under the fixed `rocketflare-light/-dark`), `runtime-names` (the CLI's
   `NAMES` and bin from the old `ENV_PREFIX`/`CONFIG_DIR_NAME`), `hooks` (`.claude/settings.json`),
   `ci` (a workflow taken whole only when the kit's side is unchanged since the pin), `assembly`
