@@ -571,7 +571,7 @@
     "kit-core": {
       "name": "@rocketflare/kit-core",
       "version": "1.0.1",
-      "digest": "3295dbc720a0b20af1d9df5c0a7bc6473c3260546b50a438a0751e025f69d0c9",
+      "digest": "728302f2cd1e7661f5314028ab57fb2b9f73fc0068dd37c3fe4426b39c5a2d8a",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@hono/zod-validator": "0.9.1",
@@ -793,7 +793,7 @@
         "tests/api/access-requests.test.ts": "2fcfe0833626759ebe805ae005e2b76d5e396905dd16bad157ab006bfa35e084",
         "tests/api/activity.test.ts": "5e8234bfdc7bb9cc709b68ccd44eb94825675eb7f911c5e6b1a4847756778dc2",
         "tests/api/actor-record-pins.test.ts": "1c24b4738ecdf60dfb053d756e1e590992ee0b919b45564426fc5d0a87eb9921",
-        "tests/api/admin-console-rules.test.ts": "da512bded46ee95cb8b8c2a3a172283ab8f3851bc843b457319dc500b0ec6bd0",
+        "tests/api/admin-console-rules.test.ts": "d73a04cb68683af547f191f49eb73b78c69297cff0e8b395a1f460f7091bef1a",
         "tests/api/admin-member-count.test.ts": "5bfdaf8e94a5b88f6e0ace04abd7020ab6ce2f95413bf94876c0fa1ba7448085",
         "tests/api/admin.test.ts": "51239d0361a5bcfa6751726411e1837b35636873bc26b6136f7777764daac7b9",
         "tests/api/app-telemetry.test.ts": "4ae7fd20cb793c0632269abe108e452d0bcb3baf7eb0fd1c0f9a96f7f40e2169",

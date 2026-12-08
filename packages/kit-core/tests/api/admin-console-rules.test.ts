@@ -293,8 +293,11 @@ describe('the tenancy mode', () => {
 
   it('still answers the tenant list, the tenant detail and a rejection in single mode', async () => {
     // The list holds the one organisation; the admin console's Organisation page opens it from there.
-    const list = await listAdminTenantsAs({ db, cfg: single, auth: admin }, page)
-    expect(list.items.map(t => t.id)).toContain(tenant.id)
+    const list = await listAdminTenantsAs(
+      { db, cfg: single, auth: admin },
+      { ...page, q: tenant.slug }
+    )
+    expect(list.items.map(t => t.id)).toEqual([tenant.id])
     await expect(
       getAdminTenantAs({ db, cfg: single, auth: admin }, tenant.id)
     ).resolves.toMatchObject({ id: tenant.id })
