@@ -138,7 +138,8 @@ sign-in page's). kit-ui reads no `import.meta.env`: the app passes `dev={import.
 (a full-page load: OAuth, dev login, logout), `loginUrl`, `safeReturnUrl`. `kit-nav.ts`: `KIT_NAV`
 and the guard constants the kit's routes share with their nav items (a kit page's `RequireGuard`
 is the constant its `KIT_NAV` item carries). `nav-config.ts`: the nav model (`composeNav`,
-`filterNavConfig`, `activeNavTarget`). `feature-guards.ts` exports only `featureGuard` and the
+`filterNavConfig`, `activeNavTarget`, the drilled level a location opens `drillPathFor`, and the
+walks over children and drill templates the assembly and `SideNav` make). `feature-guards.ts` exports only `featureGuard` and the
 kit's own guard constants built with it (`KNOWLEDGE_FACTS_GUARD`). `notificationLink.ts` maps a
 notification's `type` and `data` to a path (unknown → `null`), for both `NotificationsBell` and
 the notifications page. `settings-path.ts`: `settingsTabPath(id)`.
@@ -152,7 +153,8 @@ the notifications page. `settings-path.ts`: `settingsTabPath(id)`.
   `nav`, filtered by `filterNavConfig`; one item active, the closest match, `activeNavTarget`; a
   live count is `NavItem.badgeKey` resolved by `useNavBadges()` inside it, from the kit's two keys
   or the assembly's `navBadges` sources; a group's `section`, `action` and data `rows` render
-  there too), `UserMenu` (the assembly's `userMenu` links after Notifications), the realtime trio
+  there too, and an item's nested or drill children, the drilled level held by `useNavDrill`
+  beside it), `UserMenu` (the assembly's `userMenu` links after Notifications), the realtime trio
   (`WebSocketProvider`, `WebSocketStatus`, `ConnectionBanner`), `ErrorBoundary`, `BrandFavicon`,
   `EnvironmentBadge` and `ThemeToggle`. `THEMES` in `ThemeToggle.tsx` is the one list of the two
   theme names, which are the same in every app.

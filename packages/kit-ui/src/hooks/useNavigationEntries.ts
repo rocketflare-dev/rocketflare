@@ -24,9 +24,10 @@ import { type KitSettings, useKitUi } from '../kit-ui'
 import {
   composeNav,
   filterNavConfig,
+  isDrillItem,
   isNavGroup,
   type NavConfig,
-  type NavItem,
+  navTree,
   type PluginNavGroup,
 } from '../navigation/nav-config'
 import { settingsTabPath } from '../navigation/settings-path'
@@ -92,10 +93,12 @@ export function navigationEntries(
     out.push(entry)
   }
 
-  // Nav: SideNav's own composition; provenance by item identity (composeNav keeps the objects).
-  const owner = new Map<NavItem, string>()
+  // Nav: SideNav's own composition; provenance by path (filtering copies a parent whose
+  // children it trims), the first unit naming a path owning it.
+  const owner = new Map<string, string>()
   for (const p of plugins)
-    for (const g of p.nav ?? []) for (const i of g.items) owner.set(i, p.shared.id)
+    for (const i of navTree(p.nav ?? [], { templates: false }))
+      if (i.to !== undefined && !owner.has(i.to)) owner.set(i.to, p.shared.id)
   const nav = filterNavConfig(
     composeNav(
       sources.nav,
@@ -103,19 +106,29 @@ export function navigationEntries(
     ),
     canAccess
   )
-  for (const node of nav) {
-    const group = isNavGroup(node) ? (node.label ?? UNLABELLED_NAV_GROUP) : UNLABELLED_NAV_GROUP
-    for (const item of isNavGroup(node) ? node.items : [node]) {
-      add({
-        id: `nav:${item.to}`,
-        label: item.label,
-        to: item.to,
-        group,
-        icon: item.icon,
-        source: owner.get(item) ?? 'kit',
-      })
+  // Every page the nav links to, children and drill panels included (a drilling rows source's
+  // template names no page until a row fills it); a drill panel's pages list under its label.
+  const addNav = (config: NavConfig, outer?: string) => {
+    for (const node of config) {
+      const group = isNavGroup(node)
+        ? (node.label ?? outer ?? UNLABELLED_NAV_GROUP)
+        : (outer ?? UNLABELLED_NAV_GROUP)
+      for (const item of isNavGroup(node) ? node.items : [node]) {
+        if (item.to !== undefined)
+          add({
+            id: `nav:${item.to}`,
+            label: item.label,
+            to: item.to,
+            group,
+            icon: item.icon,
+            source: owner.get(item.to) ?? 'kit',
+          })
+        if (isDrillItem(item)) addNav(item.children, item.label)
+        else if (item.children) addNav(item.children, group)
+      }
     }
   }
+  addNav(nav)
 
   // Settings tabs, only for someone who may open the page at all.
   if (canAccess(sources.settings.guard)) {
