@@ -55,11 +55,17 @@ the plan refuses it, with the upgrade URL. The account also holds your domain as
 moved): the custom-domain `routes` and the Resend DNS records are created in it and `pnpm provision
 preflight` proves it exists — without one, both hosts are `workers.dev` and email is skipped.
 Smart Placement runs the Worker
-near Neon rather than near the user, which is what makes sequential queries cheap. **It covers a
-request only.** Cloudflare places the `fetch` handler and nothing else: a queue job, a cron task and
+near Neon rather than near the user, which is what makes sequential queries cheap, **once it has
+decided, and it may not.** It needs steady traffic from several locations: a probe Worker sent
+about 150 requests from five continents and was still unplaced 50 minutes later, while
+`[placement] region = "aws:<region>"` (in place of `mode`) placed it from the first request. Check a
+deployment by the `cf-placement` response header: `remote-<colo>` is placed, `local-<colo>` is not
+(or is already nearest). An unplaced request pays the user's distance to the database on every
+query. **Placement also covers a request only.** Cloudflare places the `fetch` handler and nothing else: a queue job, a cron task and
 an inbound email run wherever Cloudflare starts them, and a Workflow step is not named as placed
 either. Each database statement they make can cross a continent. Measured once on a staging app
-(Neon in `aws-eu-west-2`): a request ran in MAN and paid 14 ms a query; the job it enqueued ran in
+(Neon in `aws-eu-west-2`): a request ran in MAN, near the database with or without placement, and
+paid 14 ms a query; the job it enqueued ran in
 LAX and paid 149 ms for the same query, 877 ms for a one-statement transaction against 159 ms.
 Budget a job's database time from those numbers, never from a request's, and write a job's rows in
 one statement, not one per row. Nothing local shows it: tests and `pnpm dev` run beside the
@@ -77,7 +83,7 @@ from Cloudflare's documents as read on 2026-12-08:
 |---|---|---|
 | Postgres | the Neon project's region (or your Postgres under `postgres`) | yes: you choose it |
 | A request (`fetch`) | TLS ends at the data centre nearest the user; the Worker runs there or where placement puts it | Regional Services (Enterprise add-on) keeps TLS termination and execution in a region, on a custom domain only, never `workers.dev`. `EU` and `UK` are separate regions |
-| A queue job, a cron task | anywhere (a cron runs "on underutilized machines") (one job measured in LAX with the database in London); the job's payload and every row it reads are in memory there | none: "Regional Services does not apply to other Worker triggers, like Queues or Cron Triggers" |
+| A queue job, a cron task, an inbound email | anywhere (a cron runs "on underutilized machines") (one job measured in LAX with the database in London); the job's payload and every row it reads are in memory there | none: "Regional Services does not apply to other Worker triggers, like Queues or Cron Triggers" |
 | A queued message, at rest (the dead-letter queue included) | not documented. `email.send` carries the address and the rendered body; most other kit jobs carry ids | none documented |
 | A Workflow step (agent runs), and what a step returns, at rest | not documented | none documented |
 | `FILES` (R2) | chosen by Cloudflare from where the bucket was created | a bucket `jurisdiction` (`eu`), set at creation and never changed after. The kit's tomls and provisioning set none, and direct uploads sign for the default endpoint only (`presignR2Put`), not the `<account>.eu.r2.cloudflarestorage.com` a jurisdiction's bucket answers on, so they need a code change first. No `uk` jurisdiction is documented |

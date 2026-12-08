@@ -1312,7 +1312,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "1.1.0",
-      "digest": "8a56bf84b122ade6cb0c6eec9c9756955f91c5de08571018ff21ba97659e6c7a",
+      "digest": "37725af1b2989fe58ce651625c2acdb7d6e5ee9d234b2462ba68b7ab2fc96c48",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1574,8 +1574,8 @@
         "tests/config/fixtures/sealed-tree.ts": "34116ddc75379fd45b83b3bf8609b493d7a494391f175c61117bf42fda3bf4fe",
         "tests/config/fixtures/upgrade-kit.ts": "26a6dccf03a1c08d1c69798a6ca8010bb28b41f0def68953d0140d0067620c54",
         "tests/config/fixtures/upgrade-run.ts": "b66de7d07cf9f0be26787810cfc157c8af582c319e9b890fea6e73ae6d44ec90",
-        "tests/config/fixtures/wrangler.staging.toml": "0765356338d5aeb8979f24dcd254c06d5c02e3f45c878876730c79322b47028f",
-        "tests/config/fixtures/wrangler.toml": "bfa3383f482540a4f663d529e3c6b3afc029575011f11effbdc14ffbd59ac9d9",
+        "tests/config/fixtures/wrangler.staging.toml": "770ef65453349377e50215c5d8d8bdc7ef6264ad5df159126829eaa7cc1da1f3",
+        "tests/config/fixtures/wrangler.toml": "c9faf00b9c92ae335bd2e8174454349ac211f9dcfd95dd7576317b6e8217829e",
         "tests/config/gate-changed.test.ts": "338950cf0a327bbef8068390de47818265ad361dafe3961a69fe0b35096ac9ca",
         "tests/config/gate-record.test.ts": "1e602345bce335913d7e848df8566368efb14ed44d78aef555c5d4ac8d96901f",
         "tests/config/gate.test.ts": "74821033b31e53178467dec0529fe3e830029380ec7837bb1e153b965e0467d7",
