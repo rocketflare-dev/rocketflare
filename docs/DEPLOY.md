@@ -55,7 +55,40 @@ the plan refuses it, with the upgrade URL. The account also holds your domain as
 moved): the custom-domain `routes` and the Resend DNS records are created in it and `pnpm provision
 preflight` proves it exists — without one, both hosts are `workers.dev` and email is skipped.
 Smart Placement runs the Worker
-near Neon rather than near the user, which is what makes sequential queries cheap.
+near Neon rather than near the user, which is what makes sequential queries cheap. **It covers a
+request only.** Cloudflare places the `fetch` handler and nothing else: a queue job, a cron task and
+an inbound email run wherever Cloudflare starts them, and a Workflow step is not named as placed
+either. Each database statement they make can cross a continent. Measured once on a staging app
+(Neon in `aws-eu-west-2`): a request ran in MAN and paid 14 ms a query; the job it enqueued ran in
+LAX and paid 149 ms for the same query, 877 ms for a one-statement transaction against 159 ms.
+Budget a job's database time from those numbers, never from a request's, and write a job's rows in
+one statement, not one per row. Nothing local shows it: tests and `pnpm dev` run beside the
+database. A placement hint (`region`, `host`) has the same limit. It is also where the job's data is
+processed: § Data residency.
+
+## Data residency
+
+**The kit as shipped keeps the database in one region and promises nothing else.** Placement is a
+latency feature, not a residency control: Cloudflare documents it only as reducing latency, keeps
+1% of requests unplaced as a baseline, and places `fetch` alone. Where each part runs and rests,
+from Cloudflare's documents as read on 2026-12-08:
+
+| Part | Where | A control exists? |
+|---|---|---|
+| Postgres | the Neon project's region (or your Postgres under `postgres`) | yes: you choose it |
+| A request (`fetch`) | TLS ends at the data centre nearest the user; the Worker runs there or where placement puts it | Regional Services (Enterprise add-on) keeps TLS termination and execution in a region, on a custom domain only, never `workers.dev`. `EU` and `UK` are separate regions |
+| A queue job, a cron task | anywhere (one job measured in LAX with the database in London); the job's payload and every row it reads are in memory there | none: "Regional Services does not apply to other Worker triggers, like Queues or Cron Triggers" |
+| A Workflow step (agent runs) | not documented | none documented |
+| `FILES` (R2) | chosen by Cloudflare from where the bucket was created | a bucket `jurisdiction` (`eu`), set at creation and never changed after. The kit's tomls and provisioning set none. No `uk` jurisdiction is documented |
+| `NotificationsHub` (Durable Object) | near whoever first reaches it | a namespace `jurisdiction` (`eu`). The kit uses none |
+| `RATE_LIMIT_KV` | global | none: KV has no jurisdiction |
+| Workers AI, a tenant's model provider | the provider's choice | not through the kit |
+
+So an app that must keep personal data in a region cannot say so of its background work today, and
+of its requests only with Regional Services. Running a job's work in the Worker's own `fetch` would
+not change that by itself: the queue hands the message to a consumer wherever it starts. Whether
+the EU, the UK or both satisfy a contract is the app's question: `aws-eu-west-2` (London) is in
+the UK, not the EU, and Cloudflare's `eu` jurisdictions do not name the UK.
 
 ## Database driver (D35)
 

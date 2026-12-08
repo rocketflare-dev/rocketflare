@@ -1,0 +1,33 @@
+name = "rocketflare-placement-probe"
+main = "worker.js"
+compatibility_date = "2026-06-01"
+workers_dev = true
+
+[vars]
+PROBE_URL = ""                          # an HTTPS URL in the database's region (README.md)
+
+[placement]
+region = "aws:eu-west-2"                # the database's region; or mode = "smart" (README.md)
+
+[[services]]
+binding = "SELF"
+service = "rocketflare-placement-probe"
+
+[[queues.producers]]
+binding = "PROBE_QUEUE"
+queue = "rocketflare-placement-probe"
+
+[[queues.consumers]]
+queue = "rocketflare-placement-probe"
+max_batch_size = 1
+
+[[workflows]]
+name = "rocketflare-placement-probe"
+binding = "PROBE_WORKFLOW"
+class_name = "ProbeWorkflow"
+
+[triggers]
+crons = ["* * * * *"]
+
+[observability]
+enabled = true
