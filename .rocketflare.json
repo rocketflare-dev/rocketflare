@@ -766,6 +766,7 @@
     "scripts/lib/replant-entity-types.mjs",
     "scripts/lib/replant-entity-types.d.mts",
     "scripts/codemod/**",
+    "scripts/placement-probe/**",
     "scripts/lib/test-homes.mjs",
     "scripts/lib/test-homes.json",
     "scripts/kit-boundaries.mjs",

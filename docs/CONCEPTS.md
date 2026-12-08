@@ -1063,7 +1063,12 @@ work goes to `AGENT_RUN_WORKFLOW`, and cron only dispatches.
   `document.index`/`document.convert`/`document.reembed`, `chat.compact`. The magic link stays
   inline. A message that fails all its `max_retries` lands in the dead-letter queue
   (`<app>-jobs-dlq`, `-staging` on staging; no consumer bound, inspected from the dashboard) rather
-  than being deleted.
+  than being deleted. **A job runs far from the database.** `[placement] mode = "smart"` places
+  the `fetch` handler only, so a job's, a cron task's and an inbound email's statements each pay
+  the distance from wherever Cloudflare started the handler (about 140 ms a statement in the one
+  measurement, against 10–15 ms in a request that is near it, which placement gives only once it
+  has decided; `docs/DEPLOY.md`, "Topology"). Batch a job's
+  writes into one statement.
   Detail: `.claude/rules/kit/api.md`.
 - **Who background work runs as (the actor).** One `Actor` type (`packages/kit-core/src/permissions/internal/actor.ts`): a
   `person` (`userId`, `tenantId`, `role`, `groupIds`, and `via` — `session`, `apiKey`, `mcp`,
@@ -1199,7 +1204,11 @@ work goes to `AGENT_RUN_WORKFLOW`, and cron only dispatches.
 tenant (there is no activity log to write to); a row written on sign-in or by an IdP identity
 event carries no actor, since none exists yet; a plugin's own Workflow class gets no actor on its steps (`WorkflowInvocation.actor`
 exists, nothing sets it); the DO 101 upgrade is untestable under Node; nothing reads or
-replays the dead-letter queue (no consumer, no alert, no admin view); no vitest-pool-workers smoke
+replays the dead-letter queue (no consumer, no alert, no admin view); background work is not placed
+near the database (Smart Placement covers `fetch` only: a job, a cron task, an inbound email, and
+as far as Cloudflare documents a Workflow step, run where Cloudflare starts them), and nothing but
+the database's region is pinned for residency (no jurisdiction on `FILES` or the notifications
+Durable Object or KV, none possible for jobs or crons: `docs/DEPLOY.md`, "Data residency"); no vitest-pool-workers smoke
 project. Every member is on the platform, but the run body still defaults its agents to the app's
 registry (the host has no agent directory yet). Plugin contexts carry the platform their invocation holds (`PluginContext.platform`, §16);
 only a context a plugin assembled by hand has none: the kit-sdk forms refuse it, and the app's
