@@ -11,7 +11,7 @@ manual: false
 
 Two comments that still said the admin console's organisation list answers 404 `tenancy_mode_single` in single mode now say it lists the one organisation, as it has since 1.1.0.
 
-- `apps/web/src/api/routes/admin.ts`: the header names what works in single mode and what is 404 `tenancy_mode_single` (the issuer-org link, organisation delete, the per-organisation flag overrides).
+- `apps/web/src/api/routes/admin.ts`: the header names what works in single mode and what is 404 `tenancy_mode_single` (the issuer-org link, organisation delete, approving an access request as a new organisation, the per-organisation flag overrides).
 - `packages/kit-core/src/org/tenancy.ts`: the header names the issuer-org link instead of the admin list.
 
 ## How to apply
