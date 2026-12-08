@@ -1026,11 +1026,11 @@ same on every run and survives commits that do not change the file's class:
 
 | Class | Rule |
 |---|---|
-| `carry` | Always for `apps/web/migrations/**`, the two tomls and the provenance file; for brand, theme, runtime-name and hooks files only when edited. Tagged with the seam (`migrations`, `tomls`, `provenance`, `brand`, `theme`, `runtime-names`, `hooks`) |
+| `carry` | Always for `apps/web/migrations/**`, the two tomls, the provenance file and `CHANGELOG.md` (the app's own release history); for brand, theme, runtime-name and hooks files only when edited. Tagged with the seam (`migrations`, `tomls`, `provenance`, `release`, `brand`, `theme`, `runtime-names`, `hooks`) |
 | `plugin` | A file under an installed plugin's surface `paths`. The kit's own (`example-feature`) is compared with the kit; another with its repository at the recorded commit when a local clone is given (`--plugin-source`, matched by its `origin` URL), else `not-compared` with the reason; an app-owned one (no source repository) is `own` |
 | `own` | No kit file at the path at the pin, or a kit-only one; `kind` code, test, docs or config (assets count as code) |
 | `identical` | `via` `bytes` (equal blob ids), `translated`, `formatted` or `whitespace`, tried in that order |
-| `regenerated` | An edited generated file (`pnpm-lock.yaml`, `public-functions.json`, `worker-configuration.d.ts`, the plugin API docs, the ledgers) or machinery (`CHANGELOG.md`, `LICENSE`, `SECURITY.md`, `launch.kit.json`, `rf-*` skills, `scripts/**`, `docs/upgrades/**`, `.github/**`) |
+| `regenerated` | An edited generated file (`pnpm-lock.yaml`, `public-functions.json`, `worker-configuration.d.ts`, the plugin API docs, the ledgers) or machinery (`LICENSE`, `SECURITY.md`, `launch.kit.json`, `rf-*` skills, `scripts/**`, `docs/upgrades/**`, `.github/**`) |
 | `guidance` | An edited guidance file, with `separate()`'s split against the file at every release tag up to the pin (and the pin's commit when no tag names it), each translated with the pin's rename; `appFile` is where the copy's blocks go (`appFileFor`) |
 | `test` | An edited kit test, with its `test-homes.json` rows (two for a test cut in two) and the R11 disposition |
 | `edited` | Every other edited kit file: `area` code or config, its 1.0 `home` (scaffold; sealed with package, module and tier from 1.0's `exports`; plugin package; or gone), the kit's own line change to it from the pin to 1.0, `reappliesWithoutJudgement` (home exists and kit change ≤ 10 lines, added plus removed), and seam tags (Part 3.4's list) |

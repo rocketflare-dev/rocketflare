@@ -42,5 +42,7 @@ export function renderReport(args: {
   dropped?: readonly { path: string; why: string }[]
   checks?: readonly { command: string; result: string }[]
   others?: readonly { sha: string; subject: string }[]
+  /** The worktree's root `package.json` `version`, when it could be read. */
+  rootVersion?: string | null
   legacyRole: string
 }): string

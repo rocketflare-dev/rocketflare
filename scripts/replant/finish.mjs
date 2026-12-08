@@ -38,6 +38,16 @@ temporary skill; prints what the person does next. Never pushes, never touches a
   --apply     run the checks, write the report, remove the skill (without: what it would do)
   --no-gate   skip \`pnpm gate\` (the report says it was not run)`
 
+/** The worktree's root `package.json` `version`, or null when it cannot be read. */
+function rootVersionOf(wt) {
+  try {
+    const v = JSON.parse(readFileSync(path.join(wt, 'package.json'), 'utf8')).version
+    return typeof v === 'string' ? v : null
+  } catch {
+    return null
+  }
+}
+
 /** The report's path in the worktree. */
 export const reportPathOf = version => `docs/app/replant-${version}.md`
 
@@ -198,6 +208,7 @@ export async function main(argv, io = consoleIo()) {
   } catch {}
   const rf = JSON.parse(readFileSync(path.join(wt, '.rocketflare.json'), 'utf8'))
   const legacyRole = rf.replanted?.legacyRole ?? `${state.copy.app.slug.replaceAll('-', '_')}_app`
+  const rootVersion = rootVersionOf(wt)
   const { commits } = replantHistory(wt, 'HEAD')
   const subjects = new Map(
     gitOut(wt, ['log', '--format=%H%x1f%s', 'HEAD'])
@@ -214,6 +225,7 @@ export async function main(argv, io = consoleIo()) {
     dropped,
     checks,
     others: withSubjects.filter(c => !Object.keys(c.trailers).some(k => k.startsWith('Replant-'))),
+    rootVersion,
     legacyRole,
   })
   const file = path.join(wt, report)
