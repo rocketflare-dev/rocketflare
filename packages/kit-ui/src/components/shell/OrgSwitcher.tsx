@@ -54,9 +54,10 @@ export function OrgSwitcher() {
   }
 
   return (
-    <details ref={ref} className="dropdown">
+    // Shrinks before the top bar's fixed controls do: the name truncates, the panel keeps its width.
+    <details ref={ref} className="dropdown min-w-0">
       <summary
-        className="btn btn-ghost btn-sm gap-1.5 max-w-[8.5rem] sm:max-w-[14rem] font-medium list-none"
+        className="btn btn-ghost btn-sm gap-1.5 w-full min-w-0 max-w-[8.5rem] sm:max-w-[14rem] font-medium list-none pointer-coarse:min-h-11"
         aria-label={`Organisation: ${tenant.name}`}
       >
         <BuildingOffice2Icon className="w-4 h-4 text-muted shrink-0" />

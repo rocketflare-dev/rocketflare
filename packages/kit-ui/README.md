@@ -150,7 +150,10 @@ the notifications page. `settings-path.ts`: `settingsTabPath(id)`.
 - The shell (`components/shell/`): `Layout` (slots `headerStart` = `OrgSwitcher`, `headerCenter`
   = the `center` plugin header items, `headerEnd` = the `end` plugin header items, then
   `NotificationsBell` and `UserMenu`, and `sidebarFooter`; its `workspace` prop gives a
-  workspace-tier route the icon rail, no padding and the full height), `SideNav` (the assembly's
+  workspace-tier route the icon rail, no padding and the full height; below `lg` it draws the
+  brand in the top bar, yielding to `headerStart` as `brandBesideHeaderStart` says, and its
+  drawer opens under the bar, closes on a change of route and is the `#drawer-toggle` checkbox,
+  read and written by the private `useDrawer.ts`), `SideNav` (the assembly's
   `nav`, filtered by `filterNavConfig`; one item active, the closest match, `activeNavTarget`; a
   live count is `NavItem.badgeKey` resolved by `useNavBadges()` inside it, from the kit's two keys
   or the assembly's `navBadges` sources; a group's `section`, `action` and data `rows` render
