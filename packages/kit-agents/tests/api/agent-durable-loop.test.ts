@@ -318,7 +318,10 @@ describe('ctx.once key safety', () => {
     const params = await enqueueAndClaim(env)
     const outcome = await attempt(env, params)
     expect(outcome.status).toBe('failed')
-    expect(outcome.error).toMatch(/ctx\.once\("search"\) was called twice/)
+    expect(outcome.errorCode).toBe('agent_effect_key_conflict')
+    expect((await getRun(db, params.tenantId, params.runId))?.error).toMatch(
+      /ctx\.once\("search"\) was called twice/
+    )
     const events = await listEvents(db, params.tenantId, params.runId)
     expect(events.find(e => e.type === 'error')?.data).toMatchObject({
       code: ERROR_CODES.agentEffectKeyConflict,

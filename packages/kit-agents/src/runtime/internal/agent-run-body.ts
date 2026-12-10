@@ -193,7 +193,7 @@ export async function runAgentRun(
       outcome = {
         runId: params.runId,
         status: 'failed',
-        error: `The agent asked for input more than ${maxInterruptRounds} times without finishing`,
+        errorCode: 'agent_interrupt_rounds_exceeded',
       }
       break
     }
@@ -229,6 +229,7 @@ export async function runAgentRun(
           finishStep(db, platform, logger, params, outcome, {
             roles,
             privacyOf: key => agents.get(key)?.meta.modelCall?.privacy,
+            maxInterruptRounds,
           })
         )
       )
@@ -242,6 +243,7 @@ export async function runAgentRun(
         cfg,
         roles,
         privacyOf: key => agents.get(key)?.meta.modelCall?.privacy,
+        maxInterruptRounds,
       })
       await announceRunSettled(db, settled, params)
       return finished
