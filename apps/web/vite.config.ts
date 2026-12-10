@@ -9,6 +9,7 @@ import { devAllowedHosts, devHost, devPort } from '@rocketflare/kit-tools/setup/
 import {
   CLIENT_OUT_DIR,
   devWatchIgnored,
+  serveHostPublic,
   servePluginBuilds,
   stripBuiltDevVars,
   WORKER_ENVIRONMENT,
@@ -58,6 +59,9 @@ export default defineConfig(({ command }) => ({
     // config to dist/api (packages/kit-tools/src/setup/dev-worker.mjs).
     cloudflare(workerPluginOptions({ webDir, command })),
     stripBuiltDevVars(),
+    // apps/web/public/ (a plugin's host files, public/<id>/): served in dev, emitted into dist/ui.
+    // Before servePluginBuilds, so dev never answers from a stale dist/ui copy.
+    serveHostPublic({ webDir }),
     // What an installed plugin's own build wrote under dist/ui (a `dev.processes` watcher).
     servePluginBuilds({ webDir }),
     pageIdentityPlugin(),

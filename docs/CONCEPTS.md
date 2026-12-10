@@ -3688,6 +3688,11 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
   the gate's build step and `pnpm run deploy` run it too, and a failure fails the build. In
   development, what a `dev` process writes under `apps/web/dist/ui/<dir>/` (any directory but
   `assets`) is served by Vite (`servePluginBuilds`, `packages/kit-tools/src/setup/dev-worker.mjs`).
+  A plugin's browser-fetched host files (`hostFiles` into `apps/web/public/<id>/`) are served at
+  `/<id>/…` in dev and copied into `dist/ui` by the build (`serveHostPublic`, same file), so the
+  asset router serves them in production; dotfiles, dot-segments, symbolic links and what
+  `server.fs.deny` names are refused, and the build fails on a path `apps/web/src/ui/public/`
+  holds too.
   There is nothing to proxy: the Worker runs inside Vite, a plugin's routes are its `apiPrefixes`
   (the tomls' `run_worker_first`), and Vite answers a `*.localhost` site host itself. `proxy` and
   `siteHosts`, from before 1.0, are retired: a manifest that still has them is read without them,

@@ -5,14 +5,17 @@
  * deployable config to `dist/api`. Over temp directories, never the checkout, except the last
  * block, which reads this checkout's own configs.
  */
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   BUILT_WORKER_CONFIG,
+  hostPublicFile,
+  hostPublicPathAllowed,
   pluginBuildDirs,
   pluginBuildFile,
+  serveHostPublic,
   stripBuiltDevVars,
   WORKER_ENVIRONMENT,
   workerBuildOptions,
@@ -125,6 +128,137 @@ describe('serving what a plugin build wrote under dist/ui', () => {
     expect(pluginBuildFile(dist, dirs, '/site-assets/%2e%2e/index.html')).toBeNull()
     expect(pluginBuildFile(dist, dirs, '/site-assets')).toBeNull()
     expect(pluginBuildFile(dist, dirs, '/%E0%A4%A')).toBeNull()
+  })
+})
+
+describe('the host public folder, apps/web/public/', () => {
+  // Vite's own defaults for server.fs.deny, as apps/web/vite.config.ts writes them out.
+  const DENY = ['.env', '.env.*', '*.{crt,pem,key,p12,pfx,cer,der}', '**/.git/**', '.dev.vars']
+  type Middleware = (
+    req: { method: string; url: string },
+    res: { setHeader: (k: string, v: string) => void; end: (body?: Buffer) => void },
+    next: () => void
+  ) => void
+  type Hooks = {
+    configResolved: (c: unknown) => void
+    configureServer: (s: unknown) => void
+    generateBundle: (this: unknown) => void
+  }
+
+  function app() {
+    const dir = web()
+    mkdirSync(path.join(dir, 'public/guide/images'), { recursive: true })
+    mkdirSync(path.join(dir, 'src/ui/public'), { recursive: true })
+    writeFileSync(path.join(dir, 'public/guide/images/a.png'), 'PNG')
+    writeFileSync(path.join(dir, 'public/guide/notes.txt'), 'notes')
+    return dir
+  }
+  function plugin(dir: string) {
+    const p = serveHostPublic({ webDir: dir }) as unknown as Hooks
+    p.configResolved({ server: { fs: { deny: DENY } }, publicDir: path.join(dir, 'src/ui/public') })
+    return p
+  }
+  function get(dir: string, url: string, method = 'GET') {
+    let handler: Middleware | undefined
+    plugin(dir).configureServer({ middlewares: { use: (h: Middleware) => (handler = h) } })
+    const headers: Record<string, string> = {}
+    let body: string | undefined
+    let fellThrough = false
+    handler?.(
+      { method, url },
+      { setHeader: (k, v) => (headers[k] = v), end: b => (body = b?.toString()) },
+      () => (fellThrough = true)
+    )
+    return { headers, body, fellThrough }
+  }
+  function build(dir: string, consumer = 'client') {
+    const emitted: Record<string, string> = {}
+    const warnings: string[] = []
+    const ctx = {
+      environment: { config: { consumer } },
+      emitFile: (f: { fileName: string; source: Buffer }) =>
+        (emitted[f.fileName] = f.source.toString()),
+      warn: (m: string) => warnings.push(m),
+      error: (m: string) => {
+        throw new Error(m)
+      },
+    }
+    plugin(dir).generateBundle.call(ctx)
+    return { emitted, warnings }
+  }
+
+  it('answers a file there in dev with its content type, and HEAD without a body', () => {
+    const dir = app()
+    const png = get(dir, '/guide/images/a.png?v=2')
+    expect(png).toEqual({
+      headers: { 'Content-Type': 'image/png', 'Cache-Control': 'no-cache' },
+      body: 'PNG',
+      fellThrough: false,
+    })
+    expect(get(dir, '/guide/notes.txt').headers['Content-Type']).toBe('text/plain')
+    expect(get(dir, '/guide/notes.txt', 'HEAD').body).toBeUndefined()
+  })
+
+  it('falls through for anything else: a missing file, a folder, a POST, no folder at all', () => {
+    const dir = app()
+    expect(get(dir, '/guide/images/none.png').fellThrough).toBe(true)
+    expect(get(dir, '/guide/images').fellThrough).toBe(true)
+    expect(get(dir, '/').fellThrough).toBe(true)
+    expect(get(dir, '/guide/notes.txt', 'POST').fellThrough).toBe(true)
+    expect(get(web(), '/guide/notes.txt').fellThrough).toBe(true)
+  })
+
+  it('refuses dot-segments, dotfiles, denied names and symbolic links', () => {
+    const dir = app()
+    writeFileSync(path.join(dir, 'public/guide/.env'), 'SECRET=1')
+    writeFileSync(path.join(dir, 'public/guide/key.pem'), 'KEY')
+    writeFileSync(path.join(dir, 'secret.txt'), 'outside')
+    symlinkSync(path.join(dir, 'secret.txt'), path.join(dir, 'public/guide/link.txt'))
+    symlinkSync(path.join(dir, 'src'), path.join(dir, 'public/linked'))
+    const pub = path.join(dir, 'public')
+    for (const url of [
+      '/guide/../../secret.txt',
+      '/guide/%2e%2e/%2e%2e/secret.txt',
+      '/guide/./notes.txt',
+      '/guide//notes.txt',
+      '/guide/.env',
+      '/guide/key.pem',
+      '/guide/link.txt',
+      '/linked/ui/public/x',
+      '/guide\\notes.txt',
+      '/%E0%A4%A',
+    ]) {
+      expect(hostPublicFile(pub, url, DENY), url).toBeNull()
+      expect(get(dir, url).fellThrough, url).toBe(true)
+    }
+    expect(hostPublicPathAllowed('a/.git/b', DENY)).toBe(false)
+    expect(hostPublicPathAllowed('guide/images/a.png', DENY)).toBe(true)
+  })
+
+  it('emits every file there into the client build at the same path, never the Worker build', () => {
+    const dir = app()
+    writeFileSync(path.join(dir, 'public/guide/.DS_Store'), 'x')
+    const { emitted, warnings } = build(dir)
+    expect(emitted).toEqual({ 'guide/images/a.png': 'PNG', 'guide/notes.txt': 'notes' })
+    expect(warnings.join('\n')).toContain('guide/.DS_Store')
+    expect(build(dir, 'server').emitted).toEqual({})
+    expect(build(web()).emitted).toEqual({})
+  })
+
+  it("fails the build on a path Vite's public dir holds too, and on a symbolic link", () => {
+    const dir = app()
+    mkdirSync(path.join(dir, 'src/ui/public/guide'), { recursive: true })
+    writeFileSync(path.join(dir, 'src/ui/public/guide/notes.txt'), 'other')
+    expect(() => build(dir)).toThrow(/both hold: guide\/notes\.txt/)
+    const linked = app()
+    symlinkSync(path.join(linked, 'wrangler.toml'), path.join(linked, 'public/guide/w.toml'))
+    expect(() => build(linked)).toThrow(/symbolic link.*guide\/w\.toml/)
+  })
+
+  it("keeps servePluginBuilds from answering a copy of the folder's directories in dist/ui", () => {
+    expect(pluginBuildDirs(['assets', 'guide', 'site-assets'], ['robots.txt', 'guide'])).toEqual([
+      'site-assets',
+    ])
   })
 })
 

@@ -40,3 +40,15 @@ export function stripBuiltDevVars(): Plugin
 export function pluginBuildDirs(distEntries: string[], publicEntries?: string[]): string[]
 export function pluginBuildFile(distDir: string, dirs: string[], urlPath: string): string | null
 export function servePluginBuilds(options: { webDir: string; root?: string }): Plugin
+export const HOST_PUBLIC_DIR: 'public'
+export function hostPublicPathAllowed(rel: string, deny?: readonly string[]): boolean
+export function hostPublicFile(
+  publicDir: string,
+  urlPath: string,
+  deny?: readonly string[]
+): string | null
+export function hostPublicFiles(
+  publicDir: string,
+  deny?: readonly string[]
+): { files: string[]; skipped: string[]; symlinks: string[] }
+export function serveHostPublic(options: { webDir: string }): Plugin
