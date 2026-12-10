@@ -504,6 +504,18 @@
   }
 }
 
+/* The drawer shows the brand where the top bar's gives way to `headerStart` (`Layout`). */
+@media (width < 40rem) {
+  .app-drawer[data-brand-beside="from-sm"]:has(.app-header-start:not(:empty)) .app-nav-brand {
+    display: flex;
+  }
+}
+@media (width < 64rem) {
+  .app-drawer[data-brand-beside="never"]:has(.app-header-start:not(:empty)) .app-nav-brand {
+    display: flex;
+  }
+}
+
 /* A control drawn smaller than a fingertip (a badge, a breadcrumb link) keeps its look and takes a
    44px tap: an invisible ::after grows its hit area on a coarse pointer, never shrinks it. */
 @media (pointer: coarse) {

@@ -582,9 +582,10 @@ export default function SideNav({ items, footer, forceCollapsed }: SideNavProps)
       onKeyDown={closeDrawerOnEscape}
     >
       {/* Brand — the same height as the top bar, so the logo sits on the header's line. Below
-          `lg` the drawer opens under the top bar, which carries the brand itself (`Layout`). */}
+          `lg` the drawer opens under the top bar, which carries the brand itself (`Layout`);
+          `kit.css` shows this row there while the top bar's brand gives way to `headerStart`. */}
       <div
-        className={`hidden lg:flex items-center gap-2.5 h-14 px-4 ${isCollapsed ? 'justify-center' : ''}`}
+        className={`app-nav-brand hidden lg:flex items-center gap-2.5 h-14 px-4 ${isCollapsed ? 'justify-center' : ''}`}
       >
         <Link to="/" className="flex items-center gap-2.5 truncate" aria-label={name}>
           <LogoMark />
