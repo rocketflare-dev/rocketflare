@@ -14,19 +14,40 @@ export interface HubBindings {
   NOTIFICATIONS_HUB?: DurableObjectNamespace<NotificationsHubObject>
 }
 
+type HubNamespace = DurableObjectNamespace<NotificationsHubObject>
+
+/**
+ * The namespace inside `DATA_JURISDICTION`, when set. Local workerd (`pnpm dev`) throws
+ * "Jurisdiction restrictions are not implemented in workerd", so under `APP_ENV=development` the
+ * namespace itself stands in; anywhere else the error stands, rather than a hub quietly outside
+ * the jurisdiction.
+ */
+function inJurisdiction(
+  bound: HubNamespace,
+  config: Pick<CoreConfig, 'APP_ENV' | 'DATA_JURISDICTION'>
+): HubNamespace {
+  if (!config.DATA_JURISDICTION) return bound
+  try {
+    return bound.jurisdiction(config.DATA_JURISDICTION)
+  } catch (err) {
+    if (config.APP_ENV === 'development') return bound
+    throw err
+  }
+}
+
 /**
  * The hub, or `null` without the binding (tests, zero-config dev): every nudge is then a no-op.
- * With a `jurisdiction` (`DATA_JURISDICTION`) every hub object is created and runs inside it
+ * With `DATA_JURISDICTION` every hub object is created and runs inside it
  * (`namespace.jurisdiction(j)`). The hubs hold nothing at rest, so the objects addressed before
  * the jurisdiction was set are simply never reached again.
  */
 export function cloudflareRealtime(
   env: HubBindings,
-  jurisdiction?: CoreConfig['DATA_JURISDICTION']
+  config: Pick<CoreConfig, 'APP_ENV' | 'DATA_JURISDICTION'> = { APP_ENV: 'development' }
 ): RealtimeHub | null {
   const bound = env.NOTIFICATIONS_HUB
   if (!bound) return null
-  const namespace = jurisdiction ? bound.jurisdiction(jurisdiction) : bound
+  const namespace = inJurisdiction(bound, config)
   const stub = (tenantId: string) => namespace.get(namespace.idFromName(tenantId))
   return {
     toTenant: (tenantId, event) => stub(tenantId).broadcast(event),
