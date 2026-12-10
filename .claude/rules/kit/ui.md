@@ -244,6 +244,16 @@ kit-ui's `streams/internal/websocketStore.ts` (written by `streams/internal/webs
   the nav (plain data for the pure, tested `filterNavConfig`), with **a dot on the icon when the
   nav is collapsed**. Configuring the nav (groups, children, counts, rows):
   `.claude/rules/kit/nav.md`
+- **The shell's drawer is the `#drawer-toggle` checkbox** (kit-ui's private
+  `components/shell/useDrawer.ts` reads and writes it). `Layout` closes it on every change of
+  route, so never close it from a link's `onClick`; code that sets `checked` itself dispatches
+  `change`, or the menu button's label and `aria-expanded` go stale. Below `lg` the drawer opens
+  under the top bar and the bar draws the brand (`brandBesideHeaderStart` says when it gives way
+  to `headerStart`); never patch the drawer's markup with CSS in the app
+- **A control on a phone takes a 44 px target**: `pointer-coarse:min-h-11` (with
+  `pointer-coarse:min-w-11` for an icon button), or `kit.css`'s `.touch-target` where the control
+  must keep its drawn size (a badge, a link in small text). The top bar fits a 360 px row: a
+  `headerStart` item shrinks (`min-w-0`, a truncating label), the controls after it do not
 - **A notification's `data` is its deep link** (kit-ui's `navigation/notificationLink.ts`, unknown → `null`),
   shared by the bell AND the list
 - kit-ui's `components/chat/` (`Markdown`, `ChatBubble`, `StatRows`) is NOT in the eager `components/shared`

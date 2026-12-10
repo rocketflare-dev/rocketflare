@@ -1,19 +1,34 @@
-import { Bars3Icon } from '@heroicons/react/24/outline'
-import type { ReactNode } from 'react'
-import { useLocation } from 'react-router'
+import { Bars3Icon, XMarkIcon } from '@heroicons/react/24/outline'
+import { type ReactNode, useEffect } from 'react'
+import { Link, useLocation } from 'react-router'
+import { useAppInfo } from '../../hooks/useAppInfo'
 import { useEnvironmentTitle } from '../../hooks/useEnvironmentTitle'
+import { LogoMark } from '../shared/LogoMark'
 import { EnvironmentBadge } from './EnvironmentBadge'
 import { ErrorBoundary } from './ErrorBoundary'
 import SideNav from './SideNav'
 import ThemeToggle from './ThemeToggle'
+import { DRAWER_TOGGLE_ID, keepsDrawerOpen, setDrawerOpen, useDrawerOpen } from './useDrawer'
+
+/**
+ * Where the top bar's brand shows while `headerStart` renders something (below `lg` only: from
+ * `lg` up the side nav carries the brand). With `headerStart` empty the brand always shows.
+ */
+export type BrandBesideHeaderStart = 'always' | 'from-sm' | 'never'
 
 export interface LayoutProps {
   children: ReactNode
   /**
-   * Left side of the top bar, after the hamburger: `<OrgSwitcher />`
+   * Left side of the top bar, after the menu button and the brand: `<OrgSwitcher />`
    * (hidden when `TENANCY_MODE=single`).
    */
   headerStart?: ReactNode
+  /**
+   * Below `lg` the top bar draws the brand (the logo and the name, a link home). While
+   * `headerStart` renders something, the brand shows beside it `always`, `from-sm` (the default:
+   * on a phone the row is `headerStart`'s), or `never`.
+   */
+  brandBesideHeaderStart?: BrandBesideHeaderStart
   /**
    * Middle of the top bar: the shell puts the `center` plugin header items here
    * (`<PluginHeaderSlot placement="center" />`, a search box); empty without one.
@@ -35,43 +50,94 @@ export interface LayoutProps {
   workspace?: boolean
 }
 
+// Literal class strings, so the Tailwind scan emits them. The brand hides while `headerStart`'s
+// wrapper (`.app-header-start`) holds anything.
+const BRAND_YIELDS: Record<BrandBesideHeaderStart, string> = {
+  always: '',
+  'from-sm': 'max-sm:group-has-[>.app-header-start:not(:empty)]/header:hidden',
+  never: 'group-has-[>.app-header-start:not(:empty)]/header:hidden',
+}
+
+/** The brand in the top bar while the side nav is a drawer; it gives up its room first. */
+function TopBarBrand({ beside }: { beside: BrandBesideHeaderStart }) {
+  const { name } = useAppInfo()
+  return (
+    <Link
+      to="/"
+      aria-label={name}
+      data-top-bar-brand={beside}
+      className={`flex lg:hidden min-w-8 shrink-[999] items-center gap-2.5 px-1 rounded-[var(--radius-control)] pointer-coarse:min-h-11 ${BRAND_YIELDS[beside]}`}
+    >
+      <LogoMark />
+      <span className="truncate text-[15px] font-semibold tracking-tight">{name}</span>
+    </Link>
+  )
+}
+
 /**
  * Drawer shell: left `SideNav`, sticky top bar, `<main>` behind its own ErrorBoundary (a page
  * crash keeps the chrome; navigating resets it). Mounted ONCE under `/*` — see App.tsx.
+ *
+ * Below `lg` the side nav is a drawer that opens under the top bar: the menu button toggles it
+ * (its label and `aria-expanded` follow it) and a change of route closes it. The `#drawer-toggle`
+ * checkbox is the state (`useDrawer.ts`).
  */
 export default function Layout({
   children,
   headerStart,
+  brandBesideHeaderStart = 'from-sm',
   headerCenter,
   headerEnd,
   sidebarFooter,
   workspace = false,
 }: LayoutProps) {
-  const { pathname } = useLocation()
+  const { pathname, state } = useLocation()
+  const open = useDrawerOpen()
   useEnvironmentTitle()
+  // A new page closes the drawer, whatever navigated: a nav row, a header control, a page's link.
+  // A side-nav entry that opens a level says to stay (`KEEP_DRAWER_OPEN`).
+  const keep = keepsDrawerOpen(state)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the route changes
+  useEffect(() => {
+    if (!keep) setDrawerOpen(false)
+  }, [pathname])
   // Workspace pages size to the viewport; every other page grows it and the document scrolls.
   const height = workspace ? 'h-dvh' : 'min-h-screen'
+  const MenuIcon = open ? XMarkIcon : Bars3Icon
 
   return (
-    <div className={`drawer lg:drawer-open app-canvas ${height}`}>
-      <input id="drawer-toggle" type="checkbox" className="drawer-toggle" />
+    <div className={`drawer lg:drawer-open app-canvas app-drawer ${height}`}>
+      {/* The state, not a control: the menu button drives it. */}
+      <input
+        id={DRAWER_TOGGLE_ID}
+        type="checkbox"
+        className="drawer-toggle"
+        tabIndex={-1}
+        aria-hidden="true"
+      />
 
       <div className={`drawer-content flex flex-col ${height}`}>
-        <header className="app-header sticky top-0 z-30 flex items-center border-b px-2 gap-1 sm:px-3 sm:gap-2 h-14">
-          <label
-            htmlFor="drawer-toggle"
-            className="btn btn-ghost btn-sm btn-square lg:hidden"
-            aria-label="Open navigation"
+        <header className="app-header group/header sticky top-0 z-30 flex items-center border-b px-2 gap-1 sm:px-3 sm:gap-2 h-14">
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm btn-square shrink-0 lg:hidden pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+            aria-label={open ? 'Close navigation' : 'Open navigation'}
+            aria-expanded={open}
+            aria-controls="app-drawer-side"
+            onClick={() => setDrawerOpen(!open)}
           >
-            <Bars3Icon className="w-5 h-5" />
-          </label>
+            <MenuIcon className="w-5 h-5" />
+          </button>
 
-          {headerStart}
-          <EnvironmentBadge />
+          <TopBarBrand beside={brandBesideHeaderStart} />
+          <div className="app-header-start flex min-w-0 items-center empty:hidden">
+            {headerStart}
+          </div>
+          <EnvironmentBadge className="shrink-0" />
 
           <div className="flex-1 flex justify-start min-w-0">{headerCenter}</div>
 
-          <div className="flex items-center gap-1 sm:gap-1.5">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
             {headerEnd}
             <ThemeToggle />
           </div>
@@ -84,8 +150,9 @@ export default function Layout({
         </main>
       </div>
 
-      <div className="drawer-side z-40">
-        <label htmlFor="drawer-toggle" aria-label="Close navigation" className="drawer-overlay" />
+      <div id="app-drawer-side" className="drawer-side z-40">
+        {/* The pointer's way out; the keyboard's are the menu button and Escape. */}
+        <label htmlFor={DRAWER_TOGGLE_ID} aria-hidden="true" className="drawer-overlay" />
         <SideNav footer={sidebarFooter} forceCollapsed={workspace} />
       </div>
     </div>

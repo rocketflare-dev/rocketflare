@@ -122,6 +122,43 @@ export function describeTracing(values) {
   return `${local}; exporting to ${preset} at ${endpoint} (${protocol}${headers})`
 }
 
+/**
+ * The kit's placeholder rocket, recognised by its drawing rather than its bytes (the rename
+ * rewrites the product name in `BrandMark.tsx`'s comment): the body's first path commands with
+ * every space removed. `tests/kit-only/placeholder-brand.test.ts` holds it to the kit's three files.
+ */
+export const KIT_PLACEHOLDER_MARK = 'M25672C222100205144205200L205286'
+
+/** The app's files that draw the kit's placeholder until replaced, from the repository root. */
+export const PLACEHOLDER_BRAND_FILES = [
+  'apps/web/src/ui/brand/BrandMark.tsx',
+  'apps/web/src/ui/public/logo.svg',
+  'apps/web/src/ui/public/favicon.svg',
+]
+
+const LOGO_URL_LINE = /^\s*APP_LOGO_URL\s*=\s*(["'])(.+?)\1/m
+
+/**
+ * What preflight warns about the brand: a toml whose `[vars]` set `APP_LOGO_URL` while a bundled
+ * fallback still draws the kit's rocket. The bundled mark shows before `/api/health` answers and
+ * wherever the logo image does not decode, so a deployment with its own logo shows the kit's
+ * rocket there. `tomls` and `brandFiles` map a path to its text (`null`: no such file). A warning,
+ * never a failure: the bundled art is the app's to replace.
+ */
+export function placeholderBrandWarnings({ tomls, brandFiles }) {
+  const setting = Object.entries(tomls)
+    .filter(([, text]) => LOGO_URL_LINE.test(text))
+    .map(([file]) => file)
+  if (setting.length === 0) return []
+  const placeholders = Object.entries(brandFiles)
+    .filter(([, text]) => text?.replace(/\s+/g, '').includes(KIT_PLACEHOLDER_MARK))
+    .map(([file]) => file)
+  if (placeholders.length === 0) return []
+  return [
+    `${setting.join(' and ')}: APP_LOGO_URL is set, but ${placeholders.join(', ')} ${placeholders.length === 1 ? 'is' : 'are'} still the kit's placeholder rocket, drawn before the logo loads and wherever it fails to. Replace ${placeholders.length === 1 ? 'it' : 'them'} with the app's own mark (BrandMark.tsx keeps its className prop)`,
+  ]
+}
+
 const AI_ON = /^\[ai\]\s*$/
 const AI_OFF = /^# \[ai\]\s*$/
 const SECTION = /^\s*\[/

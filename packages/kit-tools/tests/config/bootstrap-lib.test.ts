@@ -34,6 +34,7 @@ import {
   parseBootstrapSkip,
   parseNvmrc,
   parseWhoami,
+  placeholderBrandWarnings,
   planDefaultPlugins,
   planDevDbPort,
   publishedHostPorts,
@@ -193,6 +194,40 @@ describe('toggleAiBlock / aiBlockState', () => {
     expect(aiBlockState(off)).toBe('off')
     expect(off).toContain('\n[[workflows]]\nname = "rocketflare-agent-run"\n')
     expect(off).toContain('\n# Workers AI (D17): zero-key embeddings.\n')
+  })
+
+  it('placeholderBrandWarnings warns when a toml sets APP_LOGO_URL over the kit’s rocket', () => {
+    // The rocket's body path as the kit's files write it, spaced and broken over lines.
+    const rocket = `<path d="M256 72\n    C222 100 205 144 205 200\n    L205 286 Z"/>`
+    const own = '<svg><circle r="4"/></svg>'
+    const setsLogo = '[vars]\nAPP_LOGO_URL = "https://cdn.example.com/logo.png"\n'
+    const commented = '[vars]\n#   APP_LOGO_URL = "/brand/logo.svg"\n'
+
+    const [warning] = placeholderBrandWarnings({
+      tomls: { 'a.toml': setsLogo, 'b.toml': commented },
+      brandFiles: { 'logo.svg': rocket, 'favicon.svg': own, 'Mark.tsx': null },
+    })
+    expect(warning).toMatch(
+      /^a\.toml: APP_LOGO_URL is set, but logo\.svg is still the kit's placeholder/
+    )
+    expect(warning).not.toContain('favicon.svg')
+    expect(warning).not.toContain('b.toml')
+
+    expect(
+      placeholderBrandWarnings({
+        tomls: { 'b.toml': commented },
+        brandFiles: { 'logo.svg': rocket },
+      })
+    ).toEqual([])
+    expect(
+      placeholderBrandWarnings({ tomls: { 'a.toml': setsLogo }, brandFiles: { 'logo.svg': own } })
+    ).toEqual([])
+    expect(
+      placeholderBrandWarnings({
+        tomls: { 'a.toml': '[vars]\nAPP_LOGO_URL = ""\n' },
+        brandFiles: { 'logo.svg': rocket },
+      })
+    ).toEqual([])
   })
 
   it('aiBindingWarnings names each deploy toml without a live [ai] and what to restore', () => {

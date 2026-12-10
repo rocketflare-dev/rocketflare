@@ -39,7 +39,7 @@ export default function ThemeToggle() {
     <button
       type="button"
       onClick={() => setTheme(isLight ? DARK : LIGHT)}
-      className="btn btn-ghost btn-sm btn-circle"
+      className="btn btn-ghost btn-sm btn-circle pointer-coarse:min-h-11 pointer-coarse:min-w-11"
       title={`Switch to ${isLight ? 'dark' : 'light'} mode`}
       aria-label={`Switch to ${isLight ? 'dark' : 'light'} mode`}
     >

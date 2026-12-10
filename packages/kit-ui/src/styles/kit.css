@@ -495,6 +495,29 @@
    `@layer components` loses to them whatever its specificity, so these sit outside every layer.
    `tests/ui/contrast.test.ts` holds them here. */
 
+/* While the side nav is a drawer (below the drawer's own `lg`), it opens under the top bar
+   (`h-14`), so the menu button that opened it stays in reach and closes it (`Layout`). */
+@media (width < 64rem) {
+  .app-drawer > .drawer-side {
+    top: 3.5rem;
+    height: calc(100dvh - 3.5rem);
+  }
+}
+
+/* A control drawn smaller than a fingertip (a badge, a breadcrumb link) keeps its look and takes a
+   44px tap: an invisible ::after grows its hit area on a coarse pointer, never shrinks it. */
+@media (pointer: coarse) {
+  .touch-target {
+    position: relative;
+  }
+  .touch-target::after {
+    content: "";
+    position: absolute;
+    inset-block: min(0px, calc(50% - 1.375rem));
+    inset-inline: min(0px, calc(50% - 1.375rem));
+  }
+}
+
 /* Field labels: DaisyUI draws them in the ink at 60%, under 4.5:1 on the panel. */
 .label {
   color: var(--text-secondary);

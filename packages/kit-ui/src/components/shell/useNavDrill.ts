@@ -9,6 +9,7 @@ import { type RefObject, useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router'
 import type { NavConfig } from '../../navigation/nav-config'
 import { drillPathFor, type NavDrillStep, resolveDrillPath } from '../../navigation/nav-tree'
+import { isDrawerOpen, subscribeDrawer } from './useDrawer'
 
 export interface NavDrill {
   /** The levels shown, outermost first; none at the top level. */
@@ -51,15 +52,13 @@ export function useNavDrill(visible: NavConfig): NavDrill {
   }, [level])
 
   // Reopening the mobile drawer shows the location's level, whatever was peeked at before.
-  useEffect(() => {
-    const toggle = document.getElementById('drawer-toggle') as HTMLInputElement | null
-    if (!toggle) return
-    const onChange = () => {
-      if (toggle.checked) setPeek(null)
-    }
-    toggle.addEventListener('change', onChange)
-    return () => toggle.removeEventListener('change', onChange)
-  }, [])
+  useEffect(
+    () =>
+      subscribeDrawer(() => {
+        if (isDrawerOpen()) setPeek(null)
+      }),
+    []
+  )
 
   return {
     steps,
