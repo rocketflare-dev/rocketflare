@@ -25,6 +25,16 @@ export function toggleAiBlock(tomlText: string, mode: 'on' | 'off'): string
 /** One warning per toml (path → text) whose `[ai]` binding is commented out or absent. */
 export function aiBindingWarnings(tomls: Record<string, string>): string[]
 
+/** The kit's placeholder rocket's fingerprint: its body path with the spaces removed. */
+export const KIT_PLACEHOLDER_MARK: string
+/** The bundled mark, `logo.svg` and `favicon.svg`, from the repository root. */
+export const PLACEHOLDER_BRAND_FILES: readonly string[]
+/** A warning when a toml sets `APP_LOGO_URL` while a bundled fallback is still the kit's rocket. */
+export function placeholderBrandWarnings(input: {
+  tomls: Record<string, string>
+  brandFiles: Record<string, string | null>
+}): string[]
+
 export function extractSeedKey(stdout: string): string | undefined
 
 export interface WhoamiResult {
