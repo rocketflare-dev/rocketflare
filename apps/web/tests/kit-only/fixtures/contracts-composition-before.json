@@ -43,7 +43,6 @@
   ],
   "jobTypes": [
     "email.send",
-    "activity.record",
     "document.index",
     "document.convert",
     "document.reembed",

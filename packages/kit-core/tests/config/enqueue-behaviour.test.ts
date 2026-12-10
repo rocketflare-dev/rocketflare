@@ -27,7 +27,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 const email = (n = 1) => ({
   type: 'email.send' as const,
-  payload: { to: `p${n}@example.test`, subject: 'S', html: '<p>x</p>', reason: 'pin' },
+  payload: { emailId: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`, tenantId: TENANT },
 })
 
 /** A recorder and the platform over a test env: every enqueue below runs against both. */
@@ -75,11 +75,11 @@ describe.each(Object.entries(queues))('enqueueJob through %s', (_name, make) => 
 
   it('refuses a bad payload with the schema’s issues, and sends nothing', async () => {
     const { jobs, sent } = make()
-    const bad = { type: 'email.send', payload: { ...email().payload, to: 'not-an-email' } }
+    const bad = { type: 'email.send', payload: { ...email().payload, emailId: 'not-a-uuid' } }
     const error = await enqueueJob(jobs, bad as never).catch((e: unknown) => e)
     expect(error).toBeInstanceOf(ZodError)
     expect((error as ZodError).issues.map(i => ({ code: i.code, path: i.path }))).toEqual([
-      { code: 'invalid_format', path: ['payload', 'to'] },
+      { code: 'invalid_format', path: ['payload', 'emailId'] },
     ])
     expect(sent()).toEqual([])
   })

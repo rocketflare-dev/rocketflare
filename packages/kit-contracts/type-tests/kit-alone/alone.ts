@@ -76,8 +76,7 @@ export const accessRoots: string[][] = buildRealtime([]).REALTIME_INVALIDATIONS[
 // Generic code takes a TABLE keyed by the registered union, never a switch: alone it covers the
 // core types, and in an app the same declaration demands every unit's too.
 export const handlers: { [T in JobType]: (job: JobOf<T>) => string } = {
-  'email.send': job => job.payload.to,
-  'activity.record': job => job.payload.type,
+  'email.send': job => job.payload.emailId,
   'document.index': job => job.payload.documentId,
   'document.convert': job => job.payload.documentId,
   'document.reembed': job => job.payload.model,

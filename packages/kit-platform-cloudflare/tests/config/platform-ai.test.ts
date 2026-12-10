@@ -170,7 +170,6 @@ const ts_ = { match: /\.ts$/ }
 
 /** kit-core's job handlers, each in the area that owns its job (kit-ai's are in the package). */
 const CORE_JOB_HANDLERS = [
-  'kit-core/activity/activity-record',
   'kit-core/email/email-send',
   'kit-core/events/event-deliver',
   'kit-core/org/tenant-purge',

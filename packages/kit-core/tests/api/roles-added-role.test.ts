@@ -33,11 +33,11 @@ import {
 } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, inArray } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
 import { createApp } from '@/api/index'
 import { loadConfig } from '@/config'
-import { activityEvents, agentRuns, tenantUsers } from '@/db/schema'
+import { activityEvents, agentRuns, emailOutbox, tenantUsers } from '@/db/schema'
 import { kit } from '@/kit'
 import { coreConfig } from '../../src/config'
 import { readIdpClaims, reconcileIdpClaims } from '../../src/identity/idp/internal/idp-tenancy'
@@ -126,12 +126,15 @@ const session = async (headers: Record<string, string>, target = app) => {
   return json<SessionResponse>(res)
 }
 
-/** The token of the invitation email the route queued for `to`. */
-function tokenSentTo(env: ReturnType<typeof createTestEnv>, to: string): string {
-  const message = stubs(env).queue.messages.find(
-    m => (m.body as { payload?: { to?: string } }).payload?.to === to
-  )
-  const link = (message?.body as { payload?: { link?: string } } | undefined)?.payload?.link
+/** The token of the invitation email the route queued for `to`: the job names the outbox row. */
+async function tokenSentTo(env: ReturnType<typeof createTestEnv>, to: string): Promise<string> {
+  const ids = stubs(env)
+    .queue.messages.map(m => (m.body as { payload?: { emailId?: string } }).payload?.emailId)
+    .filter((id): id is string => typeof id === 'string')
+  const rows = ids.length
+    ? await db.select().from(emailOutbox).where(inArray(emailOutbox.id, ids))
+    : []
+  const link = rows.find(row => row.recipient === to)?.link
   if (!link) throw new Error(`no invitation email queued for ${to}`)
   return new URL(link).pathname.split('/').pop() as string
 }
@@ -170,7 +173,7 @@ describe('an app that adds a role', () => {
     const invitee = await createTestUser(db, { email })
     const cookie = sessionCookieHeader(await createTestSession(db, invitee.id))
     const accepted = await request(
-      `/api/invite/${tokenSentTo(env, email)}/accept`,
+      `/api/invite/${await tokenSentTo(env, email)}/accept`,
       { method: 'POST', headers: cookie },
       { app }
     )
@@ -190,7 +193,7 @@ describe('an app that adds a role', () => {
         { json: { email, role }, env, app }
       )
       expect(res.status).toBe(201)
-      return tokenSentTo(env, email)
+      return await tokenSentTo(env, email)
     }
     // A member already here, invited as fixtureReviewer: raised (150 > 100). An admin: kept (200 > 150).
     for (const [held, after] of [

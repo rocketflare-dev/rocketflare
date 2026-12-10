@@ -8,6 +8,11 @@
  * through `packages/shared/src/jobs.ts`, generic code's through the registry — is read off it, so a
  * type and the schema built for the same units are one computation.
  *
+ * Payloads carry ids, never content: a queue message is stored by the platform outside the
+ * database's region, so the content stays in a row and the message names it. The kit's guard
+ * (`@rocketflare/kit-tools`' `ids-only` check, run by the gate and `pnpm plugin check`) walks every
+ * unit's payload schemas and refuses free text.
+ *
  * Versioning: the `type` string IS the version seam. A breaking payload change ships as a new type
  * (`email.send.v2`) with its own handler while the old one keeps draining in-flight messages; the
  * old type is removed once the queue is empty of it.
@@ -19,7 +24,23 @@ import type { ContractUnit, DeclaredBy } from './units'
 
 // ---- Payloads ------------------------------------------------------------------------------
 
-/** A fully rendered transactional email. `link` is the one URL the dev fallback logs loudly. */
+/**
+ * A transactional email: the id of its `email_outbox` row, which holds the recipient, the
+ * rendered message and why it was sent. The message never travels in the queue: the caller writes
+ * the row (beside the change that caused it), the handler reads it, sends, and clears the content.
+ * `tenantId` is the row's organisation, absent for a message tied to none: the consumer runs the
+ * job only while that organisation is active, and the handler reads the row under it.
+ */
+export const emailOutboxPayloadSchema = z.object({
+  emailId: z.string().uuid(),
+  tenantId: z.string().uuid().optional(),
+})
+export type EmailOutboxPayload = z.infer<typeof emailOutboxPayloadSchema>
+
+/**
+ * @deprecated Use emailOutboxPayloadSchema. `email.send` carries the id of an `email_outbox` row,
+ * and a payload in this shape is a message no consumer accepts.
+ */
 export const emailSendPayloadSchema = z.object({
   to: z.string().email(),
   subject: z.string().min(1).max(500),
@@ -30,9 +51,13 @@ export const emailSendPayloadSchema = z.object({
   /** Why it was sent (`invitation`, `access_request_decided`, …) — for logs and metrics. */
   reason: z.string().min(1).max(100),
 })
+/** @deprecated Use EmailOutboxPayload. */
 export type EmailSendPayload = z.infer<typeof emailSendPayloadSchema>
 
-/** An `activity_events` row a hot path chose not to insert inline. */
+/**
+ * @deprecated No replacement: the `activity.record` job is retired; a caller inserts the row
+ * inline (`recordActivityAs`), deferring it with `waitUntil` on a hot path.
+ */
 export const activityRecordPayloadSchema = z.object({
   tenantId: z.string().uuid(),
   userId: z.string().uuid().nullable().optional(),
@@ -41,6 +66,7 @@ export const activityRecordPayloadSchema = z.object({
   subjectId: z.string().max(200).nullable().optional(),
   metadata: activityMetadataSchema.optional(),
 })
+/** @deprecated No replacement: the `activity.record` job is retired. */
 export type ActivityRecordPayload = z.infer<typeof activityRecordPayloadSchema>
 
 /** Index (chunk + embed) a `documents` row too large to do inline at ingest. */
@@ -156,8 +182,7 @@ export type EventDeliverPayload = z.infer<typeof eventDeliverPayloadSchema>
  * CORE and an app that deletes a feature deletes its line here and nothing else.
  */
 export const CORE_JOB_VARIANTS = [
-  z.object({ type: z.literal('email.send'), payload: emailSendPayloadSchema }),
-  z.object({ type: z.literal('activity.record'), payload: activityRecordPayloadSchema }),
+  z.object({ type: z.literal('email.send'), payload: emailOutboxPayloadSchema }),
   z.object({ type: z.literal('document.index'), payload: documentIndexPayloadSchema }),
   z.object({ type: z.literal('document.convert'), payload: documentConvertPayloadSchema }),
   z.object({ type: z.literal('document.reembed'), payload: documentReembedPayloadSchema }),

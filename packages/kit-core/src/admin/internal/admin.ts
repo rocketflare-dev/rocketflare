@@ -27,6 +27,7 @@ import type { CoreConfig } from '../../config'
 import { isIdpManaged } from '../../config'
 import type { KitDatabase } from '../../db/client'
 import { containsPattern } from '../../db/internal/like'
+import { queueEmail } from '../../email/internal/outbox'
 import { accessRequestDecidedEmail } from '../../email/outbound'
 import { ConflictError, ForbiddenError, isUniqueViolation, NotFoundError } from '../../http/errors'
 import { asCount, pageWindow } from '../../http/pagination'
@@ -36,7 +37,7 @@ import {
   updateSelectedTenant,
   userTenantIds,
 } from '../../identity/sessions/internal/sessions'
-import { enqueueJob, type ValidatedJobs } from '../../jobs/internal/producer'
+import type { ValidatedJobs } from '../../jobs/internal/producer'
 import { notify } from '../../notifications/notifications'
 import type { Logger } from '../../observability/logger'
 import {
@@ -228,23 +229,17 @@ export async function decideAccessRequest(
       data: { accessRequestId: request.id },
     })
   }
-  // The decision email is queued: the row is already decided, delivery can lag and retry.
+  // The decision email is queued through the outbox: the row is already decided, delivery can lag
+  // and retry. A rejection names no organisation, so its row has none.
   const message = accessRequestDecidedEmail(cfg, request.email, {
     approved: input.decision.decision === 'approve',
     tenantName,
     reason: input.decision.decision === 'reject' ? input.decision.reason : undefined,
   })
-  await enqueueJob(jobs, {
-    type: 'email.send',
-    payload: {
-      to: message.to,
-      subject: message.subject,
-      html: message.html,
-      text: message.text,
-      link: message.link,
-      tenantId,
-      reason: 'access_request_decided',
-    },
+  await queueEmail(db, jobs, {
+    ...message,
+    reason: 'access_request_decided',
+    tenantId: tenantId ?? null,
   })
   logger.info({ accessRequestId: request.id, to: request.email }, 'access request decided')
   return toAccessRequest(decided, tenantName ?? null)

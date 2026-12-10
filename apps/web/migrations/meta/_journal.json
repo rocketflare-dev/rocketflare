@@ -351,6 +351,13 @@
       "when": 1796471463102,
       "tag": "0049_kit-ai-usage-unit-call",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1796886926500,
+      "tag": "0050_kit-email-outbox",
+      "breakpoints": true
     }
   ]
 }

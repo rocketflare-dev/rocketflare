@@ -47,7 +47,7 @@ import { createTestEnv, stubs } from '../../src/testing/internal/bindings'
 
 const ping = (n: number) => ({
   type: 'email.send' as const,
-  payload: { to: `p${n}@example.test`, subject: 'S', html: '<p>x</p>', reason: 'platform-jobs' },
+  payload: { emailId: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}` },
 })
 
 /** A transport that records what reaches it, and how it was batched. */
@@ -188,8 +188,8 @@ const NEUTRAL_FILES = [
   kitFile('kit-core/jobs/internal/consumer'),
   // The job handlers, each in the area that owns its job.
   ...[
-    'kit-core/activity/activity-record',
     'kit-core/email/email-send',
+    'kit-core/email/internal/outbox',
     'kit-core/events/event-deliver',
     'kit-core/org/tenant-purge',
     'kit-ai/chat/chat-compact',

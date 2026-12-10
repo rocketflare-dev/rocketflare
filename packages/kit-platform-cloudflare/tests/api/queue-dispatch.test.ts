@@ -6,8 +6,10 @@
  * and attempts reach the platform's message unchanged, and a poison message is acked, never retried.
  */
 
+import { writeOutboxEmail } from '@rocketflare/kit-core/email/internal/outbox'
 import { backoffSeconds } from '@rocketflare/kit-core/jobs/internal/consumer'
 import { buildJobEnvelope, jobsQueuePrefix } from '@rocketflare/kit-core/jobs/internal/producer'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { describe, expect, it, vi } from 'vitest'
 import { loadConfig } from '@/config'
 import { kit } from '@/kit'
@@ -15,14 +17,15 @@ import { jobBatchOf, queueHandler } from '../../src/queue'
 import { createExecutionContext, createTestEnv } from '../../src/testing/internal/bindings'
 
 const TENANT = '11111111-1111-4111-8111-111111111111'
+const db = setupTestDatabase()
 
 /** The app's own entry, exactly as `worker.ts` exports it. */
 const queue = queueHandler(kit)
 
 /**
- * `email.send` with no `RESEND_API_KEY`: the dev fallback logs and counts as delivered, so this
- * exercises dispatch → handler → `ack()` without a database row or a provider. A CORE job type
- * deliberately — what is under test is the queue-name routing, not any particular job.
+ * `email.send` naming no outbox row: the handler logs the missing row and acks, so this exercises
+ * dispatch → handler → `ack()` without a row or a provider. A CORE job type deliberately — what is
+ * under test is the queue-name routing, not any particular job.
  */
 function pingMessage(attempts = 1, body: unknown = pingEnvelope(TENANT)) {
   return {
@@ -38,13 +41,7 @@ function pingMessage(attempts = 1, body: unknown = pingEnvelope(TENANT)) {
 function pingEnvelope(tenantId?: string) {
   return buildJobEnvelope({
     type: 'email.send',
-    payload: {
-      to: 'dispatch@example.test',
-      subject: 'S',
-      html: '<p>x</p>',
-      reason: 'queue-dispatch-test',
-      ...(tenantId && { tenantId }),
-    },
+    payload: { emailId: crypto.randomUUID(), ...(tenantId && { tenantId }) },
   })
 }
 
@@ -118,7 +115,16 @@ describe('the Cloudflare batch as a JobBatch', () => {
     // A provider key with no reachable provider (the network guard refuses it): `email.send`
     // throws, and the platform message is retried, as before the entry moved.
     const env = createTestEnv({ RESEND_API_KEY: 're_test_not_a_key' })
-    const message = pingMessage(3, pingEnvelope())
+    const { emailId } = await writeOutboxEmail(db, {
+      to: 'dispatch@example.test',
+      subject: 'S',
+      html: '<p>x</p>',
+      text: 'x',
+      reason: 'queue-dispatch-test',
+      tenantId: null,
+    })
+    const envelope = buildJobEnvelope({ type: 'email.send', payload: { emailId } })
+    const message = pingMessage(3, envelope)
     const { batch, spies } = batchFor(JOBS, [message])
     await queue(batch, env, createExecutionContext())
     expect(message.retry).toHaveBeenCalledTimes(1)

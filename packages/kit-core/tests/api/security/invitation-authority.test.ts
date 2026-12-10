@@ -19,10 +19,10 @@ import {
 } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, inArray } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
-import { teamInvitations, tenantUsers, users } from '@/db/schema'
+import { emailOutbox, teamInvitations, tenantUsers, users } from '@/db/schema'
 import { kit } from '@/kit'
 import { reconcileIdpClaims } from '../../../src/identity/idp/internal/idp-tenancy'
 
@@ -44,12 +44,16 @@ function invite(cookie: Record<string, string>, body: unknown, env = createTestE
   return request('/api/invitations', { method: 'POST', headers: cookie }, { json: body, env })
 }
 
-function tokenSentTo(env: ReturnType<typeof createTestEnv>, to: string): string {
-  const message = stubs(env).queue.messages.find(m => {
-    const body = m.body as { type?: string; payload?: { to?: string } }
-    return body.type === 'email.send' && body.payload?.to === to
-  })
-  const link = (message?.body as { payload?: { link?: string } } | undefined)?.payload?.link
+/** The accept token in the invitation queued for `to`: the job names the outbox row that holds it. */
+async function tokenSentTo(env: ReturnType<typeof createTestEnv>, to: string): Promise<string> {
+  const ids = stubs(env)
+    .queue.messages.map(m => m.body as { type?: string; payload?: { emailId?: string } })
+    .filter(body => body.type === 'email.send' && body.payload?.emailId)
+    .map(body => body.payload?.emailId as string)
+  const rows = ids.length
+    ? await db.select().from(emailOutbox).where(inArray(emailOutbox.id, ids))
+    : []
+  const link = rows.find(row => row.recipient === to)?.link
   if (!link) throw new Error(`no invitation email queued for ${to}`)
   return new URL(link).pathname.split('/').pop() as string
 }
@@ -134,7 +138,7 @@ describe("a removed member's pending invitations", () => {
     const env = createTestEnv()
     const email = newEmail()
     expect((await invite(cookie, { email, role: 'admin' }, env)).status).toBe(201)
-    const token = tokenSentTo(env, email)
+    const token = await tokenSentTo(env, email)
 
     const removed = await request(`/api/members/${actor.id}`, {
       method: 'DELETE',
@@ -154,7 +158,7 @@ describe("a removed member's pending invitations", () => {
     const env = createTestEnv()
     const email = newEmail()
     expect((await invite(ownerCookie, { email }, env)).status).toBe(201)
-    const token = tokenSentTo(env, email)
+    const token = await tokenSentTo(env, email)
     await request(`/api/members/${actor.id}`, { method: 'DELETE', headers: ownerCookie })
     const { invitee, cookie } = await inviteeCookie(email)
     expect((await accept(token, cookie)).status).toBe(200)
@@ -174,7 +178,7 @@ describe("a removed member's pending invitations", () => {
     const env = createTestEnv()
     const email = newEmail()
     expect((await invite(cookie, { email }, env)).status).toBe(201)
-    const token = tokenSentTo(env, email)
+    const token = await tokenSentTo(env, email)
 
     await reconcileIdpClaims(
       db,
@@ -198,7 +202,7 @@ describe("a removed member's pending invitations", () => {
     const env = createTestEnv()
     const email = newEmail()
     expect((await invite(cookie, { email }, env)).status).toBe(201)
-    const token = tokenSentTo(env, email)
+    const token = await tokenSentTo(env, email)
 
     await request(`/api/members/${admin.id}`, { method: 'DELETE', headers: ownerCookie })
 
@@ -219,7 +223,7 @@ describe("a removed member's pending invitations", () => {
     const env = createTestEnv()
     const email = newEmail()
     expect((await invite(adminCookie, { email }, env)).status).toBe(201)
-    const token = tokenSentTo(env, email)
+    const token = await tokenSentTo(env, email)
 
     const left = await request(`/api/admin/tenants/${tenant.id}/support/leave`, {
       method: 'POST',
@@ -238,7 +242,7 @@ describe('accepting an invitation over an issuer-managed membership', () => {
     const env = createTestEnv()
     const email = newEmail()
     expect((await invite(ownerCookie, { email, role: invitedRole }, env)).status).toBe(201)
-    const token = tokenSentTo(env, email)
+    const token = await tokenSentTo(env, email)
     const invitee = await createTestUser(db, { email })
     await db
       .insert(tenantUsers)
@@ -266,7 +270,7 @@ describe('accepting an invitation over an issuer-managed membership', () => {
     const env = createTestEnv()
     const email = newEmail()
     expect((await invite(ownerCookie, { email, role: 'admin' }, env)).status).toBe(201)
-    const token = tokenSentTo(env, email)
+    const token = await tokenSentTo(env, email)
     const invitee = await createTestUser(db, { email })
     await linkUserToTenant(db, invitee.id, tenant.id, 'member')
     const cookie = sessionCookieHeader(await createTestSession(db, invitee.id))
@@ -310,9 +314,9 @@ describe('an invitation carries only the authority its issuer still holds', () =
     expect(await revoked(tenant.id, sent.member)).toBe(false)
 
     const { cookie } = await inviteeCookie(sent.admin)
-    expect((await accept(tokenSentTo(env, sent.admin), cookie)).status).toBe(200)
+    expect((await accept(await tokenSentTo(env, sent.admin), cookie)).status).toBe(200)
     const { cookie: ownerInvitee } = await inviteeCookie(sent.owner)
-    const res = await accept(tokenSentTo(env, sent.owner), ownerInvitee)
+    const res = await accept(await tokenSentTo(env, sent.owner), ownerInvitee)
     expect(res.status).toBe(410)
     expect((await json<{ code: string }>(res)).code).toBe('invitation_revoked')
   })
@@ -331,7 +335,7 @@ describe('an invitation carries only the authority its issuer still holds', () =
     await db.update(users).set({ blockedAt: new Date() }).where(eq(users.id, actor.id))
 
     const { invitee, cookie: signedIn } = await inviteeCookie(email)
-    const res = await accept(tokenSentTo(env, email), signedIn)
+    const res = await accept(await tokenSentTo(env, email), signedIn)
     expect(res.status).toBe(410)
     expect((await json<{ code: string }>(res)).code).toBe('invitation_revoked')
     expect(await membership(tenant.id, invitee.id)).toBeUndefined()
@@ -357,7 +361,7 @@ describe('an invitation carries only the authority its issuer still holds', () =
     await db.update(users).set({ isGlobalAdmin: false }).where(eq(users.id, admin.id))
 
     const { invitee, cookie: signedIn } = await inviteeCookie(email)
-    const res = await accept(tokenSentTo(env, email), signedIn)
+    const res = await accept(await tokenSentTo(env, email), signedIn)
     expect(res.status).toBe(410)
     expect((await json<{ code: string }>(res)).code).toBe('invitation_revoked')
     expect(await membership(tenant.id, invitee.id)).toBeUndefined()
@@ -375,7 +379,7 @@ describe('an invitation carries only the authority its issuer still holds', () =
       .set({ role: 'member' })
       .where(and(eq(tenantUsers.tenantId, tenant.id), eq(tenantUsers.userId, actor.id)))
     const { cookie: signedIn } = await inviteeCookie(email)
-    expect((await accept(tokenSentTo(env, email), signedIn)).status).toBe(410)
+    expect((await accept(await tokenSentTo(env, email), signedIn)).status).toBe(410)
     expect(await revoked(tenant.id, email)).toBe(true)
   })
 })

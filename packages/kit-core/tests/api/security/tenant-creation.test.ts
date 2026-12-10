@@ -19,10 +19,10 @@ import {
 } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, inArray } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
 import { loadConfig } from '@/config'
-import { accessRequests, tenants, tenantUsers } from '@/db/schema'
+import { accessRequests, emailOutbox, tenants, tenantUsers } from '@/db/schema'
 import { kit } from '@/kit'
 import { createTenantForUser } from '../../../src/org/internal/tenant-creation'
 
@@ -238,11 +238,12 @@ describe('the ceiling holds wherever ownership is gained', () => {
       { env, json: { email: person.email, role: 'owner' } }
     )
     expect(sent.status).toBe(201)
-    const message = stubs(env).queue.messages.find(
-      m => (m.body as { payload?: { to?: string } }).payload?.to === person.email.toLowerCase()
+    const ids = stubs(env).queue.messages.map(
+      m => (m.body as { payload: { emailId: string } }).payload.emailId
     )
-    if (!message) throw new Error('no invitation email queued')
-    const link = (message.body as { payload: { link: string } }).payload.link
+    const rows = await db.select().from(emailOutbox).where(inArray(emailOutbox.id, ids))
+    const link = rows.find(row => row.recipient === person.email.toLowerCase())?.link
+    if (!link) throw new Error('no invitation email queued')
     const token = new URL(link).pathname.split('/').pop() as string
     const cookie = sessionCookieHeader(await createTestSession(db, person.id))
     const res = await request(

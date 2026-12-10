@@ -175,13 +175,10 @@ export function backoffSeconds(attempts: number): number {
 
 /**
  * The jobs that run whatever the named tenant's status: `tenant.purge` is the teardown of a tenant
- * that no longer exists, and `activity.record` writes down what already happened. Every other job
- * that names a tenant — the kit's and every plugin's — runs only while that tenant is `active`.
+ * that no longer exists. Every other job that names a tenant — the kit's and every plugin's — runs
+ * only while that tenant is `active`.
  */
-const RUN_FOR_ANY_TENANT: ReadonlySet<string> = new Set<JobType>([
-  'tenant.purge',
-  'activity.record',
-])
+const RUN_FOR_ANY_TENANT: ReadonlySet<string> = new Set<JobType>(['tenant.purge'])
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 

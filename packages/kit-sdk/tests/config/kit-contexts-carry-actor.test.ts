@@ -72,7 +72,7 @@ describe('the dispatchers set it', () => {
         id: crypto.randomUUID(),
         type: 'email.send',
         enqueuedAt: new Date().toISOString(),
-        payload: { to: 'a@example.test', subject: 'S', html: '<p>x</p>', reason: 'actor' },
+        payload: { emailId: crypto.randomUUID() },
       },
       attempts: 1,
       ack: vi.fn(),

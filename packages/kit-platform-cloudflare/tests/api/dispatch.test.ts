@@ -8,17 +8,19 @@
  * `SELF` binding or the secret (the work then runs in-process), and a non-2xx answer rejects, which
  * the consumer turns into a retry.
  */
+
+import { writeOutboxEmail } from '@rocketflare/kit-core/email/internal/outbox'
 import { processJobsBatch } from '@rocketflare/kit-core/jobs/internal/consumer'
 import { buildJobEnvelope } from '@rocketflare/kit-core/jobs/internal/producer'
 import { loggerFor } from '@rocketflare/kit-core/observability/logger'
 import { createTestTenantWithUser } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, ne } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
 import { app } from '@/api/index'
 import { loadConfig } from '@/config'
-import { activityEvents } from '@/db/schema'
+import { emailOutbox } from '@/db/schema'
 import { kit } from '@/kit'
 import {
   cloudflareDispatch,
@@ -72,18 +74,26 @@ async function unknownPath(env: TestEnv = envWith()) {
   return send(post({}, { secret: null, path: '/__internal/nothing-here' }), env)
 }
 
-async function activityJob() {
+/** An `email.send` over its outbox row; `rows()` is the row once a send settled it. */
+async function emailJob() {
   const { tenant } = await createTestTenantWithUser(db, 'owner')
-  const subjectId = crypto.randomUUID()
+  const { emailId } = await writeOutboxEmail(db, {
+    to: 'relay@example.test',
+    subject: 'Relay',
+    html: '<p>relay</p>',
+    text: 'relay',
+    reason: 'relay-test',
+    tenantId: tenant.id,
+  })
   const envelope = buildJobEnvelope({
-    type: 'activity.record',
-    payload: { tenantId: tenant.id, type: 'relay.ran', subjectType: 'Thing', subjectId },
+    type: 'email.send',
+    payload: { emailId, tenantId: tenant.id },
   })
   const rows = () =>
     db
       .select()
-      .from(activityEvents)
-      .where(and(eq(activityEvents.tenantId, tenant.id), eq(activityEvents.subjectId, subjectId)))
+      .from(emailOutbox)
+      .where(and(eq(emailOutbox.id, emailId), ne(emailOutbox.status, 'pending')))
   return { envelope, rows }
 }
 
@@ -93,14 +103,14 @@ describe('POST /__internal/dispatch: the gate', () => {
   })
 
   it('no secret header: answered as an unknown path, and nothing runs', async () => {
-    const { envelope, rows } = await activityJob()
+    const { envelope, rows } = await emailJob()
     const res = await send(post({ kind: 'job', envelope, attempts: 1 }, { secret: null }))
     expect(res).toEqual(await unknownPath())
     expect(await rows()).toHaveLength(0)
   })
 
   it('a wrong secret: answered as an unknown path, and nothing runs', async () => {
-    const { envelope, rows } = await activityJob()
+    const { envelope, rows } = await emailJob()
     for (const secret of ['wrong', `${SECRET}x`, SECRET.slice(0, -1), '']) {
       const res = await send(post({ kind: 'job', envelope, attempts: 1 }, { secret }))
       expect(res, secret).toEqual(await unknownPath())
@@ -109,7 +119,7 @@ describe('POST /__internal/dispatch: the gate', () => {
   })
 
   it('the right secret on a request with `cf` (from the internet): answered as an unknown path', async () => {
-    const { envelope, rows } = await activityJob()
+    const { envelope, rows } = await emailJob()
     const res = await send(post({ kind: 'job', envelope, attempts: 1 }, { cf: true }))
     expect(res).toEqual(await unknownPath())
     expect(await rows()).toHaveLength(0)
@@ -117,7 +127,7 @@ describe('POST /__internal/dispatch: the gate', () => {
 
   it('no secret configured: nothing is admitted, whatever the header', async () => {
     const env = createTestEnv()
-    const { envelope, rows } = await activityJob()
+    const { envelope, rows } = await emailJob()
     for (const secret of ['', 'undefined', SECRET]) {
       const res = await send(post({ kind: 'job', envelope, attempts: 1 }, { secret }), env)
       expect(res, secret).toEqual(await unknownPath(env))
@@ -131,7 +141,7 @@ describe('POST /__internal/dispatch: the gate', () => {
   })
 
   it('admitted, a job runs here and its verdict is the answer', async () => {
-    const { envelope, rows } = await activityJob()
+    const { envelope, rows } = await emailJob()
     const res = await send(post({ kind: 'job', envelope, attempts: 1 }))
     expect(res.status).toBe(200)
     expect(JSON.parse(res.body)).toEqual({ ack: true })
@@ -184,7 +194,7 @@ describe('cloudflareDispatch: the relay client', () => {
     const platform = kit.platform(env, loadConfig(env))
     expect(platform.dispatch).not.toBeNull()
 
-    const { envelope, rows } = await activityJob()
+    const { envelope, rows } = await emailJob()
     const message = {
       id: crypto.randomUUID(),
       body: envelope,

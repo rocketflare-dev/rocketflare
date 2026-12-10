@@ -94,9 +94,7 @@ describe('dispatchJobMessage', () => {
   it('acks without running when the session drops the job', async () => {
     const run = vi.fn(async () => {})
     const { host, finish } = fixtureHost(run, 'jobs: tenant not active')
-    const m = message(
-      envelope('email.send', { to: 'a@example.com', subject: 's', html: 'h', reason: 'r' })
-    )
+    const m = message(envelope('email.send', { emailId: crypto.randomUUID() }))
     await dispatchJobMessage(m, host)
     expect(run).not.toHaveBeenCalled()
     expect(m.ack).toHaveBeenCalledOnce()

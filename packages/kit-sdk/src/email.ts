@@ -18,6 +18,7 @@ import type {
   EmailHandler as CoreEmailHandler,
   EmailContext,
 } from '@rocketflare/kit-core/email/internal/inbound'
+import { queueEmail as queueOutboxEmail } from '@rocketflare/kit-core/email/internal/outbox'
 import type { InboundEmail } from '@rocketflare/kit-core/platform/types'
 import { type BackgroundMethods, backgroundMethods } from './jobs'
 import type { PluginContext } from './types'
@@ -33,14 +34,47 @@ export type { EmailContext } from '@rocketflare/kit-core/email/internal/inbound'
  * Outbound: the kit's own email layout, so a unit's messages look like the kit's. `emailShell(
  * ctx.config, subject, bodyHtml)` is the whole document (the app's name above, "Sent by …" below),
  * `emailButton(url, label)` the call to action, `escapeHtml` for every value put in a body. Send
- * the result as the `email.send` job (`ctx.enqueue({ type: 'email.send', payload: { to, subject,
- * html, text, reason } })`), never inline.
+ * the result with `queueEmail(ctx, …)` (below), never inline and never as a hand-built `email.send`
+ * job: that job carries the id of an outbox row, not the message.
  */
 export {
   emailButton,
   emailShell,
   escapeHtml,
 } from '@rocketflare/kit-core/email/internal/layout'
+
+/** A transactional email a unit queues: the rendered message, why, and its organisation. */
+export interface QueuedEmail {
+  to: string
+  subject: string
+  html: string
+  text?: string
+  /** The one URL the recipient must reach: logged prominently where no sender is configured. */
+  link?: string
+  /** Why it is sent (`<unit id>.<what>`), kept on the outbox row after the send for support. */
+  reason: string
+  /** The organisation it is for; `null` for a message tied to none. */
+  tenantId: string | null
+}
+
+/**
+ * Queue a transactional email from any context (a route's, a job's, a cron task's, an inbound
+ * email's): the message is written to the kit's `email_outbox` row on `ctx.db`, and the `email.send`
+ * job carries only that row's id, so the recipient and the message never travel in a queue
+ * message. The kit's handler sends it and clears the row's content. Inside a transaction of your
+ * own, pass the transaction's context (`{ ...ctx, db: tx }`) so the row commits with its cause.
+ * Answers the row's id. A deployment without `JOBS_QUEUE` throws before anything is written.
+ */
+export async function queueEmail(
+  ctx: Pick<PluginContext, 'db' | 'platform' | 'actor'>,
+  email: QueuedEmail
+): Promise<{ emailId: string }> {
+  const { emailId } = await queueOutboxEmail(ctx.db, ctx.platform.jobs, {
+    ...email,
+    text: email.text ?? '',
+  })
+  return { emailId }
+}
 
 /**
  * The message a plugin's handler receives: the runtime's own, as the app registers it

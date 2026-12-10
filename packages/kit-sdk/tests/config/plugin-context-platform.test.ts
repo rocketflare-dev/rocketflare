@@ -35,7 +35,7 @@ import { cronCtx, jobCtx } from '../../src/jobs'
 
 const ping = {
   type: 'email.send' as const,
-  payload: { to: 'p@example.test', subject: 'S', html: '<p>x</p>', reason: 'context-platform' },
+  payload: { emailId: '00000000-0000-4000-8000-000000000001' },
 }
 
 function parts() {
