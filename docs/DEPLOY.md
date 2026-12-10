@@ -39,7 +39,7 @@ choosing it.
               │ wrangler.staging │  │ wrangler.toml    │   fetch + queue + scheduled
               │ .toml            │  │                  │   + NotificationsHub DO
               └───────┬──────────┘  └────────┬─────────┘   + AgentRunWorkflow
-   bindings:  RATE_LIMIT_KV  [JOBS_QUEUE  FILES  AGENT_RUN_WORKFLOW  AI]  ASSETS  (+ HYPERDRIVE under postgres)
+   bindings:  RATE_LIMIT_KV  [JOBS_QUEUE  FILES  AGENT_RUN_WORKFLOW  AI]  ASSETS  SELF  (+ HYPERDRIVE under postgres)
    crons:     0 4 * * * (prune) · 16 * (sweep runs) + plugins'    routes: /api /auth /ws + plugins'
                       │                      │
    neon:      DATABASE_URL secret        DATABASE_URL secret              (pooled Neon host, HTTPS + WS)
@@ -78,6 +78,30 @@ one statement, not one per row. Nothing local shows it: tests and `pnpm dev` run
 database. A placement hint (`region`, `host`) has the same limit. It is also where the job's data is
 processed: § Data residency.
 
+**So the kit relays background work to the placed `fetch` (#389).** The queue consumer and the
+`scheduled` handler do not run a job or a cron tick themselves: each message, and each tick, is a
+`POST /__internal/dispatch` to the Worker's own default entrypoint over the `SELF` service binding
+(`[[services]]` in both tomls, `service` = the toml's own `name`), and the consumer applies the
+verdict it answers (`ack`, or `retry` with the usual backoff; a relay that fails is a retry). It is
+a `fetch`, never RPC or a named entrypoint, because placement ignores both. The route is answered
+in front of the Hono app (kit-platform-cloudflare's `dispatch.ts`, wrapped around `fetch` in
+`src/worker.ts`): no middleware, CORS or auth sees it, and it admits a request only with the
+`INTERNAL_DISPATCH_SECRET` Worker secret in its `x-internal-dispatch` header (compared in constant
+time) and no `request.cf`, which only a service-binding call lacks. Anything else gets exactly the
+answer an unknown path gets. `pnpm provision secrets <env>` generates and puts the secret; without
+it, or without the binding, the work runs in the consumer as before. Workflow steps are not
+relayed (the probe saw them near the database).
+
+This rests on observed placement behaviour, not a documented guarantee: the #389 probe, with
+`region = "aws:eu-west-2"`, saw a queue consumer in San Jose and cron triggers in Washington and
+Tokyo reach the database 4–17 ms away through the relay, where their own round trips were 84–240
+ms. Under `mode = "smart"` before Smart Placement has decided, the relayed `fetch` runs where its
+caller does, and the relay gains nothing (it costs one service-binding call per message, which
+bills no request fee); whether it is placed once Smart Placement has decided was not measured.
+Write the region hint. A relayed tick is a request: it runs under `[limits] cpu_ms` (30 s by
+default, at most 5 minutes), where a cron trigger of an hour or longer would get 15 minutes, so a
+heavy task fans its work out through `JOBS_QUEUE` (§ Crons).
+
 ## Data residency
 
 **The kit as shipped keeps the database in one region and promises nothing else.** Placement is a
@@ -89,7 +113,8 @@ from Cloudflare's documents as read on 2026-12-08:
 |---|---|---|
 | Postgres | the Neon project's region (or your Postgres under `postgres`) | yes: you choose it |
 | A request (`fetch`) | TLS ends at the data centre nearest the user; the Worker runs there or where placement puts it | Regional Services (Enterprise add-on) keeps TLS termination and execution in a region, on a custom domain only, never `workers.dev`. `EU` and `UK` are separate regions |
-| A queue job, a cron task, an inbound email | anywhere (a cron runs "on underutilized machines") (one job measured in LAX with the database in London); the job's payload and every row it reads are in memory there | none: "Regional Services does not apply to other Worker triggers, like Queues or Cron Triggers" |
+| A queue job, a cron task | the trigger starts anywhere (a cron runs "on underutilized machines"; one job measured in LAX with the database in London) and hands the message or tick to the Worker's own `fetch` (§ Topology), which runs it, and reads its rows, where requests are placed: near the database under a region hint, as observed, not guaranteed. The message still passes through the trigger's data centre | the relay rests on placement, which is not a residency control; Regional Services "does not apply to other Worker triggers, like Queues or Cron Triggers" |
+| An inbound email | anywhere | none |
 | A queued message, at rest (the dead-letter queue included) | not documented. `email.send` carries the address and the rendered body; most other kit jobs carry ids | none documented |
 | A Workflow step (agent runs), and what a step returns, at rest | not documented | none documented |
 | `FILES` (R2) | chosen by Cloudflare from where the bucket was created | a bucket `jurisdiction` (`eu`), set at creation and never changed after. The kit's tomls and provisioning set none, and direct uploads sign for the default endpoint only (`presignR2Put`), not the `<account>.eu.r2.cloudflarestorage.com` a jurisdiction's bucket answers on, so they need a code change first. No `uk` jurisdiction is documented |
@@ -101,9 +126,11 @@ from Cloudflare's documents as read on 2026-12-08:
 | Hyperdrive's read cache (under `postgres`) | not documented; the connection pool is near the database | none documented |
 | Workers Logs (§ Observability: full URLs, query strings included) | not checked | not checked (Cloudflare's Customer Metadata Boundary was not read) |
 
-So an app that must keep personal data in a region cannot say so of its background work today, and
-of its requests only with Regional Services. Running a job's work in the Worker's own `fetch` would
-not change that by itself: the queue hands the message to a consumer wherever it starts. Whether
+So an app that must keep personal data in a region can say it is STORED there, and that it is
+processed there in practice (the relay, through placement), but cannot promise where it is
+processed: of its requests only with Regional Services, and of its background work not at all,
+since the queue hands each message to a consumer wherever it starts and the relay is only as good
+as placement. Whether
 the EU, the UK or both satisfy a contract is the app's question: `aws-eu-west-2` (London) is in
 the UK, not the EU, and Cloudflare's `eu` jurisdictions do not name the UK.
 
@@ -384,7 +411,8 @@ Health of the fact tables: `GET /api/analytics/facts/status` (admin+; `stale` = 
 has waited > 2× the table's interval) or `rocketflare analytics check-facts`, which exits 1 when
 any table is stale and so works as a pipeline health check. Both go through the deployed API with a
 tenant API key, so there is no path here that wants a production `DATABASE_URL` on somebody's
-laptop. Cron runs share the Worker's CPU budget: past a few hundred tenants, fan the per-tenant
+laptop. Cron runs share the Worker's CPU budget, and a tick relayed to the Worker's own `fetch`
+(§ Topology) runs under a request's `cpu_ms`: past a few hundred tenants, fan the per-tenant
 rebuilds out through `JOBS_QUEUE`.
 
 ## Email sender
@@ -480,7 +508,7 @@ feature keys this environment ships at all; blank is fail-closed, and this is th
 unreleased surface dark in production while staging has it; `mcp` there ships the MCP server and its OAuth authorization server — `/oauth/*` and the
 `.well-known` discovery documents, in both tomls' `run_worker_first`,
 `docs/CONCEPTS.md` §19). `OBSERVABILITY_CAPTURE_CONTENT` (`false`), `OBSERVABILITY_SPAN_RETENTION_DAYS` (`14`) (D32). Defaulted in `config.ts` and **not** declared in the tomls until used: the OIDC sign-in vars `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_LABEL` (`Single sign-on`), `OIDC_SCOPES` (`openid email profile`), `AUTH_OIDC_ONLY` (`false`; `true` without an issuer is a config error), `OIDC_TRUST_EMAIL` (`false` — a missing `email_verified` is refused; `true` only for an issuer that controls the email claim, e.g. single-tenant Entra) — add them to BOTH tomls to turn SSO on (`SETUP.md` 2.3b); `OBSERVABILITY_PRESET`, `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_PROTOCOL`, `OBSERVABILITY_TRACE_URL`, `LANGFUSE_BASE_URL` (`https://cloud.langfuse.com`), `LANGFUSE_TRACING_ENVIRONMENT` (= `APP_ENV`); the MCP server's `MCP_GRANT_IDLE_DAYS` (30), `MCP_GRANT_MAX_DAYS` (90), `MCP_CALL_RETENTION_DAYS` (90), `MCP_CALLS_PER_GRANT_PER_MINUTE` (60), `MCP_CALLS_PER_USER_PER_MINUTE` (120), `MCP_CALLS_PER_TENANT_PER_MINUTE` (600) — to set one, add the key to BOTH files (the parity test compares `[vars]` keys); § Tracing |
-| Worker secrets | `pnpm --filter @rocketflare/web exec wrangler secret put <NAME> [-c wrangler.staging.toml]`, once per worker; locally `apps/web/.dev.vars` | `OAUTH_ENCRYPTION_KEY` (also encrypts tenant AI keys — rotating it invalidates every `ai_configs` credential), `BOOTSTRAP_ADMIN_EMAILS`, `RESEND_API_KEY`, `GOOGLE_*`, `MICROSOFT_*`, `OIDC_CLIENT_SECRET` (optional even with OIDC on — a public client has none); AI, all optional: `ANTHROPIC_API_KEY` (platform chat), `EMBEDDINGS_API_KEY` (platform OpenAI embeddings when no `AI` binding), `TYPESAFE_API_KEY` (D37: platform TypeSafe/Jev for `ctx.decide`; without it decisions fall back to the chat model), `LANGFUSE_PUBLIC_KEY` + `LANGFUSE_SECRET_KEY` (the langfuse tracing preset), `OTEL_EXPORTER_OTLP_HEADERS` (`k=v,k=v`, any other OTLP backend's auth); `R2_ACCESS_KEY_ID` + `R2_SECRET_ACCESS_KEY` (direct uploads, opt-in — without them files go through the Worker, ≤ 10 MB, § Direct uploads); `DATABASE_URL` — under `neon` THE connection (the pooled Neon URI, put by `pnpm provision secrets|deploy`), under `postgres` only a no-Hyperdrive fallback |
+| Worker secrets | `pnpm --filter @rocketflare/web exec wrangler secret put <NAME> [-c wrangler.staging.toml]`, once per worker; locally `apps/web/.dev.vars` | `OAUTH_ENCRYPTION_KEY` (also encrypts tenant AI keys — rotating it invalidates every `ai_configs` credential), `INTERNAL_DISPATCH_SECRET` (the relay's, § Topology: generated and put by `pnpm provision secrets`; rotating it only fails the relays in flight, which retry), `BOOTSTRAP_ADMIN_EMAILS`, `RESEND_API_KEY`, `GOOGLE_*`, `MICROSOFT_*`, `OIDC_CLIENT_SECRET` (optional even with OIDC on — a public client has none); AI, all optional: `ANTHROPIC_API_KEY` (platform chat), `EMBEDDINGS_API_KEY` (platform OpenAI embeddings when no `AI` binding), `TYPESAFE_API_KEY` (D37: platform TypeSafe/Jev for `ctx.decide`; without it decisions fall back to the chat model), `LANGFUSE_PUBLIC_KEY` + `LANGFUSE_SECRET_KEY` (the langfuse tracing preset), `OTEL_EXPORTER_OTLP_HEADERS` (`k=v,k=v`, any other OTLP backend's auth); `R2_ACCESS_KEY_ID` + `R2_SECRET_ACCESS_KEY` (direct uploads, opt-in — without them files go through the Worker, ≤ 10 MB, § Direct uploads); `DATABASE_URL` — under `neon` THE connection (the pooled Neon URI, put by `pnpm provision secrets|deploy`), under `postgres` only a no-Hyperdrive fallback |
 | CI secrets | GitHub Environments `staging` / `production` | `DATABASE_URL` (that branch), `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` |
 | Scripts only | migration environment | `APP_DATABASE_URL` (db-roles, RLS enforce only) |
 | Developer-local only | `apps/web/.drizzle-cube.json` (git-ignored; the analytics plugin's README has the shape) | a **tenant API key** for the drizzle-cube CLI / Claude Code plugin against `/cubejs-api` — it is an ordinary key from Settings → API keys, scopes every query to that tenant, and is revoked there; never deployed, never committed |
