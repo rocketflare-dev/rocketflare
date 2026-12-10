@@ -11,7 +11,7 @@ import {
   ShieldCheckIcon,
   UserCircleIcon,
 } from '@heroicons/react/24/outline'
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { initials } from '../../display/format'
 import { useAuth } from '../../hooks/useAuth'
@@ -25,6 +25,7 @@ export function UserMenu() {
   const roleLabel = useRoleLabel()
   const extra = useKitUi().userMenu.filter(link => canAccess(link.guard))
   const ref = useRef<HTMLDetailsElement>(null)
+  const [brokenAvatarUrl, setBrokenAvatarUrl] = useState<string | null>(null)
   if (!user) return null
 
   const close = () => ref.current?.removeAttribute('open')
@@ -35,8 +36,14 @@ export function UserMenu() {
         className="btn btn-ghost btn-sm btn-circle avatar list-none pointer-coarse:min-h-11 pointer-coarse:min-w-11"
         aria-label="Your account"
       >
-        {user.avatarUrl ? (
-          <img src={user.avatarUrl} alt="" className="w-7 h-7 rounded-full" />
+        {user.avatarUrl && user.avatarUrl !== brokenAvatarUrl ? (
+          <img
+            src={user.avatarUrl}
+            alt=""
+            className="w-7 h-7 rounded-full object-cover"
+            referrerPolicy="no-referrer"
+            onError={() => setBrokenAvatarUrl(user.avatarUrl)}
+          />
         ) : (
           <span className="avatar-initials w-7 h-7 grid place-items-center text-xs font-semibold">
             {initials(user.name, user.email)}
