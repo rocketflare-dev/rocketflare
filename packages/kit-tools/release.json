@@ -1312,7 +1312,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "1.1.0",
-      "digest": "66acb2c7f5d0d60ee779489a885d155caaafa060e268f7788522ec1da8f552f1",
+      "digest": "27be90f25abbdcdcd7fb496ec3ca397c1de270bf00c2525f2df700779872569c",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1459,7 +1459,7 @@
         "src/provision/app-secrets.d.mts": "1a913f93bce733e388c4b2e8f27028054d3f8bd9e88357178e6bacf653bba342",
         "src/provision/app-secrets.mjs": "532e1a63d454fc5abfafd3aa43b6809eda0a33ad1e67604c4eaaf094582000b4",
         "src/provision/cloudflare-dns.ts": "7f6aaff394e88e3bbc6a09d499de439c7a426e045b7a71faebe6586b4f1faddc",
-        "src/provision/config.ts": "4cdb8507d95eb00bf096ec5bad4351e31124b02d905bbf8f6a7497fb611da77b",
+        "src/provision/config.ts": "c3cc52be1233081cde1b581f9b16e31000ecc7b5e4dea674db786ce30a4f52a9",
         "src/provision/env-file.ts": "aa5ea2250cdab34677196fd1893a5c01310f6f20a4850aa394129889f55836de",
         "src/provision/internal/plugin-resources.ts": "f378a4b2bf6f816d7c1a2451811dc36cfc48644e66061377cb6d978d12e013a5",
         "src/provision/neon.ts": "121efc4e383884d804fdd348ade4ebf5f152254aad5e15646fc202d4e5f38b87",

@@ -339,8 +339,8 @@ What each host needs on Cloudflare:
 - **An exact hostname.** List each host. An apex host is allowed; redirecting `example.com` to
   `www` is a Cloudflare redirect rule, not a route here.
 
-The API token needs Zone → DNS — Edit on every one of those zones (§ Cloudflare API token scopes),
-including a zone only a site host uses.
+The API token needs Zone → DNS — Edit, Workers Routes — Edit and Zone — Read on every one of those
+zones (§ Cloudflare API token scopes), including a zone only a site host uses.
 
 A site host needs the app on a custom host of its own: an active `routes` line turns off wrangler's
 `workers.dev` default, so `provision urls` refuses site hosts while the app is on `workers.dev`.
@@ -808,12 +808,23 @@ with `apps/web` as cwd and names the built config, `-c dist/api/wrangler.json` (
 `wrangler.toml`, or `wrangler.staging.toml` under `build:staging`), so its assets directory
 (`dist/ui`) resolves — never call it from the root.
 
-## Cloudflare API token scopes (CI token, account scope)
+## Cloudflare API token scopes
 
-Workers Scripts · Workers KV Storage · Queues · Workflows · Durable Objects · R2 · Hyperdrive (only
-under `postgres`) —
-**Edit**. Workers AI · Account Analytics — **Read** (if used). Zone → DNS — **Edit** on the zone
-holding the custom domains. One token may serve both environments.
+An account-owned token (dashboard: Manage Account → API Tokens) works, and is the better choice
+for the GitHub environment secrets: it is not tied to a person. A user token (My Profile → API
+Tokens) works too. One token may serve both environments.
+
+- Account — **Edit**: Workers Scripts, Workers KV Storage, Queues, Workers R2 Storage, and
+  Hyperdrive (only under `postgres`). Workers Scripts covers the Workflow and the Durable Object:
+  Cloudflare has no separate permission for either.
+- Account — **Read**: Workers AI, Account Analytics (if used).
+- Zone — **Edit**: DNS, on the zone holding the custom domains and the sending domain.
+- Add if you use custom domains: Workers Routes — **Edit** and Zone — **Read** on that zone.
+  Cloudflare's docs ask for Workers Routes Edit to add a custom domain.
+- Add if you use `EMAIL_SENDER=cloudflare`: Email Sending — **Edit**.
+
+The last three were part of a token known to provision and deploy; a deploy without each has not
+been tried.
 
 ## Observability
 

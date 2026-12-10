@@ -22,7 +22,7 @@ Worker) while here it is the *full-access* account key.
 
 | Variable | Where to mint | Scope |
 |---|---|---|
-| `CLOUDFLARE_API_TOKEN` | https://dash.cloudflare.com/profile/api-tokens | Account: Workers Scripts, Workers KV Storage, Queues, Workflows, Durable Objects, R2 (+ Hyperdrive under `postgres`) — **Edit**; Workers AI, Account Analytics — **Read**. Zone: **DNS — Edit** on the zone holding the app hosts and the sending domain (docs/DEPLOY.md → API token scopes) |
+| `CLOUDFLARE_API_TOKEN` | Manage Account → API Tokens (account-owned, the better choice for the GitHub secrets), or https://dash.cloudflare.com/profile/api-tokens | Account: Workers Scripts (it covers Workflows and Durable Objects), Workers KV Storage, Queues, Workers R2 Storage (+ Hyperdrive under `postgres`) — **Edit**; Workers AI, Account Analytics — **Read**. Zone: **DNS — Edit** on the zone holding the app hosts and the sending domain. Add if you use them: Workers Routes — **Edit** and Zone — **Read** (custom domains), Email Sending — **Edit** (`EMAIL_SENDER=cloudflare`) (docs/DEPLOY.md → Cloudflare API token scopes) |
 | `CLOUDFLARE_ACCOUNT_ID` | Workers & Pages → Overview (right-hand column / URL) | the 32-hex account id |
 | `NEON_API_KEY` | https://console.neon.tech/app/settings/api-keys | personal or organisation key; creates the project and branches |
 | `RESEND_API_KEY` | https://resend.com/api-keys | **Full access** (creates the domain, mints a `sending_access` key per environment; the full-access key itself never reaches a Worker) |

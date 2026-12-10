@@ -49,9 +49,11 @@ variables still override the file (CI exports them). Your Bash has no TTY, so `t
 run from here (exit 2) — that is deliberate. If they are missing, tell the user to:
 
 1. Create the tokens (scope lists in `reference.md`; `pnpm provision tokens` prints the same):
-   - Cloudflare: https://dash.cloudflare.com/profile/api-tokens → `CLOUDFLARE_API_TOKEN`; the
-     account id (Workers & Pages overview, right-hand column) → `CLOUDFLARE_ACCOUNT_ID`.
-     The token needs `Zone: DNS — Edit` on the zone from (1).
+   - Cloudflare: an account-owned token (Manage Account → API Tokens; better for the GitHub
+     secrets) or a user one (https://dash.cloudflare.com/profile/api-tokens) →
+     `CLOUDFLARE_API_TOKEN`; the account id (Workers & Pages overview, right-hand column) →
+     `CLOUDFLARE_ACCOUNT_ID`. The token needs `Zone: DNS — Edit` on the zone from (1), and
+     Workers Routes — Edit with Zone — Read there for custom domains.
    - Neon: https://console.neon.tech/app/settings/api-keys → `NEON_API_KEY`.
    - Resend: https://resend.com/api-keys (Full access) → `RESEND_API_KEY` — or use `--skip-email`
      (`pnpm provision tokens --skip-email` skips that prompt).
