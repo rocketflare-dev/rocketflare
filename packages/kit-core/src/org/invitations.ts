@@ -632,7 +632,10 @@ async function issuerMayStillIssue(
  * Accept: ONE transaction — membership upsert (never demoting), `acceptedAt`, session points at
  * the tenant. The signed-in user's email must match the invitation (403 `invitation_email_mismatch`),
  * and its issuer must still hold the authority to issue it (`issuerMayStillIssue`) — otherwise the
- * invitation is marked revoked, committed, and the answer is 410 `invitation_revoked`.
+ * invitation is marked revoked, committed, and the answer is 410 `invitation_revoked`. An
+ * organisation that is not active (suspended) is refused first, 403 `tenant_suspended`, with
+ * nothing written: suspension does not revoke an invitation, so it is accepted again once the
+ * organisation is reactivated, as its memberships return.
  */
 export async function acceptInvitation(
   db: KitDatabase,
@@ -690,6 +693,17 @@ export async function acceptInvitation(
   }
 
   const result = await db.transaction(async tx => {
+    // A suspended organisation takes no one in: refused before anything is written, the invitation
+    // left pending for when it is reactivated. FOR SHARE holds the row, so a suspend racing this
+    // accept waits for it to commit, or this read waits for the suspend and sees it.
+    const [org] = await tx
+      .select({ status: tenants.status })
+      .from(tenants)
+      .where(eq(tenants.id, inv.tenantId))
+      .for('share')
+    if (org?.status !== 'active') {
+      throw new ForbiddenError('Organisation is suspended', ERROR_CODES.tenantSuspended)
+    }
     // The invitation is only as good as its issuer's authority NOW: a role change, a block or a
     // lost global-admin flag since it was sent ends it here, and the row says so once committed.
     // So does a role the app no longer declares: nobody joins holding a role with no meaning.
@@ -810,7 +824,11 @@ export async function acceptInvitation(
   return result
 }
 
-/** Pending invitations addressed to `email` across every tenant (cross-tenant by nature). */
+/**
+ * Pending invitations addressed to `email` across every tenant (cross-tenant by nature), but only
+ * into active organisations: one into a suspended organisation cannot be accepted, so it is not
+ * shown, and it is listed again (still pending) once the organisation is reactivated.
+ */
 export async function listPendingForEmail(db: KitDatabase, email: string): Promise<Invitation[]> {
   const rows = await db
     .select({ invitation: teamInvitations, tenantName: tenants.name, invitedByName: users.name })
@@ -820,6 +838,7 @@ export async function listPendingForEmail(db: KitDatabase, email: string): Promi
     .where(
       and(
         sql`lower(${teamInvitations.email}) = ${email.toLowerCase()}`,
+        eq(tenants.status, 'active'),
         isNull(teamInvitations.acceptedAt),
         isNull(teamInvitations.revokedAt),
         sql`${teamInvitations.expiresAt} > now()`

@@ -210,6 +210,10 @@ suites on vitest 4, §9 — never part of the gate).
   selected organisation is suspended later still reads `GET /auth/session` — no organisation, no
   permissions, `suspendedTenant` naming it, so `/select-tenant` says why — and may select another
   active membership; a fresh sign-in picks the oldest ACTIVE membership (`defaultTenantFor`).
+  Nobody joins one either: accepting an invitation into it answers 403 `tenant_suspended` before
+  anything is written, it neither admits an account under `SIGNUP_MODE=invite_only` nor appears in
+  the invitee's pending list. Suspension does not revoke its invitations: like its memberships,
+  they work again once it is reactivated.
   Only those two routes read such a session (`resolveCookieAuthAllowingSuspended`); every other
   route keeps the refusal. `enqueueRun` / `enqueueRunBatch` refuse it the same way whoever asks
   (a plugin, an event trigger — `event.deliver` acknowledges the 403 rather than retrying). The
