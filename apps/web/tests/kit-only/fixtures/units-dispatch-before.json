@@ -1,7 +1,6 @@
 {
-  "source": "Generated from kit/1.0-phase-a at 446916ae (before units dispatch): the consumer's merged handler table (job type -> handler function name) and SCHEDULED_TASKS (cron -> task names, in run order).",
+  "source": "Generated from kit/1.0-phase-a at 446916ae (before units dispatch): the consumer's merged handler table (job type -> handler function name) and SCHEDULED_TASKS (cron -> task names, in run order). Since edited by hand for #389: `activity.record` retired, `pruneEmailOutbox` added.",
   "jobs": {
-    "activity.record": "handleActivityRecord",
     "chat.compact": "handleChatCompact",
     "document.contextualize": "handleDocumentContextualize",
     "document.convert": "handleDocumentConvert",
@@ -18,6 +17,7 @@
       "pruneExpired",
       "pruneAiSpans",
       "pruneEvents",
+      "pruneEmailOutbox",
       "pruneAgentTurns",
       "pruneAuditEvents",
       "pruneMcp",

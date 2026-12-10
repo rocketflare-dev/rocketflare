@@ -941,7 +941,7 @@ Postgres, a read cache, one Hyperdrive config per environment. Either writes BOT
 
 | Variable | Mint at | Scope |
 |---|---|---|
-| `CLOUDFLARE_API_TOKEN` | https://dash.cloudflare.com/profile/api-tokens | Account: Workers Scripts, Workers KV Storage, Queues, Workflows, Durable Objects, R2 (+ Hyperdrive under `postgres`) — Edit; Workers AI, Account Analytics — Read. Zone: DNS — Edit on the zone holding your hosts and the sending domain |
+| `CLOUDFLARE_API_TOKEN` | Manage Account → API Tokens (account-owned), or https://dash.cloudflare.com/profile/api-tokens | Account: Workers Scripts (it covers Workflows and Durable Objects), Workers KV Storage, Queues, Workers R2 Storage (+ Hyperdrive under `postgres`) — Edit; Workers AI, Account Analytics — Read. Zone: DNS — Edit on the zone holding your hosts and the sending domain. Add if you use them: Workers Routes — Edit and Zone — Read (custom domains), Email Sending — Edit (`EMAIL_SENDER=cloudflare`). An account-owned token works and suits the GitHub secrets (`docs/DEPLOY.md` § Cloudflare API token scopes) |
 | `CLOUDFLARE_ACCOUNT_ID` | Workers & Pages → Overview (right-hand column / the URL) | the 32-hex account id |
 | `NEON_API_KEY` | https://console.neon.tech/app/settings/api-keys | personal or organisation key; creates the project and branches, in the key's organisation (found with `GET /users/me/organizations`; an organisation key Neon refuses that list sends none, and Neon infers it) |
 | `NEON_ORG_ID` (optional) | Neon console → organisation settings | only when the key belongs to more than one organisation: the `org-…` id to create the project in |
@@ -960,7 +960,7 @@ pnpm provision all [--deploy staging|both] [--skip-email] [--rotate]   # 10–20
 | `tokens` | (a terminal, not an agent) prompts for the four tokens with hidden input, verifies each, writes `apps/web/.provision.env` (0600) | `tokens ok — set: CLOUDFLARE_API_TOKEN, … → apps/web/.provision.env (0600)` |
 | `preflight` | checks tools, tokens (environment, then the file) and accounts; resolves every custom host and the sending domain to a zone on the Cloudflare account (DNS readable by the token) — a missing zone fails with the registrar / add-site links; caches the four answers and the zone ids in `apps/web/.provision.json` (git-ignored, non-secret) | `preflight ok — app=… account=… neon=… resend=… zone=<zone> (<id>)` |
 | `email create` | Resend domain, its DNS records in the Cloudflare zone, `EMAIL_FROM` in both tomls | `email create ok — domain=… zone=… records=… EMAIL_FROM="…"` |
-| `neon` | Neon project (pg 17) + `staging` branch from the default branch, direct hosts, a password per branch; writes `[placement] region` (the project's region) into both tomls | `neon ok — production=<host> staging=<host> (SELECT 1 on both)` |
+| `neon` | Neon project (pg 17) + `staging` branch from the default branch, direct hosts, a password per branch; writes `[placement] region` (the project's region) and `DATA_JURISDICTION` (`eu` for an EU or UK region) into both tomls | `neon ok — production=<host> staging=<host> (SELECT 1 on both)` |
 | `cloudflare <env> [--driver d]` | `cf-provision.sh <env> --apply`: KV, Queue, R2 (+ Hyperdrive under `postgres`); ids patched into the toml; `--driver` rewrites `DATABASE_DRIVER` and the `[[hyperdrive]]` block in both tomls | `cloudflare <env> ok — <toml> patched; REQUIRE_PROVISIONED=1 parity test passed for both tomls` (once both are done) |
 | `migrate <env>` | `pnpm db:migrate:ci` against that branch; applied count == journal entries | `migrate <env> ok — n/n migrations applied on <host>` |
 | `github <env>` | GitHub Environment + `DATABASE_URL`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` secrets (stdin) | `github <env> ok — environment <env> on <repo> has …` |
@@ -985,8 +985,8 @@ what each phase does.
    wrangler login`.
    Verify: `pnpm web exec wrangler whoami` prints the account, and the dashboard lists the domain
    as an active zone.
-2. CI API token (account scope): Workers Scripts, KV, Queues, Workflows, Durable Objects, R2
-   (+ Hyperdrive under `postgres`) — edit; Workers AI, Account Analytics — read; Zone → DNS — edit on your zone.
+2. CI API token, account-owned (Manage Account → API Tokens), with the scopes in the token table
+   above (`docs/DEPLOY.md` § Cloudflare API token scopes).
    Verify: `CLOUDFLARE_API_TOKEN=… pnpm web exec wrangler whoami` succeeds.
 3. Neon: one project; branches `production` (main) and `staging` — create `staging` **before** the
    first migration, so each branch is migrated with its own password rather than inheriting a

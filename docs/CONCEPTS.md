@@ -210,6 +210,10 @@ suites on vitest 4, §9 — never part of the gate).
   selected organisation is suspended later still reads `GET /auth/session` — no organisation, no
   permissions, `suspendedTenant` naming it, so `/select-tenant` says why — and may select another
   active membership; a fresh sign-in picks the oldest ACTIVE membership (`defaultTenantFor`).
+  Nobody joins one either: accepting an invitation into it answers 403 `tenant_suspended` before
+  anything is written, it neither admits an account under `SIGNUP_MODE=invite_only` nor appears in
+  the invitee's pending list. Suspension does not revoke its invitations: like its memberships,
+  they work again once it is reactivated.
   Only those two routes read such a session (`resolveCookieAuthAllowingSuspended`); every other
   route keeps the refusal. `enqueueRun` / `enqueueRunBatch` refuse it the same way whoever asks
   (a plugin, an event trigger — `event.deliver` acknowledges the 403 rather than retrying). The
@@ -223,8 +227,8 @@ suites on vitest 4, §9 — never part of the gate).
   chat compaction, an email, an event delivery, a plugin's job. Dropped rather than deferred,
   because each restarts from its own state after reactivation: a re-embed from the stale count,
   a document from Retry (a dropped index or conversion leaves a `pending` document `failed`),
-  compaction on the next turn. Two always run: `tenant.purge` (the teardown of a tenant that no
-  longer exists) and `activity.record` (a record of what already happened). A deleted tenant's
+  compaction on the next turn. One always runs: `tenant.purge` (the teardown of a tenant that no
+  longer exists). A dropped email's outbox row is settled `dropped`, its content cleared. A deleted tenant's
   jobs read as not active too.
 - **Deleting a tenant has two halves.** The `tenantRef()` FK cascade removes everything in
   Postgres; the **`tenant.purge`** job (§5) removes the R2 prefix and runs each plugin's
@@ -1063,12 +1067,22 @@ work goes to `AGENT_RUN_WORKFLOW`, and cron only dispatches.
   `document.index`/`document.convert`/`document.reembed`, `chat.compact`. The magic link stays
   inline. A message that fails all its `max_retries` lands in the dead-letter queue
   (`<app>-jobs-dlq`, `-staging` on staging; no consumer bound, inspected from the dashboard) rather
-  than being deleted. **A job runs far from the database.** `[placement]` places
-  the `fetch` handler only, so a job's, a cron task's and an inbound email's statements each pay
-  the distance from wherever Cloudflare started the handler (about 140 ms a statement in the one
-  measurement, against 10–15 ms in a request that is near it, which the region hint `pnpm provision neon`
-  writes gives from the first request and Smart Placement only once it has decided; `docs/DEPLOY.md`, "Topology"). Batch a job's
-  writes into one statement.
+  than being deleted. **A job is relayed to the placed `fetch` (#389).** `[placement]` places
+  the `fetch` handler only, so a consumer or a cron trigger started far away would pay that
+  distance on every statement (about 140 ms in the one measurement, against 10–15 ms in a request
+  near the database). So each message is run by `runJob(envelope, attempts, deps)`
+  (`packages/kit-core/src/jobs/internal/consumer.ts`), which answers a verdict (`ack`, or `retry`
+  with the backoff) and touches no message, and the consumer hands it to the platform's relay,
+  `platform.dispatch` (`Dispatcher`), when there is one: on Cloudflare a `POST
+  /__internal/dispatch` to the Worker's own entry over the `SELF` service binding, answered before
+  the Hono app and admitted only with `INTERNAL_DISPATCH_SECRET` and no `request.cf`
+  (`packages/kit-platform-cloudflare/src/dispatch.ts`). The consumer runs a batch's messages at
+  once and applies each verdict; a relay that fails is a retry. A cron tick goes the same way
+  (`relayScheduled`). No `SELF` binding or no secret (tests, plain Node, `testPlatform`) = the work
+  runs in-process. It works under a region hint (the one `pnpm provision neon` writes), as
+  observed, not guaranteed; under Smart Placement before it decides it gains nothing
+  (`docs/DEPLOY.md`, "Topology"). An inbound email is not relayed. Batch a job's writes into one
+  statement all the same.
   Detail: `.claude/rules/kit/api.md`.
 - **Who background work runs as (the actor).** One `Actor` type (`packages/kit-core/src/permissions/internal/actor.ts`): a
   `person` (`userId`, `tenantId`, `role`, `groupIds`, and `via` — `session`, `apiKey`, `mcp`,
@@ -1094,7 +1108,7 @@ work goes to `AGENT_RUN_WORKFLOW`, and cron only dispatches.
   stamp → dispatched exactly as before, no `actor` on the context; a system stamp → that unit's
   system actor; a person stamp → that person re-derived NOW in the JOB's tenant (never the
   stamp's), through the agent run's own membership read (`currentEnqueuer`; a global admin passes
-  in any tenant). `tenant.purge`, `activity.record` and `event.deliver` are never gated: they run as
+  in any tenant). `tenant.purge` and `event.deliver` are never gated: they run as
   their unit's system actor on the person's behalf. **Lost access** is one value,
   `LOST_ACCESS_POLICY` in `packages/kit-core/src/jobs/internal/job-actor.ts`: `'refuse'` (the kit's) acks the job without
   running it, runs its unit's `onJobDropped` and writes a `job.refused` activity row (as kit-core's
@@ -1102,6 +1116,17 @@ work goes to `AGENT_RUN_WORKFLOW`, and cron only dispatches.
   only logged, `jobs: the person who enqueued it no longer has access; refused`);
   `'run-as-system'` runs it as its unit on their behalf. How an app reads and passes the actor:
   `docs/KIT-API.md` §2.
+- **Queues and Workflows hold ids, never content.** A queue message and a Workflow step's
+  result are stored by Cloudflare outside the database's region (`docs/DEPLOY.md` § Data
+  residency). A job payload carries ids, numbers, enums, times and identifiers of at most 200
+  characters, and the gate (`apps/web/tests/config/job-payloads.test.ts`) refuses one that could
+  hold free text; `pnpm plugin check` warns about a plugin's job in this release
+  (`packages/kit-core/src/jobs/README.md`). Content that must
+  travel goes in a row first: `email.send` carries the id of an `email_outbox` row, which the
+  handler reads, sends and clears (the address included), and a nightly sweep expires a row never
+  sent after 7 days and deletes every row after 30. An agent run's steps return ids, statuses and
+  an error code; the error's text is on the `agent_runs` row (§9). An activity row is inserted
+  where it happens: there is no `activity.record` job.
 - **Workflow**: `AgentRunWorkflow` (§9). **Concurrency is a DB claim row, never a `Map`**:
   `ACTIVE_RUN_STATUSES` (exclusive index, includes parked runs) ⊃ `CLAIMABLE_RUN_STATUSES`
   (the claim). Keep those two lists separate. A lost instance is settled on read, and by the
@@ -1117,8 +1142,9 @@ work goes to `AGENT_RUN_WORKFLOW`, and cron only dispatches.
   (`KIT_CRONS`), so a key the reader cannot see (a constant) never lets a kit cron be stripped —
   provisioning only ever adds them.
   `scheduled.ts` looks up the task by expression; the Worker's `scheduled` entry is
-  `scheduledHandler(kit)` (`packages/kit-platform-cloudflare/src/scheduled.ts`), which hands kit-core's
-  `dispatchScheduled(inv, cron)` an `Invocation` (config, platform, database opener and a recorded
+  `scheduledHandler(kit)` (`packages/kit-platform-cloudflare/src/scheduled.ts`), which relays the tick
+  (`relayScheduled`, above: `platform.dispatch` when there is one) to kit-core's
+  `dispatchScheduled(inv, cron)` with an `Invocation` (config, platform, database opener and a recorded
   `waitUntil`, `packages/kit-core/src/platform/host.ts`); a task gets `ctx.platform`, required. `0 4 * * *` prunes; `16 * * * *`
   (hourly, so an idle Neon compute can suspend between sweeps) runs `sweepLostRuns` — up to 100
   active runs untouched for 10 minutes, oldest first, each
@@ -1128,7 +1154,7 @@ work goes to `AGENT_RUN_WORKFLOW`, and cron only dispatches.
   toward the tenant cap forever. Plugins add their own tasks, and each expression must appear in
   both tomls.
 - **Realtime (D8)**: `NotificationsHub` DO, one per tenant, stateless, using the hibernation API
-  with RPC publish. `GET /ws` resolves the cookie itself, and refuses an `Origin` outside the same
+  with RPC publish; addressed inside `DATA_JURISDICTION` when set (`namespace.jurisdiction(j)`). `GET /ws` resolves the cookie itself, and refuses an `Origin` outside the same
   allowlist as CORS and CSRF. Removing a member, signing out, blocking a person, suspending a tenant
   and the identity provider's removals close the affected sockets (`close{User,Session,Tenant}Sockets`,
   code 4001); an open run stream notices the same changes at its next viewer re-check. **"DB is the truth, WebSocket is a
@@ -1200,15 +1226,19 @@ work goes to `AGENT_RUN_WORKFLOW`, and cron only dispatches.
   `EMAIL_SENDER=cloudflare` (§6); Resend is kit-core's over `fetch` and needs no platform.
 
 **Known gaps:** `/api/admin` paths do not nudge; `notification.read` is never emitted;
-`activity.record` has no producer; a job refused for lost access is only logged when it names no
+a job refused for lost access is only logged when it names no
 tenant (there is no activity log to write to); a row written on sign-in or by an IdP identity
 event carries no actor, since none exists yet; a plugin's own Workflow class gets no actor on its steps (`WorkflowInvocation.actor`
 exists, nothing sets it); the DO 101 upgrade is untestable under Node; nothing reads or
-replays the dead-letter queue (no consumer, no alert, no admin view); background work is not placed
-near the database (placement covers `fetch` only: a job, a cron task, an inbound email, and
-as far as Cloudflare documents a Workflow step, run where Cloudflare starts them), and nothing but
-the database's region is pinned for residency (no jurisdiction on `FILES` or the notifications
-Durable Object or KV, none possible for jobs or crons: `docs/DEPLOY.md`, "Data residency"); no vitest-pool-workers smoke
+replays the dead-letter queue (no consumer, no alert, no admin view); a job and a cron tick reach
+the database through the relay only as far as placement puts the Worker's own `fetch` (observed
+under a region hint, never documented; nothing under undecided Smart Placement), and a relayed
+tick runs under a request's `cpu_ms`, not a cron trigger's 15 minutes; an inbound email, and as
+far as Cloudflare documents a Workflow step, run where Cloudflare starts them; residency pins
+storage, never processing: the database's region, and `DATA_JURISDICTION` for the R2 buckets, the
+KV namespaces and the notifications hub, but no jurisdiction exists for jobs or crons, a plugin's
+own Durable Object is not placed by it, and an app provisioned before it moves its storage by hand
+(`docs/DEPLOY.md`, "Data residency"); no vitest-pool-workers smoke
 project. Every member is on the platform, but the run body still defaults its agents to the app's
 registry (the host has no agent directory yet). Plugin contexts carry the platform their invocation holds (`PluginContext.platform`, §16);
 only a context a plugin assembled by hand has none: the kit-sdk forms refuse it, and the app's
@@ -1238,7 +1268,9 @@ inbound email handler is still typed against Cloudflare's `ForwardableEmailMessa
   app's name above, "Sent by …" below), `emailButton(url, label)` and `escapeHtml` from
   `@rocketflare/kit-sdk/email`, the same functions the kit's templates use
   (kit-core `email/internal/layout.ts`). The body is the unit's: it escapes what it puts in. It
-  is sent as an `email.send` job (`ctx.enqueue`), never inline.
+  is queued with `queueEmail(ctx, { to, subject, html, reason, tenantId })` from the same module,
+  which writes the `email_outbox` row and enqueues its id (§5), never inline and never a
+  hand-built `email.send` job.
 - **Storage (D23)**: the `StorageService` seam, `platform.storage` (the `FILES` R2 binding on
   Cloudflare; §5 "The platform seam"). Keys are
   `tenants/<tenantId>/<scope>/<uuid>-<name>`. The `files` table is the immutable index and the only
@@ -1286,7 +1318,9 @@ inbound email handler is still typed against Cloudflare's `ForwardableEmailMessa
     in unit order by `uploadTargets(units)` over the request's `unitsOf(c)`.
   - Signing needs `R2_ACCOUNT_ID`, `FILES_BUCKET_NAME` (vars) and an R2 API token's
     `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` (secrets), plus a CORS rule on the bucket. Provision
-    writes the vars and the CORS rule (`docs/DEPLOY.md`).
+    writes the vars and the CORS rule (`docs/DEPLOY.md`). Under `DATA_JURISDICTION` the URL is
+    the jurisdiction's endpoint (`<account>.<jurisdiction>.r2.cloudflarestorage.com`), where the
+    buckets were created.
   - Without the key pair the bytes pass through the Worker, so a deployed target is capped at
     `MAX_WORKER_UPLOAD_BYTES` (10 MB; a larger file is 413 with `details.directUploads: false`).
     `development` takes the target's own `maxBytes`, so local dev needs no R2 credentials.
@@ -1427,7 +1461,9 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   `https://` URL or a root-relative path into the app's own static assets (`/brand/logo.svg` is
   `brand/logo.svg` under `apps/web/src/ui/public/`); anything else stops the Worker at `loadConfig`, and the page
   drops a value the same schema refuses. `LogoMark` renders the configured logo as an `<img>` and
-  returns to the bundled mark if it fails to load. That `<img>`, and never the bundled mark,
+  returns to the bundled mark if it fails to load (and draws the bundled mark until `/api/health`
+  answers): `pnpm preflight` warns when a toml sets `APP_LOGO_URL` while the bundled mark,
+  `logo.svg` or `favicon.svg` are still the kit's placeholder rocket. That `<img>`, and never the bundled mark,
   carries `data-brand-logo`: the stable hook an app styles its logo by, with a plain rule in
   `shared/theme-tokens.css` (`[data-brand-logo] { border-radius: 22%; }` for a JPEG on a filled
   square; a ring, padding or `object-fit` the same way; `[data-theme$="-dark"] [data-brand-logo]`
@@ -1547,8 +1583,25 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   method and terminal events from the stream's contract. Keys come from `queryKeys` (the kit's) or the unit's own; the app's UI assembly merges the kit's,
   the app's own (`createKitUi({ queryKeys })`) and every unit's into `kitUi.queryKeys` and refuses a
   root two of them declare, at start. zustand holds only websocket state. Detail: `.claude/rules/kit/ui.md`.
+- **The shell on a phone (`Layout`)**: below `lg` the side nav is a drawer that opens under the
+  56 px top bar, so the menu button stays in reach and toggles it; its label ("Open navigation" /
+  "Close navigation") and `aria-expanded` follow the drawer. The state is the `#drawer-toggle`
+  checkbox, kept for apps and plugins that drive it (one that sets `checked` dispatches `change`,
+  which is how the shell hears of it). `Layout` closes the drawer on every change of route,
+  whatever navigated, so the bar's controls stay live while it is open; a side-nav entry that
+  opens a level navigates with router state that keeps it open. Below `lg` the top bar draws the
+  brand (`LogoMark` and the name, a link home) and `SideNav` drops its own brand row; while
+  `headerStart` renders something the brand shows beside it as `brandBesideHeaderStart` says:
+  `from-sm` (the default, so on a phone the row is the switcher's), `always` or `never`. On a
+  coarse pointer every header control, the user menu's rows, `ConfirmModal`'s buttons and the
+  breadcrumb links take a 44 px target (`pointer-coarse:min-h-11`, or `kit.css`'s `.touch-target`,
+  which grows the hit area and leaves the look), the environment badge is its icon alone below
+  `sm`, and the organisation switcher shrinks and truncates first: the header fits a 360 px row.
 
-**Known gaps:** no route preloading; no "system" theme or cross-tab sync; every dev account is
+**Known gaps:** no route preloading; no "system" theme or cross-tab sync; a plugin's `end`
+header items can still push a 360 px top bar past the edge (the kit's own controls fit); a
+`checked` set on `#drawer-toggle` without a `change` event leaves the menu button's label stale
+until the next render; every dev account is
 seeded into the one main tenant (an app wanting a second tenant's owner seeds that tenant itself);
 only the global admin's address follows `devAccountDomain` (the three tenant accounts stay
 `@example.test`), and changing the domain after a seed leaves the old global admin in the database
@@ -1912,6 +1965,9 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   with zero providers, records no model on its spans and no `ai_usage`, and one that does settles
   `failed` with the resolver's sentence, as it always did. The Workflow runs `claim → execute#N → (resume#N | expire#N) → finish`, and
   **every step name carries its round**, because a repeated name replays the recorded result.
+  A step returns ids, statuses and an error code (`RUN_ERROR_CODES`), never text: the platform
+  stores step results outside the database's region (§5), so the failure's sentence is the
+  `agent_runs` row's `error`. An app's own Workflow holds whatever its steps return: keep it ids.
   That body is `runAgentRun` (`workflows/agent-run-body.ts`), written against the neutral `Step`
   in `packages/kit-core/src/platform/types.ts` — the run-engine seam shared with Rocketpod, whose OpenWorkflow
   adapter drives the same body; `AgentRunWorkflow` is the Cloudflare adapter, built by
@@ -2924,7 +2980,10 @@ accounts → resources → secrets → deploy over REST. Reference: `docs/DEPLOY
 (`packages/kit-*/src/config.ts`, every var documented beside its schema) and the units' vars,
 composed with the app's own `appConfig` in `apps/web/src/config.ts` and read through
 `loadConfig(env)`. A new kit var goes in the slice of the lowest package that reads it. Which var
-goes in which toml, and the secrets: `docs/DEPLOY.md`, "Secrets model".
+goes in which toml, and the secrets: `docs/DEPLOY.md`, "Secrets model". `DATA_JURISDICTION`
+(kit-core's slice) is the deployment's storage jurisdiction: `pnpm provision neon` writes it from
+the database's region, and the R2 bindings, the KV namespace and the notifications hub follow it
+(`docs/DEPLOY.md`, "Data residency").
 
 **External deployer (opt-in).** A Cloudflare token that can deploy a Worker can bind any resource in
 the account into it, so a CI job holding one can reach other apps' data. With the repository
@@ -3633,6 +3692,11 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
   the gate's build step and `pnpm run deploy` run it too, and a failure fails the build. In
   development, what a `dev` process writes under `apps/web/dist/ui/<dir>/` (any directory but
   `assets`) is served by Vite (`servePluginBuilds`, `packages/kit-tools/src/setup/dev-worker.mjs`).
+  A plugin's browser-fetched host files (`hostFiles` into `apps/web/public/<id>/`) are served at
+  `/<id>/…` in dev and copied into `dist/ui` by the build (`serveHostPublic`, same file), so the
+  asset router serves them in production; dotfiles, dot-segments, symbolic links and what
+  `server.fs.deny` names are refused, and the build fails on a path `apps/web/src/ui/public/`
+  holds too.
   There is nothing to proxy: the Worker runs inside Vite, a plugin's routes are its `apiPrefixes`
   (the tomls' `run_worker_first`), and Vite answers a `*.localhost` site host itself. `proxy` and
   `siteHosts`, from before 1.0, are retired: a manifest that still has them is read without them,

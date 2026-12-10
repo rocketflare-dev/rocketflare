@@ -99,8 +99,11 @@ const BINDING_SECTIONS: Array<{ section: string; keys: string[]; scopedKey?: str
   },
   { section: 'durable_objects.bindings', keys: ['name', 'class_name'] },
   { section: 'workflows', keys: ['binding', 'class_name'], scopedKey: 'name' },
-  { section: 'r2_buckets', keys: ['binding'], scopedKey: 'bucket_name' },
+  // `jurisdiction` follows DATA_JURISDICTION, which both files share.
+  { section: 'r2_buckets', keys: ['binding', 'jurisdiction'], scopedKey: 'bucket_name' },
   { section: 'analytics_engine_datasets', keys: ['binding'], scopedKey: 'dataset' },
+  // `service` names a Worker, and a Worker name is account-scoped: SELF is each file's own name.
+  { section: 'services', keys: ['binding'], scopedKey: 'service' },
 ]
 
 // ---- must match -------------------------------------------------------------------------
@@ -125,6 +128,17 @@ describe('wrangler parity: must match', () => {
   it('[vars] declare the same KEYS (values may differ)', () => {
     const keys = (o: Toml) => Object.keys((o.vars as Row) ?? {}).sort()
     expect(keys(staging)).toEqual(keys(prod))
+  })
+
+  it('[vars].DATA_JURISDICTION is identical, and every R2 binding names it', () => {
+    // One jurisdiction for the app's storage: a bucket, a namespace and the hub ids follow it.
+    const jurisdiction = get(prod, 'vars.DATA_JURISDICTION') ?? ''
+    expect(get(staging, 'vars.DATA_JURISDICTION') ?? '').toBe(jurisdiction)
+    expect(['', 'eu', 'us', 'fedramp']).toContain(jurisdiction)
+    for (const toml of [prod, staging]) {
+      for (const bucket of rows(toml, 'r2_buckets'))
+        expect(bucket.jurisdiction ?? '', String(bucket.binding)).toBe(jurisdiction)
+    }
   })
 
   it('[vars].APP_ENV is production / staging respectively', () => {

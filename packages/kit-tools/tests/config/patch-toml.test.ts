@@ -14,7 +14,9 @@ import {
   hasHyperdriveBlock,
   hasSendEmailBlock,
   hyperdrivePlaceholder,
+  isProvisionedToml,
   patchToml,
+  planDataJurisdiction,
   readDatabaseDriver,
   readEmailSender,
   readTomlString,
@@ -719,5 +721,97 @@ describe('patch-toml: the [placement] region hint', () => {
     for (const bad of ['aws-eu-west-2', 'eu-west-2', 'aws:', 'ibm:eu-de', 'aws:eu west']) {
       expect(() => patchToml(shippedProd, { placementRegion: bad }), bad).toThrow(TomlPatchError)
     }
+  })
+})
+
+describe('patch-toml: DATA_JURISDICTION and the R2 bindings', () => {
+  type Parsed = { vars: Record<string, string>; r2_buckets: Array<Record<string, string>> }
+  const parsed = (text: string) => TOML.parse(text) as unknown as Parsed
+  const media = { type: 'r2' as const, binding: 'MEDIA', name: 'rocketflare-x-media' }
+
+  it('the shipped tomls name no jurisdiction', () => {
+    for (const text of [shippedProd, shippedStaging]) {
+      expect(parsed(text).vars.DATA_JURISDICTION).toBe('')
+      expect(parsed(text).r2_buckets.every(b => b.jurisdiction === undefined)).toBe(true)
+    }
+  })
+
+  it('sets the var and the jurisdiction of every R2 binding, in both tomls alike', () => {
+    for (const text of [shippedProd, shippedStaging]) {
+      const out = parsed(patchToml(text, { dataJurisdiction: 'eu' }))
+      expect(out.vars.DATA_JURISDICTION).toBe('eu')
+      expect(out.r2_buckets.map(b => [b.binding, b.jurisdiction])).toEqual([['FILES', 'eu']])
+    }
+  })
+
+  it('changes two lines and nothing else, and is idempotent', () => {
+    const once = patchToml(shippedProd, { dataJurisdiction: 'eu' })
+    const before = shippedProd.split('\n')
+    const after = once.split('\n')
+    expect(after).toHaveLength(before.length + 1)
+    expect(after.filter(l => !before.includes(l))).toEqual([
+      expect.stringMatching(/^DATA_JURISDICTION = "eu"/),
+      'jurisdiction = "eu"',
+    ])
+    expect(patchToml(once, { dataJurisdiction: 'eu' })).toBe(once)
+  })
+
+  it('blank takes the jurisdiction off every binding', () => {
+    const eu = patchToml(shippedProd, { dataJurisdiction: 'eu' })
+    expect(patchToml(eu, { dataJurisdiction: '' })).toBe(shippedProd)
+  })
+
+  it('a plugin bucket inserted later takes the jurisdiction the others have', () => {
+    const eu = patchToml(shippedProd, { dataJurisdiction: 'eu' })
+    const out = parsed(patchToml(eu, { bindings: [media] }))
+    expect(out.r2_buckets.map(b => [b.binding, b.jurisdiction])).toEqual([
+      ['FILES', 'eu'],
+      ['MEDIA', 'eu'],
+    ])
+    // With none set, a plugin's bucket carries none.
+    const plain = parsed(patchToml(shippedProd, { bindings: [media] }))
+    expect(plain.r2_buckets.every(b => b.jurisdiction === undefined)).toBe(true)
+  })
+
+  it('refuses a jurisdiction Cloudflare does not name', () => {
+    for (const bad of ['uk', 'EU', 'fedramp-high', 'eu ']) {
+      expect(() => patchToml(shippedProd, { dataJurisdiction: bad }), bad).toThrow(TomlPatchError)
+    }
+  })
+})
+
+describe('planDataJurisdiction', () => {
+  const provisioned = (text: string) =>
+    text
+      .replace('<KV_RATE_LIMIT_ID>', 'a'.repeat(32))
+      .replace('<KV_RATE_LIMIT_STAGING_ID>', 'b'.repeat(32))
+  const both = (jurisdiction: string) =>
+    [shippedProd, shippedStaging].map(t =>
+      provisioned(patchToml(t, { dataJurisdiction: jurisdiction }))
+    )
+
+  it('writes the target while neither toml has storage', () => {
+    expect(planDataJurisdiction('eu', [shippedProd, shippedStaging])).toEqual({ write: 'eu' })
+    expect(planDataJurisdiction('', [shippedProd, shippedStaging])).toEqual({ write: '' })
+  })
+
+  it('keeps the var over storage already created elsewhere, in either toml', () => {
+    expect(planDataJurisdiction('eu', [provisioned(shippedProd), shippedStaging])).toEqual({
+      keep: '',
+    })
+    expect(planDataJurisdiction('eu', [shippedProd, provisioned(shippedStaging)])).toEqual({
+      keep: '',
+    })
+    expect(planDataJurisdiction('', both('eu'))).toEqual({ keep: 'eu' })
+  })
+
+  it('re-writes what both tomls already say, provisioned or not', () => {
+    expect(planDataJurisdiction('eu', both('eu'))).toEqual({ write: 'eu' })
+    expect(planDataJurisdiction('', both(''))).toEqual({ write: '' })
+  })
+
+  it('reads provisioning from the RATE_LIMIT_KV id', () => {
+    expect(isProvisionedToml(shippedProd)).toBe(false)
+    expect(isProvisionedToml(provisioned(shippedProd))).toBe(true)
   })
 })

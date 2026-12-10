@@ -3,8 +3,7 @@
  * dispatching, every job that names a tenant that is not active — re-embeds, indexing,
  * conversion, fact extraction, chat compaction — so none of it spends a model call. A document
  * whose index or conversion was dropped is left `failed`, so Retry picks it up after
- * reactivation. Teardown and the activity record still run: `tenant.purge` for a tenant that no
- * longer exists, `activity.record` for a suspended one.
+ * reactivation. Teardown still runs: `tenant.purge` for a tenant that no longer exists.
  */
 
 import { setTenantSuspended } from '@rocketflare/kit-core/admin/internal/admin'
@@ -22,7 +21,6 @@ import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
 import { loadConfig } from '@/config'
-import { activityEvents } from '@/db/schema'
 import { kit } from '@/kit'
 import { ingestText } from '../../../src/knowledge/documents/ingest'
 import { resolveEmbeddingsModel } from '../../../src/models/internal/resolve'
@@ -197,13 +195,7 @@ describe('a suspended tenant’s queued jobs', () => {
       }),
       buildJobEnvelope({
         type: 'email.send',
-        payload: {
-          to: 'someone@example.test',
-          subject: 'Hello',
-          html: '<p>Hello</p>',
-          tenantId: tenant.id,
-          reason: 'invitation',
-        },
+        payload: { emailId: crypto.randomUUID(), tenantId: tenant.id },
       }),
     ]
     const before = modelCalls(env)
@@ -215,32 +207,6 @@ describe('a suspended tenant’s queued jobs', () => {
     }
     expect(modelCalls(env)).toBe(before)
     expect(stubs(env).ai?.conversions?.length ?? 0).toBe(0)
-  })
-
-  it('the activity record of a suspended tenant is still written', async () => {
-    const env = createTestEnv()
-    const { tenant, user } = await suspendedTenantWithDocument(env)
-    const { msg, logger } = await consume(
-      env,
-      buildJobEnvelope({
-        type: 'activity.record',
-        payload: {
-          tenantId: tenant.id,
-          userId: user.id,
-          type: 'document.viewed',
-          subjectType: 'Document',
-        },
-      })
-    )
-    expect(msg.ack).toHaveBeenCalledTimes(1)
-    expect(skipped(logger)).toBe(false)
-    const rows = await db
-      .select()
-      .from(activityEvents)
-      .where(
-        and(eq(activityEvents.tenantId, tenant.id), eq(activityEvents.type, 'document.viewed'))
-      )
-    expect(rows).toHaveLength(1)
   })
 
   it('a deleted tenant’s purge still runs', async () => {

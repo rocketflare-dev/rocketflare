@@ -14,10 +14,12 @@
  */
 import type { KitContracts } from '@rocketflare/kit-contracts/registry/contracts'
 import type { RegisteredBindings } from '@rocketflare/kit-contracts/registry/registry'
-import { lt, sql } from 'drizzle-orm'
+import { and, eq, lt, sql } from 'drizzle-orm'
 import type { CoreConfig } from '../../config'
 import type { AppConfig } from '../../config/registry'
 import { affected, type Database, type KitDatabase } from '../../db/client'
+import { CLEARED_CONTENT } from '../../email/internal/outbox'
+import { emailOutbox } from '../../email/tables/email-outbox'
 import { pluginEvents } from '../../events/internal/tables/plugin-events'
 import { featureOffTenants } from '../../features/internal/features'
 import { prunePendingUploads } from '../../files/uploads'
@@ -235,6 +237,43 @@ export const pruneEvents: ScheduledTask = {
   },
 }
 
+/** Days an unsent `email_outbox` row keeps its content before the prune marks it `expired`. */
+export const EMAIL_OUTBOX_CONTENT_DAYS = 7
+/** Days a settled `email_outbox` row is kept for support before the prune deletes it. */
+export const EMAIL_OUTBOX_RETENTION_DAYS = 30
+
+/**
+ * The email outbox's retention. A row the queue never settled (its retries ran out, or a message
+ * was lost) keeps the recipient and the message only `EMAIL_OUTBOX_CONTENT_DAYS`: then it is
+ * marked `expired` and cleared. Every row goes after `EMAIL_OUTBOX_RETENTION_DAYS`. One statement
+ * each across every tenant, from the `(tenant_id, created_at)` index, as `runPruneEvents`.
+ */
+export async function runPruneEmailOutbox(db: KitDatabase, now = new Date()) {
+  const day = 24 * 60 * 60 * 1000
+  const contentCutoff = new Date(now.getTime() - EMAIL_OUTBOX_CONTENT_DAYS * day)
+  const retentionCutoff = new Date(now.getTime() - EMAIL_OUTBOX_RETENTION_DAYS * day)
+  const expired = affected(
+    await db
+      .update(emailOutbox)
+      .set({ ...CLEARED_CONTENT, status: 'expired' })
+      .where(and(eq(emailOutbox.status, 'pending'), lt(emailOutbox.createdAt, contentCutoff)))
+  )
+  const deleted = affected(
+    await db.delete(emailOutbox).where(lt(emailOutbox.createdAt, retentionCutoff))
+  )
+  return { expired, deleted }
+}
+
+/** Nightly retention for the email outbox. */
+export const pruneEmailOutboxTask: ScheduledTask = {
+  name: 'pruneEmailOutbox',
+  allTenants: true,
+  async run({ db, logger }) {
+    const result = await runPruneEmailOutbox(db)
+    logger.info(result, 'pruneEmailOutbox: cleared unsent mail and removed old rows')
+  },
+}
+
 /**
  * Direct uploads whose URL and confirm window are both over: an unconfirmed one loses its object
  * (it was never recorded, or its confirm failed), a confirmed one only its row.
@@ -389,4 +428,26 @@ export async function dispatchScheduled(
   }
   logger.info({ tasks: reports.map(r => `${r.task}:${r.status}`) }, 'scheduled run complete')
   return reports
+}
+
+/**
+ * A cron tick as the runtime's entry hands it over: to the platform's relay when it has one
+ * (`platform.dispatch`, which runs {@link dispatchScheduled} in another invocation, placed near the
+ * database), else in this one. A relay that fails rejects: the tick fails, and nothing reruns it
+ * before its next firing.
+ */
+export async function relayScheduled(
+  host: CoreHost,
+  inv: Invocation,
+  cron: string,
+  scheduledTime: number
+): Promise<void> {
+  const relay = inv.platform.dispatch ?? null
+  if (!relay) {
+    await dispatchScheduled(host, inv, cron)
+    return
+  }
+  const logger = loggerFor(inv.config, { handler: 'scheduled', cron }, inv.platform.telemetry)
+  const verdict = await relay.cron(cron, scheduledTime)
+  logger.info({ ...verdict }, 'scheduled: run through the relay')
 }

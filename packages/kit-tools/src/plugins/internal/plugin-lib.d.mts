@@ -683,6 +683,18 @@ export function governanceProblems(
   report: (Partial<ToolEgressReport> & { governance?: readonly GovernanceFinding[] }) | null,
   declarations?: readonly UnitToolDeclaration[]
 ): GovernanceProblem[]
+/** One finding of the ids-only walk over job payloads (`src/dev/job-payloads.ts`). */
+export interface JobPayloadFindingRow {
+  unit: string
+  type: string
+  field: string
+  reason: string
+}
+/** `<plugin>:job-payload:<type>.<field>`: a plugin job whose payload could carry content. */
+export function jobPayloadProblems(
+  report: { jobPayloads?: readonly JobPayloadFindingRow[] } | null,
+  anchors: readonly { manifest: { id: string }; surface: { anchor: string } }[]
+): { severity: 'fail'; id: string; file: string; problem: string; fix: string }[]
 /** The trifecta over the tools only the static `defineTool` read saw. */
 export function staticTrifectaFindings(
   report: (Partial<ToolEgressReport> & { governance?: readonly GovernanceFinding[] }) | null,

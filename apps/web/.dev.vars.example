@@ -49,6 +49,11 @@ DATABASE_URL=postgresql://rocketflare:rocketflare_pass@localhost:5432/rocketflar
 NEON_LOCAL_PROXY=
 # AES-GCM key for OAuth tokens stored at rest. Generate: openssl rand -hex 32
 OAUTH_ENCRYPTION_KEY=
+# The relay's secret (≥ 32 characters; the bootstrap generates it): the queue consumer and the cron
+# entry POST their work to this Worker's own /__internal/dispatch over the SELF service binding,
+# which admits only this value. Blank = the work runs in the consumer itself. Deployed, `pnpm
+# provision secrets` puts it. Generate: openssl rand -hex 32
+INTERNAL_DISPATCH_SECRET=
 # Feature flags, layer 1: comma-separated keys this machine ships AT ALL. Only consulted for
 # a flag whose registry entry sets `environmentGated`; an ordinary rollout flag ignores it.
 # Listed here because `wrangler dev` reads [vars] from wrangler.toml, which holds the PRODUCTION

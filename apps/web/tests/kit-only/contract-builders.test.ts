@@ -93,7 +93,6 @@ const UNIT_AGENTS = [
 ] as const
 const CORE_JOBS = [
   'email.send',
-  'activity.record',
   'document.index',
   'document.convert',
   'document.reembed',

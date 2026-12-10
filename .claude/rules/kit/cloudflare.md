@@ -114,6 +114,26 @@ cloudflare`) would be dispatched to the SAME consumer if you ever bound a consum
 deliberately unconsumed (inspected from the dashboard); one you want to drain needs a name outside
 the prefix or its own branch in `queueHandler` (`wrangler-parity.test.ts` refuses a consumer on it).
 
+## A Worker calling another Worker
+
+A `fetch` from this Worker to another Worker on the same zone or account (its `workers.dev` URL
+included) gets a bare 404, Cloudflare's error 1042, and never reaches it. `pnpm dev`, the tests
+and the gate all pass, so it shows only once deployed. Call the other Worker through a service
+binding (`[[services]]`) in BOTH tomls, the same `binding` in each and `service` naming that
+environment's Worker (the parity test does not check `[[services]]` yet). The alternative
+is the `global_fetch_strictly_public` compatibility flag, in both tomls' `compatibility_flags`; the
+kit's tomls do not carry it. `docs/DEPLOY.md` § Troubleshooting.
+
+## Queues and Workflows hold ids, never content
+
+A queue message and a Workflow step's return value are stored by Cloudflare, not in the database,
+and not in the database's region (`docs/DEPLOY.md` § Data residency). A job payload carries ids,
+numbers, enums, times and identifiers of at most 200 characters: the gate
+(`apps/web/tests/config/job-payloads.test.ts`) refuses free text, an address and a field named
+like content; `pnpm plugin check` warns about a plugin's job in this release. A step returns ids and statuses: what it read or wrote
+goes to a row, and the next step reads the row. Content that must travel goes in a row first, as
+the email outbox does (`packages/kit-core/src/jobs/README.md`).
+
 ## `[limits] cpu_ms` is per step
 
 Workflows bound CPU **per `step.do`** by the script's `cpu_ms` (30 s default, 300 s max on Paid).
@@ -140,7 +160,13 @@ turn was investigated and rejected (`docs/CONCEPTS.md` §9 Known gaps): steps do
   `ctx.env.JOBS_QUEUE`. Per message: invalid envelope → `ack()` (poison), handler ok → `ack()`, handler threw → `retry({
   delaySeconds })` (30 s doubling, 15 min cap; toml `max_retries = 3`, `retry_delay = 60` only for a
   retry without an explicit delay); own DB client per message, closed in `finally`; **no `waitUntil`
-  in a consumer**. Plain function so tests call it (`.claude/rules/kit/testing.md`)
+  in a consumer**. Plain function so tests call it (`.claude/rules/kit/testing.md`). **The relay
+  (#389)**: each message's run is `runJob` (a verdict, no message touched), and with the `SELF`
+  service binding (`[[services]]`, both tomls, `service` = the toml's own `name`) and the
+  `INTERNAL_DISPATCH_SECRET` secret the consumer and the cron entry hand each message or tick to
+  the Worker's own `POST /__internal/dispatch` (`platform.dispatch`, kit-platform-cloudflare's
+  `dispatch.ts`, answered before the Hono app), so the work runs where requests are placed. Never
+  RPC or a named entrypoint there: placement ignores both. Without either, it runs in-process
 - `scheduledHandler(kit)` (`packages/kit-platform-cloudflare/src/scheduled.ts`): `invocationOf(host, env, ctx)`
   (config, platform, `kit.database`, a recorded `waitUntil`) → kit-core
   `dispatchScheduled(host, inv, controller.cron)`, the tasks of `kit.units` keyed on the cron (`'0 4 * * *'` →
@@ -209,7 +235,7 @@ turn was investigated and rejected (`docs/CONCEPTS.md` §9 Known gaps): steps do
 - `NotificationsHub` DO (`createNotificationsHub()` in `packages/kit-platform-cloudflare/src/notifications-hub.ts`;
   `worker.ts` exports `class NotificationsHub extends createNotificationsHub<AppBindings>() {}` — a
   CLASS, never `export const`, which types the generated binding `any`): one per tenant
-  (`idFromName(tenantId)`), **stateless** (no `ctx.storage`; its `[[migrations]]` is `new_sqlite_classes`, as Cloudflare
+  (`idFromName(tenantId)`, through `namespace.jurisdiction(DATA_JURISDICTION)` when set), **stateless** (no `ctx.storage`; its `[[migrations]]` is `new_sqlite_classes`, as Cloudflare
   no longer creates key-value namespaces), hibernation API (`acceptWebSocket` with tags `tenant:<id>`/`user:<id>`, attachment `{
   userId, sessionId, connectedAt }`), `setWebSocketAutoResponse(ping → pong)` instead of any
   `setInterval`. Publish via RPC — `broadcast(event)`, `broadcastToUser(userId, event)`,

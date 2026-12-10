@@ -33,7 +33,7 @@ rules (Node APIs, the driver seam, theme and class names) leave it out by name.
 | `database/` | migrations, the database roles, SQL helpers, the migration check, and the `with:` rule a package’s queries keep |
 | `deploy/` | the deploy bundle the deploy workflow packs, attaches and fetches |
 | `design/` | the UI and brand tools: the design lint, contrast, the design documents and their renderer, a brand being tried, the page identity, the UI build report |
-| `dev/` | local development: the tunnel and cloudflared, the agent replay and the tool egress report the app’s entries call |
+| `dev/` | local development: the tunnel and cloudflared, the agent replay and the tool egress report the app’s entries call, the ids-only check over job payloads |
 | `gate/` | the gate and the test run: its steps, what a change reaches, Biome, the test database per checkout |
 | `guard/` | the edit guard the agent hooks run: its tiers (generated, package, open, steer), rules and the seam advice the package note gives |
 | `plugins/` | installing, checking, converting and removing units: the plugin library and its checks (shape, order, surface, dev wiring), turning a tree plugin into a package, the rules a unit’s source keeps (boundaries, binding reads, thin routes and pages), and the examples |

@@ -33,7 +33,7 @@ function TenantNotificationsBell() {
   return (
     <details className="dropdown dropdown-end">
       <summary
-        className="btn btn-ghost btn-sm btn-circle indicator list-none"
+        className="btn btn-ghost btn-sm btn-circle indicator list-none pointer-coarse:min-h-11 pointer-coarse:min-w-11"
         aria-label={count > 0 ? `Notifications, ${count} unread` : 'Notifications'}
       >
         <BellIcon className="w-5 h-5" />

@@ -14,7 +14,8 @@
  * ownership rules apply unchanged. Everything shells out to the root pnpm scripts — `migrate.ts`
  * and `seed.ts` need `tsx` and `node_modules`, which may not exist yet.
  *
- * `--check` (`pnpm preflight`) is the read-only half (plus an informational `· tracing` line, D32): steps 1, 3, 4 (one `db:check`, no compose
+ * `--check` (`pnpm preflight`) is the read-only half (plus an informational `· tracing` line, D32,
+ * and a `! brand` warning when a toml sets APP_LOGO_URL over the kit's placeholder rocket): steps 1, 3, 4 (one `db:check`, no compose
  * up), 8 and `dev-server.mjs --status`, every failure listed, exit 3 if any.
  *
  * `--db-url <url>` bootstraps against a database this checkout does not run (a Neon branch in a
@@ -51,9 +52,11 @@ import {
   extractSeedKey,
   fillDevVars,
   localDriverFor,
+  PLACEHOLDER_BRAND_FILES,
   parseBootstrapArgs,
   parseNvmrc,
   parseWhoami,
+  placeholderBrandWarnings,
   planDefaultPlugins,
   readDevVars,
   toggleAiBlock,
@@ -69,7 +72,7 @@ const DEV_VARS = path.join(WEB_DIR, '.dev.vars')
 const DEV_VARS_EXAMPLE = path.join(WEB_DIR, '.dev.vars.example')
 const TOMLS = ['wrangler.toml', 'wrangler.staging.toml'].map(f => path.join(WEB_DIR, f))
 /** Keys `config.ts` validates with `optionalSecret(32)` — blank is "unset", short is a ConfigError. */
-const REQUIRED_SECRETS = ['OAUTH_ENCRYPTION_KEY']
+const REQUIRED_SECRETS = ['OAUTH_ENCRYPTION_KEY', 'INTERNAL_DISPATCH_SECRET']
 const SECRET_MIN_LENGTH = 32
 /** The one dev origin (UI, API, `/ws`): :3000 unless DEV_PORT is set (shell or .dev.vars). */
 const DEV_URL = `http://localhost:${devPort().port}`
@@ -874,6 +877,17 @@ async function check() {
     say(
       `${dim('·')} ${'tracing'.padEnd(15)} ${describeTracing(readDevVars(readFileSync(DEV_VARS, 'utf8')))}`
     )
+  }
+  // A warning, never a failure: a deployment's own logo with the kit's rocket as its fallback.
+  const readIfThere = f => (existsSync(f) ? readFileSync(f, 'utf8') : null)
+  const brandWarnings = placeholderBrandWarnings({
+    tomls: Object.fromEntries(TOMLS.map(f => [path.relative(REPO_ROOT, f), readIfThere(f) ?? ''])),
+    brandFiles: Object.fromEntries(
+      PLACEHOLDER_BRAND_FILES.map(f => [f, readIfThere(path.join(REPO_ROOT, f))])
+    ),
+  })
+  for (const warning of brandWarnings) {
+    say(`${yellow('!')} ${'brand'.padEnd(15)} warning: ${warning}`)
   }
   const status = await run('node', [
     path.join(REPO_ROOT, 'packages/kit-tools/bin/dev-server.mjs'),

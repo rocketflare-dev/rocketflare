@@ -195,8 +195,8 @@ the envelope is stamped with its actor; nobody can stamp another's. When the job
   left `failed`, so it can be retried), and the tenant's activity log gets a `job.refused` row
   naming the job type, the person and the reason `enqueuer_lost_access`. The worker log has the
   warning `jobs: the person who enqueued it no longer has access; refused`;
-- three job types run anyway, as their unit's system actor on the person's behalf, because the
-  work outlives the person: `tenant.purge`, `activity.record` and `event.deliver`;
+- two job types run anyway, as their unit's system actor on the person's behalf, because the
+  work outlives the person: `tenant.purge` and `event.deliver`;
 - a job with no stamp (enqueued before this release, or by code that built its own platform) runs
   as the system actor of the unit that handles its type (kit-core's for a type no unit claims):
   every job's context carries an actor.

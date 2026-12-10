@@ -1,7 +1,8 @@
 /**
  * The names this app runs under, as its own files give them: the jobs queue its two tomls
  * declare is the one the queue entry consumes as the jobs queue (`<APP_SLUG>-jobs`, the jobs
- * README's naming rule), and its config defaults come from its brand file. A queue in the
+ * README's naming rule), the relay's `SELF` service binding names the toml's own Worker, and its
+ * config defaults come from its brand file. A queue in the
  * Cloudflare account is state a deployment holds, so a toml that names another is caught here. How
  * kit-core derives each name from the slug is kit-core's test
  * (`packages/kit-core/tests/config/runtime-names.test.ts`). No database.
@@ -49,6 +50,22 @@ describe('the jobs queue', () => {
       expect(jobsQueue(jobs?.queue ?? '')).toBe(true)
       expect(consumers).toContain(jobs?.queue)
       for (const queue of consumers) expect(jobsQueue(queue)).toBe(true)
+    }
+  )
+})
+
+describe('the relay', () => {
+  it.each(['wrangler.toml', 'wrangler.staging.toml'])(
+    '%s: SELF is a service binding to this Worker itself',
+    file => {
+      const toml = TOML.parse(fs.readFileSync(path.join(WEB, file), 'utf8')) as {
+        name: string
+        services?: { binding: string; service: string; entrypoint?: string }[]
+      }
+      const self = (toml.services ?? []).filter(s => s.binding === 'SELF')
+      expect(self, 'one SELF service binding').toHaveLength(1)
+      // Its own name, and the default entrypoint: placement ignores a named one (#389).
+      expect(self[0]).toEqual({ binding: 'SELF', service: toml.name })
     }
   )
 })

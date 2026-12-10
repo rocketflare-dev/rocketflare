@@ -7,6 +7,7 @@
 import type { CoreConfig } from '@rocketflare/kit-core/config'
 import type { JobsQueue, Platform } from '@rocketflare/kit-core/platform/types'
 import { type AiBindings, cloudflareAi, cloudflareConverter } from './ai'
+import { cloudflareDispatch, type DispatchBindings } from './dispatch'
 import {
   cloudflareLocks,
   cloudflareRateLimiter,
@@ -21,6 +22,7 @@ import { cloudflareBucket, cloudflareStorage, type StorageBindings } from './sto
 
 /** The bindings this builder reads. Grows a member as each capability moves onto the platform. */
 export type CloudflareBindings = AiBindings &
+  DispatchBindings &
   HubBindings &
   JobsBindings &
   MailerBindings &
@@ -40,7 +42,7 @@ export function cloudflarePlatform(
     jobs: cloudflareJobs(env),
     storage: cloudflareStorage(env, config),
     bucket: (binding, s3Name) => cloudflareBucket(env, config, binding, s3Name),
-    realtime: cloudflareRealtime(env),
+    realtime: cloudflareRealtime(env, config),
     runs: cloudflareRuns(env),
     rateLimiter: cloudflareRateLimiter(env),
     locks: cloudflareLocks(env),
@@ -49,5 +51,6 @@ export function cloudflarePlatform(
     converter: cloudflareConverter(env),
     mailer: cloudflareMailer(env),
     versionId: cloudflareVersionId(env),
+    dispatch: cloudflareDispatch(env, config),
   }
 }

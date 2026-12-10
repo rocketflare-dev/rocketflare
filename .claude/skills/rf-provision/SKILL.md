@@ -49,9 +49,11 @@ variables still override the file (CI exports them). Your Bash has no TTY, so `t
 run from here (exit 2) — that is deliberate. If they are missing, tell the user to:
 
 1. Create the tokens (scope lists in `reference.md`; `pnpm provision tokens` prints the same):
-   - Cloudflare: https://dash.cloudflare.com/profile/api-tokens → `CLOUDFLARE_API_TOKEN`; the
-     account id (Workers & Pages overview, right-hand column) → `CLOUDFLARE_ACCOUNT_ID`.
-     The token needs `Zone: DNS — Edit` on the zone from (1).
+   - Cloudflare: an account-owned token (Manage Account → API Tokens; better for the GitHub
+     secrets) or a user one (https://dash.cloudflare.com/profile/api-tokens) →
+     `CLOUDFLARE_API_TOKEN`; the account id (Workers & Pages overview, right-hand column) →
+     `CLOUDFLARE_ACCOUNT_ID`. The token needs `Zone: DNS — Edit` on the zone from (1), and
+     Workers Routes — Edit with Zone — Read there for custom domains.
    - Neon: https://console.neon.tech/app/settings/api-keys → `NEON_API_KEY`.
    - Resend: https://resend.com/api-keys (Full access) → `RESEND_API_KEY` — or use `--skip-email`
      (`pnpm provision tokens --skip-email` skips that prompt).
@@ -106,7 +108,7 @@ answers as flags (they are cached in `apps/web/.provision.json` after the first 
 
 | Question | Flag | Sensible default |
 |---|---|---|
-| Neon region — **near the users**: every uncached request waits on it (a UK site on `aws-us-east-1` cost ~1.5 s a page) | `--region aws-eu-west-2` | none: ask. `aws-us-east-1`, `aws-us-west-2`, `aws-eu-west-2` London, `aws-eu-central-1` Frankfurt, `aws-ap-southeast-1` |
+| Neon region — **near the users**: every uncached request waits on it (a UK site on `aws-us-east-1` cost ~1.5 s a page); an EU or UK one also puts the files in Cloudflare's `eu` jurisdiction, fixed once created | `--region aws-eu-west-2` | none: ask. `aws-us-east-1`, `aws-us-west-2`, `aws-eu-west-2` London, `aws-eu-central-1` Frankfurt, `aws-ap-southeast-1` |
 | Sending domain (a subdomain of a zone in the Cloudflare account) | `--domain mail.example.com` | `mail.<apex of APP_URL>` |
 | Staging host, or `workers.dev` | `--staging-host staging.example.com` | `workers.dev` |
 | Production host, or `workers.dev` | `--production-host app.example.com` | `workers.dev` |
@@ -137,7 +139,7 @@ re-running `all` afterwards is safe.
 | `tokens` | (user's terminal only) prompts, verifies and writes `apps/web/.provision.env` | "needs a terminal" → the user runs it with the `!` prefix, not you |
 | `preflight` | tokens, tools, accounts, answers; every custom host and the sending domain resolved to a zone on the account, DNS readable; each installed plugin's secret listed set/UNSET, an unset one appended blank to `apps/web/.provision.env` for the user to fill (e.g. the sites plugin's `SITES_TURNSTILE_SECRET` — its forms refuse posts in production without it) | missing token → step 0; `gh` not logged in → the user runs `gh auth login` themselves; "not on this Cloudflare account" → step 0 (1), or `workers.dev` + `--skip-email`; "cannot read DNS records" → the token lacks `Zone: DNS — Edit` on that zone |
 | `email create` | Resend domain + DNS records in your Cloudflare zone, `EMAIL_FROM` in both tomls | "no Cloudflare zone" → the apex domain must be in this Cloudflare account (or `--skip-email`) |
-| `neon` | project + `staging` branch, `SELECT 1` on both; `[placement] region` written into both tomls (commit them) | region name wrong → `--region`; 412 password storage → it resets the password itself |
+| `neon` | project + `staging` branch, `SELECT 1` on both; `[placement] region` and `DATA_JURISDICTION` (`eu` for an EU or UK region; R2, KV and the hub rest there) written into both tomls (commit them) | region name wrong → `--region`; 412 password storage → it resets the password itself |
 | `cloudflare staging/production` | KV, Queue, R2 (+ Hyperdrive under `postgres`); ids patched into the toml; with `--driver`, `DATABASE_DRIVER` + the `[[hyperdrive]]` block rewritten in both tomls — **plus every installed plugin's declared bindings, crons, route prefixes and non-secret `[vars]`**, written into BOTH tomls | "Hyperdrive requires Workers Paid" → upgrade the plan at the printed URL; "already has id" → `--force` only if you know the old resource is gone; a plugin binding whose `type` is not `kv`/`queue`/`r2` is refused by name at install time, not here |
 | `migrate <env>` | migrations on that branch, count == journal | a schema error is a code problem — do not retry blindly |
 | `github <env>` | GitHub Environment + `DATABASE_URL`, `CLOUDFLARE_*` secrets | `gh` needs `repo` scope; the remote must be GitHub |

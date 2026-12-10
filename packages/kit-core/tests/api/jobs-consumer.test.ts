@@ -1,8 +1,8 @@
 /**
  * `JOBS_QUEUE` consumer as a plain function over a hand-built `MessageBatch`: valid
  * `email.send` → email service ran (dev fallback line) + `ack()`; invalid envelope → `ack()` and no
- * retry (poison never loops); provider failure → `retry({ delaySeconds })` with backoff;
- * `activity.record` → row. Every message gets and closes its own DB handle.
+ * retry (poison never loops); provider failure → `retry({ delaySeconds })` with backoff. Every
+ * message gets and closes its own DB handle. The outbox row's own life is `email-outbox.test.ts`.
  */
 import { buildKitContracts } from '@rocketflare/kit-contracts/registry/contracts'
 import {
@@ -12,12 +12,11 @@ import {
 import { createTestTenantWithUser } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
-import { and, eq } from 'drizzle-orm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { loadConfig } from '@/config'
-import { activityEvents } from '@/db/schema'
 import { kit } from '@/kit'
+import { writeOutboxEmail } from '../../src/email/internal/outbox'
 import {
   BACKOFF_BASE_SECONDS,
   BACKOFF_MAX_SECONDS,
@@ -79,6 +78,32 @@ function deps(overrides: Record<string, unknown> = {}) {
 const infoLines = (logger: ReturnType<typeof fakeLogger>) =>
   logger.info.mock.calls.map(args => args.map(a => (typeof a === 'string' ? a : '')).join(' '))
 
+/** An `email.send` envelope over a freshly written outbox row. */
+async function emailJob(message: {
+  to: string
+  subject: string
+  html: string
+  text?: string
+  link?: string
+  tenantId?: string
+}) {
+  const ref = await writeOutboxEmail(db, {
+    to: message.to,
+    subject: message.subject,
+    html: message.html,
+    text: message.text ?? '',
+    link: message.link,
+    reason: 'test',
+    tenantId: message.tenantId ?? null,
+  })
+  return buildJobEnvelope({
+    type: 'email.send',
+    payload: ref.tenantId
+      ? { emailId: ref.emailId, tenantId: ref.tenantId }
+      : { emailId: ref.emailId },
+  })
+}
+
 afterEach(() => {
   vi.restoreAllMocks()
 })
@@ -99,17 +124,13 @@ describe('processJobsBatch', () => {
     const { deps: d, logger, close } = deps({ RESEND_API_KEY: '' })
     // A job naming a tenant runs only while that tenant is active, so the tenant must exist.
     const { tenant } = await createTestTenantWithUser(db, 'owner')
-    const job = buildJobEnvelope({
-      type: 'email.send',
-      payload: {
-        to: 'a@example.test',
-        subject: 'Hello',
-        html: '<p>hi</p>',
-        text: 'hi',
-        link: 'http://localhost:3001/invite/tok',
-        tenantId: tenant.id,
-        reason: 'test',
-      },
+    const job = await emailJob({
+      to: 'a@example.test',
+      subject: 'Hello',
+      html: '<p>hi</p>',
+      text: 'hi',
+      link: 'http://localhost:3001/invite/tok',
+      tenantId: tenant.id,
     })
     const message = fakeMessage(job)
     await processJobsBatch(fakeBatch([message]), d)
@@ -127,10 +148,7 @@ describe('processJobsBatch', () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch')
     const binding = new RecordingSendEmail()
     const { deps: d } = deps({ EMAIL_SENDER: 'cloudflare', EMAIL: binding })
-    const job = buildJobEnvelope({
-      type: 'email.send',
-      payload: { to: 'cf@example.test', subject: 'Hello', html: '<p>hi</p>', reason: 'test' },
-    })
+    const job = await emailJob({ to: 'cf@example.test', subject: 'Hello', html: '<p>hi</p>' })
     const message = fakeMessage(job)
     await processJobsBatch(fakeBatch([message]), d)
 
@@ -143,10 +161,7 @@ describe('processJobsBatch', () => {
     const binding = new RecordingSendEmail()
     binding.failWith = new Error('E_RATE_LIMIT_EXCEEDED')
     const { deps: d } = deps({ EMAIL_SENDER: 'cloudflare', EMAIL: binding })
-    const job = buildJobEnvelope({
-      type: 'email.send',
-      payload: { to: 'cf@example.test', subject: 'Hello', html: '<p>hi</p>', reason: 'test' },
-    })
+    const job = await emailJob({ to: 'cf@example.test', subject: 'Hello', html: '<p>hi</p>' })
     const message = fakeMessage(job)
     await processJobsBatch(fakeBatch([message]), d)
 
@@ -197,10 +212,7 @@ describe('processJobsBatch', () => {
   it('a provider failure retries with exponential backoff and still closes the DB handle', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('nope', { status: 500 }))
     const { deps: d, logger, close } = deps({ RESEND_API_KEY: 're_test_123' })
-    const job = buildJobEnvelope({
-      type: 'email.send',
-      payload: { to: 'b@example.test', subject: 'S', html: '<p>x</p>', reason: 'test' },
-    })
+    const job = await emailJob({ to: 'b@example.test', subject: 'S', html: '<p>x</p>' })
     const first = fakeMessage(job, 1)
     const second = fakeMessage(job, 2)
     await processJobsBatch(fakeBatch([first, second]), d)
@@ -214,54 +226,19 @@ describe('processJobsBatch', () => {
 
   it('one failing message does not stop the rest of the batch', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('nope', { status: 502 }))
-    const { tenant } = await createTestTenantWithUser(db, 'owner')
     const { deps: d } = deps({ RESEND_API_KEY: 're_test_123' })
     const failing = fakeMessage(
-      buildJobEnvelope({
-        type: 'email.send',
-        payload: { to: 'c@example.test', subject: 'S', html: '<p>x</p>', reason: 'test' },
-      })
+      await emailJob({ to: 'c@example.test', subject: 'S', html: '<p>x</p>' })
     )
+    // The teardown of a tenant that no longer exists: it runs whatever the status, and acks.
     const fine = fakeMessage(
       buildJobEnvelope({
-        type: 'activity.record',
-        payload: { tenantId: tenant.id, type: 'thing.happened', subjectType: 'Thing' },
+        type: 'tenant.purge',
+        payload: { tenantId: crypto.randomUUID(), tenantSlug: 'gone' },
       })
     )
     await processJobsBatch(fakeBatch([failing, fine]), d)
     expect(failing.retry).toHaveBeenCalledTimes(1)
     expect(fine.ack).toHaveBeenCalledTimes(1)
-  })
-
-  it('activity.record inserts the row through the shared writer', async () => {
-    const { tenant, user } = await createTestTenantWithUser(db, 'owner')
-    const { deps: d } = deps()
-    const subjectId = crypto.randomUUID()
-    const message = fakeMessage(
-      buildJobEnvelope({
-        type: 'activity.record',
-        payload: {
-          tenantId: tenant.id,
-          userId: user.id,
-          type: 'thing.happened',
-          subjectType: 'Thing',
-          subjectId,
-          metadata: { via: 'queue' },
-        },
-      })
-    )
-    await processJobsBatch(fakeBatch([message]), d)
-    expect(message.ack).toHaveBeenCalledTimes(1)
-    const rows = await db
-      .select()
-      .from(activityEvents)
-      .where(and(eq(activityEvents.tenantId, tenant.id), eq(activityEvents.subjectId, subjectId)))
-    expect(rows).toHaveLength(1)
-    expect(rows[0]).toMatchObject({
-      userId: user.id,
-      type: 'thing.happened',
-      subjectType: 'Thing',
-      metadata: { via: 'queue' },
-    })
   })
 })

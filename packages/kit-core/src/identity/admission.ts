@@ -77,7 +77,9 @@ export async function findUserByEmail(db: KitDatabase, email: string): Promise<U
  * An open invitation to this address that would still be honoured: one query reads each pending
  * row with its issuer's standing in that row's tenant, and `issuerMayIssue` — the rule accept
  * applies — decides. An invitation whose issuer was blocked or lost the role that issued it is no
- * invitation at all.
+ * invitation at all. Neither is one into an organisation that is not active (suspended): accept
+ * would refuse it. Suspension does not revoke it, so it admits again once the organisation is
+ * reactivated.
  */
 export async function hasPendingInvitation(
   db: KitDatabase,
@@ -93,6 +95,7 @@ export async function hasPendingInvitation(
     })
     .from(teamInvitations)
     .innerJoin(users, eq(users.id, teamInvitations.invitedByUserId))
+    .innerJoin(tenants, eq(tenants.id, teamInvitations.tenantId))
     .leftJoin(
       tenantUsers,
       and(
@@ -103,6 +106,7 @@ export async function hasPendingInvitation(
     .where(
       and(
         sql`lower(${teamInvitations.email}) = ${email.toLowerCase()}`,
+        eq(tenants.status, 'active'),
         isNull(teamInvitations.acceptedAt),
         isNull(teamInvitations.revokedAt),
         sql`${teamInvitations.expiresAt} > now()`

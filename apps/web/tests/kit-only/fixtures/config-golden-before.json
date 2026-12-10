@@ -391,6 +391,9 @@
         "CHAT_KNOWLEDGE_TOOLS": true,
         "DATABASE_DRIVER": "neon",
         "DATABASE_URL": "postgres://u:p@db.example.org/app",
+        "DATA_JURISDICTION": {
+          "$undefined": true
+        },
         "DEV_COOKIE_SCOPE": "port",
         "EMAIL_FROM": "Rocketflare <noreply@rocketflare.dev>",
         "EMAIL_SENDER": "resend",
@@ -456,6 +459,9 @@
         "CHAT_HISTORY_MAX_CHARS": 24000,
         "CHAT_KNOWLEDGE_TOOLS": true,
         "DATABASE_DRIVER": "neon",
+        "DATA_JURISDICTION": {
+          "$undefined": true
+        },
         "DEV_COOKIE_SCOPE": "port",
         "EMAIL_FROM": "Rocketflare <noreply@rocketflare.dev>",
         "EMAIL_SENDER": "resend",
@@ -536,6 +542,9 @@
         "CHAT_KNOWLEDGE_TOOLS": true,
         "DATABASE_DRIVER": "neon",
         "DATABASE_URL": "postgres://u:p@db.example.org/app",
+        "DATA_JURISDICTION": {
+          "$undefined": true
+        },
         "DEV_COOKIE_SCOPE": "port",
         "EMAIL_FROM": "Rocketflare <noreply@rocketflare.dev>",
         "EMAIL_SENDER": "resend",
@@ -601,6 +610,9 @@
         "CHAT_HISTORY_MAX_CHARS": 24000,
         "CHAT_KNOWLEDGE_TOOLS": true,
         "DATABASE_DRIVER": "neon",
+        "DATA_JURISDICTION": {
+          "$undefined": true
+        },
         "DEV_COOKIE_SCOPE": "port",
         "EMAIL_FROM": "Rocketflare <noreply@rocketflare.dev>",
         "EMAIL_SENDER": "resend",

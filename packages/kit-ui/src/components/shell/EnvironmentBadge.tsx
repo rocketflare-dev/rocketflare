@@ -19,11 +19,13 @@ export function EnvironmentBadge({ className = '' }: { className?: string }) {
       type="button"
       onClick={() => setHidden(true)}
       title={`${marker.label} environment — click to hide`}
-      className={`badge badge-sm ${marker.badgeClassName} gap-1 font-semibold uppercase tracking-wider cursor-pointer ${className}`}
+      aria-label={`${marker.label} environment, hide`}
+      className={`badge badge-sm ${marker.badgeClassName} touch-target gap-1 font-semibold uppercase tracking-wider cursor-pointer ${className}`}
       data-env={marker.env}
     >
-      <BeakerIcon className="w-3 h-3" />
-      {marker.label}
+      <BeakerIcon className="w-3 h-3" aria-hidden="true" />
+      {/* Below `sm` the beaker alone, so a phone's top bar keeps its controls in one row. */}
+      <span className="max-sm:sr-only">{marker.label}</span>
     </button>
   )
 }

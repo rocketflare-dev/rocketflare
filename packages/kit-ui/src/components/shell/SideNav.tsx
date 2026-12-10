@@ -45,6 +45,7 @@ import {
   rowDrillKey,
 } from '../../navigation/nav-tree'
 import { LogoMark } from '../shared/LogoMark'
+import { isDrawerOpen, KEEP_DRAWER_OPEN, setDrawerOpen } from './useDrawer'
 import { useNavDrill } from './useNavDrill'
 
 export type { NavConfig, NavGroup, NavItem } from '../../navigation/nav-config'
@@ -124,15 +125,12 @@ function dispatchNavEvent(name: string) {
 
 /** Close the mobile drawer after navigating (the desktop drawer is always open). */
 function closeMobileDrawer() {
-  const toggle = document.getElementById('drawer-toggle') as HTMLInputElement | null
-  if (toggle && window.innerWidth < 1024) toggle.checked = false
+  if (window.innerWidth < 1024) setDrawerOpen(false)
 }
 
 /** Escape closes the open mobile drawer, at every level. */
 function closeDrawerOnEscape(event: { key: string }) {
-  if (event.key !== 'Escape') return
-  const toggle = document.getElementById('drawer-toggle') as HTMLInputElement | null
-  if (toggle?.checked) closeMobileDrawer()
+  if (event.key === 'Escape' && isDrawerOpen()) closeMobileDrawer()
 }
 
 interface SideNavProps {
@@ -538,6 +536,8 @@ export default function SideNav({ items, footer, forceCollapsed }: SideNavProps)
           // A plain Link: NavLink would set aria-current on every prefix match by itself.
           <Link
             to={options.to}
+            // An entry that opens a level navigates and stays in the drawer, to show that level.
+            state={opens ? KEEP_DRAWER_OPEN : undefined}
             onClick={options.onClick}
             data-active={active}
             data-nav-key={options.navKey}
@@ -581,8 +581,11 @@ export default function SideNav({ items, footer, forceCollapsed }: SideNavProps)
       }`}
       onKeyDown={closeDrawerOnEscape}
     >
-      {/* Brand — the same height as the top bar, so the logo sits on the header's line */}
-      <div className={`flex items-center gap-2.5 h-14 px-4 ${isCollapsed ? 'justify-center' : ''}`}>
+      {/* Brand — the same height as the top bar, so the logo sits on the header's line. Below
+          `lg` the drawer opens under the top bar, which carries the brand itself (`Layout`). */}
+      <div
+        className={`hidden lg:flex items-center gap-2.5 h-14 px-4 ${isCollapsed ? 'justify-center' : ''}`}
+      >
         <Link to="/" className="flex items-center gap-2.5 truncate" aria-label={name}>
           <LogoMark />
           {!isCollapsed && (

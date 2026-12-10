@@ -20,6 +20,7 @@ import type { CoreConfig } from '../config'
 import { hashToken } from '../crypto/internal/hash'
 import { randomToken } from '../crypto/internal/ids'
 import type { KitDatabase } from '../db/client'
+import { enqueueOutboxEmail, type OutboxRef, writeOutboxEmail } from '../email/internal/outbox'
 import { invitationEmail } from '../email/outbound'
 import {
   ApiError,
@@ -31,7 +32,7 @@ import {
 import { isOwnerLevel, type RoleView } from '../http/middleware/internal/permissions'
 import { asCount, pageWindow } from '../http/pagination'
 import { emailDomainAllowed } from '../identity/email-domains'
-import { enqueueJob, type ValidatedJobs } from '../jobs/internal/producer'
+import { requireJobsQueue, type ValidatedJobs } from '../jobs/internal/producer'
 import { notify, notifyMany } from '../notifications/notifications'
 import type { Logger } from '../observability/logger'
 import type { Actor } from '../permissions/internal/actor'
@@ -224,14 +225,16 @@ export async function pruneInvitationSendCounters(db: KitDatabase): Promise<numb
 type InviteLogger = Pick<Logger, 'info' | 'warn' | 'error'>
 
 /**
- * Invitation emails go through `JOBS_QUEUE`: the route answers as soon as the row exists and
- * the consumer retries delivery. The magic-link email deliberately stays INLINE
+ * Invitation emails go through the outbox (`email/internal/outbox.ts`): the row is written in the
+ * invitation's own transaction, and its `email.send` job, which carries the row's id, is queued
+ * once that has committed, so the route answers as soon as the rows exist and the consumer retries
+ * delivery. The magic-link email deliberately stays INLINE
  * (identity/sign-in/magic-link-sign-in.ts) — a person is waiting on that one, so its latency
- * matters more than offloading it. A missing binding throws `JobsQueueNotConfiguredError`, never
- * silently drops mail.
+ * matters more than offloading it. A missing binding throws `JobsQueueNotConfiguredError` before
+ * anything is written, never silently drops mail.
  */
-async function queueInvitationEmail(
-  jobs: ValidatedJobs | null,
+async function writeInvitationEmail(
+  tx: KitDatabase,
   cfg: CoreConfig,
   input: {
     to: string
@@ -241,25 +244,14 @@ async function queueInvitationEmail(
     role: string
     token: string
   }
-): Promise<void> {
+): Promise<OutboxRef> {
   const message = invitationEmail(cfg, input.to, {
     tenantName: input.tenantName,
     inviterName: input.inviterName,
     role: input.role,
     acceptUrl: acceptUrl(cfg, input.token),
   })
-  await enqueueJob(jobs, {
-    type: 'email.send',
-    payload: {
-      to: message.to,
-      subject: message.subject,
-      html: message.html,
-      text: message.text,
-      link: message.link,
-      tenantId: input.tenantId,
-      reason: 'invitation',
-    },
-  })
+  return writeOutboxEmail(tx, { ...message, reason: 'invitation', tenantId: input.tenantId })
 }
 
 async function tenantName(db: KitDatabase, tenantId: string): Promise<string> {
@@ -311,9 +303,11 @@ export async function createInvitation(
   if (pending)
     throw new ConflictError('An invitation is already pending for this address', 'already_invited')
 
+  requireJobsQueue(jobs)
   const token = randomToken(32)
   const tokenHash = await hashToken(token)
-  const row = await db.transaction(async tx => {
+  const name = await tenantName(db, input.tenantId)
+  const { row, email: queued } = await db.transaction(async tx => {
     await chargeInvitationEmail(tx, cfg, {
       tenantId: input.tenantId,
       userId: input.inviter.id,
@@ -342,17 +336,18 @@ export async function createInvitation(
       })
       .returning()
     if (!row) throw new Error('createInvitation: insert returned no row')
-    return row
+    const queued = await writeInvitationEmail(tx, cfg, {
+      to: email,
+      tenantId: input.tenantId,
+      tenantName: name,
+      inviterName: input.inviter.name,
+      role: input.role,
+      token,
+    })
+    return { row, email: queued }
   })
 
-  await queueInvitationEmail(jobs, cfg, {
-    to: email,
-    tenantId: input.tenantId,
-    tenantName: await tenantName(db, input.tenantId),
-    inviterName: input.inviter.name,
-    role: input.role,
-    token,
-  })
+  await enqueueOutboxEmail(jobs, queued)
   nudge(input.realtime, realtimeEvent('invitation.changed', input.tenantId, { id: row.id }))
   return { invitation: toInvitation(row, input.inviter.name), token }
 }
@@ -426,9 +421,11 @@ export async function resendInvitation(
   assertMayIssueRole(input.actor, existing.role)
   // One sent before the fence to an address outside it is not mailed again.
   assertInvitableDomain(cfg, existing.email)
+  requireJobsQueue(jobs)
   const token = randomToken(32)
   const tokenHash = await hashToken(token)
-  const row = await db.transaction(async tx => {
+  const name = await tenantName(db, input.tenantId)
+  const { row, email: queued } = await db.transaction(async tx => {
     // The conditional update is the claim: of simultaneous resends exactly one matches.
     const [row] = await tx
       .update(teamInvitations)
@@ -458,16 +455,17 @@ export async function resendInvitation(
       tenantId: input.tenantId,
       userId: input.inviter.id,
     })
-    return row
+    const queued = await writeInvitationEmail(tx, cfg, {
+      to: row.email,
+      tenantId: input.tenantId,
+      tenantName: name,
+      inviterName: input.inviter.name,
+      role: row.role,
+      token,
+    })
+    return { row, email: queued }
   })
-  await queueInvitationEmail(jobs, cfg, {
-    to: row.email,
-    tenantId: input.tenantId,
-    tenantName: await tenantName(db, input.tenantId),
-    inviterName: input.inviter.name,
-    role: row.role,
-    token,
-  })
+  await enqueueOutboxEmail(jobs, queued)
   return toInvitation(row, input.inviter.name)
 }
 
@@ -634,7 +632,10 @@ async function issuerMayStillIssue(
  * Accept: ONE transaction — membership upsert (never demoting), `acceptedAt`, session points at
  * the tenant. The signed-in user's email must match the invitation (403 `invitation_email_mismatch`),
  * and its issuer must still hold the authority to issue it (`issuerMayStillIssue`) — otherwise the
- * invitation is marked revoked, committed, and the answer is 410 `invitation_revoked`.
+ * invitation is marked revoked, committed, and the answer is 410 `invitation_revoked`. An
+ * organisation that is not active (suspended) is refused first, 403 `tenant_suspended`, with
+ * nothing written: suspension does not revoke an invitation, so it is accepted again once the
+ * organisation is reactivated, as its memberships return.
  */
 export async function acceptInvitation(
   db: KitDatabase,
@@ -692,6 +693,17 @@ export async function acceptInvitation(
   }
 
   const result = await db.transaction(async tx => {
+    // A suspended organisation takes no one in: refused before anything is written, the invitation
+    // left pending for when it is reactivated. FOR SHARE holds the row, so a suspend racing this
+    // accept waits for it to commit, or this read waits for the suspend and sees it.
+    const [org] = await tx
+      .select({ status: tenants.status })
+      .from(tenants)
+      .where(eq(tenants.id, inv.tenantId))
+      .for('share')
+    if (org?.status !== 'active') {
+      throw new ForbiddenError('Organisation is suspended', ERROR_CODES.tenantSuspended)
+    }
     // The invitation is only as good as its issuer's authority NOW: a role change, a block or a
     // lost global-admin flag since it was sent ends it here, and the row says so once committed.
     // So does a role the app no longer declares: nobody joins holding a role with no meaning.
@@ -812,7 +824,11 @@ export async function acceptInvitation(
   return result
 }
 
-/** Pending invitations addressed to `email` across every tenant (cross-tenant by nature). */
+/**
+ * Pending invitations addressed to `email` across every tenant (cross-tenant by nature), but only
+ * into active organisations: one into a suspended organisation cannot be accepted, so it is not
+ * shown, and it is listed again (still pending) once the organisation is reactivated.
+ */
 export async function listPendingForEmail(db: KitDatabase, email: string): Promise<Invitation[]> {
   const rows = await db
     .select({ invitation: teamInvitations, tenantName: tenants.name, invitedByName: users.name })
@@ -822,6 +838,7 @@ export async function listPendingForEmail(db: KitDatabase, email: string): Promi
     .where(
       and(
         sql`lower(${teamInvitations.email}) = ${email.toLowerCase()}`,
+        eq(tenants.status, 'active'),
         isNull(teamInvitations.acceptedAt),
         isNull(teamInvitations.revokedAt),
         sql`${teamInvitations.expiresAt} > now()`

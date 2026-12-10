@@ -12,6 +12,7 @@
  * live. `git-lib.d.mts` beside it is the hand-written type surface (no `allowJs`).
  */
 import { execFileSync, spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { containedPath } from './repo-paths.mjs'
@@ -60,6 +61,16 @@ export function repoReachable(repo, cwd = process.cwd()) {
   return r.status === 0
 }
 
+/**
+ * The repository to record for a local checkout: its `origin` URL, else its absolute path. Never
+ * the path as typed: a relative one names something else from inside a mirror, and a later
+ * `ensureMirror` refuses the mirror cloned from the absolute one.
+ */
+export function checkoutRemote(dir) {
+  const resolved = path.resolve(dir)
+  return makeGit(resolved).quiet(['remote', 'get-url', 'origin']).out.trim() || resolved
+}
+
 /** True when the working tree at `cwd` has no uncommitted change. Returns the porcelain text. */
 export function dirtyTree(cwd) {
   return makeGit(cwd).quiet(['status', '--porcelain']).out.trim()
@@ -76,7 +87,10 @@ export const PLUGIN_MIRROR_ROOT = path.join('.upgrade', 'plugins')
  * `<root>/<last path segment of repo>.git` — the directory a repository's bare mirror occupies.
  *
  * Shared for the same reason as the constant above. `root` is absolute; the caller decides which
- * work directory it is mirroring into.
+ * work directory it is mirroring into. A local checkout (an absolute path) is mirrored as
+ * `<root>/.local/<name>-<8 hex of the path>.git`, apart from any remote or other checkout of the
+ * same name: `plugin add <path>@<ref>` records the checkout's `origin`, and the next `plugin
+ * upgrade` mirrors that URL, which `ensureMirror` refuses in a directory cloned from the path.
  */
 export function mirrorDirFor(repo, root) {
   const name = String(repo)
@@ -84,7 +98,9 @@ export function mirrorDirFor(repo, root) {
     .split(/[/:]/)
     .filter(Boolean)
     .pop()
-  return path.join(root, `${name}.git`)
+  if (!path.isAbsolute(String(repo))) return path.join(root, `${name}.git`)
+  const tag = createHash('sha256').update(String(repo)).digest('hex').slice(0, 8)
+  return path.join(root, '.local', `${name}-${tag}.git`)
 }
 
 /**

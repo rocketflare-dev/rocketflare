@@ -36,6 +36,17 @@ describe('r2BucketBlocks', () => {
     ])
   })
 
+  it('reads a block’s jurisdiction, which the CORS call must name', () => {
+    const eu = TOML.replace(
+      'bucket_name = "acme-files-staging"\n',
+      'bucket_name = "acme-files-staging"\njurisdiction = "eu"\n'
+    )
+    expect(r2BucketBlocks(eu)).toEqual([
+      { binding: 'FILES', bucketName: 'acme-files-staging', jurisdiction: 'eu' },
+      { binding: 'SITES_MEDIA', bucketName: 'acme-sites-media-staging' },
+    ])
+  })
+
   it('reads the kit fixtures, which bind FILES', () => {
     for (const name of ['wrangler.toml', 'wrangler.staging.toml']) {
       expect(r2BucketBlocks(fixture(name)).map(b => b.binding)).toContain('FILES')

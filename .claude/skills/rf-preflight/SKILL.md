@@ -24,7 +24,9 @@ steps read-only — `1/10 toolchain`, `3/10 secrets`, `4/10 database`, `8/10 clo
 `✔ n/10 <name> <what it verified>` or `✖ n/10 <name> <message>` plus a `fix:` hint, then one
 informational `· tracing …` line (the local `ai_spans` store is always on; the line says
 where spans are EXPORTED, or `local only`, and never prints a key or header; it can never fail
-preflight — `/rf-traces` explains the backends), then the `— pnpm dev:status —` block, and ends with `✔ preflight ok` or `✖ preflight: <failed names>`.
+preflight — `/rf-traces` explains the backends), a `! brand … warning:` line when a toml sets
+`APP_LOGO_URL` while the bundled mark, `logo.svg` or `favicon.svg` are still the kit's placeholder
+rocket (never a failure: replace those files with the app's mark), then the `— pnpm dev:status —` block, and ends with `✔ preflight ok` or `✖ preflight: <failed names>`.
 When `DATABASE_URL` in `.dev.vars` points off this machine (set by `pnpm bootstrap --db-url`, e.g.
 a Neon branch), `1/10 toolchain` reads `docker skipped (external database <host>/<db>)` and
 `4/10 database` checks that host. No Docker is needed then, so don't suggest installing it.

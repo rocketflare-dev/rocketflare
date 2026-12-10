@@ -40,7 +40,7 @@ export function ConfirmModal({
               a link or a control that the browser would focus first. */}
           <button
             type="button"
-            className="btn btn-sm"
+            className="btn btn-sm pointer-coarse:min-h-11"
             onClick={onCancel}
             disabled={isLoading}
             // biome-ignore lint/a11y/noAutofocus: the dialog's initial focus, chosen on purpose
@@ -50,7 +50,7 @@ export function ConfirmModal({
           </button>
           <button
             type="button"
-            className={`btn btn-sm ${confirmButtonClass}`}
+            className={`btn btn-sm pointer-coarse:min-h-11 ${confirmButtonClass}`}
             onClick={onConfirm}
             disabled={isLoading}
           >

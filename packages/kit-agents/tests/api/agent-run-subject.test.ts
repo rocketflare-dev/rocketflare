@@ -424,7 +424,7 @@ describe('inside a run', () => {
     })
     const refused = await executed(env, o.tenantId, o.requester.userId)
     expect(refused.outcome).toMatchObject({ status: 'failed' })
-    expect(refused.outcome.error).toMatch(
+    expect((await getRun(db, o.tenantId, refused.run.id))?.error).toMatch(
       /ctx\.nudge: 'example-sales:leads' must start with 'fixture:'/
     )
   })

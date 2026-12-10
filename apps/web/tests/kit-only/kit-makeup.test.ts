@@ -11,7 +11,6 @@ describe("the kit's core", () => {
   it('ships exactly these job types', () => {
     expectTypeOf<CoreJobType>().toEqualTypeOf<
       | 'email.send'
-      | 'activity.record'
       | 'document.index'
       | 'document.convert'
       | 'document.reembed'

@@ -2799,6 +2799,40 @@ export function declaresToolBuilder(source) {
 }
 
 /**
+ * The job payload failures `pnpm plugin check` raises (#389): each finding of the ids-only walk
+ * (`report.jobPayloads`, from `src/dev/job-payloads.ts` in the value report of
+ * `apps/web/scripts/tool-egress.ts`) on a job one of `anchors`' plugins declares, as
+ * `<plugin>:job-payload:<type>.<field>`. A queue message is held outside the database's region, so
+ * a field that could carry content is reported; the kit's own jobs and the app's domains are the
+ * gate's to judge, and fail there. A plugin's finding is a WARNING in this release: plugins
+ * published before the rule (the analytics plugin's `table`) would otherwise stop every app's
+ * `plugin add`/`upgrade`; it becomes a failure in a later minor. `report` null (the value check
+ * could not run) raises nothing.
+ *
+ * @param {{ jobPayloads?: { unit: string, type: string, field: string, reason: string }[] } | null} report
+ * @param {readonly { manifest: { id: string }, surface: { anchor: string } }[]} anchors
+ */
+export function jobPayloadProblems(report, anchors) {
+  const out = []
+  for (const f of report?.jobPayloads ?? []) {
+    const entry = anchors.find(a => a.manifest.id === f.unit)
+    if (!entry) continue
+    const field = f.field || '(payload)'
+    out.push({
+      severity: 'warn',
+      id: `${f.unit}:job-payload:${f.type}.${field}`,
+      file: entry.surface.anchor,
+      problem: `the job ${f.type} carries \`${field}\`, ${f.reason}`,
+      fix:
+        'a job payload carries ids, numbers, enums, times and identifiers of at most 200 ' +
+        'characters: write the content to a row of your own table and carry its id, read back ' +
+        "under the tenant by the handler (the kit's email outbox does the same)",
+    })
+  }
+  return out
+}
+
+/**
  * The egress value check's outcome from its run (`run`: `spawnSync`'s result for
  * `apps/web/scripts/tool-egress.ts`, `null` when the script is missing): `{ report, reason }`,
  * `report` the parsed document or `null`, and then `reason` why it could not run, in a line — the

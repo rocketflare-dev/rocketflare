@@ -58,7 +58,7 @@ type Emit = (event: { type: 'status' | 'error'; data: Record<string, unknown> })
 
 export interface VersionCheck {
   /** Set when the run settled here; the attempt returns it without running the agent. */
-  settled?: { status: 'failed' | 'cancelled'; error?: string }
+  settled?: { status: 'failed' | 'cancelled'; errorCode?: typeof ERROR_CODES.agentVersionChanged }
   /** The policy applied, when the versions differed. */
   applied?: AgentVersionChangePolicy
 }
@@ -108,7 +108,10 @@ export async function checkRunVersion(
       data: { message, willRetry: false, code: ERROR_CODES.agentVersionChanged, details: change },
     })
     await emit({ type: 'status', data: { status: 'failed' } })
-    return { applied: policy, settled: { status: 'failed', error: message } }
+    return {
+      applied: policy,
+      settled: { status: 'failed', errorCode: ERROR_CODES.agentVersionChanged },
+    }
   }
   // `rerun`: cancel FIRST, so an exclusive agent's slot is free for the new run.
   await cancelRun(db, run.tenantId, run.id)

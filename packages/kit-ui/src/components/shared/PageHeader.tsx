@@ -27,12 +27,16 @@ export function Breadcrumbs({
 }) {
   return (
     <nav aria-label="Breadcrumb" className={`text-xs text-muted ${className}`}>
-      <ol className="flex flex-wrap items-center gap-1">
+      <ol className="flex flex-wrap items-center gap-1 pointer-coarse:gap-2">
         {items.map((crumb, i) => (
-          <li key={crumb.to ?? crumb.label} className="flex items-center gap-1">
+          <li
+            key={crumb.to ?? crumb.label}
+            className="flex items-center gap-1 pointer-coarse:gap-2"
+          >
             {i > 0 && <span aria-hidden="true">/</span>}
+            {/* A 44px tap on a touch screen around a line of small text, which stays where it is. */}
             {crumb.to ? (
-              <Link to={crumb.to} className="hover:underline">
+              <Link to={crumb.to} className="touch-target hover:underline">
                 {crumb.label}
               </Link>
             ) : (

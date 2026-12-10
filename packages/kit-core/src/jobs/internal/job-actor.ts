@@ -39,15 +39,11 @@ export const LOST_ACCESS_POLICY: LostAccessPolicy = 'refuse'
 /**
  * Job types whose person stamp is recorded but never gates the run, because the work outlives the
  * person by design: `tenant.purge` tears down a tenant nobody is a member of any more (its owner
- * deleted it), `activity.record` writes down what already happened, and `event.deliver` hands a
- * fact already recorded to its subscribers (an agent trigger re-checks its own requester). They run
- * as their unit's system actor, standing in for the person.
+ * deleted it), and `event.deliver` hands a fact already recorded to its subscribers (an agent
+ * trigger re-checks its own requester). They run as their unit's system actor, standing in for the
+ * person.
  */
-export const UNGATED_JOB_TYPES: ReadonlySet<string> = new Set([
-  'tenant.purge',
-  'activity.record',
-  'event.deliver',
-])
+export const UNGATED_JOB_TYPES: ReadonlySet<string> = new Set(['tenant.purge', 'event.deliver'])
 
 /** The stamp an actor leaves on the jobs it enqueues; none for the public or for no actor. */
 export function jobStampOf(actor: Actor | null | undefined): JobActorStamp | undefined {

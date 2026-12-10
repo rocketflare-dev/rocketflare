@@ -32,7 +32,10 @@ The shape: `step.do('claim')` → a LOOP of `step.do('execute#N', { retries: { l
 cfg.AGENT_INTERRUPT_TIMEOUT })` → `step.do('finish')`. The bodies are the plain functions of
 `internal/runtime.ts` (tests call them with `db` and a test platform); the body only wires steps and
 opens and closes ONE database client per step (`withStepDatabase`, an awaited `close()` in
-`finally`). A step's return value is a small serialisable object (ids and a status), never a row.
+`finally`). A step's return value is a small serialisable object, never a row, and holds no
+text: the platform stores it outside the database's region. `ExecuteOutcome` is `{ runId, status,
+interruptIds?, errorCode? }`, `errorCode` one of `RUN_ERROR_CODES`; the failure's sentence is
+written to the `agent_runs` row's `error` (`tests/api/agent-run-outcome.test.ts`).
 Tracing: `execute#N` passes `{ round }` so the attempt's span is named for its step, and only
 `finish` passes `{ cfg }` to `finishStep`, which records the run's root span: one root per run, so
 the `expire#N` call must not.

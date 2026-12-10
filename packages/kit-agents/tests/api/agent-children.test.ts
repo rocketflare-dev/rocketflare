@@ -215,7 +215,7 @@ describe('ctx.spawn', () => {
       {
         ...childParams,
         status: 'failed',
-        error: 'child broke',
+        errorCode: 'agent_failed',
       },
       { roles: kitRoles }
     )

@@ -1,6 +1,6 @@
 /**
  * The Worker half of `apps/web/vite.config.ts`: what `@cloudflare/vite-plugin` (v1) is given, and
- * the two small Vite plugins beside it. One dev process: Vite serves the UI with HMR and runs the
+ * the small Vite plugins beside it. One dev process: Vite serves the UI with HMR and runs the
  * Worker in workerd (the same Miniflare as `wrangler dev`), so `/api`, `/auth`, `/ws`, `/mcp`, every
  * plugin route, Queues, Workflows, the DO and cron (`/cdn-cgi/handler/scheduled`) share
  * `DEV_PORT`. `vite build` writes the client to `dist/ui` and the Worker, with the deployable
@@ -14,7 +14,7 @@
  *
  * Node built-ins only; types in `dev-worker.d.mts`.
  */
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, lstatSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { devWorkersAiMode } from './dev-ai.mjs'
 import { readDevVarsFile } from './dev-ports.mjs'
@@ -120,16 +120,26 @@ const TYPES = {
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif',
+  '.avif': 'image/avif',
+  '.ico': 'image/x-icon',
   '.webp': 'image/webp',
+  '.woff': 'font/woff',
   '.woff2': 'font/woff2',
   '.html': 'text/html',
   '.txt': 'text/plain',
+  '.md': 'text/markdown',
+  '.xml': 'application/xml',
+  '.pdf': 'application/pdf',
+  '.webmanifest': 'application/manifest+json',
 }
+const contentType = file => TYPES[path.extname(file).toLowerCase()] ?? 'application/octet-stream'
 
 /**
  * The directories of `dist/ui` that a plugin's own build wrote (a `dev.processes` watcher, say
  * `sites`' `dist/ui/site-assets`): every directory there but Vite's own output (`assets`) and a
- * copy of the public dir's. Pure over the two listings.
+ * copy of a public folder's (Vite's, or the host's that `serveHostPublic` emits). Pure over the two listings.
  */
 export function pluginBuildDirs(distEntries, publicEntries = []) {
   return distEntries.filter(name => name !== 'assets' && !publicEntries.includes(name)).sort()
@@ -165,28 +175,167 @@ export function pluginBuildFile(distDir, dirs, urlPath) {
  * A Vite plugin (dev only) that serves what a plugin's own build wrote under `dist/ui/<dir>/`. In
  * production those files are assets like any other; in dev the client is Vite's, not `dist/ui`, so
  * a separately built directory (outside Vite's module graph) would 404 without it. The directories
- * are read per request, so a watcher that starts writing after Vite is up is served too.
+ * are read per request, so a watcher that starts writing after Vite is up is served too. A copy of
+ * a public folder's directory is never served from `dist/ui`: its source answers, or nothing.
  */
 export function servePluginBuilds({ webDir, root = 'src/ui' }) {
   const distDir = path.resolve(webDir, CLIENT_OUT_DIR)
   const publicDir = path.resolve(webDir, root, 'public')
+  const hostDir = path.resolve(webDir, HOST_PUBLIC_DIR)
   return {
     name: 'serve-plugin-builds',
     apply: 'serve',
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         if (req.method !== 'GET' && req.method !== 'HEAD') return next()
-        const dirs = pluginBuildDirs(dirsIn(distDir), namesIn(publicDir))
+        const dirs = pluginBuildDirs(dirsIn(distDir), [...namesIn(publicDir), ...namesIn(hostDir)])
         if (dirs.length === 0) return next()
         const file = pluginBuildFile(distDir, dirs, req.url ?? '/')
         if (!file || !existsSync(file) || !statSync(file).isFile()) return next()
-        res.setHeader(
-          'Content-Type',
-          TYPES[path.extname(file).toLowerCase()] ?? 'application/octet-stream'
-        )
+        res.setHeader('Content-Type', contentType(file))
         res.setHeader('Cache-Control', 'no-cache')
         res.end(req.method === 'HEAD' ? undefined : readFileSync(file))
       })
+    },
+  }
+}
+
+/**
+ * The host's public folder, `apps/web/public/`, relative to `apps/web`: where a plugin's
+ * `hostFiles` put what the browser fetches (`apps/web/public/<id>/`). It is not Vite's public dir
+ * (that is `src/ui/public`, under Vite's root), so `serveHostPublic` serves it in dev and emits
+ * it into `dist/ui` in the build, where the asset router serves it like any other asset.
+ */
+export const HOST_PUBLIC_DIR = 'public'
+
+/**
+ * Whether a path relative to the public folder may be served or emitted: no empty, `.` or `..`
+ * segment and no dotfile (`.env`, `.git`), no backslash or NUL, and nothing `deny` matches (Vite's
+ * `server.fs.deny`: a pattern without a `/` is matched against the file's name, as Vite does).
+ */
+export function hostPublicPathAllowed(rel, deny = []) {
+  if (typeof rel !== 'string' || rel === '' || /[\\\0]/.test(rel)) return false
+  const segments = rel.split('/')
+  if (segments.some(s => s === '' || s.startsWith('.'))) return false
+  const name = segments[segments.length - 1]
+  return !deny.some(pattern =>
+    pattern.includes('/')
+      ? path.posix.matchesGlob(rel, pattern)
+      : path.posix.matchesGlob(name, pattern)
+  )
+}
+
+/** Whether any component of `rel` below `dir` (and `dir` itself) is a symbolic link. */
+function crossesSymlink(dir, rel) {
+  let at = dir
+  for (const segment of ['', ...rel.split('/')]) {
+    at = segment === '' ? at : path.join(at, segment)
+    if (lstatSync(at, { throwIfNoEntry: false })?.isSymbolicLink()) return true
+  }
+  return false
+}
+
+/**
+ * The file under `publicDir` a request path names, or null: the path decoded, its query dropped,
+ * refused by `hostPublicPathAllowed`, through a symbolic link, or not a regular file.
+ */
+export function hostPublicFile(publicDir, urlPath, deny = []) {
+  let rel
+  try {
+    rel = decodeURIComponent(String(urlPath).split(/[?#]/)[0])
+  } catch {
+    return null
+  }
+  if (!rel.startsWith('/')) return null
+  rel = rel.slice(1)
+  if (!hostPublicPathAllowed(rel, deny)) return null
+  const file = path.join(publicDir, ...rel.split('/'))
+  if (!existsSync(file) || crossesSymlink(publicDir, rel)) return null
+  return statSync(file).isFile() ? file : null
+}
+
+/**
+ * Every file under `publicDir`, as sorted `/`-joined relative paths, and what is wrong with the
+ * folder: a symbolic link anywhere in it (`symlinks`). Files `hostPublicPathAllowed` refuses are
+ * listed apart (`skipped`). A missing folder is empty.
+ */
+export function hostPublicFiles(publicDir, deny = []) {
+  const files = []
+  const skipped = []
+  const symlinks = []
+  if (!existsSync(publicDir)) return { files, skipped, symlinks }
+  if (lstatSync(publicDir).isSymbolicLink()) return { files, skipped, symlinks: ['.'] }
+  const walk = rel => {
+    const dir = rel === '' ? publicDir : path.join(publicDir, ...rel.split('/'))
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const child = rel === '' ? entry.name : `${rel}/${entry.name}`
+      if (entry.isSymbolicLink()) symlinks.push(child)
+      else if (!hostPublicPathAllowed(child, deny)) skipped.push(child)
+      else if (entry.isDirectory()) walk(child)
+      else if (entry.isFile()) files.push(child)
+    }
+  }
+  walk('')
+  const byPath = (a, b) => (a < b ? -1 : a > b ? 1 : 0)
+  return {
+    files: files.sort(byPath),
+    skipped: skipped.sort(byPath),
+    symlinks: symlinks.sort(byPath),
+  }
+}
+
+/**
+ * A Vite plugin that serves `apps/web/public/` (a plugin's host files, `apps/web/public/<id>/`):
+ * in dev, a GET or HEAD for a file there answers it, anything else falls through; in the build,
+ * every file there is emitted into `dist/ui` at the same path, the build failing on a symbolic
+ * link and on a path Vite's own public dir (`src/ui/public`) holds too. Both refuse a dotfile, a
+ * dot-segment and what `server.fs.deny` names. Listed before `servePluginBuilds`, so dev never
+ * answers from a stale `dist/ui` copy. A missing folder is nothing to do.
+ */
+export function serveHostPublic({ webDir }) {
+  const hostDir = path.resolve(webDir, HOST_PUBLIC_DIR)
+  let deny = []
+  let vitePublicDir = ''
+  return {
+    name: 'serve-host-public',
+    configResolved(config) {
+      deny = config.server?.fs?.deny ?? []
+      vitePublicDir = config.publicDir || ''
+    },
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        if (req.method !== 'GET' && req.method !== 'HEAD') return next()
+        const file = hostPublicFile(hostDir, req.url ?? '/', deny)
+        if (!file) return next()
+        res.setHeader('Content-Type', contentType(file))
+        res.setHeader('Cache-Control', 'no-cache')
+        res.end(req.method === 'HEAD' ? undefined : readFileSync(file))
+      })
+    },
+    generateBundle() {
+      if (this.environment && this.environment.config.consumer !== 'client') return
+      const { files, skipped, symlinks } = hostPublicFiles(hostDir, deny)
+      if (symlinks.length > 0) {
+        this.error(
+          `${HOST_PUBLIC_DIR}/ holds a symbolic link, which the build does not follow: ${symlinks.join(', ')}`
+        )
+      }
+      const clashes = vitePublicDir
+        ? files.filter(rel => existsSync(path.join(vitePublicDir, ...rel.split('/'))))
+        : []
+      if (clashes.length > 0) {
+        this.error(
+          `${HOST_PUBLIC_DIR}/ and ${path.relative(webDir, vitePublicDir)}/ both hold: ${clashes.join(', ')} (keep one)`
+        )
+      }
+      if (skipped.length > 0) this.warn(`${HOST_PUBLIC_DIR}/: not emitted: ${skipped.join(', ')}`)
+      for (const rel of files) {
+        this.emitFile({
+          type: 'asset',
+          fileName: rel,
+          source: readFileSync(path.join(hostDir, ...rel.split('/'))),
+        })
+      }
     },
   }
 }

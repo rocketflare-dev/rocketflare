@@ -121,6 +121,21 @@ describe('Cloudflare: the R2 presigned PUT', () => {
     })
     expect(url.search).not.toContain('secret')
   })
+
+  it('signs for the jurisdiction’s endpoint under DATA_JURISDICTION, a plugin’s bucket too', async () => {
+    const env = createTestEnv({ ...SIGNING, DATA_JURISDICTION: 'eu' })
+    const cfg = loadConfig(env)
+    const options = { contentType: 'text/plain', contentLength: 12, expiresInSeconds: 600 }
+    const files = new URL(
+      (await cloudflareStorage(env, cfg)?.presignPut?.(KEY, options))?.url ?? ''
+    )
+    expect(files.origin).toBe('https://acct123.eu.r2.cloudflarestorage.com')
+    expect(files.pathname).toBe(`/rf-files/${KEY}`)
+    // The host is signed: a URL moved to the default endpoint would not verify.
+    expect(files.searchParams.get('X-Amz-SignedHeaders')).toContain('host')
+    const other = await cloudflareBucket(env, cfg, 'FILES', 'other')?.presignPut?.(KEY, options)
+    expect(new URL(other?.url ?? '').origin).toBe('https://acct123.eu.r2.cloudflarestorage.com')
+  })
 })
 
 describe('Cloudflare: the R2 conditional write', () => {

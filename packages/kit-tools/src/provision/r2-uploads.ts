@@ -3,8 +3,8 @@
  * bucket itself:
  *
  * - the `[vars]` the Worker presigns with: `R2_ACCOUNT_ID` (the S3 endpoint is
- *   `<account>.r2.cloudflarestorage.com`) and `FILES_BUCKET_NAME` (the binding cannot tell the
- *   Worker its own bucket's name);
+ *   `<account>.r2.cloudflarestorage.com`, `<account>.<jurisdiction>.r2…` under `DATA_JURISDICTION`)
+ *   and `FILES_BUCKET_NAME` (the binding cannot tell the Worker its own bucket's name);
  * - a CORS rule on every bucket of the toml, so the browser may `PUT` from the app's origin with
  *   the two headers the URL signs (`Content-Type`, `If-None-Match`). Written with
  *   `wrangler r2 bucket cors set <bucket> --file <json> --force` (R2's `{ rules: [{ allowed }] }`
@@ -17,6 +17,8 @@
 export interface R2BucketBlock {
   binding: string
   bucketName: string
+  /** The block's `jurisdiction`, which every wrangler call on the bucket must name. */
+  jurisdiction?: string
 }
 
 /** Every `[[r2_buckets]]` block's binding and bucket name, in file order. */
@@ -26,7 +28,9 @@ export function r2BucketBlocks(toml: string): R2BucketBlock[] {
     const body = block.split(/^\[/m)[0] ?? ''
     const binding = /^binding\s*=\s*"([^"]+)"/m.exec(body)?.[1]
     const bucketName = /^bucket_name\s*=\s*"([^"]+)"/m.exec(body)?.[1]
-    if (binding && bucketName) out.push({ binding, bucketName })
+    const jurisdiction = /^jurisdiction\s*=\s*"([^"]+)"/m.exec(body)?.[1]
+    if (binding && bucketName)
+      out.push({ binding, bucketName, ...(jurisdiction && { jurisdiction }) })
   }
   return out
 }

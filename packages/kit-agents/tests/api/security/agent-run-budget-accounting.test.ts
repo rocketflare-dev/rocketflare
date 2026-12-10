@@ -42,7 +42,7 @@ import {
   meterChatClient,
 } from '../../../src/budgets/internal/meter'
 import type { AgentContext, AnyAgentDefinition } from '../../../src/definition'
-import { enqueueRun } from '../../../src/runs/internal/runs'
+import { enqueueRun, getRun } from '../../../src/runs/internal/runs'
 import { claimStep, executeRun } from '../../../src/runtime/internal/runtime'
 
 const db = setupTestDatabase()
@@ -253,7 +253,8 @@ describe("ctx.decide's chat fallback under the run meter", () => {
       .select()
       .from(aiUsage)
       .where(and(eq(aiUsage.tenantId, tenant.id), eq(aiUsage.agentRunId, run.id)))
-    return { outcome, usage }
+    const error = (await getRun(db, tenant.id, run.id))?.error ?? null
+    return { outcome, usage, error }
   }
 
   it('refuses a pinned unpriced decide model on the platform key before calling it', async () => {
@@ -263,9 +264,9 @@ describe("ctx.decide's chat fallback under the run meter", () => {
     const calls = scriptPlatformChat(testEnv, [
       { toolCalls: [{ name: DECIDE_TOOL, input: { urgent: { p_yes: 0.9 } } }] },
     ])
-    const { outcome, usage } = await runIt(testEnv, UNPRICED_WORKERS_MODEL)
+    const { outcome, usage, error } = await runIt(testEnv, UNPRICED_WORKERS_MODEL)
     expect(outcome.status).toBe('failed')
-    expect(outcome.error).toContain('no known price')
+    expect(error).toContain('no known price')
     expect(calls).toHaveLength(0)
     expect(usage).toEqual([])
   })

@@ -218,7 +218,7 @@ describe('AgentRunWorkflow', () => {
 
     const { outcome, calls } = await drive(env, run.id, tenant.id)
 
-    expect(outcome).toEqual({ runId: run.id, status: 'succeeded', error: undefined })
+    expect(outcome).toEqual({ runId: run.id, status: 'succeeded' })
     expect(calls.map(c => c.name)).toEqual(['claim', 'execute#0', 'finish'])
     expect(calls[1]?.config).toEqual({
       retries: { limit: 2, delay: '10 seconds', backoff: 'exponential' },
@@ -578,7 +578,7 @@ describe('the suspend/resume loop', () => {
     )
 
     expect(outcome.status).not.toBe('failed')
-    expect(outcome).toMatchObject({ runId: run.id, status: 'cancelled', error: undefined })
+    expect(outcome).toMatchObject({ runId: run.id, status: 'cancelled' })
     expect(await getRun(db, tenant.id, run.id)).toMatchObject({
       status: 'cancelled',
       error: null,

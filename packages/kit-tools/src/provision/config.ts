@@ -51,9 +51,9 @@ export const wranglerConfigArgs = (env: EnvName): string[] =>
 
 export const TOKEN_HELP: Record<string, { url: string; scopes: string }> = {
   CLOUDFLARE_API_TOKEN: {
-    url: 'https://dash.cloudflare.com/profile/api-tokens',
+    url: 'Manage Account → API Tokens (an account-owned token, better for CI), or https://dash.cloudflare.com/profile/api-tokens',
     scopes:
-      'Account: Workers Scripts, Workers KV Storage, Queues, Workflows, Durable Objects, Hyperdrive, R2 — Edit; Workers AI, Account Analytics — Read. Zone: DNS — Edit (the zone holding your hosts and the sending domain)',
+      'Account: Workers Scripts (it covers Workflows and Durable Objects), Workers KV Storage, Queues, Workers R2 Storage (+ Hyperdrive under postgres) — Edit; Workers AI, Account Analytics — Read. Zone: DNS — Edit (the zone holding your hosts and the sending domain). Add if you use them: Workers Routes — Edit and Zone — Read (custom domains), Email Sending — Edit (EMAIL_SENDER=cloudflare)',
   },
   CLOUDFLARE_ACCOUNT_ID: {
     url: 'https://dash.cloudflare.com/?to=/:account/workers-and-pages (the id is in the right-hand column / the URL)',

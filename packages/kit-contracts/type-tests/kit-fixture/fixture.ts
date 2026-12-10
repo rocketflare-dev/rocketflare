@@ -80,8 +80,7 @@ export type Checks = [
 
 // A handler table keyed by the registered union now demands the unit's type too.
 export const handlers: { [T in JobType]: (job: JobOf<T>) => string } = {
-  'email.send': job => job.payload.to,
-  'activity.record': job => job.payload.type,
+  'email.send': job => job.payload.emailId,
   'document.index': job => job.payload.documentId,
   'document.convert': job => job.payload.documentId,
   'document.reembed': job => job.payload.model,

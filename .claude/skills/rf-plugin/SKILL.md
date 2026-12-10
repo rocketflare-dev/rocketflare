@@ -84,7 +84,10 @@ exists — so `analytics@3.15.0` works in either world. An id in neither reposit
 it is not published, so ask for the repository.
 
 A **repo URL** is mirrored under `.upgrade/plugins/` (`--no-fetch` reuses the cache offline); a
-**local path** is read directly, which is the authoring loop (step 6). Expect a plan headed
+**local path** is read directly, which is the authoring loop (step 6). A local path with `@<ref>`
+is mirrored and read at that ref; with no `repo` in its manifest, the app records the checkout's
+`origin` URL (its absolute path when it has none), and `plugin upgrade` fetches from there.
+Expect a plan headed
 `Add plugin <id> <version> (a package) in <app>` and ending **"Undo after --apply: …"**:
 
 - `verified: every file hashes as its release.json lists` — say plugin releases are not signed:

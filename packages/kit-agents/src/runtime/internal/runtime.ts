@@ -69,7 +69,11 @@ import { requesterUrlsForRun } from '@rocketflare/kit-ai/tool-loop/internal/requ
 import type { AgentSteeringNote } from '@rocketflare/kit-contracts/ai/interrupts'
 import { rejectionFor, steeringNoteDataSchema } from '@rocketflare/kit-contracts/ai/interrupts'
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
-import { type AgentRunStatus, isRunActive } from '@rocketflare/kit-contracts/registry/agents'
+import {
+  type AgentRunStatus,
+  isRunActive,
+  MAX_INTERRUPT_ROUNDS,
+} from '@rocketflare/kit-contracts/registry/agents'
 import type { KitContracts } from '@rocketflare/kit-contracts/registry/contracts'
 import { unitEntityProblem } from '@rocketflare/kit-contracts/registry/realtime'
 import { asAppConfig } from '@rocketflare/kit-core/config/registry'
@@ -184,6 +188,26 @@ export type RunPlatform = Pick<
   'ai' | 'realtime' | 'runs' | 'versionId' | 'storage' | 'jobs' | 'telemetry'
 >
 
+/**
+ * The codes an {@link ExecuteOutcome} may carry. Each refusal's own code (the same one its `error`
+ * event carries), `agent_failed` for any other failure, and `agent_interrupt_rounds_exceeded` for a
+ * run the loop abandoned at `MAX_INTERRUPT_ROUNDS`, the one failure written by `finish`.
+ */
+export const RUN_ERROR_CODES = [
+  ERROR_CODES.agentChildFailed,
+  ERROR_CODES.agentBudgetExceeded,
+  ERROR_CODES.agentEffectKeyConflict,
+  ERROR_CODES.agentAutonomyExceeded,
+  ERROR_CODES.trifectaRefused,
+  ERROR_CODES.toolEgressUnanswered,
+  ERROR_CODES.toolLoopUnadmitted,
+  ERROR_CODES.agentPolicyExhausted,
+  ERROR_CODES.agentVersionChanged,
+  'agent_failed',
+  'agent_interrupt_rounds_exceeded',
+] as const
+export type RunErrorCode = (typeof RUN_ERROR_CODES)[number]
+
 export interface ExecuteOutcome {
   runId: string
   /**
@@ -192,7 +216,13 @@ export interface ExecuteOutcome {
    * word that means one thing everywhere is what keeps the row and the outcome in step.
    */
   status: AgentRunStatus | 'skipped'
-  error?: string
+  /**
+   * Why a `failed` run failed, as a code and never a sentence. The outcome is Workflow state: the
+   * platform stores each step's return value, outside the database's region. The sentence a person
+   * reads is written to the `agent_runs` row inside the step that failed it, and `finish` reads it
+   * from there.
+   */
+  errorCode?: RunErrorCode
   /** Set only with `status: 'awaiting_input'` — the asks a person now owes an answer to. */
   interruptIds?: string[]
 }
@@ -893,7 +923,7 @@ export async function executeRun(
         },
       })
       await emit({ type: 'status', data: { status: 'failed' } })
-      return { runId, status: 'failed', error: err.message }
+      return { runId, status: 'failed', errorCode: err.code }
     }
     // Park. **The order below is the safety property**: a row with no parked run
     // simply re-asks on the next attempt, while a parked run with no row is a hang — nothing for
@@ -989,7 +1019,7 @@ export async function executeRun(
         },
       })
       await emit({ type: 'status', data: { status: 'failed' } })
-      return { runId, status: 'failed', error: err.message }
+      return { runId, status: 'failed', errorCode: err.code }
     }
     if (err instanceof EffectKeyConflictError) {
       // A bug in the agent, not a fault a retry fixes: say which key, and how to fix it.
@@ -1005,7 +1035,7 @@ export async function executeRun(
         },
       })
       await emit({ type: 'status', data: { status: 'failed' } })
-      return { runId, status: 'failed', error: err.message }
+      return { runId, status: 'failed', errorCode: err.code }
     }
     if (err instanceof AgentAutonomyExceededError) {
       // Refused before the loop's first turn: nothing ran. A change to the tools, not a fault.
@@ -1026,7 +1056,7 @@ export async function executeRun(
         },
       })
       await emit({ type: 'status', data: { status: 'failed' } })
-      return { runId, status: 'failed', error: err.message }
+      return { runId, status: 'failed', errorCode: err.code }
     }
     if (err instanceof AgentTrifectaError) {
       // Refused before the loop's first turn: nothing ran. A change to the tools, not a fault.
@@ -1045,7 +1075,7 @@ export async function executeRun(
         },
       })
       await emit({ type: 'status', data: { status: 'failed' } })
-      return { runId, status: 'failed', error: err.message }
+      return { runId, status: 'failed', errorCode: err.code }
     }
     if (err instanceof ToolEgressUnansweredError) {
       // Refused while the tools were built: nothing ran. A tool to answer, not a fault.
@@ -1061,7 +1091,7 @@ export async function executeRun(
         },
       })
       await emit({ type: 'status', data: { status: 'failed' } })
-      return { runId, status: 'failed', error: err.message }
+      return { runId, status: 'failed', errorCode: err.code }
     }
     if (err instanceof ToolLoopNotAdmittedError) {
       // Refused before the loop's first turn: its tools were never judged, so none ran. A bug in
@@ -1073,7 +1103,7 @@ export async function executeRun(
         data: { message: err.message, attempt: run.attempt, willRetry: false, code: err.code },
       })
       await emit({ type: 'status', data: { status: 'failed' } })
-      return { runId, status: 'failed', error: err.message }
+      return { runId, status: 'failed', errorCode: err.code }
     }
     if (err instanceof ToolLoopExhaustedError) {
       // The same shape as a budget: a reason a person can act on (loosen the policy), not a fault.
@@ -1089,7 +1119,7 @@ export async function executeRun(
         },
       })
       await emit({ type: 'status', data: { status: 'failed' } })
-      return { runId, status: 'failed', error: err.message }
+      return { runId, status: 'failed', errorCode: ERROR_CODES.agentPolicyExhausted }
     }
     const message = describeRunError(err)
     // A structured-output failure carries the zod issues: the one thing a person needs to see.
@@ -1107,7 +1137,7 @@ export async function executeRun(
       data: { message, attempt: run.attempt, willRetry: false, ...(details ? { details } : {}) },
     })
     await emit({ type: 'status', data: { status: 'failed' } })
-    return { runId, status: 'failed', error: message }
+    return { runId, status: 'failed', errorCode: 'agent_failed' }
   } finally {
     cancel.stop()
     // Every exit of the step — a settle, a park, a retry — is a state change its subject hears.
@@ -1153,6 +1183,8 @@ export async function finishStep(
      * loop journal (`agent_run_turns`) here, and its root span records no input or output.
      */
     privacyOf?: (agentKey: string) => ModelPrivacy | undefined
+    /** The body's round cap, named in the sentence an abandoned run's row records. */
+    maxInterruptRounds?: number
   }
 ): Promise<ExecuteOutcome> {
   const { tenantId, runId } = params
@@ -1167,8 +1199,13 @@ export async function finishStep(
   const abandoned = row?.status === 'awaiting_input' && outcome?.status === 'failed'
   // NOT `ACTIVE_RUN_STATUSES`. A parked run is not a failure, and this list must never grow.
   if (row && (row.status === 'queued' || row.status === 'running' || abandoned)) {
+    // The outcome carries a code, never a sentence: every failure `execute#N` settled is already
+    // on the row (and so not `queued | running` here). What reaches this arm is a step that
+    // exhausted its retries, or the loop's abandonment, whose sentence is written here.
     const message =
-      outcome?.error ?? 'The agent run did not complete (execute step exhausted its retries)'
+      outcome?.errorCode === 'agent_interrupt_rounds_exceeded'
+        ? `The agent asked for input more than ${options.maxInterruptRounds ?? MAX_INTERRUPT_ROUNDS} times without finishing`
+        : 'The agent run did not complete (execute step exhausted its retries)'
     row = (await failRun(db, tenantId, runId, message)) ?? row
     const emit = await createEmitter(db, params, realtime, logger)
     await emit({ type: 'error', data: { message, willRetry: false } })
@@ -1198,10 +1235,11 @@ export async function finishStep(
   if (options.cfg && row) {
     await recordRunRoot(db, options.cfg, logger, row, platform.telemetry, { strict })
   }
+  const status = row?.status ?? outcome?.status ?? 'failed'
   return {
     runId,
-    status: row?.status ?? outcome?.status ?? 'failed',
-    error: row?.error ?? undefined,
+    status,
+    ...(status === 'failed' ? { errorCode: outcome?.errorCode ?? 'agent_failed' } : {}),
   }
 }
 

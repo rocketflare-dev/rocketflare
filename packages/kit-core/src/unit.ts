@@ -11,13 +11,14 @@
  * (`tests/config/units-dispatch.test.ts`) checks every variant has exactly one handler.
  */
 import type { CoreJobType } from '@rocketflare/kit-contracts/registry/jobs'
-import { handleActivityRecord } from './activity/activity-record'
 import { handleEmailSend } from './email/email-send'
+import { dropOutboxEmail } from './email/internal/outbox'
 import { handleEventDeliver } from './events/event-deliver'
 import { fileTarget } from './files/upload-targets'
 import type { JobHandler } from './jobs/internal/consumer'
 import {
   pruneAiSpans,
+  pruneEmailOutboxTask,
   pruneEvents,
   pruneExpired,
   prunePendingUploadsTask,
@@ -27,14 +28,10 @@ import { checkMatrix, type RoleMatrix } from './permissions/roles'
 import { type CoreUnit, KIT_UNIT_IDS } from './units/units'
 
 /** The core job types kit-core handles itself. */
-export type KitCoreJobType = Extract<
-  CoreJobType,
-  'email.send' | 'activity.record' | 'tenant.purge' | 'event.deliver'
->
+export type KitCoreJobType = Extract<CoreJobType, 'email.send' | 'tenant.purge' | 'event.deliver'>
 
 const jobHandlers: { [T in KitCoreJobType]: JobHandler<T> } = {
   'email.send': handleEmailSend,
-  'activity.record': handleActivityRecord,
   'tenant.purge': handleTenantPurge,
   'event.deliver': handleEventDeliver,
 }
@@ -50,8 +47,15 @@ export const createKitCoreUnit = (roles: RoleMatrix<string>) =>
     kind: 'kit',
     roles: checkMatrix(roles),
     jobHandlers,
+    onJobDropped: dropOutboxEmail,
     scheduledTasks: {
-      '0 4 * * *': [pruneExpired, pruneAiSpans, pruneEvents, prunePendingUploadsTask],
+      '0 4 * * *': [
+        pruneExpired,
+        pruneAiSpans,
+        pruneEvents,
+        prunePendingUploadsTask,
+        pruneEmailOutboxTask,
+      ],
     },
     uploadTargetHandlers: [fileTarget('avatars'), fileTarget('uploads')],
   }) as const satisfies CoreUnit

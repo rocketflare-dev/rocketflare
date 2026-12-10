@@ -171,7 +171,7 @@ describe('an agent that uses the model, with no provider', () => {
 
     const outcome = await drive(env, run.id, tenant.id)
 
-    expect(outcome).toMatchObject({ status: 'failed', error: NO_PROVIDER })
+    expect(outcome).toMatchObject({ status: 'failed', errorCode: 'agent_failed' })
     await settledAsBefore(run, tenant.id)
     // The exclusive slot is free: the next start is a new run, not this one handed back.
     const next = await start()
@@ -217,7 +217,7 @@ describe('an agent that uses the model, with no provider', () => {
 
     const outcome = await drive(env, run.id, tenant.id)
 
-    expect(outcome).toMatchObject({ status: 'failed', error: NO_PROVIDER })
+    expect(outcome).toMatchObject({ status: 'failed', errorCode: 'agent_failed' })
     await settledAsBefore(run, tenant.id)
   })
 })

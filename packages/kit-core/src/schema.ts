@@ -32,6 +32,12 @@ export {
   RLS_REVOKED_TABLES,
   tenantIsolation,
 } from './db/internal/rls'
+export {
+  type EmailOutboxRow,
+  emailOutbox,
+  emailOutboxStatusEnum,
+  type NewEmailOutboxRow,
+} from './email/tables/email-outbox'
 export { type PluginEventRow, pluginEvents } from './events/internal/tables/plugin-events'
 export {
   type FeatureFlagRow,

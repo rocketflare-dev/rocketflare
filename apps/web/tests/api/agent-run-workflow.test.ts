@@ -129,7 +129,7 @@ describe('AgentRunWorkflow', () => {
 
     const { outcome } = await drive(env, run.id, tenant.id)
 
-    expect(outcome).toEqual({ runId: run.id, status: 'succeeded', error: undefined })
+    expect(outcome).toEqual({ runId: run.id, status: 'succeeded' })
     const row = (await readRun(db, tenant.id, run.id)).run
     expect(row).toMatchObject({
       status: 'succeeded',

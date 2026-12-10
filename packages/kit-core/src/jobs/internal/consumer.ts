@@ -1,17 +1,19 @@
 /**
  * `JOBS_QUEUE` consumer: a plain `(batch, deps)` function over the neutral `JobBatch`
  * (`platform/types.ts`), so tests call it with a hand-built batch and the Cloudflare entry
- * (`@rocketflare/kit-platform-cloudflare/queue`, `queueHandler`) adapts the platform's. Per
- * message: parse the envelope (invalid → log + `ack()`, a poison message must never retry),
- * dispatch on `type` to `handlers/*`, `ack()` on success, `retry({ delaySeconds })` with
- * exponential backoff on failure (the platform stops after the toml's `max_retries`). Each message
- * gets its own DB client, closed in `finally` — there is no `waitUntil` in a queue consumer,
- * everything is awaited.
+ * (`@rocketflare/kit-platform-cloudflare/queue`, `queueHandler`) adapts the platform's. Each
+ * message's run is `runJob(envelope, attempts, deps)`, which answers a verdict and touches no
+ * message: parse the envelope (invalid → ack, a poison message must never retry), dispatch on
+ * `type` to its unit's handler, ack on success, retry with exponential backoff on failure (the
+ * platform stops after the toml's `max_retries`). Each run gets its own DB client, closed in
+ * `finally` — there is no `waitUntil` in a queue consumer, everything is awaited. The batch hands
+ * each message to the platform's relay (`platform.dispatch`) when it has one, else calls `runJob`
+ * itself, and applies the verdict.
  *
- * That loop is `dispatchJobMessage`, which takes the composed envelope schema and the handler
- * table as ARGUMENTS (a host slice) and reads no module-level app list; `processMessage` is this
+ * That run is `runJobMessage`, which takes the composed envelope schema and the handler
+ * table as ARGUMENTS (a host slice) and reads no module-level app list; `hostFor` is this
  * app's host for it. The handler table is derived from the units the consumer is GIVEN
- * (`deps.units`, the app's `kit.units`) once per batch — the kit's own units first, so the kit's
+ * (`deps.units`, the app's `kit.units`) once per run — the kit's own units first, so the kit's
  * handlers live with their packages (`unit.ts`, `@rocketflare/kit-ai/unit`) — and nothing
  * here reads a unit list at import.
  */
@@ -43,7 +45,7 @@ import {
 } from '../../permissions/internal/actor'
 import { currentEnqueuer } from '../../permissions/internal/member-ability'
 import { systemActor } from '../../permissions/internal/system-actor'
-import type { JobBatch, JobMessage, Platform } from '../../platform/types'
+import type { JobBatch, JobMessage, JobVerdict, Platform } from '../../platform/types'
 import { type CoreUnit, KIT_UNIT_IDS, ownerUnitId, type UnitJobHandler } from '../../units/units'
 import {
   LOST_ACCESS_POLICY,
@@ -173,13 +175,10 @@ export function backoffSeconds(attempts: number): number {
 
 /**
  * The jobs that run whatever the named tenant's status: `tenant.purge` is the teardown of a tenant
- * that no longer exists, and `activity.record` writes down what already happened. Every other job
- * that names a tenant — the kit's and every plugin's — runs only while that tenant is `active`.
+ * that no longer exists. Every other job that names a tenant — the kit's and every plugin's — runs
+ * only while that tenant is `active`.
  */
-const RUN_FOR_ANY_TENANT: ReadonlySet<string> = new Set<JobType>([
-  'tenant.purge',
-  'activity.record',
-])
+const RUN_FOR_ANY_TENANT: ReadonlySet<string> = new Set<JobType>(['tenant.purge'])
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -276,11 +275,55 @@ async function recordRefusal(
   )
 }
 
+/**
+ * A batch: every message at once, each run by the platform's relay when it has one
+ * (`platform.dispatch`: on Cloudflare a `fetch` to the Worker's own entry, which is placed near the
+ * database) and in-process otherwise, then its verdict applied. A relay that fails (a network
+ * error, a non-2xx answer) is a retry with the usual backoff, as a handler's throw is.
+ */
 export async function processJobsBatch(batch: JobBatch, deps: JobsConsumerDeps): Promise<void> {
-  const dispatch = jobDispatchOf(deps.units)
-  for (const message of batch.messages) {
-    await processMessage(message, deps, dispatch)
-  }
+  const relay = deps.platform.dispatch ?? null
+  await Promise.all(
+    batch.messages.map(async message => {
+      let verdict: JobVerdict
+      try {
+        verdict = relay
+          ? await relay.job(message.body, message.attempts)
+          : await runJob(message.body, message.attempts, deps, message.id)
+      } catch (err) {
+        const delaySeconds = backoffSeconds(message.attempts)
+        deps.logger.warn(
+          { err, messageId: message.id, attempts: message.attempts, delaySeconds },
+          relay ? 'jobs: relay failed, retrying' : 'jobs: run failed, retrying'
+        )
+        verdict = { retry: true, delaySeconds }
+      }
+      applyJobVerdict(message, verdict)
+    })
+  )
+}
+
+/** Acks or retries one message as its verdict says. */
+export function applyJobVerdict(message: JobMessage, verdict: JobVerdict): void {
+  if ('ack' in verdict) message.ack()
+  else message.retry({ delaySeconds: verdict.delaySeconds })
+}
+
+/**
+ * One queued message's whole run, as a verdict: parse (poison → ack), the tenant, unit and actor
+ * checks (a dropped or refused job → ack, after its unit's `onJobDropped`), the handler (done →
+ * ack, threw → retry with backoff), a database handle and a tracer of its own, flushed and closed
+ * before it answers. It touches no queue message, so the same call runs in the consumer
+ * (in-process) or behind the relay's route.
+ */
+export async function runJob(
+  envelope: unknown,
+  attempts: number,
+  deps: JobsConsumerDeps,
+  messageId?: string
+): Promise<JobVerdict> {
+  const host = hostFor(deps, jobDispatchOf(deps.units))
+  return runJobMessage<JobContext>(envelope, attempts, host, messageId)
 }
 
 /** The part of a platform queue message the dispatch touches: the neutral `JobMessage`. */
@@ -318,56 +361,72 @@ export interface JobsDispatchHost<Ctx> {
 }
 
 /**
- * One message: parse the envelope (invalid → log + `ack()`, a poison message must never retry), let
- * the host's session decide whether the job may run, dispatch on `type`, `ack()` on success,
- * `retry({ delaySeconds })` with backoff on failure, and always finish the session.
+ * One message: its verdict from {@link runJobMessage}, applied (`ack()` or `retry({ delaySeconds })`).
  */
 export async function dispatchJobMessage<Ctx>(
   message: QueueMessage,
   host: JobsDispatchHost<Ctx>
 ): Promise<void> {
-  const parsed = host.jobEnvelopeSchema.safeParse(message.body)
+  applyJobVerdict(message, await runJobMessage(message.body, message.attempts, host, message.id))
+}
+
+const ACK: JobVerdict = Object.freeze({ ack: true })
+
+/**
+ * One message's verdict: parse the envelope (invalid → log + ack, a poison message must never
+ * retry), let the host's session decide whether the job may run, dispatch on `type`, ack on
+ * success, retry with backoff on failure, and always finish the session before answering. A
+ * session that fails to finish is logged, never retried: the job already ran.
+ */
+export async function runJobMessage<Ctx>(
+  body: unknown,
+  attempts: number,
+  host: JobsDispatchHost<Ctx>,
+  messageId?: string
+): Promise<JobVerdict> {
+  const parsed = host.jobEnvelopeSchema.safeParse(body)
   if (!parsed.success) {
     // Poison: retrying cannot make it valid. Ack so it leaves the queue; the log is the record.
     host.logger.error(
-      { messageId: message.id, attempts: message.attempts, issues: parsed.error.issues },
+      { messageId, attempts, issues: parsed.error.issues },
       'jobs: invalid envelope, acknowledging without processing'
     )
-    message.ack()
-    return
+    return ACK
   }
 
   const job = parsed.data
-  const logger = host.logger.child({ jobId: job.id, jobType: job.type, attempts: message.attempts })
+  const logger = host.logger.child({ jobId: job.id, jobType: job.type, attempts })
   const session = host.openSession(job, logger)
   try {
     const reason = await session.dropReason()
     if (reason) {
-      message.ack()
       logger.info(reason)
-      return
+      return ACK
     }
     // A type the contracts know but no registered unit handles: its unit was left out of the
     // app's list (a copy without chat has no `chat.compact` handler). Nothing the app still has
     // sends one, and retrying cannot make a handler appear, so it leaves the queue.
     const handler = host.handlers[job.type] as JobHandlers<Ctx>[typeof job.type] | undefined
     if (!handler) {
-      message.ack()
       logger.warn('jobs: no registered unit handles this job type, acknowledging without running')
-      return
+      return ACK
     }
     // `job` is the union and `handlers[job.type]` the matching handler, but TypeScript pairs them
     // only by widening both to their union — which makes the CALL the intersection of every
     // handler's parameter. The table's mapped type is what keeps the pairing honest.
     await handler(job as never, session.ctx)
-    message.ack()
     logger.info('jobs: done')
+    return ACK
   } catch (err) {
-    const delaySeconds = backoffSeconds(message.attempts)
+    const delaySeconds = backoffSeconds(attempts)
     logger.warn({ err, delaySeconds }, 'jobs: handler failed, retrying')
-    message.retry({ delaySeconds })
+    return { retry: true, delaySeconds }
   } finally {
-    await session.finish()
+    try {
+      await session.finish()
+    } catch (err) {
+      logger.error({ err }, 'jobs: closing the job’s session failed')
+    }
   }
 }
 
@@ -375,12 +434,8 @@ export async function dispatchJobMessage<Ctx>(
  * This app's host: its composed schema (`deps.contracts`), its handler table, a database and a
  * tracer per message.
  */
-async function processMessage(
-  message: JobMessage,
-  deps: JobsConsumerDeps,
-  dispatch: JobDispatchTable
-): Promise<void> {
-  await dispatchJobMessage<JobContext>(message, {
+function hostFor(deps: JobsConsumerDeps, dispatch: JobDispatchTable): JobsDispatchHost<JobContext> {
+  return {
     jobEnvelopeSchema: deps.contracts.jobs.jobEnvelopeSchema,
     // Keyed by every type the units declare; the config test proves it covers the envelope.
     handlers: dispatch.handlers as unknown as JobHandlers<JobContext>,
@@ -450,5 +505,5 @@ async function processMessage(
         },
       }
     },
-  })
+  }
 }

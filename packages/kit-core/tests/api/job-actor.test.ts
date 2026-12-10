@@ -319,14 +319,13 @@ describe('the consumer reads the stamp', () => {
     expect(seen[0]?.ctx.actor).not.toHaveProperty('userId')
   })
 
-  for (const type of ['tenant.purge', 'activity.record', 'event.deliver'] as const) {
+  for (const type of ['tenant.purge', 'event.deliver'] as const) {
     it(`${type}: a person stamp never gates it; it runs as its unit on their behalf`, async () => {
       const { tenant } = await createTestTenantWithUser(db, 'owner')
       const member = await createTestUser(db)
       await linkUserToTenant(db, member.id, tenant.id, 'member')
       const payloads = {
         'tenant.purge': { tenantId: tenant.id, tenantSlug: 'x' },
-        'activity.record': { tenantId: tenant.id, type: 'x.happened', subjectType: 'X' },
         'event.deliver': { tenantId: tenant.id, eventId: crypto.randomUUID(), subscriber: 'x' },
       }
       const job = {
@@ -408,8 +407,8 @@ describe('the producer stamps', () => {
       onSeen: async ({ ctx }) => {
         await ctx.platform.jobs?.send(
           buildJobEnvelope({
-            type: 'activity.record',
-            payload: { tenantId: tenant.id, type: 'x.happened', subjectType: 'X' },
+            type: 'tenant.purge',
+            payload: { tenantId: tenant.id, tenantSlug: 'x' },
           } as never)
         )
       },
@@ -427,8 +426,8 @@ describe('the producer stamps', () => {
         seen.push(ctx.actor)
         await ctx.platform.jobs?.send(
           buildJobEnvelope({
-            type: 'activity.record',
-            payload: { tenantId: crypto.randomUUID(), type: 'x.happened', subjectType: 'X' },
+            type: 'tenant.purge',
+            payload: { tenantId: crypto.randomUUID(), tenantSlug: 'x' },
           } as never)
         )
       },
@@ -489,8 +488,8 @@ describe('the producer stamps', () => {
 
   it('an envelope never takes a stamp from its input', () => {
     const forged = {
-      type: 'activity.record',
-      payload: { tenantId: crypto.randomUUID(), type: 'x' },
+      type: 'tenant.purge',
+      payload: { tenantId: crypto.randomUUID(), tenantSlug: 'x' },
       actor: { kind: 'system', unit: 'kit:core' },
     }
     expect(buildJobEnvelope(forged as never)).not.toHaveProperty('actor')
@@ -507,8 +506,8 @@ describe('the producer stamps', () => {
     const person = personActor('session', { userId, tenantId: null, role: null, groupIds: [] })
     await jobsActingAs(jobs, person).send({
       ...buildJobEnvelope({
-        type: 'activity.record',
-        payload: { tenantId: userId, type: 'x', subjectType: 'X' },
+        type: 'tenant.purge',
+        payload: { tenantId: userId, tenantSlug: 'x' },
       } as never),
       actor: { kind: 'system', unit: 'kit:core' },
     })
@@ -597,40 +596,5 @@ describe('the writers record the actor columns', () => {
       .from(activityEvents)
       .where(eq(activityEvents.tenantId, tenant.id))
     expect(row).toMatchObject({ actorKind: 'public', actorUnit: null, actorVia: null })
-  })
-
-  it('activity.record writes its row as the job’s actor', async () => {
-    const { tenant } = await createTestTenantWithUser(db, 'owner')
-    const job = {
-      ...buildJobEnvelope({
-        type: 'activity.record',
-        payload: { tenantId: tenant.id, type: 'x.recorded', subjectType: 'X' },
-      } as never),
-      actor: { kind: 'system', unit: 'kit:ai' },
-    }
-    const env = createTestEnv()
-    const message = fakeMessage(job)
-    await processJobsBatch(
-      {
-        queue: 'rocketflare-jobs',
-        messages: [message],
-        ackAll: vi.fn(),
-        retryAll: vi.fn(),
-      } as never,
-      {
-        env,
-        config: loadConfig(env),
-        logger: fakeLogger(),
-        platform: testPlatform(env),
-        units: kit.units,
-        contracts: kit.contracts,
-        createDb: () => ({ db, close: async () => {} }),
-      }
-    )
-    const [row] = await db
-      .select()
-      .from(activityEvents)
-      .where(and(eq(activityEvents.tenantId, tenant.id), eq(activityEvents.type, 'x.recorded')))
-    expect(row).toMatchObject({ actorKind: 'system', actorUnit: 'kit:ai', actorVia: null })
   })
 })

@@ -17,11 +17,11 @@ import type { AuditEventType } from '@rocketflare/kit-contracts/ai/audit'
 import type { AgentInterruptSpec } from '@rocketflare/kit-contracts/ai/interrupts'
 import { CORE_UNIT_ID } from '@rocketflare/kit-contracts/org/domain-grants'
 import { recordActivityAs } from '@rocketflare/kit-core/activity/activity'
-import { processJobsBatch } from '@rocketflare/kit-core/jobs/internal/consumer'
+import { type JobContext, processJobsBatch } from '@rocketflare/kit-core/jobs/internal/consumer'
 import { buildJobEnvelope } from '@rocketflare/kit-core/jobs/internal/producer'
 import type { Logger } from '@rocketflare/kit-core/observability/logger'
 import type { PersonActor } from '@rocketflare/kit-core/permissions/internal/actor'
-import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
+import { type CoreUnit, KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import {
   createTestEnv,
   type TestEnv,
@@ -82,7 +82,7 @@ async function personIn(tenantId: string, userId: string): Promise<PersonActor> 
   return ctx.actor as PersonActor
 }
 
-async function consume(env: TestEnv, body: unknown) {
+async function consume(env: TestEnv, body: unknown, units: readonly CoreUnit[] = kit.units) {
   const message = {
     id: crypto.randomUUID(),
     timestamp: new Date(),
@@ -98,12 +98,34 @@ async function consume(env: TestEnv, body: unknown) {
       config: loadConfig(env),
       logger: fakeLogger(),
       platform: testPlatform(env),
-      units: kit.units,
+      units,
       contracts: kit.contracts,
       createDb: () => ({ db, close: async () => {} }),
     }
   )
   return message
+}
+
+/**
+ * The kit's units with `tenant.purge` (an ungated job) handled by a probe that writes one activity
+ * row as the job's actor, so the row shows who the consumer made the job act as. A kit-kind probe
+ * keeps the type's owning unit (`jobDispatchOf`).
+ */
+function recordingAs(userId: string, type: string): CoreUnit[] {
+  const probe = {
+    id: 'actor-probe',
+    kind: 'kit',
+    jobHandlers: {
+      'tenant.purge': async (job: { payload: { tenantId: string } }, ctx: JobContext) => {
+        await recordActivityAs(
+          ctx.db,
+          { tenantId: job.payload.tenantId, userId, type, subjectType: 'X' },
+          ctx.actor
+        )
+      },
+    },
+  } as unknown as CoreUnit
+  return [...kit.units, probe]
 }
 
 async function queuedRun(env: TestEnv, tenantId: string, userId: string | null) {
@@ -138,16 +160,20 @@ describe('a recorder handed no actor', () => {
 describe('a job’s row', () => {
   it('is written as its unit standing in for the person an ungated job was stamped with', async () => {
     const { tenant, user } = await createTestTenantWithUser(db, 'owner')
-    const message = await consume(createTestEnv(), {
-      ...buildJobEnvelope({
-        type: 'activity.record',
-        payload: { tenantId: tenant.id, userId: user.id, type: 'x.by_person', subjectType: 'X' },
-      } as never),
-      actor: { kind: 'person', userId: user.id, via: 'session', tenantId: tenant.id },
-    })
+    const message = await consume(
+      createTestEnv(),
+      {
+        ...buildJobEnvelope({
+          type: 'tenant.purge',
+          payload: { tenantId: tenant.id, tenantSlug: tenant.slug },
+        }),
+        actor: { kind: 'person', userId: user.id, via: 'session', tenantId: tenant.id },
+      },
+      recordingAs(user.id, 'x.by_person')
+    )
     expect(message.ack).toHaveBeenCalled()
-    // `activity.record` is ungated: it runs as kit-core's system actor on the person's behalf, so
-    // the row keeps the person in `userId` and records the unit, never a person it no longer checks.
+    // `tenant.purge` is ungated: it runs as kit-core's system actor on the person's behalf, so the
+    // row keeps the person in `userId` and records the unit, never a person it no longer checks.
     const [row] = await activityOf(tenant.id, 'x.by_person')
     expect(row).toMatchObject({
       userId: user.id,
@@ -159,13 +185,17 @@ describe('a job’s row', () => {
 
   it('is written as the unit a system job was stamped with, not the person it names', async () => {
     const { tenant, user } = await createTestTenantWithUser(db, 'owner')
-    await consume(createTestEnv(), {
-      ...buildJobEnvelope({
-        type: 'activity.record',
-        payload: { tenantId: tenant.id, userId: user.id, type: 'x.by_unit', subjectType: 'X' },
-      } as never),
-      actor: { kind: 'system', unit: KIT_UNIT_IDS.ai },
-    })
+    await consume(
+      createTestEnv(),
+      {
+        ...buildJobEnvelope({
+          type: 'tenant.purge',
+          payload: { tenantId: tenant.id, tenantSlug: tenant.slug },
+        }),
+        actor: { kind: 'system', unit: KIT_UNIT_IDS.ai },
+      },
+      recordingAs(user.id, 'x.by_unit')
+    )
     const [row] = await activityOf(tenant.id, 'x.by_unit')
     expect(row).toMatchObject({
       userId: user.id,

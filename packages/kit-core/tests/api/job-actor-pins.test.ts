@@ -79,14 +79,7 @@ const JOB_CONTEXT_KEYS = [
 
 /** A valid payload for each kit job type, naming `tenantId` wherever the type carries one. */
 const PAYLOADS: Record<CoreJobType, (tenantId: string) => unknown> = {
-  'email.send': tenantId => ({
-    to: 'pin@example.test',
-    subject: 'Pin',
-    html: '<p>pin</p>',
-    tenantId,
-    reason: 'invitation',
-  }),
-  'activity.record': tenantId => ({ tenantId, type: 'pin.happened', subjectType: 'Pin' }),
+  'email.send': tenantId => ({ emailId: crypto.randomUUID(), tenantId }),
   'document.index': tenantId => ({ tenantId, documentId: crypto.randomUUID() }),
   'document.convert': tenantId => ({ tenantId, documentId: crypto.randomUUID() }),
   'document.reembed': tenantId => ({ tenantId, model: '@cf/baai/bge-m3' }),
@@ -179,7 +172,7 @@ describe('work whose enqueuer still has access', () => {
     expect(queued).toHaveLength(1)
     expect(queued[0]?.body).toMatchObject({
       type: 'email.send',
-      payload: { to: email, tenantId: tenant.id, reason: 'invitation' },
+      payload: { emailId: expect.any(String), tenantId: tenant.id },
     })
 
     const logger = fakeLogger()

@@ -99,8 +99,8 @@ describe('the fake request context', () => {
     const env = createTestEnv()
     const ctx = makeRequestCtx({ ...base, db, env })
     await ctx.enqueue({
-      type: 'activity.record',
-      payload: { tenantId: TENANT, type: 'note.created', subjectType: 'ExampleNote' },
+      type: 'tenant.purge',
+      payload: { tenantId: TENANT, tenantSlug: 'gone' },
     })
     expect(stubs(env).queue.messages).toHaveLength(1)
   })

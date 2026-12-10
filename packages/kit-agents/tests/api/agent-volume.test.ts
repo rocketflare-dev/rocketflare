@@ -555,8 +555,10 @@ describe('ctx.map / ctx.scope', () => {
       )
     )
     const other = await createTestTenantWithUser(db, 'member')
-    const outcome = await execute(env, await enqueueAndClaim(env, other.tenant.id, other.user.id))
-    expect(outcome).toMatchObject({ status: 'failed', error: 'item 1 is broken' })
+    const failing = await enqueueAndClaim(env, other.tenant.id, other.user.id)
+    const outcome = await execute(env, failing)
+    expect(outcome).toEqual({ runId: failing.runId, status: 'failed', errorCode: 'agent_failed' })
+    expect((await getRun(db, other.tenant.id, failing.runId))?.error).toBe('item 1 is broken')
     // Item 0 was in flight and finished; nothing after the failure was started.
     expect(started.sort()).toEqual([0, 1])
   })
@@ -695,7 +697,10 @@ describe('usage per run and budgets', () => {
     const params = await enqueueAndClaim(env, tenant.id, user.id)
     const outcome = await execute(env, params)
     expect(outcome.status).toBe('failed')
-    expect(outcome.error).toMatch(/token budget \(100 of 100 tokens\)/)
+    expect(outcome.errorCode).toBe('agent_budget_exceeded')
+    expect((await getRun(db, tenant.id, params.runId))?.error).toMatch(
+      /token budget \(100 of 100 tokens\)/
+    )
     // 50 + 50 = 100 spent: the third call is refused BEFORE it reaches the provider.
     expect(client.calls).toHaveLength(2)
     const events = await listEvents(db, tenant.id, params.runId)

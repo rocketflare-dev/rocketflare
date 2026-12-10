@@ -32,7 +32,7 @@ export function UserMenu() {
   return (
     <details ref={ref} className="dropdown dropdown-end">
       <summary
-        className="btn btn-ghost btn-sm btn-circle avatar list-none"
+        className="btn btn-ghost btn-sm btn-circle avatar list-none pointer-coarse:min-h-11 pointer-coarse:min-w-11"
         aria-label="Your account"
       >
         {user.avatarUrl ? (
@@ -63,7 +63,7 @@ export function UserMenu() {
               <Link
                 to="/profile"
                 onClick={close}
-                className="nav-item flex items-center gap-2 px-2.5 py-1.5 text-sm"
+                className="nav-item flex items-center gap-2 px-2.5 py-1.5 text-sm pointer-coarse:min-h-11"
               >
                 <UserCircleIcon className="w-4 h-4" /> Profile
               </Link>
@@ -72,7 +72,7 @@ export function UserMenu() {
               <Link
                 to="/notifications"
                 onClick={close}
-                className="nav-item flex items-center gap-2 px-2.5 py-1.5 text-sm"
+                className="nav-item flex items-center gap-2 px-2.5 py-1.5 text-sm pointer-coarse:min-h-11"
               >
                 <BellIcon className="w-4 h-4" /> Notifications
               </Link>
@@ -82,7 +82,7 @@ export function UserMenu() {
                 <Link
                   to={link.to}
                   onClick={close}
-                  className="nav-item flex items-center gap-2 px-2.5 py-1.5 text-sm"
+                  className="nav-item flex items-center gap-2 px-2.5 py-1.5 text-sm pointer-coarse:min-h-11"
                 >
                   <link.icon className="w-4 h-4" /> {link.label}
                 </Link>
@@ -95,7 +95,7 @@ export function UserMenu() {
             <Link
               to="/settings"
               onClick={close}
-              className="nav-item flex items-center gap-2 px-2.5 py-1.5 text-sm"
+              className="nav-item flex items-center gap-2 px-2.5 py-1.5 text-sm pointer-coarse:min-h-11"
             >
               <Cog6ToothIcon className="w-4 h-4" /> Settings
             </Link>
@@ -106,7 +106,7 @@ export function UserMenu() {
             <Link
               to="/admin"
               onClick={close}
-              className="nav-item flex items-center gap-2 px-2.5 py-1.5 text-sm"
+              className="nav-item flex items-center gap-2 px-2.5 py-1.5 text-sm pointer-coarse:min-h-11"
             >
               <ShieldCheckIcon className="w-4 h-4" /> Admin
             </Link>
@@ -116,7 +116,7 @@ export function UserMenu() {
         <li>
           <button
             type="button"
-            className="nav-item flex w-full items-center gap-2 px-2.5 py-1.5 text-sm"
+            className="nav-item flex w-full items-center gap-2 px-2.5 py-1.5 text-sm pointer-coarse:min-h-11"
             onClick={() => logout()}
           >
             <ArrowRightStartOnRectangleIcon className="w-4 h-4" /> Sign out

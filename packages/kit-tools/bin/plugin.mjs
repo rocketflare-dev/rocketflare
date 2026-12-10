@@ -65,6 +65,7 @@ import {
   governanceProblems,
   hasBarrelLine,
   isVendored,
+  jobPayloadProblems,
   jsonKeyLine,
   kitRangeAdmits,
   kitRangeOf,
@@ -126,6 +127,7 @@ import { shapeExceptionsOf, shapeProblems } from '../src/plugins/plugin-shape.mj
 import { mountClaims } from '../src/plugins/plugin-sort.mjs'
 import { readAllowedSecretNames } from '../src/provision/app-secrets.mjs'
 import {
+  checkoutRemote,
   dirtyTree,
   ensureMirror,
   makeGit,
@@ -498,7 +500,8 @@ function openSource(spec, args) {
   }
   // A local repository is mirrored by its absolute path: the mirror's `origin` is resolved from
   // inside the mirror, where a relative path would name something else.
-  const repo = existsSync(target) ? path.resolve(target) : target
+  const local = existsSync(target)
+  const repo = local ? path.resolve(target) : target
   const m = ensureMirror(repo, pluginMirrorDir(repo), {
     fetch: args.fetch,
     cwd: REPO_ROOT,
@@ -513,8 +516,11 @@ function openSource(spec, args) {
   if (!m.resolves(at)) stop(1, `error: '${at}' is not in ${target}`)
   return {
     kind: 'git',
-    origin: target,
-    remote: target,
+    // The add reads the release through this same mirror, so it names the repository as cloned.
+    origin: repo,
+    // What `.rocketflare.json` records when the manifest names no `repo`: for a local checkout its
+    // `origin`, else the absolute path the mirror was cloned from, never the path as typed.
+    remote: local ? checkoutRemote(target) : target,
     subdir,
     ref: at,
     commit: m.commitOf(at),
@@ -1060,6 +1066,11 @@ function cmdCheck(args, host) {
     // **The trifecta and `maxAutonomy`**, over the same values — and the trifecta over the static
     // read too, for a builder that queries before it builds: warnings in this release.
     for (const p of governanceProblems(report, egressDeclarations)) {
+      add(p.severity, p.id, { file: p.file, problem: p.problem, fix: p.fix })
+    }
+    // **Job payloads carry ids** (#389), read from the same run's values: a plugin job whose
+    // payload could hold content is a warning in this release. Without the values it is not checked (the note above).
+    for (const p of jobPayloadProblems(report, anchors)) {
       add(p.severity, p.id, { file: p.file, problem: p.problem, fix: p.fix })
     }
   }

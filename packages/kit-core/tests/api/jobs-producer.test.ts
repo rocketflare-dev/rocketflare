@@ -1,7 +1,8 @@
 /**
  * `JOBS_QUEUE` producer: `enqueueJob` stamps the envelope and the platform's producer validates it;
  * the invitation routes
- * (create / bulk / resend) enqueue `email.send` instead of sending inline; the magic-link request
+ * (create / bulk / resend) write an `email_outbox` row and enqueue `email.send` with its id instead
+ * of sending inline; the magic-link request
  * stays inline (a person is waiting) and enqueues nothing. Assertions run against the
  * `RecordingQueue` behind `stubs(env).queue`.
  */
@@ -22,7 +23,7 @@ import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { jobEnvelopeSchema } from '@rocketflare/shared/jobs'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
-import { teamInvitations } from '@/db/schema'
+import { emailOutbox, teamInvitations } from '@/db/schema'
 import {
   buildJobEnvelope,
   enqueueJob,
@@ -45,7 +46,16 @@ async function tenantWithOwner() {
   }
 }
 
-type EmailJob = { type: string; payload: Record<string, unknown> }
+type EmailJob = { type: string; payload: { emailId: string; tenantId?: string } }
+
+/** The outbox row an `email.send` names. */
+async function outboxRow(job: EmailJob | undefined) {
+  const [row] = await db
+    .select()
+    .from(emailOutbox)
+    .where(eq(emailOutbox.id, job?.payload.emailId ?? crypto.randomUUID()))
+  return row
+}
 
 describe('enqueueJob / enqueueJobs', () => {
   /** The app's producer over a test env, and the binding fake it sends to. */
@@ -58,8 +68,8 @@ describe('enqueueJob / enqueueJobs', () => {
     const { queue, recorded } = producer()
     const before = Date.now()
     const job = await enqueueJob(queue, {
-      type: 'activity.record',
-      payload: { tenantId: TENANT, type: 'thing.happened', subjectType: 'Thing' },
+      type: 'tenant.purge',
+      payload: { tenantId: TENANT, tenantSlug: 'gone' },
     })
     expect(job.id).toMatch(/^[0-9a-f-]{36}$/)
     expect(Date.parse(job.enqueuedAt)).toBeGreaterThanOrEqual(before - 1000)
@@ -74,7 +84,7 @@ describe('enqueueJob / enqueueJobs', () => {
     const { queue, recorded } = producer()
     await enqueueJob(
       queue,
-      { type: 'activity.record', payload: { tenantId: TENANT, type: 't', subjectType: 'T' } },
+      { type: 'tenant.purge', payload: { tenantId: TENANT, tenantSlug: 'gone' } },
       { delaySeconds: 30 }
     )
     expect(recorded.messages[0]?.options).toEqual({ delaySeconds: 30 })
@@ -82,8 +92,8 @@ describe('enqueueJob / enqueueJobs', () => {
     await expect(
       enqueueJob(queue, {
         type: 'email.send',
-        // @ts-expect-error — missing `to` on purpose
-        payload: { subject: 's', html: '<p>x</p>', reason: 'test' },
+        // @ts-expect-error — content, never an outbox id, on purpose
+        payload: { to: 'a@example.test', subject: 's', html: '<p>x</p>', reason: 'test' },
       })
     ).rejects.toThrow()
     expect(recorded.messages).toHaveLength(1)
@@ -97,13 +107,13 @@ describe('enqueueJob / enqueueJobs', () => {
   it('a missing binding is a clear configuration error, never a silent drop', async () => {
     await expect(
       enqueueJob(undefined, {
-        type: 'activity.record',
-        payload: { tenantId: TENANT, type: 't', subjectType: 'T' },
+        type: 'tenant.purge',
+        payload: { tenantId: TENANT, tenantSlug: 'gone' },
       })
     ).rejects.toBeInstanceOf(JobsQueueNotConfiguredError)
     await expect(
       enqueueJobs(null, [
-        { type: 'activity.record', payload: { tenantId: TENANT, type: 't', subjectType: 'T' } },
+        { type: 'tenant.purge', payload: { tenantId: TENANT, tenantSlug: 'gone' } },
       ])
     ).rejects.toThrow(/JOBS_QUEUE/)
   })
@@ -114,8 +124,8 @@ describe('enqueueJob / enqueueJobs', () => {
     const jobs = await enqueueJobs(
       queue,
       Array.from({ length: 150 }, (_, i) => ({
-        type: 'activity.record' as const,
-        payload: { tenantId: TENANT, type: 'thing.happened', subjectType: String(i) },
+        type: 'tenant.purge' as const,
+        payload: { tenantId: TENANT, tenantSlug: `gone-${i}` },
       }))
     )
     expect(jobs).toHaveLength(150)
@@ -139,7 +149,7 @@ describe('enqueueJob / enqueueJobs', () => {
 })
 
 describe('invitation routes enqueue email.send', () => {
-  it('POST /api/invitations → one email.send with the accept link, tenant and reason', async () => {
+  it('POST /api/invitations → one email.send naming an outbox row with the accept link, tenant and reason', async () => {
     const { tenant, cookie } = await tenantWithOwner()
     const env = createTestEnv()
     const email = newEmail()
@@ -154,10 +164,19 @@ describe('invitation routes enqueue email.send', () => {
     const job = jobEnvelopeSchema.parse(messages[0]?.body)
     expect(job.type).toBe('email.send')
     if (job.type !== 'email.send') throw new Error('unreachable')
-    expect(job.payload).toMatchObject({ to: email, tenantId: tenant.id, reason: 'invitation' })
-    expect(job.payload.subject).toContain(tenant.name)
-    expect(job.payload.link).toMatch(/\/invite\/[A-Za-z0-9_-]+$/)
-    expect(job.payload.html).toContain(job.payload.link ?? '')
+    // Ids only on the wire: the message is the row's.
+    expect(Object.keys(job.payload).sort()).toEqual(['emailId', 'tenantId'])
+    expect(job.payload.tenantId).toBe(tenant.id)
+    const row = await outboxRow(job)
+    expect(row).toMatchObject({
+      recipient: email,
+      tenantId: tenant.id,
+      reason: 'invitation',
+      status: 'pending',
+    })
+    expect(row?.subject).toContain(tenant.name)
+    expect(row?.link).toMatch(/\/invite\/[A-Za-z0-9_-]+$/)
+    expect(row?.html).toContain(row?.link ?? '')
   })
 
   it('a 409 (already invited) enqueues nothing', async () => {
@@ -190,7 +209,8 @@ describe('invitation routes enqueue email.send', () => {
     expect(body.results.map(r => r.status)).toEqual(['invited', 'invited', 'skipped'])
     const jobs = stubs(env).queue.messages.map(m => m.body as EmailJob)
     expect(jobs.map(j => j.type)).toEqual(['email.send', 'email.send'])
-    expect(jobs.map(j => j.payload.to).sort()).toEqual([a, b].sort())
+    const rows = await Promise.all(jobs.map(outboxRow))
+    expect(rows.map(r => r?.recipient).sort()).toEqual([a, b].sort())
   })
 
   it('POST /api/invitations/:id/resend → another email.send with a NEW link', async () => {
@@ -202,7 +222,8 @@ describe('invitation routes enqueue email.send', () => {
       { env, json: { email: newEmail() } }
     )
     const { id } = await json<{ id: string }>(created)
-    const first = (stubs(env).queue.messages[0]?.body as EmailJob | undefined)?.payload.link
+    const first = (await outboxRow(stubs(env).queue.messages[0]?.body as EmailJob | undefined))
+      ?.link
     expect(first).toBeDefined()
     await db
       .update(teamInvitations)
@@ -217,7 +238,7 @@ describe('invitation routes enqueue email.send', () => {
     const jobs = stubs(env).queue.messages.map(m => m.body as EmailJob)
     expect(jobs).toHaveLength(2)
     expect(jobs[1]?.type).toBe('email.send')
-    expect(jobs[1]?.payload.link).not.toBe(first)
+    expect((await outboxRow(jobs[1]))?.link).not.toBe(first)
   })
 })
 

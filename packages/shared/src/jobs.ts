@@ -15,8 +15,6 @@ import type { JobEnvelopeFrom, JobInputFrom } from '@rocketflare/kit-contracts/r
 import { type CONTRACT_UNITS, contracts } from './units'
 
 export {
-  type ActivityRecordPayload,
-  activityRecordPayloadSchema,
   type ChatCompactPayload,
   CORE_JOB_VARIANTS,
   type CoreJobType,
@@ -29,9 +27,9 @@ export {
   documentConvertPayloadSchema,
   documentIndexPayloadSchema,
   documentReembedPayloadSchema,
-  type EmailSendPayload,
+  type EmailOutboxPayload,
   type EventDeliverPayload,
-  emailSendPayloadSchema,
+  emailOutboxPayloadSchema,
   eventDeliverPayloadSchema,
   type KnowledgeExtractPayload,
   knowledgeExtractPayloadSchema,
