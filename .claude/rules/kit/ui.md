@@ -249,7 +249,7 @@ kit-ui's `streams/internal/websocketStore.ts` (written by `streams/internal/webs
   route, so never close it from a link's `onClick`; code that sets `checked` itself dispatches
   `change`, or the menu button's label and `aria-expanded` go stale. Below `lg` the drawer opens
   under the top bar and the bar draws the brand (`brandBesideHeaderStart` says when it gives way
-  to `headerStart`); never patch the drawer's markup with CSS in the app
+  to `headerStart`, and the drawer shows it where the bar does not); never patch the drawer's markup with CSS in the app
 - **A control on a phone takes a 44 px target**: `pointer-coarse:min-h-11` (with
   `pointer-coarse:min-w-11` for an icon button), or `kit.css`'s `.touch-target` where the control
   must keep its drawn size (a badge, a link in small text). The top bar fits a 360 px row: a

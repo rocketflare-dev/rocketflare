@@ -1592,7 +1592,9 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   opens a level navigates with router state that keeps it open. Below `lg` the top bar draws the
   brand (`LogoMark` and the name, a link home) and `SideNav` drops its own brand row; while
   `headerStart` renders something the brand shows beside it as `brandBesideHeaderStart` says:
-  `from-sm` (the default, so on a phone the row is the switcher's), `always` or `never`. On a
+  `from-sm` (the default, so on a phone the row is the switcher's), `always` or `never`. Where the
+  top bar's brand gives way, the drawer shows its brand row again (`kit.css`), so the brand is
+  never in neither place. On a
   coarse pointer every header control, the user menu's rows, `ConfirmModal`'s buttons and the
   breadcrumb links take a 44 px target (`pointer-coarse:min-h-11`, or `kit.css`'s `.touch-target`,
   which grows the hit area and leaves the look), the environment badge is its icon alone below

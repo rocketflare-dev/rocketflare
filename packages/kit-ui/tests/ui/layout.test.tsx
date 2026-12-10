@@ -3,6 +3,9 @@
  * of route closes it, the `#drawer-toggle` checkbox stays the state an app or plugin may drive,
  * and the top bar carries the brand, yielding to `headerStart` as `brandBesideHeaderStart` says.
  */
+
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
 import {
   makeSession,
   renderWithProviders,
@@ -129,11 +132,67 @@ describe('the brand in the top bar', () => {
     expect(never.className).not.toMatch(/max-sm:/)
   })
 
+  it('keeps a 44px touch target when it shrinks to the mark', () => {
+    renderShell({ headerStart: <span>Switcher</span> })
+    const brand = topBar().getByRole('link', { name: 'Fixture Brand' })
+    expect(brand).toHaveClass('pointer-coarse:min-h-11', 'pointer-coarse:min-w-11')
+  })
+
   it('leaves the headerStart wrapper empty when its content renders nothing, so the brand stays', () => {
     const Nothing = () => null
     renderShell({ headerStart: <Nothing /> })
     const wrapper = screen.getByRole('banner').querySelector('.app-header-start')
     expect(wrapper).toBeEmptyDOMElement()
     expect(wrapper).toHaveClass('empty:hidden')
+  })
+})
+
+const KIT_CSS = readFileSync(path.resolve(__dirname, '../../src/styles/kit.css'), 'utf8')
+
+/** Each rule `kit.css` gives the drawer's brand row back with: its media query and selector. */
+function drawerBrandRules() {
+  const rules: { media: string; selector: string }[] = []
+  for (const block of KIT_CSS.matchAll(/@media \(([^)]+)\) \{([^}]*\.app-nav-brand[^}]*)\}/g)) {
+    const [, media = '', body = ''] = block
+    rules.push({ media, selector: body.slice(0, body.indexOf('{')).trim() })
+  }
+  return rules
+}
+
+/** The media queries under which the rendered drawer shows its brand row. */
+function drawerBrandShowsBelow() {
+  const row = screen.getByRole('complementary').querySelector('.app-nav-brand')
+  return drawerBrandRules()
+    .filter(rule => row?.matches(rule.selector))
+    .map(rule => rule.media)
+}
+
+describe('the brand in the drawer', () => {
+  it('is the side nav brand row, hidden below lg unless kit.css gives it back', () => {
+    renderShell()
+    const row = screen.getByRole('complementary').querySelector('.app-nav-brand')
+    expect(row).toHaveClass('hidden', 'lg:flex')
+    expect(drawerBrandRules()).toHaveLength(2)
+  })
+
+  it('shows below sm where the top bar brand yields to headerStart by default', () => {
+    renderShell({ headerStart: <span>Switcher</span> })
+    expect(drawerBrandShowsBelow()).toEqual(['width < 40rem'])
+  })
+
+  it('shows below lg where the top bar brand never shows beside headerStart', () => {
+    renderShell({ headerStart: <span>Switcher</span>, brandBesideHeaderStart: 'never' })
+    expect(drawerBrandShowsBelow()).toEqual(['width < 64rem'])
+  })
+
+  it('stays hidden while the top bar shows the brand beside headerStart', () => {
+    renderShell({ headerStart: <span>Switcher</span>, brandBesideHeaderStart: 'always' })
+    expect(drawerBrandShowsBelow()).toEqual([])
+  })
+
+  it('stays hidden when headerStart renders nothing, whatever the mode', () => {
+    const Nothing = () => null
+    renderShell({ headerStart: <Nothing />, brandBesideHeaderStart: 'never' })
+    expect(drawerBrandShowsBelow()).toEqual([])
   })
 })

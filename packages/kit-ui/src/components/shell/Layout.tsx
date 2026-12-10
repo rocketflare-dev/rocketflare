@@ -26,7 +26,7 @@ export interface LayoutProps {
   /**
    * Below `lg` the top bar draws the brand (the logo and the name, a link home). While
    * `headerStart` renders something, the brand shows beside it `always`, `from-sm` (the default:
-   * on a phone the row is `headerStart`'s), or `never`.
+   * on a phone the row is `headerStart`'s), or `never`. Where it gives way, the drawer shows it.
    */
   brandBesideHeaderStart?: BrandBesideHeaderStart
   /**
@@ -66,7 +66,7 @@ function TopBarBrand({ beside }: { beside: BrandBesideHeaderStart }) {
       to="/"
       aria-label={name}
       data-top-bar-brand={beside}
-      className={`flex lg:hidden min-w-8 shrink-[999] items-center gap-2.5 px-1 rounded-[var(--radius-control)] pointer-coarse:min-h-11 ${BRAND_YIELDS[beside]}`}
+      className={`flex lg:hidden min-w-8 shrink-[999] items-center gap-2.5 px-1 rounded-[var(--radius-control)] pointer-coarse:min-h-11 pointer-coarse:min-w-11 ${BRAND_YIELDS[beside]}`}
     >
       <LogoMark />
       <span className="truncate text-[15px] font-semibold tracking-tight">{name}</span>
@@ -106,7 +106,10 @@ export default function Layout({
   const MenuIcon = open ? XMarkIcon : Bars3Icon
 
   return (
-    <div className={`drawer lg:drawer-open app-canvas app-drawer ${height}`}>
+    <div
+      className={`drawer lg:drawer-open app-canvas app-drawer ${height}`}
+      data-brand-beside={brandBesideHeaderStart}
+    >
       {/* The state, not a control: the menu button drives it. */}
       <input
         id={DRAWER_TOGGLE_ID}

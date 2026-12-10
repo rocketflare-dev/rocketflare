@@ -54,6 +54,7 @@ function Face({ person, size = 'md' }: { person: AvatarPerson; size?: keyof type
         src={person.avatarUrl}
         alt=""
         className={`${base} object-cover`}
+        referrerPolicy="no-referrer"
         onError={() => setBroken(true)}
       />
     )

@@ -151,7 +151,8 @@ the notifications page. `settings-path.ts`: `settingsTabPath(id)`.
   = the `center` plugin header items, `headerEnd` = the `end` plugin header items, then
   `NotificationsBell` and `UserMenu`, and `sidebarFooter`; its `workspace` prop gives a
   workspace-tier route the icon rail, no padding and the full height; below `lg` it draws the
-  brand in the top bar, yielding to `headerStart` as `brandBesideHeaderStart` says, and its
+  brand in the top bar, yielding to `headerStart` as `brandBesideHeaderStart` says (the drawer
+  shows it where the bar does not), and its
   drawer opens under the bar, closes on a change of route and is the `#drawer-toggle` checkbox,
   read and written by the private `useDrawer.ts`), `SideNav` (the assembly's
   `nav`, filtered by `filterNavConfig`; one item active, the closest match, `activeNavTarget`; a
