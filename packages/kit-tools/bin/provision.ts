@@ -17,7 +17,7 @@
  *   github <env>                    GitHub Environment + DATABASE_URL / CLOUDFLARE_* secrets (stdin)
  *   urls                            APP_URL + routes (custom host) or workers.dev per toml
  *   deploy <env>                    pnpm run deploy[:staging] locally, then /api/health and /api/ready
- *   secrets <env>                   OAUTH_ENCRYPTION_KEY (generated) + every optional secret in env;
+ *   secrets <env>                   OAUTH_ENCRYPTION_KEY, INTERNAL_DISPATCH_SECRET (generated) + every optional secret in env;
  *                                   under DATABASE_DRIVER=neon also DATABASE_URL (the POOLED Neon URI)
  *   all [--deploy staging|both] [--skip-email] [--rotate]   0 → 9 in order, stops at the first failure
  *
@@ -175,7 +175,7 @@ phases
   github <staging|production>        GitHub Environment + DATABASE_URL / CLOUDFLARE_* secrets
   urls                               APP_URL + routes (custom host) or workers.dev in both tomls
   deploy <staging|production>        pnpm run deploy[:staging], then /api/health and /api/ready
-  secrets <staging|production>       OAUTH_ENCRYPTION_KEY + every optional secret in env or .provision.env
+  secrets <staging|production>       OAUTH_ENCRYPTION_KEY, INTERNAL_DISPATCH_SECRET + every optional secret in env or .provision.env
                                      (+ DATABASE_URL, the pooled Neon URI, under DATABASE_DRIVER=neon)
   all                                every phase in order; stops at the first failed Verify
 
@@ -190,7 +190,7 @@ flags
                                      DATABASE_URL Worker secret); postgres = Hyperdrive, any Postgres.
                                      Default: the toml's DATABASE_DRIVER (missing = postgres). On
                                      \`cloudflare <env>\` it rewrites BOTH tomls to the chosen driver
-  --rotate                           regenerate OAUTH_ENCRYPTION_KEY / Neon passwords / RESEND key
+  --rotate                           regenerate OAUTH_ENCRYPTION_KEY / INTERNAL_DISPATCH_SECRET / Neon passwords / RESEND key
   --region <neon region>             where the database lives — near your users: every uncached
                                      request waits on it (aws-us-east-1, aws-us-west-2, aws-eu-west-2
                                      London, aws-eu-central-1 Frankfurt, aws-ap-southeast-1, …)
@@ -1486,6 +1486,14 @@ async function secretsPhase(env: EnvName, flags: Flags): Promise<void> {
     await putWorkerSecret(env, 'OAUTH_ENCRYPTION_KEY', generateHexKey())
     set.push('OAUTH_ENCRYPTION_KEY')
   } else log('OAUTH_ENCRYPTION_KEY already set (pass --rotate to regenerate)')
+
+  // The relay's secret (#389): the queue consumer and the cron entry send it to the Worker's own
+  // `/__internal/dispatch`. Nothing is stored under it, so rotating it only fails the relays in
+  // flight at that moment, which retry.
+  if (!existing.includes('INTERNAL_DISPATCH_SECRET') || flags.rotate) {
+    await putWorkerSecret(env, 'INTERNAL_DISPATCH_SECRET', generateHexKey())
+    set.push('INTERNAL_DISPATCH_SECRET')
+  } else log('INTERNAL_DISPATCH_SECRET already set (pass --rotate to regenerate)')
 
   // A `neon` Worker's database connection IS a secret (the pooled Neon URI); a `postgres`
   // Worker reads the HYPERDRIVE binding and never holds DATABASE_URL.

@@ -69,7 +69,7 @@ const DEV_VARS = path.join(WEB_DIR, '.dev.vars')
 const DEV_VARS_EXAMPLE = path.join(WEB_DIR, '.dev.vars.example')
 const TOMLS = ['wrangler.toml', 'wrangler.staging.toml'].map(f => path.join(WEB_DIR, f))
 /** Keys `config.ts` validates with `optionalSecret(32)` — blank is "unset", short is a ConfigError. */
-const REQUIRED_SECRETS = ['OAUTH_ENCRYPTION_KEY']
+const REQUIRED_SECRETS = ['OAUTH_ENCRYPTION_KEY', 'INTERNAL_DISPATCH_SECRET']
 const SECRET_MIN_LENGTH = 32
 /** The one dev origin (UI, API, `/ws`): :3000 unless DEV_PORT is set (shell or .dev.vars). */
 const DEV_URL = `http://localhost:${devPort().port}`
