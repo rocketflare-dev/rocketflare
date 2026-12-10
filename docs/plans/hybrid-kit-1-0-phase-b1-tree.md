@@ -145,7 +145,7 @@ The multi-tenant server foundation every app runs: database, HTTP, identity, the
 | Folder | Modules | What belongs there |
 |---|---:|---|
 | `.` | 4 | the standard files: unit, config, schema, relations |
-| `activity/` | 1 | the organisation's activity log: the writer and its queued insert |
+| `activity/` | 1 | the organisation's activity log: the writer |
 | `activity/internal/` | 1 | kit-internal modules of `activity/` |
 | `activity/internal/tables/` | 1 | the kit-internal tables of `activity/`, one file each |
 | `admin/` | 1 | the global admin console, the one cross-tenant surface |
@@ -156,9 +156,9 @@ The multi-tenant server foundation every app runs: database, HTTP, identity, the
 | `crypto/internal/` | 3 | kit-internal modules of `crypto/` |
 | `db/` | 2 | the database client, tenant scoping, row-level security, the column helpers every table uses, the SQL supplements |
 | `db/internal/` | 5 | kit-internal modules of `db/` |
-| `email/` | 3 | outbound transactional email, the inbound email dispatcher, recipient addresses |
+| `email/` | 3 | outbound transactional email and its outbox, the inbound email dispatcher, recipient addresses |
 | `email/internal/` | 4 | kit-internal modules of `email/` |
-| `email/internal/tables/` | 1 | the kit-internal tables of `email/`, one file each |
+| `email/tables/` | 1 | the tables of `email/`, one file each |
 | `events/` | 1 | plugin events: the registry, emit, subscribers and delivery |
 | `events/internal/` | 4 | kit-internal modules of `events/` |
 | `events/internal/tables/` | 1 | the kit-internal tables of `events/`, one file each |
@@ -234,9 +234,9 @@ The multi-tenant server foundation every app runs: database, HTTP, identity, the
 | `email/internal/inbound.ts` | `apps/web/src/api/email.ts` | kit-internal | `@rocketflare/kit-core/email/internal/inbound` |
 | `email/internal/layout.ts` | (added) | kit-internal | `@rocketflare/kit-core/email/internal/layout` |
 | `email/internal/outbox.ts` | (added) | kit-internal | `@rocketflare/kit-core/email/internal/outbox` |
-| `email/internal/tables/email-outbox.ts` | (added) | private |  |
 | `email/mailbox.ts` | `apps/web/src/api/utils/core/mailbox.ts` | private |  |
 | `email/outbound.ts` | `apps/web/src/api/services/email.ts` | private |  |
+| `email/tables/email-outbox.ts` | (added) | private |  |
 | `events/event-deliver.ts` | `apps/web/src/api/queues/handlers/event-deliver.ts` | private |  |
 | `events/internal/emit.ts` | `apps/web/src/api/services/events/emit.ts` | kit-internal | `@rocketflare/kit-core/events/internal/emit` |
 | `events/internal/registry.ts` | `apps/web/src/api/services/events/registry.ts` | kit-internal | `@rocketflare/kit-core/events/internal/registry` |
@@ -439,7 +439,7 @@ Added after the move (no 0.x path):
 - `identity/email-domains.ts`: the `ALLOWED_EMAIL_DOMAINS` fence, a leaf so invitations and admission both import it without a cycle; published through `identity/admission`.
 - `email/internal/layout.ts`: the kit's email shell and button, out of `email/outbound.ts`, kit-internal: kit-sdk's `email` publishes them so a unit's own emails match the kit's.
 - `email/internal/outbox.ts`: the email outbox (#389): an email is a row and `email.send` carries its id, kit-internal: kit-sdk's `email` publishes `queueEmail` over it.
-- `email/internal/tables/email-outbox.ts`: the `email_outbox` table (#389), kit-internal: the queued email whose content is cleared once it is sent.
+- `email/tables/email-outbox.ts`: the `email_outbox` table (#389), kit-internal: the queued email whose content is cleared once it is sent.
 
 ## kit-ai
 
@@ -1183,7 +1183,7 @@ The tooling a copy keeps: one command per pnpm script (`bin/`, beside `src/`) an
 | `deploy/` | 2 | the deploy bundle the deploy workflow packs, attaches and fetches |
 | `design/` | 14 | the UI and brand tools: the design lint, contrast, the design documents and their renderer, a brand being tried, the page identity, the UI build report |
 | `design/internal/` | 2 | kit-internal modules of `design/` |
-| `dev/` | 7 | local development: the tunnel and cloudflared, the agent replay and the tool egress report the app’s entries call |
+| `dev/` | 7 | local development: the tunnel and cloudflared, the agent replay and the tool egress report the app’s entries call, the ids-only check over job payloads |
 | `gate/` | 18 | the gate and the test run: its steps, what a change reaches, Biome, the test database per checkout |
 | `gate/internal/` | 2 | kit-internal modules of `gate/` |
 | `guard/` | 2 | the edit guard the agent hooks run: its tiers (generated, package, open, steer), rules and the seam advice the package note gives |

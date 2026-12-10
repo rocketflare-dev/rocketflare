@@ -15,8 +15,8 @@ import type { JobOf } from '@rocketflare/kit-contracts/registry/jobs'
 import { and, eq } from 'drizzle-orm'
 import type { JobContext } from '../jobs/internal/consumer'
 import { CLEARED_CONTENT, outboxRowWhere } from './internal/outbox'
-import { emailOutbox } from './internal/tables/email-outbox'
 import { sendEmail } from './outbound'
+import { emailOutbox } from './tables/email-outbox'
 
 export async function handleEmailSend(job: JobOf<'email.send'>, ctx: JobContext): Promise<void> {
   const ref = { emailId: job.payload.emailId, tenantId: job.payload.tenantId ?? null }

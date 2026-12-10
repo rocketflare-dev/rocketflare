@@ -19,9 +19,9 @@
  *   finds no row and is acknowledged.
  */
 import { index, pgEnum, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
-import { timestamps } from '../../../db/internal/columns'
-import { tenantIsolation } from '../../../db/internal/rls'
-import { tenants } from '../../../org/tables/tenants'
+import { timestamps } from '../../db/internal/columns'
+import { tenantIsolation } from '../../db/internal/rls'
+import { tenants } from '../../org/tables/tenants'
 
 export const emailOutboxStatusEnum = pgEnum('email_outbox_status', [
   'pending',

@@ -80,9 +80,19 @@ interface Before {
 
 /**
  * Names the barrel gained after the split, on purpose: kit-agents' SQL supplements, which the
- * migrator reads from the composed schema.
+ * migrator reads from the composed schema, and kit-core's email outbox (#389).
  */
-const ADDED_SINCE = new Set(['AGENTS_SQL_SUPPLEMENTS const', 'AI_USAGE_AGENT_RUN_FK const'])
+const ADDED_SINCE = new Set([
+  'AGENTS_SQL_SUPPLEMENTS const',
+  'AI_USAGE_AGENT_RUN_FK const',
+  'emailOutbox const',
+  'EmailOutboxRow type',
+  'emailOutboxStatusEnum const',
+  'NewEmailOutboxRow type',
+])
+
+/** Tables the barrel gained after the split, by their export name: kit-core's email outbox. */
+const TABLES_ADDED_SINCE = new Set(['emailOutbox'])
 
 const before: Before = JSON.parse(
   readFileSync(path.join(import.meta.dirname, 'fixtures/schema-barrel-before.json'), 'utf8')
@@ -109,7 +119,7 @@ function relationsNow(): Before['relations'] {
   const out: Before['relations'] = {}
   for (const key of Object.keys(tables).sort()) {
     const table = tables[key]
-    if (!table || addedNames.has(key)) continue
+    if (!table || addedNames.has(key) || TABLES_ADDED_SINCE.has(key)) continue
     const relations: Record<string, unknown> = {}
     for (const name of Object.keys(table.relations).sort()) {
       const r = table.relations[name] as Relation & {

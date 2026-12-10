@@ -37,7 +37,7 @@ export {
   emailOutbox,
   emailOutboxStatusEnum,
   type NewEmailOutboxRow,
-} from './email/internal/tables/email-outbox'
+} from './email/tables/email-outbox'
 export { type PluginEventRow, pluginEvents } from './events/internal/tables/plugin-events'
 export {
   type FeatureFlagRow,

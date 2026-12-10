@@ -170,13 +170,14 @@ export const LAYOUT = Object.freeze({
       'The multi-tenant server foundation every app runs: database, HTTP, identity, the organisation, permissions, jobs and cron, events, email, files, observability, the platform interface.',
     folders: {
       '': 'the standard files: unit, config, schema, relations',
-      activity: "the organisation's activity log: the writer and its queued insert",
+      activity: "the organisation's activity log: the writer",
       admin: 'the global admin console, the one cross-tenant surface',
       config:
         'the config builder every package declares its slice with, the config type registry, the var readers',
       crypto: 'ids, random tokens, one-way hashes and the canonical JSON they hash',
       db: 'the database client, tenant scoping, row-level security, the column helpers every table uses, the SQL supplements',
-      email: 'outbound transactional email, the inbound email dispatcher, recipient addresses',
+      email:
+        'outbound transactional email and its outbox, the inbound email dispatcher, recipient addresses',
       events: 'plugin events: the registry, emit, subscribers and delivery',
       features:
         'feature flags: the one check a gate makes, where a flag comes from, the stored half',
@@ -445,7 +446,7 @@ export const LAYOUT = Object.freeze({
         "the kit's email shell and button, out of `email/outbound.ts`, kit-internal: kit-sdk's `email` publishes them so a unit's own emails match the kit's",
       'email/internal/outbox.ts':
         "the email outbox (#389): an email is a row and `email.send` carries its id, kit-internal: kit-sdk's `email` publishes `queueEmail` over it",
-      'email/internal/tables/email-outbox.ts':
+      'email/tables/email-outbox.ts':
         'the `email_outbox` table (#389), kit-internal: the queued email whose content is cleared once it is sent',
     },
     crossed: {
@@ -1015,7 +1016,7 @@ export const LAYOUT = Object.freeze({
       provision:
         'creating what a deployment needs: Cloudflare resources and DNS, Neon, Resend, R2 uploads, tokens and secrets, the toml patches',
       seed: 'the seed library the app’s `apps/web/scripts/seed.ts` hands its database and units to: demo data, features, run events',
-      dev: 'local development: the tunnel and cloudflared, the agent replay and the tool egress report the app’s entries call',
+      dev: 'local development: the tunnel and cloudflared, the agent replay and the tool egress report the app’s entries call, the ids-only check over job payloads',
     },
     rules: [
       ...libRules(

@@ -9,9 +9,9 @@
  * type and the schema built for the same units are one computation.
  *
  * Payloads carry ids, never content: a queue message is stored by the platform outside the
- * database's region, so the content stays in a row and the message names it. The kit's guard
- * (`@rocketflare/kit-tools`' `ids-only` check, run by the gate and `pnpm plugin check`) walks every
- * unit's payload schemas and refuses free text.
+ * database's region, so the content stays in a row and the message names it. The gate and
+ * `pnpm plugin check` walk every unit's payload schemas and refuse free text
+ * (`@rocketflare/kit-tools/dev/job-payloads`).
  *
  * Versioning: the `type` string IS the version seam. A breaking payload change ships as a new type
  * (`email.send.v2`) with its own handler while the old one keeps draining in-flight messages; the

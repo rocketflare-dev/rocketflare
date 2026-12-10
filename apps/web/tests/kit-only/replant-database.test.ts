@@ -53,6 +53,25 @@ const OTHER_PLUGINS = ['.rocketflare.json', '.rocketflare.local.json']
   )
   .some(surface => surface.kind === 'plugin' && surface.id !== 'example-feature')
 const MIGRATIONS = path.join(WEB, 'migrations')
+
+/** 1.x's own migrations: everything after 0.x's last (0046). */
+const KIT_MIGRATION_FILES = fs
+  .readdirSync(MIGRATIONS)
+  .filter(f => /^\d{4}_.*\.sql$/.test(f) && Number(f.slice(0, 4)) >= 47)
+
+/**
+ * The tables 1.x's migrations create (the email outbox, #389): a 0.x database has none of them,
+ * so a replant creates each with its policy, and a rollback to 0.x tooling leaves it in place.
+ */
+const TABLES_SINCE_0X = KIT_MIGRATION_FILES.flatMap(f =>
+  [...fs.readFileSync(path.join(MIGRATIONS, f), 'utf8').matchAll(/CREATE TABLE "(\w+)"/g)].map(
+    m => m[1] as string
+  )
+)
+
+/** A statement about one of {@link TABLES_SINCE_0X}. */
+const onNewTable = (text: string) =>
+  TABLES_SINCE_0X.some(t => text.includes(`"${t}"`) || new RegExp(`\\b${t}\\b`).test(text))
 const SCHEMA = path.join(WEB, 'src/db/schema/index.ts')
 /** The last migration every 0.51.x copy has; 0.51.0's folder is this one's up to it. */
 const LAST_0_51 = '0045_moaning_doctor_doom'
@@ -422,19 +441,23 @@ describe.skipIf(OTHER_PLUGINS)("drizzle-kit over a replanted app's migrations", 
   it('without the carry: one ALTER POLICY … TO per policy, never a drop and create', () => {
     const sql = generate(copyFolder('fixture_desk_app'))
     const statements = splitStatements(sql).map(s => s.text)
-    const policies = statements.filter(s => /POLICY/.test(s))
+    const policies = statements.filter(s => /POLICY/.test(s) && !onNewTable(s))
     expect(policies.length).toBeGreaterThan(40)
     expect(
       policies.every(s => s.startsWith('ALTER POLICY') && s.includes('TO rocketflare_app'))
     ).toBe(true)
-    expect(statements.some(s => /^(DROP|CREATE) POLICY/.test(s))).toBe(false)
+    expect(statements.some(s => /^(DROP|CREATE) POLICY/.test(s) && !onNewTable(s))).toBe(false)
   })
 
   it('after the carry: no policy statement; the one drop is the supplement’s, and then all is additive', () => {
     const dir = copyFolder('fixture_desk_app')
     carryMigrations(dir, 'fixture_desk_app')
     const sql = generate(dir)
-    expect(sql).not.toMatch(/POLICY/)
+    // The only policies are those of the tables 1.x creates, created with them.
+    const policies = splitStatements(sql)
+      .map(s => s.text)
+      .filter(s => /POLICY/.test(s))
+    expect(policies.every(s => s.startsWith('CREATE POLICY') && onNewTable(s))).toBe(true)
     expect(destructiveStatements(sql).map(f => f.text)).toEqual([
       'ALTER TABLE "ai_usage" DROP CONSTRAINT "ai_usage_agent_run_id_agent_runs_id_fk"',
     ])
@@ -442,12 +465,9 @@ describe.skipIf(OTHER_PLUGINS)("drizzle-kit over a replanted app's migrations", 
     expect(removed).toHaveLength(1)
     expect(destructiveStatements(text)).toEqual([])
     // What is left is 1.0's own migrations after 0.x's last (0046), statement for statement.
-    const kit = fs
-      .readdirSync(MIGRATIONS)
-      .filter(f => /^\d{4}_.*\.sql$/.test(f) && Number(f.slice(0, 4)) >= 47)
-      .flatMap(f =>
-        splitStatements(fs.readFileSync(path.join(MIGRATIONS, f), 'utf8')).map(s => s.text)
-      )
+    const kit = KIT_MIGRATION_FILES.flatMap(f =>
+      splitStatements(fs.readFileSync(path.join(MIGRATIONS, f), 'utf8')).map(s => s.text)
+    )
     expect(kit.length).toBeGreaterThan(0)
     expect(
       splitStatements(text)
@@ -488,7 +508,12 @@ function replantedFolder(target = role): string {
   fs.writeFileSync(path.join(dir, 'meta/_journal.json'), JSON.stringify(journal))
   for (const { tag } of journal.entries) {
     if (!fs.existsSync(path.join(dir, `${tag}.sql`))) {
-      fs.copyFileSync(path.join(MIGRATIONS, `${tag}.sql`), path.join(dir, `${tag}.sql`))
+      // 1.x's own, under the app's role: what the app's own `drizzle-kit generate` writes.
+      const text = fs.readFileSync(path.join(MIGRATIONS, `${tag}.sql`), 'utf8')
+      fs.writeFileSync(
+        path.join(dir, `${tag}.sql`),
+        text.replaceAll('"rocketflare_app"', `"${target}"`)
+      )
     }
   }
   return dir
@@ -604,7 +629,10 @@ describe.skipIf(EPHEMERAL || OTHER_PLUGINS)(
         NEON_LOCAL_PROXY: neonRelay?.url,
       })
       expect(afterNeon).toEqual(after)
-      expect(diffParity(before, after, { roleMap: { [legacy]: role } }), 'after').toEqual([])
+      expect(
+        diffParity(before, after, { roleMap: { [legacy]: role } }).filter(l => !onNewTable(l)),
+        'after'
+      ).toEqual([])
       expect(diffParity(before, after).length).toBeGreaterThan(0)
       expect(before.tenants.activity_events).toEqual({
         '00000000-0000-4000-8000-00000000000a': 2,
@@ -629,7 +657,11 @@ describe.skipIf(EPHEMERAL || OTHER_PLUGINS)(
         env,
       })
       expect(await policyRoles(databases.copy)).toEqual([legacy])
-      expect(diffParity(before, await snapshotDatabase(urlOf(databases.copy), env))).toEqual([])
+      expect(
+        diffParity(before, await snapshotDatabase(urlOf(databases.copy), env)).filter(
+          l => !onNewTable(l)
+        )
+      ).toEqual([])
     })
 
     it("reads a table's implicit owner grants (a NULL ACL, as pg_restore leaves one) as granted", async () => {

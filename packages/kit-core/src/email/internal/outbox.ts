@@ -3,7 +3,7 @@
  * carries its id. The caller writes the row beside the change that caused it, in the same
  * transaction where it has one (`writeOutboxEmail(tx, …)`), and enqueues once that has committed
  * (`enqueueOutboxEmail`); `queueEmail` is both for a caller with no transaction. The handler
- * (`../email-send.ts`) reads the row, sends, and clears the content (`./tables/email-outbox.ts`).
+ * (`../email-send.ts`) reads the row, sends, and clears the content (`../tables/email-outbox.ts`).
  *
  * The magic-link email never comes here: a person is waiting on it, so it is sent inline.
  */
@@ -13,7 +13,7 @@ import type { KitDatabase } from '../../db/client'
 import { enqueueJob, requireJobsQueue } from '../../jobs/internal/producer'
 import type { ValidatedJobs } from '../../platform/types'
 import type { EmailMessage } from '../outbound'
-import { emailOutbox } from './tables/email-outbox'
+import { emailOutbox } from '../tables/email-outbox'
 
 /** One email to queue: the rendered message, why it is sent, and the organisation it is for. */
 export interface OutboxEmail extends EmailMessage {
