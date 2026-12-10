@@ -104,6 +104,7 @@ import {
   siteHostsFromToml,
 } from '../src/provision/internal/plugin-resources'
 import {
+  branchPassword,
   buildConnectionUrl,
   NeonClient,
   pickDatabase,
@@ -884,20 +885,22 @@ async function resolveNeonUncached(
     const role = pickRole(await neon.listRoles(project.id, branch.id), db.owner_name)
     dbName = db.name
     roleName = role
-    let password: string | undefined
-    if (fresh || rotate) {
-      password = await neon.resetPassword(project.id, branch.id, role)
-      say(`  ${env}: password ${rotate && !fresh ? 'rotated' : 'set'} for role ${role}`)
-      rotated.push(env)
-    } else {
-      password = await neon.revealPassword(project.id, branch.id, role)
-      if (!password) {
+    // A reset after Neon's 412 syncs like a rotation, quiet callers included: the deployed Worker
+    // or Hyperdrive would otherwise keep a password that no longer works.
+    const { password, reset, reason } = await branchPassword(neon, {
+      projectId: project.id,
+      branchId: branch.id,
+      role,
+      fresh,
+      rotate,
+      onUnstored: () =>
         warn(
           `Neon does not store passwords for this project — resetting the ${role} password on ${env}`
-        )
-        password = await neon.resetPassword(project.id, branch.id, role)
-      }
-    }
+        ),
+    })
+    if (reason === 'set' || reason === 'rotated')
+      say(`  ${env}: password ${reason} for role ${role}`)
+    if (reset) rotated.push(env)
     const url = buildConnectionUrl({ role, password, host: endpoint.host, database: db.name })
     await waitForSelectOne(url, env)
     hosts[env] = endpoint.host
@@ -913,9 +916,10 @@ async function resolveNeonUncached(
       role: roleName,
     },
   })
+  // Printed even for a quiet caller: a deployed credential changing is never a detail.
   for (const env of rotated) {
-    if (driverFor(env, flags) === 'neon') await syncWorkerDatabaseUrl(env, out[env].url, say)
-    else await syncHyperdrivePassword(env, out[env].url, say)
+    if (driverFor(env, flags) === 'neon') await syncWorkerDatabaseUrl(env, out[env].url, log)
+    else await syncHyperdrivePassword(env, out[env].url, log)
   }
   return out
 }

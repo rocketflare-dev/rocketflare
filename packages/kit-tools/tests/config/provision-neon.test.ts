@@ -7,6 +7,7 @@
 import { describe, expect, it } from 'vitest'
 import { toDirectNeonHost } from '../../src/database/migrate'
 import {
+  branchPassword,
   buildConnectionUrl,
   NeonClient,
   pickDatabase,
@@ -321,5 +322,61 @@ describe('placementRegionOf', () => {
     expect(placementRegionOf('aws-')).toBeUndefined()
     expect(placementRegionOf('aws-eu')).toBeUndefined()
     expect(placementRegionOf('')).toBeUndefined()
+  })
+})
+
+describe('branchPassword (which resets reach the Worker or Hyperdrive)', () => {
+  const ROLE_PATH = '/projects/p1/branches/b1/roles/app_owner'
+  /** A real client over a fake Neon: reveal answers `reveal`, reset answers a new password. */
+  function neonAnswering(reveal: [number, unknown]) {
+    const asked: string[] = []
+    const fetchImpl = (async (url: string, init?: RequestInit) => {
+      const path = url.replace('https://console.neon.tech/api/v2', '')
+      asked.push(`${init?.method ?? 'GET'} ${path}`)
+      if (path === `${ROLE_PATH}/reveal_password`)
+        return new Response(JSON.stringify(reveal[1]), { status: reveal[0] })
+      if (path === `${ROLE_PATH}/reset_password`)
+        return new Response(JSON.stringify({ role: { password: 'fake-new' }, operations: [] }), {
+          status: 200,
+        })
+      return new Response('{}', { status: 500 })
+    }) as unknown as typeof fetch
+    return { client: new NeonClient('napi_fake', fetchImpl), asked }
+  }
+  const input = { projectId: 'p1', branchId: 'b1', role: 'app_owner', fresh: false, rotate: false }
+
+  it('resets after a 412 and reports it as a reset, so the new password is synced', async () => {
+    const { client, asked } = neonAnswering([412, { message: 'password storage is off' }])
+    let warned = 0
+    const got = await branchPassword(client, { ...input, onUnstored: () => warned++ })
+    expect(got).toEqual({ password: 'fake-new', reset: true, reason: 'unstored' })
+    expect(warned).toBe(1)
+    expect(asked).toEqual([`GET ${ROLE_PATH}/reveal_password`, `POST ${ROLE_PATH}/reset_password`])
+  })
+
+  it('reads a stored password back and resets nothing', async () => {
+    const { client, asked } = neonAnswering([200, { password: 'fake-stored' }])
+    await expect(branchPassword(client, input)).resolves.toEqual({
+      password: 'fake-stored',
+      reset: false,
+      reason: 'read',
+    })
+    expect(asked).toEqual([`GET ${ROLE_PATH}/reveal_password`])
+  })
+
+  it('resets a fresh branch or on --rotate without reading first', async () => {
+    for (const [flags, reason] of [
+      [{ fresh: true, rotate: false }, 'set'],
+      [{ fresh: true, rotate: true }, 'set'],
+      [{ fresh: false, rotate: true }, 'rotated'],
+    ] as const) {
+      const { client, asked } = neonAnswering([500, {}])
+      await expect(branchPassword(client, { ...input, ...flags })).resolves.toEqual({
+        password: 'fake-new',
+        reset: true,
+        reason,
+      })
+      expect(asked).toEqual([`POST ${ROLE_PATH}/reset_password`])
+    }
   })
 })

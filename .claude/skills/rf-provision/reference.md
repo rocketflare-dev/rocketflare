@@ -138,7 +138,8 @@ is the topology reference (two tomls, account-scoped names, the release dance, r
   re-creating the domain is the only way to change it.
 - **Neon cold starts**: the first `SELECT 1` on a scaled-to-zero compute can take several seconds;
   the script retries for ~40 s per branch. `reveal_password` answers 412 on projects without
-  password storage — the script then resets the password (and says so).
+  password storage — the script then resets the password, says so, and pushes the new one to the
+  Worker or Hyperdrive as `--rotate` does (below), whichever phase resolved Neon.
 - **`--rotate`** resets Neon passwords (once per run, from the `neon` phase only; then under `postgres` an existing
   Hyperdrive config is updated with `wrangler hyperdrive update <id> --connection-string=…`
   when the toml already carries its id, under `neon` the Worker's `DATABASE_URL` secret is re-put

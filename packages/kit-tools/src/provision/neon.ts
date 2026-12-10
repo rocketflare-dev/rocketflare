@@ -281,6 +281,36 @@ export class NeonClient {
   }
 }
 
+/**
+ * A branch role's password for the `neon` phase. A fresh branch or `--rotate` resets it; otherwise
+ * it is read back, and reset when Neon does not store passwords (412). `reset` is true whenever
+ * the password changed, so the caller pushes the new one to the Worker or Hyperdrive: a reset
+ * after a 412 kills the deployed password exactly as a rotation does.
+ */
+export async function branchPassword(
+  neon: Pick<NeonClient, 'revealPassword' | 'resetPassword'>,
+  input: {
+    projectId: string
+    branchId: string
+    role: string
+    fresh: boolean
+    rotate: boolean
+    /** Told before a reset that Neon's 412 forced. */
+    onUnstored?: () => void
+  }
+): Promise<{ password: string; reset: boolean; reason: 'set' | 'rotated' | 'unstored' | 'read' }> {
+  const { projectId, branchId, role, fresh, rotate } = input
+  if (fresh || rotate) {
+    const password = await neon.resetPassword(projectId, branchId, role)
+    return { password, reset: true, reason: fresh ? 'set' : 'rotated' }
+  }
+  const stored = await neon.revealPassword(projectId, branchId, role)
+  if (stored) return { password: stored, reset: false, reason: 'read' }
+  input.onUnstored?.()
+  const password = await neon.resetPassword(projectId, branchId, role)
+  return { password, reset: true, reason: 'unstored' }
+}
+
 // ---- pure helpers (unit-tested) -------------------------------------------------------------
 
 /**
