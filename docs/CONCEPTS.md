@@ -1427,7 +1427,9 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   `https://` URL or a root-relative path into the app's own static assets (`/brand/logo.svg` is
   `brand/logo.svg` under `apps/web/src/ui/public/`); anything else stops the Worker at `loadConfig`, and the page
   drops a value the same schema refuses. `LogoMark` renders the configured logo as an `<img>` and
-  returns to the bundled mark if it fails to load. That `<img>`, and never the bundled mark,
+  returns to the bundled mark if it fails to load (and draws the bundled mark until `/api/health`
+  answers): `pnpm preflight` warns when a toml sets `APP_LOGO_URL` while the bundled mark,
+  `logo.svg` or `favicon.svg` are still the kit's placeholder rocket. That `<img>`, and never the bundled mark,
   carries `data-brand-logo`: the stable hook an app styles its logo by, with a plain rule in
   `shared/theme-tokens.css` (`[data-brand-logo] { border-radius: 22%; }` for a JPEG on a filled
   square; a ring, padding or `object-fit` the same way; `[data-theme$="-dark"] [data-brand-logo]`
@@ -1547,8 +1549,25 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   method and terminal events from the stream's contract. Keys come from `queryKeys` (the kit's) or the unit's own; the app's UI assembly merges the kit's,
   the app's own (`createKitUi({ queryKeys })`) and every unit's into `kitUi.queryKeys` and refuses a
   root two of them declare, at start. zustand holds only websocket state. Detail: `.claude/rules/kit/ui.md`.
+- **The shell on a phone (`Layout`)**: below `lg` the side nav is a drawer that opens under the
+  56 px top bar, so the menu button stays in reach and toggles it; its label ("Open navigation" /
+  "Close navigation") and `aria-expanded` follow the drawer. The state is the `#drawer-toggle`
+  checkbox, kept for apps and plugins that drive it (one that sets `checked` dispatches `change`,
+  which is how the shell hears of it). `Layout` closes the drawer on every change of route,
+  whatever navigated, so the bar's controls stay live while it is open; a side-nav entry that
+  opens a level navigates with router state that keeps it open. Below `lg` the top bar draws the
+  brand (`LogoMark` and the name, a link home) and `SideNav` drops its own brand row; while
+  `headerStart` renders something the brand shows beside it as `brandBesideHeaderStart` says:
+  `from-sm` (the default, so on a phone the row is the switcher's), `always` or `never`. On a
+  coarse pointer every header control, the user menu's rows, `ConfirmModal`'s buttons and the
+  breadcrumb links take a 44 px target (`pointer-coarse:min-h-11`, or `kit.css`'s `.touch-target`,
+  which grows the hit area and leaves the look), the environment badge is its icon alone below
+  `sm`, and the organisation switcher shrinks and truncates first: the header fits a 360 px row.
 
-**Known gaps:** no route preloading; no "system" theme or cross-tab sync; every dev account is
+**Known gaps:** no route preloading; no "system" theme or cross-tab sync; a plugin's `end`
+header items can still push a 360 px top bar past the edge (the kit's own controls fit); a
+`checked` set on `#drawer-toggle` without a `change` event leaves the menu button's label stale
+until the next render; every dev account is
 seeded into the one main tenant (an app wanting a second tenant's owner seeds that tenant itself);
 only the global admin's address follows `devAccountDomain` (the three tenant accounts stay
 `@example.test`), and changing the domain after a seed leaves the old global admin in the database
