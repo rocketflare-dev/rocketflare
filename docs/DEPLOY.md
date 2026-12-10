@@ -878,6 +878,18 @@ are URL-encoded per the OTel spec. Prompts, completions and tool I/O are not cap
 retention. Export failures are logged (`tracing: OTLP export returned a non-OK status`) and never
 fail a request; `wrangler tail` is where to look.
 
+## Troubleshooting
+
+**Another Worker in the same account answers 404.** A deployed Worker's `fetch` to another
+Worker on the same zone or account, its `workers.dev` URL included, is refused with Cloudflare's
+error 1042 (https://developers.cloudflare.com/workers/observability/errors/). The caller sees a
+plain 404 that is not the other Worker's own answer, while the same request from a laptop or
+`pnpm dev` works. Fix it with a service binding (`[[services]] binding = "…" service = "<worker>"`)
+and call the other Worker through it; add the block to both tomls, each pointing at its
+environment's Worker. The alternative is `global_fetch_strictly_public` in both tomls'
+`compatibility_flags`: it sends every `fetch` out over the public internet, as from outside
+Cloudflare. The kit's tomls carry neither.
+
 ## Rollback
 
 | Situation | Action |

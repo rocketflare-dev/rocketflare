@@ -114,6 +114,16 @@ cloudflare`) would be dispatched to the SAME consumer if you ever bound a consum
 deliberately unconsumed (inspected from the dashboard); one you want to drain needs a name outside
 the prefix or its own branch in `queueHandler` (`wrangler-parity.test.ts` refuses a consumer on it).
 
+## A Worker calling another Worker
+
+A `fetch` from this Worker to another Worker on the same zone or account (its `workers.dev` URL
+included) gets a bare 404, Cloudflare's error 1042, and never reaches it. `pnpm dev`, the tests
+and the gate all pass, so it shows only once deployed. Call the other Worker through a service
+binding (`[[services]]`) in BOTH tomls, the same `binding` in each and `service` naming that
+environment's Worker (the parity test does not check `[[services]]` yet). The alternative
+is the `global_fetch_strictly_public` compatibility flag, in both tomls' `compatibility_flags`; the
+kit's tomls do not carry it. `docs/DEPLOY.md` § Troubleshooting.
+
 ## `[limits] cpu_ms` is per step
 
 Workflows bound CPU **per `step.do`** by the script's `cpu_ms` (30 s default, 300 s max on Paid).
