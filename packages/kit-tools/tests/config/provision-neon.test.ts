@@ -325,6 +325,62 @@ describe('placementRegionOf', () => {
   })
 })
 
+describe('NeonClient waits out a 423 on a write', () => {
+  const LOCKED = {
+    code: '',
+    message:
+      'project already has running conflicting operations, scheduling of new ones is prohibited',
+  }
+  const RESET = '/projects/p1/branches/b1/roles/app_owner/reset_password'
+  /** Answers each call from `statuses` in turn (the last repeats); records method and waits. */
+  function lockedNeon(statuses: number[]) {
+    const asked: string[] = []
+    const waits: number[] = []
+    const fetchImpl = (async (url: string, init?: RequestInit) => {
+      asked.push(`${init?.method ?? 'GET'} ${url.replace('https://console.neon.tech/api/v2', '')}`)
+      const status = statuses[Math.min(asked.length - 1, statuses.length - 1)]
+      const body =
+        status === 423
+          ? LOCKED
+          : { role: { password: 'fake-new' }, operations: [], password: 'fake-stored' }
+      return new Response(JSON.stringify(body), { status })
+    }) as unknown as typeof fetch
+    const client = new NeonClient('napi_fake', fetchImpl, false, undefined, {
+      delaysMs: [10, 20, 30],
+      sleep: async ms => {
+        waits.push(ms)
+      },
+    })
+    return { client, asked, waits }
+  }
+
+  it('retries a reset Neon refuses with 423, then succeeds', async () => {
+    const { client, asked, waits } = lockedNeon([423, 423, 200])
+    await expect(client.resetPassword('p1', 'b1', 'app_owner')).resolves.toBe('fake-new')
+    expect(asked).toEqual([`POST ${RESET}`, `POST ${RESET}`, `POST ${RESET}`])
+    expect(waits).toEqual([10, 20])
+  })
+
+  it('gives up after the last wait with the 423 itself', async () => {
+    const { client, asked, waits } = lockedNeon([423])
+    await expect(client.resetPassword('p1', 'b1', 'app_owner')).rejects.toThrow(
+      /reset_password → 423:[\s\S]*conflicting operations/
+    )
+    expect(asked).toHaveLength(4)
+    expect(waits).toEqual([10, 20, 30])
+  })
+
+  it('never retries a read, or a write refused for another reason', async () => {
+    const read = lockedNeon([423])
+    await expect(read.client.revealPassword('p1', 'b1', 'app_owner')).rejects.toThrow(/→ 423/)
+    expect(read.asked).toHaveLength(1)
+    const refused = lockedNeon([409, 200])
+    await expect(refused.client.resetPassword('p1', 'b1', 'app_owner')).rejects.toThrow(/→ 409/)
+    expect(refused.asked).toHaveLength(1)
+    expect(refused.waits).toEqual([])
+  })
+})
+
 describe('branchPassword (which resets reach the Worker or Hyperdrive)', () => {
   const ROLE_PATH = '/projects/p1/branches/b1/roles/app_owner'
   /** A real client over a fake Neon: reveal answers `reveal`, reset answers a new password. */

@@ -23,6 +23,8 @@
  *   - `POST …/roles/{r}/reset_password` → `{ role: { password }, operations }` (…/reference/resetprojectbranchrolepassword)
  *   - `GET /projects/{id}/operations/{op}` → `{ operation: { status } }`, status ∈ scheduling |
  *     running | finished | failed | error | cancelling | cancelled | skipped (…/reference/getprojectoperation)
+ *   - a write while another operation runs → 423 "project already has running conflicting
+ *     operations" (seen in the field, not in the docs): `request` retries it
  *
  * Every response that can carry a credential is passed through `sanitizeNeon` before any debug
  * output; passwords are returned to the caller in memory only.
@@ -33,6 +35,8 @@ import { safeJson } from './redact'
 
 export const NEON_API = 'https://console.neon.tech/api/v2'
 export const NEON_PG_VERSION = 17 // the local image is pgvector/pgvector:pg17
+/** The waits before each retry of a write Neon answered 423 (about a minute in all). */
+export const NEON_LOCKED_DELAYS_MS = [2_000, 4_000, 8_000, 15_000, 30_000]
 
 export interface NeonEndpoint {
   id: string
@@ -85,10 +89,33 @@ export class NeonClient {
     private readonly fetchImpl: Fetch = fetch,
     private readonly debug = false,
     /** `NEON_ORG_ID`: the organisation to work in when the key sees more than one. */
-    private readonly preferredOrgId?: string
+    private readonly preferredOrgId?: string,
+    /** How a write waits out Neon's 423 (tests inject both). */
+    private readonly locked: { sleep?: (ms: number) => Promise<void>; delaysMs?: number[] } = {}
   ) {}
 
+  /**
+   * One Neon API call. A write (anything but GET) that Neon answers 423, "project already has
+   * running conflicting operations", is tried again after each of `NEON_LOCKED_DELAYS_MS`: an
+   * operation Neon did not hand `waitForOperations` (seen right after a branch is created) is
+   * still running. Every other error throws at once.
+   */
   async request<T>(method: string, path: string, body?: unknown): Promise<T> {
+    const delays = method === 'GET' ? [] : (this.locked.delaysMs ?? NEON_LOCKED_DELAYS_MS)
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await this.requestOnce<T>(method, path, body)
+      } catch (err) {
+        const delay = delays[attempt]
+        const isLocked = err instanceof ProvisionError && / → 423:/.test(err.message)
+        if (!isLocked || delay === undefined) throw err
+        if (this.debug) console.error(`[neon] ${method} ${path} → 423, retrying in ${delay} ms`)
+        await (this.locked.sleep ?? sleep)(delay)
+      }
+    }
+  }
+
+  private async requestOnce<T>(method: string, path: string, body?: unknown): Promise<T> {
     const res = await this.fetchImpl(`${NEON_API}${path}`, {
       method,
       headers: {

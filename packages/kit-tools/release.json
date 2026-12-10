@@ -1312,7 +1312,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "1.1.0",
-      "digest": "7e2264e85c0930c2a69bf41f4282785415778361688d0bdfee702140063718df",
+      "digest": "fce2b343a6ce24e884b1304d252497bde8ec6eccf056f49a20d656935fec4f04",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1462,7 +1462,7 @@
         "src/provision/config.ts": "4cdb8507d95eb00bf096ec5bad4351e31124b02d905bbf8f6a7497fb611da77b",
         "src/provision/env-file.ts": "aa5ea2250cdab34677196fd1893a5c01310f6f20a4850aa394129889f55836de",
         "src/provision/internal/plugin-resources.ts": "f378a4b2bf6f816d7c1a2451811dc36cfc48644e66061377cb6d978d12e013a5",
-        "src/provision/neon.ts": "543a06861e7b5ad2f480a72be2a0d3a34965bba6e0eb81ebead6cd91b26fc51e",
+        "src/provision/neon.ts": "121efc4e383884d804fdd348ade4ebf5f152254aad5e15646fc202d4e5f38b87",
         "src/provision/patch-toml.ts": "8ebe4ae23355075c33c5d1ceab4b3e0fda2bac984f6870b14099eb676a9e396b",
         "src/provision/r2-uploads.ts": "4ffac6a70f01acdbc3c7c51c8da62a6c27fc72d6b9bc86ec4422a2395dcc8a90",
         "src/provision/redact.ts": "0928fd2d5d65a6d62d02cc01680bebc26649f41ff3e3baef44ea85627ca9b203",
@@ -1615,7 +1615,7 @@
         "tests/config/plugin-surface.test.ts": "e0868634df8f180a7db0d4e5b54bfa17104f5cd62fe427c7184165a727051216",
         "tests/config/prereqs-sh.test.ts": "1c7bc8020fcb52b5ac98c07b4ee8edc4f108bfe08b8fb0ccfe1d058d185fd03c",
         "tests/config/provision-email.test.ts": "cdc66d4cb24d1229f233b522d09d43989b72525e90d5a7b8fe2599c6c432a651",
-        "tests/config/provision-neon.test.ts": "6ba781e8a804cf1dca67b8b5b4f4faf11158507175bf7ae271b105876c4e04a7",
+        "tests/config/provision-neon.test.ts": "67727b7f9d0e8c281e6dba20106f2782caf4d57aebb8524f52e7b1982b9833a3",
         "tests/config/provision-r2-uploads.test.ts": "43b4d29db225aa8658b275b78633afec20b75def1b8a5f33c08a079b995ad959",
         "tests/config/provision-redact.test.ts": "8cd17306ee2be272842189282e8d824366be1e5a13fb1e36ab9dc41d133c0d24",
         "tests/config/provision-tokens.test.ts": "221d31b3f7d7f3fa21fc99014f389b8036f7fe8cf1b6c69db7947fccfde8f2b3",
