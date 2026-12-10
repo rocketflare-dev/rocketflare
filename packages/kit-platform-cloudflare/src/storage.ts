@@ -35,6 +35,16 @@ interface R2Signer {
   secretAccessKey: string
   /** The bucket's S3 name: the URL's first path segment. */
   bucketName: string
+  /**
+   * The bucket's jurisdiction (`DATA_JURISDICTION`), when it was created in one: such a bucket
+   * answers only on `<account>.<jurisdiction>.r2.cloudflarestorage.com`.
+   */
+  jurisdiction?: string
+}
+
+/** The S3 API origin a bucket answers on: the jurisdiction's own, when it has one. */
+function r2S3Origin(accountId: string, jurisdiction?: string): string {
+  return `https://${accountId}.${jurisdiction ? `${jurisdiction}.` : ''}r2.cloudflarestorage.com`
 }
 
 const DEFAULT_CONTENT_TYPE = 'application/octet-stream'
@@ -59,7 +69,7 @@ async function presignR2Put(
   const headers = { 'Content-Type': options.contentType, 'If-None-Match': '*' }
   const url = await presignUrl({
     method: 'PUT',
-    origin: `https://${signer.accountId}.r2.cloudflarestorage.com`,
+    origin: r2S3Origin(signer.accountId, signer.jurisdiction),
     path: `/${signer.bucketName}/${key}`,
     region: 'auto',
     accessKeyId: signer.accessKeyId,
@@ -127,7 +137,10 @@ export function createR2Storage(bucket: R2Bucket, signer: R2Signer | null = null
 /** The signer for a bucket of this S3 name, or `null` without the key pair or the name. */
 function r2Signer(config: CoreConfig, bucketName: string | undefined): R2Signer | null {
   const credentials = r2SigningCredentials(config)
-  return credentials && bucketName ? { ...credentials, bucketName } : null
+  if (!credentials || !bucketName) return null
+  // Provisioning creates every bucket in `DATA_JURISDICTION` (docs/DEPLOY.md § Data residency).
+  const jurisdiction = config.DATA_JURISDICTION
+  return { ...credentials, bucketName, ...(jurisdiction && { jurisdiction }) }
 }
 
 /**

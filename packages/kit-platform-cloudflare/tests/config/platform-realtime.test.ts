@@ -91,6 +91,23 @@ describe('Cloudflare: closeSockets is one RPC on the tenant object', () => {
   })
 })
 
+describe('Cloudflare: the hub ids follow DATA_JURISDICTION', () => {
+  it('addresses each tenant object inside the jurisdiction when one is set', async () => {
+    const env = createTestEnv({ DATA_JURISDICTION: 'eu' })
+    const hub = cloudflarePlatform(env, loadConfig(env)).realtime
+    await hub?.toTenant('t1', realtimeEvent('tenant.changed', 't1'))
+    await hub?.closeSockets({ tenantId: 't2' })
+    expect(stubs(env).hub.reachedIn).toEqual(['eu', 'eu'])
+    expect(stubs(env).hub.broadcasts.map(b => b.tenantId)).toEqual(['t1', 't2'])
+  })
+
+  it('addresses the namespace itself with none', async () => {
+    const env = createTestEnv()
+    await cloudflarePlatform(env, loadConfig(env)).realtime?.closeSockets({ tenantId: 't1' })
+    expect(stubs(env).hub.reachedIn).toEqual([undefined])
+  })
+})
+
 describe('Cloudflare: accept', () => {
   it("forwards a fresh upgrade to the member's tenant object: the member's identity, nothing else", async () => {
     const { hub, forwarded } = hubWithForwarding()

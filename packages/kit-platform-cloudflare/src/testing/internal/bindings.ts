@@ -342,8 +342,20 @@ export interface RecordedBroadcast {
  */
 export class RecordingDurableObjectNamespace {
   readonly broadcasts: RecordedBroadcast[] = []
+  /** The jurisdiction of every id `get` was handed, in order (`undefined`: none). */
+  readonly reachedIn: (string | undefined)[] = []
   idFromName(name: string) {
     return { toString: () => name, name, equals: (o: { name?: string }) => o.name === name }
+  }
+  /** The namespace inside a jurisdiction: its ids carry it, and `get` records it. */
+  jurisdiction(jurisdiction: string) {
+    const idFromName = (name: string) => ({ ...this.idFromName(name), jurisdiction })
+    return {
+      idFromName,
+      newUniqueId: () => idFromName(crypto.randomUUID()),
+      idFromString: idFromName,
+      get: (id: { name: string; jurisdiction?: string }) => this.get(id),
+    }
   }
   newUniqueId() {
     return this.idFromName(crypto.randomUUID())
@@ -351,7 +363,8 @@ export class RecordingDurableObjectNamespace {
   idFromString(id: string) {
     return this.idFromName(id)
   }
-  get(id: { name: string }) {
+  get(id: { name: string; jurisdiction?: string }) {
+    this.reachedIn.push(id.jurisdiction)
     const record =
       (method: string) =>
       async (...args: unknown[]) => {
@@ -369,6 +382,7 @@ export class RecordingDurableObjectNamespace {
   }
   clear(): void {
     this.broadcasts.length = 0
+    this.reachedIn.length = 0
   }
 }
 
@@ -484,6 +498,11 @@ export class HostedHubNamespace {
 
   idFromName(name: string) {
     return { toString: () => name, name, equals: (o: { name?: string }) => o.name === name }
+  }
+
+  /** One host for every jurisdiction: a jurisdiction changes where an object runs, not what it does. */
+  jurisdiction(_jurisdiction: string) {
+    return this
   }
 
   /** The sockets the hub object for `name` accepted, server ends, open or not. */

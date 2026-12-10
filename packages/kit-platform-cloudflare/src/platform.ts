@@ -42,7 +42,7 @@ export function cloudflarePlatform(
     jobs: cloudflareJobs(env),
     storage: cloudflareStorage(env, config),
     bucket: (binding, s3Name) => cloudflareBucket(env, config, binding, s3Name),
-    realtime: cloudflareRealtime(env),
+    realtime: cloudflareRealtime(env, config.DATA_JURISDICTION),
     runs: cloudflareRuns(env),
     rateLimiter: cloudflareRateLimiter(env),
     locks: cloudflareLocks(env),

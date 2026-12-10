@@ -4,6 +4,7 @@
  * `/ws` upgrade. The only file that addresses the namespace; kit code holds a `RealtimeHub`
  * (`platform.realtime`) and never sees the binding.
  */
+import type { CoreConfig } from '@rocketflare/kit-core/config'
 import type { RealtimeHub } from '@rocketflare/kit-core/platform/types'
 import { HUB_HEADERS } from './internal/hub-headers'
 import type { NotificationsHubObject } from './notifications-hub'
@@ -13,10 +14,19 @@ export interface HubBindings {
   NOTIFICATIONS_HUB?: DurableObjectNamespace<NotificationsHubObject>
 }
 
-/** The hub, or `null` without the binding (tests, zero-config dev): every nudge is then a no-op. */
-export function cloudflareRealtime(env: HubBindings): RealtimeHub | null {
-  const namespace = env.NOTIFICATIONS_HUB
-  if (!namespace) return null
+/**
+ * The hub, or `null` without the binding (tests, zero-config dev): every nudge is then a no-op.
+ * With a `jurisdiction` (`DATA_JURISDICTION`) every hub object is created and runs inside it
+ * (`namespace.jurisdiction(j)`). The hubs hold nothing at rest, so the objects addressed before
+ * the jurisdiction was set are simply never reached again.
+ */
+export function cloudflareRealtime(
+  env: HubBindings,
+  jurisdiction?: CoreConfig['DATA_JURISDICTION']
+): RealtimeHub | null {
+  const bound = env.NOTIFICATIONS_HUB
+  if (!bound) return null
+  const namespace = jurisdiction ? bound.jurisdiction(jurisdiction) : bound
   const stub = (tenantId: string) => namespace.get(namespace.idFromName(tenantId))
   return {
     toTenant: (tenantId, event) => stub(tenantId).broadcast(event),

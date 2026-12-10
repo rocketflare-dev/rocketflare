@@ -77,6 +77,17 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ ...base, EMAIL_SENDER: 'sendgrid' })).toThrow(/EMAIL_SENDER/)
   })
 
+  it('DATA_JURISDICTION is unset when missing or blank, else a jurisdiction Cloudflare names', () => {
+    expect(loadConfig(base).DATA_JURISDICTION).toBeUndefined()
+    expect(loadConfig({ ...base, DATA_JURISDICTION: '' }).DATA_JURISDICTION).toBeUndefined()
+    for (const j of ['eu', 'us', 'fedramp'])
+      expect(loadConfig({ ...base, DATA_JURISDICTION: j }).DATA_JURISDICTION).toBe(j)
+    for (const bad of ['uk', 'EU', 'fedramp-high'])
+      expect(() => loadConfig({ ...base, DATA_JURISDICTION: bad }), bad).toThrow(
+        /DATA_JURISDICTION/
+      )
+  })
+
   it('hasEmail follows EMAIL_SENDER: the Resend key under resend, the platform mailer under cloudflare', () => {
     const mailer = new RecordingMailer()
     const resend = loadConfig({ ...base, RESEND_API_KEY: 're_test_123' })
