@@ -9,6 +9,7 @@ import { toDirectNeonHost } from '../../src/database/migrate'
 import {
   branchPassword,
   buildConnectionUrl,
+  dataJurisdictionOf,
   NeonClient,
   pickDatabase,
   pickEndpoint,
@@ -300,6 +301,30 @@ describe('NeonClient project calls name the organisation', () => {
         new RegExp(`/users/me/organizations → ${refuse.status}`)
       )
       expect(calls.map(c => c.path)).toEqual(['/users/me/organizations'])
+    }
+  })
+})
+
+describe('dataJurisdictionOf', () => {
+  it('puts an EU or UK database’s storage in the eu jurisdiction', () => {
+    expect(dataJurisdictionOf('aws-eu-central-1')).toBe('eu')
+    expect(dataJurisdictionOf('aws-eu-west-2')).toBe('eu')
+    expect(dataJurisdictionOf('azure-gwc')).toBe('eu')
+  })
+
+  it('names none for any other region, or what is not a region id', () => {
+    for (const id of [
+      'aws-us-east-1',
+      'aws-us-west-2',
+      'aws-ap-southeast-1',
+      'aws-sa-east-1',
+      'azure-eastus2',
+      'azure-westus3',
+      'eu-west-2',
+      'aws-eu',
+      '',
+    ]) {
+      expect(dataJurisdictionOf(id), id).toBeUndefined()
     }
   })
 })

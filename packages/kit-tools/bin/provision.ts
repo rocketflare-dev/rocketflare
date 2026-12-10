@@ -106,6 +106,7 @@ import {
 import {
   branchPassword,
   buildConnectionUrl,
+  dataJurisdictionOf,
   NeonClient,
   pickDatabase,
   pickEndpoint,
@@ -120,6 +121,7 @@ import {
   hasSendEmailBlock,
   hyperdrivePlaceholder,
   patchTomlFile,
+  planDataJurisdiction,
   readDatabaseDriver,
   readEmailSender,
   readTomlString,
@@ -979,6 +981,7 @@ async function neonPhase(flags: Flags): Promise<void> {
   heading('neon')
   const info = await resolveNeon(flags, { rotate: flags.rotate })
   applyPlacementRegion(info.production.regionId)
+  applyDataJurisdiction(info.production.regionId)
   verifyLine(
     `neon ok — production=${info.production.host} staging=${info.staging.host} (SELECT 1 on both)`
   )
@@ -996,6 +999,31 @@ function applyPlacementRegion(neonRegionId: string): void {
   for (const env of ENV_NAMES) {
     if (patchTomlFile(tomlFor(env), { placementRegion: region }))
       log(`  ${env}: [placement] region = "${region}" (requests run in the database's region)`)
+  }
+}
+
+/**
+ * Both tomls name the jurisdiction the database's region implies (`DATA_JURISDICTION`, and the
+ * `jurisdiction` of every `[[r2_buckets]]` block), so the cloudflare phase creates the buckets and
+ * the KV namespace in it. Never over storage already created elsewhere (`planDataJurisdiction`).
+ */
+function applyDataJurisdiction(neonRegionId: string): void {
+  const target = dataJurisdictionOf(neonRegionId) ?? ''
+  const plan = planDataJurisdiction(
+    target,
+    ENV_NAMES.map(env => fs.readFileSync(tomlFor(env), 'utf8'))
+  )
+  if ('keep' in plan) {
+    warn(
+      `jurisdiction: Neon region ${neonRegionId} means DATA_JURISDICTION = "${target}", but this app's storage was created with "${plan.keep}" and a bucket or namespace never changes jurisdiction; DATA_JURISDICTION is left as it is — move the storage first (docs/DEPLOY.md § Moving an existing app into a jurisdiction)`
+    )
+    return
+  }
+  for (const env of ENV_NAMES) {
+    if (patchTomlFile(tomlFor(env), { dataJurisdiction: plan.write }))
+      log(
+        `  ${env}: DATA_JURISDICTION = "${plan.write}"${plan.write ? ' (R2, KV and the notifications hub rest in it)' : ' (no jurisdiction)'}`
+      )
   }
 }
 
@@ -1218,8 +1246,18 @@ async function configureDirectUploads(env: EnvName): Promise<void> {
   const file = path.join(dir, 'cors.json')
   try {
     fs.writeFileSync(file, JSON.stringify(uploadCorsPolicy(appUrl)))
-    for (const { bucketName } of r2BucketBlocks(text)) {
-      await wrangler(['r2', 'bucket', 'cors', 'set', bucketName, '--file', file, '--force'])
+    for (const { bucketName, jurisdiction } of r2BucketBlocks(text)) {
+      await wrangler([
+        'r2',
+        'bucket',
+        'cors',
+        'set',
+        bucketName,
+        '--file',
+        file,
+        '--force',
+        ...(jurisdiction ? ['--jurisdiction', jurisdiction] : []),
+      ])
       log(`r2 ${bucketName}: CORS allows PUT from ${new URL(appUrl).origin}`)
     }
   } finally {

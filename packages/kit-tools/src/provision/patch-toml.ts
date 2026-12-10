@@ -44,6 +44,11 @@ export interface TomlPatch {
    * `mode = "smart"` or an earlier region. A `host` the app wrote, or no block, is left alone.
    */
   placementRegion?: string
+  /**
+   * `[vars] DATA_JURISDICTION`: `eu`, `us`, `fedramp`, or `''` for none. Every `[[r2_buckets]]`
+   * block then carries `jurisdiction = "<it>"`, or none when blank (`syncR2Jurisdiction`).
+   */
+  dataJurisdiction?: string
   /** Value for `[[hyperdrive]] id = "<HYPERDRIVE[_STAGING]_ID>"`. */
   hyperdriveId?: string
   /** Value for `[[kv_namespaces]] id = "<KV_RATE_LIMIT[_STAGING]_ID>"`. */
@@ -575,6 +580,61 @@ function insertHyperdriveBlock(text: string, block: HyperdriveBlock): string {
   return `${text.slice(0, offset)}${body}\n\n${text.slice(offset)}`
 }
 
+/** What `DATA_JURISDICTION` may name: the jurisdictions R2, KV and Durable Objects all accept. */
+export const DATA_JURISDICTIONS = ['eu', 'us', 'fedramp'] as const
+
+/**
+ * Every `[[r2_buckets]]` block carries `jurisdiction = "<DATA_JURISDICTION>"`, or no such line
+ * when the var is blank or absent: the binding names where its bucket was created, and the
+ * buckets are created where the var says (`cf-provision.sh`). Byte-preserving like the rest.
+ */
+function syncR2Jurisdiction(text: string): string {
+  const jurisdiction = readTomlString(text, 'DATA_JURISDICTION') ?? ''
+  if (jurisdiction !== '' && !(DATA_JURISDICTIONS as readonly string[]).includes(jurisdiction))
+    throw new TomlPatchError(
+      `DATA_JURISDICTION "${jurisdiction}" is not one of ${DATA_JURISDICTIONS.join(', ')} (or blank)`
+    )
+  let out = text
+  // Last block first, so the offsets of the earlier ones still hold.
+  for (const r of blockRanges(out, '[[r2_buckets]]').reverse()) {
+    const lines = out.slice(r.start, r.end).split('\n')
+    const kept = lines.filter(l => !/^jurisdiction\s*=/.test(l))
+    if (jurisdiction) {
+      const named = kept.findIndex(l => /^bucket_name\s*=/.test(l))
+      const at = named === -1 ? kept.findIndex(l => /^binding\s*=/.test(l)) : named
+      kept.splice(at + 1, 0, `jurisdiction = "${jurisdiction}"`)
+    }
+    out = out.slice(0, r.start) + kept.join('\n') + out.slice(r.end)
+  }
+  return out
+}
+
+/**
+ * Has the cloudflare phase run on this toml: the `RATE_LIMIT_KV` id is a real one (or, with no
+ * such block, nothing is a placeholder)? Its storage then exists where it was created.
+ */
+export function isProvisionedToml(text: string): boolean {
+  const kv = /binding\s*=\s*"RATE_LIMIT_KV"[^\n]*\n(?:[^\n]+\n)*?id\s*=\s*"([^"]*)"/.exec(text)
+  return kv ? !PLACEHOLDER.test(kv[1]) : tomlPlaceholders(text).length === 0
+}
+
+/**
+ * What the `neon` phase does with `DATA_JURISDICTION` (`target`: `eu`, or `''` for none) over
+ * both tomls. It writes the target while no toml has storage yet, or when every toml already
+ * says it; it never changes the var over storage the cloudflare phase created, since a bucket's
+ * or a namespace's jurisdiction is fixed at creation and moving one is the runbook's
+ * (docs/DEPLOY.md § Moving an existing app into a jurisdiction).
+ */
+export function planDataJurisdiction(
+  target: string,
+  tomls: readonly string[]
+): { write: string } | { keep: string } {
+  const current = tomls.map(t => readTomlString(t, 'DATA_JURISDICTION') ?? '')
+  if (current.every(c => c === target)) return { write: target }
+  if (tomls.some(isProvisionedToml)) return { keep: current[0] ?? '' }
+  return { write: target }
+}
+
 const PLACEMENT_REGION = /^(aws|gcp|azure):[a-z0-9-]+$/
 const PLACEMENT_COMMENT = '# the database’s region (docs/DEPLOY.md); never jobs or crons'
 
@@ -641,6 +701,15 @@ export function patchToml(text: string, patch: TomlPatch): string {
   for (const v of patch.vars ?? []) out = appendVar(out, v.key, v.value)
   for (const [key, value] of Object.entries(patch.setVars ?? {}))
     out = patchVar(appendVar(out, key, value), key, value)
+  if (patch.dataJurisdiction !== undefined)
+    out = patchVar(
+      appendVar(out, 'DATA_JURISDICTION', ''),
+      'DATA_JURISDICTION',
+      patch.dataJurisdiction
+    )
+  // A plugin's bucket inserted above takes the jurisdiction the others have.
+  if (patch.dataJurisdiction !== undefined || patch.bindings?.some(b => b.type === 'r2'))
+    out = syncR2Jurisdiction(out)
   return out
 }
 
@@ -668,7 +737,7 @@ export function patchTomlFile(file: string, patch: TomlPatch): boolean {
 
 function usage(): never {
   console.error(
-    'usage: tsx packages/kit-tools/src/provision/patch-toml.ts <toml> [--database-driver neon|postgres [--local-connection-string URL]] [--hyperdrive-id ID] [--kv-id ID] [--app-url URL] [--email-from "Name <a@b>"] [--route-host HOST] [--binding \'{"type":"kv","binding":"X","id":"…"}\']… [--force]'
+    'usage: tsx packages/kit-tools/src/provision/patch-toml.ts <toml> [--database-driver neon|postgres [--local-connection-string URL]] [--hyperdrive-id ID] [--kv-id ID] [--data-jurisdiction eu|us|fedramp|""] [--app-url URL] [--email-from "Name <a@b>"] [--route-host HOST] [--binding \'{"type":"kv","binding":"X","id":"…"}\']… [--force]'
   )
   process.exit(2)
 }
@@ -702,6 +771,7 @@ function main(argv: string[]) {
     } else if (a === '--local-connection-string') localConnectionString = next()
     else if (a === '--hyperdrive-id') patch.hyperdriveId = next()
     else if (a === '--kv-id') patch.kvId = next()
+    else if (a === '--data-jurisdiction') patch.dataJurisdiction = next()
     else if (a === '--app-url') patch.appUrl = next()
     else if (a === '--email-from') patch.emailFrom = next()
     else if (a === '--route-host') patch.routeHost = next()

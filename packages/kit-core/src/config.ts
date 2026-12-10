@@ -336,6 +336,16 @@ const coreShape = (defaults: CoreConfigDefaults) => ({
    */
   R2_ACCOUNT_ID: optionalString,
   FILES_BUCKET_NAME: optionalString,
+  /**
+   * Where the deployment's Cloudflare storage rests: a jurisdiction both R2 and Durable Objects
+   * name (`eu`, `us`, `fedramp`), or blank for none. Set, presigned uploads sign for the
+   * jurisdiction's S3 endpoint (`<account>.<jurisdiction>.r2.cloudflarestorage.com`) and the
+   * `NotificationsHub` objects are addressed inside it; the buckets and the KV namespace must have
+   * been created in it, which `pnpm provision` does for a new deployment. Written by provisioning
+   * from the Neon region (an EU or UK one → `eu`), identical in both tomls (`docs/DEPLOY.md`
+   * § Data residency).
+   */
+  DATA_JURISDICTION: optionalEnum(['eu', 'us', 'fedramp']),
   R2_ACCESS_KEY_ID: optionalString,
   R2_SECRET_ACCESS_KEY: optionalString,
   /** Comma-separated emails promoted to global admin on first VERIFIED login. */

@@ -26,7 +26,12 @@ import { describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
 import { HUB_HEADERS } from '../../src/internal/hub-headers'
 import { cloudflarePlatform } from '../../src/platform'
-import { createTestEnv, stubs } from '../../src/testing/internal/bindings'
+import { cloudflareRealtime, type HubBindings } from '../../src/realtime'
+import {
+  createTestEnv,
+  RecordingDurableObjectNamespace,
+  stubs,
+} from '../../src/testing/internal/bindings'
 
 const member = { tenantId: 't1', userId: 'u1', sessionId: 's1' }
 
@@ -88,6 +93,42 @@ describe('Cloudflare: closeSockets is one RPC on the tenant object', () => {
     const env = createTestEnv()
     await cloudflarePlatform(env, loadConfig(env)).realtime?.closeSockets(target)
     expect(stubs(env).hub.broadcasts).toEqual([{ tenantId: 't1', args: call }])
+  })
+})
+
+describe('Cloudflare: the hub ids follow DATA_JURISDICTION', () => {
+  it('addresses each tenant object inside the jurisdiction when one is set', async () => {
+    const env = createTestEnv({ DATA_JURISDICTION: 'eu' })
+    const hub = cloudflarePlatform(env, loadConfig(env)).realtime
+    await hub?.toTenant('t1', realtimeEvent('tenant.changed', 't1'))
+    await hub?.closeSockets({ tenantId: 't2' })
+    expect(stubs(env).hub.reachedIn).toEqual(['eu', 'eu'])
+    expect(stubs(env).hub.broadcasts.map(b => b.tenantId)).toEqual(['t1', 't2'])
+  })
+
+  it('falls back to the namespace itself only in development, where workerd has no jurisdictions', async () => {
+    const workerdLike = () => {
+      const namespace = new RecordingDurableObjectNamespace()
+      namespace.jurisdiction = () => {
+        throw new Error('Jurisdiction restrictions are not implemented in workerd.')
+      }
+      return { NOTIFICATIONS_HUB: namespace } as unknown as HubBindings
+    }
+    const local = workerdLike()
+    const hub = cloudflareRealtime(local, { APP_ENV: 'development', DATA_JURISDICTION: 'eu' })
+    await hub?.closeSockets({ tenantId: 't1' })
+    expect(
+      (local.NOTIFICATIONS_HUB as unknown as RecordingDurableObjectNamespace).reachedIn
+    ).toEqual([undefined])
+    expect(() =>
+      cloudflareRealtime(workerdLike(), { APP_ENV: 'production', DATA_JURISDICTION: 'eu' })
+    ).toThrow(/not implemented in workerd/)
+  })
+
+  it('addresses the namespace itself with none', async () => {
+    const env = createTestEnv()
+    await cloudflarePlatform(env, loadConfig(env)).realtime?.closeSockets({ tenantId: 't1' })
+    expect(stubs(env).hub.reachedIn).toEqual([undefined])
   })
 })
 

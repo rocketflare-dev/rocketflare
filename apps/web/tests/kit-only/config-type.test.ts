@@ -50,6 +50,7 @@ interface AppConfigBefore {
   CHAT_KNOWLEDGE_TOOLS: boolean
   CHAT_TENANT_DAILY_COST_USD?: number | undefined
   CHAT_USER_DAILY_COST_USD?: number | undefined
+  DATA_JURISDICTION?: 'eu' | 'us' | 'fedramp' | undefined
   DATABASE_DRIVER: 'neon' | 'postgres'
   DATABASE_URL?: string | undefined
   DEPLOYMENT_ID?: string | undefined

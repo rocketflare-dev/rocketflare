@@ -155,7 +155,7 @@
     "kit-testkit/./fixtures/auth#uniqueId": { "kind": "function", "tier": "public", "hash": "2492886defa4", "refs": [] },
     "kit-testkit/./fixtures/bindings#FakeWebSocket": { "kind": "class", "tier": "public", "hash": "ebd4dbfd5558", "refs": [] },
     "kit-testkit/./fixtures/bindings#FakeWorkflowStepOptions": { "kind": "interface", "tier": "public", "hash": "e18abe46c3de", "refs": ["RecordedWait"] },
-    "kit-testkit/./fixtures/bindings#HostedHubNamespace": { "kind": "class", "tier": "public", "hash": "87b56685e33a", "refs": ["FakeWebSocket"] },
+    "kit-testkit/./fixtures/bindings#HostedHubNamespace": { "kind": "class", "tier": "public", "hash": "d9811f4e85fc", "refs": ["FakeWebSocket"] },
     "kit-testkit/./fixtures/bindings#MemoryForwardableEmail": { "kind": "class", "tier": "public", "hash": "a542ab224aca", "refs": ["InboundEmailInit"] },
     "kit-testkit/./fixtures/bindings#MemoryR2Bucket": { "kind": "class", "tier": "public", "hash": "baa9bde2552e", "refs": [] },
     "kit-testkit/./fixtures/bindings#RecordedMessage": { "kind": "interface", "tier": "public", "hash": "b2ca98ffdf24", "refs": [] },

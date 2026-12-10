@@ -57,7 +57,7 @@
     "kit-core/./config#LOG_LEVELS": { "kind": "const", "tier": "public", "hash": "ee606ea50cfa", "refs": [] },
     "kit-core/./config#OAuthProviderName": { "kind": "type", "tier": "public", "hash": "61acbfde18c5", "refs": [] },
     "kit-core/./config#configuredOAuthProviders": { "kind": "function", "tier": "public", "hash": "02d5af4f434b", "refs": ["CoreConfig","OAuthProviderName"] },
-    "kit-core/./config#coreConfig": { "kind": "function", "tier": "public", "hash": "ce6a82f82eec", "refs": ["ConfigSlice","CoreConfigDefaults","IdpAppRole"] },
+    "kit-core/./config#coreConfig": { "kind": "function", "tier": "public", "hash": "3f556fff01e3", "refs": ["ConfigSlice","CoreConfigDefaults","IdpAppRole"] },
     "kit-core/./config#hasEmail": { "kind": "const", "tier": "public", "hash": "d00ba0a71a48", "refs": ["CoreConfig","Mailer"] },
     "kit-core/./config#hasOidc": { "kind": "const", "tier": "public", "hash": "0a5cf16ec7f1", "refs": ["CoreConfig"] },
     "kit-core/./config#isDevelopment": { "kind": "const", "tier": "public", "hash": "0a5cf16ec7f1", "refs": ["CoreConfig"] },

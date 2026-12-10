@@ -21,7 +21,7 @@
  * exactly that key's entries; and for `NO_INDEX` (the response-headers seam), the same; and for
  * `ALLOWED_EMAIL_DOMAINS` (the email-domain fence), the same; and for `AI_IMAGE_MAX_BYTES` (image
  * content blocks), the same; and for `AI_IMAGE_MAX_TOTAL_BYTES` (the per-call image cap), the
- * same.
+ * same; and for `DATA_JURISDICTION` (the storage jurisdiction, blank in both tomls), the same.
  */
 import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
