@@ -18,9 +18,14 @@
  * `plugins/worker-exports.ts` is the sixth barrel, one `export *` per installed plugin, written by
  * `pnpm plugin add` and deleted by `pnpm plugin remove`. Nothing about installing a plugin edits
  * this file.
+ *
+ * `fetch` is the app behind `withInternalDispatch`: the queue consumer and the cron entry relay
+ * their work to `POST /__internal/dispatch` over the `SELF` service binding, answered there
+ * before the app (and its middleware) sees the request (kit-platform-cloudflare's `dispatch.ts`).
  */
 
 import { createAgentRunWorkflow } from '@rocketflare/kit-platform-cloudflare/agent-run'
+import { withInternalDispatch } from '@rocketflare/kit-platform-cloudflare/dispatch'
 import { emailHandler } from '@rocketflare/kit-platform-cloudflare/email'
 import { createNotificationsHub } from '@rocketflare/kit-platform-cloudflare/notifications-hub'
 import { queueHandler } from '@rocketflare/kit-platform-cloudflare/queue'
@@ -34,7 +39,7 @@ export class AgentRunWorkflow extends createAgentRunWorkflow(kit) {}
 export * from './plugins/worker-exports'
 
 export default {
-  fetch: app.fetch,
+  fetch: withInternalDispatch(kit, app.fetch),
   queue: queueHandler(kit),
   scheduled: scheduledHandler(kit),
   email: emailHandler(kit),

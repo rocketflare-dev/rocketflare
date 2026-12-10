@@ -4,6 +4,8 @@
  * app's host builds ONCE for the batch (every job of the batch shares that platform) and the host's
  * database opener (one handle per message). A queue consumer has no `waitUntil`: every job awaits
  * its work, so each handle closes after it without the tracker the cron and email entries use.
+ * With the relay configured (`./dispatch.ts`) each message runs in the Worker's own placed `fetch`
+ * instead, and this invocation only applies the verdicts.
  *
  * One `queue` export serves every queue bound to the Worker, so it routes on `batch.queue`. The
  * jobs queue is matched by PREFIX (`isJobsQueue`, `<APP_SLUG>-jobs`) because the NAME differs per

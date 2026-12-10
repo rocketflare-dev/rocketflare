@@ -8,6 +8,7 @@
   "exports": {
     "./agent-run": "./src/agent-run.ts",
     "./database": "./src/database.ts",
+    "./dispatch": "./src/dispatch.ts",
     "./email": "./src/email.ts",
     "./internal/hub-headers": "./src/internal/hub-headers.ts",
     "./internal/invocation": "./src/internal/invocation.ts",

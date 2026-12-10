@@ -101,6 +101,8 @@ const BINDING_SECTIONS: Array<{ section: string; keys: string[]; scopedKey?: str
   { section: 'workflows', keys: ['binding', 'class_name'], scopedKey: 'name' },
   { section: 'r2_buckets', keys: ['binding'], scopedKey: 'bucket_name' },
   { section: 'analytics_engine_datasets', keys: ['binding'], scopedKey: 'dataset' },
+  // `service` names a Worker, and a Worker name is account-scoped: SELF is each file's own name.
+  { section: 'services', keys: ['binding'], scopedKey: 'service' },
 ]
 
 // ---- must match -------------------------------------------------------------------------
