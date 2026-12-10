@@ -84,6 +84,7 @@ interface AppConfigBefore {
   NEON_LOCAL_PROXY?: string | undefined
   NO_INDEX: boolean
   OAUTH_ENCRYPTION_KEY?: string | undefined
+  INTERNAL_DISPATCH_SECRET?: string | undefined
   OBSERVABILITY_CAPTURE_CONTENT: boolean
   OBSERVABILITY_PRESET?: 'langfuse' | 'phoenix' | 'generic' | undefined
   OBSERVABILITY_SPAN_RETENTION_DAYS: number

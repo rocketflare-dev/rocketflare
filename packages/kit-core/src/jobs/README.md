@@ -8,9 +8,9 @@ How jobs, cron and the actor stamp fit the whole app: `docs/CONCEPTS.md` §5.
 | File | What |
 |---|---|
 | `internal/producer.ts` | `enqueueJob`, `enqueueJobs`, `requireJobsQueue`, `JobsQueueNotConfiguredError`, `isJobsQueue`, `buildJobEnvelope` |
-| `internal/consumer.ts` | `processJobsBatch`: the tenant and unit checks, the actor, dispatch, retries |
+| `internal/consumer.ts` | `runJob`: one message's run as a verdict (the tenant and unit checks, the actor, dispatch, retries); `processJobsBatch`: a batch, each message through the relay or in-process |
 | `internal/job-actor.ts` | who a job acts for: `LOST_ACCESS_POLICY`, `UNGATED_JOB_TYPES` |
-| `internal/scheduled.ts` | `dispatchScheduled`: the cron dispatcher, and kit-core's own nightly tasks |
+| `internal/scheduled.ts` | `dispatchScheduled`: the cron dispatcher, and kit-core's own nightly tasks; `relayScheduled`: a tick through the relay or in-process |
 | `internal/tenant-tasks.ts` | a unit's cron task run once per organisation, skipping each organisation where the unit is turned off; a task marked `allTenants: true` sees every organisation |
 | `validated-jobs.ts` | `jobsWithContracts`, `platformWithContracts` |
 
@@ -26,8 +26,10 @@ in `[triggers] crons` in both `apps/web/wrangler.toml` and `apps/web/wrangler.st
 one task in a unit's `scheduledTasks`; a task under an expression no toml carries never runs. Every
 task is try/caught and logged on its own: one failing task never blocks the others. The Worker's
 `scheduled` entry (kit-platform-cloudflare's `scheduled.ts`) builds the invocation and calls
-`dispatchScheduled` with the app's host; nothing reads a unit list at import, the table is derived
-from `host.units` on every tick. Kit crons run hourly or slower.
+`relayScheduled` with the app's host: through the relay (below) when the platform has one, which
+runs `dispatchScheduled` in the Worker's own `fetch`, else `dispatchScheduled` here; a relay that
+fails fails the tick. Nothing reads a unit list at import, the table is derived from `host.units`
+on every tick. Kit crons run hourly or slower; a relayed tick has a request's CPU limit.
 
 ## The queue
 
@@ -38,7 +40,18 @@ composed `jobInputSchema` (`packages/shared/src/jobs.ts`, built by `buildJobSche
 platform's `JobsQueue` (`platform.jobs`: `platformOf(c).jobs` in a request, `ctx.platform.jobs` in a
 job). Consumer `processJobsBatch(batch, { env, config, logger, platform, createDb })` (`internal/consumer.ts`), over the
 neutral `JobBatch` (`packages/kit-core/src/platform/types.ts`), dispatching on `type` to the handler the job's unit
-registers. The Worker's
+registers.
+
+**The relay (#389).** One message's run is `runJob(envelope, attempts, deps)`: parse, the tenant,
+unit and actor checks, the handler, a handle and a tracer of its own, answered as a `JobVerdict`
+(`{ ack: true }` or `{ retry: true, delaySeconds }`) without touching the message. The batch runs
+its messages at once, each through `platform.dispatch` (a `Dispatcher`) when the platform has one,
+else `runJob` in-process, and applies each verdict; a relay that rejects is a retry with
+`backoffSeconds(attempts)`. On Cloudflare the dispatcher is a `fetch` to the Worker's own
+`/__internal/dispatch` over the `SELF` service binding, so the job runs where requests are placed,
+near the database (kit-platform-cloudflare's `dispatch.ts`, `docs/DEPLOY.md` "Topology"); it is
+`null` without the binding or `INTERNAL_DISPATCH_SECRET` (tests, plain Node, `testPlatform`). The
+route itself calls `runJob`, never the relay, so a message is relayed once. The Worker's
 entry is `queueHandler(kit)` (kit-platform-cloudflare's `queue.ts`): it routes `batch.queue` by
 prefix (`isJobsQueue(name, cfg)`: `<APP_SLUG>-jobs`, because the name differs per environment), wraps the `MessageBatch`, and
 builds the batch's platform once. Nothing here names a Cloudflare type
@@ -74,7 +87,8 @@ job.
   it. A test hands `platform: testPlatform(env)` (`packages/kit-testkit/src/fixtures/platform.ts`). `platform.jobs` checks
   each envelope against the app's contracts on send, and the consumer parses it with
   `ctx.contracts.jobs.jobEnvelopeSchema`, the contracts `kit` holds. Each message gets its own DB
-  client, closed in `finally` after the consumer awaits `tracer.flush()`. An AI handler brackets its
+  client, closed in `finally` after the consumer awaits `tracer.flush()` (a close that fails is
+  logged; the job, which ran, is still acked). An AI handler brackets its
   work in `withAgentTrace(..., { kind: 'job', spanName: 'invoke_workflow <type>' })`
 - **Never `waitUntil` in a consumer — await everything.** A handler that throws is retried, one that
   returns is acked; handlers must be idempotent (delivery is at least once)

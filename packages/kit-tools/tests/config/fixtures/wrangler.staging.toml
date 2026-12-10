@@ -240,5 +240,15 @@ class_name = "AgentRunWorkflow"
 [version_metadata]
 binding = "CF_VERSION_METADATA"
 
+# The relay (#389): the queue consumer and the cron entry POST each message, and each tick, to
+# this Worker's own `fetch` (`/__internal/dispatch`), so the work runs where requests are placed,
+# near the database. `service` is THIS Worker's `name` (it differs per environment); a `fetch`,
+# never RPC: placement ignores RPC and named entrypoints. Needs the INTERNAL_DISPATCH_SECRET
+# Worker secret (`pnpm provision secrets`); without it the work runs in-process (docs/DEPLOY.md
+# § Topology).
+[[services]]
+binding = "SELF"
+service = "rocketflare-staging"
+
 # ---- Added in later phases (keep this list in sync with wrangler.toml) ----------
 # Phase 4 (D19): optional [[analytics_engine_datasets]] for product telemetry — not wired yet

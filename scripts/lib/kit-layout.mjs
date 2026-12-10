@@ -760,6 +760,10 @@ export const LAYOUT = Object.freeze({
     ],
     large: {},
     single: {},
+    added: {
+      'dispatch.ts':
+        "new in 1.x (#389): the relay, the platform's `dispatch` over the SELF binding and the route in front of `fetch`",
+    },
   },
 
   'kit-ui': {

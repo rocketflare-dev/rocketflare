@@ -1063,12 +1063,22 @@ work goes to `AGENT_RUN_WORKFLOW`, and cron only dispatches.
   `document.index`/`document.convert`/`document.reembed`, `chat.compact`. The magic link stays
   inline. A message that fails all its `max_retries` lands in the dead-letter queue
   (`<app>-jobs-dlq`, `-staging` on staging; no consumer bound, inspected from the dashboard) rather
-  than being deleted. **A job runs far from the database.** `[placement]` places
-  the `fetch` handler only, so a job's, a cron task's and an inbound email's statements each pay
-  the distance from wherever Cloudflare started the handler (about 140 ms a statement in the one
-  measurement, against 10–15 ms in a request that is near it, which the region hint `pnpm provision neon`
-  writes gives from the first request and Smart Placement only once it has decided; `docs/DEPLOY.md`, "Topology"). Batch a job's
-  writes into one statement.
+  than being deleted. **A job is relayed to the placed `fetch` (#389).** `[placement]` places
+  the `fetch` handler only, so a consumer or a cron trigger started far away would pay that
+  distance on every statement (about 140 ms in the one measurement, against 10–15 ms in a request
+  near the database). So each message is run by `runJob(envelope, attempts, deps)`
+  (`packages/kit-core/src/jobs/internal/consumer.ts`), which answers a verdict (`ack`, or `retry`
+  with the backoff) and touches no message, and the consumer hands it to the platform's relay,
+  `platform.dispatch` (`Dispatcher`), when there is one: on Cloudflare a `POST
+  /__internal/dispatch` to the Worker's own entry over the `SELF` service binding, answered before
+  the Hono app and admitted only with `INTERNAL_DISPATCH_SECRET` and no `request.cf`
+  (`packages/kit-platform-cloudflare/src/dispatch.ts`). The consumer runs a batch's messages at
+  once and applies each verdict; a relay that fails is a retry. A cron tick goes the same way
+  (`relayScheduled`). No `SELF` binding or no secret (tests, plain Node, `testPlatform`) = the work
+  runs in-process. It works under a region hint (the one `pnpm provision neon` writes), as
+  observed, not guaranteed; under Smart Placement before it decides it gains nothing
+  (`docs/DEPLOY.md`, "Topology"). An inbound email is not relayed. Batch a job's writes into one
+  statement all the same.
   Detail: `.claude/rules/kit/api.md`.
 - **Who background work runs as (the actor).** One `Actor` type (`packages/kit-core/src/permissions/internal/actor.ts`): a
   `person` (`userId`, `tenantId`, `role`, `groupIds`, and `via` — `session`, `apiKey`, `mcp`,
@@ -1117,8 +1127,9 @@ work goes to `AGENT_RUN_WORKFLOW`, and cron only dispatches.
   (`KIT_CRONS`), so a key the reader cannot see (a constant) never lets a kit cron be stripped —
   provisioning only ever adds them.
   `scheduled.ts` looks up the task by expression; the Worker's `scheduled` entry is
-  `scheduledHandler(kit)` (`packages/kit-platform-cloudflare/src/scheduled.ts`), which hands kit-core's
-  `dispatchScheduled(inv, cron)` an `Invocation` (config, platform, database opener and a recorded
+  `scheduledHandler(kit)` (`packages/kit-platform-cloudflare/src/scheduled.ts`), which relays the tick
+  (`relayScheduled`, above: `platform.dispatch` when there is one) to kit-core's
+  `dispatchScheduled(inv, cron)` with an `Invocation` (config, platform, database opener and a recorded
   `waitUntil`, `packages/kit-core/src/platform/host.ts`); a task gets `ctx.platform`, required. `0 4 * * *` prunes; `16 * * * *`
   (hourly, so an idle Neon compute can suspend between sweeps) runs `sweepLostRuns` — up to 100
   active runs untouched for 10 minutes, oldest first, each
@@ -1204,9 +1215,11 @@ work goes to `AGENT_RUN_WORKFLOW`, and cron only dispatches.
 tenant (there is no activity log to write to); a row written on sign-in or by an IdP identity
 event carries no actor, since none exists yet; a plugin's own Workflow class gets no actor on its steps (`WorkflowInvocation.actor`
 exists, nothing sets it); the DO 101 upgrade is untestable under Node; nothing reads or
-replays the dead-letter queue (no consumer, no alert, no admin view); background work is not placed
-near the database (placement covers `fetch` only: a job, a cron task, an inbound email, and
-as far as Cloudflare documents a Workflow step, run where Cloudflare starts them), and nothing but
+replays the dead-letter queue (no consumer, no alert, no admin view); a job and a cron tick reach
+the database through the relay only as far as placement puts the Worker's own `fetch` (observed
+under a region hint, never documented; nothing under undecided Smart Placement), and a relayed
+tick runs under a request's `cpu_ms`, not a cron trigger's 15 minutes; an inbound email, and as
+far as Cloudflare documents a Workflow step, run where Cloudflare starts them; nothing but
 the database's region is pinned for residency (no jurisdiction on `FILES` or the notifications
 Durable Object or KV, none possible for jobs or crons: `docs/DEPLOY.md`, "Data residency"); no vitest-pool-workers smoke
 project. Every member is on the platform, but the run body still defaults its agents to the app's

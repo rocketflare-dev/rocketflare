@@ -150,7 +150,13 @@ turn was investigated and rejected (`docs/CONCEPTS.md` §9 Known gaps): steps do
   `ctx.env.JOBS_QUEUE`. Per message: invalid envelope → `ack()` (poison), handler ok → `ack()`, handler threw → `retry({
   delaySeconds })` (30 s doubling, 15 min cap; toml `max_retries = 3`, `retry_delay = 60` only for a
   retry without an explicit delay); own DB client per message, closed in `finally`; **no `waitUntil`
-  in a consumer**. Plain function so tests call it (`.claude/rules/kit/testing.md`)
+  in a consumer**. Plain function so tests call it (`.claude/rules/kit/testing.md`). **The relay
+  (#389)**: each message's run is `runJob` (a verdict, no message touched), and with the `SELF`
+  service binding (`[[services]]`, both tomls, `service` = the toml's own `name`) and the
+  `INTERNAL_DISPATCH_SECRET` secret the consumer and the cron entry hand each message or tick to
+  the Worker's own `POST /__internal/dispatch` (`platform.dispatch`, kit-platform-cloudflare's
+  `dispatch.ts`, answered before the Hono app), so the work runs where requests are placed. Never
+  RPC or a named entrypoint there: placement ignores both. Without either, it runs in-process
 - `scheduledHandler(kit)` (`packages/kit-platform-cloudflare/src/scheduled.ts`): `invocationOf(host, env, ctx)`
   (config, platform, `kit.database`, a recorded `waitUntil`) → kit-core
   `dispatchScheduled(host, inv, controller.cron)`, the tasks of `kit.units` keyed on the cron (`'0 4 * * *'` →

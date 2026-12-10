@@ -1182,7 +1182,9 @@ const PLATFORM_ENTRIES = Object.freeze([
   'platform',
   'step',
   'storage',
-  // The Worker's exports: the queue and cron handlers, inbound email, the hub, the Workflow class.
+  // The Worker's exports: the queue and cron handlers, inbound email, the hub, the Workflow class,
+  // and the relay's route in front of `fetch`.
+  'dispatch',
   'email',
   'notifications-hub',
   'queue',

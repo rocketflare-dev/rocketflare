@@ -46,7 +46,8 @@ The root modules, one concept each:
 | `ai.ts` | `ModelRuntime` and `DocumentConverter` over the Workers AI binding (`AI`, the toml's `[ai]`): the only file that reads `AI` for the kit |
 | `jobs.ts` | `JobsQueue` over the `JOBS_QUEUE` producer binding (the binding already has the neutral shape) |
 | `queue.ts` | the Worker's `queue` entry: `queueHandler(host)` turns a `MessageBatch` into the neutral `JobBatch` and hands it to kit-core's `processJobsBatch`, with the config and platform built once for the batch |
-| `scheduled.ts` | the Worker's `scheduled` entry: `scheduledHandler(host)` reads the cron expression and runs kit-core's `dispatchScheduled` |
+| `scheduled.ts` | the Worker's `scheduled` entry: `scheduledHandler(host)` reads the cron expression and hands it to kit-core's `relayScheduled` (the relay, else `dispatchScheduled` here) |
+| `dispatch.ts` | the relay (#389): `cloudflareDispatch`, the platform's `dispatch` over the `SELF` service binding (a `fetch` to the Worker's own entry, so the work is placed near the database), and `withInternalDispatch(host, fetch)`, which answers `POST /__internal/dispatch` before the app, admitting only `INTERNAL_DISPATCH_SECRET` with no `request.cf` |
 | `email.ts` | the Worker's `email` entry: `emailHandler(host)` runs kit-core's `dispatchEmail` |
 | `mailer.ts` | `Mailer` over Cloudflare Email Sending, the `EMAIL` `send_email` binding, declared only for `EMAIL_SENDER = "cloudflare"` (`docs/DEPLOY.md` § Email sender) |
 | `storage.ts` | `StorageService` over R2: the kit's file store (`FILES`) and any other bucket by its binding name |
@@ -121,7 +122,7 @@ createNotificationsHub<AppBindings>() {}`, a class declaration for the same reas
 
 - **Kit code never reads a binding.** Each adapter is the only reader of its binding (`AI`,
   `HYPERDRIVE`, `FILES`, `RATE_LIMIT_KV`, `NOTIFICATIONS_HUB`, `AGENT_RUN_WORKFLOW`, `EMAIL`,
-  `JOBS_QUEUE`); kit code holds `platform.*`. The Cloudflare side of each capability, with source
+  `JOBS_QUEUE`, `SELF`); kit code holds `platform.*`. The Cloudflare side of each capability, with source
   guards that the neutral side never names its binding, is tested in
   this package's `tests/config/platform-*.test.ts` (`platform-runs.test.ts` for the Workflow
   binding, `platform-jobs.test.ts` for the queue).
