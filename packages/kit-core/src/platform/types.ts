@@ -76,6 +76,36 @@ export interface JobBatch<Body = unknown> {
   ackAll(): void
 }
 
+// ---- Background dispatch --------------------------------------------------------------------
+
+/**
+ * What one queued message's run answers (`runJob`, `jobs/internal/consumer.ts`): acknowledge it
+ * (it ran, it was dropped, or it can never run), or deliver it again after `delaySeconds`.
+ */
+export type JobVerdict =
+  | { readonly ack: true }
+  | { readonly retry: true; readonly delaySeconds: number }
+
+/** What one relayed cron tick answers: how many of its tasks ran and how many failed. */
+export interface CronVerdict {
+  readonly tasks: number
+  readonly failed: number
+}
+
+/**
+ * Runs background work in another invocation of the same app, one message or one tick at a time,
+ * and answers its verdict. The queue consumer and the cron entry hand their work here when the
+ * platform has one (`processJobsBatch`, `relayScheduled`); with none (`null`: tests, plain Node, a
+ * runtime with no relay) they run it in-process. On Cloudflare it is a `fetch` to the Worker's own
+ * entry, so the work runs where requests are placed, near the database
+ * (`@rocketflare/kit-platform-cloudflare/dispatch`). A rejection is a failed hand-off: the consumer
+ * retries the message with its usual backoff, and a cron tick fails.
+ */
+export interface Dispatcher {
+  job(envelope: unknown, attempts: number): Promise<JobVerdict>
+  cron(cron: string, scheduledTime: number): Promise<CronVerdict>
+}
+
 // ---- Storage --------------------------------------------------------------------------------
 
 /** Bodies `put` accepts. Prefer a `Blob`/`ArrayBuffer`: a store may need a known length. */
@@ -464,6 +494,11 @@ export interface Platform<Jobs extends JobsQueue = ValidatedJobs> {
   /** Kit-only: the deployed code version's id, recorded on an agent run; absent locally. */
   readonly versionId: string | null
   /**
+   * Kit-only: where the queue consumer and the cron entry hand their work to run (one message or
+   * one tick per call). Absent or `null` = the work runs in the invocation that received it.
+   */
+  readonly dispatch?: Dispatcher | null
+  /**
    * The APP's telemetry, not the runtime's: one more span sink per tracer and one more destination
    * per log line (`../observability/telemetry.ts`). No runtime builder sets it; the app adds it
    * where it builds its platform (`kit.platform`). Absent or `null` = the kit's sinks only.
@@ -485,4 +520,5 @@ export const EMPTY_PLATFORM: Platform = Object.freeze({
   converter: null,
   mailer: null,
   versionId: null,
+  dispatch: null,
 })

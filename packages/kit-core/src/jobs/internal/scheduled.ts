@@ -390,3 +390,25 @@ export async function dispatchScheduled(
   logger.info({ tasks: reports.map(r => `${r.task}:${r.status}`) }, 'scheduled run complete')
   return reports
 }
+
+/**
+ * A cron tick as the runtime's entry hands it over: to the platform's relay when it has one
+ * (`platform.dispatch`, which runs {@link dispatchScheduled} in another invocation, placed near the
+ * database), else in this one. A relay that fails rejects: the tick fails, and nothing reruns it
+ * before its next firing.
+ */
+export async function relayScheduled(
+  host: CoreHost,
+  inv: Invocation,
+  cron: string,
+  scheduledTime: number
+): Promise<void> {
+  const relay = inv.platform.dispatch ?? null
+  if (!relay) {
+    await dispatchScheduled(host, inv, cron)
+    return
+  }
+  const logger = loggerFor(inv.config, { handler: 'scheduled', cron }, inv.platform.telemetry)
+  const verdict = await relay.cron(cron, scheduledTime)
+  logger.info({ ...verdict }, 'scheduled: run through the relay')
+}
