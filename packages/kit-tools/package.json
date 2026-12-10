@@ -13,6 +13,7 @@
     "./design/page-identity": "./src/design/page-identity.mjs",
     "./design/ui-build-report": "./src/design/ui-build-report.mjs",
     "./dev/agent-replay": "./src/dev/agent-replay.ts",
+    "./dev/job-payloads": "./src/dev/job-payloads.ts",
     "./dev/tool-egress": "./src/dev/tool-egress.ts",
     "./gate/internal/test-plan": "./src/gate/internal/test-plan.mjs",
     "./gate/test-db": "./src/gate/test-db.mjs",

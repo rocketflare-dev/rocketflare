@@ -247,7 +247,6 @@ export const KIT_PACKAGES = Object.freeze([
         'tenants',
         'unit-hooks',
       ]),
-      `${API}/queues/handlers/activity-record.ts`,
       `${API}/queues/handlers/tenant-purge.ts`,
       ...files(SCHEMA, [
         'access-requests',
@@ -1280,6 +1279,7 @@ const TOOLS_ENTRIES = Object.freeze([
   'design/page-identity',
   'design/ui-build-report',
   'dev/agent-replay',
+  'dev/job-payloads',
   'dev/tool-egress',
   'gate/test-db',
   'gate/test-tiers',
@@ -1508,6 +1508,7 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'email/internal/inbound',
     'email/internal/email-address',
     'email/internal/layout',
+    'email/internal/outbox',
     'jobs/internal/consumer',
     'jobs/internal/scheduled',
     'events/internal/emit',

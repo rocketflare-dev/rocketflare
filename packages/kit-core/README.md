@@ -36,12 +36,12 @@ and the route helpers read what it set), so it is divided into folders, not into
 | Folder | What lives there |
 |---|---|
 | (root) | the standard files: unit, config, schema, relations |
-| `activity/` | the organisation's activity log: the writer and its queued insert |
+| `activity/` | the organisation's activity log: the writer |
 | `admin/` | the global admin console, the one cross-tenant surface |
 | `config/` | the config builder every package declares its slice with, the config type registry, the var readers |
 | `crypto/` | ids, random tokens, one-way hashes and the canonical JSON they hash |
 | `db/` | the database client, tenant scoping, row-level security, the column helpers every table uses, the SQL supplements |
-| `email/` | outbound transactional email, the inbound email dispatcher, recipient addresses |
+| `email/` | outbound transactional email and its outbox, the inbound email dispatcher, recipient addresses |
 | `events/` | plugin events: the registry, emit, subscribers and delivery |
 | `features/` | feature flags: the one check a gate makes, where a flag comes from, the stored half |
 | `files/` | stored files and uploads: the files index, reading and deleting a file as a person, upload targets, the storage service |

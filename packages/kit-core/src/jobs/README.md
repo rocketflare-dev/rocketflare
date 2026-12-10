@@ -15,8 +15,7 @@ How jobs, cron and the actor stamp fit the whole app: `docs/CONCEPTS.md` §5.
 | `validated-jobs.ts` | `jobsWithContracts`, `platformWithContracts` |
 
 A job's handler is not here: it sits in the area that owns the job, named after its type
-(`src/email/email-send.ts`, `src/activity/activity-record.ts`, `src/events/event-deliver.ts`,
-`src/org/tenant-purge.ts`), and its package's `unit.ts` registers it.
+(`src/email/email-send.ts`, `src/events/event-deliver.ts`, `src/org/tenant-purge.ts`), and its package's `unit.ts` registers it.
 
 ## Cron
 
@@ -73,7 +72,16 @@ job.
   `SharedPlugin.jobs`, its handlers `ServerPlugin.jobHandlers`, checked against the types IT
   declared
 - The `type` string is the version seam: a breaking payload change is a new type
-  (`email.send.v2`), never an edited schema. Messages carry ids, not rows
+  (`email.send.v2`), never an edited schema
+- **Messages carry ids, not content** (enforced). A queue message is held by the platform outside
+  the database's region (`docs/DEPLOY.md` § Data residency), so a payload holds ids, numbers,
+  booleans, enums, times and identifiers of at most 200 characters. The gate
+  (`apps/web/tests/config/job-payloads.test.ts`) and `pnpm plugin check` walk every unit's payload
+  schemas (`@rocketflare/kit-tools/dev/job-payloads`) and refuse a string with no `max` or a longer
+  one, `.email()` / `.url()`, `z.unknown()`, `z.any()`, `z.record()`, and a field named `html`,
+  `body`, `content`, `text`, `subject`, `email`, `message` or `prompt`. An exception is an
+  allowlist line, `<type>.<field>` with its reason (the kit's only shrinks). Content that must
+  travel goes in a row first and the job carries its id: the email outbox below is the model
 - An app's own job is its domain's unit's `jobs` and `jobHandlers`, the same as a plugin's.
 - Copy kit-ai's `knowledge/documents/document-index.ts` (the shortest kit handler) or
   `packages/plugin-example-feature/src/jobs/ping.ts` (shortest overall; `POST /api/example-feature/ping` is
@@ -97,8 +105,9 @@ job.
   15 min cap; the toml's `max_retries = 3` ends it. Unknown queue → `ackAll()`
 - **A job naming a tenant runs only while it is `active`**: before dispatch the consumer reads
   `tenants.status` for a payload `tenantId` (a UUID) and acks the message unrun otherwise —
-  suspended or deleted, kit and plugin jobs alike; `RUN_FOR_ANY_TENANT` (`tenant.purge`,
-  `activity.record`) is the exception list. kit-ai's unit's `onJobDropped` leaves a dropped `document.index` /
+  suspended or deleted, kit and plugin jobs alike; `RUN_FOR_ANY_TENANT` (`tenant.purge`) is the
+  exception list. kit-core's `onJobDropped` settles a dropped `email.send`'s outbox row `dropped` with its
+  content cleared; kit-ai's leaves a dropped `document.index` /
   `document.convert`'s `pending` row `failed` for Retry. A test consuming such a job creates the
   tenant first (`docs/CONCEPTS.md` §1)
 - **The actor stamp** (`internal/job-actor.ts`, `docs/CONCEPTS.md` §5). An envelope may carry
@@ -109,7 +118,7 @@ job.
   (`resolveJobActor`): none → the system actor of the unit that handles the type (a job always has
   a `ctx.actor`); system → `systemActor(unit)`;
   person → re-derived in the job's payload tenant (`currentEnqueuer`). `UNGATED_JOB_TYPES`
-  (`tenant.purge`, `activity.record`, `event.deliver`) run as their unit on the person's behalf. A
+  (`tenant.purge`, `event.deliver`) run as their unit on the person's behalf. A
   person who lost access: `LOST_ACCESS_POLICY` — `'refuse'` acks, runs `onJobDropped` and writes
   a `job.refused` activity row; `'run-as-system'` runs it as its unit. `ctx.platform.jobs` stamps
   the job's follow-ons with its unit's system actor. A test sets the policy per batch with
@@ -121,8 +130,21 @@ job.
 
 ## The kit's jobs
 
+- **The email outbox** (`src/email/internal/outbox.ts`, the `email_outbox` table). `email.send`'s
+  payload is `{ emailId, tenantId? }`. The caller writes the row (recipient, subject, html, text,
+  link, reason, the organisation or null) in the transaction of the change that caused it where
+  there is one (`writeOutboxEmail`, then `enqueueOutboxEmail` after the commit), or both at once
+  (`queueEmail`; a domain or a plugin: `queueEmail(ctx, …)` from `@rocketflare/kit-sdk/email`).
+  The handler reads the row under the payload's tenant, sends, and settles it `sent` (or `logged`
+  with no sender) with `sentAt` and the provider's id, clearing every content column, the
+  address included; a row already settled is not sent again. What stays: the reason, the
+  organisation, the status and the times. kit-core's nightly sweep (`0 4 * * *`) settles a row
+  still `pending` after 7 days `expired`, clearing it, and deletes every row after 30
+- `activity.record` is gone: an activity row is inserted where it happens
+  (`recordActivityAs`, `@rocketflare/kit-sdk/events`)
+
 - Queued: `email.send` (invitation create/bulk/resend, access-request decided — never the magic
-  link, which stays inline), `activity.record`, `document.index`, `document.convert`,
+  link, which stays inline), `document.index`, `document.convert`,
   `document.reembed`, `chat.compact`, `tenant.purge`, `event.deliver`, `knowledge.extract`
 - A message that throws on every one of `max_retries` goes to the dead-letter queue
   (`dead_letter_queue` in both tomls: `<app>-jobs-dlq`, `-dlq-staging`). Nothing consumes it — a

@@ -22,6 +22,7 @@ import {
   governanceProblems,
   unitToolDeclarations,
 } from '../plugins/internal/plugin-lib.mjs'
+import { jobPayloadFindings } from './job-payloads'
 
 /** What the report reads from the app: its units, its contracts, its config loader and its agents. */
 export interface ToolEgressApp {
@@ -47,7 +48,10 @@ export async function toolEgressReport(app: ToolEgressApp) {
       loadConfig: app.config,
     })
   )
-  return { ...report, governance }
+  // The ids-only rule over every job payload the units declare (`./job-payloads.ts`), so
+  // `pnpm plugin check` reads it from this one run.
+  const jobPayloads = jobPayloadFindings(app.contracts.units)
+  return { ...report, governance, jobPayloads }
 }
 
 /** One problem `pnpm plugin check` raises over the app's tools: `fail` fails the check. */

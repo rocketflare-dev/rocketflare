@@ -124,6 +124,16 @@ environment's Worker (the parity test does not check `[[services]]` yet). The al
 is the `global_fetch_strictly_public` compatibility flag, in both tomls' `compatibility_flags`; the
 kit's tomls do not carry it. `docs/DEPLOY.md` § Troubleshooting.
 
+## Queues and Workflows hold ids, never content
+
+A queue message and a Workflow step's return value are stored by Cloudflare, not in the database,
+and not in the database's region (`docs/DEPLOY.md` § Data residency). A job payload carries ids,
+numbers, enums, times and identifiers of at most 200 characters: the gate
+(`apps/web/tests/config/job-payloads.test.ts`) and `pnpm plugin check` refuse free text, an
+address and a field named like content. A step returns ids and statuses: what it read or wrote
+goes to a row, and the next step reads the row. Content that must travel goes in a row first, as
+the email outbox does (`packages/kit-core/src/jobs/README.md`).
+
 ## `[limits] cpu_ms` is per step
 
 Workflows bound CPU **per `step.do`** by the script's `cpu_ms` (30 s default, 300 s max on Paid).

@@ -406,7 +406,6 @@ export const LAYOUT = Object.freeze({
       // activity, notifications, admin, home
       [`${S}/activity.ts`, 'activity/activity.ts'],
       [`${S}/activity-writer.ts`, 'activity/activity-writer.ts'],
-      [`${H}/activity-record.ts`, 'activity/activity-record.ts'],
       [`${SC}/activity-events.ts`, 'activity/tables/activity-events.ts'],
       [`${S}/notifications.ts`, 'notifications/notifications.ts'],
       [`${SC}/notifications.ts`, 'notifications/tables/notifications.ts'],
@@ -444,6 +443,10 @@ export const LAYOUT = Object.freeze({
         'the `ALLOWED_EMAIL_DOMAINS` fence, a leaf so invitations and admission both import it without a cycle; published through `identity/admission`',
       'email/internal/layout.ts':
         "the kit's email shell and button, out of `email/outbound.ts`, kit-internal: kit-sdk's `email` publishes them so a unit's own emails match the kit's",
+      'email/internal/outbox.ts':
+        "the email outbox (#389): an email is a row and `email.send` carries its id, kit-internal: kit-sdk's `email` publishes `queueEmail` over it",
+      'email/internal/tables/email-outbox.ts':
+        'the `email_outbox` table (#389), kit-internal: the queued email whose content is cleared once it is sent',
     },
     crossed: {
       'files/files.ts': 'kit-ai',
@@ -1160,6 +1163,8 @@ export const LAYOUT = Object.freeze({
       deploy: 'the deploy bundle’s library; its two commands, `bundle` and `deployer`, are bins',
     },
     added: {
+      'dev/job-payloads.ts':
+        'the ids-only rule over every job payload schema (#389): the app gate test and `plugin check` read it',
       'plugins/internal/kit-names.mjs':
         'what a plugin may import from the kit, by name: the public rows of the kit’s ledger, which `plugin check|add|upgrade` and `kit:upgrade` compare a plugin’s `uses` with',
       'plugins/internal/kit-names.d.mts': 'with its module',

@@ -65,6 +65,7 @@ import {
   governanceProblems,
   hasBarrelLine,
   isVendored,
+  jobPayloadProblems,
   jsonKeyLine,
   kitRangeAdmits,
   kitRangeOf,
@@ -1065,6 +1066,11 @@ function cmdCheck(args, host) {
     // **The trifecta and `maxAutonomy`**, over the same values — and the trifecta over the static
     // read too, for a builder that queries before it builds: warnings in this release.
     for (const p of governanceProblems(report, egressDeclarations)) {
+      add(p.severity, p.id, { file: p.file, problem: p.problem, fix: p.fix })
+    }
+    // **Job payloads carry ids** (#389), read from the same run's values: a plugin job whose
+    // payload could hold content fails. Without the values it is not checked (the note above).
+    for (const p of jobPayloadProblems(report, anchors)) {
       add(p.severity, p.id, { file: p.file, problem: p.problem, fix: p.fix })
     }
   }

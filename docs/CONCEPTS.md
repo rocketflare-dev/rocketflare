@@ -223,8 +223,8 @@ suites on vitest 4, §9 — never part of the gate).
   chat compaction, an email, an event delivery, a plugin's job. Dropped rather than deferred,
   because each restarts from its own state after reactivation: a re-embed from the stale count,
   a document from Retry (a dropped index or conversion leaves a `pending` document `failed`),
-  compaction on the next turn. Two always run: `tenant.purge` (the teardown of a tenant that no
-  longer exists) and `activity.record` (a record of what already happened). A deleted tenant's
+  compaction on the next turn. One always runs: `tenant.purge` (the teardown of a tenant that no
+  longer exists). A dropped email's outbox row is settled `dropped`, its content cleared. A deleted tenant's
   jobs read as not active too.
 - **Deleting a tenant has two halves.** The `tenantRef()` FK cascade removes everything in
   Postgres; the **`tenant.purge`** job (§5) removes the R2 prefix and runs each plugin's
@@ -1104,7 +1104,7 @@ work goes to `AGENT_RUN_WORKFLOW`, and cron only dispatches.
   stamp → dispatched exactly as before, no `actor` on the context; a system stamp → that unit's
   system actor; a person stamp → that person re-derived NOW in the JOB's tenant (never the
   stamp's), through the agent run's own membership read (`currentEnqueuer`; a global admin passes
-  in any tenant). `tenant.purge`, `activity.record` and `event.deliver` are never gated: they run as
+  in any tenant). `tenant.purge` and `event.deliver` are never gated: they run as
   their unit's system actor on the person's behalf. **Lost access** is one value,
   `LOST_ACCESS_POLICY` in `packages/kit-core/src/jobs/internal/job-actor.ts`: `'refuse'` (the kit's) acks the job without
   running it, runs its unit's `onJobDropped` and writes a `job.refused` activity row (as kit-core's
@@ -1112,6 +1112,16 @@ work goes to `AGENT_RUN_WORKFLOW`, and cron only dispatches.
   only logged, `jobs: the person who enqueued it no longer has access; refused`);
   `'run-as-system'` runs it as its unit on their behalf. How an app reads and passes the actor:
   `docs/KIT-API.md` §2.
+- **Queues and Workflows hold ids, never content.** A queue message and a Workflow step's
+  result are stored by Cloudflare outside the database's region (`docs/DEPLOY.md` § Data
+  residency). A job payload carries ids, numbers, enums, times and identifiers of at most 200
+  characters, and the gate (`apps/web/tests/config/job-payloads.test.ts`) and `pnpm plugin check`
+  refuse one that could hold free text (`packages/kit-core/src/jobs/README.md`). Content that must
+  travel goes in a row first: `email.send` carries the id of an `email_outbox` row, which the
+  handler reads, sends and clears (the address included), and a nightly sweep expires a row never
+  sent after 7 days and deletes every row after 30. An agent run's steps return ids, statuses and
+  an error code; the error's text is on the `agent_runs` row (§9). An activity row is inserted
+  where it happens: there is no `activity.record` job.
 - **Workflow**: `AgentRunWorkflow` (§9). **Concurrency is a DB claim row, never a `Map`**:
   `ACTIVE_RUN_STATUSES` (exclusive index, includes parked runs) ⊃ `CLAIMABLE_RUN_STATUSES`
   (the claim). Keep those two lists separate. A lost instance is settled on read, and by the
@@ -1211,7 +1221,7 @@ work goes to `AGENT_RUN_WORKFLOW`, and cron only dispatches.
   `EMAIL_SENDER=cloudflare` (§6); Resend is kit-core's over `fetch` and needs no platform.
 
 **Known gaps:** `/api/admin` paths do not nudge; `notification.read` is never emitted;
-`activity.record` has no producer; a job refused for lost access is only logged when it names no
+a job refused for lost access is only logged when it names no
 tenant (there is no activity log to write to); a row written on sign-in or by an IdP identity
 event carries no actor, since none exists yet; a plugin's own Workflow class gets no actor on its steps (`WorkflowInvocation.actor`
 exists, nothing sets it); the DO 101 upgrade is untestable under Node; nothing reads or
@@ -1251,7 +1261,9 @@ inbound email handler is still typed against Cloudflare's `ForwardableEmailMessa
   app's name above, "Sent by …" below), `emailButton(url, label)` and `escapeHtml` from
   `@rocketflare/kit-sdk/email`, the same functions the kit's templates use
   (kit-core `email/internal/layout.ts`). The body is the unit's: it escapes what it puts in. It
-  is sent as an `email.send` job (`ctx.enqueue`), never inline.
+  is queued with `queueEmail(ctx, { to, subject, html, reason, tenantId })` from the same module,
+  which writes the `email_outbox` row and enqueues its id (§5), never inline and never a
+  hand-built `email.send` job.
 - **Storage (D23)**: the `StorageService` seam, `platform.storage` (the `FILES` R2 binding on
   Cloudflare; §5 "The platform seam"). Keys are
   `tenants/<tenantId>/<scope>/<uuid>-<name>`. The `files` table is the immutable index and the only
@@ -1944,6 +1956,9 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   with zero providers, records no model on its spans and no `ai_usage`, and one that does settles
   `failed` with the resolver's sentence, as it always did. The Workflow runs `claim → execute#N → (resume#N | expire#N) → finish`, and
   **every step name carries its round**, because a repeated name replays the recorded result.
+  A step returns ids, statuses and an error code (`RUN_ERROR_CODES`), never text: the platform
+  stores step results outside the database's region (§5), so the failure's sentence is the
+  `agent_runs` row's `error`. An app's own Workflow holds whatever its steps return: keep it ids.
   That body is `runAgentRun` (`workflows/agent-run-body.ts`), written against the neutral `Step`
   in `packages/kit-core/src/platform/types.ts` — the run-engine seam shared with Rocketpod, whose OpenWorkflow
   adapter drives the same body; `AgentRunWorkflow` is the Cloudflare adapter, built by
