@@ -79,7 +79,8 @@ job.
   (`apps/web/tests/config/job-payloads.test.ts`) and `pnpm plugin check` walk every unit's payload
   schemas (`@rocketflare/kit-tools/dev/job-payloads`) and refuse a string with no `max` or a longer
   one, `.email()` / `.url()`, `z.unknown()`, `z.any()`, `z.record()`, and a field named `html`,
-  `body`, `content`, `text`, `subject`, `email`, `message` or `prompt`. An exception is an
+  `body`, `content`, `text`, `subject`, `email`, `message` or `prompt` (`plugin check` warns
+  about a plugin's job in this release, and fails it from a later minor). An exception is an
   allowlist line, `<type>.<field>` with its reason (the kit's only shrinks). Content that must
   travel goes in a row first and the job carries its id: the email outbox below is the model
 - An app's own job is its domain's unit's `jobs` and `jobHandlers`, the same as a plugin's.

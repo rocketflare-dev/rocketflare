@@ -118,11 +118,11 @@ describe('plugin check — a plugin job carrying content fails', () => {
     },
   ]
 
-  it('fails the plugin’s field under its id, and leaves a domain and the kit to the gate', () => {
+  it('warns on the plugin’s field under its id, and leaves a domain and the kit to the gate', () => {
     const report = { jobPayloads: jobPayloadFindings(units) }
     const problems = jobPayloadProblems(report, anchors)
     expect(problems.map(p => [p.severity, p.id, p.file])).toEqual([
-      ['fail', 'notes:job-payload:notes.mail.text', 'packages/plugin-notes/plugin.json'],
+      ['warn', 'notes:job-payload:notes.mail.text', 'packages/plugin-notes/plugin.json'],
     ])
     expect(problems[0]?.fix).toMatch(/carry its id/)
     expect(jobPayloadProblems(null, anchors)).toEqual([])

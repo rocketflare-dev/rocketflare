@@ -2803,8 +2803,11 @@ export function declaresToolBuilder(source) {
  * (`report.jobPayloads`, from `src/dev/job-payloads.ts` in the value report of
  * `apps/web/scripts/tool-egress.ts`) on a job one of `anchors`' plugins declares, as
  * `<plugin>:job-payload:<type>.<field>`. A queue message is held outside the database's region, so
- * a field that could carry content is refused; the kit's own jobs and the app's domains are the
- * gate's to judge. `report` null (the value check could not run) raises nothing.
+ * a field that could carry content is reported; the kit's own jobs and the app's domains are the
+ * gate's to judge, and fail there. A plugin's finding is a WARNING in this release: plugins
+ * published before the rule (the analytics plugin's `table`) would otherwise stop every app's
+ * `plugin add`/`upgrade`; it becomes a failure in a later minor. `report` null (the value check
+ * could not run) raises nothing.
  *
  * @param {{ jobPayloads?: { unit: string, type: string, field: string, reason: string }[] } | null} report
  * @param {readonly { manifest: { id: string }, surface: { anchor: string } }[]} anchors
@@ -2816,7 +2819,7 @@ export function jobPayloadProblems(report, anchors) {
     if (!entry) continue
     const field = f.field || '(payload)'
     out.push({
-      severity: 'fail',
+      severity: 'warn',
       id: `${f.unit}:job-payload:${f.type}.${field}`,
       file: entry.surface.anchor,
       problem: `the job ${f.type} carries \`${field}\`, ${f.reason}`,

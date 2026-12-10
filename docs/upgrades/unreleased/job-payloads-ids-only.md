@@ -31,7 +31,7 @@ Job payloads and agent-run step results now carry ids and statuses only, never c
 - kit-core: `email.send`'s payload is `{ emailId, tenantId? }`, the id of a new `email_outbox` row holding the recipient and the rendered message. The handler reads the row, sends, and clears its content (the address included), keeping the reason, organisation, status and times; a row already settled is not sent again. A dropped job settles its row `dropped`; the nightly sweep expires a row unsent after 7 days and deletes every row after 30.
 - kit-sdk: `queueEmail(ctx, { to, subject, html, text?, link?, reason, tenantId })` from `@rocketflare/kit-sdk/email` writes the row and enqueues the job. `emailSendPayloadSchema` / `EmailSendPayload` are deprecated (use `emailOutboxPayloadSchema`); an `email.send` message in the old shape still queued at deploy fails the envelope check and is acked unsent.
 - kit-core: the `activity.record` job is removed (it had no producer); `activityRecordPayloadSchema` / `ActivityRecordPayload` are deprecated with no replacement. Insert activity where it happens with `recordActivityAs`.
-- kit-tools: `@rocketflare/kit-tools/dev/job-payloads` walks every job payload schema and refuses a string with no `max` or one over 200, `.email()`, `.url()`, `z.unknown()`, `z.any()`, `z.record()`, and a field named `html`, `body`, `content`, `text`, `subject`, `email`, `message` or `prompt`. `apps/web/tests/config/job-payloads.test.ts` runs it in the gate with the app's allowlist (`<type>.<field>` → reason); `pnpm plugin check` fails a plugin's job as `<id>:job-payload:<type>.<field>`.
+- kit-tools: `@rocketflare/kit-tools/dev/job-payloads` walks every job payload schema and refuses a string with no `max` or one over 200, `.email()`, `.url()`, `z.unknown()`, `z.any()`, `z.record()`, and a field named `html`, `body`, `content`, `text`, `subject`, `email`, `message` or `prompt`. `apps/web/tests/config/job-payloads.test.ts` runs it in the gate with the app's allowlist (`<type>.<field>` → reason); `pnpm plugin check` warns about a plugin's job as `<id>:job-payload:<type>.<field>` in this release, and fails it from a later minor: fix a plugin's payload now.
 - kit-agents: an agent run's `execute#N` and `finish` steps return `errorCode` (one of `RUN_ERROR_CODES`) in place of the error's text, which is on the `agent_runs` row as before.
 - Docs: the jobs README, `docs/CONCEPTS.md` §5 and §9, `docs/DEPLOY.md` "Data residency", `.claude/rules/kit/cloudflare.md` ("Queues and Workflows hold ids, never content").
 
@@ -51,6 +51,6 @@ Job payloads and agent-run step results now carry ids and statuses only, never c
 ## Verify
 
 - `pnpm test config apps/web/tests/config/job-payloads.test.ts` passes.
-- `pnpm plugin check` reports no `job-payload` failure.
+- `pnpm plugin check` reports no `job-payload` warning.
 - Under `pnpm dev`, inviting someone logs `[email:dev]` and leaves the invitation's `email_outbox` row `logged` with `recipient`, `subject` and `html` null.
 - `pnpm gate` passes.

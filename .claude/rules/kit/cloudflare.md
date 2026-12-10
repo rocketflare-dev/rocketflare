@@ -129,8 +129,8 @@ kit's tomls do not carry it. `docs/DEPLOY.md` § Troubleshooting.
 A queue message and a Workflow step's return value are stored by Cloudflare, not in the database,
 and not in the database's region (`docs/DEPLOY.md` § Data residency). A job payload carries ids,
 numbers, enums, times and identifiers of at most 200 characters: the gate
-(`apps/web/tests/config/job-payloads.test.ts`) and `pnpm plugin check` refuse free text, an
-address and a field named like content. A step returns ids and statuses: what it read or wrote
+(`apps/web/tests/config/job-payloads.test.ts`) refuses free text, an address and a field named
+like content; `pnpm plugin check` warns about a plugin's job in this release. A step returns ids and statuses: what it read or wrote
 goes to a row, and the next step reads the row. Content that must travel goes in a row first, as
 the email outbox does (`packages/kit-core/src/jobs/README.md`).
 

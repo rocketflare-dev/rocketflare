@@ -1069,7 +1069,7 @@ function cmdCheck(args, host) {
       add(p.severity, p.id, { file: p.file, problem: p.problem, fix: p.fix })
     }
     // **Job payloads carry ids** (#389), read from the same run's values: a plugin job whose
-    // payload could hold content fails. Without the values it is not checked (the note above).
+    // payload could hold content is a warning in this release. Without the values it is not checked (the note above).
     for (const p of jobPayloadProblems(report, anchors)) {
       add(p.severity, p.id, { file: p.file, problem: p.problem, fix: p.fix })
     }

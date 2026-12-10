@@ -1115,8 +1115,9 @@ work goes to `AGENT_RUN_WORKFLOW`, and cron only dispatches.
 - **Queues and Workflows hold ids, never content.** A queue message and a Workflow step's
   result are stored by Cloudflare outside the database's region (`docs/DEPLOY.md` § Data
   residency). A job payload carries ids, numbers, enums, times and identifiers of at most 200
-  characters, and the gate (`apps/web/tests/config/job-payloads.test.ts`) and `pnpm plugin check`
-  refuse one that could hold free text (`packages/kit-core/src/jobs/README.md`). Content that must
+  characters, and the gate (`apps/web/tests/config/job-payloads.test.ts`) refuses one that could
+  hold free text; `pnpm plugin check` warns about a plugin's job in this release
+  (`packages/kit-core/src/jobs/README.md`). Content that must
   travel goes in a row first: `email.send` carries the id of an `email_outbox` row, which the
   handler reads, sends and clears (the address included), and a nightly sweep expires a row never
   sent after 7 days and deletes every row after 30. An agent run's steps return ids, statuses and
