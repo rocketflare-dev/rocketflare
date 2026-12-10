@@ -38,6 +38,9 @@
 #   Queue               <app>-jobs[-staging]        → [[queues.*]] queue           (name-referenced)
 #   Queue (dead letter) <app>-jobs-dlq[-staging]    → [[queues.consumers]] dead_letter_queue (no binding)
 #   R2 bucket           <app>-files[-staging]       → [[r2_buckets]] bucket_name   (name-referenced)
+# With `[vars] DATA_JURISDICTION` set (eu|us|fedramp), the KV namespaces and R2 buckets, a plugin's
+# included, are created in that jurisdiction (`--jurisdiction`); an R2 bucket found only outside it
+# is refused, never moved or shadowed by an empty one.
 #
 # PLUGIN_RESOURCES appends to that list: a JSON array of
 # `{ "type": "kv"|"queue"|"r2", "name": "<already env-suffixed>", "binding": "APPROVALS_CACHE" }`,
@@ -100,6 +103,17 @@ case "$DRIVER" in
   neon|postgres) ;;
   *) echo "DATABASE_DRIVER must be neon or postgres (got \"$DRIVER\")" >&2; exit 2 ;;
 esac
+# DATA_JURISDICTION (`pnpm provision neon` writes it from the database's region): the buckets and
+# the KV namespace are created in it. A jurisdiction is fixed at creation, so an existing resource
+# is never moved (docs/DEPLOY.md § Moving an existing app into a jurisdiction).
+JURISDICTION="$(sed -n 's/^DATA_JURISDICTION *= *"\([^"]*\)".*/\1/p' "$TOML" | head -1)"
+case "$JURISDICTION" in
+  ""|eu|us|fedramp) ;;
+  *) echo "DATA_JURISDICTION must be eu, us, fedramp or blank (got \"$JURISDICTION\")" >&2; exit 2 ;;
+esac
+J_ARGS=()
+[ -n "$JURISDICTION" ] && J_ARGS=(--jurisdiction "$JURISDICTION")
+MOVE_DOC="docs/DEPLOY.md § Moving an existing app into a jurisdiction"
 KV_NAME="${APP_UPPER}_RATE_LIMIT${KV_SUFFIX}"
 QUEUE_NAME="${APP}-jobs${SUFFIX}"
 DLQ_NAME="${APP}-jobs-dlq${SUFFIX}"
@@ -135,7 +149,7 @@ if [ "$DRIVER" = "postgres" ]; then
   esac
 fi
 
-echo "== ${APP} / ${ENV_NAME} → ${TOML} (DATABASE_DRIVER=${DRIVER})"
+echo "== ${APP} / ${ENV_NAME} → ${TOML} (DATABASE_DRIVER=${DRIVER}, DATA_JURISDICTION=${JURISDICTION:-none})"
 echo
 
 # ---- the resource list --------------------------------------------------------------------
@@ -219,11 +233,15 @@ ensure_kv() {
     })' "$name")"
   if [ -n "$RESULT_ID" ]; then
     echo "kv          ${name}  exists  id=${RESULT_ID}"
+    # The list does not say where a namespace was created, and one is never moved.
+    if [ -n "$JURISDICTION" ]; then
+      echo "            one created before DATA_JURISDICTION stays outside ${JURISDICTION}: ${MOVE_DOC}"
+    fi
     return
   fi
-  echo "kv          ${name}  creating…"
+  echo "kv          ${name}  creating${JURISDICTION:+ in jurisdiction ${JURISDICTION}}…"
   RESULT_ID=""
-  if OUT="$(wr kv namespace create "$name" 2>&1)"; then RESULT_ID="$(created_id "$OUT")"; fi
+  if OUT="$(wr kv namespace create "$name" ${J_ARGS[@]+"${J_ARGS[@]}"} 2>&1)"; then RESULT_ID="$(created_id "$OUT")"; fi
   if [ -z "$RESULT_ID" ]; then echo "$OUT" >&2; echo "could not create the KV namespace or read its id" >&2; exit 1; fi
   echo "kv          ${name}  created id=${RESULT_ID}"
 }
@@ -240,11 +258,19 @@ ensure_queue() {
 ensure_r2() {
   local name="$1"
   RESULT_ID=""
-  if ! wr r2 bucket list 2>/dev/null | grep -qE "name: *${name}\$"; then
+  # `r2 bucket list` lists one jurisdiction's buckets: the default's without the flag.
+  if ! wr r2 bucket list ${J_ARGS[@]+"${J_ARGS[@]}"} 2>/dev/null | grep -qE "name: *${name}\$"; then
+    # A bucket made before DATA_JURISDICTION is not moved, and an empty one beside it would hide
+    # its files from the app: refuse, and say how to move it.
+    if [ -n "$JURISDICTION" ] && wr r2 bucket list 2>/dev/null | grep -qE "name: *${name}\$"; then
+      echo "r2          ${name}  exists OUTSIDE jurisdiction ${JURISDICTION}, and a bucket's jurisdiction never changes." >&2
+      echo "            Nothing was created. Move it (${MOVE_DOC}), or blank DATA_JURISDICTION in both tomls." >&2
+      exit 1
+    fi
     # The list can miss a bucket a moment-old partial run created (or one past its first page):
     # "already exists" (code 10004) from create is that bucket, so find-or-create still holds.
     local out
-    if ! out="$(wr r2 bucket create "$name" 2>&1)"; then
+    if ! out="$(wr r2 bucket create "$name" ${J_ARGS[@]+"${J_ARGS[@]}"} 2>&1)"; then
       if printf '%s' "$out" | grep -qiE 'already exists|10004'; then
         echo "r2          ${name}  exists (create said so)"
         return
@@ -253,7 +279,7 @@ ensure_r2() {
       exit 1
     fi
   fi
-  echo "r2          ${name}  (name-referenced; no id to paste)"
+  echo "r2          ${name}  (name-referenced; no id to paste)${JURISDICTION:+, jurisdiction ${JURISDICTION}}"
 }
 
 HD_ID=""

@@ -351,6 +351,16 @@ export function placementRegionOf(neonRegionId: string): string | undefined {
 }
 
 /**
+ * The Cloudflare jurisdiction a Neon region's data belongs in (`DATA_JURISDICTION`): `eu` for an
+ * AWS region in Europe (`aws-eu-*`, London included) and Neon's one European Azure region
+ * (`azure-gwc`, Germany West Central), else nothing. Cloudflare's `eu` names no UK jurisdiction
+ * of its own, so a London database's files rest in the EU (docs/DEPLOY.md § Data residency).
+ */
+export function dataJurisdictionOf(neonRegionId: string): 'eu' | undefined {
+  return /^aws-eu-[a-z]+-\d+$/.test(neonRegionId) || neonRegionId === 'azure-gwc' ? 'eu' : undefined
+}
+
+/**
  * The read-write endpoint of a branch. Neon endpoints expose `host` only; the `-pooler` variant
  * is a naming convention on the same host, so the result is additionally normalised through
  * `toDirectNeonHost` — Hyperdrive and DDL must both use the direct host (docs/DEPLOY.md).
