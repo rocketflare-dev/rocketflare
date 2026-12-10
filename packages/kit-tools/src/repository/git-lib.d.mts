@@ -16,6 +16,8 @@ export interface Git {
 export function makeGit(cwd: string): Git
 /** True when `repo` answers a quiet `git ls-remote` (no credential prompt). */
 export function repoReachable(repo: string, cwd?: string): boolean
+/** A local checkout's `origin` URL, else its absolute path. */
+export function checkoutRemote(dir: string): string
 export function dirtyTree(cwd: string): string
 
 export interface Mirror {
@@ -76,7 +78,7 @@ export function clobberedTags(lines: readonly string[]): string[]
 export const PLUGIN_MIRROR_ROOT: string
 /** What a mirror fetches: the remote's branches onto its own heads. */
 export const MIRROR_REFSPEC: string
-/** `<root>/<last segment of repo>.git`. One rule, so two scripts share one clone. */
+/** `<root>/<last segment of repo>.git` (`<root>/.local/<name>-<hash>.git` for a local path). One rule, so two scripts share one clone. */
 export function mirrorDirFor(repo: string, root: string): string
 
 export interface FileChange {
