@@ -225,7 +225,7 @@ turn was investigated and rejected (`docs/CONCEPTS.md` §9 Known gaps): steps do
 - `NotificationsHub` DO (`createNotificationsHub()` in `packages/kit-platform-cloudflare/src/notifications-hub.ts`;
   `worker.ts` exports `class NotificationsHub extends createNotificationsHub<AppBindings>() {}` — a
   CLASS, never `export const`, which types the generated binding `any`): one per tenant
-  (`idFromName(tenantId)`), **stateless** (no `ctx.storage`; its `[[migrations]]` is `new_sqlite_classes`, as Cloudflare
+  (`idFromName(tenantId)`, through `namespace.jurisdiction(DATA_JURISDICTION)` when set), **stateless** (no `ctx.storage`; its `[[migrations]]` is `new_sqlite_classes`, as Cloudflare
   no longer creates key-value namespaces), hibernation API (`acceptWebSocket` with tags `tenant:<id>`/`user:<id>`, attachment `{
   userId, sessionId, connectedAt }`), `setWebSocketAutoResponse(ping → pong)` instead of any
   `setInterval`. Publish via RPC — `broadcast(event)`, `broadcastToUser(userId, event)`,

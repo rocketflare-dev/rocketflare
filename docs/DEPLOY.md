@@ -104,7 +104,13 @@ heavy task fans its work out through `JOBS_QUEUE` (§ Crons).
 
 ## Data residency
 
-**The kit as shipped keeps the database in one region and promises nothing else.** Placement is a
+**The kit keeps the database in one region, and its Cloudflare storage in the jurisdiction
+`DATA_JURISDICTION` names, and promises nothing else.** `DATA_JURISDICTION` (`[vars]`, identical in
+both tomls; `eu`, `us`, `fedramp` or blank) is written by `pnpm provision neon` from the Neon
+region: an EU or UK region (`aws-eu-*`, `azure-gwc`) gives `eu`, any other none. It is written
+only while neither environment has storage yet, or when both tomls already say it: a bucket or a
+namespace never changes jurisdiction, so an app provisioned before it moves its storage by hand
+(§ Moving an existing app into a jurisdiction). Placement is a
 latency feature, not a residency control: Cloudflare documents it only as reducing latency, keeps
 1% of requests unplaced as a baseline, and places `fetch` alone. Where each part runs and rests,
 from Cloudflare's documents as read on 2026-12-08:
@@ -117,9 +123,9 @@ from Cloudflare's documents as read on 2026-12-08:
 | An inbound email | anywhere | none |
 | A queued message, at rest (the dead-letter queue included) | not documented. `email.send` carries the address and the rendered body; most other kit jobs carry ids | none documented |
 | A Workflow step (agent runs), and what a step returns, at rest | not documented | none documented |
-| `FILES` (R2) | chosen by Cloudflare from where the bucket was created | a bucket `jurisdiction` (`eu`), set at creation and never changed after. The kit's tomls and provisioning set none, and direct uploads sign for the default endpoint only (`presignR2Put`), not the `<account>.eu.r2.cloudflarestorage.com` a jurisdiction's bucket answers on, so they need a code change first. No `uk` jurisdiction is documented |
-| `NotificationsHub` (Durable Object) | near whoever first reaches it | a namespace `jurisdiction` (`eu`). The kit uses none |
-| `RATE_LIMIT_KV` | KV's central stores, no restriction | a namespace `jurisdiction` (`eu`), set at creation only; cached copies may still leave it. The kit sets none |
+| `FILES` (R2), and a plugin's buckets | chosen by Cloudflare from where the bucket was created; inside `DATA_JURISDICTION` when set | a bucket `jurisdiction` (`eu`, `us`, `fedramp`), set at creation and never changed after. `DATA_JURISDICTION` drives it: provisioning creates the bucket there and writes `jurisdiction` on the binding in both tomls, and direct uploads sign for the jurisdiction's endpoint (`<account>.eu.r2.cloudflarestorage.com`). No `uk` jurisdiction is documented |
+| `NotificationsHub` (Durable Object) | near whoever first reaches it; inside `DATA_JURISDICTION` when set | a namespace `jurisdiction`: the kit addresses every hub through `NOTIFICATIONS_HUB.jurisdiction(<DATA_JURISDICTION>)`. The hub holds nothing at rest, so setting it needs no migration. A plugin's own Durable Object is the plugin's to place |
+| `RATE_LIMIT_KV`, and a plugin's namespaces | KV's central stores; inside `DATA_JURISDICTION` when set | a namespace `jurisdiction`, set at creation only (provisioning passes it); cached copies may still leave it |
 | Workers AI, a tenant's model provider | the provider's choice | not through the kit |
 | Outbound email (`EMAIL_SENDER`) | the sender's: Resend by default (`api.resend.com`), which receives every address and body | the sender's own, not through the kit |
 | A tracing backend, when configured (§ Tracing): user and session ids, and prompts, completions and tool I/O under `OBSERVABILITY_CAPTURE_CONTENT` | the backend's (`LANGFUSE_BASE_URL`, default `cloud.langfuse.com`, or `OTEL_EXPORTER_OTLP_ENDPOINT`) | yes: you choose the backend, or configure none |
@@ -133,6 +139,45 @@ since the queue hands each message to a consumer wherever it starts and the rela
 as placement. Whether
 the EU, the UK or both satisfy a contract is the app's question: `aws-eu-west-2` (London) is in
 the UK, not the EU, and Cloudflare's `eu` jurisdictions do not name the UK.
+
+### Moving an existing app into a jurisdiction
+
+For an app whose buckets and KV namespaces were created before `DATA_JURISDICTION` (provisioning
+leaves its var alone and says so; `provision cloudflare` refuses a bucket that exists only outside
+the jurisdiction). Per environment, staging first; `wr` is `pnpm --filter @rocketflare/web exec
+wrangler`.
+
+1. **Create the bucket in the jurisdiction**, under the name the toml binds:
+   `wr r2 bucket create <app>-files[-staging] --jurisdiction eu` (and each plugin bucket).
+   Cloudflare does not say whether a jurisdiction's bucket may share a name with a default one; if
+   create refuses the name, copy into a temporary bucket first, delete the original, then create
+   it in the jurisdiction and copy back.
+2. **Copy the objects.** With rclone over R2's S3 API: two remotes on the same R2 API token, the
+   source on `https://<account>.r2.cloudflarestorage.com` and the target on
+   `https://<account>.eu.r2.cloudflarestorage.com`, then `rclone copy src:<bucket> dst:<bucket>`
+   (`rclone check` after). Super Slurper (R2 → Data Migration) also copies R2 to R2, and its API
+   takes a jurisdiction for the source and the target; Sippy copies on demand while both run.
+   Uploads made during the copy land in the old bucket: copy again after the switch, or pause
+   uploads.
+3. **Recreate the KV namespace** (rate-limit counters and operation locks only, nothing to copy):
+   `wr kv namespace create <APP>_RATE_LIMIT[_STAGING]_EU --jurisdiction eu`, and write its id into
+   that environment's `[[kv_namespaces]] RATE_LIMIT_KV`.
+4. **Switch both tomls**: `DATA_JURISDICTION = "eu"` in `[vars]` and `jurisdiction = "eu"` on every
+   `[[r2_buckets]]` block (the parity test wants both files alike), then `pnpm types`.
+5. **Deploy** (`pnpm run deploy:staging`, then production). The `NotificationsHub` ids move with
+   the var: open sockets reconnect to the new objects, and the old ones are simply never reached
+   again. Direct uploads sign for the jurisdiction's endpoint from this deploy on; run `pnpm
+   provision cloudflare <env>` to put the CORS rule on the new bucket.
+6. **Delete the old resources** once the app reads its files: `wr r2 bucket delete <name>` (the
+   default one; empty it first), `wr kv namespace delete --namespace-id <old id>`, then `wr kv
+   namespace rename --namespace-id <new id> --new-name <APP>_RATE_LIMIT[_STAGING]`, so the next
+   `pnpm provision cloudflare` finds it by name.
+
+**Locally** the jurisdiction changes nothing: `pnpm dev` emulates the buckets and the namespace
+under `.wrangler/state`, a binding's `jurisdiction` included, and a presigned upload needs the R2
+key pair, which local development does not set. Local workerd refuses Durable Object
+jurisdictions ("not implemented in workerd"), so under `APP_ENV=development` the kit addresses the
+hub without one; deployed, that error would stand rather than place the hub outside it.
 
 ## Database driver (D35)
 
@@ -311,7 +356,7 @@ and needs, per environment:
 
 | What | Where | Written by |
 |---|---|---|
-| `R2_ACCOUNT_ID` — the account id (the S3 endpoint is `<account>.r2.cloudflarestorage.com`) | `[vars]` | `pnpm provision cloudflare <env>` |
+| `R2_ACCOUNT_ID` — the account id (the S3 endpoint is `<account>.r2.cloudflarestorage.com`, or `<account>.<DATA_JURISDICTION>.r2…` when set) | `[vars]` | `pnpm provision cloudflare <env>` |
 | `FILES_BUCKET_NAME` — the `FILES` bucket's own name (the binding cannot tell the Worker) | `[vars]` | `pnpm provision cloudflare <env>`, from the toml's `bucket_name` |
 | A CORS rule allowing `PUT` from `APP_URL`'s origin with `content-type` and `if-none-match` | the bucket | `pnpm provision cloudflare <env>` (`wrangler r2 bucket cors set … --force`, rewritten whole on each run) |
 | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` — an R2 API token's S3 key pair | Worker secrets | **you**, then `pnpm provision secrets <env>` |

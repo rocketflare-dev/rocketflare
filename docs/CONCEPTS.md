@@ -1139,7 +1139,7 @@ work goes to `AGENT_RUN_WORKFLOW`, and cron only dispatches.
   toward the tenant cap forever. Plugins add their own tasks, and each expression must appear in
   both tomls.
 - **Realtime (D8)**: `NotificationsHub` DO, one per tenant, stateless, using the hibernation API
-  with RPC publish. `GET /ws` resolves the cookie itself, and refuses an `Origin` outside the same
+  with RPC publish; addressed inside `DATA_JURISDICTION` when set (`namespace.jurisdiction(j)`). `GET /ws` resolves the cookie itself, and refuses an `Origin` outside the same
   allowlist as CORS and CSRF. Removing a member, signing out, blocking a person, suspending a tenant
   and the identity provider's removals close the affected sockets (`close{User,Session,Tenant}Sockets`,
   code 4001); an open run stream notices the same changes at its next viewer re-check. **"DB is the truth, WebSocket is a
@@ -1219,9 +1219,11 @@ replays the dead-letter queue (no consumer, no alert, no admin view); a job and 
 the database through the relay only as far as placement puts the Worker's own `fetch` (observed
 under a region hint, never documented; nothing under undecided Smart Placement), and a relayed
 tick runs under a request's `cpu_ms`, not a cron trigger's 15 minutes; an inbound email, and as
-far as Cloudflare documents a Workflow step, run where Cloudflare starts them; nothing but
-the database's region is pinned for residency (no jurisdiction on `FILES` or the notifications
-Durable Object or KV, none possible for jobs or crons: `docs/DEPLOY.md`, "Data residency"); no vitest-pool-workers smoke
+far as Cloudflare documents a Workflow step, run where Cloudflare starts them; residency pins
+storage, never processing: the database's region, and `DATA_JURISDICTION` for the R2 buckets, the
+KV namespaces and the notifications hub, but no jurisdiction exists for jobs or crons, a plugin's
+own Durable Object is not placed by it, and an app provisioned before it moves its storage by hand
+(`docs/DEPLOY.md`, "Data residency"); no vitest-pool-workers smoke
 project. Every member is on the platform, but the run body still defaults its agents to the app's
 registry (the host has no agent directory yet). Plugin contexts carry the platform their invocation holds (`PluginContext.platform`, §16);
 only a context a plugin assembled by hand has none: the kit-sdk forms refuse it, and the app's
@@ -1299,7 +1301,9 @@ inbound email handler is still typed against Cloudflare's `ForwardableEmailMessa
     in unit order by `uploadTargets(units)` over the request's `unitsOf(c)`.
   - Signing needs `R2_ACCOUNT_ID`, `FILES_BUCKET_NAME` (vars) and an R2 API token's
     `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` (secrets), plus a CORS rule on the bucket. Provision
-    writes the vars and the CORS rule (`docs/DEPLOY.md`).
+    writes the vars and the CORS rule (`docs/DEPLOY.md`). Under `DATA_JURISDICTION` the URL is
+    the jurisdiction's endpoint (`<account>.<jurisdiction>.r2.cloudflarestorage.com`), where the
+    buckets were created.
   - Without the key pair the bytes pass through the Worker, so a deployed target is capped at
     `MAX_WORKER_UPLOAD_BYTES` (10 MB; a larger file is 413 with `details.directUploads: false`).
     `development` takes the target's own `maxBytes`, so local dev needs no R2 credentials.
@@ -2956,7 +2960,10 @@ accounts → resources → secrets → deploy over REST. Reference: `docs/DEPLOY
 (`packages/kit-*/src/config.ts`, every var documented beside its schema) and the units' vars,
 composed with the app's own `appConfig` in `apps/web/src/config.ts` and read through
 `loadConfig(env)`. A new kit var goes in the slice of the lowest package that reads it. Which var
-goes in which toml, and the secrets: `docs/DEPLOY.md`, "Secrets model".
+goes in which toml, and the secrets: `docs/DEPLOY.md`, "Secrets model". `DATA_JURISDICTION`
+(kit-core's slice) is the deployment's storage jurisdiction: `pnpm provision neon` writes it from
+the database's region, and the R2 bindings, the KV namespace and the notifications hub follow it
+(`docs/DEPLOY.md`, "Data residency").
 
 **External deployer (opt-in).** A Cloudflare token that can deploy a Worker can bind any resource in
 the account into it, so a CI job holding one can reach other apps' data. With the repository
