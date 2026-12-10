@@ -64,6 +64,8 @@ const cfg = loadConfig(env)
 const SECRET_MARK = 'XYZZY-BOARD-ONLY'
 const SECRET_TITLE = 'Volcano board minutes'
 const SECRET_ENTITY = 'Ferncliff Nurseries'
+/** The fact's value: letters outside 0-9a-f, so no id, score or offset in an answer can match it by chance. */
+const SECRET_FACT = 'QUORN-FEE-PLUGH'
 
 interface Reader {
   userId: string
@@ -166,7 +168,7 @@ beforeAll(async () => {
   expect(indexed?.status).toBe('indexed')
 
   const entity = await seedEntity(db, { tenantId, name: SECRET_ENTITY })
-  await seedFact(db, { tenantId, entityId: entity.id, documentId: secretId, value: 4242 })
+  await seedFact(db, { tenantId, entityId: entity.id, documentId: secretId, value: SECRET_FACT })
 
   insider = await reader(true)
   outsider = await reader(false)
@@ -205,7 +207,7 @@ describe('a group-only document over MCP', () => {
       for (const value of Object.values(argsFor(name))) {
         if (typeof value === 'string' && value) answer = answer.replaceAll(value, 'ASKED')
       }
-      for (const leak of [SECRET_MARK, SECRET_TITLE, secretId, SECRET_ENTITY, '4242']) {
+      for (const leak of [SECRET_MARK, SECRET_TITLE, secretId, SECRET_ENTITY, SECRET_FACT]) {
         expect(answer, `${name} leaked ${leak}`).not.toContain(leak)
       }
     }
@@ -220,7 +222,7 @@ describe('a group-only document over MCP', () => {
     ).toContain(SECRET_MARK)
     expect(
       JSON.stringify(await overMcp(insider, 'lookup_facts', argsFor('lookup_facts')))
-    ).toContain('4242')
+    ).toContain(SECRET_FACT)
   })
 
   it('answers a hidden id exactly like an id that does not exist', async () => {

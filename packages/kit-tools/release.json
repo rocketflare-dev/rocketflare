@@ -983,7 +983,7 @@
     "kit-mcp": {
       "name": "@rocketflare/kit-mcp",
       "version": "1.1.0",
-      "digest": "1bf07cc240c3df99767f2eaac57c33979c9bbfc54ff2963acf796f793d4f3a25",
+      "digest": "e9c5f9ef7a88b4202c57a59ec13fb4989db32aa6816c3017200243f2ea54fc33",
       "dependencies": {
         "@modelcontextprotocol/server": "2.4.0",
         "drizzle-orm": "0.45.4",
@@ -1027,7 +1027,7 @@
         "tests/api/mcp-settings.test.ts": "c4994fb0dd71cab550ed97af11b4e810e5e4ab9f29d9a2b0d21b23c2adc24ba8",
         "tests/api/security/mcp-call-limits.test.ts": "9f10f64d1636c553a4d6db24298b13e948801ef97361207d7542e01f6341d640",
         "tests/api/security/mcp-oauth-clients.test.ts": "edb665f4b105cde666f119a2717ab52fb595ea8e83ea3b690a6f6a945142fc35",
-        "tests/api/security/mcp-visibility.test.ts": "63ea489ee72069ef77f847310d86750473882200d6c13774d2ca2551d22fac96",
+        "tests/api/security/mcp-visibility.test.ts": "d1ecf8d2c9497ecaf976a58285d8e310b3cf14304a00459fc4d8bcc71c77f201",
         "tests/config/mcp-cimd.test.ts": "601420f58c7182efae8cfaf2c0d77502b4469c9095f7f65c2b3b82a2ad0b4f72",
         "tests/config/mcp.test.ts": "2281d5bdaa40f8745bca3f3b35b013f683796696528df0ca0416fd8d9aff1868",
         "tsconfig.json": "74a06b559d95544d487219d2ec74967ef9d0946fed0817b50acb70fc7649c801"
