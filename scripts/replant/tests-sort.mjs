@@ -410,6 +410,7 @@ export async function main(argv, io = consoleIo()) {
         body: [
           `${plan.writes.filter(w => w.action === 'write').length} file(s) written; ${plan.dropped.length} changed kit test(s) dropped by rule; ${plan.items.filter(i => i.state !== 'done').length} item(s) left for the agent.`,
         ],
+        phase: 'tests',
         done: doneHere.map(i => i.id),
       })
       mergeItems(

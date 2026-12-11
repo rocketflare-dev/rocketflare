@@ -385,7 +385,10 @@ describe('replant guidance', () => {
   it('records exactly these items, done ones in the commit trailers', () => {
     const log = git(wt, 'log', '-1', '--format=%(trailers:only,unfold)', 'HEAD~1')
     expect(log.split('\n').filter(Boolean).sort()).toEqual(
-      [ITEMS.rule, ITEMS.ownRule, ITEMS.ownSkill, ITEMS.root].map(i => `Replant-Item: ${i}`).sort()
+      [
+        'Replant-Phase: guidance',
+        ...[ITEMS.rule, ITEMS.ownRule, ITEMS.ownSkill, ITEMS.root].map(i => `Replant-Item: ${i}`),
+      ].sort()
     )
     expect(stateItems().filter(l => !/ test-/.test(l))).toEqual(
       [
@@ -451,9 +454,12 @@ describe('replant tests', () => {
   it('records exactly these items, done ones in the commit trailers', () => {
     const log = git(wt, 'log', '-1', '--format=%(trailers:only,unfold)', 'HEAD')
     expect(log.split('\n').filter(Boolean).sort()).toEqual(
-      [ITEMS.activity, ITEMS.sidenav, ITEMS.ownTest, ITEMS.ownFixture]
-        .map(i => `Replant-Item: ${i}`)
-        .sort()
+      [
+        'Replant-Phase: tests',
+        ...[ITEMS.activity, ITEMS.sidenav, ITEMS.ownTest, ITEMS.ownFixture].map(
+          i => `Replant-Item: ${i}`
+        ),
+      ].sort()
     )
     expect(stateItems().filter(l => / test-/.test(l))).toEqual(
       [

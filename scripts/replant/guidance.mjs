@@ -511,6 +511,7 @@ export async function main(argv, io = consoleIo()) {
         body: [
           `${plan.writes.filter(w => w.action === 'write').length} file(s) written from ${plan.files.length} of the copy's; ${plan.items.length - done.length} item(s) left for the agent.`,
         ],
+        phase: 'guidance',
         done: doneHere.map(i => i.id),
       })
       for (const i of doneHere) i.commit = commit

@@ -1985,6 +1985,16 @@ describe('replant finish', () => {
               ])
       expect(closed.code, closed.out).toBe(0)
     }
+    // A tests step committed by an earlier workbench carries no trailer: still a step, not a hand fix.
+    git(
+      w.wt,
+      'commit',
+      '-q',
+      '--allow-empty',
+      '-m',
+      `Replant ${V}: the copy's tests sorted into the 1.0 tree`
+    )
+    const oldStep = git(w.wt, 'rev-parse', 'HEAD').slice(0, 12)
     git(w.wt, 'commit', '-q', '--allow-empty', '-m', 'a fix the gate asked for')
     const byHand = git(w.wt, 'rev-parse', 'HEAD').slice(0, 12)
     const pnpmBin = fakePnpm()
@@ -2010,6 +2020,7 @@ describe('replant finish', () => {
     expect(report).toContain('DROP ROLE acme_app;')
     expect(r.out).toContain('DROP ROLE acme_app;')
     expect(report).toContain(`- \`${byHand}\` a fix the gate asked for`)
+    expect(report).not.toContain(oldStep)
     expect(report).not.toContain(w.wt)
     expect(git(w.wt, 'log', '-1', '--format=%(trailers:key=Replant-Phase,valueonly)')).toBe(
       'finish'
