@@ -5019,8 +5019,9 @@ manifest, no barrel line, no `pnpm plugin`; it is written in place and listed by
   (default: the id's first segment + `_`) or an exact `tables` list is its table namespace. All
   three are read from SOURCE by the boundary check, so they are literals. A domain may not declare
   `loginMethods`, `ssoPolicy`, `publicSites`, `apiPrefixes` or `agentTools` — identity and public hosts are plugin capabilities, and a new `/api` prefix needs a
-  manifest to provision. A domain's cron must be an expression both tomls already trigger, and
-  fire at most hourly (a single minute value).
+  manifest to provision. A domain's cron must be an expression both tomls already trigger. It
+  may fire more often than hourly when its work needs it (a mailbox pickup), with a warning: every
+  sub-hourly trigger that touches Postgres keeps a deployed Neon compute awake, and that costs money.
 - **Ids**: `^[a-z][a-z0-9-]*$`; `core`, `kit` and `app` are reserved for every unit, and a domain
   may not take the name of a kit module in a unit root (`api`, `ui`, `units`, …). A plugin and a
   domain never share an id.

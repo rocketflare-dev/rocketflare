@@ -1,6 +1,6 @@
 /**
- * The cron rules `pnpm plugin` applies: hourly at a minimum by default (a sub-hourly trigger that
- * touches Postgres keeps the Neon compute awake), and a plugin's stale cron comes out of both
+ * The cron rules `pnpm plugin` applies: hourly or slower by default, sub-hourly allowed with a
+ * warning that it costs money (a sub-hourly trigger that touches Postgres keeps the Neon compute awake), and a plugin's stale cron comes out of both
  * tomls on upgrade or removal unless another unit or the kit still runs a task on it. The
  * end-to-end half is in `plugin-host-seams.test.ts`.
  */
@@ -59,6 +59,12 @@ describe('isSubHourlyCron', () => {
 
   it('says why and how to fix it', () => {
     expect(subHourlyCronProblem('*/15 * * * *')?.fix).toContain('17 * * * *')
+  })
+
+  it('warns that it costs money, and allows it when the work needs it', () => {
+    const sub = subHourlyCronProblem('*/5 * * * *')
+    expect(sub?.problem).toMatch(/can cost money/)
+    expect(sub?.fix).toMatch(/^allowed when the work needs it/)
   })
 })
 
