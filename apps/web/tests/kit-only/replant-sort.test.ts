@@ -617,6 +617,9 @@ describe('the rules, alone', () => {
     ).toContain(
       '3 file(s) of analytics, inbox written here as the copy had them, BEFORE the plugins step'
     )
+    expect(pluginGuidanceNote([{ kind: 'plugin', plugin: 'inbox' }])).toContain(
+      "drops its docs/plugins/<id>/ again: a published plugin's docs are its repository's"
+    )
   })
 
   it("proposes a section's home only where its CLAUDE.md loads: a subfolder, never docs/", () => {

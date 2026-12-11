@@ -99,6 +99,7 @@ const SAMPLE = [
   "~/.rocketflare/config.json and CONFIG_DIR_NAME = '.rocketflare' and $HOME/.rocketflare",
   'noreply@rocketflare.dev app.rocketflare.dev staging.rocketflare.dev admin@rocketflare.local',
   'postgresql://rocketflare:rocketflare_pass@localhost:5432/rocketflare_dev',
+  'PG_CONNECTION_STRING: postgres://rocketflare:rocketflare_pass@postgres-dev:5432/rocketflare_dev',
   'POSTGRES_USER: rocketflare',
   'pg_isready -U rocketflare -d rocketflare_dev',
   'rocketflare_app rocketflare_test rocketflare_ab12cd34',
@@ -109,6 +110,19 @@ const SAMPLE = [
 ].join('\n')
 
 describe('applyReplacements', () => {
+  it('gives every Postgres URL in the dev compose file the owner a hyphenated slug can log in as', () => {
+    const compose = readFileSync(
+      path.resolve(__dirname, '../../../../apps/web/docker-compose.dev.yml'),
+      'utf8'
+    )
+    const { text } = applyReplacements(compose, deriveNames('my-app'))
+    const users = [...text.matchAll(/postgres(?:ql)?:\/\/([^:@/\s]+)[:@]/g)].map(m => m[1])
+    expect(users.length).toBeGreaterThan(0)
+    // POSTGRES_USER is the owner; every connection string logs in as it (db-roles.ts refuses `my-app`).
+    expect(text).toContain('POSTGRES_USER: my_app')
+    expect(new Set(users)).toEqual(new Set(['my_app']))
+  })
+
   it('renames every class for a hyphenated slug without partial-form mismatches', () => {
     const names = deriveNames('my-app')
     const { text, counts, preserved } = applyReplacements(SAMPLE, names)
@@ -119,6 +133,7 @@ describe('applyReplacements', () => {
         "~/.my-app/config.json and CONFIG_DIR_NAME = '.my-app' and $HOME/.my-app",
         'noreply@my-app.example.com app.my-app.example.com staging.my-app.example.com admin@my-app.example.com',
         'postgresql://my_app:my_app_pass@localhost:5432/my_app_dev',
+        'PG_CONNECTION_STRING: postgres://my_app:my_app_pass@postgres-dev:5432/my_app_dev',
         'POSTGRES_USER: my_app',
         'pg_isready -U my_app -d my_app_dev',
         'rocketflare_app my_app_test my_app_ab12cd34',
@@ -138,8 +153,8 @@ describe('applyReplacements', () => {
       env: 3,
       domain: 4,
       cfgdir: 3,
-      dbuser: 3,
-      snake: 5,
+      dbuser: 4,
+      snake: 7,
       kebab: 4,
       display: 2,
       bare: 3,

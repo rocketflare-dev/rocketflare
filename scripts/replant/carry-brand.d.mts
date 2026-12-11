@@ -19,7 +19,23 @@ export function setObjectStrings(
   values: Record<string, string>
 ): { text: string; changed: string[]; missing: string[] }
 type Texts = Record<string, string | null | undefined>
-export function carryBrand(args: { old: Texts; pin: Texts; now: Texts; slug: string }): {
+/** The app's production toml (`apps/web/wrangler.toml`). */
+export const APP_TOML: string
+/** The sign-in panel's values the app's toml [vars] changed from the kit's at the pin: APP_TAGLINE, LOGIN_PANEL_ART. */
+export function brandVars(
+  tomlText: string | null | undefined,
+  pinToml?: string | null
+): {
+  tagline?: string
+  loginPanelArt?: 'rocket' | 'type' | 'none'
+}
+export function carryBrand(args: {
+  old: Texts
+  pin: Texts
+  now: Texts
+  slug: string
+  vars?: { tagline?: string; loginPanelArt?: string }
+}): {
   files: Record<string, string>
   values: Record<string, string>
   leftovers: Leftover[]

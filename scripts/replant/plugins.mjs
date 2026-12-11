@@ -79,6 +79,7 @@ import {
   divergence,
   FORMATTED_FILE,
   groupConvertLeft,
+  isPluginDoc,
   packageInstallGaps,
   packageRelease,
   pluginFileBytes,
@@ -574,8 +575,13 @@ function planPublished(entry, s, files, { sourceDirs, state, wt }) {
       `the copy changed ${d.edited} of its ${d.files} file(s) (${d.lines} line(s)) and added ${d.added}: each an item, re-made on the package; when it has clearly diverged, carry it as the app's own instead (--own ${id})`
     )
   }
+  const docs = []
   for (const f of files) {
     const status = f.plugin.status
+    if (isPluginDoc(id, f.path)) {
+      docs.push(f.path)
+      continue
+    }
     if (status !== 'edited' && status !== 'not-upstream') continue
     const home = packageHomeOf(id, f.path, r.files)
     const where =
@@ -605,7 +611,14 @@ function planPublished(entry, s, files, { sourceDirs, state, wt }) {
       patch: f.patch ?? null,
     })
   }
-  const notCompared = files.filter(f => f.plugin.status === 'not-compared')
+  if (docs.length) {
+    entry.notes.push(
+      `the copy's ${docs.length} doc file(s) under docs/plugins/${id}/ dropped: a published plugin's docs are its repository's (its release ${r.version}'s, not the copy's ${s.source?.version ?? ''})`
+    )
+  }
+  const notCompared = files.filter(
+    f => f.plugin.status === 'not-compared' && !isPluginDoc(id, f.path)
+  )
   if (notCompared.length) {
     entry.items.push({
       id: itemId('plugin-not-compared', id),
@@ -820,6 +833,13 @@ function addPackage(wt, p) {
     return
   }
   p.ran = `${command}: installed${run.code === 8 ? ' (plugin check fails it: see the checks)' : ''}`
+  // The guidance step wrote the copy's docs for this plugin before the add: a published plugin's
+  // docs are its repository's, so they go (the plan's note says so).
+  const docs = gitOut(wt, ['ls-files', '-z', '--', `docs/plugins/${p.id}/`])
+    .split('\0')
+    .filter(Boolean)
+  if (docs.length) gitOut(wt, ['rm', '-q', '--', ...docs])
+  rmSync(path.join(wt, 'docs/plugins', p.id), { recursive: true, force: true })
 }
 
 function applyPlugin(state, wt, p, covers) {

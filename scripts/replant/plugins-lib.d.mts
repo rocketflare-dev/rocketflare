@@ -99,3 +99,5 @@ export function repointConverted(
   id: string,
   placed: readonly { from: string; to?: string | null }[]
 ): string[]
+/** Whether `p` is one of plugin `id`'s docs in the host (`docs/plugins/<id>/`). */
+export function isPluginDoc(id: string, p: string): boolean

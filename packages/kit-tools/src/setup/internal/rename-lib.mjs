@@ -11,7 +11,7 @@
  *   env      `ROCKETFLARE` (any)         → `<UPPER>`         CLI env prefix, incl. the bare `ENV_PREFIX`
  *   domain   `rocketflare.dev|.local`    → `<domain>`        `noreply@`, `app.`, `staging.` prefixes kept
  *   cfgdir   `.rocketflare` (config dir) → `.<slug>`         `~/.rocketflare`, `CONFIG_DIR_NAME`
- *   dbuser   `postgresql://rocketflare:` → `<snake>`         the Postgres OWNER must stay a plain
+ *   dbuser   `postgres(ql)://rocketflare:` → `<snake>`       the Postgres OWNER must stay a plain
  *            `POSTGRES_USER: rocketflare`, `-U rocketflare`  identifier (db-roles.ts refuses `my-app`)
  *   snake    `rocketflare_`              → `<snake>_`        db names, RLS role, password, key prefix
  *   kebab    `rocketflare-`              → `<slug>-`         worker, queue, workflow, bucket
@@ -229,7 +229,7 @@ export function buildReplacements(names) {
     {
       id: 'dbuser',
       label: `${kit} (Postgres owner)`,
-      pattern: new RegExp(`(postgresql://|POSTGRES_USER: |-U )${kit}\\b`, 'g'),
+      pattern: new RegExp(`(postgres(?:ql)?://|POSTGRES_USER: |-U )${kit}\\b`, 'g'),
       replacement: `$1${names.snake}`,
     },
     {

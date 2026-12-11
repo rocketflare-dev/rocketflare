@@ -147,8 +147,10 @@ Before `done`, run the acceptance `next` printed, narrowest first:
     covers every decision the same failing test is attributed to.
 - A nav item or badge: a UI test that renders the shell (a key the shell refuses fails only
   there).
-- A carried theme can fail 1.x's contrast floors (`tests/ui/kit-tokens.test.ts`): the theme carry
-  is not an item, so run them after it.
+- A carried theme meets 1.x's contrast floors on the fallbacks alone (`tests/ui/kit-tokens.test.ts`):
+  the theme carry gives `theme-tokens.css` the app's own surface where its colours meet the kit's
+  fallback, and leaves a floor it cannot settle as a `carry:theme:floors` item (declare the surface
+  the app means, or adjust the colour).
 
 `done` itself checks what is mechanical: something changed (or `--nothing`), the rung, Biome on
 the changed files (with the gate's flags, so a warning refuses it as it fails the gate), the kit
@@ -173,6 +175,8 @@ item's source says, per file, the last release that had it and whether the text 
 had); keep any the app made its own and say so in `--note`. A dropped file's import items close with
 it: `done` closes every open import item whose file its change deletes, in the same commit, and
 names them. One given in the same batch with `"nothing": true` passes too.
+A former-kit test that tested an edit an obsolete item closes may instead go with that item: an
+obsolete close may delete the app's copies of kit tests, and a test an earlier release had counts.
 
 **`carry-leftover`**: what a mechanical carry could not decide (the brand carry is no item: it
 keeps the app's own doc comment on `ui/brand/BrandMark.tsx`, or a neutral one, so leave it). Read
@@ -256,7 +260,9 @@ only a rule's globs fail the check, a path in prose does not.
 **`plugin-*`**: what the plugins step left. `plugin-edit`: the app's change to a published
 plugin, to re-make on the package file the item names (its second path, after the 0.x one, so a
 batch decision on it owns that file; a direct edit: `pnpm plugin upgrade` merges it from then on)
-or in its scaffold (the app's); a file the app added goes to its own code or is dropped.
+or in its scaffold (the app's); a file the app added goes to its own code or is dropped. A
+published plugin's docs (`docs/plugins/<id>/`) are no item: the step drops the copy's, since the
+plugin's repository keeps them.
 `plugin-check`: what `pnpm plugin check <id>` failed on. A typecheck failure is split by file: the
 item's paths are the files with errors that no other open item holds, and the errors in another
 item's files are printed on that item (`next --id`), settled with its change. An error in another

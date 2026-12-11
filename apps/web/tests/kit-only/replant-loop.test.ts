@@ -2638,6 +2638,31 @@ describe('replant done: where a change lands, and what a refusal prints', () => 
     )
   })
 
+  it("closes obsolete when it deletes the app's copy of a test an earlier kit release had", () => {
+    // An old upgrade left a kit test at a path an earlier release had (inventory class `own`,
+    // `formerKit` set): an obsolete close of the edit it tested may delete it with it.
+    const item = {
+      id: 'edited-1',
+      kind: 'edit-sealed',
+      paths: ['apps/web/scripts/provision/neon.ts'],
+      state: 'todo',
+    } as Item
+    const leftover = 'apps/web/tests/config/provision-neon.test.ts'
+    const kitTestCopy = kitTestCopies([item], {
+      files: [
+        { path: leftover, class: 'own', formerKit: { release: '0.40.0', same: false } },
+        { path: 'apps/web/tests/api/orders.test.ts', class: 'own' },
+      ],
+    })
+    const facts = { nothing: false, rung: 'obsolete', kitTestCopy }
+    expect(closeProblem(item, { ...facts, changed: [leftover], deleted: [leftover] })).toBeNull()
+    // The app's own test (no formerKit) stays out of reach.
+    const own = 'apps/web/tests/api/orders.test.ts'
+    expect(closeProblem(item, { ...facts, changed: [own], deleted: [own] })).toContain(
+      'obsolete means 1.x already does it'
+    )
+  })
+
   it("points an item at the README plugin convert folded the tree's CLAUDE.md into", () => {
     const items = [
       {

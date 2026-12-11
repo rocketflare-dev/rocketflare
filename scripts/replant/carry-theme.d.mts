@@ -5,6 +5,8 @@ export const TOKENS: string
 export const INDEX_CSS: string
 export const THEME_CSS: string
 export const THEME_TOGGLE: string
+/** kit-ui's stylesheet, whose `:where(:root)` block holds the kit's fallbacks. */
+export const KIT_CSS: string
 export const WHOLE: readonly string[]
 type Texts = Record<string, string | null | undefined>
 /** The app's 0.x ThemeToggle.tsx: null when only its theme names changed, else the item. */
@@ -20,6 +22,12 @@ export function carryTheme(args: { old: Texts; pin: Texts; now: Texts; slug: str
   applied: string[]
   leftovers: Leftover[]
 }
+/** The contrast floors on the fallbacks alone, settled with the app's own theme.css values where they do. */
+export function fallbackFloors(args: {
+  tokens: string | null | undefined
+  theme: string | null | undefined
+  kitCss: string | null | undefined
+}): { text: string | null; added: string[]; failing: string[] }
 export interface CarrySeam {
   id: string
   title: string

@@ -17,10 +17,10 @@ export function alsoProblem(
   other: Item | null,
   facts?: { linked?: readonly string[]; changed?: readonly string[] }
 ): string | null
-/** Whether a path is a copy of a kit test: a kit-test item's path, or a test the kit had at the pin. */
+/** Whether a path is a copy of a kit test: a kit-test item's path, a test the kit had at the pin, or one an earlier release had (`formerKit`). */
 export function kitTestCopies(
   items: readonly Item[],
-  report?: { files?: readonly { path: string; class: string }[] } | null
+  report?: { files?: readonly { path: string; class: string; formerKit?: unknown }[] } | null
 ): (path: string) => boolean
 /** The folders of a decision's "files" wider than the item's own folders or a package's. */
 export function wideFolders(item: Item, files?: readonly string[]): string[]

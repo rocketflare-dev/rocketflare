@@ -3,13 +3,14 @@
  * the app's 0.x text, the kit's at the pin and 1.0's, returning the 1.0 text and what it could not
  * carry. Nothing here reads the live tree.
  */
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { carryAssembly } from '../../../../scripts/replant/carry-assembly.mjs'
 import {
   seam as brandSeam,
+  brandVars,
   carryBrand,
   NEUTRAL_MARK_COMMENT,
   NEW,
@@ -36,7 +37,9 @@ import { seam as releaseSeam } from '../../../../scripts/replant/carry-release.m
 import {
   carryTheme,
   carryThemeToggle,
+  fallbackFloors,
   INDEX_CSS,
+  KIT_CSS,
   THEME_CSS,
   TOKENS,
 } from '../../../../scripts/replant/carry-theme.mjs'
@@ -504,6 +507,37 @@ describe('brand', () => {
     expect(r.leftovers).toEqual([])
   })
 
+  it("takes the sign-in panel's tagline and art from the app's tomls when they set them", () => {
+    // The 0.x code kept the kit's defaults; the deployment's [vars] said what the app shows.
+    const old = {
+      ...pin,
+      loginPanel: "export const LOGIN_PANEL = { tagline: 'The kit sentence.', art: 'rocket' }\n",
+    }
+    const toml =
+      '[vars]\nAPP_NAME = "Acme Desk"\nAPP_TAGLINE = "Wine, and the people who sell it"\nLOGIN_PANEL_ART = "none"\n'
+    expect(brandVars(toml)).toEqual({
+      tagline: 'Wine, and the people who sell it',
+      loginPanelArt: 'none',
+    })
+    const r = carryBrand({ old, pin, now, slug: 'acme-desk', vars: brandVars(toml) })
+    expect(r.values).toMatchObject({
+      tagline: 'Wine, and the people who sell it',
+      loginPanelArt: 'none',
+    })
+    expect(r.files[NEW.brand]).toContain("tagline: 'Wine, and the people who sell it'")
+    expect(r.files[NEW.brandIndex]).toContain("loginPanelArt: 'none'")
+    expect(r.notes.join('\n')).toContain('from the tomls')
+    // A blank var, or an art the kit does not draw, is no value: the code's stands.
+    expect(brandVars('[vars]\nAPP_TAGLINE = ""\nLOGIN_PANEL_ART = "fireworks"\n')).toEqual({})
+    expect(brandVars(null)).toEqual({})
+    // A var still at the kit's own value (its 0.x toml ships both) says nothing about the app.
+    const kitToml = '[vars]\nAPP_TAGLINE = "The kit sentence."\nLOGIN_PANEL_ART = "rocket"\n'
+    expect(brandVars(kitToml.replace('"rocket"', '"none"'), kitToml)).toEqual({
+      loginPanelArt: 'none',
+    })
+    expect(brandVars(kitToml, kitToml)).toEqual({})
+  })
+
   it('makes an edit beyond the value an item, with its diff', () => {
     const old = { ...pin, appInfo: `${pin.appInfo}export const EXTRA = 1\n` }
     const r = carryBrand({ old, pin, now, slug: 'acme-desk' })
@@ -729,6 +763,57 @@ export function BrandMark({ size = 24 }: { size?: number }) {
 })
 
 describe('theme', () => {
+  // The kit's own 1.x files: what a carry starts from.
+  const kitText = (rel: string) => readFileSync(path.resolve(__dirname, '../../../..', rel), 'utf8')
+  const appTheme = () => {
+    // A brand primary in the DaisyUI tokens, and the app's own surface tint in theme.css: the
+    // shape the floors tripped on (the brand grey on the kit's fallback tint, 4.45:1).
+    const tokens = kitText(TOKENS).replace(
+      '--color-primary: oklch(0.5 0.108 35);',
+      '--color-primary: #6d6e71;'
+    )
+    const theme = kitText(THEME_CSS).replace(
+      '--surface-active: oklch(0.95 0.02 35);',
+      '--surface-active: color-mix(in srgb, #6d6e71 10%, #ffffff);'
+    )
+    return { tokens, theme, kitCss: kitText(KIT_CSS) }
+  }
+
+  it("gives the fallbacks the app's own surface a contrast floor pairs with its colours", () => {
+    const r = fallbackFloors(appTheme())
+    expect(r.failing).toEqual([])
+    expect(r.added).toEqual(['light --surface-active'])
+    expect(r.text).toContain(
+      '[data-theme="rocketflare-light"] {\n  --surface-active: color-mix(in srgb, #6d6e71 10%, #ffffff);\n}'
+    )
+    // Run again on its own output, it adds nothing.
+    expect(fallbackFloors({ ...appTheme(), tokens: r.text as string }).text).toBeNull()
+  })
+
+  it('leaves a floor the app’s own declarations cannot meet as an item, not a surprise', () => {
+    const { tokens, kitCss } = appTheme()
+    // theme.css keeps the kit's tint, so nothing of the app's own meets the floor.
+    const r = fallbackFloors({ tokens, theme: kitText(THEME_CSS), kitCss })
+    expect(r.text).toBeNull()
+    expect(r.failing).toEqual([
+      expect.stringMatching(/^light: --color-primary on --surface-active: 4\.\d+:1 < 4\.5:1$/),
+    ])
+    const carried = carryTheme({
+      old: { [TOKENS]: tokens.replace(/rocketflare-/g, 'acme-desk-'), [INDEX_CSS]: null },
+      pin: { [TOKENS]: kitText(TOKENS).replace(/rocketflare-/g, 'acme-desk-'), [INDEX_CSS]: null },
+      now: {
+        [TOKENS]: kitText(TOKENS),
+        [THEME_CSS]: kitText(THEME_CSS),
+        [INDEX_CSS]: '',
+        [KIT_CSS]: kitCss,
+      },
+      slug: 'acme-desk',
+    })
+    const floors = carried.leftovers.filter((l: { key: string }) => l.key.endsWith('floors'))
+    expect(floors).toHaveLength(1)
+    expect(floors[0].title).toContain('--color-primary on --surface-active')
+  })
+
   it('moves the app’s token and surface changes into 1.0’s files under the fixed names', () => {
     const tokens = (c: string) =>
       `@plugin "daisyui/theme" {\n  name: "acme-desk-light";\n  --color-primary: ${c};\n}\n`

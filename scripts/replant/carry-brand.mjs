@@ -33,6 +33,7 @@ import {
   sameText,
   splice,
   stringOf,
+  TOML,
   unifiedDiff,
   unwrap,
 } from './carry-lib.mjs'
@@ -336,6 +337,39 @@ export function brandValues(kind, file, text) {
   return { values: {}, nodes: [] }
 }
 
+/** The arts kit-ui's sign-in panel draws (`LoginPanelArt`, kit-contracts `branding.ts`). */
+const PANEL_ARTS = new Set(['rocket', 'type', 'none'])
+/** The app's production toml: what it deployed. */
+export const APP_TOML = 'apps/web/wrangler.toml'
+
+/**
+ * The sign-in panel's values a 0.x app set in its toml `[vars]` (`APP_TAGLINE`, `LOGIN_PANEL_ART`):
+ * `{ tagline?, loginPanelArt? }`. They are what the app showed once `/api/health` answered, where
+ * its 0.x code often kept the kit's defaults; 1.x reads the brand files before then, so the carry
+ * prefers them. Only a var the app changed counts: `pinToml` is the kit's toml at the pin (in the
+ * app's names), which ships both vars at the kit's defaults. A blank var, an art the kit does not
+ * draw, or a toml that does not parse is none.
+ */
+export function brandVars(tomlText, pinToml = null) {
+  const read = text => {
+    if (!text) return {}
+    let vars
+    try {
+      vars = TOML.parse(text).vars ?? {}
+    } catch {
+      return {}
+    }
+    const out = {}
+    if (typeof vars.APP_TAGLINE === 'string' && vars.APP_TAGLINE.trim())
+      out.tagline = vars.APP_TAGLINE
+    if (typeof vars.LOGIN_PANEL_ART === 'string' && PANEL_ARTS.has(vars.LOGIN_PANEL_ART))
+      out.loginPanelArt = vars.LOGIN_PANEL_ART
+    return out
+  }
+  const kit = read(pinToml)
+  return Object.fromEntries(Object.entries(read(tomlText)).filter(([k, v]) => kit[k] !== v))
+}
+
 /** `text` with the string properties of the object `constName` set to `values` where they differ. */
 export function setObjectStrings(file, text, constName, values) {
   const props = propsOf(constInit(parseTs(file, text), constName))
@@ -363,10 +397,10 @@ function unplacedLeftover(kind, from, to, names) {
 
 /**
  * The whole brand carry, pure: `old` and `pin` hold the 0.x files' texts (the app's, the kit's at
- * the pin in the app's names), `now` the 1.0 files' texts, `slug` the app's. `{ files, values,
- * leftovers, notes }`, `files` the 1.0 paths to write.
+ * the pin in the app's names), `now` the 1.0 files' texts, `slug` the app's, `vars` the toml's
+ * (`brandVars`), which win. `{ files, values, leftovers, notes }`, `files` the 1.0 paths to write.
  */
-export function carryBrand({ old, pin, now, slug }) {
+export function carryBrand({ old, pin, now, slug, vars = {} }) {
   const files = {}
   const leftovers = []
   const notes = []
@@ -393,6 +427,13 @@ export function carryBrand({ old, pin, now, slug }) {
     Object.assign(values, o.values)
     if (pin[kind] !== null && pin[kind] !== undefined) residual(kind, o.nodes, p.nodes)
   }
+  // The deployment's own values win over the code's (often still the kit's defaults).
+  const fromVars = Object.entries(vars).filter(([k, v]) => v !== undefined && values[k] !== v)
+  for (const [k, v] of fromVars) values[k] = v
+  if (fromVars.length)
+    notes.push(
+      `${fromVars.map(([k]) => k).join(', ')} from the tomls' [vars] (${APP_TOML}), what the app showed once deployed`
+    )
   // src/brand.ts
   if (now.brand !== null && now.brand !== undefined) {
     const { loginPanelArt: _art, ...brandStrings } = values
@@ -562,6 +603,7 @@ export const seam = {
       pin: pick(ctx.pin, OLD),
       now: pick(ctx.now, NEW),
       slug: ctx.names.slug,
+      vars: brandVars(ctx.old(APP_TOML), ctx.pin(APP_TOML)),
     })
     const writes = Object.entries(r.files).map(([path, text]) => ({ path, text }))
     const notes = [...r.notes]

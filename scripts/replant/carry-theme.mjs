@@ -22,6 +22,12 @@
  * (`carryThemeToggle`). Kit repository only.
  */
 import {
+  checkTheme,
+  declarations,
+  stripComments,
+  themeTokens,
+} from '../../packages/kit-tools/src/design/internal/contrast.mjs'
+import {
   fixThemeNames,
   leftover,
   mergeCss,
@@ -36,6 +42,8 @@ export const TOKENS = 'apps/web/src/shared/theme-tokens.css'
 export const INDEX_CSS = `${UI}/index.css`
 export const THEME_CSS = `${UI}/theme.css`
 export const THEME_TOGGLE = `${UI}/components/ThemeToggle.tsx`
+/** kit-ui's stylesheet: its `:where(:root)` block is the kit's fallback for every token it reads. */
+export const KIT_CSS = 'packages/kit-ui/src/styles/kit.css'
 export const WHOLE = Object.freeze([`${UI}/index.html`, `${UI}/public/assets/theme-init.js`])
 const notArt = key => !/(^|[\s>,])\.login-art/.test(key)
 
@@ -82,7 +90,88 @@ export function carryTheme({ old, pin, now, slug, prefix = slug }) {
   }
   run(TOKENS, [TOKENS], TOKENS, () => true)
   run(INDEX_CSS, [THEME_CSS, INDEX_CSS], INDEX_CSS, notArt)
+  // 1.x holds the brand alone (theme-tokens.css on kit-ui's fallbacks, no theme.css) to its
+  // contrast floors: where the app's colours meet the kit's fallback surface, its own surface goes
+  // into the fallbacks too, and a floor that still fails is an item.
+  const kitCss = now[KIT_CSS]
+  if (kitCss) {
+    const f = fallbackFloors({
+      tokens: files[TOKENS] ?? now[TOKENS],
+      theme: files[THEME_CSS] ?? now[THEME_CSS],
+      kitCss,
+    })
+    if (f.text !== null) {
+      files[TOKENS] = f.text
+      applied.push(
+        `${TOKENS.split('/').pop()}: the fallbacks take the app's own ${f.added.join(', ')} (theme.css's), for 1.x's contrast floors`
+      )
+    }
+    if (f.failing.length)
+      leftovers.push(
+        leftover(
+          'floors',
+          TOKENS,
+          `${TOKENS}: the carried brand fails 1.x's contrast floors on the fallbacks alone (tests/ui/kit-tokens.test.ts): ${f.failing.join('; ')}. Declare the surface the app means in ${TOKENS} (a [data-theme] block), or adjust the colour`,
+          f.failing.join('\n')
+        )
+      )
+  }
   return { files, applied, leftovers }
+}
+
+/** The declarations of the kit stylesheet's `:where(:root)` block: its fallbacks. */
+function kitFallbacks(kitCss) {
+  const m = /:where\(:root\)\s*\{([^}]*)\}/.exec(stripComments(kitCss ?? ''))
+  return m ? declarations(m[1]) : {}
+}
+
+/**
+ * The contrast floors on the fallbacks alone (`tokens`, the DaisyUI themes, over kit-ui's
+ * `:where(:root)` in `kitCss`), as `kit-tokens.test.ts` checks them. For each failing pair, a token
+ * of it the fallbacks leave to the kit while `theme` (the app's theme.css) declares it is declared
+ * in the fallbacks with theme.css's value, in a `[data-theme]` block appended to `tokens`, when
+ * that settles every floor of the theme (else nothing is written and the floors are `failing`).
+ * `{ text, added, failing }`: `text` null when nothing was added; `failing` what still fails.
+ */
+export function fallbackFloors({ tokens, theme, kitCss }) {
+  const kit = kitFallbacks(kitCss)
+  const fallbacks = themeTokens(tokens ?? '')
+  const declared = themeTokens(theme ?? '')
+  const added = []
+  const failing = []
+  const blocks = []
+  for (const kind of ['light', 'dark']) {
+    const fb = fallbacks[kind]
+    if (!fb.name) continue
+    const check = extra => checkTheme({ ...fb.tokens, ...extra }, { ...fb.root, ...kit })
+    const missing = r => r.pairs.filter(p => !p.ok)
+    const extra = {}
+    for (const p of missing(check({})))
+      for (const t of [p.fg, p.bg])
+        if (!(t in fb.tokens) && declared[kind].tokens[t] !== undefined)
+          extra[t] = declared[kind].tokens[t]
+    // Only when theme.css's own values settle every floor: otherwise it is the person's call.
+    const after = missing(check(extra))
+    const before = missing(check({}))
+    const left = after.length ? before : after
+    failing.push(
+      ...left.map(p => `${kind}: ${p.fg} on ${p.bg}: ${p.problem ?? `${p.ratio}:1 < ${p.floor}:1`}`)
+    )
+    const names = after.length ? [] : Object.keys(extra)
+    if (names.length === 0) continue
+    added.push(...names.map(n => `${kind} ${n}`))
+    blocks.push(
+      `[data-theme="${fb.name}"] {\n${names.map(n => `  ${n}: ${extra[n]};`).join('\n')}\n}\n`
+    )
+  }
+  if (blocks.length === 0) return { text: null, added, failing }
+  const head =
+    "\n/* The app's own surfaces, as ui/theme.css declares them, so the brand alone (without theme.css)\n   meets 1.x's contrast floors (tests/ui/kit-tokens.test.ts): written by the replant's theme carry. */\n"
+  return {
+    text: `${String(tokens).replace(/\n*$/, '\n')}${head}${blocks.join('')}`,
+    added,
+    failing,
+  }
 }
 
 /**
@@ -120,6 +209,7 @@ export const seam = {
         [TOKENS]: ctx.now(TOKENS),
         [THEME_CSS]: ctx.now(THEME_CSS),
         [INDEX_CSS]: ctx.now(INDEX_CSS),
+        [KIT_CSS]: ctx.now(KIT_CSS),
       },
       slug,
       prefix,

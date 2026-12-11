@@ -363,6 +363,13 @@ beforeAll(() => {
     `${tiny(pluginFiles('tasks')['apps/web/src/plugins/tasks/index.ts'])}\n${TASKS_EDIT}`
   )
   copy.write('apps/web/src/plugins/tasks/extra.ts', 'export const tasksExtra = 1\n')
+  // tasks' docs as the copy left them: an edited README and a note it added. A published plugin's
+  // docs are its repository's, so neither is an edit to re-make (F21).
+  copy.write(
+    'docs/plugins/tasks/README.md',
+    `${tiny(pluginFiles('tasks')['docs/plugins/tasks/README.md'])}\nprevious: 1.0.0\n`
+  )
+  copy.write('docs/plugins/tasks/upgrades/unreleased.md', '# Unreleased\n')
   copy.write('apps/web/src/plugins/wiki/index.ts', WIKI_REWRITE)
   copy.write('apps/web/src/plugins/wiki/ui/index.ts', 'export const wikiUi = { app: true }\n')
   // (a) the app's own plugin, across the three trees, written in the app's names.
@@ -428,6 +435,8 @@ beforeAll(() => {
   }
   // The guidance step carries a plugin's skill as the copy had it, before the plugin step.
   write(wt, TASKS_SKILL, SKILL_TEXT('1.0.0'))
+  // ...and its docs, which the plugin step drops for a published package (F21).
+  write(wt, 'docs/plugins/tasks/upgrades/unreleased.md', '# Unreleased\n')
   git(wt, 'add', '-A')
   git(wt, 'commit', '-q', '-m', 'the guidance')
   before = snapshot(copyRoot)
@@ -478,8 +487,12 @@ describe('replant plugins', () => {
     )
     expect(planOut).toContain("or carry it as the app's own plugin with --own wiki")
     expect(planOut).toMatch(/• notes \(app\): the app's own: \d+ file\(s\) to write/)
-    // The divergence the agent judges from: tasks changed one file and added one.
-    expect(planOut).toContain('the copy changed 1 of its 10 file(s)')
+    // The divergence the agent judges from: tasks changed one file and added one (its docs, which
+    // are its repository's, count for neither).
+    expect(planOut).toContain('the copy changed 1 of its 9 file(s)')
+    expect(planOut).toContain(
+      "the copy's 2 doc file(s) under docs/plugins/tasks/ dropped: a published plugin's docs are its repository's"
+    )
     expect(planOut).not.toContain('example-feature')
     expect(planOut).toContain('Nothing was written. `--apply` carries them.')
   })
@@ -647,6 +660,14 @@ describe('replant plugins', () => {
         i.kind === 'plugin-edit' && i.paths[0] === 'apps/web/src/plugins/tasks/extra.ts'
     )
     expect(added.source.detail).toMatchObject({ change: 'added', home: { kind: 'none' } })
+    // A published plugin's docs are no edit of the app's: no item, and no copy of them left behind.
+    expect(
+      s.items.filter(
+        (i: { kind: string; paths: string[] }) =>
+          i.kind.startsWith('plugin') && i.paths.some(p => p.startsWith('docs/plugins/tasks/'))
+      )
+    ).toEqual([])
+    expect(existsSync(path.join(wt, 'docs/plugins/tasks'))).toBe(false)
     // A batch decision on the edit owns the package file it re-makes the edit on.
     const owned = assignFiles(
       [{ id: edit.id, note: 'the limit re-made', nothing: false, also: [], files: [] }],
