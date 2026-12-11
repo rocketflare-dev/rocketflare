@@ -37,6 +37,8 @@ import {
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { agentRunEvents, agentRuns } from '@/db/schema'
+// The app's form registry: an agent registered there renders its own form (`formFor`'s first rung).
+import { formFor, jsonForm } from '@/ui/pages/agents/forms'
 import { RECONCILE_LIVENESS_MS } from '../../src/runs/internal/runs'
 
 const db = setupTestDatabase()
@@ -107,6 +109,9 @@ describe('GET /api/agents', () => {
       // Not `toBeTruthy()`: a refusal is `null`, and a refusal here means the run page renders a
       // JSON blob and `formFor` skips its middle rung — silently, which is how this got through.
       const fields = fieldsFromJsonSchema(item.inputJsonSchema)
+      // Unless the agent has a form of its own (the app's `AGENT_FORMS`, `formFor`'s first rung):
+      // the run page renders that, so a schema the renderer refuses never reaches it.
+      if (fields === null && formFor(item.key) !== jsonForm) continue
       expect(
         fields,
         `${item.key}: fieldsFromJsonSchema refused the registry's schema`

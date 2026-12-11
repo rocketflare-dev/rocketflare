@@ -10,7 +10,7 @@
     "kit-agents": {
       "name": "@rocketflare/kit-agents",
       "version": "1.2.1",
-      "digest": "e0f7e1d84c333a104000a55b8771954454a63accd46b369524a897e1a6675478",
+      "digest": "46ebcaea1eef1d57d8ccb35f7158f87cfa273fbb645805f40823dc085711a750",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "hono": "4.13.16",
@@ -104,7 +104,7 @@
         "tests/api/agent-run-engine.test.ts": "21544c9d0a0b86b9740a1a21abf236b37baa819ad1f3c0b4e5d6cb0b11183abe",
         "tests/api/agent-run-no-provider.test.ts": "fa1da5fc80fe8e66b69457cdfc7cdfd2271fc58e28c98b16de4cf847160b14e1",
         "tests/api/agent-run-outcome.test.ts": "a0056714f34d11b008afb3f6ab15d9f9c1a22793b5352b95b4c41e0e853587fd",
-        "tests/api/agent-run-routes.test.ts": "47a2fe9c9ec39463fd72b27b90cc807ea21e7a9050bee4eb15ab3fad0b24deb2",
+        "tests/api/agent-run-routes.test.ts": "02709044e74e1a2ac66f41303935f08a4bf5e4a0deb646250b07d411c74b28d8",
         "tests/api/agent-run-rules.test.ts": "49c8abbc2b72968b8cf4f893805851e091d620c26342445632e66de2fb6cff31",
         "tests/api/agent-run-runtime.test.ts": "defb2c58b5adfdea4b436e8693656f3be1292e282d5b5bec10951ad0559ef409",
         "tests/api/agent-run-settled-off-step.test.ts": "57141f92e38f73e845cfc2b3979d20ff3cb2894b5de4963043f0801802c6432a",
