@@ -31,7 +31,7 @@ import {
   setTenantOverrideRequestSchema,
   updateFeatureFlagRequestSchema,
 } from '../registry/features'
-import { defineRoute } from './contract'
+import { defineRoute, MULTI_TENANT_ONLY } from './contract'
 
 /** The app's role contracts: what a request may give. */
 type Roles = KitContractsSlice<'roles'>
@@ -114,7 +114,7 @@ export const deleteAdminTenantRoute = defineRoute({
   body: deleteTenantRequestSchema,
   response: null,
   status: [204],
-  errors: [GLOBAL_ADMIN_ONLY, NO_SUCH_TENANT],
+  errors: [GLOBAL_ADMIN_ONLY, NO_SUCH_TENANT, MULTI_TENANT_ONLY],
 })
 
 /** `PUT /api/admin/tenants/:id/external-org`: bind it to an identity provider's organisation. */
@@ -125,7 +125,7 @@ export const setTenantExternalOrgRoute = defineRoute({
   auth: 'session',
   body: setTenantExternalOrgRequestSchema,
   response: null,
-  errors: [GLOBAL_ADMIN_ONLY, NO_SUCH_TENANT],
+  errors: [GLOBAL_ADMIN_ONLY, NO_SUCH_TENANT, MULTI_TENANT_ONLY],
 })
 
 /** `POST /api/admin/tenants/:id/support/enter`: act in it as `support`; the new session. */
@@ -224,7 +224,7 @@ export const listFlagOverridesRoute = defineRoute({
   auth: 'session',
   response: ({ features }: KitContractsSlice<'features'>) =>
     features.tenantFeatureOverrideListResponseSchema,
-  errors: [GLOBAL_ADMIN_ONLY],
+  errors: [GLOBAL_ADMIN_ONLY, MULTI_TENANT_ONLY],
 })
 
 /** `PUT /api/admin/feature-flags/:key/overrides/:tenantId` → 204: on or off for one organisation. */
@@ -236,7 +236,7 @@ export const setTenantOverrideRoute = defineRoute({
   body: setTenantOverrideRequestSchema,
   response: null,
   status: [204],
-  errors: [GLOBAL_ADMIN_ONLY],
+  errors: [GLOBAL_ADMIN_ONLY, MULTI_TENANT_ONLY],
 })
 
 /** `DELETE /api/admin/feature-flags/:key/overrides/:tenantId` → 204: back to the platform state. */
@@ -247,5 +247,5 @@ export const clearTenantOverrideRoute = defineRoute({
   auth: 'session',
   response: null,
   status: [204],
-  errors: [GLOBAL_ADMIN_ONLY],
+  errors: [GLOBAL_ADMIN_ONLY, MULTI_TENANT_ONLY],
 })

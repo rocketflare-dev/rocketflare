@@ -1041,6 +1041,7 @@
     "kit-contracts/./routes/chat#sendMessageRoute": { "kind": "const", "tier": "public", "hash": "6a98273c0cf8", "refs": ["RouteContract"] },
     "kit-contracts/./routes/contract#AnyRouteContract": { "kind": "type", "tier": "public", "hash": "9ead8ae1e8ad", "refs": ["RouteContract","RouteMethod","SchemaSource"] },
     "kit-contracts/./routes/contract#ContractsArg": { "kind": "type", "tier": "public", "hash": "8647a24d3877", "refs": ["AnyRouteContract","RouteSlice"] },
+    "kit-contracts/./routes/contract#MULTI_TENANT_ONLY": { "kind": "const", "tier": "public", "hash": "758d2ee1342e", "refs": [] },
     "kit-contracts/./routes/contract#PathArgs": { "kind": "type", "tier": "public", "hash": "09969528127e", "refs": ["PathParamNames","PathParams"] },
     "kit-contracts/./routes/contract#PathParamNames": { "kind": "type", "tier": "public", "hash": "1bfbb807519c", "refs": [] },
     "kit-contracts/./routes/contract#PathParams": { "kind": "type", "tier": "public", "hash": "1a8d7a4a25c5", "refs": ["PathParamNames"] },

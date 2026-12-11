@@ -33,11 +33,11 @@ A case id is a public name: a renamed case keeps its old key working for one rel
 | Key | Guards | Waivable | The test |
 |---|---|---|---|
 | `route:admin X1` | behaviour | with a reason | access requests: listed; one decided; an unknown one is 404 |
-| `route:admin X2` | behaviour | with a reason | organisations: listed and read, suspended, bound; unknown is 404 |
+| `route:admin X2` | behaviour | with a reason | organisations: listed and read, suspended, bound; unknown is 404 (single mode: bound is 404) |
 | `route:admin X3` | behaviour | with a reason | support: entered and left, each the session; an unknown organisation is 404 |
-| `route:admin X4` | behaviour | with a reason | organisations: deleted, 204; an unknown one is 404 |
+| `route:admin X4` | behaviour | with a reason | organisations: deleted, 204; an unknown one is 404 (single mode: 404) |
 | `route:admin X5` | behaviour | with a reason | people: listed and read, the flag set, unblocked; unknown is 404 |
-| `route:admin X6` | behaviour | with a reason | flags: listed, updated, overridden and cleared; an unknown flag is 404 |
+| `route:admin X6` | behaviour | with a reason | flags: listed, updated, overridden and cleared; an unknown flag is 404 (single mode: overrides 404) |
 | `route:admin X7` | permission | with a reason and the app’s replacement test | every route: a signed-in person who is not a global admin is 403 |
 
 ## route:agents
@@ -80,7 +80,7 @@ A case id is a public name: a renamed case keeps its old key working for one rel
 | `route:auth U1` | authentication | never | auth.cli: a signed-out browser is redirected within the app |
 | `route:auth U2` | authentication | never | auth.cli: a redirect_uri that is not a loopback callback is 400 |
 | `route:auth U3` | behaviour | with a reason | auth.session: the session parses, with its packed rules |
-| `route:auth U4` | tenant-isolation | never | auth.select-tenant: the chosen organisation’s session; another’s is 403 |
+| `route:auth U4` | tenant-isolation | never | auth.select-tenant: the chosen organisation’s session; another’s is 403 (single mode: 404) |
 | `route:auth U5` | authentication | never | auth.logout: the session ends and its cookie is cleared |
 | `route:auth U6` | behaviour | with a reason | auth.methods: public, and the answer parses |
 | `route:auth U7` | authentication | never | auth.cli-confirm: the loopback URL; a non-loopback redirectUri is 400 |
@@ -259,8 +259,8 @@ A case id is a public name: a renamed case keeps its old key working for one rel
 | `route:tenant O2` | permission | with a reason and the app’s replacement test | tenant.update: the organisation renamed; a member is 403 |
 | `route:tenant O3` | behaviour | with a reason | tenant.settings: the settings parse |
 | `route:tenant O4` | permission | with a reason and the app’s replacement test | tenant.update-settings: the settings; a member is 403 |
-| `route:tenant O5` | authentication | never | tenant.create: 201 with the new organisation |
-| `route:tenant O6` | permission | with a reason and the app’s replacement test | tenant.delete: the owner deletes it, 204; a member is 403 |
+| `route:tenant O5` | authentication | never | tenant.create: 201 with the new organisation (single mode: 404) |
+| `route:tenant O6` | permission | with a reason and the app’s replacement test | tenant.delete: the owner deletes it, 204; a member is 403 (single mode: 404) |
 
 ## route:traces
 

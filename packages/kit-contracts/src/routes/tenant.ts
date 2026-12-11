@@ -9,7 +9,7 @@ import {
   tenantSchema,
   updateTenantRequestSchema,
 } from '../org/tenants'
-import { defineRoute } from './contract'
+import { defineRoute, MULTI_TENANT_ONLY } from './contract'
 
 const ADMIN_ONLY = { status: 403, code: 'forbidden', when: 'the caller is a member, not an admin' }
 
@@ -31,7 +31,9 @@ export const updateTenantRoute = defineRoute({
   errors: [ADMIN_ONLY],
 })
 
-/** `DELETE /api/tenant` → 204: the owner deletes it, confirming with its slug. */
+/**
+ * `DELETE /api/tenant` → 204: the owner deletes it, confirming with its slug (multi-tenant only).
+ */
 export const deleteTenantRoute = defineRoute({
   id: 'tenant.delete',
   method: 'DELETE',
@@ -39,7 +41,10 @@ export const deleteTenantRoute = defineRoute({
   body: deleteTenantRequestSchema,
   response: null,
   status: [204],
-  errors: [{ status: 403, code: 'forbidden', when: 'the caller is not the owner' }],
+  errors: [
+    { status: 403, code: 'forbidden', when: 'the caller is not the owner' },
+    MULTI_TENANT_ONLY,
+  ],
 })
 
 /** `GET /api/tenant/settings`: the organisation's settings. Any member. */
@@ -78,5 +83,6 @@ export const createTenantRoute = defineRoute({
       code: 'insufficient_scope',
       when: 'the credential is an API key, which acts only within its own organisation',
     },
+    MULTI_TENANT_ONLY,
   ],
 })

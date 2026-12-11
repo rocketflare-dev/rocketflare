@@ -14,16 +14,25 @@
  * - each error the contract declares happens with its status and code, in the shared envelope;
  * - a `signed-in` or `session` route refuses a request with no credentials with 401.
  *
+ * The suites follow the app's tenancy mode, read from its own session answer (`tenancyMode`, the
+ * config its routes read): a route whose contract declares `MULTI_TENANT_ONLY` answers every
+ * caller that 404 `tenancy_mode_single` in a `TENANCY_MODE=single` app, and the suites assert it
+ * there in place of the multi-mode answers ({@link closedHere}). A multi-mode app is held to the
+ * rest, unchanged.
+ *
  * The suites import the contracts, this module and nothing of the app: what they need from the app
  * is a `RouteHost`, handed in by the run file (`tests/api/route-conformance.test.ts` in the kit).
  */
+import type { TenancyMode } from '@rocketflare/kit-contracts/identity/auth'
 import type { KitContractsSlice } from '@rocketflare/kit-contracts/registry/contracts'
 import {
   type AnyRouteContract,
+  MULTI_TENANT_ONLY,
   pathOf,
   type RouteError,
   resolveSchema,
 } from '@rocketflare/kit-contracts/routes/contract'
+import { getSessionRoute } from '@rocketflare/kit-contracts/routes/session'
 import { expect, it } from 'vitest'
 import type { Waivable } from '../waivers'
 
@@ -349,6 +358,64 @@ export async function expectRefusal(res: Response, error: RouteError): Promise<v
   if (error.code !== undefined) expect(body.code).toBe(error.code)
 }
 
+/** Each host's tenancy mode, asked once. */
+const modes = new WeakMap<RouteHost, Promise<TenancyMode>>()
+
+/**
+ * The tenancy mode the app runs in, as its own session answer states it (`tenancyMode`): the
+ * config its routes read, never the suite's assumption. Asked once per host, as the member of a
+ * new organisation (or, for a host without organisation sessions, a person with none).
+ */
+export function tenancyModeOf(host: RouteHost): Promise<TenancyMode> {
+  let mode = modes.get(host)
+  if (!mode) {
+    mode = (async () => {
+      const session =
+        (await host.organisation()).sessions?.member ??
+        (await required(host.person, 'organisation sessions or person')()).session
+      const res = await callAs(host, getSessionRoute, session)
+      const answer = (await expectAnswer(host, getSessionRoute, res)) as {
+        tenancyMode: TenancyMode
+      }
+      return answer.tenancyMode
+    })()
+    modes.set(host, mode)
+  }
+  return mode
+}
+
+/**
+ * The refusal `route` answers every caller in this app, by design: its declared
+ * `MULTI_TENANT_ONLY` (404 `tenancy_mode_single`) when the app runs `TENANCY_MODE=single`; null
+ * when the route answers in the app's mode (any route in a multi-mode app). A case asserts it in
+ * place of the route's multi-mode answers.
+ */
+export async function closedHere(
+  host: RouteHost,
+  route: AnyRouteContract
+): Promise<RouteError | null> {
+  const refusal = route.errors.find(
+    e => e.status === MULTI_TENANT_ONLY.status && e.code === MULTI_TENANT_ONLY.code
+  )
+  if (!refusal) return null
+  return (await tenancyModeOf(host)) === 'single' ? refusal : null
+}
+
+/**
+ * Refused without the credential the route takes: its 401, or, on a route closed in this app's
+ * mode ({@link closedHere}), the 404 it answers everyone — which comes first is the route's.
+ */
+async function expectUnauthenticated(
+  host: RouteHost,
+  route: AnyRouteContract,
+  res: Response,
+  when: string
+): Promise<void> {
+  const closed = await closedHere(host, route)
+  if (closed && res.status === closed.status) await expectRefusal(res, closed)
+  else await expectRefusal(res, { status: 401, when })
+}
+
 /**
  * The sign-in rule, one test: a `signed-in` route (an API key or the session) or a `session` route
  * (the session cookie only) refuses a request without credentials.
@@ -362,7 +429,7 @@ export function itRequiresSignIn(
   it(`${route.id}: refuses a request with no credentials, 401`, meta, async () => {
     expect(['signed-in', 'session']).toContain(route.auth)
     const res = await callAs(host, route, undefined, await call())
-    await expectRefusal(res, { status: 401, when: 'no credentials' })
+    await expectUnauthenticated(host, route, res, 'no credentials')
   })
 }
 
@@ -377,7 +444,7 @@ export function itRefusesApiKeys(
   it(`${route.id}: takes the session cookie only; an API key is 401`, meta, async () => {
     expect(route.auth).toBe('session')
     const res = await callAs(host, route, await apiKey(), await call())
-    await expectRefusal(res, { status: 401, when: 'an API key' })
+    await expectUnauthenticated(host, route, res, 'an API key')
   })
 }
 
