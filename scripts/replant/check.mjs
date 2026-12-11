@@ -234,10 +234,19 @@ export function runChecks(options) {
     ])
   } else pass('clean', 'the checkout is clean')
   const inFlight = upgradeInFlight(copy.root, prov.version)
-  if (inFlight.length) {
+  const abandon =
+    "abandon it by deleting those `.upgrade/work/<release>` folders (the upgrader's git-ignored scratch) and the branch it was on"
+  if (inFlight.length && copy.head && copy.head !== copy.main) {
+    // The plan is on the branch checked out, not on main: the replant reads main and never carries
+    // that branch, so the upgrade is not lost by planting, only left out.
+    notes.push(
+      `a 0.x upgrade is not finished on ${copy.head} (${inFlight.join('; ')}); the replant starts from ${copy.main} and leaves it out: to keep it, finish it (\`pnpm kit:upgrade --continue\`) and merge it into ${copy.main} first, else ${abandon}`
+    )
+    pass('upgrade', `no 0.x upgrade in flight on ${copy.main}`)
+  } else if (inFlight.length) {
     fail('upgrade', 'a 0.x upgrade is not finished', [
       ...inFlight.map(l => `  ${l}`),
-      'finish it (`pnpm kit:upgrade --continue`) or abandon it, then merge into main',
+      `finish it (\`pnpm kit:upgrade --continue\`) and merge it into ${copy.main}, or ${abandon}`,
     ])
   } else pass('upgrade', 'no 0.x upgrade in flight')
   const ident = git(copy.root, ['var', 'GIT_COMMITTER_IDENT'])

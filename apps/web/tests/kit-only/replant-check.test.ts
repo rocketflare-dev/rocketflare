@@ -53,6 +53,36 @@ describe('replant check', () => {
     expect(r.out).toContain('✔ upgrade: no 0.x upgrade in flight')
   })
 
+  const plan = (c: Copy, release: string) => {
+    mkdirSync(path.join(c.root, '.upgrade/work', release), { recursive: true })
+    writeFileSync(
+      path.join(c.root, '.upgrade/work', release, 'plan.json'),
+      JSON.stringify({ applied: { conflicted: [] } })
+    )
+  }
+
+  it('passes a plan for the release main is on: the hop main landed, never marked continued', () => {
+    const { copy } = world.freshCopy()
+    plan(copy, '0.51.0')
+    const r = replant(['check', copy.root, '--kit', world.kit.dir])
+    expect(r.code, r.out).toBe(0)
+    expect(r.out).toContain('✔ upgrade: no 0.x upgrade in flight')
+  })
+
+  it('passes an upgrade left on another branch with a note: the replant reads main and leaves it out', () => {
+    const { copy } = world.freshCopy()
+    git(copy.root, 'checkout', '-q', '-b', 'chore/kit-upgrade')
+    plan(copy, '0.51.4')
+    const before = snapshot(copy.root)
+    const r = replant(['check', copy.root, '--kit', world.kit.dir])
+    expect(r.code, r.out).toBe(0)
+    expect(r.out).toContain('✔ upgrade: no 0.x upgrade in flight on main')
+    expect(r.out).toMatch(
+      /a 0\.x upgrade is not finished on chore\/kit-upgrade \(\.upgrade\/work\/0\.51\.4: applied, not continued\)[\s\S]*leaves it out[\s\S]*abandon it by deleting those `\.upgrade\/work\/<release>` folders/
+    )
+    expect(snapshot(copy.root)).toBe(before)
+  })
+
   const cases: [string, (c: Copy, kit: string) => string[] | undefined, RegExp][] = [
     [
       'a folder inside the repository',
@@ -126,7 +156,7 @@ describe('replant check', () => {
           JSON.stringify({ applied: { conflicted: [] } })
         )
       }),
-      /0\.x upgrade is not finished/,
+      /0\.x upgrade is not finished[\s\S]*abandon it by deleting those `\.upgrade\/work\/<release>` folders/,
     ],
     [
       'a release the kit does not have',

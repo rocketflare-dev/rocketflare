@@ -292,8 +292,8 @@ export function consoleIo() {
 
 /**
  * A 0.x upgrade not finished in the copy's checkout: a plan its `--apply` wrote that `--continue`
- * has not recorded, or an untracked reject. Lines, empty when none. A plan for a release below the
- * copy's recorded `version` is a hop the copy has since gone past: an upgrader up to 0.51.3 marked
+ * has not recorded, or an untracked reject. Lines, empty when none. A plan for a release at or below
+ * the copy's recorded `version` is a hop main has landed or gone past: an upgrader up to 0.51.3 marked
  * no plan continued, so a copy that upgraded often keeps several, all finished. An empty or
  * leftover `.upgrade/decisions/` is no upgrade. `check` and `inventory` both ask this, so they agree.
  */
@@ -302,7 +302,7 @@ export function upgradeInFlight(root, version) {
   const work = path.join(root, '.upgrade', 'work')
   if (existsSync(work)) {
     for (const d of readdirSync(work)) {
-      if (version && /^\d+\.\d+\.\d+$/.test(d) && compareVersions(d, version) < 0) continue
+      if (version && /^\d+\.\d+\.\d+$/.test(d) && compareVersions(d, version) <= 0) continue
       const file = path.join(work, d, 'plan.json')
       if (!existsSync(file)) continue
       try {
