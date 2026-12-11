@@ -940,7 +940,11 @@ path); no per-PR previews.
   run can still meet (below, Migrations). Only a local URL naming exactly `.env.test`'s database is rewritten:
   a remote target, or a `DATABASE_URL` someone pointed at another database, is used as given. A
   removed worktree leaves its database behind: `pnpm test:db:prune [--dry-run]` lists every
-  labelled database and drops those whose path is gone, never one without the label. CI is one
+  labelled database and drops those whose path is gone, never one without the label. A checkout
+  made again at a removed one's path (a worktree planted again) gets that path's database, which
+  holds the earlier journal's migrations: setup compares them with this checkout's journal and, when
+  they are not a prefix of it, drops and recreates the database if it carries this checkout's label
+  (otherwise it refuses and names the `DROP DATABASE`). CI is one
   checkout, so one database, as before. Two runs in the SAME checkout still share one.
 - **Remote target — an ephemeral test database** (`pnpm test` with `TEST_DATABASE_BRANCH` set): the
   whole gate's tests where there is no Docker and only 443 out — a coding sandbox, whose

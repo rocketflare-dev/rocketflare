@@ -6,7 +6,8 @@
  * gate branch).
  */
 
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
+import path from 'node:path'
 import {
   closeAllDatabases,
   type Database,
@@ -22,10 +23,13 @@ import {
   checkoutPath,
   ENV_TEST_FILE,
   envTestDatabaseName,
+  historyDiverges,
+  parseCheckoutComment,
 } from '@rocketflare/kit-tools/gate/test-db'
 import { sql } from 'drizzle-orm'
 import { checkTestDatabaseEnv } from '../internal/db-safety'
 import { rememberRealDatabase } from '../real-db'
+import { TEST_DB_DIVERGED } from '../startup-error'
 import { needTestApp, testApp } from './test-app'
 
 // The harness opens the database the app runs over the app's whole schema, its domains' and
@@ -119,9 +123,28 @@ export async function ensureTestDatabase(): Promise<void> {
   await waitForDatabase(admin.toString(), tcp, 15)
   const sql = openScriptSql(admin.toString(), tcp)
   try {
-    const found = await sql.query('SELECT 1 FROM pg_database WHERE datname = $1', [name])
-    if (found.length > 0) return
     const ident = `"${name.replaceAll('"', '""')}"`
+    const found = await sql.query<{ comment: string | null }>(
+      `SELECT shobj_description(oid, 'pg_database') AS comment FROM pg_database WHERE datname = $1`,
+      [name]
+    )
+    if (found.length > 0) {
+      const diverged = await divergedHistory(target.toString(), tcp)
+      if (!diverged) return
+      // Only this checkout's own database (its name and its label) is ever dropped.
+      if (!isThisCheckouts(name, found[0]?.comment ?? null)) {
+        throw Object.assign(
+          new Error(
+            `the test database ${name} has a migration history other than this checkout's journal (${diverged.why}). It is not labelled as this checkout's, so it is left alone: drop it (DROP DATABASE ${ident}) and run again.`
+          ),
+          { code: TEST_DB_DIVERGED }
+        )
+      }
+      process.stderr.write(
+        `test database ${name}: its migrations are not this checkout's (${diverged.why}); dropping and creating it again\n`
+      )
+      await sql.query(`DROP DATABASE ${ident} WITH (FORCE)`)
+    }
     try {
       await sql.query(`CREATE DATABASE ${ident}`)
     } catch (error) {
@@ -139,6 +162,58 @@ export async function ensureTestDatabase(): Promise<void> {
       const comment = checkoutComment(realPath).replaceAll("'", "''")
       await sql.query(`COMMENT ON DATABASE ${ident} IS '${comment}'`)
     }
+  } finally {
+    await sql.end()
+  }
+}
+
+/** True for the database this checkout's runs create: its name and its `COMMENT ON DATABASE` label. */
+function isThisCheckouts(name: string, comment: string | null): boolean {
+  let base: string | null = null
+  try {
+    base = envTestDatabaseName(readFileSync(ENV_TEST_FILE, 'utf8'))
+  } catch {}
+  const realPath = checkoutPath()
+  return (
+    base !== null &&
+    name === checkoutDatabaseName(base, realPath) &&
+    parseCheckoutComment(comment) === realPath
+  )
+}
+
+/**
+ * Whether the database at `url` applied migrations other than the journal `runTestMigrations`
+ * migrates from (`./migrations`, as `runMigrations` reads it): `historyDiverges`'s answer, or null
+ * when they agree, the database has none yet, or there is no journal to read.
+ */
+async function divergedHistory(
+  url: string,
+  env: Record<string, string>
+): Promise<{ at: number; why: string } | null> {
+  const journalFile = path.resolve('migrations', 'meta', '_journal.json')
+  if (!existsSync(journalFile)) return null
+  let journal: { tag: string; when: number }[]
+  try {
+    journal = (JSON.parse(readFileSync(journalFile, 'utf8')).entries ?? []) as {
+      tag: string
+      when: number
+    }[]
+  } catch {
+    return null
+  }
+  const sql = openScriptSql(url, env)
+  try {
+    const table = await sql.query<{ t: string | null }>(
+      `SELECT to_regclass('drizzle.__drizzle_migrations')::text AS t`
+    )
+    if (!table[0]?.t) return null
+    const applied = await sql.query<{ created_at: string | number }>(
+      'SELECT created_at FROM drizzle.__drizzle_migrations ORDER BY id'
+    )
+    return historyDiverges(
+      applied.map(r => Number(r.created_at)),
+      journal
+    )
   } finally {
     await sql.end()
   }
