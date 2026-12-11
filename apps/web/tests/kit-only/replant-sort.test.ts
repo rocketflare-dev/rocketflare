@@ -22,6 +22,7 @@ import { pluginGuidanceNote } from '../../../../scripts/replant/guidance.mjs'
 import {
   compareDomains,
   pathLookup,
+  rebaseLinks,
   renderAppFile,
   rewritePaths,
   ruleGlob,
@@ -501,6 +502,33 @@ describe('the runs', () => {
 })
 
 describe('the rules, alone', () => {
+  it("rebases a moved text's relative links to its new folder, and leaves the rest", () => {
+    const text = [
+      'Proprietary ([LICENSE](LICENSE)); the kit notice is [`LICENSES/kit-MIT.txt`](LICENSES/kit-MIT.txt).',
+      'See [the setup](docs/SETUP.md#part-1) and ![logo](apps/web/public/logo.svg "Logo").',
+      '[ref]: ./CONTRIBUTING.md',
+      'Not touched: [site](https://acme.example/x), [top](#usage), [mail](mailto:a@acme.example), [abs](/docs/x.md), `[code](LICENSE)`.',
+    ].join('\n')
+    expect(rebaseLinks(text, 'README.md', 'docs/app/README.md')).toBe(
+      [
+        'Proprietary ([LICENSE](../../LICENSE)); the kit notice is [`LICENSES/kit-MIT.txt`](../../LICENSES/kit-MIT.txt).',
+        'See [the setup](../SETUP.md#part-1) and ![logo](../../apps/web/public/logo.svg "Logo").',
+        '[ref]: ../../CONTRIBUTING.md',
+        'Not touched: [site](https://acme.example/x), [top](#usage), [mail](mailto:a@acme.example), [abs](/docs/x.md), `[code](LICENSE)`.',
+      ].join('\n')
+    )
+    // A sibling path from a nested file, moved to another folder.
+    expect(
+      rebaseLinks(
+        '[db](../db/CLAUDE.md), [here](./KIT.md)',
+        'apps/web/src/ui/CLAUDE.md',
+        'docs/app/ui.md'
+      )
+    ).toBe('[db](../../apps/web/src/db/CLAUDE.md), [here](../../apps/web/src/ui/KIT.md)')
+    // Same folder: unchanged.
+    expect(rebaseLinks('[x](LICENSE)', 'README.md', 'CLAUDE.md')).toBe('[x](LICENSE)')
+  })
+
   it('extracts added blocks and names every other change as the remainder', () => {
     const kitText = TEST('members', "  it('counts', () => {\n    expect(2).toBe(2)\n  })\n")
     const copyText = `${kitText.replace('toBe(2)', 'toBe(3)')}\n${INVOICES_BLOCK}`

@@ -36,6 +36,7 @@ import {
   isSealedPath,
   ownGuidanceHome,
   pathLookup,
+  rebaseLinks,
   renderAppFile,
   resemblances,
   rewritePaths,
@@ -198,7 +199,7 @@ export async function planGuidance({ wt, state, report, plant, kit, inventoryDir
         const r = rewriteAll(b.text)
         rewrites.push(...r.rewritten)
         stale.push(...r.stale)
-        return { ...b, text: r.text }
+        return { ...b, text: rebaseLinks(r.text, f.path, home.target) }
       })
       const resembled = resemblances(s.edited, rels)
       const entry = {
@@ -279,7 +280,7 @@ export async function planGuidance({ wt, state, report, plant, kit, inventoryDir
         const r = rewriteAll(bytes.toString('utf8'))
         entry.rewritten = dedupe(r.rewritten)
         entry.stale = r.stale
-        content = r.text
+        content = rebaseLinks(r.text, f.path, home.target)
         const there = plantTree.get(home.target) || pending.has(home.target)
         if (there && /(^|\/)CLAUDE\.md$/.test(home.target)) {
           // 1.0 put the app's stub here (beside a KIT.md): the copy's own file goes below it.

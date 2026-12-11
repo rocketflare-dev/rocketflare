@@ -30,6 +30,7 @@
  *
  * Kit repository only (`kitOnly`).
  */
+import path from 'node:path'
 import { KIT } from '../../packages/kit-tools/src/setup/internal/rename-lib.mjs'
 import {
   appFileFor,
@@ -533,4 +534,39 @@ export function sizeProposal(file, report) {
         `  ${s.chars.toLocaleString('en-GB').padStart(7)}  "${s.heading}" → ${s.folder ? `move to ${s.folder}/CLAUDE.md` : report.own ? `names no subfolder of ${report.own}/: shorten it, or split it into CLAUDE.md files in the subfolders it is about (one there loads for their files; a file under docs/ never loads for code)` : 'names no folder: keep it, shorten it, or move it to docs/app/ and link it'}`
     ),
   ]
+}
+
+const LINK_INLINE = /(\]\()([^)\s]+)((?:\s+"[^"]*")?\))/g
+const LINK_DEFINITION = /^(\s{0,3}\[[^\]]+\]:\s*)(\S+)/gm
+
+/**
+ * `text` moved from the file `from` to the file `to` (repository paths), its relative markdown
+ * links (inline, images, reference definitions) rebased so each still names the same file. A URL,
+ * an anchor, a `mailto:`, a root-absolute path, a target in an inline code span, and one that
+ * climbs out of the repository are left as they are.
+ */
+export function rebaseLinks(text, from, to) {
+  const fromDir = path.posix.dirname(from)
+  const toDir = path.posix.dirname(to)
+  if (fromDir === toDir) return text
+  const rebase = target => {
+    if (/^[a-z][a-z0-9+.-]*:/i.test(target) || /^[#/<]/.test(target)) return target
+    const cut = target.search(/[#?]/)
+    const file = cut < 0 ? target : target.slice(0, cut)
+    const suffix = cut < 0 ? '' : target.slice(cut)
+    if (file === '') return target
+    const resolved = path.posix.normalize(path.posix.join(fromDir, file))
+    if (resolved === '..' || resolved.startsWith('../')) return target
+    return `${path.posix.relative(toDir, resolved) || '.'}${suffix}`
+  }
+  return text
+    .split(/(`[^`\n]*`)/)
+    .map((part, i) =>
+      i % 2 === 1
+        ? part
+        : part
+            .replace(LINK_INLINE, (_, open, target, close) => `${open}${rebase(target)}${close}`)
+            .replace(LINK_DEFINITION, (_, head, target) => `${head}${rebase(target)}`)
+    )
+    .join('')
 }
