@@ -19,6 +19,9 @@
  * - U11 PROMISED: `listLinkedProvidersRoute` parses; `unlinkProviderRoute` on a provider not linked
  *   is its declared 404.
  * - U12 PROMISED: every `session` route refuses a request with no credentials, and an API key.
+ *
+ * In a `TENANCY_MODE=single` app, `selectTenantRoute` answers its declared 404
+ * `tenancy_mode_single` instead, to anyone (`closedHere`).
  */
 import {
   cliSignInRoute,
@@ -40,6 +43,7 @@ import { expect, it } from 'vitest'
 import { conformance } from '../index'
 import {
   callAs,
+  closedHere,
   declared,
   expectAnswer,
   expectRefusal,
@@ -90,10 +94,15 @@ export const describeAuthRoutes = conformance(
       expect(session.permissions.length).toBeGreaterThan(0)
     })
 
-    it('U4 auth.select-tenant: the chosen organisation’s session; another’s is 403', async () => {
+    it('U4 auth.select-tenant: the chosen organisation’s session; another’s is 403 (single mode: 404)', async () => {
       const o = await org()
       const { owner } = await sessions()
       const res = await callAs(host, selectTenantRoute, owner, { body: { tenantId: o.id } })
+      const closed = await closedHere(host, selectTenantRoute)
+      if (closed) {
+        await expectRefusal(res, closed)
+        return
+      }
       const session = (await expectAnswer(host, selectTenantRoute, res)) as {
         tenant: { id: string } | null
       }

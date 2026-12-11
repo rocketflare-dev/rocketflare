@@ -17,6 +17,10 @@
  *   update's 404; an override is set (204) and cleared (204).
  * - X7 PROMISED: a signed-in person who is not a global admin is each route's declared 403.
  * - X8 PROMISED: each refuses a request with no credentials, and an API key.
+ *
+ * In a `TENANCY_MODE=single` app, the routes that only make sense with several organisations
+ * (`setTenantExternalOrgRoute`, `deleteAdminTenantRoute`, the override routes) answer their
+ * declared 404 `tenancy_mode_single` to a global admin instead, whatever the id (`closedHere`).
  */
 import {
   blockUserRoute,
@@ -45,6 +49,7 @@ import { conformance } from '../index'
 import {
   type ContractCall,
   callAs,
+  closedHere,
   declared,
   expectAnswer,
   expectRefusal,
@@ -98,7 +103,7 @@ export const describeAdminRoutes = conformance(
       )
     })
 
-    it('X2 organisations: listed and read, suspended, bound; unknown is 404', async () => {
+    it('X2 organisations: listed and read, suspended, bound; unknown is 404 (single mode: bound is 404)', async () => {
       const as = await admin()
       const o = await host.organisation()
       await expectAnswer(
@@ -111,14 +116,13 @@ export const describeAdminRoutes = conformance(
         [suspendTenantRoute, { body: { suspended: false } }],
         [setTenantExternalOrgRoute, { body: { externalOrgId: null } }],
       ] as [AnyRouteContract, ContractCall][]) {
-        await expectAnswer(
-          host,
-          route,
-          await callAs(host, route, as, { ...call, params: { id: o.id } })
-        )
+        const closed = await closedHere(host, route)
+        const res = await callAs(host, route, as, { ...call, params: { id: o.id } })
+        if (closed) await expectRefusal(res, closed)
+        else await expectAnswer(host, route, res)
         await expectRefusal(
           await callAs(host, route, as, { ...call, params: { id: NO_SUCH_ID } }),
-          declared(route, 404)
+          closed ?? declared(route, 404)
         )
       }
     })
@@ -143,25 +147,27 @@ export const describeAdminRoutes = conformance(
       )
     })
 
-    it('X4 organisations: deleted, 204; an unknown one is 404', async () => {
+    it('X4 organisations: deleted, 204; an unknown one is 404 (single mode: 404)', async () => {
       const as = await admin()
       const o = await host.organisation()
       const detail = (await (
         await callAs(host, getAdminTenantRoute, as, { params: { id: o.id } })
       ).json()) as { slug?: string; tenant?: { slug: string } }
       const confirm = detail.slug ?? detail.tenant?.slug ?? ''
+      const closed = await closedHere(host, deleteAdminTenantRoute)
       await expectRefusal(
         await callAs(host, deleteAdminTenantRoute, as, {
           params: { id: NO_SUCH_ID },
           body: { confirm },
         }),
-        declared(deleteAdminTenantRoute, 404)
+        closed ?? declared(deleteAdminTenantRoute, 404)
       )
-      await expectAnswer(
-        host,
-        deleteAdminTenantRoute,
-        await callAs(host, deleteAdminTenantRoute, as, { params: { id: o.id }, body: { confirm } })
-      )
+      const res = await callAs(host, deleteAdminTenantRoute, as, {
+        params: { id: o.id },
+        body: { confirm },
+      })
+      if (closed) await expectRefusal(res, closed)
+      else await expectAnswer(host, deleteAdminTenantRoute, res)
     })
 
     it('X5 people: listed and read, the flag set, unblocked; unknown is 404', async () => {
@@ -186,7 +192,7 @@ export const describeAdminRoutes = conformance(
       }
     })
 
-    it('X6 flags: listed, updated, overridden and cleared; an unknown flag is 404', async () => {
+    it('X6 flags: listed, updated, overridden and cleared; an unknown flag is 404 (single mode: overrides 404)', async () => {
       const as = await admin()
       const o = await org()
       const { key, state } = await flag()
@@ -203,21 +209,16 @@ export const describeAdminRoutes = conformance(
         declared(updateFeatureFlagRoute, 404)
       )
       const params = { key, tenantId: o.id }
-      await expectAnswer(
-        host,
-        setTenantOverrideRoute,
-        await callAs(host, setTenantOverrideRoute, as, { params, body: { enabled: true } })
-      )
-      await expectAnswer(
-        host,
-        listFlagOverridesRoute,
-        await callAs(host, listFlagOverridesRoute, as, { params: { key } })
-      )
-      await expectAnswer(
-        host,
-        clearTenantOverrideRoute,
-        await callAs(host, clearTenantOverrideRoute, as, { params })
-      )
+      for (const [route, call] of [
+        [setTenantOverrideRoute, { params, body: { enabled: true } }],
+        [listFlagOverridesRoute, { params: { key } }],
+        [clearTenantOverrideRoute, { params }],
+      ] as [AnyRouteContract, ContractCall][]) {
+        const closed = await closedHere(host, route)
+        const res = await callAs(host, route, as, call)
+        if (closed) await expectRefusal(res, closed)
+        else await expectAnswer(host, route, res)
+      }
     })
 
     /** Every route, with a call that reaches it (ids no row has, where a body is required). */

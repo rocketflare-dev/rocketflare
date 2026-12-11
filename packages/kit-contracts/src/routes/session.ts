@@ -16,7 +16,7 @@ import {
   selectTenantRequestSchema,
   sessionResponseSchema,
 } from '../identity/auth'
-import { defineRoute } from './contract'
+import { defineRoute, MULTI_TENANT_ONLY } from './contract'
 
 /** The login cookie, by its deployed name. */
 export const SESSION_COOKIE = '__Host-session'
@@ -37,7 +37,10 @@ export const getSessionRoute = defineRoute({
   response: sessionResponseSchema,
 })
 
-/** `POST /auth/select-tenant`: act in another organisation; the answer is the new session. */
+/**
+ * `POST /auth/select-tenant`: act in another organisation; the answer is the new session
+ * (multi-tenant only).
+ */
 export const selectTenantRoute = defineRoute({
   id: 'auth.select-tenant',
   method: 'POST',
@@ -47,6 +50,7 @@ export const selectTenantRoute = defineRoute({
   response: sessionResponseSchema,
   errors: [
     { status: 403, code: 'forbidden', when: 'the person is not a member of the organisation' },
+    MULTI_TENANT_ONLY,
   ],
 })
 

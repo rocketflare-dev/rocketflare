@@ -9,6 +9,9 @@
  *   an API key is its declared 403 `insufficient_scope`.
  * - O6 PROMISED: `deleteTenantRoute` answers the owner 204; a member gets its 403.
  * - O7 PROMISED: each refuses a request with no credentials.
+ *
+ * In a `TENANCY_MODE=single` app, create and delete answer their declared 404
+ * `tenancy_mode_single` instead, to the session and the owner as to anyone (`closedHere`).
  */
 import {
   createTenantRoute,
@@ -23,6 +26,7 @@ import { expect, it } from 'vitest'
 import { conformance } from '../index'
 import {
   callAs,
+  closedHere,
   declared,
   expectAnswer,
   expectRefusal,
@@ -75,32 +79,34 @@ export const describeTenantRoutes = conformance(
       )
     })
 
-    it('O5 tenant.create: 201 with the new organisation', async () => {
+    it('O5 tenant.create: 201 with the new organisation (single mode: 404)', async () => {
       const body = { name: 'Conformance Two', slug: slug() }
       const o = await org()
       const { member } = required(o.sessions, 'organisation sessions')
       const res = await callAs(host, createTenantRoute, member, { body })
-      expect(await expectAnswer(host, createTenantRoute, res)).toMatchObject({ slug: body.slug })
+      const closed = await closedHere(host, createTenantRoute)
+      if (closed) await expectRefusal(res, closed)
+      else
+        expect(await expectAnswer(host, createTenantRoute, res)).toMatchObject({ slug: body.slug })
       await expectRefusal(
         await callAs(host, createTenantRoute, o.member, { body: { ...body, slug: slug() } }),
         declared(createTenantRoute, 403, 'insufficient_scope')
       )
     })
 
-    it('O6 tenant.delete: the owner deletes it, 204; a member is 403', async () => {
+    it('O6 tenant.delete: the owner deletes it, 204; a member is 403 (single mode: 404)', async () => {
       const o = await host.organisation()
       const { slug: confirm } = (await (await callAs(host, getTenantRoute, o.owner)).json()) as {
         slug: string
       }
+      const closed = await closedHere(host, deleteTenantRoute)
       await expectRefusal(
         await callAs(host, deleteTenantRoute, o.member, { body: { confirm } }),
-        declared(deleteTenantRoute, 403)
+        closed ?? declared(deleteTenantRoute, 403)
       )
-      await expectAnswer(
-        host,
-        deleteTenantRoute,
-        await callAs(host, deleteTenantRoute, o.owner, { body: { confirm } })
-      )
+      const res = await callAs(host, deleteTenantRoute, o.owner, { body: { confirm } })
+      if (closed) await expectRefusal(res, closed)
+      else await expectAnswer(host, deleteTenantRoute, res)
     })
 
     itRequiresSignIn(host, getTenantRoute)

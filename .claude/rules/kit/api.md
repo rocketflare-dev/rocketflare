@@ -120,7 +120,8 @@ router is a `['/api/x', xRouter]` entry in the mount table — never auth inside
   (`@rocketflare/kit-contracts/pagination`); success bodies are bare domain objects
 - `TENANCY_MODE=single`: multi-tenant-only operations (`create-org`, `delete-org`, `/select-tenant`)
   call `requireMultiTenant` (`packages/kit-core/src/org/tenancy.ts`, in the service when
-  there is one) → 404 `tenancy_mode_single`; don't inline it
+  there is one) → 404 `tenancy_mode_single`; don't inline it. Its route contract declares
+  `MULTI_TENANT_ONLY` in `errors`, which the route conformance suite expects in a single-mode app
 - `uuidParam(c, 'id')` for a `:id` — a non-UUID is a 404, never a DB error
 - A unit's own rate limit is route middleware, `rateLimit({ name, limit, window, key? })`
   (`@rocketflare/kit-sdk/http`): `window` in seconds, counted per person (per IP

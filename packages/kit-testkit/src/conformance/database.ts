@@ -599,6 +599,10 @@ export const describeDatabase = conformance(
  * single-tenant mode, blocks the person and ends every session, which `setMembership` lifts again.
  * Each must leave the same rows under every driver.
  *
+ * Each test names the tenancy mode it proves (multi for the sign-in and the provisioning round
+ * trip, single for the block), never the checkout's `TENANCY_MODE`: both modes are proven over the
+ * driver whichever one the app runs.
+ *
  * The plugin id is a probe of this suite's own, not an installed plugin's: the seam takes any
  * well-formed id, and this suite ships to copies that have removed the example plugin.
  */
@@ -608,7 +612,7 @@ export const describeIdentitySeam = conformance(
   database => {
     const fixtures = setupTestDatabase()
     const open = handlesOf(database)
-    const workerEnv = database.env()
+    const workerEnv = database.env({ TENANCY_MODE: 'multi' })
     const config = database.config(workerEnv)
     const logger = createLogger({ level: 'silent' })
     const PLUGIN = 'driver-probe'

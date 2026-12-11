@@ -86,6 +86,18 @@ export interface RouteError {
 }
 
 /**
+ * The error a route declares when it only makes sense with several organisations (creating or
+ * deleting one, choosing one, a per-organisation override): under `TENANCY_MODE=single` it answers
+ * 404 `tenancy_mode_single` to every caller, by design (kit-core's `requireMultiTenant`). The
+ * route conformance suite reads it to expect that answer from a single-mode app.
+ */
+export const MULTI_TENANT_ONLY = {
+  status: 404,
+  code: 'tenancy_mode_single',
+  when: 'the deployment runs one organisation (TENANCY_MODE=single)',
+} as const satisfies RouteError
+
+/**
  * Where a contract's schema comes from: a schema, or a function of the app's contracts slice. The
  * slice is the function's parameter type (`KitContractsSlice<'agents'>`), read back by
  * {@link RouteSlice}.

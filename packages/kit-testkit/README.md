@@ -132,6 +132,18 @@ describeDocumentsRoutes({
 marked weaker than its test shows: a 401 is authentication at least, a 403 a permission) and
 `ROUTE-CASES.md` fresh (`ROUTE_CASES_WRITE=1` rewrites it).
 
+**The route suites follow the app's tenancy mode**, never pin one. A contract whose route only
+makes sense with several organisations declares `MULTI_TENANT_ONLY`
+(`@rocketflare/kit-contracts/routes/contract`: 404 `tenancy_mode_single`, kit-core's
+`requireMultiTenant`): `tenant.create`, `tenant.delete`, `auth.select-tenant`,
+`admin.external-org`, `admin.delete-tenant` and the flag-override routes. The suites read the
+app's mode from its own session answer (`tenancyMode`, `tenancyModeOf(host)`), so in a
+`TENANCY_MODE=single` app a case asserts that 404 where it asserts the multi-mode answer
+(`closedHere(host, route)`), and a sign-in case accepts it in place of the 401 when the route
+checks the mode first. A multi-mode app is held to every multi-mode answer. The driver suite's
+identity seam names the mode of each of its tests (multi, and single for the leaver's block), so
+it proves both whichever the app runs.
+
 **An app's tests follow the units it composes.** A copy may leave chat or knowledge out, so a test
 the app keeps asserts over what the app composes, never over a list of what the kit ships:
 

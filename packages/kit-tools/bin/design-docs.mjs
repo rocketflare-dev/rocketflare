@@ -51,6 +51,7 @@ import {
   adoptDefaultLook,
   applyBrand,
   fontLoading,
+  fontLoadingInputs,
 } from '../src/design/brand.mjs'
 import { designTokens, GENERATOR_META, planPages } from '../src/design/design-docs-lib.mjs'
 import { checkTheme } from '../src/design/internal/contrast.mjs'
@@ -80,7 +81,6 @@ const USAGE = `Usage: node packages/kit-tools/bin/design-docs.mjs [--open | --ch
 
 const TOKENS_CSS = 'apps/web/src/shared/theme-tokens.css'
 const THEME_CSS = 'apps/web/src/ui/theme.css'
-const INDEX_CSS = 'apps/web/src/ui/index.css'
 const INDEX_HTML = 'apps/web/src/ui/index.html'
 const LOGO = 'apps/web/src/ui/public/logo.svg'
 const MAIN_TSX = 'apps/web/src/ui/main.tsx'
@@ -363,11 +363,7 @@ function readDefaults(root, { from, kitRef }) {
  */
 function reportFonts(root, kitFonts = {}) {
   const fonts = fontLoading({
-    tokensCss: read(root, TOKENS_CSS),
-    stylesCss: `${readIfExists(root, INDEX_CSS) ?? ''}\n${read(root, THEME_CSS)}`,
-    indexHtml: readIfExists(root, INDEX_HTML) ?? '',
-    mainTsx: readIfExists(root, MAIN_TSX) ?? '',
-    packageJson: readIfExists(root, WEB_PACKAGE) ?? '',
+    ...fontLoadingInputs(rel => readIfExists(root, rel)),
     kit: kitFonts,
   })
   let named = 0
