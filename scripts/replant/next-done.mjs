@@ -593,7 +593,7 @@ export function closeProblem(
   const dropsTestCopies =
     changed.length > 0 && changed.every(p => gone.has(p) && TEST_PATH.test(p) && kitTestCopy(p))
   if (rung === 'obsolete' && !nothing && !dropsTestCopies) {
-    return "obsolete means 1.0 already does it: nothing to change (--nothing; or deleting only the app's copies of kit tests 1.0 covers), or it is another rung"
+    return "obsolete means 1.x already does it: nothing to change (--nothing; or deleting only the app's copies of kit tests 1.x covers), or it is another rung"
   }
   // A seam or a move puts the change in another file by definition (the app's nav, a domain's
   // slot, the file the code moved to): only the other rungs must touch the item's own paths.

@@ -26,8 +26,45 @@ export const WORKBENCH = path.resolve(path.dirname(fileURLToPath(import.meta.url
 
 /** The oldest pin a copy replants from: 0.51.0's migrations are byte for byte 1.0's. */
 export const FIRST_PIN = '0.51.0'
-/** The release a copy replants onto unless `--to` names another. */
-export const DEFAULT_RELEASE = REPLANT_RELEASE
+/** The workbench's own release: its root `package.json` version, null when unreadable. */
+export const WORKBENCH_VERSION = (() => {
+  try {
+    const v = JSON.parse(readFileSync(path.join(WORKBENCH, 'package.json'), 'utf8')).version
+    return /^\d+\.\d+\.\d+$/.test(v) ? v : null
+  } catch {
+    return null
+  }
+})()
+
+/**
+ * The release a copy replants onto unless `--to` names another: the kit repository's newest
+ * release tag from the replant release (1.0.0) up to the workbench's own version, so a workbench
+ * never plants a release newer than its own tooling. A kit given as a URL (not mirrored yet) takes
+ * the workbench's version; 1.0.0 when nothing later is found.
+ */
+export function defaultRelease(kit = WORKBENCH) {
+  const ceiling =
+    WORKBENCH_VERSION && compareVersions(WORKBENCH_VERSION, REPLANT_RELEASE) >= 0
+      ? WORKBENCH_VERSION
+      : REPLANT_RELEASE
+  if (!isDir(kit)) return ceiling
+  const listed = git(kit, ['tag', '--list'])
+  if (!listed.ok) return REPLANT_RELEASE
+  const tags = listed.out
+    .split('\n')
+    .map(t => t.trim())
+    .filter(
+      t =>
+        /^\d+\.\d+\.\d+$/.test(t) &&
+        compareVersions(t, REPLANT_RELEASE) >= 0 &&
+        compareVersions(t, ceiling) <= 0
+    )
+    .sort(compareVersions)
+  return tags.at(-1) ?? REPLANT_RELEASE
+}
+
+/** The default release in this workbench's own repository (for usage text). */
+export const DEFAULT_RELEASE = defaultRelease()
 
 export const EXIT = Object.freeze({ ok: 0, refused: 1, usage: 2 })
 

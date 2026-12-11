@@ -50,7 +50,7 @@ import {
 
 export const USAGE = `usage: node scripts/replant.mjs tests <replant worktree> [--apply] [--json] [--inventory <file>]
 
-The copy's tests sorted into the 1.0 tree: unchanged kit tests dropped, changed ones by their home
+The copy's tests sorted into the 1.x tree: unchanged kit tests dropped, changed ones by their home
 (kept as the app's, extracted, linked to an edit, or an item), its own tests carried.
 A plan unless --apply; --apply writes, commits once and records the items in the state.
 
@@ -118,7 +118,7 @@ export async function planTests({ wt, state, report, plant, kit, formatter }) {
     )
     if (extracted && h.rewritable > 0) {
       reasons.push(
-        `${h.rewritable} import(s) still name the 0.x test helpers 1.0 moved to the test kit: \`node <workbench>/scripts/replant.mjs rewrite <worktree> --also ${at} --apply\``
+        `${h.rewritable} import(s) still name the 0.x test helpers 1.x moved to the test kit: \`node <workbench>/scripts/replant.mjs rewrite <worktree> --also ${at} --apply\``
       )
     }
     items.push({
@@ -141,7 +141,7 @@ export async function planTests({ wt, state, report, plant, kit, formatter }) {
           kind: 'test-deleted-returns',
           paths: [f.path],
           state: 'todo',
-          reason: `the copy had deleted this kit test; the 1.0 tree has it again as the app's: keep it, or delete it again`,
+          reason: `the copy had deleted this kit test; the 1.x tree has it again as the app's: keep it, or delete it again`,
         })
       }
     }
@@ -181,7 +181,7 @@ export async function planTests({ wt, state, report, plant, kit, formatter }) {
           paths: [f.path, appRow.to],
           state: 'todo',
           rule: 2,
-          reason: `the app's ${appRow.kind} test, carried as the copy changed it: reconcile it with 1.0's (texts in ${dir})${pkgRows.length ? `; its other half is ${pkgRows.map(r => r.to).join(', ')}` : ''}`,
+          reason: `the app's ${appRow.kind} test, carried as the copy changed it: reconcile it with 1.x's (texts in ${dir})${pkgRows.length ? `; its other half is ${pkgRows.map(r => r.to).join(', ')}` : ''}`,
         })
         continue
       }
@@ -189,7 +189,7 @@ export async function planTests({ wt, state, report, plant, kit, formatter }) {
         dropped.push({
           ...base,
           rule: 3,
-          why: `a kit-only test in 1.0 (the kit's own default composition)${makeupPinOf(f.path) ? `; the app holds ${makeupPinOf(f.path)}` : ': the app tests its own composition with its own test'}`,
+          why: `a kit-only test in 1.x (the kit's own default composition)${makeupPinOf(f.path) ? `; the app holds ${makeupPinOf(f.path)}` : ': the app tests its own composition with its own test'}`,
         })
         continue
       }
@@ -224,7 +224,7 @@ export async function planTests({ wt, state, report, plant, kit, formatter }) {
         dropped.push({
           ...base,
           rule: 4,
-          why: `it pinned the kit's makeup; 1.0 holds ${seam}${own?.text ? (own.other.length === 0 ? `; the copy's ${own.added.length} block(s) are now ${extractedPathOf(f.path)}` : `; the copy's change to it (${[...own.added, ...own.other].slice(0, 3).join('; ')}) goes with it: re-make any of it the app still means in an app test`) : ''}`,
+          why: `it pinned the kit's makeup; 1.x holds ${seam}${own?.text ? (own.other.length === 0 ? `; the copy's ${own.added.length} block(s) are now ${extractedPathOf(f.path)}` : `; the copy's change to it (${[...own.added, ...own.other].slice(0, 3).join('; ')}) goes with it: re-make any of it the app still means in an app test`) : ''}`,
         })
         continue
       }
@@ -305,7 +305,7 @@ export async function planTests({ wt, state, report, plant, kit, formatter }) {
           kind: 'test-conflict',
           paths: [f.path],
           state: 'todo',
-          reason: `${f.path} is inside a kit or plugin package in 1.0: an own test cannot live there; move it to the app's tests`,
+          reason: `${f.path} is inside a kit or plugin package in 1.x: an own test cannot live there; move it to the app's tests`,
         })
         continue
       }
@@ -325,7 +325,7 @@ export async function planTests({ wt, state, report, plant, kit, formatter }) {
       if (!item) continue
       item.kind = 'test-conflict'
       item.state = 'todo'
-      item.reason = `${w.path} is taken in 1.0 (or changed since the plant): not overwritten; ${item.reason ?? 'carry it by hand'}`
+      item.reason = `${w.path} is taken in 1.x (or changed since the plant): not overwritten; ${item.reason ?? 'carry it by hand'}`
     }
   }
   return { writes: judged, items, dropped, texts, counts }
@@ -406,7 +406,7 @@ export async function main(argv, io = consoleIo()) {
           i.state === 'done' && plan.writes.some(w => w.action === 'write' && w.from.includes(i.id))
       )
       commit = commitWrites(wt, plan.writes, {
-        subject: `Replant ${state.release.version}: the copy's tests sorted into the 1.0 tree`,
+        subject: `Replant ${state.release.version}: the copy's tests sorted into the ${state.release.version} tree`,
         body: [
           `${plan.writes.filter(w => w.action === 'write').length} file(s) written; ${plan.dropped.length} changed kit test(s) dropped by rule; ${plan.items.filter(i => i.state !== 'done').length} item(s) left for the agent.`,
         ],

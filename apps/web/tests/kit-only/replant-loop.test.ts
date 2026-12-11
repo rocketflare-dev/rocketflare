@@ -588,9 +588,9 @@ describe('replant next: one item at a time, in a fixed order', () => {
       '4 edit      re-make the edit on packages/kit-ui/src/components/Empty.tsx directly'
     )
     expect(texts['edited-ui']).not.toContain('eject')
-    expect(texts['edited-gone']).toContain('1.0 home: none (1.0 retired this file)')
+    expect(texts['edited-gone']).toContain('1.x home: none (1.x retired this file)')
     expect(texts['edited-scaffold']).toContain(
-      "the kit did not change this file between the pin and 1.0: the copy's file, whole"
+      "the kit did not change this file between the pin and 1.x: the copy's file, whole"
     )
     expect(
       readFileSync(
@@ -1096,8 +1096,8 @@ describe('replant next and done: a plugin item that leaves a package that does n
   })
 })
 
-describe('replant next: an edit a 1.0 API made obsolete', () => {
-  it('names the 1.0 API for a known 0.x edit the line count cannot see, and nothing for another', () => {
+describe('replant next: an edit a 1.x API made obsolete', () => {
+  it('names the 1.x API for a known 0.x edit the line count cannot see, and nothing for another', () => {
     const diff = [
       '--- the kit at the pin: apps/cli/src/api.ts',
       '+++ the app: apps/cli/src/api.ts',
@@ -1124,7 +1124,7 @@ describe('replant next: the public form of a kit-internal name', () => {
     expect(publicFormsOf(['somethingElse'])).toEqual([])
   })
 
-  it('names the 1.0 forms of what @/plugins/api/peers gave: allTables, extensions, the test kit', () => {
+  it('names the 1.x forms of what @/plugins/api/peers gave: allTables, extensions, the test kit', () => {
     expect(publicFormsOf(['allTables'])[0]).toMatchObject({
       id: 'all-tables',
       candidates: ['@rocketflare/kit-sdk/db#allTables'],
@@ -1143,15 +1143,15 @@ describe('replant next: the public form of a kit-internal name', () => {
     expect(publicFormsOfModule('@/plugins/api/other')).toEqual([])
   })
 
-  it('never says "not exported anywhere" of a name 1.0 exports', () => {
+  it('never says "not exported anywhere" of a name 1.x exports', () => {
     expect(goneDetail('allTables', { replacement: null })).not.toContain('not exported anywhere')
     expect(goneDetail('allTables', { replacement: null })).toContain('@rocketflare/kit-sdk/db')
     expect(goneDetail('extensions', {})).toContain('@rocketflare/kit-sdk/units')
     expect(goneDetail('thing', { candidates: ['@rocketflare/kit-core/x#thing'] })).toContain(
-      '1.0 exports a `thing` from @rocketflare/kit-core/x#thing'
+      '1.x exports a `thing` from @rocketflare/kit-core/x#thing'
     )
-    expect(goneDetail('thing', {})).toBe('`thing` is not exported anywhere in 1.0')
-    expect(goneDetail('thing', { replacement: 'a slot' })).toBe('`thing` is gone in 1.0: a slot')
+    expect(goneDetail('thing', {})).toBe('`thing` is not exported anywhere in 1.x')
+    expect(goneDetail('thing', { replacement: 'a slot' })).toBe('`thing` is gone in 1.x: a slot')
   })
 
   it('gives a convert-left item its candidates, and a self-path the target the old path named', () => {
@@ -1197,7 +1197,7 @@ describe('replant next: the public form of a kit-internal name', () => {
     expect(lost.hint).not.toMatch(/it is '[^']*apps\/web\/src\/plugins/)
   })
 
-  it('points every entry at rows the 1.0 ledger has as public', () => {
+  it('points every entry at rows the 1.x ledger has as public', () => {
     const root = path.resolve(import.meta.dirname, '../../../..')
     const rows: Record<string, { tier: string }> = {}
     for (const f of readdirSync(path.join(root, 'docs/ledger')).filter(f => f.startsWith('kit-')))
@@ -1260,7 +1260,7 @@ describe('a plugin check that fails on the typecheck', () => {
       [
         {
           id: 'carry:migrations:generate',
-          note: 'the 1.0 migration',
+          note: 'the 1.x migration',
           nothing: false,
           also: [],
           files: [],
@@ -1545,7 +1545,7 @@ describe('replant done', () => {
       '--note',
       'the empty state restyled',
     ])
-    expect(obsolete.out).toContain('obsolete means 1.0 already does it')
+    expect(obsolete.out).toContain('obsolete means 1.x already does it')
     const retired = await run(done, [
       w.wt,
       'edited-ui',
@@ -1656,7 +1656,7 @@ function testPnpm() {
   return { bin, calls: () => (existsSync(log) ? readFileSync(log, 'utf8') : '') }
 }
 
-/** The kit tests a 1.0 app's gate runs, placed in a world's worktree and committed. */
+/** The kit tests a 1.x app's gate runs, placed in a world's worktree and committed. */
 function withKitTests(wt: string) {
   write(wt, 'apps/web/tests/api/route-conformance.test.ts', "it('routes', () => {})\n")
   write(wt, 'apps/web/tests/api/roles-conformance.test.ts', "it('roles', () => {})\n")
@@ -1672,7 +1672,7 @@ function withKitTests(wt: string) {
   write(wt, 'apps/web/src/kit.ts', 'export const kit = {}\n')
   write(wt, 'apps/web/src/ui/index.css', ':root {}\n')
   git(wt, 'add', '-A')
-  git(wt, 'commit', '-q', '-m', 'the kit tests of the 1.0 tree')
+  git(wt, 'commit', '-q', '-m', 'the kit tests of the 1.x tree')
 }
 
 describe('replant next: an edit the copy recorded in localEdits', () => {
@@ -1918,7 +1918,7 @@ describe("replant done and finish: the units' public functions", () => {
       'obsolete',
       '--nothing',
       '--note',
-      '1.0 retired it and does its job',
+      '1.x retired it and does its job',
     ])
     expect(nothing.code, nothing.out).toBe(0)
     expect(git(w.wt, 'status', '--porcelain')).toBe('')
@@ -1992,7 +1992,7 @@ describe('replant finish', () => {
       '-q',
       '--allow-empty',
       '-m',
-      `Replant ${V}: the copy's tests sorted into the 1.0 tree`
+      `Replant ${V}: the copy's tests sorted into the 1.x tree`
     )
     const oldStep = git(w.wt, 'rev-parse', 'HEAD').slice(0, 12)
     git(w.wt, 'commit', '-q', '--allow-empty', '-m', 'a fix the gate asked for')
@@ -2089,7 +2089,7 @@ describe('replant next: items closed by rule', () => {
     expect(sameMajor('^0.3.4', '^0.3.2')).toBe(true)
     expect(sameMajor('workspace:*', '^5.0.0')).toBe(false)
     expect(rangeKeptReason(dep('devDependencies.vitest', '^5.0.5', '^5.1.0', '^5.0.5'))).toBe(
-      "1.0's range kept; same major (devDependencies.vitest: the app had ^5.1.0, 1.0 has ^5.0.5)"
+      "1.x's range kept; same major (devDependencies.vitest: the app had ^5.1.0, 1.x has ^5.0.5)"
     )
     expect(rangeKeptReason(dep('dependencies.zod', null, '^4.1.0', '^4.2.0'))).toContain(
       'the app added ^4.1.0'
@@ -2102,20 +2102,26 @@ describe('replant next: items closed by rule', () => {
     // An item from a state written before the facts were recorded: read from its description.
     const old = leftover('carry:config:apps/cli/package.json:devDependencies.vitest', {
       description:
-        "apps/cli/package.json devDependencies.vitest: the app changed it from ^5.0.5 to ^5.1.0; 1.0 has ^5.0.5 — kept 1.0's",
+        "apps/cli/package.json devDependencies.vitest: the app changed it from ^5.0.5 to ^5.1.0; 1.x has ^5.0.5 — kept 1.x's",
     })
     expect(rangeKeptReason(old)).toContain('same major')
+    // And from an earlier workbench, which named the release 1.0.
+    const older = leftover('carry:config:apps/cli/package.json:devDependencies.vitest', {
+      description:
+        "apps/cli/package.json devDependencies.vitest: the app changed it from ^5.0.5 to ^5.1.0; 1.0 has ^5.0.5 — kept 1.0's",
+    })
+    expect(rangeKeptReason(older)).toContain('same major')
     const removed = leftover(
       'carry:config:apps/web/package.json:dependencies.@fontsource-variable/inter:removed',
       {
         description:
-          'apps/web/package.json dependencies.@fontsource-variable/inter: the app removed it; 1.0 still has it — kept',
+          'apps/web/package.json dependencies.@fontsource-variable/inter: the app removed it; 1.x still has it — kept',
       }
     )
     expect(rangeKeptReason(removed)).toBeNull()
     const major = leftover('carry:config:apps/web/package.json:dependencies.vite', {
       description:
-        "apps/web/package.json dependencies.vite: the app changed it from ^7.0.0 to ^8.0.0; 1.0 has ^7.3.0 — kept 1.0's",
+        "apps/web/package.json dependencies.vite: the app changed it from ^7.0.0 to ^8.0.0; 1.x has ^7.3.0 — kept 1.x's",
     })
     expect(rangeKeptReason(major)).toBeNull()
   })
@@ -2142,7 +2148,7 @@ describe('replant next: items closed by rule', () => {
       ours: JSON.stringify({ devDependencies: { '@biomejs/biome': '^2.6.6' } }),
       theirs: JSON.stringify({ devDependencies: { '@biomejs/biome': '^2.6.4' } }),
     })
-    expect(r.items[0].title).toContain("1.0's ^2.6.4 is below the app's floor ^2.6.6")
+    expect(r.items[0].title).toContain("1.x's ^2.6.4 is below the app's floor ^2.6.6")
     const down = carryPackageJson({
       base: JSON.stringify({ devDependencies: { '@biomejs/biome': '^2.6.0' } }),
       ours: JSON.stringify({ devDependencies: { '@biomejs/biome': '^2.6.4' } }),
@@ -2249,7 +2255,7 @@ describe('replant next: items closed by rule', () => {
         kind: 'import-private',
         paths: [file],
         state: 'todo',
-        source: { file, line: 1, specifier, names: ['x'], detail: 'private in 1.0' },
+        source: { file, line: 1, specifier, names: ['x'], detail: 'private in 1.x' },
       }) as Item
     const s = w.stateOf()
     s.items.push(
@@ -2269,7 +2275,7 @@ describe('replant next: items closed by rule', () => {
         state: 'todo',
         source: {
           plugin: 'notes',
-          description: 'e.ts:1: `allTables` is not exported anywhere in 1.0',
+          description: 'e.ts:1: `allTables` is not exported anywhere in 1.x',
           detail: { rewriteKind: 'gone', specifier: '@/plugins/api/peers', line: 1 },
         },
       } as Item
@@ -2281,7 +2287,7 @@ describe('replant next: items closed by rule', () => {
     expect(first.code, first.out).toBe(0)
     expect(first.out).toContain('Closed by rule, nothing changed')
     expect(first.out).toContain(
-      "carry:config:apps/web/package.json:devDependencies.vitest (range-kept): 1.0's range kept; same major"
+      "carry:config:apps/web/package.json:devDependencies.vitest (range-kept): 1.x's range kept; same major"
     )
     const seen = (id: string) => w.stateOf().items.find((i: Item) => i.id === id)
     expect(seen('carry:config:apps/web/package.json:devDependencies.vitest').state).toBe('done')
@@ -2497,14 +2503,14 @@ describe('replant next --all: a kind of item at a glance', () => {
     const r = await run(next, [w.wt, '--all'])
     expect(r.code, r.out).toBe(0)
     expect(r.out).toContain(
-      "Do carry:migrations:generate right after the carry leftovers, before any batch of kit code: later `done` runs need 1.0's columns"
+      "Do carry:migrations:generate right after the carry leftovers, before any batch of kit code: later `done` runs need 1.x's columns"
     )
     const at = (text: string) => r.out.indexOf(text)
     // Its own section, after the carry leftovers and before the kit code; not among the leftovers.
     expect(at('## database (1)')).toBeGreaterThan(at('## carry-leftover (1)'))
     expect(at('## database (1)')).toBeLessThan(at('| edited-core '))
     expect(r.out).toContain(
-      "Do this first, after the carry leftovers: later `done` runs need 1.0's columns."
+      "Do this first, after the carry leftovers: later `done` runs need 1.x's columns."
     )
     const json = JSON.parse((await run(next, [w.wt, '--all', '--json'])).out)
     expect(json.database).toEqual({ id: 'carry:migrations:generate', early: true, blockers: [] })
@@ -2569,7 +2575,7 @@ describe('replant done: where a change lands, and what a refusal prints', () => 
     // The app's own tests and fixtures are never deleted by an obsolete close.
     const own = ['apps/web/tests/api/orders.test.ts', 'apps/web/tests/fixtures/customers.json']
     const ownFacts = { ...obsolete, changed: own, deleted: own }
-    expect(closeProblem(item, ownFacts)).toContain('obsolete means 1.0 already does it')
+    expect(closeProblem(item, ownFacts)).toContain('obsolete means 1.x already does it')
     expect(
       closeProblem(item, {
         ...ownFacts,
@@ -2577,7 +2583,7 @@ describe('replant done: where a change lands, and what a refusal prints', () => 
           files: own.map(p => ({ path: p, class: 'own' })),
         }),
       })
-    ).toContain('obsolete means 1.0 already does it')
+    ).toContain('obsolete means 1.x already does it')
     // Anything else changed, or a file kept, is not obsolete.
     expect(
       closeProblem(item, {
@@ -2585,9 +2591,9 @@ describe('replant done: where a change lands, and what a refusal prints', () => 
         changed: [...tests, 'apps/web/src/x.ts'],
         deleted: [...tests, 'apps/web/src/x.ts'],
       })
-    ).toContain('obsolete means 1.0 already does it')
+    ).toContain('obsolete means 1.x already does it')
     expect(closeProblem(item, { ...obsolete, changed: tests, deleted: [] })).toContain(
-      'obsolete means 1.0 already does it'
+      'obsolete means 1.x already does it'
     )
   })
 
@@ -2681,7 +2687,7 @@ describe('replant done --batch', () => {
       },
       { id: 'carry:tomls:conflict:X', note: "kept the app's X value" },
       { id: 'guidance-1', note: 'own text kept in CLAUDE.md' },
-      { id: 'test-reconcile-1', nothing: true, note: "1.0's test already holds the app's case" },
+      { id: 'test-reconcile-1', nothing: true, note: "1.x's test already holds the app's case" },
     ])
     expect(r.code, r.out).toBe(0)
     expect(r.out).toContain('4 decision(s) closed, a commit each:')
@@ -2698,7 +2704,7 @@ describe('replant done --batch', () => {
       [`Replant ${V}: orderNo moved to the app`, 'edited-core,app-added-to-kit-module-1', 'move'],
       [`Replant ${V}: kept the app's X value`, 'carry:tomls:conflict:X', ''],
       [`Replant ${V}: own text kept in CLAUDE.md`, 'guidance-1', ''],
-      [`Replant ${V}: 1.0's test already holds the app's case`, 'test-reconcile-1', ''],
+      [`Replant ${V}: 1.x's test already holds the app's case`, 'test-reconcile-1', ''],
     ])
     // Each commit holds its own decision's files, and only those.
     const filesOf = (n: number) =>
@@ -2868,7 +2874,7 @@ describe('replant done --batch', () => {
         kind: 'import-private',
         paths: [file],
         state: 'todo',
-        source: { file, line: 1, specifier: '@/gone/x', names: ['x'], detail: 'private in 1.0' },
+        source: { file, line: 1, specifier: '@/gone/x', names: ['x'], detail: 'private in 1.x' },
       }) as Item
     const s = w.stateOf()
     s.items.push(
@@ -3139,7 +3145,7 @@ describe("the skill's loop and the commands it drives", () => {
   })
 })
 
-describe('replant next: what 1.0 reads the same but does differently', () => {
+describe('replant next: what 1.x reads the same but does differently', () => {
   const UI = `import { defineDomainUi } from '@rocketflare/kit-sdk/ui-wiring'
 export const crmUi = {
   nav: [
@@ -3227,7 +3233,7 @@ export const crmUi = {
     expect(shown.out).toContain('Read the route the badge names and its response contract')
   })
 
-  it('notes 1.0’s email-domain fence where the copy refuses `domain_not_allowed` or reads `hd`', () => {
+  it('notes 1.x’s email-domain fence where the copy refuses `domain_not_allowed` or reads `hd`', () => {
     expect(knownChanges("  | { kind: 'domain_not_allowed' }").map(c => c.id)).toEqual([
       'email-domain-admission',
     ])

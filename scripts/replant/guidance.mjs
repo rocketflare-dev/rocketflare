@@ -99,14 +99,14 @@ export function skillEditReason(skillPath, target) {
   const skill = /^\.claude\/skills\/([^/]+)\//.exec(skillPath)?.[1] ?? skillPath
   if (target === `docs/app/skills/${skill}.md`)
     return (
-      `the copy's own text in the kit skill ${skill}, carried to ${target}: the 1.0 skill tells the agent to read that file before it starts; it may add to and narrow the skill, never relax the skill's non-negotiables. ` +
-      `Read it now: keep what still holds (a warning, a limit, a 'never', a step of the app's own), drop what 1.0's ${skill} already says or made obsolete, and keep it short — it is read every time ${skill} runs`
+      `the copy's own text in the kit skill ${skill}, carried to ${target}: the 1.x skill tells the agent to read that file before it starts; it may add to and narrow the skill, never relax the skill's non-negotiables. ` +
+      `Read it now: keep what still holds (a warning, a limit, a 'never', a step of the app's own), drop what 1.x's ${skill} already says or made obsolete, and keep it short — it is read every time ${skill} runs`
     )
   return (
     `the copy's own text in the kit skill ${skill}, kept in ${target}: NOT LOADED any more, so an agent running ${skill} no longer reads it. ` +
-    `1.0 replaces kit skills whole, and only a SKILL.md has a slot for the app's additions (docs/app/skills/${skill}.md). Read it now: a rule an agent must follow (a warning, a limit, a 'never') goes where every session reads it, ` +
+    `1.x replaces kit skills whole, and only a SKILL.md has a slot for the app's additions (docs/app/skills/${skill}.md). Read it now: a rule an agent must follow (a warning, a limit, a 'never') goes where every session reads it, ` +
     `the app's own CLAUDE.md (a section naming ${skill}) or a rule in .claude/rules/app/ (with \`paths:\` when it is about some files); ` +
-    `a whole procedure becomes a skill of the app's own (.claude/skills/<name>/, not rf-*). Then delete ${target}, or drop the text if 1.0 made it obsolete`
+    `a whole procedure becomes a skill of the app's own (.claude/skills/<name>/, not rf-*). Then delete ${target}, or drop the text if 1.x made it obsolete`
   )
 }
 
@@ -334,7 +334,7 @@ export async function planGuidance({ wt, state, report, plant, kit, inventoryDir
       reason: dead
         .map(
           d =>
-            `\`${d.glob}\` matches nothing in 1.0 (it matched ${d.before} file(s) in the copy${d.wentTo.length ? `, now in ${d.wentTo.map(w => `${w.where} (${w.files})`).join(', ')}` : ''}): point it at the app's files, or drop the rule`
+            `\`${d.glob}\` matches nothing in 1.x (it matched ${d.before} file(s) in the copy${d.wentTo.length ? `, now in ${d.wentTo.map(w => `${w.where} (${w.files})`).join(', ')}` : ''}): point it at the app's files, or drop the rule`
         )
         .join('; '),
       source: { deadGlobs: dead },
@@ -400,7 +400,7 @@ function staleItem(id, source, target, stale, items) {
     id: `${id}:stale-paths`,
     kind: 'guidance-stale-paths',
     paths: [source, target],
-    reason: `0.x path(s) left in ${target} with no single 1.0 path: ${stale.map(p => `\`${p}\``).join(', ')}. Nothing checks an app's guidance for stale paths later: fix each by hand`,
+    reason: `0.x path(s) left in ${target} with no single 1.x path: ${stale.map(p => `\`${p}\``).join(', ')}. Nothing checks an app's guidance for stale paths later: fix each by hand`,
     source: { stale },
   })
 }
@@ -507,7 +507,7 @@ export async function main(argv, io = consoleIo()) {
         plan.writes.some(w => w.action === 'write' && w.from.includes(i.id))
       )
       commit = commitWrites(wt, plan.writes, {
-        subject: `Replant ${state.release.version}: the copy's own guidance text in its 1.0 homes`,
+        subject: `Replant ${state.release.version}: the copy's own guidance text in its ${state.release.version} homes`,
         body: [
           `${plan.writes.filter(w => w.action === 'write').length} file(s) written from ${plan.files.length} of the copy's; ${plan.items.length - done.length} item(s) left for the agent.`,
         ],

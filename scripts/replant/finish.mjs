@@ -273,6 +273,7 @@ export async function main(argv, io = consoleIo()) {
       branch: state.branch,
       main: state.copy.main,
       legacyRole,
+      version,
     }).map(l => `     ${l}`)
   )
   return EXIT.ok

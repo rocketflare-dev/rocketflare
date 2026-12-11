@@ -400,7 +400,7 @@ export async function planCarry(state, wt, { only } = {}) {
         r.leftovers.push({
           key: `ignored:${w.path}`,
           paths: [w.path],
-          title: `${w.path} was not written: 1.0's .gitignore ignores it, so it could never be committed`,
+          title: `${w.path} was not written: 1.x's .gitignore ignores it, so it could never be committed`,
         })
         return false
       })

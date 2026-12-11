@@ -2,6 +2,8 @@
 export const WORKBENCH: string
 export const FIRST_PIN: string
 export const DEFAULT_RELEASE: string
+export const WORKBENCH_VERSION: string | null
+export function defaultRelease(kit?: string): string
 export const EXIT: Readonly<{ ok: 0; refused: 1; usage: 2 }>
 export const TRAILER: Readonly<{
   release: string

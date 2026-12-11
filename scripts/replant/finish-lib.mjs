@@ -90,7 +90,15 @@ export function databaseSteps({ workbench, legacyRole, version }) {
 }
 
 /** The hand-over commands: printed, never run. */
-export function handOverSteps({ workbench, wt, copyRoot, branch, main, legacyRole }) {
+export function handOverSteps({
+  workbench,
+  wt,
+  copyRoot,
+  branch,
+  main,
+  legacyRole,
+  version = 'the release',
+}) {
   return [
     '```sh',
     `# ${main}'s commits since the branch point, as items; work each (next, done) before going on:`,
@@ -99,7 +107,7 @@ export function handOverSteps({ workbench, wt, copyRoot, branch, main, legacyRol
     `git -C ${wt} merge -s ours --no-edit ${main}`,
     `# ${main} takes the replant (a fast-forward, in the app's own checkout):`,
     `git -C ${copyRoot} checkout ${main} && git -C ${copyRoot} merge --ff-only ${branch}`,
-    '# the app checkout installs 1.0, and drops its pre-replant test database (its policies name the',
+    `# the app checkout installs ${version}, and drops its pre-replant test database (its policies name the`,
     '# old role; `pnpm test` names the database it uses, then DROP DATABASE it on the test server):',
     `cd ${copyRoot} && pnpm install`,
     ...(legacyRole
@@ -129,7 +137,7 @@ function releaseSection(inventory, rootVersion, main) {
     `- Root \`package.json\` \`version\`: ${rootVersion ? `\`${rootVersion}\`` : '(not read)'}, the app's own release number, kept over the \`0.1.0\` the rename restarts a copy at (git tag == root version).`,
     carried
       ? `- \`CHANGELOG.md\`: the app's own, carried whole from \`${main ?? 'main'}\`.`
-      : "- `CHANGELOG.md`: the app had none: 1.0's empty one is in its place.",
+      : "- `CHANGELOG.md`: the app had none: 1.x's empty one is in its place.",
     '',
   ]
 }
@@ -247,7 +255,7 @@ export function renderReport({
     }
     L.push(
       '',
-      '`pnpm kit:verify` lists them, and every kit upgrade merges them. A kit bug among them is worth reporting upstream; each is a place 1.0 had no seam for what this app does.',
+      '`pnpm kit:verify` lists them, and every kit upgrade merges them. A kit bug among them is worth reporting upstream; each is a place 1.x had no seam for what this app does.',
       ''
     )
   }
@@ -305,7 +313,7 @@ export function renderReport({
   L.push('## Dropped, not carried', '')
   if (regenerated.length) {
     L.push(
-      'Generated files and kit machinery the copy had changed (1.0 brings or regenerates its own):',
+      'Generated files and kit machinery the copy had changed (1.x brings or regenerates its own):',
       ''
     )
     for (const f of regenerated) L.push(`- \`${f.path}\` (${f.kind ?? 'regenerated'})`)
@@ -345,19 +353,20 @@ export function renderReport({
     '',
     '### The database',
     '',
-    ...databaseSteps({ workbench: '<kit-1.0>', legacyRole, version: v }),
+    ...databaseSteps({ workbench: `<kit-${v}>`, legacyRole, version: v }),
     '',
     '### The hand-over',
     '',
-    "`<kit-1.0>` is the kit checkout at the release, `<replant>` this worktree, `<app>` the app's own checkout.",
+    `\`<kit-${v}>\` is the kit checkout at ${v}, \`<replant>\` this worktree, \`<app>\` the app's own checkout.`,
     '',
     ...handOverSteps({
-      workbench: '<kit-1.0>',
+      workbench: `<kit-${v}>`,
       wt: '<replant>',
       copyRoot: '<app>',
       branch: state.branch,
       main: state.copy.main,
       legacyRole,
+      version: v,
     }),
     ''
   )

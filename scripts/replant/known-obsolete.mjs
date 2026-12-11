@@ -28,7 +28,7 @@ export const KNOWN_OBSOLETE = Object.freeze([
     id: 'oidc-secret-in-body',
     path: /(?:^|\/)auth\/(?:.*\/)?(?:google|microsoft|oidc|providers?)[^/]*\.ts$/,
     added: /client_secret/,
-    use: "1.0's sign-in sends the client secret itself (packages/kit-core/src/identity/sign-in/)",
+    use: "1.x's sign-in sends the client secret itself (packages/kit-core/src/identity/sign-in/)",
     from: 'the first B4 rehearsal: the google provider edit',
   },
 ])
@@ -63,7 +63,7 @@ export const KNOWN_CHANGES = Object.freeze([
   {
     id: 'email-domain-admission',
     sign: /\bdomain_not_allowed\b|\bhd\b\s*[:=]|['"]hd['"]|hostedDomain|ALLOWED_EMAIL_DOMAINS|allowedEmailDomains/,
-    note: "1.0 has the email-domain fence itself (`ALLOWED_EMAIL_DOMAINS`): its refusal reason is `email_domain_not_allowed` (the copy's `domain_not_allowed`: rename it in the app's code, its sign-in page's messages and its tests), and a Google sign-in is refused unless the id_token's `hd` claim is a listed domain, beyond the email's (a test fake of Google's profile adds `hd`, `hostedDomain`, for an admitted person). The 1.0 porting note: docs/upgrades/1.0.0.md, \"email-domain-admission\"",
+    note: "1.x has the email-domain fence itself (`ALLOWED_EMAIL_DOMAINS`): its refusal reason is `email_domain_not_allowed` (the copy's `domain_not_allowed`: rename it in the app's code, its sign-in page's messages and its tests), and a Google sign-in is refused unless the id_token's `hd` claim is a listed domain, beyond the email's (a test fake of Google's profile adds `hd`, `hostedDomain`, for an admitted person). The 1.x porting note: docs/upgrades/1.0.0.md, \"email-domain-admission\"",
     from: 'a rehearsal on a copy with app-owned plugins: its own domain fence and refusal reason',
   },
 ])

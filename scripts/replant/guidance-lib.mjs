@@ -74,8 +74,8 @@ export function guidanceHome(old, { has }) {
       target: parkedPath(join(dir, 'CLAUDE.md')),
       kind: 'parked',
       reason: isSealedPath(`${dir}/`)
-        ? `${dir}/ is inside a kit or plugin package in 1.0`
-        : `${dir}/ is not in the 1.0 tree`,
+        ? `${dir}/ is inside a kit or plugin package in 1.x`
+        : `${dir}/ is not in the 1.x tree`,
     }
   }
   if (/^\.claude\/rules\/[^/]+\.md$/.test(old)) return { target: appFileFor(old), kind: 'rule' }
@@ -100,8 +100,8 @@ export function ownGuidanceHome(p, { has }) {
     target: parkedPath(p),
     kind: 'parked',
     reason: isSealedPath(p)
-      ? `${dir}/ is inside a kit or plugin package in 1.0`
-      : `${dir}/ is not in the 1.0 tree`,
+      ? `${dir}/ is inside a kit or plugin package in 1.x`
+      : `${dir}/ is not in the 1.x tree`,
   }
 }
 
@@ -357,7 +357,7 @@ export function deadGlobs(globs, { now, before, home }) {
     const groups = new Map()
     for (const p of matched) {
       const to = home(p)
-      const where = to === null ? '(gone in 1.0)' : (sealedRoot(to) ?? dirOf(to))
+      const where = to === null ? '(gone in 1.x)' : (sealedRoot(to) ?? dirOf(to))
       groups.set(where, (groups.get(where) ?? 0) + 1)
     }
     out.push({

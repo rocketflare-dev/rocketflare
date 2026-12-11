@@ -77,7 +77,7 @@ export function carryNames({ old, pin, now }) {
           leftover(
             'beyond:config',
             OLD_CONFIG,
-            `${OLD_CONFIG}: edited beyond the CLI's names (carried); the rest is an item (1.0 has this code in kit-cli)`,
+            `${OLD_CONFIG}: edited beyond the CLI's names (carried); the rest is an item (1.x has this code in kit-cli)`,
             unifiedDiff(pin.config, old.config, { from: 'the kit at the pin', to: 'the app' })
           )
         )
@@ -118,7 +118,7 @@ export function carryNames({ old, pin, now }) {
         leftover(
           'key-prefix',
           [OLD_HASH, CLI_TS],
-          `the app's API keys start \`${o.prefix}\`; 1.0 issues \`${want}\` (from the slug). Issued keys keep working (checked by hash); decide whether new keys may change prefix, or patch kit-core's prefix`
+          `the app's API keys start \`${o.prefix}\`; 1.x issues \`${want}\` (from the slug). Issued keys keep working (checked by hash); decide whether new keys may change prefix, or patch kit-core's prefix`
         )
       )
     }
@@ -129,7 +129,7 @@ export function carryNames({ old, pin, now }) {
           leftover(
             'beyond:hash',
             OLD_HASH,
-            `${OLD_HASH}: edited beyond the key prefix; 1.0 has it in kit-core`,
+            `${OLD_HASH}: edited beyond the key prefix; 1.x has it in kit-core`,
             unifiedDiff(pin.hash, old.hash, { from: 'the kit at the pin', to: 'the app' })
           )
         )

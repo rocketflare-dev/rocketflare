@@ -85,7 +85,7 @@ function varsOf(text) {
 
 export const seam = {
   id: 'tomls',
-  title: 'the two wrangler tomls, merged onto 1.0’s shape',
+  title: 'the two wrangler tomls, merged onto 1.x’s shape',
   run(ctx) {
     const writes = []
     const leftovers = []
@@ -99,7 +99,7 @@ export const seam = {
           leftover(
             `missing:${file}`,
             file,
-            `the app has no ${file}: 1.0's is kept as planted; set its names and ids by hand`
+            `the app has no ${file}: 1.x's is kept as planted; set its names and ids by hand`
           )
         )
         continue
@@ -114,7 +114,7 @@ export const seam = {
           leftover(
             `parse:${file}`,
             file,
-            `the merged ${file} is not valid TOML (${problem}): kept 1.0's as planted; merge it by hand`,
+            `the merged ${file} is not valid TOML (${problem}): kept 1.x's as planted; merge it by hand`,
             text
           )
         )
@@ -126,9 +126,9 @@ export const seam = {
       if (report.added.length) said.push(`added ${report.added.join(', ')}`)
       if (report.changed.length) said.push(`set ${report.changed.join(', ')}`)
       if (report.removed.length) said.push(`removed ${report.removed.join(', ')}`)
-      if (report.fresh.length) said.push(`new in 1.0, with its default: ${report.fresh.join(', ')}`)
+      if (report.fresh.length) said.push(`new in 1.x, with its default: ${report.fresh.join(', ')}`)
       if (report.held.length) {
-        said.push(`the app's value kept over 1.0's new default: ${report.held.join(', ')}`)
+        said.push(`the app's value kept over 1.x's new default: ${report.held.join(', ')}`)
       }
       if (restored.length) {
         const own = cronsOf(ours).filter(c => !cronsOf(theirs).includes(c))
@@ -136,7 +136,7 @@ export const seam = {
           leftover(
             `crons:${file}`,
             file,
-            `${file}: the app's crons lack ${restored.join(', ')}, which 1.0's toml declares; put back, because a kit unit runs on it (units.test.ts holds every unit cron to both tomls). The app's own crons are kept${own.length ? ` (${own.join(', ')})` : ''}. Close with --nothing if that is right; to run the kit's task at the app's minute instead, edit the package file that schedules it directly (kit-agents' \`scheduledTasks\`)`
+            `${file}: the app's crons lack ${restored.join(', ')}, which 1.x's toml declares; put back, because a kit unit runs on it (units.test.ts holds every unit cron to both tomls). The app's own crons are kept${own.length ? ` (${own.join(', ')})` : ''}. Close with --nothing if that is right; to run the kit's task at the app's minute instead, edit the package file that schedules it directly (kit-agents' \`scheduledTasks\`)`
           )
         )
       }
@@ -146,7 +146,7 @@ export const seam = {
           leftover(
             `conflict:${file}:${c.name}`,
             file,
-            `${file} ${c.name}: the app and 1.0 both changed it; kept ${c.kept === 'ours' ? 'the app’s' : '1.0’s'} — check it`,
+            `${file} ${c.name}: the app and 1.x both changed it; kept ${c.kept === 'ours' ? 'the app’s' : '1.x’s'} — check it`,
             `the kit at the pin: ${c.base ?? '(absent)'}\nthe app: ${c.ours ?? '(removed)'}\n1.0: ${c.theirs ?? '(absent)'}`
           )
         )
@@ -156,7 +156,7 @@ export const seam = {
           leftover(
             `dropped:${file}:${k}`,
             file,
-            `${file} ${k}: the app set it and 1.0 no longer declares it; kept — remove it if 1.0's config no longer reads it`
+            `${file} ${k}: the app set it and 1.x no longer declares it; kept — remove it if 1.x's config no longer reads it`
           )
         )
       }
