@@ -137,16 +137,14 @@ describe('the app’s domains', () => {
     }
   })
 
-  it('run their crons hourly at most, so a deployed database compute can suspend between them', () => {
-    // Strict for a domain, as its cron tasks are: the app owns its schedule and can change it the
-    // day it is written. A plugin's is printed (`pnpm plugin check` says the same) and passes.
+  it('may run crons more often than hourly, with a warning that it costs money', () => {
+    // A domain or a plugin may poll every few minutes when its work needs it (a mailbox pickup).
+    // It is the app's choice, so it passes; the warning names the cost (`pnpm plugin check` says
+    // the same for a plugin).
     for (const unit of serverUnits) {
       for (const expr of Object.keys(unit.scheduledTasks ?? {})) {
         const sub = subHourlyCronProblem(expr)
-        if (!sub) continue
-        const line = `${unit.id}: ${sub.problem}\n  fix: ${sub.fix}`
-        if (unit.kind === 'domain') expect.fail(line)
-        else warn(`[units] ${line}`)
+        if (sub) warn(`[units] ${unit.id}: ${sub.problem}\n  fix: ${sub.fix}`)
       }
     }
   })

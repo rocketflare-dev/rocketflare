@@ -1366,8 +1366,8 @@ export function isSubHourlyCron(expression) {
 export function subHourlyCronProblem(expression) {
   if (!isSubHourlyCron(expression)) return null
   return {
-    problem: `declares cron "${expression}", which fires more often than hourly — each trigger that touches Postgres wakes the database compute, so a deployed Neon one never suspends`,
-    fix: 'run it hourly at a fixed minute ("17 * * * *") or less often; if it truly must run more often, say why in the unit\'s README',
+    problem: `declares cron "${expression}", which fires more often than hourly. That can cost money: each trigger is a Worker invocation, and one that touches Postgres wakes the database compute, so a deployed Neon one never suspends and is billed around the clock`,
+    fix: 'allowed when the work needs it (say why in the unit\'s README); otherwise run it hourly at a fixed minute ("17 * * * *") or less often',
   }
 }
 
