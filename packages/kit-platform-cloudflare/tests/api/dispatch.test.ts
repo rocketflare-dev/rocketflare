@@ -2,8 +2,9 @@
  * The relay (#389) on Cloudflare: the gate of `POST /__internal/dispatch` (`withInternalDispatch`,
  * the Worker's `fetch` as `worker.ts` exports it) and the relay's client (`cloudflareDispatch`).
  *
- * The gate admits a request only with the secret header equal to `INTERNAL_DISPATCH_SECRET` AND no
- * `request.cf`; every refusal is answered by the app exactly as an unknown path is. An admitted
+ * The gate admits a request only with the secret header equal to `INTERNAL_DISPATCH_SECRET` AND the
+ * relay's own host, `DISPATCH_HOST`, whether or not it carries `request.cf` (a queue consumer's
+ * self-call does, #418); every refusal is answered by the app exactly as an unknown path is. An admitted
  * request runs the job or the tick here and answers its verdict. The client is `null` without the
  * `SELF` binding or the secret (the work then runs in-process), and a non-2xx answer rejects, which
  * the consumer turns into a retry.
@@ -29,6 +30,7 @@ import { emailOutbox } from '@/db/schema'
 import { kit } from '@/kit'
 import {
   cloudflareDispatch,
+  DISPATCH_HOST,
   DISPATCH_PATH,
   DISPATCH_SECRET_HEADER,
   withInternalDispatch,
@@ -53,16 +55,21 @@ function envWith(overrides: Partial<TestEnv> = {}): TestEnv {
 
 function post(
   body: unknown,
-  { secret = SECRET as string | null, cf = false, path = DISPATCH_PATH, method = 'POST' } = {}
+  {
+    secret = SECRET as string | null,
+    cf = false,
+    host = DISPATCH_HOST,
+    path = DISPATCH_PATH,
+    method = 'POST',
+  } = {}
 ): Request {
   const headers: Record<string, string> = { 'content-type': 'application/json' }
   if (secret !== null) headers[DISPATCH_SECRET_HEADER] = secret
-  const request = new Request(`https://dispatch.internal${path}`, {
+  const request = new Request(`https://${host}${path}`, {
     method,
     headers,
     ...(method === 'POST' && { body: JSON.stringify(body) }),
   })
-  // A request from the internet always carries `cf`; a service-binding call never does.
   if (cf) Object.defineProperty(request, 'cf', { value: { colo: 'LHR' } })
   return request
 }
@@ -123,11 +130,23 @@ describe('POST /__internal/dispatch: the gate', () => {
     expect(await rows()).toHaveLength(0)
   })
 
-  it('the right secret on a request with `cf` (from the internet): answered as an unknown path', async () => {
+  it('the right secret on a routed hostname: answered as an unknown path, with or without cf', async () => {
+    const { envelope, rows } = await emailJob()
+    for (const cf of [true, false]) {
+      const res = await send(
+        post({ kind: 'job', envelope, attempts: 1 }, { cf, host: 'app.example.com' })
+      )
+      expect(res, `cf: ${cf}`).toEqual(await unknownPath())
+    }
+    expect(await rows()).toHaveLength(0)
+  })
+
+  it("admitted with cf: a queue consumer's self-call carries it, and runs", async () => {
     const { envelope, rows } = await emailJob()
     const res = await send(post({ kind: 'job', envelope, attempts: 1 }, { cf: true }))
-    expect(res).toEqual(await unknownPath())
-    expect(await rows()).toHaveLength(0)
+    expect(res.status).toBe(200)
+    expect(JSON.parse(res.body)).toEqual({ ack: true })
+    expect(await rows()).toHaveLength(1)
   })
 
   it('no secret configured: nothing is admitted, whatever the header', async () => {
@@ -202,7 +221,6 @@ describe('cloudflareDispatch: the relay client', () => {
   })
 
   it('end to end: the consumer relays each message through SELF to the route, which runs it', async () => {
-    // SELF is the Worker itself: a request with no `cf`, as a service binding sends it.
     const seen: { url: string; headers: Headers }[] = []
     const env: TestEnv = envWith()
     env.SELF = {
