@@ -1186,7 +1186,7 @@
     "kit-testkit": {
       "name": "@rocketflare/kit-testkit",
       "version": "1.2.1",
-      "digest": "a8f17a5c4ffb087d5b403b51ea1945477ad7cc7dcf4fa323c0d8b5b45204dc18",
+      "digest": "7b7fd5b599c584f0b14729b3af128d756284b19e1a5e4504b0ef2629ee0d32bb",
       "dependencies": {
         "@modelcontextprotocol/client": "2.4.0",
         "@tanstack/react-query": "5.105.1",
@@ -1299,7 +1299,7 @@
         "src/setup/latency.ts": "2259c365286518dae3df5baa6f643f971130522dabdccbce0888f0a9ca18117c",
         "src/setup/network-guard.ts": "ebea6da122ce9af13ba8f750c2d9272712348b9c7ea0420fdee246ca8af8fbf3",
         "src/setup/setup.ts": "12d4b12e1352f39c1bebf11b05548887c7769e6903faf1d7b36f9e61c5dafecb",
-        "src/startup-error.ts": "39d8becff862cf98867c57043ad8bdacd075795ab16be939393414b1c2adb338",
+        "src/startup-error.ts": "93d3beb449207f3c013b63d68e3f6327fc6f02b3798da6ba9b5a11d7c32fad92",
         "src/unit.ts": "0ad77d6daa0d09ad356ee82c915f828d6f727a63376d6072fdf152faee3c266e",
         "tests/api/roles-conformance-matrices.test.ts": "ddd99b8cf519aef4f5d3e06fd11f66861756190885f0194ca927755d342ea9d5",
         "tests/api/test-database.test.ts": "5ace88e7f48b1b44feb80271be04006e98b41ac9e5d3f7b3d624d6a41acbea72",
