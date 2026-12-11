@@ -38,6 +38,7 @@ import { promptKeySchema } from '../ai/prompts'
 import { rowVisibilitySchema } from '../org/domain-grants'
 import { paginationQuerySchema } from '../pagination'
 import { agentTimelineEntrySchema, agentTimelineSpendSchema as spendSchema } from './agent-timeline'
+import type { FeatureName } from './features'
 import { UNIT_ENTITY_MAX, UNIT_ENTITY_RE } from './realtime'
 import type { RegisteredUnits } from './registry'
 import type { ContractUnit, DeclaredBy } from './units'
@@ -94,6 +95,14 @@ export interface AgentMeta<Input = unknown, Output = unknown> {
    * adds its own subject.
    */
   approvers?: z.infer<typeof agentApproversSchema>
+  /**
+   * A feature flag this agent ships behind (a rollout switch, `CONCEPTS §15`): where the flag is
+   * off for the organisation, the agent is not listed (`GET /api/agents`, the bindable picker) and
+   * a person's start (`POST /api/agents/runs`, `/runs/batch`, `RequestCtx.startAgentRun`) is a 404
+   * `feature_disabled`. Read from the session's `features`, never the ability. Not the unit's
+   * on/off for the organisation (the kill switch): that is the unit's door, and applies anyway.
+   */
+  feature?: FeatureName
   /**
    * What ONE run of this agent may spend (`maxTokens` / `maxCostUsd`), overriding
    * `AGENT_RUN_MAX_TOKENS` / `AGENT_RUN_MAX_COST_USD`, and what all its runs may spend per day or

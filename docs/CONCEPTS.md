@@ -1931,7 +1931,9 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   schema, feature, model?, maxTokens?, ...ModelCallOptions })` (`@rocketflare/kit-sdk/ai`, `UnitAi`) on a
   route's `RequestCtx`, an event handler's `EventCtx` and a job's `JobCtx` (which names its
   `tenantId` per call, a job carrying none). One `callStructuredTool` call (one forced
-  `submit_answer` tool; a reply failing `schema` is asked again once, then `StructuredOutputError`)
+  `submit_answer` tool; a reply failing `schema` is asked again once, then `StructuredOutputError`;
+  a provider failure is an `AiError`, exported with `AiErrorCode` and `isRetryableAiError` from
+  `@rocketflare/kit-sdk/ai`, so a unit retries `rate_limit` / `unavailable` and fails a bad answer)
   in the context's organisation, outside any agent run. `promptKey` must be registered by an
   installed unit, and that unit is the one charged (on a route it must also be the answering
   unit's own); `feature` is `<unit>`, `<unit>:…` or `<unit>.…`. Before any model request, in order:
@@ -1963,7 +1965,17 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   gate and a repeat answers the first run, settled or not; a failed `create()` deletes the row
   rather than failing it, so the retry can start it. A plugin starts a run from a job, cron, email
   or public handler with `ctx.startAgentRun` (§16), the same `enqueueRun`, and from a route as
-  the signed-in person with `RequestCtx.startAgentRun` (the kit route's own `startRun`). A plugin agent
+  the signed-in person with `RequestCtx.startAgentRun` (the kit route's own `startRun`). **An
+  agent may ship behind a feature flag** (`meta.feature`, §15): where the flag is off for the
+  organisation, `GET /api/agents` and the bindable picker do not list it, and a person's start
+  (`POST /runs`, `/runs/batch`, `RequestCtx.startAgentRun`) is a 404 `feature_disabled` before
+  any row, read from the session's `features` (`assertMayStart`, `agentsOpenTo`). A start with no
+  person — a job's or an event handler's `ctx.startAgentRun`, `ctx.startBoundAgent`, an event
+  trigger, a `ctx.spawn` child — reads the ORGANISATION's features (`tenantFeatures`, no user, as
+  a scheduled task's `feature` does) and is refused with the same 404 before any row
+  (`runs/internal/feature-gate.ts`): a caller gets it thrown (a parent may catch it), an event
+  delivery logs and acknowledges it. A run already started, a parked run's restart included, runs
+  on when its flag turns off. A plugin agent
   reaches `ctx.interrupt`, the resolved `chatModel` and `storage()` through `AgentCtx` (`@rocketflare/kit-sdk/ai`).
   **A run needs a chat provider only to call the model**: `execute` resolves one up front, and with
   none (`ai_not_configured`) the run goes on with a `ctx.chat` whose model, provider and client
@@ -3713,7 +3725,9 @@ The full gate stays green at every step. `SETUP.md` is the walkthrough.
   in `features.test.ts`. It is monotonic (the percentage is never hashed) and independent across
   flags.
 - Resolved inside the session query, with no extra round trip. Gate every door: API mounts (404
-  `feature_disabled`, not 403), plugin registries, **hooks that create rows**, and nav/routes.
+  `feature_disabled`, not 403), plugin registries, **hooks that create rows**, nav/routes, and an
+  agent (`meta.feature`: unlisted in `GET /api/agents`, every start 404 `feature_disabled`, a
+  person's on the session's features, a job's, an event's or a child's on the organisation's, §9).
 - Admin UI at `/admin/feature-flags`; a tenant override nudges that tenant.
 - **Not the kill switch.** A flag is the platform's (a global admin's rollout); turning a unit
   (domain or plugin) off for one organisation is that organisation's admin's, in Settings →
@@ -4243,7 +4257,10 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
   plugin's on a domain's slot.
 - **Nav seams (data, on `UiPlugin` and `defineDomainUi`, and in the app's own `ui/nav.ts`)**:
   the shapes are kit-ui's `navigation/nav-config.ts`, how to configure them
-  `.claude/rules/kit/nav.md`. A group may carry a `section` heading (moved to the next unlabelled
+  `.claude/rules/kit/nav.md`. A unit's group lands before a labelled core group (`before`,
+  "Organisation" by default) or right after a kit item (`after: 'home'`: between Home and Chat,
+  the top group having no label to name; an item the app's nav lacks falls back to `before`).
+  A group may carry a `section` heading (moved to the next unlabelled
   survivor when its group is filtered away), an `action` (a link, or a window `CustomEvent`; it
   closes the mobile drawer first) and `rows` from data (one item per record, before the static
   items). An item may carry children: **nested** ones open in place under it (a chevron with
@@ -4445,6 +4462,22 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
   person's (the user id is folded into the derived run id): another member's same key is another
   run, and learns nothing of this one.
   `makeRequestCtx` starts a real run as its person and records it in `startedRuns`.
+- **Answering and cancelling a unit's own runs**: `RequestCtx.answerAgentRun(runId, { interruptId,
+  status, payload? })` and `RequestCtx.cancelAgentRun(runId)` act on a run of the answering unit's
+  OWN agents (`agent_runs.domain` is its `unitId`), as the signed-in person, where **the unit's
+  route guard is the permission**: a queue that lets anyone with `update Invoices` answer an
+  invoice agent's question or set its run aside calls `ctx.guard('update', 'Invoices')` and then
+  the door. The kit's run visibility, the agent's `approvers` and an ask's assignees are not
+  asked, so a member who did not start the run may act on it; that is the point. What stays:
+  another unit's run (a `dependsOn` edge included), another organisation's run and no run are
+  the same 404; a core route is 403 `agent_outside_unit`; the answer keeps the kit route's
+  validation (400), one-answer-wins (409 `interrupt_not_pending`), resume and activity row, and
+  the cancel `cancelRunAs`'s transitions and activity row (kit-internal: kit-agents
+  `runs/internal/unit-door.ts`, which only kit-sdk and the test kit call). The run's own page and inbox are unchanged: the person still sees there only
+  the runs the matrix shows them. An agent's `approvers` stays `'requester' | 'admin'`, not a
+  subject: a subject there would have to widen who SEES the run, the inbox and the notifications
+  as well, where a unit's door widens only the action its own route guards.
+  `makeRequestCtx({ unitId })` carries the same door.
 - **Plugin events (D42)**: "something happened in a plugin" as a declared, durable, tenant-scoped
   fact — the way an inbound email is something that happened outside. **Declare** in the shared
   entry, `events: { '<id>.<thing>.<happened>': zodSchema }` (never `kit.`; listed in `plugin.json`
@@ -5006,7 +5039,7 @@ manifest, no barrel line, no `pnpm plugin`; it is written in place and listed by
 - **Layout**: `apps/web/src/<id>/` — `index.ts` (`defineDomain` from `@rocketflare/kit-sdk/domain`), `server/`,
   `ui/` (`defineDomainUi`; Tailwind scans it and Vite hot-reloads it by a glob over
   `src/*/ui/`, so neither `index.css` nor `vite.config.ts` is edited per domain), `db/schema.ts`,
-  and at most one `public.ts`; contracts in
+  at most one `public.ts`, and at most one `ui/public.ts(x)` (its UI door); contracts in
   `packages/shared/src/<id>/index.ts` (a `SharedDomain`, the `SharedPlugin` shape); CLI commands in
   `apps/cli/src/<id>/`; tests in `apps/web/tests/<id>/{api,ui,config}`, which join the existing
   vitest projects. Five app-owned lists wire them, one line per domain: `apps/web/src/app.ts`
@@ -5037,8 +5070,8 @@ manifest, no barrel line, no `pnpm plugin`; it is written in place and listed by
   domain, and everything it registers starts with that id — job types and events `<id>.x`, mounts
   under `/api/<id>`, query-key roots `<id>:…`, tables from its prefix (the config test checks the
   names; the boundary check the tables). A domain imports only its own folders, the declared kit
-  entries, `packages/shared/src`, and, along a `dependsOn` edge, another domain's `public.ts` or a
-  plugin's published entries.
+  entries, `packages/shared/src`, and, along a `dependsOn` edge, another domain's `public.ts` (or,
+  from its own `ui/` folder, the other's `ui/public.ts`) or a plugin's published entries.
 - **Code two domains share** has one home per kind. Server code (a query, a rule, a calculation
   over rows) belongs to the domain that owns the concept: the other calls it through that
   domain's `public.ts` and lists it in `dependsOn`; when neither owns it, a third domain holds it
@@ -5047,7 +5080,19 @@ manifest, no barrel line, no `pnpm plugin`; it is written in place and listed by
   `@rocketflare/shared/<owner>/index`), or in a folder of the app's own in `packages/shared/src/`
   that no unit owns: the boundary check lets any unit import `packages/shared/src`, which imports
   only `zod` and its siblings. A folder of the app's own under `apps/web/src/` is refused (a
-  domain's import of one fails as `kit-import`), so server code has no shared folder.
+  domain's import of one fails as `kit-import`), so server code has no shared folder. UI code
+  (a component, a hook) belongs to the domain that owns it too, and that domain lends it through
+  its **UI door**, `apps/web/src/<owner>/ui/public.ts(x)` (a plugin's is `@/plugins/<id>/ui`):
+  another domain's page or component imports `@/<owner>/ui/public` along a `dependsOn` edge, as
+  it would the server door. Its server half never does (`ui-door-from-server`), and an import
+  deeper into the owner's `ui/` is `internal-import`.
+- **Kit rows a domain points at**: a domain table's foreign key to a kit row names the kit's table
+  through `@rocketflare/kit-sdk/schema-symbols` at module scope: `tenants`, `users`, `groups`,
+  `files` (a document it stored) and `agentRuns` (the run that read it; nullable, `onDelete: 'set
+  null'`, so a pruned run leaves the row). A document the domain stores itself (a mailbox
+  attachment, a confirmed upload) gets the kit's `files` row from `storeUploadedFile` /
+  `recordStoredFile` (`@rocketflare/kit-sdk/uploads`), so `/api/files/:id`, deletion and the
+  tenant purge treat it as any upload.
 - **Domain grants** (§1): a group granted `admin` of a unit runs that unit's own `grants` as an
   admin; `ctx.isAdmin` stays the tenant role, `ctx.unitRole` / `ctx.isUnitAdmin` carry the
   unit's. A run is stamped with its agent's unit (`agent_runs.domain`) and an admin of that unit
@@ -5070,9 +5115,18 @@ manifest, no barrel line, no `pnpm plugin`; it is written in place and listed by
   domain's calls into the plugin's published functions refuse the same way: the boundary check
   fails a plugin's server-entry function that is not `definePublic`, as it does a domain's. A
   direct read of the plugin's tables still runs.
+- **A domain's rollout flag is another switch** (§15): a domain that ships behind a flag of its
+  own gates its mount with `requireFeature`, and each of its agents with `meta.feature`, so the
+  agent is unlisted and every start, a person's or a background one, is 404 `feature_disabled`
+  where the flag is off. A flag
+  is never a reason to split a domain, and the kill switch above applies to the same agent anyway.
+- **A unit's own runs**: a domain's route answers and cancels the runs of its own agents with
+  `ctx.answerAgentRun` / `ctx.cancelAgentRun` under its own route guard (§16), not through the
+  kit's run routes, which ask who started the run.
 - **The boundary check** (`packages/kit-tools/src/plugins/internal/units.mjs`, run by `tests/config/units.test.ts` and
   `pnpm plugin check`; `plugin add` runs its id/table half before copying anything) fails: a domain
-  importing the kit outside the declared entries, another domain's internals, or a domain not in
+  importing the kit outside the declared entries, another domain's internals (its `ui/public.ts` is
+  its UI door, for the importer's own `ui/` files and tests only), or a domain not in
   its `dependsOn` (a PLUGIN it imports but does not list is a warning, not a failure: copies made
   before `dependsOn` could name a plugin already import plugins from their domains, and an upgrade
   must not turn their gate red — it will fail in a later release); a function a domain's `public.ts`

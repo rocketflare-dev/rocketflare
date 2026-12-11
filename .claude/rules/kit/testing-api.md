@@ -50,7 +50,9 @@ discipline and the isolate marker are `.claude/rules/kit/testing.md`, which load
   logger, params)`, `executeRun(db, cfg, env, logger, params, { agents, platform })`,
   `finishStep(db, platform, logger, params, outcome?)`, `platform: testPlatform(env)` (its `runs`
   IS `stubs(env).workflow`; a neutral `RecordingRunEngine` is `@testkit/unit`'s) — call them against
-  Postgres, or declare `class AgentRunWorkflow extends createAgentRunWorkflow(kit) {}` and drive `run({ payload: { runId, tenantId } }, createFakeWorkflowStep().step)`;
+  Postgres, or declare `class AgentRunWorkflow extends createAgentRunWorkflow(kit) {}` and drive `run({ payload: { runId, tenantId } }, createFakeWorkflowStep().step)`
+  (both on `@testkit/integration`, with `InterruptDeclinedError` for a swapped body that declines:
+  a unit's test swaps its agent's body in the app's agent table, `AGENTS[key] = { ...original, run }`);
   assert on `calls` (`claim`, `execute#0` with its `retries`/`timeout` config, then `resume#0` /
   `expire#0` / `execute#1` for a parked run, `finish`) and on the `agent_runs` / `agent_run_events`
   rows. **Assert the step NAMES are distinct** — the platform replays a repeated name's recorded
@@ -120,7 +122,7 @@ discipline and the isolate marker are `.claude/rules/kit/testing.md`, which load
 - Producers: assert on `stubs(env).queue.messages` (RecordingQueue) — `body.type`, `body.payload` —
   and that the route did NOT do the work itself (no `[email:dev]` line, no provider fetch)
 - Uploads: `directUpload(env, cookie, target, { bytes, name, type }, fields?)`
-  (`packages/kit-testkit/src/internal/uploads.ts`) runs presign → the Worker's own PUT URL (no R2 keys in tests) → confirm and answers
+  (`@testkit/integration`; `packages/kit-testkit/src/internal/uploads.ts`) runs presign → the Worker's own PUT URL (no R2 keys in tests) → confirm and answers
   the confirm (or the refusal before it); `createUploadRequest` / `putUpload` / `confirmUploadRequest`
   are the steps alone. Assert the row, the object in `stubs(env).files.objects`, and the 413/415
   envelopes (`files.test.ts`, `document-upload.test.ts`; the shared flow — mismatch, expiry,

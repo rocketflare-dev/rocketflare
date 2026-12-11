@@ -44,17 +44,18 @@ import type { RoleMatrix } from '@rocketflare/kit-core/permissions/roles'
 import type { CoreUnit } from '@rocketflare/kit-core/units/units'
 import type { AgentsConfig } from '../config'
 import type { AgentsDatabase } from '../internal/database'
+import { agentFeatureDisabled } from './internal/feature-gate'
 import {
   type AgentRunEngine,
   appendEventAtomic,
   enqueueRun,
   enqueueRunBatch,
   getRun,
-  requestCancel,
   toAgentRun,
   toAgentRunEvent,
 } from './internal/runs'
 import { bindableAgents } from './internal/triggers'
+import { cancelAndRecord } from './internal/unit-door'
 import {
   type AgentDirectory,
   canActOnRun,
@@ -69,6 +70,8 @@ export type RunActor = RunCaller & {
   user: { id: string; name: string | null }
   /** `AuthContext.domains`: the installed units this person may open here. */
   domains: readonly string[]
+  /** `AuthContext.features`: the flags on here, which an agent's `feature` is read against. */
+  features?: readonly string[]
 }
 
 /** Who acts, in which tenant, and the request's effect capabilities. */
@@ -91,32 +94,45 @@ interface RunStartDeps extends RunActionDeps {
   units: readonly CoreUnit[]
 }
 
-/** May this person start this agent here: its unit is open to them (core always is). */
-function mayStartAgent(
-  auth: { domains: readonly string[] },
-  agents: AgentDirectory,
-  agentKey: string
-): boolean {
-  return mayOpenUnit(auth, agents.unitOf(agentKey))
+/** Who a start's doors read: the units open to the person and the flags on for them. */
+type StartGate = {
+  domains: readonly string[]
+  /**
+   * `AuthContext.features`: the flags on for this organisation and person. Absent reads as none,
+   * so an agent behind a flag is refused to a caller that names no flags.
+   */
+  features?: readonly string[]
 }
 
-/** 404 `domain_unavailable` when the agent's unit is closed to this person, or turned off. */
-export function assertMayStart(
-  auth: { domains: readonly string[] },
-  agents: AgentDirectory,
-  agentKey: string
-): void {
+/** The agent's `feature` flag is on here, or it declares none. The array, never the ability. */
+function agentFeatureOn(auth: StartGate, agents: AgentDirectory, agentKey: string): boolean {
+  const feature = agents.get(agentKey)?.meta.feature
+  return feature === undefined || (auth.features ?? []).includes(feature)
+}
+
+/** May this person start this agent here: its unit is open to them (core always is), its flag on. */
+function mayStartAgent(auth: StartGate, agents: AgentDirectory, agentKey: string): boolean {
+  return mayOpenUnit(auth, agents.unitOf(agentKey)) && agentFeatureOn(auth, agents, agentKey)
+}
+
+/**
+ * 404 `domain_unavailable` when the agent's unit is closed to this person, or turned off; then 404
+ * `feature_disabled` when the agent ships behind a flag that is off here (`AgentMeta.feature`).
+ */
+export function assertMayStart(auth: StartGate, agents: AgentDirectory, agentKey: string): void {
   const unitId = agents.unitOf(agentKey)
   if (!mayOpenUnit(auth, unitId)) throw new DomainUnavailableError(unitId)
+  if (!agentFeatureOn(auth, agents, agentKey)) throw agentFeatureDisabled(agentKey)
 }
 
 /**
  * The agents of `list` this person may start (`GET /api/agents`): `read AgentRun` (403), then a
- * unit closed to them lists none of its agents, nor does an agent the matrix does not let them
- * start (`create` on the run they would start: a cell may name the agents a role starts).
+ * unit closed to them lists none of its agents, nor does an agent whose flag is off here
+ * (`AgentMeta.feature`), nor one the matrix does not let them start (`create` on the run they
+ * would start: a cell may name the agents a role starts).
  */
 export function agentsOpenTo<T extends { key: string }>(
-  auth: Pick<RunActor, 'domains' | 'ability' | 'user'>,
+  auth: Pick<RunActor, 'domains' | 'features' | 'ability' | 'user'>,
   agents: AgentDirectory,
   list: readonly T[]
 ): T[] {
@@ -135,7 +151,7 @@ export function agentsOpenTo<T extends { key: string }>(
  * agent here grants nothing: the start re-checks it. `read AgentRun` (403) comes first.
  */
 export function bindableAgentsOpenTo(
-  auth: Pick<RunActor, 'domains' | 'ability' | 'user'>,
+  auth: Pick<RunActor, 'domains' | 'features' | 'ability' | 'user'>,
   agents: AgentDirectory,
   /** Every unit (`unitsOf(c)`): the declared events are theirs. */
   units: readonly EventSourceUnit[],
@@ -305,37 +321,18 @@ export async function cancelRunAs(
   },
   rawRunId: string | undefined
 ): Promise<AgentRun> {
-  const { db, runs, tenantId, auth, realtime, defer, units } = deps
+  const { db, tenantId, auth, units } = deps
   assertCan(auth.ability, 'update', 'AgentRun')
   const runId = requireUuid(rawRunId, 'id')
   const row = await getRun(db, tenantId, runId)
   if (!row || !canSeeRun(auth, row)) throw new NotFoundError('Agent run not found')
   if (!canActOnRun(auth, row)) throw new ForbiddenError('You may not cancel this run')
-  const run =
-    (await requestCancel(
-      db,
-      tenantId,
-      runId,
-      realtime,
-      runs,
-      auth.actor ?? null,
-      units ? roleMatrixOf(units) : callerMatrix(auth.ability)
-    )) ?? row
-  defer(() =>
-    recordActivityAs(
-      db,
-      {
-        tenantId,
-        userId: auth.user.id,
-        type: run.status === 'cancelled' ? 'agent_run.cancelled' : 'agent_run.cancel_requested',
-        subjectType: 'AgentRun',
-        subjectId: run.id,
-        metadata: { agentKey: run.agentKey, status: run.status },
-      },
-      auth.actor
-    )
+  return cancelAndRecord(
+    deps,
+    { id: auth.user.id, actor: auth.actor },
+    row,
+    units ? roleMatrixOf(units) : callerMatrix(auth.ability)
   )
-  return toAgentRun(run)
 }
 
 /**

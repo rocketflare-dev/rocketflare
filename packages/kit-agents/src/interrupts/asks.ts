@@ -12,24 +12,15 @@ import type {
   InterruptInboxItem,
   InterruptInboxQuery,
 } from '@rocketflare/kit-contracts/ai/interrupts'
-import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
-import { recordActivityAs } from '@rocketflare/kit-core/activity/activity'
-import { ConflictError, ForbiddenError, NotFoundError } from '@rocketflare/kit-core/http/errors'
+import { ForbiddenError, NotFoundError } from '@rocketflare/kit-core/http/errors'
 import { rolesOf } from '@rocketflare/kit-core/http/middleware/internal/permissions'
 import { pageWindow } from '@rocketflare/kit-core/http/pagination'
 import type { Defer } from '@rocketflare/kit-core/http/route-helpers'
 import { assertCan, requireUuid } from '@rocketflare/kit-core/permissions/internal/assert-can'
 import { and, count, desc, eq, inArray, isNull, notInArray, or, type SQL, sql } from 'drizzle-orm'
 import type { AgentsDatabase } from '../internal/database'
-import {
-  type AgentRunEngine,
-  appendEventAtomic,
-  getRun,
-  nudgeInterrupts,
-  nudgeOrRestartInstance,
-  nudgeRun,
-  resumeRun,
-} from '../runs/internal/runs'
+import { type AgentRunEngine, getRun } from '../runs/internal/runs'
+import { settleAnswer } from '../runs/internal/unit-door'
 import {
   type AgentDirectory,
   adminUnitsOf,
@@ -44,13 +35,7 @@ import {
 import type { RunRealtime } from '../runs/run-reads'
 import { agentRuns } from '../runs/tables/agent-runs'
 import { assignedToSql, canAnswerAsk, runAssignedTo } from './internal/hitl'
-import {
-  getInterrupt,
-  listInterrupts,
-  resolveInterrupt,
-  toAgentRunInterrupt,
-  validateAnswer,
-} from './internal/interrupts'
+import { getInterrupt, toAgentRunInterrupt } from './internal/interrupts'
 import { agentRunInterrupts } from './tables/agent-run-interrupts'
 
 /** Who reads or answers, in which tenant, and the agent registry the approver rules read. */
@@ -107,7 +92,7 @@ export async function answerInterrupt(
     payload?: unknown
   }
 ): Promise<AgentRunInterrupt> {
-  const { db, runs, tenantId, auth, agents, realtime, defer } = deps
+  const { db, tenantId, auth, agents } = deps
   assertCan(auth.ability, 'update', 'AgentRun')
   const runId = requireUuid(answer.runId, 'id')
   const interruptId = requireUuid(answer.interruptId, 'interruptId')
@@ -133,66 +118,7 @@ export async function answerInterrupt(
     )
   }
 
-  const payload = validateAnswer(interrupt.spec, answer.status, answer.payload)
-
-  const resolved = await resolveInterrupt(db, {
-    tenantId,
-    runId,
-    interruptId,
-    status: answer.status,
-    payload,
-    resolvedByUserId: userId,
-    resolvedBy: auth.actor ?? null,
-    realtime,
-  })
-  if (!resolved) {
-    throw new ConflictError(
-      'That question has already been answered',
-      ERROR_CODES.interruptNotPending,
-      { interruptId }
-    )
-  }
-
-  await appendEventAtomic(db, {
-    tenantId,
-    runId,
-    type: 'interrupt.resolved',
-    data: {
-      interruptId: resolved.id,
-      key: resolved.key,
-      kind: resolved.kind,
-      status: resolved.status,
-      resolvedByUserId: userId,
-    },
-    realtime,
-  })
-
-  const stillPending = await listInterrupts(db, tenantId, runId, 'pending')
-  if (stillPending.length === 0) {
-    const resumedRow = await resumeRun(db, tenantId, runId)
-    // Null means the row was not parked — the answer beat the park, or the run was cancelled
-    // underneath it. Either way there is no instance of ours to wake: the execute step that is
-    // still running will read this answer as a row, which is the whole point.
-    if (resumedRow) await nudgeOrRestartInstance(db, runs, resumedRow, { interruptId })
-  }
-
-  defer(() =>
-    recordActivityAs(
-      db,
-      {
-        tenantId,
-        userId,
-        type: 'agent_run.interrupt_resolved',
-        subjectType: 'AgentRun',
-        subjectId: runId,
-        metadata: { agentKey: run.agentKey, kind: resolved.kind, status: resolved.status },
-      },
-      auth.actor
-    )
-  )
-  nudgeRun(realtime, tenantId, runId)
-  nudgeInterrupts(realtime, tenantId, runId)
-  return toAgentRunInterrupt(resolved)
+  return settleAnswer(deps, { id: userId, actor: auth.actor }, run, interrupt, answer)
 }
 
 /**

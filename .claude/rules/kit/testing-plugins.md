@@ -27,12 +27,17 @@ the whole rule, and it is why neither half duplicates the other.
   lands in exactly as it does for a kit file** (first line, exact match, reason on line 2)
 - **A plugin reaches the harness through `@testkit`, never a relative climb into `tests/`.** Two
   entries, split by what a test needs: `@testkit/integration` is the harness (`setupTestDatabase`,
-  `request` / `json`, `createTestEnv` / `stubs`, the auth factories, `renderWithProviders`) and
+  `request` / `json`, `createTestEnv` / `stubs` (`createTestEnv({ FEATURES_ENABLED: '<key>' })`
+  passed as `request`'s `env` ships an environment-gated flag: the default env ships none,
+  `testing.md`), the auth factories, `renderWithProviders`,
+  `directUpload` and its steps, `runAgent`, and the agent Workflow to drive with a swapped body:
+  `createAgentRunWorkflow`, `createFakeWorkflowStep`, `InterruptDeclinedError`) and
   `@testkit/unit` the context builders (`makeRequestCtx`, `makeJobCtx`, `makeCronCtx`,
   `makeEmailCtx`, `makeWorkflowCtx`, `makeToolCtx`; `makeJobCtx({ db, unit }).units` is the
   app's units, what `extensions(ctx, key)` reads; `makeAgentToolContext` is `makeToolCtx`'s context
-  before the adapter, what `tools(ctx)` and `buildAgentTools` take, with `overrides` for any field —
-  never a hand-written literal). The three background builders record every
+  before the adapter, what `tools(ctx)` and `buildAgentTools` (also here: the tools a run is
+  offered) take, with `overrides` for any field — never a hand-written literal; `makeRequestCtx({
+  unitId })` carries the unit's run door, `answerAgentRun` / `cancelAgentRun`). The three background builders record every
   `ctx.startAgentRun` call in `startedRuns` (`{ input, result?, error? }`), run the REAL starter
   by default (a row on the test database, an instance on `stubs(env).workflow`) and take a
   `startAgentRun` option to answer without one. Both are re-exports, so a plugin and a kit test run the same

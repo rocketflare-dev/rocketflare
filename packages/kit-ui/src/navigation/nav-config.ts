@@ -9,12 +9,25 @@
  */
 import type { ComponentType } from 'react'
 import type { NavGuard } from '../hooks/useNavGuard'
+import type { KitNavId } from './kit-nav'
+import { KIT_NAV } from './kit-nav'
 import { bestCandidate, type Candidate, isDrillItem, pathCovers } from './nav-tree'
 
-/** A nav group, placed relative to a named core group ("Organisation" by default). */
+/**
+ * A nav group, placed after a core item (`after`) or before a named core group (`before`,
+ * "Organisation" by default).
+ */
 export interface PluginNavGroup extends NavGroup {
   /** Insert before the core group with this label; appended when the label is not found. */
   before?: string
+  /**
+   * Insert right after this kit item (`'home'` puts a domain between Home and Chat, inside the
+   * unlabelled top group that has no label for `before` to name). The item is found by its path,
+   * so an app's relabelled item anchors too. An unlabelled group's items join the item's group
+   * there; any other group splits it, the items after the anchor continuing below. Takes
+   * precedence over `before`, which applies when the app's nav does not hold the item.
+   */
+  after?: KitNavId
 }
 
 /**
@@ -224,8 +237,17 @@ export const DEFAULT_NAV_ANCHOR = 'Organisation'
  */
 export function composeNav(core: NavConfig, plugins: readonly PluginNavGroup[] = []): NavConfig {
   const out: NavConfig = [...core]
+  /** Per `after` anchor, the last thing placed after it: the next group naming it goes after that. */
+  const placed = new Map<string, NavItem | NavGroup>()
   for (const group of plugins) {
-    const { before, ...entry } = group
+    const { before, after, ...entry } = group
+    if (after !== undefined) {
+      const last = placeAfter(out, placed.get(after) ?? KIT_NAV[after], entry)
+      if (last) {
+        placed.set(after, last)
+        continue
+      }
+    }
     const anchor = before ?? DEFAULT_NAV_ANCHOR
     const found = out.findIndex(item => isNavGroup(item) && item.label === anchor)
     const at = found === -1 ? out.length : found
@@ -237,6 +259,57 @@ export function composeNav(core: NavConfig, plugins: readonly PluginNavGroup[] =
     }
   }
   return out
+}
+
+/** Where `target` stands: a top-level node (`item` undefined) or an item of a top-level group. */
+function locate(
+  config: NavConfig,
+  target: NavItem | NavGroup | undefined
+): { node: number; item?: number } | undefined {
+  if (!target) return undefined
+  // A kit item is matched by its path (an app may have spread and relabelled it); what this
+  // function placed itself, by identity.
+  const to = 'to' in target ? target.to : undefined
+  const same = (n: NavItem | NavGroup) =>
+    n === target || (to !== undefined && 'to' in n && n.to === to)
+  for (const [node, entry] of config.entries()) {
+    if (same(entry)) return { node }
+    if (isNavGroup(entry)) {
+      const item = entry.items.findIndex(same)
+      if (item !== -1) return { node, item }
+    }
+  }
+  return undefined
+}
+
+/**
+ * Put `entry` right after `target` (`composeNav`'s `after`): an unlabelled plain group's items
+ * join the target's group after it; any other group follows the target's group, splitting it when
+ * items come after the target. Answers what to place the next group after, or `undefined` when the
+ * nav does not hold the target.
+ */
+function placeAfter(
+  out: NavConfig,
+  target: NavItem | NavGroup | undefined,
+  entry: NavGroup
+): NavItem | NavGroup | undefined {
+  const at = locate(out, target)
+  if (!at) return undefined
+  const host = out[at.node]
+  if (at.item === undefined || !host || !isNavGroup(host)) {
+    out.splice(at.node + 1, 0, entry)
+    return entry
+  }
+  if (isPlainGroup(entry) && isPlainGroup(host)) {
+    const items = [...host.items]
+    items.splice(at.item + 1, 0, ...entry.items)
+    out[at.node] = { ...host, items }
+    return entry.items.at(-1) ?? target
+  }
+  const head = { ...host, items: host.items.slice(0, at.item + 1) }
+  const rest = host.items.slice(at.item + 1)
+  out.splice(at.node, 1, head, entry, ...(rest.length > 0 ? [{ items: rest }] : []))
+  return entry
 }
 
 type CanAccess = (guard: NavGuard | undefined) => boolean

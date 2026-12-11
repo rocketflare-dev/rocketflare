@@ -361,6 +361,26 @@ export function makeRequestCtx(options: RequestCtxOptions): FakeRequestCtx {
     options.startAgentRun ??
     agentRunStarter({ db, config, logger, env, platform, units, contracts, actor })
 
+  /** What the unit run door needs: the unit, or the core route's 403 `agent_outside_unit`. */
+  const unitRunDeps = () => {
+    if (options.unitId === undefined) {
+      throw new ForbiddenError(
+        "Only a unit's own route may answer or cancel its agents' runs",
+        'agent_outside_unit'
+      )
+    }
+    return {
+      db,
+      tenantId: options.tenantId,
+      unitId: options.unitId,
+      user,
+      ...(actor.kind === 'person' && { actor }),
+      runs: platform.runs,
+      realtime,
+      defer,
+    }
+  }
+
   const ctx: FakeRequestCtx = {
     db,
     config,
@@ -488,6 +508,18 @@ export function makeRequestCtx(options: RequestCtxOptions): FakeRequestCtx {
         startedRuns.push({ input: full, error })
         throw error
       }
+    },
+    // The REAL unit run door, on `unitId` (the unit whose route this is; none is a core route's
+    // 403): another unit's run and another organisation's are its 404s, as on a request.
+    answerAgentRun: async (runId, answer) => {
+      const { answerUnitInterrupt } = await import(
+        '@rocketflare/kit-agents/runs/internal/unit-door'
+      )
+      return answerUnitInterrupt(unitRunDeps(), { runId, ...answer })
+    },
+    cancelAgentRun: async runId => {
+      const { cancelUnitRun } = await import('@rocketflare/kit-agents/runs/internal/unit-door')
+      return cancelUnitRun({ ...unitRunDeps(), units }, runId)
     },
     // The REAL emitter over the real handle: a test of a route that emits proves the row and the
     // queued deliveries (`stubs(env).queue.messages`), not a recording.
@@ -895,3 +927,11 @@ export function expectOwnContributions<T>(
     ].join('\n')
   )
 }
+
+/**
+ * The tools an agent run is offered, built as the runtime builds them: every unit's tools for the
+ * run's requester, plus the kit's knowledge tools where they apply. Hand it a
+ * `makeAgentToolContext(...)` (or the context a run was given) to assert what a run of yours is
+ * offered.
+ */
+export { buildAgentTools } from '@rocketflare/kit-ai/knowledge/tools'

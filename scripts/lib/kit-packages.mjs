@@ -1626,6 +1626,10 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'runtime/internal/agent-run-body',
     // Reached from outside only through kit-sdk's re-exports (the used set, C2): kit-internal.
     'runs/internal/triggers',
+    // An agent's flag on a background start: kit-sdk's `startAgentRun` in a job or an event.
+    'runs/internal/feature-gate',
+    // A unit's door to its own agents' runs: kit-sdk's `RequestCtx`, the test kit's `makeRequestCtx`.
+    'runs/internal/unit-door',
     'governance/internal/loop-admission',
     // What the kit's own tests reach across packages, and the app's conformance and scaffold
     // tests: kit-internal rather than private, never public (tests in their packages).

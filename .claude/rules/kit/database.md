@@ -112,7 +112,11 @@ and the RLS coverage test all read it, and `apps/web/src/env.ts` registers its t
 - **A file inside a domain or a plugin imports a table file DIRECTLY**, never this barrel, or it
   closes a cycle back through `app-schema.ts` / `plugins/schema.ts`. Table files import each other
   relatively and reach the kit's tables and helpers through `@rocketflare/kit-sdk/schema-symbols`:
-  drizzle-kit bundles them and resolves no tsconfig path.
+  drizzle-kit bundles them and resolves no tsconfig path. A foreign key to a kit row points at
+  the table that file names (`tenants`, `users`, `groups`, `files` for a stored document,
+  `agentRuns` for the run that read it, nullable with `onDelete: 'set null'`); a document the unit
+  stores itself gets its `files` row from `storeUploadedFile` / `recordStoredFile`
+  (`@rocketflare/kit-sdk/uploads`), never an insert of its own.
 - **`relations.ts` composes, it never redeclares.** Each kit package's fields on the hub tables
   (`users`, `tenants`, `ai_usage`) come from that package's `relations.ts` part, spread into the one
   `relations()` call per table; the app adds its own fields there. A second `relations()` for a

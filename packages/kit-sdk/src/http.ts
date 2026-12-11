@@ -25,12 +25,17 @@
  * error surfaces in whatever file next touches it rather than here.
  */
 
+import type { AgentRunInterrupt } from '@rocketflare/kit-contracts/ai/interrupts'
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import { isEmbeddableImageMimeType, isEmbeddableMimeType } from '@rocketflare/kit-contracts/files'
 import { CORE_UNIT_ID } from '@rocketflare/kit-contracts/org/domain-grants'
 import type { GroupRef, ResourceVisibility } from '@rocketflare/kit-contracts/org/groups'
 import type { PaginationMeta, PaginationQuery } from '@rocketflare/kit-contracts/pagination'
-import { type RunSubject, runSubjectSchema } from '@rocketflare/kit-contracts/registry/agents'
+import {
+  type AgentRun,
+  type RunSubject,
+  runSubjectSchema,
+} from '@rocketflare/kit-contracts/registry/agents'
 import type { JobEnvelope, JobInput } from '@rocketflare/kit-contracts/registry/jobs'
 import type { Actions, Subjects } from '@rocketflare/kit-contracts/registry/permissions'
 import type { TenantEmit } from '@rocketflare/kit-core/events/internal/types'
@@ -247,6 +252,29 @@ export interface RequestCtx extends PluginContext, PluginAuth {
     input: Omit<StartAgentRunInput, 'tenantId' | 'triggeredBy'>
   ): Promise<StartedAgentRun>
   /**
+   * Answer an ask on a run of THIS unit's own agent, as the signed-in person. **The unit's route
+   * guard is the permission** (`ctx.guard('update', '<YourSubject>')` before the call): the kit's
+   * run visibility, the agent's `approvers` and an ask's assignees are not asked, so a member the
+   * route lets through answers a run somebody else started. The run must be one of this unit's
+   * agents' (`agent_runs.domain`) in this organisation: another unit's run, another
+   * organisation's and none are the same 404 `Agent run not found`; an ask not on the run is 404.
+   * Then as `POST /api/agents/runs/:id/interrupts/:interruptId`: the answer validated against the
+   * ask's schema (400), one answer wins (409 `interrupt_not_pending`), the run resumes once
+   * nothing is pending, and an `agent_run.interrupt_resolved` activity row. A core route (no unit)
+   * gets 403 `agent_outside_unit`.
+   */
+  answerAgentRun(
+    runId: string,
+    answer: { interruptId: string; status: 'resolved' | 'cancelled'; payload?: unknown }
+  ): Promise<AgentRunInterrupt>
+  /**
+   * Cancel a run of THIS unit's own agent, as the signed-in person, under the unit's own route
+   * guard, as `answerAgentRun`: another unit's or organisation's run is 404. Queued → cancelled,
+   * running → cancel requested (a second cancel forces it), settled → as it is; an
+   * `agent_run.cancelled` / `agent_run.cancel_requested` activity row.
+   */
+  cancelAgentRun(runId: string): Promise<AgentRun>
+  /**
    * One structured model call in this organisation, on this unit's own prompt, as the signed-in
    * person: budgeted to the unit and the organisation, ledgered, traced under the request
    * (`UnitAi.structured`). A public mount has no `ai`.
@@ -320,6 +348,17 @@ function assertUnitReachesAgent(
   )
 }
 
+/** The unit answering: a core route has none, so it acts on no unit's runs (403). */
+function ownUnit(unitId: string | undefined): string {
+  if (unitId === undefined) {
+    throw new ForbiddenError(
+      "Only a unit's own route may answer or cancel its agents' runs",
+      ERROR_CODES.agentOutsideUnit
+    )
+  }
+  return unitId
+}
+
 /**
  * Build a plugin's request context from the core one.
  *
@@ -340,6 +379,17 @@ export function requestCtx(c: AppContext): RequestCtx {
   const { units, contracts } = hostOf(c)
   // Stamped by every kit build site of the auth context; `actorOfAuth` covers a hand-built one.
   const actor = actorOfAuth(auth)
+
+  /** What the unit's run door needs of this request. */
+  const unitRunDeps = () => ({
+    db: route.db,
+    tenantId: route.tenantId,
+    user: route.user,
+    actor,
+    runs: platform.runs,
+    realtime: route.realtime,
+    defer: route.defer,
+  })
 
   const ctx: RequestCtx = {
     db: route.db,
@@ -501,6 +551,19 @@ export function requestCtx(c: AppContext): RequestCtx {
         }
       )
       return { runId: run.id, status: run.status, deduplicated: run.deduplicated === true }
+    },
+    answerAgentRun: async (runId, answer) => {
+      const { answerUnitInterrupt } = await import(
+        '@rocketflare/kit-agents/runs/internal/unit-door'
+      )
+      return answerUnitInterrupt(
+        { ...unitRunDeps(), unitId: ownUnit(unitId) },
+        { runId, ...answer }
+      )
+    },
+    cancelAgentRun: async runId => {
+      const { cancelUnitRun } = await import('@rocketflare/kit-agents/runs/internal/unit-door')
+      return cancelUnitRun({ ...unitRunDeps(), unitId: ownUnit(unitId), units }, runId)
     },
 
     notFound: (message = 'Not found', code = ERROR_CODES.notFound) => {

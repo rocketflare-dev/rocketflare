@@ -86,6 +86,7 @@ export function tableFindings(
   options?: { kitTables?: readonly TableDefinition[] }
 ): UnitFinding[]
 export function isDomainPublicEntry(target: string, id: string): boolean
+export function isDomainUiDoor(target: string, id: string): boolean
 export function isPluginPublishedEntry(target: string, id: string): boolean
 export function importFindings(
   repoRoot: string,

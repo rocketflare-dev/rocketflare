@@ -2,7 +2,8 @@
  * The app's side nav: the kit's items by id (`KIT_NAV`), grouped and ordered here, with the app's
  * own items beside them. Every unit's nav groups are spliced in by the assembly (`ui/kit.ts`): an
  * unlabelled group joins the unlabelled group above its anchor, a labelled one lands before the
- * group it names ("Organisation" by default).
+ * group it names ("Organisation" by default), and a group naming a kit item (`after: 'home'`)
+ * lands right after that item, wherever this file puts it.
  *
  * The app's to edit: reorder, regroup, drop an item, or relabel one by spreading it
  * (`{ ...KIT_NAV.chat, label: 'Ask' }`). An item keeps its page's guard (`KIT_NAV` carries it, and

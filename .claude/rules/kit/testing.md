@@ -146,6 +146,16 @@ than the attack.
   JOBS_QUEUE: undefined })` / `{ FILES: undefined }` / `{ NOTIFICATIONS_HUB: undefined }` /
   `{ AGENT_RUN_WORKFLOW: undefined }` / `{ AI: undefined }` exercise the missing-binding branches
   (throws / 503 / no-op / 503 `agent_runs_not_configured` / next embeddings tier)
+- **Flags in a test.** `createTestEnv()` ships NO feature (it does not read `FEATURES_ENABLED`
+  from `.env.test`, and `request()` with no `env` uses a fresh one), so every route behind an
+  `environmentGated` flag is a 404 `feature_disabled` by default — the dark deployment, which is
+  what a test of the gate wants. To ship it, pass the env: `request(path, init, { env:
+  createTestEnv({ FEATURES_ENABLED: 'accounts' }) })`, both from `@testkit/integration` (as the
+  kit's `mcpTestEnv()` does for `mcp`); a file whose routes all need it holds one `const env = ()
+  => createTestEnv({ FEATURES_ENABLED: '…' })` and passes it everywhere. Layer 1 wins outright, so
+  no override can stand in for it. A flag that is NOT environment-gated (or one already shipped)
+  is turned on or off for one organisation with `setTestFeature(db, key, tenantId, enabled,
+  byUserId)` (`@rocketflare/kit-testkit/fixtures/auth`), the global admin's override
 - `cloudflare:workers` is aliased to kit-platform-cloudflare's `testing/internal/cloudflare-workers.ts` (stub `DurableObject`,
   `WorkflowEntrypoint`, plus `createFakeWorkflowStep(options)` → `{ step, calls, waits, names }` —
   runs each `step.do` callback inline and records `{ name, config? }`; `waitForEvent` is a RECORDER,

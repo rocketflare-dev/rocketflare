@@ -23,8 +23,13 @@ import { withActiveSpan } from '@rocketflare/kit-core/observability/internal/con
 import type { RecordedSpan } from '@rocketflare/kit-core/observability/internal/recorder'
 import { tracerFor } from '@rocketflare/kit-core/observability/internal/tracing'
 import { personActor } from '@rocketflare/kit-core/permissions/internal/actor'
+import { AiError, type AiErrorCode, isRetryableAiError } from '@rocketflare/kit-sdk/ai'
 import { eventCtx } from '@rocketflare/kit-sdk/emit'
-import { FakeChatClient, scriptChatClient } from '@rocketflare/kit-testkit/fixtures/ai'
+import {
+  FakeChatClient,
+  AiError as FixtureAiError,
+  scriptChatClient,
+} from '@rocketflare/kit-testkit/fixtures/ai'
 import {
   createTestEnv,
   createTestSession,
@@ -192,6 +197,25 @@ describe.each<Ctx>(['route', 'job', 'event'])('ctx.ai.structured on a %s', kind 
     const err = await s.contexts[kind]()(call()).catch(e => e)
     expect(err?.name).toBe('StructuredOutputError')
     expect(await usageOf(s.tenant.id)).toHaveLength(2)
+  })
+
+  it('a provider failure throws the AiError a unit tells apart from a bad answer', async () => {
+    const s = await setup()
+    for (const [code, retry] of [
+      ['rate_limit', true],
+      ['unavailable', true],
+      ['auth', false],
+    ] as const) {
+      scriptChatClient(
+        () =>
+          new FakeChatClient([{ error: new FixtureAiError(code, 'anthropic_compatible', 'down') }])
+      )
+      const err = await s.contexts[kind]()(call()).catch(e => e)
+      expect(err).toBeInstanceOf(AiError)
+      expect((err as AiError).code satisfies AiErrorCode).toBe(code)
+      expect(isRetryableAiError(err)).toBe(retry)
+    }
+    expect(isRetryableAiError(new Error('not a provider'))).toBe(false)
   })
 
   it("the unit's daily cap refuses before any call", async () => {

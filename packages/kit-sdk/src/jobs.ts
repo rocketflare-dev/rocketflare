@@ -78,7 +78,8 @@ export interface BackgroundMethods {
   storage(): StorageService
   /**
    * Start an agent run for one organisation and return its id — `POST /api/agents/runs` from a
-   * job, through the same `enqueueRun`: input validation (400), the exclusive slot, the active-run
+   * job, through the same `enqueueRun`: an agent behind a flag (`meta.feature`) off for the
+   * organisation (404 `feature_disabled`, read from its features), input validation (400), the exclusive slot, the active-run
    * cap (429 `agent_runs_limit`), the daily budget (429 `ai_budget_exceeded`), the Workflow start
    * (503 `agent_runs_not_configured` without the binding). Pass an `idempotencyKey` naming the
    * work (`receipt:<documentId>`) so a redelivered message answers the first run, `deduplicated`,

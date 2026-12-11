@@ -25,6 +25,24 @@ import type { z } from 'zod'
 import type { RequestCtx } from './http'
 import type { PluginBindings, StorageService } from './types'
 
+/**
+ * A document a unit stores itself — bytes it holds (a mailbox attachment, a generated PDF), or an
+ * object a `confirm` already has at its key — as the kit's own `files` row: the row
+ * `/api/files/:id` serves, the kit's purge and deletion cover, and a unit's table points at
+ * (`files` in `./schema-symbols`). `storeUploadedFile(ctx.db, ctx.storage(), input)` puts the bytes
+ * under `tenants/<tenantId>/<scope>/<uuid>-<filename>` (the filename sanitised) and writes the row;
+ * `recordStoredFile` writes the row for an object already stored under the tenant's prefix (it
+ * throws for any other key). If the row cannot be written the object is deleted, so a failure
+ * leaves neither. Scope `uploads` reads, downloads and deletes as any upload does.
+ */
+export {
+  type RecordStoredFileInput,
+  recordStoredFile,
+  type StoreUploadInput,
+  storeUploadedFile,
+} from '@rocketflare/kit-core/files/internal/storage'
+export type { FileRow } from '@rocketflare/kit-core/files/internal/tables/files'
+
 export interface PluginUploadPrepareInput<F = unknown> {
   /** The upload's id — unique, so a key built from it never collides. */
   uploadId: string

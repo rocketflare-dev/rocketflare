@@ -15,7 +15,8 @@
  * - edges: `dependsOn` names domains or installed plugins that exist, never itself, and has no
  *   cycle; a domain importing a plugin it does not list is a `warn` (a `fail` for a domain);
  * - imports: a domain reaches the kit only through the declared entries, another domain only
- *   through its `public.ts` (or its shared contracts) and only along a declared edge, and a plugin
+ *   through its `public.ts` (or its shared contracts; from the importer's own `ui/` files, its UI
+ *   door `ui/public.ts`) and only along a declared edge, and a plugin
  *   only through its published entries; a plugin never imports a domain; kit core never imports a
  *   domain except through the app's unit lists;
  * - tables: every table a domain defines is in its namespace, no two units (nor a unit and the kit)
@@ -736,6 +737,20 @@ export function isDomainPublicEntry(target, id) {
   return p === `apps/web/src/${id}/public` || p === `packages/shared/src/${id}`
 }
 
+/**
+ * A domain's UI door: `ui/public.ts(x)`, the components and hooks it lends other domains' pages
+ * (a plugin's is `@/plugins/<id>/ui`). Another domain's UI imports it along a `dependsOn` edge,
+ * as it would the server door; the server half never does.
+ */
+export function isDomainUiDoor(target, id) {
+  return normaliseModulePath(target) === `apps/web/src/${id}/ui/public`
+}
+
+/** May this file of `unit` import a UI door: one of its UI files, or a test. */
+function mayImportUiDoor(unit, file) {
+  return file.startsWith(`apps/web/src/${unit.id}/ui/`) || file.startsWith('apps/web/tests/')
+}
+
 /** Where a plugin's manifest sits: its web tree's anchor, or its package's root. */
 const PLUGIN_MANIFESTS = id => [
   `apps/web/src/plugins/${id}/plugin.json`,
@@ -874,12 +889,23 @@ export function importFindings(repoRoot, units, { coreFiles = null } = {}) {
               )
             }
             const schemaModule = normalised.startsWith(`apps/web/src/${owner.id}/db`)
-            if (!isDomainPublicEntry(normalised, owner.id) && !schemaModule) {
+            const uiDoor = isDomainUiDoor(normalised, owner.id)
+            if (uiDoor && !mayImportUiDoor(unit, file)) {
+              out.push(
+                finding('fail', unit.id, 'ui-door-from-server', {
+                  ...where(file, imported.line),
+                  problem: `imports '${imported.specifier}', the domain '${owner.id}'s UI door, outside its own ui/ folder`,
+                  fix: `only a page or component under apps/web/src/${unit.id}/ui/ imports another domain's UI door; the server half reaches '${owner.id}' through '@/${owner.id}/public'`,
+                })
+              )
+              continue
+            }
+            if (!isDomainPublicEntry(normalised, owner.id) && !uiDoor && !schemaModule) {
               out.push(
                 finding('fail', unit.id, 'internal-import', {
                   ...where(file, imported.line),
                   problem: `imports '${imported.specifier}', inside the domain '${owner.id}'`,
-                  fix: `reach '${owner.id}' through '@/${owner.id}/public' (or its contracts, '@rocketflare/shared/${owner.id}/index'); add what you need to its public.ts`,
+                  fix: `reach '${owner.id}' through '@/${owner.id}/public' (or its contracts, '@rocketflare/shared/${owner.id}/index'; from a page, its UI door '@/${owner.id}/ui/public'); add what you need to its public.ts or ui/public.ts`,
                 })
               )
               continue

@@ -582,7 +582,7 @@
     "kit-ui/./navigation/nav-config#NavRowsDrill": { "kind": "interface", "tier": "public", "hash": "7986c4bc6d1e", "refs": ["NavConfig"] },
     "kit-ui/./navigation/nav-config#NavRowsSource": { "kind": "type", "tier": "public", "hash": "9eb6305d0c1a", "refs": ["NavGuard","NavRow","NavRowsDrill"] },
     "kit-ui/./navigation/nav-config#NavTarget": { "kind": "type", "tier": "public", "hash": "5130eb1fef19", "refs": ["NavBadgeTone","NavGroup","NavGuard","NavItem"] },
-    "kit-ui/./navigation/nav-config#PluginNavGroup": { "kind": "interface", "tier": "public", "hash": "8d89eb0a02b0", "refs": ["NavGroup"] },
+    "kit-ui/./navigation/nav-config#PluginNavGroup": { "kind": "interface", "tier": "public", "hash": "7591f0e750a5", "refs": ["KitNavId","NavGroup"] },
     "kit-ui/./navigation/nav-config#activeNavTarget": { "kind": "function", "tier": "public", "hash": "a8b1da44668f", "refs": ["NavTarget"] },
     "kit-ui/./navigation/nav-config#composeNav": { "kind": "function", "tier": "public", "hash": "188f3aac4209", "refs": ["NavConfig","PluginNavGroup"] },
     "kit-ui/./navigation/nav-config#filterNavConfig": { "kind": "function", "tier": "public", "hash": "079887d1c707", "refs": ["NavConfig","NavGuard"] },

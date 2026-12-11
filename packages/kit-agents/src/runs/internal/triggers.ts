@@ -34,12 +34,14 @@ import {
 } from '@rocketflare/kit-core/org/internal/domain-settings'
 import type { Actor } from '@rocketflare/kit-core/permissions/internal/actor'
 import { runRequester } from '@rocketflare/kit-core/permissions/internal/member-ability'
+import type { HostSlice } from '@rocketflare/kit-core/platform/host'
 import type { Platform } from '@rocketflare/kit-core/platform/types'
 import type { Realtime } from '@rocketflare/kit-core/realtime/internal/realtime'
 import { type CoreUnit, KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import type { AgentsConfig } from '../../config'
 import { type AgentDirectory, type AnyAgentEntry, agentDefinitions } from '../../definition'
 import type { AgentsDatabase } from '../../internal/database'
+import { assertAgentFeatureOnForTenant } from './feature-gate'
 import { enqueueRun } from './runs'
 import { runToStart } from './visibility'
 
@@ -65,6 +67,8 @@ interface StartContext {
   platform: Pick<Platform, 'realtime' | 'runs'>
   /** Who the delivery acts as (the trigger's system actor): what the activity row records. */
   actor?: Actor
+  /** The app's contracts (`kit.contracts`): the organisation's features resolve over them. */
+  contracts: HostSlice<'features'>['contracts']
 }
 
 /** The idempotency key an event's runs share: one run per (tenant, agent, event). */
@@ -86,6 +90,9 @@ async function startForEvent(
   as: StartAs = { userId: null, subject: null }
 ): Promise<EventRunResult> {
   // A collecting realtime, settled below: a job has no `waitUntil` to hang a nudge on.
+  // An agent behind a flag that is off for the organisation: 404, which the delivery logs and
+  // acknowledges (retrying cannot change it) and a caller gets thrown. Nothing is enqueued.
+  await assertAgentFeatureOnForTenant(ctx.db, ctx.config, ctx, ctx.agents, event.tenantId, agentKey)
   const pending: Promise<unknown>[] = []
   const realtime: Realtime = {
     defer: fn => void pending.push(fn().catch(() => {})),

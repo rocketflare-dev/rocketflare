@@ -83,6 +83,7 @@ export {
 
 // ---- the cron dispatcher -----------------------------------------------------------------------
 
+export { InterruptDeclinedError } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 /**
  * The host's scheduled dispatcher, so a plugin can prove its task and the toml expression MET.
  *
@@ -111,6 +112,19 @@ export {
  * assertion, not a formality.
  */
 export type { ScheduledTask, TaskReport } from '@rocketflare/kit-core/jobs/internal/scheduled'
+/**
+ * The agent Workflow itself, as the Worker declares it: `class AgentRunWorkflow extends
+ * createAgentRunWorkflow(kit) {}`, driven with `createFakeWorkflowStep().step` (each `do`, `sleep`
+ * and `waitForEvent` recorded; a wait answered from `onWait`). Swap an agent's body for a test in
+ * the app's agent table (`AGENTS[key] = { ...original, run }`, restored after it) to prove what the
+ * unit does when a run ends a given way; a swapped body throws `InterruptDeclinedError` for a
+ * person declining an approval (the run settles `cancelled`, no error).
+ */
+export { createAgentRunWorkflow } from '@rocketflare/kit-platform-cloudflare/agent-run'
+export {
+  createFakeWorkflowStep,
+  type FakeWorkflowStepOptions,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/cloudflare-workers'
 export { type CronScope, runCron, SCHEDULED_TASKS } from './fixtures/entry-points'
 /**
  * Run one agent to its end in-process (claim → execute, the Workflow's own steps) and return the
@@ -122,6 +136,19 @@ export { type RunAgentOptions, runAgent } from './internal/agent-runs'
  * own delivery — and report `{ subscriber, eventId, outcome }` for each. Other jobs stay queued.
  */
 export { deliverEvents, type EventDelivery } from './internal/events'
+/**
+ * A person's direct upload through the real app: `directUpload(env, cookie, target, { bytes, name,
+ * type }, fields?)` runs `POST /api/uploads` → the Worker's own PUT URL → confirm, and answers the
+ * confirm (or the refusal before it). `createUploadRequest` / `putUpload` / `confirmUploadRequest`
+ * are the steps alone, for a test about one of them.
+ */
+export {
+  confirmUploadRequest,
+  createUploadRequest,
+  directUpload,
+  putUpload,
+  type TestUploadFile,
+} from './internal/uploads'
 // ---- the MCP server ----------------------------------------------------------------------------
 
 /**

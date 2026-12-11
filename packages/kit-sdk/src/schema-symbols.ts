@@ -4,7 +4,7 @@
  * **This is one of the two things that cannot be injected.** Every other host capability reaches a
  * plugin through an execution context, but a `pgTable(...)` call runs when the module is
  * evaluated, long before any request, job or run exists. drizzle-kit then reads those tables
- * statically to generate DDL. So these six symbols have to be importable, and this file is where
+ * statically to generate DDL. So these symbols have to be importable, and this file is where
  * they are declared to be.
  *
  * **Why it sits here, beside `rls.ts`, and not somewhere tidier.** `rls.ts` documents the cycle
@@ -19,7 +19,12 @@
  * nothing and invites an ambiguous name. Nothing is lost — a plugin imports this module directly.
  *
  * The core tables here serve two distinct needs. `tenants`,
- * `users` and `groups` are **FK and relation targets** — what a plugin's own table points AT.
+ * `users`, `groups`, `files` and `agentRuns` are **FK and relation targets** — what a plugin's own
+ * table points AT: `files` for a document the unit stored (`storeUploadedFile`, `./uploads`),
+ * `agentRuns` for the run that read or produced a row (a nullable column, `ON DELETE SET NULL`, so a
+ * pruned run leaves the row). They are the app schema's own objects, so drizzle-kit generates the
+ * same constraint it would for a kit table. `agentRuns` is kit-agents' table: an app that left the
+ * agents unit out has no `agent_runs`, and a unit referencing it needs the agents surface.
  * `activityEvents`, `tenantUsers`, `groupTypes` and `groupMembers` are **query targets**: a plugin
  * that aggregates the core rows (a cube, a fact table, a report) names them at module scope,
  * where no context exists yet and `allTables()` cannot be called. Both are legitimate; neither is a
@@ -38,6 +43,7 @@
  * own table expresses the FK fully; only the `many()` back-reference is unavailable.
  */
 
+export { agentRuns } from '@rocketflare/kit-agents/schema'
 export { activityEvents } from '@rocketflare/kit-core/activity/internal/tables/activity-events'
 export {
   RESOURCE_VISIBILITY_VALUES,
@@ -45,6 +51,7 @@ export {
   timestamps,
 } from '@rocketflare/kit-core/db/internal/columns'
 export { membershipIsolation, tenantIsolation } from '@rocketflare/kit-core/db/internal/rls'
+export { files } from '@rocketflare/kit-core/files/internal/tables/files'
 export { users } from '@rocketflare/kit-core/identity/tables/users'
 export { groupMembers, groups, groupTypes } from '@rocketflare/kit-core/org/internal/tables/groups'
 export { tenantUsers } from '@rocketflare/kit-core/org/internal/tables/tenant-users'

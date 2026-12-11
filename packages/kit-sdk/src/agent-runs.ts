@@ -107,13 +107,16 @@ export function agentRunStarter({
   logger,
   platform,
   units,
+  contracts,
   actor,
 }: PluginContext): StartAgentRun {
   return async input => {
-    const [{ agentDirectoryOf }, { enqueueRun }] = await Promise.all([
-      import('@rocketflare/kit-agents/unit'),
-      import('@rocketflare/kit-agents/runs/internal/runs'),
-    ])
+    const [{ agentDirectoryOf }, { enqueueRun }, { assertAgentFeatureOnForTenant }] =
+      await Promise.all([
+        import('@rocketflare/kit-agents/unit'),
+        import('@rocketflare/kit-agents/runs/internal/runs'),
+        import('@rocketflare/kit-agents/runs/internal/feature-gate'),
+      ])
     const agents = agentDirectoryOf(units)
     if (!agents.get(input.agentKey)) {
       throw new BadRequestError(
@@ -122,6 +125,16 @@ export function agentRunStarter({
         { agentKey: input.agentKey }
       )
     }
+    // An agent behind a flag (`meta.feature`) off for this organisation: 404 `feature_disabled`,
+    // read from the organisation's features, as no person is in hand. Nothing is started.
+    await assertAgentFeatureOnForTenant(
+      db,
+      config,
+      { units, contracts },
+      agents,
+      input.tenantId,
+      input.agentKey
+    )
     const step = stepRealtime(platform.realtime)
     const userId = input.triggeredBy ?? null
     const { run, deduplicated } = await enqueueRun(db, config, platform.runs, {

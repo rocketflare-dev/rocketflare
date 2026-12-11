@@ -25,6 +25,15 @@ export class AiError extends Error {
 }
 
 /**
+ * A provider failure that a later attempt may not meet: `rate_limit` or `unavailable`. The rule an
+ * agent run's step retry applies to an `AiError`; `auth`, `invalid_request` and `unknown` fail the
+ * same way again until a person changes something. Anything that is not an `AiError` is `false`.
+ */
+export function isRetryableAiError(err: unknown): boolean {
+  return err instanceof AiError && (err.code === 'unavailable' || err.code === 'rate_limit')
+}
+
+/**
  * Why a model call found no model it may use, beyond "nothing is configured at all":
  * `require_configured` — the call asked for an organisation-configured model only
  * (`ModelCallOptions.requireConfigured`) and the chain would have fallen to the platform key or
