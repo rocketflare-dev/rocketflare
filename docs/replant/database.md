@@ -57,11 +57,16 @@ DATABASE_URL=<branch> DATABASE_DRIVER=<neon|postgres> \
 pnpm db:migrate        # role phase: "rename legacy role: '<snake>_app' renamed to …"
 # 3. After, and the compare:
 DATABASE_URL=<branch> node scripts/replant/parity.mjs snapshot after.json
-node scripts/replant/parity.mjs compare before.json after.json --role-map <snake>_app=rocketflare_app
+node scripts/replant/parity.mjs compare before.json after.json --role-map <snake>_app=rocketflare_app \
+  --added-by apps/web/migrations/<n>_replant.sql
 ```
 
 `compare` exits 0 only when every row count, tenant count, policy (with its role mapped), grant,
-default privilege and role attribute is equal. A snapshot names tables and tenant ids: keep it
+default privilege and role attribute is equal. The one exception is what the replant's own
+migration (`--added-by`) creates: a table only after, with no rows, and the policies and grants on
+it, listed as added. Rows in such a table, or anything only before, still fail. Rehearse on a
+server of its own (a Neon branch, or a scratch Postgres): on a server where `rocketflare_app`
+already exists the role phase renames nothing, and the compare cannot be equal. A snapshot names tables and tenant ids: keep it
 out of every repository. A table whose ACL is empty (what `pg_restore` leaves on a table only its
 owner uses) is read as the owner's default grants, so the grants phase's explicit `REVOKE` is no
 difference.

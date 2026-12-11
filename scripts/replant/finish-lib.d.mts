@@ -14,7 +14,12 @@ export function itemCommits(
     auto?: string | null
   }
 >
-export function databaseSteps(args: { workbench: string; legacyRole: string; version: string }): string[]
+export function databaseSteps(args: {
+  workbench: string
+  legacyRole: string
+  version: string
+  replantMigration?: string
+}): string[]
 export function handOverSteps(args: {
   workbench: string
   wt: string

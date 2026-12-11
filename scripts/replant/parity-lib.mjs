@@ -125,6 +125,15 @@ function mapRoles(text, map) {
   return out
 }
 
+/** The tables a migration's SQL creates (`CREATE TABLE [IF NOT EXISTS] ["schema".]"name"`). */
+export function tablesCreatedBy(sql) {
+  const names = new Set()
+  const re =
+    /CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?(?:"?[A-Za-z_][\w$]*"?\.)?"?([A-Za-z_][\w$]*)"?/gi
+  for (const m of sql.matchAll(re)) names.add(/** @type {string} */ (m[1]))
+  return names
+}
+
 /**
  * The differences between two snapshots, one line each; empty when they are equal. `roleMap`
  * (`{ old: new }`) reads the BEFORE snapshot's role names as the new ones, for a rename.
@@ -133,15 +142,36 @@ function mapRoles(text, map) {
  * @param {{ roleMap?: Record<string, string> }} [options]
  */
 export function diffParity(before, after, options = {}) {
+  return compareParity(before, after, options).differences
+}
+
+/**
+ * `diffParity` that also knows what the replant's own migration adds: `added` (table names it
+ * creates) lets a table that is only after WITH NO ROWS, and the policies and grants on it that
+ * are only after, through as `added` lines instead of differences. Everything else, rows in such a
+ * table and anything only before, is still a difference.
+ * @param {ParitySnapshot} before
+ * @param {ParitySnapshot} after
+ * @param {{ roleMap?: Record<string, string>, added?: Set<string> }} [options]
+ * @returns {{ differences: string[], added: string[] }}
+ */
+export function compareParity(before, after, options = {}) {
   const map = options.roleMap ?? {}
+  const addedTables = options.added ?? new Set()
+  const newTables = new Set()
   const lines = []
+  const added = []
   const names = [...new Set([...Object.keys(before.tables), ...Object.keys(after.tables)])].sort()
   for (const name of names) {
     const b = before.tables[name]
     const a = after.tables[name]
     if (!a) lines.push(`table ${name}: only before (${b?.rows} rows)`)
-    else if (!b) lines.push(`table ${name}: only after (${a.rows} rows)`)
-    else {
+    else if (!b) {
+      if (addedTables.has(name) && a.rows === 0) {
+        newTables.add(name)
+        added.push(`table ${name} (0 rows)`)
+      } else lines.push(`table ${name}: only after (${a.rows} rows)`)
+    } else {
       if (a.rows !== b.rows) lines.push(`table ${name}: ${b.rows} rows before, ${a.rows} after`)
       if (a.rls !== b.rls)
         lines.push(
@@ -165,6 +195,11 @@ export function diffParity(before, after, options = {}) {
       }
     }
   }
+  // A policy line starts `<table>.<policy>`; a grant line ends ` ON <table>`.
+  const onNewTable = (key, line) =>
+    [...newTables].some(t =>
+      key === 'policies' ? line.startsWith(`${t}.`) : key === 'grants' && line.endsWith(` ON ${t}`)
+    )
   for (const key of /** @type {const} */ (['policies', 'grants', 'defaults', 'roles'])) {
     const b = new Set(before[key].map(line => mapRoles(line, map)))
     const a = new Set(after[key])
@@ -176,10 +211,12 @@ export function diffParity(before, after, options = {}) {
     }[key]
     for (const line of [...b].filter(x => !a.has(x)).sort())
       lines.push(`${label} only before: ${line}`)
-    for (const line of [...a].filter(x => !b.has(x)).sort())
-      lines.push(`${label} only after: ${line}`)
+    for (const line of [...a].filter(x => !b.has(x)).sort()) {
+      if (onNewTable(key, line)) added.push(`${label} ${line}`)
+      else lines.push(`${label} only after: ${line}`)
+    }
   }
-  return lines
+  return { differences: lines, added }
 }
 
 /** A count of what a snapshot holds, for a one-line summary. */

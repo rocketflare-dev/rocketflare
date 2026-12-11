@@ -63,7 +63,12 @@ function byDecision(items, commits) {
 }
 
 /** The commands of the database step, for this app (the workbench's `docs/replant/database.md`). */
-export function databaseSteps({ workbench, legacyRole, version }) {
+export function databaseSteps({
+  workbench,
+  legacyRole,
+  version,
+  replantMigration = 'apps/web/migrations/<n>_replant.sql',
+}) {
   const r = `node ${workbench}/scripts/replant.mjs`
   return [
     'Rehearse on a copy of production data first: a Neon branch of production, or a restored dump in a',
@@ -77,10 +82,13 @@ export function databaseSteps({ workbench, legacyRole, version }) {
     'pnpm db:migrate',
     '# 3. After, and the compare:',
     `DATABASE_URL=<branch> ${r} parity snapshot after.json`,
-    `${r} parity compare before.json after.json --role-map ${legacyRole}=rocketflare_app`,
+    `${r} parity compare before.json after.json --role-map ${legacyRole}=rocketflare_app \\`,
+    `  --added-by ${replantMigration}`,
     '```',
     '',
-    '`compare` exits 0 only when every count, policy, grant and role attribute is equal. Keep the',
+    '`compare` exits 0 only when every count, policy, grant and role attribute is equal, apart from',
+    "what the replant's own migration adds (a new table with no rows, its policies and grants, listed",
+    'as added). Keep the',
     'snapshots out of every repository. Then staging (its deploy migrates), then production.',
     '',
     `Rollback: \`ALTER ROLE rocketflare_app RENAME TO ${legacyRole};\` as the migration owner, then redeploy`,

@@ -127,8 +127,8 @@ refuses one that has.
 
 ## The database
 
-The replant changes no data. 1.0's schema changes against 0.51 are additive (columns, an index),
-and the app's database role is renamed from `<app>_app` to `rocketflare_app` by the replanted
+The replant changes no data. 1.x's schema changes against 0.51 are additive (columns, an index,
+and from 1.2 new tables, such as the email outbox), and the app's database role is renamed from `<app>_app` to `rocketflare_app` by the replanted
 app's own `db:migrate`.
 
 - **In the worktree:** `pnpm db:generate --name replant`, then `db-check` on the result. It
