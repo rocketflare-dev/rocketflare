@@ -4445,6 +4445,22 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
   person's (the user id is folded into the derived run id): another member's same key is another
   run, and learns nothing of this one.
   `makeRequestCtx` starts a real run as its person and records it in `startedRuns`.
+- **Answering and cancelling a unit's own runs**: `RequestCtx.answerAgentRun(runId, { interruptId,
+  status, payload? })` and `RequestCtx.cancelAgentRun(runId)` act on a run of the answering unit's
+  OWN agents (`agent_runs.domain` is its `unitId`), as the signed-in person, where **the unit's
+  route guard is the permission**: a queue that lets anyone with `update Invoices` answer an
+  invoice agent's question or set its run aside calls `ctx.guard('update', 'Invoices')` and then
+  the door. The kit's run visibility, the agent's `approvers` and an ask's assignees are not
+  asked, so a member who did not start the run may act on it; that is the point. What stays:
+  another unit's run (a `dependsOn` edge included), another organisation's run and no run are
+  the same 404; a core route is 403 `agent_outside_unit`; the answer keeps the kit route's
+  validation (400), one-answer-wins (409 `interrupt_not_pending`), resume and activity row, and
+  the cancel `cancelRunAs`'s transitions and activity row (kit-agents `answerUnitInterrupt`,
+  `cancelUnitRun`). The run's own page and inbox are unchanged: the person still sees there only
+  the runs the matrix shows them. An agent's `approvers` stays `'requester' | 'admin'`, not a
+  subject: a subject there would have to widen who SEES the run, the inbox and the notifications
+  as well, where a unit's door widens only the action its own route guards.
+  `makeRequestCtx({ unitId })` carries the same door.
 - **Plugin events (D42)**: "something happened in a plugin" as a declared, durable, tenant-scoped
   fact — the way an inbound email is something that happened outside. **Declare** in the shared
   entry, `events: { '<id>.<thing>.<happened>': zodSchema }` (never `kit.`; listed in `plugin.json`

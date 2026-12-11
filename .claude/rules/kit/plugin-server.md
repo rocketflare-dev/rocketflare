@@ -93,7 +93,9 @@ Paths below are under `apps/web/src/`; the reference plugin's engine is
   — never an agent key from a visitor's payload. Worked example: the package's `src/events/`.
 - **`ctx.startAgentRun`** (`JobCtx`, `CronCtx`, `EmailCtx`, `PublicCtx`; `RequestCtx` as the
   person, reaching only its unit's, core's and `dependsOn` agents) starts a run through the route's
-  own gates; each refusal throws. **A job always passes an
+  own gates; each refusal throws. A unit's route answers an ask on, or cancels, a run of its OWN
+  agents with `ctx.answerAgentRun(runId, answer)` / `ctx.cancelAgentRun(runId)`: guard the route
+  first (`ctx.guard`), because that guard is the only permission asked (CONCEPTS §16). **A job always passes an
   `idempotencyKey` naming the work** (`receipt:<documentId>`, never the message id). Never insert
   into `agent_runs` or call `AGENT_RUN_WORKFLOW`. It finds the agent in the app's agents as the
   context's `units` carry them (the agents unit's directory): a context a test assembles with a

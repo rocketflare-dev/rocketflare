@@ -186,7 +186,7 @@
     "kit-sdk/./http#PublicSiteCsp": { "kind": "interface", "tier": "public", "hash": "1731edb8df8e", "refs": [] },
     "kit-sdk/./http#PublicSiteFormPath": { "kind": "interface", "tier": "public", "hash": "d9e34290d43a", "refs": [] },
     "kit-sdk/./http#PublicSitesDeclaration": { "kind": "interface", "tier": "public", "hash": "dde92448f8a3", "refs": ["AppConfig","MountedRouter","PublicSiteCsp","PublicSiteFormPath","RegisteredBindings"] },
-    "kit-sdk/./http#RequestCtx": { "kind": "interface", "tier": "public", "hash": "b43f99494eef", "refs": ["AccessScope","Actions","DetachedCtx","DurableObjectNamespaceLike","GroupRef","JobEnvelope","JobInput","PaginationMeta","PaginationQuery","PluginAuth","PluginContext","Realtime","RequestVisibility","StartAgentRunInput","StartedAgentRun","StorageService","Subjects","TenantEmit","UnitAi"] },
+    "kit-sdk/./http#RequestCtx": { "kind": "interface", "tier": "public", "hash": "e4f561aa559b", "refs": ["AccessScope","Actions","AgentRun","AgentRunInterrupt","DetachedCtx","DurableObjectNamespaceLike","GroupRef","JobEnvelope","JobInput","PaginationMeta","PaginationQuery","PluginAuth","PluginContext","Realtime","RequestVisibility","StartAgentRunInput","StartedAgentRun","StorageService","Subjects","TenantEmit","UnitAi"] },
     "kit-sdk/./http#RequestVisibility": { "kind": "interface", "tier": "public", "hash": "8d0e659b17d8", "refs": ["GroupRef","ResourceVisibility","SetResourceGroupsInput"] },
     "kit-sdk/./http#UnitRateLimitOptions": { "kind": "interface", "tier": "public", "hash": "4a8d36a86478", "refs": ["AppContext"] },
     "kit-sdk/./http#createRouter": { "kind": "function", "tier": "public", "hash": "97dfab804529", "refs": ["AppEnv"] },

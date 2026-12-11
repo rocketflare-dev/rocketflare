@@ -39,7 +39,7 @@ one. The modules:
 | Module | What |
 |---|---|
 | `types.ts` | the base every execution context extends, and the handful of types a unit must be able to name rather than receive |
-| `http.ts` | `RequestCtx`: everything a route handler needs, as one injected object (`requestCtx(c)`) |
+| `http.ts` | `RequestCtx`: everything a route handler needs, as one injected object (`requestCtx(c)`), starting a run as the person (`startAgentRun`) and answering or cancelling a run of the unit's own agents under the unit's route guard (`answerAgentRun`, `cancelAgentRun`) |
 | `public.ts` | `PublicCtx`: a public route (`ServerPlugin.publicMounts`, at `/api/hooks/<id>/…`): no session, no API key |
 | `db.ts` | database access and the lifecycle contexts that have a `db` but no request (`HookCtx`, `SeedCtx`). One client per unit of work, closed by whoever opened it; a unit never opens one. Also the driver-seam readers (`rows`, `affected`, `pgErrorCode`) and the escaped `LIKE` patterns (`containsPattern`, `prefixPattern`, `escapeLike`) |
 | `jobs.ts` | `JobCtx` for a queue handler, `CronCtx` for a scheduled task. Await everything: there is no `waitUntil` in a queue consumer |
