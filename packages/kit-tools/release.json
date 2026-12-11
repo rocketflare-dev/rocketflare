@@ -1335,7 +1335,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "1.2.1",
-      "digest": "e7e6921ad5570ceb100ef6947030c4e76137b0c25a6c31a65a791437bf14238c",
+      "digest": "c0684a460b93b46cf8cb442e28de9c6a2177de65f256879a660b75201e234f1a",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1648,7 +1648,7 @@
         "tests/config/plugin-compat.test.ts": "8d920c85a24112bb5bd54a1553391d51c987b1498a99661bec16e805e1fa1a72",
         "tests/config/plugin-convert.test.ts": "f6fdc3bef574753ba442073c86a518125fff2c015908df8a4d1bc96218707996",
         "tests/config/plugin-dev.test.ts": "46e2969b8ab8a1a2436f339318849548b1aa34b60b5017ce76ecd58633ebdc27",
-        "tests/config/plugin-lib.test.ts": "22afa7faade1b66d519693e0c9ec3bc30611745c30d36a25170567ded33c6141",
+        "tests/config/plugin-lib.test.ts": "900a660db1829d12984d5d71cb5180bfc1386911f208ed92f0f7c0e0cafadae5",
         "tests/config/plugin-local-source.test.ts": "7a9d685c3bd663caf82f6a8b76d5fcaf541e2a15bf9c1602fda8ebfc3f80dd70",
         "tests/config/plugin-package-attacks.test.ts": "f997764fbe76c446f065e6d332bfab8d722a10a6dbb84ef6f5c488d4926733fa",
         "tests/config/plugin-package-commands.test.ts": "ecb052a4a662c67f75d6ee9e2866711644c7e7a51b476cbf1e64bdfc121931eb",

@@ -578,6 +578,17 @@ describe("the app's own tree plugin", () => {
 
 // ---------------------------------------------------------------- the script itself
 
+/**
+ * The time limit for a test that runs the plugin CLI over the WHOLE checkout (`check`, a vendored
+ * `upgrade`). The `config` project's limit (`PROCESS_TEST_TIMEOUT`, 20 s) fits the kit's own tree;
+ * this walk grows with the app. In an app with several domains it took 72–85 s on a 2-vCPU CI
+ * runner under the full suite (9 s alone on a laptop). `TEST_LATENCY_FACTOR` raises it as it
+ * raises every other limit (never lower); it is read here because a kit-tools test cannot import
+ * the testkit.
+ */
+const WHOLE_CHECKOUT_TIMEOUT =
+  180_000 * Math.max(1, Number(process.env.TEST_LATENCY_FACTOR?.trim() || 1) || 1)
+
 const plugin = (args: string[], cwd = REPO_ROOT) => {
   try {
     return {
@@ -596,6 +607,24 @@ const plugin = (args: string[], cwd = REPO_ROOT) => {
     const e = err as { status: number; stdout?: string; stderr?: string }
     return { status: e.status, out: `${e.stdout ?? ''}${e.stderr ?? ''}` }
   }
+}
+
+type CheckJson = {
+  ok: boolean
+  failures: unknown[]
+  warnings: unknown[]
+  plugins: { id: string; minKit?: string | null; vendored?: boolean; kit?: unknown }[]
+}
+
+/** One `plugin check --json` over the whole checkout, shared by the tests that read it: it is the
+ *  slowest call in this file, and its result does not change between them. */
+let checkRun: { status: number; json: CheckJson } | undefined
+const checkJson = () => {
+  if (!checkRun) {
+    const r = plugin(['check', '--json'])
+    checkRun = { status: r.status, json: JSON.parse(r.out) as CheckJson }
+  }
+  return checkRun
 }
 
 /**
@@ -730,18 +759,25 @@ describe('packages/kit-tools/bin/plugin.mjs, end to end', () => {
   it.skipIf(!vendoredHere)(
     'checks this checkout, and skips the vendored plugin’s kit range while doing it',
     () => {
-      const r = plugin(['check'])
-      expect(r.status).toBe(0)
-      expect(r.out).toContain(vendoredHere)
-      expect(r.out).toContain('vendored')
-    }
+      const { status, json } = checkJson()
+      expect(status).toBe(0)
+      const vendored = json.plugins.find(p => p.id === vendoredHere)
+      expect(vendored?.vendored).toBe(true)
+      // Its kit range is skipped, not checked.
+      expect(vendored?.kit ?? null).toBeNull()
+    },
+    WHOLE_CHECKOUT_TIMEOUT
   )
 
-  it.skipIf(!vendoredHere)('defers a vendored upgrade to `pnpm kit:upgrade`', () => {
-    const r = plugin(['upgrade', vendoredHere as string])
-    expect(r.status).toBe(0)
-    expect(r.out).toContain('kit:upgrade')
-  })
+  it.skipIf(!vendoredHere)(
+    'defers a vendored upgrade to `pnpm kit:upgrade`',
+    () => {
+      const r = plugin(['upgrade', vendoredHere as string])
+      expect(r.status).toBe(0)
+      expect(r.out).toContain('kit:upgrade')
+    },
+    WHOLE_CHECKOUT_TIMEOUT
+  )
 
   it('exits 2 on usage and 1 on an unknown plugin', () => {
     expect(plugin([]).status).toBe(2)
@@ -1056,22 +1092,20 @@ describe('the audit', () => {
     expect(tableClashes(installedManifests)).toEqual([])
   })
 
-  it('reports the audit as DATA, with warnings kept out of the exit code', () => {
-    const r = plugin(['check', '--json'])
-    const json = JSON.parse(r.out) as {
-      ok: boolean
-      failures: unknown[]
-      warnings: unknown[]
-      plugins: { id: string; minKit: string | null }[]
-    }
-    expect(r.status).toBe(0)
-    expect(json.ok).toBe(true)
-    expect(json.failures).toEqual([])
-    // `warnings` is a second list rather than a flag on the first, because `ok` has to keep
-    // meaning "this exits 0".
-    expect(Array.isArray(json.warnings)).toBe(true)
-    if (subject) expect(json.plugins.map(p => p.id)).toContain(subject)
-  })
+  it(
+    'reports the audit as DATA, with warnings kept out of the exit code',
+    () => {
+      const { status, json } = checkJson()
+      expect(status).toBe(0)
+      expect(json.ok).toBe(true)
+      expect(json.failures).toEqual([])
+      // `warnings` is a second list rather than a flag on the first, because `ok` has to keep
+      // meaning "this exits 0".
+      expect(Array.isArray(json.warnings)).toBe(true)
+      if (subject) expect(json.plugins.map(p => p.id)).toContain(subject)
+    },
+    WHOLE_CHECKOUT_TIMEOUT
+  )
 })
 
 describe('splitRef', () => {
