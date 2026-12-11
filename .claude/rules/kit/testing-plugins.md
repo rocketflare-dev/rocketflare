@@ -27,7 +27,9 @@ the whole rule, and it is why neither half duplicates the other.
   lands in exactly as it does for a kit file** (first line, exact match, reason on line 2)
 - **A plugin reaches the harness through `@testkit`, never a relative climb into `tests/`.** Two
   entries, split by what a test needs: `@testkit/integration` is the harness (`setupTestDatabase`,
-  `request` / `json`, `createTestEnv` / `stubs`, the auth factories, `renderWithProviders`,
+  `request` / `json`, `createTestEnv` / `stubs` (`createTestEnv({ FEATURES_ENABLED: '<key>' })`
+  passed as `request`'s `env` ships an environment-gated flag: the default env ships none,
+  `testing.md`), the auth factories, `renderWithProviders`,
   `directUpload` and its steps, `runAgent`, and the agent Workflow to drive with a swapped body:
   `createAgentRunWorkflow`, `createFakeWorkflowStep`, `InterruptDeclinedError`) and
   `@testkit/unit` the context builders (`makeRequestCtx`, `makeJobCtx`, `makeCronCtx`,
