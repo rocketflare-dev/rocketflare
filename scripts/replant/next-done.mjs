@@ -538,18 +538,21 @@ const KIT_TEST_KINDS = new Set([
 
 /**
  * Whether a path is a copy of a kit test, which `--rung obsolete` may delete: a path of a test
- * item about one (`KIT_TEST_KINDS`), or a test file the kit had at the pin (the inventory's record
- * of it is not the app's own).
+ * item about one (`KIT_TEST_KINDS`), a test file the kit had at the pin (the inventory's record
+ * of it is not the app's own), or one an earlier kit release had (`formerKit`: an old upgrade
+ * left it, so it is the kit's leftover, not the app's own test).
  * @param {readonly import('./state.mjs').Item[]} items
- * @param {{ files?: readonly { path: string, class: string }[] } | null} [report]
+ * @param {{ files?: readonly { path: string, class: string, formerKit?: unknown }[] } | null} [report]
  */
 export function kitTestCopies(items, report = null) {
   const copies = new Set()
   for (const i of items)
     if (KIT_TEST_KINDS.has(i.kind)) for (const p of i.paths ?? []) copies.add(p)
   for (const f of report?.files ?? []) {
-    if (['identical', 'edited', 'test', 'deleted'].includes(f.class) && TEST_PATH.test(f.path))
-      copies.add(f.path)
+    const kitHadIt =
+      ['identical', 'edited', 'test', 'deleted'].includes(f.class) ||
+      (f.class === 'own' && Boolean(f.formerKit))
+    if (kitHadIt && TEST_PATH.test(f.path)) copies.add(f.path)
   }
   return p => copies.has(p)
 }

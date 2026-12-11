@@ -173,6 +173,8 @@ item's source says, per file, the last release that had it and whether the text 
 had); keep any the app made its own and say so in `--note`. A dropped file's import items close with
 it: `done` closes every open import item whose file its change deletes, in the same commit, and
 names them. One given in the same batch with `"nothing": true` passes too.
+A former-kit test that tested an edit an obsolete item closes may instead go with that item: an
+obsolete close may delete the app's copies of kit tests, and a test an earlier release had counts.
 
 **`carry-leftover`**: what a mechanical carry could not decide (the brand carry is no item: it
 keeps the app's own doc comment on `ui/brand/BrandMark.tsx`, or a neutral one, so leave it). Read
