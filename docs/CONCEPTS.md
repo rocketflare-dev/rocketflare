@@ -4469,8 +4469,8 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
   another unit's run (a `dependsOn` edge included), another organisation's run and no run are
   the same 404; a core route is 403 `agent_outside_unit`; the answer keeps the kit route's
   validation (400), one-answer-wins (409 `interrupt_not_pending`), resume and activity row, and
-  the cancel `cancelRunAs`'s transitions and activity row (kit-agents `answerUnitInterrupt`,
-  `cancelUnitRun`). The run's own page and inbox are unchanged: the person still sees there only
+  the cancel `cancelRunAs`'s transitions and activity row (kit-internal: kit-agents
+  `runs/internal/unit-door.ts`, which only kit-sdk and the test kit call). The run's own page and inbox are unchanged: the person still sees there only
   the runs the matrix shows them. An agent's `approvers` stays `'requester' | 'admin'`, not a
   subject: a subject there would have to widen who SEES the run, the inbox and the notifications
   as well, where a unit's door widens only the action its own route guards.

@@ -12,24 +12,15 @@ import type {
   InterruptInboxItem,
   InterruptInboxQuery,
 } from '@rocketflare/kit-contracts/ai/interrupts'
-import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
-import { recordActivityAs } from '@rocketflare/kit-core/activity/activity'
-import { ConflictError, ForbiddenError, NotFoundError } from '@rocketflare/kit-core/http/errors'
+import { ForbiddenError, NotFoundError } from '@rocketflare/kit-core/http/errors'
 import { rolesOf } from '@rocketflare/kit-core/http/middleware/internal/permissions'
 import { pageWindow } from '@rocketflare/kit-core/http/pagination'
 import type { Defer } from '@rocketflare/kit-core/http/route-helpers'
 import { assertCan, requireUuid } from '@rocketflare/kit-core/permissions/internal/assert-can'
 import { and, count, desc, eq, inArray, isNull, notInArray, or, type SQL, sql } from 'drizzle-orm'
 import type { AgentsDatabase } from '../internal/database'
-import {
-  type AgentRunEngine,
-  appendEventAtomic,
-  getRun,
-  nudgeInterrupts,
-  nudgeOrRestartInstance,
-  nudgeRun,
-  resumeRun,
-} from '../runs/internal/runs'
+import { type AgentRunEngine, getRun } from '../runs/internal/runs'
+import { settleAnswer } from '../runs/internal/unit-door'
 import {
   type AgentDirectory,
   adminUnitsOf,
@@ -44,13 +35,7 @@ import {
 import type { RunRealtime } from '../runs/run-reads'
 import { agentRuns } from '../runs/tables/agent-runs'
 import { assignedToSql, canAnswerAsk, runAssignedTo } from './internal/hitl'
-import {
-  getInterrupt,
-  listInterrupts,
-  resolveInterrupt,
-  toAgentRunInterrupt,
-  validateAnswer,
-} from './internal/interrupts'
+import { getInterrupt, toAgentRunInterrupt } from './internal/interrupts'
 import { agentRunInterrupts } from './tables/agent-run-interrupts'
 
 /** Who reads or answers, in which tenant, and the agent registry the approver rules read. */
@@ -134,138 +119,6 @@ export async function answerInterrupt(
   }
 
   return settleAnswer(deps, { id: userId, actor: auth.actor }, run, interrupt, answer)
-}
-
-/**
- * Steps 4–8 of an answer, once a door has decided who may give it: validate against the ask's own
- * schema (400), ONE compare-and-set on `pending` (409 `interrupt_not_pending`), the timeline row,
- * resume and wake only when nothing is still pending, then the activity row and the nudges.
- */
-async function settleAnswer(
-  deps: Pick<AnswerDeps, 'db' | 'runs' | 'tenantId' | 'realtime' | 'defer'>,
-  by: { id: string; actor: RunCaller['actor'] },
-  run: { id: string; agentKey: string },
-  interrupt: { id: string; spec: Parameters<typeof validateAnswer>[0] },
-  answer: { status: 'resolved' | 'cancelled'; payload?: unknown }
-): Promise<AgentRunInterrupt> {
-  const { db, runs, tenantId, realtime, defer } = deps
-  const runId = run.id
-  const interruptId = interrupt.id
-  const userId = by.id
-  const payload = validateAnswer(interrupt.spec, answer.status, answer.payload)
-
-  const resolved = await resolveInterrupt(db, {
-    tenantId,
-    runId,
-    interruptId,
-    status: answer.status,
-    payload,
-    resolvedByUserId: userId,
-    resolvedBy: by.actor ?? null,
-    realtime,
-  })
-  if (!resolved) {
-    throw new ConflictError(
-      'That question has already been answered',
-      ERROR_CODES.interruptNotPending,
-      { interruptId }
-    )
-  }
-
-  await appendEventAtomic(db, {
-    tenantId,
-    runId,
-    type: 'interrupt.resolved',
-    data: {
-      interruptId: resolved.id,
-      key: resolved.key,
-      kind: resolved.kind,
-      status: resolved.status,
-      resolvedByUserId: userId,
-    },
-    realtime,
-  })
-
-  const stillPending = await listInterrupts(db, tenantId, runId, 'pending')
-  if (stillPending.length === 0) {
-    const resumedRow = await resumeRun(db, tenantId, runId)
-    // Null means the row was not parked — the answer beat the park, or the run was cancelled
-    // underneath it. Either way there is no instance of ours to wake: the execute step that is
-    // still running will read this answer as a row, which is the whole point.
-    if (resumedRow) await nudgeOrRestartInstance(db, runs, resumedRow, { interruptId })
-  }
-
-  defer(() =>
-    recordActivityAs(
-      db,
-      {
-        tenantId,
-        userId,
-        type: 'agent_run.interrupt_resolved',
-        subjectType: 'AgentRun',
-        subjectId: runId,
-        metadata: { agentKey: run.agentKey, kind: resolved.kind, status: resolved.status },
-      },
-      by.actor
-    )
-  )
-  nudgeRun(realtime, tenantId, runId)
-  nudgeInterrupts(realtime, tenantId, runId)
-  return toAgentRunInterrupt(resolved)
-}
-
-/** A unit's own door: the unit answering, and the person its route already let through. */
-export interface UnitRunDeps {
-  db: AgentsDatabase
-  /** The auth context's tenant, never the request's. */
-  tenantId: string
-  /** The unit whose route is answering (`RequestCtx`'s stamped unit). */
-  unitId: string
-  user: { id: string }
-  /** Who acts (`AuthContext.actor`): what the rows the action writes are recorded as. */
-  actor?: RunCaller['actor']
-  runs: AgentRunEngine | null
-  realtime: RunRealtime
-  defer: Defer
-}
-
-/**
- * A run of THIS unit's own agents (`agent_runs.domain`, stamped at enqueue), in this tenant: the
- * id's shape and then the run, each a 404 when it fails — another tenant's run, another unit's run
- * and no run read the same.
- */
-async function unitRun(
-  deps: Pick<UnitRunDeps, 'db' | 'tenantId' | 'unitId'>,
-  rawRunId: string | undefined
-) {
-  const runId = requireUuid(rawRunId, 'id')
-  const run = await getRun(deps.db, deps.tenantId, runId)
-  if (!run || run.domain !== deps.unitId) throw new NotFoundError('Agent run not found')
-  return run
-}
-
-/**
- * Answer an ask on a run of the unit's OWN agent through the unit's own door
- * (`RequestCtx.answerAgentRun`). **The unit's route guard is the permission**: no run visibility,
- * no `approvers` policy and no assignees are asked, so any person the unit's route lets through
- * may answer, whoever started the run. What stays: the run must be this unit's and this tenant's
- * (404 otherwise, as none), the ask must be on it (404), and steps 4–8 of {@link answerInterrupt}
- * — the schema (400), the compare-and-set (409), the timeline row, the resume, the activity row.
- */
-export async function answerUnitInterrupt(
-  deps: UnitRunDeps,
-  answer: {
-    runId: string | undefined
-    interruptId: string | undefined
-    status: 'resolved' | 'cancelled'
-    payload?: unknown
-  }
-): Promise<AgentRunInterrupt> {
-  const run = await unitRun(deps, answer.runId)
-  const interruptId = requireUuid(answer.interruptId, 'interruptId')
-  const interrupt = await getInterrupt(deps.db, deps.tenantId, run.id, interruptId)
-  if (!interrupt) throw new NotFoundError('Interrupt not found')
-  return settleAnswer(deps, { id: deps.user.id, actor: deps.actor }, run, interrupt, answer)
 }
 
 /**

@@ -553,14 +553,16 @@ export function requestCtx(c: AppContext): RequestCtx {
       return { runId: run.id, status: run.status, deduplicated: run.deduplicated === true }
     },
     answerAgentRun: async (runId, answer) => {
-      const { answerUnitInterrupt } = await import('@rocketflare/kit-agents/interrupts/asks')
+      const { answerUnitInterrupt } = await import(
+        '@rocketflare/kit-agents/runs/internal/unit-door'
+      )
       return answerUnitInterrupt(
         { ...unitRunDeps(), unitId: ownUnit(unitId) },
         { runId, ...answer }
       )
     },
     cancelAgentRun: async runId => {
-      const { cancelUnitRun } = await import('@rocketflare/kit-agents/runs/run-actions')
+      const { cancelUnitRun } = await import('@rocketflare/kit-agents/runs/internal/unit-door')
       return cancelUnitRun({ ...unitRunDeps(), unitId: ownUnit(unitId), units }, runId)
     },
 

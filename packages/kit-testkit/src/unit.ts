@@ -512,11 +512,13 @@ export function makeRequestCtx(options: RequestCtxOptions): FakeRequestCtx {
     // The REAL unit run door, on `unitId` (the unit whose route this is; none is a core route's
     // 403): another unit's run and another organisation's are its 404s, as on a request.
     answerAgentRun: async (runId, answer) => {
-      const { answerUnitInterrupt } = await import('@rocketflare/kit-agents/interrupts/asks')
+      const { answerUnitInterrupt } = await import(
+        '@rocketflare/kit-agents/runs/internal/unit-door'
+      )
       return answerUnitInterrupt(unitRunDeps(), { runId, ...answer })
     },
     cancelAgentRun: async runId => {
-      const { cancelUnitRun } = await import('@rocketflare/kit-agents/runs/run-actions')
+      const { cancelUnitRun } = await import('@rocketflare/kit-agents/runs/internal/unit-door')
       return cancelUnitRun({ ...unitRunDeps(), units }, runId)
     },
     // The REAL emitter over the real handle: a test of a route that emits proves the row and the

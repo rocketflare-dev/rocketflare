@@ -731,6 +731,8 @@ export const LAYOUT = Object.freeze({
         "split from runs/sweeps.ts: the audit record's retention is governance's, not the runs'",
       'runs/internal/feature-gate.ts':
         "new in 1.x: an agent's flag (`meta.feature`) on the starts with no person in hand, read from the organisation's features",
+      'runs/internal/unit-door.ts':
+        "new in 1.x: a unit's door to its own agents' runs (`RequestCtx.answerAgentRun` / `cancelAgentRun`) and the answer and cancel tails the kit routes share with it",
     },
   },
 

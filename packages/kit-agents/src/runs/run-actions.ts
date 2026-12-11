@@ -44,8 +44,6 @@ import type { RoleMatrix } from '@rocketflare/kit-core/permissions/roles'
 import type { CoreUnit } from '@rocketflare/kit-core/units/units'
 import type { AgentsConfig } from '../config'
 import type { AgentsDatabase } from '../internal/database'
-import type { UnitRunDeps } from '../interrupts/asks'
-import type { AgentRunRow } from '../schema'
 import { agentFeatureDisabled } from './internal/feature-gate'
 import {
   type AgentRunEngine,
@@ -53,11 +51,11 @@ import {
   enqueueRun,
   enqueueRunBatch,
   getRun,
-  requestCancel,
   toAgentRun,
   toAgentRunEvent,
 } from './internal/runs'
 import { bindableAgents } from './internal/triggers'
+import { cancelAndRecord } from './internal/unit-door'
 import {
   type AgentDirectory,
   canActOnRun,
@@ -334,61 +332,6 @@ export async function cancelRunAs(
     { id: auth.user.id, actor: auth.actor },
     row,
     units ? roleMatrixOf(units) : callerMatrix(auth.ability)
-  )
-}
-
-/** `requestCancel`, then the `agent_run.cancelled` / `agent_run.cancel_requested` activity row. */
-async function cancelAndRecord(
-  deps: Pick<RunActionDeps, 'db' | 'tenantId' | 'realtime' | 'defer'> & {
-    runs: AgentRunEngine | null
-  },
-  by: { id: string; actor: RunCaller['actor'] },
-  row: AgentRunRow,
-  roles: RoleMatrix<string>
-): Promise<AgentRun> {
-  const { db, runs, tenantId, realtime, defer } = deps
-  const run =
-    (await requestCancel(db, tenantId, row.id, realtime, runs, by.actor ?? null, roles)) ?? row
-  defer(() =>
-    recordActivityAs(
-      db,
-      {
-        tenantId,
-        userId: by.id,
-        type: run.status === 'cancelled' ? 'agent_run.cancelled' : 'agent_run.cancel_requested',
-        subjectType: 'AgentRun',
-        subjectId: run.id,
-        metadata: { agentKey: run.agentKey, status: run.status },
-      },
-      by.actor
-    )
-  )
-  return toAgentRun(run)
-}
-
-/**
- * Cancel a run of the unit's OWN agent through the unit's own door (`RequestCtx.cancelAgentRun`).
- * **The unit's route guard is the permission**: no run visibility and no `update AgentRun` cell
- * are asked, so any person the unit's route lets through may cancel, whoever started the run. The
- * run must be this unit's and this tenant's (404 otherwise, as none); then as {@link cancelRunAs}:
- * queued → cancelled, running → cancel requested, a second cancel forces it, and the activity row.
- */
-export async function cancelUnitRun(
-  deps: UnitRunDeps & {
-    /** The app's units (`unitsOf(c)`): its role matrix, who hears the run's subject change. */
-    units: readonly CoreUnit[]
-  },
-  rawRunId: string | undefined
-): Promise<AgentRun> {
-  const runId = requireUuid(rawRunId, 'id')
-  const row = await getRun(deps.db, deps.tenantId, runId)
-  // Another unit's run and another tenant's read as none.
-  if (!row || row.domain !== deps.unitId) throw new NotFoundError('Agent run not found')
-  return cancelAndRecord(
-    deps,
-    { id: deps.user.id, actor: deps.actor },
-    row,
-    roleMatrixOf(deps.units)
   )
 }
 
