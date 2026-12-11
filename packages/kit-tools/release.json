@@ -1335,7 +1335,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "1.2.1",
-      "digest": "c0684a460b93b46cf8cb442e28de9c6a2177de65f256879a660b75201e234f1a",
+      "digest": "d398a9f16f0341370311cc8e0d7a5f737c337590c920334df4f2c8cdf870a729",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1361,8 +1361,8 @@
         "bin/bundle.mjs": "0dd8fa5fb1430e867cb53beaaa72b2677ba81f2d552fdcb50a31e153d35db8a4",
         "bin/cf-provision.sh": "5c4f30a73a7b8d55816a8070d997ed846ead8613838440769fb4d095304e171c",
         "bin/cfld.mjs": "133e72128899fb4ef1cbb7d5bc244e5090550ba66c7e80f2851616426dcddb56",
-        "bin/check-ui-bundle.d.mts": "d8859446b07c116937b500169eb0b81546fcd4b3a4bc61169dea16b37c474bc5",
-        "bin/check-ui-bundle.mjs": "8c1f1398670706a506e0306af5fda882a02456bd208b37efc32ae17a362fa7aa",
+        "bin/check-ui-bundle.d.mts": "5da80fa1b24480976f872ca587436ac7cace6e4beaed74c1db682eca0deb595b",
+        "bin/check-ui-bundle.mjs": "b14218e0f691617bd284dcac5b8343edfd5646d39b583f0ed272606d6bc1db5c",
         "bin/check-worker-bundle.mjs": "f3e5b4345c828451b83b90738a88c5700a9fafb46b3ac705578323b222816def",
         "bin/db-generate.ts": "661f36e88fdde751d260df99df2db05a72112ef1d2f64142ed8558e73f45ead8",
         "bin/db-roles.ts": "21ededd5539422ec5207754851f480402ff1c650a68e88a411f73333796f147a",
@@ -1680,7 +1680,7 @@
         "tests/config/test-tiers.test.ts": "50010f809fe417345bf44cbe0ec8b655017ac3cb2d91097fbd7297f67ec4b667",
         "tests/config/tree-lock.test.ts": "fcd616433f0b936be6a350d8e9dd7b41b11e628422f0733adf88f15bf8348b82",
         "tests/config/tunnel-dev.test.ts": "29e7df9329ead1891120330b1b73523c86ff9a03d975bda3038b29993bd7526f",
-        "tests/config/ui-bundle-check.test.ts": "a07c6830db11de80a54c9840ae50fdca055d4175645cdbbfba83c9e4951c3ffc",
+        "tests/config/ui-bundle-check.test.ts": "af565827c91e61d4422d4d84a4a08caca6a008b460965ac0c78fa74022fca406",
         "tests/config/ui-lint-lib.test.ts": "b7d54d8d65bc76761b07bffaaddc7f5c7fd3d14e183dda344f9734c99fae7c03",
         "tests/config/unified-diff.test.ts": "0332094b3999f3b41603e84c624198b53af6d04d20c71231b317795604f19b47",
         "tests/config/unit-tool-declarations.test.ts": "1f8126fb0a81f028488714b2a7f92e4c3ca4480a7768c051fea2963453236bf1",

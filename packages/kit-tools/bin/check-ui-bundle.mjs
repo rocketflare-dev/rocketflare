@@ -23,7 +23,9 @@
  *   installed plugin's code is not counted against them: its modules (`src/plugins/<id>/`,
  *   `packages/plugin-*`), and a library only they import, take their rendered share of each
  *   chunk's gzip bytes out, and a lazy chunk of a plugin's is never part of a view. So a plugin
- *   adding a lazy page, or a nav entry, never fails the app's budget; the app's own eager code does.
+ *   adding a lazy page, or a nav entry, never crosses the app's budget; the app's own eager code may.
+ *   A ceiling crossed fails the kit repository's build and only WARNS in an app: the ceilings are
+ *   the app's, and a few hundred bytes over one is a prompt to look, not a broken build.
  *   A chunk carrying a plugin's own source is not counted as a file. Gzip at level 9, per file, as a
  *   browser receives it.
  * - **Nothing misplaced at start**: no module in a start-up chunk that only a lazy import
@@ -37,6 +39,7 @@ import { gzipSync } from 'node:zlib'
 import { UI_BUILD_REPORT } from '../src/design/ui-build-report.mjs'
 import { isEntry } from '../src/repository/repo-paths.mjs'
 import { UI_SHARED_LIBRARIES } from '../src/repository/source-roots.mjs'
+import { isKitRepository } from '../src/upgrade/release-manifest.mjs'
 
 const DIST = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../apps/web/dist/ui')
 
@@ -240,7 +243,7 @@ export function measureUiBundle(dist) {
  * `runPage`: the app has the run workspace (`ui/pages/agents/RunPage.tsx`; an app that removed
  * the `feature-agents` surface has not), so it must be its own chunk.
  */
-export function checkUiBundle(dist, { runPage = true } = {}) {
+export function checkUiBundle(dist, { runPage = true, budget = 'fail', warnings = [] } = {}) {
   const assets = path.join(dist, 'assets')
   if (!existsSync(assets)) return [`${assets} does not exist — run vite build first`]
   const chunks = readdirSync(assets).filter(f => f.endsWith('.js'))
@@ -284,13 +287,20 @@ export function checkUiBundle(dist, { runPage = true } = {}) {
       problems.push(`${roots.length} copies of ${lib} in the bundle: ${roots.join(', ')}`)
     }
   }
+  // A ceiling crossed is a problem in the kit repository and a warning in an app (`budget`): the
+  // ceilings are the app's to set, and a few hundred bytes over one is a prompt to look, not a
+  // broken build. What is misplaced (a lazy-only module at start, a plugin in the entry, a second
+  // copy of a library) stays a problem everywhere.
+  const overBudget = budget === 'warn' ? warnings : problems
   const over = (label, measured, ceiling) => {
     if (!ceiling) return
     if (ceiling.files !== undefined && measured.files > ceiling.files) {
-      problems.push(`${label} loads ${measured.files} files, above its ceiling of ${ceiling.files}`)
+      overBudget.push(
+        `${label} loads ${measured.files} files, above its ceiling of ${ceiling.files}`
+      )
     }
     if (ceiling.jsGzipBytes !== undefined && measured.kitGzipBytes > ceiling.jsGzipBytes) {
-      problems.push(
+      overBudget.push(
         `${label} loads ${measured.kitGzipBytes} gzip bytes of JavaScript, above its ceiling of ${ceiling.jsGzipBytes}`
       )
     }
@@ -339,7 +349,12 @@ if (isEntry(import.meta.url)) {
   const runPage = existsSync(
     new URL('../../../apps/web/src/ui/pages/agents/RunPage.tsx', import.meta.url)
   )
-  const problems = checkUiBundle(DIST, { runPage })
+  // The kit repository holds its own ceilings strictly; an app is warned (its ceilings, its call).
+  const manifestPath = new URL('../../../.rocketflare.json', import.meta.url)
+  const manifest = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, 'utf8')) : null
+  const budget = isKitRepository(manifest) ? 'fail' : 'warn'
+  const warnings = []
+  const problems = checkUiBundle(DIST, { runPage, budget, warnings })
   if (problems.length) {
     console.error(
       `✖ ui bundle (.claude/rules/kit/ui.md, chunk discipline):\n  ${problems.join('\n  ')}`
@@ -349,4 +364,9 @@ if (isEntry(import.meta.url)) {
   const count = readdirSync(path.join(DIST, 'assets')).filter(f => f.endsWith('.js')).length
   console.log(`✔ ui bundle: ${count} chunks, chunk discipline holds`)
   for (const l of describeUiBundle(measureUiBundle(DIST))) console.log(`  ${l}`)
+  for (const w of warnings) {
+    console.log(
+      `  ⚠ ${w}: the ceiling is this app's (startUp / views in apps/web/vite.config.ts). Look at what reached start-up before raising it with a reason`
+    )
+  }
 }
