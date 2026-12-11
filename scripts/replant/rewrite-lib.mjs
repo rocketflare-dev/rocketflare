@@ -391,6 +391,22 @@ function namespaceMembers(program, local) {
   return whole ? null : [...names].sort()
 }
 
+/** A specifier of the test kit: its package, or the app's `@testkit/` alias for it. */
+export function isTestKitSpec(spec) {
+  return spec.startsWith(TESTKIT_ALIAS) || spec.startsWith('@rocketflare/kit-testkit')
+}
+
+/**
+ * A file that ships: the source of an app, a package or a plugin, not a test, a test helper or
+ * an eval. Only these are kept from the test kit.
+ */
+export function isProductionFile(file) {
+  if (!/^(?:apps\/(?!evals\/)[^/]+\/src\/|packages\/(?!kit-testkit\/)[^/]+\/src\/)/.test(file))
+    return false
+  if (/(?:^|\/)(?:tests?|__tests__|__mocks__|fixtures)\//.test(file)) return false
+  return !/\.(?:test|spec|test-d)\.[cm]?[jt]sx?$/.test(file)
+}
+
 /**
  * Rewrite one own file. `file` is where it sits in the 1.0 tree, `oldFile` where the copy had it;
  * `text` its current text. `ctx`:
@@ -452,6 +468,7 @@ export function rewriteSource({ file, oldFile, text: original, ctx }) {
    * file the rewrite moves one folder deeper (R10) keeps reaching the kit files it reached.
    */
   const moved = oldFile != null && file !== oldFile
+  const production = isProductionFile(file)
   const stay = (spec, modulePath) =>
     moved && modulePath && isRelative(spec) ? relativeSpecifier(file, modulePath, spec) : spec
 
@@ -599,7 +616,15 @@ export function rewriteSource({ file, oldFile, text: original, ctx }) {
     }
     if (!namedOnly) {
       // `export *`, a namespace import, a side-effect import, `import()`, an `import('…')` type.
-      const w = wholeModule(kitPath, spec)
+      const w0 = wholeModule(kitPath, spec)
+      const w =
+        !w0.item && production && w0.spec && isTestKitSpec(w0.spec)
+          ? {
+              item: 'private',
+              detail: `${kitPath} has no public home in 1.x for production code: check whether the 1.x idiom makes the use obsolete. Only the test kit exports it (${w0.spec})`,
+              ...(w0.file ? { file: w0.file } : {}),
+            }
+          : w0
       if (!w.item) {
         setSpec(lit, w.spec)
         continue
@@ -759,6 +784,19 @@ export function rewriteSource({ file, oldFile, text: original, ctx }) {
         const target = a.to === 'external' ? a.spec : specFor(a, keepAs)
         if (!target) {
           lineItem('private', name, `${a.file} cannot be imported from here`)
+          keep()
+          continue
+        }
+        // Production code never imports the test kit, even where it is a name's only public home.
+        if (production && a.to !== 'external' && isTestKitSpec(target)) {
+          const home = a.testKitOnly?.internal ?? null
+          const at = a.testKitOnly?.file ?? null
+          lineItem(
+            home ? 'internal' : 'private',
+            name,
+            `\`${name}\` has no public home in 1.x for production code: check whether the 1.x idiom makes the use obsolete. Only the test kit exports it (${target})${home ? `; it is kit-internal in ${home}` : ''}${at ? ` (${at})` : ''}`,
+            { candidates: [home ? `${home}#${name}` : `${at ?? target}#${name}`] }
+          )
           keep()
           continue
         }

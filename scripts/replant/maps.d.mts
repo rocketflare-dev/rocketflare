@@ -41,6 +41,11 @@ export interface SymbolRecord {
   unexported?: boolean
   replacement?: string | null
   candidates?: string[]
+  /**
+   * An `entry` only the test kit exports: a test may import it there; production code may not
+   * (`internal` is the kit-internal entry that also exports it, when there is one).
+   */
+  testKitOnly?: { file: string; internal: string | null }
 }
 export interface Maps {
   format: 1
@@ -88,6 +93,7 @@ export interface EntryChoice {
   package?: string
   file?: string
 }
+export function isTestKitEntry(e: { spec: string; package?: string }): boolean
 export function chooseEntry(
   list: readonly EntryChoice[],
   options?: { direct?: string | null; declFile?: string; appFacing?: ReadonlySet<string> }

@@ -53,6 +53,10 @@ export function renameBinding(
   importLocal: unknown
 ): { replacements: { start: number; end: number; text: string }[] } | { unsafe: string }
 
+/** A specifier of the test kit (`@testkit/…` or the package). */
+export function isTestKitSpec(spec: string): boolean
+/** A file that ships (an app's, package's or plugin's source), not a test, helper or eval. */
+export function isProductionFile(file: string): boolean
 export function rewriteSource(options: {
   file: string
   oldFile: string
