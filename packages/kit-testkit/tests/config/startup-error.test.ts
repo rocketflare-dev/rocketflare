@@ -5,7 +5,7 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { plainStartupError } from '../../src/startup-error'
+import { plainStartupError, TEST_DB_DIVERGED } from '../../src/startup-error'
 
 function caught(error: unknown) {
   const written: string[] = []
@@ -40,5 +40,28 @@ describe('plainStartupError', () => {
 
   it('reads a thrown non-Error too', () => {
     expect(caught('boom').written).toContain('Error: boom')
+  })
+
+  it('says the history differs, not "check the database is up", when a migration finds its object already there', () => {
+    const pg = Object.assign(new Error('type "email_outbox_status" already exists'), {
+      name: 'PostgresError',
+      code: '42710',
+    })
+    const { written } = caught(new Error('Failed query: CREATE TYPE …', { cause: pg }))
+    expect(written).toMatch(/migration history differs from this checkout's journal/)
+    expect(written).toMatch(/DROP DATABASE/)
+    expect(written).not.toMatch(/check the database is up/)
+  })
+
+  it('does not send someone to start a database that is up when setup refused one it will not drop', () => {
+    const refused = Object.assign(
+      new Error('the test database x_test_1 has a migration history …'),
+      {
+        code: TEST_DB_DIVERGED,
+      }
+    )
+    const { written } = caught(refused)
+    expect(written).toMatch(/the database is up, its migrations are not this checkout's/)
+    expect(written).not.toMatch(/check the database is up/)
   })
 })

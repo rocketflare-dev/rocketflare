@@ -216,8 +216,8 @@ before touching any of them.
   - **The app's version stands**: `pnpm kit:upgrade --held <path> --reason "<why>"`. The base
     stays, so the next upgrade offers every change since it again.
   The reason is one line, written for this release: an upgrade that holds the file again keeps
-  the old one marked with the release it was written at (`reasonAt`), and the report asks for it
-  again. When the report says a held file's base is older than the release the app was on, its
+  the old one marked with the release it was written at (`reasonAt`; a record written before 1.2.1
+  has none, and the report says only that the reason predates the upgrade), and asks for it again. When the report says a held file's base is older than the release the app was on, its
   conflicts may be spurious (it was resolved by hand before this command existed): record the
   release it was resolved against with `--resolved X.Y.Z`, then plan again. Never delete a record
   to make it go away: a change declined silently is lost.

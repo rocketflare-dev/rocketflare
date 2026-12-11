@@ -197,9 +197,10 @@ export function decidePackageFiles(input) {
       const conflictPath = conflictBytes ? `${PACKAGE_DIFFS}/${rel}.conflict` : null
       if (conflictBytes) out.diffs.push({ path: conflictPath, bytes: conflictBytes })
       // A reason carried into a new hold was written for an earlier release: `reasonAt` says
-      // which (a record from before reasonAt existed: at the latest, the release the app was on).
+      // which. A record from before reasonAt existed keeps none: when it was written is unknown,
+      // and the report says only that it predates this upgrade.
       const reason = record?.reason ?? ''
-      const reasonAt = reason ? (record?.reasonAt ?? base.version) : undefined
+      const reasonAt = reason ? record?.reasonAt : undefined
       out.held[rel] = { base: fromVersion, reason, ...(reasonAt ? { reasonAt } : {}) }
       out.conflicts.push({
         path: rel,
@@ -208,7 +209,8 @@ export function decidePackageFiles(input) {
         conflict: conflictPath,
         diff: kitDiff(),
         ...(record ? { heldSince: record.base } : {}),
-        ...(reasonAt ? { reason, reasonAt } : {}),
+        ...(reason ? { reason } : {}),
+        ...(reasonAt ? { reasonAt } : {}),
       })
     }
     if (unknownBase) {

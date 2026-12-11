@@ -10,7 +10,9 @@
  * - `apps/web/vitest.config.ts` (and `pnpm eval`) rewrite `DATABASE_URL` / `APP_DATABASE_URL` to
  *   it before anything connects, so every way of starting vitest lands in the same place.
  * - `packages/kit-testkit/src/setup/setup.ts` creates it on first use (`ensureTestDatabase`), records the checkout path in
- *   `COMMENT ON DATABASE`, then migrates it as before.
+ *   `COMMENT ON DATABASE`, then migrates it as before. A database of this checkout's whose applied
+ *   migrations are not a prefix of the checkout's journal (`historyDiverges`: a checkout removed and
+ *   made again at the same path, a replant worktree planted again) is dropped and created again.
  * - `pnpm test:db:prune` drops the ones whose checkout no longer exists.
  *
  * Only a LOCAL URL naming exactly `.env.test`'s database is rewritten: a remote target (a Neon gate
@@ -158,4 +160,34 @@ export function planPrune(databases, exists) {
     ;(exists(checkout) ? live : stale).push({ name: db.name, checkout })
   }
   return { live, stale }
+}
+
+/**
+ * Whether a database's applied migrations (drizzle's `created_at`, in the order applied) are NOT a
+ * prefix of the checkout's journal (`{ tag, when }` in order): `{ at, why }`, or null when they are.
+ * drizzle applies every journal entry newer than the last one applied, so a database migrated from
+ * another journal with the same names (an earlier checkout at the same path) has the next one
+ * applied again ("type … already exists"), and one with more migrations than the journal lists
+ * carries tables this checkout does not know.
+ * @param {number[]} applied
+ * @param {{ tag: string, when: number }[]} journal
+ * @returns {{ at: number, why: string } | null}
+ */
+export function historyDiverges(applied, journal) {
+  for (let i = 0; i < applied.length; i += 1) {
+    const entry = journal[i]
+    if (!entry) {
+      return {
+        at: i,
+        why: `${applied.length} migrations applied, this checkout's journal lists ${journal.length}`,
+      }
+    }
+    if (Number(applied[i]) !== Number(entry.when)) {
+      return {
+        at: i,
+        why: `${entry.tag} was applied with when ${applied[i]}, this checkout's journal says ${entry.when}`,
+      }
+    }
+  }
+  return null
 }

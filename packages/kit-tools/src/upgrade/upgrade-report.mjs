@@ -215,8 +215,8 @@ export function reportMarkdown(plan, { diffDir, run = null } = {}) {
       ? `. Its base ${h.heldSince} is older than ${plan.from}, the release this app was on: if the file was resolved by hand against a later release, these conflicts may be spurious (changes the app already took, offered again, and a block placed twice): record the release with \`pnpm kit:upgrade --held ${h.path} --resolved <release> --reason "<why>"\` and plan again`
       : ''
   const staleReason = h =>
-    h.reasonAt
-      ? `. Its reason was written at ${h.reasonAt}, before this upgrade ("${h.reason}"): once settled, write it again with \`pnpm kit:upgrade --held ${h.path} --reason "<why>"\``
+    h.reason
+      ? `. Its reason was written ${h.reasonAt ? `at ${h.reasonAt}, before this upgrade` : `before ${plan.to ?? 'this upgrade'} (the record has no reasonAt)`} ("${h.reason}"): once settled, write it again with \`pnpm kit:upgrade --held ${h.path} --reason "<why>"\``
       : ''
   // First: the package files the app keeps against a conflict, and those held before.
   const heldBefore = Object.entries(plan.held ?? {}).filter(

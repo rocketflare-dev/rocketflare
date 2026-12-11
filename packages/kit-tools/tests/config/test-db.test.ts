@@ -15,6 +15,7 @@ import {
   checkoutHash,
   checkoutPath,
   envTestDatabaseName,
+  historyDiverges,
   parseCheckoutComment,
   planPrune,
   rewriteDatabaseUrl,
@@ -113,6 +114,28 @@ describe('the per-checkout test database', () => {
     expect(plan).toEqual({
       live: [{ name: 'myapp_test_aaaaaaaa', checkout: '/work/here' }],
       stale: [{ name: 'myapp_test_bbbbbbbb', checkout: '/work/gone' }],
+    })
+  })
+
+  it('says when a database applied a history other than the checkout journal (a checkout recreated at the same path)', () => {
+    const journal = [
+      { tag: '0000_kit', when: 100 },
+      { tag: '0001_app', when: 200 },
+      { tag: '0002_replant', when: 300 },
+    ]
+    // A prefix (or all of it): the checkout's own history, behind or current.
+    expect(historyDiverges([], journal)).toBeNull()
+    expect(historyDiverges([100, 200], journal)).toBeNull()
+    expect(historyDiverges([100, 200, 300], journal)).toBeNull()
+    // Same names, another journal's `when` (the earlier worktree's): diverged at that migration.
+    expect(historyDiverges([100, 200, 299], journal)).toEqual({
+      at: 2,
+      why: "0002_replant was applied with when 299, this checkout's journal says 300",
+    })
+    // More applied than the journal lists (another branch's migrations).
+    expect(historyDiverges([100, 200, 300, 400], journal)).toEqual({
+      at: 3,
+      why: "4 migrations applied, this checkout's journal lists 3",
     })
   })
 })

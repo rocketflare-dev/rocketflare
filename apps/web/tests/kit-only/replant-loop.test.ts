@@ -39,7 +39,12 @@ import {
   selectItemTests,
 } from '../../../../scripts/replant/item-tests.mjs'
 import { knownChanges, knownObsolete } from '../../../../scripts/replant/known-obsolete.mjs'
-import { detailText, USAGE as NEXT_USAGE, main as next } from '../../../../scripts/replant/next.mjs'
+import {
+  detailText,
+  USAGE as NEXT_USAGE,
+  main as next,
+  pluginsStepGuide,
+} from '../../../../scripts/replant/next.mjs'
 import {
   alsoProblem,
   assignFiles,
@@ -667,6 +672,42 @@ describe('replant next: the plugins step', () => {
     const after = await pendingPhases(state, w.wt, { planHasWrites: async () => false })
     expect(after).toEqual([])
     expect(state.loop.phases.plugins).toBe('done')
+  })
+})
+
+describe('replant next: the plugins step names a clone only when one is needed', () => {
+  it("runs without --plugin-source when every plugin is the kit's or the app's own", () => {
+    const g = pluginsStepGuide({
+      plugins: [
+        { id: 'example-feature', origin: 'kit', source: null },
+        { id: 'reports', origin: 'app', source: { repo: 'github.com/acme/app' } },
+      ],
+    })
+    expect(g.args).toEqual([])
+    expect(g.lines.join('\n')).toMatch(/no plugin here was installed from a plugin repository/i)
+    expect(g.lines.join('\n')).not.toContain('--plugin-source <clone>')
+  })
+
+  it('names one --plugin-source per published plugin, with its repository', () => {
+    const g = pluginsStepGuide({
+      plugins: [
+        { id: 'example-feature', origin: 'kit', source: null },
+        { id: 'wiki', origin: 'external', source: { repo: 'github.com/acme/wiki' } },
+        { id: 'crm', origin: 'external', source: { repo: 'github.com/acme/crm' } },
+      ],
+    })
+    expect(g.args).toEqual([
+      '--plugin-source',
+      '<clone of github.com/acme/wiki>',
+      '--plugin-source',
+      '<clone of github.com/acme/crm>',
+    ])
+    expect(g.lines.join('\n')).toContain('wiki, crm')
+  })
+
+  it('keeps the general advice when the inventory cannot be read', () => {
+    const g = pluginsStepGuide(undefined)
+    expect(g.args).toEqual(['--plugin-source', '<clone>'])
   })
 })
 

@@ -111,6 +111,24 @@ describe('a held file resolved by hand against a later release', () => {
     expect(md).toContain('Its reason was written at 1.0.1')
   })
 
+  it('a reason in a record with no reasonAt (an older upgrader wrote it) is said to predate the upgrade, not dated', () => {
+    const { kit, copy } = heldAt101()
+    resolveBy101(kit, copy)
+    // The record 1.2.0's upgrader carried: a reason and no reasonAt.
+    const written = lock(copy)
+    written.held[ALPHA] = { base: '1.0.0', reason: 'alpha5 stays 50' }
+    copy.write('.rocketflare.lock.json', `${JSON.stringify(written, null, 2)}\n`)
+    copy.commit('a record from before reasonAt')
+    kit.release('1.0.2', { [ALPHA]: kit.read(ALPHA).replace('alpha18 = 18', 'alpha18 = 180') })
+    const next = upgrade(copy, ['--to', '1.0.2', '--apply'])
+    expect(next.exitCode, next.out).toBe(0)
+    const md = readFileSync(next.report?.md ?? '', 'utf8')
+    expect(md).toContain('Its reason was written before 1.0.2 (the record has no reasonAt)')
+    expect(md).not.toContain('Its reason was written at')
+    // Nothing invents the release it was written at.
+    expect(lock(copy).held[ALPHA]).toEqual({ base: '1.0.0', reason: 'alpha5 stays 50' })
+  })
+
   it('--resolved on a file that is now the release exactly drops the record', () => {
     const { kit, copy } = heldAt101()
     copy.write(ALPHA, kit.read(ALPHA))
