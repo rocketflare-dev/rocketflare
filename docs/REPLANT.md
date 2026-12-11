@@ -9,13 +9,13 @@ this guide before cloning anything.
 
 ## What it is, and what it never touches
 
-- **Its own branch, in its own worktree.** `plant` makes the branch `replant/1.0.0` from the app's
+- **Its own branch, in its own worktree.** `plant` makes the branch `replant/<release>` (`replant/1.2.1`) from the app's
   `main` in a new worktree beside the app (`<app>-replant`). Everything happens there, one commit
   per step, each with a `Replant-*` trailer, so a stopped replant resumes from the branch alone.
 - **Never touched:** the app's checkout, its branches, its untracked files, and every database
   but the worktree's own local or test one. Nothing is pushed. The undo is printed at every step
   (remove the worktree and the branch).
-- **Run from a checkout of the kit at 1.0.0** (the workbench), with `node scripts/replant.mjs`
+- **Run from a checkout of the kit at the release the app replants onto** (the workbench), with `node scripts/replant.mjs`
   and Claude Code's `/rf-replant`, which drives the steps and the item loop. The workbench is only
   read and run from; the app's work happens in the worktree.
 
@@ -97,7 +97,7 @@ the rollback brought back a working 0.51.4.
    conformance suite for a scaffold route), and keeps the units' `public-functions.json`
    current. A kit edit the app recorded in `localEdits` is one item, with the recorded reason.
 7. **Finish** (`finish <worktree> --apply`): install, `pnpm kit:verify`, `pnpm gate` on the
-   worktree's test database, the report (`docs/app/replant-1.0.0.md`) committed. Then the person:
+   worktree's test database, the report (`docs/app/replant-<release>.md`) committed. Then the person:
    the review, the database rehearsal, a staging deploy, the owner's sign-off, the hand-over.
 
 ### The kit's 1.0.0 cut again before the hand-over
@@ -179,8 +179,8 @@ compared and an edit the app made to them is missed.
   supported: the carries are written against 0.51's layout.
 - **Its provenance file whole** (the kit version and commit it was made from), and the kit
   repository reachable at that commit.
-- An app's own upgrader prints the exact commands when asked for 1.0.0
-  (`pnpm kit:upgrade --to 1.0.0`), with this app's paths filled in.
+- An app's own upgrader prints the exact commands when asked for any 1.x release
+  (`pnpm kit:upgrade --to 1.2.1`), with this app's paths filled in.
 
 ## Not verified yet
 
