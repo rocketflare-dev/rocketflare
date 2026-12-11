@@ -50,7 +50,7 @@ const posix = path.posix
 const KIT_ROOT = path.resolve(import.meta.dirname, '../..')
 
 /** Bumped when the maps' shape or rules change: a cached map of another format is rebuilt. */
-export const MAPS_FORMAT = 4
+export const MAPS_FORMAT = 5
 
 /**
  * The name the library exports for an `external` export known here as `name`: its `imported`
@@ -305,6 +305,19 @@ export function createTargetSpecs({ packages, aliases }) {
 }
 
 /**
+ * An entry of the test kit: its package, or the app's `@testkit/` alias for it. Production code
+ * never imports one (the Worker build does not resolve the alias, and a fixture must not ship).
+ * @param {{ spec: string, package?: string }} e
+ */
+export function isTestKitEntry(e) {
+  return (
+    e.package === 'kit-testkit' ||
+    e.spec.startsWith('@testkit/') ||
+    e.spec.startsWith('@rocketflare/kit-testkit')
+  )
+}
+
+/**
  * Which public entry a name is imported from, when several export it: the entry the copy named
  * (`direct`), then one the app's plugin seam re-exports (`appFacing`), then the declaring file's
  * own entry, then the shortest specifier. The test kit's entries come after every other: a name
@@ -317,9 +330,8 @@ export function createTargetSpecs({ packages, aliases }) {
  * @returns {{ chosen: { spec: string, package?: string, file?: string }, others: string[] }}
  */
 export function chooseEntry(list, { direct = null, declFile, appFacing = new Set() } = {}) {
-  const testKit = e => e.package === 'kit-testkit' || e.spec.startsWith('@testkit/')
   const order = e =>
-    (testKit(e) && e.spec !== direct ? 10 : 0) +
+    (isTestKitEntry(e) && e.spec !== direct ? 10 : 0) +
     (e.spec === direct
       ? 0
       : appFacing.has(e.spec)
@@ -606,6 +618,18 @@ export function buildMaps({ kitDir = KIT_ROOT, pin, target, layout }) {
         const list =
           at.tier === 'public' ? [{ spec: at.spec, tier: 'public', file: home }, ...pub] : pub
         const { chosen, others } = choose(list, at.tier === 'public' ? at.spec : null, decl.file)
+        // Only the test kit re-exports it: a test may import it there, production code may not.
+        const testKitOnly = list.every(isTestKitEntry)
+          ? {
+              testKitOnly: {
+                file: decl.file,
+                internal:
+                  (at.tier === 'kit-internal' ? at.spec : null) ??
+                  declared.find(e => e.tier === 'kit-internal')?.spec ??
+                  null,
+              },
+            }
+          : {}
         const base = {
           to: 'entry',
           spec: chosen.spec,
@@ -615,6 +639,7 @@ export function buildMaps({ kitDir = KIT_ROOT, pin, target, layout }) {
           ...(others.filter(o => o !== chosen.spec).length > 0
             ? { others: [...new Set(others.filter(o => o !== chosen.spec))] }
             : {}),
+          ...testKitOnly,
         }
         return named(chosen.spec, name, base)
       }
@@ -693,7 +718,9 @@ export function buildMaps({ kitDir = KIT_ROOT, pin, target, layout }) {
         }
       }
       if (close.length === 1) {
-        const { chosen, others } = choose(publicOf(close[0]), null, close[0].split('#')[0])
+        const pubs = publicOf(close[0])
+        const { chosen, others } = choose(pubs, null, close[0].split('#')[0])
+        const internal = (byDeclaration.get(close[0]) ?? []).find(e => e.tier === 'kit-internal')
         return named(chosen.spec, exp.name, {
           to: 'entry',
           spec: chosen.spec,
@@ -701,6 +728,14 @@ export function buildMaps({ kitDir = KIT_ROOT, pin, target, layout }) {
           tier: 'public',
           via: 'name',
           ...(others.length > 0 ? { others } : {}),
+          ...(pubs.every(isTestKitEntry)
+            ? {
+                testKitOnly: {
+                  file: close[0].split('#')[0],
+                  internal: internal?.spec ?? null,
+                },
+              }
+            : {}),
         })
       }
       const candidates = (close.length > 1 ? close : decls)

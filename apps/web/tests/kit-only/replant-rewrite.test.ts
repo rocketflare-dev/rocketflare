@@ -42,6 +42,7 @@ import {
 } from '../../../../scripts/replant/rewrite.mjs'
 import {
   declarationSignature,
+  isProductionFile,
   renameBinding,
   reversalFor,
   reverseNames,
@@ -96,6 +97,8 @@ const PIN_TREE: Tree = {
   'apps/web/tests/kit/integration.ts': 'export function setupTestDatabase() {}\n',
   'apps/web/src/ui/App.tsx': 'export const App = () => null\n',
   'scripts/release-check.mjs': 'export function gatedDecision() {}\n',
+  // A kit class 1.x keeps kit-internal, which only the test kit re-exports publicly.
+  [`${S}/ai-errors.ts`]: 'export class AiError extends Error {}\n',
 }
 
 const pkg = (name: string, exports: Record<string, string>) =>
@@ -149,10 +152,12 @@ const TARGET_TREE: Tree = {
   'packages/kit-core/src/jobs/queue.ts': 'export const queue = {}\n',
   'packages/kit-core/src/tracing.ts': "export const TENANT_ATTRIBUTE = 'rocketflare.tenant_id'\n",
   'packages/kit-ai/package.json': pkg('kit-ai', {
+    './models/internal/errors': './src/models/internal/errors.ts',
     './split-b': './src/split-b.ts',
     './prompts/registry': './src/prompts/registry.ts',
   }),
   'packages/kit-ai/src/split-b.ts': 'export const beta = 2\n',
+  'packages/kit-ai/src/models/internal/errors.ts': 'export class AiError extends Error {}\n',
   'packages/kit-ai/src/prompts/registry.ts': 'export const PROMPTS = {}\n',
   'packages/kit-sdk/package.json': pkg('kit-sdk', {
     './schema-symbols': './src/schema-symbols.ts',
@@ -163,7 +168,7 @@ const TARGET_TREE: Tree = {
     './fixtures/ai': './src/fixtures/ai.ts',
   }),
   'packages/kit-testkit/src/fixtures/ai.ts':
-    'export class FakeChatClient {\n  constructor(readonly script: string[]) {}\n}\n',
+    "export class FakeChatClient {\n  constructor(readonly script: string[]) {}\n}\nexport { AiError } from '@rocketflare/kit-ai/models/internal/errors'\n",
   'packages/kit-testkit/src/integration.ts': 'export function setupTestDatabase() {}\n',
   'apps/web/src/plugins/api/index.ts': 'export const requestCtx = () => null\n',
   'apps/web/src/db/schema/kit.ts': "export * from '@rocketflare/kit-sdk/schema-symbols'\n",
@@ -194,6 +199,7 @@ const LAYOUT: Record<string, string | string[]> = {
   [`${S}/format.ts`]: 'packages/kit-core/src/format.ts',
   [`${S}/tokens.ts`]: 'packages/kit-core/src/tokens.ts',
   [`${S}/agui.ts`]: 'packages/kit-contracts/src/ai/agui.ts',
+  [`${S}/ai-errors.ts`]: 'packages/kit-ai/src/models/internal/errors.ts',
   'packages/shared/src/pagination.ts': 'packages/shared/src/pagination.ts',
   'apps/web/tests/kit/integration.ts': 'packages/kit-testkit/src/integration.ts',
   'scripts/release-check.mjs': 'packages/kit-tools/bin/release-check.mjs',
@@ -326,6 +332,11 @@ function copyTree(pin: string): Tree {
   tree['apps/web/src/plugins/api/index.ts'] += "export { mint } from '../../api/services/tokens'\n"
   tree[`${S}/relay.ts`] =
     "import { mint } from '@/plugins/api'\n\nexport const relay = () => mint(2, 'cli')\n"
+  // Production code and a test, each importing a kit class whose only public home is the test kit.
+  tree[`${S}/model-retry.ts`] =
+    "import { AiError } from './ai-errors'\n\nexport const transient = (e: unknown) => e instanceof AiError\n"
+  tree['apps/web/tests/api/model-retry.test.ts'] =
+    "import { AiError } from '@/api/services/ai-errors'\n\nexport const fails = () => new AiError()\n"
   tree['apps/web/src/ledger/index.ts'] = "export { ledgerRoutes } from './server/routes'\n"
   tree['apps/web/src/ledger/server/routes.ts'] = LEDGER_ROUTES
   tree['.ivy.json'] = `${JSON.stringify({
@@ -631,6 +642,43 @@ describe('a name the app shares with a 1.x export', () => {
   })
 })
 
+describe('a name only the test kit exports publicly', () => {
+  const retry = 'apps/web/src/ivy/api/services/model-retry.ts'
+  it('never points production code at the test kit: an item naming its kit-internal home', () => {
+    expect(read(retry)).not.toContain('testkit')
+    expect(applied.items.filter(i => i.file === retry)).toEqual([
+      expect.objectContaining({
+        kind: 'internal',
+        names: ['AiError'],
+        candidates: ['@rocketflare/kit-ai/models/internal/errors#AiError'],
+        detail: expect.stringContaining(
+          'no public home in 1.x for production code: check whether the 1.x idiom makes the use obsolete'
+        ),
+      }),
+    ])
+  })
+
+  it('still points a test at the test kit', () => {
+    expect(read('apps/web/tests/api/model-retry.test.ts')).toMatch(
+      /import \{ AiError \} from '@(?:testkit|rocketflare\/kit-testkit)\/fixtures\/ai'/
+    )
+    expect(applied.items.filter(i => i.file === 'apps/web/tests/api/model-retry.test.ts')).toEqual(
+      []
+    )
+  })
+
+  it('knows which files ship', () => {
+    expect(isProductionFile('apps/web/src/api/services/agents/examples/social-planner.ts')).toBe(
+      true
+    )
+    expect(isProductionFile('packages/plugin-wine/src/server/routes.ts')).toBe(true)
+    expect(isProductionFile('apps/web/tests/api/x.test.ts')).toBe(false)
+    expect(isProductionFile('apps/web/src/plugins/wine/tests/api/x.test.ts')).toBe(false)
+    expect(isProductionFile('apps/evals/suites/chat.eval.ts')).toBe(false)
+    expect(isProductionFile('packages/kit-testkit/src/fixtures/ai.ts')).toBe(false)
+  })
+})
+
 describe('the items', () => {
   it('lists exactly what cannot be rewritten, each with its kind, place and candidates', () => {
     expect(applied.items.map(({ id, ...rest }) => rest)).toEqual([
@@ -665,6 +713,16 @@ describe('the items', () => {
         moveTo: 'apps/web/src/ivy/api/services/prompts.ts',
         detail:
           "`IVY_PROMPT` is the copy's own, added to apps/web/src/api/services/prompts.ts: move it to apps/web/src/ivy/api/services/prompts.ts",
+      },
+      {
+        kind: 'internal',
+        file: 'apps/web/src/ivy/api/services/model-retry.ts',
+        line: 1,
+        specifier: './ai-errors',
+        names: ['AiError'],
+        detail:
+          '`AiError` has no public home in 1.x for production code: check whether the 1.x idiom makes the use obsolete. Only the test kit exports it (@rocketflare/kit-testkit/fixtures/ai); it is kit-internal in @rocketflare/kit-ai/models/internal/errors (packages/kit-ai/src/models/internal/errors.ts)',
+        candidates: ['@rocketflare/kit-ai/models/internal/errors#AiError'],
       },
       {
         kind: 'internal',
