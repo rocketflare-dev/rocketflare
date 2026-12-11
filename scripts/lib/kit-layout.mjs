@@ -432,6 +432,12 @@ export const LAYOUT = Object.freeze({
       home: 'Home is a page every package adds a section to; this is the summary that gathers them, where a reader looks for "home"',
     },
     added: {
+      'http/lazy-router.ts':
+        'a mount whose router is a loader, loaded on its first request and dispatched in the same context, public: the app mounts with it (worker-startup plan §2.4)',
+      'http/load-once.ts':
+        'one load per isolate for a slot given as a loader, retried after a failure, private: the lazy router, public sites and lazy handlers share it',
+      'units/lazy-handler.ts':
+        "a unit's handler whose module loads on its first call, public: a plugin's or domain's behaviour slots take it (worker-startup plan §2.4)",
       'features/internal/flags.ts':
         'the one definition of `hasFeature`, kit-internal: kit-sdk re-exports it, where it had its own copy',
       'db/supplements.ts':
@@ -729,7 +735,7 @@ export const LAYOUT = Object.freeze({
   'kit-mcp': {
     purpose: 'The MCP server and the OAuth 2.1 authorisation server it needs.',
     folders: {
-      '': 'flat: the standard files, the two routers, the server and its OAuth authorisation server (one capability, 15 modules)',
+      '': 'flat: the standard files, the two routers, the server and its OAuth authorisation server (one capability, 16 modules)',
     },
     rules: [
       [`${S}/mcp/kit-unit.ts`, 'unit.ts'],
@@ -744,6 +750,10 @@ export const LAYOUT = Object.freeze({
     ],
     large: {},
     single: {},
+    added: {
+      'limits.ts':
+        "new in 1.x: the server's limits, apart from `server.ts` so a module reached at Worker startup reads them without the MCP SDK",
+    },
   },
 
   'kit-platform-cloudflare': {
@@ -1010,7 +1020,8 @@ export const LAYOUT = Object.freeze({
         'a new checkout: the bootstrap’s steps, its prerequisites, the rename, the local dev port, the Workers AI switch and the Vite plugin options the Worker runs under',
       design:
         'the UI and brand tools: the design lint, contrast, the design documents and their renderer, a brand being tried, the page identity, the UI build report',
-      deploy: 'the deploy bundle the deploy workflow packs, attaches and fetches',
+      deploy:
+        'the deploy bundle the deploy workflow packs, attaches and fetches, and the Worker startup budget: the build report, the check, `pnpm startup` and the deploy’s reading of the startup figure',
       database:
         'migrations, the database roles, SQL helpers, the migration check, and the `with:` rule a package’s queries keep',
       provision:
@@ -1160,9 +1171,7 @@ export const LAYOUT = Object.freeze({
       upgrade:
         'one family over one record: verify and upgrade both read the release manifest and the lock, and the upgrader runs from a fetched release by relative imports alone, so a split would make every module import across it',
     },
-    single: {
-      deploy: 'the deploy bundle’s library; its two commands, `bundle` and `deployer`, are bins',
-    },
+    single: {},
     added: {
       'dev/job-payloads.ts':
         'the ids-only rule over every job payload schema (#389): the app gate test and `plugin check` read it',
@@ -1243,6 +1252,21 @@ export const LAYOUT = Object.freeze({
       'plugins/convert/assembly.mjs':
         '`plugin convert` writes the assembly files (`server.ts` with `withRoutes`, `ui.ts` with `withPages`) from the tree plugin’s mounts',
       'plugins/convert/assembly.d.mts': 'with its module',
+      'deploy/worker-build-report.mjs':
+        'the Worker build’s report, a Vite plugin the app’s `vite.config.ts` runs with its startup budget; public: the app’s vite config imports it',
+      'deploy/worker-build-report.d.mts': 'with its module',
+      'deploy/code-bytes.mjs':
+        'what the Worker startup budget counts: a module’s bytes that are string and template literals, found with oxc',
+      'deploy/code-bytes.d.mts': 'with its module',
+      'deploy/worker-bundle.mjs':
+        'the Worker startup budget’s rules over `dist/api` and its report: the startup graph, code bytes by unit, the never-at-startup list',
+      'deploy/worker-bundle.d.mts': 'with its module',
+      'deploy/startup-probe.mjs':
+        '`pnpm startup`: the local profiles of the deployed artefact and the uploads to a throwaway Worker',
+      'deploy/startup-probe.d.mts': 'with its module',
+      'deploy/deploy-startup.mjs':
+        'the deploy reads the startup figure: `wrangler-deploy.mjs` hands it wrangler’s output; the history per Worker, the warning on the maximum of recent uploads, the 10021 note',
+      'deploy/deploy-startup.d.mts': 'with its module',
     },
   },
 

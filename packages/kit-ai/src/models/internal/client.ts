@@ -18,9 +18,11 @@
  * Per-tenant request defaults (`service_tier`, `thinking`) are injected HERE, where the client is
  * built, so no call site can forget them; `reconcileThinking` keeps a thinking budget legal against
  * the request it lands in. `fetch` is injectable so tests drive the adapters without a network.
+ * `@anthropic-ai/sdk` is loaded on a client's first Anthropic call (`loadAnthropic`), never at Worker
+ * startup (CONCEPTS §10, "Worker startup"); only its types are imported here.
  */
 
-import Anthropic from '@anthropic-ai/sdk'
+import type Anthropic from '@anthropic-ai/sdk'
 import type { TokenUsage } from '@rocketflare/kit-contracts/ai/chat'
 import {
   ADAPTIVE_THINKING_MIN_MAX_TOKENS,
@@ -188,6 +190,23 @@ export function createEmbeddingsClient(opts: EmbeddingsClientOptions): Embedding
 }
 
 // ---- Anthropic -----------------------------------------------------------------------------------
+
+type AnthropicModule = typeof import('@anthropic-ai/sdk')
+
+let anthropicModule: Promise<AnthropicModule> | undefined
+
+/**
+ * The SDK, imported on the first Anthropic call in this isolate and kept: it is the largest library
+ * the kit has, and a Worker that never calls Anthropic never compiles it. A failed import is
+ * forgotten, so the next call tries again.
+ */
+function loadAnthropic(): Promise<AnthropicModule> {
+  anthropicModule ??= import('@anthropic-ai/sdk').catch((err: unknown) => {
+    anthropicModule = undefined
+    throw err
+  })
+  return anthropicModule
+}
 
 function toAnthropicContent(
   content: string | ContentBlock[],
@@ -389,12 +408,26 @@ function createAnthropicChatClient(opts: ChatClientOptions): ChatClient {
       'A base URL is required for an Anthropic-compatible provider'
     )
   }
-  const sdk = new Anthropic({
-    apiKey: opts.apiKey,
-    baseURL: opts.baseUrl || undefined,
-    fetch: opts.fetch,
-    maxRetries: 2,
-  })
+  // Built on the first call (the SDK loads then); the class's `APIError` is kept with it for `recover`.
+  let built: Promise<{ sdk: Anthropic; APIError: typeof Anthropic.APIError }> | undefined
+  const client = () => {
+    built ??= loadAnthropic().then(
+      ({ default: Sdk }) => ({
+        sdk: new Sdk({
+          apiKey: opts.apiKey,
+          baseURL: opts.baseUrl || undefined,
+          fetch: opts.fetch,
+          maxRetries: 2,
+        }),
+        APIError: Sdk.APIError,
+      }),
+      (err: unknown) => {
+        built = undefined
+        throw err
+      }
+    )
+    return built
+  }
 
   // Each refusal the traits could misjudge is recovered ONCE and remembered for the rest of this
   // client (one resolve, i.e. one turn or run step), so only its first call pays for finding out:
@@ -409,8 +442,12 @@ function createAnthropicChatClient(opts: ChatClientOptions): ChatClient {
   const bodyFor = (params: ChatParams): Anthropic.MessageCreateParams =>
     anthropicBody(provider, params, opts.defaults, quirks)
   /** The recovery a 400 calls for, applied; null when there is none left to try. */
-  const recover = (err: unknown, params: ChatParams): ChatParams | null => {
-    if (!(err instanceof Anthropic.APIError) || err.status !== 400) return null
+  const recover = (
+    err: unknown,
+    params: ChatParams,
+    APIError: typeof Anthropic.APIError | undefined
+  ): ChatParams | null => {
+    if (!APIError || !(err instanceof APIError) || err.status !== 400) return null
     const message = err.message
     if (hasReasoning(params) && /signature|cannot be modified|redacted_thinking/i.test(message)) {
       return withoutReasoning(params)
@@ -435,7 +472,7 @@ function createAnthropicChatClient(opts: ChatClientOptions): ChatClient {
   }
 
   /** One streamed request, raw SDK errors and all — `stream` decides whether to retry. */
-  async function* streamOnce(params: ChatParams): AsyncIterable<ChatDelta> {
+  async function* streamOnce(params: ChatParams, sdk: Anthropic): AsyncIterable<ChatDelta> {
     const stream = sdk.messages.stream(bodyFor(params), { signal: params.signal })
     const pendingTools = new Map<number, { id: string; name: string; json: string }>()
     for await (const event of stream) {
@@ -473,15 +510,17 @@ function createAnthropicChatClient(opts: ChatClientOptions): ChatClient {
     provider,
     async complete(params) {
       let current = params
+      let loaded: Awaited<ReturnType<typeof client>> | undefined
       for (let attempt = 0; ; attempt++) {
         try {
-          const message = await sdk.messages.create(
+          loaded = await client()
+          const message = await loaded.sdk.messages.create(
             { ...bodyFor(current), stream: false },
             { signal: params.signal }
           )
           return fromAnthropicMessage(message, provider)
         } catch (err) {
-          const next = attempt < MAX_RECOVERIES ? recover(err, current) : null
+          const next = attempt < MAX_RECOVERIES ? recover(err, current, loaded?.APIError) : null
           if (!next) throw normalizeAiError(err, provider)
           current = next
         }
@@ -489,17 +528,20 @@ function createAnthropicChatClient(opts: ChatClientOptions): ChatClient {
     },
     async *stream(params) {
       let current = params
+      let loaded: Awaited<ReturnType<typeof client>> | undefined
       for (let attempt = 0; ; attempt++) {
         let yielded = false
         try {
-          for await (const delta of streamOnce(current)) {
+          loaded = await client()
+          for await (const delta of streamOnce(current, loaded.sdk)) {
             yielded = true
             yield delta
           }
           return
         } catch (err) {
           // A refusal arrives before the first event, so a retry can never duplicate output.
-          const next = !yielded && attempt < MAX_RECOVERIES ? recover(err, current) : null
+          const next =
+            !yielded && attempt < MAX_RECOVERIES ? recover(err, current, loaded?.APIError) : null
           if (!next) throw normalizeAiError(err, provider)
           current = next
         }
@@ -509,6 +551,7 @@ function createAnthropicChatClient(opts: ChatClientOptions): ChatClient {
     async countTokens(params) {
       try {
         const body = anthropicBody(provider, { ...params, maxTokens: 1 }, undefined)
+        const { sdk } = await client()
         const { input_tokens } = await sdk.messages.countTokens({
           model: body.model,
           messages: body.messages,

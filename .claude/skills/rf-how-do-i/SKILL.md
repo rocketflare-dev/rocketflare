@@ -222,6 +222,8 @@ Contract first, because the route validates with it and the UI and CLI parse the
 type invented in a route is the one thing that reliably rots. Schema second, because the route needs
 the table. Route third: thin, `withAuthAndDb` → `guardPermission` → tenant-filtered query. Then the
 hook, then the page. Each layer runs green before the next: `pnpm typecheck`, then the layer's test.
+Server code that needs a heavy library loads it on the path that uses it, never at module scope
+(the startup trap in step 3).
 
 For each layer, name **the file in this repo to copy**. Do not invent a shape when one exists —
 find the closest existing feature and say so. `git ls-files apps/web/src/api/routes` and the sibling
@@ -247,6 +249,11 @@ ones their slice touches, and say what enforces each, so the rule is a test and 
   start with its id; code two domains share goes in the owning domain's `public.ts` (or a third
   domain), pure code may sit in `packages/shared/src/` — never an `apps/web/src/` folder of its
   own, which the boundary check refuses (`docs/CONCEPTS.md` §20, "Code two domains share").
+- **Nothing heavy at module scope of server code.** A library (PDF, XML signing, rendering) or
+  computed data a route, job or agent module holds at the top runs in every isolate before any
+  request, against Cloudflare's 1 s startup limit (a deploy fails 10021, often only sometimes).
+  The moves: `import()` inside the handler, a mount given as a loader; `pnpm build`'s Worker
+  startup report and `pnpm startup` show the cost — `.claude/rules/kit/worker-startup.md`.
 - **Routes enqueue, never run.** Long work is `JOBS_QUEUE` or a Workflow; side effects go through
   `defer`. A new job type is a variant in `packages/shared/src/jobs.ts` plus a handler — and the
   `type` string is the version seam, so a breaking payload is a new type, never an edited schema.

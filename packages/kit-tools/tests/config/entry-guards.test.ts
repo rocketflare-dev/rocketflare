@@ -53,6 +53,7 @@ describe('each command started through a symlinked path does its work', () => {
     ['packages/kit-tools/bin/deployer.mjs', [], 2, /usage: .*deployer\.mjs/],
     ['packages/kit-tools/bin/release-check.mjs', [], 2, /usage: .*release-check\.mjs/],
     ['packages/kit-tools/bin/design-lint.mjs', ['--help'], 0, /usage: pnpm design:lint/],
+    ['packages/kit-tools/bin/startup.mjs', ['--help'], 0, /usage: pnpm startup/],
     ['packages/kit-tools/src/provision/patch-toml.ts', [], 2, /usage: .*patch-toml\.ts/],
   ] as const)('%s', (rel, args, status, said) => {
     const r = runLinked(rel, [...args])
@@ -63,5 +64,10 @@ describe('each command started through a symlinked path does its work', () => {
   it('packages/kit-tools/bin/check-ui-bundle.mjs reports on the bundle, built or not', () => {
     const r = runLinked('packages/kit-tools/bin/check-ui-bundle.mjs', [])
     expect(r.output).toMatch(/ui bundle/)
+  })
+
+  it('packages/kit-tools/bin/check-worker-bundle.mjs reports on the Worker, built or not', () => {
+    const r = runLinked('packages/kit-tools/bin/check-worker-bundle.mjs', [])
+    expect(r.output).toMatch(/worker bundle/)
   })
 })

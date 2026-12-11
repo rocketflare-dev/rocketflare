@@ -23,14 +23,10 @@ import type { PinoLogger } from 'hono-pino'
 import type { McpConfig } from './config'
 import type { McpCaller } from './internal/caller'
 import type { McpDatabase } from './internal/database'
+import { MCP_RESULT_MAX_CHARS, MCP_TOOL_LIST_TTL_MS } from './limits'
 import { mcpToolCalls } from './schema'
 
-/** One answer's ceiling. A client's model pays for every character, and pages a document itself. */
-export const MCP_RESULT_MAX_CHARS = 60_000
-/** One `get_document` window over MCP: more than chat's, far less than an agent run's. */
-export const MCP_GET_DOCUMENT_MAX_CHARS = 20_000
-/** How long a client may cache the tool list (it changes when an admin changes the settings). */
-export const MCP_TOOL_LIST_TTL_MS = 60_000
+export { MCP_GET_DOCUMENT_MAX_CHARS, MCP_RESULT_MAX_CHARS, MCP_TOOL_LIST_TTL_MS } from './limits'
 
 export interface McpServerContext {
   caller: McpCaller

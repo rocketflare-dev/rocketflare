@@ -32,14 +32,15 @@ import { releaseLeadsOnLeave } from './server/leave-approved'
 import { qualifyLeadAgent, qualifyLeadPrompt } from './server/qualify-agent'
 import { exampleSalesRouter } from './server/routes'
 import { seed, seedDemo } from './server/seed'
-import { exampleSalesTools } from './server/tools'
 
 export const exampleSales = defineDomain({
   id: EXAMPLE_SALES_ID,
   shared: exampleSalesShared,
   dependsOn: ['example-hr'],
   mounts: [['/api/example-sales', exampleSalesRouter, requireFeature(EXAMPLE_SALES_FLAG)]],
-  tools: ctx => exampleSalesTools(toolCtx(ctx)),
+  // A slot that is a function of its context loads its module inside: the tool's definition and
+  // schema load with the first run, chat or MCP call that lists tools, not at Worker startup.
+  tools: async ctx => (await import('./server/tools')).exampleSalesTools(toolCtx(ctx)),
   agents: {
     [EXAMPLE_QUALIFY_LEAD_AGENT]: qualifyLeadAgent,
     [EXAMPLE_LEAD_FOLLOW_UP_AGENT]: leadFollowUpAgent,

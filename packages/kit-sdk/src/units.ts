@@ -1,5 +1,6 @@
 /**
- * `ctx.units` as a unit reads it: the cross-unit registries (`ServerPlugin.extensions`).
+ * `ctx.units` as a unit reads it: the cross-unit registries (`ServerPlugin.extensions`); and
+ * `lazyHandler`, a unit's handler loaded on its first call.
  *
  * One unit offers a registry other units fill: the analytics plugin reads `extensions(ctx,
  * 'cubes')` and gets the cubes every other installed unit declared. The kit stays ignorant of what
@@ -14,6 +15,16 @@
  */
 
 import type { PluginContext } from './types'
+
+/**
+ * A slot's handler whose module loads on its first call, so its body leaves the Worker's startup
+ * graph: `jobHandlers: { [SYNC_JOB]: lazyHandler(() => import('./jobs/sync'), 'handleSync') }`.
+ * The slot's keys and metadata stay eager; the function keeps its export's name and type.
+ */
+export {
+  type AsyncExportName,
+  lazyHandler,
+} from '@rocketflare/kit-core/units/lazy-handler'
 
 /** A unit as these functions read it: its id and, on a plugin or a domain, its contributions. */
 interface ContributingUnit {

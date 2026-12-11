@@ -3006,6 +3006,105 @@ Cloudflare evaluates the bundle's top level when it is uploaded and refuses a ra
 timer or I/O there (error 10021); nothing local does, so `tests/config/global-scope.test.ts`
 loads the Worker with them made to throw.
 
+**Worker startup.** Each isolate compiles and runs what `worker.js` imports statically before
+its first request; Cloudflare times that on upload and refuses a deploy over its limit (1 s of
+CPU; error 10021). One upload's "Worker Startup Time" is one noisy sample: the same code reads
+2–4× apart from one upload to the next, so the margin is read off the maximum, never one figure.
+
+- *The budget, in the build.* `pnpm build` runs `packages/kit-tools/bin/check-worker-bundle.mjs`
+  after the UI bundle check, on `dist/api` (the artefact that deploys) and the report
+  `workerBuildReport()` writes beside it (`dist/worker-build.json`: each chunk's hash, its modules,
+  the module graph, the budget). The startup graph is the chunks `worker.js` reaches by static
+  imports and `export … from`, read from the files with oxc; a chunk only `import()` reaches is
+  not in it. Its size is counted in **code bytes**: a module's rendered bytes less its string and
+  template literals (a 2 MB HTML literal cost the kit about 3 ms; the same order of code costs
+  8–16 ms per MB), per unit: the kit (its packages and the libraries they reach), the app (its
+  domains, `packages/shared`, the rest of `apps/web/src`), and each plugin (`packages/plugin-<id>`,
+  `src/plugins/<id>/`, and a library only that plugin reaches). A plugin `.rocketflare.json`
+  records `appOwned: true` is the app's (`workerBuildReport()` carries the ids in the report as
+  `appOwnedPlugins`), listed as `plugin <id>` among the app's units.
+- *The rules.* A library on the never-at-startup list (`NEVER_AT_STARTUP`: `react-dom/server`,
+  `pdf-lib`, `@xmldom/xmldom`, `xml-crypto`, `xpath`, `drizzle-cube/mcp-app-html`, plus the app's
+  `neverAtStartup`) in the startup graph is named with the chain of static imports from the entry
+  and the fix; it is printed under `banMode: 'report'` (the default while published plugins still
+  load one there) and fails the build under `'fail'`. The code bytes are printed by owner with
+  the largest units, as information: no byte figure is a limit. What Cloudflare limits is the
+  whole Worker's startup, whoever owns the code, so that limit is watched directly, by the
+  deploy's warning on "Worker Startup Time" and by `pnpm startup --cloud`. A missing report, or one whose chunk
+  hashes are not the files on disk, fails: it never passes. The bare kit 1.1.0: 4.68 MB of code
+  at startup (5.12 MB with literals), 4.47 MB of it the kit's and 0.17 MB the app's (3.08 MB since
+  the kit loads its heavy libraries on first use, below); the check takes
+  about 0.1 s, and counting literals adds about 0.25 s to the build.
+- *Routes loaded on first use.* A mount's router may be a loader, `() => import('./api/routes').then(m
+  => m.router)`, in `mounts`, `publicMounts` and `publicSites.router`: the bundler puts the routes
+  in a chunk only `import()` reaches, so they and what only they import leave the startup graph.
+  `mountRouter(app, prefix, router | loader)` (`@rocketflare/kit-core/http/lazy-router`) mounts
+  either: a loader is loaded once per isolate on the first request under the prefix (concurrent
+  first requests share one load; a failed load answers the kit's 500 and is tried again on the
+  next request), after the mount's auth, unit and gate middleware, and dispatched in the same Hono
+  context through a private app's match and a copy of Hono's `compose`, so params, errors, 404s,
+  HEAD and SSE answer as under `app.route` (`packages/kit-core/tests/config/lazy-router.test.ts`
+  compares the two). It uses Hono internals (the `HonoRequest` constructor, an own `req` on the
+  context), so Hono is pinned exactly. A public mount's rate limit and body cap run before its
+  loader; a public site loads its router on the first request the cache does not answer.
+- *Behaviour loaded on first use.* A unit's handler may load its module on its first call:
+  `lazyHandler(() => import('./jobs/sync'), 'handleSync')` (`@rocketflare/kit-sdk/units`, from
+  kit-core's `units/lazy-handler`) is a function with the export's type and name that loads the
+  module once per isolate (concurrent first calls share the load, a failed load or a module
+  without that function is tried again on the next call) and passes `this`, the arguments, the
+  result and the error through unchanged. It goes wherever a slot takes an async function: a
+  `jobHandlers` value, an agent's `run`, an event or email handler's `handle`, a task's `run`,
+  a hook, `onJobDropped`. What the kit reads without calling it stays eager and unchanged: the
+  slot's keys (job types, agent keys), an agent's `meta` and `triggers`, an event handler's
+  `event` and `name`, an email handler's `localPart`, a task's `name` and cron. A slot that is a
+  function of its context (`tools(ctx)`, `agentTools`, `knowledgeSources`) may instead `await
+  import()` in its body. No slot type changed. The example-feature plugin's ping job and
+  `example-sales`'s tools are lazy (`tests/kit-only/lazy-behaviour-composition.test.ts` composes
+  the app and finds neither module loaded until its first call). A lazy handler moves only what
+  nothing else at startup imports: a service the unit's eager routes also reach stays.
+- *What the kit loads on first use.* The kit keeps its request-specific libraries off startup: the
+  Anthropic SDK loads on a client's first Anthropic call (kit-ai's `models/internal/client.ts`,
+  memoised per isolate, a failed import retried); the MCP SDK and `server.ts` on the first `/mcp`
+  call that passes the gate, Origin, method and caller checks (`mcp-router.ts`); the AG-UI encoder
+  and `@ag-ui/proto` on a stream's first event (`chat/internal/agui.ts`: the `Content-Type` is set
+  before that from `acceptsAguiProto`, the encoder's negotiation ported and held equal to it in
+  `agui-contract.test.ts`); the agent run body on the Workflow's first `run()` (the class itself is
+  exported at startup, as Cloudflare needs); the fact extractor with its first `knowledge.extract`
+  job. The kit-only `tests/kit-only/worker-startup-kit.test.ts` builds the bare kit with the four
+  libraries on the never-at-startup list under `banMode: 'fail'`. The bare kit after this: 3.08 MB
+  of code at startup (4.70 MB before), the kit's share 2.87 MB.
+- *`pnpm startup`* (build first) profiles `dist/api` locally with `wrangler check startup
+  --args=--config=dist/api/wrangler.json` (plain `wrangler check startup` profiles wrangler's own
+  bundle of `src/worker.ts`, not what deploys), five times by default: totals (active + idle:
+  under the legacy registry compile time shows as idle) and the sampled active time by unit and
+  library. A diagnosis: the local runner does not predict Cloudflare's figure, nor how the two
+  registries compare. *`pnpm startup --cloud [-n 8] [--registry new|legacy]`* is what Cloudflare
+  measures: `dist/api` uploaded N times to `<worker>-startup-probe` on the configured account
+  (code and compatibility settings only: no routes, bindings, workers.dev, preview URLs or source
+  maps), the median and the maximum printed, then the Worker deleted, on failure and Ctrl-C too.
+  Wrangler's output is never echoed; an error is printed with ids, tokens, e-mails and URLs
+  redacted. Neither is in the gate.
+- *The deploy reads the figure.* `pnpm run deploy[:staging]` (so `pnpm provision`) and both
+  `deploy.yml` jobs upload through `packages/kit-tools/bin/wrangler-deploy.mjs`: `wrangler deploy`
+  with the same arguments, its output passed through as it comes and its exit code kept, then one
+  line from `src/deploy/deploy-startup.mjs`. A successful upload's figure joins a history per
+  Worker name in `apps/web/.wrangler/startup-history.json` (gitignored, never in `dist/`; a time
+  and a figure per upload, the last 20); the line warns when the maximum of the last 5 is above
+  half the limit, naming `pnpm startup --cloud` and the rule. In CI (`CI` set) nothing persists:
+  the one figure is read, labelled one sample, and a warning is a `::warning` annotation. An
+  upload refused for 10021 gets a note that a retry may pass but the margin is the problem. It
+  never fails a deploy wrangler accepted and prints none of wrangler's text.
+- *The module registry.* The legacy registry compiles every uploaded module at startup; the new
+  one (`new_module_registry`, the default from `compatibility_date` 2026-11-17) compiles a module
+  when it is first imported. Measured on Cloudflare with today's startup graph, the new one was
+  slower (median 1.5–1.9×), so the tomls stay on a date that selects the legacy registry, with no
+  flag pinned. `tests/config/module-registry.test.ts` fails when a toml's date is 2026-11-17 or
+  later and sets neither flag: moving the date must not change the registry unseen. Move when
+  `pnpm startup --cloud --registry new` reads no worse than `--registry legacy`.
+- *Writing code that starts cheap* (nothing heavy at module scope, `import()` for a library one
+  route uses, static data in assets, a light module split from a heavy one):
+  `.claude/rules/kit/worker-startup.md`.
+
 **Known gaps:** no release helper beyond `kit:release`; no per-PR previews; no CLI publishing;
 provisioning HTTP calls have not been run end-to-end against live accounts; no automated
 Workers-plan check. The kit ships no deployer, only the client and the contract; the job waits for
@@ -3017,7 +3116,21 @@ upload carries its `digest` and `source` (`bundle` | `build`), but comparing pro
 with staging's is the deployer's job (it may refuse a `bundle` upload that differs), not the
 kit's; a staging dispatch from a branch packs nothing. A failed attach is a warning on a green run, not a
 red one (staging is live), and leaves that tag to build at promotion; unpromoted bundle drafts are
-pruned to the newest `BUNDLE_KEEP_DRAFTS` (5) after each attach.
+pruned to the newest `BUNDLE_KEEP_DRAFTS` (5) after each attach. Worker startup: the bans
+report and do not fail by default (`banMode: 'report'`); nothing fails the build on code bytes,
+so a Worker growing toward Cloudflare's limit is caught at deploy or by `pnpm startup --cloud`; a
+lazy handler (`lazyHandler`) is opt-in per handler, so a plugin's engine stays in the startup
+graph until it adopts one for each slot whose code is heavy, and an agent's `meta` (its schemas)
+stays at startup with its keys; data an outer middleware
+validated (`c.req.valid`) does not reach a router given as a loader (no kit middleware validates
+before a mount); the deployer path (`deployer.mjs`) does not read the figure, its upload is the
+deployer's; a deploy's history is per machine, and a CI run reads one sample;
+the code-byte figure guards growth, it does not predict milliseconds (±5 ms of noise is about
+0.5 MB of code, and the cost per byte varies about 2× between libraries); both database drivers
+(`@neondatabase/serverless`, `postgres`: about 0.3 MB) are at startup whichever is configured,
+because `openDatabase` is synchronous; the kit's zod schemas built at module scope are the largest
+measured share of the bare kit's active startup time; the MCP authorisation server
+(`authorization.ts`) and the sign-in libraries (`openid-client`, `jose`) load at startup.
 
 ## 11. CLI
 
@@ -3627,7 +3740,12 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
 
 - **Outbound**: the package's `exports` (`./server`, `./ui`, `./contracts`, `./schema`,
   `./public`), wired by the barrel lines and the scaffold. Nothing reaches past them, in either
-  direction between core and plugins.
+  direction between core and plugins. A package may also export a subpath of its own that only
+  its own files import (`./engine`: what the scaffold's server assembly loads at startup, where
+  `./server` would bring every service its admin routes call): the kit wires nothing for it, it
+  resolves through `exports` like the others, `plugin check` allows it while a file of the plugin
+  (its package or its scaffold) imports it and warns otherwise, and it is no entry another unit
+  may import.
 - **Inbound**: a plugin imports the kit only through **declared entries**, kit packages all:
   `@rocketflare/kit-sdk/*`, `@rocketflare/kit-contracts/plugins/api`, the CLI's
   `@rocketflare/kit-cli/plugins/{api,types}` and `@testkit/{integration,unit}`. Everything else is
@@ -4002,7 +4120,21 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
   it beneath that prefix for every content type, so a ~200 KB SAML form POST or a SCIM bulk body
   is neither refused nor unbounded. Both are the optional third tuple element,
   `[prefix, router, { rateLimit?, bodyLimitBytes? }]`; a path is throttled by the longest public
-  prefix it falls under only.
+  prefix it falls under only. The router may be a loader, loaded once both guards let a request
+  through (§10, "Worker startup").
+- **Mounts loaded on first use**: in `mounts`, `publicMounts` and `publicSites.router` a router
+  may be given as a loader, `() => import('./api/routes').then(m => m.router)`: the routes and what
+  only they import cost nothing at Worker startup, and answer as an eager mount does (§10, "Worker
+  startup"). The example-feature plugin's authed mount is one. `plugin check` follows a loader to
+  the file it imports, so the route is sorted by its router's file as before. A loader moves only
+  what nothing else at startup imports: a service the engine's jobs, agents or tools also reach
+  stays in the startup graph.
+- **Behaviour loaded on first use**: a slot's handler (`jobHandlers`, an agent's `run`, an event
+  or email handler's `handle`, a task's `run`, a hook) may be `lazyHandler(() =>
+  import('./jobs/sync'), 'handleSync')` (`@rocketflare/kit-sdk/units`), and a builder slot
+  (`tools`, `agentTools`, `knowledgeSources`) may `await import()` in its body: the handler's
+  module loads on its first call, and the keys and metadata the kit reads stay eager (§10,
+  "Worker startup"). The example-feature plugin's ping job is one.
 - **A unit route's own limit**: `rateLimit({ name, limit, window, key? })`
   (`@rocketflare/kit-sdk/http`) is middleware for one route of a
   plugin or a domain, authed or public. `window` is in seconds. The bucket is
@@ -4020,7 +4152,7 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
   `databaseMiddleware` and before every mount, and reads the host from the request URL (no
   forwarded header is trusted). On a matching host the plugin's router answers everything, so
   `/api/*`, `/auth/*` and `/ws` are never reached there. GET and HEAD are allowed, plus POST on a
-  path declared in `forms`; anything else is 405. The order is cache lookup, router, cache put. Page
+  path declared in `forms`; anything else is 405. The order is cache lookup, router, cache put; a `router` given as a loader is loaded on the first miss (§10, "Worker startup"). Page
   requests are never rate limited (a form POST is). The cache key is `<host>/<deployment>/<generation>/<path>`, without the query string:
   the deployment is `DEPLOYMENT_ID` (set uniquely by the deploy scripts and CI with `--var`,
   else `RELEASE_VERSION`; under `pnpm dev`, one id per boot), so new rendering code is never hidden behind a page an older

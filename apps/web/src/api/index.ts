@@ -15,6 +15,7 @@ import {
   assertNoReservedPluginPaths,
   isApiPath,
 } from '@rocketflare/kit-core/http/api-prefixes'
+import { type MountedRouter, mountRouter } from '@rocketflare/kit-core/http/lazy-router'
 import {
   authMiddleware,
   globalAdminMiddleware,
@@ -241,7 +242,7 @@ export function createApp(units: readonly AppUnit[]): Hono<AppEnv> {
   // Before the authed table, which never claims `/api/hooks`, so order is belt and braces. Each is
   // rate-limited per IP in its own bucket unless it opts out (`middleware/public-mounts.ts`).
   mountPublicRoutes(app, publicMounts)
-  const mounts: readonly (readonly [string, Hono<AppEnv>, MiddlewareHandler?, string?])[] = [
+  const mounts: readonly (readonly [string, MountedRouter, MiddlewareHandler?, string?])[] = [
     ['/api/me', meRouter],
     ['/api/tenant', tenantRouter],
     ['/api/tenants', tenantsRouter],
@@ -299,7 +300,9 @@ export function createApp(units: readonly AppUnit[]): Hono<AppEnv> {
     }
     // After auth, never before: the gate reads `auth.features`, which `authMiddleware` sets.
     if (gate) app.use(`${prefix}/*`, gate)
-    app.route(prefix, router)
+    // A router may be a loader: loaded on the mount's first request, after the middleware above,
+    // and dispatched within this context (`@rocketflare/kit-core/http/lazy-router`).
+    mountRouter(app, prefix, router)
   }
 
   // 12. SPA via Workers Static Assets. Hashed files are served by the assets layer before the

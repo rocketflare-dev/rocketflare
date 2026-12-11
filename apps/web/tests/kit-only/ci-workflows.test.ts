@@ -181,6 +181,18 @@ describe('deploy.yml', () => {
     }
   })
 
+  it('uploads through wrangler-deploy.mjs in both deploy jobs, so the startup figure is read', () => {
+    for (const id of ['staging', 'production']) {
+      const uploads = commands(job(DEPLOY, id)).filter(
+        c => /wrangler deploy|wrangler-deploy\.mjs/.test(c) && !c.includes('--dry-run')
+      )
+      expect(uploads.length, id).toBe(1)
+      expect(uploads[0], id).toContain(
+        'exec node ../../packages/kit-tools/bin/wrangler-deploy.mjs -c dist/api/wrangler.json'
+      )
+    }
+  })
+
   it('deploys staging after a passing ci, or a ci skipped on proof — never after a failed one', () => {
     const staging = job(DEPLOY, 'staging')
     expect(key(staging, 'needs')).toBe('[guard, gated, ci]')

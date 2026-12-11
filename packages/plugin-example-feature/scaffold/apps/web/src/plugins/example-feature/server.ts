@@ -17,7 +17,6 @@ import { requireFeature } from '@rocketflare/kit-sdk/auth'
 import { EXAMPLE_FEATURE_FLAG } from '@rocketflare/plugin-example-feature/contracts'
 import { exampleFeatureEngine } from '@rocketflare/plugin-example-feature/server'
 import { exampleFeaturePublicRouter } from './api/public'
-import { exampleFeatureRouter } from './api/routes'
 
 export const exampleFeatureServer = withRoutes(exampleFeatureEngine, {
   /**
@@ -27,7 +26,15 @@ export const exampleFeatureServer = withRoutes(exampleFeatureEngine, {
    * `auth.features`, never the ability: a global admin's `manage all` covers `access` on every
    * `Feature:` subject, which is exactly how platform staff end up inside an unreleased surface.
    */
-  mounts: [['/api/example-feature', exampleFeatureRouter, requireFeature(EXAMPLE_FEATURE_FLAG)]],
+  mounts: [
+    [
+      '/api/example-feature',
+      // Loaded on the first request under the prefix, so the routes and what they import cost
+      // nothing at Worker startup (`@rocketflare/kit-core/http/lazy-router`).
+      () => import('./api/routes').then(m => m.exampleFeatureRouter),
+      requireFeature(EXAMPLE_FEATURE_FLAG),
+    ],
+  ],
   /**
    * **A public mount is the one door with no session behind it**: `/api/hooks/<id>` only,
    * no `authMiddleware`, no gate. Its handler proves who is calling (here a `verifyState` token)

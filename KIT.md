@@ -81,6 +81,7 @@ pnpm web agent:replay <agent> --tenant <slug> [--candidate f] [--live]  # today'
 pnpm security:sandbox build|verify|test --run <dir>|down  # the /rf-security sandbox (Docker); the audit drives it
 pnpm web <script>  # any apps/web script (test:api, db:check…)
 pnpm db:generate · pnpm db:studio · pnpm run deploy[:staging] · pnpm provision all  # (or one phase: --help)
+pnpm startup [--cloud] [-n N]  # Worker startup of dist/api: local profiles by unit / real uploads to a throwaway Worker, median + max (CONCEPTS §10)
 pnpm kit:verify [--json] [--strict]  # package files vs packages/kit-tools/release.json: lists edited and held files; 0 clean or reported, 1 differs under --strict, 2 cannot verify
 pnpm kit:upgrade [--to X.Y.Z] [--apply]  # a later 1.x release: plan, then apply; report in .upgrade/<v>/ (/rf-upgrade)
 pnpm examples · pnpm examples remove <id…>|--all [--apply]  # list the kit's examples; remove them (plan, then --apply)

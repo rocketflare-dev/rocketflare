@@ -223,6 +223,8 @@ export interface PackageFinding {
   problem: string
   fix: string
 }
+/** The subpaths (`./engine`) of its own package that plugin `id`'s own files import. */
+export function ownSubpathImports(root: string, id: string, packageName: unknown): Set<string>
 export function packageFindings(
   root: string,
   id: string,

@@ -60,7 +60,8 @@
     "cli": "pnpm --filter @rocketflare/cli exec tsx src/cli.ts",
     "deploy": "pnpm --filter @rocketflare/web run deploy",
     "deploy:staging": "pnpm --filter @rocketflare/web run deploy:staging",
-    "provision": "pnpm --filter @rocketflare/web provision"
+    "provision": "pnpm --filter @rocketflare/web provision",
+    "startup": "pnpm --filter @rocketflare/web startup"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.4",

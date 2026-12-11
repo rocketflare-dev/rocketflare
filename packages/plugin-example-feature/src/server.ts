@@ -18,6 +18,7 @@
 
 import { toolCtx } from '@rocketflare/kit-sdk/ai'
 import type { ServerPlugin } from '@rocketflare/kit-sdk/plugin-types'
+import { lazyHandler } from '@rocketflare/kit-sdk/units'
 import { exampleNoteStatsAgent, exampleNoteStatsPrompt } from './agents/note-stats'
 import {
   EXAMPLE_NOTE_STATS_AGENT,
@@ -27,7 +28,6 @@ import {
   exampleFeatureShared,
 } from './contracts/index'
 import { exampleNoteCreatedHandler } from './events/note-created'
-import { handleExamplePing } from './jobs/ping'
 import { exampleNoteEntityType } from './knowledge/entity-types'
 import { onTenantCreated, seedDemo } from './services/hooks'
 import { EXAMPLE_SSO_METHOD_ID, exampleSsoPolicy } from './services/sso-policy'
@@ -60,7 +60,14 @@ export const exampleFeatureEngine = {
    * this plugin's own `loginMethods` ids. Here: `@sso-required.example.test`, development only.
    */
   ssoPolicy: (_db, email, { config }) => exampleSsoPolicy(email, config),
-  jobHandlers: { [EXAMPLE_PING_JOB]: handleExamplePing },
+  /**
+   * **A handler loaded on its first job**: `lazyHandler` keeps the job type here, where the kit
+   * reads it, and loads `./jobs/ping` (and what only it imports) on the first ping, so the
+   * handler's code is not in the Worker's startup graph. It keeps the export's name and type.
+   */
+  jobHandlers: {
+    [EXAMPLE_PING_JOB]: lazyHandler(() => import('./jobs/ping'), 'handleExamplePing'),
+  },
   /**
    * **A subscriber to a declared event** — here the plugin's own `example-feature.note.created`,
    * which `POST /notes` emits. Each handler gets its own queued delivery per event, so one that

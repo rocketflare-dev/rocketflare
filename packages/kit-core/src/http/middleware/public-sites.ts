@@ -8,6 +8,10 @@
  * The plugin's router runs as its own dispatch, with the outer context's variables (`db`, `config`,
  * `logger`…) copied across, so a handler reads them exactly as it does on a mount.
  *
+ * The router may be a loader (`http/lazy-router.ts`): the dispatcher around it is built on the
+ * first request the cache does not answer (once per isolate, retried after a failed load), so a
+ * site served from the cache never loads its rendering code.
+ *
  * The cached body is what the router returned, before any outer middleware adds headers, so
  * `securityHeaders` applies `publicSiteCsp` to hits and misses alike.
  *
@@ -27,6 +31,8 @@ import { bodyLimit } from 'hono/body-limit'
 import type { CoreConfig } from '../../config'
 import { asAppConfig } from '../../config/registry'
 import { readPublicSiteSwitch } from '../../org/internal/public-site-switch'
+import type { MountedRouter } from '../lazy-router'
+import { loadOnce } from '../load-once'
 import { createRouter } from '../router'
 import type { AppContext, AppEnv, AppVariables } from '../types'
 import { MAX_PUBLIC_MOUNT_BODY_BYTES } from './body-limit'
@@ -67,7 +73,8 @@ const ROUTER_CACHE_CONTROL = 'x-public-site-cache-control'
 interface Site {
   id: string
   declaration: PublicSitesDeclaration
-  dispatcher: Hono<AppEnv>
+  /** The plugin's router inside its own dispatch; built on first use when the router is a loader. */
+  dispatcher: () => Hono<AppEnv> | Promise<Hono<AppEnv>>
 }
 
 interface SiteClaims {
@@ -79,7 +86,17 @@ interface SiteClaims {
 /** How a nested dispatch finds the outer context: no other argument survives `fetch`. */
 const parentContexts = new WeakMap<Request, AppContext>()
 
-function dispatcherFor(router: Hono<AppEnv>, unitId: string): Hono<AppEnv> {
+function dispatcherFor(
+  router: MountedRouter,
+  unitId: string
+): () => Hono<AppEnv> | Promise<Hono<AppEnv>> {
+  if (typeof router === 'function')
+    return loadOnce(async () => buildDispatcher(await router(), unitId))
+  const dispatcher = buildDispatcher(router, unitId)
+  return () => dispatcher
+}
+
+function buildDispatcher(router: Hono<AppEnv>, unitId: string): Hono<AppEnv> {
   const dispatcher = createRouter()
   dispatcher.onError(errorHandler)
   dispatcher.notFound(notFoundHandler)
@@ -147,7 +164,8 @@ function declaredCsp(
   }
 }
 
-function runRouter(c: AppContext, site: Site, request: Request): Promise<Response> {
+async function runRouter(c: AppContext, site: Site, request: Request): Promise<Response> {
+  const dispatcher = await site.dispatcher()
   parentContexts.set(request, c)
   let ctx: RequestExecution | undefined
   try {
@@ -155,7 +173,7 @@ function runRouter(c: AppContext, site: Site, request: Request): Promise<Respons
   } catch {
     ctx = undefined
   }
-  return Promise.resolve(site.dispatcher.fetch(request, c.env, ctx))
+  return dispatcher.fetch(request, c.env, ctx)
 }
 
 const CSP_LIST_KEYS = ['scriptSrc', 'frameSrc', 'imgSrc', 'connectSrc', 'formAction'] as const

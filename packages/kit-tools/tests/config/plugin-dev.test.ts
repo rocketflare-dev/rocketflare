@@ -161,8 +161,11 @@ describe('dev processes and build steps', () => {
     expect(scripts.build).toMatch(
       /^vite build && .*node \.\.\/\.\.\/packages\/kit-tools\/bin\/plugin-builds\.mjs/
     )
-    expect(scripts.deploy).toMatch(/^pnpm build && wrangler deploy -c dist\/api\/wrangler\.json /)
-    expect(scripts['deploy:staging']).toMatch(/^pnpm build:staging && wrangler deploy -c dist\/api/)
+    // The upload goes through wrangler-deploy.mjs, which reads its startup figure.
+    const upload =
+      'node ../../packages/kit-tools/bin/wrangler-deploy.mjs -c dist/api/wrangler.json '
+    expect(scripts.deploy?.startsWith(`pnpm build && ${upload}`)).toBe(true)
+    expect(scripts['deploy:staging']?.startsWith(`pnpm build:staging && ${upload}`)).toBe(true)
   })
 })
 

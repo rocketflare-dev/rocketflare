@@ -9,6 +9,7 @@
  */
 import type { CoreJobType, JobEnvelope } from '@rocketflare/kit-contracts/registry/jobs'
 import type { JobHandler } from '@rocketflare/kit-core/jobs/internal/consumer'
+import { lazyHandler } from '@rocketflare/kit-core/units/lazy-handler'
 import { type CoreUnit, KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { and, eq } from 'drizzle-orm'
 import type { EmbeddingsModelChangeUnit } from '../models/configs'
@@ -19,7 +20,6 @@ import { handleDocumentReembed } from './documents/document-reembed'
 import { documentVisibility } from './documents/document-visibility'
 import { documentsUploadTarget } from './documents/internal/upload-target'
 import { reembedAfterEmbeddingsChange } from './documents/reindex'
-import { handleKnowledgeExtract } from './facts/knowledge-extract'
 import { homeKnowledge } from './home-knowledge'
 import type { AiKnowledgeDatabase } from './internal/database'
 import { documents } from './tables/documents'
@@ -33,6 +33,12 @@ type KitKnowledgeJobType = Extract<
   | 'document.contextualize'
   | 'knowledge.extract'
 >
+
+/** The extractor reaches no route, so it loads with its first job, not at Worker startup. */
+const handleKnowledgeExtract = lazyHandler(
+  () => import('./facts/knowledge-extract'),
+  'handleKnowledgeExtract'
+)
 
 const jobHandlers: { [T in KitKnowledgeJobType]: JobHandler<T> } = {
   'document.index': handleDocumentIndex,

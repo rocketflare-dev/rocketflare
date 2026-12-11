@@ -237,3 +237,9 @@ Each system with no plugin gets:
 - who holds the credentials.
 
 Unknowns here are fog that blocks the stage that needs them.
+
+**Ask** of each domain built in the app: "Does it produce PDFs, sign XML, render pages or documents,
+or carry a large reference dataset?" Such a dependency is loaded on the path that uses it, never
+at the top of the domain's server code, where every Worker start pays for it
+(`.claude/rules/kit/worker-startup.md`). Note it in the domain's section of the design, with the
+route or job that needs it.

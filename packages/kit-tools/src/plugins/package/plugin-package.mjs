@@ -124,7 +124,8 @@ import {
   skillDirProblem,
   skillTarget,
 } from '../internal/plugin-lib.mjs'
-import { usesOfSources } from '../internal/surface.mjs'
+import { importSpecifiers, usesOfSources } from '../internal/surface.mjs'
+import { sourceFilesUnder } from '../internal/units.mjs'
 import { pluginDevWarnings, RETIRED_DEV_FIELDS } from '../plugin-dev.mjs'
 import { assemblyOf } from '../plugin-sort.mjs'
 
@@ -132,7 +133,11 @@ import { assemblyOf } from '../plugin-sort.mjs'
 export const PACKAGE_PLUGIN_MANIFEST = 'plugin.json'
 /** The `plugin.json` format this kit reads; a manifest without `format` is this one. */
 export const PLUGIN_MANIFEST_FORMAT = 1
-/** The subpaths a plugin package may export (Part 1.1): two tiers, public and private, no `internal/`. */
+/**
+ * The subpaths this kit wires in a plugin package (Part 1.1): two tiers, public and private, no
+ * `internal/`. A package may export another subpath its own files import (`ownSubpathImports`):
+ * the plugin's, never wired and never an entry another unit may import.
+ */
 export const PLUGIN_PACKAGE_EXPORTS = Object.freeze([
   './server',
   './public',
@@ -2264,9 +2269,44 @@ export function surfaceVersionEdits({ anchor, version, files }) {
 }
 
 /**
+ * The subpaths of its own package (`./engine`) that plugin `id`'s own files import by the package's
+ * name: the package (its `src/`, `scaffold/` and `tests/`) and the scaffold as laid into the app.
+ * Static and dynamic imports, re-exports and type-level imports all count; a file that does not
+ * parse is left to the checks that read it.
+ */
+export function ownSubpathImports(root, id, packageName) {
+  const out = new Set()
+  if (typeof packageName !== 'string' || packageName === '') return out
+  const prefix = `${packageName}/`
+  const into = packageDirOf(id)
+  const files = [into, ...SCAFFOLD_ROOTS(id)]
+    .flatMap(dir => sourceFilesUnder(root, dir))
+    .filter(f => !f.startsWith(`${into}/skills/`))
+  for (const file of new Set(files)) {
+    let text
+    try {
+      text = readFileSync(path.join(root, file), 'utf8')
+    } catch {
+      continue
+    }
+    if (!text.includes(prefix)) continue
+    let specifiers = []
+    try {
+      specifiers = importSpecifiers(text, file)
+    } catch {
+      continue
+    }
+    for (const { specifier } of specifiers) {
+      if (specifier.startsWith(prefix)) out.add(`./${specifier.slice(prefix.length)}`)
+    }
+  }
+  return out
+}
+
+/**
  * The package rules `plugin check` holds a plugin package to (Part 1.2), as findings `{ severity,
- * key, file, problem, fix }`: `plugin.json` against `package.json`; exports only the public
- * subpaths, each to a file under `src/` that exists; a README and a `CLAUDE.md` that is
+ * key, file, problem, fix }`: `plugin.json` against `package.json`; exports only the subpaths the
+ * kit wires or the plugin's own files import, each to a file under `src/` that exists; a README and a `CLAUDE.md` that is
  * `@README.md`; no `internal/` tier; and, for an installed one, the lock row against its
  * `release.json`.
  */
@@ -2320,19 +2360,27 @@ export function packageFindings(root, id, { appOwned = false } = {}) {
       'is not private',
       'set "private": true: a plugin package is never published to a registry'
     )
+  let ownImports = null
   for (const [sub, target] of Object.entries(packageJson.exports ?? {})) {
     const file = typeof target === 'string' ? target : (target?.default ?? target?.types ?? '')
-    // A subpath this kit does not know is a later kit's (or a mistake): never wired, so a warning,
-    // and a release that adds one still checks in an app on this kit.
-    if (!PLUGIN_PACKAGE_EXPORTS.includes(sub))
-      f(
-        'warn',
-        'export',
-        `${into}/package.json`,
-        `exports ${sub}, which is not a subpath this kit wires (nothing imports it)`,
-        `one of ${PLUGIN_PACKAGE_EXPORTS.join(', ')}`
-      )
-    else if (!/^\.\/src\//.test(file) || /\/internal\//.test(file))
+    // A subpath this kit does not wire is the plugin's own when one of its files imports it (an
+    // entry its scaffold loads at startup instead of a heavier one). Otherwise it is a later kit's
+    // (or a mistake): nothing imports it, so a warning, and a release that adds one still checks
+    // in an app on this kit.
+    if (!PLUGIN_PACKAGE_EXPORTS.includes(sub)) {
+      ownImports ??= ownSubpathImports(root, id, packageJson.name)
+      if (!ownImports.has(sub)) {
+        f(
+          'warn',
+          'export',
+          `${into}/package.json`,
+          `exports ${sub}, which this kit does not wire and no file of the plugin imports`,
+          `import it from the plugin's own files (its scaffold or another entry), or drop it; the kit wires ${PLUGIN_PACKAGE_EXPORTS.join(', ')}`
+        )
+        continue
+      }
+    }
+    if (!/^\.\/src\//.test(file) || /\/internal\//.test(file))
       f(
         'fail',
         'export',

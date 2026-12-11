@@ -548,6 +548,15 @@ describe('a plugin or kit code built as a workspace package (packages/plugin-*, 
     ).toMatch(/reach a plugin only through its entry/)
     expect(deepImportIssue('apps/web/src/ui/App.tsx', '@rocketflare/plugin-orders/ui')).toBeNull()
     expect(deepImportIssue(PKG_ROUTE, './service')).toBeNull()
+    // A subpath of the plugin's own (`./engine`, which `plugin check` allows when the plugin's own
+    // files import it) is no entry: its scaffold may import it, another unit may not.
+    expect(isPluginEntry('packages/plugin-orders/src/engine.ts')).toBe(false)
+    expect(
+      deepImportIssue('apps/web/src/plugins/orders/server.ts', '@rocketflare/plugin-orders/engine')
+    ).toBeNull()
+    expect(
+      deepImportIssue('apps/web/src/ui/pages/Home.tsx', '@rocketflare/plugin-orders/engine')
+    ).toMatch(/reach a plugin only through its entry/)
   })
 
   it('reaches the kit only through a declared package, never another kit package', () => {

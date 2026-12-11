@@ -17,7 +17,7 @@ import { actorOfAuth } from '@rocketflare/kit-core/permissions/internal/actor'
 import { authRequester } from '@rocketflare/kit-core/permissions/internal/member-ability'
 import type { Platform } from '@rocketflare/kit-core/platform/types'
 import type { McpConfig } from '../config'
-import { MCP_GET_DOCUMENT_MAX_CHARS } from '../server'
+import { MCP_GET_DOCUMENT_MAX_CHARS } from '../limits'
 import type { McpDatabase } from './database'
 import { exposedOverMcp } from './settings'
 

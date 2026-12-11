@@ -7,7 +7,8 @@
  * one here passes `kit.units`. Updated since, on purpose, for the response-headers middleware (one
  * more `ALL /*` after the security headers), `example-hr`'s policy search tool (its rows in
  * the tool lists, the inventory and the egress report), and each mount's middleware registered on
- * `prefix/*` alone (Hono's `/x/*` matches `/x` too, so the bare `ALL /x` twin ran it twice).
+ * `prefix/*` alone (Hono's `/x/*` matches `/x` too, so the bare `ALL /x` twin ran it twice), and
+ * the example-feature mount given as a loader (one `ALL /api/example-feature/*` for its routes).
  */
 
 import { readFileSync } from 'node:fs'

@@ -26,7 +26,7 @@ order, and never the app.
 
 | Folder | What lives there |
 |---|---|
-| (root) | flat: the standard files, the two routers, the server and its OAuth authorisation server (one capability, 15 modules) |
+| (root) | flat: the standard files, the two routers, the server and its OAuth authorisation server (one capability, 16 modules) |
 | `internal/` | the kit-internal modules: the package's database view, the settings reader (`exposedOverMcp`, `mayConnect`) and the token store |
 | `tables/` | the package's tables, one file per group: `mcp.ts` (settings, grants, tokens and the call log: the four tenant tables) and `oauth.ts` (client documents and pending authorisation requests, which belong to no tenant yet) |
 
@@ -37,7 +37,8 @@ The root modules, one concept each:
 | `unit.ts` | `kitMcpUnit`, the package's unit: the nightly retention sweep, and `onMembershipEnded`, which revokes a departing member's connections |
 | `config.ts` | the config slice: connection lifetimes, call-log retention and the per-minute call caps (`MCP_*`) |
 | `schema.ts` | the schema slice: every table the package owns |
-| `mcp-router.ts` | the `/mcp` transport the app mounts, and `mcpDeploymentGate` |
+| `mcp-router.ts` | the `/mcp` transport the app mounts, and `mcpDeploymentGate`. It imports the SDK and `server.ts` on the first call past its checks, never at Worker startup |
+| `limits.ts` | the server's size and cache limits (`MCP_RESULT_MAX_CHARS`, `MCP_GET_DOCUMENT_MAX_CHARS`, `MCP_TOOL_LIST_TTL_MS`), apart from `server.ts` so `internal/tools.ts` reads them without the SDK |
 | `oauth-router.ts` | the OAuth endpoints and the `/.well-known/oauth-*` discovery documents |
 | `server.ts` | `buildMcpServer(ctx, tools)`: a fresh SDK `McpServer` per request. `runMcpToolCall` runs every call the same way: three rate limits, the handler, the untrusted-data notice and `capResult` (`MCP_RESULT_MAX_CHARS`), `structuredContent` for an `outputSchema`, then the call log and a span. The write-tool scope challenge. `mcpInstructions` |
 | `internal/caller.ts` | `resolveMcpCaller`: bearer → access token → grant, bound to the URL it was made on. `resolveMcpMember`: the one admission rule, re-read on every call and at consent. `McpChallengeError` (401 with `WWW-Authenticate`) |

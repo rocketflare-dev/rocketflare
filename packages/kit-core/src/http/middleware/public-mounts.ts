@@ -8,10 +8,14 @@
  *   - the rate limit is applied PER MOUNT by `mountPublicRoutes`, like `authRateLimit` — a per-IP
  *     KV window named after the prefix, default `PUBLIC_MOUNT_RATE_LIMIT`, `false` to turn it off.
  *
+ * A mount's router may be a loader (`http/lazy-router.ts`): both guards run before it is loaded,
+ * so a throttled or oversized request never loads it.
+ *
  * `api/index.ts` and `tests/config/public-mounts.test.ts` call the same two functions, so the
  * test exercises the wiring rather than a copy of it.
  */
 import type { Hono, MiddlewareHandler } from 'hono'
+import { mountRouter } from '../lazy-router'
 import type { AppEnv } from '../types'
 import { type BodyLimitOverride, isUnderPrefix } from './body-limit'
 import type { PluginPublicMount } from './internal/public-types'
@@ -71,5 +75,6 @@ export function mountPublicRoutes(app: Hono<AppEnv>, mounts: readonly PluginPubl
     }
     app.use(`${prefix}/*`, stamp)
   }
-  for (const [prefix, router] of mounts) app.route(prefix, router)
+  // A loader is loaded on the first request the limiter (and step 5's body cap) let through.
+  for (const [prefix, router] of mounts) mountRouter(app, prefix, router)
 }

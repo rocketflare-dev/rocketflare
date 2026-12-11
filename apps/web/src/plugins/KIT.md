@@ -30,7 +30,8 @@ upgrade` merges it.
 ## Boundaries
 
 - **No deep import across a plugin boundary**, in either direction, except the barrel lines. A
-  plugin's published entries are its package's `exports`.
+  plugin's published entries are its package's `exports` that the kit wires; a subpath of its own
+  (`./engine`) is for its own files only.
 - **A plugin imports the kit only from a DECLARED entry** (`docs/plugin-api.md`: kit-sdk's, the
   contracts' and CLI's plugin entries, `@testkit/*`, and `@/host/<id>/…` for its OWN seeded host
   files), and receives everything else as injected context. Never an app path (`@/…`,
