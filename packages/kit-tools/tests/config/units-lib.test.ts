@@ -105,6 +105,44 @@ describe('imports between domains', () => {
     expect(found[0]?.fix).toContain("add 'hr' to dependsOn")
   })
 
+  /** `sales`' page imports `importer`, and `hr` has a UI door (`ui/public.tsx`) and a picker. */
+  function uiDoor(
+    importer: string,
+    salesExtra?: string,
+    file = 'apps/web/src/sales/ui/LeadsPage.tsx'
+  ) {
+    const files = twoDomains('', salesExtra)
+    files['apps/web/src/hr/ui/public.tsx'] = "export { StaffPicker } from './StaffPicker'\n"
+    files['apps/web/src/hr/ui/StaffPicker.tsx'] = 'export function StaffPicker() { return null }\n'
+    files[file] = `${importer}\nexport {}\n`
+    return repo(files)
+  }
+
+  it('passes a UI import of the other domain’s ui/public along a declared edge', () => {
+    expect(fails(unitFindings(uiDoor("import { StaffPicker } from '@/hr/ui/public'")))).toEqual([])
+  })
+
+  it('fails the UI door without the edge, as the server door', () => {
+    const found = unitFindings(uiDoor("import { StaffPicker } from '@/hr/ui/public'", ''))
+    expect(fails(found)).toEqual(['undeclared-dependency'])
+  })
+
+  it('fails a deep import of the other domain’s UI', () => {
+    const found = unitFindings(uiDoor("import { StaffPicker } from '@/hr/ui/StaffPicker'"))
+    expect(fails(found)).toEqual(['internal-import'])
+  })
+
+  it('fails the UI door imported by the server half', () => {
+    const found = unitFindings(
+      uiDoor(
+        "import { StaffPicker } from '@/hr/ui/public'",
+        undefined,
+        'apps/web/src/sales/server/routes.ts'
+      )
+    )
+    expect(fails(found)).toEqual(['ui-door-from-server'])
+  })
+
   it('fails a cycle in dependsOn', () => {
     const files = twoDomains("import { onLeave } from '@/hr/public'")
     files['apps/web/src/hr/index.ts'] = domain('hr', ", dependsOn: ['sales']")

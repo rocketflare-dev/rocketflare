@@ -5030,7 +5030,7 @@ manifest, no barrel line, no `pnpm plugin`; it is written in place and listed by
 - **Layout**: `apps/web/src/<id>/` — `index.ts` (`defineDomain` from `@rocketflare/kit-sdk/domain`), `server/`,
   `ui/` (`defineDomainUi`; Tailwind scans it and Vite hot-reloads it by a glob over
   `src/*/ui/`, so neither `index.css` nor `vite.config.ts` is edited per domain), `db/schema.ts`,
-  and at most one `public.ts`; contracts in
+  at most one `public.ts`, and at most one `ui/public.ts(x)` (its UI door); contracts in
   `packages/shared/src/<id>/index.ts` (a `SharedDomain`, the `SharedPlugin` shape); CLI commands in
   `apps/cli/src/<id>/`; tests in `apps/web/tests/<id>/{api,ui,config}`, which join the existing
   vitest projects. Five app-owned lists wire them, one line per domain: `apps/web/src/app.ts`
@@ -5061,8 +5061,8 @@ manifest, no barrel line, no `pnpm plugin`; it is written in place and listed by
   domain, and everything it registers starts with that id — job types and events `<id>.x`, mounts
   under `/api/<id>`, query-key roots `<id>:…`, tables from its prefix (the config test checks the
   names; the boundary check the tables). A domain imports only its own folders, the declared kit
-  entries, `packages/shared/src`, and, along a `dependsOn` edge, another domain's `public.ts` or a
-  plugin's published entries.
+  entries, `packages/shared/src`, and, along a `dependsOn` edge, another domain's `public.ts` (or,
+  from its own `ui/` folder, the other's `ui/public.ts`) or a plugin's published entries.
 - **Code two domains share** has one home per kind. Server code (a query, a rule, a calculation
   over rows) belongs to the domain that owns the concept: the other calls it through that
   domain's `public.ts` and lists it in `dependsOn`; when neither owns it, a third domain holds it
@@ -5071,7 +5071,12 @@ manifest, no barrel line, no `pnpm plugin`; it is written in place and listed by
   `@rocketflare/shared/<owner>/index`), or in a folder of the app's own in `packages/shared/src/`
   that no unit owns: the boundary check lets any unit import `packages/shared/src`, which imports
   only `zod` and its siblings. A folder of the app's own under `apps/web/src/` is refused (a
-  domain's import of one fails as `kit-import`), so server code has no shared folder.
+  domain's import of one fails as `kit-import`), so server code has no shared folder. UI code
+  (a component, a hook) belongs to the domain that owns it too, and that domain lends it through
+  its **UI door**, `apps/web/src/<owner>/ui/public.ts(x)` (a plugin's is `@/plugins/<id>/ui`):
+  another domain's page or component imports `@/<owner>/ui/public` along a `dependsOn` edge, as
+  it would the server door. Its server half never does (`ui-door-from-server`), and an import
+  deeper into the owner's `ui/` is `internal-import`.
 - **Kit rows a domain points at**: a domain table's foreign key to a kit row names the kit's table
   through `@rocketflare/kit-sdk/schema-symbols` at module scope: `tenants`, `users`, `groups`,
   `files` (a document it stored) and `agentRuns` (the run that read it; nullable, `onDelete: 'set
@@ -5110,7 +5115,8 @@ manifest, no barrel line, no `pnpm plugin`; it is written in place and listed by
   kit's run routes, which ask who started the run.
 - **The boundary check** (`packages/kit-tools/src/plugins/internal/units.mjs`, run by `tests/config/units.test.ts` and
   `pnpm plugin check`; `plugin add` runs its id/table half before copying anything) fails: a domain
-  importing the kit outside the declared entries, another domain's internals, or a domain not in
+  importing the kit outside the declared entries, another domain's internals (its `ui/public.ts` is
+  its UI door, for the importer's own `ui/` files and tests only), or a domain not in
   its `dependsOn` (a PLUGIN it imports but does not list is a warning, not a failure: copies made
   before `dependsOn` could name a plugin already import plugins from their domains, and an upgrade
   must not turn their gate red — it will fail in a later release); a function a domain's `public.ts`

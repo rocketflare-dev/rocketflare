@@ -28,7 +28,8 @@ React UI in one Cloudflare Worker (`apps/web`), a CLI (`apps/cli`), private zod 
 > is a reusable capability that works across domains and across apps. A new process is a domain, not
 > a new copy; an app-owned plugin stays one unless moved (`docs/CONCEPTS.md` §20). Both are **units**:
 > same slots and namespaces, one boundary check (`packages/kit-tools/src/plugins/internal/units.mjs`). Another domain is reached
-> through its `public.ts` along a `dependsOn` edge, or by its event; its tables only with a warning.
+> through its `public.ts` (a page, through its `ui/public.ts`) along a `dependsOn` edge, or by its
+> event; its tables only with a warning.
 > `example-hr` / `example-sales` are the examples (fresh copies only).
 > **The kit and the app** (`docs/CONCEPTS.md` §13): the `packages/kit-*` packages are the kit's
 > code (`pnpm kit:verify` lists the files an app edited); everything else is the app's scaffold.
