@@ -207,7 +207,11 @@ than the attack.
   many rows. The one
   project-level exception is `config` and `kit-only` (`PROCESS_TEST_TIMEOUT`, 20 s × the factor, hooks too):
   they drive the kit's tooling end to end through child processes, which slow with CPU load, not
-  with a database link
+  with a database link. This is a guide, not a law: a test whose cost grows with the size of the
+  APP, not the link (a CLI walk over the whole checkout: `plugin-lib.test.ts`'s
+  `WHOLE_CHECKOUT_TIMEOUT`), may carry one named budget, with its measured reason beside it and
+  still raised by `TEST_LATENCY_FACTOR`. Prefer making the walk once (share its result) to raising
+  the budget
 - Per-file `packages/kit-testkit/src/setup/api-setup.ts` closes clients after each file (connection budget: forks × pools)
   and installs the **network guard** (`packages/kit-testkit/src/setup/network-guard.ts`): an api test never reaches
   the internet — a request to anything but loopback / `localhost` / `*.localtest.me` rejects AT ONCE
