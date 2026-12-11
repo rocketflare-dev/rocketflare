@@ -8,7 +8,7 @@
  * projects' globalSetup); unit-tested in `tests/config/startup-error.test.ts`.
  */
 /** `code` of the error `ensureTestDatabase` throws for a diverged database it will not drop. */
-export const TEST_DB_DIVERGED = 'ROCKETFLARE_TEST_DB_DIVERGED'
+export const TEST_DB_DIVERGED = 'TEST_DB_DIVERGED'
 
 export function plainStartupError(
   error: unknown,
