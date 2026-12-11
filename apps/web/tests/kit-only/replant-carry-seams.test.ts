@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest'
 import { carryAssembly } from '../../../../scripts/replant/carry-assembly.mjs'
 import {
   seam as brandSeam,
+  brandVars,
   carryBrand,
   NEUTRAL_MARK_COMMENT,
   NEW,
@@ -504,6 +505,37 @@ describe('brand', () => {
     expect(r.values.name).toBe('Acme Helpdesk')
     expect(r.files[NEW.brand]).toContain("name: 'Acme Helpdesk'")
     expect(r.leftovers).toEqual([])
+  })
+
+  it("takes the sign-in panel's tagline and art from the app's tomls when they set them", () => {
+    // The 0.x code kept the kit's defaults; the deployment's [vars] said what the app shows.
+    const old = {
+      ...pin,
+      loginPanel: "export const LOGIN_PANEL = { tagline: 'The kit sentence.', art: 'rocket' }\n",
+    }
+    const toml =
+      '[vars]\nAPP_NAME = "Acme Desk"\nAPP_TAGLINE = "Wine, and the people who sell it"\nLOGIN_PANEL_ART = "none"\n'
+    expect(brandVars(toml)).toEqual({
+      tagline: 'Wine, and the people who sell it',
+      loginPanelArt: 'none',
+    })
+    const r = carryBrand({ old, pin, now, slug: 'acme-desk', vars: brandVars(toml) })
+    expect(r.values).toMatchObject({
+      tagline: 'Wine, and the people who sell it',
+      loginPanelArt: 'none',
+    })
+    expect(r.files[NEW.brand]).toContain("tagline: 'Wine, and the people who sell it'")
+    expect(r.files[NEW.brandIndex]).toContain("loginPanelArt: 'none'")
+    expect(r.notes.join('\n')).toContain('from the tomls')
+    // A blank var, or an art the kit does not draw, is no value: the code's stands.
+    expect(brandVars('[vars]\nAPP_TAGLINE = ""\nLOGIN_PANEL_ART = "fireworks"\n')).toEqual({})
+    expect(brandVars(null)).toEqual({})
+    // A var still at the kit's own value (its 0.x toml ships both) says nothing about the app.
+    const kitToml = '[vars]\nAPP_TAGLINE = "The kit sentence."\nLOGIN_PANEL_ART = "rocket"\n'
+    expect(brandVars(kitToml.replace('"rocket"', '"none"'), kitToml)).toEqual({
+      loginPanelArt: 'none',
+    })
+    expect(brandVars(kitToml, kitToml)).toEqual({})
   })
 
   it('makes an edit beyond the value an item, with its diff', () => {
