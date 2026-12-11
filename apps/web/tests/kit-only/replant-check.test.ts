@@ -59,6 +59,16 @@ describe('replant check', () => {
       /inside the repository/,
     ],
     [
+      'a main behind its remote (the replant would start from a stale main)',
+      edit(c => {
+        c.write('apps/web/src/later.ts', 'export const later = 1\n')
+        c.commit('merged on the remote')
+        git(c.root, 'update-ref', 'refs/remotes/origin/main', 'HEAD')
+        git(c.root, 'reset', '-q', '--hard', 'HEAD~1')
+      }),
+      /main is 1 commit behind origin\/main[\s\S]*(fetch origin main:main|pull --ff-only)/,
+    ],
+    [
       'no provenance file',
       edit(c => {
         c.write('.rocketflare.json', null)

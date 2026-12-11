@@ -107,6 +107,32 @@ export function examplesToRemove(releaseManifest, copy, ref) {
 }
 
 /**
+ * The remote branch the copy's `main` follows (its upstream, else `origin/<main>`) and how far the
+ * two are apart: `{ ref, ahead, behind }`, or null when there is none. Read from the refs as they
+ * are (no fetch): a main behind it would replant a stale tree, which is what a checkout used only
+ * for PRs usually has.
+ */
+function remoteOfMain(copy) {
+  const up = git(copy.root, [
+    'rev-parse',
+    '--abbrev-ref',
+    '--symbolic-full-name',
+    `${copy.main}@{upstream}`,
+  ])
+  const ref = up.ok && up.out.trim() ? up.out.trim() : `origin/${copy.main}`
+  if (!resolveCommit(copy.root, `refs/remotes/${ref}`)) return null
+  const counts = git(copy.root, [
+    'rev-list',
+    '--left-right',
+    '--count',
+    `refs/heads/${copy.main}...refs/remotes/${ref}`,
+  ])
+  if (!counts.ok) return null
+  const [ahead, behind] = counts.out.trim().split(/\s+/).map(Number)
+  return { ref, ahead, behind }
+}
+
+/**
  * Every check, in order: `{ results: [{ id, ok, text, ways }], notes, copy, names, release, stage,
  * existing, worktree, examples }`. A failed result refuses. `stage` (the release written out and
  * verified) is kept for the caller, which must `dropStage(stage.dir)`; it is null when a check
@@ -134,6 +160,23 @@ export function runChecks(options) {
     'repository',
     `${copy.root} is a git repository; ${copy.main} is at ${copy.tip.slice(0, 12)}`
   )
+  const remote = remoteOfMain(copy)
+  if (remote && remote.behind > 0 && remote.ahead === 0) {
+    const n = remote.behind
+    const slash = remote.ref.indexOf('/')
+    fail('fresh', `${copy.main} is ${n} commit${n === 1 ? '' : 's'} behind ${remote.ref}`, [
+      `the replant would start from the stale ${copy.main}: bring it up to date, then check again`,
+      copy.head === copy.main
+        ? `git -C ${copy.root} pull --ff-only`
+        : `git -C ${copy.root} fetch ${remote.ref.slice(0, slash)} ${remote.ref.slice(slash + 1)}:${copy.main}   (moves only the branch; the checkout is untouched)`,
+    ])
+    return done()
+  }
+  if (remote && remote.ahead > 0) {
+    notes.push(
+      `${copy.main} and ${remote.ref} differ (${remote.ahead} ahead, ${remote.behind} behind): the replant starts from the local ${copy.main}`
+    )
+  }
   if (copy.head !== copy.main) {
     notes.push(
       `the checkout has ${copy.head ?? 'a detached HEAD'} out; the replant starts from ${copy.main}, and a 0.x branch not merged into it is not carried`
