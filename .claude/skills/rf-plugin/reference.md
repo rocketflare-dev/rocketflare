@@ -324,7 +324,8 @@ where the complaint is AT a place in a file, never fabricated. Per installed plu
   `<id>:tree`, naming `pnpm plugin convert`;
 - **the package** as `kit:verify` sees it: `plugin.json` and `package.json` agree on the id and
   version, the package is `private` and named `<scope>/plugin-<id>`, each export a subpath this
-  kit wires, under `src/` and never `internal/`;
+  kit wires or one the plugin's own files import (`./engine`: a warning when nothing of the
+  plugin imports it), under `src/` and never `internal/`;
 - **every manifest field this kit reads**: its `format`, a valid `"kit"` range, no `minKit`,
   `hashes`, `requires.kit` or `requires.pluginApi` (each refused by name), the scaffold and
   assembly paths, the `dev` block, its secrets' names;

@@ -5,7 +5,9 @@
  * in `agent-run-body.ts`, written against the neutral `Step` (`src/platform/types.ts`); this file
  * turns a `WorkflowStep` into one and hands the body the config and platform the app's host builds
  * once per `run()`. The starting side (`create`, `get` → `status` / `terminate` / `sendEvent`) is
- * `platform.runs` (`runs.ts`).
+ * `platform.runs` (`runs.ts`). The body is imported on the first `run()` in an isolate: the class
+ * must exist at Worker startup (Cloudflare resolves `class_name` then), its engine need not (CONCEPTS
+ * §10, "Worker startup").
  *
  * `src/worker.ts` declares the class: `export class AgentRunWorkflow extends
  * createAgentRunWorkflow(host) {}` — a CLASS declaration under the toml's `class_name`, never
@@ -15,7 +17,6 @@
 
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from 'cloudflare:workers'
 import type { AgentRunParams } from '@rocketflare/kit-agents/runs/internal/runs'
-import { runAgentRun } from '@rocketflare/kit-agents/runtime/internal/agent-run-body'
 import type { ExecuteOutcome } from '@rocketflare/kit-agents/runtime/internal/runtime'
 import { MAX_INTERRUPT_ROUNDS } from '@rocketflare/kit-contracts/registry/agents'
 import type { RegisteredBindings } from '@rocketflare/kit-contracts/registry/registry'
@@ -44,6 +45,9 @@ export function createAgentRunWorkflow<E extends RegisteredBindings>(host: EnvHo
 
     async run(event: WorkflowEvent<AgentRunParams>, step: WorkflowStep): Promise<ExecuteOutcome> {
       const config = host.config(this.env)
+      const { runAgentRun } = await import(
+        '@rocketflare/kit-agents/runtime/internal/agent-run-body'
+      )
       return runAgentRun(event.payload, cloudflareStep(step), {
         env: this.env,
         openDatabase: () => host.database(this.env, config),

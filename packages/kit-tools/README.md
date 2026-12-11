@@ -31,7 +31,7 @@ rules (Node APIs, the driver seam, theme and class names) leave it out by name.
 |---|---|
 | (root) | the registry its own typecheck compiles against (`registry.test-d.ts`) |
 | `database/` | migrations, the database roles, SQL helpers, the migration check, and the `with:` rule a package’s queries keep |
-| `deploy/` | the deploy bundle the deploy workflow packs, attaches and fetches |
+| `deploy/` | the deploy bundle the deploy workflow packs, attaches and fetches, and the Worker startup budget: the build report, the check, `pnpm startup` and the deploy’s reading of the startup figure |
 | `design/` | the UI and brand tools: the design lint, contrast, the design documents and their renderer, a brand being tried, the page identity, the UI build report |
 | `dev/` | local development: the tunnel and cloudflared, the agent replay and the tool egress report the app’s entries call, the ids-only check over job payloads |
 | `gate/` | the gate and the test run: its steps, what a change reaches, Biome, the test database per checkout |
@@ -55,6 +55,7 @@ by name. Every command, and the scripts that run it:
 | `bin/cf-provision.sh` | `pnpm web provision:cloudflare`, and `pnpm provision cloudflare <env>` |
 | `bin/cfld.mjs` | `pnpm dev:tunnel`, `pnpm web cfld` |
 | `bin/check-ui-bundle.mjs` | `pnpm build`, after `vite build` |
+| `bin/check-worker-bundle.mjs` | `pnpm build`, after the UI bundle check: the Worker startup budget |
 | `bin/db-generate.ts` | `pnpm db:generate` |
 | `bin/db-roles.ts` | `pnpm web db:roles`, and the role and grant phases of `db:migrate` and `db:migrate:ci` |
 | `bin/deployer.mjs` | the deploy workflow's external-deployer path |
@@ -74,6 +75,7 @@ by name. Every command, and the scripts that run it:
 | `bin/provision.ts` | `pnpm provision` |
 | `bin/release-check.mjs` | the deploy workflow (`--deployable`, `--gated`, `--tag`) and the kit's CI (`--unreleased`) |
 | `bin/rename.mjs` | `/rf-adapt`: a fresh copy renamed to the app |
+| `bin/startup.mjs` | `pnpm startup` (local profiles of `dist/api`) and `pnpm startup --cloud` (uploads to a throwaway Worker) |
 | `bin/security-sandbox.mjs` | `pnpm security:sandbox` |
 | `bin/test-db-connection.ts` | `pnpm web db:check` |
 | `bin/test-db-prune.ts` | `pnpm test:db:prune` |
@@ -84,6 +86,7 @@ by name. Every command, and the scripts that run it:
 | `bin/update-check.mjs` | the `SessionStart` hook: a newer kit release, once per session |
 | `bin/upgrade.mjs` | `pnpm kit:upgrade`: the plan for a later release, written with `--apply`; `--verify-release <dir>` checks a release commit before its tag |
 | `bin/verify.mjs` | `pnpm kit:verify`, the gate's first step: the package files that differ from `release.json` (edited, held), reported; `--strict` in the kit repository |
+| `bin/wrangler-deploy.mjs` | `deploy` and `deploy:staging` of the web app, and the deploy workflow: `wrangler deploy`, then its startup figure read |
 
 ## Public, kit-internal and private
 

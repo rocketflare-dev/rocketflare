@@ -289,7 +289,7 @@ export async function streamChat(c: AppContext, options: StreamChatOptions): Pro
     else options.signal?.addEventListener('abort', () => abort.abort(), { once: true })
 
     const write = async (event: KitAguiEvent) => {
-      const bytes = encoder.encode(event)
+      const bytes = await encoder.encode(event)
       if (bytes) await s.write(bytes)
     }
     // The first refused name, kept so a refusal inside a TOOL (whose throw the loop turns into an

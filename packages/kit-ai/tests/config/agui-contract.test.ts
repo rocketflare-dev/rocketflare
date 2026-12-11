@@ -5,7 +5,8 @@
  * kit CUSTOM payload, parsed with the installed schemas. If a bump breaks one of these, the
  * protocol changed and the upgrade note has to say so.
  */
-import { decode as decodeProto, encode as encodeProto } from '@ag-ui/proto'
+import { EventEncoder } from '@ag-ui/encoder'
+import { AGUI_MEDIA_TYPE, decode as decodeProto, encode as encodeProto } from '@ag-ui/proto'
 import {
   chatRunResultSchema,
   KIT_AGUI_EVENT_TYPES,
@@ -19,7 +20,12 @@ import {
 } from '@rocketflare/kit-contracts/ai/agui'
 import type { AgentRunInterrupt } from '@rocketflare/kit-contracts/ai/interrupts'
 import { describe, expect, it } from 'vitest'
-import { createAguiEncoder, PROTO_UNSUPPORTED_EVENTS } from '../../src/chat/internal/agui'
+import {
+  AGUI_PROTO_MEDIA_TYPE,
+  acceptsAguiProto,
+  createAguiEncoder,
+  PROTO_UNSUPPORTED_EVENTS,
+} from '../../src/chat/internal/agui'
 
 const THREAD = '11111111-1111-4111-8111-111111111111'
 const RUN = '22222222-2222-4222-8222-222222222222'
@@ -271,10 +277,10 @@ describe('a parked run’s interrupt outcome', () => {
     expect(parsed.success ? null : parsed.error.issues).toBeNull()
   })
 
-  it('survives the SSE transport intact', () => {
+  it('survives the SSE transport intact', async () => {
     const encoder = createAguiEncoder('text/event-stream')
     expect(encoder.binary).toBe(false)
-    const bytes = encoder.encode(finished as never)
+    const bytes = await encoder.encode(finished as never)
     if (!bytes) throw new Error('SSE dropped RUN_FINISHED')
     const frame = new TextDecoder().decode(bytes)
     // Spec AG-UI SSE is `data:` only — the type lives inside the JSON.
@@ -323,6 +329,54 @@ describe('the protobuf transport', () => {
     expect(decodeProto(encodeProto(SAMPLES.TOOL_CALL_RESULT as never))).toMatchObject(
       SAMPLES.TOOL_CALL_RESULT as object
     )
+  })
+})
+
+describe('negotiation, before the encoder loads', () => {
+  // The route sets `Content-Type` before its stream opens, and the encoder loads on the first event,
+  // so the kit's port of the encoder's rule must answer exactly as the encoder would.
+  const ACCEPTS = [
+    undefined,
+    '',
+    '*/*',
+    'text/event-stream',
+    AGUI_MEDIA_TYPE,
+    `${AGUI_MEDIA_TYPE};q=0`,
+    `${AGUI_MEDIA_TYPE};q=0.5, text/event-stream`,
+    `text/event-stream, ${AGUI_MEDIA_TYPE};q=0.1`,
+    `${AGUI_MEDIA_TYPE.toUpperCase()}`,
+    'application/*',
+    'application/*;q=0',
+    `application/*, ${AGUI_MEDIA_TYPE};q=0`,
+    `*/*;q=0, ${AGUI_MEDIA_TYPE}`,
+    `${AGUI_MEDIA_TYPE};charset=utf-8`,
+    `${AGUI_MEDIA_TYPE};charset=*`,
+    `${AGUI_MEDIA_TYPE};charset="";q=1`,
+    `${AGUI_MEDIA_TYPE};q=0;charset=utf-8`,
+    `text/plain;foo="a,b", ${AGUI_MEDIA_TYPE}`,
+    `*/*;q=0, x/y;a="1,${AGUI_MEDIA_TYPE};q=1"`,
+    `${AGUI_MEDIA_TYPE};charset=utf-8, */*;q=0.1`,
+    `${AGUI_MEDIA_TYPE};q=abc`,
+    'nonsense',
+    ' , ,',
+    'application/json, text/plain, */*',
+  ]
+
+  it('names the protocol’s own protobuf media type', () => {
+    expect(AGUI_PROTO_MEDIA_TYPE).toBe(AGUI_MEDIA_TYPE)
+  })
+
+  it.each(ACCEPTS.map(a => [a]))('answers %j as EventEncoder does', accept => {
+    const theirs = new EventEncoder({ accept }).getContentType()
+    expect(acceptsAguiProto(accept)).toBe(theirs === AGUI_MEDIA_TYPE)
+    expect(createAguiEncoder(accept).contentType).toBe(theirs)
+  })
+
+  it('writes the bytes EventEncoder writes, on either transport', async () => {
+    for (const accept of ['text/event-stream', AGUI_MEDIA_TYPE]) {
+      const ours = await createAguiEncoder(accept).encode(SAMPLES.RUN_STARTED as never)
+      expect(ours).toEqual(new EventEncoder({ accept }).encodeBinary(SAMPLES.RUN_STARTED as never))
+    }
   })
 })
 

@@ -1082,8 +1082,9 @@ Verify: the host serves the app over HTTPS; the parity test still passes (`route
    when that commit already has a green CI run, or is a version-only bump over a parent that has
    one, so a commit is gated once → parity
    with `REQUIRE_PROVISIONED=1` → `pnpm db:migrate:ci` on the staging branch →
-   `pnpm --filter @rocketflare/web build:staging` → `pnpm --filter @rocketflare/web exec wrangler deploy -c
-   dist/api/wrangler.json --var RELEASE_VERSION:X.Y.Z`). The job fails if tag ≠ root version.
+   `pnpm --filter @rocketflare/web build:staging` → `wrangler deploy -c dist/api/wrangler.json --var
+   RELEASE_VERSION:X.Y.Z` through `wrangler-deploy.mjs`, which then reads the startup figure:
+   docs/DEPLOY.md, "Worker startup"). The job fails if tag ≠ root version.
 3. Check staging: `/api/health`, the version in the nav footer, the flow you changed.
 4. `gh release create X.Y.Z --title X.Y.Z --generate-notes` → **production** deploys the release's
    tag with `wrangler.toml`. Publishing the Release is the promotion gate.

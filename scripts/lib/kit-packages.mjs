@@ -1001,6 +1001,8 @@ const CORE_ENTRIES = Object.freeze([
   // The host: the context types, the unit types and kit-core's own unit.
   'http/types',
   'units/units',
+  // A unit's handler loaded on its first call (worker-startup plan §2.4, behaviour).
+  'units/lazy-handler',
   'unit',
   // The platform: the interface the app builds, its host and the job sender over the contracts.
   'platform/host',
@@ -1041,6 +1043,7 @@ const CORE_ENTRIES = Object.freeze([
   'http/middleware/units',
   // Routes: the helpers the app's routes are made of, and the protocol routers it mounts.
   'http/api-prefixes',
+  'http/lazy-router',
   'http/pagination',
   'http/route-helpers',
   'http/router',
@@ -1269,13 +1272,14 @@ const CLI_ENTRIES = Object.freeze([
  * kit-tools' public modules: the libraries the app's own files import by name. The app's three
  * script entries call the seed, the agent replay and the tool egress report; the app's configs
  * (`vite.config.ts`, `vitest.config.ts`, the eval configs) read the port, the Worker plugin's
- * options, the page identity, the plugins' dev wiring, the UI build report, the source roots, kit files, this checkout's test
+ * options, the page identity, the plugins' dev wiring, the UI and Worker build reports, the source roots, kit files, this checkout's test
  * database and which packages' tests it collects; the eval kit's global setup migrates. Its commands (`bin/`, run by path from
  * `package.json`) are not imported, so they are on no list.
  */
 const TOOLS_ENTRIES = Object.freeze([
   'database/db-roles',
   'database/migrate',
+  'deploy/worker-build-report',
   'design/page-identity',
   'design/ui-build-report',
   'dev/agent-replay',

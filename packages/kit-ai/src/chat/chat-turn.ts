@@ -135,7 +135,7 @@ export function streamChatTurn(c: AppContext, params: ChatTurnParams): Response 
     s.onAbort(() => abort.abort())
 
     const emit = async (event: KitAguiEvent) => {
-      const bytes = encoder.encode(event)
+      const bytes = await encoder.encode(event)
       if (bytes) await s.write(bytes)
     }
     const tools = await params.buildTools(sdb)

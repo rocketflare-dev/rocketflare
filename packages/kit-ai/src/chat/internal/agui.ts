@@ -3,9 +3,12 @@
  * itself lives in `@rocketflare/kit-contracts/ai/agui`; `@ag-ui/encoder` / `@ag-ui/proto` are
  * dependencies of `apps/web` ONLY, so protobuf never reaches the browser.
  *
- * **Content negotiation is the encoder's.** `EventEncoder.encodeBinary()` returns SSE bytes when
+ * **Content negotiation is the encoder's rule.** `EventEncoder.encodeBinary()` returns SSE bytes when
  * protobuf is not accepted and a length-prefixed protobuf frame when it is, so one write path
- * serves both transports. Spec-compliant AG-UI SSE is `data: <json>\n\n` with **no `event:` line** —
+ * serves both transports. The encoder and `@ag-ui/proto` load on the first event a stream encodes,
+ * never at Worker startup (CONCEPTS §10, "Worker startup"), so the `Content-Type` a route sets
+ * before its stream opens comes from {@link acceptsAguiProto}, the encoder's own negotiation
+ * (`negotiator`'s rule for one type) ported here and held equal to it by `agui-contract.test.ts`. Spec-compliant AG-UI SSE is `data: <json>\n\n` with **no `event:` line** —
  * the type lives inside the JSON — which is why this uses hono's generic `stream()` rather than
  * `streamSSE()` (whose `writeSSE` imposes its own framing and content type).
  *
@@ -16,7 +19,6 @@
  * The pinned `@ag-ui/proto` carries every event the kit emits, so the list is empty.
  */
 
-import { EventEncoder } from '@ag-ui/encoder'
 import type { KitAguiEvent, KitCustomEventName } from '@rocketflare/kit-contracts/ai/agui'
 import { AguiEventType, KIT_CUSTOM_EVENTS } from '@rocketflare/kit-contracts/ai/agui'
 import { type UnitChatCard, unitChatCardProblem } from '@rocketflare/kit-contracts/ai/chat'
@@ -33,19 +35,96 @@ export interface AguiEncoder {
   /** `true` when the client negotiated protobuf (the SSE-only response headers are then wrong). */
   binary: boolean
   /** The bytes for one event, or `null` when this transport cannot carry it. */
-  encode(event: KitAguiEvent): Uint8Array | null
+  encode(event: KitAguiEvent): Promise<Uint8Array | null>
 }
 
-/** Negotiate the transport from an `Accept` header; anything unrecognised falls back to SSE. */
+/** The AG-UI protobuf media type (`@ag-ui/proto`'s `AGUI_MEDIA_TYPE`). */
+export const AGUI_PROTO_MEDIA_TYPE = 'application/vnd.ag-ui.event+proto'
+
+type EncoderModule = typeof import('@ag-ui/encoder')
+
+let encoderModule: Promise<EncoderModule> | undefined
+
+/** `@ag-ui/encoder` (and `@ag-ui/proto` with it), imported once per isolate; a failure is retried. */
+function loadEncoder(): Promise<EncoderModule> {
+  encoderModule ??= import('@ag-ui/encoder').catch((err: unknown) => {
+    encoderModule = undefined
+    throw err
+  })
+  return encoderModule
+}
+
+/** An Accept header split on `sep`, a separator inside double quotes kept (`negotiator`'s split). */
+function splitQuoted(value: string, sep: string): string[] {
+  const out: string[] = []
+  for (const part of value.split(sep)) {
+    const last = out.length - 1
+    if (last >= 0 && ((out[last] as string).split('"').length - 1) % 2 !== 0) {
+      out[last] += sep + part
+    } else out.push(part)
+  }
+  return out
+}
+
+/**
+ * Whether `accept` takes the AG-UI protobuf media type: `EventEncoder`'s `isProtobufAccepted`, the
+ * `negotiator` rule for one provided type. The most specific range that matches it (type, then
+ * subtype, then parameters), then the highest q, then the latest, decides; it is accepted when that
+ * range's q is above 0. An empty or missing header is SSE.
+ */
+export function acceptsAguiProto(accept: string | undefined): boolean {
+  if (!accept) return false
+  const [type, subtype] = AGUI_PROTO_MEDIA_TYPE.split('/') as [string, string]
+  let best = { s: 0, q: 0, o: -1 }
+  splitQuoted(accept, ',').forEach((range, o) => {
+    const m = /^\s*([^\s/;]+)\/([^;\s]+)\s*(?:;(.*))?$/.exec(range.trim())
+    if (!m) return
+    const [, rType = '', rSub = '', rest] = m
+    const params: Record<string, string> = {}
+    let q = 1
+    for (const pair of rest ? splitQuoted(rest, ';').map(p => p.trim()) : []) {
+      const at = pair.indexOf('=')
+      const key = (at < 0 ? pair : pair.slice(0, at)).toLowerCase()
+      const raw = at < 0 ? '' : pair.slice(at + 1)
+      const value = raw[0] === '"' && raw[raw.length - 1] === '"' ? raw.slice(1, -1) : raw
+      if (key === 'q') {
+        q = Number.parseFloat(value)
+        break
+      }
+      params[key] = value
+    }
+    let s = 0
+    if (rType.toLowerCase() === type) s |= 4
+    else if (rType !== '*') return
+    if (rSub.toLowerCase() === subtype) s |= 2
+    else if (rSub !== '*') return
+    const keys = Object.keys(params)
+    if (keys.length > 0) {
+      if (keys.every(k => params[k] === '*' || params[k] === '')) s |= 1
+      else return
+    }
+    if ((best.s - s || best.q - q || best.o - o) < 0) best = { s, q, o }
+  })
+  return best.q > 0
+}
+
+/**
+ * Negotiate the transport from an `Accept` header; anything unrecognised falls back to SSE. The
+ * encoder itself is imported on the first `encode`.
+ */
 export function createAguiEncoder(accept: string | undefined): AguiEncoder {
-  const encoder = new EventEncoder({ accept })
-  const contentType = encoder.getContentType()
-  const binary = contentType !== 'text/event-stream'
+  const binary = acceptsAguiProto(accept)
+  let encoder: InstanceType<EncoderModule['EventEncoder']> | undefined
   return {
-    contentType,
+    contentType: binary ? AGUI_PROTO_MEDIA_TYPE : 'text/event-stream',
     binary,
-    encode(event) {
+    async encode(event) {
       if (binary && PROTO_UNSUPPORTED_EVENTS.includes(event.type)) return null
+      if (!encoder) {
+        const { EventEncoder } = await loadEncoder()
+        // The transport chosen above, stated outright, so the bytes always match the header.
+        encoder = new EventEncoder({ accept: binary ? AGUI_PROTO_MEDIA_TYPE : 'text/event-stream' })
+      }
       return encoder.encodeBinary(event)
     },
   }

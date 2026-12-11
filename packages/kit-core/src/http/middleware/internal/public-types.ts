@@ -6,9 +6,8 @@
  * name, which is where a plugin imports them from.
  */
 import type { RegisteredBindings } from '@rocketflare/kit-contracts/registry/registry'
-import type { Hono } from 'hono'
 import type { AppConfig } from '../../../config/registry'
-import type { AppEnv } from '../../types'
+import type { MountedRouter } from '../../lazy-router'
 
 /**
  * How the host guards one public mount before its router runs. Both are applied by the HOST
@@ -35,8 +34,10 @@ export interface PluginPublicMountOptions {
  * One UNAUTHENTICATED mount: prefix, router and optional guards — no gate, because a feature gate
  * reads `auth.features` and there is no auth here. The prefix must be `/api/hooks/<plugin id>` or
  * beneath it; handlers build `publicCtx(c)` and prove who is calling before they touch a row.
+ * The router may be a loader (`() => import('./hooks').then(m => m.router)`), loaded on the first
+ * request the rate limit and body cap let through (`http/lazy-router.ts`).
  */
-export type PluginPublicMount = readonly [string, Hono<AppEnv>, PluginPublicMountOptions?]
+export type PluginPublicMount = readonly [string, MountedRouter, PluginPublicMountOptions?]
 
 export interface PublicSiteFormPath {
   /** Exact path, e.g. `/forms/contact`. POST only. */
@@ -73,8 +74,10 @@ export interface PublicSitesDeclaration {
    * Answers everything on a matching host, so `/api/*`, `/auth/*` and `/ws` never reach core
    * there. On a cacheable request it receives the URL WITHOUT its query string: what is stored is
    * shared by every visitor to that path, so it must not depend on anything one of them sent.
+   * May be a loader (`() => import('./public/router').then(m => m.router)`): loaded on the first
+   * request the cache does not answer, so a site served from the cache never loads it.
    */
-  router: Hono<AppEnv>
+  router: MountedRouter
   /**
    * CSP additions for a host. Synchronous: it runs on cache hits too. A single page that needs
    * more sets `PUBLIC_SITE_PAGE_CSP_HEADER` on its own response instead; `pathname` is for a path

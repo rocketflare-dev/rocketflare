@@ -36,9 +36,9 @@
  */
 
 import type { SharedPlugin } from '@rocketflare/kit-contracts/plugins/types'
-import type { AppEnv } from '@rocketflare/kit-core/http/types'
+import type { MountedRouter } from '@rocketflare/kit-core/http/lazy-router'
 import type { QuickLink } from '@rocketflare/kit-ui/components/plugins/plugin-slots'
-import type { Hono, MiddlewareHandler } from 'hono'
+import type { MiddlewareHandler } from 'hono'
 import type {
   AnyServerPlugin,
   AnyUiPlugin,
@@ -64,12 +64,20 @@ type NonEmpty<T> = readonly [T, ...T[]]
  * dashboards). `S` is the plugin's shared half; its `id` namespaces every prefix.
  */
 export interface PluginRoutes<S extends SharedPlugin = SharedPlugin> {
-  /** Behind the kit's auth, at `/api/<id>` or below: `[prefix, router, gate?]`. */
-  readonly mounts?: readonly (readonly [ApiPrefix<S['id']>, Hono<AppEnv>, MiddlewareHandler?])[]
-  /** No session, no key, at `/api/hooks/<id>` or below: a webhook, a consent callback. */
+  /**
+   * Behind the kit's auth, at `/api/<id>` or below: `[prefix, router, gate?]`. The router may be a
+   * loader, `() => import('./api/routes').then(m => m.router)`, loaded on the first request under
+   * the prefix (`@rocketflare/kit-core/http/lazy-router`): prefer one for routes that pull heavy
+   * code, so it costs nothing at Worker startup.
+   */
+  readonly mounts?: readonly (readonly [ApiPrefix<S['id']>, MountedRouter, MiddlewareHandler?])[]
+  /**
+   * No session, no key, at `/api/hooks/<id>` or below: a webhook, a consent callback. The router
+   * may be a loader too, loaded after the host's rate limit and body cap let a request through.
+   */
   readonly publicMounts?: readonly (readonly [
     HookPrefix<S['id']>,
-    Hono<AppEnv>,
+    MountedRouter,
     PluginPublicMountOptions?,
   ])[]
   /** Added to the engine's `extensions`, key by key, after the engine's own entries. */

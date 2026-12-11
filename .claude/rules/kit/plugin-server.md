@@ -49,6 +49,13 @@ Paths below are under `apps/web/src/`; the reference plugin's engine is
   `docs/CONCEPTS.md` §16 has the rules.
   One page that embeds something adds its own sources with `PUBLIC_SITE_PAGE_CSP_HEADER` (JSON,
   `PublicSiteCsp`); the middleware applies it on hits and misses and strips it.
+- **Its server code is in every isolate's startup** (whatever its slots reach statically): a
+  library one route or job uses is loaded with `import()` there, nothing heavy runs at module
+  scope, and a mount whose routes pull heavy code is given as a loader
+  (`() => import('./api/routes').then(m => m.router)`), a heavy handler as
+  `lazyHandler(() => import('./jobs/sync'), 'handleSync')` (`@rocketflare/kit-sdk/units`).
+  `pnpm build` names a never-at-startup library and prints the plugin's code bytes
+  (`.claude/rules/kit/worker-startup.md`).
 - **`appOwned` manifest paths are the developer's**: `plugin upgrade` leaves them alone, and
   `plugin remove` needs `--force-app-owned` to delete files changed or added there.
 - **It signs people in through `identityFor(c, '<id>').signIn(...)` and provisions through

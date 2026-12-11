@@ -60,6 +60,7 @@
       "usePermissions"
     ],
     "@rocketflare/kit-sdk/ui-wiring": ["featureGuard", "NavGuard", "UiPlugin", "withPages"],
+    "@rocketflare/kit-sdk/units": ["lazyHandler"],
     "@rocketflare/kit-contracts/plugins/api": [
       "FeatureDefinition",
       "JobOf",

@@ -40,7 +40,10 @@ name: Deploy
 # Each job: verify tag == root package.json version → CI gate (staging only, and only when the
 # commit has no green CI run yet; production re-ships a validated tag) → parity test with REQUIRE_PROVISIONED=1 (no <PLACEHOLDER> may remain) →
 # `pnpm db:migrate:ci` against that environment's Neon branch → build → `wrangler deploy -c
-# dist/api/wrangler.json` with RELEASE_VERSION set to the tag.
+# dist/api/wrangler.json` with RELEASE_VERSION set to the tag. The deploy runs through
+# `packages/kit-tools/bin/wrangler-deploy.mjs`: wrangler's own output and exit code, then one line
+# on its "Worker Startup Time" (a `::warning` above half the limit, read as one sample: a run keeps
+# no history), or a note on a 10021 refusal (docs/DEPLOY.md, "Worker startup").
 #
 # GitHub Environments `staging` and `production`, each with secrets:
 #   DATABASE_URL           that environment's Neon connection string (owner role; migrate.ts
@@ -303,7 +306,7 @@ jobs:
       # wrangler.staging.toml) names the Worker it wrote and `[assets]` as `../ui`.
       - name: Deploy with wrangler (no deployer)
         if: vars.DEPLOYER_URL == ''
-        run: pnpm --filter @rocketflare/web exec wrangler deploy -c dist/api/wrangler.json --var "RELEASE_VERSION:${{ steps.version.outputs.version }}" --var "DEPLOYMENT_ID:${{ github.run_id }}-${{ github.run_attempt }}"
+        run: pnpm --filter @rocketflare/web exec node ../../packages/kit-tools/bin/wrangler-deploy.mjs -c dist/api/wrangler.json --var "RELEASE_VERSION:${{ steps.version.outputs.version }}" --var "DEPLOYMENT_ID:${{ github.run_id }}-${{ github.run_attempt }}"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -488,7 +491,7 @@ jobs:
 
       - name: Deploy with wrangler (no deployer)
         if: vars.DEPLOYER_URL == ''
-        run: pnpm --filter @rocketflare/web exec wrangler deploy -c dist/api/wrangler.json --var "RELEASE_VERSION:${{ steps.version.outputs.version }}" --var "DEPLOYMENT_ID:${{ github.run_id }}-${{ github.run_attempt }}"
+        run: pnpm --filter @rocketflare/web exec node ../../packages/kit-tools/bin/wrangler-deploy.mjs -c dist/api/wrangler.json --var "RELEASE_VERSION:${{ steps.version.outputs.version }}" --var "DEPLOYMENT_ID:${{ github.run_id }}-${{ github.run_attempt }}"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

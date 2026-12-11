@@ -318,6 +318,12 @@ source and compares each name with this kit's ledger: a name the kit lacks fails
 outside the kit's plugin entries warns, and a kit outside the range warns. Then it runs the
 package's own `typecheck` script, the proof that it builds (`--no-typecheck` skips it).
 
+**Its cost at Worker startup is yours to keep down**: every app that installs it pays it in every
+isolate. A heavy library goes behind `import()` on the path that uses it, a mount whose routes pull
+one takes a loader. `pnpm build` names a never-at-startup library with its importer chain and
+prints the plugin's share on its own line; `pnpm startup` profiles it, and `pnpm startup --cloud`
+before a release. The practice: `.claude/rules/kit/worker-startup.md`.
+
 **Put a sorted plugin together from its scaffold.** The engine imports no route, page or nav:
 the scaffold's `apps/web/src/plugins/<id>/server.ts` calls `withRoutes(engine, { mounts,
 publicMounts })` (`@rocketflare/kit-sdk/assembly`) and its `ui.ts` calls `withPages(engineUi, {

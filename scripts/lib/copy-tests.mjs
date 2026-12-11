@@ -133,6 +133,10 @@ export const COPY_TESTS = Object.freeze({
         file: 'apps/web/tests/kit-only/replant-database.test.ts',
         why: "runs drizzle-kit over the app's migrations, the plugins' included",
       },
+      {
+        file: 'apps/web/tests/kit-only/worker-startup-ban.test.ts',
+        why: 'builds the Worker with every installed plugin in it and holds the never-at-startup check end to end',
+      },
     ],
   },
 })

@@ -34,11 +34,11 @@ import type { RegisteredBindings } from '@rocketflare/kit-contracts/registry/reg
 import type { AppConfig } from '@rocketflare/kit-core/config/registry'
 import type { Database } from '@rocketflare/kit-core/db/client'
 import type { EventHandler } from '@rocketflare/kit-core/events/internal/types'
+import type { MountedRouter } from '@rocketflare/kit-core/http/lazy-router'
 import type {
   PluginPublicMount,
   PublicSitesDeclaration,
 } from '@rocketflare/kit-core/http/middleware/internal/public-types'
-import type { AppEnv } from '@rocketflare/kit-core/http/types'
 import type { PluginLoginMethodDeclaration } from '@rocketflare/kit-core/identity/sign-in/internal/plugin-login-methods'
 import type { SsoPolicy } from '@rocketflare/kit-core/identity/sign-in/sso-policy'
 import type { JobHandler } from '@rocketflare/kit-core/jobs/internal/consumer'
@@ -60,7 +60,7 @@ import type {
 import type { NavGuard } from '@rocketflare/kit-ui/hooks/useNavGuard'
 import type { NavBadgeSource, PluginNavGroup } from '@rocketflare/kit-ui/navigation/nav-config'
 import type { NotificationLinks } from '@rocketflare/kit-ui/navigation/notificationLink'
-import type { Hono, MiddlewareHandler } from 'hono'
+import type { MiddlewareHandler } from 'hono'
 import type { ComponentType, LazyExoticComponent } from 'react'
 import type { AgentToolContext } from './ai'
 import type { EmailHandler } from './email'
@@ -70,6 +70,8 @@ import type { PluginUploadTarget } from './uploads'
 // The public-surface slot types are kit-core's
 // (`@rocketflare/kit-core/http/middleware/internal/public-types`), so the middleware that serves
 // them names no plugin type; a plugin imports them from here, as ever.
+// A mount's router may be a loader (`RouterLoader`), loaded on first use.
+export type { MountedRouter, RouterLoader } from '@rocketflare/kit-core/http/lazy-router'
 export type {
   PluginPublicMount,
   PluginPublicMountOptions,
@@ -97,8 +99,12 @@ export type {
   NotificationLinks,
 } from '@rocketflare/kit-ui/navigation/notificationLink'
 
-/** One entry of the mount table in `api/index.ts`: prefix, router, optional gate. */
-export type PluginMount = readonly [string, Hono<AppEnv>, MiddlewareHandler?]
+/**
+ * One entry of the mount table in `api/index.ts`: prefix, router, optional gate. The router may be
+ * a loader (`() => import('./api/routes').then(m => m.router)`): it is loaded on the first request
+ * under the prefix and dispatched within the same context (`@rocketflare/kit-core/http/lazy-router`).
+ */
+export type PluginMount = readonly [string, MountedRouter, MiddlewareHandler?]
 
 /** What `pnpm plugin check` verifies before an install, mirrored from the plugin's manifest. */
 export interface PluginRequires {

@@ -37,6 +37,10 @@ import {
 import { identityFormatter } from '../../src/upgrade/upgrade-plan.mjs'
 import { verifyTree } from '../../src/upgrade/verify-lib.mjs'
 import { appTree, ID, PKG, SUBDIR, UI, V100, V101 } from './fixtures/plugin-repo'
+
+/** A file of the plugin's scaffold folder in the app that no release ships: the app's own edit. */
+const EXTRA_APP = 'apps/web/src/plugins/orders/app-edit.ts'
+
 import type { SealedTree } from './fixtures/sealed-tree'
 import { snapshot } from './fixtures/upgrade-run'
 
@@ -739,5 +743,91 @@ describe('what a later plugin release may add and still install here', () => {
     const findings = packageFindings(t.root, ID)
     expect(findings.filter(f => f.severity === 'fail')).toEqual([])
     expect(findings.some(f => f.problem.includes('./mcp'))).toBe(true)
+  })
+
+  // A plugin's own subpath (`./engine`): an entry its scaffold loads at startup instead of a
+  // heavier one (`./server` re-exports every service). The kit wires none of it; the plugin's own
+  // imports are what make it legitimate, and only they do.
+  const ENGINE = "export { ordersServer as ordersEngine } from './server'\n"
+  const withEngine = (files: Record<string, string | null>) => {
+    const repo = forgeRepo()
+    repo.publish('1.0.0', {
+      ...V100,
+      'package.json': withPkg({
+        exports: {
+          ...JSON.parse(V100['package.json'] as string).exports,
+          './engine': './src/engine.ts',
+        },
+      }),
+      'src/engine.ts': ENGINE,
+      ...files,
+    })
+    const t = app()
+    install(t, repo)
+    return t
+  }
+  const engineFindings = (t: SealedTree) =>
+    packageFindings(t.root, ID).filter(f => f.problem.includes('./engine'))
+
+  it("an export its scaffold imports is the plugin's own: no finding", () => {
+    const t = withEngine({
+      [`scaffold/${UI}`]:
+        "import { ordersEngine } from '@rocketflare/plugin-orders/engine'\nexport const ordersUi = { id: 'orders', ordersEngine }\n",
+    })
+    expect(read(t, UI)).toContain("'@rocketflare/plugin-orders/engine'")
+    expect(packageFindings(t.root, ID)).toEqual([])
+  })
+
+  it("an export another of its entries loads with import() is the plugin's own", () => {
+    const t = withEngine({
+      'src/contracts.ts':
+        "export const ordersShared = { id: 'orders' }\nexport const load = () => import('@rocketflare/plugin-orders/engine')\n",
+    })
+    expect(engineFindings(t)).toEqual([])
+  })
+
+  it("an export only the app scaffold imports (the app edited it) is the plugin's own", () => {
+    const t = withEngine({})
+    expect(engineFindings(t).map(f => f.severity)).toEqual(['warn'])
+    t.write(EXTRA_APP, "export type { ordersEngine } from '@rocketflare/plugin-orders/engine'\n")
+    expect(engineFindings(t)).toEqual([])
+  })
+
+  it('an export named in a comment, or imported from outside the plugin, only warns', () => {
+    // Its file missing too: a subpath nothing imports is a later kit's, never a failure here.
+    const t = withEngine({
+      'src/engine.ts': null,
+      [`scaffold/${UI}`]:
+        "// not '@rocketflare/plugin-orders/engine', which nothing imports\nexport const ordersUi = { id: 'orders' }\n",
+    })
+    t.write(
+      'apps/web/src/ui/other.ts',
+      "import { ordersEngine } from '@rocketflare/plugin-orders/engine'\nexport const x = ordersEngine\n"
+    )
+    const found = engineFindings(t)
+    expect(found.map(f => f.severity)).toEqual(['warn'])
+    expect(found[0].problem).toContain('no file of the plugin imports')
+  })
+
+  it('an own export is held to the src/ rules: a missing file or an internal/ one fails', () => {
+    const scaffold = {
+      [`scaffold/${UI}`]:
+        "import { ordersEngine } from '@rocketflare/plugin-orders/engine'\nexport const ordersUi = { id: 'orders', ordersEngine }\n",
+    }
+    const missing = withEngine({ ...scaffold, 'src/engine.ts': null })
+    expect(engineFindings(missing).map(f => f.severity)).toEqual(['fail'])
+    expect(engineFindings(missing)[0].problem).toContain('does not exist')
+    const internal = withEngine({
+      ...scaffold,
+      'package.json': withPkg({
+        exports: {
+          ...JSON.parse(V100['package.json'] as string).exports,
+          './engine': './src/internal/engine.ts',
+        },
+      }),
+      'src/internal/engine.ts': ENGINE,
+    })
+    expect(engineFindings(internal).map(f => f.severity)).toEqual(['fail'])
+    expect(engineFindings(internal)[0].problem).toContain('under internal/')
   })
 })

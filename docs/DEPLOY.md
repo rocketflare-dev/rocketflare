@@ -642,13 +642,13 @@ All steps run at the repository root; the root scripts fan out with `pnpm -r` / 
                                      tag == ROOT package.json version?
                                      → REQUIRE_PROVISIONED=1 pnpm --filter @rocketflare/web test:config
                                      → pnpm db:migrate:ci (staging DATABASE_URL) → pnpm --filter @rocketflare/web build:staging
-                                     → pnpm --filter @rocketflare/web exec wrangler deploy -c dist/api/wrangler.json --var RELEASE_VERSION:X.Y.Z
+                                     → pnpm --filter @rocketflare/web exec node ../../packages/kit-tools/bin/wrangler-deploy.mjs -c dist/api/wrangler.json --var RELEASE_VERSION:X.Y.Z
                                                                                     │
                                                               verify on staging: /api/health, /api/ready (the database, either driver), nav version
                                                                                     │
  gh release create X.Y.Z ──► deploy.yml ─► production job (environment: production, checkout the release tag)
                                      tag == ROOT version? → REQUIRE_PROVISIONED=1 test:config → db:migrate:ci (production)
-                                     → build → pnpm --filter @rocketflare/web exec wrangler deploy -c dist/api/wrangler.json --var RELEASE_VERSION:X.Y.Z
+                                     → build → pnpm --filter @rocketflare/web exec node ../../packages/kit-tools/bin/wrangler-deploy.mjs -c dist/api/wrangler.json --var RELEASE_VERSION:X.Y.Z
 
  workflow_dispatch(environment) ──► either job from the dispatched ref (first deploy; emergencies);
                                     staging goes through guard → gated → ci exactly as a tag does
@@ -879,7 +879,31 @@ deploys as its version (`v1.2.3` in the footer), a `workflow_dispatch` from a br
 dist/api/wrangler.json`) exist as escape hatches; CI is the path. `wrangler deploy` always runs
 with `apps/web` as cwd and names the built config, `-c dist/api/wrangler.json` (from
 `wrangler.toml`, or `wrangler.staging.toml` under `build:staging`), so its assets directory
-(`dist/ui`) resolves — never call it from the root.
+(`dist/ui`) resolves — never call it from the root. Every one of these uploads runs through
+`packages/kit-tools/bin/wrangler-deploy.mjs`, which passes `wrangler deploy` its arguments and
+then reads the startup figure ("Worker startup" below).
+
+### Worker startup
+
+Cloudflare refuses an upload whose startup goes over 1 s of CPU (error 10021, "Script startup
+exceeded CPU time limit"). One upload's "Worker Startup Time" varies 2–4× for the same build, so
+the same code can pass at 400 ms and fail on the next upload. After each upload the deploy prints
+one line:
+
+- `✔ Worker startup: N ms …` — within the margin.
+- `⚠ Worker startup: … max M ms over the last K uploads, above 50% of the 1000 ms limit` — the
+  maximum of the last 5 uploads of this Worker (kept per Worker name, so staging and production
+  apart, in `apps/web/.wrangler/startup-history.json`, gitignored) is above 500 ms. In CI nothing
+  persists between runs, so the figure is read as one sample, and the warning is an annotation on
+  the run.
+- `✖ Worker startup went over … (10021)` — the upload was refused. A retry may pass, but the
+  margin is the real problem.
+
+The line never changes the deploy's exit code. On a warning or a refusal, measure with `pnpm
+startup --cloud` (the median and the maximum of 8 uploads to a throwaway Worker), find what is
+heavy with `pnpm startup`, and follow `.claude/rules/kit/worker-startup.md` (CONCEPTS §10,
+"Worker startup"). Through an external deployer the upload is the deployer's, and nothing reads
+the figure.
 
 ## Cloudflare API token scopes
 

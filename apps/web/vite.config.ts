@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { cloudflare } from '@cloudflare/vite-plugin'
+import { workerBuildReport } from '@rocketflare/kit-tools/deploy/worker-build-report'
 import { applyPageIdentity, pageIdentity } from '@rocketflare/kit-tools/design/page-identity'
 import { uiBuildReport } from '@rocketflare/kit-tools/design/ui-build-report'
 import { devAliases, readPluginDevs } from '@rocketflare/kit-tools/plugins/plugin-dev'
@@ -83,6 +84,14 @@ export default defineConfig(({ command }) => ({
       // use out of the start-up set and into the views that use them, Home's among them.
       views: { home: { modules: ['src/ui/pages/home-sections.ts'], jsGzipBytes: 26_500 } },
     }),
+    // The Worker build's report for `packages/kit-tools/bin/check-worker-bundle.mjs` (CONCEPTS §10,
+    // "Worker startup"): the code bytes (string and template literals left out) of the chunks
+    // `worker.js` imports statically, by owner and largest unit. The figures are information, not a
+    // limit: the limit that counts is Cloudflare's on the whole Worker's startup, whoever owns the
+    // code, watched at deploy and by `pnpm startup --cloud`. `banMode: 'report'` prints a library
+    // on the never-at-startup list found at startup with the chain of imports that brought it in;
+    // 'fail' fails the build on it. Add the app's own bans with `neverAtStartup`.
+    workerBuildReport({ webDir, banMode: 'report' }),
   ],
   root: 'src/ui',
   environments: {

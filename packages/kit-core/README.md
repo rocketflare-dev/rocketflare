@@ -92,8 +92,9 @@ This package's public modules, by folder:
 - `activity/`: `activity` · `admin/`: `admin-console` · `config/`: `build`, `registry` · `db/`:
   `client`, `supplements` · `files/`: `files`, `upload-targets`, `uploads` · `home/`: `home` ·
   `jobs/`: `validated-jobs` · `notifications/`: `notifications` · `observability/`: `logger`, `telemetry` ·
-  `realtime/`: `ws-router` · `units/`: `live-record`, `units` · `platform/`: `host`, `types`
-- `http/`: `api-prefixes`, `errors`, `pagination`, `route-helpers`, `router`, `types`, `validate`;
+  `realtime/`: `ws-router` · `units/`: `lazy-handler`, `live-record`, `units` · `platform/`: `host`, `types`
+- `http/`: `api-prefixes`, `errors`, `lazy-router`, `pagination`, `route-helpers`, `router`, `types`,
+  `validate`;
   `http/middleware/`: every middleware but `internal/`
 - `identity/`: `admission`, `profile`, `providers`, `tables/users`; `identity/api-keys/`:
   `api-key-admin`; `identity/idp/`: `identity-events-router`; `identity/providers/`:

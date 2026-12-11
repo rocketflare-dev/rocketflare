@@ -9,6 +9,7 @@
     "./database/db-roles": "./src/database/db-roles.ts",
     "./database/internal/sql": "./src/database/internal/sql.ts",
     "./database/migrate": "./src/database/migrate.ts",
+    "./deploy/worker-build-report": "./src/deploy/worker-build-report.mjs",
     "./design/internal/contrast": "./src/design/internal/contrast.mjs",
     "./design/page-identity": "./src/design/page-identity.mjs",
     "./design/ui-build-report": "./src/design/ui-build-report.mjs",

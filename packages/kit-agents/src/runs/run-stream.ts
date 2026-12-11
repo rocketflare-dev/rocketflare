@@ -191,7 +191,7 @@ export async function runStreamBody(
   const writeGroup = async (events: KitAguiEvent[], seq: number | null): Promise<void> => {
     const frames: Uint8Array[] = []
     for (const event of events) {
-      const bytes = encoder.encode(event)
+      const bytes = await encoder.encode(event)
       if (bytes) frames.push(bytes)
     }
     for (let i = 0; i < frames.length; i++) {

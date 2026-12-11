@@ -856,7 +856,8 @@ function moduleConstants(program) {
  * that it is imported from (or this file, when declared here). The path may be a constant
  * (`[ISSUES_API_ROOT, router]`), resolved by `constantResolver`: the file's own `const`, or one
  * imported from a plugin file, one or two hops away. A tuple whose path does not resolve to one
- * string, or whose router is not a plain name, is skipped. Then, unless a declaration said
+ * string, or whose router is neither a plain name nor a loader (`() => import('./x')…`, followed to
+ * the file it imports), is skipped. Then, unless a declaration said
  * otherwise, `/api/<id>`, `/api/hooks/<id>` and every manifest `apiPrefixes` entry are scaffold —
  * the routes a plugin serves are scaffold by default.
  */
@@ -889,8 +890,12 @@ export function mountTable(pluginId, manifest, sources, { fileSet, byModule, sor
           if (el?.type !== 'ArrayExpression') continue
           const prefix = constant(el.elements[0], s.file)
           const router = el.elements[1]
-          if (!prefix || router?.type !== 'Identifier') continue
-          const from = imported.get(router.name)
+          if (!prefix) continue
+          // A router, or its loader (`() => import('./api/routes').then(m => m.router)`): the
+          // file the loader imports is the router's.
+          const from =
+            router?.type === 'Identifier' ? imported.get(router.name) : loaderSource(router)
+          if (router?.type !== 'Identifier' && !from) continue
           const file = from ? pluginFileOf(fileSet, byModule, s.file, from) : s.file
           if (!file) continue
           table.push({
@@ -915,6 +920,26 @@ export function mountTable(pluginId, manifest, sources, { fileSet, byModule, sor
       table.push({ prefix: clean, sort: 'scaffold', router: null })
   }
   return table
+}
+
+/** The module a router loader imports (`() => import('./x').then(…)`), or null for anything else. */
+function loaderSource(node) {
+  if (node?.type !== 'ArrowFunctionExpression' && node?.type !== 'FunctionExpression') return null
+  let found = null
+  const visit = n => {
+    if (found || !n || typeof n !== 'object') return
+    if (Array.isArray(n)) {
+      for (const x of n) visit(x)
+      return
+    }
+    if (n.type === 'ImportExpression' && n.source?.type === 'Literal') {
+      found = n.source.value
+      return
+    }
+    for (const k of Object.keys(n)) if (!SKIP_KEYS.has(k)) visit(n[k])
+  }
+  visit(node.body)
+  return typeof found === 'string' ? found : null
 }
 
 /**

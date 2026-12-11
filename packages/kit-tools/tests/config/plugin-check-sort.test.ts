@@ -371,6 +371,20 @@ describe('plugin check — a route is scaffold when its ROUTER file is', () => {
     expect(engineTest(files, "it('x', () => request('/cube-api/v1/load'))\n")).toHaveLength(1)
   })
 
+  it('follows a router loader to the file it imports', () => {
+    const files = withEngineRouters()
+    files[`${P}/index.ts`] = files[`${P}/index.ts`]?.replace(
+      "    ['/cube-api', cubeRouter],",
+      "    ['/cube-api', () => import('./query/router').then(m => m.cubeRouter)],"
+    ) as string
+    expect(engineTest(files, "it('x', () => request('/cube-api/v1/load'))\n")).toEqual([])
+    files[`${P}/index.ts`] = files[`${P}/index.ts`]?.replace(
+      "import('./query/router')",
+      "import('./api/mount')"
+    ) as string
+    expect(engineTest(files, "it('x', () => request('/cube-api/v1/load'))\n")).toHaveLength(1)
+  })
+
   it('takes an apiPrefixes entry no declaration mounts as scaffold, by default', () => {
     expect(
       engineTest(withEngineRouters(), "it('x', () => request('/gamma-pages/home'))\n")

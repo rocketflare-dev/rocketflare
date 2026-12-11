@@ -74,7 +74,7 @@ user or membership itself — that is the point.
 
 ## 6. Copying its shape into your own plugin
 
-Most plugins start as a copy of this one, so two shapes are worth copying exactly:
+Most plugins start as a copy of this one, so three shapes are worth copying exactly:
 
 - **Thin routes.** `api/routes.ts` validates, makes ONE call into `services/notes.ts` and answers.
   Each `…As(ctx: RequestCtx, …)` service takes the request context whole and does the checks in
@@ -92,6 +92,10 @@ Most plugins start as a copy of this one, so two shapes are worth copying exactl
   `pnpm plugin export <id> --in-place`, then `pnpm plugin check`:
   every `shape:` warning names the file and the fix. A plugin with no sort gets one `unsorted`
   warning; none of them changes the exit code.
+- **The mounts in `server.ts`.** The authed mount is a loader, so its routes leave Worker startup;
+  copy it for a router whose routes pull code nothing else at startup imports. The public mount is
+  eager: one small router whose imports load at startup anyway gains nothing from a loader. Which
+  to pick, and how to see the difference: `.claude/rules/kit/worker-startup.md`.
 
 ## 7. Deleting it
 

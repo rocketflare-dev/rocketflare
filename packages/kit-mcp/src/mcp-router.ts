@@ -19,9 +19,11 @@
  *    the organisation's exposure — once, outside the SDK's server factory;
  * 7. the SDK's handler, inside the tenant scope, with the response buffered so no tool runs
  *    after the scope's transaction has closed.
+ *
+ * The SDK and `server.ts` are imported at step 7, on the first call that reaches it, never at
+ * Worker startup (CONCEPTS §10, "Worker startup"): a deployment without `mcp` never compiles them.
  */
 
-import { createMcpHandler } from '@modelcontextprotocol/server'
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import { withTenantScope } from '@rocketflare/kit-core/db/internal/tenant-scope'
 import { deploymentFeatures } from '@rocketflare/kit-core/features/internal/resolve'
@@ -41,7 +43,6 @@ import { createMiddleware } from 'hono/factory'
 import { McpChallengeError, resolveMcpCaller } from './internal/caller'
 import { mcpResourceMetadataUrl, mcpResourceUrl, touchMcpGrant } from './internal/tokens'
 import { mcpToolsFor } from './internal/tools'
-import { buildMcpServer } from './server'
 
 export const mcpRouter = createRouter()
 
@@ -180,6 +181,10 @@ async function serve(c: AppContext, slug: string | undefined): Promise<Response>
       settings: caller.settings,
     })
 
+    const [{ createMcpHandler }, { buildMcpServer }] = await Promise.all([
+      import('@modelcontextprotocol/server'),
+      import('./server'),
+    ])
     const handler = createMcpHandler(
       () =>
         buildMcpServer(

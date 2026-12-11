@@ -67,7 +67,7 @@ and `./contracts`. The engine imports no scaffold file (`pnpm plugin check` fail
 |---|---|
 | `SharedPlugin.features` | `example-feature`, one flag gating the nav item, the page and the mount (the kit ships none) |
 | `SharedPlugin.subjects` | `ExampleNote`, granted per role by `ServerPlugin.grants`: admin-level `manage`, member `read` + `create` |
-| `SharedPlugin.jobs` | `example-feature.ping`, the smoke job; the shortest handler in the kit is `src/jobs/ping.ts` |
+| `SharedPlugin.jobs` | `example-feature.ping`, the smoke job; the shortest handler in the kit is `src/jobs/ping.ts`, registered as `lazyHandler(() => import('./jobs/ping'), 'handleExamplePing')` so it loads with its first job, not at Worker startup |
 | schema | `example_notes`: `tenantRef()` + `timestamps()` + `tenantIsolation()`, indexes led by `tenant_id`. The app generates its migration (`pnpm db:generate`); the package ships none |
 | `ServerPlugin.mounts` | `/api/example-feature` CRUD behind `requireFeature(EXAMPLE_FEATURE_FLAG)`, attached in the server assembly: the gate is on the MOUNT, 404 not 403. Thin routes (the scaffold's `api/routes.ts`): each makes one call to an `…As(ctx, …)` service in `src/services/notes.ts`, which takes the request context whole and guards, checks the id, finds the row and applies the own-row rule, in that order |
 | `ServerPlugin.publicMounts` | `/api/hooks/example-feature/ping`, with NO session: `POST /api/example-feature/ping-link` mints a `signState` URL carrying the tenant, the public handler `verifyState`s it, re-checks the flag with `ctx.features(tenantId)` (no `requireFeature` can run without auth) and enqueues. The shape of every consent callback and webhook |

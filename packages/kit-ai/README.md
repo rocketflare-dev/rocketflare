@@ -128,7 +128,7 @@ The smaller areas:
 | `decisions/` | the `ctx.decide` engines behind ONE seam (`types.ts`: `DecisionClient { provider, method, ask(request, { model, signal }) }`). `typesafe.ts` is TypeSafe's System One API (Jev) over plain `fetch`: the request IS the shared `DecisionRequest`; a status maps to an `AiError` through `codeForStatus`; 429 and 529 are retried twice in the call (`TYPESAFE_RETRY_DELAYS_MS`, `sleep` injectable); a noul's confidence is derived (`\|2p − 1\|`; the wire carries none); a missing answer throws rather than returning a partial set. `internal/llm.ts` is the fallback: ONE forced `submit_judgments` call whose schema has a property per question (`p_yes`, an option map, `level_<i>`), normalised, with confidence from the SAME shared formulas, `method: 'llm_self_report'`. Resolution is `models/internal/resolve.ts`'s `resolveDecisions` |
 | `chat/chat-turn.ts` | ONE implementation of a streamed chat turn, in AG-UI (rules below) |
 | `chat/agui-router.ts` | `POST /api/agui/run`, the AG-UI protocol endpoint the app mounts: it reconciles the input against the stored conversation and calls the same turn |
-| `chat/internal/agui.ts` | the AG-UI transport and the pure pieces the encoder does not cover; `aguiToolEvents`, shared by both chat paths |
+| `chat/internal/agui.ts` | the AG-UI transport and the pure pieces the encoder does not cover; `aguiToolEvents`, shared by both chat paths. The encoder loads on a stream's first event; `acceptsAguiProto` negotiates before it |
 | `chat/conversations.ts` | the kit chat's conversations as their owner acts on them: every rule behind `apps/web/src/api/routes/chat.ts` but the stream. `listConversationsAs` (`{ items, total }`), `createConversationAs` (`create Conversation`, then `resolveChat`, the 503 before any row, then the row and its activity through `defer`), `getConversationAs`, `conversationStatsAs` / `compactConversationAs` (`read Conversation` AND `manage AiConfig`; compact is 409 `nothing_to_compact` or a forced `chat.compact` job on the REQUIRED `jobs`), `deleteConversationAs`, `conversationForTurnAs` (`update Conversation`: the row `prepareChatTurn` is handed). Each asserts first, then `requireUuid`, then the tenant AND owner read (another member's thread is the 404, an admin's view included). `toConversation` / `toMessage` |
 | `chat/chat-history.ts` · `chat-compact.ts` · `chat-stats.ts` · `internal/home-sections.ts` | how much of a thread a turn replays (`CHAT_HISTORY_MAX_CHARS`) · the `chat.compact` job, folding what no longer fits into a rolling summary · the chat inspector's derived figures · the chat part of Home (chat readiness) |
 | `unit.ts` · `chat/unit.ts` · `knowledge/unit.ts` | the three units (above): the base's spend part of Home; chat's job and Home part; knowledge's jobs, dropped-job handling, upload target, visibility resource, Home part and re-embed hook |
@@ -137,7 +137,8 @@ The smaller areas:
 
 - **A new model provider:** an enum value in `@rocketflare/kit-contracts/ai/config` (appended
   last), a `PROVIDERS` entry in `models/providers.ts`, an adapter branch in
-  `models/internal/client.ts`, a case in `packages/kit-ai/tests/config/ai-client.test.ts`.
+  `models/internal/client.ts` (a provider SDK is imported on the first call, as the Anthropic one
+  is, never at module scope), a case in `packages/kit-ai/tests/config/ai-client.test.ts`.
 - **A new model:** a row in `packages/kit-contracts/tests/config/model-traits.test.ts` and its traits in
   `@rocketflare/kit-contracts/ai/internal/models`; never branch on a model id anywhere else.
 - **A new tool:** not here. A tool lives with what it serves: a domain's or a plugin's `tools`

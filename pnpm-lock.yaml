@@ -213,7 +213,7 @@ importers:
         specifier: ^0.45.4
         version: 0.45.4(@neondatabase/serverless@1.2.0)(@opentelemetry/api@1.10.0)(postgres@4.0.0)
       hono:
-        specifier: ^4.13.16
+        specifier: 4.13.16
         version: 4.13.16
       hono-pino:
         specifier: ^0.10.3
@@ -563,7 +563,7 @@ importers:
         specifier: ^0.45.4
         version: 0.45.4(@neondatabase/serverless@1.2.0)(@opentelemetry/api@1.10.0)(postgres@4.0.0)
       hono:
-        specifier: ^4.13.16
+        specifier: 4.13.16
         version: 4.13.16
       typescript:
         specifier: ^7.0.2
