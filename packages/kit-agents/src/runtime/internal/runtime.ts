@@ -617,6 +617,7 @@ export async function executeRun(
       run,
       meter,
       logger,
+      host: { units, contracts },
     })
     const output = await withAgentTrace(
       agent.meta.key,

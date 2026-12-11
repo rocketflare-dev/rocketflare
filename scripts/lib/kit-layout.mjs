@@ -729,6 +729,8 @@ export const LAYOUT = Object.freeze({
     added: {
       'governance/audit-retention.ts':
         "split from runs/sweeps.ts: the audit record's retention is governance's, not the runs'",
+      'runs/internal/feature-gate.ts':
+        "new in 1.x: an agent's flag (`meta.feature`) on the starts with no person in hand, read from the organisation's features",
     },
   },
 

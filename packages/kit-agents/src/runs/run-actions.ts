@@ -46,6 +46,7 @@ import type { AgentsConfig } from '../config'
 import type { AgentsDatabase } from '../internal/database'
 import type { UnitRunDeps } from '../interrupts/asks'
 import type { AgentRunRow } from '../schema'
+import { agentFeatureDisabled } from './internal/feature-gate'
 import {
   type AgentRunEngine,
   appendEventAtomic,
@@ -123,9 +124,7 @@ function mayStartAgent(auth: StartGate, agents: AgentDirectory, agentKey: string
 export function assertMayStart(auth: StartGate, agents: AgentDirectory, agentKey: string): void {
   const unitId = agents.unitOf(agentKey)
   if (!mayOpenUnit(auth, unitId)) throw new DomainUnavailableError(unitId)
-  if (!agentFeatureOn(auth, agents, agentKey)) {
-    throw new NotFoundError(`Not found: agent ${agentKey}`, ERROR_CODES.featureDisabled)
-  }
+  if (!agentFeatureOn(auth, agents, agentKey)) throw agentFeatureDisabled(agentKey)
 }
 
 /**

@@ -30,6 +30,7 @@ import type { AgentKey } from '@rocketflare/kit-contracts/registry/agents'
 import { isRunActive } from '@rocketflare/kit-contracts/registry/agents'
 import type { Logger } from '@rocketflare/kit-core/observability/logger'
 import type { RoleMatrix } from '@rocketflare/kit-core/permissions/roles'
+import type { HostSlice } from '@rocketflare/kit-core/platform/host'
 import type { Realtime } from '@rocketflare/kit-core/realtime/internal/realtime'
 import type { CoreUnit } from '@rocketflare/kit-core/units/units'
 import { and, eq } from 'drizzle-orm'
@@ -37,6 +38,7 @@ import { type RunMeter, remainingBudget } from '../budgets/internal/meter'
 import type { AgentsConfig } from '../config'
 import type { AgentDirectory } from '../definition'
 import type { AgentsDatabase } from '../internal/database'
+import { assertAgentFeatureOnForTenant } from '../runs/internal/feature-gate'
 import {
   type AgentRunEngine,
   enqueueRun,
@@ -87,6 +89,8 @@ export interface SpawnDeps {
   run: AgentRunRow
   meter: RunMeter
   logger: Logger
+  /** The app's units and contracts: the organisation's features, an agent's flag, resolve over them. */
+  host: HostSlice<'features'>
 }
 
 /**
@@ -107,6 +111,10 @@ export function createSpawn(deps: SpawnDeps) {
       const childId = await idempotentRunId(run.tenantId, agentKey, `spawn:${run.id}:${key}`)
       let child = await getRun(db, run.tenantId, childId)
       if (!child) {
+        // A child behind a flag that is off for the organisation is refused (404
+        // `feature_disabled`), thrown into the parent like any refused start. Only before it
+        // exists: a child already started runs on, as a started run does when its flag turns off.
+        await assertAgentFeatureOnForTenant(db, cfg, deps.host, deps.agents, run.tenantId, agentKey)
         // Before the child exists: a parent already at its budget must not hand out a share of
         // nothing — the child would fail on its first call anyway, having cost a run.
         await meter.check()

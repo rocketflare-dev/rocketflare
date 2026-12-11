@@ -26,9 +26,9 @@ Paths below are under `apps/web/src/`; the reference plugin's engine is
   `entries`; the rest is engine.
 - **A feature flag gates the MOUNT, not each route** — `requireFeature('<id>')` as the third element
   (404 `feature_disabled`); never `access Feature:<id>` (global admins' `manage all` passes it). An
-  agent behind the flag declares `meta.feature: '<id>'`: `GET /api/agents` omits it and a person's
-  start is the same 404. A start from a job or a trigger does not read it: check
-  `ctx.features(tenantId)` there.
+  agent behind the flag declares `meta.feature: '<id>'`: `GET /api/agents` omits it, and every
+  start where it is off is the same 404 — a person's (the session's features), and a job's or an
+  event's `ctx.startAgentRun`, an event trigger or a `ctx.spawn` child (the organisation's).
 - **A prefix outside `/api`** goes in `apiPrefixes` (else the SPA catch-all answers `index.html`)
   and needs `[assets] run_worker_first` in BOTH tomls (provision writes it); in development the
   Worker runs inside Vite, so the same entry routes it there with nothing to proxy.

@@ -24,6 +24,7 @@
     "./interrupts/internal/interrupts": "./src/interrupts/internal/interrupts.ts",
     "./relations": "./src/relations.ts",
     "./runs/internal/artifacts": "./src/runs/internal/artifacts.ts",
+    "./runs/internal/feature-gate": "./src/runs/internal/feature-gate.ts",
     "./runs/internal/runs": "./src/runs/internal/runs.ts",
     "./runs/internal/settled": "./src/runs/internal/settled.ts",
     "./runs/internal/subject": "./src/runs/internal/subject.ts",
