@@ -412,6 +412,77 @@ describe('release (the root version and CHANGELOG.md)', () => {
     expect(r.leftovers.map((l: { key: string }) => l.key)).toEqual(['version'])
     expect(written(r, 'CHANGELOG.md')).toBe(HISTORY)
   })
+
+  describe('LICENSE and SECURITY.md (the app’s legal and disclosure choices)', () => {
+    const KIT_LICENSE = 'MIT License\n\nCopyright (c) 2026 The Kit\n'
+    const NEW_KIT_LICENSE = 'MIT License\n\nCopyright (c) 2026-2027 The Kit\n'
+    const OWN_LICENSE =
+      'Copyright (c) 2026 Acme. All rights reserved.\nProprietary and confidential.\n'
+    const KIT_SECURITY = '# Security\n\nReport to the kit.\n'
+    const OWN_SECURITY = '# Security\n\nReport to security@acme.example.\n'
+    const legal = (
+      old: Record<string, string>,
+      pin: Record<string, string>,
+      nowExtra: Record<string, string> = { 'LICENSES/kit-MIT.txt': NEW_KIT_LICENSE }
+    ) => {
+      const at = (files: Record<string, string>) => (p: string) => files[p] ?? null
+      const bytes = (files: Record<string, string>) => (p: string) =>
+        p in files ? Buffer.from(files[p] as string) : null
+      const oldFiles = { 'package.json': planted, ...old }
+      const nowFiles = {
+        'package.json': planted,
+        'CHANGELOG.md': EMPTY,
+        LICENSE: NEW_KIT_LICENSE,
+        'SECURITY.md': KIT_SECURITY,
+        ...nowExtra,
+      }
+      return releaseSeam.run({
+        old: at(oldFiles),
+        oldBytes: bytes(oldFiles),
+        pin: at(pin),
+        now: at(nowFiles),
+        nowBytes: bytes(nowFiles),
+        carryIds: (id: string) => (id === 'release' ? ['carry-legal'] : []),
+      })
+    }
+
+    it('carries a LICENSE and SECURITY.md the app changed, whole, so a replant never relicenses it', () => {
+      const r = legal(
+        { LICENSE: OWN_LICENSE, 'SECURITY.md': OWN_SECURITY },
+        { LICENSE: KIT_LICENSE, 'SECURITY.md': KIT_SECURITY }
+      )
+      expect(written(r, 'LICENSE')).toBe(OWN_LICENSE)
+      expect(written(r, 'SECURITY.md')).toBe(OWN_SECURITY)
+      expect(r.covers).toEqual(['carry-legal'])
+      expect(r.notes.join('\n')).toMatch(/LICENSE: the app's own[^\n]*carried whole/)
+    })
+
+    it("keeps the kit's MIT notice beside the app's own LICENSE: 1.0's LICENSES/kit-MIT.txt, or written from 1.0's LICENSE", () => {
+      const kept = legal({ LICENSE: OWN_LICENSE }, { LICENSE: KIT_LICENSE })
+      expect(written(kept, 'LICENSES/kit-MIT.txt')).toBeNull()
+      expect(kept.notes.join('\n')).toMatch(/kit's notice stays in LICENSES\/kit-MIT\.txt/)
+      const missing = legal({ LICENSE: OWN_LICENSE }, { LICENSE: KIT_LICENSE }, {})
+      expect(written(missing, 'LICENSE')).toBe(OWN_LICENSE)
+      expect(written(missing, 'LICENSES/kit-MIT.txt')).toBe(NEW_KIT_LICENSE)
+    })
+
+    it("takes 1.0's when the app left the kit's file as it was at the pin", () => {
+      const r = legal(
+        { LICENSE: KIT_LICENSE, 'SECURITY.md': KIT_SECURITY },
+        { LICENSE: KIT_LICENSE, 'SECURITY.md': KIT_SECURITY }
+      )
+      expect(written(r, 'LICENSE')).toBeNull()
+      expect(written(r, 'SECURITY.md')).toBeNull()
+    })
+
+    it('carries the app’s file when the pin has none to compare with, and keeps 1.0’s when the app deleted it', () => {
+      const own = legal({ LICENSE: OWN_LICENSE }, {})
+      expect(written(own, 'LICENSE')).toBe(OWN_LICENSE)
+      const deleted = legal({}, { LICENSE: KIT_LICENSE })
+      expect(written(deleted, 'LICENSE')).toBeNull()
+      expect(deleted.leftovers.map((l: { key: string }) => l.key)).toEqual(['LICENSE'])
+    })
+  })
 })
 
 describe('brand', () => {

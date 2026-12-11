@@ -70,7 +70,8 @@ the rollback brought back a working 0.51.4.
    nothing to write is recorded in the next one's commit instead of an empty one): migrations,
    tomls (every one of the app's `[vars]` values and its crons; a cron 1.0's toml declares that
    the app moved is put back, as an item), `.dev.vars.example` and the app's test ports, config,
-   the app's release number and `CHANGELOG.md` (which 1.0's rename would restart), brand, theme,
+   the app's release number and `CHANGELOG.md` (which 1.0's rename would restart), a `LICENSE` or
+   `SECURITY.md` the app changed (the kit's MIT notice kept in `LICENSES/kit-MIT.txt`), brand, theme,
    runtime names, hooks, CI, the app's units, the provenance file, and the app's own files.
 5. **Guidance, tests, rewrite, plugins**: the app's own text in its 1.0 homes; its tests sorted
    (unchanged kit tests dropped, changed ones by their 1.0 home, its own carried); the imports of
