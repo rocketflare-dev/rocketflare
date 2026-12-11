@@ -271,12 +271,14 @@ kit-ui's `streams/internal/websocketStore.ts` (written by `streams/internal/webs
   `vite.config.ts` groups what the entry imports statically (`$initial`) into the entry, a
   `vendor` chunk and a `plugins` chunk (each plugin's eager `ui/index.ts` and the contracts it
   reads), so no lazy page joins them, the entry stays the app's, and the count does not move with
-  the import graph. `packages/kit-tools/bin/check-ui-bundle.mjs` fails above the app's ceilings
+  the import graph. `packages/kit-tools/bin/check-ui-bundle.mjs` checks the app's ceilings
   (`uiBuildReport({ startUp, views })` in `vite.config.ts`: files and gzip bytes of JavaScript for
   a first visit, and for Home's lazy sections beyond it; a plugin's share and its chunk are not
-  counted, nor the stylesheet), on a start-up module only a lazy import reaches, on a plugin's
-  module in the entry chunk, and on a second copy of a shared library among the bundle's modules.
-  Raise a ceiling only with the reason in the commit. One copy is held at resolution too: a
+  counted, nor the stylesheet). In an app a ceiling crossed is a **warning** (the build passes and
+  prints it: look at what reached start-up, then trim it or raise the ceiling with the reason in the
+  commit); in the kit repository it fails. It fails everywhere on a start-up module only a lazy
+  import reaches, on a plugin's module in the entry chunk, and on a second copy of a shared library
+  among the bundle's modules. One copy is held at resolution too: a
   library the app and a UI package share (`UI_SHARED_LIBRARIES`, `packages/kit-tools/src/repository/source-roots.mjs`)
   is the package's `peerDependency`, and `tests/config/ui-single-copy.test.ts` fails a package
   that resolves its own copy

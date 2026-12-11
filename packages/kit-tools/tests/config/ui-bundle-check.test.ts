@@ -217,6 +217,19 @@ describe('check-ui-bundle: the start-up budget', () => {
     ])
   })
 
+  it('only warns above a ceiling in an app (budget: warn)', () => {
+    const tight = build(
+      entry,
+      { [entry]: 'shell' },
+      { budget: { startUp: { files: 2, jsGzipBytes: 10_000 } } }
+    )
+    const warnings: string[] = []
+    expect(checkUiBundle(tight, { budget: 'warn', warnings })).toEqual([])
+    expect(warnings).toEqual([
+      'the start-up set (what index.html loads) loads 3 files, above its ceiling of 2',
+    ])
+  })
+
   it('fails above the gzip ceiling, and leaves an installed plugin’s share out of it', () => {
     const app = noise(4000, 1)
     const plugin = noise(4000, 2)
