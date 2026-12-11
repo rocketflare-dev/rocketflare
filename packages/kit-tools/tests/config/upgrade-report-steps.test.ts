@@ -69,6 +69,25 @@ describe('the steps of a porting note', () => {
 })
 
 describe('the report on an upgrade', () => {
+  it("writes a note's package names in the app's names: a filter that matches the app's package", () => {
+    const { kit, copy } = scene()
+    kit.release('1.0.1', {
+      'apps/web/src/home.ts': "export const title = 'Rocketflare'\nexport const home = '/start'\n",
+      'docs/upgrades/1.0.1.md': note(
+        [
+          '- In `.github/workflows/deploy.yml`, run `pnpm --filter @rocketflare/web startup` after the build, importing from `@rocketflare/kit-core/http`.',
+        ].join('\n')
+      ),
+    })
+    const r = upgrade(copy, ['--to', '1.0.1'])
+    expect(r.exitCode, r.out).toBe(0)
+    const md = readFileSync(r.report?.md ?? '', 'utf8')
+    const section = md.slice(md.indexOf('## What a person must do'))
+    expect(section).toContain('`pnpm --filter @acme-desk/web startup`')
+    expect(section).not.toContain('@rocketflare/web')
+    expect(section).toContain('`@rocketflare/kit-core/http`')
+  })
+
   it('drops the no-action steps, lists the done ones apart, and numbers only what is left', () => {
     const { kit, copy } = scene()
     copy.write(

@@ -61,6 +61,7 @@ import {
   deriveNames,
   isBinary,
   isExcluded,
+  KIT,
 } from '../setup/internal/rename-lib.mjs'
 import { skillAdditionsFor } from './guidance-split.mjs'
 import {
@@ -1320,7 +1321,7 @@ function planReport(plan, { root, base, target }) {
   const taken = takenPaths(plan)
   for (const { version, path: file, parsed } of notesInRange(base, target)) {
     const data = parsed.data
-    const howToApply = sectionOf(parsed.body, '## How to apply') ?? ''
+    const howToApply = inAppNames(sectionOf(parsed.body, '## How to apply') ?? '', target.names)
     plan.notes.push({
       version,
       path: file,
@@ -1329,13 +1330,27 @@ function planReport(plan, { root, base, target }) {
       migrations: Array.isArray(data.migrations) ? data.migrations : [],
       howToApply,
       steps: noteSteps(howToApply, taken),
-      conflicts: sectionOf(parsed.body, '## Conflicts to expect') ?? '',
+      conflicts: inAppNames(sectionOf(parsed.body, '## Conflicts to expect') ?? '', target.names),
     })
     for (const m of Array.isArray(data.migrations) ? data.migrations : []) {
       plan.database.migrations.push({ version, migration: m })
     }
   }
   plan.notes.sort((a, b) => compareVersions(a.version, b.version))
+}
+
+/**
+ * A porting note's text with each package name in this app's names, as the rename writes them in
+ * the app (`@rocketflare/web` → `@<slug>/web`; the kit's packages keep theirs): a step that says
+ * `pnpm --filter @rocketflare/web …` would match no package in the app. Only the package names: the
+ * note's prose about the kit stays the kit's.
+ */
+export function inAppNames(text, names) {
+  if (!names || !text) return text
+  return text.replace(
+    new RegExp(`@${KIT.slug}/[\\w.-]+`, 'g'),
+    ref => applyReplacements(ref, names).text
+  )
 }
 
 /**
