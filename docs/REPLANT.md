@@ -186,8 +186,12 @@ compared and an edit the app made to them is missed.
 
 Said plainly, so nobody relies on it:
 
-- **A real app.** The replant has run on scratch copies only: the two rehearsal copies above, and
-  the fixtures of its tests. The first pilot on a real app is the next step.
+- **Real apps, so far.** Two real apps have replanted: a heavily edited one onto 1.0.0 (hundreds of
+  items, six of its own plugins converted to packages), and one that edited almost nothing onto
+  1.2.0 (twelve items, `finish` green on its first run, every page and role equal to its 0.x self).
+  Each found defects the rehearsals had not (a stale local `main`, an own `LICENSE` replaced, a
+  parity compare that could not pass on a release that adds a table); each is fixed with a test.
+  A real app with published plugins carried as packages has not replanted yet.
 - **The live database step**: the role rename and its rollback are proved on a local Postgres 17
   (and the `neon` driver through its local proxy), and on a restored copy of a seeded database;
   not on Neon itself, where the migration owner is not a superuser; never on a copy of real
