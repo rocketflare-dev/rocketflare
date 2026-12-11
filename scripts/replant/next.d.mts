@@ -30,3 +30,14 @@ export function rowOf(
   proposal: string
   texts: string[]
 }
+export function pluginsStepGuide(
+  inventory:
+    | {
+        plugins?: {
+          id: string
+          origin?: string
+          source?: { repo?: string | null } | null
+        }[]
+      }
+    | undefined
+): { args: string[]; lines: string[] }
