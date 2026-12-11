@@ -1,4 +1,4 @@
-# The 1.0 seams: where an edit to kit code goes instead
+# The 1.x seams: where an edit to kit code goes instead
 
 Rung 2 of the ladder. Each row: what the app writes, where, and the 0.x edit it replaces. A seam
 leaves the package as released, so it is always preferred over an edit to the package file. Paths are from the
@@ -81,5 +81,5 @@ table is the domain's `db/schema.ts`. The kit-sdk subpaths a domain imports are 
 - Kit behaviour changed (a default, a limit with no config var, a provider option): edit.
 - Hiding kit menu links, a realtime subscription hook, a public agent-run step API,
   constraint-aware unique violations, per-provider model options: edit, and say in the item's
-  note that 1.0 has no seam for it.
+  note that 1.x has no seam for it.
 - Email templates are neutral and have no slot: edit.

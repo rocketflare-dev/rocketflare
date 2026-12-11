@@ -38,7 +38,7 @@ function carryVersion(ctx, writes, leftovers, notes) {
   const app = versionOf(ctx.old(ROOT_PACKAGE))
   const planted = versionOf(theirs)
   if (app === null || planted === null) {
-    const which = app === null ? "the app's" : "1.0's"
+    const which = app === null ? "the app's" : "1.x's"
     leftovers.push(
       versionLeftover(
         `${which} root \`version\` could not be read: set it to the app's last released version by hand (git tag == root version)`
@@ -53,7 +53,7 @@ function carryVersion(ctx, writes, leftovers, notes) {
   const text = withVersion(theirs, app)
   if (text === null) {
     leftovers.push(
-      versionLeftover(`the app's version ${app} could not be set on 1.0's file: set it by hand`)
+      versionLeftover(`the app's version ${app} could not be set on 1.x's file: set it by hand`)
     )
     return
   }
@@ -74,7 +74,7 @@ export const seam = {
     carryLegal(ctx, writes, leftovers, notes)
     const ours = ctx.oldBytes(CHANGELOG)
     if (ours === null) {
-      notes.push(`${CHANGELOG}: the app had none: 1.0's empty one stays`)
+      notes.push(`${CHANGELOG}: the app had none: 1.x's empty one stays`)
       return { writes, leftovers, notes, covers: writes.length ? ctx.carryIds('release') : [] }
     }
     const theirs = ctx.nowBytes(CHANGELOG)
@@ -101,7 +101,7 @@ function carryLegal(ctx, writes, leftovers, notes) {
           leftover(
             file,
             file,
-            `${file}: the app deleted the kit's; 1.0 planted its own. Keep it, or delete it again (the app's choice)`
+            `${file}: the app deleted the kit's; 1.x planted its own. Keep it, or delete it again (the app's choice)`
           )
         )
       }
@@ -128,5 +128,5 @@ function keepKitNotice(ctx, kitLicense, writes, notes) {
   }
   if (kitLicense === null) return
   writes.push({ path: KIT_NOTICE, bytes: kitLicense, mode: 'file' })
-  notes.push(`${KIT_NOTICE}: the kit's MIT notice, from 1.0's LICENSE, beside the app's own`)
+  notes.push(`${KIT_NOTICE}: the kit's MIT notice, from 1.x's LICENSE, beside the app's own`)
 }

@@ -38,6 +38,7 @@ export function dirtyPaths(wt: string): string[]
 export function commitWrites(
   wt: string,
   writes: readonly Write[],
-  message: { subject: string; body: string[]; done: string[] }
+  message: { subject: string; body: string[]; done: string[]; phase?: string }
 ): string | null
+export const STEP_SUBJECT: RegExp
 export function writeBesideState(stateDir: string, rel: string, text: string): string

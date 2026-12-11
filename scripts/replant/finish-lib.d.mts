@@ -28,6 +28,8 @@ export function handOverSteps(args: {
   main: string
   /** The app's 0.x role: the hand-over names the `DROP ROLE` a person may run once it is idle. */
   legacyRole?: string
+  /** The release replanted onto, named in the hand-over's install line. */
+  version?: string
 }): string[]
 export function renderReport(args: {
   state: ReplantState

@@ -116,7 +116,7 @@ export function threeWay({ base, ours, theirs }, labels = {}) {
         '-L',
         labels.base ?? 'the kit at the pin',
         '-L',
-        labels.theirs ?? 'the kit at 1.0',
+        labels.theirs ?? 'the kit at 1.x',
         'ours',
         'base',
         'theirs',
@@ -613,7 +613,7 @@ export function mergeCss({ base, ours, targets, appendTo, filter = () => true })
         n.value = c.node.value
         n.important = c.node.important
         touched.add(at)
-        applied.push(`${clash ? 'kept the app’s value over 1.0’s for' : 'set'} ${key} { ${prop} }`)
+        applied.push(`${clash ? 'kept the app’s value over 1.x’s for' : 'set'} ${key} { ${prop} }`)
       } else {
         target.append(postcss.decl({ prop, value: c.node.value, important: c.node.important }))
         touched.add(at)

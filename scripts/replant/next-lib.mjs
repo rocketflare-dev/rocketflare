@@ -570,7 +570,7 @@ export async function pendingPhases(state, wt, { planHasWrites }) {
   if (dirty.length) return out
   if (await planHasWrites('plugins')) {
     out.push(
-      phaseItem('plugins', "the copy's installed plugins are not carried into the 1.0 tree yet")
+      phaseItem('plugins', "the copy's installed plugins are not carried into the 1.x tree yet")
     )
     return out
   }
@@ -624,7 +624,7 @@ export async function scaffoldProposal(state, item, inventory) {
   let how
   if (kitChange.added === 0 && kitChange.removed === 0) {
     text = scope(ours)
-    how = "the kit did not change this file between the pin and 1.0: the copy's file, whole"
+    how = "the kit did not change this file between the pin and 1.x: the copy's file, whole"
   } else {
     const kit = await kitSide(inventory.report)
     try {
@@ -634,7 +634,7 @@ export async function scaffoldProposal(state, item, inventory) {
       conflicts = merged.conflicts
       how =
         conflicts === 0
-          ? 'a clean three-way merge (base: the kit at the pin; ours: the copy; theirs: 1.0)'
+          ? 'a clean three-way merge (base: the kit at the pin; ours: the copy; theirs: 1.x)'
           : `a three-way merge with ${conflicts} conflict(s) marked <<<<<<< ||||||| ======= >>>>>>>: re-apply the copy's intent by hand there`
     } finally {
       kit.close()

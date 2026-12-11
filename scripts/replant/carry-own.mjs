@@ -26,7 +26,7 @@ export const seam = {
           leftover(
             `sealed:${p}`,
             p,
-            `${p}: the app's own file sits inside a kit or plugin package's folder in 1.0: move it to the app (a domain), or, when it belongs in the package, add it there as a direct edit (\`pnpm kit:verify\` lists it)`,
+            `${p}: the app's own file sits inside a kit or plugin package's folder in 1.x: move it to the app (a domain), or, when it belongs in the package, add it there as a direct edit (\`pnpm kit:verify\` lists it)`,
             null,
             { inventory: f.id }
           )
@@ -43,7 +43,7 @@ export const seam = {
             leftover(
               `taken:${p}`,
               p,
-              `${p}: the app's own file, at a path 1.0 now uses for its own file: not overwritten; move the app's elsewhere (its old text is at the branch point)`,
+              `${p}: the app's own file, at a path 1.x now uses for its own file: not overwritten; move the app's elsewhere (its old text is at the branch point)`,
               null,
               { inventory: f.id }
             )

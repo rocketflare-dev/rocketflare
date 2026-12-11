@@ -254,7 +254,7 @@ describe('the destructive-SQL check', () => {
     expect(removeSupersededDrops(shared).removed).toEqual([])
   })
 
-  it('every superseded drop is recreated by the 1.0 supplement it names', async () => {
+  it('every superseded drop is recreated by the 1.x supplement it names', async () => {
     const schema = await import('../../src/db/schema/index')
     const supplements = composedSqlSupplements(schema as Record<string, unknown>)
     for (const drop of SUPERSEDED_DROPS) {
@@ -500,7 +500,7 @@ function urlOf(database: string): string {
   return url.toString()
 }
 
-/** The replanted folder: the copy's carried, then 1.0's own later migrations (what generate writes). */
+/** The replanted folder: the copy's carried, then 1.x's own later migrations (what generate writes). */
 function replantedFolder(target = role): string {
   const dir = copyFolder(legacy)
   expect(carryMigrations(dir, legacy, { role: target }).refused).toEqual([])

@@ -85,7 +85,7 @@ export function carryAssembly({ file, base, ours, theirs, examples = [] }) {
     return {
       how: 'proposal',
       added: [],
-      leftovers: [leftover(file, file, `${file}: the app edited it and 1.0 has no such file`)],
+      leftovers: [leftover(file, file, `${file}: the app edited it and 1.x has no such file`)],
     }
   }
   if (base !== null && sameText(base, theirs))
@@ -99,7 +99,7 @@ export function carryAssembly({ file, base, ours, theirs, examples = [] }) {
         leftover(
           file,
           file,
-          `${file}: the app's edit is not only added registrations, and 1.0 changed the file: re-apply it (${p.conflicts ? `the proposal has ${p.conflicts} conflict(s)` : 'the proposal merged cleanly: check it, then take it'})`,
+          `${file}: the app's edit is not only added registrations, and 1.x changed the file: re-apply it (${p.conflicts ? `the proposal has ${p.conflicts} conflict(s)` : 'the proposal merged cleanly: check it, then take it'})`,
           null,
           {
             proposal: { path: file, text: p.text, conflicts: p.conflicts },
@@ -173,7 +173,7 @@ export function carryAssembly({ file, base, ours, theirs, examples = [] }) {
         leftover(
           `array:${name}`,
           file,
-          `${file}: 1.0 has no \`${name}\` to add the app's ${fresh.map(e => e.text).join(', ')} to`
+          `${file}: 1.x has no \`${name}\` to add the app's ${fresh.map(e => e.text).join(', ')} to`
         )
       )
       continue
@@ -202,7 +202,7 @@ export function carryAssembly({ file, base, ours, theirs, examples = [] }) {
       leftover(
         `removed:${r.key}`,
         file,
-        `${file}: the app removed \`${r.text}\`, which 1.0 still has: remove it (with what it registers) if the app means to`
+        `${file}: the app removed \`${r.text}\`, which 1.x still has: remove it (with what it registers) if the app means to`
       )
     )
   }
@@ -234,7 +234,7 @@ export const seam = {
       if (r.how === 'whole')
         notes.push(`${file}: the app's, taken whole (the kit's side is unchanged since the pin)`)
       if (r.how === 'examples')
-        notes.push(`${file}: the app only removed the kit's examples, as the plant did: 1.0's kept`)
+        notes.push(`${file}: the app only removed the kit's examples, as the plant did: 1.x's kept`)
       if (r.how === 'merged') notes.push(`${file}: added ${r.added.join('; ') || 'nothing'}`)
       leftovers.push(...r.leftovers.map(l => ({ ...l, ...(id ? { inventory: id } : {}) })))
       if (id && r.leftovers.length === 0) covers.push(id)

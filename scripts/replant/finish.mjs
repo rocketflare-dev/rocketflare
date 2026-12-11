@@ -27,6 +27,7 @@ import { databaseSteps, handOverSteps, itemCommits, renderReport } from './finis
 import { regenerateUnitDoors, UNIT_DOORS } from './next-done.mjs'
 import { changedPaths, loadLoop, orderedOpen, pendingPhases, readInventory } from './next-lib.mjs'
 import { removeSkill } from './next-skill.mjs'
+import { STEP_SUBJECT } from './sort-context.mjs'
 import { replantHistory, writeState } from './state.mjs'
 
 export const USAGE = `usage: node scripts/replant.mjs finish <worktree> [--apply] [--no-gate]
@@ -224,7 +225,11 @@ export async function main(argv, io = consoleIo()) {
     commits: itemCommits(withSubjects),
     dropped,
     checks,
-    others: withSubjects.filter(c => !Object.keys(c.trailers).some(k => k.startsWith('Replant-'))),
+    others: withSubjects.filter(
+      c =>
+        !Object.keys(c.trailers).some(k => k.startsWith('Replant-')) &&
+        !STEP_SUBJECT.test(c.subject)
+    ),
     rootVersion,
     legacyRole,
   })
@@ -273,6 +278,7 @@ export async function main(argv, io = consoleIo()) {
       branch: state.branch,
       main: state.copy.main,
       legacyRole,
+      version,
     }).map(l => `     ${l}`)
   )
   return EXIT.ok

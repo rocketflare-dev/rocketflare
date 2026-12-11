@@ -47,15 +47,15 @@ import { importSpecifiers } from '../../packages/kit-tools/src/repository/source
 export const MAKEUP_PINS = Object.freeze([
   {
     re: /^apps\/web\/tests\/config\/(permissions|domain-roles)\.test\.ts$|(^|\/)(abilities|roles?|role-matrix)[^/]*\.test\.[cm]?[jt]sx?$/,
-    seam: 'the role matrix: in 1.0 it is app data, cells in `src/kit.ts` (`withCells`) and roles in `APP_ROLES` (`packages/shared/src/units.ts`); `pnpm web roles:table` and the roles conformance suite hold it',
+    seam: 'the role matrix: in 1.x it is app data, cells in `src/kit.ts` (`withCells`) and roles in `APP_ROLES` (`packages/shared/src/units.ts`); `pnpm web roles:table` and the roles conformance suite hold it',
   },
   {
     re: /^apps\/web\/tests\/ui\/(sidenav|navigation-entries|assembly-nav|assembly-units|home)\.test\.tsx?$|(^|\/)(nav|navigation|side-?nav|user-menu)[^/]*\.test\.[cm]?[jt]sx?$/,
-    seam: "the nav and the Home page: in 1.0 they are the app's, its units' nav entries (`src/app-ui.ts`) and its own pages",
+    seam: "the nav and the Home page: in 1.x they are the app's, its units' nav entries (`src/app-ui.ts`) and its own pages",
   },
   {
     re: /^apps\/web\/tests\/config\/(prompt-keys|event-names)-registry\.test\.ts$|(^|\/)[^/]*registr(y|ies)[^/]*\.test\.[cm]?[jt]sx?$/,
-    seam: 'the registries (jobs, crons, tools, prompts, events): in 1.0 the app registers its own through its domain (`defineDomain` in `src/<slug>/`)',
+    seam: 'the registries (jobs, crons, tools, prompts, events): in 1.x the app registers its own through its domain (`defineDomain` in `src/<slug>/`)',
   },
 ])
 
@@ -138,7 +138,7 @@ export function helperImports(code, file, { pinHas, scope, home, testkitExports 
     if (!was?.startsWith('apps/web/tests/') || isTestFile(was)) continue
     const now = home(was)
     if (now === null) {
-      problems.push({ specifier: spec, was, now: null, why: 'gone in 1.0', replacement: null })
+      problems.push({ specifier: spec, was, now: null, why: 'gone in 1.x', replacement: null })
       continue
     }
     const pkg = /^packages\/(kit-[a-z-]+)\/(.*)$/.exec(now)

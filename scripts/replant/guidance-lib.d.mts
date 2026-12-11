@@ -88,3 +88,6 @@ export function separateNormalised(
   kitTexts: readonly (string | null | undefined)[],
   options?: { domains?: readonly string[] }
 ): { app: Block[]; edited: Block[]; kit: number }
+
+/** `text` moved from the file `from` to `to`, its relative markdown links rebased to `to`'s folder. */
+export function rebaseLinks(text: string, from: string, to: string): string

@@ -46,12 +46,12 @@ import { publicFormsOf } from './public-forms.mjs'
  * form, and one a 1.0 entry exports elsewhere names those entries.
  */
 export function goneDetail(name, answer) {
-  if (answer?.replacement) return `\`${name}\` is gone in 1.0: ${answer.replacement}`
+  if (answer?.replacement) return `\`${name}\` is gone in 1.x: ${answer.replacement}`
   const form = publicFormsOf([name])[0]
-  if (form) return `\`${name}\` left its 0.x module in 1.0: ${form.use}`
+  if (form) return `\`${name}\` left its 0.x module in 1.x: ${form.use}`
   if (answer?.candidates?.length)
-    return `\`${name}\` is not at its 0.x module's 1.0 home; 1.0 exports a \`${name}\` from ${answer.candidates.join(', ')}: check it is the same thing`
-  return `\`${name}\` is not exported anywhere in 1.0`
+    return `\`${name}\` is not at its 0.x module's 1.x home; 1.x exports a \`${name}\` from ${answer.candidates.join(', ')}: check it is the same thing`
+  return `\`${name}\` is not exported anywhere in 1.x`
 }
 
 /** The web app's alias of the test kit, which only its own files resolve. */
@@ -110,26 +110,26 @@ export function declarationSignature(file, text, name) {
  */
 export const ITEM_KINDS = Object.freeze({
   internal:
-    'the name is kit-internal in 1.0 (another kit package may import it, an app may not): climb the ladder (the public form through the injected context, a seam, then an edit to the package file)',
+    'the name is kit-internal in 1.x (another kit package may import it, an app may not): climb the ladder (the public form through the injected context, a seam, then an edit to the package file)',
   private:
     'the name lives in a module of a kit package that no entry exports, or is no longer exported at all: use its public form if the item names one, else climb the ladder',
   moved:
-    "the kit file moved in 1.0 to a place no package entry exports (a script into a package's `bin/`): import the name from the file the item names, by its path, as 1.0's own tests do, or carry what the import was for another way",
-  gone: 'no 1.0 module exports the name: use what replaced it (named on the item when the design or the API table names it), or move the code that needed it',
+    "the kit file moved in 1.x to a place no package entry exports (a script into a package's `bin/`): import the name from the file the item names, by its path, as 1.x's own tests do, or carry what the import was for another way",
+  gone: 'no 1.x module exports the name: use what replaced it (named on the item when the design or the API table names it), or move the code that needed it',
   'app-added-to-kit-module':
     'the copy added this name inside a kit file, and its own code imports it from there: move the symbol to the app file the item names (with the edit that added it), then point this import at it',
   signature:
-    "the name is 1.0's, but the copy wrote this file against its own form of it (a name it added that 1.0 now ships, or a kit declaration it changed): import 1.0's from the entry the item names and fit this file to 1.0's signature; an edit item that closes as obsolete does not change these callers",
+    "the name is 1.x's, but the copy wrote this file against its own form of it (a name it added that 1.x now ships, or a kit declaration it changed): import 1.x's from the entry the item names and fit this file to 1.x's signature; an edit item that closes as obsolete does not change these callers",
   'ambiguous-split':
-    'the module was split in 1.0 and this import names it whole (a namespace import, `export *`, `import()`), or the name has several unrelated 1.0 homes: import each member from the entry the item lists',
+    'the module was split in 1.x and this import names it whole (a namespace import, `export *`, `import()`), or the name has several unrelated 1.x homes: import each member from the entry the item lists',
   'mock-of-sealed':
     'a test mocks a module that is now inside a kit package and not public: an app cannot resolve it to mock it; use the public test-kit helper the item names, or test through the public entry',
   'unsafe-rename':
-    'the member was renamed in 1.0 but another binding in the file shares the old or the new name: the import was aliased (`new as old`) so the file compiles; rename the uses by hand and drop the alias',
+    'the member was renamed in 1.x but another binding in the file shares the old or the new name: the import was aliased (`new as old`) so the file compiles; rename the uses by hand and drop the alias',
   deprecated:
-    'the name still works in 1.0 but is deprecated, and its replacement has a different shape: move to the replacement the item names when convenient',
+    'the name still works in 1.x but is deprecated, and its replacement has a different shape: move to the replacement the item names when convenient',
   collision:
-    'the own file sits where 1.0 now has a file of its own: rename or move the own file, then run the rewriter again',
+    'the own file sits where 1.x now has a file of its own: rename or move the own file, then run the rewriter again',
   unresolved:
     'the specifier names no file at the copy’s commit and no library: the import was already broken in the copy; fix or remove it',
   parse: 'the file does not parse, so nothing in it was rewritten: fix it and run again',
@@ -513,14 +513,14 @@ export function rewriteSource({ file, oldFile, text: original, ctx }) {
     if (rec.parts) {
       return {
         item: 'ambiguous-split',
-        detail: `split in 1.0 across ${rec.parts.join(', ')}`,
+        detail: `split in 1.x across ${rec.parts.join(', ')}`,
         candidates: rec.parts,
       }
     }
     if (rec.homes.length === 0) {
       return {
         item: 'gone',
-        detail: rec.replacement ? `replaced by ${rec.replacement}` : `${kitPath} has no 1.0 home`,
+        detail: rec.replacement ? `replaced by ${rec.replacement}` : `${kitPath} has no 1.x home`,
       }
     }
     if (rec.tier === 'kit-internal')
@@ -536,7 +536,7 @@ export function rewriteSource({ file, oldFile, text: original, ctx }) {
         spec: specFor({ spec: rec.spec, file: rec.file, tier: rec.tier }, keepAs),
         file: rec.file,
       }
-    return { item: 'gone', detail: `${kitPath} has no importable 1.0 home` }
+    return { item: 'gone', detail: `${kitPath} has no importable 1.x home` }
   }
 
   for (const lit of literals) {
@@ -695,7 +695,7 @@ export function rewriteSource({ file, oldFile, text: original, ctx }) {
           lineItem(
             'signature',
             name,
-            `\`${name}\`, which the copy added to ${kitPath}, is a 1.0 export of its own (${shipped[0]}): import 1.0's and fit this file to its signature, which may differ from the copy's`,
+            `\`${name}\`, which the copy added to ${kitPath}, is a 1.x export of its own (${shipped[0]}): import 1.x's and fit this file to its signature, which may differ from the copy's`,
             { definedIn: kitPath, candidates: shipped.map(spec => `${spec}#${name}`) }
           )
         } else if (
@@ -737,7 +737,7 @@ export function rewriteSource({ file, oldFile, text: original, ctx }) {
             lineItem(
               'moved',
               name,
-              `${kitPath} moved to ${rec.file} in 1.0: import \`${name}\` from there`,
+              `${kitPath} moved to ${rec.file} in 1.x: import \`${name}\` from there`,
               { movedTo: rec.file, candidates: [`${rec.file}#${name}`] }
             )
           } else if (ctx.maps.symbols[kitPath]) {
@@ -747,7 +747,7 @@ export function rewriteSource({ file, oldFile, text: original, ctx }) {
               'gone',
               name,
               rec
-                ? `${kitPath} has no 1.0 home, and the replant's symbol map does not cover it: find where \`${name}\` went`
+                ? `${kitPath} has no 1.x home, and the replant's symbol map does not cover it: find where \`${name}\` went`
                 : `${kitPath} is not a kit module the replant's maps know: find where \`${name}\` went`
             )
           }
@@ -769,7 +769,7 @@ export function rewriteSource({ file, oldFile, text: original, ctx }) {
           lineItem(
             'signature',
             name,
-            `the copy changed \`${name}\`'s signature in ${typeof changedIn === 'string' ? changedIn : kitPath}, and this file calls the copy's form: fit it to 1.0's \`${a.name ?? name}\` (${target})`,
+            `the copy changed \`${name}\`'s signature in ${typeof changedIn === 'string' ? changedIn : kitPath}, and this file calls the copy's form: fit it to 1.x's \`${a.name ?? name}\` (${target})`,
             { candidates: [`${target}#${a.name ?? name}`] }
           )
         }
@@ -792,7 +792,7 @@ export function rewriteSource({ file, oldFile, text: original, ctx }) {
           if (isImport && local === name) {
             const r2 = renameBinding(program, name, a.name, s.local)
             if (r2.unsafe) {
-              lineItem('unsafe-rename', name, `\`${name}\` is \`${a.name}\` in 1.0; ${r2.unsafe}`, {
+              lineItem('unsafe-rename', name, `\`${name}\` is \`${a.name}\` in 1.x; ${r2.unsafe}`, {
                 candidates: [`${target}#${a.name}`],
               })
               add(
@@ -818,11 +818,11 @@ export function rewriteSource({ file, oldFile, text: original, ctx }) {
       }
       const detail =
         a.to === 'internal'
-          ? `\`${name}\` is kit-internal in 1.0 (${a.spec})`
+          ? `\`${name}\` is kit-internal in 1.x (${a.spec})`
           : a.to === 'private'
-            ? `\`${name}\` is ${a.unexported ? 'declared but not exported' : 'in a module no entry exports'} in 1.0 (${a.file})`
+            ? `\`${name}\` is ${a.unexported ? 'declared but not exported' : 'in a module no entry exports'} in 1.x (${a.file})`
             : a.to === 'ambiguous'
-              ? `\`${name}\` has several 1.0 homes`
+              ? `\`${name}\` has several 1.x homes`
               : goneDetail(name, a)
       const kind = a.to === 'ambiguous' ? 'ambiguous-split' : a.to
       const formCandidates = a.to === 'gone' ? publicFormsOf([name]).flatMap(f => f.candidates) : []

@@ -22,6 +22,7 @@ import { pluginGuidanceNote } from '../../../../scripts/replant/guidance.mjs'
 import {
   compareDomains,
   pathLookup,
+  rebaseLinks,
   renderAppFile,
   rewritePaths,
   ruleGlob,
@@ -108,7 +109,7 @@ const PERMISSIONS_KIT = TEST(
   "  it('members read', () => {\n    expect('member').toBe('member')\n  })\n"
 )
 const SIDENAV_KIT = TEST('sidenav', "  it('lists', () => {\n    expect(2).toBe(2)\n  })\n")
-/** The copy's own block in a nav pin (rule 4): the app's, and it names a helper 1.0 moved. */
+/** The copy's own block in a nav pin (rule 4): the app's, and it names a helper 1.x moved. */
 const ACME_NAV_BLOCK =
   "describe('the Acme nav', () => {\n  it('has invoices', () => {\n    expect(testDb).toBeTruthy()\n  })\n})\n"
 const SIDENAV_COPY = SIDENAV_KIT.replace(
@@ -130,7 +131,7 @@ const OLD = {
   'apps/web/src/db/client.ts': "export const client = 'the database client'\n",
   'apps/web/src/api/routes/health.ts': "export const health = 'the health route'\n",
   'apps/web/src/api/services/mailbox.ts': "export const mailbox = 'inbox'\n",
-  'apps/web/src/api/legacy.ts': "export const legacy = 'retired in 1.0'\n",
+  'apps/web/src/api/legacy.ts': "export const legacy = 'retired in 1.x'\n",
   '.claude/rules/api.md': RULE_KIT,
   '.claude/skills/rf-demo/SKILL.md': SKILL_KIT,
   'apps/web/tests/helpers/db.ts': "export const testDb = 'the test database helper'\n",
@@ -350,7 +351,7 @@ describe('replant guidance', () => {
     )
   })
 
-  it('parks a CLAUDE.md whose folder 1.0 moved into a package, unloaded', () => {
+  it('parks a CLAUDE.md whose folder 1.x moved into a package, unloaded', () => {
     expect(read('docs/app/guidance/apps/web/src/db/CLAUDE.parked.md')).toBe(
       `${CARRIED('apps/web/src/db/CLAUDE.md')}\n\n<!-- under the kit's "Database" -->\n\nAcme Desk money columns are numeric(12,2).\n`
     )
@@ -367,7 +368,7 @@ describe('replant guidance', () => {
     ) as { items: { id: string; reason?: string }[] }
     const reason = state.items.find(i => i.id === ITEMS.skill)?.reason ?? ''
     expect(reason).toContain('carried to docs/app/skills/rf-demo.md')
-    expect(reason).toContain('the 1.0 skill tells the agent to read that file before it starts')
+    expect(reason).toContain('the 1.x skill tells the agent to read that file before it starts')
     expect(read('.claude/rules/billing.md')).toBe(OWN_RULE)
     expect(read('.claude/skills/billing-runbook/SKILL.md')).toBe(OWN_SKILL)
   })
@@ -385,7 +386,10 @@ describe('replant guidance', () => {
   it('records exactly these items, done ones in the commit trailers', () => {
     const log = git(wt, 'log', '-1', '--format=%(trailers:only,unfold)', 'HEAD~1')
     expect(log.split('\n').filter(Boolean).sort()).toEqual(
-      [ITEMS.rule, ITEMS.ownRule, ITEMS.ownSkill, ITEMS.root].map(i => `Replant-Item: ${i}`).sort()
+      [
+        'Replant-Phase: guidance',
+        ...[ITEMS.rule, ITEMS.ownRule, ITEMS.ownSkill, ITEMS.root].map(i => `Replant-Item: ${i}`),
+      ].sort()
     )
     expect(stateItems().filter(l => !/ test-/.test(l))).toEqual(
       [
@@ -402,10 +406,10 @@ describe('replant guidance', () => {
       ].sort()
     )
     expect(guidanceOut).toContain(
-      '`apps/web/src/api/**` matches nothing in 1.0 (it matched 3 file(s) in the copy, now in packages/kit-core (2), (gone in 1.0) (1))'
+      '`apps/web/src/api/**` matches nothing in 1.x (it matched 3 file(s) in the copy, now in packages/kit-core (2), (gone in 1.x) (1))'
     )
     expect(guidanceOut).toContain(
-      '0.x path(s) left in apps/web/src/ui/CLAUDE.md with no single 1.0 path: `apps/web/src/api/legacy.ts`'
+      '0.x path(s) left in apps/web/src/ui/CLAUDE.md with no single 1.x path: `apps/web/src/api/legacy.ts`'
     )
   })
 })
@@ -436,7 +440,7 @@ describe('replant tests', () => {
     expect(testsOut).toContain('--also apps/web/tests/ui/sidenav.app.test.tsx --apply')
   })
 
-  it('carries own tests and fixtures whole, and lists helpers 1.0 does not offer an app test', () => {
+  it('carries own tests and fixtures whole, and lists helpers 1.x does not offer an app test', () => {
     expect(read('apps/web/tests/api/invoices.test.ts')).toBe(OWN_TEST)
     expect(read('apps/web/tests/fixtures/invoices.json')).toBe('{ "invoices": [] }\n')
     expect(testsOut).toContain(
@@ -451,9 +455,12 @@ describe('replant tests', () => {
   it('records exactly these items, done ones in the commit trailers', () => {
     const log = git(wt, 'log', '-1', '--format=%(trailers:only,unfold)', 'HEAD')
     expect(log.split('\n').filter(Boolean).sort()).toEqual(
-      [ITEMS.activity, ITEMS.sidenav, ITEMS.ownTest, ITEMS.ownFixture]
-        .map(i => `Replant-Item: ${i}`)
-        .sort()
+      [
+        'Replant-Phase: tests',
+        ...[ITEMS.activity, ITEMS.sidenav, ITEMS.ownTest, ITEMS.ownFixture].map(
+          i => `Replant-Item: ${i}`
+        ),
+      ].sort()
     )
     expect(stateItems().filter(l => / test-/.test(l))).toEqual(
       [
@@ -495,6 +502,33 @@ describe('the runs', () => {
 })
 
 describe('the rules, alone', () => {
+  it("rebases a moved text's relative links to its new folder, and leaves the rest", () => {
+    const text = [
+      'Proprietary ([LICENSE](LICENSE)); the kit notice is [`LICENSES/kit-MIT.txt`](LICENSES/kit-MIT.txt).',
+      'See [the setup](docs/SETUP.md#part-1) and ![logo](apps/web/public/logo.svg "Logo").',
+      '[ref]: ./CONTRIBUTING.md',
+      'Not touched: [site](https://acme.example/x), [top](#usage), [mail](mailto:a@acme.example), [abs](/docs/x.md), `[code](LICENSE)`.',
+    ].join('\n')
+    expect(rebaseLinks(text, 'README.md', 'docs/app/README.md')).toBe(
+      [
+        'Proprietary ([LICENSE](../../LICENSE)); the kit notice is [`LICENSES/kit-MIT.txt`](../../LICENSES/kit-MIT.txt).',
+        'See [the setup](../SETUP.md#part-1) and ![logo](../../apps/web/public/logo.svg "Logo").',
+        '[ref]: ../../CONTRIBUTING.md',
+        'Not touched: [site](https://acme.example/x), [top](#usage), [mail](mailto:a@acme.example), [abs](/docs/x.md), `[code](LICENSE)`.',
+      ].join('\n')
+    )
+    // A sibling path from a nested file, moved to another folder.
+    expect(
+      rebaseLinks(
+        '[db](../db/CLAUDE.md), [here](./KIT.md)',
+        'apps/web/src/ui/CLAUDE.md',
+        'docs/app/ui.md'
+      )
+    ).toBe('[db](../../apps/web/src/db/CLAUDE.md), [here](../../apps/web/src/ui/KIT.md)')
+    // Same folder: unchanged.
+    expect(rebaseLinks('[x](LICENSE)', 'README.md', 'CLAUDE.md')).toBe('[x](LICENSE)')
+  })
+
   it('extracts added blocks and names every other change as the remainder', () => {
     const kitText = TEST('members', "  it('counts', () => {\n    expect(2).toBe(2)\n  })\n")
     const copyText = `${kitText.replace('toBe(2)', 'toBe(3)')}\n${INVOICES_BLOCK}`

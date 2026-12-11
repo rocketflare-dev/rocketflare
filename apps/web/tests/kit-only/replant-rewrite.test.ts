@@ -252,7 +252,7 @@ const seesAllRows = true
 export const check = (role: string) => isAdminLevel(role) && seesAllRows
 `
 
-/** The copy's own domain's routes: an own helper in a folder 1.0 empties, a contract it added. */
+/** The copy's own domain's routes: an own helper in a folder 1.x empties, a contract it added. */
 const LEDGER_ROUTES = `import { LEDGER_PAGE } from '@ivy/shared/pagination'
 import { rate } from '@/api/services/rates'
 
@@ -365,7 +365,7 @@ beforeAll(async () => {
     'Release 0.51.0',
     '0.51.0'
   )
-  commitTree(KIT, TARGET_TREE, 'The 1.0 layout', '1.0.0')
+  commitTree(KIT, TARGET_TREE, 'The 1.x layout', '1.0.0')
   commitTree(COPY, copyTree(PIN), 'Ivy at 0.51.0')
   // The replant worktree: the 1.0 tree on its own branch, as `replant.mjs plant` leaves it.
   git(COPY, 'worktree', 'add', '-q', WORKTREE, '-b', 'replant/1.0.0')
@@ -414,7 +414,7 @@ afterAll(() => {
 })
 
 describe('the rewritten text', () => {
-  it("moves the copy's own service out of the folder 1.0 emptied, and rewrites every import", () => {
+  it("moves the copy's own service out of the folder 1.x emptied, and rewrites every import", () => {
     expect(existsSync(path.join(WORKTREE, `${S}/billing.ts`))).toBe(false)
     expect(
       read('apps/web/src/ivy/api/services/billing.ts')
@@ -500,7 +500,7 @@ describe('an own file the rewrite moves', () => {
 })
 
 describe('where an own file lands', () => {
-  it('moves out of a kit folder 1.0 emptied, or kept fewer than one file in ten of', () => {
+  it('moves out of a kit folder 1.x emptied, or kept fewer than one file in ten of', () => {
     const pin = Array.from({ length: 20 }, (_, i) => `apps/web/src/api/services/k${i}.ts`)
     const options = (target: string[]) => ({
       slug: 'ivy',
@@ -583,8 +583,8 @@ describe('where a name the copy added to a kit module goes', () => {
   })
 })
 
-describe('a name the app shares with a 1.0 export', () => {
-  it("imports a kit name the copy's barrel re-exported from its 1.0 entry, with no item", () => {
+describe('a name the app shares with a 1.x export', () => {
+  it("imports a kit name the copy's barrel re-exported from its 1.x entry, with no item", () => {
     expect(read('apps/web/src/ivy/api/services/keys.ts')).toBe(
       "import { PROMPTS } from '@rocketflare/kit-ai/prompts/registry'\n\nexport const keys = PROMPTS\n"
     )
@@ -643,7 +643,7 @@ describe('the items', () => {
         definedIn: 'apps/web/tests/kit/integration.ts',
         candidates: ['@rocketflare/kit-testkit/fixtures/ai#FakeChatClient'],
         detail:
-          "`FakeChatClient`, which the copy added to apps/web/tests/kit/integration.ts, is a 1.0 export of its own (@rocketflare/kit-testkit/fixtures/ai): import 1.0's and fit this file to its signature, which may differ from the copy's",
+          "`FakeChatClient`, which the copy added to apps/web/tests/kit/integration.ts, is a 1.x export of its own (@rocketflare/kit-testkit/fixtures/ai): import 1.x's and fit this file to its signature, which may differ from the copy's",
       },
       {
         kind: 'internal',
@@ -652,7 +652,7 @@ describe('the items', () => {
         specifier: '@/api/services/jobs',
         names: ['enqueueJob'],
         detail:
-          '`enqueueJob` is kit-internal in 1.0 (@rocketflare/kit-core/jobs/internal/producer)',
+          '`enqueueJob` is kit-internal in 1.x (@rocketflare/kit-core/jobs/internal/producer)',
         candidates: ['@rocketflare/kit-core/jobs/internal/producer#enqueueJob'],
       },
       {
@@ -673,7 +673,7 @@ describe('the items', () => {
         specifier: '@/api/services/jobs',
         names: ['drainJobs', 'enqueueJob'],
         detail:
-          '`drainJobs` is kit-internal in 1.0 (@rocketflare/kit-core/jobs/internal/producer); `enqueueJob` is kit-internal in 1.0 (@rocketflare/kit-core/jobs/internal/producer)',
+          '`drainJobs` is kit-internal in 1.x (@rocketflare/kit-core/jobs/internal/producer); `enqueueJob` is kit-internal in 1.x (@rocketflare/kit-core/jobs/internal/producer)',
         candidates: [
           '@rocketflare/kit-core/jobs/internal/producer#drainJobs',
           '@rocketflare/kit-core/jobs/internal/producer#enqueueJob',
@@ -695,7 +695,7 @@ describe('the items', () => {
         names: ['mint'],
         candidates: ['@rocketflare/kit-core/tokens#mint'],
         detail:
-          "the copy changed `mint`'s signature in apps/web/src/api/services/tokens.ts, and this file calls the copy's form: fit it to 1.0's `mint` (@rocketflare/kit-core/tokens)",
+          "the copy changed `mint`'s signature in apps/web/src/api/services/tokens.ts, and this file calls the copy's form: fit it to 1.x's `mint` (@rocketflare/kit-core/tokens)",
       },
       {
         kind: 'signature',
@@ -705,14 +705,14 @@ describe('the items', () => {
         names: ['mint'],
         candidates: ['@rocketflare/kit-core/tokens#mint'],
         detail:
-          "the copy changed `mint`'s signature in apps/web/src/api/services/tokens.ts, and this file calls the copy's form: fit it to 1.0's `mint` (@rocketflare/kit-core/tokens)",
+          "the copy changed `mint`'s signature in apps/web/src/api/services/tokens.ts, and this file calls the copy's form: fit it to 1.x's `mint` (@rocketflare/kit-core/tokens)",
       },
       {
         kind: 'ambiguous-split',
         file: 'apps/web/src/ivy/api/services/whole.ts',
         line: 2,
         specifier: '@/api/services/split',
-        detail: 'split in 1.0 across @rocketflare/kit-ai/split-b, @rocketflare/kit-core/split-a',
+        detail: 'split in 1.x across @rocketflare/kit-ai/split-b, @rocketflare/kit-core/split-a',
         candidates: ['@rocketflare/kit-ai/split-b', '@rocketflare/kit-core/split-a'],
       },
       {
@@ -749,7 +749,7 @@ describe('the items', () => {
         line: 1,
         specifier: '@/api/services/roles',
         names: ['isAdminLevel'],
-        detail: '`isAdminLevel` is `seesAllRows` in 1.0; the file already has a `seesAllRows`',
+        detail: '`isAdminLevel` is `seesAllRows` in 1.x; the file already has a `seesAllRows`',
         candidates: ['@rocketflare/kit-core/roles#seesAllRows'],
       },
       {
@@ -772,7 +772,7 @@ describe('the items', () => {
         movedTo: 'packages/kit-tools/bin/release-check.mjs',
         candidates: ['packages/kit-tools/bin/release-check.mjs#gatedDecision'],
         detail:
-          'scripts/release-check.mjs moved to packages/kit-tools/bin/release-check.mjs in 1.0: import `gatedDecision` from there',
+          'scripts/release-check.mjs moved to packages/kit-tools/bin/release-check.mjs in 1.x: import `gatedDecision` from there',
       },
     ])
   })

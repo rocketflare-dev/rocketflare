@@ -35,7 +35,7 @@ function scratchUrl(): string {
 }
 
 describe('renameEntityTypesSql', () => {
-  it("writes a 1.0 name only in the kit's own form", () => {
+  it("writes a 1.x name only in the kit's own form", () => {
     expect(PREFIXED_ENTITY_TYPE_RE.source).toBe(ENTITY_TYPE_RE.source)
   })
 
