@@ -10,6 +10,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
+import { recordHeld } from '../../src/upgrade/held-record.mjs'
 import { decidePackageFiles } from '../../src/upgrade/package-merge.mjs'
 import { type Copy, type Kit, kitRepo, renamedCopy } from './fixtures/upgrade-kit'
 import { gitStatus, snapshot, upgrade } from './fixtures/upgrade-run'
@@ -104,10 +105,9 @@ describe('a kit package file the app edited', () => {
     })
     expect(upgrade(copy, ['--to', '1.0.1', '--apply']).exitCode).toBe(0)
     expect(copy.read(ALPHA)).toContain('alpha10 = 10\n')
-    // The agent judges the app's line stands, and says why.
-    const held = lock(copy)
-    held.held[ALPHA].reason = 'alpha5 stays 50 for this app'
-    copy.write('.rocketflare.lock.json', `${JSON.stringify(held, null, 2)}\n`)
+    // The agent judges the app's line stands, and says why, with the command (never by hand).
+    const said = recordHeld(copy.root, { path: ALPHA, reason: 'alpha5 stays 50 for this app' })
+    expect(said.exitCode, said.lines.join('\n')).toBe(0)
     copy.commit('upgrade to 1.0.1')
 
     // 1.0.2 changes alpha18 only. Merged from 1.0.0 (the recorded base), alpha5 still conflicts,
@@ -120,8 +120,9 @@ describe('a kit package file the app edited', () => {
       base: '1.0.0',
       heldSince: '1.0.0',
     })
+    // The reason is carried, marked as written at 1.0.1, before this upgrade.
     expect(lock(copy).held).toEqual({
-      [ALPHA]: { base: '1.0.0', reason: 'alpha5 stays 50 for this app' },
+      [ALPHA]: { base: '1.0.0', reason: 'alpha5 stays 50 for this app', reasonAt: '1.0.1' },
     })
     const conflict = readFileSync(
       path.join(copy.root, '.upgrade/1.0.2', second.plan.packages.held[0].conflict),

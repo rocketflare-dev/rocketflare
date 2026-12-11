@@ -12,6 +12,14 @@ export type HeldBaseReader = (version: string, rel: string) => HeldBaseResult
 
 export const PACKAGE_DIFFS: string
 
+/** Names a merged text declares (at a line's start, outside conflict markers) more often than either side. */
+export function duplicatedDeclarations(
+  rel: string,
+  merged: Buffer,
+  mine: Buffer,
+  theirs: Buffer
+): { name: string; count: number }[]
+
 export function mergeFile(
   dir: string,
   input: { base: Buffer; ours: Buffer; theirs: Buffer; labels?: [string, string, string] }
@@ -29,6 +37,9 @@ export interface HeldConflict {
   conflict: string | null
   diff: string
   heldSince?: string
+  /** The reason the record carried into this hold, and the release it was written at. */
+  reason?: string
+  reasonAt?: string
 }
 
 export function decidePackageFiles(input: {
@@ -45,7 +56,7 @@ export function decidePackageFiles(input: {
     read(file: string): FileEntry | null
   }
   app: (file: string) => FileEntry | null
-  held?: Record<string, { base: string; reason?: string }>
+  held?: Record<string, { base: string; reason?: string; reasonAt?: string }>
   heldBase?: HeldBaseReader
   scratch: string
 }): {
@@ -53,7 +64,7 @@ export function decidePackageFiles(input: {
   deletes: string[]
   merged: { path: string; base: string }[]
   conflicts: HeldConflict[]
-  held: Record<string, { base: string; reason: string }>
+  held: Record<string, { base: string; reason: string; reasonAt?: string }>
   deletedByApp: { path: string; diff: string }[]
   keptRemovedByKit: { path: string; diff: string }[]
   appFileThere: { path: string; kit: string }[]

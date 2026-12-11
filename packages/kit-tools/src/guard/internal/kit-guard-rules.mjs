@@ -91,8 +91,9 @@ export const GUARD_RULES = [
     id: 'kit-lock',
     tier: 'generated',
     paths: ['.rocketflare.lock.json'],
-    why: 'This app as it was born or last upgraded, written by the rename, `kit:upgrade` and `pnpm plugin add|upgrade|remove`.',
-    regenerate: 'pnpm kit:upgrade',
+    why: "This app as it was born or last upgraded, written by the rename, `kit:upgrade` and `pnpm plugin add|upgrade|remove`. A held package file's record (`held`: its reason, the release it was resolved against) is written by `pnpm kit:upgrade --held <path> --reason \"<why>\"`, with `--resolved` once the release's lines are in the app's file.",
+    regenerate:
+      'pnpm kit:upgrade (a held file: pnpm kit:upgrade --held <path> --reason "<why>" [--resolved])',
   },
   {
     id: 'plugin-barrels',

@@ -11,6 +11,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { formatJson } from '../repository/json-format.mjs'
 import { repoPathProblem } from '../repository/repo-paths.mjs'
+import { compareVersions } from './internal/upgrade-lib.mjs'
 
 /** Undo for an upgrade that wrote files: git alone, since the tree was clean when it began. */
 export const UNDO = 'git checkout -- . && git clean -fd'
@@ -203,10 +204,20 @@ export function reportMarkdown(plan, { diffDir, run = null } = {}) {
   const items = plan.items ?? []
   if (plan.status !== 'refused') {
     out.push(
-      `${items.length} item${items.length === 1 ? '' : 's'} ${plan.status === 'plan' ? 'will be' : 'are'} left (\`report.json\` \`items\`, in this order: held package files, plugins, then scaffold diffs). The gate has not run: the upgrade is done when every item is settled, every held file has a reason in \`.rocketflare.lock.json\` \`held\`, and \`pnpm gate\` passes.`,
+      `${items.length} item${items.length === 1 ? '' : 's'} ${plan.status === 'plan' ? 'will be' : 'are'} left (\`report.json\` \`items\`, in this order: held package files, plugins, then scaffold diffs). The gate has not run: the upgrade is done when every item is settled, every held file has a reason written for this release (\`pnpm kit:upgrade --held <path> --reason "<why>"\`, with \`--resolved\` once its release's lines are in), and \`pnpm gate\` passes.`,
       ''
     )
   }
+  // A held file merged from a base older than the release the app was on: if a person resolved it
+  // by hand against a later release, the merge re-offers what the app already took.
+  const staleBase = h =>
+    h.heldSince && plan.from && compareVersions(h.heldSince, plan.from) < 0
+      ? `. Its base ${h.heldSince} is older than ${plan.from}, the release this app was on: if the file was resolved by hand against a later release, these conflicts may be spurious (changes the app already took, offered again, and a block placed twice): record the release with \`pnpm kit:upgrade --held ${h.path} --resolved <release> --reason "<why>"\` and plan again`
+      : ''
+  const staleReason = h =>
+    h.reasonAt
+      ? `. Its reason was written at ${h.reasonAt}, before this upgrade ("${h.reason}"): once settled, write it again with \`pnpm kit:upgrade --held ${h.path} --reason "<why>"\``
+      : ''
   // First: the package files the app keeps against a conflict, and those held before.
   const heldBefore = Object.entries(plan.held ?? {}).filter(
     ([rel]) => !(p.held ?? []).some(h => h.path === rel)
@@ -217,7 +228,7 @@ export function reportMarkdown(plan, { diffDir, run = null } = {}) {
       ...list(
         p.held ?? [],
         h =>
-          `${code(h.path)}: ${h.why}, merged from ${h.base}${h.heldSince ? ` (held since ${h.heldSince})` : ''}; ${h.conflict ? `the merge with its conflict markers is ${at(h.conflict)}, ` : ''}the kit's diff ${at(h.diff)}`
+          `${code(h.path)}: ${h.why}, merged from ${h.base}${h.heldSince ? ` (held since ${h.heldSince})` : ''}; ${h.conflict ? `the merge with its conflict markers is ${at(h.conflict)}, ` : ''}the kit's diff ${at(h.diff)}${staleBase(h)}${staleReason(h)}`
       ),
       ...list(heldBefore, ([rel, r]) => {
         const missing = (p.heldBaseMissing ?? []).find(m => m.path === rel)
@@ -226,7 +237,7 @@ export function reportMarkdown(plan, { diffDir, run = null } = {}) {
           : `${code(rel)}: held since ${r.base}${r.reason ? ` (${r.reason})` : ''}`
       }),
     ],
-    "The app's file is kept as it is and recorded in `.rocketflare.lock.json` `held` with the release it was merged from, so the next upgrade offers every change it missed. Resolve each (take the release's lines into the app's file) or keep the app's version, and write why in its `reason`."
+    "The app's file is kept as it is and recorded in `.rocketflare.lock.json` `held` with the release it was merged from, so the next upgrade offers every change it missed. Resolve each by hand (take the release's lines into the app's file, keeping the app's own), then record it: `pnpm kit:upgrade --held <path> --resolved --reason \"<what the app keeps and why>\"`, so the next upgrade merges from this release. Or keep the app's version: `pnpm kit:upgrade --held <path> --reason \"<why>\"`. The lock is never edited by hand."
   )
   // These run on their own once written, so they are read before the rest.
   section(RUNS_CODE_HEADING, runsCodeLines(plan.runsCode ?? [], at), RUNS_CODE_INTRO)

@@ -84,6 +84,7 @@ pnpm db:generate · pnpm db:studio · pnpm run deploy[:staging] · pnpm provisio
 pnpm startup [--cloud] [-n N]  # Worker startup of dist/api: local profiles by unit / real uploads to a throwaway Worker, median + max (CONCEPTS §10)
 pnpm kit:verify [--json] [--strict]  # package files vs packages/kit-tools/release.json: lists edited and held files; 0 clean or reported, 1 differs under --strict, 2 cannot verify
 pnpm kit:upgrade [--to X.Y.Z] [--apply]  # a later 1.x release: plan, then apply; report in .upgrade/<v>/ (/rf-upgrade)
+pnpm kit:upgrade --held <path> --reason "…" [--resolved [X.Y.Z]]  # a held file's record in the lock: why it is kept; --resolved: the release taken into it, the next merge's base
 pnpm examples · pnpm examples remove <id…>|--all [--apply]  # list the kit's examples; remove them (plan, then --apply)
 ```
 
@@ -147,7 +148,7 @@ edit it directly. To change kit behaviour (CONCEPTS §13.3), prefer the public A
 plugin's slots, `@rocketflare/kit-sdk`, the packages' public subpaths, config, the role matrix,
 theme tokens, or the scaffold that calls them. When none carries the change, edit the package file
 directly: no record is needed, `pnpm kit:verify` lists it, and `pnpm kit:upgrade` merges the kit's
-later changes into it (a conflict keeps the app's file, held in `.rocketflare.lock.json`). Tell
+later changes into it (a conflict keeps the app's file, held in `.rocketflare.lock.json`; once resolved, `pnpm kit:upgrade --held <path> --resolved --reason "…"` records it). Tell
 the user what you changed and why; a kit bug is worth reporting upstream. The guard (CONCEPTS
 §13.5) pauses the first edit to a package file once with a note (prefer the public API or the
 scaffold; `kit:upgrade` merges the edit; `TEST_KIT_PACKAGES=<folder> pnpm test` runs the package's
