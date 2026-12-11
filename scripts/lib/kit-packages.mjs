@@ -1678,6 +1678,7 @@ export const INTERNAL_ENTRIES = Object.freeze({
     // What the kit's own tests reach across packages, and the app's conformance and scaffold
     // tests: kit-internal rather than private, never public (tests in their packages).
     'design/internal/contrast',
+    'gate/internal/test-db-history',
     'gate/internal/test-plan',
     'guard/internal/kit-guard-rules',
     'plugins/internal/examples-lib',
