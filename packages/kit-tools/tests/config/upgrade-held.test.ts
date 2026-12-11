@@ -164,6 +164,7 @@ describe('the guard and the command agree', () => {
   it("the guard's refusal of a hand edit to the lock names the command that writes a held record", () => {
     const { tier, rule } = classifyGuardPath('.rocketflare.lock.json', null, GUARD_RULES)
     expect(tier).toBe('generated')
+    if (!rule) throw new Error('the lock has no guard rule')
     const said = generatedReason(rule, '.rocketflare.lock.json')
     expect(said).toContain('pnpm kit:upgrade --held <path> --reason')
     expect(said).toContain('--resolved')
