@@ -5048,6 +5048,13 @@ manifest, no barrel line, no `pnpm plugin`; it is written in place and listed by
   that no unit owns: the boundary check lets any unit import `packages/shared/src`, which imports
   only `zod` and its siblings. A folder of the app's own under `apps/web/src/` is refused (a
   domain's import of one fails as `kit-import`), so server code has no shared folder.
+- **Kit rows a domain points at**: a domain table's foreign key to a kit row names the kit's table
+  through `@rocketflare/kit-sdk/schema-symbols` at module scope: `tenants`, `users`, `groups`,
+  `files` (a document it stored) and `agentRuns` (the run that read it; nullable, `onDelete: 'set
+  null'`, so a pruned run leaves the row). A document the domain stores itself (a mailbox
+  attachment, a confirmed upload) gets the kit's `files` row from `storeUploadedFile` /
+  `recordStoredFile` (`@rocketflare/kit-sdk/uploads`), so `/api/files/:id`, deletion and the
+  tenant purge treat it as any upload.
 - **Domain grants** (§1): a group granted `admin` of a unit runs that unit's own `grants` as an
   admin; `ctx.isAdmin` stays the tenant role, `ctx.unitRole` / `ctx.isUnitAdmin` carry the
   unit's. A run is stamped with its agent's unit (`agent_runs.domain`) and an admin of that unit

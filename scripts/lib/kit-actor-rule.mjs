@@ -92,6 +92,20 @@ export const EXEMPTION_KINDS = Object.freeze(['deprecated', 'read-only', 'by-des
  */
 export const ACTOR_EXEMPT = Object.freeze([
   Object.freeze({
+    file: 'kit-core/files/internal/storage',
+    name: 'storeUploadedFile',
+    kind: 'by-design',
+    reason:
+      'writes the `files` index row only, which has no actor column: `ownerUserId` is whose file it is; who stored it is on the caller’s own activity row (the upload route’s `file.uploaded`, a unit’s own)',
+  }),
+  Object.freeze({
+    file: 'kit-core/files/internal/storage',
+    name: 'recordStoredFile',
+    kind: 'by-design',
+    reason:
+      'as `storeUploadedFile`: the `files` index row, the act recorded by the caller’s own row',
+  }),
+  Object.freeze({
     file: 'kit-core/notifications/notifications',
     name: 'notify',
     kind: 'by-design',

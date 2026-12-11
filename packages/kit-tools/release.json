@@ -1107,7 +1107,7 @@
     "kit-sdk": {
       "name": "@rocketflare/kit-sdk",
       "version": "1.2.1",
-      "digest": "70dee8a3ac70738d387c1d513617787ef0760dfd6d590c5303b45e024a92eba6",
+      "digest": "dac3155f3ba71af73c820a549c9889056ec644041467702772e31dc38b46c46b",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "hono": "4.13.16",
@@ -1123,7 +1123,7 @@
       },
       "files": {
         "CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
-        "README.md": "34432f2312cb7060d0c47bed3f46d812bdc1a3bfcafc1efddbcb2b4317feb46f",
+        "README.md": "43fdffae3af2044a76807075d305195b66c41b98be09fef6b743b59e79c440f1",
         "package.json": "8a7b0e0b3b2ba37095176281ec905b2c5be74c30d37983acc49757c1d537620c",
         "src/access.ts": "32dd8d9120cae80a8a13aee343e63fb2810f349f3d80d33f45ef994a6c088598",
         "src/agent-runs.ts": "efb59290cd6b78c14dd39b21012b5c1a0b900ee7b9bf710d763b71b7080f2865",
@@ -1146,7 +1146,7 @@
         "src/public.ts": "5c84ee5878a0de1196343b97b4ba642283e173313cb5448ec6022ea5eb8e5c91",
         "src/realtime-step.ts": "5c1adc6ac0c4c5439d9bc3e015a87f3f03a540d6743e8d2eb372373364cb4d56",
         "src/registry.test-d.ts": "96cf1c0874aaf6d36d3e0e0dab42c51a2894e96e536aa92c304eb942f1388586",
-        "src/schema-symbols.ts": "439057137d4339017536c8a69acbe8d46d69afd25b3cb2ef470073ea19255bdd",
+        "src/schema-symbols.ts": "2bb5ddc900fe0385bd45cde2ecac747bee70612d6d24545a1eac60483a0dbebb",
         "src/secrets.ts": "37ca52b6ca2241f2271e21f674bc68def0a25f003ebf4049e578f1176f32ec96",
         "src/storage.ts": "4f1e9e51263ba17d903dff479dc1340854da06e8097131f586119e4e059e63b1",
         "src/types.ts": "44867931716e9387b21a6ee08b10e10e54113cc622bd6f57f054fd9a14613430",
@@ -1154,7 +1154,7 @@
         "src/ui-wiring.ts": "51e6caccdbb443fafa4b58d5759c503becaec005078ee38a4c19f361e3629977",
         "src/units.ts": "06f64e669bb082966a311d72f0f3a0c01392c8ec337cc3ad4d8dfdd718e004c3",
         "src/upload-targets.ts": "16fdca99d68bd3bfb640a0084820a2cbea109a385e7020d0140d40d39837e6e4",
-        "src/uploads.ts": "a466f41cffb093612ae73012d3390243d0f613430039f4e392a3dce359ea8905",
+        "src/uploads.ts": "133518d2bfc6ad1d81063334d64c3acab23882de39063ba51c73e3da9eefdd52",
         "src/workflow.ts": "152a1f93704d88d981fdf8ebae18eacc56b8dedb0701547824c79e444b8da60c",
         "tests/api/context-forms.test.ts": "f165403f13e67481172c7e926e1fb05ee64978f64fbfd593b68152ea7ad79c55",
         "tests/api/knowledge-search-tool.test.ts": "a5f9d49a196b7ffc36321ff14b70ba992aebdd8ce9440d4a54c8e60288b32d88",
@@ -1171,6 +1171,7 @@
         "tests/api/security/plugin-upload-confirm-rechecks-permission.test.ts": "bd881d34110549e1bf20af844e0178471907a034211b411ca808037b6a1d732a",
         "tests/api/security/stream-chat-tool-judgement.test.ts": "9b820806e1bd2d1ae7babed85e29518cb222cb4e72cddc42f29386860f8be40b",
         "tests/api/security/stream-chat-unpriced-under-unit-cap.test.ts": "52ffa434150494264b4d9f29a1e2e46c94af8cbe80980f7cadce9411434fd164",
+        "tests/api/store-file.test.ts": "ad82f5c109b090d2e4f11da8c73a9751531c1eba4baee7fa7e3a97f1edb7ac55",
         "tests/api/unit-ai-structured.test.ts": "e10429aadeeb1e1690a18084368401e6eb7d09d731d4c28b6167ed7c2db49db4",
         "tests/config/assembly.test.ts": "c4dd2d2ab1ff9e024bb940715ab8b12571cb76142665c50cc2f26ba67e3d6b6f",
         "tests/config/kit-contexts-carry-actor.test.ts": "158ef74d9d5eede0e74513f2d34ee400170940a34a32f711b48d88479d51e038",
@@ -1178,6 +1179,7 @@
         "tests/config/plugin-context-platform.test.ts": "567539699ab3e53a51a75379e28c58c093a1b6de845e8a2c5b72e8b0640538b4",
         "tests/config/plugin-signed-state.test.ts": "4ad2822457f75963bb667c162833485cc27b3a8e425ab0f52dc09f880a6c1697",
         "tests/config/roles-that-can.test.ts": "715baa5d074af3fb85251d1da95ad9b3d295098f31cfd1a28c90db81a86f5765",
+        "tests/config/schema-symbols-kit-tables.test.ts": "90f01002acbb0312e2b16eb5ff9cce8a1b35ce839e6102e98e860fba38f08ab4",
         "tests/config/unit-rate-limit.test.ts": "58ec2d53615e669c845bf818d0dbcd59c3850f66555937d02f70c6ff119e605b",
         "tests/ui/plugin-home-cards.test.tsx": "c780300e7d6e4274ccb3c1d871d3217e049f107c0d5a321db340ee02670ca0b6",
         "tsconfig.json": "8a57b58278cc8cb4073582a5f5829606b14a5c540847d88ec175ebfb7078954b"
