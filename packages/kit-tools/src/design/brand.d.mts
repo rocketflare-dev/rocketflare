@@ -96,6 +96,14 @@ export interface FontLoad {
   declared: boolean
   loaded: boolean
 }
+export interface FontLoadingInputs {
+  tokensCss: string
+  stylesCss: string
+  indexHtml: string
+  mainTsx: string
+  packageJson: string
+}
+export function fontLoadingInputs(read: (rel: string) => string | null): FontLoadingInputs
 export function fontLoading(inputs: {
   tokensCss: string
   stylesCss?: string

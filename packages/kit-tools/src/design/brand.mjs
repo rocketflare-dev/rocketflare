@@ -817,10 +817,28 @@ function dependencies(text) {
 }
 
 /**
+ * What {@link fontLoading} reads of a checkout, from `read(rel)` (a file's text, or null when it is
+ * absent): the tokens (`shared/theme-tokens.css`), the app's stylesheets (`ui/index.css`, where an
+ * app's own rules go, its self-hosted `@font-face` included, and `ui/theme.css`), `ui/index.html`,
+ * `ui/main.tsx` and `apps/web/package.json`. One list, for the script and its tests alike.
+ */
+export function fontLoadingInputs(read) {
+  const text = rel => read(rel) ?? ''
+  return {
+    tokensCss: text('apps/web/src/shared/theme-tokens.css'),
+    stylesCss: `${text('apps/web/src/ui/index.css')}\n${text('apps/web/src/ui/theme.css')}`,
+    indexHtml: text('apps/web/src/ui/index.html'),
+    mainTsx: text('apps/web/src/ui/main.tsx'),
+    packageJson: text('apps/web/package.json'),
+  }
+}
+
+/**
  * Whether each face the `@theme` block of `tokensCss` names is loaded: imported in `ui/main.tsx`
  * (or `@import`ed by the app's stylesheets, `stylesCss`: `ui/index.css` and `ui/theme.css`) and
  * declared in `apps/web/package.json`, or loaded another way (an `@font-face` of that family, a
- * stylesheet link naming it in `index.html`). `kit` is the kit
+ * stylesheet link naming it in `index.html`). A checkout's files are {@link fontLoadingInputs}.
+ * `kit` is the kit
  * release's `main.tsx` and `package.json` when known: they give the exact package and version of
  * the kit's own faces. `[{ family, tokens, pkg, version, imported, declared, loaded }]`.
  */

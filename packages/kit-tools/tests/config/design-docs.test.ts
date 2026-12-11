@@ -25,6 +25,7 @@ import { themeTokens } from '../../src/design/internal/contrast.mjs'
 import { renderMarkdown } from '../../src/design/markdown-lite.mjs'
 import { sanitizeSvg } from '../../src/design/svg-sanitize.mjs'
 import { readKitFile } from '../../src/repository/kit-files.mjs'
+import { readKitLook } from './fixtures/kit-look'
 
 const REPO = path.resolve(__dirname, '../../../..')
 const SCRIPT = path.join(REPO, 'packages/kit-tools/bin/design-docs.mjs')
@@ -229,9 +230,10 @@ describe('brand.css', () => {
   })
 
   it('sets a heading face alone through --font-heading, leaving the body face', () => {
+    // The kit's look (`fixtures/kit-look/`), never this checkout's: an app sets its own heading face.
     const files = {
-      tokensCss: readFileSync(path.join(root, COPIED[0]), 'utf8'),
-      themeCss: readFileSync(path.join(root, COPIED[1]), 'utf8'),
+      tokensCss: readKitLook('apps/web/src/shared/theme-tokens.css'),
+      themeCss: readKitLook('apps/web/src/ui/theme.css'),
     }
     expect(files.tokensCss).toContain('--font-heading: var(--font-sans);')
     // The kit's stylesheet sets the heading face from the token; the brand sets only the token.
@@ -242,10 +244,10 @@ describe('brand.css', () => {
     expect(r.unknown).toEqual([])
     expect(r.applied.map(a => a.prop)).toEqual(['--font-heading'])
     expect(r.tokensCss).toContain('--font-heading: "Fraunces Variable", Georgia, serif;')
-    // The body face is the checkout's own, untouched (the kit's IBM Plex Sans, or an app's face).
+    // The body face is the look's own, untouched.
     const body = /--font-sans:[^;]*;/.exec(files.tokensCss)?.[0]
-    if (body) expect(r.tokensCss).toContain(body)
-    else expect(r.tokensCss).not.toMatch(/--font-sans:/)
+    expect(body).toBeDefined()
+    expect(r.tokensCss).toContain(body)
   })
 
   it('--apply-brand writes the merge into the app files in place', () => {

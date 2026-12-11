@@ -17,7 +17,7 @@
  * fixture. No network.
  */
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
@@ -26,6 +26,7 @@ import {
   applyHue,
   brandHue,
   fontLoading,
+  fontLoadingInputs,
   fontsourcePackage,
   hexOf,
   rotateHue,
@@ -39,12 +40,15 @@ const SCRIPT = path.join(REPO, 'packages/kit-tools/bin/design-docs.mjs')
 const TOKENS = 'apps/web/src/shared/theme-tokens.css'
 const THEME = 'apps/web/src/ui/theme.css'
 const HTML = 'apps/web/src/ui/index.html'
+const INDEX_CSS = 'apps/web/src/ui/index.css'
 const MAIN = 'apps/web/src/ui/main.tsx'
 const PKG = 'apps/web/package.json'
 /** A file of the kit's look (the fixture). */
 const read = (rel: KitLookPath) => readKitLook(rel)
 /** A file of the checkout the test runs in. */
 const checkout = (rel: string) => readFileSync(path.join(REPO, rel), 'utf8')
+/** A file of the checkout, or null when it has none: what the script's font check reads. */
+const checkoutIfAny = (rel: string) => (existsSync(path.join(REPO, rel)) ? checkout(rel) : null)
 const names = deriveNames('acme', 'Acme')
 const acme = (text: string) => applyReplacements(text, names).text
 /** The kit's look, in the copy's names. */
@@ -256,14 +260,9 @@ describe('fontLoading', () => {
   })
 
   it("is satisfied by the checkout's own files, a stylesheet link or an @font-face", () => {
-    // Whatever faces this checkout's look names, its own files load each one.
-    const own = fontLoading({
-      tokensCss: checkout(TOKENS),
-      mainTsx: checkout(MAIN),
-      packageJson: checkout(PKG),
-      indexHtml: checkout(HTML),
-      stylesCss: checkout(THEME),
-    })
+    // Whatever faces this checkout's look names, its own files load each one, read as the script
+    // reads them (`fontLoadingInputs`: a face the app self-hosts in ui/index.css included).
+    const own = fontLoading(fontLoadingInputs(checkoutIfAny))
     expect(own.filter(f => !f.loaded && !(f.imported && f.declared))).toEqual([])
     expect(
       fontLoading({
@@ -277,6 +276,18 @@ describe('fontLoading', () => {
         stylesCss: '@font-face { font-family: "Acme Grotesk"; src: local("x"); }',
       })[0].loaded
     ).toBe(true)
+  })
+
+  it("reads ui/index.css, where an app's own @font-face goes", () => {
+    const files: Record<string, string> = {
+      [TOKENS]: theme('"Acme Grotesk", Montserrat, sans-serif'),
+      [INDEX_CSS]:
+        '@font-face {\n  font-family: "Acme Grotesk";\n  src: url("/fonts/acme.woff2") format("woff2");\n}\n',
+    }
+    const [face] = fontLoading(fontLoadingInputs(rel => files[rel] ?? null))
+    expect(face).toMatchObject({ family: 'Acme Grotesk', loaded: true })
+    delete files[INDEX_CSS]
+    expect(fontLoading(fontLoadingInputs(rel => files[rel] ?? null))[0]?.loaded).toBe(false)
   })
 
   it('ignores system faces and guesses a package for any other family', () => {
@@ -381,6 +392,20 @@ describe('pnpm design:docs, run on a copy', () => {
     write(PKG, read(PKG))
     const quiet = run('--adopt-default-look', '--from', kitDir)
     expect(quiet.stderr).not.toMatch(/does not load/)
+  })
+
+  it('takes a face the app self-hosts with @font-face in ui/index.css as loaded', () => {
+    write(TOKENS, at(TOKENS).replace('"Inter", sans-serif', '"Acme Grotesk", sans-serif'))
+    const r = run('--add-missing-tokens', '--from', kitDir)
+    expect(r.status, r.stderr).toBe(0)
+    expect(r.stderr).toContain('"Acme Grotesk", which this app does not load')
+    write(
+      INDEX_CSS,
+      '@font-face {\n  font-family: "Acme Grotesk";\n  src: url("/fonts/acme.woff2");\n}\n'
+    )
+    const loaded = run('--add-missing-tokens', '--from', kitDir)
+    expect(loaded.status, loaded.stderr).toBe(0)
+    expect(loaded.stderr).not.toMatch(/Acme Grotesk/)
   })
 
   it("the kit's script, run from inside a copy without --root, refuses and names the flag", () => {

@@ -1552,10 +1552,12 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   passes, each printed as `added …`; a pair that cannot pass (against a token of the app's that
   already fails) means exit 1 and nothing written. `--adopt-default-look`, `--add-missing-tokens`
   and `--apply-brand` then warn about each face `@theme` names that nothing loads — not imported
-  in `ui/main.tsx` or not in `apps/web/package.json`, and no `@font-face` or stylesheet link for
-  it — with the import and the `pnpm --filter ./apps/web add <pkg>@<version>` to run, the version
-  read from the kit's own `package.json` (`fontLoading`); they never write either file. The script
-  works on `--root <dir>`, else the checkout it sits in, so a newer kit's script runs on a copy
+  in `ui/main.tsx` or not in `apps/web/package.json`, and no `@font-face` (in the tokens,
+  `ui/index.css`, where an app self-hosts its own face, or `ui/theme.css`) or stylesheet link in
+  `ui/index.html` for it (`fontLoadingInputs` names the files read) — with the import and the
+  `pnpm --filter ./apps/web add <pkg>@<version>` to run, the version read from the kit's own
+  `package.json` (`fontLoading`); they never write either file. The script works on
+  `--root <dir>`, else the checkout it sits in, so a newer kit's script runs on a copy
   whose own is older as `node <kit>/packages/kit-tools/bin/design-docs.mjs --root <copy> --from <kit> …`; run
   from inside another checkout without `--root` it exits 2 naming the flag, and a `--from` that
   is the checkout being worked on is refused. `/rf-design` also
