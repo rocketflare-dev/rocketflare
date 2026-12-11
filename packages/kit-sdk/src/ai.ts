@@ -31,7 +31,12 @@ import {
 } from '@rocketflare/kit-agents/definition'
 import type { AgentDecide } from '@rocketflare/kit-agents/runtime/internal/decisions'
 import type { AgentToolContext as CoreAgentToolContext } from '@rocketflare/kit-ai/knowledge/tools'
-import { AiNotConfiguredError } from '@rocketflare/kit-ai/models/internal/errors'
+import {
+  AiError,
+  type AiErrorCode,
+  AiNotConfiguredError,
+  isRetryableAiError,
+} from '@rocketflare/kit-ai/models/internal/errors'
 import {
   AiImageRefusedError,
   assertImagesAllowed,
@@ -169,7 +174,22 @@ export type { BindableAgent }
 /** Ledger one model call (`ai_usage`). `feature` is `<plugin id>:<what>` or `agent:<key>`. */
 /** 503 `ai_not_configured` — throw it BEFORE any row is written or any stream opens. */
 /** A structured call whose answer failed the schema twice (`structured`, `ctx.ai.structured`). */
-export { AiNotConfiguredError, recordUsage, StructuredOutputError, toolInputSchema }
+/**
+ * A model call's provider failure, as every model call throws it (`ctx.ai.structured`, a tool
+ * loop, `ctx.chat`): `code` is `rate_limit`, `unavailable`, `auth`, `invalid_request` or
+ * `unknown`, the message redacted. Tell it apart from a bad answer (`StructuredOutputError`) with
+ * `instanceof`; `isRetryableAiError(err)` is the kit's own retry rule (`rate_limit` and
+ * `unavailable`, what an agent run's step retries).
+ */
+export {
+  AiError,
+  type AiErrorCode,
+  AiNotConfiguredError,
+  isRetryableAiError,
+  recordUsage,
+  StructuredOutputError,
+  toolInputSchema,
+}
 
 /**
  * What `ServerPlugin.tools(ctx)` is handed, spelled as the plugin surface rather than as the

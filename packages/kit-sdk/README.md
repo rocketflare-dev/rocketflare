@@ -50,7 +50,7 @@ one. The modules:
 | `auth.ts` | who is asking and what they may do: an ability (may this role do this kind of thing), visibility (may this reader see this row) and tenancy, kept apart |
 | `access.ts` | row visibility for a unit's own rows: always a SQL predicate ANDed with the tenant predicate |
 | `identity.ts` | `identityFor(c, pluginId, sso)`: signing a person in and provisioning memberships without touching sessions, cookies or `tenant_users` |
-| `ai.ts` | agent tools and agents as a unit writes them (`AgentCtx`, `ToolCtx`, `Tool`), and `ctx.ai.structured`, a unit's one-shot structured model call (`UnitAi`, `JobAi`) |
+| `ai.ts` | agent tools and agents as a unit writes them (`AgentCtx`, `ToolCtx`, `Tool`), and `ctx.ai.structured`, a unit's one-shot structured model call (`UnitAi`, `JobAi`); the errors a model call throws (`AiError` with `AiErrorCode`, `isRetryableAiError`, `StructuredOutputError`, `AiNotConfiguredError`) |
 | `agent-runs.ts` | `startAgentRun` from somewhere with no request (a job, a cron task, an email, a webhook), and event triggers |
 | `chat.ts` | `streamChat`: a scoped, streamed chat turn for a unit's route, in AG-UI |
 | `knowledge.ts` | putting text into the knowledge base from a unit (a connector's synced message or file) |

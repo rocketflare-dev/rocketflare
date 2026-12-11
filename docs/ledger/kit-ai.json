@@ -330,6 +330,7 @@
     "kit-ai/./models/internal/errors#AiNotConfiguredReason": { "kind": "type", "tier": "kit-internal", "hash": "5cc91460442c", "refs": [] },
     "kit-ai/./models/internal/errors#codeForStatus": { "kind": "function", "tier": "kit-internal", "hash": "9430d8aa8ef3", "refs": ["AiErrorCode"] },
     "kit-ai/./models/internal/errors#describeAiError": { "kind": "function", "tier": "kit-internal", "hash": "3def4b4c1306", "refs": ["AiError"] },
+    "kit-ai/./models/internal/errors#isRetryableAiError": { "kind": "function", "tier": "kit-internal", "hash": "eb90a88246d3", "refs": [] },
     "kit-ai/./models/internal/errors#normalizeAiError": { "kind": "function", "tier": "kit-internal", "hash": "01766da365d5", "refs": ["AiError","AiProvider"] },
     "kit-ai/./models/internal/errors#redactSecrets": { "kind": "function", "tier": "kit-internal", "hash": "88e09c945565", "refs": [] },
     "kit-ai/./models/internal/images#AiImageRefusedError": { "kind": "class", "tier": "kit-internal", "hash": "6e9e532d8b07", "refs": ["AiError","AiProvider","ImageRefusal"] },

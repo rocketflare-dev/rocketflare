@@ -32,6 +32,7 @@ import {
   AiError,
   AiNotConfiguredError,
   describeAiError,
+  isRetryableAiError,
   redactSecrets,
 } from '@rocketflare/kit-ai/models/internal/errors'
 import {
@@ -346,7 +347,7 @@ export async function recordRunStarted(
 
 /** A fault a retry can plausibly fix: the provider was unreachable/overloaded or the DB was down. */
 export function isRetryableRunError(err: unknown): boolean {
-  if (err instanceof AiError) return err.code === 'unavailable' || err.code === 'rate_limit'
+  if (err instanceof AiError) return isRetryableAiError(err)
   if (err instanceof StructuredOutputError || err instanceof AgentCancelledError) return false
   // A budget is spent, not unavailable: a retry would only spend more.
   if (err instanceof AgentBudgetExceededError) return false

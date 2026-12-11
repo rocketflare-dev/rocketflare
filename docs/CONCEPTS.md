@@ -1931,7 +1931,9 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   schema, feature, model?, maxTokens?, ...ModelCallOptions })` (`@rocketflare/kit-sdk/ai`, `UnitAi`) on a
   route's `RequestCtx`, an event handler's `EventCtx` and a job's `JobCtx` (which names its
   `tenantId` per call, a job carrying none). One `callStructuredTool` call (one forced
-  `submit_answer` tool; a reply failing `schema` is asked again once, then `StructuredOutputError`)
+  `submit_answer` tool; a reply failing `schema` is asked again once, then `StructuredOutputError`;
+  a provider failure is an `AiError`, exported with `AiErrorCode` and `isRetryableAiError` from
+  `@rocketflare/kit-sdk/ai`, so a unit retries `rate_limit` / `unavailable` and fails a bad answer)
   in the context's organisation, outside any agent run. `promptKey` must be registered by an
   installed unit, and that unit is the one charged (on a route it must also be the answering
   unit's own); `feature` is `<unit>`, `<unit>:…` or `<unit>.…`. Before any model request, in order:
