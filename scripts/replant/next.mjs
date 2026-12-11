@@ -217,6 +217,58 @@ const BEHAVIOUR_ITEM_HOW = {
     "Tell the person what changes on screen (the description), and that the owner chose 1.x's look. A heading repeated over a run of groups: name the `section` on the first group of the run only. A test asserting the 0.x order or class reads 1.x's markup.",
 }
 
+/**
+ * The plugins step's arguments and advice from the inventory: a `--plugin-source` per plugin the
+ * copy installed from a plugin repository (origin `external`), and none when every plugin is the
+ * kit's (1.x's package, put there by the plant) or the app's own (converted). Without the
+ * inventory, the general advice.
+ * @param {{ plugins?: { id: string, origin?: string, source?: { repo?: string | null } | null }[] } | undefined} inventory
+ * @returns {{ args: string[], lines: string[] }}
+ */
+export function pluginsStepGuide(inventory) {
+  const after = [
+    'The kit’s plugins are 1.x’s packages, which the plant put there; the app’s own plugins are',
+    'converted (`plugin convert`).',
+  ]
+  if (!Array.isArray(inventory?.plugins)) {
+    return {
+      args: ['--plugin-source', '<clone>'],
+      lines: [
+        'Give `--plugin-source <clone>` once per plugin installed from a repository: the same clones',
+        "`inventory` took (each clone's origin is the plugin's repository URL). Without a clone a",
+        'published plugin is not carried.',
+        ...after,
+      ],
+    }
+  }
+  const published = inventory.plugins.filter(p => p.origin === 'external')
+  if (!published.length) {
+    return {
+      args: [],
+      lines: [
+        'No plugin here was installed from a plugin repository, so no `--plugin-source` is needed.',
+        ...after,
+      ],
+    }
+  }
+  return {
+    args: published.flatMap(p => [
+      '--plugin-source',
+      `<clone of ${p.source?.repo ?? `${p.id}'s repository`}>`,
+    ]),
+    lines: [
+      `Published plugins (${published.map(p => p.id).join(', ')}): give \`--plugin-source\` for each, the same`,
+      "clones `inventory` took (each clone's origin is the plugin's repository URL). A published plugin",
+      'becomes its package release for this kit (`plugin add` from the clone), the copy’s edits to it',
+      'items re-made on the package; without a clone it is not carried.',
+      ...after,
+      'Read the plan’s divergence line for each published plugin the app edited: when it has clearly',
+      'diverged (most of it rewritten), carry it as the app’s own with `--own <id>`, and say why to',
+      'the person. The choice is recorded per plugin.',
+    ],
+  }
+}
+
 /** The lines for one item. */
 async function render(state, wt, item, ctx) {
   const L = []
@@ -239,23 +291,14 @@ async function render(state, wt, item, ctx) {
         `  ${done('--note "the own code\'s imports rewritten"')}`
       )
     } else {
-      const src = step === 'plugins' ? ['--plugin-source', '<clone>'] : []
+      const guide = step === 'plugins' ? pluginsStepGuide(ctx.inventory?.report) : null
+      const src = guide?.args ?? []
       L.push(
         '',
         'Run it as a plan, show the person what it will write, then apply it:',
         `  ${cmd(state, step, wt, ...src)}`,
         `  ${cmd(state, step, wt, ...src, '--apply')}`,
-        ...(step === 'plugins'
-          ? [
-              'Give `--plugin-source <clone>` once per plugin installed from a repository: the same clones',
-              "`inventory` took (each clone's origin is the plugin's repository URL). A published plugin",
-              'becomes its package release for this kit (`plugin add` from the clone), the copy’s edits to it',
-              'items re-made on the package; without a clone it is not carried. The app’s own plugins are',
-              'converted (`plugin convert`). Read the plan’s divergence line for each published plugin the',
-              'app edited: when it has clearly diverged (most of it rewritten), carry it as the app’s own',
-              'with `--own <id>`, and say why to the person. The choice is recorded per plugin.',
-            ]
-          : []),
+        ...(guide?.lines ?? []),
         `Then \`next\` again.${step === 'rewrite' ? ' Its writes are left uncommitted for review: `next` shows them as the item phase:rewrite.' : ''}`
       )
     }

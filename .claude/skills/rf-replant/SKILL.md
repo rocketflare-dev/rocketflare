@@ -73,7 +73,8 @@ Run each without `--apply`, show the person the plan (the table, the counts), ap
 5. From here, `next <worktree>` says what is left: `guidance`, `tests`, `rewrite`, then
    `plugins`, each run as a plan first. `rewrite --apply` leaves its writes uncommitted: `next`
    shows them as the item `phase:rewrite`; read the diff, then close it. `plugins` takes the same
-   `--plugin-source` clones as `inventory`, and commits one plugin at a time, each a package: a
+   `--plugin-source` clones as `inventory` (none when no plugin was installed from a plugin
+   repository: `next` says which need one), and commits one plugin at a time, each a package: a
    published one by `plugin add` of its release for 1.x (the app's edits become items, re-made
    on the package), the app's own by `plugin convert` (a 0.x plugin's manifest in the app is
    `apps/web/src/plugins/<id>/plugin.json`). For each published plugin the app edited,
