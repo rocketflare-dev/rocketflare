@@ -1240,6 +1240,9 @@ export const LAYOUT = Object.freeze({
       'upgrade/tree-lock.mjs':
         'the one lock every command that writes the tree takes (`plugin add|upgrade|remove|convert`, `kit:upgrade` with `--apply`, the rename): a second refuses naming the first, a stale one is taken over',
       'upgrade/tree-lock.d.mts': 'with its module',
+      'upgrade/held-record.mjs':
+        '`kit:upgrade --held`: the one writer of a held package file’s record in the lock (its reason, and the release it was resolved against, which the next merge starts from)',
+      'upgrade/held-record.d.mts': 'with its module',
       'plugins/convert/places.mjs':
         'where a plugin’s files are as a tree and as a package, with no parser, so `bin/plugin.mjs` reads it wherever it runs',
       'plugins/convert/places.d.mts': 'with its module',
