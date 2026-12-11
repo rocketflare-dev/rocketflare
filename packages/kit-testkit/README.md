@@ -25,8 +25,9 @@ resolver. `@testkit/internal/…` resolves to nothing, and plugin check refuses 
 Its kit-internal edges, deliberate and the only ones: it imports the Cloudflare package's binding
 fakes (`@rocketflare/kit-platform-cloudflare/testing/internal/bindings` and
 `…/cloudflare-workers`) and the invocation context (`…/internal/invocation`), each a kit-internal
-entry of that package, and re-exports the fakes an app's test needs from `fixtures/bindings` and
-`unit`; and it reads the engine internals its public fixtures wrap (the agent run steps and
+entry of that package, and re-exports the fakes an app's test needs from `fixtures/bindings`,
+`unit` and `integration` (the agent Workflow class builder and its fake step, a direct upload, the
+tools a run is offered, the declined-ask error a swapped agent body throws); and it reads the engine internals its public fixtures wrap (the agent run steps and
 readers, the model overrides, the knowledge search, the span store, the feature overrides, the
 plugin manifest readers). An app's test reaches those only through the fixtures below.
 

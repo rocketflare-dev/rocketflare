@@ -925,3 +925,11 @@ export function expectOwnContributions<T>(
     ].join('\n')
   )
 }
+
+/**
+ * The tools an agent run is offered, built as the runtime builds them: every unit's tools for the
+ * run's requester, plus the kit's knowledge tools where they apply. Hand it a
+ * `makeAgentToolContext(...)` (or the context a run was given) to assert what a run of yours is
+ * offered.
+ */
+export { buildAgentTools } from '@rocketflare/kit-ai/knowledge/tools'

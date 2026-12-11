@@ -1190,7 +1190,7 @@
     "kit-testkit": {
       "name": "@rocketflare/kit-testkit",
       "version": "1.2.1",
-      "digest": "6917088f82a897de4e496705d4e068efbc42764394328f87e2671c458f62b26f",
+      "digest": "6c9b0e0dd13cadba0d1dd81b993e782ae9a711d3b6239eec52c04d900a9c3e44",
       "dependencies": {
         "@modelcontextprotocol/client": "2.4.0",
         "@tanstack/react-query": "5.105.1",
@@ -1211,7 +1211,7 @@
       },
       "files": {
         "CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
-        "README.md": "f31385d25238d8b98982a097878e965c202e7393fdf8e703f33769ef2c3aaae1",
+        "README.md": "26e688f4a2ed0cf747c65d0238af65d2e057449852d77569b299efd7c09da4c9",
         "ROUTE-CASES.md": "5a60b055925317831e6ee6cc71ff615d6348085e29712b0ee511a6624d6b42c7",
         "package.json": "27d85f725f83ba2d5657a66205bc238b6b7450625622b03c9a5d0ef7d3dcaaa0",
         "src/conformance/database.ts": "d9235c9de15521b6ebf2b3d05c929db9c82b18e4e9a2445cd800a044ac88937b",
@@ -1282,7 +1282,7 @@
         "src/fixtures/ui.ts": "183d5cedb30fd9c6bceb030f792056746d4bd420f86410999a921a8463ae101f",
         "src/fixtures/units.ts": "dffe071dd063b60b8c757a33823cca8d663b4bcdfd25f1bfc7aec16690ed302b",
         "src/fixtures/upload-routes.ts": "2707192717935f640e1ea6d5d8d42ecd96677e4b0912f97bbb7d98f73673a0db",
-        "src/integration.ts": "35eb7f12109e825fa41d5b9b87c37ec00d480ffd9bd27f2cd0521c6fc5bcc1ae",
+        "src/integration.ts": "83c677e19fd4310e12d7d7c655303b9c8c824b51dba0d342744272a6713fa220",
         "src/internal/agent-directory.ts": "f37fd3a2dd461d16a0d2dc5516882cc17f946d29ee9442a6539dbf053d8f838a",
         "src/internal/agent-keys.ts": "623c669d8509aa6bd5fb229f4e91e0ce58e487255bc34503c44ce01121fb0f6f",
         "src/internal/agent-runs.ts": "dd39e51817c7d97ab2cb87ff76d84aa35c292701e2a49258af284e007701f51d",
@@ -1304,9 +1304,10 @@
         "src/setup/network-guard.ts": "ebea6da122ce9af13ba8f750c2d9272712348b9c7ea0420fdee246ca8af8fbf3",
         "src/setup/setup.ts": "12d4b12e1352f39c1bebf11b05548887c7769e6903faf1d7b36f9e61c5dafecb",
         "src/startup-error.ts": "93d3beb449207f3c013b63d68e3f6327fc6f02b3798da6ba9b5a11d7c32fad92",
-        "src/unit.ts": "cc1bf0226e38a70086a3c18a4fbf03e80ad78b0329bf2a469af6c5fdb8c2c615",
+        "src/unit.ts": "dd90098d1f670d5d4e64683bf225062eb093e3bd71b6fd72ca865541f7607f01",
         "tests/api/roles-conformance-matrices.test.ts": "ddd99b8cf519aef4f5d3e06fd11f66861756190885f0194ca927755d342ea9d5",
         "tests/api/test-database.test.ts": "5ace88e7f48b1b44feb80271be04006e98b41ac9e5d3f7b3d624d6a41acbea72",
+        "tests/api/testkit-unit-doors.test.ts": "2f16d45fc47c4b9d4f7d7204b37f0b6f3b7723b071a191f710ffa12b9fbd4233",
         "tests/api/testkit.test.ts": "fa8172cf83379e8fc9e388762e41b15ff48212659ee1b4e5a72f81c4364a5900",
         "tests/config/cli-fixture.test.ts": "79e31f2fea77defedf415055fe8593c3c8b4e687150dedc056780f2d34709027",
         "tests/config/conformance-marker.test.ts": "a28ff351fbd48deddeed764cf4f93a854e6f561c63dc0133c32702cd171e484f",
