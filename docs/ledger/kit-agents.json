@@ -86,7 +86,6 @@
     "kit-agents/./interrupts/asks#answerInterrupt": { "kind": "function", "tier": "public", "hash": "27752c390b16", "refs": ["AgentDirectory","AgentRunEngine","AgentRunInterrupt","AgentsDatabase","Defer","RunCaller","RunRealtime"] },
     "kit-agents/./interrupts/asks#answerUnitInterrupt": { "kind": "function", "tier": "public", "hash": "20501b669ef5", "refs": ["AgentRunInterrupt","UnitRunDeps"] },
     "kit-agents/./interrupts/asks#listInterruptInbox": { "kind": "function", "tier": "public", "hash": "92d5b1477809", "refs": ["AgentDirectory","AgentsDatabase","InterruptInboxItem","InterruptInboxQuery","RunCaller"] },
-    "kit-agents/./interrupts/asks#unitRun": { "kind": "function", "tier": "public", "hash": "fc3fee8c002f", "refs": ["AgentKey","AgentRunStatus","DomainAccess","UnitRunDeps"] },
     "kit-agents/./interrupts/internal/hitl#TIMEOUT_REJECTION_NOTE": { "kind": "const", "tier": "kit-internal", "hash": "b5c2fb2f3c77", "refs": [] },
     "kit-agents/./interrupts/internal/hitl#askTiming": { "kind": "function", "tier": "kit-internal", "hash": "a6a720bc954b", "refs": ["AgentHitl","AgentsConfig"] },
     "kit-agents/./interrupts/internal/hitl#assignedToSql": { "kind": "function", "tier": "kit-internal", "hash": "91e9f4583e12", "refs": [] },

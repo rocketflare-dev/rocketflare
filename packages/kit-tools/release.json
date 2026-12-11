@@ -10,7 +10,7 @@
     "kit-agents": {
       "name": "@rocketflare/kit-agents",
       "version": "1.2.1",
-      "digest": "7d639ba52c2171f4453d3e03c8b69fdeb9b3668244ac77471283b97286a9063c",
+      "digest": "65f97c299f397e996b7e63862178c17ea224ea57e7761d0053003723ebc5406c",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "hono": "4.13.16",
@@ -41,7 +41,7 @@
         "src/governance/inventory.ts": "1ee828ae47d30cc12742d7e5ab39e8dcd8aa25c9c9634175d1580975b454c488",
         "src/governance/tables/audit-events.ts": "8a3336074d2ac29b903614fe4536655549c7e8c35a53888d0b5bb55751cb69cb",
         "src/internal/database.ts": "517d91957b61aaaf6d1776e33ea9ffae3111dbd9edc31408060ec8f4ae0ccf54",
-        "src/interrupts/asks.ts": "ee15aab5a1a2d9f01cf9e3d1f50f72c416fefbbf91b8b2e899e65bdce4bf329f",
+        "src/interrupts/asks.ts": "da89cd8210f73e96e6caa39cc9f359d4e5cd2f4127fe1f0ed8a9d79bfecca323",
         "src/interrupts/internal/hitl.ts": "30dd24c532328d2ae06e6480798d3e5972f50d8c139704a5bc470839fc652862",
         "src/interrupts/internal/interrupts.ts": "a310336129f359bacfd146275e6f67d717d60676e132e98ea5af6a798f714687",
         "src/interrupts/tables/agent-run-interrupts.ts": "0830357a77bf968545d3c1466739f772d5838940a5db226e57703c88a975b60b",
@@ -57,7 +57,7 @@
         "src/runs/internal/subject.ts": "1929c3ccd7d0723a26cfa618f5e8501773d42a3a1a6618d96c2fdf4a687f54c0",
         "src/runs/internal/triggers.ts": "7218171e838b4c17ab40a9dc6b1068ed166538b7b4bc72c9e0707efbc95ec850",
         "src/runs/internal/visibility.ts": "6af7a49b02caafafd442519b1bb7f53cdd4319ed30910eb5d56e433569d2fac1",
-        "src/runs/run-actions.ts": "7e9f3fe71827d75cfd7817d42e6d2c057a17a6ed834f8884388aee5f4fc34072",
+        "src/runs/run-actions.ts": "10bdf103fb2f389af89a1fb9a26d299f2497f64ee4df648052cef9f185e50b8b",
         "src/runs/run-actor.ts": "5fecea27f99f7d04bb7751acd9368ef2e84514fb4f76a5e9f09402c27a4ab8a0",
         "src/runs/run-reads.ts": "c310813ac2662969b91f092a8df2bf68ff6075fa0261c1024cf9eb99eb33f55d",
         "src/runs/run-stream.ts": "59ae9dba01d80e300ae13d120c763604159d2e47465c1eced78eb7455d08298e",
