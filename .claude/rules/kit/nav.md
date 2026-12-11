@@ -21,6 +21,12 @@ a domain or plugin declares `nav` on its UI half (`defineDomainUi`, `withPages`)
 - A unit's `nav` is a list of GROUPS spliced into the app's by `composeNav`: `before: '<label>'`
   lands before that group, none lands above "Organisation", an unknown label appends. An
   unlabelled group joins the unlabelled group above it.
+- `after: '<kit nav id>'` (`'home'`, `'chat'`, … — `KIT_NAV`'s keys) lands right after that item,
+  found by its path so a relabelled item counts: `after: 'home'` puts a domain between Home and
+  Chat, in the top group that has no label for `before` to name. An unlabelled group's items join
+  the item's group; a labelled one (or one with a section, action or rows) splits it, the items
+  after the anchor continuing below. Several groups naming one item keep their order. Where the
+  app's nav does not hold the item, `before` (or "Organisation") applies as without `after`.
 - A unit adds groups only. It never puts children on another unit's item or the app's.
 - A group may carry a `section` heading, an `action` (a `to`, or a window `event` named
   `<unit id>:<name>`) and `rows` from data.

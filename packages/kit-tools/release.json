@@ -1709,7 +1709,7 @@
     "kit-ui": {
       "name": "@rocketflare/kit-ui",
       "version": "1.2.1",
-      "digest": "99f92c08052abe5181f09fac39d80e2ebd1dbf90119f148aef673981a22d577e",
+      "digest": "2b4198f82c1e128db4abeda95fe5584123209e0d596214b4b49ffd647ea72d46",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@heroicons/react": "2.2.0",
@@ -1907,7 +1907,7 @@
         "src/kit-ui.tsx": "5a0603b4bd18ba20596bd78745fcc37beff0258dc7d0f953ed9717aa2a6e3baf",
         "src/navigation/feature-guards.ts": "31414da19edd9b345e1470415c5c0510a81249bd10042c82a5c7d86dfaa6603a",
         "src/navigation/kit-nav.ts": "d51cd6ee9e14e1fa3888a910ab80a060630f16b31fbefecad8c80df90dbd0201",
-        "src/navigation/nav-config.ts": "d4c5c9cb0305e516fc313a7727b9db447a46e7a4a58931a10b74fcb9f50f17ad",
+        "src/navigation/nav-config.ts": "98eccc5d8ebe0f699268eab5aad14c1bd6018638f9a72203270c31c01a4bea96",
         "src/navigation/nav-tree.ts": "9306bd39e6f0d86e28a58060cc64b440d5e956c702b6b251ea918e84a80cd342",
         "src/navigation/navigation.ts": "a30a40bfd23564a7c7b2d2cce82f3ed653ccc0122c352cdd257be430bab43b40",
         "src/navigation/notificationLink.ts": "b70ecfd9dc045d35614787f514b312f714cb462a3b30c6bc130ff017668e5872",
@@ -1946,6 +1946,7 @@
         "tests/ui/member-access-rules.test.tsx": "844e90249eac64e21b518cfa14ed2fd584c2bd3ac53b56a102df3c3bb87b9bbf",
         "tests/ui/modal-autofocus.test.tsx": "c6cc8dc465fdc14352061ef77606f6ec8036e33d3e048fda5d4f040c0f372b9c",
         "tests/ui/modal-escape.test.tsx": "26359af1f1cc2f9e11da9bd3aca4b0b9d3929994fc27d472aea231a56c6cb935",
+        "tests/ui/nav-anchor.test.ts": "09178f5679102e7bd640ab8a08475601952e107e9b8c4f9082b0d225558658ab",
         "tests/ui/nav-children.test.ts": "b4d402bd386c24f6c62f10fd39416e6cd0bfb20d47beab7c7ce9784ef6136b90",
         "tests/ui/nav-guard.test.tsx": "ac63f0f475263ab06a4d08e6e98d51f5648ce1a081ecaa79102c35913b5e96b5",
         "tests/ui/nav-model.test.tsx": "89cac0dca1440d28de74ded2ee8339fcc2da68d6ce1abf893f8fdc2b60066f07",

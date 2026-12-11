@@ -4257,7 +4257,10 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
   plugin's on a domain's slot.
 - **Nav seams (data, on `UiPlugin` and `defineDomainUi`, and in the app's own `ui/nav.ts`)**:
   the shapes are kit-ui's `navigation/nav-config.ts`, how to configure them
-  `.claude/rules/kit/nav.md`. A group may carry a `section` heading (moved to the next unlabelled
+  `.claude/rules/kit/nav.md`. A unit's group lands before a labelled core group (`before`,
+  "Organisation" by default) or right after a kit item (`after: 'home'`: between Home and Chat,
+  the top group having no label to name; an item the app's nav lacks falls back to `before`).
+  A group may carry a `section` heading (moved to the next unlabelled
   survivor when its group is filtered away), an `action` (a link, or a window `CustomEvent`; it
   closes the mobile drawer first) and `rows` from data (one item per record, before the static
   items). An item may carry children: **nested** ones open in place under it (a chevron with
