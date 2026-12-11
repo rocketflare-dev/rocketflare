@@ -886,6 +886,21 @@ const node = (script: string, args: string[], cwd: string) =>
   })
 
 describe('release-check --unreleased and kit:release hold the rule', () => {
+  it('a pull request adding a public export passes, with a warning the PR shows: the next release is a minor', () => {
+    const gamma = 'kit-fx/./a#gamma'
+    const { dir } = history([live(A, { deprecated: { use: 'beta' } }), live(B), live(gamma)])
+    const run = node(
+      'release-check.mjs',
+      ['--unreleased', '--base', 'HEAD~1', '--repo-root', dir],
+      dir
+    )
+    expect(run.status, run.stderr).toBe(0)
+    // A GitHub annotation, so it is on the pull request and not only in the log of a passing run.
+    expect(run.stdout).toContain(
+      `::warning::release-check: exports: this adds 1 public export(s): ${gamma} since 1.1.1, so the release that ships it must be 1.2.0 or later. A patch cannot ship it: if only kit packages import it, make it kit-internal instead (a module in an \`internal/\` folder, on INTERNAL_ENTRIES; CONTRIBUTING.md "Entries")`
+    )
+  })
+
   it('a pull request removing a public export: fails undeclared, passes once declared', () => {
     const { dir, git } = history([live(B), live('kit-fx/./a#gamma')])
     const check = () =>

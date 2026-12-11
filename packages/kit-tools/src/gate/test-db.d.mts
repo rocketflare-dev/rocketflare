@@ -25,7 +25,3 @@ export function planPrune(
   live: { name: string; checkout: string }[]
   stale: { name: string; checkout: string }[]
 }
-export function historyDiverges(
-  applied: number[],
-  journal: { tag: string; when: number }[]
-): { at: number; why: string } | null

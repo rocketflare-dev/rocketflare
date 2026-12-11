@@ -16,6 +16,7 @@
     "./dev/agent-replay": "./src/dev/agent-replay.ts",
     "./dev/job-payloads": "./src/dev/job-payloads.ts",
     "./dev/tool-egress": "./src/dev/tool-egress.ts",
+    "./gate/internal/test-db-history": "./src/gate/internal/test-db-history.mjs",
     "./gate/internal/test-plan": "./src/gate/internal/test-plan.mjs",
     "./gate/test-db": "./src/gate/test-db.mjs",
     "./gate/test-tiers": "./src/gate/test-tiers.mjs",

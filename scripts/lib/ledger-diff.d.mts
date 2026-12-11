@@ -87,7 +87,14 @@ export function checkExports(options: {
   ref: string
   refVersion: string | null
   nextVersion?: string | null
-}): { problems: string[]; notes: string[] }
+}): { problems: string[]; notes: string[]; minimum: ReleaseMinimum | null }
+
+/** With no next version named: the release that may ship public additions or deprecations. */
+export interface ReleaseMinimum {
+  version: string
+  additions: string[]
+  note: string
+}
 
 export function formatDiff(diff: LedgerDiff, options?: { ref?: string; sinceOf?: SinceOf }): string
 export function diffJson(
@@ -114,6 +121,7 @@ export interface LedgerGateResult {
   status: 'no-ledger' | 'no-baseline' | 'checked'
   problems: string[]
   notes: string[]
+  minimum?: ReleaseMinimum | null
   diff: LedgerDiff | null
   declarations: readonly Declaration[]
   sinceOf?: SinceOf

@@ -17,13 +17,13 @@ import {
 } from '@rocketflare/kit-core/db/client'
 import { openScriptSql, waitForDatabase } from '@rocketflare/kit-tools/database/internal/sql'
 import { runMigrations } from '@rocketflare/kit-tools/database/migrate'
+import { historyDiverges } from '@rocketflare/kit-tools/gate/internal/test-db-history'
 import {
   checkoutComment,
   checkoutDatabaseName,
   checkoutPath,
   ENV_TEST_FILE,
   envTestDatabaseName,
-  historyDiverges,
   parseCheckoutComment,
 } from '@rocketflare/kit-tools/gate/test-db'
 import { sql } from 'drizzle-orm'
