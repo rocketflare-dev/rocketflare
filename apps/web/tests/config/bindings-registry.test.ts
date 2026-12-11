@@ -42,8 +42,12 @@ describe('the registered bindings', () => {
     expectTypeOf<RegisteredBindings['JOBS_QUEUE']>().toEqualTypeOf<Queue>()
     expectTypeOf<RegisteredBindings['FILES']>().toEqualTypeOf<R2Bucket>()
     expectTypeOf<RegisteredBindings['AI']>().toEqualTypeOf<Ai>()
-    expectTypeOf<RegisteredBindings['HYPERDRIVE']>().toEqualTypeOf<Hyperdrive | undefined>()
-    expectTypeOf<RegisteredBindings['EMAIL']>().toEqualTypeOf<SendEmail | undefined>()
+    // HYPERDRIVE and EMAIL are required once a copy's toml declares their block (`provision
+    // --driver postgres`, `EMAIL_SENDER=cloudflare`) and optional before: never pin the toml.
+    expectTypeOf<RegisteredBindings['HYPERDRIVE']>().toEqualTypeOf<AppBindings['HYPERDRIVE']>()
+    expectTypeOf<RegisteredBindings['HYPERDRIVE']>().toExtend<Hyperdrive | undefined>()
+    expectTypeOf<RegisteredBindings['EMAIL']>().toEqualTypeOf<AppBindings['EMAIL']>()
+    expectTypeOf<RegisteredBindings['EMAIL']>().toExtend<SendEmail | undefined>()
   })
 
   it('leave every carrier that hands `env` on the type it was', () => {
