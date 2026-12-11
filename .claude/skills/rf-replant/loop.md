@@ -147,8 +147,10 @@ Before `done`, run the acceptance `next` printed, narrowest first:
     covers every decision the same failing test is attributed to.
 - A nav item or badge: a UI test that renders the shell (a key the shell refuses fails only
   there).
-- A carried theme can fail 1.x's contrast floors (`tests/ui/kit-tokens.test.ts`): the theme carry
-  is not an item, so run them after it.
+- A carried theme meets 1.x's contrast floors on the fallbacks alone (`tests/ui/kit-tokens.test.ts`):
+  the theme carry gives `theme-tokens.css` the app's own surface where its colours meet the kit's
+  fallback, and leaves a floor it cannot settle as a `carry:theme:floors` item (declare the surface
+  the app means, or adjust the colour).
 
 `done` itself checks what is mechanical: something changed (or `--nothing`), the rung, Biome on
 the changed files (with the gate's flags, so a warning refuses it as it fails the gate), the kit

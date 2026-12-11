@@ -3,7 +3,7 @@
  * the app's 0.x text, the kit's at the pin and 1.0's, returning the 1.0 text and what it could not
  * carry. Nothing here reads the live tree.
  */
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -36,7 +36,9 @@ import { seam as releaseSeam } from '../../../../scripts/replant/carry-release.m
 import {
   carryTheme,
   carryThemeToggle,
+  fallbackFloors,
   INDEX_CSS,
+  KIT_CSS,
   THEME_CSS,
   TOKENS,
 } from '../../../../scripts/replant/carry-theme.mjs'
@@ -729,6 +731,57 @@ export function BrandMark({ size = 24 }: { size?: number }) {
 })
 
 describe('theme', () => {
+  // The kit's own 1.x files: what a carry starts from.
+  const kitText = (rel: string) => readFileSync(path.resolve(__dirname, '../../../..', rel), 'utf8')
+  const appTheme = () => {
+    // A brand primary in the DaisyUI tokens, and the app's own surface tint in theme.css: the
+    // shape the floors tripped on (the brand grey on the kit's fallback tint, 4.45:1).
+    const tokens = kitText(TOKENS).replace(
+      '--color-primary: oklch(0.5 0.108 35);',
+      '--color-primary: #6d6e71;'
+    )
+    const theme = kitText(THEME_CSS).replace(
+      '--surface-active: oklch(0.95 0.02 35);',
+      '--surface-active: color-mix(in srgb, #6d6e71 10%, #ffffff);'
+    )
+    return { tokens, theme, kitCss: kitText(KIT_CSS) }
+  }
+
+  it("gives the fallbacks the app's own surface a contrast floor pairs with its colours", () => {
+    const r = fallbackFloors(appTheme())
+    expect(r.failing).toEqual([])
+    expect(r.added).toEqual(['light --surface-active'])
+    expect(r.text).toContain(
+      '[data-theme="rocketflare-light"] {\n  --surface-active: color-mix(in srgb, #6d6e71 10%, #ffffff);\n}'
+    )
+    // Run again on its own output, it adds nothing.
+    expect(fallbackFloors({ ...appTheme(), tokens: r.text as string }).text).toBeNull()
+  })
+
+  it('leaves a floor the app’s own declarations cannot meet as an item, not a surprise', () => {
+    const { tokens, kitCss } = appTheme()
+    // theme.css keeps the kit's tint, so nothing of the app's own meets the floor.
+    const r = fallbackFloors({ tokens, theme: kitText(THEME_CSS), kitCss })
+    expect(r.text).toBeNull()
+    expect(r.failing).toEqual([
+      expect.stringMatching(/^light: --color-primary on --surface-active: 4\.\d+:1 < 4\.5:1$/),
+    ])
+    const carried = carryTheme({
+      old: { [TOKENS]: tokens.replace(/rocketflare-/g, 'acme-desk-'), [INDEX_CSS]: null },
+      pin: { [TOKENS]: kitText(TOKENS).replace(/rocketflare-/g, 'acme-desk-'), [INDEX_CSS]: null },
+      now: {
+        [TOKENS]: kitText(TOKENS),
+        [THEME_CSS]: kitText(THEME_CSS),
+        [INDEX_CSS]: '',
+        [KIT_CSS]: kitCss,
+      },
+      slug: 'acme-desk',
+    })
+    const floors = carried.leftovers.filter((l: { key: string }) => l.key.endsWith('floors'))
+    expect(floors).toHaveLength(1)
+    expect(floors[0].title).toContain('--color-primary on --surface-active')
+  })
+
   it('moves the app’s token and surface changes into 1.0’s files under the fixed names', () => {
     const tokens = (c: string) =>
       `@plugin "daisyui/theme" {\n  name: "acme-desk-light";\n  --color-primary: ${c};\n}\n`
