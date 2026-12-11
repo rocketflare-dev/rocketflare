@@ -135,10 +135,12 @@ export function packageRelease({ id, tags, kit, shapeAt }) {
  * published package with the app's edits (the default) and the app's own plugin (`--own`).
  */
 export function divergence(files) {
-  const edited = files.filter(f => f.plugin?.status === 'edited')
-  const added = files.filter(f => f.plugin?.status === 'not-upstream')
+  // Its docs are no part of how far the app took the plugin: they are its repository's.
+  const code = files.filter(f => !isPluginDoc(f.plugin?.id, f.path))
+  const edited = code.filter(f => f.plugin?.status === 'edited')
+  const added = code.filter(f => f.plugin?.status === 'not-upstream')
   return {
-    files: files.length,
+    files: code.length,
     edited: edited.length,
     added: added.length,
     lines: edited.reduce((n, f) => n + (f.edit?.added ?? 0) + (f.edit?.removed ?? 0), 0),
@@ -560,3 +562,10 @@ export function splitTypecheck(byFile, openItems) {
   }
   return { paths: paths.sort(), errors, attached }
 }
+
+/**
+ * Whether `p` is one of plugin `id`'s docs in the host (`docs/plugins/<id>/`). A published plugin
+ * re-made from its package keeps its docs in its own repository: the copy's are neither carried
+ * nor an edit to re-make.
+ */
+export const isPluginDoc = (id, p) => String(p).startsWith(`docs/plugins/${id}/`)

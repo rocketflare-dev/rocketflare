@@ -258,7 +258,9 @@ only a rule's globs fail the check, a path in prose does not.
 **`plugin-*`**: what the plugins step left. `plugin-edit`: the app's change to a published
 plugin, to re-make on the package file the item names (its second path, after the 0.x one, so a
 batch decision on it owns that file; a direct edit: `pnpm plugin upgrade` merges it from then on)
-or in its scaffold (the app's); a file the app added goes to its own code or is dropped.
+or in its scaffold (the app's); a file the app added goes to its own code or is dropped. A
+published plugin's docs (`docs/plugins/<id>/`) are no item: the step drops the copy's, since the
+plugin's repository keeps them.
 `plugin-check`: what `pnpm plugin check <id>` failed on. A typecheck failure is split by file: the
 item's paths are the files with errors that no other open item holds, and the errors in another
 item's files are printed on that item (`next --id`), settled with its change. An error in another

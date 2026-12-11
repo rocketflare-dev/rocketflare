@@ -93,7 +93,7 @@ export function pluginGuidanceNote(files) {
   const own = files.filter(f => f.kind === 'plugin')
   if (!own.length) return null
   const ids = [...new Set(own.map(f => f.plugin))].sort()
-  return `Plugins' guidance: ${own.length} file(s) of ${ids.join(', ')} written here as the copy had them, BEFORE the plugins step (it runs after the rewrite): that step carries the rest of each plugin, gives these files the kit's names back, and leaves any you changed meanwhile.`
+  return `Plugins' guidance: ${own.length} file(s) of ${ids.join(', ')} written here as the copy had them, BEFORE the plugins step (it runs after the rewrite): that step carries the rest of each plugin, gives these files the kit's names back, and leaves any you changed meanwhile. A plugin it installs from its published package drops its docs/plugins/<id>/ again: a published plugin's docs are its repository's.`
 }
 
 export function skillEditReason(skillPath, target) {
