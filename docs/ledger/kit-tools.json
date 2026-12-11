@@ -105,6 +105,7 @@
     "kit-tools/./gate/test-db#checkoutHash": { "kind": "function", "tier": "public", "hash": "88e09c945565", "refs": [] },
     "kit-tools/./gate/test-db#checkoutPath": { "kind": "function", "tier": "public", "hash": "1a1ebf9be575", "refs": [] },
     "kit-tools/./gate/test-db#envTestDatabaseName": { "kind": "function", "tier": "public", "hash": "15ca15eec616", "refs": [] },
+    "kit-tools/./gate/test-db#historyDiverges": { "kind": "function", "tier": "public", "hash": "ee7a11dae768", "refs": [] },
     "kit-tools/./gate/test-db#parseCheckoutComment": { "kind": "function", "tier": "public", "hash": "15ca15eec616", "refs": [] },
     "kit-tools/./gate/test-db#planPrune": { "kind": "function", "tier": "public", "hash": "4c7549ef8a7a", "refs": [] },
     "kit-tools/./gate/test-db#rewriteDatabaseUrl": { "kind": "function", "tier": "public", "hash": "fd60b45b98a7", "refs": [] },
