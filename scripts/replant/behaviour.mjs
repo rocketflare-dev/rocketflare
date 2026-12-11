@@ -220,7 +220,7 @@ export function behaviourItems(files, read) {
         kind: 'behaviour-nav-badge',
         paths: [file],
         source: {
-          description: `${file}:${b.line}: nav badge ${b.key} reads ${b.path ?? 'its path'} with no \`count\` reader. 1.0's badge reads \`pagination.total\` unless the source declares \`count\`, so a route answering \`{ count }\` (0.x's shape) shows no badge and the kit logs an error. Declare \`count: body => <the route's response schema>.parse(body).count\`, parsing the route's zod contract (packages/shared or the plugin's contracts), or point \`path\` at a paginated list asking one row (\`?pageSize=1\`)`,
+          description: `${file}:${b.line}: nav badge ${b.key} reads ${b.path ?? 'its path'} with no \`count\` reader. 1.x's badge reads \`pagination.total\` unless the source declares \`count\`, so a route answering \`{ count }\` (0.x's shape) shows no badge and the kit logs an error. Declare \`count: body => <the route's response schema>.parse(body).count\`, parsing the route's zod contract (packages/shared or the plugin's contracts), or point \`path\` at a paginated list asking one row (\`?pageSize=1\`)`,
           badge: b,
         },
       })
@@ -231,7 +231,7 @@ export function behaviourItems(files, read) {
         kind: 'behaviour-nav-root',
         paths: [file],
         source: {
-          description: `${file}:${r.line}: ${r.what} is keyed under '${r.root}', ${unit ? `not the unit's own root ('${unit}:…')` : 'a kit query root'}. 1.0 refuses it when the UI assembles (\`NavSourceError\`: every api and ui test fails at preload). Key it on an entity of ${unit ? `'${unit}'` : 'the unit'} and nudge that from the server (\`ctx.nudge\`), or give the unit's agent runs a \`subject\` of that type, which the kit nudges at each state change`,
+          description: `${file}:${r.line}: ${r.what} is keyed under '${r.root}', ${unit ? `not the unit's own root ('${unit}:…')` : 'a kit query root'}. 1.x refuses it when the UI assembles (\`NavSourceError\`: every api and ui test fails at preload). Key it on an entity of ${unit ? `'${unit}'` : 'the unit'} and nudge that from the server (\`ctx.nudge\`), or give the unit's agent runs a \`subject\` of that type, which the kit nudges at each state change`,
           root: r,
         },
       })
@@ -248,7 +248,7 @@ export function behaviourItems(files, read) {
       kind: 'behaviour-side-nav',
       paths: [...new Set(groups.map(g => g.file))],
       source: {
-        description: `1.0's side nav draws the app's group actions and sections differently: a group's \`action\` sits under its label, styled \`btn-primary\` (0.x: above it, in the app's style), and a heading is drawn over every group naming a \`section\` (0.x: once over a run). The owner chose to keep 1.0's look: tell the person, and name the section on the first group of a run only if the heading repeats. Groups: ${sites.join('; ')}. The 1.0 porting note: docs/upgrades/1.0.0.md, "${SIDE_NAV_NOTE}"`,
+        description: `1.x's side nav draws the app's group actions and sections differently: a group's \`action\` sits under its label, styled \`btn-primary\` (0.x: above it, in the app's style), and a heading is drawn over every group naming a \`section\` (0.x: once over a run). The owner chose to keep 1.x's look: tell the person, and name the section on the first group of a run only if the heading repeats. Groups: ${sites.join('; ')}. The 1.x porting note: docs/upgrades/1.0.0.md, "${SIDE_NAV_NOTE}"`,
         groups,
       },
     })

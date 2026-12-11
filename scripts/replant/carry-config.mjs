@@ -109,7 +109,7 @@ export function lockedVersions(lockText, dir = '.') {
 export function lintFloorNote(name, app, ten, locked = null) {
   if (!isLintTool(name) || !ten || !floorBelow(ten, app)) return null
   const pin = /^\d+\.\d+\.\d+$/.test(String(locked ?? '')) ? locked : app.replace(/^\^/, '')
-  return `${name} is a lint/format tool and 1.0's ${ten} is below the app's floor ${app}: the app's suppressions or config may name what only ${app} knows, and the gate's lint fails at finish. Pin it to the version the app ran, \`~${pin}\` (or exactly \`${pin}\`), not a caret: \`${app}\` takes the newest patch on \`pnpm install\`, whose lint can differ (a suppression it no longer needs is an error). Then \`pnpm install\` and commit pnpm-lock.yaml, or remove what only the newer version knows. Its \`done\` lints the whole tree as the gate does`
+  return `${name} is a lint/format tool and 1.x's ${ten} is below the app's floor ${app}: the app's suppressions or config may name what only ${app} knows, and the gate's lint fails at finish. Pin it to the version the app ran, \`~${pin}\` (or exactly \`${pin}\`), not a caret: \`${app}\` takes the newest patch on \`pnpm install\`, whose lint can differ (a suppression it no longer needs is an error). Then \`pnpm install\` and commit pnpm-lock.yaml, or remove what only the newer version knows. Its \`done\` lints the whole tree as the gate does`
 }
 
 const withNote = (title, note) => (note ? `${title}. ${note}` : title)
@@ -151,7 +151,7 @@ export function carryPackageJson({ base, ours, theirs, history = [], locked = {}
           items.push({
             key: `${section}.${name}`,
             title: withNote(
-              `${section}.${name}: the app changed it from ${p[name]} to ${value}; 1.0 has ${N[section]?.[name] ?? 'none'} — kept 1.0's`,
+              `${section}.${name}: the app changed it from ${p[name]} to ${value}; 1.x has ${N[section]?.[name] ?? 'none'} — kept 1.x's`,
               lintFloorNote(name, value, N[section]?.[name], locked[name])
             ),
             dependency: {
@@ -171,7 +171,7 @@ export function carryPackageJson({ base, ours, theirs, history = [], locked = {}
           items.push({
             key: `${section}.${name}`,
             title: withNote(
-              `${section}.${name}: the app added ${value}; 1.0 brings ${N[section][name]} — kept 1.0's`,
+              `${section}.${name}: the app added ${value}; 1.x brings ${N[section][name]} — kept 1.x's`,
               lintFloorNote(name, value, N[section][name], locked[name])
             ),
             dependency: {
@@ -193,7 +193,7 @@ export function carryPackageJson({ base, ours, theirs, history = [], locked = {}
       if (!(name in o) && N[section] && name in N[section]) {
         items.push({
           key: `${section}.${name}:removed`,
-          title: `${section}.${name}: the app removed it; 1.0 still has it — kept`,
+          title: `${section}.${name}: the app removed it; 1.x still has it — kept`,
         })
       }
     }
@@ -260,7 +260,7 @@ export const seam = {
       const base = ctx.pin(f.path)
       if (theirs === null) {
         leftovers.push(
-          leftover(f.path, f.path, `${f.path}: the app edited it and 1.0 has no such file`, null, {
+          leftover(f.path, f.path, `${f.path}: the app edited it and 1.x has no such file`, null, {
             inventory: f.id,
           })
         )
@@ -277,7 +277,7 @@ export const seam = {
         })
         if (r.stale.length)
           notes.push(
-            `${f.path}: ${r.stale.map(k => `\`${k}\``).join(', ')} held an earlier kit release's text, not the app's: 1.0's kept`
+            `${f.path}: ${r.stale.map(k => `\`${k}\``).join(', ')} held an earlier kit release's text, not the app's: 1.x's kept`
           )
         if (r.added.length) {
           if (r.text !== theirs) writes.push({ path: f.path, text: r.text })
@@ -302,7 +302,7 @@ export const seam = {
       }
       if (f.path.endsWith('.json') && onlySchemaChanged(base, ours)) {
         notes.push(
-          `${f.path}: only its \`$schema\` URL changed (the installed tool's version): 1.0's kept`
+          `${f.path}: only its \`$schema\` URL changed (the installed tool's version): 1.x's kept`
         )
         covers.push(f.id)
         continue
@@ -318,7 +318,7 @@ export const seam = {
         leftover(
           f.path,
           f.path,
-          `${f.path}: the app edited it and 1.0 changed it too: re-apply the app's edit (${proposal.conflicts ? `the proposal has ${proposal.conflicts} conflict(s)` : 'the proposal merged cleanly: check it, then take it'})`,
+          `${f.path}: the app edited it and 1.x changed it too: re-apply the app's edit (${proposal.conflicts ? `the proposal has ${proposal.conflicts} conflict(s)` : 'the proposal merged cleanly: check it, then take it'})`,
           null,
           {
             inventory: f.id,

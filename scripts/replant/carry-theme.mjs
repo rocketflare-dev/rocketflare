@@ -73,8 +73,8 @@ export function carryTheme({ old, pin, now, slug, prefix = slug }) {
           `css:${from}:${l.key}`,
           from,
           l.removed
-            ? `${from}: the app removed \`${l.key}\`, which 1.0 still has: remove or override it by hand`
-            : `${from}: the app changed \`${l.key}\`, which 1.0 keeps in kit-ui's stylesheet: override it in ${INDEX_CSS} or copy it out`,
+            ? `${from}: the app removed \`${l.key}\`, which 1.x still has: remove or override it by hand`
+            : `${from}: the app changed \`${l.key}\`, which 1.x keeps in kit-ui's stylesheet: override it in ${INDEX_CSS} or copy it out`,
           JSON.stringify(l.changes ?? l, null, 2)
         )
       )
@@ -98,7 +98,7 @@ export function carryThemeToggle({ old, pin, slug, prefix = slug, inventory = nu
   return leftover(
     THEME_TOGGLE,
     THEME_TOGGLE,
-    `${THEME_TOGGLE}: the app changed the theme toggle beyond its theme names; 1.0's is kit-ui's (packages/kit-ui/src/components/shell/ThemeToggle.tsx): re-make the change through a seam, or patch kit-ui`,
+    `${THEME_TOGGLE}: the app changed the theme toggle beyond its theme names; 1.x's is kit-ui's (packages/kit-ui/src/components/shell/ThemeToggle.tsx): re-make the change through a seam, or patch kit-ui`,
     unifiedDiff(base, ours, { from: 'the kit at the pin', to: 'the app' }),
     inventory ? { inventory } : {}
   )
@@ -153,7 +153,7 @@ export const seam = {
           leftover(
             p,
             p,
-            `${p}: the app edited it and 1.0 changed it too: re-apply the app's edit`,
+            `${p}: the app edited it and 1.x changed it too: re-apply the app's edit`,
             unifiedDiff(fix(base), fixOld(ours), { from: 'the kit at the pin', to: 'the app' }),
             {
               inventory: ctx.inventoryId(p),

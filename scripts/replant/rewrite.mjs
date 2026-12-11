@@ -80,7 +80,7 @@ const KIT_ROOT = path.resolve(import.meta.dirname, '../..')
 export const USAGE =
   'usage: node scripts/replant.mjs rewrite <replant worktree> [--apply] [--json] [--from <ref>]\n' +
   '         [--pin <ref>] [--to <ref>] [--kit <dir>] [--also <path>]…\n' +
-  '  Rewrites the imports of the copy’s own code onto the 1.0 tree of its replant worktree.\n' +
+  '  Rewrites the imports of the copy’s own code onto the 1.x tree of its replant worktree.\n' +
   '  A plan by default; --apply writes, inside the worktree only.'
 
 export class RewriteError extends Error {}
@@ -522,7 +522,7 @@ export async function planRewrite(options) {
           file: f.to,
           line: 1,
           specifier: '',
-          detail: `1.0 has its own ${f.to}; the copy's own file was not carried`,
+          detail: `1.x has its own ${f.to}; the copy's own file was not carried`,
         })
         continue
       }
@@ -697,7 +697,7 @@ export function renderPlan(plan, { applied = false } = {}) {
   out.push(
     `Own code files: ${s.files} (${Object.entries(s.byStatus)
       .map(([k, v]) => `${v} ${k}`)
-      .join(', ')}); ${s.moved} moved to their 1.0 place.`
+      .join(', ')}); ${s.moved} moved to their 1.x place.`
   )
   out.push(
     `Rewritten: ${s.specifiers} specifier(s), ${s.statements} declaration(s) split or renamed, ${s.renamed} member(s) renamed, ${s.reversed} kit name(s) given back.`

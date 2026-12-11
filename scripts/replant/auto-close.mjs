@@ -38,7 +38,7 @@ import { writeState } from './state.mjs'
 
 /** The rules' ids, each with the line the report gives it. */
 export const AUTO_RULES = Object.freeze({
-  'range-kept': "a dependency's caret range the app changed within its major; 1.0's range kept",
+  'range-kept': "a dependency's caret range the app changed within its major; 1.x's range kept",
   'import-gone': 'an import whose file is gone, or no longer holds it',
   'no-dev-vars': 'the copy has no .dev.vars to carry',
 })
@@ -64,9 +64,9 @@ export function sameMajor(a, b) {
 
 /** The description `carry-config` writes for a dependency version it kept (an older state's item). */
 const CHANGED =
-  /^(\S+) (dependencies|devDependencies|optionalDependencies|peerDependencies)\.(\S+): the app changed it from (\S+) to (\S+); 1\.0 has (\S+) — kept 1\.0's$/
+  /^(\S+) (dependencies|devDependencies|optionalDependencies|peerDependencies)\.(\S+): the app changed it from (\S+) to (\S+); 1\.[0x] has (\S+) — kept 1\.[0x]'s$/
 const ADDED =
-  /^(\S+) (dependencies|devDependencies|optionalDependencies|peerDependencies)\.(\S+): the app added (\S+); 1\.0 brings (\S+) — kept 1\.0's$/
+  /^(\S+) (dependencies|devDependencies|optionalDependencies|peerDependencies)\.(\S+): the app added (\S+); 1\.[0x] brings (\S+) — kept 1\.[0x]'s$/
 
 /**
  * A config leftover's dependency: `{ file, section, name, pin, app, ten, change }`, from
@@ -98,7 +98,7 @@ export function rangeKeptReason(item) {
   if (d.change === 'changed' && d.pin && !sameMajor(d.pin, d.app)) return null
   // A lint or format tool never goes below the app's floor by rule (its item says why).
   if (lintFloorNote(d.name, d.app, d.ten)) return null
-  return `1.0's range kept; same major (${d.section}.${d.name}: the app ${d.change === 'added' ? 'added' : 'had'} ${d.app}, 1.0 has ${d.ten})`
+  return `1.x's range kept; same major (${d.section}.${d.name}: the app ${d.change === 'added' ? 'added' : 'had'} ${d.app}, 1.x has ${d.ten})`
 }
 
 /**

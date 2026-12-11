@@ -197,7 +197,7 @@ export function replantGate(version) {
       allowed: false,
       reason:
         `the pin ${version} is below ${REPLANT_FROM}: the replant will refuse it. Its migrations ` +
-        `differ from 1.0's starting point and the data steps of the kit migrations it lacks cannot ` +
+        `differ from 1.x's starting point and the data steps of the kit migrations it lacks cannot ` +
         `be generated; take the newest 0.x release with the app's own kit:upgrade first`,
     }
   }
@@ -1299,7 +1299,7 @@ export function renderReport(report) {
   lines.push(
     `Replant inventory: ${report.copy.app.display} (${report.copy.app.slug}) at ${report.copy.head.slice(0, 12)}` +
       `${report.copy.branch ? ` on ${report.copy.branch}` : ''}`,
-    `Pin ${pin.version ?? '?'} (${pin.commit.slice(0, 12)}, from ${pin.source}) -> 1.0 at ${target.ref} (${target.commit.slice(0, 12)})`,
+    `Pin ${pin.version ?? '?'} (${pin.commit.slice(0, 12)}, from ${pin.source}) -> 1.x at ${target.ref} (${target.commit.slice(0, 12)})`,
     'Read-only: the copy was read through git; nothing in it was written or checked out.',
     ''
   )
@@ -1329,7 +1329,7 @@ export function renderReport(report) {
     `| (b) own, carried | ${Object.values(s.own).reduce((a, b) => a + b, 0)} (${kv(s.own)}) |`,
     `|  at a former kit path (offered for dropping) | ${s.formerKit.all} (${s.formerKit.same} as an earlier release had it) |`,
     `| (c) edited kit code and config | ${s.edited.all} (code ${s.edited.code}, config ${s.edited.config}) |`,
-    `|  code by 1.0 home | scaffold ${s.edited.scaffold}, kit package ${s.edited.sealed}, gone ${s.edited.gone}${s.edited.pluginPackage ? `, plugin package ${s.edited.pluginPackage}` : ''} |`,
+    `|  code by 1.x home | scaffold ${s.edited.scaffold}, kit package ${s.edited.sealed}, gone ${s.edited.gone}${s.edited.pluginPackage ? `, plugin package ${s.edited.pluginPackage}` : ''} |`,
     `|  code seam-tagged / kit side <= 10 lines | ${s.edited.seamTagged} / ${s.edited.kitSideSmall} |`,
     `|  code changed lines (formatted) | ${s.edited.changedLines} |`,
     `|  in a kit package, by package | ${kv(s.edited.sealedByPackage)} |`,

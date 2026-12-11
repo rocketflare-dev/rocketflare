@@ -30,7 +30,7 @@ export const seam = {
             leftover(
               `deleted:${p}`,
               p,
-              `${p}: the app deleted this kit workflow and 1.0 planted it again: delete it again if the app does not run it`
+              `${p}: the app deleted this kit workflow and 1.x planted it again: delete it again if the app does not run it`
             )
           )
         }
@@ -42,7 +42,7 @@ export const seam = {
           leftover(
             p,
             p,
-            `${p}: the app edited this kit workflow and 1.0 no longer has it`,
+            `${p}: the app edited this kit workflow and 1.x no longer has it`,
             unifiedDiff(base, ours, { from: 'the kit at the pin', to: 'the app' }),
             { inventory: id }
           )
@@ -59,10 +59,10 @@ export const seam = {
         leftover(
           p,
           p,
-          `${p}: the app edited it and 1.0 changed it too: re-apply the app's edit by hand (workflows run with the repository's secrets, so they are never merged by the tooling)`,
+          `${p}: the app edited it and 1.x changed it too: re-apply the app's edit by hand (workflows run with the repository's secrets, so they are never merged by the tooling)`,
           [
             unifiedDiff(base, ours, { from: 'the kit at the pin', to: 'the app' }),
-            unifiedDiff(base, theirs, { from: 'the kit at the pin', to: '1.0' }),
+            unifiedDiff(base, theirs, { from: 'the kit at the pin', to: '1.x' }),
           ].join('\n'),
           { inventory: id }
         )
@@ -78,7 +78,7 @@ export const seam = {
           leftover(
             `own:${p}`,
             p,
-            `${p} (the app's own workflow) runs ${[...new Set(missing)].join(', ')}, which 1.0 does not have: point it at 1.0's command`
+            `${p} (the app's own workflow) runs ${[...new Set(missing)].join(', ')}, which 1.x does not have: point it at 1.x's command`
           )
         )
       }

@@ -279,7 +279,14 @@ export function dirtyPaths(wt) {
  * `Replant-Item` trailer for each id in `done`. Returns the commit's hash, or null when there was
  * nothing to commit.
  */
-export function commitWrites(wt, writes, { subject, body, done }) {
+/**
+ * The subject of a guidance or tests step's commit, as every workbench wrote it: before the steps
+ * carried a `Replant-Phase` trailer, a step that finished no item committed with no trailer, and
+ * `finish` read it as a hand fix.
+ */
+export const STEP_SUBJECT = /^Replant \S+: the copy's (own guidance text|tests sorted) /
+
+export function commitWrites(wt, writes, { subject, body, done, phase }) {
   const todo = writes.filter(w => w.action === 'write')
   if (todo.length === 0) return null
   for (const w of todo) {
@@ -288,7 +295,10 @@ export function commitWrites(wt, writes, { subject, body, done }) {
     writeFileSync(abs, w.content)
   }
   gitOut(wt, ['add', '--', ...todo.map(w => w.path)], { env: { GIT_LITERAL_PATHSPECS: '1' } })
-  const trailers = [...new Set(done)].map(id => `${TRAILER.item}: ${id}`)
+  const trailers = [
+    ...(phase ? [`${TRAILER.phase}: ${phase}`] : []),
+    ...[...new Set(done)].map(id => `${TRAILER.item}: ${id}`),
+  ]
   const message = [subject, '', ...(body.length ? [...body, ''] : []), ...trailers].join('\n')
   gitOut(wt, ['commit', '--no-verify', '-q', '-F', '-'], { input: `${message}\n` })
   return gitOut(wt, ['rev-parse', 'HEAD']).trim()

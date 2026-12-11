@@ -378,7 +378,7 @@ export function carryBrand({ old, pin, now, slug }) {
       leftover(
         `beyond:${kind}`,
         path,
-        `${path}: the app edited it beyond its brand value${nodesOld.length ? ' (the value is carried)' : ''}; in 1.0 the file is ${REST[kind]}, so the rest is an item (a seam, or an edit to the package file)`,
+        `${path}: the app edited it beyond its brand value${nodesOld.length ? ' (the value is carried)' : ''}; in 1.x the file is ${REST[kind]}, so the rest is an item (a seam, or an edit to the package file)`,
         unifiedDiff(pin[kind], old[kind], {
           from: `the kit at the pin: ${path}`,
           to: `the app: ${path}`,
@@ -584,7 +584,7 @@ export const seam = {
         leftover(
           'name-sources',
           names.map(n => n.where),
-          `the app's name differs between its 0.x sources (${names.map(n => `${n.where}: ${JSON.stringify(n.name)}`).join('; ')}); 1.0 has one, \`BRAND.name\` in ${NEW.brand} (set to ${JSON.stringify(r.values.name)}), which the tomls' APP_NAME overrides when deployed: make them one`
+          `the app's name differs between its 0.x sources (${names.map(n => `${n.where}: ${JSON.stringify(n.name)}`).join('; ')}); 1.x has one, \`BRAND.name\` in ${NEW.brand} (set to ${JSON.stringify(r.values.name)}), which the tomls' APP_NAME overrides when deployed: make them one`
         )
       )
     }
@@ -604,7 +604,7 @@ export const seam = {
           leftover(
             'tests',
             tests,
-            `the sign-in art is now the app's ${JSON.stringify(r.values.loginPanelArt)}; 1.0's scaffold tests may pin the bundled ${JSON.stringify(pinnedArt)} where no deployment var sets one: update those pins to the app's art (${tests.join(', ')})`
+            `the sign-in art is now the app's ${JSON.stringify(r.values.loginPanelArt)}; 1.x's scaffold tests may pin the bundled ${JSON.stringify(pinnedArt)} where no deployment var sets one: update those pins to the app's art (${tests.join(', ')})`
           )
         )
       }

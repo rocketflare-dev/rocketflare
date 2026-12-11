@@ -192,7 +192,7 @@ const PLUGIN_ITEM_HOW = {
   'plugin-edit':
     "Re-make the copy's change on the file named above: a package file is edited directly (`pnpm kit:verify` and `plugin upgrade` treat it as the app's edit, merged by each upgrade; no record); a scaffold file is the app's. An added file goes to the app's own code or is dropped. Read the copy's text with `git show <base>:<path>` (status prints the base). Obsolete when the package release already does it: close with --nothing.",
   'plugin-example-edit':
-    "Re-make the copy's change on the reference plugin's 1.0 file named above, by the ladder: obsolete, seam, move, then a direct edit to the package file.",
+    "Re-make the copy's change on the reference plugin's 1.x file named above, by the ladder: obsolete, seam, move, then a direct edit to the package file.",
   'plugin-convert':
     'Run the command named above in the worktree, settle what it leaves for the author, and prove it with `pnpm plugin check <id>` and `pnpm typecheck`.',
   'plugin-convert-left':
@@ -214,7 +214,7 @@ const BEHAVIOUR_ITEM_HOW = {
   'behaviour-nav-root':
     "Move the source's query key under the unit's own root (`<id>:<name>`, an entity its server nudges with `ctx.nudge`), or give the unit's agent runs a `subject` of that type, which the kit nudges at each state change. Prove it: the unit's nav test, and any api test, loads (`createKitUi` no longer throws `NavSourceError`).",
   'behaviour-side-nav':
-    "Tell the person what changes on screen (the description), and that the owner chose 1.0's look. A heading repeated over a run of groups: name the `section` on the first group of the run only. A test asserting the 0.x order or class reads 1.0's markup.",
+    "Tell the person what changes on screen (the description), and that the owner chose 1.x's look. A heading repeated over a run of groups: name the `section` on the first group of the run only. A test asserting the 0.x order or class reads 1.x's markup.",
 }
 
 /** The lines for one item. */
@@ -266,7 +266,7 @@ async function render(state, wt, item, ctx) {
   if (s.description) L.push(`  ${s.description}`)
   if (s.detail) L.push(`  detail: ${detailText(s.detail)}`)
   if (item.reason) L.push(`  ${item.reason}`)
-  for (const c of knownChanges(copyTextOf(state, wt, item))) L.push(`  1.0 changed: ${c.note}`)
+  for (const c of knownChanges(copyTextOf(state, wt, item))) L.push(`  1.x changed: ${c.note}`)
   if (s.typecheck && typeof s.typecheck === 'object') {
     L.push("  the package's typecheck errors in this item's files (`pnpm plugin check <id>`):")
     for (const [file, errors] of Object.entries(s.typecheck))
@@ -278,9 +278,9 @@ async function render(state, wt, item, ctx) {
     if (home?.path) {
       const kc = home.kitChange
       L.push(
-        `  1.0 home: ${home.path} (${home.kind}${home.package ? `, ${home.package} ${home.module} ${home.tier}` : ''})${kc ? `; the kit changed it +${kc.added}/-${kc.removed} between the pin and 1.0` : ''}`
+        `  1.x home: ${home.path} (${home.kind}${home.package ? `, ${home.package} ${home.module} ${home.tier}` : ''})${kc ? `; the kit changed it +${kc.added}/-${kc.removed} between the pin and 1.x` : ''}`
       )
-    } else L.push('  1.0 home: none (1.0 retired this file)')
+    } else L.push('  1.x home: none (1.x retired this file)')
     if (s.recorded) {
       L.push(
         `  recorded in the copy's localEdits (${s.recorded.kind ?? 'no kind'}): ${s.recorded.reason ?? 'no reason recorded'}`
@@ -302,8 +302,8 @@ async function render(state, wt, item, ctx) {
         '',
         `Proposal for ${p.target}: ${p.how}.`,
         `  ${path.relative(wt, p.file)} (beside the state, never committed)`,
-        'Read it against the 1.0 file; take it (cp it over the 1.0 file) when it is right, or re-make the',
-        "copy's change on the 1.0 file by hand. Only when the app's change added or changed an import (1.0's",
+        'Read it against the 1.x file; take it (cp it over the 1.x file) when it is right, or re-make the',
+        "copy's change on the 1.x file by hand. Only when the app's change added or changed an import (1.x's",
         'own imports are right already), rewrite them:',
         `  ${cmd(state, 'rewrite', wt, '--also', p.target, '--apply')}`
       )
@@ -328,7 +328,7 @@ async function render(state, wt, item, ctx) {
       'The ladder: stop at the first rung that fits (loop.md beside the skill says how to decide):'
     )
     L.push(
-      `  1 obsolete  ${ev ? `${ev.addedIn} of ${ev.added} added line(s) are in the 1.0 file, ${ev.removedGone} of ${ev.removed} removed line(s) are gone from it${ev.likely ? ': 1.0 likely does it already, read both to be sure' : ''}` : 'no 1.0 file to compare'}`
+      `  1 obsolete  ${ev ? `${ev.addedIn} of ${ev.added} added line(s) are in the 1.x file, ${ev.removedGone} of ${ev.removed} removed line(s) are gone from it${ev.likely ? ': 1.x likely does it already, read both to be sure' : ''}` : 'no 1.x file to compare'}`
     )
     const diffText = s.diff && existsSync(s.diff) ? readFileSync(s.diff, 'utf8') : null
     for (const k of knownObsolete(item.paths?.[0], diffText)) {
@@ -356,7 +356,7 @@ async function render(state, wt, item, ctx) {
         `  4 edit      re-make the edit on ${home.path} directly: the app's from now on, merged by every kit upgrade`
       )
       if (tests.length) L.push(`              its nearest tests: ${tests.join(', ')}`)
-    } else L.push('  4 edit      not offered: no 1.0 home to edit')
+    } else L.push('  4 edit      not offered: no 1.x home to edit')
     if (ctx.linked.length) {
       L.push(
         '',
@@ -369,7 +369,7 @@ async function render(state, wt, item, ctx) {
       'edited package’s own tests (`TEST_KIT_PACKAGES=<package> pnpm test api|config packages/<package>/tests/<file>`;',
       'an app-owned plugin package’s are always collected: no variable),',
       'else the app test that uses the behaviour. An edited package file is expected: `pnpm kit:verify` lists it',
-      'and every later upgrade merges it; no record. Obsolete: show the 1.0 lines that do it, and change nothing.',
+      'and every later upgrade merges it; no record. Obsolete: show the 1.x lines that do it, and change nothing.',
       `Close: ${done(`--rung <${RUNGS.join('|')}> --note "<the intent, in one line>"${ctx.linked.length ? ' [--also <id>]…' : ''}`)}`,
       '       (obsolete: add --nothing; a rung that needs the owner: --owner "<question>" instead)'
     )
@@ -441,7 +441,7 @@ async function render(state, wt, item, ctx) {
       ]
       L.push('', `The three texts: ${path.relative(wt, dir)}/ (${files.join(', ')})`)
       if (pin && copy) L.push(`  the app's intent:  git diff --no-index ${pin} ${copy}`)
-      if (pin && ten) L.push(`  what 1.0 changed:  git diff --no-index ${pin} ${ten}`)
+      if (pin && ten) L.push(`  what 1.x changed:  git diff --no-index ${pin} ${ten}`)
     }
     L.push(
       '',
@@ -488,7 +488,7 @@ async function render(state, wt, item, ctx) {
     }
     L.push(
       '',
-      'Carry its change onto the 1.0 tree the way its kind of file is carried (own file: as it is, imports rewritten; kit file: the ladder).',
+      'Carry its change onto the 1.x tree the way its kind of file is carried (own file: as it is, imports rewritten; kit file: the ladder).',
       `Close: ${done('--note "<how it was carried>"')}`
     )
     return L
@@ -513,17 +513,17 @@ async function render(state, wt, item, ctx) {
         '',
         ...(db.early
           ? [
-              "Worked early: no open item edits a kit table, so the kit tables are 1.0's and the own ones are",
+              "Worked early: no open item edits a kit table, so the kit tables are 1.x's and the own ones are",
               'carried: this migration is the one the app ends with. Once it is in, every later `done` runs its',
-              "kit tests on 1.0's schema. A later item that changes a table (an own table, a main commit)",
+              "kit tests on 1.x's schema. A later item that changes a table (an own table, a main commit)",
               'generates again in that item. `db:generate` loads the schema files: if one fails on an import,',
               'take that import item first (`next --id <id>`), then come back.',
             ]
           : [
               `Last: open items edit a kit table (${db.blockers.join(', ')}), so the schema is final only after them.`,
               'Until this item, the test database is built from the carried 0.x migrations: a kit test that reads a',
-              "column 1.0 added (`actor_kind`, a run's subject) fails. An item whose `done` fails only on that closes",
-              `with --tests-failing "${DATABASE_ITEM}: the test database lacks 1.0's columns until it", and finish's gate runs it again.`,
+              "column 1.x added (`actor_kind`, a run's subject) fails. An item whose `done` fails only on that closes",
+              `with --tests-failing "${DATABASE_ITEM}: the test database lacks 1.x's columns until it", and finish's gate runs it again.`,
             ]),
         '',
         "Generate from the composed schema (no database needed; with the app's local one up, `pnpm dev:db:up`,",
@@ -732,14 +732,14 @@ function proposalOf(wt, item) {
     const diffText = s.diff && existsSync(s.diff) ? readFileSync(s.diff, 'utf8') : null
     const known = knownObsolete(item.paths?.[0], diffText)[0]
     if (known) return `obsolete? use ${known.use}`
-    if (ev?.likely) return 'obsolete? (its lines are all in the 1.0 file)'
+    if (ev?.likely) return 'obsolete? (its lines are all in the 1.x file)'
     const seams = seamHints(item)
     if (seams.length) return `seam? ${seams[0].seam}`
     return s.home?.package ? 'the ladder (judgement: next --id)' : 'gone: find where its job went'
   }
   if (item.kind === 'edit-scaffold') return 'scaffold: the three-way proposal (next --id writes it)'
   if (item.kind === 'import-signature' && s.candidates?.length)
-    return `1.0's form: ${s.candidates[0]} (fit the calls to its signature)`
+    return `1.x's form: ${s.candidates[0]} (fit the calls to its signature)`
   if (item.kind.startsWith('import-')) {
     const form = publicFormsOf(s.names)[0]
     if (form) return `public form: ${form.use}`
@@ -754,7 +754,7 @@ function proposalOf(wt, item) {
     return 'read the description'
   }
   if (item.kind === 'test-reconcile' || item.kind === 'test-with-edit')
-    return "1.0's test plus the app's intent (judgement)"
+    return "1.x's test plus the app's intent (judgement)"
   if (item.kind.startsWith('test-')) return "the app's intent in an app test"
   if (item.kind.startsWith('guidance-')) return 'settle the text; the agent-docs check'
   if (item.kind.startsWith('main-')) return 'carry the commit where the file is now'
@@ -850,7 +850,7 @@ async function listAll(io, parsed, state, wt) {
   )
   if (db?.early)
     L.push(
-      `Do ${DATABASE_ITEM} right after the carry leftovers, before any batch of kit code: later \`done\` runs need 1.0's columns (its migration builds the test database their kit tests run on).`
+      `Do ${DATABASE_ITEM} right after the carry leftovers, before any batch of kit code: later \`done\` runs need 1.x's columns (its migration builds the test database their kit tests run on).`
     )
   const loadBreaking = open.filter(breaksModuleLoad)
   if (loadBreaking.length)
@@ -867,8 +867,8 @@ async function listAll(io, parsed, state, wt) {
       L.push(
         '',
         db.early
-          ? "Do this first, after the carry leftovers: later `done` runs need 1.0's columns."
-          : `Last: open items edit a kit table (${db.blockers.join(', ')}); until this item, a kit test that reads a column 1.0 added fails (close those with --tests-failing "${DATABASE_ITEM}: …").`
+          ? "Do this first, after the carry leftovers: later `done` runs need 1.x's columns."
+          : `Last: open items edit a kit table (${db.blockers.join(', ')}); until this item, a kit test that reads a column 1.x added fails (close those with --tests-failing "${DATABASE_ITEM}: …").`
       )
     L.push('', '| id | path(s) | what | proposed | texts |')
     L.push('| --- | --- | --- | --- | --- |')

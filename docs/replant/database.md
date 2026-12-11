@@ -19,8 +19,8 @@ has `replanted: { from, at, legacyRole }`:
    from nothing, where only `rocketflare_app` exists (CI, a new environment, the test databases,
    `db:generate`'s scratch check). An applied migration is never re-run, so changing its bytes
    changes no database; drizzle's migrator does not compare stored hashes.
-2. **Generate.** `pnpm db:generate --name replant` against the composed 1.0 schema. On a 0.51
-   copy the result is 1.0's own additive changes (kit `0047`, `0048`) plus one statement:
+2. **Generate.** `pnpm db:generate --name replant` against the composed 1.x schema. On a 0.51
+   copy the result is 1.x's own additive changes (1.0's kit `0047`, `0048`, and each later release's) plus one statement:
    `ALTER TABLE "ai_usage" DROP CONSTRAINT "ai_usage_agent_run_id_agent_runs_id_fk"`. No policy
    statement, because step 1 moved the snapshots too.
 3. **Check.** `node scripts/replant.mjs db-check <worktree> apps/web/migrations/<n>_replant.sql
@@ -57,11 +57,16 @@ DATABASE_URL=<branch> DATABASE_DRIVER=<neon|postgres> \
 pnpm db:migrate        # role phase: "rename legacy role: '<snake>_app' renamed to …"
 # 3. After, and the compare:
 DATABASE_URL=<branch> node scripts/replant/parity.mjs snapshot after.json
-node scripts/replant/parity.mjs compare before.json after.json --role-map <snake>_app=rocketflare_app
+node scripts/replant/parity.mjs compare before.json after.json --role-map <snake>_app=rocketflare_app \
+  --added-by apps/web/migrations/<n>_replant.sql
 ```
 
 `compare` exits 0 only when every row count, tenant count, policy (with its role mapped), grant,
-default privilege and role attribute is equal. A snapshot names tables and tenant ids: keep it
+default privilege and role attribute is equal. The one exception is what the replant's own
+migration (`--added-by`) creates: a table only after, with no rows, and the policies and grants on
+it, listed as added. Rows in such a table, or anything only before, still fail. Rehearse on a
+server of its own (a Neon branch, or a scratch Postgres): on a server where `rocketflare_app`
+already exists the role phase renames nothing, and the compare cannot be equal. A snapshot names tables and tenant ids: keep it
 out of every repository. A table whose ACL is empty (what `pg_restore` leaves on a table only its
 owner uses) is read as the owner's default grants, so the grants phase's explicit `REVOKE` is no
 difference.
@@ -92,9 +97,9 @@ ALTER ROLE rocketflare_app RENAME TO <snake>_app;
 
 as the migration owner, then redeploy the 0.x Worker. The 0.x `db:migrate` runs again unchanged
 (measured: it applies nothing new, and parity against the snapshot taken before is equal apart
-from the role's LOGIN flag where the 1.0 run set a password).
+from the role's LOGIN flag where the 1.x run set a password).
 
-**What the undo does not reverse:** the columns and index 1.0 added (additive; the 0.x code
+**What the undo does not reverse:** the columns and index 1.x added (additive; the 0.x code
 ignores them), and the replant's migration row in `drizzle.__drizzle_migrations`. A later 0.x
 migration whose timestamp is older than that row would be skipped by drizzle's migrator, so after
 a rollback the app stays on the 0.x line it was on and does not take new 0.x migrations until it
@@ -103,6 +108,6 @@ replants again.
 **Server-wide.** A role belongs to the server, not the database. The rename and its undo act on
 every database on that server whose policies name the role, at once. On Neon a project's branches
 are separate servers for this purpose; on a self-hosted server they are not. A server that
-already has `rocketflare_app` (another 1.0 app on it, or one made by hand)
+already has `rocketflare_app` (another 1.x app on it, or one made by hand)
 is the "both exist" case: nothing is renamed, and the policies stay on the old role until
 someone moves them. The role phase says so, with the counts.

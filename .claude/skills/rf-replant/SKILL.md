@@ -1,12 +1,12 @@
 ---
 name: rf-replant
-description: Replant a 0.x app onto kit 1.0 — a fresh 1.0 tree on its own branch and worktree, the app's own code, settings and migrations carried over, then every kit file the app edited re-made item by item (a kind at a time, the mechanical ones in batches) by the ladder (obsolete, seam, move, edit — a direct edit to the package file). Use when a 0.x app's upgrade refuses 1.0.0, or someone asks to replant, cross to 1.0, or resume a replant.
+description: Replant a 0.x app onto kit 1.x — a fresh 1.x tree on its own branch and worktree, the app's own code, settings and migrations carried over, then every kit file the app edited re-made item by item (a kind at a time, the mechanical ones in batches) by the ladder (obsolete, seam, move, edit — a direct edit to the package file). Use when a 0.x app's upgrade refuses 1.0.0, or someone asks to replant, cross to 1.x, or resume a replant.
 argument-hint: "<path to the 0.x app>"
 ---
 
-# /rf-replant — a 0.x app onto 1.0
+# /rf-replant — a 0.x app onto 1.x
 
-The replant builds the app again on a fresh 1.0 tree instead of merging 1.0 into it. Read
+The replant builds the app again on a fresh 1.x tree instead of merging 1.x into it. Read
 `docs/REPLANT.md` first if the person has not: it says what this costs and what it never touches.
 Every command is `node <kit>/scripts/replant.mjs <command>`, where `<kit>` is the kit checkout at
 the release: `status` prints it, and every command `next` prints names it in full.
@@ -16,7 +16,7 @@ the release: `status` prints it, and every command `next` prints names it in ful
 - **Phases 0–3** (check → carry): in the kit checkout. The app is `$ARGUMENTS`.
 - **The item loop**: in the replant worktree (`<app>-replant`). `plant` places this skill there,
   ignored through the repository's `info/exclude` and never committed; `finish` removes it. Open
-  the session in the worktree so the app's own 1.0 guard and rules apply.
+  the session in the worktree so the app's own 1.x guard and rules apply.
 
 ## Rules, at every step
 
@@ -26,11 +26,11 @@ the release: `status` prints it, and every command `next` prints names it in ful
    each with its own note. A replay of decisions already made (a rehearsal's patches, a
    sub-agent's closes of a package) may be one large batch; it is judgement made now that stays
    small. Never make a change that belongs to no item.
-2. **Edit a kit package (`packages/kit-*`) only as an item's last rung**: prefer what 1.0 already
+2. **Edit a kit package (`packages/kit-*`) only as an item's last rung**: prefer what 1.x already
    has, a seam, or the app's own file. The guard pauses the first edit to a package file once;
    read its note, then make the edit again (`kit:verify` lists it). The app's own files are the
    app's to change: an item may thread `ctx.units` through the app's own seed or reset code, or move
-   its file handling to `ctx.storage()`, when 1.0 asks for it.
+   its file handling to `ctx.storage()`, when 1.x asks for it.
 3. **Never weaken or delete a test** to make it pass. A failing test is evidence: find whose item
    it is, and carry its intent.
 4. **Never push.** Never open a PR, never deploy.
@@ -65,8 +65,8 @@ Run each without `--apply`, show the person the plan (the table, the counts), ap
    from the inventory, one item per edited kit file, changed test, guidance file to review and
    edit to a kit example plugin or file edited or added in a published plugin, plus one item for
    the own files at a former kit path, if any. The rewriter adds about one item per own import of
-   something 1.0 moved (a rehearsal: 57 estimated, 18 import items on top).
-3. `plant <app> --apply --install`: the branch `replant/<version>` in a new worktree, the 1.0 tree
+   something 1.x moved (a rehearsal: 57 estimated, 18 import items on top).
+3. `plant <app> --apply --install`: the branch `replant/<version>` in a new worktree, the 1.x tree
    in the app's names. `pnpm kit:verify` in the worktree then lists no edited file.
 4. `carry <worktree>` then `--apply`: the mechanical carries, one commit per seam (a seam with
    nothing to write is recorded in the next seam's commit).
@@ -74,7 +74,7 @@ Run each without `--apply`, show the person the plan (the table, the counts), ap
    `plugins`, each run as a plan first. `rewrite --apply` leaves its writes uncommitted: `next`
    shows them as the item `phase:rewrite`; read the diff, then close it. `plugins` takes the same
    `--plugin-source` clones as `inventory`, and commits one plugin at a time, each a package: a
-   published one by `plugin add` of its release for 1.0 (the app's edits become items, re-made
+   published one by `plugin add` of its release for 1.x (the app's edits become items, re-made
    on the package), the app's own by `plugin convert` (a 0.x plugin's manifest in the app is
    `apps/web/src/plugins/<id>/plugin.json`). For each published plugin the app edited,
    read the plan's line "the copy changed N of its M file(s)": when the app has clearly diverged
@@ -103,7 +103,7 @@ done <worktree> <id> --note "<the intent, in one line>" [--rung <rung>] [--also 
 
 **Closed by rule.** Before it prints anything, `next` closes what the item and the worktree
 decide alone, in one commit, and prints each with its reason: a dependency range the app moved
-within its major while 1.0 kept its own, an import item whose file is gone or no longer holds the
+within its major while 1.x kept its own, an import item whose file is gone or no longer holds the
 import, the `.dev.vars` leftover of an app that has none. Read the lines it prints; one that should
 have been worked is taken back with `next --id <id> --reopen`. `finish`'s report lists them.
 
@@ -119,7 +119,7 @@ leftovers, imports, plugin edits to docs) go in large batches; judgement items o
 few together, each with its own note.
 
 `next` (one item) prints the item's files, the app's old diff (one over 60 lines by its hunks and
-path: `--full` prints it), the 1.0 file, the proposal or the three texts, the ladder with each
+path: `--full` prints it), the 1.x file, the proposal or the three texts, the ladder with each
 rung's evidence and exact commands, the acceptance, and the `done` line.
 `done` refuses unless something changed (or `--nothing` with the reason in the note), an edit to
 kit code names its rung, Biome passes on the changed files, and the kit tests the change touches
@@ -129,12 +129,12 @@ the test database must be up). It regenerates the units' `public-functions.json`
 `--tests-failing "<that item, and why>"`, which the report lists (in a batch, on one decision: it
 covers every decision that test is attributed to). A change that deletes a file closes the open
 import items of that file with it. Per-kind steps and the evidence each rung
-needs: [loop.md](loop.md). The 1.0 seams an edit may move to: [seams.md](seams.md).
+needs: [loop.md](loop.md). The 1.x seams an edit may move to: [seams.md](seams.md).
 
 **The ladder**, for an edit to kit code that is a package in 1.0. Take the first rung that holds:
 
-1. **obsolete**: 1.0 already does it. Show the 1.0 lines; change nothing (`--nothing`).
-2. **seam**: 1.0 has a place for it ([seams.md](seams.md)). Use it; the package stays as released.
+1. **obsolete**: 1.x already does it. Show the 1.x lines; change nothing (`--nothing`).
+2. **seam**: 1.x has a place for it ([seams.md](seams.md)). Use it; the package stays as released.
 3. **move**: the edit only added the app's own code to a kit file. Move it to an app file and
    point the imports at it.
 4. **edit**: make the edit to the package file directly. No record: `pnpm kit:verify` lists the

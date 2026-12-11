@@ -34,7 +34,7 @@ import {
   rewriteSqlRole,
 } from '../../../../scripts/replant/migrations-carry.mjs'
 import { parity, snapshotDatabase } from '../../../../scripts/replant/parity.mjs'
-import { diffParity } from '../../../../scripts/replant/parity-lib.mjs'
+import { compareParity, diffParity } from '../../../../scripts/replant/parity-lib.mjs'
 import { lex, SqlLexError, splitStatements } from '../../../../scripts/replant/sql-lexer.mjs'
 
 const WEB = path.resolve(import.meta.dirname, '../..')
@@ -254,7 +254,7 @@ describe('the destructive-SQL check', () => {
     expect(removeSupersededDrops(shared).removed).toEqual([])
   })
 
-  it('every superseded drop is recreated by the 1.0 supplement it names', async () => {
+  it('every superseded drop is recreated by the 1.x supplement it names', async () => {
     const schema = await import('../../src/db/schema/index')
     const supplements = composedSqlSupplements(schema as Record<string, unknown>)
     for (const drop of SUPERSEDED_DROPS) {
@@ -500,7 +500,7 @@ function urlOf(database: string): string {
   return url.toString()
 }
 
-/** The replanted folder: the copy's carried, then 1.0's own later migrations (what generate writes). */
+/** The replanted folder: the copy's carried, then 1.x's own later migrations (what generate writes). */
 function replantedFolder(target = role): string {
   const dir = copyFolder(legacy)
   expect(carryMigrations(dir, legacy, { role: target }).refused).toEqual([])
@@ -629,10 +629,16 @@ describe.skipIf(EPHEMERAL || OTHER_PLUGINS)(
         NEON_LOCAL_PROXY: neonRelay?.url,
       })
       expect(afterNeon).toEqual(after)
-      expect(
-        diffParity(before, after, { roleMap: { [legacy]: role } }).filter(l => !onNewTable(l)),
-        'after'
-      ).toEqual([])
+      // As the person's `parity compare --added-by <the replant migration>` reads it: equal, with
+      // 1.x's new tables (empty, their policies and grants) listed as added.
+      const compared = compareParity(before, after, {
+        roleMap: { [legacy]: role },
+        added: new Set(TABLES_SINCE_0X),
+      })
+      expect(compared.differences, 'after').toEqual([])
+      expect(compared.added.filter(l => l.startsWith('table ')).sort()).toEqual(
+        TABLES_SINCE_0X.map(t => `table ${t} (0 rows)`).sort()
+      )
       expect(diffParity(before, after).length).toBeGreaterThan(0)
       expect(before.tenants.activity_events).toEqual({
         '00000000-0000-4000-8000-00000000000a': 2,
@@ -730,6 +736,60 @@ describe.skipIf(EPHEMERAL || OTHER_PLUGINS)(
         (await parity(['compare', a, b, '--role-map', `${legacy}=rocketflare_app`])).lines
       ).toEqual(['✖ table t, tenant x: 2 rows before, 1 after', '1 difference(s)'])
       expect((await parity(['compare', a, b, '--role-map', 'x"=y'])).code).toBe(2)
+    })
+
+    it("passes what the replant's own migration adds (a new empty table, its policy and grants), and nothing else", async () => {
+      const dir = tempDir()
+      const a = path.join(dir, 'a.json')
+      const b = path.join(dir, 'b.json')
+      const migration = path.join(dir, '0099_replant.sql')
+      fs.writeFileSync(
+        migration,
+        'CREATE TABLE "outbox" (\n\t"id" uuid PRIMARY KEY\n);\n--> statement-breakpoint\nALTER TABLE "t" ADD COLUMN "c" text;\n'
+      )
+      const snap = {
+        tables: { t: { rows: 2, rls: true, force: false } },
+        tenants: { t: { x: 2 } },
+        policies: [`t.p PERMISSIVE ALL TO ${legacy} USING (x) WITH CHECK (x)`],
+        grants: [`${legacy} SELECT ON t`],
+        defaults: [],
+        roles: [legacy],
+      }
+      const withOutbox = (rows: number) => ({
+        ...snap,
+        tables: { ...snap.tables, outbox: { rows, rls: true, force: false } },
+        policies: [
+          `t.p PERMISSIVE ALL TO rocketflare_app USING (x) WITH CHECK (x)`,
+          'outbox.outbox_tenant_isolation PERMISSIVE ALL TO rocketflare_app USING (x) WITH CHECK (x)',
+        ],
+        grants: ['rocketflare_app SELECT ON t', 'rocketflare_app INSERT|SELECT ON outbox'],
+        roles: ['rocketflare_app'],
+      })
+      fs.writeFileSync(a, JSON.stringify(snap))
+      fs.writeFileSync(b, JSON.stringify(withOutbox(0)))
+      const map = ['--role-map', `${legacy}=rocketflare_app`]
+      // Without the option, the new table is a difference (as before).
+      expect((await parity(['compare', a, b, ...map])).code).toBe(1)
+      const passed = await parity(['compare', a, b, ...map, '--added-by', migration])
+      expect(passed.code, passed.lines.join('\n')).toBe(0)
+      expect(passed.lines.join('\n')).toMatch(/added by 0099_replant\.sql: table outbox \(0 rows\)/)
+      expect(passed.lines.join('\n')).toMatch(/\+ policy outbox\.outbox_tenant_isolation/)
+      expect(passed.lines.join('\n')).toMatch(/\+ grant rocketflare_app INSERT\|SELECT ON outbox/)
+      // Rows in the new table, or a change elsewhere, still fail.
+      fs.writeFileSync(b, JSON.stringify(withOutbox(3)))
+      const rows = await parity(['compare', a, b, ...map, '--added-by', migration])
+      expect(rows.code).toBe(1)
+      expect(rows.lines).toContain('✖ table outbox: only after (3 rows)')
+      fs.writeFileSync(
+        b,
+        JSON.stringify({ ...withOutbox(0), grants: ['rocketflare_app INSERT|SELECT ON outbox'] })
+      )
+      const lost = await parity(['compare', a, b, ...map, '--added-by', migration])
+      expect(lost.code).toBe(1)
+      expect(lost.lines).toContain('✖ grant only before: rocketflare_app SELECT ON t')
+      expect((await parity(['compare', a, b, '--added-by', path.join(dir, 'none.sql')])).code).toBe(
+        2
+      )
     })
   }
 )

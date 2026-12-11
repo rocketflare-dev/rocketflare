@@ -137,7 +137,7 @@ export const seam = {
             r.added.length && `added ${r.added.join(', ')}`,
             r.changed.length && `set ${r.changed.join(', ')}`,
             r.removed.length && `removed ${r.removed.join(', ')}`,
-            r.fresh.length && `new in 1.0: ${r.fresh.join(', ')}`,
+            r.fresh.length && `new in 1.x: ${r.fresh.join(', ')}`,
           ]
             .filter(Boolean)
             .join('; ') || 'nothing of the app’s to apply'
@@ -148,7 +148,7 @@ export const seam = {
           leftover(
             `conflict:${c.name}`,
             EXAMPLE,
-            `${EXAMPLE} ${c.name}: the app and 1.0 both changed it; kept ${c.kept === 'ours' ? 'the app’s' : '1.0’s'}`,
+            `${EXAMPLE} ${c.name}: the app and 1.x both changed it; kept ${c.kept === 'ours' ? 'the app’s' : '1.x’s'}`,
             `the kit at the pin: ${c.base ?? '(absent)'}\nthe app: ${c.ours ?? '(removed)'}\n1.0: ${c.theirs ?? '(absent)'}`
           )
         )
@@ -194,7 +194,7 @@ export const seam = {
         leftover(
           'test-ports',
           'CLAUDE.md',
-          `the app's test database is not on the kit's ports (${moved}); 1.0's kit guidance (KIT.md, .claude/rules/kit/testing.md) names the kit's: say the app's ports in its own CLAUDE.md, where an agent reads them before the kit's`
+          `the app's test database is not on the kit's ports (${moved}); 1.x's kit guidance (KIT.md, .claude/rules/kit/testing.md) names the kit's: say the app's ports in its own CLAUDE.md, where an agent reads them before the kit's`
         )
       )
     }
@@ -203,7 +203,7 @@ export const seam = {
       leftover(
         'local-dev-vars',
         DEV_VARS,
-        `copy the app's untracked ${DEV_VARS} into the worktree by hand (never committed): change APP_DATABASE_URL's user from ${ctx.legacyRole} to rocketflare_app${fresh.length ? `, and add the keys 1.0's example has that it lacks (${fresh.join(', ')})` : ''}`,
+        `copy the app's untracked ${DEV_VARS} into the worktree by hand (never committed): change APP_DATABASE_URL's user from ${ctx.legacyRole} to rocketflare_app${fresh.length ? `, and add the keys 1.x's example has that it lacks (${fresh.join(', ')})` : ''}`,
         `cp <copy>/${DEV_VARS} <worktree>/${DEV_VARS}`
       )
     )

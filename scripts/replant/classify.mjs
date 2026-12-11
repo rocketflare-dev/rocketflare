@@ -60,8 +60,6 @@ export const GENERATED = Object.freeze([
 
 /** The kit's machinery in a copy: replaced by 1.0's, never carried. */
 export const MACHINERY = Object.freeze([
-  'LICENSE',
-  'SECURITY.md',
   'launch.kit.json',
   '.claude/skills/rf-*/**',
   'scripts/**',
@@ -93,6 +91,8 @@ export const CARRIES = Object.freeze([
   { seam: 'migrations', always: true, paths: ['apps/web/migrations/**'] },
   // An app's own release history since 0.16.2, whatever it holds.
   { seam: 'release', always: true, paths: ['CHANGELOG.md'] },
+  // The app's legal and disclosure choices, when it changed the kit's (carry-release.mjs).
+  { seam: 'release', always: false, paths: ['LICENSE', 'SECURITY.md'] },
   {
     seam: 'tomls',
     always: true,

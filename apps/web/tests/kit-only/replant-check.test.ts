@@ -8,6 +8,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync 
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { defaultRelease, WORKBENCH_VERSION } from '../../../../scripts/replant/common.mjs'
 import { lockedWorktree, TREE_LOCK_MODULE } from '../../../../scripts/replant/tree-lock.mjs'
 import { type Copy, DAY, git, replant, replantWorld, snapshot } from './fixtures/replant-kit'
 
@@ -57,6 +58,16 @@ describe('replant check', () => {
       'a folder inside the repository',
       c => ['check', path.join(c.root, 'apps')],
       /inside the repository/,
+    ],
+    [
+      'a main behind its remote (the replant would start from a stale main)',
+      edit(c => {
+        c.write('apps/web/src/later.ts', 'export const later = 1\n')
+        c.commit('merged on the remote')
+        git(c.root, 'update-ref', 'refs/remotes/origin/main', 'HEAD')
+        git(c.root, 'reset', '-q', '--hard', 'HEAD~1')
+      }),
+      /main is 1 commit behind origin\/main[\s\S]*(fetch origin main:main|pull --ff-only)/,
     ],
     [
       'no provenance file',
@@ -239,4 +250,34 @@ describe("the worktree's tree lock", () => {
       }
     }
   )
+})
+
+describe('the release a replant goes to by default', () => {
+  const repoWithTags = (tags: string[]) => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'replant-tags-'))
+    git(dir, 'init', '-q')
+    git(dir, 'commit', '-q', '--allow-empty', '-m', 'x')
+    for (const t of tags) git(dir, 'tag', t)
+    return dir
+  }
+
+  it("is the kit's newest 1.x release up to the workbench's own, never one newer than its tooling", () => {
+    const own = WORKBENCH_VERSION ?? ''
+    expect(own).toMatch(/^\d+\.\d+\.\d+$/)
+    const dir = repoWithTags(['0.51.4', '1.0.0', '1.0.1', own, '99.0.0', 'v2', 'nightly'])
+    try {
+      expect(defaultRelease(dir)).toBe(own)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('is 1.0.0 in a kit that has nothing later', () => {
+    const dir = repoWithTags(['0.51.4', '1.0.0'])
+    try {
+      expect(defaultRelease(dir)).toBe('1.0.0')
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
 })

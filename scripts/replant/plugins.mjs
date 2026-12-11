@@ -101,7 +101,7 @@ import { loadWorktreeState } from './status.mjs'
 
 export const USAGE = `usage: node scripts/replant.mjs plugins <worktree> [--apply] [--check] [--json] [--plugin-source <dir>]... [--own <id>]...
 
-The copy's installed plugins onto the 1.0 tree as packages, one commit each: a published plugin as
+The copy's installed plugins onto the 1.x tree as packages, one commit each: a published plugin as
 its package release (\`plugin add\`), the copy's edits to it as items re-made on the package; the
 app's own through the import rewrite, then \`plugin convert\`; the kit's reference plugin left to
 1.0's package (the copy's edits to it as items).
@@ -318,17 +318,17 @@ export async function planPlugins(state, wt, { sources = [], own = [] } = {}) {
     if (entry.done) continue
     if (mode === 'kit') {
       if (!anchorText)
-        entry.notes.push(`the copy removed it; the plant's examples step removed 1.0's package`)
+        entry.notes.push(`the copy removed it; the plant's examples step removed 1.x's package`)
       else
         entry.notes.push(
-          `1.0's package (packages/plugin-${s.id}/ and its scaffold), put there by the plant`
+          `1.x's package (packages/plugin-${s.id}/ and its scaffold), put there by the plant`
         )
       for (const f of files.filter(f => f.plugin.status === 'edited')) {
         entry.items.push({
           id: itemId('plugin-example-edit', f.path),
           kind: 'plugin-example-edit',
           paths: [f.path, ...(f.home?.path && f.home.path !== f.path ? [f.home.path] : [])],
-          title: `${f.path}: the copy edited ${s.id}'s file; its 1.0 home is ${f.home?.path ?? 'not known'} (${f.home?.kind ?? '?'}): re-make the edit there`,
+          title: `${f.path}: the copy edited ${s.id}'s file; its 1.x home is ${f.home?.path ?? 'not known'} (${f.home?.kind ?? '?'}): re-make the edit there`,
           detail: { home: f.home ?? null, inventory: f.id },
           patch: f.patch ?? null,
         })
@@ -402,7 +402,7 @@ export async function planPlugins(state, wt, { sources = [], own = [] } = {}) {
             id: itemId('plugin-collision', f.path),
             kind: 'plugin-collision',
             paths: [f.path],
-            title: `${f.path}: 1.0's tree already has a different file here; ${s.id}'s was not written`,
+            title: `${f.path}: 1.x's tree already has a different file here; ${s.id}'s was not written`,
           })
           continue
         }
@@ -655,7 +655,7 @@ function writePlugin(wt, p) {
     if (e.missing) continue
     writeFileSync(containedPath(wt, e.file), e.after)
   }
-  p.barrels = edits.map(e => (e.missing ? `${e.file} (missing in 1.0)` : e.file))
+  p.barrels = edits.map(e => (e.missing ? `${e.file} (missing in 1.x)` : e.file))
   const manifestPath = path.join(wt, '.rocketflare.json')
   const m = JSON.parse(readFileSync(manifestPath, 'utf8'))
   m.surfaces ??= []
@@ -672,7 +672,7 @@ function writePlugin(wt, p) {
 
 /** What the plugin's commit and item say it became. */
 function carriedLine(p) {
-  if (p.mode === 'kit') return `${p.id}, the kit's reference plugin: 1.0's package.`
+  if (p.mode === 'kit') return `${p.id}, the kit's reference plugin: 1.x's package.`
   if (p.mode === 'package') {
     const r = p.release
     return `${p.id}: the published package ${r.version} (${r.tag}) from ${p.source?.repo ?? '?'}, installed by \`pnpm plugin add\`, in place of the copy's ${p.source?.version ?? ''} tree. Carried as: published; the copy's edits to it are items, re-made on the package.`
@@ -1295,7 +1295,7 @@ function planLines(plan) {
     const what = p.done
       ? 'carried'
       : p.mode === 'kit'
-        ? "1.0's package"
+        ? "1.x's package"
         : p.unresolved
           ? 'NOT carried (an item says why)'
           : p.mode === 'package'

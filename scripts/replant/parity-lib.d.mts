@@ -22,4 +22,10 @@ export function diffParity(
   after: ParitySnapshot,
   options?: { roleMap?: Record<string, string> }
 ): string[]
+export function compareParity(
+  before: ParitySnapshot,
+  after: ParitySnapshot,
+  options?: { roleMap?: Record<string, string>; added?: Set<string> }
+): { differences: string[]; added: string[] }
+export function tablesCreatedBy(sql: string): Set<string>
 export function summarise(snapshot: ParitySnapshot): string

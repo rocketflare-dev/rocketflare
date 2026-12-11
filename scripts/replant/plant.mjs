@@ -46,7 +46,7 @@ import { COPY_OPTIONS, copyOptions, examplesToRemove, printResults, runChecks } 
 import {
   branchFor,
   consoleIo,
-  DEFAULT_RELEASE,
+  defaultRelease,
   defaultWorktree,
   EXIT,
   git,
@@ -405,7 +405,7 @@ function examplesPhase(ctx) {
   if (ids.length === 0) {
     setPhase(state, 'examples', { state: 'done', remove: [] })
     writeState(state)
-    io.log('✔ examples: the copy has every example 1.0 brings; nothing removed')
+    io.log('✔ examples: the copy has every example 1.x brings; nothing removed')
     return
   }
   if (phase.state === 'doing' || git(wt, ['status', '--porcelain']).out.trim() !== '') {
@@ -426,7 +426,7 @@ function examplesPhase(ctx) {
       state,
       'examples',
       `Replant: remove the examples this app did not have (${ids.join(', ')})`,
-      "The app's 0.x tree had no such example, so its 1.0 tree has none either. Their tables are the migrations' business: the app's own migrations are carried whole."
+      "The app's 0.x tree had no such example, so its 1.x tree has none either. Their tables are the migrations' business: the app's own migrations are carried whole."
     ),
     { allowEmpty: true }
   )
@@ -472,7 +472,7 @@ function ensureWorktree(run_, copy, options) {
 function rerun(options, copyRoot, wt) {
   const args = ['plant', copyRoot, '--apply']
   if (options.kit !== WORKBENCH) args.push('--kit', options.kit)
-  if (options.to !== DEFAULT_RELEASE) args.push('--to', options.to)
+  if (options.to !== defaultRelease(options.kit)) args.push('--to', options.to)
   if (options.branch !== branchFor(options.to)) args.push('--branch', options.branch)
   if (realish(wt) !== realish(defaultWorktree(copyRoot))) args.push('--worktree', wt)
   if (options.main !== 'main') args.push('--main', options.main)
@@ -496,7 +496,7 @@ function planLines(run_, options) {
     `     (${options.install ? '--install: run here' : 'needs --install, or `pnpm install` run in the worktree first'})`,
     examples.remove.length
       ? `  4. remove the examples the copy does not have: ${examples.remove.join(', ')}: one commit`
-      : '  4. no example to remove: the copy has every one 1.0 brings',
+      : '  4. no example to remove: the copy has every one 1.x brings',
     `  5. place the rf-replant skill in the worktree (${SKILL_DIR}), never committed: the repository's`,
     '     info/exclude ignores it, and `finish` removes both',
     '',

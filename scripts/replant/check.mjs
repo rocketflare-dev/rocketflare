@@ -13,6 +13,7 @@ import {
   branchFor,
   consoleIo,
   DEFAULT_RELEASE,
+  defaultRelease,
   defaultWorktree,
   EXIT,
   FIRST_PIN,
@@ -36,7 +37,8 @@ export const USAGE = `usage: node scripts/replant.mjs check <copy> [--to <versio
 Phase 0 of the replant: every precondition, each with its way out. Writes nothing.
 
   <copy>             the 0.x app's checkout (its repository's top level)
-  --to <version>     the release to replant onto (default ${DEFAULT_RELEASE})
+  --to <version>     the release to replant onto (default: the kit's newest 1.x release up to
+                     this workbench's own, ${DEFAULT_RELEASE} here)
   --kit <repo>       the kit repository holding that release's tag: a folder (a kit checkout or a
                      mirror) or a URL, mirrored into this checkout's .upgrade/replant/
                      (default: this kit checkout)
@@ -56,11 +58,12 @@ export const COPY_OPTIONS = Object.freeze({
 
 /** The options object from parsed arguments. */
 export function copyOptions(parsed) {
-  const to = parsed.values.to ?? DEFAULT_RELEASE
+  const kit = parsed.values.kit ? realishOrUrl(parsed.values.kit) : WORKBENCH
+  const to = parsed.values.to ?? defaultRelease(kit)
   return {
     copy: parsed.positional[0],
     to,
-    kit: parsed.values.kit ? realishOrUrl(parsed.values.kit) : WORKBENCH,
+    kit,
     branch: parsed.values.branch ?? branchFor(to),
     worktree: parsed.values.worktree ?? null,
     main: parsed.values.main ?? 'main',
@@ -107,6 +110,32 @@ export function examplesToRemove(releaseManifest, copy, ref) {
 }
 
 /**
+ * The remote branch the copy's `main` follows (its upstream, else `origin/<main>`) and how far the
+ * two are apart: `{ ref, ahead, behind }`, or null when there is none. Read from the refs as they
+ * are (no fetch): a main behind it would replant a stale tree, which is what a checkout used only
+ * for PRs usually has.
+ */
+function remoteOfMain(copy) {
+  const up = git(copy.root, [
+    'rev-parse',
+    '--abbrev-ref',
+    '--symbolic-full-name',
+    `${copy.main}@{upstream}`,
+  ])
+  const ref = up.ok && up.out.trim() ? up.out.trim() : `origin/${copy.main}`
+  if (!resolveCommit(copy.root, `refs/remotes/${ref}`)) return null
+  const counts = git(copy.root, [
+    'rev-list',
+    '--left-right',
+    '--count',
+    `refs/heads/${copy.main}...refs/remotes/${ref}`,
+  ])
+  if (!counts.ok) return null
+  const [ahead, behind] = counts.out.trim().split(/\s+/).map(Number)
+  return { ref, ahead, behind }
+}
+
+/**
  * Every check, in order: `{ results: [{ id, ok, text, ways }], notes, copy, names, release, stage,
  * existing, worktree, examples }`. A failed result refuses. `stage` (the release written out and
  * verified) is kept for the caller, which must `dropStage(stage.dir)`; it is null when a check
@@ -134,6 +163,23 @@ export function runChecks(options) {
     'repository',
     `${copy.root} is a git repository; ${copy.main} is at ${copy.tip.slice(0, 12)}`
   )
+  const remote = remoteOfMain(copy)
+  if (remote && remote.behind > 0 && remote.ahead === 0) {
+    const n = remote.behind
+    const slash = remote.ref.indexOf('/')
+    fail('fresh', `${copy.main} is ${n} commit${n === 1 ? '' : 's'} behind ${remote.ref}`, [
+      `the replant would start from the stale ${copy.main}: bring it up to date, then check again`,
+      copy.head === copy.main
+        ? `git -C ${copy.root} pull --ff-only`
+        : `git -C ${copy.root} fetch ${remote.ref.slice(0, slash)} ${remote.ref.slice(slash + 1)}:${copy.main}   (moves only the branch; the checkout is untouched)`,
+    ])
+    return done()
+  }
+  if (remote && remote.ahead > 0) {
+    notes.push(
+      `${copy.main} and ${remote.ref} differ (${remote.ahead} ahead, ${remote.behind} behind): the replant starts from the local ${copy.main}`
+    )
+  }
   if (copy.head !== copy.main) {
     notes.push(
       `the checkout has ${copy.head ?? 'a detached HEAD'} out; the replant starts from ${copy.main}, and a 0.x branch not merged into it is not carried`
@@ -167,7 +213,7 @@ export function runChecks(options) {
   if (!atLeast(prov.version, FIRST_PIN)) {
     fail('pin', `${copy.main} is on ${prov.version ?? 'an unknown release'}, below ${FIRST_PIN}`, [
       `upgrade within 0.x first with the app's own upgrader on ${copy.main}: \`pnpm kit:upgrade --apply\` aims a 0.x app at the newest 0.x release; then merge it`,
-      `a replant starts from ${FIRST_PIN} or later, whose migrations are 1.0's`,
+      `a replant starts from ${FIRST_PIN} or later, whose migrations are 1.x's`,
     ])
   } else pass('pin', `${copy.main} is on ${prov.version}`)
   const named = appNames(prov.data.app)

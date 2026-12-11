@@ -137,7 +137,7 @@ export function carryProvenance({
     const at = placed(p)
     if (!at) {
       notes.push(
-        `localEdits ${p} (${kind}): a scaffold file in 1.0, the app's own; no record needed (${reason || 'no reason recorded'})`
+        `localEdits ${p} (${kind}): a scaffold file in 1.x, the app's own; no record needed (${reason || 'no reason recorded'})`
       )
       continue
     }
@@ -152,7 +152,7 @@ export function carryProvenance({
       leftover(
         `edit:${p}`,
         [p, movedTo(p)],
-        `the app's recorded edit to ${p} (in ${at.id} in 1.0): re-make it directly on ${movedTo(p)} (the app's edit from then on, merged by every kit upgrade), or close it if 1.0 made it obsolete`,
+        `the app's recorded edit to ${p} (in ${at.id} in 1.x): re-make it directly on ${movedTo(p)} (the app's edit from then on, merged by every kit upgrade), or close it if 1.x made it obsolete`,
         reason ? `recorded reason: ${reason}` : null,
         { package: at.id }
       )
@@ -170,7 +170,7 @@ export function carryProvenance({
     }
     if (s.anchor && treeHas(s.anchor) === false) {
       notes.push(
-        `surfaces: the app removed ${s.id}, and the 1.0 tree has no ${s.anchor} either (the plant removed it): nothing to do`
+        `surfaces: the app removed ${s.id}, and the 1.x tree has no ${s.anchor} either (the plant removed it): nothing to do`
       )
       continue
     }
@@ -187,7 +187,7 @@ export function carryProvenance({
         leftover(
           `surface:${s.id}`,
           PROVENANCE,
-          `the app removed ${s.id} (${s.kind}) and the 1.0 tree still has it: remove it`
+          `the app removed ${s.id} (${s.kind}) and the 1.x tree still has it: remove it`
         )
       )
     }
@@ -205,7 +205,7 @@ export function carryProvenance({
       leftover(
         'unknown-keys',
         PROVENANCE,
-        `the app's .rocketflare.json has keys 1.0 does not read: ${unknown.join(', ')}; carry what still matters by hand`
+        `the app's .rocketflare.json has keys 1.x does not read: ${unknown.join(', ')}; carry what still matters by hand`
       )
     )
   }

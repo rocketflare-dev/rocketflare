@@ -19,7 +19,7 @@
  * Kit repository only.
  */
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { consoleIo, EXIT, git, gitOut, parseArgs, realish, TRAILER } from './common.mjs'
@@ -27,6 +27,7 @@ import { databaseSteps, handOverSteps, itemCommits, renderReport } from './finis
 import { regenerateUnitDoors, UNIT_DOORS } from './next-done.mjs'
 import { changedPaths, loadLoop, orderedOpen, pendingPhases, readInventory } from './next-lib.mjs'
 import { removeSkill } from './next-skill.mjs'
+import { STEP_SUBJECT } from './sort-context.mjs'
 import { replantHistory, writeState } from './state.mjs'
 
 export const USAGE = `usage: node scripts/replant.mjs finish <worktree> [--apply] [--no-gate]
@@ -224,7 +225,11 @@ export async function main(argv, io = consoleIo()) {
     commits: itemCommits(withSubjects),
     dropped,
     checks,
-    others: withSubjects.filter(c => !Object.keys(c.trailers).some(k => k.startsWith('Replant-'))),
+    others: withSubjects.filter(
+      c =>
+        !Object.keys(c.trailers).some(k => k.startsWith('Replant-')) &&
+        !STEP_SUBJECT.test(c.subject)
+    ),
     rootVersion,
     legacyRole,
   })
@@ -258,7 +263,12 @@ export async function main(argv, io = consoleIo()) {
     'What the person does next:',
     `  1. Review the branch and ${report}.`,
     '  2. The database step, on a branch of production data, never production itself:',
-    ...databaseSteps({ workbench: state.workbench, legacyRole, version }).map(l => `     ${l}`),
+    ...databaseSteps({
+      workbench: state.workbench,
+      legacyRole,
+      version,
+      replantMigration: replantMigrationOf(wt),
+    }).map(l => `     ${l}`),
     '  3. A staging deploy of the branch, with the owner’s go-ahead.',
     '  4. The hand-over, after the owner signs off (printed, never run here):',
     ...handOverSteps({
@@ -268,7 +278,21 @@ export async function main(argv, io = consoleIo()) {
       branch: state.branch,
       main: state.copy.main,
       legacyRole,
+      version,
     }).map(l => `     ${l}`)
   )
   return EXIT.ok
+}
+
+/** The replant's own migration in the worktree (`<n>_replant.sql`), or the placeholder. */
+function replantMigrationOf(wt) {
+  const dir = path.join(wt, 'apps/web/migrations')
+  try {
+    const found = readdirSync(dir)
+      .filter(f => /^\d+_replant\.sql$/.test(f))
+      .sort()
+      .pop()
+    if (found) return `apps/web/migrations/${found}`
+  } catch {}
+  return 'apps/web/migrations/<n>_replant.sql'
 }

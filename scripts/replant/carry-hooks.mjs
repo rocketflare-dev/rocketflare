@@ -77,7 +77,7 @@ export function carryHooks({ base, ours, theirs, exists }) {
           leftover(
             `script:${m[1]}`,
             SETTINGS,
-            `the app's ${event} hook runs ${m[1]}, which the 1.0 tree does not have: carry the script or change the hook`
+            `the app's ${event} hook runs ${m[1]}, which the 1.x tree does not have: carry the script or change the hook`
           )
         )
       }
@@ -90,7 +90,7 @@ export function carryHooks({ base, ours, theirs, exists }) {
         leftover(
           `removed:${event}:${hook.command}`,
           SETTINGS,
-          `the app removed the kit's ${event} hook \`${hook.command}\`; 1.0's equivalent is kept — remove it by hand if the app means to`
+          `the app removed the kit's ${event} hook \`${hook.command}\`; 1.x's equivalent is kept — remove it by hand if the app means to`
         )
       )
     }
@@ -104,7 +104,7 @@ export function carryHooks({ base, ours, theirs, exists }) {
       leftover(
         `setting:${c.key}`,
         SETTINGS,
-        `${SETTINGS} \`${c.key}\`: the app and 1.0 both changed it; kept 1.0's`,
+        `${SETTINGS} \`${c.key}\`: the app and 1.x both changed it; kept 1.x's`,
         `the app: ${JSON.stringify(c.ours)}\n1.0: ${JSON.stringify(c.theirs)}`
       )
     )
@@ -114,7 +114,7 @@ export function carryHooks({ base, ours, theirs, exists }) {
 
 export const seam = {
   id: 'hooks',
-  title: 'the agent settings: the app’s own hooks and permissions on 1.0’s file',
+  title: 'the agent settings: the app’s own hooks and permissions on 1.x’s file',
   run(ctx) {
     const ours = ctx.old(SETTINGS)
     const theirs = ctx.now(SETTINGS)
@@ -122,14 +122,14 @@ export const seam = {
       return {
         writes: [],
         leftovers: [],
-        notes: ['the app has no .claude/settings.json: 1.0’s stands'],
+        notes: ['the app has no .claude/settings.json: 1.x’s stands'],
         covers: ctx.carryIds('hooks'),
       }
     }
     if (theirs === null) {
       return {
         writes: [],
-        leftovers: [leftover('missing', SETTINGS, '1.0 planted no .claude/settings.json')],
+        leftovers: [leftover('missing', SETTINGS, '1.x planted no .claude/settings.json')],
         notes: [],
         covers: [],
       }

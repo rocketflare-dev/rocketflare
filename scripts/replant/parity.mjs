@@ -7,7 +7,11 @@
  *   DATABASE_URL=<before> node scripts/replant/parity.mjs snapshot before.json
  *   (migrate the database: the replant's `pnpm db:migrate`)
  *   DATABASE_URL=<after>  node scripts/replant/parity.mjs snapshot after.json
- *   node scripts/replant/parity.mjs compare before.json after.json --role-map <snake>_app=rocketflare_app
+ *   node scripts/replant/parity.mjs compare before.json after.json --role-map <snake>_app=rocketflare_app \
+ *     --added-by apps/web/migrations/<n>_replant.sql
+ *
+ * `--added-by` names the replant's own migration: a table it creates may be only after, with no
+ * rows, with its policies and grants (listed as added); anything else only after is a difference.
  *
  * The connection follows `DATABASE_DRIVER` (`postgres`, or `neon` with `NEON_LOCAL_PROXY` locally),
  * through kit-tools' own script driver. The URL is read from the environment, never an argument,
@@ -17,16 +21,16 @@
  * Exit 0: snapshot written, or the two are equal · 1: they differ (each difference printed) ·
  * 2: a usage error or an unreadable snapshot.
  */
-import { readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { isEntry } from './common.mjs'
-import { collectParity, diffParity, summarise } from './parity-lib.mjs'
+import { collectParity, compareParity, summarise, tablesCreatedBy } from './parity-lib.mjs'
 
 const ROOT = path.resolve(import.meta.dirname, '../..')
 const USAGE = [
   'usage: DATABASE_URL=… node scripts/replant/parity.mjs snapshot <out.json>',
-  '       node scripts/replant/parity.mjs compare <before.json> <after.json> [--role-map old=new]',
+  '       node scripts/replant/parity.mjs compare <before.json> <after.json> [--role-map old=new] [--added-by <migration.sql>]…',
 ]
 
 /** `old=new` pairs from `--role-map` arguments, or a string saying what is wrong. */
@@ -67,9 +71,20 @@ export async function parity(argv, env = process.env) {
     return { code: 0, lines: [`✔ ${rest[0]}: ${summarise(snapshot)}`] }
   }
   if (command === 'compare') {
-    const files = rest.filter((a, i) => !a.startsWith('--') && rest[i - 1] !== '--role-map')
+    const valued = new Set(['--role-map', '--added-by'])
+    const files = rest.filter((a, i) => !a.startsWith('--') && !valued.has(rest[i - 1] ?? ''))
     const roleMap = parseRoleMap(rest)
     if (typeof roleMap === 'string') return { code: 2, lines: [`✖ ${roleMap}`] }
+    const addedBy = rest.flatMap((a, i) => (a === '--added-by' ? [rest[i + 1] ?? ''] : []))
+    const addedTables = new Set()
+    for (const file of addedBy) {
+      if (!file || !existsSync(file))
+        return {
+          code: 2,
+          lines: [`✖ --added-by takes the replant's migration file, got '${file}'`],
+        }
+      for (const t of tablesCreatedBy(readFileSync(file, 'utf8'))) addedTables.add(t)
+    }
     if (files.length !== 2) return { code: 2, lines: USAGE }
     let before
     let after
@@ -82,11 +97,30 @@ export async function parity(argv, env = process.env) {
         lines: [`✖ cannot read a snapshot: ${/** @type {Error} */ (error).message}`],
       }
     }
-    const lines = diffParity(before, after, { roleMap })
+    const { differences: lines, added } = compareParity(before, after, {
+      roleMap,
+      added: addedTables,
+    })
+    const from = addedBy.map(f => path.basename(f)).join(', ')
+    const addedLines = added.length
+      ? [
+          `added by ${from}: ${added.filter(a => a.startsWith('table ')).join(', ')}`,
+          ...added.filter(a => !a.startsWith('table ')).map(a => `  + ${a}`),
+        ]
+      : []
     if (lines.length === 0) {
-      return { code: 0, lines: [`✔ equal: ${summarise(after)}`] }
+      return {
+        code: 0,
+        lines: [
+          `✔ equal${added.length ? ' apart from what the replant migration adds' : ''}: ${summarise(after)}`,
+          ...addedLines,
+        ],
+      }
     }
-    return { code: 1, lines: [...lines.map(l => `✖ ${l}`), `${lines.length} difference(s)`] }
+    return {
+      code: 1,
+      lines: [...lines.map(l => `✖ ${l}`), `${lines.length} difference(s)`, ...addedLines],
+    }
   }
   return { code: 2, lines: USAGE }
 }

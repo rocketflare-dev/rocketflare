@@ -9,7 +9,7 @@ Every item ends with `done` (one) or `done --batch` (many, a commit each), or is
 1. `next <wt> --kind <kind> --all` (or `--all` for every kind). Rows closed by rule are printed
    first: read them. The database item (`carry:migrations:generate`) has a section of its own:
    when it says to do it first, work it right after the carry leftovers and before any batch of
-   kit code, because later `done` runs need 1.0's columns (**The database** below).
+   kit code, because later `done` runs need 1.x's columns (**The database** below).
 2. Decide each row from its "proposed" column and its texts on disk; open `next --id <id>` only for
    a row that does not settle it (an edit to kit code, a test reconcile, a `plugin-convert-left`,
    a conflict).
@@ -44,11 +44,11 @@ Every item ends with `done` (one) or `done --batch` (many, a commit each), or is
    them out of the batch and work them alone.
 
 What the rules close by themselves (`next`, never silently): a dependency range the app moved
-within its major while 1.0 kept its own (`range-kept`); an import item whose file is gone or no
+within its major while 1.x kept its own (`range-kept`); an import item whose file is gone or no
 longer holds its specifier, followed through a move (`import-gone`); the `.dev.vars` leftover of
 an app that has none (`no-dev-vars`). A major bump, a removed dependency, a lint or format tool
-(Biome, TypeScript) whose 1.0 range is below the app's floor, or a moved file that still imports
-it stays an item. A lint or format tool's item is never closed by keeping 1.0's lower range:
+(Biome, TypeScript) whose 1.x range is below the app's floor, or a moved file that still imports
+it stays an item. A lint or format tool's item is never closed by keeping 1.x's lower range:
 pin it to the version the app's lockfile ran (`~2.6.6` or exactly `2.6.6`, never a caret: `^2.6.6`
 installs the newest patch, whose lint can differ), run `pnpm install`, and commit `pnpm-lock.yaml`
 with the item. Its `done` lints the whole tree with the gate's flags, not only the changed files.
@@ -69,21 +69,21 @@ error printed under many test files), or because a unit whose files an open item
 UI preload (`NavSourceError: the unit '<id>'`), `done` attributes the failure to that item and
 records it as `--tests-failing` would.
 
-Once every step has run, `next` reads the replanted tree once for code 1.0 reads the same but
+Once every step has run, `next` reads the replanted tree once for code 1.x reads the same but
 draws or counts differently, an item each (`behaviour-*`, among the plugin items): a `navBadges`
-source with no `count` reader (1.0 reads `pagination.total`, so a 0.x `{ count }` route shows no
+source with no `count` reader (1.x reads `pagination.total`, so a 0.x `{ count }` route shows no
 badge: declare `count` from the route's zod contract); a badge or rows source keyed under a kit
-query root such as `agent-run` (1.0 refuses it with `NavSourceError` at assembly); and the app's
-nav groups with an `action` or a `section`, which 1.0 draws differently (tell the person; the
-owner chose 1.0's look). An item whose text runs into a known 1.0 change shows it as
-"1.0 changed: …" (the email-domain fence's `email_domain_not_allowed` and `hd` claim).
+query root such as `agent-run` (1.x refuses it with `NavSourceError` at assembly); and the app's
+nav groups with an `action` or a `section`, which 1.x draws differently (tell the person; the
+owner chose 1.x's look). An item whose text runs into a known 1.x change shows it as
+"1.x changed: …" (the email-domain fence's `email_domain_not_allowed` and `hd` claim).
 
-## 1.0 behaviour a 0.x test or unit runs into
+## 1.x behaviour a 0.x test or unit runs into
 
-- 1.0's `SideNav` has no `data-section` and no `nav-badge-<key>` test ids (only a collapsed rail's
+- 1.x's `SideNav` has no `data-section` and no `nav-badge-<key>` test ids (only a collapsed rail's
   dot keeps one, `nav-badge-dot-<key>`): an app test of the nav reads the markup (the link's
   label, its `aria-current`, the badge's text).
-- 1.0 has no nav-footer slot. An app that had footer cards renders them itself: a UI extension
+- 1.x has no nav-footer slot. An app that had footer cards renders them itself: a UI extension
   the app names (`extensions.navFooter` on its units, read with `useUiExtensions`), drawn by its
   own shell code.
 - `AgentCtx` has no `units` (a tool's context has). An agent that fires a unit extension
@@ -116,9 +116,9 @@ Before `done`, run the acceptance `next` printed, narrowest first:
   app added to one of the kit's tables) or a published plugin's (a `plugin-edit` of its schema, a
   `plugin-tables` finding: generated before those, the migration drops the app's columns), `next` serves it right after the carry leftovers: the
   migration is already the one the app ends with, and every later `done` runs its kit tests on
-  1.0's schema. A later item that changes a table generates again in that item. While an item
+  1.x's schema. A later item that changes a table generates again in that item. While an item
   edits a kit table, the database item stays last, and until it the test database is built from
-  the carried 0.x migrations: a kit test that reads a column 1.0 added (`actor_kind`, a run's
+  the carried 0.x migrations: a kit test that reads a column 1.x added (`actor_kind`, a run's
   subject) fails. Close an item whose `done` fails only on that with `--tests-failing
   "carry:migrations:generate: …"`; `finish`'s gate runs those tests again. Never generate a
   provisional migration inside another item: `done` would commit it.
@@ -147,7 +147,7 @@ Before `done`, run the acceptance `next` printed, narrowest first:
     covers every decision the same failing test is attributed to.
 - A nav item or badge: a UI test that renders the shell (a key the shell refuses fails only
   there).
-- A carried theme can fail 1.0's contrast floors (`tests/ui/kit-tokens.test.ts`): the theme carry
+- A carried theme can fail 1.x's contrast floors (`tests/ui/kit-tokens.test.ts`): the theme carry
   is not an item, so run them after it.
 
 `done` itself checks what is mechanical: something changed (or `--nothing`), the rung, Biome on
@@ -178,7 +178,7 @@ names them. One given in the same batch with `"nothing": true` passes too.
 keeps the app's own doc comment on `ui/brand/BrandMark.tsx`, or a neutral one, so leave it). Read
 its description and detail; the proposal file, when there is one, is beside the state. `.dev.vars` is git-ignored: copying it
 in (the user name changed) is the change, and it is never printed or committed. The tomls keep
-every one of the app's `[vars]` values; a `crons:` leftover is a cron 1.0's toml declares that the
+every one of the app's `[vars]` values; a `crons:` leftover is a cron 1.x's toml declares that the
 app had moved (the kit's sweep at :16, which kit-agents schedules on): it was put back
 beside the app's own, so `--nothing` unless the app's reason needs a package edit. `test-ports`: the app's
 test ports were kept in the compose file and `.env.test`; name them in the app's own `CLAUDE.md`,
@@ -189,7 +189,7 @@ since the kit's guidance says :5433.
   worked right after the package edit that added it (rung 3, move): create the app file the item
   names, move the symbol, point the import at it, and close both with `--also`. When the kit
   file's own code uses the name (a helper of the copy's edit to it, such as the chat's
-  `isAppPath`), the item names no app file: the name goes with the edit into the package file 1.0
+  `isAppPath`), the item names no app file: the name goes with the edit into the package file 1.x
   keeps the module as, exported, and the import points at that module's public entry (the item's
   candidate). (A name a kit barrel only re-exported from the app's own module is no item: the
   rewriter imports it from that module.)
@@ -201,35 +201,35 @@ since the kit's guidance says :5433.
   `@rocketflare/kit-sdk/db`, `extensions` → `extensions(ctx, key)` from
   `@rocketflare/kit-sdk/units`; `scripts/replant/public-forms.mjs` in the kit).
 - `moved`: the kit file moved whole to a place no package entry exports (a script into a
-  package's `bin/`); the item names the new path. Import it from there by path, as 1.0's own tests
+  package's `bin/`); the item names the new path. Import it from there by path, as 1.x's own tests
   do.
-- `signature`: the name is 1.0's, but this file was written against the copy's form of it: a
-  name the copy added to a kit module that 1.0 now ships itself (a test helper the test kit took
+- `signature`: the name is 1.x's, but this file was written against the copy's form of it: a
+  name the copy added to a kit module that 1.x now ships itself (a test helper the test kit took
   over), or a kit declaration whose signature the copy changed (an options type it widened, a
   parameter it added; through a kit barrel too, as the evals' `agentHarness` is imported). The
-  item names 1.0's entry: import from it and fit the calls to 1.0's signature. The edit item for
+  item names 1.x's entry: import from it and fit the calls to 1.x's signature. The edit item for
   the kit file may close as obsolete; these callers are still this item's change.
 - `ambiguous-split`, `unresolved`, `collision`: the candidates are listed; read each and choose.
 - `mock-of-sealed`: a test mocks a module that is inside a package now; mock the public module it
   imports.
 
 **`edit-scaffold`**: the app's own file in 1.0. Read the proposal (a three-way merge of the kit at
-the pin, the copy, and 1.0) against the 1.0 file. A clean merge is usually right: copy it over.
+the pin, the copy, and 1.x) against the 1.x file. A clean merge is usually right: copy it over.
 A conflict is marked `<<<<<<<`: keep both intents by hand. Only when the app's change added or
-changed an import, `rewrite --also <file> --apply` (1.0's own imports in it are right already).
+changed an import, `rewrite --also <file> --apply` (1.x's own imports in it are right already).
 Close with `--rung scaffold`.
 
-**`edit-sealed`**: the ladder (below). Read the copy's diff and the 1.0 file before choosing. An
+**`edit-sealed`**: the ladder (below). Read the copy's diff and the 1.x file before choosing. An
 edit the copy recorded in `localEdits` is this one item, with the recorded reason printed.
 
-**`edit-gone`**: 1.0 retired the file. Find where its job went (`seams.md`, `docs/CONCEPTS.md`),
+**`edit-gone`**: 1.x retired the file. Find where its job went (`seams.md`, `docs/CONCEPTS.md`),
 then the same ladder from rung 1.
 
 **`test-*`**: the copy changed a kit test, or its own test needs a home.
 - `test-reconcile`, `test-with-edit`: the three texts are beside the state. Diff the kit at the pin
-  with the copy for the app's intent, the pin with 1.0 for what moved. The recommended way: take
-  1.0's test whole, unchanged, and put the app's additions in a test of its own beside it,
-  `<name>.app.test.ts`; when the app changed what 1.0's test asserts, carry that change into 1.0's
+  with the copy for the app's intent, the pin with 1.x for what moved. The recommended way: take
+  1.x's test whole, unchanged, and put the app's additions in a test of its own beside it,
+  `<name>.app.test.ts`; when the app changed what 1.x's test asserts, carry that change into 1.x's
   test instead (never by widening it). A test linked to an edit is closed with that edit
   (`--also`).
 - `test-decide`, `test-remainder`, `test-deleted-returns`: the kit's test of something the app
@@ -237,17 +237,17 @@ then the same ladder from rung 1.
 - `test-helpers`, `test-own`, `test-extracted`: the copy's helper or test file; its imports go to
   the test kit (`@testkit/*`, `@rocketflare/kit-testkit/fixtures/*`).
 - Never remove an assertion, skip a test, or widen what it accepts. If the app's intent cannot
-  hold in 1.0, ask the owner.
+  hold in 1.x, ask the owner.
 
 **`guidance-skill-edit`**: text the copy added to a kit skill (`rf-*`), parked in
-`docs/app/kit-edits/`. It is no longer loaded: 1.0 replaces kit skills whole and has no slot to
+`docs/app/kit-edits/`. It is no longer loaded: 1.x replaces kit skills whole and has no slot to
 extend one, so an agent running that skill does not see it. Read it first: a rule an agent must
 follow (a warning, a limit, a "never") goes where every session reads it, the app's own
 `CLAUDE.md` (a section naming the skill) or a rule in `.claude/rules/app/`; a whole procedure
 becomes a skill of the app's own (not `rf-*`). Then delete the parked file.
 
 **`guidance-*`**: the copy's own text in CLAUDE.md, rules, docs or skills. The guidance step put
-it in its 1.0 home; settle what it could not (a section 1.0 rewrote, a file over its size).
+it in its 1.x home; settle what it could not (a section 1.x rewrote, a file over its size).
 `node .claude/skills/rf-agent-docs/check.mjs --quiet` must pass. The guidance step ran before the
 code moved: every own path in the app's text (a rule's `paths:`, a skill's steps, CLAUDE.md's
 sections) still names its 0.x place. Re-point each at where the code is now (a domain's folder);
@@ -274,11 +274,11 @@ check` (every package) before closing. A sub-agent working one package (SKILL.md
 importers alone, as its brief says: the main loop runs plain `pnpm plugin check` once the
 sub-agent returns, and `done` has already opened a `plugin-check` item for each importer's own
 errors. `plugin-convert`, `plugin-convert-left`,
-`plugin-add`: run or finish 1.0's plugin command as the item says, then `pnpm plugin check <id>`.
+`plugin-add`: run or finish 1.x's plugin command as the item says, then `pnpm plugin check <id>`.
 `plugin convert` puts a Node-only file of the plugin's `scripts/` at
 `packages/plugin-<id>/scripts/`, outside `src/`; an import it could not re-point there is a
 `plugin-convert-left` naming the script (point it at a module of the package, or keep the script
-in the app's own `scripts/`). A `plugin-convert-left` of a 0.x module 1.0 has no more
+in the app's own `scripts/`). A `plugin-convert-left` of a 0.x module 1.x has no more
 (`@/plugins/api/peers`) lists the public forms of its names as candidates (`allTables(ctx.db)`
 from `@rocketflare/kit-sdk/db`, `extensions(ctx, key)` from `@rocketflare/kit-sdk/units`; in a
 test, `makeJobCtx({ db, unit }).units` from `@rocketflare/kit-testkit/unit`). A `self-path` one
@@ -326,12 +326,12 @@ and their reason goes in `<n>_replant.explained.json`. Nothing runs against a re
 
 Take the first rung the evidence supports; write that evidence in your summary and the note.
 
-1. **obsolete**: 1.0 does what the edit did. `next` counts the edit's lines found in the 1.0 file;
-   that is a hint, not proof. It also names a 1.0 API that does what a known 0.x edit did
+1. **obsolete**: 1.x does what the edit did. `next` counts the edit's lines found in the 1.x file;
+   that is a hint, not proof. It also names a 1.x API that does what a known 0.x edit did
    ("obsolete: use …", `scripts/replant/known-obsolete.mjs` in the kit) where the lines differ;
-   check it covers this edit's purpose. Show the 1.0 lines that do it. Behaviour, not text: a fix made
-   differently in 1.0 is obsolete too. Close with `--rung obsolete --nothing`; the one change
-   obsolete may make is deleting the app's own copies of kit tests that 1.0's tests cover.
+   check it covers this edit's purpose. Show the 1.x lines that do it. Behaviour, not text: a fix made
+   differently in 1.x is obsolete too. Close with `--rung obsolete --nothing`; the one change
+   obsolete may make is deleting the app's own copies of kit tests that 1.x's tests cover.
 2. **seam**: a row of [seams.md](seams.md) does what the edit did, without touching the package.
    Check the seam's scope: `NO_INDEX` skips public sites where a hand-added header did not, for
    instance; say so in the note when it differs.
@@ -341,7 +341,7 @@ Take the first rung the evidence supports; write that evidence in your summary a
    domain imports only its own folder, the kit-sdk entries and other domains' `public.ts`, and
    `pnpm test config apps/web/tests/config/units.test.ts` fails otherwise. The rewriter names
    that place itself (a contract in `packages/shared/src/<domain>/`), and an own file it moves out
-   of a folder 1.0 emptied (or kept fewer than one in ten of its kit files, `EMPTIED_SHARE`) lands in the domain when one domain alone imports it. A seam or move
+   of a folder 1.x emptied (or kept fewer than one in ten of its kit files, `EMPTIED_SHARE`) lands in the domain when one domain alone imports it. A seam or move
    close touches other files than the item's: `done` takes it.
 4. **edit**: everything else that changes the kit's behaviour. Make the edit to the package file
    directly: no command and no record (`pnpm kit:verify` lists it; every later upgrade merges the
