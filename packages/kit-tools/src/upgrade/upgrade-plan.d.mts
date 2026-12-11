@@ -200,5 +200,7 @@ export function notesInRange(
 ): { version: string; path: string; text: string; parsed: { data: Record<string, unknown>; body: string } }[]
 export function stepPaths(text: string): string[]
 export function noteSteps(howToApply: string, taken: (rel: string) => boolean): NoteStep[]
+/** A step about a deployed system, or one that holds only for some apps: a person's, whatever it names. */
+export function personStep(text: string): boolean
 /** A porting note's text with each package name in the app's names, as the rename writes them. */
 export function inAppNames(text: string, names: { slug: string } | null | undefined): string

@@ -8,7 +8,7 @@
  */
 import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it } from 'vitest'
-import { noteSteps, stepPaths } from '../../src/upgrade/upgrade-plan.mjs'
+import { noteSteps, personStep, stepPaths } from '../../src/upgrade/upgrade-plan.mjs'
 import { type Copy, editInCopy, type Kit, kitRepo, renamedCopy } from './fixtures/upgrade-kit'
 import { upgrade } from './fixtures/upgrade-run'
 
@@ -65,6 +65,39 @@ describe('the steps of a porting note', () => {
       'todo',
     ])
     expect(steps[5]?.text).toContain('then carry the change by hand.')
+  })
+})
+
+describe('a step only a person can do, whatever files it names', () => {
+  const taken = (rel: string) => rel.startsWith('apps/web/') || rel.startsWith('packages/kit-core/')
+
+  it('a deployed system, data residency, or a step for only some apps: todo, never done', () => {
+    const steps = noteSteps(
+      [
+        '- An app already provisioned whose data must rest in the EU moves its storage by `docs/DEPLOY.md`: see `apps/web/wrangler.toml`.',
+        "- Check that the deployment's requests are placed (`apps/web/src/worker.ts`).",
+        '- An app that edited `packages/kit-core/src/identity/admission.ts` resolves the merge so the check stays first.',
+        '- If the app promises a region for personal data, record it beside `apps/web/src/brand.ts`.',
+        '- In `apps/web/src/worker.ts`, export `fetch: withInternalDispatch(kit, app.fetch)`.',
+        '- If the upgrade left `apps/web/package.json` alone, edit its `deploy:staging` script.',
+        '- Add `X = ""` to `apps/web/wrangler.staging.toml`.',
+      ].join('\n'),
+      taken
+    )
+    expect(steps.map(s => s.state)).toEqual([
+      'todo',
+      'todo',
+      'todo',
+      'todo',
+      'done',
+      'done',
+      'done',
+    ])
+  })
+
+  it("reads the prose only: a path or a script name in a code span does not make a step a person's", () => {
+    expect(personStep('Edit `apps/web/wrangler.staging.toml` and `deploy:staging`.')).toBe(false)
+    expect(personStep('Redeploy staging after the upgrade.')).toBe(true)
   })
 })
 

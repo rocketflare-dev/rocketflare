@@ -1441,6 +1441,23 @@ export function stepPaths(text) {
  *
  * `taken(rel)` says whether the upgrade took a path whole. `[{ text, state, paths }]`.
  */
+/**
+ * A step a written file cannot do, whatever files it names: one about a deployed system (deploy,
+ * provision, production, staging, a dashboard, data residency or jurisdiction), or one that holds
+ * only for some apps ("An app that edited…", "If the app…"), which a person judges. Read outside
+ * code spans, so a path or a script name (`wrangler.staging.toml`, `deploy:staging`) does not count.
+ * "If the upgrade left X alone" is not one: whether it did is what the taken files say.
+ */
+const PERSON_STEP = [
+  /\b(?:deploy(?:s|ed|ing|ment|ments)?|provision(?:s|ed|ing)?|production|staging|jurisdiction|residency|dashboard)\b/i,
+  /\ban app (?:that|which|whose|already)\b/i,
+  /\bif (?:the|this|your) app\b/i,
+]
+export function personStep(text) {
+  const prose = text.replace(/```[\s\S]*?```/g, ' ').replace(/`[^`\n]*`/g, ' ')
+  return PERSON_STEP.some(re => re.test(prose))
+}
+
 export function noteSteps(howToApply, taken) {
   const items = []
   let current = null
@@ -1461,7 +1478,7 @@ export function noteSteps(howToApply, taken) {
     let state = 'todo'
     if (asksNothing(text)) state = 'none'
     else if (paths.length > 0 && paths.every(taken)) {
-      state = /^take\b/i.test(text.trim()) ? 'none' : 'done'
+      state = /^take\b/i.test(text.trim()) ? 'none' : personStep(text) ? 'todo' : 'done'
     }
     return { text, state, paths }
   })
