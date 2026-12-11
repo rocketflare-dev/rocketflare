@@ -576,7 +576,7 @@
     "kit-core": {
       "name": "@rocketflare/kit-core",
       "version": "1.2.1",
-      "digest": "1ee2e1fe54d8d53ccb32dd6f1ca38fd289731d63880e60d0169750b6d77c8350",
+      "digest": "2247ebbb8527ea1663da78af60ac2b45c448624d02966ea9e33c9c4c6b54f640",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@hono/zod-validator": "0.9.1",
@@ -645,7 +645,7 @@
         "src/files/upload-targets.ts": "b13ab72ea5d26004514d269fb3c95f2c2d264d0da1a613cddc7db3438c0a1977",
         "src/files/uploads.ts": "17c7e31e23e50a0fc0e9ec3c42654a3bb80b5de822ce3122063ec8196a4a3ebb",
         "src/home/home.ts": "4df14f20a1f96569417d8cc298c24684e40e93090211b3d73d4d9b1d77613d43",
-        "src/http/api-prefixes.ts": "15e34a7cdcd4da058de4826bb31bbebb982e8bdb5b66b7c6b2939ab0b4fd74b9",
+        "src/http/api-prefixes.ts": "44b9eb6752927c86f31b9abd2be13ded6837a87bc270fb72dc1381c34a3ec29a",
         "src/http/errors.ts": "9126872219acd168a454927443c01a660d264df7edeed69d69aee5bfba1e6be1",
         "src/http/lazy-router.ts": "b3dee502b051365ea50e61a186a66894827c28a8116e55b2cd4fe88171f7238a",
         "src/http/load-once.ts": "9be1a121987f34af83d394e110b71962e94a72596be9318309a252c6aec2677c",
@@ -1051,7 +1051,7 @@
     "kit-platform-cloudflare": {
       "name": "@rocketflare/kit-platform-cloudflare",
       "version": "1.2.1",
-      "digest": "9d04a7c1ee00a12b0c42db815423c4d30b8daaefc631e094d79e863934d35d32",
+      "digest": "de44fe59329761d132237c24e20457977b279df9044ae3a940c808d1508432c0",
       "dependencies": {},
       "devDependencies": {
         "drizzle-orm": "0.45.4",
@@ -1089,7 +1089,7 @@
         "src/testing/internal/bindings.ts": "39c21a25f65344756eada8591cc618aada5300496d2855ee6056656211df731d",
         "src/testing/internal/cloudflare-workers.ts": "b4999704767dc6af77d6fb387a6970181a22bb398d2dafec0c403d086fa3426c",
         "tests/api/deferred-close.test.ts": "82bff26967d71ce040e108409d7241489658d43f62754b2a7e3967983504b84e",
-        "tests/api/dispatch.test.ts": "b4eb2bd0202f70c4e8500775b1ddaa9c12638d0117b84e17d4dda89e31ed6da5",
+        "tests/api/dispatch.test.ts": "203824daaddc6cb6fb06e7f642a4d894b3f463817224f2a9ed24b255795a471c",
         "tests/api/notifications-hub.test.ts": "b5f4cc93b66a89d8a33af9a58eee2fbe18ccf8beaf908c610a40bc675e693576",
         "tests/api/queue-dispatch.test.ts": "5a3d305bff600023a3f105dfd97b0cfe2ba516ec0a3b08f2b42b230604470146",
         "tests/api/scheduled.test.ts": "97c059bb332a4df74385ee29996e2696aba961492c1895ceaca12948cac8797a",
@@ -1335,7 +1335,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "1.2.1",
-      "digest": "d398a9f16f0341370311cc8e0d7a5f737c337590c920334df4f2c8cdf870a729",
+      "digest": "4435be94cff2eb48dfcbdef9ea20466abb43db575f13979b4660ca26fcb09bf2",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1616,8 +1616,8 @@
         "tests/config/fixtures/sealed-tree.ts": "34116ddc75379fd45b83b3bf8609b493d7a494391f175c61117bf42fda3bf4fe",
         "tests/config/fixtures/upgrade-kit.ts": "26a6dccf03a1c08d1c69798a6ca8010bb28b41f0def68953d0140d0067620c54",
         "tests/config/fixtures/upgrade-run.ts": "b66de7d07cf9f0be26787810cfc157c8af582c319e9b890fea6e73ae6d44ec90",
-        "tests/config/fixtures/wrangler.staging.toml": "254a98bb7512e6caa02907116361b32d6a17e97bf09c629e79ddd3ae6b2c4686",
-        "tests/config/fixtures/wrangler.toml": "59505b147d3fc18656bfaecd9fc8968153024968f66d3401b5444df30057f079",
+        "tests/config/fixtures/wrangler.staging.toml": "b5ba8de251a460be50e986b4f20a0da731c1cce6e1f99632da12c7c5f1350740",
+        "tests/config/fixtures/wrangler.toml": "3e565fbf776d5af3d79e2a4e2d4a236d670e495c99071988e2250ca13417bcc8",
         "tests/config/gate-changed.test.ts": "338950cf0a327bbef8068390de47818265ad361dafe3961a69fe0b35096ac9ca",
         "tests/config/gate-record.test.ts": "1e602345bce335913d7e848df8566368efb14ed44d78aef555c5d4ac8d96901f",
         "tests/config/gate.test.ts": "74821033b31e53178467dec0529fe3e830029380ec7837bb1e153b965e0467d7",

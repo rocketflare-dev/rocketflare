@@ -88,7 +88,10 @@ in front of the Hono app (kit-platform-cloudflare's `dispatch.ts`, wrapped aroun
 `src/worker.ts`): no middleware, CORS or auth sees it, and it admits a request only with the
 `INTERNAL_DISPATCH_SECRET` Worker secret in its `x-internal-dispatch` header (compared in constant
 time) and no `request.cf`, which only a service-binding call lacks. Anything else gets exactly the
-answer an unknown path gets. `pnpm provision secrets <env>` generates and puts the secret; without
+answer an unknown path gets. The path must be in `[assets] run_worker_first` (`"/__internal"`,
+`"/__internal/*"`, both tomls): a service-binding request goes through the asset router like any
+other, and the router answers a POST to a path it owns with 405, so without them every relayed job
+and tick fails. `pnpm provision secrets <env>` generates and puts the secret; without
 it, or without the binding, the work runs in the consumer as before. Workflow steps are not
 relayed (the probe saw them near the database).
 

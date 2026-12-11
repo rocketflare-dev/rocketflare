@@ -10,6 +10,11 @@
  */
 
 import { writeOutboxEmail } from '@rocketflare/kit-core/email/internal/outbox'
+import {
+  apiPrefixes,
+  isApiPath,
+  workerFirstPatternsOf,
+} from '@rocketflare/kit-core/http/api-prefixes'
 import { processJobsBatch } from '@rocketflare/kit-core/jobs/internal/consumer'
 import { buildJobEnvelope } from '@rocketflare/kit-core/jobs/internal/producer'
 import { loggerFor } from '@rocketflare/kit-core/observability/logger'
@@ -167,6 +172,22 @@ describe('POST /__internal/dispatch: the gate', () => {
     ]) {
       expect((await send(post(body))).status, JSON.stringify(body)).toBe(400)
     }
+  })
+})
+
+describe('POST /__internal/dispatch: the routing (#418)', () => {
+  // The asset router answers a POST it owns with 405 before the Worker's `fetch` runs.
+  const reaches = (pattern: string, pathname: string) =>
+    pattern === pathname || (pattern.endsWith('/*') && pathname.startsWith(pattern.slice(0, -1)))
+
+  it('run_worker_first sends the route and its neighbours to the Worker', () => {
+    const patterns = workerFirstPatternsOf(kit.units)
+    expect(patterns.some(p => reaches(p, DISPATCH_PATH))).toBe(true)
+    expect(patterns.some(p => reaches(p, '/__internal/nothing-here'))).toBe(true)
+  })
+
+  it('is not an API prefix: a refusal gets the catch-all answer, not a JSON 404 naming the path', () => {
+    expect(isApiPath(apiPrefixes(kit.units), DISPATCH_PATH)).toBe(false)
   })
 })
 
