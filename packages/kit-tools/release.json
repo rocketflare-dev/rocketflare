@@ -1186,7 +1186,7 @@
     "kit-testkit": {
       "name": "@rocketflare/kit-testkit",
       "version": "1.2.1",
-      "digest": "aed0ccef9dfb8a8e0cc41ed74d5746d065772f962ed7845bc92b486eb8f41c23",
+      "digest": "661c1a4ef1ccd016ac03017097a52c64752a623c6430b187efb6bdea374d679c",
       "dependencies": {
         "@modelcontextprotocol/client": "2.4.0",
         "@tanstack/react-query": "5.105.1",
@@ -1260,7 +1260,7 @@
         "src/fixtures/bindings.ts": "578cf289b7e708277795b2b4d38d3fd596fa9d0dc297b6314c8f29ed4a48e3b3",
         "src/fixtures/cli.ts": "5f195731cba6d691a1593dbe9fa1776df4fee5c6f4189eda1b97a06993a26b42",
         "src/fixtures/composition.ts": "a2b241e392b8ff36be1f4c1ad7dabf7ddd320de0f546676e84a9257558ecaac5",
-        "src/fixtures/db.ts": "f3b04397ae613fd1178bf928afa7a5f36b70232a8432ba310a3e3a47e07eda5f",
+        "src/fixtures/db.ts": "6893c84f5f798fa2edd6226654c9a92b12f90b85804a0d6ba70c1c9cb327065e",
         "src/fixtures/entry-points.ts": "4752fc6613d4a77e440010908c01f3989f8909db99fbd806fd539a59f4155d01",
         "src/fixtures/fixture-agents.ts": "bfa0b84664c81e5e2e29d3e551f0f59223994bdadb5b70ad50ad9c1120f9987a",
         "src/fixtures/kit-name.ts": "6499198cc60b85062a8989472bf13042f5aae3f2d818bf46aceddf3453ac745f",
@@ -1327,7 +1327,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "1.2.1",
-      "digest": "d13e0475881a03b7b6436aa63728e0ceac602bcfb0676a6bc7f6e23479b2d113",
+      "digest": "71204a65d9eb0ef2e236a2955b21c6a4b6ad5ff279e4278bf4e8c43eff97143e",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1375,7 +1375,7 @@
         "bin/plugin.mjs": "c4fc1f864d629fdb320e8c4f85aa33ba68d4999ccbfffe41e1b3d546e0324de9",
         "bin/provision.ts": "6d27e374c26067fb28df8f8fbc5e5ab92d243fe217a768d65bde7e478c6ff8a6",
         "bin/release-check.d.mts": "0a081d94569843669cab826ee293a09f68230cde81d08fe113875699989cbe5d",
-        "bin/release-check.mjs": "f8d096d102043c7fc2bb0489f6b84852cf918356b62fbfe5b03b0a45b52788ac",
+        "bin/release-check.mjs": "23ff33a7a4a165ba10cb8d76d42bba8b802a5562463d499ee8cecbb63e588c1e",
         "bin/rename.mjs": "9b0a381091791ec78becc0c10b53cdacc8b81ac2b9977ae35c01639e8e39c097",
         "bin/security-sandbox.mjs": "1436faec6a9a264508d80f7208f4cc39cb14455db5230aebe39ef39a57f3209c",
         "bin/startup.mjs": "05b616c8a06886158c47c9dbfd702c49539e2b682ec30161c561df128e7604f2",
@@ -1666,7 +1666,7 @@
         "tests/config/startup-probe.test.ts": "adc247b667443a36b0c53af57cb7ac254c37a4f9a79d4a4397ea857d0f917bcc",
         "tests/config/suggested-entry.test.ts": "31002abcaae1bac6c5cadffcd8fdfde20f4a112d9b450bd46db6f5d127aa1570",
         "tests/config/surface.test.ts": "48c864cfffbb506cdbd366442fbb9d52fc95e7482fc8ea5359e9184654fec3f0",
-        "tests/config/test-db.test.ts": "f5b1bda4ea154e1021aa16a34b73f0db3cbfad81cfb4c061f7b3c3107544759a",
+        "tests/config/test-db.test.ts": "77db8bca9b09fc732c04fe93b3b74bd2e4a3e54d90fb83a8a6ce8f44d71ef4d0",
         "tests/config/test-lock.test.ts": "9c0e437a8ae8d6cd7329e6f190237871569df1cd399db38a45afae1514b62f4d",
         "tests/config/test-record.test.ts": "ed560434a2ad5c896a261dbd6804fbf35409d2b2dfc4d9ae8a48cae008563362",
         "tests/config/test-tiers.test.ts": "50010f809fe417345bf44cbe0ec8b655017ac3cb2d91097fbd7297f67ec4b667",

@@ -362,6 +362,8 @@ export function checkExports({ diff, declarations, sinceOf, ref, refVersion, nex
     }
   }
   // Semver: a release that adds to the public surface, or deprecates part of it, is a minor.
+  // With no next version named (a pull request), `minimum` says which release may ship it.
+  let minimum = null
   const additions = diff.changes
     .filter(c => c.kind === 'added' && c.tier === 'public')
     .map(c => c.key)
@@ -385,16 +387,19 @@ export function checkExports({ diff, declarations, sinceOf, ref, refVersion, nex
         `${nextVersion} is a patch release, but it ${what} since ${ref}: a release that adds to the public surface or deprecates part of it is a minor — release ${minor} (or later) instead`
       )
     } else if (!nextVersion) {
-      notes.push(
-        `this ${what} since ${ref}, so the release that ships it must be ${minor} or later`
-      )
+      minimum = {
+        version: minor,
+        additions,
+        note: `this ${what} since ${ref}, so the release that ships it must be ${minor} or later`,
+      }
+      notes.push(minimum.note)
     }
   }
   const internal = diff.changes.filter(c => c.tier !== 'public')
   if (internal.length > 0) {
     notes.push(`${internal.length} kit-internal row(s) changed: no promise, listed only`)
   }
-  return { problems, notes }
+  return { problems, notes, minimum }
 }
 
 /** `1.0.1` against `1.0.0`: the same major and minor, a later patch. */
@@ -616,7 +621,7 @@ export async function ledgerGate({
         readAt: tag => readLedgerAt(root, tag, { git }),
       })
     : () => null
-  const { problems, notes } = checkExports({
+  const { problems, notes, minimum } = checkExports({
     diff,
     declarations,
     sinceOf,
@@ -624,5 +629,5 @@ export async function ledgerGate({
     refVersion,
     nextVersion,
   })
-  return { status: 'checked', problems, notes, diff, declarations, sinceOf }
+  return { status: 'checked', problems, notes, minimum, diff, declarations, sinceOf }
 }

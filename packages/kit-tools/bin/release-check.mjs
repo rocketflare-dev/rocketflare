@@ -726,7 +726,19 @@ export async function checkUnreleasedExports(
     declarations: exportDeclarations(parts),
   })
   if (result.status === 'no-ledger') return result
-  for (const note of result.notes) print(`release-check: exports: ${note}`)
+  for (const note of result.notes) {
+    if (note !== result.minimum?.note) {
+      print(`release-check: exports: ${note}`)
+      continue
+    }
+    // Not a failure (an addition is free), but it decides the next release's number, so it is a
+    // GitHub annotation: on the pull request, not only in the log of a run that passed.
+    const advice =
+      result.minimum.additions.length > 0
+        ? ' A patch cannot ship it: if only kit packages import it, make it kit-internal instead (a module in an `internal/` folder, on INTERNAL_ENTRIES; CONTRIBUTING.md "Entries")'
+        : ''
+    print(`::warning::release-check: exports: ${note}.${advice}`)
+  }
   if (result.status === 'checked' && result.problems.length === 0) {
     const n = result.diff.changes.length
     print(`release-check: exports: ${n} row(s) changed since ${ref}, every public change declared`)
