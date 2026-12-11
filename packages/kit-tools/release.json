@@ -1327,7 +1327,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "1.2.1",
-      "digest": "71204a65d9eb0ef2e236a2955b21c6a4b6ad5ff279e4278bf4e8c43eff97143e",
+      "digest": "63bca2975e750d4fc9b64a3a5d67f95afff4dd309a617e0fb63613537d221144",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1533,7 +1533,7 @@
         "src/setup/dev-worker.d.mts": "94202ba1f4a336c407556ce0cd6b3cf723401cb5871500cd8b3c4de005fc1724",
         "src/setup/dev-worker.mjs": "e02f433bf611a9a0c2bec9939718144e3648bb1799903c8f18e539f3ee3b5c97",
         "src/setup/internal/rename-lib.d.mts": "2839c84db0175d275d285337a9ba11865f72362cf4ffa7e47b61b1986a0bfde8",
-        "src/setup/internal/rename-lib.mjs": "a124549a303eeddde8c550b2a09f2e35ac41a52b1eea761058b3737229f440b7",
+        "src/setup/internal/rename-lib.mjs": "6a0cc751b623c0c5c4e4753310d0d0c4991254bfe675aa45867508233ab0bc0b",
         "src/setup/prereqs.sh": "83a03ee2fdbe882c6f3b65e4ff787a8f431df6a9fbfc761a6866f15fa6c8f8db",
         "src/upgrade/destructive-sql.d.mts": "bf1fc1a22697ee5daac6c7e588204120269c1e92d4fab444ceab4ed715f296ff",
         "src/upgrade/destructive-sql.mjs": "56292768c3c90b88307278ab0762923ac01df623aef8569f0d6e780eb0d95706",
