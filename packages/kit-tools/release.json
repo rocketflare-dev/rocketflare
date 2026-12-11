@@ -10,7 +10,7 @@
     "kit-agents": {
       "name": "@rocketflare/kit-agents",
       "version": "1.2.1",
-      "digest": "691c58f9e433bf15623cd6a374dda1d24767d881a54e7330cda11a8653747f4f",
+      "digest": "530da21803a58f4ec8c16107a64f4918bfacae7bb456382869b990a7c3f58fe8",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "hono": "4.13.16",
@@ -48,7 +48,7 @@
         "src/registry.test-d.ts": "c5d7ba46f12c9d6a0bd6cf28de5708af0f948bf20768185872f76284af01db32",
         "src/relations.ts": "1e93b407fb6ffb6e16424f0e7449328754c77eee3638d49d755f9ffb592f4770",
         "src/runs/CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
-        "src/runs/README.md": "b1b9905acd0d2a2b0c26634f4d0f63fa63908bc0418097cde3a995ea07e4994b",
+        "src/runs/README.md": "2e82ac61b4de7dec3c9739fce40f761f5fb252b936fec0c1a8bf323874208cdf",
         "src/runs/agui-projection.ts": "c0e30d3548a8e6395a995db291c14460542cc027231047438690ea830a0615d4",
         "src/runs/home.ts": "18bf3b301df2b797b2213601c1eb17e50e2dffe14ad0a4c6c59988ace4e4b9ba",
         "src/runs/internal/artifacts.ts": "57a13a7d322820be2df9008bae4cd3b3da7f53a588d8f49a0e8ca0be9e246de0",
@@ -57,7 +57,7 @@
         "src/runs/internal/subject.ts": "1929c3ccd7d0723a26cfa618f5e8501773d42a3a1a6618d96c2fdf4a687f54c0",
         "src/runs/internal/triggers.ts": "7218171e838b4c17ab40a9dc6b1068ed166538b7b4bc72c9e0707efbc95ec850",
         "src/runs/internal/visibility.ts": "6af7a49b02caafafd442519b1bb7f53cdd4319ed30910eb5d56e433569d2fac1",
-        "src/runs/run-actions.ts": "886047aacc188b3545babc3330d59cd58b440e3f02254feaf5f174d87d4ea80b",
+        "src/runs/run-actions.ts": "7e9f3fe71827d75cfd7817d42e6d2c057a17a6ed834f8884388aee5f4fc34072",
         "src/runs/run-actor.ts": "5fecea27f99f7d04bb7751acd9368ef2e84514fb4f76a5e9f09402c27a4ab8a0",
         "src/runs/run-reads.ts": "c310813ac2662969b91f092a8df2bf68ff6075fa0261c1024cf9eb99eb33f55d",
         "src/runs/run-stream.ts": "59ae9dba01d80e300ae13d120c763604159d2e47465c1eced78eb7455d08298e",
@@ -93,6 +93,7 @@
         "tests/api/agent-decisions.test.ts": "1996033a87505124b647674d4f8410de8c1774d497aedc43ec5065a4159df386",
         "tests/api/agent-directory-paths.test.ts": "61c8f6c832d3ba125d7b58baf773614162986ac21b81268d955433205c3df98c",
         "tests/api/agent-durable-loop.test.ts": "023047213bd51f3c55efb8370cb27052ec82bd68fea3e968e84a078a207ac15b",
+        "tests/api/agent-feature-gate.test.ts": "95f6ee00dea6bcd07f0c58a4e8c04ae1336f26f1f7f41db7984403a155b2fcbd",
         "tests/api/agent-hitl.test.ts": "d81d3b7773b5b6ed1575b965c6f3f04ff786e7b23eeaa7858005ec28cf1b48fe",
         "tests/api/agent-interrupt-routes.test.ts": "f356c5b8e2870466cb09faadc0a32351ffa7809c4a4524bad086b61bd62b7c03",
         "tests/api/agent-interrupts.test.ts": "a219b69ffed2ae941743c40a44e128fc22cf83358842ef44ddb0425330b96588",
@@ -452,7 +453,7 @@
     "kit-contracts": {
       "name": "@rocketflare/kit-contracts",
       "version": "1.2.1",
-      "digest": "cf7756726dd1fe8fe7a447a20a03b96f62559c32d0174fe4a0011de2fb0e77d4",
+      "digest": "428fb5e8612b78743210930268485e1e140fc3a55de2b5ea87cff88940152487",
       "dependencies": {
         "@ag-ui/core": "1.0.4",
         "@casl/ability": "7.1.1",
@@ -509,7 +510,7 @@
         "src/plugins/api.ts": "c5ad3f232dbe854eecb8a13b1e050b2349998908c8c2ac21e751057da8636b4e",
         "src/plugins/types.ts": "10b511942aa40ba99a9ff9a29a0b0c75c0b83d4199ab254c2b86bed86be9e211",
         "src/registry/agent-timeline.ts": "3f7e43e28c3e744c00978717593476abf46370337c65d9badc2bd5d4b59c7a6f",
-        "src/registry/agents.ts": "0ab450861d3b509a78dd083539b0e17b6df8397d73c39b75432f1c77d27ed8d0",
+        "src/registry/agents.ts": "1ae5eff19970398f5766743398f8ea35c858dee374069372cea833b0122db12f",
         "src/registry/contracts.ts": "38ef813e7f18cbd7d0af31bc9f2a8a7c0697bd485b0548adf4e598683c1127dd",
         "src/registry/features.ts": "c5629a6de9a625d994d7990c0bfd2e0d1cfe6f9fb55f073bff71c5d5aa629fdf",
         "src/registry/internal/name.ts": "ff1a2399399bb6a4cc75ddb5437e1f966073a8c46a9cd7335bdbea82dff2676c",

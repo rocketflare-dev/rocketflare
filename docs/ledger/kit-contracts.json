@@ -772,7 +772,7 @@
     "kit-contracts/./registry/agents#AgentInfo": { "kind": "type", "tier": "public", "hash": "eb114b10b0be", "refs": ["RegisteredUnits","buildAgentContracts"] },
     "kit-contracts/./registry/agents#AgentKey": { "kind": "type", "tier": "public", "hash": "a66e4bf9f9e8", "refs": ["AgentKeyFrom","RegisteredUnits"] },
     "kit-contracts/./registry/agents#AgentKeyFrom": { "kind": "type", "tier": "public", "hash": "33bc5ff40def", "refs": ["ContractUnit","DeclaredAgentKeyFrom"] },
-    "kit-contracts/./registry/agents#AgentMeta": { "kind": "interface", "tier": "public", "hash": "05b0f9fc94d3", "refs": ["AgentBudget","AgentHitl","AgentKey","AgentPolicy","AgentVersionChangePolicy","MaxAutonomy","ModelCallOptions","agentApproversSchema","promptKeySchema"] },
+    "kit-contracts/./registry/agents#AgentMeta": { "kind": "interface", "tier": "public", "hash": "d26348e66367", "refs": ["AgentBudget","AgentHitl","AgentKey","AgentPolicy","AgentVersionChangePolicy","FeatureName","MaxAutonomy","ModelCallOptions","agentApproversSchema","promptKeySchema"] },
     "kit-contracts/./registry/agents#AgentPolicy": { "kind": "type", "tier": "public", "hash": "e7a5b7217b87", "refs": ["agentPolicySchema"] },
     "kit-contracts/./registry/agents#AgentRun": { "kind": "type", "tier": "public", "hash": "6296c39f4369", "refs": ["RegisteredUnits","buildAgentContracts"] },
     "kit-contracts/./registry/agents#AgentRunBatchItem": { "kind": "type", "tier": "public", "hash": "8e0c9d6c5881", "refs": ["RegisteredUnits","buildAgentContracts"] },

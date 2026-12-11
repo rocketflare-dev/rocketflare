@@ -1963,7 +1963,13 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   gate and a repeat answers the first run, settled or not; a failed `create()` deletes the row
   rather than failing it, so the retry can start it. A plugin starts a run from a job, cron, email
   or public handler with `ctx.startAgentRun` (§16), the same `enqueueRun`, and from a route as
-  the signed-in person with `RequestCtx.startAgentRun` (the kit route's own `startRun`). A plugin agent
+  the signed-in person with `RequestCtx.startAgentRun` (the kit route's own `startRun`). **An
+  agent may ship behind a feature flag** (`meta.feature`, §15): where the flag is off for the
+  organisation, `GET /api/agents` and the bindable picker do not list it, and a person's start
+  (`POST /runs`, `/runs/batch`, `RequestCtx.startAgentRun`) is a 404 `feature_disabled` before
+  any row, read from the session's `features` (`assertMayStart`, `agentsOpenTo`). A start with no
+  person (a job's `startAgentRun`, an event trigger, a child run) does not read the flag: gate
+  those in the unit's own code. A plugin agent
   reaches `ctx.interrupt`, the resolved `chatModel` and `storage()` through `AgentCtx` (`@rocketflare/kit-sdk/ai`).
   **A run needs a chat provider only to call the model**: `execute` resolves one up front, and with
   none (`ai_not_configured`) the run goes on with a `ctx.chat` whose model, provider and client
@@ -3713,7 +3719,9 @@ The full gate stays green at every step. `SETUP.md` is the walkthrough.
   in `features.test.ts`. It is monotonic (the percentage is never hashed) and independent across
   flags.
 - Resolved inside the session query, with no extra round trip. Gate every door: API mounts (404
-  `feature_disabled`, not 403), plugin registries, **hooks that create rows**, and nav/routes.
+  `feature_disabled`, not 403), plugin registries, **hooks that create rows**, nav/routes, and an
+  agent (`meta.feature`: unlisted in `GET /api/agents`, a person's start 404 `feature_disabled`,
+  §9).
 - Admin UI at `/admin/feature-flags`; a tenant override nudges that tenant.
 - **Not the kill switch.** A flag is the platform's (a global admin's rollout); turning a unit
   (domain or plugin) off for one organisation is that organisation's admin's, in Settings →
@@ -5093,6 +5101,13 @@ manifest, no barrel line, no `pnpm plugin`; it is written in place and listed by
   domain's calls into the plugin's published functions refuse the same way: the boundary check
   fails a plugin's server-entry function that is not `definePublic`, as it does a domain's. A
   direct read of the plugin's tables still runs.
+- **A domain's rollout flag is another switch** (§15): a domain that ships behind a flag of its
+  own gates its mount with `requireFeature`, and each of its agents with `meta.feature`, so the
+  agent is unlisted and a person's start is 404 `feature_disabled` where the flag is off. A flag
+  is never a reason to split a domain, and the kill switch above applies to the same agent anyway.
+- **A unit's own runs**: a domain's route answers and cancels the runs of its own agents with
+  `ctx.answerAgentRun` / `ctx.cancelAgentRun` under its own route guard (§16), not through the
+  kit's run routes, which ask who started the run.
 - **The boundary check** (`packages/kit-tools/src/plugins/internal/units.mjs`, run by `tests/config/units.test.ts` and
   `pnpm plugin check`; `plugin add` runs its id/table half before copying anything) fails: a domain
   importing the kit outside the declared entries, another domain's internals, or a domain not in
