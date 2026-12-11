@@ -205,12 +205,22 @@ Open each diff the report names with the person. `porting.md` beside this file h
 migrations, the wrangler tomls, `.dev.vars.example`, `package.json` and the unit lists: read it
 before touching any of them.
 
-- **A held package file** (first): read its `.conflict` file with the person. Either take the
-  release's lines into the app's file (resolve the conflict by hand, keeping the app's change
-  where it still matters), or judge that the app's version stands. Either way write why in its
-  `reason` in `.rocketflare.lock.json` `held` (one line: what the app keeps and why). Leave `base`
-  as it is: the next upgrade merges from it and drops the record once the file takes a release
-  cleanly. Never delete a record by hand to make it go away: a change declined silently is lost.
+- **A held package file** (first): read its `.conflict` file with the person. Check the merge
+  outside the markers too: a block placed twice is reported in its `why`. Then record the
+  decision with the command (never by editing the lock):
+  - **Resolved** (the release's lines taken into the app's file, keeping the app's change where it
+    still matters, no markers left): `pnpm kit:upgrade --held <path> --resolved --reason "<what the
+    app keeps and why>"`. The base moves to the release the app is now on, so the next upgrade
+    merges from it and offers only later changes; a file that is now the release's exactly is no
+    longer held. `--resolved X.Y.Z` names an earlier release the file was resolved against.
+  - **The app's version stands**: `pnpm kit:upgrade --held <path> --reason "<why>"`. The base
+    stays, so the next upgrade offers every change since it again.
+  The reason is one line, written for this release: an upgrade that holds the file again keeps
+  the old one marked with the release it was written at (`reasonAt`), and the report asks for it
+  again. When the report says a held file's base is older than the release the app was on, its
+  conflicts may be spurious (it was resolved by hand before this command existed): record the
+  release it was resolved against with `--resolved X.Y.Z`, then plan again. Never delete a record
+  to make it go away: a change declined silently is lost.
 - **A scaffold file the app changed**: the kit's change between the two releases, in the app's
   names. Carry over what applies, by hand. Never copy the kit's whole file over the app's.
 - **A file the app deleted**: usually nothing; say what the kit changed in case it matters.
@@ -285,7 +295,8 @@ on `DEV_PORT`, default 3000), **upgrade the plugins** (step 6),
 
 - **Never carry a diff over without the person.** A changed scaffold file is theirs; the diff is a
   suggestion.
-- **Never edit `release.json` or the lock by hand**, but a held file's `reason`. A kit package
+- **Never edit `release.json` or the lock by hand**: a held file's record is written by
+  `pnpm kit:upgrade --held` (the guard refuses a hand edit to the lock). A kit package
   file the app needs changed is edited directly; the next upgrade merges it.
 - **Never edit `kit` or `history` in `.rocketflare.json`.** The upgrade writes them.
 - **Never copy a kit migration.** `drizzle-kit generate` wrote the app's.

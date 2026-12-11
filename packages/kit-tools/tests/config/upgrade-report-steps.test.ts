@@ -8,7 +8,7 @@
  */
 import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it } from 'vitest'
-import { noteSteps, stepPaths } from '../../src/upgrade/upgrade-plan.mjs'
+import { noteSteps, personStep, stepPaths } from '../../src/upgrade/upgrade-plan.mjs'
 import { type Copy, editInCopy, type Kit, kitRepo, renamedCopy } from './fixtures/upgrade-kit'
 import { upgrade } from './fixtures/upgrade-run'
 
@@ -68,7 +68,59 @@ describe('the steps of a porting note', () => {
   })
 })
 
+describe('a step only a person can do, whatever files it names', () => {
+  const taken = (rel: string) => rel.startsWith('apps/web/') || rel.startsWith('packages/kit-core/')
+
+  it('a deployed system, data residency, or a step for only some apps: todo, never done', () => {
+    const steps = noteSteps(
+      [
+        '- An app already provisioned whose data must rest in the EU moves its storage by `docs/DEPLOY.md`: see `apps/web/wrangler.toml`.',
+        "- Check that the deployment's requests are placed (`apps/web/src/worker.ts`).",
+        '- An app that edited `packages/kit-core/src/identity/admission.ts` resolves the merge so the check stays first.',
+        '- If the app promises a region for personal data, record it beside `apps/web/src/brand.ts`.',
+        '- In `apps/web/src/worker.ts`, export `fetch: withInternalDispatch(kit, app.fetch)`.',
+        '- If the upgrade left `apps/web/package.json` alone, edit its `deploy:staging` script.',
+        '- Add `X = ""` to `apps/web/wrangler.staging.toml`.',
+      ].join('\n'),
+      taken
+    )
+    expect(steps.map(s => s.state)).toEqual([
+      'todo',
+      'todo',
+      'todo',
+      'todo',
+      'done',
+      'done',
+      'done',
+    ])
+  })
+
+  it("reads the prose only: a path or a script name in a code span does not make a step a person's", () => {
+    expect(personStep('Edit `apps/web/wrangler.staging.toml` and `deploy:staging`.')).toBe(false)
+    expect(personStep('Redeploy staging after the upgrade.')).toBe(true)
+  })
+})
+
 describe('the report on an upgrade', () => {
+  it("writes a note's package names in the app's names: a filter that matches the app's package", () => {
+    const { kit, copy } = scene()
+    kit.release('1.0.1', {
+      'apps/web/src/home.ts': "export const title = 'Rocketflare'\nexport const home = '/start'\n",
+      'docs/upgrades/1.0.1.md': note(
+        [
+          '- In `.github/workflows/deploy.yml`, run `pnpm --filter @rocketflare/web startup` after the build, importing from `@rocketflare/kit-core/http`.',
+        ].join('\n')
+      ),
+    })
+    const r = upgrade(copy, ['--to', '1.0.1'])
+    expect(r.exitCode, r.out).toBe(0)
+    const md = readFileSync(r.report?.md ?? '', 'utf8')
+    const section = md.slice(md.indexOf('## What a person must do'))
+    expect(section).toContain('`pnpm --filter @acme-desk/web startup`')
+    expect(section).not.toContain('@rocketflare/web')
+    expect(section).toContain('`@rocketflare/kit-core/http`')
+  })
+
   it('drops the no-action steps, lists the done ones apart, and numbers only what is left', () => {
     const { kit, copy } = scene()
     copy.write(

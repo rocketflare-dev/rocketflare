@@ -61,6 +61,7 @@ import {
   deriveNames,
   isBinary,
   isExcluded,
+  KIT,
 } from '../setup/internal/rename-lib.mjs'
 import { skillAdditionsFor } from './guidance-split.mjs'
 import {
@@ -1320,7 +1321,7 @@ function planReport(plan, { root, base, target }) {
   const taken = takenPaths(plan)
   for (const { version, path: file, parsed } of notesInRange(base, target)) {
     const data = parsed.data
-    const howToApply = sectionOf(parsed.body, '## How to apply') ?? ''
+    const howToApply = inAppNames(sectionOf(parsed.body, '## How to apply') ?? '', target.names)
     plan.notes.push({
       version,
       path: file,
@@ -1329,13 +1330,27 @@ function planReport(plan, { root, base, target }) {
       migrations: Array.isArray(data.migrations) ? data.migrations : [],
       howToApply,
       steps: noteSteps(howToApply, taken),
-      conflicts: sectionOf(parsed.body, '## Conflicts to expect') ?? '',
+      conflicts: inAppNames(sectionOf(parsed.body, '## Conflicts to expect') ?? '', target.names),
     })
     for (const m of Array.isArray(data.migrations) ? data.migrations : []) {
       plan.database.migrations.push({ version, migration: m })
     }
   }
   plan.notes.sort((a, b) => compareVersions(a.version, b.version))
+}
+
+/**
+ * A porting note's text with each package name in this app's names, as the rename writes them in
+ * the app (`@rocketflare/web` → `@<slug>/web`; the kit's packages keep theirs): a step that says
+ * `pnpm --filter @rocketflare/web …` would match no package in the app. Only the package names: the
+ * note's prose about the kit stays the kit's.
+ */
+export function inAppNames(text, names) {
+  if (!names || !text) return text
+  return text.replace(
+    new RegExp(`@${KIT.slug}/[\\w.-]+`, 'g'),
+    ref => applyReplacements(ref, names).text
+  )
 }
 
 /**
@@ -1426,6 +1441,23 @@ export function stepPaths(text) {
  *
  * `taken(rel)` says whether the upgrade took a path whole. `[{ text, state, paths }]`.
  */
+/**
+ * A step a written file cannot do, whatever files it names: one about a deployed system (deploy,
+ * provision, production, staging, a dashboard, data residency or jurisdiction), or one that holds
+ * only for some apps ("An app that edited…", "If the app…"), which a person judges. Read outside
+ * code spans, so a path or a script name (`wrangler.staging.toml`, `deploy:staging`) does not count.
+ * "If the upgrade left X alone" is not one: whether it did is what the taken files say.
+ */
+const PERSON_STEP = [
+  /\b(?:deploy(?:s|ed|ing|ment|ments)?|provision(?:s|ed|ing)?|production|staging|jurisdiction|residency|dashboard)\b/i,
+  /\ban app (?:that|which|whose|already)\b/i,
+  /\bif (?:the|this|your) app\b/i,
+]
+export function personStep(text) {
+  const prose = text.replace(/```[\s\S]*?```/g, ' ').replace(/`[^`\n]*`/g, ' ')
+  return PERSON_STEP.some(re => re.test(prose))
+}
+
 export function noteSteps(howToApply, taken) {
   const items = []
   let current = null
@@ -1446,7 +1478,7 @@ export function noteSteps(howToApply, taken) {
     let state = 'todo'
     if (asksNothing(text)) state = 'none'
     else if (paths.length > 0 && paths.every(taken)) {
-      state = /^take\b/i.test(text.trim()) ? 'none' : 'done'
+      state = /^take\b/i.test(text.trim()) ? 'none' : personStep(text) ? 'todo' : 'done'
     }
     return { text, state, paths }
   })

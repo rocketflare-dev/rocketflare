@@ -31,6 +31,46 @@ const sameBytes = (a, b) => a != null && b != null && Buffer.compare(a, b) === 0
  */
 export const PACKAGE_DIFFS = 'diffs'
 
+/** Files whose top-level declarations are counted after a merge (`duplicatedDeclarations`). */
+const CODE_FILE = /\.(?:[cm]?[jt]sx?|mts|cts)$/
+const DECLARATION =
+  /^(?:export\s+)?(?:default\s+)?(?:declare\s+)?(?:async\s+)?(?:function\*?|const|let|var|class|interface|type|enum)\s+([A-Za-z_$][\w$]*)/
+const CONFLICT_OPEN = /^<{7}(?: |$)/
+const CONFLICT_CLOSE = /^>{7}(?: |$)/
+
+/** How often each name is declared at a line's start, outside conflict markers. */
+function declarationCounts(text) {
+  const counts = new Map()
+  let inConflict = false
+  for (const line of text.split('\n')) {
+    if (CONFLICT_OPEN.test(line)) inConflict = true
+    else if (CONFLICT_CLOSE.test(line)) inConflict = false
+    else if (!inConflict) {
+      const m = line.match(DECLARATION)
+      if (m) counts.set(m[1], (counts.get(m[1]) ?? 0) + 1)
+    }
+  }
+  return counts
+}
+
+/**
+ * The names a three-way merge declares (a function, class, const… at a line's start, outside
+ * any conflict markers) more often than both the app's file and the release's do: `git merge-file`
+ * can place one side's copy of a block beside the other's when the two moved it, and such a
+ * duplicate sits outside the markers, where nobody looks. A code file only.
+ */
+export function duplicatedDeclarations(rel, merged, mine, theirs) {
+  if (!CODE_FILE.test(rel)) return []
+  const after = declarationCounts(latin1(merged))
+  const a = declarationCounts(latin1(mine))
+  const b = declarationCounts(latin1(theirs))
+  const out = []
+  for (const [name, count] of after) {
+    if (count > Math.max(a.get(name) ?? 0, b.get(name) ?? 0)) out.push({ name, count })
+  }
+  return out.sort((x, y) => (x.name < y.name ? -1 : x.name > y.name ? 1 : 0))
+}
+
 /**
  * A three-way merge of one file: `{ state: 'same' }` when the app already holds the result,
  * `{ state: 'clean', bytes }`, `{ state: 'conflict', bytes }` (with conflict markers), or
@@ -156,7 +196,11 @@ export function decidePackageFiles(input) {
     const hold = (why, conflictBytes = null) => {
       const conflictPath = conflictBytes ? `${PACKAGE_DIFFS}/${rel}.conflict` : null
       if (conflictBytes) out.diffs.push({ path: conflictPath, bytes: conflictBytes })
-      out.held[rel] = { base: fromVersion, reason: record?.reason ?? '' }
+      // A reason carried into a new hold was written for an earlier release: `reasonAt` says
+      // which (a record from before reasonAt existed: at the latest, the release the app was on).
+      const reason = record?.reason ?? ''
+      const reasonAt = reason ? (record?.reasonAt ?? base.version) : undefined
+      out.held[rel] = { base: fromVersion, reason, ...(reasonAt ? { reasonAt } : {}) }
       out.conflicts.push({
         path: rel,
         base: fromVersion,
@@ -164,6 +208,7 @@ export function decidePackageFiles(input) {
         conflict: conflictPath,
         diff: kitDiff(),
         ...(record ? { heldSince: record.base } : {}),
+        ...(reasonAt ? { reason, reasonAt } : {}),
       })
     }
     if (unknownBase) {
@@ -221,6 +266,17 @@ export function decidePackageFiles(input) {
       labels: ['this app', `release ${fromVersion}`, `release ${target.version}`],
     })
     if (merged.state === 'same') continue
+    const twice =
+      merged.state === 'clean' || merged.state === 'conflict'
+        ? duplicatedDeclarations(rel, merged.bytes, mine.bytes, after.bytes)
+        : []
+    const duplicates = twice.length
+      ? `the merge declares ${twice.map(d => `${d.name} ${d.count} times`).join(', ')} outside any conflict marker, more than either side (a block placed twice)`
+      : null
+    if (merged.state === 'clean' && duplicates) {
+      hold(duplicates, merged.bytes)
+      continue
+    }
     if (merged.state === 'clean') {
       // The app's exec bit stands where it changed it; else the release's.
       const kind = mine.kind !== before.kind ? mine.kind : after.kind
@@ -232,7 +288,10 @@ export function decidePackageFiles(input) {
       hold('not text: not merged')
       continue
     }
-    hold('both changed the same lines', merged.bytes)
+    hold(
+      duplicates ? `both changed the same lines; ${duplicates}` : 'both changed the same lines',
+      merged.bytes
+    )
   }
   return out
 }
