@@ -1,5 +1,6 @@
 /**
- * The host's guards on a plugin's PUBLIC mounts (`ServerPlugin.publicMounts`, `/api/hooks/<id>`):
+ * The host's guards on a plugin's PUBLIC mounts (`ServerPlugin.publicMounts`, `/api/hooks/<id>`,
+ * and each public outside mount, `../outside-mounts.ts`):
  * hostile-internet endpoints with no session, so the host — not each handler — throttles and
  * size-caps them. Two halves, because they run at two points of the middleware order:
  *
@@ -15,10 +16,10 @@
  * test exercises the wiring rather than a copy of it.
  */
 import type { Hono, MiddlewareHandler } from 'hono'
-import { mountRouter } from '../lazy-router'
+import { type MountedRouter, mountRouter } from '../lazy-router'
 import type { AppEnv } from '../types'
 import { type BodyLimitOverride, isUnderPrefix } from './body-limit'
-import type { PluginPublicMount } from './internal/public-types'
+import type { PluginPublicMount, PluginPublicMountOptions } from './internal/public-types'
 import { rateLimit } from './rate-limit'
 
 /**
@@ -32,10 +33,17 @@ function publicMountRateLimitName(prefix: string): string {
   return `hooks:${prefix}`
 }
 
+/**
+ * A public mount as the host mounts it: a unit's `[prefix, router, options?]`, and, for a unit's
+ * public OUTSIDE mount (`http/outside-mounts.ts`), the unit's id as a fourth element, since its
+ * path does not name it.
+ */
+export type PublicMountEntry =
+  | PluginPublicMount
+  | readonly [string, MountedRouter, PluginPublicMountOptions | undefined, string]
+
 /** Each public mount that declared `bodyLimitBytes`, for `apiBodyLimit` at step 5. */
-export function publicBodyLimitOverrides(
-  mounts: readonly PluginPublicMount[]
-): BodyLimitOverride[] {
+export function publicBodyLimitOverrides(mounts: readonly PublicMountEntry[]): BodyLimitOverride[] {
   return mounts.flatMap(([prefix, , options]) =>
     options?.bodyLimitBytes === undefined ? [] : [{ prefix, maxBytes: options.bodyLimitBytes }]
   )
@@ -46,7 +54,7 @@ export function publicBodyLimitOverrides(
  * public prefix it falls under only, so a nested mount (`/api/hooks/x/scim` beneath
  * `/api/hooks/x`) is counted once, in its own bucket, under its own options.
  */
-export function mountPublicRoutes(app: Hono<AppEnv>, mounts: readonly PluginPublicMount[]): void {
+export function mountPublicRoutes(app: Hono<AppEnv>, mounts: readonly PublicMountEntry[]): void {
   const prefixes = mounts.map(m => m[0]).sort((a, b) => b.length - a.length)
   const ownerOf = (path: string) => prefixes.find(p => isUnderPrefix(path, p))
   // Every limiter BEFORE any router: Hono runs matches in registration order, so a parent
@@ -64,10 +72,12 @@ export function mountPublicRoutes(app: Hono<AppEnv>, mounts: readonly PluginPubl
     // `${prefix}/*` matches the prefix itself too (Hono): registered once, a request counts once.
     app.use(`${prefix}/*`, guard)
   }
-  // The unit each mount belongs to, `/api/hooks/<id>`'s segment (structural: the config test
-  // refuses any other prefix), stamped so `publicCtx` knows whose kill switch to read.
-  for (const [prefix] of mounts) {
-    const unitId = prefix.split('/')[3]
+  // The unit each mount belongs to, stamped so `publicCtx` knows whose kill switch to read: the
+  // id an outside mount carries, else `/api/hooks/<id>`'s segment (structural: the config test
+  // refuses any other prefix for a public mount).
+  for (const mount of mounts) {
+    const prefix = mount[0]
+    const unitId = mount[3] ?? prefix.split('/')[3]
     if (!unitId) continue
     const stamp: MiddlewareHandler<AppEnv> = async (c, next) => {
       if (ownerOf(c.req.path) === prefix) c.set('unitId', unitId)

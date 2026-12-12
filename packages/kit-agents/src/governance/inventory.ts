@@ -106,14 +106,17 @@ function publicFunctionsOf(
 export interface InventorySourceUnit extends ToolSourceUnit {
   readonly mounts?: readonly unknown[]
   readonly publicMounts?: readonly unknown[]
+  /** Its outside mounts: an authed one counts as `api`, a public one as `public`. */
+  readonly outsideMounts?: readonly { readonly access: 'public' | 'authed' }[]
   readonly shared?: { readonly events?: Readonly<Record<string, unknown>> }
 }
 
 /** Where a unit is reached from outside the app shell. */
 function unitSurfaces(unit: InventorySourceUnit | null, tools: readonly Tool[]): string[] {
   const out: string[] = []
-  if (unit?.mounts?.length) out.push('api')
-  if (unit?.publicMounts?.length) out.push('public')
+  const outside = unit?.outsideMounts ?? []
+  if (unit?.mounts?.length || outside.some(m => m.access === 'authed')) out.push('api')
+  if (unit?.publicMounts?.length || outside.some(m => m.access === 'public')) out.push('public')
   if (unit?.publicSites) out.push('sites')
   if (unit?.emailHandlers?.length) out.push('email')
   if (surfaceToolSet(tools as Tool[], 'mcp').length > 0) out.push('mcp')

@@ -74,7 +74,7 @@
     "kit-agents/./governance/internal/loop-admission#OUTSIDE_RUN_AGENT_KEY": { "kind": "const", "tier": "kit-internal", "hash": "1532b8372b0d", "refs": [] },
     "kit-agents/./governance/internal/loop-admission#admissionOutsideRuntime": { "kind": "function", "tier": "kit-internal", "hash": "581a6da272cc", "refs": ["Actor","AgentDirectory","AgentsConfig","AgentsDatabase","Logger","ToolApproval","ToolLoopAdmission"] },
     "kit-agents/./governance/internal/loop-admission#runLoopAdmission": { "kind": "function", "tier": "kit-internal", "hash": "38ff3a432664", "refs": ["Logger","MaxAutonomy","ToolAuditDeps","ToolLoopAdmission"] },
-    "kit-agents/./governance/inventory#InventorySourceUnit": { "kind": "interface", "tier": "public", "hash": "41327069bb29", "refs": ["ToolSourceUnit"] },
+    "kit-agents/./governance/inventory#InventorySourceUnit": { "kind": "interface", "tier": "public", "hash": "a5b6b56989ff", "refs": ["ToolSourceUnit"] },
     "kit-agents/./governance/inventory#buildInventory": { "kind": "function", "tier": "public", "hash": "d78f2e7a2f98", "refs": ["AgentDirectory","AgentToolContext","AutonomyLimit","ConfigLoader","InventorySourceUnit","KitContracts","UnitInventoryResponse"] },
     "kit-agents/./governance/inventory#governanceFindings": { "kind": "function", "tier": "public", "hash": "7d294148c356", "refs": ["InventoryUnit","ToolSetAssessment","UnitInventoryResponse"] },
     "kit-agents/./governance/inventory#inventoryAgent": { "kind": "function", "tier": "public", "hash": "9d56bbbfdd05", "refs": ["AnyAgentEntry","InventoryAgent","Tool"] },

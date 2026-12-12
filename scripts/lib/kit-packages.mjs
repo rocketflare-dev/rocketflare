@@ -1044,6 +1044,7 @@ const CORE_ENTRIES = Object.freeze([
   // Routes: the helpers the app's routes are made of, and the protocol routers it mounts.
   'http/api-prefixes',
   'http/lazy-router',
+  'http/outside-mounts',
   'http/pagination',
   'http/route-helpers',
   'http/router',
