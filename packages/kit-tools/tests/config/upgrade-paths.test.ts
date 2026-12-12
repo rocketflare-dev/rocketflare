@@ -72,6 +72,30 @@ describe('paths and shapes', () => {
     expect(copy.read('apps/web/src/kit.ts')).toBe('export const units = []\n')
   })
 
+  it('the app’s own prompt text, src/app-prompts.ts, is kept when a release first ships one', () => {
+    const { kit, copy } = scene()
+    const mine = "export const appPrompts = { appendix: { '*': 'Write plainly.' } }\n"
+    copy.write('apps/web/src/app-prompts.ts', mine)
+    copy.commit('the app’s own prompt text')
+    kit.release('1.0.1', { 'apps/web/src/app-prompts.ts': 'export const appPrompts = {}\n' })
+    const r = upgrade(copy, ['--to', '1.0.1', '--apply'])
+    expect(r.exitCode, r.out).toBe(0)
+    expect(r.plan.scaffold.appFileThere).toEqual([])
+    expect(r.plan.scaffold.ownSinceBirth.map((x: any) => x.path)).toEqual([
+      'apps/web/src/app-prompts.ts',
+    ])
+    expect(copy.read('apps/web/src/app-prompts.ts')).toBe(mine)
+  })
+
+  it('a release that first ships src/app-prompts.ts adds it to an app without one', () => {
+    const { kit, copy } = scene()
+    kit.release('1.0.1', { 'apps/web/src/app-prompts.ts': 'export const appPrompts = {}\n' })
+    const r = upgrade(copy, ['--to', '1.0.1', '--apply'])
+    expect(r.exitCode, r.out).toBe(0)
+    expect(r.plan.scaffold.added).toEqual([{ path: 'apps/web/src/app-prompts.ts' }])
+    expect(copy.read('apps/web/src/app-prompts.ts')).toBe('export const appPrompts = {}\n')
+  })
+
   it('a release writing where the app’s .gitignore hides it is refused: git could not undo it', () => {
     const { kit, copy } = scene()
     copy.write('.gitignore', 'node_modules/\n.upgrade/\n*.local.md\n')

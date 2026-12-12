@@ -417,6 +417,15 @@ suites on vitest 4, §9 — never part of the gate).
   may open the unit, and for `groups` only while one of their groups holds a grant in it. A hidden
   prompt is left out of the list and is the same 404 `prompt_not_found` as an unknown key. Writing
   stays `manage Prompt`. With no grants and no settings every member reads every prompt, as before.
+- **The app's own prompt text** is an app-owned file, `apps/web/src/app-prompts.ts` (`AppPrompts`,
+  `@rocketflare/kit-contracts/ai/prompts`), handed to kit-ai's base unit in `src/kit.ts`
+  (`createKitAiUnit(appPrompts)`), as the role matrix is handed to kit-core's. `defaults` gives a
+  KIT prompt (`chat`, …) the app's default text: the prompt stays `core`, Settings → Prompts shows
+  it as the default and "revert" returns to it. `appendix` appends text whenever a prompt runs, by
+  key or `'*'` for every prompt not named, after a tenant's override too; the prompt list shows it
+  read-only as `appendedText`. `resolvePrompt`'s order: the tenant's override, else the app's
+  default, else the kit's; then the appendix; `{{vars}}` over the whole. A unit's own prompt is
+  its unit's to write (`prompts`), never an app default. The scaffold's file is empty.
 - **Tenants managed by the OIDC issuer (IdP-managed tenancy, `OIDC_MANAGED_TENANCY`, §2).**
   `tenants.external_org_id` (unique, NULL for every tenant the app made) ties a tenant to an org at
   the issuer, and `tenant_users.source` (`manual | idp`) says who manages a membership. The
@@ -3519,9 +3528,10 @@ it cannot compare (a release with no ledger, or a plugin with no `"kit"` range) 
 | Database | a migration file written by `drizzle-kit generate` when a table changed (never a database); SQL supplements run at the next `db:migrate` (§4) |
 | `.rocketflare.json` | only `kit`, `history` and the keys the release owns; the app's keys are never taken from the release. The retired keys (`ownership`, `overrides`, `neverPort`, `manual`, with their `$` notes) are removed |
 
-The app's assembly (`src/kit.ts`), the unit lists and the app's guidance (`CLAUDE.md`,
-`.claude/rules/app/`, `docs/app/`) are never written: a kit change to one is a diff in the report,
-even while the app has not changed it. A kit guidance file (`KIT.md`, `.claude/rules/kit/`, an `rf-*` skill, a kit document) is
+The app's assembly (`src/kit.ts`), its prompt text (`src/app-prompts.ts`), the unit lists and the
+app's guidance (`CLAUDE.md`, `.claude/rules/app/`, `docs/app/`) are never written: a kit change to
+one is a diff in the report, even while the app has not changed it. A release that first ships one
+the app already has leaves the app's file and reports the release's as a diff, never a collision. A kit guidance file (`KIT.md`, `.claude/rules/kit/`, an `rf-*` skill, a kit document) is
 scaffold like any other: replaced while the app has not changed it, left alone with the diff
 otherwise.
 

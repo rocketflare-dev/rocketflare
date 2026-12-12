@@ -441,12 +441,15 @@ export const CLASSES = Object.freeze([
 
 /**
  * The app's assembly (`src/kit.ts`) and its unit lists — which of its own domains exist
- * (docs/CONCEPTS.md §20). The app writes them and the kit never does: an upgrade never writes one,
- * and reports a kit change to one with its diff. The kit's own copies list its example domains,
- * which an existing app never receives.
+ * (docs/CONCEPTS.md §20), and its own prompt text (`src/app-prompts.ts`). The app writes them and
+ * the kit never does: an upgrade never overwrites one, and reports a kit change to one with its
+ * diff. A release that first ships one adds it to an app without it, and leaves an app's own
+ * (reported, never a collision). The kit's own copies list its example domains, which an existing
+ * app never receives.
  */
 export const APP_OWNED_PATHS = Object.freeze([
   'apps/web/src/kit.ts',
+  'apps/web/src/app-prompts.ts',
   'apps/web/src/app.ts',
   'apps/web/src/app-ui.ts',
   'apps/web/src/app-schema.ts',

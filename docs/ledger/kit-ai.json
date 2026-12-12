@@ -455,7 +455,7 @@
     "kit-ai/./models/types#toolUsesOf": { "kind": "function", "tier": "public", "hash": "3998970c6aa5", "refs": ["ContentBlock"] },
     "kit-ai/./prompts/internal/registry#CORE_PROMPT_REGISTRY": { "kind": "const", "tier": "kit-internal", "hash": "462b1fd0407b", "refs": [] },
     "kit-ai/./prompts/internal/registry#MergedPromptRegistry": { "kind": "type", "tier": "kit-internal", "hash": "f6e64cb1ed8b", "refs": ["CORE_PROMPT_REGISTRY","PromptDefinition","RegistryPromptKey"] },
-    "kit-ai/./prompts/internal/registry#PromptUnit": { "kind": "interface", "tier": "kit-internal", "hash": "f036c15ff428", "refs": ["CoreUnit","PromptDefinition"] },
+    "kit-ai/./prompts/internal/registry#PromptUnit": { "kind": "interface", "tier": "kit-internal", "hash": "7bbc3b6693f9", "refs": ["AppPrompts","CoreUnit","PromptDefinition"] },
     "kit-ai/./prompts/internal/registry#RegistryPromptKey": { "kind": "type", "tier": "kit-internal", "hash": "4428ff613e3d", "refs": ["CORE_PROMPT_REGISTRY","DeclaredBy","RegisteredUnits"] },
     "kit-ai/./prompts/internal/registry#ResolvedPrompt": { "kind": "type", "tier": "kit-internal", "hash": "d1cf02752a88", "refs": ["PromptWithResolved","RowVisibility"] },
     "kit-ai/./prompts/internal/registry#clearPromptOverride": { "kind": "function", "tier": "kit-internal", "hash": "d4b8da224401", "refs": ["AiInferenceDatabase","PromptUnit","PromptWithResolved","RegistryPromptKey"] },
@@ -463,6 +463,7 @@
     "kit-ai/./prompts/internal/registry#getPromptOverride": { "kind": "function", "tier": "kit-internal", "hash": "9342d743c13e", "refs": ["AiInferenceDatabase","PromptKey","PromptOverrideRow"] },
     "kit-ai/./prompts/internal/registry#isPromptKey": { "kind": "function", "tier": "kit-internal", "hash": "54fdfedf86b3", "refs": ["PromptUnit","RegistryPromptKey"] },
     "kit-ai/./prompts/internal/registry#listPrompts": { "kind": "function", "tier": "kit-internal", "hash": "b64f776479e5", "refs": ["AiInferenceDatabase","PromptUnit","ResolvedPrompt"] },
+    "kit-ai/./prompts/internal/registry#promptAppendix": { "kind": "function", "tier": "kit-internal", "hash": "d59420e516b6", "refs": ["PromptUnit"] },
     "kit-ai/./prompts/internal/registry#promptDefinition": { "kind": "function", "tier": "kit-internal", "hash": "e1daebe9a34b", "refs": ["PromptDefinition","PromptUnit","RegistryPromptKey"] },
     "kit-ai/./prompts/internal/registry#promptDomain": { "kind": "function", "tier": "kit-internal", "hash": "b3dd4c22f8fd", "refs": ["PromptUnit"] },
     "kit-ai/./prompts/internal/registry#promptKeys": { "kind": "function", "tier": "kit-internal", "hash": "441dc2ee47f6", "refs": ["PromptUnit","RegistryPromptKey"] },
@@ -668,6 +669,7 @@
     "kit-ai/./tool-loop/internal/surfaces#mcpUnavailableReason": { "kind": "function", "tier": "kit-internal", "hash": "12de8cd99fdd", "refs": ["Tool"] },
     "kit-ai/./tool-loop/internal/surfaces#offeredOn": { "kind": "function", "tier": "kit-internal", "hash": "32e5a32f8272", "refs": ["Tool","ToolSurface"] },
     "kit-ai/./tool-loop/internal/surfaces#toolSurfaces": { "kind": "function", "tier": "kit-internal", "hash": "7120cf3e56cd", "refs": ["Tool","ToolSurface"] },
-    "kit-ai/./unit#kitAiUnit": { "kind": "const", "tier": "public", "hash": "b1729b87d079", "refs": ["homeSpend"] }
+    "kit-ai/./unit#createKitAiUnit": { "kind": "function", "tier": "public", "hash": "beb6d0e2f299", "refs": ["AppPrompts","homeSpend"] },
+    "kit-ai/./unit#kitAiUnit": { "kind": "const", "tier": "public", "hash": "4f1951827a9f", "refs": ["AppPrompts","homeSpend"] }
   }
 }

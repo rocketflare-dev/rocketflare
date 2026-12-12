@@ -21,6 +21,7 @@ import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { describe, expect, it } from 'vitest'
 import {
   CORE_PROMPT_REGISTRY,
+  promptAppendix,
   promptRegistry,
   resolvePrompt,
 } from '../../src/prompts/internal/registry'
@@ -72,12 +73,15 @@ describe('/api/ai/prompts', () => {
       updatedByUserId: a.user.id,
     })
 
+    // The override, interpolated, then whatever the app appends to `chat` (`AppPrompts.appendix`):
+    // nothing in the kit, the app's own text in an app that hands the base unit one.
+    const appendix = promptAppendix(testHost.units, 'chat')
     expect(
       await resolvePrompt(db, testHost.units, a.tenant.id, 'chat', {
         userName: 'Ada',
         tenantName: 'Acme',
       })
-    ).toBe('Be terse, Ada of Acme. {{unknown}}')
+    ).toBe(`Be terse, Ada of Acme. {{unknown}}${appendix ? `\n\n${appendix}` : ''}`)
     // Another tenant still resolves the default, interpolated.
     const b = await actor()
     expect(

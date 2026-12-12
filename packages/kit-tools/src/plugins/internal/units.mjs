@@ -92,6 +92,8 @@ export const DOMAIN_ROOTS = Object.freeze([
 export const KIT_ROOT_NAMES = Object.freeze([
   // apps/web/src
   'api',
+  // `src/app-prompts.ts`, the app's own prompt text handed to kit-ai's unit
+  'app-prompts',
   'app-schema',
   'app-ui',
   'brand',

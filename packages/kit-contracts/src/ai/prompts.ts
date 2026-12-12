@@ -71,7 +71,28 @@ export const promptWithResolvedSchema = z.object({
   isOverridden: z.boolean(),
   /** `override.text ?? definition.defaultText` — variables NOT interpolated (this is the editor view). */
   effectiveText: z.string(),
+  /**
+   * What the app appends after `effectiveText` whenever the prompt runs (its `AppPrompts.appendix`),
+   * shown read-only: no override replaces it. Null when the app appends nothing. Optional so an
+   * older server still parses.
+   */
+  appendedText: z.string().nullable().optional(),
 })
+
+/**
+ * The app's own prompt text, handed to kit-ai's unit (`createKitAiUnit(appPrompts)`) from an
+ * app-owned file, as the role matrix is handed to kit-core's. Resolve order: a tenant's override,
+ * else `defaults[key]`, else the kit's default; then `appendix[key]`, else `appendix['*']`.
+ */
+export interface AppPrompts {
+  /**
+   * The app's default text for a KIT prompt (`chat`, …). The prompt stays the kit's (`core`) and
+   * Settings → Prompts shows this as its default; a unit's own prompt is its unit's to write.
+   */
+  readonly defaults?: Readonly<Record<string, string>>
+  /** Text appended to a prompt whenever it runs, by key, or `'*'` for every prompt not named. */
+  readonly appendix?: Readonly<Record<string, string>>
+}
 export type PromptWithResolved = z.infer<typeof promptWithResolvedSchema>
 
 export const promptListResponseSchema = z.object({ items: z.array(promptWithResolvedSchema) })
