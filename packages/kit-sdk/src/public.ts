@@ -8,7 +8,10 @@
  * logger, config, security headers, the JSON body limit, CORS, cookie-only CSRF, the per-request
  * database, the tracer). The prefix is structural rather than conventional because it is what
  * keeps the unauthenticated surface ENUMERABLE: `tests/config/plugins.test.ts` refuses a public
- * mount anywhere else, and refuses an authed mount under `/api/hooks`.
+ * mount anywhere else, and refuses an authed mount under `/api/hooks`. The one exception is
+ * declared: a public OUTSIDE mount (`ServerPlugin.outsideMounts`, `access: 'public'`, with a
+ * reason) at an exact path a vendor fixes, which the host guards and stamps exactly as it does a
+ * public mount, so its handler gets this same context and `requireOn` reads the same switch.
  *
  * **There is no tenant here, and that is the point of the type.** A request to a public mount has
  * not proved who it is; the handler proves it — a `verifyState` token it minted, a `clientState`

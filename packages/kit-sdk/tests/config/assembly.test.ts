@@ -8,7 +8,7 @@
 
 import type { SharedPlugin } from '@rocketflare/kit-contracts/plugins/types'
 import type { AppEnv } from '@rocketflare/kit-core/http/types'
-import { Hono } from 'hono'
+import { Hono, type MiddlewareHandler } from 'hono'
 import { type ComponentType, lazy } from 'react'
 import { describe, expect, expectTypeOf, it } from 'vitest'
 import { withRoutes } from '../../src/assembly'
@@ -103,6 +103,48 @@ describe('withRoutes', () => {
     ).toThrow(/mounted by the engine and by the scaffold/)
   })
 
+  it('attaches a declared outside mount after the engine’s own, and alone is enough', () => {
+    const hook = router()
+    const engine: ServerPlugin<typeof shared> = {
+      shared,
+      outsideMounts: [
+        { path: '/api/vendor-a', router: router(), access: 'public', reason: 'fixed by vendor A' },
+      ],
+    }
+    const unit = withRoutes(engine, {
+      outsideMounts: [
+        {
+          path: '/api/vendor/webhook',
+          router: hook,
+          access: 'public',
+          reason: "the vendor's console fixes this URL",
+          rateLimit: false,
+        },
+      ],
+    })
+    expect(unit.outsideMounts?.map(m => m.path)).toEqual(['/api/vendor-a', '/api/vendor/webhook'])
+    expect(unit.outsideMounts?.[1]?.router).toBe(hook)
+  })
+
+  it('refuses an outside path the engine and the scaffold both declare', () => {
+    const declared = {
+      path: '/api/vendor/webhook',
+      router: router(),
+      access: 'public',
+      reason: 'fixed by the vendor',
+    } as const
+    expect(() =>
+      withRoutes({ shared, outsideMounts: [declared] }, { outsideMounts: [declared] })
+    ).toThrow(/'\/api\/vendor\/webhook' is mounted by the engine and by the scaffold/)
+  })
+
+  it('points an undeclared mount outside the namespace at outsideMounts', () => {
+    const wide = { shared: { id: 'orders' as string, label: 'Orders' } }
+    expect(() => withRoutes(wide, { mounts: [['/api/vendor', router()]] })).toThrow(
+      /declare it in outsideMounts with a reason/
+    )
+  })
+
   it('types the result as the unit the server barrel lists', () => {
     const unit = withRoutes({ shared } satisfies ServerPlugin<typeof shared>, {
       mounts: [['/api/orders/v2', router()]],
@@ -121,6 +163,18 @@ describe('withRoutes', () => {
     expect(() => withRoutes(engine, { publicMounts: [['/api/orders', router()]] })).toThrow()
     // @ts-expect-error — `mount` is not a slot
     expect(() => withRoutes(engine, { mount: [['/api/orders', router()]] })).not.toThrow()
+    const hook = router()
+    const gate: MiddlewareHandler = (_c, next) => next()
+    // @ts-expect-error — an outside mount gives a reason
+    withRoutes(engine, { outsideMounts: [{ path: '/api/vendor', router: hook, access: 'public' }] })
+    withRoutes(engine, {
+      // @ts-expect-error — an outside mount is below /api
+      outsideMounts: [{ path: '/vendor', router: hook, access: 'public', reason: 'r' }],
+    })
+    withRoutes(engine, {
+      // @ts-expect-error — a public outside mount takes the host's guards, never a feature gate
+      outsideMounts: [{ path: '/api/v', router: hook, access: 'public', reason: 'r', gate }],
+    })
   })
 })
 

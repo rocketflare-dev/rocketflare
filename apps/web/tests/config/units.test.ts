@@ -49,13 +49,17 @@ describe('the boundary check, from source', () => {
     ).toEqual([])
   })
 
-  it('reports direct use of another unit’s tables and kit-internal imports, without failing', () => {
+  it('reports direct use of another unit’s tables, kit-internal imports and outside mounts, without failing', () => {
     for (const w of findings.filter(f => f.severity === 'warn')) {
       warn(`[units] ${w.file}${w.line ? `:${w.line}` : ''} — ${w.problem}\n  ${w.fix}`)
     }
     expect(
       findings.every(
-        f => f.severity === 'fail' || f.kind === 'table-use' || f.kind === 'kit-internal-import'
+        f =>
+          f.severity === 'fail' ||
+          f.kind === 'table-use' ||
+          f.kind === 'kit-internal-import' ||
+          f.kind === 'outside-mount'
       )
     ).toBe(true)
   })
@@ -220,7 +224,9 @@ describe('every unit’s namespaces, plugins and domains together', () => {
     expect(issues).toEqual([])
   })
 
-  it('mounts a domain’s routes under /api/<id> only', () => {
+  // A path outside /api/<id> is refused unless declared as an outside mount (`outsideMounts`, with
+  // a reason), which the app checks when it is built and the check above lists as a warning.
+  it('mounts a domain’s routes under /api/<id> only, unless declared outside', () => {
     const issues: string[] = []
     for (const u of serverUnits.filter(x => x.kind === 'domain')) {
       for (const [prefix] of u.mounts ?? []) {
@@ -261,7 +267,12 @@ describe('every unit’s namespaces, plugins and domains together', () => {
       )
     ).toEqual([])
     expect(
-      shared(serverUnits.flatMap(u => (u.mounts ?? []).map(([p]) => [u.id, p] as [string, string])))
+      shared(
+        serverUnits.flatMap(u => [
+          ...(u.mounts ?? []).map(([p]) => [u.id, p] as [string, string]),
+          ...(u.outsideMounts ?? []).map(m => [u.id, m.path] as [string, string]),
+        ])
+      )
     ).toEqual([])
     expect(
       shared(

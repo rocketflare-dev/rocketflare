@@ -32,14 +32,23 @@ Paths below are under `apps/web/src/`; the reference plugin's engine is
 - **A prefix outside `/api`** goes in `apiPrefixes` (else the SPA catch-all answers `index.html`)
   and needs `[assets] run_worker_first` in BOTH tomls (provision writes it); in development the
   Worker runs inside Vite, so the same entry routes it there with nothing to proxy.
-- **Unauthenticated routes live under `/api/hooks/<id>` and nowhere else** (`publicMounts`; no
-  session, no gate). The handler (`const ctx: PublicCtx = publicCtx(c)`, no tenant) PROVES the
+- **Unauthenticated routes live under `/api/hooks/<id>`** (`publicMounts`; no
+  session, no gate), unless another party fixes the path — see "outside mounts" below. The handler (`const ctx: PublicCtx = publicCtx(c)`, no tenant) PROVES the
   caller — `verifyState` over a token it minted with `signState`, a stored per-subscription secret,
   the provider's signature; every failure the same 401 — then uses only the tenant that proof
   carried, re-checks its flag with `ctx.features(tenantId)` (no `requireFeature` without auth) and
   answers by `ctx.enqueue`. A callback completing a flow an admin started re-checks them with
   `memberCan(ctx, { tenantId, userId }, action, subject)` — membership, role, block and tenant
   status as of now — right after `verifyState`, because a signed state outlives a demotion. Rate-limit / body-cap overrides: `/rf-plugin` reference.
+- **A path another party fixes is an outside mount, declared** — a vendor's webhook URL set in
+  its console (`POST /api/<vendor>/webhook`), a path an older client calls: `outsideMounts: [{
+  path, router, access: 'public' | 'authed', reason }]` (in `withRoutes` or the engine; a domain
+  in `defineDomain`), never a hand-mounted router in `api/index.ts` and never a mount tuple outside
+  `/api/<id>`. An exact path below `/api`; `access: 'public'` gets the public-mount guard
+  (`rateLimit`, `bodyLimitBytes`) and `publicCtx`, and its handler proves the caller as above;
+  `access: 'authed'` gets auth, the unit's door and kill switch, and its `gate`. The app refuses
+  one on a kit route, another unit's prefix or another outside path when it is built;
+  `plugin check` lists each as a warning with its reason. `docs/CONCEPTS.md` §16, "Outside mounts".
 - **`publicSites` answers whole hosts** for anonymous readers: its router takes everything on a
   host from `hosts(config)`, so the app's `/api/*` and `/auth/*` do not exist there. Return `null`
   from `hosts` on bad config (dormant, plain 503). `cache.generation` and `csp` run on cache hits,

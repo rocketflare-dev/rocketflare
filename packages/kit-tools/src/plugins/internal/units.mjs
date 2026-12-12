@@ -35,7 +35,9 @@
  * - inside a plugin that declares a scaffold assembly (`scaffold.assembly` in its manifest): an
  *   engine file importing a scaffold file of the same plugin — a `fail`. The assembly files are
  *   the one place allowed to import both halves; the scaffold's other files reach the engine
- *   through its entries (`pnpm plugin check`'s sort warnings say so).
+ *   through its entries (`pnpm plugin check`'s sort warnings say so);
+ * - each outside mount a unit declares (`outsideMounts`, an exact path below `/api` outside its own
+ *   prefix, with a reason): a `warn` naming the unit, the path and the reason, never a `fail`.
  *
  * Job, event, route and query-key namespaces need the evaluated modules, so they are checked by
  * the config test, which has them; everything here works on files alone.
@@ -46,7 +48,7 @@ import { createRequire } from 'node:module'
 import path from 'node:path'
 import { formatJson } from '../../repository/json-format.mjs'
 import { listPackages, sourceRoots } from '../../repository/source-roots.mjs'
-import { assemblyFiles, classify, hasAssembly, isTestFile } from '../plugin-sort.mjs'
+import { assemblyFiles, classify, hasAssembly, isTestFile, mountClaims } from '../plugin-sort.mjs'
 import {
   isDeclaredEntry,
   moduleImports,
@@ -1634,6 +1636,46 @@ export function sectionFindings(repoRoot, units) {
   return out
 }
 
+// ---------------------------------------------------------------- outside mounts
+
+/**
+ * Each OUTSIDE mount a unit declares (`outsideMounts`: an exact path below `/api` outside its own
+ * prefix, with a reason) as a `warn` naming the unit, the path, its access and the reason, so the
+ * exceptions to the namespace stay visible in every check. Never a `fail`: the app refuses a bad
+ * or colliding path when it is built (`@rocketflare/kit-core/http/outside-mounts`). Read from the
+ * unit's non-test sources; a plugin package's pristine `scaffold/` copy is not what runs.
+ */
+export function outsideMountFindings(repoRoot, units) {
+  const out = []
+  for (const unit of units) {
+    const sources = unit.files
+      .filter(
+        f =>
+          /\.[cm]?[jt]sx?$/.test(f) &&
+          !isTestFile(f) &&
+          !f.startsWith(`packages/plugin-${unit.id}/scaffold/`)
+      )
+      .map(f => ({ file: f, text: read(repoRoot, f) }))
+    for (const m of mountClaims(sources)) {
+      if (m.key !== 'outsideMounts') continue
+      out.push(
+        finding('warn', unit.id, 'outside-mount', {
+          file: m.file,
+          line: m.line,
+          problem:
+            typeof m.prefix === 'string'
+              ? `mounts the ${m.access ?? '(unread access)'} route ${m.prefix} outside /api/${unit.id}: ${m.reason ?? '(no reason this check can read)'}`
+              : 'declares an outside mount whose path this check cannot read (write it as a literal or a constant)',
+          fix:
+            "an outside mount is the declared exception to /api/<id>: keep its reason current, and move it under the unit's prefix once whoever fixed the path allows it. " +
+            "The app refuses one on a kit route, another unit's prefix or another outside path when it is built",
+        })
+      )
+    }
+  }
+  return out
+}
+
 /** Everything: ids, edges, tables, imports. Sorted so two runs print the same list. */
 export function unitFindings(repoRoot, { manifest = null, units = null } = {}) {
   const all = units ?? readUnits(repoRoot, { manifest })
@@ -1644,6 +1686,7 @@ export function unitFindings(repoRoot, { manifest = null, units = null } = {}) {
     ...kitInternalFindings(repoRoot, all),
     ...publicDoorFindings(repoRoot, all),
     ...sectionFindings(repoRoot, all),
+    ...outsideMountFindings(repoRoot, all),
   ]
   return out.sort(
     (a, b) =>

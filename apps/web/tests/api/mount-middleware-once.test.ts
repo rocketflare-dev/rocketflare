@@ -22,8 +22,11 @@ describe('the app’s middleware, per request', () => {
       if (base && !base.includes(':')) bases.add(base)
     }
     // The scan sees every mount: `/api` (the body limit) and each prefix a composed unit mounts,
-    // however few an app keeps.
-    const mounted = kit.units.flatMap(u => (u.mounts ?? []).map(([prefix]) => prefix))
+    // its outside mounts included, however few an app keeps.
+    const mounted = kit.units.flatMap(u => [
+      ...(u.mounts ?? []).map(([prefix]) => prefix),
+      ...(u.outsideMounts ?? []).map(m => m.path),
+    ])
     expect([...bases]).toEqual(expect.arrayContaining(['/api', ...mounted]))
     const twice: string[] = []
     for (const base of bases) {

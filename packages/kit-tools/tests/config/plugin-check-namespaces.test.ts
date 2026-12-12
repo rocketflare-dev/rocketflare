@@ -131,4 +131,82 @@ describe('reading the mounts a plugin declares', () => {
       ['publicMounts', null, 11],
     ])
   })
+
+  it('reads a declared outside mount with its access and reason', () => {
+    const declared = [
+      {
+        file: 'apps/web/src/plugins/payments/server.ts',
+        text: [
+          "const HOOK = '/api/vendor/webhook'",
+          'export const s = withRoutes(engine, {',
+          '  outsideMounts: [',
+          '    {',
+          '      path: HOOK,',
+          '      router: hook,',
+          "      access: 'public',",
+          '      reason: "the vendor\'s console fixes this URL",',
+          '    },',
+          "    { path: '/api/vendor-console', router: r, access: 'authed', reason: 'an older client' },",
+          '    outsideHook,',
+          '  ],',
+          '})',
+        ].join('\n'),
+      },
+    ]
+    expect(mountClaims(declared)).toEqual([
+      {
+        key: 'outsideMounts',
+        prefix: '/api/vendor/webhook',
+        access: 'public',
+        reason: "the vendor's console fixes this URL",
+        file: 'apps/web/src/plugins/payments/server.ts',
+        line: 4,
+      },
+      {
+        key: 'outsideMounts',
+        prefix: '/api/vendor-console',
+        access: 'authed',
+        reason: 'an older client',
+        file: 'apps/web/src/plugins/payments/server.ts',
+        line: 10,
+      },
+      {
+        key: 'outsideMounts',
+        prefix: null,
+        access: null,
+        reason: null,
+        file: 'apps/web/src/plugins/payments/server.ts',
+        line: 11,
+      },
+    ])
+  })
+})
+
+describe('plugin check — a declared outside mount', () => {
+  const outside = (path: string) => ({ ...mount(path), key: 'outsideMounts' as const })
+
+  it('is not held to the namespace, which an undeclared mount there still is', () => {
+    expect(kinds([{ id: 'payments', mounts: [outside('/api/vendor/webhook')] }])).toEqual([])
+    expect(kinds([{ id: 'payments', mounts: [mount('/api/vendor/webhook')] }])).toEqual([
+      'payments route-namespace /api/vendor/webhook',
+    ])
+  })
+
+  it("fails one overlapping another plugin's route or outside path", () => {
+    expect(
+      kinds([
+        { id: 'payments', mounts: [outside('/api/vendor')] },
+        { id: 'billing', mounts: [outside('/api/vendor/webhook')] },
+      ])
+    ).toEqual([
+      'payments route-collision /api/vendor',
+      'billing route-collision /api/vendor/webhook',
+    ])
+    expect(
+      kinds([
+        { id: 'payments', mounts: [outside('/api/orders/stripe')] },
+        { id: 'orders', mounts: [mount('/api/orders')] },
+      ])
+    ).toEqual(['payments route-collision /api/orders/stripe', 'orders route-collision /api/orders'])
+  })
 })

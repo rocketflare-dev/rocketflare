@@ -27,7 +27,9 @@
  * `/api/hooks/<id>` or below it, `<id>` being the plugin's own (from its `shared.id`, written
  * `as const`); a misspelt slot is an excess property. The same rules are checked again when the
  * unit is read, for JavaScript callers and for an id typed only as `string`, along with a prefix
- * or page path the engine and the scaffold both claim.
+ * or page path the engine and the scaffold both claim. A path another party fixes (a vendor's
+ * webhook URL) is not forced into either: it is an `outsideMounts` entry, an exact path below
+ * `/api` with a `reason`, which the app checks when it is built.
  *
  * **Lazy on purpose.** A slot the engine or the scaffold declares with a getter stays a getter
  * here, read once on first use: a router built on first use (because kit-sdk can still be
@@ -49,6 +51,7 @@ import type {
   PluginRoute,
   ServerPlugin,
   UiPlugin,
+  UnitOutsideMount,
 } from './plugin-types'
 
 /** `/api/<id>` and every path below it. */
@@ -80,6 +83,12 @@ export interface PluginRoutes<S extends SharedPlugin = SharedPlugin> {
     MountedRouter,
     PluginPublicMountOptions?,
   ])[]
+  /**
+   * At an exact path below `/api` outside the two above, each with a `reason` (a vendor's fixed
+   * webhook URL): `ServerPlugin.outsideMounts`, after the engine's own. Checked when the app is
+   * built, and listed by `pnpm plugin check` as a warning.
+   */
+  readonly outsideMounts?: readonly UnitOutsideMount[]
   /** Added to the engine's `extensions`, key by key, after the engine's own entries. */
   readonly extensions?: Readonly<Record<string, readonly unknown[]>>
 }
@@ -89,6 +98,7 @@ type RoutesArg<S extends SharedPlugin> = PluginRoutes<S> &
   (
     | { readonly mounts: NonEmpty<NonNullable<PluginRoutes<S>['mounts']>[number]> }
     | { readonly publicMounts: NonEmpty<NonNullable<PluginRoutes<S>['publicMounts']>[number]> }
+    | { readonly outsideMounts: NonEmpty<UnitOutsideMount> }
   )
 
 /**
@@ -133,6 +143,7 @@ export function withRoutes<E extends AnyServerPlugin>(
       mountsJoined(id, 'publicMounts', own, added, prefix =>
         underPrefix(prefix, `/api/hooks/${id}`)
       ),
+    outsideMounts: (own, added) => outsideJoined(id, own, added),
     extensions: (own, added) => extensionsJoined(own, added),
   }) as Assembled<E, ServerPlugin<E['shared']>, RouteSlot>
 }
@@ -237,7 +248,7 @@ function mountsJoined(
   for (const [prefix] of theirs) {
     if (!inNamespace(prefix)) {
       throw new Error(
-        `withRoutes(${id}): ${slot} '${String(prefix)}' is outside ${root}; a plugin's ${slot === 'mounts' ? 'routes' : 'public routes'} live at ${root} or below it`
+        `withRoutes(${id}): ${slot} '${String(prefix)}' is outside ${root}; a plugin's ${slot === 'mounts' ? 'routes' : 'public routes'} live at ${root} or below it (a path fixed elsewhere, a vendor's webhook URL: declare it in outsideMounts with a reason)`
       )
     }
   }
@@ -251,6 +262,23 @@ function mountsJoined(
     prefixes.add(prefix)
   }
   if (own === undefined && added === undefined) return undefined
+  return [...mine, ...theirs]
+}
+
+/** The engine's outside mounts, then the scaffold's; a path both declare is refused. */
+function outsideJoined(id: string, own: unknown, added: unknown): unknown {
+  if (own === undefined) return added
+  if (added === undefined) return own
+  const mine = own as readonly UnitOutsideMount[]
+  const theirs = added as readonly UnitOutsideMount[]
+  const paths = new Set(mine.map(m => m.path.toLowerCase()))
+  for (const m of theirs) {
+    if (paths.has(m.path.toLowerCase())) {
+      throw new Error(
+        `withRoutes(${id}): '${m.path}' is mounted by the engine and by the scaffold; one router per path`
+      )
+    }
+  }
   return [...mine, ...theirs]
 }
 

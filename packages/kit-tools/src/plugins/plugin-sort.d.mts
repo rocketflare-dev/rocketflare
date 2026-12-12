@@ -40,10 +40,15 @@ export function mountTable(
     sortClass: Map<string, 'engine' | 'scaffold'>
   }
 ): { prefix: string; sort: 'engine' | 'scaffold'; router: string | null }[]
-/** Every route prefix a plugin's code mounts; `prefix` null where the path could not be read. */
+/**
+ * Every route prefix a plugin's code mounts; `prefix` null where the path could not be read. A
+ * declared outside mount (`key` `outsideMounts`) carries its `access` and `reason` too.
+ */
 export function mountClaims(sources: { file: string; text: string }[]): {
-  key: 'mounts' | 'publicMounts'
+  key: 'mounts' | 'publicMounts' | 'outsideMounts'
   prefix: string | null
+  access?: string | null
+  reason?: string | null
   file: string
   line: number
 }[]

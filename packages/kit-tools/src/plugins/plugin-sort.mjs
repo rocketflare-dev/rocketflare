@@ -949,6 +949,10 @@ function loaderSource(node) {
  * plugin's own package entries included). `prefix` is null for a tuple whose path does not
  * resolve, and for a list that is not written inline (`{ mounts }`): the caller says it could not
  * read it rather than passing it. `sources`: `[{ file, text }]`, repo-relative.
+ *
+ * A declared OUTSIDE mount (`outsideMounts: [{ path, router, access, reason }]`, an exact path
+ * below `/api` outside the unit's prefix) is one entry too, `key` `outsideMounts`, with its
+ * `access` and `reason` read the same way (null where they do not resolve).
  */
 export function mountClaims(sources) {
   // The list a `mounts` property holds: its value, or what a getter returns (`get mounts() {
@@ -975,7 +979,7 @@ export function mountClaims(sources) {
   const out = []
   for (const s of sources) {
     if (!CODE.test(s.file) || isTestFile(s.file) || /\.d\.ts$/.test(s.file)) continue
-    if (!/\b(publicMounts|mounts)\b/.test(s.text)) continue
+    if (!/\b(publicMounts|mounts|outsideMounts)\b/.test(s.text)) continue
     let program
     try {
       program = parseProgram(s.text, s.file)
@@ -1012,6 +1016,42 @@ export function mountClaims(sources) {
           }
         } else {
           out.push({ key, prefix: null, file: s.file, line: lineOf(node.start) })
+        }
+      }
+      if (key === 'outsideMounts') {
+        const unread = at => ({
+          key,
+          prefix: null,
+          access: null,
+          reason: null,
+          file: s.file,
+          line: lineOf(at.start),
+        })
+        const list = mountList(node)
+        if (list?.type === 'ArrayExpression') {
+          for (const el of list.elements) {
+            if (el?.type !== 'ObjectExpression') {
+              out.push(unread(el ?? node))
+              continue
+            }
+            const field = name => {
+              const p = el.properties.find(
+                x => x.type === 'Property' && (x.key?.name ?? x.key?.value) === name
+              )
+              return p ? constant(p.value, s.file) : null
+            }
+            const prefix = field('path')
+            out.push({
+              key,
+              prefix: prefix === null ? null : prefix.replace(/\/$/, '') || '/',
+              access: field('access'),
+              reason: field('reason'),
+              file: s.file,
+              line: lineOf(el.start),
+            })
+          }
+        } else {
+          out.push(unread(node))
         }
       }
       for (const k of Object.keys(node)) {

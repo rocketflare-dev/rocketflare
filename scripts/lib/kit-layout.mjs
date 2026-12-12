@@ -434,6 +434,8 @@ export const LAYOUT = Object.freeze({
     added: {
       'http/lazy-router.ts':
         'a mount whose router is a loader, loaded on its first request and dispatched in the same context, public: the app mounts with it (worker-startup plan §2.4)',
+      'http/outside-mounts.ts':
+        "a unit's outside mounts (an exact path below /api outside its own prefix, with a reason), public: the app's `api/index.ts` checks them and splits them into its public and authed mount tables",
       'http/load-once.ts':
         'one load per isolate for a slot given as a loader, retried after a failure, private: the lazy router, public sites and lazy handlers share it',
       'units/lazy-handler.ts':

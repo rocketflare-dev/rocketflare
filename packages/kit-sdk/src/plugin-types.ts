@@ -39,6 +39,7 @@ import type {
   PluginPublicMount,
   PublicSitesDeclaration,
 } from '@rocketflare/kit-core/http/middleware/internal/public-types'
+import type { UnitOutsideMount } from '@rocketflare/kit-core/http/outside-mounts'
 import type { PluginLoginMethodDeclaration } from '@rocketflare/kit-core/identity/sign-in/internal/plugin-login-methods'
 import type { SsoPolicy } from '@rocketflare/kit-core/identity/sign-in/sso-policy'
 import type { JobHandler } from '@rocketflare/kit-core/jobs/internal/consumer'
@@ -79,6 +80,13 @@ export type {
   PublicSiteFormPath,
   PublicSitesDeclaration,
 } from '@rocketflare/kit-core/http/middleware/internal/public-types'
+// An outside mount (`ServerPlugin.outsideMounts`) is kit-core's too: the host splits it into its
+// two mount tables (`@rocketflare/kit-core/http/outside-mounts`).
+export type {
+  AuthedOutsideMount,
+  PublicOutsideMount,
+  UnitOutsideMount,
+} from '@rocketflare/kit-core/http/outside-mounts'
 // The UI slot types are kit-ui's, declared where the code that renders them reads them (the header
 // item, Home card and link and settings tab in `plugin-slots.ts`, the nav group in the nav model),
 // so rendering them names no plugin type.
@@ -160,6 +168,16 @@ export interface ServerPlugin<S extends SharedPlugin = SharedPlugin> {
    * surface stays enumerable. Already under `/api`, so no `apiPrefixes` or toml edit is needed.
    */
   publicMounts?: readonly PluginPublicMount[]
+  /**
+   * Routes at an exact path below `/api` OUTSIDE the unit's own `/api/<id>` and `/api/hooks/<id>`,
+   * each declared with a `reason`: a third-party webhook whose URL the vendor's console fixes, a
+   * path an older client still calls. `access: 'public'` is mounted with the public mounts (the
+   * host's rate limit and body cap, `publicCtx`); `access: 'authed'` with the authed ones (auth,
+   * the unit's door and kill switch, its optional `gate`). The app refuses one overlapping a kit
+   * route, another unit's prefix or another outside path when it is built, and `pnpm plugin check`
+   * lists each as a warning (`@rocketflare/kit-core/http/outside-mounts`).
+   */
+  outsideMounts?: readonly UnitOutsideMount[]
   /**
    * Whole websites on hostnames of their own: on a claimed host this router answers every path and
    * core is unreachable. Host claims are checked by `tests/config/plugins.test.ts`

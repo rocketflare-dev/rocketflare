@@ -67,6 +67,7 @@
     "./http/middleware/security-headers": "./src/http/middleware/security-headers.ts",
     "./http/middleware/tracing": "./src/http/middleware/tracing.ts",
     "./http/middleware/units": "./src/http/middleware/units.ts",
+    "./http/outside-mounts": "./src/http/outside-mounts.ts",
     "./http/pagination": "./src/http/pagination.ts",
     "./http/route-helpers": "./src/http/route-helpers.ts",
     "./http/router": "./src/http/router.ts",

@@ -53,6 +53,11 @@ import { responseHeaders } from '@rocketflare/kit-core/http/middleware/response-
 import { securityHeaders } from '@rocketflare/kit-core/http/middleware/security-headers'
 import { tracerMiddleware } from '@rocketflare/kit-core/http/middleware/tracing'
 import { unitsMiddleware, unitsOf } from '@rocketflare/kit-core/http/middleware/units'
+import {
+  assertOutsideMounts,
+  kitApiPrefixes,
+  outsideMountTables,
+} from '@rocketflare/kit-core/http/outside-mounts'
 import { createRouter } from '@rocketflare/kit-core/http/router'
 import type { AppEnv } from '@rocketflare/kit-core/http/types'
 import { identityEventsRouter } from '@rocketflare/kit-core/identity/idp/identity-events-router'
@@ -116,8 +121,13 @@ const APP_RESPONSE_HEADERS: Readonly<Record<string, string>> = {}
 export function createApp(units: readonly AppUnit[]): Hono<AppEnv> {
   const app = createRouter()
 
+  // A unit's outside mounts (an exact path below /api, with a reason): a public one joins the
+  // public mounts, an authed one the authed table. One on a kit route (read from the app built over
+  // the kit's units alone), another unit's prefix or another outside path stops the app here.
+  const outside = outsideMountTables(units)
+  assertOutsideMounts(units, () => kitApiPrefixes(createApp(units.filter(u => u.kind === 'kit'))))
   /** Every installed plugin's unauthenticated mounts — read twice below (body cap, then routes). */
-  const publicMounts = units.flatMap(p => p.publicMounts ?? [])
+  const publicMounts = [...units.flatMap(p => p.publicMounts ?? []), ...outside.public]
 
   // The MCP server and its authorization server own `/mcp`, `/oauth` and the OAuth `.well-known`
   // documents; a plugin claiming any of them would shadow or impersonate them. Refused at load.
@@ -288,6 +298,7 @@ export function createApp(units: readonly AppUnit[]): Hono<AppEnv> {
     ...units.flatMap(p =>
       (p.mounts ?? []).map(([prefix, router, gate]) => [prefix, router, gate, p.id] as const)
     ),
+    ...outside.authed,
   ]
   // `${prefix}/*` also matches the prefix itself (Hono), so each middleware is registered once: on
   // both, it ran twice for a request to the mount's own path (`tests/api/mount-middleware-once`).

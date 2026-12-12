@@ -444,6 +444,14 @@ body cap. `options` changes either: `{ rateLimit: { max, windowSeconds } | false
 every content type (JSON, form-encoded SAML POST, `application/scim+json`). The same test refuses a
 public mount outside the plugin's own `/api/hooks/<id>` and any authed mount under `/api/hooks`.
 
+**A webhook whose URL the vendor fixes** (`POST /api/<vendor>/webhook`, set in its console) is an
+outside mount, not a public mount: `outsideMounts: [{ path: '/api/<vendor>/webhook', router,
+access: 'public', reason: "the vendor's console fixes this URL", rateLimit?, bodyLimitBytes? }]`
+in `withRoutes`. Same guard, same `publicCtx`; the handler verifies the HMAC before anything else.
+An authed one (`access: 'authed'`, optional `gate`) gets auth and the unit's door. The app refuses
+one on a kit route, another unit's prefix or another outside path at load; `plugin check` warns
+each, naming the reason (`docs/CONCEPTS.md` §16, "Outside mounts").
+
 ## Identity and SSO
 
 The contract is in `apps/web/src/plugins/KIT.md` (never write a session; prove the tenant first;

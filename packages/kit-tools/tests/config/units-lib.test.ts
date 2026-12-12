@@ -724,3 +724,33 @@ describe('kit-internal imports', () => {
     expect(internalWarns(unitFindings(repo(files)))).toEqual([])
   })
 })
+
+describe('outside mounts', () => {
+  const outsideWarns = (f: UnitFinding[]) =>
+    f.filter(x => x.kind === 'outside-mount').map(x => `${x.severity} ${x.unit} ${x.problem}`)
+
+  it('lists each one a domain or a plugin declares as a warning naming the path and the reason', () => {
+    const files = twoDomains("import { onLeave } from '@/hr/public'")
+    files['apps/web/src/hr/index.ts'] = domain(
+      'hr',
+      ",\n  outsideMounts: [{ path: '/api/payroll-vendor/webhook', router: r, access: 'public', reason: 'fixed in the payroll vendor console' }]"
+    )
+    files['apps/web/src/plugins/orders/server.ts'] = [
+      'export const ordersServer = withRoutes(engine, {',
+      "  outsideMounts: [{ path: '/api/legacy-orders', router: r, access: 'authed', reason: 'the old mobile app calls it' }],",
+      '})',
+    ].join('\n')
+    // The package's pristine scaffold copy is not what runs: never listed twice.
+    files['packages/plugin-orders/scaffold/apps/web/src/plugins/orders/server.ts'] =
+      files['apps/web/src/plugins/orders/server.ts']
+    // A test declaring one is a fixture.
+    files['apps/web/src/hr/tests/x.test.ts'] =
+      "x({ outsideMounts: [{ path: '/api/nope', router: r, access: 'public', reason: 'r' }] })"
+    const found = unitFindings(repo(files))
+    expect(fails(found)).toEqual([])
+    expect(outsideWarns(found)).toEqual([
+      'warn hr mounts the public route /api/payroll-vendor/webhook outside /api/hr: fixed in the payroll vendor console',
+      'warn orders mounts the authed route /api/legacy-orders outside /api/orders: the old mobile app calls it',
+    ])
+  })
+})

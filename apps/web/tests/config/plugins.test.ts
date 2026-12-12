@@ -25,6 +25,11 @@ import path from 'node:path'
 import type { Database } from '@rocketflare/kit-core/db/client'
 import { MAX_PUBLIC_MOUNT_BODY_BYTES } from '@rocketflare/kit-core/http/middleware/body-limit'
 import {
+  type OutsideMountUnit,
+  outsideMountProblems,
+} from '@rocketflare/kit-core/http/outside-mounts'
+import { createRouter } from '@rocketflare/kit-core/http/router'
+import {
   evaluateSsoPolicy,
   evaluateSsoPolicyForAll,
   ssoAllows,
@@ -127,6 +132,27 @@ describe('public mounts', () => {
     // Another plugin's slot, and a prefix that merely starts with the id, are both refused.
     expect(publicMountIssues('orders', ['/api/hooks/billing'], [])).toHaveLength(1)
     expect(publicMountIssues('orders', ['/api/hooks/orders-x'], [])).toHaveLength(1)
+  })
+
+  it('stop being refused outside /api/hooks/<id> only when declared as an outside mount', () => {
+    // Undeclared: a public route outside /api/hooks/<id> is still refused, whatever it is for.
+    expect(publicMountIssues('orders', ['/api/vendor/webhook'], [])).toHaveLength(1)
+    // Declared, with a reason: the same path is an outside mount, which the app checks when it is
+    // built (`@rocketflare/kit-core/http/outside-mounts`) and `plugin check` lists as a warning.
+    const declared = {
+      id: 'orders',
+      outsideMounts: [
+        {
+          path: '/api/vendor/webhook',
+          router: createRouter(),
+          access: 'public',
+          reason: "the vendor's console fixes this URL",
+        },
+      ],
+    } as const satisfies OutsideMountUnit
+    expect(publicMountIssues('orders', [], [])).toEqual([])
+    expect(outsideMountProblems([declared], [])).toEqual([])
+    expect(outsideMountProblems([declared, { id: 'vendor' }], [])).toHaveLength(1)
   })
 
   it('never share /api/hooks with an authed mount', () => {
@@ -805,9 +831,17 @@ describe('installed plugins', () => {
         ...(p.apiPrefixes ?? []),
         ...(p.mounts ?? []).map(m => m[0]),
         ...(p.publicMounts ?? []).map(m => m[0]),
+        ...(p.outsideMounts ?? []).map(m => m.path),
       ]),
     ])
     expect(new Set(claimed).size, claimed.join(', ')).toBe(claimed.length)
+  })
+
+  it('declares each outside mount with a reason, clear of every other unit', () => {
+    // The kit's own routes are checked when the app is built (`createApp`), which every API test
+    // does; here, the plugins against one another.
+    const units = serverPlugins.map(p => ({ ...p, id: p.shared.id }))
+    expect(outsideMountProblems(units, [])).toEqual([])
   })
 
   it('mounts its public routes only under /api/hooks/<id>', () => {
@@ -845,11 +879,15 @@ describe('installed plugins', () => {
 
   it('declares public-mount guards within the host ceilings (the app’s PUBLIC_BODY_MAX_BYTES)', () => {
     const ceiling = loadConfig(createTestEnv()).PUBLIC_BODY_MAX_BYTES
-    const issues = serverPlugins.flatMap(p =>
-      (p.publicMounts ?? []).flatMap(([prefix, , options]) =>
+    const issues = serverPlugins.flatMap(p => [
+      ...(p.publicMounts ?? []).flatMap(([prefix, , options]) =>
         publicMountOptionIssues(p.shared.id, prefix, options, ceiling)
-      )
-    )
+      ),
+      // A public outside mount takes the same guards.
+      ...(p.outsideMounts ?? []).flatMap(m =>
+        m.access === 'public' ? publicMountOptionIssues(p.shared.id, m.path, m, ceiling) : []
+      ),
+    ])
     expect(issues).toEqual([])
   })
 

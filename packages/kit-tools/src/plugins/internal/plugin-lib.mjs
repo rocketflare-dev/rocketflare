@@ -2528,6 +2528,7 @@ const overlaps = (a, b) => underPath(a, b) || underPath(b, a)
  * - `route-namespace`: a mount outside `/api/<id>` and the plugin's own `apiPrefixes`, or a public
  *   mount outside `/api/hooks/<id>` (or an authed one inside `/api/hooks`, public by definition).
  *   Without it every other rule here is moot: a mount nothing declares is one nobody else can see.
+ *   A declared outside mount (`key` `outsideMounts`) is exempt: it is the declared exception.
  * - `route-collision`: a prefix overlapping another plugin's, either way round. Hono matches in
  *   registration order, so the plugin listed later never answers there; one problem per plugin.
  */
@@ -2563,6 +2564,10 @@ export function routeClaimProblems(plugins = []) {
     }
     for (const m of p.mounts ?? []) {
       if (typeof m.prefix !== 'string') continue
+      // A declared outside mount is outside the namespace on purpose: the app checks its path
+      // when it is built (`@rocketflare/kit-core/http/outside-mounts`), and the units check lists
+      // it as a warning. It still collides, below, like any claim.
+      if (m.key === 'outsideMounts') continue
       const path = routePath(m.prefix)
       const pub = m.key === 'publicMounts'
       const root = pub ? `/api/hooks/${p.id}` : `/api/${p.id}`
