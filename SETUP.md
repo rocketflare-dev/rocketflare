@@ -611,7 +611,8 @@ cost line before relying on it, then pick any of these:
    and `/chat` streams a reply.
 1. **Platform key (optional).** `ANTHROPIC_API_KEY=` in `apps/web/.dev.vars` (deployed:
    `wrangler secret put`, Part 3). Every tenant without its own chat provider then uses it with
-   `claude-haiku-5-5` (`DEFAULT_MODELS.anthropic`) — it ranks above Workers AI. Verify: Settings → AI (as owner/admin) shows chat
+   `claude-haiku-5-5` (`DEFAULT_MODELS.anthropic`; set `AI_PLATFORM_CHAT_MODEL` in both tomls'
+   `[vars]` to run another Claude model the kit prices) — it ranks above Workers AI. Verify: Settings → AI (as owner/admin) shows chat
    readiness `Anthropic · claude-haiku-5-5 · platform default`; `curl -b <cookie>
    localhost:3000/api/ai/config/readiness` → `"chat":{…,"source":"platform","provider":"anthropic"…}`.
 2. **Tenant provider (no platform key).** Settings → AI → *Add provider*: scope `chat`, a label (it is

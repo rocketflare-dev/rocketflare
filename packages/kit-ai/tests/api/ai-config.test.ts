@@ -490,6 +490,66 @@ describe('GET /api/ai/config/readiness', () => {
   })
 })
 
+describe('AI_PLATFORM_CHAT_MODEL: the platform tier’s Anthropic model', () => {
+  const MODEL = 'claude-sonnet-5-5'
+  type Cookie = Awaited<ReturnType<typeof actor>>['cookie']
+  const withModel = (model?: string) =>
+    createTestEnv({
+      ANTHROPIC_API_KEY: 'sk-ant-platform-0123456789',
+      EMBEDDINGS_API_KEY: '',
+      AI: undefined,
+      ...(model === undefined ? {} : { AI_PLATFORM_CHAT_MODEL: model }),
+    })
+  const readiness = async (cookie: Cookie, env: ReturnType<typeof createTestEnv>) =>
+    aiReadinessSchema.parse(
+      await json(await request('/api/ai/config/readiness', { headers: cookie }, { env }))
+    )
+  const anthropicDefault = async (cookie: Cookie, env: ReturnType<typeof createTestEnv>) =>
+    (
+      await json<{ items: { id: string; defaultModel: string }[] }>(
+        await request('/api/ai/config/providers', { headers: cookie }, { env })
+      )
+    ).items.find(p => p.id === 'anthropic')?.defaultModel
+
+  it('readiness reports the var’s model for chat and the decisions fallback; unset keeps the kit’s', async () => {
+    expect(MODEL).not.toBe(DEFAULT_MODELS.anthropic)
+    const a = await actor()
+    const set = await readiness(a.cookie, withModel(MODEL))
+    expect(set.chat).toEqual({
+      ready: true,
+      source: 'platform',
+      provider: 'anthropic',
+      model: MODEL,
+    })
+    expect(set.decisions).toMatchObject({ source: 'fallback', provider: 'anthropic', model: MODEL })
+    const unset = await readiness(a.cookie, withModel())
+    expect(unset.chat).toMatchObject({ source: 'platform', model: DEFAULT_MODELS.anthropic })
+  })
+
+  it('a tenant’s own chat config still wins over it', async () => {
+    const a = await actor()
+    const env = withModel(MODEL)
+    const saved = await request(
+      '/api/ai/config',
+      { method: 'POST', headers: a.cookie },
+      { env, json: anthropic('own', { model: 'claude-opus-5-5' }) }
+    )
+    expect(saved.status).toBe(201)
+    expect((await readiness(a.cookie, env)).chat).toEqual({
+      ready: true,
+      source: 'tenant',
+      provider: 'anthropic',
+      model: 'claude-opus-5-5',
+    })
+  })
+
+  it('the provider catalogue offers it first for a new Anthropic config', async () => {
+    const a = await actor()
+    expect(await anthropicDefault(a.cookie, withModel(MODEL))).toBe(MODEL)
+    expect(await anthropicDefault(a.cookie, withModel())).toBe(DEFAULT_MODELS.anthropic)
+  })
+})
+
 describe('POST /api/ai/config/test', () => {
   it('reports a normalised verdict for an inline candidate (auth failure, no key echoed) and 404 for a foreign id', async () => {
     const a = await actor()

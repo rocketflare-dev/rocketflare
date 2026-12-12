@@ -40,7 +40,7 @@ import {
 } from '@rocketflare/kit-core/identity/providers/internal/oauth-encryption'
 import type { Platform } from '@rocketflare/kit-core/platform/types'
 import { and, eq } from 'drizzle-orm'
-import type { AiConfig } from '../../config'
+import { type AiConfig, platformChatModel } from '../../config'
 import { createLlmDecisionClient } from '../../decisions/internal/llm'
 import type { DecisionClient } from '../../decisions/types'
 import { createTypesafeClient } from '../../decisions/typesafe'
@@ -272,7 +272,7 @@ export function platformChat(cfg: AiConfig, platform: Pick<Platform, 'ai'>): Pla
     const apiKey = cfg.ANTHROPIC_API_KEY
     return {
       provider: 'anthropic',
-      model: DEFAULT_MODELS.anthropic,
+      model: platformChatModel(cfg),
       build: fetchImpl =>
         createChatClient({
           provider: 'anthropic',

@@ -7,9 +7,12 @@
  * packages below it: what a kit-ai function reads.
  */
 
+import { DEFAULT_MODELS } from '@rocketflare/kit-contracts/ai/config'
+import { priceFor } from '@rocketflare/kit-contracts/ai/pricing'
 import type { CoreConfig } from '@rocketflare/kit-core/config'
 import { configSlice, type SliceConfig } from '@rocketflare/kit-core/config/build'
 import {
+  blankAsUnset,
   optionalBoolean,
   optionalCap,
   optionalPositiveInt,
@@ -87,6 +90,23 @@ export const aiConfig = configSlice({
    */
   AI_IMAGE_MAX_TOTAL_BYTES: optionalPositiveInt(20_000_000),
   ANTHROPIC_API_KEY: optionalString,
+  /**
+   * The Anthropic model the PLATFORM tier answers with (the operator's `ANTHROPIC_API_KEY`): chat
+   * and every agent of an organisation with no AI config of its own, and what Settings → AI offers
+   * first for a new Anthropic config. Unset (or blank, as `wrangler dev` passes a `KEY=` line) =
+   * `DEFAULT_MODELS.anthropic`. A value must be a Claude model id the kit prices
+   * (`MODEL_PRICES`), so a typo fails config loading, not the first chat, and the platform's spend
+   * is never recorded at zero. Read through `platformChatModel(cfg)`.
+   */
+  AI_PLATFORM_CHAT_MODEL: blankAsUnset(
+    z
+      .string()
+      .trim()
+      .refine(id => /^claude-[a-z0-9][a-z0-9.-]*$/.test(id) && priceFor('anthropic', id) !== null, {
+        message:
+          'must be a Claude model id the kit prices (MODEL_PRICES.anthropic), e.g. claude-sonnet-5-5',
+      })
+  ),
   EMBEDDINGS_API_KEY: optionalString,
   /** Platform TypeSafe (Jev) key for `ctx.decide`; tenants may set their own in Settings → AI. */
   TYPESAFE_API_KEY: optionalString,
@@ -97,3 +117,12 @@ export type AiSliceConfig = SliceConfig<typeof aiConfig>
 
 /** What a kit-ai function reads: this slice and the slices of the packages below it. */
 export type AiConfig = CoreConfig & AiSliceConfig
+
+/**
+ * The Anthropic model the platform tier answers with: `AI_PLATFORM_CHAT_MODEL`, else the kit's
+ * `DEFAULT_MODELS.anthropic`. The one reader, so the platform's chat, readiness, the agent-models
+ * list and the provider catalogue can never name different models.
+ */
+export function platformChatModel(cfg: Pick<AiSliceConfig, 'AI_PLATFORM_CHAT_MODEL'>): string {
+  return cfg.AI_PLATFORM_CHAT_MODEL ?? DEFAULT_MODELS.anthropic
+}

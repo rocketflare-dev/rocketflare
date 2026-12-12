@@ -22,7 +22,8 @@
  * `ALLOWED_EMAIL_DOMAINS` (the email-domain fence), the same; and for `AI_IMAGE_MAX_BYTES` (image
  * content blocks), the same; and for `AI_IMAGE_MAX_TOTAL_BYTES` (the per-call image cap), the
  * same; and for `DATA_JURISDICTION` (the storage jurisdiction, blank in both tomls), the same; and for
- * `PUBLIC_BODY_MAX_BYTES` (the host ceiling on a public body), the same.
+ * `PUBLIC_BODY_MAX_BYTES` (the host ceiling on a public body), the same; and for
+ * `AI_PLATFORM_CHAT_MODEL` (the platform tier's Anthropic model), the same.
  */
 import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -161,6 +162,7 @@ const VALID: Record<string, string> = {
   MICROSOFT_CLIENT_SECRET: 'm-secret',
   OIDC_CLIENT_SECRET: 'o-secret',
   ANTHROPIC_API_KEY: 'sk-ant',
+  AI_PLATFORM_CHAT_MODEL: ' claude-sonnet-5-5 ',
   EMBEDDINGS_API_KEY: 'emb',
   TYPESAFE_API_KEY: 'ts',
   LANGFUSE_PUBLIC_KEY: 'pk-lf',
@@ -222,6 +224,7 @@ const INVALID_STRINGS: Record<string, string[]> = {
   KNOWLEDGE_TENANT_DAILY_COST_USD: ['0'],
   RERANK_CANDIDATES: ['4', '101', '7.5'],
   RERANK_MIN_SCORE: ['1.5', '-0.1'],
+  AI_PLATFORM_CHAT_MODEL: ['claude-sonet-5-5', 'gpt-5'],
   OIDC_ISSUER: ['issuer'],
   OIDC_ROLE_MAP: ['owner:root', 'owner', 'a:admin:x', 'a:admin,b:boss'],
   OIDC_SESSION_MAX_AGE_DAYS: ['31', '0'],

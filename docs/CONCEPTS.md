@@ -1715,7 +1715,11 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
 - **One resolver (D17)**: `resolveChat` / `resolveEmbeddings` are the only readers of `ai_configs`
   / `agent_models` and the only place credentials are decrypted. Chat order: per-agent assignment →
   tenant default → platform `ANTHROPIC_API_KEY` → **Workers AI `glm-4.7-flash` via `[ai]`** → 503
-  `ai_not_configured`. Embeddings order: tenant → Workers AI `bge-m3` (1024-dim) →
+  `ai_not_configured`. The platform key answers with `platformChatModel(cfg)`: the optional
+  `AI_PLATFORM_CHAT_MODEL` var (a `[vars]` entry; blank is unset; a value must be a Claude model id
+  `MODEL_PRICES.anthropic` prices, or config loading fails naming the key), else
+  `DEFAULT_MODELS.anthropic`. The same reader seeds the provider catalogue's Anthropic
+  `defaultModel`, so Settings → AI offers it first. Embeddings order: tenant → Workers AI `bge-m3` (1024-dim) →
   `EMBEDDINGS_API_KEY` → 503. Rerank order (`resolveRerank`, never a 503): tenant `rerank` row
   (a Cohere-style `/rerank` as `openai_compatible`, or `workers_ai`) → Workers AI
   `bge-reranker-base` via `[ai]` → none (search keeps its fused order). Workers AI calls are **billed** to the account; removing `[ai]` from
