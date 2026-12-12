@@ -37,10 +37,16 @@ export type { Actions, Subjects } from '@rocketflare/kit-contracts/registry/perm
  * published function (a public mount's handler once it has proved the tenant). Both throw
  * `DomainUnavailableError` (an `ApiError`, 404 `domain_unavailable`), which a caller that can go
  * on without the other unit catches with `instanceof`; uncaught, a route answers the 404.
+ *
+ * A pure SQL builder on a unit's public door (`(…) => SQL`, a fragment the caller puts in its own
+ * query) is `definePublicSql(MY_ID, fn)`: it runs nothing and stays sync, so the kill switch has
+ * nothing to refuse, and the tag tells the publish check whose it is. Every other function of a
+ * door is `definePublic`.
  */
 export {
   DomainUnavailableError,
   definePublic,
+  definePublicSql,
   type PublicCaller,
   requireUnitOn,
 } from '@rocketflare/kit-core/org/internal/domain-switch'

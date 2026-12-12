@@ -331,7 +331,10 @@ suites on vitest 4, §9 — never part of the gate).
   query the caller runs in its own tenant-scoped transaction — so there is nothing to refuse, and
   `definePublic` (async) would make it unusable inside a query; the caller reads those tables as
   its own read of another unit's tables, which the switch does not stop. An inferred return type
-  is not read, so the exemption is always written down; **its cron tasks skip those organisations** — `perTenantTask(name, fn)` is called once per
+  is not read, so the exemption is always written down. Publish one as
+  `definePublicSql('<id>', fn)` (`@rocketflare/kit-sdk/auth`): it stays sync with `fn`'s signature
+  and is tagged for its unit, so the app's runtime publish check (`units.test.ts`,
+  `publicUnitOf(fn) === id`) reads it as that unit's, and an untagged builder fails it; **its cron tasks skip those organisations** — `perTenantTask(name, fn)` is called once per
   organisation and never where the unit is off, and a task that must span every organisation (a
   cleanup that also clears where the unit is off, one statement over every tenant) is a plain
   `run` marked `allTenants: true` — the one explicit opt-out — which receives `ctx.tenantsOff` and

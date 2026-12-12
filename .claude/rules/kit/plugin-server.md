@@ -254,7 +254,8 @@ Paths below are under `apps/web/src/`; the reference plugin's engine is
 - **A function another unit calls is `definePublic(MY_ID, async (caller, …) => …)`** (every
   function a domain's `public.ts` or a plugin's server entry exports — the boundary check fails
   one that is not, in both), except a sync function whose written return type is Drizzle's
-  `SQL` (a pure SQL builder). The
+  `SQL` (a pure SQL builder), which is `definePublicSql(MY_ID, (…): SQL => …)`: sync, unchanged,
+  tagged for the runtime publish check (`units.test.ts`). The
   inventory lists each one with its callers from `units/public-functions.json`: run
   `node packages/kit-tools/bin/unit-doors.mjs` after adding, removing or importing one. Such a
   call is not gated by your grants or access mode (the caller's door decided), but an admin may

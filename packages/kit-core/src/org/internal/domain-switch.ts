@@ -8,7 +8,7 @@
 
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import { CORE_UNIT_ID } from '@rocketflare/kit-contracts/org/domain-grants'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, type SQL } from 'drizzle-orm'
 import type { Database, KitDatabase } from '../../db/client'
 import { NotFoundError } from '../../http/errors'
 import { domainSettings } from '../tables/domain-settings'
@@ -97,6 +97,23 @@ export function definePublic<A extends [PublicCaller, ...unknown[]], R>(
   Object.defineProperty(wrapped, PUBLIC_UNIT, { value: unitId })
   Object.defineProperty(wrapped, 'name', { value: fn.name || 'public' })
   return wrapped
+}
+
+/**
+ * Tag a pure SQL builder a unit publishes to other units (`(…) => SQL`: a fragment over the unit's
+ * own tables that the caller puts in a query it runs). It runs nothing, so there is nothing for the
+ * kill switch to refuse, and it must stay SYNC to be usable inside a `where`: the result is `fn`
+ * with the same signature, tagged for `unitId` as `definePublic` tags its wrapper, so the app's
+ * publish check (`publicUnitOf`) reads every function of a `public.ts` as its unit's.
+ */
+export function definePublicSql<A extends unknown[]>(
+  unitId: string,
+  fn: (...args: A) => SQL
+): (...args: A) => SQL {
+  const tagged = (...args: A): SQL => fn(...args)
+  Object.defineProperty(tagged, PUBLIC_UNIT, { value: unitId })
+  Object.defineProperty(tagged, 'name', { value: fn.name || 'publicSql' })
+  return tagged
 }
 
 /** The unit `definePublic` wrapped `fn` for, or undefined for any other value. */
