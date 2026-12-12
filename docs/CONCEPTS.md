@@ -4399,6 +4399,18 @@ want to do", the name to import for each job), `docs/plugin-api.md`.
   types or another unit's; an answer that is not a same-origin path (`isSameOriginPath`: `/…`, never
   `//…`, a URL, or a control character or backslash anywhere, which a browser strips or folds into
   `//host`) reads as no link. Known gap: the link is not gated by the unit's domain (the page it opens is).
+- **Settling a unit's own notifications (`@rocketflare/kit-sdk/events`)**: beside `notify` /
+  `notifyMany`, `markNotificationsReadByData(db, tenantId, type, key, values, realtime?)` marks
+  read every unread one of `type` whose `data[key]` is among `values` (an approval answered, so
+  the bell stops counting it) and nudges each reader's bell, and
+  `rewordNotificationsByData(db, tenantId, type, key, values, { body, data })` rewrites the unread
+  ones' words (half answered: what is left). Both are tenant-scoped and answer the count; only
+  kit-core writes the `notifications` rows.
+- **A unit's own auth flow cookie (`@rocketflare/kit-sdk/http`)**: `cookieJar(c)`,
+  `setFlowCookie(jar, name, value)`, `readFlowCookie(jar, name)` and `clearFlowCookie(jar, name)`
+  hold an OAuth connect's state, PKCE verifier and return path in the 10-minute HttpOnly,
+  SameSite=Lax cookie the kit's own sign-in uses. Name it `__Host-<unit id>_…`; on a local http
+  app the jar writes it under the port's dev name, without `Secure`.
 - **Framing a response (`ctx.embeddable(contentType)`)**: a plugin route that has proved its body
   is an `EMBEDDABLE_MIME_TYPES` type (PDF) or an `EMBEDDABLE_IMAGE_MIME_TYPES` raster image (PNG,
   JPEG, GIF, WebP — never SVG; an attachment preview) — from its own row, never the request — lets a

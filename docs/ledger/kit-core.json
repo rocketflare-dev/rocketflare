@@ -663,6 +663,7 @@
     "kit-core/./notifications/notifications#markNotificationsReadByData": { "kind": "function", "tier": "public", "hash": "e1c54cc885a2", "refs": ["KitDatabase","Realtime"] },
     "kit-core/./notifications/notifications#notify": { "kind": "function", "tier": "public", "hash": "c443a958b0ab", "refs": ["KitDatabase","NotifyInput","Realtime"] },
     "kit-core/./notifications/notifications#notifyMany": { "kind": "function", "tier": "public", "hash": "40a164bd8f2f", "refs": ["KitDatabase","NotifyInput","Realtime"] },
+    "kit-core/./notifications/notifications#rewordNotificationsByData": { "kind": "function", "tier": "public", "hash": "a5f9328178b1", "refs": ["KitDatabase","NotificationData"] },
     "kit-core/./observability/internal/context#StepOutcome": { "kind": "interface", "tier": "kit-internal", "hash": "0e81675ac24e", "refs": ["SpanAttributes"] },
     "kit-core/./observability/internal/context#StepParams": { "kind": "interface", "tier": "kit-internal", "hash": "e5bb4377f757", "refs": ["SpanAttributes","SpanKind"] },
     "kit-core/./observability/internal/context#activeSpan": { "kind": "function", "tier": "kit-internal", "hash": "9eebc7029b7f", "refs": ["TraceHandle"] },

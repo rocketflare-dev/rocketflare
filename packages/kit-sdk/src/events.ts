@@ -13,7 +13,12 @@
  */
 
 import { recordActivityAs } from '@rocketflare/kit-core/activity/activity'
-import { notify, notifyMany } from '@rocketflare/kit-core/notifications/notifications'
+import {
+  markNotificationsReadByData,
+  notify,
+  notifyMany,
+  rewordNotificationsByData,
+} from '@rocketflare/kit-core/notifications/notifications'
 import type { Realtime } from '@rocketflare/kit-core/realtime/internal/realtime'
 import {
   nudge,
@@ -53,6 +58,15 @@ export function nudgeEntity(
  * fail the response — and `await` it everywhere else.
  */
 export { notify, notifyMany, nudge, nudgeUser, nudgeUsers, realtimeEvent, recordActivityAs }
+
+/**
+ * Settle a unit's own notifications once what they asked for is done, by a key in their `data`:
+ * `markNotificationsReadByData(db, tenantId, type, key, values, realtime?)` marks every one of
+ * `type` whose `data[key]` is among `values` read (and nudges the bells), and
+ * `rewordNotificationsByData(db, tenantId, type, key, values, { body, data })` rewrites their
+ * words (an approval request that has been answered). Both are tenant-scoped and answer the count.
+ */
+export { markNotificationsReadByData, rewordNotificationsByData }
 
 /**
  * A Durable Object stub for one tenant, **with the tenant prefix built here rather than by the

@@ -99,6 +99,21 @@ export type {
 export { createRouter, pageWindow, validate }
 
 /**
+ * A unit's own in-flight auth flow (an OAuth connect's state, PKCE verifier, return path), held in
+ * a short-lived cookie the kit's own sign-in uses too: `setFlowCookie(cookieJar(c), name, value)`
+ * writes a 10-minute HttpOnly, SameSite=Lax cookie, `readFlowCookie` reads it on the callback and
+ * `clearFlowCookie` removes it. Name it `__Host-<unit id>_…` so it is the unit's own; on a local
+ * http app `cookieJar` writes it under the port's dev name, as the session's.
+ */
+export {
+  clearFlowCookie,
+  type CookieJar,
+  cookieJar,
+  readFlowCookie,
+  setFlowCookie,
+} from '@rocketflare/kit-core/identity/sessions/cookies'
+
+/**
  * Reading and writing who may see one of a plugin's own rows.
  *
  * A plugin DECLARES a restrictable resource through `ServerPlugin.visibilityResources`, and the

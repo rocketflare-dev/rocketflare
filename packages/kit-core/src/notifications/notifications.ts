@@ -123,6 +123,36 @@ export async function markNotificationsReadByData(
   return rows.length
 }
 
+/**
+ * Reword every unread notification of `type` whose `data[key]` is one of `values`: what a producer
+ * calls when the thing a notification asks about is HALF done, so the notification says what is
+ * left (its new `body` and `data`) instead of leading to a part already done. The unread count does
+ * not move, so no bell is nudged.
+ */
+export async function rewordNotificationsByData(
+  db: KitDatabase,
+  tenantId: string,
+  type: string,
+  key: string,
+  values: string[],
+  words: { body: string; data: NotificationData }
+): Promise<number> {
+  if (values.length === 0) return 0
+  const rows = await db
+    .update(notifications)
+    .set({ body: words.body, data: words.data })
+    .where(
+      and(
+        eq(notifications.tenantId, tenantId),
+        eq(notifications.type, type),
+        isNull(notifications.readAt),
+        inArray(sql`${notifications.data} ->> ${key}`, values)
+      )
+    )
+    .returning({ id: notifications.id })
+  return rows.length
+}
+
 // ---- The caller's inbox ------------------------------------------------------------------------
 
 /** Whose inbox, in which tenant: both from the auth context, never the request. */
