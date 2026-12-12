@@ -7,7 +7,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import { lintedFiles, lintFiles } from '../../bin/design-lint.mjs'
+import { designLint, lintedFiles, lintFiles } from '../../bin/design-lint.mjs'
 import {
   allowComments,
   isUiPath,
@@ -85,6 +85,57 @@ describe('pnpm design:lint with no path, over a fixture tree', () => {
     } finally {
       rmSync(bare, { recursive: true, force: true })
     }
+  })
+})
+
+describe('pnpm design:lint: a ban warns in an app and fails in the kit repository', () => {
+  /** A fixture repository with one hard shadow, and `.rocketflare.json` naming an app or not. */
+  const fixture = (app: string | null) => {
+    const root = mkdtempSync(path.join(tmpdir(), 'design-lint-mode-'))
+    mkdirSync(path.join(root, 'apps/web/src/ui'), { recursive: true })
+    writeFileSync(path.join(root, '.rocketflare.json'), JSON.stringify({ app }))
+    writeFileSync(
+      path.join(root, 'apps/web/src/ui/Card.tsx'),
+      '<div className="shadow-[4px_4px_0_var(--x)]" />\n'
+    )
+    return root
+  }
+  const run = (app: string | null, argv: string[] = []) => {
+    const root = fixture(app)
+    let out = ''
+    try {
+      const code = designLint(root, argv, text => {
+        out += text
+      })
+      return { code, out }
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  }
+
+  it('in an app, prints the ban as a warning with its file:line, reason and fix, and exits 0', () => {
+    const { code, out } = run('acme')
+    expect(code).toBe(0)
+    expect(out).toContain('⚠ apps/web/src/ui/Card.tsx:1  hard-shadow')
+    expect(out).toContain('A hard offset shadow')
+    expect(out).toContain('ui-allow <rule>: <reason>')
+    expect(out).toMatch(/1 ban\(s\).*warnings/)
+  })
+
+  it('in the kit repository, the same ban fails (exit 1)', () => {
+    const { code, out } = run(null)
+    expect(code).toBe(1)
+    expect(out).toContain('ban     apps/web/src/ui/Card.tsx:1  hard-shadow')
+    expect(out).not.toContain('⚠')
+  })
+
+  it('--json exits the same way and says which it is', () => {
+    const app = run('acme', ['--json'])
+    expect(app.code).toBe(0)
+    expect(JSON.parse(app.out)).toMatchObject({ strict: false, bans: [{ rule: 'hard-shadow' }] })
+    const kit = run(null, ['--json'])
+    expect(kit.code).toBe(1)
+    expect(JSON.parse(kit.out)).toMatchObject({ strict: true })
   })
 })
 

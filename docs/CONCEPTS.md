@@ -3434,7 +3434,9 @@ has four tiers, checked in this order:
 
 At `Stop`, package files changed in the working tree (by any tool, Bash included) are a notice,
 said once: they are the app's edits, `kit:upgrade` merges them, and it names the command that runs
-their packages' tests; it never holds the turn. The same hook runs the UI lint (`pnpm design:lint`, `.claude/rules/kit/ui.md`). The core half runs in an
+their packages' tests; it never holds the turn. The same hook runs the UI lint (`pnpm design:lint`, `.claude/rules/kit/ui.md`):
+a ban in a file changed in the session holds the `Stop` once. Run as a command, a ban fails only in
+the kit repository; in an app it prints as a `⚠` warning and exits 0. The core half runs in an
 app (`app != null`) or with `ROCKETFLARE_GUARD=1`; the UI lint wherever the guard is on.
 `guard.enabled: false` in `.rocketflare.json`, or `ROCKETFLARE_GUARD=0`, turns both off.
 
@@ -3476,6 +3478,10 @@ and in CI. What it reads differs:
 - **Tests that pin the kit's own makeup** (its default nav, its exact units) are kit-only and
   never reach an app. An app that wants its own nav pinned writes
   its own scaffold test.
+- **The kit's look rules warn in an app** and fail only in the kit repository: UI bundle ceilings
+  and chunk discipline (7), contrast below a floor (`contrast.test.ts`, `design:docs --contrast`),
+  and a `pnpm design:lint` ban (`.claude/rules/kit/ui.md` "Visual quality"), each printed as a `⚠`
+  line. Only a real limit fails an app (a missing token, protobuf in a chunk, a stale build report).
 
 ### 13.7 Upgrading within 1.x
 

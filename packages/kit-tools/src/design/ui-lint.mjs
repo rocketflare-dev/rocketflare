@@ -6,8 +6,10 @@
  *
  * Two severities:
  *
- * - `ban` — never right. `pnpm design:lint` exits 1 on one, and the guard holds a session's Stop
- *   once while one is still present.
+ * - `ban` — never right in the kit. `pnpm design:lint` exits 1 on one in the kit repository; in an
+ *   app it prints a `⚠` warning and exits 0, because the look is the app's (`bin/design-lint.mjs`
+ *   `designLint` is the one switch). The guard holds a session's Stop once while one is still
+ *   present in a file changed in that session.
  * - `reflex` — usually wrong, sometimes earned. Printed as a note and asked about once; never a
  *   failure. Only the reflexes a text heuristic can see are here.
  *

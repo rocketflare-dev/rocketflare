@@ -236,27 +236,41 @@ edit the copy recorded in `localEdits` is this one item, with the recorded reaso
 then the same ladder from rung 1.
 
 **`test-*`**: the copy changed a kit test, or its own test needs a home.
-- `test-reconcile`, `test-with-edit`: the three texts are beside the state. Diff the kit at the pin
-  with the copy for the app's intent, the pin with 1.x for what moved. The recommended way: take
-  1.x's test whole, unchanged, and put the app's additions in a test of its own beside it,
-  `<name>.app.test.ts`; when the app changed what 1.x's test asserts, carry that change into 1.x's
-  test instead (never by widening it). A test linked to an edit is closed with that edit
-  (`--also`).
-- `test-decide`, `test-remainder`, `test-deleted-returns`: the kit's test of something the app
-  changed. The intent stays, in an app test (`apps/web/tests/`), never in a package's tests.
+- `test-reconcile`, `test-with-edit`, `test-unknown-home`: the three texts are beside the state.
+  Diff the kit at the pin with the copy for the app's intent, the pin with 1.x for what moved. The
+  0.x copy is deleted ("Deleting a test", below); where 1.x ships its own file into the app, that
+  file stays as 1.x has it. The app's own assertions (its roles, routes, config, domains) move
+  first into an app test, `<name>.app.test.ts`. A mechanical change (an import path, a renamed
+  helper) carries no intent and goes with the file. A test linked to an edit is closed with that
+  edit (`--also`).
+- `test-decide`, `test-remainder`: the kit's test of something the app changed. The app's intent
+  stays, in an app test (`apps/web/tests/`), never in a package's tests; the 0.x file is deleted.
+  `test-deleted-returns`: the app had deleted the kit's test; delete it again.
 - `test-helpers`, `test-own`, `test-extracted`: the copy's helper or test file; its imports go to
   the test kit (`@testkit/*`, `@rocketflare/kit-testkit/fixtures/*`).
-- Never remove an assertion, skip a test, or widen what it accepts. If the app's intent cannot
-  hold in 1.x, ask the owner.
+- Never remove an assertion, skip a test, or widen what it accepts, except as "Deleting a test"
+  allows. If the app's intent cannot hold in 1.x, ask the owner.
 - A test that pins a kit default (the theme, the look, the nav, the roles, a plugin's seed data)
   and fails on the app's own choice is the kit's defect, not the app's: narrow the assertion to
   what the kit actually promises (every portlet still runs; "has rows" only over the plugin's own
   seed), keep the rest, and say in the note that it is a kit defect to report. Deleting it loses
   the promise; keeping it pins the app to the kit's look.
-- "1.x removed the feature" is never enough to drop a test or close it as obsolete. Check kit
+- "1.x removed the feature" is never enough to drop the app's own assertions. Check kit
   main and its porting notes (`docs/upgrades/`, `docs/upgrades/unreleased/` in the workbench)
-  first: the feature may have landed after the release you planted, and the test is then carried
-  with the kit's change, made as a kit gap (the edit rung, below).
+  first: the feature may have landed after the release you planted, and the assertion is then
+  carried with the kit's change, made as a kit gap (the edit rung, below).
+
+**Deleting a test** (the owner's rule; the one exception to never deleting one):
+- A test file the kit shipped into the app in 0.x is always deleted, at rung obsolete. 1.x keeps
+  the kit's tests in its packages, skipped in an app unless the package is edited. The only part
+  kept is what the app added about its own behaviour, moved into an app-owned test first.
+- An app-written test is deleted only when a kit package test asserts the exact case (the same
+  inputs, the same outcome), named in the commit, or when it guards nothing: it always passes,
+  asserts only a mock, or repeats another app test.
+- A security, tenancy or permission test is deleted only when the exact kit case is named.
+- Every deletion is listed in verification's test accounting and in the PR.
+- A kit package test the app edited at the edit rung (`packages/kit-*/tests/`) is not covered:
+  it is the kit's own file and stays matched to kit main.
 
 **`guidance-skill-edit`**: text the copy added to a kit skill (`rf-*`), parked in
 `docs/app/kit-edits/`. It is no longer loaded: 1.x replaces kit skills whole and has no slot to
@@ -364,7 +378,7 @@ Take the first rung the evidence supports; write that evidence in your summary a
    ("obsolete: use …", `scripts/replant/known-obsolete.mjs` in the kit) where the lines differ;
    check it covers this edit's purpose. Show the 1.x lines that do it. Behaviour, not text: a fix made
    differently in 1.x is obsolete too. Close with `--rung obsolete --nothing`; the one change
-   obsolete may make is deleting the app's own copies of kit tests that 1.x's tests cover.
+   obsolete may make is deleting the app's 0.x copies of kit tests ("Deleting a test").
 2. **seam**: a row of [seams.md](seams.md) does what the edit did, without touching the package.
    Check the seam's scope: `NO_INDEX` skips public sites where a hand-added header did not, for
    instance; say so in the note when it differs.

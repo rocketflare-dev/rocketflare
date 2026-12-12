@@ -155,7 +155,8 @@ the user what you changed and why; a kit bug is worth reporting upstream. The gu
 scaffold; `kit:upgrade` merges the edit; `TEST_KIT_PACKAGES=<folder> pnpm test` runs the package's
 tests), and the first edit to kit scaffold it steers (the Worker entry, `api/index.ts`, the kit's
 routes and guidance…) once with the seam that fits; the retry goes through. It refuses generated
-files: run the command it names. UI work passes `pnpm design:lint`.
+files: run the command it names. Run `pnpm design:lint` on UI work: new UI clears its bans. In an
+app a ban is a warning (exit 0) and an existing style the app chose stays unless the user wants it changed.
 
 ## Non-Negotiables
 

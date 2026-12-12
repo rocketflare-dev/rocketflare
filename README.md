@@ -195,7 +195,7 @@ exist; `--offline` / `--online` switch local Workers AI through `.dev.vars`), `p
 (`docs/design/*.md` → HTML pages in your brand at `docs/design/html/`; `--open`, `--check`,
 `--contrast` and `--apply-brand` for a palette tried in `docs/design/brand.css`; `--adopt-default-look`
 or `--add-missing-tokens` when a kit release brings a new look), `pnpm design:lint` (the UI rules in
-`.claude/rules/kit/ui.md` over the UI tree; exit 1 on a ban), `pnpm web <script>` (any
+`.claude/rules/kit/ui.md` over the UI tree; a ban is a warning in an app, exit 1 in the kit repository), `pnpm web <script>` (any
 `apps/web` script), `pnpm db:*`, `pnpm run deploy[:staging]`, `pnpm provision tokens` (hidden prompts → `apps/web/.provision.env`)
 then `pnpm provision all` (the deploy orchestrator: Neon, Cloudflare, GitHub, secrets, Resend —
 `pnpm provision --help` lists the phases;
